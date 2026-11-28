@@ -4,6 +4,7 @@ import {
   recipeDeclares,
   recipeInitialCamera,
   isSecondCardVisual,
+  outlinePracticeCards,
   recipeBuildsOwnPractice,
   recipeMinLessonNumbers, recipeNumberRole,
   recipeProgramNumbers,
@@ -1478,6 +1479,28 @@ export function practiceCards(actions: readonly unknown[]): PracticeCard[] {
   return cards;
 }
 
+/** A card's create that holds a practice number (a "practice" role): only such a card can take a practice (a chart drawn on one number cannot). */
+function cardHasPracticeNumber(action: unknown): boolean {
+  const content = (action as { content?: { capability?: string; numbers?: number[] } }).content;
+  return (content?.numbers ?? []).some((_number, position) => recipeNumberRole(content?.capability, position) === "practice");
+}
+
+/**
+ * The cards a later section's card practice may name (`card_activities.course_visual`): the outline's practice cards
+ * (`outlinePracticeCards`) that can take one. A card an earlier section drew must hold a practice number (review of #205,
+ * round 2: a chart drawn on one number was offered); one this section draws is listed, as its numbers are this reply's,
+ * and a practice naming it without a practice number is left out and recorded.
+ */
+function practiceCardPositionsForSection(outline: LessonPlanOutline, drafts: readonly LessonPlanSectionDraft[], section: number): number[] {
+  return outlinePracticeCards(outline, section).filter((position) => {
+    const visual = outline.course_visuals![position - 1]!;
+    if (visual.create_section === section) return true;
+    const create = (drafts[visual.create_section - 1]?.moments ?? []).flatMap((moment) => moment.actions)
+      .find((action) => action.action === "create" && action.kind === "visual" && action.content.capability === visual.capability && action.reusable_item === visual.reusable_item);
+    return create !== undefined && cardHasPracticeNumber(create);
+  });
+}
+
 function lowerModelActivityNumbers(
   activity: Record<string, unknown>,
   kind: "number_target" | "scene3d_view",
@@ -2389,7 +2412,9 @@ function lowerModelSectionDraft(
       const entry = action as { action?: string; kind?: string; reusable_item?: number; content?: { capability?: string } };
       return entry.action === "create" && entry.kind === "visual" && entry.content?.capability === visual.capability && entry.reusable_item === visual.reusable_item;
     });
-    return (create ? practiceCards([create])[0] : undefined) ?? "card_not_on_board";
+    if (!create) return "card_not_on_board";
+    if (!cardHasPracticeNumber(create)) return "card_without_practice_number";
+    return practiceCards([create])[0] ?? "card_not_on_board";
   };
   (candidate.card_activities as unknown[] | undefined ?? []).forEach((value, index) => {
     const itemPath = `$lessonPlanModelSection.card_activities[${index}]`;
@@ -2402,12 +2427,17 @@ function lowerModelSectionDraft(
       removed.push({ kind: "card_practice_removed", reason: card, detail: `${itemPath}: course_visual ${String(named)} is not a card on the board that builds a practice` });
       return;
     }
-    checkTaskWords({ goal: goal ?? prompt, hints, success_message }, itemPath);
+    const fault = taskWordsFault({ goal: goal ?? prompt, hints, success_message });
+    if (fault.task) {
+      removed.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
+      return;
+    }
+    if (fault.message) removed.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
     activities.push({ order: activities.length + 1, activity: {
       kind: "number_target",
       prompt: goal ?? prompt,
       hints,
-      ...(success_message !== undefined ? { success_message } : {}),
+      ...(success_message !== undefined && !fault.message ? { success_message } : {}),
       hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS,
       number_controls: [{ number: card.number, controls: ["slider"] }],
       value: outline.numbers?.[card.number - 1]?.initial ?? 0,
@@ -2428,9 +2458,20 @@ function lowerModelSectionDraft(
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);
       }
       lowered = lowerModelActivityNumbers(lowered, kind, itemPath, outline, expectedSection, language, numberLineNumbers, cardNumbers);
-      // The words as the task keeps them (the program's own where it moved a met target), checked here so that a
-      // repair names the model's fields (review of #205).
-      if (kind === "number_target") checkTaskWords({ goal: lowered.prompt, hints: lowered.hints, success_message: lowered.success_message }, itemPath);
+      // The words as the task keeps them (the program's own where it moved a met target): a task whose words the plan
+      // cannot take is left out and recorded, never repaired (review of #205, round 2).
+      if (kind === "number_target") {
+        const fault = taskWordsFault({ goal: lowered.prompt, hints: lowered.hints, success_message: lowered.success_message });
+        if (fault.task) {
+          const number = (lowered.number_controls as Array<{ number: number }> | undefined)?.[0]?.number;
+          removed.push({ kind: "number_interaction_removed", ...(number !== undefined ? { number } : {}), reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
+          return;
+        }
+        if (fault.message) {
+          delete lowered.success_message;
+          removed.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
+        }
+      }
       activities.push({ order, activity: { kind, ...lowered } });
     });
   };
@@ -2758,27 +2799,26 @@ function lowerModelSectionDraft(
   return draft;
 }
 
-/** A question or card practice the lowering could not keep: a question's is an `answer_activity_removed`. */
-interface LoweringRemoval { kind?: "card_practice_removed"; reason: string; detail: string }
+/** A question, card practice, number task or praise the lowering could not keep: a question's is an `answer_activity_removed`. */
+interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed"; number?: number; reason: string; detail: string }
 
-/** Questions and card practices the lowering could not keep, by draft, reported with the draft's other adjustments. */
+/** What the lowering could not keep (`LoweringRemoval`), by draft, reported with the draft's other adjustments. */
 const LOWERING_REMOVALS = new WeakMap<LessonPlanSectionDraft, LoweringRemoval[]>();
 
 /**
- * A learner task's words as the model writes them (`goal`, `hints`, `success_message`), checked with the model's own
- * field names, so a repair quotes the field the model wrote (review of #205: it quoted `student_activities[0].prompt`).
- * The limits are the plan's (`resolveLessonPlan`).
+ * What the plan cannot take in a learner task's words as the model writes them (`goal`, `hints`, `success_message`; the
+ * limits are the plan's, `resolveLessonPlan`). A task whose goal or hints it cannot take is left out and recorded, and a
+ * praise it cannot take is left out, the task kept: never a repair, which a reply that writes them again would turn into
+ * a lost lesson (owner: a task that cannot be met drops only that task; review of #205, round 2).
  */
-function checkTaskWords(words: { goal: unknown; hints: unknown; success_message: unknown }, path: string): void {
-  const text = (value: unknown, at: string) => {
-    if (typeof value !== "string" || !value.trim() || value.length > 480) {
-      throw new LessonPlanError("LESSON_PLAN_STRING", at, "expected a non-empty string of at most 480 characters");
-    }
-  };
-  text(words.goal, `${path}.goal`);
-  if (!Array.isArray(words.hints) || words.hints.length === 0) throw new LessonPlanError("LESSON_PLAN_ACTIVITY", `${path}.hints`, "activity requires hints");
-  words.hints.forEach((hint, index) => text(hint, `${path}.hints[${index}]`));
-  if (words.success_message !== undefined) text(words.success_message, `${path}.success_message`);
+function taskWordsFault(words: { goal: unknown; hints: unknown; success_message: unknown }): { task?: "goal" | "hints"; message?: true; detail?: string } {
+  const ok = (value: unknown) => typeof value === "string" && value.trim().length > 0 && value.length <= 480;
+  const detail = "expected a non-empty string of at most 480 characters";
+  if (!ok(words.goal)) return { task: "goal", detail };
+  if (!Array.isArray(words.hints) || words.hints.length === 0) return { task: "hints", detail: "a task needs at least one hint" };
+  if (!words.hints.every(ok)) return { task: "hints", detail: `each hint is ${detail.replace("expected ", "")}` };
+  if (words.success_message !== undefined && !ok(words.success_message)) return { message: true, detail };
+  return {};
 }
 
 function inputContext(input: LessonPlanGenerationInput): Record<string, unknown> {
@@ -4122,7 +4162,8 @@ export async function generateLessonPlanWithModel(
             ? { previous_validation_error: errorFeedback(sectionErrors.get(section)) }
             : {}),
         }),
-        response_schema: buildLessonPlanSectionDraftJsonSchema(outline, section, allowedNumberIndexes, taskNumberIndexesForSection(outline, drafts, section, allowedNumberIndexes)),
+        response_schema: buildLessonPlanSectionDraftJsonSchema(outline, section, allowedNumberIndexes, taskNumberIndexesForSection(outline, drafts, section, allowedNumberIndexes),
+          practiceCardPositionsForSection(outline, drafts, section)),
       });
       modelCalls += 1;
     } catch (error) {

@@ -137,6 +137,8 @@ test("review of #205 (scenH): the trade card's practice written in a section tha
       { narration: "The first number on the chart.", actions: [{ action: "create", kind: "visual", role: "supporting_visual", content: { capability: "place_value_chart", parameters: { given: "name" }, numbers: [1] }, placement: { relation: "new_region" }, reusable_item: 1 }] },
       ...sp.placeValueSteps(2658).map((value, index) => ({ narration: "Step " + (index + 1) + ".", actions: [{ action: "animate", number: 1, end_value: value, duration_intent: "brief", timing: "during_speech" }] })),
     ];
+    // A third section, so its request lists the cards on the board after the chart is drawn.
+    plan.sections[2] = { purpose: "Sum up", moments: [{ narration: "Summary.", actions: [{ action: "create", kind: "text", role: "follow_up_explanation", content: { text: "summary" }, placement: { relation: "new_region" } }] }] };
     const words = { goal: "After class, add 4658 + 1573 on the card.", hints: ["Start with the ones column."] };
     const out = {};
     for (const shape of ["trade", "chart", "number"]) {
@@ -147,21 +149,24 @@ test("review of #205 (scenH): the trade card's practice written in a section tha
       });
       const second = log.schemas["lesson-plan-section2"]?.properties ?? {};
       out[shape] = { error: log.error, enum: second.card_activities?.items?.properties?.course_visual?.enum,
+        third: log.schemas["lesson-plan-section3"]?.properties?.card_activities?.items?.properties?.course_visual?.enum,
         tasks: (log.lesson?.lesson.tasks ?? []).map((task) => [task.prompt, task.completion.node ?? null, Object.keys(task.start?.values ?? {}).some((name) => /status|finished/u.test(name))]),
         adjustments: log.adjustments.filter(([kind]) => /removed/u.test(kind)) };
     }
     console.log(JSON.stringify(out));
   `, "place_value_trade");
   assert.equal(result.trade.error, undefined, result.trade.error);
-  // Section 2 offers both cards on the board: the trade card (1) and the chart it draws (2).
+  // Section 2 offers the trade card (1) and the chart it draws (2), whose numbers are only this reply's. Section 3 offers the
+  // trade card only: the chart was drawn on one number, with no practice number, so it can take no practice (round 2).
   assert.deepEqual(result.trade.enum, [1, 2]);
+  assert.deepEqual(result.trade.third, [1]);
   // Named, the practice is the trade card's: its words on the trade card's task, as a number task on its fifth number was.
   assert.deepEqual(result.trade.tasks.filter(([prompt]) => prompt.includes("4658")).map(([, node]) => node), ["section-01-moment-01-item-01"]);
   assert.deepEqual(result.trade.tasks.filter(([prompt]) => prompt.includes("4658")), result.number.tasks.filter(([prompt]) => prompt.includes("4658")));
   assert.deepEqual(result.trade.adjustments, []);
-  // Named the chart (one number, no practice number): the chart's own fact, recorded; never moved to the trade card.
+  // Named the chart (one number, no practice number): recorded as it is lowered; never moved to the trade card.
   assert.ok(!result.chart.tasks.some(([prompt]) => prompt.includes("4658")), JSON.stringify(result.chart.tasks));
-  assert.deepEqual(result.chart.adjustments.map(([kind, section, , reason]) => [kind, section, reason]), [["activity_removed", 2, "no_practice_number"]]);
+  assert.deepEqual(result.chart.adjustments.map(([kind, section, , reason]) => [kind, section, reason]), [["card_practice_removed", 2, "card_without_practice_number"]]);
 });
 
 test("review of #205 (scenA, scenA-old): with the chart and the compare card in one section, each practice goes to the card it names or whose number it moves", () => {
@@ -278,7 +283,48 @@ test("review of #205 (scenG): trials off, a card practice naming the mat or a nu
   }
 });
 
-test("a card's practice written twice is kept once and the second is recorded; a repair names the model's own fields", () => {
+// Review of #205, round 2 (scratchpad review-205 scenL, scenM): a learner task whose words the plan cannot take (an empty
+// or over-long goal, no hints) is left out and recorded with no repair call, whether the clean-up would keep the task or
+// drop it; the same reply every attempt used to cost the repairs and then the lesson.
+test("review of #205 (scenL, scenM): a task with malformed words is left out and recorded, with no extra call; the lesson is made", () => {
+  const result = run(`
+    const plan = sp.samplePlan("number_line");
+    plan.numbers.push({ initial: 0, min: 0, max: 1, label: "unused value" });
+    const bad = (number) => ({ goal: "After class, find 1.", hints: [], number, value_mantissa: 1, value_scale: 0 });
+    const out = {};
+    for (const [name, section, number, keep] of [["dropped-task-s2", 2, 2, false], ["kept-task-s2", 2, 1, true], ["dropped-task-s1", 1, 2, false]]) {
+      const log = await generate(plan, (draft, at) => {
+        if (at === section) draft.number_activities = [...(keep ? draft.number_activities : []), bad(number)];
+      });
+      out[name] = { error: log.error, requests: log.requests, rejected: log.rejected.length, tasks: (log.lesson?.lesson.tasks ?? []).length,
+        adjustments: log.adjustments.filter(([kind]) => /removed/u.test(kind)) };
+    }
+    // Card practice, and a praise the plan cannot take (the task kept without it).
+    const card = await generate(cards.make_ten, (draft, at) => { if (at === 1) draft.card_activities[0].goal = " "; });
+    const praise = await generate(cards.make_ten, (draft, at) => { if (at === 1) draft.card_activities[0].success_message = "x".repeat(481); });
+    out.card = { error: card.error, requests: card.requests, tasks: (card.lesson?.lesson.tasks ?? []).length, adjustments: card.adjustments.filter(([kind]) => /removed/u.test(kind)) };
+    out.praise = { error: praise.error, requests: praise.requests, message: praise.lesson?.lesson.tasks?.[0] ? (praise.lesson.lesson.tasks[0].success_message ?? null) : "no task", adjustments: praise.adjustments.filter(([kind]) => /removed/u.test(kind)) };
+    console.log(JSON.stringify(out));
+  `, "make_ten");
+  for (const name of ["dropped-task-s2", "kept-task-s2", "dropped-task-s1"]) {
+    const entry = result[name];
+    assert.equal(entry.error, undefined, `${name}: ${entry.error}`);
+    assert.equal(entry.rejected, 0, name);
+    assert.deepEqual(entry.requests, ["lesson-plan-bootstrap", "lesson-plan-section2"], name);
+    assert.deepEqual(entry.adjustments.filter(([, , , reason]) => reason === "words_malformed").map(([kind, section, number]) => [kind, section, number]),
+      [["number_interaction_removed", name.endsWith("s1") ? 1 : 2, name.startsWith("kept") ? 1 : 2]], name);
+  }
+  // The kept task's well-written neighbour stays: one task in the lesson.
+  assert.equal(result["kept-task-s2"].tasks, 1);
+  assert.deepEqual(result.card.requests, ["lesson-plan-bootstrap", "lesson-plan-section2"]);
+  assert.deepEqual(result.card.adjustments, [["card_practice_removed", 1, null, "words_malformed"]]);
+  assert.equal(result.card.tasks, 0);
+  assert.deepEqual(result.praise.requests, ["lesson-plan-bootstrap", "lesson-plan-section2"]);
+  assert.equal(result.praise.message, null);
+  assert.deepEqual(result.praise.adjustments, [["success_message_removed", 1, null, "words_malformed"]]);
+});
+
+test("a card's practice written twice is kept once and the second is recorded", () => {
   const result = run(`
     const plan = cards.make_ten;
     // Twice in section 1, and again in section 2.
@@ -288,15 +334,10 @@ test("a card's practice written twice is kept once and the second is recorded; a
     const again = await generate(plan, (draft, section) => {
       if (section === 2) draft.card_activities = [{ course_visual: 1, goal: "After class, make ten again.", hints: ["Fill the frame."] }];
     });
-    // Words the plan refuses: an empty goal on a card practice, no hints on a number task.
-    const goal = await generate(plan, (draft, section) => { if (section === 1) draft.card_activities[0].goal = " "; });
-    const hints = await generate(sp.samplePlan("number_line"), (draft, section) => { if (section === 1) draft.number_activities[0].hints = []; });
     console.log(JSON.stringify({
       errors: [twice.error, again.error].filter(Boolean),
       twice: { tasks: twice.lesson.lesson.tasks.map((task) => task.as), adjustments: twice.adjustments.filter(([kind]) => /removed/u.test(kind)) },
       again: { tasks: again.lesson.lesson.tasks.map((task) => task.as), adjustments: again.adjustments.filter(([kind]) => /removed/u.test(kind)) },
-      goal: goal.rejected.map(([, code, message]) => code + " " + message.split(":")[0]),
-      hints: hints.rejected.map(([, code, message]) => code + " " + message.split(":")[0]),
     }));
   `);
   assert.deepEqual(result.errors, []);
@@ -304,8 +345,6 @@ test("a card's practice written twice is kept once and the second is recorded; a
   assert.deepEqual(result.twice.adjustments, [["activity_removed", 1, null, "duplicate_task"]]);
   assert.deepEqual(result.again.tasks, ["section-01-task-01", "section-01-task-01-2"]);
   assert.deepEqual(result.again.adjustments, [["activity_removed", 2, null, "duplicate_task"]]);
-  assert.ok(result.goal.length >= 1 && result.goal.every((entry) => entry === "LESSON_PLAN_STRING $lessonPlanModelSection.card_activities[0].goal"), JSON.stringify(result.goal));
-  assert.ok(result.hints.length >= 1 && result.hints.every((entry) => entry === "LESSON_PLAN_ACTIVITY $lessonPlanModelSection.number_activities[0].hints"), JSON.stringify(result.hints));
 });
 
 test("a number task's words are its goal; a reply that writes prompt builds the same lesson", () => {

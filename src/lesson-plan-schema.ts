@@ -616,6 +616,8 @@ export function buildLessonPlanSectionDraftJsonSchema(
   allowedNumberIndexes?: number[],
   /** The numbers a learner task may move (`number_activities`); all the allowed numbers when not given. */
   taskNumberIndexes?: number[],
+  /** The cards a card practice may name (`card_activities`); the outline's practice cards when not given. */
+  cardPositions?: number[],
 ): LessonPlanJsonSchema {
   return vertexCompatible(lessonPlanSectionDraftShapeJsonSchema(
     outlineValue,
@@ -623,6 +625,7 @@ export function buildLessonPlanSectionDraftJsonSchema(
     false,
     allowedNumberIndexes,
     taskNumberIndexes,
+    cardPositions,
   ));
 }
 
@@ -632,6 +635,7 @@ function lessonPlanSectionDraftShapeJsonSchema(
   bootstrapPermissive = false,
   suppliedNumberIndexes?: number[],
   suppliedTaskNumberIndexes?: number[],
+  suppliedCardPositions?: number[],
 ): LessonPlanJsonSchema {
   const outline = outlineShape(outlineValue);
   if (!Number.isInteger(sectionIndex) || sectionIndex < 1 || sectionIndex > outline.sections.length) {
@@ -684,7 +688,7 @@ function lessonPlanSectionDraftShapeJsonSchema(
   // practice cards on the board by then (`outlinePracticeCards`).
   const cardPositions = bootstrapPermissive
     ? (allowedCapabilities.some((capability) => recipeBuildsOwnPractice(capability)) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [])
-    : outlinePracticeCards(outline, sectionIndex);
+    : suppliedCardPositions ?? outlinePracticeCards(outline, sectionIndex);
   const supportsCardActivity = cardPositions.length > 0;
   const sectionVisualCapabilities = (outline.course_visuals ?? [])
     .filter((visual) => visual.use_sections.includes(sectionIndex))

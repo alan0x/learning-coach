@@ -27915,16 +27915,17 @@ function answerActivitiesSchema() {
 function buildLessonPlanPracticeJsonSchema() {
   return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
 }
-function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allowedNumberIndexes, taskNumberIndexes) {
+function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allowedNumberIndexes, taskNumberIndexes, cardPositions) {
   return vertexCompatible(lessonPlanSectionDraftShapeJsonSchema(
     outlineValue,
     sectionIndex,
     false,
     allowedNumberIndexes,
-    taskNumberIndexes
+    taskNumberIndexes,
+    cardPositions
   ));
 }
-function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, bootstrapPermissive = false, suppliedNumberIndexes, suppliedTaskNumberIndexes) {
+function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, bootstrapPermissive = false, suppliedNumberIndexes, suppliedTaskNumberIndexes, suppliedCardPositions) {
   const outline = outlineShape(outlineValue);
   if (!Number.isInteger(sectionIndex) || sectionIndex < 1 || sectionIndex > outline.sections.length) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$section", "section is outside the outline");
@@ -27958,7 +27959,7 @@ function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, boots
   const allowedNumbers = new Set(allowedNumberIndexes);
   const taskNumberIndexes = suppliedTaskNumberIndexes === void 0 ? allowedNumberIndexes : [...new Set(suppliedTaskNumberIndexes)].filter((index) => allowedNumbers.has(index)).sort((left, right) => left - right);
   const supportsNumberActivity = taskNumberIndexes.length > 0;
-  const cardPositions = bootstrapPermissive ? allowedCapabilities.some((capability2) => recipeBuildsOwnPractice(capability2)) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [] : outlinePracticeCards(outline, sectionIndex);
+  const cardPositions = bootstrapPermissive ? allowedCapabilities.some((capability2) => recipeBuildsOwnPractice(capability2)) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [] : suppliedCardPositions ?? outlinePracticeCards(outline, sectionIndex);
   const supportsCardActivity = cardPositions.length > 0;
   const sectionVisualCapabilities = (outline.course_visuals ?? []).filter((visual) => visual.use_sections.includes(sectionIndex)).map((visual) => visual.capability);
   const supportsScene3dActivity = [...allowedCapabilities, ...sectionVisualCapabilities].some((capability2) => LESSON_PLAN_CAPABILITY_REGISTRY[capability2].output_kinds.includes("scene3d"));
@@ -29337,6 +29338,18 @@ function practiceCards(actions) {
   }
   return cards;
 }
+function cardHasPracticeNumber(action) {
+  const content = action.content;
+  return (content?.numbers ?? []).some((_number, position) => recipeNumberRole(content?.capability, position) === "practice");
+}
+function practiceCardPositionsForSection(outline, drafts, section) {
+  return outlinePracticeCards(outline, section).filter((position) => {
+    const visual = outline.course_visuals[position - 1];
+    if (visual.create_section === section) return true;
+    const create = (drafts[visual.create_section - 1]?.moments ?? []).flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.content.capability === visual.capability && action.reusable_item === visual.reusable_item);
+    return create !== void 0 && cardHasPracticeNumber(create);
+  });
+}
 function lowerModelActivityNumbers(activity, kind, path, outline, expectedSection, language, exactNumbers = /* @__PURE__ */ new Set(), cardNumbers = /* @__PURE__ */ new Set()) {
   const lowered = { ...activity };
   delete lowered.hint_after_attempts;
@@ -30041,7 +30054,9 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
       const entry = action;
       return entry.action === "create" && entry.kind === "visual" && entry.content?.capability === visual.capability && entry.reusable_item === visual.reusable_item;
     });
-    return (create ? practiceCards([create])[0] : void 0) ?? "card_not_on_board";
+    if (!create) return "card_not_on_board";
+    if (!cardHasPracticeNumber(create)) return "card_without_practice_number";
+    return practiceCards([create])[0] ?? "card_not_on_board";
   };
   (candidate.card_activities ?? []).forEach((value3, index) => {
     const itemPath = `$lessonPlanModelSection.card_activities[${index}]`;
@@ -30054,12 +30069,17 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
       removed.push({ kind: "card_practice_removed", reason: card, detail: `${itemPath}: course_visual ${String(named)} is not a card on the board that builds a practice` });
       return;
     }
-    checkTaskWords({ goal: goal ?? prompt, hints, success_message }, itemPath);
+    const fault = taskWordsFault({ goal: goal ?? prompt, hints, success_message });
+    if (fault.task) {
+      removed.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
+      return;
+    }
+    if (fault.message) removed.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
     activities.push({ order: activities.length + 1, activity: {
       kind: "number_target",
       prompt: goal ?? prompt,
       hints,
-      ...success_message !== void 0 ? { success_message } : {},
+      ...success_message !== void 0 && !fault.message ? { success_message } : {},
       hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS,
       number_controls: [{ number: card.number, controls: ["slider"] }],
       value: outline.numbers?.[card.number - 1]?.initial ?? 0,
@@ -30079,7 +30099,18 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);
       }
       lowered = lowerModelActivityNumbers(lowered, kind, itemPath, outline, expectedSection, language, numberLineNumbers, cardNumbers);
-      if (kind === "number_target") checkTaskWords({ goal: lowered.prompt, hints: lowered.hints, success_message: lowered.success_message }, itemPath);
+      if (kind === "number_target") {
+        const fault = taskWordsFault({ goal: lowered.prompt, hints: lowered.hints, success_message: lowered.success_message });
+        if (fault.task) {
+          const number = lowered.number_controls?.[0]?.number;
+          removed.push({ kind: "number_interaction_removed", ...number !== void 0 ? { number } : {}, reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
+          return;
+        }
+        if (fault.message) {
+          delete lowered.success_message;
+          removed.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
+        }
+      }
       activities.push({ order, activity: { kind, ...lowered } });
     });
   };
@@ -30358,16 +30389,14 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   return draft;
 }
 var LOWERING_REMOVALS = /* @__PURE__ */ new WeakMap();
-function checkTaskWords(words, path) {
-  const text5 = (value2, at2) => {
-    if (typeof value2 !== "string" || !value2.trim() || value2.length > 480) {
-      throw new LessonPlanError("LESSON_PLAN_STRING", at2, "expected a non-empty string of at most 480 characters");
-    }
-  };
-  text5(words.goal, `${path}.goal`);
-  if (!Array.isArray(words.hints) || words.hints.length === 0) throw new LessonPlanError("LESSON_PLAN_ACTIVITY", `${path}.hints`, "activity requires hints");
-  words.hints.forEach((hint, index) => text5(hint, `${path}.hints[${index}]`));
-  if (words.success_message !== void 0) text5(words.success_message, `${path}.success_message`);
+function taskWordsFault(words) {
+  const ok = (value2) => typeof value2 === "string" && value2.trim().length > 0 && value2.length <= 480;
+  const detail = "expected a non-empty string of at most 480 characters";
+  if (!ok(words.goal)) return { task: "goal", detail };
+  if (!Array.isArray(words.hints) || words.hints.length === 0) return { task: "hints", detail: "a task needs at least one hint" };
+  if (!words.hints.every(ok)) return { task: "hints", detail: `each hint is ${detail.replace("expected ", "")}` };
+  if (words.success_message !== void 0 && !ok(words.success_message)) return { message: true, detail };
+  return {};
 }
 function inputContext(input) {
   if (!input.turn_id.trim()) throw new Error("turn_id is required");
@@ -31383,7 +31412,13 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           ...[...withdrawnNotes.keys()].some((from) => from <= section) ? { removed_picture: [...withdrawnNotes].filter(([from]) => from <= section).flatMap(([, notes]) => [...notes.values()]).join(" ") } : {},
           ...sectionErrors.has(section) ? { previous_validation_error: errorFeedback(sectionErrors.get(section)) } : {}
         }),
-        response_schema: buildLessonPlanSectionDraftJsonSchema(outline, section, allowedNumberIndexes, taskNumberIndexesForSection(outline, drafts, section, allowedNumberIndexes))
+        response_schema: buildLessonPlanSectionDraftJsonSchema(
+          outline,
+          section,
+          allowedNumberIndexes,
+          taskNumberIndexesForSection(outline, drafts, section, allowedNumberIndexes),
+          practiceCardPositionsForSection(outline, drafts, section)
+        )
       });
       modelCalls += 1;
     } catch (error) {
