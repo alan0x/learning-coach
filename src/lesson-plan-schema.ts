@@ -14,6 +14,34 @@ import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
 
+/**
+ * Gemini's structured-output budget (gemini-3.6-flash through the Gemini API, probed 2026-11-28 through Coach's own
+ * provider code): a response schema past it is refused with HTTP 400 "The specified schema produces a constraint that
+ * has too many states for serving". What counts is the schema's text with every `$ref` written out where it is used
+ * (`inlinedSchemaBytes`): on the admission bootstrap, last accepted 14,249 B, first rejected 14,333 B. Neither the raw
+ * size nor the property count separates them: a schema with its place enum moved into `$defs` and used more often was
+ * refused below an accepted raw size, and one with the same 145 properties and shorter names was accepted. The budget
+ * keeps a margin below the last accepted size. The first request, which carries every offered recipe, is kept within
+ * it (`withinProviderBudget`); the guard in test/provider-schema-budget.test.mjs checks the first request and the
+ * outline under every combination of the trial recipes, and a later section drawing one picture of each recipe. The
+ * longer-term fix is to send each request only the components it can use (owner, 2026-11-24).
+ */
+export const PROVIDER_SCHEMA_BUDGET_BYTES = 14_000;
+// A schema padded to 14,015 B was accepted (2026-11-28), so the budget itself is within what the provider takes.
+
+/** A schema's size as the provider counts it: minified JSON with every `$ref` written out where it is used. */
+export function inlinedSchemaBytes(schema: LessonPlanJsonSchema): number {
+  const definitions = (schema.$defs && typeof schema.$defs === "object" ? schema.$defs : {}) as Record<string, unknown>;
+  const expand = (value: unknown, depth: number): unknown => {
+    if (Array.isArray(value)) return value.map((item) => expand(item, depth));
+    if (!value || typeof value !== "object") return value;
+    const record = value as Record<string, unknown>;
+    if (typeof record.$ref === "string" && depth < 32) return expand(definitions[record.$ref.split("/").at(-1)!], depth + 1);
+    return Object.fromEntries(Object.entries(record).filter(([key]) => key !== "$defs").map(([key, child]) => [key, expand(child, depth)]));
+  };
+  return Buffer.byteLength(JSON.stringify(expand(schema, 0)));
+}
+
 const capabilityNames = LESSON_PLAN_CAPABILITY_NAMES;
 const timingNames = ["before_speech", "during_speech", "after_speech"];
 const deliveryNames = ["neutral", "patient", "encouraging", "careful", "emphatic"];
@@ -83,7 +111,92 @@ function vertexCompatible(value: LessonPlanJsonSchema): LessonPlanJsonSchema {
   return result;
 }
 
-function coerceModelNumbers(value: unknown, schema: unknown, path: string): unknown {
+/**
+ * The first request's schema within the provider's budget (`PROVIDER_SCHEMA_BUDGET_BYTES`; the first request carries
+ * every offered recipe, so the trial recipes grow it). One within the budget is returned as built, byte for byte: every
+ * first request with the trial recipes off is. Past it, the decimals its first section writes are opened, in two steps,
+ * each only while the schema is still past the budget:
+ * 1. the mantissa's range goes (a decimal's, and a number task's `value_mantissa`);
+ * 2. the scale's 0 to 12 goes too (only the camera request with five or six trial recipes needs it, 2026-11-28).
+ * The range is then Coach's: a value written past it is held as the range holds a lesson number
+ * (`modelDecimalWithinRange`), and one the range cannot hold (a whole part past 10^12) leaves out that number or the
+ * entry that holds it, recorded (`coerceModelNumbers` with its drops; a number task in lowering), never a repair. The
+ * outline's numbers keep their range (an outline cannot lose one), and a later section's schema is built as before
+ * (one picture's is under 6 KB; a section allowed every recipe at once is not guarded, FOLLOWUPS 12).
+ */
+function withinProviderBudget(schema: LessonPlanJsonSchema): LessonPlanJsonSchema {
+  if (inlinedSchemaBytes(schema) <= PROVIDER_SCHEMA_BUDGET_BYTES) return schema;
+  const properties = schema.properties as Record<string, Record<string, unknown>> | undefined;
+  const course = properties?.course?.properties as Record<string, unknown> | undefined;
+  const section = course?.first_section ?? properties?.first_section;
+  if (!section || typeof section !== "object") return schema;
+  for (const step of ["mantissa", "scale"] as const) {
+    let opened = false;
+    const visit = (candidate: unknown, key?: string): void => {
+      if (Array.isArray(candidate)) { candidate.forEach((item) => visit(item)); return; }
+      if (!candidate || typeof candidate !== "object") return;
+      const record = candidate as Record<string, unknown>;
+      if (typeof record.$ref === "string" && record.$ref.startsWith("#/$defs/modelDecimal")) {
+        record.$ref = step === "mantissa" ? "#/$defs/modelDecimalOpenRange" : "#/$defs/modelDecimalOpen";
+        opened = true;
+        return;
+      }
+      if (key === `value_${step}`) {
+        for (const field of Object.keys(record)) delete record[field];
+        record.type = "integer";
+        return;
+      }
+      for (const [childKey, child] of Object.entries(record)) {
+        if (childKey === "properties" && child && typeof child === "object" && !Array.isArray(child)) {
+          for (const [name, property] of Object.entries(child as Record<string, unknown>)) visit(property, name);
+        } else visit(child);
+      }
+    };
+    visit(section);
+    if (opened) {
+      const definitions = { ...(schema.$defs as Record<string, unknown>) };
+      delete definitions.modelDecimalOpenRange;
+      schema.$defs = {
+        ...definitions,
+        ...(step === "mantissa"
+          ? { modelDecimalOpenRange: object({ mantissa: { type: "integer" }, scale: { enum: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] } }, ["mantissa", "scale"]) }
+          : { modelDecimalOpen: object({ mantissa: { type: "integer" }, scale: { type: "integer" } }, ["mantissa", "scale"]) }),
+      };
+    }
+    if (inlinedSchemaBytes(schema) <= PROVIDER_SCHEMA_BUDGET_BYTES) break;
+  }
+  return schema;
+}
+
+/** The path of a decimal the model wrote outside what a lesson number holds, and why, as a fact. */
+export interface ModelNumberDrop { path: string; detail: string }
+
+/**
+ * The value of { mantissa, scale } written outside the range, held as the range holds a lesson number: exactly when it
+ * can be (trailing zeros dropped: 7 as { 70000000000000, 13 }), else to as many places as fit (two thirds as
+ * { 6666666666666667, 16 } is 0.666666666667), as the range would have had the model write it. Undefined when the
+ * range holds no such value: a whole part past 10^12, or no finite value.
+ */
+export function modelDecimalWithinRange(mantissa: number, scale: number): { mantissa: number; scale: number } | undefined {
+  const value = mantissa / 10 ** scale;
+  if (!Number.isFinite(value)) return undefined;
+  for (let places = 12; places >= 0; places -= 1) {
+    const digits = Math.round(value * 10 ** places);
+    if (Math.abs(digits) <= 1_000_000_000_000) {
+      let held = { mantissa: digits, scale: places };
+      while (held.scale > 0 && held.mantissa % 10 === 0) held = { mantissa: held.mantissa / 10, scale: held.scale - 1 };
+      return held;
+    }
+  }
+  return undefined;
+}
+
+/** A decimal outside the range, on its way up to the number or the entry that goes with it (`coerceModelNumbers`). */
+class OutOfRange {
+  constructor(readonly detail: string) {}
+}
+
+function coerceModelNumbers(value: unknown, schema: unknown, path: string, drops?: ModelNumberDrop[], arrayItem = false): unknown {
   if (!schema || typeof schema !== "object" || Array.isArray(schema)) return value;
   const shape = schema as Record<string, unknown>;
   if (shape.type === "number") {
@@ -99,6 +212,16 @@ function coerceModelNumbers(value: unknown, schema: unknown, path: string): unkn
       throw new LessonPlanError("LESSON_PLAN_MODEL_NUMBER", path, "expected { mantissa, scale } for a decimal number");
     }
     const decimal = value as Record<string, unknown>;
+    // Two whole numbers outside the range (a schema past the provider's budget leaves the range to Coach,
+    // `withinProviderBudget`). With drops: the value is held as the range holds a lesson number (`modelDecimalWithinRange`);
+    // one the range cannot hold (a whole part past 10^12) goes, that number alone, never the section.
+    if (drops && Object.keys(decimal).every((key) => key === "mantissa" || key === "scale")
+      && Number.isInteger(decimal.mantissa) && Number.isInteger(decimal.scale)
+      && (Math.abs(Number(decimal.mantissa)) > 1_000_000_000_000 || Number(decimal.scale) < 0 || Number(decimal.scale) > 12)) {
+      const within = modelDecimalWithinRange(Number(decimal.mantissa), Number(decimal.scale));
+      if (within !== undefined) return within.mantissa / 10 ** within.scale;
+      return new OutOfRange(`{ mantissa: ${String(decimal.mantissa)}, scale: ${String(decimal.scale)} } is outside a lesson number (mantissa at most 10^12 in size, scale 0 to 12)`);
+    }
     if (Object.keys(decimal).some((key) => key !== "mantissa" && key !== "scale")
       || !Number.isInteger(decimal.mantissa)
       || Math.abs(Number(decimal.mantissa)) > 1_000_000_000_000
@@ -115,17 +238,28 @@ function coerceModelNumbers(value: unknown, schema: unknown, path: string): unkn
   }
   if (shape.type === "array") {
     if (!Array.isArray(value)) return value;
-    return value.map((item, index) => coerceModelNumbers(item, shape.items, `${path}[${index}]`));
+    // An entry that holds a number outside the range goes alone (an animation, a point, a solid).
+    return value.flatMap((item, index) => {
+      const coerced = coerceModelNumbers(item, shape.items, `${path}[${index}]`, drops, true);
+      if (!(coerced instanceof OutOfRange)) return [coerced];
+      drops!.push({ path: `${path}[${index}]`, detail: `${coerced.detail}; the entry is left out` });
+      return [];
+    });
   }
   if (shape.type === "object") {
     if (!value || typeof value !== "object" || Array.isArray(value)) return value;
     const properties = shape.properties && typeof shape.properties === "object" && !Array.isArray(shape.properties)
       ? shape.properties as Record<string, unknown>
       : {};
-    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, child]) => [
-      key,
-      coerceModelNumbers(child, properties[key], `${path}.${key}`),
-    ]));
+    const entries: Array<[string, unknown]> = [];
+    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+      const coerced = coerceModelNumbers(child, properties[key], `${path}.${key}`, drops);
+      if (!(coerced instanceof OutOfRange)) { entries.push([key, coerced]); continue; }
+      // In an entry of a list, the entry goes with it; elsewhere (a card's parameters) only that number goes.
+      if (arrayItem) return new OutOfRange(`${key}: ${coerced.detail}`);
+      drops!.push({ path: `${path}.${key}`, detail: `${coerced.detail}; the number is left out` });
+    }
+    return Object.fromEntries(entries);
   }
   return value;
 }
@@ -162,13 +296,24 @@ function modelReusableBoardSchema(): LessonPlanJsonSchema {
   }, ["kind", "board_kind"]);
 }
 
-function visualParametersSchema(allowedCapabilities: LessonPlanCapability[]): LessonPlanJsonSchema {
+/**
+ * A create's parameters. `secondCard` false leaves out the parameters a recipe writes only on a second card of its kind
+ * (`second_card_parameters`, its example): a second card is drawn in a later section than the kind's first, so section 1
+ * never writes one (and the first request's schema stays within the provider's budget, `PROVIDER_SCHEMA_BUDGET_BYTES`).
+ */
+function visualParametersSchema(allowedCapabilities: LessonPlanCapability[], secondCard = true): LessonPlanJsonSchema {
   const modelParameters = new Set(allowedCapabilities.flatMap(
     (capability) => [...LESSON_PLAN_CAPABILITY_REGISTRY[capability].model_parameter_names],
   ));
   const declared: Record<string, unknown> = {};
   if (modelParameters.has("title")) declared.title = string(240);
   for (const capability of allowedCapabilities) Object.assign(declared, RECIPE_SCHEMA_PROPERTIES[capability]);
+  if (!secondCard) {
+    for (const capability of allowedCapabilities) {
+      const examples = (LESSON_PLAN_CAPABILITY_REGISTRY[capability] as { second_card_parameters?: readonly string[] }).second_card_parameters ?? [];
+      for (const name of examples) delete declared[name];
+    }
+  }
   const order: readonly string[] = SCHEMA_PROPERTY_ORDER;
   const properties = Object.fromEntries([
     ...order.filter((name) => name in declared),
@@ -217,6 +362,8 @@ function actionCollectionSchemas(
   courseVisualPositions: number[] = [],
   includeVisualCreates = true,
   includeVisualCapability = true,
+  /** False in section 1, which never draws a second card (`visualParametersSchema`). */
+  secondCard = true,
 ): Record<string, LessonPlanJsonSchema> {
   const timing = { enum: timingNames };
   const collection = (items: LessonPlanJsonSchema): LessonPlanJsonSchema => ({ type: "array", items });
@@ -235,7 +382,7 @@ function actionCollectionSchemas(
           : {}),
         content: object({
           ...(includeVisualCapability ? { capability: { enum: allowedCapabilities } } : {}),
-          parameters: visualParametersSchema(allowedCapabilities),
+          parameters: visualParametersSchema(allowedCapabilities, secondCard),
           ...(numberCount > 0 ? {
             numbers: {
               type: "array",
@@ -349,7 +496,7 @@ function courseVisualCreatesSchema(
       moment: integer(1, 12),
       timing: { enum: timingNames },
       content: object({
-        parameters: visualParametersSchema([capability]),
+        parameters: visualParametersSchema([capability], sectionIndex > 1),
         ...(numberCount > 0 && numberLimit > 0 && !recipeDeclares(capability, "numbers_in_parameters") ? {
           numbers: {
             type: "array",
@@ -512,10 +659,10 @@ export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0): Lesson
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return vertexCompatible(object({
+  return withinProviderBudget(vertexCompatible(object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount),
     first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(), 1, true),
-  }, ["outline", "first_section"]));
+  }, ["outline", "first_section"])));
 }
 
 export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0): LessonPlanJsonSchema {
@@ -527,11 +674,11 @@ export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0
     first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(), 1, true),
   }, ["outline", "first_section"]);
   course.nullable = true;
-  return vertexCompatible(object({
+  return withinProviderBudget(vertexCompatible(object({
     disposition: { enum: ["generate_lesson", "clarify", "ignore"] },
     learner_response: string(480),
     course,
-  }, ["disposition", "learner_response", "course"]));
+  }, ["disposition", "learner_response", "course"])));
 }
 
 export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0): LessonPlanJsonSchema {
@@ -543,7 +690,7 @@ export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCou
     first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(), 1, true),
   }, ["outline", "first_section"]);
   course.nullable = true;
-  return vertexCompatible(object({
+  return withinProviderBudget(vertexCompatible(object({
     disposition: { enum: ["generate_lesson", "clarify", "ignore"] },
     learner_response: string(480),
     image_observation: object({
@@ -552,7 +699,7 @@ export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCou
       uncertainties: { type: "array", maxItems: 12, items: string(480) },
     }, ["readability", "observed_content", "uncertainties"]),
     course,
-  }, ["disposition", "learner_response", "image_observation", "course"]));
+  }, ["disposition", "learner_response", "image_observation", "course"])));
 }
 
 /**
@@ -731,6 +878,7 @@ function lessonPlanSectionDraftShapeJsonSchema(
         .map(({ position }) => position),
     bootstrapPermissive,
     !bootstrapPermissive,
+    sectionIndex > 1,
   );
   const cards = cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allowedCapabilities);
   const allowedNumbers = new Set(allowedNumberIndexes);
@@ -814,18 +962,22 @@ export function coerceLessonPlanSectionModelNumbers(
   outlineValue: unknown,
   sectionIndex: number,
   allowedNumberIndexes?: number[],
+  /** With it, a decimal outside the range leaves out that number or its entry, recorded here, instead of failing. */
+  drops?: ModelNumberDrop[],
 ): unknown {
   return coerceModelNumbers(
     value,
     lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, false, allowedNumberIndexes),
     "$lessonPlanModelSection",
+    drops,
   );
 }
 
-export function coerceLessonPlanBootstrapSectionModelNumbers(value: unknown): unknown {
+export function coerceLessonPlanBootstrapSectionModelNumbers(value: unknown, drops?: ModelNumberDrop[]): unknown {
   return coerceModelNumbers(
     value,
     lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(), 1, true),
     "$lessonPlanModelSection",
+    drops,
   );
 }
