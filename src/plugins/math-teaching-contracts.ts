@@ -41,7 +41,11 @@ export function fixedLineSamples(visual: LessonPlanVisualContent): boolean {
     && affineTokens(tokens as LessonPlanMathToken[]);
 }
 
-/** Normalize only an input mechanism whose binding is known, never a math claim. */
+/**
+ * Normalize only an input mechanism whose binding is known, never a math claim. The rewrite says what changes
+ * (a point's x-coordinate), never the control or how to work it: how-to is the component's own fixed text
+ * (owner, 2026-11-28).
+ */
 export function normalizePlotInputInstructions(plan: LessonPlan): void {
   const visuals = plan.sections.flatMap(s => s.moments.flatMap(m => m.actions))
     .filter(a => a.action === "create" && a.kind === "visual")
@@ -53,21 +57,21 @@ export function normalizePlotInputInstructions(plan: LessonPlan): void {
   for (const section of plan.sections) for (const moment of section.moments) {
     moment.narration = moment.narration
       .replace(/(?:directly\s+)?drag(?:ging)?\s+(?:the\s+)?point\s+([AB])\b/gi,
-        (_match, label: string) => `adjusting the horizontal-coordinate slider for point ${label}`)
+        (_match, label: string) => `adjusting the x-coordinate of point ${label}`)
       .replace(/(?:移动|调整|拖动|拖拽)点\s*([AB])\s*(?:或|和|、)\s*(?:点\s*)?([AB])(?:的)?(?:位置|横坐标)/g,
-        (_match, first:string, second:string) => `调整点 ${first} 或点 ${second} 的横坐标滑块`)
+        (_match, first:string, second:string) => `调整点 ${first} 或点 ${second} 的横坐标`)
       .replace(/(?:直接)?拖(?:动|拽)(?:图上|图中|曲线上)?(?:的)?点\s*([AB])/g,
-        (_match, label:string) => `调整点 ${label} 的横坐标滑块`);
+        (_match, label:string) => `调整点 ${label} 的横坐标`);
     if (samplesFixedLine) {
       moment.narration = moment.narration
         .replace(/[^。！？!?；;]*斜率如何保持不变或发生变化[^。！？!?；;]*/g,
           "观察 Δx 与 Δy 如何同比例变化，并验证斜率保持不变")
         .replace(/[^。！？!?；;]*(?:纵向|高度|纵坐标).{0,12}(?:变大|改变|变化).{0,12}(?:横向|横坐标).{0,12}不变[^。！？!?；;]*/g,
-          "调整点 A 或点 B 的横坐标滑块，观察 Δx 与 Δy 同比例变化，斜率保持不变")
+          "调整点 A 或点 B 的横坐标，观察 Δx 与 Δy 同比例变化，斜率保持不变")
         .replace(/[^。！？!?；;]*(?:看看|观察).{0,36}(?:斜率|倾斜程度).{0,32}(?:变化|改变)[^。！？!?；;]*/g,
-          "调整点 A 或点 B 的横坐标滑块，观察 Δx 与 Δy 同比例变化，斜率保持不变")
+          "调整点 A 或点 B 的横坐标，观察 Δx 与 Δy 同比例变化，斜率保持不变")
         .replace(/[^。！？!?；;]*(?:调整|移动|拖动|拖拽).{0,36}点.{0,36}(?:观察|看看).{0,36}(?:斜率|倾斜程度)[^。！？!?；;]*/g,
-          "调整点 A 或点 B 的横坐标滑块，观察 Δx 与 Δy 同比例变化，斜率保持不变");
+          "调整点 A 或点 B 的横坐标，观察 Δx 与 Δy 同比例变化，斜率保持不变");
     }
   }
   if (samplesFixedLine) for (const section of plan.sections) {
@@ -225,8 +229,9 @@ export function validateTeachingClaims(plan: LessonPlan): void {
         && !/趋近|趋于|极限|无限|越来越|近似|接近/.test(section.moments.slice(0,mi+1).map(m => m.narration).join(" "))) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH",`$plan.sections[${si}].moments[${mi}]`,"finite sectors have curved edges; base tends to pi*r and height tends to r as subdivisions increase");
       }
+      // Narration normalizePlotInputInstructions rewrote passes as it did when the rewrite named the slider.
       if (plots.length && /拖(?:动|拽)(?:图上|图中|曲线上|一下|这个|那个|两个|两|的|\s)*(?:点\s*[ABＰP]|[ABＰP]\s*点|两个点|两点)/.test(text)
-        && !/滑块|滑杆/.test(text)) {
+        && !/滑块|滑杆|调整点 [AB](?: 或点 [AB])? 的横坐标/.test(text)) {
         throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH",`$plan.sections[${si}].moments[${mi}]`,"use the point's horizontal-coordinate slider; directly dragging plot points is unavailable");
       }
       if (onlyFixedLineSamples && claims.some(claim =>
