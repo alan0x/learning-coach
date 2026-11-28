@@ -354,8 +354,9 @@ function normalizeProgramOwnedNumberRanges(plan: LessonPlan): void {
         const value = Number(activity.value.toPrecision(12));
         const label = definition.label?.trim() || compileText(plan, "数值");
         const unit = definition.unit?.trim();
-        activity.prompt = compileText(plan, "请把{{v0}}调到 {{v1}}{{v2}}。", { v0: label, v1: value, v2: unit ? ` ${unit}` : "" });
-        activity.success_message = compileText(plan, "完成，{{v0}}已经调到 {{v1}}{{v2}}。", { v0: label, v1: value, v2: unit ? ` ${unit}` : "" });
+        // The program's own words for a target it moved: the goal, never the control or how to work it (owner, 2026-11-28).
+        activity.prompt = compileText(plan, "目标：{{v0}}是 {{v1}}{{v2}}。", { v0: label, v1: value, v2: unit ? ` ${unit}` : "" });
+        activity.success_message = compileText(plan, "完成，{{v0}}现在是 {{v1}}{{v2}}。", { v0: label, v1: value, v2: unit ? ` ${unit}` : "" });
       }
     }
   }
@@ -442,9 +443,10 @@ function moveMetTarget(
   const label = definition.label?.trim() || compileText(plan, "数值");
   const unit = definition.unit?.trim();
   const formatted = Number(alternative.toPrecision(12));
-  activity.prompt = compileText(plan, "请把{{v0}}调到 {{v1}}{{v2}}。", { v0: label, v1: formatted, v2: unit ? ` ${unit}` : "" });
-  activity.hints = [compileText(plan, "拖动左下角的滑杆，观察数值和画面同步变化。")];
-  activity.success_message = compileText(plan, "完成，{{v0}}已经调到 {{v1}}{{v2}}。", { v0: label, v1: formatted, v2: unit ? ` ${unit}` : "" });
+  // The goal and the mathematics, never the control or how to work it (owner, 2026-11-28).
+  activity.prompt = compileText(plan, "目标：{{v0}}是 {{v1}}{{v2}}。", { v0: label, v1: formatted, v2: unit ? ` ${unit}` : "" });
+  activity.hints = [compileText(plan, "观察数值和画面怎样一起变化。")];
+  activity.success_message = compileText(plan, "完成，{{v0}}现在是 {{v1}}{{v2}}。", { v0: label, v1: formatted, v2: unit ? ` ${unit}` : "" });
 }
 
 function resolveMetNumberTargets(plan: LessonPlan): void {

@@ -1531,9 +1531,10 @@ function lowerModelActivityNumbers(
       const formattedValue = Number(reachableValue.toPrecision(12));
       const label = definition.label?.trim() || lessonText(language, "数值");
       const unit = definition.unit?.trim();
-      lowered.prompt = lessonText(language, "请把{{v0}}调到 {{v1}}{{v2}}。", { v0: label, v1: formattedValue, v2: unit ? ` ${unit}` : "" });
-      lowered.hints = [lessonText(language, "拖动左下角的滑杆，观察数值和画面同步变化。")];
-      lowered.success_message = lessonText(language, "完成，{{v0}}已经调到 {{v1}}{{v2}}。", { v0: label, v1: formattedValue, v2: unit ? ` ${unit}` : "" });
+      // The program's own words for a target it moved: the goal, never the control or how to work it (owner, 2026-11-28).
+      lowered.prompt = lessonText(language, "目标：{{v0}}是 {{v1}}{{v2}}。", { v0: label, v1: formattedValue, v2: unit ? ` ${unit}` : "" });
+      lowered.hints = [lessonText(language, "观察数值和画面怎样一起变化。")];
+      lowered.success_message = lessonText(language, "完成，{{v0}}现在是 {{v1}}{{v2}}。", { v0: label, v1: formattedValue, v2: unit ? ` ${unit}` : "" });
     }
     const precision = 10 ** 12;
     lowered.value = Math.round(reachableValue * precision) / precision;

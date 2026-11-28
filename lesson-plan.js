@@ -28,9 +28,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../pr3/node_modules/ajv/dist/compile/codegen/code.js
+// node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/codegen/code.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.regexpCode = exports.getEsmExportName = exports.getProperty = exports.safeStringify = exports.stringify = exports.strConcat = exports.addCodeArg = exports.str = exports._ = exports.nil = exports._Code = exports.Name = exports.IDENTIFIER = exports._CodeOrName = void 0;
@@ -182,9 +182,9 @@ var require_code = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/codegen/scope.js
+// node_modules/ajv/dist/compile/codegen/scope.js
 var require_scope = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ValueScope = exports.ValueScopeName = exports.Scope = exports.varKinds = exports.UsedValueState = void 0;
@@ -327,9 +327,9 @@ var require_scope = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/codegen/index.js
+// node_modules/ajv/dist/compile/codegen/index.js
 var require_codegen = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/codegen/index.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.or = exports.and = exports.not = exports.CodeGen = exports.operators = exports.varKinds = exports.ValueScopeName = exports.ValueScope = exports.Scope = exports.Name = exports.regexpCode = exports.stringify = exports.getProperty = exports.nil = exports.strConcat = exports.str = exports._ = void 0;
@@ -1047,9 +1047,9 @@ var require_codegen = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/util.js
+// node_modules/ajv/dist/compile/util.js
 var require_util = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/util.js"(exports) {
+  "node_modules/ajv/dist/compile/util.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.checkStrictMode = exports.getErrorPath = exports.Type = exports.useFunc = exports.setEvaluated = exports.evaluatedPropsToName = exports.mergeEvaluated = exports.eachItem = exports.unescapeJsonPointer = exports.escapeJsonPointer = exports.escapeFragment = exports.unescapeFragment = exports.schemaRefOrVal = exports.schemaHasRulesButRef = exports.schemaHasRules = exports.checkUnknownRules = exports.alwaysValidSchema = exports.toHash = void 0;
@@ -1214,9 +1214,9 @@ var require_util = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/names.js
+// node_modules/ajv/dist/compile/names.js
 var require_names = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/names.js"(exports) {
+  "node_modules/ajv/dist/compile/names.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -1253,9 +1253,9 @@ var require_names = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/errors.js
+// node_modules/ajv/dist/compile/errors.js
 var require_errors = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/errors.js"(exports) {
+  "node_modules/ajv/dist/compile/errors.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendErrors = exports.resetErrorsCount = exports.reportExtraError = exports.reportError = exports.keyword$DataError = exports.keywordError = void 0;
@@ -1375,9 +1375,9 @@ var require_errors = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/boolSchema.js
+// node_modules/ajv/dist/compile/validate/boolSchema.js
 var require_boolSchema = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.boolOrEmptySchema = exports.topBoolOrEmptySchema = void 0;
@@ -1426,9 +1426,9 @@ var require_boolSchema = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/rules.js
+// node_modules/ajv/dist/compile/rules.js
 var require_rules = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/rules.js"(exports) {
+  "node_modules/ajv/dist/compile/rules.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getRules = exports.isJSONType = void 0;
@@ -1457,9 +1457,9 @@ var require_rules = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/applicability.js
+// node_modules/ajv/dist/compile/validate/applicability.js
 var require_applicability = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.shouldUseRule = exports.shouldUseGroup = exports.schemaHasRulesForType = void 0;
@@ -1480,9 +1480,9 @@ var require_applicability = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/dataType.js
+// node_modules/ajv/dist/compile/validate/dataType.js
 var require_dataType = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.reportTypeError = exports.checkDataTypes = exports.checkDataType = exports.coerceAndCheckDataType = exports.getJSONTypes = exports.getSchemaTypes = exports.DataType = void 0;
@@ -1664,9 +1664,9 @@ var require_dataType = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/defaults.js
+// node_modules/ajv/dist/compile/validate/defaults.js
 var require_defaults = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.assignDefaults = void 0;
@@ -1701,9 +1701,9 @@ var require_defaults = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/code.js
+// node_modules/ajv/dist/vocabularies/code.js
 var require_code2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/code.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateUnion = exports.validateArray = exports.usePattern = exports.callValidateCode = exports.schemaProperties = exports.allSchemaProperties = exports.noPropertyInData = exports.propertyInData = exports.isOwnProperty = exports.hasPropFunc = exports.reportMissingProp = exports.checkMissingProp = exports.checkReportMissingProp = void 0;
@@ -1834,9 +1834,9 @@ var require_code2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/keyword.js
+// node_modules/ajv/dist/compile/validate/keyword.js
 var require_keyword = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateKeywordUsage = exports.validSchemaType = exports.funcKeywordCode = exports.macroKeywordCode = void 0;
@@ -1952,9 +1952,9 @@ var require_keyword = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/subschema.js
+// node_modules/ajv/dist/compile/validate/subschema.js
 var require_subschema = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendSubschemaMode = exports.extendSubschemaData = exports.getSubschema = void 0;
@@ -2035,9 +2035,9 @@ var require_subschema = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-deep-equal/index.js
+// node_modules/fast-deep-equal/index.js
 var require_fast_deep_equal = __commonJS({
-  "../pr3/node_modules/fast-deep-equal/index.js"(exports, module) {
+  "node_modules/fast-deep-equal/index.js"(exports, module) {
     "use strict";
     module.exports = function equal(a, b) {
       if (a === b) return true;
@@ -2070,9 +2070,9 @@ var require_fast_deep_equal = __commonJS({
   }
 });
 
-// ../pr3/node_modules/json-schema-traverse/index.js
+// node_modules/json-schema-traverse/index.js
 var require_json_schema_traverse = __commonJS({
-  "../pr3/node_modules/json-schema-traverse/index.js"(exports, module) {
+  "node_modules/json-schema-traverse/index.js"(exports, module) {
     "use strict";
     var traverse = module.exports = function(schema, opts, cb) {
       if (typeof opts == "function") {
@@ -2158,9 +2158,9 @@ var require_json_schema_traverse = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/resolve.js
+// node_modules/ajv/dist/compile/resolve.js
 var require_resolve = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/resolve.js"(exports) {
+  "node_modules/ajv/dist/compile/resolve.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getSchemaRefs = exports.resolveUrl = exports.normalizeId = exports._getFullPath = exports.getFullPath = exports.inlineRef = void 0;
@@ -2314,9 +2314,9 @@ var require_resolve = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/index.js
+// node_modules/ajv/dist/compile/validate/index.js
 var require_validate = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/index.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getData = exports.KeywordCxt = exports.validateFunctionCode = void 0;
@@ -2822,9 +2822,9 @@ var require_validate = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/validation_error.js
+// node_modules/ajv/dist/runtime/validation_error.js
 var require_validation_error = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/validation_error.js"(exports) {
+  "node_modules/ajv/dist/runtime/validation_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var ValidationError = class extends Error {
@@ -2838,9 +2838,9 @@ var require_validation_error = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/ref_error.js
+// node_modules/ajv/dist/compile/ref_error.js
 var require_ref_error = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/ref_error.js"(exports) {
+  "node_modules/ajv/dist/compile/ref_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var resolve_1 = require_resolve();
@@ -2855,9 +2855,9 @@ var require_ref_error = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/index.js
+// node_modules/ajv/dist/compile/index.js
 var require_compile = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/index.js"(exports) {
+  "node_modules/ajv/dist/compile/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.resolveSchema = exports.getCompilingSchema = exports.resolveRef = exports.compileSchema = exports.SchemaEnv = void 0;
@@ -3079,9 +3079,9 @@ var require_compile = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/data.json
+// node_modules/ajv/dist/refs/data.json
 var require_data = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/data.json"(exports, module) {
+  "node_modules/ajv/dist/refs/data.json"(exports, module) {
     module.exports = {
       $id: "https://raw.githubusercontent.com/ajv-validator/ajv/master/lib/refs/data.json#",
       description: "Meta-schema for $data reference (JSON AnySchema extension proposal)",
@@ -3098,9 +3098,9 @@ var require_data = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-uri/lib/utils.js
+// node_modules/fast-uri/lib/utils.js
 var require_utils = __commonJS({
-  "../pr3/node_modules/fast-uri/lib/utils.js"(exports, module) {
+  "node_modules/fast-uri/lib/utils.js"(exports, module) {
     "use strict";
     var isUUID = RegExp.prototype.test.bind(/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu);
     var isIPv4 = RegExp.prototype.test.bind(/^(?:(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)$/u);
@@ -3411,9 +3411,9 @@ var require_utils = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-uri/lib/schemes.js
+// node_modules/fast-uri/lib/schemes.js
 var require_schemes = __commonJS({
-  "../pr3/node_modules/fast-uri/lib/schemes.js"(exports, module) {
+  "node_modules/fast-uri/lib/schemes.js"(exports, module) {
     "use strict";
     var { isUUID } = require_utils();
     var URN_REG = /([\da-z][\d\-a-z]{0,31}):((?:[\w!$'()*+,\-.:;=@]|%[\da-f]{2})+)/iu;
@@ -3621,9 +3621,9 @@ var require_schemes = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-uri/index.js
+// node_modules/fast-uri/index.js
 var require_fast_uri = __commonJS({
-  "../pr3/node_modules/fast-uri/index.js"(exports, module) {
+  "node_modules/fast-uri/index.js"(exports, module) {
     "use strict";
     var { normalizeIPv6, removeDotSegments, recomposeAuthority, normalizePercentEncoding, normalizePathEncoding, escapePreservingEscapes, reescapeHostDelimiters, isIPv4, nonSimpleDomain } = require_utils();
     var { SCHEMES, getSchemeHandler } = require_schemes();
@@ -3933,9 +3933,9 @@ var require_fast_uri = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/uri.js
+// node_modules/ajv/dist/runtime/uri.js
 var require_uri = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/uri.js"(exports) {
+  "node_modules/ajv/dist/runtime/uri.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var uri = require_fast_uri();
@@ -3944,9 +3944,9 @@ var require_uri = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/core.js
+// node_modules/ajv/dist/core.js
 var require_core = __commonJS({
-  "../pr3/node_modules/ajv/dist/core.js"(exports) {
+  "node_modules/ajv/dist/core.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = void 0;
@@ -4555,9 +4555,9 @@ var require_core = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/core/id.js
+// node_modules/ajv/dist/vocabularies/core/id.js
 var require_id = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var def = {
@@ -4570,9 +4570,9 @@ var require_id = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/core/ref.js
+// node_modules/ajv/dist/vocabularies/core/ref.js
 var require_ref = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.callRef = exports.getValidate = void 0;
@@ -4692,9 +4692,9 @@ var require_ref = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/core/index.js
+// node_modules/ajv/dist/vocabularies/core/index.js
 var require_core2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var id_1 = require_id();
@@ -4713,9 +4713,9 @@ var require_core2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitNumber.js
+// node_modules/ajv/dist/vocabularies/validation/limitNumber.js
 var require_limitNumber = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4745,9 +4745,9 @@ var require_limitNumber = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/multipleOf.js
+// node_modules/ajv/dist/vocabularies/validation/multipleOf.js
 var require_multipleOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4773,9 +4773,9 @@ var require_multipleOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/ucs2length.js
+// node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
+  "node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     function ucs2length(str) {
@@ -4799,9 +4799,9 @@ var require_ucs2length = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitLength.js
+// node_modules/ajv/dist/vocabularies/validation/limitLength.js
 var require_limitLength = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4831,9 +4831,9 @@ var require_limitLength = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/pattern.js
+// node_modules/ajv/dist/vocabularies/validation/pattern.js
 var require_pattern = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -4868,9 +4868,9 @@ var require_pattern = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitProperties.js
+// node_modules/ajv/dist/vocabularies/validation/limitProperties.js
 var require_limitProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4897,9 +4897,9 @@ var require_limitProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/required.js
+// node_modules/ajv/dist/vocabularies/validation/required.js
 var require_required = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -4979,9 +4979,9 @@ var require_required = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitItems.js
+// node_modules/ajv/dist/vocabularies/validation/limitItems.js
 var require_limitItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5008,9 +5008,9 @@ var require_limitItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/equal.js
+// node_modules/ajv/dist/runtime/equal.js
 var require_equal = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/equal.js"(exports) {
+  "node_modules/ajv/dist/runtime/equal.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var equal = require_fast_deep_equal();
@@ -5019,9 +5019,9 @@ var require_equal = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
+// node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
 var require_uniqueItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dataType_1 = require_dataType();
@@ -5086,9 +5086,9 @@ var require_uniqueItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/const.js
+// node_modules/ajv/dist/vocabularies/validation/const.js
 var require_const = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5115,9 +5115,9 @@ var require_const = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/enum.js
+// node_modules/ajv/dist/vocabularies/validation/enum.js
 var require_enum = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5164,9 +5164,9 @@ var require_enum = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/index.js
+// node_modules/ajv/dist/vocabularies/validation/index.js
 var require_validation = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var limitNumber_1 = require_limitNumber();
@@ -5202,9 +5202,9 @@ var require_validation = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
+// node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
 var require_additionalItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateAdditionalItems = void 0;
@@ -5255,9 +5255,9 @@ var require_additionalItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/items.js
+// node_modules/ajv/dist/vocabularies/applicator/items.js
 var require_items = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateTuple = void 0;
@@ -5312,9 +5312,9 @@ var require_items = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
+// node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
 var require_prefixItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var items_1 = require_items();
@@ -5329,9 +5329,9 @@ var require_prefixItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/items2020.js
+// node_modules/ajv/dist/vocabularies/applicator/items2020.js
 var require_items2020 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5364,9 +5364,9 @@ var require_items2020 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/contains.js
+// node_modules/ajv/dist/vocabularies/applicator/contains.js
 var require_contains = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5458,9 +5458,9 @@ var require_contains = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/dependencies.js
+// node_modules/ajv/dist/vocabularies/applicator/dependencies.js
 var require_dependencies = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateSchemaDeps = exports.validatePropertyDeps = exports.error = void 0;
@@ -5552,9 +5552,9 @@ var require_dependencies = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
+// node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
 var require_propertyNames = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5595,9 +5595,9 @@ var require_propertyNames = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
+// node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
 var require_additionalProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5701,9 +5701,9 @@ var require_additionalProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/properties.js
+// node_modules/ajv/dist/vocabularies/applicator/properties.js
 var require_properties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var validate_1 = require_validate();
@@ -5759,9 +5759,9 @@ var require_properties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
+// node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
 var require_patternProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5833,9 +5833,9 @@ var require_patternProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/not.js
+// node_modules/ajv/dist/vocabularies/applicator/not.js
 var require_not = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -5864,9 +5864,9 @@ var require_not = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/anyOf.js
+// node_modules/ajv/dist/vocabularies/applicator/anyOf.js
 var require_anyOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5881,9 +5881,9 @@ var require_anyOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/oneOf.js
+// node_modules/ajv/dist/vocabularies/applicator/oneOf.js
 var require_oneOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5939,9 +5939,9 @@ var require_oneOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/allOf.js
+// node_modules/ajv/dist/vocabularies/applicator/allOf.js
 var require_allOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -5966,9 +5966,9 @@ var require_allOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/if.js
+// node_modules/ajv/dist/vocabularies/applicator/if.js
 var require_if = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6035,9 +6035,9 @@ var require_if = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/thenElse.js
+// node_modules/ajv/dist/vocabularies/applicator/thenElse.js
 var require_thenElse = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -6053,9 +6053,9 @@ var require_thenElse = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/index.js
+// node_modules/ajv/dist/vocabularies/applicator/index.js
 var require_applicator = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var additionalItems_1 = require_additionalItems();
@@ -6101,9 +6101,9 @@ var require_applicator = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js
+// node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js
 var require_dynamicAnchor = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.dynamicAnchor = void 0;
@@ -6136,9 +6136,9 @@ var require_dynamicAnchor = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js
+// node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js
 var require_dynamicRef = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.dynamicRef = void 0;
@@ -6182,9 +6182,9 @@ var require_dynamicRef = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js
+// node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js
 var require_recursiveAnchor = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dynamicAnchor_1 = require_dynamicAnchor();
@@ -6203,9 +6203,9 @@ var require_recursiveAnchor = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js
+// node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js
 var require_recursiveRef = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dynamicRef_1 = require_dynamicRef();
@@ -6218,9 +6218,9 @@ var require_recursiveRef = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/index.js
+// node_modules/ajv/dist/vocabularies/dynamic/index.js
 var require_dynamic = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dynamicAnchor_1 = require_dynamicAnchor();
@@ -6232,9 +6232,9 @@ var require_dynamic = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/dependentRequired.js
+// node_modules/ajv/dist/vocabularies/validation/dependentRequired.js
 var require_dependentRequired = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/dependentRequired.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/dependentRequired.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dependencies_1 = require_dependencies();
@@ -6249,9 +6249,9 @@ var require_dependentRequired = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js
+// node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js
 var require_dependentSchemas = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dependencies_1 = require_dependencies();
@@ -6265,9 +6265,9 @@ var require_dependentSchemas = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitContains.js
+// node_modules/ajv/dist/vocabularies/validation/limitContains.js
 var require_limitContains = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitContains.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitContains.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -6285,9 +6285,9 @@ var require_limitContains = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/next.js
+// node_modules/ajv/dist/vocabularies/next.js
 var require_next = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/next.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/next.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dependentRequired_1 = require_dependentRequired();
@@ -6298,9 +6298,9 @@ var require_next = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js
+// node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js
 var require_unevaluatedProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6364,9 +6364,9 @@ var require_unevaluatedProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js
+// node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js
 var require_unevaluatedItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6408,9 +6408,9 @@ var require_unevaluatedItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/unevaluated/index.js
+// node_modules/ajv/dist/vocabularies/unevaluated/index.js
 var require_unevaluated = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/unevaluated/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/unevaluated/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var unevaluatedProperties_1 = require_unevaluatedProperties();
@@ -6420,9 +6420,9 @@ var require_unevaluated = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/format/format.js
+// node_modules/ajv/dist/vocabularies/format/format.js
 var require_format = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6510,9 +6510,9 @@ var require_format = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/format/index.js
+// node_modules/ajv/dist/vocabularies/format/index.js
 var require_format2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var format_1 = require_format();
@@ -6521,9 +6521,9 @@ var require_format2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/metadata.js
+// node_modules/ajv/dist/vocabularies/metadata.js
 var require_metadata = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.contentVocabulary = exports.metadataVocabulary = void 0;
@@ -6544,9 +6544,9 @@ var require_metadata = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/draft2020.js
+// node_modules/ajv/dist/vocabularies/draft2020.js
 var require_draft2020 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/draft2020.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/draft2020.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var core_1 = require_core2();
@@ -6572,9 +6572,9 @@ var require_draft2020 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/discriminator/types.js
+// node_modules/ajv/dist/vocabularies/discriminator/types.js
 var require_types = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.DiscrError = void 0;
@@ -6586,9 +6586,9 @@ var require_types = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/discriminator/index.js
+// node_modules/ajv/dist/vocabularies/discriminator/index.js
 var require_discriminator = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6691,9 +6691,9 @@ var require_discriminator = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/schema.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/schema.json
 var require_schema = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/schema.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/schema.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/schema",
@@ -6751,9 +6751,9 @@ var require_schema = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json
 var require_applicator2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/applicator",
@@ -6804,9 +6804,9 @@ var require_applicator2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json
 var require_unevaluated2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/unevaluated",
@@ -6824,9 +6824,9 @@ var require_unevaluated2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json
 var require_content = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/content",
@@ -6845,9 +6845,9 @@ var require_content = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json
 var require_core3 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/core",
@@ -6901,9 +6901,9 @@ var require_core3 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json
 var require_format_annotation = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/format-annotation",
@@ -6920,9 +6920,9 @@ var require_format_annotation = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json
 var require_meta_data = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/meta-data",
@@ -6961,9 +6961,9 @@ var require_meta_data = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json
 var require_validation2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/validation",
@@ -7056,9 +7056,9 @@ var require_validation2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/index.js
+// node_modules/ajv/dist/refs/json-schema-2020-12/index.js
 var require_json_schema_2020_12 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/index.js"(exports) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var metaSchema = require_schema();
@@ -7091,9 +7091,9 @@ var require_json_schema_2020_12 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/2020.js
+// node_modules/ajv/dist/2020.js
 var require__ = __commonJS({
-  "../pr3/node_modules/ajv/dist/2020.js"(exports, module) {
+  "node_modules/ajv/dist/2020.js"(exports, module) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.MissingRefError = exports.ValidationError = exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = exports.Ajv2020 = void 0;
@@ -7168,7 +7168,7 @@ var require__ = __commonJS({
   }
 });
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/numeric-answer.js
+// node_modules/octos-lesson-language/dist/packages/core/src/numeric-answer.js
 var FULL_WIDTH = {
   "\uFF0D": "-",
   "\u2212": "-",
@@ -7252,10 +7252,10 @@ function numericRowBlankCompletion(blank) {
   return blankCompletion(blank);
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/index.js
+// node_modules/octos-lesson-language/dist/packages/core/src/index.js
 var import__ = __toESM(require__(), 1);
 
-// ../pr3/node_modules/octos-lesson-language/dist/schema/authoring/v0.1.schema.json
+// node_modules/octos-lesson-language/dist/schema/authoring/v0.1.schema.json
 var v0_1_schema_default = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   $id: "https://octos.dev/schema/lesson/authoring/0.1",
@@ -8440,7 +8440,7 @@ var v0_1_schema_default = {
   }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/math-expression.js
+// node_modules/octos-lesson-language/dist/packages/core/src/math-expression.js
 var FUNCTIONS = {
   abs: Math.abs,
   acos: Math.acos,
@@ -8615,7 +8615,7 @@ function evaluateMathExpression(expression, variables) {
   return result;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/solid-face-targets.js
+// node_modules/octos-lesson-language/dist/packages/core/src/solid-face-targets.js
 function solidFaceKeys(object2) {
   const numbered = (prefix, count) => Array.from({ length: count }, (_, index) => `${prefix}-${index + 1}`);
   switch (object2.kind) {
@@ -8658,7 +8658,7 @@ function solidFaceTarget(objectId, face) {
   return `${objectId}-${face}-face`;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line.js
 var NUMBER_LINE_KIND = "number_line";
 var NUMBER_LINE_FEATURE = "plugin:math/number-line@1";
 var NUMBER_LINE_PLUGIN_VERSION = "0.2.0";
@@ -8929,7 +8929,7 @@ function planJumpLanes(content, jumps) {
   });
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model.js
 var FRACTION_MODEL_KIND = "fraction_model";
 var FRACTION_MODEL_FEATURE = "plugin:math/fraction-model@1";
 var FRACTION_MODEL_PLUGIN_VERSION = "0.4.0";
@@ -9057,7 +9057,7 @@ function validateFractionModelContent(raw, path, fail4, options = {}) {
   }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade.js
 var BASE_TEN_TRADE_KIND = "base_ten_trade";
 var BASE_TEN_TRADE_FEATURE = "plugin:math/base-ten-trade@1";
 var BASE_TEN_TRADE_PLUGIN_VERSION = "0.5.0";
@@ -9365,7 +9365,7 @@ function baseTenFacts(mat) {
   return { value: value2, no_trade_left: noTradeLeft, digits, counts: places.map((p) => mat.counts[p]), parts, equation: `${value2} = ${parts.join(" + ")}` };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart.js
 var PLACE_VALUE_CHART_KIND = "place_value_chart";
 var PLACE_VALUE_CHART_FEATURE = "plugin:math/place-value-chart@1";
 var PLACE_VALUE_CHART_PLUGIN_VERSION = "0.8.0";
@@ -9693,7 +9693,7 @@ var COLUMN = 2 * DISK + GAP + 2 * PAD;
 var ROWS = Math.ceil(PLACE_VALUE_MAX_PER_PLACE / 2);
 var BOX = 2 * PAD + ROWS * DISK + (ROWS - 1) * GAP;
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade.js
 var PLACE_VALUE_TRADE_KIND = "place_value_trade";
 var PLACE_VALUE_TRADE_FEATURE = "plugin:math/place-value-trade@1";
 var PLACE_VALUE_TRADE_PLUGIN_VERSION = "0.9.0";
@@ -10305,7 +10305,7 @@ function placeValueTradeStepSentences(problem, k, language = "en-US") {
   return sentences;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten.js
 var MAKE_TEN_KIND = "make_ten";
 var MAKE_TEN_FEATURE = "plugin:math/make-ten@1";
 var MAKE_TEN_PLUGIN_VERSION = "0.10.0";
@@ -10593,7 +10593,7 @@ function makeTenStepSentences(problem, from, to, language = "en-US") {
   return sentences;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten.js
 var PLACE_VALUE_TIMES_TEN_KIND = "place_value_times_ten";
 var PLACE_VALUE_TIMES_TEN_FEATURE = "plugin:math/place-value-times-ten@1";
 var PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION = "0.11.0";
@@ -11124,7 +11124,7 @@ var placeValueTimesTenRowWidth = (k) => k * (GEO.D + GEO.G) - GEO.G + 2 * GEO.RP
 var ROW_W = placeValueTimesTenRowWidth(10);
 var WIDE = ROW_W + 2 * GEO.CP;
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare.js
 var PLACE_VALUE_COMPARE_KIND = "place_value_compare";
 var PLACE_VALUE_COMPARE_FEATURE = "plugin:math/place-value-compare@1";
 var PLACE_VALUE_COMPARE_PLUGIN_VERSION = "0.12.0";
@@ -11545,7 +11545,7 @@ function placeValueCompareStepSentences(pair, from, to, language = "en-US") {
   return sentences;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/cards.js
+// node_modules/octos-lesson-language/dist/packages/core/src/cards.js
 function wholeForwardDemonstration(spec) {
   return Object.freeze({
     range: spec.range,
@@ -12356,7 +12356,7 @@ function tapCardKindList(conjunction = "or", names = TAP_CARD_KIND_NAMES) {
 var LESSON_TAP_CARD_KIND_NAMES = Object.freeze(TAP_CARD_KIND_NAMES.filter((name) => !TAP_CARD_KINDS[name].demonstration));
 var lessonTapCardKindList = (conjunction = "or") => tapCardKindList(conjunction, LESSON_TAP_CARD_KIND_NAMES);
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/capabilities.js
+// node_modules/octos-lesson-language/dist/packages/core/src/capabilities.js
 var OLL_NODE_KINDS = [
   "text",
   "math",
@@ -12445,7 +12445,7 @@ function collectBindingCapabilities() {
 }
 var OLL_CANONICAL_BINDING_CAPABILITIES = collectBindingCapabilities();
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/spoken-math.js
+// node_modules/octos-lesson-language/dist/packages/core/src/spoken-math.js
 var GREEK_EN = {
   alpha: "alpha",
   beta: "beta",
@@ -12489,7 +12489,7 @@ var ZH = {
   greek: { ...GREEK_EN, pi: "\u6D3E" }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/manifest.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/manifest.js
 var MATH_PLUGIN_MANIFEST = {
   id: "math",
   // 0.2.0: the number line (decision 0013). 0.3.0: jump lanes for several jumps on one line (decision 0017).
@@ -12509,7 +12509,7 @@ var MATH_PLUGIN_MANIFEST = {
   ollCore: ">=0.10.0"
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/execution-requirements.js
+// node_modules/octos-lesson-language/dist/packages/core/src/execution-requirements.js
 var OLL_EXECUTION_FEATURES = Object.freeze({
   "canonical:0.1": "0.1.0",
   ...Object.fromEntries(OLL_NODE_KINDS.map((kind) => [`node:${kind}`, "0.1.0"])),
@@ -12628,7 +12628,7 @@ var FIRST_PARTY_EXTENSIONS = Object.freeze([
 var FIRST_PARTY_FEATURES = Object.freeze(Object.assign({}, ...FIRST_PARTY_EXTENSIONS.map((extension) => extension.features)));
 var PLUGIN_NODE_FEATURES = Object.freeze({ [NUMBER_LINE_KIND]: NUMBER_LINE_FEATURE, [FRACTION_MODEL_KIND]: FRACTION_MODEL_FEATURE, [BASE_TEN_TRADE_KIND]: BASE_TEN_TRADE_FEATURE, [PLACE_VALUE_CHART_KIND]: PLACE_VALUE_CHART_FEATURE, [PLACE_VALUE_TRADE_KIND]: PLACE_VALUE_TRADE_FEATURE, [MAKE_TEN_KIND]: MAKE_TEN_FEATURE, [PLACE_VALUE_TIMES_TEN_KIND]: PLACE_VALUE_TIMES_TEN_FEATURE, [PLACE_VALUE_COMPARE_KIND]: PLACE_VALUE_COMPARE_FEATURE });
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/opening.js
+// node_modules/octos-lesson-language/dist/packages/core/src/opening.js
 function applyLessonOpeningPolicy(source, policy = { kind: "preserve" }) {
   const result = structuredClone(source);
   if (policy.kind === "preserve" || source.board_context?.references.length)
@@ -12655,7 +12655,7 @@ function applyLessonOpeningPolicy(source, policy = { kind: "preserve" }) {
   return result;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/index.js
+// node_modules/octos-lesson-language/dist/packages/core/src/index.js
 var ajv = new import__.Ajv2020({ allErrors: true, strict: false });
 var validateAuthoringDocument = ajv.compile(v0_1_schema_default);
 var ALIAS_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
@@ -15578,12 +15578,12 @@ function canonicalizeState(state) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/demonstration-pace.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/demonstration-pace.js
 var DEMONSTRATION_STEP_MS = 2e3;
 var DEMONSTRATION_HOLD_MS = 600;
 var DEMONSTRATION_SLOT_MS = DEMONSTRATION_STEP_MS + DEMONSTRATION_HOLD_MS;
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/web-runtime/src/solids.js
+// node_modules/octos-lesson-language/dist/packages/web-runtime/src/solids.js
 var ROUND = 40;
 var BANDS = 16;
 var TUBE = 18;
@@ -15878,7 +15878,7 @@ function sphereBands(c, radii, upperHalf) {
   return facets;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/solid-measures.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/solid-measures.js
 var gcd2 = (a, b) => {
   a = a < 0n ? -a : a;
   b = b < 0n ? -b : b;
@@ -16133,7 +16133,7 @@ function solidMeasuresText(solid, show, language) {
   return parts.join(zh ? "\uFF1B" : "; ");
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/solids.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/solids.js
 function regularRadius(solid) {
   return "radius" in solid ? solid.radius : solid.side / (2 * Math.sin(Math.PI / solid.sides));
 }
@@ -16490,7 +16490,7 @@ function buildSolid(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/rearrangement.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/rearrangement.js
 var REARRANGEMENT_CONSTRUCTIONS = {
   right_triangle_square: {
     title: "\u76F4\u89D2\u4E09\u89D2\u5F62\u91CD\u6392\u4E0E\u9762\u79EF\u5173\u7CFB",
@@ -16574,7 +16574,7 @@ function rearrangementRecipe(construction, first, second) {
   return void 0;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/geometry.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/geometry.js
 var write = (input, kind, content) => ({ do: "write", as: input.as, kind, role: input.role, content, place: input.place });
 function buildCircleAndArc(input) {
   const { radius, angle, t } = input;
@@ -16896,7 +16896,7 @@ function buildGeometricRearrangement(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/scene3d-surfaces.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/scene3d-surfaces.js
 var DOMAIN_CANDIDATE_HALF_SPANS = [2, 5, 10, 20, 50, 100];
 var DOMAIN_REFINEMENT_STEPS = 12;
 var DOMAIN_MARGIN = 1.1;
@@ -17014,7 +17014,7 @@ function buildImplicitSurfaceObject(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/surfaces.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/surfaces.js
 var SURFACE_SCENE_CAMERA = { yaw: 0.72, pitch: 0.55, zoom: 1 };
 function sectionScene(input, content, section, parts) {
   const base = input.as;
@@ -17116,7 +17116,7 @@ function buildImplicitSurface(input) {
   }, input.section, { surface: `${base}#surface`, section: `${base}#section`, intersection: `${base}#section` });
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-builder.js
 var driven = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildNumberLine(input) {
   const bindings = [];
@@ -17176,7 +17176,7 @@ function buildNumberLine(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model-builder.js
 var driven2 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildFractionModel(input) {
   const bindings = [];
@@ -17221,7 +17221,7 @@ function buildFractionModel(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade-builder.js
 var driven3 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildBaseTenTrade(input) {
   const bindings = [];
@@ -17257,7 +17257,7 @@ function buildBaseTenTrade(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart-builder.js
 var driven4 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueChart(input) {
   const bindings = [];
@@ -17298,7 +17298,7 @@ function buildPlaceValueChart(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade-builder.js
 var driven5 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueTrade(input) {
   const bindings = [];
@@ -17338,7 +17338,7 @@ function buildPlaceValueTrade(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten-builder.js
 var driven6 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildMakeTen(input) {
   const bindings = [];
@@ -17367,7 +17367,7 @@ function buildMakeTen(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten-builder.js
 var driven7 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueTimesTen(input) {
   const bindings = [];
@@ -17412,7 +17412,7 @@ function buildPlaceValueTimesTen(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare-builder.js
 var driven8 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueCompare(input) {
   const bindings = [];
@@ -17449,10 +17449,10 @@ function buildPlaceValueCompare(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-form.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-form.js
 var NUMBER_LINE_FORM_LIMITS = { span: 40, subdivisions: NUMBER_LINE_LIMITS.subdivisions, moves: 3 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-tokens.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-tokens.js
 var PlotDerivationRefusal = class extends Error {
   path;
   constructor(path, message) {
@@ -17499,7 +17499,7 @@ function checkPlotFormula(tokens, path) {
   }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-marks.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-marks.js
 var constant = (value2) => ({ text: formatNumber(value2), value: value2 });
 var formatNumber = (value2) => Object.is(value2, -0) ? "0" : String(Number(value2.toPrecision(12)));
 var isZero = (scalar) => scalar.value === 0;
@@ -17695,7 +17695,7 @@ function crossCheck(tokens, [c, b, a], { variables, samples }, path) {
     }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-domain-range.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-domain-range.js
 function treeOf(tokens) {
   const stack = [];
   tokens.forEach((token, index) => {
@@ -17963,7 +17963,7 @@ function pieceBars(pieces, want, path) {
   }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/interval.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/interval.js
 var ALL = [-Infinity, Infinity];
 var finite = ([lo, hi]) => Number.isFinite(lo) && Number.isFinite(hi);
 function times2(a, b) {
@@ -18100,7 +18100,7 @@ function signOf([lo, hi]) {
   return lo > 0 ? "positive" : hi < 0 ? "negative" : "unknown";
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/card-how-to.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/card-how-to.js
 var HOW_TO = Object.freeze({
   [BASE_TEN_TRADE_KIND]: baseTenHowTo,
   [PLACE_VALUE_CHART_KIND]: placeValueHowTo,
@@ -18110,7 +18110,7 @@ var HOW_TO = Object.freeze({
   [PLACE_VALUE_COMPARE_KIND]: placeValueCompareHowTo
 });
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/index.js
 var MATH_SUBJECT_DESCRIPTION = {
   "zh-CN": "\u6570\u5B66\uFF1A\u6570\u4E0E\u8FD0\u7B97\u3001\u4EE3\u6570\u3001\u51FD\u6570\u4E0E\u56FE\u50CF\u3001\u51E0\u4F55\u3001\u7EDF\u8BA1\u4E0E\u6982\u7387",
   "en-US": "Mathematics: number, algebra, functions and graphs, geometry, statistics and probability"
@@ -19504,7 +19504,7 @@ var MATH_PLUGIN = {
   }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-physics/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-physics/src/index.js
 var PHYSICS_PLUGIN_MANIFEST = {
   id: "physics",
   version: "0.1.0",
@@ -19691,7 +19691,7 @@ var PHYSICS_PLUGIN = {
   prompt_rules: {}
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-shared/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/index.js
 var SHARED_PLUGIN_MANIFEST = {
   id: "shared",
   version: "0.1.0",
@@ -19765,7 +19765,7 @@ var SHARED_PLUGIN = {
   }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-chemistry/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-chemistry/src/index.js
 var CHEMISTRY_PLUGIN_MANIFEST = {
   id: "chemistry",
   version: "0.1.0",
@@ -19788,7 +19788,7 @@ var CHEMISTRY_PLUGIN = {
   prompt_rules: {}
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-biology/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-biology/src/index.js
 var BIOLOGY_PLUGIN_MANIFEST = {
   id: "biology",
   version: "0.1.0",
@@ -19811,7 +19811,7 @@ var BIOLOGY_PLUGIN = {
   prompt_rules: {}
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-earth-space/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-earth-space/src/index.js
 var EARTH_SPACE_PLUGIN_MANIFEST = {
   id: "earth_space",
   version: "0.1.0",
@@ -20022,11 +20022,11 @@ var EN = {
   "\u4E0B\u4E00\u6B65": "Next step",
   "\u8FC7\u7A0B\u56FE": "Process diagram",
   "\u6570\u503C": "the value",
-  "\u8BF7\u628A{{v0}}\u8C03\u5230 {{v1}}{{v2}}\u3002": "Set {{v0}} to {{v1}}{{v2}}.",
-  "\u5B8C\u6210\uFF0C{{v0}}\u5DF2\u7ECF\u8C03\u5230 {{v1}}{{v2}}\u3002": "Done: {{v0}} is now {{v1}}{{v2}}.",
+  "\u76EE\u6807\uFF1A{{v0}}\u662F {{v1}}{{v2}}\u3002": "Goal: {{v0}} is {{v1}}{{v2}}.",
+  "\u5B8C\u6210\uFF0C{{v0}}\u73B0\u5728\u662F {{v1}}{{v2}}\u3002": "Done: {{v0}} is now {{v1}}{{v2}}.",
   "\u7EE7\u7EED\u89C2\u5BDF\u5DF2\u6709\u7684\u540C\u4E00\u753B\u9762": "Continue observing the same existing visual",
   "\u7EE7\u7EED\u89C2\u5BDF\u5F53\u524D\u753B\u9762": "Continue observing the current visual",
-  "\u62D6\u52A8\u5DE6\u4E0B\u89D2\u7684\u6ED1\u6746\uFF0C\u89C2\u5BDF\u6570\u503C\u548C\u753B\u9762\u540C\u6B65\u53D8\u5316\u3002": "Drag the slider at the bottom left and watch the value and visual change together.",
+  "\u89C2\u5BDF\u6570\u503C\u548C\u753B\u9762\u600E\u6837\u4E00\u8D77\u53D8\u5316\u3002": "Watch how the value and the picture change together.",
   "\u76EE\u524D\u8FD8\u4E0D\u80FD\u5B8C\u6574\u751F\u6210\u8FD9\u8282\u8BFE\uFF0C\u56E0\u4E3A\u5176\u4E2D\u5305\u542B\u5C1A\u672A\u652F\u6301\u7684\u753B\u9762\u6216\u4E92\u52A8\u3002": "This lesson cannot be generated in full yet because it includes visuals or interactions that are not supported.",
   "\u76EE\u524D\u8FD8\u4E0D\u80FD\u5728\u540C\u4E00\u5F20\u51FD\u6570\u56FE\u4E2D\u540C\u65F6\u5C55\u793A\u9759\u6001\u66F2\u7EBF\u548C\u7531\u63A7\u4EF6\u6539\u53D8\u7684\u53E6\u4E00\u6761\u66F2\u7EBF\u3002": "A static curve and another curve changed by a control cannot yet be shown together in the same graph.",
   "\u8BFE\u7A0B\u5185\u5BB9\u4ECD\u5728\u7EE7\u7EED\u751F\u6210\u3002": "The rest of the lesson is still being generated.",
@@ -21142,14 +21142,14 @@ function normalizePlotInputInstructions(plan) {
   const samplesFixedLine = fixedLineSamples(visuals[0]);
   for (const section of plan.sections) for (const moment of section.moments) {
     moment.narration = moment.narration.replace(
-      /(?:directly\s+)?drag(?:ging)?\s+(?:the\s+)?point\s+([AB])\b/gi,
-      (_match, label) => `adjusting the horizontal-coordinate slider for point ${label}`
+      /(?:directly\s+)?drag(ging)?\s+(?:the\s+)?point\s+([AB])\b/gi,
+      (match, ing, label) => `${/^[A-Z]/u.test(match) ? "C" : "c"}hang${ing ? "ing" : "e"} the x-coordinate of point ${label}`
     ).replace(
       /(?:移动|调整|拖动|拖拽)点\s*([AB])\s*(?:或|和|、)\s*(?:点\s*)?([AB])(?:的)?(?:位置|横坐标)/g,
-      (_match, first, second) => `\u8C03\u6574\u70B9 ${first} \u6216\u70B9 ${second} \u7684\u6A2A\u5750\u6807\u6ED1\u5757`
+      (_match, first, second) => `\u6539\u53D8\u70B9 ${first} \u6216\u70B9 ${second} \u7684\u6A2A\u5750\u6807`
     ).replace(
       /(?:直接)?拖(?:动|拽)(?:图上|图中|曲线上)?(?:的)?点\s*([AB])/g,
-      (_match, label) => `\u8C03\u6574\u70B9 ${label} \u7684\u6A2A\u5750\u6807\u6ED1\u5757`
+      (_match, label) => `\u6539\u53D8\u70B9 ${label} \u7684\u6A2A\u5750\u6807`
     );
     if (samplesFixedLine) {
       moment.narration = moment.narration.replace(
@@ -21157,13 +21157,13 @@ function normalizePlotInputInstructions(plan) {
         "\u89C2\u5BDF \u0394x \u4E0E \u0394y \u5982\u4F55\u540C\u6BD4\u4F8B\u53D8\u5316\uFF0C\u5E76\u9A8C\u8BC1\u659C\u7387\u4FDD\u6301\u4E0D\u53D8"
       ).replace(
         /[^。！？!?；;]*(?:纵向|高度|纵坐标).{0,12}(?:变大|改变|变化).{0,12}(?:横向|横坐标).{0,12}不变[^。！？!?；;]*/g,
-        "\u8C03\u6574\u70B9 A \u6216\u70B9 B \u7684\u6A2A\u5750\u6807\u6ED1\u5757\uFF0C\u89C2\u5BDF \u0394x \u4E0E \u0394y \u540C\u6BD4\u4F8B\u53D8\u5316\uFF0C\u659C\u7387\u4FDD\u6301\u4E0D\u53D8"
+        "\u6539\u53D8\u70B9 A \u6216\u70B9 B \u7684\u6A2A\u5750\u6807\uFF0C\u89C2\u5BDF \u0394x \u4E0E \u0394y \u540C\u6BD4\u4F8B\u53D8\u5316\uFF0C\u659C\u7387\u4FDD\u6301\u4E0D\u53D8"
       ).replace(
         /[^。！？!?；;]*(?:看看|观察).{0,36}(?:斜率|倾斜程度).{0,32}(?:变化|改变)[^。！？!?；;]*/g,
-        "\u8C03\u6574\u70B9 A \u6216\u70B9 B \u7684\u6A2A\u5750\u6807\u6ED1\u5757\uFF0C\u89C2\u5BDF \u0394x \u4E0E \u0394y \u540C\u6BD4\u4F8B\u53D8\u5316\uFF0C\u659C\u7387\u4FDD\u6301\u4E0D\u53D8"
+        "\u6539\u53D8\u70B9 A \u6216\u70B9 B \u7684\u6A2A\u5750\u6807\uFF0C\u89C2\u5BDF \u0394x \u4E0E \u0394y \u540C\u6BD4\u4F8B\u53D8\u5316\uFF0C\u659C\u7387\u4FDD\u6301\u4E0D\u53D8"
       ).replace(
         /[^。！？!?；;]*(?:调整|移动|拖动|拖拽).{0,36}点.{0,36}(?:观察|看看).{0,36}(?:斜率|倾斜程度)[^。！？!?；;]*/g,
-        "\u8C03\u6574\u70B9 A \u6216\u70B9 B \u7684\u6A2A\u5750\u6807\u6ED1\u5757\uFF0C\u89C2\u5BDF \u0394x \u4E0E \u0394y \u540C\u6BD4\u4F8B\u53D8\u5316\uFF0C\u659C\u7387\u4FDD\u6301\u4E0D\u53D8"
+        "\u6539\u53D8\u70B9 A \u6216\u70B9 B \u7684\u6A2A\u5750\u6807\uFF0C\u89C2\u5BDF \u0394x \u4E0E \u0394y \u540C\u6BD4\u4F8B\u53D8\u5316\uFF0C\u659C\u7387\u4FDD\u6301\u4E0D\u53D8"
       );
     }
   }
@@ -26621,8 +26621,8 @@ function normalizeProgramOwnedNumberRanges(plan) {
         const value2 = Number(activity.value.toPrecision(12));
         const label = definition.label?.trim() || compileText(plan, "\u6570\u503C");
         const unit4 = definition.unit?.trim();
-        activity.prompt = compileText(plan, "\u8BF7\u628A{{v0}}\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: value2, v2: unit4 ? ` ${unit4}` : "" });
-        activity.success_message = compileText(plan, "\u5B8C\u6210\uFF0C{{v0}}\u5DF2\u7ECF\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: value2, v2: unit4 ? ` ${unit4}` : "" });
+        activity.prompt = compileText(plan, "\u76EE\u6807\uFF1A{{v0}}\u662F {{v1}}{{v2}}\u3002", { v0: label, v1: value2, v2: unit4 ? ` ${unit4}` : "" });
+        activity.success_message = compileText(plan, "\u5B8C\u6210\uFF0C{{v0}}\u73B0\u5728\u662F {{v1}}{{v2}}\u3002", { v0: label, v1: value2, v2: unit4 ? ` ${unit4}` : "" });
       }
     }
   }
@@ -26673,9 +26673,9 @@ function moveMetTarget(plan, activity, definition, path) {
   const label = definition.label?.trim() || compileText(plan, "\u6570\u503C");
   const unit4 = definition.unit?.trim();
   const formatted = Number(alternative.toPrecision(12));
-  activity.prompt = compileText(plan, "\u8BF7\u628A{{v0}}\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formatted, v2: unit4 ? ` ${unit4}` : "" });
-  activity.hints = [compileText(plan, "\u62D6\u52A8\u5DE6\u4E0B\u89D2\u7684\u6ED1\u6746\uFF0C\u89C2\u5BDF\u6570\u503C\u548C\u753B\u9762\u540C\u6B65\u53D8\u5316\u3002")];
-  activity.success_message = compileText(plan, "\u5B8C\u6210\uFF0C{{v0}}\u5DF2\u7ECF\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formatted, v2: unit4 ? ` ${unit4}` : "" });
+  activity.prompt = compileText(plan, "\u76EE\u6807\uFF1A{{v0}}\u662F {{v1}}{{v2}}\u3002", { v0: label, v1: formatted, v2: unit4 ? ` ${unit4}` : "" });
+  activity.hints = [compileText(plan, "\u89C2\u5BDF\u6570\u503C\u548C\u753B\u9762\u600E\u6837\u4E00\u8D77\u53D8\u5316\u3002")];
+  activity.success_message = compileText(plan, "\u5B8C\u6210\uFF0C{{v0}}\u73B0\u5728\u662F {{v1}}{{v2}}\u3002", { v0: label, v1: formatted, v2: unit4 ? ` ${unit4}` : "" });
 }
 function resolveMetNumberTargets(plan) {
   const lineNumbers = /* @__PURE__ */ new Set();
@@ -29342,9 +29342,9 @@ function lowerModelActivityNumbers(activity, kind, path, outline, expectedSectio
       const formattedValue = Number(reachableValue.toPrecision(12));
       const label = definition.label?.trim() || lessonText(language, "\u6570\u503C");
       const unit4 = definition.unit?.trim();
-      lowered.prompt = lessonText(language, "\u8BF7\u628A{{v0}}\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formattedValue, v2: unit4 ? ` ${unit4}` : "" });
-      lowered.hints = [lessonText(language, "\u62D6\u52A8\u5DE6\u4E0B\u89D2\u7684\u6ED1\u6746\uFF0C\u89C2\u5BDF\u6570\u503C\u548C\u753B\u9762\u540C\u6B65\u53D8\u5316\u3002")];
-      lowered.success_message = lessonText(language, "\u5B8C\u6210\uFF0C{{v0}}\u5DF2\u7ECF\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formattedValue, v2: unit4 ? ` ${unit4}` : "" });
+      lowered.prompt = lessonText(language, "\u76EE\u6807\uFF1A{{v0}}\u662F {{v1}}{{v2}}\u3002", { v0: label, v1: formattedValue, v2: unit4 ? ` ${unit4}` : "" });
+      lowered.hints = [lessonText(language, "\u89C2\u5BDF\u6570\u503C\u548C\u753B\u9762\u600E\u6837\u4E00\u8D77\u53D8\u5316\u3002")];
+      lowered.success_message = lessonText(language, "\u5B8C\u6210\uFF0C{{v0}}\u73B0\u5728\u662F {{v1}}{{v2}}\u3002", { v0: label, v1: formattedValue, v2: unit4 ? ` ${unit4}` : "" });
     }
     const precision = 10 ** 12;
     lowered.value = Math.round(reachableValue * precision) / precision;
