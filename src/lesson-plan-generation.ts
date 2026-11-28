@@ -3,7 +3,7 @@ import {
   isNumberLineCapability,
   recipeDeclares,
   recipeInitialCamera,
-  outlinePracticeCards,
+  isSecondCardVisual,
   recipeBuildsOwnPractice,
   recipeMinLessonNumbers, recipeNumberRole,
   recipeProgramNumbers,
@@ -1281,13 +1281,17 @@ function normalizeExecutableNumberInteractions(
   outline.numbers?.forEach((number, index) => {
     if (!visuallyBound.has(index + 1)) delete number.student_control;
   });
-  // The sections each number is drawn in, and whether the picture is a tap card that builds its own practice.
+  // The sections each number is drawn in, and whether the picture is a tap card that builds its own practice (a second
+  // card, a demonstration only, is not: a task on its number is dropped as before, never moved to the first card).
   const drawnIn = new Map<number, Array<{ section: number; card: boolean }>>();
+  const drawnCreates: Array<{ capability: string }> = [];
   for (const section of drafts) for (const moment of section.moments) for (const action of moment.actions) {
     if (action.action !== "create" || action.kind !== "visual") continue;
     const visual = action.content as LessonPlanVisualContent;
+    drawnCreates.push({ capability: visual.capability });
+    const card = recipeBuildsOwnPractice(visual.capability) && !isSecondCardVisual(drawnCreates, drawnCreates.length - 1);
     for (const number of RECIPE_HOOKS[visual.capability]?.bound_numbers?.(visual) ?? visual.numbers ?? []) {
-      drawnIn.set(number, [...(drawnIn.get(number) ?? []), { section: section.section, card: recipeBuildsOwnPractice(visual.capability) }]);
+      drawnIn.set(number, [...(drawnIn.get(number) ?? []), { section: section.section, card }]);
     }
   }
   const cardPracticeTask = (activity: Extract<LessonPlanStudentActivity, { kind: "number_target" }>, section: number): boolean => {
@@ -1326,7 +1330,7 @@ function normalizeExecutableNumberInteractions(
       // A task on a number only tap cards that build their own practice show, by this section, is that card's practice
       // (`practiceCards`): the card builds it from its practice numbers, with no control on the number, so it is kept
       // as written whatever the number's range; a card practice the model writes is lowered to one, and a number task a
-      // reply still writes on such a card is its practice too, not dropped (owner, 2026-11-28).
+      // reply still writes on such a card's number is its practice too, not dropped (owner, 2026-11-28).
       if (cardPracticeTask(activity, section.section)) return [activity];
       // A number the program supplied (a number line's walk for making ten, a second card's demonstration) has no
       // learner control: its value is the pair's, and the picture drawn on it would no longer agree if the learner
@@ -1457,10 +1461,10 @@ function cardMovedNumbers(actions: readonly unknown[]): number[] {
 export interface PracticeCard { capability: string; number: number }
 
 /**
- * The tap cards among `actions` that build their own practice, the first of each kind only (a later one of the kind is
- * a second card, whose practice is the first card's), in the order drawn. Each with its first number that is not the
- * problem's: a card's practice or demonstration number, which another picture never shows on a copy, so a task written
- * on it stays the card's (a problem number another picture shows is that picture's copy from its create on).
+ * The tap cards among `actions` that build their own practice, in the order drawn, each with its first number that is
+ * not the problem's: a card's practice or demonstration number, which another picture never shows on a copy, so a task
+ * written on it stays the card's (a problem number another picture shows is that picture's copy from its create on).
+ * Called on the one create a card practice names (`card_activities`).
  */
 export function practiceCards(actions: readonly unknown[]): PracticeCard[] {
   const cards: PracticeCard[] = [];
@@ -1468,7 +1472,6 @@ export function practiceCards(actions: readonly unknown[]): PracticeCard[] {
     const entry = action as { action?: string; kind?: string; content?: { capability?: string; numbers?: number[] } };
     const capability = entry.content?.capability;
     if (entry.action !== "create" || entry.kind !== "visual" || !recipeBuildsOwnPractice(capability)) continue;
-    if (cards.some((card) => card.capability === capability)) continue;
     const number = (entry.content!.numbers ?? []).find((_number, position) => recipeNumberRole(capability, position) !== "problem");
     if (number !== undefined) cards.push({ capability: capability!, number });
   }
@@ -2377,8 +2380,8 @@ function lowerModelSectionDraft(
     const visual = outline.course_visuals?.[Number(named) - 1];
     if (!visual) return "no_such_course_visual";
     if (!recipeBuildsOwnPractice(visual.capability)) return "not_a_practice_card";
-    // A second card of the kind is a demonstration only; the kind's practice is its first card's, which is named instead.
-    if (!outlinePracticeCards(outline, Number.MAX_SAFE_INTEGER).includes(Number(named))) return "second_card";
+    // A second card is a demonstration only; the kind's practice is its first card's, which is named instead.
+    if (isSecondCardVisual(outline.course_visuals ?? [], Number(named) - 1)) return "second_card";
     if (visual.create_section > expectedSection) return "card_drawn_later";
     const actions = visual.create_section === expectedSection ? sectionActions
       : (earlierDrafts[visual.create_section - 1]?.moments ?? []).flatMap((moment) => moment.actions);
@@ -2394,12 +2397,12 @@ function lowerModelSectionDraft(
       throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
     }
     const { course_visual: named, goal, prompt, hints, success_message } = value as Record<string, unknown>;
-    checkTaskWords({ goal: goal ?? prompt, hints, success_message }, itemPath);
     const card = namedCard(named);
     if (typeof card === "string") {
       removed.push({ kind: "card_practice_removed", reason: card, detail: `${itemPath}: course_visual ${String(named)} is not a card on the board that builds a practice` });
       return;
     }
+    checkTaskWords({ goal: goal ?? prompt, hints, success_message }, itemPath);
     activities.push({ order: activities.length + 1, activity: {
       kind: "number_target",
       prompt: goal ?? prompt,

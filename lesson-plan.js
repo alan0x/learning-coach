@@ -22099,9 +22099,13 @@ function recipeBuildsOwnPractice(capability2) {
   const roles = recipeEntry(capability2)?.number_roles;
   return Array.isArray(roles) && roles.includes("practice");
 }
+function isSecondCardVisual(visuals, index) {
+  const capability2 = visuals[index]?.capability;
+  return recipeEntry(capability2)?.second_card_label !== void 0 && visuals.slice(0, index).some((earlier) => earlier.capability === capability2);
+}
 function outlinePracticeCards(outline, section) {
   const visuals = outline.course_visuals ?? [];
-  return visuals.flatMap((visual, index) => recipeBuildsOwnPractice(visual.capability) && visual.create_section <= section && !visuals.slice(0, index).some((earlier) => earlier.capability === visual.capability) ? [index + 1] : []);
+  return visuals.flatMap((visual, index) => recipeBuildsOwnPractice(visual.capability) && visual.create_section <= section && !isSecondCardVisual(visuals, index) ? [index + 1] : []);
 }
 function recipeGuidance(capability2, offered) {
   const entry = recipeEntry(capability2);
@@ -29186,11 +29190,14 @@ function normalizeExecutableNumberInteractions(outlineValue, draftValues) {
     if (!visuallyBound.has(index + 1)) delete number.student_control;
   });
   const drawnIn = /* @__PURE__ */ new Map();
+  const drawnCreates = [];
   for (const section of drafts) for (const moment of section.moments) for (const action of moment.actions) {
     if (action.action !== "create" || action.kind !== "visual") continue;
     const visual = action.content;
+    drawnCreates.push({ capability: visual.capability });
+    const card = recipeBuildsOwnPractice(visual.capability) && !isSecondCardVisual(drawnCreates, drawnCreates.length - 1);
     for (const number of RECIPE_HOOKS[visual.capability]?.bound_numbers?.(visual) ?? visual.numbers ?? []) {
-      drawnIn.set(number, [...drawnIn.get(number) ?? [], { section: section.section, card: recipeBuildsOwnPractice(visual.capability) }]);
+      drawnIn.set(number, [...drawnIn.get(number) ?? [], { section: section.section, card }]);
     }
   }
   const cardPracticeTask = (activity, section) => {
@@ -29325,7 +29332,6 @@ function practiceCards(actions) {
     const entry = action;
     const capability2 = entry.content?.capability;
     if (entry.action !== "create" || entry.kind !== "visual" || !recipeBuildsOwnPractice(capability2)) continue;
-    if (cards.some((card) => card.capability === capability2)) continue;
     const number = (entry.content.numbers ?? []).find((_number, position) => recipeNumberRole(capability2, position) !== "problem");
     if (number !== void 0) cards.push({ capability: capability2, number });
   }
@@ -30028,7 +30034,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     const visual = outline.course_visuals?.[Number(named) - 1];
     if (!visual) return "no_such_course_visual";
     if (!recipeBuildsOwnPractice(visual.capability)) return "not_a_practice_card";
-    if (!outlinePracticeCards(outline, Number.MAX_SAFE_INTEGER).includes(Number(named))) return "second_card";
+    if (isSecondCardVisual(outline.course_visuals ?? [], Number(named) - 1)) return "second_card";
     if (visual.create_section > expectedSection) return "card_drawn_later";
     const actions = visual.create_section === expectedSection ? sectionActions : (earlierDrafts[visual.create_section - 1]?.moments ?? []).flatMap((moment) => moment.actions);
     const create = actions.find((action) => {
@@ -30043,12 +30049,12 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
       throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
     }
     const { course_visual: named, goal, prompt, hints, success_message } = value3;
-    checkTaskWords({ goal: goal ?? prompt, hints, success_message }, itemPath);
     const card = namedCard(named);
     if (typeof card === "string") {
       removed.push({ kind: "card_practice_removed", reason: card, detail: `${itemPath}: course_visual ${String(named)} is not a card on the board that builds a practice` });
       return;
     }
+    checkTaskWords({ goal: goal ?? prompt, hints, success_message }, itemPath);
     activities.push({ order: activities.length + 1, activity: {
       kind: "number_target",
       prompt: goal ?? prompt,
@@ -31889,6 +31895,7 @@ export {
   generateLessonPlanWithModel,
   includeWrittenCardsInFocus,
   isNumberLineCapability,
+  isSecondCardVisual,
   learnerTasksOllRefused,
   lessonPlanPlugins,
   matchLessonPlanCapability,

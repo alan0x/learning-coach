@@ -164,7 +164,7 @@ test("review of #205 (scenH): the trade card's practice written in a section tha
   assert.deepEqual(result.chart.adjustments.map(([kind, section, , reason]) => [kind, section, reason]), [["activity_removed", 2, "no_practice_number"]]);
 });
 
-test("review of #205 (scenA): with the chart and the compare card in one section, each practice goes to the card it names", () => {
+test("review of #205 (scenA, scenA-old): with the chart and the compare card in one section, each practice goes to the card it names or whose number it moves", () => {
   const result = run(`
     const build = (chartFirst) => {
       const plan = sp.comparePlan({ numbers: ["4530", "4503"], practice: ["6281", "6218"] });
@@ -194,13 +194,20 @@ test("review of #205 (scenA): with the chart and the compare card in one section
       const log = await generate(build(chartFirst), (draft, section) => {
         if (section === 1) draft.card_activities = [{ course_visual: compare, ...words.compare }, { course_visual: chart, ...words.chart }];
       });
-      out[chartFirst ? "chartFirst" : "compareFirst"] = { error: log.error,
-        tasks: (log.lesson?.lesson.tasks ?? []).map((task) => [task.prompt, task.completion.fact ?? task.completion.kind]),
-        adjustments: log.adjustments.filter(([kind]) => /removed/u.test(kind)) };
+      // scenA-old: a reply written before, a number task on the compare card's places compared (number 5).
+      const old = await generate(build(chartFirst), (draft, section) => {
+        if (section === 1) { draft.number_activities = [{ prompt: words.compare.goal, hints: words.compare.hints, number: 5, value_mantissa: 4, value_scale: 0 }]; delete draft.card_activities; }
+      });
+      const tasksOf = (entry) => (entry.lesson?.lesson.tasks ?? []).map((task) => [task.prompt, task.completion.fact ?? task.completion.kind]);
+      out[chartFirst ? "chartFirst" : "compareFirst"] = { error: log.error ?? old.error, tasks: tasksOf(log), old: tasksOf(old),
+        adjustments: [...log.adjustments, ...old.adjustments].filter(([kind]) => /removed/u.test(kind)) };
     }
     console.log(JSON.stringify(out));
   `, "place_value_compare");
   for (const [order, entry] of Object.entries(result)) {
+    // The old shape: the compare card's words on the compare card's task, not the chart's (scenA-old), in either order.
+    assert.deepEqual(entry.old.map(([, fact]) => fact === "built"), [false], `${order}: ${JSON.stringify(entry.old)}`);
+    assert.deepEqual(entry.old, entry.tasks.filter(([prompt]) => prompt.startsWith("After class, compare")), order);
     assert.equal(entry.error, undefined, `${order}: ${entry.error}`);
     assert.deepEqual(entry.adjustments, [], order);
     const factOf = (start) => entry.tasks.filter(([prompt]) => prompt.startsWith(start)).map(([, fact]) => fact);

@@ -93,16 +93,24 @@ export function recipeBuildsOwnPractice(capability: string | undefined): boolean
 }
 
 /**
+ * A second card: a later course visual of a kind that takes one (`second_card_label`), a demonstration only. Two
+ * pictures of another kind (two place-value charts) are two cards, each with its own practice.
+ */
+export function isSecondCardVisual(visuals: ReadonlyArray<{ capability: string }>, index: number): boolean {
+  const capability = visuals[index]?.capability;
+  return recipeEntry(capability)?.second_card_label !== undefined && visuals.slice(0, index).some((earlier) => earlier.capability === capability);
+}
+
+/**
  * The outline's course visuals (positions from 1) a card practice may name in `section`: tap cards that build their own
- * practice, drawn in that section or an earlier one, each the first of its kind (a later one of the kind is a second
- * card, a demonstration only). A card practice names its card; the program never picks one for it (owner, 2026-11-28:
- * a component's inputs are explicit, the program never infers intent; review of #205).
+ * practice, drawn in that section or an earlier one, not a second card. A card practice names its card; the program
+ * never picks one for it (owner, 2026-11-28: a component's inputs are explicit, the program never infers intent;
+ * review of #205).
  */
 export function outlinePracticeCards(outline: Pick<LessonPlanOutline, "course_visuals">, section: number): number[] {
   const visuals = outline.course_visuals ?? [];
   return visuals.flatMap((visual, index) => (
-    recipeBuildsOwnPractice(visual.capability) && visual.create_section <= section
-      && !visuals.slice(0, index).some((earlier) => earlier.capability === visual.capability)
+    recipeBuildsOwnPractice(visual.capability) && visual.create_section <= section && !isSecondCardVisual(visuals, index)
       ? [index + 1] : []));
 }
 

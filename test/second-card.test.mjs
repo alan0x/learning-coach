@@ -319,11 +319,11 @@ test("make_ten: a copy of the question's pair published in section 2 keeps its v
 });
 
 // Owner, 2026-11-28: a card's practice is a card practice (words only), naming its card. Written in the section that
-// draws the second card and naming the first card, it is the first card's practice; a number task a reply still writes
-// on the second card's number (which no learner moves) is the first card's practice too, where it used to be dropped as
-// a slider on a program number. Naming the second card (a demonstration only) is recorded, never moved (review of #205).
+// draws the second card and naming the first card, it is the first card's practice. Naming the second card (a
+// demonstration only) is recorded, never moved to the first card (review of #205); a number task on the second card's
+// number (which no learner moves) is dropped and recorded as on main, never moved either.
 for (const kind of ["make_ten", "place_value_trade", "place_value_times_ten"]) {
-  test(`${kind}: a practice written in the second card's section names the first card; naming the second card is recorded`, () => {
+  test(`${kind}: a practice written in the second card's section names the first card; one on the second card is recorded, never moved`, () => {
     const result = run(`
       const out = {};
       for (const shape of ["card", "number", "second"]) {
@@ -345,14 +345,13 @@ for (const kind of ["make_ten", "place_value_trade", "place_value_times_ten"]) {
       assert.deepEqual(entry.rejected, [], shape);
       assert.ok(entry.tasks.every(([, node]) => node === "section-01-moment-01-item-01"), `${shape}: ${JSON.stringify(entry.tasks)}`);
     }
-    for (const shape of ["card", "number"]) {
-      assert.ok(!result[shape].adjustments.some(([kind]) => /removed/u.test(kind)), `${shape}: ${JSON.stringify(result[shape].adjustments)}`);
-      assert.ok(result[shape].tasks.length >= 1, shape);
-    }
-    assert.deepEqual(result.card.tasks, result.number.tasks);
+    assert.ok(!result.card.adjustments.some(([kind]) => /removed/u.test(kind)), JSON.stringify(result.card.adjustments));
+    assert.ok(result.card.tasks.length >= 1);
     // Section 2 offers the first card only (course visual 1): the second card (2) is not a practice's card.
     assert.deepEqual(result.offered, [1]);
     assert.deepEqual(result.second.tasks, []);
     assert.deepEqual(result.second.adjustments.filter(([kind]) => /removed/u.test(kind)), [["card_practice_removed", 2, null, "second_card"]]);
+    assert.deepEqual(result.number.tasks, []);
+    assert.deepEqual(result.number.adjustments.filter(([kind]) => /removed/u.test(kind)), [["number_interaction_removed", 2, null, "activity_slider_on_program_number"]]);
   });
 }
