@@ -227,9 +227,12 @@ export function validateTeachingClaims(plan: LessonPlan): void {
         && !/趋近|趋于|极限|无限|越来越|近似|接近/.test(section.moments.slice(0,mi+1).map(m => m.narration).join(" "))) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH",`$plan.sections[${si}].moments[${mi}]`,"finite sectors have curved edges; base tends to pi*r and height tends to r as subdivisions increase");
       }
+      // Narration normalizePlotInputInstructions rewrote ("改变点 A 的横坐标") passes, as it did when the rewrite named
+      // the slider: a drag form the rewrite leaves beside it ("再拖动一下 B 点") costs no repair round. The words to the
+      // model state the fact and name no control (owner, 2026-11-28).
       if (plots.length && /拖(?:动|拽)(?:图上|图中|曲线上|一下|这个|那个|两个|两|的|\s)*(?:点\s*[ABＰP]|[ABＰP]\s*点|两个点|两点)/.test(text)
-        && !/滑块|滑杆/.test(text)) {
-        throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH",`$plan.sections[${si}].moments[${mi}]`,"use the point's horizontal-coordinate slider; directly dragging plot points is unavailable");
+        && !/滑块|滑杆|改变点 [AB](?: 或点 [AB])? 的横坐标/.test(text)) {
+        throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH",`$plan.sections[${si}].moments[${mi}]`,"a plot point cannot be dragged; a point moves only when the lesson number that is its x-coordinate changes");
       }
       if (onlyFixedLineSamples && claims.some(claim =>
         /(?:斜率|倾斜角度|倾斜程度|倾斜方向|陡峭程度)(?:的数值)?(?:就|也|会|将|随之|随点移动|发生|而|从而|不断|逐渐|产生|有所|明显|直接|可以|能够|能|\s|[，,]){0,8}(?:改变|变化)(?!量|率)|(?:改变|变化)(?:了|着|其|它的|直线的|连线的|割线的|两点连线的|\s){0,5}(?:斜率|倾斜角度|倾斜程度|陡峭程度)/.test(claim)
@@ -267,7 +270,7 @@ export function validateTeachingClaims(plan: LessonPlan): void {
           throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH",path,`two independently moving points require a formula without n1/n2 and parameters.points [{slider: \"n1\"}, {slider: \"n2\"}]; received ${count} sample inputs, dynamic=${dynamic}`);
         }
         if (/拖(?:动|拽).{0,10}(图上|图中|曲线上).{0,8}点/.test(text)) {
-          throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH",path,"plot points use sliders; direct point dragging is unavailable");
+          throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH",path,"a plot point cannot be dragged; a point moves only when the lesson number that is its x-coordinate changes");
         }
       }
     }

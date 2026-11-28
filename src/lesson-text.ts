@@ -19,7 +19,7 @@ const EN: Readonly<Record<string, string>> = {
   "继续观察已有的同一画面": "Continue observing the same existing visual", "继续观察当前画面": "Continue observing the current visual",
   "观察数值和画面怎样一起变化。": "Watch how the value and the picture change together.",
   "目前还不能完整生成这节课，因为其中包含尚未支持的画面或互动。": "This lesson cannot be generated in full yet because it includes visuals or interactions that are not supported.",
-  "目前还不能在同一张函数图中同时展示静态曲线和由控件改变的另一条曲线。": "A static curve and another curve changed by a control cannot yet be shown together in the same graph.",
+  "目前还不能在同一张函数图中同时展示静态曲线和随数值变化的另一条曲线。": "A static curve and another curve that changes with a number cannot yet be shown together in the same graph.",
   "课程内容仍在继续生成。": "The rest of the lesson is still being generated.",
   "当前白板只能执行二维图形和三维场景，不能精确模拟四维超立方体的四维旋转。你可以改问它的三维投影原理或基本结构。": "The board supports 2D diagrams and 3D scenes, but cannot accurately simulate a 4D hypercube rotating in four dimensions. You can ask about its 3D projections or basic structure instead.",
   "立体图形": "Solids", "截面高度": "Cut height", "展开": "Unfold",

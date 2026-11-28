@@ -2805,7 +2805,7 @@ function unsupportedSectionResponse(error: unknown, previousError?: unknown, lan
     && previousError instanceof LessonPlanError
     && previousError.code === error.code
     && previousError.message === error.message) {
-    return lessonText(language, "目前还不能在同一张函数图中同时展示静态曲线和由控件改变的另一条曲线。");
+    return lessonText(language, "目前还不能在同一张函数图中同时展示静态曲线和随数值变化的另一条曲线。");
   }
   return undefined;
 }
