@@ -10597,6 +10597,8 @@ function makeTenStepSentences(problem, from, to, language = "en-US") {
 var PLACE_VALUE_TIMES_TEN_KIND = "place_value_times_ten";
 var PLACE_VALUE_TIMES_TEN_FEATURE = "plugin:math/place-value-times-ten@1";
 var PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION = "0.11.0";
+var PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_FEATURE = "plugin:math/place-value-times-ten-digit-one-times@1";
+var PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_VERSION = "0.12.1";
 var PLACE_VALUE_TIMES_TEN_LANGUAGES = PLACE_VALUE_CHART_LANGUAGES;
 var PLACE_VALUE_TIMES_TEN_MIN_PLACE = PLACE_VALUE_MIN_PLACE;
 var PLACE_VALUE_TIMES_TEN_MAX_PLACE = PLACE_VALUE_MAX_PLACE;
@@ -10658,7 +10660,7 @@ function placeValueTimesTenProblem(amount, target, start) {
       return { fault: a.place - t.place > 1 ? "too_far" : "not_a_pair" };
     if (S !== void 0 && S !== unit2(a.place))
       return { fault: "times_start" };
-    return finish({ question: "times", amount: A, target: T, s: a.place, t: t.place, dir: -1, g: 1, n: a.digit, start: unit2(a.place), digit: a.digit, renamed: A / unit2(t.place), result: 10 });
+    return timesPair(A, a, T, t.place);
   }
   const s = S === void 0 ? a.place : placeValueTimesTenPlaceOfUnit(S);
   if (s === void 0 || s > PLACE_VALUE_TIMES_TEN_MAX_PLACE || s < PLACE_VALUE_TIMES_TEN_MIN_PLACE)
@@ -10677,6 +10679,9 @@ function placeValueTimesTenProblem(amount, target, start) {
   if (larger > PLACE_VALUE_TIMES_TEN_MAX_LINEAGES)
     return { fault: "too_many" };
   return finish({ question: "count", amount: A, target: T, s, t: t.place, dir, g, n: larger, start: unit2(s), result: A / T });
+}
+function timesPair(A, a, T, tPlace) {
+  return finish({ question: "times", amount: A, target: T, s: a.place, t: tPlace, dir: -1, g: 1, n: a.digit, start: unit2(a.place), digit: a.digit, renamed: A / unit2(tPlace), result: 10 });
 }
 function finish(p) {
   const lo = Math.min(p.s, p.t), hi = Math.max(p.s, p.t);
@@ -10706,13 +10711,40 @@ function placeValueTimesTenProblemOfShape(shape, amount, target) {
       return { fault: "not_same_shape" };
     return { fault: shape.question === "times" ? other.fault : "start_not_unit" };
   }
-  const p = placeValueTimesTenProblem(amount, target, shape.question === "times" ? void 0 : start);
-  if (isFault(p))
-    return p;
+  const found = placeValueTimesTenProblem(amount, target, shape.question === "times" ? void 0 : start);
+  if (isFault(found))
+    return found;
+  const p = shape.question === "times" ? digitOneTimesPair(found) ?? found : found;
   const own = placeValueTimesTenShapeOf(p);
   if (own.question !== shape.question || own.toward !== shape.toward || own.apart !== shape.apart)
     return { fault: "not_same_shape" };
   return p;
+}
+function placeValueTimesTenDigitOnePair(amount, target) {
+  const large = placeValueTimesTenOneDigit(Math.max(amount, target)), small = placeValueTimesTenOneDigit(Math.min(amount, target));
+  return !!large && !!small && large.digit === 1 && small.digit === 1 && small.place === large.place - 1 && large.place <= PLACE_VALUE_TIMES_TEN_MAX_PLACE;
+}
+function placeValueTimesTenUsesDigitOneTimes(raw, piles = []) {
+  const content = raw ?? {};
+  if (content.question !== "times")
+    return false;
+  const bound = new Map((Array.isArray(content.bindings) ? content.bindings : []).filter((binding) => typeof binding.target === "string" && typeof binding.expression === "string").map((binding) => [binding.target, binding.expression.trim()]));
+  const at2 = (pile, field) => {
+    const alias = bound.get(field);
+    return pile && alias !== void 0 && typeof pile[alias] === "number" ? pile[alias] : content[field];
+  };
+  return [void 0, ...piles].some((pile) => {
+    const amount = at2(pile, "amount"), target = at2(pile, "target");
+    return typeof amount === "number" && typeof target === "number" && placeValueTimesTenDigitOnePair(amount, target);
+  });
+}
+function digitOneTimesPair(p) {
+  if (p.question !== "count")
+    return void 0;
+  const a = placeValueTimesTenOneDigit(p.amount), t = placeValueTimesTenOneDigit(p.target);
+  if (!a || !t || a.digit !== 1 || t.digit !== 1 || t.place !== a.place - 1)
+    return void 0;
+  return timesPair(p.amount, a, p.target, t.place);
 }
 function placeValueTimesTenPracticeProblem(example, amount, target) {
   const p = placeValueTimesTenProblemOfShape(placeValueTimesTenShapeOf(example), amount, target);
@@ -12502,8 +12534,11 @@ var MATH_PLUGIN_MANIFEST = {
   // on two ten frames, the `make_ten` card (decision 0027). 0.11.0: an amount counted in another unit, the
   // `place_value_times_ten` card (decision 0028). 0.11.1: a lesson's demonstration on a tap card plays one action
   // at a time, a step's slot each (owner, 2026-11-27; 0026 revision 2); lessons still require 0.11.0. 0.12.0:
-  // comparing two numbers by place, the `place_value_compare` card (decision 0029).
-  version: "0.12.0",
+  // comparing two numbers by place, the `place_value_compare` card (decision 0029). 0.12.1: a times-ten card that
+  // says `times` reads a pair whose digit is 1 (100 and 10) as a times pair, and its builder takes the shape
+  // (0028 revision 4); a lesson that asks such a pair requires 0.12.1 (`place-value-times-ten-digit-one-times`),
+  // other times-ten lessons still 0.11.0.
+  version: "0.12.1",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.1.0" },
   ollCore: ">=0.10.0"
@@ -12596,7 +12631,7 @@ var looksLikeNumberLine = (content) => typeof content.range === "object" && cont
 var FIRST_PARTY_EXTENSIONS = Object.freeze([
   {
     plugin: { id: MATH_PLUGIN_MANIFEST.id, version: MATH_PLUGIN_MANIFEST.version },
-    features: { [NUMBER_LINE_FEATURE]: NUMBER_LINE_PLUGIN_VERSION, [NUMBER_LINE_JUMP_LANES_FEATURE]: NUMBER_LINE_JUMP_LANES_VERSION, [FRACTION_MODEL_FEATURE]: FRACTION_MODEL_PLUGIN_VERSION, [BASE_TEN_TRADE_FEATURE]: BASE_TEN_TRADE_PLUGIN_VERSION, [BASE_TEN_TRADE_LANGUAGE_FEATURE]: BASE_TEN_TRADE_LANGUAGE_VERSION, [BASE_TEN_TRADE_SLIDER_FEATURE]: BASE_TEN_TRADE_SLIDER_VERSION, [PLACE_VALUE_CHART_FEATURE]: PLACE_VALUE_CHART_PLUGIN_VERSION, [PLACE_VALUE_TRADE_FEATURE]: PLACE_VALUE_TRADE_PLUGIN_VERSION, [MAKE_TEN_FEATURE]: MAKE_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_FEATURE]: PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION, [PLACE_VALUE_COMPARE_FEATURE]: PLACE_VALUE_COMPARE_PLUGIN_VERSION },
+    features: { [NUMBER_LINE_FEATURE]: NUMBER_LINE_PLUGIN_VERSION, [NUMBER_LINE_JUMP_LANES_FEATURE]: NUMBER_LINE_JUMP_LANES_VERSION, [FRACTION_MODEL_FEATURE]: FRACTION_MODEL_PLUGIN_VERSION, [BASE_TEN_TRADE_FEATURE]: BASE_TEN_TRADE_PLUGIN_VERSION, [BASE_TEN_TRADE_LANGUAGE_FEATURE]: BASE_TEN_TRADE_LANGUAGE_VERSION, [BASE_TEN_TRADE_SLIDER_FEATURE]: BASE_TEN_TRADE_SLIDER_VERSION, [PLACE_VALUE_CHART_FEATURE]: PLACE_VALUE_CHART_PLUGIN_VERSION, [PLACE_VALUE_TRADE_FEATURE]: PLACE_VALUE_TRADE_PLUGIN_VERSION, [MAKE_TEN_FEATURE]: MAKE_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_FEATURE]: PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_FEATURE]: PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_VERSION, [PLACE_VALUE_COMPARE_FEATURE]: PLACE_VALUE_COMPARE_PLUGIN_VERSION },
     detect(content, kind, use, lesson) {
       if (kind === NUMBER_LINE_KIND || kind === void 0 && looksLikeNumberLine(content)) {
         use(NUMBER_LINE_FEATURE);
@@ -12620,6 +12655,9 @@ var FIRST_PARTY_EXTENSIONS = Object.freeze([
         use(MAKE_TEN_FEATURE);
       if (kind === PLACE_VALUE_TIMES_TEN_KIND)
         use(PLACE_VALUE_TIMES_TEN_FEATURE);
+      if ((kind === PLACE_VALUE_TIMES_TEN_KIND || kind === void 0 && "counted_in" in content) && placeValueTimesTenUsesDigitOneTimes(content, lesson?.piles)) {
+        use(PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_FEATURE);
+      }
       if (kind === PLACE_VALUE_COMPARE_KIND)
         use(PLACE_VALUE_COMPARE_FEATURE);
     }
@@ -17379,15 +17417,22 @@ function buildPlaceValueTimesTen(input) {
   };
   const amountIn = value2(input.amount, "amount");
   const targetIn = value2(input.target, "target");
-  const found = placeValueTimesTenProblem(amountIn, targetIn, input.start);
+  const found = input.shape ? placeValueTimesTenProblemOfShape(input.shape, amountIn, targetIn) : placeValueTimesTenProblem(amountIn, targetIn, input.start);
   if ("fault" in found)
     throw new Error(placeValueTimesTenFaultText(found.fault, amountIn, targetIn));
+  if (input.shape && input.start !== void 0) {
+    const read = placeValueTimesTenProblem(amountIn, targetIn, input.start);
+    if ("fault" in read)
+      throw new Error(placeValueTimesTenFaultText(read.fault, amountIn, targetIn));
+    if (read.start !== found.start)
+      throw new Error(placeValueTimesTenFaultText("not_same_shape", amountIn, targetIn));
+  }
   const problem = found;
   if (problem.amount !== amountIn) {
     for (const binding of bindings)
       binding.target = binding.target === "amount" ? "target" : binding.target === "target" ? "amount" : binding.target;
   }
-  const shape = placeValueTimesTenShapeOf(problem);
+  const shape = input.shape ?? placeValueTimesTenShapeOf(problem);
   const countedIn = value2(input.counted_in ?? problem.start, "counted_in");
   const rows = {};
   for (const field of placeValueTimesTenRowFields(problem.g))
@@ -18345,7 +18390,7 @@ function timesTenProblemOf(value2) {
   const target = question.kind === "times" ? question.amount * unit4(Math.min(from, to)) : unit4(to);
   const problem = placeValueTimesTenProblemOfShape(shape, amount, target);
   if ("fault" in problem) {
-    return { fault: question.kind === "times" && placeValueTimesTenOneDigit(amount)?.digit === 1 ? `the card does not yet show a times pair whose digit is 1 (${timesTenDecimal(amount)} and ${timesTenDecimal(target)})` : placeValueTimesTenFaultText(problem.fault, amount, target) };
+    return { fault: placeValueTimesTenFaultText(problem.fault, amount, target) };
   }
   return { question, shape, problem, offset: to - from };
 }

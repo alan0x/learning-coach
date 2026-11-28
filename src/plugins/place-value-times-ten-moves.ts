@@ -103,11 +103,9 @@ export function timesTenProblemOf(value: unknown): { question: TimesTenQuestion;
   const amount = question.amount * unit(question.kind === "times" ? Math.max(from, to) : from);
   const target = question.kind === "times" ? question.amount * unit(Math.min(from, to)) : unit(to);
   const problem = placeValueTimesTenProblemOfShape(shape, amount, target) as PlaceValueTimesTenProblem | { fault: string };
+  // OLL #132 (math 0.12.1) reads a stated times pair whose digit is 1 (100 and 10) as times, so no reading is left over.
   if ("fault" in problem) {
-    // The one OLL reading left: a times pair whose digit is 1 (100 and 10) is read as a count (an OLL follow-up).
-    return { fault: question.kind === "times" && placeValueTimesTenOneDigit(amount)?.digit === 1
-      ? `the card does not yet show a times pair whose digit is 1 (${timesTenDecimal(amount)} and ${timesTenDecimal(target)})`
-      : placeValueTimesTenFaultText(problem.fault as Parameters<typeof placeValueTimesTenFaultText>[0], amount, target) };
+    return { fault: placeValueTimesTenFaultText(problem.fault as Parameters<typeof placeValueTimesTenFaultText>[0], amount, target) };
   }
   // How far, and which way, the unit asked stands from the unit stated: a practice of the card's kind stands the same.
   return { question, shape, problem, offset: to - from };
