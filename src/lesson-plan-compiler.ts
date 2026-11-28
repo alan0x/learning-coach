@@ -35,8 +35,9 @@ export interface CompiledLessonPlan {
 /** Compiled kinds a lesson number can drive: every output kind of a registered recipe with number inputs. */
 // A recipe whose card binds variables it creates itself (the trading mat's counts, which the lesson taps and
 // animates) is number-driven too.
-const NUMBER_DRIVEN_KINDS: ReadonlySet<string> = new Set(Object.values(LESSON_PLAN_CAPABILITY_REGISTRY as Record<string, { number_inputs?: readonly string[]; output_kinds?: readonly string[] }>)
-  .flatMap((recipe) => (recipe.number_inputs?.length ? recipe.output_kinds ?? [] : [])));
+// A card moved by targets on it (`card_moves`: the times-ten card) takes no lesson numbers and binds its own.
+const NUMBER_DRIVEN_KINDS: ReadonlySet<string> = new Set(Object.values(LESSON_PLAN_CAPABILITY_REGISTRY as Record<string, { number_inputs?: readonly string[]; output_kinds?: readonly string[]; card_moves?: unknown }>)
+  .flatMap((recipe) => (recipe.number_inputs?.length || recipe.card_moves ? recipe.output_kinds ?? [] : [])));
 
 function normalizedVisualIdentity(content: LessonPlanVisualContent, includeNumbers = true): string {
   const sourceParameters = content.parameters ?? {};
@@ -665,6 +666,10 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   // one's state as the lesson plays, so every move starts from what the card shows.
   const movers = new Map<number, { visual: CompiledVisual; capability: LessonPlanVisualContent["capability"]; position: number }>();
   const moverStates = new Map<CompiledVisual, { start: number[]; now: number[] }>();
+  // Cards moved by targets on them (`card_move`), by the slot their create fills ("section:item"), and each one's step
+  // as the lesson plays (0 is its start).
+  const slotVisuals = new Map<string, CompiledVisual>();
+  const cardSteps = new Map<CompiledVisual, number>();
   // Lesson numbers such a card reads but does not bind (the place-value chart): not declared in the lesson.
   const unboundNumbers = new Set<number>();
   // Every number such a card binds anywhere in the plan: none of them moves before its card is drawn.
@@ -738,6 +743,14 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           reopened.add(mover.visual);
           actions.push(...(mover.visual.mover!.opening ?? []).map((action) => ({ ...action, ...actionWhen("before_speech") })));
         }
+      }
+      // A target on a card that starts it again (`start_unit`): a replay of the card's own variables, from its start.
+      for (const item of moment.actions) {
+        if (item.action !== "card_move" || item.to !== "start_unit") continue;
+        const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
+        if (!visual?.card) continue;
+        cardSteps.set(visual, 0);
+        for (const variable of visual.card.replay) replayed.add(variable);
       }
       // This moment's animations of such a visual are one teaching step: applied lowest place first, and
       // played where the first of them stands. Worked out at that first animation, so a card drawn earlier
@@ -841,6 +854,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
                 if (visual.mover.unbound) for (const number of visual.mover.numbers) unboundNumbers.add(number);
               }
             }
+            if (Number.isInteger(item.reusable_item)) slotVisuals.set(`${sectionIndex}:${item.reusable_item}`, visual);
+            if (visual.card && !existing) cardSteps.set(visual, 0);
             wholeTargets.set(alias, visual.whole);
             partTargets.set(alias, visual.parts);
             if (visual.primaryScene) primaryScenes.set(alias, visual.primaryScene);
@@ -913,6 +928,33 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           actions.push({ do: "point", target: reference(`${actionPath}.reference`), ...actionWhen(item.timing) });
         } else if (item.action === "teacher_expression") {
           actions.push({ do: "expression", expression: item.expression, ...actionWhen(item.timing) });
+        } else if (item.action === "card_move") {
+          const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
+          if (!visual?.card) {
+            // No such card is on the board (it is drawn later, or the slot holds another picture): nothing to move.
+            viewAdjustments.push({ section: sectionIndex, reason: "card_move_left_out", detail: `${actionPath}: no card drawn in section ${item.card.section}, item ${item.card.item} moves by targets; left out` });
+            leftOut = true;
+            return;
+          }
+          const PHASES = ["before_speech", "during_speech", "after_speech"];
+          const phase = (timing: unknown) => PHASES.indexOf(String(timing ?? "during_speech"));
+          const written = writtenHere.get(visual);
+          const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
+          if (item.to === "start_unit") {
+            // The replay is the moment's start (above); the moment looks at the card.
+            actions.push({ do: "focus", targets: [visual.whole], intent: compileText(plan, "继续观察已有的同一画面"), ...when } as AuthoringAction);
+            return;
+          }
+          const from = cardSteps.get(visual) ?? 0;
+          const to = visual.card.stepOf(from, item.to);
+          if (to <= from) {
+            // The card already shows the target: nothing to play, recorded; the moment looks at the card.
+            viewAdjustments.push({ section: sectionIndex, reason: "card_target_reached", detail: `${actionPath}: the card already shows ${item.to}; nothing to play` });
+            actions.push({ do: "focus", targets: [visual.whole], intent: compileText(plan, "继续观察已有的同一画面"), ...when } as AuthoringAction);
+            return;
+          }
+          cardSteps.set(visual, to);
+          actions.push(...visual.card.play(from, to).map((action) => ({ ...action, ...when })));
         } else if (movers.has(item.number)) {
           const { visual, capability } = movers.get(item.number)!;
           if (!moved.has(visual)) {
@@ -1039,6 +1081,24 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         ...(activity.hint_after_attempts ? { hint_after_attempts: activity.hint_after_attempts } : {}),
         ...(praise ? { success_message: praise } : {}),
       };
+      if (activity.kind === "card_practice") {
+        // The learner's practice on a card (the times-ten card): the card builds the task from the stated fields; a
+        // practice it cannot set goes alone, recorded, never the lesson.
+        const visual = slotVisuals.get(`${activity.card.section}:${activity.card.item}`);
+        const own = visual?.card?.practice
+          ? visual.card.practice({ amount: activity.amount, unit: activity.unit }, [activity.prompt, ...activity.hints])
+          : { drop: `no card drawn in section ${activity.card.section}, item ${activity.card.item} takes a practice`, reason: "practice_not_on_card" };
+        if ("drop" in own) {
+          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: own.reason ?? "nothing_to_do_on_card", task: taskAlias, detail: `${taskAlias} (${activityPath}): ${own.drop}` });
+          return;
+        }
+        addTask({ ...common, ...own.task } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
+        own.then?.forEach((extra, index) => addTask({
+          as: `${taskAlias}-${index + 2}`, availability: { kind: "after_lesson" as const }, hints: [...common.hints],
+          ...(common.hint_after_attempts ? { hint_after_attempts: common.hint_after_attempts } : {}), ...extra,
+        } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number]));
+        return;
+      }
       if (activity.kind === "number_target") {
         const firstNumber = activity.number_controls[0]?.number;
         if (!firstNumber) fail("LESSON_PLAN_ACTIVITY", `${activityPath}.number_controls`, "number task requires controls");

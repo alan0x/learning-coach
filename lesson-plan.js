@@ -28,9 +28,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../pr3/node_modules/ajv/dist/compile/codegen/code.js
+// node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/codegen/code.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.regexpCode = exports.getEsmExportName = exports.getProperty = exports.safeStringify = exports.stringify = exports.strConcat = exports.addCodeArg = exports.str = exports._ = exports.nil = exports._Code = exports.Name = exports.IDENTIFIER = exports._CodeOrName = void 0;
@@ -182,9 +182,9 @@ var require_code = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/codegen/scope.js
+// node_modules/ajv/dist/compile/codegen/scope.js
 var require_scope = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ValueScope = exports.ValueScopeName = exports.Scope = exports.varKinds = exports.UsedValueState = void 0;
@@ -327,9 +327,9 @@ var require_scope = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/codegen/index.js
+// node_modules/ajv/dist/compile/codegen/index.js
 var require_codegen = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/codegen/index.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.or = exports.and = exports.not = exports.CodeGen = exports.operators = exports.varKinds = exports.ValueScopeName = exports.ValueScope = exports.Scope = exports.Name = exports.regexpCode = exports.stringify = exports.getProperty = exports.nil = exports.strConcat = exports.str = exports._ = void 0;
@@ -1047,9 +1047,9 @@ var require_codegen = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/util.js
+// node_modules/ajv/dist/compile/util.js
 var require_util = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/util.js"(exports) {
+  "node_modules/ajv/dist/compile/util.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.checkStrictMode = exports.getErrorPath = exports.Type = exports.useFunc = exports.setEvaluated = exports.evaluatedPropsToName = exports.mergeEvaluated = exports.eachItem = exports.unescapeJsonPointer = exports.escapeJsonPointer = exports.escapeFragment = exports.unescapeFragment = exports.schemaRefOrVal = exports.schemaHasRulesButRef = exports.schemaHasRules = exports.checkUnknownRules = exports.alwaysValidSchema = exports.toHash = void 0;
@@ -1214,9 +1214,9 @@ var require_util = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/names.js
+// node_modules/ajv/dist/compile/names.js
 var require_names = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/names.js"(exports) {
+  "node_modules/ajv/dist/compile/names.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -1253,9 +1253,9 @@ var require_names = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/errors.js
+// node_modules/ajv/dist/compile/errors.js
 var require_errors = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/errors.js"(exports) {
+  "node_modules/ajv/dist/compile/errors.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendErrors = exports.resetErrorsCount = exports.reportExtraError = exports.reportError = exports.keyword$DataError = exports.keywordError = void 0;
@@ -1375,9 +1375,9 @@ var require_errors = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/boolSchema.js
+// node_modules/ajv/dist/compile/validate/boolSchema.js
 var require_boolSchema = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.boolOrEmptySchema = exports.topBoolOrEmptySchema = void 0;
@@ -1426,9 +1426,9 @@ var require_boolSchema = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/rules.js
+// node_modules/ajv/dist/compile/rules.js
 var require_rules = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/rules.js"(exports) {
+  "node_modules/ajv/dist/compile/rules.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getRules = exports.isJSONType = void 0;
@@ -1457,9 +1457,9 @@ var require_rules = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/applicability.js
+// node_modules/ajv/dist/compile/validate/applicability.js
 var require_applicability = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.shouldUseRule = exports.shouldUseGroup = exports.schemaHasRulesForType = void 0;
@@ -1480,9 +1480,9 @@ var require_applicability = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/dataType.js
+// node_modules/ajv/dist/compile/validate/dataType.js
 var require_dataType = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.reportTypeError = exports.checkDataTypes = exports.checkDataType = exports.coerceAndCheckDataType = exports.getJSONTypes = exports.getSchemaTypes = exports.DataType = void 0;
@@ -1664,9 +1664,9 @@ var require_dataType = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/defaults.js
+// node_modules/ajv/dist/compile/validate/defaults.js
 var require_defaults = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.assignDefaults = void 0;
@@ -1701,9 +1701,9 @@ var require_defaults = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/code.js
+// node_modules/ajv/dist/vocabularies/code.js
 var require_code2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/code.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateUnion = exports.validateArray = exports.usePattern = exports.callValidateCode = exports.schemaProperties = exports.allSchemaProperties = exports.noPropertyInData = exports.propertyInData = exports.isOwnProperty = exports.hasPropFunc = exports.reportMissingProp = exports.checkMissingProp = exports.checkReportMissingProp = void 0;
@@ -1834,9 +1834,9 @@ var require_code2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/keyword.js
+// node_modules/ajv/dist/compile/validate/keyword.js
 var require_keyword = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateKeywordUsage = exports.validSchemaType = exports.funcKeywordCode = exports.macroKeywordCode = void 0;
@@ -1952,9 +1952,9 @@ var require_keyword = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/subschema.js
+// node_modules/ajv/dist/compile/validate/subschema.js
 var require_subschema = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendSubschemaMode = exports.extendSubschemaData = exports.getSubschema = void 0;
@@ -2035,9 +2035,9 @@ var require_subschema = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-deep-equal/index.js
+// node_modules/fast-deep-equal/index.js
 var require_fast_deep_equal = __commonJS({
-  "../pr3/node_modules/fast-deep-equal/index.js"(exports, module) {
+  "node_modules/fast-deep-equal/index.js"(exports, module) {
     "use strict";
     module.exports = function equal(a, b) {
       if (a === b) return true;
@@ -2070,9 +2070,9 @@ var require_fast_deep_equal = __commonJS({
   }
 });
 
-// ../pr3/node_modules/json-schema-traverse/index.js
+// node_modules/json-schema-traverse/index.js
 var require_json_schema_traverse = __commonJS({
-  "../pr3/node_modules/json-schema-traverse/index.js"(exports, module) {
+  "node_modules/json-schema-traverse/index.js"(exports, module) {
     "use strict";
     var traverse = module.exports = function(schema, opts, cb) {
       if (typeof opts == "function") {
@@ -2158,9 +2158,9 @@ var require_json_schema_traverse = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/resolve.js
+// node_modules/ajv/dist/compile/resolve.js
 var require_resolve = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/resolve.js"(exports) {
+  "node_modules/ajv/dist/compile/resolve.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getSchemaRefs = exports.resolveUrl = exports.normalizeId = exports._getFullPath = exports.getFullPath = exports.inlineRef = void 0;
@@ -2314,9 +2314,9 @@ var require_resolve = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/index.js
+// node_modules/ajv/dist/compile/validate/index.js
 var require_validate = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/index.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getData = exports.KeywordCxt = exports.validateFunctionCode = void 0;
@@ -2822,9 +2822,9 @@ var require_validate = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/validation_error.js
+// node_modules/ajv/dist/runtime/validation_error.js
 var require_validation_error = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/validation_error.js"(exports) {
+  "node_modules/ajv/dist/runtime/validation_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var ValidationError = class extends Error {
@@ -2838,9 +2838,9 @@ var require_validation_error = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/ref_error.js
+// node_modules/ajv/dist/compile/ref_error.js
 var require_ref_error = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/ref_error.js"(exports) {
+  "node_modules/ajv/dist/compile/ref_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var resolve_1 = require_resolve();
@@ -2855,9 +2855,9 @@ var require_ref_error = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/index.js
+// node_modules/ajv/dist/compile/index.js
 var require_compile = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/index.js"(exports) {
+  "node_modules/ajv/dist/compile/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.resolveSchema = exports.getCompilingSchema = exports.resolveRef = exports.compileSchema = exports.SchemaEnv = void 0;
@@ -3079,9 +3079,9 @@ var require_compile = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/data.json
+// node_modules/ajv/dist/refs/data.json
 var require_data = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/data.json"(exports, module) {
+  "node_modules/ajv/dist/refs/data.json"(exports, module) {
     module.exports = {
       $id: "https://raw.githubusercontent.com/ajv-validator/ajv/master/lib/refs/data.json#",
       description: "Meta-schema for $data reference (JSON AnySchema extension proposal)",
@@ -3098,9 +3098,9 @@ var require_data = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-uri/lib/utils.js
+// node_modules/fast-uri/lib/utils.js
 var require_utils = __commonJS({
-  "../pr3/node_modules/fast-uri/lib/utils.js"(exports, module) {
+  "node_modules/fast-uri/lib/utils.js"(exports, module) {
     "use strict";
     var isUUID = RegExp.prototype.test.bind(/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu);
     var isIPv4 = RegExp.prototype.test.bind(/^(?:(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)$/u);
@@ -3411,9 +3411,9 @@ var require_utils = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-uri/lib/schemes.js
+// node_modules/fast-uri/lib/schemes.js
 var require_schemes = __commonJS({
-  "../pr3/node_modules/fast-uri/lib/schemes.js"(exports, module) {
+  "node_modules/fast-uri/lib/schemes.js"(exports, module) {
     "use strict";
     var { isUUID } = require_utils();
     var URN_REG = /([\da-z][\d\-a-z]{0,31}):((?:[\w!$'()*+,\-.:;=@]|%[\da-f]{2})+)/iu;
@@ -3621,9 +3621,9 @@ var require_schemes = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-uri/index.js
+// node_modules/fast-uri/index.js
 var require_fast_uri = __commonJS({
-  "../pr3/node_modules/fast-uri/index.js"(exports, module) {
+  "node_modules/fast-uri/index.js"(exports, module) {
     "use strict";
     var { normalizeIPv6, removeDotSegments, recomposeAuthority, normalizePercentEncoding, normalizePathEncoding, escapePreservingEscapes, reescapeHostDelimiters, isIPv4, nonSimpleDomain } = require_utils();
     var { SCHEMES, getSchemeHandler } = require_schemes();
@@ -3933,9 +3933,9 @@ var require_fast_uri = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/uri.js
+// node_modules/ajv/dist/runtime/uri.js
 var require_uri = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/uri.js"(exports) {
+  "node_modules/ajv/dist/runtime/uri.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var uri = require_fast_uri();
@@ -3944,9 +3944,9 @@ var require_uri = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/core.js
+// node_modules/ajv/dist/core.js
 var require_core = __commonJS({
-  "../pr3/node_modules/ajv/dist/core.js"(exports) {
+  "node_modules/ajv/dist/core.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = void 0;
@@ -4555,9 +4555,9 @@ var require_core = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/core/id.js
+// node_modules/ajv/dist/vocabularies/core/id.js
 var require_id = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var def = {
@@ -4570,9 +4570,9 @@ var require_id = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/core/ref.js
+// node_modules/ajv/dist/vocabularies/core/ref.js
 var require_ref = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.callRef = exports.getValidate = void 0;
@@ -4692,9 +4692,9 @@ var require_ref = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/core/index.js
+// node_modules/ajv/dist/vocabularies/core/index.js
 var require_core2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var id_1 = require_id();
@@ -4713,9 +4713,9 @@ var require_core2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitNumber.js
+// node_modules/ajv/dist/vocabularies/validation/limitNumber.js
 var require_limitNumber = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4745,9 +4745,9 @@ var require_limitNumber = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/multipleOf.js
+// node_modules/ajv/dist/vocabularies/validation/multipleOf.js
 var require_multipleOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4773,9 +4773,9 @@ var require_multipleOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/ucs2length.js
+// node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
+  "node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     function ucs2length(str) {
@@ -4799,9 +4799,9 @@ var require_ucs2length = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitLength.js
+// node_modules/ajv/dist/vocabularies/validation/limitLength.js
 var require_limitLength = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4831,9 +4831,9 @@ var require_limitLength = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/pattern.js
+// node_modules/ajv/dist/vocabularies/validation/pattern.js
 var require_pattern = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -4868,9 +4868,9 @@ var require_pattern = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitProperties.js
+// node_modules/ajv/dist/vocabularies/validation/limitProperties.js
 var require_limitProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4897,9 +4897,9 @@ var require_limitProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/required.js
+// node_modules/ajv/dist/vocabularies/validation/required.js
 var require_required = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -4979,9 +4979,9 @@ var require_required = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitItems.js
+// node_modules/ajv/dist/vocabularies/validation/limitItems.js
 var require_limitItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5008,9 +5008,9 @@ var require_limitItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/equal.js
+// node_modules/ajv/dist/runtime/equal.js
 var require_equal = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/equal.js"(exports) {
+  "node_modules/ajv/dist/runtime/equal.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var equal = require_fast_deep_equal();
@@ -5019,9 +5019,9 @@ var require_equal = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
+// node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
 var require_uniqueItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dataType_1 = require_dataType();
@@ -5086,9 +5086,9 @@ var require_uniqueItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/const.js
+// node_modules/ajv/dist/vocabularies/validation/const.js
 var require_const = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5115,9 +5115,9 @@ var require_const = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/enum.js
+// node_modules/ajv/dist/vocabularies/validation/enum.js
 var require_enum = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5164,9 +5164,9 @@ var require_enum = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/index.js
+// node_modules/ajv/dist/vocabularies/validation/index.js
 var require_validation = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var limitNumber_1 = require_limitNumber();
@@ -5202,9 +5202,9 @@ var require_validation = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
+// node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
 var require_additionalItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateAdditionalItems = void 0;
@@ -5255,9 +5255,9 @@ var require_additionalItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/items.js
+// node_modules/ajv/dist/vocabularies/applicator/items.js
 var require_items = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateTuple = void 0;
@@ -5312,9 +5312,9 @@ var require_items = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
+// node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
 var require_prefixItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var items_1 = require_items();
@@ -5329,9 +5329,9 @@ var require_prefixItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/items2020.js
+// node_modules/ajv/dist/vocabularies/applicator/items2020.js
 var require_items2020 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5364,9 +5364,9 @@ var require_items2020 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/contains.js
+// node_modules/ajv/dist/vocabularies/applicator/contains.js
 var require_contains = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5458,9 +5458,9 @@ var require_contains = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/dependencies.js
+// node_modules/ajv/dist/vocabularies/applicator/dependencies.js
 var require_dependencies = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateSchemaDeps = exports.validatePropertyDeps = exports.error = void 0;
@@ -5552,9 +5552,9 @@ var require_dependencies = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
+// node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
 var require_propertyNames = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5595,9 +5595,9 @@ var require_propertyNames = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
+// node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
 var require_additionalProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5701,9 +5701,9 @@ var require_additionalProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/properties.js
+// node_modules/ajv/dist/vocabularies/applicator/properties.js
 var require_properties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var validate_1 = require_validate();
@@ -5759,9 +5759,9 @@ var require_properties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
+// node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
 var require_patternProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5833,9 +5833,9 @@ var require_patternProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/not.js
+// node_modules/ajv/dist/vocabularies/applicator/not.js
 var require_not = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -5864,9 +5864,9 @@ var require_not = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/anyOf.js
+// node_modules/ajv/dist/vocabularies/applicator/anyOf.js
 var require_anyOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5881,9 +5881,9 @@ var require_anyOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/oneOf.js
+// node_modules/ajv/dist/vocabularies/applicator/oneOf.js
 var require_oneOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5939,9 +5939,9 @@ var require_oneOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/allOf.js
+// node_modules/ajv/dist/vocabularies/applicator/allOf.js
 var require_allOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -5966,9 +5966,9 @@ var require_allOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/if.js
+// node_modules/ajv/dist/vocabularies/applicator/if.js
 var require_if = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6035,9 +6035,9 @@ var require_if = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/thenElse.js
+// node_modules/ajv/dist/vocabularies/applicator/thenElse.js
 var require_thenElse = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -6053,9 +6053,9 @@ var require_thenElse = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/index.js
+// node_modules/ajv/dist/vocabularies/applicator/index.js
 var require_applicator = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var additionalItems_1 = require_additionalItems();
@@ -6101,9 +6101,9 @@ var require_applicator = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js
+// node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js
 var require_dynamicAnchor = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.dynamicAnchor = void 0;
@@ -6136,9 +6136,9 @@ var require_dynamicAnchor = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js
+// node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js
 var require_dynamicRef = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.dynamicRef = void 0;
@@ -6182,9 +6182,9 @@ var require_dynamicRef = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js
+// node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js
 var require_recursiveAnchor = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dynamicAnchor_1 = require_dynamicAnchor();
@@ -6203,9 +6203,9 @@ var require_recursiveAnchor = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js
+// node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js
 var require_recursiveRef = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dynamicRef_1 = require_dynamicRef();
@@ -6218,9 +6218,9 @@ var require_recursiveRef = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/index.js
+// node_modules/ajv/dist/vocabularies/dynamic/index.js
 var require_dynamic = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dynamicAnchor_1 = require_dynamicAnchor();
@@ -6232,9 +6232,9 @@ var require_dynamic = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/dependentRequired.js
+// node_modules/ajv/dist/vocabularies/validation/dependentRequired.js
 var require_dependentRequired = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/dependentRequired.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/dependentRequired.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dependencies_1 = require_dependencies();
@@ -6249,9 +6249,9 @@ var require_dependentRequired = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js
+// node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js
 var require_dependentSchemas = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dependencies_1 = require_dependencies();
@@ -6265,9 +6265,9 @@ var require_dependentSchemas = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitContains.js
+// node_modules/ajv/dist/vocabularies/validation/limitContains.js
 var require_limitContains = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitContains.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitContains.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -6285,9 +6285,9 @@ var require_limitContains = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/next.js
+// node_modules/ajv/dist/vocabularies/next.js
 var require_next = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/next.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/next.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dependentRequired_1 = require_dependentRequired();
@@ -6298,9 +6298,9 @@ var require_next = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js
+// node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js
 var require_unevaluatedProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6364,9 +6364,9 @@ var require_unevaluatedProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js
+// node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js
 var require_unevaluatedItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6408,9 +6408,9 @@ var require_unevaluatedItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/unevaluated/index.js
+// node_modules/ajv/dist/vocabularies/unevaluated/index.js
 var require_unevaluated = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/unevaluated/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/unevaluated/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var unevaluatedProperties_1 = require_unevaluatedProperties();
@@ -6420,9 +6420,9 @@ var require_unevaluated = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/format/format.js
+// node_modules/ajv/dist/vocabularies/format/format.js
 var require_format = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6510,9 +6510,9 @@ var require_format = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/format/index.js
+// node_modules/ajv/dist/vocabularies/format/index.js
 var require_format2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var format_1 = require_format();
@@ -6521,9 +6521,9 @@ var require_format2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/metadata.js
+// node_modules/ajv/dist/vocabularies/metadata.js
 var require_metadata = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.contentVocabulary = exports.metadataVocabulary = void 0;
@@ -6544,9 +6544,9 @@ var require_metadata = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/draft2020.js
+// node_modules/ajv/dist/vocabularies/draft2020.js
 var require_draft2020 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/draft2020.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/draft2020.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var core_1 = require_core2();
@@ -6572,9 +6572,9 @@ var require_draft2020 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/discriminator/types.js
+// node_modules/ajv/dist/vocabularies/discriminator/types.js
 var require_types = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.DiscrError = void 0;
@@ -6586,9 +6586,9 @@ var require_types = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/discriminator/index.js
+// node_modules/ajv/dist/vocabularies/discriminator/index.js
 var require_discriminator = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6691,9 +6691,9 @@ var require_discriminator = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/schema.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/schema.json
 var require_schema = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/schema.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/schema.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/schema",
@@ -6751,9 +6751,9 @@ var require_schema = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json
 var require_applicator2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/applicator",
@@ -6804,9 +6804,9 @@ var require_applicator2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json
 var require_unevaluated2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/unevaluated",
@@ -6824,9 +6824,9 @@ var require_unevaluated2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json
 var require_content = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/content",
@@ -6845,9 +6845,9 @@ var require_content = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json
 var require_core3 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/core",
@@ -6901,9 +6901,9 @@ var require_core3 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json
 var require_format_annotation = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/format-annotation",
@@ -6920,9 +6920,9 @@ var require_format_annotation = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json
 var require_meta_data = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/meta-data",
@@ -6961,9 +6961,9 @@ var require_meta_data = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json
 var require_validation2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/validation",
@@ -7056,9 +7056,9 @@ var require_validation2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/index.js
+// node_modules/ajv/dist/refs/json-schema-2020-12/index.js
 var require_json_schema_2020_12 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/index.js"(exports) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var metaSchema = require_schema();
@@ -7091,9 +7091,9 @@ var require_json_schema_2020_12 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/2020.js
+// node_modules/ajv/dist/2020.js
 var require__ = __commonJS({
-  "../pr3/node_modules/ajv/dist/2020.js"(exports, module) {
+  "node_modules/ajv/dist/2020.js"(exports, module) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.MissingRefError = exports.ValidationError = exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = exports.Ajv2020 = void 0;
@@ -7168,7 +7168,7 @@ var require__ = __commonJS({
   }
 });
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/numeric-answer.js
+// node_modules/octos-lesson-language/dist/packages/core/src/numeric-answer.js
 var FULL_WIDTH = {
   "\uFF0D": "-",
   "\u2212": "-",
@@ -7252,10 +7252,10 @@ function numericRowBlankCompletion(blank) {
   return blankCompletion(blank);
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/index.js
+// node_modules/octos-lesson-language/dist/packages/core/src/index.js
 var import__ = __toESM(require__(), 1);
 
-// ../pr3/node_modules/octos-lesson-language/dist/schema/authoring/v0.1.schema.json
+// node_modules/octos-lesson-language/dist/schema/authoring/v0.1.schema.json
 var v0_1_schema_default = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   $id: "https://octos.dev/schema/lesson/authoring/0.1",
@@ -8440,7 +8440,7 @@ var v0_1_schema_default = {
   }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/math-expression.js
+// node_modules/octos-lesson-language/dist/packages/core/src/math-expression.js
 var FUNCTIONS = {
   abs: Math.abs,
   acos: Math.acos,
@@ -8615,7 +8615,7 @@ function evaluateMathExpression(expression, variables) {
   return result;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/solid-face-targets.js
+// node_modules/octos-lesson-language/dist/packages/core/src/solid-face-targets.js
 function solidFaceKeys(object2) {
   const numbered = (prefix, count) => Array.from({ length: count }, (_, index) => `${prefix}-${index + 1}`);
   switch (object2.kind) {
@@ -8658,7 +8658,7 @@ function solidFaceTarget(objectId, face) {
   return `${objectId}-${face}-face`;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line.js
 var NUMBER_LINE_KIND = "number_line";
 var NUMBER_LINE_FEATURE = "plugin:math/number-line@1";
 var NUMBER_LINE_PLUGIN_VERSION = "0.2.0";
@@ -8777,14 +8777,14 @@ function validateNumberLineContent(raw, path, fail4, options = {}) {
     fail4(`${path}/ticks/format`, "The tick format is integer, decimal, fraction or mixed");
   const shape = { range: { min, max }, ticks };
   const step = planTickStep(shape);
-  const unit4 = step / subdivisions;
-  if ((max - min) / unit4 > NUMBER_LINE_LIMITS.ticks + 1e-9)
+  const unit5 = step / subdivisions;
+  if ((max - min) / unit5 > NUMBER_LINE_LIMITS.ticks + 1e-9)
     fail4(`${path}/ticks`, `The range holds more than ${NUMBER_LINE_LIMITS.ticks} of the smallest ticks; use a larger step or fewer subdivisions`);
   if ((ticks.format === "fraction" || ticks.format === "mixed") && !Number.isInteger(step))
     fail4(`${path}/ticks/format`, "Fraction labels need a whole-number major step");
   if (ticks.format === "integer" && !Number.isInteger(step))
     fail4(`${path}/ticks/format`, "Integer labels need a whole-number major step");
-  if (ticks.format === "integer" && ticks.labels === "all" && !Number.isInteger(unit4)) {
+  if (ticks.format === "integer" && ticks.labels === "all" && !Number.isInteger(unit5)) {
     fail4(`${path}/ticks`, "Integer labels on every tick need whole-number ticks; label only the major ticks, or use fraction or decimal labels");
   }
   const pointAliases = /* @__PURE__ */ new Set();
@@ -8832,7 +8832,7 @@ function validateNumberLineContent(raw, path, fail4, options = {}) {
     if (jump.hops !== void 0 && typeof jump.hops !== "boolean")
       fail4(`${jumpPath}/hops`, "hops is true or false");
     if (jump.hops) {
-      const count = Math.abs(by) / unit4;
+      const count = Math.abs(by) / unit5;
       const whole2 = near(count, Math.round(count), count);
       if (!whole2 && !loose2 || Math.ceil(count - 1e-9) > NUMBER_LINE_LIMITS.hops) {
         fail4(`${jumpPath}/hops`, `A jump drawn hop by hop moves a whole number of the smallest ticks, at most ${NUMBER_LINE_LIMITS.hops}`);
@@ -8862,29 +8862,29 @@ function validateNumberLineContent(raw, path, fail4, options = {}) {
     text(interval.label, `${intervalPath}/label`, fail4, 64);
   }
 }
-function decimalPlaces(unit4) {
+function decimalPlaces(unit5) {
   for (let digits = 0; digits <= 6; digits += 1) {
-    const scaled = unit4 * 10 ** digits;
+    const scaled = unit5 * 10 ** digits;
     if (Math.abs(scaled - Math.round(scaled)) <= 1e-9 * Math.max(1, Math.abs(scaled)))
       return digits;
   }
   return 3;
 }
-function formatDecimal(value2, unit4) {
-  const text5 = value2.toFixed(decimalPlaces(unit4)).replace(/(\.\d*?)0+$/u, "$1").replace(/\.$/u, "");
+function formatDecimal(value2, unit5) {
+  const text5 = value2.toFixed(decimalPlaces(unit5)).replace(/(\.\d*?)0+$/u, "$1").replace(/\.$/u, "");
   return text5 === "-0" || text5 === "\u22120" ? "0" : text5.replace("-", "\u2212");
 }
 function planNumberLineTicks(content) {
   const step = planTickStep(content);
   const subdivisions = content.ticks?.subdivisions ?? 1;
-  const unit4 = step / subdivisions;
+  const unit5 = step / subdivisions;
   const labels = content.ticks?.labels ?? "major";
   const format = content.ticks?.format ?? (Number.isInteger(step) ? subdivisions > 1 ? "fraction" : "integer" : "decimal");
-  const first = Math.ceil(content.range.min / unit4 - 1e-9);
-  const last = Math.floor(content.range.max / unit4 + 1e-9);
+  const first = Math.ceil(content.range.min / unit5 - 1e-9);
+  const last = Math.floor(content.range.max / unit5 + 1e-9);
   const ticks = [];
   for (let index = first; index <= last; index += 1) {
-    const tickValue = Number((index * unit4).toPrecision(12));
+    const tickValue = Number((index * unit5).toPrecision(12));
     const major = index % subdivisions === 0;
     const labelled = labels === "all" || labels === "major" && major;
     let label;
@@ -8901,7 +8901,7 @@ function planNumberLineTicks(content) {
           label = format === "mixed" && size > denominator ? { kind: "fraction", negative, whole: Math.floor(size / denominator), numerator: size % denominator, denominator } : { kind: "fraction", negative, numerator: size, denominator };
         }
       } else {
-        label = format === "integer" && !Number.isInteger(tickValue) ? void 0 : { kind: "text", text: formatDecimal(tickValue, format === "integer" ? 1 : unit4) };
+        label = format === "integer" && !Number.isInteger(tickValue) ? void 0 : { kind: "text", text: formatDecimal(tickValue, format === "integer" ? 1 : unit5) };
       }
     }
     ticks.push({ value: tickValue, major, ...label ? { label } : {} });
@@ -8929,7 +8929,7 @@ function planJumpLanes(content, jumps) {
   });
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model.js
 var FRACTION_MODEL_KIND = "fraction_model";
 var FRACTION_MODEL_FEATURE = "plugin:math/fraction-model@1";
 var FRACTION_MODEL_PLUGIN_VERSION = "0.4.0";
@@ -9057,7 +9057,7 @@ function validateFractionModelContent(raw, path, fail4, options = {}) {
   }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade.js
 var BASE_TEN_TRADE_KIND = "base_ten_trade";
 var BASE_TEN_TRADE_FEATURE = "plugin:math/base-ten-trade@1";
 var BASE_TEN_TRADE_PLUGIN_VERSION = "0.5.0";
@@ -9365,7 +9365,7 @@ function baseTenFacts(mat) {
   return { value: value2, no_trade_left: noTradeLeft, digits, counts: places.map((p) => mat.counts[p]), parts, equation: `${value2} = ${parts.join(" + ")}` };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart.js
 var PLACE_VALUE_CHART_KIND = "place_value_chart";
 var PLACE_VALUE_CHART_FEATURE = "plugin:math/place-value-chart@1";
 var PLACE_VALUE_CHART_PLUGIN_VERSION = "0.8.0";
@@ -9693,7 +9693,7 @@ var COLUMN = 2 * DISK + GAP + 2 * PAD;
 var ROWS = Math.ceil(PLACE_VALUE_MAX_PER_PLACE / 2);
 var BOX = 2 * PAD + ROWS * DISK + (ROWS - 1) * GAP;
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade.js
 var PLACE_VALUE_TRADE_KIND = "place_value_trade";
 var PLACE_VALUE_TRADE_FEATURE = "plugin:math/place-value-trade@1";
 var PLACE_VALUE_TRADE_PLUGIN_VERSION = "0.9.0";
@@ -10305,7 +10305,7 @@ function placeValueTradeStepSentences(problem, k, language = "en-US") {
   return sentences;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten.js
 var MAKE_TEN_KIND = "make_ten";
 var MAKE_TEN_FEATURE = "plugin:math/make-ten@1";
 var MAKE_TEN_PLUGIN_VERSION = "0.10.0";
@@ -10593,7 +10593,7 @@ function makeTenStepSentences(problem, from, to, language = "en-US") {
   return sentences;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten.js
 var PLACE_VALUE_TIMES_TEN_KIND = "place_value_times_ten";
 var PLACE_VALUE_TIMES_TEN_FEATURE = "plugin:math/place-value-times-ten@1";
 var PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION = "0.11.0";
@@ -11124,7 +11124,7 @@ var placeValueTimesTenRowWidth = (k) => k * (GEO.D + GEO.G) - GEO.G + 2 * GEO.RP
 var ROW_W = placeValueTimesTenRowWidth(10);
 var WIDE = ROW_W + 2 * GEO.CP;
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare.js
 var PLACE_VALUE_COMPARE_KIND = "place_value_compare";
 var PLACE_VALUE_COMPARE_FEATURE = "plugin:math/place-value-compare@1";
 var PLACE_VALUE_COMPARE_PLUGIN_VERSION = "0.12.0";
@@ -11425,7 +11425,7 @@ var PLACE_VALUE_COMPARE_WORDS = {
     caption: "Doesn't matter",
     same: (name, a, b) => `${name}: ${a} and ${b}, the same.`,
     allSame: "Every place is the same.",
-    decide: (name, a, b, more, unit4) => `${name}: ${a} and ${b}, the first place that differs. ${more} has more ${unit4}.`,
+    decide: (name, a, b, more, unit5) => `${name}: ${a} and ${b}, the first place that differs. ${more} has more ${unit5}.`,
     refusal: {
       left_unjudged: (name, a, b, first) => `${name}: ${a} and ${b}. The ${first.toLowerCase()} haven't been compared yet.`,
       not_judged: (name, a, b) => `${name}: ${a} and ${b}.`,
@@ -11458,7 +11458,7 @@ var PLACE_VALUE_COMPARE_WORDS = {
     caption: "\u4E0D\u5F71\u54CD",
     same: (name, a, b) => `${name}\uFF1A${a} \u548C ${b}\uFF0C\u4E00\u6837\u3002`,
     allSame: "\u6BCF\u4E00\u4F4D\u90FD\u4E00\u6837\u3002",
-    decide: (name, a, b, more, unit4) => `${name}\uFF1A${a} \u548C ${b}\uFF0C\u7B2C\u4E00\u4F4D\u4E0D\u540C\u3002${more} \u7684${/^\d/u.test(unit4) ? ` ${unit4} ` : unit4}\u591A\u3002`,
+    decide: (name, a, b, more, unit5) => `${name}\uFF1A${a} \u548C ${b}\uFF0C\u7B2C\u4E00\u4F4D\u4E0D\u540C\u3002${more} \u7684${/^\d/u.test(unit5) ? ` ${unit5} ` : unit5}\u591A\u3002`,
     refusal: {
       left_unjudged: (name, a, b, first) => `${name}\uFF1A${a} \u548C ${b}\u3002${first}\u8FD8\u6CA1\u6709\u6BD4\u3002`,
       not_judged: (name, a, b) => `${name}\uFF1A${a} \u548C ${b}\u3002`,
@@ -11545,7 +11545,7 @@ function placeValueCompareStepSentences(pair, from, to, language = "en-US") {
   return sentences;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/cards.js
+// node_modules/octos-lesson-language/dist/packages/core/src/cards.js
 function wholeForwardDemonstration(spec) {
   return Object.freeze({
     range: spec.range,
@@ -12356,7 +12356,7 @@ function tapCardKindList(conjunction = "or", names = TAP_CARD_KIND_NAMES) {
 var LESSON_TAP_CARD_KIND_NAMES = Object.freeze(TAP_CARD_KIND_NAMES.filter((name) => !TAP_CARD_KINDS[name].demonstration));
 var lessonTapCardKindList = (conjunction = "or") => tapCardKindList(conjunction, LESSON_TAP_CARD_KIND_NAMES);
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/capabilities.js
+// node_modules/octos-lesson-language/dist/packages/core/src/capabilities.js
 var OLL_NODE_KINDS = [
   "text",
   "math",
@@ -12445,7 +12445,7 @@ function collectBindingCapabilities() {
 }
 var OLL_CANONICAL_BINDING_CAPABILITIES = collectBindingCapabilities();
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/spoken-math.js
+// node_modules/octos-lesson-language/dist/packages/core/src/spoken-math.js
 var GREEK_EN = {
   alpha: "alpha",
   beta: "beta",
@@ -12489,7 +12489,7 @@ var ZH = {
   greek: { ...GREEK_EN, pi: "\u6D3E" }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/manifest.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/manifest.js
 var MATH_PLUGIN_MANIFEST = {
   id: "math",
   // 0.2.0: the number line (decision 0013). 0.3.0: jump lanes for several jumps on one line (decision 0017).
@@ -12509,7 +12509,7 @@ var MATH_PLUGIN_MANIFEST = {
   ollCore: ">=0.10.0"
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/execution-requirements.js
+// node_modules/octos-lesson-language/dist/packages/core/src/execution-requirements.js
 var OLL_EXECUTION_FEATURES = Object.freeze({
   "canonical:0.1": "0.1.0",
   ...Object.fromEntries(OLL_NODE_KINDS.map((kind) => [`node:${kind}`, "0.1.0"])),
@@ -12628,7 +12628,7 @@ var FIRST_PARTY_EXTENSIONS = Object.freeze([
 var FIRST_PARTY_FEATURES = Object.freeze(Object.assign({}, ...FIRST_PARTY_EXTENSIONS.map((extension) => extension.features)));
 var PLUGIN_NODE_FEATURES = Object.freeze({ [NUMBER_LINE_KIND]: NUMBER_LINE_FEATURE, [FRACTION_MODEL_KIND]: FRACTION_MODEL_FEATURE, [BASE_TEN_TRADE_KIND]: BASE_TEN_TRADE_FEATURE, [PLACE_VALUE_CHART_KIND]: PLACE_VALUE_CHART_FEATURE, [PLACE_VALUE_TRADE_KIND]: PLACE_VALUE_TRADE_FEATURE, [MAKE_TEN_KIND]: MAKE_TEN_FEATURE, [PLACE_VALUE_TIMES_TEN_KIND]: PLACE_VALUE_TIMES_TEN_FEATURE, [PLACE_VALUE_COMPARE_KIND]: PLACE_VALUE_COMPARE_FEATURE });
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/opening.js
+// node_modules/octos-lesson-language/dist/packages/core/src/opening.js
 function applyLessonOpeningPolicy(source, policy = { kind: "preserve" }) {
   const result = structuredClone(source);
   if (policy.kind === "preserve" || source.board_context?.references.length)
@@ -12655,7 +12655,7 @@ function applyLessonOpeningPolicy(source, policy = { kind: "preserve" }) {
   return result;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/index.js
+// node_modules/octos-lesson-language/dist/packages/core/src/index.js
 var ajv = new import__.Ajv2020({ allErrors: true, strict: false });
 var validateAuthoringDocument = ajv.compile(v0_1_schema_default);
 var ALIAS_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
@@ -15578,12 +15578,12 @@ function canonicalizeState(state) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/demonstration-pace.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/demonstration-pace.js
 var DEMONSTRATION_STEP_MS = 2e3;
 var DEMONSTRATION_HOLD_MS = 600;
 var DEMONSTRATION_SLOT_MS = DEMONSTRATION_STEP_MS + DEMONSTRATION_HOLD_MS;
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/web-runtime/src/solids.js
+// node_modules/octos-lesson-language/dist/packages/web-runtime/src/solids.js
 var ROUND = 40;
 var BANDS = 16;
 var TUBE = 18;
@@ -15878,7 +15878,7 @@ function sphereBands(c, radii, upperHalf) {
   return facets;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/solid-measures.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/solid-measures.js
 var gcd2 = (a, b) => {
   a = a < 0n ? -a : a;
   b = b < 0n ? -b : b;
@@ -16096,9 +16096,9 @@ var approximate = (value2) => value2 !== 0 && Math.abs(value2) < 5e-3 ? value2.t
 function piText(coefficient2) {
   if (coefficient2.n === 0n)
     return void 0;
-  const decimal3 = decimalText(coefficient2);
-  if (decimal3 !== void 0)
-    return decimal3 === "1" ? "\u03C0" : `${decimal3}\u03C0`;
+  const decimal2 = decimalText(coefficient2);
+  if (decimal2 !== void 0)
+    return decimal2 === "1" ? "\u03C0" : `${decimal2}\u03C0`;
   if (coefficient2.d <= 12n)
     return `${coefficient2.n === 1n ? "" : coefficient2.n}\u03C0/${coefficient2.d}`;
   return void 0;
@@ -16133,7 +16133,7 @@ function solidMeasuresText(solid, show, language) {
   return parts.join(zh ? "\uFF1B" : "; ");
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/solids.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/solids.js
 function regularRadius(solid) {
   return "radius" in solid ? solid.radius : solid.side / (2 * Math.sin(Math.PI / solid.sides));
 }
@@ -16490,7 +16490,7 @@ function buildSolid(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/rearrangement.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/rearrangement.js
 var REARRANGEMENT_CONSTRUCTIONS = {
   right_triangle_square: {
     title: "\u76F4\u89D2\u4E09\u89D2\u5F62\u91CD\u6392\u4E0E\u9762\u79EF\u5173\u7CFB",
@@ -16574,7 +16574,7 @@ function rearrangementRecipe(construction, first, second) {
   return void 0;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/geometry.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/geometry.js
 var write = (input, kind, content) => ({ do: "write", as: input.as, kind, role: input.role, content, place: input.place });
 function buildCircleAndArc(input) {
   const { radius, angle, t } = input;
@@ -16896,7 +16896,7 @@ function buildGeometricRearrangement(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/scene3d-surfaces.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/scene3d-surfaces.js
 var DOMAIN_CANDIDATE_HALF_SPANS = [2, 5, 10, 20, 50, 100];
 var DOMAIN_REFINEMENT_STEPS = 12;
 var DOMAIN_MARGIN = 1.1;
@@ -17014,7 +17014,7 @@ function buildImplicitSurfaceObject(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/surfaces.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/surfaces.js
 var SURFACE_SCENE_CAMERA = { yaw: 0.72, pitch: 0.55, zoom: 1 };
 function sectionScene(input, content, section, parts) {
   const base = input.as;
@@ -17116,7 +17116,7 @@ function buildImplicitSurface(input) {
   }, input.section, { surface: `${base}#surface`, section: `${base}#section`, intersection: `${base}#section` });
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-builder.js
 var driven = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildNumberLine(input) {
   const bindings = [];
@@ -17176,7 +17176,7 @@ function buildNumberLine(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model-builder.js
 var driven2 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildFractionModel(input) {
   const bindings = [];
@@ -17221,7 +17221,7 @@ function buildFractionModel(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade-builder.js
 var driven3 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildBaseTenTrade(input) {
   const bindings = [];
@@ -17257,7 +17257,7 @@ function buildBaseTenTrade(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart-builder.js
 var driven4 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueChart(input) {
   const bindings = [];
@@ -17298,7 +17298,7 @@ function buildPlaceValueChart(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade-builder.js
 var driven5 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueTrade(input) {
   const bindings = [];
@@ -17338,7 +17338,7 @@ function buildPlaceValueTrade(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten-builder.js
 var driven6 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildMakeTen(input) {
   const bindings = [];
@@ -17367,7 +17367,7 @@ function buildMakeTen(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten-builder.js
 var driven7 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueTimesTen(input) {
   const bindings = [];
@@ -17412,7 +17412,7 @@ function buildPlaceValueTimesTen(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare-builder.js
 var driven8 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueCompare(input) {
   const bindings = [];
@@ -17449,10 +17449,10 @@ function buildPlaceValueCompare(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-form.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-form.js
 var NUMBER_LINE_FORM_LIMITS = { span: 40, subdivisions: NUMBER_LINE_LIMITS.subdivisions, moves: 3 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-tokens.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-tokens.js
 var PlotDerivationRefusal = class extends Error {
   path;
   constructor(path, message) {
@@ -17499,7 +17499,7 @@ function checkPlotFormula(tokens, path) {
   }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-marks.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-marks.js
 var constant = (value2) => ({ text: formatNumber(value2), value: value2 });
 var formatNumber = (value2) => Object.is(value2, -0) ? "0" : String(Number(value2.toPrecision(12)));
 var isZero = (scalar) => scalar.value === 0;
@@ -17695,7 +17695,7 @@ function crossCheck(tokens, [c, b, a], { variables, samples }, path) {
     }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-domain-range.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-domain-range.js
 function treeOf(tokens) {
   const stack = [];
   tokens.forEach((token, index) => {
@@ -17963,7 +17963,7 @@ function pieceBars(pieces, want, path) {
   }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/interval.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/interval.js
 var ALL = [-Infinity, Infinity];
 var finite = ([lo, hi]) => Number.isFinite(lo) && Number.isFinite(hi);
 function times2(a, b) {
@@ -18100,7 +18100,7 @@ function signOf([lo, hi]) {
   return lo > 0 ? "positive" : hi < 0 ? "negative" : "unknown";
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/card-how-to.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/card-how-to.js
 var HOW_TO = Object.freeze({
   [BASE_TEN_TRADE_KIND]: baseTenHowTo,
   [PLACE_VALUE_CHART_KIND]: placeValueHowTo,
@@ -18110,7 +18110,7 @@ var HOW_TO = Object.freeze({
   [PLACE_VALUE_COMPARE_KIND]: placeValueCompareHowTo
 });
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/index.js
 var MATH_SUBJECT_DESCRIPTION = {
   "zh-CN": "\u6570\u5B66\uFF1A\u6570\u4E0E\u8FD0\u7B97\u3001\u4EE3\u6570\u3001\u51FD\u6570\u4E0E\u56FE\u50CF\u3001\u51E0\u4F55\u3001\u7EDF\u8BA1\u4E0E\u6982\u7387",
   "en-US": "Mathematics: number, algebra, functions and graphs, geometry, statistics and probability"
@@ -18289,6 +18289,174 @@ var REARRANGEMENT_MODEL_GUIDANCE = "\u91CD\u6392\u8FDB\u5EA6\uFF0C\u4E0D\u6539\u
 // src/plugins/plot-mark-names.ts
 var PLOT_MARKS2 = ["intercepts", "vertex", "symmetry_axis", "slope_triangle", "domain", "range"];
 
+// src/plugins/place-value-times-ten-moves.ts
+var TIMES_TEN_PLACES = ["millions", "hundred_thousands", "ten_thousands", "thousands", "hundreds", "tens", "ones", "tenths", "hundredths", "thousandths"];
+var PLACE_OF = Object.fromEntries(TIMES_TEN_PLACES.map((name, index) => [name, 6 - index]));
+var nameOf2 = (place5) => TIMES_TEN_PLACES[6 - place5]?.replace("_", " ") ?? `place ${place5}`;
+var unit4 = (place5) => 10 ** (place5 + 3);
+var TIMES_TEN_TARGETS = ["next_unit", "unit_asked", "start_unit"];
+var timesTenDecimal = (thousandths) => Number((thousandths / 1e3).toFixed(3));
+function timesTenQuestionOf(value2) {
+  const question = value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : void 0;
+  if (!question) return { fault: "the times-ten card states its question in times_ten_question (kind, amount, unit, asked_unit), and this create states none" };
+  const { kind, amount, unit: said, asked_unit: asked } = question;
+  if (kind !== "count" && kind !== "times") return { fault: "times_ten_question.kind is count or times" };
+  if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 1) return { fault: "times_ten_question.amount is a whole number, 1 or more" };
+  if (!TIMES_TEN_PLACES.includes(said) || !TIMES_TEN_PLACES.includes(asked)) {
+    return { fault: `times_ten_question.unit and asked_unit are places, one of ${TIMES_TEN_PLACES.join(", ")}` };
+  }
+  return { kind, amount, unit: said, asked_unit: asked };
+}
+function timesTenShapeOf(question) {
+  const from = PLACE_OF[question.unit], to = PLACE_OF[question.asked_unit];
+  if (question.kind === "times") return { question: "times", toward: "right", apart: 1 };
+  return { question: "count", toward: to < from ? "right" : "left", apart: Math.min(2, Math.max(1, Math.abs(from - to))) };
+}
+function limitOf(kind, amount, from, to) {
+  const said = `${amount} ${nameOf2(from)}`;
+  if (kind === "times") {
+    if (to !== from - 1) return `a times question compares neighbouring places: ${nameOf2(from)} and the place right of it, ${from - 1 >= -3 ? nameOf2(from - 1) : "none"} (not ${nameOf2(to)})`;
+    const larger = placeValueTimesTenOneDigit(amount * unit4(from));
+    if (!larger || larger.place > 6) return `${said} is not one digit in one place of the card's chart (millions to thousandths)`;
+    return void 0;
+  }
+  if (from === to) return `${said} asked in ${nameOf2(to)} is the same unit: the card counts an amount in another unit`;
+  const apart = Math.abs(from - to);
+  if (apart > 2) return `${nameOf2(from)} and ${nameOf2(to)} are ${apart} places apart: the card counts in a unit at most two places away`;
+  const value2 = placeValueTimesTenOneDigit(amount * unit4(from));
+  if (!value2 || value2.place > 6) return `${said} is not one digit in one place of the card's chart (millions to thousandths): the card moves one digit's disks`;
+  if (to < from) {
+    if (amount > 9) return `${said} broken into ${nameOf2(to)}: the card breaks 1 to 9 disks of the unit the question names`;
+    return void 0;
+  }
+  if (amount % 10 ** apart !== 0) return `${said} is not a whole number of ${nameOf2(to)}`;
+  if (amount / 10 ** apart > 9) return `${said} make ${amount / 10 ** apart} ${nameOf2(to)}: the card puts together 1 to 9 of the unit asked`;
+  return void 0;
+}
+function timesTenProblemOf(value2) {
+  const question = timesTenQuestionOf(value2);
+  if ("fault" in question) return { fault: question.fault, unstated: true };
+  const from = PLACE_OF[question.unit], to = PLACE_OF[question.asked_unit];
+  const limit = limitOf(question.kind, question.amount, from, to);
+  if (limit) return { fault: limit };
+  const shape = timesTenShapeOf(question);
+  const amount = question.amount * unit4(from);
+  const target = question.kind === "times" ? question.amount * unit4(to) : unit4(to);
+  const problem = placeValueTimesTenProblemOfShape(shape, amount, target);
+  if ("fault" in problem) {
+    return { fault: question.kind === "times" && placeValueTimesTenOneDigit(amount)?.digit === 1 ? `the card does not yet show a times pair whose digit is 1 (${timesTenDecimal(amount)} and ${timesTenDecimal(target)})` : placeValueTimesTenFaultText(problem.fault, amount, target) };
+  }
+  return { question, shape, problem };
+}
+function timesTenPracticeOf(card, amount, said) {
+  if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 1) return { fault: "the practice's amount is a whole number, 1 or more" };
+  if (!TIMES_TEN_PLACES.includes(said)) return { fault: `the practice's unit is a place, one of ${TIMES_TEN_PLACES.join(", ")}` };
+  const from = PLACE_OF[said];
+  const to = card.shape.question === "times" || card.shape.toward === "right" ? from - card.shape.apart : from + card.shape.apart;
+  if (to < -3 || to > 6) return { fault: `${amount} ${nameOf2(from)} has no unit ${card.shape.apart === 2 ? "two places" : "one place"} ${card.shape.toward === "right" ? "right" : "left"} on the card's chart` };
+  const limit = limitOf(card.shape.question, amount, from, to);
+  if (limit) return { fault: limit };
+  const value2 = amount * unit4(from);
+  const target = card.shape.question === "times" ? amount * unit4(to) : unit4(to);
+  const practice = placeValueTimesTenPracticeProblem(card.problem, value2, target);
+  if ("fault" in practice) {
+    return { fault: practice.fault === "same_as_example" ? "the practice is the card's own question: the learner's is another amount or unit" : placeValueTimesTenFaultText(practice.fault, value2, target) };
+  }
+  return practice;
+}
+var timesTenPath = (problem) => placeValueTimesTenPath(problem);
+function timesTenStepOf(problem, at2, target) {
+  const last = timesTenPath(problem).length - 1;
+  if (target === "start_unit") return 0;
+  if (target === "unit_asked") return last;
+  return Math.min(last, at2 + 1);
+}
+var FULL_WIDTH2 = /[０-９．，＝]/gu;
+var halfWidth = (text5) => text5.replace(FULL_WIDTH2, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+function placeValueTimesTenWordsGiveAnswer(words, practice) {
+  const count = practice.question === "times" ? practice.renamed : practice.result;
+  if (count === 10) return false;
+  const shown = new Set([practice.amount, practice.target].map(timesTenDecimal));
+  for (const match of halfWidth(String(words)).matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu)) {
+    const value2 = Number(match[0].replace(/,/gu, ""));
+    if (value2 === count && !shown.has(value2)) return true;
+  }
+  return false;
+}
+
+// src/plugins/make-ten-moves.ts
+var MAKE_TEN_NUMBER = { first: 0, second: 1, practiceFirst: 2, practiceSecond: 3, filled: 4, moved: 5 };
+var makeTenSum = (a, b) => a + b;
+function makeTenStartFault2(values) {
+  if (values.length !== 6) {
+    return "the card takes six lesson numbers, in order: the first number, the second number, the practice pair's two numbers (another pair, for the learner), the count in the bigger number's frame (the bigger number at the start) and the count moved (0)";
+  }
+  const [a, b, pa, pb, filled, moved] = values;
+  const fault = makeTenFault(a, b);
+  if (fault) return `the question's pair: ${makeTenFaultText(fault, a, b)}`;
+  const practiceFault = makeTenFault(pa, pb);
+  if (practiceFault) return `the practice pair: ${makeTenFaultText(practiceFault, pa, pb)}`;
+  if (pa === a && pb === b || pa === b && pb === a) {
+    return "the practice pair is the learner's own: another pair than the question's (the same two numbers in the other order are the same pair), so the learner does not copy the demonstration";
+  }
+  if (filled !== makeTenFreshCount(a, b)) {
+    return `the count in the bigger number's frame starts at the bigger number, ${makeTenFreshCount(a, b)}, not ${filled}: the frames start apart, nothing moved`;
+  }
+  if (moved !== 0) return `the count moved starts at 0, not ${moved}: only the learner's taps change it`;
+  return void 0;
+}
+function makeTenStartValues(values) {
+  return values.map((value2, position) => position === MAKE_TEN_NUMBER.filled ? makeTenFreshCount(values[0], values[1]) : position === MAKE_TEN_NUMBER.moved ? 0 : value2);
+}
+function makeTenState2(start) {
+  const [a, b] = [start[0] ?? 0, start[1] ?? 0];
+  return [...start.slice(0, 4), makeTenFreshCount(a, b), 0];
+}
+function makeTenNext(a, b, filled) {
+  const big = Math.max(a, b), small = a >= b ? b : a;
+  return filled >= MAKE_TEN_PLACES ? `the ${big}'s frame holds ten at ${MAKE_TEN_PLACES}` : `the next value, ${filled + 1}, moves one of the ${small} into the ${big}'s frame`;
+}
+function makeTenMove(state, position, to) {
+  if (position < 0 || position > MAKE_TEN_NUMBER.moved) return "the card has six lesson numbers";
+  if (to === state[position]) return [...state];
+  const [a, b] = [state[0], state[1]];
+  const start = makeTenFreshCount(a, b);
+  if (position === MAKE_TEN_NUMBER.moved) return "the count moved changes only by the learner's taps: the demonstration moves the count in the bigger number's frame";
+  if (position !== MAKE_TEN_NUMBER.filled) {
+    return `the two numbers and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame (the card's fifth lesson number), from ${start} up to ${MAKE_TEN_PLACES}, one counter at a time`;
+  }
+  const from = state[MAKE_TEN_NUMBER.filled];
+  if (!Number.isInteger(to) || to < start || to > MAKE_TEN_PLACES) {
+    return `the count in the bigger number's frame is a whole number from ${start} to ${MAKE_TEN_PLACES}, not ${to}; from ${from}, ${makeTenNext(a, b, from)}`;
+  }
+  if (to < from) return `the count in the bigger number's frame goes forward, never back: from ${from} it can be ${from} to ${MAKE_TEN_PLACES}; ${makeTenNext(a, b, from)}`;
+  const moved = [...state];
+  moved[MAKE_TEN_NUMBER.filled] = to;
+  return moved;
+}
+function makeTenMoves(state, moves) {
+  const steps = [];
+  const ignored = [];
+  let current = [...state];
+  for (const [index, move] of moves.entries()) {
+    if (move.position >= MAKE_TEN_NUMBER.first && move.position <= MAKE_TEN_NUMBER.practiceSecond && move.to !== current[move.position]) {
+      ignored.push({ index, position: move.position, reason: "the pair and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame (the card's fifth lesson number)" });
+      continue;
+    }
+    const result = makeTenMove(current, move.position, move.to);
+    if (typeof result === "string") return { refused: { position: move.position, reason: result } };
+    steps.push({ position: move.position, from: current, to: result });
+    current = result;
+  }
+  return { steps, ...ignored.length ? { ignored } : {} };
+}
+var FULL_WIDTH3 = /[０-９＝]/gu;
+var halfWidth2 = (text5) => text5.replace(FULL_WIDTH3, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+function makeTenWordsGiveAnswer(words, sum) {
+  for (const match of halfWidth2(String(words)).matchAll(/\d+/gu)) if (Number(match[0]) === sum) return true;
+  return false;
+}
+
 // src/plugins/place-value-moves.ts
 var PLACE_VALUE_ROW_PARTS = 6;
 var PLACE_VALUE_GIVENS = ["name", "expanded", "expanded_factors", "place_counts", "numeral"];
@@ -18416,224 +18584,12 @@ function placeValueMoves(state, moves) {
   }
   return { steps, ...ignored.length ? { ignored } : {} };
 }
-var FULL_WIDTH2 = /[０-９．，]/gu;
-var halfWidth = (text5) => text5.replace(FULL_WIDTH2, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+var FULL_WIDTH4 = /[０-９．，]/gu;
+var halfWidth3 = (text5) => text5.replace(FULL_WIDTH4, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
 function placeValueWordsWrite(words, thousandths) {
-  const text5 = halfWidth(String(words));
+  const text5 = halfWidth3(String(words));
   const numerals = text5.match(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu) ?? [];
   return numerals.some((numeral) => placeValueThousandths(Number(numeral.replace(/[,   ]/gu, ""))) === thousandths);
-}
-
-// src/plugins/place-value-times-ten-moves.ts
-var TIMES_TEN_NUMBER = { amount: 0, target: 1, practiceAmount: 2, practiceTarget: 3, countedIn: 4 };
-var timesTenDecimal = (thousandths) => Number((thousandths / 1e3).toFixed(3));
-var decimal = timesTenDecimal;
-function timesTenProblemOf(amount, target, countedIn) {
-  const plain2 = placeValueTimesTenProblem(amount, target);
-  if (!("fault" in plain2) && plain2.question === "times") return plain2;
-  return placeValueTimesTenProblem(amount, target, countedIn);
-}
-function timesTenStartOf(amount, target) {
-  const A = placeValueThousandths(amount), T = placeValueThousandths(target);
-  if (A === void 0 || T === void 0) return Number.NaN;
-  const plain2 = placeValueTimesTenProblem(A, T);
-  return "fault" in plain2 ? Number.NaN : decimal(plain2.start);
-}
-function timesTenStartProblem(values) {
-  if (values.length !== 5) {
-    return { fault: "the card takes five lesson numbers, in order: the amount (its value: 0.3 for 3 tenths), the unit asked (0.001; a times pair's smaller number, 70), the practice's amount and unit asked (another problem of the same kind), and the start unit (the unit the question counts the amount in)" };
-  }
-  const [A, T, PA, PT, C] = values.map(placeValueThousandths);
-  if ([A, T, PA, PT].some((value2) => value2 === void 0 || value2 <= 0)) return { fault: "the amount, the unit asked and the practice's two numbers are numbers above 0 with at most three decimal places (thousandths)" };
-  const written = timesTenProblemOf(A, T, C);
-  const own = timesTenProblemOf(A, T, void 0);
-  if ("fault" in written && C === T) {
-    const amount = decimal(A), asked = decimal(T);
-    const unitName = (value2) => {
-      const place5 = placeValueTimesTenPlaceOfUnit(value2);
-      return place5 === void 0 ? `units of ${decimal(value2)}` : placeValueColumnName(place5).toLowerCase();
-    };
-    if (!("fault" in own)) {
-      return { fault: `the start unit ${asked} is the unit asked ${asked}: a question that breaks ${amount} into ${unitName(T)} starts at the amount's own place (${decimal(own.start)}) and needs no fifth number; a question that puts ${amount} of ${unitName(T)} together asks for a larger unit (${decimal(own.start)}) and starts at ${asked}` };
-    }
-    const said = placeValueTimesTenFaultText(written.fault, A, T);
-    return { fault: `${said}; the start unit ${asked} is the unit asked ${asked}: the unit asked (the second number) is the unit the question asks for and the start unit (the fifth number) the unit it counts the amount in: 40 hundredths = ? tenths is 0.4, 0.1, then the practice, then 0.01` };
-  }
-  const problem = "fault" in own ? written : own;
-  if ("fault" in problem) {
-    const said = placeValueTimesTenFaultText(problem.fault, A, T);
-    return { fault: problem.fault === "same_unit" || problem.fault === "start_not_unit" ? `${said}; the start unit (the fifth number) is the unit the question counts the amount in, not the unit asked: 40 hundredths starts at 0.01, and 3 tenths at 0.1, which the program supplies` : `the question: ${said}` };
-  }
-  const practice = placeValueTimesTenPracticeProblem(problem, PA, PT);
-  if ("fault" in practice) {
-    if (practice.fault === "same_as_example") return { fault: "the practice is the learner's own: another amount or unit asked than the question's, so the learner does not copy the demonstration" };
-    const how = problem.question === "times" ? "another times pair, the same digit in two neighbouring places (4,000 and 400)" : `another count ${problem.g === 2 ? "two places" : "one place"} ${problem.dir < 0 ? "to the right (breaking)" : "to the left (putting together)"}, like the question's`;
-    return { fault: `the practice is ${how}: ${placeValueTimesTenFaultText(practice.fault, PA, PT)}` };
-  }
-  return { problem, practice };
-}
-function timesTenOutlineFault(values) {
-  const found = timesTenStartProblem(values);
-  return "fault" in found ? found.fault : void 0;
-}
-function timesTenPathText(problem) {
-  return placeValueTimesTenPath(problem).map((value2) => {
-    const place5 = placeValueTimesTenPlaceOfUnit(value2);
-    return place5 === void 0 ? `${decimal(value2)}` : `${decimal(value2)} (${placeValueColumnName(place5).toLowerCase()})`;
-  }).join(" -> ");
-}
-function timesTenNext(problem, from) {
-  const path = placeValueTimesTenPath(problem);
-  const at2 = placeValueTimesTenPosition(problem, placeValueThousandths(from) ?? 0);
-  return path.filter((value2, k) => k >= Math.ceil(at2 - 1e-9) && value2 !== placeValueThousandths(from)).map(decimal);
-}
-var TIMES_TEN_START = 5;
-function timesTenProblemNow(state) {
-  const [A, T] = [state[TIMES_TEN_NUMBER.amount], state[TIMES_TEN_NUMBER.target]].map(placeValueThousandths);
-  const S = state[TIMES_TEN_START] === void 0 ? void 0 : placeValueThousandths(state[TIMES_TEN_START]);
-  const C = placeValueThousandths(state[TIMES_TEN_NUMBER.countedIn] ?? Number.NaN);
-  if (A !== void 0 && T !== void 0 && S !== void 0) {
-    const started = timesTenProblemOf(A, T, S);
-    if (!("fault" in started)) return { problem: started };
-  }
-  if (A !== void 0 && T !== void 0 && C !== void 0) {
-    const own = timesTenProblemOf(A, T, void 0);
-    if (!("fault" in own) && placeValueTimesTenPath(own).includes(C)) return { problem: own };
-    const at2 = timesTenProblemOf(A, T, C);
-    if (!("fault" in at2)) return { problem: at2 };
-  }
-  const found = timesTenStartProblem(state.slice(0, 5));
-  return "fault" in found ? found : { problem: found.problem };
-}
-function placeValueTimesTenState2(start) {
-  const values = [...start.slice(0, 5)];
-  const found = timesTenStartProblem(values);
-  if (!("fault" in found)) {
-    values[TIMES_TEN_NUMBER.countedIn] = decimal(found.problem.start);
-    values[TIMES_TEN_START] = decimal(found.problem.start);
-  }
-  return values;
-}
-function placeValueTimesTenMove2(state, position, to) {
-  if (position < 0 || position > TIMES_TEN_NUMBER.countedIn) return "the card has five lesson numbers";
-  if (to === state[position]) return [...state];
-  if (position !== TIMES_TEN_NUMBER.countedIn) {
-    return "the amount, the unit asked and the practice stay as written: the demonstration moves only the start unit, counted in (the card's fifth lesson number), the unit the amount is counted in now, and the card plays each row";
-  }
-  const found = timesTenProblemNow(state);
-  if ("fault" in found) return found.fault;
-  const { problem } = found;
-  const from = state[TIMES_TEN_NUMBER.countedIn];
-  const path = placeValueTimesTenPath(problem);
-  const index = path.indexOf(placeValueThousandths(to) ?? Number.NaN);
-  const next = timesTenNext(problem, from);
-  const said = next.length ? `from ${from} the next values are ${next.join(" or ")}` : `from ${from} it has reached the unit asked, ${decimal(problem.target)}`;
-  if (index < 0) return `counted in is the unit the amount is counted in now: ${timesTenPathText(problem)}; ${to} is not one of its values; ${said}`;
-  if (index + 1e-9 < placeValueTimesTenPosition(problem, placeValueThousandths(from) ?? 0)) return `counted in goes forward along ${timesTenPathText(problem)}, never back to ${to}; ${said}`;
-  const moved = [...state];
-  moved[TIMES_TEN_NUMBER.countedIn] = to;
-  return moved;
-}
-function placeValueTimesTenMoves(state, moves) {
-  const steps = [];
-  const ignored = [];
-  let current = [...state];
-  for (const [index, move] of moves.entries()) {
-    if (move.position >= 0 && move.position < TIMES_TEN_NUMBER.countedIn && move.to !== current[move.position]) {
-      ignored.push({ index, position: move.position, reason: "the amount, the unit asked and the practice stay as written: the demonstration moves only the start unit, counted in (the card's fifth lesson number)" });
-      continue;
-    }
-    const result = placeValueTimesTenMove2(current, move.position, move.to);
-    if (typeof result === "string") return { refused: { position: move.position, reason: result } };
-    steps.push({ position: move.position, from: current, to: result });
-    current = result;
-  }
-  return { steps, ...ignored.length ? { ignored } : {} };
-}
-var FULL_WIDTH3 = /[０-９．，＝]/gu;
-var halfWidth2 = (text5) => text5.replace(FULL_WIDTH3, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
-function placeValueTimesTenWordsGiveAnswer(words, practice) {
-  const count = practice.question === "times" ? practice.renamed : practice.result;
-  if (count === 10) return false;
-  const shown = new Set([practice.amount, practice.target].map(decimal));
-  for (const match of halfWidth2(String(words)).matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu)) {
-    const value2 = Number(match[0].replace(/,/gu, ""));
-    if (value2 === count && !shown.has(value2)) return true;
-  }
-  return false;
-}
-
-// src/plugins/make-ten-moves.ts
-var MAKE_TEN_NUMBER = { first: 0, second: 1, practiceFirst: 2, practiceSecond: 3, filled: 4, moved: 5 };
-var makeTenSum = (a, b) => a + b;
-function makeTenStartFault2(values) {
-  if (values.length !== 6) {
-    return "the card takes six lesson numbers, in order: the first number, the second number, the practice pair's two numbers (another pair, for the learner), the count in the bigger number's frame (the bigger number at the start) and the count moved (0)";
-  }
-  const [a, b, pa, pb, filled, moved] = values;
-  const fault = makeTenFault(a, b);
-  if (fault) return `the question's pair: ${makeTenFaultText(fault, a, b)}`;
-  const practiceFault = makeTenFault(pa, pb);
-  if (practiceFault) return `the practice pair: ${makeTenFaultText(practiceFault, pa, pb)}`;
-  if (pa === a && pb === b || pa === b && pb === a) {
-    return "the practice pair is the learner's own: another pair than the question's (the same two numbers in the other order are the same pair), so the learner does not copy the demonstration";
-  }
-  if (filled !== makeTenFreshCount(a, b)) {
-    return `the count in the bigger number's frame starts at the bigger number, ${makeTenFreshCount(a, b)}, not ${filled}: the frames start apart, nothing moved`;
-  }
-  if (moved !== 0) return `the count moved starts at 0, not ${moved}: only the learner's taps change it`;
-  return void 0;
-}
-function makeTenStartValues(values) {
-  return values.map((value2, position) => position === MAKE_TEN_NUMBER.filled ? makeTenFreshCount(values[0], values[1]) : position === MAKE_TEN_NUMBER.moved ? 0 : value2);
-}
-function makeTenState2(start) {
-  const [a, b] = [start[0] ?? 0, start[1] ?? 0];
-  return [...start.slice(0, 4), makeTenFreshCount(a, b), 0];
-}
-function makeTenNext(a, b, filled) {
-  const big = Math.max(a, b), small = a >= b ? b : a;
-  return filled >= MAKE_TEN_PLACES ? `the ${big}'s frame holds ten at ${MAKE_TEN_PLACES}` : `the next value, ${filled + 1}, moves one of the ${small} into the ${big}'s frame`;
-}
-function makeTenMove(state, position, to) {
-  if (position < 0 || position > MAKE_TEN_NUMBER.moved) return "the card has six lesson numbers";
-  if (to === state[position]) return [...state];
-  const [a, b] = [state[0], state[1]];
-  const start = makeTenFreshCount(a, b);
-  if (position === MAKE_TEN_NUMBER.moved) return "the count moved changes only by the learner's taps: the demonstration moves the count in the bigger number's frame";
-  if (position !== MAKE_TEN_NUMBER.filled) {
-    return `the two numbers and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame (the card's fifth lesson number), from ${start} up to ${MAKE_TEN_PLACES}, one counter at a time`;
-  }
-  const from = state[MAKE_TEN_NUMBER.filled];
-  if (!Number.isInteger(to) || to < start || to > MAKE_TEN_PLACES) {
-    return `the count in the bigger number's frame is a whole number from ${start} to ${MAKE_TEN_PLACES}, not ${to}; from ${from}, ${makeTenNext(a, b, from)}`;
-  }
-  if (to < from) return `the count in the bigger number's frame goes forward, never back: from ${from} it can be ${from} to ${MAKE_TEN_PLACES}; ${makeTenNext(a, b, from)}`;
-  const moved = [...state];
-  moved[MAKE_TEN_NUMBER.filled] = to;
-  return moved;
-}
-function makeTenMoves(state, moves) {
-  const steps = [];
-  const ignored = [];
-  let current = [...state];
-  for (const [index, move] of moves.entries()) {
-    if (move.position >= MAKE_TEN_NUMBER.first && move.position <= MAKE_TEN_NUMBER.practiceSecond && move.to !== current[move.position]) {
-      ignored.push({ index, position: move.position, reason: "the pair and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame (the card's fifth lesson number)" });
-      continue;
-    }
-    const result = makeTenMove(current, move.position, move.to);
-    if (typeof result === "string") return { refused: { position: move.position, reason: result } };
-    steps.push({ position: move.position, from: current, to: result });
-    current = result;
-  }
-  return { steps, ...ignored.length ? { ignored } : {} };
-}
-var FULL_WIDTH4 = /[０-９＝]/gu;
-var halfWidth3 = (text5) => text5.replace(FULL_WIDTH4, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
-function makeTenWordsGiveAnswer(words, sum) {
-  for (const match of halfWidth3(String(words)).matchAll(/\d+/gu)) if (Number(match[0]) === sum) return true;
-  return false;
 }
 
 // src/plugins/place-value-trade-moves.ts
@@ -18750,13 +18706,6 @@ var SECOND_CARDS = {
     label: "\u7B2C\u4E8C\u4E2A\u4F8B\u5B50\uFF1A\u505A\u5B8C\u4E86\u51E0\u5217",
     max: 6,
     starts: "starts where the second card's example starts: 0 columns finished"
-  },
-  place_value_times_ten: {
-    parameters: ["example_amount", "example_unit_asked"],
-    demonstration: 4,
-    label: "\u7B2C\u4E8C\u4E2A\u4F8B\u5B50\uFF1A\u73B0\u5728\u7528\u4EC0\u4E48\u5355\u4F4D\u5728\u6570",
-    max: 1e6,
-    starts: "starts where the second card's example starts: the example's start unit"
   }
 };
 var isSecondCardKind = (capability2) => capability2 in SECOND_CARDS;
@@ -18791,11 +18740,11 @@ function exampleStart(capability2, example, first, firstParameters) {
     const operation = firstParameters?.operation;
     const [a, b, pa, pb] = first;
     if (operation !== "add" && operation !== "subtract") return { fault: "the second place-value trade card adds or subtracts as the first does" };
-    const [X2, Y2, A, B] = [x, y, a, b].map((value2) => placeValueTradeThousandths(value2));
-    if ([X2, Y2].some((value2) => value2 === void 0)) return { fault: `the second place-value trade card's example ${x}, ${y}: two numbers from 0 to 999,999.99 with at most two decimal places` };
-    const own = placeValueTradeFault(operation, X2, Y2);
-    if (own) return { fault: `the second place-value trade card's example ${x} ${operation === "add" ? "+" : "\u2212"} ${y}: ${placeValueTradeFaultText(own, operation, X2, Y2)}` };
-    if (A !== void 0 && B !== void 0 && placeValueTradeColumnsOf(operation, X2, Y2).join() !== placeValueTradeColumnsOf(operation, A, B).join()) {
+    const [X, Y, A, B] = [x, y, a, b].map((value2) => placeValueTradeThousandths(value2));
+    if ([X, Y].some((value2) => value2 === void 0)) return { fault: `the second place-value trade card's example ${x}, ${y}: two numbers from 0 to 999,999.99 with at most two decimal places` };
+    const own = placeValueTradeFault(operation, X, Y);
+    if (own) return { fault: `the second place-value trade card's example ${x} ${operation === "add" ? "+" : "\u2212"} ${y}: ${placeValueTradeFaultText(own, operation, X, Y)}` };
+    if (A !== void 0 && B !== void 0 && placeValueTradeColumnsOf(operation, X, Y).join() !== placeValueTradeColumnsOf(operation, A, B).join()) {
       return { fault: `the second place-value trade card's example ${x}, ${y} has other places than the question's pair ${a}, ${b}: the second card keeps the question's places (as many whole digits and decimal places, and an answer that gains a column only when the question's does)` };
     }
     const ordered = operation === "subtract";
@@ -18803,17 +18752,9 @@ function exampleStart(capability2, example, first, firstParameters) {
     if (same(x, y, pa, pb, ordered)) return { fault: `the second place-value trade card's example ${x}, ${y} is the practice pair, which the learner works after class` };
     return { start: [x, y, pa, pb, 0] };
   }
-  const found = timesTenStartProblem(first);
-  if ("fault" in found) return { fault: `the times-ten card the lesson starts with has no problem: ${found.fault}` };
-  const [X, Y] = [placeValueThousandths(x), placeValueThousandths(y)];
-  if (X === void 0 || Y === void 0) return { fault: "the second times-ten card's example is two numbers above 0 with at most three decimal places" };
-  const problem = placeValueTimesTenPracticeProblem(found.problem, X, Y);
-  if ("fault" in problem) return { fault: `the second times-ten card's example ${x}, ${y} is not a problem of the question's kind (${problem.fault})` };
-  if (same(X, Y, found.problem.amount, found.problem.target, true)) return { fault: `the second times-ten card's example ${x}, ${y} is the question` };
-  if (same(X, Y, found.practice.amount, found.practice.target, true)) return { fault: `the second times-ten card's example ${x}, ${y} is the practice, which the learner works after class` };
-  return { start: [x, y, first[2], first[3], timesTenDecimal(problem.start)] };
+  return { fault: `the ${capability2} card takes no second card of this kind` };
 }
-var cardName = (capability2) => ({ make_ten: "make-ten card", place_value_trade: "place-value trade card", place_value_times_ten: "times-ten card" })[capability2];
+var cardName = (capability2) => ({ make_ten: "make-ten card", place_value_trade: "place-value trade card" })[capability2];
 
 // src/plugins/place-value-compare-moves.ts
 var COMPARE_NUMBER = { first: 0, second: 1, practiceFirst: 2, practiceSecond: 3, compared: 4 };
@@ -19209,30 +19150,30 @@ var MATH_RECIPES = {
   // program makes the learner's task on the practice and the card's answer row after it.
   place_value_times_ten: {
     parts: ["whole"],
-    // Named by role, as the guidance names them (35P-04 run 2: PF-11 wrote the unit asked where the start unit goes,
-    // PF-01 the unit asked as the start unit; "target" and "counted in" both read as where the count ends).
-    number_inputs: ["amount", "unit_asked", "practice_amount", "practice_unit_asked", "start_unit"],
-    // The amount and the unit asked are the problem, which the card only reads: another picture may show them on a copy.
-    number_roles: ["problem", "problem", "practice", "practice", "demonstration"],
-    // Left out since #188; refused like the other cards' since pilot 1 (2026-11-27), behind this flag ("left_out" goes back).
-    wrong_number_moves: "refused",
-    // A second card of the kind on the section's own example (second-card.ts): the label of the number it moves.
-    second_card_label: SECOND_CARDS.place_value_times_ten.label,
-    second_card_starts: SECOND_CARDS.place_value_times_ten.starts,
+    // The card takes no lesson numbers (owner, 2026-11-28: the component defines its data; the program never infers the
+    // question from where a number stands). The model states the question in its parameters (`times_ten_question`),
+    // moves the card's own "counted in" by a target on the card (`times_ten_moves`) and, when it wants one, writes the
+    // after-class practice on the card (`times_ten_practice`). Nothing on the card is a lesson number, so no animation
+    // can move what stays as written.
+    number_inputs: [],
+    number_input_policies: [],
+    numbers_in_parameters: true,
+    // The outline may plan a second card of the kind in a later section, on its own question (design note "second
+    // example and copies"): it states its own question as the first does.
+    second_card: true,
+    // Its demonstration: a target on the card's own counted in, by course visual (a moment's `times_ten_moves`), never
+    // a lesson number. Its practice: the amount and unit of another question of the card's own kind (a section's
+    // `times_ten_practice`), on the lesson's first card. Each is offered only with the recipe.
+    card_moves: { collection: "times_ten_moves", target: "counted_in", targets: TIMES_TEN_TARGETS },
+    card_practice: { collection: "times_ten_practice", properties: {
+      amount: { type: "integer", minimum: 1 },
+      unit: { enum: TIMES_TEN_PLACES }
+    } },
     card_name: "times-ten card",
-    number_names: ["amount", "unit asked", "practice amount", "practice unit asked", "start unit"],
-    number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }],
-    // Counted in starts at the unit the question names: for a count that breaks and for a times pair it is the
-    // amount's own place, so the program supplies it from the amount when the outline declares only the four numbers
-    // before it (and reads over a fifth the outline writes); a put-together question declares its own (40 hundredths:
-    // 0.01), which is kept.
-    program_number_inputs: [{ initial: ([amount, target]) => timesTenStartOf(amount ?? 0, target ?? 0), min: 0, max: 1e6, label: "\u73B0\u5728\u7528\u4EC0\u4E48\u5355\u4F4D\u5728\u6570" }],
-    // The card starts on no fewer: an outline that declares fewer loses it at once (a section cannot add one).
-    min_lesson_numbers: 5,
-    parameter_names: ["example_amount", "example_unit_asked"],
-    model_parameter_names: ["example_amount", "example_unit_asked"],
-    required_model_schema_parameters: [],
-    semantic_parameters: ["example_amount", "example_unit_asked"],
+    parameter_names: ["times_ten_question"],
+    model_parameter_names: ["times_ten_question"],
+    required_model_schema_parameters: ["times_ten_question"],
+    semantic_parameters: ["times_ten_question"],
     output_kinds: ["place_value_times_ten"],
     // Up to five lesson variables (the amount, the target, counted in, one or two row sets): when a lesson holds too
     // many, the card is the picture that goes.
@@ -19241,7 +19182,7 @@ var MATH_RECIPES = {
     // text says how it is used.
     student_controls: [],
     required_features: ["count_in_another_unit"],
-    model_guidance: "\u6362\u4E00\u4E2A\u5355\u4F4D\u6765\u6570\uFF08\u6570\u4F4D\u8868\uFF1A\u5F80\u53F3\u4E00\u4F4D\u4E00\u4E2A\u62C6\u6210\u5341\u4E2A\uFF0C\u5F80\u5DE6\u4E00\u4F4D\u5341\u4E2A\u5408\u6210\u4E00\u4E2A\uFF09\uFF1A\u6570\u5355\u4F4D\uFF083\u4E2A\u5341\u5206\u4E4B\u4E00=?\u4E2A\u5343\u5206\u4E4B\u4E00\uFF1B6\u4E2A\u5343=?\u4E2A\u767E\uFF1B\u4E00\u5343\u91CC\u6709\u51E0\u4E2A\u5341\uFF09\u6216\u500D\u6570\uFF08700\u662F70\u7684\u51E0\u500D\uFF1B0.3\u662F3\u7684\u5341\u5206\u4E4B\u4E00\uFF09\u3002\u8FD9\u4E9B\u9898\u7528\u8FD9\u5F20\u5361\uFF0C\u4E0D\u7528 trade_ten_for_one\uFF08\u5B83\u53EA\u628A\u5341\u4E2A\u5408\u6210\u4E00\u4E2A\uFF09\u3002\u6570\u53EA\u6709\u4E00\u4F4D\u4E0D\u662F\u96F6\uFF085550\u91CC\u7684\u4E24\u4E2A5\u5199500\u548C50\uFF09\uFF0C\u5355\u4F4D\u6700\u591A\u9694\u4E24\u4F4D\uFF0C\u500D\u6570\u662F\u76F8\u90BB\u4E24\u4F4D\u3002\u4E0D\u7528\u4E8E\u4E00\u4E2A\u6570\u5B57\u8868\u793A\u591A\u5C11\u3001\u6BD4\u8F83\u3001\u52A0\u51CF\u3001\u4E58\u9664\u4EE510\u6216100\u3001\u9664\u4EE5\u5C0F\u6570\u3002outline \u7684 numbers \u4F9D\u6B21\u662F\u4E94\u4E2A\u89D2\u8272\uFF0C\u6BCF\u4E2A\u6570\u7684 label \u7528\u8BFE\u7684\u8BED\u8A00\u5199\u5B83\u7684\u89D2\u8272\uFF08\u5982 unit asked\u3001\u95EE\u7684\u5355\u4F4D\uFF09\uFF1Aamount \u8981\u6570\u7684\u6570\uFF08\u5199\u503C\uFF0C3\u4E2A\u5341\u5206\u4E4B\u4E00\u51990.3\uFF09\uFF1Bunit_asked \u95EE\u7684\u5355\u4F4D\uFF08\u95EE\u201C\u662F\u51E0\u4E2A\u767E\u5206\u4E4B\u4E00\u201D\u51990.01\uFF1B\u500D\u6570\u5199\u5C0F\u7684\u657070\uFF09\uFF1Bpractice_amount\u3001practice_unit_asked \u7EC3\u4E60\u7684\u4E24\u4E2A\u6570\uFF08\u540C\u4E00\u79CD\u95EE\u6CD5\uFF0C\u9694\u540C\u6837\u51E0\u4F4D\u3001\u540C\u4E00\u65B9\u5411\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF09\uFF1Bstart_unit \u8981\u6570\u7684\u6570\u73B0\u5728\u7528\u4EC0\u4E48\u5355\u4F4D\u5728\u6570\uFF08\u9898\u76EE\u8BF4\u5B83\u65F6\u7528\u7684\u5355\u4F4D\uFF09\u3002\u62C6\u5F00\u7684\u9898\uFF08\u5F80\u5C0F\u7684\u5355\u4F4D\u6570\uFF09\u548C\u500D\u6570\u4E0D\u5199 start_unit\uFF0C\u7A0B\u5E8F\u8865\u6210\u8981\u6570\u7684\u6570\u81EA\u5DF1\u90A3\u4E00\u4F4D\uFF1A7\u4E2A\u5341\u5206\u4E4B\u4E00=?\u4E2A\u767E\u5206\u4E4B\u4E00 \u51990.7\u30010.01\u3001\u7EC3\u4E60\u4E24\u4E2A\u6570\uFF1B\u4E00\u5343\u91CC\u6709\u51E0\u4E2A\u5341 \u51991000\u300110\u3001\u7EC3\u4E60\u4E24\u4E2A\u6570\u3002\u5408\u8D77\u6765\u7684\u9898\uFF08\u5F80\u5927\u7684\u5355\u4F4D\u6570\uFF09\u8981\u5199\uFF1A70\u4E2A\u767E\u5206\u4E4B\u4E00=?\u4E2A\u5341\u5206\u4E4B\u4E00 \u51990.7\u30010.1\u3001\u7EC3\u4E60\u4E24\u4E2A\u6570\u30010.01\u3002start_unit \u548C unit_asked \u662F\u4E24\u4E2A\u4E0D\u540C\u7684\u5355\u4F4D\u3002\u6F14\u793A\u53EA\u52A8\u753B start_unit\uFF08\u7B2C\u4E94\u4E2A\u6570\uFF09\uFF1A\u4ECE\u5B83\u4E00\u6B65\u4E00\u6B65\u52A8\u753B\u5230 unit_asked \u7684\u503C\uFF080.1\u30010.01\u30010.001\uFF1B\u500D\u6570\u523070\uFF09\uFF0C\u53EA\u5F80\u524D\u8D70\uFF0C\u4E00\u76F4\u5230\u95EE\u7684\u5355\u4F4D\uFF1B\u522B\u7684\u6570\u4E0D\u52A8\u753B\u3002\u8981\u5728\u540E\u9762\u7684\u8282\u518D\u8BB2\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF0Coutline \u5728\u90A3\u4E00\u8282\u518D\u89C4\u5212\u4E00\u5F20\u8FD9\u79CD\u5361\u7247\uFF08\u4E00\u8BFE\u6700\u591A\u4E24\u5F20\uFF09\uFF1B\u90A3\u4E00\u8282\u5728\u8FD9\u5F20\u5361\u7247\u7684 parameters \u91CC\u5199\u4F8B\u5B50\u7684\u4E24\u4E2A\u6570 example_amount\u3001example_unit_asked\uFF08\u540C\u4E00\u79CD\u95EE\u6CD5\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u4E5F\u4E0D\u662F\u7EC3\u4E60\u7684\uFF09\uFF0C\u7A0B\u5E8F\u7ED9\u5B83\u6F14\u793A\u7528\u7684\u6570\uFF1B\u7B2C\u4E8C\u5F20\u5361\u7247\u53EA\u6F14\u793A\uFF0C\u53E6\u4E00\u4E2A\u4F8B\u5B50\u753B\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u4E0A\uFF0C\u4E0D\u7528\u7EC3\u4E60\u7684\u6570\uFF0C\u7EC3\u4E60\u4ECD\u5728\u7B2C\u4E00\u5F20\u4E0A\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u5BF9\u7B2C\u4E94\u4E2A\u6570\u5199\u6570\u503C\u76EE\u6807\u9898\uFF0C\u76EE\u6807\u7531\u7A0B\u5E8F\u5B9A\uFF0C\u8FD9\u4E2A\u6570\u548C\u5B83\u7684\u503C\u4E0D\u5728\u8BDD\u91CC\u8BF4\uFF1B\u9898\u76EE\u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u8868\u4E0A\u6570\u4E00\u6570 5 \u4E2A\u4E00\u662F\u51E0\u4E2A\u767E\u5206\u4E4B\u4E00\u201D\uFF09\uFF0C\u7A0B\u5E8F\u518D\u51FA\u7B54\u6848\u90A3\u4E00\u884C\uFF1B\u9898\u76EE\u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u7B54\u6848\u3002\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
+    model_guidance: "\u6362\u4E00\u4E2A\u5355\u4F4D\u6765\u6570\uFF08\u6570\u4F4D\u8868\uFF1A\u5F80\u53F3\u4E00\u4F4D\u4E00\u4E2A\u62C6\u6210\u5341\u4E2A\uFF0C\u5F80\u5DE6\u4E00\u4F4D\u5341\u4E2A\u5408\u6210\u4E00\u4E2A\uFF09\uFF1A\u6570\u5355\u4F4D\uFF083\u4E2A\u5341\u5206\u4E4B\u4E00=?\u4E2A\u5343\u5206\u4E4B\u4E00\uFF1B6\u4E2A\u5343=?\u4E2A\u767E\uFF1B\u4E00\u5343\u91CC\u6709\u51E0\u4E2A\u5341\uFF1B30\u4E2A\u5341=?\u4E2A\u767E\uFF09\u6216\u500D\u6570\uFF08700\u662F70\u7684\u51E0\u500D\uFF1B0.3\u662F3\u7684\u5341\u5206\u4E4B\u4E00\uFF09\u3002\u8FD9\u4E9B\u9898\u7528\u8FD9\u5F20\u5361\uFF0C\u4E0D\u7528 trade_ten_for_one\uFF08\u5B83\u53EA\u628A\u5341\u4E2A\u5408\u6210\u4E00\u4E2A\uFF09\u3002\u4E0D\u7528\u4E8E\u4E00\u4E2A\u6570\u5B57\u8868\u793A\u591A\u5C11\u3001\u6BD4\u8F83\u3001\u52A0\u51CF\u3001\u4E58\u9664\u4EE510\u6216100\u3001\u9664\u4EE5\u5C0F\u6570\u3002\u8FD9\u5F20\u5361\u7247\u4E0D\u7528 outline \u7684 numbers\uFF1A\u5927\u7EB2\u4E0D\u4E3A\u5B83\u5199\u6570\uFF0C\u5B83\u4E5F\u6CA1\u6709\u53EF\u4EE5\u52A8\u753B\u7684\u6570\u3002\u5361\u7247\u7684 parameters \u91CC\u5199 times_ten_question\uFF0C\u56DB\u9879\u90FD\u5199\uFF1Akind\u3001amount\u3001unit\u3001asked_unit\uFF0C\u5355\u4F4D\u5199\u4F4D\u7684\u540D\u5B57\uFF08millions\u3001hundred_thousands\u3001ten_thousands\u3001thousands\u3001hundreds\u3001tens\u3001ones\u3001tenths\u3001hundredths\u3001thousandths\uFF09\u3002\u6570\u5355\u4F4D kind \u5199 count\uFF1Aamount \u4E2A unit \u662F\u51E0\u4E2A asked_unit\uFF0C\u7167\u9898\u76EE\u8BF4\u7684\u5199\uFF083\u4E2A\u5341\u5206\u4E4B\u4E00=?\u4E2A\u5343\u5206\u4E4B\u4E00\uFF1A3\u3001tenths\u3001thousandths\uFF1B30\u4E2A\u5341=?\u4E2A\u767E\uFF1A30\u3001tens\u3001hundreds\uFF1B500\u4E2A\u5343\u5206\u4E4B\u4E00=?\u4E2A\u5341\u5206\u4E4B\u4E00\uFF1A500\u3001thousandths\u3001tenths\uFF1B\u4E00\u5343\u91CC\u6709\u51E0\u4E2A\u5341\uFF1A1\u3001thousands\u3001tens\uFF09\u3002\u500D\u6570 kind \u5199 times\uFF1Aamount \u4E2A unit \u662F amount \u4E2A asked_unit \u7684\u51E0\u500D\uFF0C\u500D\u6570\u9898\u6BD4\u7684\u662F\u76F8\u90BB\u7684\u4E24\u4F4D\uFF08700\u662F70\u7684\u51E0\u500D\uFF1A7\u3001hundreds\u3001tens\uFF1B0.3\u662F3\u7684\u5341\u5206\u4E4B\u4E00\uFF1A3\u3001ones\u3001tenths\uFF09\u3002\u5361\u7247\u753B\u5F97\u51FA\u7684\u9898\uFF1A\u8981\u6570\u7684\u91CF\u662F\u4E00\u4F4D\u4E0A\u4E00\u4E2A\u6570\u5B57\uFF0C\u4E24\u4E2A\u5355\u4F4D\u6700\u591A\u9694\u4E24\u4F4D\uFF0C\u62C6\u5F00\u65F6\u6700\u591A\u62C6 9 \u4E2A\uFF0C\u5408\u8D77\u6765\u65F6\u5408\u6210 1 \u5230 9 \u4E2A\u3002\u6F14\u793A\u53EA\u52A8\u5361\u7247\u81EA\u5DF1\u7684\u201C\u73B0\u5728\u7528\u4EC0\u4E48\u5355\u4F4D\u5728\u6570\u201D\uFF1A\u5728 moment \u7684 times_ten_moves \u5199\u8FD9\u5F20\u5361\u7247\uFF08course_visual\uFF09\u548C\u76EE\u6807 counted_in\u2014\u2014next_unit \u5230\u4E0B\u4E00\u4E2A\u5355\u4F4D\uFF0Cunit_asked \u4E00\u76F4\u5230\u95EE\u7684\u5355\u4F4D\uFF0Cstart_unit \u4ECE\u5934\u518D\u6F14\u793A\u4E00\u904D\uFF1B\u7A0B\u5E8F\u4E00\u884C\u4E00\u884C\u6F14\uFF0C\u8BB2\u5230\u54EA\u4E00\u6B65\u5C31\u5728\u90A3\u4E2A moment \u5199\u3002\u8981\u5728\u540E\u9762\u7684\u8282\u518D\u8BB2\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF0Coutline \u5728\u90A3\u4E00\u8282\u518D\u89C4\u5212\u4E00\u5F20\u8FD9\u79CD\u5361\u7247\uFF08\u4E00\u8BFE\u6700\u591A\u4E24\u5F20\uFF09\uFF1B\u90A3\u4E00\u8282\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u7684 times_ten_question \u5199\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF08\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u4E5F\u4E0D\u662F\u7EC3\u4E60\u7684\uFF09\uFF0C\u7B2C\u4E8C\u5F20\u5361\u7247\u53EA\u6F14\u793A\uFF1B\u53E6\u4E00\u4E2A\u4F8B\u5B50\u753B\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u4E0A\uFF0C\u4E0D\u7528\u7EC3\u4E60\u7684\u6570\uFF0C\u7EC3\u4E60\u4ECD\u5728\u7B2C\u4E00\u5F20\u4E0A\u3002\u8BFE\u540E\u7EC3\u4E60\u53EF\u4EE5\u4E0D\u5199\uFF1B\u8981\u5199\u5C31\u5728 times_ten_practice \u5199\u7B2C\u4E00\u5F20\u5361\u7247\uFF08course_visual\uFF09\u3001\u7EC3\u4E60\u7684 amount \u548C unit\uFF08\u95EE\u6CD5\u3001\u65B9\u5411\u3001\u9694\u51E0\u4F4D\u90FD\u548C\u5361\u7247\u4E00\u6837\uFF0C\u95EE\u7684\u5355\u4F4D\u7531\u7A0B\u5E8F\u7B97\uFF1A\u5361\u7247\u662F 3\u4E2A\u5341\u5206\u4E4B\u4E00=?\u4E2A\u5343\u5206\u4E4B\u4E00\uFF0C\u7EC3\u4E60\u5199 5\u3001ones \u5C31\u662F 5\u4E2A\u4E00=?\u4E2A\u767E\u5206\u4E4B\u4E00\uFF09\uFF0C\u4EE5\u53CA\u9898\u76EE\u548C\u63D0\u793A\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u9898\u76EE\u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u91CF\uFF08\u5982\u201C\u8BFE\u540E\u5728\u8868\u4E0A\u6570\u4E00\u6570 5 \u4E2A\u4E00\u662F\u51E0\u4E2A\u767E\u5206\u4E4B\u4E00\u201D\uFF09\uFF0C\u7A0B\u5E8F\u518D\u51FA\u7B54\u6848\u90A3\u4E00\u884C\uFF1B\u9898\u76EE\u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u7B54\u6848\u3002\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
   },
   // OLL decision 0029 (a trial): comparing two numbers by place, from the largest place down: two rows of one chart,
   // lined up by place; the learner judges each place from the left ("Same" or "Different", the card's own buttons),
@@ -19466,7 +19407,13 @@ var MATH_SCHEMA_PROPERTIES = {
   // A second card's example (second-card.ts): the section writes it, as numbers.
   place_value_trade: { operation: { enum: ["add", "subtract"] }, example_first_number: { type: "number" }, example_second_number: { type: "number" } },
   make_ten: { example_first_addend: { type: "integer" }, example_second_addend: { type: "integer" } },
-  place_value_times_ten: { example_amount: { type: "number" }, example_unit_asked: { type: "number" } },
+  // The times-ten card's question, stated once (owner, 2026-11-28): every field required, units by place name.
+  place_value_times_ten: { times_ten_question: { type: "object", properties: {
+    kind: { enum: ["count", "times"] },
+    amount: { type: "integer", minimum: 1 },
+    unit: { enum: [...TIMES_TEN_PLACES] },
+    asked_unit: { enum: [...TIMES_TEN_PLACES] }
+  }, required: ["kind", "amount", "unit", "asked_unit"] } },
   solid_3d: {
     // The compiler checks the fields (each solid's shape and sizes), so the schema carries no strictness keywords.
     solids: { type: "array", minItems: 1, maxItems: 2, items: { type: "object", properties: {
@@ -19504,7 +19451,7 @@ var MATH_PLUGIN = {
   }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-physics/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-physics/src/index.js
 var PHYSICS_PLUGIN_MANIFEST = {
   id: "physics",
   version: "0.1.0",
@@ -19691,7 +19638,7 @@ var PHYSICS_PLUGIN = {
   prompt_rules: {}
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-shared/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/index.js
 var SHARED_PLUGIN_MANIFEST = {
   id: "shared",
   version: "0.1.0",
@@ -19765,7 +19712,7 @@ var SHARED_PLUGIN = {
   }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-chemistry/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-chemistry/src/index.js
 var CHEMISTRY_PLUGIN_MANIFEST = {
   id: "chemistry",
   version: "0.1.0",
@@ -19788,7 +19735,7 @@ var CHEMISTRY_PLUGIN = {
   prompt_rules: {}
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-biology/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-biology/src/index.js
 var BIOLOGY_PLUGIN_MANIFEST = {
   id: "biology",
   version: "0.1.0",
@@ -19811,7 +19758,7 @@ var BIOLOGY_PLUGIN = {
   prompt_rules: {}
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-earth-space/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-earth-space/src/index.js
 var EARTH_SPACE_PLUGIN_MANIFEST = {
   id: "earth_space",
   version: "0.1.0",
@@ -19949,8 +19896,8 @@ var SCHEMA_PROPERTY_ORDER = [
   "example_second_number",
   "example_first_addend",
   "example_second_addend",
-  "example_amount",
-  "example_unit_asked"
+  // The times-ten card's question (owner, 2026-11-28); last, so requests without it keep their order.
+  "times_ten_question"
 ];
 function promptSlot(slot, core = "", plugins = INSTALLED_PLUGINS) {
   const text5 = core + plugins.map((plugin) => plugin.prompt_rules[slot] ?? "").join("");
@@ -20044,7 +19991,6 @@ var EN = {
   "\u79FB\u8FC7\u53BB\u51E0\u4E2A": "moved across",
   "\u7B2C\u4E8C\u4E2A\u4F8B\u5B50\uFF1A\u5927\u6570\u90A3\u4E00\u6846\u91CC\u6709\u51E0\u4E2A": "second example: in the bigger number's frame",
   "\u7B2C\u4E8C\u4E2A\u4F8B\u5B50\uFF1A\u505A\u5B8C\u4E86\u51E0\u5217": "second example: columns finished",
-  "\u7B2C\u4E8C\u4E2A\u4F8B\u5B50\uFF1A\u73B0\u5728\u7528\u4EC0\u4E48\u5355\u4F4D\u5728\u6570": "second example: counted in",
   "\u6570\u8F74\u7684\u8D77\u70B9\uFF08\u5927\u6570\uFF09": "the line's start (the bigger number)",
   "\u8865\u6210\u5341\u7684\u4E00\u6B65": "the step that makes ten",
   "\u5269\u4E0B\u7684\u4E00\u6B65": "the step left",
@@ -20390,9 +20336,9 @@ function formatMathExpressionDisplay(expression, symbol) {
   if (!result || stack.length !== 1) fail2("LESSON_PLAN_EXPRESSION", "$expression", "expression does not produce one result");
   return result.text;
 }
-function angleScaleForUnit(unit4) {
-  if (!unit4) return 1;
-  const normalized = unit4.trim().toLowerCase();
+function angleScaleForUnit(unit5) {
+  if (!unit5) return 1;
+  const normalized = unit5.trim().toLowerCase();
   if (/弧度|radian|rad/u.test(normalized)) return 1;
   if (/角度|度|°|degree|deg/u.test(normalized)) return Math.PI / 180;
   return 1;
@@ -20524,11 +20470,11 @@ function fitMoves(content, plan, sharedNumbers, numbers) {
   let low = Math.floor(Math.min(...used)) - 1;
   let high = Math.ceil(Math.max(...used)) + 1;
   let windowFits = high - low <= MAX_WINDOW;
-  let unit4 = 1;
+  let unit5 = 1;
   if (denominator === 1 && !windowFits) {
     const coarse = COARSE_UNITS.find((count) => values.every((value2) => near2(value2, 1) && Math.round(value2) % count === 0) && Math.ceil(Math.max(...used) / count) - Math.floor(Math.min(...used) / count) + 2 <= MAX_WINDOW);
     if (coarse) {
-      unit4 = coarse;
+      unit5 = coarse;
       grid = coarse;
       low = (Math.floor(Math.min(...used) / coarse) - 1) * coarse;
       high = (Math.ceil(Math.max(...used) / coarse) + 1) * coarse;
@@ -20555,7 +20501,7 @@ function fitMoves(content, plan, sharedNumbers, numbers) {
     if (values2.length > 1) return window;
     if (definition.student_control && carriesAnswer && definition.initial === 0) return void 0;
     if (definition.student_control && carriesAnswer) return window;
-    return [definition.initial - unit4, definition.initial + unit4];
+    return [definition.initial - unit5, definition.initial + unit5];
   };
   const snapped2 = (values2) => values2.map((value2) => grid ? snap2(value2, grid) : value2);
   fit(start, snapped2(startValues), rangeFor(start, startValues, [low, high], false));
@@ -20648,21 +20594,21 @@ var ROUNDING_UNITS = { hundreds: 100, tens: 10, ones: 1, tenths: 0.1, hundredths
 function fitRoundingNumbers(content, plan, sharedNumbers) {
   const fitted = /* @__PURE__ */ new Map();
   const [index] = content.numbers ?? [];
-  const unit4 = ROUNDING_UNITS[String(content.parameters?.place)];
+  const unit5 = ROUNDING_UNITS[String(content.parameters?.place)];
   const definition = index ? plan.numbers?.[index - 1] : void 0;
-  if (!index || !unit4 || !definition || sharedNumbers.has(index)) return fitted;
+  if (!index || !unit5 || !definition || sharedNumbers.has(index)) return fitted;
   const values = [definition.initial, ...lessonValues(plan, index)];
   const on = (value2, step) => {
     const count = value2 / step;
     return Math.abs(count - Math.round(count)) <= 1e-9 * Math.max(1, Math.abs(count));
   };
-  const minor = [unit4 / 10, unit4 / 100].map((step) => Number(step.toPrecision(12))).find((step) => values.every((value2) => on(value2, step)));
+  const minor = [unit5 / 10, unit5 / 100].map((step) => Number(step.toPrecision(12))).find((step) => values.every((value2) => on(value2, step)));
   if (!minor) return fitted;
   if (definition.student_control) definition.student_control.step = minor;
-  const decade = (value2) => Math.floor(value2 / unit4 + 1e-9);
+  const decade = (value2) => Math.floor(value2 / unit5 + 1e-9);
   if (values.every((value2) => decade(value2) === decade(values[0]))) {
-    const lower = Number((decade(values[0]) * unit4).toPrecision(12));
-    const upper = Number((lower + unit4 - minor).toPrecision(12));
+    const lower = Number((decade(values[0]) * unit5).toPrecision(12));
+    const upper = Number((lower + unit5 - minor).toPrecision(12));
     if (lower < upper) {
       definition.min = Math.max(definition.min, lower) <= definition.initial ? Math.max(definition.min, lower) : lower;
       definition.max = Math.min(definition.max, upper) >= definition.initial ? Math.min(definition.max, upper) : upper;
@@ -21262,6 +21208,9 @@ function validateRearrangementClaims(plan) {
       const selected = /* @__PURE__ */ new Set();
       if (activity.kind === "number_target") {
         for (const control of activity.number_controls) for (const visual of byNumber.get(control.number) ?? []) selected.add(visual);
+      } else if (activity.kind === "card_practice") {
+        const visual = reusable.get(`${activity.card.section}:${activity.card.item}`);
+        if (visual) selected.add(visual);
       } else {
         for (const visual of lookup(activity.reference, si + 1)) selected.add(visual);
       }
@@ -21661,36 +21610,9 @@ var MATH_HOOKS = {
     planned_variables: () => 4
   },
   place_value_times_ten: {
-    // The card's numbers have no control: the learner works it by its own taps (OLL 0028; the model never names a
-    // control). Each number's range is its own value, and counted in runs over the problem's path (as written: 0.1
-    // to 0.001), as make ten's and the trade card's do; the compiler checks every number and each step itself.
-    fit_numbers(content, plan) {
-      if (isSecondCard("place_value_times_ten", content, plan.sections)) return /* @__PURE__ */ new Map();
-      const numbers = content.numbers ?? [];
-      const definitions = numbers.map((number) => plan.numbers?.[number - 1]);
-      if (!definitions.length || definitions.some((definition) => !definition)) return /* @__PURE__ */ new Map();
-      const found = timesTenStartProblem(definitions.map((definition) => definition.initial));
-      const path = "fault" in found ? [] : placeValueTimesTenPath(found.problem).map(timesTenDecimal);
-      definitions.forEach((definition, position) => {
-        const span3 = position === TIMES_TEN_NUMBER.countedIn ? [0, definition.initial, ...path].slice(path.length ? 1 : 0) : [0, definition.initial];
-        definition.min = Math.min(...span3);
-        definition.max = Math.max(...span3);
-        delete definition.student_control;
-        delete definition.unit;
-      });
-      return /* @__PURE__ */ new Map();
-    },
-    // Counted in moves along the problem's path toward the target; nothing else moves (an animation of another
-    // number is left out and recorded).
-    second_card: (content, sections, numbers) => secondCardState("place_value_times_ten", content, sections, numbers),
-    number_moves: { state: placeValueTimesTenState2, moves: placeValueTimesTenMoves },
-    // Numbers the card cannot start on go with the outline, before any section is written for them.
-    outline_fault: timesTenOutlineFault,
-    // The amount, the unit asked, the start unit and one or two row sets (two when the count crosses two places).
-    planned_variables(values) {
-      const found = timesTenStartProblem(values.slice(0, 5));
-      return "fault" in found ? 5 : 4 + (found.problem.g === 2 ? 1 : 0);
-    }
+    // The card takes no lesson numbers (owner, 2026-11-28): its question is its parameters, its demonstration a target
+    // on the card. The amount, the unit asked, counted in and one or two row sets: five at most.
+    planned_variables: () => 5
   },
   place_value_compare: {
     // The card's numbers have no control: the learner works it by its own taps (OLL 0029; the model never names a
@@ -21920,7 +21842,7 @@ function lowerPieces(parameters3, numberCount) {
   const path = "$lessonPlanSection.visual.parameters.pieces";
   const raw = parameters3.pieces;
   if (!Array.isArray(raw) || raw.length < 2 || raw.length > 4) formulaError(path, "a piecewise function has two to four pieces");
-  const decimal3 = (value2, where) => {
+  const decimal2 = (value2, where) => {
     if (value2 === void 0 || value2 === null) return null;
     const number = typeof value2 === "number" ? value2 : value2 && typeof value2 === "object" && "mantissa" in value2 ? Number(value2.mantissa) / 10 ** Number(value2.scale ?? 0) : Number.NaN;
     if (!Number.isFinite(number)) formulaError(where, "a piece's end is a finite number, or left out when that side is unbounded");
@@ -21934,7 +21856,7 @@ function lowerPieces(parameters3, numberCount) {
     if (tokens.some((token) => token.kind === "number")) formulaError(`${where}.formula`, "pieces are fixed formulas; use one formula when lesson numbers change the curve");
     const ends = PIECE_ENDS[String(piece.ends)];
     if (!ends) formulaError(`${where}.ends`, "ends is one of [] [) (] ()");
-    const from = decimal3(piece.x_from, `${where}.x_from`), to = decimal3(piece.x_to, `${where}.x_to`);
+    const from = decimal2(piece.x_from, `${where}.x_from`), to = decimal2(piece.x_to, `${where}.x_to`);
     if (from !== null && to !== null && !(from < to)) formulaError(where, "a piece's x_from is below its x_to");
     return { expression: mathExpressionToOll(tokens), from, to, from_closed: ends[0], to_closed: ends[1] };
   });
@@ -22084,6 +22006,7 @@ function recipeInitialCamera(capability2) {
   }
   return camera;
 }
+var LESSON_PLAN_CARD_LIMIT = "LESSON_PLAN_CARD_LIMIT";
 function recipeDeclares(capability2, flag) {
   return recipeEntry(capability2)?.[flag] === true;
 }
@@ -22103,6 +22026,10 @@ function recipeGuidance(capability2, offered) {
   const names = new Set(offered);
   const found = Object.entries(variants).find(([other]) => names.has(other));
   return found ? found[1] : base;
+}
+function recipeTakesSecondCard(capability2) {
+  const entry = recipeEntry(capability2);
+  return entry?.second_card_label !== void 0 || entry?.second_card === true;
 }
 function recipeMinLessonNumbers(capability2) {
   const declared = recipeEntry(capability2)?.min_lesson_numbers;
@@ -22335,6 +22262,13 @@ function validatePart(value2, path) {
     return { kind, index: positiveIndex(part.index, `${path}.index`) };
   }
   fail3("LESSON_PLAN_PART", `${path}.kind`, "unsupported part reference");
+}
+function validateCardSlot(value2, path, sectionIndex) {
+  const card = record9(value2, path);
+  allowedKeys(card, ["section", "item"], path);
+  const section = positiveIndex(card.section, `${path}.section`);
+  positiveIndex(card.item, `${path}.item`);
+  if (section > sectionIndex) fail3("LESSON_PLAN_REFERENCE_ORDER", `${path}.section`, "a card is named in its own section or a later one");
 }
 function validateReference(value2, path) {
   const ref = record9(value2, path);
@@ -22713,6 +22647,11 @@ function resolveLessonPlan(value2, options = {}) {
           allowedKeys(action, ["action", "expression", "timing"], itemPath);
           if (typeof action.expression !== "string" || !teacherExpressions.has(action.expression)) fail3("LESSON_PLAN_EXPRESSION", `${itemPath}.expression`, "unsupported teacher expression");
           optionalTiming(action.timing, `${itemPath}.timing`);
+        } else if (actionKind === "card_move") {
+          allowedKeys(action, ["action", "card", "to", "timing"], itemPath);
+          validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
+          if (!["next_unit", "unit_asked", "start_unit"].includes(String(action.to))) fail3("LESSON_PLAN_ANIMATION", `${itemPath}.to`, "a card's target is next_unit, unit_asked or start_unit");
+          optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "animate") {
           allowedKeys(action, ["action", "number", "end_value", "easing", "duration_intent", "timing"], itemPath);
           const number = positiveIndex(action.number, `${itemPath}.number`);
@@ -22786,6 +22725,11 @@ function resolveLessonPlan(value2, options = {}) {
         else if (numberControls.length !== 1) fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.expression`, "tasks with multiple numbers require an explicit expression");
         finiteNumber(activity.value, `${activityPath}.value`);
         if (finiteNumber(activity.tolerance, `${activityPath}.tolerance`) <= 0) fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.tolerance`, "tolerance must be positive");
+      } else if (activity.kind === "card_practice") {
+        allowedKeys(activity, ["kind", "card", "amount", "unit", "prompt", "hints", "hint_after_attempts", "success_message"], activityPath);
+        validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
+        if (typeof activity.amount !== "number" || !Number.isInteger(activity.amount) || activity.amount < 1) fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.amount`, "a practice amount is a whole number, 1 or more");
+        nonEmptyString(activity.unit, `${activityPath}.unit`, 40);
       } else if (activity.kind === "scene3d_view") {
         allowedKeys(activity, [
           "kind",
@@ -23090,7 +23034,7 @@ function validateLessonPlanOutline(value2, expectedRequestParts = 0) {
       fail3("LESSON_PLAN_COURSE_VISUAL", `${path}.relation`, "unsupported visual relation");
     }
     const firstPosition = firstVisualByCapability.get(visualCapability);
-    const secondCard2 = firstPosition !== void 0 && recipeEntry(visualCapability)?.second_card_label !== void 0 && createSection > Number(courseVisuals[firstPosition - 1].create_section) && !secondCardsByCapability.has(visualCapability);
+    const secondCard2 = firstPosition !== void 0 && recipeTakesSecondCard(visualCapability) && createSection > Number(courseVisuals[firstPosition - 1].create_section) && !secondCardsByCapability.has(visualCapability);
     if (secondCard2) secondCardsByCapability.add(visualCapability);
     if (firstPosition !== void 0 && visual.relation !== "comparison" && !secondCard2) {
       fail3(
@@ -23404,8 +23348,8 @@ function niceStep(raw) {
   const normalized = raw / power2;
   return ([1, 2, 2.5, 5, 10].find((value2) => normalized <= value2 + 1e-9) ?? 10) * power2;
 }
-function snap3(range, unit4 = 1) {
-  const step = unit4 === 1 ? niceStep(span2(range) / 20) : unit4 * Math.max(1, Math.round(span2(range) / unit4 / 8));
+function snap3(range, unit5 = 1) {
+  const step = unit5 === 1 ? niceStep(span2(range) / 20) : unit5 * Math.max(1, Math.round(span2(range) / unit5 / 8));
   const round = (value2) => Number(value2.toPrecision(12));
   return { min: round(Math.floor(range.min / step + 1e-9) * step), max: round(Math.ceil(range.max / step - 1e-9) * step) };
 }
@@ -24776,14 +24720,14 @@ function compileNumberLineSolution(base, content, role, placement, plan, path) {
   });
   return { ...builtVisual(built), parts: new Map(Object.entries({ ...built.parts, primary_control: built.parts.set })) };
 }
-var nameOf2 = (definition, value2) => {
+var nameOf3 = (definition, value2) => {
   const label = definition.label?.trim();
   return label && Number(label) !== value2 ? label : void 0;
 };
 var ROUNDING_PLACES = { hundreds: 100, tens: 10, ones: 1, tenths: 0.1, hundredths: 0.01 };
-function roundingTicks(value2, unit4) {
-  const major = Number((unit4 / 10).toPrecision(12));
-  for (const minor of [major, Number((unit4 / 100).toPrecision(12))]) {
+function roundingTicks(value2, unit5) {
+  const major = Number((unit5 / 10).toPrecision(12));
+  for (const minor of [major, Number((unit5 / 100).toPrecision(12))]) {
     const steps = value2 / minor;
     if (Math.abs(steps - Math.round(steps)) <= 1e-9 * Math.max(1, Math.abs(steps))) return { major, minor };
   }
@@ -24792,27 +24736,27 @@ function roundingTicks(value2, unit4) {
 function compileNumberLineRounding(base, content, role, placement, plan, path) {
   const input = parameters(content);
   allowParameterKeys(input, ["title", "place"], path);
-  const unit4 = ROUNDING_PLACES[input.place];
-  if (!unit4) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.place`, `place is one of ${Object.keys(ROUNDING_PLACES).join(", ")}`);
+  const unit5 = ROUNDING_PLACES[input.place];
+  if (!unit5) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.place`, `place is one of ${Object.keys(ROUNDING_PLACES).join(", ")}`);
   const [numberIndex] = content.numbers ?? [];
   if (!numberIndex) fail2("LESSON_PLAN_OUTLINE_VISUAL", `${path}.numbers`, "rounding on a number line needs the lesson number it rounds");
   const definition = numberDefinition(plan, numberIndex, `${path}.numbers[0]`);
   const reached = [definition.min, definition.max, definition.initial, ...lessonValues(plan, numberIndex)];
-  const ticks = reached.map((value2) => roundingTicks(value2, unit4));
+  const ticks = reached.map((value2) => roundingTicks(value2, unit5));
   if (ticks.some((tick) => !tick)) {
     fail2("LESSON_PLAN_OUTLINE_VISUAL", `${path}.numbers`, "a rounding line marks every hundredth of the place at most; this number needs finer ticks, so choose another visual");
   }
   const minor = Math.min(...ticks.map((tick) => tick.minor));
   const major = ticks[0].major;
-  const scale2 = unit4 < 1 ? Math.round(1 / unit4) : 1;
-  const steps = (variable2) => unit4 < 1 ? `floor(${variable2} * ${scale2} + 0.000000001)` : `floor(${variable2} / ${unit4} + 0.000000001)`;
-  const at2 = (expression) => unit4 < 1 ? `(${expression}) / ${scale2}` : `(${expression}) * ${unit4}`;
-  const stepsOf = (value2) => Math.floor(unit4 < 1 ? value2 * scale2 + 1e-9 : value2 / unit4 + 1e-9);
-  const valueAt = (count) => Number((unit4 < 1 ? count / scale2 : count * unit4).toPrecision(12));
+  const scale2 = unit5 < 1 ? Math.round(1 / unit5) : 1;
+  const steps = (variable2) => unit5 < 1 ? `floor(${variable2} * ${scale2} + 0.000000001)` : `floor(${variable2} / ${unit5} + 0.000000001)`;
+  const at2 = (expression) => unit5 < 1 ? `(${expression}) / ${scale2}` : `(${expression}) * ${unit5}`;
+  const stepsOf = (value2) => Math.floor(unit5 < 1 ? value2 * scale2 + 1e-9 : value2 / unit5 + 1e-9);
+  const valueAt = (count) => Number((unit5 < 1 ? count / scale2 : count * unit5).toPrecision(12));
   const variable = variableAlias(numberIndex);
   const lowerSteps = stepsOf(definition.initial);
   const lower = valueAt(lowerSteps), upper = valueAt(lowerSteps + 1), middle = valueAt(lowerSteps + 0.5);
-  const result = definition.initial - lower >= unit4 / 2 - 1e-9 ? upper : lower;
+  const result = definition.initial - lower >= unit5 / 2 - 1e-9 ? upper : lower;
   const lowest = valueAt(stepsOf(Math.min(...reached))), highest = valueAt(stepsOf(Math.max(...reached)) + 1);
   const margin = major * 2;
   const range = { min: Number((lowest - margin).toPrecision(12)), max: Number((highest + margin).toPrecision(12)) };
@@ -24836,9 +24780,9 @@ function compileNumberLineRounding(base, content, role, placement, plan, path) {
       { as: "middle", value: { expression: at2(`${steps(variable)} + 0.5`), initial: middle }, style: "open" },
       { as: "upper", value: { expression: at2(`${steps(variable)} + 1`), initial: upper } },
       // Its tick already shows the number; a name that only repeats it ("362") is left off.
-      { as: "number", value: { expression: variable, initial: definition.initial }, ...nameOf2(definition, definition.initial) ? { label: nameOf2(definition, definition.initial) } : {} }
+      { as: "number", value: { expression: variable, initial: definition.initial }, ...nameOf3(definition, definition.initial) ? { label: nameOf3(definition, definition.initial) } : {} }
     ],
-    jumps: [{ as: "move", from: "number", by: { expression: `${at2(unit4 < 1 ? `floor(${variable} * ${scale2} + 0.5 + 0.000000001)` : `floor(${variable} / ${unit4} + 0.5 + 0.000000001)`)} - ${variable}`, initial: Number((result - definition.initial).toPrecision(12)) }, hops: false }]
+    jumps: [{ as: "move", from: "number", by: { expression: `${at2(unit5 < 1 ? `floor(${variable} * ${scale2} + 0.5 + 0.000000001)` : `floor(${variable} / ${unit5} + 0.5 + 0.000000001)`)} - ${variable}`, initial: Number((result - definition.initial).toPrecision(12)) }, hops: false }]
   });
   return { ...builtVisual(built), parts: new Map(Object.entries({ ...built.parts, primary_control: built.parts.move })) };
 }
@@ -24864,11 +24808,11 @@ function compileNumberLine(base, content, role, placement, plan, path) {
   ];
   const frame = numberLineFrame(values, grid, shown, labelStyle, path);
   const { step, subdivisions } = frame;
-  const unit4 = step / subdivisions;
-  const whole2 = (value2) => onGrid(value2 / unit4, 1);
+  const unit5 = step / subdivisions;
+  const whole2 = (value2) => onGrid(value2 / unit5, 1);
   const reach = change ? Math.max(Math.abs(change.min), Math.abs(change.max)) : 0;
   const sliderStep = change?.student_control?.step;
-  const hopsFit = change !== void 0 && [change.min, change.max, change.initial].every(whole2) && (sliderStep === void 0 || whole2(sliderStep)) && Math.ceil(reach / unit4 - 1e-9) <= NUMBER_LINE_LIMITS.hops;
+  const hopsFit = change !== void 0 && [change.min, change.max, change.initial].every(whole2) && (sliderStep === void 0 || whole2(sliderStep)) && Math.ceil(reach / unit5 - 1e-9) <= NUMBER_LINE_LIMITS.hops;
   const hops = hopsFit;
   const startVariable = startNumber ? variableAlias(startNumber) : void 0;
   const changeVariable = changeNumber ? variableAlias(changeNumber) : void 0;
@@ -24920,11 +24864,11 @@ function compileNumberLineSteps(base, content, role, placement, plan, path) {
     ...moveLandings(plan, [startNumber, ...moveNumbers])
   ];
   const frame = numberLineFrame(values, grid, shown, labelStyle, path);
-  const unit4 = frame.step / frame.subdivisions;
-  const whole2 = (value2) => onGrid(value2 / unit4, 1);
+  const unit5 = frame.step / frame.subdivisions;
+  const whole2 = (value2) => onGrid(value2 / unit5, 1);
   const takes = moves.map((move, position) => move.student_control ? [move.min, move.max, move.initial] : [move.initial, ...lessonValues(plan, moveNumbers[position])]);
   const oneWay = takes.every((values2) => values2.every((value2) => value2 >= 0)) || takes.every((values2) => values2.every((value2) => value2 <= 0));
-  const hops = oneWay && moves.every((move, position) => takes[position].every(whole2) && (move.student_control?.step === void 0 || whole2(move.student_control.step)) && Math.ceil(Math.max(...takes[position].map(Math.abs)) / unit4 - 1e-9) <= NUMBER_LINE_LIMITS.hops);
+  const hops = oneWay && moves.every((move, position) => takes[position].every(whole2) && (move.student_control?.step === void 0 || whole2(move.student_control.step)) && Math.ceil(Math.max(...takes[position].map(Math.abs)) / unit5 - 1e-9) <= NUMBER_LINE_LIMITS.hops);
   const startVariable = variableAlias(startNumber);
   const moveVariables = moveNumbers.map((number) => variableAlias(number));
   const sum = (count) => [startVariable, ...moveVariables.slice(0, count)].map((name) => `(${name})`).join("+");
@@ -25493,8 +25437,8 @@ var PLACE_VALUE_TRADE_TEXT = {
 function tradeRange(values, columns) {
   const min = Math.min(...values), max = Math.max(...values);
   if (min < max) return { min, max };
-  const unit4 = 10 ** (columns.at(-1) + 3);
-  return max + unit4 < 10 ** (columns[0] + 4) ? { min, max: max + unit4 } : { min: min - unit4, max };
+  const unit5 = 10 ** (columns.at(-1) + 3);
+  return max + unit5 < 10 ** (columns[0] + 4) ? { min, max: max + unit5 } : { min: min - unit5, max };
 }
 function compilePlaceValueTrade(base, content, role, placement, plan, path) {
   const second = secondCard("place_value_trade", base, content, role, placement, plan, path);
@@ -25692,95 +25636,90 @@ var TIMES_TEN_TEXT = {
   "en-US": { amount: "the amount", target: "the target", counted_in: "counted in", moved_once: "rows moved once", moved_twice: "rows moved twice" },
   "zh-CN": { amount: "\u8981\u6570\u7684\u6570", target: "\u95EE\u7684\u5355\u4F4D", counted_in: "\u73B0\u5728\u7528\u4EC0\u4E48\u5355\u4F4D\u5728\u6570", moved_once: "\u52A8\u8FC7\u4E00\u6B21\u7684\u884C", moved_twice: "\u52A8\u8FC7\u4E24\u6B21\u7684\u884C" }
 };
+var PLACE_VALUE_TIMES_TEN_MAX_VALUE = 9 * 10 ** (PLACE_VALUE_TIMES_TEN_MAX_PLACE + 3);
 function compilePlaceValueTimesTen(base, content, role, placement, plan, path) {
-  const second = secondCard("place_value_times_ten", base, content, role, placement, plan, path);
-  if (second) return second;
-  allowParameterKeys(parameters(content), [], path);
-  const numbers = content.numbers ?? [];
-  const values = numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`).initial);
-  const sharesNumbers = (action) => action.action === "create" && action.kind === "visual" && action.content.capability !== "place_value_times_ten" && (action.content.numbers ?? []).some((number) => numbers.includes(number));
-  const sharingAt = plan.sections.findIndex((section) => section.moments.some((moment) => moment.actions.some(sharesNumbers)));
-  if (sharingAt >= 0) {
-    const sharing = plan.sections[sharingAt].moments.flatMap((moment) => moment.actions).find(sharesNumbers);
-    const cardAt = Number(/\$lessonPlan\.sections\[(\d+)\]/u.exec(path)?.[1] ?? -1);
-    const sharingCapability = sharing.content.capability;
-    failSharedTapCardNumbers(`${path}.numbers`, sharedNumberFact("place_value_times_ten", "times-ten card", numbers, sharing.content.numbers ?? [], sharingCapability), "place_value_times_ten", sharingCapability, sharingAt, cardAt);
+  allowParameterKeys(parameters(content), ["times_ten_question"], path);
+  const found = timesTenProblemOf(parameters(content).times_ten_question);
+  if ("fault" in found) {
+    fail2(LESSON_PLAN_CARD_LIMIT, `${path}.times_ten_question`, `the times-ten card cannot show this question: ${found.fault}`, "place_value_times_ten");
   }
-  const found = timesTenStartProblem(values);
-  if ("fault" in found) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, found.fault, "place_value_times_ten");
-  const { problem, practice } = found;
-  const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.content.capability === "place_value_times_ten" && !isSecondCard("place_value_times_ten", action.content, plan.sections));
-  if (first && JSON.stringify(first.content.numbers ?? []) !== JSON.stringify(numbers)) {
-    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, `a lesson has one times-ten card: this lesson's is on lesson numbers ${(first.content.numbers ?? []).join(", ")}`, "place_value_times_ten");
-  }
+  const { shape, problem } = found;
+  const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.content.capability === "place_value_times_ten");
+  const isFirst = !first || first.action !== "create" || first.content === content;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const text5 = TIMES_TEN_TEXT[language];
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const name = (field) => `${stem}_${field}`;
   const rowFields = placeValueTimesTenRowFields(problem.g);
+  const bound = (field, initial) => isFirst || field === "counted_in" ? { expression: name(field), initial } : initial;
   const built = buildPlaceValueTimesTen({
     as: base,
     role,
     place: placement,
     ...language === "zh-CN" ? { language } : {},
-    amount: { expression: name("amount"), initial: problem.amount },
-    target: { expression: name("target"), initial: problem.target },
+    amount: bound("amount", problem.amount),
+    target: bound("target", problem.target),
     ...problem.question === "count" ? { start: problem.start } : {},
-    counted_in: { expression: name("counted_in"), initial: problem.start },
-    moved_once: { expression: name("moved_once"), initial: 0 },
-    ...problem.g === 2 ? { moved_twice: { expression: name("moved_twice"), initial: 0 } } : {}
+    counted_in: bound("counted_in", problem.start),
+    moved_once: bound("moved_once", 0),
+    ...problem.g === 2 ? { moved_twice: bound("moved_twice", 0) } : {}
   });
-  const span3 = (...items) => ({ min: Math.min(...items), max: Math.max(...items) + (Math.min(...items) === Math.max(...items) ? 1 : 0) });
+  const written = built.actions[0];
+  if (written.content?.question !== shape.question || written.content?.toward !== shape.toward || written.content?.apart !== shape.apart) {
+    fail2(LESSON_PLAN_CARD_LIMIT, `${path}.times_ten_question`, `the times-ten card cannot show this question: it reads as ${written.content?.question}, ${written.content?.toward}, ${written.content?.apart} places`, "place_value_times_ten");
+  }
   const variables = [
-    { as: name("amount"), initial: problem.amount, ...span3(problem.amount, practice.amount), label: text5.amount },
-    { as: name("target"), initial: problem.target, ...span3(problem.target, practice.target), label: text5.target },
-    { as: name("counted_in"), initial: problem.start, ...span3(...placeValueTimesTenPath(problem), ...placeValueTimesTenPath(practice)), label: text5.counted_in },
-    ...rowFields.map((field) => ({ as: name(field), initial: 0, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_ROWS, label: text5[field] }))
+    ...isFirst ? [
+      { as: name("amount"), initial: problem.amount, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text5.amount },
+      { as: name("target"), initial: problem.target, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text5.target }
+    ] : [],
+    { as: name("counted_in"), initial: problem.start, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text5.counted_in },
+    ...isFirst ? rowFields.map((field) => ({ as: name(field), initial: 0, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_ROWS, label: text5[field] })) : []
   ];
+  const path_ = timesTenPath(problem);
+  const adjustments = content.numbers?.length ? [{ reason: "card_numbers_not_read", detail: `${path}: the times-ten card takes no lesson numbers; numbers ${content.numbers.join(", ")} are not read` }] : [];
   return {
     actions: built.actions,
     whole: built.whole,
     parts: new Map(Object.entries(built.parts)),
     variables,
-    mover: {
-      unbound: true,
-      numbers: [...numbers],
-      // A step moves counted in along the path: the card plays each row's move. Nothing else moves.
-      play(steps) {
-        const actions = [];
-        for (const step of steps) {
-          if (step.position !== TIMES_TEN_NUMBER.countedIn || step.to[step.position] === step.from[step.position]) continue;
-          actions.push({ do: "animate", variable: name("counted_in"), value: placeValueThousandths(step.to[step.position]) });
+    ...adjustments.length ? { adjustments } : {},
+    card: {
+      steps: path_.length - 1,
+      stepOf: (at2, target) => timesTenStepOf(problem, at2, target),
+      // Each step of counted in along the path: the card plays each row's move.
+      play: (from, to) => path_.slice(from + 1, to + 1).map((value2) => ({ do: "animate", variable: name("counted_in"), value: value2 })),
+      replay: [name("counted_in"), ...isFirst ? rowFields.map(name) : []],
+      // The model's practice is "the learner counts this amount in the card's way": the card starts again, fresh, on
+      // that problem at its own start unit; the task ends on the tap that completes the chart (no "done"), and the
+      // program asks the card's own answer row right after it (OLL ties that row to the card). Words that write the
+      // practice's count give it away: that task is dropped and recorded, never the lesson.
+      ...isFirst ? {
+        practice(fields, words) {
+          const practice = timesTenPracticeOf(found, fields.amount, fields.unit);
+          if ("fault" in practice) return { drop: `the practice cannot start the card: ${practice.fault}`, reason: "practice_not_drawable" };
+          if (words.some((each) => placeValueTimesTenWordsGiveAnswer(each, practice))) {
+            return { drop: "the task's words write the count the learner is to find on the card", reason: "practice_answer_in_words" };
+          }
+          const start = { [name("amount")]: practice.amount, [name("target")]: practice.target, [name("counted_in")]: practice.start };
+          for (const field of rowFields) start[name(field)] = 0;
+          return {
+            task: {
+              start: { kind: "practice", variables: Object.keys(start), values: start },
+              allowed_operations: [{ kind: "card_tap", node: base }],
+              completion: { kind: "card_fact", node: base, fact: "complete" }
+            },
+            then: [{
+              prompt: compileText(plan, practice.question === "times" ? "\u5199\u51FA\u7B54\u6848\u3002" : "\u5199\u51FA\u6709\u591A\u5C11\u4E2A\u3002"),
+              hints: [compileText(plan, practice.question === "times" ? "\u5148\u6570\u4E00\u4E2A\u5C0F\u7684\u6570\u91CC\u6709\u51E0\u4E2A\uFF0C\u518D\u6570\u6709\u51E0\u4E2A\u5C0F\u7684\u6570\u3002" : "\u6570\u4E00\u6570\u76EE\u6807\u90A3\u4E00\u5217\u3002")],
+              anchor: base,
+              allowed_operations: [{ kind: "row_entry" }],
+              completion: { kind: "numeric_row", parts: placeValueTimesTenAnswerParts(practice, language).map((part) => "blank" in part ? { blank: { as: part.blank.as, answer: String(part.blank.answer) } } : part) },
+              success_message: placeValueTimesTenDoneText(practice, language)
+            }]
+          };
         }
-        return actions;
-      },
-      // The model's practice is "the learner counts the practice's amount in its target": the card starts again,
-      // fresh, on that problem at its own start unit; the task ends on the tap that completes the chart (no "done"),
-      // and the program asks the card's own answer row right after it (OLL ties that row to the card: a model's own
-      // question there would cost the lesson). The value the model wrote is not read. Words that write the practice's
-      // count give it away: that task is dropped and recorded, never the lesson.
-      task(_position, _value, _end, words = []) {
-        if (words.some((each) => placeValueTimesTenWordsGiveAnswer(each, practice))) {
-          return { drop: "the task's words write the count the learner is to find on the card", reason: "practice_answer_in_words" };
-        }
-        const start = { [name("amount")]: practice.amount, [name("target")]: practice.target, [name("counted_in")]: practice.start };
-        for (const field of rowFields) start[name(field)] = 0;
-        return {
-          task: {
-            start: { kind: "practice", variables: Object.keys(start), values: start },
-            allowed_operations: [{ kind: "card_tap", node: base }],
-            completion: { kind: "card_fact", node: base, fact: "complete" }
-          },
-          then: [{
-            prompt: compileText(plan, practice.question === "times" ? "\u5199\u51FA\u7B54\u6848\u3002" : "\u5199\u51FA\u6709\u591A\u5C11\u4E2A\u3002"),
-            hints: [compileText(plan, practice.question === "times" ? "\u5148\u6570\u4E00\u4E2A\u5C0F\u7684\u6570\u91CC\u6709\u51E0\u4E2A\uFF0C\u518D\u6570\u6709\u51E0\u4E2A\u5C0F\u7684\u6570\u3002" : "\u6570\u4E00\u6570\u76EE\u6807\u90A3\u4E00\u5217\u3002")],
-            anchor: base,
-            allowed_operations: [{ kind: "row_entry" }],
-            completion: { kind: "numeric_row", parts: placeValueTimesTenAnswerParts(practice, language).map((part) => "blank" in part ? { blank: { as: part.blank.as, answer: String(part.blank.answer) } } : part) },
-            success_message: placeValueTimesTenDoneText(practice, language)
-          }]
-        };
-      }
+      } : {}
     }
   };
 }
@@ -25919,11 +25858,11 @@ function secondCard(capability2, base, content, role, placement, plan, path) {
   }
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
-  const field = `${stem}_${capability2 === "make_ten" ? "filled" : capability2 === "place_value_trade" ? "finished" : "counted_in"}`;
+  const field = `${stem}_${capability2 === "make_ten" ? "filled" : "finished"}`;
   const common = { as: base, role, place: placement, ...language === "zh-CN" ? { language } : {} };
   let built;
   let variable;
-  let toValue = (value2) => value2;
+  const toValue = (value2) => value2;
   if (capability2 === "make_ten") {
     const [a, b] = start;
     built = buildMakeTen({ ...common, a, b, filled: { expression: field, initial: makeTenFreshCount(a, b) }, moved: 0 });
@@ -25936,21 +25875,7 @@ function secondCard(capability2, base, content, role, placement, plan, path) {
     built = buildPlaceValueTrade({ ...common, operation, a, b, finished: { expression: field, initial: 0 }, places: columns.map((column) => ({ place: column, status: 0 })) });
     variable = { as: field, initial: 0, min: 0, max: columns.length, label: PLACE_VALUE_TRADE_TEXT[language].finished };
   } else {
-    const found2 = timesTenStartProblem(start);
-    if ("fault" in found2) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${SECOND_CARDS[capability2].parameters[0]}`, found2.fault, capability2);
-    const { problem } = found2;
-    built = buildPlaceValueTimesTen({
-      ...common,
-      amount: problem.amount,
-      target: problem.target,
-      ...problem.question === "count" ? { start: problem.start } : {},
-      counted_in: { expression: field, initial: problem.start },
-      moved_once: 0,
-      ...problem.g === 2 ? { moved_twice: 0 } : {}
-    });
-    const path2 = placeValueTimesTenPath(problem);
-    variable = { as: field, initial: problem.start, min: Math.min(...path2), max: Math.max(...path2) + (Math.min(...path2) === Math.max(...path2) ? 1 : 0), label: TIMES_TEN_TEXT[language].counted_in };
-    toValue = (value2) => placeValueThousandths(value2);
+    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", path, `the ${capability2} card takes no second card of this kind`, capability2);
   }
   const position = SECOND_CARDS[capability2].demonstration;
   return {
@@ -26056,7 +25981,7 @@ function compileConstantSpeedMotion(base, content, role, placement, plan, path) 
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers[0]`, "time must be able to grow past 0");
   }
   const units = motionUnits(speedDefinition?.unit, timeDefinition?.unit);
-  const unitSuffix = (unit4) => unit4 ? compileText(plan, "\uFF08{{v0}}\uFF09", { v0: unit4 }) : "";
+  const unitSuffix = (unit5) => unit5 ? compileText(plan, "\uFF08{{v0}}\uFF09", { v0: unit5 }) : "";
   const built = buildConstantSpeedMotion({
     as: base,
     role,
@@ -26134,7 +26059,7 @@ var add4 = (a, b) => fraction2(a.n * b.d + b.n * a.d, a.d * b.d);
 var sub3 = (a, b) => fraction2(a.n * b.d - b.n * a.d, a.d * b.d);
 var mul2 = (a, b) => fraction2(a.n * b.n, a.d * b.d);
 var div = (a, b) => b.n === 0n ? void 0 : fraction2(a.n * b.d, a.d * b.n);
-function decimal2(text5, negative) {
+function decimal(text5, negative) {
   const plain2 = text5.replace(/,/g, "");
   const [whole2, part = ""] = plain2.split(".");
   const n = BigInt(`${whole2}${part}`) * (negative ? -1n : 1n);
@@ -26214,7 +26139,7 @@ function tokenize2(text5) {
       const length2 = number[0].length + (signed ? 1 : 0);
       const before = text5[i - 1] ?? "";
       const after = text5[i + length2] ?? "";
-      const value2 = fractionNumber ? div(decimal2(fractionNumber[1], signed), decimal2(fractionNumber[2], false)) : decimal2(number[0], signed);
+      const value2 = fractionNumber ? div(decimal(fractionNumber[1], signed), decimal(fractionNumber[2], false)) : decimal(number[0], signed);
       if (!value2) {
         push({ kind: "other", text: number[0] }, length2);
         continue;
@@ -26361,7 +26286,7 @@ function praiseArithmetic(text5, options = {}) {
 }
 
 // src/lesson-plan-compiler.ts
-var NUMBER_DRIVEN_KINDS = new Set(Object.values(LESSON_PLAN_CAPABILITY_REGISTRY).flatMap((recipe) => recipe.number_inputs?.length ? recipe.output_kinds ?? [] : []));
+var NUMBER_DRIVEN_KINDS = new Set(Object.values(LESSON_PLAN_CAPABILITY_REGISTRY).flatMap((recipe) => recipe.number_inputs?.length || recipe.card_moves ? recipe.output_kinds ?? [] : []));
 function normalizedVisualIdentity(content, includeNumbers = true) {
   const sourceParameters = content.parameters ?? {};
   const parameters3 = Object.fromEntries(
@@ -26620,9 +26545,9 @@ function normalizeProgramOwnedNumberRanges(plan) {
       if (activity.value !== original) {
         const value2 = Number(activity.value.toPrecision(12));
         const label = definition.label?.trim() || compileText(plan, "\u6570\u503C");
-        const unit4 = definition.unit?.trim();
-        activity.prompt = compileText(plan, "\u8BF7\u628A{{v0}}\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: value2, v2: unit4 ? ` ${unit4}` : "" });
-        activity.success_message = compileText(plan, "\u5B8C\u6210\uFF0C{{v0}}\u5DF2\u7ECF\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: value2, v2: unit4 ? ` ${unit4}` : "" });
+        const unit5 = definition.unit?.trim();
+        activity.prompt = compileText(plan, "\u8BF7\u628A{{v0}}\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: value2, v2: unit5 ? ` ${unit5}` : "" });
+        activity.success_message = compileText(plan, "\u5B8C\u6210\uFF0C{{v0}}\u5DF2\u7ECF\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: value2, v2: unit5 ? ` ${unit5}` : "" });
       }
     }
   }
@@ -26671,11 +26596,11 @@ function moveMetTarget(plan, activity, definition, path) {
   if (alternative === void 0) fail2("LESSON_PLAN_ACTIVITY", path, "numeric task has no reachable target distinct from the initial value");
   activity.value = alternative;
   const label = definition.label?.trim() || compileText(plan, "\u6570\u503C");
-  const unit4 = definition.unit?.trim();
+  const unit5 = definition.unit?.trim();
   const formatted = Number(alternative.toPrecision(12));
-  activity.prompt = compileText(plan, "\u8BF7\u628A{{v0}}\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formatted, v2: unit4 ? ` ${unit4}` : "" });
+  activity.prompt = compileText(plan, "\u8BF7\u628A{{v0}}\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formatted, v2: unit5 ? ` ${unit5}` : "" });
   activity.hints = [compileText(plan, "\u62D6\u52A8\u5DE6\u4E0B\u89D2\u7684\u6ED1\u6746\uFF0C\u89C2\u5BDF\u6570\u503C\u548C\u753B\u9762\u540C\u6B65\u53D8\u5316\u3002")];
-  activity.success_message = compileText(plan, "\u5B8C\u6210\uFF0C{{v0}}\u5DF2\u7ECF\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formatted, v2: unit4 ? ` ${unit4}` : "" });
+  activity.success_message = compileText(plan, "\u5B8C\u6210\uFF0C{{v0}}\u5DF2\u7ECF\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formatted, v2: unit5 ? ` ${unit5}` : "" });
 }
 function resolveMetNumberTargets(plan) {
   const lineNumbers = /* @__PURE__ */ new Set();
@@ -26845,6 +26770,8 @@ function compileLessonPlan(value2, options = {}) {
   const programAdjustments = [];
   const movers = /* @__PURE__ */ new Map();
   const moverStates = /* @__PURE__ */ new Map();
+  const slotVisuals = /* @__PURE__ */ new Map();
+  const cardSteps = /* @__PURE__ */ new Map();
   const unboundNumbers = /* @__PURE__ */ new Set();
   const cardNumbers = new Set(plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).flatMap((action) => action.action === "create" && action.kind === "visual" && RECIPE_HOOKS[action.content.capability]?.number_moves ? action.content.numbers ?? [] : []));
   let renderedVisuals;
@@ -26902,6 +26829,13 @@ function compileLessonPlan(value2, options = {}) {
           reopened.add(mover.visual);
           actions.push(...(mover.visual.mover.opening ?? []).map((action) => ({ ...action, ...actionWhen("before_speech") })));
         }
+      }
+      for (const item of moment.actions) {
+        if (item.action !== "card_move" || item.to !== "start_unit") continue;
+        const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
+        if (!visual?.card) continue;
+        cardSteps.set(visual, 0);
+        for (const variable of visual.card.replay) replayed.add(variable);
       }
       const moved = /* @__PURE__ */ new Set();
       const writtenHere = /* @__PURE__ */ new Map();
@@ -26991,6 +26925,8 @@ function compileLessonPlan(value2, options = {}) {
                 if (visual.mover.unbound) for (const number of visual.mover.numbers) unboundNumbers.add(number);
               }
             }
+            if (Number.isInteger(item.reusable_item)) slotVisuals.set(`${sectionIndex}:${item.reusable_item}`, visual);
+            if (visual.card && !existing) cardSteps.set(visual, 0);
             wholeTargets.set(alias, visual.whole);
             partTargets.set(alias, visual.parts);
             if (visual.primaryScene) primaryScenes.set(alias, visual.primaryScene);
@@ -27067,6 +27003,30 @@ function compileLessonPlan(value2, options = {}) {
           actions.push({ do: "point", target: reference(`${actionPath}.reference`), ...actionWhen(item.timing) });
         } else if (item.action === "teacher_expression") {
           actions.push({ do: "expression", expression: item.expression, ...actionWhen(item.timing) });
+        } else if (item.action === "card_move") {
+          const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
+          if (!visual?.card) {
+            viewAdjustments.push({ section: sectionIndex, reason: "card_move_left_out", detail: `${actionPath}: no card drawn in section ${item.card.section}, item ${item.card.item} moves by targets; left out` });
+            leftOut = true;
+            return;
+          }
+          const PHASES2 = ["before_speech", "during_speech", "after_speech"];
+          const phase = (timing) => PHASES2.indexOf(String(timing ?? "during_speech"));
+          const written = writtenHere.get(visual);
+          const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
+          if (item.to === "start_unit") {
+            actions.push({ do: "focus", targets: [visual.whole], intent: compileText(plan, "\u7EE7\u7EED\u89C2\u5BDF\u5DF2\u6709\u7684\u540C\u4E00\u753B\u9762"), ...when });
+            return;
+          }
+          const from = cardSteps.get(visual) ?? 0;
+          const to = visual.card.stepOf(from, item.to);
+          if (to <= from) {
+            viewAdjustments.push({ section: sectionIndex, reason: "card_target_reached", detail: `${actionPath}: the card already shows ${item.to}; nothing to play` });
+            actions.push({ do: "focus", targets: [visual.whole], intent: compileText(plan, "\u7EE7\u7EED\u89C2\u5BDF\u5DF2\u6709\u7684\u540C\u4E00\u753B\u9762"), ...when });
+            return;
+          }
+          cardSteps.set(visual, to);
+          actions.push(...visual.card.play(from, to).map((action) => ({ ...action, ...when })));
         } else if (movers.has(item.number)) {
           const { visual, capability: capability2 } = movers.get(item.number);
           if (!moved.has(visual)) {
@@ -27174,6 +27134,23 @@ function compileLessonPlan(value2, options = {}) {
         ...activity.hint_after_attempts ? { hint_after_attempts: activity.hint_after_attempts } : {},
         ...praise ? { success_message: praise } : {}
       };
+      if (activity.kind === "card_practice") {
+        const visual = slotVisuals.get(`${activity.card.section}:${activity.card.item}`);
+        const own = visual?.card?.practice ? visual.card.practice({ amount: activity.amount, unit: activity.unit }, [activity.prompt, ...activity.hints]) : { drop: `no card drawn in section ${activity.card.section}, item ${activity.card.item} takes a practice`, reason: "practice_not_on_card" };
+        if ("drop" in own) {
+          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: own.reason ?? "nothing_to_do_on_card", task: taskAlias, detail: `${taskAlias} (${activityPath}): ${own.drop}` });
+          return;
+        }
+        addTask({ ...common, ...own.task }, droppedPraise);
+        own.then?.forEach((extra, index) => addTask({
+          as: `${taskAlias}-${index + 2}`,
+          availability: { kind: "after_lesson" },
+          hints: [...common.hints],
+          ...common.hint_after_attempts ? { hint_after_attempts: common.hint_after_attempts } : {},
+          ...extra
+        }));
+        return;
+      }
       if (activity.kind === "number_target") {
         const firstNumber = activity.number_controls[0]?.number;
         if (!firstNumber) fail2("LESSON_PLAN_ACTIVITY", `${activityPath}.number_controls`, "number task requires controls");
@@ -27503,11 +27480,11 @@ function coerceModelNumbers(value2, schema, path) {
     if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) {
       throw new LessonPlanError("LESSON_PLAN_MODEL_NUMBER", path, "expected { mantissa, scale } for a decimal number");
     }
-    const decimal3 = value2;
-    if (Object.keys(decimal3).some((key) => key !== "mantissa" && key !== "scale") || !Number.isInteger(decimal3.mantissa) || Math.abs(Number(decimal3.mantissa)) > 1e12 || !Number.isInteger(decimal3.scale) || Number(decimal3.scale) < 0 || Number(decimal3.scale) > 12) {
+    const decimal2 = value2;
+    if (Object.keys(decimal2).some((key) => key !== "mantissa" && key !== "scale") || !Number.isInteger(decimal2.mantissa) || Math.abs(Number(decimal2.mantissa)) > 1e12 || !Number.isInteger(decimal2.scale) || Number(decimal2.scale) < 0 || Number(decimal2.scale) > 12) {
       throw new LessonPlanError("LESSON_PLAN_MODEL_NUMBER", path, "expected bounded integer mantissa and scale from 0 to 12");
     }
-    const number = Number(decimal3.mantissa) / 10 ** Number(decimal3.scale);
+    const number = Number(decimal2.mantissa) / 10 ** Number(decimal2.scale);
     if (!Number.isFinite(number)) {
       throw new LessonPlanError("LESSON_PLAN_MODEL_NUMBER", path, "expected a finite decimal number");
     }
@@ -27622,6 +27599,39 @@ function actionCollectionSchemas(allowedCapabilities, reusableCount, numberCount
       }, ["number", "end_value"]))
     } : {}
   };
+}
+function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allowedCapabilities) {
+  const moves = {};
+  const practice = {};
+  for (const capability2 of capabilityNames) {
+    const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability2];
+    if (!entry.card_moves && !entry.card_practice) continue;
+    const planned = (outline.course_visuals ?? []).map((visual, index) => ({ visual, position: index + 1 })).filter(({ visual }) => visual.capability === capability2 && visual.create_section <= sectionIndex);
+    const positions = bootstrapPermissive ? allowedCapabilities.includes(capability2) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [] : planned.map(({ position }) => position);
+    const first = bootstrapPermissive ? positions : (outline.course_visuals ?? []).flatMap((visual, index) => visual.capability === capability2 ? [index + 1] : []).slice(0, 1).filter((position) => positions.includes(position));
+    if (entry.card_moves && positions.length) {
+      moves[entry.card_moves.collection] = {
+        type: "array",
+        items: object({
+          timing: { enum: timingNames },
+          course_visual: { enum: positions },
+          [entry.card_moves.target]: { enum: [...entry.card_moves.targets] }
+        }, ["course_visual", entry.card_moves.target])
+      };
+    }
+    if (entry.card_practice && first.length) {
+      practice[entry.card_practice.collection] = {
+        type: "array",
+        maxItems: 2,
+        items: object({
+          course_visual: { enum: first },
+          ...entry.card_practice.properties,
+          ...activityCommonSchema()
+        }, ["course_visual", ...Object.keys(entry.card_practice.properties), "prompt", "hints"])
+      };
+    }
+  }
+  return { moves, practice };
 }
 function courseVisualCreatesSchema(outline, sectionIndex, allowedNumberIndexes) {
   const numberCount = outline.numbers?.length ?? 0;
@@ -27931,6 +27941,7 @@ function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, boots
     bootstrapPermissive,
     !bootstrapPermissive
   );
+  const cards = cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allowedCapabilities);
   const supportsNumberActivity = allowedNumberIndexes.length > 0;
   const sectionVisualCapabilities = (outline.course_visuals ?? []).filter((visual) => visual.use_sections.includes(sectionIndex)).map((visual) => visual.capability);
   const supportsScene3dActivity = [...allowedCapabilities, ...sectionVisualCapabilities].some((capability2) => LESSON_PLAN_CAPABILITY_REGISTRY[capability2].output_kinds.includes("scene3d"));
@@ -27958,7 +27969,8 @@ function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, boots
         maxItems: 16,
         items: scene3dActivitySchema(outline.sections.length)
       }
-    } : {}
+    } : {},
+    ...cards.practice
   };
   const schema = object({
     moments: {
@@ -27969,7 +27981,8 @@ function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, boots
         narration: string(),
         delivery: { enum: deliveryNames },
         ...allowedNumberIndexes.length ? { restart_numbers: { type: "array", minItems: 1, maxItems: 16, items: { enum: allowedNumberIndexes } } } : {},
-        ...actionCollections
+        ...actionCollections,
+        ...cards.moves
       }, ["narration", "delivery"])
     },
     ...courseVisualCreates ? { course_visual_creates: courseVisualCreates } : {},
@@ -28186,32 +28199,37 @@ var MATH_SECTION_FACTS = {
   // value of counted in with what it does in the card's own sentences, where the demonstration goes (counted in to
   // the unit asked: owner, 2026-11-27; information only, no check enforces it), and the practice. Everything as the
   // lesson writes it (0.01, never thousandths).
-  place_value_times_ten: ({ established, numbers, state, language }) => {
-    if (!numbers || !established?.numbers?.length) return {};
-    const lessonNumbers = established.numbers;
-    const found = timesTenStartProblem(lessonNumbers.map((number) => Number(numbers[number - 1]?.initial ?? 0)));
-    if ("fault" in found) return {};
-    const { problem, practice } = found;
+  place_value_times_ten: ({ established, card, language }) => {
     const cardLanguage = /^en(?:-|$)/iu.test(language ?? "") ? "en-US" : "zh-CN";
-    const path = placeValueTimesTenPath(problem);
-    const now = Number(state.get(lessonNumbers[TIMES_TEN_NUMBER.countedIn]) ?? timesTenDecimal(problem.start));
-    const position = Number.isFinite(now) ? Math.floor(placeValueTimesTenPosition(problem, Math.round(now * 1e3)) + 1e-9) : 0;
-    const k = Math.min(path.length - 1, Math.max(0, position));
-    const chart = placeValueTimesTenFacts(placeValueTimesTenDemoState(problem, k));
-    const does = placeValueTimesTenStepSentences(problem, cardLanguage);
     const name = (place5) => placeValueColumnName(place5, cardLanguage);
+    const said = (content) => {
+      const question = content?.parameters?.times_ten_question;
+      return question ? { kind: question.kind, amount: question.amount, unit: question.unit, asked_unit: question.asked_unit } : void 0;
+    };
+    if (!established) {
+      const first = card?.first;
+      return first ? { facts: {
+        lesson_first_card: said(first.established),
+        ...first.practice ? { after_class_practice: first.practice } : {}
+      } } : {};
+    }
+    const found = timesTenProblemOf(established.parameters?.times_ten_question);
+    if ("fault" in found) return {};
+    const { problem } = found;
+    const path = timesTenPath(problem);
+    let at2 = 0;
+    for (const move of card?.moves ?? []) at2 = timesTenStepOf(problem, at2, move);
+    const chart = placeValueTimesTenFacts(placeValueTimesTenDemoState(problem, at2));
+    const does = placeValueTimesTenStepSentences(problem, cardLanguage);
     return { facts: {
-      numbers: lessonNumbers,
-      question: problem.question,
-      amount: timesTenDecimal(problem.amount),
-      unit_asked: timesTenDecimal(problem.target),
+      question: said(established),
       answer: problem.question === "times" ? { renamed: problem.renamed, times: problem.result } : { count: problem.result },
       counted_in_path: path.map(timesTenDecimal),
-      counted_in_now: timesTenDecimal(path[k]),
-      demonstration_to: { counted_in: timesTenDecimal(path.at(-1)) },
+      counted_in_now: timesTenDecimal(path[at2]),
       chart_now: chart.columns.map((column) => ({ column: name(column.place), disks: column.disks, rows_of_ten: column.rows, squares: column.squares })),
-      ...k < path.length - 1 ? { next: path.slice(k + 1).map((value2, i) => ({ value: timesTenDecimal(value2), does: does[k + i] })) } : { reached_target: true },
-      after_class_practice: [timesTenDecimal(practice.amount), timesTenDecimal(practice.target)]
+      // The card moves only by a target on it (times_ten_moves), never by a lesson number: it has none.
+      ...at2 < path.length - 1 ? { next: path.slice(at2 + 1).map((value2, i) => ({ target: i === 0 ? "next_unit" : "unit_asked", counted_in: timesTenDecimal(value2), does: does[at2 + i] })) } : { reached_target: true },
+      ...card?.practice ? { after_class_practice: card.practice } : {}
     } };
   },
   // The compare card in its own terms (OLL 0029), once it is drawn: the pair as written (0.70 keeps its zero), its
@@ -28653,6 +28671,10 @@ function lowerModelOutline(value2, requestPartCount = 0) {
   candidate.close = close;
   return candidate;
 }
+var CARD_COLLECTIONS = LESSON_PLAN_CAPABILITY_NAMES.flatMap((capability2) => {
+  const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability2];
+  return entry.card_moves || entry.card_practice ? [{ capability: capability2, moves: entry.card_moves, practice: entry.card_practice }] : [];
+});
 var modelActionCollections = {
   visual_creates: { action: "create", kind: "visual" },
   math_creates: { action: "create", kind: "math" },
@@ -29019,6 +29041,12 @@ function sanitizeNonessentialVisuals(outlineValue, draftValues) {
     }
     return next;
   };
+  const normalizeCardSlot = (card) => {
+    const key = `${card.section}:${card.item}`;
+    if (removedReusable.has(key)) return void 0;
+    const item = reusableItemMap.get(key);
+    return item === void 0 ? void 0 : { section: card.section, item };
+  };
   for (const [sectionOffset, section] of drafts.entries()) {
     const sectionNumber = sectionOffset + 1;
     for (const moment of section.moments) {
@@ -29026,7 +29054,11 @@ function sanitizeNonessentialVisuals(outlineValue, draftValues) {
       for (const action of moment.actions) {
         if (droppedActions.has(action)) continue;
         const next = structuredClone(action);
-        if (next.action === "create") {
+        if (next.action === "card_move") {
+          const card = normalizeCardSlot(next.card);
+          if (!card) continue;
+          next.card = card;
+        } else if (next.action === "create") {
           const reference = normalizeReference(next.placement?.reference, sectionNumber);
           if (next.placement && next.placement.reference && !reference) {
             next.placement = { relation: "new_region" };
@@ -29067,6 +29099,12 @@ function sanitizeNonessentialVisuals(outlineValue, draftValues) {
     if (section.student_activities) {
       section.student_activities = section.student_activities.flatMap((activity) => {
         if (activity.kind === "number_target") return [activity];
+        if (activity.kind === "card_practice") {
+          const card = normalizeCardSlot(activity.card);
+          if (card) return [{ ...activity, card }];
+          adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_practice" });
+          return [];
+        }
         const reference = normalizeReference(activity.reference, sectionNumber);
         if (reference) return [{ ...activity, reference }];
         if (activity.kind === "reflection" || activity.kind === "numeric_answer") {
@@ -29341,10 +29379,10 @@ function lowerModelActivityNumbers(activity, kind, path, outline, expectedSectio
       reachableValue = alternative;
       const formattedValue = Number(reachableValue.toPrecision(12));
       const label = definition.label?.trim() || lessonText(language, "\u6570\u503C");
-      const unit4 = definition.unit?.trim();
-      lowered.prompt = lessonText(language, "\u8BF7\u628A{{v0}}\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formattedValue, v2: unit4 ? ` ${unit4}` : "" });
+      const unit5 = definition.unit?.trim();
+      lowered.prompt = lessonText(language, "\u8BF7\u628A{{v0}}\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formattedValue, v2: unit5 ? ` ${unit5}` : "" });
       lowered.hints = [lessonText(language, "\u62D6\u52A8\u5DE6\u4E0B\u89D2\u7684\u6ED1\u6746\uFF0C\u89C2\u5BDF\u6570\u503C\u548C\u753B\u9762\u540C\u6B65\u53D8\u5316\u3002")];
-      lowered.success_message = lessonText(language, "\u5B8C\u6210\uFF0C{{v0}}\u5DF2\u7ECF\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formattedValue, v2: unit4 ? ` ${unit4}` : "" });
+      lowered.success_message = lessonText(language, "\u5B8C\u6210\uFF0C{{v0}}\u5DF2\u7ECF\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formattedValue, v2: unit5 ? ` ${unit5}` : "" });
     }
     const precision = 10 ** 12;
     lowered.value = Math.round(reachableValue * precision) / precision;
@@ -29500,14 +29538,14 @@ function reconcileBootstrapFirstSectionPositions(value2, outline) {
   return root2;
 }
 function lowerAnswerActivity(value2, card) {
-  const { prompt, answer, check, unit: unit4, simplest_fraction, hints } = value2;
-  const hasUnit = unit4 !== void 0 && !(typeof unit4 === "string" && !unit4.trim());
+  const { prompt, answer, check, unit: unit5, simplest_fraction, hints } = value2;
+  const hasUnit = unit5 !== void 0 && !(typeof unit5 === "string" && !unit5.trim());
   return {
     kind: "numeric_answer",
     prompt,
     answer,
     check,
-    ...hasUnit ? { unit: unit4 } : {},
+    ...hasUnit ? { unit: unit5 } : {},
     ...simplest_fraction !== void 0 ? { simplest_fraction } : {},
     hints,
     reference: structuredClone(card)
@@ -29594,6 +29632,10 @@ function earlierSectionsRecord(outline, drafts, dropped, slots) {
     const slot = writtenSlot.get(`${section}:${action.reusable_item}`) ?? action.reusable_item;
     return (outline.course_visuals ?? []).findIndex((visual) => visual.create_section === section && visual.reusable_item === slot && visual.capability === capability2) + 1;
   };
+  const cardVisual = (card) => {
+    const slot = writtenSlot.get(`${card.section}:${card.item}`) ?? card.item;
+    return (outline.course_visuals ?? []).findIndex((visual) => visual.create_section === card.section && visual.reusable_item === slot) + 1;
+  };
   let shown = (number) => number;
   const values = (numbers, state) => (numbers ?? []).map((number) => ({ number: shown(number), value: state.get(number) }));
   const sections = drafts.map(() => ({ taught: [] }));
@@ -29620,12 +29662,14 @@ function earlierSectionsRecord(outline, drafts, dropped, slots) {
       });
     }
     const moved = [...after].filter(([number, value2]) => drawn.get(number) !== value2).map(([number, to]) => ({ number: shown(number), to }));
+    const cardMoves = moment.actions.flatMap((action) => action.action === "card_move" ? [{ course_visual: cardVisual(action.card), target: action.to }] : []);
     sections[draftAt].taught.push({
       ...moment.narration ? { narration: moment.narration } : {},
       ...wrote.length ? { wrote } : {},
       ...drew.length ? { drew } : {},
       ...moment.restart_numbers?.length ? { restarted: moment.restart_numbers.map((number) => shown(number)) } : {},
-      ...moved.length ? { moved } : {}
+      ...moved.length ? { moved } : {},
+      ...cardMoves.length ? { card_moves: cardMoves } : {}
     });
   });
   shown = walk.shown;
@@ -29665,7 +29709,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     "number_activities",
     "scene3d_activities",
     "reflection_activities",
-    "answer_activities"
+    "answer_activities",
+    ...CARD_COLLECTIONS.flatMap(({ practice }) => practice ? [practice.collection] : [])
   ]);
   for (const key of Object.keys(candidate)) {
     if (!allowedRoot.has(key)) throw new LessonPlanError("LESSON_PLAN_UNKNOWN_FIELD", `$lessonPlanModelSection.${key}`, "unknown field");
@@ -29805,7 +29850,19 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     }
   }
   const createdCourseVisuals = /* @__PURE__ */ new Set();
-  const momentKeys = /* @__PURE__ */ new Set(["narration", "delivery", "restart_numbers", ...Object.keys(modelActionCollections)]);
+  const momentKeys = /* @__PURE__ */ new Set([
+    "narration",
+    "delivery",
+    "restart_numbers",
+    ...Object.keys(modelActionCollections),
+    ...CARD_COLLECTIONS.flatMap(({ moves }) => moves ? [moves.collection] : [])
+  ]);
+  const cardSlot = (position, capability2) => {
+    const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : void 0;
+    if (!declaration || declaration.capability !== capability2 || declaration.create_section > expectedSection) return void 0;
+    return { section: declaration.create_section, item: declaration.reusable_item };
+  };
+  const cardRemovals = [];
   const moments = candidate.moments.map((momentValue, momentIndex) => {
     const path = `$lessonPlanModelSection.moments[${momentIndex}]`;
     if (!momentValue || typeof momentValue !== "object" || Array.isArray(momentValue)) {
@@ -29931,6 +29988,27 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         }
       });
     }
+    for (const { capability: capability2, moves } of CARD_COLLECTIONS) {
+      if (!moves) continue;
+      const collection = moment[moves.collection] ?? [];
+      if (!Array.isArray(collection)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `${path}.${moves.collection}`, "expected an array");
+      collection.forEach((entry, entryIndex) => {
+        const entryPath = `${path}.${moves.collection}[${entryIndex}]`;
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", entryPath, "expected an object");
+        const move = entry;
+        const card = cardSlot(move.course_visual, capability2);
+        if (!card) {
+          cardRemovals.push({ kind: "plot_view_adjusted", reason: "card_move_left_out", detail: `${entryPath}: course visual ${String(move.course_visual)} is no ${capability2} card planned up to this section; left out` });
+          return;
+        }
+        ordered.push({ order: ordered.length + 1, action: {
+          action: "card_move",
+          card,
+          to: move[moves.target],
+          ...move.timing !== void 0 ? { timing: move.timing } : {}
+        } });
+      });
+    }
     ordered.sort((left, right) => left.order - right.order);
     if (ordered.length > 48) {
       throw new LessonPlanError("LESSON_PLAN_ACTIONS", `${path}.actions`, "expected at most 48 ordered actions");
@@ -29977,6 +30055,24 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   };
   collectActivities(candidate.number_activities ?? [], "number_target", "$lessonPlanModelSection.number_activities");
   collectActivities(candidate.scene3d_activities ?? [], "scene3d_view", "$lessonPlanModelSection.scene3d_activities");
+  for (const { capability: capability2, practice } of CARD_COLLECTIONS) {
+    if (!practice || candidate[practice.collection] === void 0) continue;
+    const values = candidate[practice.collection];
+    if (!Array.isArray(values)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `$lessonPlanModelSection.${practice.collection}`, "expected an array");
+    values.forEach((value3, index) => {
+      const itemPath = `$lessonPlanModelSection.${practice.collection}[${index}]`;
+      if (!value3 || typeof value3 !== "object" || Array.isArray(value3)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
+      const { course_visual: position, ...rest } = value3;
+      const card = cardSlot(position, capability2);
+      if (!card) {
+        cardRemovals.push({ kind: "number_interaction_removed", reason: "card_practice_not_on_card", detail: `${itemPath}: course visual ${String(position)} is no ${capability2} card planned up to this section; the task is left out` });
+        return;
+      }
+      const lowered = { ...rest };
+      delete lowered.hint_after_attempts;
+      activities.push({ order: activities.length + 1, activity: { kind: "card_practice", card, ...lowered, hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS } });
+    });
+  }
   let earlierCard;
   for (let section = expectedSection - 1; section >= 1 && !earlierCard; section -= 1) {
     const items = outline.sections[section - 1]?.reusable_items ?? [];
@@ -30247,7 +30343,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     moments,
     student_activities: activities.map((item) => item.activity)
   };
-  if (removed.length) LOWERING_REMOVALS.set(draft, removed);
+  if (removed.length || cardRemovals.length) LOWERING_REMOVALS.set(draft, [...removed, ...cardRemovals]);
   return draft;
 }
 var LOWERING_REMOVALS = /* @__PURE__ */ new WeakMap();
@@ -30620,7 +30716,8 @@ function plannedSecondCardOverflow(outline, declared) {
   const limit = owner ? LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[owner.capability] ?? 0 : 0;
   const planned = owner && owner.create_section > 1 && (outline.numbers?.length ?? 0) >= limit ? RECIPE_HOOKS[owner.capability].planned_variables(outline.numbers.slice(0, limit).map((number) => number.initial)) ?? 0 : 0;
   let total = declared + planned;
-  return secondCardVisuals(outline).flatMap((second) => {
+  const ownQuestion = visuals.filter((visual, index) => LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].second_card === true && visuals.slice(0, index).some((each) => each.capability === visual.capability));
+  return [...secondCardVisuals(outline), ...ownQuestion].flatMap((second) => {
     total += 1;
     return total > 16 ? [{
       capability: second.capability,
@@ -30692,8 +30789,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   let programNumberCard;
   const draftAdjustments = /* @__PURE__ */ new WeakMap();
   const specializeDraft = (draft, outline2, accepted) => {
-    const adjustments = (LOWERING_REMOVALS.get(draft) ?? []).map((removed) => ({
-      kind: "answer_activity_removed",
+    const adjustments = (LOWERING_REMOVALS.get(draft) ?? []).map(({ kind, ...removed }) => ({
+      kind: kind ?? "answer_activity_removed",
       section: draft.section,
       ...removed
     }));
@@ -31190,18 +31287,46 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const outlineResult = await acceptOutline();
   if (outlineResult) return outlineResult;
   const currentNumbersBefore = (section) => numberStateAfter(outline, drafts.slice(0, section - 1)).current;
+  const cardFacts = (visual, section) => {
+    if (!LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_moves) return void 0;
+    const earlier = drafts.slice(0, section - 1);
+    const slotOf = (of) => `${of.create_section}:${of.reusable_item}`;
+    const named = (card, of) => `${card.section}:${card.item}` === slotOf(of);
+    const practiceOn = (of) => {
+      for (const draft of earlier) for (const activity of draft.student_activities ?? []) {
+        if (activity.kind === "card_practice" && named(activity.card, of)) return { amount: activity.amount, unit: activity.unit };
+      }
+      return void 0;
+    };
+    const createdAs = (of) => {
+      const created = drafts[of.create_section - 1]?.moments.flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.reusable_item === of.reusable_item && action.content.capability === of.capability);
+      return created?.action === "create" ? created.content : void 0;
+    };
+    const moves = earlier.flatMap((draft) => draft.moments).flatMap((moment) => moment.actions).flatMap((action) => action.action === "card_move" && named(action.card, visual) ? [action.to] : []);
+    const firstVisual = (outline.course_visuals ?? []).find((each) => each.capability === visual.capability);
+    const firstCreated = firstVisual && firstVisual !== visual && firstVisual.create_section < section ? createdAs(firstVisual) : void 0;
+    const practice = practiceOn(visual);
+    const firstPractice = firstVisual && firstCreated ? practiceOn(firstVisual) : void 0;
+    return {
+      moves,
+      ...practice ? { practice } : {},
+      ...firstCreated ? { first: { established: firstCreated, ...firstPractice ? { practice: firstPractice } : {} } } : {}
+    };
+  };
   const visualsForSection = (section, state) => (outline.course_visuals ?? []).flatMap((visual, index) => {
     if (!visual.use_sections.includes(section)) return [];
     const source = visual.create_section < section ? drafts[visual.create_section - 1]?.moments.flatMap((m) => m.actions).find((a) => a.action === "create" && a.kind === "visual" && a.reusable_item === visual.reusable_item && a.content.capability === visual.capability) : void 0;
     const established = source?.action === "create" && source.kind === "visual" ? source.content : void 0;
     const mode = visual.create_section === section ? "create" : "reuse";
+    const card = cardFacts(visual, section);
     const { lead = {}, facts = {} } = SECTION_FACTS[visual.capability]?.({
       section,
       mode,
       established,
       numbers: outline.numbers,
       state,
-      language: input.language
+      language: input.language,
+      ...card ? { card } : {}
     }) ?? {};
     return [{
       ...lead,
@@ -31360,6 +31485,24 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       } catch (error) {
         if (section === 1 && isOutlineOwnedFault(error)) throw error;
         if (await dropTasksOllRefused(error, candidate, section)) continue;
+        if (error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability) {
+          if (section === 1) throw error;
+          const withdrawn2 = await withdrawLaterSectionVisual(
+            section,
+            error.capability,
+            "card_cannot_show_question",
+            error.message,
+            async () => {
+              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+            }
+          );
+          if (withdrawn2) {
+            sectionErrors.delete(section);
+            sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
+            candidate = void 0;
+            continue;
+          }
+        }
         if (error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
           if (section === 1 && outlineRestarts < 2) throw error;
         }
@@ -31511,22 +31654,40 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       await acceptSection(1, bootstrappedFirstSection);
       return void 0;
     } catch (error) {
+      const cardLimit = error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability !== void 0;
+      if (cardLimit && outline && !withdrawnFrom(1, error.capability)) {
+        const withdrawn = withdrawSectionVisual(outline, 1, error.capability, fixedRequestParts.length, true);
+        if (withdrawn) {
+          await withdrawBeforePublishing(
+            1,
+            error.capability,
+            withdrawn,
+            "card_cannot_show_question",
+            error.message,
+            async () => {
+              await options.on_rejected_part?.({ label: "lesson-plan-section", section: 1, attempt: sectionAttempts.get(1) ?? 1, error: rejectionDetails(error) });
+            }
+          );
+          sectionAttempts.set(1, Math.max(0, (sectionAttempts.get(1) ?? 1) - 1));
+          return acceptFirstSection();
+        }
+      }
       const numbersMissing = isOutlineNumbersFault(error);
       const sharesTapCard = error instanceof LessonPlanError && error.withdrawAtOnce === true;
       const dropCard = sharesTapCard && (sharedRestarts > 0 || excludedCapabilities.has(error.capability));
       const capability2 = dropCard ? error.tapCard : error instanceof LessonPlanError ? error.capability : void 0;
       const rewriteNumbers = numbersMissing && error.code === OUTLINE_NUMBERS_REFUSED && capability2 !== void 0 && RECIPE_HOOKS[capability2]?.outline_rewrite === true && !rewrittenNumbers.has(capability2) && outlineRestarts < 2;
       if (rewriteNumbers) rewrittenNumbers.add(capability2);
-      const spentOnPicture = !rewriteNumbers && capability2 !== void 0 && !excludedCapabilities.has(capability2) && (numbersMissing || sharesTapCard || (sectionAttempts.get(1) ?? 0) >= maxAttempts);
+      const spentOnPicture = !rewriteNumbers && capability2 !== void 0 && !excludedCapabilities.has(capability2) && (numbersMissing || sharesTapCard || cardLimit || (sectionAttempts.get(1) ?? 0) >= maxAttempts);
       const picture = capability2 ?? faultingPicture(error, 1);
-      if (outlineRestarts >= 2 && picture !== void 0 && !withdrawnFrom(1, picture) && outline && (isOutlineOwnedFault(error) || numbersMissing || sharesTapCard || (sectionAttempts.get(1) ?? 0) >= maxAttempts)) {
+      if (outlineRestarts >= 2 && picture !== void 0 && !withdrawnFrom(1, picture) && outline && (isOutlineOwnedFault(error) || numbersMissing || sharesTapCard || cardLimit || (sectionAttempts.get(1) ?? 0) >= maxAttempts)) {
         const withdrawn = withdrawSectionVisual(outline, 1, picture, fixedRequestParts.length, true);
         if (!withdrawn) throw error;
         await withdrawBeforePublishing(
           1,
           picture,
           withdrawn,
-          numbersMissing ? outlineNumbersReason(error) : sharesTapCard ? "shares_tap_card_numbers" : isOutlineOwnedFault(error) ? "outline_visual_fault" : "visual_limits_after_retries",
+          numbersMissing ? outlineNumbersReason(error) : sharesTapCard ? "shares_tap_card_numbers" : isOutlineOwnedFault(error) ? "outline_visual_fault" : cardLimit ? "card_cannot_show_question" : "visual_limits_after_retries",
           error instanceof Error ? error.message : String(error),
           async () => {
             await options.on_rejected_part?.({ label: "lesson-plan-section", section: 1, attempt: sectionAttempts.get(1) ?? 1, error: rejectionDetails(error) });
@@ -31543,7 +31704,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           kind: "visual_removed",
           section: 1,
           capability: capability2,
-          reason: numbersMissing ? outlineNumbersReason(error) : sharesTapCard ? "shares_tap_card_numbers" : "visual_limits_after_retries",
+          reason: numbersMissing ? outlineNumbersReason(error) : sharesTapCard ? "shares_tap_card_numbers" : cardLimit ? "card_cannot_show_question" : "visual_limits_after_retries",
           detail: error instanceof Error ? error.message : String(error)
         });
       }
@@ -31730,6 +31891,7 @@ export {
   LESSON_PLAN_CAPABILITY_NUMBER_INPUTS,
   LESSON_PLAN_CAPABILITY_NUMBER_LIMITS,
   LESSON_PLAN_CAPABILITY_REGISTRY,
+  LESSON_PLAN_CARD_LIMIT,
   LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES,
   LESSON_PLAN_VERSION,
   LESSON_PLAN_VISUAL_FEATURES,
@@ -31791,6 +31953,7 @@ export {
   recipeMinLessonNumbers,
   recipeNumberRole,
   recipeProgramNumbers,
+  recipeTakesSecondCard,
   resolveLessonPlan,
   roundingPlaces,
   roundingTolerance,

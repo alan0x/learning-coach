@@ -5,7 +5,7 @@ import { REARRANGEMENT_MODEL_GUIDANCE } from "../rearrangement.js";
 import { MATH_PLUGIN_MANIFEST, MATH_SUBJECT_DESCRIPTION, MAKE_TEN_MAX_MOVED, MAKE_TEN_PLACES, PLACE_VALUE_TRADE_MAX_COLUMNS, makeTenFreshCount } from "octos-lesson-language/plugin-math";
 import type { CoachSubjectPlugin } from "./types.js";
 import { PLOT_MARKS } from "./plot-mark-names.js";
-import { timesTenStartOf } from "./place-value-times-ten-moves.js";
+import { TIMES_TEN_PLACES, TIMES_TEN_TARGETS } from "./place-value-times-ten-moves.js";
 import { SECOND_CARDS } from "./second-card.js";
 import { COMPARE_MOST } from "./place-value-compare-moves.js";
 
@@ -313,30 +313,30 @@ export const MATH_RECIPES = {
   // program makes the learner's task on the practice and the card's answer row after it.
   place_value_times_ten: {
     parts: ["whole"],
-    // Named by role, as the guidance names them (35P-04 run 2: PF-11 wrote the unit asked where the start unit goes,
-    // PF-01 the unit asked as the start unit; "target" and "counted in" both read as where the count ends).
-    number_inputs: ["amount", "unit_asked", "practice_amount", "practice_unit_asked", "start_unit"],
-    // The amount and the unit asked are the problem, which the card only reads: another picture may show them on a copy.
-    number_roles: ["problem", "problem", "practice", "practice", "demonstration"],
-    // Left out since #188; refused like the other cards' since pilot 1 (2026-11-27), behind this flag ("left_out" goes back).
-    wrong_number_moves: "refused",
-    // A second card of the kind on the section's own example (second-card.ts): the label of the number it moves.
-    second_card_label: SECOND_CARDS.place_value_times_ten.label,
-    second_card_starts: SECOND_CARDS.place_value_times_ten.starts,
+    // The card takes no lesson numbers (owner, 2026-11-28: the component defines its data; the program never infers the
+    // question from where a number stands). The model states the question in its parameters (`times_ten_question`),
+    // moves the card's own "counted in" by a target on the card (`times_ten_moves`) and, when it wants one, writes the
+    // after-class practice on the card (`times_ten_practice`). Nothing on the card is a lesson number, so no animation
+    // can move what stays as written.
+    number_inputs: [],
+    number_input_policies: [],
+    numbers_in_parameters: true,
+    // The outline may plan a second card of the kind in a later section, on its own question (design note "second
+    // example and copies"): it states its own question as the first does.
+    second_card: true,
+    // Its demonstration: a target on the card's own counted in, by course visual (a moment's `times_ten_moves`), never
+    // a lesson number. Its practice: the amount and unit of another question of the card's own kind (a section's
+    // `times_ten_practice`), on the lesson's first card. Each is offered only with the recipe.
+    card_moves: { collection: "times_ten_moves", target: "counted_in", targets: TIMES_TEN_TARGETS },
+    card_practice: { collection: "times_ten_practice", properties: {
+      amount: { type: "integer", minimum: 1 },
+      unit: { enum: TIMES_TEN_PLACES },
+    } },
     card_name: "times-ten card",
-    number_names: ["amount", "unit asked", "practice amount", "practice unit asked", "start unit"],
-    number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }],
-    // Counted in starts at the unit the question names: for a count that breaks and for a times pair it is the
-    // amount's own place, so the program supplies it from the amount when the outline declares only the four numbers
-    // before it (and reads over a fifth the outline writes); a put-together question declares its own (40 hundredths:
-    // 0.01), which is kept.
-    program_number_inputs: [{ initial: ([amount, target]: readonly number[]) => timesTenStartOf(amount ?? 0, target ?? 0), min: 0, max: 1_000_000, label: "现在用什么单位在数" }],
-    // The card starts on no fewer: an outline that declares fewer loses it at once (a section cannot add one).
-    min_lesson_numbers: 5,
-    parameter_names: ["example_amount", "example_unit_asked"],
-    model_parameter_names: ["example_amount", "example_unit_asked"],
-    required_model_schema_parameters: [],
-    semantic_parameters: ["example_amount", "example_unit_asked"],
+    parameter_names: ["times_ten_question"],
+    model_parameter_names: ["times_ten_question"],
+    required_model_schema_parameters: ["times_ten_question"],
+    semantic_parameters: ["times_ten_question"],
     output_kinds: ["place_value_times_ten"],
     // Up to five lesson variables (the amount, the target, counted in, one or two row sets): when a lesson holds too
     // many, the card is the picture that goes.
@@ -345,7 +345,7 @@ export const MATH_RECIPES = {
     // text says how it is used.
     student_controls: [],
     required_features: ["count_in_another_unit"],
-    model_guidance: "换一个单位来数（数位表：往右一位一个拆成十个，往左一位十个合成一个）：数单位（3个十分之一=?个千分之一；6个千=?个百；一千里有几个十）或倍数（700是70的几倍；0.3是3的十分之一）。这些题用这张卡，不用 trade_ten_for_one（它只把十个合成一个）。数只有一位不是零（5550里的两个5写500和50），单位最多隔两位，倍数是相邻两位。不用于一个数字表示多少、比较、加减、乘除以10或100、除以小数。outline 的 numbers 依次是五个角色，每个数的 label 用课的语言写它的角色（如 unit asked、问的单位）：amount 要数的数（写值，3个十分之一写0.3）；unit_asked 问的单位（问“是几个百分之一”写0.01；倍数写小的数70）；practice_amount、practice_unit_asked 练习的两个数（同一种问法，隔同样几位、同一方向，不是题目的）；start_unit 要数的数现在用什么单位在数（题目说它时用的单位）。拆开的题（往小的单位数）和倍数不写 start_unit，程序补成要数的数自己那一位：7个十分之一=?个百分之一 写0.7、0.01、练习两个数；一千里有几个十 写1000、10、练习两个数。合起来的题（往大的单位数）要写：70个百分之一=?个十分之一 写0.7、0.1、练习两个数、0.01。start_unit 和 unit_asked 是两个不同的单位。演示只动画 start_unit（第五个数）：从它一步一步动画到 unit_asked 的值（0.1、0.01、0.001；倍数到70），只往前走，一直到问的单位；别的数不动画。要在后面的节再讲另一个例子，outline 在那一节再规划一张这种卡片（一课最多两张）；那一节在这张卡片的 parameters 里写例子的两个数 example_amount、example_unit_asked（同一种问法，不是题目的，也不是练习的），程序给它演示用的数；第二张卡片只演示，另一个例子画在第二张卡片上，不用练习的数，练习仍在第一张上。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。练习：对第五个数写数值目标题，目标由程序定，这个数和它的值不在话里说；题目只请孩子课后在卡片上做练习的数（如“课后在表上数一数 5 个一是几个百分之一”），程序再出答案那一行；题目和提示不写练习的答案。不说怎么点卡片",
+    model_guidance: "换一个单位来数（数位表：往右一位一个拆成十个，往左一位十个合成一个）：数单位（3个十分之一=?个千分之一；6个千=?个百；一千里有几个十；30个十=?个百）或倍数（700是70的几倍；0.3是3的十分之一）。这些题用这张卡，不用 trade_ten_for_one（它只把十个合成一个）。不用于一个数字表示多少、比较、加减、乘除以10或100、除以小数。这张卡片不用 outline 的 numbers：大纲不为它写数，它也没有可以动画的数。卡片的 parameters 里写 times_ten_question，四项都写：kind、amount、unit、asked_unit，单位写位的名字（millions、hundred_thousands、ten_thousands、thousands、hundreds、tens、ones、tenths、hundredths、thousandths）。数单位 kind 写 count：amount 个 unit 是几个 asked_unit，照题目说的写（3个十分之一=?个千分之一：3、tenths、thousandths；30个十=?个百：30、tens、hundreds；500个千分之一=?个十分之一：500、thousandths、tenths；一千里有几个十：1、thousands、tens）。倍数 kind 写 times：amount 个 unit 是 amount 个 asked_unit 的几倍，倍数题比的是相邻的两位（700是70的几倍：7、hundreds、tens；0.3是3的十分之一：3、ones、tenths）。卡片画得出的题：要数的量是一位上一个数字，两个单位最多隔两位，拆开时最多拆 9 个，合起来时合成 1 到 9 个。演示只动卡片自己的“现在用什么单位在数”：在 moment 的 times_ten_moves 写这张卡片（course_visual）和目标 counted_in——next_unit 到下一个单位，unit_asked 一直到问的单位，start_unit 从头再演示一遍；程序一行一行演，讲到哪一步就在那个 moment 写。要在后面的节再讲另一个例子，outline 在那一节再规划一张这种卡片（一课最多两张）；那一节在第二张卡片的 times_ten_question 写另一个例子（不是题目的，也不是练习的），第二张卡片只演示；另一个例子画在第二张卡片上，不用练习的数，练习仍在第一张上。课后练习可以不写；要写就在 times_ten_practice 写第一张卡片（course_visual）、练习的 amount 和 unit（问法、方向、隔几位都和卡片一样，问的单位由程序算：卡片是 3个十分之一=?个千分之一，练习写 5、ones 就是 5个一=?个百分之一），以及题目和提示。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。题目只请孩子课后在卡片上做练习的量（如“课后在表上数一数 5 个一是几个百分之一”），程序再出答案那一行；题目和提示不写练习的答案。不说怎么点卡片",
   },
   // OLL decision 0029 (a trial): comparing two numbers by place, from the largest place down: two rows of one chart,
   // lined up by place; the learner judges each place from the left ("Same" or "Different", the card's own buttons),
@@ -574,7 +574,13 @@ const MATH_SCHEMA_PROPERTIES = {
   // A second card's example (second-card.ts): the section writes it, as numbers.
   place_value_trade: { operation: { enum: ["add", "subtract"] }, example_first_number: { type: "number" }, example_second_number: { type: "number" } },
   make_ten: { example_first_addend: { type: "integer" }, example_second_addend: { type: "integer" } },
-  place_value_times_ten: { example_amount: { type: "number" }, example_unit_asked: { type: "number" } },
+  // The times-ten card's question, stated once (owner, 2026-11-28): every field required, units by place name.
+  place_value_times_ten: { times_ten_question: { type: "object", properties: {
+    kind: { enum: ["count", "times"] },
+    amount: { type: "integer", minimum: 1 },
+    unit: { enum: [...TIMES_TEN_PLACES] },
+    asked_unit: { enum: [...TIMES_TEN_PLACES] },
+  }, required: ["kind", "amount", "unit", "asked_unit"] } },
   solid_3d: {
     // The compiler checks the fields (each solid's shape and sizes), so the schema carries no strictness keywords.
     solids: { type: "array", minItems: 1, maxItems: 2, items: { type: "object", properties: {

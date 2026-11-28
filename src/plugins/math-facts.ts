@@ -12,10 +12,9 @@ import {
 import { TRADE_NUMBER, placeValueTradeColumnsOf, placeValueTradeStartFault, placeValueTradeThousandths, tradeDecimal } from "./place-value-trade-moves.js";
 import { MAKE_TEN_PLACES, makeTenFrame, makeTenFreshCount, makeTenProblemOf, makeTenStepSentences, makeTenToTen } from "octos-lesson-language/plugin-math";
 import { MAKE_TEN_NUMBER, makeTenNext, makeTenStartFault, makeTenStartValues } from "./make-ten-moves.js";
-import {
-  placeValueTimesTenDemoState, placeValueTimesTenFacts, placeValueTimesTenPath, placeValueTimesTenPosition, placeValueTimesTenStepSentences,
-} from "octos-lesson-language/plugin-math";
-import { TIMES_TEN_NUMBER, timesTenDecimal, timesTenStartProblem } from "./place-value-times-ten-moves.js";
+import { placeValueTimesTenDemoState, placeValueTimesTenFacts, placeValueTimesTenStepSentences } from "octos-lesson-language/plugin-math";
+import { timesTenDecimal, timesTenPath, timesTenProblemOf, timesTenStepOf, type TimesTenTarget } from "./place-value-times-ten-moves.js";
+import type { LessonPlanVisualContent } from "../lesson-plan.js";
 import { placeValueCompareColumn, placeValueCompareDemoEnd, placeValueCompareDemoState, placeValueCompareStepSentences } from "octos-lesson-language/plugin-math";
 import { COMPARE_NUMBER, compareNumeral, compareStartProblem } from "./place-value-compare-moves.js";
 
@@ -156,36 +155,42 @@ export const MATH_SECTION_FACTS: Record<string, SectionFactsHook> = {
   // value of counted in with what it does in the card's own sentences, where the demonstration goes (counted in to
   // the unit asked: owner, 2026-11-27; information only, no check enforces it), and the practice. Everything as the
   // lesson writes it (0.01, never thousandths).
-  place_value_times_ten: ({ established, numbers, state, language }) => {
-    if (!numbers || !established?.numbers?.length) return {};
-    const lessonNumbers = established.numbers;
-    const found = timesTenStartProblem(lessonNumbers.map((number) => Number(numbers[number - 1]?.initial ?? 0)));
-    if ("fault" in found) return {};
-    const { problem, practice } = found;
+  place_value_times_ten: ({ established, card, language }) => {
     const cardLanguage = /^en(?:-|$)/iu.test(language ?? "") ? "en-US" : "zh-CN";
-    const path = placeValueTimesTenPath(problem);
-    // Counted in starts at the problem's start unit; a step the card refuses does not change it. It is read as the
-    // card reads its own field: its place along the path, whole steps only (a value between two is the earlier).
-    const now = Number(state.get(lessonNumbers[TIMES_TEN_NUMBER.countedIn]!) ?? timesTenDecimal(problem.start));
-    const position = Number.isFinite(now) ? Math.floor(placeValueTimesTenPosition(problem, Math.round(now * 1000)) + 1e-9) : 0;
-    const k = Math.min(path.length - 1, Math.max(0, position));
-    const chart = placeValueTimesTenFacts(placeValueTimesTenDemoState(problem, k));
-    const does = placeValueTimesTenStepSentences(problem, cardLanguage);
     const name = (place: number) => placeValueColumnName(place, cardLanguage);
+    // The question as stated, in the card's own terms (the model wrote it; the program says what it shows).
+    const said = (content: LessonPlanVisualContent | undefined) => {
+      const question = (content?.parameters as Record<string, unknown> | undefined)?.times_ten_question as Record<string, unknown> | undefined;
+      return question ? { kind: question.kind, amount: question.amount, unit: question.unit, asked_unit: question.asked_unit } : undefined;
+    };
+    // A later card of the kind, being written: the lesson's first card and its practice, so its own example is another.
+    if (!established) {
+      const first = card?.first;
+      return first ? { facts: {
+        lesson_first_card: said(first.established),
+        ...(first.practice ? { after_class_practice: first.practice } : {}),
+      } } : {};
+    }
+    const found = timesTenProblemOf((established.parameters as Record<string, unknown> | undefined)?.times_ten_question);
+    if ("fault" in found) return {};
+    const { problem } = found;
+    const path = timesTenPath(problem);
+    // Where the demonstration stands: each target an earlier section played on the card, in order (a replay starts it again).
+    let at = 0;
+    for (const move of card?.moves ?? []) at = timesTenStepOf(problem, at, move as TimesTenTarget);
+    const chart = placeValueTimesTenFacts(placeValueTimesTenDemoState(problem, at));
+    const does = placeValueTimesTenStepSentences(problem, cardLanguage);
     return { facts: {
-      numbers: lessonNumbers,
-      question: problem.question,
-      amount: timesTenDecimal(problem.amount),
-      unit_asked: timesTenDecimal(problem.target),
+      question: said(established),
       answer: problem.question === "times" ? { renamed: problem.renamed, times: problem.result } : { count: problem.result },
       counted_in_path: path.map(timesTenDecimal),
-      counted_in_now: timesTenDecimal(path[k]!),
-      demonstration_to: { counted_in: timesTenDecimal(path.at(-1)!) },
+      counted_in_now: timesTenDecimal(path[at]!),
       chart_now: chart.columns.map((column) => ({ column: name(column.place), disks: column.disks, rows_of_ten: column.rows, squares: column.squares })),
-      ...(k < path.length - 1
-        ? { next: path.slice(k + 1).map((value, i) => ({ value: timesTenDecimal(value), does: does[k + i]! })) }
+      // The card moves only by a target on it (times_ten_moves), never by a lesson number: it has none.
+      ...(at < path.length - 1
+        ? { next: path.slice(at + 1).map((value, i) => ({ target: i === 0 ? "next_unit" : "unit_asked", counted_in: timesTenDecimal(value), does: does[at + i]! })) }
         : { reached_target: true }),
-      after_class_practice: [timesTenDecimal(practice.amount), timesTenDecimal(practice.target)],
+      ...(card?.practice ? { after_class_practice: card.practice } : {}),
     } };
   },
   // The compare card in its own terms (OLL 0029), once it is drawn: the pair as written (0.70 keeps its zero), its

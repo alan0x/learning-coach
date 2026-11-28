@@ -14,6 +14,7 @@ import {
   LESSON_PLAN_VISUAL_FEATURES,
   LESSON_PLAN_VERSION,
   LessonPlanError,
+  LESSON_PLAN_CARD_LIMIT,
   validateTypedQuestion,
   assembleLessonPlan,
   matchLessonPlanCapability,
@@ -61,7 +62,7 @@ import {
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
 import { promptSlot } from "./plugins/index.js";
-import { SECTION_FACTS } from "./plugins/section-facts.js";
+import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
 
 export interface LessonPlanGenerationInput {
@@ -613,6 +614,18 @@ function lowerModelOutline(value: unknown, requestPartCount = 0): unknown {
   return candidate;
 }
 
+/**
+ * The card collections the offered recipes declare (`card_moves`, `card_practice`; the times-ten card, owner
+ * 2026-11-28): a moment's targets on a card and a section's practice on one, each naming the card by course visual.
+ */
+const CARD_COLLECTIONS = LESSON_PLAN_CAPABILITY_NAMES.flatMap((capability) => {
+  const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability] as {
+    card_moves?: { collection: string; target: string };
+    card_practice?: { collection: string; properties: Record<string, unknown> };
+  };
+  return entry.card_moves || entry.card_practice ? [{ capability, moves: entry.card_moves, practice: entry.card_practice }] : [];
+});
+
 const modelActionCollections = {
   visual_creates: { action: "create", kind: "visual" },
   math_creates: { action: "create", kind: "math" },
@@ -1114,6 +1127,14 @@ function sanitizeNonessentialVisuals(
     return next;
   };
 
+  // A card named by its slot (a card move, a card practice) follows the slot; a card taken out takes them with it.
+  const normalizeCardSlot = (card: { section: number; item: number }): { section: number; item: number } | undefined => {
+    const key = `${card.section}:${card.item}`;
+    if (removedReusable.has(key)) return undefined;
+    const item = reusableItemMap.get(key);
+    return item === undefined ? undefined : { section: card.section, item };
+  };
+
   for (const [sectionOffset, section] of drafts.entries()) {
     const sectionNumber = sectionOffset + 1;
     for (const moment of section.moments) {
@@ -1121,7 +1142,11 @@ function sanitizeNonessentialVisuals(
       for (const action of moment.actions) {
         if (droppedActions.has(action)) continue;
         const next = structuredClone(action) as LessonPlanAction;
-        if (next.action === "create") {
+        if (next.action === "card_move") {
+          const card = normalizeCardSlot(next.card);
+          if (!card) continue;
+          next.card = card;
+        } else if (next.action === "create") {
           const reference = normalizeReference(next.placement?.reference, sectionNumber);
           if (next.placement && next.placement.reference && !reference) {
             next.placement = { relation: "new_region" };
@@ -1162,6 +1187,12 @@ function sanitizeNonessentialVisuals(
     if (section.student_activities) {
       section.student_activities = section.student_activities.flatMap((activity) => {
         if (activity.kind === "number_target") return [activity];
+        if (activity.kind === "card_practice") {
+          const card = normalizeCardSlot(activity.card);
+          if (card) return [{ ...activity, card }];
+          adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_practice" });
+          return [];
+        }
         const reference = normalizeReference(activity.reference, sectionNumber);
         if (reference) return [{ ...activity, reference }];
         // A typed or thinking question whose card was removed asks beside the latest card still kept from
@@ -1900,6 +1931,11 @@ function earlierSectionsRecord(
     return (outline.course_visuals ?? []).findIndex((visual) => visual.create_section === section
       && visual.reusable_item === slot && visual.capability === capability) + 1;
   };
+  // A card named by its slot (a target on it): its course visual.
+  const cardVisual = (card: { section: number; item: number }) => {
+    const slot = writtenSlot.get(`${card.section}:${card.item}`) ?? card.item;
+    return (outline.course_visuals ?? []).findIndex((visual) => visual.create_section === card.section && visual.reusable_item === slot) + 1;
+  };
   // A picture's numbers as the model wrote them, each with the value the picture shows (a copy's for a picture that
   // holds one): walked numbers are the compiler's (`numberStateAfter`).
   let shown = (number: number) => number;
@@ -1929,12 +1965,15 @@ function earlierSectionsRecord(
       });
     }
     const moved = [...after].filter(([number, value]) => drawn.get(number) !== value).map(([number, to]) => ({ number: shown(number), to }));
+    // Targets played on a card (the times-ten card moves by them, never by a lesson number).
+    const cardMoves = moment.actions.flatMap((action) => (action.action === "card_move" ? [{ course_visual: cardVisual(action.card), target: action.to }] : []));
     sections[draftAt]!.taught.push({
       ...(moment.narration ? { narration: moment.narration } : {}),
       ...(wrote.length ? { wrote } : {}),
       ...(drew.length ? { drew } : {}),
       ...(moment.restart_numbers?.length ? { restarted: moment.restart_numbers.map((number) => shown(number)) } : {}),
       ...(moved.length ? { moved } : {}),
+      ...(cardMoves.length ? { card_moves: cardMoves } : {}),
     });
   });
   shown = walk.shown;
@@ -1983,6 +2022,7 @@ function lowerModelSectionDraft(
   const allowedRoot = new Set([
     "version", "section", "moments", "course_visual_creates", "reusable_board_creates",
     "number_activities", "scene3d_activities", "reflection_activities", "answer_activities",
+    ...CARD_COLLECTIONS.flatMap(({ practice }) => (practice ? [practice.collection] : [])),
   ]);
   for (const key of Object.keys(candidate)) {
     if (!allowedRoot.has(key)) throw new LessonPlanError("LESSON_PLAN_UNKNOWN_FIELD", `$lessonPlanModelSection.${key}`, "unknown field");
@@ -2139,7 +2179,18 @@ function lowerModelSectionDraft(
     }
   }
   const createdCourseVisuals = new Set<number>();
-  const momentKeys = new Set(["narration", "delivery", "restart_numbers", ...Object.keys(modelActionCollections)]);
+  const momentKeys = new Set(["narration", "delivery", "restart_numbers", ...Object.keys(modelActionCollections),
+    ...CARD_COLLECTIONS.flatMap(({ moves }) => (moves ? [moves.collection] : []))]);
+  // A card named by course visual: the slot its create fills (its section and item), when the outline plans a card of
+  // `capability` there up to this section; undefined otherwise (the bootstrap offers any of 16 positions).
+  const cardSlot = (position: unknown, capability: string): { section: number; item: number } | undefined => {
+    const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : undefined;
+    if (!declaration || declaration.capability !== capability || declaration.create_section > expectedSection) return undefined;
+    return { section: declaration.create_section, item: declaration.reusable_item };
+  };
+  // Card moves and practices the lowering cannot place (a position no card of the kind fills), reported with the
+  // draft's other adjustments: the move or the task alone is left out.
+  const cardRemovals: Array<{ kind: "plot_view_adjusted" | "number_interaction_removed"; reason: string; detail: string }> = [];
   const moments = candidate.moments.map((momentValue, momentIndex) => {
     const path = `$lessonPlanModelSection.moments[${momentIndex}]`;
     if (!momentValue || typeof momentValue !== "object" || Array.isArray(momentValue)) {
@@ -2281,6 +2332,26 @@ function lowerModelSectionDraft(
         },
       });
     }
+    // Targets on a card (`card_moves`): after the moment's own actions, in the order written.
+    for (const { capability, moves } of CARD_COLLECTIONS) {
+      if (!moves) continue;
+      const collection = moment[moves.collection] ?? [];
+      if (!Array.isArray(collection)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `${path}.${moves.collection}`, "expected an array");
+      collection.forEach((entry, entryIndex) => {
+        const entryPath = `${path}.${moves.collection}[${entryIndex}]`;
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", entryPath, "expected an object");
+        const move = entry as Record<string, unknown>;
+        const card = cardSlot(move.course_visual, capability);
+        if (!card) {
+          cardRemovals.push({ kind: "plot_view_adjusted", reason: "card_move_left_out", detail: `${entryPath}: course visual ${String(move.course_visual)} is no ${capability} card planned up to this section; left out` });
+          return;
+        }
+        ordered.push({ order: ordered.length + 1, action: {
+          action: "card_move", card, to: move[moves.target],
+          ...(move.timing !== undefined ? { timing: move.timing } : {}),
+        } });
+      });
+    }
     ordered.sort((left, right) => left.order - right.order);
     if (ordered.length > 48) {
       throw new LessonPlanError("LESSON_PLAN_ACTIONS", `${path}.actions`, "expected at most 48 ordered actions");
@@ -2333,6 +2404,25 @@ function lowerModelSectionDraft(
   };
   collectActivities(candidate.number_activities ?? [], "number_target", "$lessonPlanModelSection.number_activities");
   collectActivities(candidate.scene3d_activities ?? [], "scene3d_view", "$lessonPlanModelSection.scene3d_activities");
+  // The learner's practice on a card (`card_practice`): its card by course visual, its own fields, its words.
+  for (const { capability, practice } of CARD_COLLECTIONS) {
+    if (!practice || candidate[practice.collection] === undefined) continue;
+    const values = candidate[practice.collection];
+    if (!Array.isArray(values)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `$lessonPlanModelSection.${practice.collection}`, "expected an array");
+    values.forEach((value, index) => {
+      const itemPath = `$lessonPlanModelSection.${practice.collection}[${index}]`;
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
+      const { course_visual: position, ...rest } = value as Record<string, unknown>;
+      const card = cardSlot(position, capability);
+      if (!card) {
+        cardRemovals.push({ kind: "number_interaction_removed", reason: "card_practice_not_on_card", detail: `${itemPath}: course visual ${String(position)} is no ${capability} card planned up to this section; the task is left out` });
+        return;
+      }
+      const lowered = { ...rest };
+      delete lowered.hint_after_attempts;
+      activities.push({ order: activities.length + 1, activity: { kind: "card_practice", card, ...lowered, hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS } });
+    });
+  }
   // A thinking question sits by the last formula or note this section wrote
   // (the program chooses the card; the model writes only question and answer).
   // A typed question prefers that card too, otherwise the last card of any kind.
@@ -2652,12 +2742,12 @@ function lowerModelSectionDraft(
     moments: moments as LessonPlanSectionDraft["moments"],
     student_activities: activities.map((item) => item.activity) as LessonPlanSectionDraft["student_activities"],
   };
-  if (removed.length) LOWERING_REMOVALS.set(draft, removed);
+  if (removed.length || cardRemovals.length) LOWERING_REMOVALS.set(draft, [...removed, ...cardRemovals]);
   return draft;
 }
 
-/** Questions the lowering could not keep, by draft, reported with the draft's other adjustments. */
-const LOWERING_REMOVALS = new WeakMap<LessonPlanSectionDraft, Array<{ reason: string; detail: string }>>();
+/** Questions (and card moves or practices) the lowering could not keep, by draft, reported with the draft's other adjustments. */
+const LOWERING_REMOVALS = new WeakMap<LessonPlanSectionDraft, Array<{ reason: string; detail: string; kind?: "plot_view_adjusted" | "number_interaction_removed" }>>();
 
 function inputContext(input: LessonPlanGenerationInput): Record<string, unknown> {
   if (!input.turn_id.trim()) throw new Error("turn_id is required");
@@ -3233,7 +3323,10 @@ export function plannedSecondCardOverflow(outline: LessonPlanOutline, declared: 
   const planned = owner && owner.create_section > 1 && (outline.numbers?.length ?? 0) >= limit
     ? RECIPE_HOOKS[owner.capability as keyof typeof RECIPE_HOOKS]!.planned_variables!(outline.numbers!.slice(0, limit).map((number) => number.initial)) ?? 0 : 0;
   let total = declared + planned;
-  return secondCardVisuals(outline).flatMap((second) => {
+  // A second card that states its own question (`second_card`: the times-ten card) binds one variable too, counted in.
+  const ownQuestion = visuals.filter((visual, index) => (LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability] as { second_card?: boolean }).second_card === true
+    && visuals.slice(0, index).some((each) => each.capability === visual.capability));
+  return [...secondCardVisuals(outline), ...ownQuestion].flatMap((second) => {
     total += 1;
     return total > 16 ? [{ capability: second.capability, section: second.create_section,
       detail: `the lesson holds at most 16 numbers (OLL): section 1 uses ${declared}${planned ? ` and the ${owner!.capability} card planned for section ${owner!.create_section} up to ${planned}` : ""}; the second ${second.capability} card needs one more` }] : [];
@@ -3327,8 +3420,8 @@ export async function generateLessonPlanWithModel(
   type ProgramAdjustment = Parameters<NonNullable<GenerateLessonPlanOptions["on_program_adjustment"]>>[0];
   const draftAdjustments = new WeakMap<LessonPlanSectionDraft, ProgramAdjustment[]>();
   const specializeDraft = (draft: LessonPlanSectionDraft, outline: LessonPlanOutline, accepted: readonly LessonPlanSectionDraft[]) => {
-    const adjustments: ProgramAdjustment[] = (LOWERING_REMOVALS.get(draft) ?? []).map((removed) => ({
-      kind: "answer_activity_removed" as const, section: draft.section, ...removed,
+    const adjustments: ProgramAdjustment[] = (LOWERING_REMOVALS.get(draft) ?? []).map(({ kind, ...removed }) => ({
+      kind: kind ?? "answer_activity_removed" as const, section: draft.section, ...removed,
     }));
     for (const hooks of PLUGIN_HOOKS) hooks.specialize_draft?.(draft, {
       outline, accepted, request: input.learner_request,
@@ -3909,6 +4002,36 @@ export async function generateLessonPlanWithModel(
   // Teacher animation state only: optional student practice is not run while
   // subsequent sections play. Retries must never include the rejected draft.
   const currentNumbersBefore = (section: number): Map<number, number> => numberStateAfter(outline, drafts.slice(0, section - 1)).current;
+  // A card moved by targets on it (`card_moves`; the times-ten card): the targets earlier sections played on it, the
+  // practice written on it, and for a later card of the kind the lesson's first card with its practice.
+  const cardFacts = (visual: NonNullable<LessonPlanOutline["course_visuals"]>[number], section: number): SectionFactsInput["card"] | undefined => {
+    if (!(LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability] as { card_moves?: unknown }).card_moves) return undefined;
+    const earlier = drafts.slice(0, section - 1);
+    const slotOf = (of: typeof visual) => `${of.create_section}:${of.reusable_item}`;
+    const named = (card: { section: number; item: number }, of: typeof visual) => `${card.section}:${card.item}` === slotOf(of);
+    const practiceOn = (of: typeof visual) => {
+      for (const draft of earlier) for (const activity of draft.student_activities ?? []) {
+        if (activity.kind === "card_practice" && named(activity.card, of)) return { amount: activity.amount, unit: activity.unit };
+      }
+      return undefined;
+    };
+    const createdAs = (of: typeof visual) => {
+      const created = drafts[of.create_section - 1]?.moments.flatMap((moment) => moment.actions)
+        .find((action) => action.action === "create" && action.kind === "visual" && action.reusable_item === of.reusable_item && (action.content as LessonPlanVisualContent).capability === of.capability);
+      return created?.action === "create" ? created.content as LessonPlanVisualContent : undefined;
+    };
+    const moves = earlier.flatMap((draft) => draft.moments).flatMap((moment) => moment.actions)
+      .flatMap((action) => (action.action === "card_move" && named(action.card, visual) ? [action.to] : []));
+    const firstVisual = (outline.course_visuals ?? []).find((each) => each.capability === visual.capability);
+    const firstCreated = firstVisual && firstVisual !== visual && firstVisual.create_section < section ? createdAs(firstVisual) : undefined;
+    const practice = practiceOn(visual);
+    const firstPractice = firstVisual && firstCreated ? practiceOn(firstVisual) : undefined;
+    return {
+      moves,
+      ...(practice ? { practice } : {}),
+      ...(firstCreated ? { first: { established: firstCreated, ...(firstPractice ? { practice: firstPractice } : {}) } } : {}),
+    };
+  };
   const visualsForSection = (section: number, state: Map<number, number>) => (outline.course_visuals ?? []).flatMap((visual, index) => {
     if (!visual.use_sections.includes(section)) return [];
     // Two comparisons can share a capability while having different recipes,
@@ -3920,8 +4043,9 @@ export async function generateLessonPlanWithModel(
       : undefined;
     const established = source?.action === "create" && source.kind === "visual" ? source.content as LessonPlanVisualContent : undefined;
     const mode = visual.create_section === section ? "create" : "reuse";
+    const card = cardFacts(visual, section);
     const { lead = {}, facts = {} } = SECTION_FACTS[visual.capability]?.({
-      section, mode, established, numbers: outline.numbers, state, language: input.language,
+      section, mode, established, numbers: outline.numbers, state, language: input.language, ...(card ? { card } : {}),
     }) ?? {};
     return [{
       ...lead,
@@ -4095,6 +4219,20 @@ export async function generateLessonPlanWithModel(
         // A fault only the outline can fix is not retried as a section: the caller asks for a new outline.
         if (section === 1 && isOutlineOwnedFault(error)) throw error;
         if (await dropTasksOllRefused(error, candidate, section)) continue;
+        // A question a card cannot show as stated (`LESSON_PLAN_CARD_LIMIT`; the times-ten card, owner 2026-11-28): the
+        // card goes at once and the section is written without it, never asked to write the question again. Section 1's
+        // goes in place, in acceptFirstSection; a later section's here. The attempt that drew it is not a repair.
+        if (error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability) {
+          if (section === 1) throw error;
+          const withdrawn = await withdrawLaterSectionVisual(section, error.capability, "card_cannot_show_question", error.message,
+            async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) }); });
+          if (withdrawn) {
+            sectionErrors.delete(section);
+            sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
+            candidate = undefined;
+            continue;
+          }
+        }
         // A picture on a tap card's lesson numbers goes at once, with no repair: the card is the need's picture.
         // Section 1's by a new outline without it (acceptFirstSection), a later section's from the outline in place.
         if (error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
@@ -4279,6 +4417,19 @@ export async function generateLessonPlanWithModel(
       await acceptSection(1, bootstrappedFirstSection);
       return undefined;
     } catch (error) {
+      // A question a card cannot show as stated (`LESSON_PLAN_CARD_LIMIT`): the card goes from section 1 in place, the
+      // outline kept, and section 1 is written once more without it (the attempt that drew it is not a repair). Only
+      // when that outline would not be valid does the outline restart below take the card out instead.
+      const cardLimit = error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability !== undefined;
+      if (cardLimit && outline && !withdrawnFrom(1, (error as LessonPlanError).capability)) {
+        const withdrawn = withdrawSectionVisual(outline, 1, (error as LessonPlanError).capability!, fixedRequestParts.length, true);
+        if (withdrawn) {
+          await withdrawBeforePublishing(1, (error as LessonPlanError).capability!, withdrawn, "card_cannot_show_question", (error as Error).message,
+            async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section: 1, attempt: sectionAttempts.get(1) ?? 1, error: rejectionDetails(error) }); });
+          sectionAttempts.set(1, Math.max(0, (sectionAttempts.get(1) ?? 1) - 1));
+          return acceptFirstSection();
+        }
+      }
       const numbersMissing = isOutlineNumbersFault(error);
       const sharesTapCard = error instanceof LessonPlanError && error.withdrawAtOnce === true;
       // A picture on a tap card's numbers goes at once: a number line takes its whole family with it (they draw the
@@ -4293,12 +4444,12 @@ export async function generateLessonPlanWithModel(
         && RECIPE_HOOKS[capability as keyof typeof RECIPE_HOOKS]?.outline_rewrite === true && !rewrittenNumbers.has(capability) && outlineRestarts < 2;
       if (rewriteNumbers) rewrittenNumbers.add(capability!);
       const spentOnPicture = !rewriteNumbers && capability !== undefined && !excludedCapabilities.has(capability)
-        && (numbersMissing || sharesTapCard || (sectionAttempts.get(1) ?? 0) >= maxAttempts);
+        && (numbersMissing || sharesTapCard || cardLimit || (sectionAttempts.get(1) ?? 0) >= maxAttempts);
       // A fault the outline owns that names no recipe (a number line's tick limits) is about the picture at its path:
       // restarts still exclude the whole number-line family, as before; the rewrite takes out that picture.
       const picture = capability ?? faultingPicture(error, 1);
       if (outlineRestarts >= 2 && picture !== undefined && !withdrawnFrom(1, picture) && outline
-        && (isOutlineOwnedFault(error) || numbersMissing || sharesTapCard || (sectionAttempts.get(1) ?? 0) >= maxAttempts)) {
+        && (isOutlineOwnedFault(error) || numbersMissing || sharesTapCard || cardLimit || (sectionAttempts.get(1) ?? 0) >= maxAttempts)) {
         // Both restarts spent and section 1 still faults on a picture (35P-04 objective run, PF-09: the mat, then the
         // chart, then the times-ten card): section 1 is written once more without it, as a later section is, so a
         // lesson is never lost to a picture. A supporting picture goes with it, as in a later section.
@@ -4306,7 +4457,7 @@ export async function generateLessonPlanWithModel(
         if (!withdrawn) throw error;
         await withdrawBeforePublishing(1, picture, withdrawn,
           numbersMissing ? outlineNumbersReason(error as LessonPlanError) : sharesTapCard ? "shares_tap_card_numbers"
-            : isOutlineOwnedFault(error) ? "outline_visual_fault" : "visual_limits_after_retries",
+            : isOutlineOwnedFault(error) ? "outline_visual_fault" : cardLimit ? "card_cannot_show_question" : "visual_limits_after_retries",
           error instanceof Error ? error.message : String(error),
           async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section: 1, attempt: sectionAttempts.get(1) ?? 1, error: rejectionDetails(error) }); });
         // Exactly once more, outside the repair budget, whatever the fault (review of #189).
@@ -4319,7 +4470,7 @@ export async function generateLessonPlanWithModel(
       if (spentOnPicture) {
         await options.on_program_adjustment?.({
           kind: "visual_removed", section: 1, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES,
-          reason: numbersMissing ? outlineNumbersReason(error as LessonPlanError) : sharesTapCard ? "shares_tap_card_numbers" : "visual_limits_after_retries", detail: error instanceof Error ? error.message : String(error),
+          reason: numbersMissing ? outlineNumbersReason(error as LessonPlanError) : sharesTapCard ? "shares_tap_card_numbers" : cardLimit ? "card_cannot_show_question" : "visual_limits_after_retries", detail: error instanceof Error ? error.message : String(error),
         });
       }
       if (sharesTapCard) {

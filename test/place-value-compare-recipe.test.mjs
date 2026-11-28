@@ -424,7 +424,9 @@ test("pilot 2: no card's guidance gives the model a target value or a number to 
   for (const [name, guidance] of Object.entries(all)) {
     // PC-14, pilot 2: "after class ... by setting the comparison progress to 8" echoed "the practice target is 8".
     assert.equal(/数值写(?:8|10|列数)/u.test(guidance), false, `${name}: no practice target value`);
-    assert.ok(guidance.includes("目标由程序定，这个数和它的值不在话里说；题目只请孩子课后在卡片上做练习的数"), `${name}: the target is the program's; the words invite`);
+    // The times-ten card takes no lesson numbers (owner, 2026-11-28): its practice is an amount on the card, no target.
+    if (name === "place_value_times_ten") assert.ok(guidance.includes("题目只请孩子课后在卡片上做练习的量"), `${name}: the words invite`);
+    else assert.ok(guidance.includes("目标由程序定，这个数和它的值不在话里说；题目只请孩子课后在卡片上做练习的数"), `${name}: the target is the program's; the words invite`);
   }
   assert.ok(all.place_value_compare.includes("“课后在卡片上比一比 0.8 和 0.80”"));
   assert.ok(all.place_value_compare.includes("compared 和它的值只给程序用，话里不说"));

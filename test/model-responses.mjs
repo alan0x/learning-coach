@@ -31,6 +31,9 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
       moments: structuredClone(firstSection.moments),
       ...(firstSection.number_activities ? { number_activities: structuredClone(firstSection.number_activities) } : {}),
       ...(firstSection.scene3d_activities ? { scene3d_activities: structuredClone(firstSection.scene3d_activities) } : {}),
+      // A card's practice (`card_practice` collections, offered with their recipe).
+      ...Object.fromEntries(Object.values(LESSON_PLAN_CAPABILITY_REGISTRY).flatMap((entry) => (entry.card_practice && firstSection[entry.card_practice.collection]
+        ? [[entry.card_practice.collection, structuredClone(firstSection[entry.card_practice.collection])]] : []))),
     };
     for (const [key, source] of Object.entries(firstSection.course_visual_creates ?? {})) {
       const position = Number(key.replace("visual_", ""));
@@ -87,12 +90,39 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
     return stack[0];
   }
 
-  function toModelSectionDraft(draft) {
+  /**
+   * A card named by its slot (a card move, a card practice), as the model names it: its course visual, the place of
+   * its create among the plan's visual creates (as `modelCourseVisualStructure` numbers them), and its recipe's
+   * collection names. `plan` is the whole plan the draft belongs to.
+   */
+  function cardOf(card, plan) {
+    let position = 0;
+    for (const [sectionIndex, section] of (plan?.sections ?? []).entries()) {
+      for (const moment of section.moments) for (const action of moment.actions) {
+        if (action.action !== "create" || action.kind !== "visual") continue;
+        position += 1;
+        if (sectionIndex + 1 === card.section && action.reusable_item === card.item) {
+          const entry = LESSON_PLAN_CAPABILITY_REGISTRY[action.content.capability];
+          return { position, moves: entry.card_moves, practice: entry.card_practice };
+        }
+      }
+    }
+    throw new Error(`no card for slot ${card.section}:${card.item}`);
+  }
+
+  function toModelSectionDraft(draft, plan) {
     const numberActivities = [];
     const scene3dActivities = [];
+    const cardPractices = {};
     const reusableBoardCreates = {};
     for (const [index, activity] of (draft.student_activities ?? []).entries()) {
       const { kind, ...payload } = activity;
+      if (kind === "card_practice") {
+        const { card, ...rest } = payload;
+        const named = cardOf(card, plan);
+        (cardPractices[named.practice.collection] ??= []).push({ course_visual: named.position, ...rest });
+        continue;
+      }
       const decimalFields = (prefix, value) => {
         const scale = 6;
         return {
@@ -125,6 +155,13 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
     const moments = draft.moments.map((moment, momentIndex) => {
       const grouped = Object.fromEntries(modelActionCollectionNames.map((name) => [name, []]));
       moment.actions.forEach((action, index) => {
+        if (action.action === "card_move") {
+          const named = cardOf(action.card, plan);
+          (grouped[named.moves.collection] ??= []).push({
+            ...(action.timing ? { timing: action.timing } : {}), course_visual: named.position, [named.moves.target]: action.to,
+          });
+          return;
+        }
         const { action: actionName, ...rawPayload } = action;
         const payload = structuredClone(rawPayload);
         const collection = actionName === "create"
@@ -168,6 +205,7 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
       ...(Object.keys(reusableBoardCreates).length > 0 ? { reusable_board_creates: reusableBoardCreates } : {}),
       number_activities: numberActivities,
       scene3d_activities: scene3dActivities,
+      ...cardPractices,
     };
   }
 

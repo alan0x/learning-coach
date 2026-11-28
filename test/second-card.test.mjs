@@ -19,7 +19,6 @@ const run = (body) => JSON.parse(execFileSync(process.execPath, ["--input-type=m
   const KINDS = {
     make_ten: { plan: () => sp.makeTenPlan({ numbers: [8, 6], practice: [7, 5] }), example: { example_first_addend: 9, example_second_addend: 4 }, moves: [10] },
     place_value_trade: { plan: () => sp.placeValueTradePlan({ operation: "add", numbers: [3486, 2795], practice: [1578, 2645] }), example: { example_first_number: 4527, example_second_number: 1396 }, moves: [2, 4] },
-    place_value_times_ten: { plan: () => sp.timesTenPlan({ amount: 0.3, target: 0.001, practice: [5, 0.01] }), example: { example_amount: 0.7, example_unit_asked: 0.001 }, moves: [0.01, 0.001] },
   };
   // A three-section lesson: the first card in section 1, the second card in section 2 (its create writing the example,
   // or nothing), a text in section 3. The outline holds the first card's numbers only: the program adds the second's.
@@ -83,7 +82,6 @@ const run = (body) => JSON.parse(execFileSync(process.execPath, ["--input-type=m
 for (const [kind, label, values, starts] of [
   ["make_ten", "第二个例子：大数那一框里有几个", [9, 4], "the bigger addend's count"],
   ["place_value_trade", "第二个例子：做完了几列", [4527000, 1396000], "0 columns finished"],
-  ["place_value_times_ten", "第二个例子：现在用什么单位在数", [700, 1], "the example's start unit"],
 ]) {
   test(`${kind}: section 2 draws a second card on its own example; its demonstration plays; the practice stays on the first card`, () => {
     const result = run(`console.log(JSON.stringify(await lesson(${JSON.stringify(kind)})));`);
@@ -204,7 +202,8 @@ test("a picture on the second card's demonstration number is refused at once wit
   assert.ok(result.moved.some(([step, variable]) => step === 3 && variable.startsWith("section_02_")), JSON.stringify(result.moved));
 });
 
-for (const kind of ["make_ten", "place_value_trade", "place_value_times_ten"]) {
+// (The times-ten card states each card's own question since 2026-11-28: its second card is in place-value-times-ten-recipe.)
+for (const kind of ["make_ten", "place_value_trade"]) {
   test(`${kind}: an outline with room for the second card's number keeps it; one at 16 numbers withdraws the second card before its section, the lesson stays`, () => {
     const result = run(`
       const extra = (n) => () => { const plan = KINDS[${JSON.stringify(kind)}].plan(); for (let i = plan.numbers.length; i < n; i += 1) plan.numbers.push({ initial: i, min: 0, max: 20, label: "extra " + (i + 1) }); return plan; };
@@ -239,7 +238,6 @@ test("an English lesson labels the second card's number in English", () => {
 for (const [kind, label, start] of [
   ["make_ten", "第二个例子：大数那一框里有几个", 9],
   ["place_value_trade", "第二个例子：做完了几列", 0],
-  ["place_value_times_ten", "第二个例子：现在用什么单位在数", 0.1],
 ]) {
   test(`${kind}: a first card that writes example parameters is still the first; the second card is recognised; later sections read the second card's number from its start`, () => {
     const result = run(`

@@ -6,6 +6,8 @@
 // - PF-10: two pictures that must share lesson numbers (from their minimum counts alone): the one on fewer goes
 //   before any section is written.
 // - PF-17: a chart in an outline that declares no number goes at once (min_lesson_numbers).
+// The times-ten card takes no lesson numbers since 2026-11-28 (explicit inputs): the compare card, the other five-number
+// tap card with an `outline_fault`, carries the shapes whose trace drew the times-ten card.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
@@ -53,12 +55,12 @@ const run = (body) => JSON.parse(execFileSync(process.execPath, ["--input-type=m
     return log;
   };
   const animate = (number, end_value) => ({ action: "animate", number, end_value, duration_intent: "brief", timing: "during_speech" });
-  // A demonstration the card refuses (counted in animated off its path): a fault of the section, which the outline's
+  // A demonstration the card refuses (the compare card's compared animated between two columns): a fault of the section, which the outline's
   // numbers do not decide, so the card's \`outline_fault\` (#188) leaves it to the section's repairs.
   const offPath = (plan) => { for (const moment of plan.sections[0].moments) for (const action of moment.actions) if (action.action === "animate" && action.number === 5) action.end_value = 0.5; return plan; };
   ${body}
 `], {
-  env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: "place_value_times_ten,make_ten" }, cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8",
+  env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: "place_value_compare,make_ten" }, cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8",
 }));
 
 const sectionPrompt = (log, label, nth = 0) => JSON.parse(log.prompts.filter((_prompt, index) => log.requests[index] === label)[nth]);
@@ -112,7 +114,8 @@ test("rejection records name the picture (trace only); the repair prompt's error
 });
 
 /**
- * PF-09's shape: the mat, then the chart, then the times-ten card, each faulting in section 1 on its own limits. The
+ * PF-09's shape: the mat, then the chart, then a five-number tap card (the times-ten card in the trace; the compare
+ * card since the times-ten card takes no lesson numbers, 2026-11-28), each faulting in section 1 on its own limits. The
  * third outline's section 1 holds only the card. `goodCard` makes the third outline's section 1 valid (the twin).
  */
 const threeOutlines = (goodCard) => run(`
@@ -120,7 +123,7 @@ const threeOutlines = (goodCard) => run(`
   const mat = one(sp.samplePlan("base_ten_trade"));
   mat.numbers[1] = { initial: 33, min: 0, max: 40, label: "tens" };
   const chart = one(sp.placeValuePlan({ number: 300, practice: 73, given: "numeral" }));
-  const card = one(sp.timesTenPlan({ amount: 0.3, target: 0.001, practice: [5, 0.01] }));
+  const card = one(sp.comparePlan({ numbers: ["4530", "4503"], practice: ["6281", "6218"] }));
   if (!${goodCard}) offPath(card);
   const stages = [mat, chart, card].map(staged);
   // Written without the card, section 1 fills the note slot it is given.
@@ -149,30 +152,31 @@ test("PF-09: with both outline restarts spent, section 1 is written once more wi
   // Up to the third outline (whose numbers differ), the twin made the same calls with the same prompts.
   assert.deepEqual(failing.prompts.slice(0, before.length), passing.prompts.slice(0, before.length));
   const last = sectionPrompt(failing, "lesson-plan-section1", 9);
-  assert.match(last.removed_picture, /count_in_another_unit/u);
+  assert.match(last.removed_picture, /compare_by_place/u);
   assert.equal(last.previous_validation_error, undefined);
   assert.deepEqual(failing.adjustments.filter(([kind]) => kind === "visual_removed" || kind === "reusable_item_added"), [
     ["visual_removed", 1, "base_ten_trade", "visual_limits_after_retries"],
     ["visual_removed", 1, "place_value_chart", "visual_limits_after_retries"],
-    ["visual_removed", 1, "place_value_times_ten", "visual_limits_after_retries"],
+    ["visual_removed", 1, "place_value_compare", "visual_limits_after_retries"],
     ["reusable_item_added", 1, null, "section_lost_its_only_item"],
   ]);
-  assert.equal(failing.written.includes("place_value_times_ten"), false);
+  assert.equal(failing.written.includes("place_value_compare"), false);
   assert.ok(failing.written.includes("note"), JSON.stringify(failing.written));
 });
 
 /**
- * PF-10's shape: the chart in section 1 and the times-ten card in section 2. With five lesson numbers the chart (one at
- * least) and the card (five) must share one; with a sixth they need not.
+ * PF-10's shape: the chart in section 1 and a five-number tap card in section 2 (the times-ten card in the trace; the
+ * compare card since 2026-11-28). With five lesson numbers the chart (one at least) and the card (five) must share
+ * one; with a sixth they need not.
  */
 const chartThenCard = (spare) => run(`
-  const plan = sp.timesTenPlan({ amount: 0.3, target: 0.001, practice: [5, 0.01] });
+  const plan = sp.comparePlan({ numbers: ["4530", "4503"], practice: ["6281", "6218"] });
   const cardSection = plan.sections[0];
   const chartNumber = ${spare} ? 6 : 1;
   if (${spare}) plan.numbers.push({ initial: 46, min: 0, max: 46, label: "a number to build" });
   const chartSection = { purpose: "Build a number", reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "place_value_chart" }], moments: [
     { narration: "A chart.", actions: [{ action: "create", kind: "visual", role: "main_visual", content: { capability: "place_value_chart", parameters: { given: "name" }, numbers: [chartNumber] }, placement: { relation: "new_region" }, reusable_item: 1 }] },
-    ...sp.placeValueSteps(${spare} ? 46 : 0.3).map((value, index) => ({ narration: "Step " + (index + 1) + ".", actions: [animate(chartNumber, value)] })),
+    ...sp.placeValueSteps(${spare} ? 46 : 4530).map((value, index) => ({ narration: "Step " + (index + 1) + ".", actions: [animate(chartNumber, value)] })),
   ] };
   const noteSection = { purpose: "Build a number", reusable_items: [{ kind: "board_item", board_kind: "note" }], moments: [{ narration: "Three tenths.",
     actions: [{ action: "create", kind: "note", role: "explanation", content: { title: "Tenths", items: ["0.3 is three tenths."] }, placement: { relation: "new_region" }, reusable_item: 1 }] }] };
@@ -181,7 +185,7 @@ const chartThenCard = (spare) => run(`
   const log = await generate((request) => {
     if (request.label === "lesson-plan-bootstrap") return bootstrap(request, withChart);
     return JSON.stringify((JSON.parse(request.prompt).removed_picture ? withNote : withChart).drafts[request.section - 1]);
-  }, "Why is 3 tenths 300 thousandths?");
+  }, "Which is bigger, 4530 or 4503?");
   console.log(JSON.stringify(log));
 `);
 
@@ -194,7 +198,7 @@ test("PF-10: the chart on the card's amount keeps it, the card reads a copy of i
   assert.deepEqual(shared.requests, ["lesson-plan-bootstrap", "lesson-plan-section2"]);
   assert.deepEqual(shared.adjustments.filter(([kind]) => kind === "visual_removed" || kind === "reusable_item_added"), []);
   assert.deepEqual(shared.rejected, []);
-  assert.ok(shared.written.includes("place_value_chart") && shared.written.includes("place_value_times_ten"), JSON.stringify(shared.written));
+  assert.ok(shared.written.includes("place_value_chart") && shared.written.includes("place_value_compare"), JSON.stringify(shared.written));
 });
 
 test("PF-10's twin: with a spare number the chart (one) and the card (five) fit six numbers, and nothing is dropped", () => {
@@ -203,7 +207,7 @@ test("PF-10's twin: with a spare number the chart (one) and the card (five) fit 
   assert.deepEqual(passing.requests, ["lesson-plan-bootstrap", "lesson-plan-section2"]);
   assert.deepEqual(passing.adjustments.filter(([kind]) => kind === "visual_removed" || kind === "reusable_item_added"), []);
   assert.equal(sectionPrompt(passing, "lesson-plan-section2").removed_picture, undefined);
-  assert.ok(passing.written.includes("place_value_chart") && passing.written.includes("place_value_times_ten"));
+  assert.ok(passing.written.includes("place_value_chart") && passing.written.includes("place_value_compare"));
 });
 
 test("certain sharing is read from minimum counts only: a tie, a fit, an overlap a copy of the card's problem takes, or a card the outline cannot start names nothing", () => {
@@ -211,22 +215,22 @@ test("certain sharing is read from minimum counts only: a tie, a fit, an overlap
     const outline = (count, ...capabilities) => ({ numbers: Array.from({ length: count }, () => ({ initial: 1, min: 0, max: 1 })),
       course_visuals: capabilities.map((capability, index) => ({ capability, create_section: index + 1, use_sections: [index + 1], relation: "primary", reusable_item: 1 })) });
     console.log(JSON.stringify([
-      api.certainNumberSharing(outline(5, "place_value_chart", "place_value_times_ten")),
-      api.certainNumberSharing(outline(5, "place_value_times_ten", "place_value_chart")),
-      api.certainNumberSharing(outline(6, "place_value_chart", "place_value_times_ten")) ?? null,
-      api.certainNumberSharing(outline(6, "make_ten", "place_value_times_ten")),
-      api.certainNumberSharing(outline(11, "make_ten", "place_value_times_ten")) ?? null,
-      api.certainNumberSharing(outline(5, "place_value_trade", "place_value_times_ten")) ?? null,
-      api.certainNumberSharing(outline(4, "place_value_chart", "place_value_times_ten")) ?? null,
+      api.certainNumberSharing(outline(5, "place_value_chart", "place_value_compare")),
+      api.certainNumberSharing(outline(5, "place_value_compare", "place_value_chart")),
+      api.certainNumberSharing(outline(6, "place_value_chart", "place_value_compare")) ?? null,
+      api.certainNumberSharing(outline(6, "make_ten", "place_value_compare")),
+      api.certainNumberSharing(outline(11, "make_ten", "place_value_compare")) ?? null,
+      api.certainNumberSharing(outline(5, "place_value_trade", "place_value_compare")) ?? null,
+      api.certainNumberSharing(outline(4, "place_value_chart", "place_value_compare")) ?? null,
       api.certainNumberSharing(outline(1, "place_value_chart", "number_line")) ?? null,
     ]));
   `);
   assert.deepEqual(result, [
-    // The chart and the times-ten card on five numbers share one at most, which a copy of the card's problem takes.
+    // The chart and the compare card on five numbers share one at most, which a copy of the card's problem takes.
     null,
     null,
     null,
-    { visual: 2, capability: "place_value_times_ten", card: "make_ten" },
+    { visual: 2, capability: "place_value_compare", card: "make_ten" },
     null,
     // Two cards on five numbers each: a tie names neither (their own compile checks decide).
     null,
@@ -263,15 +267,15 @@ test("PF-17: a chart in an outline that declares no number goes at once, never a
 });
 
 test("a note on a picture dropped as an outline was accepted does not outlive that outline (review of this change)", () => {
-  // The make-ten card in section 1 and the times-ten card in section 2 on six numbers: they must share five, more
-  // than a copy of the make-ten pair can take, so the times-ten card goes as the outline is accepted. (Before copies,
-  // a chart on the times-ten card's amount went the same way; it now keeps its number and the card reads a copy.)
+  // The make-ten card in section 1 and the compare card in section 2 on six numbers: they must share five, more
+  // than a copy of the make-ten pair can take, so the compare card goes as the outline is accepted (the times-ten card
+  // did, before it took no lesson numbers).
   // The make-ten card then faults three times and the lesson is planned again, on a clean two-section outline.
   const result = run(`
     const plan = sp.makeTenPlan({ numbers: [8, 6], practice: [7, 5] });
     offPath(plan);
-    plan.sections[1] = { purpose: "Count in tenths", reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "place_value_times_ten" }], moments: [
-      { narration: "Another card.", actions: [{ action: "create", kind: "visual", role: "main_visual", content: { capability: "place_value_times_ten", parameters: {}, numbers: [1, 2, 3, 4, 5] }, placement: { relation: "new_region" }, reusable_item: 1 }] }] };
+    plan.sections[1] = { purpose: "Compare", reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "place_value_compare" }], moments: [
+      { narration: "Another card.", actions: [{ action: "create", kind: "visual", role: "main_visual", content: { capability: "place_value_compare", parameters: {}, numbers: [1, 2, 3, 4, 5] }, placement: { relation: "new_region" }, reusable_item: 1 }] }] };
     const first = staged(plan);
     const clean = staged(sp.samplePlan("base_ten_trade"));
     let stage = first;
@@ -284,7 +288,7 @@ test("a note on a picture dropped as an outline was accepted does not outlive th
   `);
   assert.equal(result.error, undefined, JSON.stringify(result.error));
   assert.deepEqual(result.adjustments.filter(([kind]) => kind === "visual_removed"), [
-    ["visual_removed", 2, "place_value_times_ten", "shares_tap_card_numbers"],
+    ["visual_removed", 2, "place_value_compare", "shares_tap_card_numbers"],
     ["visual_removed", 1, "make_ten", "visual_limits_after_retries"],
   ]);
   assert.deepEqual(result.requests, ["lesson-plan-bootstrap", "lesson-plan-section1", "lesson-plan-section1", "lesson-plan-section1", "lesson-plan-outline", "lesson-plan-section1", "lesson-plan-section2"]);
@@ -329,16 +333,16 @@ test("endOutlineBefore: a part only the removed sections taught is recorded as n
 
 test("PF-09 on a card the outline's numbers refuse (too few, or #188's outline_fault): section 1 is written exactly once more (review of #189)", () => {
   // Two restarts spent (the mat, then the chart, on their own limits), then a third outline whose card cannot start on
-  // its numbers: three of the five it takes, or an amount it refuses (3330: one digit in one place, #188). The card goes
+  // its numbers: three of the five it takes, or a pair it refuses (the practice the question's own pair, #198). The card goes
   // at once, and section 1 gets one call, not a new repair budget.
   const third = (variant) => run(`
     const one = (plan) => { plan.sections = [plan.sections[0]]; plan.close = { summary: "Review.", focus: [{ source: "reusable", section: 1, item: 1 }] }; return plan; };
     const mat = one(sp.samplePlan("base_ten_trade"));
     mat.numbers[1] = { initial: 33, min: 0, max: 40, label: "tens" };
     const chart = one(sp.placeValuePlan({ number: 300, practice: 73, given: "numeral" }));
-    const card = staged(one(sp.timesTenPlan({ amount: 0.3, target: 0.001, practice: [5, 0.01] })));
+    const card = staged(one(sp.comparePlan({ numbers: ["4530", "4503"], practice: ["6281", "6218"] })));
     if (${JSON.stringify(variant)} === "missing") card.outline.numbers = card.outline.numbers.slice(0, 3);
-    else card.outline.numbers[0] = { initial: 3330, min: 0, max: 3330, label: "the amount" };
+    else card.outline.numbers.splice(2, 2, { ...card.outline.numbers[0], label: "practice first" }, { ...card.outline.numbers[1], label: "practice second" });
     const stages = [staged(mat), staged(chart), card];
     let stage = 0;
     const log = await generate((request) => {
@@ -354,7 +358,7 @@ test("PF-09 on a card the outline's numbers refuse (too few, or #188's outline_f
     assert.deepEqual(result.adjustments.filter(([kind]) => kind === "visual_removed"), [
       ["visual_removed", 1, "base_ten_trade", "visual_limits_after_retries"],
       ["visual_removed", 1, "place_value_chart", "visual_limits_after_retries"],
-      ["visual_removed", 1, "place_value_times_ten", reason],
+      ["visual_removed", 1, "place_value_compare", reason],
     ], variant);
     assert.deepEqual(result.requests.slice(result.requests.lastIndexOf("lesson-plan-outline")), ["lesson-plan-outline", "lesson-plan-section1"], variant);
     assert.ok(result.error, `${variant}: the stub's one call faults, and no further call is made`);

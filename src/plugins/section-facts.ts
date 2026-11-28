@@ -12,6 +12,15 @@ export interface SectionFactsInput {
   state: ReadonlyMap<number, number>;
   /** The lesson's language, when the request names one (a card whose own words differ by language). */
   language?: string;
+  /**
+   * A card moved by targets on it (the times-ten card): the targets earlier sections played on this card, in order;
+   * the practice written on it; and, for a later card of the kind, the lesson's first card as created, with its practice.
+   */
+  card?: {
+    moves: readonly string[];
+    practice?: { amount: number; unit: string };
+    first?: { established: LessonPlanVisualContent; practice?: { amount: number; unit: string } };
+  };
 }
 
 /**

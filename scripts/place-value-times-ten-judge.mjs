@@ -10,7 +10,8 @@
 // - Checks (objective; owner, 2026-11-24): a near miss that draws a times-ten card FAILS (0028 §9); a served case that
 //   draws none fails (named when it draws the chart, the trade card, the mat or a number line instead); the card's
 //   amount and target are the question's (a question may name a times pair in either order; the card writes it larger
-//   first, as OLL takes it), and its shape is (count or times; a count's start unit); the problem is one the card takes;
+//   first, as OLL takes it), and its shape is (count or times; a count's start unit, direction and places apart, as the
+//   question states them since Coach's explicit form of 2026-11-28); the problem is one the card takes;
 //   the card speaks the lesson's language; it opens fresh ("counted in" at its start unit, never 0; no row moved); the
 //   demonstration moves "counted in" only along its path, forward; every task on the card has a goal the learner can
 //   reach: its `complete` fact by taps, on a practice of the card's shape (the same question, direction and places
@@ -181,7 +182,9 @@ export function judgePlaceValueTimesTen(item, lesson) {
   const check = (name, pass, detail) => checks.push({ check: name, pass: Boolean(pass), ...(pass ? {} : { detail }) });
   const note = (name, holds, detail) => notes.push({ check: name, pass: Boolean(holds), ...(holds ? {} : { detail }) });
   let seconds = [];
-  const done = () => ({ pass: checks.every((each) => each.pass), checks, notes, second_cards: seconds });
+  // Whether the card moved at all (an objective count, not a check: a lesson may stop partway; owner, 2026-11-27).
+  let moved;
+  const done = () => ({ pass: checks.every((each) => each.pass), checks, notes, second_cards: seconds, ...(moved !== undefined ? { moved } : {}) });
   const card = timesTenIn(lesson);
   check("the lesson plays", !card.error, card.error);
   if (item.expect?.forbid) {
@@ -208,6 +211,17 @@ export function judgePlaceValueTimesTen(item, lesson) {
   if (!problem.fault && expect.ask === "count" && expect.start !== undefined) {
     check("the card counts from the question's unit", problem.start === thousandths(expect.start), `card starts at ${numeral(problem.start)}, question at ${expect.start}`);
   }
+  // The question as stated (Coach, 2026-11-28: the model states the kind and the two units; the card's shape is them):
+  // a count breaks toward a smaller unit or puts together toward a larger one, as many places apart as the question's.
+  if (expect.ask === "count" && expect.start !== undefined && expect.start !== null) {
+    const from = placeOfUnit(thousandths(expect.start)), to = placeOfUnit(thousandths(expect.target));
+    if (from !== undefined && to !== undefined) {
+      const toward = to < from ? "right" : "left", apart = Math.abs(from - to);
+      check("the card's direction and places apart are the question's", shape.question !== "count" || (shape.toward === toward && shape.apart === apart),
+        `card ${shape.toward}, ${shape.apart} places; question ${toward === "right" ? "breaking" : "putting together"} (${toward}), ${apart} places`);
+    }
+  }
+  moved = card.shown.length > 0;
   const zh = /^zh(?:-|$)/i.test(String(lesson.lesson?.language ?? ""));
   check("the card speaks the lesson's language", start.language === (zh ? "zh-CN" : "en-US"), `card ${start.language}, lesson ${lesson.lesson?.language}`);
   if (!problem.fault) {
@@ -311,7 +325,7 @@ if (process.argv[1] && new URL(import.meta.url).pathname === (await import("node
     if (verdict.pass) passed += 1;
     const failed = verdict.checks.filter((each) => !each.pass).map((each) => `${each.check}: ${each.detail}`).join("; ");
     const noted = verdict.notes.filter((each) => !each.pass).map((each) => `note: ${each.check}: ${each.detail}`).join("; ");
-    console.log(`${item.id}\t${verdict.pass ? "pass" : "FAIL"}\t${[failed, noted, secondCardsText(verdict.second_cards)].filter(Boolean).join("; ")}`);
+    console.log(`${item.id}\t${verdict.pass ? "pass" : "FAIL"}\t${[failed, noted, secondCardsText(verdict.second_cards), verdict.moved === false ? "moved: no" : ""].filter(Boolean).join("; ")}`);
   }
   console.log(`${passed}/${cases.length} pass`);
   process.exitCode = passed === cases.length ? 0 : 1;
