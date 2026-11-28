@@ -20022,13 +20022,13 @@ var EN = {
   "\u4E0B\u4E00\u6B65": "Next step",
   "\u8FC7\u7A0B\u56FE": "Process diagram",
   "\u6570\u503C": "the value",
-  "\u8BF7\u628A{{v0}}\u8C03\u5230 {{v1}}{{v2}}\u3002": "Set {{v0}} to {{v1}}{{v2}}.",
-  "\u5B8C\u6210\uFF0C{{v0}}\u5DF2\u7ECF\u8C03\u5230 {{v1}}{{v2}}\u3002": "Done: {{v0}} is now {{v1}}{{v2}}.",
+  "\u76EE\u6807\uFF1A{{v0}}\u662F {{v1}}{{v2}}\u3002": "Goal: {{v0}} is {{v1}}{{v2}}.",
+  "\u5B8C\u6210\uFF0C{{v0}}\u73B0\u5728\u662F {{v1}}{{v2}}\u3002": "Done: {{v0}} is now {{v1}}{{v2}}.",
   "\u7EE7\u7EED\u89C2\u5BDF\u5DF2\u6709\u7684\u540C\u4E00\u753B\u9762": "Continue observing the same existing visual",
   "\u7EE7\u7EED\u89C2\u5BDF\u5F53\u524D\u753B\u9762": "Continue observing the current visual",
-  "\u62D6\u52A8\u5DE6\u4E0B\u89D2\u7684\u6ED1\u6746\uFF0C\u89C2\u5BDF\u6570\u503C\u548C\u753B\u9762\u540C\u6B65\u53D8\u5316\u3002": "Drag the slider at the bottom left and watch the value and visual change together.",
+  "\u89C2\u5BDF\u6570\u503C\u548C\u753B\u9762\u600E\u6837\u4E00\u8D77\u53D8\u5316\u3002": "Watch how the value and the picture change together.",
   "\u76EE\u524D\u8FD8\u4E0D\u80FD\u5B8C\u6574\u751F\u6210\u8FD9\u8282\u8BFE\uFF0C\u56E0\u4E3A\u5176\u4E2D\u5305\u542B\u5C1A\u672A\u652F\u6301\u7684\u753B\u9762\u6216\u4E92\u52A8\u3002": "This lesson cannot be generated in full yet because it includes visuals or interactions that are not supported.",
-  "\u76EE\u524D\u8FD8\u4E0D\u80FD\u5728\u540C\u4E00\u5F20\u51FD\u6570\u56FE\u4E2D\u540C\u65F6\u5C55\u793A\u9759\u6001\u66F2\u7EBF\u548C\u7531\u63A7\u4EF6\u6539\u53D8\u7684\u53E6\u4E00\u6761\u66F2\u7EBF\u3002": "A static curve and another curve changed by a control cannot yet be shown together in the same graph.",
+  "\u76EE\u524D\u8FD8\u4E0D\u80FD\u5728\u540C\u4E00\u5F20\u51FD\u6570\u56FE\u4E2D\u540C\u65F6\u5C55\u793A\u9759\u6001\u66F2\u7EBF\u548C\u968F\u6570\u503C\u53D8\u5316\u7684\u53E6\u4E00\u6761\u66F2\u7EBF\u3002": "A static curve and another curve that changes with a number cannot yet be shown together in the same graph.",
   "\u8BFE\u7A0B\u5185\u5BB9\u4ECD\u5728\u7EE7\u7EED\u751F\u6210\u3002": "The rest of the lesson is still being generated.",
   "\u5F53\u524D\u767D\u677F\u53EA\u80FD\u6267\u884C\u4E8C\u7EF4\u56FE\u5F62\u548C\u4E09\u7EF4\u573A\u666F\uFF0C\u4E0D\u80FD\u7CBE\u786E\u6A21\u62DF\u56DB\u7EF4\u8D85\u7ACB\u65B9\u4F53\u7684\u56DB\u7EF4\u65CB\u8F6C\u3002\u4F60\u53EF\u4EE5\u6539\u95EE\u5B83\u7684\u4E09\u7EF4\u6295\u5F71\u539F\u7406\u6216\u57FA\u672C\u7ED3\u6784\u3002": "The board supports 2D diagrams and 3D scenes, but cannot accurately simulate a 4D hypercube rotating in four dimensions. You can ask about its 3D projections or basic structure instead.",
   "\u7ACB\u4F53\u56FE\u5F62": "Solids",
@@ -21142,14 +21142,14 @@ function normalizePlotInputInstructions(plan) {
   const samplesFixedLine = fixedLineSamples(visuals[0]);
   for (const section of plan.sections) for (const moment of section.moments) {
     moment.narration = moment.narration.replace(
-      /(?:directly\s+)?drag(?:ging)?\s+(?:the\s+)?point\s+([AB])\b/gi,
-      (_match, label) => `adjusting the horizontal-coordinate slider for point ${label}`
+      /(?:directly\s+)?drag(ging)?\s+(?:the\s+)?point\s+([AB])\b/gi,
+      (match, ing, label) => `${/^[A-Z]/u.test(match) ? "C" : "c"}hang${ing ? "ing" : "e"} the x-coordinate of point ${label}`
     ).replace(
       /(?:移动|调整|拖动|拖拽)点\s*([AB])\s*(?:或|和|、)\s*(?:点\s*)?([AB])(?:的)?(?:位置|横坐标)/g,
-      (_match, first, second) => `\u8C03\u6574\u70B9 ${first} \u6216\u70B9 ${second} \u7684\u6A2A\u5750\u6807\u6ED1\u5757`
+      (_match, first, second) => `\u6539\u53D8\u70B9 ${first} \u6216\u70B9 ${second} \u7684\u6A2A\u5750\u6807`
     ).replace(
       /(?:直接)?拖(?:动|拽)(?:图上|图中|曲线上)?(?:的)?点\s*([AB])/g,
-      (_match, label) => `\u8C03\u6574\u70B9 ${label} \u7684\u6A2A\u5750\u6807\u6ED1\u5757`
+      (_match, label) => `\u6539\u53D8\u70B9 ${label} \u7684\u6A2A\u5750\u6807`
     );
     if (samplesFixedLine) {
       moment.narration = moment.narration.replace(
@@ -21157,13 +21157,13 @@ function normalizePlotInputInstructions(plan) {
         "\u89C2\u5BDF \u0394x \u4E0E \u0394y \u5982\u4F55\u540C\u6BD4\u4F8B\u53D8\u5316\uFF0C\u5E76\u9A8C\u8BC1\u659C\u7387\u4FDD\u6301\u4E0D\u53D8"
       ).replace(
         /[^。！？!?；;]*(?:纵向|高度|纵坐标).{0,12}(?:变大|改变|变化).{0,12}(?:横向|横坐标).{0,12}不变[^。！？!?；;]*/g,
-        "\u8C03\u6574\u70B9 A \u6216\u70B9 B \u7684\u6A2A\u5750\u6807\u6ED1\u5757\uFF0C\u89C2\u5BDF \u0394x \u4E0E \u0394y \u540C\u6BD4\u4F8B\u53D8\u5316\uFF0C\u659C\u7387\u4FDD\u6301\u4E0D\u53D8"
+        "\u6539\u53D8\u70B9 A \u6216\u70B9 B \u7684\u6A2A\u5750\u6807\uFF0C\u89C2\u5BDF \u0394x \u4E0E \u0394y \u540C\u6BD4\u4F8B\u53D8\u5316\uFF0C\u659C\u7387\u4FDD\u6301\u4E0D\u53D8"
       ).replace(
         /[^。！？!?；;]*(?:看看|观察).{0,36}(?:斜率|倾斜程度).{0,32}(?:变化|改变)[^。！？!?；;]*/g,
-        "\u8C03\u6574\u70B9 A \u6216\u70B9 B \u7684\u6A2A\u5750\u6807\u6ED1\u5757\uFF0C\u89C2\u5BDF \u0394x \u4E0E \u0394y \u540C\u6BD4\u4F8B\u53D8\u5316\uFF0C\u659C\u7387\u4FDD\u6301\u4E0D\u53D8"
+        "\u6539\u53D8\u70B9 A \u6216\u70B9 B \u7684\u6A2A\u5750\u6807\uFF0C\u89C2\u5BDF \u0394x \u4E0E \u0394y \u540C\u6BD4\u4F8B\u53D8\u5316\uFF0C\u659C\u7387\u4FDD\u6301\u4E0D\u53D8"
       ).replace(
         /[^。！？!?；;]*(?:调整|移动|拖动|拖拽).{0,36}点.{0,36}(?:观察|看看).{0,36}(?:斜率|倾斜程度)[^。！？!?；;]*/g,
-        "\u8C03\u6574\u70B9 A \u6216\u70B9 B \u7684\u6A2A\u5750\u6807\u6ED1\u5757\uFF0C\u89C2\u5BDF \u0394x \u4E0E \u0394y \u540C\u6BD4\u4F8B\u53D8\u5316\uFF0C\u659C\u7387\u4FDD\u6301\u4E0D\u53D8"
+        "\u6539\u53D8\u70B9 A \u6216\u70B9 B \u7684\u6A2A\u5750\u6807\uFF0C\u89C2\u5BDF \u0394x \u4E0E \u0394y \u540C\u6BD4\u4F8B\u53D8\u5316\uFF0C\u659C\u7387\u4FDD\u6301\u4E0D\u53D8"
       );
     }
   }
@@ -21296,8 +21296,8 @@ function validateTeachingClaims(plan) {
       if (hasCircleArea && /(?:高|底边|底边长|底)(?:度|长度)?(?:正好|恰好|精确|就是|等于|为|是){1,3}.{0,8}(?:半径|πr|r)/.test(text5) && !/趋近|趋于|极限|无限|越来越|近似|接近/.test(section.moments.slice(0, mi + 1).map((m) => m.narration).join(" "))) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "finite sectors have curved edges; base tends to pi*r and height tends to r as subdivisions increase");
       }
-      if (plots.length && /拖(?:动|拽)(?:图上|图中|曲线上|一下|这个|那个|两个|两|的|\s)*(?:点\s*[ABＰP]|[ABＰP]\s*点|两个点|两点)/.test(text5) && !/滑块|滑杆/.test(text5)) {
-        throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "use the point's horizontal-coordinate slider; directly dragging plot points is unavailable");
+      if (plots.length && /拖(?:动|拽)(?:图上|图中|曲线上|一下|这个|那个|两个|两|的|\s)*(?:点\s*[ABＰP]|[ABＰP]\s*点|两个点|两点)/.test(text5) && !/滑块|滑杆|改变点 [AB](?: 或点 [AB])? 的横坐标/.test(text5)) {
+        throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "a plot point cannot be dragged; a point moves only when the lesson number that is its x-coordinate changes");
       }
       if (onlyFixedLineSamples && claims.some((claim) => /(?:斜率|倾斜角度|倾斜程度|倾斜方向|陡峭程度)(?:的数值)?(?:就|也|会|将|随之|随点移动|发生|而|从而|不断|逐渐|产生|有所|明显|直接|可以|能够|能|\s|[，,]){0,8}(?:改变|变化)(?!量|率)|(?:改变|变化)(?:了|着|其|它的|直线的|连线的|割线的|两点连线的|\s){0,5}(?:斜率|倾斜角度|倾斜程度|陡峭程度)/.test(claim) && !/不变|不会|不改变|保持|无论|有没有|是否|会不会/.test(claim))) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "moving two samples on a fixed straight line preserves its slope; use a nonlinear curve for changing secant slope");
@@ -21328,7 +21328,7 @@ function validateTeachingClaims(plan) {
           throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH", path, `two independently moving points require a formula without n1/n2 and parameters.points [{slider: "n1"}, {slider: "n2"}]; received ${count} sample inputs, dynamic=${dynamic}`);
         }
         if (/拖(?:动|拽).{0,10}(图上|图中|曲线上).{0,8}点/.test(text5)) {
-          throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH", path, "plot points use sliders; direct point dragging is unavailable");
+          throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH", path, "a plot point cannot be dragged; a point moves only when the lesson number that is its x-coordinate changes");
         }
       }
     }
@@ -26633,8 +26633,8 @@ function normalizeProgramOwnedNumberRanges(plan) {
         const value2 = Number(activity.value.toPrecision(12));
         const label = definition.label?.trim() || compileText(plan, "\u6570\u503C");
         const unit4 = definition.unit?.trim();
-        activity.prompt = compileText(plan, "\u8BF7\u628A{{v0}}\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: value2, v2: unit4 ? ` ${unit4}` : "" });
-        activity.success_message = compileText(plan, "\u5B8C\u6210\uFF0C{{v0}}\u5DF2\u7ECF\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: value2, v2: unit4 ? ` ${unit4}` : "" });
+        activity.prompt = compileText(plan, "\u76EE\u6807\uFF1A{{v0}}\u662F {{v1}}{{v2}}\u3002", { v0: label, v1: value2, v2: unit4 ? ` ${unit4}` : "" });
+        activity.success_message = compileText(plan, "\u5B8C\u6210\uFF0C{{v0}}\u73B0\u5728\u662F {{v1}}{{v2}}\u3002", { v0: label, v1: value2, v2: unit4 ? ` ${unit4}` : "" });
       }
     }
   }
@@ -26685,9 +26685,9 @@ function moveMetTarget(plan, activity, definition, path) {
   const label = definition.label?.trim() || compileText(plan, "\u6570\u503C");
   const unit4 = definition.unit?.trim();
   const formatted = Number(alternative.toPrecision(12));
-  activity.prompt = compileText(plan, "\u8BF7\u628A{{v0}}\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formatted, v2: unit4 ? ` ${unit4}` : "" });
-  activity.hints = [compileText(plan, "\u62D6\u52A8\u5DE6\u4E0B\u89D2\u7684\u6ED1\u6746\uFF0C\u89C2\u5BDF\u6570\u503C\u548C\u753B\u9762\u540C\u6B65\u53D8\u5316\u3002")];
-  activity.success_message = compileText(plan, "\u5B8C\u6210\uFF0C{{v0}}\u5DF2\u7ECF\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formatted, v2: unit4 ? ` ${unit4}` : "" });
+  activity.prompt = compileText(plan, "\u76EE\u6807\uFF1A{{v0}}\u662F {{v1}}{{v2}}\u3002", { v0: label, v1: formatted, v2: unit4 ? ` ${unit4}` : "" });
+  activity.hints = [compileText(plan, "\u89C2\u5BDF\u6570\u503C\u548C\u753B\u9762\u600E\u6837\u4E00\u8D77\u53D8\u5316\u3002")];
+  activity.success_message = compileText(plan, "\u5B8C\u6210\uFF0C{{v0}}\u73B0\u5728\u662F {{v1}}{{v2}}\u3002", { v0: label, v1: formatted, v2: unit4 ? ` ${unit4}` : "" });
 }
 function resolveMetNumberTargets(plan) {
   const lineNumbers = /* @__PURE__ */ new Set();
@@ -29418,9 +29418,9 @@ function lowerModelActivityNumbers(activity, kind, path, outline, expectedSectio
       const formattedValue = Number(reachableValue.toPrecision(12));
       const label = definition.label?.trim() || lessonText(language, "\u6570\u503C");
       const unit4 = definition.unit?.trim();
-      lowered.prompt = lessonText(language, "\u8BF7\u628A{{v0}}\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formattedValue, v2: unit4 ? ` ${unit4}` : "" });
-      lowered.hints = [lessonText(language, "\u62D6\u52A8\u5DE6\u4E0B\u89D2\u7684\u6ED1\u6746\uFF0C\u89C2\u5BDF\u6570\u503C\u548C\u753B\u9762\u540C\u6B65\u53D8\u5316\u3002")];
-      lowered.success_message = lessonText(language, "\u5B8C\u6210\uFF0C{{v0}}\u5DF2\u7ECF\u8C03\u5230 {{v1}}{{v2}}\u3002", { v0: label, v1: formattedValue, v2: unit4 ? ` ${unit4}` : "" });
+      lowered.prompt = lessonText(language, "\u76EE\u6807\uFF1A{{v0}}\u662F {{v1}}{{v2}}\u3002", { v0: label, v1: formattedValue, v2: unit4 ? ` ${unit4}` : "" });
+      lowered.hints = [lessonText(language, "\u89C2\u5BDF\u6570\u503C\u548C\u753B\u9762\u600E\u6837\u4E00\u8D77\u53D8\u5316\u3002")];
+      lowered.success_message = lessonText(language, "\u5B8C\u6210\uFF0C{{v0}}\u73B0\u5728\u662F {{v1}}{{v2}}\u3002", { v0: label, v1: formattedValue, v2: unit4 ? ` ${unit4}` : "" });
     }
     const precision = 10 ** 12;
     lowered.value = Math.round(reachableValue * precision) / precision;
@@ -30507,7 +30507,7 @@ function unsupportedSectionResponse(error, previousError, language) {
     return lessonText(language, "\u76EE\u524D\u8FD8\u4E0D\u80FD\u5B8C\u6574\u751F\u6210\u8FD9\u8282\u8BFE\uFF0C\u56E0\u4E3A\u5176\u4E2D\u5305\u542B\u5C1A\u672A\u652F\u6301\u7684\u753B\u9762\u6216\u4E92\u52A8\u3002");
   }
   if (error.code === "LESSON_PLAN_EXPRESSION" && /multi-curve comparison currently supports static formulas only/u.test(error.message) && previousError instanceof LessonPlanError && previousError.code === error.code && previousError.message === error.message) {
-    return lessonText(language, "\u76EE\u524D\u8FD8\u4E0D\u80FD\u5728\u540C\u4E00\u5F20\u51FD\u6570\u56FE\u4E2D\u540C\u65F6\u5C55\u793A\u9759\u6001\u66F2\u7EBF\u548C\u7531\u63A7\u4EF6\u6539\u53D8\u7684\u53E6\u4E00\u6761\u66F2\u7EBF\u3002");
+    return lessonText(language, "\u76EE\u524D\u8FD8\u4E0D\u80FD\u5728\u540C\u4E00\u5F20\u51FD\u6570\u56FE\u4E2D\u540C\u65F6\u5C55\u793A\u9759\u6001\u66F2\u7EBF\u548C\u968F\u6570\u503C\u53D8\u5316\u7684\u53E6\u4E00\u6761\u66F2\u7EBF\u3002");
   }
   return void 0;
 }
