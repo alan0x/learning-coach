@@ -978,15 +978,21 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   const seenTaskSemantics = new Set<string>();
   /**
    * `dropped` records a success message the arithmetic check left out; it is kept only if the task is (a
-   * duplicate is thrown away, as on main). A duplicate's message never moves to the kept task: it was
-   * written for another prompt.
+   * duplicate is left out, and recorded as `duplicate_task`). A duplicate's message never moves to the kept task: it
+   * was written for another prompt.
    */
   const addTask = (task: NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], dropped?: CompiledLessonPlan["program_adjustments"][number]): void => {
     const semanticKey = JSON.stringify({
       allowed_operations: task.allowed_operations,
       completion: task.completion,
     });
-    if (seenTaskSemantics.has(semanticKey)) return;
+    if (seenTaskSemantics.has(semanticKey)) {
+      // A task that does what an earlier one does is left out, and recorded (review of #205: a card's practice written
+      // twice, in one section or again in a later one, went silently). A row a card adds after its task goes with it.
+      const own = /^section-(\d+)-task-\d+$/u.exec(String(task.as));
+      if (own) programAdjustments.push({ section: Number(own[1]), kind: "activity_removed", reason: "duplicate_task", task: String(task.as), detail: `${String(task.as)}: the same task as an earlier one; left out` });
+      return;
+    }
     if (dropped) programAdjustments.push(dropped);
     seenTaskSemantics.add(semanticKey);
     // A task that brings its own pile (the trading mat's slider) keeps it: the mat restarts whole, trays too.
