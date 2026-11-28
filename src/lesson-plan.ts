@@ -82,6 +82,17 @@ export function recipeNumberRole(capability: string | undefined, position: numbe
 }
 
 /**
+ * A tap card whose practice the program builds from its practice numbers (a "practice" role: the place-value chart,
+ * the trade card, making ten, times ten, the compare card): the task, its start and its target are the program's, so
+ * the model writes only the invitation, as a card practice (`card_activities`; owner, 2026-11-28: the model never names
+ * a control). The trading mat is not one: its practice is a count the model chooses on the way of the trades.
+ */
+export function recipeBuildsOwnPractice(capability: string | undefined): boolean {
+  const roles = recipeEntry(capability)?.number_roles;
+  return Array.isArray(roles) && roles.includes("practice");
+}
+
+/**
  * A recipe's guidance as a request that offers `offered` gives it. A recipe whose description depends on another
  * recipe being offered declares `model_guidance_with` ({ other recipe: its guidance then }): the first entry whose
  * recipe is offered is its guidance; otherwise, and for every other recipe, `model_guidance`. So a card on trial

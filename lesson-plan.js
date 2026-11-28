@@ -28,9 +28,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../pr3/node_modules/ajv/dist/compile/codegen/code.js
+// node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/codegen/code.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.regexpCode = exports.getEsmExportName = exports.getProperty = exports.safeStringify = exports.stringify = exports.strConcat = exports.addCodeArg = exports.str = exports._ = exports.nil = exports._Code = exports.Name = exports.IDENTIFIER = exports._CodeOrName = void 0;
@@ -182,9 +182,9 @@ var require_code = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/codegen/scope.js
+// node_modules/ajv/dist/compile/codegen/scope.js
 var require_scope = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ValueScope = exports.ValueScopeName = exports.Scope = exports.varKinds = exports.UsedValueState = void 0;
@@ -327,9 +327,9 @@ var require_scope = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/codegen/index.js
+// node_modules/ajv/dist/compile/codegen/index.js
 var require_codegen = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/codegen/index.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.or = exports.and = exports.not = exports.CodeGen = exports.operators = exports.varKinds = exports.ValueScopeName = exports.ValueScope = exports.Scope = exports.Name = exports.regexpCode = exports.stringify = exports.getProperty = exports.nil = exports.strConcat = exports.str = exports._ = void 0;
@@ -1047,9 +1047,9 @@ var require_codegen = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/util.js
+// node_modules/ajv/dist/compile/util.js
 var require_util = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/util.js"(exports) {
+  "node_modules/ajv/dist/compile/util.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.checkStrictMode = exports.getErrorPath = exports.Type = exports.useFunc = exports.setEvaluated = exports.evaluatedPropsToName = exports.mergeEvaluated = exports.eachItem = exports.unescapeJsonPointer = exports.escapeJsonPointer = exports.escapeFragment = exports.unescapeFragment = exports.schemaRefOrVal = exports.schemaHasRulesButRef = exports.schemaHasRules = exports.checkUnknownRules = exports.alwaysValidSchema = exports.toHash = void 0;
@@ -1214,9 +1214,9 @@ var require_util = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/names.js
+// node_modules/ajv/dist/compile/names.js
 var require_names = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/names.js"(exports) {
+  "node_modules/ajv/dist/compile/names.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -1253,9 +1253,9 @@ var require_names = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/errors.js
+// node_modules/ajv/dist/compile/errors.js
 var require_errors = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/errors.js"(exports) {
+  "node_modules/ajv/dist/compile/errors.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendErrors = exports.resetErrorsCount = exports.reportExtraError = exports.reportError = exports.keyword$DataError = exports.keywordError = void 0;
@@ -1375,9 +1375,9 @@ var require_errors = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/boolSchema.js
+// node_modules/ajv/dist/compile/validate/boolSchema.js
 var require_boolSchema = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.boolOrEmptySchema = exports.topBoolOrEmptySchema = void 0;
@@ -1426,9 +1426,9 @@ var require_boolSchema = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/rules.js
+// node_modules/ajv/dist/compile/rules.js
 var require_rules = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/rules.js"(exports) {
+  "node_modules/ajv/dist/compile/rules.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getRules = exports.isJSONType = void 0;
@@ -1457,9 +1457,9 @@ var require_rules = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/applicability.js
+// node_modules/ajv/dist/compile/validate/applicability.js
 var require_applicability = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.shouldUseRule = exports.shouldUseGroup = exports.schemaHasRulesForType = void 0;
@@ -1480,9 +1480,9 @@ var require_applicability = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/dataType.js
+// node_modules/ajv/dist/compile/validate/dataType.js
 var require_dataType = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.reportTypeError = exports.checkDataTypes = exports.checkDataType = exports.coerceAndCheckDataType = exports.getJSONTypes = exports.getSchemaTypes = exports.DataType = void 0;
@@ -1664,9 +1664,9 @@ var require_dataType = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/defaults.js
+// node_modules/ajv/dist/compile/validate/defaults.js
 var require_defaults = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.assignDefaults = void 0;
@@ -1701,9 +1701,9 @@ var require_defaults = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/code.js
+// node_modules/ajv/dist/vocabularies/code.js
 var require_code2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/code.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateUnion = exports.validateArray = exports.usePattern = exports.callValidateCode = exports.schemaProperties = exports.allSchemaProperties = exports.noPropertyInData = exports.propertyInData = exports.isOwnProperty = exports.hasPropFunc = exports.reportMissingProp = exports.checkMissingProp = exports.checkReportMissingProp = void 0;
@@ -1834,9 +1834,9 @@ var require_code2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/keyword.js
+// node_modules/ajv/dist/compile/validate/keyword.js
 var require_keyword = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateKeywordUsage = exports.validSchemaType = exports.funcKeywordCode = exports.macroKeywordCode = void 0;
@@ -1952,9 +1952,9 @@ var require_keyword = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/subschema.js
+// node_modules/ajv/dist/compile/validate/subschema.js
 var require_subschema = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendSubschemaMode = exports.extendSubschemaData = exports.getSubschema = void 0;
@@ -2035,9 +2035,9 @@ var require_subschema = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-deep-equal/index.js
+// node_modules/fast-deep-equal/index.js
 var require_fast_deep_equal = __commonJS({
-  "../pr3/node_modules/fast-deep-equal/index.js"(exports, module) {
+  "node_modules/fast-deep-equal/index.js"(exports, module) {
     "use strict";
     module.exports = function equal(a, b) {
       if (a === b) return true;
@@ -2070,9 +2070,9 @@ var require_fast_deep_equal = __commonJS({
   }
 });
 
-// ../pr3/node_modules/json-schema-traverse/index.js
+// node_modules/json-schema-traverse/index.js
 var require_json_schema_traverse = __commonJS({
-  "../pr3/node_modules/json-schema-traverse/index.js"(exports, module) {
+  "node_modules/json-schema-traverse/index.js"(exports, module) {
     "use strict";
     var traverse = module.exports = function(schema, opts, cb) {
       if (typeof opts == "function") {
@@ -2158,9 +2158,9 @@ var require_json_schema_traverse = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/resolve.js
+// node_modules/ajv/dist/compile/resolve.js
 var require_resolve = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/resolve.js"(exports) {
+  "node_modules/ajv/dist/compile/resolve.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getSchemaRefs = exports.resolveUrl = exports.normalizeId = exports._getFullPath = exports.getFullPath = exports.inlineRef = void 0;
@@ -2314,9 +2314,9 @@ var require_resolve = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/index.js
+// node_modules/ajv/dist/compile/validate/index.js
 var require_validate = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/index.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getData = exports.KeywordCxt = exports.validateFunctionCode = void 0;
@@ -2822,9 +2822,9 @@ var require_validate = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/validation_error.js
+// node_modules/ajv/dist/runtime/validation_error.js
 var require_validation_error = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/validation_error.js"(exports) {
+  "node_modules/ajv/dist/runtime/validation_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var ValidationError = class extends Error {
@@ -2838,9 +2838,9 @@ var require_validation_error = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/ref_error.js
+// node_modules/ajv/dist/compile/ref_error.js
 var require_ref_error = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/ref_error.js"(exports) {
+  "node_modules/ajv/dist/compile/ref_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var resolve_1 = require_resolve();
@@ -2855,9 +2855,9 @@ var require_ref_error = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/index.js
+// node_modules/ajv/dist/compile/index.js
 var require_compile = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/index.js"(exports) {
+  "node_modules/ajv/dist/compile/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.resolveSchema = exports.getCompilingSchema = exports.resolveRef = exports.compileSchema = exports.SchemaEnv = void 0;
@@ -3079,9 +3079,9 @@ var require_compile = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/data.json
+// node_modules/ajv/dist/refs/data.json
 var require_data = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/data.json"(exports, module) {
+  "node_modules/ajv/dist/refs/data.json"(exports, module) {
     module.exports = {
       $id: "https://raw.githubusercontent.com/ajv-validator/ajv/master/lib/refs/data.json#",
       description: "Meta-schema for $data reference (JSON AnySchema extension proposal)",
@@ -3098,9 +3098,9 @@ var require_data = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-uri/lib/utils.js
+// node_modules/fast-uri/lib/utils.js
 var require_utils = __commonJS({
-  "../pr3/node_modules/fast-uri/lib/utils.js"(exports, module) {
+  "node_modules/fast-uri/lib/utils.js"(exports, module) {
     "use strict";
     var isUUID = RegExp.prototype.test.bind(/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu);
     var isIPv4 = RegExp.prototype.test.bind(/^(?:(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)$/u);
@@ -3411,9 +3411,9 @@ var require_utils = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-uri/lib/schemes.js
+// node_modules/fast-uri/lib/schemes.js
 var require_schemes = __commonJS({
-  "../pr3/node_modules/fast-uri/lib/schemes.js"(exports, module) {
+  "node_modules/fast-uri/lib/schemes.js"(exports, module) {
     "use strict";
     var { isUUID } = require_utils();
     var URN_REG = /([\da-z][\d\-a-z]{0,31}):((?:[\w!$'()*+,\-.:;=@]|%[\da-f]{2})+)/iu;
@@ -3621,9 +3621,9 @@ var require_schemes = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-uri/index.js
+// node_modules/fast-uri/index.js
 var require_fast_uri = __commonJS({
-  "../pr3/node_modules/fast-uri/index.js"(exports, module) {
+  "node_modules/fast-uri/index.js"(exports, module) {
     "use strict";
     var { normalizeIPv6, removeDotSegments, recomposeAuthority, normalizePercentEncoding, normalizePathEncoding, escapePreservingEscapes, reescapeHostDelimiters, isIPv4, nonSimpleDomain } = require_utils();
     var { SCHEMES, getSchemeHandler } = require_schemes();
@@ -3933,9 +3933,9 @@ var require_fast_uri = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/uri.js
+// node_modules/ajv/dist/runtime/uri.js
 var require_uri = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/uri.js"(exports) {
+  "node_modules/ajv/dist/runtime/uri.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var uri = require_fast_uri();
@@ -3944,9 +3944,9 @@ var require_uri = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/core.js
+// node_modules/ajv/dist/core.js
 var require_core = __commonJS({
-  "../pr3/node_modules/ajv/dist/core.js"(exports) {
+  "node_modules/ajv/dist/core.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = void 0;
@@ -4555,9 +4555,9 @@ var require_core = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/core/id.js
+// node_modules/ajv/dist/vocabularies/core/id.js
 var require_id = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var def = {
@@ -4570,9 +4570,9 @@ var require_id = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/core/ref.js
+// node_modules/ajv/dist/vocabularies/core/ref.js
 var require_ref = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.callRef = exports.getValidate = void 0;
@@ -4692,9 +4692,9 @@ var require_ref = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/core/index.js
+// node_modules/ajv/dist/vocabularies/core/index.js
 var require_core2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var id_1 = require_id();
@@ -4713,9 +4713,9 @@ var require_core2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitNumber.js
+// node_modules/ajv/dist/vocabularies/validation/limitNumber.js
 var require_limitNumber = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4745,9 +4745,9 @@ var require_limitNumber = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/multipleOf.js
+// node_modules/ajv/dist/vocabularies/validation/multipleOf.js
 var require_multipleOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4773,9 +4773,9 @@ var require_multipleOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/ucs2length.js
+// node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
+  "node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     function ucs2length(str) {
@@ -4799,9 +4799,9 @@ var require_ucs2length = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitLength.js
+// node_modules/ajv/dist/vocabularies/validation/limitLength.js
 var require_limitLength = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4831,9 +4831,9 @@ var require_limitLength = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/pattern.js
+// node_modules/ajv/dist/vocabularies/validation/pattern.js
 var require_pattern = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -4868,9 +4868,9 @@ var require_pattern = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitProperties.js
+// node_modules/ajv/dist/vocabularies/validation/limitProperties.js
 var require_limitProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4897,9 +4897,9 @@ var require_limitProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/required.js
+// node_modules/ajv/dist/vocabularies/validation/required.js
 var require_required = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -4979,9 +4979,9 @@ var require_required = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitItems.js
+// node_modules/ajv/dist/vocabularies/validation/limitItems.js
 var require_limitItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5008,9 +5008,9 @@ var require_limitItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/equal.js
+// node_modules/ajv/dist/runtime/equal.js
 var require_equal = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/equal.js"(exports) {
+  "node_modules/ajv/dist/runtime/equal.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var equal = require_fast_deep_equal();
@@ -5019,9 +5019,9 @@ var require_equal = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
+// node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
 var require_uniqueItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dataType_1 = require_dataType();
@@ -5086,9 +5086,9 @@ var require_uniqueItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/const.js
+// node_modules/ajv/dist/vocabularies/validation/const.js
 var require_const = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5115,9 +5115,9 @@ var require_const = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/enum.js
+// node_modules/ajv/dist/vocabularies/validation/enum.js
 var require_enum = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5164,9 +5164,9 @@ var require_enum = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/index.js
+// node_modules/ajv/dist/vocabularies/validation/index.js
 var require_validation = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var limitNumber_1 = require_limitNumber();
@@ -5202,9 +5202,9 @@ var require_validation = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
+// node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
 var require_additionalItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateAdditionalItems = void 0;
@@ -5255,9 +5255,9 @@ var require_additionalItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/items.js
+// node_modules/ajv/dist/vocabularies/applicator/items.js
 var require_items = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateTuple = void 0;
@@ -5312,9 +5312,9 @@ var require_items = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
+// node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
 var require_prefixItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var items_1 = require_items();
@@ -5329,9 +5329,9 @@ var require_prefixItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/items2020.js
+// node_modules/ajv/dist/vocabularies/applicator/items2020.js
 var require_items2020 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5364,9 +5364,9 @@ var require_items2020 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/contains.js
+// node_modules/ajv/dist/vocabularies/applicator/contains.js
 var require_contains = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5458,9 +5458,9 @@ var require_contains = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/dependencies.js
+// node_modules/ajv/dist/vocabularies/applicator/dependencies.js
 var require_dependencies = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateSchemaDeps = exports.validatePropertyDeps = exports.error = void 0;
@@ -5552,9 +5552,9 @@ var require_dependencies = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
+// node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
 var require_propertyNames = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5595,9 +5595,9 @@ var require_propertyNames = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
+// node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
 var require_additionalProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5701,9 +5701,9 @@ var require_additionalProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/properties.js
+// node_modules/ajv/dist/vocabularies/applicator/properties.js
 var require_properties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var validate_1 = require_validate();
@@ -5759,9 +5759,9 @@ var require_properties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
+// node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
 var require_patternProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5833,9 +5833,9 @@ var require_patternProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/not.js
+// node_modules/ajv/dist/vocabularies/applicator/not.js
 var require_not = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -5864,9 +5864,9 @@ var require_not = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/anyOf.js
+// node_modules/ajv/dist/vocabularies/applicator/anyOf.js
 var require_anyOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5881,9 +5881,9 @@ var require_anyOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/oneOf.js
+// node_modules/ajv/dist/vocabularies/applicator/oneOf.js
 var require_oneOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5939,9 +5939,9 @@ var require_oneOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/allOf.js
+// node_modules/ajv/dist/vocabularies/applicator/allOf.js
 var require_allOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -5966,9 +5966,9 @@ var require_allOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/if.js
+// node_modules/ajv/dist/vocabularies/applicator/if.js
 var require_if = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6035,9 +6035,9 @@ var require_if = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/thenElse.js
+// node_modules/ajv/dist/vocabularies/applicator/thenElse.js
 var require_thenElse = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -6053,9 +6053,9 @@ var require_thenElse = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/index.js
+// node_modules/ajv/dist/vocabularies/applicator/index.js
 var require_applicator = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var additionalItems_1 = require_additionalItems();
@@ -6101,9 +6101,9 @@ var require_applicator = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js
+// node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js
 var require_dynamicAnchor = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.dynamicAnchor = void 0;
@@ -6136,9 +6136,9 @@ var require_dynamicAnchor = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js
+// node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js
 var require_dynamicRef = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.dynamicRef = void 0;
@@ -6182,9 +6182,9 @@ var require_dynamicRef = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js
+// node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js
 var require_recursiveAnchor = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dynamicAnchor_1 = require_dynamicAnchor();
@@ -6203,9 +6203,9 @@ var require_recursiveAnchor = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js
+// node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js
 var require_recursiveRef = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dynamicRef_1 = require_dynamicRef();
@@ -6218,9 +6218,9 @@ var require_recursiveRef = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/index.js
+// node_modules/ajv/dist/vocabularies/dynamic/index.js
 var require_dynamic = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dynamicAnchor_1 = require_dynamicAnchor();
@@ -6232,9 +6232,9 @@ var require_dynamic = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/dependentRequired.js
+// node_modules/ajv/dist/vocabularies/validation/dependentRequired.js
 var require_dependentRequired = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/dependentRequired.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/dependentRequired.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dependencies_1 = require_dependencies();
@@ -6249,9 +6249,9 @@ var require_dependentRequired = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js
+// node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js
 var require_dependentSchemas = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dependencies_1 = require_dependencies();
@@ -6265,9 +6265,9 @@ var require_dependentSchemas = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitContains.js
+// node_modules/ajv/dist/vocabularies/validation/limitContains.js
 var require_limitContains = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitContains.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitContains.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -6285,9 +6285,9 @@ var require_limitContains = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/next.js
+// node_modules/ajv/dist/vocabularies/next.js
 var require_next = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/next.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/next.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dependentRequired_1 = require_dependentRequired();
@@ -6298,9 +6298,9 @@ var require_next = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js
+// node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js
 var require_unevaluatedProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6364,9 +6364,9 @@ var require_unevaluatedProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js
+// node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js
 var require_unevaluatedItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6408,9 +6408,9 @@ var require_unevaluatedItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/unevaluated/index.js
+// node_modules/ajv/dist/vocabularies/unevaluated/index.js
 var require_unevaluated = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/unevaluated/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/unevaluated/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var unevaluatedProperties_1 = require_unevaluatedProperties();
@@ -6420,9 +6420,9 @@ var require_unevaluated = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/format/format.js
+// node_modules/ajv/dist/vocabularies/format/format.js
 var require_format = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6510,9 +6510,9 @@ var require_format = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/format/index.js
+// node_modules/ajv/dist/vocabularies/format/index.js
 var require_format2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var format_1 = require_format();
@@ -6521,9 +6521,9 @@ var require_format2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/metadata.js
+// node_modules/ajv/dist/vocabularies/metadata.js
 var require_metadata = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.contentVocabulary = exports.metadataVocabulary = void 0;
@@ -6544,9 +6544,9 @@ var require_metadata = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/draft2020.js
+// node_modules/ajv/dist/vocabularies/draft2020.js
 var require_draft2020 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/draft2020.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/draft2020.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var core_1 = require_core2();
@@ -6572,9 +6572,9 @@ var require_draft2020 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/discriminator/types.js
+// node_modules/ajv/dist/vocabularies/discriminator/types.js
 var require_types = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.DiscrError = void 0;
@@ -6586,9 +6586,9 @@ var require_types = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/discriminator/index.js
+// node_modules/ajv/dist/vocabularies/discriminator/index.js
 var require_discriminator = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6691,9 +6691,9 @@ var require_discriminator = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/schema.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/schema.json
 var require_schema = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/schema.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/schema.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/schema",
@@ -6751,9 +6751,9 @@ var require_schema = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json
 var require_applicator2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/applicator",
@@ -6804,9 +6804,9 @@ var require_applicator2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json
 var require_unevaluated2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/unevaluated",
@@ -6824,9 +6824,9 @@ var require_unevaluated2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json
 var require_content = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/content",
@@ -6845,9 +6845,9 @@ var require_content = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json
 var require_core3 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/core",
@@ -6901,9 +6901,9 @@ var require_core3 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json
 var require_format_annotation = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/format-annotation",
@@ -6920,9 +6920,9 @@ var require_format_annotation = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json
 var require_meta_data = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/meta-data",
@@ -6961,9 +6961,9 @@ var require_meta_data = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json
 var require_validation2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/validation",
@@ -7056,9 +7056,9 @@ var require_validation2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/index.js
+// node_modules/ajv/dist/refs/json-schema-2020-12/index.js
 var require_json_schema_2020_12 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/index.js"(exports) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var metaSchema = require_schema();
@@ -7091,9 +7091,9 @@ var require_json_schema_2020_12 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/2020.js
+// node_modules/ajv/dist/2020.js
 var require__ = __commonJS({
-  "../pr3/node_modules/ajv/dist/2020.js"(exports, module) {
+  "node_modules/ajv/dist/2020.js"(exports, module) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.MissingRefError = exports.ValidationError = exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = exports.Ajv2020 = void 0;
@@ -7168,7 +7168,7 @@ var require__ = __commonJS({
   }
 });
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/numeric-answer.js
+// node_modules/octos-lesson-language/dist/packages/core/src/numeric-answer.js
 var FULL_WIDTH = {
   "\uFF0D": "-",
   "\u2212": "-",
@@ -7252,10 +7252,10 @@ function numericRowBlankCompletion(blank) {
   return blankCompletion(blank);
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/index.js
+// node_modules/octos-lesson-language/dist/packages/core/src/index.js
 var import__ = __toESM(require__(), 1);
 
-// ../pr3/node_modules/octos-lesson-language/dist/schema/authoring/v0.1.schema.json
+// node_modules/octos-lesson-language/dist/schema/authoring/v0.1.schema.json
 var v0_1_schema_default = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   $id: "https://octos.dev/schema/lesson/authoring/0.1",
@@ -8440,7 +8440,7 @@ var v0_1_schema_default = {
   }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/math-expression.js
+// node_modules/octos-lesson-language/dist/packages/core/src/math-expression.js
 var FUNCTIONS = {
   abs: Math.abs,
   acos: Math.acos,
@@ -8615,7 +8615,7 @@ function evaluateMathExpression(expression, variables) {
   return result;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/solid-face-targets.js
+// node_modules/octos-lesson-language/dist/packages/core/src/solid-face-targets.js
 function solidFaceKeys(object2) {
   const numbered = (prefix, count) => Array.from({ length: count }, (_, index) => `${prefix}-${index + 1}`);
   switch (object2.kind) {
@@ -8658,7 +8658,7 @@ function solidFaceTarget(objectId, face) {
   return `${objectId}-${face}-face`;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line.js
 var NUMBER_LINE_KIND = "number_line";
 var NUMBER_LINE_FEATURE = "plugin:math/number-line@1";
 var NUMBER_LINE_PLUGIN_VERSION = "0.2.0";
@@ -8929,7 +8929,7 @@ function planJumpLanes(content, jumps) {
   });
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model.js
 var FRACTION_MODEL_KIND = "fraction_model";
 var FRACTION_MODEL_FEATURE = "plugin:math/fraction-model@1";
 var FRACTION_MODEL_PLUGIN_VERSION = "0.4.0";
@@ -9057,7 +9057,7 @@ function validateFractionModelContent(raw, path, fail4, options = {}) {
   }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade.js
 var BASE_TEN_TRADE_KIND = "base_ten_trade";
 var BASE_TEN_TRADE_FEATURE = "plugin:math/base-ten-trade@1";
 var BASE_TEN_TRADE_PLUGIN_VERSION = "0.5.0";
@@ -9365,7 +9365,7 @@ function baseTenFacts(mat) {
   return { value: value2, no_trade_left: noTradeLeft, digits, counts: places.map((p) => mat.counts[p]), parts, equation: `${value2} = ${parts.join(" + ")}` };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart.js
 var PLACE_VALUE_CHART_KIND = "place_value_chart";
 var PLACE_VALUE_CHART_FEATURE = "plugin:math/place-value-chart@1";
 var PLACE_VALUE_CHART_PLUGIN_VERSION = "0.8.0";
@@ -9693,7 +9693,7 @@ var COLUMN = 2 * DISK + GAP + 2 * PAD;
 var ROWS = Math.ceil(PLACE_VALUE_MAX_PER_PLACE / 2);
 var BOX = 2 * PAD + ROWS * DISK + (ROWS - 1) * GAP;
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade.js
 var PLACE_VALUE_TRADE_KIND = "place_value_trade";
 var PLACE_VALUE_TRADE_FEATURE = "plugin:math/place-value-trade@1";
 var PLACE_VALUE_TRADE_PLUGIN_VERSION = "0.9.0";
@@ -10305,7 +10305,7 @@ function placeValueTradeStepSentences(problem, k, language = "en-US") {
   return sentences;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten.js
 var MAKE_TEN_KIND = "make_ten";
 var MAKE_TEN_FEATURE = "plugin:math/make-ten@1";
 var MAKE_TEN_PLUGIN_VERSION = "0.10.0";
@@ -10593,7 +10593,7 @@ function makeTenStepSentences(problem, from, to, language = "en-US") {
   return sentences;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten.js
 var PLACE_VALUE_TIMES_TEN_KIND = "place_value_times_ten";
 var PLACE_VALUE_TIMES_TEN_FEATURE = "plugin:math/place-value-times-ten@1";
 var PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION = "0.11.0";
@@ -11124,7 +11124,7 @@ var placeValueTimesTenRowWidth = (k) => k * (GEO.D + GEO.G) - GEO.G + 2 * GEO.RP
 var ROW_W = placeValueTimesTenRowWidth(10);
 var WIDE = ROW_W + 2 * GEO.CP;
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare.js
 var PLACE_VALUE_COMPARE_KIND = "place_value_compare";
 var PLACE_VALUE_COMPARE_FEATURE = "plugin:math/place-value-compare@1";
 var PLACE_VALUE_COMPARE_PLUGIN_VERSION = "0.12.0";
@@ -11545,7 +11545,7 @@ function placeValueCompareStepSentences(pair, from, to, language = "en-US") {
   return sentences;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/cards.js
+// node_modules/octos-lesson-language/dist/packages/core/src/cards.js
 function wholeForwardDemonstration(spec) {
   return Object.freeze({
     range: spec.range,
@@ -12356,7 +12356,7 @@ function tapCardKindList(conjunction = "or", names = TAP_CARD_KIND_NAMES) {
 var LESSON_TAP_CARD_KIND_NAMES = Object.freeze(TAP_CARD_KIND_NAMES.filter((name) => !TAP_CARD_KINDS[name].demonstration));
 var lessonTapCardKindList = (conjunction = "or") => tapCardKindList(conjunction, LESSON_TAP_CARD_KIND_NAMES);
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/capabilities.js
+// node_modules/octos-lesson-language/dist/packages/core/src/capabilities.js
 var OLL_NODE_KINDS = [
   "text",
   "math",
@@ -12445,7 +12445,7 @@ function collectBindingCapabilities() {
 }
 var OLL_CANONICAL_BINDING_CAPABILITIES = collectBindingCapabilities();
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/spoken-math.js
+// node_modules/octos-lesson-language/dist/packages/core/src/spoken-math.js
 var GREEK_EN = {
   alpha: "alpha",
   beta: "beta",
@@ -12489,7 +12489,7 @@ var ZH = {
   greek: { ...GREEK_EN, pi: "\u6D3E" }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/manifest.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/manifest.js
 var MATH_PLUGIN_MANIFEST = {
   id: "math",
   // 0.2.0: the number line (decision 0013). 0.3.0: jump lanes for several jumps on one line (decision 0017).
@@ -12509,7 +12509,7 @@ var MATH_PLUGIN_MANIFEST = {
   ollCore: ">=0.10.0"
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/execution-requirements.js
+// node_modules/octos-lesson-language/dist/packages/core/src/execution-requirements.js
 var OLL_EXECUTION_FEATURES = Object.freeze({
   "canonical:0.1": "0.1.0",
   ...Object.fromEntries(OLL_NODE_KINDS.map((kind) => [`node:${kind}`, "0.1.0"])),
@@ -12628,7 +12628,7 @@ var FIRST_PARTY_EXTENSIONS = Object.freeze([
 var FIRST_PARTY_FEATURES = Object.freeze(Object.assign({}, ...FIRST_PARTY_EXTENSIONS.map((extension) => extension.features)));
 var PLUGIN_NODE_FEATURES = Object.freeze({ [NUMBER_LINE_KIND]: NUMBER_LINE_FEATURE, [FRACTION_MODEL_KIND]: FRACTION_MODEL_FEATURE, [BASE_TEN_TRADE_KIND]: BASE_TEN_TRADE_FEATURE, [PLACE_VALUE_CHART_KIND]: PLACE_VALUE_CHART_FEATURE, [PLACE_VALUE_TRADE_KIND]: PLACE_VALUE_TRADE_FEATURE, [MAKE_TEN_KIND]: MAKE_TEN_FEATURE, [PLACE_VALUE_TIMES_TEN_KIND]: PLACE_VALUE_TIMES_TEN_FEATURE, [PLACE_VALUE_COMPARE_KIND]: PLACE_VALUE_COMPARE_FEATURE });
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/opening.js
+// node_modules/octos-lesson-language/dist/packages/core/src/opening.js
 function applyLessonOpeningPolicy(source, policy = { kind: "preserve" }) {
   const result = structuredClone(source);
   if (policy.kind === "preserve" || source.board_context?.references.length)
@@ -12655,7 +12655,7 @@ function applyLessonOpeningPolicy(source, policy = { kind: "preserve" }) {
   return result;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/index.js
+// node_modules/octos-lesson-language/dist/packages/core/src/index.js
 var ajv = new import__.Ajv2020({ allErrors: true, strict: false });
 var validateAuthoringDocument = ajv.compile(v0_1_schema_default);
 var ALIAS_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
@@ -15578,12 +15578,12 @@ function canonicalizeState(state) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/demonstration-pace.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/demonstration-pace.js
 var DEMONSTRATION_STEP_MS = 2e3;
 var DEMONSTRATION_HOLD_MS = 600;
 var DEMONSTRATION_SLOT_MS = DEMONSTRATION_STEP_MS + DEMONSTRATION_HOLD_MS;
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/web-runtime/src/solids.js
+// node_modules/octos-lesson-language/dist/packages/web-runtime/src/solids.js
 var ROUND = 40;
 var BANDS = 16;
 var TUBE = 18;
@@ -15878,7 +15878,7 @@ function sphereBands(c, radii, upperHalf) {
   return facets;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/solid-measures.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/solid-measures.js
 var gcd2 = (a, b) => {
   a = a < 0n ? -a : a;
   b = b < 0n ? -b : b;
@@ -16133,7 +16133,7 @@ function solidMeasuresText(solid, show, language) {
   return parts.join(zh ? "\uFF1B" : "; ");
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/solids.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/solids.js
 function regularRadius(solid) {
   return "radius" in solid ? solid.radius : solid.side / (2 * Math.sin(Math.PI / solid.sides));
 }
@@ -16490,7 +16490,7 @@ function buildSolid(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/rearrangement.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/rearrangement.js
 var REARRANGEMENT_CONSTRUCTIONS = {
   right_triangle_square: {
     title: "\u76F4\u89D2\u4E09\u89D2\u5F62\u91CD\u6392\u4E0E\u9762\u79EF\u5173\u7CFB",
@@ -16574,7 +16574,7 @@ function rearrangementRecipe(construction, first, second) {
   return void 0;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/geometry.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/geometry.js
 var write = (input, kind, content) => ({ do: "write", as: input.as, kind, role: input.role, content, place: input.place });
 function buildCircleAndArc(input) {
   const { radius, angle, t } = input;
@@ -16896,7 +16896,7 @@ function buildGeometricRearrangement(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/scene3d-surfaces.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/scene3d-surfaces.js
 var DOMAIN_CANDIDATE_HALF_SPANS = [2, 5, 10, 20, 50, 100];
 var DOMAIN_REFINEMENT_STEPS = 12;
 var DOMAIN_MARGIN = 1.1;
@@ -17014,7 +17014,7 @@ function buildImplicitSurfaceObject(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/surfaces.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/surfaces.js
 var SURFACE_SCENE_CAMERA = { yaw: 0.72, pitch: 0.55, zoom: 1 };
 function sectionScene(input, content, section, parts) {
   const base = input.as;
@@ -17116,7 +17116,7 @@ function buildImplicitSurface(input) {
   }, input.section, { surface: `${base}#surface`, section: `${base}#section`, intersection: `${base}#section` });
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-builder.js
 var driven = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildNumberLine(input) {
   const bindings = [];
@@ -17176,7 +17176,7 @@ function buildNumberLine(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model-builder.js
 var driven2 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildFractionModel(input) {
   const bindings = [];
@@ -17221,7 +17221,7 @@ function buildFractionModel(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade-builder.js
 var driven3 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildBaseTenTrade(input) {
   const bindings = [];
@@ -17257,7 +17257,7 @@ function buildBaseTenTrade(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart-builder.js
 var driven4 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueChart(input) {
   const bindings = [];
@@ -17298,7 +17298,7 @@ function buildPlaceValueChart(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade-builder.js
 var driven5 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueTrade(input) {
   const bindings = [];
@@ -17338,7 +17338,7 @@ function buildPlaceValueTrade(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten-builder.js
 var driven6 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildMakeTen(input) {
   const bindings = [];
@@ -17367,7 +17367,7 @@ function buildMakeTen(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten-builder.js
 var driven7 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueTimesTen(input) {
   const bindings = [];
@@ -17412,7 +17412,7 @@ function buildPlaceValueTimesTen(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare-builder.js
 var driven8 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueCompare(input) {
   const bindings = [];
@@ -17449,10 +17449,10 @@ function buildPlaceValueCompare(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-form.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-form.js
 var NUMBER_LINE_FORM_LIMITS = { span: 40, subdivisions: NUMBER_LINE_LIMITS.subdivisions, moves: 3 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-tokens.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-tokens.js
 var PlotDerivationRefusal = class extends Error {
   path;
   constructor(path, message) {
@@ -17499,7 +17499,7 @@ function checkPlotFormula(tokens, path) {
   }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-marks.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-marks.js
 var constant = (value2) => ({ text: formatNumber(value2), value: value2 });
 var formatNumber = (value2) => Object.is(value2, -0) ? "0" : String(Number(value2.toPrecision(12)));
 var isZero = (scalar) => scalar.value === 0;
@@ -17695,7 +17695,7 @@ function crossCheck(tokens, [c, b, a], { variables, samples }, path) {
     }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-domain-range.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-domain-range.js
 function treeOf(tokens) {
   const stack = [];
   tokens.forEach((token, index) => {
@@ -17963,7 +17963,7 @@ function pieceBars(pieces, want, path) {
   }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/interval.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/interval.js
 var ALL = [-Infinity, Infinity];
 var finite = ([lo, hi]) => Number.isFinite(lo) && Number.isFinite(hi);
 function times2(a, b) {
@@ -18100,7 +18100,7 @@ function signOf([lo, hi]) {
   return lo > 0 ? "positive" : hi < 0 ? "negative" : "unknown";
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/card-how-to.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/card-how-to.js
 var HOW_TO = Object.freeze({
   [BASE_TEN_TRADE_KIND]: baseTenHowTo,
   [PLACE_VALUE_CHART_KIND]: placeValueHowTo,
@@ -18110,7 +18110,7 @@ var HOW_TO = Object.freeze({
   [PLACE_VALUE_COMPARE_KIND]: placeValueCompareHowTo
 });
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/index.js
 var MATH_SUBJECT_DESCRIPTION = {
   "zh-CN": "\u6570\u5B66\uFF1A\u6570\u4E0E\u8FD0\u7B97\u3001\u4EE3\u6570\u3001\u51FD\u6570\u4E0E\u56FE\u50CF\u3001\u51E0\u4F55\u3001\u7EDF\u8BA1\u4E0E\u6982\u7387",
   "en-US": "Mathematics: number, algebra, functions and graphs, geometry, statistics and probability"
@@ -18918,7 +18918,7 @@ var SIDE_COUNT = { min: 3, max: 384 };
 var UNIT_SQUARES_PER_SIDE = { min: 1, max: 8 };
 var SCENE_FIRST_CAMERA = { yaw: 0.72, pitch: 0.55, zoom: 1 };
 var PLACE_VALUE_CHART_GUIDANCE_HEAD = "\u6570\u4F4D\u8868\uFF1A\u7167\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u6216\u6BCF\u4E00\u4F4D\u6709\u51E0\u4E2A\u6446\u51FA\u4E00\u4E2A\u6570\uFF0C\u6216\u628A\u4E00\u4E2A\u6570\u6309\u6570\u4F4D\u4E00\u4F4D\u4E00\u4F4D\u62C6\u5F00\uFF08\u5230\u767E\u4E07\u4F4D\u548C\u5343\u5206\u4F4D\uFF09\u3002\u4E0D\u7528\u4E8E\u6BD4\u8F83\u4E24\u4E2A\u6570\u3001\u5341\u4E2A\u8FD9\u4E00\u4F4D\u662F\u5DE6\u8FB9\u4E00\u4F4D\u7684\u4E00\u4E2A\u3001\u5728\u8868\u4E0A\u52A0\u51CF\u3001\u51D1\u6574";
-var PLACE_VALUE_CHART_GUIDANCE_TAIL = "\uFF0C\u4E5F\u4E0D\u7528\u4E8E\u4F4E\u5E74\u7EA7\u7684\u5341\u4E2A\u4E00\u6362\u4E00\u4E2A\u5341\uFF08\u7528\u65B9\u5757\uFF09\u3002\u6570\u503C\u4F9D\u6B21\u662F\u9898\u76EE\u7684\u6570\u548C\u7EC3\u4E60\u7684\u6570\uFF08\u53E6\u4E00\u4E2A\u6570\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u514D\u5F97\u5B69\u5B50\u7167\u6284\u6F14\u793A\uFF09\uFF0C\u6570\u503C\u5199\u8FD9\u4E2A\u6570\u672C\u8EAB\uFF08\u5982 0.309\uFF09\uFF0C\u4E0D\u5199 0\uFF1A\u8868\u4E00\u5F00\u59CB\u662F\u7A7A\u7684\uFF0C\u7531\u7A0B\u5E8F\u6446\uFF0C\u5199\u5B9E\u9645\u5927\u5C0F\uFF0826.075\uFF09\uFF0C\u6700\u591A\u4E09\u4F4D\u5C0F\u6570\u3002given \u662F\u5361\u7247\u4E0A\u7ED9\u51FA\u7684\uFF1A\u6446\u6570\u5199 name\uFF08\u8BFB\u6CD5\uFF09\u3001expanded\uFF08\u503C\u7684\u548C\uFF0C\u5982 4,000 + 50\uFF09\u3001expanded_factors\uFF08\u5982 4 \xD7 1,000 + 5 \xD7 10\uFF09\u6216 place_counts\uFF08\u5982 8\u4E2A\u5343\u30016\u4E2A\u5341\u548C3\u4E2A\u4E00\uFF09\uFF1B\u62C6\u6570\u5199 numeral\uFF0C\u62C6\u7684\u6570\u6709\u5C0F\u6570\u65F6\u6574\u6570\u90E8\u5206\u82F1\u6587\u8BFE\u4E0D\u8D85\u8FC7\u4E09\u4F4D\u3001\u4E2D\u6587\u8BFE\u4E0D\u8D85\u8FC7\u56DB\u4F4D\u3002\u53EA\u6709\u4E00\u4F4D\u4E0D\u662F\u96F6\u7684\u6570\uFF084000\u30010.05\uFF09\u4E0D\u7528 expanded\uFF0C\u4E5F\u4E0D\u62C6\u3002\u5E26\u4E58\u53F7\u7684\u5C0F\u6570\u5199\u6CD5\uFF083 \xD7 (1/10)\uFF09\u53EA\u7528\u4E8E\u82F1\u6587\u4E94\u5E74\u7EA7\u7684\u5C0F\u6570\u9898\u6216\u9898\u76EE\u81EA\u5DF1\u8FD9\u6837\u5199\uFF1B\u4E2D\u6587\u8BFE\u7528 place_counts\uFF083\u4E2A0.1\u30019\u4E2A0.01\u548C2\u4E2A0.001\uFF09\u6216\u503C\u7684\u548C\uFF080.3 + 0.09 + 0.002\uFF09\u3002\u5361\u7247\u4E0A\u7684\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u548C\u6570\u5B57\u90FD\u7531\u7A0B\u5E8F\u5199\u3002\u6446\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u73B0\u5728\u7684\u503C\uFF1A\u4ECE 0 \u8D77\uFF0C\u6BCF\u4E00\u6B65\u6446\u4E0A\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u901A\u5E38\u4ECE\u6700\u9AD8\u4F4D\u8D77\uFF0860408\uFF1A\u5148\u5230 60000\uFF0C\u518D\u5230 60400\uFF0C\u6700\u540E 60408\uFF09\uFF1B\u540E\u9762\u7684\u8282\u518D\u5199\u8FD9\u4E2A\u6570\uFF0C\u8868\u4E0D\u53D8\u3002\u62C6\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u8FD8\u5269\u7684\uFF1A\u6BCF\u4E00\u6B65\u62FF\u51FA\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u5982 60408 \u5148\u5230 408\uFF0C\u518D\u5230 8\uFF0C\u6700\u540E\u5230 0\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u5BF9\u9898\u76EE\u7684\u6570\u5199\u4E00\u4E2A\u6570\u503C\u76EE\u6807\u9898\uFF08\u6570\u503C\u5199\u7EC3\u4E60\u7684\u6570\uFF09\uFF0C\u5B69\u5B50\u5728\u8868\u4E0A\u6446\u51FA\u6216\u62C6\u5F00\u7EC3\u4E60\u7684\u6570\uFF1B\u6446\u6570\u9898\u7684\u9898\u76EE\u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u6570\uFF08\u5361\u7247\u4E0A\u5DF2\u7ECF\u7ED9\u51FA\u5B83\u7684\u8BFB\u6CD5\u6216\u5C55\u5F00\u5F0F\uFF09\uFF1B\u62C6\u5B8C\u4EE5\u540E\u7A0B\u5E8F\u51FA\u4E00\u884C\u7A7A\uFF0C\u5199\u6BCF\u4E00\u90E8\u5206\u662F\u591A\u5C11\u3002\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u5343\u4F4D\u3001\u5341\u5206\u4F4D\u3001hundreds\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247";
+var PLACE_VALUE_CHART_GUIDANCE_TAIL = "\uFF0C\u4E5F\u4E0D\u7528\u4E8E\u4F4E\u5E74\u7EA7\u7684\u5341\u4E2A\u4E00\u6362\u4E00\u4E2A\u5341\uFF08\u7528\u65B9\u5757\uFF09\u3002\u6570\u503C\u4F9D\u6B21\u662F\u9898\u76EE\u7684\u6570\u548C\u7EC3\u4E60\u7684\u6570\uFF08\u53E6\u4E00\u4E2A\u6570\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u514D\u5F97\u5B69\u5B50\u7167\u6284\u6F14\u793A\uFF09\uFF0C\u6570\u503C\u5199\u8FD9\u4E2A\u6570\u672C\u8EAB\uFF08\u5982 0.309\uFF09\uFF0C\u4E0D\u5199 0\uFF1A\u8868\u4E00\u5F00\u59CB\u662F\u7A7A\u7684\uFF0C\u7531\u7A0B\u5E8F\u6446\uFF0C\u5199\u5B9E\u9645\u5927\u5C0F\uFF0826.075\uFF09\uFF0C\u6700\u591A\u4E09\u4F4D\u5C0F\u6570\u3002given \u662F\u5361\u7247\u4E0A\u7ED9\u51FA\u7684\uFF1A\u6446\u6570\u5199 name\uFF08\u8BFB\u6CD5\uFF09\u3001expanded\uFF08\u503C\u7684\u548C\uFF0C\u5982 4,000 + 50\uFF09\u3001expanded_factors\uFF08\u5982 4 \xD7 1,000 + 5 \xD7 10\uFF09\u6216 place_counts\uFF08\u5982 8\u4E2A\u5343\u30016\u4E2A\u5341\u548C3\u4E2A\u4E00\uFF09\uFF1B\u62C6\u6570\u5199 numeral\uFF0C\u62C6\u7684\u6570\u6709\u5C0F\u6570\u65F6\u6574\u6570\u90E8\u5206\u82F1\u6587\u8BFE\u4E0D\u8D85\u8FC7\u4E09\u4F4D\u3001\u4E2D\u6587\u8BFE\u4E0D\u8D85\u8FC7\u56DB\u4F4D\u3002\u53EA\u6709\u4E00\u4F4D\u4E0D\u662F\u96F6\u7684\u6570\uFF084000\u30010.05\uFF09\u4E0D\u7528 expanded\uFF0C\u4E5F\u4E0D\u62C6\u3002\u5E26\u4E58\u53F7\u7684\u5C0F\u6570\u5199\u6CD5\uFF083 \xD7 (1/10)\uFF09\u53EA\u7528\u4E8E\u82F1\u6587\u4E94\u5E74\u7EA7\u7684\u5C0F\u6570\u9898\u6216\u9898\u76EE\u81EA\u5DF1\u8FD9\u6837\u5199\uFF1B\u4E2D\u6587\u8BFE\u7528 place_counts\uFF083\u4E2A0.1\u30019\u4E2A0.01\u548C2\u4E2A0.001\uFF09\u6216\u503C\u7684\u548C\uFF080.3 + 0.09 + 0.002\uFF09\u3002\u5361\u7247\u4E0A\u7684\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u548C\u6570\u5B57\u90FD\u7531\u7A0B\u5E8F\u5199\u3002\u6446\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u73B0\u5728\u7684\u503C\uFF1A\u4ECE 0 \u8D77\uFF0C\u6BCF\u4E00\u6B65\u6446\u4E0A\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u901A\u5E38\u4ECE\u6700\u9AD8\u4F4D\u8D77\uFF0860408\uFF1A\u5148\u5230 60000\uFF0C\u518D\u5230 60400\uFF0C\u6700\u540E 60408\uFF09\uFF1B\u540E\u9762\u7684\u8282\u518D\u5199\u8FD9\u4E2A\u6570\uFF0C\u8868\u4E0D\u53D8\u3002\u62C6\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u8FD8\u5269\u7684\uFF1A\u6BCF\u4E00\u6B65\u62FF\u51FA\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u5982 60408 \u5148\u5230 408\uFF0C\u518D\u5230 8\uFF0C\u6700\u540E\u5230 0\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 card_activities\uFF0C\u5B69\u5B50\u5728\u8868\u4E0A\u6446\u51FA\u6216\u62C6\u5F00\u7EC3\u4E60\u7684\u6570\uFF1B\u6446\u6570\u9898\u7684 goal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u6570\uFF08\u5361\u7247\u4E0A\u5DF2\u7ECF\u7ED9\u51FA\u5B83\u7684\u8BFB\u6CD5\u6216\u5C55\u5F00\u5F0F\uFF09\uFF1B\u62C6\u5B8C\u4EE5\u540E\u7A0B\u5E8F\u51FA\u4E00\u884C\u7A7A\uFF0C\u5199\u6BCF\u4E00\u90E8\u5206\u662F\u591A\u5C11\u3002\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u5343\u4F4D\u3001\u5341\u5206\u4F4D\u3001hundreds\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247";
 var MATH_RECIPES = {
   function_plot: {
     parts: ["whole", "primary_curve", "moving_point", "primary_control"],
@@ -19090,7 +19090,7 @@ var MATH_RECIPES = {
     // model never names a control).
     student_controls: [],
     required_features: ["trade_ten_for_one"],
-    model_guidance: "\u65B9\u5757\u6362\u4E00\u6362\uFF1A\u5341\u4E2A\u4E00\u6362\u4E00\u4E2A\u5341\uFF0C\u5341\u4E2A\u5341\u6362\u4E00\u4E2A\u767E\u3002\u6570\u503C\u4F9D\u6B21\u662F\u6563\u7684\u4E00\u3001\u5341\u7684\u4E2A\u6570\uFF0C\u9898\u76EE\u6709\u767E\u6216\u4E00\u5171\u6EE1100\u65F6\u518D\u52A0\u767E\u7684\u4E2A\u6570\uFF08\u6CA1\u6709\u767E\u51990\uFF09\uFF0C\u7167\u9898\u76EE\u5199\u3002\u4E00\u5171\u6EE1100\u65F6\u753B\u677F\u6709\u767E\u4F4D\uFF1A\u5341\u6EE1\u5341\u4E5F\u8981\u6362\u6210\u4E00\u4E2A\u767E\uFF0C\u901A\u5E38\u8BB2\u5230\u6BCF\u4E00\u4F4D\u90FD\u4E0D\u5230\u5341\u4E3A\u6B62\u3002\u8BB2\u5230\u4EA4\u6362\u7684\u90A3\u4E00\u523B\u628A\u201C\u4E00\u201D\u7684\u6570\u503C\u52A8\u753B\u5230\u6362\u5B8C\u7684\u4E2A\u6570\uFF08\u4E00\u6B21\u5C11\u6574\u5341\uFF0C\u598226\u52306\uFF09\uFF0C\u5341\u81EA\u5DF1\u8DDF\u7740\u591A\uFF1B\u6362\u767E\u5C31\u628A\u201C\u5341\u201D\u52A8\u753B\u5230\u6362\u5B8C\u7684\u4E2A\u6570\uFF08\u598211\u52301\uFF09\uFF0C\u767E\u81EA\u5DF1\u8DDF\u7740\u591A\u3002\u65B9\u5757\u7684\u603B\u6570\u6C38\u8FDC\u4E0D\u53D8\uFF0C\u53EA\u80FD\u4EA4\u6362\uFF1A\u628A\u4E00\u5806\u53D8\u6210\u53E6\u4E00\u4E2A\u6570\uFF08\u5982508\u52A03\u4E2A\u5341\u53D8\u6210538\uFF09\u4E0D\u80FD\u5728\u65B9\u5757\u4E0A\u7EC3\uFF0C\u7528\u586B\u6570\u9898\u95EE\u3002\u8BFE\u540E\u7EC3\u4E60\u65F6\u65B9\u5757\u56DE\u5230\u8BFE\u7A0B\u5F00\u5934\u90A3\u4E00\u5806\uFF0C\u5B69\u5B50\u81EA\u5DF1\u6362\uFF1B\u90A3\u4E00\u5806\u5DF2\u7ECF\u662F\u76EE\u6807\u65F6\uFF0C\u4ECE\u8BFE\u7A0B\u7ED3\u675F\u65F6\u90A3\u4E00\u5806\u5F00\u59CB\uFF0C\u6240\u4EE5\u201C\u6362\u56DE\u201D\u5F00\u5934\u7684\u4E2A\u6570\u4E5F\u53EF\u4EE5\u3002\u7EC3\u4E60\u7684\u76EE\u6807\u662F\u4EA4\u6362\u8DEF\u4E0A\u201C\u4E00\u201D\u6216\u201C\u5341\u201D\u7684\u67D0\u4E2A\u4E2A\u6570\uFF08\u6446\u9762\u753B\u597D\u4EE5\u540E\uFF0Cvisuals_for_section \u7ED9\u51FA loose_ones_as_traded\u3001tens_as_traded\uFF09\uFF0C\u8BF4\u6210\u201C\u6362\u6210\u51E0\u4E2A\u201D\uFF0C\u4E0D\u8BF4\u201C\u8C03\u5230\u201D\uFF1B\u65B9\u5757\u4E0A\u7684\u7EC3\u4E60\u8981\u7EC3\u672C\u8BFE goals \u91CC\u7684\u4EA4\u6362\u3002\u63D0\u793A\u8BB2\u6570\u5B66\uFF08\u5982\u5341\u4E2A\u4E00\u6362\u4E00\u4E2A\u5341\uFF09\uFF0C\u4E0D\u8BB2\u600E\u4E48\u64CD\u4F5C\u3002\u586B\u6570\u9898\u53E6\u51FA\u65B0\u9898\u65F6\u7528\u6587\u5B57\u8BF4\u4E00\u5806\u65B0\u7684\u65B9\u5757\uFF0C\u9898\u76EE\u53EA\u5199\u56DE\u7B54\u8981\u7528\u7684\u8BDD\uFF0C\u4E0D\u52A0\u548C\u8FD9\u9053\u9898\u65E0\u5173\u7684\u4E8B\u5B9E\u3002\u8BF4\u65B9\u5757\u53EA\u7528\u6570\u4F4D\u7684\u540D\u5B57\uFF1A\u4E00\u3001\u5341\u3001\u767E\uFF08\u5982\u201C10\u4E2A\u5341\u6362\u62101\u4E2A\u767E\u201D\uFF09\uFF0C\u4E0D\u53E6\u8D77\u540D\u5B57\uFF08\u5982\u201C\u5341\u6761\u201D\u201C\u767E\u677F\u201D\uFF09"
+    model_guidance: "\u65B9\u5757\u6362\u4E00\u6362\uFF1A\u5341\u4E2A\u4E00\u6362\u4E00\u4E2A\u5341\uFF0C\u5341\u4E2A\u5341\u6362\u4E00\u4E2A\u767E\u3002\u6570\u503C\u4F9D\u6B21\u662F\u6563\u7684\u4E00\u3001\u5341\u7684\u4E2A\u6570\uFF0C\u9898\u76EE\u6709\u767E\u6216\u4E00\u5171\u6EE1100\u65F6\u518D\u52A0\u767E\u7684\u4E2A\u6570\uFF08\u6CA1\u6709\u767E\u51990\uFF09\uFF0C\u7167\u9898\u76EE\u5199\u3002\u4E00\u5171\u6EE1100\u65F6\u753B\u677F\u6709\u767E\u4F4D\uFF1A\u5341\u6EE1\u5341\u4E5F\u8981\u6362\u6210\u4E00\u4E2A\u767E\uFF0C\u901A\u5E38\u8BB2\u5230\u6BCF\u4E00\u4F4D\u90FD\u4E0D\u5230\u5341\u4E3A\u6B62\u3002\u8BB2\u5230\u4EA4\u6362\u7684\u90A3\u4E00\u523B\u628A\u201C\u4E00\u201D\u7684\u6570\u503C\u52A8\u753B\u5230\u6362\u5B8C\u7684\u4E2A\u6570\uFF08\u4E00\u6B21\u5C11\u6574\u5341\uFF0C\u598226\u52306\uFF09\uFF0C\u5341\u81EA\u5DF1\u8DDF\u7740\u591A\uFF1B\u6362\u767E\u5C31\u628A\u201C\u5341\u201D\u52A8\u753B\u5230\u6362\u5B8C\u7684\u4E2A\u6570\uFF08\u598211\u52301\uFF09\uFF0C\u767E\u81EA\u5DF1\u8DDF\u7740\u591A\u3002\u65B9\u5757\u7684\u603B\u6570\u6C38\u8FDC\u4E0D\u53D8\uFF0C\u53EA\u80FD\u4EA4\u6362\uFF1A\u628A\u4E00\u5806\u53D8\u6210\u53E6\u4E00\u4E2A\u6570\uFF08\u5982508\u52A03\u4E2A\u5341\u53D8\u6210538\uFF09\u4E0D\u80FD\u5728\u65B9\u5757\u4E0A\u7EC3\uFF0C\u7528\u586B\u6570\u9898\u95EE\u3002\u8BFE\u540E\u7EC3\u4E60\u65F6\u65B9\u5757\u56DE\u5230\u8BFE\u7A0B\u5F00\u5934\u90A3\u4E00\u5806\uFF0C\u5B69\u5B50\u81EA\u5DF1\u6362\uFF1B\u90A3\u4E00\u5806\u5DF2\u7ECF\u662F\u76EE\u6807\u65F6\uFF0C\u4ECE\u8BFE\u7A0B\u7ED3\u675F\u65F6\u90A3\u4E00\u5806\u5F00\u59CB\uFF0C\u6240\u4EE5\u201C\u6362\u56DE\u201D\u5F00\u5934\u7684\u4E2A\u6570\u4E5F\u53EF\u4EE5\u3002\u7EC3\u4E60\u5199\u5728 number_activities\uFF08\u4E0D\u662F card_activities\uFF09\uFF0C\u76EE\u6807\u662F\u4EA4\u6362\u8DEF\u4E0A\u201C\u4E00\u201D\u6216\u201C\u5341\u201D\u7684\u67D0\u4E2A\u4E2A\u6570\uFF08\u6446\u9762\u753B\u597D\u4EE5\u540E\uFF0Cvisuals_for_section \u7ED9\u51FA loose_ones_as_traded\u3001tens_as_traded\uFF09\uFF0Cgoal \u8BF4\u6210\u201C\u6362\u6210\u51E0\u4E2A\u201D\uFF1B\u65B9\u5757\u4E0A\u7684\u7EC3\u4E60\u8981\u7EC3\u672C\u8BFE goals \u91CC\u7684\u4EA4\u6362\u3002\u63D0\u793A\u8BB2\u6570\u5B66\uFF08\u5982\u5341\u4E2A\u4E00\u6362\u4E00\u4E2A\u5341\uFF09\uFF0C\u4E0D\u8BB2\u600E\u4E48\u64CD\u4F5C\u3002\u586B\u6570\u9898\u53E6\u51FA\u65B0\u9898\u65F6\u7528\u6587\u5B57\u8BF4\u4E00\u5806\u65B0\u7684\u65B9\u5757\uFF0C\u9898\u76EE\u53EA\u5199\u56DE\u7B54\u8981\u7528\u7684\u8BDD\uFF0C\u4E0D\u52A0\u548C\u8FD9\u9053\u9898\u65E0\u5173\u7684\u4E8B\u5B9E\u3002\u8BF4\u65B9\u5757\u53EA\u7528\u6570\u4F4D\u7684\u540D\u5B57\uFF1A\u4E00\u3001\u5341\u3001\u767E\uFF08\u5982\u201C10\u4E2A\u5341\u6362\u62101\u4E2A\u767E\u201D\uFF09\uFF0C\u4E0D\u53E6\u8D77\u540D\u5B57\uFF08\u5982\u201C\u5341\u6761\u201D\u201C\u767E\u677F\u201D\uFF09"
   },
   // OLL decision 0025 (offered by default since 2026-11-26, owner): the place-value chart on lesson numbers, on the trading mat's
   // pattern. The model writes the question's number and a different practice number, what the card gives, the
@@ -19157,7 +19157,7 @@ var MATH_RECIPES = {
     // fixed text says how it is used.
     student_controls: [],
     required_features: ["column_add_subtract_trades"],
-    model_guidance: "\u6570\u4F4D\u8868\u52A0\u51CF\uFF08\u7AD6\u5F0F\uFF0C\u8FDB\u4F4D\u3001\u9000\u4F4D\u5C31\u662F\u4EA4\u6362\uFF09\uFF1A\u591A\u4F4D\u6570\u52A0\u51CF\uFF08\u5230\u5341\u4E07\u4F4D\uFF09\u548C\u5C0F\u6570\u52A0\u51CF\uFF08\u5230\u767E\u5206\u4F4D\uFF09\uFF0C\u81F3\u5C11\u6709\u4E00\u4F4D\u8981\u8FDB\u4F4D\u6216\u9000\u4F4D\uFF0C\u6700\u591A\u516D\u5217\uFF08\u4ECE\u4E24\u4E2A\u6570\u6700\u4F4E\u7684\u4E00\u4F4D\u5230\u4E24\u4E2A\u6570\u548C\u5F97\u6570\u6700\u9AD8\u7684\u4E00\u4F4D\uFF09\u3002\u4E0D\u7528\u4E8E\u6446\u6570\u3001\u62C6\u6570\u3001\u6BD4\u8F83\u3001\u51D1\u6574\u3001\u4E58\u6CD5\uFF0C\u4E5F\u4E0D\u7528\u4E8E\u4F4E\u5E74\u7EA7\u7684\u51D1\u5341\uFF08\u7528\u65B9\u5757\uFF09\u3002operation \u5199 add \u6216 subtract\u3002outline \u7684 numbers \u4F9D\u6B21\u5199\u8FD9\u4E94\u4E2A\u6570\uFF08\u4E0D\u52A8\u7684\u4E5F\u8981\u5199\uFF09\uFF1A\u7B2C\u4E00\u4E2A\u6570\u3001\u7B2C\u4E8C\u4E2A\u6570\uFF08\u51CF\u6CD5\u7B2C\u4E00\u4E2A\u6570\u4E0D\u5C0F\u4E8E\u7B2C\u4E8C\u4E2A\u6570\uFF09\u3001\u7EC3\u4E60\u7684\u7B2C\u4E00\u4E2A\u6570\u3001\u7EC3\u4E60\u7684\u7B2C\u4E8C\u4E2A\u6570\u3001\u505A\u5B8C\u4E86\u51E0\u5217\u3002\u6570\u503C\u5199\u5B9E\u9645\u5927\u5C0F\uFF082.75\uFF09\uFF0C\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\u3002\u7EC3\u4E60\u7684\u4E00\u5BF9\u662F\u53E6\u4E00\u5BF9\uFF08\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u514D\u5F97\u5B69\u5B50\u7167\u6284\u6F14\u793A\uFF09\uFF0C\u4E5F\u8981\u8FDB\u4F4D\u6216\u9000\u4F4D\uFF0C\u5217\u548C\u9898\u76EE\u7684\u4E00\u6837\uFF08\u540C\u6837\u591A\u7684\u6574\u6570\u4F4D\u548C\u5C0F\u6570\u4F4D\uFF0C\u9898\u76EE\u7684\u5F97\u6570\u591A\u51FA\u4E00\u4F4D\u65F6\u7EC3\u4E60\u7684\u4E5F\u591A\u51FA\u4E00\u4F4D\uFF09\u3002\u505A\u5B8C\u4E86\u51E0\u5217\u4ECE\u6700\u53F3\u8FB9\u4E00\u5217\u6570\u8D77\uFF0C\u5199 0\uFF1A\u8868\u4E00\u5F00\u59CB\u4E00\u5217\u4E5F\u6CA1\u6709\u505A\u3002\u6F14\u793A\u65F6\u628A\u5B83\u52A8\u753B\u5230 1\u30012\u2026\u2026\uFF1A\u6BCF\u5230\u4E00\u4E2A\u503C\uFF0C\u7A0B\u5E8F\u6309\u89C4\u5219\u505A\u5B8C\u53F3\u8FB9\u53C8\u4E00\u5217\uFF08\u5408\u8D77\u6765\u3001\u6EE1\u5341\u6362\u4E00\u3001\u4E0D\u591F\u62C6\u4E00\uFF09\uFF0C\u53EA\u5F80\u524D\u8D70\uFF0C\u540C\u4E00\u4E2A\u503C\u518D\u5199\u8868\u4E0D\u53D8\uFF1B\u6F14\u793A\u505A\u5B8C\u6BCF\u4E00\u5217\uFF0C\u4E00\u76F4\u5230\u5F97\u6570\uFF08\u6700\u540E\u4E00\u4E2A\u503C\u662F\u5217\u6570\uFF09\u3002\u4E24\u4E2A\u6570\u548C\u7EC3\u4E60\u7684\u6570\u4E0D\u52A8\u753B\u3002\u8981\u5728\u540E\u9762\u7684\u8282\u518D\u8BB2\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF0Coutline \u5728\u90A3\u4E00\u8282\u518D\u89C4\u5212\u4E00\u5F20\u6570\u4F4D\u8868\u52A0\u51CF\u5361\u7247\uFF08\u4E00\u8BFE\u6700\u591A\u4E24\u5F20\uFF09\uFF1B\u90A3\u4E00\u8282\u5728\u8FD9\u5F20\u5361\u7247\u7684 parameters \u91CC\u5199\u4F8B\u5B50\u7684\u4E24\u4E2A\u6570 example_first_number\u3001example_second_number\uFF08\u53E6\u4E00\u5BF9\uFF0C\u5217\u548C\u9898\u76EE\u7684\u4E00\u6837\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u4E5F\u4E0D\u662F\u7EC3\u4E60\u7684\uFF09\uFF0C\u8FD0\u7B97\u548C\u7B2C\u4E00\u5F20\u4E00\u6837\uFF0C\u7A0B\u5E8F\u7ED9\u5B83\u6F14\u793A\u7528\u7684\u6570\uFF1B\u7B2C\u4E8C\u5F20\u5361\u7247\u53EA\u6F14\u793A\uFF0C\u53E6\u4E00\u4E2A\u4F8B\u5B50\u753B\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u4E0A\uFF0C\u4E0D\u7528\u7EC3\u4E60\u7684\u6570\uFF0C\u7EC3\u4E60\u4ECD\u5728\u7B2C\u4E00\u5F20\u4E0A\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u5BF9\u505A\u5B8C\u4E86\u51E0\u5217\u5199\u4E00\u4E2A\u6570\u503C\u76EE\u6807\u9898\uFF0C\u76EE\u6807\u7531\u7A0B\u5E8F\u5B9A\uFF0C\u8FD9\u4E2A\u6570\u548C\u5B83\u7684\u503C\u4E0D\u5728\u8BDD\u91CC\u8BF4\uFF1B\u9898\u76EE\u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u8868\u4E0A\u7B97\u4E00\u7B97 4658 + 1573\u201D\uFF09\uFF0C\u5B69\u5B50\u5728\u8868\u4E0A\u505A\u5B8C\u7EC3\u4E60\u7684\u4E00\u5BF9\uFF0C\u7A0B\u5E8F\u518D\u81EA\u5DF1\u95EE\u5F97\u6570\uFF0C\u4E0D\u53E6\u51FA\u95EE\u8FD9\u4E00\u5BF9\u5F97\u6570\u7684\u586B\u6570\u9898\uFF1B\u9898\u76EE\u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u5F97\u6570\u3002\u8868\u4E0A\u7684\u6570\u3001\u5706\u7247\u548C\u64CD\u4F5C\u8BF4\u660E\u90FD\u7531\u5361\u7247\u81EA\u5DF1\u5199\uFF1B\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u4E2A\u4F4D\u3001\u5341\u5206\u4F4D\u3001hundreds\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
+    model_guidance: "\u6570\u4F4D\u8868\u52A0\u51CF\uFF08\u7AD6\u5F0F\uFF0C\u8FDB\u4F4D\u3001\u9000\u4F4D\u5C31\u662F\u4EA4\u6362\uFF09\uFF1A\u591A\u4F4D\u6570\u52A0\u51CF\uFF08\u5230\u5341\u4E07\u4F4D\uFF09\u548C\u5C0F\u6570\u52A0\u51CF\uFF08\u5230\u767E\u5206\u4F4D\uFF09\uFF0C\u81F3\u5C11\u6709\u4E00\u4F4D\u8981\u8FDB\u4F4D\u6216\u9000\u4F4D\uFF0C\u6700\u591A\u516D\u5217\uFF08\u4ECE\u4E24\u4E2A\u6570\u6700\u4F4E\u7684\u4E00\u4F4D\u5230\u4E24\u4E2A\u6570\u548C\u5F97\u6570\u6700\u9AD8\u7684\u4E00\u4F4D\uFF09\u3002\u4E0D\u7528\u4E8E\u6446\u6570\u3001\u62C6\u6570\u3001\u6BD4\u8F83\u3001\u51D1\u6574\u3001\u4E58\u6CD5\uFF0C\u4E5F\u4E0D\u7528\u4E8E\u4F4E\u5E74\u7EA7\u7684\u51D1\u5341\uFF08\u7528\u65B9\u5757\uFF09\u3002operation \u5199 add \u6216 subtract\u3002outline \u7684 numbers \u4F9D\u6B21\u5199\u8FD9\u4E94\u4E2A\u6570\uFF08\u4E0D\u52A8\u7684\u4E5F\u8981\u5199\uFF09\uFF1A\u7B2C\u4E00\u4E2A\u6570\u3001\u7B2C\u4E8C\u4E2A\u6570\uFF08\u51CF\u6CD5\u7B2C\u4E00\u4E2A\u6570\u4E0D\u5C0F\u4E8E\u7B2C\u4E8C\u4E2A\u6570\uFF09\u3001\u7EC3\u4E60\u7684\u7B2C\u4E00\u4E2A\u6570\u3001\u7EC3\u4E60\u7684\u7B2C\u4E8C\u4E2A\u6570\u3001\u505A\u5B8C\u4E86\u51E0\u5217\u3002\u6570\u503C\u5199\u5B9E\u9645\u5927\u5C0F\uFF082.75\uFF09\uFF0C\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\u3002\u7EC3\u4E60\u7684\u4E00\u5BF9\u662F\u53E6\u4E00\u5BF9\uFF08\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u514D\u5F97\u5B69\u5B50\u7167\u6284\u6F14\u793A\uFF09\uFF0C\u4E5F\u8981\u8FDB\u4F4D\u6216\u9000\u4F4D\uFF0C\u5217\u548C\u9898\u76EE\u7684\u4E00\u6837\uFF08\u540C\u6837\u591A\u7684\u6574\u6570\u4F4D\u548C\u5C0F\u6570\u4F4D\uFF0C\u9898\u76EE\u7684\u5F97\u6570\u591A\u51FA\u4E00\u4F4D\u65F6\u7EC3\u4E60\u7684\u4E5F\u591A\u51FA\u4E00\u4F4D\uFF09\u3002\u505A\u5B8C\u4E86\u51E0\u5217\u4ECE\u6700\u53F3\u8FB9\u4E00\u5217\u6570\u8D77\uFF0C\u5199 0\uFF1A\u8868\u4E00\u5F00\u59CB\u4E00\u5217\u4E5F\u6CA1\u6709\u505A\u3002\u6F14\u793A\u65F6\u628A\u5B83\u52A8\u753B\u5230 1\u30012\u2026\u2026\uFF1A\u6BCF\u5230\u4E00\u4E2A\u503C\uFF0C\u7A0B\u5E8F\u6309\u89C4\u5219\u505A\u5B8C\u53F3\u8FB9\u53C8\u4E00\u5217\uFF08\u5408\u8D77\u6765\u3001\u6EE1\u5341\u6362\u4E00\u3001\u4E0D\u591F\u62C6\u4E00\uFF09\uFF0C\u53EA\u5F80\u524D\u8D70\uFF0C\u540C\u4E00\u4E2A\u503C\u518D\u5199\u8868\u4E0D\u53D8\uFF1B\u6F14\u793A\u505A\u5B8C\u6BCF\u4E00\u5217\uFF0C\u4E00\u76F4\u5230\u5F97\u6570\uFF08\u6700\u540E\u4E00\u4E2A\u503C\u662F\u5217\u6570\uFF09\u3002\u4E24\u4E2A\u6570\u548C\u7EC3\u4E60\u7684\u6570\u4E0D\u52A8\u753B\u3002\u8981\u5728\u540E\u9762\u7684\u8282\u518D\u8BB2\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF0Coutline \u5728\u90A3\u4E00\u8282\u518D\u89C4\u5212\u4E00\u5F20\u6570\u4F4D\u8868\u52A0\u51CF\u5361\u7247\uFF08\u4E00\u8BFE\u6700\u591A\u4E24\u5F20\uFF09\uFF1B\u90A3\u4E00\u8282\u5728\u8FD9\u5F20\u5361\u7247\u7684 parameters \u91CC\u5199\u4F8B\u5B50\u7684\u4E24\u4E2A\u6570 example_first_number\u3001example_second_number\uFF08\u53E6\u4E00\u5BF9\uFF0C\u5217\u548C\u9898\u76EE\u7684\u4E00\u6837\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u4E5F\u4E0D\u662F\u7EC3\u4E60\u7684\uFF09\uFF0C\u8FD0\u7B97\u548C\u7B2C\u4E00\u5F20\u4E00\u6837\uFF0C\u7A0B\u5E8F\u7ED9\u5B83\u6F14\u793A\u7528\u7684\u6570\uFF1B\u7B2C\u4E8C\u5F20\u5361\u7247\u53EA\u6F14\u793A\uFF0C\u53E6\u4E00\u4E2A\u4F8B\u5B50\u753B\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u4E0A\uFF0C\u4E0D\u7528\u7EC3\u4E60\u7684\u6570\uFF0C\u7EC3\u4E60\u4ECD\u5728\u7B2C\u4E00\u5F20\u4E0A\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 card_activities\uFF0Cgoal \u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u8868\u4E0A\u7B97\u4E00\u7B97 4658 + 1573\u201D\uFF09\uFF0C\u5B69\u5B50\u5728\u8868\u4E0A\u505A\u5B8C\u7EC3\u4E60\u7684\u4E00\u5BF9\uFF0C\u7A0B\u5E8F\u518D\u81EA\u5DF1\u95EE\u5F97\u6570\uFF0C\u4E0D\u53E6\u51FA\u95EE\u8FD9\u4E00\u5BF9\u5F97\u6570\u7684\u586B\u6570\u9898\uFF1Bgoal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u5F97\u6570\u3002\u8868\u4E0A\u7684\u6570\u3001\u5706\u7247\u548C\u64CD\u4F5C\u8BF4\u660E\u90FD\u7531\u5361\u7247\u81EA\u5DF1\u5199\uFF1B\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u4E2A\u4F4D\u3001\u5341\u5206\u4F4D\u3001hundreds\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
   },
   // OLL decision 0027 (a trial): making ten to add on two ten frames (8 + 6 = 8 + 2 + 4 = 10 + 4). The model writes
   // the question's pair and a practice pair; the program supplies the count in the bigger number's frame (it starts
@@ -19199,7 +19199,7 @@ var MATH_RECIPES = {
     // fixed text says how it is used.
     student_controls: [],
     required_features: ["make_ten_to_add"],
-    model_guidance: "\u51D1\u5341\uFF08\u4E24\u4E2A\u5341\u683C\u6846\uFF09\uFF1A\u4E24\u4E2A\u4E00\u4F4D\u6570\u76F8\u52A0\u3001\u548C\u5927\u4E8E10\uFF08\u59828+6\uFF09\uFF0C\u5C0F\u6570\u5206\u51FA\u4E00\u90E8\u5206\u628A\u5927\u6570\u8865\u6210\u5341\u3002\u4E5F\u7528\u4E8E\u95EE\u201C\u5E94\u8BE5\u62C6\u54EA\u4E2A\u6570\u201D\u201C\u600E\u6837\u62C6\u7B97\u5F97\u5FEB\u201D\uFF1A\u5361\u7247\u753B\u5FEB\u7684\u62C6\u6CD5\uFF08\u62C6\u5C0F\u6570\u8865\u5927\u6570\uFF0C\u59824+9\u62C64\u88659\uFF09\uFF0C\u6162\u7684\u62C6\u6CD5\u53EA\u7528\u8BDD\u8BF4\uFF0C\u4E0D\u753B\u3002\u4E0D\u7528\u4E8E\u548C\u6B63\u597D\u662F10\u3001\u63A5\u7740\u6570\u3001\u7834\u5341\u51CF\u3001\u4E24\u4F4D\u6570\u52A0\u4E00\u4F4D\u6570\u3001\u4E09\u4E2A\u6570\u76F8\u52A0\u3002\u8FD9\u9053\u52A0\u6CD5\u7684\u753B\u9762\u662F\u8FD9\u5F20\u5361\u7247\uFF1B\u540E\u9762\u7684\u8282\u53EF\u4EE5\u518D\u7528\u6570\u8F74\u628A\u540C\u4E00\u9053\u52A0\u6CD5\u8D70\u4E00\u904D\uFF0C\u6570\u8F74\u4E0D\u4EE3\u66FF\u8FD9\u5F20\u5361\u7247\u3002outline \u7684 numbers \u4F9D\u6B21\u5199\u56DB\u4E2A\u6570\uFF1A\u9898\u76EE\u7684\u4E24\u4E2A\u6570\u3001\u7EC3\u4E60\u7684\u4E24\u4E2A\u6570\uFF08\u53E6\u4E00\u5BF9\uFF0C\u4E5F\u662F\u4E00\u4F4D\u6570\u3001\u548C\u5927\u4E8E10\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u6362\u987A\u5E8F\u4E5F\u4E0D\u7B97\uFF09\u3002\u7A0B\u5E8F\u518D\u8865\u4E24\u4E2A\u6570\uFF1A\u5927\u6570\u90A3\u4E00\u6846\u91CC\u6709\u51E0\u4E2A\uFF08\u5F00\u59CB\u5C31\u662F\u5927\u6570\uFF09\u3001\u79FB\u8FC7\u53BB\u51E0\u4E2A\uFF080\uFF09\u3002\u6F14\u793A\u65F6\u628A\u7B2C\u4E94\u4E2A\u6570\u52A8\u753B\u523010\uFF0C\u4E00\u76F4\u5230\u5927\u6570\u90A3\u4E00\u6846\u6EE1\u5341\uFF0C\u7A0B\u5E8F\u4E00\u4E2A\u4E00\u4E2A\u5730\u79FB\u5706\u7247\uFF1B\u522B\u7684\u6570\u4E0D\u52A8\u753B\u3002\u8981\u5728\u540E\u9762\u7684\u8282\u518D\u8BB2\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF0Coutline \u5728\u90A3\u4E00\u8282\u518D\u89C4\u5212\u4E00\u5F20\u51D1\u5341\u5361\u7247\uFF08\u4E00\u8BFE\u6700\u591A\u4E24\u5F20\uFF09\uFF1B\u90A3\u4E00\u8282\u5728\u8FD9\u5F20\u5361\u7247\u7684 parameters \u91CC\u5199\u4F8B\u5B50\u7684\u4E24\u4E2A\u6570 example_first_addend\u3001example_second_addend\uFF08\u53E6\u4E00\u5BF9\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u4E5F\u4E0D\u662F\u7EC3\u4E60\u7684\uFF09\uFF0C\u7A0B\u5E8F\u7ED9\u5B83\u6F14\u793A\u7528\u7684\u6570\uFF0C\u6F14\u793A\u65F6\u628A\u90A3\u4E2A\u6570\u52A8\u753B\u523010\uFF1B\u7B2C\u4E8C\u5F20\u5361\u7247\u53EA\u6F14\u793A\uFF0C\u53E6\u4E00\u4E2A\u4F8B\u5B50\u753B\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u4E0A\uFF0C\u4E0D\u7528\u7EC3\u4E60\u7684\u6570\uFF0C\u7EC3\u4E60\u4ECD\u5728\u7B2C\u4E00\u5F20\u4E0A\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u5BF9\u7B2C\u4E94\u4E2A\u6570\u5199\u4E00\u4E2A\u6570\u503C\u76EE\u6807\u9898\uFF0C\u76EE\u6807\u7531\u7A0B\u5E8F\u5B9A\uFF0C\u8FD9\u4E2A\u6570\u548C\u5B83\u7684\u503C\u4E0D\u5728\u8BDD\u91CC\u8BF4\uFF1B\u9898\u76EE\u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u7528\u5361\u7247\u51D1\u5341\u7B97 7 + 5\u201D\uFF09\uFF0C\u5B69\u5B50\u81EA\u5DF1\u8865\u6EE1\u5341\uFF0C\u7A0B\u5E8F\u518D\u51FA\u4E00\u884C\u7A7A\uFF088+6=8+__+__=10+__=__\uFF09\uFF1B\u9898\u76EE\u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u548C\u3002\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
+    model_guidance: "\u51D1\u5341\uFF08\u4E24\u4E2A\u5341\u683C\u6846\uFF09\uFF1A\u4E24\u4E2A\u4E00\u4F4D\u6570\u76F8\u52A0\u3001\u548C\u5927\u4E8E10\uFF08\u59828+6\uFF09\uFF0C\u5C0F\u6570\u5206\u51FA\u4E00\u90E8\u5206\u628A\u5927\u6570\u8865\u6210\u5341\u3002\u4E5F\u7528\u4E8E\u95EE\u201C\u5E94\u8BE5\u62C6\u54EA\u4E2A\u6570\u201D\u201C\u600E\u6837\u62C6\u7B97\u5F97\u5FEB\u201D\uFF1A\u5361\u7247\u753B\u5FEB\u7684\u62C6\u6CD5\uFF08\u62C6\u5C0F\u6570\u8865\u5927\u6570\uFF0C\u59824+9\u62C64\u88659\uFF09\uFF0C\u6162\u7684\u62C6\u6CD5\u53EA\u7528\u8BDD\u8BF4\uFF0C\u4E0D\u753B\u3002\u4E0D\u7528\u4E8E\u548C\u6B63\u597D\u662F10\u3001\u63A5\u7740\u6570\u3001\u7834\u5341\u51CF\u3001\u4E24\u4F4D\u6570\u52A0\u4E00\u4F4D\u6570\u3001\u4E09\u4E2A\u6570\u76F8\u52A0\u3002\u8FD9\u9053\u52A0\u6CD5\u7684\u753B\u9762\u662F\u8FD9\u5F20\u5361\u7247\uFF1B\u540E\u9762\u7684\u8282\u53EF\u4EE5\u518D\u7528\u6570\u8F74\u628A\u540C\u4E00\u9053\u52A0\u6CD5\u8D70\u4E00\u904D\uFF0C\u6570\u8F74\u4E0D\u4EE3\u66FF\u8FD9\u5F20\u5361\u7247\u3002outline \u7684 numbers \u4F9D\u6B21\u5199\u56DB\u4E2A\u6570\uFF1A\u9898\u76EE\u7684\u4E24\u4E2A\u6570\u3001\u7EC3\u4E60\u7684\u4E24\u4E2A\u6570\uFF08\u53E6\u4E00\u5BF9\uFF0C\u4E5F\u662F\u4E00\u4F4D\u6570\u3001\u548C\u5927\u4E8E10\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u6362\u987A\u5E8F\u4E5F\u4E0D\u7B97\uFF09\u3002\u7A0B\u5E8F\u518D\u8865\u4E24\u4E2A\u6570\uFF1A\u5927\u6570\u90A3\u4E00\u6846\u91CC\u6709\u51E0\u4E2A\uFF08\u5F00\u59CB\u5C31\u662F\u5927\u6570\uFF09\u3001\u79FB\u8FC7\u53BB\u51E0\u4E2A\uFF080\uFF09\u3002\u6F14\u793A\u65F6\u628A\u7B2C\u4E94\u4E2A\u6570\u52A8\u753B\u523010\uFF0C\u4E00\u76F4\u5230\u5927\u6570\u90A3\u4E00\u6846\u6EE1\u5341\uFF0C\u7A0B\u5E8F\u4E00\u4E2A\u4E00\u4E2A\u5730\u79FB\u5706\u7247\uFF1B\u522B\u7684\u6570\u4E0D\u52A8\u753B\u3002\u8981\u5728\u540E\u9762\u7684\u8282\u518D\u8BB2\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF0Coutline \u5728\u90A3\u4E00\u8282\u518D\u89C4\u5212\u4E00\u5F20\u51D1\u5341\u5361\u7247\uFF08\u4E00\u8BFE\u6700\u591A\u4E24\u5F20\uFF09\uFF1B\u90A3\u4E00\u8282\u5728\u8FD9\u5F20\u5361\u7247\u7684 parameters \u91CC\u5199\u4F8B\u5B50\u7684\u4E24\u4E2A\u6570 example_first_addend\u3001example_second_addend\uFF08\u53E6\u4E00\u5BF9\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u4E5F\u4E0D\u662F\u7EC3\u4E60\u7684\uFF09\uFF0C\u7A0B\u5E8F\u7ED9\u5B83\u6F14\u793A\u7528\u7684\u6570\uFF0C\u6F14\u793A\u65F6\u628A\u90A3\u4E2A\u6570\u52A8\u753B\u523010\uFF1B\u7B2C\u4E8C\u5F20\u5361\u7247\u53EA\u6F14\u793A\uFF0C\u53E6\u4E00\u4E2A\u4F8B\u5B50\u753B\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u4E0A\uFF0C\u4E0D\u7528\u7EC3\u4E60\u7684\u6570\uFF0C\u7EC3\u4E60\u4ECD\u5728\u7B2C\u4E00\u5F20\u4E0A\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 card_activities\uFF0Cgoal \u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u7528\u5361\u7247\u51D1\u5341\u7B97 7 + 5\u201D\uFF09\uFF0C\u5B69\u5B50\u81EA\u5DF1\u8865\u6EE1\u5341\uFF0C\u7A0B\u5E8F\u518D\u51FA\u4E00\u884C\u7A7A\uFF088+6=8+__+__=10+__=__\uFF09\uFF1Bgoal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u548C\u3002\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
   },
   // OLL decision 0028 (a trial): the same amount counted in another unit on the place-value chart, a count (3 tenths =
   // ? thousandths) or a times pair (700 is ? times 70). The model writes the amount, the unit asked and a practice of
@@ -19241,7 +19241,7 @@ var MATH_RECIPES = {
     // text says how it is used.
     student_controls: [],
     required_features: ["count_in_another_unit"],
-    model_guidance: "\u6362\u4E00\u4E2A\u5355\u4F4D\u6765\u6570\uFF08\u6570\u4F4D\u8868\uFF1A\u5F80\u53F3\u4E00\u4F4D\u4E00\u4E2A\u62C6\u6210\u5341\u4E2A\uFF0C\u5F80\u5DE6\u4E00\u4F4D\u5341\u4E2A\u5408\u6210\u4E00\u4E2A\uFF09\uFF1A\u6570\u5355\u4F4D\uFF083\u4E2A\u5341\u5206\u4E4B\u4E00=?\u4E2A\u5343\u5206\u4E4B\u4E00\uFF1B6\u4E2A\u5343=?\u4E2A\u767E\uFF1B\u4E00\u5343\u91CC\u6709\u51E0\u4E2A\u5341\uFF09\u6216\u500D\u6570\uFF08700\u662F70\u7684\u51E0\u500D\uFF1B0.3\u662F3\u7684\u5341\u5206\u4E4B\u4E00\uFF09\u3002\u8FD9\u4E9B\u9898\u7528\u8FD9\u5F20\u5361\uFF0C\u4E0D\u7528 trade_ten_for_one\uFF08\u5B83\u53EA\u628A\u5341\u4E2A\u5408\u6210\u4E00\u4E2A\uFF09\u3002\u6570\u53EA\u6709\u4E00\u4F4D\u4E0D\u662F\u96F6\uFF085550\u91CC\u7684\u4E24\u4E2A5\u5199500\u548C50\uFF09\uFF0C\u5355\u4F4D\u6700\u591A\u9694\u4E24\u4F4D\uFF0C\u500D\u6570\u662F\u76F8\u90BB\u4E24\u4F4D\u3002\u4E0D\u7528\u4E8E\u4E00\u4E2A\u6570\u5B57\u8868\u793A\u591A\u5C11\u3001\u6BD4\u8F83\u3001\u52A0\u51CF\u3001\u4E58\u9664\u4EE510\u6216100\u3001\u9664\u4EE5\u5C0F\u6570\u3002outline \u7684 numbers \u4F9D\u6B21\u662F\u4E94\u4E2A\u89D2\u8272\uFF0C\u6BCF\u4E2A\u6570\u7684 label \u7528\u8BFE\u7684\u8BED\u8A00\u5199\u5B83\u7684\u89D2\u8272\uFF08\u5982 unit asked\u3001\u95EE\u7684\u5355\u4F4D\uFF09\uFF1Aamount \u8981\u6570\u7684\u6570\uFF08\u5199\u503C\uFF0C3\u4E2A\u5341\u5206\u4E4B\u4E00\u51990.3\uFF09\uFF1Bunit_asked \u95EE\u7684\u5355\u4F4D\uFF08\u95EE\u201C\u662F\u51E0\u4E2A\u767E\u5206\u4E4B\u4E00\u201D\u51990.01\uFF1B\u500D\u6570\u5199\u5C0F\u7684\u657070\uFF09\uFF1Bpractice_amount\u3001practice_unit_asked \u7EC3\u4E60\u7684\u4E24\u4E2A\u6570\uFF08\u540C\u4E00\u79CD\u95EE\u6CD5\uFF0C\u9694\u540C\u6837\u51E0\u4F4D\u3001\u540C\u4E00\u65B9\u5411\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF09\uFF1Bstart_unit \u8981\u6570\u7684\u6570\u73B0\u5728\u7528\u4EC0\u4E48\u5355\u4F4D\u5728\u6570\uFF08\u9898\u76EE\u8BF4\u5B83\u65F6\u7528\u7684\u5355\u4F4D\uFF09\u3002\u62C6\u5F00\u7684\u9898\uFF08\u5F80\u5C0F\u7684\u5355\u4F4D\u6570\uFF09\u548C\u500D\u6570\u4E0D\u5199 start_unit\uFF0C\u7A0B\u5E8F\u8865\u6210\u8981\u6570\u7684\u6570\u81EA\u5DF1\u90A3\u4E00\u4F4D\uFF1A7\u4E2A\u5341\u5206\u4E4B\u4E00=?\u4E2A\u767E\u5206\u4E4B\u4E00 \u51990.7\u30010.01\u3001\u7EC3\u4E60\u4E24\u4E2A\u6570\uFF1B\u4E00\u5343\u91CC\u6709\u51E0\u4E2A\u5341 \u51991000\u300110\u3001\u7EC3\u4E60\u4E24\u4E2A\u6570\u3002\u5408\u8D77\u6765\u7684\u9898\uFF08\u5F80\u5927\u7684\u5355\u4F4D\u6570\uFF09\u8981\u5199\uFF1A70\u4E2A\u767E\u5206\u4E4B\u4E00=?\u4E2A\u5341\u5206\u4E4B\u4E00 \u51990.7\u30010.1\u3001\u7EC3\u4E60\u4E24\u4E2A\u6570\u30010.01\u3002start_unit \u548C unit_asked \u662F\u4E24\u4E2A\u4E0D\u540C\u7684\u5355\u4F4D\u3002\u6F14\u793A\u53EA\u52A8\u753B start_unit\uFF08\u7B2C\u4E94\u4E2A\u6570\uFF09\uFF1A\u4ECE\u5B83\u4E00\u6B65\u4E00\u6B65\u52A8\u753B\u5230 unit_asked \u7684\u503C\uFF080.1\u30010.01\u30010.001\uFF1B\u500D\u6570\u523070\uFF09\uFF0C\u53EA\u5F80\u524D\u8D70\uFF0C\u4E00\u76F4\u5230\u95EE\u7684\u5355\u4F4D\uFF1B\u522B\u7684\u6570\u4E0D\u52A8\u753B\u3002\u8981\u5728\u540E\u9762\u7684\u8282\u518D\u8BB2\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF0Coutline \u5728\u90A3\u4E00\u8282\u518D\u89C4\u5212\u4E00\u5F20\u8FD9\u79CD\u5361\u7247\uFF08\u4E00\u8BFE\u6700\u591A\u4E24\u5F20\uFF09\uFF1B\u90A3\u4E00\u8282\u5728\u8FD9\u5F20\u5361\u7247\u7684 parameters \u91CC\u5199\u4F8B\u5B50\u7684\u4E24\u4E2A\u6570 example_amount\u3001example_unit_asked\uFF08\u540C\u4E00\u79CD\u95EE\u6CD5\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u4E5F\u4E0D\u662F\u7EC3\u4E60\u7684\uFF09\uFF0C\u7A0B\u5E8F\u7ED9\u5B83\u6F14\u793A\u7528\u7684\u6570\uFF1B\u7B2C\u4E8C\u5F20\u5361\u7247\u53EA\u6F14\u793A\uFF0C\u53E6\u4E00\u4E2A\u4F8B\u5B50\u753B\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u4E0A\uFF0C\u4E0D\u7528\u7EC3\u4E60\u7684\u6570\uFF0C\u7EC3\u4E60\u4ECD\u5728\u7B2C\u4E00\u5F20\u4E0A\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u5BF9\u7B2C\u4E94\u4E2A\u6570\u5199\u6570\u503C\u76EE\u6807\u9898\uFF0C\u76EE\u6807\u7531\u7A0B\u5E8F\u5B9A\uFF0C\u8FD9\u4E2A\u6570\u548C\u5B83\u7684\u503C\u4E0D\u5728\u8BDD\u91CC\u8BF4\uFF1B\u9898\u76EE\u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u8868\u4E0A\u6570\u4E00\u6570 5 \u4E2A\u4E00\u662F\u51E0\u4E2A\u767E\u5206\u4E4B\u4E00\u201D\uFF09\uFF0C\u7A0B\u5E8F\u518D\u51FA\u7B54\u6848\u90A3\u4E00\u884C\uFF1B\u9898\u76EE\u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u7B54\u6848\u3002\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
+    model_guidance: "\u6362\u4E00\u4E2A\u5355\u4F4D\u6765\u6570\uFF08\u6570\u4F4D\u8868\uFF1A\u5F80\u53F3\u4E00\u4F4D\u4E00\u4E2A\u62C6\u6210\u5341\u4E2A\uFF0C\u5F80\u5DE6\u4E00\u4F4D\u5341\u4E2A\u5408\u6210\u4E00\u4E2A\uFF09\uFF1A\u6570\u5355\u4F4D\uFF083\u4E2A\u5341\u5206\u4E4B\u4E00=?\u4E2A\u5343\u5206\u4E4B\u4E00\uFF1B6\u4E2A\u5343=?\u4E2A\u767E\uFF1B\u4E00\u5343\u91CC\u6709\u51E0\u4E2A\u5341\uFF09\u6216\u500D\u6570\uFF08700\u662F70\u7684\u51E0\u500D\uFF1B0.3\u662F3\u7684\u5341\u5206\u4E4B\u4E00\uFF09\u3002\u8FD9\u4E9B\u9898\u7528\u8FD9\u5F20\u5361\uFF0C\u4E0D\u7528 trade_ten_for_one\uFF08\u5B83\u53EA\u628A\u5341\u4E2A\u5408\u6210\u4E00\u4E2A\uFF09\u3002\u6570\u53EA\u6709\u4E00\u4F4D\u4E0D\u662F\u96F6\uFF085550\u91CC\u7684\u4E24\u4E2A5\u5199500\u548C50\uFF09\uFF0C\u5355\u4F4D\u6700\u591A\u9694\u4E24\u4F4D\uFF0C\u500D\u6570\u662F\u76F8\u90BB\u4E24\u4F4D\u3002\u4E0D\u7528\u4E8E\u4E00\u4E2A\u6570\u5B57\u8868\u793A\u591A\u5C11\u3001\u6BD4\u8F83\u3001\u52A0\u51CF\u3001\u4E58\u9664\u4EE510\u6216100\u3001\u9664\u4EE5\u5C0F\u6570\u3002outline \u7684 numbers \u4F9D\u6B21\u662F\u4E94\u4E2A\u89D2\u8272\uFF0C\u6BCF\u4E2A\u6570\u7684 label \u7528\u8BFE\u7684\u8BED\u8A00\u5199\u5B83\u7684\u89D2\u8272\uFF08\u5982 unit asked\u3001\u95EE\u7684\u5355\u4F4D\uFF09\uFF1Aamount \u8981\u6570\u7684\u6570\uFF08\u5199\u503C\uFF0C3\u4E2A\u5341\u5206\u4E4B\u4E00\u51990.3\uFF09\uFF1Bunit_asked \u95EE\u7684\u5355\u4F4D\uFF08\u95EE\u201C\u662F\u51E0\u4E2A\u767E\u5206\u4E4B\u4E00\u201D\u51990.01\uFF1B\u500D\u6570\u5199\u5C0F\u7684\u657070\uFF09\uFF1Bpractice_amount\u3001practice_unit_asked \u7EC3\u4E60\u7684\u4E24\u4E2A\u6570\uFF08\u540C\u4E00\u79CD\u95EE\u6CD5\uFF0C\u9694\u540C\u6837\u51E0\u4F4D\u3001\u540C\u4E00\u65B9\u5411\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF09\uFF1Bstart_unit \u8981\u6570\u7684\u6570\u73B0\u5728\u7528\u4EC0\u4E48\u5355\u4F4D\u5728\u6570\uFF08\u9898\u76EE\u8BF4\u5B83\u65F6\u7528\u7684\u5355\u4F4D\uFF09\u3002\u62C6\u5F00\u7684\u9898\uFF08\u5F80\u5C0F\u7684\u5355\u4F4D\u6570\uFF09\u548C\u500D\u6570\u4E0D\u5199 start_unit\uFF0C\u7A0B\u5E8F\u8865\u6210\u8981\u6570\u7684\u6570\u81EA\u5DF1\u90A3\u4E00\u4F4D\uFF1A7\u4E2A\u5341\u5206\u4E4B\u4E00=?\u4E2A\u767E\u5206\u4E4B\u4E00 \u51990.7\u30010.01\u3001\u7EC3\u4E60\u4E24\u4E2A\u6570\uFF1B\u4E00\u5343\u91CC\u6709\u51E0\u4E2A\u5341 \u51991000\u300110\u3001\u7EC3\u4E60\u4E24\u4E2A\u6570\u3002\u5408\u8D77\u6765\u7684\u9898\uFF08\u5F80\u5927\u7684\u5355\u4F4D\u6570\uFF09\u8981\u5199\uFF1A70\u4E2A\u767E\u5206\u4E4B\u4E00=?\u4E2A\u5341\u5206\u4E4B\u4E00 \u51990.7\u30010.1\u3001\u7EC3\u4E60\u4E24\u4E2A\u6570\u30010.01\u3002start_unit \u548C unit_asked \u662F\u4E24\u4E2A\u4E0D\u540C\u7684\u5355\u4F4D\u3002\u6F14\u793A\u53EA\u52A8\u753B start_unit\uFF08\u7B2C\u4E94\u4E2A\u6570\uFF09\uFF1A\u4ECE\u5B83\u4E00\u6B65\u4E00\u6B65\u52A8\u753B\u5230 unit_asked \u7684\u503C\uFF080.1\u30010.01\u30010.001\uFF1B\u500D\u6570\u523070\uFF09\uFF0C\u53EA\u5F80\u524D\u8D70\uFF0C\u4E00\u76F4\u5230\u95EE\u7684\u5355\u4F4D\uFF1B\u522B\u7684\u6570\u4E0D\u52A8\u753B\u3002\u8981\u5728\u540E\u9762\u7684\u8282\u518D\u8BB2\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF0Coutline \u5728\u90A3\u4E00\u8282\u518D\u89C4\u5212\u4E00\u5F20\u8FD9\u79CD\u5361\u7247\uFF08\u4E00\u8BFE\u6700\u591A\u4E24\u5F20\uFF09\uFF1B\u90A3\u4E00\u8282\u5728\u8FD9\u5F20\u5361\u7247\u7684 parameters \u91CC\u5199\u4F8B\u5B50\u7684\u4E24\u4E2A\u6570 example_amount\u3001example_unit_asked\uFF08\u540C\u4E00\u79CD\u95EE\u6CD5\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u4E5F\u4E0D\u662F\u7EC3\u4E60\u7684\uFF09\uFF0C\u7A0B\u5E8F\u7ED9\u5B83\u6F14\u793A\u7528\u7684\u6570\uFF1B\u7B2C\u4E8C\u5F20\u5361\u7247\u53EA\u6F14\u793A\uFF0C\u53E6\u4E00\u4E2A\u4F8B\u5B50\u753B\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u4E0A\uFF0C\u4E0D\u7528\u7EC3\u4E60\u7684\u6570\uFF0C\u7EC3\u4E60\u4ECD\u5728\u7B2C\u4E00\u5F20\u4E0A\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 card_activities\uFF0Cgoal \u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u8868\u4E0A\u6570\u4E00\u6570 5 \u4E2A\u4E00\u662F\u51E0\u4E2A\u767E\u5206\u4E4B\u4E00\u201D\uFF09\uFF0C\u7A0B\u5E8F\u518D\u51FA\u7B54\u6848\u90A3\u4E00\u884C\uFF1Bgoal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u7B54\u6848\u3002\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
   },
   // OLL decision 0029 (a trial): comparing two numbers by place, from the largest place down: two rows of one chart,
   // lined up by place; the learner judges each place from the left ("Same" or "Different", the card's own buttons),
@@ -19279,7 +19279,7 @@ var MATH_RECIPES = {
     required_features: ["compare_by_place"],
     // 0.7 and 0.70 are a pair (OLL 0029): the outline's numbers keep the decimals the model wrote them with.
     keeps_written_decimals: true,
-    model_guidance: "\u6309\u6570\u4F4D\u6BD4\u5927\u5C0F\uFF08\u6570\u4F4D\u8868\u4E0A\u4E24\u4E2A\u6570\u5404\u5360\u4E00\u884C\uFF0C\u6309\u6570\u4F4D\u5BF9\u9F50\uFF0C\u4ECE\u6700\u9AD8\u4F4D\u4E00\u4F4D\u4E00\u4F4D\u6BD4\uFF0C\u7B2C\u4E00\u4E2A\u4E0D\u4E00\u6837\u7684\u6570\u4F4D\u51B3\u5B9A\uFF0C\u540E\u9762\u7684\u6570\u4F4D\u4E0D\u5F71\u54CD\uFF09\uFF1A\u591A\u4F4D\u6570\u6BD4\u8F83\uFF08\u5230\u767E\u4E07\u4F4D\uFF09\u548C\u5C0F\u6570\u6BD4\u8F83\uFF08\u5230\u5343\u5206\u4F4D\uFF09\uFF0C\u95EE\u54EA\u4E2A\u5927\u3001\u4E3A\u4EC0\u4E48\u3001\u600E\u4E48\u6BD4\u3001\u76F8\u7B49\u5417\uFF080.7\u548C0.70\uFF09\u3002\u4E0D\u7528\u4E8E\u6570\u8F74\u4E0A\u7684\u4F4D\u7F6E\u3001\u51D1\u6574\u3001\u52A0\u51CF\u3001\u5C55\u5F00\u5F0F\u3001\u5206\u6570\u6BD4\u8F83\u3001\u4E8C\u5E74\u7EA7\u7528\u65B9\u5757\u6BD4\u3002outline \u7684 numbers \u4F9D\u6B21\u662F\u4E94\u4E2A\u89D2\u8272\uFF0C\u6BCF\u4E2A\u6570\u7684 label \u7528\u8BFE\u7684\u8BED\u8A00\u5199\u5B83\u7684\u89D2\u8272\uFF08\u5982 first number\u3001\u7B2C\u4E00\u4E2A\u6570\uFF09\uFF1Afirst\u3001second \u9898\u76EE\u7684\u4E24\u4E2A\u6570\uFF0C\u7167\u9898\u76EE\u5199\uFF0C\u5C0F\u6570\u672B\u5C3E\u5199\u51FA\u6765\u76840\u8981\u4FDD\u7559\uFF080.70 \u5199 mantissa 70\u3001scale 2\uFF1B0.7 \u5199 7\u30011\uFF0C\u4E0D\u8981\u88650\uFF09\uFF1Bpractice_first\u3001practice_second \u7EC3\u4E60\u7684\u4E24\u4E2A\u6570\uFF08\u53E6\u4E00\u5BF9\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u6362\u987A\u5E8F\u4E5F\u4E0D\u7B97\uFF0C\u4E5F\u4E0D\u662F\u540C\u6837\u7684\u503C\u6362\u4E2A\u5199\u6CD5\uFF09\uFF1Bcompared \u51990\uFF1A\u8868\u4E00\u5F00\u59CB\u4E00\u4F4D\u4E5F\u6CA1\u6BD4\u3002\u6F14\u793A\u65F6\u628A compared \u52A8\u753B\u5230 1\u30012\u2026\u2026\uFF1A\u6BCF\u5230\u4E00\u4E2A\u503C\uFF0C\u7A0B\u5E8F\u4ECE\u5DE6\u8FB9\u8D77\u5224\u65AD\u4E00\u4F4D\uFF08\u4E00\u6837\u7684\u6807=\uFF0C\u7B2C\u4E00\u4E2A\u4E0D\u4E00\u6837\u7684\u6807\u2260\uFF0C\u540E\u9762\u7684\u4F4D\u4E0D\u5F71\u54CD\uFF09\uFF0C\u6700\u540E\u518D\u9009\u597D\u7B26\u53F7\uFF1B\u6F14\u793A\u4E00\u76F4\u6BD4\u5230\u9009\u597D\u7B26\u53F7\uFF1A\u52A8\u753B\u7684\u6700\u540E\u4E00\u4E2A\u503C\u51998\uFF0C\u7A0B\u5E8F\u6BD4\u5B8C\u8BE5\u6BD4\u7684\u4F4D\u5C31\u9009\u597D\u7B26\u53F7\uFF08\u4E0D\u7528\u81EA\u5DF1\u6570\u6709\u51E0\u4F4D\uFF09\uFF1Bcompared \u548C\u5B83\u7684\u503C\u53EA\u7ED9\u7A0B\u5E8F\u7528\uFF0C\u8BDD\u91CC\u4E0D\u8BF4\u3002\u522B\u7684\u6570\u4E0D\u52A8\u753B\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u5BF9\u7B2C\u4E94\u4E2A\u6570\u5199\u4E00\u4E2A\u6570\u503C\u76EE\u6807\u9898\uFF0C\u76EE\u6807\u7531\u7A0B\u5E8F\u5B9A\uFF0C\u8FD9\u4E2A\u6570\u548C\u5B83\u7684\u503C\u4E0D\u5728\u8BDD\u91CC\u8BF4\uFF1B\u9898\u76EE\u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u6BD4\u4E00\u6BD4 0.8 \u548C 0.80\u201D\uFF09\uFF0C\u5B69\u5B50\u81EA\u5DF1\u4ECE\u5DE6\u8FB9\u8D77\u4E00\u4F4D\u4E00\u4F4D\u6BD4\uFF0C\u518D\u9009\u7B26\u53F7\uFF1B\u9898\u76EE\u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u7B54\u6848\uFF08\u4E0D\u5199\u54EA\u4E2A\u5927\uFF0C\u4E0D\u5199 >\u3001<\u3001=\uFF09\u3002\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u5341\u4F4D\u3001\u5341\u5206\u4F4D\u3001tens\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
+    model_guidance: "\u6309\u6570\u4F4D\u6BD4\u5927\u5C0F\uFF08\u6570\u4F4D\u8868\u4E0A\u4E24\u4E2A\u6570\u5404\u5360\u4E00\u884C\uFF0C\u6309\u6570\u4F4D\u5BF9\u9F50\uFF0C\u4ECE\u6700\u9AD8\u4F4D\u4E00\u4F4D\u4E00\u4F4D\u6BD4\uFF0C\u7B2C\u4E00\u4E2A\u4E0D\u4E00\u6837\u7684\u6570\u4F4D\u51B3\u5B9A\uFF0C\u540E\u9762\u7684\u6570\u4F4D\u4E0D\u5F71\u54CD\uFF09\uFF1A\u591A\u4F4D\u6570\u6BD4\u8F83\uFF08\u5230\u767E\u4E07\u4F4D\uFF09\u548C\u5C0F\u6570\u6BD4\u8F83\uFF08\u5230\u5343\u5206\u4F4D\uFF09\uFF0C\u95EE\u54EA\u4E2A\u5927\u3001\u4E3A\u4EC0\u4E48\u3001\u600E\u4E48\u6BD4\u3001\u76F8\u7B49\u5417\uFF080.7\u548C0.70\uFF09\u3002\u4E0D\u7528\u4E8E\u6570\u8F74\u4E0A\u7684\u4F4D\u7F6E\u3001\u51D1\u6574\u3001\u52A0\u51CF\u3001\u5C55\u5F00\u5F0F\u3001\u5206\u6570\u6BD4\u8F83\u3001\u4E8C\u5E74\u7EA7\u7528\u65B9\u5757\u6BD4\u3002outline \u7684 numbers \u4F9D\u6B21\u662F\u4E94\u4E2A\u89D2\u8272\uFF0C\u6BCF\u4E2A\u6570\u7684 label \u7528\u8BFE\u7684\u8BED\u8A00\u5199\u5B83\u7684\u89D2\u8272\uFF08\u5982 first number\u3001\u7B2C\u4E00\u4E2A\u6570\uFF09\uFF1Afirst\u3001second \u9898\u76EE\u7684\u4E24\u4E2A\u6570\uFF0C\u7167\u9898\u76EE\u5199\uFF0C\u5C0F\u6570\u672B\u5C3E\u5199\u51FA\u6765\u76840\u8981\u4FDD\u7559\uFF080.70 \u5199 mantissa 70\u3001scale 2\uFF1B0.7 \u5199 7\u30011\uFF0C\u4E0D\u8981\u88650\uFF09\uFF1Bpractice_first\u3001practice_second \u7EC3\u4E60\u7684\u4E24\u4E2A\u6570\uFF08\u53E6\u4E00\u5BF9\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u6362\u987A\u5E8F\u4E5F\u4E0D\u7B97\uFF0C\u4E5F\u4E0D\u662F\u540C\u6837\u7684\u503C\u6362\u4E2A\u5199\u6CD5\uFF09\uFF1Bcompared \u51990\uFF1A\u8868\u4E00\u5F00\u59CB\u4E00\u4F4D\u4E5F\u6CA1\u6BD4\u3002\u6F14\u793A\u65F6\u628A compared \u52A8\u753B\u5230 1\u30012\u2026\u2026\uFF1A\u6BCF\u5230\u4E00\u4E2A\u503C\uFF0C\u7A0B\u5E8F\u4ECE\u5DE6\u8FB9\u8D77\u5224\u65AD\u4E00\u4F4D\uFF08\u4E00\u6837\u7684\u6807=\uFF0C\u7B2C\u4E00\u4E2A\u4E0D\u4E00\u6837\u7684\u6807\u2260\uFF0C\u540E\u9762\u7684\u4F4D\u4E0D\u5F71\u54CD\uFF09\uFF0C\u6700\u540E\u518D\u9009\u597D\u7B26\u53F7\uFF1B\u6F14\u793A\u4E00\u76F4\u6BD4\u5230\u9009\u597D\u7B26\u53F7\uFF1A\u52A8\u753B\u7684\u6700\u540E\u4E00\u4E2A\u503C\u51998\uFF0C\u7A0B\u5E8F\u6BD4\u5B8C\u8BE5\u6BD4\u7684\u4F4D\u5C31\u9009\u597D\u7B26\u53F7\uFF08\u4E0D\u7528\u81EA\u5DF1\u6570\u6709\u51E0\u4F4D\uFF09\uFF1Bcompared \u548C\u5B83\u7684\u503C\u53EA\u7ED9\u7A0B\u5E8F\u7528\uFF0C\u8BDD\u91CC\u4E0D\u8BF4\u3002\u522B\u7684\u6570\u4E0D\u52A8\u753B\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 card_activities\uFF0Cgoal \u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u6BD4\u4E00\u6BD4 0.8 \u548C 0.80\u201D\uFF09\uFF0C\u5B69\u5B50\u81EA\u5DF1\u4ECE\u5DE6\u8FB9\u8D77\u4E00\u4F4D\u4E00\u4F4D\u6BD4\uFF0C\u518D\u9009\u7B26\u53F7\uFF1Bgoal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u7B54\u6848\uFF08\u4E0D\u5199\u54EA\u4E2A\u5927\uFF0C\u4E0D\u5199 >\u3001<\u3001=\uFF09\u3002\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u5341\u4F4D\u3001\u5341\u5206\u4F4D\u3001tens\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
   },
   rectangle_unit_square_array: {
     parts: ["whole", "unit_square", "row", "column", "interior", "boundary", "primary_control", "secondary_control"],
@@ -19407,7 +19407,7 @@ var MATH_RECIPES = {
     model_guidance: "\u6570\u8F74\u5206\u6B65\uFF1A\u4E24\u5230\u4E09\u6B65\u7684\u52A0\u51CF\uFF08\u6570\u8F74\u52A0\u51CF\u662F\u4E00\u6B65\uFF09\uFF0C\u5982\u51D1\u5341\u3001\u5148\u6574\u5341\u518D\u4E2A\u4F4D\u3001\u4E0A\u4E0B\u79FB\u52A8\uFF1B\u6570\u503C\u4F9D\u6B21\u662F\u8D77\u70B9\u548C\u5404\u6B65\u79FB\u52A8\u91CF\uFF08\u4E24\u6B65\u5199\u4E24\u4E2A\uFF09\uFF0C\u843D\u70B9\u548C\u7EC8\u70B9\u7531\u7A0B\u5E8F\u7B97\uFF1B\u5F80\u56DE\u8D70\u7684\u4E00\u6B65\u4E0D\u8BB2\u4E00\u683C\u4E00\u683C",
     // Beside the make-ten card (a trial, OLL 0027) the line does not claim making ten with two one-digit numbers
     // (MT-07: "4 + 9, which number should I split?" drew the line in 2 of 2 runs). Without the trial its text is unchanged.
-    model_guidance_with: { make_ten: "\u6570\u8F74\u5206\u6B65\uFF1A\u4E24\u5230\u4E09\u6B65\u7684\u52A0\u51CF\uFF08\u6570\u8F74\u52A0\u51CF\u662F\u4E00\u6B65\uFF09\uFF0C\u5982\u5148\u6574\u5341\u518D\u4E2A\u4F4D\u3001\u4E0A\u4E0B\u79FB\u52A8\u3001\u4E24\u4F4D\u6570\u52A0\u4E00\u4F4D\u6570\u5148\u51D1\u6574\u5341\uFF0838+5\uFF09\uFF1B\u4E24\u4E2A\u4E00\u4F4D\u6570\u76F8\u52A0\u7684\u51D1\u5341\uFF084+9\u30018+6\uFF0C\u4E5F\u5305\u62EC\u95EE\u62C6\u54EA\u4E2A\u6570\uFF09\uFF0C\u9898\u76EE\u7684\u753B\u9762\u662F\u51D1\u5341\u5361\u7247\uFF0C\u6570\u8F74\u5206\u6B65\u53EA\u5728\u5361\u7247\u4E4B\u540E\u7684\u8282\u91CC\u4F5C\u7B2C\u4E8C\u79CD\u770B\u6CD5\uFF0C\u6570\u503C\u5199\u7A0B\u5E8F\u5728 numbers \u91CC\u7ED9\u51FA\u7684\u4E09\u4E2A\u6570\uFF1A\u6570\u8F74\u7684\u8D77\u70B9\uFF08\u5927\u6570\uFF09\u3001\u8865\u6210\u5341\u7684\u4E00\u6B65\u3001\u5269\u4E0B\u7684\u4E00\u6B65\uFF088+5\uFF1A8\uFF0C+2\uFF0C+3\uFF09\uFF1B\u6570\u503C\u4F9D\u6B21\u662F\u8D77\u70B9\u548C\u5404\u6B65\u79FB\u52A8\u91CF\uFF08\u4E24\u6B65\u5199\u4E24\u4E2A\uFF09\uFF0C\u843D\u70B9\u548C\u7EC8\u70B9\u7531\u7A0B\u5E8F\u7B97\uFF1B\u5F80\u56DE\u8D70\u7684\u4E00\u6B65\u4E0D\u8BB2\u4E00\u683C\u4E00\u683C" }
+    model_guidance_with: { make_ten: "\u6570\u8F74\u5206\u6B65\uFF1A\u4E24\u5230\u4E09\u6B65\u7684\u52A0\u51CF\uFF08\u6570\u8F74\u52A0\u51CF\u662F\u4E00\u6B65\uFF09\uFF0C\u5982\u5148\u6574\u5341\u518D\u4E2A\u4F4D\u3001\u4E0A\u4E0B\u79FB\u52A8\u3001\u4E24\u4F4D\u6570\u52A0\u4E00\u4F4D\u6570\u5148\u51D1\u6574\u5341\uFF0838+5\uFF09\uFF1B\u4E24\u4E2A\u4E00\u4F4D\u6570\u76F8\u52A0\u7684\u51D1\u5341\uFF084+9\u30018+6\uFF0C\u4E5F\u5305\u62EC\u95EE\u62C6\u54EA\u4E2A\u6570\uFF09\uFF0C\u9898\u76EE\u7684\u753B\u9762\u662F\u51D1\u5341\u5361\u7247\uFF0C\u6570\u8F74\u5206\u6B65\u53EA\u5728\u5361\u7247\u4E4B\u540E\u7684\u8282\u91CC\u4F5C\u7B2C\u4E8C\u79CD\u770B\u6CD5\uFF0C\u6570\u503C\u5199\u7A0B\u5E8F\u5728 numbers \u91CC\u7ED9\u51FA\u7684\u4E09\u4E2A\u6570\uFF1A\u6570\u8F74\u7684\u8D77\u70B9\uFF08\u5927\u6570\uFF09\u3001\u8865\u6210\u5341\u7684\u4E00\u6B65\u3001\u5269\u4E0B\u7684\u4E00\u6B65\uFF088+5\uFF1A8\uFF0C+2\uFF0C+3\uFF09\uFF0C\u8FD9\u4E09\u4E2A\u6570\u53EA\u6709\u7A0B\u5E8F\u52A8\uFF0C\u8FD9\u6761\u6570\u8F74\u4E0D\u7559\u8BFE\u540E\u7EC3\u4E60\uFF08\u8981\u7559\u7EC3\u4E60\u65F6\u5728\u51D1\u5341\u5361\u7247\u4E0A\uFF09\uFF1B\u6570\u503C\u4F9D\u6B21\u662F\u8D77\u70B9\u548C\u5404\u6B65\u79FB\u52A8\u91CF\uFF08\u4E24\u6B65\u5199\u4E24\u4E2A\uFF09\uFF0C\u843D\u70B9\u548C\u7EC8\u70B9\u7531\u7A0B\u5E8F\u7B97\uFF1B\u5F80\u56DE\u8D70\u7684\u4E00\u6B65\u4E0D\u8BB2\u4E00\u683C\u4E00\u683C" }
   }
 };
 var text4 = { type: "string" };
@@ -19504,7 +19504,7 @@ var MATH_PLUGIN = {
   }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-physics/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-physics/src/index.js
 var PHYSICS_PLUGIN_MANIFEST = {
   id: "physics",
   version: "0.1.0",
@@ -19691,7 +19691,7 @@ var PHYSICS_PLUGIN = {
   prompt_rules: {}
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-shared/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/index.js
 var SHARED_PLUGIN_MANIFEST = {
   id: "shared",
   version: "0.1.0",
@@ -19765,7 +19765,7 @@ var SHARED_PLUGIN = {
   }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-chemistry/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-chemistry/src/index.js
 var CHEMISTRY_PLUGIN_MANIFEST = {
   id: "chemistry",
   version: "0.1.0",
@@ -19788,7 +19788,7 @@ var CHEMISTRY_PLUGIN = {
   prompt_rules: {}
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-biology/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-biology/src/index.js
 var BIOLOGY_PLUGIN_MANIFEST = {
   id: "biology",
   version: "0.1.0",
@@ -19811,7 +19811,7 @@ var BIOLOGY_PLUGIN = {
   prompt_rules: {}
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-earth-space/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-earth-space/src/index.js
 var EARTH_SPACE_PLUGIN_MANIFEST = {
   id: "earth_space",
   version: "0.1.0",
@@ -22094,6 +22094,10 @@ function recipeProgramNumbers(capability2) {
 function recipeNumberRole(capability2, position) {
   const roles = recipeEntry(capability2)?.number_roles;
   return Array.isArray(roles) ? roles[position] : void 0;
+}
+function recipeBuildsOwnPractice(capability2) {
+  const roles = recipeEntry(capability2)?.number_roles;
+  return Array.isArray(roles) && roles.includes("practice");
 }
 function recipeGuidance(capability2, offered) {
   const entry = recipeEntry(capability2);
@@ -27687,18 +27691,25 @@ function activityCommonSchema() {
     success_message: string(480)
   };
 }
+function goalActivitySchema() {
+  const { prompt, ...rest } = activityCommonSchema();
+  return { goal: prompt, ...rest };
+}
 function numberActivitySchema(allowedNumberIndexes) {
   return object({
-    ...activityCommonSchema(),
+    ...goalActivitySchema(),
     number: { enum: allowedNumberIndexes },
     ...decimalIntegerFields("value")
   }, [
-    "prompt",
+    "goal",
     "number",
     "value_mantissa",
     "value_scale",
     "hints"
   ]);
+}
+function cardActivitySchema() {
+  return object(goalActivitySchema(), ["goal", "hints"]);
 }
 function scene3dActivitySchema(sectionCount) {
   void sectionCount;
@@ -27892,15 +27903,16 @@ function answerActivitiesSchema() {
 function buildLessonPlanPracticeJsonSchema() {
   return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
 }
-function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allowedNumberIndexes) {
+function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allowedNumberIndexes, taskNumberIndexes) {
   return vertexCompatible(lessonPlanSectionDraftShapeJsonSchema(
     outlineValue,
     sectionIndex,
     false,
-    allowedNumberIndexes
+    allowedNumberIndexes,
+    taskNumberIndexes
   ));
 }
-function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, bootstrapPermissive = false, suppliedNumberIndexes) {
+function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, bootstrapPermissive = false, suppliedNumberIndexes, suppliedTaskNumberIndexes) {
   const outline = outlineShape(outlineValue);
   if (!Number.isInteger(sectionIndex) || sectionIndex < 1 || sectionIndex > outline.sections.length) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$section", "section is outside the outline");
@@ -27931,7 +27943,13 @@ function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, boots
     bootstrapPermissive,
     !bootstrapPermissive
   );
-  const supportsNumberActivity = allowedNumberIndexes.length > 0;
+  const allowedNumbers = new Set(allowedNumberIndexes);
+  const taskNumberIndexes = suppliedTaskNumberIndexes === void 0 ? allowedNumberIndexes : [...new Set(suppliedTaskNumberIndexes)].filter((index) => allowedNumbers.has(index)).sort((left, right) => left - right);
+  const supportsNumberActivity = taskNumberIndexes.length > 0;
+  const supportsCardActivity = [
+    ...allowedCapabilities,
+    ...(outline.course_visuals ?? []).filter((visual) => visual.create_section <= sectionIndex).map((visual) => visual.capability)
+  ].some((capability2) => recipeBuildsOwnPractice(capability2));
   const sectionVisualCapabilities = (outline.course_visuals ?? []).filter((visual) => visual.use_sections.includes(sectionIndex)).map((visual) => visual.capability);
   const supportsScene3dActivity = [...allowedCapabilities, ...sectionVisualCapabilities].some((capability2) => LESSON_PLAN_CAPABILITY_REGISTRY[capability2].output_kinds.includes("scene3d"));
   const activityProperties = {
@@ -27945,11 +27963,18 @@ function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, boots
       },
       answer_activities: answerActivitiesSchema()
     },
+    ...supportsCardActivity ? {
+      card_activities: {
+        type: "array",
+        maxItems: 1,
+        items: cardActivitySchema()
+      }
+    } : {},
     ...supportsNumberActivity ? {
       number_activities: {
         type: "array",
         maxItems: 16,
-        items: numberActivitySchema(allowedNumberIndexes)
+        items: numberActivitySchema(taskNumberIndexes)
       }
     } : {},
     ...supportsScene3dActivity ? {
@@ -28309,10 +28334,10 @@ var SECTION_SYSTEM_PROMPT = [
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
   `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
   `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
-  `- number_activities \u53EA\u9009\u6570\u503C\u4F4D\u7F6E\u548C\u76EE\u6807\u503C\uFF1Bscene3d_activities \u53EA\u9009\u9884\u8BBE\u89C6\u89D2\u3002\u63A7\u4EF6\u3001\u5BB9\u5DEE\u3001\u63D0\u793A\u51FA\u73B0\u6B21\u6570\u3001\u76F8\u673A\u548C\u8FD0\u884C\u65F6\u5F15\u7528\u7531\u7A0B\u5E8F\u751F\u6210\u3002`,
+  `- number_activities \u53EA\u9009\u6570\u503C\u4F4D\u7F6E\u548C\u76EE\u6807\u503C\uFF0Cgoal \u53EA\u5199\u6570\u5B66\u76EE\u6807\uFF08\u5982\u201C\u627E\u51FA 6 + 7 \u843D\u5728\u54EA\u91CC\u201D\uFF09\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\uFF1B\u5361\u7247\u8BF4\u660E\u5199\u4E86 card_activities \u7684\uFF0C\u7EC3\u4E60\u5199\u5728\u90A3\u91CC\uFF0Cgoal \u53EA\u5199\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7684\u9898\uFF0C\u4E0D\u5199\u6570\u503C\uFF0C\u9898\u548C\u76EE\u6807\u7531\u7A0B\u5E8F\u6309\u7EC3\u4E60\u7684\u6570\u5B9A\uFF1Bscene3d_activities \u53EA\u9009\u9884\u8BBE\u89C6\u89D2\u3002\u63A7\u4EF6\u3001\u64CD\u4F5C\u8BF4\u660E\u3001\u5BB9\u5DEE\u3001\u63D0\u793A\u51FA\u73B0\u6B21\u6570\u3001\u76F8\u673A\u548C\u8FD0\u884C\u65F6\u5F15\u7528\u7531\u7A0B\u5E8F\u751F\u6210\u3002`,
   promptSlot("section.formulas"),
   `- animations \u53EA\u5199\u6570\u503C\u3001\u76EE\u6807\u548C\u8282\u594F\uFF1B\u7A0B\u5E8F\u751F\u6210\u7F13\u52A8\u3002\u8FDE\u7EED\u6F14\u793A\u627F\u63A5\u5F53\u524D\u72B6\u6001\uFF1B\u72EC\u7ACB\u91CD\u6F14\u624D\u5728 moment \u5199 restart_numbers\uFF08\u6570\u503C\u4F4D\u7F6E\u5217\u8868\uFF0C\u8D77\u70B9\u7531\u7A0B\u5E8F\u53D6\u521D\u503C\uFF09\uFF0C\u4E0D\u8981\u6BCF\u6BB5\u90FD\u91CD\u7F6E\uFF1B\u76EE\u6807\u5DF2\u662F\u5F53\u524D\u503C\u5219\u65E0\u9700\u52A8\u753B\u3002`,
-  `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\u5E76\u914D\u52A8\u753B\uFF0C\u4E0D\u5199\u201C\u8BF7\u4F60\u8C03\u5230 4\u201D\u201C\u8BF7\u4F60\u62D6\u52A8\u201D\uFF1B\u5B66\u751F\u64CD\u4F5C\u7559\u7ED9\u8BFE\u540E number_activities\uFF0C\u9080\u8BF7\u53EA\u653E\u6700\u540E\u4E00\u4E2A moment\uFF0C\u5E76\u8BF4\u660E\u662F\u8BFE\u540E\u53BB\u505A\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u201D\uFF09\uFF1A\u8BFE\u4E2D\u5B66\u751F\u8FD8\u4E0D\u80FD\u52A8\u624B\uFF0C\u4E0D\u8BF4\u201C\u73B0\u5728\u8BD5\u8BD5\u201D\u3002\u9080\u8BF7\u91CC\u8BF4\u7684\u76EE\u6807\u503C\u5FC5\u987B\u5C31\u662F number_activities \u7684\u76EE\u6807\u503C\uFF0C\u4E14\u4E0D\u540C\u4E8E\u8BFE\u7A0B\u7ED3\u675F\u65F6\u8FD9\u4E2A\u6570\u7684\u503C\uFF08\u4E0D\u5199\u201C\u8C03\u56DE 0\u201D\u8FD9\u7C7B\u5DF2\u7ECF\u8FBE\u5230\u7684\u76EE\u6807\uFF09\u3002\u53EA\u6709\u8BFE\u4E2D\u8FD9\u4E2A\u6570\u786E\u5B9E\u5230\u8FC7\u7684\u503C\u624D\u80FD\u8BF4\u201C\u8C03\u56DE\u201D\u3002\u6709\u591A\u4E2A number_activities \u65F6\u5B66\u751F\u6309\u987A\u5E8F\u5B8C\u6210\uFF0C\u524D\u4E00\u9879\u7ED3\u675F\u65F6\u7684\u6570\u503C\u4F1A\u4FDD\u7559\uFF1B\u540E\u4E00\u9879\u7684\u8BF4\u660E\u3001\u63D0\u793A\u548C\u5B8C\u6210\u8BED\u6309\u90A3\u65F6\u5404\u6570\u503C\u7684\u5B9E\u9645\u72B6\u6001\u8BA1\u7B97\uFF0C\u4E0D\u6309\u521D\u503C\u7B97\u3002`,
+  `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\u5E76\u914D\u52A8\u753B\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002\u8BFE\u540E\u7EC3\u4E60\u4E0D\u662F\u6BCF\u8282\u90FD\u8981\u6709\uFF1B\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u5728 card_activities \u6216 number_activities\uFF0C\u9080\u8BF7\u53EA\u653E\u6700\u540E\u4E00\u4E2A moment\uFF0C\u5E76\u8BF4\u660E\u662F\u8BFE\u540E\u53BB\u505A\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u201D\uFF09\uFF1A\u8BFE\u4E2D\u5B66\u751F\u8FD8\u4E0D\u80FD\u52A8\u624B\uFF0C\u4E0D\u8BF4\u201C\u73B0\u5728\u8BD5\u8BD5\u201D\u3002\u9080\u8BF7\u53EA\u8BF4\u8981\u505A\u7684\u9898\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5 7 + 5\u201D\uFF09\uFF0C\u5C31\u662F\u7EC3\u4E60\u7684\u9898\uFF0C\u4E0D\u8BF4\u63A7\u4EF6\u6216\u600E\u4E48\u64CD\u4F5C\u3002number_activities \u7684\u76EE\u6807\u503C\u4E0D\u540C\u4E8E\u8BFE\u7A0B\u7ED3\u675F\u65F6\u8FD9\u4E2A\u6570\u7684\u503C\uFF08\u5DF2\u7ECF\u8FBE\u5230\u7684\u4E0D\u7B97\u7EC3\u4E60\uFF09\u3002\u6709\u591A\u4E2A number_activities \u65F6\u5B66\u751F\u6309\u987A\u5E8F\u5B8C\u6210\uFF0C\u524D\u4E00\u9879\u7ED3\u675F\u65F6\u7684\u6570\u503C\u4F1A\u4FDD\u7559\uFF1B\u540E\u4E00\u9879\u7684 goal\u3001\u63D0\u793A\u548C\u5B8C\u6210\u8BED\u6309\u90A3\u65F6\u5404\u6570\u503C\u7684\u5B9E\u9645\u72B6\u6001\u8BA1\u7B97\uFF0C\u4E0D\u6309\u521D\u503C\u7B97\u3002`,
   `- \u601D\u8003\u9898\u8BFE\u4E2D\u53EA\u95EE\u4E0D\u7B54\uFF1B\u9898\u4E0E\u53C2\u8003\u7B54\u6848\u5199\u5165 reflection_activities\uFF0C\u8BFE\u540E\u4EE5\u6536\u8D77\u7684\u7B54\u6848\u5361\u7247\u51FA\u73B0\u3002`,
   `- \u672C\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\uFF0C\u5199 1 \u9053 answer_activities \u8BA9\u5B66\u751F\u8BFE\u540E\u586B\u6570\uFF1A\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u8BFE\u4E2D\u4E0D\u8BF4\u7B54\u6848\u3002${ANSWER_ACTIVITY_RULE}`,
   promptSlot("section.bounds"),
@@ -28323,16 +28348,16 @@ var SECTION_SYSTEM_PROMPT = [
 var BOOTSTRAP_FIRST_SECTION_PROMPT = [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
-  `- first_section \u53EA\u5199 moments \u4EE5\u53CA\u53EF\u9009\u7684 number_activities\u3001scene3d_activities\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
+  `- first_section \u53EA\u5199 moments \u4EE5\u53CA\u53EF\u9009\u7684 card_activities\u3001number_activities\u3001scene3d_activities\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u7B2C\u4E00\u8282\u65B0\u753B\u9762\u5199\u5165 moment.visual_creates\uFF1Bcourse_visual\u3001content.numbers \u5206\u522B\u5F15\u7528 outline.course_visuals\u3001outline.numbers \u7684\u4ECE1\u5F00\u59CB\u4F4D\u7F6E\u3002content.parameters \u4EC5\u5199\u6570\u5B66\u5185\u5BB9\uFF0C\u80FD\u529B\u7531\u7A0B\u5E8F\u786E\u5B9A\uFF1B\u590D\u7528\u753B\u9762\u4E0D\u91CD\u5EFA\u3002`,
   `- \u7B2C\u4E00\u8282\u516C\u5F0F/\u7B14\u8BB0\u5199\u5165 moment.math_creates/note_creates\uFF1B\u53EF\u590D\u7528\u9879\u7528 reusable_item \u5F15\u7528\u76EE\u5F55\u4E2D\u4ECE1\u5F00\u59CB\u7684\u4F4D\u7F6E\uFF0C\u4E34\u65F6\u9879\u4E0D\u586B\u3002\u7A0B\u5E8F\u751F\u6210\u7A33\u5B9A\u5F15\u7528\u3002`,
   `- first_section \u4F7F\u7528 outline \u4E2D\u6570\u503C\u548C\u753B\u9762\u7684\u5148\u540E\u987A\u5E8F\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u3001\u5BF9\u8C61\u5F15\u7528\u3001course_visual_creates \u6216 reusable_board_creates\u3002`,
   `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
   `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
-  `- number_activities \u53EA\u9009\u6570\u503C\u4F4D\u7F6E\u548C\u76EE\u6807\u503C\uFF1Bscene3d_activities \u53EA\u9009\u9884\u8BBE\u89C6\u89D2\u3002\u63A7\u4EF6\u3001\u5BB9\u5DEE\u3001\u63D0\u793A\u51FA\u73B0\u6B21\u6570\u3001\u76F8\u673A\u548C\u8FD0\u884C\u65F6\u5F15\u7528\u7531\u7A0B\u5E8F\u751F\u6210\u3002`,
+  `- number_activities \u53EA\u9009\u6570\u503C\u4F4D\u7F6E\u548C\u76EE\u6807\u503C\uFF0Cgoal \u53EA\u5199\u6570\u5B66\u76EE\u6807\uFF08\u5982\u201C\u627E\u51FA 6 + 7 \u843D\u5728\u54EA\u91CC\u201D\uFF09\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\uFF1B\u5361\u7247\u8BF4\u660E\u5199\u4E86 card_activities \u7684\uFF0C\u7EC3\u4E60\u5199\u5728\u90A3\u91CC\uFF0Cgoal \u53EA\u5199\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7684\u9898\uFF0C\u4E0D\u5199\u6570\u503C\uFF0C\u9898\u548C\u76EE\u6807\u7531\u7A0B\u5E8F\u6309\u7EC3\u4E60\u7684\u6570\u5B9A\uFF1Bscene3d_activities \u53EA\u9009\u9884\u8BBE\u89C6\u89D2\u3002\u63A7\u4EF6\u3001\u64CD\u4F5C\u8BF4\u660E\u3001\u5BB9\u5DEE\u3001\u63D0\u793A\u51FA\u73B0\u6B21\u6570\u3001\u76F8\u673A\u548C\u8FD0\u884C\u65F6\u5F15\u7528\u7531\u7A0B\u5E8F\u751F\u6210\u3002`,
   promptSlot("section.formulas"),
   `- animations \u53EA\u5199\u6570\u503C\u3001\u76EE\u6807\u548C\u8282\u594F\uFF1B\u7A0B\u5E8F\u751F\u6210\u7F13\u52A8\u3002\u8FDE\u7EED\u6F14\u793A\u627F\u63A5\u5F53\u524D\u72B6\u6001\uFF1B\u72EC\u7ACB\u91CD\u6F14\u624D\u5728 moment \u5199 restart_numbers\uFF08\u6570\u503C\u4F4D\u7F6E\u5217\u8868\uFF0C\u8D77\u70B9\u7531\u7A0B\u5E8F\u53D6\u521D\u503C\uFF09\uFF0C\u4E0D\u8981\u6BCF\u6BB5\u90FD\u91CD\u7F6E\uFF1B\u76EE\u6807\u5DF2\u662F\u5F53\u524D\u503C\u5219\u65E0\u9700\u52A8\u753B\u3002`,
-  `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\u5E76\u914D\u52A8\u753B\uFF0C\u4E0D\u5199\u201C\u8BF7\u4F60\u8C03\u5230 4\u201D\u201C\u8BF7\u4F60\u62D6\u52A8\u201D\uFF1B\u5B66\u751F\u64CD\u4F5C\u7559\u7ED9\u8BFE\u540E number_activities\uFF0C\u9080\u8BF7\u53EA\u653E\u6700\u540E\u4E00\u4E2A moment\uFF0C\u5E76\u8BF4\u660E\u662F\u8BFE\u540E\u53BB\u505A\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u201D\uFF09\uFF1A\u8BFE\u4E2D\u5B66\u751F\u8FD8\u4E0D\u80FD\u52A8\u624B\uFF0C\u4E0D\u8BF4\u201C\u73B0\u5728\u8BD5\u8BD5\u201D\u3002\u9080\u8BF7\u91CC\u8BF4\u7684\u76EE\u6807\u503C\u5FC5\u987B\u5C31\u662F number_activities \u7684\u76EE\u6807\u503C\uFF0C\u4E14\u4E0D\u540C\u4E8E\u8BFE\u7A0B\u7ED3\u675F\u65F6\u8FD9\u4E2A\u6570\u7684\u503C\uFF08\u4E0D\u5199\u201C\u8C03\u56DE 0\u201D\u8FD9\u7C7B\u5DF2\u7ECF\u8FBE\u5230\u7684\u76EE\u6807\uFF09\u3002\u53EA\u6709\u8BFE\u4E2D\u8FD9\u4E2A\u6570\u786E\u5B9E\u5230\u8FC7\u7684\u503C\u624D\u80FD\u8BF4\u201C\u8C03\u56DE\u201D\u3002\u6709\u591A\u4E2A number_activities \u65F6\u5B66\u751F\u6309\u987A\u5E8F\u5B8C\u6210\uFF0C\u524D\u4E00\u9879\u7ED3\u675F\u65F6\u7684\u6570\u503C\u4F1A\u4FDD\u7559\uFF1B\u540E\u4E00\u9879\u7684\u8BF4\u660E\u3001\u63D0\u793A\u548C\u5B8C\u6210\u8BED\u6309\u90A3\u65F6\u5404\u6570\u503C\u7684\u5B9E\u9645\u72B6\u6001\u8BA1\u7B97\uFF0C\u4E0D\u6309\u521D\u503C\u7B97\u3002`,
+  `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\u5E76\u914D\u52A8\u753B\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002\u8BFE\u540E\u7EC3\u4E60\u4E0D\u662F\u6BCF\u8282\u90FD\u8981\u6709\uFF1B\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u5728 card_activities \u6216 number_activities\uFF0C\u9080\u8BF7\u53EA\u653E\u6700\u540E\u4E00\u4E2A moment\uFF0C\u5E76\u8BF4\u660E\u662F\u8BFE\u540E\u53BB\u505A\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u201D\uFF09\uFF1A\u8BFE\u4E2D\u5B66\u751F\u8FD8\u4E0D\u80FD\u52A8\u624B\uFF0C\u4E0D\u8BF4\u201C\u73B0\u5728\u8BD5\u8BD5\u201D\u3002\u9080\u8BF7\u53EA\u8BF4\u8981\u505A\u7684\u9898\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5 7 + 5\u201D\uFF09\uFF0C\u5C31\u662F\u7EC3\u4E60\u7684\u9898\uFF0C\u4E0D\u8BF4\u63A7\u4EF6\u6216\u600E\u4E48\u64CD\u4F5C\u3002number_activities \u7684\u76EE\u6807\u503C\u4E0D\u540C\u4E8E\u8BFE\u7A0B\u7ED3\u675F\u65F6\u8FD9\u4E2A\u6570\u7684\u503C\uFF08\u5DF2\u7ECF\u8FBE\u5230\u7684\u4E0D\u7B97\u7EC3\u4E60\uFF09\u3002\u6709\u591A\u4E2A number_activities \u65F6\u5B66\u751F\u6309\u987A\u5E8F\u5B8C\u6210\uFF0C\u524D\u4E00\u9879\u7ED3\u675F\u65F6\u7684\u6570\u503C\u4F1A\u4FDD\u7559\uFF1B\u540E\u4E00\u9879\u7684 goal\u3001\u63D0\u793A\u548C\u5B8C\u6210\u8BED\u6309\u90A3\u65F6\u5404\u6570\u503C\u7684\u5B9E\u9645\u72B6\u6001\u8BA1\u7B97\uFF0C\u4E0D\u6309\u521D\u503C\u7B97\u3002`,
   promptSlot("section.bounds"),
   promptSlot("section.linked_numbers", "\u8054\u52A8\u56FE\u5F15\u7528\u540C\u4E00 numbers\uFF1B"),
   promptSlot("section.constructions")
@@ -29154,6 +29179,19 @@ function normalizeExecutableNumberInteractions(outlineValue, draftValues) {
   outline.numbers?.forEach((number, index) => {
     if (!visuallyBound.has(index + 1)) delete number.student_control;
   });
+  const drawnIn = /* @__PURE__ */ new Map();
+  for (const section of drafts) for (const moment of section.moments) for (const action of moment.actions) {
+    if (action.action !== "create" || action.kind !== "visual") continue;
+    const visual = action.content;
+    for (const number of RECIPE_HOOKS[visual.capability]?.bound_numbers?.(visual) ?? visual.numbers ?? []) {
+      drawnIn.set(number, [...drawnIn.get(number) ?? [], { section: section.section, card: recipeBuildsOwnPractice(visual.capability) }]);
+    }
+  }
+  const cardPracticeTask = (activity, section) => {
+    if (activity.expression || activity.number_controls.length !== 1) return false;
+    const pictures = (drawnIn.get(activity.number_controls[0].number) ?? []).filter((picture) => picture.section <= section);
+    return pictures.length > 0 && pictures.every((picture) => picture.card);
+  };
   for (const section of drafts) {
     for (const [momentOffset, moment] of section.moments.entries()) {
       moment.actions = moment.actions.filter((action) => {
@@ -29178,6 +29216,7 @@ function normalizeExecutableNumberInteractions(outlineValue, draftValues) {
     if (!section.student_activities) continue;
     section.student_activities = section.student_activities.flatMap((activity) => {
       if (activity.kind !== "number_target") return [activity];
+      if (cardPracticeTask(activity, section.section)) return [activity];
       const sliderless = (number) => visuallyBound.has(number) && !outline.numbers?.[number - 1]?.student_control;
       let removedSlider = false;
       const controlled = activity.number_controls.flatMap((control) => {
@@ -29273,6 +29312,18 @@ function cardMovedNumbers(actions) {
     if (entry.action !== "create" || entry.kind !== "visual" || !entry.content?.capability) return [];
     return RECIPE_HOOKS[entry.content.capability]?.number_moves ? entry.content.numbers ?? [] : [];
   });
+}
+function practiceCards(actions) {
+  const cards = [];
+  for (const action of actions) {
+    const entry = action;
+    const capability2 = entry.content?.capability;
+    if (entry.action !== "create" || entry.kind !== "visual" || !recipeBuildsOwnPractice(capability2)) continue;
+    if (cards.some((card) => card.capability === capability2)) continue;
+    const number = (entry.content.numbers ?? []).find((_number, position) => recipeNumberRole(capability2, position) !== "problem");
+    if (number !== void 0) cards.push({ capability: capability2, number });
+  }
+  return cards;
 }
 function lowerModelActivityNumbers(activity, kind, path, outline, expectedSection, language, exactNumbers = /* @__PURE__ */ new Set(), cardNumbers = /* @__PURE__ */ new Set()) {
   const lowered = { ...activity };
@@ -29649,7 +29700,7 @@ function taughtContent(draft) {
     written: moment.actions.flatMap((action) => action.action === "create" && (action.kind === "math" || action.kind === "note") ? [action.content] : [])
   }));
 }
-function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), programNumberCard) {
+function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), programNumberCard, earlierPracticeCards = []) {
   const programRevisions = value2 && typeof value2 === "object" ? PROGRAM_VISUAL_REVISIONS.get(value2) : void 0;
   const root2 = pruneModelNulls(value2);
   if (!root2 || typeof root2 !== "object" || Array.isArray(root2)) {
@@ -29662,6 +29713,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     "moments",
     "course_visual_creates",
     "reusable_board_creates",
+    "card_activities",
     "number_activities",
     "scene3d_activities",
     "reflection_activities",
@@ -29675,6 +29727,9 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   }
   if (!Array.isArray(candidate.moments) || candidate.moments.length === 0) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.moments", "expected at least one moment");
+  }
+  if (candidate.card_activities !== void 0 && !Array.isArray(candidate.card_activities)) {
+    throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.card_activities", "expected an array");
   }
   if (candidate.number_activities !== void 0 && !Array.isArray(candidate.number_activities)) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.number_activities", "expected an array");
@@ -29960,13 +30015,42 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   }));
   const cardNumbers = /* @__PURE__ */ new Set([...earlierCardNumbers, ...cardMovedNumbers(moments.flatMap((moment) => moment.actions))]);
   const activities = [];
+  const removed = [];
+  const sectionActions = moments.flatMap((moment) => moment.actions);
+  const drawnHere = sectionActions.flatMap((action) => {
+    const entry = action;
+    return entry.action === "create" && entry.kind === "visual" && recipeBuildsOwnPractice(entry.content?.capability) ? [entry.content.capability] : [];
+  })[0];
+  const practiceCard2 = (drawnHere === void 0 ? void 0 : earlierPracticeCards.find((card) => card.capability === drawnHere) ?? practiceCards(sectionActions).find((card) => card.capability === drawnHere)) ?? earlierPracticeCards.at(-1);
+  (candidate.card_activities ?? []).forEach((value3, index) => {
+    const itemPath = `$lessonPlanModelSection.card_activities[${index}]`;
+    if (!value3 || typeof value3 !== "object" || Array.isArray(value3)) {
+      throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
+    }
+    if (!practiceCard2) {
+      removed.push({ reason: "no_card_for_practice", detail: `${itemPath}: no card on the board builds a practice` });
+      return;
+    }
+    const { goal, prompt, hints, success_message } = value3;
+    activities.push({ order: activities.length + 1, activity: {
+      kind: "number_target",
+      prompt: goal ?? prompt,
+      hints,
+      ...success_message !== void 0 ? { success_message } : {},
+      hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS,
+      number_controls: [{ number: practiceCard2.number, controls: ["slider"] }],
+      value: outline.numbers?.[practiceCard2.number - 1]?.initial ?? 0,
+      tolerance: 0.5
+    } });
+  });
   const collectActivities = (values, kind, path) => {
     values.forEach((activity, index) => {
       const itemPath = `${path}[${index}]`;
       if (!activity || typeof activity !== "object" || Array.isArray(activity)) {
         throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
       }
-      let lowered = { ...activity };
+      const { goal, ...written } = activity;
+      let lowered = kind === "number_target" && goal !== void 0 && written.prompt === void 0 ? { prompt: goal, ...written } : { ...written };
       const order = activities.length + 1;
       if (kind === "number_target" && lowered.reference !== void 0) {
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);
@@ -29984,7 +30068,6 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
       if (items[item - 1]?.kind === "board_item") earlierCard = { source: "reusable", section, item };
     }
   }
-  const removed = [];
   let questionCard;
   let lastCard;
   moments.forEach((moment, momentOffset) => {
@@ -30308,6 +30391,11 @@ function executableNumberIndexesForSection(outline, drafts, sectionNumber) {
     }
   }
   return [...indexes].sort((left, right) => left - right);
+}
+function taskNumberIndexesForSection(outline, drafts, sectionNumber, allowedNumberIndexes) {
+  const earlier = drafts.slice(0, sectionNumber - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions);
+  const cardNumbers = new Set(earlier.flatMap((action) => action.action === "create" && action.kind === "visual" && recipeBuildsOwnPractice(action.content.capability) ? action.content.numbers ?? [] : []));
+  return allowedNumberIndexes.filter((number) => outline.numbers?.[number - 1]?.student_control !== void 0 && !cardNumbers.has(number));
 }
 function sectionPromptContext(outline, sectionNumber, allowedNumberIndexes, currentNumbers, earlier, language) {
   const section = outline.sections[sectionNumber - 1];
@@ -31260,7 +31348,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           ...[...withdrawnNotes.keys()].some((from) => from <= section) ? { removed_picture: [...withdrawnNotes].filter(([from]) => from <= section).flatMap(([, notes]) => [...notes.values()]).join(" ") } : {},
           ...sectionErrors.has(section) ? { previous_validation_error: errorFeedback(sectionErrors.get(section)) } : {}
         }),
-        response_schema: buildLessonPlanSectionDraftJsonSchema(outline, section, allowedNumberIndexes)
+        response_schema: buildLessonPlanSectionDraftJsonSchema(outline, section, allowedNumberIndexes, taskNumberIndexesForSection(outline, drafts, section, allowedNumberIndexes))
       });
       modelCalls += 1;
     } catch (error) {
@@ -31281,7 +31369,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         true,
         input.language,
         new Set(cardMovedNumbers(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))),
-        programNumberCard
+        programNumberCard,
+        practiceCards(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))
       );
       specializeDraft(candidate, outline, drafts.slice(0, section - 1));
     } catch (error) {
@@ -31782,9 +31871,11 @@ export {
   placeValueWordsWrite,
   plannedCardOverflow,
   plannedSecondCardOverflow,
+  practiceCards,
   praiseArithmetic,
   programNumberDefinitions,
   promptSlot,
+  recipeBuildsOwnPractice,
   recipeDeclares,
   recipeGuidance,
   recipeInitialCamera,

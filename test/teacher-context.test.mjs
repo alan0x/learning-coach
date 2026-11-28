@@ -119,20 +119,24 @@ test("all three complete-lesson actions declare the host fields; the agent-facin
   }
 });
 
-test("a practice invitation names the practice's own target, not one already reached", async () => {
-  // The compiler swaps a target equal to the number's resting value for a
-  // reachable one; the narration must not have promised the original value.
-  // The model is never told which control the learner uses (owner, 2026-11-24).
+test("a practice invitation names the problem, never a control; a number task's target is not one already reached", async () => {
+  // The compiler swaps a target equal to the number's resting value for a reachable one.
+  // The model is never told which control the learner uses (owner, 2026-11-24), and never names one: the invitation
+  // and a task's words say the problem or the goal; the picture's own fixed text says how to work it (owner, 2026-11-28).
   const plain = await firstRequest({});
-  assert.match(plain.system_prompt, /邀请里说的目标值必须就是 number_activities 的目标值，且不同于课程结束时这个数的值/u);
-  assert.doesNotMatch(plain.system_prompt, /滑杆|滑块/u);
+  assert.match(plain.system_prompt, /邀请只说要做的题（如“下课后你来试试 7 \+ 5”），就是练习的题，不说控件或怎么操作/u);
+  assert.match(plain.system_prompt, /number_activities 的目标值不同于课程结束时这个数的值/u);
+  assert.match(plain.system_prompt, /goal 只写数学目标（如“找出 6 \+ 7 落在哪里”），提示讲数学/u);
+  assert.match(plain.system_prompt, /卡片说明写了 card_activities 的，练习写在那里，goal 只写课后在卡片上做的题，不写数值/u);
+  // After-class practice is not required (owner, 2026-11-28).
+  assert.match(plain.system_prompt, /课后练习不是每节都要有；要留练习时/u);
+  assert.doesNotMatch(plain.system_prompt, /滑杆|滑块|调到|调回/u);
 });
 
 test("practice wording follows what happened in the lesson, and a missing interaction is replaced rather than refused", async () => {
   const plain = await firstRequest({});
-  // "调回" only for a value the number really had; later practice is computed from the earlier one's result.
-  assert.match(plain.system_prompt, /只有课中这个数确实到过的值才能说“调回”/u);
-  assert.match(plain.system_prompt, /后一项的说明、提示和完成语按那时各数值的实际状态计算/u);
+  // Later practice is computed from the earlier one's result.
+  assert.match(plain.system_prompt, /后一项的 goal、提示和完成语按那时各数值的实际状态计算/u);
   // An unsupported interaction form falls back to a drawable visual instead of an unsupported answer.
   assert.match(plain.system_prompt, /只是要求的互动或画面形式做不到.*写 teach 并换成可实现的画面/u);
   assert.match(plain.system_prompt, /只有数学内容本身无法正确呈现时才写 unsupported/u);

@@ -3,6 +3,7 @@ import {
   isNumberLineCapability,
   recipeDeclares,
   recipeInitialCamera,
+  recipeBuildsOwnPractice,
   recipeMinLessonNumbers, recipeNumberRole,
   recipeProgramNumbers,
   recipeGuidance,
@@ -178,10 +179,10 @@ const SECTION_SYSTEM_PROMPT = [
   `- 目录中本节 create 的画面按顺序写入 course_visual_creates 并指定 moment；reuse 的画面不得重建。目录声明的公式和笔记分别按顺序写入 reusable_math_creates、reusable_note_creates；空清单省略。`,
   `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
   `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
-  `- number_activities 只选数值位置和目标值；scene3d_activities 只选预设视角。控件、容差、提示出现次数、相机和运行时引用由程序生成。`,
+  `- number_activities 只选数值位置和目标值，goal 只写数学目标（如“找出 6 + 7 落在哪里”），提示讲数学；卡片说明写了 card_activities 的，练习写在那里，goal 只写课后在卡片上做的题，不写数值，题和目标由程序按练习的数定；scene3d_activities 只选预设视角。控件、操作说明、容差、提示出现次数、相机和运行时引用由程序生成。`,
   promptSlot("section.formulas"),
   `- animations 只写数值、目标和节奏；程序生成缓动。连续演示承接当前状态；独立重演才在 moment 写 restart_numbers（数值位置列表，起点由程序取初值），不要每段都重置；目标已是当前值则无需动画。`,
-  `- 课中教师演示并配动画，不写“请你调到 4”“请你拖动”；学生操作留给课后 number_activities，邀请只放最后一个 moment，并说明是课后去做（如“下课后你来试试”）：课中学生还不能动手，不说“现在试试”。邀请里说的目标值必须就是 number_activities 的目标值，且不同于课程结束时这个数的值（不写“调回 0”这类已经达到的目标）。只有课中这个数确实到过的值才能说“调回”。有多个 number_activities 时学生按顺序完成，前一项结束时的数值会保留；后一项的说明、提示和完成语按那时各数值的实际状态计算，不按初值算。`,
+  `- 课中教师演示并配动画，学生不动手。课后练习不是每节都要有；要留练习时写在 card_activities 或 number_activities，邀请只放最后一个 moment，并说明是课后去做（如“下课后你来试试”）：课中学生还不能动手，不说“现在试试”。邀请只说要做的题（如“下课后你来试试 7 + 5”），就是练习的题，不说控件或怎么操作。number_activities 的目标值不同于课程结束时这个数的值（已经达到的不算练习）。有多个 number_activities 时学生按顺序完成，前一项结束时的数值会保留；后一项的 goal、提示和完成语按那时各数值的实际状态计算，不按初值算。`,
   `- 思考题课中只问不答；题与参考答案写入 reflection_activities，课后以收起的答案卡片出现。`,
   `- 本节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，写 1 道 answer_activities 让学生课后填数：用课中没算过的新数，课中不说答案。${ANSWER_ACTIVITY_RULE}`,
   promptSlot("section.bounds"),
@@ -193,16 +194,16 @@ const SECTION_SYSTEM_PROMPT = [
 const BOOTSTRAP_FIRST_SECTION_PROMPT = [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
-  `- first_section 只写 moments 以及可选的 number_activities、scene3d_activities。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
+  `- first_section 只写 moments 以及可选的 card_activities、number_activities、scene3d_activities。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 第一节新画面写入 moment.visual_creates；course_visual、content.numbers 分别引用 outline.course_visuals、outline.numbers 的从1开始位置。content.parameters 仅写数学内容，能力由程序确定；复用画面不重建。`,
   `- 第一节公式/笔记写入 moment.math_creates/note_creates；可复用项用 reusable_item 引用目录中从1开始的位置，临时项不填。程序生成稳定引用。`,
   `- first_section 使用 outline 中数值和画面的先后顺序，不生成 OLL、执行 ID、变量名、对象名、对象引用、course_visual_creates 或 reusable_board_creates。`,
   `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
   `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
-  `- number_activities 只选数值位置和目标值；scene3d_activities 只选预设视角。控件、容差、提示出现次数、相机和运行时引用由程序生成。`,
+  `- number_activities 只选数值位置和目标值，goal 只写数学目标（如“找出 6 + 7 落在哪里”），提示讲数学；卡片说明写了 card_activities 的，练习写在那里，goal 只写课后在卡片上做的题，不写数值，题和目标由程序按练习的数定；scene3d_activities 只选预设视角。控件、操作说明、容差、提示出现次数、相机和运行时引用由程序生成。`,
   promptSlot("section.formulas"),
   `- animations 只写数值、目标和节奏；程序生成缓动。连续演示承接当前状态；独立重演才在 moment 写 restart_numbers（数值位置列表，起点由程序取初值），不要每段都重置；目标已是当前值则无需动画。`,
-  `- 课中教师演示并配动画，不写“请你调到 4”“请你拖动”；学生操作留给课后 number_activities，邀请只放最后一个 moment，并说明是课后去做（如“下课后你来试试”）：课中学生还不能动手，不说“现在试试”。邀请里说的目标值必须就是 number_activities 的目标值，且不同于课程结束时这个数的值（不写“调回 0”这类已经达到的目标）。只有课中这个数确实到过的值才能说“调回”。有多个 number_activities 时学生按顺序完成，前一项结束时的数值会保留；后一项的说明、提示和完成语按那时各数值的实际状态计算，不按初值算。`,
+  `- 课中教师演示并配动画，学生不动手。课后练习不是每节都要有；要留练习时写在 card_activities 或 number_activities，邀请只放最后一个 moment，并说明是课后去做（如“下课后你来试试”）：课中学生还不能动手，不说“现在试试”。邀请只说要做的题（如“下课后你来试试 7 + 5”），就是练习的题，不说控件或怎么操作。number_activities 的目标值不同于课程结束时这个数的值（已经达到的不算练习）。有多个 number_activities 时学生按顺序完成，前一项结束时的数值会保留；后一项的 goal、提示和完成语按那时各数值的实际状态计算，不按初值算。`,
   promptSlot("section.bounds"),
   promptSlot("section.linked_numbers", "联动图引用同一 numbers；"),
   promptSlot("section.constructions"),
@@ -1279,6 +1280,20 @@ function normalizeExecutableNumberInteractions(
   outline.numbers?.forEach((number, index) => {
     if (!visuallyBound.has(index + 1)) delete number.student_control;
   });
+  // The sections each number is drawn in, and whether the picture is a tap card that builds its own practice.
+  const drawnIn = new Map<number, Array<{ section: number; card: boolean }>>();
+  for (const section of drafts) for (const moment of section.moments) for (const action of moment.actions) {
+    if (action.action !== "create" || action.kind !== "visual") continue;
+    const visual = action.content as LessonPlanVisualContent;
+    for (const number of RECIPE_HOOKS[visual.capability]?.bound_numbers?.(visual) ?? visual.numbers ?? []) {
+      drawnIn.set(number, [...(drawnIn.get(number) ?? []), { section: section.section, card: recipeBuildsOwnPractice(visual.capability) }]);
+    }
+  }
+  const cardPracticeTask = (activity: Extract<LessonPlanStudentActivity, { kind: "number_target" }>, section: number): boolean => {
+    if (activity.expression || activity.number_controls.length !== 1) return false;
+    const pictures = (drawnIn.get(activity.number_controls[0]!.number) ?? []).filter((picture) => picture.section <= section);
+    return pictures.length > 0 && pictures.every((picture) => picture.card);
+  };
   for (const section of drafts) {
     for (const [momentOffset, moment] of section.moments.entries()) {
       moment.actions = moment.actions.filter((action) => {
@@ -1307,6 +1322,11 @@ function normalizeExecutableNumberInteractions(
     if (!section.student_activities) continue;
     section.student_activities = section.student_activities.flatMap((activity) => {
       if (activity.kind !== "number_target") return [activity];
+      // A task on a number only tap cards that build their own practice show, by this section, is that card's practice
+      // (`practiceCards`): the card builds it from its practice numbers, with no control on the number, so it is kept
+      // as written whatever the number's range; a card practice the model writes is lowered to one, and a number task a
+      // reply still writes on such a card is its practice too, not dropped (owner, 2026-11-28).
+      if (cardPracticeTask(activity, section.section)) return [activity];
       // A number the program supplied (a number line's walk for making ten, a second card's demonstration) has no
       // learner control: its value is the pair's, and the picture drawn on it would no longer agree if the learner
       // moved it (pilot 2, MT-07: a slider task on "the step to ten" failed OLL three times and lost the lesson). A
@@ -1430,6 +1450,28 @@ function cardMovedNumbers(actions: readonly unknown[]): number[] {
     if (entry.action !== "create" || entry.kind !== "visual" || !entry.content?.capability) return [];
     return RECIPE_HOOKS[entry.content.capability as keyof typeof RECIPE_HOOKS]?.number_moves ? entry.content.numbers ?? [] : [];
   });
+}
+
+/** A tap card that builds its own practice (`recipeBuildsOwnPractice`), and the lesson number its practice is written on. */
+export interface PracticeCard { capability: string; number: number }
+
+/**
+ * The tap cards among `actions` that build their own practice, the first of each kind only (a later one of the kind is
+ * a second card, whose practice is the first card's), in the order drawn. Each with its first number that is not the
+ * problem's: a card's practice or demonstration number, which another picture never shows on a copy, so a task written
+ * on it stays the card's (a problem number another picture shows is that picture's copy from its create on).
+ */
+export function practiceCards(actions: readonly unknown[]): PracticeCard[] {
+  const cards: PracticeCard[] = [];
+  for (const action of actions) {
+    const entry = action as { action?: string; kind?: string; content?: { capability?: string; numbers?: number[] } };
+    const capability = entry.content?.capability;
+    if (entry.action !== "create" || entry.kind !== "visual" || !recipeBuildsOwnPractice(capability)) continue;
+    if (cards.some((card) => card.capability === capability)) continue;
+    const number = (entry.content!.numbers ?? []).find((_number, position) => recipeNumberRole(capability, position) !== "problem");
+    if (number !== undefined) cards.push({ capability: capability!, number });
+  }
+  return cards;
 }
 
 function lowerModelActivityNumbers(
@@ -1972,6 +2014,8 @@ function lowerModelSectionDraft(
   earlierCardNumbers: ReadonlySet<number> = new Set(),
   /** The card the program supplied numbers to, or the outline's only numbered card (`soleProgramNumberCard`). */
   programNumberCard?: string,
+  /** The tap cards that build their own practice drawn in sections already written (`practiceCards`). */
+  earlierPracticeCards: ReadonlyArray<PracticeCard> = [],
 ): LessonPlanSectionDraft {
   // Read before pruning, which copies the section: the program's revisions are keyed by the reconciled object.
   const programRevisions = value && typeof value === "object" ? PROGRAM_VISUAL_REVISIONS.get(value) : undefined;
@@ -1982,7 +2026,7 @@ function lowerModelSectionDraft(
   const candidate = root as Record<string, unknown>;
   const allowedRoot = new Set([
     "version", "section", "moments", "course_visual_creates", "reusable_board_creates",
-    "number_activities", "scene3d_activities", "reflection_activities", "answer_activities",
+    "card_activities", "number_activities", "scene3d_activities", "reflection_activities", "answer_activities",
   ]);
   for (const key of Object.keys(candidate)) {
     if (!allowedRoot.has(key)) throw new LessonPlanError("LESSON_PLAN_UNKNOWN_FIELD", `$lessonPlanModelSection.${key}`, "unknown field");
@@ -1992,6 +2036,9 @@ function lowerModelSectionDraft(
   }
   if (!Array.isArray(candidate.moments) || candidate.moments.length === 0) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.moments", "expected at least one moment");
+  }
+  if (candidate.card_activities !== undefined && !Array.isArray(candidate.card_activities)) {
+    throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.card_activities", "expected an array");
   }
   if (candidate.number_activities !== undefined && !Array.isArray(candidate.number_activities)) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.number_activities", "expected an array");
@@ -2316,13 +2363,49 @@ function lowerModelSectionDraft(
   // Numbers of a card that moves them itself: this section's, and those of sections already written.
   const cardNumbers = new Set([...earlierCardNumbers, ...cardMovedNumbers(moments.flatMap((moment) => moment.actions))]);
   const activities: Array<{ order: number; activity: Record<string, unknown> }> = [];
+  const removed: Array<{ reason: string; detail: string }> = [];
+  // A card practice is the practice of the tap card this section draws, else of the latest one an earlier section
+  // drew; a second card's practice is the first card of its kind's. It is lowered to the number task a card's practice
+  // has always been, on the card's first number that is not the problem's (`practiceCards`), which no other picture
+  // shows on a copy; the program builds the task from the practice numbers and reads no value.
+  const sectionActions = moments.flatMap((moment) => moment.actions);
+  const drawnHere = sectionActions.flatMap((action) => {
+    const entry = action as { action?: string; kind?: string; content?: { capability?: string } };
+    return entry.action === "create" && entry.kind === "visual" && recipeBuildsOwnPractice(entry.content?.capability) ? [entry.content!.capability!] : [];
+  })[0];
+  const practiceCard = (drawnHere === undefined ? undefined
+    : earlierPracticeCards.find((card) => card.capability === drawnHere) ?? practiceCards(sectionActions).find((card) => card.capability === drawnHere))
+    ?? earlierPracticeCards.at(-1);
+  (candidate.card_activities as unknown[] | undefined ?? []).forEach((value, index) => {
+    const itemPath = `$lessonPlanModelSection.card_activities[${index}]`;
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
+    }
+    if (!practiceCard) {
+      removed.push({ reason: "no_card_for_practice", detail: `${itemPath}: no card on the board builds a practice` });
+      return;
+    }
+    const { goal, prompt, hints, success_message } = value as Record<string, unknown>;
+    activities.push({ order: activities.length + 1, activity: {
+      kind: "number_target",
+      prompt: goal ?? prompt,
+      hints,
+      ...(success_message !== undefined ? { success_message } : {}),
+      hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS,
+      number_controls: [{ number: practiceCard.number, controls: ["slider"] }],
+      value: outline.numbers?.[practiceCard.number - 1]?.initial ?? 0,
+      tolerance: 0.5,
+    } });
+  });
   const collectActivities = (values: unknown[], kind: "number_target" | "scene3d_view", path: string): void => {
     values.forEach((activity, index) => {
       const itemPath = `${path}[${index}]`;
       if (!activity || typeof activity !== "object" || Array.isArray(activity)) {
         throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
       }
-      let lowered = { ...(activity as Record<string, unknown>) };
+      // A number task's words are its goal (`goal`); a reply written before says `prompt`.
+      const { goal, ...written } = activity as Record<string, unknown>;
+      let lowered = kind === "number_target" && goal !== undefined && written.prompt === undefined ? { prompt: goal, ...written } : { ...written };
       const order = activities.length + 1;
       if (kind === "number_target" && lowered.reference !== undefined) {
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);
@@ -2346,7 +2429,6 @@ function lowerModelSectionDraft(
       if (items[item - 1]?.kind === "board_item") earlierCard = { source: "reusable", section, item };
     }
   }
-  const removed: Array<{ reason: string; detail: string }> = [];
   let questionCard: Record<string, unknown> | undefined;
   let lastCard: Record<string, unknown> | undefined;
   (moments as Array<{ actions?: Array<Record<string, unknown>> }>).forEach((moment, momentOffset) => {
@@ -2741,6 +2823,24 @@ function executableNumberIndexesForSection(
     }
   }
   return [...indexes].sort((left, right) => left - right);
+}
+
+/**
+ * The numbers a later section's learner task may move (`number_activities`): those with the learner's control, but not
+ * a number of a tap card an earlier section drew, whose practice is the card's own (a card practice). So the walk the
+ * program gives a number line beside the make-ten card, and a second card's demonstration, are never offered for a
+ * task (review set 2, MT-02 and MT-09: "set the first step to the right place" pointed at a number no one can move).
+ */
+function taskNumberIndexesForSection(
+  outline: LessonPlanOutline,
+  drafts: readonly LessonPlanSectionDraft[],
+  sectionNumber: number,
+  allowedNumberIndexes: readonly number[],
+): number[] {
+  const earlier = drafts.slice(0, sectionNumber - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions);
+  const cardNumbers = new Set(earlier.flatMap((action) => (
+    action.action === "create" && action.kind === "visual" && recipeBuildsOwnPractice(action.content.capability) ? action.content.numbers ?? [] : [])));
+  return allowedNumberIndexes.filter((number) => outline.numbers?.[number - 1]?.student_control !== undefined && !cardNumbers.has(number));
 }
 
 function sectionPromptContext(
@@ -3982,7 +4082,7 @@ export async function generateLessonPlanWithModel(
             ? { previous_validation_error: errorFeedback(sectionErrors.get(section)) }
             : {}),
         }),
-        response_schema: buildLessonPlanSectionDraftJsonSchema(outline, section, allowedNumberIndexes),
+        response_schema: buildLessonPlanSectionDraftJsonSchema(outline, section, allowedNumberIndexes, taskNumberIndexesForSection(outline, drafts, section, allowedNumberIndexes)),
       });
       modelCalls += 1;
     } catch (error) {
@@ -4006,6 +4106,7 @@ export async function generateLessonPlanWithModel(
         input.language,
         new Set(cardMovedNumbers(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))),
         programNumberCard,
+        practiceCards(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions)),
       );
       specializeDraft(candidate, outline, drafts.slice(0, section - 1));
     } catch (error) {

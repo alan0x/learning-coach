@@ -317,3 +317,33 @@ test("make_ten: a copy of the question's pair published in section 2 keeps its v
   assert.ok(result.variables.includes("number_17"), JSON.stringify(result.variables));
   assert.deepEqual(result.cards.map(([step]) => step), [1, 3]);
 });
+
+// Owner, 2026-11-28: a card's practice is a card practice (words only). Written in the section that draws the second
+// card, it is the first card's practice; a number task a reply still writes on the second card's number (which no learner
+// moves) is the first card's practice too, where it used to be dropped as a slider on a program number.
+for (const kind of ["make_ten", "place_value_trade", "place_value_times_ten"]) {
+  test(`${kind}: a practice written in the second card's section is the first card's`, () => {
+    const result = run(`
+      const out = {};
+      for (const shape of ["card", "number"]) {
+        out[shape] = await lesson(${JSON.stringify(kind)}, undefined, (request, draft) => {
+          if (request.section !== 2) return draft;
+          const numbers = JSON.parse(request.prompt).course_and_section.numbers;
+          const practice = { goal: "课后在卡片上算一算练习的数。", hints: ["先凑十。"] };
+          if (shape === "card") draft.card_activities = [practice];
+          else draft.number_activities = [{ prompt: practice.goal, hints: practice.hints, number: numbers.at(-1).number, value_mantissa: 10, value_scale: 0 }];
+          return draft;
+        }, { mutate: (plan) => { delete plan.sections[0].student_activities; } });
+      }
+      console.log(JSON.stringify(out));
+    `);
+    for (const shape of ["card", "number"]) {
+      const entry = result[shape];
+      assert.equal(entry.error, undefined, entry.error);
+      assert.deepEqual(entry.rejected, [], shape);
+      assert.ok(!entry.adjustments.some(([kind]) => /removed/u.test(kind)), `${shape}: ${JSON.stringify(entry.adjustments)}`);
+      assert.ok(entry.tasks.length >= 1 && entry.tasks.every(([, node]) => node === "section-01-moment-01-item-01"), `${shape}: ${JSON.stringify(entry.tasks)}`);
+    }
+    assert.deepEqual(result.card.tasks, result.number.tasks);
+  });
+}
