@@ -3996,7 +3996,9 @@ test("known two-point input wording is normalized without a model repair", () =>
   plan.sections[0].purpose="观察固定直线";
   plan.sections[0].moments[0].narration="请直接拖动点 B，斜率保持不变。";
   const compiled=compileAndValidateLessonPlan(plan);
-  assert.match(compiled.lesson.steps[0].beats[0].say,/调整点 B 的横坐标滑块/);
+  // The program says what changes, never the control or how to work it (owner, 2026-11-28).
+  assert.match(compiled.lesson.steps[0].beats[0].say,/改变点 B 的横坐标/);
+  assert.doesNotMatch(compiled.lesson.steps[0].beats[0].say,/滑块|拖/);
   assert.match(compiled.lesson.steps[0].beats[0].say,/斜率保持不变/);
 });
 
@@ -4010,7 +4012,8 @@ test("fixed-line sample narration is normalized to the interaction that exists",
   activity.hints=["注意直线的倾斜状态会相应改变。","纵向与横向距离的比值也会随之改变。"];
   activity.success_message="很好！你成功移动了点 B，直线的斜率已经更新。";
   const compiled=compileAndValidateLessonPlan(plan);
-  assert.match(compiled.lesson.steps[0].beats[0].say,/横坐标滑块/);
+  assert.match(compiled.lesson.steps[0].beats[0].say,/改变点 A 或点 B 的横坐标/);
+  assert.doesNotMatch(compiled.lesson.steps[0].beats[0].say,/滑块/);
   assert.match(compiled.lesson.steps[0].beats[0].say,/Δx 与 Δy 同比例变化/);
   assert.match(compiled.lesson.steps[0].beats[0].say,/斜率保持不变/);
   assert.doesNotMatch(compiled.lesson.steps[0].beats[0].say,/斜率数值会发生怎样的变化/);
