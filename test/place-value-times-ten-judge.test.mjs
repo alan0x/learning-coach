@@ -211,3 +211,21 @@ test("the lesson plays through OLL: a served lesson plays; OLL's own refusals ar
   assert.equal(plays("PF-07", timesTenLesson({ amount: "700", target: "70", practice: [["70", "700"]], asWritten: true })), false);
   assert.equal(plays("PF-12", timesTenLesson({ amount: "0.2", target: "0.001", practice: [["5", "0.01"]], counted: [50] })), false);
 });
+
+// Coach's explicit form (owner, 2026-11-28): the stated question is compared with each case's own ask, direction and
+// places apart; whether the card moved is counted (an objective count, never a failure: a lesson may stop partway).
+test("the card's stated question, direction and places apart are the case's (PF-04 drawn reversed fails); the verdict counts whether the card moved", () => {
+  // PF-04, thirty tens = ? hundreds: putting together, toward the left, one place.
+  const together = timesTenLesson({ amount: "300", target: "100", start: "10", practice: [["500", "100"]], counted: [100_000] });
+  let verdict = judgePlaceValueTimesTen(byId["PF-04"], together);
+  assert.equal(verdict.pass, true, JSON.stringify(failed(verdict)));
+  assert.equal(verdict.moved, true);
+  // As review 2 drew it: 3 hundreds = ? tens, breaking toward the right.
+  const reversed = timesTenLesson({ amount: "300", target: "10", practice: [["500", "10"]] });
+  verdict = judgePlaceValueTimesTen(byId["PF-04"], reversed);
+  assert.ok(failed(verdict).includes("the card's direction and places apart are the question's"), JSON.stringify(failed(verdict)));
+  assert.equal(verdict.moved, false);
+  // PF-09 as review 2 drew it: a count where the question compares 300 and 30.
+  const asCount = timesTenLesson({ amount: "300", target: "10", practice: [["500", "10"]] });
+  assert.ok(failed(judgePlaceValueTimesTen(byId["PF-09"], asCount)).includes("the card's question is the question's (count or times)"));
+});

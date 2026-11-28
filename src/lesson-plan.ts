@@ -43,6 +43,12 @@ export function recipeInitialCamera(capability: string | undefined): { yaw: numb
   return camera as { yaw: number; pitch: number; zoom: number };
 }
 
+/**
+ * A question a card cannot show, as stated (the times-ten card's limits, owner 2026-11-28): the card goes from the
+ * section at once, recorded, and the section is written without it; never a request to write the question again.
+ */
+export const LESSON_PLAN_CARD_LIMIT = "LESSON_PLAN_CARD_LIMIT";
+
 /** A recipe's declared flag (`numbers_in_parameters`, `ranges_fixed_once_shown`); false when absent. */
 export function recipeDeclares(capability: string | undefined, flag: "numbers_in_parameters" | "ranges_fixed_once_shown" | "revised_by_program" | "binds_many_variables" | "keeps_written_decimals"): boolean {
   return recipeEntry(capability)?.[flag] === true;
@@ -129,6 +135,15 @@ export function recipeGuidance(capability: string, offered: Iterable<string>): s
   const names = new Set(offered);
   const found = Object.entries(variants).find(([other]) => names.has(other));
   return found ? found[1] : base;
+}
+
+/**
+ * Whether a recipe's kind takes a second card in a later section: one whose demonstration number the program supplies
+ * (`second_card_label`), or one that states its own question as the first does (`second_card`, the times-ten card).
+ */
+export function recipeTakesSecondCard(capability: string | undefined): boolean {
+  const entry = recipeEntry(capability);
+  return entry?.second_card_label !== undefined || entry?.second_card === true;
 }
 
 /** The fewest lesson numbers a recipe's visual can start on (`min_lesson_numbers`), or 0 when it declares none. */
@@ -350,6 +365,19 @@ export interface LessonPlanAnimateAction {
   timing?: LessonPlanTiming;
 }
 
+/**
+ * A target on a card's own moving value (owner, 2026-11-28; the times-ten card, OLL 0028): the card is named by the
+ * reusable slot its course visual fills (`card`: its section and item), never by a lesson number, so no move can reach
+ * what the card keeps as written. `to` is the card's target: its next unit, the unit asked, or its start again (a
+ * replay of its demonstration).
+ */
+export interface LessonPlanCardMoveAction {
+  action: "card_move";
+  card: { section: number; item: number };
+  to: "next_unit" | "unit_asked" | "start_unit";
+  timing?: LessonPlanTiming;
+}
+
 export interface LessonPlanPointAtAction {
   action: "point_at";
   reference: LessonPlanReference;
@@ -371,7 +399,8 @@ export type LessonPlanAction =
   | LessonPlanFocusAction
   | LessonPlanPointAtAction
   | LessonPlanTeacherExpressionAction
-  | LessonPlanAnimateAction;
+  | LessonPlanAnimateAction
+  | LessonPlanCardMoveAction;
 
 export interface LessonPlanMoment {
   restart_numbers?: number[];
@@ -421,6 +450,20 @@ export type LessonPlanStudentActivity =
     simplest_fraction?: boolean;
     /** The board card that poses the question; the task opens under it. */
     reference: LessonPlanReference;
+    hints: string[];
+    hint_after_attempts?: number;
+    success_message?: string;
+  }
+  | {
+    /**
+     * The learner's after-class practice on a card (the times-ten card, owner 2026-11-28): its amount and unit, the
+     * card's own question; the program builds the task's start, its completion and the answer row.
+     */
+    kind: "card_practice";
+    card: { section: number; item: number };
+    amount: number;
+    unit: string;
+    prompt: string;
     hints: string[];
     hint_after_attempts?: number;
     success_message?: string;
@@ -718,6 +761,15 @@ function validatePart(value: unknown, path: string): LessonPlanPartReference {
     return { kind, index: positiveIndex(part.index, `${path}.index`) };
   }
   fail("LESSON_PLAN_PART", `${path}.kind`, "unsupported part reference");
+}
+
+/** A card named by its reusable slot (`card_move`, `card_practice`): a section up to this one, and an item there. */
+function validateCardSlot(value: unknown, path: string, sectionIndex: number): void {
+  const card = record(value, path);
+  allowedKeys(card, ["section", "item"], path);
+  const section = positiveIndex(card.section, `${path}.section`);
+  positiveIndex(card.item, `${path}.item`);
+  if (section > sectionIndex) fail("LESSON_PLAN_REFERENCE_ORDER", `${path}.section`, "a card is named in its own section or a later one");
 }
 
 function validateReference(value: unknown, path: string): LessonPlanReference {
@@ -1125,6 +1177,11 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
           allowedKeys(action, ["action", "expression", "timing"], itemPath);
           if (typeof action.expression !== "string" || !teacherExpressions.has(action.expression as LessonPlanTeacherExpression)) fail("LESSON_PLAN_EXPRESSION", `${itemPath}.expression`, "unsupported teacher expression");
           optionalTiming(action.timing, `${itemPath}.timing`);
+        } else if (actionKind === "card_move") {
+          allowedKeys(action, ["action", "card", "to", "timing"], itemPath);
+          validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
+          if (!["next_unit", "unit_asked", "start_unit"].includes(String(action.to))) fail("LESSON_PLAN_ANIMATION", `${itemPath}.to`, "a card's target is next_unit, unit_asked or start_unit");
+          optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "animate") {
           allowedKeys(action, ["action", "number", "end_value", "easing", "duration_intent", "timing"], itemPath);
           const number = positiveIndex(action.number, `${itemPath}.number`);
@@ -1195,6 +1252,12 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
         else if (numberControls.length !== 1) fail("LESSON_PLAN_ACTIVITY", `${activityPath}.expression`, "tasks with multiple numbers require an explicit expression");
         finiteNumber(activity.value, `${activityPath}.value`);
         if (finiteNumber(activity.tolerance, `${activityPath}.tolerance`) <= 0) fail("LESSON_PLAN_ACTIVITY", `${activityPath}.tolerance`, "tolerance must be positive");
+      } else if (activity.kind === "card_practice") {
+        allowedKeys(activity, ["kind", "card", "amount", "unit", "prompt", "hints", "hint_after_attempts", "success_message"], activityPath);
+        validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
+        // The amount and unit are the card's to check (its limits drop only this task): here, their kinds.
+        if (typeof activity.amount !== "number" || !Number.isInteger(activity.amount) || activity.amount < 1) fail("LESSON_PLAN_ACTIVITY", `${activityPath}.amount`, "a practice amount is a whole number, 1 or more");
+        nonEmptyString(activity.unit, `${activityPath}.unit`, 40);
       } else if (activity.kind === "scene3d_view") {
         allowedKeys(activity, [
           "kind", "reference", "prompt", "controls", "match", "yaw", "pitch", "zoom",
@@ -1505,7 +1568,7 @@ export function validateLessonPlanOutline(value: unknown, expectedRequestParts =
     const firstPosition = firstVisualByCapability.get(visualCapability);
     // A second card of a kind that takes one (`second_card_label`): another example, in a later section than the first
     // card, one per kind (design note "second example and copies", PR 3).
-    const secondCard = firstPosition !== undefined && recipeEntry(visualCapability)?.second_card_label !== undefined
+    const secondCard = firstPosition !== undefined && recipeTakesSecondCard(visualCapability)
       && createSection > Number((courseVisuals[firstPosition - 1] as Record<string, unknown>).create_section)
       && !secondCardsByCapability.has(visualCapability);
     if (secondCard) secondCardsByCapability.add(visualCapability);

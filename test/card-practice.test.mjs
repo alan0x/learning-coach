@@ -50,7 +50,8 @@ const run = (body, trials = "place_value_trade,make_ten,place_value_times_ten,pl
     place_value_chart: sp.placeValuePlan({ number: 60408, practice: 30705, given: "name", typed: false }),
     place_value_trade: sp.placeValueTradePlan({ operation: "add", numbers: [2658, 1573], practice: [4658, 1573] }),
     make_ten: sp.makeTenPlan({ numbers: [8, 6], practice: [7, 5] }),
-    place_value_times_ten: sp.timesTenPlan({ amount: 0.3, target: 0.001, practice: [0.5, 0.001] }),
+    // (The times-ten card takes no lesson numbers since 2026-11-28: its practice is its own times_ten_practice, with the
+    // practice's amount and unit, in place-value-times-ten-recipe.test.mjs.)
     place_value_compare: sp.comparePlan({ numbers: ["4530", "4503"], practice: ["6281", "6218"] }),
   };
   ${body}

@@ -5,11 +5,9 @@
 // section is written, `prepare_section`) and binds the create to it. The pair is drawn as written; the practice, its
 // task and its answer row stay on the lesson's first card. These rules are pure, so the compiler, the section facts
 // and the walk of the lesson's numbers agree.
-import { makeTenFault, makeTenFaultText, makeTenFreshCount, placeValueTimesTenPracticeProblem, placeValueTradeFault, placeValueTradeFaultText, type PlaceValueTimesTenProblem } from "octos-lesson-language/plugin-math";
+import { makeTenFault, makeTenFaultText, makeTenFreshCount, placeValueTradeFault, placeValueTradeFaultText } from "octos-lesson-language/plugin-math";
 import { makeTenStartValues } from "./make-ten-moves.js";
 import { placeValueTradeColumnsOf, placeValueTradeThousandths, tradeDecimal } from "./place-value-trade-moves.js";
-import { timesTenDecimal, timesTenStartProblem } from "./place-value-times-ten-moves.js";
-import { placeValueThousandths } from "./place-value-moves.js";
 
 /** The kinds that take a second card, each with its example's parameters and what the program supplies. */
 export const SECOND_CARDS = {
@@ -17,8 +15,6 @@ export const SECOND_CARDS = {
     starts: "starts where the second card's example starts: the bigger addend's count" },
   place_value_trade: { parameters: ["example_first_number", "example_second_number"], demonstration: 4, label: "第二个例子：做完了几列", max: 6,
     starts: "starts where the second card's example starts: 0 columns finished" },
-  place_value_times_ten: { parameters: ["example_amount", "example_unit_asked"], demonstration: 4, label: "第二个例子：现在用什么单位在数", max: 1_000_000,
-    starts: "starts where the second card's example starts: the example's start unit" },
 } as const;
 export type SecondCardKind = keyof typeof SECOND_CARDS;
 export const isSecondCardKind = (capability: string): capability is SecondCardKind => capability in SECOND_CARDS;
@@ -82,18 +78,10 @@ export function exampleStart(capability: SecondCardKind, example: readonly numbe
     if (same(x, y, pa!, pb!, ordered)) return { fault: `the second place-value trade card's example ${x}, ${y} is the practice pair, which the learner works after class` };
     return { start: [x, y, pa!, pb!, 0] };
   }
-  const found = timesTenStartProblem(first);
-  if ("fault" in found) return { fault: `the times-ten card the lesson starts with has no problem: ${found.fault}` };
-  const [X, Y] = [placeValueThousandths(x), placeValueThousandths(y)];
-  if (X === undefined || Y === undefined) return { fault: "the second times-ten card's example is two numbers above 0 with at most three decimal places" };
-  const problem = placeValueTimesTenPracticeProblem(found.problem, X, Y) as PlaceValueTimesTenProblem | { fault: string };
-  if ("fault" in problem) return { fault: `the second times-ten card's example ${x}, ${y} is not a problem of the question's kind (${problem.fault})` };
-  if (same(X, Y, found.problem.amount, found.problem.target, true)) return { fault: `the second times-ten card's example ${x}, ${y} is the question` };
-  if (same(X, Y, found.practice.amount, found.practice.target, true)) return { fault: `the second times-ten card's example ${x}, ${y} is the practice, which the learner works after class` };
-  return { start: [x, y, first[2]!, first[3]!, timesTenDecimal(problem.start)] };
+  return { fault: `the ${capability} card takes no second card of this kind` };
 }
 
-export const cardName = (capability: SecondCardKind) => ({ make_ten: "make-ten card", place_value_trade: "place-value trade card", place_value_times_ten: "times-ten card" })[capability];
+export const cardName = (capability: SecondCardKind) => ({ make_ten: "make-ten card", place_value_trade: "place-value trade card" })[capability];
 
 /** The example as a plain pair, as the lesson writes it (trade values may be decimals in thousandths). */
 export const exampleText = (capability: SecondCardKind, start: readonly number[]) => (capability === "place_value_trade"

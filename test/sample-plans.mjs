@@ -42,6 +42,32 @@ export function makeSamplePlanModelCompatible(plan) {
 }
 
 export function samplePlan(capability) {
+  const plan = samplePlanOf(capability);
+  return capability === "place_value_times_ten" ? asTimesTenSample(plan) : plan;
+}
+
+/**
+ * The times-ten card (OLL decision 0028; owner, 2026-11-28: explicit inputs) takes no lesson numbers: the sample states
+ * its question (3 tenths counted in thousandths), moves the card by a target on it (to the unit asked) and practises
+ * 5 ones (in hundredths, the card's own kind).
+ */
+function asTimesTenSample(plan) {
+  delete plan.numbers;
+  const first = plan.sections[0];
+  const moment = first.moments[0];
+  moment.actions = moment.actions.flatMap((action) => {
+    if (action.action === "create") return [{ ...action, content: { capability: "place_value_times_ten", parameters: { times_ten_question: { kind: "count", amount: 3, unit: "tenths", asked_unit: "thousandths" } } } }];
+    if (action.action === "animate") return [{ action: "card_move", card: { section: 1, item: 1 }, to: "unit_asked", timing: "during_speech" }];
+    return [action];
+  });
+  first.student_activities = [{
+    kind: "card_practice", card: { section: 1, item: 1 }, amount: 5, unit: "ones",
+    prompt: "After class, count 5 ones in hundredths on the card.", hints: ["Watch the numeric value."],
+  }];
+  return plan;
+}
+
+function samplePlanOf(capability) {
   // solid_3d takes no outline numbers: it makes its own cut or unfold slider (OLL decision 0019).
   const numberCount = capability === "process_diagram" || capability === "solid_3d"
     ? 0
@@ -385,30 +411,26 @@ export function comparePlan({ numbers, practice, steps = [8], prompt, hints = ["
 }
 
 /**
- * A times-ten lesson (OLL decision 0028) as a model writes it: the amount and the target (0.3 and 0.001; a times
- * pair's larger then smaller number, 700 and 70), the practice's two, and counted in (the unit the question names;
- * the program supplies it when `start` is undefined and the outline leaves it out). The demonstration is values of
- * counted in in moments of their own (the target by default), and the practice a number target on counted in.
- * `typed` adds a model's typed question in section 2, placed by the card.
+ * A times-ten lesson (OLL decision 0028) as a model writes it (owner, 2026-11-28: explicit inputs): the question
+ * (`{ kind, amount, unit, asked_unit }`: 3 tenths = ? thousandths is { count, 3, "tenths", "thousandths" }; 700 and 70
+ * is { times, 7, "hundreds", "tens" }), the demonstration as targets on the card in moments of their own (`moves`: to
+ * the unit asked by default), and the practice, when there is one, as an amount and its unit on the card. `typed` adds
+ * a model's typed question in section 2, placed by the card.
  */
-export function timesTenPlan({ amount, target, practice, start, steps = [target], prompt, hints = ["Count the target column."], typed }) {
+export function timesTenPlan({ question, practice, moves = ["unit_asked"], prompt, hints = ["Count the target column."], typed }) {
   const plan = samplePlan("place_value_times_ten");
-  const startValue = start ?? timesTenOwnUnit(amount, target);
-  const written = [amount, target, ...practice, startValue];
-  plan.numbers = written.map((initial, position) => ({ initial, min: 0, max: position === 4 ? Math.max(initial, ...steps, 1) : initial, label: ["the amount", "counted in", "practice amount", "practice unit", "counted in now"][position] }));
   const first = plan.sections[0].moments[0];
-  first.actions = first.actions.filter((action) => action.action !== "animate");
-  first.actions[0].content = { capability: "place_value_times_ten", parameters: {}, numbers: [1, 2, 3, 4, 5] };
-  plan.sections[0].moments.push(...steps.map((value, index) => ({
+  first.actions = first.actions.filter((action) => action.action !== "card_move");
+  first.actions[0].content = { capability: "place_value_times_ten", parameters: question === undefined ? {} : { times_ten_question: question } };
+  plan.sections[0].moments.push(...moves.map((to, index) => ({
     narration: `Step ${index + 1}.`,
-    actions: [{ action: "animate", number: 5, end_value: value, duration_intent: "brief", timing: "during_speech" }],
+    actions: [{ action: "card_move", card: { section: 1, item: 1 }, to, timing: "during_speech" }],
   })));
-  plan.sections[0].student_activities = [{
-    kind: "number_target",
-    prompt: prompt ?? "Your turn: count the new amount in the new unit.",
-    number_controls: [{ number: 5, controls: ["slider"] }],
-    value: practice[1], tolerance: 0.0005, hints,
-  }];
+  plan.sections[0].student_activities = practice ? [{
+    kind: "card_practice", card: { section: 1, item: 1 }, amount: practice.amount, unit: practice.unit,
+    prompt: prompt ?? "Your turn: count the new amount in the new unit.", hints,
+  }] : [];
+  if (!practice) delete plan.sections[0].student_activities;
   if (typed) {
     plan.sections[1].student_activities = [{
       kind: "numeric_answer", prompt: typed.prompt, answer: typed.answer, check: typed.answer,
@@ -416,12 +438,6 @@ export function timesTenPlan({ amount, target, practice, start, steps = [target]
     }];
   }
   return plan;
-}
-
-/** The unit of the amount's own place, as the program supplies "counted in" (a times pair written smaller first: the larger's). */
-export function timesTenOwnUnit(amount, target) {
-  const own = Math.round(target * 1000) === 10 * Math.round(amount * 1000) ? target : amount;
-  return Number((10 ** Math.floor(Math.log10(own) + 1e-9)).toFixed(3));
 }
 
 /** The columns a pair needs on the trade card: from its lower decimal place up to the highest place of a, b or the answer. */

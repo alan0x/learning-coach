@@ -10,8 +10,8 @@ import {
   placeValueParts, PLACE_VALUE_PLACE_ALIASES,
   buildPlaceValueTrade, placeValueTradeMaxStatus, PLACE_VALUE_TRADE_WORDS,
   buildMakeTen, makeTenChainText, makeTenFreshCount, makeTenProblemOf, makeTenRow, MAKE_TEN_MAX_MOVED, MAKE_TEN_PLACES,
-  buildPlaceValueTimesTen, placeValueTimesTenAnswerParts, placeValueTimesTenDoneText, placeValueTimesTenPath, placeValueTimesTenRowFields,
-  PLACE_VALUE_TIMES_TEN_MAX_ROWS,
+  buildPlaceValueTimesTen, placeValueTimesTenAnswerParts, placeValueTimesTenDoneText, placeValueTimesTenRowFields,
+  PLACE_VALUE_TIMES_TEN_MAX_ROWS, PLACE_VALUE_TIMES_TEN_MAX_PLACE,
   buildPlaceValueCompare, placeValueCompareDemoEnd, placeValueCompareDoneText, placeValueCompareOwnDecimals, PLACE_VALUE_COMPARE_MAX_COLUMNS,
   type BuiltRecipe, type RearrangementConstruction, type Solid, type SolidMeasureKind,
 } from "octos-lesson-language/plugin-math";
@@ -23,15 +23,14 @@ import {
   PLACE_VALUE_TRADE_OPERATIONS, TRADE_NUMBER, placeValueTradeColumnsOf, placeValueTradeStartFault, placeValueTradeThousandths, placeValueTradeWordsGiveAnswer,
 } from "./place-value-trade-moves.js";
 import { MAKE_TEN_NUMBER, makeTenStartFault, makeTenStartValues, makeTenSum, makeTenWordsGiveAnswer } from "./make-ten-moves.js";
-import { TIMES_TEN_NUMBER, placeValueTimesTenWordsGiveAnswer, timesTenStartProblem } from "./place-value-times-ten-moves.js";
+import { placeValueTimesTenWordsGiveAnswer, timesTenDecimal, timesTenPath, timesTenPracticeOf, timesTenProblemOf, timesTenStepOf, type TimesTenTarget } from "./place-value-times-ten-moves.js";
 import { COMPARE_NUMBER, compareStartProblem, compareWordsGiveAnswer } from "./place-value-compare-moves.js";
 import { SECOND_CARDS, cardName, exampleOf, exampleStart, isSecondCard, type SecondCardKind } from "./second-card.js";
-import { placeValueThousandths } from "./place-value-moves.js";
 import { plotCurveNumbers, plotSampleNumbers } from "./plot-bindings.js";
 import { planPlotView, type PlotView } from "../plot-view-planner.js";
 import { parseModelFormula } from "./math-formulas.js";
 import { compileMathExpression, type AuthoringAction } from "octos-lesson-language";
-import { LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, LessonPlanError, type JsonValue, type LessonPlan, type LessonPlanMathExpression, type LessonPlanVisualContent } from "../lesson-plan.js";
+import { LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, LESSON_PLAN_CARD_LIMIT, LessonPlanError, type JsonValue, type LessonPlan, type LessonPlanMathExpression, type LessonPlanVisualContent } from "../lesson-plan.js";
 import { buildImplicitSurfaceObject } from "../scene3d-surfaces.js";
 import { COARSE_UNITS, lessonValues, moveLandings } from "./number-line-fit.js";
 import { PLOT_MARKS, formulaBars, intervalOf, markParts, pieceBars, signOf, type AxisBar, type Interval, type MarkPart, type PlotMark } from "./plot-marks.js";
@@ -2250,15 +2249,24 @@ const TIMES_TEN_TEXT = {
   "zh-CN": { amount: "要数的数", target: "问的单位", counted_in: "现在用什么单位在数", moved_once: "动过一次的行", moved_twice: "动过两次的行" },
 } as const;
 
+/** The card's largest value, in thousandths (OLL: 9 of its highest place, the millions). */
+const PLACE_VALUE_TIMES_TEN_MAX_VALUE = 9 * 10 ** (PLACE_VALUE_TIMES_TEN_MAX_PLACE + 3);
+
 /**
  * The place-value times-ten card (OLL decision 0028, need 35P-04): the same amount counted in another unit, a count
- * (3 tenths = ? thousandths) or a times pair (700 is ? times 70). The model writes five lesson numbers, the amount,
- * the target, a practice of the card's shape and "counted in" (whose start the program supplies when the outline
- * leaves it out); the demonstration animates counted in along the problem's path (the card plays each row's move).
- * The program binds the card's own variables (the numbers in thousandths, the learner's row sets 0 to 511), plays
- * each value of counted in, and turns the model's practice into the learner's task on the practice problem (fresh, at
- * its own start unit; the tap that completes the chart ends it), then the card's own answer row anchored on it, which
- * OLL ties to the card. Every fault OLL would refuse at the card is refused here first and names the card.
+ * (3 tenths = ? thousandths) or a times pair (700 is ? times 70). The model states the question in the card's
+ * parameters (`times_ten_question`: kind, amount, unit, asked_unit; owner, 2026-11-28: the component defines its data,
+ * the program never infers the question from where a number stands). The card takes no lesson numbers: the program
+ * binds its own variables (the numbers in thousandths, counted in, the learner's row sets 0 to 511), plays the
+ * demonstration by targets on the card (`card_move`: the next unit, the unit asked, the start again) and turns the
+ * model's practice (`card_practice`: an amount and its unit, of the card's own kind) into the learner's task on the
+ * card (fresh, at its own start unit; the tap that completes the chart ends it), then the card's own answer row
+ * anchored on it, which OLL ties to the card. A question the card cannot show takes the card out of the section
+ * (`LESSON_PLAN_CARD_LIMIT`), never a request to write it again.
+ *
+ * The lesson's first card binds its amount, target, counted in and row sets over the card's whole range from the
+ * start, so a practice written in a later section changes no variable a part has published; a later card (a second
+ * card) binds counted in alone, and takes no practice.
  */
 function compilePlaceValueTimesTen(
   base: string,
@@ -2268,97 +2276,96 @@ function compilePlaceValueTimesTen(
   plan: LessonPlan,
   path: string,
 ): CompiledVisual {
-  const second = secondCard("place_value_times_ten", base, content, role, placement, plan, path);
-  if (second) return second;
-  allowParameterKeys(parameters(content), [], path);
-  const numbers = content.numbers ?? [];
-  const values = numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`).initial);
-  // The card's numbers are its own: they change only by its rules, so another visual cannot also show them.
-  const sharesNumbers = (action: LessonPlan["sections"][number]["moments"][number]["actions"][number]) => action.action === "create"
-    && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability !== "place_value_times_ten"
-    && ((action.content as LessonPlanVisualContent).numbers ?? []).some((number) => numbers.includes(number));
-  const sharingAt = plan.sections.findIndex((section) => section.moments.some((moment) => moment.actions.some(sharesNumbers)));
-  if (sharingAt >= 0) {
-    const sharing = plan.sections[sharingAt]!.moments.flatMap((moment) => moment.actions).find(sharesNumbers)!;
-    const cardAt = Number(/\$lessonPlan\.sections\[(\d+)\]/u.exec(path)?.[1] ?? -1);
-    const sharingCapability = (sharing.content as LessonPlanVisualContent).capability;
-    failSharedTapCardNumbers(`${path}.numbers`, sharedNumberFact("place_value_times_ten", "times-ten card", numbers, (sharing.content as LessonPlanVisualContent).numbers ?? [], sharingCapability), "place_value_times_ten", sharingCapability, sharingAt, cardAt);
+  allowParameterKeys(parameters(content), ["times_ten_question"], path);
+  const found = timesTenProblemOf(parameters(content).times_ten_question);
+  if ("fault" in found) {
+    fail(LESSON_PLAN_CARD_LIMIT, `${path}.times_ten_question`, `the times-ten card cannot show this question: ${found.fault}`, "place_value_times_ten");
   }
-  const found = timesTenStartProblem(values);
-  if ("fault" in found) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, found.fault, "place_value_times_ten");
-  const { problem, practice } = found as Exclude<typeof found, { fault: string }>;
-  // One card per lesson: a later card on other numbers is refused at its own path.
+  const { shape, problem } = found as Exclude<typeof found, { fault: string }>;
+  // The lesson's first card of the kind holds the practice; a later one is a demonstration of its own question.
   const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions)
-    .find((action) => action.action === "create" && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability === "place_value_times_ten"
-      && !isSecondCard("place_value_times_ten", action.content as LessonPlanVisualContent, plan.sections));
-  if (first && JSON.stringify((first.content as LessonPlanVisualContent).numbers ?? []) !== JSON.stringify(numbers)) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, `a lesson has one times-ten card: this lesson's is on lesson numbers ${((first.content as LessonPlanVisualContent).numbers ?? []).join(", ")}`, "place_value_times_ten");
-  }
+    .find((action) => action.action === "create" && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability === "place_value_times_ten");
+  const isFirst = !first || first.action !== "create" || first.content === content;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const text = TIMES_TEN_TEXT[language];
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const name = (field: string) => `${stem}_${field}`;
   const rowFields = placeValueTimesTenRowFields(problem.g);
+  const bound = (field: string, initial: number) => (isFirst || field === "counted_in" ? { expression: name(field), initial } : initial);
+  // The stated shape goes to OLL's builder (OLL #132 reads it; an OLL before it reads the numbers, which the checks above
+  // make agree for every question it can show, and the net below holds either way).
   const built = buildPlaceValueTimesTen({
-    as: base, role, place: placement,
+    as: base, role, place: placement, shape,
     ...(language === "zh-CN" ? { language } : {}),
-    amount: { expression: name("amount"), initial: problem.amount },
-    target: { expression: name("target"), initial: problem.target },
+    amount: bound("amount", problem.amount),
+    target: bound("target", problem.target),
     ...(problem.question === "count" ? { start: problem.start } : {}),
-    counted_in: { expression: name("counted_in"), initial: problem.start },
-    moved_once: { expression: name("moved_once"), initial: 0 },
-    ...(problem.g === 2 ? { moved_twice: { expression: name("moved_twice"), initial: 0 } } : {}),
+    counted_in: bound("counted_in", problem.start),
+    moved_once: bound("moved_once", 0),
+    ...(problem.g === 2 ? { moved_twice: bound("moved_twice", 0) } : {}),
   });
-  // The amount, the target, counted in and one or two row sets: at most 5 of a lesson's 16 (OLL). Each range covers
-  // the lesson's problem and the practice's (a range is never one value); a row set runs exactly 0 to 511.
-  const span = (...items: number[]) => ({ min: Math.min(...items), max: Math.max(...items) + (Math.min(...items) === Math.max(...items) ? 1 : 0) });
+  // The net: OLL's card must show the question as stated (Coach checked it in the question's own terms first).
+  const written = built.actions[0] as { content?: { question?: string; toward?: string; apart?: number } };
+  if (written.content?.question !== shape.question || written.content?.toward !== shape.toward || written.content?.apart !== shape.apart) {
+    fail(LESSON_PLAN_CARD_LIMIT, `${path}.times_ten_question`, `the times-ten card cannot show this question: it reads as ${written.content?.question}, ${written.content?.toward}, ${written.content?.apart} places`, "place_value_times_ten");
+  }
+  // Each number variable spans the card's whole range (0 to 9 millions), so a practice anywhere in the lesson starts the
+  // card without changing a published variable; a row set runs exactly 0 to 511.
   const variables: NonNullable<CompiledVisual["variables"]> = [
-    { as: name("amount"), initial: problem.amount, ...span(problem.amount, practice.amount), label: text.amount },
-    { as: name("target"), initial: problem.target, ...span(problem.target, practice.target), label: text.target },
-    { as: name("counted_in"), initial: problem.start, ...span(...placeValueTimesTenPath(problem), ...placeValueTimesTenPath(practice)), label: text.counted_in },
-    ...rowFields.map((field) => ({ as: name(field), initial: 0, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_ROWS, label: text[field] })),
+    ...(isFirst ? [
+      { as: name("amount"), initial: problem.amount, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text.amount },
+      { as: name("target"), initial: problem.target, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text.target },
+    ] : []),
+    { as: name("counted_in"), initial: problem.start, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text.counted_in },
+    ...(isFirst ? rowFields.map((field) => ({ as: name(field), initial: 0, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_ROWS, label: text[field] })) : []),
   ];
+  const path_ = timesTenPath(problem);
+  // A times pair stated smaller first ({ times, 3, tenths, ones }) is the same pair, which the card asks larger first;
+  // the stated order is recorded (review of #206), and the plan keeps the question as the model stated it.
+  const stated = (found as Exclude<typeof found, { fault: string }>).question;
+  const reordered = problem.question === "times" && (found as Exclude<typeof found, { fault: string }>).offset > 0;
   return {
     actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)), variables,
-    mover: {
-      unbound: true,
-      numbers: [...numbers],
-      // A step moves counted in along the path: the card plays each row's move. Nothing else moves.
-      play(steps) {
-        const actions: AuthoringAction[] = [];
-        for (const step of steps) {
-          if (step.position !== TIMES_TEN_NUMBER.countedIn || step.to[step.position] === step.from[step.position]) continue;
-          actions.push({ do: "animate", variable: name("counted_in"), value: placeValueThousandths(step.to[step.position]!)! } as AuthoringAction);
-        }
-        return actions;
-      },
-      // The model's practice is "the learner counts the practice's amount in its target": the card starts again,
-      // fresh, on that problem at its own start unit; the task ends on the tap that completes the chart (no "done"),
-      // and the program asks the card's own answer row right after it (OLL ties that row to the card: a model's own
-      // question there would cost the lesson). The value the model wrote is not read. Words that write the practice's
-      // count give it away: that task is dropped and recorded, never the lesson.
-      task(_position, _value, _end, words = []) {
-        if (words.some((each) => placeValueTimesTenWordsGiveAnswer(each, practice))) {
-          return { drop: "the task's words write the count the learner is to find on the card", reason: "practice_answer_in_words" };
-        }
-        const start: Record<string, number> = { [name("amount")]: practice.amount, [name("target")]: practice.target, [name("counted_in")]: practice.start };
-        for (const field of rowFields) start[name(field)] = 0;
-        return {
-          task: {
-            start: { kind: "practice", variables: Object.keys(start), values: start },
-            allowed_operations: [{ kind: "card_tap", node: base }],
-            completion: { kind: "card_fact", node: base, fact: "complete" },
-          },
-          then: [{
-            prompt: compileText(plan, practice.question === "times" ? "写出答案。" : "写出有多少个。"),
-            hints: [compileText(plan, practice.question === "times" ? "先数一个小的数里有几个，再数有几个小的数。" : "数一数目标那一列。")],
-            anchor: base,
-            allowed_operations: [{ kind: "row_entry" }],
-            completion: { kind: "numeric_row", parts: placeValueTimesTenAnswerParts(practice, language).map((part) => ("blank" in part ? { blank: { as: part.blank.as, answer: String(part.blank.answer) } } : part)) },
-            success_message: placeValueTimesTenDoneText(practice, language),
-          }],
-        };
-      },
+    ...(reordered ? { adjustments: [{
+      reason: "times_pair_shown_larger_first",
+      detail: `${path}.times_ten_question: stated as ${stated.amount} ${stated.unit} against ${stated.asked_unit}; the card asks the same pair larger first, ${timesTenDecimal(problem.amount)} is ? times ${timesTenDecimal(problem.target)}`,
+    }] } : {}),
+    card: {
+      steps: path_.length - 1,
+      stepOf: (at, target) => timesTenStepOf(problem, at, target as TimesTenTarget),
+      // Each step of counted in along the path: the card plays each row's move.
+      play: (from, to) => path_.slice(from + 1, to + 1).map((value) => ({ do: "animate", variable: name("counted_in"), value } as AuthoringAction)),
+      replay: [name("counted_in"), ...(isFirst ? rowFields.map(name) : [])],
+      // The model's practice is "the learner counts this amount in the card's way": the card starts again, fresh, on
+      // that problem at its own start unit; the task ends on the tap that completes the chart (no "done"), and the
+      // program asks the card's own answer row right after it (OLL ties that row to the card). Words that write the
+      // practice's count give it away: that task is dropped and recorded, never the lesson.
+      ...(isFirst ? {
+        practice(fields: Record<string, unknown>, words: readonly string[]) {
+          const practice = timesTenPracticeOf(found as Exclude<typeof found, { fault: string }>, fields.amount, fields.unit);
+          if ("fault" in practice) return { drop: `the practice cannot start the card: ${practice.fault}`, reason: "practice_not_drawable" };
+          if (words.some((each) => placeValueTimesTenWordsGiveAnswer(each, practice))) {
+            return { drop: "the task's words write the count the learner is to find on the card", reason: "practice_answer_in_words" };
+          }
+          const start: Record<string, number> = { [name("amount")]: practice.amount, [name("target")]: practice.target, [name("counted_in")]: practice.start };
+          for (const field of rowFields) start[name(field)] = 0;
+          return {
+            task: {
+              start: { kind: "practice", variables: Object.keys(start), values: start },
+              allowed_operations: [{ kind: "card_tap", node: base }],
+              completion: { kind: "card_fact", node: base, fact: "complete" },
+            },
+            then: [{
+              prompt: compileText(plan, practice.question === "times" ? "写出答案。" : "写出有多少个。"),
+              hints: [compileText(plan, practice.question === "times" ? "先数一个小的数里有几个，再数有几个小的数。" : "数一数目标那一列。")],
+              anchor: base,
+              allowed_operations: [{ kind: "row_entry" }],
+              completion: { kind: "numeric_row", parts: placeValueTimesTenAnswerParts(practice, language).map((part) => ("blank" in part ? { blank: { as: part.blank.as, answer: String(part.blank.answer) } } : part)) },
+              success_message: placeValueTimesTenDoneText(practice, language),
+            }],
+          };
+        },
+      } : {}),
     },
   };
 }
@@ -2545,11 +2552,11 @@ function secondCard(
   }
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
-  const field = `${stem}_${capability === "make_ten" ? "filled" : capability === "place_value_trade" ? "finished" : "counted_in"}`;
+  const field = `${stem}_${capability === "make_ten" ? "filled" : "finished"}`;
   const common = { as: base, role, place: placement, ...(language === "zh-CN" ? { language } : {}) };
-  let built: BuiltRecipe;
-  let variable: NonNullable<CompiledVisual["variables"]>[number];
-  let toValue = (value: number) => value;
+  let built!: BuiltRecipe;
+  let variable!: NonNullable<CompiledVisual["variables"]>[number];
+  const toValue = (value: number) => value;
   if (capability === "make_ten") {
     const [a, b] = start as [number, number];
     built = buildMakeTen({ ...common, a, b, filled: { expression: field, initial: makeTenFreshCount(a, b) }, moved: 0 });
@@ -2563,14 +2570,7 @@ function secondCard(
     built = buildPlaceValueTrade({ ...common, operation, a, b, finished: { expression: field, initial: 0 }, places: columns.map((column) => ({ place: column, status: 0 })) });
     variable = { as: field, initial: 0, min: 0, max: columns.length, label: PLACE_VALUE_TRADE_TEXT[language].finished };
   } else {
-    const found2 = timesTenStartProblem(start);
-    if ("fault" in found2) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${SECOND_CARDS[capability].parameters[0]}`, found2.fault, capability);
-    const { problem } = found2 as Exclude<typeof found2, { fault: string }>;
-    built = buildPlaceValueTimesTen({ ...common, amount: problem.amount, target: problem.target, ...(problem.question === "count" ? { start: problem.start } : {}),
-      counted_in: { expression: field, initial: problem.start }, moved_once: 0, ...(problem.g === 2 ? { moved_twice: 0 } : {}) });
-    const path2 = placeValueTimesTenPath(problem);
-    variable = { as: field, initial: problem.start, min: Math.min(...path2), max: Math.max(...path2) + (Math.min(...path2) === Math.max(...path2) ? 1 : 0), label: TIMES_TEN_TEXT[language].counted_in };
-    toValue = (value) => placeValueThousandths(value)!;
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", path, `the ${capability} card takes no second card of this kind`, capability);
   }
   const position = SECOND_CARDS[capability].demonstration;
   return {

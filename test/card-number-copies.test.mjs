@@ -196,12 +196,10 @@ test("a move of a card's problem number with no picture holding a copy is left o
     const tradePlan = sp.placeValueTradePlan({ operation: "add", numbers: [38, 25], practice: [47, 36] });
     tradePlan.sections[1].moments.push({ narration: "把 38 换成 39。", actions: [animate(1, 39)] });
     out.trade = await recordOf(tradePlan, "38 + 25 怎么算？");
-    const timesTenPlan = sp.timesTenPlan({ amount: 0.3, target: 0.001, practice: [5, 0.01] });
-    timesTenPlan.sections[1].moments.push({ narration: "换一个数。", actions: [animate(1, 0.5)] });
-    out.timesTen = await recordOf(timesTenPlan, "3 个十分之一是几个千分之一？");
     console.log(JSON.stringify(out));
   `);
-  for (const [name, card, value] of [["makeTen", "make_ten", 7], ["trade", "place_value_trade", 38], ["timesTen", "place_value_times_ten", 0.3]]) {
+  // (The times-ten card takes no lesson numbers since 2026-11-28: a move of what it keeps cannot be written.)
+  for (const [name, card, value] of [["makeTen", "make_ten", 7], ["trade", "place_value_trade", 38]]) {
     const each = result[name];
     assert.equal(each.error, undefined, `${name}: ${each.error}`);
     assert.deepEqual(each.moved, [], name);

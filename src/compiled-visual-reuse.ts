@@ -48,6 +48,20 @@ export interface CompiledVisual {
     task(position: number, value: number, end: readonly number[], words?: readonly string[]):
       { task: Record<string, unknown>; then?: Array<Record<string, unknown>> } | { drop: string; reason?: string } | { refuse: string };
   };
+  /**
+   * A card moved by targets on it, never by lesson numbers (`card_move`; the times-ten card, owner 2026-11-28): its
+   * demonstration's steps (0 is the start), the actions that move it forward from one step to another, the variables
+   * a replay of it resets, and its practice from the stated fields (absent on a card that takes none: a second card).
+   */
+  card?: {
+    steps: number;
+    /** The step a target reaches from step `at` (never back; a replay is the start again). */
+    stepOf(at: number, target: string): number;
+    play(from: number, to: number): AuthoringAction[];
+    replay: string[];
+    practice?(fields: Record<string, unknown>, words: readonly string[]):
+      { task: Record<string, unknown>; then?: Array<Record<string, unknown>> } | { drop: string; reason?: string };
+  };
 }
 
 

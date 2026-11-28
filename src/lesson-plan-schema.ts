@@ -278,6 +278,60 @@ function actionCollectionSchemas(
   };
 }
 
+/**
+ * The card collections offered with a recipe that declares them (`card_moves`, `card_practice`; the times-ten card,
+ * owner 2026-11-28): a moment's targets on a card and a section's practice on one, each naming the card by its course
+ * visual. The bootstrap offers them while the recipe is (its outline is not yet accepted: any of 16 positions); a
+ * later section names only the cards of the kind already planned up to it, and the practice only the lesson's first.
+ * Without such a recipe nothing is added, so requests without it are unchanged.
+ */
+function cardCollectionSchemas(
+  outline: LessonPlanOutline,
+  sectionIndex: number,
+  bootstrapPermissive: boolean,
+  allowedCapabilities: readonly LessonPlanCapability[],
+): { moves: Record<string, LessonPlanJsonSchema>; practice: Record<string, LessonPlanJsonSchema> } {
+  const moves: Record<string, LessonPlanJsonSchema> = {};
+  const practice: Record<string, LessonPlanJsonSchema> = {};
+  for (const capability of capabilityNames) {
+    const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability] as {
+      card_moves?: { collection: string; target: string; targets: readonly string[] };
+      card_practice?: { collection: string; properties: Record<string, unknown> };
+    };
+    if (!entry.card_moves && !entry.card_practice) continue;
+    const planned = (outline.course_visuals ?? []).map((visual, index) => ({ visual, position: index + 1 }))
+      .filter(({ visual }) => visual.capability === capability && visual.create_section <= sectionIndex);
+    const positions = bootstrapPermissive
+      ? (allowedCapabilities.includes(capability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [])
+      : planned.map(({ position }) => position);
+    const first = bootstrapPermissive ? positions : (outline.course_visuals ?? []).flatMap((visual, index) => (visual.capability === capability ? [index + 1] : [])).slice(0, 1)
+      .filter((position) => positions.includes(position));
+    if (entry.card_moves && positions.length) {
+      moves[entry.card_moves.collection] = {
+        type: "array",
+        items: object({
+          timing: { enum: timingNames },
+          course_visual: { enum: positions },
+          [entry.card_moves.target]: { enum: [...entry.card_moves.targets] },
+        }, ["course_visual", entry.card_moves.target]),
+      };
+    }
+    if (entry.card_practice && first.length) {
+      practice[entry.card_practice.collection] = {
+        type: "array",
+        maxItems: 2,
+        // Its words are a learner task's (#205): the goal, never a control.
+        items: object({
+          course_visual: { enum: first },
+          ...entry.card_practice.properties,
+          ...goalActivitySchema(),
+        }, ["course_visual", ...Object.keys(entry.card_practice.properties), "goal", "hints"]),
+      };
+    }
+  }
+  return { moves, practice };
+}
+
 function courseVisualCreatesSchema(
   outline: LessonPlanOutline,
   sectionIndex: number,
@@ -678,6 +732,7 @@ function lessonPlanSectionDraftShapeJsonSchema(
     bootstrapPermissive,
     !bootstrapPermissive,
   );
+  const cards = cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allowedCapabilities);
   const allowedNumbers = new Set(allowedNumberIndexes);
   const taskNumberIndexes = suppliedTaskNumberIndexes === undefined
     ? allowedNumberIndexes
@@ -728,6 +783,7 @@ function lessonPlanSectionDraftShapeJsonSchema(
         items: scene3dActivitySchema(outline.sections.length),
       },
     } : {}),
+    ...cards.practice,
   };
   const schema = object({
     moments: {
@@ -739,6 +795,7 @@ function lessonPlanSectionDraftShapeJsonSchema(
         delivery: { enum: deliveryNames },
         ...(allowedNumberIndexes.length ? { restart_numbers: { type: "array", minItems: 1, maxItems: 16, items: { enum: allowedNumberIndexes } } } : {}),
         ...actionCollections,
+        ...cards.moves,
       }, ["narration", "delivery"]),
     },
     ...(courseVisualCreates ? { course_visual_creates: courseVisualCreates } : {}),

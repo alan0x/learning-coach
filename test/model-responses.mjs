@@ -32,6 +32,9 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
       ...(firstSection.card_activities ? { card_activities: structuredClone(firstSection.card_activities) } : {}),
       ...(firstSection.number_activities ? { number_activities: structuredClone(firstSection.number_activities) } : {}),
       ...(firstSection.scene3d_activities ? { scene3d_activities: structuredClone(firstSection.scene3d_activities) } : {}),
+      // A card's practice (`card_practice` collections, offered with their recipe).
+      ...Object.fromEntries(Object.values(LESSON_PLAN_CAPABILITY_REGISTRY).flatMap((entry) => (entry.card_practice && firstSection[entry.card_practice.collection]
+        ? [[entry.card_practice.collection, structuredClone(firstSection[entry.card_practice.collection])]] : []))),
     };
     for (const [key, source] of Object.entries(firstSection.course_visual_creates ?? {})) {
       const position = Number(key.replace("visual_", ""));
@@ -88,6 +91,26 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
     return stack[0];
   }
 
+  /**
+   * A card named by its slot (a card move, a card practice), as the model names it: its course visual, the place of
+   * its create among the plan's visual creates (as `modelCourseVisualStructure` numbers them), and its recipe's
+   * collection names. `plan` is the whole plan the draft belongs to.
+   */
+  function cardOf(card, plan) {
+    let position = 0;
+    for (const [sectionIndex, section] of (plan?.sections ?? []).entries()) {
+      for (const moment of section.moments) for (const action of moment.actions) {
+        if (action.action !== "create" || action.kind !== "visual") continue;
+        position += 1;
+        if (sectionIndex + 1 === card.section && action.reusable_item === card.item) {
+          const entry = LESSON_PLAN_CAPABILITY_REGISTRY[action.content.capability];
+          return { position, moves: entry.card_moves, practice: entry.card_practice };
+        }
+      }
+    }
+    throw new Error(`no card for slot ${card.section}:${card.item}`);
+  }
+
   // A tap card that builds its own practice (a "practice" number role): its practice is a card practice, written as
   // the model writes it (owner, 2026-11-28), when the task's number is shown in the section only by such cards. It
   // names its card: the card's place among the section's visual creates, which `modelCourseVisualStructure` turns into
@@ -101,13 +124,21 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
     return showing.length > 0 && showing.every((action) => buildsOwnPractice(action.content.capability)) ? { create: visuals.indexOf(showing[0]) } : undefined;
   }
 
-  function toModelSectionDraft(draft) {
+  function toModelSectionDraft(draft, plan) {
     const cardActivities = [];
     const numberActivities = [];
     const scene3dActivities = [];
+    const cardPractices = {};
     const reusableBoardCreates = {};
     for (const [index, activity] of (draft.student_activities ?? []).entries()) {
       const { kind, ...payload } = activity;
+      if (kind === "card_practice") {
+        // A card's own practice (the times-ten card): its fields, and its words as a goal (#205).
+        const { card, prompt, ...rest } = payload;
+        const named = cardOf(card, plan);
+        (cardPractices[named.practice.collection] ??= []).push({ course_visual: named.position, ...rest, goal: prompt });
+        continue;
+      }
       const card = cardPractice(draft, activity);
       if (card) {
         cardActivities.push({ course_visual: card, goal: payload.prompt, hints: payload.hints, ...(payload.success_message ? { success_message: payload.success_message } : {}) });
@@ -147,6 +178,13 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
     const moments = draft.moments.map((moment, momentIndex) => {
       const grouped = Object.fromEntries(modelActionCollectionNames.map((name) => [name, []]));
       moment.actions.forEach((action, index) => {
+        if (action.action === "card_move") {
+          const named = cardOf(action.card, plan);
+          (grouped[named.moves.collection] ??= []).push({
+            ...(action.timing ? { timing: action.timing } : {}), course_visual: named.position, [named.moves.target]: action.to,
+          });
+          return;
+        }
         const { action: actionName, ...rawPayload } = action;
         const payload = structuredClone(rawPayload);
         const collection = actionName === "create"
@@ -191,6 +229,7 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
       ...(cardActivities.length ? { card_activities: cardActivities } : {}),
       number_activities: numberActivities,
       scene3d_activities: scene3dActivities,
+      ...cardPractices,
     };
   }
 

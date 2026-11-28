@@ -22,18 +22,22 @@ const lessonOf = (kind, example, moves) => JSON.parse(execFileSync(process.execP
   const plans = {
     make_ten: () => sp.makeTenPlan({ numbers: [8, 6], practice: [7, 5] }),
     place_value_trade: () => sp.placeValueTradePlan({ operation: "add", numbers: [3486, 2795], practice: [1578, 2645] }),
-    place_value_times_ten: () => sp.timesTenPlan({ amount: 0.3, target: 0.001, practice: [5, 0.01] }),
+    // The times-ten card takes no lesson numbers (owner, 2026-11-28): each card states its own question.
+    place_value_times_ten: () => sp.timesTenPlan({ question: { kind: "count", amount: 3, unit: "tenths", asked_unit: "thousandths" }, practice: { amount: 5, unit: "ones" } }),
   };
   const plan = plans[${JSON.stringify(kind)}]();
   const card = structuredClone(plan.sections[0].moments[0].actions[0]);
-  const demonstration = plan.numbers.length + 1;
+  const timesTen = ${JSON.stringify(kind)} === "place_value_times_ten";
+  const demonstration = (plan.numbers?.length ?? 0) + 1;
   plan.sections[1].reusable_items = [{ kind: "board_item", board_kind: "visual", capability: ${JSON.stringify(kind)} }];
-  plan.sections[1].moments.push({ narration: "再看一个例子。", actions: [{ ...card, content: { ...card.content, parameters: { ...(card.content.parameters ?? {}), ...${JSON.stringify(example)} }, numbers: [1, 2] }, reusable_item: 1 }] },
-    ...${JSON.stringify(moves)}.map((value) => ({ narration: "看。", actions: [{ action: "animate", number: demonstration, end_value: value, duration_intent: "brief", timing: "during_speech" }] })));
+  plan.sections[1].moments.push({ narration: "再看一个例子。", actions: [{ ...card, content: timesTen ? { capability: card.content.capability, parameters: ${JSON.stringify(example)} }
+    : { ...card.content, parameters: { ...(card.content.parameters ?? {}), ...${JSON.stringify(example)} }, numbers: [1, 2] }, reusable_item: 1 }] },
+    ...${JSON.stringify(moves)}.map((value) => ({ narration: "看。", actions: [timesTen ? { action: "card_move", card: { section: 2, item: 1 }, to: value, timing: "during_speech" }
+      : { action: "animate", number: demonstration, end_value: value, duration_intent: "brief", timing: "during_speech" }] })));
   const compatible = sp.makeSamplePlanModelCompatible(plan);
-  const drafts = compatible.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }));
+  const drafts = compatible.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }, compatible));
   const stage = { outline: H.stagedOutline(compatible, drafts), drafts };
-  stage.outline.numbers = stage.outline.numbers.slice(0, plan.numbers.length);
+  if (stage.outline.numbers) stage.outline.numbers = stage.outline.numbers.slice(0, plan.numbers.length);
   const generated = await api.generateLessonPlanWithModel(async (request) => request.label === "lesson-plan-bootstrap"
     ? H.bootstrapModelResponse(request, stage.outline, H.bootstrapSectionFromExact(stage.outline, stage.drafts[0]))
     : JSON.stringify(stage.drafts[request.section - 1]), { turn_id: "judges", learner_request: "再讲一个例子", language: "zh-CN" }, { max_attempts_per_part: 3 });
@@ -49,7 +53,7 @@ const KINDS = [
     example: { example_first_number: 4527, example_second_number: 1396 }, moves: [2, 4], shown: "4527 + 1396", practice: { example_first_number: 2645, example_second_number: 1578 },
     other: { a: 1578000, b: 2645000 }, end: { finished: 4 }, at: 4 },
   { kind: "place_value_times_ten", judge: judgePlaceValueTimesTen, item: { id: "two", expect: { amount: "0.3", target: "0.001", ask: "count" } },
-    example: { example_amount: 0.7, example_unit_asked: 0.001 }, moves: [0.01, 0.001], shown: "0.7 in 0.001", other: { amount: 300 }, end: { counted_in: 1 }, at: 1 },
+    example: { times_ten_question: { kind: "count", amount: 7, unit: "tenths", asked_unit: "thousandths" } }, moves: ["next_unit", "unit_asked"], shown: "0.7 in 0.001", other: { amount: 300 }, end: { counted_in: 1 }, at: 1 },
 ];
 const secondCard = (lesson) => lesson.steps.flatMap((step) => step.beats.flatMap((beat) => beat.actions)).filter((action) => action.do === "write" && action.kind === lesson.__kind)[1];
 
