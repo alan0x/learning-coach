@@ -355,9 +355,10 @@ test("a question the card cannot show names its limit and the card, in the quest
     "putting together too many": /100 tenths make 10 ones: the card puts together 1 to 9/u,
     "out of the chart": /100 hundred thousands is not one digit in one place of the card's chart/u,
     "times not neighbours": /a times question compares neighbouring places: hundreds and the place next to it \(not ones\)/u,
-    "times digit 1": /the card does not yet show a times pair whose digit is 1 \(100 and 10\)/u,
     unstated: /the times-ten card states its question in times_ten_question/u,
   };
+  // A times pair whose digit is 1 (100 and 10) is drawn since the OLL pin includes OLL #132 (math 0.12.1).
+  assert.equal(result["times digit 1"].error, undefined, "times digit 1 is drawn");
   for (const [id, pattern] of Object.entries(expected)) {
     assert.deepEqual([result[id].error, result[id].capability], ["LESSON_PLAN_CARD_LIMIT", "place_value_times_ten"], id);
     assert.match(result[id].message, /the times-ten card cannot show this question: /u, id);
