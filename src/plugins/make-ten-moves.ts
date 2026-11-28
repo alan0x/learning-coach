@@ -1,7 +1,9 @@
 // How the make-ten card's lesson numbers change (OLL decision 0027, need K2N-19): making ten to add on two ten
 // frames. The card has six lesson numbers, in order: the question's pair, a practice pair, the count in the bigger
 // addend's frame (`filled`, which starts at the bigger addend: the program supplies it) and the count the learner
-// moves (`moved`, 0: the program supplies it). The demonstration moves only `filled`: forward a whole number at a
+// moves (`moved`, 0: the program supplies it). The practice is optional (owner, 2026-11-28): a card without one has
+// the pair and `filled` alone, and these rules read its numbers at their places in that order, the practice pair and
+// `moved` undefined (`inRecipeNumberOrder`). The demonstration moves only `filled`: forward a whole number at a
 // time, up to 10, the card moving one counter for each. These rules are pure, so the compiler, the model's section
 // facts and the judge agree on every value; the card's own rules (the pair it takes, the row) are OLL's.
 import { MAKE_TEN_PLACES, makeTenFault, makeTenFaultText, makeTenFreshCount } from "octos-lesson-language/plugin-math";
@@ -14,16 +16,19 @@ export const makeTenSum = (a: number, b: number): number => a + b;
 
 /**
  * Why the card cannot start on these lesson numbers ([first, second, practice first, practice second, filled,
- * moved]), or undefined. Every fault OLL would refuse at the card is found here first, so the compiler names the
+ * moved], at their places: a card without practice has the practice pair undefined), or undefined. Every fault OLL would refuse at the card is found here first, so the compiler names the
  * card and a section whose repairs are spent on it loses the picture, not the lesson.
  */
 export function makeTenStartFault(values: readonly number[]): string | undefined {
   if (values.length !== 6) {
-    return "the card takes six lesson numbers, in order: the first number, the second number, the practice pair's two numbers (another pair, for the learner), the count in the bigger number's frame (the bigger number at the start) and the count moved (0)";
+    return "the card takes six lesson numbers, in order: the first number, the second number, the practice pair's two numbers (another pair, for the learner), the count in the bigger number's frame (the bigger number at the start) and the count moved (0); or, with no practice, three: the first number, the second number and the count in the bigger number's frame";
   }
-  const [a, b, pa, pb, filled, moved] = values as [number, number, number, number, number, number];
+  const [a, b, pa, pb, filled, moved] = values as [number, number, number | undefined, number | undefined, number, number];
   const fault = makeTenFault(a, b);
   if (fault) return `the question's pair: ${makeTenFaultText(fault, a, b)}`;
+  // No practice (owner, 2026-11-28): the card has the pair and the demonstration alone.
+  if (pa === undefined && pb === undefined) return filled !== makeTenFreshCount(a, b) ? `the count in the bigger number's frame starts at the bigger number, ${makeTenFreshCount(a, b)}, not ${filled}: the frames start apart, nothing moved` : undefined;
+  if (pa === undefined || pb === undefined) return "the practice pair is two numbers";
   const practiceFault = makeTenFault(pa, pb);
   if (practiceFault) return `the practice pair: ${makeTenFaultText(practiceFault, pa, pb)}`;
   if ((pa === a && pb === b) || (pa === b && pb === a)) {
@@ -37,10 +42,11 @@ export function makeTenStartFault(values: readonly number[]): string | undefined
 }
 
 /**
- * The card's six lesson numbers as the program reads them: the four the model wrote, and the two counts where the
- * pair puts them (the bigger number, 0), whatever was declared for them. A number the card does not have stays missing.
+ * The card's six lesson numbers as the program reads them (at their places): the pair and the practice pair the model
+ * wrote, and the two counts where the pair puts them (the bigger number, 0), whatever was declared for them. A number
+ * the card does not have stays missing (a card without practice: its practice pair).
  */
-export function makeTenStartValues(values: readonly number[]): number[] {
+export function makeTenStartValues(values: ReadonlyArray<number | undefined>): number[] {
   return values.map((value, position) => (position === MAKE_TEN_NUMBER.filled ? makeTenFreshCount(values[0]!, values[1]!) : position === MAKE_TEN_NUMBER.moved ? 0 : value));
 }
 
@@ -64,7 +70,7 @@ export function makeTenMove(state: readonly number[], position: number, to: numb
   const start = makeTenFreshCount(a, b);
   if (position === MAKE_TEN_NUMBER.moved) return "the count moved changes only by the learner's taps: the demonstration moves the count in the bigger number's frame";
   if (position !== MAKE_TEN_NUMBER.filled) {
-    return `the two numbers and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame (the card's fifth lesson number), from ${start} up to ${MAKE_TEN_PLACES}, one counter at a time`;
+    return `the two numbers and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame, from ${start} up to ${MAKE_TEN_PLACES}, one counter at a time`;
   }
   const from = state[MAKE_TEN_NUMBER.filled]!;
   if (!Number.isInteger(to) || to < start || to > MAKE_TEN_PLACES) {
@@ -87,7 +93,7 @@ export function makeTenMoves(state: readonly number[], moves: ReadonlyArray<{ po
     // refused, so no section's repairs are spent on it, as the times-ten card's are not (#188). A picture that shows
     // the pair has a copy of its own, and its moves are the copy's (design note "second example and copies", 2026-11-27).
     if (move.position >= MAKE_TEN_NUMBER.first && move.position <= MAKE_TEN_NUMBER.practiceSecond && move.to !== current[move.position]) {
-      ignored.push({ index, position: move.position, reason: "the pair and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame (the card's fifth lesson number)" });
+      ignored.push({ index, position: move.position, reason: "the pair and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame" });
       continue;
     }
     const result = makeTenMove(current, move.position, move.to);

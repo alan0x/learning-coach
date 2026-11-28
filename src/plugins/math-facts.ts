@@ -3,6 +3,7 @@
 import { REARRANGEMENT_FACTS, REARRANGEMENT_MODEL_GUIDANCE, type RearrangementConstruction } from "../rearrangement.js";
 import { fixedLineSamples } from "./math-teaching-contracts.js";
 import type { SectionFactsHook } from "./section-facts.js";
+import { inRecipeNumberOrder, recipeNumberPlaces } from "../lesson-plan.js";
 import { baseTenFacts, baseTenStartFault } from "./base-ten-moves.js";
 import { placeValueDecimal, placeValueNextValues, placeValueStartFault } from "./place-value-moves.js";
 import {
@@ -20,7 +21,11 @@ import { placeValueCompareColumn, placeValueCompareDemoEnd, placeValueCompareDem
 import { COMPARE_NUMBER, compareNumeral, compareStartProblem } from "./place-value-compare-moves.js";
 
 // A card's practice is told as `after_class_practice`: the learner's, after class (guidance: a lesson may name it, never
-// works it, writes it out or says its answer; pilot 1, 2026-11-27). The facts state the practice problem only.
+// works it, writes it out or says its answer; pilot 1, 2026-11-27). The facts state the practice problem only, and a
+// card without practice (owner, 2026-11-28: it is not required) has none to tell. A card's numbers are read at their
+// places in its order (`inRecipeNumberOrder`; without practice: the pair and the demonstration's number).
+/** The lesson number at a place in a card's order, by the numbers its create names (`recipeNumberPlaces`). */
+const numberAt = (capability: string, numbers: readonly number[], place: number) => numbers[recipeNumberPlaces(capability, numbers.length).indexOf(place)];
 export const MATH_SECTION_FACTS: Record<string, SectionFactsHook> = {
   // The trading mat in its own terms (owner, 2026-11-24): where practice starts, the amount no trade changes,
   // the counts each place passes as it is traded, and the pile with every trade made.
@@ -81,17 +86,17 @@ export const MATH_SECTION_FACTS: Record<string, SectionFactsHook> = {
   place_value_trade: ({ established, numbers, state, language }) => {
     if (!numbers || !established?.numbers?.length) return {};
     const lessonNumbers = established.numbers;
-    const values = lessonNumbers.map((number) => Number(numbers[number - 1]?.initial ?? 0));
+    const values = inRecipeNumberOrder("place_value_trade", lessonNumbers.map((number) => Number(numbers[number - 1]?.initial ?? 0)));
     const operation = established.parameters?.operation;
     if (placeValueTradeStartFault(values, operation)) return {};
     const op = operation as "add" | "subtract";
     const cardLanguage = /^en(?:-|$)/iu.test(language ?? "") ? "en-US" : "zh-CN";
-    const [a, b, pa, pb] = values.slice(0, 4).map((value) => placeValueTradeThousandths(value)!) as [number, number, number, number];
+    const [a, b, pa, pb] = values.slice(0, 4).map((value) => (value === undefined ? undefined : placeValueTradeThousandths(value)!)) as [number, number, number | undefined, number | undefined];
     const columns = placeValueTradeColumnsOf(op, a, b);
     const problem = placeValueTradeProblemOn(op, a, b, columns);
     // Columns finished is 0 when the card is drawn, and a step the card refuses does not change it. It is read as
     // the card reads its own field: a whole number of columns, within the card's (OLL's placeValueTradeState).
-    const now = Number(state.get(lessonNumbers[TRADE_NUMBER.finished]!) ?? 0);
+    const now = Number(state.get(numberAt("place_value_trade", lessonNumbers, TRADE_NUMBER.finished)!) ?? 0);
     const k = Number.isFinite(now) ? Math.min(columns.length, Math.max(0, Math.floor(now + 1e-9))) : 0;
     const card = placeValueTradeFacts(placeValueTradeDemoState(problem, k));
     const name = (place: number) => placeValueColumnName(place, cardLanguage);
@@ -111,7 +116,7 @@ export const MATH_SECTION_FACTS: Record<string, SectionFactsHook> = {
       ...(card.next
         ? { next: { value: card.next.finished, finishes: name(card.next.place), does: placeValueTradeStepSentences(problem, card.next.finished, cardLanguage) } }
         : { every_column_finished: true }),
-      after_class_practice: [tradeDecimal(pa), tradeDecimal(pb)],
+      ...(pa !== undefined && pb !== undefined ? { after_class_practice: [tradeDecimal(pa), tradeDecimal(pb)] } : {}),
     } };
   },
   // The make-ten card in its own terms (OLL 0027), once it is drawn: the pair and its sum, which frame fills (the
@@ -122,15 +127,15 @@ export const MATH_SECTION_FACTS: Record<string, SectionFactsHook> = {
   make_ten: ({ established, numbers, state, language }) => {
     if (!numbers || !established?.numbers?.length) return {};
     const lessonNumbers = established.numbers;
-    const values = makeTenStartValues(lessonNumbers.map((number) => Number(numbers[number - 1]?.initial ?? 0)));
+    const values = makeTenStartValues(inRecipeNumberOrder("make_ten", lessonNumbers.map((number) => Number(numbers[number - 1]?.initial ?? 0))));
     if (makeTenStartFault(values)) return {};
     const cardLanguage = /^en(?:-|$)/iu.test(language ?? "") ? "en-US" : "zh-CN";
-    const [a, b, pa, pb] = values as [number, number, number, number];
+    const [a, b, pa, pb] = values as [number, number, number | undefined, number | undefined];
     const problem = makeTenProblemOf(a, b);
     const start = makeTenFreshCount(a, b);
     // The count is the bigger number when the card is drawn; a step the card refuses does not change it. It is read
     // as the card reads its own field: a whole number from the bigger number to 10 (OLL's makeTenState).
-    const now = Number(state.get(lessonNumbers[MAKE_TEN_NUMBER.filled]!) ?? start);
+    const now = Number(state.get(numberAt("make_ten", lessonNumbers, MAKE_TEN_NUMBER.filled)!) ?? start);
     const filled = Number.isFinite(now) ? Math.min(MAKE_TEN_PLACES, Math.max(start, Math.floor(now + 1e-9))) : start;
     const card = { problem, moved: filled - start };
     return { facts: {
@@ -147,7 +152,7 @@ export const MATH_SECTION_FACTS: Record<string, SectionFactsHook> = {
       ...(filled < MAKE_TEN_PLACES
         ? { next: { value: filled + 1, does: makeTenNext(a, b, filled), says: makeTenStepSentences(problem, filled, filled + 1, cardLanguage) } }
         : { ten_made: true }),
-      after_class_practice: [pa, pb],
+      ...(pa !== undefined && pb !== undefined ? { after_class_practice: [pa, pb] } : {}),
     } };
   },
   // The times-ten card in its own terms (OLL 0028), once it is drawn: the question (a count or a times pair), the
@@ -197,13 +202,14 @@ export const MATH_SECTION_FACTS: Record<string, SectionFactsHook> = {
     if (!numbers || !established?.numbers?.length) return {};
     const lessonNumbers = established.numbers;
     const definitions = lessonNumbers.map((number) => numbers[number - 1]);
-    const found = compareStartProblem(definitions.map((definition) => Number(definition?.initial ?? 0)), definitions.map((definition) => definition?.written_decimals));
+    const found = compareStartProblem(inRecipeNumberOrder("place_value_compare", definitions.map((definition) => Number(definition?.initial ?? 0))),
+      inRecipeNumberOrder("place_value_compare", definitions.map((definition) => definition?.written_decimals)));
     if ("fault" in found) return {};
     const { pair, numbers: [a, b, pa, pb] } = found;
     const cardLanguage = /^en(?:-|$)/iu.test(language ?? "") ? "en-US" : "zh-CN";
     const end = placeValueCompareDemoEnd(pair);
     // Compared starts at 0; a value past the end is the end; it is read as the card reads its own field.
-    const now = Number(state.get(lessonNumbers[COMPARE_NUMBER.compared]!) ?? 0);
+    const now = Number(state.get(numberAt("place_value_compare", lessonNumbers, COMPARE_NUMBER.compared)!) ?? 0);
     const k = Number.isFinite(now) ? Math.min(end, Math.max(0, Math.floor(now + 1e-9))) : 0;
     const shown = placeValueCompareDemoState(pair, k);
     const name = (place: number) => placeValueColumnName(place, cardLanguage);
@@ -223,7 +229,7 @@ export const MATH_SECTION_FACTS: Record<string, SectionFactsHook> = {
         ? { next: Array.from({ length: end - k }, (_, i) => ({ value: k + i + 1, does: says[k + i]! })) }
         : { sign_chosen: pair.relation }),
       demonstration_to: { compared: end },
-      after_class_practice: [compareNumeral(pa!), compareNumeral(pb!)],
+      ...(pa && pb ? { after_class_practice: [compareNumeral(pa), compareNumeral(pb)] } : {}),
     } };
   },
   function_plot: ({ established }) => (established && fixedLineSamples(established) ? { lead: { sample_slope: "constant" } } : {}),

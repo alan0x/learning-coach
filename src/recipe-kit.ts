@@ -19,7 +19,8 @@ export function sharedNumberFact(capability: string, card: string, numbers: read
   moved = `is the number the ${card}'s demonstration moves`): string {
   const position = numbers.findIndex((number) => other.includes(number));
   const number = numbers[position];
-  const role = recipeNumberRole(capability, position);
+  // Read at its place in the card's order (a card without practice: the pair and its demonstration's number).
+  const role = recipeNumberRole(capability, position, numbers.length);
   const what = role === "practice" ? `is the ${card}'s practice number, which the learner works after class`
     : role === "program" ? `is a count on the ${card} that only the learner's taps change`
     : role === "problem" ? `is the ${card}'s problem number, and another picture already shows it on a copy of its own`

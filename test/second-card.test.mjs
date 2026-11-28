@@ -167,7 +167,8 @@ test("the guidance the outline call reads plans a second card for another exampl
     console.log(JSON.stringify(rows.map((row) => row[2])));
   `);
   assert.equal(result.length, 3);
-  for (const guidance of result) assert.match(guidance, /要在后面的节再讲另一个例子，outline 在那一节再规划一张.*另一个例子画在第二张卡片上，不用练习的数，练习仍在第一张上。/u);
+  // The practice, when the lesson gives one (owner, 2026-11-28), stays on the first card.
+  for (const guidance of result) assert.match(guidance, /要在后面的节再讲另一个例子，outline 在那一节再规划一张.*另一个例子画在第二张卡片上，不用练习的数，练习(?:（有的话）)?仍在第一张上。/u);
 });
 
 // Review round 1 of #199 (the reviewer's probes, as tests).

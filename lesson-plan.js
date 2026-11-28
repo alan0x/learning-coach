@@ -28,9 +28,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../pr3/node_modules/ajv/dist/compile/codegen/code.js
+// node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/codegen/code.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.regexpCode = exports.getEsmExportName = exports.getProperty = exports.safeStringify = exports.stringify = exports.strConcat = exports.addCodeArg = exports.str = exports._ = exports.nil = exports._Code = exports.Name = exports.IDENTIFIER = exports._CodeOrName = void 0;
@@ -182,9 +182,9 @@ var require_code = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/codegen/scope.js
+// node_modules/ajv/dist/compile/codegen/scope.js
 var require_scope = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ValueScope = exports.ValueScopeName = exports.Scope = exports.varKinds = exports.UsedValueState = void 0;
@@ -327,9 +327,9 @@ var require_scope = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/codegen/index.js
+// node_modules/ajv/dist/compile/codegen/index.js
 var require_codegen = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/codegen/index.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.or = exports.and = exports.not = exports.CodeGen = exports.operators = exports.varKinds = exports.ValueScopeName = exports.ValueScope = exports.Scope = exports.Name = exports.regexpCode = exports.stringify = exports.getProperty = exports.nil = exports.strConcat = exports.str = exports._ = void 0;
@@ -1047,9 +1047,9 @@ var require_codegen = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/util.js
+// node_modules/ajv/dist/compile/util.js
 var require_util = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/util.js"(exports) {
+  "node_modules/ajv/dist/compile/util.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.checkStrictMode = exports.getErrorPath = exports.Type = exports.useFunc = exports.setEvaluated = exports.evaluatedPropsToName = exports.mergeEvaluated = exports.eachItem = exports.unescapeJsonPointer = exports.escapeJsonPointer = exports.escapeFragment = exports.unescapeFragment = exports.schemaRefOrVal = exports.schemaHasRulesButRef = exports.schemaHasRules = exports.checkUnknownRules = exports.alwaysValidSchema = exports.toHash = void 0;
@@ -1214,9 +1214,9 @@ var require_util = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/names.js
+// node_modules/ajv/dist/compile/names.js
 var require_names = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/names.js"(exports) {
+  "node_modules/ajv/dist/compile/names.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -1253,9 +1253,9 @@ var require_names = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/errors.js
+// node_modules/ajv/dist/compile/errors.js
 var require_errors = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/errors.js"(exports) {
+  "node_modules/ajv/dist/compile/errors.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendErrors = exports.resetErrorsCount = exports.reportExtraError = exports.reportError = exports.keyword$DataError = exports.keywordError = void 0;
@@ -1375,9 +1375,9 @@ var require_errors = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/boolSchema.js
+// node_modules/ajv/dist/compile/validate/boolSchema.js
 var require_boolSchema = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.boolOrEmptySchema = exports.topBoolOrEmptySchema = void 0;
@@ -1426,9 +1426,9 @@ var require_boolSchema = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/rules.js
+// node_modules/ajv/dist/compile/rules.js
 var require_rules = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/rules.js"(exports) {
+  "node_modules/ajv/dist/compile/rules.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getRules = exports.isJSONType = void 0;
@@ -1457,9 +1457,9 @@ var require_rules = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/applicability.js
+// node_modules/ajv/dist/compile/validate/applicability.js
 var require_applicability = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.shouldUseRule = exports.shouldUseGroup = exports.schemaHasRulesForType = void 0;
@@ -1480,9 +1480,9 @@ var require_applicability = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/dataType.js
+// node_modules/ajv/dist/compile/validate/dataType.js
 var require_dataType = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.reportTypeError = exports.checkDataTypes = exports.checkDataType = exports.coerceAndCheckDataType = exports.getJSONTypes = exports.getSchemaTypes = exports.DataType = void 0;
@@ -1664,9 +1664,9 @@ var require_dataType = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/defaults.js
+// node_modules/ajv/dist/compile/validate/defaults.js
 var require_defaults = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.assignDefaults = void 0;
@@ -1701,9 +1701,9 @@ var require_defaults = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/code.js
+// node_modules/ajv/dist/vocabularies/code.js
 var require_code2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/code.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateUnion = exports.validateArray = exports.usePattern = exports.callValidateCode = exports.schemaProperties = exports.allSchemaProperties = exports.noPropertyInData = exports.propertyInData = exports.isOwnProperty = exports.hasPropFunc = exports.reportMissingProp = exports.checkMissingProp = exports.checkReportMissingProp = void 0;
@@ -1834,9 +1834,9 @@ var require_code2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/keyword.js
+// node_modules/ajv/dist/compile/validate/keyword.js
 var require_keyword = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateKeywordUsage = exports.validSchemaType = exports.funcKeywordCode = exports.macroKeywordCode = void 0;
@@ -1952,9 +1952,9 @@ var require_keyword = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/subschema.js
+// node_modules/ajv/dist/compile/validate/subschema.js
 var require_subschema = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendSubschemaMode = exports.extendSubschemaData = exports.getSubschema = void 0;
@@ -2035,9 +2035,9 @@ var require_subschema = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-deep-equal/index.js
+// node_modules/fast-deep-equal/index.js
 var require_fast_deep_equal = __commonJS({
-  "../pr3/node_modules/fast-deep-equal/index.js"(exports, module) {
+  "node_modules/fast-deep-equal/index.js"(exports, module) {
     "use strict";
     module.exports = function equal(a, b) {
       if (a === b) return true;
@@ -2070,9 +2070,9 @@ var require_fast_deep_equal = __commonJS({
   }
 });
 
-// ../pr3/node_modules/json-schema-traverse/index.js
+// node_modules/json-schema-traverse/index.js
 var require_json_schema_traverse = __commonJS({
-  "../pr3/node_modules/json-schema-traverse/index.js"(exports, module) {
+  "node_modules/json-schema-traverse/index.js"(exports, module) {
     "use strict";
     var traverse = module.exports = function(schema, opts, cb) {
       if (typeof opts == "function") {
@@ -2158,9 +2158,9 @@ var require_json_schema_traverse = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/resolve.js
+// node_modules/ajv/dist/compile/resolve.js
 var require_resolve = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/resolve.js"(exports) {
+  "node_modules/ajv/dist/compile/resolve.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getSchemaRefs = exports.resolveUrl = exports.normalizeId = exports._getFullPath = exports.getFullPath = exports.inlineRef = void 0;
@@ -2314,9 +2314,9 @@ var require_resolve = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/validate/index.js
+// node_modules/ajv/dist/compile/validate/index.js
 var require_validate = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/validate/index.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getData = exports.KeywordCxt = exports.validateFunctionCode = void 0;
@@ -2822,9 +2822,9 @@ var require_validate = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/validation_error.js
+// node_modules/ajv/dist/runtime/validation_error.js
 var require_validation_error = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/validation_error.js"(exports) {
+  "node_modules/ajv/dist/runtime/validation_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var ValidationError = class extends Error {
@@ -2838,9 +2838,9 @@ var require_validation_error = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/ref_error.js
+// node_modules/ajv/dist/compile/ref_error.js
 var require_ref_error = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/ref_error.js"(exports) {
+  "node_modules/ajv/dist/compile/ref_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var resolve_1 = require_resolve();
@@ -2855,9 +2855,9 @@ var require_ref_error = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/compile/index.js
+// node_modules/ajv/dist/compile/index.js
 var require_compile = __commonJS({
-  "../pr3/node_modules/ajv/dist/compile/index.js"(exports) {
+  "node_modules/ajv/dist/compile/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.resolveSchema = exports.getCompilingSchema = exports.resolveRef = exports.compileSchema = exports.SchemaEnv = void 0;
@@ -3079,9 +3079,9 @@ var require_compile = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/data.json
+// node_modules/ajv/dist/refs/data.json
 var require_data = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/data.json"(exports, module) {
+  "node_modules/ajv/dist/refs/data.json"(exports, module) {
     module.exports = {
       $id: "https://raw.githubusercontent.com/ajv-validator/ajv/master/lib/refs/data.json#",
       description: "Meta-schema for $data reference (JSON AnySchema extension proposal)",
@@ -3098,9 +3098,9 @@ var require_data = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-uri/lib/utils.js
+// node_modules/fast-uri/lib/utils.js
 var require_utils = __commonJS({
-  "../pr3/node_modules/fast-uri/lib/utils.js"(exports, module) {
+  "node_modules/fast-uri/lib/utils.js"(exports, module) {
     "use strict";
     var isUUID = RegExp.prototype.test.bind(/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu);
     var isIPv4 = RegExp.prototype.test.bind(/^(?:(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)$/u);
@@ -3411,9 +3411,9 @@ var require_utils = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-uri/lib/schemes.js
+// node_modules/fast-uri/lib/schemes.js
 var require_schemes = __commonJS({
-  "../pr3/node_modules/fast-uri/lib/schemes.js"(exports, module) {
+  "node_modules/fast-uri/lib/schemes.js"(exports, module) {
     "use strict";
     var { isUUID } = require_utils();
     var URN_REG = /([\da-z][\d\-a-z]{0,31}):((?:[\w!$'()*+,\-.:;=@]|%[\da-f]{2})+)/iu;
@@ -3621,9 +3621,9 @@ var require_schemes = __commonJS({
   }
 });
 
-// ../pr3/node_modules/fast-uri/index.js
+// node_modules/fast-uri/index.js
 var require_fast_uri = __commonJS({
-  "../pr3/node_modules/fast-uri/index.js"(exports, module) {
+  "node_modules/fast-uri/index.js"(exports, module) {
     "use strict";
     var { normalizeIPv6, removeDotSegments, recomposeAuthority, normalizePercentEncoding, normalizePathEncoding, escapePreservingEscapes, reescapeHostDelimiters, isIPv4, nonSimpleDomain } = require_utils();
     var { SCHEMES, getSchemeHandler } = require_schemes();
@@ -3933,9 +3933,9 @@ var require_fast_uri = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/uri.js
+// node_modules/ajv/dist/runtime/uri.js
 var require_uri = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/uri.js"(exports) {
+  "node_modules/ajv/dist/runtime/uri.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var uri = require_fast_uri();
@@ -3944,9 +3944,9 @@ var require_uri = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/core.js
+// node_modules/ajv/dist/core.js
 var require_core = __commonJS({
-  "../pr3/node_modules/ajv/dist/core.js"(exports) {
+  "node_modules/ajv/dist/core.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = void 0;
@@ -4555,9 +4555,9 @@ var require_core = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/core/id.js
+// node_modules/ajv/dist/vocabularies/core/id.js
 var require_id = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var def = {
@@ -4570,9 +4570,9 @@ var require_id = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/core/ref.js
+// node_modules/ajv/dist/vocabularies/core/ref.js
 var require_ref = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.callRef = exports.getValidate = void 0;
@@ -4692,9 +4692,9 @@ var require_ref = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/core/index.js
+// node_modules/ajv/dist/vocabularies/core/index.js
 var require_core2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var id_1 = require_id();
@@ -4713,9 +4713,9 @@ var require_core2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitNumber.js
+// node_modules/ajv/dist/vocabularies/validation/limitNumber.js
 var require_limitNumber = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4745,9 +4745,9 @@ var require_limitNumber = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/multipleOf.js
+// node_modules/ajv/dist/vocabularies/validation/multipleOf.js
 var require_multipleOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4773,9 +4773,9 @@ var require_multipleOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/ucs2length.js
+// node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
+  "node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     function ucs2length(str) {
@@ -4799,9 +4799,9 @@ var require_ucs2length = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitLength.js
+// node_modules/ajv/dist/vocabularies/validation/limitLength.js
 var require_limitLength = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4831,9 +4831,9 @@ var require_limitLength = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/pattern.js
+// node_modules/ajv/dist/vocabularies/validation/pattern.js
 var require_pattern = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -4868,9 +4868,9 @@ var require_pattern = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitProperties.js
+// node_modules/ajv/dist/vocabularies/validation/limitProperties.js
 var require_limitProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4897,9 +4897,9 @@ var require_limitProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/required.js
+// node_modules/ajv/dist/vocabularies/validation/required.js
 var require_required = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -4979,9 +4979,9 @@ var require_required = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitItems.js
+// node_modules/ajv/dist/vocabularies/validation/limitItems.js
 var require_limitItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5008,9 +5008,9 @@ var require_limitItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/runtime/equal.js
+// node_modules/ajv/dist/runtime/equal.js
 var require_equal = __commonJS({
-  "../pr3/node_modules/ajv/dist/runtime/equal.js"(exports) {
+  "node_modules/ajv/dist/runtime/equal.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var equal = require_fast_deep_equal();
@@ -5019,9 +5019,9 @@ var require_equal = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
+// node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
 var require_uniqueItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dataType_1 = require_dataType();
@@ -5086,9 +5086,9 @@ var require_uniqueItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/const.js
+// node_modules/ajv/dist/vocabularies/validation/const.js
 var require_const = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5115,9 +5115,9 @@ var require_const = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/enum.js
+// node_modules/ajv/dist/vocabularies/validation/enum.js
 var require_enum = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5164,9 +5164,9 @@ var require_enum = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/index.js
+// node_modules/ajv/dist/vocabularies/validation/index.js
 var require_validation = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var limitNumber_1 = require_limitNumber();
@@ -5202,9 +5202,9 @@ var require_validation = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
+// node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
 var require_additionalItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateAdditionalItems = void 0;
@@ -5255,9 +5255,9 @@ var require_additionalItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/items.js
+// node_modules/ajv/dist/vocabularies/applicator/items.js
 var require_items = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateTuple = void 0;
@@ -5312,9 +5312,9 @@ var require_items = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
+// node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
 var require_prefixItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var items_1 = require_items();
@@ -5329,9 +5329,9 @@ var require_prefixItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/items2020.js
+// node_modules/ajv/dist/vocabularies/applicator/items2020.js
 var require_items2020 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5364,9 +5364,9 @@ var require_items2020 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/contains.js
+// node_modules/ajv/dist/vocabularies/applicator/contains.js
 var require_contains = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5458,9 +5458,9 @@ var require_contains = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/dependencies.js
+// node_modules/ajv/dist/vocabularies/applicator/dependencies.js
 var require_dependencies = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateSchemaDeps = exports.validatePropertyDeps = exports.error = void 0;
@@ -5552,9 +5552,9 @@ var require_dependencies = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
+// node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
 var require_propertyNames = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5595,9 +5595,9 @@ var require_propertyNames = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
+// node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
 var require_additionalProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5701,9 +5701,9 @@ var require_additionalProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/properties.js
+// node_modules/ajv/dist/vocabularies/applicator/properties.js
 var require_properties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var validate_1 = require_validate();
@@ -5759,9 +5759,9 @@ var require_properties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
+// node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
 var require_patternProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5833,9 +5833,9 @@ var require_patternProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/not.js
+// node_modules/ajv/dist/vocabularies/applicator/not.js
 var require_not = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -5864,9 +5864,9 @@ var require_not = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/anyOf.js
+// node_modules/ajv/dist/vocabularies/applicator/anyOf.js
 var require_anyOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5881,9 +5881,9 @@ var require_anyOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/oneOf.js
+// node_modules/ajv/dist/vocabularies/applicator/oneOf.js
 var require_oneOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5939,9 +5939,9 @@ var require_oneOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/allOf.js
+// node_modules/ajv/dist/vocabularies/applicator/allOf.js
 var require_allOf = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -5966,9 +5966,9 @@ var require_allOf = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/if.js
+// node_modules/ajv/dist/vocabularies/applicator/if.js
 var require_if = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6035,9 +6035,9 @@ var require_if = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/thenElse.js
+// node_modules/ajv/dist/vocabularies/applicator/thenElse.js
 var require_thenElse = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -6053,9 +6053,9 @@ var require_thenElse = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/index.js
+// node_modules/ajv/dist/vocabularies/applicator/index.js
 var require_applicator = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var additionalItems_1 = require_additionalItems();
@@ -6101,9 +6101,9 @@ var require_applicator = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js
+// node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js
 var require_dynamicAnchor = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/dynamicAnchor.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.dynamicAnchor = void 0;
@@ -6136,9 +6136,9 @@ var require_dynamicAnchor = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js
+// node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js
 var require_dynamicRef = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/dynamicRef.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.dynamicRef = void 0;
@@ -6182,9 +6182,9 @@ var require_dynamicRef = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js
+// node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js
 var require_recursiveAnchor = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/recursiveAnchor.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dynamicAnchor_1 = require_dynamicAnchor();
@@ -6203,9 +6203,9 @@ var require_recursiveAnchor = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js
+// node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js
 var require_recursiveRef = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/recursiveRef.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dynamicRef_1 = require_dynamicRef();
@@ -6218,9 +6218,9 @@ var require_recursiveRef = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/dynamic/index.js
+// node_modules/ajv/dist/vocabularies/dynamic/index.js
 var require_dynamic = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/dynamic/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/dynamic/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dynamicAnchor_1 = require_dynamicAnchor();
@@ -6232,9 +6232,9 @@ var require_dynamic = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/dependentRequired.js
+// node_modules/ajv/dist/vocabularies/validation/dependentRequired.js
 var require_dependentRequired = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/dependentRequired.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/dependentRequired.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dependencies_1 = require_dependencies();
@@ -6249,9 +6249,9 @@ var require_dependentRequired = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js
+// node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js
 var require_dependentSchemas = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/dependentSchemas.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dependencies_1 = require_dependencies();
@@ -6265,9 +6265,9 @@ var require_dependentSchemas = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/validation/limitContains.js
+// node_modules/ajv/dist/vocabularies/validation/limitContains.js
 var require_limitContains = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/validation/limitContains.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitContains.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -6285,9 +6285,9 @@ var require_limitContains = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/next.js
+// node_modules/ajv/dist/vocabularies/next.js
 var require_next = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/next.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/next.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dependentRequired_1 = require_dependentRequired();
@@ -6298,9 +6298,9 @@ var require_next = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js
+// node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js
 var require_unevaluatedProperties = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6364,9 +6364,9 @@ var require_unevaluatedProperties = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js
+// node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js
 var require_unevaluatedItems = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/unevaluated/unevaluatedItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6408,9 +6408,9 @@ var require_unevaluatedItems = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/unevaluated/index.js
+// node_modules/ajv/dist/vocabularies/unevaluated/index.js
 var require_unevaluated = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/unevaluated/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/unevaluated/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var unevaluatedProperties_1 = require_unevaluatedProperties();
@@ -6420,9 +6420,9 @@ var require_unevaluated = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/format/format.js
+// node_modules/ajv/dist/vocabularies/format/format.js
 var require_format = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6510,9 +6510,9 @@ var require_format = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/format/index.js
+// node_modules/ajv/dist/vocabularies/format/index.js
 var require_format2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var format_1 = require_format();
@@ -6521,9 +6521,9 @@ var require_format2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/metadata.js
+// node_modules/ajv/dist/vocabularies/metadata.js
 var require_metadata = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.contentVocabulary = exports.metadataVocabulary = void 0;
@@ -6544,9 +6544,9 @@ var require_metadata = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/draft2020.js
+// node_modules/ajv/dist/vocabularies/draft2020.js
 var require_draft2020 = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/draft2020.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/draft2020.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var core_1 = require_core2();
@@ -6572,9 +6572,9 @@ var require_draft2020 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/discriminator/types.js
+// node_modules/ajv/dist/vocabularies/discriminator/types.js
 var require_types = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.DiscrError = void 0;
@@ -6586,9 +6586,9 @@ var require_types = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/vocabularies/discriminator/index.js
+// node_modules/ajv/dist/vocabularies/discriminator/index.js
 var require_discriminator = __commonJS({
-  "../pr3/node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6691,9 +6691,9 @@ var require_discriminator = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/schema.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/schema.json
 var require_schema = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/schema.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/schema.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/schema",
@@ -6751,9 +6751,9 @@ var require_schema = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json
 var require_applicator2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/applicator",
@@ -6804,9 +6804,9 @@ var require_applicator2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json
 var require_unevaluated2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/unevaluated",
@@ -6824,9 +6824,9 @@ var require_unevaluated2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json
 var require_content = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/content",
@@ -6845,9 +6845,9 @@ var require_content = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json
 var require_core3 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/core",
@@ -6901,9 +6901,9 @@ var require_core3 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json
 var require_format_annotation = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/format-annotation",
@@ -6920,9 +6920,9 @@ var require_format_annotation = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json
 var require_meta_data = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/meta-data",
@@ -6961,9 +6961,9 @@ var require_meta_data = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json
+// node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json
 var require_validation2 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json"(exports, module) {
     module.exports = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       $id: "https://json-schema.org/draft/2020-12/meta/validation",
@@ -7056,9 +7056,9 @@ var require_validation2 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/index.js
+// node_modules/ajv/dist/refs/json-schema-2020-12/index.js
 var require_json_schema_2020_12 = __commonJS({
-  "../pr3/node_modules/ajv/dist/refs/json-schema-2020-12/index.js"(exports) {
+  "node_modules/ajv/dist/refs/json-schema-2020-12/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var metaSchema = require_schema();
@@ -7091,9 +7091,9 @@ var require_json_schema_2020_12 = __commonJS({
   }
 });
 
-// ../pr3/node_modules/ajv/dist/2020.js
+// node_modules/ajv/dist/2020.js
 var require__ = __commonJS({
-  "../pr3/node_modules/ajv/dist/2020.js"(exports, module) {
+  "node_modules/ajv/dist/2020.js"(exports, module) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.MissingRefError = exports.ValidationError = exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = exports.Ajv2020 = void 0;
@@ -7168,7 +7168,7 @@ var require__ = __commonJS({
   }
 });
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/numeric-answer.js
+// node_modules/octos-lesson-language/dist/packages/core/src/numeric-answer.js
 var FULL_WIDTH = {
   "\uFF0D": "-",
   "\u2212": "-",
@@ -7252,10 +7252,10 @@ function numericRowBlankCompletion(blank) {
   return blankCompletion(blank);
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/index.js
+// node_modules/octos-lesson-language/dist/packages/core/src/index.js
 var import__ = __toESM(require__(), 1);
 
-// ../pr3/node_modules/octos-lesson-language/dist/schema/authoring/v0.1.schema.json
+// node_modules/octos-lesson-language/dist/schema/authoring/v0.1.schema.json
 var v0_1_schema_default = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   $id: "https://octos.dev/schema/lesson/authoring/0.1",
@@ -8440,7 +8440,7 @@ var v0_1_schema_default = {
   }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/math-expression.js
+// node_modules/octos-lesson-language/dist/packages/core/src/math-expression.js
 var FUNCTIONS = {
   abs: Math.abs,
   acos: Math.acos,
@@ -8615,7 +8615,7 @@ function evaluateMathExpression(expression, variables) {
   return result;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/solid-face-targets.js
+// node_modules/octos-lesson-language/dist/packages/core/src/solid-face-targets.js
 function solidFaceKeys(object2) {
   const numbered = (prefix, count) => Array.from({ length: count }, (_, index) => `${prefix}-${index + 1}`);
   switch (object2.kind) {
@@ -8658,7 +8658,7 @@ function solidFaceTarget(objectId, face) {
   return `${objectId}-${face}-face`;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line.js
 var NUMBER_LINE_KIND = "number_line";
 var NUMBER_LINE_FEATURE = "plugin:math/number-line@1";
 var NUMBER_LINE_PLUGIN_VERSION = "0.2.0";
@@ -8929,7 +8929,7 @@ function planJumpLanes(content, jumps) {
   });
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model.js
 var FRACTION_MODEL_KIND = "fraction_model";
 var FRACTION_MODEL_FEATURE = "plugin:math/fraction-model@1";
 var FRACTION_MODEL_PLUGIN_VERSION = "0.4.0";
@@ -9057,7 +9057,7 @@ function validateFractionModelContent(raw, path, fail4, options = {}) {
   }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade.js
 var BASE_TEN_TRADE_KIND = "base_ten_trade";
 var BASE_TEN_TRADE_FEATURE = "plugin:math/base-ten-trade@1";
 var BASE_TEN_TRADE_PLUGIN_VERSION = "0.5.0";
@@ -9365,7 +9365,7 @@ function baseTenFacts(mat) {
   return { value: value2, no_trade_left: noTradeLeft, digits, counts: places.map((p) => mat.counts[p]), parts, equation: `${value2} = ${parts.join(" + ")}` };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart.js
 var PLACE_VALUE_CHART_KIND = "place_value_chart";
 var PLACE_VALUE_CHART_FEATURE = "plugin:math/place-value-chart@1";
 var PLACE_VALUE_CHART_PLUGIN_VERSION = "0.8.0";
@@ -9693,7 +9693,7 @@ var COLUMN = 2 * DISK + GAP + 2 * PAD;
 var ROWS = Math.ceil(PLACE_VALUE_MAX_PER_PLACE / 2);
 var BOX = 2 * PAD + ROWS * DISK + (ROWS - 1) * GAP;
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade.js
 var PLACE_VALUE_TRADE_KIND = "place_value_trade";
 var PLACE_VALUE_TRADE_FEATURE = "plugin:math/place-value-trade@1";
 var PLACE_VALUE_TRADE_PLUGIN_VERSION = "0.9.0";
@@ -10305,7 +10305,7 @@ function placeValueTradeStepSentences(problem, k, language = "en-US") {
   return sentences;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten.js
 var MAKE_TEN_KIND = "make_ten";
 var MAKE_TEN_FEATURE = "plugin:math/make-ten@1";
 var MAKE_TEN_PLUGIN_VERSION = "0.10.0";
@@ -10593,7 +10593,7 @@ function makeTenStepSentences(problem, from, to, language = "en-US") {
   return sentences;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten.js
 var PLACE_VALUE_TIMES_TEN_KIND = "place_value_times_ten";
 var PLACE_VALUE_TIMES_TEN_FEATURE = "plugin:math/place-value-times-ten@1";
 var PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION = "0.11.0";
@@ -11124,7 +11124,7 @@ var placeValueTimesTenRowWidth = (k) => k * (GEO.D + GEO.G) - GEO.G + 2 * GEO.RP
 var ROW_W = placeValueTimesTenRowWidth(10);
 var WIDE = ROW_W + 2 * GEO.CP;
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare.js
 var PLACE_VALUE_COMPARE_KIND = "place_value_compare";
 var PLACE_VALUE_COMPARE_FEATURE = "plugin:math/place-value-compare@1";
 var PLACE_VALUE_COMPARE_PLUGIN_VERSION = "0.12.0";
@@ -11545,7 +11545,7 @@ function placeValueCompareStepSentences(pair, from, to, language = "en-US") {
   return sentences;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/cards.js
+// node_modules/octos-lesson-language/dist/packages/core/src/cards.js
 function wholeForwardDemonstration(spec) {
   return Object.freeze({
     range: spec.range,
@@ -12356,7 +12356,7 @@ function tapCardKindList(conjunction = "or", names = TAP_CARD_KIND_NAMES) {
 var LESSON_TAP_CARD_KIND_NAMES = Object.freeze(TAP_CARD_KIND_NAMES.filter((name) => !TAP_CARD_KINDS[name].demonstration));
 var lessonTapCardKindList = (conjunction = "or") => tapCardKindList(conjunction, LESSON_TAP_CARD_KIND_NAMES);
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/capabilities.js
+// node_modules/octos-lesson-language/dist/packages/core/src/capabilities.js
 var OLL_NODE_KINDS = [
   "text",
   "math",
@@ -12445,7 +12445,7 @@ function collectBindingCapabilities() {
 }
 var OLL_CANONICAL_BINDING_CAPABILITIES = collectBindingCapabilities();
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/spoken-math.js
+// node_modules/octos-lesson-language/dist/packages/core/src/spoken-math.js
 var GREEK_EN = {
   alpha: "alpha",
   beta: "beta",
@@ -12489,7 +12489,7 @@ var ZH = {
   greek: { ...GREEK_EN, pi: "\u6D3E" }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/manifest.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/manifest.js
 var MATH_PLUGIN_MANIFEST = {
   id: "math",
   // 0.2.0: the number line (decision 0013). 0.3.0: jump lanes for several jumps on one line (decision 0017).
@@ -12509,7 +12509,7 @@ var MATH_PLUGIN_MANIFEST = {
   ollCore: ">=0.10.0"
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/execution-requirements.js
+// node_modules/octos-lesson-language/dist/packages/core/src/execution-requirements.js
 var OLL_EXECUTION_FEATURES = Object.freeze({
   "canonical:0.1": "0.1.0",
   ...Object.fromEntries(OLL_NODE_KINDS.map((kind) => [`node:${kind}`, "0.1.0"])),
@@ -12628,7 +12628,7 @@ var FIRST_PARTY_EXTENSIONS = Object.freeze([
 var FIRST_PARTY_FEATURES = Object.freeze(Object.assign({}, ...FIRST_PARTY_EXTENSIONS.map((extension) => extension.features)));
 var PLUGIN_NODE_FEATURES = Object.freeze({ [NUMBER_LINE_KIND]: NUMBER_LINE_FEATURE, [FRACTION_MODEL_KIND]: FRACTION_MODEL_FEATURE, [BASE_TEN_TRADE_KIND]: BASE_TEN_TRADE_FEATURE, [PLACE_VALUE_CHART_KIND]: PLACE_VALUE_CHART_FEATURE, [PLACE_VALUE_TRADE_KIND]: PLACE_VALUE_TRADE_FEATURE, [MAKE_TEN_KIND]: MAKE_TEN_FEATURE, [PLACE_VALUE_TIMES_TEN_KIND]: PLACE_VALUE_TIMES_TEN_FEATURE, [PLACE_VALUE_COMPARE_KIND]: PLACE_VALUE_COMPARE_FEATURE });
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/opening.js
+// node_modules/octos-lesson-language/dist/packages/core/src/opening.js
 function applyLessonOpeningPolicy(source, policy = { kind: "preserve" }) {
   const result = structuredClone(source);
   if (policy.kind === "preserve" || source.board_context?.references.length)
@@ -12655,7 +12655,7 @@ function applyLessonOpeningPolicy(source, policy = { kind: "preserve" }) {
   return result;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/core/src/index.js
+// node_modules/octos-lesson-language/dist/packages/core/src/index.js
 var ajv = new import__.Ajv2020({ allErrors: true, strict: false });
 var validateAuthoringDocument = ajv.compile(v0_1_schema_default);
 var ALIAS_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
@@ -15578,12 +15578,12 @@ function canonicalizeState(state) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/demonstration-pace.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/demonstration-pace.js
 var DEMONSTRATION_STEP_MS = 2e3;
 var DEMONSTRATION_HOLD_MS = 600;
 var DEMONSTRATION_SLOT_MS = DEMONSTRATION_STEP_MS + DEMONSTRATION_HOLD_MS;
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/web-runtime/src/solids.js
+// node_modules/octos-lesson-language/dist/packages/web-runtime/src/solids.js
 var ROUND = 40;
 var BANDS = 16;
 var TUBE = 18;
@@ -15878,7 +15878,7 @@ function sphereBands(c, radii, upperHalf) {
   return facets;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/solid-measures.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/solid-measures.js
 var gcd2 = (a, b) => {
   a = a < 0n ? -a : a;
   b = b < 0n ? -b : b;
@@ -16133,7 +16133,7 @@ function solidMeasuresText(solid, show, language) {
   return parts.join(zh ? "\uFF1B" : "; ");
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/solids.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/solids.js
 function regularRadius(solid) {
   return "radius" in solid ? solid.radius : solid.side / (2 * Math.sin(Math.PI / solid.sides));
 }
@@ -16490,7 +16490,7 @@ function buildSolid(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/rearrangement.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/rearrangement.js
 var REARRANGEMENT_CONSTRUCTIONS = {
   right_triangle_square: {
     title: "\u76F4\u89D2\u4E09\u89D2\u5F62\u91CD\u6392\u4E0E\u9762\u79EF\u5173\u7CFB",
@@ -16574,7 +16574,7 @@ function rearrangementRecipe(construction, first, second) {
   return void 0;
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/geometry.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/geometry.js
 var write = (input, kind, content) => ({ do: "write", as: input.as, kind, role: input.role, content, place: input.place });
 function buildCircleAndArc(input) {
   const { radius, angle, t } = input;
@@ -16896,7 +16896,7 @@ function buildGeometricRearrangement(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/scene3d-surfaces.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/scene3d-surfaces.js
 var DOMAIN_CANDIDATE_HALF_SPANS = [2, 5, 10, 20, 50, 100];
 var DOMAIN_REFINEMENT_STEPS = 12;
 var DOMAIN_MARGIN = 1.1;
@@ -17014,7 +17014,7 @@ function buildImplicitSurfaceObject(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/surfaces.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/surfaces.js
 var SURFACE_SCENE_CAMERA = { yaw: 0.72, pitch: 0.55, zoom: 1 };
 function sectionScene(input, content, section, parts) {
   const base = input.as;
@@ -17116,7 +17116,7 @@ function buildImplicitSurface(input) {
   }, input.section, { surface: `${base}#surface`, section: `${base}#section`, intersection: `${base}#section` });
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-builder.js
 var driven = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildNumberLine(input) {
   const bindings = [];
@@ -17176,7 +17176,7 @@ function buildNumberLine(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model-builder.js
 var driven2 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildFractionModel(input) {
   const bindings = [];
@@ -17221,7 +17221,7 @@ function buildFractionModel(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade-builder.js
 var driven3 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildBaseTenTrade(input) {
   const bindings = [];
@@ -17257,7 +17257,7 @@ function buildBaseTenTrade(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart-builder.js
 var driven4 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueChart(input) {
   const bindings = [];
@@ -17298,7 +17298,7 @@ function buildPlaceValueChart(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade-builder.js
 var driven5 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueTrade(input) {
   const bindings = [];
@@ -17338,7 +17338,7 @@ function buildPlaceValueTrade(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten-builder.js
 var driven6 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildMakeTen(input) {
   const bindings = [];
@@ -17367,7 +17367,7 @@ function buildMakeTen(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten-builder.js
 var driven7 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueTimesTen(input) {
   const bindings = [];
@@ -17412,7 +17412,7 @@ function buildPlaceValueTimesTen(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare-builder.js
 var driven8 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueCompare(input) {
   const bindings = [];
@@ -17449,10 +17449,10 @@ function buildPlaceValueCompare(input) {
   };
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-form.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-form.js
 var NUMBER_LINE_FORM_LIMITS = { span: 40, subdivisions: NUMBER_LINE_LIMITS.subdivisions, moves: 3 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-tokens.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-tokens.js
 var PlotDerivationRefusal = class extends Error {
   path;
   constructor(path, message) {
@@ -17499,7 +17499,7 @@ function checkPlotFormula(tokens, path) {
   }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-marks.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-marks.js
 var constant = (value2) => ({ text: formatNumber(value2), value: value2 });
 var formatNumber = (value2) => Object.is(value2, -0) ? "0" : String(Number(value2.toPrecision(12)));
 var isZero = (scalar) => scalar.value === 0;
@@ -17695,7 +17695,7 @@ function crossCheck(tokens, [c, b, a], { variables, samples }, path) {
     }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-domain-range.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-domain-range.js
 function treeOf(tokens) {
   const stack = [];
   tokens.forEach((token, index) => {
@@ -17963,7 +17963,7 @@ function pieceBars(pieces, want, path) {
   }
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/interval.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/interval.js
 var ALL = [-Infinity, Infinity];
 var finite = ([lo, hi]) => Number.isFinite(lo) && Number.isFinite(hi);
 function times2(a, b) {
@@ -18100,7 +18100,7 @@ function signOf([lo, hi]) {
   return lo > 0 ? "positive" : hi < 0 ? "negative" : "unknown";
 }
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/card-how-to.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/card-how-to.js
 var HOW_TO = Object.freeze({
   [BASE_TEN_TRADE_KIND]: baseTenHowTo,
   [PLACE_VALUE_CHART_KIND]: placeValueHowTo,
@@ -18110,7 +18110,7 @@ var HOW_TO = Object.freeze({
   [PLACE_VALUE_COMPARE_KIND]: placeValueCompareHowTo
 });
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-math/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/index.js
 var MATH_SUBJECT_DESCRIPTION = {
   "zh-CN": "\u6570\u5B66\uFF1A\u6570\u4E0E\u8FD0\u7B97\u3001\u4EE3\u6570\u3001\u51FD\u6570\u4E0E\u56FE\u50CF\u3001\u51E0\u4F55\u3001\u7EDF\u8BA1\u4E0E\u6982\u7387",
   "en-US": "Mathematics: number, algebra, functions and graphs, geometry, statistics and probability"
@@ -18568,11 +18568,13 @@ var MAKE_TEN_NUMBER = { first: 0, second: 1, practiceFirst: 2, practiceSecond: 3
 var makeTenSum = (a, b) => a + b;
 function makeTenStartFault2(values) {
   if (values.length !== 6) {
-    return "the card takes six lesson numbers, in order: the first number, the second number, the practice pair's two numbers (another pair, for the learner), the count in the bigger number's frame (the bigger number at the start) and the count moved (0)";
+    return "the card takes six lesson numbers, in order: the first number, the second number, the practice pair's two numbers (another pair, for the learner), the count in the bigger number's frame (the bigger number at the start) and the count moved (0); or, with no practice, three: the first number, the second number and the count in the bigger number's frame";
   }
   const [a, b, pa, pb, filled, moved] = values;
   const fault = makeTenFault(a, b);
   if (fault) return `the question's pair: ${makeTenFaultText(fault, a, b)}`;
+  if (pa === void 0 && pb === void 0) return filled !== makeTenFreshCount(a, b) ? `the count in the bigger number's frame starts at the bigger number, ${makeTenFreshCount(a, b)}, not ${filled}: the frames start apart, nothing moved` : void 0;
+  if (pa === void 0 || pb === void 0) return "the practice pair is two numbers";
   const practiceFault = makeTenFault(pa, pb);
   if (practiceFault) return `the practice pair: ${makeTenFaultText(practiceFault, pa, pb)}`;
   if (pa === a && pb === b || pa === b && pb === a) {
@@ -18602,7 +18604,7 @@ function makeTenMove(state, position, to) {
   const start = makeTenFreshCount(a, b);
   if (position === MAKE_TEN_NUMBER.moved) return "the count moved changes only by the learner's taps: the demonstration moves the count in the bigger number's frame";
   if (position !== MAKE_TEN_NUMBER.filled) {
-    return `the two numbers and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame (the card's fifth lesson number), from ${start} up to ${MAKE_TEN_PLACES}, one counter at a time`;
+    return `the two numbers and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame, from ${start} up to ${MAKE_TEN_PLACES}, one counter at a time`;
   }
   const from = state[MAKE_TEN_NUMBER.filled];
   if (!Number.isInteger(to) || to < start || to > MAKE_TEN_PLACES) {
@@ -18619,7 +18621,7 @@ function makeTenMoves(state, moves) {
   let current = [...state];
   for (const [index, move] of moves.entries()) {
     if (move.position >= MAKE_TEN_NUMBER.first && move.position <= MAKE_TEN_NUMBER.practiceSecond && move.to !== current[move.position]) {
-      ignored.push({ index, position: move.position, reason: "the pair and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame (the card's fifth lesson number)" });
+      ignored.push({ index, position: move.position, reason: "the pair and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame" });
       continue;
     }
     const result = makeTenMove(current, move.position, move.to);
@@ -18653,9 +18655,10 @@ var span = (columns) => `${placeValueColumnName(columns[0]).toLowerCase()} to ${
 function placeValueTradeStartFault2(values, operation) {
   if (!PLACE_VALUE_TRADE_OPERATIONS2.includes(operation)) return "operation is add or subtract";
   if (values.length !== 5) {
-    return "the card takes five lesson numbers, in order: the first number, the second number, the practice pair's first and second number (another pair of the same columns, for the learner), and columns finished (0 at the start)";
+    return "the card takes five lesson numbers, in order: the first number, the second number, the practice pair's first and second number (another pair of the same columns, for the learner), and columns finished (0 at the start); or, with no practice, three: the first number, the second number and columns finished";
   }
-  const thousandths = values.slice(0, 4).map(placeValueTradeThousandths);
+  const practiced = values[2] !== void 0 || values[3] !== void 0;
+  const thousandths = values.slice(0, practiced ? 4 : 2).map((value2) => value2 === void 0 ? void 0 : placeValueTradeThousandths(value2));
   for (const [index, value2] of thousandths.entries()) {
     if (value2 === void 0) return `the ${ROLES[index]} is a number from 0 to 999,999.99 with at most two decimal places (hundredths): the card's last column is the hundredths`;
   }
@@ -18663,6 +18666,7 @@ function placeValueTradeStartFault2(values, operation) {
   const op = operation;
   const fault = placeValueTradeFault(op, a, b);
   if (fault) return `the question's pair: ${placeValueTradeFaultText(fault, op, a, b)}`;
+  if (!practiced) return void 0;
   const practiceFault = placeValueTradeFault(op, pa, pb);
   if (practiceFault) return `the practice pair: ${placeValueTradeFaultText(practiceFault, op, pa, pb)}`;
   if (pa === a && pb === b) {
@@ -18706,7 +18710,7 @@ function placeValueTradeMove(state, position, to) {
   const columns = stateColumns(state);
   const n = columns?.length ?? 0;
   if (position !== TRADE_NUMBER.finished) {
-    return `the two numbers and the practice pair stay as written: the demonstration moves only columns finished (the card's fifth lesson number), from 0 up to ${n}, and the card plays each column`;
+    return `the two numbers and the practice pair stay as written: the demonstration moves only columns finished, from 0 up to ${n}, and the card plays each column`;
   }
   const from = state[TRADE_NUMBER.finished];
   const next = columns ? placeValueTradeNext(columns, from) : "";
@@ -18724,7 +18728,7 @@ function placeValueTradeMoves2(state, moves) {
   let current = [...state];
   for (const [index, move] of moves.entries()) {
     if (move.position >= TRADE_NUMBER.first && move.position < TRADE_NUMBER.finished && move.to !== current[move.position]) {
-      ignored.push({ index, position: move.position, reason: "the two numbers and the practice pair stay as written: the demonstration moves only columns finished (the card's fifth lesson number)" });
+      ignored.push({ index, position: move.position, reason: "the two numbers and the practice pair stay as written: the demonstration moves only columns finished" });
       continue;
     }
     const result = placeValueTradeMove(current, move.position, move.to);
@@ -18829,9 +18833,10 @@ function compareNumberOf(value2, written) {
 var compareNumeral = (n) => `${Math.floor(n.value / 1e3)}${n.dec ? `.${String(n.value % 1e3).padStart(3, "0").slice(0, n.dec)}` : ""}`;
 function compareStartProblem(values, written = []) {
   if (values.length !== 5) {
-    return { fault: "the card takes five lesson numbers, in order: the two numbers to compare (as the question writes them: 0.70 keeps its zero), the practice pair (another pair, for the learner) and compared (the program's: the card opens at 0)" };
+    return { fault: "the card takes five lesson numbers, in order: the two numbers to compare (as the question writes them: 0.70 keeps its zero), the practice pair (another pair, for the learner) and compared (the program's: the card opens at 0); or, with no practice, three: the two numbers and compared" };
   }
-  const numbers = values.slice(0, 4).map((value2, i) => compareNumberOf(value2, written[i]));
+  const practiced = values[2] !== void 0 || values[3] !== void 0;
+  const numbers = values.slice(0, practiced ? 4 : 2).map((value2, i) => value2 === void 0 ? void 0 : compareNumberOf(value2, written[i]));
   if (numbers.some((n) => n === void 0)) return { fault: "the two numbers and the practice pair are numbers from 0 to 9,999,999 with at most three decimal places (thousandths)" };
   const [a, b, pa, pb] = numbers;
   const fault = placeValueCompareFault(a, b);
@@ -18839,6 +18844,7 @@ function compareStartProblem(values, written = []) {
     return { fault: fault === "same_numeral" ? `the two numbers are the same numeral, ${compareNumeral(a)}: there is nothing to compare (0.7 and 0.70 are a pair: 0.70 is mantissa 70, scale 2)` : `the question's pair: ${placeValueCompareFaultText(fault, a, b)}` };
   }
   const pair = placeValueComparePairOf(a, b);
+  if (!practiced) return { pair, numbers: [a, b, void 0, void 0] };
   const practiceFault = placeValueComparePracticeFault(pair, pa, pb);
   if (practiceFault) {
     return { fault: practiceFault === "same_pair" ? "the practice pair is the learner's own: another pair than the question's (the same two numbers in the other order are the same pair), so the learner does not copy the demonstration" : `the practice pair: ${placeValueCompareFaultText(practiceFault, pa, pb)}` };
@@ -18882,7 +18888,7 @@ function compareMoves(state, moves) {
   let current = [...state];
   for (const [index, move] of moves.entries()) {
     if (move.position >= 0 && move.position < COMPARE_NUMBER.compared && move.to !== current[move.position]) {
-      ignored.push({ index, position: move.position, reason: "the two numbers and the practice pair stay as written: the demonstration moves only compared (the card's fifth lesson number)" });
+      ignored.push({ index, position: move.position, reason: "the two numbers and the practice pair stay as written: the demonstration moves only compared" });
       continue;
     }
     if (move.position < COMPARE_NUMBER.compared) {
@@ -19143,8 +19149,13 @@ var MATH_RECIPES = {
     // card's most columns, OLL's own limit), and a create naming only those four is bound to it. A model's own
     // fifth is kept, and bound the same way when the outline holds only the card's five numbers.
     program_number_inputs: [{ initial: 0, min: 0, max: PLACE_VALUE_TRADE_MAX_COLUMNS, label: "\u505A\u5B8C\u4E86\u51E0\u5217" }],
-    // The card starts on no fewer: an outline that declares fewer loses it at once (a section cannot add one).
-    min_lesson_numbers: 5,
+    // The practice pair is optional (owner, 2026-11-28: after-class practice is not required): a card on the pair and
+    // columns finished alone has none (`recipeNumberPlaces`), and an outline that declares only the pair gets columns
+    // finished after it, as the third number.
+    practice_optional: true,
+    // The card starts on no fewer (the pair and columns finished): an outline that declares fewer loses it at once (a
+    // section cannot add one).
+    min_lesson_numbers: 3,
     parameter_names: ["operation", "example_first_number", "example_second_number"],
     model_parameter_names: ["operation", "example_first_number", "example_second_number"],
     required_model_schema_parameters: ["operation"],
@@ -19157,7 +19168,7 @@ var MATH_RECIPES = {
     // fixed text says how it is used.
     student_controls: [],
     required_features: ["column_add_subtract_trades"],
-    model_guidance: "\u6570\u4F4D\u8868\u52A0\u51CF\uFF08\u7AD6\u5F0F\uFF0C\u8FDB\u4F4D\u3001\u9000\u4F4D\u5C31\u662F\u4EA4\u6362\uFF09\uFF1A\u591A\u4F4D\u6570\u52A0\u51CF\uFF08\u5230\u5341\u4E07\u4F4D\uFF09\u548C\u5C0F\u6570\u52A0\u51CF\uFF08\u5230\u767E\u5206\u4F4D\uFF09\uFF0C\u81F3\u5C11\u6709\u4E00\u4F4D\u8981\u8FDB\u4F4D\u6216\u9000\u4F4D\uFF0C\u6700\u591A\u516D\u5217\uFF08\u4ECE\u4E24\u4E2A\u6570\u6700\u4F4E\u7684\u4E00\u4F4D\u5230\u4E24\u4E2A\u6570\u548C\u5F97\u6570\u6700\u9AD8\u7684\u4E00\u4F4D\uFF09\u3002\u4E0D\u7528\u4E8E\u6446\u6570\u3001\u62C6\u6570\u3001\u6BD4\u8F83\u3001\u51D1\u6574\u3001\u4E58\u6CD5\uFF0C\u4E5F\u4E0D\u7528\u4E8E\u4F4E\u5E74\u7EA7\u7684\u51D1\u5341\uFF08\u7528\u65B9\u5757\uFF09\u3002operation \u5199 add \u6216 subtract\u3002outline \u7684 numbers \u4F9D\u6B21\u5199\u8FD9\u4E94\u4E2A\u6570\uFF08\u4E0D\u52A8\u7684\u4E5F\u8981\u5199\uFF09\uFF1A\u7B2C\u4E00\u4E2A\u6570\u3001\u7B2C\u4E8C\u4E2A\u6570\uFF08\u51CF\u6CD5\u7B2C\u4E00\u4E2A\u6570\u4E0D\u5C0F\u4E8E\u7B2C\u4E8C\u4E2A\u6570\uFF09\u3001\u7EC3\u4E60\u7684\u7B2C\u4E00\u4E2A\u6570\u3001\u7EC3\u4E60\u7684\u7B2C\u4E8C\u4E2A\u6570\u3001\u505A\u5B8C\u4E86\u51E0\u5217\u3002\u6570\u503C\u5199\u5B9E\u9645\u5927\u5C0F\uFF082.75\uFF09\uFF0C\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\u3002\u7EC3\u4E60\u7684\u4E00\u5BF9\u662F\u53E6\u4E00\u5BF9\uFF08\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u514D\u5F97\u5B69\u5B50\u7167\u6284\u6F14\u793A\uFF09\uFF0C\u4E5F\u8981\u8FDB\u4F4D\u6216\u9000\u4F4D\uFF0C\u5217\u548C\u9898\u76EE\u7684\u4E00\u6837\uFF08\u540C\u6837\u591A\u7684\u6574\u6570\u4F4D\u548C\u5C0F\u6570\u4F4D\uFF0C\u9898\u76EE\u7684\u5F97\u6570\u591A\u51FA\u4E00\u4F4D\u65F6\u7EC3\u4E60\u7684\u4E5F\u591A\u51FA\u4E00\u4F4D\uFF09\u3002\u505A\u5B8C\u4E86\u51E0\u5217\u4ECE\u6700\u53F3\u8FB9\u4E00\u5217\u6570\u8D77\uFF0C\u5199 0\uFF1A\u8868\u4E00\u5F00\u59CB\u4E00\u5217\u4E5F\u6CA1\u6709\u505A\u3002\u6F14\u793A\u65F6\u628A\u5B83\u52A8\u753B\u5230 1\u30012\u2026\u2026\uFF1A\u6BCF\u5230\u4E00\u4E2A\u503C\uFF0C\u7A0B\u5E8F\u6309\u89C4\u5219\u505A\u5B8C\u53F3\u8FB9\u53C8\u4E00\u5217\uFF08\u5408\u8D77\u6765\u3001\u6EE1\u5341\u6362\u4E00\u3001\u4E0D\u591F\u62C6\u4E00\uFF09\uFF0C\u53EA\u5F80\u524D\u8D70\uFF0C\u540C\u4E00\u4E2A\u503C\u518D\u5199\u8868\u4E0D\u53D8\uFF1B\u6F14\u793A\u505A\u5B8C\u6BCF\u4E00\u5217\uFF0C\u4E00\u76F4\u5230\u5F97\u6570\uFF08\u6700\u540E\u4E00\u4E2A\u503C\u662F\u5217\u6570\uFF09\u3002\u4E24\u4E2A\u6570\u548C\u7EC3\u4E60\u7684\u6570\u4E0D\u52A8\u753B\u3002\u8981\u5728\u540E\u9762\u7684\u8282\u518D\u8BB2\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF0Coutline \u5728\u90A3\u4E00\u8282\u518D\u89C4\u5212\u4E00\u5F20\u6570\u4F4D\u8868\u52A0\u51CF\u5361\u7247\uFF08\u4E00\u8BFE\u6700\u591A\u4E24\u5F20\uFF09\uFF1B\u90A3\u4E00\u8282\u5728\u8FD9\u5F20\u5361\u7247\u7684 parameters \u91CC\u5199\u4F8B\u5B50\u7684\u4E24\u4E2A\u6570 example_first_number\u3001example_second_number\uFF08\u53E6\u4E00\u5BF9\uFF0C\u5217\u548C\u9898\u76EE\u7684\u4E00\u6837\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u4E5F\u4E0D\u662F\u7EC3\u4E60\u7684\uFF09\uFF0C\u8FD0\u7B97\u548C\u7B2C\u4E00\u5F20\u4E00\u6837\uFF0C\u7A0B\u5E8F\u7ED9\u5B83\u6F14\u793A\u7528\u7684\u6570\uFF1B\u7B2C\u4E8C\u5F20\u5361\u7247\u53EA\u6F14\u793A\uFF0C\u53E6\u4E00\u4E2A\u4F8B\u5B50\u753B\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u4E0A\uFF0C\u4E0D\u7528\u7EC3\u4E60\u7684\u6570\uFF0C\u7EC3\u4E60\u4ECD\u5728\u7B2C\u4E00\u5F20\u4E0A\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u5BF9\u505A\u5B8C\u4E86\u51E0\u5217\u5199\u4E00\u4E2A\u6570\u503C\u76EE\u6807\u9898\uFF0C\u76EE\u6807\u7531\u7A0B\u5E8F\u5B9A\uFF0C\u8FD9\u4E2A\u6570\u548C\u5B83\u7684\u503C\u4E0D\u5728\u8BDD\u91CC\u8BF4\uFF1B\u9898\u76EE\u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u8868\u4E0A\u7B97\u4E00\u7B97 4658 + 1573\u201D\uFF09\uFF0C\u5B69\u5B50\u5728\u8868\u4E0A\u505A\u5B8C\u7EC3\u4E60\u7684\u4E00\u5BF9\uFF0C\u7A0B\u5E8F\u518D\u81EA\u5DF1\u95EE\u5F97\u6570\uFF0C\u4E0D\u53E6\u51FA\u95EE\u8FD9\u4E00\u5BF9\u5F97\u6570\u7684\u586B\u6570\u9898\uFF1B\u9898\u76EE\u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u5F97\u6570\u3002\u8868\u4E0A\u7684\u6570\u3001\u5706\u7247\u548C\u64CD\u4F5C\u8BF4\u660E\u90FD\u7531\u5361\u7247\u81EA\u5DF1\u5199\uFF1B\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u4E2A\u4F4D\u3001\u5341\u5206\u4F4D\u3001hundreds\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
+    model_guidance: "\u6570\u4F4D\u8868\u52A0\u51CF\uFF08\u7AD6\u5F0F\uFF0C\u8FDB\u4F4D\u3001\u9000\u4F4D\u5C31\u662F\u4EA4\u6362\uFF09\uFF1A\u591A\u4F4D\u6570\u52A0\u51CF\uFF08\u5230\u5341\u4E07\u4F4D\uFF09\u548C\u5C0F\u6570\u52A0\u51CF\uFF08\u5230\u767E\u5206\u4F4D\uFF09\uFF0C\u81F3\u5C11\u6709\u4E00\u4F4D\u8981\u8FDB\u4F4D\u6216\u9000\u4F4D\uFF0C\u6700\u591A\u516D\u5217\uFF08\u4ECE\u4E24\u4E2A\u6570\u6700\u4F4E\u7684\u4E00\u4F4D\u5230\u4E24\u4E2A\u6570\u548C\u5F97\u6570\u6700\u9AD8\u7684\u4E00\u4F4D\uFF09\u3002\u4E0D\u7528\u4E8E\u6446\u6570\u3001\u62C6\u6570\u3001\u6BD4\u8F83\u3001\u51D1\u6574\u3001\u4E58\u6CD5\uFF0C\u4E5F\u4E0D\u7528\u4E8E\u4F4E\u5E74\u7EA7\u7684\u51D1\u5341\uFF08\u7528\u65B9\u5757\uFF09\u3002operation \u5199 add \u6216 subtract\u3002outline \u7684 numbers \u4F9D\u6B21\u5199\uFF1A\u7B2C\u4E00\u4E2A\u6570\u3001\u7B2C\u4E8C\u4E2A\u6570\uFF08\u51CF\u6CD5\u7B2C\u4E00\u4E2A\u6570\u4E0D\u5C0F\u4E8E\u7B2C\u4E8C\u4E2A\u6570\uFF09\uFF1B\u8981\u7559\u8BFE\u540E\u7EC3\u4E60\u65F6\u518D\u5199\u7EC3\u4E60\u7684\u7B2C\u4E00\u4E2A\u6570\u3001\u7EC3\u4E60\u7684\u7B2C\u4E8C\u4E2A\u6570\uFF0C\u4E0D\u7559\u5C31\u4E0D\u5199\uFF1B\u6700\u540E\u5199\u505A\u5B8C\u4E86\u51E0\u5217\uFF08\u4E0D\u5199\u65F6\u7A0B\u5E8F\u8865\u5728\u6700\u540E\uFF09\u3002\u6570\u503C\u5199\u5B9E\u9645\u5927\u5C0F\uFF082.75\uFF09\uFF0C\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\u3002\u6709\u7EC3\u4E60\u65F6\uFF0C\u7EC3\u4E60\u7684\u4E00\u5BF9\u662F\u53E6\u4E00\u5BF9\uFF08\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u514D\u5F97\u5B69\u5B50\u7167\u6284\u6F14\u793A\uFF09\uFF0C\u4E5F\u8981\u8FDB\u4F4D\u6216\u9000\u4F4D\uFF0C\u5217\u548C\u9898\u76EE\u7684\u4E00\u6837\uFF08\u540C\u6837\u591A\u7684\u6574\u6570\u4F4D\u548C\u5C0F\u6570\u4F4D\uFF0C\u9898\u76EE\u7684\u5F97\u6570\u591A\u51FA\u4E00\u4F4D\u65F6\u7EC3\u4E60\u7684\u4E5F\u591A\u51FA\u4E00\u4F4D\uFF09\u3002\u505A\u5B8C\u4E86\u51E0\u5217\u4ECE\u6700\u53F3\u8FB9\u4E00\u5217\u6570\u8D77\uFF0C\u5199 0\uFF1A\u8868\u4E00\u5F00\u59CB\u4E00\u5217\u4E5F\u6CA1\u6709\u505A\u3002\u6F14\u793A\u65F6\u628A\u5B83\u52A8\u753B\u5230 1\u30012\u2026\u2026\uFF1A\u6BCF\u5230\u4E00\u4E2A\u503C\uFF0C\u7A0B\u5E8F\u6309\u89C4\u5219\u505A\u5B8C\u53F3\u8FB9\u53C8\u4E00\u5217\uFF08\u5408\u8D77\u6765\u3001\u6EE1\u5341\u6362\u4E00\u3001\u4E0D\u591F\u62C6\u4E00\uFF09\uFF0C\u53EA\u5F80\u524D\u8D70\uFF0C\u540C\u4E00\u4E2A\u503C\u518D\u5199\u8868\u4E0D\u53D8\uFF1B\u6F14\u793A\u505A\u5B8C\u6BCF\u4E00\u5217\uFF0C\u4E00\u76F4\u5230\u5F97\u6570\uFF08\u6700\u540E\u4E00\u4E2A\u503C\u662F\u5217\u6570\uFF09\u3002\u522B\u7684\u6570\u4E0D\u52A8\u753B\u3002\u8981\u5728\u540E\u9762\u7684\u8282\u518D\u8BB2\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF0Coutline \u5728\u90A3\u4E00\u8282\u518D\u89C4\u5212\u4E00\u5F20\u6570\u4F4D\u8868\u52A0\u51CF\u5361\u7247\uFF08\u4E00\u8BFE\u6700\u591A\u4E24\u5F20\uFF09\uFF1B\u90A3\u4E00\u8282\u5728\u8FD9\u5F20\u5361\u7247\u7684 parameters \u91CC\u5199\u4F8B\u5B50\u7684\u4E24\u4E2A\u6570 example_first_number\u3001example_second_number\uFF08\u53E6\u4E00\u5BF9\uFF0C\u5217\u548C\u9898\u76EE\u7684\u4E00\u6837\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u4E5F\u4E0D\u662F\u7EC3\u4E60\u7684\uFF09\uFF0C\u8FD0\u7B97\u548C\u7B2C\u4E00\u5F20\u4E00\u6837\uFF0C\u7A0B\u5E8F\u7ED9\u5B83\u6F14\u793A\u7528\u7684\u6570\uFF1B\u7B2C\u4E8C\u5F20\u5361\u7247\u53EA\u6F14\u793A\uFF0C\u53E6\u4E00\u4E2A\u4F8B\u5B50\u753B\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u4E0A\uFF0C\u4E0D\u7528\u7EC3\u4E60\u7684\u6570\uFF0C\u7EC3\u4E60\uFF08\u6709\u7684\u8BDD\uFF09\u4ECD\u5728\u7B2C\u4E00\u5F20\u4E0A\u3002\u7EC3\u4E60\u4E0D\u662F\u4E00\u5B9A\u8981\u6709\uFF1B\u7559\u4E86\u7EC3\u4E60\u65F6\uFF0C\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u6709\u7EC3\u4E60\u65F6\uFF1A\u5BF9\u505A\u5B8C\u4E86\u51E0\u5217\u5199\u4E00\u4E2A\u6570\u503C\u76EE\u6807\u9898\uFF0C\u76EE\u6807\u7531\u7A0B\u5E8F\u5B9A\uFF0C\u8FD9\u4E2A\u6570\u548C\u5B83\u7684\u503C\u4E0D\u5728\u8BDD\u91CC\u8BF4\uFF1B\u9898\u76EE\u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u8868\u4E0A\u7B97\u4E00\u7B97 4658 + 1573\u201D\uFF09\uFF0C\u5B69\u5B50\u5728\u8868\u4E0A\u505A\u5B8C\u7EC3\u4E60\u7684\u4E00\u5BF9\uFF0C\u7A0B\u5E8F\u518D\u81EA\u5DF1\u95EE\u5F97\u6570\uFF0C\u4E0D\u53E6\u51FA\u95EE\u8FD9\u4E00\u5BF9\u5F97\u6570\u7684\u586B\u6570\u9898\uFF1B\u9898\u76EE\u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u5F97\u6570\u3002\u8868\u4E0A\u7684\u6570\u3001\u5706\u7247\u548C\u64CD\u4F5C\u8BF4\u660E\u90FD\u7531\u5361\u7247\u81EA\u5DF1\u5199\uFF1B\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u4E2A\u4F4D\u3001\u5341\u5206\u4F4D\u3001hundreds\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
   },
   // OLL decision 0027 (a trial): making ten to add on two ten frames (8 + 6 = 8 + 2 + 4 = 10 + 4). The model writes
   // the question's pair and a practice pair; the program supplies the count in the bigger number's frame (it starts
@@ -19186,8 +19197,13 @@ var MATH_RECIPES = {
       { initial: ([a, b]) => makeTenFreshCount(a ?? 0, b ?? 0), min: 0, max: MAKE_TEN_PLACES, label: "\u5927\u6570\u90A3\u4E00\u6846\u91CC\u6709\u51E0\u4E2A" },
       { initial: 0, min: 0, max: MAKE_TEN_MAX_MOVED, label: "\u79FB\u8FC7\u53BB\u51E0\u4E2A" }
     ],
-    // The card starts on no fewer: an outline that declares fewer loses it at once (a section cannot add one).
-    min_lesson_numbers: 6,
+    // The practice pair is optional (owner, 2026-11-28: after-class practice is not required): a card on the pair and
+    // the count in the bigger frame alone has none (`recipeNumberPlaces`), nor the count moved, which only the
+    // practice changes; an outline that declares only the pair gets the count in the bigger frame after it, as the third.
+    practice_optional: true,
+    // The card starts on no fewer (the pair and the count in the bigger frame): an outline that declares fewer loses
+    // it at once (a section cannot add one).
+    min_lesson_numbers: 3,
     parameter_names: ["example_first_addend", "example_second_addend"],
     model_parameter_names: ["example_first_addend", "example_second_addend"],
     required_model_schema_parameters: [],
@@ -19199,7 +19215,7 @@ var MATH_RECIPES = {
     // fixed text says how it is used.
     student_controls: [],
     required_features: ["make_ten_to_add"],
-    model_guidance: "\u51D1\u5341\uFF08\u4E24\u4E2A\u5341\u683C\u6846\uFF09\uFF1A\u4E24\u4E2A\u4E00\u4F4D\u6570\u76F8\u52A0\u3001\u548C\u5927\u4E8E10\uFF08\u59828+6\uFF09\uFF0C\u5C0F\u6570\u5206\u51FA\u4E00\u90E8\u5206\u628A\u5927\u6570\u8865\u6210\u5341\u3002\u4E5F\u7528\u4E8E\u95EE\u201C\u5E94\u8BE5\u62C6\u54EA\u4E2A\u6570\u201D\u201C\u600E\u6837\u62C6\u7B97\u5F97\u5FEB\u201D\uFF1A\u5361\u7247\u753B\u5FEB\u7684\u62C6\u6CD5\uFF08\u62C6\u5C0F\u6570\u8865\u5927\u6570\uFF0C\u59824+9\u62C64\u88659\uFF09\uFF0C\u6162\u7684\u62C6\u6CD5\u53EA\u7528\u8BDD\u8BF4\uFF0C\u4E0D\u753B\u3002\u4E0D\u7528\u4E8E\u548C\u6B63\u597D\u662F10\u3001\u63A5\u7740\u6570\u3001\u7834\u5341\u51CF\u3001\u4E24\u4F4D\u6570\u52A0\u4E00\u4F4D\u6570\u3001\u4E09\u4E2A\u6570\u76F8\u52A0\u3002\u8FD9\u9053\u52A0\u6CD5\u7684\u753B\u9762\u662F\u8FD9\u5F20\u5361\u7247\uFF1B\u540E\u9762\u7684\u8282\u53EF\u4EE5\u518D\u7528\u6570\u8F74\u628A\u540C\u4E00\u9053\u52A0\u6CD5\u8D70\u4E00\u904D\uFF0C\u6570\u8F74\u4E0D\u4EE3\u66FF\u8FD9\u5F20\u5361\u7247\u3002outline \u7684 numbers \u4F9D\u6B21\u5199\u56DB\u4E2A\u6570\uFF1A\u9898\u76EE\u7684\u4E24\u4E2A\u6570\u3001\u7EC3\u4E60\u7684\u4E24\u4E2A\u6570\uFF08\u53E6\u4E00\u5BF9\uFF0C\u4E5F\u662F\u4E00\u4F4D\u6570\u3001\u548C\u5927\u4E8E10\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u6362\u987A\u5E8F\u4E5F\u4E0D\u7B97\uFF09\u3002\u7A0B\u5E8F\u518D\u8865\u4E24\u4E2A\u6570\uFF1A\u5927\u6570\u90A3\u4E00\u6846\u91CC\u6709\u51E0\u4E2A\uFF08\u5F00\u59CB\u5C31\u662F\u5927\u6570\uFF09\u3001\u79FB\u8FC7\u53BB\u51E0\u4E2A\uFF080\uFF09\u3002\u6F14\u793A\u65F6\u628A\u7B2C\u4E94\u4E2A\u6570\u52A8\u753B\u523010\uFF0C\u4E00\u76F4\u5230\u5927\u6570\u90A3\u4E00\u6846\u6EE1\u5341\uFF0C\u7A0B\u5E8F\u4E00\u4E2A\u4E00\u4E2A\u5730\u79FB\u5706\u7247\uFF1B\u522B\u7684\u6570\u4E0D\u52A8\u753B\u3002\u8981\u5728\u540E\u9762\u7684\u8282\u518D\u8BB2\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF0Coutline \u5728\u90A3\u4E00\u8282\u518D\u89C4\u5212\u4E00\u5F20\u51D1\u5341\u5361\u7247\uFF08\u4E00\u8BFE\u6700\u591A\u4E24\u5F20\uFF09\uFF1B\u90A3\u4E00\u8282\u5728\u8FD9\u5F20\u5361\u7247\u7684 parameters \u91CC\u5199\u4F8B\u5B50\u7684\u4E24\u4E2A\u6570 example_first_addend\u3001example_second_addend\uFF08\u53E6\u4E00\u5BF9\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u4E5F\u4E0D\u662F\u7EC3\u4E60\u7684\uFF09\uFF0C\u7A0B\u5E8F\u7ED9\u5B83\u6F14\u793A\u7528\u7684\u6570\uFF0C\u6F14\u793A\u65F6\u628A\u90A3\u4E2A\u6570\u52A8\u753B\u523010\uFF1B\u7B2C\u4E8C\u5F20\u5361\u7247\u53EA\u6F14\u793A\uFF0C\u53E6\u4E00\u4E2A\u4F8B\u5B50\u753B\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u4E0A\uFF0C\u4E0D\u7528\u7EC3\u4E60\u7684\u6570\uFF0C\u7EC3\u4E60\u4ECD\u5728\u7B2C\u4E00\u5F20\u4E0A\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u5BF9\u7B2C\u4E94\u4E2A\u6570\u5199\u4E00\u4E2A\u6570\u503C\u76EE\u6807\u9898\uFF0C\u76EE\u6807\u7531\u7A0B\u5E8F\u5B9A\uFF0C\u8FD9\u4E2A\u6570\u548C\u5B83\u7684\u503C\u4E0D\u5728\u8BDD\u91CC\u8BF4\uFF1B\u9898\u76EE\u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u7528\u5361\u7247\u51D1\u5341\u7B97 7 + 5\u201D\uFF09\uFF0C\u5B69\u5B50\u81EA\u5DF1\u8865\u6EE1\u5341\uFF0C\u7A0B\u5E8F\u518D\u51FA\u4E00\u884C\u7A7A\uFF088+6=8+__+__=10+__=__\uFF09\uFF1B\u9898\u76EE\u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u548C\u3002\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
+    model_guidance: "\u51D1\u5341\uFF08\u4E24\u4E2A\u5341\u683C\u6846\uFF09\uFF1A\u4E24\u4E2A\u4E00\u4F4D\u6570\u76F8\u52A0\u3001\u548C\u5927\u4E8E10\uFF08\u59828+6\uFF09\uFF0C\u5C0F\u6570\u5206\u51FA\u4E00\u90E8\u5206\u628A\u5927\u6570\u8865\u6210\u5341\u3002\u4E5F\u7528\u4E8E\u95EE\u201C\u5E94\u8BE5\u62C6\u54EA\u4E2A\u6570\u201D\u201C\u600E\u6837\u62C6\u7B97\u5F97\u5FEB\u201D\uFF1A\u5361\u7247\u753B\u5FEB\u7684\u62C6\u6CD5\uFF08\u62C6\u5C0F\u6570\u8865\u5927\u6570\uFF0C\u59824+9\u62C64\u88659\uFF09\uFF0C\u6162\u7684\u62C6\u6CD5\u53EA\u7528\u8BDD\u8BF4\uFF0C\u4E0D\u753B\u3002\u4E0D\u7528\u4E8E\u548C\u6B63\u597D\u662F10\u3001\u63A5\u7740\u6570\u3001\u7834\u5341\u51CF\u3001\u4E24\u4F4D\u6570\u52A0\u4E00\u4F4D\u6570\u3001\u4E09\u4E2A\u6570\u76F8\u52A0\u3002\u8FD9\u9053\u52A0\u6CD5\u7684\u753B\u9762\u662F\u8FD9\u5F20\u5361\u7247\uFF1B\u540E\u9762\u7684\u8282\u53EF\u4EE5\u518D\u7528\u6570\u8F74\u628A\u540C\u4E00\u9053\u52A0\u6CD5\u8D70\u4E00\u904D\uFF0C\u6570\u8F74\u4E0D\u4EE3\u66FF\u8FD9\u5F20\u5361\u7247\u3002outline \u7684 numbers \u4F9D\u6B21\u5199\uFF1A\u9898\u76EE\u7684\u4E24\u4E2A\u6570\uFF1B\u8981\u7559\u8BFE\u540E\u7EC3\u4E60\u65F6\u518D\u5199\u7EC3\u4E60\u7684\u4E24\u4E2A\u6570\uFF08\u53E6\u4E00\u5BF9\uFF0C\u4E5F\u662F\u4E00\u4F4D\u6570\u3001\u548C\u5927\u4E8E10\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u6362\u987A\u5E8F\u4E5F\u4E0D\u7B97\uFF09\uFF0C\u4E0D\u7559\u5C31\u4E0D\u5199\u3002\u7A0B\u5E8F\u5728\u8FD9\u4E9B\u6570\u540E\u9762\u8865\u4E0A\u5927\u6570\u90A3\u4E00\u6846\u91CC\u6709\u51E0\u4E2A\uFF08\u5F00\u59CB\u5C31\u662F\u5927\u6570\uFF09\uFF0C\u6709\u7EC3\u4E60\u65F6\u518D\u8865\u79FB\u8FC7\u53BB\u51E0\u4E2A\uFF080\uFF09\u3002\u6F14\u793A\u65F6\u628A\u5927\u6570\u90A3\u4E00\u6846\u91CC\u6709\u51E0\u4E2A\u52A8\u753B\u523010\uFF0C\u4E00\u76F4\u5230\u5927\u6570\u90A3\u4E00\u6846\u6EE1\u5341\uFF0C\u7A0B\u5E8F\u4E00\u4E2A\u4E00\u4E2A\u5730\u79FB\u5706\u7247\uFF1B\u522B\u7684\u6570\u4E0D\u52A8\u753B\u3002\u8981\u5728\u540E\u9762\u7684\u8282\u518D\u8BB2\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF0Coutline \u5728\u90A3\u4E00\u8282\u518D\u89C4\u5212\u4E00\u5F20\u51D1\u5341\u5361\u7247\uFF08\u4E00\u8BFE\u6700\u591A\u4E24\u5F20\uFF09\uFF1B\u90A3\u4E00\u8282\u5728\u8FD9\u5F20\u5361\u7247\u7684 parameters \u91CC\u5199\u4F8B\u5B50\u7684\u4E24\u4E2A\u6570 example_first_addend\u3001example_second_addend\uFF08\u53E6\u4E00\u5BF9\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u4E5F\u4E0D\u662F\u7EC3\u4E60\u7684\uFF09\uFF0C\u7A0B\u5E8F\u7ED9\u5B83\u6F14\u793A\u7528\u7684\u6570\uFF0C\u6F14\u793A\u65F6\u628A\u90A3\u4E2A\u6570\u52A8\u753B\u523010\uFF1B\u7B2C\u4E8C\u5F20\u5361\u7247\u53EA\u6F14\u793A\uFF0C\u53E6\u4E00\u4E2A\u4F8B\u5B50\u753B\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u4E0A\uFF0C\u4E0D\u7528\u7EC3\u4E60\u7684\u6570\uFF0C\u7EC3\u4E60\uFF08\u6709\u7684\u8BDD\uFF09\u4ECD\u5728\u7B2C\u4E00\u5F20\u4E0A\u3002\u7EC3\u4E60\u4E0D\u662F\u4E00\u5B9A\u8981\u6709\uFF1B\u7559\u4E86\u7EC3\u4E60\u65F6\uFF0C\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u6709\u7EC3\u4E60\u65F6\uFF1A\u5BF9\u5927\u6570\u90A3\u4E00\u6846\u91CC\u6709\u51E0\u4E2A\u5199\u4E00\u4E2A\u6570\u503C\u76EE\u6807\u9898\uFF0C\u76EE\u6807\u7531\u7A0B\u5E8F\u5B9A\uFF0C\u8FD9\u4E2A\u6570\u548C\u5B83\u7684\u503C\u4E0D\u5728\u8BDD\u91CC\u8BF4\uFF1B\u9898\u76EE\u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u7528\u5361\u7247\u51D1\u5341\u7B97 7 + 5\u201D\uFF09\uFF0C\u5B69\u5B50\u81EA\u5DF1\u8865\u6EE1\u5341\uFF0C\u7A0B\u5E8F\u518D\u51FA\u4E00\u884C\u7A7A\uFF088+6=8+__+__=10+__=__\uFF09\uFF1B\u9898\u76EE\u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u548C\u3002\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
   },
   // OLL decision 0028 (a trial): the same amount counted in another unit on the place-value chart, a count (3 tenths =
   // ? thousandths) or a times pair (700 is ? times 70). The model writes the amount, the unit asked and a practice of
@@ -19263,8 +19279,13 @@ var MATH_RECIPES = {
     // supplies it: an outline that declares only the four numbers before it gets it, from 0 to the most any pair can
     // reach (seven columns, then the sign).
     program_number_inputs: [{ initial: 0, min: 0, max: COMPARE_MOST, label: "\u4ECE\u5DE6\u8FB9\u8D77\u6BD4\u4E86\u51E0\u4F4D" }],
-    // The card starts on no fewer: an outline that declares fewer loses it at once (a section cannot add one).
-    min_lesson_numbers: 5,
+    // The practice pair is optional (owner, 2026-11-28: after-class practice is not required): a card on the pair and
+    // compared alone has none (`recipeNumberPlaces`), and an outline that declares only the pair gets compared after
+    // it, as the third number.
+    practice_optional: true,
+    // The card starts on no fewer (the pair and compared): an outline that declares fewer loses it at once (a section
+    // cannot add one).
+    min_lesson_numbers: 3,
     parameter_names: [],
     model_parameter_names: [],
     required_model_schema_parameters: [],
@@ -19279,7 +19300,7 @@ var MATH_RECIPES = {
     required_features: ["compare_by_place"],
     // 0.7 and 0.70 are a pair (OLL 0029): the outline's numbers keep the decimals the model wrote them with.
     keeps_written_decimals: true,
-    model_guidance: "\u6309\u6570\u4F4D\u6BD4\u5927\u5C0F\uFF08\u6570\u4F4D\u8868\u4E0A\u4E24\u4E2A\u6570\u5404\u5360\u4E00\u884C\uFF0C\u6309\u6570\u4F4D\u5BF9\u9F50\uFF0C\u4ECE\u6700\u9AD8\u4F4D\u4E00\u4F4D\u4E00\u4F4D\u6BD4\uFF0C\u7B2C\u4E00\u4E2A\u4E0D\u4E00\u6837\u7684\u6570\u4F4D\u51B3\u5B9A\uFF0C\u540E\u9762\u7684\u6570\u4F4D\u4E0D\u5F71\u54CD\uFF09\uFF1A\u591A\u4F4D\u6570\u6BD4\u8F83\uFF08\u5230\u767E\u4E07\u4F4D\uFF09\u548C\u5C0F\u6570\u6BD4\u8F83\uFF08\u5230\u5343\u5206\u4F4D\uFF09\uFF0C\u95EE\u54EA\u4E2A\u5927\u3001\u4E3A\u4EC0\u4E48\u3001\u600E\u4E48\u6BD4\u3001\u76F8\u7B49\u5417\uFF080.7\u548C0.70\uFF09\u3002\u4E0D\u7528\u4E8E\u6570\u8F74\u4E0A\u7684\u4F4D\u7F6E\u3001\u51D1\u6574\u3001\u52A0\u51CF\u3001\u5C55\u5F00\u5F0F\u3001\u5206\u6570\u6BD4\u8F83\u3001\u4E8C\u5E74\u7EA7\u7528\u65B9\u5757\u6BD4\u3002outline \u7684 numbers \u4F9D\u6B21\u662F\u4E94\u4E2A\u89D2\u8272\uFF0C\u6BCF\u4E2A\u6570\u7684 label \u7528\u8BFE\u7684\u8BED\u8A00\u5199\u5B83\u7684\u89D2\u8272\uFF08\u5982 first number\u3001\u7B2C\u4E00\u4E2A\u6570\uFF09\uFF1Afirst\u3001second \u9898\u76EE\u7684\u4E24\u4E2A\u6570\uFF0C\u7167\u9898\u76EE\u5199\uFF0C\u5C0F\u6570\u672B\u5C3E\u5199\u51FA\u6765\u76840\u8981\u4FDD\u7559\uFF080.70 \u5199 mantissa 70\u3001scale 2\uFF1B0.7 \u5199 7\u30011\uFF0C\u4E0D\u8981\u88650\uFF09\uFF1Bpractice_first\u3001practice_second \u7EC3\u4E60\u7684\u4E24\u4E2A\u6570\uFF08\u53E6\u4E00\u5BF9\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u6362\u987A\u5E8F\u4E5F\u4E0D\u7B97\uFF0C\u4E5F\u4E0D\u662F\u540C\u6837\u7684\u503C\u6362\u4E2A\u5199\u6CD5\uFF09\uFF1Bcompared \u51990\uFF1A\u8868\u4E00\u5F00\u59CB\u4E00\u4F4D\u4E5F\u6CA1\u6BD4\u3002\u6F14\u793A\u65F6\u628A compared \u52A8\u753B\u5230 1\u30012\u2026\u2026\uFF1A\u6BCF\u5230\u4E00\u4E2A\u503C\uFF0C\u7A0B\u5E8F\u4ECE\u5DE6\u8FB9\u8D77\u5224\u65AD\u4E00\u4F4D\uFF08\u4E00\u6837\u7684\u6807=\uFF0C\u7B2C\u4E00\u4E2A\u4E0D\u4E00\u6837\u7684\u6807\u2260\uFF0C\u540E\u9762\u7684\u4F4D\u4E0D\u5F71\u54CD\uFF09\uFF0C\u6700\u540E\u518D\u9009\u597D\u7B26\u53F7\uFF1B\u6F14\u793A\u4E00\u76F4\u6BD4\u5230\u9009\u597D\u7B26\u53F7\uFF1A\u52A8\u753B\u7684\u6700\u540E\u4E00\u4E2A\u503C\u51998\uFF0C\u7A0B\u5E8F\u6BD4\u5B8C\u8BE5\u6BD4\u7684\u4F4D\u5C31\u9009\u597D\u7B26\u53F7\uFF08\u4E0D\u7528\u81EA\u5DF1\u6570\u6709\u51E0\u4F4D\uFF09\uFF1Bcompared \u548C\u5B83\u7684\u503C\u53EA\u7ED9\u7A0B\u5E8F\u7528\uFF0C\u8BDD\u91CC\u4E0D\u8BF4\u3002\u522B\u7684\u6570\u4E0D\u52A8\u753B\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u5BF9\u7B2C\u4E94\u4E2A\u6570\u5199\u4E00\u4E2A\u6570\u503C\u76EE\u6807\u9898\uFF0C\u76EE\u6807\u7531\u7A0B\u5E8F\u5B9A\uFF0C\u8FD9\u4E2A\u6570\u548C\u5B83\u7684\u503C\u4E0D\u5728\u8BDD\u91CC\u8BF4\uFF1B\u9898\u76EE\u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u6BD4\u4E00\u6BD4 0.8 \u548C 0.80\u201D\uFF09\uFF0C\u5B69\u5B50\u81EA\u5DF1\u4ECE\u5DE6\u8FB9\u8D77\u4E00\u4F4D\u4E00\u4F4D\u6BD4\uFF0C\u518D\u9009\u7B26\u53F7\uFF1B\u9898\u76EE\u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u7B54\u6848\uFF08\u4E0D\u5199\u54EA\u4E2A\u5927\uFF0C\u4E0D\u5199 >\u3001<\u3001=\uFF09\u3002\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u5341\u4F4D\u3001\u5341\u5206\u4F4D\u3001tens\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
+    model_guidance: "\u6309\u6570\u4F4D\u6BD4\u5927\u5C0F\uFF08\u6570\u4F4D\u8868\u4E0A\u4E24\u4E2A\u6570\u5404\u5360\u4E00\u884C\uFF0C\u6309\u6570\u4F4D\u5BF9\u9F50\uFF0C\u4ECE\u6700\u9AD8\u4F4D\u4E00\u4F4D\u4E00\u4F4D\u6BD4\uFF0C\u7B2C\u4E00\u4E2A\u4E0D\u4E00\u6837\u7684\u6570\u4F4D\u51B3\u5B9A\uFF0C\u540E\u9762\u7684\u6570\u4F4D\u4E0D\u5F71\u54CD\uFF09\uFF1A\u591A\u4F4D\u6570\u6BD4\u8F83\uFF08\u5230\u767E\u4E07\u4F4D\uFF09\u548C\u5C0F\u6570\u6BD4\u8F83\uFF08\u5230\u5343\u5206\u4F4D\uFF09\uFF0C\u95EE\u54EA\u4E2A\u5927\u3001\u4E3A\u4EC0\u4E48\u3001\u600E\u4E48\u6BD4\u3001\u76F8\u7B49\u5417\uFF080.7\u548C0.70\uFF09\u3002\u4E0D\u7528\u4E8E\u6570\u8F74\u4E0A\u7684\u4F4D\u7F6E\u3001\u51D1\u6574\u3001\u52A0\u51CF\u3001\u5C55\u5F00\u5F0F\u3001\u5206\u6570\u6BD4\u8F83\u3001\u4E8C\u5E74\u7EA7\u7528\u65B9\u5757\u6BD4\u3002outline \u7684 numbers \u4F9D\u6B21\u5199\u8FD9\u4E9B\u89D2\u8272\uFF0C\u6BCF\u4E2A\u6570\u7684 label \u7528\u8BFE\u7684\u8BED\u8A00\u5199\u5B83\u7684\u89D2\u8272\uFF08\u5982 first number\u3001\u7B2C\u4E00\u4E2A\u6570\uFF09\uFF1Afirst\u3001second \u9898\u76EE\u7684\u4E24\u4E2A\u6570\uFF0C\u7167\u9898\u76EE\u5199\uFF0C\u5C0F\u6570\u672B\u5C3E\u5199\u51FA\u6765\u76840\u8981\u4FDD\u7559\uFF080.70 \u5199 mantissa 70\u3001scale 2\uFF1B0.7 \u5199 7\u30011\uFF0C\u4E0D\u8981\u88650\uFF09\uFF1B\u8981\u7559\u8BFE\u540E\u7EC3\u4E60\u65F6\u518D\u5199 practice_first\u3001practice_second \u7EC3\u4E60\u7684\u4E24\u4E2A\u6570\uFF08\u53E6\u4E00\u5BF9\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u6362\u987A\u5E8F\u4E5F\u4E0D\u7B97\uFF0C\u4E5F\u4E0D\u662F\u540C\u6837\u7684\u503C\u6362\u4E2A\u5199\u6CD5\uFF09\uFF0C\u4E0D\u7559\u5C31\u4E0D\u5199\uFF1B\u6700\u540E compared \u51990\uFF08\u4E0D\u5199\u65F6\u7A0B\u5E8F\u8865\u5728\u6700\u540E\uFF09\uFF1A\u8868\u4E00\u5F00\u59CB\u4E00\u4F4D\u4E5F\u6CA1\u6BD4\u3002\u6F14\u793A\u65F6\u628A compared \u52A8\u753B\u5230 1\u30012\u2026\u2026\uFF1A\u6BCF\u5230\u4E00\u4E2A\u503C\uFF0C\u7A0B\u5E8F\u4ECE\u5DE6\u8FB9\u8D77\u5224\u65AD\u4E00\u4F4D\uFF08\u4E00\u6837\u7684\u6807=\uFF0C\u7B2C\u4E00\u4E2A\u4E0D\u4E00\u6837\u7684\u6807\u2260\uFF0C\u540E\u9762\u7684\u4F4D\u4E0D\u5F71\u54CD\uFF09\uFF0C\u6700\u540E\u518D\u9009\u597D\u7B26\u53F7\uFF1B\u6F14\u793A\u4E00\u76F4\u6BD4\u5230\u9009\u597D\u7B26\u53F7\uFF1A\u52A8\u753B\u7684\u6700\u540E\u4E00\u4E2A\u503C\u51998\uFF0C\u7A0B\u5E8F\u6BD4\u5B8C\u8BE5\u6BD4\u7684\u4F4D\u5C31\u9009\u597D\u7B26\u53F7\uFF08\u4E0D\u7528\u81EA\u5DF1\u6570\u6709\u51E0\u4F4D\uFF09\uFF1Bcompared \u548C\u5B83\u7684\u503C\u53EA\u7ED9\u7A0B\u5E8F\u7528\uFF0C\u8BDD\u91CC\u4E0D\u8BF4\u3002\u522B\u7684\u6570\u4E0D\u52A8\u753B\u3002\u7EC3\u4E60\u4E0D\u662F\u4E00\u5B9A\u8981\u6709\uFF1B\u7559\u4E86\u7EC3\u4E60\u65F6\uFF0C\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u6709\u7EC3\u4E60\u65F6\uFF1A\u5BF9 compared \u5199\u4E00\u4E2A\u6570\u503C\u76EE\u6807\u9898\uFF0C\u76EE\u6807\u7531\u7A0B\u5E8F\u5B9A\uFF0C\u8FD9\u4E2A\u6570\u548C\u5B83\u7684\u503C\u4E0D\u5728\u8BDD\u91CC\u8BF4\uFF1B\u9898\u76EE\u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u6BD4\u4E00\u6BD4 0.8 \u548C 0.80\u201D\uFF09\uFF0C\u5B69\u5B50\u81EA\u5DF1\u4ECE\u5DE6\u8FB9\u8D77\u4E00\u4F4D\u4E00\u4F4D\u6BD4\uFF0C\u518D\u9009\u7B26\u53F7\uFF1B\u9898\u76EE\u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u7B54\u6848\uFF08\u4E0D\u5199\u54EA\u4E2A\u5927\uFF0C\u4E0D\u5199 >\u3001<\u3001=\uFF09\u3002\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u5341\u4F4D\u3001\u5341\u5206\u4F4D\u3001tens\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
   },
   rectangle_unit_square_array: {
     parts: ["whole", "unit_square", "row", "column", "interior", "boundary", "primary_control", "secondary_control"],
@@ -19504,7 +19525,7 @@ var MATH_PLUGIN = {
   }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-physics/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-physics/src/index.js
 var PHYSICS_PLUGIN_MANIFEST = {
   id: "physics",
   version: "0.1.0",
@@ -19691,7 +19712,7 @@ var PHYSICS_PLUGIN = {
   prompt_rules: {}
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-shared/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/index.js
 var SHARED_PLUGIN_MANIFEST = {
   id: "shared",
   version: "0.1.0",
@@ -19765,7 +19786,7 @@ var SHARED_PLUGIN = {
   }
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-chemistry/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-chemistry/src/index.js
 var CHEMISTRY_PLUGIN_MANIFEST = {
   id: "chemistry",
   version: "0.1.0",
@@ -19788,7 +19809,7 @@ var CHEMISTRY_PLUGIN = {
   prompt_rules: {}
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-biology/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-biology/src/index.js
 var BIOLOGY_PLUGIN_MANIFEST = {
   id: "biology",
   version: "0.1.0",
@@ -19811,7 +19832,7 @@ var BIOLOGY_PLUGIN = {
   prompt_rules: {}
 };
 
-// ../pr3/node_modules/octos-lesson-language/dist/packages/plugin-earth-space/src/index.js
+// node_modules/octos-lesson-language/dist/packages/plugin-earth-space/src/index.js
 var EARTH_SPACE_PLUGIN_MANIFEST = {
   id: "earth_space",
   version: "0.1.0",
@@ -20092,7 +20113,7 @@ function fail2(code, path, message, capability2) {
 function sharedNumberFact(capability2, card, numbers, other, otherCapability, moved = `is the number the ${card}'s demonstration moves`) {
   const position = numbers.findIndex((number2) => other.includes(number2));
   const number = numbers[position];
-  const role = recipeNumberRole(capability2, position);
+  const role = recipeNumberRole(capability2, position, numbers.length);
   const what = role === "practice" ? `is the ${card}'s practice number, which the learner works after class` : role === "program" ? `is a count on the ${card} that only the learner's taps change` : role === "problem" ? `is the ${card}'s problem number, and another picture already shows it on a copy of its own` : moved;
   return `lesson number ${number} ${what}; the ${otherCapability} visual shows it too`;
 }
@@ -21617,8 +21638,10 @@ var MATH_HOOKS = {
       if (!definitions.length || definitions.some((definition) => !definition)) return /* @__PURE__ */ new Map();
       const operation = content.parameters?.operation;
       const values = definitions.map((definition) => definition.initial);
-      const columns = placeValueTradeStartFault2(values, operation) ? void 0 : placeValueTradeColumnsOf(operation, placeValueTradeThousandths(values[0]), placeValueTradeThousandths(values[1])).length;
-      definitions.forEach((definition, position) => {
+      const columns = placeValueTradeStartFault2(inRecipeNumberOrder("place_value_trade", values), operation) ? void 0 : placeValueTradeColumnsOf(operation, placeValueTradeThousandths(values[0]), placeValueTradeThousandths(values[1])).length;
+      const places = recipeNumberPlaces("place_value_trade", numbers.length);
+      definitions.forEach((definition, index) => {
+        const position = places[index];
         definition.min = position === TRADE_NUMBER.finished ? 0 : Math.min(0, definition.initial);
         definition.max = position === TRADE_NUMBER.finished ? columns ?? Math.max(0, definition.initial) : Math.max(0, definition.initial);
         delete definition.student_control;
@@ -21646,7 +21669,9 @@ var MATH_HOOKS = {
       const numbers = content.numbers ?? [];
       const definitions = numbers.map((number) => plan.numbers?.[number - 1]);
       if (!definitions.length || definitions.some((definition) => !definition)) return /* @__PURE__ */ new Map();
-      definitions.forEach((definition, position) => {
+      const places = recipeNumberPlaces("make_ten", numbers.length);
+      definitions.forEach((definition, index) => {
+        const position = places[index];
         definition.min = position >= MAKE_TEN_NUMBER.filled ? 0 : Math.min(0, definition.initial);
         definition.max = position === MAKE_TEN_NUMBER.filled ? 10 : position === MAKE_TEN_NUMBER.moved ? 4 : Math.max(0, definition.initial);
         delete definition.student_control;
@@ -21700,7 +21725,9 @@ var MATH_HOOKS = {
       const numbers = content.numbers ?? [];
       const definitions = numbers.map((number) => plan.numbers?.[number - 1]);
       if (!definitions.length || definitions.some((definition) => !definition)) return /* @__PURE__ */ new Map();
-      definitions.forEach((definition, position) => {
+      const places = recipeNumberPlaces("place_value_compare", numbers.length);
+      definitions.forEach((definition, index) => {
+        const position = places[index];
         definition.min = position === COMPARE_NUMBER.compared ? 0 : Math.min(0, definition.initial);
         definition.max = position === COMPARE_NUMBER.compared ? COMPARE_MOST : Math.max(0, definition.initial);
         delete definition.student_control;
@@ -21711,8 +21738,13 @@ var MATH_HOOKS = {
     // Compared moves forward from 0 to the sign; nothing else moves (an animation of another number is left out and
     // recorded; a value past the end is the end).
     number_moves: { state: compareState, moves: compareMoves },
-    // Numbers the card cannot start on go with the outline, before any section is written for them.
-    outline_fault: compareOutlineFault
+    // Numbers the card cannot start on go with the outline, before any section is written for them. The outline's
+    // numbers at their places: the pair, the practice pair when it has one, then compared (the program's, appended when
+    // the outline leaves it out).
+    outline_fault(values, definitions = []) {
+      const all2 = values.length === 2 || values.length === 4 ? [...values, 0] : [...values];
+      return compareOutlineFault(inRecipeNumberOrder("place_value_compare", all2), inRecipeNumberOrder("place_value_compare", all2.map((_value, index) => definitions[index])));
+    }
   },
   number_line: { fit_numbers: fitNumberLineNumbers },
   number_line_compare: { fit_numbers: fitComparedNumbers },
@@ -21958,7 +21990,8 @@ function secondCardState(capability2, content, sections, numbers) {
   if (!isSecondCardKind(capability2) || !isSecondCard(capability2, content, sections)) return void 0;
   const first = sections.flatMap((section) => section.moments.flatMap((moment) => moment.actions)).map((raw) => raw).find((action) => action.action === "create" && action.kind === "visual" && action.content?.capability === capability2)?.content;
   if (!first) return void 0;
-  const found = exampleStart(capability2, exampleOf(capability2, content.parameters), (first.numbers ?? []).map((number) => numbers[number - 1]?.initial ?? Number.NaN), first.parameters);
+  const firstValues = inRecipeNumberOrder(capability2, (first.numbers ?? []).map((number) => numbers[number - 1]?.initial ?? Number.NaN));
+  const found = exampleStart(capability2, exampleOf(capability2, content.parameters), firstValues, first.parameters);
   if ("fault" in found) return void 0;
   const merged = { ...content, parameters: { ...first.parameters ?? {}, ...content.parameters ?? {} } };
   const hook = MATH_HOOKS[capability2].number_moves;
@@ -22091,9 +22124,39 @@ function recipeProgramNumbers(capability2) {
   const declared = recipeEntry(capability2)?.program_number_inputs;
   return Array.isArray(declared) ? declared : [];
 }
-function recipeNumberRole(capability2, position) {
+function recipeNumberRole(capability2, position, count) {
   const roles = recipeEntry(capability2)?.number_roles;
-  return Array.isArray(roles) ? roles[position] : void 0;
+  const place5 = count === void 0 ? position : recipeNumberPlaces(capability2, count)[position];
+  return Array.isArray(roles) && place5 !== void 0 ? roles[place5] : void 0;
+}
+function recipeNumberPlaces(capability2, count) {
+  const inOrder = Array.from({ length: count }, (_unused, index) => index);
+  const entry = recipeEntry(capability2);
+  const roles = entry?.number_roles;
+  if (entry?.practice_optional !== true || !Array.isArray(roles)) return inOrder;
+  const kept = roles.flatMap((role, place5) => role === "problem" || role === "demonstration" ? [place5] : []);
+  return count === kept.length && kept.length < roles.length ? kept : inOrder;
+}
+function inRecipeNumberOrder(capability2, values) {
+  const places = recipeNumberPlaces(capability2, values.length);
+  if (places.every((place5, index) => place5 === index)) return [...values];
+  const roles = recipeEntry(capability2)?.number_roles;
+  const ordered = Array.from({ length: roles.length }, () => void 0);
+  places.forEach((place5, index) => {
+    ordered[place5] = values[index];
+  });
+  return ordered;
+}
+function recipeNumberLayouts(capability2) {
+  const entry = recipeEntry(capability2);
+  const limit = Array.isArray(entry?.number_inputs) ? entry.number_inputs.length : 0;
+  const inputs = recipeProgramNumbers(capability2);
+  const layout = (places) => ({ count: places.length, inputs: inputs.filter((_input, index) => places.includes(limit - inputs.length + index)) });
+  const full = layout(Array.from({ length: limit }, (_unused, index) => index));
+  const roles = entry?.number_roles;
+  if (entry?.practice_optional !== true || !Array.isArray(roles)) return [full];
+  const kept = roles.flatMap((role, place5) => role === "problem" || role === "demonstration" ? [place5] : []);
+  return kept.length < limit ? [full, layout(kept)] : [full];
 }
 function recipeGuidance(capability2, offered) {
   const entry = recipeEntry(capability2);
@@ -25486,6 +25549,11 @@ function compilePlaceValueChart(base, content, role, placement, plan, path) {
     }
   };
 }
+function cardPlaces(capability2, numbers, values) {
+  const places = recipeNumberPlaces(capability2, numbers.length);
+  return places.every((place5, index) => place5 === index) ? {} : { positions: places, start: values };
+}
+var noPracticeTask = (card) => ({ drop: `the ${card} has no practice pair: the lesson declares none, so the learner has no task on it`, reason: "no_practice_number" });
 var PLACE_VALUE_TRADE_TEXT = {
   "en-US": { a: "the first number", b: "the second number", finished: "columns finished", status: (place5) => `${place5} column` },
   "zh-CN": { a: "\u7B2C\u4E00\u4E2A\u6570", b: "\u7B2C\u4E8C\u4E2A\u6570", finished: "\u505A\u5B8C\u4E86\u51E0\u5217", status: (place5) => `${place5}\u8FD9\u4E00\u5217` }
@@ -25506,7 +25574,7 @@ function compilePlaceValueTrade(base, content, role, placement, plan, path) {
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.operation`, `operation is one of ${PLACE_VALUE_TRADE_OPERATIONS2.join(", ")}: adding or subtracting the two numbers`, "place_value_trade");
   }
   const numbers = content.numbers ?? [];
-  const values = numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`).initial);
+  const values = inRecipeNumberOrder("place_value_trade", numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`).initial));
   const sharesNumbers = (action) => action.action === "create" && action.kind === "visual" && action.content.capability !== "place_value_trade" && (action.content.numbers ?? []).some((number) => numbers.includes(number));
   const sharingAt = plan.sections.findIndex((section) => section.moments.some((moment) => moment.actions.some(sharesNumbers)));
   if (sharingAt >= 0) {
@@ -25523,7 +25591,8 @@ function compilePlaceValueTrade(base, content, role, placement, plan, path) {
   }
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const text5 = PLACE_VALUE_TRADE_TEXT[language];
-  const [a, b, pa, pb] = values.slice(0, 4).map((value2) => placeValueTradeThousandths(value2));
+  const [a, b, pa, pb] = values.slice(0, 4).map((value2) => value2 === void 0 ? void 0 : placeValueTradeThousandths(value2));
+  const practiced = pa !== void 0 && pb !== void 0;
   const columns = placeValueTradeColumnsOf(operation, a, b);
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const aVariable = `${stem}_a`, bVariable = `${stem}_b`, finishedVariable = `${stem}_finished`;
@@ -25540,12 +25609,12 @@ function compilePlaceValueTrade(base, content, role, placement, plan, path) {
     places: columns.map((column) => ({ place: column, status: { expression: statusOf(column), initial: 0 } }))
   });
   const variables = [
-    { as: aVariable, initial: a, ...tradeRange([a, pa], columns), label: text5.a },
-    { as: bVariable, initial: b, ...tradeRange([b, pb], columns), label: text5.b },
+    { as: aVariable, initial: a, ...tradeRange(practiced ? [a, pa] : [a], columns), label: text5.a },
+    { as: bVariable, initial: b, ...tradeRange(practiced ? [b, pb] : [b], columns), label: text5.b },
     { as: finishedVariable, initial: 0, min: 0, max: columns.length, label: text5.finished },
     ...columns.map((column) => ({ as: statusOf(column), initial: 0, min: 0, max: placeValueTradeMaxStatus(operation), label: text5.status(placeValueColumnName(column, language)) }))
   ];
-  const result = operation === "add" ? pa + pb : pa - pb;
+  const result = practiced ? operation === "add" ? pa + pb : pa - pb : 0;
   return {
     actions: built.actions,
     whole: built.whole,
@@ -25554,6 +25623,7 @@ function compilePlaceValueTrade(base, content, role, placement, plan, path) {
     mover: {
       unbound: true,
       numbers: [...numbers],
+      ...cardPlaces("place_value_trade", numbers, values),
       // A step moves columns finished forward: the card plays each newly finished column's bring-down, trades and
       // breaks, one after another, by its own rules. The numbers themselves never move.
       play(steps) {
@@ -25570,6 +25640,7 @@ function compilePlaceValueTrade(base, content, role, placement, plan, path) {
       // the practice's answer give it away: that task is dropped and recorded, never the lesson. Writing the pair
       // is fine, even when a number of it is the answer (1,000 − 500), unless the words state it as the answer.
       task(_position, _value, _end, words = []) {
+        if (!practiced) return noPracticeTask("place-value trade card");
         if (words.some((each) => placeValueTradeWordsGiveAnswer(each, result, [pa, pb]))) {
           return { drop: `the task's words write ${placeValuePlain(result)}, the answer the learner is to find on the card`, reason: "practice_answer_in_words" };
         }
@@ -25604,7 +25675,7 @@ function compileMakeTen(base, content, role, placement, plan, path) {
   if (second) return second;
   allowParameterKeys(parameters(content), [], path);
   const numbers = content.numbers ?? [];
-  const values = makeTenStartValues(numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`).initial));
+  const values = makeTenStartValues(inRecipeNumberOrder("make_ten", numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`).initial)));
   const sharesNumbers = (action) => action.action === "create" && action.kind === "visual" && action.content.capability !== "make_ten" && (action.content.numbers ?? []).some((number) => numbers.includes(number));
   const sharingAt = plan.sections.findIndex((section) => section.moments.some((moment) => moment.actions.some(sharesNumbers)));
   if (sharingAt >= 0) {
@@ -25622,6 +25693,7 @@ function compileMakeTen(base, content, role, placement, plan, path) {
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const text5 = MAKE_TEN_TEXT[language];
   const [a, b, pa, pb] = values.slice(0, 4);
+  const practiced = pa !== void 0 && pb !== void 0;
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const aVariable = `${stem}_a`, bVariable = `${stem}_b`, filledVariable = `${stem}_filled`, movedVariable = `${stem}_moved`;
   const built = buildMakeTen({
@@ -25640,7 +25712,7 @@ function compileMakeTen(base, content, role, placement, plan, path) {
     { as: filledVariable, initial: makeTenFreshCount(a, b), min: 0, max: MAKE_TEN_PLACES, label: text5.filled },
     { as: movedVariable, initial: 0, min: 0, max: MAKE_TEN_MAX_MOVED, label: text5.moved }
   ];
-  const sum = makeTenSum(pa, pb);
+  const sum = practiced ? makeTenSum(pa, pb) : 0;
   return {
     actions: built.actions,
     whole: built.whole,
@@ -25649,6 +25721,7 @@ function compileMakeTen(base, content, role, placement, plan, path) {
     mover: {
       unbound: true,
       numbers: [...numbers],
+      ...cardPlaces("make_ten", numbers, values),
       // A step moves the count in the bigger frame forward: the card moves one counter for each. Nothing else moves.
       play(steps) {
         const actions = [];
@@ -25664,6 +25737,7 @@ function compileMakeTen(base, content, role, placement, plan, path) {
       // model wrote is not read. Words that write the practice's sum give it away: that task is dropped and
       // recorded, never the lesson.
       task(_position, _value, _end, words = []) {
+        if (!practiced) return noPracticeTask("make-ten card");
         if (words.some((each) => makeTenWordsGiveAnswer(each, sum))) {
           return { drop: `the task's words write ${sum}, the sum the learner is to find on the card`, reason: "practice_answer_in_words" };
         }
@@ -25792,8 +25866,8 @@ function compilePlaceValueCompare(base, content, role, placement, plan, path) {
   allowParameterKeys(parameters(content), [], path);
   const numbers = content.numbers ?? [];
   const definitions = numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`));
-  const values = definitions.map((definition) => definition.initial);
-  const written = definitions.map((definition) => definition.written_decimals);
+  const values = inRecipeNumberOrder("place_value_compare", definitions.map((definition) => definition.initial));
+  const written = inRecipeNumberOrder("place_value_compare", definitions.map((definition) => definition.written_decimals));
   const sharesNumbers = (action) => action.action === "create" && action.kind === "visual" && action.content.capability !== "place_value_compare" && (action.content.numbers ?? []).some((number) => numbers.includes(number));
   const sharingAt = plan.sections.findIndex((section) => section.moments.some((moment) => moment.actions.some(sharesNumbers)));
   if (sharingAt >= 0) {
@@ -25814,7 +25888,7 @@ function compilePlaceValueCompare(base, content, role, placement, plan, path) {
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const name = (field) => `${stem}_${field}`;
   const own = (n) => placeValueCompareOwnDecimals(n.value) === n.dec;
-  const decimals = ![A, B, PA, PB].every(own);
+  const decimals = ![A, B, PA, PB].every((n) => n === void 0 || own(n));
   const built = buildPlaceValueCompare({
     as: base,
     role,
@@ -25830,13 +25904,13 @@ function compilePlaceValueCompare(base, content, role, placement, plan, path) {
   const end = placeValueCompareDemoEnd(pair);
   const span3 = (...items) => ({ min: Math.min(...items), max: Math.max(...items) + (Math.min(...items) === Math.max(...items) ? 1 : 0) });
   const variables = [
-    { as: name("a"), initial: A.value, ...span3(A.value, PA.value), label: text5.a },
-    { as: name("b"), initial: B.value, ...span3(B.value, PB.value), label: text5.b },
+    { as: name("a"), initial: A.value, ...span3(A.value, ...PA ? [PA.value] : []), label: text5.a },
+    { as: name("b"), initial: B.value, ...span3(B.value, ...PB ? [PB.value] : []), label: text5.b },
     ...decimals ? [
       { as: name("a_decimals"), initial: A.dec, min: 0, max: 3, label: text5.a_decimals },
       { as: name("b_decimals"), initial: B.dec, min: 0, max: 3, label: text5.b_decimals }
     ] : [],
-    { as: name("compared"), initial: 0, min: 0, max: Math.max(end, placeValueCompareDemoEnd(practice)), label: text5.compared },
+    { as: name("compared"), initial: 0, min: 0, max: Math.max(end, practice ? placeValueCompareDemoEnd(practice) : end), label: text5.compared },
     { as: name("marked"), initial: 0, min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS, label: text5.marked },
     { as: name("signed"), initial: 0, min: 0, max: 1, label: text5.signed }
   ];
@@ -25848,6 +25922,7 @@ function compilePlaceValueCompare(base, content, role, placement, plan, path) {
     mover: {
       unbound: true,
       numbers: [...numbers],
+      ...cardPlaces("place_value_compare", numbers, values),
       // A step moves compared forward: the card judges each column, then chooses the sign. A value past the end is
       // the end (the demonstration runs to the sign). Nothing else moves.
       play(steps) {
@@ -25864,6 +25939,7 @@ function compilePlaceValueCompare(base, content, role, placement, plan, path) {
       // answer (its numbers with the true sign between them) give it away: that task is dropped and recorded, never
       // the lesson.
       task(_position, _value, _end, words = []) {
+        if (!practice) return noPracticeTask("compare card");
         if (words.some((each) => compareWordsGiveAnswer(each, practice))) {
           return { drop: "the task's words write the sign the learner is to find on the card", reason: "practice_answer_in_words" };
         }
@@ -25902,7 +25978,7 @@ function secondCard(capability2, base, content, role, placement, plan, path) {
   if (examples[0].content !== content && JSON.stringify(examples[0].content.parameters) !== JSON.stringify(content.parameters)) {
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${SECOND_CARDS[capability2].parameters[0]}`, `a lesson has one second ${cardName(capability2)}: this lesson's is on ${exampleOf(capability2, examples[0].content.parameters).join(" and ")}`, capability2);
   }
-  const firstValues = (first.content.numbers ?? []).map((number) => plan.numbers?.[number - 1]?.initial ?? Number.NaN);
+  const firstValues = inRecipeNumberOrder(capability2, (first.content.numbers ?? []).map((number) => plan.numbers?.[number - 1]?.initial ?? Number.NaN));
   const found = exampleStart(capability2, example, firstValues, first.content.parameters);
   if ("fault" in found) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${SECOND_CARDS[capability2].parameters[0]}`, found.fault, capability2);
   const start = found.start;
@@ -26767,9 +26843,9 @@ function separateCardProblemNumbers(plan, adjustments = []) {
       return;
     }
     const map = /* @__PURE__ */ new Map();
-    const places = RECIPE_HOOKS[content.capability]?.second_card?.(content, plan.sections, numbers.slice(0, outlineDefinitions.length))?.positions;
+    const places = RECIPE_HOOKS[content.capability]?.second_card?.(content, plan.sections, numbers.slice(0, outlineDefinitions.length))?.positions ?? recipeNumberPlaces(content.capability, content.numbers.length);
     content.numbers.forEach((number, index) => {
-      const position = places?.[index] ?? index;
+      const position = places[index] ?? index;
       const role = recipeNumberRole(content.capability, position);
       const held = first.get(number);
       if (!held) {
@@ -26921,12 +26997,14 @@ function compileLessonPlan(value2, options = {}) {
           const role = recipeNumberRole(capability2, ignored.position);
           if (entry.wrong_number_moves === "refused" && (role === "problem" || role === "practice")) {
             const numbers = visual.mover.numbers;
-            const demonstration = numbers.findIndex((_number, position) => recipeNumberRole(capability2, position) === "demonstration");
+            const places = visual.mover.positions ?? numbers.map((_number, index) => index);
+            const number = numbers[places.indexOf(ignored.position)];
+            const demonstration = places.findIndex((place5) => recipeNumberRole(capability2, place5) === "demonstration");
             const name = (position) => entry.number_names?.[position] ?? "number";
             fail2(
               CARD_NUMBER_STAYS,
               `${momentPath}.actions[${at2.offset}].end_value`,
-              `lesson number ${numbers[ignored.position]} is the ${entry.card_name ?? capability2}'s ${name(ignored.position)} ${plan.numbers?.[numbers[ignored.position] - 1]?.initial}, which stays as written` + (demonstration >= 0 ? `; the demonstration moves lesson number ${numbers[demonstration]}, the ${name(demonstration)}` : ""),
+              `lesson number ${number} is the ${entry.card_name ?? capability2}'s ${name(ignored.position)} ${plan.numbers?.[number - 1]?.initial}, which stays as written` + (demonstration >= 0 ? `; the demonstration moves lesson number ${numbers[demonstration]}, the ${name(places[demonstration])}` : ""),
               capability2
             );
           }
@@ -28066,6 +28144,7 @@ function completedJsonObjectProperty(source, propertyName) {
 }
 
 // src/plugins/math-facts.ts
+var numberAt = (capability2, numbers, place5) => numbers[recipeNumberPlaces(capability2, numbers.length).indexOf(place5)];
 var MATH_SECTION_FACTS = {
   // The trading mat in its own terms (owner, 2026-11-24): where practice starts, the amount no trade changes,
   // the counts each place passes as it is traded, and the pile with every trade made.
@@ -28123,15 +28202,15 @@ var MATH_SECTION_FACTS = {
   place_value_trade: ({ established, numbers, state, language }) => {
     if (!numbers || !established?.numbers?.length) return {};
     const lessonNumbers = established.numbers;
-    const values = lessonNumbers.map((number) => Number(numbers[number - 1]?.initial ?? 0));
+    const values = inRecipeNumberOrder("place_value_trade", lessonNumbers.map((number) => Number(numbers[number - 1]?.initial ?? 0)));
     const operation = established.parameters?.operation;
     if (placeValueTradeStartFault2(values, operation)) return {};
     const op = operation;
     const cardLanguage = /^en(?:-|$)/iu.test(language ?? "") ? "en-US" : "zh-CN";
-    const [a, b, pa, pb] = values.slice(0, 4).map((value2) => placeValueTradeThousandths(value2));
+    const [a, b, pa, pb] = values.slice(0, 4).map((value2) => value2 === void 0 ? void 0 : placeValueTradeThousandths(value2));
     const columns = placeValueTradeColumnsOf(op, a, b);
     const problem = placeValueTradeProblemOn(op, a, b, columns);
-    const now = Number(state.get(lessonNumbers[TRADE_NUMBER.finished]) ?? 0);
+    const now = Number(state.get(numberAt("place_value_trade", lessonNumbers, TRADE_NUMBER.finished)) ?? 0);
     const k = Number.isFinite(now) ? Math.min(columns.length, Math.max(0, Math.floor(now + 1e-9))) : 0;
     const card = placeValueTradeFacts(placeValueTradeDemoState(problem, k));
     const name = (place5) => placeValueColumnName(place5, cardLanguage);
@@ -28145,7 +28224,7 @@ var MATH_SECTION_FACTS = {
       demonstration_to: { columns_finished: columns.length, answer: tradeDecimal(op === "add" ? a + b : a - b) },
       chart_now: card.cells.map((cell2) => cell2.down ? { column: name(cell2.place), below_line: cell2.answer } : op === "add" ? { column: name(cell2.place), row_1: cell2.top, row_2: cell2.second, ...cell2.carry ? { carried_in: cell2.carry } : {} } : { column: name(cell2.place), row_1: cell2.top, take_away: cell2.second }),
       ...card.next ? { next: { value: card.next.finished, finishes: name(card.next.place), does: placeValueTradeStepSentences(problem, card.next.finished, cardLanguage) } } : { every_column_finished: true },
-      after_class_practice: [tradeDecimal(pa), tradeDecimal(pb)]
+      ...pa !== void 0 && pb !== void 0 ? { after_class_practice: [tradeDecimal(pa), tradeDecimal(pb)] } : {}
     } };
   },
   // The make-ten card in its own terms (OLL 0027), once it is drawn: the pair and its sum, which frame fills (the
@@ -28156,13 +28235,13 @@ var MATH_SECTION_FACTS = {
   make_ten: ({ established, numbers, state, language }) => {
     if (!numbers || !established?.numbers?.length) return {};
     const lessonNumbers = established.numbers;
-    const values = makeTenStartValues(lessonNumbers.map((number) => Number(numbers[number - 1]?.initial ?? 0)));
+    const values = makeTenStartValues(inRecipeNumberOrder("make_ten", lessonNumbers.map((number) => Number(numbers[number - 1]?.initial ?? 0))));
     if (makeTenStartFault2(values)) return {};
     const cardLanguage = /^en(?:-|$)/iu.test(language ?? "") ? "en-US" : "zh-CN";
     const [a, b, pa, pb] = values;
     const problem = makeTenProblemOf(a, b);
     const start = makeTenFreshCount(a, b);
-    const now = Number(state.get(lessonNumbers[MAKE_TEN_NUMBER.filled]) ?? start);
+    const now = Number(state.get(numberAt("make_ten", lessonNumbers, MAKE_TEN_NUMBER.filled)) ?? start);
     const filled = Number.isFinite(now) ? Math.min(MAKE_TEN_PLACES, Math.max(start, Math.floor(now + 1e-9))) : start;
     const card = { problem, moved: filled - start };
     return { facts: {
@@ -28177,7 +28256,7 @@ var MATH_SECTION_FACTS = {
       demonstration_to: { in_bigger_frame: MAKE_TEN_PLACES },
       frames_now: [makeTenFrame(card, 0).count, makeTenFrame(card, 1).count],
       ...filled < MAKE_TEN_PLACES ? { next: { value: filled + 1, does: makeTenNext(a, b, filled), says: makeTenStepSentences(problem, filled, filled + 1, cardLanguage) } } : { ten_made: true },
-      after_class_practice: [pa, pb]
+      ...pa !== void 0 && pb !== void 0 ? { after_class_practice: [pa, pb] } : {}
     } };
   },
   // The times-ten card in its own terms (OLL 0028), once it is drawn: the question (a count or a times pair), the
@@ -28223,12 +28302,15 @@ var MATH_SECTION_FACTS = {
     if (!numbers || !established?.numbers?.length) return {};
     const lessonNumbers = established.numbers;
     const definitions = lessonNumbers.map((number) => numbers[number - 1]);
-    const found = compareStartProblem(definitions.map((definition) => Number(definition?.initial ?? 0)), definitions.map((definition) => definition?.written_decimals));
+    const found = compareStartProblem(
+      inRecipeNumberOrder("place_value_compare", definitions.map((definition) => Number(definition?.initial ?? 0))),
+      inRecipeNumberOrder("place_value_compare", definitions.map((definition) => definition?.written_decimals))
+    );
     if ("fault" in found) return {};
     const { pair, numbers: [a, b, pa, pb] } = found;
     const cardLanguage = /^en(?:-|$)/iu.test(language ?? "") ? "en-US" : "zh-CN";
     const end = placeValueCompareDemoEnd(pair);
-    const now = Number(state.get(lessonNumbers[COMPARE_NUMBER.compared]) ?? 0);
+    const now = Number(state.get(numberAt("place_value_compare", lessonNumbers, COMPARE_NUMBER.compared)) ?? 0);
     const k = Number.isFinite(now) ? Math.min(end, Math.max(0, Math.floor(now + 1e-9))) : 0;
     const shown = placeValueCompareDemoState(pair, k);
     const name = (place5) => placeValueColumnName(place5, cardLanguage);
@@ -28246,7 +28328,7 @@ var MATH_SECTION_FACTS = {
       }),
       ...k < end ? { next: Array.from({ length: end - k }, (_, i) => ({ value: k + i + 1, does: says[k + i] })) } : { sign_chosen: pair.relation },
       demonstration_to: { compared: end },
-      after_class_practice: [compareNumeral(pa), compareNumeral(pb)]
+      ...pa && pb ? { after_class_practice: [compareNumeral(pa), compareNumeral(pb)] } : {}
     } };
   },
   function_plot: ({ established }) => established && fixedLineSamples(established) ? { lead: { sample_slope: "constant" } } : {},
@@ -28743,9 +28825,9 @@ function lowerModelBoardContent(kind, value2, numberCount, numberLabels = [], pr
   if (forceNoNumbers) validNumbers = [];
   const parameterNumbers = hooks?.numbers_from_parameters?.(parameters3, { numberCount, limit: numberLimit }) ?? [];
   if (parameterNumbers.length > 0) validNumbers = parameterNumbers;
-  const programInputs = programNumberCard !== void 0 && programNumberCard === capability2 ? recipeProgramNumbers(capability2).length : 0;
+  const layout = programNumberCard !== void 0 && programNumberCard === capability2 ? recipeNumberLayouts(capability2).find((each) => each.count === numberCount && each.inputs.length > 0) : void 0;
   const bindFrom = validNumbers.length + 1;
-  if (programInputs > 0 && !forceNoNumbers && numberCount === numberLimit && bindFrom > numberLimit - programInputs && bindFrom <= numberLimit && validNumbers.every((number) => Number(number) < bindFrom)) {
+  if (layout && !forceNoNumbers && bindFrom > layout.count - layout.inputs.length && bindFrom <= layout.count && validNumbers.every((number) => Number(number) < bindFrom)) {
     for (let number = bindFrom; number <= numberCount; number += 1) validNumbers.push(number);
   }
   if (!forceNoNumbers && validNumbers.length === 0 && numberCount === 1 && typeof capability2 === "string" && !recipeDeclares(capability2, "numbers_in_parameters") && capability2 in LESSON_PLAN_CAPABILITIES && LESSON_PLAN_CAPABILITIES[capability2].includes("primary_control")) {
@@ -29543,12 +29625,12 @@ function numberStateAfter(outline, drafts, afterMoment) {
       const hook = RECIPE_HOOKS[content.capability]?.number_moves;
       if (hook && content.numbers?.length && !cards.some((card) => card.numbers.join() === content.numbers.join())) {
         const second = RECIPE_HOOKS[content.capability]?.second_card?.(content, sections, numbers);
-        const initial = content.numbers.map((number) => numbers[number - 1].initial);
+        const initial = inRecipeNumberOrder(content.capability, content.numbers.map((number) => numbers[number - 1].initial));
         const started = second?.started ?? [...hook.state(initial, content, draft.moments.slice(momentAt).flatMap((each) => each.actions))];
         if (!second) initial.forEach((value2, position) => {
-          if (started[position] === void 0) started[position] = value2;
+          if (started[position] === void 0 && value2 !== void 0) started[position] = value2;
         });
-        const positions = second?.positions ?? content.numbers.map((_number, position) => position);
+        const positions = second?.positions ?? recipeNumberPlaces(content.capability, content.numbers.length);
         cards.push({ numbers: [...content.numbers], positions, hook, started });
         content.numbers.forEach((number, index) => state.set(number, started[positions[index]]));
       }
@@ -30512,7 +30594,8 @@ function programNumberDefinitions(inputs, declared, language) {
 var SUPPLIED_PROGRAM_NUMBERS = /* @__PURE__ */ new WeakMap();
 var registryProgramNumbers = (capability2) => ({
   inputs: recipeProgramNumbers(capability2),
-  limit: LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[capability2] ?? 0
+  limit: LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[capability2] ?? 0,
+  layouts: recipeNumberLayouts(capability2)
 });
 function soleProgramNumberCard(outline, recipe = registryProgramNumbers) {
   const numbered = [...outlineCapabilities(outline)].filter((capability2) => recipe(capability2).limit > 0);
@@ -30525,11 +30608,14 @@ function supplyProgramNumbers(outline, language, recipe = registryProgramNumbers
   const first = (outline.course_visuals ?? []).find((visual) => recipe(visual.capability).limit > 0)?.capability;
   const capability2 = sole ?? (first !== void 0 && recipe(first).inputs.length > 0 ? first : void 0);
   if (capability2 === void 0) return void 0;
-  const { inputs, limit } = recipe(capability2);
+  const { inputs, limit, layouts = [{ count: limit, inputs }] } = recipe(capability2);
   const declared = outline.numbers ?? [];
-  const missing = limit - declared.length;
-  if (declared.length === 0 || missing < 1 || missing > inputs.length || !sole && missing !== inputs.length) return void 0;
-  const supplied = programNumberDefinitions(inputs.slice(inputs.length - missing), declared, language);
+  const layout = layouts.find(({ count, inputs: own }) => {
+    const missing = count - declared.length;
+    return missing >= 1 && missing <= own.length && (sole !== void 0 || missing === own.length);
+  });
+  if (declared.length === 0 || !layout) return void 0;
+  const supplied = programNumberDefinitions(layout.inputs.slice(layout.inputs.length - (layout.count - declared.length)), declared, language);
   if (!supplied) return void 0;
   outline.numbers = [...declared, ...supplied];
   const supply = { capability: capability2, first: declared.length + 1, count: supplied.length };
@@ -30569,18 +30655,22 @@ function outlineNumbersMissing(outline, section) {
   }
   return void 0;
 }
+function outlineCardNumbers(capability2, declared) {
+  const layouts = recipeNumberLayouts(capability2);
+  return layouts.length > 1 && declared >= layouts[0].count ? layouts[0].count : recipeMinLessonNumbers(capability2);
+}
 function certainNumberSharing(outline) {
   const declared = outline?.numbers?.length ?? 0;
   const visuals = outline?.course_visuals ?? [];
   for (const [index, other] of visuals.entries()) {
-    const fewer = recipeMinLessonNumbers(other.capability);
+    const fewer = outlineCardNumbers(other.capability, declared);
     if (!fewer) continue;
     const problems = (capability2) => Array.from(
       { length: LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[capability2] ?? 0 },
       (_unused, position) => recipeNumberRole(capability2, position)
     ).filter((role) => role === "problem").length;
     const card = visuals.find((each) => {
-      const more = recipeMinLessonNumbers(each.capability);
+      const more = outlineCardNumbers(each.capability, declared);
       return each.capability !== other.capability && more > fewer && more <= declared && more + fewer - declared > problems(each.capability);
     });
     if (card) return { visual: index + 1, capability: other.capability, card: card.capability };
@@ -30589,10 +30679,10 @@ function certainNumberSharing(outline) {
 }
 function plannedCardOverflow(outline, sectionOne, declared) {
   const visuals = outline.course_visuals ?? [];
-  const owner = visuals.filter((visual) => RECIPE_HOOKS[visual.capability]?.planned_variables).reduce((best, visual) => !best || recipeMinLessonNumbers(visual.capability) > recipeMinLessonNumbers(best.capability) ? visual : best, void 0);
+  const owner = visuals.filter((visual) => RECIPE_HOOKS[visual.capability]?.planned_variables).reduce((best, visual) => !best || outlineCardNumbers(visual.capability, outline.numbers?.length ?? 0) > outlineCardNumbers(best.capability, outline.numbers?.length ?? 0) ? visual : best, void 0);
   if (!owner || owner.create_section === 1) return void 0;
   const limit = LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[owner.capability] ?? 0;
-  if ((outline.numbers?.length ?? 0) < limit) return void 0;
+  if ((outline.numbers?.length ?? 0) < fewestCardNumbers(owner.capability)) return void 0;
   const planned = RECIPE_HOOKS[owner.capability].planned_variables(outline.numbers.slice(0, limit).map((number) => number.initial));
   if (planned === void 0 || declared + planned <= 16) return void 0;
   const heavy = sectionOne.moments.flatMap((moment) => moment.actions).flatMap((action) => action.action === "create" && action.kind === "visual" ? [action.content.capability] : []).filter((capability2) => capability2 !== owner.capability && recipeDeclares(capability2, "binds_many_variables")).at(-1);
@@ -30607,6 +30697,7 @@ function learnerTasksOllRefused(error, activities) {
   const named = new Set([...error.message.matchAll(/'([A-Za-z_][A-Za-z0-9_]*)'/gu)].map((match) => match[1]));
   return activities.filter((activity) => activity.kind === "number_target" && [...activity.number_controls.map(({ number }) => number), ...(activity.expression ?? []).flatMap((token) => token.kind === "number" ? [token.number] : [])].some((number) => named.has(`number_${String(number).padStart(2, "0")}`)));
 }
+var fewestCardNumbers = (capability2) => Math.min(...recipeNumberLayouts(capability2).map((layout) => layout.count));
 function secondCardVisuals(outline) {
   const visuals = outline.course_visuals ?? [];
   return visuals.flatMap((visual, index) => {
@@ -30616,9 +30707,9 @@ function secondCardVisuals(outline) {
 }
 function plannedSecondCardOverflow(outline, declared) {
   const visuals = outline.course_visuals ?? [];
-  const owner = visuals.filter((visual) => RECIPE_HOOKS[visual.capability]?.planned_variables).reduce((best, visual) => !best || recipeMinLessonNumbers(visual.capability) > recipeMinLessonNumbers(best.capability) ? visual : best, void 0);
+  const owner = visuals.filter((visual) => RECIPE_HOOKS[visual.capability]?.planned_variables).reduce((best, visual) => !best || outlineCardNumbers(visual.capability, outline.numbers?.length ?? 0) > outlineCardNumbers(best.capability, outline.numbers?.length ?? 0) ? visual : best, void 0);
   const limit = owner ? LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[owner.capability] ?? 0 : 0;
-  const planned = owner && owner.create_section > 1 && (outline.numbers?.length ?? 0) >= limit ? RECIPE_HOOKS[owner.capability].planned_variables(outline.numbers.slice(0, limit).map((number) => number.initial)) ?? 0 : 0;
+  const planned = owner && owner.create_section > 1 && (outline.numbers?.length ?? 0) >= fewestCardNumbers(owner.capability) ? RECIPE_HOOKS[owner.capability].planned_variables(outline.numbers.slice(0, limit).map((number) => number.initial)) ?? 0 : 0;
   let total = declared + planned;
   return secondCardVisuals(outline).flatMap((second) => {
     total += 1;
@@ -31038,7 +31129,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const candidates = /* @__PURE__ */ new Set();
     const fixed = (number) => {
       const position = site.numbers.indexOf(number);
-      const role = position < 0 ? void 0 : recipeNumberRole(site.capability, position);
+      const role = position < 0 ? void 0 : recipeNumberRole(site.capability, position, site.numbers.length);
       return role === "problem" || role === "practice";
     };
     if (ownCard) {
@@ -31082,7 +31173,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const entry = LESSON_PLAN_CAPABILITY_REGISTRY[site.capability];
       const number = action.action === "animate" ? action.number : void 0;
       const position = number === void 0 ? -1 : site.numbers.indexOf(number);
-      const fact = ownCard && number !== void 0 && position >= 0 ? `lesson number ${number} is the ${entry.card_name ?? site.capability}'s ${entry.number_names?.[position] ?? "number"} ${outline.numbers?.[number - 1]?.initial}, which stays as written` : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
+      const fact = ownCard && number !== void 0 && position >= 0 ? `lesson number ${number} is the ${entry.card_name ?? site.capability}'s ${entry.number_names?.[recipeNumberPlaces(site.capability, site.numbers.length)[position]] ?? "number"} ${outline.numbers?.[number - 1]?.initial}, which stays as written` : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
       return {
         detail: `${at2}: ${fact}; left out`,
         ...narrationOnly ? { narration_only_moment: true } : {}
@@ -31153,7 +31244,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         capability2,
         withdrawn,
         "shares_tap_card_numbers",
-        `the ${capability2} visual starts on at least ${recipeMinLessonNumbers(capability2)} lesson numbers and the ${card} card on ${recipeMinLessonNumbers(card)}, and the outline declares ${outline.numbers?.length ?? 0}: they would share one`
+        `the ${capability2} visual starts on at least ${outlineCardNumbers(capability2, outline.numbers?.length ?? 0)} lesson numbers and the ${card} card on ${outlineCardNumbers(card, outline.numbers?.length ?? 0)}, and the outline declares ${outline.numbers?.length ?? 0}: they would share one`
       );
     }
   };
@@ -31769,6 +31860,7 @@ export {
   endOutlineBefore,
   frameRawReply,
   generateLessonPlanWithModel,
+  inRecipeNumberOrder,
   includeWrittenCardsInFocus,
   isNumberLineCapability,
   learnerTasksOllRefused,
@@ -31789,6 +31881,8 @@ export {
   recipeGuidance,
   recipeInitialCamera,
   recipeMinLessonNumbers,
+  recipeNumberLayouts,
+  recipeNumberPlaces,
   recipeNumberRole,
   recipeProgramNumbers,
   resolveLessonPlan,

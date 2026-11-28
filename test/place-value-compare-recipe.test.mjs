@@ -42,13 +42,17 @@ test("place_value_compare is a trial, off by default: built, not offered; its gu
   assert.equal(offered.offered.at(-1), "place_value_compare");
   assert.deepEqual(offered.inputs, ["first", "second", "practice_first", "practice_second", "compared"]);
   assert.deepEqual([offered.compared.initial, offered.compared.min, offered.compared.max], [0, 0, 8]);
-  assert.deepEqual([offered.min, offered.many, offered.controls], [5, true, []]);
+  // The fewest numbers it starts on: the pair and compared (owner, 2026-11-28: the practice pair is optional).
+  assert.deepEqual([offered.min, offered.many, offered.controls], [3, true, []]);
   // Guidance (tracked, not capped): the pair as written with its zero, the practice, the demonstration to the sign.
   console.log(`compare guidance: ${Buffer.byteLength(offered.guidance)} B`);
   assert.ok(offered.guidance.includes("0.70 写 mantissa 70、scale 2；0.7 写 7、1，不要补0"), "a written zero kept, never added");
   assert.ok(offered.guidance.includes("演示一直比到选好符号"), "the demonstration reaches the sign (owner, 2026-11-27)");
   assert.ok(offered.guidance.includes("不写 >、<、="), "the practice's answer is never written");
-  assert.match(offered.guidance, /练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。/u);
+  assert.match(offered.guidance, /练习不是一定要有；留了练习时，练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。/u);
+  // The practice pair only when the lesson gives one; compared is named by its role, never by its place.
+  assert.ok(offered.guidance.includes("要留课后练习时再写 practice_first、practice_second") && offered.guidance.includes("不留就不写；最后 compared 写0"));
+  assert.doesNotMatch(offered.guidance, /第五个数|五个角色/u);
   assert.ok(!/滑块|slider|拖|按钮|一样」|不一样」|Same|Different/u.test(offered.guidance), "the guidance names no control");
   // Beside the card the number line does not take comparing by place; alone its text is unchanged.
   assert.ok(offered.line.includes("按数位比大小") && offered.line.includes("不用数轴"));
@@ -133,6 +137,26 @@ test("every development case's ideal lesson compiles and passes the judge, in En
   assert.deepEqual([card.a, card.b, card.a_decimals, card.b_decimals], [700, 700, 1, 2]);
   const start = equal.lesson.tasks[0].start.values;
   assert.deepEqual(Object.fromEntries(Object.entries(start).map(([key, value]) => [short(key), value])), { a: 400, b: 400, a_decimals: 2, b_decimals: 1, compared: 0, marked: 0, signed: 0 });
+});
+
+test("without practice (owner, 2026-11-28: it is not required), every development case's lesson still draws the card, compares to the sign and passes the judge", () => {
+  const served = CASES.filter((item) => !item.expect.forbid);
+  const entries = served.flatMap((item) => ["en-US", "zh-CN"].map((language) => [`${item.id} ${language}`, { numbers: item.expect.numbers }, language, item]));
+  const result = withTrial(compileScript(entries));
+  for (const [id, options, language] of entries) {
+    assert.ok(!result[id].error, `${id}: ${result[id].message}`);
+    assert.deepEqual(result[id].verdict.checks.filter((check) => !check.pass), [], id);
+    // Only the note about the learner's task: there is none.
+    assert.deepEqual(result[id].verdict.notes.filter((note) => !note.pass).map((note) => note.check), ["the learner has a task on the card"], id);
+    assert.deepEqual(result[id].adjustments, [], id);
+    assert.deepEqual(result[id].lesson.lesson.tasks ?? [], [], id);
+    // The written decimals are bound when the question's pair has a written zero (no practice to add one).
+    const zero = options.numbers.some((text) => /\.\d*0$/u.test(text));
+    assert.deepEqual(result[id].lesson.lesson.variables.map((variable) => short(variable.as)), ["a", "b", ...(zero ? ["a_decimals", "b_decimals"] : []), "compared", "marked", "signed"], id);
+    const write = result[id].lesson.steps[0].beats[0].actions[0];
+    assert.equal(write.kind, "place_value_compare", id);
+    assert.equal(write.content.language, language === "zh-CN" ? "zh-CN" : undefined, id);
+  }
 });
 
 test("the demonstration plays in the model's own moments: each value of compared, forward, to the sign; a lesson may stop partway", () => {

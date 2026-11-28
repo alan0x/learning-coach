@@ -42,9 +42,15 @@ test("make_ten is a trial, off by default: built, not offered; its guidance and 
   // The count in the bigger frame starts at the bigger number, taken from the pair; the count moved at 0.
   assert.deepEqual(offered.starts, [8, 8, 7]);
   assert.deepEqual(offered.ranges, [[0, 10], [0, 0, 4]]);
-  assert.deepEqual([offered.min, offered.many, offered.controls], [6, true, []]);
+  // The fewest numbers it starts on: the pair and the count in the bigger frame (owner, 2026-11-28: the practice pair
+  // is optional, and without it the card has no count moved).
+  assert.deepEqual([offered.min, offered.many, offered.controls], [3, true, []]);
   // Short guidance (tracked, not capped): the pair, the practice pair, the target 10; no control named.
-  assert.equal(Buffer.byteLength(offered.guidance), 1896);
+  assert.equal(Buffer.byteLength(offered.guidance), 2052);
+  // The practice pair only when the lesson gives one (owner, 2026-11-28); the counts are named by their roles, never
+  // by their places.
+  assert.ok(offered.guidance.includes("要留课后练习时再写练习的两个数") && offered.guidance.includes("不留就不写") && offered.guidance.includes("练习不是一定要有"));
+  assert.ok(offered.guidance.includes("演示时把大数那一框里有几个动画到10") && !/第五个数/u.test(offered.guidance));
   // The card is the sum's picture; a later section may walk the same sum on a number line, never instead of the card
   // (lead, 2026-11-27: a second view is fine; the line draws on copies of the pair).
   assert.ok(offered.guidance.includes("这道加法的画面是这张卡片；后面的节可以再用数轴把同一道加法走一遍，数轴不代替这张卡片"));
@@ -118,6 +124,26 @@ test("every development case's ideal lesson compiles and passes the judge, in En
     const write = result[id].lesson.steps[0].beats[0].actions[0];
     assert.equal(write.kind, "make_ten", id);
     assert.equal(write.content.language, language === "zh-CN" ? "zh-CN" : undefined, id);
+  }
+});
+
+test("without practice (owner, 2026-11-28: it is not required), every development case's lesson still draws the card, plays its demonstration and passes the judge", () => {
+  const served = CASES.filter((item) => !item.expect.forbid);
+  const entries = served.flatMap((item) => ["en-US", "zh-CN"].map((language) => [`${item.id} ${language}`, { numbers: item.expect.numbers.map(Number) }, language, item]));
+  const result = withTrial(compileScript(entries));
+  for (const [id, , language] of entries) {
+    assert.ok(!result[id].error, `${id}: ${result[id].message}`);
+    assert.deepEqual(result[id].verdict.checks.filter((check) => !check.pass), [], id);
+    // Only the notes about the learner's task: there is none, and no row after it.
+    assert.deepEqual(result[id].verdict.notes.filter((note) => !note.pass).map((note) => note.check), ["the learner has a task on the card", "a row of blanks follows"], id);
+    assert.deepEqual(result[id].adjustments, [], id);
+    assert.deepEqual(result[id].lesson.lesson.tasks ?? [], [], id);
+    // The card's own four variables, as with a practice; the pair and the count in the bigger frame its three numbers.
+    assert.deepEqual(result[id].lesson.lesson.variables.map((variable) => variable.as.replace(/^section_01_moment_01_item_01_/u, "")), ["a", "b", "filled", "moved"], id);
+    const write = result[id].lesson.steps[0].beats[0].actions[0];
+    assert.equal(write.kind, "make_ten", id);
+    assert.equal(write.content.language, language === "zh-CN" ? "zh-CN" : undefined, id);
+    assert.ok(result[id].lesson.steps[0].beats.some((beat) => beat.actions.some((action) => action.do === "animate" && action.value === 10)), id);
   }
 });
 

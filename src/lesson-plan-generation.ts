@@ -3,7 +3,7 @@ import {
   isNumberLineCapability,
   recipeDeclares,
   recipeInitialCamera,
-  recipeMinLessonNumbers, recipeNumberRole,
+  recipeMinLessonNumbers, recipeNumberRole, recipeNumberPlaces, recipeNumberLayouts, inRecipeNumberOrder,
   recipeProgramNumbers,
   recipeGuidance,
   LESSON_PLAN_CAPABILITY_NAMES,
@@ -744,11 +744,14 @@ function lowerModelBoardContent(
   // numbered picture (`programNumberCard`). A create naming exactly lesson numbers 1 to k, each once, where k is at
   // least the card's count before its supplied inputs, gets the numbers after k appended, in order (the card reads
   // its numbers in the order the create names them). Beside another numbered picture the program supplies all of
-  // them, so only numbers it supplied are bound; an outline number of another picture never is.
-  const programInputs = programNumberCard !== undefined && programNumberCard === capability ? recipeProgramNumbers(capability).length : 0;
+  // them, so only numbers it supplied are bound; an outline number of another picture never is. A card without practice
+  // (owner, 2026-11-28) is bound the same way on its own count (`recipeNumberLayouts`): an outline holding the pair and
+  // the demonstration's number binds a create naming the pair to all three.
+  const layout = programNumberCard !== undefined && programNumberCard === capability
+    ? recipeNumberLayouts(capability).find((each) => each.count === numberCount && each.inputs.length > 0) : undefined;
   const bindFrom = validNumbers.length + 1;
-  if (programInputs > 0 && !forceNoNumbers && numberCount === numberLimit
-    && bindFrom > numberLimit - programInputs && bindFrom <= numberLimit
+  if (layout && !forceNoNumbers
+    && bindFrom > layout.count - layout.inputs.length && bindFrom <= layout.count
     && validNumbers.every((number) => Number(number) < bindFrom)) {
     for (let number = bindFrom; number <= numberCount; number += 1) validNumbers.push(number);
   }
@@ -1822,11 +1825,12 @@ function numberStateAfter(
         // starts empty, whatever number it is to show, unless the section drawing it never builds it), then what its
         // start adds (a hundreds column).
         const second = RECIPE_HOOKS[content.capability]?.second_card?.(content, sections, numbers);
-        const initial = content.numbers.map((number) => numbers[number - 1]!.initial);
+        // At their places in the kind's order (a card without practice: the pair and its demonstration's number).
+        const initial = inRecipeNumberOrder(content.capability, content.numbers.map((number) => numbers[number - 1]!.initial));
         // A state shorter than the card's numbers (a mat whose hundreds start at 0) keeps the rest as written.
-        const started = second?.started ?? [...hook.state(initial, content, draft.moments.slice(momentAt).flatMap((each) => each.actions))];
-        if (!second) initial.forEach((value, position) => { if (started[position] === undefined) started[position] = value; });
-        const positions = second?.positions ?? content.numbers.map((_number, position) => position);
+        const started = second?.started ?? [...hook.state(initial as number[], content, draft.moments.slice(momentAt).flatMap((each) => each.actions))];
+        if (!second) initial.forEach((value, position) => { if (started[position] === undefined && value !== undefined) started[position] = value; });
+        const positions = second?.positions ?? recipeNumberPlaces(content.capability, content.numbers.length);
         cards.push({ numbers: [...content.numbers], positions, hook, started });
         content.numbers.forEach((number, index) => state.set(number, started[positions[index]!]!));
       }
@@ -3046,11 +3050,15 @@ export interface ProgramNumberSupply { capability: string; first: number; count:
 /** The numbers supplied to each outline, so supplying again to the same outline reports them and changes nothing. */
 const SUPPLIED_PROGRAM_NUMBERS = new WeakMap<LessonPlanOutline, ProgramNumberSupply>();
 
-/** A recipe's program-supplied inputs and its number count, as the registry declares them. */
-type ProgramNumberRecipe = (capability: string) => { inputs: ReadonlyArray<ProgramNumberInput>; limit: number };
+/**
+ * A recipe's program-supplied inputs and its number count, as the registry declares them, and the counts it can be
+ * drawn on with the inputs each takes (`recipeNumberLayouts`; every number alone when absent).
+ */
+type ProgramNumberRecipe = (capability: string) => { inputs: ReadonlyArray<ProgramNumberInput>; limit: number; layouts?: Array<{ count: number; inputs: ReadonlyArray<ProgramNumberInput> }> };
 const registryProgramNumbers: ProgramNumberRecipe = (capability) => ({
   inputs: recipeProgramNumbers(capability),
   limit: LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[capability as keyof typeof LESSON_PLAN_CAPABILITY_NUMBER_LIMITS] ?? 0,
+  layouts: recipeNumberLayouts(capability),
 });
 
 /**
@@ -3073,9 +3081,12 @@ export function soleProgramNumberCard(outline: LessonPlanOutline, recipe: Progra
  *   outline declares exactly the card's other numbers, all of them supplied. PT-14's shape: the trade card's four
  *   numbers, and a place-value chart later on number 1, which a section then loses for sharing the card's number.
  * Anything else is left alone: a card after another numbered picture ([30 (number line), a, b, pa]), or a count
- * that would take another picture's number as the card's ([a, b, pa, pb, point] for make ten's six). Supplying
- * again to an outline already prepared changes nothing and reports the same numbers. `recipe` reads a recipe's
- * inputs and number count (the registry's; a test passes its own).
+ * that would take another picture's number as the card's ([a, b, pa, pb, point] for make ten's six). A card whose
+ * practice is optional is read the same way on its count without practice (owner, 2026-11-28): an outline that
+ * declares only the question's pair gets the demonstration's number after it (the trade card's columns finished, make
+ * ten's count in the bigger frame), and the two counts never meet (a practice is a pair). Supplying again to an
+ * outline already prepared changes nothing and reports the same numbers. `recipe` reads a recipe's inputs, number
+ * count and layouts (the registry's; a test passes its own).
  */
 export function supplyProgramNumbers(
   outline: LessonPlanOutline,
@@ -3088,11 +3099,16 @@ export function supplyProgramNumbers(
   const first = (outline.course_visuals ?? []).find((visual) => recipe(visual.capability).limit > 0)?.capability;
   const capability = sole ?? (first !== undefined && recipe(first).inputs.length > 0 ? first : undefined);
   if (capability === undefined) return undefined;
-  const { inputs, limit } = recipe(capability);
+  const { inputs, limit, layouts = [{ count: limit, inputs }] } = recipe(capability);
   const declared = outline.numbers ?? [];
-  const missing = limit - declared.length;
-  if (declared.length === 0 || missing < 1 || missing > inputs.length || (!sole && missing !== inputs.length)) return undefined;
-  const supplied = programNumberDefinitions(inputs.slice(inputs.length - missing), declared, language);
+  // The layout whose numbers before the program's the outline declares (as the card's only numbered picture, or those
+  // and the first of the program's).
+  const layout = layouts.find(({ count, inputs: own }) => {
+    const missing = count - declared.length;
+    return missing >= 1 && missing <= own.length && (sole !== undefined || missing === own.length);
+  });
+  if (declared.length === 0 || !layout) return undefined;
+  const supplied = programNumberDefinitions(layout.inputs.slice(layout.inputs.length - (layout.count - declared.length)), declared, language);
   if (!supplied) return undefined;
   outline.numbers = [...declared, ...supplied];
   const supply = { capability, first: declared.length + 1, count: supplied.length };
@@ -3143,19 +3159,31 @@ function outlineNumbersMissing(outline: LessonPlanOutline, section: number): Les
 }
 
 /**
+ * How many lesson numbers a card starts on, read from an outline that declares `declared` (two pictures' needs, the
+ * card the outline's numbers are written for): its `min_lesson_numbers`; for a card whose practice is optional (owner,
+ * 2026-11-28), every number it takes when the outline declares that many (its numbers written with the practice, as
+ * every outline was before the practice was optional), else its pair and demonstration number.
+ */
+function outlineCardNumbers(capability: string, declared: number): number {
+  const layouts = recipeNumberLayouts(capability);
+  return layouts.length > 1 && declared >= layouts[0]!.count ? layouts[0]!.count : recipeMinLessonNumbers(capability);
+}
+
+/**
  * Two course visuals that cannot both be drawn on their own lesson numbers, from the outline alone (35P-04 objective
  * run, PF-10: a chart in section 1 and the times-ten card in section 2 on the card's five numbers). A recipe that
  * declares `min_lesson_numbers` starts on at least that many different lesson numbers (a section's create names each
  * number once) and keeps them its own: its compile refuses another picture on any of them. When two such pictures
  * need more numbers together than the outline declares, they must share one, so the one that starts on fewer goes:
  * the outline's numbers were written for the other (`card`). Only when that other starts on no more than the outline
- * declares (else it goes itself, at once) and the two minimums differ (a tie names neither). Undefined otherwise.
+ * declares (else it goes itself, at once) and the two minimums differ (a tie names neither). Undefined otherwise. A card
+ * whose practice is optional starts on its numbers with practice when the outline declares that many (`outlineCardNumbers`).
  */
 export function certainNumberSharing(outline: LessonPlanOutline | undefined): { visual: number; capability: string; card: string } | undefined {
   const declared = outline?.numbers?.length ?? 0;
   const visuals = outline?.course_visuals ?? [];
   for (const [index, other] of visuals.entries()) {
-    const fewer = recipeMinLessonNumbers(other.capability);
+    const fewer = outlineCardNumbers(other.capability, declared);
     if (!fewer) continue;
     // The overlap a card's problem numbers can take is no sharing: the other picture gets a copy of its own (the
     // compiler's `separateCardProblemNumbers`; PF-10's chart on the times-ten card's amount, PT-15's on the column card's
@@ -3163,7 +3191,7 @@ export function certainNumberSharing(outline: LessonPlanOutline | undefined): { 
     const problems = (capability: string) => Array.from({ length: LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[capability as keyof typeof LESSON_PLAN_CAPABILITY_NUMBER_LIMITS] ?? 0 },
       (_unused, position) => recipeNumberRole(capability, position)).filter((role) => role === "problem").length;
     const card = visuals.find((each) => {
-      const more = recipeMinLessonNumbers(each.capability);
+      const more = outlineCardNumbers(each.capability, declared);
       return each.capability !== other.capability && more > fewer && more <= declared && more + fewer - declared > problems(each.capability);
     });
     if (card) return { visual: index + 1, capability: other.capability, card: card.capability };
@@ -3181,10 +3209,11 @@ export function certainNumberSharing(outline: LessonPlanOutline | undefined): { 
 export function plannedCardOverflow(outline: LessonPlanOutline, sectionOne: LessonPlanSectionDraft, declared: number): { capability: string; card: string; detail: string } | undefined {
   const visuals = outline.course_visuals ?? [];
   const owner = visuals.filter((visual) => RECIPE_HOOKS[visual.capability as keyof typeof RECIPE_HOOKS]?.planned_variables)
-    .reduce<typeof visuals[number] | undefined>((best, visual) => (!best || recipeMinLessonNumbers(visual.capability) > recipeMinLessonNumbers(best.capability) ? visual : best), undefined);
+    .reduce<typeof visuals[number] | undefined>((best, visual) => (!best || outlineCardNumbers(visual.capability, outline.numbers?.length ?? 0) > outlineCardNumbers(best.capability, outline.numbers?.length ?? 0) ? visual : best), undefined);
   if (!owner || owner.create_section === 1) return undefined;
   const limit = LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[owner.capability as keyof typeof LESSON_PLAN_CAPABILITY_NUMBER_LIMITS] ?? 0;
-  if ((outline.numbers?.length ?? 0) < limit) return undefined;
+  // The card's numbers lead the outline: all it takes, or a card without practice's pair and demonstration number.
+  if ((outline.numbers?.length ?? 0) < fewestCardNumbers(owner.capability)) return undefined;
   const planned = RECIPE_HOOKS[owner.capability as keyof typeof RECIPE_HOOKS]!.planned_variables!(outline.numbers!.slice(0, limit).map((number) => number.initial));
   if (planned === undefined || declared + planned <= 16) return undefined;
   const heavy = sectionOne.moments.flatMap((moment) => moment.actions)
@@ -3210,6 +3239,9 @@ export function learnerTasksOllRefused(error: unknown, activities: readonly Less
       .some((number) => named.has(`number_${String(number).padStart(2, "0")}`)));
 }
 
+/** The fewest numbers a card is drawn on (`recipeNumberLayouts`: a card without practice, its pair and demonstration number). */
+const fewestCardNumbers = (capability: string) => Math.min(...recipeNumberLayouts(capability).map((layout) => layout.count));
+
 /** The outline's second cards (a later course visual of a kind that takes one, `second_card_label`), in order. */
 function secondCardVisuals(outline: LessonPlanOutline): Array<{ capability: string; create_section: number; label: string; starts: string }> {
   const visuals = outline.course_visuals ?? [];
@@ -3228,9 +3260,9 @@ function secondCardVisuals(outline: LessonPlanOutline): Array<{ capability: stri
 export function plannedSecondCardOverflow(outline: LessonPlanOutline, declared: number): Array<{ capability: string; section: number; detail: string }> {
   const visuals = outline.course_visuals ?? [];
   const owner = visuals.filter((visual) => RECIPE_HOOKS[visual.capability as keyof typeof RECIPE_HOOKS]?.planned_variables)
-    .reduce<typeof visuals[number] | undefined>((best, visual) => (!best || recipeMinLessonNumbers(visual.capability) > recipeMinLessonNumbers(best.capability) ? visual : best), undefined);
+    .reduce<typeof visuals[number] | undefined>((best, visual) => (!best || outlineCardNumbers(visual.capability, outline.numbers?.length ?? 0) > outlineCardNumbers(best.capability, outline.numbers?.length ?? 0) ? visual : best), undefined);
   const limit = owner ? LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[owner.capability as keyof typeof LESSON_PLAN_CAPABILITY_NUMBER_LIMITS] ?? 0 : 0;
-  const planned = owner && owner.create_section > 1 && (outline.numbers?.length ?? 0) >= limit
+  const planned = owner && owner.create_section > 1 && (outline.numbers?.length ?? 0) >= fewestCardNumbers(owner.capability)
     ? RECIPE_HOOKS[owner.capability as keyof typeof RECIPE_HOOKS]!.planned_variables!(outline.numbers!.slice(0, limit).map((number) => number.initial)) ?? 0 : 0;
   let total = declared + planned;
   return secondCardVisuals(outline).flatMap((second) => {
@@ -3741,7 +3773,7 @@ export async function generateLessonPlanWithModel(
     // The card's own problem and practice numbers, by its roles: a move of any of them is one the card keeps as written.
     const fixed = (number: number) => {
       const position = site.numbers.indexOf(number);
-      const role = position < 0 ? undefined : recipeNumberRole(site.capability, position);
+      const role = position < 0 ? undefined : recipeNumberRole(site.capability, position, site.numbers.length);
       return role === "problem" || role === "practice";
     };
     if (ownCard) {
@@ -3790,7 +3822,7 @@ export async function generateLessonPlanWithModel(
       const number = action.action === "animate" ? action.number : undefined;
       const position = number === undefined ? -1 : site.numbers.indexOf(number);
       const fact = ownCard && number !== undefined && position >= 0
-        ? `lesson number ${number} is the ${entry.card_name ?? site.capability}'s ${entry.number_names?.[position] ?? "number"} ${outline!.numbers?.[number - 1]?.initial}, which stays as written`
+        ? `lesson number ${number} is the ${entry.card_name ?? site.capability}'s ${entry.number_names?.[recipeNumberPlaces(site.capability, site.numbers.length)[position]!] ?? "number"} ${outline!.numbers?.[number - 1]?.initial}, which stays as written`
         : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
       return {
         detail: `${at}: ${fact}; left out`,
@@ -3863,7 +3895,7 @@ export async function generateLessonPlanWithModel(
       const withdrawn = withdrawnFrom(section, capability) ? undefined : withdrawSectionVisual(unlinked, section, capability, fixedRequestParts.length, section === 1);
       if (!withdrawn || cardsIn(withdrawn) !== cardsIn(outline)) return;
       await withdrawBeforePublishing(section, capability, withdrawn, "shares_tap_card_numbers",
-        `the ${capability} visual starts on at least ${recipeMinLessonNumbers(capability)} lesson numbers and the ${card} card on ${recipeMinLessonNumbers(card)}, and the outline declares ${outline.numbers?.length ?? 0}: they would share one`);
+        `the ${capability} visual starts on at least ${outlineCardNumbers(capability, outline.numbers?.length ?? 0)} lesson numbers and the ${card} card on ${outlineCardNumbers(card, outline.numbers?.length ?? 0)}, and the outline declares ${outline.numbers?.length ?? 0}: they would share one`);
     }
   };
   // Every accepted outline, the first and any replacement (review of #63), goes through the same steps:

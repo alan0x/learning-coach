@@ -1,6 +1,6 @@
 // Recipe hooks of the math plugin.
 import { compileMathExpression } from "octos-lesson-language";
-import { LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, type LessonPlan, type LessonPlanMathToken, type LessonPlanOutline, type LessonPlanSectionDraft, type LessonPlanVisualContent } from "../lesson-plan.js";
+import { LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, inRecipeNumberOrder, recipeNumberPlaces, type LessonPlan, type LessonPlanMathToken, type LessonPlanOutline, type LessonPlanSectionDraft, type LessonPlanVisualContent } from "../lesson-plan.js";
 import { lessonText, lessonTextLanguage } from "../lesson-text.js";
 import { assertRange, fail, mathExpressionToOll, optionalNumber, parameters, safeFunctionExpression } from "../recipe-kit.js";
 import { implicitSurfaceDomain } from "../scene3d-surfaces.js";
@@ -200,9 +200,12 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
       if (!definitions.length || definitions.some((definition) => !definition)) return new Map();
       const operation = (content.parameters as Record<string, unknown> | undefined)?.operation;
       const values = definitions.map((definition) => definition!.initial);
-      const columns = placeValueTradeStartFault(values, operation) ? undefined
+      const columns = placeValueTradeStartFault(inRecipeNumberOrder("place_value_trade", values), operation) ? undefined
         : placeValueTradeColumnsOf(operation as "add" | "subtract", placeValueTradeThousandths(values[0]!)!, placeValueTradeThousandths(values[1]!)!).length;
-      definitions.forEach((definition, position) => {
+      // Each number at its place in the card's order (a card without practice: the pair and columns finished).
+      const places = recipeNumberPlaces("place_value_trade", numbers.length);
+      definitions.forEach((definition, index) => {
+        const position = places[index]!;
         definition!.min = position === TRADE_NUMBER.finished ? 0 : Math.min(0, definition!.initial);
         definition!.max = position === TRADE_NUMBER.finished ? columns ?? Math.max(0, definition!.initial) : Math.max(0, definition!.initial);
         delete definition!.student_control;
@@ -232,7 +235,10 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
       const numbers = content.numbers ?? [];
       const definitions = numbers.map((number) => plan.numbers?.[number - 1]);
       if (!definitions.length || definitions.some((definition) => !definition)) return new Map();
-      definitions.forEach((definition, position) => {
+      // Each number at its place in the card's order (a card without practice: the pair and the count in the bigger frame).
+      const places = recipeNumberPlaces("make_ten", numbers.length);
+      definitions.forEach((definition, index) => {
+        const position = places[index]!;
         definition!.min = position >= MAKE_TEN_NUMBER.filled ? 0 : Math.min(0, definition!.initial);
         definition!.max = position === MAKE_TEN_NUMBER.filled ? 10 : position === MAKE_TEN_NUMBER.moved ? 4 : Math.max(0, definition!.initial);
         delete definition!.student_control;
@@ -287,7 +293,10 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
       const numbers = content.numbers ?? [];
       const definitions = numbers.map((number) => plan.numbers?.[number - 1]);
       if (!definitions.length || definitions.some((definition) => !definition)) return new Map();
-      definitions.forEach((definition, position) => {
+      // Each number at its place in the card's order (a card without practice: the pair and compared).
+      const places = recipeNumberPlaces("place_value_compare", numbers.length);
+      definitions.forEach((definition, index) => {
+        const position = places[index]!;
         definition!.min = position === COMPARE_NUMBER.compared ? 0 : Math.min(0, definition!.initial);
         definition!.max = position === COMPARE_NUMBER.compared ? COMPARE_MOST : Math.max(0, definition!.initial);
         delete definition!.student_control;
@@ -298,8 +307,13 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     // Compared moves forward from 0 to the sign; nothing else moves (an animation of another number is left out and
     // recorded; a value past the end is the end).
     number_moves: { state: compareState, moves: compareMoves },
-    // Numbers the card cannot start on go with the outline, before any section is written for them.
-    outline_fault: compareOutlineFault,
+    // Numbers the card cannot start on go with the outline, before any section is written for them. The outline's
+    // numbers at their places: the pair, the practice pair when it has one, then compared (the program's, appended when
+    // the outline leaves it out).
+    outline_fault(values, definitions = []) {
+      const all = values.length === 2 || values.length === 4 ? [...values, 0] : [...values];
+      return compareOutlineFault(inRecipeNumberOrder("place_value_compare", all), inRecipeNumberOrder("place_value_compare", all.map((_value, index) => definitions[index])));
+    },
   },
   number_line: { fit_numbers: fitNumberLineNumbers },
   number_line_compare: { fit_numbers: fitComparedNumbers },
@@ -638,7 +652,9 @@ function secondCardState(capability: string, content: LessonPlanVisualContent, s
   const first = sections.flatMap((section) => section.moments.flatMap((moment) => moment.actions)).map((raw) => raw as { action?: string; kind?: string; content?: LessonPlanVisualContent })
     .find((action) => action.action === "create" && action.kind === "visual" && action.content?.capability === capability)?.content;
   if (!first) return undefined;
-  const found = exampleStart(capability, exampleOf(capability, content.parameters)!, (first.numbers ?? []).map((number) => numbers[number - 1]?.initial ?? Number.NaN), first.parameters as Record<string, unknown> | undefined);
+  // The first card's values at their places (a first card without practice: its practice pair undefined).
+  const firstValues = inRecipeNumberOrder(capability, (first.numbers ?? []).map((number) => numbers[number - 1]?.initial ?? Number.NaN));
+  const found = exampleStart(capability, exampleOf(capability, content.parameters)!, firstValues, first.parameters as Record<string, unknown> | undefined);
   if ("fault" in found) return undefined;
   const merged = { ...content, parameters: { ...(first.parameters ?? {}), ...(content.parameters ?? {}) } } as LessonPlanVisualContent;
   const hook = MATH_HOOKS[capability]!.number_moves!;

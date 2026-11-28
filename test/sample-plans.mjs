@@ -282,26 +282,31 @@ export function placeValuePlan({ number, practice, given, steps = placeValueStep
  * A place-value trade lesson (OLL decision 0026) as a model writes it: the operation, the question's pair, a practice
  * pair and columns finished (0), the demonstration as values of columns finished in moments of their own (every
  * column by default), and the practice as a number target on columns finished. `typed` adds a model's typed
- * question in section 2, placed by the card.
+ * question in section 2, placed by the card. Without `practice` (owner, 2026-11-28: it is not required) the lesson
+ * declares the pair and columns finished alone and has no task, unless `task` writes one anyway.
  */
-export function placeValueTradePlan({ operation, numbers, practice, steps, prompt, hints = ["Start with any column."], typed = false }) {
+export function placeValueTradePlan({ operation, numbers, practice, steps, prompt, hints = ["Start with any column."], typed = false, task = practice !== undefined }) {
   const plan = samplePlan("place_value_trade");
-  const written = [...numbers, ...practice, 0];
-  plan.numbers = written.map((initial, position) => ({ initial, min: 0, max: Math.max(initial, position === 4 ? 6 : 0), label: ["first number", "second number", "practice first", "practice second", "columns finished"][position] }));
+  const labels = ["first number", "second number", ...(practice ? ["practice first", "practice second"] : []), "columns finished"];
+  const written = [...numbers, ...(practice ?? []), 0];
+  const finishedAt = written.length;
+  plan.numbers = written.map((initial, position) => ({ initial, min: 0, max: Math.max(initial, position === finishedAt - 1 ? 6 : 0), label: labels[position] }));
   const first = plan.sections[0].moments[0];
   first.actions = first.actions.filter((action) => action.action !== "animate");
-  first.actions[0].content = { capability: "place_value_trade", parameters: { operation }, numbers: [1, 2, 3, 4, 5] };
+  first.actions[0].content = { capability: "place_value_trade", parameters: { operation }, numbers: written.map((_value, index) => index + 1) };
   const finished = steps ?? Array.from({ length: placeValueTradeColumnCount(operation, numbers) }, (_, k) => k + 1);
   plan.sections[0].moments.push(...finished.map((value, index) => ({
     narration: `Step ${index + 1}.`,
-    actions: [{ action: "animate", number: 5, end_value: value, duration_intent: "brief", timing: "during_speech" }],
+    actions: [{ action: "animate", number: finishedAt, end_value: value, duration_intent: "brief", timing: "during_speech" }],
   })));
-  plan.sections[0].student_activities = [{
-    kind: "number_target",
-    prompt: prompt ?? (operation === "add" ? "Your turn: add the new pair on the chart." : "Your turn: subtract the new pair on the chart."),
-    number_controls: [{ number: 5, controls: ["slider"] }],
-    value: placeValueTradeColumnCount(operation, practice), tolerance: 0.5, hints,
-  }];
+  if (task) {
+    plan.sections[0].student_activities = [{
+      kind: "number_target",
+      prompt: prompt ?? (operation === "add" ? "Your turn: add the new pair on the chart." : "Your turn: subtract the new pair on the chart."),
+      number_controls: [{ number: finishedAt, controls: ["slider"] }],
+      value: placeValueTradeColumnCount(operation, practice ?? numbers), tolerance: 0.5, hints,
+    }];
+  } else delete plan.sections[0].student_activities;
   if (typed) {
     const answer = String(Number((operation === "add" ? numbers[0] + numbers[1] : numbers[0] - numbers[1]).toFixed(2)));
     plan.sections[1].student_activities = [{
@@ -318,23 +323,29 @@ export function placeValueTradePlan({ operation, numbers, practice, steps, promp
  * demonstration as values of the count in moments of their own (10 by default), and the practice as a number target
  * on the count (10). `typed` adds a model's typed question in section 2, placed by the card.
  */
-export function makeTenPlan({ numbers, practice, steps = [10], prompt, hints = ["How many more does the bigger number need to make ten?"], typed = false }) {
+export function makeTenPlan({ numbers, practice, steps = [10], prompt, hints = ["How many more does the bigger number need to make ten?"], typed = false, task = practice !== undefined }) {
   const plan = samplePlan("make_ten");
-  const written = [...numbers, ...practice, Math.max(...numbers), 0];
-  plan.numbers = written.map((initial, position) => ({ initial, min: 0, max: position === 4 ? 10 : position === 5 ? 4 : initial, label: ["first number", "second number", "practice first", "practice second", "in the bigger frame", "moved"][position] }));
+  // Without `practice` (owner, 2026-11-28: it is not required): the pair and the count in the bigger frame alone (no
+  // count moved), and no task unless `task` writes one anyway.
+  const written = practice ? [...numbers, ...practice, Math.max(...numbers), 0] : [...numbers, Math.max(...numbers)];
+  const labels = practice ? ["first number", "second number", "practice first", "practice second", "in the bigger frame", "moved"] : ["first number", "second number", "in the bigger frame"];
+  const filledAt = practice ? 5 : 3;
+  plan.numbers = written.map((initial, position) => ({ initial, min: 0, max: position === filledAt - 1 ? 10 : position === 5 ? 4 : initial, label: labels[position] }));
   const first = plan.sections[0].moments[0];
   first.actions = first.actions.filter((action) => action.action !== "animate");
-  first.actions[0].content = { capability: "make_ten", parameters: {}, numbers: [1, 2, 3, 4, 5, 6] };
+  first.actions[0].content = { capability: "make_ten", parameters: {}, numbers: written.map((_value, index) => index + 1) };
   plan.sections[0].moments.push(...steps.map((value, index) => ({
     narration: `Step ${index + 1}.`,
-    actions: [{ action: "animate", number: 5, end_value: value, duration_intent: "brief", timing: "during_speech" }],
+    actions: [{ action: "animate", number: filledAt, end_value: value, duration_intent: "brief", timing: "during_speech" }],
   })));
-  plan.sections[0].student_activities = [{
-    kind: "number_target",
-    prompt: prompt ?? "Your turn: make a ten with the new pair.",
-    number_controls: [{ number: 5, controls: ["slider"] }],
-    value: 10, tolerance: 0.5, hints,
-  }];
+  if (task) {
+    plan.sections[0].student_activities = [{
+      kind: "number_target",
+      prompt: prompt ?? "Your turn: make a ten with the new pair.",
+      number_controls: [{ number: filledAt, controls: ["slider"] }],
+      value: 10, tolerance: 0.5, hints,
+    }];
+  } else delete plan.sections[0].student_activities;
   if (typed) {
     plan.sections[1].student_activities = [{
       kind: "numeric_answer", prompt: `What is ${numbers[0]} + ${numbers[1]}?`, answer: String(numbers[0] + numbers[1]), check: String(numbers[0] + numbers[1]),
@@ -357,24 +368,29 @@ export function writtenOutlineNumber(text, label) {
  * practice pair, and compared (0; the program supplies it when `withCompared` is false). The demonstration is values of
  * compared in moments of their own (to the sign by default: `steps`), and the practice a number target on compared.
  */
-export function comparePlan({ numbers, practice, steps = [8], prompt, hints = ["Start at the left."], withCompared = true, typed }) {
+export function comparePlan({ numbers, practice, steps = [8], prompt, hints = ["Start at the left."], withCompared = true, typed, task = practice !== undefined }) {
   const plan = samplePlan("place_value_compare");
-  const labels = ["first number", "second number", "practice first", "practice second"];
-  plan.numbers = [...numbers, ...practice].map((text, position) => writtenOutlineNumber(text, labels[position]));
+  // Without `practice` (owner, 2026-11-28: it is not required): the pair and compared alone, and no task unless `task`
+  // writes one anyway.
+  const labels = ["first number", "second number", ...(practice ? ["practice first", "practice second"] : [])];
+  plan.numbers = [...numbers, ...(practice ?? [])].map((text, position) => writtenOutlineNumber(text, labels[position]));
+  const comparedAt = plan.numbers.length + 1;
   if (withCompared) plan.numbers.push({ initial: 0, min: 0, max: 8, label: "places compared" });
   const first = plan.sections[0].moments[0];
   first.actions = first.actions.filter((action) => action.action !== "animate");
-  first.actions[0].content = { capability: "place_value_compare", parameters: {}, numbers: [1, 2, 3, 4, 5] };
+  first.actions[0].content = { capability: "place_value_compare", parameters: {}, numbers: Array.from({ length: comparedAt }, (_unused, index) => index + 1) };
   plan.sections[0].moments.push(...steps.map((value, index) => ({
     narration: `Step ${index + 1}.`,
-    actions: [{ action: "animate", number: 5, end_value: value, duration_intent: "brief", timing: "during_speech" }],
+    actions: [{ action: "animate", number: comparedAt, end_value: value, duration_intent: "brief", timing: "during_speech" }],
   })));
-  plan.sections[0].student_activities = [{
-    kind: "number_target",
-    prompt: prompt ?? "Your turn: compare the new pair.",
-    number_controls: [{ number: 5, controls: ["slider"] }],
-    value: 4, tolerance: 0.5, hints,
-  }];
+  if (task) {
+    plan.sections[0].student_activities = [{
+      kind: "number_target",
+      prompt: prompt ?? "Your turn: compare the new pair.",
+      number_controls: [{ number: comparedAt, controls: ["slider"] }],
+      value: 4, tolerance: 0.5, hints,
+    }];
+  } else delete plan.sections[0].student_activities;
   if (typed) {
     plan.sections[1].student_activities = [{
       kind: "numeric_answer", prompt: typed.prompt, answer: typed.answer, check: typed.answer,

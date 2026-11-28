@@ -48,11 +48,12 @@ export function isSecondCard(capability: string, content: { parameters?: Record<
 
 /**
  * The second card's full starting values, in the kind's number order (its example pair where the question's pair
- * goes, the first card's practice, its demonstration fresh), from the first card's values (in its order, as the outline
- * declares them) and parameters; or why the example cannot be drawn, as a fact. The example is another of the kind:
+ * goes, the first card's practice, its demonstration fresh), from the first card's values (at their places in its
+ * order: a first card without practice has its practice pair undefined, and so has the second card) and parameters;
+ * or why the example cannot be drawn, as a fact. The example is another of the kind:
  * never the question's pair nor the practice's (the same two numbers in the other order are the same sum).
  */
-export function exampleStart(capability: SecondCardKind, example: readonly number[], first: readonly number[], firstParameters: Record<string, unknown> | undefined):
+export function exampleStart(capability: SecondCardKind, example: readonly number[], first: ReadonlyArray<number | undefined>, firstParameters: Record<string, unknown> | undefined):
   { start: number[] } | { fault: string } {
   const [x, y] = example as [number, number];
   if (![x, y].every((value) => Number.isFinite(value))) return { fault: `the second ${cardName(capability)} writes its example's two numbers (${SECOND_CARDS[capability].parameters.join(", ")})` };
@@ -82,7 +83,7 @@ export function exampleStart(capability: SecondCardKind, example: readonly numbe
     if (same(x, y, pa!, pb!, ordered)) return { fault: `the second place-value trade card's example ${x}, ${y} is the practice pair, which the learner works after class` };
     return { start: [x, y, pa!, pb!, 0] };
   }
-  const found = timesTenStartProblem(first);
+  const found = timesTenStartProblem(first as readonly number[]);
   if ("fault" in found) return { fault: `the times-ten card the lesson starts with has no problem: ${found.fault}` };
   const [X, Y] = [placeValueThousandths(x), placeValueThousandths(y)];
   if (X === undefined || Y === undefined) return { fault: "the second times-ten card's example is two numbers above 0 with at most three decimal places" };

@@ -1,7 +1,7 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
-import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, countRange, isNumberLineCapability, recipeDeclares, recipeNumberRole, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
+import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, countRange, isNumberLineCapability, recipeDeclares, recipeNumberPlaces, recipeNumberRole, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
 import { PLUGIN_COMPILERS, VISUAL_COMPILERS } from "./plugins/compilers.js";
 import { INSTALLED_PLUGINS, RECIPE_PLUGIN } from "./plugins/index.js";
@@ -573,11 +573,13 @@ export function separateCardProblemNumbers(plan: Pick<LessonPlan, "numbers" | "s
       return;
     }
     const map = new Map<number, number>();
-    // A card drawn on fewer numbers than its kind takes (a second card: the one its demonstration moves) reads each
-    // number's role at its place in the kind's order (review of #199, B2: its number is the demonstration's).
-    const places = RECIPE_HOOKS[content.capability]?.second_card?.(content, plan.sections, numbers.slice(0, outlineDefinitions.length))?.positions;
+    // A card drawn on fewer numbers than its kind takes (a second card: the one its demonstration moves; a card without
+    // practice: the pair and its demonstration's) reads each number's role at its place in the kind's order (review of
+    // #199, B2: its number is the demonstration's).
+    const places = RECIPE_HOOKS[content.capability]?.second_card?.(content, plan.sections, numbers.slice(0, outlineDefinitions.length))?.positions
+      ?? recipeNumberPlaces(content.capability, content.numbers.length);
     content.numbers.forEach((number, index) => {
-      const position = places?.[index] ?? index;
+      const position = places[index] ?? index;
       const role = recipeNumberRole(content.capability, position);
       const held = first.get(number);
       if (!held) { first.set(number, { picture, role }); return; }
@@ -771,11 +773,14 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           const role = recipeNumberRole(capability, ignored.position);
           if (entry.wrong_number_moves === "refused" && (role === "problem" || role === "practice")) {
             const numbers = visual.mover!.numbers;
-            const demonstration = numbers.findIndex((_number, position) => recipeNumberRole(capability, position) === "demonstration");
+            // Each number's place in the card's order (a card without practice: the pair and its demonstration's).
+            const places = visual.mover!.positions ?? numbers.map((_number, index) => index);
+            const number = numbers[places.indexOf(ignored.position)];
+            const demonstration = places.findIndex((place) => recipeNumberRole(capability, place) === "demonstration");
             const name = (position: number) => entry.number_names?.[position] ?? "number";
             fail(CARD_NUMBER_STAYS, `${momentPath}.actions[${at.offset}].end_value`,
-              `lesson number ${numbers[ignored.position]} is the ${entry.card_name ?? capability}'s ${name(ignored.position)} ${plan.numbers?.[numbers[ignored.position]! - 1]?.initial}, which stays as written`
-                + (demonstration >= 0 ? `; the demonstration moves lesson number ${numbers[demonstration]}, the ${name(demonstration)}` : ""), capability);
+              `lesson number ${number} is the ${entry.card_name ?? capability}'s ${name(ignored.position)} ${plan.numbers?.[number! - 1]?.initial}, which stays as written`
+                + (demonstration >= 0 ? `; the demonstration moves lesson number ${numbers[demonstration]}, the ${name(places[demonstration]!)}` : ""), capability);
           }
           left.add(at.offset);
           viewAdjustments.push({ section: sectionIndex, reason: "animation_left_out", detail: `${momentPath}.actions[${at.offset}]: ${ignored.reason}; left out` });

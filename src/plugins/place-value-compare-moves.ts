@@ -4,7 +4,8 @@
 // demonstration has judged from the left, then one more for the sign (0 at the start: the program supplies it). Each
 // number keeps the decimals it is written with (0.70 is not 0.7): the outline's number carries them
 // (`written_decimals`, read from the model's own mantissa and scale), and the card binds them when any of the four is
-// written with a trailing zero.
+// written with a trailing zero. The practice pair is optional (owner, 2026-11-28): a card without one has the pair and
+// "compared" alone, and these rules read its numbers at their places, the practice pair undefined (`inRecipeNumberOrder`).
 // The demonstration moves only "compared": forward, a whole number at a time, the card judging one column for each
 // and choosing the sign at the end. A value past the end is the end (the demonstration runs to the sign; owner,
 // 2026-11-27). Values are as the model writes them (0.625); the card holds thousandths. These rules are pure, so the
@@ -39,16 +40,19 @@ export const compareNumeral = (n: PlaceValueCompareNumber): string =>
   `${Math.floor(n.value / 1000)}${n.dec ? `.${String(n.value % 1000).padStart(3, "0").slice(0, n.dec)}` : ""}`;
 
 /**
- * The pair and the practice pair the card's five lesson numbers make (each number with its written decimals), or why
- * the card cannot start on them (a sentence for the model). Every fault OLL would refuse at the card is found here,
+ * The pair and the practice pair the card's five lesson numbers make (each number with its written decimals; at their
+ * places: a card without practice has the practice pair undefined, and so has the result), or why the card cannot
+ * start on them (a sentence for the model). Every fault OLL would refuse at the card is found here,
  * so the compiler names the card and a section whose repairs are spent on it loses the picture, not the lesson.
  */
-export function compareStartProblem(values: readonly number[], written: ReadonlyArray<number | undefined> = []):
-  { pair: PlaceValueComparePair; practice: PlaceValueComparePair; numbers: PlaceValueCompareNumber[] } | { fault: string } {
+export function compareStartProblem(values: ReadonlyArray<number | undefined>, written: ReadonlyArray<number | undefined> = []):
+  { pair: PlaceValueComparePair; practice?: PlaceValueComparePair; numbers: Array<PlaceValueCompareNumber | undefined> } | { fault: string } {
   if (values.length !== 5) {
-    return { fault: "the card takes five lesson numbers, in order: the two numbers to compare (as the question writes them: 0.70 keeps its zero), the practice pair (another pair, for the learner) and compared (the program's: the card opens at 0)" };
+    return { fault: "the card takes five lesson numbers, in order: the two numbers to compare (as the question writes them: 0.70 keeps its zero), the practice pair (another pair, for the learner) and compared (the program's: the card opens at 0); or, with no practice, three: the two numbers and compared" };
   }
-  const numbers = values.slice(0, 4).map((value, i) => compareNumberOf(value, written[i]));
+  // No practice (owner, 2026-11-28): the practice pair is undefined, and only the question's pair is read.
+  const practiced = values[2] !== undefined || values[3] !== undefined;
+  const numbers = values.slice(0, practiced ? 4 : 2).map((value, i) => (value === undefined ? undefined : compareNumberOf(value, written[i])));
   if (numbers.some((n) => n === undefined)) return { fault: "the two numbers and the practice pair are numbers from 0 to 9,999,999 with at most three decimal places (thousandths)" };
   const [a, b, pa, pb] = numbers as [PlaceValueCompareNumber, PlaceValueCompareNumber, PlaceValueCompareNumber, PlaceValueCompareNumber];
   const fault = placeValueCompareFault(a, b);
@@ -58,6 +62,7 @@ export function compareStartProblem(values: readonly number[], written: Readonly
       : `the question's pair: ${placeValueCompareFaultText(fault, a, b)}` };
   }
   const pair = placeValueComparePairOf(a, b);
+  if (!practiced) return { pair, numbers: [a, b, undefined, undefined] };
   const practiceFault = placeValueComparePracticeFault(pair, pa, pb);
   if (practiceFault) {
     return { fault: practiceFault === "same_pair"
@@ -75,11 +80,12 @@ export function compareStartProblem(values: readonly number[], written: Readonly
 }
 
 /**
- * Why the card cannot start on the outline's numbers (the program's compared included), or undefined. The outline's
- * numbers carry the decimals the model wrote them with (`written_decimals`), so 0.7 written twice is refused here, as
- * the outline is read, never after a section's attempts (review of #198).
+ * Why the card cannot start on the outline's numbers (the program's compared included, at their places: the recipe's
+ * hook places them, `inRecipeNumberOrder`), or undefined. The outline's numbers carry the decimals the model wrote them
+ * with (`written_decimals`), so 0.7 written twice is refused here, as the outline is read, never after a section's
+ * attempts (review of #198).
  */
-export const compareOutlineFault = (values: readonly number[], definitions: ReadonlyArray<{ written_decimals?: number }> = []): string | undefined => {
+export const compareOutlineFault = (values: ReadonlyArray<number | undefined>, definitions: ReadonlyArray<{ written_decimals?: number } | undefined> = []): string | undefined => {
   const found = compareStartProblem(values.length === 4 ? [...values, 0] : values, definitions.map((definition) => definition?.written_decimals));
   return "fault" in found ? found.fault : undefined;
 };
@@ -129,7 +135,7 @@ export function compareMoves(state: readonly number[], moves: ReadonlyArray<{ po
     // The two numbers and the practice pair never move: an animation of one is left out (and recorded), not
     // refused, so a section's repairs are not spent on it (as the times-ten card, review of #188).
     if (move.position >= 0 && move.position < COMPARE_NUMBER.compared && move.to !== current[move.position]) {
-      ignored.push({ index, position: move.position, reason: "the two numbers and the practice pair stay as written: the demonstration moves only compared (the card's fifth lesson number)" });
+      ignored.push({ index, position: move.position, reason: "the two numbers and the practice pair stay as written: the demonstration moves only compared" });
       continue;
     }
     if (move.position < COMPARE_NUMBER.compared) { steps.push({ position: move.position, from: current, to: [...current] }); continue; }

@@ -114,6 +114,24 @@ test("every development case's ideal lesson compiles and passes the judge, in En
   }
 });
 
+test("without practice (owner, 2026-11-28: it is not required), every development case's lesson still draws the card, plays every column and passes the judge", () => {
+  const served = CASES.filter((item) => !item.expect.forbid);
+  const entries = served.flatMap((item) => ["en-US", "zh-CN"].map((language) => [`${item.id} ${language}`, { operation: item.expect.operation, numbers: item.expect.numbers.map(Number) }, language, item]));
+  const result = withTrial(compileScript(entries));
+  for (const [id, , language, item] of entries) {
+    assert.ok(!result[id].error, `${id}: ${result[id].message}`);
+    assert.deepEqual(result[id].verdict.checks.filter((check) => !check.pass), [], id);
+    // Only the notes about the learner's task: there is none, and no typed answer after it.
+    assert.deepEqual(result[id].verdict.notes.filter((note) => !note.pass).map((note) => note.check), ["the learner has a task on the card", "a typed answer follows"], id);
+    assert.deepEqual(result[id].adjustments, [], id);
+    assert.deepEqual(result[id].lesson.lesson.tasks ?? [], [], id);
+    const write = result[id].lesson.steps[0].beats[0].actions[0];
+    assert.equal(result[id].lesson.lesson.variables.length, 3 + write.content.places.length, id);
+    assert.equal(write.content.language, language === "zh-CN" ? "zh-CN" : undefined, id);
+    assert.equal(write.content.operation, item.expect.operation, id);
+  }
+});
+
 test("the demonstration plays in the model's own moments: each value of columns finished, forward; a lesson may stop partway", () => {
   const result = withTrial(compileScript([
     ["every", { operation: "add", numbers: [3486, 2739], practice: [4658, 1573] }, "en-US"],
@@ -462,13 +480,14 @@ test("the model's own fifth number is kept, and an outline of another count is n
   const own = stubbedRun(`outline.numbers[4].label = "done so far";`);
   assert.equal(own.error, undefined);
   assert.deepEqual(own.numbers.map((number) => number.label), ["first number", "second number", "practice first", "practice second", "done so far"]);
-  // Three numbers: nothing is supplied (the program does not guess which number is missing); the card goes at once.
-  const three = stubbedRun(`
-    outline.numbers = outline.numbers.slice(0, 3);
-    for (const moment of first.moments) for (const create of moment.visual_creates ?? []) create.content.numbers = [1, 2, 3];
+  // One number: nothing is supplied (the program does not guess which number is missing); the card goes at once. (Three
+  // are the card without practice, the pair and columns finished: card-practice-optional.test.mjs.)
+  const one = stubbedRun(`
+    outline.numbers = outline.numbers.slice(0, 1);
+    for (const moment of first.moments) for (const create of moment.visual_creates ?? []) create.content.numbers = [1];
   `);
-  assert.deepEqual(three.requests.map((request) => request.label), ["lesson-plan-bootstrap", "lesson-plan-outline"]);
-  assert.deepEqual(three.adjustments, [{ kind: "visual_removed", section: 1, capability: "place_value_trade", reason: "outline_numbers_missing" }]);
+  assert.deepEqual(one.requests.map((request) => request.label), ["lesson-plan-bootstrap", "lesson-plan-outline"]);
+  assert.deepEqual(one.adjustments, [{ kind: "visual_removed", section: 1, capability: "place_value_trade", reason: "outline_numbers_missing" }]);
 });
 
 test("PT-04's shape: an outline with no numbers loses the card at once, with no section written or retried for it", () => {
@@ -601,7 +620,10 @@ test("the trial's guidance asks for the card's numbers in the outline (default r
     const api = await import(${here("../lesson-plan.js")});
     console.log(JSON.stringify(api.LESSON_PLAN_CAPABILITY_REGISTRY.place_value_trade.model_guidance));
   `);
-  assert.match(guidance, /outline 的 numbers 依次写这五个数（不动的也要写）/u);
+  // The pair, the practice pair when the lesson gives one (owner, 2026-11-28: it is not required), columns finished last.
+  assert.match(guidance, /outline 的 numbers 依次写：第一个数、第二个数（减法第一个数不小于第二个数）；要留课后练习时再写练习的第一个数、练习的第二个数，不留就不写；最后写做完了几列（不写时程序补在最后）。/u);
+  assert.match(guidance, /练习不是一定要有/u);
+  assert.doesNotMatch(guidance, /第五个数|五个数/u);
   // The demonstration works through every column to the answer (owner, 2026-11-27, PT-12); no check enforces it.
   assert.match(guidance, /演示做完每一列，一直到得数/u);
   assert.doesNotMatch(guidance, /可以只演示几列/u);

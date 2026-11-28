@@ -74,11 +74,65 @@ export function recipeProgramNumbers(capability: string | undefined): ReadonlyAr
   return Array.isArray(declared) ? declared as ReadonlyArray<ProgramNumberInput> : [];
 }
 
-/** What a card's number at `position` is to it (`number_roles`): undefined for a recipe that declares none. */
+/**
+ * What a card's number at `position` is to it (`number_roles`): undefined for a recipe that declares none. With
+ * `count`, `position` is the number's index in a create naming `count` numbers, read at its place
+ * (`recipeNumberPlaces`: a card without practice).
+ */
 export type NumberRole = "problem" | "practice" | "demonstration" | "program";
-export function recipeNumberRole(capability: string | undefined, position: number): NumberRole | undefined {
+export function recipeNumberRole(capability: string | undefined, position: number, count?: number): NumberRole | undefined {
   const roles = recipeEntry(capability)?.number_roles;
-  return Array.isArray(roles) ? roles[position] as NumberRole | undefined : undefined;
+  const place = count === undefined ? position : recipeNumberPlaces(capability, count)[position];
+  return Array.isArray(roles) && place !== undefined ? roles[place] as NumberRole | undefined : undefined;
+}
+
+/**
+ * The places in a card's number order (`number_roles`) that the `count` numbers a create names fill, in order (owner,
+ * 2026-11-28: after-class practice is not required). A card whose practice is optional (`practice_optional`) drawn on
+ * its question's numbers and its demonstration's alone has no practice: its numbers fill those places (the trade
+ * card's first number, second number and columns finished are places 0, 1 and 4). Every other count fills the places
+ * in order, as before. The layout is read from the count alone and no count means two things: the practice is a pair,
+ * and a card without one takes no learner's count either (make ten's count moved, which only the practice changes).
+ */
+export function recipeNumberPlaces(capability: string | undefined, count: number): number[] {
+  const inOrder = Array.from({ length: count }, (_unused, index) => index);
+  const entry = recipeEntry(capability);
+  const roles = entry?.number_roles;
+  if (entry?.practice_optional !== true || !Array.isArray(roles)) return inOrder;
+  const kept = roles.flatMap((role, place) => (role === "problem" || role === "demonstration" ? [place] : []));
+  return count === kept.length && kept.length < roles.length ? kept : inOrder;
+}
+
+/**
+ * A card's values (one per number its create names, in that order) at their places in the card's number order
+ * (`recipeNumberPlaces`): a place the create does not fill (a card's practice, when it has none) is undefined. The
+ * values as they are for any create that fills its places in order.
+ */
+export function inRecipeNumberOrder<T>(capability: string | undefined, values: readonly T[]): Array<T | undefined> {
+  const places = recipeNumberPlaces(capability, values.length);
+  if (places.every((place, index) => place === index)) return [...values];
+  const roles = recipeEntry(capability)?.number_roles as readonly unknown[];
+  const ordered = Array.from({ length: roles.length }, (): T | undefined => undefined);
+  places.forEach((place, index) => { ordered[place] = values[index]; });
+  return ordered;
+}
+
+/**
+ * The numbers a card can be drawn on, by layout: every number it takes, and for a card whose practice is optional the
+ * question's and the demonstration's alone (`recipeNumberPlaces`). Each with the program-supplied inputs it takes
+ * (`program_number_inputs`, trailing): those at its places (without practice, make ten's count in the bigger frame,
+ * not its count moved).
+ */
+export function recipeNumberLayouts(capability: string | undefined): Array<{ count: number; inputs: ReadonlyArray<ProgramNumberInput> }> {
+  const entry = recipeEntry(capability);
+  const limit = Array.isArray(entry?.number_inputs) ? (entry!.number_inputs as readonly unknown[]).length : 0;
+  const inputs = recipeProgramNumbers(capability);
+  const layout = (places: readonly number[]) => ({ count: places.length, inputs: inputs.filter((_input, index) => places.includes(limit - inputs.length + index)) });
+  const full = layout(Array.from({ length: limit }, (_unused, index) => index));
+  const roles = entry?.number_roles;
+  if (entry?.practice_optional !== true || !Array.isArray(roles)) return [full];
+  const kept = roles.flatMap((role, place) => (role === "problem" || role === "demonstration" ? [place] : []));
+  return kept.length < limit ? [full, layout(kept)] : [full];
 }
 
 /**

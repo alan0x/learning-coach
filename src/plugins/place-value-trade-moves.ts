@@ -1,7 +1,9 @@
 // How the place-value trade card's lesson numbers change (OLL decision 0026, need 35P-07): adding and
 // subtracting on the place-value chart, drawn as the written column method. The model writes five lesson
 // numbers, in order: the question's two numbers, a practice pair (another pair, of the same columns) and
-// "columns finished, counting from the right" (0 at the start). The demonstration moves only the last: each
+// "columns finished, counting from the right" (0 at the start). The practice pair is optional (owner, 2026-11-28): a
+// card without one has the pair and columns finished alone, and these rules read its numbers at their places, the
+// practice pair undefined (`inRecipeNumberOrder`). The demonstration moves only columns finished: each
 // value finishes one more column from the right, and the card plays that column's bring-down, trades and
 // breaks by its own rules. The numbers never move in the lesson. These rules are pure, so the compiler, the
 // model's section facts and the judge agree on every value; the card's own rules (faults, columns) are OLL's.
@@ -36,15 +38,18 @@ const span = (columns: readonly number[]) => `${placeValueColumnName(columns[0]!
 
 /**
  * Why the card cannot start on these lesson numbers ([first, second, practice first, practice second, columns
- * finished]) with this operation, or undefined. Every fault OLL would refuse at the card is found here first, so
+ * finished], at their places: a card without practice has the practice pair undefined) with this operation, or
+ * undefined. Every fault OLL would refuse at the card is found here first, so
  * the compiler names the card and a section whose repairs are spent on it loses the picture, not the lesson.
  */
-export function placeValueTradeStartFault(values: readonly number[], operation: unknown): string | undefined {
+export function placeValueTradeStartFault(values: ReadonlyArray<number | undefined>, operation: unknown): string | undefined {
   if (!PLACE_VALUE_TRADE_OPERATIONS.includes(operation as PlaceValueTradeOperation)) return "operation is add or subtract";
   if (values.length !== 5) {
-    return "the card takes five lesson numbers, in order: the first number, the second number, the practice pair's first and second number (another pair of the same columns, for the learner), and columns finished (0 at the start)";
+    return "the card takes five lesson numbers, in order: the first number, the second number, the practice pair's first and second number (another pair of the same columns, for the learner), and columns finished (0 at the start); or, with no practice, three: the first number, the second number and columns finished";
   }
-  const thousandths = values.slice(0, 4).map(placeValueTradeThousandths);
+  // No practice (owner, 2026-11-28): the practice pair is undefined, and only the question's pair is read.
+  const practiced = values[2] !== undefined || values[3] !== undefined;
+  const thousandths = values.slice(0, practiced ? 4 : 2).map((value) => (value === undefined ? undefined : placeValueTradeThousandths(value)));
   for (const [index, value] of thousandths.entries()) {
     if (value === undefined) return `the ${ROLES[index]} is a number from 0 to 999,999.99 with at most two decimal places (hundredths): the card's last column is the hundredths`;
   }
@@ -52,6 +57,7 @@ export function placeValueTradeStartFault(values: readonly number[], operation: 
   const op = operation as PlaceValueTradeOperation;
   const fault = placeValueTradeFault(op, a!, b!);
   if (fault) return `the question's pair: ${placeValueTradeFaultText(fault, op, a, b)}`;
+  if (!practiced) return undefined;
   const practiceFault = placeValueTradeFault(op, pa!, pb!);
   if (practiceFault) return `the practice pair: ${placeValueTradeFaultText(practiceFault, op, pa, pb)}`;
   if (pa === a && pb === b) {
@@ -114,7 +120,7 @@ export function placeValueTradeMove(state: readonly number[], position: number, 
   const columns = stateColumns(state);
   const n = columns?.length ?? 0;
   if (position !== TRADE_NUMBER.finished) {
-    return `the two numbers and the practice pair stay as written: the demonstration moves only columns finished (the card's fifth lesson number), from 0 up to ${n}, and the card plays each column`;
+    return `the two numbers and the practice pair stay as written: the demonstration moves only columns finished, from 0 up to ${n}, and the card plays each column`;
   }
   const from = state[TRADE_NUMBER.finished]!;
   const next = columns ? placeValueTradeNext(columns, from) : "";
@@ -137,7 +143,7 @@ export function placeValueTradeMoves(state: readonly number[], moves: ReadonlyAr
     // The pair and the practice pair never move: an animation of one is left out (and recorded by the compiler), not
     // refused, as the times-ten card's are (#188); a picture that shows the pair moves a copy of its own.
     if (move.position >= TRADE_NUMBER.first && move.position < TRADE_NUMBER.finished && move.to !== current[move.position]) {
-      ignored.push({ index, position: move.position, reason: "the two numbers and the practice pair stay as written: the demonstration moves only columns finished (the card's fifth lesson number)" });
+      ignored.push({ index, position: move.position, reason: "the two numbers and the practice pair stay as written: the demonstration moves only columns finished" });
       continue;
     }
     const result = placeValueTradeMove(current, move.position, move.to);

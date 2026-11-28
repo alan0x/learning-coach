@@ -247,8 +247,13 @@ export const MATH_RECIPES = {
     // card's most columns, OLL's own limit), and a create naming only those four is bound to it. A model's own
     // fifth is kept, and bound the same way when the outline holds only the card's five numbers.
     program_number_inputs: [{ initial: 0, min: 0, max: PLACE_VALUE_TRADE_MAX_COLUMNS, label: "做完了几列" }],
-    // The card starts on no fewer: an outline that declares fewer loses it at once (a section cannot add one).
-    min_lesson_numbers: 5,
+    // The practice pair is optional (owner, 2026-11-28: after-class practice is not required): a card on the pair and
+    // columns finished alone has none (`recipeNumberPlaces`), and an outline that declares only the pair gets columns
+    // finished after it, as the third number.
+    practice_optional: true,
+    // The card starts on no fewer (the pair and columns finished): an outline that declares fewer loses it at once (a
+    // section cannot add one).
+    min_lesson_numbers: 3,
     parameter_names: ["operation", "example_first_number", "example_second_number"],
     model_parameter_names: ["operation", "example_first_number", "example_second_number"],
     required_model_schema_parameters: ["operation"],
@@ -261,7 +266,7 @@ export const MATH_RECIPES = {
     // fixed text says how it is used.
     student_controls: [],
     required_features: ["column_add_subtract_trades"],
-    model_guidance: "数位表加减（竖式，进位、退位就是交换）：多位数加减（到十万位）和小数加减（到百分位），至少有一位要进位或退位，最多六列（从两个数最低的一位到两个数和得数最高的一位）。不用于摆数、拆数、比较、凑整、乘法，也不用于低年级的凑十（用方块）。operation 写 add 或 subtract。outline 的 numbers 依次写这五个数（不动的也要写）：第一个数、第二个数（减法第一个数不小于第二个数）、练习的第一个数、练习的第二个数、做完了几列。数值写实际大小（2.75），最多两位小数。练习的一对是另一对（不是题目的，免得孩子照抄演示），也要进位或退位，列和题目的一样（同样多的整数位和小数位，题目的得数多出一位时练习的也多出一位）。做完了几列从最右边一列数起，写 0：表一开始一列也没有做。演示时把它动画到 1、2……：每到一个值，程序按规则做完右边又一列（合起来、满十换一、不够拆一），只往前走，同一个值再写表不变；演示做完每一列，一直到得数（最后一个值是列数）。两个数和练习的数不动画。要在后面的节再讲另一个例子，outline 在那一节再规划一张数位表加减卡片（一课最多两张）；那一节在这张卡片的 parameters 里写例子的两个数 example_first_number、example_second_number（另一对，列和题目的一样，不是题目的，也不是练习的），运算和第一张一样，程序给它演示用的数；第二张卡片只演示，另一个例子画在第二张卡片上，不用练习的数，练习仍在第一张上。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。练习：对做完了几列写一个数值目标题，目标由程序定，这个数和它的值不在话里说；题目只请孩子课后在卡片上做练习的数（如“课后在表上算一算 4658 + 1573”），孩子在表上做完练习的一对，程序再自己问得数，不另出问这一对得数的填数题；题目和提示不写练习的得数。表上的数、圆片和操作说明都由卡片自己写；说数位用名字（个位、十分位、hundreds），不说怎么点卡片",
+    model_guidance: "数位表加减（竖式，进位、退位就是交换）：多位数加减（到十万位）和小数加减（到百分位），至少有一位要进位或退位，最多六列（从两个数最低的一位到两个数和得数最高的一位）。不用于摆数、拆数、比较、凑整、乘法，也不用于低年级的凑十（用方块）。operation 写 add 或 subtract。outline 的 numbers 依次写：第一个数、第二个数（减法第一个数不小于第二个数）；要留课后练习时再写练习的第一个数、练习的第二个数，不留就不写；最后写做完了几列（不写时程序补在最后）。数值写实际大小（2.75），最多两位小数。有练习时，练习的一对是另一对（不是题目的，免得孩子照抄演示），也要进位或退位，列和题目的一样（同样多的整数位和小数位，题目的得数多出一位时练习的也多出一位）。做完了几列从最右边一列数起，写 0：表一开始一列也没有做。演示时把它动画到 1、2……：每到一个值，程序按规则做完右边又一列（合起来、满十换一、不够拆一），只往前走，同一个值再写表不变；演示做完每一列，一直到得数（最后一个值是列数）。别的数不动画。要在后面的节再讲另一个例子，outline 在那一节再规划一张数位表加减卡片（一课最多两张）；那一节在这张卡片的 parameters 里写例子的两个数 example_first_number、example_second_number（另一对，列和题目的一样，不是题目的，也不是练习的），运算和第一张一样，程序给它演示用的数；第二张卡片只演示，另一个例子画在第二张卡片上，不用练习的数，练习（有的话）仍在第一张上。练习不是一定要有；留了练习时，练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。有练习时：对做完了几列写一个数值目标题，目标由程序定，这个数和它的值不在话里说；题目只请孩子课后在卡片上做练习的数（如“课后在表上算一算 4658 + 1573”），孩子在表上做完练习的一对，程序再自己问得数，不另出问这一对得数的填数题；题目和提示不写练习的得数。表上的数、圆片和操作说明都由卡片自己写；说数位用名字（个位、十分位、hundreds），不说怎么点卡片",
   },
   // OLL decision 0027 (a trial): making ten to add on two ten frames (8 + 6 = 8 + 2 + 4 = 10 + 4). The model writes
   // the question's pair and a practice pair; the program supplies the count in the bigger number's frame (it starts
@@ -290,8 +295,13 @@ export const MATH_RECIPES = {
       { initial: ([a, b]: readonly number[]) => makeTenFreshCount(a ?? 0, b ?? 0), min: 0, max: MAKE_TEN_PLACES, label: "大数那一框里有几个" },
       { initial: 0, min: 0, max: MAKE_TEN_MAX_MOVED, label: "移过去几个" },
     ],
-    // The card starts on no fewer: an outline that declares fewer loses it at once (a section cannot add one).
-    min_lesson_numbers: 6,
+    // The practice pair is optional (owner, 2026-11-28: after-class practice is not required): a card on the pair and
+    // the count in the bigger frame alone has none (`recipeNumberPlaces`), nor the count moved, which only the
+    // practice changes; an outline that declares only the pair gets the count in the bigger frame after it, as the third.
+    practice_optional: true,
+    // The card starts on no fewer (the pair and the count in the bigger frame): an outline that declares fewer loses
+    // it at once (a section cannot add one).
+    min_lesson_numbers: 3,
     parameter_names: ["example_first_addend", "example_second_addend"],
     model_parameter_names: ["example_first_addend", "example_second_addend"],
     required_model_schema_parameters: [],
@@ -303,7 +313,7 @@ export const MATH_RECIPES = {
     // fixed text says how it is used.
     student_controls: [],
     required_features: ["make_ten_to_add"],
-    model_guidance: "凑十（两个十格框）：两个一位数相加、和大于10（如8+6），小数分出一部分把大数补成十。也用于问“应该拆哪个数”“怎样拆算得快”：卡片画快的拆法（拆小数补大数，如4+9拆4补9），慢的拆法只用话说，不画。不用于和正好是10、接着数、破十减、两位数加一位数、三个数相加。这道加法的画面是这张卡片；后面的节可以再用数轴把同一道加法走一遍，数轴不代替这张卡片。outline 的 numbers 依次写四个数：题目的两个数、练习的两个数（另一对，也是一位数、和大于10，不是题目的，换顺序也不算）。程序再补两个数：大数那一框里有几个（开始就是大数）、移过去几个（0）。演示时把第五个数动画到10，一直到大数那一框满十，程序一个一个地移圆片；别的数不动画。要在后面的节再讲另一个例子，outline 在那一节再规划一张凑十卡片（一课最多两张）；那一节在这张卡片的 parameters 里写例子的两个数 example_first_addend、example_second_addend（另一对，不是题目的，也不是练习的），程序给它演示用的数，演示时把那个数动画到10；第二张卡片只演示，另一个例子画在第二张卡片上，不用练习的数，练习仍在第一张上。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。练习：对第五个数写一个数值目标题，目标由程序定，这个数和它的值不在话里说；题目只请孩子课后在卡片上做练习的数（如“课后用卡片凑十算 7 + 5”），孩子自己补满十，程序再出一行空（8+6=8+__+__=10+__=__）；题目和提示不写练习的和。不说怎么点卡片",
+    model_guidance: "凑十（两个十格框）：两个一位数相加、和大于10（如8+6），小数分出一部分把大数补成十。也用于问“应该拆哪个数”“怎样拆算得快”：卡片画快的拆法（拆小数补大数，如4+9拆4补9），慢的拆法只用话说，不画。不用于和正好是10、接着数、破十减、两位数加一位数、三个数相加。这道加法的画面是这张卡片；后面的节可以再用数轴把同一道加法走一遍，数轴不代替这张卡片。outline 的 numbers 依次写：题目的两个数；要留课后练习时再写练习的两个数（另一对，也是一位数、和大于10，不是题目的，换顺序也不算），不留就不写。程序在这些数后面补上大数那一框里有几个（开始就是大数），有练习时再补移过去几个（0）。演示时把大数那一框里有几个动画到10，一直到大数那一框满十，程序一个一个地移圆片；别的数不动画。要在后面的节再讲另一个例子，outline 在那一节再规划一张凑十卡片（一课最多两张）；那一节在这张卡片的 parameters 里写例子的两个数 example_first_addend、example_second_addend（另一对，不是题目的，也不是练习的），程序给它演示用的数，演示时把那个数动画到10；第二张卡片只演示，另一个例子画在第二张卡片上，不用练习的数，练习（有的话）仍在第一张上。练习不是一定要有；留了练习时，练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。有练习时：对大数那一框里有几个写一个数值目标题，目标由程序定，这个数和它的值不在话里说；题目只请孩子课后在卡片上做练习的数（如“课后用卡片凑十算 7 + 5”），孩子自己补满十，程序再出一行空（8+6=8+__+__=10+__=__）；题目和提示不写练习的和。不说怎么点卡片",
   },
   // OLL decision 0028 (a trial): the same amount counted in another unit on the place-value chart, a count (3 tenths =
   // ? thousandths) or a times pair (700 is ? times 70). The model writes the amount, the unit asked and a practice of
@@ -367,8 +377,13 @@ export const MATH_RECIPES = {
     // supplies it: an outline that declares only the four numbers before it gets it, from 0 to the most any pair can
     // reach (seven columns, then the sign).
     program_number_inputs: [{ initial: 0, min: 0, max: COMPARE_MOST, label: "从左边起比了几位" }],
-    // The card starts on no fewer: an outline that declares fewer loses it at once (a section cannot add one).
-    min_lesson_numbers: 5,
+    // The practice pair is optional (owner, 2026-11-28: after-class practice is not required): a card on the pair and
+    // compared alone has none (`recipeNumberPlaces`), and an outline that declares only the pair gets compared after
+    // it, as the third number.
+    practice_optional: true,
+    // The card starts on no fewer (the pair and compared): an outline that declares fewer loses it at once (a section
+    // cannot add one).
+    min_lesson_numbers: 3,
     parameter_names: [],
     model_parameter_names: [],
     required_model_schema_parameters: [],
@@ -383,7 +398,7 @@ export const MATH_RECIPES = {
     required_features: ["compare_by_place"],
     // 0.7 and 0.70 are a pair (OLL 0029): the outline's numbers keep the decimals the model wrote them with.
     keeps_written_decimals: true,
-    model_guidance: "按数位比大小（数位表上两个数各占一行，按数位对齐，从最高位一位一位比，第一个不一样的数位决定，后面的数位不影响）：多位数比较（到百万位）和小数比较（到千分位），问哪个大、为什么、怎么比、相等吗（0.7和0.70）。不用于数轴上的位置、凑整、加减、展开式、分数比较、二年级用方块比。outline 的 numbers 依次是五个角色，每个数的 label 用课的语言写它的角色（如 first number、第一个数）：first、second 题目的两个数，照题目写，小数末尾写出来的0要保留（0.70 写 mantissa 70、scale 2；0.7 写 7、1，不要补0）；practice_first、practice_second 练习的两个数（另一对，不是题目的，换顺序也不算，也不是同样的值换个写法）；compared 写0：表一开始一位也没比。演示时把 compared 动画到 1、2……：每到一个值，程序从左边起判断一位（一样的标=，第一个不一样的标≠，后面的位不影响），最后再选好符号；演示一直比到选好符号：动画的最后一个值写8，程序比完该比的位就选好符号（不用自己数有几位）；compared 和它的值只给程序用，话里不说。别的数不动画。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。练习：对第五个数写一个数值目标题，目标由程序定，这个数和它的值不在话里说；题目只请孩子课后在卡片上做练习的数（如“课后在卡片上比一比 0.8 和 0.80”），孩子自己从左边起一位一位比，再选符号；题目和提示不写练习的答案（不写哪个大，不写 >、<、=）。说数位用名字（十位、十分位、tens），不说怎么点卡片",
+    model_guidance: "按数位比大小（数位表上两个数各占一行，按数位对齐，从最高位一位一位比，第一个不一样的数位决定，后面的数位不影响）：多位数比较（到百万位）和小数比较（到千分位），问哪个大、为什么、怎么比、相等吗（0.7和0.70）。不用于数轴上的位置、凑整、加减、展开式、分数比较、二年级用方块比。outline 的 numbers 依次写这些角色，每个数的 label 用课的语言写它的角色（如 first number、第一个数）：first、second 题目的两个数，照题目写，小数末尾写出来的0要保留（0.70 写 mantissa 70、scale 2；0.7 写 7、1，不要补0）；要留课后练习时再写 practice_first、practice_second 练习的两个数（另一对，不是题目的，换顺序也不算，也不是同样的值换个写法），不留就不写；最后 compared 写0（不写时程序补在最后）：表一开始一位也没比。演示时把 compared 动画到 1、2……：每到一个值，程序从左边起判断一位（一样的标=，第一个不一样的标≠，后面的位不影响），最后再选好符号；演示一直比到选好符号：动画的最后一个值写8，程序比完该比的位就选好符号（不用自己数有几位）；compared 和它的值只给程序用，话里不说。别的数不动画。练习不是一定要有；留了练习时，练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。有练习时：对 compared 写一个数值目标题，目标由程序定，这个数和它的值不在话里说；题目只请孩子课后在卡片上做练习的数（如“课后在卡片上比一比 0.8 和 0.80”），孩子自己从左边起一位一位比，再选符号；题目和提示不写练习的答案（不写哪个大，不写 >、<、=）。说数位用名字（十位、十分位、tens），不说怎么点卡片",
   },
   rectangle_unit_square_array: {
     parts: ["whole", "unit_square", "row", "column", "interior", "boundary", "primary_control", "secondary_control"],

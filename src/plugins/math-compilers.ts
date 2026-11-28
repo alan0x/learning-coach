@@ -31,7 +31,7 @@ import { plotCurveNumbers, plotSampleNumbers } from "./plot-bindings.js";
 import { planPlotView, type PlotView } from "../plot-view-planner.js";
 import { parseModelFormula } from "./math-formulas.js";
 import { compileMathExpression, type AuthoringAction } from "octos-lesson-language";
-import { LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, LessonPlanError, type JsonValue, type LessonPlan, type LessonPlanMathExpression, type LessonPlanVisualContent } from "../lesson-plan.js";
+import { LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, LessonPlanError, inRecipeNumberOrder, recipeNumberPlaces, type JsonValue, type LessonPlan, type LessonPlanMathExpression, type LessonPlanVisualContent } from "../lesson-plan.js";
 import { buildImplicitSurfaceObject } from "../scene3d-surfaces.js";
 import { COARSE_UNITS, lessonValues, moveLandings } from "./number-line-fit.js";
 import { PLOT_MARKS, formulaBars, intervalOf, markParts, pieceBars, signOf, type AxisBar, type Interval, type MarkPart, type PlotMark } from "./plot-marks.js";
@@ -1985,6 +1985,20 @@ function compilePlaceValueChart(
   };
 }
 
+/**
+ * Where a card's lesson numbers sit in its kind's order, when its create does not fill the places in order (a card
+ * without practice, owner 2026-11-28: [first, second, demonstration] at places 0, 1 and 4): each number's place and the
+ * card's starting values at their places, the practice undefined (`recipeNumberPlaces`). Nothing for a card that fills
+ * them in order, whose numbers are their places.
+ */
+function cardPlaces(capability: string, numbers: readonly number[], values: ReadonlyArray<number | undefined>): { positions?: number[]; start?: number[] } {
+  const places = recipeNumberPlaces(capability, numbers.length);
+  return places.every((place, index) => place === index) ? {} : { positions: places, start: values as number[] };
+}
+
+/** A tap card's task when the lesson gives it no practice (owner, 2026-11-28: after-class practice is not required). */
+const noPracticeTask = (card: string) => ({ drop: `the ${card} has no practice pair: the lesson declares none, so the learner has no task on it`, reason: "no_practice_number" });
+
 /** The trade card's own words: the labels of the variables it creates. Everything said is the model's. */
 const PLACE_VALUE_TRADE_TEXT = {
   "en-US": { a: "the first number", b: "the second number", finished: "columns finished", status: (place: string) => `${place} column` },
@@ -2011,7 +2025,8 @@ function tradeRange(values: readonly number[], columns: readonly number[]): { mi
  * thousandths, columns finished, one status per column), plays each value of columns finished (the card plays
  * that column's bring-down, trades and breaks), and turns the model's practice into the learner's task on the
  * practice pair, then the typed answer read off the finished chart. Every fault OLL would refuse at the card is
- * refused here first and names the card, so only the picture can be lost.
+ * refused here first and names the card, so only the picture can be lost. The practice pair is optional (owner,
+ * 2026-11-28): a card on the pair and columns finished alone is drawn and plays the same, with no learner's task.
  */
 function compilePlaceValueTrade(
   base: string,
@@ -2030,7 +2045,8 @@ function compilePlaceValueTrade(
     fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.operation`, `operation is one of ${PLACE_VALUE_TRADE_OPERATIONS.join(", ")}: adding or subtracting the two numbers`, "place_value_trade");
   }
   const numbers = content.numbers ?? [];
-  const values = numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`).initial);
+  // At their places in the card's order: a card without practice has the pair and columns finished alone.
+  const values = inRecipeNumberOrder("place_value_trade", numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`).initial));
   // The card's numbers are its own: they change only by its rules, so another visual cannot also show them.
   const sharesNumbers = (action: LessonPlan["sections"][number]["moments"][number]["actions"][number]) => action.action === "create"
     && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability !== "place_value_trade"
@@ -2056,7 +2072,8 @@ function compilePlaceValueTrade(
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const text = PLACE_VALUE_TRADE_TEXT[language];
   // Every value on the card is exact integer thousandths (OLL 0026): 2.75 is 2750, never rounded.
-  const [a, b, pa, pb] = values.slice(0, 4).map((value) => placeValueTradeThousandths(value)!) as [number, number, number, number];
+  const [a, b, pa, pb] = values.slice(0, 4).map((value) => (value === undefined ? undefined : placeValueTradeThousandths(value)!)) as [number, number, number | undefined, number | undefined];
+  const practiced = pa !== undefined && pb !== undefined;
   const columns = placeValueTradeColumnsOf(operation, a, b);
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const aVariable = `${stem}_a`, bVariable = `${stem}_b`, finishedVariable = `${stem}_finished`;
@@ -2073,17 +2090,18 @@ function compilePlaceValueTrade(
   // Two numbers, columns finished and one status per column: at most 9 of a lesson's 16 (OLL). A lesson holding
   // more loses this picture (binds_many_variables), never the lesson.
   const variables: NonNullable<CompiledVisual["variables"]> = [
-    { as: aVariable, initial: a, ...tradeRange([a, pa], columns), label: text.a },
-    { as: bVariable, initial: b, ...tradeRange([b, pb], columns), label: text.b },
+    { as: aVariable, initial: a, ...tradeRange(practiced ? [a, pa] : [a], columns), label: text.a },
+    { as: bVariable, initial: b, ...tradeRange(practiced ? [b, pb] : [b], columns), label: text.b },
     { as: finishedVariable, initial: 0, min: 0, max: columns.length, label: text.finished },
     ...columns.map((column) => ({ as: statusOf(column), initial: 0, min: 0, max: placeValueTradeMaxStatus(operation), label: text.status(placeValueColumnName(column, language)) })),
   ];
-  const result = operation === "add" ? pa + pb : pa - pb;
+  const result = practiced ? (operation === "add" ? pa + pb : pa - pb) : 0;
   return {
     actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)), variables,
     mover: {
       unbound: true,
       numbers: [...numbers],
+      ...cardPlaces("place_value_trade", numbers, values),
       // A step moves columns finished forward: the card plays each newly finished column's bring-down, trades and
       // breaks, one after another, by its own rules. The numbers themselves never move.
       play(steps) {
@@ -2100,6 +2118,7 @@ function compilePlaceValueTrade(
       // the practice's answer give it away: that task is dropped and recorded, never the lesson. Writing the pair
       // is fine, even when a number of it is the answer (1,000 − 500), unless the words state it as the answer.
       task(_position, _value, _end, words = []) {
+        if (!practiced) return noPracticeTask("place-value trade card");
         if (words.some((each) => placeValueTradeWordsGiveAnswer(each, result, [pa, pb]))) {
           return { drop: `the task's words write ${placeValuePlain(result)}, the answer the learner is to find on the card`, reason: "practice_answer_in_words" };
         }
@@ -2140,7 +2159,9 @@ const MAKE_TEN_TEXT = {
  * at a time). The program binds the card's own variables (each field to one plain variable), plays each value of
  * the count, and turns the model's practice into the learner's task on the practice pair (the tap that makes the
  * ten ends it), then the row of four blanks anchored on the card, which OLL's `makeTenRow` writes. Every fault OLL
- * would refuse at the card is refused here first and names the card, so only the picture can be lost.
+ * would refuse at the card is refused here first and names the card, so only the picture can be lost. The practice
+ * pair is optional (owner, 2026-11-28): a card on the pair and the count in the bigger frame alone is drawn and plays
+ * the same, with no learner's task.
  */
 function compileMakeTen(
   base: string,
@@ -2156,7 +2177,8 @@ function compileMakeTen(
   const numbers = content.numbers ?? [];
   // The two counts start where the pair puts them whatever the outline declared for them (the program's own
   // numbers): the card is built fresh, so a declared start is read over, never refused (review of #184).
-  const values = makeTenStartValues(numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`).initial));
+  // At their places in the card's order: a card without practice has the pair and the count in the bigger frame alone.
+  const values = makeTenStartValues(inRecipeNumberOrder("make_ten", numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`).initial)));
   // The card's numbers are its own: they change only by its rules, so another visual cannot also show them.
   const sharesNumbers = (action: LessonPlan["sections"][number]["moments"][number]["actions"][number]) => action.action === "create"
     && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability !== "make_ten"
@@ -2179,7 +2201,8 @@ function compileMakeTen(
   }
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const text = MAKE_TEN_TEXT[language];
-  const [a, b, pa, pb] = values.slice(0, 4) as [number, number, number, number];
+  const [a, b, pa, pb] = values.slice(0, 4) as [number, number, number | undefined, number | undefined];
+  const practiced = pa !== undefined && pb !== undefined;
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const aVariable = `${stem}_a`, bVariable = `${stem}_b`, filledVariable = `${stem}_filled`, movedVariable = `${stem}_moved`;
   const built = buildMakeTen({
@@ -2198,12 +2221,13 @@ function compileMakeTen(
     { as: filledVariable, initial: makeTenFreshCount(a, b), min: 0, max: MAKE_TEN_PLACES, label: text.filled },
     { as: movedVariable, initial: 0, min: 0, max: MAKE_TEN_MAX_MOVED, label: text.moved },
   ];
-  const sum = makeTenSum(pa, pb);
+  const sum = practiced ? makeTenSum(pa, pb) : 0;
   return {
     actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)), variables,
     mover: {
       unbound: true,
       numbers: [...numbers],
+      ...cardPlaces("make_ten", numbers, values),
       // A step moves the count in the bigger frame forward: the card moves one counter for each. Nothing else moves.
       play(steps) {
         const actions: AuthoringAction[] = [];
@@ -2219,10 +2243,11 @@ function compileMakeTen(
       // model wrote is not read. Words that write the practice's sum give it away: that task is dropped and
       // recorded, never the lesson.
       task(_position, _value, _end, words = []) {
+        if (!practiced) return noPracticeTask("make-ten card");
         if (words.some((each) => makeTenWordsGiveAnswer(each, sum))) {
           return { drop: `the task's words write ${sum}, the sum the learner is to find on the card`, reason: "practice_answer_in_words" };
         }
-        const values: Record<string, number> = { [aVariable]: pa, [bVariable]: pb, [filledVariable]: makeTenFreshCount(pa, pb), [movedVariable]: 0 };
+        const values: Record<string, number> = { [aVariable]: pa!, [bVariable]: pb!, [filledVariable]: makeTenFreshCount(pa!, pb!), [movedVariable]: 0 };
         return {
           task: {
             start: { kind: "practice", variables: Object.keys(values), values },
@@ -2377,7 +2402,9 @@ const COMPARE_TEXT = {
  * past the end is the end). The program binds the card's own variables (the numbers in thousandths, their written
  * decimals when any of the four numbers has a written zero, compared, the learner's marked 0 to 7 and signed 0 or 1),
  * plays each value of compared, and turns the model's practice into the learner's task on the practice pair (fresh;
- * the true sign ends it). Every fault OLL would refuse at the card is refused here first and names the card.
+ * the true sign ends it). Every fault OLL would refuse at the card is refused here first and names the card. The
+ * practice pair is optional (owner, 2026-11-28): a card on the pair and compared alone is drawn and plays the same,
+ * with no learner's task.
  */
 function compilePlaceValueCompare(
   base: string,
@@ -2390,8 +2417,9 @@ function compilePlaceValueCompare(
   allowParameterKeys(parameters(content), [], path);
   const numbers = content.numbers ?? [];
   const definitions = numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`));
-  const values = definitions.map((definition) => definition.initial);
-  const written = definitions.map((definition) => definition.written_decimals);
+  // At their places in the card's order: a card without practice has the pair and compared alone.
+  const values = inRecipeNumberOrder("place_value_compare", definitions.map((definition) => definition.initial));
+  const written = inRecipeNumberOrder("place_value_compare", definitions.map((definition) => definition.written_decimals));
   // The card's numbers are its own: they change only by its rules, so another visual cannot also show them.
   const sharesNumbers = (action: LessonPlan["sections"][number]["moments"][number]["actions"][number]) => action.action === "create"
     && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability !== "place_value_compare"
@@ -2419,7 +2447,7 @@ function compilePlaceValueCompare(
   // The written decimals are bound when any of the four numbers is written with more than it needs (0.70), so the
   // practice sets its own (a practice never inherits the lesson's written zero).
   const own = (n: { value: number; dec: number }) => placeValueCompareOwnDecimals(n.value) === n.dec;
-  const decimals = ![A!, B!, PA!, PB!].every(own);
+  const decimals = ![A, B, PA, PB].every((n) => n === undefined || own(n));
   const built = buildPlaceValueCompare({
     as: base, role, place: placement,
     ...(language === "zh-CN" ? { language } : {}),
@@ -2435,13 +2463,13 @@ function compilePlaceValueCompare(
   // Each range covers the lesson's pair and the practice's (a range is never one value).
   const span = (...items: number[]) => ({ min: Math.min(...items), max: Math.max(...items) + (Math.min(...items) === Math.max(...items) ? 1 : 0) });
   const variables: NonNullable<CompiledVisual["variables"]> = [
-    { as: name("a"), initial: A!.value, ...span(A!.value, PA!.value), label: text.a },
-    { as: name("b"), initial: B!.value, ...span(B!.value, PB!.value), label: text.b },
+    { as: name("a"), initial: A!.value, ...span(A!.value, ...(PA ? [PA.value] : [])), label: text.a },
+    { as: name("b"), initial: B!.value, ...span(B!.value, ...(PB ? [PB.value] : [])), label: text.b },
     ...(decimals ? [
       { as: name("a_decimals"), initial: A!.dec, min: 0, max: 3, label: text.a_decimals },
       { as: name("b_decimals"), initial: B!.dec, min: 0, max: 3, label: text.b_decimals },
     ] : []),
-    { as: name("compared"), initial: 0, min: 0, max: Math.max(end, placeValueCompareDemoEnd(practice)), label: text.compared },
+    { as: name("compared"), initial: 0, min: 0, max: Math.max(end, practice ? placeValueCompareDemoEnd(practice) : end), label: text.compared },
     { as: name("marked"), initial: 0, min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS, label: text.marked },
     { as: name("signed"), initial: 0, min: 0, max: 1, label: text.signed },
   ];
@@ -2450,6 +2478,7 @@ function compilePlaceValueCompare(
     mover: {
       unbound: true,
       numbers: [...numbers],
+      ...cardPlaces("place_value_compare", numbers, values),
       // A step moves compared forward: the card judges each column, then chooses the sign. A value past the end is
       // the end (the demonstration runs to the sign). Nothing else moves.
       play(steps) {
@@ -2466,6 +2495,7 @@ function compilePlaceValueCompare(
       // answer (its numbers with the true sign between them) give it away: that task is dropped and recorded, never
       // the lesson.
       task(_position, _value, _end, words = []) {
+        if (!practice) return noPracticeTask("compare card");
         if (words.some((each) => compareWordsGiveAnswer(each, practice))) {
           return { drop: "the task's words write the sign the learner is to find on the card", reason: "practice_answer_in_words" };
         }
@@ -2524,7 +2554,8 @@ function secondCard(
   if (examples[0]!.content !== content && JSON.stringify(examples[0]!.content.parameters) !== JSON.stringify(content.parameters)) {
     fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${SECOND_CARDS[capability].parameters[0]}`, `a lesson has one second ${cardName(capability)}: this lesson's is on ${exampleOf(capability, examples[0]!.content.parameters)!.join(" and ")}`, capability);
   }
-  const firstValues = (first.content.numbers ?? []).map((number) => plan.numbers?.[number - 1]?.initial ?? Number.NaN);
+  // The first card's values at their places (a first card without practice: its practice pair undefined).
+  const firstValues = inRecipeNumberOrder(capability, (first.content.numbers ?? []).map((number) => plan.numbers?.[number - 1]?.initial ?? Number.NaN));
   const found = exampleStart(capability, example, firstValues, first.content.parameters as Record<string, unknown> | undefined);
   if ("fault" in found) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${SECOND_CARDS[capability].parameters[0]}`, found.fault, capability);
   const start = (found as { start: number[] }).start;
