@@ -168,11 +168,19 @@ export function timesTenIn(lesson) {
   const declared = Object.fromEntries((lesson.lesson?.variables ?? []).map((variable) => [variable.as, variable.initial]));
   const start = cardAt(write.content, declared);
   // How far the demonstration goes: the values the lesson animates "counted in" to.
+  // A beat's replay start that resets counted in begins the demonstration again from the card's start: each run is
+  // checked forward on its own (review set 3: PF-01/PF-13 replayed, then played forward again, and were failed).
   const shown = [];
+  const runs = [[]];
   if (start.countedVariable !== undefined) {
-    for (const action of actions) if (action.do === "animate" && action.variable === start.countedVariable && typeof action.value === "number") shown.push(action.value);
+    for (const step of lesson.steps ?? []) for (const beat of step.beats ?? []) {
+      if (beat.start?.kind === "replay" && (beat.start.variables ?? []).includes(start.countedVariable) && runs.at(-1).length) runs.push([]);
+      for (const action of beat.actions ?? []) {
+        if (action.do === "animate" && action.variable === start.countedVariable && typeof action.value === "number") { shown.push(action.value); runs.at(-1).push(action.value); }
+      }
+    }
   }
-  return { cards: writes.length, instead, as: write.as, content: write.content, shape: shapeOf(write.content), declared, start, shown, tasks, ...(error ? { error } : {}) };
+  return { cards: writes.length, instead, as: write.as, content: write.content, shape: shapeOf(write.content), declared, start, shown, runs, tasks, ...(error ? { error } : {}) };
 }
 
 /** Judges one case's lesson. Returns { pass, checks: [{ check, pass, detail? }], notes: [...] }. */
@@ -228,7 +236,7 @@ export function judgePlaceValueTimesTen(item, lesson) {
     check("the card opens fresh, at its start unit", !freshFault(start, problem), `${problemText(start)}: ${freshFault(start, problem)}`);
     // The demonstration moves counted in along its path, forward (OLL refuses any other value or a step back).
     const path = pathOf(problem);
-    const off = card.shown.find((value, k) => !path.includes(value) || (k > 0 && path.indexOf(value) < path.indexOf(card.shown[k - 1])));
+    const off = (card.runs ?? [card.shown]).flatMap((run) => run.filter((value, k) => !path.includes(value) || (k > 0 && path.indexOf(value) < path.indexOf(run[k - 1]))))[0];
     check("the demonstration moves counted in along its path, forward", off === undefined, `counted_in goes to ${JSON.stringify(card.shown)}; the path is ${JSON.stringify(path)}`);
     note("the demonstration reaches the target", card.shown.includes(problem.target), `counted_in goes to ${JSON.stringify(card.shown)}; the target is ${problem.target}`);
   }
