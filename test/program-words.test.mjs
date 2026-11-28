@@ -38,3 +38,16 @@ for (const [language, prompt, success] of [
     }
   });
 }
+
+test("the two-point plot's narration says which coordinate changes, in English too, never the control", async () => {
+  const { completeLessonPlanFixtures } = await import(new URL("./lesson-plan-course-fixtures.mjs", import.meta.url));
+  const say = (narration) => {
+    const plan = structuredClone(completeLessonPlanFixtures.quadratic_translation);
+    Object.assign(plan.sections[0].moments[0].actions[0].content.parameters, { expression_tokens: [{ kind: "input" }], sample_x_numbers: [1, 2] });
+    plan.sections[0].moments[0].narration = narration;
+    return api.compileAndValidateLessonPlan(plan, { language: "en-US" }).lesson.steps[0].beats[0].say;
+  };
+  assert.equal(say("Drag point A and watch the slope."), "Change the x-coordinate of point A and watch the slope.");
+  assert.equal(say("Try dragging the point B to see the slope stay the same."), "Try changing the x-coordinate of point B to see the slope stay the same.");
+  assert.equal(say("You can directly drag point B."), "You can change the x-coordinate of point B.");
+});
