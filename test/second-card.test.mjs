@@ -318,32 +318,41 @@ test("make_ten: a copy of the question's pair published in section 2 keeps its v
   assert.deepEqual(result.cards.map(([step]) => step), [1, 3]);
 });
 
-// Owner, 2026-11-28: a card's practice is a card practice (words only). Written in the section that draws the second
-// card, it is the first card's practice; a number task a reply still writes on the second card's number (which no learner
-// moves) is the first card's practice too, where it used to be dropped as a slider on a program number.
+// Owner, 2026-11-28: a card's practice is a card practice (words only), naming its card. Written in the section that
+// draws the second card and naming the first card, it is the first card's practice; a number task a reply still writes
+// on the second card's number (which no learner moves) is the first card's practice too, where it used to be dropped as
+// a slider on a program number. Naming the second card (a demonstration only) is recorded, never moved (review of #205).
 for (const kind of ["make_ten", "place_value_trade", "place_value_times_ten"]) {
-  test(`${kind}: a practice written in the second card's section is the first card's`, () => {
+  test(`${kind}: a practice written in the second card's section names the first card; naming the second card is recorded`, () => {
     const result = run(`
       const out = {};
-      for (const shape of ["card", "number"]) {
+      for (const shape of ["card", "number", "second"]) {
         out[shape] = await lesson(${JSON.stringify(kind)}, undefined, (request, draft) => {
           if (request.section !== 2) return draft;
           const numbers = JSON.parse(request.prompt).course_and_section.numbers;
           const practice = { goal: "课后在卡片上算一算练习的数。", hints: ["先凑十。"] };
-          if (shape === "card") draft.card_activities = [practice];
-          else draft.number_activities = [{ prompt: practice.goal, hints: practice.hints, number: numbers.at(-1).number, value_mantissa: 10, value_scale: 0 }];
+          if (shape === "number") draft.number_activities = [{ prompt: practice.goal, hints: practice.hints, number: numbers.at(-1).number, value_mantissa: 10, value_scale: 0 }];
+          else draft.card_activities = [{ course_visual: shape === "card" ? 1 : 2, ...practice }];
+          out.offered ??= request.response_schema.properties.card_activities?.items?.properties?.course_visual?.enum;
           return draft;
         }, { mutate: (plan) => { delete plan.sections[0].student_activities; } });
       }
       console.log(JSON.stringify(out));
     `);
-    for (const shape of ["card", "number"]) {
+    for (const shape of ["card", "number", "second"]) {
       const entry = result[shape];
       assert.equal(entry.error, undefined, entry.error);
       assert.deepEqual(entry.rejected, [], shape);
-      assert.ok(!entry.adjustments.some(([kind]) => /removed/u.test(kind)), `${shape}: ${JSON.stringify(entry.adjustments)}`);
-      assert.ok(entry.tasks.length >= 1 && entry.tasks.every(([, node]) => node === "section-01-moment-01-item-01"), `${shape}: ${JSON.stringify(entry.tasks)}`);
+      assert.ok(entry.tasks.every(([, node]) => node === "section-01-moment-01-item-01"), `${shape}: ${JSON.stringify(entry.tasks)}`);
+    }
+    for (const shape of ["card", "number"]) {
+      assert.ok(!result[shape].adjustments.some(([kind]) => /removed/u.test(kind)), `${shape}: ${JSON.stringify(result[shape].adjustments)}`);
+      assert.ok(result[shape].tasks.length >= 1, shape);
     }
     assert.deepEqual(result.card.tasks, result.number.tasks);
+    // Section 2 offers the first card only (course visual 1): the second card (2) is not a practice's card.
+    assert.deepEqual(result.offered, [1]);
+    assert.deepEqual(result.second.tasks, []);
+    assert.deepEqual(result.second.adjustments.filter(([kind]) => /removed/u.test(kind)), [["card_practice_removed", 2, null, "second_card"]]);
   });
 }

@@ -22099,6 +22099,10 @@ function recipeBuildsOwnPractice(capability2) {
   const roles = recipeEntry(capability2)?.number_roles;
   return Array.isArray(roles) && roles.includes("practice");
 }
+function outlinePracticeCards(outline, section) {
+  const visuals = outline.course_visuals ?? [];
+  return visuals.flatMap((visual, index) => recipeBuildsOwnPractice(visual.capability) && visual.create_section <= section && !visuals.slice(0, index).some((earlier) => earlier.capability === visual.capability) ? [index + 1] : []);
+}
 function recipeGuidance(capability2, offered) {
   const entry = recipeEntry(capability2);
   const base = String(entry?.model_guidance ?? "");
@@ -27128,7 +27132,11 @@ function compileLessonPlan(value2, options = {}) {
       allowed_operations: task.allowed_operations,
       completion: task.completion
     });
-    if (seenTaskSemantics.has(semanticKey)) return;
+    if (seenTaskSemantics.has(semanticKey)) {
+      const own = /^section-(\d+)-task-\d+$/u.exec(String(task.as));
+      if (own) programAdjustments.push({ section: Number(own[1]), kind: "activity_removed", reason: "duplicate_task", task: String(task.as), detail: `${String(task.as)}: the same task as an earlier one; left out` });
+      return;
+    }
     if (dropped) programAdjustments.push(dropped);
     seenTaskSemantics.add(semanticKey);
     if (options.construction_rules === "explicit-v1" && task.completion.kind === "expression_target" && !task.start) {
@@ -27708,8 +27716,8 @@ function numberActivitySchema(allowedNumberIndexes) {
     "hints"
   ]);
 }
-function cardActivitySchema() {
-  return object(goalActivitySchema(), ["goal", "hints"]);
+function cardActivitySchema(cardPositions) {
+  return object({ course_visual: { enum: cardPositions }, ...goalActivitySchema() }, ["course_visual", "goal", "hints"]);
 }
 function scene3dActivitySchema(sectionCount) {
   void sectionCount;
@@ -27946,10 +27954,8 @@ function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, boots
   const allowedNumbers = new Set(allowedNumberIndexes);
   const taskNumberIndexes = suppliedTaskNumberIndexes === void 0 ? allowedNumberIndexes : [...new Set(suppliedTaskNumberIndexes)].filter((index) => allowedNumbers.has(index)).sort((left, right) => left - right);
   const supportsNumberActivity = taskNumberIndexes.length > 0;
-  const supportsCardActivity = [
-    ...allowedCapabilities,
-    ...(outline.course_visuals ?? []).filter((visual) => visual.create_section <= sectionIndex).map((visual) => visual.capability)
-  ].some((capability2) => recipeBuildsOwnPractice(capability2));
+  const cardPositions = bootstrapPermissive ? allowedCapabilities.some((capability2) => recipeBuildsOwnPractice(capability2)) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [] : outlinePracticeCards(outline, sectionIndex);
+  const supportsCardActivity = cardPositions.length > 0;
   const sectionVisualCapabilities = (outline.course_visuals ?? []).filter((visual) => visual.use_sections.includes(sectionIndex)).map((visual) => visual.capability);
   const supportsScene3dActivity = [...allowedCapabilities, ...sectionVisualCapabilities].some((capability2) => LESSON_PLAN_CAPABILITY_REGISTRY[capability2].output_kinds.includes("scene3d"));
   const activityProperties = {
@@ -27966,8 +27972,8 @@ function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, boots
     ...supportsCardActivity ? {
       card_activities: {
         type: "array",
-        maxItems: 1,
-        items: cardActivitySchema()
+        maxItems: 4,
+        items: cardActivitySchema(cardPositions)
       }
     } : {},
     ...supportsNumberActivity ? {
@@ -28334,7 +28340,7 @@ var SECTION_SYSTEM_PROMPT = [
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
   `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
   `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
-  `- number_activities \u53EA\u9009\u6570\u503C\u4F4D\u7F6E\u548C\u76EE\u6807\u503C\uFF0Cgoal \u53EA\u5199\u6570\u5B66\u76EE\u6807\uFF08\u5982\u201C\u627E\u51FA 6 + 7 \u843D\u5728\u54EA\u91CC\u201D\uFF09\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\uFF1B\u5361\u7247\u8BF4\u660E\u5199\u4E86 card_activities \u7684\uFF0C\u7EC3\u4E60\u5199\u5728\u90A3\u91CC\uFF0Cgoal \u53EA\u5199\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7684\u9898\uFF0C\u4E0D\u5199\u6570\u503C\uFF0C\u9898\u548C\u76EE\u6807\u7531\u7A0B\u5E8F\u6309\u7EC3\u4E60\u7684\u6570\u5B9A\uFF1Bscene3d_activities \u53EA\u9009\u9884\u8BBE\u89C6\u89D2\u3002\u63A7\u4EF6\u3001\u64CD\u4F5C\u8BF4\u660E\u3001\u5BB9\u5DEE\u3001\u63D0\u793A\u51FA\u73B0\u6B21\u6570\u3001\u76F8\u673A\u548C\u8FD0\u884C\u65F6\u5F15\u7528\u7531\u7A0B\u5E8F\u751F\u6210\u3002`,
+  `- number_activities \u53EA\u9009\u6570\u503C\u4F4D\u7F6E\u548C\u76EE\u6807\u503C\uFF0Cgoal \u53EA\u5199\u6570\u5B66\u76EE\u6807\uFF08\u5982\u201C\u627E\u51FA 6 + 7 \u843D\u5728\u54EA\u91CC\u201D\uFF09\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\uFF1B\u5361\u7247\u8BF4\u660E\u5199\u4E86 card_activities \u7684\uFF0C\u7EC3\u4E60\u5199\u5728\u90A3\u91CC\uFF1Acourse_visual \u5199\u662F\u54EA\u5F20\u5361\u7247\uFF0Cgoal \u53EA\u5199\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7684\u9898\uFF0C\u4E0D\u5199\u6570\u503C\uFF0C\u9898\u548C\u76EE\u6807\u7531\u7A0B\u5E8F\u6309\u7EC3\u4E60\u7684\u6570\u5B9A\uFF1Bscene3d_activities \u53EA\u9009\u9884\u8BBE\u89C6\u89D2\u3002\u63A7\u4EF6\u3001\u64CD\u4F5C\u8BF4\u660E\u3001\u5BB9\u5DEE\u3001\u63D0\u793A\u51FA\u73B0\u6B21\u6570\u3001\u76F8\u673A\u548C\u8FD0\u884C\u65F6\u5F15\u7528\u7531\u7A0B\u5E8F\u751F\u6210\u3002`,
   promptSlot("section.formulas"),
   `- animations \u53EA\u5199\u6570\u503C\u3001\u76EE\u6807\u548C\u8282\u594F\uFF1B\u7A0B\u5E8F\u751F\u6210\u7F13\u52A8\u3002\u8FDE\u7EED\u6F14\u793A\u627F\u63A5\u5F53\u524D\u72B6\u6001\uFF1B\u72EC\u7ACB\u91CD\u6F14\u624D\u5728 moment \u5199 restart_numbers\uFF08\u6570\u503C\u4F4D\u7F6E\u5217\u8868\uFF0C\u8D77\u70B9\u7531\u7A0B\u5E8F\u53D6\u521D\u503C\uFF09\uFF0C\u4E0D\u8981\u6BCF\u6BB5\u90FD\u91CD\u7F6E\uFF1B\u76EE\u6807\u5DF2\u662F\u5F53\u524D\u503C\u5219\u65E0\u9700\u52A8\u753B\u3002`,
   `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\u5E76\u914D\u52A8\u753B\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002\u8BFE\u540E\u7EC3\u4E60\u4E0D\u662F\u6BCF\u8282\u90FD\u8981\u6709\uFF1B\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u5728 card_activities \u6216 number_activities\uFF0C\u9080\u8BF7\u53EA\u653E\u6700\u540E\u4E00\u4E2A moment\uFF0C\u5E76\u8BF4\u660E\u662F\u8BFE\u540E\u53BB\u505A\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u201D\uFF09\uFF1A\u8BFE\u4E2D\u5B66\u751F\u8FD8\u4E0D\u80FD\u52A8\u624B\uFF0C\u4E0D\u8BF4\u201C\u73B0\u5728\u8BD5\u8BD5\u201D\u3002\u9080\u8BF7\u53EA\u8BF4\u8981\u505A\u7684\u9898\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5 7 + 5\u201D\uFF09\uFF0C\u5C31\u662F\u7EC3\u4E60\u7684\u9898\uFF0C\u4E0D\u8BF4\u63A7\u4EF6\u6216\u600E\u4E48\u64CD\u4F5C\u3002number_activities \u7684\u76EE\u6807\u503C\u4E0D\u540C\u4E8E\u8BFE\u7A0B\u7ED3\u675F\u65F6\u8FD9\u4E2A\u6570\u7684\u503C\uFF08\u5DF2\u7ECF\u8FBE\u5230\u7684\u4E0D\u7B97\u7EC3\u4E60\uFF09\u3002\u6709\u591A\u4E2A number_activities \u65F6\u5B66\u751F\u6309\u987A\u5E8F\u5B8C\u6210\uFF0C\u524D\u4E00\u9879\u7ED3\u675F\u65F6\u7684\u6570\u503C\u4F1A\u4FDD\u7559\uFF1B\u540E\u4E00\u9879\u7684 goal\u3001\u63D0\u793A\u548C\u5B8C\u6210\u8BED\u6309\u90A3\u65F6\u5404\u6570\u503C\u7684\u5B9E\u9645\u72B6\u6001\u8BA1\u7B97\uFF0C\u4E0D\u6309\u521D\u503C\u7B97\u3002`,
@@ -28354,7 +28360,7 @@ var BOOTSTRAP_FIRST_SECTION_PROMPT = [
   `- first_section \u4F7F\u7528 outline \u4E2D\u6570\u503C\u548C\u753B\u9762\u7684\u5148\u540E\u987A\u5E8F\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u3001\u5BF9\u8C61\u5F15\u7528\u3001course_visual_creates \u6216 reusable_board_creates\u3002`,
   `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
   `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
-  `- number_activities \u53EA\u9009\u6570\u503C\u4F4D\u7F6E\u548C\u76EE\u6807\u503C\uFF0Cgoal \u53EA\u5199\u6570\u5B66\u76EE\u6807\uFF08\u5982\u201C\u627E\u51FA 6 + 7 \u843D\u5728\u54EA\u91CC\u201D\uFF09\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\uFF1B\u5361\u7247\u8BF4\u660E\u5199\u4E86 card_activities \u7684\uFF0C\u7EC3\u4E60\u5199\u5728\u90A3\u91CC\uFF0Cgoal \u53EA\u5199\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7684\u9898\uFF0C\u4E0D\u5199\u6570\u503C\uFF0C\u9898\u548C\u76EE\u6807\u7531\u7A0B\u5E8F\u6309\u7EC3\u4E60\u7684\u6570\u5B9A\uFF1Bscene3d_activities \u53EA\u9009\u9884\u8BBE\u89C6\u89D2\u3002\u63A7\u4EF6\u3001\u64CD\u4F5C\u8BF4\u660E\u3001\u5BB9\u5DEE\u3001\u63D0\u793A\u51FA\u73B0\u6B21\u6570\u3001\u76F8\u673A\u548C\u8FD0\u884C\u65F6\u5F15\u7528\u7531\u7A0B\u5E8F\u751F\u6210\u3002`,
+  `- number_activities \u53EA\u9009\u6570\u503C\u4F4D\u7F6E\u548C\u76EE\u6807\u503C\uFF0Cgoal \u53EA\u5199\u6570\u5B66\u76EE\u6807\uFF08\u5982\u201C\u627E\u51FA 6 + 7 \u843D\u5728\u54EA\u91CC\u201D\uFF09\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\uFF1B\u5361\u7247\u8BF4\u660E\u5199\u4E86 card_activities \u7684\uFF0C\u7EC3\u4E60\u5199\u5728\u90A3\u91CC\uFF1Acourse_visual \u5199\u662F\u54EA\u5F20\u5361\u7247\uFF0Cgoal \u53EA\u5199\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7684\u9898\uFF0C\u4E0D\u5199\u6570\u503C\uFF0C\u9898\u548C\u76EE\u6807\u7531\u7A0B\u5E8F\u6309\u7EC3\u4E60\u7684\u6570\u5B9A\uFF1Bscene3d_activities \u53EA\u9009\u9884\u8BBE\u89C6\u89D2\u3002\u63A7\u4EF6\u3001\u64CD\u4F5C\u8BF4\u660E\u3001\u5BB9\u5DEE\u3001\u63D0\u793A\u51FA\u73B0\u6B21\u6570\u3001\u76F8\u673A\u548C\u8FD0\u884C\u65F6\u5F15\u7528\u7531\u7A0B\u5E8F\u751F\u6210\u3002`,
   promptSlot("section.formulas"),
   `- animations \u53EA\u5199\u6570\u503C\u3001\u76EE\u6807\u548C\u8282\u594F\uFF1B\u7A0B\u5E8F\u751F\u6210\u7F13\u52A8\u3002\u8FDE\u7EED\u6F14\u793A\u627F\u63A5\u5F53\u524D\u72B6\u6001\uFF1B\u72EC\u7ACB\u91CD\u6F14\u624D\u5728 moment \u5199 restart_numbers\uFF08\u6570\u503C\u4F4D\u7F6E\u5217\u8868\uFF0C\u8D77\u70B9\u7531\u7A0B\u5E8F\u53D6\u521D\u503C\uFF09\uFF0C\u4E0D\u8981\u6BCF\u6BB5\u90FD\u91CD\u7F6E\uFF1B\u76EE\u6807\u5DF2\u662F\u5F53\u524D\u503C\u5219\u65E0\u9700\u52A8\u753B\u3002`,
   `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\u5E76\u914D\u52A8\u753B\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002\u8BFE\u540E\u7EC3\u4E60\u4E0D\u662F\u6BCF\u8282\u90FD\u8981\u6709\uFF1B\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u5728 card_activities \u6216 number_activities\uFF0C\u9080\u8BF7\u53EA\u653E\u6700\u540E\u4E00\u4E2A moment\uFF0C\u5E76\u8BF4\u660E\u662F\u8BFE\u540E\u53BB\u505A\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u201D\uFF09\uFF1A\u8BFE\u4E2D\u5B66\u751F\u8FD8\u4E0D\u80FD\u52A8\u624B\uFF0C\u4E0D\u8BF4\u201C\u73B0\u5728\u8BD5\u8BD5\u201D\u3002\u9080\u8BF7\u53EA\u8BF4\u8981\u505A\u7684\u9898\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5 7 + 5\u201D\uFF09\uFF0C\u5C31\u662F\u7EC3\u4E60\u7684\u9898\uFF0C\u4E0D\u8BF4\u63A7\u4EF6\u6216\u600E\u4E48\u64CD\u4F5C\u3002number_activities \u7684\u76EE\u6807\u503C\u4E0D\u540C\u4E8E\u8BFE\u7A0B\u7ED3\u675F\u65F6\u8FD9\u4E2A\u6570\u7684\u503C\uFF08\u5DF2\u7ECF\u8FBE\u5230\u7684\u4E0D\u7B97\u7EC3\u4E60\uFF09\u3002\u6709\u591A\u4E2A number_activities \u65F6\u5B66\u751F\u6309\u987A\u5E8F\u5B8C\u6210\uFF0C\u524D\u4E00\u9879\u7ED3\u675F\u65F6\u7684\u6570\u503C\u4F1A\u4FDD\u7559\uFF1B\u540E\u4E00\u9879\u7684 goal\u3001\u63D0\u793A\u548C\u5B8C\u6210\u8BED\u6309\u90A3\u65F6\u5404\u6570\u503C\u7684\u5B9E\u9645\u72B6\u6001\u8BA1\u7B97\uFF0C\u4E0D\u6309\u521D\u503C\u7B97\u3002`,
@@ -29700,7 +29706,7 @@ function taughtContent(draft) {
     written: moment.actions.flatMap((action) => action.action === "create" && (action.kind === "math" || action.kind === "note") ? [action.content] : [])
   }));
 }
-function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), programNumberCard, earlierPracticeCards = []) {
+function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), programNumberCard, earlierDrafts = []) {
   const programRevisions = value2 && typeof value2 === "object" ? PROGRAM_VISUAL_REVISIONS.get(value2) : void 0;
   const root2 = pruneModelNulls(value2);
   if (!root2 || typeof root2 !== "object" || Array.isArray(root2)) {
@@ -30017,29 +30023,40 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   const activities = [];
   const removed = [];
   const sectionActions = moments.flatMap((moment) => moment.actions);
-  const drawnHere = sectionActions.flatMap((action) => {
-    const entry = action;
-    return entry.action === "create" && entry.kind === "visual" && recipeBuildsOwnPractice(entry.content?.capability) ? [entry.content.capability] : [];
-  })[0];
-  const practiceCard2 = (drawnHere === void 0 ? void 0 : earlierPracticeCards.find((card) => card.capability === drawnHere) ?? practiceCards(sectionActions).find((card) => card.capability === drawnHere)) ?? earlierPracticeCards.at(-1);
+  const namedCard = (named) => {
+    if (!Number.isInteger(named)) return "no_card_named";
+    const visual = outline.course_visuals?.[Number(named) - 1];
+    if (!visual) return "no_such_course_visual";
+    if (!recipeBuildsOwnPractice(visual.capability)) return "not_a_practice_card";
+    if (!outlinePracticeCards(outline, Number.MAX_SAFE_INTEGER).includes(Number(named))) return "second_card";
+    if (visual.create_section > expectedSection) return "card_drawn_later";
+    const actions = visual.create_section === expectedSection ? sectionActions : (earlierDrafts[visual.create_section - 1]?.moments ?? []).flatMap((moment) => moment.actions);
+    const create = actions.find((action) => {
+      const entry = action;
+      return entry.action === "create" && entry.kind === "visual" && entry.content?.capability === visual.capability && entry.reusable_item === visual.reusable_item;
+    });
+    return (create ? practiceCards([create])[0] : void 0) ?? "card_not_on_board";
+  };
   (candidate.card_activities ?? []).forEach((value3, index) => {
     const itemPath = `$lessonPlanModelSection.card_activities[${index}]`;
     if (!value3 || typeof value3 !== "object" || Array.isArray(value3)) {
       throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
     }
-    if (!practiceCard2) {
-      removed.push({ reason: "no_card_for_practice", detail: `${itemPath}: no card on the board builds a practice` });
+    const { course_visual: named, goal, prompt, hints, success_message } = value3;
+    checkTaskWords({ goal: goal ?? prompt, hints, success_message }, itemPath);
+    const card = namedCard(named);
+    if (typeof card === "string") {
+      removed.push({ kind: "card_practice_removed", reason: card, detail: `${itemPath}: course_visual ${String(named)} is not a card on the board that builds a practice` });
       return;
     }
-    const { goal, prompt, hints, success_message } = value3;
     activities.push({ order: activities.length + 1, activity: {
       kind: "number_target",
       prompt: goal ?? prompt,
       hints,
       ...success_message !== void 0 ? { success_message } : {},
       hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS,
-      number_controls: [{ number: practiceCard2.number, controls: ["slider"] }],
-      value: outline.numbers?.[practiceCard2.number - 1]?.initial ?? 0,
+      number_controls: [{ number: card.number, controls: ["slider"] }],
+      value: outline.numbers?.[card.number - 1]?.initial ?? 0,
       tolerance: 0.5
     } });
   });
@@ -30056,6 +30073,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);
       }
       lowered = lowerModelActivityNumbers(lowered, kind, itemPath, outline, expectedSection, language, numberLineNumbers, cardNumbers);
+      if (kind === "number_target") checkTaskWords({ goal: lowered.prompt, hints: lowered.hints, success_message: lowered.success_message }, itemPath);
       activities.push({ order, activity: { kind, ...lowered } });
     });
   };
@@ -30334,6 +30352,17 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   return draft;
 }
 var LOWERING_REMOVALS = /* @__PURE__ */ new WeakMap();
+function checkTaskWords(words, path) {
+  const text5 = (value2, at2) => {
+    if (typeof value2 !== "string" || !value2.trim() || value2.length > 480) {
+      throw new LessonPlanError("LESSON_PLAN_STRING", at2, "expected a non-empty string of at most 480 characters");
+    }
+  };
+  text5(words.goal, `${path}.goal`);
+  if (!Array.isArray(words.hints) || words.hints.length === 0) throw new LessonPlanError("LESSON_PLAN_ACTIVITY", `${path}.hints`, "activity requires hints");
+  words.hints.forEach((hint, index) => text5(hint, `${path}.hints[${index}]`));
+  if (words.success_message !== void 0) text5(words.success_message, `${path}.success_message`);
+}
 function inputContext(input) {
   if (!input.turn_id.trim()) throw new Error("turn_id is required");
   if (!input.learner_request.trim()) throw new Error("learner_request is required");
@@ -30780,8 +30809,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   let programNumberCard;
   const draftAdjustments = /* @__PURE__ */ new WeakMap();
   const specializeDraft = (draft, outline2, accepted) => {
-    const adjustments = (LOWERING_REMOVALS.get(draft) ?? []).map((removed) => ({
-      kind: "answer_activity_removed",
+    const adjustments = (LOWERING_REMOVALS.get(draft) ?? []).map(({ kind, ...removed }) => ({
+      kind: kind ?? "answer_activity_removed",
       section: draft.section,
       ...removed
     }));
@@ -31370,7 +31399,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         input.language,
         new Set(cardMovedNumbers(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))),
         programNumberCard,
-        practiceCards(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))
+        drafts.slice(0, section - 1)
       );
       specializeDraft(candidate, outline, drafts.slice(0, section - 1));
     } catch (error) {
@@ -31867,6 +31896,7 @@ export {
   modelTextFromRawReply,
   numericAnswerTolerance,
   offeredRecipes,
+  outlinePracticeCards,
   placeValueThousandths,
   placeValueWordsWrite,
   plannedCardOverflow,

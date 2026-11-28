@@ -3,6 +3,7 @@ import {
   isNumberLineCapability,
   recipeDeclares,
   recipeInitialCamera,
+  outlinePracticeCards,
   recipeBuildsOwnPractice,
   recipeMinLessonNumbers, recipeNumberRole,
   recipeProgramNumbers,
@@ -127,7 +128,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -179,7 +180,7 @@ const SECTION_SYSTEM_PROMPT = [
   `- 目录中本节 create 的画面按顺序写入 course_visual_creates 并指定 moment；reuse 的画面不得重建。目录声明的公式和笔记分别按顺序写入 reusable_math_creates、reusable_note_creates；空清单省略。`,
   `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
   `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
-  `- number_activities 只选数值位置和目标值，goal 只写数学目标（如“找出 6 + 7 落在哪里”），提示讲数学；卡片说明写了 card_activities 的，练习写在那里，goal 只写课后在卡片上做的题，不写数值，题和目标由程序按练习的数定；scene3d_activities 只选预设视角。控件、操作说明、容差、提示出现次数、相机和运行时引用由程序生成。`,
+  `- number_activities 只选数值位置和目标值，goal 只写数学目标（如“找出 6 + 7 落在哪里”），提示讲数学；卡片说明写了 card_activities 的，练习写在那里：course_visual 写是哪张卡片，goal 只写课后在卡片上做的题，不写数值，题和目标由程序按练习的数定；scene3d_activities 只选预设视角。控件、操作说明、容差、提示出现次数、相机和运行时引用由程序生成。`,
   promptSlot("section.formulas"),
   `- animations 只写数值、目标和节奏；程序生成缓动。连续演示承接当前状态；独立重演才在 moment 写 restart_numbers（数值位置列表，起点由程序取初值），不要每段都重置；目标已是当前值则无需动画。`,
   `- 课中教师演示并配动画，学生不动手。课后练习不是每节都要有；要留练习时写在 card_activities 或 number_activities，邀请只放最后一个 moment，并说明是课后去做（如“下课后你来试试”）：课中学生还不能动手，不说“现在试试”。邀请只说要做的题（如“下课后你来试试 7 + 5”），就是练习的题，不说控件或怎么操作。number_activities 的目标值不同于课程结束时这个数的值（已经达到的不算练习）。有多个 number_activities 时学生按顺序完成，前一项结束时的数值会保留；后一项的 goal、提示和完成语按那时各数值的实际状态计算，不按初值算。`,
@@ -200,7 +201,7 @@ const BOOTSTRAP_FIRST_SECTION_PROMPT = [
   `- first_section 使用 outline 中数值和画面的先后顺序，不生成 OLL、执行 ID、变量名、对象名、对象引用、course_visual_creates 或 reusable_board_creates。`,
   `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
   `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
-  `- number_activities 只选数值位置和目标值，goal 只写数学目标（如“找出 6 + 7 落在哪里”），提示讲数学；卡片说明写了 card_activities 的，练习写在那里，goal 只写课后在卡片上做的题，不写数值，题和目标由程序按练习的数定；scene3d_activities 只选预设视角。控件、操作说明、容差、提示出现次数、相机和运行时引用由程序生成。`,
+  `- number_activities 只选数值位置和目标值，goal 只写数学目标（如“找出 6 + 7 落在哪里”），提示讲数学；卡片说明写了 card_activities 的，练习写在那里：course_visual 写是哪张卡片，goal 只写课后在卡片上做的题，不写数值，题和目标由程序按练习的数定；scene3d_activities 只选预设视角。控件、操作说明、容差、提示出现次数、相机和运行时引用由程序生成。`,
   promptSlot("section.formulas"),
   `- animations 只写数值、目标和节奏；程序生成缓动。连续演示承接当前状态；独立重演才在 moment 写 restart_numbers（数值位置列表，起点由程序取初值），不要每段都重置；目标已是当前值则无需动画。`,
   `- 课中教师演示并配动画，学生不动手。课后练习不是每节都要有；要留练习时写在 card_activities 或 number_activities，邀请只放最后一个 moment，并说明是课后去做（如“下课后你来试试”）：课中学生还不能动手，不说“现在试试”。邀请只说要做的题（如“下课后你来试试 7 + 5”），就是练习的题，不说控件或怎么操作。number_activities 的目标值不同于课程结束时这个数的值（已经达到的不算练习）。有多个 number_activities 时学生按顺序完成，前一项结束时的数值会保留；后一项的 goal、提示和完成语按那时各数值的实际状态计算，不按初值算。`,
@@ -2014,8 +2015,8 @@ function lowerModelSectionDraft(
   earlierCardNumbers: ReadonlySet<number> = new Set(),
   /** The card the program supplied numbers to, or the outline's only numbered card (`soleProgramNumberCard`). */
   programNumberCard?: string,
-  /** The tap cards that build their own practice drawn in sections already written (`practiceCards`). */
-  earlierPracticeCards: ReadonlyArray<PracticeCard> = [],
+  /** The sections already written: a card practice may name a card one of them drew. */
+  earlierDrafts: readonly LessonPlanSectionDraft[] = [],
 ): LessonPlanSectionDraft {
   // Read before pruning, which copies the section: the program's revisions are keyed by the reconciled object.
   const programRevisions = value && typeof value === "object" ? PROGRAM_VISUAL_REVISIONS.get(value) : undefined;
@@ -2363,37 +2364,50 @@ function lowerModelSectionDraft(
   // Numbers of a card that moves them itself: this section's, and those of sections already written.
   const cardNumbers = new Set([...earlierCardNumbers, ...cardMovedNumbers(moments.flatMap((moment) => moment.actions))]);
   const activities: Array<{ order: number; activity: Record<string, unknown> }> = [];
-  const removed: Array<{ reason: string; detail: string }> = [];
-  // A card practice is the practice of the tap card this section draws, else of the latest one an earlier section
-  // drew; a second card's practice is the first card of its kind's. It is lowered to the number task a card's practice
-  // has always been, on the card's first number that is not the problem's (`practiceCards`), which no other picture
-  // shows on a copy; the program builds the task from the practice numbers and reads no value.
+  const removed: LoweringRemoval[] = [];
+  // A card practice names its card (`course_visual`, the outline's course visual); the program never picks one for it
+  // (owner, 2026-11-28; review of #205: "the card this section draws, else the latest" put one card's words on another
+  // card's task). The card must be a tap card that builds its own practice, the first of its kind, drawn by this
+  // section; anything else is left out and recorded, never moved to another card. It is lowered to the number task a
+  // card's practice has always been, on the card's first number that is not the problem's (`practiceCards`), which no
+  // other picture shows on a copy; the program builds the task from the practice numbers and reads no value.
   const sectionActions = moments.flatMap((moment) => moment.actions);
-  const drawnHere = sectionActions.flatMap((action) => {
-    const entry = action as { action?: string; kind?: string; content?: { capability?: string } };
-    return entry.action === "create" && entry.kind === "visual" && recipeBuildsOwnPractice(entry.content?.capability) ? [entry.content!.capability!] : [];
-  })[0];
-  const practiceCard = (drawnHere === undefined ? undefined
-    : earlierPracticeCards.find((card) => card.capability === drawnHere) ?? practiceCards(sectionActions).find((card) => card.capability === drawnHere))
-    ?? earlierPracticeCards.at(-1);
+  const namedCard = (named: unknown): PracticeCard | string => {
+    if (!Number.isInteger(named)) return "no_card_named";
+    const visual = outline.course_visuals?.[Number(named) - 1];
+    if (!visual) return "no_such_course_visual";
+    if (!recipeBuildsOwnPractice(visual.capability)) return "not_a_practice_card";
+    // A second card of the kind is a demonstration only; the kind's practice is its first card's, which is named instead.
+    if (!outlinePracticeCards(outline, Number.MAX_SAFE_INTEGER).includes(Number(named))) return "second_card";
+    if (visual.create_section > expectedSection) return "card_drawn_later";
+    const actions = visual.create_section === expectedSection ? sectionActions
+      : (earlierDrafts[visual.create_section - 1]?.moments ?? []).flatMap((moment) => moment.actions);
+    const create = actions.find((action) => {
+      const entry = action as { action?: string; kind?: string; reusable_item?: number; content?: { capability?: string } };
+      return entry.action === "create" && entry.kind === "visual" && entry.content?.capability === visual.capability && entry.reusable_item === visual.reusable_item;
+    });
+    return (create ? practiceCards([create])[0] : undefined) ?? "card_not_on_board";
+  };
   (candidate.card_activities as unknown[] | undefined ?? []).forEach((value, index) => {
     const itemPath = `$lessonPlanModelSection.card_activities[${index}]`;
     if (!value || typeof value !== "object" || Array.isArray(value)) {
       throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
     }
-    if (!practiceCard) {
-      removed.push({ reason: "no_card_for_practice", detail: `${itemPath}: no card on the board builds a practice` });
+    const { course_visual: named, goal, prompt, hints, success_message } = value as Record<string, unknown>;
+    checkTaskWords({ goal: goal ?? prompt, hints, success_message }, itemPath);
+    const card = namedCard(named);
+    if (typeof card === "string") {
+      removed.push({ kind: "card_practice_removed", reason: card, detail: `${itemPath}: course_visual ${String(named)} is not a card on the board that builds a practice` });
       return;
     }
-    const { goal, prompt, hints, success_message } = value as Record<string, unknown>;
     activities.push({ order: activities.length + 1, activity: {
       kind: "number_target",
       prompt: goal ?? prompt,
       hints,
       ...(success_message !== undefined ? { success_message } : {}),
       hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS,
-      number_controls: [{ number: practiceCard.number, controls: ["slider"] }],
-      value: outline.numbers?.[practiceCard.number - 1]?.initial ?? 0,
+      number_controls: [{ number: card.number, controls: ["slider"] }],
+      value: outline.numbers?.[card.number - 1]?.initial ?? 0,
       tolerance: 0.5,
     } });
   });
@@ -2411,6 +2425,9 @@ function lowerModelSectionDraft(
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);
       }
       lowered = lowerModelActivityNumbers(lowered, kind, itemPath, outline, expectedSection, language, numberLineNumbers, cardNumbers);
+      // The words as the task keeps them (the program's own where it moved a met target), checked here so that a
+      // repair names the model's fields (review of #205).
+      if (kind === "number_target") checkTaskWords({ goal: lowered.prompt, hints: lowered.hints, success_message: lowered.success_message }, itemPath);
       activities.push({ order, activity: { kind, ...lowered } });
     });
   };
@@ -2738,8 +2755,28 @@ function lowerModelSectionDraft(
   return draft;
 }
 
-/** Questions the lowering could not keep, by draft, reported with the draft's other adjustments. */
-const LOWERING_REMOVALS = new WeakMap<LessonPlanSectionDraft, Array<{ reason: string; detail: string }>>();
+/** A question or card practice the lowering could not keep: a question's is an `answer_activity_removed`. */
+interface LoweringRemoval { kind?: "card_practice_removed"; reason: string; detail: string }
+
+/** Questions and card practices the lowering could not keep, by draft, reported with the draft's other adjustments. */
+const LOWERING_REMOVALS = new WeakMap<LessonPlanSectionDraft, LoweringRemoval[]>();
+
+/**
+ * A learner task's words as the model writes them (`goal`, `hints`, `success_message`), checked with the model's own
+ * field names, so a repair quotes the field the model wrote (review of #205: it quoted `student_activities[0].prompt`).
+ * The limits are the plan's (`resolveLessonPlan`).
+ */
+function checkTaskWords(words: { goal: unknown; hints: unknown; success_message: unknown }, path: string): void {
+  const text = (value: unknown, at: string) => {
+    if (typeof value !== "string" || !value.trim() || value.length > 480) {
+      throw new LessonPlanError("LESSON_PLAN_STRING", at, "expected a non-empty string of at most 480 characters");
+    }
+  };
+  text(words.goal, `${path}.goal`);
+  if (!Array.isArray(words.hints) || words.hints.length === 0) throw new LessonPlanError("LESSON_PLAN_ACTIVITY", `${path}.hints`, "activity requires hints");
+  words.hints.forEach((hint, index) => text(hint, `${path}.hints[${index}]`));
+  if (words.success_message !== undefined) text(words.success_message, `${path}.success_message`);
+}
 
 function inputContext(input: LessonPlanGenerationInput): Record<string, unknown> {
   if (!input.turn_id.trim()) throw new Error("turn_id is required");
@@ -3427,8 +3464,8 @@ export async function generateLessonPlanWithModel(
   type ProgramAdjustment = Parameters<NonNullable<GenerateLessonPlanOptions["on_program_adjustment"]>>[0];
   const draftAdjustments = new WeakMap<LessonPlanSectionDraft, ProgramAdjustment[]>();
   const specializeDraft = (draft: LessonPlanSectionDraft, outline: LessonPlanOutline, accepted: readonly LessonPlanSectionDraft[]) => {
-    const adjustments: ProgramAdjustment[] = (LOWERING_REMOVALS.get(draft) ?? []).map((removed) => ({
-      kind: "answer_activity_removed" as const, section: draft.section, ...removed,
+    const adjustments: ProgramAdjustment[] = (LOWERING_REMOVALS.get(draft) ?? []).map(({ kind, ...removed }) => ({
+      kind: kind ?? "answer_activity_removed" as const, section: draft.section, ...removed,
     }));
     for (const hooks of PLUGIN_HOOKS) hooks.specialize_draft?.(draft, {
       outline, accepted, request: input.learner_request,
@@ -4106,7 +4143,7 @@ export async function generateLessonPlanWithModel(
         input.language,
         new Set(cardMovedNumbers(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))),
         programNumberCard,
-        practiceCards(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions)),
+        drafts.slice(0, section - 1),
       );
       specializeDraft(candidate, outline, drafts.slice(0, section - 1));
     } catch (error) {

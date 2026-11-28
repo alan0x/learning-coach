@@ -93,6 +93,20 @@ export function recipeBuildsOwnPractice(capability: string | undefined): boolean
 }
 
 /**
+ * The outline's course visuals (positions from 1) a card practice may name in `section`: tap cards that build their own
+ * practice, drawn in that section or an earlier one, each the first of its kind (a later one of the kind is a second
+ * card, a demonstration only). A card practice names its card; the program never picks one for it (owner, 2026-11-28:
+ * a component's inputs are explicit, the program never infers intent; review of #205).
+ */
+export function outlinePracticeCards(outline: Pick<LessonPlanOutline, "course_visuals">, section: number): number[] {
+  const visuals = outline.course_visuals ?? [];
+  return visuals.flatMap((visual, index) => (
+    recipeBuildsOwnPractice(visual.capability) && visual.create_section <= section
+      && !visuals.slice(0, index).some((earlier) => earlier.capability === visual.capability)
+      ? [index + 1] : []));
+}
+
+/**
  * A recipe's guidance as a request that offers `offered` gives it. A recipe whose description depends on another
  * recipe being offered declares `model_guidance_with` ({ other recipe: its guidance then }): the first entry whose
  * recipe is offered is its guidance; otherwise, and for every other recipe, `model_guidance`. So a card on trial

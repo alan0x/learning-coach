@@ -1,8 +1,10 @@
 // Owner, 2026-11-28 (review set 2: 13 of 77 lessons named a control): the model never names a control.
 // - A tap card that builds its own practice (the place-value chart, the trade card, making ten, times ten, the compare
-//   card) takes a card practice, `card_activities`: the invitation, hints and praise only, no number and no value. The
-//   program builds the task, its start and its target from the practice numbers, as it did from a number task, so the
-//   lesson is the same apart from the words. A number task a reply still writes on such a card is its practice too.
+//   card) takes a card practice, `card_activities`: the card it is for (`course_visual`), the invitation, hints and
+//   praise; no number and no value. The program builds the task, its start and its target from the practice numbers,
+//   as it did from a number task, so the lesson is the same apart from the words. A number task a reply still writes on
+//   such a card is its practice too. The card is named, never inferred (review of #205): a card practice that names no
+//   such card is left out and recorded, never moved to another card.
 // - A number task's words are its goal (`goal`), never the control or how to work it; a reply written before says `prompt`.
 // - A later section is never offered a number task on a number no learner moves (the walk beside the make-ten card).
 // - After-class practice is not required: every practice field stays optional.
@@ -41,7 +43,7 @@ const run = (body, trials = "place_value_trade,make_ten,place_value_times_ten,pl
   // The reply as one written before: the card's practice as a number task, words in \`prompt\`, on \`number\` with \`value\`.
   const asNumberTask = (number, value) => (draft) => {
     if (!draft.card_activities) return;
-    draft.number_activities = draft.card_activities.map(({ goal, ...rest }) => ({ prompt: goal, ...rest, number, value_mantissa: value, value_scale: 0 }));
+    draft.number_activities = draft.card_activities.map(({ course_visual: _card, goal, ...rest }) => ({ prompt: goal, ...rest, number, value_mantissa: value, value_scale: 0 }));
     delete draft.card_activities;
   };
   const cards = {
@@ -90,34 +92,213 @@ test("each card's practice written as a card practice builds the same lesson as 
   }
 });
 
-test("a card practice in a later section is the practice of the card an earlier section drew; with no such card it is recorded, not the lesson", () => {
+test("a card practice names its card: in a later section too; a picture that builds no practice, or no card named, is recorded, not moved", () => {
   const result = run(`
     const plan = cards.make_ten;
     const inOne = await generate(plan);
-    // The same practice, written in section 2 instead (the card is drawn in section 1).
+    // The same practice, written in section 2 instead, naming the card section 1 drew (course visual 1).
     const moved = await generate(plan, (draft, section) => {
-      if (section === 1) { globalThis.practice = draft.card_activities; delete draft.card_activities; }
+      if (section === 1) { globalThis.practice = draft.card_activities.map((entry) => ({ ...entry, course_visual: 1 })); delete draft.card_activities; }
       if (section === 2) draft.card_activities = globalThis.practice;
     });
-    // A lesson with no tap card that builds a practice: the line takes no card practice.
+    // A lesson whose only picture is a number line: a card practice naming it, or naming nothing.
     const line = await generate(sp.samplePlan("number_line"), (draft, section) => {
-      if (section === 1) draft.card_activities = [{ goal: "After class, find 3 + 4.", hints: ["Start at 3."] }];
+      if (section === 1) draft.card_activities = [{ course_visual: 1, goal: "After class, find 3 + 4.", hints: ["Start at 3."] }, { goal: "After class, find 2 + 5.", hints: ["Start at 2."] }];
     });
     const strip = (task) => { const { as: _as, ...rest } = task ?? {}; return rest; };
+    const second = moved.schemas["lesson-plan-section2"]?.properties ?? {};
     console.log(JSON.stringify({
       errors: [inOne.error, moved.error, line.error].filter(Boolean),
       sameTask: JSON.stringify(strip(inOne.lesson.lesson.tasks[0])) === JSON.stringify(strip(moved.lesson.lesson.tasks[0])),
       movedAs: moved.lesson.lesson.tasks.map((task) => task.as),
-      secondSchema: Object.keys(moved.schemas["lesson-plan-section2"]?.properties ?? {}),
-      line: { tasks: line.lesson.lesson.tasks.map((task) => task.prompt), adjustments: line.adjustments.filter(([kind]) => kind === "answer_activity_removed") },
+      secondCards: second.card_activities?.items?.properties?.course_visual?.enum,
+      secondRequired: second.card_activities?.items?.required,
+      line: { tasks: line.lesson.lesson.tasks.map((task) => task.prompt), adjustments: line.adjustments.filter(([kind]) => /removed/u.test(kind)) },
     }));
   `);
   assert.deepEqual(result.errors, []);
   assert.ok(result.sameTask, "the task is the card's, whichever section invites it");
   assert.equal(result.movedAs[0], "section-02-task-01");
-  assert.ok(result.secondSchema.includes("card_activities"), JSON.stringify(result.secondSchema));
-  assert.deepEqual(result.line.adjustments, [["answer_activity_removed", 1, null, "no_card_for_practice"]]);
-  assert.ok(!result.line.tasks.includes("After class, find 3 + 4."));
+  // A later section is offered the practice cards on the board only: here the make-ten card, course visual 1.
+  assert.deepEqual(result.secondCards, [1]);
+  assert.deepEqual(result.secondRequired, ["course_visual", "goal", "hints"]);
+  assert.deepEqual(result.line.adjustments, [["card_practice_removed", 1, null, "not_a_practice_card"], ["card_practice_removed", 1, null, "no_card_named"]]);
+  assert.ok(!result.line.tasks.some((prompt) => /3 \+ 4|2 \+ 5/u.test(prompt)), JSON.stringify(result.line.tasks));
+});
+
+// Review of #205, B1: the card practice used to go to "the card this section draws, else the latest earlier one". These
+// are the reviewer's cases (scratchpad review-205 scenH, scenA, scenG), with the card named.
+test("review of #205 (scenH): the trade card's practice written in a section that draws a chart on its number stays the trade card's", () => {
+  const result = run(`
+    const plan = sp.placeValueTradePlan({ operation: "add", numbers: [2658, 1573], practice: [4658, 1573] });
+    delete plan.sections[0].student_activities;
+    plan.sections[1].reusable_items = [{ kind: "board_item", board_kind: "visual", capability: "place_value_chart" }];
+    plan.sections[1].moments = [
+      { narration: "The first number on the chart.", actions: [{ action: "create", kind: "visual", role: "supporting_visual", content: { capability: "place_value_chart", parameters: { given: "name" }, numbers: [1] }, placement: { relation: "new_region" }, reusable_item: 1 }] },
+      ...sp.placeValueSteps(2658).map((value, index) => ({ narration: "Step " + (index + 1) + ".", actions: [{ action: "animate", number: 1, end_value: value, duration_intent: "brief", timing: "during_speech" }] })),
+    ];
+    const words = { goal: "After class, add 4658 + 1573 on the card.", hints: ["Start with the ones column."] };
+    const out = {};
+    for (const shape of ["trade", "chart", "number"]) {
+      const log = await generate(plan, (draft, section) => {
+        if (section !== 2) return;
+        if (shape === "number") { draft.number_activities = [{ prompt: words.goal, hints: words.hints, number: 5, value_mantissa: 4, value_scale: 0 }]; delete draft.card_activities; }
+        else { draft.card_activities = [{ course_visual: shape === "trade" ? 1 : 2, ...words }]; draft.number_activities = []; }
+      });
+      const second = log.schemas["lesson-plan-section2"]?.properties ?? {};
+      out[shape] = { error: log.error, enum: second.card_activities?.items?.properties?.course_visual?.enum,
+        tasks: (log.lesson?.lesson.tasks ?? []).map((task) => [task.prompt, task.completion.node ?? null, Object.keys(task.start?.values ?? {}).some((name) => /status|finished/u.test(name))]),
+        adjustments: log.adjustments.filter(([kind]) => /removed/u.test(kind)) };
+    }
+    console.log(JSON.stringify(out));
+  `, "place_value_trade");
+  assert.equal(result.trade.error, undefined, result.trade.error);
+  // Section 2 offers both cards on the board: the trade card (1) and the chart it draws (2).
+  assert.deepEqual(result.trade.enum, [1, 2]);
+  // Named, the practice is the trade card's: its words on the trade card's task, as a number task on its fifth number was.
+  assert.deepEqual(result.trade.tasks.filter(([prompt]) => prompt.includes("4658")).map(([, node]) => node), ["section-01-moment-01-item-01"]);
+  assert.deepEqual(result.trade.tasks.filter(([prompt]) => prompt.includes("4658")), result.number.tasks.filter(([prompt]) => prompt.includes("4658")));
+  assert.deepEqual(result.trade.adjustments, []);
+  // Named the chart (one number, no practice number): the chart's own fact, recorded; never moved to the trade card.
+  assert.ok(!result.chart.tasks.some(([prompt]) => prompt.includes("4658")), JSON.stringify(result.chart.tasks));
+  assert.deepEqual(result.chart.adjustments.map(([kind, section, , reason]) => [kind, section, reason]), [["activity_removed", 2, "no_practice_number"]]);
+});
+
+test("review of #205 (scenA): with the chart and the compare card in one section, each practice goes to the card it names", () => {
+  const result = run(`
+    const build = (chartFirst) => {
+      const plan = sp.comparePlan({ numbers: ["4530", "4503"], practice: ["6281", "6218"] });
+      plan.numbers.push({ initial: 4530, min: 0, max: 4530, label: "the number" }, { initial: 3207, min: 0, max: 3207, label: "practice number" });
+      plan.sections[0].reusable_items.push({ kind: "board_item", board_kind: "visual", capability: "place_value_chart" });
+      const chartMoments = [{ narration: "On the chart.", actions: [{ action: "create", kind: "visual", role: "supporting_visual", content: { capability: "place_value_chart", parameters: { given: "name" }, numbers: [6, 7] }, placement: { relation: "new_region" }, reusable_item: 2 }] },
+        ...sp.placeValueSteps(4530).map((value, index) => ({ narration: "Chart step " + (index + 1) + ".", actions: [{ action: "animate", number: 6, end_value: value, duration_intent: "brief", timing: "during_speech" }] }))];
+      delete plan.sections[0].student_activities;
+      if (chartFirst) {
+        const compare = plan.sections[0].moments;
+        chartMoments[0].actions[0].reusable_item = 1;
+        compare[0].actions.find((action) => action.action === "create").reusable_item = 2;
+        plan.sections[0].reusable_items = [plan.sections[0].reusable_items[1], plan.sections[0].reusable_items[0]];
+        plan.sections[0].moments = [...chartMoments, ...compare];
+        for (const moment of plan.sections[0].moments) moment.actions = moment.actions.filter((action) => action.action !== "focus");
+        plan.close = { summary: "Review.", focus: [sp.reusable(1, 1)] };
+        plan.sections[1].moments[0].actions = plan.sections[1].moments[0].actions.filter((action) => action.action === "create").map((action) => ({ ...action, placement: { relation: "new_region" } }));
+      } else {
+        plan.sections[0].moments.push(...chartMoments);
+      }
+      return plan;
+    };
+    const words = { compare: { goal: "After class, compare 6281 and 6218 on the card.", hints: ["Start at the left."] }, chart: { goal: "After class, build the number the card gives.", hints: ["Highest place first."] } };
+    const out = {};
+    for (const chartFirst of [false, true]) {
+      const [compare, chart] = chartFirst ? [2, 1] : [1, 2];
+      const log = await generate(build(chartFirst), (draft, section) => {
+        if (section === 1) draft.card_activities = [{ course_visual: compare, ...words.compare }, { course_visual: chart, ...words.chart }];
+      });
+      out[chartFirst ? "chartFirst" : "compareFirst"] = { error: log.error,
+        tasks: (log.lesson?.lesson.tasks ?? []).map((task) => [task.prompt, task.completion.fact ?? task.completion.kind]),
+        adjustments: log.adjustments.filter(([kind]) => /removed/u.test(kind)) };
+    }
+    console.log(JSON.stringify(out));
+  `, "place_value_compare");
+  for (const [order, entry] of Object.entries(result)) {
+    assert.equal(entry.error, undefined, `${order}: ${entry.error}`);
+    assert.deepEqual(entry.adjustments, [], order);
+    const factOf = (start) => entry.tasks.filter(([prompt]) => prompt.startsWith(start)).map(([, fact]) => fact);
+    // The chart's task is "built"; the compare card's is not: each card's words on its own task.
+    assert.deepEqual(factOf("After class, build"), ["built"], `${order}: ${JSON.stringify(entry.tasks)}`);
+    assert.equal(factOf("After class, compare").length, 1, `${order}: ${JSON.stringify(entry.tasks)}`);
+    assert.notEqual(factOf("After class, compare")[0], "built", order);
+  }
+});
+
+test("review of #205 (scenG): trials off, a card practice naming the mat or a number line is recorded; their number tasks are kept", () => {
+  const result = run(`
+    const base = () => {
+      const plan = sp.placeValuePlan({ number: 4050, practice: 3207, given: "name", typed: false });
+      delete plan.sections[0].student_activities;
+      return plan;
+    };
+    const mat = () => {
+      const plan = base();
+      plan.numbers.push({ initial: 14, min: 0, max: 20, label: "loose ones" }, { initial: 2, min: 0, max: 20, label: "tens" });
+      plan.sections[1].reusable_items = [{ kind: "board_item", board_kind: "visual", capability: "base_ten_trade" }];
+      plan.sections[1].moments = [
+        { narration: "Now the blocks.", actions: [{ action: "create", kind: "visual", role: "supporting_visual", content: { capability: "base_ten_trade", parameters: {}, numbers: [3, 4] }, placement: { relation: "new_region" }, reusable_item: 1 }] },
+        { narration: "Trade ten ones.", actions: [{ action: "animate", number: 3, end_value: 4, duration_intent: "brief", timing: "during_speech" }] },
+      ];
+      plan.sections[1].student_activities = [{ kind: "number_target", prompt: "After class, trade until 4 ones are left.", number_controls: [{ number: 3, controls: ["slider"] }], value: 4, tolerance: 0.5, hints: ["Ten ones make one ten."] }];
+      return plan;
+    };
+    const line = () => {
+      const plan = base();
+      const nl = sp.samplePlan("number_line");
+      plan.numbers.push({ ...nl.numbers[0], label: "where 0.75 lies" });
+      const create = structuredClone(nl.sections[0].moments[0].actions.find((action) => action.action === "create"));
+      create.content.numbers = [3];
+      create.reusable_item = 1;
+      create.role = "supporting_visual";
+      plan.sections[1].reusable_items = [{ kind: "board_item", board_kind: "visual", capability: create.content.capability }];
+      plan.sections[1].moments = [
+        { narration: "Now a number line.", actions: [create] },
+        { narration: "Move to 0.75.", actions: [{ action: "animate", number: 3, end_value: 0.75, duration_intent: "brief", timing: "during_speech" }] },
+      ];
+      plan.sections[1].student_activities = [{ kind: "number_target", prompt: "After class, find where 0.5 lies on the line.", number_controls: [{ number: 3, controls: ["slider"] }], value: 0.5, tolerance: 0.02, hints: ["Halfway between 0 and 1."] }];
+      return plan;
+    };
+    const out = {};
+    for (const [name, make] of Object.entries({ mat, line })) for (const shape of ["number", "card"]) {
+      const log = await generate(make(), (draft, section) => {
+        if (section !== 2 || shape !== "card") return;
+        // Against the guidance: the picture's practice written as a card practice naming the picture (course visual 2).
+        draft.card_activities = draft.number_activities.map(({ goal, prompt, hints }) => ({ course_visual: 2, goal: goal ?? prompt, hints }));
+        draft.number_activities = [];
+      });
+      const second = log.schemas["lesson-plan-section2"]?.properties ?? {};
+      out[name + "/" + shape] = { error: log.error, enum: second.card_activities?.items?.properties?.course_visual?.enum,
+        tasks: (log.lesson?.lesson.tasks ?? []).map((task) => [task.prompt, task.completion.fact ?? task.completion.kind]),
+        adjustments: log.adjustments.filter(([kind]) => /removed/u.test(kind)) };
+    }
+    console.log(JSON.stringify(out));
+  `, "");
+  for (const [name, entry] of Object.entries(result)) assert.equal(entry.error, undefined, `${name}: ${entry.error}`);
+  // Section 2 offers the chart only as a card practice's card.
+  assert.deepEqual(result["mat/card"].enum, [1]);
+  for (const name of ["mat", "line"]) {
+    assert.equal(result[`${name}/number`].tasks.length, 1, JSON.stringify(result[`${name}/number`].tasks));
+    // Named the mat or the line: recorded, and never the chart's task.
+    assert.deepEqual(result[`${name}/card`].tasks, [], name);
+    assert.deepEqual(result[`${name}/card`].adjustments, [["card_practice_removed", 2, null, "not_a_practice_card"]], name);
+  }
+});
+
+test("a card's practice written twice is kept once and the second is recorded; a repair names the model's own fields", () => {
+  const result = run(`
+    const plan = cards.make_ten;
+    // Twice in section 1, and again in section 2.
+    const twice = await generate(plan, (draft, section) => {
+      if (section === 1) draft.card_activities = [...draft.card_activities, ...draft.card_activities];
+    });
+    const again = await generate(plan, (draft, section) => {
+      if (section === 2) draft.card_activities = [{ course_visual: 1, goal: "After class, make ten again.", hints: ["Fill the frame."] }];
+    });
+    // Words the plan refuses: an empty goal on a card practice, no hints on a number task.
+    const goal = await generate(plan, (draft, section) => { if (section === 1) draft.card_activities[0].goal = " "; });
+    const hints = await generate(sp.samplePlan("number_line"), (draft, section) => { if (section === 1) draft.number_activities[0].hints = []; });
+    console.log(JSON.stringify({
+      errors: [twice.error, again.error].filter(Boolean),
+      twice: { tasks: twice.lesson.lesson.tasks.map((task) => task.as), adjustments: twice.adjustments.filter(([kind]) => /removed/u.test(kind)) },
+      again: { tasks: again.lesson.lesson.tasks.map((task) => task.as), adjustments: again.adjustments.filter(([kind]) => /removed/u.test(kind)) },
+      goal: goal.rejected.map(([, code, message]) => code + " " + message.split(":")[0]),
+      hints: hints.rejected.map(([, code, message]) => code + " " + message.split(":")[0]),
+    }));
+  `);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.twice.tasks, ["section-01-task-01", "section-01-task-01-2"]);
+  assert.deepEqual(result.twice.adjustments, [["activity_removed", 1, null, "duplicate_task"]]);
+  assert.deepEqual(result.again.tasks, ["section-01-task-01", "section-01-task-01-2"]);
+  assert.deepEqual(result.again.adjustments, [["activity_removed", 2, null, "duplicate_task"]]);
+  assert.ok(result.goal.length >= 1 && result.goal.every((entry) => entry === "LESSON_PLAN_STRING $lessonPlanModelSection.card_activities[0].goal"), JSON.stringify(result.goal));
+  assert.ok(result.hints.length >= 1 && result.hints.every((entry) => entry === "LESSON_PLAN_ACTIVITY $lessonPlanModelSection.number_activities[0].hints"), JSON.stringify(result.hints));
 });
 
 test("a number task's words are its goal; a reply that writes prompt builds the same lesson", () => {
@@ -144,8 +325,10 @@ test("a number task's words are its goal; a reply that writes prompt builds the 
   assert.deepEqual(Object.keys(result.number.properties), ["goal", "hints", "success_message", "number", "value_mantissa", "value_scale"]);
   assert.deepEqual(result.number.required, ["goal", "number", "value_mantissa", "value_scale", "hints"]);
   // The place-value chart is offered by default, so the first request offers a card practice with the trials off.
-  assert.deepEqual(Object.keys(result.card.properties), ["goal", "hints", "success_message"]);
-  assert.deepEqual(result.card.required, ["goal", "hints"]);
+  // It names its card: any course visual in the first request (the outline is written with it).
+  assert.deepEqual(Object.keys(result.card.properties), ["course_visual", "goal", "hints", "success_message"]);
+  assert.deepEqual(result.card.required, ["course_visual", "goal", "hints"]);
+  assert.deepEqual(result.card.properties.course_visual.enum, Array.from({ length: 16 }, (_unused, index) => index + 1));
 });
 
 test("MT-02, MT-09: a later section is offered no number task on the walk beside the make-ten card, nor on the card's numbers", () => {

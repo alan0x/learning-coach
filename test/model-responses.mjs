@@ -89,14 +89,16 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
   }
 
   // A tap card that builds its own practice (a "practice" number role): its practice is a card practice, written as
-  // the model writes it (owner, 2026-11-28), when the task's number is shown in the section only by such cards.
+  // the model writes it (owner, 2026-11-28), when the task's number is shown in the section only by such cards. It
+  // names its card: the card's place among the section's visual creates, which `modelCourseVisualStructure` turns into
+  // the card's course visual (review of #205).
   const buildsOwnPractice = (capability) => (LESSON_PLAN_CAPABILITY_REGISTRY[capability]?.number_roles ?? []).includes("practice");
   function cardPractice(draft, activity) {
-    if (activity.kind !== "number_target" || activity.expression || activity.number_controls.length !== 1) return false;
+    if (activity.kind !== "number_target" || activity.expression || activity.number_controls.length !== 1) return undefined;
     const number = activity.number_controls[0].number;
-    const showing = draft.moments.flatMap((moment) => moment.actions)
-      .filter((action) => action.action === "create" && action.kind === "visual" && (action.content.numbers ?? []).includes(number));
-    return showing.length > 0 && showing.every((action) => buildsOwnPractice(action.content.capability));
+    const visuals = draft.moments.flatMap((moment) => moment.actions).filter((action) => action.action === "create" && action.kind === "visual");
+    const showing = visuals.filter((action) => (action.content.numbers ?? []).includes(number));
+    return showing.length > 0 && showing.every((action) => buildsOwnPractice(action.content.capability)) ? { create: visuals.indexOf(showing[0]) } : undefined;
   }
 
   function toModelSectionDraft(draft) {
@@ -106,8 +108,9 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
     const reusableBoardCreates = {};
     for (const [index, activity] of (draft.student_activities ?? []).entries()) {
       const { kind, ...payload } = activity;
-      if (cardPractice(draft, activity)) {
-        cardActivities.push({ goal: payload.prompt, hints: payload.hints, ...(payload.success_message ? { success_message: payload.success_message } : {}) });
+      const card = cardPractice(draft, activity);
+      if (card) {
+        cardActivities.push({ course_visual: card, goal: payload.prompt, hints: payload.hints, ...(payload.success_message ? { success_message: payload.success_message } : {}) });
         continue;
       }
       const decimalFields = (prefix, value) => {
@@ -225,6 +228,9 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
         (moment.visual_creates ?? []).map((create) => ({ create, moment: momentIndex + 1 }))
       ));
       creates.forEach(({ create }, index) => { create.course_visual = positions[index]; });
+      for (const practice of draft.card_activities ?? []) {
+        if (practice.course_visual && typeof practice.course_visual === "object") practice.course_visual = positions[practice.course_visual.create];
+      }
       if (canonical && creates.length > 0) {
         draft.course_visual_creates = Object.fromEntries(creates.map(({ create, moment }) => {
           const entry = structuredClone(create);

@@ -127,7 +127,7 @@ test("a practice invitation names the problem, never a control; a number task's 
   assert.match(plain.system_prompt, /邀请只说要做的题（如“下课后你来试试 7 \+ 5”），就是练习的题，不说控件或怎么操作/u);
   assert.match(plain.system_prompt, /number_activities 的目标值不同于课程结束时这个数的值/u);
   assert.match(plain.system_prompt, /goal 只写数学目标（如“找出 6 \+ 7 落在哪里”），提示讲数学/u);
-  assert.match(plain.system_prompt, /卡片说明写了 card_activities 的，练习写在那里，goal 只写课后在卡片上做的题，不写数值/u);
+  assert.match(plain.system_prompt, /卡片说明写了 card_activities 的，练习写在那里：course_visual 写是哪张卡片，goal 只写课后在卡片上做的题，不写数值/u);
   // After-class practice is not required (owner, 2026-11-28).
   assert.match(plain.system_prompt, /课后练习不是每节都要有；要留练习时/u);
   assert.doesNotMatch(plain.system_prompt, /滑杆|滑块|调到|调回/u);

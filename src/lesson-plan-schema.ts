@@ -4,6 +4,7 @@ import {
   LESSON_PLAN_CAPABILITY_REGISTRY,
   LESSON_PLAN_VISUAL_FEATURES,
   LessonPlanError,
+  outlinePracticeCards,
   recipeBuildsOwnPractice,
   recipeDeclares,
   type LessonPlanCapability,
@@ -377,13 +378,14 @@ function numberActivitySchema(allowedNumberIndexes: number[]): LessonPlanJsonSch
 }
 
 /**
- * The practice on a tap card whose practice the program builds (`recipeBuildsOwnPractice`): the model writes the
- * problem as an invitation, the hints and the praise, never a number or a value; the program builds the task, its
- * start and its target from the card's practice numbers (owner, 2026-11-28: "move number 5 to 0.001" was said as
- * "set the current unit to thousandths", a control the card does not have).
+ * The practice on a tap card whose practice the program builds (`recipeBuildsOwnPractice`): the model names the card
+ * (`course_visual`, one of `cardPositions`) and writes the problem as an invitation, the hints and the praise, never a
+ * number or a value; the program builds the task, its start and its target from the card's practice numbers (owner,
+ * 2026-11-28: "move number 5 to 0.001" was said as "set the current unit to thousandths", a control the card does not
+ * have). The card is named, never inferred (review of #205).
  */
-function cardActivitySchema(): LessonPlanJsonSchema {
-  return object(goalActivitySchema(), ["goal", "hints"]);
+function cardActivitySchema(cardPositions: number[]): LessonPlanJsonSchema {
+  return object({ course_visual: { enum: cardPositions }, ...goalActivitySchema() }, ["course_visual", "goal", "hints"]);
 }
 
 function scene3dActivitySchema(sectionCount: number): LessonPlanJsonSchema {
@@ -677,12 +679,13 @@ function lessonPlanSectionDraftShapeJsonSchema(
     ? allowedNumberIndexes
     : [...new Set(suppliedTaskNumberIndexes)].filter((index) => allowedNumbers.has(index)).sort((left, right) => left - right);
   const supportsNumberActivity = taskNumberIndexes.length > 0;
-  // A tap card that builds its own practice, drawn in this section or an earlier one (any offered in the first
-  // request, whose outline is written with it): its practice is written as a card practice.
-  const supportsCardActivity = [
-    ...allowedCapabilities,
-    ...(outline.course_visuals ?? []).filter((visual) => visual.create_section <= sectionIndex).map((visual) => visual.capability),
-  ].some((capability) => recipeBuildsOwnPractice(capability));
+  // A card practice names its card (`course_visual`): in the first request any course visual, as its creates do (the
+  // outline is written with it), when a tap card that builds its own practice is offered; in a later section only the
+  // practice cards on the board by then (`outlinePracticeCards`).
+  const cardPositions = bootstrapPermissive
+    ? (allowedCapabilities.some((capability) => recipeBuildsOwnPractice(capability)) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [])
+    : outlinePracticeCards(outline, sectionIndex);
+  const supportsCardActivity = cardPositions.length > 0;
   const sectionVisualCapabilities = (outline.course_visuals ?? [])
     .filter((visual) => visual.use_sections.includes(sectionIndex))
     .map((visual) => visual.capability);
@@ -703,8 +706,8 @@ function lessonPlanSectionDraftShapeJsonSchema(
     ...(supportsCardActivity ? {
       card_activities: {
         type: "array",
-        maxItems: 1,
-        items: cardActivitySchema(),
+        maxItems: 4,
+        items: cardActivitySchema(cardPositions),
       },
     } : {}),
     ...(supportsNumberActivity ? {
