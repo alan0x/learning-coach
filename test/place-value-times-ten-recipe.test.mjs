@@ -77,10 +77,12 @@ const generate = (body) => withTrial(`
   const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
   const { normalizeAuthoringLesson } = await import("octos-lesson-language");
   const H = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
-  const run = async (plan, { reply, request = "3 tenths = ? thousandths", language = "en-US" } = {}) => {
+  const run = async (plan, { reply, request = "3 tenths = ? thousandths", language = "en-US", bootstrapHabit, primarySecond } = {}) => {
     const compatible = sp.makeSamplePlanModelCompatible(plan);
     const drafts = compatible.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }, compatible));
     const outline = H.stagedOutline(compatible, drafts);
+    // A later card planned on its own (not supporting the first), as an outline may plan a second example.
+    if (primarySecond) for (const visual of outline.course_visuals.slice(1)) { visual.relation = "primary"; delete visual.related_visual; }
     const log = { requests: [], prompts: [], rejected: [], adjustments: [], published: [] };
     try {
       const generated = await api.generateLessonPlanWithModel(async (next) => {
@@ -88,7 +90,11 @@ const generate = (body) => withTrial(`
         log.prompts.push(next.prompt);
         if (log.requests.length > 12) throw new Error("too many requests");
         if (next.part === "practice") return JSON.stringify({ answer_activities: [] });
-        if (next.label === "lesson-plan-bootstrap") return H.bootstrapModelResponse(next, outline, H.bootstrapSectionFromExact(outline, structuredClone(reply?.(next, drafts[0]) ?? drafts[0])));
+        if (next.label === "lesson-plan-bootstrap") {
+          const first = H.bootstrapSectionFromExact(outline, structuredClone(reply?.(next, drafts[0]) ?? drafts[0]));
+          bootstrapHabit?.(first);
+          return H.bootstrapModelResponse(next, outline, first);
+        }
         const draft = structuredClone(drafts[next.section - 1]);
         return JSON.stringify(reply?.(next, draft) ?? draft);
       }, { turn_id: "times-ten", learner_request: request, language }, {
@@ -588,4 +594,93 @@ test("the fixed sample (used for request hashes with the trial on) compiles thro
     console.log(JSON.stringify({ kinds: compiled.lesson.lesson.tasks.map((task) => task.completion.kind), adjustments: compiled.program_adjustments }));
   `);
   assert.deepEqual(result, { kinds: ["card_fact", "numeric_row"], adjustments: [] });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Review of the design (advisor): the old habits of the positional card, two planned cards, and a practice grid.
+
+test("old habits in a bootstrap that states the question: numbers on the create, an animation, a number task, a replay of a number; each left out and recorded, no call more", () => {
+  const result = generate(`
+    const habits = {
+      numbers: (draft) => { draft.moments[0].visual_creates[0].content.numbers = [1, 2, 3, 4, 5]; },
+      animations: (draft) => { draft.moments[1].animations = [{ number: 5, end_value: 0.001, timing: "during_speech" }]; },
+      number_activities: (draft) => { draft.number_activities = [{ prompt: "Try 5 ones.", hints: ["h"], number: 5, value_mantissa: 1, value_scale: 2 }]; },
+      restart_numbers: (draft) => { draft.moments[1].restart_numbers = [5]; },
+    };
+    const out = {};
+    for (const [name, habit] of Object.entries(habits)) for (const declared of [0, 5]) {
+      const plan = sp.timesTenPlan({ question: ${JSON.stringify(TENTHS)}, practice: { amount: 5, unit: "ones" }, moves: ["next_unit", "unit_asked"] });
+      // The outline declares the old five numbers, or none.
+      if (declared) plan.numbers = [0.3, 0.001, 5, 0.01, 0.1].map((initial, index) => ({ initial, min: 0, max: 1, label: "old " + (index + 1) }));
+      const log = await run(plan, { bootstrapHabit: habit });
+      out[name + "@" + declared] = log;
+    }
+    console.log(JSON.stringify(out));
+  `);
+  for (const [name, log] of Object.entries(result)) {
+    assert.equal(log.error, undefined, `${name}: ${log.error}`);
+    assert.deepEqual(log.rejected, [], name);
+    assert.deepEqual(log.requests, ["lesson-plan-bootstrap", "lesson-plan-section2"], name);
+    assert.equal(log.cards.length, 1, name);
+    assert.deepEqual(log.moved.map(([, variable, value]) => [short(variable), value]), [["counted_in", 10], ["counted_in", 1]], name);
+    assert.deepEqual(log.tasks.map(([kind]) => kind), ["card_fact", "numeric_row"], name);
+  }
+  const reasons = (name) => result[name].adjustments.map(([, , , reason]) => reason);
+  assert.deepEqual([reasons("numbers@0"), reasons("numbers@5")], [["card_numbers_not_read"], ["card_numbers_not_read"]]);
+  assert.deepEqual([reasons("animations@0"), reasons("animations@5")], [["number_not_bound_to_any_executable_visual"], ["number_not_bound_to_any_executable_visual"]]);
+  assert.deepEqual([reasons("number_activities@0"), reasons("number_activities@5")], [["activity_number_not_declared"], ["activity_depends_on_number_without_an_executable_visual"]]);
+  // A replay of a declared number that no picture binds replays nothing (as before); one the outline does not declare is recorded.
+  assert.deepEqual([reasons("restart_numbers@0"), reasons("restart_numbers@5")], [["restart_number_not_declared"], []]);
+});
+
+test("two planned cards, the first beyond the card: the first goes in place and the second, stating its own question, stays as the lesson's card", () => {
+  const result = generate(`
+    const plan = sp.timesTenPlan({ question: ${JSON.stringify(question("count", 35, "tenths", "hundredths"))} });
+    plan.sections[1] = { purpose: "Another example", reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "place_value_times_ten" }], moments: [
+      { narration: "Another example.", actions: [{ action: "create", kind: "visual", role: "main_visual", content: { capability: "place_value_times_ten", parameters: { times_ten_question: ${JSON.stringify(question("times", 7, "hundreds", "tens"))} } }, placement: { relation: "new_region" }, reusable_item: 1 }] },
+      { narration: "Watch.", actions: [{ action: "card_move", card: { section: 2, item: 1 }, to: "unit_asked", timing: "during_speech" }] },
+    ] };
+    plan.close = { summary: "Review.", focus: [{ source: "reusable", section: 2, item: 1 }] };
+    console.log(JSON.stringify(await run(plan, { primarySecond: true, reply: (request, draft) => {
+      if (request.label !== "lesson-plan-section") return draft;
+      const prompt = JSON.parse(request.prompt);
+      if (request.section === 1 && prompt.removed_picture) return { moments: [{ narration: "Tenths.", delivery: "neutral" }], reusable_board_creates: { item_1: { moment: 1, content: { title: "Tenths", items: ["0.35"] } } } };
+      // The second card is now the outline's first course visual: section 2 names it as its request does.
+      if (request.section === 2 && draft.course_visual_creates?.visual_2) {
+        draft.course_visual_creates = { visual_1: draft.course_visual_creates.visual_2 };
+        for (const moment of draft.moments) for (const move of moment.times_ten_moves ?? []) move.course_visual = 1;
+      }
+      return draft;
+    } })));
+  `);
+  assert.equal(result.error, undefined, result.error);
+  assert.deepEqual(result.requests, ["lesson-plan-bootstrap", "lesson-plan-section1", "lesson-plan-section2"]);
+  assert.deepEqual(result.adjustments.filter(([kind]) => kind === "visual_removed"), [["visual_removed", 1, "place_value_times_ten", "card_cannot_show_question"]]);
+  assert.deepEqual(result.cards.map((card) => [card.step, card.content.question]), [[2, "times"]]);
+  // Now the lesson's first card, it binds its five variables (four: one place apart) and plays to its end.
+  assert.equal(result.variables.length, 4);
+  assert.deepEqual(result.changed, []);
+});
+
+test("a practice over a grid of amounts and units on several cards: never a thrown compile; a task, or a recorded drop", () => {
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { timesTenPlan } = await import(${here("./sample-plans.mjs")});
+    const places = ["millions", "hundred_thousands", "ten_thousands", "thousands", "hundreds", "tens", "ones", "tenths", "hundredths", "thousandths"];
+    const cards = [${JSON.stringify(TENTHS)}, ${JSON.stringify(question("count", 30, "tens", "hundreds"))}, ${JSON.stringify(question("count", 500, "thousandths", "tenths"))}, ${JSON.stringify(question("times", 7, "hundreds", "tens"))}, ${JSON.stringify(question("count", 6, "thousands", "hundreds"))}];
+    const out = { tasks: 0, drops: 0, thrown: [] };
+    for (const stated of cards) for (const unit of places) for (const amount of [1, 3, 9, 10, 40, 100, 500, 35, 12]) {
+      try {
+        const compiled = api.compileAndValidateLessonPlan(timesTenPlan({ question: stated, practice: { amount, unit } }), { language: "en-US" });
+        const tasks = compiled.lesson.lesson.tasks ?? [];
+        if (tasks.length === 2) out.tasks += 1;
+        else if (!tasks.length && compiled.program_adjustments.some((each) => each.kind === "activity_removed")) out.drops += 1;
+        else out.thrown.push([stated, amount, unit, "neither a task nor a recorded drop"]);
+      } catch (error) { out.thrown.push([stated, amount, unit, error.code, error.message.slice(0, 120)]); }
+    }
+    console.log(JSON.stringify(out));
+  `);
+  assert.deepEqual(result.thrown, []);
+  assert.equal(result.tasks + result.drops, 5 * 10 * 9);
+  assert.ok(result.tasks > 40, `${result.tasks} tasks`);
 });

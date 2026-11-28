@@ -2292,8 +2292,10 @@ function compilePlaceValueTimesTen(
   const name = (field: string) => `${stem}_${field}`;
   const rowFields = placeValueTimesTenRowFields(problem.g);
   const bound = (field: string, initial: number) => (isFirst || field === "counted_in" ? { expression: name(field), initial } : initial);
+  // The stated shape goes to OLL's builder (OLL #132 reads it; an OLL before it reads the numbers, which the checks above
+  // make agree for every question it can show, and the net below holds either way).
   const built = buildPlaceValueTimesTen({
-    as: base, role, place: placement,
+    as: base, role, place: placement, shape,
     ...(language === "zh-CN" ? { language } : {}),
     amount: bound("amount", problem.amount),
     target: bound("target", problem.target),
@@ -2318,12 +2320,8 @@ function compilePlaceValueTimesTen(
     ...(isFirst ? rowFields.map((field) => ({ as: name(field), initial: 0, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_ROWS, label: text[field] })) : []),
   ];
   const path_ = timesTenPath(problem);
-  const adjustments = content.numbers?.length
-    ? [{ reason: "card_numbers_not_read", detail: `${path}: the times-ten card takes no lesson numbers; numbers ${content.numbers.join(", ")} are not read` }]
-    : [];
   return {
     actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)), variables,
-    ...(adjustments.length ? { adjustments } : {}),
     card: {
       steps: path_.length - 1,
       stepOf: (at, target) => timesTenStepOf(problem, at, target as TimesTenTarget),

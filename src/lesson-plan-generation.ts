@@ -2264,6 +2264,13 @@ function lowerModelSectionDraft(
         if (descriptor.action === "create" && "kind" in descriptor) {
           action = withProgramCreateDefaults(action, descriptor.kind);
         }
+        // A card that takes no lesson numbers (one moved by targets on it) reads none a create writes on it, as the
+        // old habit of a positional card would: they are not read, recorded.
+        const created = action.content as { capability?: unknown; numbers?: unknown } | undefined;
+        if (collectionName === "visual_creates" && Array.isArray(created?.numbers) && created.numbers.length
+          && CARD_COLLECTIONS.some(({ capability, moves }) => moves && capability === created.capability)) {
+          cardRemovals.push({ kind: "number_interaction_removed", reason: "card_numbers_not_read", detail: `${entryPath}.content.numbers: the ${String(created.capability)} card takes no lesson numbers; ${JSON.stringify(created.numbers)} not read` });
+        }
         const order = ordered.length + 1;
         if (collectionName === "visual_creates" && courseVisualsToCreate.length > 0) {
           const visualPosition = Number(action.course_visual);
@@ -2356,9 +2363,20 @@ function lowerModelSectionDraft(
     if (ordered.length > 48) {
       throw new LessonPlanError("LESSON_PLAN_ACTIONS", `${path}.actions`, "expected at most 48 ordered actions");
     }
+    // A replay of a number the outline does not declare (the bootstrap offers any of 16 before the outline is read)
+    // replays nothing: left out, recorded, never a section repair.
+    let restarts = moment.restart_numbers;
+    if (Array.isArray(restarts)) {
+      const declared = outline.numbers?.length ?? 0;
+      const kept = restarts.filter((number) => Number.isInteger(number) && Number(number) >= 1 && Number(number) <= declared);
+      if (kept.length !== restarts.length) {
+        cardRemovals.push({ kind: "number_interaction_removed", reason: "restart_number_not_declared", detail: `${path}.restart_numbers: ${JSON.stringify(restarts.filter((number) => !kept.includes(number)))} not declared in the outline; left out` });
+        restarts = kept.length ? kept : undefined;
+      }
+    }
     return {
       narration: moment.narration,
-      ...(moment.restart_numbers !== undefined ? { restart_numbers: moment.restart_numbers } : {}),
+      ...(restarts !== undefined ? { restart_numbers: restarts } : {}),
       delivery: moment.delivery,
       actions: ordered.map((item) => item.action),
     };
@@ -2395,6 +2413,12 @@ function lowerModelSectionDraft(
       }
       let lowered = { ...(activity as Record<string, unknown>) };
       const order = activities.length + 1;
+      // A task on a number the outline does not declare (the bootstrap offers any of 16 before the outline is read):
+      // a task is optional, so it goes alone, recorded, never a section repair.
+      if (kind === "number_target" && !(Number.isInteger(lowered.number) && Number(lowered.number) >= 1 && Number(lowered.number) <= (outline.numbers?.length ?? 0))) {
+        cardRemovals.push({ kind: "number_interaction_removed", reason: "activity_number_not_declared", detail: `${itemPath}: number ${String(lowered.number)} is not declared in the outline; the task is left out` });
+        return;
+      }
       if (kind === "number_target" && lowered.reference !== undefined) {
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);
       }
@@ -3014,7 +3038,11 @@ export function withdrawSectionVisual(
       entry.reusable_items = kept;
     }
     if (entry.reusable_items) entry.reusable_items = kept;
-    if (offset + 1 >= section) entry.allowed_capabilities = entry.allowed_capabilities.filter((allowed) => allowed !== capability);
+    // A later card of a kind whose cards each state their own question (`second_card`: the times-ten card) stays when an
+    // earlier one goes: its section keeps the kind (it is then the lesson's first card of it).
+    const keepsKind = (LESSON_PLAN_CAPABILITY_REGISTRY[capability as keyof typeof LESSON_PLAN_CAPABILITY_REGISTRY] as { second_card?: boolean } | undefined)?.second_card === true
+      && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability && visual.create_section === offset + 1);
+    if (offset + 1 >= section && !keepsKind) entry.allowed_capabilities = entry.allowed_capabilities.filter((allowed) => allowed !== capability);
   });
   const positionMap = new Map<number, number>();
   const keptVisuals = visuals.flatMap((visual, index) => {
@@ -3223,7 +3251,7 @@ function outlineNumbersMissing(outline: LessonPlanOutline, section: number): Les
     // A visual whose later numbers are optional (the chart's practice number) owns the outline's numbers when the
     // outline declares no more than it takes.
     if (!check || visual !== firstNumbered || declared > limit) continue;
-    const fault = check(outline.numbers!.slice(0, limit).map((number) => number.initial), outline.numbers!.slice(0, limit));
+    const fault = check((outline.numbers ?? []).slice(0, limit).map((number) => number.initial), (outline.numbers ?? []).slice(0, limit));
     if (fault) {
       return new LessonPlanError(OUTLINE_NUMBERS_REFUSED, `$lessonPlanOutline.course_visuals[${index}]`,
         `the ${visual.capability} visual cannot start on the outline's numbers: ${fault}; a section cannot change them`, visual.capability);
@@ -3275,7 +3303,7 @@ export function plannedCardOverflow(outline: LessonPlanOutline, sectionOne: Less
   if (!owner || owner.create_section === 1) return undefined;
   const limit = LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[owner.capability as keyof typeof LESSON_PLAN_CAPABILITY_NUMBER_LIMITS] ?? 0;
   if ((outline.numbers?.length ?? 0) < limit) return undefined;
-  const planned = RECIPE_HOOKS[owner.capability as keyof typeof RECIPE_HOOKS]!.planned_variables!(outline.numbers!.slice(0, limit).map((number) => number.initial));
+  const planned = RECIPE_HOOKS[owner.capability as keyof typeof RECIPE_HOOKS]!.planned_variables!((outline.numbers ?? []).slice(0, limit).map((number) => number.initial));
   if (planned === undefined || declared + planned <= 16) return undefined;
   const heavy = sectionOne.moments.flatMap((moment) => moment.actions)
     .flatMap((action) => (action.action === "create" && action.kind === "visual" ? [(action.content as LessonPlanVisualContent).capability] : []))
@@ -3321,7 +3349,7 @@ export function plannedSecondCardOverflow(outline: LessonPlanOutline, declared: 
     .reduce<typeof visuals[number] | undefined>((best, visual) => (!best || recipeMinLessonNumbers(visual.capability) > recipeMinLessonNumbers(best.capability) ? visual : best), undefined);
   const limit = owner ? LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[owner.capability as keyof typeof LESSON_PLAN_CAPABILITY_NUMBER_LIMITS] ?? 0 : 0;
   const planned = owner && owner.create_section > 1 && (outline.numbers?.length ?? 0) >= limit
-    ? RECIPE_HOOKS[owner.capability as keyof typeof RECIPE_HOOKS]!.planned_variables!(outline.numbers!.slice(0, limit).map((number) => number.initial)) ?? 0 : 0;
+    ? RECIPE_HOOKS[owner.capability as keyof typeof RECIPE_HOOKS]!.planned_variables!((outline.numbers ?? []).slice(0, limit).map((number) => number.initial)) ?? 0 : 0;
   let total = declared + planned;
   // A second card that states its own question (`second_card`: the times-ten card) binds one variable too, counted in.
   const ownQuestion = visuals.filter((visual, index) => (LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability] as { second_card?: boolean }).second_card === true

@@ -25656,6 +25656,7 @@ function compilePlaceValueTimesTen(base, content, role, placement, plan, path) {
     as: base,
     role,
     place: placement,
+    shape,
     ...language === "zh-CN" ? { language } : {},
     amount: bound("amount", problem.amount),
     target: bound("target", problem.target),
@@ -25677,13 +25678,11 @@ function compilePlaceValueTimesTen(base, content, role, placement, plan, path) {
     ...isFirst ? rowFields.map((field) => ({ as: name(field), initial: 0, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_ROWS, label: text5[field] })) : []
   ];
   const path_ = timesTenPath(problem);
-  const adjustments = content.numbers?.length ? [{ reason: "card_numbers_not_read", detail: `${path}: the times-ten card takes no lesson numbers; numbers ${content.numbers.join(", ")} are not read` }] : [];
   return {
     actions: built.actions,
     whole: built.whole,
     parts: new Map(Object.entries(built.parts)),
     variables,
-    ...adjustments.length ? { adjustments } : {},
     card: {
       steps: path_.length - 1,
       stepOf: (at2, target) => timesTenStepOf(problem, at2, target),
@@ -29926,6 +29925,10 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         if (descriptor.action === "create" && "kind" in descriptor) {
           action = withProgramCreateDefaults(action, descriptor.kind);
         }
+        const created = action.content;
+        if (collectionName === "visual_creates" && Array.isArray(created?.numbers) && created.numbers.length && CARD_COLLECTIONS.some(({ capability: capability2, moves }) => moves && capability2 === created.capability)) {
+          cardRemovals.push({ kind: "number_interaction_removed", reason: "card_numbers_not_read", detail: `${entryPath}.content.numbers: the ${String(created.capability)} card takes no lesson numbers; ${JSON.stringify(created.numbers)} not read` });
+        }
         const order = ordered.length + 1;
         if (collectionName === "visual_creates" && courseVisualsToCreate.length > 0) {
           const visualPosition = Number(action.course_visual);
@@ -30013,9 +30016,18 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     if (ordered.length > 48) {
       throw new LessonPlanError("LESSON_PLAN_ACTIONS", `${path}.actions`, "expected at most 48 ordered actions");
     }
+    let restarts = moment.restart_numbers;
+    if (Array.isArray(restarts)) {
+      const declared = outline.numbers?.length ?? 0;
+      const kept = restarts.filter((number) => Number.isInteger(number) && Number(number) >= 1 && Number(number) <= declared);
+      if (kept.length !== restarts.length) {
+        cardRemovals.push({ kind: "number_interaction_removed", reason: "restart_number_not_declared", detail: `${path}.restart_numbers: ${JSON.stringify(restarts.filter((number) => !kept.includes(number)))} not declared in the outline; left out` });
+        restarts = kept.length ? kept : void 0;
+      }
+    }
     return {
       narration: moment.narration,
-      ...moment.restart_numbers !== void 0 ? { restart_numbers: moment.restart_numbers } : {},
+      ...restarts !== void 0 ? { restart_numbers: restarts } : {},
       delivery: moment.delivery,
       actions: ordered.map((item) => item.action)
     };
@@ -30046,6 +30058,10 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
       }
       let lowered = { ...activity };
       const order = activities.length + 1;
+      if (kind === "number_target" && !(Number.isInteger(lowered.number) && Number(lowered.number) >= 1 && Number(lowered.number) <= (outline.numbers?.length ?? 0))) {
+        cardRemovals.push({ kind: "number_interaction_removed", reason: "activity_number_not_declared", detail: `${itemPath}: number ${String(lowered.number)} is not declared in the outline; the task is left out` });
+        return;
+      }
       if (kind === "number_target" && lowered.reference !== void 0) {
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);
       }
@@ -30525,7 +30541,8 @@ function withdrawSectionVisual(outline, section, capability2, expectedRequestPar
       entry.reusable_items = kept;
     }
     if (entry.reusable_items) entry.reusable_items = kept;
-    if (offset + 1 >= section) entry.allowed_capabilities = entry.allowed_capabilities.filter((allowed) => allowed !== capability2);
+    const keepsKind = LESSON_PLAN_CAPABILITY_REGISTRY[capability2]?.second_card === true && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability2 && visual.create_section === offset + 1);
+    if (offset + 1 >= section && !keepsKind) entry.allowed_capabilities = entry.allowed_capabilities.filter((allowed) => allowed !== capability2);
   });
   const positionMap = /* @__PURE__ */ new Map();
   const keptVisuals = visuals.flatMap((visual, index) => {
@@ -30653,7 +30670,7 @@ function outlineNumbersMissing(outline, section) {
     const check = RECIPE_HOOKS[visual.capability]?.outline_fault;
     const limit = LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[visual.capability] ?? 0;
     if (!check || visual !== firstNumbered || declared > limit) continue;
-    const fault = check(outline.numbers.slice(0, limit).map((number) => number.initial), outline.numbers.slice(0, limit));
+    const fault = check((outline.numbers ?? []).slice(0, limit).map((number) => number.initial), (outline.numbers ?? []).slice(0, limit));
     if (fault) {
       return new LessonPlanError(
         OUTLINE_NUMBERS_REFUSED,
@@ -30689,7 +30706,7 @@ function plannedCardOverflow(outline, sectionOne, declared) {
   if (!owner || owner.create_section === 1) return void 0;
   const limit = LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[owner.capability] ?? 0;
   if ((outline.numbers?.length ?? 0) < limit) return void 0;
-  const planned = RECIPE_HOOKS[owner.capability].planned_variables(outline.numbers.slice(0, limit).map((number) => number.initial));
+  const planned = RECIPE_HOOKS[owner.capability].planned_variables((outline.numbers ?? []).slice(0, limit).map((number) => number.initial));
   if (planned === void 0 || declared + planned <= 16) return void 0;
   const heavy = sectionOne.moments.flatMap((moment) => moment.actions).flatMap((action) => action.action === "create" && action.kind === "visual" ? [action.content.capability] : []).filter((capability2) => capability2 !== owner.capability && recipeDeclares(capability2, "binds_many_variables")).at(-1);
   return heavy === void 0 ? void 0 : {
@@ -30714,7 +30731,7 @@ function plannedSecondCardOverflow(outline, declared) {
   const visuals = outline.course_visuals ?? [];
   const owner = visuals.filter((visual) => RECIPE_HOOKS[visual.capability]?.planned_variables).reduce((best, visual) => !best || recipeMinLessonNumbers(visual.capability) > recipeMinLessonNumbers(best.capability) ? visual : best, void 0);
   const limit = owner ? LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[owner.capability] ?? 0 : 0;
-  const planned = owner && owner.create_section > 1 && (outline.numbers?.length ?? 0) >= limit ? RECIPE_HOOKS[owner.capability].planned_variables(outline.numbers.slice(0, limit).map((number) => number.initial)) ?? 0 : 0;
+  const planned = owner && owner.create_section > 1 && (outline.numbers?.length ?? 0) >= limit ? RECIPE_HOOKS[owner.capability].planned_variables((outline.numbers ?? []).slice(0, limit).map((number) => number.initial)) ?? 0 : 0;
   let total = declared + planned;
   const ownQuestion = visuals.filter((visual, index) => LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].second_card === true && visuals.slice(0, index).some((each) => each.capability === visual.capability));
   return [...secondCardVisuals(outline), ...ownQuestion].flatMap((second) => {
