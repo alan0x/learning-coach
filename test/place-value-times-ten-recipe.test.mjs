@@ -611,6 +611,8 @@ test("old habits in a bootstrap that states the question: numbers on the create,
       animations: (draft) => { draft.moments[1].animations = [{ number: 5, end_value: 0.001, timing: "during_speech" }]; },
       number_activities: (draft) => { draft.number_activities = [{ prompt: "Try 5 ones.", hints: ["h"], number: 5, value_mantissa: 1, value_scale: 2 }]; },
       restart_numbers: (draft) => { draft.moments[1].restart_numbers = [5]; },
+      // #205's card practice on this card, which carries its own (times_ten_practice).
+      card_activities: (draft) => { draft.card_activities = [{ course_visual: 1, goal: "After class: count 5 ones on the card.", hints: ["Count the column."] }]; },
     };
     const out = {};
     for (const [name, habit] of Object.entries(habits)) for (const declared of [0, 5]) {
@@ -636,6 +638,7 @@ test("old habits in a bootstrap that states the question: numbers on the create,
   assert.deepEqual([reasons("number_activities@0"), reasons("number_activities@5")], [["activity_number_not_declared"], ["activity_depends_on_number_without_an_executable_visual"]]);
   // A replay of a declared number that no picture binds replays nothing (as before); one the outline does not declare is recorded.
   assert.deepEqual([reasons("restart_numbers@0"), reasons("restart_numbers@5")], [["restart_number_not_declared"], []]);
+  assert.deepEqual([reasons("card_activities@0"), reasons("card_activities@5")], [["not_a_practice_card"], ["not_a_practice_card"]]);
 });
 
 test("two planned cards, the first beyond the card: the first goes in place and the second, stating its own question, stays as the lesson's card", () => {
@@ -746,6 +749,38 @@ test("B1: a later section is told the card as it played, never as written: a tar
   }
   assert.ok(result.before_card.adjustments.some(([kind, section, , reason]) => kind === "plot_view_adjusted" && section === 1 && reason === "card_move_left_out"));
   assert.ok(result.as_written.adjustments.some(([kind, section, , reason]) => kind === "plot_view_adjusted" && section === 2 && reason === "card_target_reached"));
+});
+
+test("B1: the card's slot moved up by the clean-up (a diagram before it removed): section 2 is told where it played, by course visual", () => {
+  const result = generate(`
+    const plan = sp.timesTenPlan({ question: ${JSON.stringify(TENTHS)}, moves: ["next_unit"] });
+    const first = plan.sections[0];
+    // Section 1 draws a diagram (item 1) the clean-up removes (more steps than it draws), then the card (item 2).
+    first.reusable_items.unshift({ kind: "board_item", board_kind: "visual", capability: "process_diagram" });
+    for (const moment of first.moments) for (const action of moment.actions) {
+      if (action.action === "create" && action.reusable_item === 1) action.reusable_item = 2;
+      if (action.action === "card_move") action.card = { section: 1, item: 2 };
+      for (const reference of action.references ?? []) if (reference.source === "local_board_item" && reference.moment === 1) reference.item += 1;
+    }
+    first.moments[0].actions.unshift({ action: "create", kind: "visual", role: "main_visual", content: { capability: "process_diagram", parameters: { title: "Too many", steps: Array.from({ length: 9 }, (_unused, index) => "step " + (index + 1)) } }, placement: { relation: "new_region" }, reusable_item: 1 });
+    plan.close = { summary: "Review.", focus: [{ source: "reusable", section: 1, item: 2 }] };
+    let told, record;
+    const log = await run(plan, { primarySecond: true, reply: (request, draft) => {
+      if (request.label !== "lesson-plan-section" || request.section !== 2) return draft;
+      const prompt = JSON.parse(request.prompt);
+      told = prompt.visuals_for_section.find((visual) => visual.capability === "place_value_times_ten");
+      record = JSON.stringify(prompt.course_and_section.previous_sections);
+      draft.moments.push({ narration: "Now.", delivery: "neutral", times_ten_moves: [{ course_visual: told.course_visual, counted_in: told.next?.[0]?.target ?? "unit_asked" }] });
+      return draft;
+    } });
+    console.log(JSON.stringify({ ...log, told, record }));
+  `);
+  assert.equal(result.error, undefined, result.error);
+  assert.deepEqual([result.requests, result.rejected], [["lesson-plan-bootstrap", "lesson-plan-section2"], []]);
+  assert.deepEqual(result.adjustments, [["visual_removed", 1, "process_diagram", "step_count_out_of_range"]]);
+  assert.deepEqual([result.told.course_visual, result.told.counted_in_now, result.told.next.map((each) => each.target)], [2, 0.01, ["next_unit"]]);
+  assert.ok(result.record.includes('"card_moves":[{"course_visual":2,"target":"next_unit"}]'), result.record);
+  assert.deepEqual(result.moved.map(([step, variable, value]) => [step, short(variable), value]), [[1, "counted_in", 10], [2, "counted_in", 1]]);
 });
 
 test("fold-in 1: a later card that cannot show its question goes, though an earlier picture was declared related to it; the lesson is kept", () => {
