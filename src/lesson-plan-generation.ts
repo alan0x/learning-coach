@@ -62,6 +62,7 @@ import {
   LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES,
   LESSON_PLAN_VISUAL_PARAMETER_NAMES,
   type LessonPlanJsonSchema,
+  type ModelNumberDrop,
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
 import { promptSlot } from "./plugins/index.js";
@@ -130,7 +131,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "model_number_removed" | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -2573,6 +2574,13 @@ function lowerModelSectionDraft(
         cardRemovals.push({ kind: "number_interaction_removed", reason: "activity_number_not_declared", detail: `${itemPath}: number ${String(lowered.number)} is not declared in the outline; the task is left out` });
         return;
       }
+      // A target outside what a lesson number holds (two whole numbers past the range, which a schema past the
+      // provider's budget leaves to Coach, `withinProviderBudget`): the task goes alone, recorded, never a repair.
+      if (kind === "number_target" && Number.isInteger(lowered.value_mantissa) && Number.isInteger(lowered.value_scale)
+        && (Math.abs(Number(lowered.value_mantissa)) > 1_000_000_000_000 || Number(lowered.value_scale) < 0 || Number(lowered.value_scale) > 12)) {
+        cardRemovals.push({ kind: "number_interaction_removed", number: Number(lowered.number), reason: "number_out_of_range", detail: `${itemPath}: { value_mantissa: ${String(lowered.value_mantissa)}, value_scale: ${String(lowered.value_scale)} } is outside a lesson number (mantissa at most 10^12 in size, scale 0 to 12); the task is left out` });
+        return;
+      }
       if (kind === "number_target" && lowered.reference !== undefined) {
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);
       }
@@ -2949,7 +2957,20 @@ function lowerModelSectionDraft(
 }
 
 /** A question, card practice, number task or praise the lowering could not keep: a question's is an `answer_activity_removed`. */
-interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted"; number?: number; reason: string; detail: string }
+interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "model_number_removed"; number?: number; reason: string; detail: string }
+
+/**
+ * The decimals a section's reply wrote outside what a lesson number holds, each left out with the number or the entry
+ * that held it (`coerceModelNumbers` with drops): recorded with the draft's other removals, never a repair. Only a
+ * schema past the provider's budget leaves that range to Coach (`withinProviderBudget`).
+ */
+function noteModelNumberDrops(draft: LessonPlanSectionDraft, drops: readonly ModelNumberDrop[]): void {
+  if (!drops.length) return;
+  LOWERING_REMOVALS.set(draft, [
+    ...(LOWERING_REMOVALS.get(draft) ?? []),
+    ...drops.map(({ path, detail }) => ({ kind: "model_number_removed" as const, reason: "number_out_of_range", detail: `${path}: ${detail}` })),
+  ]);
+}
 
 /** What the lowering could not keep (`LoweringRemoval`), by draft, reported with the draft's other adjustments. */
 const LOWERING_REMOVALS = new WeakMap<LessonPlanSectionDraft, LoweringRemoval[]>();
@@ -3842,9 +3863,10 @@ export async function generateLessonPlanWithModel(
       throw error;
     }
     try {
+      const numberDrops: ModelNumberDrop[] = [];
       const firstSection = lowerModelSectionDraft(
         reconcileBootstrapFirstSectionPositions(
-          coerceLessonPlanBootstrapSectionModelNumbers(bootstrap.first_section),
+          coerceLessonPlanBootstrapSectionModelNumbers(bootstrap.first_section, numberDrops),
           outline,
         ),
         outline,
@@ -3854,6 +3876,7 @@ export async function generateLessonPlanWithModel(
         undefined,
         programNumberCard,
       );
+      noteModelNumberDrops(firstSection, numberDrops);
       bootstrappedFirstSection = specializeDraft(firstSection, outline, []);
     } catch (error) {
       sectionErrors.set(1, error);
@@ -4380,6 +4403,7 @@ export async function generateLessonPlanWithModel(
       throw error;
     }
     let candidate: LessonPlanSectionDraft;
+    const numberDrops: ModelNumberDrop[] = [];
     try {
       candidate = lowerModelSectionDraft(
         coerceLessonPlanSectionModelNumbers(
@@ -4387,6 +4411,7 @@ export async function generateLessonPlanWithModel(
           outline,
           section,
           allowedNumberIndexes,
+          numberDrops,
         ),
         outline,
         section,
@@ -4396,6 +4421,7 @@ export async function generateLessonPlanWithModel(
         programNumberCard,
         drafts.slice(0, section - 1),
       );
+      noteModelNumberDrops(candidate, numberDrops);
       specializeDraft(candidate, outline, drafts.slice(0, section - 1));
     } catch (error) {
       const previousError = sectionErrors.get(section);

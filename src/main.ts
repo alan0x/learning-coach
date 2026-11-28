@@ -289,6 +289,8 @@ class ToolExecutionError extends Error {
     readonly code: string,
     message: string,
     readonly partialResponse?: string,
+    /** The provider's own message for a refused request (`error.message` of its body), for the trace. */
+    readonly providerMessage?: string,
   ) {
     super(message);
     this.name = "ToolExecutionError";
@@ -1099,6 +1101,23 @@ function hasInvalidGeminiApiKeyReason(body: string): boolean {
   }
 }
 
+/**
+ * The provider's own message in a refused request's body (`{ error: { message } }`), bounded; undefined when the body
+ * carries none. A schema refusal says only 400 without it ("…too many states for serving" is the message that names
+ * the cause; 2026-11-28).
+ */
+const MAX_PROVIDER_MESSAGE_LENGTH = 1_000;
+function providerErrorMessage(body: string): string | undefined {
+  try {
+    const payload: unknown = JSON.parse(body);
+    const error = payload && typeof payload === "object" && !Array.isArray(payload) ? (payload as Record<string, unknown>).error : undefined;
+    const message = error && typeof error === "object" && !Array.isArray(error) ? (error as Record<string, unknown>).message : undefined;
+    return typeof message === "string" && message.trim() ? message.trim().slice(0, MAX_PROVIDER_MESSAGE_LENGTH) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function requestErrorCode(provider: StructuredModelProvider, status: number, body: string): string {
   if (provider === "gemini") {
     if (status === 401 || status === 403 || (status === 400 && hasInvalidGeminiApiKeyReason(body))) {
@@ -1771,6 +1790,8 @@ async function callStreamingBootstrapModel(
         throw new ToolExecutionError(
           requestErrorCode(provider, status, body),
           `${providerName} ${request.label} failed (${status}): ${body.slice(0, MAX_ERROR_BODY_LENGTH)}`,
+          undefined,
+          providerErrorMessage(body),
         );
       }
       const result = await readGeminiStructuredStream(
@@ -1879,6 +1900,8 @@ async function callStreamingBootstrapModel(
       ...(requestId ? { request_id: requestId } : {}),
       elapsed_ms: Date.now() - startedAt,
       error_code: surfacedError instanceof ToolExecutionError ? surfacedError.code : "MODEL_RESPONSE_FAILED",
+      ...(surfacedError instanceof ToolExecutionError && surfacedError.providerMessage
+        ? { provider_error_message: surfacedError.providerMessage } : {}),
       partial_response_bytes: partialResponse ? Buffer.byteLength(partialResponse) : 0,
       outline_completed: partialResponse
         ? completedJsonObjectProperty(partialResponse, "outline") !== undefined
@@ -1994,6 +2017,8 @@ export async function callStructuredModel(
         throw new ToolExecutionError(
           code,
           `${providerName} ${request.label} failed (${status}): ${body.slice(0, MAX_ERROR_BODY_LENGTH)}`,
+          undefined,
+          providerErrorMessage(body),
         );
       }
       const retryAfterSeconds = Number(response.headers.get("retry-after"));
@@ -2081,6 +2106,8 @@ export async function callStructuredModel(
       http_status: status || null,
       elapsed_ms: Date.now() - startedAt,
       error_code: surfacedError instanceof ToolExecutionError ? surfacedError.code : "MODEL_RESPONSE_FAILED",
+      ...(surfacedError instanceof ToolExecutionError && surfacedError.providerMessage
+        ? { provider_error_message: surfacedError.providerMessage } : {}),
       ...(request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {}),
       ...(request.lessonPlanSection === undefined ? {} : { lesson_plan_section: request.lessonPlanSection }),
       ...(request.lessonPlanAttempt === undefined ? {} : { lesson_plan_attempt: request.lessonPlanAttempt }),

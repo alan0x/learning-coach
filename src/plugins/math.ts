@@ -238,6 +238,8 @@ export const MATH_RECIPES = {
     wrong_number_moves: "refused",
     // A second card of the kind on the section's own example (second-card.ts): the label of the number it moves.
     second_card_label: SECOND_CARDS.place_value_trade.label,
+    // Written only on a second card, which is never in section 1: the first request's schema leaves them out.
+    second_card_parameters: SECOND_CARDS.place_value_trade.parameters,
     second_card_starts: SECOND_CARDS.place_value_trade.starts,
     card_name: "place-value trade card",
     number_names: ["first number", "second number", "practice first number", "practice second number", "columns finished"],
@@ -279,6 +281,7 @@ export const MATH_RECIPES = {
     wrong_number_moves: "refused",
     // A second card of the kind on the section's own example (second-card.ts): the label of the number it moves.
     second_card_label: SECOND_CARDS.make_ten.label,
+    second_card_parameters: SECOND_CARDS.make_ten.parameters,
     second_card_starts: SECOND_CARDS.make_ten.starts,
     card_name: "make-ten card",
     number_names: ["first addend", "second addend", "practice first addend", "practice second addend", "count in the bigger frame", "count moved"],
