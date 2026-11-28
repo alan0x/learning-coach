@@ -1,10 +1,11 @@
 // The provider's schema budget (2026-11-28): Gemini refuses a response schema whose text, with every $ref written out
 // where it is used, passes about 14.3 KB ("The specified schema produces a constraint that has too many states for
 // serving", HTTP 400). With the times-ten trial beside the trade or make-ten trial the first request crossed it and the
-// lesson was lost. Every request schema Coach builds stays within PROVIDER_SCHEMA_BUDGET_BYTES: section 1 is not offered
-// a second card's example (it never draws one), and a schema still past the budget leaves the range of the decimals its
+// lesson was lost. The first request stays within PROVIDER_SCHEMA_BUDGET_BYTES: section 1 is not offered a second card's
+// example (it never draws one), and a first request still past the budget leaves the range of the decimals its first
 // section writes to Coach, which leaves out a number outside it (or the entry that holds it), recorded, never a repair.
-// Schemas within the budget are sent byte for byte as before: every schema with the trial recipes off is.
+// The first request is the schema the trial recipes grow (it offers every recipe); within the budget it is sent byte for
+// byte as before, and every first request with the trial recipes off is. Later sections' schemas are built as before.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -76,30 +77,37 @@ test("the guard: every request schema, under every combination of the trial reci
   ].join("\n"));
 });
 
-test("within the budget nothing changes; past it, only the section's decimals are opened, the outline's keep their range", () => {
-  const sizes = (trials) => withTrials(`
+test("within the budget nothing changes; past it, the first section's decimals open a step at a time, the outline's keep their range", () => {
+  const shape = (trials, builder) => withTrials(`
     const api = await import(${here("../lesson-plan.js")});
-    const plain = (api) => api.buildLessonPlanAdmissionBootstrapJsonSchema(2);
-    const schema = plain(api);
+    const schema = api[${JSON.stringify(builder)}](2);
     const course = schema.properties.course.properties;
-    const refs = (value) => JSON.stringify(value).match(/#\\/\\$defs\\/modelDecimal(?:Open)?\\b/gu) ?? [];
+    const refs = (value) => JSON.stringify(value).match(/#\\/\\$defs\\/modelDecimal\\w*/gu) ?? [];
+    const task = course.first_section.properties.number_activities.items.properties;
     console.log(JSON.stringify({
       bytes: api.inlinedSchemaBytes(schema),
       defs: Object.keys(schema.$defs),
       outline: [...new Set(refs(course.outline))],
       section: [...new Set(refs(course.first_section))],
-      task: course.first_section.properties.number_activities.items.properties.value_mantissa,
-      open: schema.$defs.modelDecimalOpen,
+      task: [task.value_mantissa, task.value_scale],
+      open: Object.fromEntries(Object.entries(schema.$defs).filter(([name]) => name !== "modelDecimal").map(([name, definition]) => [name, definition.properties])),
     }));
   `, trials);
-  const off = sizes([]);
-  assert.deepEqual([off.defs, off.outline, off.section], [["modelDecimal"], ["#/$defs/modelDecimal"], ["#/$defs/modelDecimal"]]);
-  assert.deepEqual(off.task, { type: "integer", minimum: -1_000_000_000_000, maximum: 1_000_000_000_000 });
-  const all = sizes(api.TRIAL_RECIPES);
+  const bounded = { type: "integer", minimum: -1_000_000_000_000, maximum: 1_000_000_000_000 };
+  const scales = { enum: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] };
+  // Trial off: as built, byte for byte (the request hashes hold it too).
+  const off = shape([], "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
+  assert.deepEqual([off.defs, off.outline, off.section, off.task], [["modelDecimal"], ["#/$defs/modelDecimal"], ["#/$defs/modelDecimal"], [bounded, scales]]);
+  // The four place-value trials (the failing run's PT-10 request): the mantissa's range goes, the scale keeps 0 to 12.
+  const four = shape(["place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"], "buildLessonPlanAdmissionBootstrapJsonSchema");
+  assert.ok(four.bytes <= api.PROVIDER_SCHEMA_BUDGET_BYTES, `${four.bytes} B`);
+  assert.deepEqual([four.outline, four.section, four.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpenRange"], [{ type: "integer" }, scales]]);
+  assert.deepEqual(four.open, { modelDecimalOpenRange: { mantissa: { type: "integer" }, scale: scales } });
+  // Every trial on the camera request: the scale opens too.
+  const all = shape(api.TRIAL_RECIPES, "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
   assert.ok(all.bytes <= api.PROVIDER_SCHEMA_BUDGET_BYTES, `${all.bytes} B`);
-  assert.deepEqual([all.outline, all.section], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpen"]]);
-  assert.deepEqual(all.task, { type: "integer" });
-  assert.deepEqual(all.open.properties, { mantissa: { type: "integer" }, scale: { type: "integer" } });
+  assert.deepEqual([all.outline, all.section, all.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpen"], [{ type: "integer" }, { type: "integer" }]]);
+  assert.deepEqual(all.open, { modelDecimalOpen: { mantissa: { type: "integer" }, scale: { type: "integer" } } });
   // The budget's measure: the text with every $ref written out where it is used.
   assert.equal(api.inlinedSchemaBytes({ $defs: { d: { enum: ["abc"] } }, properties: { a: { $ref: "#/$defs/d" }, b: { $ref: "#/$defs/d" } } }),
     Buffer.byteLength(JSON.stringify({ properties: { a: { enum: ["abc"] }, b: { enum: ["abc"] } } })));
@@ -134,8 +142,22 @@ test("section 1 is not offered a second card's example; a later section's second
   assert.deepEqual(result.section2, ["example_first_addend", "example_second_addend"]);
 });
 
-test("a decimal outside a lesson number leaves out that number or the entry that holds it, recorded; without drops it fails as before", () => {
-  const huge = { mantissa: 7 * 10 ** 13, scale: 13 };
+test("a decimal written past the range is held as a lesson number holds it; one the range cannot hold leaves out that number or its entry, recorded", () => {
+  // Held: the same value within the range, or the same value to as many places as fit.
+  const held = (mantissa, scale) => {
+    const drops = [];
+    const coerced = api.coerceLessonPlanBootstrapSectionModelNumbers({ moments: [{ narration: "n", delivery: "neutral", animations: [{ number: 1, end_value: { mantissa, scale } }] }] }, drops);
+    return [coerced.moments[0].animations[0]?.end_value, drops.length];
+  };
+  assert.deepEqual(held(7 * 10 ** 13, 13), [7, 0]);
+  assert.deepEqual(held(6666666666666667, 16), [0.666666666667, 0]);
+  assert.deepEqual(held(66666666666666, 13), [6.66666666667, 0]);
+  assert.deepEqual(held(5, -1), [50, 0]);
+  assert.deepEqual(held(7 * 10 ** 15, 0), [undefined, 1]);
+  assert.deepEqual(api.modelDecimalWithinRange(6666666666666667, 16), { mantissa: 666666666667, scale: 12 });
+  assert.deepEqual(api.modelDecimalWithinRange(7 * 10 ** 13, 13), { mantissa: 7, scale: 0 });
+  // Past what the range holds (a whole part past 10^12): that number goes, or the entry that holds it.
+  const huge = { mantissa: 7 * 10 ** 15, scale: 0 };
   const reply = {
     moments: [{
       narration: "n", delivery: "neutral",
@@ -153,7 +175,7 @@ test("a decimal outside a lesson number leaves out that number or the entry that
     ["$lessonPlanModelSection.moments[0].visual_creates[0].content.parameters.radius", "the number is left out"],
     ["$lessonPlanModelSection.moments[0].visual_creates[0].content.parameters.points[1]", "the entry is left out"],
   ]);
-  assert.match(drops[0].detail, /\{ mantissa: 70000000000000, scale: 13 \} is outside a lesson number/u);
+  assert.match(drops[0].detail, /\{ mantissa: 7000000000000000, scale: 0 \} is outside a lesson number/u);
   assert.throws(() => api.coerceLessonPlanBootstrapSectionModelNumbers(structuredClone(reply)), { code: "LESSON_PLAN_MODEL_NUMBER" });
 });
 
@@ -175,8 +197,9 @@ test("a first section whose animation and number task fall outside a lesson numb
         if (next.part === "practice") return JSON.stringify({ answer_activities: [] });
         if (next.label === "lesson-plan-bootstrap") {
           const first = H.bootstrapSectionFromExact(outline, structuredClone(drafts[0]));
-          first.moments[0].animations.push({ ...first.moments[0].animations[0], end_value: { mantissa: 7 * 10 ** 13, scale: 13 } });
-          first.number_activities[0].value_mantissa = 5 * 10 ** 12 + 1;
+          first.moments[0].animations.push({ ...first.moments[0].animations[0], end_value: { mantissa: 7 * 10 ** 15, scale: 0 } });
+          first.number_activities[0].value_mantissa = 5 * 10 ** 18;
+          first.number_activities[0].value_scale = 0;
           return H.bootstrapModelResponse(next, outline, first);
         }
         return JSON.stringify(drafts[next.section - 1]);

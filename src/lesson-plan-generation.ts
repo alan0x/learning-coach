@@ -62,6 +62,7 @@ import {
   LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES,
   LESSON_PLAN_VISUAL_PARAMETER_NAMES,
   type LessonPlanJsonSchema,
+  modelDecimalWithinRange,
   type ModelNumberDrop,
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
@@ -2574,12 +2575,17 @@ function lowerModelSectionDraft(
         cardRemovals.push({ kind: "number_interaction_removed", reason: "activity_number_not_declared", detail: `${itemPath}: number ${String(lowered.number)} is not declared in the outline; the task is left out` });
         return;
       }
-      // A target outside what a lesson number holds (two whole numbers past the range, which a schema past the
-      // provider's budget leaves to Coach, `withinProviderBudget`): the task goes alone, recorded, never a repair.
+      // A target written outside the range (two whole numbers past it, which a schema past the provider's budget leaves
+      // to Coach, `withinProviderBudget`): held as the range holds a lesson number; one it cannot hold (a whole part past
+      // 10^12) leaves the task out alone, recorded, never a repair.
       if (kind === "number_target" && Number.isInteger(lowered.value_mantissa) && Number.isInteger(lowered.value_scale)
         && (Math.abs(Number(lowered.value_mantissa)) > 1_000_000_000_000 || Number(lowered.value_scale) < 0 || Number(lowered.value_scale) > 12)) {
-        cardRemovals.push({ kind: "number_interaction_removed", number: Number(lowered.number), reason: "number_out_of_range", detail: `${itemPath}: { value_mantissa: ${String(lowered.value_mantissa)}, value_scale: ${String(lowered.value_scale)} } is outside a lesson number (mantissa at most 10^12 in size, scale 0 to 12); the task is left out` });
-        return;
+        const held = modelDecimalWithinRange(Number(lowered.value_mantissa), Number(lowered.value_scale));
+        if (!held) {
+          cardRemovals.push({ kind: "number_interaction_removed", number: Number(lowered.number), reason: "number_out_of_range", detail: `${itemPath}: { value_mantissa: ${String(lowered.value_mantissa)}, value_scale: ${String(lowered.value_scale)} } is outside a lesson number (a whole part past 10^12); the task is left out` });
+          return;
+        }
+        lowered = { ...lowered, value_mantissa: held.mantissa, value_scale: held.scale };
       }
       if (kind === "number_target" && lowered.reference !== undefined) {
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);

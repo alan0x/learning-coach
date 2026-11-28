@@ -27563,42 +27563,62 @@ function vertexCompatible(value2) {
   }
   return result;
 }
-function withinProviderBudget(schema, sectionOf) {
+function withinProviderBudget(schema) {
   if (inlinedSchemaBytes(schema) <= PROVIDER_SCHEMA_BUDGET_BYTES) return schema;
-  const section = sectionOf(schema);
+  const properties = schema.properties;
+  const course = properties?.course?.properties;
+  const section = course?.first_section ?? properties?.first_section;
   if (!section || typeof section !== "object") return schema;
-  let opened = false;
-  const visit = (candidate, key) => {
-    if (Array.isArray(candidate)) {
-      candidate.forEach((item) => visit(item));
-      return;
-    }
-    if (!candidate || typeof candidate !== "object") return;
-    const record10 = candidate;
-    if (record10.$ref === "#/$defs/modelDecimal") {
-      record10.$ref = "#/$defs/modelDecimalOpen";
-      opened = true;
-      return;
-    }
-    if (key !== void 0 && /_(?:mantissa|scale)$/u.test(key) && (record10.type === "integer" || Array.isArray(record10.enum))) {
-      for (const field of Object.keys(record10)) delete record10[field];
-      record10.type = "integer";
-      return;
-    }
-    for (const [childKey, child] of Object.entries(record10)) {
-      if (childKey === "properties" && child && typeof child === "object" && !Array.isArray(child)) {
-        for (const [name, property] of Object.entries(child)) visit(property, name);
-      } else visit(child);
-    }
-  };
-  visit(section);
-  if (opened) {
-    schema.$defs = {
-      ...schema.$defs,
-      modelDecimalOpen: object({ mantissa: { type: "integer" }, scale: { type: "integer" } }, ["mantissa", "scale"])
+  for (const step of ["mantissa", "scale"]) {
+    let opened = false;
+    const visit = (candidate, key) => {
+      if (Array.isArray(candidate)) {
+        candidate.forEach((item) => visit(item));
+        return;
+      }
+      if (!candidate || typeof candidate !== "object") return;
+      const record10 = candidate;
+      if (typeof record10.$ref === "string" && record10.$ref.startsWith("#/$defs/modelDecimal")) {
+        record10.$ref = step === "mantissa" ? "#/$defs/modelDecimalOpenRange" : "#/$defs/modelDecimalOpen";
+        opened = true;
+        return;
+      }
+      if (key === `value_${step}`) {
+        for (const field of Object.keys(record10)) delete record10[field];
+        record10.type = "integer";
+        return;
+      }
+      for (const [childKey, child] of Object.entries(record10)) {
+        if (childKey === "properties" && child && typeof child === "object" && !Array.isArray(child)) {
+          for (const [name, property] of Object.entries(child)) visit(property, name);
+        } else visit(child);
+      }
     };
+    visit(section);
+    if (opened) {
+      const definitions = { ...schema.$defs };
+      delete definitions.modelDecimalOpenRange;
+      schema.$defs = {
+        ...definitions,
+        ...step === "mantissa" ? { modelDecimalOpenRange: object({ mantissa: { type: "integer" }, scale: { enum: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] } }, ["mantissa", "scale"]) } : { modelDecimalOpen: object({ mantissa: { type: "integer" }, scale: { type: "integer" } }, ["mantissa", "scale"]) }
+      };
+    }
+    if (inlinedSchemaBytes(schema) <= PROVIDER_SCHEMA_BUDGET_BYTES) break;
   }
   return schema;
+}
+function modelDecimalWithinRange(mantissa, scale2) {
+  const value2 = mantissa / 10 ** scale2;
+  if (!Number.isFinite(value2)) return void 0;
+  for (let places = 12; places >= 0; places -= 1) {
+    const digits = Math.round(value2 * 10 ** places);
+    if (Math.abs(digits) <= 1e12) {
+      let held = { mantissa: digits, scale: places };
+      while (held.scale > 0 && held.mantissa % 10 === 0) held = { mantissa: held.mantissa / 10, scale: held.scale - 1 };
+      return held;
+    }
+  }
+  return void 0;
 }
 var OutOfRange = class {
   constructor(detail) {
@@ -27620,6 +27640,8 @@ function coerceModelNumbers(value2, schema, path, drops, arrayItem = false) {
     }
     const decimal2 = value2;
     if (drops && Object.keys(decimal2).every((key) => key === "mantissa" || key === "scale") && Number.isInteger(decimal2.mantissa) && Number.isInteger(decimal2.scale) && (Math.abs(Number(decimal2.mantissa)) > 1e12 || Number(decimal2.scale) < 0 || Number(decimal2.scale) > 12)) {
+      const within = modelDecimalWithinRange(Number(decimal2.mantissa), Number(decimal2.scale));
+      if (within !== void 0) return within.mantissa / 10 ** within.scale;
       return new OutOfRange(`{ mantissa: ${String(decimal2.mantissa)}, scale: ${String(decimal2.scale)} } is outside a lesson number (mantissa at most 10^12 in size, scale 0 to 12)`);
     }
     if (Object.keys(decimal2).some((key) => key !== "mantissa" && key !== "scale") || !Number.isInteger(decimal2.mantissa) || Math.abs(Number(decimal2.mantissa)) > 1e12 || !Number.isInteger(decimal2.scale) || Number(decimal2.scale) < 0 || Number(decimal2.scale) > 12) {
@@ -27937,12 +27959,7 @@ function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0) {
   return withinProviderBudget(vertexCompatible(object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount),
     first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(), 1, true)
-  }, ["outline", "first_section"])), firstSectionOf);
-}
-function firstSectionOf(schema) {
-  const properties = schema.properties;
-  const course = properties?.course?.properties;
-  return course?.first_section ?? properties?.first_section;
+  }, ["outline", "first_section"])));
 }
 function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
@@ -27957,7 +27974,7 @@ function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0) {
     disposition: { enum: ["generate_lesson", "clarify", "ignore"] },
     learner_response: string(480),
     course
-  }, ["disposition", "learner_response", "course"])), firstSectionOf);
+  }, ["disposition", "learner_response", "course"])));
 }
 function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
@@ -27977,7 +27994,7 @@ function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0)
       uncertainties: { type: "array", maxItems: 12, items: string(480) }
     }, ["readability", "observed_content", "uncertainties"]),
     course
-  }, ["disposition", "learner_response", "image_observation", "course"])), firstSectionOf);
+  }, ["disposition", "learner_response", "image_observation", "course"])));
 }
 function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
@@ -28075,14 +28092,14 @@ function buildLessonPlanPracticeJsonSchema() {
   return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
 }
 function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allowedNumberIndexes, taskNumberIndexes, cardPositions) {
-  return withinProviderBudget(vertexCompatible(lessonPlanSectionDraftShapeJsonSchema(
+  return vertexCompatible(lessonPlanSectionDraftShapeJsonSchema(
     outlineValue,
     sectionIndex,
     false,
     allowedNumberIndexes,
     taskNumberIndexes,
     cardPositions
-  )), (schema) => schema);
+  ));
 }
 function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, bootstrapPermissive = false, suppliedNumberIndexes, suppliedTaskNumberIndexes, suppliedCardPositions) {
   const outline = outlineShape(outlineValue);
@@ -30354,8 +30371,12 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         return;
       }
       if (kind === "number_target" && Number.isInteger(lowered.value_mantissa) && Number.isInteger(lowered.value_scale) && (Math.abs(Number(lowered.value_mantissa)) > 1e12 || Number(lowered.value_scale) < 0 || Number(lowered.value_scale) > 12)) {
-        cardRemovals.push({ kind: "number_interaction_removed", number: Number(lowered.number), reason: "number_out_of_range", detail: `${itemPath}: { value_mantissa: ${String(lowered.value_mantissa)}, value_scale: ${String(lowered.value_scale)} } is outside a lesson number (mantissa at most 10^12 in size, scale 0 to 12); the task is left out` });
-        return;
+        const held = modelDecimalWithinRange(Number(lowered.value_mantissa), Number(lowered.value_scale));
+        if (!held) {
+          cardRemovals.push({ kind: "number_interaction_removed", number: Number(lowered.number), reason: "number_out_of_range", detail: `${itemPath}: { value_mantissa: ${String(lowered.value_mantissa)}, value_scale: ${String(lowered.value_scale)} } is outside a lesson number (a whole part past 10^12); the task is left out` });
+          return;
+        }
+        lowered = { ...lowered, value_mantissa: held.mantissa, value_scale: held.scale };
       }
       if (kind === "number_target" && lowered.reference !== void 0) {
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);
@@ -32338,6 +32359,7 @@ export {
   lessonPlanPlugins,
   matchLessonPlanCapability,
   mathExpressionToOll,
+  modelDecimalWithinRange,
   modelTextFromRawReply,
   numericAnswerTolerance,
   offeredRecipes,
