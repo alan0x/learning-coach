@@ -186,6 +186,7 @@ test("anything not written wholly in numerals is not read", () => {
     "正确，θ=π/2 时 sin θ 取得最大值 1。",
     "现在 x=2，对应 y=4。",
     "Done: Slope (m) is now -5.",
+    "完成，斜率 (m)现在是 -5。",
     "",
   ]) assert.equal(verdict(text), "none", text);
 });
