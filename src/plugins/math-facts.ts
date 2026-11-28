@@ -13,7 +13,7 @@ import { TRADE_NUMBER, placeValueTradeColumnsOf, placeValueTradeStartFault, plac
 import { MAKE_TEN_PLACES, makeTenFrame, makeTenFreshCount, makeTenProblemOf, makeTenStepSentences, makeTenToTen } from "octos-lesson-language/plugin-math";
 import { MAKE_TEN_NUMBER, makeTenNext, makeTenStartFault, makeTenStartValues } from "./make-ten-moves.js";
 import { placeValueTimesTenDemoState, placeValueTimesTenFacts, placeValueTimesTenStepSentences } from "octos-lesson-language/plugin-math";
-import { timesTenDecimal, timesTenPath, timesTenProblemOf, timesTenStepOf, type TimesTenTarget } from "./place-value-times-ten-moves.js";
+import { timesTenDecimal, timesTenPath, timesTenProblemOf } from "./place-value-times-ten-moves.js";
 import type { LessonPlanVisualContent } from "../lesson-plan.js";
 import { placeValueCompareColumn, placeValueCompareDemoEnd, placeValueCompareDemoState, placeValueCompareStepSentences } from "octos-lesson-language/plugin-math";
 import { COMPARE_NUMBER, compareNumeral, compareStartProblem } from "./place-value-compare-moves.js";
@@ -175,9 +175,8 @@ export const MATH_SECTION_FACTS: Record<string, SectionFactsHook> = {
     if ("fault" in found) return {};
     const { problem } = found;
     const path = timesTenPath(problem);
-    // Where the demonstration stands: each target an earlier section played on the card, in order (a replay starts it again).
-    let at = 0;
-    for (const move of card?.moves ?? []) at = timesTenStepOf(problem, at, move as TimesTenTarget);
+    // Where the demonstration stands: the step the card shows as the earlier sections compiled (what played).
+    const at = Math.min(path.length - 1, Math.max(0, Math.round(card?.step ?? 0)));
     const chart = placeValueTimesTenFacts(placeValueTimesTenDemoState(problem, at));
     const does = placeValueTimesTenStepSentences(problem, cardLanguage);
     return { facts: {

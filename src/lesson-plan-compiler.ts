@@ -30,6 +30,14 @@ export interface CompiledLessonPlan {
   view_adjustments: Array<{ section: number; reason: string; detail: string }>;
   /** Other program changes to the lesson's text, by section (1-based); each names its kind. */
   program_adjustments: Array<{ section: number; kind: "success_message_removed" | "success_message_unchecked" | "activity_removed"; reason: string; detail: string; task: string }>;
+  /**
+   * Targets that played on a card moved by targets (`card_move`; the times-ten card), in the order they play (a replay
+   * first in its moment), each with the step the card then shows; a target left out or already shown is not here.
+   * Present only when a card moved. The card is named by its slot in the compiled plan.
+   */
+  card_moves?: Array<{ section: number; moment: number; card: { section: number; item: number }; target: string; step: number }>;
+  /** The practices a card built into a task (`card_practice`), by the card's slot in the compiled plan. Present only when one did. */
+  card_practices?: Array<{ section: number; card: { section: number; item: number }; amount: number; unit: string }>;
 }
 
 /** Compiled kinds a lesson number can drive: every output kind of a registered recipe with number inputs. */
@@ -672,6 +680,9 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   // as the lesson plays (0 is its start).
   const slotVisuals = new Map<string, CompiledVisual>();
   const cardSteps = new Map<CompiledVisual, number>();
+  // What played on each card, as it plays, and the practices that became tasks: later sections are told these.
+  const cardMovesPlayed: NonNullable<CompiledLessonPlan["card_moves"]> = [];
+  const cardPracticesBuilt: NonNullable<CompiledLessonPlan["card_practices"]> = [];
   // Lesson numbers such a card reads but does not bind (the place-value chart): not declared in the lesson.
   const unboundNumbers = new Set<number>();
   // Every number such a card binds anywhere in the plan: none of them moves before its card is drawn.
@@ -753,6 +764,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         if (!visual?.card) continue;
         cardSteps.set(visual, 0);
         for (const variable of visual.card.replay) replayed.add(variable);
+        cardMovesPlayed.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, target: "start_unit", step: 0 });
       }
       // This moment's animations of such a visual are one teaching step: applied lowest place first, and
       // played where the first of them stands. Worked out at that first animation, so a card drawn earlier
@@ -956,6 +968,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
             return;
           }
           cardSteps.set(visual, to);
+          cardMovesPlayed.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, target: item.to, step: to });
           actions.push(...visual.card.play(from, to).map((action) => ({ ...action, ...when })));
         } else if (movers.has(item.number)) {
           const { visual, capability } = movers.get(item.number)!;
@@ -1020,15 +1033,21 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   const seenTaskSemantics = new Set<string>();
   /**
    * `dropped` records a success message the arithmetic check left out; it is kept only if the task is (a
-   * duplicate is thrown away, as on main). A duplicate's message never moves to the kept task: it was
-   * written for another prompt.
+   * duplicate is left out, and recorded as `duplicate_task`). A duplicate's message never moves to the kept task: it
+   * was written for another prompt.
    */
   const addTask = (task: NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], dropped?: CompiledLessonPlan["program_adjustments"][number]): void => {
     const semanticKey = JSON.stringify({
       allowed_operations: task.allowed_operations,
       completion: task.completion,
     });
-    if (seenTaskSemantics.has(semanticKey)) return;
+    if (seenTaskSemantics.has(semanticKey)) {
+      // A task that does what an earlier one does is left out, and recorded (review of #205: a card's practice written
+      // twice, in one section or again in a later one, went silently). A row a card adds after its task goes with it.
+      const own = /^section-(\d+)-task-\d+$/u.exec(String(task.as));
+      if (own) programAdjustments.push({ section: Number(own[1]), kind: "activity_removed", reason: "duplicate_task", task: String(task.as), detail: `${String(task.as)}: the same task as an earlier one; left out` });
+      return;
+    }
     if (dropped) programAdjustments.push(dropped);
     seenTaskSemantics.add(semanticKey);
     // A task that brings its own pile (the trading mat's slider) keeps it: the mat restarts whole, trays too.
@@ -1099,6 +1118,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           as: `${taskAlias}-${index + 2}`, availability: { kind: "after_lesson" as const }, hints: [...common.hints],
           ...(common.hint_after_attempts ? { hint_after_attempts: common.hint_after_attempts } : {}), ...extra,
         } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number]));
+        cardPracticesBuilt.push({ section: sectionOffset + 1, card: { ...activity.card }, amount: activity.amount, unit: activity.unit });
         return;
       }
       if (activity.kind === "number_target") {
@@ -1243,7 +1263,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     steps,
     close: { summary: plan.close.summary, focus: closeFocus },
   };
-  return { lesson: applyLessonOpeningPolicy(lesson, options.opening_policy ?? (options.construction_rules === "explicit-v1" ? { kind: "title" } : { kind: "preserve" })), resolved, plugins: lessonPlanPlugins(plan), view_adjustments: viewAdjustments, program_adjustments: programAdjustments };
+  return { lesson: applyLessonOpeningPolicy(lesson, options.opening_policy ?? (options.construction_rules === "explicit-v1" ? { kind: "title" } : { kind: "preserve" })), resolved, plugins: lessonPlanPlugins(plan), view_adjustments: viewAdjustments, program_adjustments: programAdjustments,
+    ...(cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {}), ...(cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {}) };
 }
 
 function expressionReferencesVariable(expression: unknown, variable: string): boolean {

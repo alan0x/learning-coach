@@ -184,9 +184,10 @@ const reusableBoardSection = api.buildLessonPlanSectionDraftJsonSchema({
   ],
 }, 2);
 const sectionNoActivities = clone(unitCircleSection);
+delete sectionNoActivities.properties.card_activities;
 delete sectionNoActivities.properties.number_activities;
 delete sectionNoActivities.properties.scene3d_activities;
-sectionNoActivities.required = sectionNoActivities.required.filter((key) => !["number_activities", "scene3d_activities"].includes(key));
+sectionNoActivities.required = sectionNoActivities.required.filter((key) => !["card_activities", "number_activities", "scene3d_activities"].includes(key));
 const sectionStringDecimals = clone(unitCircleSection);
 const replaceDecimalRefs = (value) => {
   if (!value || typeof value !== "object") return;

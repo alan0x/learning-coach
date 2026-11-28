@@ -23,7 +23,7 @@ import {
   PLACE_VALUE_TRADE_OPERATIONS, TRADE_NUMBER, placeValueTradeColumnsOf, placeValueTradeStartFault, placeValueTradeThousandths, placeValueTradeWordsGiveAnswer,
 } from "./place-value-trade-moves.js";
 import { MAKE_TEN_NUMBER, makeTenStartFault, makeTenStartValues, makeTenSum, makeTenWordsGiveAnswer } from "./make-ten-moves.js";
-import { placeValueTimesTenWordsGiveAnswer, timesTenPath, timesTenPracticeOf, timesTenProblemOf, timesTenStepOf, type TimesTenTarget } from "./place-value-times-ten-moves.js";
+import { placeValueTimesTenWordsGiveAnswer, timesTenDecimal, timesTenPath, timesTenPracticeOf, timesTenProblemOf, timesTenStepOf, type TimesTenTarget } from "./place-value-times-ten-moves.js";
 import { COMPARE_NUMBER, compareStartProblem, compareWordsGiveAnswer } from "./place-value-compare-moves.js";
 import { SECOND_CARDS, cardName, exampleOf, exampleStart, isSecondCard, type SecondCardKind } from "./second-card.js";
 import { plotCurveNumbers, plotSampleNumbers } from "./plot-bindings.js";
@@ -2320,8 +2320,16 @@ function compilePlaceValueTimesTen(
     ...(isFirst ? rowFields.map((field) => ({ as: name(field), initial: 0, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_ROWS, label: text[field] })) : []),
   ];
   const path_ = timesTenPath(problem);
+  // A times pair stated smaller first ({ times, 3, tenths, ones }) is the same pair, which the card asks larger first;
+  // the stated order is recorded (review of #206), and the plan keeps the question as the model stated it.
+  const stated = (found as Exclude<typeof found, { fault: string }>).question;
+  const reordered = problem.question === "times" && (found as Exclude<typeof found, { fault: string }>).offset > 0;
   return {
     actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)), variables,
+    ...(reordered ? { adjustments: [{
+      reason: "times_pair_shown_larger_first",
+      detail: `${path}.times_ten_question: stated as ${stated.amount} ${stated.unit} against ${stated.asked_unit}; the card asks the same pair larger first, ${timesTenDecimal(problem.amount)} is ? times ${timesTenDecimal(problem.target)}`,
+    }] } : {}),
     card: {
       steps: path_.length - 1,
       stepOf: (at, target) => timesTenStepOf(problem, at, target as TimesTenTarget),

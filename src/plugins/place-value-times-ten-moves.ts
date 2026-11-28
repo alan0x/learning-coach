@@ -5,7 +5,9 @@
 //   = ? hundreds is { count, 30, tens, hundreds }; breaking or putting together, and how many places apart, follow
 //   from the two named units (stated once);
 // - a times question, "amount of unit is ? times amount of asked_unit": 700 and 70 is { times, 7, hundreds, tens }; a
-//   times question compares neighbouring places.
+//   times question compares neighbouring places, stated either way round ("0.3 is a tenth of 3" is { times, 3, tenths,
+//   ones }): the same pair, which the card always shows larger first ("3 is ? times 0.3"). The places are both stated,
+//   so nothing is guessed: the larger of two named places is the larger number.
 // The card takes no lesson numbers. Its one moving value is its own "counted in", which the demonstration moves by a
 // target on the card (`times_ten_moves`: the next unit, the unit asked, or from the start again); the practice is
 // optional and states only its amount and unit (its question, direction and places apart are the card's).
@@ -63,9 +65,10 @@ export function timesTenShapeOf(question: TimesTenQuestion): TimesTenShape {
 function limitOf(kind: "count" | "times", amount: number, from: number, to: number): string | undefined {
   const said = `${amount} ${nameOf(from)}`;
   if (kind === "times") {
-    if (to !== from - 1) return `a times question compares neighbouring places: ${nameOf(from)} and the place right of it, ${from - 1 >= -3 ? nameOf(from - 1) : "none"} (not ${nameOf(to)})`;
-    const larger = placeValueTimesTenOneDigit(amount * unit(from));
-    if (!larger || larger.place > 6) return `${said} is not one digit in one place of the card's chart (millions to thousandths)`;
+    if (Math.abs(to - from) !== 1) return `a times question compares neighbouring places: ${nameOf(from)} and the place next to it (not ${nameOf(to)})`;
+    const larger = placeValueTimesTenOneDigit(amount * unit(Math.max(from, to)));
+    if (!larger || larger.place > 6) return `${amount} ${nameOf(Math.max(from, to))} is not one digit in one place of the card's chart (millions to thousandths)`;
+    if (!placeValueTimesTenOneDigit(amount * unit(Math.min(from, to)))) return `${amount} ${nameOf(Math.min(from, to))} is not one digit in one place of the card's chart (millions to thousandths)`;
     return undefined;
   }
   if (from === to) return `${said} asked in ${nameOf(to)} is the same unit: the card counts an amount in another unit`;
@@ -89,15 +92,16 @@ function limitOf(kind: "count" | "times", amount: number, from: number, to: numb
  * which takes the card out of the section) or why it is not stated (`unstated`, the bootstrap's own gap: a schema
  * cannot require the object there). OLL then reads the problem with the stated shape: a difference would be a fault.
  */
-export function timesTenProblemOf(value: unknown): { question: TimesTenQuestion; shape: TimesTenShape; problem: PlaceValueTimesTenProblem } | { fault: string; unstated?: true } {
+export function timesTenProblemOf(value: unknown): { question: TimesTenQuestion; shape: TimesTenShape; problem: PlaceValueTimesTenProblem; offset: number } | { fault: string; unstated?: true } {
   const question = timesTenQuestionOf(value);
   if ("fault" in question) return { fault: question.fault, unstated: true };
   const from = PLACE_OF[question.unit], to = PLACE_OF[question.asked_unit];
   const limit = limitOf(question.kind, question.amount, from, to);
   if (limit) return { fault: limit };
   const shape = timesTenShapeOf(question);
-  const amount = question.amount * unit(from);
-  const target = question.kind === "times" ? question.amount * unit(to) : unit(to);
+  // A times pair is the larger number "? times" the smaller, whichever of the two places the question names first.
+  const amount = question.amount * unit(question.kind === "times" ? Math.max(from, to) : from);
+  const target = question.kind === "times" ? question.amount * unit(Math.min(from, to)) : unit(to);
   const problem = placeValueTimesTenProblemOfShape(shape, amount, target) as PlaceValueTimesTenProblem | { fault: string };
   if ("fault" in problem) {
     // The one OLL reading left: a times pair whose digit is 1 (100 and 10) is read as a count (an OLL follow-up).
@@ -105,23 +109,25 @@ export function timesTenProblemOf(value: unknown): { question: TimesTenQuestion;
       ? `the card does not yet show a times pair whose digit is 1 (${timesTenDecimal(amount)} and ${timesTenDecimal(target)})`
       : placeValueTimesTenFaultText(problem.fault as Parameters<typeof placeValueTimesTenFaultText>[0], amount, target) };
   }
-  return { question, shape, problem };
+  // How far, and which way, the unit asked stands from the unit stated: a practice of the card's kind stands the same.
+  return { question, shape, problem, offset: to - from };
 }
 
 /**
  * The practice on a card: `amount` of `unit`, the card's own question, direction and places apart (the unit asked is
  * the program's). The problem, or why the card cannot set it (the task alone goes).
  */
-export function timesTenPracticeOf(card: { shape: TimesTenShape; problem: PlaceValueTimesTenProblem }, amount: unknown, said: unknown): PlaceValueTimesTenProblem | { fault: string } {
+export function timesTenPracticeOf(card: { shape: TimesTenShape; problem: PlaceValueTimesTenProblem; offset: number }, amount: unknown, said: unknown): PlaceValueTimesTenProblem | { fault: string } {
   if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 1) return { fault: "the practice's amount is a whole number, 1 or more" };
   if (!TIMES_TEN_PLACES.includes(said as TimesTenPlace)) return { fault: `the practice's unit is a place, one of ${TIMES_TEN_PLACES.join(", ")}` };
   const from = PLACE_OF[said as TimesTenPlace];
-  const to = card.shape.question === "times" || card.shape.toward === "right" ? from - card.shape.apart : from + card.shape.apart;
-  if (to < -3 || to > 6) return { fault: `${amount} ${nameOf(from)} has no unit ${card.shape.apart === 2 ? "two places" : "one place"} ${card.shape.toward === "right" ? "right" : "left"} on the card's chart` };
+  // The practice's other place stands where the card's does from its stated unit (the same direction and distance).
+  const to = from + card.offset;
+  if (to < -3 || to > 6) return { fault: `${amount} ${nameOf(from)} has no unit ${Math.abs(card.offset) === 2 ? "two places" : "one place"} ${card.offset < 0 ? "right" : "left"} on the card's chart` };
   const limit = limitOf(card.shape.question, amount, from, to);
   if (limit) return { fault: limit };
-  const value = amount * unit(from);
-  const target = card.shape.question === "times" ? amount * unit(to) : unit(to);
+  const value = amount * unit(card.shape.question === "times" ? Math.max(from, to) : from);
+  const target = card.shape.question === "times" ? amount * unit(Math.min(from, to)) : unit(to);
   const practice = placeValueTimesTenPracticeProblem(card.problem, value, target) as PlaceValueTimesTenProblem | { fault: string };
   if ("fault" in practice) {
     return { fault: practice.fault === "same_as_example" ? "the practice is the card's own question: the learner's is another amount or unit"

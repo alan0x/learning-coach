@@ -29,6 +29,7 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
   function bootstrapSectionFromExact(outline, firstSection) {
     const broad = {
       moments: structuredClone(firstSection.moments),
+      ...(firstSection.card_activities ? { card_activities: structuredClone(firstSection.card_activities) } : {}),
       ...(firstSection.number_activities ? { number_activities: structuredClone(firstSection.number_activities) } : {}),
       ...(firstSection.scene3d_activities ? { scene3d_activities: structuredClone(firstSection.scene3d_activities) } : {}),
       // A card's practice (`card_practice` collections, offered with their recipe).
@@ -110,7 +111,21 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
     throw new Error(`no card for slot ${card.section}:${card.item}`);
   }
 
+  // A tap card that builds its own practice (a "practice" number role): its practice is a card practice, written as
+  // the model writes it (owner, 2026-11-28), when the task's number is shown in the section only by such cards. It
+  // names its card: the card's place among the section's visual creates, which `modelCourseVisualStructure` turns into
+  // the card's course visual (review of #205).
+  const buildsOwnPractice = (capability) => (LESSON_PLAN_CAPABILITY_REGISTRY[capability]?.number_roles ?? []).includes("practice");
+  function cardPractice(draft, activity) {
+    if (activity.kind !== "number_target" || activity.expression || activity.number_controls.length !== 1) return undefined;
+    const number = activity.number_controls[0].number;
+    const visuals = draft.moments.flatMap((moment) => moment.actions).filter((action) => action.action === "create" && action.kind === "visual");
+    const showing = visuals.filter((action) => (action.content.numbers ?? []).includes(number));
+    return showing.length > 0 && showing.every((action) => buildsOwnPractice(action.content.capability)) ? { create: visuals.indexOf(showing[0]) } : undefined;
+  }
+
   function toModelSectionDraft(draft, plan) {
+    const cardActivities = [];
     const numberActivities = [];
     const scene3dActivities = [];
     const cardPractices = {};
@@ -118,9 +133,15 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
     for (const [index, activity] of (draft.student_activities ?? []).entries()) {
       const { kind, ...payload } = activity;
       if (kind === "card_practice") {
-        const { card, ...rest } = payload;
+        // A card's own practice (the times-ten card): its fields, and its words as a goal (#205).
+        const { card, prompt, ...rest } = payload;
         const named = cardOf(card, plan);
-        (cardPractices[named.practice.collection] ??= []).push({ course_visual: named.position, ...rest });
+        (cardPractices[named.practice.collection] ??= []).push({ course_visual: named.position, ...rest, goal: prompt });
+        continue;
+      }
+      const card = cardPractice(draft, activity);
+      if (card) {
+        cardActivities.push({ course_visual: card, goal: payload.prompt, hints: payload.hints, ...(payload.success_message ? { success_message: payload.success_message } : {}) });
         continue;
       }
       const decimalFields = (prefix, value) => {
@@ -130,7 +151,9 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
           [`${prefix}_scale`]: scale,
         };
       };
-      const encoded = { ...payload };
+      // A number task's words are its goal (owner, 2026-11-28).
+      const { prompt, ...rest } = payload;
+      const encoded = kind === "number_target" ? { goal: prompt, ...rest } : { ...payload };
       if (kind === "number_target") {
         delete encoded.value;
         delete encoded.tolerance;
@@ -203,6 +226,7 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
       section: draft.section,
       moments,
       ...(Object.keys(reusableBoardCreates).length > 0 ? { reusable_board_creates: reusableBoardCreates } : {}),
+      ...(cardActivities.length ? { card_activities: cardActivities } : {}),
       number_activities: numberActivities,
       scene3d_activities: scene3dActivities,
       ...cardPractices,
@@ -243,6 +267,9 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
         (moment.visual_creates ?? []).map((create) => ({ create, moment: momentIndex + 1 }))
       ));
       creates.forEach(({ create }, index) => { create.course_visual = positions[index]; });
+      for (const practice of draft.card_activities ?? []) {
+        if (practice.course_visual && typeof practice.course_visual === "object") practice.course_visual = positions[practice.course_visual.create];
+      }
       if (canonical && creates.length > 0) {
         draft.course_visual_creates = Object.fromEntries(creates.map(({ create, moment }) => {
           const entry = structuredClone(create);
