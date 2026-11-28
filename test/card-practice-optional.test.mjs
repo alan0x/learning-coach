@@ -46,11 +46,12 @@ const run = (body, trials = "make_ten,place_value_trade,place_value_compare") =>
     if (opts.names !== undefined) for (const draft of drafts) for (const create of Object.values(draft.course_visual_creates ?? {})) create.content.numbers = create.content.numbers.slice(0, opts.names);
     const outline = H.stagedOutline(compatible, drafts);
     if (opts.declared !== undefined) outline.numbers = outline.numbers.slice(0, opts.declared);
-    const log = { requests: [], prompts: [], adjustments: [], rejected: [] };
+    const log = { requests: [], prompts: [], schemas: [], adjustments: [], rejected: [] };
     try {
       const generated = await api.generateLessonPlanWithModel(async (request) => {
         log.requests.push(request.label + (request.section ?? ""));
         log.prompts.push(request.prompt);
+        log.schemas.push(JSON.stringify(request.response_schema ?? {}));
         if (log.requests.length > 12) throw new Error("too many requests");
         if (request.label === "lesson-plan-bootstrap") return H.bootstrapModelResponse(request, outline, H.bootstrapSectionFromExact(outline, drafts[0]));
         if (request.label === "lesson-plan-outline") throw new Error("replacement outline asked");
@@ -67,6 +68,7 @@ const run = (body, trials = "make_ten,place_value_trade,place_value_compare") =>
     const card = actions.find((action) => action.do === "write" && action.kind === kind);
     const cardSection = opts.section ?? 1;
     const after = log.prompts[log.requests.lastIndexOf("lesson-plan-section" + (cardSection + 1))];
+    const afterSchema = log.schemas[log.requests.lastIndexOf("lesson-plan-section" + (cardSection + 1))];
     const facts = after && JSON.stringify(JSON.parse(after));
     return {
       error: log.error, requests: log.requests, rejected: log.rejected, adjustments: log.adjustments, numbers: log.numbers,
@@ -75,6 +77,8 @@ const run = (body, trials = "make_ten,place_value_trade,place_value_compare") =>
       tasks: (log.lesson?.lesson.tasks ?? []).map((task) => task.completion.kind),
       variables: (log.lesson?.lesson.variables ?? []).map((variable) => variable.as.replace(/^section_\\d+_moment_\\d+_item_\\d+_/u, "")),
       practiceTold: facts ? facts.includes("after_class_practice") : null,
+      // The section after the card is offered a card practice on it only when the card holds a practice pair (#205).
+      practiceOffered: afterSchema ? afterSchema.includes("card_activities") : null,
       standsAt: facts ? new RegExp('"' + KINDS[kind].now + '":(\\\\d+)', "u").exec(facts)?.[1] ?? null : null,
     };
   };
@@ -140,6 +144,7 @@ for (const kind of ["make_ten", "place_value_trade", "place_value_compare"]) {
       for (const each of [result.without, result.own]) {
         assert.deepEqual(each.tasks, []);
         assert.equal(each.practiceTold, false);
+        assert.equal(each.practiceOffered, false);
         assert.deepEqual(each.adjustments.filter(([, , , reason]) => reason === "no_practice_number"), []);
       }
       // With practice, as before: the practice pair, the program's numbers after it, the task on the card, told.
@@ -147,6 +152,7 @@ for (const kind of ["make_ten", "place_value_trade", "place_value_compare"]) {
       assert.deepEqual(result.with.numbers.slice(4, 5).map(([, label]) => label), [LABEL[kind]]);
       assert.ok(result.with.tasks.length >= 1 && result.with.tasks[0] === "card_fact", JSON.stringify(result.with.tasks));
       assert.equal(result.with.practiceTold, true);
+      assert.equal(result.with.practiceOffered, true);
       // The same card's variables with or without practice.
       assert.deepEqual(result.without.variables, result.with.variables);
       assert.deepEqual(result.own.variables, result.with.variables);
@@ -154,14 +160,26 @@ for (const kind of ["make_ten", "place_value_trade", "place_value_compare"]) {
   }
 }
 
-test("a task written on a card without practice is dropped and recorded; the card and the lesson stay", () => {
+test("a practice written on a card without practice is dropped and recorded; the card and the lesson stay", () => {
+  // The model's card practice (card_activities) naming the card: recorded as card_without_practice_number (#205's check,
+  // reading the card's numbers at their places).
   const result = run(`console.log(JSON.stringify(await Promise.all(["make_ten", "place_value_trade", "place_value_compare"].map((kind) => lesson(kind, { task: true })))));`);
   for (const each of result) {
     assert.equal(each.error, undefined, each.error);
     assert.deepEqual(each.rejected, []);
     assert.deepEqual(each.tasks, []);
     assert.ok(each.card);
-    assert.ok(each.adjustments.some(([kind, , , reason]) => kind === "activity_removed" && reason === "no_practice_number"), JSON.stringify(each.adjustments));
+    assert.deepEqual(each.adjustments.filter(([kind]) => kind === "card_practice_removed" || kind === "activity_removed"), [["card_practice_removed", 1, null, "card_without_practice_number"]]);
+  }
+  // A number task that still reaches the card (a plan written directly) is the card's own drop: no_practice_number.
+  const compiled = run(`console.log(JSON.stringify([
+    sp.makeTenPlan({ numbers: [8, 6], task: true }),
+    sp.placeValueTradePlan({ operation: "add", numbers: [3486, 2795], task: true }),
+    sp.comparePlan({ numbers: ["4530", "4503"], task: true }),
+  ].map((plan) => { const lesson = api.compileAndValidateLessonPlan(plan, { language: "en-US" }); return [lesson.lesson.lesson.tasks?.length ?? 0, lesson.program_adjustments.map(({ kind, reason }) => [kind, reason])]; })));`);
+  for (const [tasks, adjustments] of compiled) {
+    assert.equal(tasks, 0);
+    assert.deepEqual(adjustments, [["activity_removed", "no_practice_number"]]);
   }
 });
 

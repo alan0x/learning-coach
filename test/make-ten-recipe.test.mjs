@@ -46,7 +46,7 @@ test("make_ten is a trial, off by default: built, not offered; its guidance and 
   // is optional, and without it the card has no count moved).
   assert.deepEqual([offered.min, offered.many, offered.controls], [3, true, []]);
   // Short guidance (tracked, not capped): the pair, the practice pair, the target 10; no control named.
-  assert.equal(Buffer.byteLength(offered.guidance), 2052);
+  assert.equal(Buffer.byteLength(offered.guidance), 1970);
   // The practice pair only when the lesson gives one (owner, 2026-11-28); the counts are named by their roles, never
   // by their places.
   assert.ok(offered.guidance.includes("要留课后练习时再写练习的两个数") && offered.guidance.includes("不留就不写") && offered.guidance.includes("练习不是一定要有"));

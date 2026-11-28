@@ -3978,6 +3978,23 @@ test("plot formula display labels use readable symbols with minimal parentheses"
 test("later narration must not promise direct dragging of plot points", () => {
   const plan = structuredClone(completeLessonPlanFixtures.quadratic_translation);
   plan.sections[1].moments[0].narration = "现在拖动点 B。";
+  // The words to the model state the fact and name no control (owner, 2026-11-28).
+  assert.throws(() => compileAndValidateLessonPlan(plan),error => error.code === "LESSON_PLAN_INTERACTION_MISMATCH"
+    && /cannot be dragged/.test(error.message) && !/slider|滑块|滑杆/i.test(error.message));
+});
+
+test("narration the point rewrite reached passes the drag check, with a drag form left beside it (owner, 2026-11-28)", () => {
+  const plan=structuredClone(completeLessonPlanFixtures.quadratic_translation);
+  Object.assign(plan.sections[0].moments[0].actions[0].content.parameters, { expression_tokens: [{kind:"input"}], sample_x_numbers: [1, 2] });
+  plan.sections[0].purpose="观察固定直线";
+  // The rewrite reaches "直接拖动点 A" but not "拖动一下 B 点". Before the rewrite stopped naming the slider, its "滑块"
+  // let the narration pass; its own phrase does now, so no repair round is asked for.
+  plan.sections[0].moments[0].narration="直接拖动点 A，再拖动一下 B 点，斜率保持不变。";
+  const say=compileAndValidateLessonPlan(plan).lesson.steps[0].beats[0].say;
+  assert.match(say,/改变点 A 的横坐标/);
+  assert.doesNotMatch(say,/滑块|滑杆/);
+  // Narration the rewrite never reached is still refused.
+  plan.sections[0].moments[0].narration="再拖动一下 B 点，斜率保持不变。";
   assert.throws(() => compileAndValidateLessonPlan(plan),error => error.code === "LESSON_PLAN_INTERACTION_MISMATCH");
 });
 
@@ -3996,7 +4013,9 @@ test("known two-point input wording is normalized without a model repair", () =>
   plan.sections[0].purpose="观察固定直线";
   plan.sections[0].moments[0].narration="请直接拖动点 B，斜率保持不变。";
   const compiled=compileAndValidateLessonPlan(plan);
-  assert.match(compiled.lesson.steps[0].beats[0].say,/调整点 B 的横坐标滑块/);
+  // The program says what changes, never the control or how to work it (owner, 2026-11-28).
+  assert.match(compiled.lesson.steps[0].beats[0].say,/改变点 B 的横坐标/);
+  assert.doesNotMatch(compiled.lesson.steps[0].beats[0].say,/滑块|拖/);
   assert.match(compiled.lesson.steps[0].beats[0].say,/斜率保持不变/);
 });
 
@@ -4010,7 +4029,8 @@ test("fixed-line sample narration is normalized to the interaction that exists",
   activity.hints=["注意直线的倾斜状态会相应改变。","纵向与横向距离的比值也会随之改变。"];
   activity.success_message="很好！你成功移动了点 B，直线的斜率已经更新。";
   const compiled=compileAndValidateLessonPlan(plan);
-  assert.match(compiled.lesson.steps[0].beats[0].say,/横坐标滑块/);
+  assert.match(compiled.lesson.steps[0].beats[0].say,/改变点 A 或点 B 的横坐标/);
+  assert.doesNotMatch(compiled.lesson.steps[0].beats[0].say,/滑块/);
   assert.match(compiled.lesson.steps[0].beats[0].say,/Δx 与 Δy 同比例变化/);
   assert.match(compiled.lesson.steps[0].beats[0].say,/斜率保持不变/);
   assert.doesNotMatch(compiled.lesson.steps[0].beats[0].say,/斜率数值会发生怎样的变化/);

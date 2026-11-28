@@ -561,7 +561,7 @@ test("beside the times-ten card the chart does not take counting in another unit
   // Trials off: every recipe's guidance is its own text (request-hashes checks the bytes of every default request).
   assert.equal(off.all, true);
   assert.equal(off.offered, off.base);
-  assert.equal(Buffer.byteLength(off.base), 2115);
+  assert.equal(Buffer.byteLength(off.base), 2089);
   // Offered beside the times-ten card: the chart's "not for" list gains counting the same amount in another unit.
   assert.notEqual(on.offered, on.base);
   assert.ok(on.offered.includes("凑整、同一个数换一个单位来数（一千里有几个十；3个十分之一=?个千分之一），也不用于低年级"));

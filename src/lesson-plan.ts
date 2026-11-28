@@ -136,6 +136,39 @@ export function recipeNumberLayouts(capability: string | undefined): Array<{ cou
 }
 
 /**
+ * A tap card whose practice the program builds from its practice numbers (a "practice" role: the place-value chart,
+ * the trade card, making ten, times ten, the compare card): the task, its start and its target are the program's, so
+ * the model writes only the invitation, as a card practice (`card_activities`; owner, 2026-11-28: the model never names
+ * a control). The trading mat is not one: its practice is a count the model chooses on the way of the trades.
+ */
+export function recipeBuildsOwnPractice(capability: string | undefined): boolean {
+  const roles = recipeEntry(capability)?.number_roles;
+  return Array.isArray(roles) && roles.includes("practice");
+}
+
+/**
+ * A second card: a later course visual of a kind that takes one (`second_card_label`), a demonstration only. Two
+ * pictures of another kind (two place-value charts) are two cards, each with its own practice.
+ */
+export function isSecondCardVisual(visuals: ReadonlyArray<{ capability: string }>, index: number): boolean {
+  const capability = visuals[index]?.capability;
+  return recipeEntry(capability)?.second_card_label !== undefined && visuals.slice(0, index).some((earlier) => earlier.capability === capability);
+}
+
+/**
+ * The outline's course visuals (positions from 1) a card practice may name in `section`: tap cards that build their own
+ * practice, drawn in that section or an earlier one, not a second card. A card practice names its card; the program
+ * never picks one for it (owner, 2026-11-28: a component's inputs are explicit, the program never infers intent;
+ * review of #205).
+ */
+export function outlinePracticeCards(outline: Pick<LessonPlanOutline, "course_visuals">, section: number): number[] {
+  const visuals = outline.course_visuals ?? [];
+  return visuals.flatMap((visual, index) => (
+    recipeBuildsOwnPractice(visual.capability) && visual.create_section <= section && !isSecondCardVisual(visuals, index)
+      ? [index + 1] : []));
+}
+
+/**
  * A recipe's guidance as a request that offers `offered` gives it. A recipe whose description depends on another
  * recipe being offered declares `model_guidance_with` ({ other recipe: its guidance then }): the first entry whose
  * recipe is offered is its guidance; otherwise, and for every other recipe, `model_guidance`. So a card on trial

@@ -4,6 +4,8 @@ import {
   LESSON_PLAN_CAPABILITY_REGISTRY,
   LESSON_PLAN_VISUAL_FEATURES,
   LessonPlanError,
+  outlinePracticeCards,
+  recipeBuildsOwnPractice,
   recipeDeclares,
   type LessonPlanCapability,
   type LessonPlanOutline,
@@ -355,14 +357,35 @@ function activityCommonSchema(): Record<string, unknown> {
   };
 }
 
+/**
+ * A learner task the model writes as its mathematical goal ("find where 6 + 7 lands"), never the control or how to
+ * work it: the picture's own fixed text says that (owner, 2026-11-28; "Set the jump distance to 7" in review set 2).
+ * Lowering reads `goal` as the task's prompt, and still takes `prompt` from a reply written before.
+ */
+function goalActivitySchema(): Record<string, unknown> {
+  const { prompt, ...rest } = activityCommonSchema();
+  return { goal: prompt, ...rest };
+}
+
 function numberActivitySchema(allowedNumberIndexes: number[]): LessonPlanJsonSchema {
   return object({
-    ...activityCommonSchema(),
+    ...goalActivitySchema(),
     number: { enum: allowedNumberIndexes },
     ...decimalIntegerFields("value"),
   }, [
-    "prompt", "number", "value_mantissa", "value_scale", "hints",
+    "goal", "number", "value_mantissa", "value_scale", "hints",
   ]);
+}
+
+/**
+ * The practice on a tap card whose practice the program builds (`recipeBuildsOwnPractice`): the model names the card
+ * (`course_visual`, one of `cardPositions`) and writes the problem as an invitation, the hints and the praise, never a
+ * number or a value; the program builds the task, its start and its target from the card's practice numbers (owner,
+ * 2026-11-28: "move number 5 to 0.001" was said as "set the current unit to thousandths", a control the card does not
+ * have). The card is named, never inferred (review of #205).
+ */
+function cardActivitySchema(cardPositions: number[]): LessonPlanJsonSchema {
+  return object({ course_visual: { enum: cardPositions }, ...goalActivitySchema() }, ["course_visual", "goal", "hints"]);
 }
 
 function scene3dActivitySchema(sectionCount: number): LessonPlanJsonSchema {
@@ -591,12 +614,18 @@ export function buildLessonPlanSectionDraftJsonSchema(
   outlineValue: unknown,
   sectionIndex: number,
   allowedNumberIndexes?: number[],
+  /** The numbers a learner task may move (`number_activities`); all the allowed numbers when not given. */
+  taskNumberIndexes?: number[],
+  /** The cards a card practice may name (`card_activities`); the outline's practice cards when not given. */
+  cardPositions?: number[],
 ): LessonPlanJsonSchema {
   return vertexCompatible(lessonPlanSectionDraftShapeJsonSchema(
     outlineValue,
     sectionIndex,
     false,
     allowedNumberIndexes,
+    taskNumberIndexes,
+    cardPositions,
   ));
 }
 
@@ -605,6 +634,8 @@ function lessonPlanSectionDraftShapeJsonSchema(
   sectionIndex: number,
   bootstrapPermissive = false,
   suppliedNumberIndexes?: number[],
+  suppliedTaskNumberIndexes?: number[],
+  suppliedCardPositions?: number[],
 ): LessonPlanJsonSchema {
   const outline = outlineShape(outlineValue);
   if (!Number.isInteger(sectionIndex) || sectionIndex < 1 || sectionIndex > outline.sections.length) {
@@ -647,7 +678,18 @@ function lessonPlanSectionDraftShapeJsonSchema(
     bootstrapPermissive,
     !bootstrapPermissive,
   );
-  const supportsNumberActivity = allowedNumberIndexes.length > 0;
+  const allowedNumbers = new Set(allowedNumberIndexes);
+  const taskNumberIndexes = suppliedTaskNumberIndexes === undefined
+    ? allowedNumberIndexes
+    : [...new Set(suppliedTaskNumberIndexes)].filter((index) => allowedNumbers.has(index)).sort((left, right) => left - right);
+  const supportsNumberActivity = taskNumberIndexes.length > 0;
+  // A card practice names its card (`course_visual`): in the first request any course visual, as its creates do (the
+  // outline is written with it), when a tap card that builds its own practice is offered; in a later section only the
+  // practice cards on the board by then (`outlinePracticeCards`).
+  const cardPositions = bootstrapPermissive
+    ? (allowedCapabilities.some((capability) => recipeBuildsOwnPractice(capability)) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [])
+    : suppliedCardPositions ?? outlinePracticeCards(outline, sectionIndex);
+  const supportsCardActivity = cardPositions.length > 0;
   const sectionVisualCapabilities = (outline.course_visuals ?? [])
     .filter((visual) => visual.use_sections.includes(sectionIndex))
     .map((visual) => visual.capability);
@@ -665,11 +707,18 @@ function lessonPlanSectionDraftShapeJsonSchema(
       },
       answer_activities: answerActivitiesSchema(),
     }),
+    ...(supportsCardActivity ? {
+      card_activities: {
+        type: "array",
+        maxItems: 4,
+        items: cardActivitySchema(cardPositions),
+      },
+    } : {}),
     ...(supportsNumberActivity ? {
       number_activities: {
         type: "array",
         maxItems: 16,
-        items: numberActivitySchema(allowedNumberIndexes),
+        items: numberActivitySchema(taskNumberIndexes),
       },
     } : {}),
     ...(supportsScene3dActivity ? {
