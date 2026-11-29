@@ -211,7 +211,7 @@ test("place_value_times_ten is a trial, off by default; with it on, the card tak
   for (const gone of ["五个", "第五个数", "start_unit（", "unit_asked 问的单位", "practice_amount", "数值目标题"]) assert.equal(guidance.includes(gone), false, gone);
   assert.ok(!/滑块|slider|拖|按钮/u.test(guidance), "the guidance names no control");
   // Tracked, not capped (owner, 2026-11-24).
-  assert.equal(Buffer.byteLength(guidance), 2865);
+  assert.equal(Buffer.byteLength(guidance), 2956);
 });
 
 test("the schemas: with the trial off nothing of the card appears; with it on, the question, the card's moves and its practice", () => {
@@ -236,7 +236,7 @@ test("the schemas: with the trial off nothing of the card appears; with it on, t
   // A later section names only the cards of the kind planned up to it; the practice only the lesson's first card.
   const moment = on.section2.properties.moments.items.properties;
   assert.deepEqual(moment.times_ten_moves.items.properties.course_visual, { enum: [1, 2] });
-  assert.deepEqual(on.section2.properties.times_ten_practice.items.properties.course_visual, { enum: [1] });
+  assert.deepEqual(on.section2.properties.times_ten_practice.properties.course_visual, { enum: [1] });
   assert.deepEqual(on.section2.properties.course_visual_creates.properties.visual_2.properties.content.required, ["parameters"]);
   assert.deepEqual(on.section2.properties.course_visual_creates.properties.visual_2.properties.content.properties.parameters.required, ["times_ten_question"]);
 });
@@ -433,7 +433,7 @@ test("a practice field the plan cannot take (an amount as text, not whole, or mi
     const out = {};
     for (const [name, change] of [["text", (entry) => { entry.amount = "3"; }], ["fraction", (entry) => { entry.amount = 2.5; }], ["missing", (entry) => { delete entry.amount; }], ["no unit", (entry) => { delete entry.unit; }]]) {
       const plan = sp.timesTenPlan({ question: ${JSON.stringify(TENTHS)}, practice: { amount: 5, unit: "ones" } });
-      out[name] = await run(plan, { reply: (request, draft) => { for (const entry of draft.times_ten_practice ?? []) change(entry); return draft; } });
+      out[name] = await run(plan, { reply: (request, draft) => { for (const entry of [].concat(draft.times_ten_practice ?? [])) change(entry); return draft; } });
     }
     console.log(JSON.stringify(out));
   `);
@@ -444,6 +444,26 @@ test("a practice field the plan cannot take (an amount as text, not whole, or mi
     assert.deepEqual(each.adjustments.filter(([kind]) => kind === "card_practice_removed"), [["card_practice_removed", 1, null, "field_malformed"]], name);
     assert.equal(each.cards.length, 1, `${name}: the card stays`);
   }
+});
+
+test("the paid run on d1e16fd: praise that states the practice's count ends the practice, on its answer row; the task stays", () => {
+  // 9 of 22 times-ten practices were lost to praise such as this run's, shown on the tap just before the row asked for it.
+  const seven = question("count", 7, "tenths", "hundredths");
+  const result = withTrial(compileScript([
+    ["run", { question: seven, practice: { amount: 5, unit: "tenths" }, praise: "Great job! 5 tenths is equal to 50 hundredths" }, "en-US"],
+    ["zh", { question: seven, practice: { amount: 5, unit: "tenths" }, praise: "真棒！5个十分之一就是50个百分之一。" }, "zh-CN"],
+    // The goal and hints still may not write it: the learner reads them before finding it.
+    ["goal", { question: seven, practice: { amount: 5, unit: "tenths" }, prompt: "After class: 5 tenths is 50 hundredths." }, "en-US"],
+  ]));
+  for (const id of ["run", "zh"]) {
+    assert.ok(!result[id].error, `${id}: ${result[id].message}`);
+    assert.deepEqual(result[id].adjustments, [], id);
+    const tasks = result[id].lesson.lesson.tasks;
+    assert.deepEqual(tasks.map((task) => [task.completion.kind, task.success_message ?? null]),
+      [["card_fact", null], ["numeric_row", id === "run" ? "Great job! 5 tenths is equal to 50 hundredths" : "真棒！5个十分之一就是50个百分之一。"]], id);
+  }
+  assert.deepEqual(result.goal.lesson.lesson.tasks ?? [], []);
+  assert.deepEqual(result.goal.adjustments.map((each) => each.reason), ["practice_answer_in_words"]);
 });
 
 test("practice is optional: a lesson with none keeps the card, with no task", () => {
@@ -952,10 +972,10 @@ test("#205: the card's own practice takes a learner task's words (a goal); words
     const habits = {
       goal: () => {},
       // A reply written before #205 says prompt: it is read as the goal.
-      prompt: (first) => { for (const item of first.times_ten_practice) { item.prompt = item.goal; delete item.goal; } },
-      empty_goal: (first) => { for (const item of first.times_ten_practice) item.goal = " "; },
-      no_hints: (first) => { for (const item of first.times_ten_practice) item.hints = []; },
-      long_praise: (first) => { for (const item of first.times_ten_practice) item.success_message = "x".repeat(481); },
+      prompt: (first) => { for (const item of [].concat(first.times_ten_practice)) { item.prompt = item.goal; delete item.goal; } },
+      empty_goal: (first) => { for (const item of [].concat(first.times_ten_practice)) item.goal = " "; },
+      no_hints: (first) => { for (const item of [].concat(first.times_ten_practice)) item.hints = []; },
+      long_praise: (first) => { for (const item of [].concat(first.times_ten_practice)) item.success_message = "x".repeat(481); },
     };
     for (const [name, habit] of Object.entries(habits)) {
       const plan = sp.timesTenPlan({ question: ${JSON.stringify(TENTHS)}, practice: { amount: 5, unit: "ones" } });

@@ -418,7 +418,9 @@ function actionCollectionSchemas(
  * owner 2026-11-28): a moment's targets on a card and a section's practice on one, each naming the card by its course
  * visual. The bootstrap offers them while the recipe is (its outline is not yet accepted: any of 16 positions); a
  * later section names only the cards of the kind already planned up to it, and the practice only the lesson's first.
- * Without such a recipe nothing is added, so requests without it are unchanged.
+ * A section's practice on a card is one object, never a list: more than one per card cannot be written (the paid run on
+ * d1e16fd, 2026-11-28: PC-10's section 2 repeated its practice entries until the reply was cut off at MAX_TOKENS, and
+ * Gemini drops `maxItems`). Without such a recipe nothing is added, so requests without it are unchanged.
  */
 function cardCollectionSchemas(
   outline: LessonPlanOutline,
@@ -452,16 +454,12 @@ function cardCollectionSchemas(
       };
     }
     if (entry.card_practice && first.length) {
-      practice[entry.card_practice.collection] = {
-        type: "array",
-        maxItems: 2,
-        // Its words are a learner task's (#205): the goal, never a control.
-        items: object({
-          course_visual: { enum: first },
-          ...entry.card_practice.properties,
-          ...goalActivitySchema(),
-        }, ["course_visual", ...Object.keys(entry.card_practice.properties), "goal", "hints"]),
-      };
+      // One practice, an object: its words are a learner task's (#205), the goal, never a control.
+      practice[entry.card_practice.collection] = object({
+        course_visual: { enum: first },
+        ...entry.card_practice.properties,
+        ...goalActivitySchema(),
+      }, ["course_visual", ...Object.keys(entry.card_practice.properties), "goal", "hints"]);
     }
   }
   return { moves, practice };

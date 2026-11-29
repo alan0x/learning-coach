@@ -155,7 +155,7 @@ test("place_value_trade is a trial, off by default; with it on, the card takes n
   for (const gone of ["五个数", "做完了几列从最右边一列数起", "动画到 1、2", "example_first_number", "card_activities", "运算和第一张一样"]) assert.equal(guidance.includes(gone), false, gone);
   assert.ok(!/滑块|slider|拖|按钮/u.test(guidance), "the guidance names no control");
   // Tracked, not capped (owner, 2026-11-24).
-  assert.equal(Buffer.byteLength(guidance), 2644);
+  assert.equal(Buffer.byteLength(guidance), 2735);
 });
 
 test("the schemas: with the trial off nothing of the card appears; with it on, the question, the card's moves and its practice", () => {
@@ -181,7 +181,7 @@ test("the schemas: with the trial off nothing of the card appears; with it on, t
   assert.equal(on.bootstrap.includes('"example_first_number"'), false);
   const moment = on.section2.properties.moments.items.properties;
   assert.deepEqual(moment.place_value_trade_moves.items.properties.course_visual, { enum: [1, 2] });
-  assert.deepEqual(on.section2.properties.place_value_trade_practice.items.properties.course_visual, { enum: [1] });
+  assert.deepEqual(on.section2.properties.place_value_trade_practice.properties.course_visual, { enum: [1] });
   assert.deepEqual(on.section2.properties.course_visual_creates.properties.visual_2.properties.content.properties.parameters.required, ["place_value_trade_question"]);
 });
 
@@ -327,8 +327,9 @@ test("the practice is another pair of the card's operation and columns, then the
     ["no trade", { ...ADD, practice: [1234, 4321] }, "en-US"],
     ["below zero", { operation: "subtract", numbers: [7352, 2618], practice: [3729, 8461] }, "en-US"],
     ["words", { ...ADD, practice: [4658, 1573], prompt: "After class: 4658 + 1573 = 6231. Show it on the card." }, "en-US"],
-    // The praise shows on the tap task, just before the answer row asks for 6231 (review of #215): checked too.
+    // The praise shows on the answer row that ends the practice, where 6231 is right (the paid run on d1e16fd).
     ["praise", { ...ADD, practice: [4658, 1573], praise: "Well done: 4658 + 1573 = 6231." }, "en-US"],
+    ["false praise", { ...ADD, practice: [4658, 1573], praise: "Well done: 4658 + 1573 = 6131." }, "en-US"],
     ["praise kept", { ...ADD, practice: [4658, 1573], praise: "Well done: every column is finished." }, "en-US"],
   ]));
   for (const id of Object.keys(result)) assert.ok(!result[id].error, `${id}: ${result[id].message}`);
@@ -336,7 +337,10 @@ test("the practice is another pair of the card's operation and columns, then the
   assert.deepEqual(start("add"), { a: 4658000, b: 1573000, finished: 0, thousands_status: 0, hundreds_status: 0, tens_status: 0, ones_status: 0 });
   assert.deepEqual(result.add.lesson.lesson.tasks.map((task) => [task.completion.kind, task.completion.answer ?? task.completion.fact]), [["card_fact", "complete"], ["numeric_answer", "6231"]]);
   assert.deepEqual(result.subtract.lesson.lesson.tasks.map((task) => task.completion.answer ?? task.completion.fact), ["complete", "4.62"]);
-  assert.deepEqual([result["praise kept"].lesson.lesson.tasks[0].success_message, result["praise kept"].adjustments], ["Well done: every column is finished.", []]);
+  const ends = (id) => result[id].lesson.lesson.tasks.map((each) => each.success_message ?? null);
+  assert.deepEqual([ends("praise kept"), result["praise kept"].adjustments], [[null, "Well done: every column is finished."], []]);
+  assert.deepEqual([ends("praise"), result.praise.adjustments], [[null, "Well done: 4658 + 1573 = 6231."], []]);
+  assert.deepEqual([ends("false praise"), result["false praise"].adjustments.map((each) => each.reason)], [[null, null], ["praise_false_arithmetic"]]);
   // The same numbers in the other order are another pair to OLL (its rule): a practice.
   assert.equal(result["either order"].lesson.lesson.tasks.length, 2);
   for (const [id, pattern] of [
@@ -345,12 +349,11 @@ test("the practice is another pair of the card's operation and columns, then the
     ["no trade", /no column that carries/u],
     ["below zero", /is below zero/u],
     ["words", /the task's words write 6231/u],
-    ["praise", /the task's words write 6231/u],
   ]) {
     assert.deepEqual(result[id].lesson.lesson.tasks ?? [], [], id);
     assert.equal(result[id].adjustments.length, 1, id);
     assert.equal(result[id].adjustments[0].kind, "activity_removed", id);
-    assert.equal(result[id].adjustments[0].reason, id === "words" || id === "praise" ? "practice_answer_in_words" : "practice_not_drawable", id);
+    assert.equal(result[id].adjustments[0].reason, id === "words" ? "practice_answer_in_words" : "practice_not_drawable", id);
     assert.match(result[id].adjustments[0].detail, pattern, id);
     assert.equal(result[id].lesson.steps[0].beats[0].actions[0].kind, "place_value_trade", `${id}: the card stays`);
   }
@@ -598,7 +601,7 @@ test("the numbers as the model sends them (mantissa and scale, lead 2026-11-28):
       const stated = draft.moments[0].visual_creates[0].content.parameters.place_value_trade_question;
       stated.first_number = decimal(stated.first_number);
       stated.second_number = decimal(stated.second_number);
-      for (const practice of draft.place_value_trade_practice) { practice.first_number = decimal(practice.first_number); practice.second_number = decimal(practice.second_number); }
+      for (const practice of [].concat(draft.place_value_trade_practice)) { practice.first_number = decimal(practice.first_number); practice.second_number = decimal(practice.second_number); }
     } })));
   `);
   assert.equal(result.error, undefined, result.error);

@@ -79,7 +79,13 @@ for (const { kind, judge, item, example, moves, shown } of KINDS) {
     const tasked = lessonOf(kind, example, moves);
     tasked.__kind = kind;
     tasked.lesson.tasks.push({ ...structuredClone(tasked.lesson.tasks[0]), as: "on-second", allowed_operations: [{ kind: "card_tap", node: secondCard(tasked).as }], completion: { ...tasked.lesson.tasks[0].completion, node: secondCard(tasked).as } });
-    assert.ok(secondFailures(judge(item, tasked)).includes("no task is anchored on it"));
+    assert.ok(secondFailures(judge(item, tasked)).includes("no task works it"));
+    // A typed question only anchored beside it (PT-11 in the paid run on d1e16fd: "Calculate 8,004 − 3,527" in the
+    // section that draws the second card) neither starts nor taps it: no failure.
+    const typed = lessonOf(kind, example, moves);
+    typed.__kind = kind;
+    typed.lesson.tasks.push({ as: "typed", prompt: "Calculate it.", availability: { kind: "after_lesson" }, anchor: secondCard(typed).as, allowed_operations: [{ kind: "answer_entry" }], completion: { kind: "numeric_answer", answer: "1" }, hints: ["Look at the card."] });
+    assert.deepEqual(secondFailures(judge(item, typed)).filter((each) => each === "no task works it"), []);
   });
 }
 

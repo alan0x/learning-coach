@@ -2601,13 +2601,14 @@ function lowerModelSectionDraft(
   };
   collectActivities(candidate.number_activities ?? [], "number_target", "$lessonPlanModelSection.number_activities");
   collectActivities(candidate.scene3d_activities ?? [], "scene3d_view", "$lessonPlanModelSection.scene3d_activities");
-  // The learner's practice on a card (`card_practice`): its card by course visual, its own fields, its words.
+  // The learner's practice on a card (`card_practice`): its card by course visual, its own fields, its words. One object
+  // per card (the schema offers no list; a reply written before as a list is read entry by entry).
   for (const { capability, practice } of CARD_COLLECTIONS) {
     if (!practice || candidate[practice.collection] === undefined) continue;
-    const values = candidate[practice.collection];
-    if (!Array.isArray(values)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `$lessonPlanModelSection.${practice.collection}`, "expected an array");
+    const written = candidate[practice.collection];
+    const values = Array.isArray(written) ? written : [written];
     values.forEach((value, index) => {
-      const itemPath = `$lessonPlanModelSection.${practice.collection}[${index}]`;
+      const itemPath = `$lessonPlanModelSection.${practice.collection}${Array.isArray(written) ? `[${index}]` : ""}`;
       if (!value || typeof value !== "object" || Array.isArray(value)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
       const { course_visual: position, ...rest } = value as Record<string, unknown>;
       const card = cardSlot(position, capability);

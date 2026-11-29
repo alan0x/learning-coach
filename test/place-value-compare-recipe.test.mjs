@@ -156,8 +156,9 @@ test("the schemas: with the trial off nothing of the card appears; with it on, t
   for (const name of ["place_value_compare", "next_place", "to_sign"]) assert.equal(off.text.includes(name), false, name);
   const on = withTrial(capture);
   for (const name of ['"place_value_compare_question"', '"place_value_compare_moves"', '"place_value_compare_practice"', '"next_place"', '"start_over"']) assert.ok(on.text.includes(name), name);
-  // Measured as inlinedSchemaBytes counts (minified, in place: key and value): the question 177, the moves 346, the practice 440.
-  assert.deepEqual(on.found, { place_value_compare_question: 177, place_value_compare_moves: 346, place_value_compare_practice: 440 });
+  // Measured as inlinedSchemaBytes counts (minified, in place: key and value): the question 177, the moves 346, the practice
+  // 415 (one object since the paid run on d1e16fd; 440 as a list).
+  assert.deepEqual(on.found, { place_value_compare_question: 177, place_value_compare_moves: 346, place_value_compare_practice: 415 });
 });
 
 test("every development case, stated, compiles as stated and passes the judge, in English and in Chinese", () => {
@@ -284,7 +285,7 @@ test("a practice field the plan cannot take (empty, missing, too long, not text)
     const out = {};
     for (const [name, change] of [["empty", (entry) => { entry.first = ""; }], ["missing", (entry) => { delete entry.second; }], ["long", (entry) => { entry.first = "1".repeat(41); }], ["number", (entry) => { entry.first = 6281; }]]) {
       const plan = sp.comparePlan({ numbers: ["4530", "4503"], practice: ["6281", "6218"] });
-      out[name] = await run(plan, { reply: (request, draft) => { for (const entry of draft.place_value_compare_practice ?? []) change(entry); return draft; } });
+      out[name] = await run(plan, { reply: (request, draft) => { for (const entry of [].concat(draft.place_value_compare_practice ?? [])) change(entry); return draft; } });
     }
     console.log(JSON.stringify(out));
   `);
@@ -329,14 +330,18 @@ test("review of #216: the sign is given away with 更/还, with \"are equal\", a
     console.log(JSON.stringify(out));
   `);
   assert.deepEqual(Object.values(words), [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1], JSON.stringify(words));
-  // The praise is read too (#215: a card's own practice checks its words and its praise).
+  // The praise is not read for the answer: it shows when the learner has chosen the true sign, the practice's last step,
+  // where saying it is right (the paid run on d1e16fd, 2026-11-28). It goes alone, recorded, when it writes the other sign.
   const praise = withTrial(compileScript([
-    ["gives", { numbers: ["4530", "4503"], practice: ["0.3", "0.29"], praise: "Right: 0.3 比 0.29 更大!" }, "zh-CN", null],
+    ["right", { numbers: ["4530", "4503"], practice: ["0.3", "0.29"], praise: "对！0.3 比 0.29 更大!" }, "zh-CN", null],
     ["plain", { numbers: ["4530", "4503"], practice: ["0.3", "0.29"], praise: "Well done, you went place by place." }, "en-US", null],
+    ["wrong", { numbers: ["4530", "4503"], practice: ["0.3", "0.29"], praise: "Yes: 0.3 < 0.29." }, "en-US", null],
   ]));
-  assert.deepEqual(praise.gives.lesson.lesson.tasks ?? [], []);
-  assert.deepEqual(praise.gives.adjustments.map((each) => each.reason), ["practice_answer_in_words"]);
-  assert.equal(praise.plain.lesson.lesson.tasks.length, 1);
+  const ended = (id) => [(praise[id].lesson.lesson.tasks ?? []).map((task) => task.success_message), praise[id].adjustments.map((each) => [each.kind, each.reason])];
+  assert.deepEqual(ended("right"), [["对！0.3 比 0.29 更大!"], []]);
+  assert.deepEqual(ended("plain"), [["Well done, you went place by place."], []]);
+  // The card's own line stays when the praise goes.
+  assert.deepEqual(ended("wrong"), [["✓ 0.3 > 0.29: the tenths decide; the places after them don't matter."], [["success_message_removed", "praise_states_false"]]]);
 });
 
 test("a question the card cannot show names its limit and the card, in the question's own words; none reaches OLL", () => {
@@ -562,6 +567,8 @@ test("pilot 2: no card's guidance gives the model a target value or a number to 
     // card here carries its own (they take no lesson numbers).
     const own = { place_value_times_ten: "times_ten_practice", place_value_trade: "place_value_trade_practice", make_ten: "make_ten_practice", place_value_compare: "place_value_compare_practice" }[name];
     assert.ok(guidance.includes(`练习：要留练习时写一道 ${own}`), `${name}: its own practice, the words invite`);
+    // Its praise ends the practice and may say the answer (the paid run on d1e16fd, 2026-11-28).
+    assert.match(guidance, /success_message 是孩子(?:写完最后一行|选好符号)[^。]*以后看到的话，可以说出/u, `${name}: the praise ends the practice`);
     assert.equal(/数值目标题|第五个数写|做完了几列写/u.test(guidance), false, `${name}: no number task on the card`);
   }
   assert.ok(all.place_value_compare.includes("“课后在卡片上比一比 0.3 和 0.30”"));
