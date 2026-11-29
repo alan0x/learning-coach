@@ -17,7 +17,8 @@ Owner decision, 2026-11-28: Jev, which already runs in Octos Learn's admission g
 - **`none` first.** When `none` scores above every component in the map, the lesson is offered no component (`none_first` in the trace). A tie with the top component offers the components.
 - **Otherwise the top `COMPONENT_PICK_MAX` (3).** Among the scored recipes Coach offers, it picks the three with the highest scores, however small: there is no floor, so rank decides. A tie goes to the recipe earlier in the catalog. A recipe the map does not score is never picked.
 - **Request order.** The requests list the picked recipes in catalog order, not score order, so the same set always gives the same request.
-- **No component.** The outline has no `course_visuals` at all, never a list with an empty choice, and the lesson teaches with formulas and notes. Lowering reads the absent list as empty.
+- **No component.** The outline has no `course_visuals` at all, never a list with an empty choice, and the lesson teaches with formulas and notes. Lowering reads the absent list as empty. The outline rules say that no picture is offered and ask for a formula or note to keep, in place of the rules on choosing pictures.
+- **Nothing to keep in section 1.** The first playable part and the close need a board item to point at, and OLL's close needs a focus. Both are the program's to give, never the model's to write. So an outline whose section 1 declares no picture, formula or note gets an empty note slot there, which the section writes, as `keepSectionItem` does after a withdrawal. In the first request the slot takes the kind of the last formula or note the first section wrote, so the section as written fills it. A close with nothing else to point at focuses it. A schema requirement could not do this: Gemini drops `minItems`, so an empty `reusable_items` list stays valid. The one residual is a first section that writes nothing on the board: it is asked once more with the note it must write, a fault the model can fix. This applies without scores too; such outlines failed on main (`LESSON_PLAN_CLOSE`, `LESSON_PLAN_PROGRESSIVE_FOCUS`).
 
 ## What is scoped
 
@@ -47,7 +48,7 @@ The `lesson-plan-generation` `started` event carries `component_scope`. It is wr
 - `ignored_not_offered`: the IDs Coach does not offer (never `none`)
 - `none_first`: whether `none` scored highest
 - `unavailable`: the reason, when the host sent `component_scores_unavailable` (then there are no `scores`)
-- `first_request_inlined_schema_bytes`: the size of the first request's schema (`inlinedSchemaBytes`, the budget's measure), from the function the first call uses (`lessonPlanFirstRequestSchema`)
+- `first_request_inlined_schema_bytes`: the size of the first request's schema (`inlinedSchemaBytes`, the budget's measure), from the function the first call uses (`lessonPlanFirstRequestSchema`), left out when the request is answered without a call
 
 ## Sizes
 

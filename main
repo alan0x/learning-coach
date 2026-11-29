@@ -15156,13 +15156,12 @@ async function main() {
         status: "started",
         mode: "lesson_plan",
         plugin_signal: subjectScope,
-        // Logged before any call, so a schema the provider refuses still leaves its size.
-        ...componentScope ? {
-          component_scope: {
-            ...componentScope,
-            first_request_inlined_schema_bytes: inlinedSchemaBytes(lessonPlanFirstRequestSchema(lessonInput))
-          }
-        } : {}
+        // Logged before any call, so a schema the provider refuses still leaves its size (none when the request is
+        // answered without a call).
+        ...componentScope ? (() => {
+          const schema = lessonPlanFirstRequestSchema(lessonInput);
+          return { component_scope: { ...componentScope, ...schema ? { first_request_inlined_schema_bytes: inlinedSchemaBytes(schema) } : {} } };
+        })() : {}
       });
       const generatedLessonPlan = await generateLessonPlanWithModel(
         (request) => modelRouter.call({

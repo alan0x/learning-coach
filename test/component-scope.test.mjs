@@ -1,14 +1,15 @@
 // The components a host-side selector picked for a lesson (owner, 2026-11-28): Jev scores each component, and every
 // request of the lesson offers only those picked. Without scores every request is as before (test/request-hashes).
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { modelResponseHelpers } from "./model-responses.mjs";
 import { makeSamplePlanModelCompatible, samplePlan } from "./sample-plans.mjs";
 
 const api = await import(new URL("../lesson-plan.js", import.meta.url));
 const H = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
-const names = new Set(api.LESSON_PLAN_CAPABILITY_NAMES);
 
 test("component scores: an object of IDs to numbers from 0 to 1, or a clear error", () => {
   assert.equal(api.parseComponentScores(undefined), undefined);
@@ -72,16 +73,25 @@ test("selection (the Jev probe's rule): none first offers none; else the top COM
   assert.deepEqual(pick({}), { scores: {}, picked: [], ignored_not_offered: [], none_first: false });
 });
 
-/** Every enum in a schema whose values are all recipe names. */
-function recipeEnums(schema) {
+/**
+ * What a request offers outside the picked recipes: a visual parameter no picked recipe declares, an outline feature
+ * none provides, a catalog entry or a section's picture of another recipe. Empty when the request holds the set alone.
+ */
+function outsidePicked(request, picked) {
+  const properties = new Set(["title", ...picked.flatMap((name) => Object.keys(api.RECIPE_SCHEMA_PROPERTIES[name] ?? {}))]);
+  const features = new Set(picked.flatMap((name) => api.LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features));
   const found = [];
-  const visit = (value) => {
-    if (Array.isArray(value)) { value.forEach(visit); return; }
+  const visit = (value, key) => {
+    if (Array.isArray(value)) { value.forEach((item) => visit(item)); return; }
     if (!value || typeof value !== "object") return;
-    if (Array.isArray(value.enum) && value.enum.length && value.enum.every((item) => names.has(item))) found.push(value.enum);
-    Object.values(value).forEach(visit);
+    if (key === "parameters" && value.properties) for (const name of Object.keys(value.properties)) if (!properties.has(name)) found.push(`parameter ${name}`);
+    if (key === "required_features") for (const feature of value.items?.enum ?? []) if (!features.has(feature)) found.push(`feature ${feature}`);
+    for (const [child, entry] of Object.entries(value)) visit(entry, child);
   };
-  visit(schema);
+  visit(request.response_schema);
+  const prompt = JSON.parse(request.prompt);
+  for (const [entryFeatures] of prompt.visual_recipes ?? []) if (!entryFeatures.every((feature) => features.has(feature))) found.push(`catalog ${entryFeatures}`);
+  for (const visual of prompt.visuals_for_section ?? []) if (!picked.includes(visual.capability)) found.push(`picture ${visual.capability}`);
   return found;
 }
 
@@ -122,12 +132,12 @@ test("a picked set changes every request: schema enums, recipe properties, catal
   const pickedFeatures = new Set(["function_plot", "number_line"].flatMap((name) => api.LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features));
   assert.ok(features.every((feature) => pickedFeatures.has(feature)), features.join(","));
   assert.ok(api.inlinedSchemaBytes(first.response_schema) < api.inlinedSchemaBytes(broad.requests[0].response_schema) - 4000);
-  // No request of the lesson names an unpicked recipe in a recipe enum.
-  for (const request of scoped.requests) {
-    for (const values of recipeEnums(request.response_schema)) {
-      assert.ok(values.every((value) => value === "function_plot" || value === "number_line"), `${request.label} ${request.section ?? ""}: ${values}`);
-    }
-  }
+  // No request of the lesson offers anything outside the picked set; the check finds it in the broad lesson's.
+  const picked = ["function_plot", "number_line"];
+  for (const request of scoped.requests) assert.deepEqual(outsidePicked(request, picked), [], `${request.label} ${request.section ?? ""}`);
+  assert.ok(broad.requests.flatMap((request) => outsidePicked(request, picked)).length > 0, "the check fires on a broad request");
+  // The visuals of later sections are the picked recipe's.
+  assert.ok(scoped.requests.some((request) => (JSON.parse(request.prompt).visuals_for_section ?? []).some((visual) => visual.capability === "number_line")));
   // What the host traces is what the first request sent.
   assert.deepEqual(api.lessonPlanFirstRequestSchema({ learner_request: plan.title, request_parts: [plan.title], input_modality: "text", offered_recipes: ["number_line", "function_plot"] }),
     first.response_schema);
@@ -192,7 +202,10 @@ test("none picked: no visual is offered anywhere, and the lesson is built from f
   const moment = first.response_schema.properties.first_section.properties.moments.items.properties;
   assert.equal(moment.visual_creates, undefined);
   assert.ok(moment.math_creates);
-  assert.deepEqual(recipeEnums(first.response_schema), []);
+  assert.deepEqual(outsidePicked(first, []), []);
+  // The outline rules say no picture is offered; the rules on choosing one are left out.
+  assert.equal(first.system_prompt.includes("course_visuals 选其中 features"), false);
+  assert.ok(first.system_prompt.includes("visual_recipes 为空"));
   assert.deepEqual(result.outline.course_visuals, []);
   // The outline asked again after the only picked recipe is taken out: no course_visuals either.
   for (const builder of ["buildLessonPlanOutlineJsonSchema", "buildLessonPlanAdmissionOutlineJsonSchema", "buildCameraLessonPlanAdmissionOutlineJsonSchema"]) {
@@ -200,6 +213,103 @@ test("none picked: no visual is offered anywhere, and the lesson is built from f
     const shape = schema.properties.course?.properties ?? schema.properties;
     assert.equal(shape.course_visuals, undefined, builder);
   }
+});
+
+// The review's outline (2026-11-28): no picture, no formula or note declared. Section 1 gets the program's note slot,
+// of the kind its own last formula or note is, and the close points at it: no rejection, no request more.
+const reviewerOutline = (sections = 1) => ({
+  title: "Why a negative times a negative is positive", goals: ["Explain the sign rule"],
+  request_coverage: [{ treatment: "teach", sections: [1] }],
+  sections: Array.from({ length: sections }, (_unused, index) => ({ purpose: `Explain the sign rule, part ${index + 1}` })),
+  close: { summary: "A negative times a negative is positive." },
+});
+const laterSection = (request) => JSON.stringify({ moments: [{ narration: `Section ${request.section}.`, delivery: "patient",
+  math_creates: [{ content: { latex: "2\\times(-3)=-6" } }] }],
+  ...(request.response_schema.properties.reusable_board_creates ? { reusable_board_creates: { item_1: { moment: 1, content: { title: "Rule", items: ["(-)(-) = (+)"] } } } } : {}) });
+
+async function boardOnly(firstSection, { sections = 1, bootstrapFails = false, input = {} } = {}) {
+  const requests = [];
+  const rejections = [];
+  const adjustments = [];
+  const result = await api.generateLessonPlanWithModel(async (request) => {
+    requests.push(`${request.part}${request.section ?? ""}`);
+    if (request.part === "practice") return JSON.stringify({ answer_activities: [] });
+    if (request.label === "lesson-plan-bootstrap") {
+      if (bootstrapFails) throw Object.assign(new Error("truncated"), { code: "LESSON_MODEL_RESPONSE_TRUNCATED", partialResponse: '{"outline":{"title":' });
+      // With pictures offered the schema requires course_visuals: the same outline, with none.
+      const offersVisuals = request.response_schema.properties.outline.properties.course_visuals !== undefined;
+      return JSON.stringify({ outline: { ...reviewerOutline(sections), ...(offersVisuals ? { course_visuals: [] } : {}) }, first_section: firstSection });
+    }
+    if (request.label === "lesson-plan-outline") return JSON.stringify(reviewerOutline(sections));
+    return laterSection(request);
+  }, { turn_id: "board-only", learner_request: "Why is a negative times a negative positive?", request_parts: ["Why is a negative times a negative positive?"], language: "en-US", ...input }, {
+    on_rejected_part: (event) => rejections.push(`${event.label}:${event.error.code}`),
+    on_program_adjustment: (event) => { if (event.kind === "reusable_item_added") adjustments.push([event.section, event.board_kind, event.reason]); },
+  });
+  return { result, requests, rejections, adjustments };
+}
+
+test("board only: the review's outline with no item declared is built with no rejection and no request more", async () => {
+  const formula = { moments: [{ narration: "Check it with the distributive law.", delivery: "patient", math_creates: [{ content: { latex: "(-1)\\times(-1)=1" } }] }] };
+  const note = { moments: [{ narration: "The rule.", delivery: "patient", note_creates: [{ content: { title: "Sign rule", items: ["(-)(-) = (+)"] } }] }] };
+  for (const unscored of [{ offered_recipes: [] }, {}]) {
+    for (const [first, kind] of [[formula, "math"], [note, "note"]]) {
+      const run = await boardOnly(first, { input: unscored });
+      assert.ok(run.result.lesson, "the lesson is generated");
+      assert.deepEqual([run.requests, run.rejections], [["bootstrap", "practice1"], []], JSON.stringify(unscored));
+      assert.deepEqual(run.adjustments, [[1, kind, "first_section_had_no_item"]]);
+      assert.deepEqual(run.result.outline.close.focus, [{ source: "reusable", section: 1, item: 1 }]);
+      assert.deepEqual(run.result.outline.sections[0].reusable_items, [{ kind: "board_item", board_kind: kind }]);
+    }
+  }
+  // Two sections: section 1 holds the slot (the first playable part needs it), section 2 is written as it is.
+  const two = await boardOnly(formula, { sections: 2, input: { offered_recipes: [] } });
+  assert.deepEqual([two.requests, two.rejections], [["bootstrap", "section2"], []]);
+  assert.equal(two.result.lesson.steps.length, 2);
+  // A first section that writes nothing on the board: the one residual, a fault the model can fix (the section is asked
+  // once more with the note it must write); never the close.
+  const narration = await boardOnly({ moments: [{ narration: "Just words.", delivery: "patient" }] }, { input: { offered_recipes: [] } });
+  assert.ok(narration.result.lesson);
+  assert.deepEqual(narration.requests, ["bootstrap", "section1", "practice1"]);
+  assert.deepEqual(narration.rejections, ["lesson-plan-section:LESSON_PLAN_REUSABLE"]);
+});
+
+test("board only, the fallback outline: section 1 is asked with the note slot it writes, no rejection more", async () => {
+  const run = await boardOnly(undefined, { bootstrapFails: true, input: { offered_recipes: [] } });
+  assert.ok(run.result.lesson);
+  assert.deepEqual(run.requests, ["bootstrap", "outline", "section1", "practice1"]);
+  assert.deepEqual(run.rejections.map((rejection) => rejection.split(":")[0]), ["lesson-plan-bootstrap"]);
+  assert.deepEqual(run.adjustments, [[1, "note", "first_section_had_no_item"]]);
+});
+
+test("with the times-ten trial on, its card-practice rule and card fields go with it: picked, present; not picked, absent", () => {
+  const script = `
+    const api = await import(${JSON.stringify(new URL("../lesson-plan.js", import.meta.url).href)});
+    const out = {};
+    for (const [name, offered] of Object.entries({ with: ["place_value_times_ten", "place_value_chart"], without: ["place_value_chart"], broad: undefined })) {
+      try {
+        await api.generateLessonPlanWithModel(async (request) => {
+          out[name] = { rule: request.system_prompt.includes("times_ten_practice"), schema: JSON.stringify(request.response_schema).includes("times_ten_practice"),
+            moves: JSON.stringify(request.response_schema).includes("times_ten_moves") };
+          throw new Error("stop");
+        }, { turn_id: "t", learner_request: "What is 10 times 0.3?", request_parts: ["What is 10 times 0.3?"], ...(offered ? { offered_recipes: offered } : {}) });
+      } catch { /* stopped after the first request */ }
+    }
+    console.log(JSON.stringify(out));
+  `;
+  const out = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+    env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: "place_value_times_ten" }, cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8",
+  }));
+  assert.deepEqual(out, {
+    with: { rule: true, schema: true, moves: true },
+    without: { rule: false, schema: false, moves: false },
+    broad: { rule: true, schema: true, moves: true },
+  });
+});
+
+test("a request answered without a call has no first-request schema to trace", () => {
+  assert.equal(api.lessonPlanFirstRequestSchema({ learner_request: "Rotate a 4D hypercube in four-dimensional rotation", offered_recipes: [] }), undefined);
+  assert.ok(api.lessonPlanFirstRequestSchema({ learner_request: "What is 3 + 5?", offered_recipes: [] }));
 });
 
 test("the only picked recipe taken out: the outline is asked again with no visual, and the lesson is built without one", async () => {

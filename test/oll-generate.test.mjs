@@ -2622,9 +2622,16 @@ test("component scores scope the lesson's requests and are traced; without them 
     for await (const chunk of request) body += chunk;
     bodies.push(body);
     const schema = JSON.parse(body).generationConfig.responseJsonSchema;
-    const content = schema.properties?.course
-      ? { disposition: "generate_lesson", learner_response: "", course: schema.properties.course.properties?.outline ? { outline, first_section: section } : outline }
-      : schema.properties?.course_visuals ? outline : section;
+    // A request offering no picture gets the review's outline (2026-11-28): no item declared anywhere, a formula written.
+    const boardOnly = schema.properties?.course?.properties?.outline && !schema.properties.course.properties.outline.properties.course_visuals;
+    const content = boardOnly
+      ? { disposition: "generate_lesson", learner_response: "", course: {
+        outline: { title: "为什么负负得正", goals: ["解释符号规则"], request_coverage: [{ treatment: "teach", sections: [1] }],
+          sections: [{ purpose: "解释符号规则" }], close: { summary: "负数乘负数得到正数。" } },
+        first_section: { moments: [{ narration: "我们用分配律检查这个符号规则。", delivery: "patient", math_creates: [{ content: { latex: "(-1)\\\\times(-1)=1" } }] }] } } }
+      : schema.properties?.course
+        ? { disposition: "generate_lesson", learner_response: "", course: schema.properties.course.properties?.outline ? { outline, first_section: section } : outline }
+        : schema.properties?.course_visuals ? outline : schema.properties?.answer_activities ? { answer_activities: [] } : section;
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(content) }] } }] }));
   });
@@ -2662,6 +2669,10 @@ test("component scores scope the lesson's requests and are traced; without them 
   assert.equal(noneSchema.first_section.properties.moments.items.properties.visual_creates, undefined);
   assert.deepEqual(JSON.parse(unavailable.requests[0].contents[0].parts.find((part) => part.text).text).visual_recipes, []);
   assert.equal(unavailable.trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "completed").sections, 1);
+  // The review's outline, which declares nothing to keep: built with no rejection, the note slot in section 1.
+  assert.deepEqual(unavailable.trace.filter((event) => event.stage === "lesson-plan-local-rejection"), []);
+  assert.deepEqual(unavailable.trace.filter((event) => event.stage === "lesson-plan-program-adjustment" && event.kind === "reusable_item_added")
+    .map((event) => [event.section, event.board_kind, event.reason]), [[1, "math", "first_section_had_no_item"]]);
   const scope = started(scored).component_scope;
   assert.deepEqual(scope.scores, scores);
   assert.deepEqual(scope.picked, [{ component: "place_value_chart", score: 0.71 }, { component: "number_line", score: 0.12 }]);
