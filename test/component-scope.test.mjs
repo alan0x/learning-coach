@@ -34,7 +34,7 @@ test("no scores, with the reason: one of four, never beside component_scores; th
   invalid(["jev_failed"], undefined);
   invalid("jev_failed", { number_line: 0.9 });
   invalid("jev_failed", {});
-  assert.deepEqual(api.noComponents("jev_timeout"), { unavailable: "jev_timeout", picked: [], ignored_not_offered: [], none_first: false });
+  assert.deepEqual(api.noComponents("jev_timeout"), { unavailable: "jev_timeout", picked: [], ignored_not_offered: [], none_first: false, none_certain: false });
 });
 
 test("selection (the Jev probe's rule): none first offers none; else the top COMPONENT_PICK_MAX offered by score above 0", () => {
@@ -58,9 +58,10 @@ test("selection (the Jev probe's rule): none first offers none; else the top COM
   // At most the max, from the whole map.
   const many = Object.fromEntries(offered.map((name, index) => [name, (index + 1) / 100]));
   assert.deepEqual(pick(many).picked.map((each) => each.component), offered.slice(-3).reverse());
-  // `none` first offers none, and is never "ignored": it is Jev's answer, not a component.
+  // `none` first and at least COMPONENT_NONE_CERTAIN offers none, and is never "ignored": it is Jev's answer, not a
+  // component.
   const none = pick({ none: 0.8, number_line: 0.15, history_timeline: 0.05 });
-  assert.deepEqual([none.picked, none.none_first, none.ignored_not_offered], [[], true, ["history_timeline"]]);
+  assert.deepEqual([none.picked, none.none_first, none.none_certain, none.ignored_not_offered], [[], true, true, ["history_timeline"]]);
   // `none` below a component (or tied with it) offers the components; `none` alone offers none.
   assert.deepEqual(pick({ none: 0.4, number_line: 0.6 }).picked.map((each) => each.component), ["number_line"]);
   assert.deepEqual(pick({ none: 0.5, number_line: 0.5 }).picked.map((each) => each.component), ["number_line"]);
@@ -74,7 +75,24 @@ test("selection (the Jev probe's rule): none first offers none; else the top COM
   assert.deepEqual(scope.picked, [{ component: "base_ten_trade", score: 0.1 }]);
   assert.deepEqual(scope.ignored_not_offered, ["history_timeline", "make_ten", "cube_with_section"]);
   assert.deepEqual(scope.scores, { history_timeline: 0.5, make_ten: 0.3, cube_with_section: 0.1, base_ten_trade: 0.1 });
-  assert.deepEqual(pick({}), { scores: {}, picked: [], ignored_not_offered: [], none_first: false });
+  assert.deepEqual(pick({}), { scores: {}, picked: [], ignored_not_offered: [], none_first: false, none_certain: false });
+});
+
+test("none means board only when Jev is fairly sure (owner, 2026-11-29): none first and at least COMPONENT_NONE_CERTAIN", () => {
+  assert.equal(api.COMPONENT_NONE_CERTAIN, 0.8);
+  const pick = (scores) => api.pickComponents(scores, api.OFFERED_RECIPES);
+  const of = (scope) => [scope.picked.map((each) => each.component), scope.none_first, scope.none_certain];
+  // The photo probe's IM-03 (a system of two linear equations): none won narrowly; the card that would help is offered.
+  assert.deepEqual(of(pick({ none: 0.54, function_plot: 0.41 })), [["function_plot"], true, false]);
+  // At the bar, none; just below it, the components.
+  assert.deepEqual(of(pick({ none: 0.8, function_plot: 0.2 })), [[], true, true]);
+  assert.deepEqual(of(pick({ none: 0.79, function_plot: 0.21 })), [["function_plot"], true, false]);
+  // None first below the bar, every other score 0: nothing is above 0, so none is offered.
+  assert.deepEqual(of(pick({ none: 0.5, function_plot: 0, number_line: 0 })), [[], true, false]);
+  // None not first, at the bar or above it: the components (a tie offers them too).
+  assert.deepEqual(of(pick({ none: 0.8, function_plot: 0.8 })), [["function_plot"], false, false]);
+  // No scores (component_scores_unavailable): still board only.
+  assert.deepEqual(of(api.noComponents("jev_failed")), [[], false, false]);
 });
 
 /**
