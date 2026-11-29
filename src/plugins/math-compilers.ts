@@ -12,7 +12,7 @@ import {
   buildMakeTen, makeTenChainText, makeTenFreshCount, makeTenProblemOf, makeTenRow, MAKE_TEN_MAX_MOVED, MAKE_TEN_PLACES,
   buildPlaceValueTimesTen, placeValueTimesTenAnswerParts, placeValueTimesTenDoneText, placeValueTimesTenRowFields,
   PLACE_VALUE_TIMES_TEN_MAX_ROWS, PLACE_VALUE_TIMES_TEN_MAX_PLACE,
-  buildPlaceValueCompare, placeValueCompareDemoEnd, placeValueCompareDoneText, placeValueCompareOwnDecimals, PLACE_VALUE_COMPARE_MAX_COLUMNS,
+  buildPlaceValueCompare, placeValueCompareDoneText, PLACE_VALUE_COMPARE_MAX_COLUMNS, PLACE_VALUE_COMPARE_MAX_DECIMALS, PLACE_VALUE_COMPARE_MAX_VALUE,
   type BuiltRecipe, type RearrangementConstruction, type Solid, type SolidMeasureKind,
 } from "octos-lesson-language/plugin-math";
 import { compileText, lessonText, lessonTextLanguage } from "../lesson-text.js";
@@ -24,7 +24,7 @@ import {
 } from "./place-value-trade-moves.js";
 import { MAKE_TEN_NUMBER, makeTenStartFault, makeTenStartValues, makeTenSum, makeTenWordsGiveAnswer } from "./make-ten-moves.js";
 import { placeValueTimesTenWordsGiveAnswer, timesTenDecimal, timesTenPath, timesTenPracticeOf, timesTenProblemOf, timesTenStepOf, type TimesTenTarget } from "./place-value-times-ten-moves.js";
-import { COMPARE_NUMBER, compareStartProblem, compareWordsGiveAnswer } from "./place-value-compare-moves.js";
+import { compareEnd, comparePracticeOf, compareProblemOf, compareStepOf, compareWordsGiveAnswer, type CompareProblem, type CompareTarget } from "./place-value-compare-moves.js";
 import { SECOND_CARDS, cardName, exampleOf, exampleStart, isSecondCard, type SecondCardKind } from "./second-card.js";
 import { plotCurveNumbers, plotSampleNumbers } from "./plot-bindings.js";
 import { planPlotView, type PlotView } from "../plot-view-planner.js";
@@ -2378,13 +2378,15 @@ const COMPARE_TEXT = {
 
 /**
  * The place-value compare card (OLL decision 0029, need 35P-06): two numbers compared by place, from the largest place
- * down. The model writes five lesson numbers, the question's pair as written (0.70 keeps its zero: the outline number
- * carries `written_decimals`), a practice pair and "compared" (0; the program supplies it when the outline leaves it
- * out); the demonstration animates compared (the card judges one column for each value, then chooses the sign; a value
- * past the end is the end). The program binds the card's own variables (the numbers in thousandths, their written
- * decimals when any of the four numbers has a written zero, compared, the learner's marked 0 to 7 and signed 0 or 1),
- * plays each value of compared, and turns the model's practice into the learner's task on the practice pair (fresh;
- * the true sign ends it). Every fault OLL would refuse at the card is refused here first and names the card.
+ * down. The model states the question in the create's parameters (`place_value_compare_question`: the two numbers as
+ * written, as text, 0.70 keeping its zero; owner, 2026-11-28: the component defines its data, the program never infers
+ * the question from where a number stands). The card takes no lesson numbers: it binds its own variables (the numbers
+ * in thousandths and their written decimals, compared, the learner's marked 0 to 7 and signed 0 or 1), each over the
+ * card's whole range, so a practice written in any section starts the card without changing a published variable. Its
+ * demonstration is a target on the card (`card_move`: the next place, on to the sign, or from the start again), played
+ * one place at a time and then the sign; its practice, when the model writes one, another pair as written. A question
+ * the card cannot show takes the card out of the section (`LESSON_PLAN_CARD_LIMIT`), never a request to write it again;
+ * so does a second compare card (a lesson has one: the outline already drops a later one, lead 2026-11-28).
  */
 function compilePlaceValueCompare(
   base: string,
@@ -2394,91 +2396,66 @@ function compilePlaceValueCompare(
   plan: LessonPlan,
   path: string,
 ): CompiledVisual {
-  allowParameterKeys(parameters(content), [], path);
-  const numbers = content.numbers ?? [];
-  const definitions = numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`));
-  const values = definitions.map((definition) => definition.initial);
-  const written = definitions.map((definition) => definition.written_decimals);
-  // The card's numbers are its own: they change only by its rules, so another visual cannot also show them.
-  const sharesNumbers = (action: LessonPlan["sections"][number]["moments"][number]["actions"][number]) => action.action === "create"
-    && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability !== "place_value_compare"
-    && ((action.content as LessonPlanVisualContent).numbers ?? []).some((number) => numbers.includes(number));
-  const sharingAt = plan.sections.findIndex((section) => section.moments.some((moment) => moment.actions.some(sharesNumbers)));
-  if (sharingAt >= 0) {
-    const sharing = plan.sections[sharingAt]!.moments.flatMap((moment) => moment.actions).find(sharesNumbers)!;
-    const cardAt = Number(/\$lessonPlan\.sections\[(\d+)\]/u.exec(path)?.[1] ?? -1);
-    const sharingCapability = (sharing.content as LessonPlanVisualContent).capability;
-    failSharedTapCardNumbers(`${path}.numbers`, sharedNumberFact("place_value_compare", "compare card", numbers, (sharing.content as LessonPlanVisualContent).numbers ?? [], sharingCapability), "place_value_compare", sharingCapability, sharingAt, cardAt);
-  }
-  const found = compareStartProblem(values, written);
-  if ("fault" in found) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, found.fault, "place_value_compare");
-  const { pair, practice, numbers: [A, B, PA, PB] } = found as Exclude<typeof found, { fault: string }>;
-  // One card per lesson: a later card on other numbers is refused at its own path.
+  allowParameterKeys(parameters(content), ["place_value_compare_question"], path);
+  // One card per lesson: the outline keeps one; a later create of the kind is a question this lesson cannot show again.
   const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions)
     .find((action) => action.action === "create" && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability === "place_value_compare");
-  if (first && JSON.stringify((first.content as LessonPlanVisualContent).numbers ?? []) !== JSON.stringify(numbers)) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, `a lesson has one compare card: this lesson's is on lesson numbers ${((first.content as LessonPlanVisualContent).numbers ?? []).join(", ")}`, "place_value_compare");
+  if (first && first.action === "create" && first.content !== content) {
+    fail(LESSON_PLAN_CARD_LIMIT, `${path}.place_value_compare_question`, "the compare card cannot show this question: a lesson has one compare card, drawn earlier", "place_value_compare");
   }
+  const found = compareProblemOf(parameters(content).place_value_compare_question);
+  if ("fault" in found) {
+    fail(LESSON_PLAN_CARD_LIMIT, `${path}.place_value_compare_question`, `the compare card cannot show this question: ${found.fault}`, "place_value_compare");
+  }
+  const card = found as CompareProblem;
+  const { pair, numbers: [A, B] } = card;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const text = COMPARE_TEXT[language];
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const name = (field: string) => `${stem}_${field}`;
-  // The written decimals are bound when any of the four numbers is written with more than it needs (0.70), so the
-  // practice sets its own (a practice never inherits the lesson's written zero).
-  const own = (n: { value: number; dec: number }) => placeValueCompareOwnDecimals(n.value) === n.dec;
-  const decimals = ![A!, B!, PA!, PB!].every(own);
+  // The written decimals are always bound: a practice sets its own (a practice never inherits the lesson's written zero).
   const built = buildPlaceValueCompare({
     as: base, role, place: placement,
     ...(language === "zh-CN" ? { language } : {}),
-    a: { expression: name("a"), initial: A!.value },
-    b: { expression: name("b"), initial: B!.value },
-    ...(decimals ? { a_decimals: { expression: name("a_decimals"), initial: A!.dec }, b_decimals: { expression: name("b_decimals"), initial: B!.dec } } : {}),
+    a: { expression: name("a"), initial: A.value },
+    b: { expression: name("b"), initial: B.value },
+    a_decimals: { expression: name("a_decimals"), initial: A.dec },
+    b_decimals: { expression: name("b_decimals"), initial: B.dec },
     compared: { expression: name("compared"), initial: 0 },
     marked: { expression: name("marked"), initial: 0 },
     signed: { expression: name("signed"), initial: 0 },
   });
-  const end = placeValueCompareDemoEnd(pair);
-  // The pair, compared and the learner's two, and the written decimals when bound: at most 7 of a lesson's 16 (OLL).
-  // Each range covers the lesson's pair and the practice's (a range is never one value).
-  const span = (...items: number[]) => ({ min: Math.min(...items), max: Math.max(...items) + (Math.min(...items) === Math.max(...items) ? 1 : 0) });
+  const end = compareEnd(pair);
+  // Seven of a lesson's 16 (OLL), each over the card's whole range: a practice anywhere in the lesson starts the card on
+  // its own pair without changing a published variable.
   const variables: NonNullable<CompiledVisual["variables"]> = [
-    { as: name("a"), initial: A!.value, ...span(A!.value, PA!.value), label: text.a },
-    { as: name("b"), initial: B!.value, ...span(B!.value, PB!.value), label: text.b },
-    ...(decimals ? [
-      { as: name("a_decimals"), initial: A!.dec, min: 0, max: 3, label: text.a_decimals },
-      { as: name("b_decimals"), initial: B!.dec, min: 0, max: 3, label: text.b_decimals },
-    ] : []),
-    { as: name("compared"), initial: 0, min: 0, max: Math.max(end, placeValueCompareDemoEnd(practice)), label: text.compared },
+    { as: name("a"), initial: A.value, min: 0, max: PLACE_VALUE_COMPARE_MAX_VALUE, label: text.a },
+    { as: name("b"), initial: B.value, min: 0, max: PLACE_VALUE_COMPARE_MAX_VALUE, label: text.b },
+    { as: name("a_decimals"), initial: A.dec, min: 0, max: PLACE_VALUE_COMPARE_MAX_DECIMALS, label: text.a_decimals },
+    { as: name("b_decimals"), initial: B.dec, min: 0, max: PLACE_VALUE_COMPARE_MAX_DECIMALS, label: text.b_decimals },
+    { as: name("compared"), initial: 0, min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS + 1, label: text.compared },
     { as: name("marked"), initial: 0, min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS, label: text.marked },
     { as: name("signed"), initial: 0, min: 0, max: 1, label: text.signed },
   ];
   return {
     actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)), variables,
-    mover: {
-      unbound: true,
-      numbers: [...numbers],
-      // A step moves compared forward: the card judges each column, then chooses the sign. A value past the end is
-      // the end (the demonstration runs to the sign). Nothing else moves.
-      play(steps) {
-        const actions: AuthoringAction[] = [];
-        for (const step of steps) {
-          if (step.position !== COMPARE_NUMBER.compared) continue;
-          const from = Math.min(end, step.from[step.position]!), to = Math.min(end, step.to[step.position]!);
-          if (to !== from) actions.push({ do: "animate", variable: name("compared"), value: to } as AuthoringAction);
-        }
-        return actions;
-      },
-      // The model's practice is "the learner compares the practice pair": the card starts again, fresh, on that pair;
-      // the true sign ends the task (no "done"). The value the model wrote is not read. Words that write the practice's
-      // answer (its numbers with the true sign between them) give it away: that task is dropped and recorded, never
-      // the lesson.
-      task(_position, _value, _end, words = []) {
+    card: {
+      steps: end,
+      stepOf: (at, target) => compareStepOf(pair, at, target as CompareTarget),
+      // Compared to the step reached: OLL's player sets it one step at a time (each place judged, then the sign).
+      play: (_from, to) => [{ do: "animate", variable: name("compared"), value: to } as AuthoringAction],
+      replay: [name("compared"), name("marked"), name("signed")],
+      // The model's practice is "the learner compares this pair": the card starts again, fresh, on it; the true sign
+      // ends the task (no "done"). Words that write the practice's answer (its numbers with the true sign between them)
+      // give it away: that task is dropped and recorded, never the lesson.
+      practice(fields: Record<string, unknown>, words: readonly string[]) {
+        const practice = comparePracticeOf(card, fields.first, fields.second);
+        if ("fault" in practice) return { drop: `the practice cannot start the card: ${practice.fault}`, reason: "practice_not_drawable" };
         if (words.some((each) => compareWordsGiveAnswer(each, practice))) {
           return { drop: "the task's words write the sign the learner is to find on the card", reason: "practice_answer_in_words" };
         }
         const start: Record<string, number> = {
-          [name("a")]: PA!.value, [name("b")]: PB!.value,
-          ...(decimals ? { [name("a_decimals")]: PA!.dec, [name("b_decimals")]: PB!.dec } : {}),
+          [name("a")]: practice.a, [name("b")]: practice.b, [name("a_decimals")]: practice.aDec, [name("b_decimals")]: practice.bDec,
           [name("compared")]: 0, [name("marked")]: 0, [name("signed")]: 0,
         };
         return {

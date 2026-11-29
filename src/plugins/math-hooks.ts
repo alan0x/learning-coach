@@ -13,7 +13,6 @@ import { placeValueChartOutlineFault, placeValueMoves, placeValueState } from ".
 import { TRADE_NUMBER, placeValueTradeColumnsOf, placeValueTradeMoves, placeValueTradeStartFault, placeValueTradeState, placeValueTradeThousandths } from "./place-value-trade-moves.js";
 import { MAKE_TEN_NUMBER, makeTenMoves, makeTenState } from "./make-ten-moves.js";
 import { SECOND_CARDS, exampleOf, exampleStart, isSecondCard, isSecondCardKind } from "./second-card.js";
-import { COMPARE_MOST, COMPARE_NUMBER, compareMoves, compareOutlineFault, compareState } from "./place-value-compare-moves.js";
 import { plotCurveNumbers, plotSampleNumbers, validatePlotSampleNumbers, normalizePlotDraftBindings } from "./plot-bindings.js";
 
 /**
@@ -250,26 +249,9 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     planned_variables: () => 5,
   },
   place_value_compare: {
-    // The card's numbers have no control: the learner works it by its own taps (OLL 0029; the model never names a
-    // control). Each number's range is its own value, and compared runs from 0 to the most any pair reaches (seven
-    // columns, then the sign); the compiler checks every number and each step itself.
-    fit_numbers(content, plan) {
-      const numbers = content.numbers ?? [];
-      const definitions = numbers.map((number) => plan.numbers?.[number - 1]);
-      if (!definitions.length || definitions.some((definition) => !definition)) return new Map();
-      definitions.forEach((definition, position) => {
-        definition!.min = position === COMPARE_NUMBER.compared ? 0 : Math.min(0, definition!.initial);
-        definition!.max = position === COMPARE_NUMBER.compared ? COMPARE_MOST : Math.max(0, definition!.initial);
-        delete definition!.student_control;
-        delete definition!.unit;
-      });
-      return new Map();
-    },
-    // Compared moves forward from 0 to the sign; nothing else moves (an animation of another number is left out and
-    // recorded; a value past the end is the end).
-    number_moves: { state: compareState, moves: compareMoves },
-    // Numbers the card cannot start on go with the outline, before any section is written for them.
-    outline_fault: compareOutlineFault,
+    // The card takes no lesson numbers (owner, 2026-11-28): its question is its parameters, its demonstration a target
+    // on the card. The pair, their written decimals, compared and the learner's two: seven, in every lesson.
+    planned_variables: () => 7,
   },
   number_line: { fit_numbers: fitNumberLineNumbers },
   number_line_compare: { fit_numbers: fitComparedNumbers },

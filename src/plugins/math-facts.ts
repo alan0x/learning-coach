@@ -15,8 +15,8 @@ import { MAKE_TEN_NUMBER, makeTenNext, makeTenStartFault, makeTenStartValues } f
 import { placeValueTimesTenDemoState, placeValueTimesTenFacts, placeValueTimesTenStepSentences } from "octos-lesson-language/plugin-math";
 import { timesTenDecimal, timesTenPath, timesTenProblemOf } from "./place-value-times-ten-moves.js";
 import type { LessonPlanVisualContent } from "../lesson-plan.js";
-import { placeValueCompareColumn, placeValueCompareDemoEnd, placeValueCompareDemoState, placeValueCompareStepSentences } from "octos-lesson-language/plugin-math";
-import { COMPARE_NUMBER, compareNumeral, compareStartProblem } from "./place-value-compare-moves.js";
+import { placeValueCompareColumn, placeValueCompareDemoState, placeValueCompareStepSentences } from "octos-lesson-language/plugin-math";
+import { compareEnd, compareNumeral, compareProblemOf } from "./place-value-compare-moves.js";
 
 // A card's practice is told as `after_class_practice`: the learner's, after class (guidance: a lesson may name it, never
 // works it, writes it out or says its answer; pilot 1, 2026-11-27). The facts state the practice problem only.
@@ -192,42 +192,39 @@ export const MATH_SECTION_FACTS: Record<string, SectionFactsHook> = {
       ...(card?.practice ? { after_class_practice: card.practice } : {}),
     } };
   },
-  // The compare card in its own terms (OLL 0029), once it is drawn: the pair as written (0.70 keeps its zero), its
-  // columns, the deciding place and the true sign (the lesson's own pair: the demonstration shows it), where the
-  // demonstration stands (compared now, and each column as judged so far), what the next value does in the card's own
-  // sentences, where the demonstration goes (compared to the sign: owner, 2026-11-27; information only, no check
-  // enforces it), and the after-class practice pair as written (never its answer: the learner finds it on the card).
-  place_value_compare: ({ established, numbers, state, language }) => {
-    if (!numbers || !established?.numbers?.length) return {};
-    const lessonNumbers = established.numbers;
-    const definitions = lessonNumbers.map((number) => numbers[number - 1]);
-    const found = compareStartProblem(definitions.map((definition) => Number(definition?.initial ?? 0)), definitions.map((definition) => definition?.written_decimals));
+  // The compare card in its own terms (OLL 0029), once it is drawn: the question as stated (0.70 keeps its zero), its
+  // columns, the deciding place and the true sign (the lesson's own pair: the demonstration shows it), the chart as the
+  // demonstration has left it (the step the card shows as the earlier sections compiled: what played), what the next
+  // `next_place` does and what `to_sign` plays from here in the card's own sentences, where the demonstration goes (to
+  // the sign: owner, 2026-11-27; information only, no check enforces it), and the after-class practice as written when
+  // one was built (never its answer: the learner finds it on the card).
+  place_value_compare: ({ established, card, language }) => {
+    if (!established) return {};
+    const found = compareProblemOf((established.parameters as Record<string, unknown> | undefined)?.place_value_compare_question);
     if ("fault" in found) return {};
-    const { pair, numbers: [a, b, pa, pb] } = found;
+    const { question, pair, numbers: [a, b] } = found;
     const cardLanguage = /^en(?:-|$)/iu.test(language ?? "") ? "en-US" : "zh-CN";
-    const end = placeValueCompareDemoEnd(pair);
-    // Compared starts at 0; a value past the end is the end; it is read as the card reads its own field.
-    const now = Number(state.get(lessonNumbers[COMPARE_NUMBER.compared]!) ?? 0);
-    const k = Number.isFinite(now) ? Math.min(end, Math.max(0, Math.floor(now + 1e-9))) : 0;
-    const shown = placeValueCompareDemoState(pair, k);
+    const end = compareEnd(pair);
+    const at = Math.min(end, Math.max(0, Math.round(card?.step ?? 0)));
+    const shown = placeValueCompareDemoState(pair, at);
     const name = (place: number) => placeValueColumnName(place, cardLanguage);
-    const says = placeValueCompareStepSentences(pair, 0, end, cardLanguage);
+    const says = placeValueCompareStepSentences(pair, at, end, cardLanguage);
     return { facts: {
-      numbers: lessonNumbers,
-      pair: [compareNumeral(a!), compareNumeral(b!)],
+      question: { first: question.first, second: question.second },
+      pair: [compareNumeral(a), compareNumeral(b)],
       columns: pair.columns.map(name),
       deciding_place: pair.equal ? null : name(pair.place),
       relation: pair.relation,
-      compared_now: k,
       chart_now: pair.columns.map((place, index) => {
         const column = placeValueCompareColumn(shown, index);
         return { column: name(place), first: column.a, second: column.b, ...(column.status === "open" ? {} : { marked: column.status === "same" ? "=" : column.status === "decides" ? "≠" : "doesn't matter" }) };
       }),
-      ...(k < end
-        ? { next: Array.from({ length: end - k }, (_, i) => ({ value: k + i + 1, does: says[k + i]! })) }
+      // The card moves only by a target on it (place_value_compare_moves), never by a lesson number: it has none.
+      ...(at < end
+        ? { next_place_does: says[0]!, to_sign_plays: says }
         : { sign_chosen: pair.relation }),
-      demonstration_to: { compared: end },
-      after_class_practice: [compareNumeral(pa!), compareNumeral(pb!)],
+      demonstration_to: "to_sign",
+      ...(card?.practice ? { after_class_practice: card.practice } : {}),
     } };
   },
   function_plot: ({ established }) => (established && fixedLineSamples(established) ? { lead: { sample_slope: "constant" } } : {}),

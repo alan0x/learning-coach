@@ -191,7 +191,7 @@ test("place_value_times_ten is a trial, off by default; with it on, the card tak
   const offered = withTrial(`
     const api = await import(${here("../lesson-plan.js")});
     const entry = api.LESSON_PLAN_CAPABILITY_REGISTRY.place_value_times_ten;
-    console.log(JSON.stringify({ names: api.LESSON_PLAN_CAPABILITY_NAMES, entry, hooks: Object.keys(api.RECIPE_HOOKS.place_value_times_ten), schema: api.RECIPE_SCHEMA_PROPERTIES.place_value_times_ten, order: api.SCHEMA_PROPERTY_ORDER.slice(-1) }));
+    console.log(JSON.stringify({ names: api.LESSON_PLAN_CAPABILITY_NAMES, entry, hooks: Object.keys(api.RECIPE_HOOKS.place_value_times_ten), schema: api.RECIPE_SCHEMA_PROPERTIES.place_value_times_ten, order: api.SCHEMA_PROPERTY_ORDER.filter((name) => name === "times_ten_question") }));
   `);
   const { entry } = offered;
   assert.ok(offered.names.includes("place_value_times_ten"));

@@ -11174,11 +11174,15 @@ var PLACE_VALUE_COMPARE_SIGN_PLACES = ["greater", "equal", "less"];
 var PLACE_VALUE_COMPARE_TAP_PLACES = Object.freeze([...PLACE_VALUE_TAP_PLACES, ...PLACE_VALUE_COMPARE_SIGN_PLACES]);
 var placeValueCompareSignAt = (index) => Number.isInteger(index) && index >= PLACE_VALUE_TAP_PLACES.length ? PLACE_VALUE_COMPARE_SIGNS[index - PLACE_VALUE_TAP_PLACES.length] : void 0;
 var PLACE_VALUE_COMPARE_TAPS = ["same", "different", "sign", "column"];
-function placeValueCompareFromDecimal(mantissa, scale2) {
-  if (!Number.isSafeInteger(mantissa) || mantissa < 0 || !Number.isInteger(scale2) || scale2 < 0 || scale2 > PLACE_VALUE_COMPARE_MAX_DECIMALS)
+function placeValueCompareParse(text5) {
+  const written = String(text5).trim().replace(/,/g, "");
+  const match = /^(\d{1,7})(?:\.(\d+))?$/.exec(written);
+  if (!match)
     return void 0;
-  const value2 = mantissa * 10 ** (PLACE_VALUE_COMPARE_MAX_DECIMALS - scale2);
-  return value2 <= PLACE_VALUE_COMPARE_MAX_VALUE ? { value: value2, dec: scale2 } : void 0;
+  const dec = (match[2] ?? "").length;
+  if (dec > PLACE_VALUE_COMPARE_MAX_DECIMALS)
+    return { value: void 0, dec };
+  return { value: Number(match[1]) * 1e3 + Number((match[2] ?? "").padEnd(3, "0") || "0"), dec };
 }
 var placeValueCompareOwnDecimals = (value2) => placeValueTradeDecimals(value2);
 var placeValueCompareNumeral = (value2, dec, language = "en-US") => placeValueTradeNumeralFixed(value2, dec, language);
@@ -18803,88 +18807,61 @@ function exampleStart(capability2, example, first, firstParameters) {
 var cardName = (capability2) => ({ make_ten: "make-ten card", place_value_trade: "place-value trade card" })[capability2];
 
 // src/plugins/place-value-compare-moves.ts
-var COMPARE_NUMBER = { first: 0, second: 1, practiceFirst: 2, practiceSecond: 3, compared: 4 };
-var COMPARE_MOST = PLACE_VALUE_COMPARE_MAX_COLUMNS + 1;
-function compareNumberOf(value2, written) {
-  if (!Number.isFinite(value2) || value2 < 0) return void 0;
-  const thousandths = Math.round(value2 * 1e3);
-  if (Math.abs(thousandths - value2 * 1e3) > 1e-6) return void 0;
-  const own = placeValueCompareOwnDecimals(thousandths);
-  const dec = written !== void 0 && Number.isInteger(written) && written >= own && written <= 3 ? written : own;
-  return placeValueCompareFromDecimal(thousandths, 3) ? { value: thousandths, dec } : void 0;
-}
-var compareNumeral = (n) => `${Math.floor(n.value / 1e3)}${n.dec ? `.${String(n.value % 1e3).padStart(3, "0").slice(0, n.dec)}` : ""}`;
-function compareStartProblem(values, written = []) {
-  if (values.length !== 5) {
-    return { fault: "the card takes five lesson numbers, in order: the two numbers to compare (as the question writes them: 0.70 keeps its zero), the practice pair (another pair, for the learner) and compared (the program's: the card opens at 0)" };
-  }
-  const numbers = values.slice(0, 4).map((value2, i) => compareNumberOf(value2, written[i]));
-  if (numbers.some((n) => n === void 0)) return { fault: "the two numbers and the practice pair are numbers from 0 to 9,999,999 with at most three decimal places (thousandths)" };
-  const [a, b, pa, pb] = numbers;
-  const fault = placeValueCompareFault(a, b);
-  if (fault) {
-    return { fault: fault === "same_numeral" ? `the two numbers are the same numeral, ${compareNumeral(a)}: there is nothing to compare (0.7 and 0.70 are a pair: 0.70 is mantissa 70, scale 2)` : `the question's pair: ${placeValueCompareFaultText(fault, a, b)}` };
-  }
-  const pair = placeValueComparePairOf(a, b);
-  const practiceFault = placeValueComparePracticeFault(pair, pa, pb);
-  if (practiceFault) {
-    return { fault: practiceFault === "same_pair" ? "the practice pair is the learner's own: another pair than the question's (the same two numbers in the other order are the same pair), so the learner does not copy the demonstration" : `the practice pair: ${placeValueCompareFaultText(practiceFault, pa, pb)}` };
-  }
-  if ([[pa, pb], [pb, pa]].some(([x, y]) => x.value === a.value && y.value === b.value)) {
-    return { fault: "the practice pair is the learner's own: other numbers than the question's, not the same values written another way" };
-  }
-  return { pair, practice: placeValueComparePairOf(pa, pb), numbers: [a, b, pa, pb] };
-}
-var compareOutlineFault = (values, definitions = []) => {
-  const found = compareStartProblem(values.length === 4 ? [...values, 0] : values, definitions.map((definition) => definition?.written_decimals));
-  return "fault" in found ? found.fault : void 0;
-};
-function compareEndOf(values) {
-  const a = compareNumberOf(values[0] ?? Number.NaN), b = compareNumberOf(values[1] ?? Number.NaN);
-  if (!a || !b) return { first: COMPARE_MOST, last: COMPARE_MOST };
-  if (a.value !== b.value) {
-    const end = placeValueCompareDemoEnd(placeValueComparePairOf(a, b));
-    return { first: end, last: end };
-  }
-  const wider = (dec) => placeValueCompareDemoEnd(placeValueComparePairOf(a, { value: b.value, dec }));
-  return { first: wider(Math.min(3, Math.max(a.dec, b.dec) + 1)), last: wider(3) };
-}
-function compareState(start) {
-  return [...start.slice(0, 4), 0];
-}
-function compareMove(state, position, to) {
-  if (position !== COMPARE_NUMBER.compared) return "the card has five lesson numbers; the demonstration moves only compared";
-  const from = state[COMPARE_NUMBER.compared];
-  if (!Number.isInteger(to) || to < 0) return `compared counts the columns judged from the left, then the sign: a whole number from 0, not ${to}; from ${from}, the next value is ${from + 1}`;
-  const end = compareEndOf(state);
-  const value2 = Math.min(to, end.last);
-  if (Math.min(value2, end.first) < Math.min(from, end.first)) return `compared goes forward, never back: from ${from} it can be ${Math.min(from, end.first)} to ${end.last}`;
-  const moved = [...state];
-  moved[COMPARE_NUMBER.compared] = value2;
-  return moved;
-}
-function compareMoves(state, moves) {
-  const steps = [];
-  const ignored = [];
-  let current = [...state];
-  for (const [index, move] of moves.entries()) {
-    if (move.position >= 0 && move.position < COMPARE_NUMBER.compared && move.to !== current[move.position]) {
-      ignored.push({ index, position: move.position, reason: "the two numbers and the practice pair stay as written: the demonstration moves only compared (the card's fifth lesson number)" });
-      continue;
-    }
-    if (move.position < COMPARE_NUMBER.compared) {
-      steps.push({ position: move.position, from: current, to: [...current] });
-      continue;
-    }
-    const result = compareMove(current, move.position, move.to);
-    if (typeof result === "string") return { refused: { position: move.position, reason: result } };
-    steps.push({ position: move.position, from: current, to: result });
-    current = result;
-  }
-  return { steps, ...ignored.length ? { ignored } : {} };
-}
+var COMPARE_TARGETS = ["next_place", "to_sign", "start_over"];
+var COMPARE_NUMERAL_LENGTH = 16;
 var FULL_WIDTH6 = /[０-９．，＜＞＝]/gu;
 var halfWidth5 = (text5) => text5.replace(FULL_WIDTH6, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+function compareNumeralOf(text5) {
+  if (typeof text5 !== "string" || !text5.trim()) return { fault: 'a number is written as text, as the question writes it ("0.70", "7284")' };
+  const read = placeValueCompareParse(halfWidth5(text5).replace(/。/gu, ".").trim());
+  if (!read) return { fault: `"${text5}" is not a number the card writes: digits, at most seven before the point (0 to 9,999,999.999)` };
+  if (read.value === void 0) return { fault: `"${text5}" has ${read.dec} decimals: the card writes at most three (thousandths)` };
+  return { value: read.value, dec: read.dec };
+}
+function compareQuestionOf(value2) {
+  const question = value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : void 0;
+  if (!question) return { fault: "the compare card states its question in place_value_compare_question (first, second), and this create states none" };
+  if (typeof question.first !== "string" || typeof question.second !== "string") {
+    return { fault: "place_value_compare_question.first and second are the two numbers as written, as text" };
+  }
+  return { first: question.first, second: question.second };
+}
+function pairOf(first, second) {
+  const a = compareNumeralOf(first);
+  if ("fault" in a) return a;
+  const b = compareNumeralOf(second);
+  if ("fault" in b) return b;
+  const fault = placeValueCompareFault(a, b);
+  if (fault) return { fault: placeValueCompareFaultText(fault, a, b) };
+  return { numbers: [a, b], pair: placeValueComparePairOf(a, b) };
+}
+function compareProblemOf(value2) {
+  const question = compareQuestionOf(value2);
+  if ("fault" in question) return { fault: question.fault, unstated: true };
+  const found = pairOf(question.first, question.second);
+  return "fault" in found ? found : { question, ...found };
+}
+function comparePracticeOf(card, first, second) {
+  const found = pairOf(first, second);
+  if ("fault" in found) return found;
+  const [pa, pb] = found.numbers;
+  const [a, b] = card.numbers;
+  if (placeValueComparePracticeFault(card.pair, pa, pb) === "same_pair") {
+    return { fault: "the practice is the card's own question (the same two numbers, in either order): the learner's is another pair" };
+  }
+  if ([[pa, pb], [pb, pa]].some(([x, y]) => x.value === a.value && y.value === b.value)) {
+    return { fault: "the practice is the card's own question written another way: the learner's is another pair" };
+  }
+  return found.pair;
+}
+var compareEnd = (pair) => placeValueCompareDemoEnd(pair);
+function compareStepOf(pair, at2, target) {
+  const end = compareEnd(pair);
+  if (target === "start_over") return 0;
+  if (target === "to_sign") return end;
+  return Math.min(end, at2 + 1);
+}
+var compareNumeral = (n) => `${Math.floor(n.value / 1e3)}${n.dec ? `.${String(n.value % 1e3).padStart(3, "0").slice(0, n.dec)}` : ""}`;
 function compareWordsGiveAnswer(words, practice) {
   const text5 = halfWidth5(String(words)).replace(/(\d),(?=\d{3})/gu, "$1");
   const x = compareNumeral({ value: practice.a, dec: practice.aDec }), y = compareNumeral({ value: practice.b, dec: practice.bDec });
@@ -19236,41 +19213,46 @@ var MATH_RECIPES = {
   },
   // OLL decision 0029 (a trial): comparing two numbers by place, from the largest place down: two rows of one chart,
   // lined up by place; the learner judges each place from the left ("Same" or "Different", the card's own buttons),
-  // then chooses >, = or <. The model writes the question's pair as written (0.70 keeps its zero) and a practice pair;
-  // the program supplies "compared" (0: no column judged), which the demonstration animates while the card judges one
-  // column at a time and then chooses the sign (owner, 2026-11-27: the demonstration reaches the sign; no check
-  // enforces it). The program makes the learner's task on the practice pair.
+  // then chooses >, = or <. The model states the question's pair as written (0.70 keeps its zero); the demonstration
+  // moves the card's own "compared" by a target on it (the card judges one place at a time and then chooses the sign;
+  // owner, 2026-11-27: the guidance asks for the sign, no check enforces it); the practice, when there is one, is
+  // another pair the model writes on the card, and the program makes the learner's task on it.
   place_value_compare: {
     parts: ["whole"],
-    number_inputs: ["first", "second", "practice_first", "practice_second", "compared"],
-    number_roles: ["problem", "problem", "practice", "practice", "demonstration"],
-    // A move of the pair or the practice pair is refused with what the number is to the card (as #197's cards): the
-    // card would sit still while the narration moved it.
-    wrong_number_moves: "refused",
+    // The card takes no lesson numbers (owner, 2026-11-28: the component defines its data; the program never infers the
+    // question from where a number stands). The model states the question in its parameters
+    // (`place_value_compare_question`), moves the card's own "compared" by a target on the card
+    // (`place_value_compare_moves`) and, when it wants one, writes the after-class practice on the card
+    // (`place_value_compare_practice`). No target carries a value, so a demonstration cannot stop on a value the model
+    // wrote (review 3).
+    number_inputs: [],
+    number_input_policies: [],
+    numbers_in_parameters: true,
+    // A lesson has one compare card: a later one planned in the outline goes there, recorded (lead, 2026-11-28).
+    one_card_per_lesson: true,
+    // Its demonstration: a target on the card's own compared, by course visual (a moment's `place_value_compare_moves`);
+    // `start_over` starts it again (the replay). Its practice: another pair as written (a section's
+    // `place_value_compare_practice`), on the lesson's card. Each is offered only with the recipe.
+    card_moves: { collection: "place_value_compare_moves", target: "compared", targets: COMPARE_TARGETS, restart: "start_over" },
+    card_practice: { collection: "place_value_compare_practice", properties: {
+      first: { type: "string", maxLength: COMPARE_NUMERAL_LENGTH },
+      second: { type: "string", maxLength: COMPARE_NUMERAL_LENGTH }
+    } },
     card_name: "compare card",
-    number_names: ["first number", "second number", "practice first number", "practice second number", "places compared"],
-    number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }],
-    // Compared starts at 0 whatever the outline holds (the card opens with no column judged), so the program
-    // supplies it: an outline that declares only the four numbers before it gets it, from 0 to the most any pair can
-    // reach (seven columns, then the sign).
-    program_number_inputs: [{ initial: 0, min: 0, max: COMPARE_MOST, label: "\u4ECE\u5DE6\u8FB9\u8D77\u6BD4\u4E86\u51E0\u4F4D" }],
-    // The card starts on no fewer: an outline that declares fewer loses it at once (a section cannot add one).
-    min_lesson_numbers: 5,
-    parameter_names: [],
-    model_parameter_names: [],
-    required_model_schema_parameters: [],
-    semantic_parameters: [],
+    parameter_names: ["place_value_compare_question"],
+    model_parameter_names: ["place_value_compare_question"],
+    required_model_schema_parameters: ["place_value_compare_question"],
+    semantic_parameters: ["place_value_compare_question"],
     output_kinds: ["place_value_compare"],
-    // Up to seven lesson variables (the pair, their written decimals, compared, the learner's two): when a lesson
-    // holds too many, the card is the picture that goes.
+    // Seven lesson variables (the pair, their written decimals, compared, the learner's two), in every lesson: a practice
+    // may come in a later section, so the card binds them all over its whole range. When a lesson holds too many, the
+    // card is the picture that goes.
     binds_many_variables: true,
     // No control: the learner works the card by its own taps; the model never names one, and the card's own fixed
     // text says how it is used.
     student_controls: [],
     required_features: ["compare_by_place"],
-    // 0.7 and 0.70 are a pair (OLL 0029): the outline's numbers keep the decimals the model wrote them with.
-    keeps_written_decimals: true,
-    model_guidance: "\u6309\u6570\u4F4D\u6BD4\u5927\u5C0F\uFF08\u6570\u4F4D\u8868\u4E0A\u4E24\u4E2A\u6570\u5404\u5360\u4E00\u884C\uFF0C\u6309\u6570\u4F4D\u5BF9\u9F50\uFF0C\u4ECE\u6700\u9AD8\u4F4D\u4E00\u4F4D\u4E00\u4F4D\u6BD4\uFF0C\u7B2C\u4E00\u4E2A\u4E0D\u4E00\u6837\u7684\u6570\u4F4D\u51B3\u5B9A\uFF0C\u540E\u9762\u7684\u6570\u4F4D\u4E0D\u5F71\u54CD\uFF09\uFF1A\u591A\u4F4D\u6570\u6BD4\u8F83\uFF08\u5230\u767E\u4E07\u4F4D\uFF09\u548C\u5C0F\u6570\u6BD4\u8F83\uFF08\u5230\u5343\u5206\u4F4D\uFF09\uFF0C\u95EE\u54EA\u4E2A\u5927\u3001\u4E3A\u4EC0\u4E48\u3001\u600E\u4E48\u6BD4\u3001\u76F8\u7B49\u5417\uFF080.7\u548C0.70\uFF09\u3002\u4E0D\u7528\u4E8E\u6570\u8F74\u4E0A\u7684\u4F4D\u7F6E\u3001\u51D1\u6574\u3001\u52A0\u51CF\u3001\u5C55\u5F00\u5F0F\u3001\u5206\u6570\u6BD4\u8F83\u3001\u4E8C\u5E74\u7EA7\u7528\u65B9\u5757\u6BD4\u3002outline \u7684 numbers \u4F9D\u6B21\u662F\u4E94\u4E2A\u89D2\u8272\uFF0C\u6BCF\u4E2A\u6570\u7684 label \u7528\u8BFE\u7684\u8BED\u8A00\u5199\u5B83\u7684\u89D2\u8272\uFF08\u5982 first number\u3001\u7B2C\u4E00\u4E2A\u6570\uFF09\uFF1Afirst\u3001second \u9898\u76EE\u7684\u4E24\u4E2A\u6570\uFF0C\u7167\u9898\u76EE\u5199\uFF0C\u5C0F\u6570\u672B\u5C3E\u5199\u51FA\u6765\u76840\u8981\u4FDD\u7559\uFF080.70 \u5199 mantissa 70\u3001scale 2\uFF1B0.7 \u5199 7\u30011\uFF0C\u4E0D\u8981\u88650\uFF09\uFF1Bpractice_first\u3001practice_second \u7EC3\u4E60\u7684\u4E24\u4E2A\u6570\uFF08\u53E6\u4E00\u5BF9\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u6362\u987A\u5E8F\u4E5F\u4E0D\u7B97\uFF0C\u4E5F\u4E0D\u662F\u540C\u6837\u7684\u503C\u6362\u4E2A\u5199\u6CD5\uFF09\uFF1Bcompared \u51990\uFF1A\u8868\u4E00\u5F00\u59CB\u4E00\u4F4D\u4E5F\u6CA1\u6BD4\u3002\u6F14\u793A\u65F6\u628A compared \u52A8\u753B\u5230 1\u30012\u2026\u2026\uFF1A\u6BCF\u5230\u4E00\u4E2A\u503C\uFF0C\u7A0B\u5E8F\u4ECE\u5DE6\u8FB9\u8D77\u5224\u65AD\u4E00\u4F4D\uFF08\u4E00\u6837\u7684\u6807=\uFF0C\u7B2C\u4E00\u4E2A\u4E0D\u4E00\u6837\u7684\u6807\u2260\uFF0C\u540E\u9762\u7684\u4F4D\u4E0D\u5F71\u54CD\uFF09\uFF0C\u6700\u540E\u518D\u9009\u597D\u7B26\u53F7\uFF1B\u6F14\u793A\u4E00\u76F4\u6BD4\u5230\u9009\u597D\u7B26\u53F7\uFF1A\u52A8\u753B\u7684\u6700\u540E\u4E00\u4E2A\u503C\u51998\uFF0C\u7A0B\u5E8F\u6BD4\u5B8C\u8BE5\u6BD4\u7684\u4F4D\u5C31\u9009\u597D\u7B26\u53F7\uFF08\u4E0D\u7528\u81EA\u5DF1\u6570\u6709\u51E0\u4F4D\uFF09\uFF1Bcompared \u548C\u5B83\u7684\u503C\u53EA\u7ED9\u7A0B\u5E8F\u7528\uFF0C\u8BDD\u91CC\u4E0D\u8BF4\u3002\u522B\u7684\u6570\u4E0D\u52A8\u753B\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 card_activities\uFF0Cgoal \u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u6BD4\u4E00\u6BD4 0.8 \u548C 0.80\u201D\uFF09\uFF0C\u5B69\u5B50\u81EA\u5DF1\u4ECE\u5DE6\u8FB9\u8D77\u4E00\u4F4D\u4E00\u4F4D\u6BD4\uFF0C\u518D\u9009\u7B26\u53F7\uFF1Bgoal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u7B54\u6848\uFF08\u4E0D\u5199\u54EA\u4E2A\u5927\uFF0C\u4E0D\u5199 >\u3001<\u3001=\uFF09\u3002\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u5341\u4F4D\u3001\u5341\u5206\u4F4D\u3001tens\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
+    model_guidance: '\u6309\u6570\u4F4D\u6BD4\u5927\u5C0F\uFF08\u6570\u4F4D\u8868\u4E0A\u4E24\u4E2A\u6570\u5404\u5360\u4E00\u884C\uFF0C\u6309\u6570\u4F4D\u5BF9\u9F50\uFF0C\u4ECE\u6700\u9AD8\u4F4D\u4E00\u4F4D\u4E00\u4F4D\u6BD4\uFF0C\u7B2C\u4E00\u4E2A\u4E0D\u4E00\u6837\u7684\u6570\u4F4D\u51B3\u5B9A\uFF0C\u540E\u9762\u7684\u6570\u4F4D\u4E0D\u5F71\u54CD\uFF09\uFF1A\u591A\u4F4D\u6570\u6BD4\u8F83\uFF08\u5230\u767E\u4E07\u4F4D\uFF09\u548C\u5C0F\u6570\u6BD4\u8F83\uFF08\u5230\u5343\u5206\u4F4D\uFF09\uFF0C\u95EE\u54EA\u4E2A\u5927\u3001\u4E3A\u4EC0\u4E48\u3001\u600E\u4E48\u6BD4\u3001\u76F8\u7B49\u5417\uFF080.7\u548C0.70\uFF09\u3002\u4E0D\u7528\u4E8E\u6570\u8F74\u4E0A\u7684\u4F4D\u7F6E\u3001\u51D1\u6574\u3001\u52A0\u51CF\u3001\u5C55\u5F00\u5F0F\u3001\u5206\u6570\u6BD4\u8F83\u3001\u4E8C\u5E74\u7EA7\u7528\u65B9\u5757\u6BD4\u3002\u8FD9\u5F20\u5361\u7247\u4E0D\u7528 outline \u7684 numbers\uFF1A\u5927\u7EB2\u4E0D\u4E3A\u5B83\u5199\u6570\uFF0C\u5B83\u4E5F\u6CA1\u6709\u53EF\u4EE5\u52A8\u753B\u7684\u6570\u3002\u4E00\u8BFE\u53EA\u7528\u4E00\u5F20\u8FD9\u79CD\u5361\u7247\u3002\u5361\u7247\u7684 parameters \u91CC\u5199 place_value_compare_question\uFF0C\u4E24\u9879\u90FD\u5199\uFF1Afirst\u3001second \u662F\u9898\u76EE\u7684\u4E24\u4E2A\u6570\uFF0C\u6309\u9898\u76EE\u7684\u987A\u5E8F\uFF0C\u7167\u9898\u76EE\u7684\u5199\u6CD5\u5199\u6210\u6587\u5B57\uFF08"3519"\u3001"0.62"\uFF09\uFF0C\u5C0F\u6570\u672B\u5C3E\u5199\u51FA\u6765\u76840\u8981\u4FDD\u7559\uFF0C\u6CA1\u5199\u7684\u4E0D\u8865\uFF080.50 \u5199 "0.50"\uFF0C0.5 \u5199 "0.5"\uFF09\u3002\u5361\u7247\u753B\u5F97\u51FA\u7684\u9898\uFF1A\u6BCF\u4E2A\u6570\u5728 0 \u5230 9999999.999 \u4E4B\u95F4\u3001\u6700\u591A\u4E09\u4F4D\u5C0F\u6570\uFF1B\u4E24\u4E2A\u6570\u4ECE\u6700\u9AD8\u4F4D\u5230\u5199\u51FA\u7684\u6700\u4F4E\u4F4D\u6700\u591A\u4E03\u4F4D\uFF081000000\u548C999999\uFF1B3456.789\u548C3456.798\uFF09\uFF1B\u4E24\u4E2A\u6570\u7684\u5199\u6CD5\u4E0D\u5B8C\u5168\u4E00\u6837\uFF080.5\u548C0.50\u53EF\u4EE5\uFF09\u3002\u6F14\u793A\u53EA\u52A8\u5361\u7247\u81EA\u5DF1\u7684\u201C\u4ECE\u5DE6\u8FB9\u8D77\u6BD4\u4E86\u51E0\u4F4D\u201D\uFF1A\u5728 moment \u7684 place_value_compare_moves \u5199\u8FD9\u5F20\u5361\u7247\uFF08course_visual\uFF09\u548C\u76EE\u6807 compared\u2014\u2014next_place \u518D\u6BD4\u4E00\u4F4D\uFF08\u51B3\u5B9A\u5927\u5C0F\u7684\u90A3\u4E00\u4F4D\u6BD4\u5B8C\u540E\uFF0C\u8FD8\u8981\u518D\u8D70\u4E00\u6B65\u624D\u9009\u597D\u7B26\u53F7\uFF09\uFF0Cto_sign \u4E00\u4F4D\u4E00\u4F4D\u6BD4\u5230\u51B3\u5B9A\u5927\u5C0F\u7684\u90A3\u4E00\u4F4D\u3001\u518D\u9009\u597D\u7B26\u53F7\uFF0Cstart_over \u4ECE\u5934\u518D\u6F14\u793A\u4E00\u904D\uFF1B\u7A0B\u5E8F\u4E00\u4F4D\u4E00\u4F4D\u5730\u6F14\uFF0C\u8BB2\u5230\u54EA\u4E00\u6B65\u5C31\u5728\u90A3\u4E2A moment \u5199\u3002\u6F14\u793A\u6700\u540E\u8981\u9009\u597D\u7B26\u53F7\uFF1A\u4E00\u4F4D\u4E00\u4F4D\u8BB2\u5C31\u6BCF\u4E2A moment \u5199 next_place\uFF0C\u8BB2\u5230\u7ED3\u8BBA\u65F6\u5199 to_sign\uFF08\u4E0D\u7528\u81EA\u5DF1\u6570\u6709\u51E0\u4F4D\uFF09\uFF1B\u76EE\u6807\u53EA\u7ED9\u7A0B\u5E8F\u7528\uFF0C\u8BDD\u91CC\u4E0D\u8BF4\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 place_value_compare_practice\uFF08\u8FD9\u5F20\u5361\u7247\u7684\u7EC3\u4E60\u53EA\u5199\u5728\u8FD9\u91CC\uFF09\uFF0C\u5199\u8FD9\u5F20\u5361\u7247\uFF08course_visual\uFF09\u3001\u7EC3\u4E60\u7684 first \u548C second\uFF08\u53E6\u4E00\u5BF9\uFF0C\u7167\u5199\u6CD5\u5199\u6210\u6587\u5B57\uFF1B\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u6362\u987A\u5E8F\u4E5F\u4E0D\u7B97\uFF0C\u4E5F\u4E0D\u662F\u540C\u6837\u7684\u503C\u6362\u4E2A\u5199\u6CD5\uFF09\uFF1Bgoal \u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u6BD4\u4E00\u6BD4 0.3 \u548C 0.30\u201D\uFF09\uFF0C\u5B69\u5B50\u81EA\u5DF1\u4ECE\u5DE6\u8FB9\u8D77\u4E00\u4F4D\u4E00\u4F4D\u6BD4\uFF0C\u518D\u9009\u7B26\u53F7\uFF1Bgoal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u7B54\u6848\uFF08\u4E0D\u5199\u54EA\u4E2A\u5927\uFF0C\u4E0D\u5199 >\u3001<\u3001=\uFF09\u3002\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u5341\u4F4D\u3001\u5341\u5206\u4F4D\u3001tens\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247'
   },
   rectangle_unit_square_array: {
     parts: ["whole", "unit_square", "row", "column", "interior", "boundary", "primary_control", "secondary_control"],
@@ -19464,6 +19446,11 @@ var MATH_SCHEMA_PROPERTIES = {
     unit: { enum: [...TIMES_TEN_PLACES] },
     asked_unit: { enum: [...TIMES_TEN_PLACES] }
   }, required: ["kind", "amount", "unit", "asked_unit"] } },
+  // The compare card's question, stated once (owner, 2026-11-28): the two numbers as written, as text (0.70 keeps its zero).
+  place_value_compare: { place_value_compare_question: { type: "object", properties: {
+    first: { type: "string", maxLength: COMPARE_NUMERAL_LENGTH },
+    second: { type: "string", maxLength: COMPARE_NUMERAL_LENGTH }
+  }, required: ["first", "second"] } },
   solid_3d: {
     // The compiler checks the fields (each solid's shape and sizes), so the schema carries no strictness keywords.
     solids: { type: "array", minItems: 1, maxItems: 2, items: { type: "object", properties: {
@@ -19947,7 +19934,9 @@ var SCHEMA_PROPERTY_ORDER = [
   "example_first_addend",
   "example_second_addend",
   // The times-ten card's question (owner, 2026-11-28); last, so requests without it keep their order.
-  "times_ten_question"
+  "times_ten_question",
+  // The compare card's question (owner, 2026-11-28); last, so requests without it keep their order.
+  "place_value_compare_question"
 ];
 function promptSlot(slot, core = "", plugins = INSTALLED_PLUGINS) {
   const text5 = core + plugins.map((plugin) => plugin.prompt_rules[slot] ?? "").join("");
@@ -21665,26 +21654,9 @@ var MATH_HOOKS = {
     planned_variables: () => 5
   },
   place_value_compare: {
-    // The card's numbers have no control: the learner works it by its own taps (OLL 0029; the model never names a
-    // control). Each number's range is its own value, and compared runs from 0 to the most any pair reaches (seven
-    // columns, then the sign); the compiler checks every number and each step itself.
-    fit_numbers(content, plan) {
-      const numbers = content.numbers ?? [];
-      const definitions = numbers.map((number) => plan.numbers?.[number - 1]);
-      if (!definitions.length || definitions.some((definition) => !definition)) return /* @__PURE__ */ new Map();
-      definitions.forEach((definition, position) => {
-        definition.min = position === COMPARE_NUMBER.compared ? 0 : Math.min(0, definition.initial);
-        definition.max = position === COMPARE_NUMBER.compared ? COMPARE_MOST : Math.max(0, definition.initial);
-        delete definition.student_control;
-        delete definition.unit;
-      });
-      return /* @__PURE__ */ new Map();
-    },
-    // Compared moves forward from 0 to the sign; nothing else moves (an animation of another number is left out and
-    // recorded; a value past the end is the end).
-    number_moves: { state: compareState, moves: compareMoves },
-    // Numbers the card cannot start on go with the outline, before any section is written for them.
-    outline_fault: compareOutlineFault
+    // The card takes no lesson numbers (owner, 2026-11-28): its question is its parameters, its demonstration a target
+    // on the card. The pair, their written decimals, compared and the learner's two: seven, in every lesson.
+    planned_variables: () => 7
   },
   number_line: { fit_numbers: fitNumberLineNumbers },
   number_line_compare: { fit_numbers: fitComparedNumbers },
@@ -25836,32 +25808,21 @@ var COMPARE_TEXT = {
   "zh-CN": { a: "\u7B2C\u4E00\u4E2A\u6570", b: "\u7B2C\u4E8C\u4E2A\u6570", a_decimals: "\u7B2C\u4E00\u4E2A\u6570\u5199\u51FA\u7684\u5C0F\u6570\u4F4D\u6570", b_decimals: "\u7B2C\u4E8C\u4E2A\u6570\u5199\u51FA\u7684\u5C0F\u6570\u4F4D\u6570", compared: "\u4ECE\u5DE6\u8FB9\u8D77\u6BD4\u4E86\u51E0\u4F4D", marked: "\u5224\u65AD\u4E86\u51E0\u4F4D", signed: "\u9009\u597D\u4E86\u7B26\u53F7" }
 };
 function compilePlaceValueCompare(base, content, role, placement, plan, path) {
-  allowParameterKeys(parameters(content), [], path);
-  const numbers = content.numbers ?? [];
-  const definitions = numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`));
-  const values = definitions.map((definition) => definition.initial);
-  const written = definitions.map((definition) => definition.written_decimals);
-  const sharesNumbers = (action) => action.action === "create" && action.kind === "visual" && action.content.capability !== "place_value_compare" && (action.content.numbers ?? []).some((number) => numbers.includes(number));
-  const sharingAt = plan.sections.findIndex((section) => section.moments.some((moment) => moment.actions.some(sharesNumbers)));
-  if (sharingAt >= 0) {
-    const sharing = plan.sections[sharingAt].moments.flatMap((moment) => moment.actions).find(sharesNumbers);
-    const cardAt = Number(/\$lessonPlan\.sections\[(\d+)\]/u.exec(path)?.[1] ?? -1);
-    const sharingCapability = sharing.content.capability;
-    failSharedTapCardNumbers(`${path}.numbers`, sharedNumberFact("place_value_compare", "compare card", numbers, sharing.content.numbers ?? [], sharingCapability), "place_value_compare", sharingCapability, sharingAt, cardAt);
-  }
-  const found = compareStartProblem(values, written);
-  if ("fault" in found) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, found.fault, "place_value_compare");
-  const { pair, practice, numbers: [A, B, PA, PB] } = found;
+  allowParameterKeys(parameters(content), ["place_value_compare_question"], path);
   const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.content.capability === "place_value_compare");
-  if (first && JSON.stringify(first.content.numbers ?? []) !== JSON.stringify(numbers)) {
-    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, `a lesson has one compare card: this lesson's is on lesson numbers ${(first.content.numbers ?? []).join(", ")}`, "place_value_compare");
+  if (first && first.action === "create" && first.content !== content) {
+    fail2(LESSON_PLAN_CARD_LIMIT, `${path}.place_value_compare_question`, "the compare card cannot show this question: a lesson has one compare card, drawn earlier", "place_value_compare");
   }
+  const found = compareProblemOf(parameters(content).place_value_compare_question);
+  if ("fault" in found) {
+    fail2(LESSON_PLAN_CARD_LIMIT, `${path}.place_value_compare_question`, `the compare card cannot show this question: ${found.fault}`, "place_value_compare");
+  }
+  const card = found;
+  const { pair, numbers: [A, B] } = card;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const text5 = COMPARE_TEXT[language];
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const name = (field) => `${stem}_${field}`;
-  const own = (n) => placeValueCompareOwnDecimals(n.value) === n.dec;
-  const decimals = ![A, B, PA, PB].every(own);
   const built = buildPlaceValueCompare({
     as: base,
     role,
@@ -25869,21 +25830,19 @@ function compilePlaceValueCompare(base, content, role, placement, plan, path) {
     ...language === "zh-CN" ? { language } : {},
     a: { expression: name("a"), initial: A.value },
     b: { expression: name("b"), initial: B.value },
-    ...decimals ? { a_decimals: { expression: name("a_decimals"), initial: A.dec }, b_decimals: { expression: name("b_decimals"), initial: B.dec } } : {},
+    a_decimals: { expression: name("a_decimals"), initial: A.dec },
+    b_decimals: { expression: name("b_decimals"), initial: B.dec },
     compared: { expression: name("compared"), initial: 0 },
     marked: { expression: name("marked"), initial: 0 },
     signed: { expression: name("signed"), initial: 0 }
   });
-  const end = placeValueCompareDemoEnd(pair);
-  const span3 = (...items) => ({ min: Math.min(...items), max: Math.max(...items) + (Math.min(...items) === Math.max(...items) ? 1 : 0) });
+  const end = compareEnd(pair);
   const variables = [
-    { as: name("a"), initial: A.value, ...span3(A.value, PA.value), label: text5.a },
-    { as: name("b"), initial: B.value, ...span3(B.value, PB.value), label: text5.b },
-    ...decimals ? [
-      { as: name("a_decimals"), initial: A.dec, min: 0, max: 3, label: text5.a_decimals },
-      { as: name("b_decimals"), initial: B.dec, min: 0, max: 3, label: text5.b_decimals }
-    ] : [],
-    { as: name("compared"), initial: 0, min: 0, max: Math.max(end, placeValueCompareDemoEnd(practice)), label: text5.compared },
+    { as: name("a"), initial: A.value, min: 0, max: PLACE_VALUE_COMPARE_MAX_VALUE, label: text5.a },
+    { as: name("b"), initial: B.value, min: 0, max: PLACE_VALUE_COMPARE_MAX_VALUE, label: text5.b },
+    { as: name("a_decimals"), initial: A.dec, min: 0, max: PLACE_VALUE_COMPARE_MAX_DECIMALS, label: text5.a_decimals },
+    { as: name("b_decimals"), initial: B.dec, min: 0, max: PLACE_VALUE_COMPARE_MAX_DECIMALS, label: text5.b_decimals },
+    { as: name("compared"), initial: 0, min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS + 1, label: text5.compared },
     { as: name("marked"), initial: 0, min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS, label: text5.marked },
     { as: name("signed"), initial: 0, min: 0, max: 1, label: text5.signed }
   ];
@@ -25892,32 +25851,26 @@ function compilePlaceValueCompare(base, content, role, placement, plan, path) {
     whole: built.whole,
     parts: new Map(Object.entries(built.parts)),
     variables,
-    mover: {
-      unbound: true,
-      numbers: [...numbers],
-      // A step moves compared forward: the card judges each column, then chooses the sign. A value past the end is
-      // the end (the demonstration runs to the sign). Nothing else moves.
-      play(steps) {
-        const actions = [];
-        for (const step of steps) {
-          if (step.position !== COMPARE_NUMBER.compared) continue;
-          const from = Math.min(end, step.from[step.position]), to = Math.min(end, step.to[step.position]);
-          if (to !== from) actions.push({ do: "animate", variable: name("compared"), value: to });
-        }
-        return actions;
-      },
-      // The model's practice is "the learner compares the practice pair": the card starts again, fresh, on that pair;
-      // the true sign ends the task (no "done"). The value the model wrote is not read. Words that write the practice's
-      // answer (its numbers with the true sign between them) give it away: that task is dropped and recorded, never
-      // the lesson.
-      task(_position, _value, _end, words = []) {
+    card: {
+      steps: end,
+      stepOf: (at2, target) => compareStepOf(pair, at2, target),
+      // Compared to the step reached: OLL's player sets it one step at a time (each place judged, then the sign).
+      play: (_from, to) => [{ do: "animate", variable: name("compared"), value: to }],
+      replay: [name("compared"), name("marked"), name("signed")],
+      // The model's practice is "the learner compares this pair": the card starts again, fresh, on it; the true sign
+      // ends the task (no "done"). Words that write the practice's answer (its numbers with the true sign between them)
+      // give it away: that task is dropped and recorded, never the lesson.
+      practice(fields, words) {
+        const practice = comparePracticeOf(card, fields.first, fields.second);
+        if ("fault" in practice) return { drop: `the practice cannot start the card: ${practice.fault}`, reason: "practice_not_drawable" };
         if (words.some((each) => compareWordsGiveAnswer(each, practice))) {
           return { drop: "the task's words write the sign the learner is to find on the card", reason: "practice_answer_in_words" };
         }
         const start = {
-          [name("a")]: PA.value,
-          [name("b")]: PB.value,
-          ...decimals ? { [name("a_decimals")]: PA.dec, [name("b_decimals")]: PB.dec } : {},
+          [name("a")]: practice.a,
+          [name("b")]: practice.b,
+          [name("a_decimals")]: practice.aDec,
+          [name("b_decimals")]: practice.bDec,
           [name("compared")]: 0,
           [name("marked")]: 0,
           [name("signed")]: 0
@@ -28488,39 +28441,37 @@ var MATH_SECTION_FACTS = {
       ...card?.practice ? { after_class_practice: card.practice } : {}
     } };
   },
-  // The compare card in its own terms (OLL 0029), once it is drawn: the pair as written (0.70 keeps its zero), its
-  // columns, the deciding place and the true sign (the lesson's own pair: the demonstration shows it), where the
-  // demonstration stands (compared now, and each column as judged so far), what the next value does in the card's own
-  // sentences, where the demonstration goes (compared to the sign: owner, 2026-11-27; information only, no check
-  // enforces it), and the after-class practice pair as written (never its answer: the learner finds it on the card).
-  place_value_compare: ({ established, numbers, state, language }) => {
-    if (!numbers || !established?.numbers?.length) return {};
-    const lessonNumbers = established.numbers;
-    const definitions = lessonNumbers.map((number) => numbers[number - 1]);
-    const found = compareStartProblem(definitions.map((definition) => Number(definition?.initial ?? 0)), definitions.map((definition) => definition?.written_decimals));
+  // The compare card in its own terms (OLL 0029), once it is drawn: the question as stated (0.70 keeps its zero), its
+  // columns, the deciding place and the true sign (the lesson's own pair: the demonstration shows it), the chart as the
+  // demonstration has left it (the step the card shows as the earlier sections compiled: what played), what the next
+  // `next_place` does and what `to_sign` plays from here in the card's own sentences, where the demonstration goes (to
+  // the sign: owner, 2026-11-27; information only, no check enforces it), and the after-class practice as written when
+  // one was built (never its answer: the learner finds it on the card).
+  place_value_compare: ({ established, card, language }) => {
+    if (!established) return {};
+    const found = compareProblemOf(established.parameters?.place_value_compare_question);
     if ("fault" in found) return {};
-    const { pair, numbers: [a, b, pa, pb] } = found;
+    const { question, pair, numbers: [a, b] } = found;
     const cardLanguage = /^en(?:-|$)/iu.test(language ?? "") ? "en-US" : "zh-CN";
-    const end = placeValueCompareDemoEnd(pair);
-    const now = Number(state.get(lessonNumbers[COMPARE_NUMBER.compared]) ?? 0);
-    const k = Number.isFinite(now) ? Math.min(end, Math.max(0, Math.floor(now + 1e-9))) : 0;
-    const shown = placeValueCompareDemoState(pair, k);
+    const end = compareEnd(pair);
+    const at2 = Math.min(end, Math.max(0, Math.round(card?.step ?? 0)));
+    const shown = placeValueCompareDemoState(pair, at2);
     const name = (place5) => placeValueColumnName(place5, cardLanguage);
-    const says = placeValueCompareStepSentences(pair, 0, end, cardLanguage);
+    const says = placeValueCompareStepSentences(pair, at2, end, cardLanguage);
     return { facts: {
-      numbers: lessonNumbers,
+      question: { first: question.first, second: question.second },
       pair: [compareNumeral(a), compareNumeral(b)],
       columns: pair.columns.map(name),
       deciding_place: pair.equal ? null : name(pair.place),
       relation: pair.relation,
-      compared_now: k,
       chart_now: pair.columns.map((place5, index) => {
         const column = placeValueCompareColumn(shown, index);
         return { column: name(place5), first: column.a, second: column.b, ...column.status === "open" ? {} : { marked: column.status === "same" ? "=" : column.status === "decides" ? "\u2260" : "doesn't matter" } };
       }),
-      ...k < end ? { next: Array.from({ length: end - k }, (_, i) => ({ value: k + i + 1, does: says[k + i] })) } : { sign_chosen: pair.relation },
-      demonstration_to: { compared: end },
-      after_class_practice: [compareNumeral(pa), compareNumeral(pb)]
+      // The card moves only by a target on it (place_value_compare_moves), never by a lesson number: it has none.
+      ...at2 < end ? { next_place_does: says[0], to_sign_plays: says } : { sign_chosen: pair.relation },
+      demonstration_to: "to_sign",
+      ...card?.practice ? { after_class_practice: card.practice } : {}
     } };
   },
   function_plot: ({ established }) => established && fixedLineSamples(established) ? { lead: { sample_slope: "constant" } } : {},
@@ -30954,9 +30905,9 @@ function prefixSections(outline, drafts, options) {
   };
   return normalizeExecutableNumberInteractions(prefixOutline, drafts);
 }
-function withdrawSectionVisual(outline, section, capability2, expectedRequestParts, keepSectionItem = false) {
+function withdrawSectionVisual(outline, section, capability2, expectedRequestParts, keepSectionItem = false, only5) {
   const visuals = outline.course_visuals ?? [];
-  const dropped = new Set(visuals.flatMap((visual, index) => visual.capability === capability2 && visual.create_section === section ? [index + 1] : []));
+  const dropped = new Set(visuals.flatMap((visual, index) => visual.capability === capability2 && visual.create_section === section && (only5 === void 0 || only5 === index + 1) ? [index + 1] : []));
   if (!dropped.size) return void 0;
   const unlinked = /* @__PURE__ */ new Set();
   for (let changed = true; changed; ) {
@@ -30986,7 +30937,7 @@ function withdrawSectionVisual(outline, section, capability2, expectedRequestPar
       entry.reusable_items = kept;
     }
     if (entry.reusable_items) entry.reusable_items = kept;
-    const keepsKind = LESSON_PLAN_CAPABILITY_REGISTRY[capability2]?.second_card === true && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability2 && visual.create_section === offset + 1);
+    const keepsKind = LESSON_PLAN_CAPABILITY_REGISTRY[capability2]?.second_card === true && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability2 && visual.create_section === offset + 1) || only5 !== void 0 && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability2 && (visual.create_section === offset + 1 || visual.use_sections.includes(offset + 1)));
     if (offset + 1 >= section && !keepsKind) entry.allowed_capabilities = entry.allowed_capabilities.filter((allowed) => allowed !== capability2);
   });
   const positionMap = /* @__PURE__ */ new Map();
@@ -31021,6 +30972,15 @@ function withdrawSectionVisual(outline, section, capability2, expectedRequestPar
   } catch {
     return void 0;
   }
+}
+function laterOneCardVisual(outline) {
+  const visuals = outline.course_visuals ?? [];
+  for (const [index, visual] of visuals.entries()) {
+    if (!recipeDeclares(visual.capability, "one_card_per_lesson")) continue;
+    const first = visuals.findIndex((each) => each.capability === visual.capability);
+    if (first < index) return { position: index + 1, capability: visual.capability, section: visual.create_section, first: first + 1 };
+  }
+  return void 0;
 }
 function endOutlineBefore(outline, section, expectedRequestParts) {
   if (section <= 1 || section > outline.sections.length) return void 0;
@@ -31750,6 +31710,26 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       );
     }
   };
+  const dropLaterOneCards = async () => {
+    for (let later = outline && laterOneCardVisual(outline); later && outline; later = laterOneCardVisual(outline)) {
+      const { position, capability: capability2, section, first } = later;
+      const withdrawn = withdrawSectionVisual(outline, section, capability2, fixedRequestParts.length, section === 1, position);
+      if (!withdrawn) return;
+      outline = withdrawn;
+      if (section === 1) {
+        bootstrappedFirstSection = void 0;
+        sectionErrors.delete(1);
+        drafts.length = 0;
+      }
+      await options.on_program_adjustment?.({
+        kind: "visual_removed",
+        section,
+        capability: capability2,
+        reason: "one_card_per_lesson",
+        detail: `course visual ${position} is a second ${capability2} card; a lesson has one (course visual ${first}), which stays`
+      });
+    }
+  };
   const acceptOutline = async () => {
     if (!outline) throw outlineError;
     programNumberCard = supplyProgramNumbers(outline, input.language)?.capability ?? soleProgramNumberCard(outline);
@@ -31767,6 +31747,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     });
     const unsupported = outline.request_coverage?.find((item) => item.treatment === "unsupported");
     if (!unsupported) {
+      await dropLaterOneCards();
       await dropPicturesSharingCardNumbers();
       return void 0;
     }
@@ -32518,6 +32499,7 @@ export {
   inlinedSchemaBytes,
   isNumberLineCapability,
   isSecondCardVisual,
+  laterOneCardVisual,
   learnerTasksOllRefused,
   lessonPlanFirstRequestSchema,
   lessonPlanPlugins,

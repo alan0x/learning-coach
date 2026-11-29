@@ -1,7 +1,7 @@
 // Owner, 2026-11-28 (review set 2: 13 of 77 lessons named a control): the model never names a control.
-// - A tap card that builds its own practice (the place-value chart, the trade card, making ten, times ten, the compare
-//   card) takes a card practice, `card_activities`: the card it is for (`course_visual`), the invitation, hints and
-//   praise; no number and no value. The program builds the task, its start and its target from the practice numbers,
+// - A tap card that builds its own practice (the place-value chart, the trade card, making ten; times ten and the
+//   compare card until 2026-11-28, which now carry their own practice fields) takes a card practice, `card_activities`:
+//   the card it is for (`course_visual`), the invitation, hints and praise; no number and no value. The program builds the task, its start and its target from the practice numbers,
 //   as it did from a number task, so the lesson is the same apart from the words. A number task a reply still writes on
 //   such a card is its practice too. The card is named, never inferred (review of #205): a card practice that names no
 //   such card is left out and recorded, never moved to another card.
@@ -50,9 +50,8 @@ const run = (body, trials = "place_value_trade,make_ten,place_value_times_ten,pl
     place_value_chart: sp.placeValuePlan({ number: 60408, practice: 30705, given: "name", typed: false }),
     place_value_trade: sp.placeValueTradePlan({ operation: "add", numbers: [2658, 1573], practice: [4658, 1573] }),
     make_ten: sp.makeTenPlan({ numbers: [8, 6], practice: [7, 5] }),
-    // (The times-ten card takes no lesson numbers since 2026-11-28: its practice is its own times_ten_practice, with the
-    // practice's amount and unit, in place-value-times-ten-recipe.test.mjs.)
-    place_value_compare: sp.comparePlan({ numbers: ["4530", "4503"], practice: ["6281", "6218"] }),
+    // (The times-ten and compare cards take no lesson numbers since 2026-11-28: each practice is the card's own field,
+    // times_ten_practice and place_value_compare_practice, in its recipe's tests.)
   };
   ${body}
 `], { env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: trials }, cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
@@ -170,14 +169,15 @@ test("review of #205 (scenH): the trade card's practice written in a section tha
   assert.deepEqual(result.chart.adjustments.map(([kind, section, , reason]) => [kind, section, reason]), [["card_practice_removed", 2, "card_without_practice_number"]]);
 });
 
-test("review of #205 (scenA, scenA-old): with the chart and the compare card in one section, each practice goes to the card it names or whose number it moves", () => {
+// (The compare card here until 2026-11-28; it now carries its own practice field, so the make-ten card stands in.)
+test("review of #205 (scenA, scenA-old): with the chart and the make-ten card in one section, each practice goes to the card it names or whose number it moves", () => {
   const result = run(`
     const build = (chartFirst) => {
-      const plan = sp.comparePlan({ numbers: ["4530", "4503"], practice: ["6281", "6218"] });
+      const plan = sp.makeTenPlan({ numbers: [8, 6], practice: [7, 5] });
       plan.numbers.push({ initial: 4530, min: 0, max: 4530, label: "the number" }, { initial: 3207, min: 0, max: 3207, label: "practice number" });
       plan.sections[0].reusable_items.push({ kind: "board_item", board_kind: "visual", capability: "place_value_chart" });
-      const chartMoments = [{ narration: "On the chart.", actions: [{ action: "create", kind: "visual", role: "supporting_visual", content: { capability: "place_value_chart", parameters: { given: "name" }, numbers: [6, 7] }, placement: { relation: "new_region" }, reusable_item: 2 }] },
-        ...sp.placeValueSteps(4530).map((value, index) => ({ narration: "Chart step " + (index + 1) + ".", actions: [{ action: "animate", number: 6, end_value: value, duration_intent: "brief", timing: "during_speech" }] }))];
+      const chartMoments = [{ narration: "On the chart.", actions: [{ action: "create", kind: "visual", role: "supporting_visual", content: { capability: "place_value_chart", parameters: { given: "name" }, numbers: [7, 8] }, placement: { relation: "new_region" }, reusable_item: 2 }] },
+        ...sp.placeValueSteps(4530).map((value, index) => ({ narration: "Chart step " + (index + 1) + ".", actions: [{ action: "animate", number: 7, end_value: value, duration_intent: "brief", timing: "during_speech" }] }))];
       delete plan.sections[0].student_activities;
       if (chartFirst) {
         const compare = plan.sections[0].moments;
@@ -193,34 +193,34 @@ test("review of #205 (scenA, scenA-old): with the chart and the compare card in 
       }
       return plan;
     };
-    const words = { compare: { goal: "After class, compare 6281 and 6218 on the card.", hints: ["Start at the left."] }, chart: { goal: "After class, build the number the card gives.", hints: ["Highest place first."] } };
+    const words = { compare: { goal: "After class, make ten with 7 + 5 on the card.", hints: ["Fill the bigger frame."] }, chart: { goal: "After class, build the number the card gives.", hints: ["Highest place first."] } };
     const out = {};
     for (const chartFirst of [false, true]) {
       const [compare, chart] = chartFirst ? [2, 1] : [1, 2];
       const log = await generate(build(chartFirst), (draft, section) => {
         if (section === 1) draft.card_activities = [{ course_visual: compare, ...words.compare }, { course_visual: chart, ...words.chart }];
       });
-      // scenA-old: a reply written before, a number task on the compare card's places compared (number 5).
+      // scenA-old: a reply written before, a number task on the make-ten card's count in the bigger frame (number 5).
       const old = await generate(build(chartFirst), (draft, section) => {
-        if (section === 1) { draft.number_activities = [{ prompt: words.compare.goal, hints: words.compare.hints, number: 5, value_mantissa: 4, value_scale: 0 }]; delete draft.card_activities; }
+        if (section === 1) { draft.number_activities = [{ prompt: words.compare.goal, hints: words.compare.hints, number: 5, value_mantissa: 10, value_scale: 0 }]; delete draft.card_activities; }
       });
       const tasksOf = (entry) => (entry.lesson?.lesson.tasks ?? []).map((task) => [task.prompt, task.completion.fact ?? task.completion.kind]);
       out[chartFirst ? "chartFirst" : "compareFirst"] = { error: log.error ?? old.error, tasks: tasksOf(log), old: tasksOf(old),
         adjustments: [...log.adjustments, ...old.adjustments].filter(([kind]) => /removed/u.test(kind)) };
     }
     console.log(JSON.stringify(out));
-  `, "place_value_compare");
+  `, "make_ten");
   for (const [order, entry] of Object.entries(result)) {
-    // The old shape: the compare card's words on the compare card's task, not the chart's (scenA-old), in either order.
-    assert.deepEqual(entry.old.map(([, fact]) => fact === "built"), [false], `${order}: ${JSON.stringify(entry.old)}`);
-    assert.deepEqual(entry.old, entry.tasks.filter(([prompt]) => prompt.startsWith("After class, compare")), order);
+    // The old shape: the make-ten card's words on the make-ten card's task, not the chart's (scenA-old), in either order.
+    assert.deepEqual(entry.old.filter(([prompt]) => prompt.startsWith("After class, make")).map(([, fact]) => fact === "built"), [false], `${order}: ${JSON.stringify(entry.old)}`);
+    assert.deepEqual(entry.old.filter(([prompt]) => prompt.startsWith("After class, make")), entry.tasks.filter(([prompt]) => prompt.startsWith("After class, make")), order);
     assert.equal(entry.error, undefined, `${order}: ${entry.error}`);
     assert.deepEqual(entry.adjustments, [], order);
     const factOf = (start) => entry.tasks.filter(([prompt]) => prompt.startsWith(start)).map(([, fact]) => fact);
-    // The chart's task is "built"; the compare card's is not: each card's words on its own task.
+    // The chart's task is "built"; the make-ten card's is not: each card's words on its own task.
     assert.deepEqual(factOf("After class, build"), ["built"], `${order}: ${JSON.stringify(entry.tasks)}`);
-    assert.equal(factOf("After class, compare").length, 1, `${order}: ${JSON.stringify(entry.tasks)}`);
-    assert.notEqual(factOf("After class, compare")[0], "built", order);
+    assert.equal(factOf("After class, make").length, 1, `${order}: ${JSON.stringify(entry.tasks)}`);
+    assert.notEqual(factOf("After class, make")[0], "built", order);
   }
 });
 

@@ -138,11 +138,12 @@ test("within the budget nothing changes; past it, the first section's decimals o
   // Trial off: as built, byte for byte (the request hashes hold it too).
   const off = shape([], "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
   assert.deepEqual([off.defs, off.outline, off.section, off.task], [["modelDecimal"], ["#/$defs/modelDecimal"], ["#/$defs/modelDecimal"], [bounded, scales]]);
-  // The four place-value trials (the failing run's PT-10 request): the mantissa's range goes, the scale keeps 0 to 12.
-  // (How the decimals open, not a guard: trials on with no scores are no longer guarded, see the top of this file.)
-  const four = shape(["place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"], "buildLessonPlanAdmissionBootstrapJsonSchema");
-  assert.deepEqual([four.outline, four.section, four.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpenRange"], [{ type: "integer" }, scales]]);
-  assert.deepEqual(four.open, { modelDecimalOpenRange: { mantissa: { type: "integer" }, scale: scales } });
+  // Three place-value trials (the failing run's PT-10 request, before the compare card stated its question): the
+  // mantissa's range goes, the scale keeps 0 to 12. (How the decimals open, not a guard: trials on with no scores are no
+  // longer guarded, see the top of this file.)
+  const three = shape(["place_value_trade", "make_ten", "place_value_times_ten"], "buildLessonPlanAdmissionBootstrapJsonSchema");
+  assert.deepEqual([three.outline, three.section, three.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpenRange"], [{ type: "integer" }, scales]]);
+  assert.deepEqual(three.open, { modelDecimalOpenRange: { mantissa: { type: "integer" }, scale: scales } });
   // Every trial on the camera request: the scale opens too.
   const all = shape(api.TRIAL_RECIPES, "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
   assert.deepEqual([all.outline, all.section, all.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpen"], [{ type: "integer" }, { type: "integer" }]]);

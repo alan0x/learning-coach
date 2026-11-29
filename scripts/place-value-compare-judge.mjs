@@ -2,8 +2,10 @@
 //
 // It judges what a lesson's compare card (two numbers on one place-value chart, one row each, lined up by place; the
 // learner judges each place from the left, "Same" or "Different", then chooses >, = or <) shows and asks. The model
-// writes the meaning (the two numbers as written, the practice pair, how far the demonstration goes); the card
-// computes the columns, the deciding place and the true sign, and the task ends only on the learner's true sign.
+// states the question (the two numbers as written, since Coach's explicit form of 2026-11-28), moves the card by
+// targets on it (the next place, on to the sign, from the start again) and writes the practice pair when it gives one;
+// the card computes the columns, the deciding place and the true sign, and the task ends only on the learner's true
+// sign. The card draws exactly the stated question or is withdrawn, so the pair drawn is the pair stated.
 //
 // - Expected values written into each case before any run: the two numbers as written (0.70 keeps its zero), the
 //   relation read first to second, and the deciding place (null when every place matches); or `forbid` for a near
@@ -28,6 +30,10 @@
 // - Notes (what the lesson chose to teach; the owner judges lessons): one card; whether the demonstration reaches the
 //   sign (a lesson may stop partway: no hard rule, owner 2026-11-25); the learner has a task on the card; the task's
 //   words name no control.
+// - Counts (objective, never a check; lead, 2026-11-28): whether the card moved at all (`moved`), and a demonstration
+//   whose last move leaves the card before the sign (`before_sign`: the values compared went through, and the sign's).
+//   A served case with no card names the program's withdrawal when the run recorded one (`adjustments`, the generation
+//   trace's `visual_removed`: a question the card cannot show), so a question stated wrong stays countable as such.
 //
 // The lesson also plays through OLL itself (normalized and reduced, as the player plays it: "the lesson plays"), so
 // every rule of the card OLL keeps is checked by OLL. The card's own rules are OLL's (placeValueCompareFault,
@@ -141,13 +147,18 @@ export function compareIn(lesson) {
   return { cards: [...cards.values()], instead, declared, tasks: lesson?.lesson?.tasks ?? [], ...(error ? { error } : {}) };
 }
 
-/** Judges one case's lesson. Returns { pass, checks: [{ check, pass, detail? }], notes: [...] }. */
-export function judgePlaceValueCompare(item, lesson) {
+/**
+ * Judges one case's lesson. `adjustments` are the run's program adjustments (the generation trace's), when it has them.
+ * Returns { pass, checks: [{ check, pass, detail? }], notes: [...], moved?, before_sign? }.
+ */
+export function judgePlaceValueCompare(item, lesson, adjustments = []) {
   const checks = [];
   const notes = [];
   const check = (name, pass, detail) => checks.push({ check: name, pass: Boolean(pass), ...(pass ? {} : { detail }) });
   const note = (name, holds, detail) => notes.push({ check: name, pass: Boolean(holds), ...(holds ? {} : { detail }) });
-  const done = () => ({ pass: checks.every((each) => each.pass), checks, notes });
+  // Counts, never checks: whether the first card moved, and a demonstration that stopped before the sign.
+  let moved, beforeSign;
+  const done = () => ({ pass: checks.every((each) => each.pass), checks, notes, ...(moved !== undefined ? { moved } : {}), ...(beforeSign ? { before_sign: beforeSign } : {}) });
   const read = compareIn(lesson);
   check("the lesson plays", !read.error, read.error);
   if (item.expect?.forbid) {
@@ -155,7 +166,10 @@ export function judgePlaceValueCompare(item, lesson) {
     return done();
   }
   if (!read.cards.length) {
-    check("a compare card is drawn", false, read.instead.length ? `no compare card; drawn instead: ${read.instead.join(", ")}` : "no compare card");
+    // The program withdrew the card it was given (a question the card cannot show): named, so it is counted as such.
+    const withdrawn = adjustments.find((each) => each.kind === "visual_removed" && each.capability === KIND);
+    check("a compare card is drawn", false, withdrawn ? `no compare card; withdrawn (${withdrawn.reason}): ${withdrawn.detail ?? ""}`.trim()
+      : read.instead.length ? `no compare card; drawn instead: ${read.instead.join(", ")}` : "no compare card");
     return done();
   }
   note("one compare card", read.cards.length === 1, `${read.cards.length} compare cards`);
@@ -221,6 +235,12 @@ export function judgePlaceValueCompare(item, lesson) {
       });
       check(`${label}the demonstration moves compared forward, whole, never past the sign`, !off, off ? `${off.via}: compared ${card.states.map((state) => state.compared).join(" -> ")}; 0 to ${end} on this pair` : "");
       note(`${label}the demonstration reaches the sign`, card.states.some((state) => state.compared === end), `compared goes ${card.states.map((state) => state.compared).join(" -> ")}; the sign is at ${end}`);
+      if (index === 0) {
+        const values = card.states.map((state) => state.compared);
+        moved = values.some((value) => value > 0);
+        // The last move leaves the card before the sign: it moved, and where it rests is short of the sign.
+        if (moved && values.at(-1) < end) beforeSign = { compared: values, sign: end };
+      }
     }
   });
 
@@ -255,6 +275,35 @@ export function judgePlaceValueCompare(item, lesson) {
   return done();
 }
 
+/**
+ * The program adjustments a case's run recorded: the lines of stage `lesson-plan-program-adjustment` in each
+ * `*.generation-trace.jsonl` under `<case directory>/work`, at any depth (none when the run kept no trace).
+ */
+export async function traceAdjustments(caseDirectory) {
+  const { readdir, readFile } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const found = [];
+  const walk = async (directory) => {
+    let entries;
+    try { entries = await readdir(directory, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) await walk(path);
+      else if (entry.name.endsWith(".generation-trace.jsonl")) {
+        for (const line of (await readFile(path, "utf8")).split("\n")) {
+          if (!line.trim()) continue;
+          try {
+            const record = JSON.parse(line);
+            if (record.stage === "lesson-plan-program-adjustment") found.push({ kind: record.kind, capability: record.capability, reason: record.reason, detail: record.detail });
+          } catch { /* a line the trace did not finish */ }
+        }
+      }
+    }
+  };
+  await walk(join(caseDirectory, "work"));
+  return found;
+}
+
 // node scripts/place-value-compare-judge.mjs <cases.json> <run-directory>: judges <run-directory>/<case id>.json lessons.
 if (process.argv[1] && new URL(import.meta.url).pathname === (await import("node:path")).resolve(process.argv[1])) {
   const { readFile } = await import("node:fs/promises");
@@ -265,7 +314,7 @@ if (process.argv[1] && new URL(import.meta.url).pathname === (await import("node
     process.exit(2);
   }
   const { cases } = JSON.parse(await readFile(casesFile, "utf8"));
-  let passed = 0;
+  let passed = 0, unmoved = 0, beforeSign = 0;
   for (const item of cases) {
     let found;
     for (const path of [join(runDirectory, `${item.id}.json`), join(runDirectory, item.id, "lesson.json")]) {
@@ -275,12 +324,15 @@ if (process.argv[1] && new URL(import.meta.url).pathname === (await import("node
     let lesson;
     try { lesson = JSON.parse(found); } catch { console.log(`${item.id}\tunreadable`); continue; }
     let verdict;
-    try { verdict = judgePlaceValueCompare(item, lesson); } catch (error) { console.log(`${item.id}\tFAIL\tjudge error: ${String(error?.message ?? error).slice(0, 160)}`); continue; }
+    try { verdict = judgePlaceValueCompare(item, lesson, await traceAdjustments(join(runDirectory, item.id))); } catch (error) { console.log(`${item.id}\tFAIL\tjudge error: ${String(error?.message ?? error).slice(0, 160)}`); continue; }
     if (verdict.pass) passed += 1;
+    if (verdict.moved === false) unmoved += 1;
+    if (verdict.before_sign) beforeSign += 1;
     const failed = verdict.checks.filter((each) => !each.pass).map((each) => `${each.check}: ${each.detail}`).join("; ");
     const noted = verdict.notes.filter((each) => !each.pass).map((each) => `note: ${each.check}: ${each.detail}`).join("; ");
-    console.log(`${item.id}\t${verdict.pass ? "pass" : "FAIL"}\t${[failed, noted].filter(Boolean).join("; ")}`);
+    const counted = [verdict.moved === false ? "moved: no" : "", verdict.before_sign ? `before the sign: compared ${verdict.before_sign.compared.join(" -> ")}, sign at ${verdict.before_sign.sign}` : ""];
+    console.log(`${item.id}\t${verdict.pass ? "pass" : "FAIL"}\t${[failed, noted, ...counted].filter(Boolean).join("; ")}`);
   }
-  console.log(`${passed}/${cases.length} pass`);
+  console.log(`${passed}/${cases.length} pass; cards that never moved: ${unmoved}; demonstrations that stop before the sign: ${beforeSign}`);
   process.exitCode = passed === cases.length ? 0 : 1;
 }

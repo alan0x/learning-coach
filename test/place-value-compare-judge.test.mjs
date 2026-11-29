@@ -7,7 +7,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { compareFault, comparePair, judgePlaceValueCompare, ownDecimals, practiceFault, writtenNumber } from "../scripts/place-value-compare-judge.mjs";
+import { compareFault, comparePair, judgePlaceValueCompare, ownDecimals, practiceFault, traceAdjustments, writtenNumber } from "../scripts/place-value-compare-judge.mjs";
+import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const n = writtenNumber;
 
@@ -298,4 +301,33 @@ test("the lesson plays through OLL: an ideal lesson plays; one OLL refuses fails
   assert.ok(failedAll(reversed).includes("the lesson plays"), JSON.stringify(reversed.checks));
   const opened = judgePlaceValueCompare(byId["PC-01"], compareLesson({ a: "7284", b: "7248", cardStart: { marked: 1 } }));
   assert.deepEqual(failedAll(opened).sort(), ["the card opens fresh", "the lesson plays"]);
+});
+
+test("counts, never checks (lead, 2026-11-28): a card that never moved, and a demonstration whose last move leaves it before the sign", () => {
+  const lesson = (compared) => compareLesson({ a: "7284", b: "7248", practice: [["5602", "5620"]], compared });
+  // 7,284 and 7,248: thousands, hundreds, tens (decides), then the sign at 4.
+  const reached = judgePlaceValueCompare(byId["PC-01"], lesson([1, 2, 4]));
+  assert.deepEqual([reached.pass, reached.moved, reached.before_sign], [true, true, undefined]);
+  // Stopped on the deciding place (next_place there does not choose the sign): counted, and still a pass.
+  const stopped = judgePlaceValueCompare(byId["PC-01"], lesson([1, 2, 3]));
+  assert.deepEqual([stopped.pass, stopped.moved, stopped.before_sign], [true, true, { compared: [0, 1, 2, 3], sign: 4 }]);
+  const still = judgePlaceValueCompare(byId["PC-01"], lesson([]));
+  assert.deepEqual([still.pass, still.moved, still.before_sign], [true, false, undefined]);
+});
+
+test("a served case with no card names the program's withdrawal, read from the run's trace", async () => {
+  const none = { lesson: {}, steps: [] };
+  const withdrawn = [{ kind: "visual_removed", capability: "place_value_compare", reason: "card_cannot_show_question", detail: "0.7 and 0.7: the same numeral twice" }];
+  const verdict = judgePlaceValueCompare(byId["PC-14"], none, withdrawn);
+  assert.match(verdict.checks.find((check) => check.check === "a compare card is drawn").detail, /^no compare card; withdrawn \(card_cannot_show_question\): 0\.7 and 0\.7/);
+  // The trace a run keeps: its program adjustments, at any depth under work/; other lines and an unfinished one are read over.
+  const directory = await mkdtemp(join(tmpdir(), "compare-judge-"));
+  await mkdir(join(directory, "work", "study", "oll"), { recursive: true });
+  await writeFile(join(directory, "work", "study", "oll", "m2-PC-14.generation-trace.jsonl"), [
+    JSON.stringify({ stage: "model-call", status: "started" }),
+    JSON.stringify({ stage: "lesson-plan-program-adjustment", kind: "visual_removed", section: "1", capability: "place_value_compare", reason: "card_cannot_show_question", detail: "same numeral" }),
+    "{\"stage\":",
+  ].join("\n"));
+  assert.deepEqual(await traceAdjustments(directory), [{ kind: "visual_removed", capability: "place_value_compare", reason: "card_cannot_show_question", detail: "same numeral" }]);
+  assert.deepEqual(await traceAdjustments(join(directory, "missing")), []);
 });

@@ -43,7 +43,27 @@ export function makeSamplePlanModelCompatible(plan) {
 
 export function samplePlan(capability) {
   const plan = samplePlanOf(capability);
-  return capability === "place_value_times_ten" ? asTimesTenSample(plan) : plan;
+  return capability === "place_value_times_ten" ? asTimesTenSample(plan) : capability === "place_value_compare" ? asCompareSample(plan) : plan;
+}
+
+/**
+ * The compare card (OLL decision 0029; owner, 2026-11-28: explicit inputs) takes no lesson numbers: the sample states its
+ * question (4,530 and 4,503 as written), moves the card by a target on it (to the sign) and practises 6,281 and 6,218.
+ */
+function asCompareSample(plan) {
+  delete plan.numbers;
+  const first = plan.sections[0];
+  const moment = first.moments[0];
+  moment.actions = moment.actions.flatMap((action) => {
+    if (action.action === "create") return [{ ...action, content: { capability: "place_value_compare", parameters: { place_value_compare_question: { first: "4530", second: "4503" } } } }];
+    if (action.action === "animate") return [{ action: "card_move", card: { section: 1, item: 1 }, to: "to_sign", timing: "during_speech" }];
+    return [action];
+  });
+  first.student_activities = [{
+    kind: "card_practice", card: { section: 1, item: 1 }, first: "6281", second: "6218",
+    prompt: "After class, compare 6281 and 6218 on the card.", hints: ["Start at the left."],
+  }];
+  return plan;
 }
 
 /**
@@ -370,37 +390,27 @@ export function makeTenPlan({ numbers, practice, steps = [10], prompt, hints = [
   return plan;
 }
 
-/** A number as written ("0.70") as an outline number holds it: its value, and its written decimals when more than it needs. */
-export function writtenOutlineNumber(text, label) {
-  const [whole, frac = ""] = String(text).replace(/,/gu, "").split(".");
-  const value = Number(`${whole}${frac ? `.${frac}` : ""}`);
-  const own = frac.replace(/0+$/u, "").length;
-  return { initial: value, min: 0, max: Math.max(value, 1), label, ...(frac.length > own ? { written_decimals: frac.length } : {}) };
-}
-
 /**
- * A compare lesson (OLL decision 0029) as a model writes it: the question's pair as written ("0.7", "0.70"), the
- * practice pair, and compared (0; the program supplies it when `withCompared` is false). The demonstration is values of
- * compared in moments of their own (to the sign by default: `steps`), and the practice a number target on compared.
+ * A compare lesson (OLL decision 0029) as a model writes it (owner, 2026-11-28: explicit inputs): the question's pair as
+ * written ("0.7", "0.70"; `numbers`), the demonstration as targets on the card in moments of their own (`moves`: to the
+ * sign by default), and the practice, when there is one, as its own pair on the card (`practice`). `question` replaces
+ * the stated question as a whole (a malformed one, or none: `null`). `typed` adds a model's typed question in section 2.
  */
-export function comparePlan({ numbers, practice, steps = [8], prompt, hints = ["Start at the left."], withCompared = true, typed }) {
+export function comparePlan({ numbers, practice, moves = ["to_sign"], question, prompt, hints = ["Start at the left."], typed }) {
   const plan = samplePlan("place_value_compare");
-  const labels = ["first number", "second number", "practice first", "practice second"];
-  plan.numbers = [...numbers, ...practice].map((text, position) => writtenOutlineNumber(text, labels[position]));
-  if (withCompared) plan.numbers.push({ initial: 0, min: 0, max: 8, label: "places compared" });
   const first = plan.sections[0].moments[0];
-  first.actions = first.actions.filter((action) => action.action !== "animate");
-  first.actions[0].content = { capability: "place_value_compare", parameters: {}, numbers: [1, 2, 3, 4, 5] };
-  plan.sections[0].moments.push(...steps.map((value, index) => ({
+  first.actions = first.actions.filter((action) => action.action !== "card_move");
+  const stated = question === undefined ? { first: numbers[0], second: numbers[1] } : question;
+  first.actions[0].content = { capability: "place_value_compare", parameters: stated === null ? {} : { place_value_compare_question: stated } };
+  plan.sections[0].moments.push(...moves.map((to, index) => ({
     narration: `Step ${index + 1}.`,
-    actions: [{ action: "animate", number: 5, end_value: value, duration_intent: "brief", timing: "during_speech" }],
+    actions: [{ action: "card_move", card: { section: 1, item: 1 }, to, timing: "during_speech" }],
   })));
-  plan.sections[0].student_activities = [{
-    kind: "number_target",
-    prompt: prompt ?? "Your turn: compare the new pair.",
-    number_controls: [{ number: 5, controls: ["slider"] }],
-    value: 4, tolerance: 0.5, hints,
-  }];
+  plan.sections[0].student_activities = practice ? [{
+    kind: "card_practice", card: { section: 1, item: 1 }, first: practice[0], second: practice[1],
+    prompt: prompt ?? "Your turn: compare the new pair.", hints,
+  }] : [];
+  if (!practice) delete plan.sections[0].student_activities;
   if (typed) {
     plan.sections[1].student_activities = [{
       kind: "numeric_answer", prompt: typed.prompt, answer: typed.answer, check: typed.answer,

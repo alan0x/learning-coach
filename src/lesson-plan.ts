@@ -50,7 +50,7 @@ export function recipeInitialCamera(capability: string | undefined): { yaw: numb
 export const LESSON_PLAN_CARD_LIMIT = "LESSON_PLAN_CARD_LIMIT";
 
 /** A recipe's declared flag (`numbers_in_parameters`, `ranges_fixed_once_shown`); false when absent. */
-export function recipeDeclares(capability: string | undefined, flag: "numbers_in_parameters" | "ranges_fixed_once_shown" | "revised_by_program" | "binds_many_variables" | "keeps_written_decimals"): boolean {
+export function recipeDeclares(capability: string | undefined, flag: "numbers_in_parameters" | "ranges_fixed_once_shown" | "revised_by_program" | "binds_many_variables" | "keeps_written_decimals" | "one_card_per_lesson"): boolean {
   return recipeEntry(capability)?.[flag] === true;
 }
 /**
