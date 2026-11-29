@@ -693,7 +693,12 @@ function optionalString(value: unknown, path: string, max = 1_200): string | und
  * Why a card practice field is not of its declared kind (a whole number and its minimum, a number, or a word of 1 to 40
  * characters), or undefined: the lowering leaves such a practice out, recorded, before the plan would refuse it.
  */
-export function cardPracticeFieldFault(value: unknown, property: CardPracticeProperty): string | undefined {
+export function cardPracticeFieldFault(value: unknown, declared: CardPracticeProperty): string | undefined {
+  // An enum's kind is its members' (the make-ten card's addends, 1 to 9, are whole numbers; the times-ten card's units
+  // are words); whether a value is one the card takes is the card's own to check.
+  const members = declared.enum ?? [];
+  const property: CardPracticeProperty = declared.type || !members.length || !members.every((member) => typeof member === "number")
+    ? declared : { type: members.every((member) => Number.isInteger(member)) ? "integer" : "number" };
   if (property.type === "integer") {
     return typeof value === "number" && Number.isInteger(value) && (property.minimum === undefined || value >= property.minimum)
       ? undefined : `a whole number${property.minimum === undefined ? "" : `, ${property.minimum} or more`}`;

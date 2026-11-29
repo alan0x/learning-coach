@@ -22216,7 +22216,9 @@ function nonEmptyString(value2, path, max = 1200) {
 function optionalString(value2, path, max = 1200) {
   return value2 === void 0 ? void 0 : nonEmptyString(value2, path, max);
 }
-function cardPracticeFieldFault(value2, property) {
+function cardPracticeFieldFault(value2, declared) {
+  const members = declared.enum ?? [];
+  const property = declared.type || !members.length || !members.every((member) => typeof member === "number") ? declared : { type: members.every((member) => Number.isInteger(member)) ? "integer" : "number" };
   if (property.type === "integer") {
     return typeof value2 === "number" && Number.isInteger(value2) && (property.minimum === void 0 || value2 >= property.minimum) ? void 0 : `a whole number${property.minimum === void 0 ? "" : `, ${property.minimum} or more`}`;
   }

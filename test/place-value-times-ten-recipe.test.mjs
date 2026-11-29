@@ -428,6 +428,24 @@ test("a target in the card's own moment plays no earlier than the card is writte
 // ---------------------------------------------------------------------------------------------------------------------
 // 6–7. The practice: optional; of the card's own kind; a practice the card cannot set goes alone.
 
+test("a practice field the plan cannot take (an amount as text, not whole, or missing; no unit) leaves that task out, recorded; never a repair (review of #216)", () => {
+  const result = generate(`
+    const out = {};
+    for (const [name, change] of [["text", (entry) => { entry.amount = "3"; }], ["fraction", (entry) => { entry.amount = 2.5; }], ["missing", (entry) => { delete entry.amount; }], ["no unit", (entry) => { delete entry.unit; }]]) {
+      const plan = sp.timesTenPlan({ question: ${JSON.stringify(TENTHS)}, practice: { amount: 5, unit: "ones" } });
+      out[name] = await run(plan, { reply: (request, draft) => { for (const entry of draft.times_ten_practice ?? []) change(entry); return draft; } });
+    }
+    console.log(JSON.stringify(out));
+  `);
+  for (const name of ["text", "fraction", "missing", "no unit"]) {
+    const each = result[name];
+    assert.equal(each.error, undefined, `${name}: ${each.error}`);
+    assert.deepEqual([each.requests, each.rejected, each.tasks], [["lesson-plan-bootstrap", "lesson-plan-section2"], [], []], name);
+    assert.deepEqual(each.adjustments.filter(([kind]) => kind === "card_practice_removed"), [["card_practice_removed", 1, null, "field_malformed"]], name);
+    assert.equal(each.cards.length, 1, `${name}: the card stays`);
+  }
+});
+
 test("practice is optional: a lesson with none keeps the card, with no task", () => {
   const result = withTrial(compileScript([["none", { question: TENTHS }, "en-US"]]));
   assert.ok(!result.none.error, result.none.message);
