@@ -15,7 +15,7 @@ import {
   buildPlaceValueCompare, placeValueCompareDoneText, PLACE_VALUE_COMPARE_MAX_COLUMNS, PLACE_VALUE_COMPARE_MAX_DECIMALS, PLACE_VALUE_COMPARE_MAX_VALUE,
   type BuiltRecipe, type RearrangementConstruction, type Solid, type SolidMeasureKind,
 } from "octos-lesson-language/plugin-math";
-import { compileText, lessonText, lessonTextLanguage } from "../lesson-text.js";
+import { compileText, lessonTextLanguage } from "../lesson-text.js";
 import { type CompiledVisual } from "../compiled-visual-reuse.js";
 import { baseTenStartFault, baseTenState, baseTenTapTask } from "./base-ten-moves.js";
 import { PLACE_VALUE_GIVENS, placeValueBuiltWhereDrawn, placeValuePlain, placeValueStepPlaces, placeValueStartFault, placeValueWordsWrite } from "./place-value-moves.js";
@@ -26,7 +26,6 @@ import {
 import { makeTenCardOf, makeTenPath, makeTenPracticeOf, makeTenStepOf, makeTenSum, makeTenWordsGiveAnswer, type MakeTenTarget } from "./make-ten-moves.js";
 import { placeValueTimesTenWordsGiveAnswer, timesTenDecimal, timesTenPath, timesTenPracticeOf, timesTenProblemOf, timesTenStepOf, type TimesTenTarget } from "./place-value-times-ten-moves.js";
 import { compareEnd, comparePracticeOf, compareProblemOf, compareStepOf, compareWordsGiveAnswer, type CompareProblem, type CompareTarget } from "./place-value-compare-moves.js";
-import { SECOND_CARDS, cardName, exampleOf, exampleStart, isSecondCard, type SecondCardKind } from "./second-card.js";
 import { plotCurveNumbers, plotSampleNumbers } from "./plot-bindings.js";
 import { planPlotView, type PlotView } from "../plot-view-planner.js";
 import { parseModelFormula } from "./math-formulas.js";
@@ -2432,91 +2431,6 @@ function compilePlaceValueCompare(
           },
         };
       },
-    },
-  };
-}
-
-/**
- * A second card of a kind on the section's own example (second-card.ts; design note "second example and copies", PR 3):
- * a create that writes the example's two numbers, after the lesson's first card of the kind. Undefined for any other
- * create, whose example parameters (a first card's, written by mistake) are read over. The card is a demonstration
- * only: its pair is drawn as written, its demonstration number is the program's (bound as the create's one lesson
- * number), and the practice stays on the first card. Faults are facts, at the create, naming the card.
- */
-function secondCard(
-  capability: SecondCardKind,
-  base: string,
-  content: LessonPlanVisualContent,
-  role: string,
-  placement: ReturnType<typeof place>,
-  plan: LessonPlan,
-  path: string,
-): CompiledVisual | undefined {
-  const example = exampleOf(capability, content.parameters);
-  const creates = plan.sections.flatMap((section, sectionAt) => section.moments.flatMap((moment) => moment.actions)
-    .flatMap((action) => (action.action === "create" && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability === capability
-      ? [{ sectionAt, content: action.content as LessonPlanVisualContent }] : [])));
-  // The kind's first create is the lesson's first card, whatever parameters it writes.
-  const first = creates[0];
-  // A later card of the kind drawn on the program's one number (the lowering binds a second card there) that writes no
-  // example: a fact, at the create.
-  if (!example && first && first.content !== content && content.numbers?.length === 1 && (first.content.numbers?.length ?? 0) > 1
-    && plan.numbers?.[content.numbers[0]! - 1]?.label === lessonText(lessonTextLanguage(plan), SECOND_CARDS[capability].label)) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${SECOND_CARDS[capability].parameters[0]}`, `the second ${cardName(capability)} shows an example of its own, and this create writes none (${SECOND_CARDS[capability].parameters.join(", ")})`, capability);
-  }
-  if (!example || !first || !isSecondCard(capability, content, plan.sections)) {
-    // A first card (or one with no example): its example parameters, if any, are read over.
-    if (content.parameters) for (const name of SECOND_CARDS[capability].parameters) delete (content.parameters as Record<string, unknown>)[name];
-    return undefined;
-  }
-  const examples = creates.filter((each) => isSecondCard(capability, each.content, plan.sections));
-  if (examples[0]!.content !== content && JSON.stringify(examples[0]!.content.parameters) !== JSON.stringify(content.parameters)) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${SECOND_CARDS[capability].parameters[0]}`, `a lesson has one second ${cardName(capability)}: this lesson's is on ${exampleOf(capability, examples[0]!.content.parameters)!.join(" and ")}`, capability);
-  }
-  const firstValues = (first.content.numbers ?? []).map((number) => plan.numbers?.[number - 1]?.initial ?? Number.NaN);
-  const found = exampleStart(capability, example, firstValues, first.content.parameters as Record<string, unknown> | undefined);
-  if ("fault" in found) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${SECOND_CARDS[capability].parameters[0]}`, found.fault, capability);
-  const start = (found as { start: number[] }).start;
-  const demonstration = content.numbers?.[0];
-  if (demonstration === undefined || !plan.numbers?.[demonstration - 1]) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, `the second ${cardName(capability)} is drawn on the number the program gives its demonstration`, capability);
-  }
-  // Its number is the one its demonstration moves: another picture never shows it (as the first card's own
-  // demonstration number; review of #199, B2).
-  const sharingAt = plan.sections.findIndex((section) => section.moments.some((moment) => moment.actions.some((action) => action.action === "create"
-    && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability !== capability && ((action.content as LessonPlanVisualContent).numbers ?? []).includes(demonstration!))));
-  if (sharingAt >= 0) {
-    const sharing = plan.sections[sharingAt]!.moments.flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual"
-      && (action.content as LessonPlanVisualContent).capability !== capability && ((action.content as LessonPlanVisualContent).numbers ?? []).includes(demonstration!))!;
-    const other = (sharing.content as LessonPlanVisualContent).capability;
-    const cardAt = Number(/\$lessonPlan\.sections\[(\d+)\]/u.exec(path)?.[1] ?? -1);
-    failSharedTapCardNumbers(`${path}.numbers`, `lesson number ${demonstration} is the number the second ${cardName(capability)}'s demonstration moves; the ${other} visual shows it too`, capability, other, sharingAt, cardAt);
-  }
-  const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
-  const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
-  const field = `${stem}_demonstration`;
-  const common = { as: base, role, place: placement, ...(language === "zh-CN" ? { language } : {}) };
-  let built!: BuiltRecipe;
-  let variable!: NonNullable<CompiledVisual["variables"]>[number];
-  const toValue = (value: number) => value;
-  // No kind takes a second card on a number the program gives since 2026-11-28 (SECOND_CARDS is empty).
-  fail("LESSON_PLAN_CAPABILITY_PARAMETER", path, `the ${capability} card takes no second card of this kind`, capability);
-  const position = SECOND_CARDS[capability].demonstration;
-  return {
-    actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)), variables: [variable],
-    mover: {
-      unbound: true,
-      numbers: [demonstration!],
-      positions: [position],
-      start,
-      example: true,
-      // A step moves the demonstration's number forward: the card plays it, as the first card does. Nothing else moves.
-      play(steps) {
-        return steps.filter((step) => step.position === position && step.to[position] !== step.from[position])
-          .map((step) => ({ do: "animate", variable: field, value: toValue(step.to[position]!) } as AuthoringAction));
-      },
-      // The practice is the first card's: the compiler routes a practice on this card's number there.
-      task: () => ({ drop: `the practice is on the lesson's first ${cardName(capability)}`, reason: "practice_on_first_card" }),
     },
   };
 }

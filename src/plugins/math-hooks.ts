@@ -11,7 +11,6 @@ import { formulaError, formulaFunctions, parseModelFormula } from "./math-formul
 import { BASE_TEN_DRAWN, baseTenColumns, baseTenMoves, baseTenState } from "./base-ten-moves.js";
 import { placeValueChartOutlineFault, placeValueMoves, placeValueState } from "./place-value-moves.js";
 import { makeTenCardOf } from "./make-ten-moves.js";
-import { SECOND_CARDS, exampleOf, exampleStart, isSecondCard, isSecondCardKind } from "./second-card.js";
 import { plotCurveNumbers, plotSampleNumbers, validatePlotSampleNumbers, normalizePlotDraftBindings } from "./plot-bindings.js";
 
 /**
@@ -528,37 +527,6 @@ function requestsTwoIndependentPoints(request: string): boolean {
   return /(?:两个|两)\s*(?:个)?(?:可以|可)?(?:分别|独立|各自).{0,8}(?:移动|调整).{0,4}点|(?:分别|独立|各自).{0,8}(?:移动|调整).{0,8}(?:两个点|两点)|two.{0,12}(?:independent|separate).{0,12}(?:point|sample)/i.test(request);
 }
 
-/** A second card's positions and state when drawn (`second_card`): from the lesson's first card of the kind and the example. */
-function secondCardState(capability: string, content: LessonPlanVisualContent, sections: ReadonlyArray<{ moments: ReadonlyArray<{ actions: ReadonlyArray<unknown> }> }>, numbers: ReadonlyArray<{ initial: number }>):
-  { positions: number[]; started: number[] } | undefined {
-  if (!isSecondCardKind(capability) || !isSecondCard(capability, content, sections)) return undefined;
-  const first = sections.flatMap((section) => section.moments.flatMap((moment) => moment.actions)).map((raw) => raw as { action?: string; kind?: string; content?: LessonPlanVisualContent })
-    .find((action) => action.action === "create" && action.kind === "visual" && action.content?.capability === capability)?.content;
-  if (!first) return undefined;
-  const found = exampleStart(capability, exampleOf(capability, content.parameters)!, (first.numbers ?? []).map((number) => numbers[number - 1]?.initial ?? Number.NaN), first.parameters as Record<string, unknown> | undefined);
-  if ("fault" in found) return undefined;
-  const merged = { ...content, parameters: { ...(first.parameters ?? {}), ...(content.parameters ?? {}) } } as LessonPlanVisualContent;
-  const hook = MATH_HOOKS[capability]!.number_moves!;
-  return { positions: [SECOND_CARDS[capability].demonstration], started: [...hook.state(found.start, merged)] };
-}
-
-/**
- * A second card of a kind in `section` (a later course visual of a kind whose first is drawn earlier): the program
- * appends the one lesson number its demonstration moves, labelled for it, before the section is written (second-card.ts).
- * New to the lesson then, so no earlier part changes; once per outline and kind. Its start is the card's own (read over).
- */
-function prepareSecondCards(outline: LessonPlanOutline, section: number, language?: string): void {
-  const visuals = outline.course_visuals ?? [];
-  for (const capability of Object.keys(SECOND_CARDS) as Array<keyof typeof SECOND_CARDS>) {
-    const ofKind = visuals.filter((visual) => visual.capability === capability);
-    if (ofKind.length < 2 || ofKind[1]!.create_section !== section || ofKind[0]!.create_section >= section) continue;
-    const label = lessonText(language, SECOND_CARDS[capability].label);
-    const numbers = outline.numbers ?? [];
-    if (numbers.some((number) => number.label === label) || numbers.length >= 16) continue;
-    outline.numbers = [...numbers, { initial: 0, min: 0, max: SECOND_CARDS[capability].max, label }];
-  }
-}
-
 /**
  * A number line in steps that walks a making-ten sum again, in a section after the make-ten card (pilot 1, MT-13: the
  * line wrote one step and then took the card's count moved). The program writes the walk's three numbers from the card's
@@ -647,7 +615,7 @@ function specializeTwoPointDraft(
 
 export const MATH_PLUGIN_HOOKS: PluginHooks = {
   prepare_outline: (outline, { request, language }) => prepareTwoPointOutline(outline, request, language),
-  prepare_section: (outline, section, { language, drafts = [] }) => { prepareMakeTenSteps(outline, section, drafts, language); prepareSecondCards(outline, section, language); },
+  prepare_section: (outline, section, { language, drafts = [] }) => { prepareMakeTenSteps(outline, section, drafts, language); },
   // A number line in steps after the make-ten card is given the walk's three numbers (prepareMakeTenSteps).
   gives_numbers: (outline, index) => walksMakeTen(outline, index),
   specialize_draft(draft, context) {

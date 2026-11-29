@@ -50,48 +50,26 @@ export function recipeInitialCamera(capability: string | undefined): { yaw: numb
 export const LESSON_PLAN_CARD_LIMIT = "LESSON_PLAN_CARD_LIMIT";
 
 /** A recipe's declared flag (`numbers_in_parameters`, `ranges_fixed_once_shown`); false when absent. */
-export function recipeDeclares(capability: string | undefined, flag: "numbers_in_parameters" | "ranges_fixed_once_shown" | "revised_by_program" | "binds_many_variables" | "keeps_written_decimals" | "one_card_per_lesson"): boolean {
+export function recipeDeclares(capability: string | undefined, flag: "numbers_in_parameters" | "ranges_fixed_once_shown" | "revised_by_program" | "binds_many_variables" | "one_card_per_lesson"): boolean {
   return recipeEntry(capability)?.[flag] === true;
 }
 /**
  * A value of a program-supplied number: fixed, or computed from the card's other numbers, the starting values
  * the outline declares for the card, in the card's number order (`declared[0]` is the card's first number).
  */
-export type ProgramNumberValue = number | ((declared: readonly number[]) => number);
-
-/**
- * A trailing number input the program supplies for a recipe (`program_number_inputs`): its start and range,
- * each fixed or computed (`ProgramNumberValue`), and its label, a lesson-text key shown in the lesson's language.
- */
-export interface ProgramNumberInput {
-  initial: ProgramNumberValue;
-  min: ProgramNumberValue;
-  max: ProgramNumberValue;
-  label: string;
-}
-
-/**
- * The trailing number inputs the program supplies for a recipe (`program_number_inputs`): a number whose start
- * the program knows (fixed, or computed from the card's other numbers), which an outline may leave out. Empty
- * when the recipe declares none.
- */
-export function recipeProgramNumbers(capability: string | undefined): ReadonlyArray<ProgramNumberInput> {
-  const declared = recipeEntry(capability)?.program_number_inputs;
-  return Array.isArray(declared) ? declared as ReadonlyArray<ProgramNumberInput> : [];
-}
-
 /** What a card's number at `position` is to it (`number_roles`): undefined for a recipe that declares none. */
-export type NumberRole = "problem" | "practice" | "demonstration" | "program";
+export type NumberRole = "practice" | "demonstration";
 export function recipeNumberRole(capability: string | undefined, position: number): NumberRole | undefined {
   const roles = recipeEntry(capability)?.number_roles;
   return Array.isArray(roles) ? roles[position] as NumberRole | undefined : undefined;
 }
 
 /**
- * A tap card whose practice the program builds from its practice numbers (a "practice" role: the place-value chart,
- * the trade card, making ten, times ten, the compare card): the task, its start and its target are the program's, so
- * the model writes only the invitation, as a card practice (`card_activities`; owner, 2026-11-28: the model never names
- * a control). The trading mat is not one: its practice is a count the model chooses on the way of the trades.
+ * A tap card whose practice the program builds from its practice number (a "practice" role: the place-value chart):
+ * the task, its start and its target are the program's, so the model writes only the invitation, as a card practice
+ * (`card_activities`; owner, 2026-11-28: the model never names a control). The trading mat is not one: its practice is a
+ * count the model chooses on the way of the trades. (The cards that state their own question carry their practice in a
+ * field of their own, `card_practice`.)
  */
 export function recipeBuildsOwnPractice(capability: string | undefined): boolean {
   const roles = recipeEntry(capability)?.number_roles;
@@ -99,25 +77,15 @@ export function recipeBuildsOwnPractice(capability: string | undefined): boolean
 }
 
 /**
- * A second card: a later course visual of a kind that takes one (`second_card_label`), a demonstration only. Two
- * pictures of another kind (two place-value charts) are two cards, each with its own practice.
- */
-export function isSecondCardVisual(visuals: ReadonlyArray<{ capability: string }>, index: number): boolean {
-  const capability = visuals[index]?.capability;
-  return recipeEntry(capability)?.second_card_label !== undefined && visuals.slice(0, index).some((earlier) => earlier.capability === capability);
-}
-
-/**
  * The outline's course visuals (positions from 1) a card practice may name in `section`: tap cards that build their own
- * practice, drawn in that section or an earlier one, not a second card. A card practice names its card; the program
+ * practice, drawn in that section or an earlier one. A card practice names its card; the program
  * never picks one for it (owner, 2026-11-28: a component's inputs are explicit, the program never infers intent;
  * review of #205).
  */
 export function outlinePracticeCards(outline: Pick<LessonPlanOutline, "course_visuals">, section: number): number[] {
   const visuals = outline.course_visuals ?? [];
   return visuals.flatMap((visual, index) => (
-    recipeBuildsOwnPractice(visual.capability) && visual.create_section <= section && !isSecondCardVisual(visuals, index)
-      ? [index + 1] : []));
+    recipeBuildsOwnPractice(visual.capability) && visual.create_section <= section ? [index + 1] : []));
 }
 
 /**
@@ -138,12 +106,11 @@ export function recipeGuidance(capability: string, offered: Iterable<string>): s
 }
 
 /**
- * Whether a recipe's kind takes a second card in a later section: one whose demonstration number the program supplies
- * (`second_card_label`), or one that states its own question as the first does (`second_card`, the times-ten card).
+ * Whether a recipe's kind takes a second card in a later section: one that states its own question as the first does
+ * (`second_card`: the trade, make-ten and times-ten cards).
  */
 export function recipeTakesSecondCard(capability: string | undefined): boolean {
-  const entry = recipeEntry(capability);
-  return entry?.second_card_label !== undefined || entry?.second_card === true;
+  return recipeEntry(capability)?.second_card === true;
 }
 
 /**
@@ -270,12 +237,6 @@ export interface LessonPlanNumber {
   label?: string;
   unit?: string;
   student_control?: { kind: "slider"; step?: number };
-  /**
-   * The decimals the model wrote the starting value with, when more than it needs (0.70: 2), read from the model's
-   * own mantissa and scale; only while a recipe that keeps a written zero is offered (OLL 0029: 0.7 and 0.70 are a
-   * pair). Program-set, never asked of the model, never sent back to it.
-   */
-  written_decimals?: number;
 }
 
 export type LessonPlanMathToken =
@@ -1009,7 +970,7 @@ export function validateLessonPlanNumbers(value: unknown, path: string): unknown
   numbers.forEach((entry, index) => {
     const numberPath = `${path}[${index}]`;
     const number = record(entry, numberPath);
-    allowedKeys(number, ["initial", "min", "max", "label", "unit", "student_control", "written_decimals"], numberPath);
+    allowedKeys(number, ["initial", "min", "max", "label", "unit", "student_control"], numberPath);
     const initial = finiteNumber(number.initial, `${numberPath}.initial`);
     const min = finiteNumber(number.min, `${numberPath}.min`);
     const max = finiteNumber(number.max, `${numberPath}.max`);
@@ -1018,9 +979,6 @@ export function validateLessonPlanNumbers(value: unknown, path: string): unknown
     }
     optionalString(number.label, `${numberPath}.label`, 80);
     optionalString(number.unit, `${numberPath}.unit`, 32);
-    if (number.written_decimals !== undefined && (!Number.isInteger(number.written_decimals) || Number(number.written_decimals) < 1 || Number(number.written_decimals) > 3)) {
-      fail("LESSON_PLAN_NUMBERS", `${numberPath}.written_decimals`, "expected the written decimals, 1 to 3");
-    }
     if (number.student_control === undefined) return;
     const controlPath = `${numberPath}.student_control`;
     const control = record(number.student_control, controlPath);
@@ -1673,8 +1631,8 @@ export function validateLessonPlanOutline(value: unknown, expectedRequestParts =
       fail("LESSON_PLAN_COURSE_VISUAL", `${path}.relation`, "unsupported visual relation");
     }
     const firstPosition = firstVisualByCapability.get(visualCapability);
-    // A second card of a kind that takes one (`second_card_label`): another example, in a later section than the first
-    // card, one per kind (design note "second example and copies", PR 3).
+    // A second card of a kind that takes one (`second_card`): another example, in a later section than the first card,
+    // one per kind (design note "second example and copies", PR 3).
     const secondCard = firstPosition !== undefined && recipeTakesSecondCard(visualCapability)
       && createSection > Number((courseVisuals[firstPosition - 1] as Record<string, unknown>).create_section)
       && !secondCardsByCapability.has(visualCapability);
