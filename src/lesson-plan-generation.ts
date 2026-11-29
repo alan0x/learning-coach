@@ -1,5 +1,7 @@
 import { lessonText } from "./lesson-text.js";
 import {
+  cardPracticeFieldFault,
+  recipeCardPractice,
   isNumberLineCapability,
   recipeDeclares,
   recipeInitialCamera,
@@ -2699,6 +2701,14 @@ function lowerModelSectionDraft(
         cardRemovals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
         return;
       }
+      // The card's own fields, each of the kind its recipe declares (a practice is optional: one the plan cannot take is
+      // left out, recorded, never a repair; what a value means is the card's own to check when it builds the task).
+      const malformed = Object.entries(recipeCardPractice(capability)?.properties ?? {})
+        .map(([name, property]) => [name, cardPracticeFieldFault(fields[name], property)] as const).find(([, said]) => said !== undefined);
+      if (malformed) {
+        cardRemovals.push({ kind: "card_practice_removed", reason: "field_malformed", detail: `${itemPath}.${malformed[0]}: expected ${malformed[1]}; the task is left out` });
+        return;
+      }
       if (fault.message) cardRemovals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
       activities.push({ order: activities.length + 1, activity: {
         kind: "card_practice", card, ...fields, prompt: goal ?? prompt, hints,
@@ -3313,10 +3323,13 @@ export function withdrawSectionVisual(
   capability: string,
   expectedRequestParts: number,
   keepSectionItem = false,
+  only?: number,
 ): LessonPlanOutline | undefined {
   const visuals = outline.course_visuals ?? [];
+  // `only`: that one course visual of the kind (a later card of a kind a lesson holds one of), not every one the
+  // section creates.
   const dropped = new Set(visuals.flatMap((visual, index) => (
-    visual.capability === capability && visual.create_section === section ? [index + 1] : [])));
+    visual.capability === capability && visual.create_section === section && (only === undefined || only === index + 1) ? [index + 1] : [])));
   if (!dropped.size) return undefined;
   // A picture related to one that goes goes with it, from this section on; one an earlier section drew (already on the
   // board) stays, unlinked, a picture of its own, as the overflow and number-sharing paths unlink a card (review of
@@ -3353,8 +3366,11 @@ export function withdrawSectionVisual(
     if (entry.reusable_items) entry.reusable_items = kept;
     // A later card of a kind whose cards each state their own question (`second_card`: the times-ten card) stays when an
     // earlier one goes: its section keeps the kind (it is then the lesson's first card of it).
-    const keepsKind = (LESSON_PLAN_CAPABILITY_REGISTRY[capability as keyof typeof LESSON_PLAN_CAPABILITY_REGISTRY] as { second_card?: boolean } | undefined)?.second_card === true
-      && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability && visual.create_section === offset + 1);
+    // With `only`, a card of the kind kept beside it keeps the kind wherever it is created or used.
+    const keepsKind = ((LESSON_PLAN_CAPABILITY_REGISTRY[capability as keyof typeof LESSON_PLAN_CAPABILITY_REGISTRY] as { second_card?: boolean } | undefined)?.second_card === true
+      && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability && visual.create_section === offset + 1))
+      || (only !== undefined && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability
+        && (visual.create_section === offset + 1 || visual.use_sections.includes(offset + 1))));
     if (offset + 1 >= section && !keepsKind) entry.allowed_capabilities = entry.allowed_capabilities.filter((allowed) => allowed !== capability);
   });
   const positionMap = new Map<number, number>();
@@ -3393,6 +3409,23 @@ export function withdrawSectionVisual(
   } catch {
     return undefined;
   }
+}
+
+/**
+ * A later course visual of a kind a lesson holds one card of (`one_card_per_lesson`: the compare card), with the position
+ * of the card that stays, or undefined. The card that stays is the one drawn first (the earliest section, then the
+ * outline's order), whatever order the outline lists them in.
+ */
+export function laterOneCardVisual(outline: LessonPlanOutline): { position: number; capability: string; section: number; first: number } | undefined {
+  const visuals = (outline.course_visuals ?? []).map((visual, index) => ({ visual, position: index + 1 }));
+  for (const { visual } of visuals) {
+    if (!recipeDeclares(visual.capability, "one_card_per_lesson")) continue;
+    const kind = visuals.filter((each) => each.visual.capability === visual.capability)
+      .sort((left, right) => left.visual.create_section - right.visual.create_section || left.position - right.position);
+    const later = kind[1];
+    if (later) return { position: later.position, capability: visual.capability, section: later.visual.create_section, first: kind[0]!.position };
+  }
+  return undefined;
 }
 
 /**
@@ -4364,6 +4397,36 @@ export async function generateLessonPlanWithModel(
         `the ${capability} visual starts on at least ${recipeMinLessonNumbers(capability)} lesson numbers and the ${card} card on ${recipeMinLessonNumbers(card)}, and the outline declares ${outline.numbers?.length ?? 0}: they would share one`);
     }
   };
+  // A kind a lesson holds one card of (`one_card_per_lesson`: the compare card; lead, 2026-11-28): a later course visual
+  // of the kind goes as the outline is accepted, recorded, before any section is written for it; the first stays.
+  const dropLaterOneCards = async (): Promise<void> => {
+    for (let later = outline && laterOneCardVisual(outline); later && outline; later = laterOneCardVisual(outline)) {
+      const { position, capability, section, first } = later;
+      const withdrawn = withdrawSectionVisual(outline, section, capability, fixedRequestParts.length, section === 1, position);
+      if (!withdrawn) {
+        // The outline cannot lose it (it would not be valid without it): the card stays planned, recorded, and the
+        // compile takes it out of its section as a question this lesson cannot show again (a second card).
+        await options.on_program_adjustment?.({
+          kind: "plot_view_adjusted", section, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES, reason: "one_card_left_to_compile",
+          detail: `course visual ${position} is a second ${capability} card; the outline cannot drop it, so the compile withdraws it from section ${section}`,
+        });
+        return;
+      }
+      outline = withdrawn;
+      // The lesson keeps its card of the kind, so no section is told the picture is gone: only that a second one is.
+      // Section 1, written with the outline, is already lowered to its slots: only a card it drew itself makes it go again.
+      if (section === 1) {
+        bootstrappedFirstSection = undefined;
+        sectionErrors.delete(1);
+        drafts.length = 0;
+      }
+      await options.on_program_adjustment?.({
+        kind: "visual_removed", section, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES, reason: "one_card_per_lesson",
+        // The card that stays, by its position in the outline now (one listed after the card that went moves up a place).
+        detail: `course visual ${position} is a second ${capability} card; a lesson has one, which stays (now course visual ${first > position ? first - 1 : first})`,
+      });
+    }
+  };
   // Every accepted outline, the first and any replacement (review of #63), goes through the same steps:
   // plugin preparation, the outline-ready report, and the check for content it cannot present.
   const acceptOutline = async (): Promise<LessonPlanGenerationResult | undefined> => {
@@ -4384,6 +4447,7 @@ export async function generateLessonPlanWithModel(
     });
     const unsupported = outline.request_coverage?.find((item) => item.treatment === "unsupported");
     if (!unsupported) {
+      await dropLaterOneCards();
       await dropPicturesSharingCardNumbers();
       return undefined;
     }

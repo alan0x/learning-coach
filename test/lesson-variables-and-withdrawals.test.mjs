@@ -83,24 +83,24 @@ test("too many variables names a picture the last section drew, not a card an ea
   assert.deepEqual(result, { code: "LESSON_PLAN_OLL_SCHEMA", capability: "number_line" });
 });
 
-test("a later section can lose two pictures, each at once: a line, then an array, both on the card's practice numbers", () => {
+test("a later section can lose two pictures, each at once: a line, then a plot, both on the card's numbers", () => {
   const result = run(`
     const api = await import(${here("../lesson-plan.js")});
-    const { comparePlan, samplePlan, makeSamplePlanModelCompatible } = await import(${here("./sample-plans.mjs")});
+    const { placeValuePlan, samplePlan, makeSamplePlanModelCompatible } = await import(${here("./sample-plans.mjs")});
     const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
     const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
     // Section 1 draws a number line on a number of its own; section 2 the card, then the pictures it is given. (The
-    // compare card, on lesson numbers: the make-ten card takes none since 2026-11-28.)
+    // place-value chart, the one card still on lesson numbers: the tap cards take none since 2026-11-28.)
     const build = (pictures) => {
-      const base = comparePlan({ numbers: ["8", "6"], practice: ["7", "5"] });
+      const base = placeValuePlan({ number: 46, practice: 73, given: "numeral" });
       const s1 = base.sections[0];
       base.numbers = [...base.numbers, { initial: 14, min: 0, max: 20, label: "sum" }];
       const opening = samplePlan("number_line").sections[0].moments[0].actions.find((action) => action.action === "create");
       const plan = { ...base, sections: [
         { purpose: "Introduce the sum", reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "number_line" }],
-          moments: [{ narration: "Today: a number line.", actions: [{ ...structuredClone(opening), content: { ...structuredClone(opening.content), numbers: [6] }, placement: { relation: "new_region" }, reusable_item: 1 },
+          moments: [{ narration: "Today: a number line.", actions: [{ ...structuredClone(opening), content: { ...structuredClone(opening.content), numbers: [3] }, placement: { relation: "new_region" }, reusable_item: 1 },
             { action: "focus", references: [{ source: "local_board_item", moment: 1, item: 1 }], intent: "show the line", timing: "after_speech" }] }] },
-        { purpose: "Compare on the card", reusable_items: [...s1.reusable_items], moments: structuredClone(s1.moments), student_activities: s1.student_activities },
+        { purpose: "Pull it apart on the chart", reusable_items: [...s1.reusable_items], moments: structuredClone(s1.moments), student_activities: s1.student_activities },
       ], close: { summary: "Review the card.", focus: [{ source: "reusable", section: 2, item: 1 }] } };
       const at = plan.sections[1];
       for (const [capability, numbers] of pictures) {
@@ -112,8 +112,8 @@ test("a later section can lose two pictures, each at once: a line, then an array
       const drafts = compatible.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }));
       return { outline: stagedOutline(compatible, drafts), drafts };
     };
-    const line = ["number_line_steps", [1, 2, 3]], array = ["rectangle_unit_square_array", [3, 4]];
-    const staged = [build([line, array]), build([array]), build([])];
+    const line = ["number_line_steps", [1, 3, 2]], plot = ["function_plot", [2]];
+    const staged = [build([line, plot]), build([plot]), build([])];
     const requests = [], adjustments = [];
     let error, generated, sectionTwo = 0;
     try {
@@ -130,14 +130,14 @@ test("a later section can lose two pictures, each at once: a line, then an array
     } catch (caught) { error = caught.message.slice(0, 200); }
     console.log(JSON.stringify({ error, requests, adjustments: adjustments.filter(([kind]) => kind === "visual_removed" || kind === "sections_removed"),
       drawn: generated ? generated.lesson.steps.flatMap((step) => step.beats.flatMap((beat) => beat.actions.filter((action) => action.do === "write").map((action) => action.kind))) : [] }));
-  `, "place_value_compare");
-  assert.equal(result.error, undefined);
+  `);
+  assert.equal(result.error, undefined, JSON.stringify(result));
   assert.deepEqual(result.requests, ["lesson-plan-bootstrap", "lesson-plan-section2", "lesson-plan-section2", "lesson-plan-section2"]);
   assert.deepEqual(result.adjustments, [
     ["visual_removed", 2, "number_line_steps", "shares_tap_card_numbers"],
-    ["visual_removed", 2, "rectangle_unit_square_array", "shares_tap_card_numbers"],
+    ["visual_removed", 2, "function_plot", "shares_tap_card_numbers"],
   ]);
-  assert.ok(result.drawn.includes("place_value_compare"), JSON.stringify(result.drawn));
+  assert.ok(result.drawn.includes("place_value_chart"), JSON.stringify(result.drawn));
 });
 
 // Review of #193, B1: an OLL kind names no recipe (number_line is drawn by five, geometry by eight), so the picture

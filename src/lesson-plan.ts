@@ -50,7 +50,7 @@ export function recipeInitialCamera(capability: string | undefined): { yaw: numb
 export const LESSON_PLAN_CARD_LIMIT = "LESSON_PLAN_CARD_LIMIT";
 
 /** A recipe's declared flag (`numbers_in_parameters`, `ranges_fixed_once_shown`); false when absent. */
-export function recipeDeclares(capability: string | undefined, flag: "numbers_in_parameters" | "ranges_fixed_once_shown" | "revised_by_program" | "binds_many_variables" | "keeps_written_decimals"): boolean {
+export function recipeDeclares(capability: string | undefined, flag: "numbers_in_parameters" | "ranges_fixed_once_shown" | "revised_by_program" | "binds_many_variables" | "keeps_written_decimals" | "one_card_per_lesson"): boolean {
   return recipeEntry(capability)?.[flag] === true;
 }
 /**
@@ -690,14 +690,33 @@ function optionalString(value: unknown, path: string, max = 1_200): string | und
 }
 
 /**
- * A card practice field's kind, from its declared schema property: a whole number (and its minimum), a number or a word.
- * An enum's kind is its members' (the make-ten card's addends, 1 to 9, are whole numbers; the times-ten card's units are
- * words); whether a value is one the card takes is the card's own to check.
+ * The kind a card practice field is checked against: its declared property, an enum's being its members' (the make-ten
+ * card's addends, 1 to 9, are whole numbers; the times-ten card's units are words). Whether a value is one the card takes
+ * is the card's own to check.
  */
-function validateCardPracticeField(value: unknown, declared: CardPracticeProperty, name: string, path: string): void {
+function cardPracticeFieldKind(declared: CardPracticeProperty): CardPracticeProperty {
   const members = declared.enum ?? [];
-  const property: CardPracticeProperty = declared.type || !members.length || !members.every((member) => typeof member === "number")
+  return declared.type || !members.length || !members.every((member) => typeof member === "number")
     ? declared : { type: members.every((member) => Number.isInteger(member)) ? "integer" : "number" };
+}
+
+/**
+ * Why a card practice field is not of its declared kind (a whole number and its minimum, a number, or a word of 1 to 40
+ * characters), or undefined: the lowering leaves such a practice out, recorded, before the plan would refuse it.
+ */
+export function cardPracticeFieldFault(value: unknown, declared: CardPracticeProperty): string | undefined {
+  const property = cardPracticeFieldKind(declared);
+  if (property.type === "integer") {
+    return typeof value === "number" && Number.isInteger(value) && (property.minimum === undefined || value >= property.minimum)
+      ? undefined : `a whole number${property.minimum === undefined ? "" : `, ${property.minimum} or more`}`;
+  }
+  if (property.type === "number") return typeof value === "number" && Number.isFinite(value) ? undefined : "a finite number";
+  return typeof value === "string" && value.trim().length > 0 && value.length <= 40 ? undefined : "a non-empty word of at most 40 characters";
+}
+
+/** A card practice field's kind (`cardPracticeFieldKind`): a whole number (and its minimum), a number or a word. */
+function validateCardPracticeField(value: unknown, declared: CardPracticeProperty, name: string, path: string): void {
+  const property = cardPracticeFieldKind(declared);
   if (property.type === "integer") {
     if (typeof value !== "number" || !Number.isInteger(value) || (property.minimum !== undefined && value < property.minimum)) {
       fail("LESSON_PLAN_ACTIVITY", path, `a practice ${name} is a whole number${property.minimum === undefined ? "" : `, ${property.minimum} or more`}`);

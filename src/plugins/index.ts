@@ -136,6 +136,8 @@ export const SCHEMA_PROPERTY_ORDER = [
   "times_ten_question",
   // The make-ten card's question (owner, 2026-11-28); last, so requests without it keep their order.
   "make_ten_question",
+  // The compare card's question (owner, 2026-11-28); last, so requests without it keep their order.
+  "place_value_compare_question",
 ] as const;
 
 /** One prompt bullet: its core text and the installed plugins' sentences, or "" when empty. */

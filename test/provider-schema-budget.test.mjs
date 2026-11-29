@@ -138,13 +138,13 @@ test("within the budget nothing changes; past it, the first section's decimals o
   // Trial off: as built, byte for byte (the request hashes hold it too).
   const off = shape([], "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
   assert.deepEqual([off.defs, off.outline, off.section, off.task], [["modelDecimal"], ["#/$defs/modelDecimal"], ["#/$defs/modelDecimal"], [bounded, scales]]);
-  // Two place-value trials: the mantissa's range goes, the scale keeps 0 to 12. (How the decimals open, not a guard:
-  // trials on with no scores are no longer guarded, see the top of this file. Since the trade and make-ten cards state
-  // their questions, 2026-11-28, three or four place-value trials together open the scale too, or are past the budget
-  // with both opened, as expected there.)
-  const two = shape(["place_value_times_ten", "place_value_compare"], "buildLessonPlanAdmissionBootstrapJsonSchema");
-  assert.deepEqual([two.outline, two.section, two.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpenRange"], [{ type: "integer" }, scales]]);
-  assert.deepEqual(two.open, { modelDecimalOpenRange: { mantissa: { type: "integer" }, scale: scales } });
+  // The times-ten trial alone: the mantissa's range goes, the scale keeps 0 to 12. (How the decimals open, not a guard:
+  // trials on with no scores are no longer guarded, see the top of this file. Since the trade, make-ten and compare cards
+  // state their questions, 2026-11-28, two or more place-value trials together open the scale too, or are past the
+  // budget with both opened, as expected there.)
+  const one = shape(["place_value_times_ten"], "buildLessonPlanAdmissionBootstrapJsonSchema");
+  assert.deepEqual([one.outline, one.section, one.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpenRange"], [{ type: "integer" }, scales]]);
+  assert.deepEqual(one.open, { modelDecimalOpenRange: { mantissa: { type: "integer" }, scale: scales } });
   // Every trial on the camera request: the scale opens too.
   const all = shape(api.TRIAL_RECIPES, "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
   assert.deepEqual([all.outline, all.section, all.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpen"], [{ type: "integer" }, { type: "integer" }]]);

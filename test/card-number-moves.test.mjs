@@ -1,10 +1,8 @@
 // Pilot 1 (2026-11-27), on Coach main after #194:
 // - MT-13's make-ten card never moved: section 1 animated the first addend to 10 ("the bigger frame fills"), which the
-//   card left out, so the narration moved counters the card never showed. A move of a card's problem or practice
-//   number is refused again with a fact (what the number is, which number the demonstration moves), and left out only
-//   once the section's repairs are spent, so the lesson and the card are kept. Since 2026-11-28 the make-ten card takes
-//   no lesson numbers (its moves are targets on it: make-ten-recipe.test.mjs), so these shapes are kept on the compare
-//   card, still on lesson numbers;
+//   card left out, so the narration moved counters the card never showed. Since 2026-11-28 every tap card takes no
+//   lesson numbers (its moves are targets on it, each card's recipe tests), so a narration cannot move a number the card
+//   keeps; the shapes that left such a move out went with the slot machinery;
 // - the after-class practice is the learner's, in the guidance the outline call reads too. The number line in steps
 //   beside the make-ten card is given the walk's three numbers from the card's stated pair (make-ten-recipe.test.mjs).
 import assert from "node:assert/strict";
@@ -64,32 +62,6 @@ test("the after-class practice is the learner's: the guidance the outline call r
   }
 });
 
-// Review of #197, B1: once the repairs are spent, every move of the card's own fixed numbers in the section is left
-// out (each put back when the section compiles with it), wherever the compiled offsets fall; the card and the lesson are kept.
-const spent = (scenario, trial = "place_value_compare,place_value_trade") => run(`
-  const note = { action: "create", kind: "note", timing: "during_speech", content: { title: "比一比", items: ["8 > 5"] }, role: "explanation", placement: { relation: "new_region" } };
-  const scenarios = {
-    two1: () => { const p = sp.comparePlan({ numbers: ["8", "5"], practice: ["7", "6"] }); p.sections[0].moments.push({ narration: "换一换：10 和 3。", actions: [animate(1, 10), animate(2, 3)] }); return p; },
-    two2: () => { const p = sp.comparePlan({ numbers: ["8", "5"], practice: ["7", "6"] }); p.sections[1].moments.push({ narration: "换一换：10 和 3。", actions: [animate(1, 10), animate(2, 3)] }); return p; },
-    dup2: () => { const p = sp.comparePlan({ numbers: ["8", "5"], practice: ["7", "6"] }); p.sections[1].moments.push({ narration: "换成 10。", actions: [structuredClone(note), structuredClone(note), animate(1, 10)] }); return p; },
-    dup1: () => { const p = sp.comparePlan({ numbers: ["8", "5"], practice: ["7", "6"] }); p.sections[0].moments.push({ narration: "换成 10。", actions: [structuredClone(note), structuredClone(note), animate(1, 10)] }); return p; },
-  };
-  const log = await generate(staged(scenarios[${JSON.stringify(scenario)}]()));
-  console.log(JSON.stringify({ error: log.error, sections: log.lesson?.steps.length, ended: log.lesson?.ended_early,
-    left: log.adjustments.filter(([, , reason]) => reason === "animation_left_out").map(([, section, , detail]) => [section, detail]),
-    removed: log.adjustments.filter(([kind]) => kind === "visual_removed" || kind === "sections_removed"), written: written(log.lesson) }));
-`, trial);
-
-for (const [scenario, section, card, count] of [["two1", 1, "place_value_compare", 2], ["two2", 2, "place_value_compare", 2], ["dup1", 1, "place_value_compare", 1], ["dup2", 2, "place_value_compare", 1]]) {
-  // (The trade and make-ten cards take no lesson numbers since 2026-11-28: there is no number of theirs to move.)
-  test(`${scenario}: the repairs spent, every move of the card's fixed numbers in section ${section} is left out; the card and the lesson stay`, () => {
-    const result = spent(scenario);
-    assert.equal(result.error, undefined, result.error);
-    assert.deepEqual(result.removed, []);
-    assert.ok(result.sections >= 2, JSON.stringify(result));
-    assert.ok(result.written.includes(card), JSON.stringify(result.written));
-    assert.equal(result.left.filter(([at]) => at === section).length, count, JSON.stringify(result.left));
-    // Recorded with the card's fact, not a generic "cannot show".
-    for (const [, detail] of result.left) assert.match(detail, /which stays as written; left out$/u);
-  });
-}
+// (Retired 2026-11-28 with the slot machinery, once the compare card took explicit inputs: two1, two2, dup1, dup2, "the
+// repairs spent, every move of the card's fixed numbers is left out". No tap card takes lesson numbers any more, so no
+// card has a fixed number a move could name; a target on a card names no value: each card's recipe tests.)

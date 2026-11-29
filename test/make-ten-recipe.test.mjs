@@ -124,7 +124,7 @@ test("make_ten is a trial, off by default; with it on, the card takes no lesson 
   const offered = withTrial(`
     const api = await import(${here("../lesson-plan.js")});
     const entry = api.LESSON_PLAN_CAPABILITY_REGISTRY.make_ten;
-    console.log(JSON.stringify({ offered: api.OFFERED_RECIPES, names: api.LESSON_PLAN_CAPABILITY_NAMES, entry, hooks: Object.keys(api.RECIPE_HOOKS.make_ten), schema: api.RECIPE_SCHEMA_PROPERTIES.make_ten, order: api.SCHEMA_PROPERTY_ORDER.slice(-1) }));
+    console.log(JSON.stringify({ offered: api.OFFERED_RECIPES, names: api.LESSON_PLAN_CAPABILITY_NAMES, entry, hooks: Object.keys(api.RECIPE_HOOKS.make_ten), schema: api.RECIPE_SCHEMA_PROPERTIES.make_ten, order: api.SCHEMA_PROPERTY_ORDER.filter((name) => name === "make_ten_question") }));
   `);
   const { entry } = offered;
   assert.equal(offered.offered.at(-1), "make_ten");
@@ -420,6 +420,24 @@ test("a practice the card cannot set drops that task alone, recorded; the card s
     assert.deepEqual(result[id].adjustments.map((each) => [each.kind, each.reason]), [["activity_removed", "practice_not_drawable"]], id);
     assert.match(result[id].adjustments[0].detail, pattern, id);
     assert.equal(result[id].lesson.steps[0].beats[0].actions[0].kind, "make_ten", `${id}: the card stays`);
+  }
+});
+
+test("an addend the plan cannot take (as text, not whole, or missing) leaves that practice out, recorded; never a repair (review of #216)", () => {
+  const result = generate(`
+    const out = {};
+    for (const [name, change] of [["text", (entry) => { entry.first_addend = "7"; }], ["fraction", (entry) => { entry.first_addend = 7.5; }], ["missing", (entry) => { delete entry.second_addend; }]]) {
+      const plan = sp.makeTenPlan({ numbers: [8, 6], practice: [7, 5] });
+      out[name] = await run(plan, { reply: (request, draft) => { for (const entry of draft.make_ten_practice ?? []) change(entry); return draft; } });
+    }
+    console.log(JSON.stringify(out));
+  `);
+  for (const name of ["text", "fraction", "missing"]) {
+    const each = result[name];
+    assert.equal(each.error, undefined, `${name}: ${each.error}`);
+    assert.deepEqual([each.requests, each.rejected, each.tasks], [["lesson-plan-bootstrap", "lesson-plan-section2"], [], []], name);
+    assert.deepEqual(each.adjustments.filter(([kind]) => kind === "card_practice_removed"), [["card_practice_removed", 1, null, "field_malformed"]], name);
+    assert.equal(each.cards.length, 1, `${name}: the card stays`);
   }
 });
 

@@ -9,7 +9,7 @@ import { TIMES_TEN_PLACES, TIMES_TEN_TARGETS } from "./place-value-times-ten-mov
 import { PLACE_VALUE_TRADE_OPERATIONS, PLACE_VALUE_TRADE_TARGETS } from "./place-value-trade-moves.js";
 import { MAKE_TEN_ADDENDS, MAKE_TEN_TARGETS } from "./make-ten-moves.js";
 import { SECOND_CARDS } from "./second-card.js";
-import { COMPARE_MOST } from "./place-value-compare-moves.js";
+import { COMPARE_NUMERAL_LENGTH, COMPARE_TARGETS } from "./place-value-compare-moves.js";
 
 // Counts a recipe draws, as whole numbers from min to max. The compiler fits slider ranges to them and
 // refuses a stated count outside them (Coach #78); the card text quotes the same numbers.
@@ -355,41 +355,46 @@ export const MATH_RECIPES = {
   },
   // OLL decision 0029 (a trial): comparing two numbers by place, from the largest place down: two rows of one chart,
   // lined up by place; the learner judges each place from the left ("Same" or "Different", the card's own buttons),
-  // then chooses >, = or <. The model writes the question's pair as written (0.70 keeps its zero) and a practice pair;
-  // the program supplies "compared" (0: no column judged), which the demonstration animates while the card judges one
-  // column at a time and then chooses the sign (owner, 2026-11-27: the demonstration reaches the sign; no check
-  // enforces it). The program makes the learner's task on the practice pair.
+  // then chooses >, = or <. The model states the question's pair as written (0.70 keeps its zero); the demonstration
+  // moves the card's own "compared" by a target on it (the card judges one place at a time and then chooses the sign;
+  // owner, 2026-11-27: the guidance asks for the sign, no check enforces it); the practice, when there is one, is
+  // another pair the model writes on the card, and the program makes the learner's task on it.
   place_value_compare: {
     parts: ["whole"],
-    number_inputs: ["first", "second", "practice_first", "practice_second", "compared"],
-    number_roles: ["problem", "problem", "practice", "practice", "demonstration"],
-    // A move of the pair or the practice pair is refused with what the number is to the card (as #197's cards): the
-    // card would sit still while the narration moved it.
-    wrong_number_moves: "refused",
+    // The card takes no lesson numbers (owner, 2026-11-28: the component defines its data; the program never infers the
+    // question from where a number stands). The model states the question in its parameters
+    // (`place_value_compare_question`), moves the card's own "compared" by a target on the card
+    // (`place_value_compare_moves`) and, when it wants one, writes the after-class practice on the card
+    // (`place_value_compare_practice`). No target carries a value, so a demonstration cannot stop on a value the model
+    // wrote (review 3).
+    number_inputs: [],
+    number_input_policies: [],
+    numbers_in_parameters: true,
+    // A lesson has one compare card: a later one planned in the outline goes there, recorded (lead, 2026-11-28).
+    one_card_per_lesson: true,
+    // Its demonstration: a target on the card's own compared, by course visual (a moment's `place_value_compare_moves`);
+    // `start_over` starts it again (the replay). Its practice: another pair as written (a section's
+    // `place_value_compare_practice`), on the lesson's card. Each is offered only with the recipe.
+    card_moves: { collection: "place_value_compare_moves", target: "compared", targets: COMPARE_TARGETS, restart: "start_over" },
+    card_practice: { collection: "place_value_compare_practice", properties: {
+      first: { type: "string", maxLength: COMPARE_NUMERAL_LENGTH },
+      second: { type: "string", maxLength: COMPARE_NUMERAL_LENGTH },
+    } },
     card_name: "compare card",
-    number_names: ["first number", "second number", "practice first number", "practice second number", "places compared"],
-    number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }],
-    // Compared starts at 0 whatever the outline holds (the card opens with no column judged), so the program
-    // supplies it: an outline that declares only the four numbers before it gets it, from 0 to the most any pair can
-    // reach (seven columns, then the sign).
-    program_number_inputs: [{ initial: 0, min: 0, max: COMPARE_MOST, label: "从左边起比了几位" }],
-    // The card starts on no fewer: an outline that declares fewer loses it at once (a section cannot add one).
-    min_lesson_numbers: 5,
-    parameter_names: [],
-    model_parameter_names: [],
-    required_model_schema_parameters: [],
-    semantic_parameters: [],
+    parameter_names: ["place_value_compare_question"],
+    model_parameter_names: ["place_value_compare_question"],
+    required_model_schema_parameters: ["place_value_compare_question"],
+    semantic_parameters: ["place_value_compare_question"],
     output_kinds: ["place_value_compare"],
-    // Up to seven lesson variables (the pair, their written decimals, compared, the learner's two): when a lesson
-    // holds too many, the card is the picture that goes.
+    // Seven lesson variables (the pair, their written decimals, compared, the learner's two), in every lesson: a practice
+    // may come in a later section, so the card binds them all over its whole range. When a lesson holds too many, the
+    // card is the picture that goes.
     binds_many_variables: true,
     // No control: the learner works the card by its own taps; the model never names one, and the card's own fixed
     // text says how it is used.
     student_controls: [],
     required_features: ["compare_by_place"],
-    // 0.7 and 0.70 are a pair (OLL 0029): the outline's numbers keep the decimals the model wrote them with.
-    keeps_written_decimals: true,
-    model_guidance: "按数位比大小（数位表上两个数各占一行，按数位对齐，从最高位一位一位比，第一个不一样的数位决定，后面的数位不影响）：多位数比较（到百万位）和小数比较（到千分位），问哪个大、为什么、怎么比、相等吗（0.7和0.70）。不用于数轴上的位置、凑整、加减、展开式、分数比较、二年级用方块比。outline 的 numbers 依次是五个角色，每个数的 label 用课的语言写它的角色（如 first number、第一个数）：first、second 题目的两个数，照题目写，小数末尾写出来的0要保留（0.70 写 mantissa 70、scale 2；0.7 写 7、1，不要补0）；practice_first、practice_second 练习的两个数（另一对，不是题目的，换顺序也不算，也不是同样的值换个写法）；compared 写0：表一开始一位也没比。演示时把 compared 动画到 1、2……：每到一个值，程序从左边起判断一位（一样的标=，第一个不一样的标≠，后面的位不影响），最后再选好符号；演示一直比到选好符号：动画的最后一个值写8，程序比完该比的位就选好符号（不用自己数有几位）；compared 和它的值只给程序用，话里不说。别的数不动画。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。练习：要留练习时写一道 card_activities，goal 只请孩子课后在卡片上做练习的数（如“课后在卡片上比一比 0.8 和 0.80”），孩子自己从左边起一位一位比，再选符号；goal 和提示不写练习的答案（不写哪个大，不写 >、<、=）。说数位用名字（十位、十分位、tens），不说怎么点卡片",
+    model_guidance: "按数位比大小（数位表上两个数各占一行，按数位对齐，从最高位一位一位比，第一个不一样的数位决定，后面的数位不影响）：多位数比较（到百万位）和小数比较（到千分位），问哪个大、为什么、怎么比、相等吗（0.7和0.70）。不用于数轴上的位置、凑整、加减、展开式、分数比较、二年级用方块比。这张卡片不用 outline 的 numbers：大纲不为它写数，它也没有可以动画的数。一课只用一张这种卡片。卡片的 parameters 里写 place_value_compare_question，两项都写：first、second 是题目的两个数，按题目的顺序，照题目的写法写成文字（\"3519\"、\"0.62\"），小数末尾写出来的0要保留，没写的不补（0.50 写 \"0.50\"，0.5 写 \"0.5\"）。卡片画得出的题：每个数在 0 到 9999999.999 之间、最多三位小数；两个数从最高位到写出的最低位最多七位（1000000和999999；3456.789和3456.798）；两个数的写法不完全一样（0.5和0.50可以）。演示只动卡片自己的“从左边起比了几位”：在 moment 的 place_value_compare_moves 写这张卡片（course_visual）和目标 compared——next_place 再比一位（决定大小的那一位比完后，还要再走一步才选好符号），to_sign 一位一位比到决定大小的那一位、再选好符号，start_over 从头再演示一遍；程序一位一位地演，讲到哪一步就在那个 moment 写。演示最后要选好符号：一位一位讲就每个 moment 写 next_place，讲到结论时写 to_sign（不用自己数有几位）；目标只给程序用，话里不说。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。练习：要留练习时写一道 place_value_compare_practice（这张卡片的练习只写在这里），写这张卡片（course_visual）、练习的 first 和 second（另一对，照写法写成文字；不是题目的，换顺序也不算，也不是同样的值换个写法）；goal 只请孩子课后在卡片上做练习的数（如“课后在卡片上比一比 0.3 和 0.30”），孩子自己从左边起一位一位比，再选符号；goal 和提示不写练习的答案（不写哪个大，不写 >、<、=）。说数位用名字（十位、十分位、tens），不说怎么点卡片",
   },
   rectangle_unit_square_array: {
     parts: ["whole", "unit_square", "row", "column", "interior", "boundary", "primary_control", "secondary_control"],
@@ -596,6 +601,11 @@ const MATH_SCHEMA_PROPERTIES = {
     unit: { enum: [...TIMES_TEN_PLACES] },
     asked_unit: { enum: [...TIMES_TEN_PLACES] },
   }, required: ["kind", "amount", "unit", "asked_unit"] } },
+  // The compare card's question, stated once (owner, 2026-11-28): the two numbers as written, as text (0.70 keeps its zero).
+  place_value_compare: { place_value_compare_question: { type: "object", properties: {
+    first: { type: "string", maxLength: COMPARE_NUMERAL_LENGTH },
+    second: { type: "string", maxLength: COMPARE_NUMERAL_LENGTH },
+  }, required: ["first", "second"] } },
   solid_3d: {
     // The compiler checks the fields (each solid's shape and sizes), so the schema carries no strictness keywords.
     solids: { type: "array", minItems: 1, maxItems: 2, items: { type: "object", properties: {
