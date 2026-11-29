@@ -1,18 +1,15 @@
 // A second card of a kind (design note "second example and copies", PR 3; owner direction and lead, 2026-11-27): a
 // later section draws another card of the kind on another example, a demonstration only. The example is the section's
-// own: its create writes the example's two numbers as role-named parameters (example_first_addend, ...), never
+// own: its create writes the example's two numbers as role-named parameters (example_first_number, ...), never
 // outline numbers; the program supplies the one number its demonstration moves (a lesson number appended before that
 // section is written, `prepare_section`) and binds the create to it. The pair is drawn as written; the practice, its
 // task and its answer row stay on the lesson's first card. These rules are pure, so the compiler, the section facts
 // and the walk of the lesson's numbers agree.
-import { makeTenFault, makeTenFaultText, makeTenFreshCount, placeValueTradeFault, placeValueTradeFaultText } from "octos-lesson-language/plugin-math";
-import { makeTenStartValues } from "./make-ten-moves.js";
+import { placeValueTradeFault, placeValueTradeFaultText } from "octos-lesson-language/plugin-math";
 import { placeValueTradeColumnsOf, placeValueTradeThousandths, tradeDecimal } from "./place-value-trade-moves.js";
 
 /** The kinds that take a second card, each with its example's parameters and what the program supplies. */
 export const SECOND_CARDS = {
-  make_ten: { parameters: ["example_first_addend", "example_second_addend"], demonstration: 4, label: "第二个例子：大数那一框里有几个", max: 10,
-    starts: "starts where the second card's example starts: the bigger addend's count" },
   place_value_trade: { parameters: ["example_first_number", "example_second_number"], demonstration: 4, label: "第二个例子：做完了几列", max: 6,
     starts: "starts where the second card's example starts: 0 columns finished" },
 } as const;
@@ -53,14 +50,6 @@ export function exampleStart(capability: SecondCardKind, example: readonly numbe
   const [x, y] = example as [number, number];
   if (![x, y].every((value) => Number.isFinite(value))) return { fault: `the second ${cardName(capability)} writes its example's two numbers (${SECOND_CARDS[capability].parameters.join(", ")})` };
   const same = (a: number, b: number, c: number, d: number, ordered: boolean) => (a === c && b === d) || (!ordered && a === d && b === c);
-  if (capability === "make_ten") {
-    const [a, b, pa, pb] = makeTenStartValues(first);
-    const fault = makeTenFault(x, y);
-    if (fault) return { fault: `the second make-ten card's example: ${makeTenFaultText(fault, x, y)}` };
-    if (same(x, y, a!, b!, false)) return { fault: `the second make-ten card's example ${x} + ${y} is the question's pair` };
-    if (same(x, y, pa!, pb!, false)) return { fault: `the second make-ten card's example ${x} + ${y} is the practice pair, which the learner works after class` };
-    return { start: [x, y, pa!, pb!, makeTenFreshCount(x, y), 0] };
-  }
   if (capability === "place_value_trade") {
     const operation = firstParameters?.operation;
     const [a, b, pa, pb] = first;
@@ -81,7 +70,7 @@ export function exampleStart(capability: SecondCardKind, example: readonly numbe
   return { fault: `the ${capability} card takes no second card of this kind` };
 }
 
-export const cardName = (capability: SecondCardKind) => ({ make_ten: "make-ten card", place_value_trade: "place-value trade card" })[capability];
+export const cardName = (capability: SecondCardKind) => ({ place_value_trade: "place-value trade card" })[capability];
 
 /** The example as a plain pair, as the lesson writes it (trade values may be decimals in thousandths). */
 export const exampleText = (capability: SecondCardKind, start: readonly number[]) => (capability === "place_value_trade"

@@ -43,7 +43,27 @@ export function makeSamplePlanModelCompatible(plan) {
 
 export function samplePlan(capability) {
   const plan = samplePlanOf(capability);
-  return capability === "place_value_times_ten" ? asTimesTenSample(plan) : plan;
+  return capability === "place_value_times_ten" ? asTimesTenSample(plan) : capability === "make_ten" ? asMakeTenSample(plan) : plan;
+}
+
+/**
+ * The make-ten card (OLL decision 0027; owner, 2026-11-28: explicit inputs) takes no lesson numbers: the sample states
+ * its question (8 + 6), moves the card by a target on it (the ten made) and practises 7 + 5.
+ */
+function asMakeTenSample(plan) {
+  delete plan.numbers;
+  const first = plan.sections[0];
+  const moment = first.moments[0];
+  moment.actions = moment.actions.flatMap((action) => {
+    if (action.action === "create") return [{ ...action, content: { capability: "make_ten", parameters: { make_ten_question: { first_addend: 8, second_addend: 6 } } } }];
+    if (action.action === "animate") return [{ action: "card_move", card: { section: 1, item: 1 }, to: "ten_made", timing: "during_speech" }];
+    return [action];
+  });
+  first.student_activities = [{
+    kind: "card_practice", card: { section: 1, item: 1 }, first_addend: 7, second_addend: 5,
+    prompt: "After class, make a ten with 7 + 5 on the card.", hints: ["Watch the frames."],
+  }];
+  return plan;
 }
 
 /**
@@ -339,28 +359,28 @@ export function placeValueTradePlan({ operation, numbers, practice, steps, promp
 }
 
 /**
- * A make-ten lesson (OLL decision 0027) as a model writes it: the question's pair, a practice pair, and the two
- * numbers the program supplies (the count in the bigger frame at the bigger number, the count moved 0); the
- * demonstration as values of the count in moments of their own (10 by default), and the practice as a number target
- * on the count (10). `typed` adds a model's typed question in section 2, placed by the card.
+ * A make-ten lesson (OLL decision 0027) as a model writes it (owner, 2026-11-28: explicit inputs): the question's pair as
+ * the question writes it (`numbers`, stated in `make_ten_question`), the demonstration as targets on the card in moments
+ * of their own (`moves`: the ten made by default), and the practice, when there is one, as another pair on the card.
+ * `typed` adds a model's typed question in section 2, placed by the card.
  */
-export function makeTenPlan({ numbers, practice, steps = [10], prompt, hints = ["How many more does the bigger number need to make ten?"], typed = false }) {
+export function makeTenPlan({ numbers, practice, moves = ["ten_made"], prompt, hints = ["How many more does the bigger number need to make ten?"], typed = false }) {
   const plan = samplePlan("make_ten");
-  const written = [...numbers, ...practice, Math.max(...numbers), 0];
-  plan.numbers = written.map((initial, position) => ({ initial, min: 0, max: position === 4 ? 10 : position === 5 ? 4 : initial, label: ["first number", "second number", "practice first", "practice second", "in the bigger frame", "moved"][position] }));
   const first = plan.sections[0].moments[0];
-  first.actions = first.actions.filter((action) => action.action !== "animate");
-  first.actions[0].content = { capability: "make_ten", parameters: {}, numbers: [1, 2, 3, 4, 5, 6] };
-  plan.sections[0].moments.push(...steps.map((value, index) => ({
+  first.actions = first.actions.filter((action) => action.action !== "card_move");
+  first.actions[0].content = { capability: "make_ten", parameters: numbers === undefined ? {} : { make_ten_question: { first_addend: numbers[0], second_addend: numbers[1] } } };
+  plan.sections[0].moments.push(...moves.map((to, index) => ({
     narration: `Step ${index + 1}.`,
-    actions: [{ action: "animate", number: 5, end_value: value, duration_intent: "brief", timing: "during_speech" }],
+    actions: [{ action: "card_move", card: { section: 1, item: 1 }, to, timing: "during_speech" }],
   })));
-  plan.sections[0].student_activities = [{
-    kind: "number_target",
-    prompt: prompt ?? "Your turn: make a ten with the new pair.",
-    number_controls: [{ number: 5, controls: ["slider"] }],
-    value: 10, tolerance: 0.5, hints,
-  }];
+  if (practice) {
+    plan.sections[0].student_activities = [{
+      kind: "card_practice", card: { section: 1, item: 1 }, first_addend: practice[0], second_addend: practice[1],
+      prompt: prompt ?? "Your turn: make a ten with the new pair.", hints,
+    }];
+  } else {
+    delete plan.sections[0].student_activities;
+  }
   if (typed) {
     plan.sections[1].student_activities = [{
       kind: "numeric_answer", prompt: `What is ${numbers[0]} + ${numbers[1]}?`, answer: String(numbers[0] + numbers[1]), check: String(numbers[0] + numbers[1]),

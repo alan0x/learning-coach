@@ -1,6 +1,6 @@
 // Recipe hooks of the math plugin.
 import { compileMathExpression } from "octos-lesson-language";
-import { LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, type LessonPlan, type LessonPlanMathToken, type LessonPlanOutline, type LessonPlanSectionDraft, type LessonPlanVisualContent } from "../lesson-plan.js";
+import { type LessonPlan, type LessonPlanMathToken, type LessonPlanOutline, type LessonPlanSectionDraft, type LessonPlanVisualContent } from "../lesson-plan.js";
 import { lessonText, lessonTextLanguage } from "../lesson-text.js";
 import { assertRange, fail, mathExpressionToOll, optionalNumber, parameters, safeFunctionExpression } from "../recipe-kit.js";
 import { implicitSurfaceDomain } from "../scene3d-surfaces.js";
@@ -11,7 +11,7 @@ import { formulaError, formulaFunctions, parseModelFormula } from "./math-formul
 import { BASE_TEN_DRAWN, baseTenColumns, baseTenMoves, baseTenState } from "./base-ten-moves.js";
 import { placeValueChartOutlineFault, placeValueMoves, placeValueState } from "./place-value-moves.js";
 import { TRADE_NUMBER, placeValueTradeColumnsOf, placeValueTradeMoves, placeValueTradeStartFault, placeValueTradeState, placeValueTradeThousandths } from "./place-value-trade-moves.js";
-import { MAKE_TEN_NUMBER, makeTenMoves, makeTenState } from "./make-ten-moves.js";
+import { makeTenCardOf } from "./make-ten-moves.js";
 import { SECOND_CARDS, exampleOf, exampleStart, isSecondCard, isSecondCardKind } from "./second-card.js";
 import { COMPARE_MOST, COMPARE_NUMBER, compareMoves, compareOutlineFault, compareState } from "./place-value-compare-moves.js";
 import { plotCurveNumbers, plotSampleNumbers, validatePlotSampleNumbers, normalizePlotDraftBindings } from "./plot-bindings.js";
@@ -221,27 +221,8 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     },
   },
   make_ten: {
-    // The card's numbers have no control: the learner works it by its own taps (OLL 0027; owner, 2026-11-24: the
-    // model never names a control). Each number's range is its own value; the count in the bigger frame runs to 10
-    // and the count moved to 4 (the program's own numbers). The compiler checks every number and each step itself.
-    fit_numbers(content, plan) {
-      // A second card's one number is the program's own demonstration count, whose range it set (second-card.ts).
-      if (isSecondCard("make_ten", content, plan.sections)) return new Map();
-      const numbers = content.numbers ?? [];
-      const definitions = numbers.map((number) => plan.numbers?.[number - 1]);
-      if (!definitions.length || definitions.some((definition) => !definition)) return new Map();
-      definitions.forEach((definition, position) => {
-        definition!.min = position >= MAKE_TEN_NUMBER.filled ? 0 : Math.min(0, definition!.initial);
-        definition!.max = position === MAKE_TEN_NUMBER.filled ? 10 : position === MAKE_TEN_NUMBER.moved ? 4 : Math.max(0, definition!.initial);
-        delete definition!.student_control;
-        delete definition!.unit;
-      });
-      return new Map();
-    },
-    // The count in the bigger frame moves forward from the bigger number to 10; nothing else moves.
-    second_card: (content, sections, numbers) => secondCardState("make_ten", content, sections, numbers),
-    number_moves: { state: makeTenState, moves: makeTenMoves },
-    // The pair, the count in the bigger frame and the count moved.
+    // The card takes no lesson numbers (owner, 2026-11-28): its question is its parameters, its demonstration a target
+    // on the card. The pair, the count in the bigger frame and the count moved: four.
     planned_variables: () => 4,
   },
   place_value_times_ten: {
@@ -594,13 +575,6 @@ function requestsTwoIndependentPoints(request: string): boolean {
   return /(?:两个|两)\s*(?:个)?(?:可以|可)?(?:分别|独立|各自).{0,8}(?:移动|调整).{0,4}点|(?:分别|独立|各自).{0,8}(?:移动|调整).{0,8}(?:两个点|两点)|two.{0,12}(?:independent|separate).{0,12}(?:point|sample)/i.test(request);
 }
 
-/**
- * A number line in steps that walks a making-ten sum again, in a section after the make-ten card (pilot 1, MT-13: the
- * line wrote one step and then took the card's count moved). The program writes the walk's three numbers from the card's
- * pair, as lesson numbers of the line's own that the card never names: the start (the bigger addend), the step that
- * makes ten and the step left (8 + 5: 8, +2, +3). Appended before that section is written, so no earlier part changes;
- * once per outline. Only when the card leads the outline's numbers (its pair is numbers 1 and 2) and the pair makes ten.
- */
 /** A second card's positions and state when drawn (`second_card`): from the lesson's first card of the kind and the example. */
 function secondCardState(capability: string, content: LessonPlanVisualContent, sections: ReadonlyArray<{ moments: ReadonlyArray<{ actions: ReadonlyArray<unknown> }> }>, numbers: ReadonlyArray<{ initial: number }>):
   { positions: number[]; started: number[] } | undefined {
@@ -632,14 +606,23 @@ function prepareSecondCards(outline: LessonPlanOutline, section: number, languag
   }
 }
 
-function prepareMakeTenSteps(outline: LessonPlanOutline, section: number, language?: string): void {
-  const visuals = outline.course_visuals ?? [];
+/**
+ * A number line in steps that walks a making-ten sum again, in a section after the make-ten card (pilot 1, MT-13: the
+ * line wrote one step and then took the card's count moved). The program writes the walk's three numbers from the card's
+ * pair, as lesson numbers of the line's own that the card never names: the start (the bigger addend), the step that
+ * makes ten and the step left (8 + 5: 8, +2, +3). Appended before that section is written, so no earlier part changes;
+ * once per outline. The pair is the lesson's first make-ten card's, as an earlier section stated it (`make_ten_question`:
+ * the card takes no lesson numbers since 2026-11-28), and only a pair the card shows.
+ */
+function prepareMakeTenSteps(outline: LessonPlanOutline, section: number, drafts: readonly LessonPlanSectionDraft[], language?: string): void {
   const numbers = outline.numbers ?? [];
-  if (!visuals.some((visual) => visual.capability === "number_line_steps" && visual.create_section === section)) return;
-  const firstNumbered = visuals.find((visual) => (LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[visual.capability as keyof typeof LESSON_PLAN_CAPABILITY_NUMBER_LIMITS] ?? 0) > 0);
-  if (firstNumbered?.capability !== "make_ten" || firstNumbered.create_section >= section || numbers.length < 2) return;
-  const [a, b] = [numbers[0]!.initial, numbers[1]!.initial];
-  if (![a, b].every((value) => Number.isInteger(value) && value >= 1 && value <= 9) || a + b <= 10) return;
+  if (!(outline.course_visuals ?? []).some((visual, index) => visual.create_section === section && walksMakeTen(outline, index))) return;
+  const created = drafts.slice(0, section - 1).flatMap((draft) => draft.moments.flatMap((moment) => moment.actions))
+    .find((action) => action.action === "create" && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability === "make_ten");
+  if (created?.action !== "create") return;
+  const found = makeTenCardOf((created.content as LessonPlanVisualContent).parameters?.make_ten_question);
+  if ("fault" in found) return;
+  const { a, b } = found.problem;
   const big = Math.max(a, b), toTen = 10 - big, rest = Math.min(a, b) - toTen;
   const labels = ["数轴的起点（大数）", "补成十的一步", "剩下的一步"].map((label) => lessonText(language, label));
   if (numbers.some((number) => number.label === labels[0]) || numbers.length + 3 > 16) return;
@@ -647,6 +630,14 @@ function prepareMakeTenSteps(outline: LessonPlanOutline, section: number, langua
     { initial: big, min: 0, max: 20, label: labels[0]! },
     { initial: toTen, min: 0, max: 10, label: labels[1]! },
     { initial: rest, min: 0, max: 10, label: labels[2]! }];
+}
+
+/** Whether the course visual at `index` is a number line in steps drawn after the lesson's first make-ten card. */
+function walksMakeTen(outline: LessonPlanOutline, index: number): boolean {
+  const visuals = outline.course_visuals ?? [];
+  const line = visuals[index];
+  const card = visuals.find((visual) => visual.capability === "make_ten");
+  return line?.capability === "number_line_steps" && card !== undefined && card.create_section < line.create_section;
 }
 
 function prepareTwoPointOutline(outline: LessonPlanOutline, request: string, language?: string): void {
@@ -694,7 +685,9 @@ function specializeTwoPointDraft(
 
 export const MATH_PLUGIN_HOOKS: PluginHooks = {
   prepare_outline: (outline, { request, language }) => prepareTwoPointOutline(outline, request, language),
-  prepare_section: (outline, section, { language }) => { prepareMakeTenSteps(outline, section, language); prepareSecondCards(outline, section, language); },
+  prepare_section: (outline, section, { language, drafts = [] }) => { prepareMakeTenSteps(outline, section, drafts, language); prepareSecondCards(outline, section, language); },
+  // A number line in steps after the make-ten card is given the walk's three numbers (prepareMakeTenSteps).
+  gives_numbers: (outline, index) => walksMakeTen(outline, index),
   specialize_draft(draft, context) {
     specializeTwoPointDraft(draft, context.outline, context.request);
     normalizePlotDraftBindings(draft, context);

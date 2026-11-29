@@ -10,8 +10,8 @@ import {
   placeValueTradeDemoState, placeValueTradeFacts, placeValueTradeProblemOn, placeValueTradeStepSentences,
 } from "octos-lesson-language/plugin-math";
 import { TRADE_NUMBER, placeValueTradeColumnsOf, placeValueTradeStartFault, placeValueTradeThousandths, tradeDecimal } from "./place-value-trade-moves.js";
-import { MAKE_TEN_PLACES, makeTenFrame, makeTenFreshCount, makeTenProblemOf, makeTenStepSentences, makeTenToTen } from "octos-lesson-language/plugin-math";
-import { MAKE_TEN_NUMBER, makeTenNext, makeTenStartFault, makeTenStartValues } from "./make-ten-moves.js";
+import { MAKE_TEN_PLACES, makeTenFrame, makeTenStepSentences, makeTenToTen } from "octos-lesson-language/plugin-math";
+import { makeTenCardOf, makeTenNext, makeTenPath } from "./make-ten-moves.js";
 import { placeValueTimesTenDemoState, placeValueTimesTenFacts, placeValueTimesTenStepSentences } from "octos-lesson-language/plugin-math";
 import { timesTenDecimal, timesTenPath, timesTenProblemOf } from "./place-value-times-ten-moves.js";
 import type { LessonPlanVisualContent } from "../lesson-plan.js";
@@ -113,40 +113,53 @@ export const MATH_SECTION_FACTS: Record<string, SectionFactsHook> = {
       after_class_practice: [tradeDecimal(pa), tradeDecimal(pb)],
     } };
   },
-  // The make-ten card in its own terms (OLL 0027), once it is drawn: the pair and its sum, which frame fills (the
-  // bigger number's) and which gives, how many cross to make ten and the ones left then, where the demonstration
-  // stands (the count in the bigger frame now, each frame's count), what the next value does in the card's own
-  // sentences, where the demonstration goes (the bigger frame full, 10: owner, 2026-11-27; information only, no check
-  // enforces it, OLL 0027 §9), and the practice pair.
-  make_ten: ({ established, numbers, state, language }) => {
-    if (!numbers || !established?.numbers?.length) return {};
-    const lessonNumbers = established.numbers;
-    const values = makeTenStartValues(lessonNumbers.map((number) => Number(numbers[number - 1]?.initial ?? 0)));
-    if (makeTenStartFault(values)) return {};
+  // The make-ten card in its own terms (OLL 0027), once it is drawn: the question as stated and its sum, which frame fills
+  // (the bigger number's) and which gives, how many cross to make ten and the ones left then, where the demonstration
+  // stands (the count in the bigger frame at the step the earlier sections compiled to, each frame's count), the next
+  // target with what it does in the card's own sentences and the target that makes the ten (owner, 2026-11-27: the
+  // demonstration reaches ten; information only, no check enforces it, OLL 0027 §9), and the practice when one was
+  // built. A later card of the kind being written is told the lesson's first card and its practice.
+  make_ten: ({ established, card, language }) => {
     const cardLanguage = /^en(?:-|$)/iu.test(language ?? "") ? "en-US" : "zh-CN";
-    const [a, b, pa, pb] = values as [number, number, number, number];
-    const problem = makeTenProblemOf(a, b);
-    const start = makeTenFreshCount(a, b);
-    // The count is the bigger number when the card is drawn; a step the card refuses does not change it. It is read
-    // as the card reads its own field: a whole number from the bigger number to 10 (OLL's makeTenState).
-    const now = Number(state.get(lessonNumbers[MAKE_TEN_NUMBER.filled]!) ?? start);
-    const filled = Number.isFinite(now) ? Math.min(MAKE_TEN_PLACES, Math.max(start, Math.floor(now + 1e-9))) : start;
-    const card = { problem, moved: filled - start };
+    // The question as stated, in the card's own terms (the model wrote it; the program says what it shows).
+    const said = (content: LessonPlanVisualContent | undefined) => {
+      const question = (content?.parameters as Record<string, unknown> | undefined)?.make_ten_question as Record<string, unknown> | undefined;
+      return question ? { first_addend: question.first_addend, second_addend: question.second_addend } : undefined;
+    };
+    // A later card of the kind, being written: the lesson's first card and its practice, so its own example is another.
+    if (!established) {
+      const first = card?.first;
+      return first ? { facts: {
+        lesson_first_card: said(first.established),
+        ...(first.practice ? { after_class_practice: first.practice } : {}),
+      } } : {};
+    }
+    const found = makeTenCardOf((established.parameters as Record<string, unknown> | undefined)?.make_ten_question);
+    if ("fault" in found) return {};
+    const { problem } = found;
+    const { a, b } = problem;
+    const path = makeTenPath(problem);
+    // Where the demonstration stands: the step the card shows as the earlier sections compiled (what played).
+    const at = Math.min(path.length - 1, Math.max(0, Math.round(card?.step ?? 0)));
+    const filled = path[at]!;
+    const state = { problem, moved: filled - path[0]! };
     return { facts: {
-      numbers: lessonNumbers,
-      pair: [a, b],
+      question: said(established),
       sum: a + b,
       fills: { number: Math.max(a, b), frame: problem.big === 0 ? "first" : "second" },
       gives: Math.min(a, b) === Math.max(a, b) ? b : Math.min(a, b),
       to_make_ten: makeTenToTen(problem),
       ones_left: problem.left,
       in_bigger_frame_now: filled,
-      demonstration_to: { in_bigger_frame: MAKE_TEN_PLACES },
-      frames_now: [makeTenFrame(card, 0).count, makeTenFrame(card, 1).count],
+      frames_now: [makeTenFrame(state, 0).count, makeTenFrame(state, 1).count],
+      // The card moves only by a target on it (make_ten_moves), never by a lesson number: it has none.
       ...(filled < MAKE_TEN_PLACES
-        ? { next: { value: filled + 1, does: makeTenNext(a, b, filled), says: makeTenStepSentences(problem, filled, filled + 1, cardLanguage) } }
+        ? {
+          next: { target: "next_counter", in_bigger_frame: filled + 1, does: makeTenNext(a, b, filled), says: makeTenStepSentences(problem, filled, filled + 1, cardLanguage) },
+          ten: { target: "ten_made", in_bigger_frame: MAKE_TEN_PLACES },
+        }
         : { ten_made: true }),
-      after_class_practice: [pa, pb],
+      ...(card?.practice ? { after_class_practice: card.practice } : {}),
     } };
   },
   // The times-ten card in its own terms (OLL 0028), once it is drawn: the question (a count or a times pair), the

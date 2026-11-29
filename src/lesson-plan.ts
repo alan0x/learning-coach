@@ -689,8 +689,15 @@ function optionalString(value: unknown, path: string, max = 1_200): string | und
   return value === undefined ? undefined : nonEmptyString(value, path, max);
 }
 
-/** A card practice field's kind, from its declared schema property: a whole number (and its minimum), a number or a word. */
-function validateCardPracticeField(value: unknown, property: CardPracticeProperty, name: string, path: string): void {
+/**
+ * A card practice field's kind, from its declared schema property: a whole number (and its minimum), a number or a word.
+ * An enum's kind is its members' (the make-ten card's addends, 1 to 9, are whole numbers; the times-ten card's units are
+ * words); whether a value is one the card takes is the card's own to check.
+ */
+function validateCardPracticeField(value: unknown, declared: CardPracticeProperty, name: string, path: string): void {
+  const members = declared.enum ?? [];
+  const property: CardPracticeProperty = declared.type || !members.length || !members.every((member) => typeof member === "number")
+    ? declared : { type: members.every((member) => Number.isInteger(member)) ? "integer" : "number" };
   if (property.type === "integer") {
     if (typeof value !== "number" || !Number.isInteger(value) || (property.minimum !== undefined && value < property.minimum)) {
       fail("LESSON_PLAN_ACTIVITY", path, `a practice ${name} is a whole number${property.minimum === undefined ? "" : `, ${property.minimum} or more`}`);

@@ -1,101 +1,70 @@
-// How the make-ten card's lesson numbers change (OLL decision 0027, need K2N-19): making ten to add on two ten
-// frames. The card has six lesson numbers, in order: the question's pair, a practice pair, the count in the bigger
-// addend's frame (`filled`, which starts at the bigger addend: the program supplies it) and the count the learner
-// moves (`moved`, 0: the program supplies it). The demonstration moves only `filled`: forward a whole number at a
-// time, up to 10, the card moving one counter for each. These rules are pure, so the compiler, the model's section
-// facts and the judge agree on every value; the card's own rules (the pair it takes, the row) are OLL's.
-import { MAKE_TEN_PLACES, makeTenFault, makeTenFaultText, makeTenFreshCount } from "octos-lesson-language/plugin-math";
+// The make-ten card's question as the model states it (OLL decision 0027, need K2N-19; owner, 2026-11-28: the component
+// defines its data, the program never infers the question from where a number stands). The model writes one object,
+// both fields required: `make_ten_question { first_addend, second_addend }`, the two addends in the order the question
+// writes them (3 + 8 is { 3, 8 }). The frame that fills is the bigger addend's (the first when they are equal), and the
+// smaller addend gives: OLL's rule, from the two addends as stated, so "which number to split" is never written again.
+// The card takes no lesson numbers. Its one moving value is its own count in the bigger frame, which the demonstration
+// moves by a target on the card (`make_ten_moves`: one more counter, the ten made, or from the start again); the practice
+// is optional and states its own two addends (`make_ten_practice`).
+// The checks here are the card's limits, in the question's own terms: what is left is a question the card cannot show,
+// which takes the card out of the section (`LESSON_PLAN_CARD_LIMIT`), never a request to write it again. These rules
+// are pure, so the compiler, the section facts and the judge agree on every value; the card's own rules are OLL's.
+import { MAKE_TEN_PLACES, makeTenFault, makeTenFaultText, makeTenFreshCount, makeTenPracticeFault, makeTenProblemOf, type MakeTenProblem } from "octos-lesson-language/plugin-math";
 
-/** The card's six lesson numbers, by position. */
-export const MAKE_TEN_NUMBER = { first: 0, second: 1, practiceFirst: 2, practiceSecond: 3, filled: 4, moved: 5 } as const;
+/** The addends the card takes, as the model names them (OLL: 1 to 9). */
+export const MAKE_TEN_ADDENDS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
+/** A target on the card's moving value, the count in the bigger frame: one more counter, the ten made, or its start again (a replay). */
+export const MAKE_TEN_TARGETS = ["next_counter", "ten_made", "start_over"] as const;
+export type MakeTenTarget = typeof MAKE_TEN_TARGETS[number];
+
+export interface MakeTenQuestion { first_addend: number; second_addend: number }
 
 /** The pair's sum, as the row's last blank and the practice's answer hold it. */
 export const makeTenSum = (a: number, b: number): number => a + b;
 
 /**
- * Why the card cannot start on these lesson numbers ([first, second, practice first, practice second, filled,
- * moved]), or undefined. Every fault OLL would refuse at the card is found here first, so the compiler names the
- * card and a section whose repairs are spent on it loses the picture, not the lesson.
+ * The card's problem from the stated question, or why this card cannot show it (`unstated`: no object, the bootstrap's
+ * own gap, since a schema cannot require it there). A sum of ten or less is a question beyond the card.
  */
-export function makeTenStartFault(values: readonly number[]): string | undefined {
-  if (values.length !== 6) {
-    return "the card takes six lesson numbers, in order: the first number, the second number, the practice pair's two numbers (another pair, for the learner), the count in the bigger number's frame (the bigger number at the start) and the count moved (0)";
-  }
-  const [a, b, pa, pb, filled, moved] = values as [number, number, number, number, number, number];
+export function makeTenCardOf(value: unknown): { question: MakeTenQuestion; problem: MakeTenProblem } | { fault: string; unstated?: true } {
+  const question = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+  if (!question) return { fault: "the make-ten card states its question in make_ten_question (first_addend, second_addend), and this create states none", unstated: true };
+  const { first_addend: a, second_addend: b } = question;
   const fault = makeTenFault(a, b);
-  if (fault) return `the question's pair: ${makeTenFaultText(fault, a, b)}`;
-  const practiceFault = makeTenFault(pa, pb);
-  if (practiceFault) return `the practice pair: ${makeTenFaultText(practiceFault, pa, pb)}`;
-  if ((pa === a && pb === b) || (pa === b && pb === a)) {
-    return "the practice pair is the learner's own: another pair than the question's (the same two numbers in the other order are the same pair), so the learner does not copy the demonstration";
-  }
-  if (filled !== makeTenFreshCount(a, b)) {
-    return `the count in the bigger number's frame starts at the bigger number, ${makeTenFreshCount(a, b)}, not ${filled}: the frames start apart, nothing moved`;
-  }
-  if (moved !== 0) return `the count moved starts at 0, not ${moved}: only the learner's taps change it`;
-  return undefined;
+  if (fault) return { fault: makeTenFaultText(fault, a, b) };
+  return { question: { first_addend: a as number, second_addend: b as number }, problem: makeTenProblemOf(a as number, b as number) };
 }
 
 /**
- * The card's six lesson numbers as the program reads them: the four the model wrote, and the two counts where the
- * pair puts them (the bigger number, 0), whatever was declared for them. A number the card does not have stays missing.
+ * The practice on the lesson's first card: its own two addends, another pair the card takes (not the question's, in
+ * either order: OLL's rule). The problem, or why the card cannot set it (the task alone goes).
  */
-export function makeTenStartValues(values: readonly number[]): number[] {
-  return values.map((value, position) => (position === MAKE_TEN_NUMBER.filled ? makeTenFreshCount(values[0]!, values[1]!) : position === MAKE_TEN_NUMBER.moved ? 0 : value));
+export function makeTenPracticeOf(problem: MakeTenProblem, a: unknown, b: unknown): MakeTenProblem | { fault: string } {
+  const fault = makeTenPracticeFault(problem, a, b);
+  if (fault === "same_pair") return { fault: `the practice ${a} + ${b} is the card's own question (the same two numbers in either order): the learner's is another pair` };
+  if (fault) return { fault: makeTenFaultText(fault, a, b) };
+  return makeTenProblemOf(a as number, b as number);
 }
 
-/** The card's state when it is drawn: its six lesson numbers as it reads them (fresh: filled at the bigger number, moved 0). */
-export function makeTenState(start: readonly number[]): number[] {
-  const [a, b] = [start[0] ?? 0, start[1] ?? 0];
-  return [...start.slice(0, 4), makeTenFreshCount(a, b), 0];
+/** The demonstration's steps: the count in the bigger frame at each value, from the bigger addend to ten (start first). */
+export function makeTenPath(problem: MakeTenProblem): number[] {
+  const start = makeTenFreshCount(problem.a, problem.b);
+  return Array.from({ length: MAKE_TEN_PLACES - start + 1 }, (_unused, index) => start + index);
 }
 
-/** What the next value of the count in the bigger frame does, as the compiler's refusals and the facts say it. */
+/** Where a target takes the count from step `at` (0 is the start): the step it reaches, never back (a replay is the start again). */
+export function makeTenStepOf(problem: MakeTenProblem, at: number, target: MakeTenTarget): number {
+  const last = makeTenPath(problem).length - 1;
+  if (target === "start_over") return 0;
+  if (target === "ten_made") return last;
+  return Math.min(last, at + 1);
+}
+
+/** What the next value of the count in the bigger frame does, as the facts say it. */
 export function makeTenNext(a: number, b: number, filled: number): string {
   const big = Math.max(a, b), small = a >= b ? b : a;
   return filled >= MAKE_TEN_PLACES ? `the ${big}'s frame holds ten at ${MAKE_TEN_PLACES}` : `the next value, ${filled + 1}, moves one of the ${small} into the ${big}'s frame`;
-}
-
-/** The state after the card's number at `position` is animated to `to`, or the reason the card cannot make that change. */
-export function makeTenMove(state: readonly number[], position: number, to: number): number[] | string {
-  if (position < 0 || position > MAKE_TEN_NUMBER.moved) return "the card has six lesson numbers";
-  if (to === state[position]) return [...state];
-  const [a, b] = [state[0]!, state[1]!];
-  const start = makeTenFreshCount(a, b);
-  if (position === MAKE_TEN_NUMBER.moved) return "the count moved changes only by the learner's taps: the demonstration moves the count in the bigger number's frame";
-  if (position !== MAKE_TEN_NUMBER.filled) {
-    return `the two numbers and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame (the card's fifth lesson number), from ${start} up to ${MAKE_TEN_PLACES}, one counter at a time`;
-  }
-  const from = state[MAKE_TEN_NUMBER.filled]!;
-  if (!Number.isInteger(to) || to < start || to > MAKE_TEN_PLACES) {
-    return `the count in the bigger number's frame is a whole number from ${start} to ${MAKE_TEN_PLACES}, not ${to}; from ${from}, ${makeTenNext(a, b, from)}`;
-  }
-  if (to < from) return `the count in the bigger number's frame goes forward, never back: from ${from} it can be ${from} to ${MAKE_TEN_PLACES}; ${makeTenNext(a, b, from)}`;
-  const moved = [...state];
-  moved[MAKE_TEN_NUMBER.filled] = to;
-  return moved;
-}
-
-/** Several animations of one card in one moment, applied in order; the states after each, or the first refusal. */
-export function makeTenMoves(state: readonly number[], moves: ReadonlyArray<{ position: number; to: number }>):
-  { steps: Array<{ position: number; from: number[]; to: number[] }>; ignored?: Array<{ index: number; position: number; reason: string }> } | { refused: { position: number; reason: string } } {
-  const steps: Array<{ position: number; from: number[]; to: number[] }> = [];
-  const ignored: Array<{ index: number; position: number; reason: string }> = [];
-  let current = [...state];
-  for (const [index, move] of moves.entries()) {
-    // The pair and the practice pair never move: an animation of one is left out (and recorded by the compiler), not
-    // refused, so no section's repairs are spent on it, as the times-ten card's are not (#188). A picture that shows
-    // the pair has a copy of its own, and its moves are the copy's (design note "second example and copies", 2026-11-27).
-    if (move.position >= MAKE_TEN_NUMBER.first && move.position <= MAKE_TEN_NUMBER.practiceSecond && move.to !== current[move.position]) {
-      ignored.push({ index, position: move.position, reason: "the pair and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame (the card's fifth lesson number)" });
-      continue;
-    }
-    const result = makeTenMove(current, move.position, move.to);
-    if (typeof result === "string") return { refused: { position: move.position, reason: result } };
-    steps.push({ position: move.position, from: current, to: result });
-    current = result;
-  }
-  return { steps, ...(ignored.length ? { ignored } : {}) };
 }
 
 const FULL_WIDTH = /[０-９＝]/gu;

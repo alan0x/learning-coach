@@ -60,7 +60,7 @@ const run = (body) => JSON.parse(execFileSync(process.execPath, ["--input-type=m
   const offPath = (plan) => { for (const moment of plan.sections[0].moments) for (const action of moment.actions) if (action.action === "animate" && action.number === 5) action.end_value = 0.5; return plan; };
   ${body}
 `], {
-  env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: "place_value_compare,make_ten" }, cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8",
+  env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: "place_value_compare" }, cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8",
 }));
 
 const sectionPrompt = (log, label, nth = 0) => JSON.parse(log.prompts.filter((_prompt, index) => log.requests[index] === label)[nth]);
@@ -218,8 +218,6 @@ test("certain sharing is read from minimum counts only: a tie, a fit, an overlap
       api.certainNumberSharing(outline(5, "place_value_chart", "place_value_compare")),
       api.certainNumberSharing(outline(5, "place_value_compare", "place_value_chart")),
       api.certainNumberSharing(outline(6, "place_value_chart", "place_value_compare")) ?? null,
-      api.certainNumberSharing(outline(6, "make_ten", "place_value_compare")),
-      api.certainNumberSharing(outline(11, "make_ten", "place_value_compare")) ?? null,
       api.certainNumberSharing(outline(5, "place_value_trade", "place_value_compare")) ?? null,
       api.certainNumberSharing(outline(4, "place_value_chart", "place_value_compare")) ?? null,
       api.certainNumberSharing(outline(1, "place_value_chart", "number_line")) ?? null,
@@ -230,8 +228,8 @@ test("certain sharing is read from minimum counts only: a tie, a fit, an overlap
     null,
     null,
     null,
-    { visual: 2, capability: "place_value_compare", card: "make_ten" },
-    null,
+    // (The make-ten card started on six numbers, so the compare card beside it on six was certain to share: it takes no
+    // lesson numbers since 2026-11-28, and no card left starts on enough more than another to be certain.)
     // Two cards on five numbers each: a tie names neither (their own compile checks decide).
     null,
     // The card starts on more numbers than the outline declares: it goes itself, at once (outline_numbers_missing).
@@ -266,40 +264,10 @@ test("PF-17: a chart in an outline that declares no number goes at once, never a
   assert.ok(passing.written.includes("place_value_chart"));
 });
 
-test("a note on a picture dropped as an outline was accepted does not outlive that outline (review of this change)", () => {
-  // The make-ten card in section 1 and the compare card in section 2 on six numbers: they must share five, more
-  // than a copy of the make-ten pair can take, so the compare card goes as the outline is accepted (the times-ten card
-  // did, before it took no lesson numbers).
-  // The make-ten card then faults three times and the lesson is planned again, on a clean two-section outline.
-  const result = run(`
-    const plan = sp.makeTenPlan({ numbers: [8, 6], practice: [7, 5] });
-    offPath(plan);
-    plan.sections[1] = { purpose: "Compare", reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "place_value_compare" }], moments: [
-      { narration: "Another card.", actions: [{ action: "create", kind: "visual", role: "main_visual", content: { capability: "place_value_compare", parameters: {}, numbers: [1, 2, 3, 4, 5] }, placement: { relation: "new_region" }, reusable_item: 1 }] }] };
-    const first = staged(plan);
-    const clean = staged(sp.samplePlan("base_ten_trade"));
-    let stage = first;
-    const log = await generate((request) => {
-      if (request.label === "lesson-plan-bootstrap") return bootstrap(request, first);
-      if (request.label === "lesson-plan-outline") { stage = clean; return JSON.stringify(clean.outline); }
-      return JSON.stringify(stage.drafts[request.section - 1]);
-    }, "Why is 3330 333 tens?");
-    console.log(JSON.stringify(log));
-  `);
-  assert.equal(result.error, undefined, JSON.stringify(result.error));
-  assert.deepEqual(result.adjustments.filter(([kind]) => kind === "visual_removed"), [
-    ["visual_removed", 2, "place_value_compare", "shares_tap_card_numbers"],
-    ["visual_removed", 1, "make_ten", "visual_limits_after_retries"],
-  ]);
-  assert.deepEqual(result.requests, ["lesson-plan-bootstrap", "lesson-plan-section1", "lesson-plan-section1", "lesson-plan-section1", "lesson-plan-outline", "lesson-plan-section1", "lesson-plan-section2"]);
-  // The first outline's section 1 was told nothing (its note was section 2's); the new outline's sections are told nothing.
-  for (const label of ["lesson-plan-section1", "lesson-plan-section2"]) {
-    for (const [index, prompt] of result.prompts.entries()) {
-      if (result.requests[index] === label) assert.equal(JSON.parse(prompt).removed_picture, undefined, label);
-    }
-  }
-});
-
+// (A note on a picture dropped as an outline was accepted, by certain sharing, did not outlive that outline: the
+// make-ten card's six numbers beside the compare card's five were the only pair certain to share. The make-ten card takes
+// no lesson numbers since 2026-11-28, so no outline drops a picture that way; certainNumberSharing goes with the slot
+// machinery once the trade and compare cards take explicit inputs too.)
 test("endOutlineBefore: a part only the removed sections taught is recorded as not taught; a kept picture related to a removed one names no shorter outline", () => {
   const result = run(`
     const outline = {
