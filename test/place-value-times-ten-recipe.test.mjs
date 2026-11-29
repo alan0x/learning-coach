@@ -180,6 +180,24 @@ test("parts extend with a second card: it adds its one variable, counted in, and
   assert.deepEqual([told.lesson_first_card, told.after_class_practice], [TENTHS, { amount: 5, unit: "ones" }]);
 });
 
+// The two-step lesson the guidance names (owner review of PF-07, 2026-11-29: a later card shows the next step, not the
+// first card's question again): a count first, then the times relation on the same digits on a second card.
+test("a second card may show the next step on the same digits: a count, then its times pair", () => {
+  const count = question("count", 6, "hundreds", "tens");
+  const result = generate(`
+    const plan = sp.timesTenPlan({ question: ${JSON.stringify(count)} });
+    plan.sections[1] = { purpose: "The next step", reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "place_value_times_ten" }], moments: [
+      { narration: "The next step.", actions: [{ action: "create", kind: "visual", role: "main_visual", content: { capability: "place_value_times_ten", parameters: { times_ten_question: ${JSON.stringify(question("times", 6, "hundreds", "tens"))} } }, placement: { relation: "new_region" }, reusable_item: 1 }] },
+      { narration: "Watch.", actions: [{ action: "card_move", card: { section: 2, item: 1 }, to: "unit_asked", timing: "during_speech" }] },
+    ] };
+    plan.close = { summary: "Review.", focus: [{ source: "reusable", section: 1, item: 1 }] };
+    console.log(JSON.stringify(await run(plan)));
+  `);
+  assert.equal(result.error, undefined, result.error);
+  assert.deepEqual([result.rejected, result.changed], [[], []]);
+  assert.deepEqual(result.cards.map((card) => [card.step, card.content.question, card.content.amount, card.content.target]), [[1, "count", 600000, 10000], [2, "times", 600000, 60000]]);
+});
+
 // ---------------------------------------------------------------------------------------------------------------------
 // 2. Trial-off identity, and what the trial adds.
 
@@ -211,7 +229,7 @@ test("place_value_times_ten is a trial, off by default; with it on, the card tak
   for (const gone of ["五个", "第五个数", "start_unit（", "unit_asked 问的单位", "practice_amount", "数值目标题"]) assert.equal(guidance.includes(gone), false, gone);
   assert.ok(!/滑块|slider|拖|按钮/u.test(guidance), "the guidance names no control");
   // Tracked, not capped (owner, 2026-11-24).
-  assert.equal(Buffer.byteLength(guidance), 2956);
+  assert.equal(Buffer.byteLength(guidance), 3251);
 });
 
 test("the schemas: with the trial off nothing of the card appears; with it on, the question, the card's moves and its practice", () => {
