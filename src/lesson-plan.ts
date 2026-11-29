@@ -689,6 +689,19 @@ function optionalString(value: unknown, path: string, max = 1_200): string | und
   return value === undefined ? undefined : nonEmptyString(value, path, max);
 }
 
+/**
+ * Why a card practice field is not of its declared kind (a whole number and its minimum, a number, or a word of 1 to 40
+ * characters), or undefined: the lowering leaves such a practice out, recorded, before the plan would refuse it.
+ */
+export function cardPracticeFieldFault(value: unknown, property: CardPracticeProperty): string | undefined {
+  if (property.type === "integer") {
+    return typeof value === "number" && Number.isInteger(value) && (property.minimum === undefined || value >= property.minimum)
+      ? undefined : `a whole number${property.minimum === undefined ? "" : `, ${property.minimum} or more`}`;
+  }
+  if (property.type === "number") return typeof value === "number" && Number.isFinite(value) ? undefined : "a finite number";
+  return typeof value === "string" && value.trim().length > 0 && value.length <= 40 ? undefined : "a non-empty word of at most 40 characters";
+}
+
 /** A card practice field's kind, from its declared schema property: a whole number (and its minimum), a number or a word. */
 function validateCardPracticeField(value: unknown, property: CardPracticeProperty, name: string, path: string): void {
   if (property.type === "integer") {

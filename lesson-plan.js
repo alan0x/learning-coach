@@ -22209,6 +22209,13 @@ function nonEmptyString(value2, path, max = 1200) {
 function optionalString(value2, path, max = 1200) {
   return value2 === void 0 ? void 0 : nonEmptyString(value2, path, max);
 }
+function cardPracticeFieldFault(value2, property) {
+  if (property.type === "integer") {
+    return typeof value2 === "number" && Number.isInteger(value2) && (property.minimum === void 0 || value2 >= property.minimum) ? void 0 : `a whole number${property.minimum === void 0 ? "" : `, ${property.minimum} or more`}`;
+  }
+  if (property.type === "number") return typeof value2 === "number" && Number.isFinite(value2) ? void 0 : "a finite number";
+  return typeof value2 === "string" && value2.trim().length > 0 && value2.length <= 40 ? void 0 : "a non-empty word of at most 40 characters";
+}
 function validateCardPracticeField(value2, property, name, path) {
   if (property.type === "integer") {
     if (typeof value2 !== "number" || !Number.isInteger(value2) || property.minimum !== void 0 && value2 < property.minimum) {
@@ -30452,6 +30459,11 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         cardRemovals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
         return;
       }
+      const malformed = Object.entries(recipeCardPractice(capability2)?.properties ?? {}).map(([name, property]) => [name, cardPracticeFieldFault(fields[name], property)]).find(([, said]) => said !== void 0);
+      if (malformed) {
+        cardRemovals.push({ kind: "card_practice_removed", reason: "field_malformed", detail: `${itemPath}.${malformed[0]}: expected ${malformed[1]}; the task is left out` });
+        return;
+      }
       if (fault.message) cardRemovals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
       activities.push({ order: activities.length + 1, activity: {
         kind: "card_practice",
@@ -30974,11 +30986,12 @@ function withdrawSectionVisual(outline, section, capability2, expectedRequestPar
   }
 }
 function laterOneCardVisual(outline) {
-  const visuals = outline.course_visuals ?? [];
-  for (const [index, visual] of visuals.entries()) {
+  const visuals = (outline.course_visuals ?? []).map((visual, index) => ({ visual, position: index + 1 }));
+  for (const { visual } of visuals) {
     if (!recipeDeclares(visual.capability, "one_card_per_lesson")) continue;
-    const first = visuals.findIndex((each) => each.capability === visual.capability);
-    if (first < index) return { position: index + 1, capability: visual.capability, section: visual.create_section, first: first + 1 };
+    const kind = visuals.filter((each) => each.visual.capability === visual.capability).sort((left, right) => left.visual.create_section - right.visual.create_section || left.position - right.position);
+    const later = kind[1];
+    if (later) return { position: later.position, capability: visual.capability, section: later.visual.create_section, first: kind[0].position };
   }
   return void 0;
 }
@@ -31713,10 +31726,11 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const dropLaterOneCards = async () => {
     for (let later = outline && laterOneCardVisual(outline); later && outline; later = laterOneCardVisual(outline)) {
       const { position, capability: capability2, section, first } = later;
+      const renumbersSectionOne = (outline.course_visuals ?? []).some((visual, index) => index + 1 > position && visual.use_sections.includes(1));
       const withdrawn = withdrawSectionVisual(outline, section, capability2, fixedRequestParts.length, section === 1, position);
       if (!withdrawn) return;
       outline = withdrawn;
-      if (section === 1) {
+      if (section === 1 || renumbersSectionOne) {
         bootstrappedFirstSection = void 0;
         sectionErrors.delete(1);
         drafts.length = 0;
@@ -32482,6 +32496,7 @@ export {
   buildLessonPlanOutlineJsonSchema,
   buildLessonPlanPracticeJsonSchema,
   buildLessonPlanSectionDraftJsonSchema,
+  cardPracticeFieldFault,
   cardPracticeFields,
   certainNumberSharing,
   coerceLessonPlanBootstrapSectionModelNumbers,

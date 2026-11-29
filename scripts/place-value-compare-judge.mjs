@@ -167,7 +167,8 @@ export function judgePlaceValueCompare(item, lesson, adjustments = []) {
   }
   if (!read.cards.length) {
     // The program withdrew the card it was given (a question the card cannot show): named, so it is counted as such.
-    const withdrawn = adjustments.find((each) => each.kind === "visual_removed" && each.capability === KIND);
+    const removed = adjustments.filter((each) => each.kind === "visual_removed" && each.capability === KIND);
+    const withdrawn = removed.find((each) => each.reason === "card_cannot_show_question") ?? removed[0];
     check("a compare card is drawn", false, withdrawn ? `no compare card; withdrawn (${withdrawn.reason}): ${withdrawn.detail ?? ""}`.trim()
       : read.instead.length ? `no compare card; drawn instead: ${read.instead.join(", ")}` : "no compare card");
     return done();
@@ -304,13 +305,15 @@ export async function traceAdjustments(caseDirectory) {
   return found;
 }
 
-// node scripts/place-value-compare-judge.mjs <cases.json> <run-directory>: judges <run-directory>/<case id>.json lessons.
+// node scripts/place-value-compare-judge.mjs <cases.json> <run-directory> [<trace-directory>]: judges
+// <run-directory>/<case id>.json (or <case id>/lesson.json) lessons; each case's trace is read from
+// <trace-directory>/<case id>/work (default the run directory: a judged copy kept flat points at the run's own).
 if (process.argv[1] && new URL(import.meta.url).pathname === (await import("node:path")).resolve(process.argv[1])) {
   const { readFile } = await import("node:fs/promises");
   const { join } = await import("node:path");
-  const [casesFile, runDirectory] = process.argv.slice(2);
+  const [casesFile, runDirectory, traceDirectory = runDirectory] = process.argv.slice(2);
   if (!casesFile || !runDirectory) {
-    console.error("usage: node scripts/place-value-compare-judge.mjs <cases.json> <run-directory>");
+    console.error("usage: node scripts/place-value-compare-judge.mjs <cases.json> <run-directory> [<trace-directory>]");
     process.exit(2);
   }
   const { cases } = JSON.parse(await readFile(casesFile, "utf8"));
@@ -324,7 +327,7 @@ if (process.argv[1] && new URL(import.meta.url).pathname === (await import("node
     let lesson;
     try { lesson = JSON.parse(found); } catch { console.log(`${item.id}\tunreadable`); continue; }
     let verdict;
-    try { verdict = judgePlaceValueCompare(item, lesson, await traceAdjustments(join(runDirectory, item.id))); } catch (error) { console.log(`${item.id}\tFAIL\tjudge error: ${String(error?.message ?? error).slice(0, 160)}`); continue; }
+    try { verdict = judgePlaceValueCompare(item, lesson, await traceAdjustments(join(traceDirectory, item.id))); } catch (error) { console.log(`${item.id}\tFAIL\tjudge error: ${String(error?.message ?? error).slice(0, 160)}`); continue; }
     if (verdict.pass) passed += 1;
     if (verdict.moved === false) unmoved += 1;
     if (verdict.before_sign) beforeSign += 1;
@@ -333,6 +336,7 @@ if (process.argv[1] && new URL(import.meta.url).pathname === (await import("node
     const counted = [verdict.moved === false ? "moved: no" : "", verdict.before_sign ? `before the sign: compared ${verdict.before_sign.compared.join(" -> ")}, sign at ${verdict.before_sign.sign}` : ""];
     console.log(`${item.id}\t${verdict.pass ? "pass" : "FAIL"}\t${[failed, noted, ...counted].filter(Boolean).join("; ")}`);
   }
-  console.log(`${passed}/${cases.length} pass; cards that never moved: ${unmoved}; demonstrations that stop before the sign: ${beforeSign}`);
+  console.log(`counts: cards that never moved ${unmoved}; demonstrations that stop before the sign ${beforeSign}`);
+  console.log(`${passed}/${cases.length} pass`);
   process.exitCode = passed === cases.length ? 0 : 1;
 }

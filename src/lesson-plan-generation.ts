@@ -1,5 +1,7 @@
 import { lessonText } from "./lesson-text.js";
 import {
+  cardPracticeFieldFault,
+  recipeCardPractice,
   isNumberLineCapability,
   recipeDeclares,
   recipeInitialCamera,
@@ -2699,6 +2701,14 @@ function lowerModelSectionDraft(
         cardRemovals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
         return;
       }
+      // The card's own fields, each of the kind its recipe declares (a practice is optional: one the plan cannot take is
+      // left out, recorded, never a repair; what a value means is the card's own to check when it builds the task).
+      const malformed = Object.entries(recipeCardPractice(capability)?.properties ?? {})
+        .map(([name, property]) => [name, cardPracticeFieldFault(fields[name], property)] as const).find(([, said]) => said !== undefined);
+      if (malformed) {
+        cardRemovals.push({ kind: "card_practice_removed", reason: "field_malformed", detail: `${itemPath}.${malformed[0]}: expected ${malformed[1]}; the task is left out` });
+        return;
+      }
       if (fault.message) cardRemovals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
       activities.push({ order: activities.length + 1, activity: {
         kind: "card_practice", card, ...fields, prompt: goal ?? prompt, hints,
@@ -3402,15 +3412,18 @@ export function withdrawSectionVisual(
 }
 
 /**
- * The first later course visual of a kind a lesson holds one card of (`one_card_per_lesson`: the compare card), with the
- * position of the kind's first, or undefined.
+ * A later course visual of a kind a lesson holds one card of (`one_card_per_lesson`: the compare card), with the position
+ * of the card that stays, or undefined. The card that stays is the one drawn first (the earliest section, then the
+ * outline's order), whatever order the outline lists them in.
  */
 export function laterOneCardVisual(outline: LessonPlanOutline): { position: number; capability: string; section: number; first: number } | undefined {
-  const visuals = outline.course_visuals ?? [];
-  for (const [index, visual] of visuals.entries()) {
+  const visuals = (outline.course_visuals ?? []).map((visual, index) => ({ visual, position: index + 1 }));
+  for (const { visual } of visuals) {
     if (!recipeDeclares(visual.capability, "one_card_per_lesson")) continue;
-    const first = visuals.findIndex((each) => each.capability === visual.capability);
-    if (first < index) return { position: index + 1, capability: visual.capability, section: visual.create_section, first: first + 1 };
+    const kind = visuals.filter((each) => each.visual.capability === visual.capability)
+      .sort((left, right) => left.visual.create_section - right.visual.create_section || left.position - right.position);
+    const later = kind[1];
+    if (later) return { position: later.position, capability: visual.capability, section: later.visual.create_section, first: kind[0]!.position };
   }
   return undefined;
 }
@@ -4378,11 +4391,14 @@ export async function generateLessonPlanWithModel(
   const dropLaterOneCards = async (): Promise<void> => {
     for (let later = outline && laterOneCardVisual(outline); later && outline; later = laterOneCardVisual(outline)) {
       const { position, capability, section, first } = later;
+      // Section 1, written with the outline, names course visuals by position: one listed after the card that goes
+      // moves up a place, so that section is written once more (as when the card was in it), never repaired.
+      const renumbersSectionOne = (outline.course_visuals ?? []).some((visual, index) => index + 1 > position && visual.use_sections.includes(1));
       const withdrawn = withdrawSectionVisual(outline, section, capability, fixedRequestParts.length, section === 1, position);
       if (!withdrawn) return;
       outline = withdrawn;
       // The lesson keeps its card of the kind, so no section is told the picture is gone: only that a second one is.
-      if (section === 1) {
+      if (section === 1 || renumbersSectionOne) {
         bootstrappedFirstSection = undefined;
         sectionErrors.delete(1);
         drafts.length = 0;

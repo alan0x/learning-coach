@@ -320,6 +320,9 @@ test("a served case with no card names the program's withdrawal, read from the r
   const withdrawn = [{ kind: "visual_removed", capability: "place_value_compare", reason: "card_cannot_show_question", detail: "0.7 and 0.7: the same numeral twice" }];
   const verdict = judgePlaceValueCompare(byId["PC-14"], none, withdrawn);
   assert.match(verdict.checks.find((check) => check.check === "a compare card is drawn").detail, /^no compare card; withdrawn \(card_cannot_show_question\): 0\.7 and 0\.7/);
+  // A second card dropped at the outline is not why the question went: the withdrawal of the card is named.
+  const both = judgePlaceValueCompare(byId["PC-14"], none, [{ kind: "visual_removed", capability: "place_value_compare", reason: "one_card_per_lesson", detail: "a second card" }, ...withdrawn]);
+  assert.match(both.checks.find((check) => check.check === "a compare card is drawn").detail, /withdrawn \(card_cannot_show_question\)/);
   // The trace a run keeps: its program adjustments, at any depth under work/; other lines and an unfinished one are read over.
   const directory = await mkdtemp(join(tmpdir(), "compare-judge-"));
   await mkdir(join(directory, "work", "study", "oll"), { recursive: true });

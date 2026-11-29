@@ -279,6 +279,25 @@ test("the practice is the learner's own pair, compared by taps to the true sign;
   }
 });
 
+test("a practice field the plan cannot take (empty, missing, too long, not text) leaves that task out, recorded; never a repair", () => {
+  const result = generate(`
+    const out = {};
+    for (const [name, change] of [["empty", (entry) => { entry.first = ""; }], ["missing", (entry) => { delete entry.second; }], ["long", (entry) => { entry.first = "1".repeat(41); }], ["number", (entry) => { entry.first = 6281; }]]) {
+      const plan = sp.comparePlan({ numbers: ["4530", "4503"], practice: ["6281", "6218"] });
+      out[name] = await run(plan, { reply: (request, draft) => { for (const entry of draft.place_value_compare_practice ?? []) change(entry); return draft; } });
+    }
+    console.log(JSON.stringify(out));
+  `);
+  for (const [name, field] of [["empty", "first"], ["missing", "second"], ["long", "first"], ["number", "first"]]) {
+    const each = result[name];
+    assert.equal(each.error, undefined, `${name}: ${each.error}`);
+    assert.deepEqual([each.requests, each.rejected, each.tasks], [["lesson-plan-bootstrap", "lesson-plan-section2"], [], []], name);
+    assert.deepEqual(each.adjustments, [["card_practice_removed", 1, null, "field_malformed"]], name);
+    assert.equal(each.cards.length, 1, `${name}: the card stays`);
+    assert.ok(field, name);
+  }
+});
+
 test("review of #198: the words for the sign give the practice's answer too", () => {
   const words = withTrial(`
     const api = await import(${here("../lesson-plan.js")});
@@ -414,8 +433,31 @@ test("a lesson has one compare card: a later one planned in the outline goes the
       draft.moments = draft.moments.filter((moment) => moment.narration !== "Another pair.");
       return draft;
     } });
+    // The outline lists the later card first (section 1's is the comparison): the card drawn first stays, whatever the
+    // order; section 1, written naming its card by the old position, is written once more, never repaired.
+    const listed = sp.comparePlan({ numbers: ["4530", "4503"] });
+    listed.sections[1] = { purpose: "Another pair", reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "place_value_compare" }], moments: [{ narration: "Another pair.", actions: [second(2, 1)] }] };
+    const renamed = (draft) => {
+      draft.course_visual_creates = { visual_2: draft.course_visual_creates.visual_1 };
+      for (const moment of draft.moments) for (const move of moment.place_value_compare_moves ?? []) move.course_visual = 2;
+      return draft;
+    };
+    out.listed = await run(listed, {
+      outlineHabit: (outline) => {
+        outline.course_visuals.reverse();
+        outline.course_visuals[0].relation = "primary"; delete outline.course_visuals[0].related_visual;
+        outline.course_visuals[1].relation = "comparison"; outline.course_visuals[1].related_visual = 1;
+      },
+      reply: (request, draft) => (request.label === "lesson-plan-bootstrap" ? renamed(structuredClone(draft))
+        : request.section === 2 ? { moments: [{ narration: "Back to our card.", delivery: "neutral" }] } : draft),
+    });
     console.log(JSON.stringify(out));
   `);
+  assert.equal(result.listed.error, undefined, result.listed.error);
+  assert.deepEqual(result.listed.requests, ["lesson-plan-bootstrap", "lesson-plan-section1", "lesson-plan-section2"]);
+  assert.deepEqual(result.listed.rejected, []);
+  assert.deepEqual(result.listed.adjustments.filter(([kind]) => kind === "visual_removed"), [["visual_removed", 2, "place_value_compare", "one_card_per_lesson"]]);
+  assert.deepEqual(result.listed.cards.map((card) => [card.step, card.content.a]), [[1, 4_530_000]]);
   assert.equal(result.later.error, undefined, result.later.error);
   assert.deepEqual(result.later.requests, ["lesson-plan-bootstrap", "lesson-plan-section2"]);
   assert.deepEqual(result.later.adjustments.filter(([kind]) => kind === "visual_removed"), [["visual_removed", 2, "place_value_compare", "one_card_per_lesson"]]);
