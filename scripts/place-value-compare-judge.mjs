@@ -168,7 +168,8 @@ export function judgePlaceValueCompare(item, lesson, adjustments = []) {
   if (!read.cards.length) {
     // The program withdrew the card it was given (a question the card cannot show): named, so it is counted as such.
     const removed = adjustments.filter((each) => each.kind === "visual_removed" && each.capability === KIND);
-    const withdrawn = removed.find((each) => each.reason === "card_cannot_show_question") ?? removed[0];
+    // A second card dropped at the outline (`one_card_per_lesson`) is never why the lesson's card went.
+    const withdrawn = removed.find((each) => each.reason === "card_cannot_show_question") ?? removed.find((each) => each.reason !== "one_card_per_lesson");
     check("a compare card is drawn", false, withdrawn ? `no compare card; withdrawn (${withdrawn.reason}): ${withdrawn.detail ?? ""}`.trim()
       : read.instead.length ? `no compare card; drawn instead: ${read.instead.join(", ")}` : "no compare card");
     return done();

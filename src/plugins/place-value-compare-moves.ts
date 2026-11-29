@@ -35,7 +35,12 @@ const halfWidth = (text: string) => text.replace(FULL_WIDTH, (char) => String.fr
 /** A number as written ("0.70", "7,284", "０.７"), as the card holds it, or why the card cannot hold it. */
 export function compareNumeralOf(text: unknown): PlaceValueCompareNumber | { fault: string } {
   if (typeof text !== "string" || !text.trim()) return { fault: "a number is written as text, as the question writes it (\"0.70\", \"7284\")" };
-  const read = placeValueCompareParse(halfWidth(text).replace(/。/gu, ".").trim());
+  const written = halfWidth(text).replace(/。/gu, ".").trim();
+  // A comma groups thousands before the point, and nothing else: OLL's parser drops every comma, so "0,7" would be 7.
+  if (written.includes(",") && !/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/u.test(written)) {
+    return { fault: `"${text}" is not a number the card writes: a comma only groups thousands before the point (7,284; 0.7, never 0,7)` };
+  }
+  const read = placeValueCompareParse(written);
   if (!read) return { fault: `"${text}" is not a number the card writes: digits, at most seven before the point (0 to 9,999,999.999)` };
   if (read.value === undefined) return { fault: `"${text}" has ${read.dec} decimals: the card writes at most three (thousandths)` };
   return { value: read.value, dec: read.dec };
@@ -116,17 +121,22 @@ export const compareNumeral = (n: PlaceValueCompareNumber): string =>
  */
 export function compareWordsGiveAnswer(words: string, practice: PlaceValueComparePair): boolean {
   const text = halfWidth(String(words)).replace(/(\d),(?=\d{3})/gu, "$1");
-  const x = compareNumeral({ value: practice.a, dec: practice.aDec }), y = compareNumeral({ value: practice.b, dec: practice.bDec });
   const flip = { ">": "<", "<": ">", "=": "=" } as const;
-  // The sign, or the words for it between the two numbers (English and Chinese), or 「x 比 y 大」.
+  // The sign, or the words for it between the two numbers (English and Chinese), or 「x 比 y (更) 大」, 「x 和 y 相等」.
   const between: Record<PlaceValueCompareSign, string[]> = {
-    ">": [">", "is (?:greater|bigger|larger|more) than", "greater than", "大于", "比\\s*Q\\s*(?:大|多)"],
-    "<": ["<", "is (?:less|smaller|fewer) than", "less than", "小于", "比\\s*Q\\s*(?:小|少)"],
-    "=": ["=", "equals", "is equal to", "is the same as", "等于", "和\\s*Q\\s*(?:一样大|相等)"],
+    ">": [">", "is (?:greater|bigger|larger|more) than", "greater than", "bigger than", "larger than", "大于", "比\\s*Q\\s*(?:更|还|要)?\\s*(?:大|多)"],
+    "<": ["<", "is (?:less|smaller|fewer) than", "less than", "smaller than", "小于", "比\\s*Q\\s*(?:更|还|要)?\\s*(?:小|少)"],
+    "=": ["=", "equals", "is equal to", "is the same as", "等于", "(?:和|与|跟|同)\\s*Q\\s*(?:是)?\\s*(?:一样大|一样|相等|相同)", "and\\s*Q\\s*are\\s*(?:equal|the same)"],
   };
-  const esc = (s: string) => s.replace(/\./gu, "\\.");
-  const num = (s: string) => `(?<!\\d)(?<!\\d\\.)${esc(s)}(?!\\d)(?!\\.\\d)`;
-  const said = (p: string, sign: PlaceValueCompareSign, q: string) => between[sign].some((part) => (part.includes("Q")
+  // A number as the words may write it: the practice's value with any trailing zeros after the point (0.3, 0.30 and
+  // 0.300 are the same value: words that write the sign between 0.30 and 0.29 give away 0.3 < 0.29's answer too).
+  const valueOf = (value: number) => {
+    const whole = Math.floor(value / 1000), frac = String(value % 1000).padStart(3, "0").replace(/0+$/u, "");
+    return `${whole}${frac ? `\\.${frac}0*` : "(?:\\.0+)?"}`;
+  };
+  const x = practice.a, y = practice.b;
+  const num = (value: number) => `(?<!\\d)(?<!\\d\\.)${valueOf(value)}(?!\\d)(?!\\.\\d)`;
+  const said = (p: number, sign: PlaceValueCompareSign, q: number) => between[sign].some((part) => (part.includes("Q")
     ? new RegExp(`${num(p)}\\s*${part.replace("Q", num(q))}`, "iu")
     : new RegExp(`${num(p)}\\s*(?:${part})\\s*${num(q)}`, "iu")).test(text));
   return said(x, practice.relation, y) || said(y, flip[practice.relation], x);

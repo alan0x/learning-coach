@@ -18813,7 +18813,11 @@ var FULL_WIDTH6 = /[０-９．，＜＞＝]/gu;
 var halfWidth5 = (text5) => text5.replace(FULL_WIDTH6, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
 function compareNumeralOf(text5) {
   if (typeof text5 !== "string" || !text5.trim()) return { fault: 'a number is written as text, as the question writes it ("0.70", "7284")' };
-  const read = placeValueCompareParse(halfWidth5(text5).replace(/。/gu, ".").trim());
+  const written = halfWidth5(text5).replace(/。/gu, ".").trim();
+  if (written.includes(",") && !/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/u.test(written)) {
+    return { fault: `"${text5}" is not a number the card writes: a comma only groups thousands before the point (7,284; 0.7, never 0,7)` };
+  }
+  const read = placeValueCompareParse(written);
   if (!read) return { fault: `"${text5}" is not a number the card writes: digits, at most seven before the point (0 to 9,999,999.999)` };
   if (read.value === void 0) return { fault: `"${text5}" has ${read.dec} decimals: the card writes at most three (thousandths)` };
   return { value: read.value, dec: read.dec };
@@ -18864,15 +18868,18 @@ function compareStepOf(pair, at2, target) {
 var compareNumeral = (n) => `${Math.floor(n.value / 1e3)}${n.dec ? `.${String(n.value % 1e3).padStart(3, "0").slice(0, n.dec)}` : ""}`;
 function compareWordsGiveAnswer(words, practice) {
   const text5 = halfWidth5(String(words)).replace(/(\d),(?=\d{3})/gu, "$1");
-  const x = compareNumeral({ value: practice.a, dec: practice.aDec }), y = compareNumeral({ value: practice.b, dec: practice.bDec });
   const flip = { ">": "<", "<": ">", "=": "=" };
   const between = {
-    ">": [">", "is (?:greater|bigger|larger|more) than", "greater than", "\u5927\u4E8E", "\u6BD4\\s*Q\\s*(?:\u5927|\u591A)"],
-    "<": ["<", "is (?:less|smaller|fewer) than", "less than", "\u5C0F\u4E8E", "\u6BD4\\s*Q\\s*(?:\u5C0F|\u5C11)"],
-    "=": ["=", "equals", "is equal to", "is the same as", "\u7B49\u4E8E", "\u548C\\s*Q\\s*(?:\u4E00\u6837\u5927|\u76F8\u7B49)"]
+    ">": [">", "is (?:greater|bigger|larger|more) than", "greater than", "bigger than", "larger than", "\u5927\u4E8E", "\u6BD4\\s*Q\\s*(?:\u66F4|\u8FD8|\u8981)?\\s*(?:\u5927|\u591A)"],
+    "<": ["<", "is (?:less|smaller|fewer) than", "less than", "smaller than", "\u5C0F\u4E8E", "\u6BD4\\s*Q\\s*(?:\u66F4|\u8FD8|\u8981)?\\s*(?:\u5C0F|\u5C11)"],
+    "=": ["=", "equals", "is equal to", "is the same as", "\u7B49\u4E8E", "(?:\u548C|\u4E0E|\u8DDF|\u540C)\\s*Q\\s*(?:\u662F)?\\s*(?:\u4E00\u6837\u5927|\u4E00\u6837|\u76F8\u7B49|\u76F8\u540C)", "and\\s*Q\\s*are\\s*(?:equal|the same)"]
   };
-  const esc = (s) => s.replace(/\./gu, "\\.");
-  const num = (s) => `(?<!\\d)(?<!\\d\\.)${esc(s)}(?!\\d)(?!\\.\\d)`;
+  const valueOf2 = (value2) => {
+    const whole2 = Math.floor(value2 / 1e3), frac = String(value2 % 1e3).padStart(3, "0").replace(/0+$/u, "");
+    return `${whole2}${frac ? `\\.${frac}0*` : "(?:\\.0+)?"}`;
+  };
+  const x = practice.a, y = practice.b;
+  const num = (value2) => `(?<!\\d)(?<!\\d\\.)${valueOf2(value2)}(?!\\d)(?!\\.\\d)`;
   const said = (p, sign, q) => between[sign].some((part) => (part.includes("Q") ? new RegExp(`${num(p)}\\s*${part.replace("Q", num(q))}`, "iu") : new RegExp(`${num(p)}\\s*(?:${part})\\s*${num(q)}`, "iu")).test(text5));
   return said(x, practice.relation, y) || said(y, flip[practice.relation], x);
 }
@@ -31726,11 +31733,19 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const dropLaterOneCards = async () => {
     for (let later = outline && laterOneCardVisual(outline); later && outline; later = laterOneCardVisual(outline)) {
       const { position, capability: capability2, section, first } = later;
-      const renumbersSectionOne = (outline.course_visuals ?? []).some((visual, index) => index + 1 > position && visual.use_sections.includes(1));
       const withdrawn = withdrawSectionVisual(outline, section, capability2, fixedRequestParts.length, section === 1, position);
-      if (!withdrawn) return;
+      if (!withdrawn) {
+        await options.on_program_adjustment?.({
+          kind: "plot_view_adjusted",
+          section,
+          capability: capability2,
+          reason: "one_card_left_to_compile",
+          detail: `course visual ${position} is a second ${capability2} card; the outline cannot drop it, so the compile withdraws it from section ${section}`
+        });
+        return;
+      }
       outline = withdrawn;
-      if (section === 1 || renumbersSectionOne) {
+      if (section === 1) {
         bootstrappedFirstSection = void 0;
         sectionErrors.delete(1);
         drafts.length = 0;
@@ -31740,7 +31755,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section,
         capability: capability2,
         reason: "one_card_per_lesson",
-        detail: `course visual ${position} is a second ${capability2} card; a lesson has one (course visual ${first}), which stays`
+        // The card that stays, by its position in the outline now (one listed after the card that went moves up a place).
+        detail: `course visual ${position} is a second ${capability2} card; a lesson has one, which stays (now course visual ${first > position ? first - 1 : first})`
       });
     }
   };

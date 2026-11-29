@@ -323,6 +323,11 @@ test("a served case with no card names the program's withdrawal, read from the r
   // A second card dropped at the outline is not why the question went: the withdrawal of the card is named.
   const both = judgePlaceValueCompare(byId["PC-14"], none, [{ kind: "visual_removed", capability: "place_value_compare", reason: "one_card_per_lesson", detail: "a second card" }, ...withdrawn]);
   assert.match(both.checks.find((check) => check.check === "a compare card is drawn").detail, /withdrawn \(card_cannot_show_question\)/);
+  // The kept card went for another reason: never blamed on the second card's drop; with only that drop, none is named.
+  const other = judgePlaceValueCompare(byId["PC-14"], none, [{ kind: "visual_removed", capability: "place_value_compare", reason: "one_card_per_lesson" }, { kind: "visual_removed", capability: "place_value_compare", reason: "visual_limits_after_retries", detail: "limits" }]);
+  assert.match(other.checks.find((check) => check.check === "a compare card is drawn").detail, /withdrawn \(visual_limits_after_retries\)/);
+  const second = judgePlaceValueCompare(byId["PC-14"], none, [{ kind: "visual_removed", capability: "place_value_compare", reason: "one_card_per_lesson" }]);
+  assert.equal(second.checks.find((check) => check.check === "a compare card is drawn").detail, "no compare card");
   // The trace a run keeps: its program adjustments, at any depth under work/; other lines and an unfinished one are read over.
   const directory = await mkdtemp(join(tmpdir(), "compare-judge-"));
   await mkdir(join(directory, "work", "study", "oll"), { recursive: true });

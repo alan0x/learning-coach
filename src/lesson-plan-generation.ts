@@ -4391,21 +4391,28 @@ export async function generateLessonPlanWithModel(
   const dropLaterOneCards = async (): Promise<void> => {
     for (let later = outline && laterOneCardVisual(outline); later && outline; later = laterOneCardVisual(outline)) {
       const { position, capability, section, first } = later;
-      // Section 1, written with the outline, names course visuals by position: one listed after the card that goes
-      // moves up a place, so that section is written once more (as when the card was in it), never repaired.
-      const renumbersSectionOne = (outline.course_visuals ?? []).some((visual, index) => index + 1 > position && visual.use_sections.includes(1));
       const withdrawn = withdrawSectionVisual(outline, section, capability, fixedRequestParts.length, section === 1, position);
-      if (!withdrawn) return;
+      if (!withdrawn) {
+        // The outline cannot lose it (it would not be valid without it): the card stays planned, recorded, and the
+        // compile takes it out of its section as a question this lesson cannot show again (a second card).
+        await options.on_program_adjustment?.({
+          kind: "plot_view_adjusted", section, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES, reason: "one_card_left_to_compile",
+          detail: `course visual ${position} is a second ${capability} card; the outline cannot drop it, so the compile withdraws it from section ${section}`,
+        });
+        return;
+      }
       outline = withdrawn;
       // The lesson keeps its card of the kind, so no section is told the picture is gone: only that a second one is.
-      if (section === 1 || renumbersSectionOne) {
+      // Section 1, written with the outline, is already lowered to its slots: only a card it drew itself makes it go again.
+      if (section === 1) {
         bootstrappedFirstSection = undefined;
         sectionErrors.delete(1);
         drafts.length = 0;
       }
       await options.on_program_adjustment?.({
         kind: "visual_removed", section, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES, reason: "one_card_per_lesson",
-        detail: `course visual ${position} is a second ${capability} card; a lesson has one (course visual ${first}), which stays`,
+        // The card that stays, by its position in the outline now (one listed after the card that went moves up a place).
+        detail: `course visual ${position} is a second ${capability} card; a lesson has one, which stays (now course visual ${first > position ? first - 1 : first})`,
       });
     }
   };

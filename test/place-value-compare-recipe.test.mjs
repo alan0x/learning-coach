@@ -77,7 +77,7 @@ const generate = (body, trials = "place_value_compare") => withTrial(`
       }, { turn_id: "compare", learner_request: request, language }, {
         max_attempts_per_part: 3,
         on_rejected_part: (part) => log.rejected.push([part.label + (part.section ?? ""), part.error.code, part.error.message.slice(0, 300)]),
-        on_program_adjustment: (adjustment) => log.adjustments.push([adjustment.kind, adjustment.section, adjustment.capability ?? null, adjustment.reason]),
+        on_program_adjustment: (adjustment) => { log.adjustments.push([adjustment.kind, adjustment.section, adjustment.capability ?? null, adjustment.reason]); (log.details ??= []).push(adjustment.detail ?? ""); },
       });
       log.lesson = generated.lesson;
     } catch (caught) { log.error = caught.message.slice(0, 400); }
@@ -312,6 +312,25 @@ test("review of #198: the words for the sign give the practice's answer too", ()
   assert.deepEqual(Object.values(words), [0, 0, 0, 0, 0, 0, 1]);
 });
 
+test("review of #216: the sign is given away with 更/还, with \"are equal\", and between the practice's numbers written with more zeros", () => {
+  const words = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { comparePlan } = await import(${here("./sample-plans.mjs")});
+    const out = {};
+    for (const [practice, prompt] of [
+      [["0.3", "0.29"], "0.3 比 0.29 更大"], [["0.3", "0.29"], "0.29 比 0.3 还小。"], [["0.3", "0.29"], "0.30 > 0.29"], [["0.3", "0.29"], "0.29 is smaller than 0.300."],
+      [["0.4", "0.40"], "0.4 and 0.40 are equal."], [["0.4", "0.40"], "0.4 和 0.40 相等"], [["0.4", "0.40"], "0.40 与 0.4 一样大"],
+      // The numbers alone, or asked about, give nothing away.
+      [["0.3", "0.29"], "Compare 0.3 and 0.29."], [["0.3", "0.29"], "比一比 0.3 和 0.29 哪个大"], [["0.4", "0.40"], "Are 0.4 and 0.40 equal?"], [["0.3", "0.29"], "0.305 > 0.29 is another pair."],
+    ]) {
+      const compiled = api.compileAndValidateLessonPlan(comparePlan({ numbers: ["4530", "4503"], practice, prompt }), { language: "zh-CN" });
+      out[prompt] = (compiled.lesson.lesson.tasks ?? []).length;
+    }
+    console.log(JSON.stringify(out));
+  `);
+  assert.deepEqual(Object.values(words), [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1], JSON.stringify(words));
+});
+
 test("a question the card cannot show names its limit and the card, in the question's own words; none reaches OLL", () => {
   const result = withTrial(compileScript([
     ["same-numeral", { numbers: ["0.7", "0.7"] }, "en-US", null],
@@ -319,6 +338,9 @@ test("a question the card cannot show names its limit and the card, in the quest
     ["decimals", { numbers: ["0.1234", "0.5"] }, "en-US", null],
     ["unreadable", { numbers: ["-3", "2"] }, "en-US", null],
     ["eight-digits", { numbers: ["12345678", "2"] }, "en-US", null],
+    // A comma groups thousands before the point and nothing else (OLL's parser drops every comma: 0,7 would be 7).
+    ["decimal-comma", { numbers: ["0,7", "0,65"] }, "en-US", null],
+    ["commas", { numbers: ["1,2,3", "4"] }, "en-US", null],
     ["unstated", { numbers: ["4530", "4503"], question: null }, "en-US", null],
     ["not-text", { numbers: ["4530", "4503"], question: { first: 4530, second: 4503 } }, "en-US", null],
   ]));
@@ -328,6 +350,8 @@ test("a question the card cannot show names its limit and the card, in the quest
     ["decimals", /"0\.1234" has 4 decimals: the card writes at most three/u],
     ["unreadable", /"-3" is not a number the card writes/u],
     ["eight-digits", /"12345678" is not a number the card writes: digits, at most seven before the point/u],
+    ["decimal-comma", /"0,7" is not a number the card writes: a comma only groups thousands before the point/u],
+    ["commas", /"1,2,3" is not a number the card writes: a comma only groups thousands/u],
     ["unstated", /states its question in place_value_compare_question \(first, second\), and this create states none/u],
     ["not-text", /first and second are the two numbers as written, as text/u],
   ]) {
@@ -434,7 +458,7 @@ test("a lesson has one compare card: a later one planned in the outline goes the
       return draft;
     } });
     // The outline lists the later card first (section 1's is the comparison): the card drawn first stays, whatever the
-    // order; section 1, written naming its card by the old position, is written once more, never repaired.
+    // order; section 1, already lowered to its slots, is kept as written (no call more).
     const listed = sp.comparePlan({ numbers: ["4530", "4503"] });
     listed.sections[1] = { purpose: "Another pair", reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "place_value_compare" }], moments: [{ narration: "Another pair.", actions: [second(2, 1)] }] };
     const renamed = (draft) => {
@@ -454,9 +478,11 @@ test("a lesson has one compare card: a later one planned in the outline goes the
     console.log(JSON.stringify(out));
   `);
   assert.equal(result.listed.error, undefined, result.listed.error);
-  assert.deepEqual(result.listed.requests, ["lesson-plan-bootstrap", "lesson-plan-section1", "lesson-plan-section2"]);
+  assert.deepEqual(result.listed.requests, ["lesson-plan-bootstrap", "lesson-plan-section2"]);
   assert.deepEqual(result.listed.rejected, []);
   assert.deepEqual(result.listed.adjustments.filter(([kind]) => kind === "visual_removed"), [["visual_removed", 2, "place_value_compare", "one_card_per_lesson"]]);
+  // The record names the card that stays by its position now: listed second, it is course visual 1.
+  assert.match(result.listed.details.find((detail) => /second place_value_compare card/u.test(detail)), /course visual 1 is a second .*which stays \(now course visual 1\)/u);
   assert.deepEqual(result.listed.cards.map((card) => [card.step, card.content.a]), [[1, 4_530_000]]);
   assert.equal(result.later.error, undefined, result.later.error);
   assert.deepEqual(result.later.requests, ["lesson-plan-bootstrap", "lesson-plan-section2"]);
@@ -471,6 +497,16 @@ test("a lesson has one compare card: a later one planned in the outline goes the
   assert.deepEqual(result.same.adjustments.filter(([kind]) => kind === "visual_removed"), [["visual_removed", 1, "place_value_compare", "one_card_per_lesson"]]);
   assert.deepEqual(result.same.rejected, []);
   assert.equal(result.same.cards.length, 1);
+});
+
+test("the compile's own net: a second compare create the outline kept is withdrawn as a card limit, at its own path", () => {
+  const result = withTrial(compileScript([["second", { numbers: ["4530", "4503"] }, "en-US", null]], `
+    plan.sections[1].reusable_items = [{ kind: "board_item", board_kind: "visual", capability: "place_value_compare" }];
+    plan.sections[1].moments.push({ narration: "Another pair.", actions: [{ action: "create", kind: "visual", role: "main_visual", content: { capability: "place_value_compare", parameters: { place_value_compare_question: { first: "6281", second: "6218" } } }, placement: { relation: "new_region" }, reusable_item: 1 }] });
+  `));
+  assert.deepEqual([result.second.error, result.second.capability], ["LESSON_PLAN_CARD_LIMIT", "place_value_compare"]);
+  assert.match(result.second.path, /sections\[1\].*place_value_compare_question$/u);
+  assert.match(result.second.message, /a lesson has one compare card, drawn earlier/u);
 });
 
 test("the budget: the card plans its seven variables, in every lesson", () => {
