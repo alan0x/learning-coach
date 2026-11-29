@@ -841,7 +841,12 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           if (item.kind === "visual") {
             const visualContent = item.content as LessonPlanVisualContent;
             const identity = normalizedVisualIdentity(visualContent);
-            const existing = reusableVisuals.get(identity);
+            // A card moved by targets on it (`card_moves`: the times-ten and trade cards) states its own question in every
+            // create, and the outline plans each one as its own course visual (its slot): it is always drawn as its own
+            // card, never merged into an earlier card that states the same question (review of #215: a second card stated
+            // as the question became a focus on the first, and section 2's targets played the question's own columns).
+            const ownCard = Number.isInteger(item.reusable_item) && recipeCardMoves(visualContent.capability) !== undefined;
+            const existing = ownCard ? undefined : reusableVisuals.get(identity);
             if (item.distinct_visual && existing) {
               fail(
                 "LESSON_PLAN_COURSE_VISUAL",
@@ -863,7 +868,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
                 ...actionWhen(item.timing),
               });
             } else {
-              reusableVisuals.set(identity, visual);
+              if (!reusableVisuals.has(identity)) reusableVisuals.set(identity, visual);
               for (const variable of visual.variables ?? []) if (!visualVariables.has(variable.as)) visualVariables.set(variable.as, variable);
               actions.push(...[...visual.actions, ...(visual.mover?.opening ?? [])].map((action) => ({ ...action, ...actionWhen(item.timing) })));
               writtenHere.set(visual, item.timing);
@@ -1116,12 +1121,13 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
       if (activity.kind === "card_practice") {
         // The learner's practice on a card: the card builds the task from its own fields (as its recipe declares them,
         // `card_practice.properties`; the times-ten card's amount and unit); a practice it cannot set goes alone,
-        // recorded, never the lesson.
+        // recorded, never the lesson. Every word the learner reads is checked for the answer, the praise too: it shows
+        // on the tap task, just before the card's own answer row asks for that answer (review of #215).
         const slot = `${activity.card.section}:${activity.card.item}`;
         const visual = slotVisuals.get(slot);
         const fields = cardPracticeFields(slotCapabilities.get(slot), activity);
         const own = visual?.card?.practice
-          ? visual.card.practice(fields, [activity.prompt, ...activity.hints])
+          ? visual.card.practice(fields, [activity.prompt, ...activity.hints, ...(praise ? [praise] : [])])
           : { drop: `no card drawn in section ${activity.card.section}, item ${activity.card.item} takes a practice`, reason: "practice_not_on_card" };
         if ("drop" in own) {
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: own.reason ?? "nothing_to_do_on_card", task: taskAlias, detail: `${taskAlias} (${activityPath}): ${own.drop}` });

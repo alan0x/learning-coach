@@ -43,7 +43,27 @@ export function makeSamplePlanModelCompatible(plan) {
 
 export function samplePlan(capability) {
   const plan = samplePlanOf(capability);
-  return capability === "place_value_times_ten" ? asTimesTenSample(plan) : plan;
+  return capability === "place_value_times_ten" ? asTimesTenSample(plan) : capability === "place_value_trade" ? asTradeSample(plan) : plan;
+}
+
+/**
+ * The place-value trade card (OLL decision 0026; owner, 2026-11-28: explicit inputs) takes no lesson numbers: the sample
+ * states its question (3,486 + 2,739), plays every column by a target on the card and practises 4,658 + 1,573.
+ */
+function asTradeSample(plan) {
+  delete plan.numbers;
+  const first = plan.sections[0];
+  const moment = first.moments[0];
+  moment.actions = moment.actions.flatMap((action) => {
+    if (action.action === "create") return [{ ...action, content: { capability: "place_value_trade", parameters: { place_value_trade_question: { operation: "add", first_number: 3486, second_number: 2739 } } } }];
+    if (action.action === "animate") return [{ action: "card_move", card: { section: 1, item: 1 }, to: "all_columns", timing: "during_speech" }];
+    return [action];
+  });
+  first.student_activities = [{
+    kind: "card_practice", card: { section: 1, item: 1 }, first_number: 4658, second_number: 1573,
+    prompt: "After class, add 4,658 + 1,573 on the card.", hints: ["Start with any column."],
+  }];
+  return plan;
 }
 
 /**
@@ -305,29 +325,30 @@ export function placeValuePlan({ number, practice, given, steps = placeValueStep
 }
 
 /**
- * A place-value trade lesson (OLL decision 0026) as a model writes it: the operation, the question's pair, a practice
- * pair and columns finished (0), the demonstration as values of columns finished in moments of their own (every
- * column by default), and the practice as a number target on columns finished. `typed` adds a model's typed
- * question in section 2, placed by the card.
+ * A place-value trade lesson (OLL decision 0026; owner, 2026-11-28: explicit inputs) as a model writes it: the stated
+ * question (the operation and the pair, in the question's order), the demonstration as targets on the card in moments
+ * of their own (every column, one at a time, by default), and the practice on the card (another pair) when given.
+ * `question: null` states none (the bootstrap's own gap). `typed` adds a model's typed question in section 2, placed
+ * by the card.
  */
-export function placeValueTradePlan({ operation, numbers, practice, steps, prompt, hints = ["Start with any column."], typed = false }) {
+export function placeValueTradePlan({ operation, numbers, practice, moves, prompt, hints = ["Start with any column."], praise, typed = false, question }) {
   const plan = samplePlan("place_value_trade");
-  const written = [...numbers, ...practice, 0];
-  plan.numbers = written.map((initial, position) => ({ initial, min: 0, max: Math.max(initial, position === 4 ? 6 : 0), label: ["first number", "second number", "practice first", "practice second", "columns finished"][position] }));
   const first = plan.sections[0].moments[0];
-  first.actions = first.actions.filter((action) => action.action !== "animate");
-  first.actions[0].content = { capability: "place_value_trade", parameters: { operation }, numbers: [1, 2, 3, 4, 5] };
-  const finished = steps ?? Array.from({ length: placeValueTradeColumnCount(operation, numbers) }, (_, k) => k + 1);
-  plan.sections[0].moments.push(...finished.map((value, index) => ({
+  first.actions = first.actions.filter((action) => action.action !== "card_move");
+  const stated = question === undefined ? { operation, first_number: numbers[0], second_number: numbers[1] } : question;
+  first.actions[0].content = { capability: "place_value_trade", parameters: stated === null ? {} : { place_value_trade_question: stated } };
+  const steps = moves ?? Array.from({ length: placeValueTradeColumnCount(operation, numbers) }, () => "next_column");
+  plan.sections[0].moments.push(...steps.map((to, index) => ({
     narration: `Step ${index + 1}.`,
-    actions: [{ action: "animate", number: 5, end_value: value, duration_intent: "brief", timing: "during_speech" }],
+    actions: [{ action: "card_move", card: { section: 1, item: 1 }, to, timing: "during_speech" }],
   })));
-  plan.sections[0].student_activities = [{
-    kind: "number_target",
-    prompt: prompt ?? (operation === "add" ? "Your turn: add the new pair on the chart." : "Your turn: subtract the new pair on the chart."),
-    number_controls: [{ number: 5, controls: ["slider"] }],
-    value: placeValueTradeColumnCount(operation, practice), tolerance: 0.5, hints,
-  }];
+  if (practice) {
+    plan.sections[0].student_activities = [{
+      kind: "card_practice", card: { section: 1, item: 1 }, first_number: practice[0], second_number: practice[1],
+      prompt: prompt ?? (operation === "add" ? "Your turn: add the new pair on the chart." : "Your turn: subtract the new pair on the chart."), hints,
+      ...(praise ? { success_message: praise } : {}),
+    }];
+  } else delete plan.sections[0].student_activities;
   if (typed) {
     const answer = String(Number((operation === "add" ? numbers[0] + numbers[1] : numbers[0] - numbers[1]).toFixed(2)));
     plan.sections[1].student_activities = [{

@@ -129,6 +129,10 @@ test("served lessons pass, in both languages, whether or not the demonstration f
   assert.deepEqual(failed(whole), []);
   assert.deepEqual(noted(whole), []);
   assert.ok(whole.pass);
+  // Whether the card moved at all: a count, never a check (owner, 2026-11-27).
+  assert.equal(whole.moved, true);
+  const still = judgePlaceValueTrade(byId["PT-01"], tradeLesson({ operation: "add", a: "3486", b: "2739", practice: [["4658", "1573"]], finished: [] }));
+  assert.deepEqual([still.pass, still.moved], [true, false]);
   const across = judgePlaceValueTrade(byId["PT-09"], tradeLesson({ operation: "subtract", a: "50003", b: "2476", practice: [["40002", "3585"]], finished: [1, 5] }));
   assert.deepEqual(failed(across), []);
   const zh = judgePlaceValueTrade(byId["PT-15"], tradeLesson({ operation: "subtract", language: "zh-CN", a: "8.2", b: "3.75", practice: [["9.3", "4.68"]], finished: [1, 2, 3] }));
@@ -165,7 +169,10 @@ test("a served question drawn on the place-value chart instead of the trade card
   const { lesson: chart } = api.compileAndValidateLessonPlan(placeValuePlan({ number: 7352, practice: 2618, given: "numeral" }), { language: "en-US" });
   assert.deepEqual(failed(judgePlaceValueTrade(byId["PT-06"], chart)), ["adding and subtracting is not drawn on the place-value chart"]);
   const { lesson: plain } = api.compileAndValidateLessonPlan(samplePlan("number_line"), { language: "en-US" });
-  assert.deepEqual(failed(judgePlaceValueTrade(byId["PT-06"], plain)), ["a place-value trade card is drawn"]);
+  const none = judgePlaceValueTrade(byId["PT-06"], plain);
+  assert.deepEqual(failed(none), ["a place-value trade card is drawn"]);
+  // Named when another picture is drawn instead (a question the card could not show is withdrawn by Coach, recorded).
+  assert.equal(none.checks.find((check) => !check.pass).detail, "no trade card; drawn instead: a number line");
   // A chart beside the trade card is noted, not failed.
   const both = tradeLesson({ operation: "subtract", a: "7352", b: "2618", practice: [["8461", "3729"]], finished: [4] });
   both.steps[0].beats.push({ key: "chart", say: "Here is the chart.", actions: buildPlaceValueChart({ as: "chart", role: "supporting_visual", place: { relation: "new_region" }, mode: "build", given: "name", target: 7_352_000 }).actions });

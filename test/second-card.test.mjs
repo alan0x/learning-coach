@@ -18,7 +18,6 @@ const run = (body) => JSON.parse(execFileSync(process.execPath, ["--input-type=m
   const animate = (number, end_value) => ({ action: "animate", number, end_value, duration_intent: "brief", timing: "during_speech" });
   const KINDS = {
     make_ten: { plan: () => sp.makeTenPlan({ numbers: [8, 6], practice: [7, 5] }), example: { example_first_addend: 9, example_second_addend: 4 }, moves: [10] },
-    place_value_trade: { plan: () => sp.placeValueTradePlan({ operation: "add", numbers: [3486, 2795], practice: [1578, 2645] }), example: { example_first_number: 4527, example_second_number: 1396 }, moves: [2, 4] },
   };
   // A three-section lesson: the first card in section 1, the second card in section 2 (its create writing the example,
   // or nothing), a text in section 3. The outline holds the first card's numbers only: the program adds the second's.
@@ -79,9 +78,10 @@ const run = (body) => JSON.parse(execFileSync(process.execPath, ["--input-type=m
   env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: "make_ten,place_value_trade,place_value_times_ten" }, cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8",
 }));
 
+// (The times-ten and trade cards state each card's own question since 2026-11-28: their second cards are in
+// place-value-times-ten-recipe.test.mjs and place-value-trade-recipe.test.mjs.)
 for (const [kind, label, values, starts] of [
   ["make_ten", "第二个例子：大数那一框里有几个", [9, 4], "the bigger addend's count"],
-  ["place_value_trade", "第二个例子：做完了几列", [4527000, 1396000], "0 columns finished"],
 ]) {
   test(`${kind}: section 2 draws a second card on its own example; its demonstration plays; the practice stays on the first card`, () => {
     const result = run(`console.log(JSON.stringify(await lesson(${JSON.stringify(kind)})));`);
@@ -174,7 +174,6 @@ const lineInSectionOne = (numbers) => `(plan) => { const first = plan.sections[0
 
 for (const [kind, plan, example, moves] of [
   ["make_ten", "KINDS.make_ten.plan", undefined, [10]],
-  ["place_value_trade", `() => sp.placeValueTradePlan({ operation: "add", numbers: [47, 38], practice: [56, 27] })`, { example_first_number: 68, example_second_number: 25 }, [1, 2]],
 ]) {
   test(`${kind}: a copy of the question's pair published in section 1 keeps its variables when the second card's number arrives`, () => {
     const result = run(`console.log(JSON.stringify(await lesson(${JSON.stringify(kind)}, ${JSON.stringify(example)}, undefined, { plan: ${plan}, moves: ${JSON.stringify(moves)}, mutate: ${lineInSectionOne([1, 2])} })));`);
@@ -202,8 +201,8 @@ test("a picture on the second card's demonstration number is refused at once wit
   assert.ok(result.moved.some(([step, variable]) => step === 3 && variable.startsWith("section_02_")), JSON.stringify(result.moved));
 });
 
-// (The times-ten card states each card's own question since 2026-11-28: its second card is in place-value-times-ten-recipe.)
-for (const kind of ["make_ten", "place_value_trade"]) {
+// (The times-ten and trade cards state each card's own question since 2026-11-28: their second cards are in their recipe tests.)
+for (const kind of ["make_ten"]) {
   test(`${kind}: an outline with room for the second card's number keeps it; one at 16 numbers withdraws the second card before its section, the lesson stays`, () => {
     const result = run(`
       const extra = (n) => () => { const plan = KINDS[${JSON.stringify(kind)}].plan(); for (let i = plan.numbers.length; i < n; i += 1) plan.numbers.push({ initial: i, min: 0, max: 20, label: "extra " + (i + 1) }); return plan; };
@@ -219,15 +218,8 @@ for (const kind of ["make_ten", "place_value_trade"]) {
   });
 }
 
-test("a trade example on other places than the question's, or a subtraction written small first, is refused with the fact naming the example", () => {
-  const result = run(`
-    const plan = () => sp.placeValueTradePlan({ operation: "subtract", numbers: [8.2, 3.75], practice: [6.4, 2.85] });
-    const first = async (example) => (await lesson("place_value_trade", example, undefined, { plan, moves: [1] })).rejected[0]?.[2];
-    console.log(JSON.stringify({ places: await first({ example_first_number: 73.1, example_second_number: 2.65 }), swapped: await first({ example_first_number: 2.65, example_second_number: 7.1 }) }));
-  `);
-  assert.match(result.places, /the second place-value trade card's example 73\.1, 2\.65 has other places than the question's pair 8\.2, 3\.75: the second card keeps the question's places/u);
-  assert.match(result.swapped, /the second place-value trade card's example 2\.65 − 7\.1: 2\.65 − 7\.1 is below zero: the first number is the larger/u);
-});
+// (A trade example on other places, or the question's or the practice's pair, is no longer refused: the second trade card
+// states its own question and builds its own columns since 2026-11-28; place-value-trade-recipe.test.mjs.)
 
 test("an English lesson labels the second card's number in English", () => {
   const result = run(`console.log(JSON.stringify(await lesson("make_ten", undefined, undefined, { language: "en" })));`);
@@ -237,7 +229,6 @@ test("an English lesson labels the second card's number in English", () => {
 
 for (const [kind, label, start] of [
   ["make_ten", "第二个例子：大数那一框里有几个", 9],
-  ["place_value_trade", "第二个例子：做完了几列", 0],
 ]) {
   test(`${kind}: a first card that writes example parameters is still the first; the second card is recognised; later sections read the second card's number from its start`, () => {
     const result = run(`
@@ -266,36 +257,7 @@ test("the acceptance budget counts the second card's number: section 1 at 16 var
   assert.match(result.sixteen[0].detail, /the lesson holds at most 16 numbers \(OLL\): section 1 uses 16; the second make_ten card needs one more/u);
 });
 
-test("section 1 at 16 variables (the trade card and three other pictures) withdraws the second trade card at acceptance; at 15 it stays; every part extends the one before", () => {
-  const result = run(`
-    const big = () => sp.placeValueTradePlan({ operation: "add", numbers: [456789, 345678], practice: [356789, 245678] });
-    const extras = (capabilities) => (plan) => {
-      const base = plan.numbers.length, first = plan.sections[0];
-      first.reusable_items = [...(first.reusable_items ?? [])];
-      let added = 0;
-      for (const capability of capabilities) {
-        const sample = sp.samplePlan(capability);
-        const create = structuredClone(sample.sections[0].moments[0].actions.find((action) => action.action === "create"));
-        const numbers = create.content.numbers.map((number) => { plan.numbers.splice(base + added, 0, structuredClone(sample.numbers[number - 1])); added += 1; return base + added; });
-        first.reusable_items.push({ kind: "board_item", board_kind: "visual", capability });
-        first.moments.push({ narration: capability + "。", actions: [{ ...create, role: "supporting_visual", content: { ...create.content, numbers }, placement: { relation: "new_region" }, reusable_item: first.reusable_items.length }] });
-      }
-      for (const moment of plan.sections[1].moments) for (const action of moment.actions) if (action.action === "animate" && action.number === base + 1) action.number = base + added + 1;
-    };
-    const at = async (capabilities) => {
-      const r = await lesson("place_value_trade", { example_first_number: 556789, example_second_number: 145678 }, undefined, { plan: big, moves: [3, 6], mutate: extras(capabilities) });
-      return { error: r.error, rejected: r.rejected, adjustments: r.adjustments, cards: r.cards.length, changed: r.changed, parts: r.parts, variables: r.variables.length };
-    };
-    console.log(JSON.stringify({ sixteen: await at(["number_line_steps", "number_line_compare", "rectangle_unit_square_array"]), fifteen: await at(["number_line_steps", "number_line_compare", "number_line"]) }));
-  `);
-  for (const each of [result.sixteen, result.fifteen]) {
-    assert.equal(each.error, undefined, each.error);
-    assert.deepEqual([each.rejected, each.changed, each.parts, each.variables], [[], [], 3, 16]);
-  }
-  assert.deepEqual(result.sixteen.adjustments, [["visual_removed", 2, "place_value_trade", "planned_card_budget"]]);
-  assert.equal(result.sixteen.cards, 1);
-  assert.deepEqual([result.fifteen.adjustments, result.fifteen.cards], [[], 2]);
-});
+// (The second trade card's budget at acceptance, one variable: place-value-trade-recipe.test.mjs since 2026-11-28.)
 
 test("make_ten: a copy of the question's pair published in section 2 keeps its variables when the second card arrives in section 3", () => {
   const result = run(`
@@ -320,8 +282,8 @@ test("make_ten: a copy of the question's pair published in section 2 keeps its v
 // draws the second card and naming the first card, it is the first card's practice. Naming the second card (a
 // demonstration only) is recorded, never moved to the first card (review of #205); a number task on the second card's
 // number (which no learner moves) is dropped and recorded as on main, never moved either.
-// (The times-ten card states each card's own question and its practice in times_ten_practice since 2026-11-28.)
-for (const kind of ["make_ten", "place_value_trade"]) {
+// (The times-ten and trade cards state each card's own question and their practice in their own fields since 2026-11-28.)
+for (const kind of ["make_ten"]) {
   test(`${kind}: a practice written in the second card's section names the first card; one on the second card is recorded, never moved`, () => {
     const result = run(`
       const out = {};
