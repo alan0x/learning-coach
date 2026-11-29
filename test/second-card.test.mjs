@@ -32,14 +32,20 @@ test("the outline takes one second card per kind, in a later section than the fi
   assert.match(result.third, /already has course visual 1/u);
 });
 
-test("the guidance the outline call reads plans a second card for another example, never the practice", () => {
+test("the guidance the outline call reads plans a second card for another example (times-ten: or the next step), never the practice", () => {
   const result = run(`
     let first;
     await api.generateLessonPlanWithModel(async (request) => { first = request; throw new Error("capture"); },
       { turn_id: "guidance", learner_request: "8 + 6 怎么凑十？", language: "zh-CN" }, { max_attempts_per_part: 1 }).catch(() => {});
     const rows = JSON.parse(first.prompt).visual_recipes.filter((row) => ["make_ten_to_add", "column_add_subtract_trades", "count_in_another_unit"].some((feature) => row[0].includes(feature)));
-    console.log(JSON.stringify(rows.map((row) => row[2])));
+    console.log(JSON.stringify(rows.map((row) => [row[0].includes("count_in_another_unit"), row[2]])));
   `);
   assert.equal(result.length, 3);
-  for (const guidance of result) assert.match(guidance, /要在后面的节再讲另一个例子，outline 在那一节再规划一张.*另一个例子画在第二张卡片上，不用练习的数，练习仍在第一张上。/u);
+  assert.equal(result.filter(([timesTen]) => timesTen).length, 1);
+  for (const [timesTen, guidance] of result) {
+    // The times-ten card's second card may also show the next step, never the first card's question again (owner
+    // review of PF-07, 2026-11-29).
+    if (timesTen) assert.match(guidance, /要在后面的节讲下一步或另一个例子，outline 在那一节再规划一张.*不写第一张卡片的问题，那是重复；也不写练习的.*不用练习的数，练习仍在第一张上。/u);
+    else assert.match(guidance, /要在后面的节再讲另一个例子，outline 在那一节再规划一张.*另一个例子画在第二张卡片上，不用练习的数，练习仍在第一张上。/u);
+  }
 });
