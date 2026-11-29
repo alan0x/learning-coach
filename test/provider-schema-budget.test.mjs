@@ -96,9 +96,9 @@ test("the guard: with every trial on, any COMPONENT_PICK_MAX of the offered reci
         sets[k + " " + builder + "(" + parts + ")"] = { bytes: api.inlinedSchemaBytes(schema), opened: /modelDecimalOpen/u.test(JSON.stringify(schema)) };
       }
     }
-    console.log(JSON.stringify({ offered: api.OFFERED_RECIPES.length, trials: api.TRIAL_RECIPES, max: api.COMPONENT_PICK_MAX, largest, sets }));
+    console.log(JSON.stringify({ offered: api.OFFERED_RECIPES.length, catalog: api.RECIPE_CATALOG_ORDER.length, trials: api.TRIAL_RECIPES, max: api.COMPONENT_PICK_MAX, largest, sets }));
   `, api.TRIAL_RECIPES);
-  assert.equal(result.offered, 20 + result.trials.length, "every trial recipe is offered");
+  assert.equal(result.offered, result.catalog + result.trials.length, "every trial recipe is offered");
   assert.equal(Object.keys(result.sets).length, result.max * 6 * PART_COUNTS.length);
   const over = Object.entries(result.sets).filter(([, { bytes, opened }]) => bytes > api.PROVIDER_SCHEMA_BUDGET_BYTES || opened)
     .map(([schema, { bytes, opened }]) => `${schema} with [${result.largest.slice(0, Number(schema.split(" ")[0])).join(", ")}]: ${bytes} B${opened ? ", decimals opened" : ""}`);

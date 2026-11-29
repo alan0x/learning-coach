@@ -188,6 +188,41 @@ test("none picked: no visual is offered anywhere, and the lesson is built from f
   }
 });
 
+test("the only picked recipe taken out: the outline is asked again with no visual, and the lesson is built without one", async () => {
+  const requests = [];
+  const rejections = [];
+  const lineFeatures = [...api.LESSON_PLAN_CAPABILITY_REGISTRY.number_line.required_features];
+  const textOnly = {
+    title: "Adding on a number line", goals: ["Add by counting on"], request_coverage: [{ treatment: "teach", sections: [1] }],
+    sections: [{ purpose: "Add by counting on", reusable_items: [{ kind: "board_item", board_kind: "math" }] }],
+    close: { summary: "Count on from the first number." },
+  };
+  const result = await api.generateLessonPlanWithModel(async (request) => {
+    requests.push(request);
+    if (request.part === "practice") return JSON.stringify({ answer_activities: [] });
+    if (request.label === "lesson-plan-bootstrap") {
+      // A number line in an outline that declares no numbers: a fault only the outline can fix, so the line goes.
+      return JSON.stringify({
+        outline: { ...textOnly, course_visuals: [{ required_features: lineFeatures, use_sections: [1], relation: "primary" }] },
+        first_section: { moments: [{ narration: "Count on from 3.", delivery: "patient" }] },
+      });
+    }
+    if (request.label === "lesson-plan-outline") return JSON.stringify(textOnly);
+    return JSON.stringify({ moments: [{ narration: "Count on from 3: 4, 5, 6.", delivery: "patient" }],
+      reusable_board_creates: { item_1: { moment: 1, content: { latex: "3+3=6" } } } });
+  }, { turn_id: "scope-out", learner_request: "3 + 3 on a number line", request_parts: ["3 + 3 on a number line"], language: "en-US", offered_recipes: ["number_line"] }, {
+    on_rejected_part: (event) => rejections.push(event.error.code),
+  });
+  assert.ok(result.lesson, "the lesson is generated");
+  assert.deepEqual(requests.map((request) => request.label), ["lesson-plan-bootstrap", "lesson-plan-outline", "lesson-plan-section", "lesson-plan-section"]);
+  assert.deepEqual(rejections, ["LESSON_PLAN_OUTLINE_VISUAL"]);
+  assert.ok(requests[0].response_schema.properties.outline.properties.course_visuals, "the first request offered the line");
+  const fallback = requests[1];
+  assert.equal(fallback.response_schema.properties.course_visuals, undefined);
+  assert.deepEqual(JSON.parse(fallback.prompt).visual_recipes, []);
+  assert.deepEqual(result.outline.course_visuals, []);
+});
+
 test("a picked recipe that is not offered is a programming error, never a silent change", () => {
   assert.throws(() => api.lessonPlanFirstRequestSchema({ learner_request: "x", offered_recipes: ["make_ten"] }), { code: "LESSON_PLAN_CAPABILITY" });
 });
