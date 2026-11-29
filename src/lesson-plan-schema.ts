@@ -611,22 +611,32 @@ function outlineShape(value: unknown): LessonPlanOutline {
   return outline as LessonPlanOutline;
 }
 
-function bootstrapPermissiveOutline(): LessonPlanOutline {
+/** The first request's section 1, offering `offered` (every recipe unless a host picked the lesson's components). */
+function bootstrapPermissiveOutline(offered: readonly LessonPlanCapability[] = capabilityNames): LessonPlanOutline {
   return {
     sections: [{
       purpose: "combined first response",
-      allowed_capabilities: capabilityNames,
+      allowed_capabilities: [...offered],
       reusable_items: [],
     }],
     numbers: Array.from({ length: 16 }, () => ({ initial: 0, min: 0, max: 1 })),
   } as LessonPlanOutline;
 }
 
-export function buildLessonPlanOutlineJsonSchema(requestPartCount = 0, excluded: readonly string[] = []): LessonPlanJsonSchema {
+/**
+ * The request schemas below take the recipes the lesson offers (`offered`): every offered recipe unless a host picked
+ * the lesson's components (`pickComponents`, owner 2026-11-28), and then only those. Without it each schema is built as
+ * before, byte for byte.
+ */
+export function buildLessonPlanOutlineJsonSchema(
+  requestPartCount = 0,
+  excluded: readonly string[] = [],
+  offered: readonly LessonPlanCapability[] = capabilityNames,
+): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return vertexCompatible(lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded));
+  return vertexCompatible(lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded, offered));
 }
 
 /**
@@ -634,11 +644,15 @@ export function buildLessonPlanOutlineJsonSchema(requestPartCount = 0, excluded:
  * malformed or truncated. It keeps admission and the outline in one call;
  * section 1 is then requested separately against the accepted outline.
  */
-export function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded: readonly string[] = []): LessonPlanJsonSchema {
+export function buildLessonPlanAdmissionOutlineJsonSchema(
+  requestPartCount = 0,
+  excluded: readonly string[] = [],
+  offered: readonly LessonPlanCapability[] = capabilityNames,
+): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  const course = lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded);
+  const course = lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded, offered);
   course.nullable = true;
   return vertexCompatible({
     ...object({
@@ -655,23 +669,23 @@ export function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, 
  * broad provider schema. After the response arrives, the program validates
  * the outline first and narrows the section against that accepted outline.
  */
-export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0): LessonPlanJsonSchema {
+export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = capabilityNames): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
   return withinProviderBudget(vertexCompatible(object({
-    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(), 1, true),
+    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
+    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
   }, ["outline", "first_section"])));
 }
 
-export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0): LessonPlanJsonSchema {
+export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = capabilityNames): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
   const course = object({
-    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(), 1, true),
+    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
+    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
   }, ["outline", "first_section"]);
   course.nullable = true;
   return withinProviderBudget(vertexCompatible(object({
@@ -681,13 +695,13 @@ export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0
   }, ["disposition", "learner_response", "course"])));
 }
 
-export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0): LessonPlanJsonSchema {
+export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = capabilityNames): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
   const course = object({
-    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(), 1, true),
+    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
+    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
   }, ["outline", "first_section"]);
   course.nullable = true;
   return withinProviderBudget(vertexCompatible(object({
@@ -708,11 +722,15 @@ export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCou
  * If outline validation needs a retry, the program keeps this observation and
  * uses the ordinary admission schema without sending the image again.
  */
-export function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0): LessonPlanJsonSchema {
+export function buildCameraLessonPlanAdmissionOutlineJsonSchema(
+  requestPartCount = 0,
+  excluded: readonly string[] = [],
+  offered: readonly LessonPlanCapability[] = capabilityNames,
+): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  const course = lessonPlanOutlineShapeJsonSchema(requestPartCount);
+  const course = lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded, offered);
   course.nullable = true;
   return vertexCompatible({
     ...object({
@@ -728,15 +746,24 @@ export function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount
   });
 }
 
-/** The visual features an outline may ask for: every feature some capability not excluded requires. */
-function outlineFeatures(excluded: readonly string[]): readonly string[] {
-  if (!excluded.length) return LESSON_PLAN_VISUAL_FEATURES;
-  const kept = LESSON_PLAN_CAPABILITY_NAMES.filter((name) => !excluded.includes(name));
+/** The visual features an outline may ask for: every feature some offered capability not excluded requires. */
+function outlineFeatures(excluded: readonly string[], offered: readonly LessonPlanCapability[] = capabilityNames): readonly string[] {
+  const kept = offered.filter((name) => !excluded.includes(name));
+  if (kept.length === capabilityNames.length) return LESSON_PLAN_VISUAL_FEATURES;
   return LESSON_PLAN_VISUAL_FEATURES.filter((feature) => kept.some((name) => (LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features as readonly string[]).includes(feature)));
 }
 
-function lessonPlanOutlineShapeJsonSchema(requestPartCount: number, excluded: readonly string[] = []): LessonPlanJsonSchema {
-  const features = outlineFeatures(excluded);
+/**
+ * The outline. With no feature left to ask for (a host that picked no component; a lesson whose only picked component
+ * was taken out), it has no `course_visuals` at all, never a list of an empty choice: the lesson uses formulas and
+ * notes only, and lowering reads the absent list as empty (`lowerModelOutline`).
+ */
+function lessonPlanOutlineShapeJsonSchema(
+  requestPartCount: number,
+  excluded: readonly string[] = [],
+  offered: readonly LessonPlanCapability[] = capabilityNames,
+): LessonPlanJsonSchema {
+  const features = outlineFeatures(excluded, offered);
   return object({
     title: string(160),
     goals: { type: "array", minItems: 1, maxItems: 8, items: string(480) },
@@ -754,21 +781,23 @@ function lessonPlanOutlineShapeJsonSchema(requestPartCount: number, excluded: re
         }, ["treatment", "sections"]),
       },
     } : {}),
-    course_visuals: {
-      type: "array",
-      maxItems: 32,
-      items: object({
-        required_features: {
-          type: "array",
-          minItems: 1,
-          maxItems: features.length,
-          items: { enum: features },
-        },
-        use_sections: { type: "array", maxItems: 24, items: integer(1, 24) },
-        relation: { enum: ["primary", "supporting", "comparison"] },
-        related_visual: integer(1, 32),
-      }, ["required_features", "use_sections", "relation"]),
-    },
+    ...(features.length ? {
+      course_visuals: {
+        type: "array",
+        maxItems: 32,
+        items: object({
+          required_features: {
+            type: "array",
+            minItems: 1,
+            maxItems: features.length,
+            items: { enum: features },
+          },
+          use_sections: { type: "array", maxItems: 24, items: integer(1, 24) },
+          relation: { enum: ["primary", "supporting", "comparison"] },
+          related_visual: integer(1, 32),
+        }, ["required_features", "use_sections", "relation"]),
+      },
+    } : {}),
     sections: {
       type: "array",
       minItems: 1,
@@ -781,7 +810,7 @@ function lessonPlanOutlineShapeJsonSchema(requestPartCount: number, excluded: re
     close: object({
       summary: string(),
     }, ["summary"]),
-  }, ["title", "goals", ...(requestPartCount > 0 ? ["request_coverage"] : []), "course_visuals", "sections", "close"]);
+  }, ["title", "goals", ...(requestPartCount > 0 ? ["request_coverage"] : []), ...(features.length ? ["course_visuals"] : []), "sections", "close"]);
 }
 
 export function coerceLessonPlanOutlineModelNumbers(value: unknown, requestPartCount = 0): unknown {
@@ -973,10 +1002,15 @@ export function coerceLessonPlanSectionModelNumbers(
   );
 }
 
-export function coerceLessonPlanBootstrapSectionModelNumbers(value: unknown, drops?: ModelNumberDrop[]): unknown {
+/** Read against the schema the first request sent: `offered` as it was offered there. */
+export function coerceLessonPlanBootstrapSectionModelNumbers(
+  value: unknown,
+  drops?: ModelNumberDrop[],
+  offered: readonly LessonPlanCapability[] = capabilityNames,
+): unknown {
   return coerceModelNumbers(
     value,
-    lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(), 1, true),
+    lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
     "$lessonPlanModelSection",
     drops,
   );

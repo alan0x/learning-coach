@@ -84,6 +84,11 @@
             "enum": ["jev", "context", "none"],
             "description": "Where the plugin selection came from: Jev, the host's context (board, Studio or CoursePack), or none."
           },
+          "component_scores": {
+            "type": "object",
+            "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 },
+            "description": "Optional scores from 0 to 1 by the host's selector (Jev): a component (recipe) ID, or `none` (no component fits), to its probability. When `none` scores highest the lesson is offered no component (formulas and notes only); otherwise the three highest-scoring components Coach offers. IDs Coach does not offer are ignored and traced. Omit the field when there are no scores: every component is then offered."
+          },
           "input_modality": {
             "type": "string",
             "enum": ["text", "voice"],
@@ -568,6 +573,11 @@
             "enum": ["jev", "context", "none"],
             "description": "Where the plugin selection came from: Jev, the host's context (board, Studio or CoursePack), or none."
           },
+          "component_scores": {
+            "type": "object",
+            "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 },
+            "description": "Optional scores from 0 to 1 by the host's selector (Jev): a component (recipe) ID, or `none` (no component fits), to its probability. When `none` scores highest the lesson is offered no component (formulas and notes only); otherwise the three highest-scoring components Coach offers. IDs Coach does not offer are ignored and traced. Omit the field when there are no scores: every component is then offered."
+          },
           "input_modality": {
             "type": "string",
             "enum": ["text", "voice"]
@@ -643,6 +653,11 @@
             "type": "string",
             "enum": ["jev", "context", "none"],
             "description": "Where the plugin selection came from: Jev, the host's context (board, Studio or CoursePack), or none."
+          },
+          "component_scores": {
+            "type": "object",
+            "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 },
+            "description": "Optional scores from 0 to 1 by the host's selector (Jev): a component (recipe) ID, or `none` (no component fits), to its probability. When `none` scores highest the lesson is offered no component (formulas and notes only); otherwise the three highest-scoring components Coach offers. IDs Coach does not offer are ignored and traced. Omit the field when there are no scores: every component is then offered."
           },
           "input_modality": {
             "type": "string",
@@ -721,6 +736,11 @@
             "type": "string",
             "enum": ["jev", "context", "none"],
             "description": "Where the plugin selection came from: Jev, the host's context (board, Studio or CoursePack), or none."
+          },
+          "component_scores": {
+            "type": "object",
+            "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 },
+            "description": "Optional scores from 0 to 1 by the host's selector (Jev): a component (recipe) ID, or `none` (no component fits), to its probability. When `none` scores highest the lesson is offered no component (formulas and notes only); otherwise the three highest-scoring components Coach offers. IDs Coach does not offer are ignored and traced. Omit the field when there are no scores: every component is then offered."
           },
           "input_modality": {
             "type": "string",

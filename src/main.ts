@@ -1,6 +1,7 @@
 import { appendFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { frameRawReply } from "./raw-reply.js";
 import { checkPluginIds, parsePluginSignal, PluginSignalError, pluginsOutsideScope, shadowScope, type PluginSignal } from "./plugin-signal.js";
+import { ComponentScoresError, parseComponentScores, pickComponents, type ComponentScores } from "./component-scope.js";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -72,6 +73,8 @@ interface ToolInput {
   client_timing?: ClientTiming;
   /** The host's subject signal (P2 shadow mode); logged, never used to scope requests yet. */
   plugin_signal?: PluginSignal;
+  /** The host selector's score for each component (owner, 2026-11-28); the lesson is offered only the picked ones. */
+  component_scores?: ComponentScores;
 }
 
 interface ClientTiming {
@@ -425,6 +428,7 @@ function parseCompleteLessonInput(raw: string): ToolInput {
     "plugins",
     "plugin_confidence",
     "plugin_source",
+    "component_scores",
   ]);
   for (const field of Object.keys(input)) {
     if (!allowedFields.has(field)) {
@@ -480,6 +484,13 @@ function parseCompleteLessonInput(raw: string): ToolInput {
     if (error instanceof PluginSignalError) throw new ToolExecutionError(error.code, error.message);
     throw error;
   }
+  let componentScores: ComponentScores | undefined;
+  try {
+    componentScores = parseComponentScores(input.component_scores);
+  } catch (error) {
+    if (error instanceof ComponentScoresError) throw new ToolExecutionError(error.code, error.message);
+    throw error;
+  }
   return {
     turn_id: validateTurnId(input.turn_id),
     learner_request: requireNonEmptyString(input.learner_request, "learner_request"),
@@ -514,6 +525,7 @@ function parseCompleteLessonInput(raw: string): ToolInput {
       ? { client_timing: parseClientTiming(input.client_timing) }
       : {}),
     ...(pluginSignal ? { plugin_signal: pluginSignal } : {}),
+    ...(componentScores ? { component_scores: componentScores } : {}),
   };
 }
 
@@ -2998,7 +3010,7 @@ async function main(): Promise<void> {
       });
     };
     {
-      const { generateLessonPlanWithModel, INSTALLED_PLUGINS } = await import("./lesson-plan.js");
+      const { generateLessonPlanWithModel, INSTALLED_PLUGINS, OFFERED_RECIPES, inlinedSchemaBytes, lessonPlanFirstRequestSchema } = await import("./lesson-plan.js");
       // Shadow mode (subject plan P2): record the host's subject signal and what a
       // scoped request would have contained; the request itself stays broad.
       let pluginSignal: PluginSignal | undefined;
@@ -3009,12 +3021,37 @@ async function main(): Promise<void> {
         throw error;
       }
       const subjectScope = shadowScope(pluginSignal, INSTALLED_PLUGINS);
+      // The components the host's selector scored (owner, 2026-11-28): every request of the lesson offers only the
+      // picked ones. Without scores the lesson is offered every recipe, as before.
+      const componentScope = input.component_scores ? pickComponents(input.component_scores, OFFERED_RECIPES) : undefined;
+      const lessonInput = {
+        turn_id: input.turn_id,
+        learner_request: input.learner_request,
+        language: input.language,
+        learner_context: input.learner_context,
+        tutor_context: input.tutor_context,
+        teacher_profile: input.teacher_profile,
+        learner_background: input.learner_background,
+        current_lesson: input.current_lesson,
+        teacher_experiences: input.teacher_experiences,
+        input_modality: input.input_modality,
+        camera_input: input.request_source === "current_image",
+        selection_input: input.request_source === "ink_selection",
+        ...(componentScope ? { offered_recipes: componentScope.picked.map(({ component }) => component) } : {}),
+      };
       stageLog({
         stage: "lesson-plan-generation",
         turn_id: input.turn_id,
         status: "started",
         mode: "lesson_plan",
         plugin_signal: subjectScope,
+        // Logged before any call, so a schema the provider refuses still leaves its size.
+        ...(componentScope ? {
+          component_scope: {
+            ...componentScope,
+            first_request_inlined_schema_bytes: inlinedSchemaBytes(lessonPlanFirstRequestSchema(lessonInput)),
+          },
+        } : {}),
       });
       const generatedLessonPlan = await generateLessonPlanWithModel(
         (request) => modelRouter.call({
@@ -3028,20 +3065,7 @@ async function main(): Promise<void> {
           lessonPlanAttempt: request.attempt,
           ...(request.include_camera_media ? { media: lessonImageMedia } : {}),
         }),
-        {
-          turn_id: input.turn_id,
-          learner_request: input.learner_request,
-          language: input.language,
-          learner_context: input.learner_context,
-          tutor_context: input.tutor_context,
-          teacher_profile: input.teacher_profile,
-          learner_background: input.learner_background,
-          current_lesson: input.current_lesson,
-          teacher_experiences: input.teacher_experiences,
-          input_modality: input.input_modality,
-          camera_input: input.request_source === "current_image",
-          selection_input: input.request_source === "ink_selection",
-        },
+        lessonInput,
         {
           compile: { language: input.language },
           on_outline_ready: (event) => stageLog({

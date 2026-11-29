@@ -174,7 +174,14 @@ export function countRange(policy: { readonly kind: string; readonly min?: numbe
   return { min: policy.min, max: policy.max, required: policy.required === true };
 }
 
-export function matchLessonPlanCapability(features: readonly LessonPlanVisualFeature[]): LessonPlanCapability {
+/**
+ * The recipe that provides a visual's features, among the recipes the request offered (`offered`: every recipe unless
+ * a host picked the lesson's components), so an outline never holds a recipe its lesson was not offered.
+ */
+export function matchLessonPlanCapability(
+  features: readonly LessonPlanVisualFeature[],
+  offered: readonly LessonPlanCapability[] = LESSON_PLAN_CAPABILITY_NAMES,
+): LessonPlanCapability {
   const requested = [...new Set(features)];
   if (requested.length === 0) {
     throw new LessonPlanError(
@@ -183,7 +190,7 @@ export function matchLessonPlanCapability(features: readonly LessonPlanVisualFea
       "a visual requires at least one controlled feature",
     );
   }
-  const candidates = LESSON_PLAN_CAPABILITY_NAMES
+  const candidates = offered
     .map((capability) => {
       const provided: readonly string[] = LESSON_PLAN_CAPABILITY_REGISTRY[capability].required_features;
       return {

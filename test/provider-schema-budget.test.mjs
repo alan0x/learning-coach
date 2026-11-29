@@ -77,6 +77,38 @@ test("the guard: every request schema, under every combination of the trial reci
   ].join("\n"));
 });
 
+// A host-picked lesson (owner, 2026-11-28): Jev scores the components and every request offers at most
+// COMPONENT_PICK_MAX of them. With every trial recipe on, the largest that many (each measured alone, on its largest
+// first request) keep every first request, in all its variants, within the budget as built: no decimal is opened.
+test("the guard: with every trial on, any COMPONENT_PICK_MAX of the offered recipes keeps every first request within the budget", () => {
+  const result = withTrials(`
+    const api = await import(${here("../lesson-plan.js")});
+    const bootstraps = ["buildLessonPlanBootstrapJsonSchema", "buildLessonPlanAdmissionBootstrapJsonSchema", "buildCameraLessonPlanAdmissionBootstrapJsonSchema"];
+    const outlines = ["buildLessonPlanOutlineJsonSchema", "buildLessonPlanAdmissionOutlineJsonSchema", "buildCameraLessonPlanAdmissionOutlineJsonSchema"];
+    const build = (builder, parts, offered) => bootstraps.includes(builder) ? api[builder](parts, offered) : api[builder](parts, [], offered);
+    const alone = Object.fromEntries(api.OFFERED_RECIPES.map((name) => [name, Math.max(...[...bootstraps, ...outlines].map((builder) => api.inlinedSchemaBytes(build(builder, 2, [name]))))]));
+    const largest = Object.keys(alone).sort((left, right) => alone[right] - alone[left] || left.localeCompare(right));
+    const sets = {};
+    for (let k = 1; k <= api.COMPONENT_PICK_MAX; k += 1) {
+      const offered = largest.slice(0, k);
+      for (const builder of [...bootstraps, ...outlines]) for (const parts of ${JSON.stringify(PART_COUNTS)}) {
+        const schema = build(builder, parts, offered);
+        sets[k + " " + builder + "(" + parts + ")"] = { bytes: api.inlinedSchemaBytes(schema), opened: /modelDecimalOpen/u.test(JSON.stringify(schema)) };
+      }
+    }
+    console.log(JSON.stringify({ offered: api.OFFERED_RECIPES.length, trials: api.TRIAL_RECIPES, max: api.COMPONENT_PICK_MAX, largest, sets }));
+  `, api.TRIAL_RECIPES);
+  assert.equal(result.offered, 20 + result.trials.length, "every trial recipe is offered");
+  assert.equal(Object.keys(result.sets).length, result.max * 6 * PART_COUNTS.length);
+  const over = Object.entries(result.sets).filter(([, { bytes, opened }]) => bytes > api.PROVIDER_SCHEMA_BUDGET_BYTES || opened)
+    .map(([schema, { bytes, opened }]) => `${schema} with [${result.largest.slice(0, Number(schema.split(" ")[0])).join(", ")}]: ${bytes} B${opened ? ", decimals opened" : ""}`);
+  assert.deepEqual(over, [], [
+    `A first request offering COMPONENT_PICK_MAX (${result.max}) components is past the provider's budget (${api.PROVIDER_SCHEMA_BUDGET_BYTES} B),`,
+    "or needed its decimals opened to fit. Lower COMPONENT_PICK_MAX or make the largest components' schemas smaller.",
+    ...over,
+  ].join("\n"));
+});
+
 test("within the budget nothing changes; past it, the first section's decimals open a step at a time, the outline's keep their range", () => {
   const shape = (trials, builder) => withTrials(`
     const api = await import(${here("../lesson-plan.js")});

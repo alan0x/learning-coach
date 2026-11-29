@@ -2592,6 +2592,119 @@ test("a subject signal is logged in shadow mode and leaves every model request u
   assert.deepEqual(completed(signalled).plugins_outside_scope, []);
 });
 
+// The host selector's component scores (owner, 2026-11-28): every request offers only the picked components, and the
+// trace records the scores, the picked set, the IDs ignored and the first request's schema size, before any call.
+test("component scores scope the lesson's requests and are traced; without them nothing changes", async () => {
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const outline = {
+    version: "0.1", title: "为什么负负得正", goals: ["解释符号规则"], teaching_strategies: [], numbers: [],
+    request_coverage: [{ request_part: 1, treatment: "teach", sections: [1] }], course_visuals: [],
+    sections: [{ purpose: "解释符号规则", allowed_capabilities: [], reusable_items: [{ kind: "board_item", board_kind: "math" }] }],
+    close: { summary: "负数乘负数得到正数。", focus: [{ source: "reusable", section: 1, item: 1 }] },
+  };
+  const section = {
+    version: "0.1", section: 1,
+    moments: [{ narration: "我们用分配律检查这个符号规则。", delivery: "patient", math_creates: [], note_creates: [],
+      focuses: [{ intent: "观察等式", timing: "after_speech" }], points: [] }],
+    reusable_board_creates: { item_1: { moment: 1, timing: "during_speech", role: "derivation",
+      content: { latex: "(-1)\\\\times(-1)=1" }, placement: { relation: "new_region" } } },
+  };
+  const bodies = [];
+  const server = createServer(async (request, response) => {
+    if (request.url === "/token") {
+      for await (const _chunk of request) { /* consume OAuth request */ }
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ access_token: "test-token", expires_in: 3600 }));
+      return;
+    }
+    let body = "";
+    request.setEncoding("utf8");
+    for await (const chunk of request) body += chunk;
+    bodies.push(body);
+    const schema = JSON.parse(body).generationConfig.responseJsonSchema;
+    const content = schema.properties?.course
+      ? { disposition: "generate_lesson", learner_response: "", course: schema.properties.course.properties?.outline ? { outline, first_section: section } : outline }
+      : schema.properties?.course_visuals ? outline : section;
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(content) }] } }] }));
+  });
+  // Jev's choice answer: a probability per component line and `none`.
+  const scores = { place_value_chart: 0.71, number_line: 0.12, history_timeline: 0.08, none: 0.05, make_ten: 0.04 };
+  const runs = [];
+  try {
+    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    const { port } = server.address();
+    const serviceAccount = {
+      project_id: "test-project", client_email: "lesson@test-project.iam.gserviceaccount.com",
+      private_key: privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: `http://127.0.0.1:${port}/token`,
+    };
+    for (const input of [{}, { component_scores: scores }]) {
+      const workDirectory = await mkdtemp(join(tmpdir(), "learning-coach-component-scores-"));
+      const before = bodies.length;
+      const result = await runTool({ baseUrl: `http://127.0.0.1:${port}`, serviceAccount, workDirectory, input });
+      assert.equal(result.exitCode, 0, result.stderr);
+      const trace = (await readFile(join(workDirectory, "study", "oll", "learn-e2e-001.generation-trace.jsonl"), "utf8"))
+        .trim().split("\n").map((line) => JSON.parse(line));
+      runs.push({ requests: bodies.slice(before).map((body) => JSON.parse(body)), trace });
+      await rm(workDirectory, { recursive: true, force: true });
+    }
+  } finally {
+    await new Promise((done) => server.close(done));
+  }
+  const [plain, scored] = runs;
+  const started = (run) => run.trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "started");
+  assert.equal(started(plain).component_scope, undefined);
+  const scope = started(scored).component_scope;
+  assert.deepEqual(scope.scores, scores);
+  assert.deepEqual(scope.picked, [{ component: "place_value_chart", score: 0.71 }, { component: "number_line", score: 0.12 }]);
+  assert.deepEqual(scope.ignored_not_offered, ["history_timeline", "make_ten"]);
+  assert.equal(scope.none_first, false);
+  const api = await import(new URL("../lesson-plan.js", import.meta.url));
+  const firstSchema = (run) => run.requests[0].generationConfig.responseJsonSchema;
+  assert.equal(scope.first_request_inlined_schema_bytes, api.inlinedSchemaBytes(api.lessonPlanFirstRequestSchema({
+    learner_request: "请解释为什么负负得正", input_modality: "text", offered_recipes: ["number_line", "place_value_chart"] })));
+  assert.ok(scope.first_request_inlined_schema_bytes < api.inlinedSchemaBytes(firstSchema(plain)) - 4000);
+  // The first request offers the two picked recipes, in catalog order.
+  const prompt = (run) => JSON.parse(run.requests[0].contents[0].parts.find((part) => part.text).text);
+  assert.equal(prompt(scored).visual_recipes.length, 2);
+  assert.deepEqual(prompt(scored).visual_recipes.map(([features]) => features),
+    ["number_line", "place_value_chart"].map((name) => api.LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features));
+  assert.equal(scored.requests.length, plain.requests.length);
+});
+
+test("malformed component scores are rejected before any model request", async () => {
+  const workDirectory = await mkdtemp(join(tmpdir(), "learning-coach-component-scores-invalid-"));
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  let modelCalls = 0;
+  const server = createServer(async (request, response) => {
+    for await (const _chunk of request) { /* consume */ }
+    if (request.url !== "/token") modelCalls += 1;
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify({ access_token: "test-token", expires_in: 3600 }));
+  });
+  try {
+    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    const { port } = server.address();
+    for (const component_scores of [{ number_line: 1.5 }, ["number_line"], null]) {
+      const result = await runTool({
+        baseUrl: `http://127.0.0.1:${port}`,
+        serviceAccount: {
+          project_id: "test-project", client_email: "lesson@test-project.iam.gserviceaccount.com",
+          private_key: privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: `http://127.0.0.1:${port}/token`,
+        },
+        workDirectory,
+        input: { component_scores },
+      });
+      assert.equal(result.exitCode, 1);
+      assert.equal(JSON.parse(result.stdout.trim().split("\n").at(-1)).error_code, "LESSON_COMPONENT_SCORES_INVALID", JSON.stringify(component_scores));
+    }
+    assert.equal(modelCalls, 0);
+  } finally {
+    await new Promise((done) => server.close(done));
+    await rm(workDirectory, { recursive: true, force: true });
+  }
+});
+
 test("an unknown plugin ID is rejected before any model request", async () => {
   const workDirectory = await mkdtemp(join(tmpdir(), "learning-coach-plugin-unknown-"));
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
