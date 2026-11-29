@@ -66,3 +66,15 @@ First-request schema sizes with every `$ref` written out, one request part:
 | every recipe, trials off (no field) | 12,640 | 12,881 | 13,211 |
 
 A guard in `test/provider-schema-budget.test.mjs` turns on every trial recipe and measures each recipe alone on its largest first request. Then, for k = 1 to `COMPONENT_PICK_MAX`, it checks that the k largest keep every first request, and the fallback outline, within the budget as built, with no decimal opened.
+
+The guard's contract: with the trials off and no scores, every request is within the budget (production today); with every trial on, any `COMPONENT_PICK_MAX` components are. Trials on with no scores are not guarded: evaluation sends Jev's scores, trials stay off by default until Learn sends scores, and the owner's fallback with no Jev answer is board writing with no components (2026-11-28, to be built).
+
+## Evaluation
+
+`scripts/eval-math-expressiveness.mjs --jev-profile <octos profile>` asks Jev before each case, as Learn's gate will:
+
+- **Question.** The component probe's, exactly: one `choice` question named `component` over the lines in `eval/jev-component-lines.json` and `none`. No gate questions are sent.
+- **Key and model.** The key is read from the profile's `OCTOS_LEARN_JEV_API_KEY` inside the process and never printed or written. The model is `OCTOS_LEARN_JEV_PARAMS`'s, else `jev-latest`.
+- **Scores.** The answer's probabilities are the case's `component_scores`. A case Jev fails for (an HTTP error, a timeout after 10 s, an answer without probabilities) runs without scores, and its row says so.
+- **Record.** Each row's `jev` holds the scores, Jev's choice, its latency, the run's Jev calls so far, and what Coach picked (`coach`, from its trace). The report holds `jev_model` and `jev_calls`.
+- **Cap.** `--max-jev-calls` (default 100) stops the run before a Jev call past it. A run directory is one arm: it cannot be resumed with Jev switched on or off.
