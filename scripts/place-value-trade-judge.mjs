@@ -21,8 +21,8 @@
 //   the lesson's pair fits those columns too; and the typed answer that follows a task on the card is exactly
 //   the result of that task's pair, read off the finished chart (0026 §4; noted when it is not anchored to the card).
 // - Notes (what the lesson chose to teach; the owner judges lessons): one card; how many columns the
-//   demonstration finishes, at its furthest (a lesson may stop partway, owner 2026-11-25: no hard rule, 0026 §8; a
-//   replay starts the card again, and the furthest any run reaches is what is noted); whether the card moved at all
+//   demonstration finishes, at its furthest since its last replay (a lesson may stop partway, owner 2026-11-25: no hard
+//   rule, 0026 §8; a replay lays the card fresh, so the last run is what is noted); whether the card moved at all
 //   (`moved`, a count, not a check); the learner
 //   has a task on the card; a typed answer follows; the task's words name no control; a chart drawn beside
 //   the trade card.
@@ -152,11 +152,16 @@ export function placeValueTradeIn(lesson) {
   const write = cardsIn(lesson, KIND).cards[0]?.write ?? writes[0];
   const declared = Object.fromEntries((lesson.lesson?.variables ?? []).map((variable) => [variable.as, variable.initial]));
   const start = cardAt(write.content, declared);
-  // How far the demonstration goes: the furthest value the lesson animates "columns finished" to.
+  // How far the demonstration goes: the furthest value the lesson animates "columns finished" to since its last replay
+  // (a beat's replay start on columns finished lays the card fresh again, `start_over`), so a lesson that starts the
+  // card over and stops partway is noted unfinished (review of #215).
   let shown = start.finished;
   if (start.finishedVariable !== undefined) {
-    for (const action of actions) {
-      if (action.do === "animate" && action.variable === start.finishedVariable && typeof action.value === "number") shown = Math.max(shown, action.value);
+    for (const beat of beats) {
+      if (beat.start?.kind === "replay" && (beat.start.variables ?? []).includes(start.finishedVariable)) shown = start.finished;
+      for (const action of beat.actions ?? []) {
+        if (action.do === "animate" && action.variable === start.finishedVariable && typeof action.value === "number") shown = Math.max(shown, action.value);
+      }
     }
   }
   // Whether the demonstration moved the card at all (an animation of columns finished, a replay aside).

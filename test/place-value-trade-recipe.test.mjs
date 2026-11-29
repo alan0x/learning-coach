@@ -69,7 +69,7 @@ const generate = (body) => withTrial(`
   const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
   const { normalizeAuthoringLesson } = await import("octos-lesson-language");
   const H = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
-  const run = async (plan, { reply, request = "3486 + 2739 怎么算？", language = "en-US", primarySecond, bootstrapHabit } = {}) => {
+  const run = async (plan, { reply, request = "3486 + 2739 怎么算？", language = "en-US", primarySecond, bootstrapHabit, keep } = {}) => {
     const compatible = sp.makeSamplePlanModelCompatible(plan);
     const drafts = compatible.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }, compatible));
     const outline = H.stagedOutline(compatible, drafts);
@@ -105,7 +105,7 @@ const generate = (body) => withTrial(`
     log.tasks = (log.lesson?.lesson.tasks ?? []).map((task) => [task.completion.kind, task.start?.values ?? null, task.completion.answer ?? null]);
     log.parts = log.published.map((variables) => variables.map((variable) => variable.as));
     delete log.published;
-    delete log.lesson;
+    if (!keep) delete log.lesson;
     return log;
   };
   ${body}
@@ -275,6 +275,7 @@ test("the demonstration is targets on the card: the next column, every column, t
     ["reached", { ...ADD, moves: ["all_columns", "next_column"] }, "en-US"],
     ["again", { ...ADD, moves: ["next_column", "start_over", "all_columns"] }, "en-US"],
     ["decimals", { operation: "subtract", numbers: [5, 1.36], moves: ["next_column", "all_columns"] }, "en-US"],
+    ["over and partway", { ...ADD, moves: ["all_columns", "start_over", "next_column"] }, "en-US"],
     ["still", { ...ADD, moves: [] }, "en-US"],
   ]));
   for (const id of Object.keys(result)) assert.ok(!result[id].error, `${id}: ${result[id].message}`);
@@ -302,6 +303,8 @@ test("the demonstration is targets on the card: the next column, every column, t
   assert.deepEqual(verdict("again").notes.filter((note) => !note.pass && /finishes every column/u.test(note.check)), []);
   assert.deepEqual([verdict("still").moved, verdict("partway").moved], [false, true]);
   assert.ok(verdict("partway").notes.some((note) => !note.pass && /finishes every column/u.test(note.check)));
+  // Every column once, then the card started over and stopped after one column: the last run is noted unfinished.
+  assert.deepEqual(verdict("over and partway").notes.filter((note) => !note.pass && /finishes every column/u.test(note.check)).map((note) => note.detail), ["columns finished 1 of 4"]);
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -324,12 +327,16 @@ test("the practice is another pair of the card's operation and columns, then the
     ["no trade", { ...ADD, practice: [1234, 4321] }, "en-US"],
     ["below zero", { operation: "subtract", numbers: [7352, 2618], practice: [3729, 8461] }, "en-US"],
     ["words", { ...ADD, practice: [4658, 1573], prompt: "After class: 4658 + 1573 = 6231. Show it on the card." }, "en-US"],
+    // The praise shows on the tap task, just before the answer row asks for 6231 (review of #215): checked too.
+    ["praise", { ...ADD, practice: [4658, 1573], praise: "Well done: 4658 + 1573 = 6231." }, "en-US"],
+    ["praise kept", { ...ADD, practice: [4658, 1573], praise: "Well done: every column is finished." }, "en-US"],
   ]));
   for (const id of Object.keys(result)) assert.ok(!result[id].error, `${id}: ${result[id].message}`);
   const start = (id) => Object.fromEntries(Object.entries(result[id].lesson.lesson.tasks[0].start.values).map(([name, value]) => [short(name), value]));
   assert.deepEqual(start("add"), { a: 4658000, b: 1573000, finished: 0, thousands_status: 0, hundreds_status: 0, tens_status: 0, ones_status: 0 });
   assert.deepEqual(result.add.lesson.lesson.tasks.map((task) => [task.completion.kind, task.completion.answer ?? task.completion.fact]), [["card_fact", "complete"], ["numeric_answer", "6231"]]);
   assert.deepEqual(result.subtract.lesson.lesson.tasks.map((task) => task.completion.answer ?? task.completion.fact), ["complete", "4.62"]);
+  assert.deepEqual([result["praise kept"].lesson.lesson.tasks[0].success_message, result["praise kept"].adjustments], ["Well done: every column is finished.", []]);
   // The same numbers in the other order are another pair to OLL (its rule): a practice.
   assert.equal(result["either order"].lesson.lesson.tasks.length, 2);
   for (const [id, pattern] of [
@@ -338,14 +345,31 @@ test("the practice is another pair of the card's operation and columns, then the
     ["no trade", /no column that carries/u],
     ["below zero", /is below zero/u],
     ["words", /the task's words write 6231/u],
+    ["praise", /the task's words write 6231/u],
   ]) {
     assert.deepEqual(result[id].lesson.lesson.tasks ?? [], [], id);
     assert.equal(result[id].adjustments.length, 1, id);
     assert.equal(result[id].adjustments[0].kind, "activity_removed", id);
-    assert.equal(result[id].adjustments[0].reason, id === "words" ? "practice_answer_in_words" : "practice_not_drawable", id);
+    assert.equal(result[id].adjustments[0].reason, id === "words" || id === "praise" ? "practice_answer_in_words" : "practice_not_drawable", id);
     assert.match(result[id].adjustments[0].detail, pattern, id);
     assert.equal(result[id].lesson.steps[0].beats[0].actions[0].kind, "place_value_trade", `${id}: the card stays`);
   }
+});
+
+test("parts extend: a practice written in section 2 and kept (9.3 − 4.68 on 8.2 − 3.75) changes no published variable", () => {
+  const result = generate(`
+    const plan = sp.placeValueTradePlan({ operation: "subtract", numbers: [8.2, 3.75], moves: ["next_column"] });
+    plan.sections[1] = { purpose: "More", moments: [{ narration: "Every column.", actions: [{ action: "card_move", card: { section: 1, item: 1 }, to: "all_columns", timing: "during_speech" }] }],
+      student_activities: [{ kind: "card_practice", card: { section: 1, item: 1 }, first_number: 9.3, second_number: 4.68, prompt: "After class, subtract the new pair on the card.", hints: ["Start with the hundredths."] }] };
+    console.log(JSON.stringify(await run(plan, { request: "8.2 − 3.75" })));
+  `);
+  assert.equal(result.error, undefined, result.error);
+  assert.deepEqual([result.rejected, result.changed, result.adjustments], [[], [], []]);
+  assert.ok(result.parts.length >= 2, JSON.stringify(result.parts));
+  assert.deepEqual(result.parts.at(-1), result.parts[0]);
+  // The pair over 0 to 9.99 (ones to hundredths), whatever the practice: the ranges are those section 1 published.
+  assert.deepEqual(result.variables.slice(0, 3).map(([alias, min, max]) => [short(alias), min, max]), [["a", 0, 9990], ["b", 0, 9990], ["finished", 0, 3]]);
+  assert.deepEqual(result.tasks.map(([kind, start, answer]) => [kind, start && [start[Object.keys(start)[0]], start[Object.keys(start)[1]]], answer]), [["card_fact", [9300, 4680], null], ["numeric_answer", null, "4.62"]]);
 });
 
 test("parts extend: the card's pair is bound over the whole range its columns hold, so a later practice changes nothing published", () => {
@@ -408,13 +432,24 @@ test("a second card states its own question and operation: it binds columns fini
 test("the budget: the first card plans nine variables, a second card one", () => {
   const result = withTrial(`
     const api = await import(${here("../lesson-plan.js")});
+    // The first card planned for section 2 beside a chart in section 1 (PT-15's shape): it reserves 9, its most.
+    const planned = { numbers: [], course_visuals: [
+      { capability: "place_value_chart", create_section: 1, use_sections: [1], relation: "primary", reusable_item: 1 },
+      { capability: "place_value_trade", create_section: 2, use_sections: [2], relation: "primary", reusable_item: 1 },
+    ] };
+    const sectionOne = { moments: [{ actions: [{ action: "create", kind: "visual", content: { capability: "place_value_chart", parameters: { given: "name" }, numbers: [1] } }] }] };
+    const overflow = (declared) => api.plannedCardOverflow(planned, sectionOne, declared);
     const outline = { numbers: [], course_visuals: [
       { capability: "place_value_trade", create_section: 1, use_sections: [1], relation: "primary", reusable_item: 1 },
       { capability: "place_value_trade", create_section: 2, use_sections: [2], relation: "primary", reusable_item: 1 },
     ] };
-    console.log(JSON.stringify({ fifteen: api.plannedSecondCardOverflow(outline, 15), sixteen: api.plannedSecondCardOverflow(outline, 16) }));
-  `);
+    console.log(JSON.stringify({ fifteen: api.plannedSecondCardOverflow(outline, 15), sixteen: api.plannedSecondCardOverflow(outline, 16), seven: overflow(7) ?? null, eight: overflow(8) ?? null }));
+  `, "place_value_trade");
   assert.deepEqual([result.fifteen, result.sixteen.map(({ capability, section }) => [capability, section])], [[], [["place_value_trade", 2]]]);
+  // 7 + 9 = 16 fits; 8 + 9 does not, and the chart in section 1 is the picture named to go.
+  assert.equal(result.seven, null);
+  assert.deepEqual([result.eight.capability, result.eight.card], ["place_value_chart", "place_value_trade"]);
+  assert.match(result.eight.detail, /section 1 uses 8 and the place_value_trade card planned for section 2 needs up to 9/u);
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -570,4 +605,47 @@ test("the numbers as the model sends them (mantissa and scale, lead 2026-11-28):
   assert.deepEqual([result.rejected, result.adjustments], [[], []]);
   assert.deepEqual([result.cards[0].content.a, result.cards[0].content.b, result.cards[0].content.places.map((place) => place.place)], [8200, 3750, [0, -1, -2]]);
   assert.deepEqual(result.tasks.map(([kind, start, answer]) => [kind, start && Object.values(start).slice(0, 2), answer]), [["card_fact", [9300, 4680], null], ["numeric_answer", null, "4.62"]]);
+});
+
+// Review of #215: with the old example refusal gone, a second card stated exactly as the question was merged into the
+// first card by identity (a focus), its targets played the question's own columns, nothing was recorded, and the facts
+// disagreed with the board. A card moved by targets that the outline plans as its own course visual is always its own card.
+test("a second card stated exactly as the question is drawn as its own card: its targets play it, the facts and the judge see two cards", () => {
+  const result = generate(`
+    const plan = sp.placeValueTradePlan({ operation: "add", numbers: [3486, 2739], moves: ["next_column"] });
+    plan.sections[1] = (${secondCardSectionOf})({ operation: "add", first_number: 3486, second_number: 2739 }, ["all_columns"]);
+    plan.sections[2] = { purpose: "Sum up", moments: [{ narration: "Both cards.", actions: [{ action: "create", kind: "note", role: "explanation", content: { title: "3486 + 2739", items: ["6225"] }, placement: { relation: "new_region" } }] }] };
+    plan.close = { summary: "Review.", focus: [{ source: "reusable", section: 1, item: 1 }] };
+    const log = await run(plan, { primarySecond: true, keep: true });
+    const { judgePlaceValueTrade } = await import(${here("../scripts/place-value-trade-judge.mjs")});
+    log.verdict = log.lesson ? judgePlaceValueTrade({ id: "PT-01", expect: { operation: "add", numbers: ["3486", "2739"], result: "6225" } }, log.lesson) : undefined;
+    const third = log.prompts[log.requests.indexOf("lesson-plan-section3")];
+    log.third = third ? JSON.parse(third).visuals_for_section.filter((visual) => visual.capability === "place_value_trade").map((visual) => [visual.course_visual, visual.columns_finished, visual.every_column_finished ?? false]) : undefined;
+    delete log.lesson;
+    // Times-ten, the same since #206: a second card stating the question is its own card too.
+    const tt = sp.timesTenPlan({ question: { kind: "count", amount: 3, unit: "tenths", asked_unit: "thousandths" }, moves: ["next_unit"] });
+    tt.sections[1] = { purpose: "Again", reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "place_value_times_ten" }], moments: [
+      { narration: "Another card.", actions: [{ action: "create", kind: "visual", role: "main_visual", content: { capability: "place_value_times_ten", parameters: { times_ten_question: { kind: "count", amount: 3, unit: "tenths", asked_unit: "thousandths" } } }, placement: { relation: "new_region" }, reusable_item: 1 }] },
+      { narration: "Watch.", actions: [{ action: "card_move", card: { section: 2, item: 1 }, to: "unit_asked", timing: "during_speech" }] },
+    ] };
+    const compiled = api.compileAndValidateLessonPlan(tt, { language: "en-US" });
+    log.timesTen = compiled.lesson.steps.flatMap((step) => step.beats.flatMap((beat) => beat.actions)).filter((action) => action.do === "write" && action.kind === "place_value_times_ten").map((action) => action.as);
+    console.log(JSON.stringify(log));
+  `);
+  assert.equal(result.error, undefined, result.error);
+  assert.deepEqual([result.rejected, result.changed], [[], []]);
+  // Two cards on the board; the second binds its own columns finished, which section 2's target plays to the answer.
+  assert.equal(result.cards.length, 2);
+  assert.deepEqual(result.cards[1].content.bindings.map((binding) => binding.target), ["finished"]);
+  assert.deepEqual(result.moved.map(([step, variable, value]) => [step, variable.slice(0, 10), value]), [
+    [1, "section_01", 1],
+    [2, "section_02", 1], [2, "section_02", 2], [2, "section_02", 3], [2, "section_02", 4],
+  ]);
+  assert.equal(result.adjustments.some(([, , , reason]) => reason === "card_target_reached"), false, JSON.stringify(result.adjustments));
+  // Section 3 is told each card as it stands: the first after one column, the second with every column finished.
+  assert.deepEqual(result.third, [[1, 1, false], [2, 4, true]]);
+  // The judge sees the second card and counts it: its example is the question's.
+  assert.deepEqual(result.verdict.second_cards.map((each) => each.example), ["3486 + 2739"]);
+  assert.ok(result.verdict.checks.some((check) => !check.pass && /its example differs from the question and the practice/u.test(check.check)), JSON.stringify(result.verdict.checks.filter((check) => !check.pass)));
+  assert.equal(result.timesTen.length, 2);
 });

@@ -331,7 +331,7 @@ export function placeValuePlan({ number, practice, given, steps = placeValueStep
  * `question: null` states none (the bootstrap's own gap). `typed` adds a model's typed question in section 2, placed
  * by the card.
  */
-export function placeValueTradePlan({ operation, numbers, practice, moves, prompt, hints = ["Start with any column."], typed = false, question }) {
+export function placeValueTradePlan({ operation, numbers, practice, moves, prompt, hints = ["Start with any column."], praise, typed = false, question }) {
   const plan = samplePlan("place_value_trade");
   const first = plan.sections[0].moments[0];
   first.actions = first.actions.filter((action) => action.action !== "card_move");
@@ -346,6 +346,7 @@ export function placeValueTradePlan({ operation, numbers, practice, moves, promp
     plan.sections[0].student_activities = [{
       kind: "card_practice", card: { section: 1, item: 1 }, first_number: practice[0], second_number: practice[1],
       prompt: prompt ?? (operation === "add" ? "Your turn: add the new pair on the chart." : "Your turn: subtract the new pair on the chart."), hints,
+      ...(praise ? { success_message: praise } : {}),
     }];
   } else delete plan.sections[0].student_activities;
   if (typed) {

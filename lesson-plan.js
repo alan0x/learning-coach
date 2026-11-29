@@ -26894,7 +26894,8 @@ function compileLessonPlan(value2, options = {}) {
           if (item.kind === "visual") {
             const visualContent = item.content;
             const identity = normalizedVisualIdentity(visualContent);
-            const existing = reusableVisuals.get(identity);
+            const ownCard = Number.isInteger(item.reusable_item) && recipeCardMoves(visualContent.capability) !== void 0;
+            const existing = ownCard ? void 0 : reusableVisuals.get(identity);
             if (item.distinct_visual && existing) {
               fail2(
                 "LESSON_PLAN_COURSE_VISUAL",
@@ -26915,7 +26916,7 @@ function compileLessonPlan(value2, options = {}) {
                 ...actionWhen(item.timing)
               });
             } else {
-              reusableVisuals.set(identity, visual);
+              if (!reusableVisuals.has(identity)) reusableVisuals.set(identity, visual);
               for (const variable of visual.variables ?? []) if (!visualVariables.has(variable.as)) visualVariables.set(variable.as, variable);
               actions.push(...[...visual.actions, ...visual.mover?.opening ?? []].map((action) => ({ ...action, ...actionWhen(item.timing) })));
               writtenHere.set(visual, item.timing);
@@ -27149,7 +27150,7 @@ function compileLessonPlan(value2, options = {}) {
         const slot = `${activity.card.section}:${activity.card.item}`;
         const visual = slotVisuals.get(slot);
         const fields = cardPracticeFields(slotCapabilities.get(slot), activity);
-        const own = visual?.card?.practice ? visual.card.practice(fields, [activity.prompt, ...activity.hints]) : { drop: `no card drawn in section ${activity.card.section}, item ${activity.card.item} takes a practice`, reason: "practice_not_on_card" };
+        const own = visual?.card?.practice ? visual.card.practice(fields, [activity.prompt, ...activity.hints, ...praise ? [praise] : []]) : { drop: `no card drawn in section ${activity.card.section}, item ${activity.card.item} takes a practice`, reason: "practice_not_on_card" };
         if ("drop" in own) {
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: own.reason ?? "nothing_to_do_on_card", task: taskAlias, detail: `${taskAlias} (${activityPath}): ${own.drop}` });
           return;
