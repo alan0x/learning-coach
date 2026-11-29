@@ -12547,8 +12547,9 @@ var MATH_PLUGIN_MANIFEST = {
   // comparing two numbers by place, the `place_value_compare` card (decision 0029). 0.12.1: a times-ten card that
   // says `times` reads a pair whose digit is 1 (100 and 10) as a times pair, and its builder takes the shape
   // (0028 revision 4); a lesson that asks such a pair requires 0.12.1 (`place-value-times-ten-digit-one-times`),
-  // other times-ten lessons still 0.11.0.
-  version: "0.12.1",
+  // other times-ten lessons still 0.11.0. 0.12.2: on the times-ten card ten parts put together are seen flying
+  // into the one they become (owner review, 2026-11-29; 0028 revision 5); lessons' requirements are unchanged.
+  version: "0.12.2",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.1.0" },
   ollCore: ">=0.10.0"
