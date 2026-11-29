@@ -122,9 +122,15 @@ export interface PluginHooks {
   prepare_outline?(outline: LessonPlanOutline, context: { request: string; language?: string }): void;
   /**
    * Adjusts the outline in place before `section` is written, once the sections before it are accepted: lesson numbers
-   * appended then are new to the lesson (a later part adds them; no published variable changes).
+   * appended then are new to the lesson (a later part adds them; no published variable changes). `drafts` are the
+   * sections written before it, as accepted (a card that states its question in its parameters is read there).
    */
-  prepare_section?(outline: LessonPlanOutline, section: number, context: { language?: string }): void;
+  prepare_section?(outline: LessonPlanOutline, section: number, context: { language?: string; drafts?: readonly LessonPlanSectionDraft[] }): void;
+  /**
+   * Whether this plugin gives the course visual at `index` its lesson numbers itself, before its section is written
+   * (`prepare_section`), so an outline that declares none for it is not at fault.
+   */
+  gives_numbers?(outline: LessonPlanOutline, index: number): boolean;
   /** Adjusts a section draft for the request, before it is compiled. */
   specialize_draft?(draft: LessonPlanSectionDraft, context: DraftSpecializationContext): void;
   /** Normalizes the resolved plan before compiling. Runs for every plugin before any check_plan. */

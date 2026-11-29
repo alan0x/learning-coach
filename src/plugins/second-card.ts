@@ -1,18 +1,17 @@
 // A second card of a kind (design note "second example and copies", PR 3; owner direction and lead, 2026-11-27): a
 // later section draws another card of the kind on another example, a demonstration only. The example is the section's
-// own: its create writes the example's two numbers as role-named parameters (example_first_addend, ...), never
+// own: its create writes the example's two numbers as role-named parameters (example_first_number, ...), never
 // outline numbers; the program supplies the one number its demonstration moves (a lesson number appended before that
 // section is written, `prepare_section`) and binds the create to it. The pair is drawn as written; the practice, its
 // task and its answer row stay on the lesson's first card. These rules are pure, so the compiler, the section facts
 // and the walk of the lesson's numbers agree.
-import { makeTenFault, makeTenFaultText, makeTenFreshCount } from "octos-lesson-language/plugin-math";
-import { makeTenStartValues } from "./make-ten-moves.js";
-
-/** The kinds that take a second card, each with its example's parameters and what the program supplies. */
-export const SECOND_CARDS = {
-  make_ten: { parameters: ["example_first_addend", "example_second_addend"], demonstration: 4, label: "第二个例子：大数那一框里有几个", max: 10,
-    starts: "starts where the second card's example starts: the bigger addend's count" },
-} as const;
+/**
+ * The kinds that take a second card on an example the program gives a number to, each with its example's parameters and
+ * what the program supplies. None since 2026-11-28: the trade and make-ten cards, as the times-ten card, state each
+ * card's own question (their recipes' `second_card`). The rest of this file goes with the slot machinery in one
+ * clean-up once the compare card ships (three-cards-explicit-contract.md, 6).
+ */
+export const SECOND_CARDS: Readonly<Record<string, { parameters: readonly string[]; demonstration: number; label: string; max: number; starts: string }>> = {};
 export type SecondCardKind = keyof typeof SECOND_CARDS;
 export const isSecondCardKind = (capability: string): capability is SecondCardKind => capability in SECOND_CARDS;
 
@@ -45,23 +44,14 @@ export function isSecondCard(capability: string, content: { parameters?: Record<
  * declares them) and parameters; or why the example cannot be drawn, as a fact. The example is another of the kind:
  * never the question's pair nor the practice's (the same two numbers in the other order are the same sum).
  */
-export function exampleStart(capability: SecondCardKind, example: readonly number[], first: readonly number[], firstParameters: Record<string, unknown> | undefined):
+export function exampleStart(capability: SecondCardKind, example: readonly number[], _first: readonly number[], _firstParameters: Record<string, unknown> | undefined):
   { start: number[] } | { fault: string } {
   const [x, y] = example as [number, number];
   if (![x, y].every((value) => Number.isFinite(value))) return { fault: `the second ${cardName(capability)} writes its example's two numbers (${SECOND_CARDS[capability].parameters.join(", ")})` };
-  const same = (a: number, b: number, c: number, d: number, ordered: boolean) => (a === c && b === d) || (!ordered && a === d && b === c);
-  if (capability === "make_ten") {
-    const [a, b, pa, pb] = makeTenStartValues(first);
-    const fault = makeTenFault(x, y);
-    if (fault) return { fault: `the second make-ten card's example: ${makeTenFaultText(fault, x, y)}` };
-    if (same(x, y, a!, b!, false)) return { fault: `the second make-ten card's example ${x} + ${y} is the question's pair` };
-    if (same(x, y, pa!, pb!, false)) return { fault: `the second make-ten card's example ${x} + ${y} is the practice pair, which the learner works after class` };
-    return { start: [x, y, pa!, pb!, makeTenFreshCount(x, y), 0] };
-  }
   return { fault: `the ${capability} card takes no second card of this kind` };
 }
 
-export const cardName = (capability: SecondCardKind) => ({ make_ten: "make-ten card" })[capability];
+export const cardName = (capability: SecondCardKind) => (({}) as Record<string, string>)[capability] ?? capability;
 
 /** The example as a plain pair, as the lesson writes it. */
 export const exampleText = (_capability: SecondCardKind, start: readonly number[]) => [start[0]!, start[1]!];

@@ -22,12 +22,12 @@ const lessonOf = (kind, example, moves) => JSON.parse(execFileSync(process.execP
   const plans = {
     make_ten: () => sp.makeTenPlan({ numbers: [8, 6], practice: [7, 5] }),
     place_value_trade: () => sp.placeValueTradePlan({ operation: "add", numbers: [3486, 2795], practice: [1578, 2645] }),
-    // The times-ten and trade cards take no lesson numbers (owner, 2026-11-28): each card states its own question.
+    // The times-ten, trade and make-ten cards take no lesson numbers (owner, 2026-11-28): each card states its own question.
     place_value_times_ten: () => sp.timesTenPlan({ question: { kind: "count", amount: 3, unit: "tenths", asked_unit: "thousandths" }, practice: { amount: 5, unit: "ones" } }),
   };
   const plan = plans[${JSON.stringify(kind)}]();
   const card = structuredClone(plan.sections[0].moments[0].actions[0]);
-  const byTargets = ["place_value_times_ten", "place_value_trade"].includes(${JSON.stringify(kind)});
+  const byTargets = ["place_value_times_ten", "place_value_trade", "make_ten"].includes(${JSON.stringify(kind)});
   const demonstration = (plan.numbers?.length ?? 0) + 1;
   plan.sections[1].reusable_items = [{ kind: "board_item", board_kind: "visual", capability: ${JSON.stringify(kind)} }];
   plan.sections[1].moments.push({ narration: "再看一个例子。", actions: [{ ...card, content: byTargets ? { capability: card.content.capability, parameters: ${JSON.stringify(example)} }
@@ -47,8 +47,8 @@ const lessonOf = (kind, example, moves) => JSON.parse(execFileSync(process.execP
 const SECOND = /\(a second card\)/u;
 const secondFailures = (verdict) => verdict.checks.filter((check) => !check.pass && SECOND.test(check.check)).map((check) => check.check.replace(/^.*\(a second card\): /u, ""));
 const KINDS = [
-  { kind: "make_ten", judge: judgeMakeTen, item: { id: "two", expect: { numbers: ["8", "6"] } }, example: { example_first_addend: 9, example_second_addend: 4 }, moves: [10], shown: "9 + 4",
-    practice: { example_first_addend: 5, example_second_addend: 7 }, other: { a: 7, b: 5, filled: 7 }, end: { filled: 10 }, at: 10 },
+  { kind: "make_ten", judge: judgeMakeTen, item: { id: "two", expect: { numbers: ["8", "6"] } }, example: { make_ten_question: { first_addend: 6, second_addend: 5 } }, moves: ["next_counter", "ten_made"], shown: "6 + 5",
+    practice: { a: 5, b: 7 }, other: { a: 7, b: 5, filled: 7 }, end: { filled: 10 }, at: 10 },
   { kind: "place_value_trade", judge: judgePlaceValueTrade, item: { id: "two", expect: { operation: "add", numbers: ["3486", "2795"], result: "6281" } },
     example: { place_value_trade_question: { operation: "add", first_number: 4527, second_number: 1396 } }, moves: ["next_column", "all_columns"], shown: "4527 + 1396", practice: { a: 2645, b: 1578 },
     other: { a: 1578000, b: 2645000 }, end: { finished: 4 }, at: 4 },
@@ -74,7 +74,7 @@ for (const { kind, judge, item, example, moves, shown } of KINDS) {
     const card = secondCard(played);
     const alias = card.content.bindings[0].expression;
     const variable = played.lesson.variables.find((each) => each.as === alias);
-    variable.initial = moves.at(-1) === 10 ? 10 : kind === "place_value_trade" ? 4 : 1;
+    variable.initial = kind === "make_ten" ? 10 : kind === "place_value_trade" ? 4 : 1;
     assert.ok(secondFailures(judge(item, played)).includes("its demonstration opens fresh"), JSON.stringify(secondFailures(judge(item, played))));
     const tasked = lessonOf(kind, example, moves);
     tasked.__kind = kind;
@@ -85,8 +85,8 @@ for (const { kind, judge, item, example, moves, shown } of KINDS) {
 
 for (const { kind, judge, item, example, moves, practice } of KINDS.filter((each) => each.practice)) {
   test(`${kind}: a second card on the practice pair (the other order) or the question's pair fails`, () => {
-    // Coach refuses such a make-ten example (the trade card's is facts and this count since 2026-11-28), so the lesson is
-    // changed after it is made: the card shows the pair written over.
+    // Coach draws such an example since 2026-11-28 (facts and this check count it; lead), but the lesson is changed after
+    // it is made to keep each case to one fault: the card shows the pair written over.
     const lesson = lessonOf(kind, example, moves);
     lesson.__kind = kind;
     const card = secondCard(lesson);
@@ -154,7 +154,7 @@ for (const { kind, judge, item, example, moves, other, end, at } of KINDS) {
 }
 
 test("make_ten: the first card's practice start that sets the second card's pair fails it", () => {
-  const lesson = lessonOf("make_ten", { example_first_addend: 9, example_second_addend: 4 }, [10]);
+  const lesson = lessonOf("make_ten", { make_ten_question: { first_addend: 9, second_addend: 4 } }, ["ten_made"]);
   lesson.__kind = "make_ten";
   const card = secondCard(lesson);
   for (const [field, value] of [["a", 9], ["b", 4]]) {
@@ -168,7 +168,7 @@ test("make_ten: the first card's practice start that sets the second card's pair
 });
 
 test("make_ten: the question card is the card played first, for its own checks and the second card's alike", () => {
-  const lesson = lessonOf("make_ten", { example_first_addend: 9, example_second_addend: 4 }, [10]);
+  const lesson = lessonOf("make_ten", { make_ten_question: { first_addend: 9, second_addend: 4 } }, ["ten_made"]);
   const [first, second] = beatsOf(lesson).flatMap((beat) => beat.actions).filter((action) => action.do === "write" && action.kind === "make_ten");
   // Both cards in the first card's beat: the second listed after it, but before the speech.
   for (const step of lesson.steps) { for (const beat of step.beats) beat.actions = beat.actions.filter((action) => action !== second); step.beats = step.beats.filter((beat) => beat.actions.length); }

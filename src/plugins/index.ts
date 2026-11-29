@@ -132,10 +132,10 @@ export const SCHEMA_PROPERTY_ORDER = [
   "given",
   // The place-value trade card's question (decision 0026; owner, 2026-11-28); last, so requests without it keep their order.
   "place_value_trade_question",
-  // A second card's example (second-card.ts), on the make-ten trial; last, so requests without it keep their order.
-  "example_first_addend", "example_second_addend",
   // The times-ten card's question (owner, 2026-11-28); last, so requests without it keep their order.
   "times_ten_question",
+  // The make-ten card's question (owner, 2026-11-28); last, so requests without it keep their order.
+  "make_ten_question",
 ] as const;
 
 /** One prompt bullet: its core text and the installed plugins' sentences, or "" when empty. */

@@ -86,20 +86,21 @@ test("too many variables names a picture the last section drew, not a card an ea
 test("a later section can lose two pictures, each at once: a line, then an array, both on the card's practice numbers", () => {
   const result = run(`
     const api = await import(${here("../lesson-plan.js")});
-    const { makeTenPlan, samplePlan, makeSamplePlanModelCompatible } = await import(${here("./sample-plans.mjs")});
+    const { comparePlan, samplePlan, makeSamplePlanModelCompatible } = await import(${here("./sample-plans.mjs")});
     const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
     const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
-    // Section 1 draws a number line on a number of its own; section 2 the card, then the pictures it is given.
+    // Section 1 draws a number line on a number of its own; section 2 the card, then the pictures it is given. (The
+    // compare card, on lesson numbers: the make-ten card takes none since 2026-11-28.)
     const build = (pictures) => {
-      const base = makeTenPlan({ numbers: [8, 6], practice: [7, 5] });
+      const base = comparePlan({ numbers: ["8", "6"], practice: ["7", "5"] });
       const s1 = base.sections[0];
       base.numbers = [...base.numbers, { initial: 14, min: 0, max: 20, label: "sum" }];
       const opening = samplePlan("number_line").sections[0].moments[0].actions.find((action) => action.action === "create");
       const plan = { ...base, sections: [
         { purpose: "Introduce the sum", reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "number_line" }],
-          moments: [{ narration: "Today: a number line.", actions: [{ ...structuredClone(opening), content: { ...structuredClone(opening.content), numbers: [7] }, placement: { relation: "new_region" }, reusable_item: 1 },
+          moments: [{ narration: "Today: a number line.", actions: [{ ...structuredClone(opening), content: { ...structuredClone(opening.content), numbers: [6] }, placement: { relation: "new_region" }, reusable_item: 1 },
             { action: "focus", references: [{ source: "local_board_item", moment: 1, item: 1 }], intent: "show the line", timing: "after_speech" }] }] },
-        { purpose: "Make a ten on the card", reusable_items: [...s1.reusable_items], moments: structuredClone(s1.moments), student_activities: s1.student_activities },
+        { purpose: "Compare on the card", reusable_items: [...s1.reusable_items], moments: structuredClone(s1.moments), student_activities: s1.student_activities },
       ], close: { summary: "Review the card.", focus: [{ source: "reusable", section: 2, item: 1 }] } };
       const at = plan.sections[1];
       for (const [capability, numbers] of pictures) {
@@ -123,20 +124,20 @@ test("a later section can lose two pictures, each at once: a line, then an array
         if (request.section === 2) sectionTwo += 1;
         // Each rewrite leaves out the picture the request was told is gone.
         return JSON.stringify(staged[Math.max(0, Math.min(sectionTwo, 3) - 1)].drafts[request.section - 1]);
-      }, { turn_id: "two-withdrawals", learner_request: "How do I explain 8 + 6 by making a ten?", language: "en-US" }, {
+      }, { turn_id: "two-withdrawals", learner_request: "Which is bigger, 8 or 6?", language: "en-US" }, {
         max_attempts_per_part: 3, on_program_adjustment: (adjustment) => adjustments.push([adjustment.kind, adjustment.section, adjustment.capability, adjustment.reason]),
       });
     } catch (caught) { error = caught.message.slice(0, 200); }
     console.log(JSON.stringify({ error, requests, adjustments: adjustments.filter(([kind]) => kind === "visual_removed" || kind === "sections_removed"),
       drawn: generated ? generated.lesson.steps.flatMap((step) => step.beats.flatMap((beat) => beat.actions.filter((action) => action.do === "write").map((action) => action.kind))) : [] }));
-  `, "make_ten");
+  `, "place_value_compare");
   assert.equal(result.error, undefined);
   assert.deepEqual(result.requests, ["lesson-plan-bootstrap", "lesson-plan-section2", "lesson-plan-section2", "lesson-plan-section2"]);
   assert.deepEqual(result.adjustments, [
     ["visual_removed", 2, "number_line_steps", "shares_tap_card_numbers"],
     ["visual_removed", 2, "rectangle_unit_square_array", "shares_tap_card_numbers"],
   ]);
-  assert.ok(result.drawn.includes("make_ten"), JSON.stringify(result.drawn));
+  assert.ok(result.drawn.includes("place_value_compare"), JSON.stringify(result.drawn));
 });
 
 // Review of #193, B1: an OLL kind names no recipe (number_line is drawn by five, geometry by eight), so the picture
