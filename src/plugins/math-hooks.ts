@@ -10,7 +10,6 @@ import { normalizePlotInputInstructions, validateTeachingClaims } from "./math-t
 import { formulaError, formulaFunctions, parseModelFormula } from "./math-formulas.js";
 import { BASE_TEN_DRAWN, baseTenColumns, baseTenMoves, baseTenState } from "./base-ten-moves.js";
 import { placeValueChartOutlineFault, placeValueMoves, placeValueState } from "./place-value-moves.js";
-import { TRADE_NUMBER, placeValueTradeColumnsOf, placeValueTradeMoves, placeValueTradeStartFault, placeValueTradeState, placeValueTradeThousandths } from "./place-value-trade-moves.js";
 import { MAKE_TEN_NUMBER, makeTenMoves, makeTenState } from "./make-ten-moves.js";
 import { SECOND_CARDS, exampleOf, exampleStart, isSecondCard, isSecondCardKind } from "./second-card.js";
 import { COMPARE_MOST, COMPARE_NUMBER, compareMoves, compareOutlineFault, compareState } from "./place-value-compare-moves.js";
@@ -187,38 +186,10 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     outline_rewrite: true,
   },
   place_value_trade: {
-    // The card's numbers have no control: the learner works it by its own taps (OLL 0026; owner, 2026-11-24:
-    // the model never names a control). Each number's range is its own value, and columns finished runs from 0
-    // to the card's columns; the compiler checks every number and each step itself, so nothing is fitted.
-    fit_numbers(content, plan) {
-      // A second card's one number is the program's own demonstration count, whose range it set (second-card.ts).
-      if (isSecondCard("place_value_trade", content, plan.sections)) return new Map();
-      const numbers = content.numbers ?? [];
-      const definitions = numbers.map((number) => plan.numbers?.[number - 1]);
-      if (!definitions.length || definitions.some((definition) => !definition)) return new Map();
-      const operation = (content.parameters as Record<string, unknown> | undefined)?.operation;
-      const values = definitions.map((definition) => definition!.initial);
-      const columns = placeValueTradeStartFault(values, operation) ? undefined
-        : placeValueTradeColumnsOf(operation as "add" | "subtract", placeValueTradeThousandths(values[0]!)!, placeValueTradeThousandths(values[1]!)!).length;
-      definitions.forEach((definition, position) => {
-        definition!.min = position === TRADE_NUMBER.finished ? 0 : Math.min(0, definition!.initial);
-        definition!.max = position === TRADE_NUMBER.finished ? columns ?? Math.max(0, definition!.initial) : Math.max(0, definition!.initial);
-        delete definition!.student_control;
-        delete definition!.unit;
-      });
-      return new Map();
-    },
-    // Columns finished moves forward from 0; the two numbers and the practice pair never move.
-    second_card: (content, sections, numbers) => secondCardState("place_value_trade", content, sections, numbers),
-    number_moves: { state: placeValueTradeState, moves: placeValueTradeMoves },
-    // The pair, columns finished and one status a column: the more columns of adding or subtracting the pair.
-    planned_variables(values) {
-      const [a, b] = values.slice(0, 2).map(placeValueTradeThousandths);
-      if (a === undefined || b === undefined) return undefined;
-      const columns = (["add", "subtract"] as const).filter((operation) => operation === "add" || a >= b)
-        .map((operation) => placeValueTradeColumnsOf(operation, a, b).length);
-      return 3 + Math.max(...columns);
-    },
+    // The card takes no lesson numbers (owner, 2026-11-28): its question is its parameters, its demonstration a target
+    // on the card. The pair, columns finished and one status a column: 9 at most (six columns). The pair is the section's
+    // own, unknown when section 1 is checked, so the card plans its most (lead, 2026-11-28).
+    planned_variables: () => 9,
   },
   make_ten: {
     // The card's numbers have no control: the learner works it by its own taps (OLL 0027; owner, 2026-11-24: the

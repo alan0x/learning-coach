@@ -2,10 +2,11 @@
 // Subject plugin (decision 0012, draft). Coach assembles its recipe registry
 // and the recipe rules in its prompts from the installed plugins.
 import { REARRANGEMENT_MODEL_GUIDANCE } from "../rearrangement.js";
-import { MATH_PLUGIN_MANIFEST, MATH_SUBJECT_DESCRIPTION, MAKE_TEN_MAX_MOVED, MAKE_TEN_PLACES, PLACE_VALUE_TRADE_MAX_COLUMNS, makeTenFreshCount } from "octos-lesson-language/plugin-math";
+import { MATH_PLUGIN_MANIFEST, MATH_SUBJECT_DESCRIPTION, MAKE_TEN_MAX_MOVED, MAKE_TEN_PLACES, makeTenFreshCount } from "octos-lesson-language/plugin-math";
 import type { CoachSubjectPlugin } from "./types.js";
 import { PLOT_MARKS } from "./plot-mark-names.js";
 import { TIMES_TEN_PLACES, TIMES_TEN_TARGETS } from "./place-value-times-ten-moves.js";
+import { PLACE_VALUE_TRADE_OPERATIONS, PLACE_VALUE_TRADE_TARGETS } from "./place-value-trade-moves.js";
 import { SECOND_CARDS } from "./second-card.js";
 import { COMPARE_MOST } from "./place-value-compare-moves.js";
 
@@ -225,36 +226,38 @@ export const MATH_RECIPES = {
     model_guidance_with: { place_value_times_ten: `${PLACE_VALUE_CHART_GUIDANCE_HEAD}、同一个数换一个单位来数（一千里有几个十；3个十分之一=?个千分之一）${PLACE_VALUE_CHART_GUIDANCE_TAIL}` },
   },
   // OLL decision 0026 (a trial): adding and subtracting on the place-value chart, drawn as the written column
-  // method, each carry or borrow a trade. The model writes the operation, the question's pair, a practice pair of
-  // the same columns and "columns finished, counting from the right", which its demonstration animates; the card
-  // plays each column by its own rules, and the program makes the learner's task and asks for the answer.
+  // method, each carry or borrow a trade. The model states the question (the operation and the two numbers, in the
+  // question's order); the demonstration is targets on the card's own "columns finished, counting from the right", and
+  // the card plays each column by its own rules; the program makes the learner's task on the practice the model writes
+  // on the card and asks for the answer.
   place_value_trade: {
     parts: ["whole"],
-    number_inputs: ["first", "second", "practice_first", "practice_second", "columns_finished"],
-    // The pair is the problem, which the card only reads: another picture may show it on a copy of its own.
-    number_roles: ["problem", "problem", "practice", "practice", "demonstration"],
-    // A move of the pair or the practice pair is refused with what the number is to the card (pilot 1, 2026-11-27: a move
-    // left out let a card sit still under narration that moved it); left out only once the section's repairs are spent.
-    wrong_number_moves: "refused",
-    // A second card of the kind on the section's own example (second-card.ts): the label of the number it moves.
-    second_card_label: SECOND_CARDS.place_value_trade.label,
-    // Written only on a second card, which is never in section 1: the first request's schema leaves them out.
-    second_card_parameters: SECOND_CARDS.place_value_trade.parameters,
-    second_card_starts: SECOND_CARDS.place_value_trade.starts,
+    // The card takes no lesson numbers (owner, 2026-11-28: the component defines its data; the program never infers the
+    // question from where a number stands; trade-explicit-design.md). The model states the question in its parameters
+    // (`place_value_trade_question`), moves the card's own columns finished by a target on the card
+    // (`place_value_trade_moves`) and, when it wants one, writes the after-class practice on the card
+    // (`place_value_trade_practice`). Nothing on the card is a lesson number, so no animation can move what stays as written.
+    number_inputs: [],
+    number_input_policies: [],
+    numbers_in_parameters: true,
+    // The outline may plan a second card of the kind in a later section, on its own question and operation (design note
+    // "second example and copies"; lead, 2026-11-28): it states its own question as the first does.
+    second_card: true,
+    // Its demonstration: a target on the card's own columns finished, by course visual (a moment's
+    // `place_value_trade_moves`), never a lesson number; `start_over` starts it again (the replay). Its practice:
+    // another pair of the card's own operation and columns (a section's `place_value_trade_practice`), on the lesson's
+    // first card, its numbers sent as every number is (mantissa and scale; lead, 2026-11-28: the decimals stay). Each
+    // is offered only with the recipe.
+    card_moves: { collection: "place_value_trade_moves", target: "columns_finished", targets: PLACE_VALUE_TRADE_TARGETS, restart: "start_over" },
+    card_practice: { collection: "place_value_trade_practice", properties: {
+      first_number: { type: "number" },
+      second_number: { type: "number" },
+    } },
     card_name: "place-value trade card",
-    number_names: ["first number", "second number", "practice first number", "practice second number", "columns finished"],
-    number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }],
-    // Columns finished starts at 0 whatever the outline holds (the card is drawn with no column done), so the
-    // program supplies it: an outline that declares only the four numbers before it gets it (0, from 0 to the
-    // card's most columns, OLL's own limit), and a create naming only those four is bound to it. A model's own
-    // fifth is kept, and bound the same way when the outline holds only the card's five numbers.
-    program_number_inputs: [{ initial: 0, min: 0, max: PLACE_VALUE_TRADE_MAX_COLUMNS, label: "做完了几列" }],
-    // The card starts on no fewer: an outline that declares fewer loses it at once (a section cannot add one).
-    min_lesson_numbers: 5,
-    parameter_names: ["operation", "example_first_number", "example_second_number"],
-    model_parameter_names: ["operation", "example_first_number", "example_second_number"],
-    required_model_schema_parameters: ["operation"],
-    semantic_parameters: ["operation", "example_first_number", "example_second_number"],
+    parameter_names: ["place_value_trade_question"],
+    model_parameter_names: ["place_value_trade_question"],
+    required_model_schema_parameters: ["place_value_trade_question"],
+    semantic_parameters: ["place_value_trade_question"],
     output_kinds: ["place_value_trade"],
     // Up to nine lesson variables (two numbers, columns finished, a status per column): when a lesson holds too
     // many, the card is the picture that goes.
@@ -263,7 +266,7 @@ export const MATH_RECIPES = {
     // fixed text says how it is used.
     student_controls: [],
     required_features: ["column_add_subtract_trades"],
-    model_guidance: "数位表加减（竖式，进位、退位就是交换）：多位数加减（到十万位）和小数加减（到百分位），至少有一位要进位或退位，最多六列（从两个数最低的一位到两个数和得数最高的一位）。不用于摆数、拆数、比较、凑整、乘法，也不用于低年级的凑十（用方块）。operation 写 add 或 subtract。outline 的 numbers 依次写这五个数（不动的也要写）：第一个数、第二个数（减法第一个数不小于第二个数）、练习的第一个数、练习的第二个数、做完了几列。数值写实际大小（2.75），最多两位小数。练习的一对是另一对（不是题目的，免得孩子照抄演示），也要进位或退位，列和题目的一样（同样多的整数位和小数位，题目的得数多出一位时练习的也多出一位）。做完了几列从最右边一列数起，写 0：表一开始一列也没有做。演示时把它动画到 1、2……：每到一个值，程序按规则做完右边又一列（合起来、满十换一、不够拆一），只往前走，同一个值再写表不变；演示做完每一列，一直到得数（最后一个值是列数）。两个数和练习的数不动画。要在后面的节再讲另一个例子，outline 在那一节再规划一张数位表加减卡片（一课最多两张）；那一节在这张卡片的 parameters 里写例子的两个数 example_first_number、example_second_number（另一对，列和题目的一样，不是题目的，也不是练习的），运算和第一张一样，程序给它演示用的数；第二张卡片只演示，另一个例子画在第二张卡片上，不用练习的数，练习仍在第一张上。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。练习：要留练习时写一道 card_activities，goal 只请孩子课后在卡片上做练习的数（如“课后在表上算一算 4658 + 1573”），孩子在表上做完练习的一对，程序再自己问得数，不另出问这一对得数的填数题；goal 和提示不写练习的得数。表上的数、圆片和操作说明都由卡片自己写；说数位用名字（个位、十分位、hundreds），不说怎么点卡片",
+    model_guidance: "数位表加减（竖式，进位、退位就是交换）：多位数加减（到十万位）和小数加减（到百分位），至少有一位要进位或退位，最多六列（从两个数最低的一位到两个数和得数最高的一位）。不用于摆数、拆数、比较、凑整、乘法，也不用于低年级的凑十（用方块）。这张卡片不用 outline 的 numbers：大纲不为它写数，它也没有可以动画的数。卡片的 parameters 里写 place_value_trade_question，三项都写：operation（add 或 subtract）、first_number、second_number，两个数照题目的顺序写实际大小（3486 + 2739：add、3486、2739；5 − 1.36：subtract、5、1.36），最多两位小数。卡片画得出的题：两个数从 0 到 999999.99，最多两位小数，至少一列要进位或退位，减法第一个数不小于第二个数，最多六列。演示只动卡片自己的“做完了几列”：在 moment 的 place_value_trade_moves 写这张卡片（course_visual）和目标 columns_finished——next_column 从右边再做完一列（程序按规则合起来、满十换一、不够拆一），all_columns 一直做到得数，start_over 从头再演示一遍；程序一列一列演，讲到哪一列就在那个 moment 写；演示做完每一列，一直到得数。要在后面的节再讲另一个例子，outline 在那一节再规划一张数位表加减卡片（一课最多两张）；那一节在第二张卡片的 place_value_trade_question 写另一个例子（不是题目的，也不是练习的），第二张卡片只演示；另一个例子画在第二张卡片上，不用练习的数，练习仍在第一张上。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。练习：要留练习时写一道 place_value_trade_practice（这张卡片的练习只写在这里），写第一张卡片（course_visual）、练习的 first_number 和 second_number（另一对，不是题目的；运算和卡片一样，也要进位或退位；列和题目的一样：同样多的整数位和小数位，题目的得数多出一位时练习的也多出一位）；goal 只请孩子课后在卡片上做练习的数（如“课后在表上算一算 4658 + 1573”），孩子在表上做完练习的一对，程序再自己问得数，不另出问这一对得数的填数题；goal 和提示不写练习的得数。表上的数、圆片和操作说明都由卡片自己写；说数位用名字（个位、十分位、hundreds），不说怎么点卡片",
   },
   // OLL decision 0027 (a trial): making ten to add on two ten frames (8 + 6 = 8 + 2 + 4 = 10 + 4). The model writes
   // the question's pair and a practice pair; the program supplies the count in the bigger number's frame (it starts
@@ -574,9 +577,13 @@ const MATH_SCHEMA_PROPERTIES = {
   },
   // What the place-value chart gives (OLL 0025): a build form, or the numeral to pull apart. The program writes the text.
   place_value_chart: { given: { enum: ["name", "expanded", "expanded_factors", "place_counts", "numeral"] } },
-  // Adding or subtracting the two numbers on the place-value trade card (OLL 0026).
-  // A second card's example (second-card.ts): the section writes it, as numbers.
-  place_value_trade: { operation: { enum: ["add", "subtract"] }, example_first_number: { type: "number" }, example_second_number: { type: "number" } },
+  // The place-value trade card's question, stated once (OLL 0026; owner, 2026-11-28): the operation and the two numbers
+  // in the question's order, every field required; the numbers go as every number does (mantissa and scale).
+  place_value_trade: { place_value_trade_question: { type: "object", properties: {
+    operation: { enum: [...PLACE_VALUE_TRADE_OPERATIONS] },
+    first_number: { type: "number" },
+    second_number: { type: "number" },
+  }, required: ["operation", "first_number", "second_number"] } },
   make_ten: { example_first_addend: { type: "integer" }, example_second_addend: { type: "integer" } },
   // The times-ten card's question, stated once (owner, 2026-11-28): every field required, units by place name.
   place_value_times_ten: { times_ten_question: { type: "object", properties: {

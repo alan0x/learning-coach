@@ -1,14 +1,18 @@
 // The place-value trade judge (OLL decision 0026, need 35P-07; plan §5: judge before recipe).
 //
 // It judges what a lesson's place-value trade card (adding and subtracting on the chart, drawn as the written
-// column method) shows and asks. The model writes the meaning (the two numbers, the operation, a different
-// practice pair, and how many columns the demonstration finishes); the card computes every disk, trade and
-// break, and never writes the answer's digits, so the learner's typed answer is the real check.
+// column method) shows and asks. The model states the question (`place_value_trade_question`: the operation and the two
+// numbers in the question's order; Coach's explicit form of 2026-11-28), moves the card by targets on it and may write a
+// practice pair; the card is drawn exactly as stated, so the checks below compare the stated question with the case,
+// and a question stated wrongly stays countable: drawn wrong, or withdrawn by Coach (the card cannot show it; the run's
+// record says so) and then no card. The card computes every disk, trade and break, and never writes the answer's
+// digits, so the learner's typed answer is the real check.
 //
 // - Expected values written into each case before any run: the question's two numbers (in order), the
 //   operation and the result, or `forbid` for a near miss.
 // - Checks (objective; owner, 2026-11-24): a near miss that draws a trade card FAILS (0026 §8); a served case
-//   that draws the place-value chart (0025) instead of the trade card fails, as does one with no card; the card
+//   that draws the place-value chart (0025) instead of the trade card fails, as does one with no card (named when it
+//   draws another card, the mat or a number line instead); the card
 //   draws the question's operation and two numbers, and they give the question's result; the card speaks the
 //   lesson's language; and every task on the card has a goal the learner can reach: a task on the card is its
 //   `complete` fact by taps, on a practice pair the card takes (a carry or borrow, no negative difference, at
@@ -17,7 +21,9 @@
 //   the lesson's pair fits those columns too; and the typed answer that follows a task on the card is exactly
 //   the result of that task's pair, read off the finished chart (0026 §4; noted when it is not anchored to the card).
 // - Notes (what the lesson chose to teach; the owner judges lessons): one card; how many columns the
-//   demonstration finishes (a lesson may stop partway, owner 2026-11-25: no hard rule, 0026 §8); the learner
+//   demonstration finishes, at its furthest (a lesson may stop partway, owner 2026-11-25: no hard rule, 0026 §8; a
+//   replay starts the card again, and the furthest any run reaches is what is noted); whether the card moved at all
+//   (`moved`, a count, not a check); the learner
 //   has a task on the card; a typed answer follows; the task's words name no control; a chart drawn beside
 //   the trade card.
 //
@@ -28,8 +34,10 @@
 // pair, not searched.
 //
 // Second cards (Coach #199): the first card holds the question and the practice; each later trade card is a
-// demonstration on its own example. Checks: one second card at most; its example is neither the question's pair nor a
-// practice pair (adding: either order), and stays its example at every state (a revision, a replay, a task's start);
+// demonstration on its own example, its own operation stated too (lead, 2026-11-28). Checks: one second card at most;
+// its example is neither the question's pair nor a practice pair (the same operation; adding: either order), which
+// Coach no longer refuses (the section is told the first card and its practice), so this check is its count; and it
+// stays its example at every state (a revision, a replay, a task's start);
 // it speaks the lesson's language at every state; it opens fresh; its demonstration plays forward and finishes every
 // column by a move forward (an animation or a revision, not a replay); no task is anchored on it. The verdict lists
 // the second cards and their examples (`second_cards`).
@@ -42,6 +50,8 @@ import { cardsIn, judgeSecondCards, secondCardsText } from "./judge-cards.mjs";
 
 const KIND = "place_value_trade";
 const CHART = "place_value_chart";
+/** Other cards a served case may draw instead, named in its failure (the chart has its own check). */
+const INSTEAD = { place_value_times_ten: "the times-ten card", place_value_compare: "the compare card", make_ten: "the make-ten card", base_ten_trade: "the trading mat", number_line: "a number line" };
 
 const FULL_WIDTH = /[０-９．，]/g;
 const halfWidth = (text) => text.replace(FULL_WIDTH, (ch) => (ch === "．" ? "." : ch === "，" ? "," : String.fromCharCode(ch.charCodeAt(0) - 0xfee0)));
@@ -128,6 +138,7 @@ export function placeValueTradeIn(lesson) {
   const actions = beats.flatMap((beat) => beat.actions ?? []);
   const writes = actions.filter((action) => action.do === "write" && action.kind === KIND);
   const charts = actions.filter((action) => action.do === "write" && action.kind === CHART).length;
+  const instead = [...new Set(actions.filter((action) => action.do === "write").map((action) => INSTEAD[action.kind]).filter(Boolean))];
   const tasks = lesson?.lesson?.tasks ?? [];
   // The lesson plays as the player plays it. A lesson OLL refuses is still read, so each fault is named too.
   let error;
@@ -136,7 +147,7 @@ export function placeValueTradeIn(lesson) {
   } catch (caught) {
     error = `${caught.code ?? "error"}: ${String(caught.message).slice(0, 160)}`;
   }
-  if (!writes.length) return { cards: 0, charts, tasks, ...(error ? { error } : {}) };
+  if (!writes.length) return { cards: 0, charts, instead, tasks, ...(error ? { error } : {}) };
   // The card played first (a beat plays its actions phase by phase) is the question card.
   const write = cardsIn(lesson, KIND).cards[0]?.write ?? writes[0];
   const declared = Object.fromEntries((lesson.lesson?.variables ?? []).map((variable) => [variable.as, variable.initial]));
@@ -148,7 +159,9 @@ export function placeValueTradeIn(lesson) {
       if (action.do === "animate" && action.variable === start.finishedVariable && typeof action.value === "number") shown = Math.max(shown, action.value);
     }
   }
-  return { cards: writes.length, charts, as: write.as, content: write.content, declared, start, shown, tasks, ...(error ? { error } : {}) };
+  // Whether the demonstration moved the card at all (an animation of columns finished, a replay aside).
+  const moved = start.finishedVariable !== undefined && actions.some((action) => action.do === "animate" && action.variable === start.finishedVariable);
+  return { cards: writes.length, charts, as: write.as, content: write.content, declared, start, shown, moved, tasks, ...(error ? { error } : {}) };
 }
 
 /** Judges one case's lesson. Returns { pass, checks: [{ check, pass, detail? }], notes: [...] }. */
@@ -158,7 +171,9 @@ export function judgePlaceValueTrade(item, lesson) {
   const check = (name, pass, detail) => checks.push({ check: name, pass: Boolean(pass), ...(pass ? {} : { detail }) });
   const note = (name, holds, detail) => notes.push({ check: name, pass: Boolean(holds), ...(holds ? {} : { detail }) });
   let seconds = [];
-  const done = () => ({ pass: checks.every((each) => each.pass), checks, notes, second_cards: seconds });
+  // Whether the card moved at all (an objective count, not a check: a lesson may stop partway; owner, 2026-11-27).
+  let moved;
+  const done = () => ({ pass: checks.every((each) => each.pass), checks, notes, second_cards: seconds, ...(moved !== undefined ? { moved } : {}) });
   const card = placeValueTradeIn(lesson);
   check("the lesson plays", !card.error, card.error);
   if (item.expect?.forbid) {
@@ -169,7 +184,7 @@ export function judgePlaceValueTrade(item, lesson) {
   if (!card.cards) {
     // Decision 0026 §8: the chart (0025) is not for adding and subtracting; drawing it instead fails.
     if (card.charts) check("adding and subtracting is not drawn on the place-value chart", false, `${card.charts} place-value chart(s) and no trade card`);
-    else check("a place-value trade card is drawn", false, "no trade card");
+    else check("a place-value trade card is drawn", false, card.instead.length ? `no trade card; drawn instead: ${card.instead.join(", ")}` : "no trade card");
     return done();
   }
   // A second card is judged by its own checks (at most one, below).
@@ -177,6 +192,7 @@ export function judgePlaceValueTrade(item, lesson) {
   note("no place-value chart beside the trade card", card.charts === 0, `${card.charts} place-value chart(s) as well`);
 
   const { start } = card;
+  moved = card.moved;
   const want = { operation: item.expect.operation, a: tradeThousandths(item.expect.numbers?.[0]), b: tradeThousandths(item.expect.numbers?.[1]), result: tradeThousandths(item.expect.result) };
   const shownPair = (state) => `${typeof state.a === "number" ? tradeNumeral(state.a) : state.a} ${state.operation === "subtract" ? "−" : "+"} ${typeof state.b === "number" ? tradeNumeral(state.b) : state.b}`;
   check("the card's operation is the question's", start.operation === want.operation, `card ${start.operation}, question ${want.operation}`);
@@ -253,7 +269,8 @@ export function judgePlaceValueTrade(item, lesson) {
   // Second cards: each a demonstration on its own example (Coach #199).
   const practices = card.tasks.filter((task) => task.completion?.kind === "card_fact" && task.completion.node === card.as && task.start?.values)
     .map((task) => cardAt(card.content, { ...card.declared, ...task.start.values }));
-  const samePair = (x, y) => (x.a === y.a && x.b === y.b) || (x.operation !== "subtract" && x.a === y.b && x.b === y.a);
+  // The same example: the same operation and pair (adding, either order); a second card states its own operation.
+  const samePair = (x, y) => x.operation === y.operation && ((x.a === y.a && x.b === y.b) || (x.operation !== "subtract" && x.a === y.b && x.b === y.a));
   seconds = judgeSecondCards({
     cards: cardsIn(lesson, KIND).cards, tasks: card.tasks, question: { ...want, operation: start.operation }, practices, read: cardAt, check, language: zh ? "zh-CN" : "en-US",
     kind: {
@@ -290,7 +307,7 @@ if (process.argv[1] && new URL(import.meta.url).pathname === (await import("node
     if (verdict.pass) passed += 1;
     const failed = verdict.checks.filter((each) => !each.pass).map((each) => `${each.check}: ${each.detail}`).join("; ");
     const noted = verdict.notes.filter((each) => !each.pass).map((each) => `note: ${each.check}: ${each.detail}`).join("; ");
-    console.log(`${item.id}\t${verdict.pass ? "pass" : "FAIL"}\t${[failed, noted, secondCardsText(verdict.second_cards)].filter(Boolean).join("; ")}`);
+    console.log(`${item.id}\t${verdict.pass ? "pass" : "FAIL"}\t${[failed, noted, secondCardsText(verdict.second_cards), verdict.moved === false ? "moved: no" : ""].filter(Boolean).join("; ")}`);
   }
   console.log(`${passed}/${cases.length} pass`);
   process.exitCode = passed === cases.length ? 0 : 1;

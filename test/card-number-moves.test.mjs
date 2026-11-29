@@ -116,7 +116,6 @@ const spent = (scenario, trial = "make_ten,place_value_trade") => run(`
     two2: () => { const p = sp.makeTenPlan({ numbers: [8, 5], practice: [7, 6], steps: [10] }); p.sections[1].moments.push({ narration: "8 满十，5 剩 3。", actions: [animate(1, 10), animate(2, 3)] }); return p; },
     dup2: () => { const p = sp.makeTenPlan({ numbers: [8, 5], practice: [7, 6], steps: [10] }); p.sections[1].moments.push({ narration: "8 满十。", actions: [structuredClone(note), structuredClone(note), animate(1, 10)] }); return p; },
     dup1: () => { const p = sp.makeTenPlan({ numbers: [8, 5], practice: [7, 6], steps: [10] }); p.sections[0].moments.push({ narration: "8 满十。", actions: [structuredClone(note), structuredClone(note), animate(1, 10)] }); return p; },
-    tradetwo2: () => { const p = sp.placeValueTradePlan({ operation: "subtract", numbers: [8.2, 3.75], practice: [6.4, 2.85] }); p.sections[1].moments.push({ narration: "变一变。", actions: [animate(1, 8.3), animate(2, 3.8)] }); return p; },
   };
   const log = await generate(staged(scenarios[${JSON.stringify(scenario)}]()));
   console.log(JSON.stringify({ error: log.error, sections: log.lesson?.steps.length, ended: log.lesson?.ended_early,
@@ -124,7 +123,8 @@ const spent = (scenario, trial = "make_ten,place_value_trade") => run(`
     removed: log.adjustments.filter(([kind]) => kind === "visual_removed" || kind === "sections_removed"), written: written(log.lesson) }));
 `, trial);
 
-for (const [scenario, section, card, count] of [["two1", 1, "make_ten", 2], ["two2", 2, "make_ten", 2], ["dup1", 1, "make_ten", 1], ["dup2", 2, "make_ten", 1], ["tradetwo2", 2, "place_value_trade", 2]]) {
+for (const [scenario, section, card, count] of [["two1", 1, "make_ten", 2], ["two2", 2, "make_ten", 2], ["dup1", 1, "make_ten", 1], ["dup2", 2, "make_ten", 1]]) {
+  // (The trade card takes no lesson numbers since 2026-11-28: there is no number of it to move.)
   test(`${scenario}: the repairs spent, every move of the card's fixed numbers in section ${section} is left out; the card and the lesson stay`, () => {
     const result = spent(scenario);
     assert.equal(result.error, undefined, result.error);

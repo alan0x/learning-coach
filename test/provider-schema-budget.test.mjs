@@ -138,11 +138,13 @@ test("within the budget nothing changes; past it, the first section's decimals o
   // Trial off: as built, byte for byte (the request hashes hold it too).
   const off = shape([], "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
   assert.deepEqual([off.defs, off.outline, off.section, off.task], [["modelDecimal"], ["#/$defs/modelDecimal"], ["#/$defs/modelDecimal"], [bounded, scales]]);
-  // The four place-value trials (the failing run's PT-10 request): the mantissa's range goes, the scale keeps 0 to 12.
-  // (How the decimals open, not a guard: trials on with no scores are no longer guarded, see the top of this file.)
-  const four = shape(["place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"], "buildLessonPlanAdmissionBootstrapJsonSchema");
-  assert.deepEqual([four.outline, four.section, four.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpenRange"], [{ type: "integer" }, scales]]);
-  assert.deepEqual(four.open, { modelDecimalOpenRange: { mantissa: { type: "integer" }, scale: scales } });
+  // Three place-value trials: the mantissa's range goes, the scale keeps 0 to 12. (How the decimals open, not a guard:
+  // trials on with no scores are no longer guarded, see the top of this file. Since the trade card states its question,
+  // 2026-11-28, the four place-value trials together are past the budget even with both opened: 14,454 B on the
+  // admission request, as expected there.)
+  const three = shape(["make_ten", "place_value_times_ten", "place_value_compare"], "buildLessonPlanAdmissionBootstrapJsonSchema");
+  assert.deepEqual([three.outline, three.section, three.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpenRange"], [{ type: "integer" }, scales]]);
+  assert.deepEqual(three.open, { modelDecimalOpenRange: { mantissa: { type: "integer" }, scale: scales } });
   // Every trial on the camera request: the scale opens too.
   const all = shape(api.TRIAL_RECIPES, "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
   assert.deepEqual([all.outline, all.section, all.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpen"], [{ type: "integer" }, { type: "integer" }]]);
@@ -173,10 +175,12 @@ test("section 1 is not offered a second card's example; a later section's second
     const created = (section) => Object.keys(api.buildLessonPlanSectionDraftJsonSchema(outline, section).properties.course_visual_creates.properties[\`visual_\${section}\`].properties.content.properties.parameters.properties ?? {});
     console.log(JSON.stringify({ first: Object.keys(parameters), section1: created(1), section2: created(2) }));
   `, ["place_value_trade", "make_ten"]);
-  for (const name of ["example_first_number", "example_second_number", "example_first_addend", "example_second_addend"]) {
+  for (const name of ["example_first_addend", "example_second_addend"]) {
     assert.equal(result.first.includes(name), false, `first request: ${name}`);
   }
-  assert.ok(result.first.includes("operation"));
+  // The trade card states its own question on every card, the first included (2026-11-28): no example parameters.
+  assert.ok(result.first.includes("place_value_trade_question"));
+  assert.equal(result.first.some((name) => /^example_first_number|^example_second_number|^operation$/u.test(name)), false);
   assert.deepEqual(result.section1, []);
   assert.deepEqual(result.section2, ["example_first_addend", "example_second_addend"]);
 });

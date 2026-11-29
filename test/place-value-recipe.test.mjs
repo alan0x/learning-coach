@@ -22,8 +22,8 @@ test("place_value_chart is offered by default, last in the catalog (owner, 2026-
   assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes("place_value_chart"));
   assert.equal(api.RECIPE_PLUGIN.place_value_chart, "math");
   assert.deepEqual(api.RECIPE_SCHEMA_PROPERTIES.place_value_chart, { given: { enum: ["name", "expanded", "expanded_factors", "place_counts", "numeral"] } });
-  // In the provider's property order where the trial put it, before the trade trial's operation (OLL 0026).
-  assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-7, -5), ["given", "operation"]);
+  // In the provider's property order where the trial put it, before the trade card's question (OLL 0026).
+  assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-5, -3), ["given", "place_value_trade_question"]);
   const moves = api.RECIPE_HOOKS.place_value_chart.number_moves;
   const build = { parameters: { given: "name" } }, apart = { parameters: { given: "numeral" } };
   const to = (state, ...values) => moves.moves(state, values.map((value) => ({ position: 0, to: value })));

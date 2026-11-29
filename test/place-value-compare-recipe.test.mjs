@@ -425,8 +425,10 @@ test("pilot 2: no card's guidance gives the model a target value or a number to 
     // PC-14, pilot 2: "after class ... by setting the comparison progress to 8" echoed "the practice target is 8".
     assert.equal(/数值写(?:8|10|列数)/u.test(guidance), false, `${name}: no practice target value`);
     // Owner, 2026-11-28: the practice is a card practice, the invitation only (no number, no value), and only when the
-    // lesson gives one. The times-ten card's carries its own amount and unit (it takes no lesson numbers).
+    // lesson gives one. The times-ten card's carries its own amount and unit, the trade card's its own pair (they take no
+    // lesson numbers).
     if (name === "place_value_times_ten") assert.ok(guidance.includes("练习：要留练习时写一道 times_ten_practice"), `${name}: its own practice, the words invite`);
+    else if (name === "place_value_trade") assert.ok(guidance.includes("练习：要留练习时写一道 place_value_trade_practice") && guidance.includes("goal 只请孩子课后在卡片上做练习的数"), `${name}: its own practice, the words invite`);
     else assert.ok(guidance.includes("练习：要留练习时写一道 card_activities，goal 只请孩子课后在卡片上做练习的数"), `${name}: a card practice, the words invite`);
     assert.equal(/数值目标题|第五个数写|做完了几列写/u.test(guidance), false, `${name}: no number task on the card`);
   }

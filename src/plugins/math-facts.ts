@@ -9,7 +9,7 @@ import {
   placeValueColumnName, placeValueColumns, placeValueColumnsFor, placeValueParts,
   placeValueTradeDemoState, placeValueTradeFacts, placeValueTradeProblemOn, placeValueTradeStepSentences,
 } from "octos-lesson-language/plugin-math";
-import { TRADE_NUMBER, placeValueTradeColumnsOf, placeValueTradeStartFault, placeValueTradeThousandths, tradeDecimal } from "./place-value-trade-moves.js";
+import { placeValueTradeProblemOf, tradeDecimal } from "./place-value-trade-moves.js";
 import { MAKE_TEN_PLACES, makeTenFrame, makeTenFreshCount, makeTenProblemOf, makeTenStepSentences, makeTenToTen } from "octos-lesson-language/plugin-math";
 import { MAKE_TEN_NUMBER, makeTenNext, makeTenStartFault, makeTenStartValues } from "./make-ten-moves.js";
 import { placeValueTimesTenDemoState, placeValueTimesTenFacts, placeValueTimesTenStepSentences } from "octos-lesson-language/plugin-math";
@@ -70,47 +70,54 @@ export const MATH_SECTION_FACTS: Record<string, SectionFactsHook> = {
       ...(values[1] !== undefined ? { after_class_practice: values[1] } : {}),
     } };
   },
-  // The place-value trade card in its own terms (OLL 0026), once it is drawn: the pair, its answer and columns,
-  // where the demonstration stands (columns finished, and the chart as it stands: each finished column's digit
-  // below the line, each other column's disks in its rows and a carried disk waiting above it), what the next
-  // value of columns finished does and which column it finishes, in the card's own sentences, where the
-  // demonstration goes (every column, to the answer: owner, 2026-11-27, PT-12 stopped after the hundredths with an
-  // unfinished sum on the board; information only, no check enforces it), and the practice pair. Everything in the
-  // lesson's units (2.75, never thousandths).
-  place_value_trade: ({ established, numbers, state, language }) => {
-    if (!numbers || !established?.numbers?.length) return {};
-    const lessonNumbers = established.numbers;
-    const values = lessonNumbers.map((number) => Number(numbers[number - 1]?.initial ?? 0));
-    const operation = established.parameters?.operation;
-    if (placeValueTradeStartFault(values, operation)) return {};
-    const op = operation as "add" | "subtract";
+  // The place-value trade card in its own terms (OLL 0026), once it is drawn: the question as stated (owner, 2026-11-28:
+  // the model states it; the program says what it shows), its answer and columns, where the demonstration stands (the
+  // columns the earlier sections played, never what was written; the chart as it stands: each finished column's digit
+  // below the line, each other column's disks in its rows and a carried disk waiting above it), what the next column
+  // does in the card's own sentences and the target that plays it, the target that plays every column to the answer
+  // (owner, 2026-11-27: the demonstration reaches the answer; information only, no check enforces it), and the practice
+  // when one was built. A later card of the kind, being written, is told the lesson's first card and its practice, so
+  // its own example is another (information, never a refusal; lead, 2026-11-28). Everything in the lesson's units.
+  place_value_trade: ({ established, card, language }) => {
     const cardLanguage = /^en(?:-|$)/iu.test(language ?? "") ? "en-US" : "zh-CN";
-    const [a, b, pa, pb] = values.slice(0, 4).map((value) => placeValueTradeThousandths(value)!) as [number, number, number, number];
-    const columns = placeValueTradeColumnsOf(op, a, b);
-    const problem = placeValueTradeProblemOn(op, a, b, columns);
-    // Columns finished is 0 when the card is drawn, and a step the card refuses does not change it. It is read as
-    // the card reads its own field: a whole number of columns, within the card's (OLL's placeValueTradeState).
-    const now = Number(state.get(lessonNumbers[TRADE_NUMBER.finished]!) ?? 0);
-    const k = Number.isFinite(now) ? Math.min(columns.length, Math.max(0, Math.floor(now + 1e-9))) : 0;
-    const card = placeValueTradeFacts(placeValueTradeDemoState(problem, k));
     const name = (place: number) => placeValueColumnName(place, cardLanguage);
+    const said = (content: LessonPlanVisualContent | undefined) => {
+      const question = (content?.parameters as Record<string, unknown> | undefined)?.place_value_trade_question as Record<string, unknown> | undefined;
+      return question ? { operation: question.operation, first_number: question.first_number, second_number: question.second_number } : undefined;
+    };
+    if (!established) {
+      const first = card?.first;
+      return first ? { facts: {
+        lesson_first_card: said(first.established),
+        ...(first.practice ? { after_class_practice: first.practice } : {}),
+      } } : {};
+    }
+    const found = placeValueTradeProblemOf((established.parameters as Record<string, unknown> | undefined)?.place_value_trade_question);
+    if ("fault" in found) return {};
+    const { operation: op, a, b, columns } = found;
+    const problem = placeValueTradeProblemOn(op, a, b, columns);
+    // Where the demonstration stands: the columns the card shows as the earlier sections compiled (what played).
+    const k = Math.min(columns.length, Math.max(0, Math.round(card?.step ?? 0)));
+    const chart = placeValueTradeFacts(placeValueTradeDemoState(problem, k));
+    const answer = tradeDecimal(op === "add" ? a + b : a - b);
     return { facts: {
-      numbers: lessonNumbers,
-      operation: op,
-      pair: [tradeDecimal(a), tradeDecimal(b)],
-      answer: tradeDecimal(op === "add" ? a + b : a - b),
+      question: said(established),
+      answer,
       columns: columns.map(name),
       columns_finished: k,
-      demonstration_to: { columns_finished: columns.length, answer: tradeDecimal(op === "add" ? a + b : a - b) },
-      chart_now: card.cells.map((cell) => (cell.down
+      chart_now: chart.cells.map((cell) => (cell.down
         ? { column: name(cell.place), below_line: cell.answer }
         : op === "add"
           ? { column: name(cell.place), row_1: cell.top, row_2: cell.second, ...(cell.carry ? { carried_in: cell.carry } : {}) }
           : { column: name(cell.place), row_1: cell.top, take_away: cell.second })),
-      ...(card.next
-        ? { next: { value: card.next.finished, finishes: name(card.next.place), does: placeValueTradeStepSentences(problem, card.next.finished, cardLanguage) } }
+      // The card moves only by a target on it (place_value_trade_moves), never by a lesson number: it has none.
+      ...(chart.next
+        ? {
+          next: { target: "next_column", finishes: name(chart.next.place), does: placeValueTradeStepSentences(problem, chart.next.finished, cardLanguage) },
+          to_the_answer: { target: "all_columns", columns_left: columns.length - k, answer },
+        }
         : { every_column_finished: true }),
-      after_class_practice: [tradeDecimal(pa), tradeDecimal(pb)],
+      ...(card?.practice ? { after_class_practice: card.practice } : {}),
     } };
   },
   // The make-ten card in its own terms (OLL 0027), once it is drawn: the pair and its sum, which frame fills (the

@@ -165,9 +165,10 @@ test("a demonstration in the card's own moment plays no earlier than the card is
         out[name] = { beat: beat.actions.map((action) => action.do + "@" + (action.when ?? "during_speech")), start: beat.start ?? null, pass: judgeMakeTen(item, compiled.lesson).pass };
       } catch (error) { out[name] = { code: error.code, capability: error.capability, message: error.message }; }
     }
-    // The trade card's create moment with a replayed number (it predates make_ten): ignored, the card opens fresh.
+    // The trade card's create moment with its own restart target (it takes no lesson numbers since 2026-11-28): the card
+    // is not on the board before the moment, so nothing replays and it opens fresh.
     const trade = placeValueTradePlan({ operation: "add", numbers: [3486, 2739], practice: [4658, 1573] });
-    trade.sections[0].moments[0].restart_numbers = [5];
+    trade.sections[0].moments[0].actions.push({ action: "card_move", card: { section: 1, item: 1 }, to: "start_over" });
     try { out.trade = { start: api.compileAndValidateLessonPlan(trade, { language: "en-US" }).lesson.steps[0].beats[0].start ?? null }; }
     catch (error) { out.trade = { code: error.code, capability: error.capability, message: error.message }; }
     console.log(JSON.stringify(out));
@@ -467,7 +468,7 @@ test("a picture on the card's numbers in the card's own section 1 goes at once: 
 test("generic for tap cards: a later or same-section picture on a card's numbers is named to go at once; an earlier one names the card", () => {
   const result = withTrial(`
     const api = await import(${here("../lesson-plan.js")});
-    const { makeTenPlan, placeValueTradePlan, samplePlan } = await import(${here("./sample-plans.mjs")});
+    const { makeTenPlan, samplePlan } = await import(${here("./sample-plans.mjs")});
     const line = samplePlan("number_line_steps").sections[0].moments[0].actions.find((action) => action.action === "create");
     const out = {};
     const withLine = (plan, section) => {
@@ -479,7 +480,6 @@ test("generic for tap cards: a later or same-section picture on a card's numbers
     for (const [name, plan] of [
       ["make_ten later", withLine(makeTenPlan({ numbers: [8, 6], practice: [7, 5] }), 2)],
       ["make_ten same", withLine(makeTenPlan({ numbers: [8, 6], practice: [7, 5] }), 1)],
-      ["trade later", withLine(placeValueTradePlan({ operation: "add", numbers: [3486, 2739], practice: [4658, 1573] }), 2)],
     ]) {
       try { api.compileAndValidateLessonPlan(plan, { language: "en-US" }); out[name] = { compiled: true }; }
       catch (error) { out[name] = { code: error.code, capability: error.capability, at_once: error.withdrawAtOnce ?? false }; }
@@ -497,7 +497,7 @@ test("generic for tap cards: a later or same-section picture on a card's numbers
   `, "make_ten,place_value_trade");
   assert.deepEqual(result["make_ten later"], { code: "LESSON_PLAN_SHARED_NUMBER", capability: "number_line_steps", at_once: true });
   assert.deepEqual(result["make_ten same"], { code: "LESSON_PLAN_SHARED_NUMBER", capability: "number_line_steps", at_once: true });
-  assert.deepEqual(result["trade later"], { code: "LESSON_PLAN_SHARED_NUMBER", capability: "number_line_steps", at_once: true });
+  // (The trade card takes no lesson numbers since 2026-11-28: no picture can share one.)
   assert.equal(result.earlier.capability, "make_ten");
   assert.equal(result.earlier.at_once, false);
 });

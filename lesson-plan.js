@@ -10049,9 +10049,9 @@ function validatePlaceValueTradeContent(raw, path, fail4, options = {}) {
   const operation = content.operation;
   if (!PLACE_VALUE_TRADE_OPERATIONS.includes(operation))
     fail4(`${path}/operation`, "The operation is 'add' or 'subtract'");
-  const pairFault = options.boundValues || !readable(content.a) || !readable(content.b) ? void 0 : placeValueTradeFault(operation, content.a, content.b);
-  if (pairFault) {
-    fail4(`${path}/${pairFault === "negative" || pairFault === "no_trade" ? "b" : pairFault === "decimals" ? content.a % 10 ? "a" : "b" : "a"}`, placeValueTradeFaultText(pairFault, operation, content.a, content.b));
+  const pairFault2 = options.boundValues || !readable(content.a) || !readable(content.b) ? void 0 : placeValueTradeFault(operation, content.a, content.b);
+  if (pairFault2) {
+    fail4(`${path}/${pairFault2 === "negative" || pairFault2 === "no_trade" ? "b" : pairFault2 === "decimals" ? content.a % 10 ? "a" : "b" : "a"}`, placeValueTradeFaultText(pairFault2, operation, content.a, content.b));
   }
   const top = wholeNumber4(content.top_place, `${path}/top_place`, PLACE_VALUE_TRADE_MIN_PLACE, PLACE_VALUE_TRADE_MAX_PLACE, fail4, "The top place");
   const low = wholeNumber4(content.low_place, `${path}/low_place`, PLACE_VALUE_TRADE_MIN_PLACE, 0, fail4, "The low place");
@@ -18430,79 +18430,6 @@ function placeValueTimesTenWordsGiveAnswer(words, practice) {
   return false;
 }
 
-// src/plugins/make-ten-moves.ts
-var MAKE_TEN_NUMBER = { first: 0, second: 1, practiceFirst: 2, practiceSecond: 3, filled: 4, moved: 5 };
-var makeTenSum = (a, b) => a + b;
-function makeTenStartFault2(values) {
-  if (values.length !== 6) {
-    return "the card takes six lesson numbers, in order: the first number, the second number, the practice pair's two numbers (another pair, for the learner), the count in the bigger number's frame (the bigger number at the start) and the count moved (0)";
-  }
-  const [a, b, pa, pb, filled, moved] = values;
-  const fault = makeTenFault(a, b);
-  if (fault) return `the question's pair: ${makeTenFaultText(fault, a, b)}`;
-  const practiceFault = makeTenFault(pa, pb);
-  if (practiceFault) return `the practice pair: ${makeTenFaultText(practiceFault, pa, pb)}`;
-  if (pa === a && pb === b || pa === b && pb === a) {
-    return "the practice pair is the learner's own: another pair than the question's (the same two numbers in the other order are the same pair), so the learner does not copy the demonstration";
-  }
-  if (filled !== makeTenFreshCount(a, b)) {
-    return `the count in the bigger number's frame starts at the bigger number, ${makeTenFreshCount(a, b)}, not ${filled}: the frames start apart, nothing moved`;
-  }
-  if (moved !== 0) return `the count moved starts at 0, not ${moved}: only the learner's taps change it`;
-  return void 0;
-}
-function makeTenStartValues(values) {
-  return values.map((value2, position) => position === MAKE_TEN_NUMBER.filled ? makeTenFreshCount(values[0], values[1]) : position === MAKE_TEN_NUMBER.moved ? 0 : value2);
-}
-function makeTenState2(start) {
-  const [a, b] = [start[0] ?? 0, start[1] ?? 0];
-  return [...start.slice(0, 4), makeTenFreshCount(a, b), 0];
-}
-function makeTenNext(a, b, filled) {
-  const big = Math.max(a, b), small = a >= b ? b : a;
-  return filled >= MAKE_TEN_PLACES ? `the ${big}'s frame holds ten at ${MAKE_TEN_PLACES}` : `the next value, ${filled + 1}, moves one of the ${small} into the ${big}'s frame`;
-}
-function makeTenMove(state, position, to) {
-  if (position < 0 || position > MAKE_TEN_NUMBER.moved) return "the card has six lesson numbers";
-  if (to === state[position]) return [...state];
-  const [a, b] = [state[0], state[1]];
-  const start = makeTenFreshCount(a, b);
-  if (position === MAKE_TEN_NUMBER.moved) return "the count moved changes only by the learner's taps: the demonstration moves the count in the bigger number's frame";
-  if (position !== MAKE_TEN_NUMBER.filled) {
-    return `the two numbers and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame (the card's fifth lesson number), from ${start} up to ${MAKE_TEN_PLACES}, one counter at a time`;
-  }
-  const from = state[MAKE_TEN_NUMBER.filled];
-  if (!Number.isInteger(to) || to < start || to > MAKE_TEN_PLACES) {
-    return `the count in the bigger number's frame is a whole number from ${start} to ${MAKE_TEN_PLACES}, not ${to}; from ${from}, ${makeTenNext(a, b, from)}`;
-  }
-  if (to < from) return `the count in the bigger number's frame goes forward, never back: from ${from} it can be ${from} to ${MAKE_TEN_PLACES}; ${makeTenNext(a, b, from)}`;
-  const moved = [...state];
-  moved[MAKE_TEN_NUMBER.filled] = to;
-  return moved;
-}
-function makeTenMoves(state, moves) {
-  const steps = [];
-  const ignored = [];
-  let current = [...state];
-  for (const [index, move] of moves.entries()) {
-    if (move.position >= MAKE_TEN_NUMBER.first && move.position <= MAKE_TEN_NUMBER.practiceSecond && move.to !== current[move.position]) {
-      ignored.push({ index, position: move.position, reason: "the pair and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame (the card's fifth lesson number)" });
-      continue;
-    }
-    const result = makeTenMove(current, move.position, move.to);
-    if (typeof result === "string") return { refused: { position: move.position, reason: result } };
-    steps.push({ position: move.position, from: current, to: result });
-    current = result;
-  }
-  return { steps, ...ignored.length ? { ignored } : {} };
-}
-var FULL_WIDTH3 = /[０-９＝]/gu;
-var halfWidth2 = (text5) => text5.replace(FULL_WIDTH3, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
-function makeTenWordsGiveAnswer(words, sum) {
-  for (const match of halfWidth2(String(words)).matchAll(/\d+/gu)) if (Number(match[0]) === sum) return true;
-  return false;
-}
-
 // src/plugins/place-value-moves.ts
 var PLACE_VALUE_ROW_PARTS = 6;
 var PLACE_VALUE_GIVENS = ["name", "expanded", "expanded_factors", "place_counts", "numeral"];
@@ -18630,71 +18557,67 @@ function placeValueMoves(state, moves) {
   }
   return { steps, ...ignored.length ? { ignored } : {} };
 }
-var FULL_WIDTH4 = /[０-９．，]/gu;
-var halfWidth3 = (text5) => text5.replace(FULL_WIDTH4, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+var FULL_WIDTH3 = /[０-９．，]/gu;
+var halfWidth2 = (text5) => text5.replace(FULL_WIDTH3, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
 function placeValueWordsWrite(words, thousandths) {
-  const text5 = halfWidth3(String(words));
+  const text5 = halfWidth2(String(words));
   const numerals = text5.match(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu) ?? [];
   return numerals.some((numeral) => placeValueThousandths(Number(numeral.replace(/[,   ]/gu, ""))) === thousandths);
 }
 
 // src/plugins/place-value-trade-moves.ts
 var PLACE_VALUE_TRADE_OPERATIONS2 = ["add", "subtract"];
-var TRADE_NUMBER = { first: 0, second: 1, practiceFirst: 2, practiceSecond: 3, finished: 4 };
-var ROLES = ["first number", "second number", "practice pair's first number", "practice pair's second number"];
-function placeValueTradeThousandths(value2) {
-  const thousandths = placeValueThousandths(value2);
-  return thousandths !== void 0 && thousandths % 10 === 0 && thousandths <= 999999990 ? thousandths : void 0;
-}
+var PLACE_VALUE_TRADE_TARGETS = ["next_column", "all_columns", "start_over"];
 var tradeDecimal = (thousandths) => Number((thousandths / 1e3).toFixed(3));
 function placeValueTradeColumnsOf(operation, a, b) {
   const { top_place, low_place } = placeValueTradeColumnsFor(operation, a, b);
   return placeValueTradeColumns(top_place, low_place);
 }
+var placeValueTradeColumnsMax = (columns) => 10 ** (columns[0] + 4) - 10 ** (columns.at(-1) + 3);
 var span = (columns) => `${placeValueColumnName(columns[0]).toLowerCase()} to ${placeValueColumnName(columns.at(-1)).toLowerCase()}`;
-function placeValueTradeStartFault2(values, operation) {
-  if (!PLACE_VALUE_TRADE_OPERATIONS2.includes(operation)) return "operation is add or subtract";
-  if (values.length !== 5) {
-    return "the card takes five lesson numbers, in order: the first number, the second number, the practice pair's first and second number (another pair of the same columns, for the learner), and columns finished (0 at the start)";
-  }
-  const thousandths = values.slice(0, 4).map(placeValueTradeThousandths);
-  for (const [index, value2] of thousandths.entries()) {
-    if (value2 === void 0) return `the ${ROLES[index]} is a number from 0 to 999,999.99 with at most two decimal places (hundredths): the card's last column is the hundredths`;
-  }
-  const [a, b, pa, pb] = thousandths;
-  const op = operation;
-  const fault = placeValueTradeFault(op, a, b);
-  if (fault) return `the question's pair: ${placeValueTradeFaultText(fault, op, a, b)}`;
-  const practiceFault = placeValueTradeFault(op, pa, pb);
-  if (practiceFault) return `the practice pair: ${placeValueTradeFaultText(practiceFault, op, pa, pb)}`;
-  if (pa === a && pb === b) {
-    return "the practice pair is the learner's own: another pair than the question's (one number different is enough), so the learner does not copy the demonstration";
-  }
-  const columns = placeValueTradeColumnsOf(op, a, b);
-  const practiceColumns = placeValueTradeColumnsOf(op, pa, pb);
-  if (columns.join() !== practiceColumns.join()) {
-    return `the practice pair needs the columns from ${span(practiceColumns)} and the question's pair from ${span(columns)}: the card keeps its columns, so write a practice pair with the same places (as many whole digits and decimal places, and an answer that gains a column only when the question's does)`;
-  }
-  return void 0;
+function pairFault(operation, first, second) {
+  const [a, b] = [first, second].map((value2) => typeof value2 === "number" && Number.isFinite(value2) && value2 >= 0 ? placeValueThousandths(value2) : void 0);
+  if (a === void 0 || b === void 0 || a > 999999990 || b > 999999990) return { fault: placeValueTradeFaultText("unreadable", operation, a, b) };
+  const fault = placeValueTradeFault(operation, a, b);
+  return fault ? { fault: placeValueTradeFaultText(fault, operation, a, b) } : { a, b };
 }
-function placeValueTradeState2(start, content) {
-  return [...start.slice(0, 4), 0, content?.parameters?.operation === "subtract" ? 1 : 0];
+function placeValueTradeQuestionOf(value2) {
+  const question = value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : void 0;
+  if (!question) return { fault: "the place-value trade card states its question in place_value_trade_question (operation, first_number, second_number), and this create states none" };
+  const { operation, first_number: first, second_number: second } = question;
+  if (!PLACE_VALUE_TRADE_OPERATIONS2.includes(operation)) return { fault: "place_value_trade_question.operation is add or subtract" };
+  if (typeof first !== "number" || typeof second !== "number" || !Number.isFinite(first) || !Number.isFinite(second)) {
+    return { fault: "place_value_trade_question.first_number and second_number are the question's two numbers, in its order" };
+  }
+  return { operation, first_number: first, second_number: second };
 }
-function stateColumns(state) {
-  const operation = state.at(-1) === 1 ? "subtract" : "add";
-  const [a, b] = [state[0], state[1]].map(placeValueTradeThousandths);
-  if (a === void 0 || b === void 0 || placeValueTradeFault(operation, a, b)) return void 0;
-  return placeValueTradeColumnsOf(operation, a, b);
+function placeValueTradeProblemOf(value2) {
+  const question = placeValueTradeQuestionOf(value2);
+  if ("fault" in question) return { fault: question.fault, unstated: true };
+  const pair = pairFault(question.operation, question.first_number, question.second_number);
+  if ("fault" in pair) return pair;
+  return { question, operation: question.operation, a: pair.a, b: pair.b, columns: placeValueTradeColumnsOf(question.operation, pair.a, pair.b) };
 }
-function placeValueTradeNext(columns, k) {
-  const place5 = columns[columns.length - 1 - k];
-  return place5 === void 0 ? `every column is finished at ${columns.length}` : `the next value, ${k + 1}, finishes the ${placeValueColumnName(place5).toLowerCase()}`;
+function placeValueTradePracticeOf(card, first, second) {
+  const pair = pairFault(card.operation, first, second);
+  if ("fault" in pair) return pair;
+  if (pair.a === card.a && pair.b === card.b) return { fault: "the practice is the card's own question: the learner's is another pair (one number different is enough)" };
+  const columns = placeValueTradeColumnsOf(card.operation, pair.a, pair.b);
+  if (columns.join() !== card.columns.join()) {
+    return { fault: `${tradeDecimal(pair.a)} ${card.operation === "add" ? "+" : "\u2212"} ${tradeDecimal(pair.b)} needs the columns from ${span(columns)}; the card draws ${span(card.columns)} (the same places: as many whole digits and decimal places, and an answer that gains a column only when the question's does)` };
+  }
+  return pair;
 }
-var FULL_WIDTH5 = /[０-９．，＝]/gu;
-var halfWidth4 = (text5) => text5.replace(FULL_WIDTH5, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+function placeValueTradeStepOf(columns, at2, target) {
+  if (target === "start_over") return 0;
+  if (target === "all_columns") return columns.length;
+  return Math.min(columns.length, at2 + 1);
+}
+var FULL_WIDTH4 = /[０-９．，＝]/gu;
+var halfWidth3 = (text5) => text5.replace(FULL_WIDTH4, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
 var STATES_ANSWER = /(?:=|\b(?:equals?|makes?|answer(?:\s+is)?|total(?:\s+is)?|difference(?:\s+is)?|result(?:\s+is)?|is\s+left)|等于|得数是?|答案是?|结果是?|一共是?|还剩)\s*$/iu;
 function placeValueTradeWordsGiveAnswer(words, answer, practice) {
-  const text5 = halfWidth4(String(words));
+  const text5 = halfWidth3(String(words));
   for (const match of text5.matchAll(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu)) {
     if (placeValueThousandths(Number(match[0].replace(/[,   ]/gu, ""))) !== answer) continue;
     if (!practice.includes(answer)) return true;
@@ -18702,39 +18625,78 @@ function placeValueTradeWordsGiveAnswer(words, answer, practice) {
   }
   return false;
 }
-function placeValueTradeMove(state, position, to) {
-  if (position < 0 || position > TRADE_NUMBER.finished) return "the card has five lesson numbers";
+
+// src/plugins/make-ten-moves.ts
+var MAKE_TEN_NUMBER = { first: 0, second: 1, practiceFirst: 2, practiceSecond: 3, filled: 4, moved: 5 };
+var makeTenSum = (a, b) => a + b;
+function makeTenStartFault2(values) {
+  if (values.length !== 6) {
+    return "the card takes six lesson numbers, in order: the first number, the second number, the practice pair's two numbers (another pair, for the learner), the count in the bigger number's frame (the bigger number at the start) and the count moved (0)";
+  }
+  const [a, b, pa, pb, filled, moved] = values;
+  const fault = makeTenFault(a, b);
+  if (fault) return `the question's pair: ${makeTenFaultText(fault, a, b)}`;
+  const practiceFault = makeTenFault(pa, pb);
+  if (practiceFault) return `the practice pair: ${makeTenFaultText(practiceFault, pa, pb)}`;
+  if (pa === a && pb === b || pa === b && pb === a) {
+    return "the practice pair is the learner's own: another pair than the question's (the same two numbers in the other order are the same pair), so the learner does not copy the demonstration";
+  }
+  if (filled !== makeTenFreshCount(a, b)) {
+    return `the count in the bigger number's frame starts at the bigger number, ${makeTenFreshCount(a, b)}, not ${filled}: the frames start apart, nothing moved`;
+  }
+  if (moved !== 0) return `the count moved starts at 0, not ${moved}: only the learner's taps change it`;
+  return void 0;
+}
+function makeTenStartValues(values) {
+  return values.map((value2, position) => position === MAKE_TEN_NUMBER.filled ? makeTenFreshCount(values[0], values[1]) : position === MAKE_TEN_NUMBER.moved ? 0 : value2);
+}
+function makeTenState2(start) {
+  const [a, b] = [start[0] ?? 0, start[1] ?? 0];
+  return [...start.slice(0, 4), makeTenFreshCount(a, b), 0];
+}
+function makeTenNext(a, b, filled) {
+  const big = Math.max(a, b), small = a >= b ? b : a;
+  return filled >= MAKE_TEN_PLACES ? `the ${big}'s frame holds ten at ${MAKE_TEN_PLACES}` : `the next value, ${filled + 1}, moves one of the ${small} into the ${big}'s frame`;
+}
+function makeTenMove(state, position, to) {
+  if (position < 0 || position > MAKE_TEN_NUMBER.moved) return "the card has six lesson numbers";
   if (to === state[position]) return [...state];
-  const columns = stateColumns(state);
-  const n = columns?.length ?? 0;
-  if (position !== TRADE_NUMBER.finished) {
-    return `the two numbers and the practice pair stay as written: the demonstration moves only columns finished (the card's fifth lesson number), from 0 up to ${n}, and the card plays each column`;
+  const [a, b] = [state[0], state[1]];
+  const start = makeTenFreshCount(a, b);
+  if (position === MAKE_TEN_NUMBER.moved) return "the count moved changes only by the learner's taps: the demonstration moves the count in the bigger number's frame";
+  if (position !== MAKE_TEN_NUMBER.filled) {
+    return `the two numbers and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame (the card's fifth lesson number), from ${start} up to ${MAKE_TEN_PLACES}, one counter at a time`;
   }
-  const from = state[TRADE_NUMBER.finished];
-  const next = columns ? placeValueTradeNext(columns, from) : "";
-  if (!Number.isInteger(to) || to < 0 || to > n) {
-    return `columns finished counts the columns the demonstration has finished, counting from the right: a whole number from 0 to ${n}, not ${to}; from ${from}, ${next}`;
+  const from = state[MAKE_TEN_NUMBER.filled];
+  if (!Number.isInteger(to) || to < start || to > MAKE_TEN_PLACES) {
+    return `the count in the bigger number's frame is a whole number from ${start} to ${MAKE_TEN_PLACES}, not ${to}; from ${from}, ${makeTenNext(a, b, from)}`;
   }
-  if (to < from) return `columns finished goes forward, a column or more at a time, never back: from ${from} it can be ${from} to ${n}; ${next}`;
+  if (to < from) return `the count in the bigger number's frame goes forward, never back: from ${from} it can be ${from} to ${MAKE_TEN_PLACES}; ${makeTenNext(a, b, from)}`;
   const moved = [...state];
-  moved[TRADE_NUMBER.finished] = to;
+  moved[MAKE_TEN_NUMBER.filled] = to;
   return moved;
 }
-function placeValueTradeMoves2(state, moves) {
+function makeTenMoves(state, moves) {
   const steps = [];
   const ignored = [];
   let current = [...state];
   for (const [index, move] of moves.entries()) {
-    if (move.position >= TRADE_NUMBER.first && move.position < TRADE_NUMBER.finished && move.to !== current[move.position]) {
-      ignored.push({ index, position: move.position, reason: "the two numbers and the practice pair stay as written: the demonstration moves only columns finished (the card's fifth lesson number)" });
+    if (move.position >= MAKE_TEN_NUMBER.first && move.position <= MAKE_TEN_NUMBER.practiceSecond && move.to !== current[move.position]) {
+      ignored.push({ index, position: move.position, reason: "the pair and the practice pair stay as written: the demonstration moves only the count in the bigger number's frame (the card's fifth lesson number)" });
       continue;
     }
-    const result = placeValueTradeMove(current, move.position, move.to);
+    const result = makeTenMove(current, move.position, move.to);
     if (typeof result === "string") return { refused: { position: move.position, reason: result } };
     steps.push({ position: move.position, from: current, to: result });
     current = result;
   }
   return { steps, ...ignored.length ? { ignored } : {} };
+}
+var FULL_WIDTH5 = /[０-９＝]/gu;
+var halfWidth4 = (text5) => text5.replace(FULL_WIDTH5, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+function makeTenWordsGiveAnswer(words, sum) {
+  for (const match of halfWidth4(String(words)).matchAll(/\d+/gu)) if (Number(match[0]) === sum) return true;
+  return false;
 }
 
 // src/plugins/second-card.ts
@@ -18745,13 +18707,6 @@ var SECOND_CARDS = {
     label: "\u7B2C\u4E8C\u4E2A\u4F8B\u5B50\uFF1A\u5927\u6570\u90A3\u4E00\u6846\u91CC\u6709\u51E0\u4E2A",
     max: 10,
     starts: "starts where the second card's example starts: the bigger addend's count"
-  },
-  place_value_trade: {
-    parameters: ["example_first_number", "example_second_number"],
-    demonstration: 4,
-    label: "\u7B2C\u4E8C\u4E2A\u4F8B\u5B50\uFF1A\u505A\u5B8C\u4E86\u51E0\u5217",
-    max: 6,
-    starts: "starts where the second card's example starts: 0 columns finished"
   }
 };
 var isSecondCardKind = (capability2) => capability2 in SECOND_CARDS;
@@ -18782,25 +18737,9 @@ function exampleStart(capability2, example, first, firstParameters) {
     if (same(x, y, pa, pb, false)) return { fault: `the second make-ten card's example ${x} + ${y} is the practice pair, which the learner works after class` };
     return { start: [x, y, pa, pb, makeTenFreshCount(x, y), 0] };
   }
-  if (capability2 === "place_value_trade") {
-    const operation = firstParameters?.operation;
-    const [a, b, pa, pb] = first;
-    if (operation !== "add" && operation !== "subtract") return { fault: "the second place-value trade card adds or subtracts as the first does" };
-    const [X, Y, A, B] = [x, y, a, b].map((value2) => placeValueTradeThousandths(value2));
-    if ([X, Y].some((value2) => value2 === void 0)) return { fault: `the second place-value trade card's example ${x}, ${y}: two numbers from 0 to 999,999.99 with at most two decimal places` };
-    const own = placeValueTradeFault(operation, X, Y);
-    if (own) return { fault: `the second place-value trade card's example ${x} ${operation === "add" ? "+" : "\u2212"} ${y}: ${placeValueTradeFaultText(own, operation, X, Y)}` };
-    if (A !== void 0 && B !== void 0 && placeValueTradeColumnsOf(operation, X, Y).join() !== placeValueTradeColumnsOf(operation, A, B).join()) {
-      return { fault: `the second place-value trade card's example ${x}, ${y} has other places than the question's pair ${a}, ${b}: the second card keeps the question's places (as many whole digits and decimal places, and an answer that gains a column only when the question's does)` };
-    }
-    const ordered = operation === "subtract";
-    if (same(x, y, a, b, ordered)) return { fault: `the second place-value trade card's example ${x}, ${y} is the question's pair` };
-    if (same(x, y, pa, pb, ordered)) return { fault: `the second place-value trade card's example ${x}, ${y} is the practice pair, which the learner works after class` };
-    return { start: [x, y, pa, pb, 0] };
-  }
   return { fault: `the ${capability2} card takes no second card of this kind` };
 }
-var cardName = (capability2) => ({ make_ten: "make-ten card", place_value_trade: "place-value trade card" })[capability2];
+var cardName = (capability2) => ({ make_ten: "make-ten card" })[capability2];
 
 // src/plugins/place-value-compare-moves.ts
 var COMPARE_NUMBER = { first: 0, second: 1, practiceFirst: 2, practiceSecond: 3, compared: 4 };
@@ -19108,36 +19047,38 @@ var MATH_RECIPES = {
     model_guidance_with: { place_value_times_ten: `${PLACE_VALUE_CHART_GUIDANCE_HEAD}\u3001\u540C\u4E00\u4E2A\u6570\u6362\u4E00\u4E2A\u5355\u4F4D\u6765\u6570\uFF08\u4E00\u5343\u91CC\u6709\u51E0\u4E2A\u5341\uFF1B3\u4E2A\u5341\u5206\u4E4B\u4E00=?\u4E2A\u5343\u5206\u4E4B\u4E00\uFF09${PLACE_VALUE_CHART_GUIDANCE_TAIL}` }
   },
   // OLL decision 0026 (a trial): adding and subtracting on the place-value chart, drawn as the written column
-  // method, each carry or borrow a trade. The model writes the operation, the question's pair, a practice pair of
-  // the same columns and "columns finished, counting from the right", which its demonstration animates; the card
-  // plays each column by its own rules, and the program makes the learner's task and asks for the answer.
+  // method, each carry or borrow a trade. The model states the question (the operation and the two numbers, in the
+  // question's order); the demonstration is targets on the card's own "columns finished, counting from the right", and
+  // the card plays each column by its own rules; the program makes the learner's task on the practice the model writes
+  // on the card and asks for the answer.
   place_value_trade: {
     parts: ["whole"],
-    number_inputs: ["first", "second", "practice_first", "practice_second", "columns_finished"],
-    // The pair is the problem, which the card only reads: another picture may show it on a copy of its own.
-    number_roles: ["problem", "problem", "practice", "practice", "demonstration"],
-    // A move of the pair or the practice pair is refused with what the number is to the card (pilot 1, 2026-11-27: a move
-    // left out let a card sit still under narration that moved it); left out only once the section's repairs are spent.
-    wrong_number_moves: "refused",
-    // A second card of the kind on the section's own example (second-card.ts): the label of the number it moves.
-    second_card_label: SECOND_CARDS.place_value_trade.label,
-    // Written only on a second card, which is never in section 1: the first request's schema leaves them out.
-    second_card_parameters: SECOND_CARDS.place_value_trade.parameters,
-    second_card_starts: SECOND_CARDS.place_value_trade.starts,
+    // The card takes no lesson numbers (owner, 2026-11-28: the component defines its data; the program never infers the
+    // question from where a number stands; trade-explicit-design.md). The model states the question in its parameters
+    // (`place_value_trade_question`), moves the card's own columns finished by a target on the card
+    // (`place_value_trade_moves`) and, when it wants one, writes the after-class practice on the card
+    // (`place_value_trade_practice`). Nothing on the card is a lesson number, so no animation can move what stays as written.
+    number_inputs: [],
+    number_input_policies: [],
+    numbers_in_parameters: true,
+    // The outline may plan a second card of the kind in a later section, on its own question and operation (design note
+    // "second example and copies"; lead, 2026-11-28): it states its own question as the first does.
+    second_card: true,
+    // Its demonstration: a target on the card's own columns finished, by course visual (a moment's
+    // `place_value_trade_moves`), never a lesson number; `start_over` starts it again (the replay). Its practice:
+    // another pair of the card's own operation and columns (a section's `place_value_trade_practice`), on the lesson's
+    // first card, its numbers sent as every number is (mantissa and scale; lead, 2026-11-28: the decimals stay). Each
+    // is offered only with the recipe.
+    card_moves: { collection: "place_value_trade_moves", target: "columns_finished", targets: PLACE_VALUE_TRADE_TARGETS, restart: "start_over" },
+    card_practice: { collection: "place_value_trade_practice", properties: {
+      first_number: { type: "number" },
+      second_number: { type: "number" }
+    } },
     card_name: "place-value trade card",
-    number_names: ["first number", "second number", "practice first number", "practice second number", "columns finished"],
-    number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }],
-    // Columns finished starts at 0 whatever the outline holds (the card is drawn with no column done), so the
-    // program supplies it: an outline that declares only the four numbers before it gets it (0, from 0 to the
-    // card's most columns, OLL's own limit), and a create naming only those four is bound to it. A model's own
-    // fifth is kept, and bound the same way when the outline holds only the card's five numbers.
-    program_number_inputs: [{ initial: 0, min: 0, max: PLACE_VALUE_TRADE_MAX_COLUMNS, label: "\u505A\u5B8C\u4E86\u51E0\u5217" }],
-    // The card starts on no fewer: an outline that declares fewer loses it at once (a section cannot add one).
-    min_lesson_numbers: 5,
-    parameter_names: ["operation", "example_first_number", "example_second_number"],
-    model_parameter_names: ["operation", "example_first_number", "example_second_number"],
-    required_model_schema_parameters: ["operation"],
-    semantic_parameters: ["operation", "example_first_number", "example_second_number"],
+    parameter_names: ["place_value_trade_question"],
+    model_parameter_names: ["place_value_trade_question"],
+    required_model_schema_parameters: ["place_value_trade_question"],
+    semantic_parameters: ["place_value_trade_question"],
     output_kinds: ["place_value_trade"],
     // Up to nine lesson variables (two numbers, columns finished, a status per column): when a lesson holds too
     // many, the card is the picture that goes.
@@ -19146,7 +19087,7 @@ var MATH_RECIPES = {
     // fixed text says how it is used.
     student_controls: [],
     required_features: ["column_add_subtract_trades"],
-    model_guidance: "\u6570\u4F4D\u8868\u52A0\u51CF\uFF08\u7AD6\u5F0F\uFF0C\u8FDB\u4F4D\u3001\u9000\u4F4D\u5C31\u662F\u4EA4\u6362\uFF09\uFF1A\u591A\u4F4D\u6570\u52A0\u51CF\uFF08\u5230\u5341\u4E07\u4F4D\uFF09\u548C\u5C0F\u6570\u52A0\u51CF\uFF08\u5230\u767E\u5206\u4F4D\uFF09\uFF0C\u81F3\u5C11\u6709\u4E00\u4F4D\u8981\u8FDB\u4F4D\u6216\u9000\u4F4D\uFF0C\u6700\u591A\u516D\u5217\uFF08\u4ECE\u4E24\u4E2A\u6570\u6700\u4F4E\u7684\u4E00\u4F4D\u5230\u4E24\u4E2A\u6570\u548C\u5F97\u6570\u6700\u9AD8\u7684\u4E00\u4F4D\uFF09\u3002\u4E0D\u7528\u4E8E\u6446\u6570\u3001\u62C6\u6570\u3001\u6BD4\u8F83\u3001\u51D1\u6574\u3001\u4E58\u6CD5\uFF0C\u4E5F\u4E0D\u7528\u4E8E\u4F4E\u5E74\u7EA7\u7684\u51D1\u5341\uFF08\u7528\u65B9\u5757\uFF09\u3002operation \u5199 add \u6216 subtract\u3002outline \u7684 numbers \u4F9D\u6B21\u5199\u8FD9\u4E94\u4E2A\u6570\uFF08\u4E0D\u52A8\u7684\u4E5F\u8981\u5199\uFF09\uFF1A\u7B2C\u4E00\u4E2A\u6570\u3001\u7B2C\u4E8C\u4E2A\u6570\uFF08\u51CF\u6CD5\u7B2C\u4E00\u4E2A\u6570\u4E0D\u5C0F\u4E8E\u7B2C\u4E8C\u4E2A\u6570\uFF09\u3001\u7EC3\u4E60\u7684\u7B2C\u4E00\u4E2A\u6570\u3001\u7EC3\u4E60\u7684\u7B2C\u4E8C\u4E2A\u6570\u3001\u505A\u5B8C\u4E86\u51E0\u5217\u3002\u6570\u503C\u5199\u5B9E\u9645\u5927\u5C0F\uFF082.75\uFF09\uFF0C\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\u3002\u7EC3\u4E60\u7684\u4E00\u5BF9\u662F\u53E6\u4E00\u5BF9\uFF08\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u514D\u5F97\u5B69\u5B50\u7167\u6284\u6F14\u793A\uFF09\uFF0C\u4E5F\u8981\u8FDB\u4F4D\u6216\u9000\u4F4D\uFF0C\u5217\u548C\u9898\u76EE\u7684\u4E00\u6837\uFF08\u540C\u6837\u591A\u7684\u6574\u6570\u4F4D\u548C\u5C0F\u6570\u4F4D\uFF0C\u9898\u76EE\u7684\u5F97\u6570\u591A\u51FA\u4E00\u4F4D\u65F6\u7EC3\u4E60\u7684\u4E5F\u591A\u51FA\u4E00\u4F4D\uFF09\u3002\u505A\u5B8C\u4E86\u51E0\u5217\u4ECE\u6700\u53F3\u8FB9\u4E00\u5217\u6570\u8D77\uFF0C\u5199 0\uFF1A\u8868\u4E00\u5F00\u59CB\u4E00\u5217\u4E5F\u6CA1\u6709\u505A\u3002\u6F14\u793A\u65F6\u628A\u5B83\u52A8\u753B\u5230 1\u30012\u2026\u2026\uFF1A\u6BCF\u5230\u4E00\u4E2A\u503C\uFF0C\u7A0B\u5E8F\u6309\u89C4\u5219\u505A\u5B8C\u53F3\u8FB9\u53C8\u4E00\u5217\uFF08\u5408\u8D77\u6765\u3001\u6EE1\u5341\u6362\u4E00\u3001\u4E0D\u591F\u62C6\u4E00\uFF09\uFF0C\u53EA\u5F80\u524D\u8D70\uFF0C\u540C\u4E00\u4E2A\u503C\u518D\u5199\u8868\u4E0D\u53D8\uFF1B\u6F14\u793A\u505A\u5B8C\u6BCF\u4E00\u5217\uFF0C\u4E00\u76F4\u5230\u5F97\u6570\uFF08\u6700\u540E\u4E00\u4E2A\u503C\u662F\u5217\u6570\uFF09\u3002\u4E24\u4E2A\u6570\u548C\u7EC3\u4E60\u7684\u6570\u4E0D\u52A8\u753B\u3002\u8981\u5728\u540E\u9762\u7684\u8282\u518D\u8BB2\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF0Coutline \u5728\u90A3\u4E00\u8282\u518D\u89C4\u5212\u4E00\u5F20\u6570\u4F4D\u8868\u52A0\u51CF\u5361\u7247\uFF08\u4E00\u8BFE\u6700\u591A\u4E24\u5F20\uFF09\uFF1B\u90A3\u4E00\u8282\u5728\u8FD9\u5F20\u5361\u7247\u7684 parameters \u91CC\u5199\u4F8B\u5B50\u7684\u4E24\u4E2A\u6570 example_first_number\u3001example_second_number\uFF08\u53E6\u4E00\u5BF9\uFF0C\u5217\u548C\u9898\u76EE\u7684\u4E00\u6837\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u4E5F\u4E0D\u662F\u7EC3\u4E60\u7684\uFF09\uFF0C\u8FD0\u7B97\u548C\u7B2C\u4E00\u5F20\u4E00\u6837\uFF0C\u7A0B\u5E8F\u7ED9\u5B83\u6F14\u793A\u7528\u7684\u6570\uFF1B\u7B2C\u4E8C\u5F20\u5361\u7247\u53EA\u6F14\u793A\uFF0C\u53E6\u4E00\u4E2A\u4F8B\u5B50\u753B\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u4E0A\uFF0C\u4E0D\u7528\u7EC3\u4E60\u7684\u6570\uFF0C\u7EC3\u4E60\u4ECD\u5728\u7B2C\u4E00\u5F20\u4E0A\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 card_activities\uFF0Cgoal \u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u8868\u4E0A\u7B97\u4E00\u7B97 4658 + 1573\u201D\uFF09\uFF0C\u5B69\u5B50\u5728\u8868\u4E0A\u505A\u5B8C\u7EC3\u4E60\u7684\u4E00\u5BF9\uFF0C\u7A0B\u5E8F\u518D\u81EA\u5DF1\u95EE\u5F97\u6570\uFF0C\u4E0D\u53E6\u51FA\u95EE\u8FD9\u4E00\u5BF9\u5F97\u6570\u7684\u586B\u6570\u9898\uFF1Bgoal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u5F97\u6570\u3002\u8868\u4E0A\u7684\u6570\u3001\u5706\u7247\u548C\u64CD\u4F5C\u8BF4\u660E\u90FD\u7531\u5361\u7247\u81EA\u5DF1\u5199\uFF1B\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u4E2A\u4F4D\u3001\u5341\u5206\u4F4D\u3001hundreds\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
+    model_guidance: "\u6570\u4F4D\u8868\u52A0\u51CF\uFF08\u7AD6\u5F0F\uFF0C\u8FDB\u4F4D\u3001\u9000\u4F4D\u5C31\u662F\u4EA4\u6362\uFF09\uFF1A\u591A\u4F4D\u6570\u52A0\u51CF\uFF08\u5230\u5341\u4E07\u4F4D\uFF09\u548C\u5C0F\u6570\u52A0\u51CF\uFF08\u5230\u767E\u5206\u4F4D\uFF09\uFF0C\u81F3\u5C11\u6709\u4E00\u4F4D\u8981\u8FDB\u4F4D\u6216\u9000\u4F4D\uFF0C\u6700\u591A\u516D\u5217\uFF08\u4ECE\u4E24\u4E2A\u6570\u6700\u4F4E\u7684\u4E00\u4F4D\u5230\u4E24\u4E2A\u6570\u548C\u5F97\u6570\u6700\u9AD8\u7684\u4E00\u4F4D\uFF09\u3002\u4E0D\u7528\u4E8E\u6446\u6570\u3001\u62C6\u6570\u3001\u6BD4\u8F83\u3001\u51D1\u6574\u3001\u4E58\u6CD5\uFF0C\u4E5F\u4E0D\u7528\u4E8E\u4F4E\u5E74\u7EA7\u7684\u51D1\u5341\uFF08\u7528\u65B9\u5757\uFF09\u3002\u8FD9\u5F20\u5361\u7247\u4E0D\u7528 outline \u7684 numbers\uFF1A\u5927\u7EB2\u4E0D\u4E3A\u5B83\u5199\u6570\uFF0C\u5B83\u4E5F\u6CA1\u6709\u53EF\u4EE5\u52A8\u753B\u7684\u6570\u3002\u5361\u7247\u7684 parameters \u91CC\u5199 place_value_trade_question\uFF0C\u4E09\u9879\u90FD\u5199\uFF1Aoperation\uFF08add \u6216 subtract\uFF09\u3001first_number\u3001second_number\uFF0C\u4E24\u4E2A\u6570\u7167\u9898\u76EE\u7684\u987A\u5E8F\u5199\u5B9E\u9645\u5927\u5C0F\uFF083486 + 2739\uFF1Aadd\u30013486\u30012739\uFF1B5 \u2212 1.36\uFF1Asubtract\u30015\u30011.36\uFF09\uFF0C\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\u3002\u5361\u7247\u753B\u5F97\u51FA\u7684\u9898\uFF1A\u4E24\u4E2A\u6570\u4ECE 0 \u5230 999999.99\uFF0C\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\uFF0C\u81F3\u5C11\u4E00\u5217\u8981\u8FDB\u4F4D\u6216\u9000\u4F4D\uFF0C\u51CF\u6CD5\u7B2C\u4E00\u4E2A\u6570\u4E0D\u5C0F\u4E8E\u7B2C\u4E8C\u4E2A\u6570\uFF0C\u6700\u591A\u516D\u5217\u3002\u6F14\u793A\u53EA\u52A8\u5361\u7247\u81EA\u5DF1\u7684\u201C\u505A\u5B8C\u4E86\u51E0\u5217\u201D\uFF1A\u5728 moment \u7684 place_value_trade_moves \u5199\u8FD9\u5F20\u5361\u7247\uFF08course_visual\uFF09\u548C\u76EE\u6807 columns_finished\u2014\u2014next_column \u4ECE\u53F3\u8FB9\u518D\u505A\u5B8C\u4E00\u5217\uFF08\u7A0B\u5E8F\u6309\u89C4\u5219\u5408\u8D77\u6765\u3001\u6EE1\u5341\u6362\u4E00\u3001\u4E0D\u591F\u62C6\u4E00\uFF09\uFF0Call_columns \u4E00\u76F4\u505A\u5230\u5F97\u6570\uFF0Cstart_over \u4ECE\u5934\u518D\u6F14\u793A\u4E00\u904D\uFF1B\u7A0B\u5E8F\u4E00\u5217\u4E00\u5217\u6F14\uFF0C\u8BB2\u5230\u54EA\u4E00\u5217\u5C31\u5728\u90A3\u4E2A moment \u5199\uFF1B\u6F14\u793A\u505A\u5B8C\u6BCF\u4E00\u5217\uFF0C\u4E00\u76F4\u5230\u5F97\u6570\u3002\u8981\u5728\u540E\u9762\u7684\u8282\u518D\u8BB2\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF0Coutline \u5728\u90A3\u4E00\u8282\u518D\u89C4\u5212\u4E00\u5F20\u6570\u4F4D\u8868\u52A0\u51CF\u5361\u7247\uFF08\u4E00\u8BFE\u6700\u591A\u4E24\u5F20\uFF09\uFF1B\u90A3\u4E00\u8282\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u7684 place_value_trade_question \u5199\u53E6\u4E00\u4E2A\u4F8B\u5B50\uFF08\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u4E5F\u4E0D\u662F\u7EC3\u4E60\u7684\uFF09\uFF0C\u7B2C\u4E8C\u5F20\u5361\u7247\u53EA\u6F14\u793A\uFF1B\u53E6\u4E00\u4E2A\u4F8B\u5B50\u753B\u5728\u7B2C\u4E8C\u5F20\u5361\u7247\u4E0A\uFF0C\u4E0D\u7528\u7EC3\u4E60\u7684\u6570\uFF0C\u7EC3\u4E60\u4ECD\u5728\u7B2C\u4E00\u5F20\u4E0A\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 place_value_trade_practice\uFF08\u8FD9\u5F20\u5361\u7247\u7684\u7EC3\u4E60\u53EA\u5199\u5728\u8FD9\u91CC\uFF09\uFF0C\u5199\u7B2C\u4E00\u5F20\u5361\u7247\uFF08course_visual\uFF09\u3001\u7EC3\u4E60\u7684 first_number \u548C second_number\uFF08\u53E6\u4E00\u5BF9\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF1B\u8FD0\u7B97\u548C\u5361\u7247\u4E00\u6837\uFF0C\u4E5F\u8981\u8FDB\u4F4D\u6216\u9000\u4F4D\uFF1B\u5217\u548C\u9898\u76EE\u7684\u4E00\u6837\uFF1A\u540C\u6837\u591A\u7684\u6574\u6570\u4F4D\u548C\u5C0F\u6570\u4F4D\uFF0C\u9898\u76EE\u7684\u5F97\u6570\u591A\u51FA\u4E00\u4F4D\u65F6\u7EC3\u4E60\u7684\u4E5F\u591A\u51FA\u4E00\u4F4D\uFF09\uFF1Bgoal \u53EA\u8BF7\u5B69\u5B50\u8BFE\u540E\u5728\u5361\u7247\u4E0A\u505A\u7EC3\u4E60\u7684\u6570\uFF08\u5982\u201C\u8BFE\u540E\u5728\u8868\u4E0A\u7B97\u4E00\u7B97 4658 + 1573\u201D\uFF09\uFF0C\u5B69\u5B50\u5728\u8868\u4E0A\u505A\u5B8C\u7EC3\u4E60\u7684\u4E00\u5BF9\uFF0C\u7A0B\u5E8F\u518D\u81EA\u5DF1\u95EE\u5F97\u6570\uFF0C\u4E0D\u53E6\u51FA\u95EE\u8FD9\u4E00\u5BF9\u5F97\u6570\u7684\u586B\u6570\u9898\uFF1Bgoal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u5F97\u6570\u3002\u8868\u4E0A\u7684\u6570\u3001\u5706\u7247\u548C\u64CD\u4F5C\u8BF4\u660E\u90FD\u7531\u5361\u7247\u81EA\u5DF1\u5199\uFF1B\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u4E2A\u4F4D\u3001\u5341\u5206\u4F4D\u3001hundreds\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247"
   },
   // OLL decision 0027 (a trial): making ten to add on two ten frames (8 + 6 = 8 + 2 + 4 = 10 + 4). The model writes
   // the question's pair and a practice pair; the program supplies the count in the bigger number's frame (it starts
@@ -19453,9 +19394,13 @@ var MATH_SCHEMA_PROPERTIES = {
   },
   // What the place-value chart gives (OLL 0025): a build form, or the numeral to pull apart. The program writes the text.
   place_value_chart: { given: { enum: ["name", "expanded", "expanded_factors", "place_counts", "numeral"] } },
-  // Adding or subtracting the two numbers on the place-value trade card (OLL 0026).
-  // A second card's example (second-card.ts): the section writes it, as numbers.
-  place_value_trade: { operation: { enum: ["add", "subtract"] }, example_first_number: { type: "number" }, example_second_number: { type: "number" } },
+  // The place-value trade card's question, stated once (OLL 0026; owner, 2026-11-28): the operation and the two numbers
+  // in the question's order, every field required; the numbers go as every number does (mantissa and scale).
+  place_value_trade: { place_value_trade_question: { type: "object", properties: {
+    operation: { enum: [...PLACE_VALUE_TRADE_OPERATIONS2] },
+    first_number: { type: "number" },
+    second_number: { type: "number" }
+  }, required: ["operation", "first_number", "second_number"] } },
   make_ten: { example_first_addend: { type: "integer" }, example_second_addend: { type: "integer" } },
   // The times-ten card's question, stated once (owner, 2026-11-28): every field required, units by place name.
   place_value_times_ten: { times_ten_question: { type: "object", properties: {
@@ -19939,11 +19884,9 @@ var SCHEMA_PROPERTY_ORDER = [
   "split_each_part",
   // The place-value chart trial recipe (decision 0025); last, so requests without it keep their order.
   "given",
-  // The place-value trade trial recipe (decision 0026); last, so requests without it keep their order.
-  "operation",
-  // A second card's example (second-card.ts), on the trial cards; last, so requests without them keep their order.
-  "example_first_number",
-  "example_second_number",
+  // The place-value trade card's question (decision 0026; owner, 2026-11-28); last, so requests without it keep their order.
+  "place_value_trade_question",
+  // A second card's example (second-card.ts), on the make-ten trial; last, so requests without it keep their order.
   "example_first_addend",
   "example_second_addend",
   // The times-ten card's question (owner, 2026-11-28); last, so requests without it keep their order.
@@ -21606,35 +21549,10 @@ var MATH_HOOKS = {
     outline_rewrite: true
   },
   place_value_trade: {
-    // The card's numbers have no control: the learner works it by its own taps (OLL 0026; owner, 2026-11-24:
-    // the model never names a control). Each number's range is its own value, and columns finished runs from 0
-    // to the card's columns; the compiler checks every number and each step itself, so nothing is fitted.
-    fit_numbers(content, plan) {
-      if (isSecondCard("place_value_trade", content, plan.sections)) return /* @__PURE__ */ new Map();
-      const numbers = content.numbers ?? [];
-      const definitions = numbers.map((number) => plan.numbers?.[number - 1]);
-      if (!definitions.length || definitions.some((definition) => !definition)) return /* @__PURE__ */ new Map();
-      const operation = content.parameters?.operation;
-      const values = definitions.map((definition) => definition.initial);
-      const columns = placeValueTradeStartFault2(values, operation) ? void 0 : placeValueTradeColumnsOf(operation, placeValueTradeThousandths(values[0]), placeValueTradeThousandths(values[1])).length;
-      definitions.forEach((definition, position) => {
-        definition.min = position === TRADE_NUMBER.finished ? 0 : Math.min(0, definition.initial);
-        definition.max = position === TRADE_NUMBER.finished ? columns ?? Math.max(0, definition.initial) : Math.max(0, definition.initial);
-        delete definition.student_control;
-        delete definition.unit;
-      });
-      return /* @__PURE__ */ new Map();
-    },
-    // Columns finished moves forward from 0; the two numbers and the practice pair never move.
-    second_card: (content, sections, numbers) => secondCardState("place_value_trade", content, sections, numbers),
-    number_moves: { state: placeValueTradeState2, moves: placeValueTradeMoves2 },
-    // The pair, columns finished and one status a column: the more columns of adding or subtracting the pair.
-    planned_variables(values) {
-      const [a, b] = values.slice(0, 2).map(placeValueTradeThousandths);
-      if (a === void 0 || b === void 0) return void 0;
-      const columns = ["add", "subtract"].filter((operation) => operation === "add" || a >= b).map((operation) => placeValueTradeColumnsOf(operation, a, b).length);
-      return 3 + Math.max(...columns);
-    }
+    // The card takes no lesson numbers (owner, 2026-11-28): its question is its parameters, its demonstration a target
+    // on the card. The pair, columns finished and one status a column: 9 at most (six columns). The pair is the section's
+    // own, unknown when section 1 is checked, so the card plans its most (lead, 2026-11-28).
+    planned_variables: () => 9
   },
   make_ten: {
     // The card's numbers have no control: the learner works it by its own taps (OLL 0027; owner, 2026-11-24: the
@@ -25537,108 +25455,86 @@ var PLACE_VALUE_TRADE_TEXT = {
   "en-US": { a: "the first number", b: "the second number", finished: "columns finished", status: (place5) => `${place5} column` },
   "zh-CN": { a: "\u7B2C\u4E00\u4E2A\u6570", b: "\u7B2C\u4E8C\u4E2A\u6570", finished: "\u505A\u5B8C\u4E86\u51E0\u5217", status: (place5) => `${place5}\u8FD9\u4E00\u5217` }
 };
-function tradeRange(values, columns) {
-  const min = Math.min(...values), max = Math.max(...values);
-  if (min < max) return { min, max };
-  const unit5 = 10 ** (columns.at(-1) + 3);
-  return max + unit5 < 10 ** (columns[0] + 4) ? { min, max: max + unit5 } : { min: min - unit5, max };
-}
 function compilePlaceValueTrade(base, content, role, placement, plan, path) {
-  const second = secondCard("place_value_trade", base, content, role, placement, plan, path);
-  if (second) return second;
-  const input = parameters(content);
-  allowParameterKeys(input, ["operation"], path);
-  const operation = input.operation;
-  if (!PLACE_VALUE_TRADE_OPERATIONS2.includes(operation)) {
-    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.operation`, `operation is one of ${PLACE_VALUE_TRADE_OPERATIONS2.join(", ")}: adding or subtracting the two numbers`, "place_value_trade");
+  allowParameterKeys(parameters(content), ["place_value_trade_question"], path);
+  const found = placeValueTradeProblemOf(parameters(content).place_value_trade_question);
+  if ("fault" in found) {
+    fail2(LESSON_PLAN_CARD_LIMIT, `${path}.place_value_trade_question`, `the place-value trade card cannot show this question: ${found.fault}`, "place_value_trade");
   }
-  const numbers = content.numbers ?? [];
-  const values = numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`).initial);
-  const sharesNumbers = (action) => action.action === "create" && action.kind === "visual" && action.content.capability !== "place_value_trade" && (action.content.numbers ?? []).some((number) => numbers.includes(number));
-  const sharingAt = plan.sections.findIndex((section) => section.moments.some((moment) => moment.actions.some(sharesNumbers)));
-  if (sharingAt >= 0) {
-    const sharing = plan.sections[sharingAt].moments.flatMap((moment) => moment.actions).find(sharesNumbers);
-    const cardAt = Number(/\$lessonPlan\.sections\[(\d+)\]/u.exec(path)?.[1] ?? -1);
-    const sharingCapability = sharing.content.capability;
-    failSharedTapCardNumbers(`${path}.numbers`, sharedNumberFact("place_value_trade", "place-value trade card", numbers, sharing.content.numbers ?? [], sharingCapability), "place_value_trade", sharingCapability, sharingAt, cardAt);
-  }
-  const fault = placeValueTradeStartFault2(values, operation);
-  if (fault) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, fault, "place_value_trade");
-  const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.content.capability === "place_value_trade" && !isSecondCard("place_value_trade", action.content, plan.sections));
-  if (first && (JSON.stringify(first.content.numbers ?? []) !== JSON.stringify(numbers) || first.content.parameters?.operation !== operation)) {
-    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, `a lesson has one place-value trade card: this lesson's is on lesson numbers ${(first.content.numbers ?? []).join(", ")}`, "place_value_trade");
-  }
+  const card = found;
+  const { operation, a, b, columns } = card;
+  const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.content.capability === "place_value_trade");
+  const isFirst = !first || first.action !== "create" || first.content === content;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const text5 = PLACE_VALUE_TRADE_TEXT[language];
-  const [a, b, pa, pb] = values.slice(0, 4).map((value2) => placeValueTradeThousandths(value2));
-  const columns = placeValueTradeColumnsOf(operation, a, b);
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const aVariable = `${stem}_a`, bVariable = `${stem}_b`, finishedVariable = `${stem}_finished`;
   const statusOf = (column) => `${stem}_${PLACE_VALUE_PLACE_ALIASES[column].replace(/-/gu, "_")}_status`;
+  const bound = (variable, initial) => isFirst || variable === finishedVariable ? { expression: variable, initial } : initial;
   const built = buildPlaceValueTrade({
     as: base,
     role,
     place: placement,
     ...language === "zh-CN" ? { language } : {},
     operation,
-    a: { expression: aVariable, initial: a },
-    b: { expression: bVariable, initial: b },
-    finished: { expression: finishedVariable, initial: 0 },
-    places: columns.map((column) => ({ place: column, status: { expression: statusOf(column), initial: 0 } }))
+    a: bound(aVariable, a),
+    b: bound(bVariable, b),
+    finished: bound(finishedVariable, 0),
+    places: columns.map((column) => ({ place: column, status: bound(statusOf(column), 0) }))
   });
+  const most = placeValueTradeColumnsMax(columns);
   const variables = [
-    { as: aVariable, initial: a, ...tradeRange([a, pa], columns), label: text5.a },
-    { as: bVariable, initial: b, ...tradeRange([b, pb], columns), label: text5.b },
+    ...isFirst ? [
+      { as: aVariable, initial: a, min: 0, max: most, label: text5.a },
+      { as: bVariable, initial: b, min: 0, max: most, label: text5.b }
+    ] : [],
     { as: finishedVariable, initial: 0, min: 0, max: columns.length, label: text5.finished },
-    ...columns.map((column) => ({ as: statusOf(column), initial: 0, min: 0, max: placeValueTradeMaxStatus(operation), label: text5.status(placeValueColumnName(column, language)) }))
+    ...isFirst ? columns.map((column) => ({ as: statusOf(column), initial: 0, min: 0, max: placeValueTradeMaxStatus(operation), label: text5.status(placeValueColumnName(column, language)) })) : []
   ];
-  const result = operation === "add" ? pa + pb : pa - pb;
   return {
     actions: built.actions,
     whole: built.whole,
     parts: new Map(Object.entries(built.parts)),
     variables,
-    mover: {
-      unbound: true,
-      numbers: [...numbers],
-      // A step moves columns finished forward: the card plays each newly finished column's bring-down, trades and
-      // breaks, one after another, by its own rules. The numbers themselves never move.
-      play(steps) {
-        const actions = [];
-        for (const step of steps) {
-          if (step.position !== TRADE_NUMBER.finished || step.to[step.position] === step.from[step.position]) continue;
-          actions.push({ do: "animate", variable: finishedVariable, value: step.to[step.position] });
+    card: {
+      steps: columns.length,
+      stepOf: (at2, target) => placeValueTradeStepOf(columns, at2, target),
+      // Each value of columns finished on the way: the card plays that column's bring-down, trades and breaks.
+      play: (from, to) => Array.from({ length: Math.max(0, to - from) }, (_unused, k) => ({ do: "animate", variable: finishedVariable, value: from + k + 1 })),
+      replay: [finishedVariable, ...isFirst ? columns.map(statusOf) : []],
+      // The model's practice is "the learner works this pair on the card": the card starts again, fresh, on that pair;
+      // the task ends on the tap that finishes every column (no "done", 0026 §3), and the program asks for the answer
+      // the finished chart shows. Words that write the practice's answer give it away: that task is dropped and
+      // recorded, never the lesson. Writing the pair is fine, even when a number of it is the answer (1,000 − 500),
+      // unless the words state it as the answer.
+      ...isFirst ? {
+        practice(fields, words) {
+          const pair = placeValueTradePracticeOf(card, fields.first_number, fields.second_number);
+          if ("fault" in pair) return { drop: `the practice cannot start the card: ${pair.fault}`, reason: "practice_not_drawable" };
+          const result = operation === "add" ? pair.a + pair.b : pair.a - pair.b;
+          if (words.some((each) => placeValueTradeWordsGiveAnswer(each, result, [pair.a, pair.b]))) {
+            return { drop: `the task's words write ${placeValuePlain(result)}, the answer the learner is to find on the card`, reason: "practice_answer_in_words" };
+          }
+          const values = { [aVariable]: pair.a, [bVariable]: pair.b, [finishedVariable]: 0 };
+          for (const column of columns) values[statusOf(column)] = 0;
+          const cardWords = PLACE_VALUE_TRADE_WORDS[language];
+          return {
+            task: {
+              start: { kind: "practice", variables: Object.keys(values), values },
+              allowed_operations: [{ kind: "card_tap", node: base }],
+              completion: { kind: "card_fact", node: base, fact: "complete" }
+            },
+            // The answer, typed below the finished chart (0026 §4): the card never writes its digits.
+            then: [{
+              prompt: operation === "add" ? cardWords.askSum : cardWords.askDiff,
+              hints: [compileText(plan, "\u4ECE\u5DE6\u5230\u53F3\u8BFB\u6A2A\u7EBF\u4E0B\u9762\u6BCF\u4E00\u5217\u7684\u5706\u7247\u4E2A\u6570\u3002")],
+              anchor: base,
+              allowed_operations: [{ kind: "answer_entry" }],
+              completion: { kind: "numeric_answer", answer: placeValuePlain(result) }
+            }]
+          };
         }
-        return actions;
-      },
-      // The model's practice is "the learner works the practice pair on the card": the card starts again, fresh,
-      // on that pair; the task ends on the tap that finishes every column (no "done", 0026 §3), and the program
-      // asks for the answer the finished chart shows. The value the model wrote is not read. Words that write
-      // the practice's answer give it away: that task is dropped and recorded, never the lesson. Writing the pair
-      // is fine, even when a number of it is the answer (1,000 − 500), unless the words state it as the answer.
-      task(_position, _value, _end, words = []) {
-        if (words.some((each) => placeValueTradeWordsGiveAnswer(each, result, [pa, pb]))) {
-          return { drop: `the task's words write ${placeValuePlain(result)}, the answer the learner is to find on the card`, reason: "practice_answer_in_words" };
-        }
-        const values2 = { [aVariable]: pa, [bVariable]: pb, [finishedVariable]: 0 };
-        for (const column of columns) values2[statusOf(column)] = 0;
-        const cardWords = PLACE_VALUE_TRADE_WORDS[language];
-        return {
-          task: {
-            start: { kind: "practice", variables: Object.keys(values2), values: values2 },
-            allowed_operations: [{ kind: "card_tap", node: base }],
-            completion: { kind: "card_fact", node: base, fact: "complete" }
-          },
-          // The answer, typed below the finished chart (0026 §4): the card never writes its digits.
-          then: [{
-            prompt: operation === "add" ? cardWords.askSum : cardWords.askDiff,
-            hints: [compileText(plan, "\u4ECE\u5DE6\u5230\u53F3\u8BFB\u6A2A\u7EBF\u4E0B\u9762\u6BCF\u4E00\u5217\u7684\u5706\u7247\u4E2A\u6570\u3002")],
-            anchor: base,
-            allowed_operations: [{ kind: "answer_entry" }],
-            completion: { kind: "numeric_answer", answer: placeValuePlain(result) }
-          }]
-        };
-      }
+      } : {}
     }
   };
 }
@@ -25966,7 +25862,7 @@ function secondCard(capability2, base, content, role, placement, plan, path) {
   }
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
-  const field = `${stem}_${capability2 === "make_ten" ? "filled" : "finished"}`;
+  const field = `${stem}_filled`;
   const common = { as: base, role, place: placement, ...language === "zh-CN" ? { language } : {} };
   let built;
   let variable;
@@ -25975,13 +25871,6 @@ function secondCard(capability2, base, content, role, placement, plan, path) {
     const [a, b] = start;
     built = buildMakeTen({ ...common, a, b, filled: { expression: field, initial: makeTenFreshCount(a, b) }, moved: 0 });
     variable = { as: field, initial: makeTenFreshCount(a, b), min: 0, max: MAKE_TEN_PLACES, label: MAKE_TEN_TEXT[language].filled };
-  } else if (capability2 === "place_value_trade") {
-    const operation = first.content.parameters?.operation;
-    content.parameters.operation = operation;
-    const [a, b] = start.slice(0, 2).map((value2) => placeValueTradeThousandths(value2));
-    const columns = placeValueTradeColumnsOf(operation, a, b);
-    built = buildPlaceValueTrade({ ...common, operation, a, b, finished: { expression: field, initial: 0 }, places: columns.map((column) => ({ place: column, status: 0 })) });
-    variable = { as: field, initial: 0, min: 0, max: columns.length, label: PLACE_VALUE_TRADE_TEXT[language].finished };
   } else {
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", path, `the ${capability2} card takes no second card of this kind`, capability2);
   }
@@ -28383,39 +28272,47 @@ var MATH_SECTION_FACTS = {
       ...values[1] !== void 0 ? { after_class_practice: values[1] } : {}
     } };
   },
-  // The place-value trade card in its own terms (OLL 0026), once it is drawn: the pair, its answer and columns,
-  // where the demonstration stands (columns finished, and the chart as it stands: each finished column's digit
-  // below the line, each other column's disks in its rows and a carried disk waiting above it), what the next
-  // value of columns finished does and which column it finishes, in the card's own sentences, where the
-  // demonstration goes (every column, to the answer: owner, 2026-11-27, PT-12 stopped after the hundredths with an
-  // unfinished sum on the board; information only, no check enforces it), and the practice pair. Everything in the
-  // lesson's units (2.75, never thousandths).
-  place_value_trade: ({ established, numbers, state, language }) => {
-    if (!numbers || !established?.numbers?.length) return {};
-    const lessonNumbers = established.numbers;
-    const values = lessonNumbers.map((number) => Number(numbers[number - 1]?.initial ?? 0));
-    const operation = established.parameters?.operation;
-    if (placeValueTradeStartFault2(values, operation)) return {};
-    const op = operation;
+  // The place-value trade card in its own terms (OLL 0026), once it is drawn: the question as stated (owner, 2026-11-28:
+  // the model states it; the program says what it shows), its answer and columns, where the demonstration stands (the
+  // columns the earlier sections played, never what was written; the chart as it stands: each finished column's digit
+  // below the line, each other column's disks in its rows and a carried disk waiting above it), what the next column
+  // does in the card's own sentences and the target that plays it, the target that plays every column to the answer
+  // (owner, 2026-11-27: the demonstration reaches the answer; information only, no check enforces it), and the practice
+  // when one was built. A later card of the kind, being written, is told the lesson's first card and its practice, so
+  // its own example is another (information, never a refusal; lead, 2026-11-28). Everything in the lesson's units.
+  place_value_trade: ({ established, card, language }) => {
     const cardLanguage = /^en(?:-|$)/iu.test(language ?? "") ? "en-US" : "zh-CN";
-    const [a, b, pa, pb] = values.slice(0, 4).map((value2) => placeValueTradeThousandths(value2));
-    const columns = placeValueTradeColumnsOf(op, a, b);
-    const problem = placeValueTradeProblemOn(op, a, b, columns);
-    const now = Number(state.get(lessonNumbers[TRADE_NUMBER.finished]) ?? 0);
-    const k = Number.isFinite(now) ? Math.min(columns.length, Math.max(0, Math.floor(now + 1e-9))) : 0;
-    const card = placeValueTradeFacts(placeValueTradeDemoState(problem, k));
     const name = (place5) => placeValueColumnName(place5, cardLanguage);
+    const said = (content) => {
+      const question = content?.parameters?.place_value_trade_question;
+      return question ? { operation: question.operation, first_number: question.first_number, second_number: question.second_number } : void 0;
+    };
+    if (!established) {
+      const first = card?.first;
+      return first ? { facts: {
+        lesson_first_card: said(first.established),
+        ...first.practice ? { after_class_practice: first.practice } : {}
+      } } : {};
+    }
+    const found = placeValueTradeProblemOf(established.parameters?.place_value_trade_question);
+    if ("fault" in found) return {};
+    const { operation: op, a, b, columns } = found;
+    const problem = placeValueTradeProblemOn(op, a, b, columns);
+    const k = Math.min(columns.length, Math.max(0, Math.round(card?.step ?? 0)));
+    const chart = placeValueTradeFacts(placeValueTradeDemoState(problem, k));
+    const answer = tradeDecimal(op === "add" ? a + b : a - b);
     return { facts: {
-      numbers: lessonNumbers,
-      operation: op,
-      pair: [tradeDecimal(a), tradeDecimal(b)],
-      answer: tradeDecimal(op === "add" ? a + b : a - b),
+      question: said(established),
+      answer,
       columns: columns.map(name),
       columns_finished: k,
-      demonstration_to: { columns_finished: columns.length, answer: tradeDecimal(op === "add" ? a + b : a - b) },
-      chart_now: card.cells.map((cell2) => cell2.down ? { column: name(cell2.place), below_line: cell2.answer } : op === "add" ? { column: name(cell2.place), row_1: cell2.top, row_2: cell2.second, ...cell2.carry ? { carried_in: cell2.carry } : {} } : { column: name(cell2.place), row_1: cell2.top, take_away: cell2.second }),
-      ...card.next ? { next: { value: card.next.finished, finishes: name(card.next.place), does: placeValueTradeStepSentences(problem, card.next.finished, cardLanguage) } } : { every_column_finished: true },
-      after_class_practice: [tradeDecimal(pa), tradeDecimal(pb)]
+      chart_now: chart.cells.map((cell2) => cell2.down ? { column: name(cell2.place), below_line: cell2.answer } : op === "add" ? { column: name(cell2.place), row_1: cell2.top, row_2: cell2.second, ...cell2.carry ? { carried_in: cell2.carry } : {} } : { column: name(cell2.place), row_1: cell2.top, take_away: cell2.second }),
+      // The card moves only by a target on it (place_value_trade_moves), never by a lesson number: it has none.
+      ...chart.next ? {
+        next: { target: "next_column", finishes: name(chart.next.place), does: placeValueTradeStepSentences(problem, chart.next.finished, cardLanguage) },
+        to_the_answer: { target: "all_columns", columns_left: columns.length - k, answer }
+      } : { every_column_finished: true },
+      ...card?.practice ? { after_class_practice: card.practice } : {}
     } };
   },
   // The make-ten card in its own terms (OLL 0027), once it is drawn: the pair and its sum, which frame fills (the
