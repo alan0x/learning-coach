@@ -39,8 +39,8 @@
 // Coach no longer refuses (the section is told the first card and its practice), so this check is its count; and it
 // stays its example at every state (a revision, a replay, a task's start);
 // it speaks the lesson's language at every state; it opens fresh; its demonstration plays forward and finishes every
-// column by a move forward (an animation or a revision, not a replay); no task is anchored on it. The verdict lists
-// the second cards and their examples (`second_cards`).
+// column by a move forward (an animation or a revision, not a replay); no task works it (a typed question may sit
+// beside it). The verdict lists the second cards and their examples (`second_cards`).
 //
 // Narration is not judged.
 

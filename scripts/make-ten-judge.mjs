@@ -27,8 +27,8 @@
 //   demonstration on its own example. Checks: one second card at most; its example is neither the question's pair
 //   nor a practice pair (either order), and stays its example at every state (a revision, a replay, a task's start);
 //   it speaks the lesson's language at every state; it opens fresh; its demonstration plays forward and fills its
-//   frame to 10 by a move forward (an animation or a revision, not a replay); no task is anchored on it. The verdict
-//   lists the second cards and their examples (`second_cards`).
+//   frame to 10 by a move forward (an animation or a revision, not a replay); no task works it (a typed question may
+//   sit beside it). The verdict lists the second cards and their examples (`second_cards`).
 //
 // The lesson plays through OLL itself (normalized and reduced, as the player plays it), and a pair and its row are
 // judged by the card's own rules (OLL's makeTenFault and makeTenRow). The card is read from the lesson as written,

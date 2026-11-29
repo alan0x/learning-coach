@@ -2430,6 +2430,11 @@ function compilePlaceValueCompare(
             completion: { kind: "card_fact", node: base, fact: "complete" },
             success_message: placeValueCompareDoneText(practice, language),
           },
+          // Praise that writes the other sign between the practice's numbers states something false.
+          praiseFault: (praise: string) => {
+            const other = ([">", "=", "<"] as const).filter((sign) => sign !== practice.relation).find((sign) => compareWordsGiveAnswer(praise, { ...practice, relation: sign }));
+            return other ? `it writes ${other} between the practice's numbers; the card's sign is ${practice.relation}` : undefined;
+          },
         };
       },
     },

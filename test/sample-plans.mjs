@@ -471,7 +471,7 @@ export function comparePlan({ numbers, practice, moves = ["to_sign"], question, 
  * the unit asked by default), and the practice, when there is one, as an amount and its unit on the card. `typed` adds
  * a model's typed question in section 2, placed by the card.
  */
-export function timesTenPlan({ question, practice, moves = ["unit_asked"], prompt, hints = ["Count the target column."], typed }) {
+export function timesTenPlan({ question, practice, moves = ["unit_asked"], prompt, hints = ["Count the target column."], praise, typed }) {
   const plan = samplePlan("place_value_times_ten");
   const first = plan.sections[0].moments[0];
   first.actions = first.actions.filter((action) => action.action !== "card_move");
@@ -483,6 +483,7 @@ export function timesTenPlan({ question, practice, moves = ["unit_asked"], promp
   plan.sections[0].student_activities = practice ? [{
     kind: "card_practice", card: { section: 1, item: 1 }, amount: practice.amount, unit: practice.unit,
     prompt: prompt ?? "Your turn: count the new amount in the new unit.", hints,
+    ...(praise ? { success_message: praise } : {}),
   }] : [];
   if (!practice) delete plan.sections[0].student_activities;
   if (typed) {

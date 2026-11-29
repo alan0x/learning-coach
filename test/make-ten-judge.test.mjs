@@ -174,7 +174,7 @@ test("the lesson plays through OLL; a practice start of another kind fails; a ro
   twice.lesson.tasks.push({ ...structuredClone(twice.lesson.tasks[0]), as: "practice-2", allowed_operations: [{ kind: "card_tap", node: "frames-2" }], completion: { kind: "card_fact", node: "frames-2", fact: "complete" } });
   const twiceFailed = failed(judgeMakeTen(byId["MT-01"], twice));
   assert.ok(twiceFailed.includes("frames-2 (a second card): its example differs from the question and the practice"), JSON.stringify(twiceFailed));
-  assert.ok(twiceFailed.includes("frames-2 (a second card): no task is anchored on it"), JSON.stringify(twiceFailed));
+  assert.ok(twiceFailed.includes("frames-2 (a second card): no task works it"), JSON.stringify(twiceFailed));
 });
 
 // Lead, 2026-11-28: since the model states the question (make_ten_question), the order it states the pair in is a

@@ -59,8 +59,12 @@ export interface CompiledVisual {
     stepOf(at: number, target: string): number;
     play(from: number, to: number): AuthoringAction[];
     replay: string[];
+    /**
+     * `words` are the goal and hints (never the praise, which shows on the practice's last step). `praiseFault` reads the
+     * model's praise in the card's own terms: why it states something false (the praise alone goes), or undefined.
+     */
     practice?(fields: Record<string, unknown>, words: readonly string[]):
-      { task: Record<string, unknown>; then?: Array<Record<string, unknown>> } | { drop: string; reason?: string };
+      { task: Record<string, unknown>; then?: Array<Record<string, unknown>>; praiseFault?(praise: string): string | undefined } | { drop: string; reason?: string };
   };
 }
 

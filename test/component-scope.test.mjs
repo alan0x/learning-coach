@@ -37,7 +37,7 @@ test("no scores, with the reason: one of four, never beside component_scores; th
   assert.deepEqual(api.noComponents("jev_timeout"), { unavailable: "jev_timeout", picked: [], ignored_not_offered: [], none_first: false });
 });
 
-test("selection (the Jev probe's rule): none first offers none; else the top COMPONENT_PICK_MAX offered by score, no floor", () => {
+test("selection (the Jev probe's rule): none first offers none; else the top COMPONENT_PICK_MAX offered by score above 0", () => {
   assert.equal(api.COMPONENT_PICK_MAX, 3);
   assert.equal(api.COMPONENT_SCORE_FLOOR, undefined, "no probability floor");
   const offered = api.OFFERED_RECIPES;
@@ -49,8 +49,12 @@ test("selection (the Jev probe's rule): none first offers none; else the top COM
   // A tie in catalog order (function_plot comes before number_line, which comes before solid_3d).
   assert.deepEqual(pick({ solid_3d: 0.3, number_line: 0.3, function_plot: 0.3, base_ten_trade: 0.1 }).picked.map((each) => each.component),
     ["function_plot", "number_line", "solid_3d"]);
-  // Zero scores still rank; IDs not scored are never picked.
-  assert.deepEqual(pick({ number_line: 1, function_plot: 0 }).picked.map((each) => each.component), ["number_line", "function_plot"]);
+  // A zero score is never picked, never a filler to reach the max (the paid run on d1e16fd: PT-01 was offered
+  // function_plot and unit_circle_projection at 0); IDs not scored are never picked.
+  assert.deepEqual(pick({ number_line: 1, function_plot: 0, solid_3d: 0 }).picked.map((each) => each.component), ["number_line"]);
+  // Every component at 0 and `none` not first: no component is offered.
+  const zero = pick({ number_line: 0, function_plot: 0, none: 0 });
+  assert.deepEqual([zero.picked, zero.none_first], [[], false]);
   // At most the max, from the whole map.
   const many = Object.fromEntries(offered.map((name, index) => [name, (index + 1) / 100]));
   assert.deepEqual(pick(many).picked.map((each) => each.component), offered.slice(-3).reverse());
