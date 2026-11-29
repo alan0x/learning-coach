@@ -3593,6 +3593,13 @@ function outlineNumbersMissing(outline: LessonPlanOutline, section: number): Les
   const firstNumbered = (outline.course_visuals ?? []).find((visual) => (LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[visual.capability as keyof typeof LESSON_PLAN_CAPABILITY_NUMBER_LIMITS] ?? 0) > 0);
   for (const [index, visual] of (outline.course_visuals ?? []).entries()) {
     if (visual.create_section !== section) continue;
+    // A number line drawn on no lesson number cannot be drawn at all: one the outline was accepted with because a plugin
+    // gives it its numbers (gives_numbers: the walk after the make-ten card) goes at once when they never came (the card
+    // went before it), never a section's repairs.
+    if (isNumberLineCapability(visual.capability) && declared === 0) {
+      return new LessonPlanError(OUTLINE_NUMBERS_MISSING, `$lessonPlanOutline.course_visuals[${index}]`,
+        `the ${visual.capability} visual is drawn on lesson numbers and the outline declares none; a section cannot add one`, visual.capability);
+    }
     const needed = recipeMinLessonNumbers(visual.capability);
     if (declared < needed) {
       return new LessonPlanError(OUTLINE_NUMBERS_MISSING, `$lessonPlanOutline.course_visuals[${index}]`,
@@ -3744,7 +3751,11 @@ function checkOutlineVisuals(outline: LessonPlanOutline, excluded: ReadonlySet<s
         `no lesson number is a count the ${visual.capability} visual can draw (${range.min} to ${range.max}); choose another visual, or none`, visual.capability);
     }
   }
-  if ([...used].some((capability) => isNumberLineCapability(capability)) && !(outline.numbers?.length)) {
+  // A number line whose numbers a plugin gives before its section (the walk after the make-ten card, whose question is
+  // its own parameters since 2026-11-28) needs none from the outline.
+  const needsNumbers = (outline.course_visuals ?? []).some((visual, index) => isNumberLineCapability(visual.capability)
+    && !PLUGIN_HOOKS.some((hooks) => hooks.gives_numbers?.(outline, index)));
+  if (needsNumbers && !(outline.numbers?.length)) {
     throw new LessonPlanError(OUTLINE_OWNED_FAULT, "$lessonPlanOutline.numbers", "a number line needs lesson numbers: declare the start (and the change) in numbers");
   }
 }
@@ -4669,7 +4680,7 @@ export async function generateLessonPlanWithModel(
     // A card the outline gave too few lesson numbers is lost whatever the section writes (a section cannot add
     // an outline number), so it goes now, before any section is written or retried: section 1's by a new
     // outline without it (acceptFirstSection), a later section's from the outline in place.
-    if (outline) for (const hooks of PLUGIN_HOOKS) hooks.prepare_section?.(outline, section, { language: input.language });
+    if (outline) for (const hooks of PLUGIN_HOOKS) hooks.prepare_section?.(outline, section, { language: input.language, drafts: drafts.slice(0, section - 1) });
     // A second card whose demonstration the program could give no number (the outline holds 16 already) goes before
     // its section is written, with the fact (review of #199, B3).
     if (outline) for (const second of secondCardVisuals(outline).filter((each) => each.create_section === section)) {

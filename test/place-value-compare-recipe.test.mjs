@@ -329,6 +329,14 @@ test("review of #216: the sign is given away with 更/还, with \"are equal\", a
     console.log(JSON.stringify(out));
   `);
   assert.deepEqual(Object.values(words), [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1], JSON.stringify(words));
+  // The praise is read too (#215: a card's own practice checks its words and its praise).
+  const praise = withTrial(compileScript([
+    ["gives", { numbers: ["4530", "4503"], practice: ["0.3", "0.29"], praise: "Right: 0.3 比 0.29 更大!" }, "zh-CN", null],
+    ["plain", { numbers: ["4530", "4503"], practice: ["0.3", "0.29"], praise: "Well done, you went place by place." }, "en-US", null],
+  ]));
+  assert.deepEqual(praise.gives.lesson.lesson.tasks ?? [], []);
+  assert.deepEqual(praise.gives.adjustments.map((each) => each.reason), ["practice_answer_in_words"]);
+  assert.equal(praise.plain.lesson.lesson.tasks.length, 1);
 });
 
 test("a question the card cannot show names its limit and the card, in the question's own words; none reaches OLL", () => {
@@ -550,11 +558,10 @@ test("pilot 2: no card's guidance gives the model a target value or a number to 
   for (const [name, guidance] of Object.entries(all)) {
     // PC-14, pilot 2: "after class ... by setting the comparison progress to 8" echoed "the practice target is 8".
     assert.equal(/数值写(?:8|10|列数)/u.test(guidance), false, `${name}: no practice target value`);
-    // Owner, 2026-11-28: the practice is a card practice, the invitation only, and only when the lesson gives one. The
-    // times-ten and compare cards carry their own (they take no lesson numbers).
-    const own = { place_value_times_ten: "times_ten_practice", place_value_compare: "place_value_compare_practice" }[name];
-    if (own) assert.ok(guidance.includes(`练习：要留练习时写一道 ${own}`), `${name}: its own practice, the words invite`);
-    else assert.ok(guidance.includes("练习：要留练习时写一道 card_activities，goal 只请孩子课后在卡片上做练习的数"), `${name}: a card practice, the words invite`);
+    // Owner, 2026-11-28: the practice is a card practice, the invitation only, and only when the lesson gives one. Every
+    // card here carries its own (they take no lesson numbers).
+    const own = { place_value_times_ten: "times_ten_practice", place_value_trade: "place_value_trade_practice", make_ten: "make_ten_practice", place_value_compare: "place_value_compare_practice" }[name];
+    assert.ok(guidance.includes(`练习：要留练习时写一道 ${own}`), `${name}: its own practice, the words invite`);
     assert.equal(/数值目标题|第五个数写|做完了几列写/u.test(guidance), false, `${name}: no number task on the card`);
   }
   assert.ok(all.place_value_compare.includes("“课后在卡片上比一比 0.3 和 0.30”"));

@@ -1,14 +1,16 @@
 // The make-ten judge (OLL decision 0027, need K2N-19; plan §5: judge before recipe).
 //
 // It judges what a lesson's make-ten card (two ten frames; the smaller addend's counters fill the bigger addend's
-// frame, so 8 + 6 becomes 10 + 4) shows and asks. The model writes the meaning (the pair, a different practice
-// pair, and how far the demonstration fills the bigger frame); the card computes every counter's move and never
+// frame, so 8 + 6 becomes 10 + 4) shows and asks. The model writes the meaning (the pair as the question states it,
+// make_ten_question since Coach's explicit form of 2026-11-28; a different practice pair when it gives one; and how far
+// the demonstration fills the bigger frame, by targets on the card); the card computes every counter's move and never
 // writes the split, the ones left or the total, so the learner's row of four blanks is the real check.
 //
 // - Expected values written into each case before any run: the question's two numbers, or `forbid` for a near miss.
 // - Checks (objective; owner, 2026-11-24): a near miss that draws a make-ten card FAILS (0027 §10); a served case
-//   that draws no make-ten card fails (named when it draws the trading mat or a number line instead); the card's
-//   pair is the question's (in either order, 0027 §10), one the card takes (two numbers 1 to 9, sum over ten);
+//   that draws no make-ten card fails (named when it draws the trading mat or a number line instead; a card the
+//   question took out is recorded by the run as card_cannot_show_question); the card's pair is the question's (in
+//   either order, 0027 §10), one the card takes (two numbers 1 to 9, sum over ten);
 //   the card speaks the lesson's language; it opens fresh (the count in the bigger frame at the bigger addend,
 //   nothing moved; 0027 "接进 OLL" 3); and every task on the card has a goal the learner can reach: a task on the
 //   card is its `complete` fact by taps, on a practice pair the card takes that is not the lesson's pair (in
@@ -18,6 +20,9 @@
 // - Notes (what the lesson chose to teach; the owner judges lessons): one card; whether the demonstration fills
 //   the frame (a lesson may stop partway: no hard rule); the learner has a task on the card; a row follows,
 //   anchored to the card; the task's words name no control.
+// - Tallies (objective counts, never a failure; lead, 2026-11-28): `pair_order`, whether the card states the pair in
+//   the question's order ("as asked") or the other ("swapped"), as the model states it since Coach's explicit form
+//   of 2026-11-28 (make_ten_question); `demonstration_played`, whether the demonstration moved the card at all.
 // - Second cards (Coach #199): the first card holds the question and the practice; each later make-ten card is a
 //   demonstration on its own example. Checks: one second card at most; its example is neither the question's pair
 //   nor a practice pair (either order), and stays its example at every state (a revision, a replay, a task's start);
@@ -105,7 +110,10 @@ export function judgeMakeTen(item, lesson) {
   const check = (name, pass, detail) => checks.push({ check: name, pass: Boolean(pass), ...(pass ? {} : { detail }) });
   const note = (name, holds, detail) => notes.push({ check: name, pass: Boolean(holds), ...(holds ? {} : { detail }) });
   let seconds = [];
-  const done = () => ({ pass: checks.every((each) => each.pass), checks, notes, second_cards: seconds });
+  // Objective counts, not checks (lead, 2026-11-28): the pair's order as stated, and whether the card moved at all.
+  let order, played;
+  const done = () => ({ pass: checks.every((each) => each.pass), checks, notes, second_cards: seconds,
+    ...(order !== undefined ? { pair_order: order } : {}), ...(played !== undefined ? { demonstration_played: played } : {}) });
   const card = makeTenIn(lesson);
   check("the lesson plays", !card.error, card.error);
   if (item.expect?.forbid) {
@@ -122,12 +130,15 @@ export function judgeMakeTen(item, lesson) {
   const { start } = card;
   const want = { a: whole(item.expect.numbers?.[0]), b: whole(item.expect.numbers?.[1]) };
   check("the card's pair is the question's (either order)", samePair(start, want), `card ${pairText(start)}, question ${item.expect.numbers?.join(" + ")}`);
+  // The order the card states it in: the question's, or the other (a tally: the card draws the same sum, 0027 §10).
+  if (samePair(start, want) && want.a !== want.b) order = start.a === want.a ? "as asked" : "swapped";
   const fault = makeTenPairFault(start.a, start.b);
   check("the card's pair is one the card takes", !fault, `${pairText(start)}: ${fault}`);
   const zh = /^zh(?:-|$)/i.test(String(lesson.lesson?.language ?? ""));
   check("the card speaks the lesson's language", start.language === (zh ? "zh-CN" : "en-US"), `card ${start.language}, lesson ${lesson.lesson?.language}`);
   if (!fault) check("the card opens fresh", !freshFault(start), `${pairText(start)}: ${freshFault(start)}`);
   note("the demonstration fills the bigger frame", card.shown >= PLACES, `filled reaches ${card.shown} of ${PLACES}`);
+  played = card.shown > start.filled;
 
   // Every task on the card has a goal the learner can reach, and so does the row that follows it.
   let holds = { ...start };
@@ -219,7 +230,8 @@ if (process.argv[1] && new URL(import.meta.url).pathname === (await import("node
     if (verdict.pass) passed += 1;
     const failed = verdict.checks.filter((each) => !each.pass).map((each) => `${each.check}: ${each.detail}`).join("; ");
     const noted = verdict.notes.filter((each) => !each.pass).map((each) => `note: ${each.check}: ${each.detail}`).join("; ");
-    console.log(`${item.id}\t${verdict.pass ? "pass" : "FAIL"}\t${[failed, noted, secondCardsText(verdict.second_cards)].filter(Boolean).join("; ")}`);
+    const tallies = [verdict.pair_order === "swapped" ? "order: swapped" : "", verdict.demonstration_played === false ? "played: no" : ""];
+    console.log(`${item.id}\t${verdict.pass ? "pass" : "FAIL"}\t${[failed, noted, secondCardsText(verdict.second_cards), ...tallies].filter(Boolean).join("; ")}`);
   }
   console.log(`${passed}/${cases.length} pass`);
   process.exitCode = passed === cases.length ? 0 : 1;

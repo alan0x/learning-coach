@@ -138,12 +138,13 @@ test("within the budget nothing changes; past it, the first section's decimals o
   // Trial off: as built, byte for byte (the request hashes hold it too).
   const off = shape([], "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
   assert.deepEqual([off.defs, off.outline, off.section, off.task], [["modelDecimal"], ["#/$defs/modelDecimal"], ["#/$defs/modelDecimal"], [bounded, scales]]);
-  // Three place-value trials (the failing run's PT-10 request, before the compare card stated its question): the
-  // mantissa's range goes, the scale keeps 0 to 12. (How the decimals open, not a guard: trials on with no scores are no
-  // longer guarded, see the top of this file.)
-  const three = shape(["place_value_trade", "make_ten", "place_value_times_ten"], "buildLessonPlanAdmissionBootstrapJsonSchema");
-  assert.deepEqual([three.outline, three.section, three.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpenRange"], [{ type: "integer" }, scales]]);
-  assert.deepEqual(three.open, { modelDecimalOpenRange: { mantissa: { type: "integer" }, scale: scales } });
+  // The times-ten trial alone: the mantissa's range goes, the scale keeps 0 to 12. (How the decimals open, not a guard:
+  // trials on with no scores are no longer guarded, see the top of this file. Since the trade, make-ten and compare cards
+  // state their questions, 2026-11-28, two or more place-value trials together open the scale too, or are past the
+  // budget with both opened, as expected there.)
+  const one = shape(["place_value_times_ten"], "buildLessonPlanAdmissionBootstrapJsonSchema");
+  assert.deepEqual([one.outline, one.section, one.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpenRange"], [{ type: "integer" }, scales]]);
+  assert.deepEqual(one.open, { modelDecimalOpenRange: { mantissa: { type: "integer" }, scale: scales } });
   // Every trial on the camera request: the scale opens too.
   const all = shape(api.TRIAL_RECIPES, "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
   assert.deepEqual([all.outline, all.section, all.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpen"], [{ type: "integer" }, { type: "integer" }]]);
@@ -153,14 +154,13 @@ test("within the budget nothing changes; past it, the first section's decimals o
     Buffer.byteLength(JSON.stringify({ properties: { a: { enum: ["abc"] }, b: { enum: ["abc"] } } })));
 });
 
-test("section 1 is not offered a second card's example; a later section's second card still is", () => {
+test("no request is offered a second card's example: every card that takes a second card states each card's own question", () => {
   const result = withTrials(`
     const api = await import(${here("../lesson-plan.js")});
     const first = api.buildLessonPlanAdmissionBootstrapJsonSchema(2).properties.course.properties.first_section;
     const parameters = first.properties.moments.items.properties.visual_creates.items.properties.content.properties.parameters.properties;
     const outline = {
-      version: "0.1", title: "t", goals: ["g"],
-      numbers: [8, 6, 7, 5].map((initial) => ({ initial, min: 0, max: 10, label: "n" })),
+      version: "0.1", title: "t", goals: ["g"], numbers: [],
       course_visuals: [
         { capability: "make_ten", create_section: 1, use_sections: [1], relation: "primary", reusable_item: 1 },
         { capability: "make_ten", create_section: 2, use_sections: [2], relation: "primary", reusable_item: 1 },
@@ -174,12 +174,14 @@ test("section 1 is not offered a second card's example; a later section's second
     const created = (section) => Object.keys(api.buildLessonPlanSectionDraftJsonSchema(outline, section).properties.course_visual_creates.properties[\`visual_\${section}\`].properties.content.properties.parameters.properties ?? {});
     console.log(JSON.stringify({ first: Object.keys(parameters), section1: created(1), section2: created(2) }));
   `, ["place_value_trade", "make_ten"]);
-  for (const name of ["example_first_number", "example_second_number", "example_first_addend", "example_second_addend"]) {
+  // No card offers a second card's example since 2026-11-28 (the trade and make-ten cards, as the times-ten card, state
+  // each card's own question): the first request has no example parameters, and each card's create states its question.
+  for (const name of ["example_first_addend", "example_second_addend", "example_first_number", "example_second_number"]) {
     assert.equal(result.first.includes(name), false, `first request: ${name}`);
   }
-  assert.ok(result.first.includes("operation"));
-  assert.deepEqual(result.section1, []);
-  assert.deepEqual(result.section2, ["example_first_addend", "example_second_addend"]);
+  assert.ok(result.first.includes("make_ten_question"));
+  assert.deepEqual(result.section1, ["make_ten_question"]);
+  assert.deepEqual(result.section2, ["make_ten_question"]);
 });
 
 test("a decimal written past the range is held as a lesson number holds it; one the range cannot hold leaves out that number or its entry, recorded", () => {

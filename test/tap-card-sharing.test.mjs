@@ -1,5 +1,7 @@
 // A picture on a tap card's lesson numbers goes at once (make-ten objective check 1; review of #186). Stubbed runs:
-// the model's replies are fixed lesson plans, so these follow the generation path a live lesson takes.
+// the model's replies are fixed lesson plans, so these follow the generation path a live lesson takes. The tap cards that
+// state their question take no lesson numbers since 2026-11-28, so the shapes are kept on the place-value chart, the
+// one card still on lesson numbers (its number and its practice number).
 // - Section 1: the lesson is planned again without the picture; a number line takes its whole family with it, and
 //   when an outline puts a picture there again, the card goes instead, so the worst case is the lesson without the
 //   card, never a lost lesson.
@@ -20,12 +22,11 @@ const run = (script, trial = "") => JSON.parse(execFileSync(process.execPath, ["
  */
 const stagedRun = (stages, trial = "") => run(`
   const api = await import(${here("../lesson-plan.js")});
-  const { makeTenPlan, placeValuePlan, samplePlan, makeSamplePlanModelCompatible } = await import(${here("./sample-plans.mjs")});
+  const { placeValuePlan, samplePlan, makeSamplePlanModelCompatible } = await import(${here("./sample-plans.mjs")});
   const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
   const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
   const build = ([card, other, numbers]) => {
-    const plan = card === "chart" ? placeValuePlan({ number: 46, practice: 73, given: "numeral" })
-      : card === "make_ten" ? makeTenPlan({ numbers: [8, 6], practice: [7, 5] }) : samplePlan(other);
+    const plan = card === "chart" ? placeValuePlan({ number: 46, practice: 73, given: "numeral" }) : samplePlan(other);
     if (card && other) {
       const picture = samplePlan(other).sections[0].moments[0].actions.find((action) => action.action === "create");
       const at = plan.sections[0];
@@ -47,7 +48,7 @@ const stagedRun = (stages, trial = "") => run(`
       if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, stages[0].outline, bootstrapSectionFromExact(stages[0].outline, stages[0].drafts[0]));
       if (request.label === "lesson-plan-outline") { outlinePrompts.push(request.prompt); stage = Math.min(stage + 1, stages.length - 1); return JSON.stringify(stages[stage].outline); }
       return JSON.stringify(stages[stage].drafts[request.section - 1]);
-    }, { turn_id: "sharing", learner_request: "How do I explain 8 + 6 by making a ten?", language: "en-US" }, {
+    }, { turn_id: "sharing", learner_request: "Which is bigger, 8 or 6?", language: "en-US" }, {
       max_attempts_per_part: 3, on_program_adjustment: (adjustment) => adjustments.push([adjustment.kind, adjustment.section, adjustment.capability, adjustment.reason]),
     });
   } catch (caught) { error = caught.message.slice(0, 200); }
@@ -67,39 +68,39 @@ test("section 1, the default-on chart: a number line on its number goes at once,
 });
 
 test("section 1, a second outline puts another picture on the card's numbers: the card goes, the lesson is made without it", () => {
-  const result = stagedRun([["make_ten", "number_line_steps", [1, 2, 3]], ["make_ten", "rectangle_unit_square_array", [3, 4]], [null, "rectangle_unit_square_array"]], "make_ten");
+  const result = stagedRun([["chart", "number_line_steps", [1]], ["chart", "function_plot", [2]], [null, "rectangle_unit_square_array"]]);
   assert.equal(result.error, undefined);
   assert.deepEqual(result.adjustments, [
     ["visual_removed", 1, "number_line_steps", "shares_tap_card_numbers"],
-    ["visual_removed", 1, "make_ten", "shares_tap_card_numbers"],
+    ["visual_removed", 1, "place_value_chart", "shares_tap_card_numbers"],
   ]);
   assert.equal(result.requests.filter((label) => label === "lesson-plan-outline").length, 2);
   assert.ok(result.drawn.length > 0, "a lesson is made");
-  assert.equal(result.drawn.includes("make_ten"), false);
+  assert.equal(result.drawn.includes("place_value_chart"), false);
 });
 
 /** Section 2 draws the card and a number line on its numbers, in the given order; a line in section 1 on another number. */
 const laterSection = (order) => run(`
   const api = await import(${here("../lesson-plan.js")});
-  const { makeTenPlan, samplePlan, makeSamplePlanModelCompatible } = await import(${here("./sample-plans.mjs")});
+  const { placeValuePlan, samplePlan, makeSamplePlanModelCompatible } = await import(${here("./sample-plans.mjs")});
   const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
   const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
   const order = ${JSON.stringify(order)};
   const build = (withLine) => {
-    const base = makeTenPlan({ numbers: [8, 6], practice: [7, 5] });
+    const base = placeValuePlan({ number: 46, practice: 73, given: "numeral" });
     const s1 = base.sections[0];
     base.numbers = [...base.numbers, { initial: 14, min: 0, max: 20, label: "sum" }];
     const opening = samplePlan("number_line").sections[0].moments[0].actions.find((action) => action.action === "create");
     const plan = { ...base, sections: [
       { purpose: "Introduce the sum", reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "number_line" }],
-        moments: [{ narration: "Today: a number line.", actions: [{ ...structuredClone(opening), content: { ...structuredClone(opening.content), numbers: [7] }, placement: { relation: "new_region" }, reusable_item: 1 },
+        moments: [{ narration: "Today: a number line.", actions: [{ ...structuredClone(opening), content: { ...structuredClone(opening.content), numbers: [3] }, placement: { relation: "new_region" }, reusable_item: 1 },
           { action: "focus", references: [{ source: "local_board_item", moment: 1, item: 1 }], intent: "show the line", timing: "after_speech" }] }] },
-      { purpose: "Make a ten on the card", reusable_items: [...s1.reusable_items], moments: structuredClone(s1.moments), student_activities: s1.student_activities },
+      { purpose: "Pull it apart on the chart", reusable_items: [...s1.reusable_items], moments: structuredClone(s1.moments), student_activities: s1.student_activities },
     ], close: { summary: "Review the card.", focus: [{ source: "reusable", section: 2, item: 1 }] } };
     if (withLine) {
       const line = samplePlan("number_line_steps").sections[0].moments[0].actions.find((action) => action.action === "create");
       const at = plan.sections[1];
-      const lineAction = { ...structuredClone(line), content: { ...structuredClone(line.content), numbers: [1, 2, 3] }, placement: { relation: "new_region" } };
+      const lineAction = { ...structuredClone(line), content: { ...structuredClone(line.content), numbers: [1, 3, 2] }, placement: { relation: "new_region" } };
       const cardAction = at.moments[0].actions.shift();
       if (order === "line-first") {
         at.reusable_items = [{ kind: "board_item", board_kind: "visual", capability: "number_line_steps" }, ...at.reusable_items];
@@ -117,7 +118,7 @@ const laterSection = (order) => run(`
     if (withLine && order === "line-first") {
       const visuals = outline.course_visuals;
       const line = visuals.findIndex((visual) => visual.required_features.includes("number_steps"));
-      const card = visuals.findIndex((visual) => visual.required_features.includes("make_ten_to_add"));
+      const card = visuals.findIndex((visual) => visual.required_features.includes("place_value_parts"));
       visuals[card] = { ...visuals[card], relation: "supporting", related_visual: line + 1 };
     }
     return { outline, drafts };
@@ -134,32 +135,32 @@ const laterSection = (order) => run(`
       if (request.section === 2) sectionTwo += 1;
       // After the first try, section 2 is written without the line, as the withdrawal asks.
       return JSON.stringify((sectionTwo > 1 ? clean : shared).drafts[request.section - 1]);
-    }, { turn_id: "sharing", learner_request: "How do I explain 8 + 6 by making a ten?", language: "en-US" }, {
+    }, { turn_id: "sharing", learner_request: "Which is bigger, 8 or 6?", language: "en-US" }, {
       max_attempts_per_part: 3, on_program_adjustment: (adjustment) => adjustments.push([adjustment.kind, adjustment.section, adjustment.capability, adjustment.reason]),
     });
   } catch (caught) { error = caught.message.slice(0, 200); }
   console.log(JSON.stringify({ error, requests, adjustments: adjustments.filter(([kind]) => kind === "visual_removed"),
     drawn: generated ? generated.lesson.steps.flatMap((step) => step.beats.flatMap((beat) => beat.actions.filter((action) => action.do === "write").map((action) => action.kind))) : [] }));
-`, "make_ten");
+`);
 
 for (const order of ["card-first", "line-first"]) {
   test(`a later section with both pictures, ${order}: the line goes at once and the card stays${order === "line-first" ? ", unlinked from the line it supported" : ""}`, () => {
     const result = laterSection(order);
-    assert.equal(result.error, undefined);
+    assert.equal(result.error, undefined, JSON.stringify(result));
     assert.deepEqual(result.requests, ["lesson-plan-bootstrap", "lesson-plan-section2", "lesson-plan-section2"]);
     assert.deepEqual(result.adjustments, [["visual_removed", 2, "number_line_steps", "shares_tap_card_numbers"]]);
-    assert.deepEqual(result.drawn.filter((kind) => kind === "number_line" || kind === "make_ten"), ["number_line", "make_ten"]);
+    assert.deepEqual(result.drawn.filter((kind) => kind === "number_line" || kind === "place_value_chart"), ["number_line", "place_value_chart"]);
   });
 }
 
 test("section 1 with both outline restarts spent: the card is named and repaired as usual, as on main (review of #186, round 2)", () => {
   const result = run(`
     const api = await import(${here("../lesson-plan.js")});
-    const { makeTenPlan, samplePlan, makeSamplePlanModelCompatible } = await import(${here("./sample-plans.mjs")});
+    const { placeValuePlan, samplePlan, makeSamplePlanModelCompatible } = await import(${here("./sample-plans.mjs")});
     const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
     const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
     const withPicture = (other, numbers) => {
-      const plan = makeTenPlan({ numbers: [8, 6], practice: [7, 5] });
+      const plan = placeValuePlan({ number: 46, practice: 73, given: "numeral" });
       const picture = samplePlan(other).sections[0].moments[0].actions.find((action) => action.action === "create");
       const at = plan.sections[0];
       at.reusable_items = [...(at.reusable_items ?? []), { kind: "board_item", board_kind: "visual", capability: other }];
@@ -170,7 +171,7 @@ test("section 1 with both outline restarts spent: the card is named and repaired
     const overflow = samplePlan("rectangle_unit_square_array");
     overflow.sections[0].student_activities = [];
     Object.assign(overflow.numbers[0], { initial: 12, min: 10, max: 14 });
-    const staged = [withPicture("number_line_steps", [1, 2, 3]), overflow, withPicture("function_plot", [3])].map((plan) => {
+    const staged = [withPicture("number_line_steps", [1]), overflow, withPicture("function_plot", [2])].map((plan) => {
       const compatible = makeSamplePlanModelCompatible(plan);
       const drafts = compatible.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }));
       return { outline: stagedOutline(compatible, drafts), drafts };
@@ -185,13 +186,13 @@ test("section 1 with both outline restarts spent: the card is named and repaired
         if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, staged[0].outline, bootstrapSectionFromExact(staged[0].outline, staged[0].drafts[0]));
         if (request.label === "lesson-plan-outline") { stage = Math.min(stage + 1, staged.length - 1); return JSON.stringify(staged[stage].outline); }
         return JSON.stringify(staged[stage].drafts[request.section - 1]);
-      }, { turn_id: "sharing", learner_request: "How do I explain 8 + 6 by making a ten?", language: "en-US" }, {
+      }, { turn_id: "sharing", learner_request: "Which is bigger, 8 or 6?", language: "en-US" }, {
         max_attempts_per_part: 3, on_program_adjustment: (adjustment) => adjustments.push([adjustment.kind, adjustment.section, adjustment.capability, adjustment.reason]),
         on_rejected_part: (part) => rejected.push(part.error.code),
       });
     } catch (caught) { error = { message: caught.message.slice(0, 200), capability: caught.capability }; }
     console.log(JSON.stringify({ error, requests, rejected, adjustments: adjustments.filter(([kind]) => kind === "visual_removed") }));
-  `, "make_ten");
+  `);
   // Two restarts: the line (shared numbers), then the array (its own limit).
   assert.equal(result.requests.filter((label) => label === "lesson-plan-outline").length, 2);
   // Then the third outline's section 1 shares the card's numbers again: no restart is left, so the card is named and
@@ -200,7 +201,7 @@ test("section 1 with both outline restarts spent: the card is named and repaired
   assert.deepEqual(result.rejected.slice(2, 5), ["LESSON_PLAN_SHARED_NUMBER", "LESSON_PLAN_SHARED_NUMBER", "LESSON_PLAN_SHARED_NUMBER"]);
   // With the repairs spent on the card, section 1 is written once more without it (35P-04 objective run, PF-09: a
   // lesson is never lost to a picture). This stub writes the card again, so the lesson still ends there.
-  assert.deepEqual(result.adjustments, [["visual_removed", 1, "number_line_steps", "shares_tap_card_numbers"], ["visual_removed", 1, "make_ten", "visual_limits_after_retries"]]);
+  assert.deepEqual(result.adjustments, [["visual_removed", 1, "number_line_steps", "shares_tap_card_numbers"], ["visual_removed", 1, "place_value_chart", "visual_limits_after_retries"]]);
   assert.equal(result.requests.at(-1), "lesson-plan-section1");
   assert.equal(result.requests.length, 8);
   assert.match(result.error.message, /course visual is not declared for this section/u);

@@ -1,10 +1,15 @@
-// How the place-value trade card's lesson numbers change (OLL decision 0026, need 35P-07): adding and
-// subtracting on the place-value chart, drawn as the written column method. The model writes five lesson
-// numbers, in order: the question's two numbers, a practice pair (another pair, of the same columns) and
-// "columns finished, counting from the right" (0 at the start). The demonstration moves only the last: each
-// value finishes one more column from the right, and the card plays that column's bring-down, trades and
-// breaks by its own rules. The numbers never move in the lesson. These rules are pure, so the compiler, the
-// model's section facts and the judge agree on every value; the card's own rules (faults, columns) are OLL's.
+// The place-value trade card's question as the model states it (OLL decision 0026, need 35P-07; owner, 2026-11-28: the
+// component defines its data, the program never infers the question from where a number stands; the trade card's design
+// note, trade-explicit-design.md). The model writes one object, every field required:
+// `place_value_trade_question { operation, first_number, second_number }`, the two numbers in the question's order
+// (subtracting, first − second) at their actual size (2.75), as every number is sent (mantissa and scale).
+// The card takes no lesson numbers. Its one moving value is its own "columns finished, counting from the right", which
+// the demonstration moves by a target on the card (`place_value_trade_moves`: the next column, every column to the
+// answer, or from the start again); the practice is optional and states only its pair (the operation and the columns
+// are the card's). The checks here are OLL's own (`placeValueTradeFault`), in the question's own terms: what is left is
+// a question the card cannot show, which takes the card out of the section (`LESSON_PLAN_CARD_LIMIT`), never a request
+// to write it again. A subtraction stated smaller first is that question (below zero), never swapped. These rules are
+// pure, so the compiler, the section facts and the judge agree on every value.
 import {
   placeValueColumnName, placeValueTradeColumns, placeValueTradeColumnsFor, placeValueTradeFault, placeValueTradeFaultText,
   type PlaceValueTradeOperation,
@@ -13,9 +18,14 @@ import { placeValueThousandths } from "./place-value-moves.js";
 
 export const PLACE_VALUE_TRADE_OPERATIONS = ["add", "subtract"] as const satisfies readonly PlaceValueTradeOperation[];
 
-/** The card's five lesson numbers, by position. */
-export const TRADE_NUMBER = { first: 0, second: 1, practiceFirst: 2, practiceSecond: 3, finished: 4 } as const;
-const ROLES = ["first number", "second number", "practice pair's first number", "practice pair's second number"] as const;
+/** A target on the card's moving value, "columns finished": one more column, every column to the answer, or its start again (a replay). */
+export const PLACE_VALUE_TRADE_TARGETS = ["next_column", "all_columns", "start_over"] as const;
+export type PlaceValueTradeTarget = typeof PLACE_VALUE_TRADE_TARGETS[number];
+
+export interface PlaceValueTradeQuestion { operation: PlaceValueTradeOperation; first_number: number; second_number: number }
+
+/** The card's problem: the operation, the pair in thousandths, and the columns it needs, highest first. */
+export interface PlaceValueTradeCard { question: PlaceValueTradeQuestion; operation: PlaceValueTradeOperation; a: number; b: number; columns: number[] }
 
 /** A lesson number as the card holds it, in integer thousandths with at most two decimals, or undefined. */
 export function placeValueTradeThousandths(value: number): number | undefined {
@@ -23,7 +33,7 @@ export function placeValueTradeThousandths(value: number): number | undefined {
   return thousandths !== undefined && thousandths % 10 === 0 && thousandths <= 999_999_990 ? thousandths : undefined;
 }
 
-/** A value in thousandths as the plain decimal a lesson number holds: 2750 -> 2.75. */
+/** A value in thousandths as the plain decimal a lesson writes: 2750 -> 2.75. */
 export const tradeDecimal = (thousandths: number): number => Number((thousandths / 1000).toFixed(3));
 
 /** The columns a pair needs, highest first (OLL's rule: a pair below 1 has no ones column). */
@@ -32,56 +42,71 @@ export function placeValueTradeColumnsOf(operation: PlaceValueTradeOperation, a:
   return placeValueTradeColumns(top_place, low_place);
 }
 
+/** The largest value the card's columns hold, in thousandths (9,999 on thousands to ones): each number's range. */
+export const placeValueTradeColumnsMax = (columns: readonly number[]): number => 10 ** (columns[0]! + 4) - 10 ** (columns.at(-1)! + 3);
+
 const span = (columns: readonly number[]) => `${placeValueColumnName(columns[0]!).toLowerCase()} to ${placeValueColumnName(columns.at(-1)!).toLowerCase()}`;
 
 /**
- * Why the card cannot start on these lesson numbers ([first, second, practice first, practice second, columns
- * finished]) with this operation, or undefined. Every fault OLL would refuse at the card is found here first, so
- * the compiler names the card and a section whose repairs are spent on it loses the picture, not the lesson.
+ * A pair in thousandths and why the card cannot take it, in OLL's words (`placeValueTradeFault`): a number outside 0 to
+ * 999,999.99 or with more than two decimals, a difference below zero, more than six columns, no column that trades.
  */
-export function placeValueTradeStartFault(values: readonly number[], operation: unknown): string | undefined {
-  if (!PLACE_VALUE_TRADE_OPERATIONS.includes(operation as PlaceValueTradeOperation)) return "operation is add or subtract";
-  if (values.length !== 5) {
-    return "the card takes five lesson numbers, in order: the first number, the second number, the practice pair's first and second number (another pair of the same columns, for the learner), and columns finished (0 at the start)";
+function pairFault(operation: PlaceValueTradeOperation, first: unknown, second: unknown): { a: number; b: number } | { fault: string } {
+  const [a, b] = [first, second].map((value) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? placeValueThousandths(value) : undefined));
+  // A number the card cannot hold at all (below 0, past 999,999.99, a thousandth): OLL's own words for it.
+  if (a === undefined || b === undefined || a > 999_999_990 || b > 999_999_990) return { fault: placeValueTradeFaultText("unreadable", operation, a, b) };
+  const fault = placeValueTradeFault(operation, a, b);
+  return fault ? { fault: placeValueTradeFaultText(fault, operation, a, b) } : { a, b };
+}
+
+/** The stated question, or why it is not one (a field missing or not one the card names). */
+export function placeValueTradeQuestionOf(value: unknown): PlaceValueTradeQuestion | { fault: string } {
+  const question = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+  if (!question) return { fault: "the place-value trade card states its question in place_value_trade_question (operation, first_number, second_number), and this create states none" };
+  const { operation, first_number: first, second_number: second } = question;
+  if (!PLACE_VALUE_TRADE_OPERATIONS.includes(operation as PlaceValueTradeOperation)) return { fault: "place_value_trade_question.operation is add or subtract" };
+  if (typeof first !== "number" || typeof second !== "number" || !Number.isFinite(first) || !Number.isFinite(second)) {
+    return { fault: "place_value_trade_question.first_number and second_number are the question's two numbers, in its order" };
   }
-  const thousandths = values.slice(0, 4).map(placeValueTradeThousandths);
-  for (const [index, value] of thousandths.entries()) {
-    if (value === undefined) return `the ${ROLES[index]} is a number from 0 to 999,999.99 with at most two decimal places (hundredths): the card's last column is the hundredths`;
-  }
-  const [a, b, pa, pb] = thousandths as number[];
-  const op = operation as PlaceValueTradeOperation;
-  const fault = placeValueTradeFault(op, a!, b!);
-  if (fault) return `the question's pair: ${placeValueTradeFaultText(fault, op, a, b)}`;
-  const practiceFault = placeValueTradeFault(op, pa!, pb!);
-  if (practiceFault) return `the practice pair: ${placeValueTradeFaultText(practiceFault, op, pa, pb)}`;
-  if (pa === a && pb === b) {
-    return "the practice pair is the learner's own: another pair than the question's (one number different is enough), so the learner does not copy the demonstration";
-  }
-  const columns = placeValueTradeColumnsOf(op, a!, b!);
-  const practiceColumns = placeValueTradeColumnsOf(op, pa!, pb!);
-  if (columns.join() !== practiceColumns.join()) {
-    return `the practice pair needs the columns from ${span(practiceColumns)} and the question's pair from ${span(columns)}: the card keeps its columns, so write a practice pair with the same places (as many whole digits and decimal places, and an answer that gains a column only when the question's does)`;
-  }
-  return undefined;
+  return { operation: operation as PlaceValueTradeOperation, first_number: first, second_number: second };
 }
 
 /**
- * The card's state when it is drawn: its five lesson numbers as it reads them (the numbers as written, columns
- * finished 0: the chart starts with no column done), then the operation (0 add, 1 subtract), which no step changes.
+ * The card's problem from the stated question, or why this card cannot show it (`fault`: a question beyond the card,
+ * which takes the card out of the section; `unstated`, the bootstrap's own gap: a schema cannot require the object there).
  */
-export function placeValueTradeState(start: readonly number[], content?: { parameters?: Record<string, unknown> }): number[] {
-  return [...start.slice(0, 4), 0, content?.parameters?.operation === "subtract" ? 1 : 0];
+export function placeValueTradeProblemOf(value: unknown): PlaceValueTradeCard | { fault: string; unstated?: true } {
+  const question = placeValueTradeQuestionOf(value);
+  if ("fault" in question) return { fault: question.fault, unstated: true };
+  const pair = pairFault(question.operation, question.first_number, question.second_number);
+  if ("fault" in pair) return pair;
+  return { question, operation: question.operation, a: pair.a, b: pair.b, columns: placeValueTradeColumnsOf(question.operation, pair.a, pair.b) };
 }
 
-/** The columns of the card in a state, highest first, or undefined for a pair the card refuses. */
-function stateColumns(state: readonly number[]): number[] | undefined {
-  const operation: PlaceValueTradeOperation = state.at(-1) === 1 ? "subtract" : "add";
-  const [a, b] = [state[0]!, state[1]!].map(placeValueTradeThousandths);
-  if (a === undefined || b === undefined || placeValueTradeFault(operation, a, b)) return undefined;
-  return placeValueTradeColumnsOf(operation, a, b);
+/**
+ * The practice on a card: another pair, the card's own operation and columns (OLL draws every pair on the card's
+ * columns and binds no operation on a task). The pair in thousandths, or why the card cannot set it (the task alone
+ * goes): a pair the card refuses, other columns, or the question's own pair in its order (OLL's rule).
+ */
+export function placeValueTradePracticeOf(card: PlaceValueTradeCard, first: unknown, second: unknown): { a: number; b: number } | { fault: string } {
+  const pair = pairFault(card.operation, first, second);
+  if ("fault" in pair) return pair;
+  if (pair.a === card.a && pair.b === card.b) return { fault: "the practice is the card's own question: the learner's is another pair (one number different is enough)" };
+  const columns = placeValueTradeColumnsOf(card.operation, pair.a, pair.b);
+  if (columns.join() !== card.columns.join()) {
+    return { fault: `${tradeDecimal(pair.a)} ${card.operation === "add" ? "+" : "−"} ${tradeDecimal(pair.b)} needs the columns from ${span(columns)}; the card draws ${span(card.columns)} (the same places: as many whole digits and decimal places, and an answer that gains a column only when the question's does)` };
+  }
+  return pair;
 }
 
-/** What the next value of columns finished does after `k` columns, as the compiler's refusals and the facts say it. */
+/** Where a target takes columns finished from `at` (0 is the start): the step it reaches, never back (a replay is the start again). */
+export function placeValueTradeStepOf(columns: readonly number[], at: number, target: PlaceValueTradeTarget): number {
+  if (target === "start_over") return 0;
+  if (target === "all_columns") return columns.length;
+  return Math.min(columns.length, at + 1);
+}
+
+/** What the next value of columns finished does after `k` columns, as the section facts say it. */
 export function placeValueTradeNext(columns: readonly number[], k: number): string {
   const place = columns[columns.length - 1 - k];
   return place === undefined ? `every column is finished at ${columns.length}` : `the next value, ${k + 1}, finishes the ${placeValueColumnName(place).toLowerCase()}`;
@@ -105,45 +130,4 @@ export function placeValueTradeWordsGiveAnswer(words: string, answer: number, pr
     if (STATES_ANSWER.test(text.slice(0, match.index))) return true;
   }
   return false;
-}
-
-/** The state after the card's number at `position` is animated to `to`, or the reason the card cannot make that change. */
-export function placeValueTradeMove(state: readonly number[], position: number, to: number): number[] | string {
-  if (position < 0 || position > TRADE_NUMBER.finished) return "the card has five lesson numbers";
-  if (to === state[position]) return [...state];
-  const columns = stateColumns(state);
-  const n = columns?.length ?? 0;
-  if (position !== TRADE_NUMBER.finished) {
-    return `the two numbers and the practice pair stay as written: the demonstration moves only columns finished (the card's fifth lesson number), from 0 up to ${n}, and the card plays each column`;
-  }
-  const from = state[TRADE_NUMBER.finished]!;
-  const next = columns ? placeValueTradeNext(columns, from) : "";
-  if (!Number.isInteger(to) || to < 0 || to > n) {
-    return `columns finished counts the columns the demonstration has finished, counting from the right: a whole number from 0 to ${n}, not ${to}; from ${from}, ${next}`;
-  }
-  if (to < from) return `columns finished goes forward, a column or more at a time, never back: from ${from} it can be ${from} to ${n}; ${next}`;
-  const moved = [...state];
-  moved[TRADE_NUMBER.finished] = to;
-  return moved;
-}
-
-/** Several animations of one card in one moment, applied in order; the states after each, or the first refusal. */
-export function placeValueTradeMoves(state: readonly number[], moves: ReadonlyArray<{ position: number; to: number }>):
-  { steps: Array<{ position: number; from: number[]; to: number[] }>; ignored?: Array<{ index: number; position: number; reason: string }> } | { refused: { position: number; reason: string } } {
-  const steps: Array<{ position: number; from: number[]; to: number[] }> = [];
-  const ignored: Array<{ index: number; position: number; reason: string }> = [];
-  let current = [...state];
-  for (const [index, move] of moves.entries()) {
-    // The pair and the practice pair never move: an animation of one is left out (and recorded by the compiler), not
-    // refused, as the times-ten card's are (#188); a picture that shows the pair moves a copy of its own.
-    if (move.position >= TRADE_NUMBER.first && move.position < TRADE_NUMBER.finished && move.to !== current[move.position]) {
-      ignored.push({ index, position: move.position, reason: "the two numbers and the practice pair stay as written: the demonstration moves only columns finished (the card's fifth lesson number)" });
-      continue;
-    }
-    const result = placeValueTradeMove(current, move.position, move.to);
-    if (typeof result === "string") return { refused: { position: move.position, reason: result } };
-    steps.push({ position: move.position, from: current, to: result });
-    current = result;
-  }
-  return { steps, ...(ignored.length ? { ignored } : {}) };
 }

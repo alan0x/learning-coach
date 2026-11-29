@@ -20,9 +20,10 @@ import { type CompiledVisual } from "../compiled-visual-reuse.js";
 import { baseTenStartFault, baseTenState, baseTenTapTask } from "./base-ten-moves.js";
 import { PLACE_VALUE_GIVENS, placeValueBuiltWhereDrawn, placeValuePlain, placeValueStepPlaces, placeValueStartFault, placeValueWordsWrite } from "./place-value-moves.js";
 import {
-  PLACE_VALUE_TRADE_OPERATIONS, TRADE_NUMBER, placeValueTradeColumnsOf, placeValueTradeStartFault, placeValueTradeThousandths, placeValueTradeWordsGiveAnswer,
+  placeValueTradeColumnsMax, placeValueTradePracticeOf, placeValueTradeProblemOf, placeValueTradeStepOf, placeValueTradeWordsGiveAnswer,
+  type PlaceValueTradeCard, type PlaceValueTradeTarget,
 } from "./place-value-trade-moves.js";
-import { MAKE_TEN_NUMBER, makeTenStartFault, makeTenStartValues, makeTenSum, makeTenWordsGiveAnswer } from "./make-ten-moves.js";
+import { makeTenCardOf, makeTenPath, makeTenPracticeOf, makeTenStepOf, makeTenSum, makeTenWordsGiveAnswer, type MakeTenTarget } from "./make-ten-moves.js";
 import { placeValueTimesTenWordsGiveAnswer, timesTenDecimal, timesTenPath, timesTenPracticeOf, timesTenProblemOf, timesTenStepOf, type TimesTenTarget } from "./place-value-times-ten-moves.js";
 import { compareEnd, comparePracticeOf, compareProblemOf, compareStepOf, compareWordsGiveAnswer, type CompareProblem, type CompareTarget } from "./place-value-compare-moves.js";
 import { SECOND_CARDS, cardName, exampleOf, exampleStart, isSecondCard, type SecondCardKind } from "./second-card.js";
@@ -1991,26 +1992,20 @@ const PLACE_VALUE_TRADE_TEXT = {
 } as const;
 
 /**
- * A lesson variable's range over the values it takes (the lesson's number and the practice's), never one value:
- * a number the practice keeps is widened by one unit of the card's lowest column, toward a value the card's
- * columns still hold (OLL checks the card at each end of every range).
- */
-function tradeRange(values: readonly number[], columns: readonly number[]): { min: number; max: number } {
-  const min = Math.min(...values), max = Math.max(...values);
-  if (min < max) return { min, max };
-  const unit = 10 ** (columns.at(-1)! + 3);
-  return max + unit < 10 ** (columns[0]! + 4) ? { min, max: max + unit } : { min: min - unit, max };
-}
-
-/**
- * The place-value trade card (OLL decision 0026, need 35P-07): adding and subtracting on the place-value chart,
- * drawn as the written column method. The model writes the operation and five lesson numbers: the question's
- * pair, a practice pair of the same columns, and "columns finished, counting from the right" (0 at the start),
- * which its demonstration animates. The program builds the card's columns, binds its own variables (the pair in
- * thousandths, columns finished, one status per column), plays each value of columns finished (the card plays
- * that column's bring-down, trades and breaks), and turns the model's practice into the learner's task on the
- * practice pair, then the typed answer read off the finished chart. Every fault OLL would refuse at the card is
- * refused here first and names the card, so only the picture can be lost.
+ * The place-value trade card (OLL decision 0026, need 35P-07): adding and subtracting on the place-value chart, drawn
+ * as the written column method. The model states the question in the card's parameters (`place_value_trade_question`:
+ * operation, first_number, second_number; owner, 2026-11-28: the component defines its data, the program never infers
+ * the question from where a number stands). The card takes no lesson numbers: the program builds the card's columns,
+ * binds its own variables (the pair in thousandths, columns finished, one status per column), plays the demonstration by
+ * targets on the card (`card_move`: the next column, every column to the answer, the start again; the card plays each
+ * column's bring-down, trades and breaks) and turns the model's practice (`card_practice`: another pair, of the card's
+ * own operation and columns) into the learner's task on the card, then the typed answer read off the finished chart. A
+ * question the card cannot show takes the card out of the section (`LESSON_PLAN_CARD_LIMIT`), never a request to write
+ * it again.
+ *
+ * The lesson's first card binds its pair over the whole range its columns hold, so a practice written in a later
+ * section changes no variable a part has published; a later card (a second card, its own question and operation) binds
+ * columns finished alone, and takes no practice.
  */
 function compilePlaceValueTrade(
   base: string,
@@ -2020,107 +2015,85 @@ function compilePlaceValueTrade(
   plan: LessonPlan,
   path: string,
 ): CompiledVisual {
-  const second = secondCard("place_value_trade", base, content, role, placement, plan, path);
-  if (second) return second;
-  const input = parameters(content);
-  allowParameterKeys(input, ["operation"], path);
-  const operation = input.operation as typeof PLACE_VALUE_TRADE_OPERATIONS[number];
-  if (!PLACE_VALUE_TRADE_OPERATIONS.includes(operation)) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.operation`, `operation is one of ${PLACE_VALUE_TRADE_OPERATIONS.join(", ")}: adding or subtracting the two numbers`, "place_value_trade");
+  allowParameterKeys(parameters(content), ["place_value_trade_question"], path);
+  const found = placeValueTradeProblemOf(parameters(content).place_value_trade_question);
+  if ("fault" in found) {
+    fail(LESSON_PLAN_CARD_LIMIT, `${path}.place_value_trade_question`, `the place-value trade card cannot show this question: ${found.fault}`, "place_value_trade");
   }
-  const numbers = content.numbers ?? [];
-  const values = numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`).initial);
-  // The card's numbers are its own: they change only by its rules, so another visual cannot also show them.
-  const sharesNumbers = (action: LessonPlan["sections"][number]["moments"][number]["actions"][number]) => action.action === "create"
-    && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability !== "place_value_trade"
-    && ((action.content as LessonPlanVisualContent).numbers ?? []).some((number) => numbers.includes(number));
-  const sharingAt = plan.sections.findIndex((section) => section.moments.some((moment) => moment.actions.some(sharesNumbers)));
-  if (sharingAt >= 0) {
-    // Named by the later of the two pictures, the one a section still being written can lose (as the chart's is).
-    const sharing = plan.sections[sharingAt]!.moments.flatMap((moment) => moment.actions).find(sharesNumbers)!;
-    const cardAt = Number(/\$lessonPlan\.sections\[(\d+)\]/u.exec(path)?.[1] ?? -1);
-    const sharingCapability = (sharing.content as LessonPlanVisualContent).capability;
-    failSharedTapCardNumbers(`${path}.numbers`, sharedNumberFact("place_value_trade", "place-value trade card", numbers, (sharing.content as LessonPlanVisualContent).numbers ?? [], sharingCapability), "place_value_trade", sharingCapability, sharingAt, cardAt);
-  }
-  const fault = placeValueTradeStartFault(values, operation);
-  if (fault) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, fault, "place_value_trade");
-  // One card per lesson: a later card on other numbers is refused at its own path (as the chart's is).
+  const card = found as PlaceValueTradeCard;
+  const { operation, a, b, columns } = card;
+  // The lesson's first card of the kind holds the practice; a later one is a demonstration of its own question.
   const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions)
-    .find((action) => action.action === "create" && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability === "place_value_trade"
-      && !isSecondCard("place_value_trade", action.content as LessonPlanVisualContent, plan.sections));
-  if (first && (JSON.stringify((first.content as LessonPlanVisualContent).numbers ?? []) !== JSON.stringify(numbers)
-    || (first.content as LessonPlanVisualContent).parameters?.operation !== operation)) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, `a lesson has one place-value trade card: this lesson's is on lesson numbers ${((first.content as LessonPlanVisualContent).numbers ?? []).join(", ")}`, "place_value_trade");
-  }
+    .find((action) => action.action === "create" && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability === "place_value_trade");
+  const isFirst = !first || first.action !== "create" || first.content === content;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const text = PLACE_VALUE_TRADE_TEXT[language];
-  // Every value on the card is exact integer thousandths (OLL 0026): 2.75 is 2750, never rounded.
-  const [a, b, pa, pb] = values.slice(0, 4).map((value) => placeValueTradeThousandths(value)!) as [number, number, number, number];
-  const columns = placeValueTradeColumnsOf(operation, a, b);
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const aVariable = `${stem}_a`, bVariable = `${stem}_b`, finishedVariable = `${stem}_finished`;
   const statusOf = (column: number) => `${stem}_${PLACE_VALUE_PLACE_ALIASES[column]!.replace(/-/gu, "_")}_status`;
+  const bound = (variable: string, initial: number) => (isFirst || variable === finishedVariable ? { expression: variable, initial } : initial);
   const built = buildPlaceValueTrade({
     as: base, role, place: placement,
     ...(language === "zh-CN" ? { language } : {}),
     operation,
-    a: { expression: aVariable, initial: a },
-    b: { expression: bVariable, initial: b },
-    finished: { expression: finishedVariable, initial: 0 },
-    places: columns.map((column) => ({ place: column, status: { expression: statusOf(column), initial: 0 } })),
+    a: bound(aVariable, a),
+    b: bound(bVariable, b),
+    finished: bound(finishedVariable, 0),
+    places: columns.map((column) => ({ place: column, status: bound(statusOf(column), 0) })),
   });
-  // Two numbers, columns finished and one status per column: at most 9 of a lesson's 16 (OLL). A lesson holding
-  // more loses this picture (binds_many_variables), never the lesson.
+  // The first card: two numbers, columns finished and one status per column, at most 9 of a lesson's 16 (OLL); each
+  // number over the whole range its columns hold (0 to 9,999 on thousands to ones), so a practice anywhere in the lesson
+  // starts the card without changing a published variable. A second card: columns finished alone.
+  const most = placeValueTradeColumnsMax(columns);
   const variables: NonNullable<CompiledVisual["variables"]> = [
-    { as: aVariable, initial: a, ...tradeRange([a, pa], columns), label: text.a },
-    { as: bVariable, initial: b, ...tradeRange([b, pb], columns), label: text.b },
+    ...(isFirst ? [
+      { as: aVariable, initial: a, min: 0, max: most, label: text.a },
+      { as: bVariable, initial: b, min: 0, max: most, label: text.b },
+    ] : []),
     { as: finishedVariable, initial: 0, min: 0, max: columns.length, label: text.finished },
-    ...columns.map((column) => ({ as: statusOf(column), initial: 0, min: 0, max: placeValueTradeMaxStatus(operation), label: text.status(placeValueColumnName(column, language)) })),
+    ...(isFirst ? columns.map((column) => ({ as: statusOf(column), initial: 0, min: 0, max: placeValueTradeMaxStatus(operation), label: text.status(placeValueColumnName(column, language)) })) : []),
   ];
-  const result = operation === "add" ? pa + pb : pa - pb;
   return {
     actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)), variables,
-    mover: {
-      unbound: true,
-      numbers: [...numbers],
-      // A step moves columns finished forward: the card plays each newly finished column's bring-down, trades and
-      // breaks, one after another, by its own rules. The numbers themselves never move.
-      play(steps) {
-        const actions: AuthoringAction[] = [];
-        for (const step of steps) {
-          if (step.position !== TRADE_NUMBER.finished || step.to[step.position] === step.from[step.position]) continue;
-          actions.push({ do: "animate", variable: finishedVariable, value: step.to[step.position]! } as AuthoringAction);
-        }
-        return actions;
-      },
-      // The model's practice is "the learner works the practice pair on the card": the card starts again, fresh,
-      // on that pair; the task ends on the tap that finishes every column (no "done", 0026 §3), and the program
-      // asks for the answer the finished chart shows. The value the model wrote is not read. Words that write
-      // the practice's answer give it away: that task is dropped and recorded, never the lesson. Writing the pair
-      // is fine, even when a number of it is the answer (1,000 − 500), unless the words state it as the answer.
-      task(_position, _value, _end, words = []) {
-        if (words.some((each) => placeValueTradeWordsGiveAnswer(each, result, [pa, pb]))) {
-          return { drop: `the task's words write ${placeValuePlain(result)}, the answer the learner is to find on the card`, reason: "practice_answer_in_words" };
-        }
-        const values: Record<string, number> = { [aVariable]: pa, [bVariable]: pb, [finishedVariable]: 0 };
-        for (const column of columns) values[statusOf(column)] = 0;
-        const cardWords = PLACE_VALUE_TRADE_WORDS[language];
-        return {
-          task: {
-            start: { kind: "practice", variables: Object.keys(values), values },
-            allowed_operations: [{ kind: "card_tap", node: base }],
-            completion: { kind: "card_fact", node: base, fact: "complete" },
-          },
-          // The answer, typed below the finished chart (0026 §4): the card never writes its digits.
-          then: [{
-            prompt: operation === "add" ? cardWords.askSum : cardWords.askDiff,
-            hints: [compileText(plan, "从左到右读横线下面每一列的圆片个数。")],
-            anchor: base,
-            allowed_operations: [{ kind: "answer_entry" }],
-            completion: { kind: "numeric_answer", answer: placeValuePlain(result) },
-          }],
-        };
-      },
+    card: {
+      steps: columns.length,
+      stepOf: (at, target) => placeValueTradeStepOf(columns, at, target as PlaceValueTradeTarget),
+      // Each value of columns finished on the way: the card plays that column's bring-down, trades and breaks.
+      play: (from, to) => Array.from({ length: Math.max(0, to - from) }, (_unused, k) => ({ do: "animate", variable: finishedVariable, value: from + k + 1 } as AuthoringAction)),
+      replay: [finishedVariable, ...(isFirst ? columns.map(statusOf) : [])],
+      // The model's practice is "the learner works this pair on the card": the card starts again, fresh, on that pair;
+      // the task ends on the tap that finishes every column (no "done", 0026 §3), and the program asks for the answer
+      // the finished chart shows. Words that write the practice's answer give it away: that task is dropped and
+      // recorded, never the lesson. Writing the pair is fine, even when a number of it is the answer (1,000 − 500),
+      // unless the words state it as the answer.
+      ...(isFirst ? {
+        practice(fields: Record<string, unknown>, words: readonly string[]) {
+          const pair = placeValueTradePracticeOf(card, fields.first_number, fields.second_number);
+          if ("fault" in pair) return { drop: `the practice cannot start the card: ${pair.fault}`, reason: "practice_not_drawable" };
+          const result = operation === "add" ? pair.a + pair.b : pair.a - pair.b;
+          if (words.some((each) => placeValueTradeWordsGiveAnswer(each, result, [pair.a, pair.b]))) {
+            return { drop: `the task's words write ${placeValuePlain(result)}, the answer the learner is to find on the card`, reason: "practice_answer_in_words" };
+          }
+          const values: Record<string, number> = { [aVariable]: pair.a, [bVariable]: pair.b, [finishedVariable]: 0 };
+          for (const column of columns) values[statusOf(column)] = 0;
+          const cardWords = PLACE_VALUE_TRADE_WORDS[language];
+          return {
+            task: {
+              start: { kind: "practice", variables: Object.keys(values), values },
+              allowed_operations: [{ kind: "card_tap", node: base }],
+              completion: { kind: "card_fact", node: base, fact: "complete" },
+            },
+            // The answer, typed below the finished chart (0026 §4): the card never writes its digits.
+            then: [{
+              prompt: operation === "add" ? cardWords.askSum : cardWords.askDiff,
+              hints: [compileText(plan, "从左到右读横线下面每一列的圆片个数。")],
+              anchor: base,
+              allowed_operations: [{ kind: "answer_entry" }],
+              completion: { kind: "numeric_answer", answer: placeValuePlain(result) },
+            }],
+          };
+        },
+      } : {}),
     },
   };
 }
@@ -2133,13 +2106,19 @@ const MAKE_TEN_TEXT = {
 
 /**
  * The make-ten card (OLL decision 0027, need K2N-19): two ten frames; the smaller number's counters fill the
- * bigger number's frame, so 8 + 6 becomes 10 + 4. The model writes four lesson numbers, the question's pair and a
- * practice pair; the program supplies two more, the count in the bigger number's frame (the bigger number at the
- * start) and the count moved (0), and the demonstration animates the first of them (the card moves one counter
- * at a time). The program binds the card's own variables (each field to one plain variable), plays each value of
- * the count, and turns the model's practice into the learner's task on the practice pair (the tap that makes the
- * ten ends it), then the row of four blanks anchored on the card, which OLL's `makeTenRow` writes. Every fault OLL
- * would refuse at the card is refused here first and names the card, so only the picture can be lost.
+ * bigger number's frame, so 8 + 6 becomes 10 + 4. The model states the question in the card's parameters
+ * (`make_ten_question`: first_addend, second_addend, in the order the question writes them; owner, 2026-11-28: the
+ * component defines its data, the program never infers the question from where a number stands). The card takes no
+ * lesson numbers: the program binds its own variables (each field to one plain variable), plays the demonstration by
+ * targets on the card (`card_move`: one more counter, the ten made, the start again; the card moves one counter at a
+ * time) and turns the model's practice (`card_practice`: another pair of the card's own) into the learner's task on the
+ * card (fresh; the tap that makes the ten ends it), then the row of four blanks anchored on the card, which OLL's
+ * `makeTenRow` writes. A question the card cannot show (a sum of ten or less) takes the card out of the section
+ * (`LESSON_PLAN_CARD_LIMIT`), never a request to write it again.
+ *
+ * The lesson's first card binds the pair, the count in the bigger frame and the count moved over the card's whole range
+ * from the start, so a practice written in a later section changes no variable a part has published; a later card (a
+ * second card) binds its count in the bigger frame alone, and takes no practice.
  */
 function compileMakeTen(
   base: string,
@@ -2149,96 +2128,82 @@ function compileMakeTen(
   plan: LessonPlan,
   path: string,
 ): CompiledVisual {
-  const second = secondCard("make_ten", base, content, role, placement, plan, path);
-  if (second) return second;
-  allowParameterKeys(parameters(content), [], path);
-  const numbers = content.numbers ?? [];
-  // The two counts start where the pair puts them whatever the outline declared for them (the program's own
-  // numbers): the card is built fresh, so a declared start is read over, never refused (review of #184).
-  const values = makeTenStartValues(numbers.map((number, index) => numberDefinition(plan, number, `${path}.numbers[${index}]`).initial));
-  // The card's numbers are its own: they change only by its rules, so another visual cannot also show them.
-  const sharesNumbers = (action: LessonPlan["sections"][number]["moments"][number]["actions"][number]) => action.action === "create"
-    && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability !== "make_ten"
-    && ((action.content as LessonPlanVisualContent).numbers ?? []).some((number) => numbers.includes(number));
-  const sharingAt = plan.sections.findIndex((section) => section.moments.some((moment) => moment.actions.some(sharesNumbers)));
-  if (sharingAt >= 0) {
-    const sharing = plan.sections[sharingAt]!.moments.flatMap((moment) => moment.actions).find(sharesNumbers)!;
-    const cardAt = Number(/\$lessonPlan\.sections\[(\d+)\]/u.exec(path)?.[1] ?? -1);
-    const sharingCapability = (sharing.content as LessonPlanVisualContent).capability;
-    failSharedTapCardNumbers(`${path}.numbers`, sharedNumberFact("make_ten", "make-ten card", numbers, (sharing.content as LessonPlanVisualContent).numbers ?? [], sharingCapability), "make_ten", sharingCapability, sharingAt, cardAt);
+  allowParameterKeys(parameters(content), ["make_ten_question"], path);
+  const found = makeTenCardOf(parameters(content).make_ten_question);
+  if ("fault" in found) {
+    fail(LESSON_PLAN_CARD_LIMIT, `${path}.make_ten_question`, `the make-ten card cannot show this question: ${found.fault}`, "make_ten");
   }
-  const fault = makeTenStartFault(values);
-  if (fault) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, fault, "make_ten");
-  // One card per lesson: a later card on other numbers is refused at its own path.
+  const { problem } = found as Exclude<typeof found, { fault: string }>;
+  const { a, b } = problem;
+  // The lesson's first card of the kind holds the practice; a later one is a demonstration of its own question.
   const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions)
-    .find((action) => action.action === "create" && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability === "make_ten"
-      && !isSecondCard("make_ten", action.content as LessonPlanVisualContent, plan.sections));
-  if (first && JSON.stringify((first.content as LessonPlanVisualContent).numbers ?? []) !== JSON.stringify(numbers)) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, `a lesson has one make-ten card: this lesson's is on lesson numbers ${((first.content as LessonPlanVisualContent).numbers ?? []).join(", ")}`, "make_ten");
-  }
+    .find((action) => action.action === "create" && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability === "make_ten");
+  const isFirst = !first || first.action !== "create" || first.content === content;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const text = MAKE_TEN_TEXT[language];
-  const [a, b, pa, pb] = values.slice(0, 4) as [number, number, number, number];
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
-  const aVariable = `${stem}_a`, bVariable = `${stem}_b`, filledVariable = `${stem}_filled`, movedVariable = `${stem}_moved`;
+  const name = (field: string) => `${stem}_${field}`;
+  const bound = (field: string, initial: number) => (isFirst || field === "filled" ? { expression: name(field), initial } : initial);
+  const start = makeTenFreshCount(a, b);
   const built = buildMakeTen({
     as: base, role, place: placement,
     ...(language === "zh-CN" ? { language } : {}),
-    a: { expression: aVariable, initial: a },
-    b: { expression: bVariable, initial: b },
-    filled: { expression: filledVariable, initial: makeTenFreshCount(a, b) },
-    moved: { expression: movedVariable, initial: 0 },
+    a: bound("a", a),
+    b: bound("b", b),
+    filled: bound("filled", start),
+    moved: bound("moved", 0),
   });
-  // The pair, the count in the bigger frame and the count moved: 4 of a lesson's 16 (OLL). The addends run 1 to 9
-  // (the lesson's pair and the practice's), the count in the bigger frame 0 to 10, the count moved exactly 0 to 4.
+  // The pair, the count in the bigger frame and the count moved: 4 of a lesson's 16 (OLL), each over the card's whole
+  // range (the addends 1 to 9, the count in the bigger frame 0 to 10, the count moved exactly 0 to 4).
   const variables: NonNullable<CompiledVisual["variables"]> = [
-    { as: aVariable, initial: a, min: 1, max: 9, label: text.a },
-    { as: bVariable, initial: b, min: 1, max: 9, label: text.b },
-    { as: filledVariable, initial: makeTenFreshCount(a, b), min: 0, max: MAKE_TEN_PLACES, label: text.filled },
-    { as: movedVariable, initial: 0, min: 0, max: MAKE_TEN_MAX_MOVED, label: text.moved },
+    ...(isFirst ? [
+      { as: name("a"), initial: a, min: 1, max: 9, label: text.a },
+      { as: name("b"), initial: b, min: 1, max: 9, label: text.b },
+    ] : []),
+    { as: name("filled"), initial: start, min: 0, max: MAKE_TEN_PLACES, label: text.filled },
+    ...(isFirst ? [{ as: name("moved"), initial: 0, min: 0, max: MAKE_TEN_MAX_MOVED, label: text.moved }] : []),
   ];
-  const sum = makeTenSum(pa, pb);
+  const path_ = makeTenPath(problem);
   return {
     actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)), variables,
-    mover: {
-      unbound: true,
-      numbers: [...numbers],
-      // A step moves the count in the bigger frame forward: the card moves one counter for each. Nothing else moves.
-      play(steps) {
-        const actions: AuthoringAction[] = [];
-        for (const step of steps) {
-          if (step.position !== MAKE_TEN_NUMBER.filled || step.to[step.position] === step.from[step.position]) continue;
-          actions.push({ do: "animate", variable: filledVariable, value: step.to[step.position]! } as AuthoringAction);
-        }
-        return actions;
-      },
-      // The model's practice is "the learner makes the ten with the practice pair": the card starts again, fresh,
-      // on that pair; the task ends on the tap that makes the ten (no "done"), and the program asks the row of four
-      // blanks the card's pair gives (OLL's makeTenRow, the part beside the bigger number first). The value the
-      // model wrote is not read. Words that write the practice's sum give it away: that task is dropped and
-      // recorded, never the lesson.
-      task(_position, _value, _end, words = []) {
-        if (words.some((each) => makeTenWordsGiveAnswer(each, sum))) {
-          return { drop: `the task's words write ${sum}, the sum the learner is to find on the card`, reason: "practice_answer_in_words" };
-        }
-        const values: Record<string, number> = { [aVariable]: pa, [bVariable]: pb, [filledVariable]: makeTenFreshCount(pa, pb), [movedVariable]: 0 };
-        return {
-          task: {
-            start: { kind: "practice", variables: Object.keys(values), values },
-            allowed_operations: [{ kind: "card_tap", node: base }],
-            completion: { kind: "card_fact", node: base, fact: "complete" },
-          },
-          then: [{
-            prompt: compileText(plan, "写成算式。"),
-            // The row reads in the order the pair is written: the bigger number first, its full frame first.
-            hints: [compileText(plan, pa >= pb ? "先读满十的那一框，再读另一框。" : "先读另一框剩下的，再读满十的那一框。")],
-            anchor: base,
-            allowed_operations: [{ kind: "row_entry" }],
-            completion: { kind: "numeric_row", parts: makeTenRow(pa, pb, language) },
-            success_message: makeTenChainText(makeTenProblemOf(pa, pb)),
-          }],
-        };
-      },
+    card: {
+      steps: path_.length - 1,
+      stepOf: (at, target) => makeTenStepOf(problem, at, target as MakeTenTarget),
+      // The count in the bigger frame to the step reached: the card moves one counter for each whole value.
+      play: (_from, to) => [{ do: "animate", variable: name("filled"), value: path_[to]! } as AuthoringAction],
+      replay: [name("filled"), ...(isFirst ? [name("moved")] : [])],
+      // The model's practice is "the learner makes the ten with this pair": the card starts again, fresh, on that pair;
+      // the task ends on the tap that makes the ten (no "done"), and the program asks the row of four blanks the pair
+      // gives (OLL's makeTenRow, the part beside the bigger number first). Words that write the practice's sum give it
+      // away: that task is dropped and recorded, never the lesson.
+      ...(isFirst ? {
+        practice(fields: Record<string, unknown>, words: readonly string[]) {
+          const practice = makeTenPracticeOf(problem, fields.first_addend, fields.second_addend);
+          if ("fault" in practice) return { drop: `the practice cannot start the card: ${practice.fault}`, reason: "practice_not_drawable" };
+          const { a: pa, b: pb } = practice;
+          const sum = makeTenSum(pa, pb);
+          if (words.some((each) => makeTenWordsGiveAnswer(each, sum))) {
+            return { drop: `the task's words write ${sum}, the sum the learner is to find on the card`, reason: "practice_answer_in_words" };
+          }
+          const values: Record<string, number> = { [name("a")]: pa, [name("b")]: pb, [name("filled")]: makeTenFreshCount(pa, pb), [name("moved")]: 0 };
+          return {
+            task: {
+              start: { kind: "practice", variables: Object.keys(values), values },
+              allowed_operations: [{ kind: "card_tap", node: base }],
+              completion: { kind: "card_fact", node: base, fact: "complete" },
+            },
+            then: [{
+              prompt: compileText(plan, "写成算式。"),
+              // The row reads in the order the pair is written: the bigger number first, its full frame first.
+              hints: [compileText(plan, pa >= pb ? "先读满十的那一框，再读另一框。" : "先读另一框剩下的，再读满十的那一框。")],
+              anchor: base,
+              allowed_operations: [{ kind: "row_entry" }],
+              completion: { kind: "numeric_row", parts: makeTenRow(pa, pb, language) },
+              success_message: makeTenChainText(makeTenProblemOf(pa, pb)),
+            }],
+          };
+        },
+      } : {}),
     },
   };
 }
@@ -2529,26 +2494,13 @@ function secondCard(
   }
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
-  const field = `${stem}_${capability === "make_ten" ? "filled" : "finished"}`;
+  const field = `${stem}_demonstration`;
   const common = { as: base, role, place: placement, ...(language === "zh-CN" ? { language } : {}) };
   let built!: BuiltRecipe;
   let variable!: NonNullable<CompiledVisual["variables"]>[number];
   const toValue = (value: number) => value;
-  if (capability === "make_ten") {
-    const [a, b] = start as [number, number];
-    built = buildMakeTen({ ...common, a, b, filled: { expression: field, initial: makeTenFreshCount(a, b) }, moved: 0 });
-    variable = { as: field, initial: makeTenFreshCount(a, b), min: 0, max: MAKE_TEN_PLACES, label: MAKE_TEN_TEXT[language].filled };
-  } else if (capability === "place_value_trade") {
-    const operation = first.content.parameters?.operation as typeof PLACE_VALUE_TRADE_OPERATIONS[number];
-    // The operation is the first card's: the card's state reads it from its content.
-    (content.parameters as Record<string, unknown>).operation = operation;
-    const [a, b] = start.slice(0, 2).map((value) => placeValueTradeThousandths(value)!) as [number, number];
-    const columns = placeValueTradeColumnsOf(operation, a, b);
-    built = buildPlaceValueTrade({ ...common, operation, a, b, finished: { expression: field, initial: 0 }, places: columns.map((column) => ({ place: column, status: 0 })) });
-    variable = { as: field, initial: 0, min: 0, max: columns.length, label: PLACE_VALUE_TRADE_TEXT[language].finished };
-  } else {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", path, `the ${capability} card takes no second card of this kind`, capability);
-  }
+  // No kind takes a second card on a number the program gives since 2026-11-28 (SECOND_CARDS is empty).
+  fail("LESSON_PLAN_CAPABILITY_PARAMETER", path, `the ${capability} card takes no second card of this kind`, capability);
   const position = SECOND_CARDS[capability].demonstration;
   return {
     actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)), variables: [variable],

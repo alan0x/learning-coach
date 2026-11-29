@@ -176,3 +176,19 @@ test("the lesson plays through OLL; a practice start of another kind fails; a ro
   assert.ok(twiceFailed.includes("frames-2 (a second card): its example differs from the question and the practice"), JSON.stringify(twiceFailed));
   assert.ok(twiceFailed.includes("frames-2 (a second card): no task is anchored on it"), JSON.stringify(twiceFailed));
 });
+
+// Lead, 2026-11-28: since the model states the question (make_ten_question), the order it states the pair in is a
+// tally of its own, never a failure (the card draws the same sum); and whether the demonstration moved the card at all
+// is counted beside the verdict, as the times-ten judge counts it.
+test("tallies, never failures: the pair's order as stated, and whether the demonstration moved the card", () => {
+  const asked = judgeMakeTen(byId["MT-06"], makeTenLesson({ a: 3, b: 8, practice: [[4, 9]], filled: [10] }));
+  assert.deepEqual([asked.pass, asked.pair_order, asked.demonstration_played], [true, "as asked", true]);
+  const swapped = judgeMakeTen(byId["MT-06"], makeTenLesson({ a: 8, b: 3, practice: [[4, 9]], filled: [10] }));
+  assert.deepEqual([swapped.pass, swapped.pair_order, swapped.demonstration_played], [true, "swapped", true]);
+  // A pair of equal addends has no order; a card that never moved is counted, and still passes.
+  const doubles = judgeMakeTen(byId["MT-09"], makeTenLesson({ a: 7, b: 7, language: "zh-CN", practice: [[8, 6]] }));
+  assert.deepEqual([doubles.pass, "pair_order" in doubles, doubles.demonstration_played], [true, false, false]);
+  // Another pair is a failure, with no order to tally.
+  const other = judgeMakeTen(byId["MT-06"], makeTenLesson({ a: 4, b: 8, practice: [[7, 5]], filled: [10] }));
+  assert.deepEqual([other.pass, "pair_order" in other], [false, false]);
+});
