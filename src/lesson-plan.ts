@@ -146,6 +146,37 @@ export function recipeTakesSecondCard(capability: string | undefined): boolean {
   return entry?.second_card_label !== undefined || entry?.second_card === true;
 }
 
+/**
+ * A card moved by targets on it, as its recipe declares (`card_moves`; owner, 2026-11-28): the moment collection that
+ * holds its targets, the field the target goes in, the card's own targets, and the one of them that starts the card
+ * again (a replay of its demonstration). Undefined for a recipe that declares none.
+ */
+export interface RecipeCardMoves { collection: string; target: string; targets: readonly string[]; restart: string }
+export function recipeCardMoves(capability: string | undefined): RecipeCardMoves | undefined {
+  return recipeEntry(capability)?.card_moves as RecipeCardMoves | undefined;
+}
+
+/**
+ * The after-class practice a card carries itself, as its recipe declares (`card_practice`; owner, 2026-11-28): the
+ * section collection that holds it and the card's own fields, each a schema property. The schema offers the fields; the
+ * plan checks each field's kind from its property (a whole number and its minimum, a number, or a word); what a value
+ * means is the card's own to check when it builds the task (a practice it cannot set goes alone, never the section).
+ */
+export interface RecipeCardPractice { collection: string; properties: Record<string, CardPracticeProperty> }
+export interface CardPracticeProperty { type?: "integer" | "number" | "string"; minimum?: number; enum?: readonly unknown[] }
+export function recipeCardPractice(capability: string | undefined): RecipeCardPractice | undefined {
+  return recipeEntry(capability)?.card_practice as RecipeCardPractice | undefined;
+}
+
+/** The keys every card practice activity carries besides the card's own fields. */
+const CARD_PRACTICE_KEYS = ["kind", "card", "prompt", "hints", "hint_after_attempts", "success_message"] as const;
+
+/** A card practice activity's own fields, in the order its card's recipe declares them (none when it declares none). */
+export function cardPracticeFields(capability: string | undefined, activity: Record<string, unknown>): Record<string, unknown> {
+  const declared = recipeCardPractice(capability)?.properties ?? {};
+  return Object.fromEntries(Object.keys(declared).filter((name) => activity[name] !== undefined).map((name) => [name, activity[name]]));
+}
+
 /** The fewest lesson numbers a recipe's visual can start on (`min_lesson_numbers`), or 0 when it declares none. */
 export function recipeMinLessonNumbers(capability: string | undefined): number {
   const declared = recipeEntry(capability)?.min_lesson_numbers;
@@ -375,13 +406,13 @@ export interface LessonPlanAnimateAction {
 /**
  * A target on a card's own moving value (owner, 2026-11-28; the times-ten card, OLL 0028): the card is named by the
  * reusable slot its course visual fills (`card`: its section and item), never by a lesson number, so no move can reach
- * what the card keeps as written. `to` is the card's target: its next unit, the unit asked, or its start again (a
- * replay of its demonstration).
+ * what the card keeps as written. `to` is one of the card's own targets (`card_moves.targets` in its recipe), one of
+ * which starts it again (`card_moves.restart`: a replay of its demonstration).
  */
 export interface LessonPlanCardMoveAction {
   action: "card_move";
   card: { section: number; item: number };
-  to: "next_unit" | "unit_asked" | "start_unit";
+  to: string;
   timing?: LessonPlanTiming;
 }
 
@@ -463,17 +494,17 @@ export type LessonPlanStudentActivity =
   }
   | {
     /**
-     * The learner's after-class practice on a card (the times-ten card, owner 2026-11-28): its amount and unit, the
-     * card's own question; the program builds the task's start, its completion and the answer row.
+     * The learner's after-class practice on a card (owner 2026-11-28): the card's own fields, as its recipe declares
+     * them (`card_practice.properties`; the times-ten card's amount and unit), beside the task's words; the program
+     * builds the task's start, its completion and the answer row.
      */
     kind: "card_practice";
     card: { section: number; item: number };
-    amount: number;
-    unit: string;
     prompt: string;
     hints: string[];
     hint_after_attempts?: number;
     success_message?: string;
+    [field: string]: unknown;
   }
   | {
     kind: "scene3d_view";
@@ -658,6 +689,19 @@ function optionalString(value: unknown, path: string, max = 1_200): string | und
   return value === undefined ? undefined : nonEmptyString(value, path, max);
 }
 
+/** A card practice field's kind, from its declared schema property: a whole number (and its minimum), a number or a word. */
+function validateCardPracticeField(value: unknown, property: CardPracticeProperty, name: string, path: string): void {
+  if (property.type === "integer") {
+    if (typeof value !== "number" || !Number.isInteger(value) || (property.minimum !== undefined && value < property.minimum)) {
+      fail("LESSON_PLAN_ACTIVITY", path, `a practice ${name} is a whole number${property.minimum === undefined ? "" : `, ${property.minimum} or more`}`);
+    }
+  } else if (property.type === "number") {
+    finiteNumber(value, path);
+  } else {
+    nonEmptyString(value, path, 40);
+  }
+}
+
 function finiteNumber(value: unknown, path: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) fail("LESSON_PLAN_NUMBER", path, "expected a finite number");
   return value;
@@ -778,6 +822,28 @@ function validateCardSlot(value: unknown, path: string, sectionIndex: number): v
   positiveIndex(card.item, `${path}.item`);
   if (section > sectionIndex) fail("LESSON_PLAN_REFERENCE_ORDER", `${path}.section`, "a card is named in its own section or a later one");
 }
+
+/**
+ * The capability of the picture a card slot holds in the plan as written (the create in the slot's section that fills
+ * its item), or undefined when no picture fills it.
+ */
+function cardCapabilityAt(sections: readonly unknown[], value: unknown): string | undefined {
+  const card = value as { section?: unknown; item?: unknown };
+  const section = sections[Number(card.section) - 1] as { moments?: unknown } | undefined;
+  for (const moment of Array.isArray(section?.moments) ? section!.moments as unknown[] : []) {
+    const actions = (moment as { actions?: unknown } | null)?.actions;
+    for (const raw of Array.isArray(actions) ? actions : []) {
+      const action = raw as { action?: unknown; kind?: unknown; reusable_item?: unknown; content?: { capability?: unknown } } | null;
+      if (action?.action === "create" && action.kind === "visual" && action.reusable_item === card.item) {
+        return typeof action.content?.capability === "string" ? action.content.capability : undefined;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** "a, b or c". */
+const orList = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names.join(""));
 
 function validateReference(value: unknown, path: string): LessonPlanReference {
   const ref = record(value, path);
@@ -1187,7 +1253,12 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
         } else if (actionKind === "card_move") {
           allowedKeys(action, ["action", "card", "to", "timing"], itemPath);
           validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
-          if (!["next_unit", "unit_asked", "start_unit"].includes(String(action.to))) fail("LESSON_PLAN_ANIMATION", `${itemPath}.to`, "a card's target is next_unit, unit_asked or start_unit");
+          // The card's own targets (its recipe's `card_moves`). A slot no such card fills is the compiler's to leave out,
+          // recorded, as it leaves out a move on a card drawn later.
+          const targets = recipeCardMoves(cardCapabilityAt(rawSections, action.card))?.targets;
+          if (targets ? !targets.includes(String(action.to)) : typeof action.to !== "string" || !action.to) {
+            fail("LESSON_PLAN_ANIMATION", `${itemPath}.to`, targets ? `a card's target is ${orList(targets)}` : "a card's target is one of the card's own targets");
+          }
           optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "animate") {
           allowedKeys(action, ["action", "number", "end_value", "easing", "duration_intent", "timing"], itemPath);
@@ -1260,11 +1331,14 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
         finiteNumber(activity.value, `${activityPath}.value`);
         if (finiteNumber(activity.tolerance, `${activityPath}.tolerance`) <= 0) fail("LESSON_PLAN_ACTIVITY", `${activityPath}.tolerance`, "tolerance must be positive");
       } else if (activity.kind === "card_practice") {
-        allowedKeys(activity, ["kind", "card", "amount", "unit", "prompt", "hints", "hint_after_attempts", "success_message"], activityPath);
+        // The card's own fields, as its recipe declares them (`card_practice.properties`). Their values are the card's to
+        // check (its limits drop only this task): here, their kinds. A slot no such card fills is the compiler's to drop,
+        // recorded; its fields are any card's.
+        const declared = recipeCardPractice(cardCapabilityAt(rawSections, activity.card))?.properties;
+        const fields = declared ? Object.keys(declared) : LESSON_PLAN_CAPABILITY_NAMES.flatMap((name) => Object.keys(recipeCardPractice(name)?.properties ?? {}));
+        allowedKeys(activity, [...CARD_PRACTICE_KEYS, ...fields], activityPath);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
-        // The amount and unit are the card's to check (its limits drop only this task): here, their kinds.
-        if (typeof activity.amount !== "number" || !Number.isInteger(activity.amount) || activity.amount < 1) fail("LESSON_PLAN_ACTIVITY", `${activityPath}.amount`, "a practice amount is a whole number, 1 or more");
-        nonEmptyString(activity.unit, `${activityPath}.unit`, 40);
+        for (const [name, property] of Object.entries(declared ?? {})) validateCardPracticeField(activity[name], property, name, `${activityPath}.${name}`);
       } else if (activity.kind === "scene3d_view") {
         allowedKeys(activity, [
           "kind", "reference", "prompt", "controls", "match", "yaw", "pitch", "zoom",

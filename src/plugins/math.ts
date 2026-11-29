@@ -328,9 +328,10 @@ export const MATH_RECIPES = {
     // example and copies"): it states its own question as the first does.
     second_card: true,
     // Its demonstration: a target on the card's own counted in, by course visual (a moment's `times_ten_moves`), never
-    // a lesson number. Its practice: the amount and unit of another question of the card's own kind (a section's
-    // `times_ten_practice`), on the lesson's first card. Each is offered only with the recipe.
-    card_moves: { collection: "times_ten_moves", target: "counted_in", targets: TIMES_TEN_TARGETS },
+    // a lesson number; `start_unit` starts it again (the replay). Its practice: the amount and unit of another question
+    // of the card's own kind (a section's `times_ten_practice`), on the lesson's first card; the plan checks each field's
+    // kind from its property here, the card what it means. Each is offered only with the recipe.
+    card_moves: { collection: "times_ten_moves", target: "counted_in", targets: TIMES_TEN_TARGETS, restart: "start_unit" },
     card_practice: { collection: "times_ten_practice", properties: {
       amount: { type: "integer", minimum: 1 },
       unit: { enum: TIMES_TEN_PLACES },

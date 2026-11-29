@@ -1,7 +1,7 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
-import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, countRange, isNumberLineCapability, recipeDeclares, recipeNumberRole, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
+import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, recipeNumberRole, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
 import { PLUGIN_COMPILERS, VISUAL_COMPILERS } from "./plugins/compilers.js";
 import { INSTALLED_PLUGINS, RECIPE_PLUGIN } from "./plugins/index.js";
@@ -36,8 +36,11 @@ export interface CompiledLessonPlan {
    * Present only when a card moved. The card is named by its slot in the compiled plan.
    */
   card_moves?: Array<{ section: number; moment: number; card: { section: number; item: number }; target: string; step: number }>;
-  /** The practices a card built into a task (`card_practice`), by the card's slot in the compiled plan. Present only when one did. */
-  card_practices?: Array<{ section: number; card: { section: number; item: number }; amount: number; unit: string }>;
+  /**
+   * The practices a card built into a task (`card_practice`), by the card's slot in the compiled plan, each with the
+   * card's own fields as written, in the order its recipe declares them. Present only when one did.
+   */
+  card_practices?: Array<{ section: number; card: { section: number; item: number }; fields: Record<string, unknown> }>;
 }
 
 /** Compiled kinds a lesson number can drive: every output kind of a registered recipe with number inputs. */
@@ -679,6 +682,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   // Cards moved by targets on them (`card_move`), by the slot their create fills ("section:item"), and each one's step
   // as the lesson plays (0 is its start).
   const slotVisuals = new Map<string, CompiledVisual>();
+  // The capability each such slot's create names: its recipe declares the card's targets, restart and practice fields.
+  const slotCapabilities = new Map<string, string>();
   const cardSteps = new Map<CompiledVisual, number>();
   // What played on each card, as it plays, and the practices that became tasks: later sections are told these.
   const cardMovesPlayed: NonNullable<CompiledLessonPlan["card_moves"]> = [];
@@ -757,14 +762,17 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           actions.push(...(mover.visual.mover!.opening ?? []).map((action) => ({ ...action, ...actionWhen("before_speech") })));
         }
       }
-      // A target on a card that starts it again (`start_unit`): a replay of the card's own variables, from its start.
+      // A target on a card that starts it again (its recipe's `card_moves.restart`; the times-ten card's `start_unit`):
+      // a replay of the card's own variables, from its start.
       for (const item of moment.actions) {
-        if (item.action !== "card_move" || item.to !== "start_unit") continue;
-        const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
+        if (item.action !== "card_move") continue;
+        const slot = `${item.card.section}:${item.card.item}`;
+        if (item.to !== recipeCardMoves(slotCapabilities.get(slot))?.restart) continue;
+        const visual = slotVisuals.get(slot);
         if (!visual?.card) continue;
         cardSteps.set(visual, 0);
         for (const variable of visual.card.replay) replayed.add(variable);
-        cardMovesPlayed.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, target: "start_unit", step: 0 });
+        cardMovesPlayed.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, target: item.to, step: 0 });
       }
       // This moment's animations of such a visual are one teaching step: applied lowest place first, and
       // played where the first of them stands. Worked out at that first animation, so a card drawn earlier
@@ -868,7 +876,10 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
                 if (visual.mover.unbound) for (const number of visual.mover.numbers) unboundNumbers.add(number);
               }
             }
-            if (Number.isInteger(item.reusable_item)) slotVisuals.set(`${sectionIndex}:${item.reusable_item}`, visual);
+            if (Number.isInteger(item.reusable_item)) {
+              slotVisuals.set(`${sectionIndex}:${item.reusable_item}`, visual);
+              slotCapabilities.set(`${sectionIndex}:${item.reusable_item}`, visualContent.capability);
+            }
             if (visual.card && !existing) cardSteps.set(visual, 0);
             wholeTargets.set(alias, visual.whole);
             partTargets.set(alias, visual.parts);
@@ -954,7 +965,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           const phase = (timing: unknown) => PHASES.indexOf(String(timing ?? "during_speech"));
           const written = writtenHere.get(visual);
           const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
-          if (item.to === "start_unit") {
+          if (item.to === recipeCardMoves(slotCapabilities.get(`${item.card.section}:${item.card.item}`))?.restart) {
             // The replay is the moment's start (above); the moment looks at the card.
             actions.push({ do: "focus", targets: [visual.whole], intent: compileText(plan, "继续观察已有的同一画面"), ...when } as AuthoringAction);
             return;
@@ -1103,11 +1114,14 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         ...(praise ? { success_message: praise } : {}),
       };
       if (activity.kind === "card_practice") {
-        // The learner's practice on a card (the times-ten card): the card builds the task from the stated fields; a
-        // practice it cannot set goes alone, recorded, never the lesson.
-        const visual = slotVisuals.get(`${activity.card.section}:${activity.card.item}`);
+        // The learner's practice on a card: the card builds the task from its own fields (as its recipe declares them,
+        // `card_practice.properties`; the times-ten card's amount and unit); a practice it cannot set goes alone,
+        // recorded, never the lesson.
+        const slot = `${activity.card.section}:${activity.card.item}`;
+        const visual = slotVisuals.get(slot);
+        const fields = cardPracticeFields(slotCapabilities.get(slot), activity);
         const own = visual?.card?.practice
-          ? visual.card.practice({ amount: activity.amount, unit: activity.unit }, [activity.prompt, ...activity.hints])
+          ? visual.card.practice(fields, [activity.prompt, ...activity.hints])
           : { drop: `no card drawn in section ${activity.card.section}, item ${activity.card.item} takes a practice`, reason: "practice_not_on_card" };
         if ("drop" in own) {
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: own.reason ?? "nothing_to_do_on_card", task: taskAlias, detail: `${taskAlias} (${activityPath}): ${own.drop}` });
@@ -1118,7 +1132,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           as: `${taskAlias}-${index + 2}`, availability: { kind: "after_lesson" as const }, hints: [...common.hints],
           ...(common.hint_after_attempts ? { hint_after_attempts: common.hint_after_attempts } : {}), ...extra,
         } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number]));
-        cardPracticesBuilt.push({ section: sectionOffset + 1, card: { ...activity.card }, amount: activity.amount, unit: activity.unit });
+        cardPracticesBuilt.push({ section: sectionOffset + 1, card: { ...activity.card }, fields });
         return;
       }
       if (activity.kind === "number_target") {

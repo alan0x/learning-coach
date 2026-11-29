@@ -199,7 +199,7 @@ test("place_value_times_ten is a trial, off by default; with it on, the card tak
   assert.deepEqual([entry.number_inputs, entry.numbers_in_parameters, entry.program_number_inputs, entry.min_lesson_numbers, entry.wrong_number_moves, entry.number_roles], [[], true, undefined, undefined, undefined, undefined]);
   assert.deepEqual(offered.hooks, ["planned_variables"]);
   assert.deepEqual([entry.second_card, entry.second_card_label], [true, undefined]);
-  assert.deepEqual(entry.card_moves, { collection: "times_ten_moves", target: "counted_in", targets: ["next_unit", "unit_asked", "start_unit"] });
+  assert.deepEqual(entry.card_moves, { collection: "times_ten_moves", target: "counted_in", targets: ["next_unit", "unit_asked", "start_unit"], restart: "start_unit" });
   assert.equal(entry.card_practice.collection, "times_ten_practice");
   assert.deepEqual(offered.schema.times_ten_question.required, ["kind", "amount", "unit", "asked_unit"]);
   assert.deepEqual(offered.order, ["times_ten_question"]);
