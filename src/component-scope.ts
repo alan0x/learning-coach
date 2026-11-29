@@ -74,16 +74,18 @@ export interface ComponentScope {
 
 /**
  * The components a lesson is offered (the Jev probe's rule, 2026-11-28). When `none` scores above every component,
- * none: the lesson uses the general board tools only (formulas and notes). Otherwise the COMPONENT_PICK_MAX scored
- * recipes Coach offers with the highest scores, however small (rank decides, there is no floor), a tie in catalog
- * order. A scored ID Coach does not offer is left out and listed, never an error: the host may know components this
- * Coach does not offer. A tie between `none` and the top component offers the components.
+ * none: the lesson uses the general board tools only (formulas and notes). Otherwise the COMPONENT_PICK_MAX recipes
+ * Coach offers with the highest scores above 0, however small (rank decides among them), a tie in catalog order. A
+ * recipe Jev scored 0 is never picked (the paid run on d1e16fd, 2026-11-28: PT-01 was offered function_plot and
+ * unit_circle_projection to fill three), so when none scores above 0 the lesson is offered none. A scored ID Coach does
+ * not offer is left out and listed, never an error: the host may know components this Coach does not offer. A tie
+ * between `none` and the top component offers the components.
  */
 export function pickComponents(scores: ComponentScores, offered: readonly string[]): ComponentScope {
   const components = Object.entries(scores).filter(([id]) => id !== NO_COMPONENT);
   const noneFirst = Object.hasOwn(scores, NO_COMPONENT) && components.every(([, score]) => scores[NO_COMPONENT]! > score);
   const picked = noneFirst ? [] : offered
-    .flatMap((component, order) => (Object.hasOwn(scores, component) ? [{ component, score: scores[component]!, order }] : []))
+    .flatMap((component, order) => (Object.hasOwn(scores, component) && scores[component]! > 0 ? [{ component, score: scores[component]!, order }] : []))
     .sort((left, right) => right.score - left.score || left.order - right.order)
     .slice(0, COMPONENT_PICK_MAX)
     .map(({ component, score }) => ({ component, score }));

@@ -7276,7 +7276,7 @@ function parseComponentScores(value) {
 function pickComponents(scores, offered) {
   const components = Object.entries(scores).filter(([id]) => id !== NO_COMPONENT);
   const noneFirst = Object.hasOwn(scores, NO_COMPONENT) && components.every(([, score]) => scores[NO_COMPONENT] > score);
-  const picked = noneFirst ? [] : offered.flatMap((component, order) => Object.hasOwn(scores, component) ? [{ component, score: scores[component], order }] : []).sort((left, right) => right.score - left.score || left.order - right.order).slice(0, COMPONENT_PICK_MAX).map(({ component, score }) => ({ component, score }));
+  const picked = noneFirst ? [] : offered.flatMap((component, order) => Object.hasOwn(scores, component) && scores[component] > 0 ? [{ component, score: scores[component], order }] : []).sort((left, right) => right.score - left.score || left.order - right.order).slice(0, COMPONENT_PICK_MAX).map(({ component, score }) => ({ component, score }));
   return {
     scores,
     picked,

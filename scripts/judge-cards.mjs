@@ -62,6 +62,16 @@ export function tasksOn(tasks, as) {
 }
 
 /**
+ * The tasks that work a card: their completion is its fact or an operation is on it. A typed question only anchored
+ * beside it (an answer typed in the host's box) neither starts nor taps it (settled after the paid run on d1e16fd,
+ * 2026-11-28, PT-11: a typed question in the section that draws a second card sits by that card, as every typed question
+ * sits by its section's last card; no routing ever moved one to the first card).
+ */
+export function tasksWorking(tasks, as) {
+  return (tasks ?? []).filter((task) => task.completion?.node === as || (task.allowed_operations ?? []).some((operation) => operation.node === as));
+}
+
+/**
  * The checks every second card takes, for a kind's judge. `read(content, values)` reads the card at those values;
  * `kind` gives, for a card read at a state: `example` (its pair as text), `same(card, pair)` (the same example, or a
  * question or practice pair), `fresh(card)` (a fault or undefined), `position(card)` (how far the demonstration is, a
@@ -95,8 +105,10 @@ export function judgeSecondCards({ cards, tasks, question, practices, read, kind
     const end = kind.end(first.card);
     const reached = later.some((state, k) => !restarts(state.via) && state.via !== "write" && positions[k + 1] === end && positions[k + 1] > positions[k]);
     check(`${label}its demonstration plays to its end`, reached, `moves ${moves}; its end is ${end}, reached by a move forward`);
-    const on = tasksOn(tasks, card.as);
-    check(`${label}no task is anchored on it`, on.length === 0, on.map((task) => task.as ?? task.prompt).join(", "));
+    // The practice stays on the first card (#199): no task works a second card. A typed question beside it is a question
+    // about its example, as one beside the first card is about the question.
+    const on = tasksWorking(tasks, card.as);
+    check(`${label}no task works it`, on.length === 0, on.map((task) => task.as ?? task.prompt).join(", "));
   }
   return seconds;
 }

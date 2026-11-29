@@ -152,7 +152,7 @@ test("make_ten is a trial, off by default; with it on, the card takes no lesson 
   for (const gone of ["依次写四个数", "第五个数", "动画到10", "example_first_addend", "card_activities", "只到9"]) assert.equal(guidance.includes(gone), false, gone);
   assert.ok(!/滑块|slider|拖|按钮/u.test(guidance), "the guidance names no control");
   // Tracked, not capped (owner, 2026-11-24).
-  assert.equal(Buffer.byteLength(guidance), 2288);
+  assert.equal(Buffer.byteLength(guidance), 2370);
 });
 
 test("the schemas: with the trial off nothing of the card appears; with it on, the question, the card's moves and its practice", () => {
@@ -177,7 +177,7 @@ test("the schemas: with the trial off nothing of the card appears; with it on, t
   // A later section names only the cards of the kind planned up to it; the practice only the lesson's first card.
   const moment = on.section2.properties.moments.items.properties;
   assert.deepEqual(moment.make_ten_moves.items.properties.course_visual, { enum: [1, 2] });
-  assert.deepEqual(on.section2.properties.make_ten_practice.items.properties.course_visual, { enum: [1] });
+  assert.deepEqual(on.section2.properties.make_ten_practice.properties.course_visual, { enum: [1] });
   assert.deepEqual(on.section2.properties.course_visual_creates.properties.visual_2.properties.content.properties.parameters.required, ["make_ten_question"]);
 });
 
@@ -364,8 +364,10 @@ test("the practice is the learner's own pair, made ten by taps; then the row of 
     // Words that write the practice's sum give it away: the task is dropped and recorded, the lesson kept.
     ["leak", { numbers: [8, 6], practice: [7, 5], prompt: "Make a ten: 7 + 5 = 12." }, "en-US"],
     ["leak-hint", { numbers: [4, 9], practice: [3, 8], hints: ["和是１１。"] }, "zh-CN"],
-    // The praise too: it shows on the tap task, just before the row asks for the sum (review of #215).
+    // The praise is not: it shows on the row that ends the practice, where the sum is right (the paid run on d1e16fd).
     ["leak-praise", { numbers: [8, 6], practice: [7, 5], praise: "Yes: 7 + 5 = 12!" }, "en-US"],
+    // Praise whose sum is false goes alone, recorded; the practice stays.
+    ["false-praise", { numbers: [8, 6], practice: [7, 5], praise: "Yes: 7 + 5 = 13!" }, "en-US"],
     ["praise", { numbers: [8, 6], practice: [7, 5], praise: "You filled the frame!" }, "en-US"],
     // Writing the pair, or ten, is fine.
     ["pair-words", { numbers: [8, 6], practice: [7, 5], prompt: "Now make a ten with 7 + 5: fill the 7's frame to 10." }, "en-US"],
@@ -391,12 +393,17 @@ test("the practice is the learner's own pair, made ten by taps; then the row of 
   assert.deepEqual([zhRow.prompt, zhRow.completion.parts.filter((part) => part.blank).map((part) => part.blank.answer), zhRow.completion.parts[3].blank.label], ["写成算式。", ["1", "2", "1", "11"], "凑成十"]);
   // The hint follows the row's order: with the bigger number second (3 + 8 = 1 + 2 + 8), the ones left come first.
   assert.deepEqual(zhRow.hints, ["先读另一框剩下的，再读满十的那一框。"]);
-  for (const id of ["leak", "leak-hint", "leak-praise"]) {
+  for (const id of ["leak", "leak-hint"]) {
     assert.deepEqual(result[id].lesson.lesson.tasks, undefined, id);
     assert.deepEqual(result[id].adjustments.map((adjustment) => [adjustment.kind, adjustment.reason]), [["activity_removed", "practice_answer_in_words"]], id);
   }
   assert.deepEqual(result["pair-words"].lesson.lesson.tasks.map((each) => each.completion.kind), ["card_fact", "numeric_row"]);
-  assert.deepEqual([result.praise.lesson.lesson.tasks[0].success_message, result.praise.adjustments], ["You filled the frame!", []]);
+  // The model's praise ends the practice: on the row (in place of the card's own line), never on the tap before it.
+  const ends = (id) => result[id].lesson.lesson.tasks.map((each) => each.success_message ?? null);
+  assert.deepEqual([ends("praise"), result.praise.adjustments], [[null, "You filled the frame!"], []]);
+  assert.deepEqual([ends("leak-praise"), result["leak-praise"].adjustments], [[null, "Yes: 7 + 5 = 12!"], []]);
+  assert.deepEqual(ends("false-praise"), [null, "7 + 5 = 7 + 3 + 2 = 10 + 2 = 12"]);
+  assert.deepEqual(result["false-praise"].adjustments.map((each) => [each.kind, each.reason]), [["success_message_removed", "praise_false_arithmetic"]]);
   assert.deepEqual(result.typed.lesson.lesson.tasks.map((each) => [each.completion.kind, each.completion.answer]), [["card_fact", undefined], ["numeric_row", undefined], ["numeric_answer", "14"]]);
 });
 
@@ -428,7 +435,7 @@ test("an addend the plan cannot take (as text, not whole, or missing) leaves tha
     const out = {};
     for (const [name, change] of [["text", (entry) => { entry.first_addend = "7"; }], ["fraction", (entry) => { entry.first_addend = 7.5; }], ["missing", (entry) => { delete entry.second_addend; }]]) {
       const plan = sp.makeTenPlan({ numbers: [8, 6], practice: [7, 5] });
-      out[name] = await run(plan, { reply: (request, draft) => { for (const entry of draft.make_ten_practice ?? []) change(entry); return draft; } });
+      out[name] = await run(plan, { reply: (request, draft) => { for (const entry of [].concat(draft.make_ten_practice ?? [])) change(entry); return draft; } });
     }
     console.log(JSON.stringify(out));
   `);

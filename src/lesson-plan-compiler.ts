@@ -1121,23 +1121,37 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
       if (activity.kind === "card_practice") {
         // The learner's practice on a card: the card builds the task from its own fields (as its recipe declares them,
         // `card_practice.properties`; the times-ten card's amount and unit); a practice it cannot set goes alone,
-        // recorded, never the lesson. Every word the learner reads is checked for the answer, the praise too: it shows
-        // on the tap task, just before the card's own answer row asks for that answer (review of #215).
+        // recorded, never the lesson. The goal and hints are checked for the answer: the learner reads them before
+        // finding it. The praise is not (the paid run on d1e16fd, 2026-11-28: "5 tenths is equal to 50 hundredths" cost
+        // 9 of 22 times-ten practices): it shows on the practice's last step, the card's answer row or the tap that
+        // ends it, where saying the answer is right; praise that states something false goes alone, recorded.
         const slot = `${activity.card.section}:${activity.card.item}`;
         const visual = slotVisuals.get(slot);
         const fields = cardPracticeFields(slotCapabilities.get(slot), activity);
         const own = visual?.card?.practice
-          ? visual.card.practice(fields, [activity.prompt, ...activity.hints, ...(praise ? [praise] : [])])
+          ? visual.card.practice(fields, [activity.prompt, ...activity.hints])
           : { drop: `no card drawn in section ${activity.card.section}, item ${activity.card.item} takes a practice`, reason: "practice_not_on_card" };
         if ("drop" in own) {
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: own.reason ?? "nothing_to_do_on_card", task: taskAlias, detail: `${taskAlias} (${activityPath}): ${own.drop}` });
           return;
         }
-        addTask({ ...common, ...own.task } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
-        own.then?.forEach((extra, index) => addTask({
-          as: `${taskAlias}-${index + 2}`, availability: { kind: "after_lesson" as const }, hints: [...common.hints],
-          ...(common.hint_after_attempts ? { hint_after_attempts: common.hint_after_attempts } : {}), ...extra,
-        } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number]));
+        // The card's own reading of the praise (the compare card: the wrong sign): a false claim drops the praise alone.
+        const falseClaim = praise ? own.praiseFault?.(praise) : undefined;
+        if (falseClaim) {
+          droppedPraise = { section: sectionOffset + 1, kind: "success_message_removed", reason: "praise_states_false", task: taskAlias, detail: `${taskAlias} (${activityPath}.success_message): ${falseClaim}` };
+          praise = undefined;
+        }
+        const { success_message: _onTheTap, ...tap } = common;
+        const rows = own.then ?? [];
+        const ended = (step: Record<string, unknown>) => (praise ? { ...step, success_message: praise } : step);
+        addTask((rows.length ? { ...tap, ...own.task } : ended({ ...tap, ...own.task })) as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
+        rows.forEach((extra, index) => {
+          const row = {
+            as: `${taskAlias}-${index + 2}`, availability: { kind: "after_lesson" as const }, hints: [...common.hints],
+            ...(common.hint_after_attempts ? { hint_after_attempts: common.hint_after_attempts } : {}), ...extra,
+          };
+          addTask((index === rows.length - 1 ? ended(row) : row) as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number]);
+        });
         cardPracticesBuilt.push({ section: sectionOffset + 1, card: { ...activity.card }, fields });
         return;
       }

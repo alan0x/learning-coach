@@ -136,7 +136,11 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
         // A card's own practice (the times-ten card): its fields, and its words as a goal (#205).
         const { card, prompt, ...rest } = payload;
         const named = cardOf(card, plan);
-        (cardPractices[named.practice.collection] ??= []).push({ course_visual: named.position, ...rest, goal: prompt });
+        // One object per card, as the schema offers it; a second one on the same card is written as a list, as a reply
+        // written before the single object did.
+        const entry = { course_visual: named.position, ...rest, goal: prompt };
+        const before = cardPractices[named.practice.collection];
+        cardPractices[named.practice.collection] = before === undefined ? entry : [...(Array.isArray(before) ? before : [before]), entry];
         continue;
       }
       const card = cardPractice(draft, activity);
