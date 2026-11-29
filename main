@@ -7240,6 +7240,54 @@ function pluginsOutsideScope(scope, lessonPlugins) {
   return Object.keys(lessonPlugins).filter((id) => !scope.scoped_plugins.includes(id));
 }
 
+// src/component-scope.ts
+var COMPONENT_PICK_MAX = 3;
+var NO_COMPONENT = "none";
+var ComponentScoresError = class extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+  code;
+};
+var COMPONENT_SCORES_UNAVAILABLE_REASONS = ["jev_not_configured", "jev_failed", "jev_timeout", "jev_no_component_answer"];
+function parseComponentScoresUnavailable(value, scores) {
+  if (value === void 0) return void 0;
+  if (scores !== void 0) {
+    throw new ComponentScoresError("LESSON_COMPONENT_SCORES_INVALID", "send component_scores or component_scores_unavailable, not both");
+  }
+  if (!COMPONENT_SCORES_UNAVAILABLE_REASONS.includes(value)) {
+    throw new ComponentScoresError("LESSON_COMPONENT_SCORES_INVALID", `component_scores_unavailable must be one of ${COMPONENT_SCORES_UNAVAILABLE_REASONS.join(", ")}`);
+  }
+  return value;
+}
+function parseComponentScores(value) {
+  if (value === void 0) return void 0;
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new ComponentScoresError("LESSON_COMPONENT_SCORES_INVALID", "component_scores must be an object mapping component IDs to scores from 0 to 1");
+  }
+  for (const [id, score] of Object.entries(value)) {
+    if (typeof score !== "number" || !Number.isFinite(score) || score < 0 || score > 1) {
+      throw new ComponentScoresError("LESSON_COMPONENT_SCORES_INVALID", `component_scores.${id} must be a number from 0 to 1`);
+    }
+  }
+  return Object.fromEntries(Object.entries(value));
+}
+function pickComponents(scores, offered) {
+  const components = Object.entries(scores).filter(([id]) => id !== NO_COMPONENT);
+  const noneFirst = Object.hasOwn(scores, NO_COMPONENT) && components.every(([, score]) => scores[NO_COMPONENT] > score);
+  const picked = noneFirst ? [] : offered.flatMap((component, order) => Object.hasOwn(scores, component) ? [{ component, score: scores[component], order }] : []).sort((left, right) => right.score - left.score || left.order - right.order).slice(0, COMPONENT_PICK_MAX).map(({ component, score }) => ({ component, score }));
+  return {
+    scores,
+    picked,
+    ignored_not_offered: components.map(([id]) => id).filter((id) => !offered.includes(id)),
+    none_first: noneFirst
+  };
+}
+function noComponents(unavailable) {
+  return { unavailable, picked: [], ignored_not_offered: [], none_first: false };
+}
+
 // src/main.ts
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname as dirname2, isAbsolute, resolve as resolve2, sep } from "node:path";
@@ -12909,7 +12957,9 @@ function parseCompleteLessonInput(raw) {
     "client_timing",
     "plugins",
     "plugin_confidence",
-    "plugin_source"
+    "plugin_source",
+    "component_scores",
+    "component_scores_unavailable"
   ]);
   for (const field of Object.keys(input)) {
     if (!allowedFields.has(field)) {
@@ -12962,6 +13012,15 @@ function parseCompleteLessonInput(raw) {
     if (error instanceof PluginSignalError) throw new ToolExecutionError(error.code, error.message);
     throw error;
   }
+  let componentScores;
+  let componentScoresUnavailable;
+  try {
+    componentScores = parseComponentScores(input.component_scores);
+    componentScoresUnavailable = parseComponentScoresUnavailable(input.component_scores_unavailable, input.component_scores);
+  } catch (error) {
+    if (error instanceof ComponentScoresError) throw new ToolExecutionError(error.code, error.message);
+    throw error;
+  }
   return {
     turn_id: validateTurnId(input.turn_id),
     learner_request: requireNonEmptyString(input.learner_request, "learner_request"),
@@ -12977,7 +13036,9 @@ function parseCompleteLessonInput(raw) {
     ...typeof input.camera_media === "string" ? { camera_media: requireNonEmptyString(input.camera_media, "camera_media") } : {},
     ...typeof input.selection_media === "string" ? { selection_media: requireNonEmptyString(input.selection_media, "selection_media") } : {},
     ...input.client_timing !== void 0 ? { client_timing: parseClientTiming(input.client_timing) } : {},
-    ...pluginSignal ? { plugin_signal: pluginSignal } : {}
+    ...pluginSignal ? { plugin_signal: pluginSignal } : {},
+    ...componentScores ? { component_scores: componentScores } : {},
+    ...componentScoresUnavailable ? { component_scores_unavailable: componentScoresUnavailable } : {}
   };
 }
 function parseSelectionToolInput(raw) {
@@ -15064,7 +15125,7 @@ async function main() {
       });
     };
     {
-      const { generateLessonPlanWithModel, INSTALLED_PLUGINS } = await import("./lesson-plan.js");
+      const { generateLessonPlanWithModel, INSTALLED_PLUGINS, OFFERED_RECIPES, inlinedSchemaBytes, lessonPlanFirstRequestSchema } = await import("./lesson-plan.js");
       let pluginSignal;
       try {
         pluginSignal = checkPluginIds(input.plugin_signal, INSTALLED_PLUGINS);
@@ -15073,12 +15134,34 @@ async function main() {
         throw error;
       }
       const subjectScope = shadowScope(pluginSignal, INSTALLED_PLUGINS);
+      const componentScope = input.component_scores ? pickComponents(input.component_scores, OFFERED_RECIPES) : input.component_scores_unavailable ? noComponents(input.component_scores_unavailable) : void 0;
+      const lessonInput = {
+        turn_id: input.turn_id,
+        learner_request: input.learner_request,
+        language: input.language,
+        learner_context: input.learner_context,
+        tutor_context: input.tutor_context,
+        teacher_profile: input.teacher_profile,
+        learner_background: input.learner_background,
+        current_lesson: input.current_lesson,
+        teacher_experiences: input.teacher_experiences,
+        input_modality: input.input_modality,
+        camera_input: input.request_source === "current_image",
+        selection_input: input.request_source === "ink_selection",
+        ...componentScope ? { offered_recipes: componentScope.picked.map(({ component }) => component) } : {}
+      };
       stageLog({
         stage: "lesson-plan-generation",
         turn_id: input.turn_id,
         status: "started",
         mode: "lesson_plan",
-        plugin_signal: subjectScope
+        plugin_signal: subjectScope,
+        // Logged before any call, so a schema the provider refuses still leaves its size (none when the request is
+        // answered without a call).
+        ...componentScope ? (() => {
+          const schema = lessonPlanFirstRequestSchema(lessonInput);
+          return { component_scope: { ...componentScope, ...schema ? { first_request_inlined_schema_bytes: inlinedSchemaBytes(schema) } : {} } };
+        })() : {}
       });
       const generatedLessonPlan = await generateLessonPlanWithModel(
         (request) => modelRouter.call({
@@ -15092,20 +15175,7 @@ async function main() {
           lessonPlanAttempt: request.attempt,
           ...request.include_camera_media ? { media: lessonImageMedia } : {}
         }),
-        {
-          turn_id: input.turn_id,
-          learner_request: input.learner_request,
-          language: input.language,
-          learner_context: input.learner_context,
-          tutor_context: input.tutor_context,
-          teacher_profile: input.teacher_profile,
-          learner_background: input.learner_background,
-          current_lesson: input.current_lesson,
-          teacher_experiences: input.teacher_experiences,
-          input_modality: input.input_modality,
-          camera_input: input.request_source === "current_image",
-          selection_input: input.request_source === "ink_selection"
-        },
+        lessonInput,
         {
           compile: { language: input.language },
           on_outline_ready: (event) => stageLog({

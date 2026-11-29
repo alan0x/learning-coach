@@ -24,6 +24,7 @@ import {
   validateLessonPlanNumbers,
   validateLessonPlanOutline,
   type LessonPlan,
+  type LessonPlanCapability,
   type LessonPlanNumber,
   type LessonPlanOutline,
   type ProgramNumberInput,
@@ -88,6 +89,12 @@ export interface LessonPlanGenerationInput {
   input_modality?: "text" | "voice";
   camera_input?: boolean;
   selection_input?: boolean;
+  /**
+   * The recipes this lesson's requests offer: the components a host-side selector picked (`pickComponents`; owner,
+   * 2026-11-28), in any order, each one Coach offers. Every request of the lesson then carries these alone (an empty
+   * list: none, the lesson uses formulas and notes only). Absent: every offered recipe, every request as before.
+   */
+  offered_recipes?: readonly string[];
 }
 
 export interface CameraLessonObservation {
@@ -166,19 +173,27 @@ export type LessonPlanGenerationResult = GeneratedLessonPlan | NonLessonPlanResp
 
 const ANSWER_ACTIVITY_RULE = "answer 只写一个数（整数、小数、分数 3/4、带分数 2 3/4），不带单位或 %，百分数题写百分号前的数并把 % 写入 unit；check 写只含数字的算式（如 2*3/4），程序核对它与 answer 相等；结果要四舍五入时 answer 写成小数（如 11.21、2.0），题目写明保留几位小数，程序按位数核对；题目要求最简分数时 simplest_fraction 必须为 true，否则没约分的答案也算对；unit 只写单位，没有就省略；hints 写 1–2 条不给出答案的提示。";
 
-const OUTLINE_SYSTEM_PROMPT = [
+// The outline's rules. `visualsOffered` false: the request offers no picture (no component picked, or the picked ones
+// taken out), so the rules on choosing pictures give way to one that says so; with pictures they are as they were.
+const outlineSystemPrompt = (visualsOffered: boolean) => [
   `设计完整课程目录，不生成 OLL、执行 ID、组件名或自由对象名。`,
-  `- 需要同步对照的图复用同一共享数值，并通过 supporting/comparison 声明关联；不要用两个独立 main 图表示同一联动关系。`,
-  `- visual_recipes 为 [features,numbers,purpose]。course_visuals 选其中 features，只列必要画面；后续复用，确需并排才建 comparison，supporting/comparison 指向较早画面。`,
-  `- 选择图形特征时，以本节需要展示的数学关系为依据；不能仅因讲解中出现某个数学对象，就选用包含该对象的图形特征。`,
-  promptSlot("outline.visual_choice"),
+  ...(visualsOffered ? [
+    `- 需要同步对照的图复用同一共享数值，并通过 supporting/comparison 声明关联；不要用两个独立 main 图表示同一联动关系。`,
+    `- visual_recipes 为 [features,numbers,purpose]。course_visuals 选其中 features，只列必要画面；后续复用，确需并排才建 comparison，supporting/comparison 指向较早画面。`,
+    `- 选择图形特征时，以本节需要展示的数学关系为依据；不能仅因讲解中出现某个数学对象，就选用包含该对象的图形特征。`,
+    promptSlot("outline.visual_choice"),
+  ] : [
+    `- 本课没有可用的交互画面（visual_recipes 为空），用板书的公式、笔记和讲解来教；在 reusable_items 中声明要留在板上、结束时回看的公式或笔记。`,
+  ]),
   `- numbers 只写有教学作用的共享数值、范围和初值，顺序依 visual_recipes 的 numbers；控件与步长由程序生成。`,
   `- request_coverage 依 request_parts 顺序覆盖：可实现写 teach+章节。只是要求的互动或画面形式做不到（如可自由拖动顶点的任意三角形），但数学内容能用已有画面讲对时，写 teach 并换成可实现的画面，在第一节旁白里用一句话说明换成了什么；只有数学内容本身无法正确呈现时才写 unsupported、空章节及原因，禁止错误替代。`,
   `- 按独立教学目标和学习进程分节，不按主题数或画面数分节。每节只承担一个完成后可验证的目标；连续推导及须同步观察的画面留在同一节的多个 moment。简单问题能围绕一个目标讲清时用 1 节；若须分别建立直觉、纠错或解释原理、推导或演示、应用、检查掌握中的多个目标，拆成 2–4 节。不要为凑节数重复开场、定义或总结，也不要把本应独立的推导、应用和检查全塞进一节。每节都要带来新的东西：新的例子、新的步骤，或学生课后自己动手；后面的节不重讲前面已经展示过的内容，没有新东西的节不要规划。为什么须推导，怎么算须步骤与检验，是什么须直觉与边界。不猜年级；close 只总结。`,
   `只返回符合响应 Schema 的 JSON。`,
 ].filter(Boolean).join("\n");
 
-const SECTION_SYSTEM_PROMPT = [
+// The prompts that name an offered card's own practice field (`cardPracticeRule`) are built for the recipes the lesson
+// offers; for every offered recipe they are the text they always were.
+const sectionSystemPrompt = (offered: readonly LessonPlanCapability[]) => [
   `只编写课程目录指定的一节，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
   `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 目录中本节 create 的画面按顺序写入 course_visual_creates 并指定 moment；reuse 的画面不得重建。目录声明的公式和笔记分别按顺序写入 reusable_math_creates、reusable_note_creates；空清单省略。`,
@@ -188,7 +203,7 @@ const SECTION_SYSTEM_PROMPT = [
   promptSlot("section.formulas"),
   `- animations 只写数值、目标和节奏；程序生成缓动。连续演示承接当前状态；独立重演才在 moment 写 restart_numbers（数值位置列表，起点由程序取初值），不要每段都重置；目标已是当前值则无需动画。`,
   `- 课中教师演示并配动画，学生不动手。课后练习不是每节都要有；要留练习时写在 card_activities 或 number_activities，邀请只放最后一个 moment，并说明是课后去做（如“下课后你来试试”）：课中学生还不能动手，不说“现在试试”。邀请只说要做的题（如“下课后你来试试 7 + 5”），就是练习的题，不说控件或怎么操作。number_activities 的目标值不同于课程结束时这个数的值（已经达到的不算练习）。有多个 number_activities 时学生按顺序完成，前一项结束时的数值会保留；后一项的 goal、提示和完成语按那时各数值的实际状态计算，不按初值算。`,
-  cardPracticeRule(),
+  cardPracticeRule(offered),
   `- 思考题课中只问不答；题与参考答案写入 reflection_activities，课后以收起的答案卡片出现。`,
   `- 本节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，写 1 道 answer_activities 让学生课后填数：用课中没算过的新数，课中不说答案。${ANSWER_ACTIVITY_RULE}`,
   promptSlot("section.bounds"),
@@ -197,7 +212,7 @@ const SECTION_SYSTEM_PROMPT = [
   `只返回符合响应 Schema 的 JSON。`,
 ].filter(Boolean).join("\n");
 
-const BOOTSTRAP_FIRST_SECTION_PROMPT = [
+const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
   `- first_section 只写 moments 以及可选的 card_activities、number_activities、scene3d_activities。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
@@ -210,7 +225,7 @@ const BOOTSTRAP_FIRST_SECTION_PROMPT = [
   promptSlot("section.formulas"),
   `- animations 只写数值、目标和节奏；程序生成缓动。连续演示承接当前状态；独立重演才在 moment 写 restart_numbers（数值位置列表，起点由程序取初值），不要每段都重置；目标已是当前值则无需动画。`,
   `- 课中教师演示并配动画，学生不动手。课后练习不是每节都要有；要留练习时写在 card_activities 或 number_activities，邀请只放最后一个 moment，并说明是课后去做（如“下课后你来试试”）：课中学生还不能动手，不说“现在试试”。邀请只说要做的题（如“下课后你来试试 7 + 5”），就是练习的题，不说控件或怎么操作。number_activities 的目标值不同于课程结束时这个数的值（已经达到的不算练习）。有多个 number_activities 时学生按顺序完成，前一项结束时的数值会保留；后一项的 goal、提示和完成语按那时各数值的实际状态计算，不按初值算。`,
-  cardPracticeRule(),
+  cardPracticeRule(offered),
   promptSlot("section.bounds"),
   promptSlot("section.linked_numbers", "联动图引用同一 numbers；"),
   promptSlot("section.constructions"),
@@ -221,8 +236,8 @@ const BOOTSTRAP_FIRST_SECTION_PROMPT = [
  * cannot carry) is practised in its own field, never in card_activities or number_activities. Only while such a recipe
  * is offered, so requests without it are unchanged.
  */
-function cardPracticeRule(): string {
-  const collections = LESSON_PLAN_CAPABILITY_NAMES.flatMap((capability) => {
+function cardPracticeRule(offered: readonly LessonPlanCapability[]): string {
+  const collections = offered.flatMap((capability) => {
     const practice = (LESSON_PLAN_CAPABILITY_REGISTRY[capability] as { card_practice?: { collection: string } }).card_practice;
     return practice ? [practice.collection] : [];
   });
@@ -263,63 +278,63 @@ function withContextRules(systemPrompt: string, context: Record<string, unknown>
   return rules.length ? `${systemPrompt}\n\n${rules.join("\n")}` : systemPrompt;
 }
 
-const BOOTSTRAP_SYSTEM_PROMPT = `${OUTLINE_SYSTEM_PROMPT}
+const bootstrapSystemPrompt = (offered: readonly LessonPlanCapability[]) => `${outlineSystemPrompt(offered.length > 0)}
 
-${BOOTSTRAP_FIRST_SECTION_PROMPT}
+${bootstrapFirstSectionPrompt(offered)}
 
 只返回符合响应 Schema 的 JSON。`;
 
-const ADMISSION_BOOTSTRAP_SYSTEM_PROMPT = `用户正尝试从文字输入或语音输入开始一整节白板课程。先判断当前内容是否足以确定课程主题，不要从可用画面或数学能力猜测用户没有表达的主题。
+const admissionBootstrapSystemPrompt = (offered: readonly LessonPlanCapability[]) => `用户正尝试从文字输入或语音输入开始一整节白板课程。先判断当前内容是否足以确定课程主题，不要从可用画面或数学能力猜测用户没有表达的主题。
 - generate_lesson：用户提出了学习问题、解释请求，或清楚说出了想学习的主题。简短但明确的主题（例如“勾股定理”）也属于这一类。此时 course 必须同时包含完整 outline 和 first_section，learner_response 留空。
 - clarify：这是真实话语，但内容残缺、含义不清或没有说明要学什么，无法可靠确定课程主题。此时 course 必须为 null，用 learner_response 简短追问用户想学习什么。例如 “The book.” 应追问用户想了解这本书的什么内容，而不是猜成数学课程。
 - ignore：只是语气词、口头填充或没有可回应内容。此时 course 必须为 null，learner_response 留空。
 只做上述语义判断，不使用字数、语言或固定关键词作为规则。
 
-${BOOTSTRAP_SYSTEM_PROMPT}`;
+${bootstrapSystemPrompt(offered)}`;
 
-const ADMISSION_OUTLINE_SYSTEM_PROMPT = `用户正尝试从文字输入或语音输入开始一整节白板课程。先判断当前内容是否足以确定课程主题，不要从可用画面或数学能力猜测用户没有表达的主题。
+const admissionOutlineSystemPrompt = (visualsOffered: boolean) => `用户正尝试从文字输入或语音输入开始一整节白板课程。先判断当前内容是否足以确定课程主题，不要从可用画面或数学能力猜测用户没有表达的主题。
 - generate_lesson：用户提出了学习问题、解释请求，或清楚说出了想学习的主题。简短但明确的主题（例如“勾股定理”）也属于这一类。此时 course 必须包含完整课程目录，learner_response 留空。不要生成任何一节的旁白或板书内容。
 - clarify：这是真实话语，但内容残缺、含义不清或没有说明要学什么，无法可靠确定课程主题。此时 course 必须为 null，用 learner_response 简短追问用户想学习什么。例如 “The book.” 应追问用户想了解这本书的什么内容，而不是猜成数学课程。
 - ignore：只是语气词、口头填充或没有可回应内容。此时 course 必须为 null，learner_response 留空。
 只做上述语义判断，不使用字数、语言或固定关键词作为规则。
 
-${OUTLINE_SYSTEM_PROMPT}`;
+${outlineSystemPrompt(visualsOffered)}`;
 
-const CAMERA_ADMISSION_OUTLINE_SYSTEM_PROMPT = `用户提交了一段文字或语音，同时附带了一张此刻的摄像头画面。只在这一次请求中读取图片。
+const cameraAdmissionOutlineSystemPrompt = (visualsOffered: boolean) => `用户提交了一段文字或语音，同时附带了一张此刻的摄像头画面。只在这一次请求中读取图片。
 - image_observation 必须忠实记录图片是否看清、实际看到了什么、哪些地方不确定。不要补写图片中不存在的题目、公式或文字。
 - 如果 request_parts 已清楚说明学习主题，以文字为主；无关背景不能改变主题。
 - 如果 request_parts 使用“这个、这里、这道题、我手上的内容”等指代，使用 image_observation 确定主题。
 - 图片无法看清且文字又不能独立确定主题时，返回 clarify 和简短追问，course 必须为 null。
 - 图片部分可读时，把不确定内容保留在 uncertainties 中，不要把猜测当成确定事实。
 
-${ADMISSION_OUTLINE_SYSTEM_PROMPT}`;
+${admissionOutlineSystemPrompt(visualsOffered)}`;
 
-const CAMERA_ADMISSION_BOOTSTRAP_SYSTEM_PROMPT = `用户提交了一段文字或语音，同时附带了一张此刻的摄像头画面。只在这一次请求中读取图片。
+const cameraAdmissionBootstrapSystemPrompt = (offered: readonly LessonPlanCapability[]) => `用户提交了一段文字或语音，同时附带了一张此刻的摄像头画面。只在这一次请求中读取图片。
 - image_observation 必须忠实记录图片是否看清、实际看到了什么、哪些地方不确定。不要补写图片中不存在的题目、公式或文字。
 - 如果 request_parts 已清楚说明学习主题，以文字为主；无关背景不能改变主题。
 - 如果 request_parts 使用“这个、这里、这道题、我手上的内容”等指代，使用 image_observation 确定主题。
 - 图片无法看清且文字又不能独立确定主题时，返回 clarify 和简短追问，course 必须为 null。
 - 图片部分可读时，把不确定内容保留在 uncertainties 中，不要把猜测当成确定事实。
 
-${ADMISSION_BOOTSTRAP_SYSTEM_PROMPT}`;
+${admissionBootstrapSystemPrompt(offered)}`;
 
-const SELECTION_ADMISSION_OUTLINE_SYSTEM_PROMPT = `用户提交了一段文字或语音，同时附带了一张刚刚从白板框选出的手写内容图片（包含手写笔迹，也可能包含被手写圈选/框选的白板卡片、公式或图表）。只读取这个选区，不要把选区之外的白板内容当作输入。
+const selectionAdmissionOutlineSystemPrompt = (visualsOffered: boolean) => `用户提交了一段文字或语音，同时附带了一张刚刚从白板框选出的手写内容图片（包含手写笔迹，也可能包含被手写圈选/框选的白板卡片、公式或图表）。只读取这个选区，不要把选区之外的白板内容当作输入。
 - image_observation 必须忠实记录选区是否看清、实际看到了什么（包括白板卡片中的文字、LaTeX公式、图表或手写笔迹）。不要补写图片中不存在的题目、公式或文字。
 - 选区是用户明确指定的学习对象。若用户用手写线条/笔迹圈出或指向了某张卡片/公式，应重点理解被圈出/指向的白板卡片与核心知识点。request_parts 使用“这个、这里、这个公式”等指代时，必须结合 image_observation 与 request_parts 确定课程主题。
 - 如果 request_parts 已经给出具体教学要求或选中的白板内容，将它与选区内容合并理解；不要用无关知识替换选区里的表达式。
 - 选区无法看清且文字又不能独立确定主题时，返回 clarify，要求用户重新框选或写大一些，course 必须为 null。
 - 选区部分可读时，把不确定内容保留在 uncertainties 中，不要把猜测当成确定事实。
 
-${ADMISSION_OUTLINE_SYSTEM_PROMPT}`;
+${admissionOutlineSystemPrompt(visualsOffered)}`;
 
-const SELECTION_ADMISSION_BOOTSTRAP_SYSTEM_PROMPT = `用户提交了一段文字或语音，同时附带了一张刚刚从白板框选出的手写内容图片（包含手写笔迹，也可能包含被手写圈选/框选的白板卡片、公式或图表）。只读取这个选区，不要把选区之外的白板内容当作输入。
+const selectionAdmissionBootstrapSystemPrompt = (offered: readonly LessonPlanCapability[]) => `用户提交了一段文字或语音，同时附带了一张刚刚从白板框选出的手写内容图片（包含手写笔迹，也可能包含被手写圈选/框选的白板卡片、公式或图表）。只读取这个选区，不要把选区之外的白板内容当作输入。
 - image_observation 必须忠实记录选区是否看清、实际看到了什么（包括白板卡片中的文字、LaTeX公式、图表或手写笔迹）。不要补写图片中不存在的题目、公式或文字。
 - 选区是用户明确指定的学习对象。若用户用手写线条/笔迹圈出或指向了某张卡片/公式，应重点理解被圈出/指向的白板卡片与核心知识点。request_parts 使用“这个、这里、这个公式”等指代时，必须结合 image_observation 与 request_parts 确定课程主题。
 - 如果 request_parts 已经给出具体教学要求或选中的白板内容，将它与选区内容合并理解；不要用无关知识替换选区里的表达式。
 - 选区无法看清且文字又不能独立确定主题时，返回 clarify，要求用户重新框选或写大一些，course 必须为 null。
 - 选区部分可读时，把不确定内容保留在 uncertainties 中，不要把猜测当成确定事实。
 
-${ADMISSION_BOOTSTRAP_SYSTEM_PROMPT}`;
+${admissionBootstrapSystemPrompt(offered)}`;
 
 function cameraObservation(value: unknown): CameraLessonObservation {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -450,11 +465,11 @@ function defaultCoverageSection(
 /**
  * The outline's numbers with the decimals the model wrote them with (OLL 0029: 0.70 is not 0.7), read from the raw
  * reply's own mantissa and scale before they are divided away, kept only when more than the value needs and at most
- * three, and only while a recipe that keeps them is offered (`keeps_written_decimals`: the compare card): without one
- * an outline is exactly as before.
+ * three, and only while a recipe that keeps them is offered (`keeps_written_decimals`: the compare card; offered to
+ * this lesson, `offered`): without one an outline is exactly as before.
  */
-function withWrittenDecimals(raw: unknown, coerced: unknown): unknown {
-  if (!LESSON_PLAN_CAPABILITY_NAMES.some((capability) => recipeDeclares(capability, "keeps_written_decimals"))) return coerced;
+function withWrittenDecimals(raw: unknown, coerced: unknown, offered: readonly LessonPlanCapability[]): unknown {
+  if (!offered.some((capability) => recipeDeclares(capability, "keeps_written_decimals"))) return coerced;
   const rawNumbers = (raw as { numbers?: unknown } | null)?.numbers;
   const numbers = (coerced as { numbers?: unknown } | null)?.numbers;
   if (!Array.isArray(rawNumbers) || !Array.isArray(numbers)) return coerced;
@@ -510,11 +525,22 @@ function lowerModelOutlineNumber(entry: unknown, index: number): unknown {
   return number;
 }
 
-function lowerModelOutline(value: unknown, requestPartCount = 0): unknown {
+/**
+ * The outline as the program reads it. A visual's features are matched among the recipes the request offered
+ * (`offered`), and a request that offered no visual (`visualsOffered` false: no component picked, or the only ones
+ * picked taken out) asked for no `course_visuals`, so the outline has none.
+ */
+function lowerModelOutline(
+  value: unknown,
+  requestPartCount: number,
+  offered: readonly LessonPlanCapability[],
+  visualsOffered: boolean,
+): unknown {
   const root = pruneModelNulls(value);
   if (!root || typeof root !== "object" || Array.isArray(root)) return root;
   const candidate = root as Record<string, unknown>;
   candidate.version = LESSON_PLAN_VERSION;
+  if (!visualsOffered && candidate.course_visuals === undefined) candidate.course_visuals = [];
   if (Array.isArray(candidate.numbers)) {
     candidate.numbers = candidate.numbers.map((entry, index) => lowerModelOutlineNumber(entry, index));
   }
@@ -582,7 +608,7 @@ function lowerModelOutline(value: unknown, requestPartCount = 0): unknown {
           }
           return feature;
         });
-        visual.capability = matchLessonPlanCapability(requestedFeatures as LessonPlanVisualFeature[]);
+        visual.capability = matchLessonPlanCapability(requestedFeatures as LessonPlanVisualFeature[], offered);
         delete visual.required_features;
       }
       const createSection = Number(visual.create_section);
@@ -632,6 +658,47 @@ function lowerModelOutline(value: unknown, requestPartCount = 0): unknown {
   close.focus = focus.reverse();
   candidate.close = close;
   return candidate;
+}
+
+/**
+ * A first section with nothing to keep: an outline whose section 1 declares no picture, formula or note (a board-only
+ * lesson, owner 2026-11-28, or any outline that declares none there). The first playable part needs one (the close
+ * points back at it, and OLL's close needs a focus), and both are the program's to give, never the model's to write,
+ * so section 1 gets an empty note slot, which that section writes (as `keepSectionItem` does), and a close with nothing
+ * else to point at focuses it; the program writes nothing in it. Without it such an outline was refused for a focus
+ * the model cannot write (LESSON_PLAN_CLOSE, LESSON_PLAN_PROGRESSIVE_FOCUS) until the lesson was lost. Returns true
+ * when it adds the slot.
+ */
+function addFirstSectionSlot(lowered: unknown): boolean {
+  if (!lowered || typeof lowered !== "object" || Array.isArray(lowered)) return false;
+  const candidate = lowered as Record<string, unknown>;
+  const close = candidate.close as Record<string, unknown> | undefined;
+  const first = Array.isArray(candidate.sections) ? candidate.sections[0] : undefined;
+  if (!close || typeof close !== "object" || !Array.isArray(close.focus) || !Array.isArray(candidate.course_visuals)) return false;
+  if (!first || typeof first !== "object" || Array.isArray(first)) return false;
+  const section = first as Record<string, unknown>;
+  if (!Array.isArray(section.reusable_items) || section.reusable_items.length) return false;
+  section.reusable_items = [{ kind: "board_item", board_kind: "note" }];
+  if (!close.focus.length) close.focus = [{ source: "reusable", section: 1, item: 1 }];
+  return true;
+}
+
+/**
+ * The kind of the last formula or note a first section written with its outline creates (math_creates, note_creates),
+ * read from the reply as written: section 1's slot takes it, so the section's own formula or note fills it.
+ */
+function lastBoardCreateKind(firstSection: unknown): "math" | "note" | undefined {
+  const moments = (firstSection as { moments?: unknown } | null)?.moments;
+  let kind: "math" | "note" | undefined;
+  if (!Array.isArray(moments)) return undefined;
+  for (const moment of moments) {
+    if (!moment || typeof moment !== "object") continue;
+    for (const [collection, each] of [["math_creates", "math"], ["note_creates", "note"]] as const) {
+      const entries = (moment as Record<string, unknown>)[collection];
+      if (Array.isArray(entries) && entries.some((entry) => entry && typeof entry === "object")) kind = each;
+    }
+  }
+  return kind;
 }
 
 /**
@@ -3673,6 +3740,47 @@ function locallyUnsupportedLessonRequest(request: string, language?: string): st
   return undefined;
 }
 
+/** The recipes a lesson's requests offer (`offered_recipes`), in catalog order; every offered recipe when absent. */
+function lessonOffer(input: LessonPlanGenerationInput): readonly LessonPlanCapability[] {
+  const picked = input.offered_recipes;
+  if (picked === undefined) return LESSON_PLAN_CAPABILITY_NAMES;
+  const unknown = picked.filter((name) => !(LESSON_PLAN_CAPABILITY_NAMES as readonly string[]).includes(name));
+  if (unknown.length) {
+    throw new LessonPlanError("LESSON_PLAN_CAPABILITY", "$offered_recipes", `not an offered recipe: ${unknown.join(", ")}`);
+  }
+  // Catalog order, never the selector's: the same picked set is always the same request.
+  return LESSON_PLAN_CAPABILITY_NAMES.filter((name) => picked.includes(name));
+}
+
+/** The first request's response schema (the combined outline and first section) on its route. */
+function firstRequestSchema(
+  observeCamera: boolean,
+  admissionInput: boolean,
+  requestPartCount: number,
+  offered: readonly LessonPlanCapability[],
+): LessonPlanJsonSchema {
+  return observeCamera
+    ? buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount, offered)
+    : admissionInput
+      ? buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount, offered)
+      : buildLessonPlanBootstrapJsonSchema(requestPartCount, offered);
+}
+
+/**
+ * The response schema of a lesson's first request, as generateLessonPlanWithModel sends it: a host traces its size
+ * (`inlinedSchemaBytes`) before the call, so a schema the provider refuses still leaves the number. Undefined when the
+ * request is answered without a call (`locallyUnsupportedLessonRequest`).
+ */
+export function lessonPlanFirstRequestSchema(input: LessonPlanGenerationInput): LessonPlanJsonSchema | undefined {
+  if (locallyUnsupportedLessonRequest(input.learner_request, input.language)) return undefined;
+  return firstRequestSchema(
+    input.camera_input === true || input.selection_input === true,
+    input.input_modality === "voice" || input.input_modality === "text",
+    requestParts(input).length,
+    lessonOffer(input),
+  );
+}
+
 export async function generateLessonPlanWithModel(
   model: LessonPlanModelCall,
   input: LessonPlanGenerationInput,
@@ -3691,6 +3799,24 @@ export async function generateLessonPlanWithModel(
   let context = inputContext(input);
   const fixedRequestParts = requestParts(input);
   const admissionInput = input.input_modality === "voice" || input.input_modality === "text";
+  // The recipes every request of this lesson offers: the host's picked components, or every recipe.
+  const offered = lessonOffer(input);
+  const sectionPrompt = sectionSystemPrompt(offered);
+  // Whether the accepted outline's section 1 has the program's note slot (`addFirstSectionSlot`).
+  let firstSlot = false;
+  // An outline as a reply wrote it, read as the program reads it (`visualsOffered`: the request offered a visual).
+  const readOutline = (raw: unknown, visualsOffered: boolean) => {
+    const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered);
+    const slot = addFirstSectionSlot(lowered);
+    return { outline: validateLessonPlanOutline(withWrittenDecimals(raw, lowered, offered), fixedRequestParts.length), slot };
+  };
+  const reportFirstSlot = async () => {
+    if (!firstSlot || !outline) return;
+    await options.on_program_adjustment?.({
+      kind: "reusable_item_added", section: 1, board_kind: outline.sections[0]!.reusable_items![0]!.board_kind as "math" | "note",
+      reason: "first_section_had_no_item", detail: "the outline declared no picture, formula or note in section 1; the section writes this one",
+    });
+  };
   let modelCalls = 0;
   let outline: LessonPlanOutline | undefined;
   // The card a create naming its first numbers is bound to the rest for: the card the program supplied numbers to,
@@ -3719,13 +3845,13 @@ export async function generateLessonPlanWithModel(
   // so the worst case is the lesson the request gets without them.
   const excludedCapabilities = new Set<string>();
   // The recipes the next request offers: a card's guidance can depend on them (`recipeGuidance`).
-  const offeredCapabilities = () => LESSON_PLAN_CAPABILITY_NAMES.filter((capability) => !excludedCapabilities.has(capability));
+  const offeredCapabilities = () => offered.filter((capability) => !excludedCapabilities.has(capability));
   // A fault only the outline can fix comes from a number line (values its ticks cannot hold, or no lesson
   // numbers). Every recipe in the family draws the same line from the same numbers, so the outline is
   // asked again without any of them: the worst case is the lesson the request gets without a number line.
   const excludeNumberLines = (from: LessonPlanOutline) => {
     if (![...outlineCapabilities(from)].some((capability) => isNumberLineCapability(capability))) return;
-    for (const capability of LESSON_PLAN_CAPABILITY_NAMES) if (isNumberLineCapability(capability)) excludedCapabilities.add(capability);
+    for (const capability of offered) if (isNumberLineCapability(capability)) excludedCapabilities.add(capability);
   };
   // A recipe that cannot draw the outline's values (a count beyond the unit-square array) names itself in
   // the fault; the outline is asked again without that recipe. Other outline faults are the number line's.
@@ -3820,28 +3946,24 @@ export async function generateLessonPlanWithModel(
       turn_id: input.turn_id,
       system_prompt: withContextRules(observeCamera
         ? input.selection_input === true
-          ? SELECTION_ADMISSION_BOOTSTRAP_SYSTEM_PROMPT
-          : CAMERA_ADMISSION_BOOTSTRAP_SYSTEM_PROMPT
+          ? selectionAdmissionBootstrapSystemPrompt(offered)
+          : cameraAdmissionBootstrapSystemPrompt(offered)
         : admissionInput
-          ? ADMISSION_BOOTSTRAP_SYSTEM_PROMPT
-          : BOOTSTRAP_SYSTEM_PROMPT, context),
+          ? admissionBootstrapSystemPrompt(offered)
+          : bootstrapSystemPrompt(offered), context),
       prompt: JSON.stringify({
         course_context: compactModelContext(context),
         request_parts: fixedRequestParts,
         visual_recipe_columns: ["features", "numbers", "purpose"],
-        visual_recipes: LESSON_PLAN_CAPABILITY_NAMES.map((capability) => [
+        visual_recipes: offered.map((capability) => [
           [...LESSON_PLAN_CAPABILITY_REGISTRY[capability].required_features],
           [...LESSON_PLAN_CAPABILITY_REGISTRY[capability].number_inputs],
-          recipeGuidance(capability, LESSON_PLAN_CAPABILITY_NAMES),
+          recipeGuidance(capability, offered),
         ]),
         first_section_to_write: 1,
         first_section_rule: "first_section must implement outline.sections[0]; outline is authoritative and the program assigns all execution references",
       }),
-      response_schema: observeCamera
-        ? buildCameraLessonPlanAdmissionBootstrapJsonSchema(fixedRequestParts.length)
-        : admissionInput
-          ? buildLessonPlanAdmissionBootstrapJsonSchema(fixedRequestParts.length)
-          : buildLessonPlanBootstrapJsonSchema(fixedRequestParts.length),
+      response_schema: firstRequestSchema(observeCamera, admissionInput, fixedRequestParts.length, offered),
       ...(observeCamera ? { include_camera_media: true } : {}),
     });
     const parsed = parseModelJson(raw, admissionInput ? "lessonPlanEnvelope" : "lessonPlanBootstrap");
@@ -3852,13 +3974,12 @@ export async function generateLessonPlanWithModel(
       throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanBootstrap.course", "expected outline and first_section");
     }
     const bootstrap = course as Record<string, unknown>;
-    outline = validateLessonPlanOutline(
-      withWrittenDecimals(bootstrap.outline, lowerModelOutline(
-        coerceLessonPlanOutlineModelNumbers(bootstrap.outline, fixedRequestParts.length),
-        fixedRequestParts.length,
-      )),
-      fixedRequestParts.length,
-    );
+    ({ outline, slot: firstSlot } = readOutline(bootstrap.outline, offered.length > 0));
+    // The slot is the kind of the last formula or note the reply's first section wrote, so the section as written
+    // fills it.
+    const writtenKind = firstSlot ? lastBoardCreateKind(bootstrap.first_section) : undefined;
+    if (writtenKind) outline.sections[0]!.reusable_items![0]!.board_kind = writtenKind;
+    await reportFirstSlot();
     programNumberCard = supplyProgramNumbers(outline, input.language)?.capability ?? soleProgramNumberCard(outline);
     for (const hooks of PLUGIN_HOOKS) hooks.prepare_outline?.(outline, { request: input.learner_request, language: input.language });
     try {
@@ -3872,7 +3993,7 @@ export async function generateLessonPlanWithModel(
       const numberDrops: ModelNumberDrop[] = [];
       const firstSection = lowerModelSectionDraft(
         reconcileBootstrapFirstSectionPositions(
-          coerceLessonPlanBootstrapSectionModelNumbers(bootstrap.first_section, numberDrops),
+          coerceLessonPlanBootstrapSectionModelNumbers(bootstrap.first_section, numberDrops, offered),
           outline,
         ),
         outline,
@@ -3929,13 +4050,8 @@ export async function generateLessonPlanWithModel(
       const partialOutline = completedJsonObjectProperty(partialResponse, "outline");
       if (partialOutline !== undefined) {
         try {
-          outline = validateLessonPlanOutline(
-            withWrittenDecimals(partialOutline, lowerModelOutline(
-              coerceLessonPlanOutlineModelNumbers(partialOutline, fixedRequestParts.length),
-              fixedRequestParts.length,
-            )),
-            fixedRequestParts.length,
-          );
+          ({ outline, slot: firstSlot } = readOutline(partialOutline, offered.length > 0));
+          await reportFirstSlot();
           sectionErrors.set(1, error);
         } catch (outlineValidationError) {
           outline = undefined;
@@ -3978,18 +4094,18 @@ export async function generateLessonPlanWithModel(
         turn_id: input.turn_id,
         system_prompt: withContextRules(observeCamera
           ? input.selection_input === true
-            ? SELECTION_ADMISSION_OUTLINE_SYSTEM_PROMPT
-            : CAMERA_ADMISSION_OUTLINE_SYSTEM_PROMPT
+            ? selectionAdmissionOutlineSystemPrompt(offeredCapabilities().length > 0)
+            : cameraAdmissionOutlineSystemPrompt(offeredCapabilities().length > 0)
           : admissionInput
-            ? ADMISSION_OUTLINE_SYSTEM_PROMPT
-            : OUTLINE_SYSTEM_PROMPT, context),
+            ? admissionOutlineSystemPrompt(offeredCapabilities().length > 0)
+            : outlineSystemPrompt(offeredCapabilities().length > 0), context),
         prompt: JSON.stringify({
           course_context: compactModelContext(stableCameraObservation
             ? { ...context, camera_observation: stableCameraObservation }
             : context),
           request_parts: fixedRequestParts,
           visual_recipe_columns: ["features", "numbers", "purpose"],
-          visual_recipes: LESSON_PLAN_CAPABILITY_NAMES.filter((capability) => !excludedCapabilities.has(capability)).map((capability) => [
+          visual_recipes: offeredCapabilities().map((capability) => [
             [...LESSON_PLAN_CAPABILITY_REGISTRY[capability].required_features],
             [...LESSON_PLAN_CAPABILITY_REGISTRY[capability].number_inputs],
             recipeGuidance(capability, offeredCapabilities()),
@@ -3997,22 +4113,16 @@ export async function generateLessonPlanWithModel(
           ...(outlineError ? { previous_validation_error: errorFeedback(outlineError) } : {}),
         }),
         response_schema: observeCamera
-          ? buildCameraLessonPlanAdmissionOutlineJsonSchema(fixedRequestParts.length)
+          ? buildCameraLessonPlanAdmissionOutlineJsonSchema(fixedRequestParts.length, [...excludedCapabilities], offered)
           : admissionInput
-            ? buildLessonPlanAdmissionOutlineJsonSchema(fixedRequestParts.length, [...excludedCapabilities])
-            : buildLessonPlanOutlineJsonSchema(fixedRequestParts.length, [...excludedCapabilities]),
+            ? buildLessonPlanAdmissionOutlineJsonSchema(fixedRequestParts.length, [...excludedCapabilities], offered)
+            : buildLessonPlanOutlineJsonSchema(fixedRequestParts.length, [...excludedCapabilities], offered),
         ...(observeCamera ? { include_camera_media: true } : {}),
       });
       const parsed = parseModelJson(raw, admissionInput ? "lessonPlanEnvelope" : "lessonPlanOutline");
       const admitted = admissionCourse(parsed, observeCamera);
       if (admitted.result) return admitted.result;
-      const candidateOutline = validateLessonPlanOutline(
-        withWrittenDecimals(admitted.course, lowerModelOutline(
-          coerceLessonPlanOutlineModelNumbers(admitted.course, fixedRequestParts.length),
-          fixedRequestParts.length,
-        )),
-        fixedRequestParts.length,
-      );
+      const { outline: candidateOutline, slot: candidateSlot } = readOutline(admitted.course, offeredCapabilities().length > 0);
       try {
         checkOutlineVisuals(candidateOutline, excludedCapabilities);
       } catch (error) {
@@ -4020,6 +4130,8 @@ export async function generateLessonPlanWithModel(
         throw error;
       }
       outline = candidateOutline;
+      firstSlot = candidateSlot;
+      await reportFirstSlot();
     } catch (error) {
       if (!(error instanceof LessonPlanError)) throw error;
       outlineError = error;
@@ -4382,8 +4494,8 @@ export async function generateLessonPlanWithModel(
         attempt,
         turn_id: input.turn_id,
         system_prompt: section === 1
-          ? withContextRules(SECTION_SYSTEM_PROMPT, context)
-          : [withContextRules(SECTION_SYSTEM_PROMPT, laterSectionContext), LATER_SECTION_RECORD_RULE,
+          ? withContextRules(sectionPrompt, context)
+          : [withContextRules(sectionPrompt, laterSectionContext), LATER_SECTION_RECORD_RULE,
             ...(typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : [])].join("\n\n"),
         prompt: JSON.stringify({
           course_context: compactModelContext(section === 1 ? context : laterSectionContext),
@@ -4788,7 +4900,7 @@ export async function generateLessonPlanWithModel(
       if (sharesTapCard) {
         sharedRestarts += 1;
         if (dropCard) excludedCapabilities.add(capability!);
-        else if (isNumberLineCapability(capability!)) { for (const name of LESSON_PLAN_CAPABILITY_NAMES) if (isNumberLineCapability(name)) excludedCapabilities.add(name); }
+        else if (isNumberLineCapability(capability!)) { for (const name of offered) if (isNumberLineCapability(name)) excludedCapabilities.add(name); }
         else excludedCapabilities.add(capability!);
       } else if (outline && !rewriteNumbers) excludeFaulting(outline, error);
       outlineError = error;

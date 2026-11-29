@@ -6,6 +6,15 @@
 // section writes to Coach, which leaves out a number outside it (or the entry that holds it), recorded, never a repair.
 // The first request is the schema the trial recipes grow (it offers every recipe); within the budget it is sent byte for
 // byte as before, and every first request with the trial recipes off is. Later sections' schemas are built as before.
+//
+// The guard's contract (2026-11-28, with component scores):
+// - trials off, no `component_scores`: every request is within the budget (production today);
+// - every trial on, with scores: any COMPONENT_PICK_MAX components are (the k largest, each measured alone), and a later
+//   section drawing one picture of any recipe is.
+// Trials on with no scores are no longer guarded: evaluation sends Jev's scores (eval-math-expressiveness --jev-profile);
+// trials stay off by default until Learn sends scores; and the owner's fallback when there is no Jev answer is board
+// writing with no components (owner, 2026-11-28; to be built). The trade, make-ten and compare cards' explicit
+// question, moves and practice fields will take a first request offering every recipe with every trial on past it.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -37,15 +46,14 @@ const BUILDERS = [
 ];
 const PART_COUNTS = [0, 1, 2, 3, 8, 64];
 
-test("the guard: every request schema, under every combination of the trial recipes, is within the provider's budget", () => {
-  const trials = api.TRIAL_RECIPES;
+test("the guard: trials off and no scores, every request schema is within the provider's budget; every trial on, a later section drawing any one recipe is", () => {
   const over = [];
-  for (let mask = 0; mask < 2 ** trials.length; mask += 1) {
-    const offered = trials.filter((_trial, index) => mask & (2 ** index));
+  for (const offered of [[], api.TRIAL_RECIPES]) {
     const sizes = withTrials(`
       const api = await import(${here("../lesson-plan.js")});
       const out = {};
-      for (const builder of ${JSON.stringify(BUILDERS)}) for (const parts of ${JSON.stringify(PART_COUNTS)}) {
+      // Every recipe offered at once (no scores): guarded with the trials off only.
+      if (${JSON.stringify(offered.length === 0)}) for (const builder of ${JSON.stringify(BUILDERS)}) for (const parts of ${JSON.stringify(PART_COUNTS)}) {
         out[builder + "(" + parts + ")"] = api.inlinedSchemaBytes(api[builder](parts));
       }
       // A later section that draws one picture of each offered recipe in turn (16 numbers, the card's own collections).
@@ -71,8 +79,40 @@ test("the guard: every request schema, under every combination of the trial reci
   assert.deepEqual(over, [], [
     `A request schema is past the provider's budget (PROVIDER_SCHEMA_BUDGET_BYTES, ${api.PROVIDER_SCHEMA_BUDGET_BYTES} B of text with every $ref written out;`,
     "Gemini refused 14,333 B on 2026-11-28 with \"too many states for serving\" and the lesson was lost).",
-    "A recipe or schema change has crossed it. Do not raise the budget: this is the signal for the planned fix,",
-    "sending each request only the components it can use (owner, 2026-11-24).",
+    "A recipe or schema change has crossed it. Do not raise the budget. With the trials off this is production's request:",
+    "make the schema smaller; a later section drawing one picture is past it on its own.",
+    ...over,
+  ].join("\n"));
+});
+
+// A host-picked lesson (owner, 2026-11-28): Jev scores the components and every request offers at most
+// COMPONENT_PICK_MAX of them. With every trial recipe on, the largest that many (each measured alone, on its largest
+// first request) keep every first request, in all its variants, within the budget as built: no decimal is opened.
+test("the guard: with every trial on, any COMPONENT_PICK_MAX of the offered recipes keeps every first request within the budget", () => {
+  const result = withTrials(`
+    const api = await import(${here("../lesson-plan.js")});
+    const bootstraps = ["buildLessonPlanBootstrapJsonSchema", "buildLessonPlanAdmissionBootstrapJsonSchema", "buildCameraLessonPlanAdmissionBootstrapJsonSchema"];
+    const outlines = ["buildLessonPlanOutlineJsonSchema", "buildLessonPlanAdmissionOutlineJsonSchema", "buildCameraLessonPlanAdmissionOutlineJsonSchema"];
+    const build = (builder, parts, offered) => bootstraps.includes(builder) ? api[builder](parts, offered) : api[builder](parts, [], offered);
+    const alone = Object.fromEntries(api.OFFERED_RECIPES.map((name) => [name, Math.max(...[...bootstraps, ...outlines].map((builder) => api.inlinedSchemaBytes(build(builder, 2, [name]))))]));
+    const largest = Object.keys(alone).sort((left, right) => alone[right] - alone[left] || left.localeCompare(right));
+    const sets = {};
+    for (let k = 1; k <= api.COMPONENT_PICK_MAX; k += 1) {
+      const offered = largest.slice(0, k);
+      for (const builder of [...bootstraps, ...outlines]) for (const parts of ${JSON.stringify(PART_COUNTS)}) {
+        const schema = build(builder, parts, offered);
+        sets[k + " " + builder + "(" + parts + ")"] = { bytes: api.inlinedSchemaBytes(schema), opened: /modelDecimalOpen/u.test(JSON.stringify(schema)) };
+      }
+    }
+    console.log(JSON.stringify({ offered: api.OFFERED_RECIPES.length, catalog: api.RECIPE_CATALOG_ORDER.length, trials: api.TRIAL_RECIPES, max: api.COMPONENT_PICK_MAX, largest, sets }));
+  `, api.TRIAL_RECIPES);
+  assert.equal(result.offered, result.catalog + result.trials.length, "every trial recipe is offered");
+  assert.equal(Object.keys(result.sets).length, result.max * 6 * PART_COUNTS.length);
+  const over = Object.entries(result.sets).filter(([, { bytes, opened }]) => bytes > api.PROVIDER_SCHEMA_BUDGET_BYTES || opened)
+    .map(([schema, { bytes, opened }]) => `${schema} with [${result.largest.slice(0, Number(schema.split(" ")[0])).join(", ")}]: ${bytes} B${opened ? ", decimals opened" : ""}`);
+  assert.deepEqual(over, [], [
+    `A first request offering COMPONENT_PICK_MAX (${result.max}) components is past the provider's budget (${api.PROVIDER_SCHEMA_BUDGET_BYTES} B),`,
+    "or needed its decimals opened to fit. Lower COMPONENT_PICK_MAX or make the largest components' schemas smaller.",
     ...over,
   ].join("\n"));
 });
@@ -99,13 +139,12 @@ test("within the budget nothing changes; past it, the first section's decimals o
   const off = shape([], "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
   assert.deepEqual([off.defs, off.outline, off.section, off.task], [["modelDecimal"], ["#/$defs/modelDecimal"], ["#/$defs/modelDecimal"], [bounded, scales]]);
   // The four place-value trials (the failing run's PT-10 request): the mantissa's range goes, the scale keeps 0 to 12.
+  // (How the decimals open, not a guard: trials on with no scores are no longer guarded, see the top of this file.)
   const four = shape(["place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"], "buildLessonPlanAdmissionBootstrapJsonSchema");
-  assert.ok(four.bytes <= api.PROVIDER_SCHEMA_BUDGET_BYTES, `${four.bytes} B`);
   assert.deepEqual([four.outline, four.section, four.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpenRange"], [{ type: "integer" }, scales]]);
   assert.deepEqual(four.open, { modelDecimalOpenRange: { mantissa: { type: "integer" }, scale: scales } });
   // Every trial on the camera request: the scale opens too.
   const all = shape(api.TRIAL_RECIPES, "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
-  assert.ok(all.bytes <= api.PROVIDER_SCHEMA_BUDGET_BYTES, `${all.bytes} B`);
   assert.deepEqual([all.outline, all.section, all.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpen"], [{ type: "integer" }, { type: "integer" }]]);
   assert.deepEqual(all.open, { modelDecimalOpen: { mantissa: { type: "integer" }, scale: { type: "integer" } } });
   // The budget's measure: the text with every $ref written out where it is used.

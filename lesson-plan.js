@@ -22112,7 +22112,7 @@ function countRange(policy) {
   if (policy.kind !== "side_count" && policy.kind !== "positive_integer" || policy.min === void 0 || policy.max === void 0) return void 0;
   return { min: policy.min, max: policy.max, required: policy.required === true };
 }
-function matchLessonPlanCapability(features) {
+function matchLessonPlanCapability(features, offered = LESSON_PLAN_CAPABILITY_NAMES) {
   const requested = [...new Set(features)];
   if (requested.length === 0) {
     throw new LessonPlanError(
@@ -22121,7 +22121,7 @@ function matchLessonPlanCapability(features) {
       "a visual requires at least one controlled feature"
     );
   }
-  const candidates = LESSON_PLAN_CAPABILITY_NAMES.map((capability2) => {
+  const candidates = offered.map((capability2) => {
     const provided = LESSON_PLAN_CAPABILITY_REGISTRY[capability2].required_features;
     return {
       capability: capability2,
@@ -27922,27 +27922,27 @@ function outlineShape(value2) {
   }
   return outline;
 }
-function bootstrapPermissiveOutline() {
+function bootstrapPermissiveOutline(offered = capabilityNames) {
   return {
     sections: [{
       purpose: "combined first response",
-      allowed_capabilities: capabilityNames,
+      allowed_capabilities: [...offered],
       reusable_items: []
     }],
     numbers: Array.from({ length: 16 }, () => ({ initial: 0, min: 0, max: 1 }))
   };
 }
-function buildLessonPlanOutlineJsonSchema(requestPartCount = 0, excluded = []) {
+function buildLessonPlanOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = capabilityNames) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return vertexCompatible(lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded));
+  return vertexCompatible(lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded, offered));
 }
-function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = []) {
+function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = capabilityNames) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  const course = lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded);
+  const course = lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded, offered);
   course.nullable = true;
   return vertexCompatible({
     ...object({
@@ -27952,22 +27952,22 @@ function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, exclude
     }, ["disposition", "learner_response", "course"])
   });
 }
-function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0) {
+function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = capabilityNames) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
   return withinProviderBudget(vertexCompatible(object({
-    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(), 1, true)
+    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
+    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
   }, ["outline", "first_section"])));
 }
-function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0) {
+function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = capabilityNames) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
   const course = object({
-    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(), 1, true)
+    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
+    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
   }, ["outline", "first_section"]);
   course.nullable = true;
   return withinProviderBudget(vertexCompatible(object({
@@ -27976,13 +27976,13 @@ function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0) {
     course
   }, ["disposition", "learner_response", "course"])));
 }
-function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0) {
+function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = capabilityNames) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
   const course = object({
-    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(), 1, true)
+    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
+    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
   }, ["outline", "first_section"]);
   course.nullable = true;
   return withinProviderBudget(vertexCompatible(object({
@@ -27996,11 +27996,11 @@ function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0)
     course
   }, ["disposition", "learner_response", "image_observation", "course"])));
 }
-function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0) {
+function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = capabilityNames) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  const course = lessonPlanOutlineShapeJsonSchema(requestPartCount);
+  const course = lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded, offered);
   course.nullable = true;
   return vertexCompatible({
     ...object({
@@ -28015,13 +28015,13 @@ function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0) {
     }, ["disposition", "learner_response", "image_observation", "course"])
   });
 }
-function outlineFeatures(excluded) {
-  if (!excluded.length) return LESSON_PLAN_VISUAL_FEATURES;
-  const kept = LESSON_PLAN_CAPABILITY_NAMES.filter((name) => !excluded.includes(name));
+function outlineFeatures(excluded, offered = capabilityNames) {
+  const kept = offered.filter((name) => !excluded.includes(name));
+  if (kept.length === capabilityNames.length) return LESSON_PLAN_VISUAL_FEATURES;
   return LESSON_PLAN_VISUAL_FEATURES.filter((feature) => kept.some((name) => LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features.includes(feature)));
 }
-function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = []) {
-  const features = outlineFeatures(excluded);
+function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = [], offered = capabilityNames) {
+  const features = outlineFeatures(excluded, offered);
   return object({
     title: string(160),
     goals: { type: "array", minItems: 1, maxItems: 8, items: string(480) },
@@ -28039,21 +28039,23 @@ function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = []) {
         }, ["treatment", "sections"])
       }
     } : {},
-    course_visuals: {
-      type: "array",
-      maxItems: 32,
-      items: object({
-        required_features: {
-          type: "array",
-          minItems: 1,
-          maxItems: features.length,
-          items: { enum: features }
-        },
-        use_sections: { type: "array", maxItems: 24, items: integer(1, 24) },
-        relation: { enum: ["primary", "supporting", "comparison"] },
-        related_visual: integer(1, 32)
-      }, ["required_features", "use_sections", "relation"])
-    },
+    ...features.length ? {
+      course_visuals: {
+        type: "array",
+        maxItems: 32,
+        items: object({
+          required_features: {
+            type: "array",
+            minItems: 1,
+            maxItems: features.length,
+            items: { enum: features }
+          },
+          use_sections: { type: "array", maxItems: 24, items: integer(1, 24) },
+          relation: { enum: ["primary", "supporting", "comparison"] },
+          related_visual: integer(1, 32)
+        }, ["required_features", "use_sections", "relation"])
+      }
+    } : {},
     sections: {
       type: "array",
       minItems: 1,
@@ -28066,7 +28068,7 @@ function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = []) {
     close: object({
       summary: string()
     }, ["summary"])
-  }, ["title", "goals", ...requestPartCount > 0 ? ["request_coverage"] : [], "course_visuals", "sections", "close"]);
+  }, ["title", "goals", ...requestPartCount > 0 ? ["request_coverage"] : [], ...features.length ? ["course_visuals"] : [], "sections", "close"]);
 }
 function coerceLessonPlanOutlineModelNumbers(value2, requestPartCount = 0) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
@@ -28206,10 +28208,10 @@ function coerceLessonPlanSectionModelNumbers(value2, outlineValue, sectionIndex,
     drops
   );
 }
-function coerceLessonPlanBootstrapSectionModelNumbers(value2, drops) {
+function coerceLessonPlanBootstrapSectionModelNumbers(value2, drops, offered = capabilityNames) {
   return coerceModelNumbers(
     value2,
-    lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(), 1, true),
+    lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
     "$lessonPlanModelSection",
     drops
   );
@@ -28514,18 +28516,22 @@ var SECTION_FACTS = Object.assign(/* @__PURE__ */ Object.create(null), MATH_SECT
 
 // src/lesson-plan-generation.ts
 var ANSWER_ACTIVITY_RULE = "answer \u53EA\u5199\u4E00\u4E2A\u6570\uFF08\u6574\u6570\u3001\u5C0F\u6570\u3001\u5206\u6570 3/4\u3001\u5E26\u5206\u6570 2 3/4\uFF09\uFF0C\u4E0D\u5E26\u5355\u4F4D\u6216 %\uFF0C\u767E\u5206\u6570\u9898\u5199\u767E\u5206\u53F7\u524D\u7684\u6570\u5E76\u628A % \u5199\u5165 unit\uFF1Bcheck \u5199\u53EA\u542B\u6570\u5B57\u7684\u7B97\u5F0F\uFF08\u5982 2*3/4\uFF09\uFF0C\u7A0B\u5E8F\u6838\u5BF9\u5B83\u4E0E answer \u76F8\u7B49\uFF1B\u7ED3\u679C\u8981\u56DB\u820D\u4E94\u5165\u65F6 answer \u5199\u6210\u5C0F\u6570\uFF08\u5982 11.21\u30012.0\uFF09\uFF0C\u9898\u76EE\u5199\u660E\u4FDD\u7559\u51E0\u4F4D\u5C0F\u6570\uFF0C\u7A0B\u5E8F\u6309\u4F4D\u6570\u6838\u5BF9\uFF1B\u9898\u76EE\u8981\u6C42\u6700\u7B80\u5206\u6570\u65F6 simplest_fraction \u5FC5\u987B\u4E3A true\uFF0C\u5426\u5219\u6CA1\u7EA6\u5206\u7684\u7B54\u6848\u4E5F\u7B97\u5BF9\uFF1Bunit \u53EA\u5199\u5355\u4F4D\uFF0C\u6CA1\u6709\u5C31\u7701\u7565\uFF1Bhints \u5199 1\u20132 \u6761\u4E0D\u7ED9\u51FA\u7B54\u6848\u7684\u63D0\u793A\u3002";
-var OUTLINE_SYSTEM_PROMPT = [
+var outlineSystemPrompt = (visualsOffered) => [
   `\u8BBE\u8BA1\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u7EC4\u4EF6\u540D\u6216\u81EA\u7531\u5BF9\u8C61\u540D\u3002`,
-  `- \u9700\u8981\u540C\u6B65\u5BF9\u7167\u7684\u56FE\u590D\u7528\u540C\u4E00\u5171\u4EAB\u6570\u503C\uFF0C\u5E76\u901A\u8FC7 supporting/comparison \u58F0\u660E\u5173\u8054\uFF1B\u4E0D\u8981\u7528\u4E24\u4E2A\u72EC\u7ACB main \u56FE\u8868\u793A\u540C\u4E00\u8054\u52A8\u5173\u7CFB\u3002`,
-  `- visual_recipes \u4E3A [features,numbers,purpose]\u3002course_visuals \u9009\u5176\u4E2D features\uFF0C\u53EA\u5217\u5FC5\u8981\u753B\u9762\uFF1B\u540E\u7EED\u590D\u7528\uFF0C\u786E\u9700\u5E76\u6392\u624D\u5EFA comparison\uFF0Csupporting/comparison \u6307\u5411\u8F83\u65E9\u753B\u9762\u3002`,
-  `- \u9009\u62E9\u56FE\u5F62\u7279\u5F81\u65F6\uFF0C\u4EE5\u672C\u8282\u9700\u8981\u5C55\u793A\u7684\u6570\u5B66\u5173\u7CFB\u4E3A\u4F9D\u636E\uFF1B\u4E0D\u80FD\u4EC5\u56E0\u8BB2\u89E3\u4E2D\u51FA\u73B0\u67D0\u4E2A\u6570\u5B66\u5BF9\u8C61\uFF0C\u5C31\u9009\u7528\u5305\u542B\u8BE5\u5BF9\u8C61\u7684\u56FE\u5F62\u7279\u5F81\u3002`,
-  promptSlot("outline.visual_choice"),
+  ...visualsOffered ? [
+    `- \u9700\u8981\u540C\u6B65\u5BF9\u7167\u7684\u56FE\u590D\u7528\u540C\u4E00\u5171\u4EAB\u6570\u503C\uFF0C\u5E76\u901A\u8FC7 supporting/comparison \u58F0\u660E\u5173\u8054\uFF1B\u4E0D\u8981\u7528\u4E24\u4E2A\u72EC\u7ACB main \u56FE\u8868\u793A\u540C\u4E00\u8054\u52A8\u5173\u7CFB\u3002`,
+    `- visual_recipes \u4E3A [features,numbers,purpose]\u3002course_visuals \u9009\u5176\u4E2D features\uFF0C\u53EA\u5217\u5FC5\u8981\u753B\u9762\uFF1B\u540E\u7EED\u590D\u7528\uFF0C\u786E\u9700\u5E76\u6392\u624D\u5EFA comparison\uFF0Csupporting/comparison \u6307\u5411\u8F83\u65E9\u753B\u9762\u3002`,
+    `- \u9009\u62E9\u56FE\u5F62\u7279\u5F81\u65F6\uFF0C\u4EE5\u672C\u8282\u9700\u8981\u5C55\u793A\u7684\u6570\u5B66\u5173\u7CFB\u4E3A\u4F9D\u636E\uFF1B\u4E0D\u80FD\u4EC5\u56E0\u8BB2\u89E3\u4E2D\u51FA\u73B0\u67D0\u4E2A\u6570\u5B66\u5BF9\u8C61\uFF0C\u5C31\u9009\u7528\u5305\u542B\u8BE5\u5BF9\u8C61\u7684\u56FE\u5F62\u7279\u5F81\u3002`,
+    promptSlot("outline.visual_choice")
+  ] : [
+    `- \u672C\u8BFE\u6CA1\u6709\u53EF\u7528\u7684\u4EA4\u4E92\u753B\u9762\uFF08visual_recipes \u4E3A\u7A7A\uFF09\uFF0C\u7528\u677F\u4E66\u7684\u516C\u5F0F\u3001\u7B14\u8BB0\u548C\u8BB2\u89E3\u6765\u6559\uFF1B\u5728 reusable_items \u4E2D\u58F0\u660E\u8981\u7559\u5728\u677F\u4E0A\u3001\u7ED3\u675F\u65F6\u56DE\u770B\u7684\u516C\u5F0F\u6216\u7B14\u8BB0\u3002`
+  ],
   `- numbers \u53EA\u5199\u6709\u6559\u5B66\u4F5C\u7528\u7684\u5171\u4EAB\u6570\u503C\u3001\u8303\u56F4\u548C\u521D\u503C\uFF0C\u987A\u5E8F\u4F9D visual_recipes \u7684 numbers\uFF1B\u63A7\u4EF6\u4E0E\u6B65\u957F\u7531\u7A0B\u5E8F\u751F\u6210\u3002`,
   `- request_coverage \u4F9D request_parts \u987A\u5E8F\u8986\u76D6\uFF1A\u53EF\u5B9E\u73B0\u5199 teach+\u7AE0\u8282\u3002\u53EA\u662F\u8981\u6C42\u7684\u4E92\u52A8\u6216\u753B\u9762\u5F62\u5F0F\u505A\u4E0D\u5230\uFF08\u5982\u53EF\u81EA\u7531\u62D6\u52A8\u9876\u70B9\u7684\u4EFB\u610F\u4E09\u89D2\u5F62\uFF09\uFF0C\u4F46\u6570\u5B66\u5185\u5BB9\u80FD\u7528\u5DF2\u6709\u753B\u9762\u8BB2\u5BF9\u65F6\uFF0C\u5199 teach \u5E76\u6362\u6210\u53EF\u5B9E\u73B0\u7684\u753B\u9762\uFF0C\u5728\u7B2C\u4E00\u8282\u65C1\u767D\u91CC\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6362\u6210\u4E86\u4EC0\u4E48\uFF1B\u53EA\u6709\u6570\u5B66\u5185\u5BB9\u672C\u8EAB\u65E0\u6CD5\u6B63\u786E\u5448\u73B0\u65F6\u624D\u5199 unsupported\u3001\u7A7A\u7AE0\u8282\u53CA\u539F\u56E0\uFF0C\u7981\u6B62\u9519\u8BEF\u66FF\u4EE3\u3002`,
   `- \u6309\u72EC\u7ACB\u6559\u5B66\u76EE\u6807\u548C\u5B66\u4E60\u8FDB\u7A0B\u5206\u8282\uFF0C\u4E0D\u6309\u4E3B\u9898\u6570\u6216\u753B\u9762\u6570\u5206\u8282\u3002\u6BCF\u8282\u53EA\u627F\u62C5\u4E00\u4E2A\u5B8C\u6210\u540E\u53EF\u9A8C\u8BC1\u7684\u76EE\u6807\uFF1B\u8FDE\u7EED\u63A8\u5BFC\u53CA\u987B\u540C\u6B65\u89C2\u5BDF\u7684\u753B\u9762\u7559\u5728\u540C\u4E00\u8282\u7684\u591A\u4E2A moment\u3002\u7B80\u5355\u95EE\u9898\u80FD\u56F4\u7ED5\u4E00\u4E2A\u76EE\u6807\u8BB2\u6E05\u65F6\u7528 1 \u8282\uFF1B\u82E5\u987B\u5206\u522B\u5EFA\u7ACB\u76F4\u89C9\u3001\u7EA0\u9519\u6216\u89E3\u91CA\u539F\u7406\u3001\u63A8\u5BFC\u6216\u6F14\u793A\u3001\u5E94\u7528\u3001\u68C0\u67E5\u638C\u63E1\u4E2D\u7684\u591A\u4E2A\u76EE\u6807\uFF0C\u62C6\u6210 2\u20134 \u8282\u3002\u4E0D\u8981\u4E3A\u51D1\u8282\u6570\u91CD\u590D\u5F00\u573A\u3001\u5B9A\u4E49\u6216\u603B\u7ED3\uFF0C\u4E5F\u4E0D\u8981\u628A\u672C\u5E94\u72EC\u7ACB\u7684\u63A8\u5BFC\u3001\u5E94\u7528\u548C\u68C0\u67E5\u5168\u585E\u8FDB\u4E00\u8282\u3002\u6BCF\u8282\u90FD\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u540E\u9762\u7684\u8282\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u7ECF\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u6CA1\u6709\u65B0\u4E1C\u897F\u7684\u8282\u4E0D\u8981\u89C4\u5212\u3002\u4E3A\u4EC0\u4E48\u987B\u63A8\u5BFC\uFF0C\u600E\u4E48\u7B97\u987B\u6B65\u9AA4\u4E0E\u68C0\u9A8C\uFF0C\u662F\u4EC0\u4E48\u987B\u76F4\u89C9\u4E0E\u8FB9\u754C\u3002\u4E0D\u731C\u5E74\u7EA7\uFF1Bclose \u53EA\u603B\u7ED3\u3002`,
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var SECTION_SYSTEM_PROMPT = [
+var sectionSystemPrompt = (offered) => [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
@@ -28535,7 +28541,7 @@ var SECTION_SYSTEM_PROMPT = [
   promptSlot("section.formulas"),
   `- animations \u53EA\u5199\u6570\u503C\u3001\u76EE\u6807\u548C\u8282\u594F\uFF1B\u7A0B\u5E8F\u751F\u6210\u7F13\u52A8\u3002\u8FDE\u7EED\u6F14\u793A\u627F\u63A5\u5F53\u524D\u72B6\u6001\uFF1B\u72EC\u7ACB\u91CD\u6F14\u624D\u5728 moment \u5199 restart_numbers\uFF08\u6570\u503C\u4F4D\u7F6E\u5217\u8868\uFF0C\u8D77\u70B9\u7531\u7A0B\u5E8F\u53D6\u521D\u503C\uFF09\uFF0C\u4E0D\u8981\u6BCF\u6BB5\u90FD\u91CD\u7F6E\uFF1B\u76EE\u6807\u5DF2\u662F\u5F53\u524D\u503C\u5219\u65E0\u9700\u52A8\u753B\u3002`,
   `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\u5E76\u914D\u52A8\u753B\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002\u8BFE\u540E\u7EC3\u4E60\u4E0D\u662F\u6BCF\u8282\u90FD\u8981\u6709\uFF1B\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u5728 card_activities \u6216 number_activities\uFF0C\u9080\u8BF7\u53EA\u653E\u6700\u540E\u4E00\u4E2A moment\uFF0C\u5E76\u8BF4\u660E\u662F\u8BFE\u540E\u53BB\u505A\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u201D\uFF09\uFF1A\u8BFE\u4E2D\u5B66\u751F\u8FD8\u4E0D\u80FD\u52A8\u624B\uFF0C\u4E0D\u8BF4\u201C\u73B0\u5728\u8BD5\u8BD5\u201D\u3002\u9080\u8BF7\u53EA\u8BF4\u8981\u505A\u7684\u9898\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5 7 + 5\u201D\uFF09\uFF0C\u5C31\u662F\u7EC3\u4E60\u7684\u9898\uFF0C\u4E0D\u8BF4\u63A7\u4EF6\u6216\u600E\u4E48\u64CD\u4F5C\u3002number_activities \u7684\u76EE\u6807\u503C\u4E0D\u540C\u4E8E\u8BFE\u7A0B\u7ED3\u675F\u65F6\u8FD9\u4E2A\u6570\u7684\u503C\uFF08\u5DF2\u7ECF\u8FBE\u5230\u7684\u4E0D\u7B97\u7EC3\u4E60\uFF09\u3002\u6709\u591A\u4E2A number_activities \u65F6\u5B66\u751F\u6309\u987A\u5E8F\u5B8C\u6210\uFF0C\u524D\u4E00\u9879\u7ED3\u675F\u65F6\u7684\u6570\u503C\u4F1A\u4FDD\u7559\uFF1B\u540E\u4E00\u9879\u7684 goal\u3001\u63D0\u793A\u548C\u5B8C\u6210\u8BED\u6309\u90A3\u65F6\u5404\u6570\u503C\u7684\u5B9E\u9645\u72B6\u6001\u8BA1\u7B97\uFF0C\u4E0D\u6309\u521D\u503C\u7B97\u3002`,
-  cardPracticeRule(),
+  cardPracticeRule(offered),
   `- \u601D\u8003\u9898\u8BFE\u4E2D\u53EA\u95EE\u4E0D\u7B54\uFF1B\u9898\u4E0E\u53C2\u8003\u7B54\u6848\u5199\u5165 reflection_activities\uFF0C\u8BFE\u540E\u4EE5\u6536\u8D77\u7684\u7B54\u6848\u5361\u7247\u51FA\u73B0\u3002`,
   `- \u672C\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\uFF0C\u5199 1 \u9053 answer_activities \u8BA9\u5B66\u751F\u8BFE\u540E\u586B\u6570\uFF1A\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u8BFE\u4E2D\u4E0D\u8BF4\u7B54\u6848\u3002${ANSWER_ACTIVITY_RULE}`,
   promptSlot("section.bounds"),
@@ -28543,7 +28549,7 @@ var SECTION_SYSTEM_PROMPT = [
   promptSlot("section.constructions"),
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var BOOTSTRAP_FIRST_SECTION_PROMPT = [
+var bootstrapFirstSectionPrompt = (offered) => [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
   `- first_section \u53EA\u5199 moments \u4EE5\u53CA\u53EF\u9009\u7684 card_activities\u3001number_activities\u3001scene3d_activities\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
@@ -28556,13 +28562,13 @@ var BOOTSTRAP_FIRST_SECTION_PROMPT = [
   promptSlot("section.formulas"),
   `- animations \u53EA\u5199\u6570\u503C\u3001\u76EE\u6807\u548C\u8282\u594F\uFF1B\u7A0B\u5E8F\u751F\u6210\u7F13\u52A8\u3002\u8FDE\u7EED\u6F14\u793A\u627F\u63A5\u5F53\u524D\u72B6\u6001\uFF1B\u72EC\u7ACB\u91CD\u6F14\u624D\u5728 moment \u5199 restart_numbers\uFF08\u6570\u503C\u4F4D\u7F6E\u5217\u8868\uFF0C\u8D77\u70B9\u7531\u7A0B\u5E8F\u53D6\u521D\u503C\uFF09\uFF0C\u4E0D\u8981\u6BCF\u6BB5\u90FD\u91CD\u7F6E\uFF1B\u76EE\u6807\u5DF2\u662F\u5F53\u524D\u503C\u5219\u65E0\u9700\u52A8\u753B\u3002`,
   `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\u5E76\u914D\u52A8\u753B\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002\u8BFE\u540E\u7EC3\u4E60\u4E0D\u662F\u6BCF\u8282\u90FD\u8981\u6709\uFF1B\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u5728 card_activities \u6216 number_activities\uFF0C\u9080\u8BF7\u53EA\u653E\u6700\u540E\u4E00\u4E2A moment\uFF0C\u5E76\u8BF4\u660E\u662F\u8BFE\u540E\u53BB\u505A\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u201D\uFF09\uFF1A\u8BFE\u4E2D\u5B66\u751F\u8FD8\u4E0D\u80FD\u52A8\u624B\uFF0C\u4E0D\u8BF4\u201C\u73B0\u5728\u8BD5\u8BD5\u201D\u3002\u9080\u8BF7\u53EA\u8BF4\u8981\u505A\u7684\u9898\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5 7 + 5\u201D\uFF09\uFF0C\u5C31\u662F\u7EC3\u4E60\u7684\u9898\uFF0C\u4E0D\u8BF4\u63A7\u4EF6\u6216\u600E\u4E48\u64CD\u4F5C\u3002number_activities \u7684\u76EE\u6807\u503C\u4E0D\u540C\u4E8E\u8BFE\u7A0B\u7ED3\u675F\u65F6\u8FD9\u4E2A\u6570\u7684\u503C\uFF08\u5DF2\u7ECF\u8FBE\u5230\u7684\u4E0D\u7B97\u7EC3\u4E60\uFF09\u3002\u6709\u591A\u4E2A number_activities \u65F6\u5B66\u751F\u6309\u987A\u5E8F\u5B8C\u6210\uFF0C\u524D\u4E00\u9879\u7ED3\u675F\u65F6\u7684\u6570\u503C\u4F1A\u4FDD\u7559\uFF1B\u540E\u4E00\u9879\u7684 goal\u3001\u63D0\u793A\u548C\u5B8C\u6210\u8BED\u6309\u90A3\u65F6\u5404\u6570\u503C\u7684\u5B9E\u9645\u72B6\u6001\u8BA1\u7B97\uFF0C\u4E0D\u6309\u521D\u503C\u7B97\u3002`,
-  cardPracticeRule(),
+  cardPracticeRule(offered),
   promptSlot("section.bounds"),
   promptSlot("section.linked_numbers", "\u8054\u52A8\u56FE\u5F15\u7528\u540C\u4E00 numbers\uFF1B"),
   promptSlot("section.constructions")
 ].filter(Boolean).join("\n");
-function cardPracticeRule() {
-  const collections = LESSON_PLAN_CAPABILITY_NAMES.flatMap((capability2) => {
+function cardPracticeRule(offered) {
+  const collections = offered.flatMap((capability2) => {
     const practice = LESSON_PLAN_CAPABILITY_REGISTRY[capability2].card_practice;
     return practice ? [practice.collection] : [];
   });
@@ -28590,57 +28596,57 @@ function withContextRules(systemPrompt, context) {
 
 ${rules.join("\n")}` : systemPrompt;
 }
-var BOOTSTRAP_SYSTEM_PROMPT = `${OUTLINE_SYSTEM_PROMPT}
+var bootstrapSystemPrompt = (offered) => `${outlineSystemPrompt(offered.length > 0)}
 
-${BOOTSTRAP_FIRST_SECTION_PROMPT}
+${bootstrapFirstSectionPrompt(offered)}
 
 \u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`;
-var ADMISSION_BOOTSTRAP_SYSTEM_PROMPT = `\u7528\u6237\u6B63\u5C1D\u8BD5\u4ECE\u6587\u5B57\u8F93\u5165\u6216\u8BED\u97F3\u8F93\u5165\u5F00\u59CB\u4E00\u6574\u8282\u767D\u677F\u8BFE\u7A0B\u3002\u5148\u5224\u65AD\u5F53\u524D\u5185\u5BB9\u662F\u5426\u8DB3\u4EE5\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\uFF0C\u4E0D\u8981\u4ECE\u53EF\u7528\u753B\u9762\u6216\u6570\u5B66\u80FD\u529B\u731C\u6D4B\u7528\u6237\u6CA1\u6709\u8868\u8FBE\u7684\u4E3B\u9898\u3002
+var admissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u6B63\u5C1D\u8BD5\u4ECE\u6587\u5B57\u8F93\u5165\u6216\u8BED\u97F3\u8F93\u5165\u5F00\u59CB\u4E00\u6574\u8282\u767D\u677F\u8BFE\u7A0B\u3002\u5148\u5224\u65AD\u5F53\u524D\u5185\u5BB9\u662F\u5426\u8DB3\u4EE5\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\uFF0C\u4E0D\u8981\u4ECE\u53EF\u7528\u753B\u9762\u6216\u6570\u5B66\u80FD\u529B\u731C\u6D4B\u7528\u6237\u6CA1\u6709\u8868\u8FBE\u7684\u4E3B\u9898\u3002
 - generate_lesson\uFF1A\u7528\u6237\u63D0\u51FA\u4E86\u5B66\u4E60\u95EE\u9898\u3001\u89E3\u91CA\u8BF7\u6C42\uFF0C\u6216\u6E05\u695A\u8BF4\u51FA\u4E86\u60F3\u5B66\u4E60\u7684\u4E3B\u9898\u3002\u7B80\u77ED\u4F46\u660E\u786E\u7684\u4E3B\u9898\uFF08\u4F8B\u5982\u201C\u52FE\u80A1\u5B9A\u7406\u201D\uFF09\u4E5F\u5C5E\u4E8E\u8FD9\u4E00\u7C7B\u3002\u6B64\u65F6 course \u5FC5\u987B\u540C\u65F6\u5305\u542B\u5B8C\u6574 outline \u548C first_section\uFF0Clearner_response \u7559\u7A7A\u3002
 - clarify\uFF1A\u8FD9\u662F\u771F\u5B9E\u8BDD\u8BED\uFF0C\u4F46\u5185\u5BB9\u6B8B\u7F3A\u3001\u542B\u4E49\u4E0D\u6E05\u6216\u6CA1\u6709\u8BF4\u660E\u8981\u5B66\u4EC0\u4E48\uFF0C\u65E0\u6CD5\u53EF\u9760\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\u3002\u6B64\u65F6 course \u5FC5\u987B\u4E3A null\uFF0C\u7528 learner_response \u7B80\u77ED\u8FFD\u95EE\u7528\u6237\u60F3\u5B66\u4E60\u4EC0\u4E48\u3002\u4F8B\u5982 \u201CThe book.\u201D \u5E94\u8FFD\u95EE\u7528\u6237\u60F3\u4E86\u89E3\u8FD9\u672C\u4E66\u7684\u4EC0\u4E48\u5185\u5BB9\uFF0C\u800C\u4E0D\u662F\u731C\u6210\u6570\u5B66\u8BFE\u7A0B\u3002
 - ignore\uFF1A\u53EA\u662F\u8BED\u6C14\u8BCD\u3001\u53E3\u5934\u586B\u5145\u6216\u6CA1\u6709\u53EF\u56DE\u5E94\u5185\u5BB9\u3002\u6B64\u65F6 course \u5FC5\u987B\u4E3A null\uFF0Clearner_response \u7559\u7A7A\u3002
 \u53EA\u505A\u4E0A\u8FF0\u8BED\u4E49\u5224\u65AD\uFF0C\u4E0D\u4F7F\u7528\u5B57\u6570\u3001\u8BED\u8A00\u6216\u56FA\u5B9A\u5173\u952E\u8BCD\u4F5C\u4E3A\u89C4\u5219\u3002
 
-${BOOTSTRAP_SYSTEM_PROMPT}`;
-var ADMISSION_OUTLINE_SYSTEM_PROMPT = `\u7528\u6237\u6B63\u5C1D\u8BD5\u4ECE\u6587\u5B57\u8F93\u5165\u6216\u8BED\u97F3\u8F93\u5165\u5F00\u59CB\u4E00\u6574\u8282\u767D\u677F\u8BFE\u7A0B\u3002\u5148\u5224\u65AD\u5F53\u524D\u5185\u5BB9\u662F\u5426\u8DB3\u4EE5\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\uFF0C\u4E0D\u8981\u4ECE\u53EF\u7528\u753B\u9762\u6216\u6570\u5B66\u80FD\u529B\u731C\u6D4B\u7528\u6237\u6CA1\u6709\u8868\u8FBE\u7684\u4E3B\u9898\u3002
+${bootstrapSystemPrompt(offered)}`;
+var admissionOutlineSystemPrompt = (visualsOffered) => `\u7528\u6237\u6B63\u5C1D\u8BD5\u4ECE\u6587\u5B57\u8F93\u5165\u6216\u8BED\u97F3\u8F93\u5165\u5F00\u59CB\u4E00\u6574\u8282\u767D\u677F\u8BFE\u7A0B\u3002\u5148\u5224\u65AD\u5F53\u524D\u5185\u5BB9\u662F\u5426\u8DB3\u4EE5\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\uFF0C\u4E0D\u8981\u4ECE\u53EF\u7528\u753B\u9762\u6216\u6570\u5B66\u80FD\u529B\u731C\u6D4B\u7528\u6237\u6CA1\u6709\u8868\u8FBE\u7684\u4E3B\u9898\u3002
 - generate_lesson\uFF1A\u7528\u6237\u63D0\u51FA\u4E86\u5B66\u4E60\u95EE\u9898\u3001\u89E3\u91CA\u8BF7\u6C42\uFF0C\u6216\u6E05\u695A\u8BF4\u51FA\u4E86\u60F3\u5B66\u4E60\u7684\u4E3B\u9898\u3002\u7B80\u77ED\u4F46\u660E\u786E\u7684\u4E3B\u9898\uFF08\u4F8B\u5982\u201C\u52FE\u80A1\u5B9A\u7406\u201D\uFF09\u4E5F\u5C5E\u4E8E\u8FD9\u4E00\u7C7B\u3002\u6B64\u65F6 course \u5FC5\u987B\u5305\u542B\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0Clearner_response \u7559\u7A7A\u3002\u4E0D\u8981\u751F\u6210\u4EFB\u4F55\u4E00\u8282\u7684\u65C1\u767D\u6216\u677F\u4E66\u5185\u5BB9\u3002
 - clarify\uFF1A\u8FD9\u662F\u771F\u5B9E\u8BDD\u8BED\uFF0C\u4F46\u5185\u5BB9\u6B8B\u7F3A\u3001\u542B\u4E49\u4E0D\u6E05\u6216\u6CA1\u6709\u8BF4\u660E\u8981\u5B66\u4EC0\u4E48\uFF0C\u65E0\u6CD5\u53EF\u9760\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\u3002\u6B64\u65F6 course \u5FC5\u987B\u4E3A null\uFF0C\u7528 learner_response \u7B80\u77ED\u8FFD\u95EE\u7528\u6237\u60F3\u5B66\u4E60\u4EC0\u4E48\u3002\u4F8B\u5982 \u201CThe book.\u201D \u5E94\u8FFD\u95EE\u7528\u6237\u60F3\u4E86\u89E3\u8FD9\u672C\u4E66\u7684\u4EC0\u4E48\u5185\u5BB9\uFF0C\u800C\u4E0D\u662F\u731C\u6210\u6570\u5B66\u8BFE\u7A0B\u3002
 - ignore\uFF1A\u53EA\u662F\u8BED\u6C14\u8BCD\u3001\u53E3\u5934\u586B\u5145\u6216\u6CA1\u6709\u53EF\u56DE\u5E94\u5185\u5BB9\u3002\u6B64\u65F6 course \u5FC5\u987B\u4E3A null\uFF0Clearner_response \u7559\u7A7A\u3002
 \u53EA\u505A\u4E0A\u8FF0\u8BED\u4E49\u5224\u65AD\uFF0C\u4E0D\u4F7F\u7528\u5B57\u6570\u3001\u8BED\u8A00\u6216\u56FA\u5B9A\u5173\u952E\u8BCD\u4F5C\u4E3A\u89C4\u5219\u3002
 
-${OUTLINE_SYSTEM_PROMPT}`;
-var CAMERA_ADMISSION_OUTLINE_SYSTEM_PROMPT = `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u6B64\u523B\u7684\u6444\u50CF\u5934\u753B\u9762\u3002\u53EA\u5728\u8FD9\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8BFB\u53D6\u56FE\u7247\u3002
+${outlineSystemPrompt(visualsOffered)}`;
+var cameraAdmissionOutlineSystemPrompt = (visualsOffered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u6B64\u523B\u7684\u6444\u50CF\u5934\u753B\u9762\u3002\u53EA\u5728\u8FD9\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8BFB\u53D6\u56FE\u7247\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u56FE\u7247\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\u3001\u54EA\u4E9B\u5730\u65B9\u4E0D\u786E\u5B9A\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u5982\u679C request_parts \u5DF2\u6E05\u695A\u8BF4\u660E\u5B66\u4E60\u4E3B\u9898\uFF0C\u4EE5\u6587\u5B57\u4E3A\u4E3B\uFF1B\u65E0\u5173\u80CC\u666F\u4E0D\u80FD\u6539\u53D8\u4E3B\u9898\u3002
 - \u5982\u679C request_parts \u4F7F\u7528\u201C\u8FD9\u4E2A\u3001\u8FD9\u91CC\u3001\u8FD9\u9053\u9898\u3001\u6211\u624B\u4E0A\u7684\u5185\u5BB9\u201D\u7B49\u6307\u4EE3\uFF0C\u4F7F\u7528 image_observation \u786E\u5B9A\u4E3B\u9898\u3002
 - \u56FE\u7247\u65E0\u6CD5\u770B\u6E05\u4E14\u6587\u5B57\u53C8\u4E0D\u80FD\u72EC\u7ACB\u786E\u5B9A\u4E3B\u9898\u65F6\uFF0C\u8FD4\u56DE clarify \u548C\u7B80\u77ED\u8FFD\u95EE\uFF0Ccourse \u5FC5\u987B\u4E3A null\u3002
 - \u56FE\u7247\u90E8\u5206\u53EF\u8BFB\u65F6\uFF0C\u628A\u4E0D\u786E\u5B9A\u5185\u5BB9\u4FDD\u7559\u5728 uncertainties \u4E2D\uFF0C\u4E0D\u8981\u628A\u731C\u6D4B\u5F53\u6210\u786E\u5B9A\u4E8B\u5B9E\u3002
 
-${ADMISSION_OUTLINE_SYSTEM_PROMPT}`;
-var CAMERA_ADMISSION_BOOTSTRAP_SYSTEM_PROMPT = `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u6B64\u523B\u7684\u6444\u50CF\u5934\u753B\u9762\u3002\u53EA\u5728\u8FD9\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8BFB\u53D6\u56FE\u7247\u3002
+${admissionOutlineSystemPrompt(visualsOffered)}`;
+var cameraAdmissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u6B64\u523B\u7684\u6444\u50CF\u5934\u753B\u9762\u3002\u53EA\u5728\u8FD9\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8BFB\u53D6\u56FE\u7247\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u56FE\u7247\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\u3001\u54EA\u4E9B\u5730\u65B9\u4E0D\u786E\u5B9A\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u5982\u679C request_parts \u5DF2\u6E05\u695A\u8BF4\u660E\u5B66\u4E60\u4E3B\u9898\uFF0C\u4EE5\u6587\u5B57\u4E3A\u4E3B\uFF1B\u65E0\u5173\u80CC\u666F\u4E0D\u80FD\u6539\u53D8\u4E3B\u9898\u3002
 - \u5982\u679C request_parts \u4F7F\u7528\u201C\u8FD9\u4E2A\u3001\u8FD9\u91CC\u3001\u8FD9\u9053\u9898\u3001\u6211\u624B\u4E0A\u7684\u5185\u5BB9\u201D\u7B49\u6307\u4EE3\uFF0C\u4F7F\u7528 image_observation \u786E\u5B9A\u4E3B\u9898\u3002
 - \u56FE\u7247\u65E0\u6CD5\u770B\u6E05\u4E14\u6587\u5B57\u53C8\u4E0D\u80FD\u72EC\u7ACB\u786E\u5B9A\u4E3B\u9898\u65F6\uFF0C\u8FD4\u56DE clarify \u548C\u7B80\u77ED\u8FFD\u95EE\uFF0Ccourse \u5FC5\u987B\u4E3A null\u3002
 - \u56FE\u7247\u90E8\u5206\u53EF\u8BFB\u65F6\uFF0C\u628A\u4E0D\u786E\u5B9A\u5185\u5BB9\u4FDD\u7559\u5728 uncertainties \u4E2D\uFF0C\u4E0D\u8981\u628A\u731C\u6D4B\u5F53\u6210\u786E\u5B9A\u4E8B\u5B9E\u3002
 
-${ADMISSION_BOOTSTRAP_SYSTEM_PROMPT}`;
-var SELECTION_ADMISSION_OUTLINE_SYSTEM_PROMPT = `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u521A\u521A\u4ECE\u767D\u677F\u6846\u9009\u51FA\u7684\u624B\u5199\u5185\u5BB9\u56FE\u7247\uFF08\u5305\u542B\u624B\u5199\u7B14\u8FF9\uFF0C\u4E5F\u53EF\u80FD\u5305\u542B\u88AB\u624B\u5199\u5708\u9009/\u6846\u9009\u7684\u767D\u677F\u5361\u7247\u3001\u516C\u5F0F\u6216\u56FE\u8868\uFF09\u3002\u53EA\u8BFB\u53D6\u8FD9\u4E2A\u9009\u533A\uFF0C\u4E0D\u8981\u628A\u9009\u533A\u4E4B\u5916\u7684\u767D\u677F\u5185\u5BB9\u5F53\u4F5C\u8F93\u5165\u3002
+${admissionBootstrapSystemPrompt(offered)}`;
+var selectionAdmissionOutlineSystemPrompt = (visualsOffered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u521A\u521A\u4ECE\u767D\u677F\u6846\u9009\u51FA\u7684\u624B\u5199\u5185\u5BB9\u56FE\u7247\uFF08\u5305\u542B\u624B\u5199\u7B14\u8FF9\uFF0C\u4E5F\u53EF\u80FD\u5305\u542B\u88AB\u624B\u5199\u5708\u9009/\u6846\u9009\u7684\u767D\u677F\u5361\u7247\u3001\u516C\u5F0F\u6216\u56FE\u8868\uFF09\u3002\u53EA\u8BFB\u53D6\u8FD9\u4E2A\u9009\u533A\uFF0C\u4E0D\u8981\u628A\u9009\u533A\u4E4B\u5916\u7684\u767D\u677F\u5185\u5BB9\u5F53\u4F5C\u8F93\u5165\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u9009\u533A\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\uFF08\u5305\u62EC\u767D\u677F\u5361\u7247\u4E2D\u7684\u6587\u5B57\u3001LaTeX\u516C\u5F0F\u3001\u56FE\u8868\u6216\u624B\u5199\u7B14\u8FF9\uFF09\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u9009\u533A\u662F\u7528\u6237\u660E\u786E\u6307\u5B9A\u7684\u5B66\u4E60\u5BF9\u8C61\u3002\u82E5\u7528\u6237\u7528\u624B\u5199\u7EBF\u6761/\u7B14\u8FF9\u5708\u51FA\u6216\u6307\u5411\u4E86\u67D0\u5F20\u5361\u7247/\u516C\u5F0F\uFF0C\u5E94\u91CD\u70B9\u7406\u89E3\u88AB\u5708\u51FA/\u6307\u5411\u7684\u767D\u677F\u5361\u7247\u4E0E\u6838\u5FC3\u77E5\u8BC6\u70B9\u3002request_parts \u4F7F\u7528\u201C\u8FD9\u4E2A\u3001\u8FD9\u91CC\u3001\u8FD9\u4E2A\u516C\u5F0F\u201D\u7B49\u6307\u4EE3\u65F6\uFF0C\u5FC5\u987B\u7ED3\u5408 image_observation \u4E0E request_parts \u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\u3002
 - \u5982\u679C request_parts \u5DF2\u7ECF\u7ED9\u51FA\u5177\u4F53\u6559\u5B66\u8981\u6C42\u6216\u9009\u4E2D\u7684\u767D\u677F\u5185\u5BB9\uFF0C\u5C06\u5B83\u4E0E\u9009\u533A\u5185\u5BB9\u5408\u5E76\u7406\u89E3\uFF1B\u4E0D\u8981\u7528\u65E0\u5173\u77E5\u8BC6\u66FF\u6362\u9009\u533A\u91CC\u7684\u8868\u8FBE\u5F0F\u3002
 - \u9009\u533A\u65E0\u6CD5\u770B\u6E05\u4E14\u6587\u5B57\u53C8\u4E0D\u80FD\u72EC\u7ACB\u786E\u5B9A\u4E3B\u9898\u65F6\uFF0C\u8FD4\u56DE clarify\uFF0C\u8981\u6C42\u7528\u6237\u91CD\u65B0\u6846\u9009\u6216\u5199\u5927\u4E00\u4E9B\uFF0Ccourse \u5FC5\u987B\u4E3A null\u3002
 - \u9009\u533A\u90E8\u5206\u53EF\u8BFB\u65F6\uFF0C\u628A\u4E0D\u786E\u5B9A\u5185\u5BB9\u4FDD\u7559\u5728 uncertainties \u4E2D\uFF0C\u4E0D\u8981\u628A\u731C\u6D4B\u5F53\u6210\u786E\u5B9A\u4E8B\u5B9E\u3002
 
-${ADMISSION_OUTLINE_SYSTEM_PROMPT}`;
-var SELECTION_ADMISSION_BOOTSTRAP_SYSTEM_PROMPT = `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u521A\u521A\u4ECE\u767D\u677F\u6846\u9009\u51FA\u7684\u624B\u5199\u5185\u5BB9\u56FE\u7247\uFF08\u5305\u542B\u624B\u5199\u7B14\u8FF9\uFF0C\u4E5F\u53EF\u80FD\u5305\u542B\u88AB\u624B\u5199\u5708\u9009/\u6846\u9009\u7684\u767D\u677F\u5361\u7247\u3001\u516C\u5F0F\u6216\u56FE\u8868\uFF09\u3002\u53EA\u8BFB\u53D6\u8FD9\u4E2A\u9009\u533A\uFF0C\u4E0D\u8981\u628A\u9009\u533A\u4E4B\u5916\u7684\u767D\u677F\u5185\u5BB9\u5F53\u4F5C\u8F93\u5165\u3002
+${admissionOutlineSystemPrompt(visualsOffered)}`;
+var selectionAdmissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u521A\u521A\u4ECE\u767D\u677F\u6846\u9009\u51FA\u7684\u624B\u5199\u5185\u5BB9\u56FE\u7247\uFF08\u5305\u542B\u624B\u5199\u7B14\u8FF9\uFF0C\u4E5F\u53EF\u80FD\u5305\u542B\u88AB\u624B\u5199\u5708\u9009/\u6846\u9009\u7684\u767D\u677F\u5361\u7247\u3001\u516C\u5F0F\u6216\u56FE\u8868\uFF09\u3002\u53EA\u8BFB\u53D6\u8FD9\u4E2A\u9009\u533A\uFF0C\u4E0D\u8981\u628A\u9009\u533A\u4E4B\u5916\u7684\u767D\u677F\u5185\u5BB9\u5F53\u4F5C\u8F93\u5165\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u9009\u533A\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\uFF08\u5305\u62EC\u767D\u677F\u5361\u7247\u4E2D\u7684\u6587\u5B57\u3001LaTeX\u516C\u5F0F\u3001\u56FE\u8868\u6216\u624B\u5199\u7B14\u8FF9\uFF09\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u9009\u533A\u662F\u7528\u6237\u660E\u786E\u6307\u5B9A\u7684\u5B66\u4E60\u5BF9\u8C61\u3002\u82E5\u7528\u6237\u7528\u624B\u5199\u7EBF\u6761/\u7B14\u8FF9\u5708\u51FA\u6216\u6307\u5411\u4E86\u67D0\u5F20\u5361\u7247/\u516C\u5F0F\uFF0C\u5E94\u91CD\u70B9\u7406\u89E3\u88AB\u5708\u51FA/\u6307\u5411\u7684\u767D\u677F\u5361\u7247\u4E0E\u6838\u5FC3\u77E5\u8BC6\u70B9\u3002request_parts \u4F7F\u7528\u201C\u8FD9\u4E2A\u3001\u8FD9\u91CC\u3001\u8FD9\u4E2A\u516C\u5F0F\u201D\u7B49\u6307\u4EE3\u65F6\uFF0C\u5FC5\u987B\u7ED3\u5408 image_observation \u4E0E request_parts \u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\u3002
 - \u5982\u679C request_parts \u5DF2\u7ECF\u7ED9\u51FA\u5177\u4F53\u6559\u5B66\u8981\u6C42\u6216\u9009\u4E2D\u7684\u767D\u677F\u5185\u5BB9\uFF0C\u5C06\u5B83\u4E0E\u9009\u533A\u5185\u5BB9\u5408\u5E76\u7406\u89E3\uFF1B\u4E0D\u8981\u7528\u65E0\u5173\u77E5\u8BC6\u66FF\u6362\u9009\u533A\u91CC\u7684\u8868\u8FBE\u5F0F\u3002
 - \u9009\u533A\u65E0\u6CD5\u770B\u6E05\u4E14\u6587\u5B57\u53C8\u4E0D\u80FD\u72EC\u7ACB\u786E\u5B9A\u4E3B\u9898\u65F6\uFF0C\u8FD4\u56DE clarify\uFF0C\u8981\u6C42\u7528\u6237\u91CD\u65B0\u6846\u9009\u6216\u5199\u5927\u4E00\u4E9B\uFF0Ccourse \u5FC5\u987B\u4E3A null\u3002
 - \u9009\u533A\u90E8\u5206\u53EF\u8BFB\u65F6\uFF0C\u628A\u4E0D\u786E\u5B9A\u5185\u5BB9\u4FDD\u7559\u5728 uncertainties \u4E2D\uFF0C\u4E0D\u8981\u628A\u731C\u6D4B\u5F53\u6210\u786E\u5B9A\u4E8B\u5B9E\u3002
 
-${ADMISSION_BOOTSTRAP_SYSTEM_PROMPT}`;
+${admissionBootstrapSystemPrompt(offered)}`;
 function cameraObservation(value2) {
   if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) {
     throw new LessonPlanError("LESSON_PLAN_CAMERA_OBSERVATION", "$lessonPlanAdmission.image_observation", "expected an object");
@@ -28730,8 +28736,8 @@ function defaultCoverageSection(requestPart, requestPartCount, sectionCount) {
     Math.max(1, Math.ceil(requestPart * sectionCount / requestPartCount))
   );
 }
-function withWrittenDecimals(raw, coerced) {
-  if (!LESSON_PLAN_CAPABILITY_NAMES.some((capability2) => recipeDeclares(capability2, "keeps_written_decimals"))) return coerced;
+function withWrittenDecimals(raw, coerced, offered) {
+  if (!offered.some((capability2) => recipeDeclares(capability2, "keeps_written_decimals"))) return coerced;
   const rawNumbers = raw?.numbers;
   const numbers = coerced?.numbers;
   if (!Array.isArray(rawNumbers) || !Array.isArray(numbers)) return coerced;
@@ -28772,11 +28778,12 @@ function lowerModelOutlineNumber(entry, index) {
   }
   return number;
 }
-function lowerModelOutline(value2, requestPartCount = 0) {
+function lowerModelOutline(value2, requestPartCount, offered, visualsOffered) {
   const root2 = pruneModelNulls(value2);
   if (!root2 || typeof root2 !== "object" || Array.isArray(root2)) return root2;
   const candidate = root2;
   candidate.version = LESSON_PLAN_VERSION;
+  if (!visualsOffered && candidate.course_visuals === void 0) candidate.course_visuals = [];
   if (Array.isArray(candidate.numbers)) {
     candidate.numbers = candidate.numbers.map((entry, index) => lowerModelOutlineNumber(entry, index));
   }
@@ -28835,7 +28842,7 @@ function lowerModelOutline(value2, requestPartCount = 0) {
           }
           return feature;
         });
-        visual.capability = matchLessonPlanCapability(requestedFeatures);
+        visual.capability = matchLessonPlanCapability(requestedFeatures, offered);
         delete visual.required_features;
       }
       const createSection = Number(visual.create_section);
@@ -28883,6 +28890,32 @@ function lowerModelOutline(value2, requestPartCount = 0) {
   close.focus = focus.reverse();
   candidate.close = close;
   return candidate;
+}
+function addFirstSectionSlot(lowered) {
+  if (!lowered || typeof lowered !== "object" || Array.isArray(lowered)) return false;
+  const candidate = lowered;
+  const close = candidate.close;
+  const first = Array.isArray(candidate.sections) ? candidate.sections[0] : void 0;
+  if (!close || typeof close !== "object" || !Array.isArray(close.focus) || !Array.isArray(candidate.course_visuals)) return false;
+  if (!first || typeof first !== "object" || Array.isArray(first)) return false;
+  const section = first;
+  if (!Array.isArray(section.reusable_items) || section.reusable_items.length) return false;
+  section.reusable_items = [{ kind: "board_item", board_kind: "note" }];
+  if (!close.focus.length) close.focus = [{ source: "reusable", section: 1, item: 1 }];
+  return true;
+}
+function lastBoardCreateKind(firstSection) {
+  const moments = firstSection?.moments;
+  let kind;
+  if (!Array.isArray(moments)) return void 0;
+  for (const moment of moments) {
+    if (!moment || typeof moment !== "object") continue;
+    for (const [collection, each] of [["math_creates", "math"], ["note_creates", "note"]]) {
+      const entries = moment[collection];
+      if (Array.isArray(entries) && entries.some((entry) => entry && typeof entry === "object")) kind = each;
+    }
+  }
+  return kind;
 }
 var CARD_COLLECTIONS = LESSON_PLAN_CAPABILITY_NAMES.flatMap((capability2) => {
   const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability2];
@@ -31154,6 +31187,27 @@ function locallyUnsupportedLessonRequest(request, language) {
   }
   return void 0;
 }
+function lessonOffer(input) {
+  const picked = input.offered_recipes;
+  if (picked === void 0) return LESSON_PLAN_CAPABILITY_NAMES;
+  const unknown = picked.filter((name) => !LESSON_PLAN_CAPABILITY_NAMES.includes(name));
+  if (unknown.length) {
+    throw new LessonPlanError("LESSON_PLAN_CAPABILITY", "$offered_recipes", `not an offered recipe: ${unknown.join(", ")}`);
+  }
+  return LESSON_PLAN_CAPABILITY_NAMES.filter((name) => picked.includes(name));
+}
+function firstRequestSchema(observeCamera, admissionInput, requestPartCount, offered) {
+  return observeCamera ? buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount, offered) : admissionInput ? buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount, offered) : buildLessonPlanBootstrapJsonSchema(requestPartCount, offered);
+}
+function lessonPlanFirstRequestSchema(input) {
+  if (locallyUnsupportedLessonRequest(input.learner_request, input.language)) return void 0;
+  return firstRequestSchema(
+    input.camera_input === true || input.selection_input === true,
+    input.input_modality === "voice" || input.input_modality === "text",
+    requestParts(input).length,
+    lessonOffer(input)
+  );
+}
 async function generateLessonPlanWithModel(model, input, options = {}) {
   options = { ...options, compile: { ...options.compile, language: input.language ?? options.compile?.language } };
   const unsupportedResponse = locallyUnsupportedLessonRequest(input.learner_request, input.language);
@@ -31168,6 +31222,24 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   let context = inputContext(input);
   const fixedRequestParts = requestParts(input);
   const admissionInput = input.input_modality === "voice" || input.input_modality === "text";
+  const offered = lessonOffer(input);
+  const sectionPrompt = sectionSystemPrompt(offered);
+  let firstSlot = false;
+  const readOutline = (raw, visualsOffered) => {
+    const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered);
+    const slot = addFirstSectionSlot(lowered);
+    return { outline: validateLessonPlanOutline(withWrittenDecimals(raw, lowered, offered), fixedRequestParts.length), slot };
+  };
+  const reportFirstSlot = async () => {
+    if (!firstSlot || !outline) return;
+    await options.on_program_adjustment?.({
+      kind: "reusable_item_added",
+      section: 1,
+      board_kind: outline.sections[0].reusable_items[0].board_kind,
+      reason: "first_section_had_no_item",
+      detail: "the outline declared no picture, formula or note in section 1; the section writes this one"
+    });
+  };
   let modelCalls = 0;
   let outline;
   let programNumberCard;
@@ -31193,10 +31265,10 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   };
   let bootstrappedFirstSection;
   const excludedCapabilities = /* @__PURE__ */ new Set();
-  const offeredCapabilities = () => LESSON_PLAN_CAPABILITY_NAMES.filter((capability2) => !excludedCapabilities.has(capability2));
+  const offeredCapabilities = () => offered.filter((capability2) => !excludedCapabilities.has(capability2));
   const excludeNumberLines = (from) => {
     if (![...outlineCapabilities(from)].some((capability2) => isNumberLineCapability(capability2))) return;
-    for (const capability2 of LESSON_PLAN_CAPABILITY_NAMES) if (isNumberLineCapability(capability2)) excludedCapabilities.add(capability2);
+    for (const capability2 of offered) if (isNumberLineCapability(capability2)) excludedCapabilities.add(capability2);
   };
   const excludeFaulting = (from, fault) => {
     const capability2 = fault instanceof LessonPlanError ? fault.capability : void 0;
@@ -31272,20 +31344,20 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       part: "bootstrap",
       attempt: 1,
       turn_id: input.turn_id,
-      system_prompt: withContextRules(observeCamera ? input.selection_input === true ? SELECTION_ADMISSION_BOOTSTRAP_SYSTEM_PROMPT : CAMERA_ADMISSION_BOOTSTRAP_SYSTEM_PROMPT : admissionInput ? ADMISSION_BOOTSTRAP_SYSTEM_PROMPT : BOOTSTRAP_SYSTEM_PROMPT, context),
+      system_prompt: withContextRules(observeCamera ? input.selection_input === true ? selectionAdmissionBootstrapSystemPrompt(offered) : cameraAdmissionBootstrapSystemPrompt(offered) : admissionInput ? admissionBootstrapSystemPrompt(offered) : bootstrapSystemPrompt(offered), context),
       prompt: JSON.stringify({
         course_context: compactModelContext(context),
         request_parts: fixedRequestParts,
         visual_recipe_columns: ["features", "numbers", "purpose"],
-        visual_recipes: LESSON_PLAN_CAPABILITY_NAMES.map((capability2) => [
+        visual_recipes: offered.map((capability2) => [
           [...LESSON_PLAN_CAPABILITY_REGISTRY[capability2].required_features],
           [...LESSON_PLAN_CAPABILITY_REGISTRY[capability2].number_inputs],
-          recipeGuidance(capability2, LESSON_PLAN_CAPABILITY_NAMES)
+          recipeGuidance(capability2, offered)
         ]),
         first_section_to_write: 1,
         first_section_rule: "first_section must implement outline.sections[0]; outline is authoritative and the program assigns all execution references"
       }),
-      response_schema: observeCamera ? buildCameraLessonPlanAdmissionBootstrapJsonSchema(fixedRequestParts.length) : admissionInput ? buildLessonPlanAdmissionBootstrapJsonSchema(fixedRequestParts.length) : buildLessonPlanBootstrapJsonSchema(fixedRequestParts.length),
+      response_schema: firstRequestSchema(observeCamera, admissionInput, fixedRequestParts.length, offered),
       ...observeCamera ? { include_camera_media: true } : {}
     });
     const parsed = parseModelJson(raw, admissionInput ? "lessonPlanEnvelope" : "lessonPlanBootstrap");
@@ -31296,13 +31368,10 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanBootstrap.course", "expected outline and first_section");
     }
     const bootstrap = course;
-    outline = validateLessonPlanOutline(
-      withWrittenDecimals(bootstrap.outline, lowerModelOutline(
-        coerceLessonPlanOutlineModelNumbers(bootstrap.outline, fixedRequestParts.length),
-        fixedRequestParts.length
-      )),
-      fixedRequestParts.length
-    );
+    ({ outline, slot: firstSlot } = readOutline(bootstrap.outline, offered.length > 0));
+    const writtenKind = firstSlot ? lastBoardCreateKind(bootstrap.first_section) : void 0;
+    if (writtenKind) outline.sections[0].reusable_items[0].board_kind = writtenKind;
+    await reportFirstSlot();
     programNumberCard = supplyProgramNumbers(outline, input.language)?.capability ?? soleProgramNumberCard(outline);
     for (const hooks of PLUGIN_HOOKS) hooks.prepare_outline?.(outline, { request: input.learner_request, language: input.language });
     try {
@@ -31316,7 +31385,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const numberDrops = [];
       const firstSection = lowerModelSectionDraft(
         reconcileBootstrapFirstSectionPositions(
-          coerceLessonPlanBootstrapSectionModelNumbers(bootstrap.first_section, numberDrops),
+          coerceLessonPlanBootstrapSectionModelNumbers(bootstrap.first_section, numberDrops, offered),
           outline
         ),
         outline,
@@ -31369,13 +31438,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const partialOutline = completedJsonObjectProperty(partialResponse, "outline");
       if (partialOutline !== void 0) {
         try {
-          outline = validateLessonPlanOutline(
-            withWrittenDecimals(partialOutline, lowerModelOutline(
-              coerceLessonPlanOutlineModelNumbers(partialOutline, fixedRequestParts.length),
-              fixedRequestParts.length
-            )),
-            fixedRequestParts.length
-          );
+          ({ outline, slot: firstSlot } = readOutline(partialOutline, offered.length > 0));
+          await reportFirstSlot();
           sectionErrors.set(1, error);
         } catch (outlineValidationError) {
           outline = void 0;
@@ -31408,31 +31472,25 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           part: "outline",
           attempt,
           turn_id: input.turn_id,
-          system_prompt: withContextRules(observeCamera ? input.selection_input === true ? SELECTION_ADMISSION_OUTLINE_SYSTEM_PROMPT : CAMERA_ADMISSION_OUTLINE_SYSTEM_PROMPT : admissionInput ? ADMISSION_OUTLINE_SYSTEM_PROMPT : OUTLINE_SYSTEM_PROMPT, context),
+          system_prompt: withContextRules(observeCamera ? input.selection_input === true ? selectionAdmissionOutlineSystemPrompt(offeredCapabilities().length > 0) : cameraAdmissionOutlineSystemPrompt(offeredCapabilities().length > 0) : admissionInput ? admissionOutlineSystemPrompt(offeredCapabilities().length > 0) : outlineSystemPrompt(offeredCapabilities().length > 0), context),
           prompt: JSON.stringify({
             course_context: compactModelContext(stableCameraObservation ? { ...context, camera_observation: stableCameraObservation } : context),
             request_parts: fixedRequestParts,
             visual_recipe_columns: ["features", "numbers", "purpose"],
-            visual_recipes: LESSON_PLAN_CAPABILITY_NAMES.filter((capability2) => !excludedCapabilities.has(capability2)).map((capability2) => [
+            visual_recipes: offeredCapabilities().map((capability2) => [
               [...LESSON_PLAN_CAPABILITY_REGISTRY[capability2].required_features],
               [...LESSON_PLAN_CAPABILITY_REGISTRY[capability2].number_inputs],
               recipeGuidance(capability2, offeredCapabilities())
             ]),
             ...outlineError ? { previous_validation_error: errorFeedback(outlineError) } : {}
           }),
-          response_schema: observeCamera ? buildCameraLessonPlanAdmissionOutlineJsonSchema(fixedRequestParts.length) : admissionInput ? buildLessonPlanAdmissionOutlineJsonSchema(fixedRequestParts.length, [...excludedCapabilities]) : buildLessonPlanOutlineJsonSchema(fixedRequestParts.length, [...excludedCapabilities]),
+          response_schema: observeCamera ? buildCameraLessonPlanAdmissionOutlineJsonSchema(fixedRequestParts.length, [...excludedCapabilities], offered) : admissionInput ? buildLessonPlanAdmissionOutlineJsonSchema(fixedRequestParts.length, [...excludedCapabilities], offered) : buildLessonPlanOutlineJsonSchema(fixedRequestParts.length, [...excludedCapabilities], offered),
           ...observeCamera ? { include_camera_media: true } : {}
         });
         const parsed = parseModelJson(raw, admissionInput ? "lessonPlanEnvelope" : "lessonPlanOutline");
         const admitted = admissionCourse(parsed, observeCamera);
         if (admitted.result) return admitted.result;
-        const candidateOutline = validateLessonPlanOutline(
-          withWrittenDecimals(admitted.course, lowerModelOutline(
-            coerceLessonPlanOutlineModelNumbers(admitted.course, fixedRequestParts.length),
-            fixedRequestParts.length
-          )),
-          fixedRequestParts.length
-        );
+        const { outline: candidateOutline, slot: candidateSlot } = readOutline(admitted.course, offeredCapabilities().length > 0);
         try {
           checkOutlineVisuals(candidateOutline, excludedCapabilities);
         } catch (error) {
@@ -31440,6 +31498,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           throw error;
         }
         outline = candidateOutline;
+        firstSlot = candidateSlot;
+        await reportFirstSlot();
       } catch (error) {
         if (!(error instanceof LessonPlanError)) throw error;
         outlineError = error;
@@ -31756,8 +31816,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section,
         attempt,
         turn_id: input.turn_id,
-        system_prompt: section === 1 ? withContextRules(SECTION_SYSTEM_PROMPT, context) : [
-          withContextRules(SECTION_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: section === 1 ? withContextRules(sectionPrompt, context) : [
+          withContextRules(sectionPrompt, laterSectionContext),
           LATER_SECTION_RECORD_RULE,
           ...typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : []
         ].join("\n\n"),
@@ -32131,7 +32191,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         sharedRestarts += 1;
         if (dropCard) excludedCapabilities.add(capability2);
         else if (isNumberLineCapability(capability2)) {
-          for (const name of LESSON_PLAN_CAPABILITY_NAMES) if (isNumberLineCapability(name)) excludedCapabilities.add(name);
+          for (const name of offered) if (isNumberLineCapability(name)) excludedCapabilities.add(name);
         } else excludedCapabilities.add(capability2);
       } else if (outline && !rewriteNumbers) excludeFaulting(outline, error);
       outlineError = error;
@@ -32270,6 +32330,54 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   };
 }
 
+// src/component-scope.ts
+var COMPONENT_PICK_MAX = 3;
+var NO_COMPONENT = "none";
+var ComponentScoresError = class extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+  code;
+};
+var COMPONENT_SCORES_UNAVAILABLE_REASONS = ["jev_not_configured", "jev_failed", "jev_timeout", "jev_no_component_answer"];
+function parseComponentScoresUnavailable(value2, scores) {
+  if (value2 === void 0) return void 0;
+  if (scores !== void 0) {
+    throw new ComponentScoresError("LESSON_COMPONENT_SCORES_INVALID", "send component_scores or component_scores_unavailable, not both");
+  }
+  if (!COMPONENT_SCORES_UNAVAILABLE_REASONS.includes(value2)) {
+    throw new ComponentScoresError("LESSON_COMPONENT_SCORES_INVALID", `component_scores_unavailable must be one of ${COMPONENT_SCORES_UNAVAILABLE_REASONS.join(", ")}`);
+  }
+  return value2;
+}
+function parseComponentScores(value2) {
+  if (value2 === void 0) return void 0;
+  if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) {
+    throw new ComponentScoresError("LESSON_COMPONENT_SCORES_INVALID", "component_scores must be an object mapping component IDs to scores from 0 to 1");
+  }
+  for (const [id, score] of Object.entries(value2)) {
+    if (typeof score !== "number" || !Number.isFinite(score) || score < 0 || score > 1) {
+      throw new ComponentScoresError("LESSON_COMPONENT_SCORES_INVALID", `component_scores.${id} must be a number from 0 to 1`);
+    }
+  }
+  return Object.fromEntries(Object.entries(value2));
+}
+function pickComponents(scores, offered) {
+  const components = Object.entries(scores).filter(([id]) => id !== NO_COMPONENT);
+  const noneFirst = Object.hasOwn(scores, NO_COMPONENT) && components.every(([, score]) => scores[NO_COMPONENT] > score);
+  const picked = noneFirst ? [] : offered.flatMap((component, order) => Object.hasOwn(scores, component) ? [{ component, score: scores[component], order }] : []).sort((left, right) => right.score - left.score || left.order - right.order).slice(0, COMPONENT_PICK_MAX).map(({ component, score }) => ({ component, score }));
+  return {
+    scores,
+    picked,
+    ignored_not_offered: components.map(([id]) => id).filter((id) => !offered.includes(id)),
+    none_first: noneFirst
+  };
+}
+function noComponents(unavailable) {
+  return { unavailable, picked: [], ignored_not_offered: [], none_first: false };
+}
+
 // src/raw-reply.ts
 var RAW_REPLY_PREFIX = "learning-coach: raw ";
 function frameRawReply(record10) {
@@ -32304,6 +32412,9 @@ function modelTextFromRawReply(line) {
 }
 export {
   CARD_NUMBER_STAYS,
+  COMPONENT_PICK_MAX,
+  COMPONENT_SCORES_UNAVAILABLE_REASONS,
+  ComponentScoresError,
   INSTALLED_PLUGINS,
   LESSON_PLAN_CAPABILITIES,
   LESSON_PLAN_CAPABILITY_NAMES,
@@ -32316,6 +32427,7 @@ export {
   LESSON_PLAN_VISUAL_FEATURES,
   LESSON_PLAN_VISUAL_PARAMETER_NAMES,
   LessonPlanError,
+  NO_COMPONENT,
   OFFERED_RECIPES,
   PLUGIN_COMPILERS,
   PROCESS_DIAGRAM_CONTRACT,
@@ -32356,14 +32468,19 @@ export {
   isNumberLineCapability,
   isSecondCardVisual,
   learnerTasksOllRefused,
+  lessonPlanFirstRequestSchema,
   lessonPlanPlugins,
   matchLessonPlanCapability,
   mathExpressionToOll,
   modelDecimalWithinRange,
   modelTextFromRawReply,
+  noComponents,
   numericAnswerTolerance,
   offeredRecipes,
   outlinePracticeCards,
+  parseComponentScores,
+  parseComponentScoresUnavailable,
+  pickComponents,
   placeValueThousandths,
   placeValueWordsWrite,
   plannedCardOverflow,
