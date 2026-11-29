@@ -573,6 +573,41 @@ test("a number line in steps after the card is given the walk's three numbers fr
   }
 });
 
+test("a walk line whose card went (its question beyond it) goes at once, never a section's repairs; a line no card gives numbers to is the outline's fault", () => {
+  const result = generate(`
+    const line = sp.samplePlan("number_line_steps").sections[0].moments[0].actions.find((action) => action.action === "create");
+    const plan = sp.makeTenPlan({ numbers: [6, 3], practice: [7, 6] });
+    const at = plan.sections[1];
+    at.reusable_items = [...(at.reusable_items ?? []), { kind: "board_item", board_kind: "visual", capability: "number_line_steps" }];
+    at.moments[0].actions.push({ ...structuredClone(line), content: { ...structuredClone(line.content), numbers: [1, 2, 3] }, placement: { relation: "new_region" }, reusable_item: at.reusable_items.length });
+    plan.numbers = [[6, "a"], [4, "b"], [-1, "c"]].map(([initial, label]) => ({ initial, min: -5, max: 20, label }));
+    const out = {};
+    // The line planned on its own (primary), the outline declaring no number: the card goes in section 1, so the walk's
+    // numbers never come, and the line goes before section 2 is written.
+    out.went = await run(plan, { request: "6 + 3", primarySecond: true, outlineHabit: (outline) => { outline.numbers = []; }, reply: (request, draft) => {
+      if (request.label !== "lesson-plan-section") return draft;
+      const removed = JSON.parse(request.prompt).removed_picture ?? "";
+      if (request.section === 1 && removed) return { moments: [{ narration: "Six and three.", delivery: "neutral" }], reusable_board_creates: { item_1: { moment: 1, content: { title: "6 + 3", items: ["9"] } } } };
+      if (request.section === 2 && /number_steps/u.test(removed)) { delete draft.course_visual_creates; for (const moment of draft.moments) delete moment.visual_creates; }
+      return draft;
+    } });
+    // No make-ten card before the line: an outline that declares no number for it is at fault, as before.
+    const alone = sp.samplePlan("number_line_steps");
+    out.alone = await run(alone, { request: "8 + 5", outlineHabit: (outline) => { outline.numbers = []; } });
+    console.log(JSON.stringify(out));
+  `);
+  const { went, alone } = result;
+  assert.equal(went.error, undefined, went.error);
+  assert.deepEqual(went.requests, ["lesson-plan-bootstrap", "lesson-plan-section1", "lesson-plan-section2"]);
+  assert.deepEqual(went.rejected.map(([label, code]) => [label, code]), [["lesson-plan-section1", "LESSON_PLAN_CARD_LIMIT"]]);
+  assert.deepEqual(went.adjustments.filter(([kind]) => kind === "visual_removed"), [
+    ["visual_removed", 1, "make_ten", "card_cannot_show_question"],
+    ["visual_removed", 2, "number_line_steps", "outline_numbers_missing"],
+  ]);
+  assert.deepEqual([went.cards, went.lines], [[], 0]);
+  assert.ok(alone.rejected.some(([label, code, message]) => label === "lesson-plan-bootstrap" && code === "LESSON_PLAN_OUTLINE_VISUAL" && /a number line needs lesson numbers/u.test(message)), JSON.stringify(alone.rejected));
+});
+
 test("the fixed sample (used for request hashes with the trial on) compiles through the full OLL validation", () => {
   const result = withTrial(`
     const api = await import(${here("../lesson-plan.js")});

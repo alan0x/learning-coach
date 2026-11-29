@@ -31059,6 +31059,14 @@ function outlineNumbersMissing(outline, section) {
   const firstNumbered = (outline.course_visuals ?? []).find((visual) => (LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[visual.capability] ?? 0) > 0);
   for (const [index, visual] of (outline.course_visuals ?? []).entries()) {
     if (visual.create_section !== section) continue;
+    if (isNumberLineCapability(visual.capability) && declared === 0) {
+      return new LessonPlanError(
+        OUTLINE_NUMBERS_MISSING,
+        `$lessonPlanOutline.course_visuals[${index}]`,
+        `the ${visual.capability} visual is drawn on lesson numbers and the outline declares none; a section cannot add one`,
+        visual.capability
+      );
+    }
     const needed = recipeMinLessonNumbers(visual.capability);
     if (declared < needed) {
       return new LessonPlanError(

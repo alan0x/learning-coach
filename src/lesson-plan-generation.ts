@@ -3560,6 +3560,13 @@ function outlineNumbersMissing(outline: LessonPlanOutline, section: number): Les
   const firstNumbered = (outline.course_visuals ?? []).find((visual) => (LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[visual.capability as keyof typeof LESSON_PLAN_CAPABILITY_NUMBER_LIMITS] ?? 0) > 0);
   for (const [index, visual] of (outline.course_visuals ?? []).entries()) {
     if (visual.create_section !== section) continue;
+    // A number line drawn on no lesson number cannot be drawn at all: one the outline was accepted with because a plugin
+    // gives it its numbers (gives_numbers: the walk after the make-ten card) goes at once when they never came (the card
+    // went before it), never a section's repairs.
+    if (isNumberLineCapability(visual.capability) && declared === 0) {
+      return new LessonPlanError(OUTLINE_NUMBERS_MISSING, `$lessonPlanOutline.course_visuals[${index}]`,
+        `the ${visual.capability} visual is drawn on lesson numbers and the outline declares none; a section cannot add one`, visual.capability);
+    }
     const needed = recipeMinLessonNumbers(visual.capability);
     if (declared < needed) {
       return new LessonPlanError(OUTLINE_NUMBERS_MISSING, `$lessonPlanOutline.course_visuals[${index}]`,
