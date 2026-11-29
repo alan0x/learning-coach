@@ -32,6 +32,9 @@
 // language at every state; it opens fresh; its demonstration moves "counted in" forward along its path to the target
 // by a move forward (an animation or a revision, not a replay); no task works it (a typed question may sit beside
 // it). The verdict lists the second cards and their examples (`second_cards`).
+// The two-step lesson (owner review of PF-07, 2026-11-29): on a times question, a first card that counts the pair's
+// larger number in a unit of the pair is a step, and the later card that states the question as asked is the next
+// step, not a repeat; a second card never states the first card's question again.
 
 import { normalizeAuthoringLesson, reduceCanonicalEvents } from "octos-lesson-language";
 import { cardsIn, judgeSecondCards, secondCardsText } from "./judge-cards.mjs";
@@ -210,8 +213,23 @@ export function judgePlaceValueTimesTen(item, lesson) {
   const expect = item.expect;
   const want = { amount: thousandths(expect.amount), target: thousandths(expect.target) };
   const sameNumbers = (x, y) => (x.amount === y.amount && x.target === y.target) || (expect.ask === "times" && x.amount === y.target && x.target === y.amount);
-  check("the card's amount and target are the question's", sameNumbers(start, want), `card ${problemText(start)}, question ${expect.amount} in ${expect.target}`);
-  check("the card's question is the question's (count or times)", shape.question === expect.ask, `card ${shape.question}, question ${expect.ask}`);
+  // The two-step lesson (owner review of PF-07, 2026-11-29: a later card shows the next step, not the same question):
+  // on a times question, a first card that counts the pair's larger number in either unit of the pair (7 hundreds = ?
+  // tens) is a step toward it, and a later card states the question as asked. Every card is read as written.
+  const all = cardsIn(lesson, KIND).cards.map((each) => ({ as: each.as, shape: shapeOf(each.write.content), state: cardAt(each.write.content, card.declared) }));
+  const pair = expect.ask === "times" ? timesTenProblem(want.amount, want.target) : undefined;
+  const isStep = (each) => pair !== undefined && !pair.fault && each.shape.question === "count"
+    && each.state.amount === pair.amount && [unit(pair.s), unit(pair.t)].includes(each.state.target);
+  const asked = all.findIndex((each) => each.shape.question === expect.ask && sameNumbers(each.state, want));
+  const stepped = asked > 0 && all.slice(0, asked).every(isStep);
+  check("the card's amount and target are the question's", stepped || sameNumbers(start, want), `card ${problemText(start)}, question ${expect.amount} in ${expect.target}`);
+  check("the card's question is the question's (count or times)", stepped || shape.question === expect.ask, `card ${shape.question}, question ${expect.ask}`);
+  if (stepped) {
+    const later = all[asked];
+    const own = timesTenProblemOfShape(later.shape, later.state.amount, later.state.target);
+    check(`${later.as} (the question, after a step): its times pair is one the card takes, written larger first`, !own.fault && later.state.amount === own.amount,
+      `card ${problemText(later.state)}${own.fault ? `: ${own.fault}` : ""}`);
+  }
   const problem = timesTenProblemOfShape(shape, start.amount, start.target);
   check("the card's problem is one the card takes, of its shape", !problem.fault, `${problemText(start)}: ${problem.fault}`);
   // OLL refuses a times card written smaller first (decision 0028: the larger number is the amount).
@@ -297,7 +315,8 @@ export function judgePlaceValueTimesTen(item, lesson) {
   const practices = card.tasks.filter((task) => task.completion?.kind === "card_fact" && task.completion.node === card.as && task.start?.values)
     .map((task) => cardAt(card.content, { ...card.declared, ...task.start.values }));
   seconds = judgeSecondCards({
-    cards: cardsIn(lesson, KIND).cards, tasks: card.tasks, question: want, practices, read, check, language: zh ? "zh-CN" : "en-US",
+    // After a step, the later card's question is the next step, not a repeat (the question is its own example).
+    cards: cardsIn(lesson, KIND).cards, tasks: card.tasks, question: stepped ? undefined : want, practices, read, check, language: zh ? "zh-CN" : "en-US",
     kind: {
       example: problemText,
       same: (state, pair) => state.amount === pair.amount && state.target === pair.target,
@@ -306,6 +325,10 @@ export function judgePlaceValueTimesTen(item, lesson) {
       end: (state) => (state.problem.fault ? undefined : pathOf(state.problem).length - 1),
     },
   });
+  // A second card never states the first card's question again: the same kind, amount, unit and unit asked (owner
+  // review of PF-07, 2026-11-29: the same card twice repeats the lesson).
+  const sameQuestion = (x, y) => JSON.stringify(x.shape) === JSON.stringify(y.shape) && x.state.amount === y.state.amount && x.state.target === y.state.target;
+  for (const each of all.slice(1)) check(`${each.as} (a second card): it is not the first card's question again`, !sameQuestion(each, all[0]), `both ${all[0].shape.question} ${problemText(all[0].state)}`);
   return done();
 }
 

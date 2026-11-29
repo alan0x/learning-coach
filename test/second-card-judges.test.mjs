@@ -13,8 +13,11 @@ import { judgePlaceValueTimesTen } from "../scripts/place-value-times-ten-judge.
 import { secondCardsText } from "../scripts/judge-cards.mjs";
 
 const here = (path) => JSON.stringify(new URL(path, import.meta.url).href);
-/** A three-section lesson Coach makes: the first card in section 1, the second card on `example` in section 2. */
-const lessonOf = (kind, example, moves) => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", `
+/**
+ * A three-section lesson Coach makes: the first card in section 1, the second card on `example` in section 2 (none when
+ * `example` is null). `first` states the times-ten card's question in place of the sample's.
+ */
+const lessonOf = (kind, example, moves, first) => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", `
   const api = await import(${here("../lesson-plan.js")});
   const sp = await import(${here("./sample-plans.mjs")});
   const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
@@ -23,17 +26,19 @@ const lessonOf = (kind, example, moves) => JSON.parse(execFileSync(process.execP
     make_ten: () => sp.makeTenPlan({ numbers: [8, 6], practice: [7, 5] }),
     place_value_trade: () => sp.placeValueTradePlan({ operation: "add", numbers: [3486, 2795], practice: [1578, 2645] }),
     // The times-ten, trade and make-ten cards take no lesson numbers (owner, 2026-11-28): each card states its own question.
-    place_value_times_ten: () => sp.timesTenPlan({ question: { kind: "count", amount: 3, unit: "tenths", asked_unit: "thousandths" }, practice: { amount: 5, unit: "ones" } }),
+    place_value_times_ten: () => sp.timesTenPlan({ question: ${JSON.stringify(first ?? { kind: "count", amount: 3, unit: "tenths", asked_unit: "thousandths" })}, practice: { amount: 5, unit: "ones" } }),
   };
   const plan = plans[${JSON.stringify(kind)}]();
-  const card = structuredClone(plan.sections[0].moments[0].actions[0]);
-  const byTargets = ["place_value_times_ten", "place_value_trade", "make_ten"].includes(${JSON.stringify(kind)});
-  const demonstration = (plan.numbers?.length ?? 0) + 1;
-  plan.sections[1].reusable_items = [{ kind: "board_item", board_kind: "visual", capability: ${JSON.stringify(kind)} }];
-  plan.sections[1].moments.push({ narration: "再看一个例子。", actions: [{ ...card, content: byTargets ? { capability: card.content.capability, parameters: ${JSON.stringify(example)} }
-    : { ...card.content, parameters: { ...(card.content.parameters ?? {}), ...${JSON.stringify(example)} }, numbers: [1, 2] }, reusable_item: 1 }] },
-    ...${JSON.stringify(moves)}.map((value) => ({ narration: "看。", actions: [byTargets ? { action: "card_move", card: { section: 2, item: 1 }, to: value, timing: "during_speech" }
-      : { action: "animate", number: demonstration, end_value: value, duration_intent: "brief", timing: "during_speech" }] })));
+  if (${JSON.stringify(example)} !== null) {
+    const card = structuredClone(plan.sections[0].moments[0].actions[0]);
+    const byTargets = ["place_value_times_ten", "place_value_trade", "make_ten"].includes(${JSON.stringify(kind)});
+    const demonstration = (plan.numbers?.length ?? 0) + 1;
+    plan.sections[1].reusable_items = [{ kind: "board_item", board_kind: "visual", capability: ${JSON.stringify(kind)} }];
+    plan.sections[1].moments.push({ narration: "再看一个例子。", actions: [{ ...card, content: byTargets ? { capability: card.content.capability, parameters: ${JSON.stringify(example)} }
+      : { ...card.content, parameters: { ...(card.content.parameters ?? {}), ...${JSON.stringify(example)} }, numbers: [1, 2] }, reusable_item: 1 }] },
+      ...${JSON.stringify(moves)}.map((value) => ({ narration: "看。", actions: [byTargets ? { action: "card_move", card: { section: 2, item: 1 }, to: value, timing: "during_speech" }
+        : { action: "animate", number: demonstration, end_value: value, duration_intent: "brief", timing: "during_speech" }] })));
+  }
   const compatible = sp.makeSamplePlanModelCompatible(plan);
   const drafts = compatible.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }, compatible));
   const stage = { outline: H.stagedOutline(compatible, drafts), drafts };
@@ -195,4 +200,27 @@ test("place_value_trade: a second card on the question's numbers under the other
   // The same pair and operation is the question's: drawn as stated (no refusal) and counted by this check.
   const same = lessonOf("place_value_trade", { place_value_trade_question: { operation: "add", first_number: 2795, second_number: 3486 } }, ["all_columns"]);
   assert.deepEqual(secondFailures(judgePlaceValueTrade({ id: "two", expect: { operation: "add", numbers: ["3486", "2795"], result: "6281" } }, same)), ["its example differs from the question and the practice"]);
+});
+
+// The two-step lesson (owner review of PF-07, 2026-11-29): on a times question, a first card that counts the pair is a
+// step and a later card states the question; a count alone is the wrong question, and a second card never states the
+// first card's question again. A times question no development case asks (600 is ? times 60).
+test("place_value_times_ten: count then times passes a times question; one times card passes; a count alone or the first card again fails", () => {
+  const item = { id: "step", expect: { amount: "600", target: "60", ask: "times" } };
+  const count = { kind: "count", amount: 6, unit: "hundreds", asked_unit: "tens" };
+  const times = { kind: "times", amount: 6, unit: "hundreds", asked_unit: "tens" };
+  const failed = (verdict) => verdict.checks.filter((check) => !check.pass).map((check) => check.check.replace(/^.*\(a second card\): /u, "a second card: "));
+  const stepped = judgePlaceValueTimesTen(item, lessonOf("place_value_times_ten", { times_ten_question: times }, ["unit_asked"], count));
+  assert.deepEqual(failed(stepped), []);
+  assert.equal(stepped.pass, true);
+  assert.deepEqual(stepped.second_cards.map((each) => each.example), ["600 in 60"]);
+  const one = judgePlaceValueTimesTen(item, lessonOf("place_value_times_ten", null, [], times));
+  assert.deepEqual([failed(one), one.pass], [[], true]);
+  assert.deepEqual(failed(judgePlaceValueTimesTen(item, lessonOf("place_value_times_ten", null, [], count))),
+    ["the card's amount and target are the question's", "the card's question is the question's (count or times)"]);
+  assert.deepEqual(failed(judgePlaceValueTimesTen(item, lessonOf("place_value_times_ten", { times_ten_question: count }, ["unit_asked"], count))),
+    ["the card's amount and target are the question's", "the card's question is the question's (count or times)", "a second card: it is not the first card's question again"]);
+  // The question twice: the second card is the question's pair (as before) and the first card's question again.
+  assert.deepEqual(failed(judgePlaceValueTimesTen(item, lessonOf("place_value_times_ten", { times_ten_question: times }, ["unit_asked"], times))),
+    ["a second card: its example differs from the question and the practice", "a second card: it is not the first card's question again"]);
 });
