@@ -19211,9 +19211,10 @@ var MATH_RECIPES = {
     // example and copies"): it states its own question as the first does.
     second_card: true,
     // Its demonstration: a target on the card's own counted in, by course visual (a moment's `times_ten_moves`), never
-    // a lesson number. Its practice: the amount and unit of another question of the card's own kind (a section's
-    // `times_ten_practice`), on the lesson's first card. Each is offered only with the recipe.
-    card_moves: { collection: "times_ten_moves", target: "counted_in", targets: TIMES_TEN_TARGETS },
+    // a lesson number; `start_unit` starts it again (the replay). Its practice: the amount and unit of another question
+    // of the card's own kind (a section's `times_ten_practice`), on the lesson's first card; the plan checks each field's
+    // kind from its property here, the card what it means. Each is offered only with the recipe.
+    card_moves: { collection: "times_ten_moves", target: "counted_in", targets: TIMES_TEN_TARGETS, restart: "start_unit" },
     card_practice: { collection: "times_ten_practice", properties: {
       amount: { type: "integer", minimum: 1 },
       unit: { enum: TIMES_TEN_PLACES }
@@ -22092,6 +22093,17 @@ function recipeTakesSecondCard(capability2) {
   const entry = recipeEntry(capability2);
   return entry?.second_card_label !== void 0 || entry?.second_card === true;
 }
+function recipeCardMoves(capability2) {
+  return recipeEntry(capability2)?.card_moves;
+}
+function recipeCardPractice(capability2) {
+  return recipeEntry(capability2)?.card_practice;
+}
+var CARD_PRACTICE_KEYS = ["kind", "card", "prompt", "hints", "hint_after_attempts", "success_message"];
+function cardPracticeFields(capability2, activity) {
+  const declared = recipeCardPractice(capability2)?.properties ?? {};
+  return Object.fromEntries(Object.keys(declared).filter((name) => activity[name] !== void 0).map((name) => [name, activity[name]]));
+}
 function recipeMinLessonNumbers(capability2) {
   const declared = recipeEntry(capability2)?.min_lesson_numbers;
   return typeof declared === "number" && Number.isInteger(declared) && declared > 0 ? declared : 0;
@@ -22225,6 +22237,17 @@ function nonEmptyString(value2, path, max = 1200) {
 function optionalString(value2, path, max = 1200) {
   return value2 === void 0 ? void 0 : nonEmptyString(value2, path, max);
 }
+function validateCardPracticeField(value2, property, name, path) {
+  if (property.type === "integer") {
+    if (typeof value2 !== "number" || !Number.isInteger(value2) || property.minimum !== void 0 && value2 < property.minimum) {
+      fail3("LESSON_PLAN_ACTIVITY", path, `a practice ${name} is a whole number${property.minimum === void 0 ? "" : `, ${property.minimum} or more`}`);
+    }
+  } else if (property.type === "number") {
+    finiteNumber(value2, path);
+  } else {
+    nonEmptyString(value2, path, 40);
+  }
+}
 function finiteNumber(value2, path) {
   if (typeof value2 !== "number" || !Number.isFinite(value2)) fail3("LESSON_PLAN_NUMBER", path, "expected a finite number");
   return value2;
@@ -22331,6 +22354,21 @@ function validateCardSlot(value2, path, sectionIndex) {
   positiveIndex(card.item, `${path}.item`);
   if (section > sectionIndex) fail3("LESSON_PLAN_REFERENCE_ORDER", `${path}.section`, "a card is named in its own section or a later one");
 }
+function cardCapabilityAt(sections, value2) {
+  const card = value2;
+  const section = sections[Number(card.section) - 1];
+  for (const moment of Array.isArray(section?.moments) ? section.moments : []) {
+    const actions = moment?.actions;
+    for (const raw of Array.isArray(actions) ? actions : []) {
+      const action = raw;
+      if (action?.action === "create" && action.kind === "visual" && action.reusable_item === card.item) {
+        return typeof action.content?.capability === "string" ? action.content.capability : void 0;
+      }
+    }
+  }
+  return void 0;
+}
+var orList = (names) => names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names.join("");
 function validateReference(value2, path) {
   const ref = record9(value2, path);
   const part = ref.part === void 0 ? void 0 : validatePart(ref.part, `${path}.part`);
@@ -22711,7 +22749,10 @@ function resolveLessonPlan(value2, options = {}) {
         } else if (actionKind === "card_move") {
           allowedKeys(action, ["action", "card", "to", "timing"], itemPath);
           validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
-          if (!["next_unit", "unit_asked", "start_unit"].includes(String(action.to))) fail3("LESSON_PLAN_ANIMATION", `${itemPath}.to`, "a card's target is next_unit, unit_asked or start_unit");
+          const targets = recipeCardMoves(cardCapabilityAt(rawSections, action.card))?.targets;
+          if (targets ? !targets.includes(String(action.to)) : typeof action.to !== "string" || !action.to) {
+            fail3("LESSON_PLAN_ANIMATION", `${itemPath}.to`, targets ? `a card's target is ${orList(targets)}` : "a card's target is one of the card's own targets");
+          }
           optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "animate") {
           allowedKeys(action, ["action", "number", "end_value", "easing", "duration_intent", "timing"], itemPath);
@@ -22787,10 +22828,11 @@ function resolveLessonPlan(value2, options = {}) {
         finiteNumber(activity.value, `${activityPath}.value`);
         if (finiteNumber(activity.tolerance, `${activityPath}.tolerance`) <= 0) fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.tolerance`, "tolerance must be positive");
       } else if (activity.kind === "card_practice") {
-        allowedKeys(activity, ["kind", "card", "amount", "unit", "prompt", "hints", "hint_after_attempts", "success_message"], activityPath);
+        const declared = recipeCardPractice(cardCapabilityAt(rawSections, activity.card))?.properties;
+        const fields = declared ? Object.keys(declared) : LESSON_PLAN_CAPABILITY_NAMES.flatMap((name) => Object.keys(recipeCardPractice(name)?.properties ?? {}));
+        allowedKeys(activity, [...CARD_PRACTICE_KEYS, ...fields], activityPath);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
-        if (typeof activity.amount !== "number" || !Number.isInteger(activity.amount) || activity.amount < 1) fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.amount`, "a practice amount is a whole number, 1 or more");
-        nonEmptyString(activity.unit, `${activityPath}.unit`, 40);
+        for (const [name, property] of Object.entries(declared ?? {})) validateCardPracticeField(activity[name], property, name, `${activityPath}.${name}`);
       } else if (activity.kind === "scene3d_view") {
         allowedKeys(activity, [
           "kind",
@@ -26837,6 +26879,7 @@ function compileLessonPlan(value2, options = {}) {
   const movers = /* @__PURE__ */ new Map();
   const moverStates = /* @__PURE__ */ new Map();
   const slotVisuals = /* @__PURE__ */ new Map();
+  const slotCapabilities = /* @__PURE__ */ new Map();
   const cardSteps = /* @__PURE__ */ new Map();
   const cardMovesPlayed = [];
   const cardPracticesBuilt = [];
@@ -26899,12 +26942,14 @@ function compileLessonPlan(value2, options = {}) {
         }
       }
       for (const item of moment.actions) {
-        if (item.action !== "card_move" || item.to !== "start_unit") continue;
-        const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
+        if (item.action !== "card_move") continue;
+        const slot = `${item.card.section}:${item.card.item}`;
+        if (item.to !== recipeCardMoves(slotCapabilities.get(slot))?.restart) continue;
+        const visual = slotVisuals.get(slot);
         if (!visual?.card) continue;
         cardSteps.set(visual, 0);
         for (const variable of visual.card.replay) replayed.add(variable);
-        cardMovesPlayed.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, target: "start_unit", step: 0 });
+        cardMovesPlayed.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, target: item.to, step: 0 });
       }
       const moved = /* @__PURE__ */ new Set();
       const writtenHere = /* @__PURE__ */ new Map();
@@ -26994,7 +27039,10 @@ function compileLessonPlan(value2, options = {}) {
                 if (visual.mover.unbound) for (const number of visual.mover.numbers) unboundNumbers.add(number);
               }
             }
-            if (Number.isInteger(item.reusable_item)) slotVisuals.set(`${sectionIndex}:${item.reusable_item}`, visual);
+            if (Number.isInteger(item.reusable_item)) {
+              slotVisuals.set(`${sectionIndex}:${item.reusable_item}`, visual);
+              slotCapabilities.set(`${sectionIndex}:${item.reusable_item}`, visualContent.capability);
+            }
             if (visual.card && !existing) cardSteps.set(visual, 0);
             wholeTargets.set(alias, visual.whole);
             partTargets.set(alias, visual.parts);
@@ -27083,7 +27131,7 @@ function compileLessonPlan(value2, options = {}) {
           const phase = (timing) => PHASES2.indexOf(String(timing ?? "during_speech"));
           const written = writtenHere.get(visual);
           const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
-          if (item.to === "start_unit") {
+          if (item.to === recipeCardMoves(slotCapabilities.get(`${item.card.section}:${item.card.item}`))?.restart) {
             actions.push({ do: "focus", targets: [visual.whole], intent: compileText(plan, "\u7EE7\u7EED\u89C2\u5BDF\u5DF2\u6709\u7684\u540C\u4E00\u753B\u9762"), ...when });
             return;
           }
@@ -27209,8 +27257,10 @@ function compileLessonPlan(value2, options = {}) {
         ...praise ? { success_message: praise } : {}
       };
       if (activity.kind === "card_practice") {
-        const visual = slotVisuals.get(`${activity.card.section}:${activity.card.item}`);
-        const own = visual?.card?.practice ? visual.card.practice({ amount: activity.amount, unit: activity.unit }, [activity.prompt, ...activity.hints]) : { drop: `no card drawn in section ${activity.card.section}, item ${activity.card.item} takes a practice`, reason: "practice_not_on_card" };
+        const slot = `${activity.card.section}:${activity.card.item}`;
+        const visual = slotVisuals.get(slot);
+        const fields = cardPracticeFields(slotCapabilities.get(slot), activity);
+        const own = visual?.card?.practice ? visual.card.practice(fields, [activity.prompt, ...activity.hints]) : { drop: `no card drawn in section ${activity.card.section}, item ${activity.card.item} takes a practice`, reason: "practice_not_on_card" };
         if ("drop" in own) {
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: own.reason ?? "nothing_to_do_on_card", task: taskAlias, detail: `${taskAlias} (${activityPath}): ${own.drop}` });
           return;
@@ -27223,7 +27273,7 @@ function compileLessonPlan(value2, options = {}) {
           ...common.hint_after_attempts ? { hint_after_attempts: common.hint_after_attempts } : {},
           ...extra
         }));
-        cardPracticesBuilt.push({ section: sectionOffset + 1, card: { ...activity.card }, amount: activity.amount, unit: activity.unit });
+        cardPracticesBuilt.push({ section: sectionOffset + 1, card: { ...activity.card }, fields });
         return;
       }
       if (activity.kind === "number_target") {
@@ -31739,7 +31789,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const named = (card, of) => card.section === of.create_section && (writtenSlot.get(`${card.section}:${card.item}`) ?? card.item) === of.reusable_item;
     const practiceOn = (of) => {
       const built = (prior?.compiled?.card_practices ?? []).find((each) => named(each.card, of));
-      return built ? { amount: built.amount, unit: built.unit } : void 0;
+      return built ? { ...built.fields } : void 0;
     };
     const createdAs = (of) => {
       const created = drafts[of.create_section - 1]?.moments.flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.reusable_item === of.reusable_item && action.content.capability === of.capability);
@@ -32451,6 +32501,7 @@ export {
   buildLessonPlanOutlineJsonSchema,
   buildLessonPlanPracticeJsonSchema,
   buildLessonPlanSectionDraftJsonSchema,
+  cardPracticeFields,
   certainNumberSharing,
   coerceLessonPlanBootstrapSectionModelNumbers,
   coerceLessonPlanOutlineModelNumbers,
@@ -32490,6 +32541,8 @@ export {
   programNumberDefinitions,
   promptSlot,
   recipeBuildsOwnPractice,
+  recipeCardMoves,
+  recipeCardPractice,
   recipeDeclares,
   recipeGuidance,
   recipeInitialCamera,

@@ -19,8 +19,8 @@ export interface SectionFactsInput {
    */
   card?: {
     step: number;
-    practice?: { amount: number; unit: string };
-    first?: { established: LessonPlanVisualContent; practice?: { amount: number; unit: string } };
+    practice?: Record<string, unknown>;
+    first?: { established: LessonPlanVisualContent; practice?: Record<string, unknown> };
   };
 }
 

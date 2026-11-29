@@ -4406,7 +4406,7 @@ export async function generateLessonPlanWithModel(
       && (writtenSlot.get(`${card.section}:${card.item}`) ?? card.item) === of.reusable_item;
     const practiceOn = (of: typeof visual) => {
       const built = (prior?.compiled?.card_practices ?? []).find((each) => named(each.card, of));
-      return built ? { amount: built.amount, unit: built.unit } : undefined;
+      return built ? { ...built.fields } : undefined;
     };
     const createdAs = (of: typeof visual) => {
       const created = drafts[of.create_section - 1]?.moments.flatMap((moment) => moment.actions)
