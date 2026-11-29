@@ -31859,6 +31859,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
 
 // src/component-scope.ts
 var COMPONENT_PICK_MAX = 3;
+var COMPONENT_NONE_CERTAIN = 0.8;
 var NO_COMPONENT = "none";
 var ComponentScoresError = class extends Error {
   constructor(code, message) {
@@ -31893,16 +31894,18 @@ function parseComponentScores(value2) {
 function pickComponents(scores, offered) {
   const components = Object.entries(scores).filter(([id]) => id !== NO_COMPONENT);
   const noneFirst = Object.hasOwn(scores, NO_COMPONENT) && components.every(([, score]) => scores[NO_COMPONENT] > score);
-  const picked = noneFirst ? [] : offered.flatMap((component, order) => Object.hasOwn(scores, component) && scores[component] > 0 ? [{ component, score: scores[component], order }] : []).sort((left, right) => right.score - left.score || left.order - right.order).slice(0, COMPONENT_PICK_MAX).map(({ component, score }) => ({ component, score }));
+  const noneCertain = noneFirst && scores[NO_COMPONENT] >= COMPONENT_NONE_CERTAIN;
+  const picked = noneCertain ? [] : offered.flatMap((component, order) => Object.hasOwn(scores, component) && scores[component] > 0 ? [{ component, score: scores[component], order }] : []).sort((left, right) => right.score - left.score || left.order - right.order).slice(0, COMPONENT_PICK_MAX).map(({ component, score }) => ({ component, score }));
   return {
     scores,
     picked,
     ignored_not_offered: components.map(([id]) => id).filter((id) => !offered.includes(id)),
-    none_first: noneFirst
+    none_first: noneFirst,
+    none_certain: noneCertain
   };
 }
 function noComponents(unavailable) {
-  return { unavailable, picked: [], ignored_not_offered: [], none_first: false };
+  return { unavailable, picked: [], ignored_not_offered: [], none_first: false, none_certain: false };
 }
 
 // src/raw-reply.ts
@@ -31938,6 +31941,7 @@ function modelTextFromRawReply(line) {
   }
 }
 export {
+  COMPONENT_NONE_CERTAIN,
   COMPONENT_PICK_MAX,
   COMPONENT_SCORES_UNAVAILABLE_REASONS,
   ComponentScoresError,

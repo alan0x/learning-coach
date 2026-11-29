@@ -13,6 +13,13 @@
  */
 export const COMPONENT_PICK_MAX = 3;
 
+/**
+ * How sure Jev must be that no component fits before a lesson is board only (owner, 2026-11-29): `none` must score
+ * highest and at least this. The photo probe (PROBE-2026-11-28.md, photos): a system of two linear equations scored
+ * none 0.54 and function_plot 0.41, and a graph of the two lines would help; below the bar the components are offered.
+ */
+export const COMPONENT_NONE_CERTAIN = 0.8;
+
 /** Jev's answer that no component fits: a reserved key, not a component. */
 export const NO_COMPONENT = "none";
 
@@ -68,13 +75,16 @@ export interface ComponentScope {
   picked: Array<{ component: string; score: number }>;
   /** Scored IDs this Coach does not offer (an unknown recipe, a trial that is off, a retired recipe): not an error. */
   ignored_not_offered: string[];
-  /** True when `none` scored highest, so no component is offered. */
+  /** True when `none` scored highest. */
   none_first: boolean;
+  /** True when `none` scored highest and at least COMPONENT_NONE_CERTAIN, so no component is offered. */
+  none_certain: boolean;
 }
 
 /**
- * The components a lesson is offered (the Jev probe's rule, 2026-11-28). When `none` scores above every component,
- * none: the lesson uses the general board tools only (formulas and notes). Otherwise the COMPONENT_PICK_MAX recipes
+ * The components a lesson is offered (the Jev probe's rule, 2026-11-28; owner, 2026-11-29). When `none` scores above
+ * every component and at least COMPONENT_NONE_CERTAIN, none: the lesson uses the general board tools only (formulas and
+ * notes). Otherwise, `none` first below the bar included, the COMPONENT_PICK_MAX recipes
  * Coach offers with the highest scores above 0, however small (rank decides among them), a tie in catalog order. A
  * recipe Jev scored 0 is never picked (the paid run on d1e16fd, 2026-11-28: PT-01 was offered function_plot and
  * unit_circle_projection to fill three), so when none scores above 0 the lesson is offered none. A scored ID Coach does
@@ -84,7 +94,8 @@ export interface ComponentScope {
 export function pickComponents(scores: ComponentScores, offered: readonly string[]): ComponentScope {
   const components = Object.entries(scores).filter(([id]) => id !== NO_COMPONENT);
   const noneFirst = Object.hasOwn(scores, NO_COMPONENT) && components.every(([, score]) => scores[NO_COMPONENT]! > score);
-  const picked = noneFirst ? [] : offered
+  const noneCertain = noneFirst && scores[NO_COMPONENT]! >= COMPONENT_NONE_CERTAIN;
+  const picked = noneCertain ? [] : offered
     .flatMap((component, order) => (Object.hasOwn(scores, component) && scores[component]! > 0 ? [{ component, score: scores[component]!, order }] : []))
     .sort((left, right) => right.score - left.score || left.order - right.order)
     .slice(0, COMPONENT_PICK_MAX)
@@ -94,10 +105,11 @@ export function pickComponents(scores: ComponentScores, offered: readonly string
     picked,
     ignored_not_offered: components.map(([id]) => id).filter((id) => !offered.includes(id)),
     none_first: noneFirst,
+    none_certain: noneCertain,
   };
 }
 
 /** No scores, for the reason the host gives: no component is offered, the lesson is plain board writing. */
 export function noComponents(unavailable: ComponentScoresUnavailable): ComponentScope {
-  return { unavailable, picked: [], ignored_not_offered: [], none_first: false };
+  return { unavailable, picked: [], ignored_not_offered: [], none_first: false, none_certain: false };
 }

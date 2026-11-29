@@ -2678,6 +2678,7 @@ test("component scores scope the lesson's requests and are traced; without them 
   assert.deepEqual(scope.picked, [{ component: "place_value_chart", score: 0.71 }, { component: "number_line", score: 0.12 }]);
   assert.deepEqual(scope.ignored_not_offered, ["history_timeline", "make_ten"]);
   assert.equal(scope.none_first, false);
+  assert.equal(scope.none_certain, false);
   const api = await import(new URL("../lesson-plan.js", import.meta.url));
   const firstSchema = (run) => run.requests[0].generationConfig.responseJsonSchema;
   assert.equal(scope.first_request_inlined_schema_bytes, api.inlinedSchemaBytes(api.lessonPlanFirstRequestSchema({
