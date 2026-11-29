@@ -296,24 +296,14 @@ function modelReusableBoardSchema(): LessonPlanJsonSchema {
   }, ["kind", "board_kind"]);
 }
 
-/**
- * A create's parameters. `secondCard` false leaves out the parameters a recipe writes only on a second card of its kind
- * (`second_card_parameters`, its example): a second card is drawn in a later section than the kind's first, so section 1
- * never writes one (and the first request's schema stays within the provider's budget, `PROVIDER_SCHEMA_BUDGET_BYTES`).
- */
-function visualParametersSchema(allowedCapabilities: LessonPlanCapability[], secondCard = true): LessonPlanJsonSchema {
+/** A create's parameters: the offered recipes' own, in the provider's property order. */
+function visualParametersSchema(allowedCapabilities: LessonPlanCapability[]): LessonPlanJsonSchema {
   const modelParameters = new Set(allowedCapabilities.flatMap(
     (capability) => [...LESSON_PLAN_CAPABILITY_REGISTRY[capability].model_parameter_names],
   ));
   const declared: Record<string, unknown> = {};
   if (modelParameters.has("title")) declared.title = string(240);
   for (const capability of allowedCapabilities) Object.assign(declared, RECIPE_SCHEMA_PROPERTIES[capability]);
-  if (!secondCard) {
-    for (const capability of allowedCapabilities) {
-      const examples = (LESSON_PLAN_CAPABILITY_REGISTRY[capability] as { second_card_parameters?: readonly string[] }).second_card_parameters ?? [];
-      for (const name of examples) delete declared[name];
-    }
-  }
   const order: readonly string[] = SCHEMA_PROPERTY_ORDER;
   const properties = Object.fromEntries([
     ...order.filter((name) => name in declared),
@@ -362,8 +352,6 @@ function actionCollectionSchemas(
   courseVisualPositions: number[] = [],
   includeVisualCreates = true,
   includeVisualCapability = true,
-  /** False in section 1, which never draws a second card (`visualParametersSchema`). */
-  secondCard = true,
 ): Record<string, LessonPlanJsonSchema> {
   const timing = { enum: timingNames };
   const collection = (items: LessonPlanJsonSchema): LessonPlanJsonSchema => ({ type: "array", items });
@@ -382,7 +370,7 @@ function actionCollectionSchemas(
           : {}),
         content: object({
           ...(includeVisualCapability ? { capability: { enum: allowedCapabilities } } : {}),
-          parameters: visualParametersSchema(allowedCapabilities, secondCard),
+          parameters: visualParametersSchema(allowedCapabilities),
           ...(numberCount > 0 ? {
             numbers: {
               type: "array",
@@ -494,7 +482,7 @@ function courseVisualCreatesSchema(
       moment: integer(1, 12),
       timing: { enum: timingNames },
       content: object({
-        parameters: visualParametersSchema([capability], sectionIndex > 1),
+        parameters: visualParametersSchema([capability]),
         ...(numberCount > 0 && numberLimit > 0 && !recipeDeclares(capability, "numbers_in_parameters") ? {
           numbers: {
             type: "array",
@@ -905,7 +893,6 @@ function lessonPlanSectionDraftShapeJsonSchema(
         .map(({ position }) => position),
     bootstrapPermissive,
     !bootstrapPermissive,
-    sectionIndex > 1,
   );
   const cards = cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allowedCapabilities);
   const allowedNumbers = new Set(allowedNumberIndexes);

@@ -19959,7 +19959,7 @@ function sharedNumberFact(capability2, card, numbers, other, otherCapability, mo
   const position = numbers.findIndex((number2) => other.includes(number2));
   const number = numbers[position];
   const role = recipeNumberRole(capability2, position);
-  const what = role === "practice" ? `is the ${card}'s practice number, which the learner works after class` : role === "program" ? `is a count on the ${card} that only the learner's taps change` : role === "problem" ? `is the ${card}'s problem number, and another picture already shows it on a copy of its own` : moved;
+  const what = role === "practice" ? `is the ${card}'s practice number, which the learner works after class` : moved;
   return `lesson number ${number} ${what}; the ${otherCapability} visual shows it too`;
 }
 function failSharedTapCardNumbers(path, message, card, other, sharingAt, cardAt) {
@@ -21325,9 +21325,6 @@ function baseTenFacts2(start, now) {
   };
 }
 
-// src/plugins/second-card.ts
-var SECOND_CARDS = {};
-
 // src/plugins/math-hooks.ts
 function separateInitialSamples(visual, plan, sectionIndex) {
   const words = plan.sections[sectionIndex].moments.map((moment) => moment.narration).join(" ");
@@ -21739,17 +21736,6 @@ function lowerPieces(parameters3, numberCount) {
 function requestsTwoIndependentPoints(request) {
   return /(?:两个|两)\s*(?:个)?(?:可以|可)?(?:分别|独立|各自).{0,8}(?:移动|调整).{0,4}点|(?:分别|独立|各自).{0,8}(?:移动|调整).{0,8}(?:两个点|两点)|two.{0,12}(?:independent|separate).{0,12}(?:point|sample)/i.test(request);
 }
-function prepareSecondCards(outline, section, language) {
-  const visuals = outline.course_visuals ?? [];
-  for (const capability2 of Object.keys(SECOND_CARDS)) {
-    const ofKind = visuals.filter((visual) => visual.capability === capability2);
-    if (ofKind.length < 2 || ofKind[1].create_section !== section || ofKind[0].create_section >= section) continue;
-    const label = lessonText(language, SECOND_CARDS[capability2].label);
-    const numbers = outline.numbers ?? [];
-    if (numbers.some((number) => number.label === label) || numbers.length >= 16) continue;
-    outline.numbers = [...numbers, { initial: 0, min: 0, max: SECOND_CARDS[capability2].max, label }];
-  }
-}
 function prepareMakeTenSteps(outline, section, drafts, language) {
   const numbers = outline.numbers ?? [];
   if (!(outline.course_visuals ?? []).some((visual, index) => visual.create_section === section && walksMakeTen(outline, index))) return;
@@ -21814,7 +21800,6 @@ var MATH_PLUGIN_HOOKS = {
   prepare_outline: (outline, { request, language }) => prepareTwoPointOutline(outline, request, language),
   prepare_section: (outline, section, { language, drafts = [] }) => {
     prepareMakeTenSteps(outline, section, drafts, language);
-    prepareSecondCards(outline, section, language);
   },
   // A number line in steps after the make-ten card is given the walk's three numbers (prepareMakeTenSteps).
   gives_numbers: (outline, index) => walksMakeTen(outline, index),
@@ -21875,10 +21860,6 @@ var LESSON_PLAN_CARD_LIMIT = "LESSON_PLAN_CARD_LIMIT";
 function recipeDeclares(capability2, flag) {
   return recipeEntry(capability2)?.[flag] === true;
 }
-function recipeProgramNumbers(capability2) {
-  const declared = recipeEntry(capability2)?.program_number_inputs;
-  return Array.isArray(declared) ? declared : [];
-}
 function recipeNumberRole(capability2, position) {
   const roles = recipeEntry(capability2)?.number_roles;
   return Array.isArray(roles) ? roles[position] : void 0;
@@ -21887,13 +21868,9 @@ function recipeBuildsOwnPractice(capability2) {
   const roles = recipeEntry(capability2)?.number_roles;
   return Array.isArray(roles) && roles.includes("practice");
 }
-function isSecondCardVisual(visuals, index) {
-  const capability2 = visuals[index]?.capability;
-  return recipeEntry(capability2)?.second_card_label !== void 0 && visuals.slice(0, index).some((earlier) => earlier.capability === capability2);
-}
 function outlinePracticeCards(outline, section) {
   const visuals = outline.course_visuals ?? [];
-  return visuals.flatMap((visual, index) => recipeBuildsOwnPractice(visual.capability) && visual.create_section <= section && !isSecondCardVisual(visuals, index) ? [index + 1] : []);
+  return visuals.flatMap((visual, index) => recipeBuildsOwnPractice(visual.capability) && visual.create_section <= section ? [index + 1] : []);
 }
 function recipeGuidance(capability2, offered) {
   const entry = recipeEntry(capability2);
@@ -21905,8 +21882,7 @@ function recipeGuidance(capability2, offered) {
   return found ? found[1] : base;
 }
 function recipeTakesSecondCard(capability2) {
-  const entry = recipeEntry(capability2);
-  return entry?.second_card_label !== void 0 || entry?.second_card === true;
+  return recipeEntry(capability2)?.second_card === true;
 }
 function recipeCardMoves(capability2) {
   return recipeEntry(capability2)?.card_moves;
@@ -22319,7 +22295,7 @@ function validateLessonPlanNumbers(value2, path) {
   numbers.forEach((entry, index) => {
     const numberPath = `${path}[${index}]`;
     const number = record9(entry, numberPath);
-    allowedKeys(number, ["initial", "min", "max", "label", "unit", "student_control", "written_decimals"], numberPath);
+    allowedKeys(number, ["initial", "min", "max", "label", "unit", "student_control"], numberPath);
     const initial = finiteNumber(number.initial, `${numberPath}.initial`);
     const min = finiteNumber(number.min, `${numberPath}.min`);
     const max = finiteNumber(number.max, `${numberPath}.max`);
@@ -22328,9 +22304,6 @@ function validateLessonPlanNumbers(value2, path) {
     }
     optionalString(number.label, `${numberPath}.label`, 80);
     optionalString(number.unit, `${numberPath}.unit`, 32);
-    if (number.written_decimals !== void 0 && (!Number.isInteger(number.written_decimals) || Number(number.written_decimals) < 1 || Number(number.written_decimals) > 3)) {
-      fail3("LESSON_PLAN_NUMBERS", `${numberPath}.written_decimals`, "expected the written decimals, 1 to 3");
-    }
     if (number.student_control === void 0) return;
     const controlPath = `${numberPath}.student_control`;
     const control = record9(number.student_control, controlPath);
@@ -26490,86 +26463,10 @@ function resolveMetNumberTargets(plan) {
     }
   }
 }
-var MAX_OUTLINE_NUMBERS = 16;
-function separateCardProblemNumbers(plan, adjustments = []) {
-  const copyOf = /* @__PURE__ */ new Map();
-  const numbers = plan.numbers;
-  if (!numbers?.length) return copyOf;
-  const outlineDefinitions = numbers.map((definition) => structuredClone(definition));
-  const before = (left, right) => left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
-  const first = /* @__PURE__ */ new Map();
-  const pictures = /* @__PURE__ */ new Map();
-  const routed = /* @__PURE__ */ new Map();
-  const copied = /* @__PURE__ */ new Set();
-  plan.sections.forEach((section, sectionAt) => section.moments.forEach((moment, momentAt) => moment.actions.forEach((action, actionAt) => {
-    if (action.action !== "create" || action.kind !== "visual") return;
-    const content = action.content;
-    if (!content.numbers?.length) return;
-    const picture = normalizedVisualIdentity(content);
-    const known = pictures.get(picture);
-    if (known) {
-      if (known.size) content.numbers = content.numbers.map((number) => known.get(number) ?? number);
-      return;
-    }
-    const map = /* @__PURE__ */ new Map();
-    const places = RECIPE_HOOKS[content.capability]?.second_card?.(content, plan.sections, numbers.slice(0, outlineDefinitions.length))?.positions;
-    content.numbers.forEach((number, index) => {
-      const position = places?.[index] ?? index;
-      const role = recipeNumberRole(content.capability, position);
-      const held = first.get(number);
-      if (!held) {
-        first.set(number, { picture, role });
-        return;
-      }
-      if (held.picture === picture || copied.has(number) || held.role !== "problem" && role !== "problem") return;
-      const definition = outlineDefinitions[number - 1];
-      if (!definition) return;
-      while (numbers.length < MAX_OUTLINE_NUMBERS) numbers.push({ initial: 0, min: 0, max: 1 });
-      numbers.push(structuredClone(definition));
-      const copy = numbers.length;
-      copied.add(number);
-      copyOf.set(copy, { number, routed: role !== "problem", from: [sectionAt, momentAt, actionAt] });
-      map.set(number, copy);
-      if (role !== "problem") routed.set(number, { copy, from: [sectionAt, momentAt, actionAt] });
-      adjustments.push({
-        section: sectionAt + 1,
-        reason: "number_copied",
-        detail: `$lessonPlan.sections[${sectionAt}].moments[${momentAt}].actions[${actionAt}]: the ${content.capability} visual shows lesson number ${number} on a copy of its own (number ${copy}): a card reads that number as its problem`
-      });
-    });
-    pictures.set(picture, map);
-    if (map.size) content.numbers = content.numbers.map((number) => map.get(number) ?? number);
-  })));
-  if (!routed.size) return copyOf;
-  plan.sections.forEach((section, sectionAt) => section.moments.forEach((moment, momentAt) => {
-    moment.actions.forEach((action, actionAt) => {
-      if (action.action !== "animate") return;
-      const route = routed.get(action.number);
-      if (route && before(route.from, [sectionAt, momentAt, actionAt]) <= 0) action.number = route.copy;
-    });
-    if (moment.restart_numbers) {
-      moment.restart_numbers = moment.restart_numbers.map((number) => {
-        const route = routed.get(number);
-        return route && before(route.from, [sectionAt, momentAt, Number.MAX_SAFE_INTEGER]) <= 0 ? route.copy : number;
-      });
-    }
-  }));
-  plan.sections.forEach((section, sectionAt) => section.student_activities?.forEach((activity) => {
-    if (activity.kind !== "number_target") return;
-    for (const control of activity.number_controls) {
-      const route = routed.get(control.number);
-      if (route && route.from[0] <= sectionAt) control.number = route.copy;
-    }
-  }));
-  return copyOf;
-}
-var CARD_NUMBER_STAYS = "LESSON_PLAN_CARD_NUMBER_STAYS";
 function compileLessonPlan(value2, options = {}) {
   const resolved = resolveLessonPlan(value2, options);
   const plan = resolved.plan;
   setLessonTextLanguage(plan, options.language);
-  const copyAdjustments = [];
-  separateCardProblemNumbers(plan, copyAdjustments);
   for (const hooks of PLUGIN_HOOKS) hooks.normalize_plan?.(plan);
   for (const hooks of PLUGIN_HOOKS) hooks.check_plan?.(plan);
   normalizeProgramOwnedNumberRanges(plan);
@@ -26586,7 +26483,7 @@ function compileLessonPlan(value2, options = {}) {
   const primaryScenes = /* @__PURE__ */ new Map();
   const reusableVisuals = /* @__PURE__ */ new Map();
   const visualVariables = /* @__PURE__ */ new Map();
-  const viewAdjustments = [...copyAdjustments];
+  const viewAdjustments = [];
   const programAdjustments = [];
   const movers = /* @__PURE__ */ new Map();
   const moverStates = /* @__PURE__ */ new Map();
@@ -26674,22 +26571,9 @@ function compileLessonPlan(value2, options = {}) {
           const at2 = animations.find((animation) => animation.position === result.refused.position);
           fail2("LESSON_PLAN_NUMBER_NOT_DRAWABLE", `${momentPath}.actions[${at2.offset}].end_value`, result.refused.reason, capability2);
         }
-        const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability2];
         const left = /* @__PURE__ */ new Set();
         for (const ignored of result.ignored ?? []) {
           const at2 = ignored.index !== void 0 ? animations[ignored.index] : animations.find((animation) => animation.position === ignored.position);
-          const role = recipeNumberRole(capability2, ignored.position);
-          if (entry.wrong_number_moves === "refused" && (role === "problem" || role === "practice")) {
-            const numbers = visual.mover.numbers;
-            const demonstration = numbers.findIndex((_number, position) => recipeNumberRole(capability2, position) === "demonstration");
-            const name = (position) => entry.number_names?.[position] ?? "number";
-            fail2(
-              CARD_NUMBER_STAYS,
-              `${momentPath}.actions[${at2.offset}].end_value`,
-              `lesson number ${numbers[ignored.position]} is the ${entry.card_name ?? capability2}'s ${name(ignored.position)} ${plan.numbers?.[numbers[ignored.position] - 1]?.initial}, which stays as written` + (demonstration >= 0 ? `; the demonstration moves lesson number ${numbers[demonstration]}, the ${name(demonstration)}` : ""),
-              capability2
-            );
-          }
           left.add(at2.offset);
           viewAdjustments.push({ section: sectionIndex, reason: "animation_left_out", detail: `${momentPath}.actions[${at2.offset}]: ${ignored.reason}; left out` });
         }
@@ -26744,11 +26628,11 @@ function compileLessonPlan(value2, options = {}) {
               actions.push(...[...visual.actions, ...visual.mover?.opening ?? []].map((action) => ({ ...action, ...actionWhen(item.timing) })));
               writtenHere.set(visual, item.timing);
               if (visual.mover && RECIPE_HOOKS[visualContent.capability]?.number_moves) {
-                const start = visual.mover.start ?? visual.mover.numbers.map((number) => plan.numbers[number - 1].initial);
+                const start = visual.mover.numbers.map((number) => plan.numbers[number - 1].initial);
                 const drawnWith = section.moments.slice(momentOffset).flatMap((each) => each.actions);
                 const state = RECIPE_HOOKS[visualContent.capability].number_moves.state(start, visualContent, drawnWith);
                 moverStates.set(visual, { start: state, now: [...state] });
-                visual.mover.numbers.forEach((number, index) => movers.set(number, { visual, capability: visualContent.capability, position: visual.mover.positions?.[index] ?? index }));
+                visual.mover.numbers.forEach((number, index) => movers.set(number, { visual, capability: visualContent.capability, position: index }));
                 if (visual.mover.unbound) for (const number of visual.mover.numbers) unboundNumbers.add(number);
               }
             }
@@ -27003,8 +26887,7 @@ function compileLessonPlan(value2, options = {}) {
       if (activity.kind === "number_target") {
         const firstNumber = activity.number_controls[0]?.number;
         if (!firstNumber) fail2("LESSON_PLAN_ACTIVITY", `${activityPath}.number_controls`, "number task requires controls");
-        const named = movers.get(firstNumber);
-        const mover = named?.visual.mover.example ? [...movers.values()].find((each) => each.capability === named.capability && !each.visual.mover.example && each.position === named.position) ?? named : named;
+        const mover = movers.get(firstNumber);
         if (mover) {
           const end = moverStates.get(mover.visual)?.now ?? [];
           const own = mover.visual.mover.task(mover.position, activity.value, end, [activity.prompt, ...activity.hints]);
@@ -27474,19 +27357,13 @@ function modelReusableBoardSchema() {
     board_kind: { enum: ["math", "note"] }
   }, ["kind", "board_kind"]);
 }
-function visualParametersSchema(allowedCapabilities, secondCard = true) {
+function visualParametersSchema(allowedCapabilities) {
   const modelParameters = new Set(allowedCapabilities.flatMap(
     (capability2) => [...LESSON_PLAN_CAPABILITY_REGISTRY[capability2].model_parameter_names]
   ));
   const declared = {};
   if (modelParameters.has("title")) declared.title = string(240);
   for (const capability2 of allowedCapabilities) Object.assign(declared, RECIPE_SCHEMA_PROPERTIES[capability2]);
-  if (!secondCard) {
-    for (const capability2 of allowedCapabilities) {
-      const examples = LESSON_PLAN_CAPABILITY_REGISTRY[capability2].second_card_parameters ?? [];
-      for (const name of examples) delete declared[name];
-    }
-  }
   const order = SCHEMA_PROPERTY_ORDER;
   const properties = Object.fromEntries([
     ...order.filter((name) => name in declared),
@@ -27498,7 +27375,7 @@ function visualParametersSchema(allowedCapabilities, secondCard = true) {
 function modelAction(properties, required) {
   return object(properties, required);
 }
-function actionCollectionSchemas(allowedCapabilities, reusableCount, numberCount, allowedNumberIndexes = Array.from({ length: numberCount }, (_unused, index) => index + 1), courseVisualPositions = [], includeVisualCreates = true, includeVisualCapability = true, secondCard = true) {
+function actionCollectionSchemas(allowedCapabilities, reusableCount, numberCount, allowedNumberIndexes = Array.from({ length: numberCount }, (_unused, index) => index + 1), courseVisualPositions = [], includeVisualCreates = true, includeVisualCapability = true) {
   const timing = { enum: timingNames };
   const collection = (items) => ({ type: "array", items });
   const createCommon = {
@@ -27513,7 +27390,7 @@ function actionCollectionSchemas(allowedCapabilities, reusableCount, numberCount
         ...courseVisualPositions.length > 0 ? { course_visual: { enum: courseVisualPositions } } : {},
         content: object({
           ...includeVisualCapability ? { capability: { enum: allowedCapabilities } } : {},
-          parameters: visualParametersSchema(allowedCapabilities, secondCard),
+          parameters: visualParametersSchema(allowedCapabilities),
           ...numberCount > 0 ? {
             numbers: {
               type: "array",
@@ -27595,7 +27472,7 @@ function courseVisualCreatesSchema(outline, sectionIndex, allowedNumberIndexes) 
       moment: integer(1, 12),
       timing: { enum: timingNames },
       content: object({
-        parameters: visualParametersSchema([capability2], sectionIndex > 1),
+        parameters: visualParametersSchema([capability2]),
         ...numberCount > 0 && numberLimit > 0 && !recipeDeclares(capability2, "numbers_in_parameters") ? {
           numbers: {
             type: "array",
@@ -27901,8 +27778,7 @@ function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, boots
     allowedNumberIndexes,
     bootstrapPermissive ? Array.from({ length: 16 }, (_unused, index) => index + 1) : (outline.course_visuals ?? []).map((visual, index) => ({ visual, position: index + 1 })).filter(({ visual }) => visual.create_section === sectionIndex).map(({ position }) => position),
     bootstrapPermissive,
-    !bootstrapPermissive,
-    sectionIndex > 1
+    !bootstrapPermissive
   );
   const cards = cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allowedCapabilities);
   const allowedNumbers = new Set(allowedNumberIndexes);
@@ -28523,27 +28399,10 @@ function defaultCoverageSection(requestPart, requestPartCount, sectionCount) {
     Math.max(1, Math.ceil(requestPart * sectionCount / requestPartCount))
   );
 }
-function withWrittenDecimals(raw, coerced, offered) {
-  if (!offered.some((capability2) => recipeDeclares(capability2, "keeps_written_decimals"))) return coerced;
-  const rawNumbers = raw?.numbers;
-  const numbers = coerced?.numbers;
-  if (!Array.isArray(rawNumbers) || !Array.isArray(numbers)) return coerced;
-  numbers.forEach((entry, index) => {
-    const written = rawNumbers[index]?.initial;
-    if (!entry || typeof entry !== "object" || !written || typeof written !== "object") return;
-    const { mantissa, scale: scale2 } = written;
-    if (!Number.isInteger(mantissa) || !Number.isInteger(scale2) || Number(scale2) < 1 || Number(scale2) > 3 || Number(mantissa) < 0) return;
-    let own = Number(scale2);
-    for (let m = Number(mantissa); own > 0 && m % 10 === 0; m /= 10) own -= 1;
-    if (Number(scale2) > own) entry.written_decimals = Number(scale2);
-  });
-  return coerced;
-}
 function lowerModelOutlineNumber(entry, index) {
   if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
   const number = { ...entry };
   delete number.student_control;
-  delete number.written_decimals;
   if (typeof number.unit === "string" && !number.unit.trim()) delete number.unit;
   if (typeof number.label === "string" && !number.label.trim()) delete number.label;
   const written = { initial: number.initial, min: number.min, max: number.max };
@@ -28765,7 +28624,7 @@ var boardContentKeys = {
   table: ["columns", "rows"],
   image: ["resource", "alt"]
 };
-function lowerModelBoardContent(kind, value2, numberCount, numberLabels = [], programNumberCard) {
+function lowerModelBoardContent(kind, value2, numberCount, numberLabels = []) {
   if (typeof kind !== "string" || !value2 || typeof value2 !== "object" || Array.isArray(value2)) return value2;
   const content = value2;
   if (kind !== "visual") {
@@ -28798,11 +28657,6 @@ function lowerModelBoardContent(kind, value2, numberCount, numberLabels = [], pr
   if (forceNoNumbers) validNumbers = [];
   const parameterNumbers = hooks?.numbers_from_parameters?.(parameters3, { numberCount, limit: numberLimit }) ?? [];
   if (parameterNumbers.length > 0) validNumbers = parameterNumbers;
-  const programInputs = programNumberCard !== void 0 && programNumberCard === capability2 ? recipeProgramNumbers(capability2).length : 0;
-  const bindFrom = validNumbers.length + 1;
-  if (programInputs > 0 && !forceNoNumbers && numberCount === numberLimit && bindFrom > numberLimit - programInputs && bindFrom <= numberLimit && validNumbers.every((number) => Number(number) < bindFrom)) {
-    for (let number = bindFrom; number <= numberCount; number += 1) validNumbers.push(number);
-  }
   if (!forceNoNumbers && validNumbers.length === 0 && numberCount === 1 && typeof capability2 === "string" && !recipeDeclares(capability2, "numbers_in_parameters") && capability2 in LESSON_PLAN_CAPABILITIES && LESSON_PLAN_CAPABILITIES[capability2].includes("primary_control")) {
     validNumbers = [1];
   }
@@ -29229,12 +29083,10 @@ function normalizeExecutableNumberInteractions(outlineValue, draftValues) {
     if (!visuallyBound.has(index + 1)) delete number.student_control;
   });
   const drawnIn = /* @__PURE__ */ new Map();
-  const drawnCreates = [];
   for (const section of drafts) for (const moment of section.moments) for (const action of moment.actions) {
     if (action.action !== "create" || action.kind !== "visual") continue;
     const visual = action.content;
-    drawnCreates.push({ capability: visual.capability });
-    const card = recipeBuildsOwnPractice(visual.capability) && !isSecondCardVisual(drawnCreates, drawnCreates.length - 1);
+    const card = recipeBuildsOwnPractice(visual.capability);
     for (const number of RECIPE_HOOKS[visual.capability]?.bound_numbers?.(visual) ?? visual.numbers ?? []) {
       drawnIn.set(number, [...drawnIn.get(number) ?? [], { section: section.section, card }]);
     }
@@ -29313,10 +29165,10 @@ function normalizeExecutableNumberInteractions(outlineValue, draftValues) {
   }
   return { outline, drafts, adjustments: sanitized.adjustments, reusable_item_map: sanitized.reusable_item_map };
 }
-function lowerModelActionReferences(actionName, action, currentMoment, numberCount, numberLabels = [], programNumberCard) {
+function lowerModelActionReferences(actionName, action, currentMoment, numberCount, numberLabels = []) {
   const lowered = { ...action };
   if (actionName === "create" || actionName === "revise") {
-    lowered.content = lowerModelBoardContent(lowered.kind, lowered.content, numberCount, numberLabels, programNumberCard);
+    lowered.content = lowerModelBoardContent(lowered.kind, lowered.content, numberCount, numberLabels);
   }
   if (actionName === "create" && lowered.placement && typeof lowered.placement === "object" && !Array.isArray(lowered.placement)) {
     const placement = { ...lowered.placement };
@@ -29371,7 +29223,7 @@ function practiceCards(actions) {
     const entry = action;
     const capability2 = entry.content?.capability;
     if (entry.action !== "create" || entry.kind !== "visual" || !recipeBuildsOwnPractice(capability2)) continue;
-    const number = (entry.content.numbers ?? []).find((_number, position) => recipeNumberRole(capability2, position) !== "problem");
+    const number = entry.content.numbers?.[0];
     if (number !== void 0) cards.push({ capability: capability2, number });
   }
   return cards;
@@ -29642,11 +29494,9 @@ function practiceCard(draft) {
   return questionCard ?? lastCard;
 }
 function numberStateAfter(outline, drafts, afterMoment) {
-  const walked = { numbers: structuredClone(outline.numbers ?? []), sections: structuredClone(drafts) };
-  const copies = separateCardProblemNumbers(walked);
-  const numbers = walked.numbers;
-  const sections = walked.sections;
-  const shown = (number) => copies.get(number)?.number ?? number;
+  const numbers = structuredClone(outline.numbers ?? []);
+  const sections = structuredClone(drafts);
+  const shown = (number) => number;
   const state = new Map(numbers.map((number, index) => [index + 1, number.initial]));
   const cards = [];
   const cardNumbers = new Set(cardMovedNumbers(sections.flatMap((draft) => draft.moments).flatMap((moment) => moment.actions)));
@@ -29656,32 +29506,30 @@ function numberStateAfter(outline, drafts, afterMoment) {
       const content = action.content;
       const hook = RECIPE_HOOKS[content.capability]?.number_moves;
       if (hook && content.numbers?.length && !cards.some((card) => card.numbers.join() === content.numbers.join())) {
-        const second = RECIPE_HOOKS[content.capability]?.second_card?.(content, sections, numbers);
         const initial = content.numbers.map((number) => numbers[number - 1].initial);
-        const started = second?.started ?? [...hook.state(initial, content, draft.moments.slice(momentAt).flatMap((each) => each.actions))];
-        if (!second) initial.forEach((value2, position) => {
+        const started = [...hook.state(initial, content, draft.moments.slice(momentAt).flatMap((each) => each.actions))];
+        initial.forEach((value2, position) => {
           if (started[position] === void 0) started[position] = value2;
         });
-        const positions = second?.positions ?? content.numbers.map((_number, position) => position);
-        cards.push({ numbers: [...content.numbers], positions, hook, started });
-        content.numbers.forEach((number, index) => state.set(number, started[positions[index]]));
+        cards.push({ numbers: [...content.numbers], hook, started });
+        content.numbers.forEach((number, index) => state.set(number, started[index]));
       }
     }
     for (const number of moment.restart_numbers ?? []) {
       const card = cards.find((each) => each.numbers.includes(number));
-      if (card) card.numbers.forEach((each, index) => state.set(each, card.started[card.positions[index]]));
+      if (card) card.numbers.forEach((each, index) => state.set(each, card.started[index]));
       else state.set(number, numbers[number - 1].initial);
     }
     const drawn = afterMoment ? new Map(state) : void 0;
     for (const card of cards) {
-      const moves = moment.actions.flatMap((action) => action.action === "animate" && card.numbers.includes(action.number) ? [{ position: card.positions[card.numbers.indexOf(action.number)], to: action.end_value }] : []);
+      const moves = moment.actions.flatMap((action) => action.action === "animate" && card.numbers.includes(action.number) ? [{ position: card.numbers.indexOf(action.number), to: action.end_value }] : []);
       if (!moves.length) continue;
       const now = [...card.started];
       card.numbers.forEach((number, index) => {
-        now[card.positions[index]] = state.get(number);
+        now[index] = state.get(number);
       });
       const result = card.hook.moves(now, moves);
-      if ("steps" in result && result.steps.length) card.numbers.forEach((number, index) => state.set(number, result.steps.at(-1).to[card.positions[index]]));
+      if ("steps" in result && result.steps.length) card.numbers.forEach((number, index) => state.set(number, result.steps.at(-1).to[index]));
     }
     for (const action of moment.actions) {
       if (action.action === "animate" && !cardNumbers.has(action.number)) state.set(action.number, action.end_value);
@@ -29689,8 +29537,6 @@ function numberStateAfter(outline, drafts, afterMoment) {
     afterMoment?.(draftAt, momentAt, drawn, state, moment, shown);
   }
   const current = new Map((outline.numbers ?? []).map((_number, index) => [index + 1, state.get(index + 1)]));
-  const drawnBy = sections.length;
-  for (const [copy, { number, routed, from }] of copies) if (routed && from[0] < drawnBy) current.set(number, state.get(copy));
   return { state, current, shown };
 }
 function boardText(content) {
@@ -29769,7 +29615,7 @@ function taughtContent(draft) {
     written: moment.actions.flatMap((action) => action.action === "create" && (action.kind === "math" || action.kind === "note") ? [action.content] : [])
   }));
 }
-function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), programNumberCard, earlierDrafts = []) {
+function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), earlierDrafts = []) {
   const programRevisions = value2 && typeof value2 === "object" ? PROGRAM_VISUAL_REVISIONS.get(value2) : void 0;
   const root2 = pruneModelNulls(value2);
   if (!root2 || typeof root2 !== "object" || Array.isArray(root2)) {
@@ -29862,12 +29708,6 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
       }
       entry.course_visual = position;
       entry.content = { capability: visual.capability, ...rawContent };
-      const secondLabel = LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].second_card_label;
-      const earlier = (outline.course_visuals ?? []).slice(0, position - 1).some((each) => each.capability === visual.capability);
-      if (secondLabel !== void 0 && earlier) {
-        const index = (outline.numbers ?? []).findIndex((number) => number.label === lessonText(language, secondLabel));
-        if (index >= 0) entry.content.numbers = [index + 1];
-      }
       entry = withProgramCreateDefaults(entry, "visual", visual.relation);
       const entries = fixedCourseCreates.get(moment) ?? [];
       entries.push(entry);
@@ -30038,8 +29878,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
               action,
               momentIndex + 1,
               outline.numbers?.length ?? 0,
-              (outline.numbers ?? []).map((number) => number.label ?? ""),
-              programNumberCard
+              (outline.numbers ?? []).map((number) => number.label ?? "")
             )
           }
         });
@@ -30066,8 +29905,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
             },
             momentIndex + 1,
             outline.numbers?.length ?? 0,
-            (outline.numbers ?? []).map((number) => number.label ?? ""),
-            programNumberCard
+            (outline.numbers ?? []).map((number) => number.label ?? "")
           )
         }
       });
@@ -30138,7 +29976,6 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     const visual = outline.course_visuals?.[Number(named) - 1];
     if (!visual) return "no_such_course_visual";
     if (!recipeBuildsOwnPractice(visual.capability)) return "not_a_practice_card";
-    if (isSecondCardVisual(outline.course_visuals ?? [], Number(named) - 1)) return "second_card";
     if (visual.create_section > expectedSection) return "card_drawn_later";
     const actions = visual.create_section === expectedSection ? sectionActions : (earlierDrafts[visual.create_section - 1]?.moments ?? []).flatMap((moment) => moment.actions);
     const create = actions.find((action) => {
@@ -30610,7 +30447,6 @@ function taskNumberIndexesForSection(outline, drafts, sectionNumber, allowedNumb
 function sectionPromptContext(outline, sectionNumber, allowedNumberIndexes, currentNumbers, earlier, language) {
   const section = outline.sections[sectionNumber - 1];
   const allowedNumbers = new Set(allowedNumberIndexes);
-  const startsFromExample = new Map(secondCardVisuals(outline).filter((visual) => visual.create_section === sectionNumber).map((visual) => [lessonText(language, visual.label), visual.starts]));
   return {
     title: outline.title,
     goals: outline.goals,
@@ -30618,10 +30454,8 @@ function sectionPromptContext(outline, sectionNumber, allowedNumberIndexes, curr
       numbers: outline.numbers.map((number, index) => ({
         number: index + 1,
         label: number.label,
-        ...number.label !== void 0 && startsFromExample.has(number.label) ? { starts: startsFromExample.get(number.label) } : {
-          initial: number.initial,
-          current_value: currentNumbers.get(index + 1) ?? number.initial
-        },
+        initial: number.initial,
+        current_value: currentNumbers.get(index + 1) ?? number.initial,
         min: number.min,
         max: number.max,
         ...number.unit === void 0 ? {} : { unit: number.unit }
@@ -30808,49 +30642,6 @@ function endOutlineBefore(outline, section, expectedRequestParts) {
     return void 0;
   }
 }
-function programNumberDefinitions(inputs, declared, language) {
-  const values = declared.map((number) => number.initial);
-  const resolve = (value2) => typeof value2 === "function" ? value2(values) : value2;
-  try {
-    const resolved = inputs.map(({ initial, min, max, label }) => ({ initial: resolve(initial), min: resolve(min), max: resolve(max), label }));
-    if (!resolved.every(({ initial, min, max }) => [initial, min, max].every((value2) => typeof value2 === "number" && Number.isFinite(value2)) && min < max && initial >= min && initial <= max)) return void 0;
-    const supplied = resolved.map(({ initial, min, max, label }, offset) => lowerModelOutlineNumber(
-      { initial, min, max, label: lessonText(language, label) },
-      declared.length + offset
-    ));
-    validateLessonPlanNumbers([...declared, ...supplied], "$lessonPlanOutline.numbers");
-    return supplied;
-  } catch {
-    return void 0;
-  }
-}
-var SUPPLIED_PROGRAM_NUMBERS = /* @__PURE__ */ new WeakMap();
-var registryProgramNumbers = (capability2) => ({
-  inputs: recipeProgramNumbers(capability2),
-  limit: LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[capability2] ?? 0
-});
-function soleProgramNumberCard(outline, recipe = registryProgramNumbers) {
-  const numbered = [...outlineCapabilities(outline)].filter((capability2) => recipe(capability2).limit > 0);
-  return numbered.length === 1 && recipe(numbered[0]).inputs.length > 0 ? numbered[0] : void 0;
-}
-function supplyProgramNumbers(outline, language, recipe = registryProgramNumbers) {
-  const known = SUPPLIED_PROGRAM_NUMBERS.get(outline);
-  if (known) return known;
-  const sole = soleProgramNumberCard(outline, recipe);
-  const first = (outline.course_visuals ?? []).find((visual) => recipe(visual.capability).limit > 0)?.capability;
-  const capability2 = sole ?? (first !== void 0 && recipe(first).inputs.length > 0 ? first : void 0);
-  if (capability2 === void 0) return void 0;
-  const { inputs, limit } = recipe(capability2);
-  const declared = outline.numbers ?? [];
-  const missing = limit - declared.length;
-  if (declared.length === 0 || missing < 1 || missing > inputs.length || !sole && missing !== inputs.length) return void 0;
-  const supplied = programNumberDefinitions(inputs.slice(inputs.length - missing), declared, language);
-  if (!supplied) return void 0;
-  outline.numbers = [...declared, ...supplied];
-  const supply = { capability: capability2, first: declared.length + 1, count: supplied.length };
-  SUPPLIED_PROGRAM_NUMBERS.set(outline, supply);
-  return supply;
-}
 var OUTLINE_NUMBERS_MISSING = "LESSON_PLAN_OUTLINE_NUMBERS_MISSING";
 var OUTLINE_NUMBERS_REFUSED = "LESSON_PLAN_OUTLINE_NUMBERS_REFUSED";
 var isOutlineNumbersFault = (error) => error instanceof LessonPlanError && (error.code === OUTLINE_NUMBERS_MISSING || error.code === OUTLINE_NUMBERS_REFUSED);
@@ -30892,24 +30683,6 @@ function outlineNumbersMissing(outline, section) {
   }
   return void 0;
 }
-function certainNumberSharing(outline) {
-  const declared = outline?.numbers?.length ?? 0;
-  const visuals = outline?.course_visuals ?? [];
-  for (const [index, other] of visuals.entries()) {
-    const fewer = recipeMinLessonNumbers(other.capability);
-    if (!fewer) continue;
-    const problems = (capability2) => Array.from(
-      { length: LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[capability2] ?? 0 },
-      (_unused, position) => recipeNumberRole(capability2, position)
-    ).filter((role) => role === "problem").length;
-    const card = visuals.find((each) => {
-      const more = recipeMinLessonNumbers(each.capability);
-      return each.capability !== other.capability && more > fewer && more <= declared && more + fewer - declared > problems(each.capability);
-    });
-    if (card) return { visual: index + 1, capability: other.capability, card: card.capability };
-  }
-  return void 0;
-}
 function plannedCardOverflow(outline, sectionOne, declared) {
   const visuals = outline.course_visuals ?? [];
   const owner = visuals.filter((visual) => RECIPE_HOOKS[visual.capability]?.planned_variables).reduce((best, visual) => !best || recipeMinLessonNumbers(visual.capability) > recipeMinLessonNumbers(best.capability) ? visual : best, void 0);
@@ -30930,21 +30703,14 @@ function learnerTasksOllRefused(error, activities) {
   const named = new Set([...error.message.matchAll(/'([A-Za-z_][A-Za-z0-9_]*)'/gu)].map((match) => match[1]));
   return activities.filter((activity) => activity.kind === "number_target" && [...activity.number_controls.map(({ number }) => number), ...(activity.expression ?? []).flatMap((token) => token.kind === "number" ? [token.number] : [])].some((number) => named.has(`number_${String(number).padStart(2, "0")}`)));
 }
-function secondCardVisuals(outline) {
-  const visuals = outline.course_visuals ?? [];
-  return visuals.flatMap((visual, index) => {
-    const { second_card_label: label, second_card_starts: starts } = LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability];
-    return label !== void 0 && visuals.slice(0, index).some((each) => each.capability === visual.capability) ? [{ capability: visual.capability, create_section: visual.create_section, label, starts: starts ?? "" }] : [];
-  });
-}
 function plannedSecondCardOverflow(outline, declared) {
   const visuals = outline.course_visuals ?? [];
   const owner = visuals.filter((visual) => RECIPE_HOOKS[visual.capability]?.planned_variables).reduce((best, visual) => !best || recipeMinLessonNumbers(visual.capability) > recipeMinLessonNumbers(best.capability) ? visual : best, void 0);
   const limit = owner ? LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[owner.capability] ?? 0 : 0;
   const planned = owner && owner.create_section > 1 && (outline.numbers?.length ?? 0) >= limit ? RECIPE_HOOKS[owner.capability].planned_variables((outline.numbers ?? []).slice(0, limit).map((number) => number.initial)) ?? 0 : 0;
   let total = declared + planned;
-  const ownQuestion = visuals.filter((visual, index) => LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].second_card === true && visuals.slice(0, index).some((each) => each.capability === visual.capability));
-  return [...secondCardVisuals(outline), ...ownQuestion].flatMap((second) => {
+  const seconds = visuals.filter((visual, index) => LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].second_card === true && visuals.slice(0, index).some((each) => each.capability === visual.capability));
+  return seconds.flatMap((second) => {
     total += 1;
     return total > 16 ? [{
       capability: second.capability,
@@ -31039,7 +30805,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const readOutline = (raw, visualsOffered) => {
     const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered);
     const slot = addFirstSectionSlot(lowered);
-    return { outline: validateLessonPlanOutline(withWrittenDecimals(raw, lowered, offered), fixedRequestParts.length), slot };
+    return { outline: validateLessonPlanOutline(lowered, fixedRequestParts.length), slot };
   };
   const reportFirstSlot = async () => {
     if (!firstSlot || !outline) return;
@@ -31053,7 +30819,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   };
   let modelCalls = 0;
   let outline;
-  let programNumberCard;
   const draftAdjustments = /* @__PURE__ */ new WeakMap();
   const specializeDraft = (draft, outline2, accepted) => {
     const adjustments = (LOWERING_REMOVALS.get(draft) ?? []).map(({ kind, ...removed }) => ({
@@ -31183,7 +30948,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const writtenKind = firstSlot ? lastBoardCreateKind(bootstrap.first_section) : void 0;
     if (writtenKind) outline.sections[0].reusable_items[0].board_kind = writtenKind;
     await reportFirstSlot();
-    programNumberCard = supplyProgramNumbers(outline, input.language)?.capability ?? soleProgramNumberCard(outline);
     for (const hooks of PLUGIN_HOOKS) hooks.prepare_outline?.(outline, { request: input.learner_request, language: input.language });
     try {
       checkOutlineVisuals(outline, excludedCapabilities);
@@ -31202,9 +30966,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         outline,
         1,
         true,
-        input.language,
-        void 0,
-        programNumberCard
+        input.language
       );
       noteModelNumberDrops(firstSection, numberDrops);
       bootstrappedFirstSection = specializeDraft(firstSection, outline, []);
@@ -31386,20 +31148,10 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const leaveOutEarlierPictureMoves = (error, section) => {
     const site = faultSite(error, section);
     const draft = drafts[section - 1];
-    const ownCard = error instanceof LessonPlanError && error.code === CARD_NUMBER_STAYS && site?.kind === "animate";
-    if (!site || !draft || site.section >= section && !(ownCard && site.section === section)) return void 0;
+    if (!site || !draft || site.section >= section) return void 0;
     const keyOf = (moment, action) => `${moment}:${action}`;
     const candidates = /* @__PURE__ */ new Set();
-    const fixed = (number) => {
-      const position = site.numbers.indexOf(number);
-      const role = position < 0 ? void 0 : recipeNumberRole(site.capability, position);
-      return role === "problem" || role === "practice";
-    };
-    if (ownCard) {
-      draft.moments.forEach((moment, momentAt) => moment.actions.forEach((action, actionAt) => {
-        if (action.action === "animate" && fixed(action.number)) candidates.add(keyOf(momentAt, actionAt));
-      }));
-    } else if (site.kind === "animate") {
+    if (site.kind === "animate") {
       const own = draft.moments[site.moment]?.actions[site.action];
       if (site.in === section && own?.action === "animate" && own.number === site.move?.number && own.end_value === site.move.end_value && site.numbers.includes(own.number)) candidates.add(keyOf(site.moment, site.action));
     } else {
@@ -31433,10 +31185,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const action = draft.moments[momentAt].actions[actionAt];
       const narrationOnly = draft.moments[momentAt].actions.every((_each, offset) => removed.has(keyOf(momentAt, offset)));
       const at2 = `$lessonPlan.sections[${section - 1}].moments[${momentAt}].actions[${actionAt}]`;
-      const entry = LESSON_PLAN_CAPABILITY_REGISTRY[site.capability];
       const number = action.action === "animate" ? action.number : void 0;
-      const position = number === void 0 ? -1 : site.numbers.indexOf(number);
-      const fact = ownCard && number !== void 0 && position >= 0 ? `lesson number ${number} is the ${entry.card_name ?? site.capability}'s ${entry.number_names?.[position] ?? "number"} ${outline.numbers?.[number - 1]?.initial}, which stays as written` : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
+      const fact = `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
       return {
         detail: `${at2}: ${fact}; left out`,
         ...narrationOnly ? { narration_only_moment: true } : {}
@@ -31480,35 +31230,10 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   };
   const withdrawBeforePublishing = async (section, capability2, withdrawn, reason, detail, reported2) => {
     await applyWithdrawal(section, capability2, withdrawn, reason, detail, reported2);
-    if (programNumberCard === void 0 || !outlineCapabilities(withdrawn).has(programNumberCard)) programNumberCard = soleProgramNumberCard(withdrawn);
     if (section === 1) {
       bootstrappedFirstSection = void 0;
       sectionErrors.delete(1);
       drafts.length = 0;
-    }
-  };
-  const dropPicturesSharingCardNumbers = async () => {
-    for (let sharing = outline && certainNumberSharing(outline); sharing && outline; sharing = certainNumberSharing(outline)) {
-      const { visual, capability: capability2, card } = sharing;
-      const section = outline.course_visuals[visual - 1].create_section;
-      const unlinked = structuredClone(outline);
-      for (const each of unlinked.course_visuals ?? []) {
-        const related = each.related_visual === void 0 ? void 0 : unlinked.course_visuals[each.related_visual - 1];
-        if (each.capability === card && related?.capability === capability2) {
-          delete each.related_visual;
-          each.relation = "primary";
-        }
-      }
-      const cardsIn = (from) => (from.course_visuals ?? []).filter((each) => each.capability === card).length;
-      const withdrawn = withdrawnFrom(section, capability2) ? void 0 : withdrawSectionVisual(unlinked, section, capability2, fixedRequestParts.length, section === 1);
-      if (!withdrawn || cardsIn(withdrawn) !== cardsIn(outline)) return;
-      await withdrawBeforePublishing(
-        section,
-        capability2,
-        withdrawn,
-        "shares_tap_card_numbers",
-        `the ${capability2} visual starts on at least ${recipeMinLessonNumbers(capability2)} lesson numbers and the ${card} card on ${recipeMinLessonNumbers(card)}, and the outline declares ${outline.numbers?.length ?? 0}: they would share one`
-      );
     }
   };
   const dropLaterOneCards = async () => {
@@ -31543,23 +31268,16 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   };
   const acceptOutline = async () => {
     if (!outline) throw outlineError;
-    programNumberCard = supplyProgramNumbers(outline, input.language)?.capability ?? soleProgramNumberCard(outline);
     for (const hooks of PLUGIN_HOOKS) hooks.prepare_outline?.(outline, { request: input.learner_request, language: input.language });
     await options.on_outline_ready?.({
       sections: outline.sections.length,
       course_visuals: outline.course_visuals?.length ?? 0,
-      ...(() => {
-        const visuals = outline.course_visuals ?? [];
-        const second = visuals.filter((visual, index) => LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].second_card_label !== void 0 && visuals.slice(0, index).some((each) => each.capability === visual.capability)).length;
-        return second ? { second_cards: second } : {};
-      })(),
       request_parts: fixedRequestParts.length,
       camera_observation: stableCameraObservation !== void 0
     });
     const unsupported = outline.request_coverage?.find((item) => item.treatment === "unsupported");
     if (!unsupported) {
       await dropLaterOneCards();
-      await dropPicturesSharingCardNumbers();
       return void 0;
     }
     const reason = unsupported.reason?.trim();
@@ -31708,7 +31426,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         true,
         input.language,
         new Set(cardMovedNumbers(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))),
-        programNumberCard,
         drafts.slice(0, section - 1)
       );
       noteModelNumberDrops(candidate, numberDrops);
@@ -31766,16 +31483,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const acceptSection = async (section, initialCandidate) => {
     let candidate = initialCandidate;
     if (outline) for (const hooks of PLUGIN_HOOKS) hooks.prepare_section?.(outline, section, { language: input.language, drafts: drafts.slice(0, section - 1) });
-    if (outline) for (const second of secondCardVisuals(outline).filter((each) => each.create_section === section)) {
-      if (!(outline.numbers ?? []).some((number) => number.label === lessonText(input.language, second.label))) {
-        await withdrawLaterSectionVisual(
-          section,
-          second.capability,
-          "planned_card_budget",
-          `the lesson holds at most 16 numbers and this outline declares ${outline.numbers?.length ?? 0}: the second ${second.capability} card's demonstration has no number of its own`
-        );
-      }
-    }
     const missing = outline ? outlineNumbersMissing(outline, section) : void 0;
     if (missing && section === 1) throw missing;
     if (missing) await withdrawLaterSectionVisual(section, missing.capability, outlineNumbersReason(missing), missing.message);
@@ -31861,18 +31568,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         }
         const previousError = sectionErrors.get(section);
         if (unsupportedSectionResponse(error, previousError, input.language)) throw error;
-        if ((sectionAttempts.get(section) ?? 0) >= maxAttempts && error instanceof LessonPlanError && error.code === CARD_NUMBER_STAYS) {
-          const kept = leaveOutEarlierPictureMoves(error, section);
-          if (kept) {
-            await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-            sectionErrors.delete(section);
-            for (const left of leftOutMoves) await options.on_program_adjustment?.({ kind: "plot_view_adjusted", section, reason: "animation_left_out", ...left });
-            await reportDraftAdjustments(drafts[section - 1]);
-            noteCompiledDrops(kept, section);
-            await options.on_playable_prefix?.({ completed_sections: section, compiled: kept });
-            return;
-          }
-        }
         if ((sectionAttempts.get(section) ?? 0) >= maxAttempts) {
           const capability2 = faultingPicture(error, section);
           const site = faultSite(error, section);
@@ -31948,16 +31643,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       if (section === 1 && outline) {
         for (const over of plannedSecondCardOverflow(outline, prefix.lesson.lesson.variables?.length ?? 0)) {
           await withdrawLaterSectionVisual(over.section, over.capability, "planned_card_budget", over.detail);
-        }
-      }
-      if (outline) for (const second of secondCardVisuals(outline).filter((each) => each.create_section === section)) {
-        const index = (outline.numbers ?? []).findIndex((number) => number.label === lessonText(input.language, second.label));
-        const create = candidate.moments.flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.content.capability === second.capability && (action.content.numbers ?? []).includes(index + 1));
-        const walked = create && RECIPE_HOOKS[second.capability]?.second_card?.(create.content, drafts.slice(0, section), outline.numbers ?? []);
-        if (index >= 0 && walked) {
-          const start = walked.started[walked.positions[0]];
-          const number = outline.numbers[index];
-          if (start >= number.min && start <= number.max) number.initial = start;
         }
       }
       await reportDraftAdjustments(candidate);
@@ -32253,7 +31938,6 @@ function modelTextFromRawReply(line) {
   }
 }
 export {
-  CARD_NUMBER_STAYS,
   COMPONENT_PICK_MAX,
   COMPONENT_SCORES_UNAVAILABLE_REASONS,
   ComponentScoresError,
@@ -32295,7 +31979,6 @@ export {
   buildLessonPlanSectionDraftJsonSchema,
   cardPracticeFieldFault,
   cardPracticeFields,
-  certainNumberSharing,
   coerceLessonPlanBootstrapSectionModelNumbers,
   coerceLessonPlanOutlineModelNumbers,
   coerceLessonPlanSectionModelNumbers,
@@ -32310,7 +31993,6 @@ export {
   includeWrittenCardsInFocus,
   inlinedSchemaBytes,
   isNumberLineCapability,
-  isSecondCardVisual,
   laterOneCardVisual,
   learnerTasksOllRefused,
   lessonPlanFirstRequestSchema,
@@ -32332,7 +32014,6 @@ export {
   plannedSecondCardOverflow,
   practiceCards,
   praiseArithmetic,
-  programNumberDefinitions,
   promptSlot,
   recipeBuildsOwnPractice,
   recipeCardMoves,
@@ -32342,14 +32023,10 @@ export {
   recipeInitialCamera,
   recipeMinLessonNumbers,
   recipeNumberRole,
-  recipeProgramNumbers,
   recipeTakesSecondCard,
   resolveLessonPlan,
   roundingPlaces,
   roundingTolerance,
-  separateCardProblemNumbers,
-  soleProgramNumberCard,
-  supplyProgramNumbers,
   validateLessonPlan,
   validateLessonPlanNumbers,
   validateLessonPlanOutline,

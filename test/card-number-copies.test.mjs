@@ -1,9 +1,8 @@
-// Copies of a tap card's problem numbers (design note "second example and copies"; owner direction, 2026-11-27). A
-// card only reads its problem numbers (the compare card's pair, the column card's pair), so another picture that names
-// one gets a copy of its own instead of being refused; a practice number, the number a demonstration moves and a count
-// only the learner's taps change are never copied. Since 2026-11-28 every tap card states its question (it takes no
-// lesson numbers), so what is left here is PT-15 (a chart in section 1 on 8.2, the column card on 8.2 − 3.75 in section
-// 2, which lost the column card): the chart and the card no longer share a number.
+// A chart beside the column card (design note "second example and copies"; owner direction, 2026-11-27). Copies of a tap
+// card's problem numbers were how a chart and a card once shared a number; since 2026-11-28 every tap card states its
+// question (it takes no lesson numbers), and the copies went with the slot machinery (three-cards-explicit-contract.md,
+// 6). What is left is PT-15 (a chart in section 1 on 8.2, the column card on 8.2 − 3.75 in section 2, which once lost
+// the column card): the chart and the card share no number, and nothing is copied.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";

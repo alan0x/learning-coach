@@ -1,7 +1,7 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
-import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, recipeNumberRole, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
+import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
 import { PLUGIN_COMPILERS, VISUAL_COMPILERS } from "./plugins/compilers.js";
 import { INSTALLED_PLUGINS, RECIPE_PLUGIN } from "./plugins/index.js";
@@ -542,118 +542,10 @@ function resolveMetNumberTargets(plan: LessonPlan): void {
   }
 }
 
-/**
- * Copies of a card's problem numbers (design note "second example and copies"; owner direction, 2026-11-27). A tap card
- * only reads its problem numbers (make ten's pair, the column card's pair, the times-ten amount and target): no
- * demonstration moves them. So another picture that names one is given a copy of its own, a new lesson number with the
- * same start, range and label, instead of being refused; the card's number and the copy are then fitted, moved and
- * declared each for its own picture. The first picture in the plan that names the number keeps it, and the later one
- * gets the copy: a published section never changes. When the copy is read by a card as its own problem number, nothing
- * else changes (that card never moves it, so the first picture keeps the moves); otherwise the copy is the picture's
- * that moves the number, and that picture's moves, replays and practice of it from its create on are its copy's,
- * whatever kind of picture it is. Generation walks the same copies (`numberStateAfter`), so a later section is told
- * the values each picture shows. A number in any other role (a practice number, the number a demonstration moves, a count only the
- * learner changes) is never copied: the card's own check refuses the other picture, as before. One copy per number.
- * The model never sees a copy: it keeps writing the outline's number.
- */
-/** The most lesson numbers an outline declares (`validateLessonPlanNumbers`): copies are numbered after them. */
-const MAX_OUTLINE_NUMBERS = 16;
-
-/** A copy `separateCardProblemNumbers` made: the outline's number, and whether the moves of it from `from` on are the copy's. */
-export interface CardNumberCopy { number: number; routed: boolean; from: readonly [number, number, number] }
-
-export function separateCardProblemNumbers(plan: Pick<LessonPlan, "numbers" | "sections">, adjustments: CompiledLessonPlan["view_adjustments"] = []): Map<number, CardNumberCopy> {
-  // Each copy, by its own index.
-  const copyOf = new Map<number, CardNumberCopy>();
-  const numbers = plan.numbers;
-  if (!numbers?.length) return copyOf;
-  const outlineDefinitions = numbers.map((definition) => structuredClone(definition));
-  type Place = readonly [number, number, number];
-  const before = (left: Place, right: Place) => left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
-  // The first picture that names each number, by its identity as the model wrote it (a picture written again is the same).
-  const first = new Map<number, { picture: string; role: ReturnType<typeof recipeNumberRole> }>();
-  const pictures = new Map<string, Map<number, number>>();
-  // Copies another picture holds, by the outline's number: its index and where that picture is drawn.
-  const routed = new Map<number, { copy: number; from: Place }>();
-  const copied = new Set<number>();
-  plan.sections.forEach((section, sectionAt) => section.moments.forEach((moment, momentAt) => moment.actions.forEach((action, actionAt) => {
-    if (action.action !== "create" || action.kind !== "visual") return;
-    const content = action.content as LessonPlanVisualContent;
-    if (!content.numbers?.length) return;
-    const picture = normalizedVisualIdentity(content);
-    const known = pictures.get(picture);
-    if (known) {
-      if (known.size) content.numbers = content.numbers.map((number) => known.get(number) ?? number);
-      return;
-    }
-    const map = new Map<number, number>();
-    // A card drawn on fewer numbers than its kind takes (a second card: the one its demonstration moves) reads each
-    // number's role at its place in the kind's order (review of #199, B2: its number is the demonstration's).
-    const places = RECIPE_HOOKS[content.capability]?.second_card?.(content, plan.sections, numbers.slice(0, outlineDefinitions.length))?.positions;
-    content.numbers.forEach((number, index) => {
-      const position = places?.[index] ?? index;
-      const role = recipeNumberRole(content.capability, position);
-      const held = first.get(number);
-      if (!held) { first.set(number, { picture, role }); return; }
-      // Only a card's problem number is copied, whichever picture drew first; the other picture uses its copy in its own
-      // role (PT-15: the chart moves its copy of the column card's 8.2; lead, 2026-11-27).
-      if (held.picture === picture || copied.has(number) || (held.role !== "problem" && role !== "problem")) return;
-      const definition = outlineDefinitions[number - 1];
-      if (!definition) return;
-      // Copies are numbered after every number an outline can hold (16), never next to the outline's last: a later
-      // section may append outline numbers (a program's own, before it is written), and a published copy must keep its
-      // variable (review of #197, B2). The places in between are never declared (no picture uses them).
-      while (numbers.length < MAX_OUTLINE_NUMBERS) numbers.push({ initial: 0, min: 0, max: 1 });
-      numbers.push(structuredClone(definition));
-      const copy = numbers.length;
-      copied.add(number);
-      copyOf.set(copy, { number, routed: role !== "problem", from: [sectionAt, momentAt, actionAt] });
-      map.set(number, copy);
-      // The picture that moves the number holds it from its create on: its moves, replays and practice of the number are
-      // its copy's, whatever kind of picture it is (a chart drawn after the column card builds its copy; review of
-      // #194, B3). A card that reads the copy as its own problem never moves it: the first picture keeps those moves.
-      if (role !== "problem") routed.set(number, { copy, from: [sectionAt, momentAt, actionAt] });
-      adjustments.push({ section: sectionAt + 1, reason: "number_copied",
-        detail: `$lessonPlan.sections[${sectionAt}].moments[${momentAt}].actions[${actionAt}]: the ${content.capability} visual shows lesson number ${number} on a copy of its own (number ${copy}): a card reads that number as its problem` });
-    });
-    pictures.set(picture, map);
-    if (map.size) content.numbers = content.numbers.map((number) => map.get(number) ?? number);
-  })));
-  if (!routed.size) return copyOf;
-  // From the picture's create on, the outline's number is the picture's copy: its moves and replays.
-  plan.sections.forEach((section, sectionAt) => section.moments.forEach((moment, momentAt) => {
-    moment.actions.forEach((action, actionAt) => {
-      if (action.action !== "animate") return;
-      const route = routed.get(action.number);
-      if (route && before(route.from, [sectionAt, momentAt, actionAt]) <= 0) action.number = route.copy;
-    });
-    if (moment.restart_numbers) {
-      moment.restart_numbers = moment.restart_numbers.map((number) => {
-        const route = routed.get(number);
-        return route && before(route.from, [sectionAt, momentAt, Number.MAX_SAFE_INTEGER]) <= 0 ? route.copy : number;
-      });
-    }
-  }));
-  // The learner's practice on the number, after the lesson: the picture's own, once the picture is drawn in or before its section.
-  plan.sections.forEach((section, sectionAt) => section.student_activities?.forEach((activity) => {
-    if (activity.kind !== "number_target") return;
-    for (const control of activity.number_controls) {
-      const route = routed.get(control.number);
-      if (route && route.from[0] <= sectionAt) control.number = route.copy;
-    }
-  }));
-  return copyOf;
-}
-
-/** A move of a card's problem or practice number, which the card keeps as written (`wrong_number_moves`). */
-export const CARD_NUMBER_STAYS = "LESSON_PLAN_CARD_NUMBER_STAYS";
-
 export function compileLessonPlan(value: unknown, options: CompileLessonPlanOptions = {}): CompiledLessonPlan {
   const resolved = resolveLessonPlan(value, options);
   const plan = resolved.plan;
   setLessonTextLanguage(plan, options.language);
-  const copyAdjustments: CompiledLessonPlan["view_adjustments"] = [];
-  separateCardProblemNumbers(plan, copyAdjustments);
   for (const hooks of PLUGIN_HOOKS) hooks.normalize_plan?.(plan);
   for (const hooks of PLUGIN_HOOKS) hooks.check_plan?.(plan);
   normalizeProgramOwnedNumberRanges(plan);
@@ -671,7 +563,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   const reusableVisuals = new Map<string, CompiledVisual>();
   // Sliders a visual creates itself (a solid's cut or net), by alias, in the order the visuals appear.
   const visualVariables = new Map<string, NonNullable<CompiledVisual["variables"]>[number]>();
-  const viewAdjustments: CompiledLessonPlan["view_adjustments"] = [...copyAdjustments];
+  const viewAdjustments: CompiledLessonPlan["view_adjustments"] = [];
   const programAdjustments: CompiledLessonPlan["program_adjustments"] = [];
   // What visuals add themselves (OLL decision 0023): tasks before the model's, and the cards whose practice
   // the program writes, so the model's questions on them are dropped.
@@ -795,23 +687,10 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           fail("LESSON_PLAN_NUMBER_NOT_DRAWABLE", `${momentPath}.actions[${at.offset}].end_value`, result.refused.reason, capability);
         }
         // An animation the card leaves out (a number it never moves) is recorded, each at its own offset; the rest
-        // play, at the timing of the first that plays (review of #188). A recipe that declares `wrong_number_moves:
-        // "refused"` refuses a move of its problem or practice numbers instead, stating what the number is to the card
-        // and which number its demonstration moves: a move left out let the card sit still while the narration moved
-        // it (pilot 1, MT-13, 2026-11-27). Generation leaves the move out only once the section's repairs are spent.
-        const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability] as { wrong_number_moves?: string; card_name?: string; number_names?: readonly string[] };
+        // play, at the timing of the first that plays (review of #188).
         const left = new Set<number>();
         for (const ignored of result.ignored ?? []) {
           const at = ignored.index !== undefined ? animations[ignored.index]! : animations.find((animation) => animation.position === ignored.position)!;
-          const role = recipeNumberRole(capability, ignored.position);
-          if (entry.wrong_number_moves === "refused" && (role === "problem" || role === "practice")) {
-            const numbers = visual.mover!.numbers;
-            const demonstration = numbers.findIndex((_number, position) => recipeNumberRole(capability, position) === "demonstration");
-            const name = (position: number) => entry.number_names?.[position] ?? "number";
-            fail(CARD_NUMBER_STAYS, `${momentPath}.actions[${at.offset}].end_value`,
-              `lesson number ${numbers[ignored.position]} is the ${entry.card_name ?? capability}'s ${name(ignored.position)} ${plan.numbers?.[numbers[ignored.position]! - 1]?.initial}, which stays as written`
-                + (demonstration >= 0 ? `; the demonstration moves lesson number ${numbers[demonstration]}, the ${name(demonstration)}` : ""), capability);
-          }
           left.add(at.offset);
           viewAdjustments.push({ section: sectionIndex, reason: "animation_left_out", detail: `${momentPath}.actions[${at.offset}]: ${ignored.reason}; left out` });
         }
@@ -873,11 +752,11 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
               actions.push(...[...visual.actions, ...(visual.mover?.opening ?? [])].map((action) => ({ ...action, ...actionWhen(item.timing) })));
               writtenHere.set(visual, item.timing);
               if (visual.mover && RECIPE_HOOKS[visualContent.capability]?.number_moves) {
-                const start = visual.mover.start ?? visual.mover.numbers.map((number) => plan.numbers![number - 1]!.initial);
+                const start = visual.mover.numbers.map((number) => plan.numbers![number - 1]!.initial);
                 const drawnWith = section.moments.slice(momentOffset).flatMap((each) => each.actions);
                 const state = RECIPE_HOOKS[visualContent.capability]!.number_moves!.state(start, visualContent, drawnWith);
                 moverStates.set(visual, { start: state, now: [...state] });
-                visual.mover.numbers.forEach((number, index) => movers.set(number, { visual, capability: visualContent.capability, position: visual.mover!.positions?.[index] ?? index }));
+                visual.mover.numbers.forEach((number, index) => movers.set(number, { visual, capability: visualContent.capability, position: index }));
                 if (visual.mover.unbound) for (const number of visual.mover.numbers) unboundNumbers.add(number);
               }
             }
@@ -1158,11 +1037,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
       if (activity.kind === "number_target") {
         const firstNumber = activity.number_controls[0]?.number;
         if (!firstNumber) fail("LESSON_PLAN_ACTIVITY", `${activityPath}.number_controls`, "number task requires controls");
-        // A practice on a second card's number is the first card's: the second card is a demonstration only.
-        const named = movers.get(firstNumber);
-        const mover = named?.visual.mover!.example
-          ? [...movers.values()].find((each) => each.capability === named.capability && !each.visual.mover!.example && each.position === named.position) ?? named
-          : named;
+        const mover = movers.get(firstNumber);
         if (mover) {
           // The card's own task: "bring this number to a value" is done on the card, by its rules.
           // The mat's state when the lesson ends: every section's moves have been played by now.

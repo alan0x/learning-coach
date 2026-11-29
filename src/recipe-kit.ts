@@ -12,18 +12,14 @@ export function fail(code: string, path: string, message: string, capability?: s
 
 /**
  * The fact a tap card's refusal states when another picture shows one of its numbers (design note "second example and
- * copies", 2026-11-27): what that number is to the card, never what to write instead. A problem number reaches here
- * only for a third picture: the first other picture has its own copy (`separateCardProblemNumbers`).
+ * copies", 2026-11-27): what that number is to the card, never what to write instead.
  */
 export function sharedNumberFact(capability: string, card: string, numbers: readonly number[], other: readonly number[], otherCapability: string,
   moved = `is the number the ${card}'s demonstration moves`): string {
   const position = numbers.findIndex((number) => other.includes(number));
   const number = numbers[position];
   const role = recipeNumberRole(capability, position);
-  const what = role === "practice" ? `is the ${card}'s practice number, which the learner works after class`
-    : role === "program" ? `is a count on the ${card} that only the learner's taps change`
-    : role === "problem" ? `is the ${card}'s problem number, and another picture already shows it on a copy of its own`
-    : moved;
+  const what = role === "practice" ? `is the ${card}'s practice number, which the learner works after class` : moved;
   return `lesson number ${number} ${what}; the ${otherCapability} visual shows it too`;
 }
 

@@ -8,7 +8,6 @@ import { PLOT_MARKS } from "./plot-mark-names.js";
 import { TIMES_TEN_PLACES, TIMES_TEN_TARGETS } from "./place-value-times-ten-moves.js";
 import { PLACE_VALUE_TRADE_OPERATIONS, PLACE_VALUE_TRADE_TARGETS } from "./place-value-trade-moves.js";
 import { MAKE_TEN_ADDENDS, MAKE_TEN_TARGETS } from "./make-ten-moves.js";
-import { SECOND_CARDS } from "./second-card.js";
 import { COMPARE_NUMERAL_LENGTH, COMPARE_TARGETS } from "./place-value-compare-moves.js";
 
 // Counts a recipe draws, as whole numbers from min to max. The compiler fits slider ranges to them and
