@@ -4,7 +4,7 @@
 //   number is refused again with a fact (what the number is, which number the demonstration moves), and left out only
 //   once the section's repairs are spent, so the lesson and the card are kept. Since 2026-11-28 the make-ten card takes
 //   no lesson numbers (its moves are targets on it: make-ten-recipe.test.mjs), so these shapes are kept on the compare
-//   and trade cards, still on lesson numbers;
+//   card, still on lesson numbers;
 // - the after-class practice is the learner's, in the guidance the outline call reads too. The number line in steps
 //   beside the make-ten card is given the walk's three numbers from the card's stated pair (make-ten-recipe.test.mjs).
 import assert from "node:assert/strict";
@@ -73,7 +73,6 @@ const spent = (scenario, trial = "place_value_compare,place_value_trade") => run
     two2: () => { const p = sp.comparePlan({ numbers: ["8", "5"], practice: ["7", "6"] }); p.sections[1].moments.push({ narration: "换一换：10 和 3。", actions: [animate(1, 10), animate(2, 3)] }); return p; },
     dup2: () => { const p = sp.comparePlan({ numbers: ["8", "5"], practice: ["7", "6"] }); p.sections[1].moments.push({ narration: "换成 10。", actions: [structuredClone(note), structuredClone(note), animate(1, 10)] }); return p; },
     dup1: () => { const p = sp.comparePlan({ numbers: ["8", "5"], practice: ["7", "6"] }); p.sections[0].moments.push({ narration: "换成 10。", actions: [structuredClone(note), structuredClone(note), animate(1, 10)] }); return p; },
-    tradetwo2: () => { const p = sp.placeValueTradePlan({ operation: "subtract", numbers: [8.2, 3.75], practice: [6.4, 2.85] }); p.sections[1].moments.push({ narration: "变一变。", actions: [animate(1, 8.3), animate(2, 3.8)] }); return p; },
   };
   const log = await generate(staged(scenarios[${JSON.stringify(scenario)}]()));
   console.log(JSON.stringify({ error: log.error, sections: log.lesson?.steps.length, ended: log.lesson?.ended_early,
@@ -81,7 +80,8 @@ const spent = (scenario, trial = "place_value_compare,place_value_trade") => run
     removed: log.adjustments.filter(([kind]) => kind === "visual_removed" || kind === "sections_removed"), written: written(log.lesson) }));
 `, trial);
 
-for (const [scenario, section, card, count] of [["two1", 1, "place_value_compare", 2], ["two2", 2, "place_value_compare", 2], ["dup1", 1, "place_value_compare", 1], ["dup2", 2, "place_value_compare", 1], ["tradetwo2", 2, "place_value_trade", 2]]) {
+for (const [scenario, section, card, count] of [["two1", 1, "place_value_compare", 2], ["two2", 2, "place_value_compare", 2], ["dup1", 1, "place_value_compare", 1], ["dup2", 2, "place_value_compare", 1]]) {
+  // (The trade and make-ten cards take no lesson numbers since 2026-11-28: there is no number of theirs to move.)
   test(`${scenario}: the repairs spent, every move of the card's fixed numbers in section ${section} is left out; the card and the lesson stay`, () => {
     const result = spent(scenario);
     assert.equal(result.error, undefined, result.error);

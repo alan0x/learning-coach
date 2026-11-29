@@ -17,6 +17,8 @@ const run = (body) => JSON.parse(execFileSync(process.execPath, ["--input-type=m
   const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
   const H = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
   const animate = (number, end_value) => ({ action: "animate", number, end_value, duration_intent: "brief", timing: "during_speech" });
+  // A section moved to another place in the plan: the targets and practice on its card name the card in its new section.
+  const asSection = (section, at) => JSON.parse(JSON.stringify(section).replaceAll('"card":{"section":1,', '"card":{"section":' + at + ','));
   const local = (capability, numbers, extra = {}) => {
     const { reusable_item: _slot, ...picture } = structuredClone(sp.samplePlan(capability).sections[0].moments[0].actions.find((action) => action.action === "create"));
     return { ...picture, content: { ...picture.content, ...extra, numbers }, role: "supporting_visual", placement: { relation: "new_region" } };
@@ -37,7 +39,7 @@ const run = (body) => JSON.parse(execFileSync(process.execPath, ["--input-type=m
   const recordOf = async (plan, request = "7 和 5 哪个大？") => {
     plan.sections[2] = { purpose: "Sum up", moments: [{ narration: "小结。", actions: [{ action: "create", kind: "text", role: "follow_up_explanation", content: { text: "summary" }, placement: { relation: "new_region" } }] }] };
     const compatible = sp.makeSamplePlanModelCompatible(plan);
-    const drafts = compatible.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }));
+    const drafts = compatible.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }, compatible));
     const stage = { outline: H.stagedOutline(compatible, drafts), drafts };
     const log = { requests: [], prompts: [] };
     let lesson;
@@ -125,13 +127,14 @@ test("before the line is drawn, a move of the pair is the card's, which keeps it
   assert.match(result.message, /lesson number 2 is the compare card's second number 5, which stays as written/u);
 });
 
-test("PT-15 with a built chart (7 variables): the chart in section 1 keeps 8.2 and the column card in section 2 reads a copy; section 1 compiles exactly as it did alone", () => {
+// The column card states its own question since 2026-11-28 (no lesson numbers): the chart keeps 8.2 and nothing is copied.
+test("PT-15 with a built chart (7 variables): the chart in section 1 keeps 8.2 and the column card in section 2 states its own pair; section 1 compiles exactly as it did alone", () => {
   const result = run(`
     const trade = sp.placeValueTradePlan({ operation: "subtract", numbers: [8.2, 3.75], practice: [6.4, 2.85] });
     const chart = sp.placeValuePlan({ number: 8.2, given: "place_counts", typed: false });
     const chartSection = chart.sections[0];
     chartSection.student_activities = [];
-    const plan = (withCard) => ({ ...structuredClone(trade), sections: [structuredClone(chartSection), ...(withCard ? [structuredClone(trade.sections[0])] : [])],
+    const plan = (withCard) => ({ ...structuredClone(trade), numbers: structuredClone(chart.numbers), sections: [structuredClone(chartSection), ...(withCard ? [asSection(trade.sections[0], 2)] : [])],
       close: { summary: "Review.", focus: [{ source: "reusable", section: 1, item: 1 }] } });
     const alone = compile(plan(false), "zh-CN"), both = compile(plan(true), "zh-CN");
     if (alone.error || both.error) { console.log(JSON.stringify({ error: alone.error ?? both.error })); } else {
@@ -148,7 +151,7 @@ test("PT-15 with a built chart (7 variables): the chart in section 1 keeps 8.2 a
   assert.equal(result.sectionOneBoth, result.sectionOneAlone, "a published section never changes");
   assert.ok(result.variablesAlone.every((alias) => result.variablesBoth.includes(alias)), "the later part only adds variables");
   assert.ok(result.written.includes("place_value_chart") && result.written.includes("place_value_trade"), JSON.stringify(result.written));
-  assert.deepEqual(result.copied, [2]);
+  assert.deepEqual(result.copied, []);
 });
 
 test("the record of earlier sections names the model's number with the line's values, never the copy", () => {
@@ -157,7 +160,7 @@ test("the record of earlier sections names the model's number with the line's va
     plan.sections[1].reusable_items = [{ kind: "board_item", board_kind: "visual", capability: "number_line" }];
     plan.sections[2] = { purpose: "Sum up", moments: [{ narration: "小结。", actions: [{ action: "create", kind: "text", role: "follow_up_explanation", content: { text: "7 + 5 = 12" }, placement: { relation: "new_region" } }] }] };
     const compatible = sp.makeSamplePlanModelCompatible(plan);
-    const drafts = compatible.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }));
+    const drafts = compatible.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }, compatible));
     const stage = { outline: H.stagedOutline(compatible, drafts), drafts };
     const log = { requests: [], prompts: [] };
     try {
@@ -195,13 +198,10 @@ test("a move of a card's problem number with no picture holding a copy is left o
     const comparePlan = sp.comparePlan({ numbers: ["7", "5"], practice: ["8", "6"] });
     comparePlan.sections[1].moments.push({ narration: "把 7 换成 6 看看。", actions: [animate(1, 6)] });
     out.compare = await recordOf(comparePlan);
-    const tradePlan = sp.placeValueTradePlan({ operation: "add", numbers: [38, 25], practice: [47, 36] });
-    tradePlan.sections[1].moments.push({ narration: "把 38 换成 39。", actions: [animate(1, 39)] });
-    out.trade = await recordOf(tradePlan, "38 + 25 怎么算？");
     console.log(JSON.stringify(out));
   `);
-  // (The times-ten and make-ten cards take no lesson numbers since 2026-11-28: a move of what they keep cannot be written.)
-  for (const [name, card, value] of [["compare", "place_value_compare", 7], ["trade", "place_value_trade", 38]]) {
+  // (The times-ten, trade and make-ten cards take no lesson numbers since 2026-11-28: a move of what they keep cannot be written.)
+  for (const [name, card, value] of [["compare", "place_value_compare", 7]]) {
     const each = result[name];
     assert.equal(each.error, undefined, `${name}: ${each.error}`);
     assert.deepEqual(each.moved, [], name);
@@ -224,12 +224,13 @@ test("a move of the pair before the line is drawn is left out: the line is drawn
 });
 
 // Review of #194, B3: a card that holds a copy (a chart drawn after the column card, on its first number) builds it.
-test("a chart drawn after the column card on the card's first number builds its own copy: its moves play on the chart", () => {
+test("a chart drawn after the column card on 8.2 (the card's first number, stated on the card): its moves play on the chart", () => {
   const result = run(`
     const trade = sp.placeValueTradePlan({ operation: "subtract", numbers: [8.2, 3.75], practice: [6.4, 2.85] });
-    const chartSection = structuredClone(sp.placeValuePlan({ number: 8.2, given: "place_counts", typed: false }).sections[0]);
+    const chart = sp.placeValuePlan({ number: 8.2, given: "place_counts", typed: false });
+    const chartSection = structuredClone(chart.sections[0]);
     chartSection.student_activities = [];
-    const compiled = compile({ ...structuredClone(trade), sections: [structuredClone(trade.sections[0]), chartSection], close: { summary: "Review.", focus: [{ source: "reusable", section: 1, item: 1 }] } });
+    const compiled = compile({ ...structuredClone(trade), numbers: structuredClone(chart.numbers), sections: [structuredClone(trade.sections[0]), chartSection], close: { summary: "Review.", focus: [{ source: "reusable", section: 1, item: 1 }] } });
     if (compiled.error) { console.log(JSON.stringify(compiled)); } else {
       console.log(JSON.stringify({ left: compiled.view_adjustments.filter((each) => each.reason === "animation_left_out").map((each) => each.detail),
         sectionTwo: compiled.lesson.steps[1].beats.flatMap((beat) => beat.actions).filter((action) => action.do === "animate").map((action) => [action.variable, action.value]) }));
@@ -241,17 +242,19 @@ test("a chart drawn after the column card on the card's first number builds its 
 });
 
 // Review of #194, B2: PT-15 as the model wrote it, a pulled-apart chart (14 variables) in section 1 and the column card
-// (up to 7) in section 2. The card the outline's numbers were written for stays; the chart goes before section 1
+// (up to 9 since 2026-11-28: its pair is the section's own, unknown at section 1) in section 2. The card the outline's numbers were written for stays; the chart goes before section 1
 // publishes, and section 1 is written again without it, as on main.
 test("PT-15 with a pulled-apart chart: the chart and the planned column card cannot fit, so the chart goes before section 1 publishes", () => {
   const result = run(`
     const trade = sp.placeValueTradePlan({ operation: "subtract", numbers: [8.2, 3.75], practice: [6.4, 2.85] });
-    const chartSection = structuredClone(sp.placeValuePlan({ number: 8.2, given: "numeral", typed: false }).sections[0]);
+    const chart = sp.placeValuePlan({ number: 8.2, given: "numeral", typed: false });
+    trade.numbers = structuredClone(chart.numbers);
+    const chartSection = structuredClone(chart.sections[0]);
     chartSection.student_activities = [];
     const summary = { purpose: "Sum up", moments: [{ narration: "小结。", actions: [{ action: "create", kind: "text", role: "follow_up_explanation", content: { text: "8.2 − 3.75 = 4.45" }, placement: { relation: "new_region" } }] }] };
     const staged = (first) => {
-      const compatible = sp.makeSamplePlanModelCompatible({ ...structuredClone(trade), sections: [first, structuredClone(trade.sections[0]), structuredClone(summary)], close: { summary: "Review.", focus: [{ source: "reusable", section: 2, item: 1 }] } });
-      const drafts = compatible.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }));
+      const compatible = sp.makeSamplePlanModelCompatible({ ...structuredClone(trade), sections: [first, asSection(trade.sections[0], 2), structuredClone(summary)], close: { summary: "Review.", focus: [{ source: "reusable", section: 2, item: 1 }] } });
+      const drafts = compatible.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }, compatible));
       return { outline: H.stagedOutline(compatible, drafts), drafts };
     };
     const withChart = staged(chartSection);
@@ -281,6 +284,6 @@ test("PT-15 with a pulled-apart chart: the chart and the planned column card can
   assert.deepEqual(result.requests, ["lesson-plan-bootstrap", "lesson-plan-section1", "lesson-plan-section2", "lesson-plan-section3"]);
   assert.equal(result.removed.length, 1);
   assert.deepEqual(result.removed[0].slice(0, 4), ["visual_removed", 1, "place_value_chart", "planned_card_budget"]);
-  assert.match(result.removed[0][4], /the lesson holds at most 16 numbers \(OLL\): section 1 uses 14 and the place_value_trade card planned for section 2 needs up to 7/u);
+  assert.match(result.removed[0][4], /the lesson holds at most 16 numbers \(OLL\): section 1 uses 14 and the place_value_trade card planned for section 2 needs up to 9/u);
   assert.ok(result.written.includes("place_value_trade") && !result.written.includes("place_value_chart"), JSON.stringify(result.written));
 });

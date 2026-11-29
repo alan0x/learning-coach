@@ -364,6 +364,9 @@ test("the practice is the learner's own pair, made ten by taps; then the row of 
     // Words that write the practice's sum give it away: the task is dropped and recorded, the lesson kept.
     ["leak", { numbers: [8, 6], practice: [7, 5], prompt: "Make a ten: 7 + 5 = 12." }, "en-US"],
     ["leak-hint", { numbers: [4, 9], practice: [3, 8], hints: ["和是１１。"] }, "zh-CN"],
+    // The praise too: it shows on the tap task, just before the row asks for the sum (review of #215).
+    ["leak-praise", { numbers: [8, 6], practice: [7, 5], praise: "Yes: 7 + 5 = 12!" }, "en-US"],
+    ["praise", { numbers: [8, 6], practice: [7, 5], praise: "You filled the frame!" }, "en-US"],
     // Writing the pair, or ten, is fine.
     ["pair-words", { numbers: [8, 6], practice: [7, 5], prompt: "Now make a ten with 7 + 5: fill the 7's frame to 10." }, "en-US"],
     // A model's typed question by the card stays as written.
@@ -388,11 +391,12 @@ test("the practice is the learner's own pair, made ten by taps; then the row of 
   assert.deepEqual([zhRow.prompt, zhRow.completion.parts.filter((part) => part.blank).map((part) => part.blank.answer), zhRow.completion.parts[3].blank.label], ["写成算式。", ["1", "2", "1", "11"], "凑成十"]);
   // The hint follows the row's order: with the bigger number second (3 + 8 = 1 + 2 + 8), the ones left come first.
   assert.deepEqual(zhRow.hints, ["先读另一框剩下的，再读满十的那一框。"]);
-  for (const id of ["leak", "leak-hint"]) {
+  for (const id of ["leak", "leak-hint", "leak-praise"]) {
     assert.deepEqual(result[id].lesson.lesson.tasks, undefined, id);
     assert.deepEqual(result[id].adjustments.map((adjustment) => [adjustment.kind, adjustment.reason]), [["activity_removed", "practice_answer_in_words"]], id);
   }
   assert.deepEqual(result["pair-words"].lesson.lesson.tasks.map((each) => each.completion.kind), ["card_fact", "numeric_row"]);
+  assert.deepEqual([result.praise.lesson.lesson.tasks[0].success_message, result.praise.adjustments], ["You filled the frame!", []]);
   assert.deepEqual(result.typed.lesson.lesson.tasks.map((each) => [each.completion.kind, each.completion.answer]), [["card_fact", undefined], ["numeric_row", undefined], ["numeric_answer", "14"]]);
 });
 
@@ -447,7 +451,7 @@ test("a second card states its own question: it binds its count alone, changes n
 test("a second card on the first card's question or its practice is drawn, not refused; the judge counts it", () => {
   const result = generate(`
     const out = {};
-    for (const [name, pair] of [["question", [6, 8]], ["practice", [7, 5]]]) {
+    for (const [name, pair] of [["question", [6, 8]], ["question as stated", [8, 6]], ["practice", [7, 5]]]) {
       const plan = sp.makeTenPlan({ numbers: [8, 6], practice: [7, 5] });
       plan.sections[1] = ${secondCardSection(["pair[0]", "pair[1]"])};
       plan.close = { summary: "Review.", focus: [{ source: "reusable", section: 1, item: 1 }] };
@@ -455,7 +459,7 @@ test("a second card on the first card's question or its practice is drawn, not r
     }
     console.log(JSON.stringify(out));
   `);
-  for (const name of ["question", "practice"]) {
+  for (const name of ["question", "question as stated", "practice"]) {
     const each = result[name];
     assert.equal(each.error, undefined, `${name}: ${each.error}`);
     assert.deepEqual([each.rejected, each.requests], [[], ["lesson-plan-bootstrap", "lesson-plan-section2"]], name);
@@ -571,6 +575,71 @@ test("a number line in steps after the card is given the walk's three numbers fr
     assert.equal(each.lines, 1, name);
     assert.equal(each.cards.length, 1, name);
   }
+});
+
+test("the walk is the lesson's first card's, and only after it: a second card's pair is not walked; a line before the card is the outline's fault", () => {
+  const result = generate(`
+    const line = sp.samplePlan("number_line_steps").sections[0].moments[0].actions.find((action) => action.action === "create");
+    const walkLine = (slot) => ({ ...structuredClone(line), content: { ...structuredClone(line.content), numbers: [1, 2, 3] }, placement: { relation: "new_region" }, reusable_item: slot });
+    const walk = [[8, "数轴的起点（大数）"], [2, "补成十的一步"], [3, "剩下的一步"]].map(([initial, label]) => ({ initial, min: 0, max: 20, label }));
+    const out = {};
+    // The first card 8 + 5 in section 1, a second card 9 + 4 in section 2, the line in section 3: the walk is 8 + 5's.
+    const two = sp.makeTenPlan({ numbers: [8, 5] });
+    two.sections[1] = ${secondCardSection([9, 4])};
+    two.sections[2] = { purpose: "Walk it", reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "number_line_steps" }], moments: [{ narration: "数轴上走一遍。", actions: [walkLine(1)] }] };
+    two.numbers = walk;
+    two.close = { summary: "Review.", focus: [{ source: "reusable", section: 1, item: 1 }] };
+    out.two = await run(two, { request: "8 + 5", language: "zh-CN", primarySecond: true, outlineHabit: (outline) => { outline.numbers = []; } });
+    const third = out.two.prompts[out.two.requests.indexOf("lesson-plan-section3")];
+    out.two.numbers = third ? JSON.parse(third).course_and_section.numbers.map((number) => [number.initial, number.label]) : null;
+    // The line in section 1, the card in section 2: nothing gives the line numbers, so the outline is at fault.
+    const before = sp.makeTenPlan({ numbers: [8, 5] });
+    const card = before.sections[0].moments[0].actions[0];
+    before.sections[0].reusable_items = [{ kind: "board_item", board_kind: "visual", capability: "number_line_steps" }];
+    before.sections[0].moments[0].actions = [walkLine(1)];
+    before.sections[0].moments = [before.sections[0].moments[0]];
+    delete before.sections[0].student_activities;
+    before.sections[1].reusable_items = [{ kind: "board_item", board_kind: "visual", capability: "make_ten" }];
+    before.sections[1].moments = [{ narration: "凑十。", actions: [{ ...card, reusable_item: 1 }] }, { narration: "看。", actions: [{ action: "card_move", card: { section: 2, item: 1 }, to: "ten_made" }] }];
+    before.numbers = walk;
+    before.close = { summary: "Review.", focus: [{ source: "reusable", section: 2, item: 1 }] };
+    out.before = await run(before, { request: "8 + 5", language: "zh-CN", outlineHabit: (outline) => { outline.numbers = []; } });
+    console.log(JSON.stringify(out));
+  `, "make_ten,number_line_steps");
+  const { two, before } = result;
+  assert.equal(two.error, undefined, `${two.error} ${JSON.stringify(two.rejected)}`);
+  assert.deepEqual(two.rejected, []);
+  assert.deepEqual(two.numbers, [[8, "数轴的起点（大数）"], [2, "补成十的一步"], [3, "剩下的一步"]]);
+  assert.deepEqual([two.cards.length, two.lines], [2, 1]);
+  assert.ok(before.rejected.some(([label, code, message]) => label === "lesson-plan-bootstrap" && code === "LESSON_PLAN_OUTLINE_VISUAL" && /a number line needs lesson numbers/u.test(message)), JSON.stringify(before.rejected));
+});
+
+// Review of #217: a second card stated exactly as the question ({8, 6} twice) was folded into the first card by identity;
+// a card moved by targets is always its own card since #215's review, so the second card is drawn, its section's targets
+// play on it, the facts say what the board shows, and the judge's check fails it (lead, 2026-11-28: a teaching fault).
+test("review of #217: a second card on exactly the question is its own card: its targets play on it, the facts match the board, the judge fails it", () => {
+  const result = generate(`
+    const plan = sp.makeTenPlan({ numbers: [8, 6] });
+    plan.sections[1] = ${secondCardSection([8, 6], ["start_over", "next_counter"])};
+    plan.sections[2] = { purpose: "Sum up", moments: [{ narration: "Done.", actions: [{ action: "create", kind: "note", role: "explanation", content: { title: "8 + 6", items: ["14"] }, placement: { relation: "new_region" } }] }] };
+    plan.close = { summary: "Review.", focus: [{ source: "reusable", section: 1, item: 1 }] };
+    const log = await run(plan, { primarySecond: true, item: { id: "MT-01", expect: { need: "K2N-19", numbers: ["8", "6"] } } });
+    const third = log.prompts[log.requests.indexOf("lesson-plan-section3")];
+    log.told = third ? JSON.parse(third).visuals_for_section.filter((visual) => visual.capability === "make_ten").map((visual) => [visual.course_visual, visual.in_bigger_frame_now]) : null;
+    console.log(JSON.stringify(log));
+  `);
+  assert.equal(result.error, undefined, result.error);
+  assert.deepEqual(result.rejected, []);
+  assert.equal(result.cards.length, 2);
+  // The first card filled to ten in section 1; the second card's replay and one counter play on the second card only.
+  const [first, second] = result.cards.map((card) => card.as);
+  assert.notEqual(first, second);
+  assert.deepEqual(result.moved.map(([step, variable, value]) => [step, short(variable), variable.startsWith("section_02_"), value]), [[1, "filled", false, 10], [2, "filled", true, 9]]);
+  // Section 3 is told each card where the board shows it: the first at ten, the second at nine.
+  assert.deepEqual(result.told, [[1, 10], [2, 9]]);
+  // (It also stops at nine, as the reviewer's lesson did: counted too.)
+  assert.deepEqual(result.verdict.checks.filter((check) => !check.pass).map((check) => check.check),
+    [`${second} (a second card): its example differs from the question and the practice`, `${second} (a second card): its demonstration plays to its end`]);
 });
 
 test("a walk line whose card went (its question beyond it) goes at once, never a section's repairs; a line no card gives numbers to is the outline's fault", () => {

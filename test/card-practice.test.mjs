@@ -48,9 +48,8 @@ const run = (body, trials = "place_value_trade,make_ten,place_value_times_ten,pl
   };
   const cards = {
     place_value_chart: sp.placeValuePlan({ number: 60408, practice: 30705, given: "name", typed: false }),
-    place_value_trade: sp.placeValueTradePlan({ operation: "add", numbers: [2658, 1573], practice: [4658, 1573] }),
-    // (The times-ten and make-ten cards take no lesson numbers since 2026-11-28: each one's practice is its own
-    // times_ten_practice or make_ten_practice, with the card's own fields, in their recipe tests.)
+    // (The times-ten, trade and make-ten cards take no lesson numbers since 2026-11-28: each one's practice is its own
+    // field, times_ten_practice, place_value_trade_practice and make_ten_practice, in their recipe tests.)
     place_value_compare: sp.comparePlan({ numbers: ["4530", "4503"], practice: ["6281", "6218"] }),
   };
   ${body}
@@ -128,46 +127,8 @@ test("a card practice names its card: in a later section too; a picture that bui
 
 // Review of #205, B1: the card practice used to go to "the card this section draws, else the latest earlier one". These
 // are the reviewer's cases (scratchpad review-205 scenH, scenA, scenG), with the card named.
-test("review of #205 (scenH): the trade card's practice written in a section that draws a chart on its number stays the trade card's", () => {
-  const result = run(`
-    const plan = sp.placeValueTradePlan({ operation: "add", numbers: [2658, 1573], practice: [4658, 1573] });
-    delete plan.sections[0].student_activities;
-    plan.sections[1].reusable_items = [{ kind: "board_item", board_kind: "visual", capability: "place_value_chart" }];
-    plan.sections[1].moments = [
-      { narration: "The first number on the chart.", actions: [{ action: "create", kind: "visual", role: "supporting_visual", content: { capability: "place_value_chart", parameters: { given: "name" }, numbers: [1] }, placement: { relation: "new_region" }, reusable_item: 1 }] },
-      ...sp.placeValueSteps(2658).map((value, index) => ({ narration: "Step " + (index + 1) + ".", actions: [{ action: "animate", number: 1, end_value: value, duration_intent: "brief", timing: "during_speech" }] })),
-    ];
-    // A third section, so its request lists the cards on the board after the chart is drawn.
-    plan.sections[2] = { purpose: "Sum up", moments: [{ narration: "Summary.", actions: [{ action: "create", kind: "text", role: "follow_up_explanation", content: { text: "summary" }, placement: { relation: "new_region" } }] }] };
-    const words = { goal: "After class, add 4658 + 1573 on the card.", hints: ["Start with the ones column."] };
-    const out = {};
-    for (const shape of ["trade", "chart", "number"]) {
-      const log = await generate(plan, (draft, section) => {
-        if (section !== 2) return;
-        if (shape === "number") { draft.number_activities = [{ prompt: words.goal, hints: words.hints, number: 5, value_mantissa: 4, value_scale: 0 }]; delete draft.card_activities; }
-        else { draft.card_activities = [{ course_visual: shape === "trade" ? 1 : 2, ...words }]; draft.number_activities = []; }
-      });
-      const second = log.schemas["lesson-plan-section2"]?.properties ?? {};
-      out[shape] = { error: log.error, enum: second.card_activities?.items?.properties?.course_visual?.enum,
-        third: log.schemas["lesson-plan-section3"]?.properties?.card_activities?.items?.properties?.course_visual?.enum,
-        tasks: (log.lesson?.lesson.tasks ?? []).map((task) => [task.prompt, task.completion.node ?? null, Object.keys(task.start?.values ?? {}).some((name) => /status|finished/u.test(name))]),
-        adjustments: log.adjustments.filter(([kind]) => /removed/u.test(kind)) };
-    }
-    console.log(JSON.stringify(out));
-  `, "place_value_trade");
-  assert.equal(result.trade.error, undefined, result.trade.error);
-  // Section 2 offers the trade card (1) and the chart it draws (2), whose numbers are only this reply's. Section 3 offers the
-  // trade card only: the chart was drawn on one number, with no practice number, so it can take no practice (round 2).
-  assert.deepEqual(result.trade.enum, [1, 2]);
-  assert.deepEqual(result.trade.third, [1]);
-  // Named, the practice is the trade card's: its words on the trade card's task, as a number task on its fifth number was.
-  assert.deepEqual(result.trade.tasks.filter(([prompt]) => prompt.includes("4658")).map(([, node]) => node), ["section-01-moment-01-item-01"]);
-  assert.deepEqual(result.trade.tasks.filter(([prompt]) => prompt.includes("4658")), result.number.tasks.filter(([prompt]) => prompt.includes("4658")));
-  assert.deepEqual(result.trade.adjustments, []);
-  // Named the chart (one number, no practice number): recorded as it is lowered; never moved to the trade card.
-  assert.ok(!result.chart.tasks.some(([prompt]) => prompt.includes("4658")), JSON.stringify(result.chart.tasks));
-  assert.deepEqual(result.chart.adjustments.map(([kind, section, , reason]) => [kind, section, reason]), [["card_practice_removed", 2, "card_without_practice_number"]]);
-});
+// (Review of #205, scenH, was the trade card's practice in a section that draws a chart on its number. The trade card takes
+// no lesson numbers since 2026-11-28; its practice in a later section is place-value-trade-recipe.test.mjs's.)
 
 test("review of #205 (scenA, scenA-old): with the chart and the compare card in one section, each practice goes to the card it names or whose number it moves", () => {
   const result = run(`

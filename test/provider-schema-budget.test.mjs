@@ -138,12 +138,13 @@ test("within the budget nothing changes; past it, the first section's decimals o
   // Trial off: as built, byte for byte (the request hashes hold it too).
   const off = shape([], "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
   assert.deepEqual([off.defs, off.outline, off.section, off.task], [["modelDecimal"], ["#/$defs/modelDecimal"], ["#/$defs/modelDecimal"], [bounded, scales]]);
-  // Three place-value trials (the failing run's PT-10 request had four; the make-ten card's own collections, 2026-11-28,
-  // now open the scale there too): the mantissa's range goes, the scale keeps 0 to 12.
-  // (How the decimals open, not a guard: trials on with no scores are no longer guarded, see the top of this file.)
-  const four = shape(["place_value_trade", "place_value_times_ten", "place_value_compare"], "buildLessonPlanAdmissionBootstrapJsonSchema");
-  assert.deepEqual([four.outline, four.section, four.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpenRange"], [{ type: "integer" }, scales]]);
-  assert.deepEqual(four.open, { modelDecimalOpenRange: { mantissa: { type: "integer" }, scale: scales } });
+  // Two place-value trials: the mantissa's range goes, the scale keeps 0 to 12. (How the decimals open, not a guard:
+  // trials on with no scores are no longer guarded, see the top of this file. Since the trade and make-ten cards state
+  // their questions, 2026-11-28, three or four place-value trials together open the scale too, or are past the budget
+  // with both opened, as expected there.)
+  const two = shape(["place_value_times_ten", "place_value_compare"], "buildLessonPlanAdmissionBootstrapJsonSchema");
+  assert.deepEqual([two.outline, two.section, two.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpenRange"], [{ type: "integer" }, scales]]);
+  assert.deepEqual(two.open, { modelDecimalOpenRange: { mantissa: { type: "integer" }, scale: scales } });
   // Every trial on the camera request: the scale opens too.
   const all = shape(api.TRIAL_RECIPES, "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
   assert.deepEqual([all.outline, all.section, all.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpen"], [{ type: "integer" }, { type: "integer" }]]);
@@ -153,34 +154,34 @@ test("within the budget nothing changes; past it, the first section's decimals o
     Buffer.byteLength(JSON.stringify({ properties: { a: { enum: ["abc"] }, b: { enum: ["abc"] } } })));
 });
 
-test("section 1 is not offered a second card's example; a later section's second card still is", () => {
+test("no request is offered a second card's example: every card that takes a second card states each card's own question", () => {
   const result = withTrials(`
     const api = await import(${here("../lesson-plan.js")});
     const first = api.buildLessonPlanAdmissionBootstrapJsonSchema(2).properties.course.properties.first_section;
     const parameters = first.properties.moments.items.properties.visual_creates.items.properties.content.properties.parameters.properties;
-    // (The trade card's second card writes its example; the make-ten card states each card's own question since 2026-11-28.)
     const outline = {
-      version: "0.1", title: "t", goals: ["g"],
-      numbers: [3486, 2795, 1578, 2645, 0].map((initial) => ({ initial, min: 0, max: 10000, label: "n" })),
+      version: "0.1", title: "t", goals: ["g"], numbers: [],
       course_visuals: [
-        { capability: "place_value_trade", create_section: 1, use_sections: [1], relation: "primary", reusable_item: 1 },
-        { capability: "place_value_trade", create_section: 2, use_sections: [2], relation: "primary", reusable_item: 1 },
+        { capability: "make_ten", create_section: 1, use_sections: [1], relation: "primary", reusable_item: 1 },
+        { capability: "make_ten", create_section: 2, use_sections: [2], relation: "primary", reusable_item: 1 },
       ],
       sections: [
-        { purpose: "p", allowed_capabilities: ["place_value_trade"], reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "place_value_trade" }] },
-        { purpose: "p", allowed_capabilities: ["place_value_trade"], reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "place_value_trade" }] },
+        { purpose: "p", allowed_capabilities: ["make_ten"], reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "make_ten" }] },
+        { purpose: "p", allowed_capabilities: ["make_ten"], reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "make_ten" }] },
       ],
       close: { summary: "s", focus: [{ source: "reusable", section: 2, item: 1 }] },
     };
     const created = (section) => Object.keys(api.buildLessonPlanSectionDraftJsonSchema(outline, section).properties.course_visual_creates.properties[\`visual_\${section}\`].properties.content.properties.parameters.properties ?? {});
     console.log(JSON.stringify({ first: Object.keys(parameters), section1: created(1), section2: created(2) }));
   `, ["place_value_trade", "make_ten"]);
-  for (const name of ["example_first_number", "example_second_number"]) {
+  // No card offers a second card's example since 2026-11-28 (the trade and make-ten cards, as the times-ten card, state
+  // each card's own question): the first request has no example parameters, and each card's create states its question.
+  for (const name of ["example_first_addend", "example_second_addend", "example_first_number", "example_second_number"]) {
     assert.equal(result.first.includes(name), false, `first request: ${name}`);
   }
-  assert.ok(result.first.includes("operation"));
-  assert.deepEqual(result.section1, ["operation"]);
-  assert.deepEqual(result.section2, ["operation", "example_first_number", "example_second_number"]);
+  assert.ok(result.first.includes("make_ten_question"));
+  assert.deepEqual(result.section1, ["make_ten_question"]);
+  assert.deepEqual(result.section2, ["make_ten_question"]);
 });
 
 test("a decimal written past the range is held as a lesson number holds it; one the range cannot hold leaves out that number or its entry, recorded", () => {
