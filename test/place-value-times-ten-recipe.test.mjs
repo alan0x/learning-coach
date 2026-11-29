@@ -229,7 +229,7 @@ test("place_value_times_ten is a trial, off by default; with it on, the card tak
   for (const gone of ["五个", "第五个数", "start_unit（", "unit_asked 问的单位", "practice_amount", "数值目标题"]) assert.equal(guidance.includes(gone), false, gone);
   assert.ok(!/滑块|slider|拖|按钮/u.test(guidance), "the guidance names no control");
   // Tracked, not capped (owner, 2026-11-24).
-  assert.equal(Buffer.byteLength(guidance), 3247);
+  assert.equal(Buffer.byteLength(guidance), 3251);
 });
 
 test("the schemas: with the trial off nothing of the card appears; with it on, the question, the card's moves and its practice", () => {

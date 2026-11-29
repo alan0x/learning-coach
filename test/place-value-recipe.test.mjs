@@ -565,8 +565,8 @@ test("beside the times-ten card the chart does not take counting in another unit
   assert.equal(Buffer.byteLength(off.base), 2089);
   // Offered beside the times-ten card: the chart's "not for" list gains counting the same amount in another unit.
   assert.notEqual(on.offered, on.base);
-  assert.ok(on.offered.includes("凑整、同一个数换一个单位来数（一千里有几个十；3个十分之一=?个千分之一），也不用于低年级"));
-  assert.equal(on.offered.replace("、同一个数换一个单位来数（一千里有几个十；3个十分之一=?个千分之一）", ""), on.base);
+  assert.ok(on.offered.includes("凑整、同一个数换一个单位来数（一万里有几个百；3个十分之一=?个千分之一），也不用于低年级"));
+  assert.equal(on.offered.replace("、同一个数换一个单位来数（一万里有几个百；3个十分之一=?个千分之一）", ""), on.base);
   // A request whose times-ten card was withdrawn gets the chart's own text again.
   assert.equal(on.withdrawn, on.base);
 });
