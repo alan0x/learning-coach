@@ -191,7 +191,7 @@ test("a second card may show the next step on the same digits: a count, then its
       { narration: "Watch.", actions: [{ action: "card_move", card: { section: 2, item: 1 }, to: "unit_asked", timing: "during_speech" }] },
     ] };
     plan.close = { summary: "Review.", focus: [{ source: "reusable", section: 1, item: 1 }] };
-    console.log(JSON.stringify(await run(plan, { request: "600 ÷ 60 through place value" })));
+    console.log(JSON.stringify(await run(plan)));
   `);
   assert.equal(result.error, undefined, result.error);
   assert.deepEqual([result.rejected, result.changed], [[], []]);
