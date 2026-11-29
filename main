@@ -7250,6 +7250,17 @@ var ComponentScoresError = class extends Error {
   }
   code;
 };
+var COMPONENT_SCORES_UNAVAILABLE_REASONS = ["jev_not_configured", "jev_failed", "jev_timeout", "jev_no_component_answer"];
+function parseComponentScoresUnavailable(value, scores) {
+  if (value === void 0) return void 0;
+  if (scores !== void 0) {
+    throw new ComponentScoresError("LESSON_COMPONENT_SCORES_INVALID", "send component_scores or component_scores_unavailable, not both");
+  }
+  if (!COMPONENT_SCORES_UNAVAILABLE_REASONS.includes(value)) {
+    throw new ComponentScoresError("LESSON_COMPONENT_SCORES_INVALID", `component_scores_unavailable must be one of ${COMPONENT_SCORES_UNAVAILABLE_REASONS.join(", ")}`);
+  }
+  return value;
+}
 function parseComponentScores(value) {
   if (value === void 0) return void 0;
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -7272,6 +7283,9 @@ function pickComponents(scores, offered) {
     ignored_not_offered: components.map(([id]) => id).filter((id) => !offered.includes(id)),
     none_first: noneFirst
   };
+}
+function noComponents(unavailable) {
+  return { unavailable, picked: [], ignored_not_offered: [], none_first: false };
 }
 
 // src/main.ts
@@ -12944,7 +12958,8 @@ function parseCompleteLessonInput(raw) {
     "plugins",
     "plugin_confidence",
     "plugin_source",
-    "component_scores"
+    "component_scores",
+    "component_scores_unavailable"
   ]);
   for (const field of Object.keys(input)) {
     if (!allowedFields.has(field)) {
@@ -12998,8 +13013,10 @@ function parseCompleteLessonInput(raw) {
     throw error;
   }
   let componentScores;
+  let componentScoresUnavailable;
   try {
     componentScores = parseComponentScores(input.component_scores);
+    componentScoresUnavailable = parseComponentScoresUnavailable(input.component_scores_unavailable, input.component_scores);
   } catch (error) {
     if (error instanceof ComponentScoresError) throw new ToolExecutionError(error.code, error.message);
     throw error;
@@ -13020,7 +13037,8 @@ function parseCompleteLessonInput(raw) {
     ...typeof input.selection_media === "string" ? { selection_media: requireNonEmptyString(input.selection_media, "selection_media") } : {},
     ...input.client_timing !== void 0 ? { client_timing: parseClientTiming(input.client_timing) } : {},
     ...pluginSignal ? { plugin_signal: pluginSignal } : {},
-    ...componentScores ? { component_scores: componentScores } : {}
+    ...componentScores ? { component_scores: componentScores } : {},
+    ...componentScoresUnavailable ? { component_scores_unavailable: componentScoresUnavailable } : {}
   };
 }
 function parseSelectionToolInput(raw) {
@@ -15116,7 +15134,7 @@ async function main() {
         throw error;
       }
       const subjectScope = shadowScope(pluginSignal, INSTALLED_PLUGINS);
-      const componentScope = input.component_scores ? pickComponents(input.component_scores, OFFERED_RECIPES) : void 0;
+      const componentScope = input.component_scores ? pickComponents(input.component_scores, OFFERED_RECIPES) : input.component_scores_unavailable ? noComponents(input.component_scores_unavailable) : void 0;
       const lessonInput = {
         turn_id: input.turn_id,
         learner_request: input.learner_request,

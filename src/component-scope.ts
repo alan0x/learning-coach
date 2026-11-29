@@ -25,6 +25,26 @@ export class ComponentScoresError extends Error {
 /** A component's score, from 0 to 1, by its ID; `none` is Jev's answer that no component fits. */
 export type ComponentScores = Readonly<Record<string, number>>;
 
+/**
+ * Why a host has no scores (`component_scores_unavailable`): the owner's decision (2026-11-28) is that a lesson with no
+ * Jev answer is plain board writing, offered no component. A host sends exactly one of the two fields; a host that
+ * sends neither (one other than Learn) gets every component, as before.
+ */
+export const COMPONENT_SCORES_UNAVAILABLE_REASONS = ["jev_not_configured", "jev_failed", "jev_timeout", "jev_no_component_answer"] as const;
+export type ComponentScoresUnavailable = typeof COMPONENT_SCORES_UNAVAILABLE_REASONS[number];
+
+/** Checks the reason; sending it beside `component_scores` is invalid. Undefined when absent. */
+export function parseComponentScoresUnavailable(value: unknown, scores: unknown): ComponentScoresUnavailable | undefined {
+  if (value === undefined) return undefined;
+  if (scores !== undefined) {
+    throw new ComponentScoresError("LESSON_COMPONENT_SCORES_INVALID", "send component_scores or component_scores_unavailable, not both");
+  }
+  if (!(COMPONENT_SCORES_UNAVAILABLE_REASONS as readonly unknown[]).includes(value)) {
+    throw new ComponentScoresError("LESSON_COMPONENT_SCORES_INVALID", `component_scores_unavailable must be one of ${COMPONENT_SCORES_UNAVAILABLE_REASONS.join(", ")}`);
+  }
+  return value as ComponentScoresUnavailable;
+}
+
 /** Checks the field's shape; IDs are checked against the offered recipes by pickComponents. Undefined when absent. */
 export function parseComponentScores(value: unknown): ComponentScores | undefined {
   if (value === undefined) return undefined;
@@ -40,8 +60,10 @@ export function parseComponentScores(value: unknown): ComponentScores | undefine
 }
 
 export interface ComponentScope {
-  /** The scores the host sent, as sent. */
-  scores: ComponentScores;
+  /** The scores the host sent, as sent (absent when it sent why it has none). */
+  scores?: ComponentScores;
+  /** Why the host has no scores: no component is offered. */
+  unavailable?: ComponentScoresUnavailable;
   /** The picked components, highest score first (a tie in the order the catalog offers them). */
   picked: Array<{ component: string; score: number }>;
   /** Scored IDs this Coach does not offer (an unknown recipe, a trial that is off, a retired recipe): not an error. */
@@ -71,4 +93,9 @@ export function pickComponents(scores: ComponentScores, offered: readonly string
     ignored_not_offered: components.map(([id]) => id).filter((id) => !offered.includes(id)),
     none_first: noneFirst,
   };
+}
+
+/** No scores, for the reason the host gives: no component is offered, the lesson is plain board writing. */
+export function noComponents(unavailable: ComponentScoresUnavailable): ComponentScope {
+  return { unavailable, picked: [], ignored_not_offered: [], none_first: false };
 }

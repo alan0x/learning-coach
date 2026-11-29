@@ -22,6 +22,20 @@ test("component scores: an object of IDs to numbers from 0 to 1, or a clear erro
   }
 });
 
+test("no scores, with the reason: one of four, never beside component_scores; the lesson is offered no component", () => {
+  assert.deepEqual(api.COMPONENT_SCORES_UNAVAILABLE_REASONS, ["jev_not_configured", "jev_failed", "jev_timeout", "jev_no_component_answer"]);
+  assert.equal(api.parseComponentScoresUnavailable(undefined, undefined), undefined);
+  for (const reason of api.COMPONENT_SCORES_UNAVAILABLE_REASONS) assert.equal(api.parseComponentScoresUnavailable(reason, undefined), reason);
+  const invalid = (value, scores) => assert.throws(() => api.parseComponentScoresUnavailable(value, scores),
+    (error) => error instanceof api.ComponentScoresError && error.code === "LESSON_COMPONENT_SCORES_INVALID", JSON.stringify([value, scores]));
+  invalid("jev_down", undefined);
+  invalid(null, undefined);
+  invalid(["jev_failed"], undefined);
+  invalid("jev_failed", { number_line: 0.9 });
+  invalid("jev_failed", {});
+  assert.deepEqual(api.noComponents("jev_timeout"), { unavailable: "jev_timeout", picked: [], ignored_not_offered: [], none_first: false });
+});
+
 test("selection (the Jev probe's rule): none first offers none; else the top COMPONENT_PICK_MAX offered by score, no floor", () => {
   assert.equal(api.COMPONENT_PICK_MAX, 3);
   assert.equal(api.COMPONENT_SCORE_FLOOR, undefined, "no probability floor");

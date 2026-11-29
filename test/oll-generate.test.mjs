@@ -2638,7 +2638,7 @@ test("component scores scope the lesson's requests and are traced; without them 
       project_id: "test-project", client_email: "lesson@test-project.iam.gserviceaccount.com",
       private_key: privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: `http://127.0.0.1:${port}/token`,
     };
-    for (const input of [{}, { component_scores: scores }]) {
+    for (const input of [{}, { component_scores: scores }, { component_scores_unavailable: "jev_timeout" }]) {
       const workDirectory = await mkdtemp(join(tmpdir(), "learning-coach-component-scores-"));
       const before = bodies.length;
       const result = await runTool({ baseUrl: `http://127.0.0.1:${port}`, serviceAccount, workDirectory, input });
@@ -2651,9 +2651,17 @@ test("component scores scope the lesson's requests and are traced; without them 
   } finally {
     await new Promise((done) => server.close(done));
   }
-  const [plain, scored] = runs;
+  const [plain, scored, unavailable] = runs;
   const started = (run) => run.trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "started");
   assert.equal(started(plain).component_scope, undefined);
+  // No Jev answer (owner, 2026-11-28): plain board writing, no component offered, the reason traced.
+  const none = started(unavailable).component_scope;
+  assert.deepEqual([none.unavailable, none.picked, none.scores], ["jev_timeout", [], undefined]);
+  const noneSchema = unavailable.requests[0].generationConfig.responseJsonSchema.properties.course.properties;
+  assert.equal(noneSchema.outline.properties.course_visuals, undefined);
+  assert.equal(noneSchema.first_section.properties.moments.items.properties.visual_creates, undefined);
+  assert.deepEqual(JSON.parse(unavailable.requests[0].contents[0].parts.find((part) => part.text).text).visual_recipes, []);
+  assert.equal(unavailable.trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "completed").sections, 1);
   const scope = started(scored).component_scope;
   assert.deepEqual(scope.scores, scores);
   assert.deepEqual(scope.picked, [{ component: "place_value_chart", score: 0.71 }, { component: "number_line", score: 0.12 }]);
@@ -2685,7 +2693,8 @@ test("malformed component scores are rejected before any model request", async (
   try {
     await new Promise((done) => server.listen(0, "127.0.0.1", done));
     const { port } = server.address();
-    for (const component_scores of [{ number_line: 1.5 }, ["number_line"], null]) {
+    for (const fields of [{ component_scores: { number_line: 1.5 } }, { component_scores: ["number_line"] }, { component_scores: null },
+      { component_scores_unavailable: "jev_down" }, { component_scores: { number_line: 0.9 }, component_scores_unavailable: "jev_failed" }]) {
       const result = await runTool({
         baseUrl: `http://127.0.0.1:${port}`,
         serviceAccount: {
@@ -2693,10 +2702,10 @@ test("malformed component scores are rejected before any model request", async (
           private_key: privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: `http://127.0.0.1:${port}/token`,
         },
         workDirectory,
-        input: { component_scores },
+        input: fields,
       });
       assert.equal(result.exitCode, 1);
-      assert.equal(JSON.parse(result.stdout.trim().split("\n").at(-1)).error_code, "LESSON_COMPONENT_SCORES_INVALID", JSON.stringify(component_scores));
+      assert.equal(JSON.parse(result.stdout.trim().split("\n").at(-1)).error_code, "LESSON_COMPONENT_SCORES_INVALID", JSON.stringify(fields));
     }
     assert.equal(modelCalls, 0);
   } finally {

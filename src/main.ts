@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { frameRawReply } from "./raw-reply.js";
 import { checkPluginIds, parsePluginSignal, PluginSignalError, pluginsOutsideScope, shadowScope, type PluginSignal } from "./plugin-signal.js";
-import { ComponentScoresError, parseComponentScores, pickComponents, type ComponentScores } from "./component-scope.js";
+import { ComponentScoresError, noComponents, parseComponentScores, parseComponentScoresUnavailable, pickComponents, type ComponentScores, type ComponentScoresUnavailable } from "./component-scope.js";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -75,6 +75,8 @@ interface ToolInput {
   plugin_signal?: PluginSignal;
   /** The host selector's score for each component (owner, 2026-11-28); the lesson is offered only the picked ones. */
   component_scores?: ComponentScores;
+  /** Why the host has no scores (owner, 2026-11-28): the lesson is offered no component. */
+  component_scores_unavailable?: ComponentScoresUnavailable;
 }
 
 interface ClientTiming {
@@ -429,6 +431,7 @@ function parseCompleteLessonInput(raw: string): ToolInput {
     "plugin_confidence",
     "plugin_source",
     "component_scores",
+    "component_scores_unavailable",
   ]);
   for (const field of Object.keys(input)) {
     if (!allowedFields.has(field)) {
@@ -485,8 +488,10 @@ function parseCompleteLessonInput(raw: string): ToolInput {
     throw error;
   }
   let componentScores: ComponentScores | undefined;
+  let componentScoresUnavailable: ComponentScoresUnavailable | undefined;
   try {
     componentScores = parseComponentScores(input.component_scores);
+    componentScoresUnavailable = parseComponentScoresUnavailable(input.component_scores_unavailable, input.component_scores);
   } catch (error) {
     if (error instanceof ComponentScoresError) throw new ToolExecutionError(error.code, error.message);
     throw error;
@@ -526,6 +531,7 @@ function parseCompleteLessonInput(raw: string): ToolInput {
       : {}),
     ...(pluginSignal ? { plugin_signal: pluginSignal } : {}),
     ...(componentScores ? { component_scores: componentScores } : {}),
+    ...(componentScoresUnavailable ? { component_scores_unavailable: componentScoresUnavailable } : {}),
   };
 }
 
@@ -3022,8 +3028,10 @@ async function main(): Promise<void> {
       }
       const subjectScope = shadowScope(pluginSignal, INSTALLED_PLUGINS);
       // The components the host's selector scored (owner, 2026-11-28): every request of the lesson offers only the
-      // picked ones. Without scores the lesson is offered every recipe, as before.
-      const componentScope = input.component_scores ? pickComponents(input.component_scores, OFFERED_RECIPES) : undefined;
+      // picked ones; a host with no scores says why, and the lesson is offered none (owner, 2026-11-28: plain board
+      // writing). With neither field the lesson is offered every recipe, as before.
+      const componentScope = input.component_scores ? pickComponents(input.component_scores, OFFERED_RECIPES)
+        : input.component_scores_unavailable ? noComponents(input.component_scores_unavailable) : undefined;
       const lessonInput = {
         turn_id: input.turn_id,
         learner_request: input.learner_request,

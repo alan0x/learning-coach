@@ -10,7 +10,7 @@ Owner decision, 2026-11-28: Jev, which already runs in Octos Learn's admission g
 
 - **Bad shape.** The lesson fails before any model call with `LESSON_COMPONENT_SCORES_INVALID`. A bad shape is anything but such an object: `null`, an array, or a value that is not a finite number from 0 to 1.
 - **IDs Coach does not offer.** These are ignored and recorded, never an error: an unknown component, a trial recipe that is off, a retired recipe. Learn may know components this Coach does not offer. `none` is not a component and is never recorded as ignored.
-- **No scores.** When Jev gave no answer, Learn omits the field. An empty object scores no component, so the lesson is offered none.
+- **No scores.** When Jev gave no answer, Learn sends `component_scores_unavailable` instead, with the reason: `jev_not_configured`, `jev_failed`, `jev_timeout` or `jev_no_component_answer`. The owner decided (2026-11-28) that such a lesson is plain board writing: it is offered no component, the same path as `none` first, and the trace records the reason. Sending both fields is `LESSON_COMPONENT_SCORES_INVALID`. Learn sends exactly one of the two on every lesson request; a host that sends neither (one other than Learn) gets every component, as before. An empty `component_scores` object scores no component, so that lesson is offered none too.
 
 ## Selection (`pickComponents`)
 
@@ -46,6 +46,7 @@ The `lesson-plan-generation` `started` event carries `component_scope`. It is wr
 - `picked`: `[{ component, score }]`, highest first
 - `ignored_not_offered`: the IDs Coach does not offer (never `none`)
 - `none_first`: whether `none` scored highest
+- `unavailable`: the reason, when the host sent `component_scores_unavailable` (then there are no `scores`)
 - `first_request_inlined_schema_bytes`: the size of the first request's schema (`inlinedSchemaBytes`, the budget's measure), from the function the first call uses (`lessonPlanFirstRequestSchema`)
 
 ## Sizes

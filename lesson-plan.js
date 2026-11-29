@@ -32311,6 +32311,17 @@ var ComponentScoresError = class extends Error {
   }
   code;
 };
+var COMPONENT_SCORES_UNAVAILABLE_REASONS = ["jev_not_configured", "jev_failed", "jev_timeout", "jev_no_component_answer"];
+function parseComponentScoresUnavailable(value2, scores) {
+  if (value2 === void 0) return void 0;
+  if (scores !== void 0) {
+    throw new ComponentScoresError("LESSON_COMPONENT_SCORES_INVALID", "send component_scores or component_scores_unavailable, not both");
+  }
+  if (!COMPONENT_SCORES_UNAVAILABLE_REASONS.includes(value2)) {
+    throw new ComponentScoresError("LESSON_COMPONENT_SCORES_INVALID", `component_scores_unavailable must be one of ${COMPONENT_SCORES_UNAVAILABLE_REASONS.join(", ")}`);
+  }
+  return value2;
+}
 function parseComponentScores(value2) {
   if (value2 === void 0) return void 0;
   if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) {
@@ -32333,6 +32344,9 @@ function pickComponents(scores, offered) {
     ignored_not_offered: components.map(([id]) => id).filter((id) => !offered.includes(id)),
     none_first: noneFirst
   };
+}
+function noComponents(unavailable) {
+  return { unavailable, picked: [], ignored_not_offered: [], none_first: false };
 }
 
 // src/raw-reply.ts
@@ -32370,6 +32384,7 @@ function modelTextFromRawReply(line) {
 export {
   CARD_NUMBER_STAYS,
   COMPONENT_PICK_MAX,
+  COMPONENT_SCORES_UNAVAILABLE_REASONS,
   ComponentScoresError,
   INSTALLED_PLUGINS,
   LESSON_PLAN_CAPABILITIES,
@@ -32430,10 +32445,12 @@ export {
   mathExpressionToOll,
   modelDecimalWithinRange,
   modelTextFromRawReply,
+  noComponents,
   numericAnswerTolerance,
   offeredRecipes,
   outlinePracticeCards,
   parseComponentScores,
+  parseComponentScoresUnavailable,
   pickComponents,
   placeValueThousandths,
   placeValueWordsWrite,
