@@ -184,7 +184,7 @@ test("the harness runs pairs and quality cases, keeps raw replies, judges each c
   `);
   await writeFile(join(dir, "profile.json"), JSON.stringify({ config: { llm: { primary: { family_id: "stub", model_id: "stub-1", route: { api_key_env: "STUB_KEY" } } }, env_vars: { STUB_KEY: "x" } } }));
   const script = fileURLToPath(new URL("../scripts/eval-trial-recipe-speed.mjs", import.meta.url));
-  const run = (calls, out) => new Promise((done, fail) => execFile(process.execPath, [script, "--build", dir, "--recipes", "number_line", "--octos-profile", join(dir, "profile.json"), "--pairs", "2", "--max-calls", String(calls), "--out", out],
+  const run = (calls, out) => new Promise((done, fail) => execFile(process.execPath, [script, "--stub-build-no-scores", "--build", dir, "--recipes", "number_line", "--octos-profile", join(dir, "profile.json"), "--pairs", "2", "--max-calls", String(calls), "--out", out],
     { timeout: 60000 }, (error) => (error ? fail(error) : done())));
   await run(100, join(dir, "full.json"));
   const full = JSON.parse(await readFile(join(dir, "full.json"), "utf8"));
@@ -206,13 +206,13 @@ test("the harness runs pairs and quality cases, keeps raw replies, judges each c
   assert.equal(nearMisses.filter((row) => row.arm === "baseline").length, 4);
   assert.ok(nearMisses.filter((row) => row.arm === "candidate").every((row) => row.quality?.review === "near miss drew the trial's visual: read by hand"));
   // A probe: only the named cases, candidate arm only, no speed pairs.
-  await new Promise((done, fail) => execFile(process.execPath, [script, "--build", dir, "--recipes", "number_line", "--octos-profile", join(dir, "profile.json"), "--pairs", "0", "--cases", "NL-03,NM-01", "--quality-repeats", "2", "--max-calls", "20", "--out", join(dir, "probe.json")],
+  await new Promise((done, fail) => execFile(process.execPath, [script, "--stub-build-no-scores", "--build", dir, "--recipes", "number_line", "--octos-profile", join(dir, "profile.json"), "--pairs", "0", "--cases", "NL-03,NM-01", "--quality-repeats", "2", "--max-calls", "20", "--out", join(dir, "probe.json")],
     { timeout: 60000 }, (error) => (error ? fail(error) : done())));
   const probe = JSON.parse(await readFile(join(dir, "probe.json"), "utf8"));
   assert.deepEqual(probe.rows.map((row) => [row.case, row.arm]), [["NL-03", "candidate"], ["NM-01", "candidate"], ["NL-03", "candidate"], ["NM-01", "candidate"]]);
   // A diagnostic: a file's cases in file order, both arms, the near miss marked, nothing judged.
   await writeFile(join(dir, "cases.json"), JSON.stringify({ cases: [{ id: "D-01", language: "en-US", kind: "question", prompt: "Where is 3/4?" }, { id: "D-02", language: "zh-CN", near_miss: true, prompt: "比一比" }] }));
-  await new Promise((done, fail) => execFile(process.execPath, [script, "--build", dir, "--recipes", "number_line", "--octos-profile", join(dir, "profile.json"), "--pairs", "0", "--cases-file", join(dir, "cases.json"), "--both-arms", "--max-calls", "20", "--out", join(dir, "file.json")],
+  await new Promise((done, fail) => execFile(process.execPath, [script, "--stub-build-no-scores", "--build", dir, "--recipes", "number_line", "--octos-profile", join(dir, "profile.json"), "--pairs", "0", "--cases-file", join(dir, "cases.json"), "--both-arms", "--max-calls", "20", "--out", join(dir, "file.json")],
     { timeout: 60000 }, (error) => (error ? fail(error) : done())));
   const fromFile = JSON.parse(await readFile(join(dir, "file.json"), "utf8"));
   assert.deepEqual(fromFile.rows.map((row) => [row.case, row.kind, row.arm]), [["D-01", "quality", "baseline"], ["D-01", "quality", "candidate"], ["D-02", "near_miss", "candidate"], ["D-02", "near_miss", "baseline"]]);
@@ -221,7 +221,7 @@ test("the harness runs pairs and quality cases, keeps raw replies, judges each c
   assert.equal(fromFile.trial_recipes, "number_line");
   // An empty or missing path is refused, never a run of the recipes' own cases.
   for (const tail of [["--cases-file", ""], ["--cases-file"], ["--cases-file", "--both-arms"]]) {
-    await assert.rejects(new Promise((done, fail) => execFile(process.execPath, [script, "--build", dir, "--recipes", "number_line", "--octos-profile", join(dir, "profile.json"), "--pairs", "0", "--max-calls", "20", ...tail],
+    await assert.rejects(new Promise((done, fail) => execFile(process.execPath, [script, "--stub-build-no-scores", "--build", dir, "--recipes", "number_line", "--octos-profile", join(dir, "profile.json"), "--pairs", "0", "--max-calls", "20", ...tail],
       { timeout: 60000 }, (error, _stdout, stderr) => (error ? fail(new Error(stderr)) : done()))), /--cases-file needs a path/);
   }
   // A budget too small for the plan is reported, never passed over.

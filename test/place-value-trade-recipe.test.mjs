@@ -21,7 +21,7 @@ const CASES = JSON.parse(readFileSync(new URL("../testsuite/place-value-trade-de
 const short = (name) => name.replace(/^section_0\d_moment_0\d_item_0\d_/u, "");
 
 /** Runs a script in its own process with the trial on. */
-function withTrial(script, trial = "place_value_trade") {
+function withTrial(script, trial = "") {
   return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], {
     env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: trial },
     cwd: fileURLToPath(new URL("..", import.meta.url)),
@@ -125,10 +125,11 @@ const secondCardSection = (stated, moves = ["all_columns"]) => `{ purpose: "Anot
 // ---------------------------------------------------------------------------------------------------------------------
 // 1. The recipe: a trial; no lesson numbers; its fields; its guidance.
 
-test("place_value_trade is a trial, off by default; with it on, the card takes no lesson numbers and its guidance says so", () => {
-  assert.ok(api.TRIAL_RECIPES.includes("place_value_trade"));
-  assert.equal(api.OFFERED_RECIPES.includes("place_value_trade"), false);
-  assert.equal(api.LESSON_PLAN_CAPABILITY_NAMES.includes("place_value_trade"), false);
+test("place_value_trade is offered by default since 2026-11-29 (owner); the card takes no lesson numbers and its guidance says so", () => {
+  assert.equal(api.TRIAL_RECIPES.includes("place_value_trade"), false);
+  assert.equal(api.RECIPE_CATALOG_ORDER.at(-4), "place_value_trade");
+  assert.ok(api.OFFERED_RECIPES.includes("place_value_trade"));
+  assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes("place_value_trade"));
   assert.equal(api.RECIPE_PLUGIN.place_value_trade, "math");
   const offered = withTrial(`
     const api = await import(${here("../lesson-plan.js")});
@@ -158,7 +159,7 @@ test("place_value_trade is a trial, off by default; with it on, the card takes n
   assert.equal(Buffer.byteLength(guidance), 2735);
 });
 
-test("the schemas: with the trial off nothing of the card appears; with it on, the question, the card's moves and its practice", () => {
+test("the schemas: a request not offering the card has nothing of it; one offering it, the question, the card's moves and its practice", () => {
   const capture = `
     const api = await import(${here("../lesson-plan.js")});
     const outline = { version: "0.1", title: "t", goals: ["g"], numbers: [],
@@ -168,14 +169,16 @@ test("the schemas: with the trial off nothing of the card appears; with it on, t
       ],
       sections: [1, 2].map(() => ({ purpose: "p", allowed_capabilities: ["place_value_trade"], reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "place_value_trade" }] })),
       close: { summary: "s", focus: [{ source: "reusable", section: 1, item: 1 }] } };
-    const bootstrap = JSON.stringify(api.buildLessonPlanBootstrapJsonSchema(1));
+    const offered = OFFERED;
+    const bootstrap = JSON.stringify(offered ? api.buildLessonPlanBootstrapJsonSchema(1, offered) : api.buildLessonPlanBootstrapJsonSchema(1));
     let section2;
     try { section2 = api.buildLessonPlanSectionDraftJsonSchema(outline, 2, []); } catch (error) { section2 = { error: error.message }; }
     console.log(JSON.stringify({ bootstrap, section2 }));
   `;
-  const off = withTrial(capture.replace(/const outline[\s\S]*?close: \{[^}]*\} \};/u, "const outline = undefined;").replace(/let section2;[\s\S]*?\}\n/u, "const section2 = null;\n"), "");
+  const without = JSON.stringify(api.LESSON_PLAN_CAPABILITY_NAMES.filter((name) => name !== "place_value_trade"));
+  const off = withTrial(capture.replace("OFFERED", without).replace(/const outline[\s\S]*?close: \{[^}]*\} \};/u, "const outline = undefined;").replace(/let section2;[\s\S]*?\}\n/u, "const section2 = null;\n"));
   for (const name of ["place_value_trade", "columns_finished", "next_column"]) assert.equal(off.bootstrap.includes(name), false, name);
-  const on = withTrial(capture);
+  const on = withTrial(capture.replace("OFFERED", "undefined"));
   for (const name of ['"place_value_trade_question"', '"place_value_trade_moves"', '"place_value_trade_practice"', '"next_column"', '"start_over"']) assert.ok(on.bootstrap.includes(name), name);
   // Nothing of the old form: the trade card is not a card_activities card any more, and states no example parameters.
   assert.equal(on.bootstrap.includes('"example_first_number"'), false);

@@ -41,6 +41,9 @@ import { generatedTokens, tokenSpeedVerdict } from "./speed-gate.mjs";
 import { judgeSolids } from "./solids-judge.mjs";
 import { judgeFractions } from "./fraction-judge.mjs";
 import { judgeTradingMat } from "./base-ten-judge.mjs";
+import { refuseWithoutScores } from "./no-scores-guard.mjs";
+
+refuseWithoutScores(import.meta.url, "eval-trial-recipe-speed");
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 

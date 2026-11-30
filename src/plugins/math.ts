@@ -221,11 +221,11 @@ export const MATH_RECIPES = {
     student_controls: [],
     required_features: ["place_value_parts"],
     model_guidance: `${PLACE_VALUE_CHART_GUIDANCE_HEAD}${PLACE_VALUE_CHART_GUIDANCE_TAIL}`,
-    // Beside the times-ten card (a trial, OLL 0028), the chart does not take counting the same amount in another unit
-    // (PF-01: "how many tens in one thousand" fell back to an empty chart). Without the trial its text is unchanged.
+    // Beside the times-ten card (OLL 0028), the chart does not take counting the same amount in another unit (PF-01:
+    // "how many tens in one thousand" fell back to an empty chart). In a lesson not offered that card its text is unchanged.
     model_guidance_with: { place_value_times_ten: `${PLACE_VALUE_CHART_GUIDANCE_HEAD}、同一个数换一个单位来数（一万里有几个百；3个十分之一=?个千分之一）${PLACE_VALUE_CHART_GUIDANCE_TAIL}` },
   },
-  // OLL decision 0026 (a trial): adding and subtracting on the place-value chart, drawn as the written column
+  // OLL decision 0026 (adopted 2026-11-29): adding and subtracting on the place-value chart, drawn as the written column
   // method, each carry or borrow a trade. The model states the question (the operation and the two numbers, in the
   // question's order); the demonstration is targets on the card's own "columns finished, counting from the right", and
   // the card plays each column by its own rules; the program makes the learner's task on the practice the model writes
@@ -268,7 +268,7 @@ export const MATH_RECIPES = {
     required_features: ["column_add_subtract_trades"],
     model_guidance: "数位表加减（竖式，进位、退位就是交换）：多位数加减（到十万位）和小数加减（到百分位），至少有一位要进位或退位，最多六列（从两个数最低的一位到两个数和得数最高的一位）。不用于摆数、拆数、比较、凑整、乘法，也不用于低年级的凑十（用方块）。这张卡片不用 outline 的 numbers：大纲不为它写数，它也没有可以动画的数。卡片的 parameters 里写 place_value_trade_question，三项都写：operation（add 或 subtract）、first_number、second_number，两个数照题目的顺序写实际大小（3486 + 2739：add、3486、2739；5 − 1.36：subtract、5、1.36），最多两位小数。卡片画得出的题：两个数从 0 到 999999.99，最多两位小数，至少一列要进位或退位，减法第一个数不小于第二个数，最多六列。演示只动卡片自己的“做完了几列”：在 moment 的 place_value_trade_moves 写这张卡片（course_visual）和目标 columns_finished——next_column 从右边再做完一列（程序按规则合起来、满十换一、不够拆一），all_columns 一直做到得数，start_over 从头再演示一遍；程序一列一列演，讲到哪一列就在那个 moment 写；演示做完每一列，一直到得数。要在后面的节再讲另一个例子，outline 在那一节再规划一张数位表加减卡片（一课最多两张）；那一节在第二张卡片的 place_value_trade_question 写另一个例子（不是题目的，也不是练习的），第二张卡片只演示；另一个例子画在第二张卡片上，不用练习的数，练习仍在第一张上。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。练习：要留练习时写一道 place_value_trade_practice（这张卡片的练习只写在这里），写第一张卡片（course_visual）、练习的 first_number 和 second_number（另一对，不是题目的；运算和卡片一样，也要进位或退位；列和题目的一样：同样多的整数位和小数位，题目的得数多出一位时练习的也多出一位）；goal 只请孩子课后在卡片上做练习的数（如“课后在表上算一算 4658 + 1573”），孩子在表上做完练习的一对，程序再自己问得数，不另出问这一对得数的填数题；goal 和提示不写练习的得数；success_message 是孩子写完最后一行得数以后看到的话，可以说出得数。表上的数、圆片和操作说明都由卡片自己写；说数位用名字（个位、十分位、hundreds），不说怎么点卡片",
   },
-  // OLL decision 0027 (a trial): making ten to add on two ten frames (8 + 6 = 8 + 2 + 4 = 10 + 4). The model states the
+  // OLL decision 0027 (adopted 2026-11-29): making ten to add on two ten frames (8 + 6 = 8 + 2 + 4 = 10 + 4). The model states the
   // question's pair; the card fills the bigger number's frame with the smaller number's counters one at a time, as far
   // as a target on the card takes it (owner, 2026-11-27: the demonstration reaches ten; no check enforces it, OLL 0027
   // §9). The program makes the learner's task on the practice pair, when the model writes one, and the row of four
@@ -309,7 +309,7 @@ export const MATH_RECIPES = {
     required_features: ["make_ten_to_add"],
     model_guidance: "凑十（两个十格框）：两个一位数相加、和大于10（如8+6），小数分出一部分把大数补成十。也用于问“应该拆哪个数”“怎样拆算得快”：卡片画快的拆法（拆小数补大数，如4+9拆4补9），慢的拆法只用话说，不画。不用于和正好是10、接着数、破十减、两位数加一位数、三个数相加。这道加法的画面是这张卡片；后面的节可以再用数轴把同一道加法走一遍，数轴不代替这张卡片。这张卡片不用 outline 的 numbers：大纲不为它写数，它也没有可以动画的数。卡片的 parameters 里写 make_ten_question，两项都写：first_addend、second_addend，照题目写的顺序写（3+8：3、8；问拆哪个数也照题目写这两个数，卡片总是拆小数补大数）。卡片画得出的题：两个数都是 1 到 9，和大于 10。演示只动卡片自己的“大数那一框里有几个”：在 moment 的 make_ten_moves 写这张卡片（course_visual）和目标 bigger_frame——next_counter 再移过去一个，ten_made 一直移到大数那一框满十，start_over 从头再演示一遍；程序一个一个地移圆片，讲到哪一步就在那个 moment 写。要在后面的节再讲另一个例子，outline 在那一节再规划一张凑十卡片（一课最多两张）；那一节在第二张卡片的 make_ten_question 写另一个例子（另一对，不是题目的，也不是练习的，换顺序也不算），第二张卡片只演示；另一个例子画在第二张卡片上，不用练习的数，练习仍在第一张上。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。练习：要留练习时写一道 make_ten_practice（这张卡片的练习只写在这里），写第一张卡片（course_visual）、练习的 first_addend 和 second_addend（另一对，也是一位数、和大于10，不是题目的，换顺序也不算）；goal 只请孩子课后在卡片上做练习的数（如“课后用卡片凑十算 7 + 5”），孩子自己补满十，程序再出一行空（8+6=8+__+__=10+__=__）；goal 和提示不写练习的和；success_message 是孩子写完最后一行以后看到的话，可以说出和。不说怎么点卡片",
   },
-  // OLL decision 0028 (a trial): the same amount counted in another unit on the place-value chart, a count (3 tenths =
+  // OLL decision 0028 (adopted 2026-11-29): the same amount counted in another unit on the place-value chart, a count (3 tenths =
   // ? thousandths) or a times pair (700 is ? times 70). The model writes the amount, the unit asked and a practice of
   // the same kind; the program supplies the start unit, "counted in" (a breaking question's and a times pair's start is
   // the amount's own place, whatever the outline writes; a put-together question writes the unit it names), and the
@@ -352,7 +352,7 @@ export const MATH_RECIPES = {
     required_features: ["count_in_another_unit"],
     model_guidance: "换一个单位来数（数位表：往右一位一个拆成十个，往左一位十个合成一个）：数单位（3个十分之一=?个千分之一；8个万=?个千；一万里有几个百；90个一=?个十）或倍数（900是90的几倍；0.9是9的十分之一；600÷60；4÷0.4）。这些题用这张卡，不用 trade_ten_for_one（它只把十个合成一个）。不用于一个数字表示多少、比较、加减、乘除以10或100、别的除以小数。这张卡片不用 outline 的 numbers：大纲不为它写数，它也没有可以动画的数。卡片的 parameters 里写 times_ten_question，四项都写：kind、amount、unit、asked_unit，单位写位的名字（millions、hundred_thousands、ten_thousands、thousands、hundreds、tens、ones、tenths、hundredths、thousandths）。数单位 kind 写 count：amount 个 unit 是几个 asked_unit，照题目说的写（3个十分之一=?个千分之一：3、tenths、thousandths；90个一=?个十：90、ones、tens；900个千分之一=?个十分之一：900、thousandths、tenths；一万里有几个百：1、ten_thousands、hundreds）。倍数 kind 写 times：amount 个 unit 是 amount 个 asked_unit 的几倍，倍数题比的是相邻的两位（900是90的几倍：9、hundreds、tens；0.9是9的十分之一：9、ones、tenths）；一个数除以它的数字往左或往右移一位的数也是倍数题，这道除法 kind 写 times，不写 count（600÷60：6、hundreds、tens；4÷0.4：4、ones、tenths）。卡片画得出的题：要数的量是一位上一个数字，两个单位最多隔两位，拆开时最多拆 9 个，合起来时合成 1 到 9 个。演示只动卡片自己的“现在用什么单位在数”：在 moment 的 times_ten_moves 写这张卡片（course_visual）和目标 counted_in——next_unit 到下一个单位，unit_asked 一直到问的单位，start_unit 从头再演示一遍；程序一行一行演，讲到哪一步就在那个 moment 写。要在后面的节讲下一步或另一个例子，outline 在那一节再规划一张这种卡片（一课最多两张）；那一节在第二张卡片的 times_ten_question 写下一步或另一个例子（不写第一张卡片的问题，那是重复；也不写练习的），如第一张先数 6个百=?个十，第二张再讲 600是60的几倍；第二张卡片只演示，不用练习的数，练习仍在第一张上。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。练习：要留练习时写一道 times_ten_practice（这张卡片的练习只写在这里），写第一张卡片（course_visual）、练习的 amount 和 unit（问法、方向、隔几位都和卡片一样，问的单位由程序算：卡片是 3个十分之一=?个千分之一，练习写 5、ones 就是 5个一=?个百分之一）；goal 只请孩子课后在卡片上做练习的量（如“课后在表上数一数 5 个一是几个百分之一”），程序再出答案那一行；goal 和提示不写练习的答案；success_message 是孩子写完最后一行答案以后看到的话，可以说出答案。不说怎么点卡片",
   },
-  // OLL decision 0029 (a trial): comparing two numbers by place, from the largest place down: two rows of one chart,
+  // OLL decision 0029 (adopted 2026-11-29): comparing two numbers by place, from the largest place down: two rows of one chart,
   // lined up by place; the learner judges each place from the left ("Same" or "Different", the card's own buttons),
   // then chooses >, = or <. The model states the question's pair as written (0.70 keeps its zero); the demonstration
   // moves the card's own "compared" by a target on it (the card judges one place at a time and then chooses the sign;
@@ -470,8 +470,8 @@ export const MATH_RECIPES = {
     student_controls: ["slider"],
     required_features: ["number_line", "number_comparison"],
     model_guidance: "数轴比较两个数：两个数值各画一点（2/3 和 3/5 也能画）",
-    // Beside the compare card (a trial, OLL 0029), the number line does not take "which is greater and why, by place":
-    // the card compares place by place. Without the trial its text is unchanged.
+    // Beside the compare card (OLL 0029), the number line does not take "which is greater and why, by place": the card
+    // compares place by place. In a lesson not offered that card its text is unchanged.
     model_guidance_with: { place_value_compare: "数轴比较两个数：两个数值各画一点（2/3 和 3/5 也能画）；按数位比大小（哪个大、为什么、从最高位比、0.7和0.70相等吗）不用数轴" },
   },
   // Decision 0016: a solution set. The model names the relation and gives the boundaries (solved first);
@@ -519,8 +519,8 @@ export const MATH_RECIPES = {
     student_controls: ["slider"],
     required_features: ["number_line", "number_steps"],
     model_guidance: "数轴分步：两到三步的加减（数轴加减是一步），如凑十、先整十再个位、上下移动；数值依次是起点和各步移动量（两步写两个），落点和终点由程序算；往回走的一步不讲一格一格",
-    // Beside the make-ten card (a trial, OLL 0027) the line does not claim making ten with two one-digit numbers
-    // (MT-07: "4 + 9, which number should I split?" drew the line in 2 of 2 runs). Without the trial its text is unchanged.
+    // Beside the make-ten card (OLL 0027) the line does not claim making ten with two one-digit numbers (MT-07: "4 + 9,
+    // which number should I split?" drew the line in 2 of 2 runs). In a lesson not offered that card its text is unchanged.
     model_guidance_with: { make_ten: "数轴分步：两到三步的加减（数轴加减是一步），如先整十再个位、上下移动、两位数加一位数先凑整十（38+5）；两个一位数相加的凑十（4+9、8+6，也包括问拆哪个数），题目的画面是凑十卡片，数轴分步只在卡片之后的节里作第二种看法，数值写程序在 numbers 里给出的三个数：数轴的起点（大数）、补成十的一步、剩下的一步（8+5：8，+2，+3），这三个数只有程序动，这条数轴不留课后练习（要留练习时在凑十卡片上）；数值依次是起点和各步移动量（两步写两个），落点和终点由程序算；往回走的一步不讲一格一格" },
   },
 } as const;

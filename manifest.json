@@ -1,6 +1,6 @@
 {
   "name": "learning-coach",
-  "version": "0.29.0",
+  "version": "0.30.0",
   "author": "alan0x",
   "description": "Generate validated OLL whiteboard lessons for learning sessions",
   "timeout_secs": 300,
@@ -87,12 +87,12 @@
           "component_scores": {
             "type": "object",
             "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 },
-            "description": "Optional scores from 0 to 1 by the host's selector (Jev): a component (recipe) ID, or `none` (no component fits), to its probability. When `none` scores highest the lesson is offered no component (formulas and notes only); otherwise the three highest-scoring components Coach offers. IDs Coach does not offer are ignored and traced. Omit the field when there are no scores: every component is then offered."
+            "description": "Optional scores from 0 to 1 by the host's selector (Jev): a component (recipe) ID, or `none` (no component fits), to its probability. When `none` scores highest the lesson is offered no component (formulas and notes only); otherwise the three highest-scoring components Coach offers. IDs Coach does not offer are ignored and traced. Omit the field when there are no scores: send component_scores_unavailable instead. With neither field the lesson is offered no component (plain board writing)."
           },
           "component_scores_unavailable": {
             "type": "string",
             "enum": ["jev_not_configured", "jev_failed", "jev_timeout", "jev_no_component_answer"],
-            "description": "Optional: why the host has no component scores. The lesson is then offered no component (plain board writing). Send at most one of component_scores and component_scores_unavailable; with neither, every component is offered."
+            "description": "Optional: why the host has no component scores. The lesson is then offered no component (plain board writing). Send at most one of component_scores and component_scores_unavailable; with neither, the lesson is offered no component too."
           },
           "input_modality": {
             "type": "string",
@@ -581,12 +581,12 @@
           "component_scores": {
             "type": "object",
             "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 },
-            "description": "Optional scores from 0 to 1 by the host's selector (Jev): a component (recipe) ID, or `none` (no component fits), to its probability. When `none` scores highest the lesson is offered no component (formulas and notes only); otherwise the three highest-scoring components Coach offers. IDs Coach does not offer are ignored and traced. Omit the field when there are no scores: every component is then offered."
+            "description": "Optional scores from 0 to 1 by the host's selector (Jev): a component (recipe) ID, or `none` (no component fits), to its probability. When `none` scores highest the lesson is offered no component (formulas and notes only); otherwise the three highest-scoring components Coach offers. IDs Coach does not offer are ignored and traced. Omit the field when there are no scores: send component_scores_unavailable instead. With neither field the lesson is offered no component (plain board writing)."
           },
           "component_scores_unavailable": {
             "type": "string",
             "enum": ["jev_not_configured", "jev_failed", "jev_timeout", "jev_no_component_answer"],
-            "description": "Optional: why the host has no component scores. The lesson is then offered no component (plain board writing). Send at most one of component_scores and component_scores_unavailable; with neither, every component is offered."
+            "description": "Optional: why the host has no component scores. The lesson is then offered no component (plain board writing). Send at most one of component_scores and component_scores_unavailable; with neither, the lesson is offered no component too."
           },
           "input_modality": {
             "type": "string",
@@ -667,12 +667,12 @@
           "component_scores": {
             "type": "object",
             "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 },
-            "description": "Optional scores from 0 to 1 by the host's selector (Jev): a component (recipe) ID, or `none` (no component fits), to its probability. When `none` scores highest the lesson is offered no component (formulas and notes only); otherwise the three highest-scoring components Coach offers. IDs Coach does not offer are ignored and traced. Omit the field when there are no scores: every component is then offered."
+            "description": "Optional scores from 0 to 1 by the host's selector (Jev): a component (recipe) ID, or `none` (no component fits), to its probability. When `none` scores highest the lesson is offered no component (formulas and notes only); otherwise the three highest-scoring components Coach offers. IDs Coach does not offer are ignored and traced. Omit the field when there are no scores: send component_scores_unavailable instead. With neither field the lesson is offered no component (plain board writing)."
           },
           "component_scores_unavailable": {
             "type": "string",
             "enum": ["jev_not_configured", "jev_failed", "jev_timeout", "jev_no_component_answer"],
-            "description": "Optional: why the host has no component scores. The lesson is then offered no component (plain board writing). Send at most one of component_scores and component_scores_unavailable; with neither, every component is offered."
+            "description": "Optional: why the host has no component scores. The lesson is then offered no component (plain board writing). Send at most one of component_scores and component_scores_unavailable; with neither, the lesson is offered no component too."
           },
           "input_modality": {
             "type": "string",
@@ -755,12 +755,12 @@
           "component_scores": {
             "type": "object",
             "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 },
-            "description": "Optional scores from 0 to 1 by the host's selector (Jev): a component (recipe) ID, or `none` (no component fits), to its probability. When `none` scores highest the lesson is offered no component (formulas and notes only); otherwise the three highest-scoring components Coach offers. IDs Coach does not offer are ignored and traced. Omit the field when there are no scores: every component is then offered."
+            "description": "Optional scores from 0 to 1 by the host's selector (Jev): a component (recipe) ID, or `none` (no component fits), to its probability. When `none` scores highest the lesson is offered no component (formulas and notes only); otherwise the three highest-scoring components Coach offers. IDs Coach does not offer are ignored and traced. Omit the field when there are no scores: send component_scores_unavailable instead. With neither field the lesson is offered no component (plain board writing)."
           },
           "component_scores_unavailable": {
             "type": "string",
             "enum": ["jev_not_configured", "jev_failed", "jev_timeout", "jev_no_component_answer"],
-            "description": "Optional: why the host has no component scores. The lesson is then offered no component (plain board writing). Send at most one of component_scores and component_scores_unavailable; with neither, every component is offered."
+            "description": "Optional: why the host has no component scores. The lesson is then offered no component (plain board writing). Send at most one of component_scores and component_scores_unavailable; with neither, the lesson is offered no component too."
           },
           "input_modality": {
             "type": "string",

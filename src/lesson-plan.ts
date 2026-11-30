@@ -91,9 +91,9 @@ export function outlinePracticeCards(outline: Pick<LessonPlanOutline, "course_vi
 /**
  * A recipe's guidance as a request that offers `offered` gives it. A recipe whose description depends on another
  * recipe being offered declares `model_guidance_with` ({ other recipe: its guidance then }): the first entry whose
- * recipe is offered is its guidance; otherwise, and for every other recipe, `model_guidance`. So a card on trial
- * can narrow what a default card claims while it is offered, and the default card's text stays as it is when the
- * trial is off (the place-value chart beside the times-ten card; the number line in steps beside the make-ten card).
+ * recipe is offered is its guidance; otherwise, and for every other recipe, `model_guidance`. So a card can narrow what
+ * another card claims in a lesson that offers both, and the other card's text stays as it is in a lesson not offered
+ * it (the place-value chart beside the times-ten card; the number line in steps beside the make-ten card).
  */
 export function recipeGuidance(capability: string, offered: Iterable<string>): string {
   const entry = recipeEntry(capability);

@@ -7252,6 +7252,7 @@ var ComponentScoresError = class extends Error {
   code;
 };
 var COMPONENT_SCORES_UNAVAILABLE_REASONS = ["jev_not_configured", "jev_failed", "jev_timeout", "jev_no_component_answer"];
+var NO_SCORES_SENT = "not_sent";
 function parseComponentScoresUnavailable(value, scores) {
   if (value === void 0) return void 0;
   if (scores !== void 0) {
@@ -15138,7 +15139,7 @@ async function main() {
         throw error;
       }
       const subjectScope = shadowScope(pluginSignal, INSTALLED_PLUGINS);
-      const componentScope = input.component_scores ? pickComponents(input.component_scores, OFFERED_RECIPES) : input.component_scores_unavailable ? noComponents(input.component_scores_unavailable) : void 0;
+      const componentScope = input.component_scores ? pickComponents(input.component_scores, OFFERED_RECIPES) : noComponents(input.component_scores_unavailable ?? NO_SCORES_SENT);
       const lessonInput = {
         turn_id: input.turn_id,
         learner_request: input.learner_request,
@@ -15152,7 +15153,7 @@ async function main() {
         input_modality: input.input_modality,
         camera_input: input.request_source === "current_image",
         selection_input: input.request_source === "ink_selection",
-        ...componentScope ? { offered_recipes: componentScope.picked.map(({ component }) => component) } : {}
+        offered_recipes: componentScope.picked.map(({ component }) => component)
       };
       stageLog({
         stage: "lesson-plan-generation",
@@ -15162,10 +15163,10 @@ async function main() {
         plugin_signal: subjectScope,
         // Logged before any call, so a schema the provider refuses still leaves its size (none when the request is
         // answered without a call).
-        ...componentScope ? (() => {
+        ...(() => {
           const schema = lessonPlanFirstRequestSchema(lessonInput);
           return { component_scope: { ...componentScope, ...schema ? { first_request_inlined_schema_bytes: inlinedSchemaBytes(schema) } : {} } };
-        })() : {}
+        })()
       });
       const generatedLessonPlan = await generateLessonPlanWithModel(
         (request) => modelRouter.call({

@@ -4,6 +4,9 @@ import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { refuseWithoutScores } from "./no-scores-guard.mjs";
+
+refuseWithoutScores(import.meta.url, "eval-visual-generation");
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const cases = JSON.parse(await readFile(join(root, "eval/visual-generation-cases.json"), "utf8"));

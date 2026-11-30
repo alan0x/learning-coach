@@ -19,7 +19,7 @@ const CASES = JSON.parse(readFileSync(new URL("../testsuite/place-value-times-te
 const short = (name) => name.replace(/^section_0\d_moment_0\d_item_0\d_/u, "");
 
 /** Runs a script in its own process with the trial on. */
-function withTrial(script, trial = "place_value_times_ten") {
+function withTrial(script, trial = "") {
   return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], {
     env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: trial },
     cwd: fileURLToPath(new URL("..", import.meta.url)),
@@ -201,10 +201,11 @@ test("a second card may show the next step on the same digits: a count, then its
 // ---------------------------------------------------------------------------------------------------------------------
 // 2. Trial-off identity, and what the trial adds.
 
-test("place_value_times_ten is a trial, off by default; with it on, the card takes no lesson numbers and its guidance says so", () => {
-  assert.ok(api.TRIAL_RECIPES.includes("place_value_times_ten"));
-  assert.equal(api.OFFERED_RECIPES.includes("place_value_times_ten"), false);
-  assert.equal(api.LESSON_PLAN_CAPABILITY_NAMES.includes("place_value_times_ten"), false);
+test("place_value_times_ten is offered by default since 2026-11-29 (owner); the card takes no lesson numbers and its guidance says so", () => {
+  assert.equal(api.TRIAL_RECIPES.includes("place_value_times_ten"), false);
+  assert.equal(api.RECIPE_CATALOG_ORDER.at(-2), "place_value_times_ten");
+  assert.ok(api.OFFERED_RECIPES.includes("place_value_times_ten"));
+  assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes("place_value_times_ten"));
   assert.equal(api.RECIPE_PLUGIN.place_value_times_ten, "math");
   const offered = withTrial(`
     const api = await import(${here("../lesson-plan.js")});
@@ -232,7 +233,7 @@ test("place_value_times_ten is a trial, off by default; with it on, the card tak
   assert.equal(Buffer.byteLength(guidance), 3251);
 });
 
-test("the schemas: with the trial off nothing of the card appears; with it on, the question, the card's moves and its practice", () => {
+test("the schemas: a request not offering the card has nothing of it; one offering it, the question, the card's moves and its practice", () => {
   const capture = `
     const api = await import(${here("../lesson-plan.js")});
     const outline = { version: "0.1", title: "t", goals: ["g"], numbers: [],
@@ -242,14 +243,16 @@ test("the schemas: with the trial off nothing of the card appears; with it on, t
       ],
       sections: [1, 2].map(() => ({ purpose: "p", allowed_capabilities: ["place_value_times_ten"], reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "place_value_times_ten" }] })),
       close: { summary: "s", focus: [{ source: "reusable", section: 1, item: 1 }] } };
-    const bootstrap = JSON.stringify(api.buildLessonPlanBootstrapJsonSchema(1));
+    const offered = OFFERED;
+    const bootstrap = JSON.stringify(offered ? api.buildLessonPlanBootstrapJsonSchema(1, offered) : api.buildLessonPlanBootstrapJsonSchema(1));
     let section2;
     try { section2 = api.buildLessonPlanSectionDraftJsonSchema(outline, 2, []); } catch (error) { section2 = { error: error.message }; }
     console.log(JSON.stringify({ bootstrap, section2 }));
   `;
-  const off = withTrial(capture.replace(/const outline[\s\S]*?close: \{[^}]*\} \};/u, "const outline = undefined;").replace(/let section2;[\s\S]*?\}\n/u, "const section2 = null;\n"), "");
+  const without = JSON.stringify(api.LESSON_PLAN_CAPABILITY_NAMES.filter((name) => name !== "place_value_times_ten"));
+  const off = withTrial(capture.replace("OFFERED", without).replace(/const outline[\s\S]*?close: \{[^}]*\} \};/u, "const outline = undefined;").replace(/let section2;[\s\S]*?\}\n/u, "const section2 = null;\n"));
   for (const name of ["times_ten", "card_practice", "counted_in"]) assert.equal(off.bootstrap.includes(name), false, name);
-  const on = withTrial(capture);
+  const on = withTrial(capture.replace("OFFERED", "undefined"));
   for (const name of ['"times_ten_question"', '"times_ten_moves"', '"times_ten_practice"', '"next_unit"', '"thousandths"']) assert.ok(on.bootstrap.includes(name), name);
   // A later section names only the cards of the kind planned up to it; the practice only the lesson's first card.
   const moment = on.section2.properties.moments.items.properties;
@@ -1015,7 +1018,7 @@ test("#205: the card's own practice takes a learner task's words (a goal); words
   assert.deepEqual([result.long_praise.tasks.length, result.long_praise.adjustments], [2, [["success_message_removed", 1, null, "words_malformed"]]]);
 });
 
-test("#205: with the card offered, the core rules send its practice to its own field, never card_activities or number_activities; with it off, they are unchanged", () => {
+test("#205: with the card offered, the core rules send its practice to its own field, never card_activities or number_activities; in a request not offering it, they are unchanged", () => {
   const script = `
     const api = await import(${here("../lesson-plan.js")});
     const sp = await import(${here("./sample-plans.mjs")});
@@ -1030,12 +1033,15 @@ test("#205: with the card offered, the core rules send its practice to its own f
       if (next.part === "practice") return JSON.stringify({ answer_activities: [] });
       if (next.label === "lesson-plan-bootstrap") return H.bootstrapModelResponse(next, outline, H.bootstrapSectionFromExact(outline, structuredClone(drafts[0])));
       return JSON.stringify(drafts[next.section - 1]);
-    }, { turn_id: "rules", learner_request: "steps", language: "en-US" }, { max_attempts_per_part: 1 });
+    }, { turn_id: "rules", learner_request: "steps", language: "en-US", offered_recipes: OFFERED }, { max_attempts_per_part: 1 });
     console.log(JSON.stringify(systems));
   `;
   const rule = "- 卡片说明写了自己的练习字段（times_ten_practice）的，那张卡片的练习只写在那里，不写在 card_activities 或 number_activities。";
-  const on = withTrial(script);
-  const off = withTrial(script, "");
+  // The times-ten card alone of the four place-value cards (each names its own practice field), then none of them.
+  const others = ["place_value_trade", "make_ten", "place_value_compare"];
+  const offered = (left) => JSON.stringify(api.LESSON_PLAN_CAPABILITY_NAMES.filter((name) => !left.includes(name)));
+  const on = withTrial(script.replace("OFFERED", offered(others)));
+  const off = withTrial(script.replace("OFFERED", offered([...others, "place_value_times_ten"])));
   assert.ok(Object.keys(on).length >= 2);
   for (const label of ["lesson-plan-bootstrap", "lesson-plan-section2"]) {
     assert.ok(on[label].includes(rule), `${label}: the rule with the card offered`);

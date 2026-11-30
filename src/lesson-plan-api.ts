@@ -4,7 +4,7 @@ export * from "./lesson-plan-schema.js";
 export { praiseArithmetic, type PraiseArithmeticResult } from "./praise-arithmetic.js";
 export * from "./lesson-plan-generation.js";
 export { INSTALLED_PLUGINS, RECIPE_CATALOG_ORDER, TRIAL_RECIPES, TRIAL_RETIRES, RETIRED_RECIPES, OFFERED_RECIPES, offeredRecipes, enabledTrialRecipes, RECIPE_PLUGIN, RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER, promptSlot } from "./plugins/index.js";
-export { COMPONENT_NONE_CERTAIN, COMPONENT_PICK_MAX, COMPONENT_SCORES_UNAVAILABLE_REASONS, NO_COMPONENT, ComponentScoresError, noComponents, parseComponentScores, parseComponentScoresUnavailable, pickComponents, type ComponentScope, type ComponentScores, type ComponentScoresUnavailable } from "./component-scope.js";
+export { COMPONENT_NONE_CERTAIN, COMPONENT_PICK_MAX, COMPONENT_SCORES_UNAVAILABLE_REASONS, NO_COMPONENT, NO_SCORES_SENT, ComponentScoresError, noComponents, parseComponentScores, parseComponentScoresUnavailable, pickComponents, type ComponentScope, type ComponentScores, type ComponentScoresUnavailable } from "./component-scope.js";
 export { RECIPE_HOOKS } from "./plugins/hooks.js";
 export { SECTION_FACTS } from "./plugins/section-facts.js";
 export { frameRawReply, modelTextFromRawReply, RAW_REPLY_PREFIX, type RawReplyRecord } from "./raw-reply.js";

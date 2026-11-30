@@ -2566,10 +2566,13 @@ test("a subject signal is logged in shadow mode and leaves every model request u
       project_id: "test-project", client_email: "lesson@test-project.iam.gserviceaccount.com",
       private_key: privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: `http://127.0.0.1:${port}/token`,
     };
+    // The same component scores in both runs, naming recipes of two plugins: since Coach 0.30.0 a lesson without scores
+    // offers no component, and a subject signal that narrowed the offered recipes must show here (review of #224).
+    const scores = { component_scores: { spring_and_mass: 0.6, number_line: 0.3, none: 0.1 } };
     for (const signal of [{}, { plugins: ["math"], plugin_confidence: 0.91, plugin_source: "jev" }]) {
       const workDirectory = await mkdtemp(join(tmpdir(), "learning-coach-plugin-signal-"));
       const before = bodies.length;
-      const result = await runTool({ baseUrl: `http://127.0.0.1:${port}`, serviceAccount, workDirectory, input: signal });
+      const result = await runTool({ baseUrl: `http://127.0.0.1:${port}`, serviceAccount, workDirectory, input: { ...scores, ...signal } });
       assert.equal(result.exitCode, 0, result.stderr);
       const trace = (await readFile(join(workDirectory, "study", "oll", "learn-e2e-001.generation-trace.jsonl"), "utf8"))
         .trim().split("\n").map((line) => JSON.parse(line));
@@ -2581,6 +2584,10 @@ test("a subject signal is logged in shadow mode and leaves every model request u
   }
   const [plain, signalled] = runs;
   assert.deepEqual(signalled.requests, plain.requests, "shadow mode sends the same broad requests");
+  const api = await import(new URL("../lesson-plan.js", import.meta.url));
+  const offered = JSON.parse(JSON.parse(plain.requests[0]).contents[0].parts.find((part) => part.text).text).visual_recipes.map(([features]) => features);
+  assert.deepEqual(offered, ["spring_and_mass", "number_line"].map((name) => api.LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features),
+    "both plugins' picked recipes are offered, physics beside math");
   const started = (run) => run.trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "started");
   const completed = (run) => run.trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "completed");
   assert.equal(started(plain).plugin_signal.plugin_source, "absent");
@@ -2594,7 +2601,7 @@ test("a subject signal is logged in shadow mode and leaves every model request u
 
 // The host selector's component scores (owner, 2026-11-28): every request offers only the picked components, and the
 // trace records the scores, the picked set, the IDs ignored and the first request's schema size, before any call.
-test("component scores scope the lesson's requests and are traced; without them nothing changes", async () => {
+test("component scores scope the lesson's requests and are traced; without them the lesson is board writing", async () => {
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const outline = {
     version: "0.1", title: "为什么负负得正", goals: ["解释符号规则"], teaching_strategies: [], numbers: [],
@@ -2636,7 +2643,7 @@ test("component scores scope the lesson's requests and are traced; without them 
     response.end(JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(content) }] } }] }));
   });
   // Jev's choice answer: a probability per component line and `none`.
-  const scores = { place_value_chart: 0.71, number_line: 0.12, history_timeline: 0.08, none: 0.05, make_ten: 0.04 };
+  const scores = { place_value_chart: 0.71, number_line: 0.12, history_timeline: 0.08, none: 0.05, fraction_model: 0.04 };
   const runs = [];
   try {
     await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -2659,37 +2666,42 @@ test("component scores scope the lesson's requests and are traced; without them 
     await new Promise((done) => server.close(done));
   }
   const [plain, scored, unavailable] = runs;
+  const api = await import(new URL("../lesson-plan.js", import.meta.url));
   const started = (run) => run.trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "started");
-  assert.equal(started(plain).component_scope, undefined);
-  // No Jev answer (owner, 2026-11-28): plain board writing, no component offered, the reason traced.
-  const none = started(unavailable).component_scope;
-  assert.deepEqual([none.unavailable, none.picked, none.scores], ["jev_timeout", [], undefined]);
-  const noneSchema = unavailable.requests[0].generationConfig.responseJsonSchema.properties.course.properties;
-  assert.equal(noneSchema.outline.properties.course_visuals, undefined);
-  assert.equal(noneSchema.first_section.properties.moments.items.properties.visual_creates, undefined);
-  assert.deepEqual(JSON.parse(unavailable.requests[0].contents[0].parts.find((part) => part.text).text).visual_recipes, []);
-  assert.equal(unavailable.trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "completed").sections, 1);
-  // The review's outline, which declares nothing to keep: built with no rejection, the note slot in section 1.
-  assert.deepEqual(unavailable.trace.filter((event) => event.stage === "lesson-plan-local-rejection"), []);
-  assert.deepEqual(unavailable.trace.filter((event) => event.stage === "lesson-plan-program-adjustment" && event.kind === "reusable_item_added")
-    .map((event) => [event.section, event.board_kind, event.reason]), [[1, "math", "first_section_had_no_item"]]);
+  // No Jev answer (owner, 2026-11-28): plain board writing, no component offered, the reason traced. A host that sends
+  // neither field gets the same, traced as not_sent: every recipe at once is past the provider's schema budget since the
+  // four place-value cards were adopted (2026-11-29).
+  for (const [run, reason] of [[unavailable, "jev_timeout"], [plain, api.NO_SCORES_SENT]]) {
+    const none = started(run).component_scope;
+    assert.deepEqual([none.unavailable, none.picked, none.scores], [reason, [], undefined]);
+    const noneSchema = run.requests[0].generationConfig.responseJsonSchema.properties.course.properties;
+    assert.equal(noneSchema.outline.properties.course_visuals, undefined);
+    assert.equal(noneSchema.first_section.properties.moments.items.properties.visual_creates, undefined);
+    assert.deepEqual(JSON.parse(run.requests[0].contents[0].parts.find((part) => part.text).text).visual_recipes, []);
+    assert.equal(run.trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "completed").sections, 1);
+    // The review's outline, which declares nothing to keep: built with no rejection, the note slot in section 1.
+    assert.deepEqual(run.trace.filter((event) => event.stage === "lesson-plan-local-rejection"), []);
+    assert.deepEqual(run.trace.filter((event) => event.stage === "lesson-plan-program-adjustment" && event.kind === "reusable_item_added")
+      .map((event) => [event.section, event.board_kind, event.reason]), [[1, "math", "first_section_had_no_item"]]);
+  }
+  assert.equal(api.NO_SCORES_SENT, "not_sent");
+  assert.equal(api.COMPONENT_SCORES_UNAVAILABLE_REASONS.includes(api.NO_SCORES_SENT), false, "not a reason a host may send");
   const scope = started(scored).component_scope;
   assert.deepEqual(scope.scores, scores);
   assert.deepEqual(scope.picked, [{ component: "place_value_chart", score: 0.71 }, { component: "number_line", score: 0.12 }]);
-  assert.deepEqual(scope.ignored_not_offered, ["history_timeline", "make_ten"]);
+  assert.deepEqual(scope.ignored_not_offered, ["history_timeline", "fraction_model"]);
   assert.equal(scope.none_first, false);
   assert.equal(scope.none_certain, false);
-  const api = await import(new URL("../lesson-plan.js", import.meta.url));
-  const firstSchema = (run) => run.requests[0].generationConfig.responseJsonSchema;
   assert.equal(scope.first_request_inlined_schema_bytes, api.inlinedSchemaBytes(api.lessonPlanFirstRequestSchema({
     learner_request: "请解释为什么负负得正", input_modality: "text", offered_recipes: ["number_line", "place_value_chart"] })));
-  assert.ok(scope.first_request_inlined_schema_bytes < api.inlinedSchemaBytes(firstSchema(plain)) - 4000);
+  assert.ok(scope.first_request_inlined_schema_bytes < api.inlinedSchemaBytes(api.lessonPlanFirstRequestSchema({
+    learner_request: "请解释为什么负负得正", input_modality: "text" })) - 4000);
   // The first request offers the two picked recipes, in catalog order.
   const prompt = (run) => JSON.parse(run.requests[0].contents[0].parts.find((part) => part.text).text);
   assert.equal(prompt(scored).visual_recipes.length, 2);
   assert.deepEqual(prompt(scored).visual_recipes.map(([features]) => features),
     ["number_line", "place_value_chart"].map((name) => api.LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features));
-  assert.equal(scored.requests.length, plain.requests.length);
+  assert.equal(scored.requests.length, unavailable.requests.length);
 });
 
 test("malformed component scores are rejected before any model request", async () => {

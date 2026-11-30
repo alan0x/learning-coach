@@ -20,7 +20,7 @@ const short = (name) => name.replace(/^section_0\d_moment_0\d_item_0\d_/u, "");
 const CARD_VARIABLES = ["a", "b", "a_decimals", "b_decimals", "compared", "marked", "signed"];
 
 /** Runs a script in its own process with the trial on. */
-function withTrial(script, trial = "place_value_compare") {
+function withTrial(script, trial = "") {
   return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], {
     env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: trial },
     cwd: fileURLToPath(new URL("..", import.meta.url)),
@@ -101,11 +101,11 @@ const PRACTICE = {
   "PC-11": ["4.07", "4.7"], "PC-12": ["10.5", "8.96"], "PC-13": ["7.08", "7.8"], "PC-14": ["0.40", "0.4"], "PC-15": ["2.50", "2.5"],
 };
 
-test("place_value_compare is a trial, off by default; with it on, the card takes no lesson numbers and its guidance says so", () => {
-  assert.ok(api.TRIAL_RECIPES.includes("place_value_compare"));
-  assert.equal(api.RECIPE_CATALOG_ORDER.includes("place_value_compare"), false);
-  assert.equal(api.OFFERED_RECIPES.includes("place_value_compare"), false);
-  assert.equal(api.LESSON_PLAN_CAPABILITY_NAMES.includes("place_value_compare"), false);
+test("place_value_compare is offered by default since 2026-11-29 (owner); the card takes no lesson numbers and its guidance says so", () => {
+  assert.equal(api.TRIAL_RECIPES.includes("place_value_compare"), false);
+  assert.equal(api.RECIPE_CATALOG_ORDER.at(-1), "place_value_compare");
+  assert.ok(api.OFFERED_RECIPES.includes("place_value_compare"));
+  assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes("place_value_compare"));
   assert.equal(api.RECIPE_PLUGIN.place_value_compare, "math");
   const offered = withTrial(`
     const api = await import(${here("../lesson-plan.js")});
@@ -136,15 +136,16 @@ test("place_value_compare is a trial, off by default; with it on, the card takes
   assert.ok(!/滑块|slider|拖|按钮|一样」|不一样」|Same|Different/u.test(guidance), "the guidance names no control");
   // Tracked, not capped (owner, 2026-11-24).
   console.log(`compare guidance: ${Buffer.byteLength(guidance)} B`);
-  // Beside the card the number line does not take comparing by place; alone its text is unchanged.
+  // Beside the card the number line does not take comparing by place; in a request not offering the card its text is unchanged.
   assert.ok(offered.line.includes("按数位比大小") && offered.line.includes("不用数轴"));
-  assert.equal(api.recipeGuidance("number_line_compare", api.LESSON_PLAN_CAPABILITY_NAMES), "数轴比较两个数：两个数值各画一点（2/3 和 3/5 也能画）");
+  assert.equal(api.recipeGuidance("number_line_compare", api.LESSON_PLAN_CAPABILITY_NAMES.filter((name) => name !== "place_value_compare")), "数轴比较两个数：两个数值各画一点（2/3 和 3/5 也能画）");
 });
 
-test("the schemas: with the trial off nothing of the card appears; with it on, the question, the card's moves and its practice", () => {
+test("the schemas: a request not offering the card has nothing of it; one offering it, the question, the card's moves and its practice", () => {
   const capture = `
     const api = await import(${here("../lesson-plan.js")});
-    const bootstrap = api.buildLessonPlanBootstrapJsonSchema(1);
+    const offered = OFFERED;
+    const bootstrap = offered ? api.buildLessonPlanBootstrapJsonSchema(1, offered) : api.buildLessonPlanBootstrapJsonSchema(1);
     // The fragments as the first request carries them: each key with its value (the provider's budget counts these).
     const found = {};
     const walk = (value) => { if (Array.isArray(value)) return value.forEach(walk); if (!value || typeof value !== "object") return;
@@ -152,9 +153,10 @@ test("the schemas: with the trial off nothing of the card appears; with it on, t
     walk(bootstrap);
     console.log(JSON.stringify({ text: JSON.stringify(bootstrap), found }));
   `;
-  const off = withTrial(capture, "");
+  const without = JSON.stringify(api.LESSON_PLAN_CAPABILITY_NAMES.filter((name) => name !== "place_value_compare"));
+  const off = withTrial(capture.replace("OFFERED", without));
   for (const name of ["place_value_compare", "next_place", "to_sign"]) assert.equal(off.text.includes(name), false, name);
-  const on = withTrial(capture);
+  const on = withTrial(capture.replace("OFFERED", "undefined"));
   for (const name of ['"place_value_compare_question"', '"place_value_compare_moves"', '"place_value_compare_practice"', '"next_place"', '"start_over"']) assert.ok(on.text.includes(name), name);
   // Measured as inlinedSchemaBytes counts (minified, in place: key and value): the question 177, the moves 346, the practice
   // 415 (one object since the paid run on d1e16fd; 440 as a list).
@@ -540,19 +542,20 @@ test("the fixed sample (used for request hashes with the trial on) compiles thro
   assert.deepEqual(result, { kinds: ["card_fact"], adjustments: [] });
 });
 
-test("with the trial on, the model's first request describes the card; without it, nothing changes", () => {
+test("a request offering the card describes it; one not offering it has nothing of it", () => {
   const capture = `
     const api = await import(${here("../lesson-plan.js")});
     let request;
     await api.generateLessonPlanWithModel(async (next) => { request = next; throw new Error("capture"); },
-      { turn_id: "compare", learner_request: "Which is bigger, 0.625 or 0.7?", language: "en-US" }, { max_attempts_per_part: 1 }).catch(() => {});
+      { turn_id: "compare", learner_request: "Which is bigger, 0.625 or 0.7?", language: "en-US", ...(OFFERED ? { offered_recipes: OFFERED } : {}) }, { max_attempts_per_part: 1 }).catch(() => {});
     console.log(JSON.stringify({ text: JSON.stringify(request), bytes: Buffer.byteLength(request.prompt) }));
   `;
-  const on = withTrial(capture), off = withTrial(capture, "");
+  const without = JSON.stringify(api.LESSON_PLAN_CAPABILITY_NAMES.filter((name) => name !== "place_value_compare"));
+  const on = withTrial(capture.replaceAll("OFFERED", "undefined")), off = withTrial(capture.replaceAll("OFFERED", without));
   assert.ok(on.text.includes("compare_by_place"));
   assert.ok(on.text.includes("按数位比大小"));
   assert.equal(off.text.includes("place_value_compare"), false);
-  console.log(`compare trial: first request prompt (UTF-8 bytes) +${on.bytes - off.bytes} B (${off.bytes} -> ${on.bytes})`);
+  console.log(`compare card: first request prompt (UTF-8 bytes) +${on.bytes - off.bytes} B (${off.bytes} -> ${on.bytes})`);
 });
 
 test("pilot 2: no card's guidance gives the model a target value or a number to repeat; the practice is a plain invitation", () => {

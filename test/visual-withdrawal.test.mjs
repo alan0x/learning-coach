@@ -9,6 +9,9 @@ import test from "node:test";
 const api = await import(new URL("../lesson-plan.js", import.meta.url));
 const recorded = JSON.parse(readFileSync(new URL("./fixtures/base-ten-lost-lessons-replies.json", import.meta.url), "utf8")).turns;
 const CASES = JSON.parse(readFileSync(new URL("../testsuite/base-ten-dev-cases.json", import.meta.url), "utf8")).cases;
+// The recipes these lessons were offered when recorded: every default recipe before the four place-value cards were
+// adopted (2026-11-29), so a replay sends the requests the live lessons sent.
+const RECORDED_OFFER = api.LESSON_PLAN_CAPABILITY_NAMES.filter((name) => !["place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"].includes(name));
 
 async function replay(id, extra = []) {
   const replies = [...recorded[id], ...extra].map((reply) => JSON.stringify(reply));
@@ -19,7 +22,7 @@ async function replay(id, extra = []) {
       requests.push(request);
       if (requests.length > replies.length) throw new Error("recorded replies exhausted");
       return replies[requests.length - 1];
-    }, { turn_id: "replay", learner_request: CASES.find((item) => item.id === id.replace(/-c4$/u, "")).prompt, language: "zh-CN", input_modality: "text", request_source: "self_contained" }, {
+    }, { turn_id: "replay", learner_request: CASES.find((item) => item.id === id.replace(/-c4$/u, "")).prompt, language: "zh-CN", input_modality: "text", request_source: "self_contained", offered_recipes: RECORDED_OFFER }, {
       on_program_adjustment: (adjustment) => adjustments.push(adjustment),
       on_playable_prefix: ({ completed_sections, compiled }) => prefixes.push({ completed_sections, lesson: structuredClone(compiled.lesson) }),
     });

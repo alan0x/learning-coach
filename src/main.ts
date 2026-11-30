@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { frameRawReply } from "./raw-reply.js";
 import { checkPluginIds, parsePluginSignal, PluginSignalError, pluginsOutsideScope, shadowScope, type PluginSignal } from "./plugin-signal.js";
-import { ComponentScoresError, noComponents, parseComponentScores, parseComponentScoresUnavailable, pickComponents, type ComponentScores, type ComponentScoresUnavailable } from "./component-scope.js";
+import { ComponentScoresError, NO_SCORES_SENT, noComponents, parseComponentScores, parseComponentScoresUnavailable, pickComponents, type ComponentScores, type ComponentScoresUnavailable } from "./component-scope.js";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -3029,9 +3029,10 @@ async function main(): Promise<void> {
       const subjectScope = shadowScope(pluginSignal, INSTALLED_PLUGINS);
       // The components the host's selector scored (owner, 2026-11-28): every request of the lesson offers only the
       // picked ones; a host with no scores says why, and the lesson is offered none (owner, 2026-11-28: plain board
-      // writing). With neither field the lesson is offered every recipe, as before.
+      // writing). With neither field the lesson is offered none too (NO_SCORES_SENT): every recipe at once is past the
+      // provider's schema budget since the four place-value cards were adopted (2026-11-29).
       const componentScope = input.component_scores ? pickComponents(input.component_scores, OFFERED_RECIPES)
-        : input.component_scores_unavailable ? noComponents(input.component_scores_unavailable) : undefined;
+        : noComponents(input.component_scores_unavailable ?? NO_SCORES_SENT);
       const lessonInput = {
         turn_id: input.turn_id,
         learner_request: input.learner_request,
@@ -3045,7 +3046,7 @@ async function main(): Promise<void> {
         input_modality: input.input_modality,
         camera_input: input.request_source === "current_image",
         selection_input: input.request_source === "ink_selection",
-        ...(componentScope ? { offered_recipes: componentScope.picked.map(({ component }) => component) } : {}),
+        offered_recipes: componentScope.picked.map(({ component }) => component),
       };
       stageLog({
         stage: "lesson-plan-generation",
@@ -3055,10 +3056,10 @@ async function main(): Promise<void> {
         plugin_signal: subjectScope,
         // Logged before any call, so a schema the provider refuses still leaves its size (none when the request is
         // answered without a call).
-        ...(componentScope ? (() => {
+        ...(() => {
           const schema = lessonPlanFirstRequestSchema(lessonInput);
           return { component_scope: { ...componentScope, ...(schema ? { first_request_inlined_schema_bytes: inlinedSchemaBytes(schema) } : {}) } };
-        })() : {}),
+        })(),
       });
       const generatedLessonPlan = await generateLessonPlanWithModel(
         (request) => modelRouter.call({
