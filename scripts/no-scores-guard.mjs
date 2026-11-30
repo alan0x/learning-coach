@@ -9,6 +9,8 @@ import { pathToFileURL } from "node:url";
 /** Stops when `moduleUrl` is the script being run (a module that only imports it is not stopped). */
 export function refuseWithoutScores(moduleUrl, script) {
   if (!process.argv[1] || moduleUrl !== pathToFileURL(process.argv[1]).href) return;
+  // A run against a stub build (the harness's own tests) calls no model: it says so explicitly.
+  if (process.argv.includes("--stub-build-no-scores")) return;
   console.error(`${script}: not run. It sends no component scores, so since Coach 0.30.0 (2026-11-29) its lessons would be `
     + "board writing (tool runs) or past the provider's schema budget (library runs). See scripts/no-scores-guard.mjs.");
   process.exit(2);
