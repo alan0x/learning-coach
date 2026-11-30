@@ -2566,10 +2566,13 @@ test("a subject signal is logged in shadow mode and leaves every model request u
       project_id: "test-project", client_email: "lesson@test-project.iam.gserviceaccount.com",
       private_key: privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: `http://127.0.0.1:${port}/token`,
     };
+    // The same component scores in both runs, naming recipes of two plugins: since Coach 0.30.0 a lesson without scores
+    // offers no component, and a subject signal that narrowed the offered recipes must show here (review of #224).
+    const scores = { component_scores: { spring_and_mass: 0.6, number_line: 0.3, none: 0.1 } };
     for (const signal of [{}, { plugins: ["math"], plugin_confidence: 0.91, plugin_source: "jev" }]) {
       const workDirectory = await mkdtemp(join(tmpdir(), "learning-coach-plugin-signal-"));
       const before = bodies.length;
-      const result = await runTool({ baseUrl: `http://127.0.0.1:${port}`, serviceAccount, workDirectory, input: signal });
+      const result = await runTool({ baseUrl: `http://127.0.0.1:${port}`, serviceAccount, workDirectory, input: { ...scores, ...signal } });
       assert.equal(result.exitCode, 0, result.stderr);
       const trace = (await readFile(join(workDirectory, "study", "oll", "learn-e2e-001.generation-trace.jsonl"), "utf8"))
         .trim().split("\n").map((line) => JSON.parse(line));
@@ -2581,6 +2584,10 @@ test("a subject signal is logged in shadow mode and leaves every model request u
   }
   const [plain, signalled] = runs;
   assert.deepEqual(signalled.requests, plain.requests, "shadow mode sends the same broad requests");
+  const api = await import(new URL("../lesson-plan.js", import.meta.url));
+  const offered = JSON.parse(JSON.parse(plain.requests[0]).contents[0].parts.find((part) => part.text).text).visual_recipes.map(([features]) => features);
+  assert.deepEqual(offered, ["spring_and_mass", "number_line"].map((name) => api.LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features),
+    "both plugins' picked recipes are offered, physics beside math");
   const started = (run) => run.trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "started");
   const completed = (run) => run.trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "completed");
   assert.equal(started(plain).plugin_signal.plugin_source, "absent");

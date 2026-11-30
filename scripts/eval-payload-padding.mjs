@@ -24,6 +24,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { refuseWithoutScores } from "./no-scores-guard.mjs";
+
+refuseWithoutScores(import.meta.url, "eval-payload-padding");
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 

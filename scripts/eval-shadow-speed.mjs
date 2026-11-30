@@ -31,6 +31,9 @@ import { fileURLToPath } from "node:url";
 import { SUBJECT_PLUGINS, selectSubjectPlugins, subjectQuestion } from "octos-lesson-language/plugin-subjects";
 import { profileRouteEnvironment } from "./eval-payload-padding.mjs";
 import { profileJev } from "./eval-subject-routing.mjs";
+import { refuseWithoutScores } from "./no-scores-guard.mjs";
+
+refuseWithoutScores(import.meta.url, "eval-shadow-speed");
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const JEV_URL = "https://api.typesafe.ai/v1/systemone";

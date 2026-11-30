@@ -7,6 +7,9 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createStructuredModelRouter, resolveLessonModelRoute } from "../main";
+import { refuseWithoutScores } from "./no-scores-guard.mjs";
+
+refuseWithoutScores(import.meta.url, "eval-rearrangement-latency");
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const option = (name, fallback) => {
