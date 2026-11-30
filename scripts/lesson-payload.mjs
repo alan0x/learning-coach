@@ -190,7 +190,22 @@ export function checkPayloadCeilings(report, ceilings) {
  * digest of the lesson each run produced. Moving recipes into plugins must
  * leave every digest unchanged (plan P1 exit).
  */
+/**
+ * The recipes the recorded digests offer: every default recipe but the four place-value cards adopted on 2026-11-29.
+ * Since then every request offers the components Jev picked (none without scores), and a request offering every
+ * recipe is past the provider's schema budget, so the digests hold the requests as they were before the adoption,
+ * byte for byte; the four cards' own tests and the schema budget guard hold theirs.
+ */
+export const ADOPTED_2026_11_29 = ["place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"];
+export const hashedOffer = (api) => api.LESSON_PLAN_CAPABILITY_NAMES.filter((name) => !ADOPTED_2026_11_29.includes(name));
+
+/** Hash fixtures for the recipes the digests offer (hashedOffer). */
+export function hashedFixtures(api, fixtures) {
+  return Object.fromEntries(Object.entries(fixtures).filter(([name]) => !ADOPTED_2026_11_29.some((card) => name === `sample_${card}`)));
+}
+
 export async function measureRequestHashes(api, fixtures, helpers) {
+  const offered = { offered_recipes: hashedOffer(api) };
   const hashes = {};
   const lessons = {};
   for (const language of ["zh-CN", "en-US"]) {
@@ -198,7 +213,7 @@ export async function measureRequestHashes(api, fixtures, helpers) {
       for (const [name, plan] of Object.entries(fixtures)) {
         for (const route of Object.keys(ROUTES)) {
           for (const mode of MODES) {
-            const run = await runOnce(api, helpers, name, plan, route, mode, { language, ...fields });
+            const run = await runOnce(api, helpers, name, plan, route, mode, { language, ...fields, ...offered });
             if (run.error) throw new Error(`${name} ${route} ${mode} ${language} ${context}: generation failed: ${run.error}`);
             const key = `${route}/${mode}/${language}/${context}`;
             hashes[name] ??= {};

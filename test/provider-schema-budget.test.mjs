@@ -7,14 +7,14 @@
 // The first request is the schema the trial recipes grow (it offers every recipe); within the budget it is sent byte for
 // byte as before, and every first request with the trial recipes off is. Later sections' schemas are built as before.
 //
-// The guard's contract (2026-11-28, with component scores):
-// - trials off, no `component_scores`: every request is within the budget (production today);
-// - every trial on, with scores: any COMPONENT_PICK_MAX components are (the k largest, each measured alone), and a later
-//   section drawing one picture of any recipe is.
-// Trials on with no scores are no longer guarded: evaluation sends Jev's scores (eval-math-expressiveness --jev-profile);
-// trials stay off by default until Learn sends scores; and the owner's fallback when there is no Jev answer is board
-// writing with no components (owner, 2026-11-28; to be built). The trade, make-ten and compare cards' explicit
-// question, moves and practice fields will take a first request offering every recipe with every trial on past it.
+// The guard's contract (2026-11-29, the four place-value cards adopted): every request Coach can send is within it.
+// Coach sends a lesson's requests offering only the components Jev's scores picked, or none: a host with no scores
+// (component_scores_unavailable, or neither field) gets plain board writing (owner, 2026-11-28). So:
+// - no component offered (no scores, or `none` certain), trials off and on: every first request is within the budget;
+// - with every trial on, any COMPONENT_PICK_MAX components are (the k largest, each measured alone);
+// - a later section drawing one picture of any recipe is, trials off and on.
+// A request offering every recipe at once (about 16 KB) is never sent: a library caller that leaves offered_recipes out
+// gets it, and the decimals open as below, but no Coach entry point does.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -46,15 +46,16 @@ const BUILDERS = [
 ];
 const PART_COUNTS = [0, 1, 2, 3, 8, 64];
 
-test("the guard: trials off and no scores, every request schema is within the provider's budget; every trial on, a later section drawing any one recipe is", () => {
+test("the guard: with no component offered every first request is within the provider's budget, and a later section drawing any one recipe is, trials off and on", () => {
   const over = [];
   for (const offered of [[], api.TRIAL_RECIPES]) {
     const sizes = withTrials(`
       const api = await import(${here("../lesson-plan.js")});
       const out = {};
-      // Every recipe offered at once (no scores): guarded with the trials off only.
-      if (${JSON.stringify(offered.length === 0)}) for (const builder of ${JSON.stringify(BUILDERS)}) for (const parts of ${JSON.stringify(PART_COUNTS)}) {
-        out[builder + "(" + parts + ")"] = api.inlinedSchemaBytes(api[builder](parts));
+      // No component offered (no scores, or \`none\` certain): plain board writing.
+      for (const builder of ${JSON.stringify(BUILDERS)}) for (const parts of ${JSON.stringify(PART_COUNTS)}) {
+        const schema = builder.includes("Bootstrap") ? api[builder](parts, []) : api[builder](parts, [], []);
+        out[builder + "(" + parts + ", none offered)"] = api.inlinedSchemaBytes(schema);
       }
       // A later section that draws one picture of each offered recipe in turn (16 numbers, the card's own collections).
       for (const capability of api.LESSON_PLAN_CAPABILITY_NAMES) {
@@ -79,8 +80,8 @@ test("the guard: trials off and no scores, every request schema is within the pr
   assert.deepEqual(over, [], [
     `A request schema is past the provider's budget (PROVIDER_SCHEMA_BUDGET_BYTES, ${api.PROVIDER_SCHEMA_BUDGET_BYTES} B of text with every $ref written out;`,
     "Gemini refused 14,333 B on 2026-11-28 with \"too many states for serving\" and the lesson was lost).",
-    "A recipe or schema change has crossed it. Do not raise the budget. With the trials off this is production's request:",
-    "make the schema smaller; a later section drawing one picture is past it on its own.",
+    "A recipe or schema change has crossed it. Do not raise the budget: make the schema smaller (a board-only first request",
+    "is every lesson without scores; a later section drawing one picture is past it on its own).",
     ...over,
   ].join("\n"));
 });
@@ -118,9 +119,14 @@ test("the guard: with every trial on, any COMPONENT_PICK_MAX of the offered reci
 });
 
 test("within the budget nothing changes; past it, the first section's decimals open a step at a time, the outline's keep their range", () => {
-  const shape = (trials, builder) => withTrials(`
+  // \`offered\`: the recipes the request offers (absent: every offered recipe, which no Coach entry point sends since
+  // 2026-11-29, but a library caller may). "before" is the catalog before the four place-value cards were adopted.
+  const shape = (trials, builder, offered) => withTrials(`
     const api = await import(${here("../lesson-plan.js")});
-    const schema = api[${JSON.stringify(builder)}](2);
+    const cards = ["place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"];
+    const before = api.RECIPE_CATALOG_ORDER.filter((name) => !cards.includes(name));
+    const offered = ${offered ?? "undefined"};
+    const schema = api[${JSON.stringify(builder)}](2, offered);
     const course = schema.properties.course.properties;
     const refs = (value) => JSON.stringify(value).match(/#\\/\\$defs\\/modelDecimal\\w*/gu) ?? [];
     const task = course.first_section.properties.number_activities.items.properties;
@@ -135,17 +141,16 @@ test("within the budget nothing changes; past it, the first section's decimals o
   `, trials);
   const bounded = { type: "integer", minimum: -1_000_000_000_000, maximum: 1_000_000_000_000 };
   const scales = { enum: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] };
-  // Trial off: as built, byte for byte (the request hashes hold it too).
-  const off = shape([], "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
+  // Within the budget: as built, byte for byte (the request hashes hold it too). The catalog before the adoption, every
+  // recipe at once, is the largest request that still fits.
+  const off = shape([], "buildCameraLessonPlanAdmissionBootstrapJsonSchema", "before");
   assert.deepEqual([off.defs, off.outline, off.section, off.task], [["modelDecimal"], ["#/$defs/modelDecimal"], ["#/$defs/modelDecimal"], [bounded, scales]]);
-  // The times-ten trial alone: the mantissa's range goes, the scale keeps 0 to 12. (How the decimals open, not a guard:
-  // trials on with no scores are no longer guarded, see the top of this file. Since the trade, make-ten and compare cards
-  // state their questions, 2026-11-28, two or more place-value trials together open the scale too, or are past the
-  // budget with both opened, as expected there.)
-  const one = shape(["place_value_times_ten"], "buildLessonPlanAdmissionBootstrapJsonSchema");
+  // That catalog and the times-ten card: the mantissa's range goes, the scale keeps 0 to 12. (How the decimals open, not
+  // a guard: no Coach entry point sends a request this large, see the top of this file.)
+  const one = shape([], "buildLessonPlanAdmissionBootstrapJsonSchema", `[...before, "place_value_times_ten"]`);
   assert.deepEqual([one.outline, one.section, one.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpenRange"], [{ type: "integer" }, scales]]);
   assert.deepEqual(one.open, { modelDecimalOpenRange: { mantissa: { type: "integer" }, scale: scales } });
-  // Every trial on the camera request: the scale opens too.
+  // Every recipe and every trial on the camera request: the scale opens too.
   const all = shape(api.TRIAL_RECIPES, "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
   assert.deepEqual([all.outline, all.section, all.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpen"], [{ type: "integer" }, { type: "integer" }]]);
   assert.deepEqual(all.open, { modelDecimalOpen: { mantissa: { type: "integer" }, scale: { type: "integer" } } });

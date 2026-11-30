@@ -9,7 +9,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { completeLessonPlanFixtures } from "../test/lesson-plan-course-fixtures.mjs";
 import { modelResponseHelpers } from "../test/model-responses.mjs";
 import { requestHashFixtures } from "../test/sample-plans.mjs";
-import { checkPayloadCeilings, measureLessonPayload, measureRequestHashes } from "./lesson-payload.mjs";
+import { checkPayloadCeilings, hashedFixtures, measureLessonPayload, measureRequestHashes } from "./lesson-payload.mjs";
 
 const api = await import(new URL("../lesson-plan.js", import.meta.url));
 const helpers = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
@@ -38,7 +38,7 @@ if (args.includes("--record-ceilings")) {
 }
 
 if (args.includes("--record-hashes")) {
-  const { hashes, lessons } = await measureRequestHashes(api, requestHashFixtures(api.LESSON_PLAN_CAPABILITY_REGISTRY, completeLessonPlanFixtures), helpers);
+  const { hashes, lessons } = await measureRequestHashes(api, hashedFixtures(api, requestHashFixtures(api.LESSON_PLAN_CAPABILITY_REGISTRY, completeLessonPlanFixtures)), helpers);
   await writeFile(new URL("../eval/request-hashes.json", import.meta.url), `${JSON.stringify({
     note: "Digest of every model request (hashes) and of the lesson produced (lessons) per fixture, route/path/language/context (subject plugin plan, P1 exit). Moving code into plugins must not change any digest. Re-record only for an intended prompt, schema or compiler change.",
     hashes,

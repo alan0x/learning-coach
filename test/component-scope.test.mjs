@@ -70,11 +70,11 @@ test("selection (the Jev probe's rule): none first offers none; else the top COM
   const elsewhere = pick({ history_timeline: 0.7, none: 0.2, number_line: 0.1 });
   assert.deepEqual([elsewhere.none_first, elsewhere.picked.map((each) => each.component), elsewhere.ignored_not_offered], [false, ["number_line"], ["history_timeline"]]);
   // IDs Coach does not offer: an unknown component, a trial that is off, a retired recipe. Ignored and listed, not an error.
-  const scope = pick({ history_timeline: 0.5, make_ten: 0.3, cube_with_section: 0.1, base_ten_trade: 0.1 });
-  assert.equal(offered.includes("make_ten"), false);
+  const scope = pick({ history_timeline: 0.5, fraction_model: 0.3, cube_with_section: 0.1, base_ten_trade: 0.1 });
+  assert.equal(offered.includes("fraction_model"), false);
   assert.deepEqual(scope.picked, [{ component: "base_ten_trade", score: 0.1 }]);
-  assert.deepEqual(scope.ignored_not_offered, ["history_timeline", "make_ten", "cube_with_section"]);
-  assert.deepEqual(scope.scores, { history_timeline: 0.5, make_ten: 0.3, cube_with_section: 0.1, base_ten_trade: 0.1 });
+  assert.deepEqual(scope.ignored_not_offered, ["history_timeline", "fraction_model", "cube_with_section"]);
+  assert.deepEqual(scope.scores, { history_timeline: 0.5, fraction_model: 0.3, cube_with_section: 0.1, base_ten_trade: 0.1 });
   assert.deepEqual(pick({}), { scores: {}, picked: [], ignored_not_offered: [], none_first: false, none_certain: false });
 });
 
@@ -370,5 +370,5 @@ test("the only picked recipe taken out: the outline is asked again with no visua
 });
 
 test("a picked recipe that is not offered is a programming error, never a silent change", () => {
-  assert.throws(() => api.lessonPlanFirstRequestSchema({ learner_request: "x", offered_recipes: ["make_ten"] }), { code: "LESSON_PLAN_CAPABILITY" });
+  assert.throws(() => api.lessonPlanFirstRequestSchema({ learner_request: "x", offered_recipes: ["fraction_model"] }), { code: "LESSON_PLAN_CAPABILITY" });
 });

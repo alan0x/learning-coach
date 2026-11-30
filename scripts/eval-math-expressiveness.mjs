@@ -20,7 +20,8 @@
  *   2026-11-28: one choice over eval/jev-component-lines.json and `none`), and passes the answer's probabilities to
  *   Coach as `component_scores`, so the lesson is offered only the components Coach picks from them. The Jev key is
  *   read from the profile's OCTOS_LEARN_JEV_API_KEY inside this process and never printed or written; the model is
- *   OCTOS_LEARN_JEV_PARAMS's, else jev-latest. A case Jev fails for is run without scores, and the row says so.
+ *   OCTOS_LEARN_JEV_PARAMS's, else jev-latest. A case Jev fails for is sent `jev_failed` (board writing), and the row
+ *   says so. Without --jev-profile every lesson is board writing: Coach offers no component without scores (2026-11-29).
  *   The run stops before a Jev call past --max-jev-calls. Uses the owner's Jev key: run only with approval.
  *   Re-running with the same --out skips questions that already have a row.
  */
@@ -268,12 +269,14 @@ async function main() {
     if (trial) env.LEARNING_COACH_TRIAL_RECIPES = trial;
     const input = { turn_id: turn, learner_request: q.prompt, request_source: "self_contained", language: q.language === "zh-CN" ? "zh-CN" : "en", input_modality: "text" };
     // Jev's answer before generation, as Learn's gate gives it: its probabilities are the case's component_scores.
-    // A failed call leaves the case without scores (every component offered), recorded in the row.
+    // A failed call sends `jev_failed`, as Learn's gate does: the lesson is board writing, recorded in the row. Without
+    // --jev-profile no field is sent, and Coach offers no component either (since 2026-11-29).
     let jevRow;
     if (jev) {
       const answer = await jev.ask(q.prompt);
       jevSpent += 1;
       if (answer.scores) input.component_scores = answer.scores;
+      else input.component_scores_unavailable = "jev_failed";
       // `jev_calls`: the run's Jev calls up to and including this case's.
       jevRow = { ...answer, sent_scores: answer.scores !== undefined, jev_calls: jevSpent };
     }

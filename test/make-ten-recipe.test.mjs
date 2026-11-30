@@ -20,7 +20,7 @@ const CASES = JSON.parse(readFileSync(new URL("../testsuite/make-ten-dev-cases.j
 const short = (name) => name.replace(/^section_0\d_moment_0\d_item_0\d_/u, "");
 
 /** Runs a script in its own process with the trial on. */
-function withTrial(script, trial = "make_ten") {
+function withTrial(script, trial = "") {
   return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], {
     env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: trial },
     cwd: fileURLToPath(new URL("..", import.meta.url)),
@@ -115,11 +115,11 @@ const secondCardSection = (pair, moves = ["ten_made"]) => `{ purpose: "Another e
 // ---------------------------------------------------------------------------------------------------------------------
 // 1. Trial-off identity, and what the trial adds.
 
-test("make_ten is a trial, off by default; with it on, the card takes no lesson numbers and its guidance says so", () => {
-  assert.ok(api.TRIAL_RECIPES.includes("make_ten"));
-  assert.equal(api.RECIPE_CATALOG_ORDER.includes("make_ten"), false);
-  assert.equal(api.OFFERED_RECIPES.includes("make_ten"), false);
-  assert.equal(api.LESSON_PLAN_CAPABILITY_NAMES.includes("make_ten"), false);
+test("make_ten is offered by default since 2026-11-29 (owner); the card takes no lesson numbers and its guidance says so", () => {
+  assert.equal(api.TRIAL_RECIPES.includes("make_ten"), false);
+  assert.equal(api.RECIPE_CATALOG_ORDER.at(-3), "make_ten");
+  assert.ok(api.OFFERED_RECIPES.includes("make_ten"));
+  assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes("make_ten"));
   assert.equal(api.RECIPE_PLUGIN.make_ten, "math");
   const offered = withTrial(`
     const api = await import(${here("../lesson-plan.js")});
@@ -127,7 +127,7 @@ test("make_ten is a trial, off by default; with it on, the card takes no lesson 
     console.log(JSON.stringify({ offered: api.OFFERED_RECIPES, names: api.LESSON_PLAN_CAPABILITY_NAMES, entry, hooks: Object.keys(api.RECIPE_HOOKS.make_ten), schema: api.RECIPE_SCHEMA_PROPERTIES.make_ten, order: api.SCHEMA_PROPERTY_ORDER.filter((name) => name === "make_ten_question") }));
   `);
   const { entry } = offered;
-  assert.equal(offered.offered.at(-1), "make_ten");
+  assert.equal(offered.offered.at(-3), "make_ten");
   assert.ok(offered.names.includes("make_ten"));
   // No lesson numbers, no program number, no minimum: a lesson without practice keeps the card (owner, 2026-11-28).
   assert.deepEqual([entry.number_inputs, entry.numbers_in_parameters, entry.program_number_inputs, entry.min_lesson_numbers, entry.wrong_number_moves, entry.number_roles], [[], true, undefined, undefined, undefined, undefined]);
@@ -155,7 +155,7 @@ test("make_ten is a trial, off by default; with it on, the card takes no lesson 
   assert.equal(Buffer.byteLength(guidance), 2370);
 });
 
-test("the schemas: with the trial off nothing of the card appears; with it on, the question, the card's moves and its practice", () => {
+test("the schemas: a request not offering the card has nothing of it; one offering it, the question, the card's moves and its practice", () => {
   const capture = `
     const api = await import(${here("../lesson-plan.js")});
     const outline = { version: "0.1", title: "t", goals: ["g"], numbers: [],
@@ -165,14 +165,16 @@ test("the schemas: with the trial off nothing of the card appears; with it on, t
       ],
       sections: [1, 2].map(() => ({ purpose: "p", allowed_capabilities: ["make_ten"], reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "make_ten" }] })),
       close: { summary: "s", focus: [{ source: "reusable", section: 1, item: 1 }] } };
-    const bootstrap = JSON.stringify(api.buildLessonPlanBootstrapJsonSchema(1));
+    const offered = OFFERED;
+    const bootstrap = JSON.stringify(offered ? api.buildLessonPlanBootstrapJsonSchema(1, offered) : api.buildLessonPlanBootstrapJsonSchema(1));
     let section2;
     try { section2 = api.buildLessonPlanSectionDraftJsonSchema(outline, 2, []); } catch (error) { section2 = { error: error.message }; }
     console.log(JSON.stringify({ bootstrap, section2 }));
   `;
-  const off = withTrial(capture.replace(/const outline[\s\S]*?close: \{[^}]*\} \};/u, "const outline = undefined;").replace(/let section2;[\s\S]*?\}\n/u, "const section2 = null;\n"), "");
+  const without = JSON.stringify(api.LESSON_PLAN_CAPABILITY_NAMES.filter((name) => name !== "make_ten"));
+  const off = withTrial(capture.replace("OFFERED", without).replace(/const outline[\s\S]*?close: \{[^}]*\} \};/u, "const outline = undefined;").replace(/let section2;[\s\S]*?\}\n/u, "const section2 = null;\n"));
   for (const name of ["make_ten", "bigger_frame", "first_addend"]) assert.equal(off.bootstrap.includes(name), false, name);
-  const on = withTrial(capture);
+  const on = withTrial(capture.replace("OFFERED", "undefined"));
   for (const name of ['"make_ten_question"', '"make_ten_moves"', '"make_ten_practice"', '"next_counter"', '"start_over"', '"first_addend":{"enum":[1,2,3,4,5,6,7,8,9]}']) assert.ok(on.bootstrap.includes(name), name);
   // A later section names only the cards of the kind planned up to it; the practice only the lesson's first card.
   const moment = on.section2.properties.moments.items.properties;
@@ -181,25 +183,27 @@ test("the schemas: with the trial off nothing of the card appears; with it on, t
   assert.deepEqual(on.section2.properties.course_visual_creates.properties.visual_2.properties.content.properties.parameters.required, ["make_ten_question"]);
 });
 
-test("with the trial on, the model's first request describes the card; without it, nothing changes", () => {
+test("a request offering the card describes it; one not offering it has nothing of it", () => {
   const capture = `
     const api = await import(${here("../lesson-plan.js")});
     let request;
     await api.generateLessonPlanWithModel(async (next) => { request = next; throw new Error("capture"); },
-      { turn_id: "make-ten", learner_request: "How do I explain 8 + 6 by making a ten?", language: "en-US" }, { max_attempts_per_part: 1 }).catch(() => {});
+      { turn_id: "make-ten", learner_request: "How do I explain 8 + 6 by making a ten?", language: "en-US", ...(OFFERED ? { offered_recipes: OFFERED } : {}) }, { max_attempts_per_part: 1 }).catch(() => {});
     console.log(JSON.stringify({ text: JSON.stringify(request), bytes: Buffer.byteLength(request.prompt) }));
   `;
-  const on = withTrial(capture), off = withTrial(capture, "");
+  const without = JSON.stringify(api.LESSON_PLAN_CAPABILITY_NAMES.filter((name) => name !== "make_ten"));
+  const on = withTrial(capture.replace("OFFERED ?", "undefined ?").replace("offered_recipes: OFFERED", "offered_recipes: undefined")),
+    off = withTrial(capture.replace("OFFERED ?", `${without} ?`).replace("offered_recipes: OFFERED", `offered_recipes: ${without}`));
   assert.ok(on.text.includes("make_ten_to_add"));
   assert.ok(on.text.includes("凑十（两个十格框）"));
   assert.ok(on.text.includes("make_ten_practice"), "the card-practice rule names the card's own field");
   assert.equal(off.text.includes("make_ten"), false);
-  // Beside the card, the number line in steps no longer claims making ten with two one-digit numbers (MT-07); without
-  // the trial its text is exactly its own guidance.
+  // Beside the card, the number line in steps no longer claims making ten with two one-digit numbers (MT-07); in a
+  // request not offering the card its text is exactly its own guidance.
   const steps = (text) => JSON.parse(JSON.parse(text).prompt).visual_recipes.find((row) => row[0].includes("number_steps"))[2];
   assert.ok(steps(on.text).includes("题目的画面是凑十卡片，数轴分步只在卡片之后的节里作第二种看法") && !steps(on.text).includes("如凑十"));
   assert.equal(steps(off.text), api.LESSON_PLAN_CAPABILITY_REGISTRY.number_line_steps.model_guidance);
-  console.log(`first request with the trial on: +${on.bytes - off.bytes} B (${off.bytes} -> ${on.bytes})`);
+  console.log(`first request offering the card: +${on.bytes - off.bytes} B (${off.bytes} -> ${on.bytes})`);
 });
 
 // ---------------------------------------------------------------------------------------------------------------------

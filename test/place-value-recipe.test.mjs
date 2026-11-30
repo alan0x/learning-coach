@@ -15,9 +15,10 @@ const api = await import(new URL("../lesson-plan.js", import.meta.url));
 const here = (path) => JSON.stringify(new URL(path, import.meta.url).href);
 const CASES = JSON.parse(readFileSync(new URL("../testsuite/place-value-dev-cases.json", import.meta.url), "utf8")).cases;
 
-test("place_value_chart is offered by default, last in the catalog (owner, 2026-11-26), on lesson numbers, one field of its own", () => {
+test("place_value_chart is offered by default, after the mat in the catalog (owner, 2026-11-26), on lesson numbers, one field of its own", () => {
   assert.equal(api.TRIAL_RECIPES.includes("place_value_chart"), false);
-  assert.equal(api.RECIPE_CATALOG_ORDER.at(-1), "place_value_chart");
+  // The four place-value cards follow it since 2026-11-29.
+  assert.equal(api.RECIPE_CATALOG_ORDER.at(-5), "place_value_chart");
   assert.ok(api.OFFERED_RECIPES.includes("place_value_chart"));
   assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes("place_value_chart"));
   assert.equal(api.RECIPE_PLUGIN.place_value_chart, "math");
@@ -250,7 +251,7 @@ test("section facts: the chart in its own terms, once it is drawn", () => {
     ["千位", "百位", "十位", "个位", "十分位", "百分位", "千分位"]);
 });
 
-test("the catalog offers the chart last and the model's first request describes it", () => {
+test("the catalog offers the chart before the four place-value cards and the model's first request describes it", () => {
   const result = withTrial(`
     const api = await import(${here("../lesson-plan.js")});
     let request;
@@ -258,7 +259,7 @@ test("the catalog offers the chart last and the model's first request describes 
       { turn_id: "place-value", learner_request: "How do I write 8,305 in expanded form?", language: "en-US" }, { max_attempts_per_part: 1 }).catch(() => {});
     console.log(JSON.stringify({ offered: api.OFFERED_RECIPES, names: api.LESSON_PLAN_CAPABILITY_NAMES, text: JSON.stringify(request) }));
   `);
-  assert.equal(result.offered.at(-1), "place_value_chart");
+  assert.equal(result.offered.at(-5), "place_value_chart");
   assert.ok(result.names.includes("place_value_chart"));
   assert.ok(result.text.includes("place_value_parts"));
   assert.ok(result.text.includes("数位表"));
@@ -551,17 +552,21 @@ test("PF-01's shape: a chart drawn in section 1 and never built there, then fill
 });
 
 test("beside the times-ten card the chart does not take counting in another unit; without it the chart's text is unchanged", () => {
-  const read = (trial) => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", `
+  // The four place-value cards are offered by default since 2026-11-29; a lesson offers the components Jev picks.
+  const read = () => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", `
     const api = await import(${here("../lesson-plan.js")});
+    const cards = ["place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"];
+    const without = api.LESSON_PLAN_CAPABILITY_NAMES.filter((name) => !cards.includes(name));
     console.log(JSON.stringify({ base: api.LESSON_PLAN_CAPABILITY_REGISTRY.place_value_chart.model_guidance,
       offered: api.recipeGuidance("place_value_chart", api.LESSON_PLAN_CAPABILITY_NAMES),
-      all: api.LESSON_PLAN_CAPABILITY_NAMES.every((name) => api.recipeGuidance(name, api.LESSON_PLAN_CAPABILITY_NAMES) === api.LESSON_PLAN_CAPABILITY_REGISTRY[name].model_guidance),
+      all: without.every((name) => api.recipeGuidance(name, without) === api.LESSON_PLAN_CAPABILITY_REGISTRY[name].model_guidance),
+      alone: api.recipeGuidance("place_value_chart", ["place_value_chart"]),
       withdrawn: api.recipeGuidance("place_value_chart", api.LESSON_PLAN_CAPABILITY_NAMES.filter((name) => name !== "place_value_times_ten")) }));
-  `], { env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: trial }, cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" }));
-  const off = read(""), on = read("place_value_times_ten");
-  // Trials off: every recipe's guidance is its own text (request-hashes checks the bytes of every default request).
+  `], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" }));
+  const off = read(), on = off;
+  // Without the four cards in the lesson: every recipe's guidance is its own text.
   assert.equal(off.all, true);
-  assert.equal(off.offered, off.base);
+  assert.equal(off.alone, off.base);
   assert.equal(Buffer.byteLength(off.base), 2089);
   // Offered beside the times-ten card: the chart's "not for" list gains counting the same amount in another unit.
   assert.notEqual(on.offered, on.base);

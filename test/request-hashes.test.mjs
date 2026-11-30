@@ -2,19 +2,20 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { measureRequestHashes } from "../scripts/lesson-payload.mjs";
+import { hashedFixtures, measureRequestHashes } from "../scripts/lesson-payload.mjs";
 import { completeLessonPlanFixtures } from "./lesson-plan-course-fixtures.mjs";
 import { modelResponseHelpers } from "./model-responses.mjs";
 import { requestHashFixtures } from "./sample-plans.mjs";
 
 // Subject plugin plan, P1 exit: moving recipes and rules into plugins sends
 // byte-identical requests. An intended prompt or schema change re-records
-// eval/request-hashes.json with `npm run payload:measure -- --record-hashes`.
+// eval/request-hashes.json with `npm run payload:measure -- --record-hashes`. Since the four place-value cards were
+// adopted (2026-11-29) the digests offer the recipes before them (hashedOffer, scripts/lesson-payload.mjs).
 test("every model request and every produced lesson is byte-identical to the recorded digests", async () => {
   const api = await import(new URL("../lesson-plan.js", import.meta.url));
   const measured = await measureRequestHashes(
     api,
-    requestHashFixtures(api.LESSON_PLAN_CAPABILITY_REGISTRY, completeLessonPlanFixtures),
+    hashedFixtures(api, requestHashFixtures(api.LESSON_PLAN_CAPABILITY_REGISTRY, completeLessonPlanFixtures)),
     modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY),
   );
   const recorded = JSON.parse(await readFile(new URL("../eval/request-hashes.json", import.meta.url), "utf8"));

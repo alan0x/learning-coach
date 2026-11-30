@@ -57,6 +57,13 @@ export const RECIPE_CATALOG_ORDER = [
   // The place-value chart (OLL decision 0025): adopted by the owner on 2026-11-26 after objective check 1 of
   // the 21 development cases and the pull-apart fix (Coach #177). Last, where the check offered it.
   "place_value_chart",
+  // The four place-value cards (OLL decisions 0026 to 0029): adopted by the owner on 2026-11-29 after the explicit-input
+  // redesign (three-cards-explicit-contract.md), the paid run and its rerun (review-4, review-5) and review 6. Last,
+  // in the order the trial offered them. A lesson is offered them only when Jev's scores pick them (COMPONENT_PICK_MAX).
+  "place_value_trade",
+  "make_ten",
+  "place_value_times_ten",
+  "place_value_compare",
 ] as const satisfies readonly (keyof AllRecipes)[];
 
 /**
@@ -73,7 +80,7 @@ export const RETIRED_RECIPES = ["cube_with_section"] as const satisfies readonly
  * offers it by naming it in LEARNING_COACH_TRIAL_RECIPES (comma-separated);
  * a trial recipe goes after the catalog.
  */
-export const TRIAL_RECIPES = ["constant_speed_motion", "fraction_model", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"] as const satisfies readonly (keyof AllRecipes)[];
+export const TRIAL_RECIPES = ["constant_speed_motion", "fraction_model"] as const satisfies readonly (keyof AllRecipes)[];
 
 /** The trial recipes a comma-separated list names, in TRIAL_RECIPES order. */
 export function enabledTrialRecipes(list: string | undefined): Array<typeof TRIAL_RECIPES[number]> {

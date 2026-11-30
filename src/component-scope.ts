@@ -2,8 +2,9 @@
 // admission gate, answers one choice question over the component lines and a `none` choice, and the lesson's requests
 // offer only the few it ranks highest, so a request carries the schema, guidance and catalog entries of those
 // components and no others. Gemini refuses a response schema past about 14.3 KB (PROVIDER_SCHEMA_BUDGET_BYTES), and a
-// request offering every component had 47 B left with every trial recipe on. Without scores every request offers
-// every recipe, as before.
+// request offering every component had 47 B left with every trial recipe on. Since the four place-value cards were
+// adopted (owner, 2026-11-29) a request offering every component is past it (about 16 KB), so a lesson whose host sent
+// no scores, for whatever reason, is offered no component: plain board writing, the owner's rule for no Jev answer.
 // The offered recipes are a parameter, so the tool entry point does not bundle the recipe registry, which
 // lesson-plan.js loads lazily.
 
@@ -34,11 +35,16 @@ export type ComponentScores = Readonly<Record<string, number>>;
 
 /**
  * Why a host has no scores (`component_scores_unavailable`): the owner's decision (2026-11-28) is that a lesson with no
- * Jev answer is plain board writing, offered no component. A host sends exactly one of the two fields; a host that
- * sends neither (one other than Learn) gets every component, as before.
+ * Jev answer is plain board writing, offered no component. Learn sends exactly one of the two fields when its gate asked
+ * Jev. A host that sends neither (a gate that did not ask, or a host without Jev) is no Jev answer too, traced as
+ * NO_SCORES_SENT: offering every component would be past the provider's schema budget since the four place-value cards
+ * were adopted (2026-11-29).
  */
 export const COMPONENT_SCORES_UNAVAILABLE_REASONS = ["jev_not_configured", "jev_failed", "jev_timeout", "jev_no_component_answer"] as const;
 export type ComponentScoresUnavailable = typeof COMPONENT_SCORES_UNAVAILABLE_REASONS[number];
+
+/** The trace's reason when the host sent neither field: Coach's own, not a value a host may send. */
+export const NO_SCORES_SENT = "not_sent";
 
 /** Checks the reason; sending it beside `component_scores` is invalid. Undefined when absent. */
 export function parseComponentScoresUnavailable(value: unknown, scores: unknown): ComponentScoresUnavailable | undefined {
@@ -69,8 +75,8 @@ export function parseComponentScores(value: unknown): ComponentScores | undefine
 export interface ComponentScope {
   /** The scores the host sent, as sent (absent when it sent why it has none). */
   scores?: ComponentScores;
-  /** Why the host has no scores: no component is offered. */
-  unavailable?: ComponentScoresUnavailable;
+  /** Why the host has no scores, or NO_SCORES_SENT when it sent neither field: no component is offered. */
+  unavailable?: ComponentScoresUnavailable | typeof NO_SCORES_SENT;
   /** The picked components, highest score first (a tie in the order the catalog offers them). */
   picked: Array<{ component: string; score: number }>;
   /** Scored IDs this Coach does not offer (an unknown recipe, a trial that is off, a retired recipe): not an error. */
@@ -109,7 +115,7 @@ export function pickComponents(scores: ComponentScores, offered: readonly string
   };
 }
 
-/** No scores, for the reason the host gives: no component is offered, the lesson is plain board writing. */
-export function noComponents(unavailable: ComponentScoresUnavailable): ComponentScope {
+/** No scores, for the reason the host gives or NO_SCORES_SENT: no component is offered, the lesson is plain board writing. */
+export function noComponents(unavailable: ComponentScoresUnavailable | typeof NO_SCORES_SENT): ComponentScope {
   return { unavailable, picked: [], ignored_not_offered: [], none_first: false, none_certain: false };
 }
