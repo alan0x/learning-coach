@@ -553,6 +553,8 @@
       "properties": {
         "title": {"type": "string"},
         "caption": {"type": "string"},
+        "frame": {"enum": ["coordinates", "grid", "plain"]},
+        "length_unit": {"type": "string", "maxLength": 16},
         "axes": {
           "type": "object",
           "required": ["x", "y", "equal_scale"],
@@ -576,6 +578,7 @@
               "y": {"type": "number"},
               "label": {"type": "string"},
               "visible": {"type": "boolean"},
+              "appears_from": {"$ref": "#/$defs/geometryAppearsFrom"},
               "interaction": {
                 "type": "object",
                 "required": ["kind", "variable", "center"],
@@ -603,7 +606,8 @@
                 "items": {"$ref": "#/$defs/alias"}
               },
               "label": {"type": "string"},
-              "tone": {"enum": ["primary", "secondary", "accent", "neutral"]}
+              "tone": {"enum": ["primary", "secondary", "accent", "neutral"]},
+              "appears_from": {"$ref": "#/$defs/geometryAppearsFrom"}
             }
           }
         },
@@ -632,7 +636,8 @@
               "as": {"$ref": "#/$defs/alias"},
               "center": {"$ref": "#/$defs/alias"},
               "radius": {"type": "number", "minimum": 0},
-              "label": {"type": "string"}
+              "label": {"type": "string"},
+              "appears_from": {"$ref": "#/$defs/geometryAppearsFrom"}
             }
           }
         },
@@ -647,7 +652,10 @@
               "from": {"$ref": "#/$defs/alias"},
               "to": {"$ref": "#/$defs/alias"},
               "label": {"type": "string"},
-              "style": {"enum": ["solid", "dashed", "projection"]}
+              "style": {"enum": ["solid", "dashed", "projection"]},
+              "extend": {"enum": ["ray", "line"]},
+              "show_length": {"const": true},
+              "appears_from": {"$ref": "#/$defs/geometryAppearsFrom"}
             }
           }
         },
@@ -664,7 +672,26 @@
               "start_angle": {"type": "number"},
               "end_angle": {"type": "number"},
               "filled": {"type": "boolean"},
-              "label": {"type": "string"}
+              "label": {"type": "string"},
+              "appears_from": {"$ref": "#/$defs/geometryAppearsFrom"}
+            }
+          }
+        },
+        "angle_marks": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": ["as", "at", "from", "to", "show"],
+            "additionalProperties": false,
+            "properties": {
+              "as": {"$ref": "#/$defs/alias"},
+              "at": {"$ref": "#/$defs/alias"},
+              "from": {"$ref": "#/$defs/alias"},
+              "to": {"$ref": "#/$defs/alias"},
+              "show": {"enum": ["mark", "size"]},
+              "label": {"type": "string"},
+              "appears_from": {"$ref": "#/$defs/geometryAppearsFrom"}
             }
           }
         },
@@ -674,6 +701,15 @@
           "maxItems": 64,
           "items": {"$ref": "#/$defs/valueBinding"}
         }
+      }
+    },
+    "geometryAppearsFrom": {
+      "type": "object",
+      "required": ["variable", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "variable": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+        "value": {"type": "number"}
       }
     },
     "lessonVariable": {
