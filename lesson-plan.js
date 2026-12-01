@@ -9485,13 +9485,13 @@ function placeValueColumnsFor(values, language = "en-US") {
   return { top_place: placeValuePeriodTop(top, language), decimals: values.some((value2) => placeValueHasFraction(value2)) };
 }
 function placeValueParts(value2) {
-  const list3 = [];
+  const list4 = [];
   for (let place5 = PLACE_VALUE_MAX_PLACE; place5 >= PLACE_VALUE_MIN_PLACE; place5 -= 1) {
     const digit = placeValueDigitAt(value2, place5);
     if (digit)
-      list3.push({ place: place5, digit, value: digit * 10 ** (place5 + 3) });
+      list4.push({ place: place5, digit, value: digit * 10 ** (place5 + 3) });
   }
-  return list3;
+  return list4;
 }
 var EN_UNIT = { 6: ["million", "millions"], 5: ["hundred thousand", "hundred thousands"], 4: ["ten thousand", "ten thousands"], 3: ["thousand", "thousands"], 2: ["hundred", "hundreds"], 1: ["ten", "tens"], 0: ["one", "ones"], [-1]: ["tenth", "tenths"], [-2]: ["hundredth", "hundredths"], [-3]: ["thousandth", "thousandths"] };
 var ZH_UNIT_NAME = { 6: "\u767E\u4E07", 5: "\u5341\u4E07", 4: "\u4E07", 3: "\u5343", 2: "\u767E", 1: "\u5341", 0: "\u4E00", [-1]: "0.1", [-2]: "0.01", [-3]: "0.001" };
@@ -13830,10 +13830,10 @@ function checkPluginBoundValues(content, path, declarations, fields, validate) {
     return;
   const known = new Map(declarations.map((declaration) => [declaration.as, declaration]));
   const referenced = [...new Set(bindings.flatMap((binding) => referencedMathVariables(String(binding.expression), known.keys())))].slice(0, 4);
-  let combinations = [{}];
+  let combinations2 = [{}];
   for (const variable of referenced) {
     const { min, max, initial } = known.get(variable);
-    combinations = combinations.flatMap((combination) => [.../* @__PURE__ */ new Set([min, max, initial])].map((value2) => ({ ...combination, [variable]: value2 })));
+    combinations2 = combinations2.flatMap((combination) => [.../* @__PURE__ */ new Set([min, max, initial])].map((value2) => ({ ...combination, [variable]: value2 })));
   }
   const withIds = (value2) => {
     const clone = structuredClone(value2);
@@ -13843,7 +13843,7 @@ function checkPluginBoundValues(content, path, declarations, fields, validate) {
     }
     return clone;
   };
-  for (const combination of combinations) {
+  for (const combination of combinations2) {
     const values = { ...Object.fromEntries(declarations.map((declaration) => [declaration.as, declaration.initial])), ...combination };
     const where = Object.entries(combination).map(([name, value2]) => `${name} = ${value2}`).join(", ");
     let evaluated;
@@ -16638,7 +16638,7 @@ function buildSolid(input) {
     content.sections = [{ as: "cut", axis: "z", value: middle, targets: all2.map((object2) => object2.as), display: "plane_and_intersection", color: "orange" }];
     content.bindings = [{ target: "cut.value", expression: input.cut.expression }];
   }
-  const partOf = (prefix, list3) => Object.fromEntries(list3.map((object2) => {
+  const partOf = (prefix, list4) => Object.fromEntries(list4.map((object2) => {
     const as = String(object2.as);
     return [as.replace("-", "_"), `${input.as}#${as}`];
   }).filter(([key]) => key.startsWith(prefix)));
@@ -17059,6 +17059,389 @@ function buildGeometricRearrangement(input) {
       ...construction !== "square_area_identity" ? { leg_a: `${base}#leg-a`, leg_b: `${base}#leg-b`, hypotenuse: `${base}#hypotenuse` } : {},
       ...input.progress ? { primary_control: base } : {}
     }
+  };
+}
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/figure-builder.js
+var FIGURE_LIMITS = { points: 12, circles_and_arcs: 8, other_parts: 16, formula_length: 32, numbers: 4 };
+var FIGURE_FRAMES = ["coordinates", "grid", "plain"];
+var FigureError = class extends Error {
+  constructor(path, message) {
+    super(`figure ${path}: ${message}`);
+    this.name = "FigureError";
+  }
+};
+function buildFigure(input) {
+  if (!FIGURE_FRAMES.includes(input.frame))
+    throw new FigureError("frame", `must be one of ${FIGURE_FRAMES.join(", ")}`);
+  const numbers = input.numbers ?? [];
+  if (numbers.length > FIGURE_LIMITS.numbers)
+    throw new FigureError("numbers", `at most ${FIGURE_LIMITS.numbers}`);
+  const names = numbers.map((number) => number.name);
+  for (const number of numbers) {
+    if (!(number.min <= number.initial && number.initial <= number.max))
+      throw new FigureError(`numbers.${number.name}`, "initial must lie in min..max");
+  }
+  const points = input.points ?? [];
+  const segments = input.segments ?? [];
+  const polygons = input.polygons ?? [];
+  const circles = input.circles ?? [];
+  const arcs = input.arcs ?? [];
+  const angles = input.angles ?? [];
+  if (points.length < 1 || points.length > FIGURE_LIMITS.points)
+    throw new FigureError("points", `1 to ${FIGURE_LIMITS.points} points`);
+  if (circles.length + arcs.length > FIGURE_LIMITS.circles_and_arcs)
+    throw new FigureError("circles", `at most ${FIGURE_LIMITS.circles_and_arcs} circles and arcs`);
+  if (segments.length + polygons.length + angles.length > FIGURE_LIMITS.other_parts)
+    throw new FigureError("segments", `at most ${FIGURE_LIMITS.other_parts} segments, polygons and angle marks`);
+  const value2 = (raw, path) => {
+    if (typeof raw === "number") {
+      if (!Number.isFinite(raw))
+        throw new FigureError(path, "must be a finite number");
+      return `(${numeral(raw)})`;
+    }
+    if (typeof raw !== "string" || !raw.trim())
+      throw new FigureError(path, "must be a number or a formula");
+    if (raw.length > FIGURE_LIMITS.formula_length)
+      throw new FigureError(path, `a formula has at most ${FIGURE_LIMITS.formula_length} characters`);
+    try {
+      compileMathExpression(raw, names);
+    } catch (error) {
+      throw new FigureError(path, error.message);
+    }
+    return `(${raw.trim()})`;
+  };
+  const radians = (degrees) => `(${degrees}*pi/180)`;
+  const isConstant = (expression) => referencedMathVariables(expression, names).length === 0;
+  const resolved = /* @__PURE__ */ new Map();
+  const pointByName = (name, path) => {
+    const found = typeof name === "string" ? resolved.get(name) : void 0;
+    if (!found)
+      throw new FigureError(path, `point '${String(name)}' is not written before it is used`);
+    return found;
+  };
+  const fixed = (name, path) => {
+    const point = pointByName(name, path);
+    if (point.source !== "coordinates" || !point.constant)
+      throw new FigureError(path, `'${name}' must be a fixed point given by numbers`);
+    return { x: numeral(evaluateMathExpression(point.x, {})), y: numeral(evaluateMathExpression(point.y, {})) };
+  };
+  const degreeNumbers = /* @__PURE__ */ new Set();
+  const geometryPoints = [];
+  points.forEach((point, index) => {
+    const path = `points[${index}]`;
+    if (typeof point.name !== "string" || !point.name.trim() || point.name.length > 24)
+      throw new FigureError(`${path}.name`, "a name of 1 to 24 characters");
+    if (resolved.has(point.name))
+      throw new FigureError(`${path}.name`, `'${point.name}' is written twice`);
+    let x, y, source;
+    let interaction;
+    if ("x" in point) {
+      source = "coordinates";
+      x = value2(point.x, `${path}.x`);
+      y = value2(point.y, `${path}.y`);
+    } else if ("from" in point) {
+      source = "polar";
+      const from = pointByName(point.from, `${path}.from`);
+      if (from.source !== "coordinates")
+        throw new FigureError(`${path}.from`, "a point at a distance and angle is measured from a point given by coordinates");
+      const distance = value2(point.distance, `${path}.distance`);
+      const angle = value2(point.angle, `${path}.angle`);
+      x = `${from.x}+${distance}*cos(${radians(angle)})`;
+      y = `${from.y}+${distance}*sin(${radians(angle)})`;
+      if (typeof point.angle === "string" && names.includes(point.angle.trim())) {
+        interaction = { kind: "angle_control", variable: point.angle.trim(), center: from.alias };
+        degreeNumbers.add(point.angle.trim());
+      }
+    } else if ("image_of" in point) {
+      source = "image";
+      const of = pointByName(point.image_of, `${path}.image_of`);
+      const move = point.move;
+      if ("slide" in move || "scale" in move) {
+        if (of.source === "image")
+          throw new FigureError(`${path}.image_of`, "an image is of a point given by coordinates, or by a distance and angle");
+      } else if (of.source !== "coordinates") {
+        throw new FigureError(`${path}.image_of`, "a turned or reflected point is the image of a point given by coordinates");
+      }
+      if ("slide" in move) {
+        const by = move.slide;
+        if (!Array.isArray(by) || by.length !== 2)
+          throw new FigureError(`${path}.move.slide`, "a slide is [right, up]");
+        const [dx, dy] = [value2(by[0], `${path}.move.slide[0]`), value2(by[1], `${path}.move.slide[1]`)];
+        x = `${of.x}+${dx}`;
+        y = `${of.y}+${dy}`;
+      } else if ("turn" in move) {
+        const c = fixed(String(move.about), `${path}.move.about`);
+        const t = radians(value2(move.turn, `${path}.move.turn`));
+        x = `(${c.x})+(${of.x}-(${c.x}))*cos${t}-(${of.y}-(${c.y}))*sin${t}`;
+        y = `(${c.y})+(${of.x}-(${c.x}))*sin${t}+(${of.y}-(${c.y}))*cos${t}`;
+      } else if ("reflect" in move) {
+        const across = move.reflect;
+        if (!Array.isArray(across) || across.length !== 2)
+          throw new FigureError(`${path}.move.reflect`, "a reflection is across the line through two points");
+        const a = fixed(across[0], `${path}.move.reflect[0]`);
+        const b = fixed(across[1], `${path}.move.reflect[1]`);
+        const [ax, ay, bx, by] = [a.x, a.y, b.x, b.y].map(Number);
+        const length2 = Math.hypot(bx - ax, by - ay);
+        if (!(length2 > 0))
+          throw new FigureError(`${path}.move.reflect`, "the two points must differ");
+        const ux = numeral((bx - ax) / length2), uy = numeral((by - ay) / length2);
+        const along = `((${of.x}-(${a.x}))*(${ux})+(${of.y}-(${a.y}))*(${uy}))`;
+        x = `2*((${a.x})+${along}*(${ux}))-${of.x}`;
+        y = `2*((${a.y})+${along}*(${uy}))-${of.y}`;
+      } else if ("scale" in move) {
+        const c = fixed(String(move.about), `${path}.move.about`);
+        const k = value2(move.scale, `${path}.move.scale`);
+        x = `(${c.x})+${k}*(${of.x}-(${c.x}))`;
+        y = `(${c.y})+${k}*(${of.y}-(${c.y}))`;
+      } else {
+        throw new FigureError(`${path}.move`, "a slide, turn, reflect or scale");
+      }
+    } else {
+      throw new FigureError(path, "a point is given by x and y, by from, distance and angle, or by image_of and move");
+    }
+    const alias = `point-${index + 1}`;
+    const entry = { alias, source, x, y, constant: isConstant(x) && isConstant(y) };
+    resolved.set(point.name, entry);
+    geometryPoints.push({
+      as: alias,
+      x: 0,
+      y: 0,
+      // replaced below at the lesson numbers' starting values
+      ...point.hidden ? { visible: false } : { label: point.label ?? point.name },
+      ...appears(point.appears, `${path}.appears`),
+      ...interaction ? { interaction } : {}
+    });
+  });
+  function appears(raw, path) {
+    if (raw === void 0)
+      return {};
+    if (!names.includes(raw.number))
+      throw new FigureError(`${path}.number`, `'${raw.number}' is not a lesson number`);
+    if (!Number.isFinite(raw.from))
+      throw new FigureError(`${path}.from`, "must be a number");
+    return { appears_from: { variable: raw.number, value: raw.from } };
+  }
+  const bindings = [];
+  const initial = Object.fromEntries(numbers.map((number) => [number.name, number.initial]));
+  const bind = (target, expression, path) => {
+    if (expression.length > 256)
+      throw new FigureError(path, "the formula is too long once written out");
+    const start = evaluateMathExpression(expression, initial);
+    if (!isConstant(expression))
+      bindings.push({ target, expression });
+    return start;
+  };
+  for (const [index, point] of points.entries()) {
+    const entry = resolved.get(point.name);
+    geometryPoints[index].x = round12(bind(`${entry.alias}.x`, entry.x, `points[${index}].x`));
+    geometryPoints[index].y = round12(bind(`${entry.alias}.y`, entry.y, `points[${index}].y`));
+  }
+  const geometrySegments = segments.map((segment, index) => {
+    const path = `segments[${index}]`;
+    const kind = segment.kind ?? "segment";
+    if (!["segment", "ray", "line"].includes(kind))
+      throw new FigureError(`${path}.kind`, "segment, ray or line");
+    if (segment.show_length && kind !== "segment")
+      throw new FigureError(`${path}.show_length`, "a ray or a line has no length");
+    const from = pointByName(segment.from, `${path}.from`).alias;
+    const to = pointByName(segment.to, `${path}.to`).alias;
+    if (from === to)
+      throw new FigureError(path, "two different points");
+    return {
+      as: `segment-${index + 1}`,
+      from,
+      to,
+      style: segment.dashed ? "dashed" : "solid",
+      ...kind === "segment" ? {} : { extend: kind },
+      ...segment.show_length ? { show_length: true } : {},
+      ...segment.label ? { label: segment.label } : {},
+      ...appears(segment.appears, `${path}.appears`)
+    };
+  });
+  const geometryPolygons = polygons.map((polygon, index) => {
+    const path = `polygons[${index}]`;
+    if (!Array.isArray(polygon.corners) || new Set(polygon.corners).size < 3 || new Set(polygon.corners).size !== polygon.corners.length) {
+      throw new FigureError(`${path}.corners`, "three or more different points");
+    }
+    return {
+      as: `polygon-${index + 1}`,
+      points: polygon.corners.map((corner, corner_index) => pointByName(corner, `${path}.corners[${corner_index}]`).alias),
+      ...polygon.label ? { label: polygon.label } : {},
+      ...appears(polygon.appears, `${path}.appears`)
+    };
+  });
+  const sampleCombos = combinations(numbers);
+  const reaches = [];
+  const geometryCircles = circles.map((circle, index) => {
+    const path = `circles[${index}]`;
+    const alias = `circle-${index + 1}`;
+    const center = pointByName(circle.center, `${path}.center`);
+    let radius;
+    if (circle.through !== void 0 && circle.radius === void 0) {
+      const through = pointByName(circle.through, `${path}.through`);
+      if (center.source !== "coordinates" || through.source !== "coordinates")
+        throw new FigureError(`${path}.through`, "a circle through a point needs its centre and that point given by coordinates");
+      radius = `sqrt((${through.x}-${center.x})^2+(${through.y}-${center.y})^2)`;
+    } else if (circle.radius !== void 0 && circle.through === void 0) {
+      radius = value2(circle.radius, `${path}.radius`);
+    } else {
+      throw new FigureError(path, "a circle has a radius or a point it passes through, not both");
+    }
+    for (const combo of sampleCombos) {
+      if (!(evaluateMathExpression(radius, combo) > 0))
+        throw new FigureError(`${path}.radius`, "must stay above 0 over the lesson numbers' ranges");
+    }
+    reaches.push({ center, radius });
+    return {
+      as: alias,
+      center: center.alias,
+      radius: round12(bind(`${alias}.radius`, radius, `${path}.radius`)),
+      ...circle.label ? { label: circle.label } : {},
+      ...appears(circle.appears, `${path}.appears`)
+    };
+  });
+  const geometryArcs = arcs.map((arc, index) => {
+    const path = `arcs[${index}]`;
+    const alias = `arc-${index + 1}`;
+    const radius = value2(arc.radius, `${path}.radius`);
+    for (const combo of sampleCombos) {
+      if (!(evaluateMathExpression(radius, combo) > 0))
+        throw new FigureError(`${path}.radius`, "must stay above 0 over the lesson numbers' ranges");
+    }
+    const center = pointByName(arc.center, `${path}.center`);
+    const [start, end] = [radians(value2(arc.from, `${path}.from`)), radians(value2(arc.to, `${path}.to`))];
+    reaches.push({ center, radius, start, end });
+    return {
+      as: alias,
+      center: center.alias,
+      radius: round12(bind(`${alias}.radius`, radius, `${path}.radius`)),
+      start_angle: round12(bind(`${alias}.start_angle`, start, `${path}.from`)),
+      end_angle: round12(bind(`${alias}.end_angle`, end, `${path}.to`)),
+      ...arc.label ? { label: arc.label } : {},
+      ...appears(arc.appears, `${path}.appears`)
+    };
+  });
+  const geometryAngles = angles.map((angle, index) => {
+    const path = `angles[${index}]`;
+    if (angle.show !== "mark" && angle.show !== "size")
+      throw new FigureError(`${path}.show`, "mark or size");
+    const at2 = pointByName(angle.at, `${path}.at`).alias;
+    const from = pointByName(angle.from, `${path}.from`).alias;
+    const to = pointByName(angle.to, `${path}.to`).alias;
+    if ((/* @__PURE__ */ new Set([at2, from, to])).size < 3)
+      throw new FigureError(path, "three different points");
+    return {
+      as: `angle-${index + 1}`,
+      at: at2,
+      from,
+      to,
+      show: angle.show,
+      ...angle.label ? { label: angle.label } : {},
+      ...appears(angle.appears, `${path}.appears`)
+    };
+  });
+  if (bindings.length > 64)
+    throw new FigureError("points", "the figure moves too many parts");
+  const axes = input.frame === "plain" ? plainAxes(resolved, reaches, frameCombos(numbers)) : planeAxes(input.x, input.y);
+  const geometry = {
+    ...input.title ? { title: input.title } : {},
+    ...input.frame === "coordinates" ? {} : { frame: input.frame },
+    ...input.length_unit ? { length_unit: input.length_unit } : {},
+    axes,
+    points: geometryPoints,
+    ...geometryPolygons.length ? { polygons: geometryPolygons } : {},
+    ...geometryCircles.length ? { circles: geometryCircles } : {},
+    ...geometrySegments.length ? { segments: geometrySegments } : {},
+    ...geometryArcs.length ? { arcs: geometryArcs } : {},
+    ...geometryAngles.length ? { angle_marks: geometryAngles } : {},
+    ...bindings.length ? { bindings } : {}
+  };
+  const base = input.as;
+  const parts = { whole: base };
+  for (const point of points)
+    parts[`point:${point.name}`] = `${base}#${resolved.get(point.name).alias}`;
+  for (const [field, items] of [["segment", geometrySegments], ["polygon", geometryPolygons], ["circle", geometryCircles], ["arc", geometryArcs], ["angle", geometryAngles]]) {
+    items.forEach((item, index) => {
+      parts[`${field}:${index + 1}`] = `${base}#${item.as}`;
+    });
+  }
+  return {
+    actions: [{ do: "write", as: base, kind: "geometry", role: input.role, content: geometry, place: input.place }],
+    whole: base,
+    parts,
+    degree_numbers: [...degreeNumbers]
+  };
+}
+function numeral(value2) {
+  const written = Number(value2.toPrecision(10));
+  return String(Object.is(written, -0) ? 0 : written);
+}
+function round12(value2) {
+  const rounded = Number(value2.toFixed(12));
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+function frameCombos(numbers) {
+  const combos = combinations(numbers);
+  numbers.forEach((number, index) => {
+    const others = combinations(numbers.filter((_, other) => other !== index));
+    for (let step = 0; step <= 48; step += 1) {
+      const value2 = number.min + (number.max - number.min) * step / 48;
+      for (const rest of others)
+        combos.push({ ...rest, [number.name]: value2 });
+    }
+  });
+  return combos;
+}
+function combinations(numbers) {
+  let combos = [{}];
+  for (const number of numbers) {
+    combos = combos.flatMap((combo) => [.../* @__PURE__ */ new Set([number.min, number.initial, number.max])].map((value2) => ({ ...combo, [number.name]: value2 })));
+  }
+  return combos;
+}
+function planeAxes(x, y) {
+  for (const [name, axis] of [["x", x], ["y", y]]) {
+    if (!axis || !Number.isFinite(axis.min) || !Number.isFinite(axis.max) || !(axis.max > axis.min)) {
+      throw new FigureError(name, "a coordinate plane or a grid needs its range, with max above min");
+    }
+  }
+  return {
+    x: { min: x.min, max: x.max, ...x.label ? { label: x.label } : {} },
+    y: { min: y.min, max: y.max, ...y.label ? { label: y.label } : {} },
+    equal_scale: true
+  };
+}
+function plainAxes(resolved, reaches, combos) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  const take = (x, y, reach = 0) => {
+    minX = Math.min(minX, x - reach);
+    maxX = Math.max(maxX, x + reach);
+    minY = Math.min(minY, y - reach);
+    maxY = Math.max(maxY, y + reach);
+  };
+  for (const combo of combos) {
+    for (const point of resolved.values())
+      take(evaluateMathExpression(point.x, combo), evaluateMathExpression(point.y, combo));
+    for (const { center, radius, start, end } of reaches) {
+      const [x, y, r] = [center.x, center.y, radius].map((expression) => evaluateMathExpression(expression, combo));
+      if (start === void 0 || end === void 0) {
+        take(x, y, r);
+        continue;
+      }
+      const [from, to] = [evaluateMathExpression(start, combo), evaluateMathExpression(end, combo)];
+      for (let step = 0; step <= 32; step += 1) {
+        const angle = from + (to - from) * step / 32;
+        take(x + r * Math.cos(angle), y + r * Math.sin(angle));
+      }
+    }
+  }
+  const span3 = Math.max(maxX - minX, maxY - minY, 1);
+  const pad6 = span3 * 0.15;
+  return {
+    x: { min: round12(minX - pad6), max: round12(maxX + pad6) },
+    y: { min: round12(minY - pad6), max: round12(maxY + pad6) },
+    equal_scale: true
   };
 }
 
@@ -18690,7 +19073,7 @@ var halfWidth2 = (text5) => text5.replace(FULL_WIDTH3, (char) => String.fromChar
 function placeValueWordsWrite(words, thousandths) {
   const text5 = halfWidth2(String(words));
   const numerals = text5.match(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu) ?? [];
-  return numerals.some((numeral) => placeValueThousandths(Number(numeral.replace(/[,   ]/gu, ""))) === thousandths);
+  return numerals.some((numeral3) => placeValueThousandths(Number(numeral3.replace(/[,   ]/gu, ""))) === thousandths);
 }
 
 // src/plugins/place-value-trade-moves.ts
@@ -18871,12 +19254,17 @@ function compareWordsGiveAnswer(words, practice) {
   return said(x, practice.relation, y) || said(y, flip[practice.relation], x);
 }
 
+// src/plugins/figure-words.ts
+var FIGURE_FRAMES2 = ["coordinates", "grid", "plain"];
+var FIGURE_MOVES = ["slide", "turn", "reflect", "scale"];
+
 // src/plugins/math.ts
 var SIDE_COUNT = { min: 3, max: 384 };
 var UNIT_SQUARES_PER_SIDE = { min: 1, max: 8 };
 var SCENE_FIRST_CAMERA = { yaw: 0.72, pitch: 0.55, zoom: 1 };
 var PLACE_VALUE_CHART_GUIDANCE_HEAD = "\u6570\u4F4D\u8868\uFF1A\u7167\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u6216\u6BCF\u4E00\u4F4D\u6709\u51E0\u4E2A\u6446\u51FA\u4E00\u4E2A\u6570\uFF0C\u6216\u628A\u4E00\u4E2A\u6570\u6309\u6570\u4F4D\u4E00\u4F4D\u4E00\u4F4D\u62C6\u5F00\uFF08\u5230\u767E\u4E07\u4F4D\u548C\u5343\u5206\u4F4D\uFF09\u3002\u4E0D\u7528\u4E8E\u6BD4\u8F83\u4E24\u4E2A\u6570\u3001\u5341\u4E2A\u8FD9\u4E00\u4F4D\u662F\u5DE6\u8FB9\u4E00\u4F4D\u7684\u4E00\u4E2A\u3001\u5728\u8868\u4E0A\u52A0\u51CF\u3001\u51D1\u6574";
 var PLACE_VALUE_CHART_GUIDANCE_TAIL = "\uFF0C\u4E5F\u4E0D\u7528\u4E8E\u4F4E\u5E74\u7EA7\u7684\u5341\u4E2A\u4E00\u6362\u4E00\u4E2A\u5341\uFF08\u7528\u65B9\u5757\uFF09\u3002\u6570\u503C\u4F9D\u6B21\u662F\u9898\u76EE\u7684\u6570\u548C\u7EC3\u4E60\u7684\u6570\uFF08\u53E6\u4E00\u4E2A\u6570\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u514D\u5F97\u5B69\u5B50\u7167\u6284\u6F14\u793A\uFF09\uFF0C\u6570\u503C\u5199\u8FD9\u4E2A\u6570\u672C\u8EAB\uFF08\u5982 0.309\uFF09\uFF0C\u4E0D\u5199 0\uFF1A\u8868\u4E00\u5F00\u59CB\u662F\u7A7A\u7684\uFF0C\u7531\u7A0B\u5E8F\u6446\uFF0C\u5199\u5B9E\u9645\u5927\u5C0F\uFF0826.075\uFF09\uFF0C\u6700\u591A\u4E09\u4F4D\u5C0F\u6570\u3002given \u662F\u5361\u7247\u4E0A\u7ED9\u51FA\u7684\uFF1A\u6446\u6570\u5199 name\uFF08\u8BFB\u6CD5\uFF09\u3001expanded\uFF08\u503C\u7684\u548C\uFF0C\u5982 4,000 + 50\uFF09\u3001expanded_factors\uFF08\u5982 4 \xD7 1,000 + 5 \xD7 10\uFF09\u6216 place_counts\uFF08\u5982 8\u4E2A\u5343\u30016\u4E2A\u5341\u548C3\u4E2A\u4E00\uFF09\uFF1B\u62C6\u6570\u5199 numeral\uFF0C\u62C6\u7684\u6570\u6709\u5C0F\u6570\u65F6\u6574\u6570\u90E8\u5206\u82F1\u6587\u8BFE\u4E0D\u8D85\u8FC7\u4E09\u4F4D\u3001\u4E2D\u6587\u8BFE\u4E0D\u8D85\u8FC7\u56DB\u4F4D\u3002\u53EA\u6709\u4E00\u4F4D\u4E0D\u662F\u96F6\u7684\u6570\uFF084000\u30010.05\uFF09\u4E0D\u7528 expanded\uFF0C\u4E5F\u4E0D\u62C6\u3002\u5E26\u4E58\u53F7\u7684\u5C0F\u6570\u5199\u6CD5\uFF083 \xD7 (1/10)\uFF09\u53EA\u7528\u4E8E\u82F1\u6587\u4E94\u5E74\u7EA7\u7684\u5C0F\u6570\u9898\u6216\u9898\u76EE\u81EA\u5DF1\u8FD9\u6837\u5199\uFF1B\u4E2D\u6587\u8BFE\u7528 place_counts\uFF083\u4E2A0.1\u30019\u4E2A0.01\u548C2\u4E2A0.001\uFF09\u6216\u503C\u7684\u548C\uFF080.3 + 0.09 + 0.002\uFF09\u3002\u5361\u7247\u4E0A\u7684\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u548C\u6570\u5B57\u90FD\u7531\u7A0B\u5E8F\u5199\u3002\u6446\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u73B0\u5728\u7684\u503C\uFF1A\u4ECE 0 \u8D77\uFF0C\u6BCF\u4E00\u6B65\u6446\u4E0A\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u901A\u5E38\u4ECE\u6700\u9AD8\u4F4D\u8D77\uFF0860408\uFF1A\u5148\u5230 60000\uFF0C\u518D\u5230 60400\uFF0C\u6700\u540E 60408\uFF09\uFF1B\u540E\u9762\u7684\u8282\u518D\u5199\u8FD9\u4E2A\u6570\uFF0C\u8868\u4E0D\u53D8\u3002\u62C6\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u8FD8\u5269\u7684\uFF1A\u6BCF\u4E00\u6B65\u62FF\u51FA\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u5982 60408 \u5148\u5230 408\uFF0C\u518D\u5230 8\uFF0C\u6700\u540E\u5230 0\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 card_activities\uFF0C\u5B69\u5B50\u5728\u8868\u4E0A\u6446\u51FA\u6216\u62C6\u5F00\u7EC3\u4E60\u7684\u6570\uFF1B\u6446\u6570\u9898\u7684 goal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u6570\uFF08\u5361\u7247\u4E0A\u5DF2\u7ECF\u7ED9\u51FA\u5B83\u7684\u8BFB\u6CD5\u6216\u5C55\u5F00\u5F0F\uFF09\uFF1B\u62C6\u5B8C\u4EE5\u540E\u7A0B\u5E8F\u51FA\u4E00\u884C\u7A7A\uFF0C\u5199\u6BCF\u4E00\u90E8\u5206\u662F\u591A\u5C11\u3002\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u5343\u4F4D\u3001\u5341\u5206\u4F4D\u3001hundreds\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247";
+var FIGURE_GUIDANCE = '\u56FE\u5F62\uFF1A\u5728\u5750\u6807\u5E73\u9762\uFF08frame \u5199 coordinates\uFF09\u3001\u53EA\u6709\u683C\u5B50\u7684\u7F51\u683C\uFF08grid\uFF09\u6216\u767D\u7EB8\uFF08plain\uFF09\u4E0A\u753B\u70B9\u3001\u7EBF\u6BB5\u3001\u5C04\u7EBF\u3001\u76F4\u7EBF\u3001\u591A\u8FB9\u5F62\u3001\u5706\u3001\u5706\u5F27\u548C\u89D2\u3002\u70B9\u6309\u9898\u76EE\u547D\u540D\uFF0C\u4F4D\u7F6E\u4E09\u9009\u4E00\uFF1Ax \u548C y\uFF1Bfrom \u4E00\u4E2A\u70B9\uFF0C\u5199 distance \u548C angle\uFF08\u5EA6\uFF0C\u4ECE\u5411\u53F3\u5F00\u59CB\u9006\u65F6\u9488\uFF09\uFF1Bimage_of \u4E00\u4E2A\u70B9\uFF0C\u5199 move \u548C by\uFF1Aslide \u7684 by \u662F [\u5411\u53F3, \u5411\u4E0A]\uFF0Cturn \u662F [\u89D2\u5EA6, \u4E2D\u5FC3\u70B9]\uFF0Creflect \u662F [\u4E24\u4E2A\u70B9]\uFF08\u5173\u4E8E\u8FC7\u8FD9\u4E24\u70B9\u7684\u76F4\u7EBF\uFF09\uFF0Cscale \u662F [\u500D\u6570, \u4E2D\u5FC3\u70B9]\u3002\u6570\u503C\u5199\u6570\uFF0C\u6216\u5199\u7531\u6ED1\u5757\u9A71\u52A8\u7684\u77ED\u516C\u5F0F\uFF08n1\u3001180-n1\u30012*n1\uFF09\u3002\u957F\u5EA6\u548C\u89D2\u5EA6\u7531\u7A0B\u5E8F\u7B97\uFF0C\u4E0D\u5199\u5EA6\u91CF\uFF1A\u8981\u663E\u793A\u957F\u5EA6\u7ED9\u7EBF\u6BB5\u5199 show_length\uFF0C\u8981\u663E\u793A\u89D2\u7684\u5927\u5C0F\u5199 show: size\uFF08mark \u53EA\u753B\u8BB0\u53F7\uFF0C\u76F4\u89D2\u753B\u6210\u65B9\u5757\uFF09\uFF1B\u9898\u76EE\u95EE\u7684\u91CF\u5728\u5B83\u7684\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u3001\u5706\u6216\u5706\u5F27\u4E0A\u5199 label "?"\u3002segments \u7684 kind \u5199 ray \u6216 line \u65F6\u7531\u7A0B\u5E8F\u5EF6\u957F\u5230\u8FB9\u3002\u5206\u6B65\u4F5C\u56FE\u65F6\u7ED9\u540E\u51FA\u73B0\u7684\u90E8\u5206\u5199 appears\uFF08number \u5199 n1\uFF0Cfrom \u5199\u5B83\u51FA\u73B0\u65F6 n1 \u7684\u503C\uFF09\u3002coordinates \u548C grid \u90FD\u8981\u5199 x\u3001y \u7684 min \u548C max\uFF1Bplain \u4E0D\u5199\uFF0C\u7531\u7A0B\u5E8F\u6309\u70B9\u7684\u4F4D\u7F6E\u5B9A\u8303\u56F4\u3002\u8F85\u52A9\u70B9\u5199 hidden\u3002\u6700\u591A 12 \u4E2A\u70B9\uFF1B\u5706\u548C\u5706\u5F27\u5408\u8BA1\u6700\u591A 8 \u4E2A\uFF1B\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u548C\u89D2\u5408\u8BA1\u6700\u591A 16 \u4E2A\uFF1B\u4E00\u4E2A\u516C\u5F0F\u6700\u591A 32 \u4E2A\u5B57\u7B26\u3002\u56FE\u5F62\u753B\u597D\u540E\u4E0D\u4FEE\u6539\uFF1B\u4E0D\u753B\u66F2\u7EBF\uFF08\u7528\u51FD\u6570\u56FE\uFF09\u3002';
 var MATH_RECIPES = {
   function_plot: {
     parts: ["whole", "primary_curve", "moving_point", "primary_control"],
@@ -19375,9 +19763,31 @@ var MATH_RECIPES = {
     // Beside the make-ten card (OLL 0027) the line does not claim making ten with two one-digit numbers (MT-07: "4 + 9,
     // which number should I split?" drew the line in 2 of 2 runs). In a lesson not offered that card its text is unchanged.
     model_guidance_with: { make_ten: "\u6570\u8F74\u5206\u6B65\uFF1A\u4E24\u5230\u4E09\u6B65\u7684\u52A0\u51CF\uFF08\u6570\u8F74\u52A0\u51CF\u662F\u4E00\u6B65\uFF09\uFF0C\u5982\u5148\u6574\u5341\u518D\u4E2A\u4F4D\u3001\u4E0A\u4E0B\u79FB\u52A8\u3001\u4E24\u4F4D\u6570\u52A0\u4E00\u4F4D\u6570\u5148\u51D1\u6574\u5341\uFF0838+5\uFF09\uFF1B\u4E24\u4E2A\u4E00\u4F4D\u6570\u76F8\u52A0\u7684\u51D1\u5341\uFF084+9\u30018+6\uFF0C\u4E5F\u5305\u62EC\u95EE\u62C6\u54EA\u4E2A\u6570\uFF09\uFF0C\u9898\u76EE\u7684\u753B\u9762\u662F\u51D1\u5341\u5361\u7247\uFF0C\u6570\u8F74\u5206\u6B65\u53EA\u5728\u5361\u7247\u4E4B\u540E\u7684\u8282\u91CC\u4F5C\u7B2C\u4E8C\u79CD\u770B\u6CD5\uFF0C\u6570\u503C\u5199\u7A0B\u5E8F\u5728 numbers \u91CC\u7ED9\u51FA\u7684\u4E09\u4E2A\u6570\uFF1A\u6570\u8F74\u7684\u8D77\u70B9\uFF08\u5927\u6570\uFF09\u3001\u8865\u6210\u5341\u7684\u4E00\u6B65\u3001\u5269\u4E0B\u7684\u4E00\u6B65\uFF088+5\uFF1A8\uFF0C+2\uFF0C+3\uFF09\uFF0C\u8FD9\u4E09\u4E2A\u6570\u53EA\u6709\u7A0B\u5E8F\u52A8\uFF0C\u8FD9\u6761\u6570\u8F74\u4E0D\u7559\u8BFE\u540E\u7EC3\u4E60\uFF08\u8981\u7559\u7EC3\u4E60\u65F6\u5728\u51D1\u5341\u5361\u7247\u4E0A\uFF09\uFF1B\u6570\u503C\u4F9D\u6B21\u662F\u8D77\u70B9\u548C\u5404\u6B65\u79FB\u52A8\u91CF\uFF08\u4E24\u6B65\u5199\u4E24\u4E2A\uFF09\uFF0C\u843D\u70B9\u548C\u7EC8\u70B9\u7531\u7A0B\u5E8F\u7B97\uFF1B\u5F80\u56DE\u8D70\u7684\u4E00\u6B65\u4E0D\u8BB2\u4E00\u683C\u4E00\u683C" }
+  },
+  // The figure (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1): points, segments, rays, lines, polygons,
+  // circles, arcs and angle marks from typed values, on a numbered plane, a plain grid or a plain page. The model writes
+  // the figure; every length and angle shown is computed by the player, and a figure is never revised. Its lesson numbers
+  // are read from its formulas (figure.ts). A trial until its paid run and the owner's review.
+  figure: {
+    parts: ["whole"],
+    number_inputs: ["figure_number_1", "figure_number_2", "figure_number_3", "figure_number_4"],
+    number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }],
+    parameter_names: ["title", "figure"],
+    model_parameter_names: ["title", "figure"],
+    required_model_schema_parameters: ["figure"],
+    semantic_parameters: ["figure"],
+    output_kinds: ["geometry"],
+    numbers_in_parameters: true,
+    // A plain figure's frame is fitted to every place its sliders can take its points, so the ranges stay as shown.
+    ranges_fixed_once_shown: true,
+    student_controls: ["slider", "geometry_point"],
+    required_features: ["figure"],
+    model_guidance: FIGURE_GUIDANCE
   }
 };
 var text4 = { type: "string" };
+var FIGURE_APPEARS = { type: "object", properties: { number: text4, from: text4 } };
+var FIGURE_AXIS = { type: "object", properties: { min: text4, max: text4, label: text4 } };
 var MATH_SCHEMA_PROPERTIES = {
   // The compiler derives legends from the formulas when none are supplied.
   function_plot: {
@@ -19474,7 +19884,50 @@ var MATH_SCHEMA_PROPERTIES = {
     join: { enum: ["stack", "l_shape"] },
     show: { type: "array", items: { enum: ["volume", "surface_area", "counts"] } },
     interaction: { enum: ["cut", "unfold"] }
-  }
+  },
+  // The figure (OLL decision 0030): one object, so its points never meet the function plot's. Every value is text, a
+  // number or a short formula in the lesson numbers; the compiler reads both (figure.ts). Points come first, as the
+  // solids' array does: the provider writes properties in schema order.
+  figure: { figure: { type: "object", properties: {
+    frame: { enum: [...FIGURE_FRAMES2] },
+    points: { type: "array", minItems: 1, maxItems: 12, items: { type: "object", properties: {
+      name: text4,
+      x: text4,
+      y: text4,
+      from: text4,
+      distance: text4,
+      angle: text4,
+      image_of: text4,
+      move: { enum: [...FIGURE_MOVES] },
+      by: { type: "array", maxItems: 2, items: text4 },
+      label: text4,
+      hidden: { type: "boolean" },
+      appears: FIGURE_APPEARS
+    }, required: ["name"] } },
+    segments: { type: "array", maxItems: 16, items: { type: "object", properties: {
+      from: text4,
+      to: text4,
+      kind: { enum: ["segment", "ray", "line"] },
+      dashed: { type: "boolean" },
+      show_length: { type: "boolean" },
+      label: text4,
+      appears: FIGURE_APPEARS
+    }, required: ["from", "to"] } },
+    polygons: { type: "array", maxItems: 8, items: { type: "object", properties: { corners: { type: "array", minItems: 3, maxItems: 12, items: text4 }, label: text4, appears: FIGURE_APPEARS }, required: ["corners"] } },
+    circles: { type: "array", maxItems: 8, items: { type: "object", properties: { center: text4, radius: text4, through: text4, label: text4, appears: FIGURE_APPEARS }, required: ["center"] } },
+    arcs: { type: "array", maxItems: 8, items: { type: "object", properties: { center: text4, radius: text4, from: text4, to: text4, label: text4, appears: FIGURE_APPEARS }, required: ["center", "radius", "from", "to"] } },
+    angles: { type: "array", maxItems: 16, items: { type: "object", properties: {
+      at: text4,
+      from: text4,
+      to: text4,
+      show: { enum: ["mark", "size"] },
+      label: text4,
+      appears: FIGURE_APPEARS
+    }, required: ["at", "from", "to", "show"] } },
+    x: FIGURE_AXIS,
+    y: FIGURE_AXIS,
+    unit: text4
+  }, required: ["frame", "points"] } }
 };
 var MATH_PLUGIN = {
   // The manifest and the Jev subject line are the OLL shared layer's.
@@ -19875,9 +20328,9 @@ var RECIPE_CATALOG_ORDER = [
   "place_value_compare"
 ];
 var RETIRED_RECIPES = ["cube_with_section"];
-var TRIAL_RECIPES = ["constant_speed_motion", "fraction_model"];
-function enabledTrialRecipes(list3) {
-  const named = new Set((list3 ?? "").split(",").map((name) => name.trim()).filter(Boolean));
+var TRIAL_RECIPES = ["constant_speed_motion", "fraction_model", "figure"];
+function enabledTrialRecipes(list4) {
+  const named = new Set((list4 ?? "").split(",").map((name) => name.trim()).filter(Boolean));
   return TRIAL_RECIPES.filter((name) => named.has(name));
 }
 var processEnvironment = globalThis.process?.env;
@@ -19943,7 +20396,9 @@ var SCHEMA_PROPERTY_ORDER = [
   // The make-ten card's question (owner, 2026-11-28); last, so requests without it keep their order.
   "make_ten_question",
   // The compare card's question (owner, 2026-11-28); last, so requests without it keep their order.
-  "place_value_compare_question"
+  "place_value_compare_question",
+  // The figure trial recipe (OLL decision 0030; instrument plan phase 1); last, so requests without it keep their order.
+  "figure"
 ];
 function promptSlot(slot, core = "", plugins = INSTALLED_PLUGINS) {
   const text5 = core + plugins.map((plugin) => plugin.prompt_rules[slot] ?? "").join("");
@@ -20390,6 +20845,224 @@ function angleScaleForUnit(unit5) {
 }
 function scaledAngleExpression(variable, scale2) {
   return scale2 === 1 ? variable : `(${variable})*pi/180`;
+}
+
+// src/plugins/figure.ts
+var NUMBER_NAME = /\bn(\d{1,2})\b/gu;
+var NUMERAL = /^\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*$/u;
+var present = (value2) => value2 !== void 0 && value2 !== null && value2 !== "";
+function numeral2(value2) {
+  if (typeof value2 === "number") return Number.isFinite(value2) ? value2 : void 0;
+  return typeof value2 === "string" && NUMERAL.test(value2) ? Number(value2) : void 0;
+}
+var isRecord = (value2) => typeof value2 === "object" && value2 !== null && !Array.isArray(value2);
+var list3 = (value2) => Array.isArray(value2) ? value2.filter(isRecord) : [];
+function figureValues(figure) {
+  const values = [];
+  for (const point of list3(figure.points)) {
+    values.push({ value: point.x, angle: false }, { value: point.y, angle: false });
+    values.push({ value: point.distance, angle: false }, { value: point.angle, angle: true });
+    const by = Array.isArray(point.by) ? point.by : [];
+    if (point.move === "slide") values.push({ value: by[0], angle: false }, { value: by[1], angle: false });
+    if (point.move === "turn") values.push({ value: by[0], angle: true });
+    if (point.move === "scale") values.push({ value: by[0], angle: false });
+  }
+  for (const circle of list3(figure.circles)) values.push({ value: circle.radius, angle: false });
+  for (const arc of list3(figure.arcs)) values.push({ value: arc.radius, angle: false }, { value: arc.from, angle: true }, { value: arc.to, angle: true });
+  return values.filter((entry) => entry.value !== void 0 && entry.value !== null);
+}
+function figureAppears(figure) {
+  return ["points", "segments", "polygons", "circles", "arcs", "angles"].flatMap((field) => list3(figure[field])).flatMap((part) => isRecord(part.appears) ? [part.appears] : []);
+}
+function referencedNumbers(text5) {
+  return [...text5.matchAll(NUMBER_NAME)].map((match) => Number(match[1]));
+}
+function figureNumbers(parameters3) {
+  const figure = parameters3?.figure;
+  if (!isRecord(figure)) return [];
+  const found = /* @__PURE__ */ new Set();
+  for (const { value: value2 } of figureValues(figure)) if (typeof value2 === "string") for (const number of referencedNumbers(value2)) found.add(number);
+  for (const appears of figureAppears(figure)) if (typeof appears.number === "string") for (const number of referencedNumbers(appears.number)) found.add(number);
+  return [...found].filter((number) => number >= 1).sort((a, b) => a - b);
+}
+var DEGREES = /角度|度|°|degree|deg/u;
+var RADIANS = /弧度|radian|rad/u;
+function figureDegreeUnits(content, plan, path) {
+  const figure = content.parameters?.figure;
+  if (!isRecord(figure)) return;
+  for (const { value: value2, angle } of figureValues(figure)) {
+    if (!angle || typeof value2 !== "string") continue;
+    const match = /^\s*n(\d{1,2})\s*$/u.exec(value2);
+    if (!match) continue;
+    const definition = plan.numbers?.[Number(match[1]) - 1];
+    if (!definition) continue;
+    const unit5 = definition.unit?.trim() ?? "";
+    if (!unit5) definition.unit = "\xB0";
+    else if (RADIANS.test(unit5.toLowerCase()) || !DEGREES.test(unit5.toLowerCase())) {
+      fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.parameters.figure`, `n${match[1]} is an angle of the figure, in degrees; its unit is '${unit5}'`);
+    }
+  }
+}
+function buildModelFigure(options) {
+  const { figure, plan } = options;
+  const path = `${options.path}.figure`;
+  if (!isRecord(figure)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", path, "write the figure as an object with frame and points");
+  const used = figureNumbers({ figure });
+  if (used.length > FIGURE_LIMITS.numbers) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", path, `a figure uses at most ${FIGURE_LIMITS.numbers} lesson numbers`);
+  const numbers = used.map((number) => {
+    const definition = plan.numbers?.[number - 1];
+    if (!definition) fail2("LESSON_PLAN_NUMBER_REFERENCE", path, `n${number} is not one of the lesson's numbers`);
+    return { name: `n${number}`, initial: definition.initial, min: definition.min, max: definition.max };
+  });
+  const value2 = (raw, at2) => {
+    if (typeof raw === "number") return raw;
+    if (typeof raw !== "string" || !raw.trim()) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "write a number or a formula in the lesson numbers");
+    return NUMERAL.test(raw) ? Number(raw) : raw.trim();
+  };
+  const optionalValue = (raw, at2) => present(raw) ? value2(raw, at2) : void 0;
+  const name = (raw, at2) => {
+    if (typeof raw !== "string" || !raw.trim()) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "name a point written in points");
+    return raw.trim();
+  };
+  const label = (raw) => typeof raw === "string" ? { label: raw } : {};
+  const appears = (raw, at2) => {
+    if (!present(raw)) return {};
+    const from = isRecord(raw) ? numeral2(raw.from) : void 0;
+    if (!isRecord(raw) || typeof raw.number !== "string" || from === void 0) {
+      fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "appears names a lesson number (n1) and the value it shows the part from");
+    }
+    return { appears: { number: raw.number.trim(), from } };
+  };
+  const axis = (raw, at2) => {
+    if (!present(raw)) return void 0;
+    const [min, max] = isRecord(raw) ? [numeral2(raw.min), numeral2(raw.max)] : [];
+    if (!isRecord(raw) || min === void 0 || max === void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "an axis has min and max, as numbers");
+    return { min, max, ...label(raw.label) };
+  };
+  const points = list3(figure.points).map((point, index) => {
+    const at2 = `${path}.points[${index}]`;
+    const common = {
+      name: name(point.name, `${at2}.name`),
+      ...label(point.label),
+      ...point.hidden === true ? { hidden: true } : {},
+      ...appears(point.appears, `${at2}.appears`)
+    };
+    const ways = [present(point.x) || present(point.y), present(point.from), present(point.image_of)].filter(Boolean).length;
+    if (ways !== 1) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "give a point one way: x and y; from, distance and angle; or image_of and move");
+    if (present(point.x) || present(point.y)) return { ...common, x: value2(point.x, `${at2}.x`), y: value2(point.y, `${at2}.y`) };
+    if (present(point.from)) {
+      return { ...common, from: name(point.from, `${at2}.from`), distance: value2(point.distance, `${at2}.distance`), angle: value2(point.angle, `${at2}.angle`) };
+    }
+    const by = Array.isArray(point.by) ? point.by : [];
+    const move = (() => {
+      switch (point.move) {
+        case "slide":
+          return { slide: [value2(by[0], `${at2}.by[0]`), value2(by[1], `${at2}.by[1]`)] };
+        case "turn":
+          return { turn: value2(by[0], `${at2}.by[0]`), about: name(by[1], `${at2}.by[1]`) };
+        case "reflect":
+          return { reflect: [name(by[0], `${at2}.by[0]`), name(by[1], `${at2}.by[1]`)] };
+        case "scale":
+          return { scale: value2(by[0], `${at2}.by[0]`), about: name(by[1], `${at2}.by[1]`) };
+        default:
+          return fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.move`, `move is one of ${FIGURE_MOVES.join(", ")}`);
+      }
+    })();
+    return { ...common, image_of: name(point.image_of, `${at2}.image_of`), move };
+  });
+  const input = {
+    as: options.as,
+    role: options.role,
+    place: options.place,
+    ...options.title ? { title: options.title } : {},
+    frame: FIGURE_FRAMES2.includes(figure.frame) ? figure.frame : fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.frame`, `frame is one of ${FIGURE_FRAMES2.join(", ")}`),
+    ...axis(figure.x, `${path}.x`) ? { x: axis(figure.x, `${path}.x`) } : {},
+    ...axis(figure.y, `${path}.y`) ? { y: axis(figure.y, `${path}.y`) } : {},
+    ...typeof figure.unit === "string" && figure.unit.trim() ? { length_unit: figure.unit.trim() } : {},
+    numbers,
+    points,
+    segments: list3(figure.segments).map((segment, index) => {
+      const at2 = `${path}.segments[${index}]`;
+      const kind = !present(segment.kind) ? void 0 : ["segment", "ray", "line"].includes(segment.kind) ? segment.kind : fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.kind`, "kind is segment, ray or line");
+      return {
+        from: name(segment.from, `${at2}.from`),
+        to: name(segment.to, `${at2}.to`),
+        ...kind ? { kind } : {},
+        ...segment.dashed === true ? { dashed: true } : {},
+        ...segment.show_length === true ? { show_length: true } : {},
+        ...label(segment.label),
+        ...appears(segment.appears, `${at2}.appears`)
+      };
+    }),
+    polygons: list3(figure.polygons).map((polygon, index) => {
+      const at2 = `${path}.polygons[${index}]`;
+      const corners = Array.isArray(polygon.corners) ? polygon.corners.map((corner, cornerIndex) => name(corner, `${at2}.corners[${cornerIndex}]`)) : [];
+      return { corners, ...label(polygon.label), ...appears(polygon.appears, `${at2}.appears`) };
+    }),
+    circles: list3(figure.circles).map((circle, index) => {
+      const at2 = `${path}.circles[${index}]`;
+      const radius = optionalValue(circle.radius, `${at2}.radius`);
+      return {
+        center: name(circle.center, `${at2}.center`),
+        ...radius !== void 0 ? { radius } : {},
+        ...present(circle.through) ? { through: name(circle.through, `${at2}.through`) } : {},
+        ...label(circle.label),
+        ...appears(circle.appears, `${at2}.appears`)
+      };
+    }),
+    arcs: list3(figure.arcs).map((arc, index) => {
+      const at2 = `${path}.arcs[${index}]`;
+      return {
+        center: name(arc.center, `${at2}.center`),
+        radius: value2(arc.radius, `${at2}.radius`),
+        from: value2(arc.from, `${at2}.from`),
+        to: value2(arc.to, `${at2}.to`),
+        ...label(arc.label),
+        ...appears(arc.appears, `${at2}.appears`)
+      };
+    }),
+    angles: list3(figure.angles).map((angle, index) => {
+      const at2 = `${path}.angles[${index}]`;
+      const show = angle.show === "mark" || angle.show === "size" ? angle.show : fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.show`, "show is mark or size");
+      return {
+        at: name(angle.at, `${at2}.at`),
+        from: name(angle.from, `${at2}.from`),
+        to: name(angle.to, `${at2}.to`),
+        show,
+        ...label(angle.label),
+        ...appears(angle.appears, `${at2}.appears`)
+      };
+    })
+  };
+  let built;
+  try {
+    built = buildFigure(input);
+  } catch (error) {
+    return fail2("LESSON_PLAN_CAPABILITY_PARAMETER", path, modelWords(error.message));
+  }
+  const alias = (name2) => name2.replace(NUMBER_NAME, (_match, digits) => variableAlias(Number(digits)));
+  for (const action of built.actions) renameNumbers(action.content, alias);
+  const bindings = built.actions.flatMap((action) => action.content?.bindings ?? []);
+  if (bindings.some((binding) => binding.expression.length > BINDING_LENGTH)) {
+    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", path, "the figure's formulas are too long once written out: use shorter formulas or fewer lesson numbers in one formula");
+  }
+  return { ...built, degree_numbers: built.degree_numbers.map(alias) };
+}
+var BINDING_LENGTH = 256;
+function renameNumbers(value2, alias) {
+  if (Array.isArray(value2)) {
+    for (const item of value2) renameNumbers(item, alias);
+    return;
+  }
+  if (!isRecord(value2)) return;
+  for (const [key, field] of Object.entries(value2)) {
+    if (key === "expression" && typeof field === "string") value2[key] = alias(field);
+    else if (key === "variable" && typeof field === "string" && /^n\d{1,2}$/u.test(field)) value2[key] = alias(field);
+    else renameNumbers(field, alias);
+  }
+}
+function modelWords(message) {
+  return message.replace(/\.move\.(?:slide|reflect)\[(\d)\]/gu, ".by[$1]").replace(/\.move\.(?:turn|scale)\b/gu, ".by[0]").replace(/\.move\.about\b/gu, ".by[1]").replace(/\.move\.(?:slide|reflect)\b/gu, ".by");
 }
 
 // src/plugins/number-line-fit.ts
@@ -21758,6 +22431,13 @@ var MATH_HOOKS = {
     // is not itself a radius. Keep shared height/time/etc. controls intact,
     // and give the input no radius range.
     free_number: (content) => content.parameters?.radius_expression !== void 0
+  },
+  // The figure (OLL decision 0030): its lesson numbers are the ones its formulas and its parts' `appears` name, and a
+  // number it uses as an angle on its own is in degrees (figure.ts).
+  figure: {
+    numbers_from_parameters: (parameters3) => figureNumbers(parameters3),
+    bound_numbers: (content) => figureNumbers(content.parameters),
+    before_compile: (content, plan, sectionIndex) => figureDegreeUnits(content, plan, `$lessonPlan.sections[${sectionIndex}].visual`)
   }
 };
 function namesToNumbers(formula, labels, visualNumbers) {
@@ -23363,8 +24043,8 @@ function span2(range) {
   return range.max - range.min;
 }
 function hull(values) {
-  const list3 = values.filter(Number.isFinite);
-  return list3.length ? { min: Math.min(...list3), max: Math.max(...list3) } : void 0;
+  const list4 = values.filter(Number.isFinite);
+  return list4.length ? { min: Math.min(...list4), max: Math.max(...list4) } : void 0;
 }
 function union(a, b) {
   if (!a) return b;
@@ -24545,6 +25225,12 @@ function compileCoordinateCircle(base, content, role, placement, plan, path) {
     maximum_radius: maximumRadius,
     ...variable ? { radius_binding: { expression: formula ? replaceIdentifier(formula, "n1", variable) : variable, formula: Boolean(formula) } } : {}
   }));
+}
+function compileFigure(base, content, role, placement, plan, path) {
+  const input = parameters(content);
+  allowParameterKeys(input, ["title", "figure"], path);
+  const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : void 0;
+  return builtVisual(buildModelFigure({ as: base, role, place: placement, title, figure: input.figure, plan, path: `${path}.parameters` }));
 }
 function compileRectangleUnitSquareArray(base, content, role, placement, plan, path) {
   const input = parameters(content);
@@ -25840,7 +26526,8 @@ var MATH_COMPILERS = {
   place_value_trade: compilePlaceValueTrade,
   make_ten: compileMakeTen,
   place_value_times_ten: compilePlaceValueTimesTen,
-  place_value_compare: compilePlaceValueCompare
+  place_value_compare: compilePlaceValueCompare,
+  figure: compileFigure
 };
 
 // src/plugins/physics-compilers.ts

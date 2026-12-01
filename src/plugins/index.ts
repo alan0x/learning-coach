@@ -80,7 +80,7 @@ export const RETIRED_RECIPES = ["cube_with_section"] as const satisfies readonly
  * offers it by naming it in LEARNING_COACH_TRIAL_RECIPES (comma-separated);
  * a trial recipe goes after the catalog.
  */
-export const TRIAL_RECIPES = ["constant_speed_motion", "fraction_model"] as const satisfies readonly (keyof AllRecipes)[];
+export const TRIAL_RECIPES = ["constant_speed_motion", "fraction_model", "figure"] as const satisfies readonly (keyof AllRecipes)[];
 
 /** The trial recipes a comma-separated list names, in TRIAL_RECIPES order. */
 export function enabledTrialRecipes(list: string | undefined): Array<typeof TRIAL_RECIPES[number]> {
@@ -145,6 +145,8 @@ export const SCHEMA_PROPERTY_ORDER = [
   "make_ten_question",
   // The compare card's question (owner, 2026-11-28); last, so requests without it keep their order.
   "place_value_compare_question",
+  // The figure trial recipe (OLL decision 0030; instrument plan phase 1); last, so requests without it keep their order.
+  "figure",
 ] as const;
 
 /** One prompt bullet: its core text and the installed plugins' sentences, or "" when empty. */
