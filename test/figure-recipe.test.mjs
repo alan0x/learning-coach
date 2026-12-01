@@ -1,0 +1,285 @@
+// The figure (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1, step 1.4). A trial, off by default. The model
+// writes the figure as typed values in `parameters.figure`: points, segments, rays, lines, polygons, circles, arcs and
+// angle marks; OLL's figure builder draws it and the player computes every length and angle shown. The eight example
+// questions of the scope note (Learn docs/instrument-plan/figure-scope.md) are written here as the model would write
+// them, and each compiles through the real path into a lesson OLL validates.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const api = await import(new URL("../lesson-plan.js", import.meta.url));
+const here = (path) => JSON.stringify(new URL(path, import.meta.url).href);
+
+/** Runs a script with the figure trial on (the switch is read once, when the module loads). */
+function withTrial(script) {
+  return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+    env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: "figure" },
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  }));
+}
+
+test("the figure is a trial: installed by the math plugin, offered only when named, last among the trials", () => {
+  assert.equal(api.TRIAL_RECIPES.at(-1), "figure");
+  assert.equal(api.OFFERED_RECIPES.includes("figure"), false);
+  assert.equal(api.RECIPE_CATALOG_ORDER.includes("figure"), false);
+  assert.equal(api.RECIPE_PLUGIN.figure, "math");
+  assert.equal(api.SCHEMA_PROPERTY_ORDER.at(-1), "figure");
+});
+
+const step = (max) => ({ initial: 0, min: 0, max, label: "step" });
+
+// The scope note's eight examples, as the model writes them: values as text, lesson numbers as n1, n2.
+const EXAMPLES = {
+  "fig-1-map-walk": {
+    language: "en-US", numbers: [step(2)],
+    figure: {
+      frame: "coordinates", x: { min: "0", max: "8" }, y: { min: "0", max: "6" }, unit: "blocks",
+      points: [{ name: "School", x: "2", y: "5" }, { name: "Pool", x: "7", y: "1" }, { name: "corner", x: "7", y: "5", label: "", appears: { number: "n1", from: "1" } }],
+      segments: [
+        { from: "School", to: "corner", show_length: true, appears: { number: "n1", from: "1" } },
+        { from: "corner", to: "Pool", show_length: true, appears: { number: "n1", from: "2" } },
+      ],
+    },
+  },
+  "fig-2-reflect-points": {
+    language: "zh-CN", numbers: [{ initial: -3, min: -4, max: -1, label: "P 的横坐标" }, { initial: 2, min: -3, max: 3, label: "P 的纵坐标" }],
+    figure: {
+      frame: "coordinates", x: { min: "-5", max: "5" }, y: { min: "-4", max: "4" },
+      points: [
+        { name: "O", x: "0", y: "0", hidden: true }, { name: "up", x: "0", y: "1", hidden: true },
+        { name: "P", x: "n1", y: "n2" }, { name: "P′", image_of: "P", move: "reflect", by: ["O", "up"] },
+      ],
+      segments: [{ from: "P", to: "P′", dashed: true, show_length: true }],
+    },
+  },
+  "fig-3-ladder": {
+    language: "zh-CN", numbers: [],
+    figure: {
+      frame: "plain", unit: "米",
+      points: [{ name: "C", x: "0", y: "0" }, { name: "A", x: "0", y: "4" }, { name: "B", x: "3", y: "0" }],
+      segments: [{ from: "C", to: "A", label: "?" }, { from: "C", to: "B", show_length: true }, { from: "A", to: "B", show_length: true }],
+      angles: [{ at: "C", from: "B", to: "A", show: "mark" }],
+    },
+  },
+  "fig-4-straight-angle": {
+    language: "en-US", numbers: [{ initial: 65, min: 10, max: 170, label: "angle BOC" }],
+    figure: {
+      frame: "plain",
+      points: [{ name: "O", x: "0", y: "0" }, { name: "A", x: "-3", y: "0" }, { name: "B", x: "3", y: "0" }, { name: "C", from: "O", distance: "3", angle: "n1" }],
+      segments: [{ from: "A", to: "B", kind: "line" }, { from: "O", to: "C", kind: "ray" }],
+      angles: [{ at: "O", from: "B", to: "C", show: "size" }, { at: "O", from: "C", to: "A", show: "size" }],
+    },
+  },
+  "fig-5-parallel-lines": {
+    language: "zh-CN", numbers: [{ initial: 70, min: 35, max: 145, label: "截线的角度", unit: "度" }],
+    figure: {
+      frame: "plain",
+      points: [
+        { name: "P", x: "0", y: "0" }, { name: "a1", x: "-4", y: "0", hidden: true }, { name: "a2", x: "4", y: "0", hidden: true },
+        { name: "b1", x: "-4", y: "2.5", hidden: true }, { name: "b2", x: "4", y: "2.5", hidden: true },
+        { name: "Q", from: "P", distance: "2.5/sin(n1*pi/180)", angle: "n1" },
+        { name: "T", from: "P", distance: "2.5/sin(n1*pi/180)+1.5", angle: "n1", hidden: true },
+      ],
+      segments: [{ from: "a1", to: "a2", kind: "line" }, { from: "b1", to: "b2", kind: "line" }, { from: "P", to: "Q", kind: "line" }],
+      angles: [
+        { at: "P", from: "a2", to: "Q", show: "size", label: "∠1" },
+        { at: "Q", from: "b2", to: "T", show: "size", label: "∠2" },
+        { at: "Q", from: "b1", to: "P", show: "size", label: "∠3" },
+      ],
+    },
+  },
+  "fig-6-rotate-triangle": {
+    language: "en-US", numbers: [{ initial: 0, min: 0, max: 90, label: "turn" }],
+    figure: {
+      frame: "coordinates", x: { min: "-4", max: "5" }, y: { min: "-1", max: "5" },
+      points: [
+        { name: "O", x: "0", y: "0" }, { name: "A", x: "1", y: "1" }, { name: "B", x: "4", y: "1" }, { name: "C", x: "1", y: "3" },
+        { name: "A′", image_of: "A", move: "turn", by: ["n1", "O"] },
+        { name: "B′", image_of: "B", move: "turn", by: ["n1", "O"] },
+        { name: "C′", image_of: "C", move: "turn", by: ["n1", "O"] },
+      ],
+      polygons: [{ corners: ["A", "B", "C"] }, { corners: ["A′", "B′", "C′"] }],
+    },
+  },
+  "fig-7-perpendicular-bisector": {
+    language: "zh-CN", numbers: [step(4)],
+    figure: {
+      frame: "plain", unit: "厘米",
+      points: [
+        { name: "A", x: "-3", y: "0" }, { name: "B", x: "3", y: "0" },
+        { name: "P", x: "0", y: "sqrt(7)", appears: { number: "n1", from: "2" } },
+        { name: "Q", x: "0", y: "-sqrt(7)", appears: { number: "n1", from: "2" } },
+        { name: "M", x: "0", y: "0", appears: { number: "n1", from: "3" } },
+      ],
+      segments: [
+        { from: "A", to: "B" },
+        { from: "P", to: "Q", kind: "line", appears: { number: "n1", from: "3" } },
+        { from: "A", to: "P", dashed: true, show_length: true, appears: { number: "n1", from: "4" } },
+        { from: "B", to: "P", dashed: true, show_length: true, appears: { number: "n1", from: "4" } },
+      ],
+      arcs: [
+        { center: "A", radius: "4", from: "-50", to: "50", appears: { number: "n1", from: "1" } },
+        { center: "B", radius: "4", from: "130", to: "230", appears: { number: "n1", from: "2" } },
+      ],
+      angles: [{ at: "M", from: "B", to: "P", show: "mark", appears: { number: "n1", from: "4" } }],
+    },
+  },
+  "fig-8-inscribed-angle": {
+    language: "en-US", numbers: [{ initial: 90, min: 40, max: 140, label: "where P is" }],
+    figure: {
+      frame: "plain",
+      points: [
+        { name: "O", x: "0", y: "0" }, { name: "A", from: "O", distance: "3", angle: "210" },
+        { name: "B", from: "O", distance: "3", angle: "330" }, { name: "P", from: "O", distance: "3", angle: "n1" },
+      ],
+      circles: [{ center: "O", radius: "3" }],
+      segments: [{ from: "O", to: "A" }, { from: "O", to: "B" }, { from: "P", to: "A" }, { from: "P", to: "B" }],
+      angles: [{ at: "O", from: "A", to: "B", show: "size" }, { at: "P", from: "A", to: "B", show: "size" }],
+    },
+  },
+};
+
+// A plan with one figure visual on the first section; its numbers are the lesson's, as a lowered reply carries them.
+const compileScript = (entries) => `
+  const api = await import(${here("../lesson-plan.js")});
+  const { samplePlan } = await import(${here("./sample-plans.mjs")});
+  const out = {};
+  for (const [id, example] of ${JSON.stringify(entries)}) {
+    const plan = samplePlan("process_diagram");
+    const visual = plan.sections[0].moments[0].actions[0].content;
+    visual.capability = "figure";
+    visual.parameters = { title: id, figure: example.figure };
+    const numbers = api.RECIPE_HOOKS.figure.numbers_from_parameters(visual.parameters, { numberCount: example.numbers.length, limit: 4 });
+    if (numbers.length) visual.numbers = numbers; else delete visual.numbers;
+    if (example.numbers.length) plan.numbers = example.numbers.map((number) => ({ ...number })); else delete plan.numbers;
+    plan.sections[0].reusable_items[0].capability = "figure";
+    try {
+      const compiled = api.compileAndValidateLessonPlan(plan, { language: example.language });
+      const write = compiled.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).find((action) => action.kind === "geometry");
+      out[id] = { content: write.content, variables: compiled.lesson.lesson.variables ?? [], numbers };
+    } catch (error) {
+      out[id] = { error: error.code, path: error.path, message: error.message };
+    }
+  }
+  console.log(JSON.stringify(out));
+`;
+
+test("each of the scope note's eight figures, written as the model writes it, compiles into a lesson OLL validates", () => {
+  const result = withTrial(compileScript(Object.entries(EXAMPLES)));
+  for (const id of Object.keys(EXAMPLES)) assert.equal(result[id].error, undefined, `${id}: ${result[id].path} ${result[id].message}`);
+
+  // 1: a numbered plane; the walk's legs appear by step and show their lengths, computed by the player.
+  const walk = result["fig-1-map-walk"].content;
+  assert.equal(walk.frame, undefined);
+  assert.deepEqual(walk.segments.map((segment) => [segment.show_length, segment.appears_from?.value]), [[true, 1], [true, 2]]);
+  assert.equal(walk.length_unit, "blocks");
+  assert.deepEqual(result["fig-1-map-walk"].numbers, [1]);
+
+  // 2: P moves by two sliders; its mirror image follows as formulas in the lesson's variables.
+  const mirror = result["fig-2-reflect-points"].content;
+  assert.ok(mirror.bindings.some((binding) => /number_01/u.test(binding.expression)));
+  assert.ok(mirror.bindings.some((binding) => /number_02/u.test(binding.expression)));
+
+  // 3: a plain page, a right-angle mark, the asked side labelled "?", no binding.
+  const ladder = result["fig-3-ladder"].content;
+  assert.equal(ladder.frame, "plain");
+  assert.equal(ladder.bindings, undefined);
+  assert.deepEqual(ladder.angle_marks.map((mark) => mark.show), ["mark"]);
+  assert.equal(ladder.segments[0].label, "?");
+
+  // 4: the line and the ray reach the frame's edge; C turns by drag, so its number is in degrees.
+  const straight = result["fig-4-straight-angle"];
+  assert.deepEqual(straight.content.segments.map((segment) => segment.extend), ["line", "ray"]);
+  assert.equal(straight.variables.find((variable) => variable.as === "number_01").unit, "°");
+
+  // 5: a number already declared in degrees keeps its unit.
+  assert.equal(result["fig-5-parallel-lines"].variables.find((variable) => variable.as === "number_01").unit, "度");
+
+  // 6: the quarter turn: three image points follow one number.
+  assert.deepEqual(result["fig-6-rotate-triangle"].numbers, [1]);
+  assert.equal(result["fig-6-rotate-triangle"].content.polygons.length, 2);
+
+  // 7: the construction appears in four steps; the arcs take degrees, written out in radians by the builder.
+  const bisector = result["fig-7-perpendicular-bisector"].content;
+  assert.deepEqual(bisector.arcs.map((arc) => arc.appears_from.value), [1, 2]);
+  assert.ok(Math.abs(bisector.arcs[0].start_angle + 50 * Math.PI / 180) < 1e-9 && Math.abs(bisector.arcs[0].end_angle - 50 * Math.PI / 180) < 1e-9);
+
+  // 8: P turns round the far side by drag; both angle sizes are the player's.
+  const inscribed = result["fig-8-inscribed-angle"];
+  assert.equal(inscribed.variables.find((variable) => variable.as === "number_01").unit, "°");
+  assert.deepEqual(inscribed.content.angle_marks.map((mark) => mark.show), ["size", "size"]);
+});
+
+test("a figure that cannot be drawn as written is refused with its reason, never repaired", () => {
+  const base = EXAMPLES["fig-4-straight-angle"];
+  const variants = {
+    // n2 is not one of the lesson's numbers.
+    "unknown-number": { ...base, figure: { ...base.figure, points: [...base.figure.points.slice(0, 3), { name: "C", from: "O", distance: "3", angle: "n2" }] } },
+    // A point given two ways.
+    "two-ways": { ...base, figure: { ...base.figure, points: [...base.figure.points.slice(0, 3), { name: "C", x: "1", y: "1", from: "O", distance: "3", angle: "n1" }] } },
+    // A segment to a point never written.
+    "unknown-point": { ...base, figure: { ...base.figure, segments: [{ from: "A", to: "Z" }] } },
+    // An angle number the lesson declared in radians.
+    "radians": { ...base, numbers: [{ initial: 1, min: 0.2, max: 3, label: "angle", unit: "rad" }] },
+    // No frame.
+    "no-frame": { ...base, figure: { ...base.figure, frame: undefined } },
+  };
+  const result = withTrial(compileScript(Object.entries(variants)));
+  assert.equal(result["unknown-number"].error, "LESSON_PLAN_NUMBER_REFERENCE");
+  for (const id of ["two-ways", "unknown-point", "radians", "no-frame"]) assert.equal(result[id].error, "LESSON_PLAN_CAPABILITY_PARAMETER", `${id}: ${result[id].message}`);
+  assert.match(result.radians.message, /degrees/u);
+  assert.match(result["unknown-point"].message, /'Z'/u);
+});
+
+test("the provider schema: a request offering the figure carries its one object; values are text, never decimals", () => {
+  const schema = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    console.log(JSON.stringify(api.RECIPE_SCHEMA_PROPERTIES.figure));
+  `);
+  assert.deepEqual(Object.keys(schema), ["figure"]);
+  assert.deepEqual(schema.figure.required, ["frame", "points"]);
+  assert.equal(JSON.stringify(schema).includes("\"type\":\"number\""), false, "no number field: each would become a decimal's mantissa and scale");
+});
+
+test("a stubbed generation run: the model's figure is lowered, reads its lesson number from its formula and reaches the lesson", () => {
+  const straight = EXAMPLES["fig-4-straight-angle"];
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+    const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+    const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+    // A known two-section course with its visual swapped for the figure and its one number made the angle (no unit).
+    const plan = structuredClone(retiredCubeCourse);
+    plan.numbers = [${JSON.stringify(straight.numbers[0])}];
+    for (const section of plan.sections) {
+      for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
+      if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
+      if (!section.student_activities?.length) delete section.student_activities;
+      for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
+      for (const moment of section.moments) for (const action of moment.actions) {
+        if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure: ${JSON.stringify(straight.figure)} } };
+      }
+    }
+    const drafts = plan.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }));
+    const outline = stagedOutline(plan, drafts);
+    drafts[0].course_visual_creates.visual_1.content = { parameters: { title: "Angles on a straight line", figure: ${JSON.stringify(straight.figure)} } };
+    let calls = 0;
+    const generated = await api.generateLessonPlanWithModel(async (request) => {
+      calls += 1;
+      if (calls > 6) throw new Error("unexpected extra model request");
+      if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, outline, bootstrapSectionFromExact(outline, drafts[0]));
+      return JSON.stringify(drafts[request.section - 1]);
+    }, { turn_id: "figure-stub", learner_request: "Two angles make a straight line. One is 65 degrees. What is the other?", language: "en-US" }, { max_attempts_per_part: 1 });
+    const write = generated.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).find((action) => action.kind === "geometry");
+    console.log(JSON.stringify({ content: write.content, variables: generated.lesson.lesson.variables ?? [], plugins: generated.plugins }));
+  `);
+  assert.equal(result.content.title, "Angles on a straight line");
+  assert.deepEqual(result.content.segments.map((segment) => segment.extend), ["line", "ray"]);
+  assert.deepEqual(result.content.angle_marks.map((mark) => mark.show), ["size", "size"]);
+  const angle = result.variables.find((variable) => variable.as === "number_01");
+  assert.deepEqual([angle.initial, angle.min, angle.max, angle.unit], [65, 10, 170, "°"]);
+  assert.deepEqual(result.plugins, { math: "0.13.0", shared: "0.1.0" });
+});

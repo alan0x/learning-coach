@@ -1,0 +1,214 @@
+// The figure (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1, scope note docs/instrument-plan/figure-scope.md):
+// points, segments, rays, lines, polygons, circles, arcs and angle marks from typed values, on a numbered plane, a plain
+// grid or a plain page. The model writes the figure in `parameters.figure`; OLL's figure builder draws it. Every length
+// and angle shown is computed by the player, never written by the model, and a figure is never revised (scope note,
+// decisions 2 and 3).
+//
+// The model writes each value as text: a number ("3", "-1.5") or a short formula in the lesson numbers ("n1", "180-n1").
+// The program reads which lesson numbers a figure uses from those formulas (`numbers_in_parameters`), renames n1 to the
+// lesson's variable and hands the builder its typed input.
+import { buildFigure, FIGURE_LIMITS, type FigureInput, type FigureMove, type FigurePoint, type FigureValue } from "octos-lesson-language/plugin-math";
+import type { LessonPlan, LessonPlanVisualContent } from "../lesson-plan.js";
+import { fail, variableAlias } from "../recipe-kit.js";
+
+import { FIGURE_FRAMES, FIGURE_MOVES } from "./figure-words.js";
+
+/** A lesson number as the model writes it in a figure: n1, n2, ... */
+const NUMBER_NAME = /\bn(\d{1,2})\b/gu;
+const NUMERAL = /^\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*$/u;
+
+type Json = unknown;
+type FigureRecord = Record<string, Json>;
+
+/** A number written as a number or as its numeral ("2", "-1.5"); undefined for anything else. */
+function numeral(value: Json): number | undefined {
+  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+  return typeof value === "string" && NUMERAL.test(value) ? Number(value) : undefined;
+}
+
+const isRecord = (value: Json): value is FigureRecord => typeof value === "object" && value !== null && !Array.isArray(value);
+const list = (value: Json): FigureRecord[] => (Array.isArray(value) ? value.filter(isRecord) : []);
+
+/** Every text the figure reads as a value (a number or a formula), with whether it is an angle in degrees. */
+function figureValues(figure: FigureRecord): Array<{ value: Json; angle: boolean }> {
+  const values: Array<{ value: Json; angle: boolean }> = [];
+  for (const point of list(figure.points)) {
+    values.push({ value: point.x, angle: false }, { value: point.y, angle: false });
+    values.push({ value: point.distance, angle: false }, { value: point.angle, angle: true });
+    const by = Array.isArray(point.by) ? point.by : [];
+    if (point.move === "slide") values.push({ value: by[0], angle: false }, { value: by[1], angle: false });
+    if (point.move === "turn") values.push({ value: by[0], angle: true });
+    if (point.move === "scale") values.push({ value: by[0], angle: false });
+  }
+  for (const circle of list(figure.circles)) values.push({ value: circle.radius, angle: false });
+  for (const arc of list(figure.arcs)) values.push({ value: arc.radius, angle: false }, { value: arc.from, angle: true }, { value: arc.to, angle: true });
+  return values.filter((entry) => entry.value !== undefined && entry.value !== null);
+}
+
+/** Every part's `appears` (a lesson number the part waits for). */
+function figureAppears(figure: FigureRecord): FigureRecord[] {
+  return ["points", "segments", "polygons", "circles", "arcs", "angles"].flatMap((field) => list(figure[field]))
+    .flatMap((part) => (isRecord(part.appears) ? [part.appears] : []));
+}
+
+function referencedNumbers(text: string): number[] {
+  return [...text.matchAll(NUMBER_NAME)].map((match) => Number(match[1]));
+}
+
+/** The lesson numbers a figure reads, in order: from its formulas and from what its parts wait for. */
+export function figureNumbers(parameters: Record<string, unknown> | undefined): number[] {
+  const figure = parameters?.figure;
+  if (!isRecord(figure)) return [];
+  const found = new Set<number>();
+  for (const { value } of figureValues(figure)) if (typeof value === "string") for (const number of referencedNumbers(value)) found.add(number);
+  for (const appears of figureAppears(figure)) if (typeof appears.number === "string") for (const number of referencedNumbers(appears.number)) found.add(number);
+  return [...found].filter((number) => number >= 1).sort((a, b) => a - b);
+}
+
+const DEGREES = /角度|度|°|degree|deg/u;
+const RADIANS = /弧度|radian|rad/u;
+
+/**
+ * A lesson number the figure uses as an angle on its own ("n1" as a point's angle, a turn or an arc's end) is in degrees:
+ * the figure's angles are degrees, and the player turns a point by drag in the unit its number declares. A number with
+ * no unit is given "°"; one declared in radians cannot also be a figure's degrees.
+ */
+export function figureDegreeUnits(content: LessonPlanVisualContent, plan: LessonPlan, path: string): void {
+  const figure = content.parameters?.figure;
+  if (!isRecord(figure)) return;
+  for (const { value, angle } of figureValues(figure)) {
+    if (!angle || typeof value !== "string") continue;
+    const match = /^\s*n(\d{1,2})\s*$/u.exec(value);
+    if (!match) continue;
+    const definition = plan.numbers?.[Number(match[1]) - 1];
+    if (!definition) continue;
+    const unit = definition.unit?.trim() ?? "";
+    if (!unit) definition.unit = "°";
+    else if (RADIANS.test(unit.toLowerCase()) || !DEGREES.test(unit.toLowerCase())) {
+      fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.parameters.figure`, `n${match[1]} is an angle of the figure, in degrees; its unit is '${unit}'`);
+    }
+  }
+}
+
+/** Builds the figure's geometry card from the model's `parameters.figure`. */
+export function buildModelFigure(options: {
+  as: string; role: string; place: FigureInput["place"]; title: string | undefined; figure: Json; plan: LessonPlan; path: string;
+}): ReturnType<typeof buildFigure> {
+  const { figure, plan } = options;
+  const path = `${options.path}.figure`;
+  if (!isRecord(figure)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", path, "write the figure as an object with frame and points");
+  const used = figureNumbers({ figure });
+  if (used.length > FIGURE_LIMITS.numbers) fail("LESSON_PLAN_CAPABILITY_PARAMETER", path, `a figure uses at most ${FIGURE_LIMITS.numbers} lesson numbers`);
+  const numbers = used.map((number) => {
+    const definition = plan.numbers?.[number - 1];
+    if (!definition) fail("LESSON_PLAN_NUMBER_REFERENCE", path, `n${number} is not one of the lesson's numbers`);
+    return { name: variableAlias(number), initial: definition.initial, min: definition.min, max: definition.max };
+  });
+  const rename = (text: string) => text.replace(NUMBER_NAME, (_match, digits: string) => variableAlias(Number(digits)));
+  const value = (raw: Json, at: string): FigureValue => {
+    if (typeof raw === "number") return raw;
+    if (typeof raw !== "string" || !raw.trim()) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "write a number or a formula in the lesson numbers");
+    return NUMERAL.test(raw) ? Number(raw) : rename(raw.trim());
+  };
+  const optionalValue = (raw: Json, at: string): FigureValue | undefined => (raw === undefined || raw === null || raw === "" ? undefined : value(raw, at));
+  const name = (raw: Json, at: string): string => {
+    if (typeof raw !== "string" || !raw.trim()) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "name a point written in points");
+    return raw.trim();
+  };
+  const label = (raw: Json): { label?: string } => (typeof raw === "string" ? { label: raw } : {});
+  const appears = (raw: Json, at: string): { appears?: { number: string; from: number } } => {
+    if (raw === undefined || raw === null) return {};
+    const from = isRecord(raw) ? numeral(raw.from) : undefined;
+    if (!isRecord(raw) || typeof raw.number !== "string" || from === undefined) {
+      fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "appears names a lesson number (n1) and the value it shows the part from");
+    }
+    return { appears: { number: rename(raw.number.trim()), from } };
+  };
+  const axis = (raw: Json, at: string) => {
+    if (raw === undefined) return undefined;
+    const [min, max] = isRecord(raw) ? [numeral(raw.min), numeral(raw.max)] : [];
+    if (!isRecord(raw) || min === undefined || max === undefined) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "an axis has min and max, as numbers");
+    return { min, max, ...label(raw.label) };
+  };
+
+  const points: FigurePoint[] = list(figure.points).map((point, index) => {
+    const at = `${path}.points[${index}]`;
+    const common = {
+      name: name(point.name, `${at}.name`), ...label(point.label),
+      ...(point.hidden === true ? { hidden: true } : {}), ...appears(point.appears, `${at}.appears`),
+    };
+    const ways = [point.x !== undefined || point.y !== undefined, point.from !== undefined, point.image_of !== undefined].filter(Boolean).length;
+    if (ways !== 1) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "give a point one way: x and y; from, distance and angle; or image_of and move");
+    if (point.x !== undefined || point.y !== undefined) return { ...common, x: value(point.x, `${at}.x`), y: value(point.y, `${at}.y`) };
+    if (point.from !== undefined) {
+      return { ...common, from: name(point.from, `${at}.from`), distance: value(point.distance, `${at}.distance`), angle: value(point.angle, `${at}.angle`) };
+    }
+    const by = Array.isArray(point.by) ? point.by : [];
+    const move = ((): FigureMove => {
+      switch (point.move) {
+        case "slide": return { slide: [value(by[0], `${at}.by[0]`), value(by[1], `${at}.by[1]`)] };
+        case "turn": return { turn: value(by[0], `${at}.by[0]`), about: name(by[1], `${at}.by[1]`) };
+        case "reflect": return { reflect: [name(by[0], `${at}.by[0]`), name(by[1], `${at}.by[1]`)] };
+        case "scale": return { scale: value(by[0], `${at}.by[0]`), about: name(by[1], `${at}.by[1]`) };
+        default: return fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.move`, `move is one of ${FIGURE_MOVES.join(", ")}`);
+      }
+    })();
+    return { ...common, image_of: name(point.image_of, `${at}.image_of`), move };
+  });
+
+  const input: FigureInput = {
+    as: options.as, role: options.role, place: options.place,
+    ...(options.title ? { title: options.title } : {}),
+    frame: (FIGURE_FRAMES as readonly Json[]).includes(figure.frame) ? figure.frame as FigureInput["frame"]
+      : fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.frame`, `frame is one of ${FIGURE_FRAMES.join(", ")}`),
+    ...(axis(figure.x, `${path}.x`) ? { x: axis(figure.x, `${path}.x`) } : {}),
+    ...(axis(figure.y, `${path}.y`) ? { y: axis(figure.y, `${path}.y`) } : {}),
+    ...(typeof figure.unit === "string" && figure.unit.trim() ? { length_unit: figure.unit.trim() } : {}),
+    numbers,
+    points,
+    segments: list(figure.segments).map((segment, index) => {
+      const at = `${path}.segments[${index}]`;
+      const kind = segment.kind === undefined ? undefined : (["segment", "ray", "line"] as Json[]).includes(segment.kind) ? segment.kind as "segment" | "ray" | "line"
+        : fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.kind`, "kind is segment, ray or line");
+      return {
+        from: name(segment.from, `${at}.from`), to: name(segment.to, `${at}.to`), ...(kind ? { kind } : {}),
+        ...(segment.dashed === true ? { dashed: true } : {}), ...(segment.show_length === true ? { show_length: true } : {}),
+        ...label(segment.label), ...appears(segment.appears, `${at}.appears`),
+      };
+    }),
+    polygons: list(figure.polygons).map((polygon, index) => {
+      const at = `${path}.polygons[${index}]`;
+      const corners = Array.isArray(polygon.corners) ? polygon.corners.map((corner, cornerIndex) => name(corner, `${at}.corners[${cornerIndex}]`)) : [];
+      return { corners, ...label(polygon.label), ...appears(polygon.appears, `${at}.appears`) };
+    }),
+    circles: list(figure.circles).map((circle, index) => {
+      const at = `${path}.circles[${index}]`;
+      const radius = optionalValue(circle.radius, `${at}.radius`);
+      return {
+        center: name(circle.center, `${at}.center`), ...(radius !== undefined ? { radius } : {}),
+        ...(circle.through !== undefined ? { through: name(circle.through, `${at}.through`) } : {}),
+        ...label(circle.label), ...appears(circle.appears, `${at}.appears`),
+      };
+    }),
+    arcs: list(figure.arcs).map((arc, index) => {
+      const at = `${path}.arcs[${index}]`;
+      return {
+        center: name(arc.center, `${at}.center`), radius: value(arc.radius, `${at}.radius`),
+        from: value(arc.from, `${at}.from`), to: value(arc.to, `${at}.to`), ...label(arc.label), ...appears(arc.appears, `${at}.appears`),
+      };
+    }),
+    angles: list(figure.angles).map((angle, index) => {
+      const at = `${path}.angles[${index}]`;
+      const show = angle.show === "mark" || angle.show === "size" ? angle.show : fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.show`, "show is mark or size");
+      return {
+        at: name(angle.at, `${at}.at`), from: name(angle.from, `${at}.from`), to: name(angle.to, `${at}.to`), show,
+        ...label(angle.label), ...appears(angle.appears, `${at}.appears`),
+      };
+    }),
+  };
+  try {
+    return buildFigure(input);
+  } catch (error) {
+    return fail("LESSON_PLAN_CAPABILITY_PARAMETER", path, (error as Error).message);
+  }
+}

@@ -9,6 +9,7 @@ import { TIMES_TEN_PLACES, TIMES_TEN_TARGETS } from "./place-value-times-ten-mov
 import { PLACE_VALUE_TRADE_OPERATIONS, PLACE_VALUE_TRADE_TARGETS } from "./place-value-trade-moves.js";
 import { MAKE_TEN_ADDENDS, MAKE_TEN_TARGETS } from "./make-ten-moves.js";
 import { COMPARE_NUMERAL_LENGTH, COMPARE_TARGETS } from "./place-value-compare-moves.js";
+import { FIGURE_FRAMES, FIGURE_MOVES } from "./figure-words.js";
 
 // Counts a recipe draws, as whole numbers from min to max. The compiler fits slider ranges to them and
 // refuses a stated count outside them (Coach #78); the card text quotes the same numbers.
@@ -23,6 +24,9 @@ const SCENE_FIRST_CAMERA = { yaw: 0.72, pitch: 0.55, zoom: 1 } as const;
 // (`model_guidance_with`) while its text alone stays byte-identical.
 const PLACE_VALUE_CHART_GUIDANCE_HEAD = "数位表：照读法、展开式或每一位有几个摆出一个数，或把一个数按数位一位一位拆开（到百万位和千分位）。不用于比较两个数、十个这一位是左边一位的一个、在表上加减、凑整";
 const PLACE_VALUE_CHART_GUIDANCE_TAIL = "，也不用于低年级的十个一换一个十（用方块）。数值依次是题目的数和练习的数（另一个数，不是题目的，免得孩子照抄演示），数值写这个数本身（如 0.309），不写 0：表一开始是空的，由程序摆，写实际大小（26.075），最多三位小数。given 是卡片上给出的：摆数写 name（读法）、expanded（值的和，如 4,000 + 50）、expanded_factors（如 4 × 1,000 + 5 × 10）或 place_counts（如 8个千、6个十和3个一）；拆数写 numeral，拆的数有小数时整数部分英文课不超过三位、中文课不超过四位。只有一位不是零的数（4000、0.05）不用 expanded，也不拆。带乘号的小数写法（3 × (1/10)）只用于英文五年级的小数题或题目自己这样写；中文课用 place_counts（3个0.1、9个0.01和2个0.001）或值的和（0.3 + 0.09 + 0.002）。卡片上的读法、展开式和数字都由程序写。摆数演示时把题目的数动画到表上现在的值：从 0 起，每一步摆上一位或几位，通常从最高位起（60408：先到 60000，再到 60400，最后 60408）；后面的节再写这个数，表不变。拆数演示时把题目的数动画到表上还剩的：每一步拿出一位或几位，如 60408 先到 408，再到 8，最后到 0。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。练习：要留练习时写一道 card_activities，孩子在表上摆出或拆开练习的数；摆数题的 goal 和提示不写练习的数（卡片上已经给出它的读法或展开式）；拆完以后程序出一行空，写每一部分是多少。说数位用名字（千位、十分位、hundreds），不说怎么点卡片";
+
+// The figure's card text (scope note, 2026-11-30): what the model writes, in the order it writes it.
+const FIGURE_GUIDANCE = "图形：在坐标平面（frame 写 coordinates，并写 x、y 的 min 和 max）、只有格子的网格（grid）或白纸（plain）上画点、线段、射线、直线、多边形、圆、圆弧和角。点按题目命名，位置三选一：x 和 y；from 一个点，写 distance 和 angle（度，从向右开始逆时针）；image_of 一个点，写 move 和 by：slide 的 by 是 [向右, 向上]，turn 是 [角度, 中心点]，reflect 是 [两个点]（关于过这两点的直线），scale 是 [倍数, 中心点]。数值写数，或写由滑块驱动的短公式（n1、180-n1、2*n1）。长度和角度由程序算，不写度量：要显示长度给线段写 show_length，要显示角的大小写 show: size（mark 只画记号，直角画成方块）；题目问的量写 label \"?\"。segments 的 kind 写 ray 或 line 时由程序延长到边。分步作图时给后出现的部分写 appears（number 写 n1，from 写它出现时 n1 的值）。辅助点写 hidden。最多 12 个点。图形画好后不修改；不画曲线（用函数图）。";
 
 export const MATH_RECIPES = {
   function_plot: {
@@ -523,12 +527,37 @@ export const MATH_RECIPES = {
     // which number should I split?" drew the line in 2 of 2 runs). In a lesson not offered that card its text is unchanged.
     model_guidance_with: { make_ten: "数轴分步：两到三步的加减（数轴加减是一步），如先整十再个位、上下移动、两位数加一位数先凑整十（38+5）；两个一位数相加的凑十（4+9、8+6，也包括问拆哪个数），题目的画面是凑十卡片，数轴分步只在卡片之后的节里作第二种看法，数值写程序在 numbers 里给出的三个数：数轴的起点（大数）、补成十的一步、剩下的一步（8+5：8，+2，+3），这三个数只有程序动，这条数轴不留课后练习（要留练习时在凑十卡片上）；数值依次是起点和各步移动量（两步写两个），落点和终点由程序算；往回走的一步不讲一格一格" },
   },
+  // The figure (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1): points, segments, rays, lines, polygons,
+  // circles, arcs and angle marks from typed values, on a numbered plane, a plain grid or a plain page. The model writes
+  // the figure; every length and angle shown is computed by the player, and a figure is never revised. Its lesson numbers
+  // are read from its formulas (figure.ts). A trial until its paid run and the owner's review.
+  figure: {
+    parts: ["whole"],
+    number_inputs: ["figure_number_1", "figure_number_2", "figure_number_3", "figure_number_4"],
+    number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }, { kind: "unbounded" }],
+    parameter_names: ["title", "figure"],
+    model_parameter_names: ["title", "figure"],
+    required_model_schema_parameters: ["figure"],
+    semantic_parameters: ["figure"],
+    output_kinds: ["geometry"],
+    numbers_in_parameters: true,
+    // A plain figure's frame is fitted to every place its sliders can take its points, so the ranges stay as shown.
+    ranges_fixed_once_shown: true,
+    student_controls: ["slider", "geometry_point"],
+    required_features: ["figure"],
+    model_guidance: FIGURE_GUIDANCE,
+  },
 } as const;
 
 // Provider-schema properties each recipe adds to a visual's parameters.
 // Strings carry no length keywords (the Vertex schema endpoint rejects them);
 // the Lesson Plan validator enforces the limits after generation.
 const text = { type: "string" } as const;
+// The figure's shared pieces: when a part appears (from a lesson number's value on), and a plane's axis.
+// Their numbers are text, as the figure's values are: a number field becomes a decimal's mantissa and scale in the provider
+// schema, and ten of them made the figure about 2 KB larger.
+const FIGURE_APPEARS = { type: "object", properties: { number: text, from: text } } as const;
+const FIGURE_AXIS = { type: "object", properties: { min: text, max: text, label: text } } as const;
 const MATH_SCHEMA_PROPERTIES = {
   // The compiler derives legends from the formulas when none are supplied.
   function_plot: {
@@ -620,6 +649,27 @@ const MATH_SCHEMA_PROPERTIES = {
     show: { type: "array", items: { enum: ["volume", "surface_area", "counts"] } },
     interaction: { enum: ["cut", "unfold"] },
   },
+  // The figure (OLL decision 0030): one object, so its points never meet the function plot's. Every value is text, a
+  // number or a short formula in the lesson numbers; the compiler reads both (figure.ts). Points come first, as the
+  // solids' array does: the provider writes properties in schema order.
+  figure: { figure: { type: "object", properties: {
+    frame: { enum: [...FIGURE_FRAMES] },
+    points: { type: "array", minItems: 1, maxItems: 12, items: { type: "object", properties: {
+      name: text, x: text, y: text, from: text, distance: text, angle: text, image_of: text,
+      move: { enum: [...FIGURE_MOVES] }, by: { type: "array", maxItems: 2, items: text },
+      label: text, hidden: { type: "boolean" }, appears: FIGURE_APPEARS,
+    }, required: ["name"] } },
+    segments: { type: "array", maxItems: 16, items: { type: "object", properties: {
+      from: text, to: text, kind: { enum: ["segment", "ray", "line"] }, dashed: { type: "boolean" }, show_length: { type: "boolean" }, label: text, appears: FIGURE_APPEARS,
+    }, required: ["from", "to"] } },
+    polygons: { type: "array", maxItems: 8, items: { type: "object", properties: { corners: { type: "array", minItems: 3, maxItems: 12, items: text }, appears: FIGURE_APPEARS }, required: ["corners"] } },
+    circles: { type: "array", maxItems: 8, items: { type: "object", properties: { center: text, radius: text, through: text, appears: FIGURE_APPEARS }, required: ["center"] } },
+    arcs: { type: "array", maxItems: 8, items: { type: "object", properties: { center: text, radius: text, from: text, to: text, appears: FIGURE_APPEARS }, required: ["center", "radius", "from", "to"] } },
+    angles: { type: "array", maxItems: 16, items: { type: "object", properties: {
+      at: text, from: text, to: text, show: { enum: ["mark", "size"] }, label: text, appears: FIGURE_APPEARS,
+    }, required: ["at", "from", "to", "show"] } },
+    x: FIGURE_AXIS, y: FIGURE_AXIS, unit: text,
+  }, required: ["frame", "points"] } },
 };
 
 export const MATH_PLUGIN = {

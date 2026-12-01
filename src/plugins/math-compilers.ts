@@ -27,6 +27,7 @@ import { makeTenCardOf, makeTenPath, makeTenPracticeOf, makeTenStepOf, makeTenSu
 import { placeValueTimesTenWordsGiveAnswer, timesTenDecimal, timesTenPath, timesTenPracticeOf, timesTenProblemOf, timesTenStepOf, type TimesTenTarget } from "./place-value-times-ten-moves.js";
 import { compareEnd, comparePracticeOf, compareProblemOf, compareStepOf, compareWordsGiveAnswer, type CompareProblem, type CompareTarget } from "./place-value-compare-moves.js";
 import { plotCurveNumbers, plotSampleNumbers } from "./plot-bindings.js";
+import { buildModelFigure } from "./figure.js";
 import { planPlotView, type PlotView } from "../plot-view-planner.js";
 import { parseModelFormula } from "./math-formulas.js";
 import { compileMathExpression, type AuthoringAction } from "octos-lesson-language";
@@ -828,6 +829,22 @@ function compileCoordinateCircle(
     center: { x: centerX, y: centerY }, radius, maximum_radius: maximumRadius,
     ...(variable ? { radius_binding: { expression: formula ? replaceIdentifier(formula, "n1", variable) : variable, formula: Boolean(formula) } } : {}),
   }));
+}
+
+
+// The figure (OLL decision 0030): the model's figure, drawn by OLL's figure builder (figure.ts). Its title is the model's.
+function compileFigure(
+  base: string,
+  content: LessonPlanVisualContent,
+  role: string,
+  placement: ReturnType<typeof place>,
+  plan: LessonPlan,
+  path: string,
+): CompiledVisual {
+  const input = parameters(content);
+  allowParameterKeys(input, ["title", "figure"], path);
+  const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : undefined;
+  return builtVisual(buildModelFigure({ as: base, role, place: placement, title, figure: input.figure, plan, path: `${path}.parameters` }));
 }
 
 
@@ -2465,4 +2482,5 @@ export const MATH_COMPILERS = {
   make_ten: compileMakeTen,
   place_value_times_ten: compilePlaceValueTimesTen,
   place_value_compare: compilePlaceValueCompare,
+  figure: compileFigure,
 } satisfies Record<string, VisualCompiler>;

@@ -5,6 +5,7 @@ import { lessonText, lessonTextLanguage } from "../lesson-text.js";
 import { assertRange, fail, mathExpressionToOll, optionalNumber, parameters, safeFunctionExpression } from "../recipe-kit.js";
 import { implicitSurfaceDomain } from "../scene3d-surfaces.js";
 import type { PluginHooks, RecipeHooks } from "./hooks.js";
+import { figureDegreeUnits, figureNumbers } from "./figure.js";
 import { fitComparedNumbers, fitNumberLineNumbers, fitRoundingNumbers, fitSolutionNumbers, fitStepsNumbers } from "./number-line-fit.js";
 import { normalizePlotInputInstructions, validateTeachingClaims } from "./math-teaching-contracts.js";
 import { formulaError, formulaFunctions, parseModelFormula } from "./math-formulas.js";
@@ -381,6 +382,13 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     // is not itself a radius. Keep shared height/time/etc. controls intact,
     // and give the input no radius range.
     free_number: (content) => content.parameters?.radius_expression !== undefined,
+  },
+  // The figure (OLL decision 0030): its lesson numbers are the ones its formulas and its parts' `appears` name, and a
+  // number it uses as an angle on its own is in degrees (figure.ts).
+  figure: {
+    numbers_from_parameters: (parameters) => figureNumbers(parameters),
+    bound_numbers: (content) => figureNumbers(content.parameters),
+    before_compile: (content, plan, sectionIndex) => figureDegreeUnits(content, plan, `$lessonPlan.sections[${sectionIndex - 1}].visual`),
   },
 };
 
