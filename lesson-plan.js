@@ -7815,6 +7815,8 @@ var v0_1_schema_default = {
       properties: {
         title: { type: "string" },
         caption: { type: "string" },
+        frame: { enum: ["coordinates", "grid", "plain"] },
+        length_unit: { type: "string", maxLength: 16 },
         axes: {
           type: "object",
           required: ["x", "y", "equal_scale"],
@@ -7838,6 +7840,7 @@ var v0_1_schema_default = {
               y: { type: "number" },
               label: { type: "string" },
               visible: { type: "boolean" },
+              appears_from: { $ref: "#/$defs/geometryAppearsFrom" },
               interaction: {
                 type: "object",
                 required: ["kind", "variable", "center"],
@@ -7865,7 +7868,8 @@ var v0_1_schema_default = {
                 items: { $ref: "#/$defs/alias" }
               },
               label: { type: "string" },
-              tone: { enum: ["primary", "secondary", "accent", "neutral"] }
+              tone: { enum: ["primary", "secondary", "accent", "neutral"] },
+              appears_from: { $ref: "#/$defs/geometryAppearsFrom" }
             }
           }
         },
@@ -7899,7 +7903,8 @@ var v0_1_schema_default = {
               as: { $ref: "#/$defs/alias" },
               center: { $ref: "#/$defs/alias" },
               radius: { type: "number", minimum: 0 },
-              label: { type: "string" }
+              label: { type: "string" },
+              appears_from: { $ref: "#/$defs/geometryAppearsFrom" }
             }
           }
         },
@@ -7914,7 +7919,10 @@ var v0_1_schema_default = {
               from: { $ref: "#/$defs/alias" },
               to: { $ref: "#/$defs/alias" },
               label: { type: "string" },
-              style: { enum: ["solid", "dashed", "projection"] }
+              style: { enum: ["solid", "dashed", "projection"] },
+              extend: { enum: ["ray", "line"] },
+              show_length: { const: true },
+              appears_from: { $ref: "#/$defs/geometryAppearsFrom" }
             }
           }
         },
@@ -7931,7 +7939,26 @@ var v0_1_schema_default = {
               start_angle: { type: "number" },
               end_angle: { type: "number" },
               filled: { type: "boolean" },
-              label: { type: "string" }
+              label: { type: "string" },
+              appears_from: { $ref: "#/$defs/geometryAppearsFrom" }
+            }
+          }
+        },
+        angle_marks: {
+          type: "array",
+          maxItems: 16,
+          items: {
+            type: "object",
+            required: ["as", "at", "from", "to", "show"],
+            additionalProperties: false,
+            properties: {
+              as: { $ref: "#/$defs/alias" },
+              at: { $ref: "#/$defs/alias" },
+              from: { $ref: "#/$defs/alias" },
+              to: { $ref: "#/$defs/alias" },
+              show: { enum: ["mark", "size"] },
+              label: { type: "string" },
+              appears_from: { $ref: "#/$defs/geometryAppearsFrom" }
             }
           }
         },
@@ -7941,6 +7968,15 @@ var v0_1_schema_default = {
           maxItems: 64,
           items: { $ref: "#/$defs/valueBinding" }
         }
+      }
+    },
+    geometryAppearsFrom: {
+      type: "object",
+      required: ["variable", "value"],
+      additionalProperties: false,
+      properties: {
+        variable: { type: "string", pattern: "^[a-z][a-z0-9_]{0,63}$" },
+        value: { type: "number" }
       }
     },
     lessonVariable: {
@@ -12549,7 +12585,9 @@ var MATH_PLUGIN_MANIFEST = {
   // (0028 revision 4); a lesson that asks such a pair requires 0.12.1 (`place-value-times-ten-digit-one-times`),
   // other times-ten lessons still 0.11.0. 0.12.2: on the times-ten card ten parts put together are seen flying
   // into the one they become (owner review, 2026-11-29; 0028 revision 5); lessons' requirements are unchanged.
-  version: "0.12.2",
+  // 0.13.0: the figure, the `figure` builder on the core geometry kind (decision 0030); its lessons require the
+  // player's geometry features (0.21.0), not this plugin.
+  version: "0.13.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.1.0" },
   ollCore: ">=0.10.0"
@@ -12602,6 +12640,14 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   // Decision 0029: the player draws and plays the place-value compare card (its demonstration by "compared", its
   // judgements and its sign, its task ending on the true sign); a lesson that only demonstrates it needs that player too.
   "card:place_value_compare": "0.20.0",
+  // Decision 0030, the figure: an older player would draw the numbered grid a plain figure leaves out (giving away a
+  // length the lesson asks for), every step of a construction at once, no angle or length it computes, and a ray or
+  // a line as a segment.
+  "geometry:frame": "0.21.0",
+  "geometry:appears-from": "0.21.0",
+  "geometry:angle-marks": "0.21.0",
+  "geometry:segment-lengths": "0.21.0",
+  "geometry:extended-segments": "0.21.0",
   // Decision 0025: a card-level field bound by its bare name (the chart's number); an older player cannot place it.
   "value-bindings:card-field": "0.16.0",
   // Decision 0023 amendment 1: a row of blanks answered in one go; an older player has no such question.
@@ -13566,7 +13612,7 @@ function validateContentFragments(content, path) {
 }
 function collectAddressableContent(content, path = "/content") {
   const result = validateContentFragments(content, path);
-  for (const field of ["curves", "points", "guides", "regions", "elements", "edges", "polygons", "regular_polygons", "circles", "segments", "arcs", "objects", "sections", "highlights", "selections", "jumps", "intervals", "fractions", "places"]) {
+  for (const field of ["curves", "points", "guides", "regions", "elements", "edges", "polygons", "regular_polygons", "circles", "segments", "arcs", "angle_marks", "objects", "sections", "highlights", "selections", "jumps", "intervals", "fractions", "places"]) {
     if (!content?.[field])
       continue;
     for (const [index, item] of content[field].entries()) {
@@ -13835,6 +13881,30 @@ function validateGeometryContent(action, path, variables) {
   if (content.axes.equal_scale !== true) {
     fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/content/axes/equal_scale`, "Geometry requires equal_scale=true");
   }
+  if (content.frame !== void 0 && !GEOMETRY_FRAMES.includes(content.frame)) {
+    fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/content/frame`, `Geometry frame must be one of ${GEOMETRY_FRAMES.join(", ")}`);
+  }
+  if (content.length_unit !== void 0 && (typeof content.length_unit !== "string" || content.length_unit.length > 16)) {
+    fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/content/length_unit`, "A length unit is a string of at most 16 characters");
+  }
+  for (const field of GEOMETRY_PART_FIELDS) {
+    if (!Array.isArray(content[field]))
+      continue;
+    content[field].forEach((item, index) => {
+      if (item?.appears_from === void 0)
+        return;
+      const appearsPath = `${path}/content/${field}/${index}/appears_from`;
+      requireObject(item.appears_from, appearsPath);
+      if (Object.keys(item.appears_from).some((key) => key !== "variable" && key !== "value")) {
+        fail("OLL_INVALID_OPERATION_PAYLOAD", appearsPath, "appears_from has only variable and value");
+      }
+      requireVariableAlias(item.appears_from.variable, `${appearsPath}/variable`);
+      if (!variables.has(item.appears_from.variable)) {
+        fail("OLL_REFERENCE_NOT_FOUND", `${appearsPath}/variable`, `Lesson variable '${item.appears_from.variable}' is not defined`);
+      }
+      requireFiniteNumber(item.appears_from.value, `${appearsPath}/value`);
+    });
+  }
   requireArray(content.points, `${path}/content/points`);
   const pointAliases = /* @__PURE__ */ new Set();
   content.points.forEach((point, index) => {
@@ -13936,9 +14006,41 @@ function validateGeometryContent(action, path, variables) {
         requireFiniteNumber(item.start_angle, `${itemPath}/start_angle`);
         requireFiniteNumber(item.end_angle, `${itemPath}/end_angle`);
       }
+      if (field === "segments") {
+        if (item.extend !== void 0 && item.extend !== "ray" && item.extend !== "line") {
+          fail("OLL_INVALID_OPERATION_PAYLOAD", `${itemPath}/extend`, "A segment extends as a ray or a line");
+        }
+        if (item.show_length !== void 0 && item.show_length !== true) {
+          fail("OLL_INVALID_OPERATION_PAYLOAD", `${itemPath}/show_length`, "show_length must be true");
+        }
+        if (item.show_length === true && item.extend !== void 0) {
+          fail("OLL_INVALID_OPERATION_PAYLOAD", `${itemPath}/show_length`, "A ray or a line has no length to show");
+        }
+      }
+    });
+  }
+  if (content.angle_marks !== void 0) {
+    requireArray(content.angle_marks, `${path}/content/angle_marks`);
+    if (content.angle_marks.length > 16)
+      fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/content/angle_marks`, "At most 16 angle marks");
+    content.angle_marks.forEach((mark, index) => {
+      const markPath = `${path}/content/angle_marks/${index}`;
+      requireObject(mark, markPath);
+      requireAlias(mark.as, `${markPath}/as`);
+      for (const reference of ["at", "from", "to"])
+        requirePointReference(mark[reference], `${markPath}/${reference}`);
+      if ((/* @__PURE__ */ new Set([mark.at, mark.from, mark.to])).size < 3) {
+        fail("OLL_INVALID_OPERATION_PAYLOAD", markPath, "An angle mark needs three different points");
+      }
+      if (mark.show !== "mark" && mark.show !== "size")
+        fail("OLL_INVALID_OPERATION_PAYLOAD", `${markPath}/show`, "An angle mark shows a mark or its size");
+      if (mark.label !== void 0)
+        requireString(mark.label, `${markPath}/label`);
     });
   }
 }
+var GEOMETRY_FRAMES = ["coordinates", "grid", "plain"];
+var GEOMETRY_PART_FIELDS = ["points", "polygons", "circles", "segments", "arcs", "angle_marks"];
 function validateScene3dContent(action, path, variables) {
   if (action.kind !== "scene3d")
     return;
@@ -14959,7 +15061,7 @@ function stableId(host, type, alias) {
 }
 function normalizeAddressableContent(_host, nodeId, content) {
   const clone = structuredClone(content);
-  for (const field of ["fragments", "curves", "points", "guides", "regions", "elements", "edges", "polygons", "regular_polygons", "circles", "segments", "arcs", "objects", "sections", "highlights", "selections", "jumps", "intervals", "fractions", "places"]) {
+  for (const field of ["fragments", "curves", "points", "guides", "regions", "elements", "edges", "polygons", "regular_polygons", "circles", "segments", "arcs", "angle_marks", "objects", "sections", "highlights", "selections", "jumps", "intervals", "fractions", "places"]) {
     if (!Array.isArray(clone?.[field]))
       continue;
     clone[field] = clone[field].map((item) => {
@@ -14980,6 +15082,10 @@ function normalizeAddressableContent(_host, nodeId, content) {
       }
       if (field === "arcs") {
         normalized.center = `${nodeId}:fragment:${item.center}`;
+      }
+      if (field === "angle_marks") {
+        for (const reference of ["at", "from", "to"])
+          normalized[reference] = `${nodeId}:fragment:${item[reference]}`;
       }
       if (field === "jumps" && typeof item.from === "string" && numberLineValue(item.from) === void 0) {
         normalized.from = `${nodeId}:fragment:${item.from}`;
@@ -15393,6 +15499,17 @@ function formatBoundNumericLabel(value2, format) {
 }
 function evaluateContentBindings(content, variables) {
   const evaluated = structuredClone(content);
+  for (const field of GEOMETRY_PART_FIELDS) {
+    for (const item of Array.isArray(evaluated[field]) ? evaluated[field] : []) {
+      if (!item || typeof item !== "object" || item.appears_from === void 0)
+        continue;
+      const value2 = variables[item.appears_from.variable];
+      if (Number.isFinite(value2) && value2 >= Number(item.appears_from.value) - 1e-9)
+        delete item.appears_hidden;
+      else
+        item.appears_hidden = true;
+    }
+  }
   for (const binding of Array.isArray(evaluated.bindings) ? evaluated.bindings : []) {
     if (binding.hide_when_undefined === true)
       delete bindingTarget(evaluated, binding.target).record.binding_undefined;
