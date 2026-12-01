@@ -1209,9 +1209,21 @@ function validateCompiledVisualEffects(lesson: AuthoringLesson): void {
   if (required.size === 0) return;
 
   const visualExpressions: unknown[] = [];
+  // A geometry part shown from a lesson number's value on (OLL decision 0030, `appears_from`; the figure's steps): the
+  // number changes the figure where its range crosses that value, though no formula names it (figure paid run 1,
+  // 2026-12-01: a construction's step number was refused three times and the lesson lost).
+  const stepThresholds: Array<{ variable: string; value: number }> = [];
   lesson.steps.forEach((step) => step.beats.forEach((beat) => beat.actions.forEach((action) => {
     if (action.do !== "write" || !NUMBER_DRIVEN_KINDS.has(action.kind)) return;
     const content = action.content as Record<string, unknown>;
+    if (action.kind === "geometry") {
+      for (const field of ["points", "polygons", "circles", "segments", "arcs", "angle_marks"]) {
+        for (const part of Array.isArray(content[field]) ? content[field] as unknown[] : []) {
+          const appears = (part as { appears_from?: { variable?: unknown; value?: unknown } } | null)?.appears_from;
+          if (typeof appears?.variable === "string" && typeof appears.value === "number") stepThresholds.push({ variable: appears.variable, value: appears.value });
+        }
+      }
+    }
     const bindings = Array.isArray(content.bindings) ? content.bindings : [];
     bindings.forEach((binding) => {
       if (binding && typeof binding === "object" && !Array.isArray(binding)) {
@@ -1230,6 +1242,11 @@ function validateCompiledVisualEffects(lesson: AuthoringLesson): void {
   })));
 
   for (const [variable, path] of required) {
+    const steps = stepThresholds.filter((threshold) => threshold.variable === variable);
+    if (steps.length) {
+      const stepped = (lesson.lesson.variables ?? []).find((candidate) => candidate.as === variable);
+      if (stepped && steps.some(({ value }) => stepped.min < value && value <= stepped.max)) continue;
+    }
     const matchingExpressions = visualExpressions.filter((expression) => (
       expressionReferencesVariable(expression, variable)
     ));

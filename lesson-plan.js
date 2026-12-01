@@ -27866,9 +27866,18 @@ function validateCompiledVisualEffects(lesson) {
   });
   if (required.size === 0) return;
   const visualExpressions = [];
+  const stepThresholds = [];
   lesson.steps.forEach((step) => step.beats.forEach((beat) => beat.actions.forEach((action) => {
     if (action.do !== "write" || !NUMBER_DRIVEN_KINDS.has(action.kind)) return;
     const content = action.content;
+    if (action.kind === "geometry") {
+      for (const field of ["points", "polygons", "circles", "segments", "arcs", "angle_marks"]) {
+        for (const part of Array.isArray(content[field]) ? content[field] : []) {
+          const appears = part?.appears_from;
+          if (typeof appears?.variable === "string" && typeof appears.value === "number") stepThresholds.push({ variable: appears.variable, value: appears.value });
+        }
+      }
+    }
     const bindings = Array.isArray(content.bindings) ? content.bindings : [];
     bindings.forEach((binding) => {
       if (binding && typeof binding === "object" && !Array.isArray(binding)) {
@@ -27885,6 +27894,11 @@ function validateCompiledVisualEffects(lesson) {
     }
   })));
   for (const [variable, path] of required) {
+    const steps = stepThresholds.filter((threshold) => threshold.variable === variable);
+    if (steps.length) {
+      const stepped = (lesson.lesson.variables ?? []).find((candidate) => candidate.as === variable);
+      if (stepped && steps.some(({ value: value2 }) => stepped.min < value2 && value2 <= stepped.max)) continue;
+    }
     const matchingExpressions = visualExpressions.filter((expression) => expressionReferencesVariable(expression, variable));
     if (matchingExpressions.length === 0) {
       fail2(
