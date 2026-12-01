@@ -241,6 +241,8 @@ test("the provider schema: a request offering the figure carries its one object;
   `);
   assert.deepEqual(Object.keys(schema), ["figure"]);
   assert.deepEqual(schema.figure.required, ["frame", "points"]);
+  // Every part the guidance lets the model mark with "?" has a label (review of #226).
+  for (const part of ["points", "segments", "polygons", "circles", "arcs", "angles"]) assert.ok(schema.figure.properties[part].items.properties.label, part);
   assert.equal(JSON.stringify(schema).includes("\"type\":\"number\""), false, "no number field: each would become a decimal's mantissa and scale");
 });
 
@@ -282,4 +284,31 @@ test("a stubbed generation run: the model's figure is lowered, reads its lesson 
   const angle = result.variables.find((variable) => variable.as === "number_01");
   assert.deepEqual([angle.initial, angle.min, angle.max, angle.unit], [65, 10, 170, "°"]);
   assert.deepEqual(result.plugins, { math: "0.13.0", shared: "0.1.0" });
+});
+
+test("review of #226: the model's own formula length, empty fields left out, its own words in a refusal, the right section", () => {
+  const base = EXAMPLES["fig-4-straight-angle"];
+  const three = [{ initial: 80, min: 60, max: 100, label: "a" }, { initial: 90, min: 70, max: 110, label: "b" }, { initial: 100, min: 80, max: 120, label: "c" }];
+  const variants = {
+    // 12 characters as written; 33 once n1, n2, n3 are the lesson's variables. The limit is the model's text.
+    "fourth-angle": { ...base, numbers: three, figure: { ...base.figure, points: [...base.figure.points.slice(0, 3), { name: "C", from: "O", distance: "3", angle: "360-n1-n2-n3" }] } },
+    // Unused position fields written empty or null are fields left out.
+    "empty-fields": { ...base, figure: { ...base.figure, x: null, points: [...base.figure.points.slice(0, 3), { name: "C", from: "O", distance: "3", angle: "n1", x: "", y: "", image_of: null }] } },
+    // A slide's bad formula is named by the model's field, by[0].
+    "bad-slide": { ...base, figure: { ...base.figure, points: [...base.figure.points, { name: "D", image_of: "C", move: "slide", by: ["n1+", "0"] }] } },
+    // A grid needs its ranges.
+    "grid-no-range": { ...base, figure: { ...base.figure, frame: "grid" } },
+  };
+  const result = withTrial(compileScript(Object.entries(variants)));
+  assert.equal(result["fourth-angle"].error, undefined, result["fourth-angle"].message);
+  assert.ok(result["fourth-angle"].content.bindings.some((binding) => binding.expression.includes("number_03")));
+  assert.equal(result["fourth-angle"].content.bindings.some((binding) => /\bn\d\b/u.test(binding.expression)), false);
+  assert.equal(result["empty-fields"].error, undefined, result["empty-fields"].message);
+  assert.equal(result["bad-slide"].error, "LESSON_PLAN_CAPABILITY_PARAMETER");
+  assert.match(result["bad-slide"].message, /by\[0\]/u);
+  assert.doesNotMatch(result["bad-slide"].message, /move\.|number_0/u);
+  assert.match(result["grid-no-range"].message, /range/u);
+  // The figure is created in the first section: a unit refusal names it, so a repair rewrites that section.
+  const radians = withTrial(compileScript([["radians", { ...base, numbers: [{ initial: 1, min: 0.2, max: 3, label: "angle", unit: "rad" }] }]]));
+  assert.match(radians.radians.path, /sections\[0\]/u);
 });

@@ -26,7 +26,7 @@ const PLACE_VALUE_CHART_GUIDANCE_HEAD = "数位表：照读法、展开式或每
 const PLACE_VALUE_CHART_GUIDANCE_TAIL = "，也不用于低年级的十个一换一个十（用方块）。数值依次是题目的数和练习的数（另一个数，不是题目的，免得孩子照抄演示），数值写这个数本身（如 0.309），不写 0：表一开始是空的，由程序摆，写实际大小（26.075），最多三位小数。given 是卡片上给出的：摆数写 name（读法）、expanded（值的和，如 4,000 + 50）、expanded_factors（如 4 × 1,000 + 5 × 10）或 place_counts（如 8个千、6个十和3个一）；拆数写 numeral，拆的数有小数时整数部分英文课不超过三位、中文课不超过四位。只有一位不是零的数（4000、0.05）不用 expanded，也不拆。带乘号的小数写法（3 × (1/10)）只用于英文五年级的小数题或题目自己这样写；中文课用 place_counts（3个0.1、9个0.01和2个0.001）或值的和（0.3 + 0.09 + 0.002）。卡片上的读法、展开式和数字都由程序写。摆数演示时把题目的数动画到表上现在的值：从 0 起，每一步摆上一位或几位，通常从最高位起（60408：先到 60000，再到 60400，最后 60408）；后面的节再写这个数，表不变。拆数演示时把题目的数动画到表上还剩的：每一步拿出一位或几位，如 60408 先到 408，再到 8，最后到 0。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。练习：要留练习时写一道 card_activities，孩子在表上摆出或拆开练习的数；摆数题的 goal 和提示不写练习的数（卡片上已经给出它的读法或展开式）；拆完以后程序出一行空，写每一部分是多少。说数位用名字（千位、十分位、hundreds），不说怎么点卡片";
 
 // The figure's card text (scope note, 2026-11-30): what the model writes, in the order it writes it.
-const FIGURE_GUIDANCE = "图形：在坐标平面（frame 写 coordinates，并写 x、y 的 min 和 max）、只有格子的网格（grid）或白纸（plain）上画点、线段、射线、直线、多边形、圆、圆弧和角。点按题目命名，位置三选一：x 和 y；from 一个点，写 distance 和 angle（度，从向右开始逆时针）；image_of 一个点，写 move 和 by：slide 的 by 是 [向右, 向上]，turn 是 [角度, 中心点]，reflect 是 [两个点]（关于过这两点的直线），scale 是 [倍数, 中心点]。数值写数，或写由滑块驱动的短公式（n1、180-n1、2*n1）。长度和角度由程序算，不写度量：要显示长度给线段写 show_length，要显示角的大小写 show: size（mark 只画记号，直角画成方块）；题目问的量写 label \"?\"。segments 的 kind 写 ray 或 line 时由程序延长到边。分步作图时给后出现的部分写 appears（number 写 n1，from 写它出现时 n1 的值）。辅助点写 hidden。最多 12 个点。图形画好后不修改；不画曲线（用函数图）。";
+const FIGURE_GUIDANCE = "图形：在坐标平面（frame 写 coordinates）、只有格子的网格（grid）或白纸（plain）上画点、线段、射线、直线、多边形、圆、圆弧和角。点按题目命名，位置三选一：x 和 y；from 一个点，写 distance 和 angle（度，从向右开始逆时针）；image_of 一个点，写 move 和 by：slide 的 by 是 [向右, 向上]，turn 是 [角度, 中心点]，reflect 是 [两个点]（关于过这两点的直线），scale 是 [倍数, 中心点]。数值写数，或写由滑块驱动的短公式（n1、180-n1、2*n1）。长度和角度由程序算，不写度量：要显示长度给线段写 show_length，要显示角的大小写 show: size（mark 只画记号，直角画成方块）；题目问的量在它的线段、多边形、圆或圆弧上写 label \"?\"。segments 的 kind 写 ray 或 line 时由程序延长到边。分步作图时给后出现的部分写 appears（number 写 n1，from 写它出现时 n1 的值）。coordinates 和 grid 都要写 x、y 的 min 和 max；plain 不写，由程序按点的位置定范围。辅助点写 hidden。最多 12 个点；圆和圆弧合计最多 8 个；线段、多边形和角合计最多 16 个；一个公式最多 32 个字符。图形画好后不修改；不画曲线（用函数图）。";
 
 export const MATH_RECIPES = {
   function_plot: {
@@ -662,9 +662,9 @@ const MATH_SCHEMA_PROPERTIES = {
     segments: { type: "array", maxItems: 16, items: { type: "object", properties: {
       from: text, to: text, kind: { enum: ["segment", "ray", "line"] }, dashed: { type: "boolean" }, show_length: { type: "boolean" }, label: text, appears: FIGURE_APPEARS,
     }, required: ["from", "to"] } },
-    polygons: { type: "array", maxItems: 8, items: { type: "object", properties: { corners: { type: "array", minItems: 3, maxItems: 12, items: text }, appears: FIGURE_APPEARS }, required: ["corners"] } },
-    circles: { type: "array", maxItems: 8, items: { type: "object", properties: { center: text, radius: text, through: text, appears: FIGURE_APPEARS }, required: ["center"] } },
-    arcs: { type: "array", maxItems: 8, items: { type: "object", properties: { center: text, radius: text, from: text, to: text, appears: FIGURE_APPEARS }, required: ["center", "radius", "from", "to"] } },
+    polygons: { type: "array", maxItems: 8, items: { type: "object", properties: { corners: { type: "array", minItems: 3, maxItems: 12, items: text }, label: text, appears: FIGURE_APPEARS }, required: ["corners"] } },
+    circles: { type: "array", maxItems: 8, items: { type: "object", properties: { center: text, radius: text, through: text, label: text, appears: FIGURE_APPEARS }, required: ["center"] } },
+    arcs: { type: "array", maxItems: 8, items: { type: "object", properties: { center: text, radius: text, from: text, to: text, label: text, appears: FIGURE_APPEARS }, required: ["center", "radius", "from", "to"] } },
     angles: { type: "array", maxItems: 16, items: { type: "object", properties: {
       at: text, from: text, to: text, show: { enum: ["mark", "size"] }, label: text, appears: FIGURE_APPEARS,
     }, required: ["at", "from", "to", "show"] } },

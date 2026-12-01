@@ -388,7 +388,7 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
   figure: {
     numbers_from_parameters: (parameters) => figureNumbers(parameters),
     bound_numbers: (content) => figureNumbers(content.parameters),
-    before_compile: (content, plan, sectionIndex) => figureDegreeUnits(content, plan, `$lessonPlan.sections[${sectionIndex - 1}].visual`),
+    before_compile: (content, plan, sectionIndex) => figureDegreeUnits(content, plan, `$lessonPlan.sections[${sectionIndex}].visual`),
   },
 };
 

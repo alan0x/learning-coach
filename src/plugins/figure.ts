@@ -5,8 +5,9 @@
 // decisions 2 and 3).
 //
 // The model writes each value as text: a number ("3", "-1.5") or a short formula in the lesson numbers ("n1", "180-n1").
-// The program reads which lesson numbers a figure uses from those formulas (`numbers_in_parameters`), renames n1 to the
-// lesson's variable and hands the builder its typed input.
+// The program reads which lesson numbers a figure uses from those formulas (`numbers_in_parameters`) and hands the
+// builder the formulas as the model wrote them, so the builder's 32-character limit is the model's own text. The lesson's
+// variables (number_01) replace n1 in what the builder wrote (review of #226: renamed first, "360-n1-n2-n3" was refused).
 import { buildFigure, FIGURE_LIMITS, type FigureInput, type FigureMove, type FigurePoint, type FigureValue } from "octos-lesson-language/plugin-math";
 import type { LessonPlan, LessonPlanVisualContent } from "../lesson-plan.js";
 import { fail, variableAlias } from "../recipe-kit.js";
@@ -19,6 +20,9 @@ const NUMERAL = /^\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*$/u;
 
 type Json = unknown;
 type FigureRecord = Record<string, Json>;
+
+/** A field the model wrote: an empty text or null is a field left out (review of #226). */
+const present = (value: Json): boolean => value !== undefined && value !== null && value !== "";
 
 /** A number written as a number or as its numeral ("2", "-1.5"); undefined for anything else. */
 function numeral(value: Json): number | undefined {
@@ -102,30 +106,29 @@ export function buildModelFigure(options: {
   const numbers = used.map((number) => {
     const definition = plan.numbers?.[number - 1];
     if (!definition) fail("LESSON_PLAN_NUMBER_REFERENCE", path, `n${number} is not one of the lesson's numbers`);
-    return { name: variableAlias(number), initial: definition.initial, min: definition.min, max: definition.max };
+    return { name: `n${number}`, initial: definition.initial, min: definition.min, max: definition.max };
   });
-  const rename = (text: string) => text.replace(NUMBER_NAME, (_match, digits: string) => variableAlias(Number(digits)));
   const value = (raw: Json, at: string): FigureValue => {
     if (typeof raw === "number") return raw;
     if (typeof raw !== "string" || !raw.trim()) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "write a number or a formula in the lesson numbers");
-    return NUMERAL.test(raw) ? Number(raw) : rename(raw.trim());
+    return NUMERAL.test(raw) ? Number(raw) : raw.trim();
   };
-  const optionalValue = (raw: Json, at: string): FigureValue | undefined => (raw === undefined || raw === null || raw === "" ? undefined : value(raw, at));
+  const optionalValue = (raw: Json, at: string): FigureValue | undefined => (present(raw) ? value(raw, at) : undefined);
   const name = (raw: Json, at: string): string => {
     if (typeof raw !== "string" || !raw.trim()) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "name a point written in points");
     return raw.trim();
   };
   const label = (raw: Json): { label?: string } => (typeof raw === "string" ? { label: raw } : {});
   const appears = (raw: Json, at: string): { appears?: { number: string; from: number } } => {
-    if (raw === undefined || raw === null) return {};
+    if (!present(raw)) return {};
     const from = isRecord(raw) ? numeral(raw.from) : undefined;
     if (!isRecord(raw) || typeof raw.number !== "string" || from === undefined) {
       fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "appears names a lesson number (n1) and the value it shows the part from");
     }
-    return { appears: { number: rename(raw.number.trim()), from } };
+    return { appears: { number: raw.number.trim(), from } };
   };
   const axis = (raw: Json, at: string) => {
-    if (raw === undefined) return undefined;
+    if (!present(raw)) return undefined;
     const [min, max] = isRecord(raw) ? [numeral(raw.min), numeral(raw.max)] : [];
     if (!isRecord(raw) || min === undefined || max === undefined) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "an axis has min and max, as numbers");
     return { min, max, ...label(raw.label) };
@@ -137,10 +140,10 @@ export function buildModelFigure(options: {
       name: name(point.name, `${at}.name`), ...label(point.label),
       ...(point.hidden === true ? { hidden: true } : {}), ...appears(point.appears, `${at}.appears`),
     };
-    const ways = [point.x !== undefined || point.y !== undefined, point.from !== undefined, point.image_of !== undefined].filter(Boolean).length;
+    const ways = [present(point.x) || present(point.y), present(point.from), present(point.image_of)].filter(Boolean).length;
     if (ways !== 1) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "give a point one way: x and y; from, distance and angle; or image_of and move");
-    if (point.x !== undefined || point.y !== undefined) return { ...common, x: value(point.x, `${at}.x`), y: value(point.y, `${at}.y`) };
-    if (point.from !== undefined) {
+    if (present(point.x) || present(point.y)) return { ...common, x: value(point.x, `${at}.x`), y: value(point.y, `${at}.y`) };
+    if (present(point.from)) {
       return { ...common, from: name(point.from, `${at}.from`), distance: value(point.distance, `${at}.distance`), angle: value(point.angle, `${at}.angle`) };
     }
     const by = Array.isArray(point.by) ? point.by : [];
@@ -168,7 +171,7 @@ export function buildModelFigure(options: {
     points,
     segments: list(figure.segments).map((segment, index) => {
       const at = `${path}.segments[${index}]`;
-      const kind = segment.kind === undefined ? undefined : (["segment", "ray", "line"] as Json[]).includes(segment.kind) ? segment.kind as "segment" | "ray" | "line"
+      const kind = !present(segment.kind) ? undefined : (["segment", "ray", "line"] as Json[]).includes(segment.kind) ? segment.kind as "segment" | "ray" | "line"
         : fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.kind`, "kind is segment, ray or line");
       return {
         from: name(segment.from, `${at}.from`), to: name(segment.to, `${at}.to`), ...(kind ? { kind } : {}),
@@ -186,7 +189,7 @@ export function buildModelFigure(options: {
       const radius = optionalValue(circle.radius, `${at}.radius`);
       return {
         center: name(circle.center, `${at}.center`), ...(radius !== undefined ? { radius } : {}),
-        ...(circle.through !== undefined ? { through: name(circle.through, `${at}.through`) } : {}),
+        ...(present(circle.through) ? { through: name(circle.through, `${at}.through`) } : {}),
         ...label(circle.label), ...appears(circle.appears, `${at}.appears`),
       };
     }),
@@ -206,9 +209,40 @@ export function buildModelFigure(options: {
       };
     }),
   };
+  let built: ReturnType<typeof buildFigure>;
   try {
-    return buildFigure(input);
+    built = buildFigure(input);
   } catch (error) {
-    return fail("LESSON_PLAN_CAPABILITY_PARAMETER", path, (error as Error).message);
+    return fail("LESSON_PLAN_CAPABILITY_PARAMETER", path, modelWords((error as Error).message));
   }
+  const alias = (name: string) => name.replace(NUMBER_NAME, (_match, digits: string) => variableAlias(Number(digits)));
+  for (const action of built.actions) renameNumbers(action.content, alias);
+  const bindings = built.actions.flatMap((action) => ((action.content as FigureRecord | undefined)?.bindings ?? []) as Array<{ expression: string }>);
+  if (bindings.some((binding) => binding.expression.length > BINDING_LENGTH)) {
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", path, "the figure's formulas are too long once written out: use shorter formulas or fewer lesson numbers in one formula");
+  }
+  return { ...built, degree_numbers: built.degree_numbers.map(alias) };
+}
+
+/** OLL's longest binding formula. */
+const BINDING_LENGTH = 256;
+
+/** The lesson's variables in place of n1, n2 in what the builder wrote: binding formulas and the variables parts name. */
+function renameNumbers(value: Json, alias: (name: string) => string): void {
+  if (Array.isArray(value)) { for (const item of value) renameNumbers(item, alias); return; }
+  if (!isRecord(value)) return;
+  for (const [key, field] of Object.entries(value)) {
+    if (key === "expression" && typeof field === "string") value[key] = alias(field);
+    else if (key === "variable" && typeof field === "string" && /^n\d{1,2}$/u.test(field)) value[key] = alias(field);
+    else renameNumbers(field, alias);
+  }
+}
+
+/** A builder message in the model's words: its move fields are the model's `by` (review of #226). */
+function modelWords(message: string): string {
+  return message
+    .replace(/\.move\.(?:slide|reflect)\[(\d)\]/gu, ".by[$1]")
+    .replace(/\.move\.(?:turn|scale)\b/gu, ".by[0]")
+    .replace(/\.move\.about\b/gu, ".by[1]")
+    .replace(/\.move\.(?:slide|reflect)\b/gu, ".by");
 }
