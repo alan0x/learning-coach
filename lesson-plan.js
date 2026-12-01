@@ -27871,9 +27871,11 @@ function validateCompiledVisualEffects(lesson) {
     if (action.do !== "write" || !NUMBER_DRIVEN_KINDS.has(action.kind)) return;
     const content = action.content;
     if (action.kind === "geometry") {
-      for (const field of ["points", "polygons", "circles", "segments", "arcs", "angle_marks"]) {
+      for (const field of GEOMETRY_PART_FIELDS) {
         for (const part of Array.isArray(content[field]) ? content[field] : []) {
-          const appears = part?.appears_from;
+          const shown = part;
+          if (shown?.visible === false) continue;
+          const appears = shown?.appears_from;
           if (typeof appears?.variable === "string" && typeof appears.value === "number") stepThresholds.push({ variable: appears.variable, value: appears.value });
         }
       }
@@ -27897,7 +27899,9 @@ function validateCompiledVisualEffects(lesson) {
     const steps = stepThresholds.filter((threshold) => threshold.variable === variable);
     if (steps.length) {
       const stepped = (lesson.lesson.variables ?? []).find((candidate) => candidate.as === variable);
-      if (stepped && steps.some(({ value: value2 }) => stepped.min < value2 && value2 <= stepped.max)) continue;
+      const step = stepped?.control?.step;
+      const highest = stepped === void 0 ? void 0 : typeof step === "number" && step > 0 ? stepped.min + Math.floor((stepped.max - stepped.min) / step + 1e-9) * step : stepped.max;
+      if (stepped && highest !== void 0 && steps.some(({ value: value2 }) => stepped.min < value2 && value2 <= highest + 1e-9)) continue;
     }
     const matchingExpressions = visualExpressions.filter((expression) => expressionReferencesVariable(expression, variable));
     if (matchingExpressions.length === 0) {
