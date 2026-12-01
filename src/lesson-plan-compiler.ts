@@ -1,6 +1,6 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
-import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
+import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
 import { PLUGIN_COMPILERS, VISUAL_COMPILERS } from "./plugins/compilers.js";
@@ -1209,9 +1209,25 @@ function validateCompiledVisualEffects(lesson: AuthoringLesson): void {
   if (required.size === 0) return;
 
   const visualExpressions: unknown[] = [];
+  // A geometry part shown from a lesson number's value on (OLL decision 0030, `appears_from`; the figure's steps): the
+  // number changes the figure where its range crosses that value, though no formula names it (figure paid run 1,
+  // 2026-12-01: a construction's step number was refused three times and the lesson lost).
+  const stepThresholds: Array<{ variable: string; value: number }> = [];
   lesson.steps.forEach((step) => step.beats.forEach((beat) => beat.actions.forEach((action) => {
     if (action.do !== "write" || !NUMBER_DRIVEN_KINDS.has(action.kind)) return;
     const content = action.content as Record<string, unknown>;
+    if (action.kind === "geometry") {
+      // OLL's own list of the parts that take `appears_from`, so a part it adds later is read here too (review of #227).
+      for (const field of GEOMETRY_PART_FIELDS) {
+        for (const part of Array.isArray(content[field]) ? content[field] as unknown[] : []) {
+          const shown = part as { visible?: unknown; appears_from?: { variable?: unknown; value?: unknown } } | null;
+          // A part the board never draws (a hidden helper point) changes nothing on screen when it appears.
+          if (shown?.visible === false) continue;
+          const appears = shown?.appears_from;
+          if (typeof appears?.variable === "string" && typeof appears.value === "number") stepThresholds.push({ variable: appears.variable, value: appears.value });
+        }
+      }
+    }
     const bindings = Array.isArray(content.bindings) ? content.bindings : [];
     bindings.forEach((binding) => {
       if (binding && typeof binding === "object" && !Array.isArray(binding)) {
@@ -1230,6 +1246,17 @@ function validateCompiledVisualEffects(lesson: AuthoringLesson): void {
   })));
 
   for (const [variable, path] of required) {
+    const steps = stepThresholds.filter((threshold) => threshold.variable === variable);
+    if (steps.length) {
+      const stepped = (lesson.lesson.variables ?? []).find((candidate) => candidate.as === variable);
+      // The highest value the number can take: its slider's last position when the slider has a step (min 0, max 4,
+      // step 3 stops at 3), else its maximum (review of #227). A part shows the change when the number can start below
+      // its step value and reach it.
+      const step = stepped?.control?.step;
+      const highest = stepped === undefined ? undefined
+        : typeof step === "number" && step > 0 ? stepped.min + Math.floor((stepped.max - stepped.min) / step + 1e-9) * step : stepped.max;
+      if (stepped && highest !== undefined && steps.some(({ value }) => stepped.min < value && value <= highest + 1e-9)) continue;
+    }
     const matchingExpressions = visualExpressions.filter((expression) => (
       expressionReferencesVariable(expression, variable)
     ));

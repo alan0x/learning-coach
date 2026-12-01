@@ -312,3 +312,49 @@ test("review of #226: the model's own formula length, empty fields left out, its
   const radians = withTrial(compileScript([["radians", { ...base, numbers: [{ initial: 1, min: 0.2, max: 3, label: "angle", unit: "rad" }] }]]));
   assert.match(radians.radians.path, /sections\[0\]/u);
 });
+
+test("paid run 1 (2026-12-01): a construction's step number, which only shows parts, is a number the learner can move", () => {
+  // FIG-07 was lost: its practice asked the learner to move the step number to the last step, and the compiled-effect
+  // check, which read only formulas, refused the task three times ("does not affect any compiled visual").
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { samplePlan } = await import(${here("./sample-plans.mjs")});
+    const out = {};
+    for (const [id, target, sliderStep] of [["in-range", 4, 1], ["no-part-at-the-end", 4, 1], ["hidden-only", 4, 1], ["unreachable-step", 3, 3]]) {
+      const plan = samplePlan("process_diagram");
+      const visual = plan.sections[0].moments[0].actions[0].content;
+      visual.capability = "figure";
+      const figure = ${JSON.stringify(EXAMPLES["fig-7-perpendicular-bisector"].figure)};
+      // A figure whose parts all show from 1 on still changes as the number crosses 1; one whose step lies outside the
+      // number's range does not change at all.
+      if (id === "no-part-at-the-end") for (const part of [...figure.points, ...figure.segments, ...figure.arcs, ...figure.angles]) if (part.appears) part.appears.from = "9";
+      // Review of #227: a step only on a hidden helper point shows nothing; a step the slider cannot land on (0 to 4
+      // by 3 stops at 0 and 3) is never reached.
+      if (id === "hidden-only") {
+        for (const part of [...figure.points, ...figure.segments, ...figure.arcs, ...figure.angles]) delete part.appears;
+        figure.points.push({ name: "H", x: "0", y: "1", hidden: true, appears: { number: "n1", from: "2" } });
+      }
+      if (id === "unreachable-step") {
+        for (const part of [...figure.points, ...figure.segments, ...figure.arcs, ...figure.angles]) delete part.appears;
+        figure.segments[0].appears = { number: "n1", from: "4" };
+      }
+      visual.parameters = { title: "construction", figure };
+      visual.numbers = [1];
+      plan.numbers = [{ initial: 0, min: 0, max: 4, label: "step", student_control: { kind: "slider", step: sliderStep } }];
+      plan.sections[0].reusable_items[0].capability = "figure";
+      plan.sections[0].student_activities = [{ kind: "number_target", prompt: "Move to the last step.", number_controls: [{ number: 1, controls: ["slider"] }], value: target, tolerance: 0.5, hints: ["Watch the figure."], hint_after_attempts: 2, success_message: "Done." }];
+      try {
+        const compiled = api.compileAndValidateLessonPlan(plan, { language: "en-US" });
+        out[id] = { tasks: (compiled.lesson.lesson.tasks ?? []).length };
+      } catch (error) {
+        out[id] = { error: error.code, path: error.path, message: error.message };
+      }
+    }
+    console.log(JSON.stringify(out));
+  `);
+  assert.equal(result["in-range"].error, undefined, result["in-range"].message);
+  assert.equal(result["in-range"].tasks, 1);
+  assert.equal(result["no-part-at-the-end"].error, "LESSON_PLAN_COMPILED_NO_EFFECT");
+  assert.equal(result["hidden-only"].error, "LESSON_PLAN_COMPILED_NO_EFFECT");
+  assert.equal(result["unreachable-step"].error, "LESSON_PLAN_COMPILED_NO_EFFECT");
+});
