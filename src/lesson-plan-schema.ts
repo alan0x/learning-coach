@@ -989,29 +989,44 @@ function lessonPlanSectionDraftShapeJsonSchema(
 
 /**
  * A recipe field that names a lesson number (`LESSON_NUMBER_NAME`) offers the section's numbers by the name its formulas
- * use: n1, n2… (the first request's section, any of the 16 an outline may plan). A section with no number to name has
- * no such field. A copy is changed: the recipes' schema pieces are shared by every request.
+ * use: n1, n2… (the first request's section, any of the 16 an outline may plan), wherever it sits in the schema. A
+ * section with no number to name has no such field, and no object that holds one: that object names a number by it (a
+ * figure part's `appears` with only its `from` is always refused; review of #229). A copy is changed: the recipes' schema
+ * pieces are shared by every request.
  */
 function offerLessonNumberNames(built: LessonPlanJsonSchema, numberIndexes: readonly number[]): LessonPlanJsonSchema {
   const schema = structuredClone(built);
   const names = numberIndexes.map((index) => `n${index}`);
   const marked = (value: unknown): boolean => Boolean(value && typeof value === "object" && (value as Record<string, unknown>)[LESSON_NUMBER_NAME_MARK] === true);
+  const holdsMarked = (value: unknown): boolean => {
+    const properties = value && typeof value === "object" ? (value as Record<string, unknown>).properties : undefined;
+    return Boolean(properties && typeof properties === "object" && Object.values(properties).some(marked));
+  };
   const visit = (candidate: unknown): void => {
-    if (Array.isArray(candidate)) { candidate.forEach(visit); return; }
+    if (Array.isArray(candidate)) {
+      candidate.forEach((item, index) => { if (marked(item)) candidate[index] = offered(); else visit(item); });
+      return;
+    }
     if (!candidate || typeof candidate !== "object") return;
     const record = candidate as Record<string, unknown>;
     const properties = record.properties as Record<string, unknown> | undefined;
-    if (properties && typeof properties === "object") {
+    if (names.length === 0 && properties && typeof properties === "object") {
       for (const [key, value] of Object.entries(properties)) {
-        if (!marked(value)) continue;
-        if (names.length > 0) properties[key] = { enum: names };
-        else {
-          delete properties[key];
-          if (Array.isArray(record.required)) record.required = record.required.filter((name) => name !== key);
-        }
+        if (!marked(value) && !holdsMarked(value)) continue;
+        delete properties[key];
+        if (Array.isArray(record.required)) record.required = record.required.filter((name) => name !== key);
       }
     }
-    for (const child of Object.values(record)) visit(child);
+    // A marked field is replaced where it sits: a property (visiting the properties map), an array's items, a list.
+    for (const [key, child] of Object.entries(record)) {
+      if (marked(child)) record[key] = offered();
+      else visit(child);
+    }
+  };
+  // Where a section has no number to name, a mark left outside an object's properties cannot be offered or left out.
+  const offered = () => {
+    if (names.length === 0) throw new Error("a lesson-number name outside an object's properties needs a number to offer");
+    return { enum: names };
   };
   visit(schema);
   return schema;

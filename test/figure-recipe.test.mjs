@@ -574,8 +574,9 @@ test("paid run 2 (2026-12-01): a part's appears names a lesson number from the s
   // A later section adds parts with the numbers it may use.
   assert.ok(result.later.length > 0);
   for (const number of result.later) assert.deepEqual(number, { enum: ["n2"] });
-  // A lesson with no numbers has nothing for appears to name.
-  for (const keys of result.none) assert.deepEqual(keys, ["from"]);
+  // A lesson with no numbers has nothing for appears to name, and no appears (review of #229: one with only its from is
+  // always refused).
+  assert.deepEqual(result.none, []);
   // The first request, written with its outline, offers the 16 numbers an outline may plan.
   assert.deepEqual(result.first, [JSON.stringify({ enum: Array.from({ length: 16 }, (_unused, index) => `n${index + 1}`) })]);
   // The mark is Coach's own, never sent; the recipe's shared schema keeps it for the next request.
@@ -585,7 +586,7 @@ test("paid run 2 (2026-12-01): a part's appears names a lesson number from the s
   // Written another way, the part is refused at its own field (one "parameters" in the path); never read as n1.
   const base = EXAMPLES["fig-1-map-walk"];
   const withAppears = (number) => ({ ...base, figure: { ...base.figure, segments: [{ ...base.figure.segments[0], appears: { number, from: "1" } }, base.figure.segments[1]] } });
-  const refused = withTrial(compileScript([["position", withAppears("1")], ["not-the-lessons", withAppears("n2")], ["by-name", withAppears("n1")]]));
+  const refused = withTrial(compileScript([["position", withAppears("1")], ["not-the-lessons", withAppears("n2")], ["by-name", withAppears("n1")], ["padded", withAppears("n01")]]));
   assert.equal(refused.position.error, "LESSON_PLAN_CAPABILITY_PARAMETER", refused.position.message);
   assert.match(refused.position.path, /\.content\.parameters\.figure\.segments\[0\]\.appears\.number$/u);
   assert.match(refused.position.message, /n1, n2…; '1' is not one/u);
@@ -593,6 +594,9 @@ test("paid run 2 (2026-12-01): a part's appears names a lesson number from the s
   assert.equal(refused["not-the-lessons"].error, "LESSON_PLAN_NUMBER_REFERENCE");
   for (const id of ["position", "not-the-lessons"]) assert.doesNotMatch(refused[id].path, /parameters\.parameters/u, refused[id].path);
   assert.equal(refused["by-name"].error, undefined, refused["by-name"].message);
+  // Review of #229: "n01" is not how the lesson names n1, refused at the same field with the same reason.
+  assert.match(refused.padded.path, /\.appears\.number$/u);
+  assert.match(refused.padded.message, /'n01' is not one/u);
 });
 
 test("paid run 2 (2026-12-01): a point whose coordinates the player shows keeps its label's words, not the coordinates written into it", () => {
@@ -605,12 +609,15 @@ test("paid run 2 (2026-12-01): a point whose coordinates the player shows keeps 
     ["shown", labelled(["School (2, 5)", "A(1,1)", "（3，4）"], true)],
     ["full-width", labelled(["学校：（-1.5，3）"], true)],
     ["not-shown", labelled(["School (2, 5)"], false)],
+    // Review of #229: an empty label stays empty; coordinates written as the formulas a moving point takes, a fraction, a
+    // leading-dot decimal or with a full stop after them are the coordinates too.
+    ["formulas", labelled(["", "School (n1, 5)", "P(x, y)", "A(1/2, .5).", "B (2*n1, n2+1)"], true)],
   ]));
-  for (const id of ["shown", "full-width", "not-shown"]) assert.equal(result[id].error, undefined, `${id}: ${result[id].message}`);
+  for (const id of ["shown", "full-width", "not-shown", "formulas"]) assert.equal(result[id].error, undefined, `${id}: ${result[id].message}`);
   const labels = (id) => result[id].content.points.map((point) => point.label);
-  const names = base.figure.points.map((point) => point.name);
-  // The words stay; a label of only coordinates leaves the name; the player writes the live coordinates after it.
-  assert.deepEqual(labels("shown").slice(0, 3), ["School", "A", names[2]]);
+  // The words stay; a label of only coordinates shows the coordinates alone; the player writes the live ones after it.
+  assert.deepEqual(labels("shown").slice(0, 3), ["School", "A", ""]);
+  assert.deepEqual(labels("formulas").slice(0, 5), ["", "School", "P", "A", "B"]);
   assert.equal(labels("full-width")[0], "学校");
   // Without show_coordinates the label is the model's, as written.
   assert.equal(labels("not-shown")[0], "School (2, 5)");

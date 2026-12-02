@@ -21079,7 +21079,7 @@ function buildModelFigure(options) {
       fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "appears names a lesson number (n1) and the value it shows the part from");
     }
     const number = raw.number.trim();
-    const index = /^n(\d{1,2})$/u.exec(number);
+    const index = /^n([1-9]\d?)$/u.exec(number);
     if (!index || !plan.numbers?.[Number(index[1]) - 1]) {
       fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.number`, `appears.number names one of the lesson's numbers as n1, n2\u2026; '${number}' is not one`);
     }
@@ -21218,11 +21218,11 @@ function buildModelFigure(options) {
   }
   return { ...built, degree_numbers: built.degree_numbers.map(alias) };
 }
-var WRITTEN_COORDINATES = /\s*[:：]?\s*[(（]\s*[-+−]?\d+(?:\.\d+)?\s*[,，、]\s*[-+−]?\d+(?:\.\d+)?\s*[)）]\s*$/u;
+var COORDINATE = String.raw`[-+−]?\s*(?:\d+(?:\.\d+)?|\.\d+|n\d{1,2}|[xy])(?:\s*[-+−*×/÷]\s*(?:\d+(?:\.\d+)?|\.\d+|n\d{1,2}|[xy]))*`;
+var WRITTEN_COORDINATES = new RegExp(String.raw`\s*[:：]?\s*[(（]\s*${COORDINATE}\s*[,，、]\s*${COORDINATE}\s*[)）]\s*[.。;；!！]?\s*$`, "u");
 function withoutCoordinates(label) {
   if (typeof label !== "string") return label;
-  const words = label.replace(WRITTEN_COORDINATES, "").trim();
-  return words || void 0;
+  return label.replace(WRITTEN_COORDINATES, "").trim();
 }
 var BINDING_LENGTH = 256;
 function renameNumbers(value2, alias) {
@@ -28935,25 +28935,36 @@ function offerLessonNumberNames(built, numberIndexes) {
   const schema = structuredClone(built);
   const names = numberIndexes.map((index) => `n${index}`);
   const marked = (value2) => Boolean(value2 && typeof value2 === "object" && value2[LESSON_NUMBER_NAME_MARK] === true);
+  const holdsMarked = (value2) => {
+    const properties = value2 && typeof value2 === "object" ? value2.properties : void 0;
+    return Boolean(properties && typeof properties === "object" && Object.values(properties).some(marked));
+  };
   const visit = (candidate) => {
     if (Array.isArray(candidate)) {
-      candidate.forEach(visit);
+      candidate.forEach((item, index) => {
+        if (marked(item)) candidate[index] = offered();
+        else visit(item);
+      });
       return;
     }
     if (!candidate || typeof candidate !== "object") return;
     const record10 = candidate;
     const properties = record10.properties;
-    if (properties && typeof properties === "object") {
+    if (names.length === 0 && properties && typeof properties === "object") {
       for (const [key, value2] of Object.entries(properties)) {
-        if (!marked(value2)) continue;
-        if (names.length > 0) properties[key] = { enum: names };
-        else {
-          delete properties[key];
-          if (Array.isArray(record10.required)) record10.required = record10.required.filter((name) => name !== key);
-        }
+        if (!marked(value2) && !holdsMarked(value2)) continue;
+        delete properties[key];
+        if (Array.isArray(record10.required)) record10.required = record10.required.filter((name) => name !== key);
       }
     }
-    for (const child of Object.values(record10)) visit(child);
+    for (const [key, child] of Object.entries(record10)) {
+      if (marked(child)) record10[key] = offered();
+      else visit(child);
+    }
+  };
+  const offered = () => {
+    if (names.length === 0) throw new Error("a lesson-number name outside an object's properties needs a number to offer");
+    return { enum: names };
   };
   visit(schema);
   return schema;

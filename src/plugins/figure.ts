@@ -133,7 +133,7 @@ export function buildModelFigure(options: {
     }
     // The number by its name, never its position or its value: "1" is not read as n1 (paid run 2, FIG-01).
     const number = raw.number.trim();
-    const index = /^n(\d{1,2})$/u.exec(number);
+    const index = /^n([1-9]\d?)$/u.exec(number);
     if (!index || !plan.numbers?.[Number(index[1]) - 1]) {
       fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.number`, `appears.number names one of the lesson's numbers as n1, n2…; '${number}' is not one`);
     }
@@ -260,19 +260,23 @@ export function buildModelFigure(options: {
   return { ...built, degree_numbers: built.degree_numbers.map(alias) };
 }
 
-/** A coordinate pair written at a label's end: "(2, 5)", "（2，5）", ": (-1.5, 3)". */
-const WRITTEN_COORDINATES = /\s*[:：]?\s*[(（]\s*[-+−]?\d+(?:\.\d+)?\s*[,，、]\s*[-+−]?\d+(?:\.\d+)?\s*[)）]\s*$/u;
+/**
+ * A coordinate pair written at a label's end: "(2, 5)", "（2，5）", ": (-1.5, 3)", "(.5, 1/2)", and as formulas a moving
+ * point's coordinates are written in: "(n1, 5)", "(x, y)", "(2*n1, n2+1)" (review of #229), with a full stop after it.
+ */
+const COORDINATE = String.raw`[-+−]?\s*(?:\d+(?:\.\d+)?|\.\d+|n\d{1,2}|[xy])(?:\s*[-+−*×/÷]\s*(?:\d+(?:\.\d+)?|\.\d+|n\d{1,2}|[xy]))*`;
+const WRITTEN_COORDINATES = new RegExp(String.raw`\s*[:：]?\s*[(（]\s*${COORDINATE}\s*[,，、]\s*${COORDINATE}\s*[)）]\s*[.。;；!！]?\s*$`, "u");
 
 /**
  * A point's label when the player writes its coordinates after it (`show_coordinates`): the label's words without the
  * coordinates the model also wrote at its end, which the player already shows and keeps up to date as the point moves
  * (paid run 2: FIG-06's "A(1,1)" showed as "A(1,1)(1, 1)", and FIG-01's moving "School (2, 5)" kept its first
- * position beside the new one). A label of only coordinates leaves the point's name.
+ * position beside the new one). A label of only coordinates, like an empty one, shows the coordinates alone (review of
+ * #229: not the point's name, which the model did not ask to show).
  */
 function withoutCoordinates(label: Json): Json {
   if (typeof label !== "string") return label;
-  const words = label.replace(WRITTEN_COORDINATES, "").trim();
-  return words || undefined;
+  return label.replace(WRITTEN_COORDINATES, "").trim();
 }
 
 /** OLL's longest binding formula. */
