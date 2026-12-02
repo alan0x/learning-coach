@@ -999,8 +999,11 @@ function offerLessonNumberNames(built: LessonPlanJsonSchema, numberIndexes: read
   const names = numberIndexes.map((index) => `n${index}`);
   const marked = (value: unknown): boolean => Boolean(value && typeof value === "object" && (value as Record<string, unknown>)[LESSON_NUMBER_NAME_MARK] === true);
   const holdsMarked = (value: unknown): boolean => {
-    const properties = value && typeof value === "object" ? (value as Record<string, unknown>).properties : undefined;
-    return Boolean(properties && typeof properties === "object" && Object.values(properties).some(marked));
+    const record = value && typeof value === "object" ? value as Record<string, unknown> : undefined;
+    const properties = record?.properties;
+    // A list of such objects too (the figure's `lesson_numbers`): an entry is its number, so no number, no list.
+    return Boolean(properties && typeof properties === "object" && Object.values(properties).some(marked))
+      || (record?.type === "array" && holdsMarked(record.items));
   };
   const visit = (candidate: unknown): void => {
     if (Array.isArray(candidate)) {

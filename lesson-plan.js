@@ -19812,6 +19812,7 @@ function compareWordsGiveAnswer(words, practice) {
 // src/plugins/figure-words.ts
 var FIGURE_FRAMES2 = ["coordinates", "grid", "plain"];
 var FIGURE_MOVES = ["slide", "turn", "reflect", "scale"];
+var FIGURE_NUMBER_MEANINGS = ["x", "y", "distance", "direction", "slide_x", "slide_y", "turn", "scale", "step"];
 
 // src/schema-marks.ts
 var LESSON_NUMBER_NAME_MARK = "coach_lesson_number_name";
@@ -19823,7 +19824,7 @@ var UNIT_SQUARES_PER_SIDE = { min: 1, max: 8 };
 var SCENE_FIRST_CAMERA = { yaw: 0.72, pitch: 0.55, zoom: 1 };
 var PLACE_VALUE_CHART_GUIDANCE_HEAD = "\u6570\u4F4D\u8868\uFF1A\u7167\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u6216\u6BCF\u4E00\u4F4D\u6709\u51E0\u4E2A\u6446\u51FA\u4E00\u4E2A\u6570\uFF0C\u6216\u628A\u4E00\u4E2A\u6570\u6309\u6570\u4F4D\u4E00\u4F4D\u4E00\u4F4D\u62C6\u5F00\uFF08\u5230\u767E\u4E07\u4F4D\u548C\u5343\u5206\u4F4D\uFF09\u3002\u4E0D\u7528\u4E8E\u6BD4\u8F83\u4E24\u4E2A\u6570\u3001\u5341\u4E2A\u8FD9\u4E00\u4F4D\u662F\u5DE6\u8FB9\u4E00\u4F4D\u7684\u4E00\u4E2A\u3001\u5728\u8868\u4E0A\u52A0\u51CF\u3001\u51D1\u6574";
 var PLACE_VALUE_CHART_GUIDANCE_TAIL = "\uFF0C\u4E5F\u4E0D\u7528\u4E8E\u4F4E\u5E74\u7EA7\u7684\u5341\u4E2A\u4E00\u6362\u4E00\u4E2A\u5341\uFF08\u7528\u65B9\u5757\uFF09\u3002\u6570\u503C\u4F9D\u6B21\u662F\u9898\u76EE\u7684\u6570\u548C\u7EC3\u4E60\u7684\u6570\uFF08\u53E6\u4E00\u4E2A\u6570\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u514D\u5F97\u5B69\u5B50\u7167\u6284\u6F14\u793A\uFF09\uFF0C\u6570\u503C\u5199\u8FD9\u4E2A\u6570\u672C\u8EAB\uFF08\u5982 0.309\uFF09\uFF0C\u4E0D\u5199 0\uFF1A\u8868\u4E00\u5F00\u59CB\u662F\u7A7A\u7684\uFF0C\u7531\u7A0B\u5E8F\u6446\uFF0C\u5199\u5B9E\u9645\u5927\u5C0F\uFF0826.075\uFF09\uFF0C\u6700\u591A\u4E09\u4F4D\u5C0F\u6570\u3002given \u662F\u5361\u7247\u4E0A\u7ED9\u51FA\u7684\uFF1A\u6446\u6570\u5199 name\uFF08\u8BFB\u6CD5\uFF09\u3001expanded\uFF08\u503C\u7684\u548C\uFF0C\u5982 4,000 + 50\uFF09\u3001expanded_factors\uFF08\u5982 4 \xD7 1,000 + 5 \xD7 10\uFF09\u6216 place_counts\uFF08\u5982 8\u4E2A\u5343\u30016\u4E2A\u5341\u548C3\u4E2A\u4E00\uFF09\uFF1B\u62C6\u6570\u5199 numeral\uFF0C\u62C6\u7684\u6570\u6709\u5C0F\u6570\u65F6\u6574\u6570\u90E8\u5206\u82F1\u6587\u8BFE\u4E0D\u8D85\u8FC7\u4E09\u4F4D\u3001\u4E2D\u6587\u8BFE\u4E0D\u8D85\u8FC7\u56DB\u4F4D\u3002\u53EA\u6709\u4E00\u4F4D\u4E0D\u662F\u96F6\u7684\u6570\uFF084000\u30010.05\uFF09\u4E0D\u7528 expanded\uFF0C\u4E5F\u4E0D\u62C6\u3002\u5E26\u4E58\u53F7\u7684\u5C0F\u6570\u5199\u6CD5\uFF083 \xD7 (1/10)\uFF09\u53EA\u7528\u4E8E\u82F1\u6587\u4E94\u5E74\u7EA7\u7684\u5C0F\u6570\u9898\u6216\u9898\u76EE\u81EA\u5DF1\u8FD9\u6837\u5199\uFF1B\u4E2D\u6587\u8BFE\u7528 place_counts\uFF083\u4E2A0.1\u30019\u4E2A0.01\u548C2\u4E2A0.001\uFF09\u6216\u503C\u7684\u548C\uFF080.3 + 0.09 + 0.002\uFF09\u3002\u5361\u7247\u4E0A\u7684\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u548C\u6570\u5B57\u90FD\u7531\u7A0B\u5E8F\u5199\u3002\u6446\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u73B0\u5728\u7684\u503C\uFF1A\u4ECE 0 \u8D77\uFF0C\u6BCF\u4E00\u6B65\u6446\u4E0A\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u901A\u5E38\u4ECE\u6700\u9AD8\u4F4D\u8D77\uFF0860408\uFF1A\u5148\u5230 60000\uFF0C\u518D\u5230 60400\uFF0C\u6700\u540E 60408\uFF09\uFF1B\u540E\u9762\u7684\u8282\u518D\u5199\u8FD9\u4E2A\u6570\uFF0C\u8868\u4E0D\u53D8\u3002\u62C6\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u8FD8\u5269\u7684\uFF1A\u6BCF\u4E00\u6B65\u62FF\u51FA\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u5982 60408 \u5148\u5230 408\uFF0C\u518D\u5230 8\uFF0C\u6700\u540E\u5230 0\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 card_activities\uFF0C\u5B69\u5B50\u5728\u8868\u4E0A\u6446\u51FA\u6216\u62C6\u5F00\u7EC3\u4E60\u7684\u6570\uFF1B\u6446\u6570\u9898\u7684 goal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u6570\uFF08\u5361\u7247\u4E0A\u5DF2\u7ECF\u7ED9\u51FA\u5B83\u7684\u8BFB\u6CD5\u6216\u5C55\u5F00\u5F0F\uFF09\uFF1B\u62C6\u5B8C\u4EE5\u540E\u7A0B\u5E8F\u51FA\u4E00\u884C\u7A7A\uFF0C\u5199\u6BCF\u4E00\u90E8\u5206\u662F\u591A\u5C11\u3002\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u5343\u4F4D\u3001\u5341\u5206\u4F4D\u3001hundreds\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247";
-var FIGURE_GUIDANCE = '\u56FE\u5F62\uFF1A\u5728\u5750\u6807\u5E73\u9762\uFF08frame \u5199 coordinates\uFF09\u3001\u53EA\u6709\u683C\u5B50\u7684\u7F51\u683C\uFF08grid\uFF09\u6216\u767D\u7EB8\uFF08plain\uFF09\u4E0A\u753B\u70B9\u3001\u7EBF\u6BB5\u3001\u5C04\u7EBF\u3001\u76F4\u7EBF\u3001\u591A\u8FB9\u5F62\u3001\u5706\u3001\u5706\u5F27\u548C\u89D2\u3002\u70B9\u6309\u9898\u76EE\u547D\u540D\uFF0C\u4F4D\u7F6E\u56DB\u9009\u4E00\uFF1Ax \u548C y\uFF1Bfrom \u4E00\u4E2A\u70B9\uFF0C\u5199 distance \u548C angle\uFF08\u5EA6\uFF0C\u4ECE\u5411\u53F3\u5F00\u59CB\u9006\u65F6\u9488\uFF09\uFF1Bimage_of \u4E00\u4E2A\u70B9\uFF0C\u5199 move \u548C by\uFF1Aslide \u7684 by \u662F [\u5411\u53F3, \u5411\u4E0A]\uFF0Cturn \u662F [\u89D2\u5EA6, \u4E2D\u5FC3\u70B9]\uFF0Creflect \u662F [\u4E24\u4E2A\u70B9]\uFF08\u5173\u4E8E\u8FC7\u8FD9\u4E24\u70B9\u7684\u76F4\u7EBF\uFF09\uFF0Cscale \u662F [\u500D\u6570, \u4E2D\u5FC3\u70B9]\uFF1B\u4E24\u4E2A\u5706\u6216\u4E24\u6761\u76F4\u7EBF\u7684\u4EA4\u70B9\u5199 crossing\uFF0C\u4E0D\u8981\u81EA\u5DF1\u7B97\uFF1Acircles \u7684 of \u5199\u4E24\u4E2A\u5706\u5FC3\u3001radii \u5199\u4E24\u4E2A\u534A\u5F84\u3001side \u5199 left \u6216 right\uFF08\u4ECE\u7B2C\u4E00\u4E2A\u5706\u5FC3\u770B\u7B2C\u4E8C\u4E2A\u5706\u5FC3\uFF0C\u5DE6\u8FB9\u6216\u53F3\u8FB9\u90A3\u4E2A\u4EA4\u70B9\uFF09\uFF0Clines \u7684 of \u5199\u56DB\u4E2A\u70B9\uFF08\u524D\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF0C\u540E\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF09\u3002\u4EA4\u70B9\u53EF\u4EE5\u7528\u968F\u6ED1\u6746\u52A8\u7684\u70B9\u548C\u534A\u5F84\uFF08\u8F6C\u52A8\u7684\u76F4\u7EBF\u4E0E\u5E73\u884C\u7EBF\u7684\u4EA4\u70B9\u3001\u534A\u5F84\u5199 n1 \u7684\u4E24\u4E2A\u5706\uFF09\uFF0C\u7A0B\u5E8F\u8DDF\u7740\u91CD\u7B97\uFF1B\u6ED1\u6746\u5728\u521D\u503C\u65F6\u4EA4\u70B9\u5FC5\u987B\u5B58\u5728\uFF0C\u4E4B\u540E\u8F6C\u5230\u5E73\u884C\u6216\u4E24\u5706\u4E0D\u76F8\u4EA4\u65F6\uFF0C\u4EA4\u70B9\u548C\u7ECF\u8FC7\u5B83\u7684\u90E8\u5206\u6682\u65F6\u4E0D\u753B\u3002\u4F1A\u52A8\u7684\u4EA4\u70B9\u4E0D\u80FD\u7528\u4F5C from \u7684\u8D77\u70B9\u3001image_of \u7684\u539F\u70B9\u3001\u65CB\u8F6C\u6216\u7F29\u653E\u7684\u4E2D\u5FC3\u3001\u5BF9\u79F0\u8F74\u4E0A\u7684\u70B9\uFF1B\u5199 through \u7684\u5706\uFF0C\u5706\u5FC3\u548C\u7ECF\u8FC7\u7684\u70B9\u90FD\u8981\u7528 x \u548C y \u7ED9\u51FA\uFF08\u522B\u7684\u70B9\u4F5C\u5706\u5FC3\u65F6\u5199 radius\uFF09\u3002\u4F5C\u56FE\u7684\u5F27\u7ECF\u8FC7\u4E24\u4E2A\u70B9\u65F6\uFF0C\u4E24\u4E2A\u70B9\u5230\u5706\u5FC3\u4E00\u6837\u8FDC\uFF08\u70B9\u4F1A\u52A8\u65F6\u59CB\u7EC8\u4E00\u6837\u8FDC\uFF09\uFF1B\u5706\u5FC3\u6216\u7ECF\u8FC7\u7684\u70B9\u4F1A\u52A8\u65F6\uFF0C\u4E24\u70B9\u59CB\u7EC8\u76F8\u9694\u4E0D\u5230\u534A\u5708\u3002\u5927\u7EB2\u4E3A\u56FE\u5F62\u5B9A\u7684\u6570\uFF08n1\u3001n2\u2026\uFF09\u8981\u5199\u8FDB\u56FE\u5F62\uFF1A\u54EA\u4E2A\u5750\u6807\u3001\u957F\u5EA6\u6216\u89D2\u5EA6\u968F\u5B83\u53D8\uFF0C\u5C31\u5728\u90A3\u91CC\u5199 n1\uFF0C\u4E0D\u5199\u5B83\u7684\u521D\u503C\uFF08\u5199\u6210\u521D\u503C\uFF0C\u6ED1\u6746\u5C31\u6CA1\u4E86\uFF09\uFF1B\u4E5F\u53EF\u4EE5\u5199\u77ED\u516C\u5F0F\uFF08180-n1\u30012*n1\uFF09\u3002\u4E0D\u968F\u6ED1\u6746\u53D8\u7684\u5199\u6570\u3002\u957F\u5EA6\u548C\u89D2\u5EA6\u7531\u7A0B\u5E8F\u7B97\uFF0C\u4E0D\u5199\u5EA6\u91CF\uFF1A\u8981\u663E\u793A\u957F\u5EA6\u7ED9\u7EBF\u6BB5\u5199 show_length\uFF0C\u8981\u663E\u793A\u89D2\u7684\u5927\u5C0F\u5199 show: size\uFF08mark \u53EA\u753B\u8BB0\u53F7\uFF0C\u76F4\u89D2\u753B\u6210\u65B9\u5757\uFF09\uFF1B\u8981\u663E\u793A\u4F1A\u52A8\u7684\u70B9\u7684\u5750\u6807\u5199 show_coordinates\uFF08\u5750\u6807\u7531\u7A0B\u5E8F\u5199\u5728\u540D\u5B57\u540E\u9762\u5E76\u968F\u70B9\u66F4\u65B0\uFF0Clabel \u4E0D\u5199\u5750\u6807\uFF1A\u5199 P\uFF0C\u4E0D\u5199 P (6, 2)\uFF09\uFF1B\u9898\u76EE\u95EE\u7684\u91CF\u5728\u5B83\u7684\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u3001\u5706\u6216\u5706\u5F27\u4E0A\u5199 label "?"\u3002segments \u7684 kind \u5199 ray \u6216 line \u65F6\u7531\u7A0B\u5E8F\u5EF6\u957F\u5230\u8FB9\u3002\u4F5C\u56FE\u7684\u5F27\u5199 through\uFF08\u5F27\u7ECF\u8FC7\u7684\u4E00\u4E24\u4E2A\u70B9\uFF0C\u591A\u534A\u662F\u4EA4\u70B9\uFF1B\u70B9\u52A8\u65F6\u5F27\u8DDF\u7740\u52A8\uFF09\uFF0C\u4E0D\u5199 radius\u3001from\u3001to\u3002\u540E\u9762\u8BB2\u5230\u56FE\u4E0A\u8FD8\u6CA1\u6709\u7684\u90E8\u5206\uFF08\u8FDE\u4E00\u6761\u7EBF\u3001\u4E00\u4E2A\u65B0\u7684\u70B9\u6216\u4EA4\u70B9\u3001\u4E00\u4E2A\u89D2\uFF09\uFF0C\u5728\u90A3\u4E00\u523B\u7528 figure_additions \u52A0\u4E0A\uFF1Acourse_visual \u5199\u8FD9\u5F20\u56FE\uFF0C\u518D\u5199\u8981\u52A0\u7684\u90E8\u5206\uFF0C\u5199\u6CD5\u548C\u56FE\u5F62\u91CC\u4E00\u6837\uFF0C\u5DF2\u6709\u7684\u70B9\u6309\u540D\u5B57\u7528\uFF1B\u4E0D\u8981\u91CD\u753B\u6574\u5F20\u56FE\u3002appears \u53EA\u7528\u4E8E\u7B2C\u4E00\u8282\u91CC\u5206\u6B65\u4F5C\u56FE\uFF08number \u5199 n1\uFF0Cfrom \u5199\u5B83\u51FA\u73B0\u65F6 n1 \u7684\u503C\uFF09\uFF0C\u4E0D\u8981\u7528\u5728\u968F\u6ED1\u6746\u8FD0\u52A8\u7684\u90E8\u5206\u4E0A\uFF08\u8FD0\u52A8\u65F6\u4F1A\u770B\u4E0D\u89C1\uFF09\u3002coordinates \u548C grid \u90FD\u8981\u5199 x\u3001y \u7684 min \u548C max\uFF1Bplain \u4E0D\u5199\uFF0C\u7531\u7A0B\u5E8F\u6309\u70B9\u7684\u4F4D\u7F6E\u5B9A\u8303\u56F4\u3002\u8F85\u52A9\u70B9\u5199 hidden\u3002\u6700\u591A 12 \u4E2A\u70B9\uFF1B\u5706\u548C\u5706\u5F27\u5408\u8BA1\u6700\u591A 8 \u4E2A\uFF1B\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u548C\u89D2\u5408\u8BA1\u6700\u591A 16 \u4E2A\uFF1B\u4E00\u4E2A\u516C\u5F0F\u6700\u591A 32 \u4E2A\u5B57\u7B26\u3002\u4E0D\u753B\u66F2\u7EBF\uFF08\u7528\u51FD\u6570\u56FE\uFF09\u3002';
+var FIGURE_GUIDANCE = '\u56FE\u5F62\uFF1A\u5728\u5750\u6807\u5E73\u9762\uFF08frame \u5199 coordinates\uFF09\u3001\u53EA\u6709\u683C\u5B50\u7684\u7F51\u683C\uFF08grid\uFF09\u6216\u767D\u7EB8\uFF08plain\uFF09\u4E0A\u753B\u70B9\u3001\u7EBF\u6BB5\u3001\u5C04\u7EBF\u3001\u76F4\u7EBF\u3001\u591A\u8FB9\u5F62\u3001\u5706\u3001\u5706\u5F27\u548C\u89D2\u3002\u5927\u7EB2\u7684\u6570\u4F9D\u6B21\u662F n1\u3001n2\u2026\uFF1A\u56FE\u5F62\u7528\u5230\u7684\u6BCF\u4E2A\u6570\u5728 lesson_numbers \u5199\u4E00\u6761\uFF0C\u8BF4\u5B83\u5728\u56FE\u4E0A\u662F\u4EC0\u4E48\uFF1Anumber \u5199 n1\uFF1Bis \u5199 x \u6216 y\uFF08points \u91CC\u7684\u70B9\u7684\u6A2A\u3001\u7EB5\u5750\u6807\uFF09\uFF0Cdistance \u6216 direction\uFF08\u7528 from \u7ED9\u51FA\u7684\u70B9\u79BB from \u7684\u8DDD\u79BB\u3001\u65B9\u5411\uFF09\uFF0Cslide_x\u3001slide_y\u3001turn \u6216 scale\uFF08\u7528 image_of \u7ED9\u51FA\u7684\u70B9\u7684\u5411\u53F3\u3001\u5411\u4E0A\u5E73\u79FB\uFF0C\u65CB\u8F6C\u89D2\u5EA6\uFF0C\u653E\u7F29\u500D\u6570\uFF09\uFF0Cstep\uFF08\u5206\u6B65\u4F5C\u56FE\u7684\u6B65\u6570\uFF0C\u90E8\u4EF6\u5199 appears\uFF0C\u4E0D\u5199 points\uFF09\uFF1Bpoints \u5199\u5B83\u5C5E\u4E8E\u7684\u70B9\uFF0C\u53EF\u4EE5\u51E0\u4E2A\u3002\u7A0B\u5E8F\u628A\u6570\u5199\u5230\u8FD9\u4E9B\u4F4D\u7F6E\uFF0C\u90A3\u91CC\u5199\u521D\u503C\u5373\u53EF\u3002\u8FD9\u51E0\u79CD\u8BF4\u4E0D\u4E86\u7684\uFF08\u5982 180-n1\uFF09\uFF0C\u624D\u5728\u4F4D\u7F6E\u91CC\u5199\u77ED\u516C\u5F0F\u3002\u70B9\u6309\u9898\u76EE\u547D\u540D\uFF0C\u4F4D\u7F6E\u56DB\u9009\u4E00\uFF1Ax \u548C y\uFF1Bfrom \u4E00\u4E2A\u70B9\uFF0C\u5199 distance \u548C angle\uFF08\u5EA6\uFF0C\u4ECE\u5411\u53F3\u5F00\u59CB\u9006\u65F6\u9488\uFF09\uFF1Bimage_of \u4E00\u4E2A\u70B9\uFF0C\u5199 move \u548C by\uFF1Aslide \u7684 by \u662F [\u5411\u53F3, \u5411\u4E0A]\uFF0Cturn \u662F [\u89D2\u5EA6, \u4E2D\u5FC3\u70B9]\uFF0Creflect \u662F [\u4E24\u4E2A\u70B9]\uFF08\u5173\u4E8E\u8FC7\u8FD9\u4E24\u70B9\u7684\u76F4\u7EBF\uFF09\uFF0Cscale \u662F [\u500D\u6570, \u4E2D\u5FC3\u70B9]\uFF1B\u4E24\u4E2A\u5706\u6216\u4E24\u6761\u76F4\u7EBF\u7684\u4EA4\u70B9\u5199 crossing\uFF0C\u4E0D\u8981\u81EA\u5DF1\u7B97\uFF1Acircles \u7684 of \u5199\u4E24\u4E2A\u5706\u5FC3\u3001radii \u5199\u4E24\u4E2A\u534A\u5F84\u3001side \u5199 left \u6216 right\uFF08\u4ECE\u7B2C\u4E00\u4E2A\u5706\u5FC3\u770B\u7B2C\u4E8C\u4E2A\u5706\u5FC3\uFF0C\u5DE6\u8FB9\u6216\u53F3\u8FB9\u90A3\u4E2A\u4EA4\u70B9\uFF09\uFF0Clines \u7684 of \u5199\u56DB\u4E2A\u70B9\uFF08\u524D\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF0C\u540E\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF09\u3002\u4EA4\u70B9\u53EF\u4EE5\u7528\u968F\u6ED1\u6746\u52A8\u7684\u70B9\u548C\u534A\u5F84\uFF08\u8F6C\u52A8\u7684\u76F4\u7EBF\u4E0E\u5E73\u884C\u7EBF\u7684\u4EA4\u70B9\u3001\u534A\u5F84\u5199 n1 \u7684\u4E24\u4E2A\u5706\uFF09\uFF0C\u7A0B\u5E8F\u8DDF\u7740\u91CD\u7B97\uFF1B\u6ED1\u6746\u5728\u521D\u503C\u65F6\u4EA4\u70B9\u5FC5\u987B\u5B58\u5728\uFF0C\u4E4B\u540E\u8F6C\u5230\u5E73\u884C\u6216\u4E24\u5706\u4E0D\u76F8\u4EA4\u65F6\uFF0C\u4EA4\u70B9\u548C\u7ECF\u8FC7\u5B83\u7684\u90E8\u5206\u6682\u65F6\u4E0D\u753B\u3002\u4F1A\u52A8\u7684\u4EA4\u70B9\u4E0D\u80FD\u7528\u4F5C from \u7684\u8D77\u70B9\u3001image_of \u7684\u539F\u70B9\u3001\u65CB\u8F6C\u6216\u7F29\u653E\u7684\u4E2D\u5FC3\u3001\u5BF9\u79F0\u8F74\u4E0A\u7684\u70B9\uFF1B\u5199 through \u7684\u5706\uFF0C\u5706\u5FC3\u548C\u7ECF\u8FC7\u7684\u70B9\u90FD\u8981\u7528 x \u548C y \u7ED9\u51FA\uFF08\u522B\u7684\u70B9\u4F5C\u5706\u5FC3\u65F6\u5199 radius\uFF09\u3002\u4F5C\u56FE\u7684\u5F27\u7ECF\u8FC7\u4E24\u4E2A\u70B9\u65F6\uFF0C\u4E24\u4E2A\u70B9\u5230\u5706\u5FC3\u4E00\u6837\u8FDC\uFF08\u70B9\u4F1A\u52A8\u65F6\u59CB\u7EC8\u4E00\u6837\u8FDC\uFF09\uFF1B\u5706\u5FC3\u6216\u7ECF\u8FC7\u7684\u70B9\u4F1A\u52A8\u65F6\uFF0C\u4E24\u70B9\u59CB\u7EC8\u76F8\u9694\u4E0D\u5230\u534A\u5708\u3002\u4E0D\u968F\u6ED1\u6746\u53D8\u7684\u5199\u6570\u3002\u957F\u5EA6\u548C\u89D2\u5EA6\u7531\u7A0B\u5E8F\u7B97\uFF0C\u4E0D\u5199\u5EA6\u91CF\uFF1A\u8981\u663E\u793A\u957F\u5EA6\u7ED9\u7EBF\u6BB5\u5199 show_length\uFF0C\u8981\u663E\u793A\u89D2\u7684\u5927\u5C0F\u5199 show: size\uFF08mark \u53EA\u753B\u8BB0\u53F7\uFF0C\u76F4\u89D2\u753B\u6210\u65B9\u5757\uFF09\uFF1B\u8981\u663E\u793A\u4F1A\u52A8\u7684\u70B9\u7684\u5750\u6807\u5199 show_coordinates\uFF08\u5750\u6807\u7531\u7A0B\u5E8F\u5199\u5728\u540D\u5B57\u540E\u9762\u5E76\u968F\u70B9\u66F4\u65B0\uFF0Clabel \u4E0D\u5199\u5750\u6807\uFF1A\u5199 P\uFF0C\u4E0D\u5199 P (6, 2)\uFF09\uFF1B\u9898\u76EE\u95EE\u7684\u91CF\u5728\u5B83\u7684\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u3001\u5706\u6216\u5706\u5F27\u4E0A\u5199 label "?"\u3002segments \u7684 kind \u5199 ray \u6216 line \u65F6\u7531\u7A0B\u5E8F\u5EF6\u957F\u5230\u8FB9\u3002\u4F5C\u56FE\u7684\u5F27\u5199 through\uFF08\u5F27\u7ECF\u8FC7\u7684\u4E00\u4E24\u4E2A\u70B9\uFF0C\u591A\u534A\u662F\u4EA4\u70B9\uFF1B\u70B9\u52A8\u65F6\u5F27\u8DDF\u7740\u52A8\uFF09\uFF0C\u4E0D\u5199 radius\u3001from\u3001to\u3002\u540E\u9762\u8BB2\u5230\u56FE\u4E0A\u8FD8\u6CA1\u6709\u7684\u90E8\u5206\uFF08\u8FDE\u4E00\u6761\u7EBF\u3001\u4E00\u4E2A\u65B0\u7684\u70B9\u6216\u4EA4\u70B9\u3001\u4E00\u4E2A\u89D2\uFF09\uFF0C\u5728\u90A3\u4E00\u523B\u7528 figure_additions \u52A0\u4E0A\uFF1Acourse_visual \u5199\u8FD9\u5F20\u56FE\uFF0C\u518D\u5199\u8981\u52A0\u7684\u90E8\u5206\uFF0C\u5199\u6CD5\u548C\u56FE\u5F62\u91CC\u4E00\u6837\uFF0C\u5DF2\u6709\u7684\u70B9\u6309\u540D\u5B57\u7528\uFF1B\u4E0D\u8981\u91CD\u753B\u6574\u5F20\u56FE\u3002appears \u53EA\u7528\u4E8E\u7B2C\u4E00\u8282\u91CC\u5206\u6B65\u4F5C\u56FE\uFF08number \u5199 n1\uFF0Cfrom \u5199\u5B83\u51FA\u73B0\u65F6 n1 \u7684\u503C\uFF09\uFF0C\u4E0D\u8981\u7528\u5728\u968F\u6ED1\u6746\u8FD0\u52A8\u7684\u90E8\u5206\u4E0A\uFF08\u8FD0\u52A8\u65F6\u4F1A\u770B\u4E0D\u89C1\uFF09\u3002coordinates \u548C grid \u90FD\u8981\u5199 x\u3001y \u7684 min \u548C max\uFF1Bplain \u4E0D\u5199\uFF0C\u7531\u7A0B\u5E8F\u6309\u70B9\u7684\u4F4D\u7F6E\u5B9A\u8303\u56F4\u3002\u8F85\u52A9\u70B9\u5199 hidden\u3002\u6700\u591A 12 \u4E2A\u70B9\uFF1B\u5706\u548C\u5706\u5F27\u5408\u8BA1\u6700\u591A 8 \u4E2A\uFF1B\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u548C\u89D2\u5408\u8BA1\u6700\u591A 16 \u4E2A\uFF1B\u4E00\u4E2A\u516C\u5F0F\u6700\u591A 32 \u4E2A\u5B57\u7B26\u3002\u4E0D\u753B\u66F2\u7EBF\uFF08\u7528\u51FD\u6570\u56FE\uFF09\u3002';
 var FIGURE_TEXT = { type: "string" };
 var FIGURE_APPEARS = { type: "object", properties: { number: LESSON_NUMBER_NAME, from: FIGURE_TEXT }, required: ["number", "from"] };
 var FIGURE_AXIS = { type: "object", properties: { min: FIGURE_TEXT, max: FIGURE_TEXT, label: FIGURE_TEXT } };
@@ -20503,8 +20504,16 @@ var MATH_SCHEMA_PROPERTIES = {
   // The figure (OLL decision 0030): one object, so its points never meet the function plot's. Every value is text, a
   // number or a short formula in the lesson numbers; the compiler reads both (figure.ts). Points come first, as the
   // solids' array does: the provider writes properties in schema order.
+  // `lesson_numbers` (amendment 3, step A): what each lesson number is on the figure; Coach writes it where it goes. It
+  // follows the points, so it names points already written; a section with no number to name has none (schema).
   figure: { figure: { type: "object", properties: {
     frame: { enum: [...FIGURE_FRAMES2] },
+    points: FIGURE_PARTS.points,
+    lesson_numbers: { type: "array", maxItems: 8, items: { type: "object", properties: {
+      number: LESSON_NUMBER_NAME,
+      is: { enum: [...FIGURE_NUMBER_MEANINGS] },
+      points: FIGURE_NAMES(12)
+    }, required: ["number", "is"] } },
     ...FIGURE_PARTS,
     x: FIGURE_AXIS,
     y: FIGURE_AXIS,
@@ -21467,6 +21476,118 @@ function figureNumbers(parameters3) {
   for (const { value: value2 } of figureValues(figure)) if (typeof value2 === "string") for (const number of referencedNumbers(value2)) found.add(number);
   for (const appears of figureAppears(figure)) if (typeof appears.number === "string") for (const number of referencedNumbers(appears.number)) found.add(number);
   return [...found].filter((number) => number >= 1).sort((a, b) => a - b);
+}
+var MEANING_FIELDS = {
+  x: { way: "x and y", field: "x" },
+  y: { way: "x and y", field: "y" },
+  distance: { way: "from", field: "distance" },
+  direction: { way: "from", field: "angle" },
+  slide_x: { way: "slide", field: "by", index: 0 },
+  slide_y: { way: "slide", field: "by", index: 1 },
+  turn: { way: "turn", field: "by", index: 0 },
+  scale: { way: "scale", field: "by", index: 0 }
+};
+function wayOf(point) {
+  if (present(point.crossing)) return "crossing";
+  if (present(point.image_of)) return typeof point.move === "string" ? point.move : "image_of";
+  if (present(point.from)) return "from";
+  return "x and y";
+}
+function wireFigureNumbers(figure, numbers = []) {
+  if (!isRecord(figure) || !Array.isArray(figure.lesson_numbers)) return { figure, wiring: [] };
+  const wired = structuredClone(figure);
+  const points = list3(wired.points);
+  const seen = /* @__PURE__ */ new Set();
+  const wiring = [];
+  list3(wired.lesson_numbers).forEach((entry, index) => {
+    const at2 = `lesson_numbers[${index}]`;
+    const skip = (detail, number2) => wiring.push({ ...number2 ? { number: number2 } : {}, outcome: "skipped", detail: `${at2}: ${detail}` });
+    const name = typeof entry.number === "string" ? entry.number.trim() : "";
+    const match = /^n([1-9]\d?)$/u.exec(name);
+    if (!match) return skip(`'${String(entry.number)}' is not a lesson number's name (n1, n2\u2026)`);
+    const number = Number(match[1]);
+    const definition = numbers[number - 1];
+    if (!definition) return skip(`${name} is not one of the lesson's numbers`, number);
+    if (entry.is === "step") return wiring.push({ number, outcome: "step", detail: `${at2}: ${name} is a construction step` });
+    const meaning = typeof entry.is === "string" && entry.is in MEANING_FIELDS ? MEANING_FIELDS[entry.is] : void 0;
+    if (!meaning) return skip(`is '${String(entry.is)}' is not one of ${FIGURE_NUMBER_MEANINGS.join(", ")}`, number);
+    if (entry.is === "direction" || entry.is === "turn") {
+      const unit5 = definition.unit?.trim().toLowerCase() ?? "";
+      if (unit5 && (RADIANS.test(unit5) || !DEGREES.test(unit5))) return skip(`${name} is an angle of the figure, in degrees; its unit is '${definition.unit}'`, number);
+    }
+    const names = Array.isArray(entry.points) ? entry.points.filter((each) => typeof each === "string" && each.trim() !== "") : [];
+    if (names.length === 0) return skip(`${name} names no point`, number);
+    for (const pointName of names) {
+      const point = points.find((candidate) => typeof candidate.name === "string" && candidate.name.trim() === pointName.trim());
+      if (!point) {
+        skip(`no point is named '${pointName}'`, number);
+        continue;
+      }
+      const way = wayOf(point);
+      if (way !== meaning.way) {
+        skip(`${pointName} is given by ${way}, so it has no ${String(entry.is)}`, number);
+        continue;
+      }
+      const key = `${pointName.trim()}.${meaning.field}.${meaning.index ?? ""}`;
+      if (seen.has(key)) {
+        skip(`${pointName}'s ${String(entry.is)} is declared twice; the first entry stands`, number);
+        continue;
+      }
+      const uses = new Set(figureNumbers({ figure: wired }));
+      uses.add(number);
+      if (uses.size > FIGURE_LIMITS.numbers) {
+        skip(`a figure uses at most ${FIGURE_LIMITS.numbers} lesson numbers`, number);
+        continue;
+      }
+      seen.add(key);
+      const before = meaning.index === void 0 ? point[meaning.field] : Array.isArray(point.by) ? point.by[meaning.index] : void 0;
+      if (meaning.index === void 0) point[meaning.field] = name;
+      else {
+        const by = Array.isArray(point.by) ? [...point.by] : [];
+        by[meaning.index] = name;
+        point.by = by;
+      }
+      const written = typeof before === "string" ? before.trim() : before;
+      const outcome = written === name ? "already" : !present(written) || numeral2(written) !== void 0 ? "rescued" : "overridden";
+      wiring.push({ number, outcome, detail: `${at2}: ${pointName}'s ${String(entry.is)} is ${name}${outcome === "already" ? "" : `, was ${JSON.stringify(before ?? null)}`}` });
+    }
+    return void 0;
+  });
+  return { figure: wired, wiring };
+}
+function wireFigureParameters(parameters3, numbers) {
+  const figure = parameters3.figure;
+  const first = wireFigureNumbers(figure, numbers ?? []);
+  if (!first.wiring.some(({ outcome }) => outcome === "rescued" || outcome === "overridden")) return { parameters: { ...parameters3, figure: first.figure }, wiring: first.wiring };
+  const plan = { numbers: numbers ?? [] };
+  const fails = (candidate) => {
+    try {
+      buildModelFigure({ as: "figure_check", role: "figure", place: {}, title: void 0, figure: candidate, plan, path: "figure_check" });
+      return void 0;
+    } catch (error) {
+      return error.message;
+    }
+  };
+  if (fails(first.figure) === void 0 || fails(figure) !== void 0) return { parameters: { ...parameters3, figure: first.figure }, wiring: first.wiring };
+  const entries = list3(figure.lesson_numbers);
+  let kept = [];
+  const dropped = [];
+  for (const [index, entry] of entries.entries()) {
+    const trial = wireFigureNumbers({ ...figure, lesson_numbers: [...kept, entry] }, numbers ?? []);
+    const failure = fails(trial.figure);
+    if (failure === void 0) kept = [...kept, entry];
+    else dropped.push({ ...typeof entry.number === "string" && /^n\d+$/u.test(entry.number.trim()) ? { number: Number(entry.number.trim().slice(1)) } : {}, outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${failure}` });
+  }
+  const final = wireFigureNumbers({ ...figure, lesson_numbers: kept }, numbers ?? []);
+  return { parameters: { ...parameters3, figure: { ...final.figure, lesson_numbers: figure.lesson_numbers } }, wiring: [...final.wiring, ...dropped] };
+}
+function figureDeclaredNumbers(parameters3) {
+  const figure = parameters3?.figure;
+  if (!isRecord(figure)) return [];
+  return [...new Set(list3(figure.lesson_numbers).flatMap((entry) => {
+    const match = typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
+    return match ? [Number(match[1])] : [];
+  }))].sort((a, b) => a - b);
 }
 var DEGREES = /角度|度|°|degree|deg/u;
 var RADIANS = /弧度|radian|rad/u;
@@ -23161,7 +23282,21 @@ var MATH_HOOKS = {
   figure: {
     numbers_from_parameters: (parameters3) => figureNumbers(parameters3),
     bound_numbers: (content) => figureNumbers(content.parameters),
-    before_compile: (content, plan, sectionIndex) => figureDegreeUnits(content, plan, `$lessonPlan.sections[${sectionIndex}].visual`)
+    before_compile: (content, plan, sectionIndex) => figureDegreeUnits(content, plan, `$lessonPlan.sections[${sectionIndex}].visual`),
+    // Amendment 3, step A (owner, 2026-12-02): the numbers the figure declares are written where they go.
+    wire_parameters: (parameters3, numbers) => {
+      const { parameters: wired, wiring } = wireFigureParameters(parameters3, numbers);
+      return {
+        parameters: wired,
+        records: wiring.map(({ number, outcome, detail }) => ({
+          wired: outcome !== "skipped",
+          ...number ? { number } : {},
+          reason: outcome === "skipped" ? "figure_number_meaning_skipped" : `figure_number_${outcome}`,
+          detail: `figure.${detail}`
+        }))
+      };
+    },
+    declared_numbers: (parameters3) => figureDeclaredNumbers(parameters3)
   }
 };
 function namesToNumbers(formula, labels, visualNumbers) {
@@ -29441,8 +29576,9 @@ function offerLessonNumberNames(built, numberIndexes) {
   const names = numberIndexes.map((index) => `n${index}`);
   const marked = (value2) => Boolean(value2 && typeof value2 === "object" && value2[LESSON_NUMBER_NAME_MARK] === true);
   const holdsMarked = (value2) => {
-    const properties = value2 && typeof value2 === "object" ? value2.properties : void 0;
-    return Boolean(properties && typeof properties === "object" && Object.values(properties).some(marked));
+    const record10 = value2 && typeof value2 === "object" ? value2 : void 0;
+    const properties = record10?.properties;
+    return Boolean(properties && typeof properties === "object" && Object.values(properties).some(marked)) || record10?.type === "array" && holdsMarked(record10.items);
   };
   const visit = (candidate) => {
     if (Array.isArray(candidate)) {
@@ -31494,11 +31630,21 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         if (descriptor.action === "create" && "kind" in descriptor) {
           action = withProgramCreateDefaults(action, descriptor.kind);
         }
+        const declaring = action.content;
+        const wire = collectionName === "visual_creates" && typeof declaring?.capability === "string" ? RECIPE_HOOKS[declaring.capability]?.wire_parameters : void 0;
+        if (wire && declaring?.parameters && typeof declaring.parameters === "object" && !Array.isArray(declaring.parameters)) {
+          const { parameters: parameters3, records } = wire(declaring.parameters, outline.numbers);
+          action = { ...action, content: { ...declaring, parameters: parameters3 } };
+          for (const record10 of records) {
+            cardRemovals.push({ kind: record10.wired ? "figure_number_wired" : "number_interaction_removed", ...record10.number ? { number: record10.number } : {}, reason: record10.reason, detail: `${entryPath}.content.parameters.${record10.detail}` });
+          }
+        }
         const created = action.content;
         if (collectionName === "visual_creates" && Array.isArray(created?.numbers) && created.numbers.length && CARD_COLLECTIONS.some(({ capability: capability2, moves }) => moves && capability2 === created.capability)) {
           cardRemovals.push({ kind: "number_interaction_removed", reason: "card_numbers_not_read", detail: `${entryPath}.content.numbers: the ${String(created.capability)} card takes no lesson numbers; ${JSON.stringify(created.numbers)} not read` });
         }
-        const listed = Array.isArray(created?.numbers) ? created.numbers.filter((number) => typeof number === "number") : [];
+        const declaredHere = typeof created?.capability === "string" ? RECIPE_HOOKS[created.capability]?.declared_numbers?.(created.parameters) ?? [] : [];
+        const listed = [.../* @__PURE__ */ new Set([...Array.isArray(created?.numbers) ? created.numbers.filter((number) => typeof number === "number") : [], ...declaredHere])];
         if (collectionName === "visual_creates" && listed.length && typeof created?.capability === "string" && LESSON_PLAN_CAPABILITY_REGISTRY[created.capability]?.records_unused_numbers) {
           const parameters3 = created.parameters;
           const used = new Set(RECIPE_HOOKS[created.capability]?.numbers_from_parameters?.(parameters3 ?? {}, { numberCount: outline.numbers?.length ?? 0, limit: 16 }) ?? []);

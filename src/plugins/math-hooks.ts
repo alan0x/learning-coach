@@ -5,7 +5,7 @@ import { lessonText, lessonTextLanguage } from "../lesson-text.js";
 import { assertRange, fail, mathExpressionToOll, optionalNumber, parameters, safeFunctionExpression } from "../recipe-kit.js";
 import { implicitSurfaceDomain } from "../scene3d-surfaces.js";
 import type { PluginHooks, RecipeHooks } from "./hooks.js";
-import { figureDegreeUnits, figureNumbers } from "./figure.js";
+import { figureDeclaredNumbers, figureDegreeUnits, figureNumbers, wireFigureParameters } from "./figure.js";
 import { fitComparedNumbers, fitNumberLineNumbers, fitRoundingNumbers, fitSolutionNumbers, fitStepsNumbers } from "./number-line-fit.js";
 import { normalizePlotInputInstructions, validateTeachingClaims } from "./math-teaching-contracts.js";
 import { formulaError, formulaFunctions, parseModelFormula } from "./math-formulas.js";
@@ -389,6 +389,18 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     numbers_from_parameters: (parameters) => figureNumbers(parameters),
     bound_numbers: (content) => figureNumbers(content.parameters),
     before_compile: (content, plan, sectionIndex) => figureDegreeUnits(content, plan, `$lessonPlan.sections[${sectionIndex}].visual`),
+    // Amendment 3, step A (owner, 2026-12-02): the numbers the figure declares are written where they go.
+    wire_parameters: (parameters, numbers) => {
+      const { parameters: wired, wiring } = wireFigureParameters(parameters, numbers);
+      return {
+        parameters: wired,
+        records: wiring.map(({ number, outcome, detail }) => ({
+          wired: outcome !== "skipped", ...(number ? { number } : {}),
+          reason: outcome === "skipped" ? "figure_number_meaning_skipped" : `figure_number_${outcome}`, detail: `figure.${detail}`,
+        })),
+      };
+    },
+    declared_numbers: (parameters) => figureDeclaredNumbers(parameters),
   },
 };
 

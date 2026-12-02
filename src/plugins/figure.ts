@@ -14,7 +14,7 @@ import type { AuthoringAction } from "octos-lesson-language";
 import type { LessonPlan, LessonPlanVisualContent } from "../lesson-plan.js";
 import { fail, variableAlias } from "../recipe-kit.js";
 
-import { FIGURE_FRAMES, FIGURE_MOVES } from "./figure-words.js";
+import { FIGURE_FRAMES, FIGURE_MOVES, FIGURE_NUMBER_MEANINGS } from "./figure-words.js";
 
 /** A lesson number as the model writes it in a figure: n1, n2, ... */
 const NUMBER_NAME = /\bn(\d{1,2})\b/gu;
@@ -71,6 +71,143 @@ export function figureNumbers(parameters: Record<string, unknown> | undefined): 
   for (const { value } of figureValues(figure)) if (typeof value === "string") for (const number of referencedNumbers(value)) found.add(number);
   for (const appears of figureAppears(figure)) if (typeof appears.number === "string") for (const number of referencedNumbers(appears.number)) found.add(number);
   return [...found].filter((number) => number >= 1).sort((a, b) => a - b);
+}
+
+/** The field each meaning fills, on a point given the way it names (amendment 3, step A). */
+const MEANING_FIELDS: Record<Exclude<(typeof FIGURE_NUMBER_MEANINGS)[number], "step">, { way: string; field: "x" | "y" | "distance" | "angle" | "by"; index?: number }> = {
+  x: { way: "x and y", field: "x" }, y: { way: "x and y", field: "y" },
+  distance: { way: "from", field: "distance" }, direction: { way: "from", field: "angle" },
+  slide_x: { way: "slide", field: "by", index: 0 }, slide_y: { way: "slide", field: "by", index: 1 },
+  turn: { way: "turn", field: "by", index: 0 }, scale: { way: "scale", field: "by", index: 0 },
+};
+
+/** How a point is given: "x and y", "from", its move ("slide", "turn", "reflect", "scale") or "crossing". */
+function wayOf(point: FigureRecord): string {
+  if (present(point.crossing)) return "crossing";
+  if (present(point.image_of)) return typeof point.move === "string" ? point.move : "image_of";
+  if (present(point.from)) return "from";
+  return "x and y";
+}
+
+/** What Coach did with one entry of a figure's `lesson_numbers`. */
+export interface FigureWiring {
+  number?: number;
+  /**
+   * - rescued: the field held a number or nothing, now the lesson number (the slider run 3 lost);
+   * - already: it held the number's name;
+   * - overridden: it held another formula, and the declaration wins;
+   * - step: a construction step, which parts name in `appears`;
+   * - skipped: the entry fits no field, and the number is recorded as unused if nothing else uses it.
+   */
+  outcome: "rescued" | "already" | "overridden" | "step" | "skipped";
+  detail: string;
+}
+
+/**
+ * Amendment 3, step A (owner, 2026-12-02): the figure says what each of its lesson numbers is (`lesson_numbers`: a
+ * point's x or y, its distance or direction from the point it is given from, a move's amount, or a construction step),
+ * and Coach writes the number's name into that field. The model states the meaning; the program wires it, so a number
+ * declared cannot lose its slider to a starting value written in its place (paid run 3: FIG-01 wrote 2, 5, 7, 1).
+ * - The declaration wins over what the field says: a starting value ("2") or another formula there is replaced.
+ * - An entry that fits no field is skipped and recorded; nothing is refused: the number names no lesson number, a point
+ *   is missing or given another way, the field is declared twice (the first entry stands), an angle's number is not in
+ *   degrees, or the figure would use more lesson numbers than it may.
+ * Returns a new figure; the model's `lesson_numbers` stay in it as written.
+ */
+export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: string } | undefined> = []): { figure: Json; wiring: FigureWiring[] } {
+  if (!isRecord(figure) || !Array.isArray(figure.lesson_numbers)) return { figure, wiring: [] };
+  const wired: FigureRecord = structuredClone(figure);
+  const points = list(wired.points);
+  const seen = new Set<string>();
+  const wiring: FigureWiring[] = [];
+  list(wired.lesson_numbers).forEach((entry, index) => {
+    const at = `lesson_numbers[${index}]`;
+    const skip = (detail: string, number?: number) => wiring.push({ ...(number ? { number } : {}), outcome: "skipped", detail: `${at}: ${detail}` });
+    const name = typeof entry.number === "string" ? entry.number.trim() : "";
+    const match = /^n([1-9]\d?)$/u.exec(name);
+    if (!match) return skip(`'${String(entry.number)}' is not a lesson number's name (n1, n2…)`);
+    const number = Number(match[1]);
+    const definition = numbers[number - 1];
+    if (!definition) return skip(`${name} is not one of the lesson's numbers`, number);
+    if (entry.is === "step") return wiring.push({ number, outcome: "step", detail: `${at}: ${name} is a construction step` });
+    const meaning = typeof entry.is === "string" && entry.is in MEANING_FIELDS ? MEANING_FIELDS[entry.is as keyof typeof MEANING_FIELDS] : undefined;
+    if (!meaning) return skip(`is '${String(entry.is)}' is not one of ${FIGURE_NUMBER_MEANINGS.join(", ")}`, number);
+    if (entry.is === "direction" || entry.is === "turn") {
+      const unit = definition.unit?.trim().toLowerCase() ?? "";
+      if (unit && (RADIANS.test(unit) || !DEGREES.test(unit))) return skip(`${name} is an angle of the figure, in degrees; its unit is '${definition.unit}'`, number);
+    }
+    const names = Array.isArray(entry.points) ? entry.points.filter((each): each is string => typeof each === "string" && each.trim() !== "") : [];
+    if (names.length === 0) return skip(`${name} names no point`, number);
+    for (const pointName of names) {
+      const point = points.find((candidate) => typeof candidate.name === "string" && candidate.name.trim() === pointName.trim());
+      if (!point) { skip(`no point is named '${pointName}'`, number); continue; }
+      const way = wayOf(point);
+      if (way !== meaning.way) { skip(`${pointName} is given by ${way}, so it has no ${String(entry.is)}`, number); continue; }
+      const key = `${pointName.trim()}.${meaning.field}.${meaning.index ?? ""}`;
+      if (seen.has(key)) { skip(`${pointName}'s ${String(entry.is)} is declared twice; the first entry stands`, number); continue; }
+      const uses = new Set(figureNumbers({ figure: wired }));
+      uses.add(number);
+      if (uses.size > FIGURE_LIMITS.numbers) { skip(`a figure uses at most ${FIGURE_LIMITS.numbers} lesson numbers`, number); continue; }
+      seen.add(key);
+      const before = meaning.index === undefined ? point[meaning.field]
+        : Array.isArray(point.by) ? point.by[meaning.index] : undefined;
+      if (meaning.index === undefined) point[meaning.field] = name;
+      else {
+        const by = Array.isArray(point.by) ? [...point.by] : [];
+        by[meaning.index] = name;
+        point.by = by;
+      }
+      const written = typeof before === "string" ? before.trim() : before;
+      const outcome = written === name ? "already" : !present(written) || numeral(written) !== undefined ? "rescued" : "overridden";
+      wiring.push({ number, outcome, detail: `${at}: ${pointName}'s ${String(entry.is)} is ${name}${outcome === "already" ? "" : `, was ${JSON.stringify(before ?? null)}`}` });
+    }
+    return undefined;
+  });
+  return { figure: wired, wiring };
+}
+
+/**
+ * The figure's parameters with its declared numbers wired (`wireFigureNumbers`), as the reply is read. A declaration that
+ * stops the figure from building, where the model's own figure builds (a range the starting value never met, a formula
+ * undefined at the number's end), is left out and recorded: a slider the program adds must never cost the lesson its
+ * figure (amendment 3; never a refusal).
+ */
+export function wireFigureParameters(parameters: Record<string, unknown>, numbers: LessonPlan["numbers"]): { parameters: Record<string, unknown>; wiring: FigureWiring[] } {
+  const figure = parameters.figure;
+  const first = wireFigureNumbers(figure, numbers ?? []);
+  if (!first.wiring.some(({ outcome }) => outcome === "rescued" || outcome === "overridden")) return { parameters: { ...parameters, figure: first.figure }, wiring: first.wiring };
+  const plan = { numbers: numbers ?? [] } as unknown as LessonPlan;
+  const fails = (candidate: Json): string | undefined => {
+    try {
+      buildModelFigure({ as: "figure_check", role: "figure", place: {}, title: undefined, figure: candidate, plan, path: "figure_check" });
+      return undefined;
+    } catch (error) {
+      return (error as Error).message;
+    }
+  };
+  if (fails(first.figure) === undefined || fails(figure) !== undefined) return { parameters: { ...parameters, figure: first.figure }, wiring: first.wiring };
+  // The wired figure fails where the model's builds: keep the entries one at a time, in order, while it still builds.
+  const entries = list((figure as FigureRecord).lesson_numbers);
+  let kept: FigureRecord[] = [];
+  const dropped: FigureWiring[] = [];
+  for (const [index, entry] of entries.entries()) {
+    const trial = wireFigureNumbers({ ...(figure as FigureRecord), lesson_numbers: [...kept, entry] }, numbers ?? []);
+    const failure = fails(trial.figure);
+    if (failure === undefined) kept = [...kept, entry];
+    else dropped.push({ ...(typeof entry.number === "string" && /^n\d+$/u.test(entry.number.trim()) ? { number: Number(entry.number.trim().slice(1)) } : {}), outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${failure}` });
+  }
+  const final = wireFigureNumbers({ ...(figure as FigureRecord), lesson_numbers: kept }, numbers ?? []);
+  return { parameters: { ...parameters, figure: { ...(final.figure as FigureRecord), lesson_numbers: (figure as FigureRecord).lesson_numbers } }, wiring: [...final.wiring, ...dropped] };
+}
+
+/** The lesson numbers a figure declares in `lesson_numbers` (by name, n1…), whether or not they fit a field. */
+export function figureDeclaredNumbers(parameters: Record<string, unknown> | undefined): number[] {
+  const figure = parameters?.figure;
+  if (!isRecord(figure)) return [];
+  return [...new Set(list(figure.lesson_numbers).flatMap((entry) => {
+    const match = typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
+    return match ? [Number(match[1])] : [];
+  }))].sort((a, b) => a - b);
 }
 
 const DEGREES = /角度|度|°|degree|deg/u;

@@ -764,3 +764,151 @@ test("code review of #231: a number that is not the shown measure stays in the l
   // A unit with no letter in it is no unit, so any length unit counts.
   assert.deepEqual(labels("no-letter-unit", "segments"), ["底边"]);
 });
+
+// Decision 0030 amendment 3, step A (owner, 2026-12-02): the figure says what each of its lesson numbers is, and Coach
+// writes the number where it goes. Paid runs 1 to 3 lost 16 sliders the figure listed but never wrote in.
+test("amendment 3, step A: a declared number is written where it goes, whatever the field held, and every entry is recorded", () => {
+  const wire = (figure, numbers) => withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    console.log(JSON.stringify(api.RECIPE_HOOKS.figure.wire_parameters({ figure: ${JSON.stringify(figure)} }, ${JSON.stringify(numbers)})));
+  `);
+  const numbers = [
+    { initial: 2, min: 0, max: 8, label: "A 的横坐标" }, { initial: 5, min: 0, max: 6, label: "A 的纵坐标" },
+    { initial: 3, min: 1, max: 5, label: "距离" }, { initial: 30, min: 0, max: 90, label: "转角", unit: "cm" },
+  ];
+  const result = wire({
+    frame: "plain",
+    points: [
+      { name: "A", x: "2", y: "n2" }, { name: "B", x: "0", y: "0" }, { name: "C", from: "B", distance: "2*n1", angle: "45" },
+      { name: "D", x: "7", y: "5" }, { name: "A′", image_of: "A", move: "slide", by: ["1", "0"] },
+    ],
+    lesson_numbers: [
+      { number: "n1", is: "x", points: ["A", "D"] },
+      { number: "n2", is: "y", points: ["A"] },
+      { number: "n3", is: "distance", points: ["C"] },
+      { number: "n1", is: "x", points: ["A"] },
+      { number: "n3", is: "slide_x", points: ["A′", "Nowhere", "B"] },
+      { number: "n4", is: "direction", points: ["C"] },
+      { number: "n9", is: "x", points: ["B"] },
+      { number: "n2", is: "step" },
+    ],
+  }, numbers);
+  const points = Object.fromEntries(result.parameters.figure.points.map((point) => [point.name, point]));
+  // Written where declared: a starting value is rescued, the number's own name stays, another formula is overridden.
+  assert.deepEqual([points.A.x, points.D.x, points.A.y, points.C.distance, points["A′"].by], ["n1", "n1", "n2", "n3", ["n3", "0"]]);
+  // A field nothing declares keeps what the model wrote; the declarations stay in the figure as written.
+  assert.deepEqual([points.B.x, points.C.angle, result.parameters.figure.lesson_numbers.length], ["0", "45", 8]);
+  const reasons = result.records.map((record) => `${record.reason} ${record.number ?? ""}`.trim());
+  assert.deepEqual(reasons, [
+    "figure_number_rescued 1", "figure_number_rescued 1", "figure_number_already 2", "figure_number_overridden 3",
+    "figure_number_meaning_skipped 1", "figure_number_rescued 3", "figure_number_meaning_skipped 3", "figure_number_meaning_skipped 3",
+    "figure_number_meaning_skipped 4", "figure_number_meaning_skipped 9", "figure_number_step 2",
+  ]);
+  const details = result.records.map((record) => record.detail).join("\n");
+  assert.match(details, /figure\.lesson_numbers\[3\]: A's x is declared twice; the first entry stands/u);
+  assert.match(details, /no point is named 'Nowhere'/u);
+  assert.match(details, /B is given by x and y, so it has no slide_x/u);
+  assert.match(details, /n4 is an angle of the figure, in degrees; its unit is 'cm'/u);
+  assert.match(details, /n9 is not one of the lesson's numbers/u);
+  assert.match(details, /A's x is n1, was "2"/u);
+  assert.equal(result.records.filter((record) => record.wired).length, 6);
+  // The numbers it declares count as listed, whether or not they fit.
+  const declared = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    console.log(JSON.stringify(api.RECIPE_HOOKS.figure.declared_numbers({ figure: { lesson_numbers: [{ number: "n3" }, { number: "n1" }, { number: "7" }, { number: "n3" }] } })));
+  `);
+  assert.deepEqual(declared, [1, 3]);
+});
+
+test("amendment 3, step A: a declaration that stops the figure from building is left out and recorded, never a refusal", () => {
+  // An arc through two points keeps them equally far from its centre; n1 moving A away from O breaks that. The model's
+  // own figure (A fixed) builds, so the program keeps it, without the slider, and records why.
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const figure = { frame: "plain", points: [{ name: "O", x: "0", y: "0" }, { name: "A", x: "1", y: "0" }, { name: "B", x: "0", y: "1" }, { name: "P", x: "3", y: "3" }],
+      arcs: [{ center: "O", through: ["A", "B"] }], segments: [{ from: "O", to: "P" }],
+      lesson_numbers: [{ number: "n1", is: "x", points: ["A"] }, { number: "n2", is: "y", points: ["P"] }] };
+    const numbers = [{ initial: 1, min: 1, max: 2, label: "A" }, { initial: 3, min: 0, max: 4, label: "P" }];
+    console.log(JSON.stringify(api.RECIPE_HOOKS.figure.wire_parameters({ figure }, numbers)));
+  `);
+  const points = Object.fromEntries(result.parameters.figure.points.map((point) => [point.name, point]));
+  assert.deepEqual([points.A.x, points.P.y], ["1", "n2"]);
+  assert.deepEqual(result.records.map((record) => record.reason), ["figure_number_rescued", "figure_number_meaning_skipped"]);
+  assert.match(result.records[1].detail, /figure\.lesson_numbers\[0\]: left out, the figure does not build with it/u);
+});
+
+test("amendment 3, step A: the schema offers lesson_numbers after the points, naming the section's numbers, and none where it has no number", () => {
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const figureOf = (schema) => {
+      let found;
+      const visit = (value) => { if (!value || typeof value !== "object" || found) return; if (value.properties?.figure?.properties?.lesson_numbers || value.properties?.figure?.properties?.points) { found = value.properties.figure; return; } Object.values(value).forEach(visit); };
+      visit(schema);
+      return found;
+    };
+    const first = figureOf(api.buildLessonPlanBootstrapJsonSchema(2, ["figure"]));
+    const outline = (numbers) => ({ version: "0.1", title: "t", goals: ["g"], numbers,
+      course_visuals: [{ capability: "figure", create_section: 2, use_sections: [2], relation: "primary", reusable_item: 1 }],
+      sections: [{ purpose: "p", allowed_capabilities: [], reusable_items: [{ kind: "board_item", board_kind: "note" }] },
+        { purpose: "p", allowed_capabilities: ["figure"], reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "figure" }] }],
+      close: { summary: "s", focus: [{ source: "reusable", section: 1, item: 1 }] } });
+    const later = figureOf(api.buildLessonPlanSectionDraftJsonSchema(outline([{ initial: 1, min: 0, max: 5, label: "a" }, { initial: 2, min: 0, max: 5, label: "b" }]), 2));
+    const none = figureOf(api.buildLessonPlanSectionDraftJsonSchema(outline([]), 2));
+    console.log(JSON.stringify({
+      order: Object.keys(first.properties).slice(0, 3),
+      first: first.properties.lesson_numbers.items.properties.number.enum.length,
+      is: first.properties.lesson_numbers.items.properties.is.enum,
+      later: later.properties.lesson_numbers?.items.properties.number.enum,
+      none: Object.keys(none.properties).includes("lesson_numbers"),
+    }));
+  `);
+  assert.deepEqual(result.order, ["frame", "points", "lesson_numbers"]);
+  assert.equal(result.first, 16);
+  assert.deepEqual(result.is, ["x", "y", "distance", "direction", "slide_x", "slide_y", "turn", "scale", "step"]);
+  assert.deepEqual(result.later, ["n1", "n2"]);
+  assert.equal(result.none, false);
+});
+
+test("amendment 3, step A, end to end: declared numbers that the figure wrote as starting values still drive it", () => {
+  // Paid run 1's FIG-02 shape: the outline planned A's x and B's x, and the figure wrote -3 and 3. Declared, both are
+  // sliders: nothing is recorded unused, both are recorded rescued, and the drawn points follow the lesson numbers.
+  const numbers = [{ initial: -3, min: -4, max: -1, label: "A 的横坐标" }, { initial: 3, min: 1, max: 4, label: "B 的横坐标" }];
+  const declared = { frame: "coordinates", x: { min: "-5", max: "5" }, y: { min: "-1", max: "4" },
+    points: [{ name: "A", x: "-3", y: "2" }, { name: "B", x: "3", y: "2" }], segments: [{ from: "A", to: "B" }],
+    lesson_numbers: [{ number: "n1", is: "x", points: ["A"] }, { number: "n2", is: "x", points: ["B"] }] };
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+    const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+    const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+    const plan = structuredClone(retiredCubeCourse);
+    plan.numbers = ${JSON.stringify(numbers)};
+    for (const section of plan.sections) {
+      for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
+      if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
+      if (!section.student_activities?.length) delete section.student_activities;
+      for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
+      for (const moment of section.moments) for (const action of moment.actions) {
+        if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure: ${JSON.stringify(declared)} } };
+      }
+    }
+    const drafts = plan.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }));
+    const outline = stagedOutline(plan, drafts);
+    drafts[0].course_visual_creates.visual_1.content = { parameters: { figure: ${JSON.stringify(declared)} } };
+    let calls = 0;
+    const recorded = [];
+    const generated = await api.generateLessonPlanWithModel(async (request) => {
+      calls += 1;
+      if (calls > 6) throw new Error("unexpected extra model request");
+      if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, outline, bootstrapSectionFromExact(outline, drafts[0]));
+      return JSON.stringify(drafts[request.section - 1]);
+    }, { turn_id: "figure-declared", learner_request: "两个点关于哪条直线对称？", language: "zh-CN" },
+      { max_attempts_per_part: 1, on_program_adjustment: (adjustment) => recorded.push(adjustment) });
+    const write = generated.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).find((action) => action.kind === "geometry");
+    console.log(JSON.stringify({ reasons: recorded.map((adjustment) => adjustment.reason).filter((reason) => /figure/u.test(reason)), bindings: write.content.bindings, variables: generated.lesson.variables ?? null, calls }));
+  `);
+  assert.deepEqual(result.reasons, ["figure_number_rescued", "figure_number_rescued"]);
+  const bound = new Set(result.bindings.map((binding) => binding.expression));
+  assert.equal(bound.size, 2, JSON.stringify(result.bindings));
+  assert.ok([...bound].every((expression) => /number_0[12]/u.test(expression)), JSON.stringify(result.bindings));
+});

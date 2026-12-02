@@ -131,7 +131,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "model_number_removed" | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "model_number_removed" | "figure_number_wired" | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -2371,6 +2371,18 @@ function lowerModelSectionDraft(
         if (descriptor.action === "create" && "kind" in descriptor) {
           action = withProgramCreateDefaults(action, descriptor.kind);
         }
+        // A recipe whose parameters declare what its lesson numbers are has them written where they go first, so
+        // everything below and the lowering read the wired parameters (the figure's `lesson_numbers`, decision 0030
+        // amendment 3; owner, 2026-12-02). What was wired, and what was left out, is recorded.
+        const declaring = action.content as { capability?: unknown; parameters?: unknown } | undefined;
+        const wire = collectionName === "visual_creates" && typeof declaring?.capability === "string" ? RECIPE_HOOKS[declaring.capability]?.wire_parameters : undefined;
+        if (wire && declaring?.parameters && typeof declaring.parameters === "object" && !Array.isArray(declaring.parameters)) {
+          const { parameters, records } = wire(declaring.parameters as Record<string, unknown>, outline.numbers);
+          action = { ...action, content: { ...declaring, parameters } };
+          for (const record of records) {
+            cardRemovals.push({ kind: record.wired ? "figure_number_wired" : "number_interaction_removed", ...(record.number ? { number: record.number } : {}), reason: record.reason, detail: `${entryPath}.content.parameters.${record.detail}` });
+          }
+        }
         // A card that takes no lesson numbers (one moved by targets on it) reads none a create writes on it, as the
         // old habit of a positional card would: they are not read, recorded.
         const created = action.content as { capability?: unknown; numbers?: unknown } | undefined;
@@ -2381,7 +2393,11 @@ function lowerModelSectionDraft(
         // A recipe that reads its lesson numbers from its parameters and records the ones listed but unused (the figure,
         // decision 0030 amendment 1, item 4): a slider the outline planned for it that no part uses is recorded here,
         // where the reply's list is still seen.
-        const listed = Array.isArray(created?.numbers) ? created.numbers.filter((number): number is number => typeof number === "number") : [];
+        // The numbers it declares count as listed (amendment 3): on a figure the outline plans for a later section, whose
+        // create has no number list, a declared number that ends up unused is recorded too.
+        const declaredHere = typeof created?.capability === "string"
+          ? RECIPE_HOOKS[created.capability]?.declared_numbers?.((created as { parameters?: Record<string, unknown> }).parameters) ?? [] : [];
+        const listed = [...new Set([...(Array.isArray(created?.numbers) ? created.numbers.filter((number): number is number => typeof number === "number") : []), ...declaredHere])];
         if (collectionName === "visual_creates" && listed.length && typeof created?.capability === "string"
           && (LESSON_PLAN_CAPABILITY_REGISTRY[created.capability as LessonPlanCapability] as { records_unused_numbers?: boolean } | undefined)?.records_unused_numbers) {
           const parameters = (created as { parameters?: Record<string, unknown> }).parameters;
@@ -3006,7 +3022,7 @@ function lowerModelSectionDraft(
 }
 
 /** A question, card practice, number task or praise the lowering could not keep: a question's is an `answer_activity_removed`. */
-interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "model_number_removed"; number?: number; reason: string; detail: string }
+interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "model_number_removed" | "figure_number_wired"; number?: number; reason: string; detail: string }
 
 /**
  * The decimals a section's reply wrote outside what a lesson number holds, each left out with the number or the entry
