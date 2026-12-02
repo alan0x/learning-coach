@@ -21,6 +21,17 @@ import { compareEnd, compareNumeral, compareProblemOf } from "./place-value-comp
 // A card's practice is told as `after_class_practice`: the learner's, after class (guidance: a lesson may name it, never
 // works it, writes it out or says its answer; pilot 1, 2026-11-27). The facts state the practice problem only.
 export const MATH_SECTION_FACTS: Record<string, SectionFactsHook> = {
+  // The figure as it stands when a later section reuses it (decision 0030 amendment 1): its parts as created and as
+  // earlier sections added them, so this section adds only what is new and names the points already there.
+  figure: ({ mode, established, added = [] }) => {
+    const figure = established?.parameters?.figure;
+    if (mode !== "reuse" || !figure || typeof figure !== "object" || Array.isArray(figure)) return {};
+    const now: Record<string, unknown> = structuredClone(figure as Record<string, unknown>);
+    for (const parts of added) for (const [field, items] of Object.entries(parts)) {
+      if (Array.isArray(items)) now[field] = [...(Array.isArray(now[field]) ? now[field] as unknown[] : []), ...items];
+    }
+    return { facts: { figure_on_board: now } };
+  },
   // The trading mat in its own terms (owner, 2026-11-24): where practice starts, the amount no trade changes,
   // the counts each place passes as it is traded, and the pile with every trade made.
   // Only for a mat already drawn: before that, which lesson numbers it shows is the section's own choice, and a

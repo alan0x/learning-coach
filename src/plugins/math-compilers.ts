@@ -27,7 +27,7 @@ import { makeTenCardOf, makeTenPath, makeTenPracticeOf, makeTenStepOf, makeTenSu
 import { placeValueTimesTenWordsGiveAnswer, timesTenDecimal, timesTenPath, timesTenPracticeOf, timesTenProblemOf, timesTenStepOf, type TimesTenTarget } from "./place-value-times-ten-moves.js";
 import { compareEnd, comparePracticeOf, compareProblemOf, compareStepOf, compareWordsGiveAnswer, type CompareProblem, type CompareTarget } from "./place-value-compare-moves.js";
 import { plotCurveNumbers, plotSampleNumbers } from "./plot-bindings.js";
-import { buildModelFigure } from "./figure.js";
+import { buildModelFigure, figureAdder, frameOf } from "./figure.js";
 import { planPlotView, type PlotView } from "../plot-view-planner.js";
 import { parseModelFormula } from "./math-formulas.js";
 import { compileMathExpression, type AuthoringAction } from "octos-lesson-language";
@@ -844,7 +844,13 @@ function compileFigure(
   const input = parameters(content);
   allowParameterKeys(input, ["title", "figure"], path);
   const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : undefined;
-  return builtVisual(buildModelFigure({ as: base, role, place: placement, title, figure: input.figure, plan, path: `${path}.parameters` }));
+  const built = buildModelFigure({ as: base, role, place: placement, title, figure: input.figure, plan, path: `${path}.parameters` });
+  // Amendment 1: a later moment's added parts revise the figure, with its bindings (figureAdder).
+  const axes = frameOf((built.actions[0] as { content?: Record<string, unknown> }).content);
+  return {
+    ...builtVisual(built),
+    adder: figureAdder({ as: base, role, place: placement, title, figure: input.figure, plan, reason: compileText(plan, "画面的下一步"), ...(axes ? { axes } : {}) }),
+  };
 }
 
 

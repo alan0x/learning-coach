@@ -124,6 +124,16 @@ export function recipeCardMoves(capability: string | undefined): RecipeCardMoves
 }
 
 /**
+ * Parts a later moment adds to a card, as its recipe declares (`card_additions`; the figure, decision 0030 amendment 1,
+ * owner 2026-12-01): the moment collection that holds them and the provider-schema properties of the parts. Undefined
+ * for a recipe that declares none.
+ */
+export interface RecipeCardAdditions { collection: string; properties: Readonly<Record<string, unknown>> }
+export function recipeCardAdditions(capability: string | undefined): RecipeCardAdditions | undefined {
+  return recipeEntry(capability)?.card_additions as RecipeCardAdditions | undefined;
+}
+
+/**
  * The after-class practice a card carries itself, as its recipe declares (`card_practice`; owner, 2026-11-28): the
  * section collection that holds it and the card's own fields, each a schema property. The schema offers the fields; the
  * plan checks each field's kind from its property (a whole number and its minimum, a number, or a word); what a value
@@ -377,6 +387,19 @@ export interface LessonPlanCardMoveAction {
   timing?: LessonPlanTiming;
 }
 
+/**
+ * Parts added to a figure on the board (decision 0030 amendment 1; owner, 2026-12-01: the lesson draws what its
+ * narration names). The card is named by its slot, as a card move's is; `parts` holds the parts the moment adds, written
+ * as the figure's own are (its recipe's `card_additions`). The compiler adds them to the figure and revises it with its
+ * bindings, so its sliders keep driving every part.
+ */
+export interface LessonPlanCardAddAction {
+  action: "card_add";
+  card: { section: number; item: number };
+  parts: { [key: string]: JsonValue };
+  timing?: LessonPlanTiming;
+}
+
 export interface LessonPlanPointAtAction {
   action: "point_at";
   reference: LessonPlanReference;
@@ -399,7 +422,8 @@ export type LessonPlanAction =
   | LessonPlanPointAtAction
   | LessonPlanTeacherExpressionAction
   | LessonPlanAnimateAction
-  | LessonPlanCardMoveAction;
+  | LessonPlanCardMoveAction
+  | LessonPlanCardAddAction;
 
 export interface LessonPlanMoment {
   restart_numbers?: number[];
@@ -1243,6 +1267,13 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
           if (targets ? !targets.includes(String(action.to)) : typeof action.to !== "string" || !action.to) {
             fail("LESSON_PLAN_ANIMATION", `${itemPath}.to`, targets ? `a card's target is ${orList(targets)}` : "a card's target is one of the card's own targets");
           }
+          optionalTiming(action.timing, `${itemPath}.timing`);
+        } else if (actionKind === "card_add") {
+          allowedKeys(action, ["action", "card", "parts", "timing"], itemPath);
+          validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
+          // The parts are the recipe's to check when it adds them (the figure's builder); a slot no such card fills is
+          // the compiler's to leave out, recorded, as it leaves out a move on a card drawn later.
+          if (!action.parts || typeof action.parts !== "object" || Array.isArray(action.parts)) fail("LESSON_PLAN_ACTION", `${itemPath}.parts`, "the parts the moment adds to the card");
           optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "animate") {
           allowedKeys(action, ["action", "number", "end_value", "easing", "duration_intent", "timing"], itemPath);

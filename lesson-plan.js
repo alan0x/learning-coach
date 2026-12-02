@@ -7840,6 +7840,7 @@ var v0_1_schema_default = {
               y: { type: "number" },
               label: { type: "string" },
               visible: { type: "boolean" },
+              show_coordinates: { const: true },
               appears_from: { $ref: "#/$defs/geometryAppearsFrom" },
               interaction: {
                 type: "object",
@@ -12586,8 +12587,9 @@ var MATH_PLUGIN_MANIFEST = {
   // other times-ten lessons still 0.11.0. 0.12.2: on the times-ten card ten parts put together are seen flying
   // into the one they become (owner review, 2026-11-29; 0028 revision 5); lessons' requirements are unchanged.
   // 0.13.0: the figure, the `figure` builder on the core geometry kind (decision 0030); its lessons require the
-  // player's geometry features (0.21.0), not this plugin.
-  version: "0.13.0",
+  // player's geometry features (0.21.0), not this plugin. 0.14.0: the figure's crossings, arcs through points and
+  // coordinates that follow a point (0030 amendment 1); its lessons require the player's 0.22.0 features.
+  version: "0.14.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.1.0" },
   ollCore: ">=0.10.0"
@@ -12648,6 +12650,10 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   "geometry:angle-marks": "0.21.0",
   "geometry:segment-lengths": "0.21.0",
   "geometry:extended-segments": "0.21.0",
+  // Decision 0030 amendment 1: a figure revised with its bindings (parts a later section adds keep moving with the
+  // sliders); an older player refuses the revision's bindings. A point's coordinates written by the player as it moves.
+  "geometry:revised-bindings": "0.22.0",
+  "geometry:point-coordinates": "0.22.0",
   // Decision 0025: a card-level field bound by its bare name (the chart's number); an older player cannot place it.
   "value-bindings:card-field": "0.16.0",
   // Decision 0023 amendment 1: a row of blanks answered in one go; an older player has no such question.
@@ -13909,6 +13915,15 @@ function validateGeometryContent(action, path, variables) {
   const pointAliases = /* @__PURE__ */ new Set();
   content.points.forEach((point, index) => {
     const pointPath = `${path}/content/points/${index}`;
+    if (point && typeof point === "object") {
+      const record10 = point;
+      if (record10.show_coordinates !== void 0 && record10.show_coordinates !== true)
+        fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/show_coordinates`, "show_coordinates must be true");
+      if (record10.label !== void 0 && typeof record10.label !== "string")
+        fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/label`, "A point's label is text");
+      if (record10.visible !== void 0 && typeof record10.visible !== "boolean")
+        fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/visible`, "A point's visible is true or false");
+    }
     requireObject(point, pointPath);
     requireAlias(point.as, `${pointPath}/as`);
     pointAliases.add(point.as);
@@ -14545,9 +14560,6 @@ function validateActionPayload(action, path) {
   } else if (action.do === "revise") {
     requireString(action.target, `${path}/target`);
     requireObject(action.content, `${path}/content`);
-    if (action.content.bindings !== void 0) {
-      fail("OLL_INVALID_BINDING", `${path}/content/bindings`, "Authoring bindings must be declared when a geometry or plot node is created");
-    }
     requireString(action.reason, `${path}/reason`);
   } else if (action.do === "emphasize") {
     requireString(action.target, `${path}/target`);
@@ -14642,6 +14654,17 @@ function validateAuthoringLesson(document2, resourceContext = null) {
   const inkNodes = /* @__PURE__ */ new Map();
   const numberLineNodes = /* @__PURE__ */ new Set();
   const fractionModelNodes = /* @__PURE__ */ new Set();
+  const geometryWrites = /* @__PURE__ */ new Map();
+  const registerGeometryPointControls = (action) => {
+    for (const point of Array.isArray(action.content.points) ? action.content.points : []) {
+      const interaction = point?.interaction;
+      if (interaction?.kind !== "angle_control" || typeof interaction.variable !== "string")
+        continue;
+      const controls = availableStudentControls.get(interaction.variable) ?? /* @__PURE__ */ new Set();
+      controls.add("geometry_point");
+      availableStudentControls.set(interaction.variable, controls);
+    }
+  };
   const tapCards = /* @__PURE__ */ new Map();
   const shownCards = demonstrationCards(document2);
   const tappedCards = /* @__PURE__ */ new Set();
@@ -14832,15 +14855,9 @@ function validateAuthoringLesson(document2, resourceContext = null) {
               zoom: camera.zoom
             });
           }
-          if (action.kind === "geometry" && Array.isArray(action.content.points)) {
-            for (const point of action.content.points) {
-              const interaction = point?.interaction;
-              if (interaction?.kind !== "angle_control" || typeof interaction.variable !== "string")
-                continue;
-              const controls = availableStudentControls.get(interaction.variable) ?? /* @__PURE__ */ new Set();
-              controls.add("geometry_point");
-              availableStudentControls.set(interaction.variable, controls);
-            }
+          if (action.kind === "geometry") {
+            geometryWrites.set(action.as, action);
+            registerGeometryPointControls(action);
           }
           validateValueBindings(action, actionPath, lessonVariables);
           if (tapCard?.demonstration)
@@ -14931,6 +14948,15 @@ function validateAuthoringLesson(document2, resourceContext = null) {
             fail("OLL_INVALID_REFERENCE", `${actionPath}/target`, "External board references are read-only");
           }
           requireVisible(action.target, `${actionPath}/target`);
+          const geometryWrite = geometryWrites.get(resolved.alias);
+          if (geometryWrite) {
+            const revised = { ...geometryWrite, content: action.content };
+            validateGeometryContent(revised, actionPath, lessonVariables);
+            registerGeometryPointControls(revised);
+            validateValueBindings(revised, actionPath, lessonVariables);
+          } else if (action.content.bindings !== void 0) {
+            fail("OLL_INVALID_BINDING", `${actionPath}/content/bindings`, "Authoring bindings must be declared when a plot or other card is created; only a geometry card is revised with its bindings");
+          }
           if (inkNodes.has(resolved.alias)) {
             validateInkResource({ do: "write", as: resolved.alias, kind: "ink", role: "ink", content: action.content, place: { relation: inkNodes.get(resolved.alias) } }, actionPath, resourceContext);
           }
@@ -17077,6 +17103,14 @@ function buildFigure(input) {
   const numbers = input.numbers ?? [];
   if (numbers.length > FIGURE_LIMITS.numbers)
     throw new FigureError("numbers", `at most ${FIGURE_LIMITS.numbers}`);
+  if (input.keep_axes !== void 0) {
+    for (const axis of ["x", "y"]) {
+      const range = input.keep_axes[axis];
+      if (!range || !Number.isFinite(range.min) || !Number.isFinite(range.max) || !(range.max > range.min)) {
+        throw new FigureError(`keep_axes.${axis}`, "the frame on the board: min and max, finite, max above min");
+      }
+    }
+  }
   const names = numbers.map((number) => number.name);
   for (const number of numbers) {
     if (!(number.min <= number.initial && number.initial <= number.max))
@@ -17122,11 +17156,93 @@ function buildFigure(input) {
   };
   const fixed = (name, path) => {
     const point = pointByName(name, path);
-    if (point.source !== "coordinates" || !point.constant)
-      throw new FigureError(path, `'${name}' must be a fixed point given by numbers`);
+    if (!point.constant)
+      throw new FigureError(path, `'${name}' must be a fixed point: no lesson number moves it`);
     return { x: numeral(evaluateMathExpression(point.x, {})), y: numeral(evaluateMathExpression(point.y, {})) };
   };
   const degreeNumbers = /* @__PURE__ */ new Set();
+  const fixedAt = (name, at2) => {
+    const point = pointByName(name, at2);
+    if (!point.constant)
+      throw new FigureError(at2, `'${name}' moves with a lesson number: a crossing or an arc through points is of fixed points`);
+    return [evaluateMathExpression(point.x, {}), evaluateMathExpression(point.y, {})];
+  };
+  const constantValue = (raw, at2) => {
+    const expression = value2(raw, at2);
+    if (!isConstant(expression))
+      throw new FigureError(at2, "a crossing or an arc through points is of fixed parts: no lesson number here");
+    return evaluateMathExpression(expression, {});
+  };
+  const crossingPoint = (crossing, at2) => {
+    if (crossing?.circles !== void 0 && crossing?.lines !== void 0)
+      throw new FigureError(at2, "a crossing of circles or of lines, not both");
+    if (crossing?.lines !== void 0 && crossing?.side !== void 0)
+      throw new FigureError(`${at2}.side`, "a side chooses between two circles' crossings");
+    if (crossing?.circles !== void 0) {
+      if (!Array.isArray(crossing.circles) || crossing.circles.length !== 2)
+        throw new FigureError(`${at2}.circles`, "two circles, each a center and a radius");
+      crossing.circles.forEach((circle, k) => {
+        if (!circle || typeof circle !== "object" || typeof circle.center !== "string" || circle.radius === void 0)
+          throw new FigureError(`${at2}.circles[${k}]`, "a circle is a center and a radius");
+      });
+      const [[c1x, c1y], [c2x, c2y]] = crossing.circles.map((circle, k) => fixedAt(circle.center, `${at2}.circles[${k}].center`));
+      const [r1, r2] = crossing.circles.map((circle, k) => constantValue(circle.radius, `${at2}.circles[${k}].radius`));
+      const d = Math.hypot(c2x - c1x, c2y - c1y);
+      if (!(d > 0) || !(r1 > 0) || !(r2 > 0))
+        throw new FigureError(`${at2}.circles`, "two circles with different centers and radii above 0");
+      const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+      const h2 = r1 * r1 - a * a;
+      if (h2 < -1e-9 * Math.max(1, r1 * r1))
+        throw new FigureError(`${at2}.circles`, "the two circles do not meet");
+      const h = Math.sqrt(Math.max(0, h2));
+      const [ux, uy] = [(c2x - c1x) / d, (c2y - c1y) / d];
+      const sign = crossing.side === "right" ? -1 : 1;
+      if (crossing.side !== void 0 && crossing.side !== "left" && crossing.side !== "right")
+        throw new FigureError(`${at2}.side`, "left or right");
+      return [c1x + a * ux - sign * h * uy, c1y + a * uy + sign * h * ux];
+    }
+    if (crossing?.lines !== void 0) {
+      if (!Array.isArray(crossing.lines) || crossing.lines.length !== 2 || crossing.lines.some((line) => !Array.isArray(line) || line.length !== 2)) {
+        throw new FigureError(`${at2}.lines`, "two lines, each through two points");
+      }
+      const [[p1, p2], [p3, p4]] = crossing.lines.map((line, k) => line.map((name, j) => fixedAt(name, `${at2}.lines[${k}][${j}]`)));
+      [[p1, p2], [p3, p4]].forEach(([a, b], k) => {
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-12)
+          throw new FigureError(`${at2}.lines[${k}]`, "a line is through two different points");
+      });
+      const [d1x, d1y, d2x, d2y] = [p2[0] - p1[0], p2[1] - p1[1], p4[0] - p3[0], p4[1] - p3[1]];
+      const det = d1x * d2y - d1y * d2x;
+      if (Math.abs(det) < 1e-12)
+        throw new FigureError(`${at2}.lines`, "the two lines are parallel");
+      const t = ((p3[0] - p1[0]) * d2y - (p3[1] - p1[1]) * d2x) / det;
+      return [p1[0] + t * d1x, p1[1] + t * d1y];
+    }
+    throw new FigureError(at2, "a crossing of two circles or of two lines");
+  };
+  const arcThrough = (arc, path) => {
+    if (!Array.isArray(arc.through) || arc.through.length < 1 || arc.through.length > 2)
+      throw new FigureError(`${path}.through`, "one or two points the arc passes through");
+    if (arc.radius !== void 0 || arc.from !== void 0 || arc.to !== void 0)
+      throw new FigureError(`${path}.through`, "an arc through points takes no radius, from or to: they are computed");
+    const [cx, cy] = fixedAt(arc.center, `${path}.center`);
+    const ends = arc.through.map((name, k) => fixedAt(name, `${path}.through[${k}]`));
+    const radius = Math.hypot(ends[0][0] - cx, ends[0][1] - cy);
+    if (!(radius > 0))
+      throw new FigureError(`${path}.through`, "a point the arc passes through is not its center");
+    if (ends[1] && Math.abs(Math.hypot(ends[1][0] - cx, ends[1][1] - cy) - radius) > 1e-6 * Math.max(1, radius)) {
+      throw new FigureError(`${path}.through`, "the two points are not the same distance from the center");
+    }
+    const angle = ([x, y]) => Math.atan2(y - cy, x - cx) * 180 / Math.PI;
+    let low, high;
+    if (ends[1]) {
+      const first = angle(ends[0]);
+      const turn2 = (angle(ends[1]) - first + 540) % 360 - 180;
+      [low, high] = turn2 >= 0 ? [first - 12, first + turn2 + 12] : [first + turn2 - 12, first + 12];
+    } else {
+      [low, high] = [angle(ends[0]) - 25, angle(ends[0]) + 25];
+    }
+    return { radius: `(${numeral(radius)})`, start: radians(`(${numeral(low)})`), end: radians(`(${numeral(high)})`) };
+  };
   const geometryPoints = [];
   points.forEach((point, index) => {
     const path = `points[${index}]`;
@@ -17197,8 +17313,13 @@ function buildFigure(input) {
       } else {
         throw new FigureError(`${path}.move`, "a slide, turn, reflect or scale");
       }
+    } else if ("crossing" in point) {
+      source = "coordinates";
+      const [px, py] = crossingPoint(point.crossing, `${path}.crossing`);
+      x = `(${numeral(px)})`;
+      y = `(${numeral(py)})`;
     } else {
-      throw new FigureError(path, "a point is given by x and y, by from, distance and angle, or by image_of and move");
+      throw new FigureError(path, "a point is given by x and y, by from, distance and angle, by image_of and move, or by crossing");
     }
     const alias = `point-${index + 1}`;
     const entry = { alias, source, x, y, constant: isConstant(x) && isConstant(y) };
@@ -17209,6 +17330,7 @@ function buildFigure(input) {
       y: 0,
       // replaced below at the lesson numbers' starting values
       ...point.hidden ? { visible: false } : { label: point.label ?? point.name },
+      ...point.show_coordinates === true && !point.hidden ? { show_coordinates: true } : {},
       ...appears(point.appears, `${path}.appears`),
       ...interaction ? { interaction } : {}
     });
@@ -17304,13 +17426,14 @@ function buildFigure(input) {
   const geometryArcs = arcs.map((arc, index) => {
     const path = `arcs[${index}]`;
     const alias = `arc-${index + 1}`;
-    const radius = value2(arc.radius, `${path}.radius`);
+    const center = pointByName(arc.center, `${path}.center`);
+    const through = arc.through === void 0 ? void 0 : arcThrough(arc, path);
+    const radius = through ? through.radius : value2(arc.radius, `${path}.radius`);
     for (const combo of sampleCombos) {
       if (!(evaluateMathExpression(radius, combo) > 0))
         throw new FigureError(`${path}.radius`, "must stay above 0 over the lesson numbers' ranges");
     }
-    const center = pointByName(arc.center, `${path}.center`);
-    const [start, end] = [radians(value2(arc.from, `${path}.from`)), radians(value2(arc.to, `${path}.to`))];
+    const [start, end] = through ? [through.start, through.end] : [radians(value2(arc.from, `${path}.from`)), radians(value2(arc.to, `${path}.to`))];
     reaches.push({ center, radius, start, end });
     return {
       as: alias,
@@ -17343,7 +17466,7 @@ function buildFigure(input) {
   });
   if (bindings.length > 64)
     throw new FigureError("points", "the figure moves too many parts");
-  const axes = input.frame === "plain" ? plainAxes(resolved, reaches, frameCombos(numbers)) : planeAxes(input.x, input.y);
+  const axes = input.frame === "plain" ? plainAxes(resolved, reaches, frameCombos(numbers), input.keep_axes) : planeAxes(input.x, input.y);
   const geometry = {
     ...input.title ? { title: input.title } : {},
     ...input.frame === "coordinates" ? {} : { frame: input.frame },
@@ -17412,7 +17535,7 @@ function planeAxes(x, y) {
     equal_scale: true
   };
 }
-function plainAxes(resolved, reaches, combos) {
+function plainAxes(resolved, reaches, combos, keep) {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   const take = (x, y, reach = 0) => {
     minX = Math.min(minX, x - reach);
@@ -17438,9 +17561,11 @@ function plainAxes(resolved, reaches, combos) {
   }
   const span3 = Math.max(maxX - minX, maxY - minY, 1);
   const pad6 = span3 * 0.15;
+  const keptMargin = keep ? Math.max(keep.x.max - keep.x.min, keep.y.max - keep.y.min) * 0.15 / 1.3 : 0;
+  const side = (reach, padded, kept, low) => kept === void 0 ? padded : low ? reach - keptMargin < kept - 1e-9 ? reach - keptMargin : kept : reach + keptMargin > kept + 1e-9 ? reach + keptMargin : kept;
   return {
-    x: { min: round12(minX - pad6), max: round12(maxX + pad6) },
-    y: { min: round12(minY - pad6), max: round12(maxY + pad6) },
+    x: { min: round12(side(minX, minX - pad6, keep?.x.min, true)), max: round12(side(maxX, maxX + pad6, keep?.x.max, false)) },
+    y: { min: round12(side(minY, minY - pad6, keep?.y.min, true)), max: round12(side(maxY, maxY + pad6, keep?.y.max, false)) },
     equal_scale: true
   };
 }
@@ -19264,7 +19389,54 @@ var UNIT_SQUARES_PER_SIDE = { min: 1, max: 8 };
 var SCENE_FIRST_CAMERA = { yaw: 0.72, pitch: 0.55, zoom: 1 };
 var PLACE_VALUE_CHART_GUIDANCE_HEAD = "\u6570\u4F4D\u8868\uFF1A\u7167\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u6216\u6BCF\u4E00\u4F4D\u6709\u51E0\u4E2A\u6446\u51FA\u4E00\u4E2A\u6570\uFF0C\u6216\u628A\u4E00\u4E2A\u6570\u6309\u6570\u4F4D\u4E00\u4F4D\u4E00\u4F4D\u62C6\u5F00\uFF08\u5230\u767E\u4E07\u4F4D\u548C\u5343\u5206\u4F4D\uFF09\u3002\u4E0D\u7528\u4E8E\u6BD4\u8F83\u4E24\u4E2A\u6570\u3001\u5341\u4E2A\u8FD9\u4E00\u4F4D\u662F\u5DE6\u8FB9\u4E00\u4F4D\u7684\u4E00\u4E2A\u3001\u5728\u8868\u4E0A\u52A0\u51CF\u3001\u51D1\u6574";
 var PLACE_VALUE_CHART_GUIDANCE_TAIL = "\uFF0C\u4E5F\u4E0D\u7528\u4E8E\u4F4E\u5E74\u7EA7\u7684\u5341\u4E2A\u4E00\u6362\u4E00\u4E2A\u5341\uFF08\u7528\u65B9\u5757\uFF09\u3002\u6570\u503C\u4F9D\u6B21\u662F\u9898\u76EE\u7684\u6570\u548C\u7EC3\u4E60\u7684\u6570\uFF08\u53E6\u4E00\u4E2A\u6570\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u514D\u5F97\u5B69\u5B50\u7167\u6284\u6F14\u793A\uFF09\uFF0C\u6570\u503C\u5199\u8FD9\u4E2A\u6570\u672C\u8EAB\uFF08\u5982 0.309\uFF09\uFF0C\u4E0D\u5199 0\uFF1A\u8868\u4E00\u5F00\u59CB\u662F\u7A7A\u7684\uFF0C\u7531\u7A0B\u5E8F\u6446\uFF0C\u5199\u5B9E\u9645\u5927\u5C0F\uFF0826.075\uFF09\uFF0C\u6700\u591A\u4E09\u4F4D\u5C0F\u6570\u3002given \u662F\u5361\u7247\u4E0A\u7ED9\u51FA\u7684\uFF1A\u6446\u6570\u5199 name\uFF08\u8BFB\u6CD5\uFF09\u3001expanded\uFF08\u503C\u7684\u548C\uFF0C\u5982 4,000 + 50\uFF09\u3001expanded_factors\uFF08\u5982 4 \xD7 1,000 + 5 \xD7 10\uFF09\u6216 place_counts\uFF08\u5982 8\u4E2A\u5343\u30016\u4E2A\u5341\u548C3\u4E2A\u4E00\uFF09\uFF1B\u62C6\u6570\u5199 numeral\uFF0C\u62C6\u7684\u6570\u6709\u5C0F\u6570\u65F6\u6574\u6570\u90E8\u5206\u82F1\u6587\u8BFE\u4E0D\u8D85\u8FC7\u4E09\u4F4D\u3001\u4E2D\u6587\u8BFE\u4E0D\u8D85\u8FC7\u56DB\u4F4D\u3002\u53EA\u6709\u4E00\u4F4D\u4E0D\u662F\u96F6\u7684\u6570\uFF084000\u30010.05\uFF09\u4E0D\u7528 expanded\uFF0C\u4E5F\u4E0D\u62C6\u3002\u5E26\u4E58\u53F7\u7684\u5C0F\u6570\u5199\u6CD5\uFF083 \xD7 (1/10)\uFF09\u53EA\u7528\u4E8E\u82F1\u6587\u4E94\u5E74\u7EA7\u7684\u5C0F\u6570\u9898\u6216\u9898\u76EE\u81EA\u5DF1\u8FD9\u6837\u5199\uFF1B\u4E2D\u6587\u8BFE\u7528 place_counts\uFF083\u4E2A0.1\u30019\u4E2A0.01\u548C2\u4E2A0.001\uFF09\u6216\u503C\u7684\u548C\uFF080.3 + 0.09 + 0.002\uFF09\u3002\u5361\u7247\u4E0A\u7684\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u548C\u6570\u5B57\u90FD\u7531\u7A0B\u5E8F\u5199\u3002\u6446\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u73B0\u5728\u7684\u503C\uFF1A\u4ECE 0 \u8D77\uFF0C\u6BCF\u4E00\u6B65\u6446\u4E0A\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u901A\u5E38\u4ECE\u6700\u9AD8\u4F4D\u8D77\uFF0860408\uFF1A\u5148\u5230 60000\uFF0C\u518D\u5230 60400\uFF0C\u6700\u540E 60408\uFF09\uFF1B\u540E\u9762\u7684\u8282\u518D\u5199\u8FD9\u4E2A\u6570\uFF0C\u8868\u4E0D\u53D8\u3002\u62C6\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u8FD8\u5269\u7684\uFF1A\u6BCF\u4E00\u6B65\u62FF\u51FA\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u5982 60408 \u5148\u5230 408\uFF0C\u518D\u5230 8\uFF0C\u6700\u540E\u5230 0\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 card_activities\uFF0C\u5B69\u5B50\u5728\u8868\u4E0A\u6446\u51FA\u6216\u62C6\u5F00\u7EC3\u4E60\u7684\u6570\uFF1B\u6446\u6570\u9898\u7684 goal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u6570\uFF08\u5361\u7247\u4E0A\u5DF2\u7ECF\u7ED9\u51FA\u5B83\u7684\u8BFB\u6CD5\u6216\u5C55\u5F00\u5F0F\uFF09\uFF1B\u62C6\u5B8C\u4EE5\u540E\u7A0B\u5E8F\u51FA\u4E00\u884C\u7A7A\uFF0C\u5199\u6BCF\u4E00\u90E8\u5206\u662F\u591A\u5C11\u3002\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u5343\u4F4D\u3001\u5341\u5206\u4F4D\u3001hundreds\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247";
-var FIGURE_GUIDANCE = '\u56FE\u5F62\uFF1A\u5728\u5750\u6807\u5E73\u9762\uFF08frame \u5199 coordinates\uFF09\u3001\u53EA\u6709\u683C\u5B50\u7684\u7F51\u683C\uFF08grid\uFF09\u6216\u767D\u7EB8\uFF08plain\uFF09\u4E0A\u753B\u70B9\u3001\u7EBF\u6BB5\u3001\u5C04\u7EBF\u3001\u76F4\u7EBF\u3001\u591A\u8FB9\u5F62\u3001\u5706\u3001\u5706\u5F27\u548C\u89D2\u3002\u70B9\u6309\u9898\u76EE\u547D\u540D\uFF0C\u4F4D\u7F6E\u4E09\u9009\u4E00\uFF1Ax \u548C y\uFF1Bfrom \u4E00\u4E2A\u70B9\uFF0C\u5199 distance \u548C angle\uFF08\u5EA6\uFF0C\u4ECE\u5411\u53F3\u5F00\u59CB\u9006\u65F6\u9488\uFF09\uFF1Bimage_of \u4E00\u4E2A\u70B9\uFF0C\u5199 move \u548C by\uFF1Aslide \u7684 by \u662F [\u5411\u53F3, \u5411\u4E0A]\uFF0Cturn \u662F [\u89D2\u5EA6, \u4E2D\u5FC3\u70B9]\uFF0Creflect \u662F [\u4E24\u4E2A\u70B9]\uFF08\u5173\u4E8E\u8FC7\u8FD9\u4E24\u70B9\u7684\u76F4\u7EBF\uFF09\uFF0Cscale \u662F [\u500D\u6570, \u4E2D\u5FC3\u70B9]\u3002\u6570\u503C\u5199\u6570\uFF0C\u6216\u5199\u7531\u6ED1\u5757\u9A71\u52A8\u7684\u77ED\u516C\u5F0F\uFF08n1\u3001180-n1\u30012*n1\uFF09\u3002\u957F\u5EA6\u548C\u89D2\u5EA6\u7531\u7A0B\u5E8F\u7B97\uFF0C\u4E0D\u5199\u5EA6\u91CF\uFF1A\u8981\u663E\u793A\u957F\u5EA6\u7ED9\u7EBF\u6BB5\u5199 show_length\uFF0C\u8981\u663E\u793A\u89D2\u7684\u5927\u5C0F\u5199 show: size\uFF08mark \u53EA\u753B\u8BB0\u53F7\uFF0C\u76F4\u89D2\u753B\u6210\u65B9\u5757\uFF09\uFF1B\u9898\u76EE\u95EE\u7684\u91CF\u5728\u5B83\u7684\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u3001\u5706\u6216\u5706\u5F27\u4E0A\u5199 label "?"\u3002segments \u7684 kind \u5199 ray \u6216 line \u65F6\u7531\u7A0B\u5E8F\u5EF6\u957F\u5230\u8FB9\u3002\u5206\u6B65\u4F5C\u56FE\u65F6\u7ED9\u540E\u51FA\u73B0\u7684\u90E8\u5206\u5199 appears\uFF08number \u5199 n1\uFF0Cfrom \u5199\u5B83\u51FA\u73B0\u65F6 n1 \u7684\u503C\uFF09\u3002coordinates \u548C grid \u90FD\u8981\u5199 x\u3001y \u7684 min \u548C max\uFF1Bplain \u4E0D\u5199\uFF0C\u7531\u7A0B\u5E8F\u6309\u70B9\u7684\u4F4D\u7F6E\u5B9A\u8303\u56F4\u3002\u8F85\u52A9\u70B9\u5199 hidden\u3002\u6700\u591A 12 \u4E2A\u70B9\uFF1B\u5706\u548C\u5706\u5F27\u5408\u8BA1\u6700\u591A 8 \u4E2A\uFF1B\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u548C\u89D2\u5408\u8BA1\u6700\u591A 16 \u4E2A\uFF1B\u4E00\u4E2A\u516C\u5F0F\u6700\u591A 32 \u4E2A\u5B57\u7B26\u3002\u56FE\u5F62\u753B\u597D\u540E\u4E0D\u4FEE\u6539\uFF1B\u4E0D\u753B\u66F2\u7EBF\uFF08\u7528\u51FD\u6570\u56FE\uFF09\u3002';
+var FIGURE_GUIDANCE = '\u56FE\u5F62\uFF1A\u5728\u5750\u6807\u5E73\u9762\uFF08frame \u5199 coordinates\uFF09\u3001\u53EA\u6709\u683C\u5B50\u7684\u7F51\u683C\uFF08grid\uFF09\u6216\u767D\u7EB8\uFF08plain\uFF09\u4E0A\u753B\u70B9\u3001\u7EBF\u6BB5\u3001\u5C04\u7EBF\u3001\u76F4\u7EBF\u3001\u591A\u8FB9\u5F62\u3001\u5706\u3001\u5706\u5F27\u548C\u89D2\u3002\u70B9\u6309\u9898\u76EE\u547D\u540D\uFF0C\u4F4D\u7F6E\u56DB\u9009\u4E00\uFF1Ax \u548C y\uFF1Bfrom \u4E00\u4E2A\u70B9\uFF0C\u5199 distance \u548C angle\uFF08\u5EA6\uFF0C\u4ECE\u5411\u53F3\u5F00\u59CB\u9006\u65F6\u9488\uFF09\uFF1Bimage_of \u4E00\u4E2A\u70B9\uFF0C\u5199 move \u548C by\uFF1Aslide \u7684 by \u662F [\u5411\u53F3, \u5411\u4E0A]\uFF0Cturn \u662F [\u89D2\u5EA6, \u4E2D\u5FC3\u70B9]\uFF0Creflect \u662F [\u4E24\u4E2A\u70B9]\uFF08\u5173\u4E8E\u8FC7\u8FD9\u4E24\u70B9\u7684\u76F4\u7EBF\uFF09\uFF0Cscale \u662F [\u500D\u6570, \u4E2D\u5FC3\u70B9]\uFF1B\u4E24\u4E2A\u5706\u6216\u4E24\u6761\u76F4\u7EBF\u7684\u4EA4\u70B9\u5199 crossing\uFF0C\u4E0D\u8981\u81EA\u5DF1\u7B97\uFF1Acircles \u7684 of \u5199\u4E24\u4E2A\u5706\u5FC3\u3001radii \u5199\u4E24\u4E2A\u534A\u5F84\u3001side \u5199 left \u6216 right\uFF08\u4ECE\u7B2C\u4E00\u4E2A\u5706\u5FC3\u770B\u7B2C\u4E8C\u4E2A\u5706\u5FC3\uFF0C\u5DE6\u8FB9\u6216\u53F3\u8FB9\u90A3\u4E2A\u4EA4\u70B9\uFF09\uFF0Clines \u7684 of \u5199\u56DB\u4E2A\u70B9\uFF08\u524D\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF0C\u540E\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF09\u3002\u5927\u7EB2\u4E3A\u56FE\u5F62\u5B9A\u7684\u6570\uFF08n1\u3001n2\u2026\uFF09\u8981\u5199\u8FDB\u56FE\u5F62\uFF1A\u54EA\u4E2A\u5750\u6807\u3001\u957F\u5EA6\u6216\u89D2\u5EA6\u968F\u5B83\u53D8\uFF0C\u5C31\u5728\u90A3\u91CC\u5199 n1\uFF0C\u4E0D\u5199\u5B83\u7684\u521D\u503C\uFF08\u5199\u6210\u521D\u503C\uFF0C\u6ED1\u6746\u5C31\u6CA1\u4E86\uFF09\uFF1B\u4E5F\u53EF\u4EE5\u5199\u77ED\u516C\u5F0F\uFF08180-n1\u30012*n1\uFF09\u3002\u4E0D\u968F\u6ED1\u6746\u53D8\u7684\u5199\u6570\u3002\u957F\u5EA6\u548C\u89D2\u5EA6\u7531\u7A0B\u5E8F\u7B97\uFF0C\u4E0D\u5199\u5EA6\u91CF\uFF1A\u8981\u663E\u793A\u957F\u5EA6\u7ED9\u7EBF\u6BB5\u5199 show_length\uFF0C\u8981\u663E\u793A\u89D2\u7684\u5927\u5C0F\u5199 show: size\uFF08mark \u53EA\u753B\u8BB0\u53F7\uFF0C\u76F4\u89D2\u753B\u6210\u65B9\u5757\uFF09\uFF1B\u8981\u663E\u793A\u4F1A\u52A8\u7684\u70B9\u7684\u5750\u6807\u5199 show_coordinates\uFF1B\u9898\u76EE\u95EE\u7684\u91CF\u5728\u5B83\u7684\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u3001\u5706\u6216\u5706\u5F27\u4E0A\u5199 label "?"\u3002segments \u7684 kind \u5199 ray \u6216 line \u65F6\u7531\u7A0B\u5E8F\u5EF6\u957F\u5230\u8FB9\u3002\u4F5C\u56FE\u7684\u5F27\u5199 through\uFF08\u5F27\u7ECF\u8FC7\u7684\u4E00\u4E24\u4E2A\u70B9\uFF0C\u591A\u534A\u662F\u4EA4\u70B9\uFF09\uFF0C\u4E0D\u5199 radius\u3001from\u3001to\u3002\u540E\u9762\u8BB2\u5230\u56FE\u4E0A\u8FD8\u6CA1\u6709\u7684\u90E8\u5206\uFF08\u8FDE\u4E00\u6761\u7EBF\u3001\u4E00\u4E2A\u65B0\u7684\u70B9\u6216\u4EA4\u70B9\u3001\u4E00\u4E2A\u89D2\uFF09\uFF0C\u5728\u90A3\u4E00\u523B\u7528 figure_additions \u52A0\u4E0A\uFF1Acourse_visual \u5199\u8FD9\u5F20\u56FE\uFF0C\u518D\u5199\u8981\u52A0\u7684\u90E8\u5206\uFF0C\u5199\u6CD5\u548C\u56FE\u5F62\u91CC\u4E00\u6837\uFF0C\u5DF2\u6709\u7684\u70B9\u6309\u540D\u5B57\u7528\uFF1B\u4E0D\u8981\u91CD\u753B\u6574\u5F20\u56FE\u3002appears \u53EA\u7528\u4E8E\u7B2C\u4E00\u8282\u91CC\u5206\u6B65\u4F5C\u56FE\uFF08number \u5199 n1\uFF0Cfrom \u5199\u5B83\u51FA\u73B0\u65F6 n1 \u7684\u503C\uFF09\uFF0C\u4E0D\u8981\u7528\u5728\u968F\u6ED1\u6746\u8FD0\u52A8\u7684\u90E8\u5206\u4E0A\uFF08\u8FD0\u52A8\u65F6\u4F1A\u770B\u4E0D\u89C1\uFF09\u3002coordinates \u548C grid \u90FD\u8981\u5199 x\u3001y \u7684 min \u548C max\uFF1Bplain \u4E0D\u5199\uFF0C\u7531\u7A0B\u5E8F\u6309\u70B9\u7684\u4F4D\u7F6E\u5B9A\u8303\u56F4\u3002\u8F85\u52A9\u70B9\u5199 hidden\u3002\u6700\u591A 12 \u4E2A\u70B9\uFF1B\u5706\u548C\u5706\u5F27\u5408\u8BA1\u6700\u591A 8 \u4E2A\uFF1B\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u548C\u89D2\u5408\u8BA1\u6700\u591A 16 \u4E2A\uFF1B\u4E00\u4E2A\u516C\u5F0F\u6700\u591A 32 \u4E2A\u5B57\u7B26\u3002\u4E0D\u753B\u66F2\u7EBF\uFF08\u7528\u51FD\u6570\u56FE\uFF09\u3002';
+var FIGURE_TEXT = { type: "string" };
+var FIGURE_APPEARS = { type: "object", properties: { number: FIGURE_TEXT, from: FIGURE_TEXT } };
+var FIGURE_AXIS = { type: "object", properties: { min: FIGURE_TEXT, max: FIGURE_TEXT, label: FIGURE_TEXT } };
+var FIGURE_NAMES = (maxItems) => ({ type: "array", maxItems, items: FIGURE_TEXT });
+var FIGURE_PARTS = {
+  points: { type: "array", minItems: 1, maxItems: 12, items: { type: "object", properties: {
+    name: FIGURE_TEXT,
+    x: FIGURE_TEXT,
+    y: FIGURE_TEXT,
+    from: FIGURE_TEXT,
+    distance: FIGURE_TEXT,
+    angle: FIGURE_TEXT,
+    image_of: FIGURE_TEXT,
+    move: { enum: [...FIGURE_MOVES] },
+    by: FIGURE_NAMES(2),
+    // Amendment 1: where two fixed circles (two centers and their radii, and a side) or two fixed lines (four points) cross.
+    crossing: { enum: ["circles", "lines"] },
+    of: FIGURE_NAMES(4),
+    radii: FIGURE_NAMES(2),
+    side: { enum: ["left", "right"] },
+    label: FIGURE_TEXT,
+    show_coordinates: { type: "boolean" },
+    hidden: { type: "boolean" },
+    appears: FIGURE_APPEARS
+  }, required: ["name"] } },
+  segments: { type: "array", maxItems: 16, items: { type: "object", properties: {
+    from: FIGURE_TEXT,
+    to: FIGURE_TEXT,
+    kind: { enum: ["segment", "ray", "line"] },
+    dashed: { type: "boolean" },
+    show_length: { type: "boolean" },
+    label: FIGURE_TEXT,
+    appears: FIGURE_APPEARS
+  }, required: ["from", "to"] } },
+  polygons: { type: "array", maxItems: 8, items: { type: "object", properties: { corners: { type: "array", minItems: 3, maxItems: 12, items: FIGURE_TEXT }, label: FIGURE_TEXT, appears: FIGURE_APPEARS }, required: ["corners"] } },
+  circles: { type: "array", maxItems: 8, items: { type: "object", properties: { center: FIGURE_TEXT, radius: FIGURE_TEXT, through: FIGURE_TEXT, label: FIGURE_TEXT, appears: FIGURE_APPEARS }, required: ["center"] } },
+  // An arc by its radius and its ends in degrees, or through one or two fixed points (amendment 1: radius and ends computed).
+  arcs: { type: "array", maxItems: 8, items: { type: "object", properties: { center: FIGURE_TEXT, through: FIGURE_NAMES(2), radius: FIGURE_TEXT, from: FIGURE_TEXT, to: FIGURE_TEXT, label: FIGURE_TEXT, appears: FIGURE_APPEARS }, required: ["center"] } },
+  angles: { type: "array", maxItems: 16, items: { type: "object", properties: {
+    at: FIGURE_TEXT,
+    from: FIGURE_TEXT,
+    to: FIGURE_TEXT,
+    show: { enum: ["mark", "size"] },
+    label: FIGURE_TEXT,
+    appears: FIGURE_APPEARS
+  }, required: ["at", "from", "to", "show"] } }
+};
 var MATH_RECIPES = {
   function_plot: {
     parts: ["whole", "primary_curve", "moving_point", "primary_control"],
@@ -19782,12 +19954,15 @@ var MATH_RECIPES = {
     ranges_fixed_once_shown: true,
     student_controls: ["slider", "geometry_point"],
     required_features: ["figure"],
+    // Amendment 1, item 4: a slider the outline planned for the figure that no part uses is recorded when the reply is
+    // read (paid run 1 lost four lessons' sliders unseen: the figure wrote the numbers' starting values instead of n1).
+    records_unused_numbers: true,
+    // Amendment 1 (owner, 2026-12-01): a later moment adds the parts its narration names, written as the figure's own.
+    card_additions: { collection: "figure_additions", properties: FIGURE_PARTS },
     model_guidance: FIGURE_GUIDANCE
   }
 };
 var text4 = { type: "string" };
-var FIGURE_APPEARS = { type: "object", properties: { number: text4, from: text4 } };
-var FIGURE_AXIS = { type: "object", properties: { min: text4, max: text4, label: text4 } };
 var MATH_SCHEMA_PROPERTIES = {
   // The compiler derives legends from the formulas when none are supplied.
   function_plot: {
@@ -19890,43 +20065,10 @@ var MATH_SCHEMA_PROPERTIES = {
   // solids' array does: the provider writes properties in schema order.
   figure: { figure: { type: "object", properties: {
     frame: { enum: [...FIGURE_FRAMES2] },
-    points: { type: "array", minItems: 1, maxItems: 12, items: { type: "object", properties: {
-      name: text4,
-      x: text4,
-      y: text4,
-      from: text4,
-      distance: text4,
-      angle: text4,
-      image_of: text4,
-      move: { enum: [...FIGURE_MOVES] },
-      by: { type: "array", maxItems: 2, items: text4 },
-      label: text4,
-      hidden: { type: "boolean" },
-      appears: FIGURE_APPEARS
-    }, required: ["name"] } },
-    segments: { type: "array", maxItems: 16, items: { type: "object", properties: {
-      from: text4,
-      to: text4,
-      kind: { enum: ["segment", "ray", "line"] },
-      dashed: { type: "boolean" },
-      show_length: { type: "boolean" },
-      label: text4,
-      appears: FIGURE_APPEARS
-    }, required: ["from", "to"] } },
-    polygons: { type: "array", maxItems: 8, items: { type: "object", properties: { corners: { type: "array", minItems: 3, maxItems: 12, items: text4 }, label: text4, appears: FIGURE_APPEARS }, required: ["corners"] } },
-    circles: { type: "array", maxItems: 8, items: { type: "object", properties: { center: text4, radius: text4, through: text4, label: text4, appears: FIGURE_APPEARS }, required: ["center"] } },
-    arcs: { type: "array", maxItems: 8, items: { type: "object", properties: { center: text4, radius: text4, from: text4, to: text4, label: text4, appears: FIGURE_APPEARS }, required: ["center", "radius", "from", "to"] } },
-    angles: { type: "array", maxItems: 16, items: { type: "object", properties: {
-      at: text4,
-      from: text4,
-      to: text4,
-      show: { enum: ["mark", "size"] },
-      label: text4,
-      appears: FIGURE_APPEARS
-    }, required: ["at", "from", "to", "show"] } },
+    ...FIGURE_PARTS,
     x: FIGURE_AXIS,
     y: FIGURE_AXIS,
-    unit: text4
+    unit: FIGURE_TEXT
   }, required: ["frame", "points"] } }
 };
 var MATH_PLUGIN = {
@@ -20866,6 +21008,7 @@ function figureValues(figure) {
     if (point.move === "slide") values.push({ value: by[0], angle: false }, { value: by[1], angle: false });
     if (point.move === "turn") values.push({ value: by[0], angle: true });
     if (point.move === "scale") values.push({ value: by[0], angle: false });
+    if (point.crossing === "circles") for (const radius of Array.isArray(point.radii) ? point.radii : []) values.push({ value: radius, angle: false });
   }
   for (const circle of list3(figure.circles)) values.push({ value: circle.radius, angle: false });
   for (const arc of list3(figure.arcs)) values.push({ value: arc.radius, angle: false }, { value: arc.from, angle: true }, { value: arc.to, angle: true });
@@ -20945,10 +21088,28 @@ function buildModelFigure(options) {
       name: name(point.name, `${at2}.name`),
       ...label(point.label),
       ...point.hidden === true ? { hidden: true } : {},
+      ...point.show_coordinates === true ? { show_coordinates: true } : {},
       ...appears(point.appears, `${at2}.appears`)
     };
-    const ways = [present(point.x) || present(point.y), present(point.from), present(point.image_of)].filter(Boolean).length;
-    if (ways !== 1) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "give a point one way: x and y; from, distance and angle; or image_of and move");
+    const ways = [present(point.x) || present(point.y), present(point.from), present(point.image_of), present(point.crossing)].filter(Boolean).length;
+    if (ways !== 1) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "give a point one way: x and y; from, distance and angle; image_of and move; or crossing");
+    if (present(point.crossing)) {
+      if (!Array.isArray(point.of)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.of`, "of is a list of point names");
+      const of = point.of.map((each, index2) => name(each, `${at2}.of[${index2}]`));
+      if (point.crossing === "circles") {
+        if (!Array.isArray(point.radii)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.radii`, "radii is a list of two radii");
+        const radii = point.radii;
+        if (of.length !== 2 || radii.length !== 2) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "a crossing of circles: of is the two centers, radii their two radii");
+        if (present(point.side) && point.side !== "left" && point.side !== "right") fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.side`, "side is left or right");
+        const side = point.side === "left" || point.side === "right" ? { side: point.side } : {};
+        return { ...common, crossing: { circles: [{ center: of[0], radius: value2(radii[0], `${at2}.radii[0]`) }, { center: of[1], radius: value2(radii[1], `${at2}.radii[1]`) }], ...side } };
+      }
+      if (point.crossing === "lines") {
+        if (of.length !== 4) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.of`, "a crossing of lines: of is four points, two on each line");
+        return { ...common, crossing: { lines: [[of[0], of[1]], [of[2], of[3]]] } };
+      }
+      fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.crossing`, "crossing is circles or lines");
+    }
     if (present(point.x) || present(point.y)) return { ...common, x: value2(point.x, `${at2}.x`), y: value2(point.y, `${at2}.y`) };
     if (present(point.from)) {
       return { ...common, from: name(point.from, `${at2}.from`), distance: value2(point.distance, `${at2}.distance`), angle: value2(point.angle, `${at2}.angle`) };
@@ -20979,6 +21140,7 @@ function buildModelFigure(options) {
     ...axis(figure.x, `${path}.x`) ? { x: axis(figure.x, `${path}.x`) } : {},
     ...axis(figure.y, `${path}.y`) ? { y: axis(figure.y, `${path}.y`) } : {},
     ...typeof figure.unit === "string" && figure.unit.trim() ? { length_unit: figure.unit.trim() } : {},
+    ...options.keep_axes ? { keep_axes: options.keep_axes } : {},
     numbers,
     points,
     segments: list3(figure.segments).map((segment, index) => {
@@ -21012,14 +21174,13 @@ function buildModelFigure(options) {
     }),
     arcs: list3(figure.arcs).map((arc, index) => {
       const at2 = `${path}.arcs[${index}]`;
-      return {
-        center: name(arc.center, `${at2}.center`),
-        radius: value2(arc.radius, `${at2}.radius`),
-        from: value2(arc.from, `${at2}.from`),
-        to: value2(arc.to, `${at2}.to`),
-        ...label(arc.label),
-        ...appears(arc.appears, `${at2}.appears`)
-      };
+      const common = { center: name(arc.center, `${at2}.center`), ...label(arc.label), ...appears(arc.appears, `${at2}.appears`) };
+      if (present(arc.through)) {
+        if (!Array.isArray(arc.through)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.through`, "through is a list of one or two point names");
+        const through = arc.through.map((each, k) => name(each, `${at2}.through[${k}]`));
+        return { ...common, through };
+      }
+      return { ...common, radius: value2(arc.radius, `${at2}.radius`), from: value2(arc.from, `${at2}.from`), to: value2(arc.to, `${at2}.to`) };
     }),
     angles: list3(figure.angles).map((angle, index) => {
       const at2 = `${path}.angles[${index}]`;
@@ -21062,7 +21223,50 @@ function renameNumbers(value2, alias) {
   }
 }
 function modelWords(message) {
-  return message.replace(/\.move\.(?:slide|reflect)\[(\d)\]/gu, ".by[$1]").replace(/\.move\.(?:turn|scale)\b/gu, ".by[0]").replace(/\.move\.about\b/gu, ".by[1]").replace(/\.move\.(?:slide|reflect)\b/gu, ".by");
+  return message.replace(/\.move\.(?:slide|reflect)\[(\d)\]/gu, ".by[$1]").replace(/\.move\.(?:turn|scale)\b/gu, ".by[0]").replace(/\.move\.about\b/gu, ".by[1]").replace(/\.move\.(?:slide|reflect)\b/gu, ".by").replace(/\.crossing\.circles\[(\d)\]\.radius/gu, ".radii[$1]").replace(/\.crossing\.circles\[(\d)\]\.center/gu, ".of[$1]").replace(/\.crossing\.lines\[(\d)\]\[(\d)\]/gu, (_match, line, point) => `.of[${Number(line) * 2 + Number(point)}]`).replace(/\.crossing\.(?:circles|lines)\b/gu, ".of");
+}
+var FIGURE_PART_FIELDS = ["points", "segments", "polygons", "circles", "arcs", "angles"];
+function frameOf(content) {
+  const axes = content?.axes;
+  const [xMin, xMax, yMin, yMax] = [axes?.x?.min, axes?.x?.max, axes?.y?.min, axes?.y?.max];
+  return [xMin, xMax, yMin, yMax].every((value2) => typeof value2 === "number") ? { x: { min: xMin, max: xMax }, y: { min: yMin, max: yMax } } : void 0;
+}
+function figureAdder(options) {
+  let current = isRecord(options.figure) ? structuredClone(options.figure) : {};
+  let axes = options.axes;
+  const own = new Set(figureNumbers({ figure: current }));
+  return (parts, path) => {
+    const unknown = Object.keys(parts).find((field) => !FIGURE_PART_FIELDS.includes(field));
+    if (unknown !== void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${unknown}`, `a figure takes added ${FIGURE_PART_FIELDS.join(", ")}`);
+    const next = structuredClone(current);
+    for (const field of FIGURE_PART_FIELDS) {
+      const added = parts[field];
+      if (added === void 0 || added === null) continue;
+      if (!Array.isArray(added)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}`, "a list of parts");
+      next[field] = [...list3(next[field]), ...added];
+    }
+    const other = figureNumbers({ figure: next }).find((number) => !own.has(number));
+    if (other !== void 0) fail2("LESSON_PLAN_NUMBER_REFERENCE", path, `added parts use the figure's own lesson numbers only; n${other} is not one of them`);
+    figureDegreeUnits({ parameters: { figure: next } }, options.plan, path);
+    const drawn = Object.fromEntries(FIGURE_PART_FIELDS.map((field) => [field, list3(current[field]).length]));
+    let built;
+    try {
+      built = buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure: next, plan: options.plan, path, ...axes ? { keep_axes: axes } : {} });
+    } catch (error) {
+      const own2 = (text5) => text5.replace(
+        new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\.figure\\.(${FIGURE_PART_FIELDS.join("|")})\\[(\\d+)\\]`, "gu"),
+        (_match, field, index) => Number(index) >= drawn[field] ? `${path}.${field}[${Number(index) - drawn[field]}]` : `${path} (the figure's ${field}[${index}], already drawn)`
+      );
+      const failure = error;
+      if (typeof failure.path === "string") failure.path = own2(failure.path);
+      failure.message = own2(failure.message);
+      throw failure;
+    }
+    current = next;
+    const write2 = built.actions[0];
+    axes = frameOf(write2.content) ?? axes;
+    return [{ do: "revise", target: options.as, content: write2.content, reason: options.reason }];
+  };
 }
 
 // src/plugins/number-line-fit.ts
@@ -22692,6 +22896,9 @@ function recipeTakesSecondCard(capability2) {
 function recipeCardMoves(capability2) {
   return recipeEntry(capability2)?.card_moves;
 }
+function recipeCardAdditions(capability2) {
+  return recipeEntry(capability2)?.card_additions;
+}
 function recipeCardPractice(capability2) {
   return recipeEntry(capability2)?.card_practice;
 }
@@ -23360,6 +23567,11 @@ function resolveLessonPlan(value2, options = {}) {
             fail3("LESSON_PLAN_ANIMATION", `${itemPath}.to`, targets ? `a card's target is ${orList(targets)}` : "a card's target is one of the card's own targets");
           }
           optionalTiming(action.timing, `${itemPath}.timing`);
+        } else if (actionKind === "card_add") {
+          allowedKeys(action, ["action", "card", "parts", "timing"], itemPath);
+          validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
+          if (!action.parts || typeof action.parts !== "object" || Array.isArray(action.parts)) fail3("LESSON_PLAN_ACTION", `${itemPath}.parts`, "the parts the moment adds to the card");
+          optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "animate") {
           allowedKeys(action, ["action", "number", "end_value", "easing", "duration_intent", "timing"], itemPath);
           const number = positiveIndex(action.number, `${itemPath}.number`);
@@ -23970,6 +24182,7 @@ function cardIdentity(kind, content) {
 var CompiledVisualRegistry = class {
   cards = /* @__PURE__ */ new Map();
   reuse(visual) {
+    if (visual.adder) return visual;
     if (this.cards.size === 0) {
       for (const action of visual.actions) {
         if (action.do !== "write" || !["plot", "geometry", "scene3d", "diagram"].includes(action.kind)) continue;
@@ -25230,7 +25443,12 @@ function compileFigure(base, content, role, placement, plan, path) {
   const input = parameters(content);
   allowParameterKeys(input, ["title", "figure"], path);
   const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : void 0;
-  return builtVisual(buildModelFigure({ as: base, role, place: placement, title, figure: input.figure, plan, path: `${path}.parameters` }));
+  const built = buildModelFigure({ as: base, role, place: placement, title, figure: input.figure, plan, path: `${path}.parameters` });
+  const axes = frameOf(built.actions[0].content);
+  return {
+    ...builtVisual(built),
+    adder: figureAdder({ as: base, role, place: placement, title, figure: input.figure, plan, reason: compileText(plan, "\u753B\u9762\u7684\u4E0B\u4E00\u6B65"), ...axes ? { axes } : {} })
+  };
 }
 function compileRectangleUnitSquareArray(base, content, role, placement, plan, path) {
   const input = parameters(content);
@@ -27554,6 +27772,18 @@ function compileLessonPlan(value2, options = {}) {
           cardSteps.set(visual, to);
           cardMovesPlayed.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, target: item.to, step: to });
           actions.push(...visual.card.play(from, to).map((action) => ({ ...action, ...when })));
+        } else if (item.action === "card_add") {
+          const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
+          if (!visual?.adder) {
+            viewAdjustments.push({ section: sectionIndex, reason: "card_add_left_out", detail: `${actionPath}: no figure drawn in section ${item.card.section}, item ${item.card.item} takes added parts; left out` });
+            leftOut = true;
+            return;
+          }
+          const PHASES2 = ["before_speech", "during_speech", "after_speech"];
+          const phase = (timing) => PHASES2.indexOf(String(timing ?? "during_speech"));
+          const written = writtenHere.get(visual);
+          const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
+          actions.push(...visual.adder(item.parts, `${actionPath}.parts`).map((action) => ({ ...action, ...when })));
         } else if (movers.has(item.number)) {
           const { visual, capability: capability2 } = movers.get(item.number);
           if (!moved.has(visual)) {
@@ -28267,7 +28497,7 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
   const practice = {};
   for (const capability2 of capabilityNames) {
     const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability2];
-    if (!entry.card_moves && !entry.card_practice) continue;
+    if (!entry.card_moves && !entry.card_practice && !entry.card_additions) continue;
     const planned = (outline.course_visuals ?? []).map((visual, index) => ({ visual, position: index + 1 })).filter(({ visual }) => visual.capability === capability2 && visual.create_section <= sectionIndex);
     const positions = bootstrapPermissive ? allowedCapabilities.includes(capability2) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [] : planned.map(({ position }) => position);
     const first = bootstrapPermissive ? positions : (outline.course_visuals ?? []).flatMap((visual, index) => visual.capability === capability2 ? [index + 1] : []).slice(0, 1).filter((position) => positions.includes(position));
@@ -28279,6 +28509,16 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
           course_visual: { enum: positions },
           [entry.card_moves.target]: { enum: [...entry.card_moves.targets] }
         }, ["course_visual", entry.card_moves.target])
+      };
+    }
+    if (entry.card_additions && positions.length && !bootstrapPermissive) {
+      moves[entry.card_additions.collection] = {
+        type: "array",
+        items: object({
+          timing: { enum: timingNames },
+          course_visual: { enum: positions },
+          ...entry.card_additions.properties
+        }, ["course_visual"])
       };
     }
     if (entry.card_practice && first.length) {
@@ -28762,6 +29002,17 @@ function completedJsonObjectProperty(source, propertyName) {
 
 // src/plugins/math-facts.ts
 var MATH_SECTION_FACTS = {
+  // The figure as it stands when a later section reuses it (decision 0030 amendment 1): its parts as created and as
+  // earlier sections added them, so this section adds only what is new and names the points already there.
+  figure: ({ mode, established, added = [] }) => {
+    const figure = established?.parameters?.figure;
+    if (mode !== "reuse" || !figure || typeof figure !== "object" || Array.isArray(figure)) return {};
+    const now = structuredClone(figure);
+    for (const parts of added) for (const [field, items] of Object.entries(parts)) {
+      if (Array.isArray(items)) now[field] = [...Array.isArray(now[field]) ? now[field] : [], ...items];
+    }
+    return { facts: { figure_on_board: now } };
+  },
   // The trading mat in its own terms (owner, 2026-11-24): where practice starts, the amount no trade changes,
   // the counts each place passes as it is traded, and the pile with every trade made.
   // Only for a mat already drawn: before that, which lesson numbers it shows is the section's own choice, and a
@@ -29395,7 +29646,7 @@ function lastBoardCreateKind(firstSection) {
 }
 var CARD_COLLECTIONS = LESSON_PLAN_CAPABILITY_NAMES.flatMap((capability2) => {
   const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability2];
-  return entry.card_moves || entry.card_practice ? [{ capability: capability2, moves: entry.card_moves, practice: entry.card_practice }] : [];
+  return entry.card_moves || entry.card_practice || entry.card_additions ? [{ capability: capability2, moves: entry.card_moves, practice: entry.card_practice, additions: entry.card_additions }] : [];
 });
 var modelActionCollections = {
   visual_creates: { action: "create", kind: "visual" },
@@ -29775,6 +30026,13 @@ function sanitizeNonessentialVisuals(outlineValue, draftValues) {
           const card = normalizeCardSlot(next.card);
           if (!card) {
             adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_move" });
+            continue;
+          }
+          next.card = card;
+        } else if (next.action === "card_add") {
+          const card = normalizeCardSlot(next.card);
+          if (!card) {
+            adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_add" });
             continue;
           }
           next.card = card;
@@ -30605,7 +30863,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     "delivery",
     "restart_numbers",
     ...Object.keys(modelActionCollections),
-    ...CARD_COLLECTIONS.flatMap(({ moves }) => moves ? [moves.collection] : [])
+    ...CARD_COLLECTIONS.flatMap(({ moves }) => moves ? [moves.collection] : []),
+    ...CARD_COLLECTIONS.flatMap(({ additions }) => additions ? [additions.collection] : [])
   ]);
   const cardSlot = (position, capability2) => {
     const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : void 0;
@@ -30679,6 +30938,15 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         const created = action.content;
         if (collectionName === "visual_creates" && Array.isArray(created?.numbers) && created.numbers.length && CARD_COLLECTIONS.some(({ capability: capability2, moves }) => moves && capability2 === created.capability)) {
           cardRemovals.push({ kind: "number_interaction_removed", reason: "card_numbers_not_read", detail: `${entryPath}.content.numbers: the ${String(created.capability)} card takes no lesson numbers; ${JSON.stringify(created.numbers)} not read` });
+        }
+        const listed = Array.isArray(created?.numbers) ? created.numbers.filter((number) => typeof number === "number") : [];
+        if (collectionName === "visual_creates" && listed.length && typeof created?.capability === "string" && LESSON_PLAN_CAPABILITY_REGISTRY[created.capability]?.records_unused_numbers) {
+          const parameters3 = created.parameters;
+          const used = new Set(RECIPE_HOOKS[created.capability]?.numbers_from_parameters?.(parameters3 ?? {}, { numberCount: outline.numbers?.length ?? 0, limit: 16 }) ?? []);
+          const unused = listed.filter((number) => !used.has(number));
+          if (unused.length) {
+            cardRemovals.push({ kind: "number_interaction_removed", reason: "figure_numbers_unused", detail: `${entryPath}.content.numbers: the outline planned ${unused.map((number) => `n${number}`).join(", ")} for this ${created.capability}, and no part of it uses ${unused.length > 1 ? "them" : "it"}: no slider` });
+          }
         }
         const order = ordered.length + 1;
         if (collectionName === "visual_creates" && courseVisualsToCreate.length > 0) {
@@ -30759,6 +31027,22 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
           to: move[moves.target],
           ...move.timing !== void 0 ? { timing: move.timing } : {}
         } });
+      });
+    }
+    for (const { capability: capability2, additions } of CARD_COLLECTIONS) {
+      if (!additions) continue;
+      const collection = moment[additions.collection] ?? [];
+      if (!Array.isArray(collection)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `${path}.${additions.collection}`, "expected an array");
+      collection.forEach((entry, entryIndex) => {
+        const entryPath = `${path}.${additions.collection}[${entryIndex}]`;
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", entryPath, "expected an object");
+        const { course_visual: courseVisual, timing, ...parts } = entry;
+        const card = cardSlot(courseVisual, capability2);
+        if (!card) {
+          cardRemovals.push({ kind: "plot_view_adjusted", reason: "card_add_left_out", detail: `${entryPath}: course visual ${String(courseVisual)} is no ${capability2} card planned up to this section; left out` });
+          return;
+        }
+        ordered.push({ order: ordered.length + 1, action: { action: "card_add", card, parts, ...timing !== void 0 ? { timing } : {} } });
       });
     }
     ordered.sort((left, right) => left.order - right.order);
@@ -32152,6 +32436,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const established = source?.action === "create" && source.kind === "visual" ? source.content : void 0;
     const mode = visual.create_section === section ? "create" : "reuse";
     const card = cardFacts(visual, section, prior);
+    const added = drafts.slice(0, section - 1).flatMap((draft) => draft?.moments.flatMap((moment) => moment.actions) ?? []).flatMap((action) => action.action === "card_add" && action.card.section === visual.create_section && action.card.item === visual.reusable_item ? [action.parts] : []);
     const { lead = {}, facts = {} } = SECTION_FACTS[visual.capability]?.({
       section,
       mode,
@@ -32159,7 +32444,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       numbers: outline.numbers,
       state,
       language: input.language,
-      ...card ? { card } : {}
+      ...card ? { card } : {},
+      ...added.length ? { added } : {}
     }) ?? {};
     return [{
       ...lead,
@@ -32852,6 +33138,7 @@ export {
   praiseArithmetic,
   promptSlot,
   recipeBuildsOwnPractice,
+  recipeCardAdditions,
   recipeCardMoves,
   recipeCardPractice,
   recipeDeclares,

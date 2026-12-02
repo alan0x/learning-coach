@@ -865,6 +865,21 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           cardSteps.set(visual, to);
           cardMovesPlayed.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, target: item.to, step: to });
           actions.push(...visual.card.play(from, to).map((action) => ({ ...action, ...when })));
+        } else if (item.action === "card_add") {
+          // Parts a moment adds to a figure on the board (decision 0030 amendment 1): the figure revised with them and
+          // with every part added before, keeping its bindings.
+          const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
+          if (!visual?.adder) {
+            viewAdjustments.push({ section: sectionIndex, reason: "card_add_left_out", detail: `${actionPath}: no figure drawn in section ${item.card.section}, item ${item.card.item} takes added parts; left out` });
+            leftOut = true;
+            return;
+          }
+          // Never before the figure itself, when this moment writes it later in its speech (review of #228), as a card move.
+          const PHASES = ["before_speech", "during_speech", "after_speech"];
+          const phase = (timing: unknown) => PHASES.indexOf(String(timing ?? "during_speech"));
+          const written = writtenHere.get(visual);
+          const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
+          actions.push(...visual.adder(item.parts as Record<string, unknown>, `${actionPath}.parts`).map((action) => ({ ...action, ...when }) as AuthoringAction));
         } else if (movers.has(item.number)) {
           const { visual, capability } = movers.get(item.number)!;
           if (!moved.has(visual)) {

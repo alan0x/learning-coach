@@ -434,8 +434,9 @@ function cardCollectionSchemas(
     const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability] as {
       card_moves?: { collection: string; target: string; targets: readonly string[] };
       card_practice?: { collection: string; properties: Record<string, unknown> };
+      card_additions?: { collection: string; properties: Record<string, unknown> };
     };
-    if (!entry.card_moves && !entry.card_practice) continue;
+    if (!entry.card_moves && !entry.card_practice && !entry.card_additions) continue;
     const planned = (outline.course_visuals ?? []).map((visual, index) => ({ visual, position: index + 1 }))
       .filter(({ visual }) => visual.capability === capability && visual.create_section <= sectionIndex);
     const positions = bootstrapPermissive
@@ -451,6 +452,18 @@ function cardCollectionSchemas(
           course_visual: { enum: positions },
           [entry.card_moves.target]: { enum: [...entry.card_moves.targets] },
         }, ["course_visual", entry.card_moves.target]),
+      };
+    }
+    // Parts a later moment adds to a figure on the board (decision 0030 amendment 1): offered from the second section
+    // on, where the figure is planned up to it; the first request stays as before (its size, the provider's budget).
+    if (entry.card_additions && positions.length && !bootstrapPermissive) {
+      moves[entry.card_additions.collection] = {
+        type: "array",
+        items: object({
+          timing: { enum: timingNames },
+          course_visual: { enum: positions },
+          ...entry.card_additions.properties,
+        }, ["course_visual"]),
       };
     }
     if (entry.card_practice && first.length) {

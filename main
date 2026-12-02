@@ -7886,6 +7886,7 @@ var v0_1_schema_default = {
               y: { type: "number" },
               label: { type: "string" },
               visible: { type: "boolean" },
+              show_coordinates: { const: true },
               appears_from: { $ref: "#/$defs/geometryAppearsFrom" },
               interaction: {
                 type: "object",
@@ -11969,8 +11970,9 @@ var MATH_PLUGIN_MANIFEST = {
   // other times-ten lessons still 0.11.0. 0.12.2: on the times-ten card ten parts put together are seen flying
   // into the one they become (owner review, 2026-11-29; 0028 revision 5); lessons' requirements are unchanged.
   // 0.13.0: the figure, the `figure` builder on the core geometry kind (decision 0030); its lessons require the
-  // player's geometry features (0.21.0), not this plugin.
-  version: "0.13.0",
+  // player's geometry features (0.21.0), not this plugin. 0.14.0: the figure's crossings, arcs through points and
+  // coordinates that follow a point (0030 amendment 1); its lessons require the player's 0.22.0 features.
+  version: "0.14.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.1.0" },
   ollCore: ">=0.10.0"
@@ -12031,6 +12033,10 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   "geometry:angle-marks": "0.21.0",
   "geometry:segment-lengths": "0.21.0",
   "geometry:extended-segments": "0.21.0",
+  // Decision 0030 amendment 1: a figure revised with its bindings (parts a later section adds keep moving with the
+  // sliders); an older player refuses the revision's bindings. A point's coordinates written by the player as it moves.
+  "geometry:revised-bindings": "0.22.0",
+  "geometry:point-coordinates": "0.22.0",
   // Decision 0025: a card-level field bound by its bare name (the chart's number); an older player cannot place it.
   "value-bindings:card-field": "0.16.0",
   // Decision 0023 amendment 1: a row of blanks answered in one go; an older player has no such question.

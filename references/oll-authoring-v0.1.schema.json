@@ -578,6 +578,7 @@
               "y": {"type": "number"},
               "label": {"type": "string"},
               "visible": {"type": "boolean"},
+              "show_coordinates": {"const": true},
               "appears_from": {"$ref": "#/$defs/geometryAppearsFrom"},
               "interaction": {
                 "type": "object",

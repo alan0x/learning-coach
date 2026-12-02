@@ -675,8 +675,10 @@ const CARD_COLLECTIONS = LESSON_PLAN_CAPABILITY_NAMES.flatMap((capability) => {
   const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability] as {
     card_moves?: { collection: string; target: string };
     card_practice?: { collection: string; properties: Record<string, unknown> };
+    card_additions?: { collection: string; properties: Record<string, unknown> };
   };
-  return entry.card_moves || entry.card_practice ? [{ capability, moves: entry.card_moves, practice: entry.card_practice }] : [];
+  return entry.card_moves || entry.card_practice || entry.card_additions
+    ? [{ capability, moves: entry.card_moves, practice: entry.card_practice, additions: entry.card_additions }] : [];
 });
 
 const modelActionCollections = {
@@ -1186,6 +1188,15 @@ function sanitizeNonessentialVisuals(
           if (!card) {
             // The card it names was taken out: the target goes with it, recorded (review of #206).
             adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_move" });
+            continue;
+          }
+          next.card = card;
+        } else if (next.action === "card_add") {
+          // Parts added to a figure follow its slot as a card move does (review of #228): renumbered with it, or taken out
+          // with it, recorded.
+          const card = normalizeCardSlot(next.card);
+          if (!card) {
+            adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_add" });
             continue;
           }
           next.card = card;
@@ -2275,7 +2286,8 @@ function lowerModelSectionDraft(
   }
   const createdCourseVisuals = new Set<number>();
   const momentKeys = new Set(["narration", "delivery", "restart_numbers", ...Object.keys(modelActionCollections),
-    ...CARD_COLLECTIONS.flatMap(({ moves }) => (moves ? [moves.collection] : []))]);
+    ...CARD_COLLECTIONS.flatMap(({ moves }) => (moves ? [moves.collection] : [])),
+    ...CARD_COLLECTIONS.flatMap(({ additions }) => (additions ? [additions.collection] : []))]);
   // A card named by course visual: the slot its create fills (its section and item), when the outline plans a card of
   // `capability` there up to this section; undefined otherwise (the bootstrap offers any of 16 positions).
   const cardSlot = (position: unknown, capability: string): { section: number; item: number } | undefined => {
@@ -2366,6 +2378,19 @@ function lowerModelSectionDraft(
           && CARD_COLLECTIONS.some(({ capability, moves }) => moves && capability === created.capability)) {
           cardRemovals.push({ kind: "number_interaction_removed", reason: "card_numbers_not_read", detail: `${entryPath}.content.numbers: the ${String(created.capability)} card takes no lesson numbers; ${JSON.stringify(created.numbers)} not read` });
         }
+        // A recipe that reads its lesson numbers from its parameters and records the ones listed but unused (the figure,
+        // decision 0030 amendment 1, item 4): a slider the outline planned for it that no part uses is recorded here,
+        // where the reply's list is still seen.
+        const listed = Array.isArray(created?.numbers) ? created.numbers.filter((number): number is number => typeof number === "number") : [];
+        if (collectionName === "visual_creates" && listed.length && typeof created?.capability === "string"
+          && (LESSON_PLAN_CAPABILITY_REGISTRY[created.capability as LessonPlanCapability] as { records_unused_numbers?: boolean } | undefined)?.records_unused_numbers) {
+          const parameters = (created as { parameters?: Record<string, unknown> }).parameters;
+          const used = new Set(RECIPE_HOOKS[created.capability]?.numbers_from_parameters?.(parameters ?? {}, { numberCount: outline.numbers?.length ?? 0, limit: 16 }) ?? []);
+          const unused = listed.filter((number) => !used.has(number));
+          if (unused.length) {
+            cardRemovals.push({ kind: "number_interaction_removed", reason: "figure_numbers_unused", detail: `${entryPath}.content.numbers: the outline planned ${unused.map((number) => `n${number}`).join(", ")} for this ${created.capability}, and no part of it uses ${unused.length > 1 ? "them" : "it"}: no slider` });
+          }
+        }
         const order = ordered.length + 1;
         if (collectionName === "visual_creates" && courseVisualsToCreate.length > 0) {
           const visualPosition = Number(action.course_visual);
@@ -2450,6 +2475,24 @@ function lowerModelSectionDraft(
           action: "card_move", card, to: move[moves.target],
           ...(move.timing !== undefined ? { timing: move.timing } : {}),
         } });
+      });
+    }
+    // Parts added to a figure on the board (`card_additions`; decision 0030 amendment 1): after the moment's own
+    // actions, in the order written.
+    for (const { capability, additions } of CARD_COLLECTIONS) {
+      if (!additions) continue;
+      const collection = moment[additions.collection] ?? [];
+      if (!Array.isArray(collection)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `${path}.${additions.collection}`, "expected an array");
+      collection.forEach((entry, entryIndex) => {
+        const entryPath = `${path}.${additions.collection}[${entryIndex}]`;
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", entryPath, "expected an object");
+        const { course_visual: courseVisual, timing, ...parts } = entry as Record<string, unknown>;
+        const card = cardSlot(courseVisual, capability);
+        if (!card) {
+          cardRemovals.push({ kind: "plot_view_adjusted", reason: "card_add_left_out", detail: `${entryPath}: course visual ${String(courseVisual)} is no ${capability} card planned up to this section; left out` });
+          return;
+        }
+        ordered.push({ order: ordered.length + 1, action: { action: "card_add", card, parts, ...(timing !== undefined ? { timing } : {}) } });
       });
     }
     ordered.sort((left, right) => left.order - right.order);
@@ -4239,8 +4282,11 @@ export async function generateLessonPlanWithModel(
     const established = source?.action === "create" && source.kind === "visual" ? source.content as LessonPlanVisualContent : undefined;
     const mode = visual.create_section === section ? "create" : "reuse";
     const card = cardFacts(visual, section, prior);
+    // Parts earlier sections added to it (`card_add`; the figure, decision 0030 amendment 1), in order.
+    const added = drafts.slice(0, section - 1).flatMap((draft) => draft?.moments.flatMap((moment) => moment.actions) ?? [])
+      .flatMap((action) => (action.action === "card_add" && action.card.section === visual.create_section && action.card.item === visual.reusable_item ? [action.parts as Record<string, unknown>] : []));
     const { lead = {}, facts = {} } = SECTION_FACTS[visual.capability]?.({
-      section, mode, established, numbers: outline.numbers, state, language: input.language, ...(card ? { card } : {}),
+      section, mode, established, numbers: outline.numbers, state, language: input.language, ...(card ? { card } : {}), ...(added.length ? { added } : {}),
     }) ?? {};
     return [{
       ...lead,
