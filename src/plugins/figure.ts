@@ -142,40 +142,50 @@ export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: 
     }
     const names = Array.isArray(entry.points) ? entry.points.filter((each): each is string => typeof each === "string" && each.trim() !== "") : [];
     if (names.length === 0) return skip(`${name} names no point`, number);
+    // The entry's fields are written together, and the limit is counted once they all are: one number replacing two
+    // others across points fits where each write alone would not (Codex review of #233).
+    const undo: Array<() => void> = [];
+    const writes: Array<{ key?: string; record: FigureWiring }> = [];
+    const pointSkip = (detail: string) => writes.push({ record: { number, outcome: "skipped", detail: `${at}: ${detail}` } });
     for (const pointName of names) {
       const point = points.find((candidate) => typeof candidate.name === "string" && candidate.name.trim() === pointName.trim());
-      if (!point) { skip(`no point is named '${pointName}'`, number); continue; }
+      if (!point) { pointSkip(`no point is named '${pointName}'`); continue; }
       const way = wayOf(point);
-      if (way !== meaning.way) { skip(`${pointName} is given by ${way}, so it has no ${String(entry.is)}`, number); continue; }
+      if (way !== meaning.way) { pointSkip(`${pointName} is given by ${way}, so it has no ${String(entry.is)}`); continue; }
       const key = `${pointName.trim()}.${meaning.field}.${meaning.index ?? ""}`;
-      if (seen.has(key)) { skip(`${pointName}'s ${String(entry.is)} is declared twice; the first entry stands`, number); continue; }
+      if (seen.has(key)) { pointSkip(`${pointName}'s ${String(entry.is)} is declared twice; the first entry stands`); continue; }
       const before = meaning.index === undefined ? point[meaning.field]
         : Array.isArray(point.by) ? point.by[meaning.index] : undefined;
       const written = typeof before === "string" ? before.trim() : before;
       // A formula that already uses the number stays: it is the model's relation (180-n1), not a starting value.
       if (typeof written === "string" && written !== name && referencedNumbers(written).includes(number)) {
         seen.add(key);
-        wiring.push({ number, outcome: "already", detail: `${at}: ${pointName}'s ${String(entry.is)} keeps its formula ${JSON.stringify(written)}, which uses ${name}` });
+        writes.push({ record: { number, outcome: "already", detail: `${at}: ${pointName}'s ${String(entry.is)} keeps its formula ${JSON.stringify(written)}, which uses ${name}` } });
         continue;
       }
+      if (writes.some((each) => each.key === key)) continue;
       const previousBy = point.by;
+      const hadField = Object.hasOwn(point, meaning.field);
       if (meaning.index === undefined) point[meaning.field] = name;
       else {
         const by = Array.isArray(point.by) ? [...point.by] : [];
         by[meaning.index] = name;
         point.by = by;
       }
-      // The limit counts the figure as written now, so a number this field held and no longer does is not counted.
-      if (figureNumbers({ figure: wired }).length > FIGURE_LIMITS.numbers) {
-        if (meaning.index === undefined) point[meaning.field] = before; else point.by = previousBy;
-        if (before === undefined && meaning.index === undefined) delete point[meaning.field];
-        skip(`a figure uses at most ${FIGURE_LIMITS.numbers} lesson numbers`, number);
-        continue;
-      }
-      seen.add(key);
+      undo.push(() => {
+        if (meaning.index !== undefined) { if (previousBy === undefined) delete point.by; else point.by = previousBy; }
+        else if (hadField) point[meaning.field] = before as Json; else delete point[meaning.field];
+      });
       const outcome = written === name ? "already" : !present(written) || numeral(written) !== undefined ? "rescued" : "overridden";
-      wiring.push({ number, outcome, detail: `${at}: ${pointName}'s ${String(entry.is)} is ${name}${outcome === "already" ? "" : `, was ${JSON.stringify(before ?? null)}`}` });
+      writes.push({ key, record: { number, outcome, detail: `${at}: ${pointName}'s ${String(entry.is)} is ${name}${outcome === "already" ? "" : `, was ${JSON.stringify(before ?? null)}`}` } });
     }
+    // The limit counts the figure as written now, so a number these fields held and no longer do is not counted.
+    if (undo.length && figureNumbers({ figure: wired }).length > FIGURE_LIMITS.numbers) {
+      for (const restore of undo.reverse()) restore();
+      wiring.push(...writes.filter(({ key }) => key === undefined).map(({ record }) => record));
+      return skip(`a figure uses at most ${FIGURE_LIMITS.numbers} lesson numbers`, number);
+    }
+    for (const { key, record } of writes) { if (key !== undefined) seen.add(key); wiring.push(record); }
     return undefined;
   });
   return { figure: wired, wiring };
@@ -201,9 +211,22 @@ export function wireFigureParameters(parameters: Record<string, unknown>, number
     }
   };
   if (fails(first.figure) === undefined || fails(figure) !== undefined) return { parameters: { ...parameters, figure: first.figure }, wiring: first.wiring };
-  // The wired figure fails where the model's builds: keep the entries one at a time, in order, while it still builds.
-  // Entries are left out by index, so every record names the entry as the model wrote it (review of #233).
+  // The wired figure fails where the model's builds. Entries are left out by index, so every record names the entry as
+  // the model wrote it (review of #233).
   const entries = Array.isArray((figure as FigureRecord).lesson_numbers) ? (figure as FigureRecord).lesson_numbers as Json[] : [];
+  const numberOf = (entry: Json) => {
+    const name = isRecord(entry) && typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
+    return name ? { number: Number(name[1]) } : {};
+  };
+  // First, one entry left out: entries that hold only together (two points moved by one number along an arc) all stay
+  // when a single other entry is the fault (Codex review of #233).
+  const wiredFailure = fails(first.figure)!;
+  for (const index of entries.keys()) {
+    const kept = wireFigureNumbers(figure, numbers ?? [], new Set([index]));
+    if (fails(kept.figure) !== undefined) continue;
+    return { parameters: { ...parameters, figure: kept.figure }, wiring: [...kept.wiring, { ...numberOf(entries[index]!), outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${wiredFailure}` }] };
+  }
+  // Otherwise keep the entries one at a time, in order, while it still builds.
   const leaveOut = new Set<number>();
   const dropped: FigureWiring[] = [];
   entries.forEach((entry, index) => {
@@ -211,8 +234,7 @@ export function wireFigureParameters(parameters: Record<string, unknown>, number
     const failure = fails(wireFigureNumbers(figure, numbers ?? [], later).figure);
     if (failure === undefined) return;
     leaveOut.add(index);
-    const name = isRecord(entry) && typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
-    dropped.push({ ...(name ? { number: Number(name[1]) } : {}), outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${failure}` });
+    dropped.push({ ...numberOf(entry), outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${failure}` });
   });
   const final = wireFigureNumbers(figure, numbers ?? [], leaveOut);
   return { parameters: { ...parameters, figure: final.figure }, wiring: [...final.wiring, ...dropped] };
@@ -488,7 +510,8 @@ function withoutCoordinates(label: Json): Json {
 function withoutWrittenMeasure(label: Json, units: readonly string[]): Json {
   if (typeof label !== "string") return label;
   const unit = `(?:${[...units].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})`;
-  const number = "(?:\\d+(?:\\.\\d*)?|\\.\\d+)";
+  // A thousands separator is part of the number ("1,000 m"; Codex review of #231).
+  const number = "(?:\\d{1,3}(?:[,，]\\d{3})+(?:\\.\\d*)?|\\d+(?:\\.\\d*)?|\\.\\d+)";
   const free = "(?<![\\p{Script=Latin}\\p{Script=Greek}\\p{N}_/.^*×÷+\\-−′'])";
   const only = units === DEGREE_UNITS ? "(?:\\d{2,}(?:\\.\\d*)?|\\d*\\.\\d+)" : number;
   const text = label.replace(/[\s.。;；!！?？…]*$/u, "");
@@ -503,7 +526,7 @@ function withoutWrittenMeasure(label: Json, units: readonly string[]): Json {
 }
 
 /** Degrees, the only unit an angle's size is written in. */
-const DEGREE_UNITS: readonly string[] = ["°", "度"];
+const DEGREE_UNITS: readonly string[] = ["°", "度", "degrees", "degree", "deg"];
 
 /** Ways of writing one length unit; a figure's `unit` stands for every way of writing it. */
 const LENGTH_UNIT_NAMES: readonly (readonly string[])[] = [
@@ -519,8 +542,10 @@ const LENGTH_UNIT_NAMES: readonly (readonly string[])[] = [
  */
 function lengthUnits(figureUnit: Json): readonly string[] {
   const own = typeof figureUnit === "string" ? figureUnit.trim() : "";
-  if (!/\p{L}/u.test(own)) return LENGTH_UNIT_NAMES.flat();
-  return LENGTH_UNIT_NAMES.find((names) => names.some((name) => name.toLowerCase() === own.toLowerCase())) ?? [own];
+  // A unit written as one symbol ("㎝") is read as its letters (Codex review of #231).
+  const spelled = (name: string) => name.normalize("NFKC").toLowerCase();
+  if (!/\p{L}/u.test(spelled(own))) return LENGTH_UNIT_NAMES.flat();
+  return LENGTH_UNIT_NAMES.find((names) => names.some((name) => spelled(name) === spelled(own))) ?? [own];
 }
 
 function escapeRegExp(text: string): string {

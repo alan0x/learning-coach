@@ -863,6 +863,28 @@ test("review of #233: a formula that uses the number stays, the limit counts the
   assert.match(fifth.records[0].detail, /a figure uses at most 4 lesson numbers/u);
 });
 
+test("Codex review of #233: one declaration is counted whole against the limit; entries that hold together stay", () => {
+  const wire = (figure, numbers) => withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    console.log(JSON.stringify(api.RECIPE_HOOKS.figure.wire_parameters({ figure: ${JSON.stringify(figure)} }, ${JSON.stringify(numbers)})));
+  `);
+  const number = (initial) => ({ initial, min: 0, max: 10, label: "n" });
+  // n1 replaces n2 in both A's and B's x: n1, n3, n4 and n5 are four numbers, though either write alone makes five.
+  const both = wire({ frame: "plain", points: [{ name: "A", x: "n2", y: "n3" }, { name: "B", x: "n2", y: "n4" }, { name: "C", x: "n5", y: "0" }],
+    lesson_numbers: [{ number: "n1", is: "x", points: ["A", "B"] }] }, [1, 2, 3, 4, 5].map(number));
+  assert.deepEqual(both.parameters.figure.points.map((point) => point.x), ["n1", "n1", "n5"]);
+  assert.deepEqual(both.records.map((record) => record.reason), ["figure_number_overridden", "figure_number_overridden"]);
+  // A and B move together along the arc about O; the entry moving O breaks it alone, and alone is left out.
+  const arc = wire({ frame: "plain", points: [{ name: "O", x: "0", y: "0" }, { name: "A", x: "1", y: "0" }, { name: "B", x: "0", y: "1" }],
+    arcs: [{ center: "O", through: ["A", "B"] }],
+    lesson_numbers: [{ number: "n1", is: "x", points: ["A"] }, { number: "n1", is: "y", points: ["B"] }, { number: "n2", is: "x", points: ["O"] }] },
+  [{ initial: 1, min: 1, max: 2, label: "r" }, { initial: 0.25, min: 0, max: 1, label: "o" }]);
+  const points = Object.fromEntries(arc.parameters.figure.points.map((point) => [point.name, point]));
+  assert.deepEqual([points.A.x, points.B.y, points.O.x], ["n1", "n1", "0"]);
+  assert.deepEqual(arc.records.map((record) => record.reason), ["figure_number_rescued", "figure_number_rescued", "figure_number_meaning_skipped"]);
+  assert.match(arc.records[2].detail, /figure\.lesson_numbers\[2\]: left out, the figure does not build with it/u);
+});
+
 test("amendment 3, step A: the schema offers lesson_numbers after the points, naming the section's numbers, and none where it has no number", () => {
   const result = withTrial(`
     const api = await import(${here("../lesson-plan.js")});
