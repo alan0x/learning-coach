@@ -712,3 +712,26 @@ test("amendment 2 (after paid run 2): crossings and an arc through points that a
   assert.equal(result.measured.error, "LESSON_PLAN_CAPABILITY_PARAMETER");
   assert.match(result.measured.message, /crossing a lesson number moves/u);
 });
+
+test("paid run 3 (2026-12-02): a segment or angle whose measure the player shows keeps its label's words, not the measure written into it", () => {
+  const figure = (segmentLabels, angleLabels, show = true) => ({ language: "zh-CN", numbers: [], figure: { frame: "plain", unit: "blocks",
+    points: [{ name: "C", x: "0", y: "0" }, { name: "A", x: "3", y: "0" }, { name: "B", x: "0", y: "4" }],
+    segments: segmentLabels.map((label, index) => ({ from: ["C", "C", "A"][index % 3], to: ["A", "B", "B"][index % 3], label, ...(show ? { show_length: true } : {}) })),
+    angles: angleLabels.map((label) => ({ at: "C", from: "A", to: "B", show: show ? "size" : "mark", label })) } });
+  const result = withTrial(compileScript([
+    ["shown", figure(["底边3m", "梯长 = 5 米", "AB: 4."], ["65°", "θ = 90°", "∠1"])],
+    ["kept", figure(["l2", "?", "Right 5 blocks"], ["∠ABC", "90", "x"])],
+    ["not-shown", figure(["底边3m", "?", "l1"], ["65°"], false)],
+  ]));
+  for (const id of ["shown", "kept", "not-shown"]) assert.equal(result[id].error, undefined, `${id}: ${result[id].message}`);
+  const labels = (id, field) => result[id].content[field].map((part) => part.label);
+  // The words stay and a label of only a measure is empty: the player writes the live measure after it.
+  assert.deepEqual(labels("shown", "segments"), ["底边", "梯长", "AB"]);
+  assert.deepEqual(labels("shown", "angle_marks"), [undefined, "θ", "∠1"]);
+  // A name ending in a digit, a question mark, and words stay; the figure's own unit is a unit ("5 blocks").
+  assert.deepEqual(labels("kept", "segments"), ["l2", "?", "Right"]);
+  assert.deepEqual(labels("kept", "angle_marks"), ["∠ABC", undefined, "x"]);
+  // Without a shown measure the label is the model's, as written.
+  assert.deepEqual(labels("not-shown", "segments"), ["底边3m", "?", "l1"]);
+  assert.deepEqual(labels("not-shown", "angle_marks"), ["65°"]);
+});

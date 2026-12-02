@@ -209,7 +209,7 @@ export function buildModelFigure(options: {
       return {
         from: name(segment.from, `${at}.from`), to: name(segment.to, `${at}.to`), ...(kind ? { kind } : {}),
         ...(segment.dashed === true ? { dashed: true } : {}), ...(segment.show_length === true ? { show_length: true } : {}),
-        ...label(segment.label), ...appears(segment.appears, `${at}.appears`),
+        ...label(segment.show_length === true ? withoutWrittenMeasure(segment.label, figure.unit) : segment.label), ...appears(segment.appears, `${at}.appears`),
       };
     }),
     polygons: list(figure.polygons).map((polygon, index) => {
@@ -243,7 +243,7 @@ export function buildModelFigure(options: {
       const show = angle.show === "mark" || angle.show === "size" ? angle.show : fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.show`, "show is mark or size");
       return {
         at: name(angle.at, `${at}.at`), from: name(angle.from, `${at}.from`), to: name(angle.to, `${at}.to`), show,
-        ...label(angle.label), ...appears(angle.appears, `${at}.appears`),
+        ...label(show === "size" ? withoutWrittenMeasure(angle.label, figure.unit) : angle.label), ...appears(angle.appears, `${at}.appears`),
       };
     }),
   };
@@ -314,6 +314,29 @@ function shownLabel(point: Record<string, Json>): Json {
 function withoutCoordinates(label: Json): Json {
   if (typeof label !== "string") return label;
   return stripWrittenCoordinates(label).trim();
+}
+
+/**
+ * A segment's or an angle's label when the player writes its measure after it (`show_length`, `show: size`): without a
+ * measure the model also wrote at its end, which the player shows and keeps up to date as the parts move (paid run 3:
+ * "底边3m" showed as "底边3m = 3", "65°" as "65° = 65°"; with a slider the written number goes stale). A measure is a
+ * number after "=" or ":", a number with a unit, or a label that is only a number. A name ending in a digit stays ("∠1",
+ * "l2"), and a label of only a measure is empty, so the player shows the measure alone.
+ */
+function withoutWrittenMeasure(label: Json, figureUnit: Json): Json {
+  if (typeof label !== "string") return label;
+  const own = typeof figureUnit === "string" && figureUnit.trim() ? `|${figureUnit.trim().replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}` : "";
+  const unit = `(?:°|度|cm|mm|km|m|in|ft|yd|units?|blocks?|厘米|毫米|千米|分米|米|格|个单位|单位${own})`;
+  const number = "[-−+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)";
+  const text = label.replace(/[\s.。;；!！]*$/u, "");
+  for (const pattern of [
+    new RegExp(`\\s*[=＝:：≈]\\s*${number}\\s*${unit}?$`, "u"),
+    new RegExp(`\\s*${number}\\s*${unit}$`, "u"),
+    new RegExp(`^\\s*${number}$`, "u"),
+  ]) {
+    if (pattern.test(text)) return text.replace(pattern, "").trim();
+  }
+  return label;
 }
 
 /** OLL's longest binding formula. */

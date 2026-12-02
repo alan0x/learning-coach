@@ -21597,7 +21597,7 @@ function buildModelFigure(options) {
         ...kind ? { kind } : {},
         ...segment.dashed === true ? { dashed: true } : {},
         ...segment.show_length === true ? { show_length: true } : {},
-        ...label(segment.label),
+        ...label(segment.show_length === true ? withoutWrittenMeasure(segment.label, figure.unit) : segment.label),
         ...appears(segment.appears, `${at2}.appears`)
       };
     }),
@@ -21635,7 +21635,7 @@ function buildModelFigure(options) {
         from: name(angle.from, `${at2}.from`),
         to: name(angle.to, `${at2}.to`),
         show,
-        ...label(angle.label),
+        ...label(show === "size" ? withoutWrittenMeasure(angle.label, figure.unit) : angle.label),
         ...appears(angle.appears, `${at2}.appears`)
       };
     })
@@ -21685,6 +21685,21 @@ function shownLabel(point) {
 function withoutCoordinates(label) {
   if (typeof label !== "string") return label;
   return stripWrittenCoordinates(label).trim();
+}
+function withoutWrittenMeasure(label, figureUnit) {
+  if (typeof label !== "string") return label;
+  const own = typeof figureUnit === "string" && figureUnit.trim() ? `|${figureUnit.trim().replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}` : "";
+  const unit5 = `(?:\xB0|\u5EA6|cm|mm|km|m|in|ft|yd|units?|blocks?|\u5398\u7C73|\u6BEB\u7C73|\u5343\u7C73|\u5206\u7C73|\u7C73|\u683C|\u4E2A\u5355\u4F4D|\u5355\u4F4D${own})`;
+  const number = "[-\u2212+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)";
+  const text5 = label.replace(/[\s.。;；!！]*$/u, "");
+  for (const pattern of [
+    new RegExp(`\\s*[=\uFF1D:\uFF1A\u2248]\\s*${number}\\s*${unit5}?$`, "u"),
+    new RegExp(`\\s*${number}\\s*${unit5}$`, "u"),
+    new RegExp(`^\\s*${number}$`, "u")
+  ]) {
+    if (pattern.test(text5)) return text5.replace(pattern, "").trim();
+  }
+  return label;
 }
 var BINDING_LENGTH = 256;
 function renameNumbers(value2, alias) {
