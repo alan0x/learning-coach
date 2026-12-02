@@ -2369,6 +2369,19 @@ function lowerModelSectionDraft(
           && CARD_COLLECTIONS.some(({ capability, moves }) => moves && capability === created.capability)) {
           cardRemovals.push({ kind: "number_interaction_removed", reason: "card_numbers_not_read", detail: `${entryPath}.content.numbers: the ${String(created.capability)} card takes no lesson numbers; ${JSON.stringify(created.numbers)} not read` });
         }
+        // A recipe that reads its lesson numbers from its parameters and records the ones listed but unused (the figure,
+        // decision 0030 amendment 1, item 4): a slider the outline planned for it that no part uses is recorded here,
+        // where the reply's list is still seen.
+        const listed = Array.isArray(created?.numbers) ? created.numbers.filter((number): number is number => typeof number === "number") : [];
+        if (collectionName === "visual_creates" && listed.length && typeof created?.capability === "string"
+          && (LESSON_PLAN_CAPABILITY_REGISTRY[created.capability as LessonPlanCapability] as { records_unused_numbers?: boolean } | undefined)?.records_unused_numbers) {
+          const parameters = (created as { parameters?: Record<string, unknown> }).parameters;
+          const used = new Set(RECIPE_HOOKS[created.capability]?.numbers_from_parameters?.(parameters ?? {}, { numberCount: outline.numbers?.length ?? 0, limit: 16 }) ?? []);
+          const unused = listed.filter((number) => !used.has(number));
+          if (unused.length) {
+            cardRemovals.push({ kind: "number_interaction_removed", reason: "figure_numbers_unused", detail: `${entryPath}.content.numbers: the outline planned ${unused.map((number) => `n${number}`).join(", ")} for this ${created.capability}, and no part of it uses ${unused.length > 1 ? "them" : "it"}: no slider` });
+          }
+        }
         const order = ordered.length + 1;
         if (collectionName === "visual_creates" && courseVisualsToCreate.length > 0) {
           const visualPosition = Number(action.course_visual);

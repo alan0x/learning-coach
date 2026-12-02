@@ -573,6 +573,9 @@ export const MATH_RECIPES = {
     ranges_fixed_once_shown: true,
     student_controls: ["slider", "geometry_point"],
     required_features: ["figure"],
+    // Amendment 1, item 4: a slider the outline planned for the figure that no part uses is recorded when the reply is
+    // read (paid run 1 lost four lessons' sliders unseen: the figure wrote the numbers' starting values instead of n1).
+    records_unused_numbers: true,
     // Amendment 1 (owner, 2026-12-01): a later moment adds the parts its narration names, written as the figure's own.
     card_additions: { collection: "figure_additions", properties: FIGURE_PARTS },
     model_guidance: FIGURE_GUIDANCE,

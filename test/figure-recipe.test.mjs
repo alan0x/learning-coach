@@ -452,3 +452,43 @@ test("amendment 1: a stubbed run draws the construction with computed crossings,
   assert.deepEqual(revise.axes, write.axes);
   assert.deepEqual(revise.points.slice(0, write.points.length).map((point) => point.as), write.points.map((point) => point.as));
 });
+
+test("amendment 1, item 4: a slider the outline planned that the figure never uses is recorded, not lost unseen", () => {
+  // Paid run 1's FIG-02: the outline planned n1 = A's x and n2 = B's x, the create listed them, and the figure wrote -3
+  // and 3. The lesson then has no slider; now the run records it where the reply is read.
+  const example = EXAMPLES["fig-2-reflect-points"];
+  const fixed = { frame: "coordinates", x: { min: "-5", max: "5" }, y: { min: "-1", max: "4" },
+    points: [{ name: "A", x: "-3", y: "2" }, { name: "B", x: "3", y: "2" }], segments: [{ from: "A", to: "B" }] };
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+    const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+    const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+    const plan = structuredClone(retiredCubeCourse);
+    plan.numbers = ${JSON.stringify(example.numbers)};
+    for (const section of plan.sections) {
+      for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
+      if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
+      if (!section.student_activities?.length) delete section.student_activities;
+      for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
+      for (const moment of section.moments) for (const action of moment.actions) {
+        if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure: ${JSON.stringify(fixed)} } };
+      }
+    }
+    const drafts = plan.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }));
+    const outline = stagedOutline(plan, drafts);
+    drafts[0].course_visual_creates.visual_1.content = { parameters: { figure: ${JSON.stringify(fixed)} }, numbers: [1, 2] };
+    let calls = 0;
+    const recorded = [];
+    await api.generateLessonPlanWithModel(async (request) => {
+      calls += 1;
+      if (calls > 6) throw new Error("unexpected extra model request");
+      if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, outline, bootstrapSectionFromExact(outline, drafts[0]));
+      return JSON.stringify(drafts[request.section - 1]);
+    }, { turn_id: "figure-unused", learner_request: "点 (-3, 2) 和点 (3, 2) 关于哪条坐标轴对称？", language: "zh-CN" },
+      { max_attempts_per_part: 1, on_program_adjustment: (adjustment) => recorded.push(adjustment) });
+    console.log(JSON.stringify(recorded.filter((adjustment) => adjustment.reason === "figure_numbers_unused")));
+  `);
+  assert.equal(result.length, 1, JSON.stringify(result));
+  assert.match(result[0].detail, /n1, n2/u);
+});

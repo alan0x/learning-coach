@@ -847,7 +847,10 @@ function compileFigure(
   const built = buildModelFigure({ as: base, role, place: placement, title, figure: input.figure, plan, path: `${path}.parameters` });
   // Amendment 1: a later moment's added parts revise the figure, with its bindings (figureAdder).
   const axes = frameOf((built.actions[0] as { content?: Record<string, unknown> }).content);
-  return { ...builtVisual(built), adder: figureAdder({ as: base, role, place: placement, title, figure: input.figure, plan, reason: compileText(plan, "画面的下一步"), ...(axes ? { axes } : {}) }) };
+  return {
+    ...builtVisual(built),
+    adder: figureAdder({ as: base, role, place: placement, title, figure: input.figure, plan, reason: compileText(plan, "画面的下一步"), ...(axes ? { axes } : {}) }),
+  };
 }
 
 

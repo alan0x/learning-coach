@@ -19939,6 +19939,9 @@ var MATH_RECIPES = {
     ranges_fixed_once_shown: true,
     student_controls: ["slider", "geometry_point"],
     required_features: ["figure"],
+    // Amendment 1, item 4: a slider the outline planned for the figure that no part uses is recorded when the reply is
+    // read (paid run 1 lost four lessons' sliders unseen: the figure wrote the numbers' starting values instead of n1).
+    records_unused_numbers: true,
     // Amendment 1 (owner, 2026-12-01): a later moment adds the parts its narration names, written as the figure's own.
     card_additions: { collection: "figure_additions", properties: FIGURE_PARTS },
     model_guidance: FIGURE_GUIDANCE
@@ -25408,7 +25411,10 @@ function compileFigure(base, content, role, placement, plan, path) {
   const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : void 0;
   const built = buildModelFigure({ as: base, role, place: placement, title, figure: input.figure, plan, path: `${path}.parameters` });
   const axes = frameOf(built.actions[0].content);
-  return { ...builtVisual(built), adder: figureAdder({ as: base, role, place: placement, title, figure: input.figure, plan, reason: compileText(plan, "\u753B\u9762\u7684\u4E0B\u4E00\u6B65"), ...axes ? { axes } : {} }) };
+  return {
+    ...builtVisual(built),
+    adder: figureAdder({ as: base, role, place: placement, title, figure: input.figure, plan, reason: compileText(plan, "\u753B\u9762\u7684\u4E0B\u4E00\u6B65"), ...axes ? { axes } : {} })
+  };
 }
 function compileRectangleUnitSquareArray(base, content, role, placement, plan, path) {
   const input = parameters(content);
@@ -30887,6 +30893,15 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         const created = action.content;
         if (collectionName === "visual_creates" && Array.isArray(created?.numbers) && created.numbers.length && CARD_COLLECTIONS.some(({ capability: capability2, moves }) => moves && capability2 === created.capability)) {
           cardRemovals.push({ kind: "number_interaction_removed", reason: "card_numbers_not_read", detail: `${entryPath}.content.numbers: the ${String(created.capability)} card takes no lesson numbers; ${JSON.stringify(created.numbers)} not read` });
+        }
+        const listed = Array.isArray(created?.numbers) ? created.numbers.filter((number) => typeof number === "number") : [];
+        if (collectionName === "visual_creates" && listed.length && typeof created?.capability === "string" && LESSON_PLAN_CAPABILITY_REGISTRY[created.capability]?.records_unused_numbers) {
+          const parameters3 = created.parameters;
+          const used = new Set(RECIPE_HOOKS[created.capability]?.numbers_from_parameters?.(parameters3 ?? {}, { numberCount: outline.numbers?.length ?? 0, limit: 16 }) ?? []);
+          const unused = listed.filter((number) => !used.has(number));
+          if (unused.length) {
+            cardRemovals.push({ kind: "number_interaction_removed", reason: "figure_numbers_unused", detail: `${entryPath}.content.numbers: the outline planned ${unused.map((number) => `n${number}`).join(", ")} for this ${created.capability}, and no part of it uses ${unused.length > 1 ? "them" : "it"}: no slider` });
+          }
         }
         const order = ordered.length + 1;
         if (collectionName === "visual_creates" && courseVisualsToCreate.length > 0) {
