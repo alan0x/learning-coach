@@ -14173,7 +14173,8 @@ function validateGeometryContent(action, path, variables) {
   validateGeometryConstructions(content, path);
 }
 function validateGeometryConstructions(content, path) {
-  const bound = new Set((Array.isArray(content.bindings) ? content.bindings : []).map((binding) => String(binding.target)));
+  const bindings = Array.isArray(content.bindings) ? content.bindings : [];
+  const bound = new Set(bindings.map((binding) => String(binding.target)));
   const earlier = /* @__PURE__ */ new Set();
   content.points.forEach((point, index) => {
     const pointPath = `${path}/content/points/${index}`;
@@ -14222,8 +14223,15 @@ function validateGeometryConstructions(content, path) {
         for (const radius of radii) {
           if (!(requireFiniteNumber(point[radius], `${pointPath}/${radius}`) > 0))
             fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/${radius}`, "A radius is above 0");
+          bindings.forEach((binding, bindingIndex) => {
+            if (binding.target === `${point.as}.${radius}` && binding.label !== void 0) {
+              fail("OLL_INVALID_BINDING", `${path}/content/bindings/${bindingIndex}/label`, "A crossing's radius is not written as its label");
+            }
+          });
         }
       }
+      if (point.interaction !== void 0)
+        fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/interaction`, "A crossing is placed by the player and is not dragged");
       for (const axis of ["x", "y"]) {
         if (bound.has(`${point.as}.${axis}`))
           fail("OLL_INVALID_BINDING", `${pointPath}/${axis}`, "A crossing's place is computed by the player, never bound");
@@ -17646,7 +17654,9 @@ function buildFigure(input) {
       ...appears(polygon.appears, `${path}.appears`)
     };
   });
+  const runsOff = (point) => point.construction !== void 0 && ("lines" in point.construction || point.construction.circles.some(runsOff));
   const reaches = [];
+  const follows = (...points2) => points2.some(runsOff);
   const geometryCircles = circles.map((circle, index) => {
     const path = `circles[${index}]`;
     const alias = `circle-${index + 1}`;
@@ -17666,13 +17676,13 @@ function buildFigure(input) {
       if (!(evaluateMathExpression(radius, combo) > 0))
         throw new FigureError(`${path}.radius`, "must stay above 0 over the lesson numbers' ranges");
     }
-    reaches.push((combo) => {
+    reaches.push({ follows: follows(center), at: (combo) => {
       const place5 = placeAt2(center, combo);
       if (!place5)
         return [];
       const reach = evaluateMathExpression(radius, combo);
       return [[place5[0] - reach, place5[1] - reach], [place5[0] + reach, place5[1] + reach]];
-    });
+    } });
     return {
       as: alias,
       center: center.alias,
@@ -17695,11 +17705,11 @@ function buildFigure(input) {
         const places = [center, ...through.through].map((point) => placeAt2(point, combo));
         return places.every(Boolean) ? geometryArcThrough(places[0], places.slice(1)) : void 0;
       };
-      reaches.push((combo) => {
+      reaches.push({ follows: follows(center, ...through.through), at: (combo) => {
         const sweep = sweepAt(combo);
         const place5 = placeAt2(center, combo);
         return sweep && place5 ? alongArc(place5, ...sweep) : [];
-      });
+      } });
       return {
         as: alias,
         center: center.alias,
@@ -17717,12 +17727,12 @@ function buildFigure(input) {
         throw new FigureError(`${path}.radius`, "must stay above 0 over the lesson numbers' ranges");
     }
     const [start, end] = through ? [through.start, through.end] : [radians(value2(arc.from, `${path}.from`)), radians(value2(arc.to, `${path}.to`))];
-    reaches.push((combo) => {
+    reaches.push({ follows: follows(center), at: (combo) => {
       const place5 = placeAt2(center, combo);
       if (!place5)
         return [];
       return alongArc(place5, evaluateMathExpression(radius, combo), evaluateMathExpression(start, combo), evaluateMathExpression(end, combo));
-    });
+    } });
     return {
       as: alias,
       center: center.alias,
@@ -17754,14 +17764,18 @@ function buildFigure(input) {
   });
   if (bindings.length > 64)
     throw new FigureError("points", "the figure moves too many parts");
-  const placesAt = (combo) => [
-    ...[...resolved.values()].flatMap((point) => {
+  const placesAt = (combo) => {
+    const places = { steady: [], follow: [] };
+    for (const point of resolved.values()) {
       const place5 = placeAt2(point, combo);
-      return place5 ? [place5] : [];
-    }),
-    ...reaches.flatMap((reach) => reach(combo))
-  ];
-  const axes = input.frame === "plain" ? plainAxes(placesAt, frameCombos(numbers), input.keep_axes) : planeAxes(input.x, input.y);
+      if (place5)
+        places[runsOff(point) ? "follow" : "steady"].push(place5);
+    }
+    for (const reach of reaches)
+      places[reach.follows ? "follow" : "steady"].push(...reach.at(combo));
+    return places;
+  };
+  const axes = input.frame === "plain" ? plainAxes(placesAt, frameCombos(numbers), initial, input.keep_axes) : planeAxes(input.x, input.y);
   const geometry = {
     ...input.title ? { title: input.title } : {},
     ...input.frame === "coordinates" ? {} : { frame: input.frame },
@@ -17830,15 +17844,25 @@ function planeAxes(x, y) {
     equal_scale: true
   };
 }
-function plainAxes(placesAt, combos, keep) {
+var FOLLOW_REACH = 0.25;
+function plainAxes(placesAt, combos, initial, keep) {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const combo of combos) {
-    for (const [x, y] of placesAt(combo)) {
-      minX = Math.min(minX, x);
-      maxX = Math.max(maxX, x);
-      minY = Math.min(minY, y);
-      maxY = Math.max(maxY, y);
-    }
+  const hold = ([x, y]) => {
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  };
+  const seen = combos.map(placesAt);
+  for (const places of seen)
+    places.steady.forEach(hold);
+  placesAt(initial).follow.forEach(hold);
+  const room = Math.max(maxX - minX, maxY - minY, 1) * FOLLOW_REACH;
+  const [lowX, highX, lowY, highY] = [minX - room, maxX + room, minY - room, maxY + room];
+  for (const places of seen) {
+    for (const place5 of places.follow)
+      if (place5[0] >= lowX && place5[0] <= highX && place5[1] >= lowY && place5[1] <= highY)
+        hold(place5);
   }
   const span3 = Math.max(maxX - minX, maxY - minY, 1);
   const pad6 = span3 * 0.15;
