@@ -7845,7 +7845,7 @@ var v0_1_schema_default = {
               crossing: {
                 type: "object",
                 additionalProperties: false,
-                oneOf: [{ required: ["lines"] }, { required: ["circles", "side"] }],
+                oneOf: [{ required: ["lines"], not: { anyOf: [{ required: ["side"] }, { required: ["circles"] }] } }, { required: ["circles", "side"], not: { required: ["lines"] } }],
                 properties: {
                   lines: { type: "array", minItems: 4, maxItems: 4, items: { $ref: "#/$defs/alias" } },
                   circles: { type: "array", minItems: 2, maxItems: 2, items: { $ref: "#/$defs/alias" } },
@@ -8768,14 +8768,14 @@ function clearGeometryConstructionMarks(content) {
     if (isArcThrough(arc))
       delete arc.binding_undefined;
 }
-function geometryLinesCrossing(ends) {
+function geometryLinesCrossing(ends, parallel = 1e-9) {
   if (ends.length !== 4 || ends.some((end) => end === void 0))
     return void 0;
   const [p1, p2, p3, p4] = ends;
   const [d1x, d1y, d2x, d2y] = [p2[0] - p1[0], p2[1] - p1[1], p4[0] - p3[0], p4[1] - p3[1]];
   const scale2 = Math.max(Math.hypot(d1x, d1y), 1e-300) * Math.max(Math.hypot(d2x, d2y), 1e-300);
   const det = d1x * d2y - d1y * d2x;
-  if (Math.hypot(d1x, d1y) < 1e-12 || Math.hypot(d2x, d2y) < 1e-12 || Math.abs(det) < 1e-12 * scale2)
+  if (Math.hypot(d1x, d1y) < 1e-12 || Math.hypot(d2x, d2y) < 1e-12 || Math.abs(det) < parallel * scale2)
     return void 0;
   const t = ((p3[0] - p1[0]) * d2y - (p3[1] - p1[1]) * d2x) / det;
   return [p1[0] + t * d1x, p1[1] + t * d1y];
@@ -15788,13 +15788,14 @@ function evaluateContentBindings(content, variables) {
   for (const binding of Array.isArray(evaluated.bindings) ? evaluated.bindings : []) {
     const { record: record10, property } = bindingTarget(evaluated, binding.target);
     if (property === "first_radius" || property === "second_radius") {
-      let value2;
+      let evaluate3;
       try {
-        value2 = evaluateMathExpression(binding.expression, variables);
-      } catch {
-        value2 = void 0;
+        evaluate3 = compileMathExpression(binding.expression, Object.keys(variables));
+      } catch (error) {
+        fail("OLL_BINDING_EVALUATION_FAILED", "content.bindings.expression", error instanceof Error ? error.message : "binding evaluation failed");
       }
-      if (value2 === void 0 || !Number.isFinite(value2) || value2 <= 0)
+      const value2 = evaluate3(variables);
+      if (!Number.isFinite(value2) || value2 <= 0)
         record10.binding_undefined = true;
       else
         record10[property] = value2;
@@ -17411,10 +17412,10 @@ function buildFigure(input) {
   const placeAt2 = (point, combo) => {
     const construction = point.construction;
     if (!construction)
-      return [evaluateMathExpression(point.x, combo), evaluateMathExpression(point.y, combo)];
+      return [evaluateMathExpression2(point.x, combo), evaluateMathExpression2(point.y, combo)];
     if ("lines" in construction)
       return geometryLinesCrossing(construction.lines.map((end) => placeAt2(end, combo)));
-    const radii = [evaluateMathExpression(construction.radii[0], combo), evaluateMathExpression(construction.radii[1], combo)];
+    const radii = [evaluateMathExpression2(construction.radii[0], combo), evaluateMathExpression2(construction.radii[1], combo)];
     return geometryCirclesCrossing(construction.circles.map((center) => placeAt2(center, combo)), radii, construction.side);
   };
   const resolved = /* @__PURE__ */ new Map();
@@ -17428,10 +17429,10 @@ function buildFigure(input) {
     const point = pointByName(name, path);
     if (!point.constant)
       throw new FigureError(path, `'${name}' must be a fixed point: no lesson number moves it`);
-    return { x: numeral(evaluateMathExpression(point.x, {})), y: numeral(evaluateMathExpression(point.y, {})) };
+    return { x: numeral(evaluateMathExpression2(point.x, {})), y: numeral(evaluateMathExpression2(point.y, {})) };
   };
   const degreeNumbers = /* @__PURE__ */ new Set();
-  const fixedAt = (point) => [evaluateMathExpression(point.x, {}), evaluateMathExpression(point.y, {})];
+  const fixedAt = (point) => [evaluateMathExpression2(point.x, {}), evaluateMathExpression2(point.y, {})];
   const crossingOf = (crossing, at2) => {
     if (crossing?.circles !== void 0 && crossing?.lines !== void 0)
       throw new FigureError(at2, "a crossing of circles or of lines, not both");
@@ -17451,7 +17452,7 @@ function buildFigure(input) {
       const radii = crossing.circles.map((circle, k) => value2(circle.radius, `${at2}.circles[${k}].radius`));
       radii.forEach((radius, k) => {
         for (const combo of sampleCombos) {
-          if (!(evaluateMathExpression(radius, combo) > 0))
+          if (!(evaluateMathExpression2(radius, combo) > 0))
             throw new FigureError(`${at2}.circles[${k}].radius`, "must stay above 0 over the lesson numbers' ranges");
         }
       });
@@ -17480,7 +17481,7 @@ function buildFigure(input) {
       });
       construction = { lines: ends };
       const moving = ends.some((end) => !end.constant);
-      const place5 = placeAt2({ alias: "", source: "construction", x: "", y: "", constant: false, construction }, initial);
+      const place5 = moving ? placeAt2({ alias: "", source: "construction", x: "", y: "", constant: false, construction }, initial) : geometryLinesCrossing(ends.map(fixedAt), 1e-12);
       if (!place5)
         throw new FigureError(`${at2}.lines`, moving ? "the two lines are parallel at the lesson numbers' starting values" : "the two lines are parallel");
       return moving ? { place: place5, construction } : { place: place5 };
@@ -17488,18 +17489,24 @@ function buildFigure(input) {
     throw new FigureError(at2, "a crossing of two circles or of two lines");
   };
   const jointSweeps = sweeps(numbers, 96, (others) => gridCombinations(others, [1, 1, 9, 5, 3][numbers.length] ?? 3));
-  const holdsItsSide = (center, [first, second], at2) => {
-    const turnAt = (combo) => {
-      const [c, a, b] = [placeAt2(center, combo), placeAt2(first, combo), placeAt2(second, combo)];
-      if (!c || !a || !b)
-        return void 0;
-      return ((Math.atan2(b[1] - c[1], b[0] - c[0]) - Math.atan2(a[1] - c[1], a[0] - c[0])) * 180 / Math.PI + 540) % 360 - 180;
-    };
+  const holdsAsAnArc = (center, through, at2) => {
     for (const sweep of jointSweeps) {
       let before;
       for (const value3 of sweep.values) {
-        const turn2 = turnAt({ ...sweep.rest, [sweep.name]: value3 });
-        if (turn2 !== void 0 && before !== void 0 && Math.abs(turn2 - before) > 180) {
+        const combo = { ...sweep.rest, [sweep.name]: value3 };
+        const [c, a, b] = [placeAt2(center, combo), placeAt2(through[0], combo), through[1] ? placeAt2(through[1], combo) : void 0];
+        if (!c || !a || through[1] && !b) {
+          before = void 0;
+          continue;
+        }
+        if (!b)
+          continue;
+        const radius = Math.hypot(a[0] - c[0], a[1] - c[1]);
+        if (Math.abs(Math.hypot(b[0] - c[0], b[1] - c[1]) - radius) > 1e-6 * Math.max(1, radius)) {
+          throw new FigureError(at2, "the two points are not the same distance from the center");
+        }
+        const turn2 = ((Math.atan2(b[1] - c[1], b[0] - c[0]) - Math.atan2(a[1] - c[1], a[0] - c[0])) * 180 / Math.PI + 540) % 360 - 180;
+        if (before !== void 0 && Math.abs(turn2 - before) > 180) {
           throw new FigureError(at2, `the two points pass half a circle apart as ${sweep.name} moves, where the arc would jump to the centre's other side: keep them less than 180\xB0 apart over the numbers' ranges`);
         }
         before = turn2;
@@ -17518,7 +17525,7 @@ function buildFigure(input) {
     if (through.length === 2 && through[0] === through[1])
       throw new FigureError(`${path}.through`, "two different points");
     const moving = [center, ...through].some((point) => !point.constant);
-    for (const combo of [initial, ...moving ? jointSweeps.flatMap((sweep) => sweep.values.map((value3) => ({ ...sweep.rest, [sweep.name]: value3 }))) : sampleCombos]) {
+    for (const combo of [initial, ...moving ? [] : sampleCombos]) {
       const [c, a, b] = [placeAt2(center, combo), placeAt2(through[0], combo), through[1] ? placeAt2(through[1], combo) : void 0];
       if (!c || !a)
         continue;
@@ -17530,8 +17537,7 @@ function buildFigure(input) {
       }
     }
     if (moving) {
-      if (through.length === 2)
-        holdsItsSide(center, through, `${path}.through`);
+      holdsAsAnArc(center, through, `${path}.through`);
       const starts = [center, ...through].map((point) => placeAt2(point, initial));
       const sweep = starts.every(Boolean) ? geometryArcThrough(starts[0], starts.slice(1)) : void 0;
       if (!sweep)
@@ -17664,7 +17670,7 @@ function buildFigure(input) {
   const bind = (target, expression, path) => {
     if (expression.length > 256)
       throw new FigureError(path, "the formula is too long once written out");
-    const start = evaluateMathExpression(expression, initial);
+    const start = evaluateMathExpression2(expression, initial);
     if (!isConstant(expression))
       bindings.push({ target, expression });
     return start;
@@ -17750,14 +17756,14 @@ function buildFigure(input) {
       throw new FigureError(path, "a circle has a radius or a point it passes through, not both");
     }
     for (const combo of sampleCombos) {
-      if (!(evaluateMathExpression(radius, combo) > 0))
+      if (!(evaluateMathExpression2(radius, combo) > 0))
         throw new FigureError(`${path}.radius`, "must stay above 0 over the lesson numbers' ranges");
     }
     reaches.push({ about: [center], at: (combo) => {
       const place5 = placeAt2(center, combo);
       if (!place5)
         return [];
-      const reach = evaluateMathExpression(radius, combo);
+      const reach = evaluateMathExpression2(radius, combo);
       return [[place5[0] - reach, place5[1] - reach], [place5[0] + reach, place5[1] + reach]];
     } });
     return {
@@ -17800,7 +17806,7 @@ function buildFigure(input) {
     }
     const radius = through ? through.radius : value2(arc.radius, `${path}.radius`);
     for (const combo of sampleCombos) {
-      if (!(evaluateMathExpression(radius, combo) > 0))
+      if (!(evaluateMathExpression2(radius, combo) > 0))
         throw new FigureError(`${path}.radius`, "must stay above 0 over the lesson numbers' ranges");
     }
     const [start, end] = through ? [through.start, through.end] : [radians(value2(arc.from, `${path}.from`)), radians(value2(arc.to, `${path}.to`))];
@@ -17808,7 +17814,7 @@ function buildFigure(input) {
       const place5 = placeAt2(center, combo);
       if (!place5)
         return [];
-      return alongArc(place5, evaluateMathExpression(radius, combo), evaluateMathExpression(start, combo), evaluateMathExpression(end, combo));
+      return alongArc(place5, evaluateMathExpression2(radius, combo), evaluateMathExpression2(start, combo), evaluateMathExpression2(end, combo));
     } });
     return {
       as: alias,
@@ -17868,9 +17874,7 @@ function buildFigure(input) {
             else
               high = middle;
           }
-          const place5 = placeAt2(point, at2(heldLow ? low : high));
-          if (place5)
-            found.push(place5);
+          found.push(...placesAt(at2(heldLow ? low : high)));
         }
       }
     }
@@ -17940,6 +17944,22 @@ function gridCombinations(numbers, count) {
     combos = combos.flatMap((combo) => values.map((value2) => ({ ...combo, [number.name]: value2 })));
   }
   return combos;
+}
+var COMPILED = /* @__PURE__ */ new Map();
+function evaluateMathExpression2(expression, variables) {
+  const names = Object.keys(variables).sort();
+  const key = `${expression}\0${names.join(",")}`;
+  let compiled = COMPILED.get(key);
+  if (!compiled) {
+    compiled = compileMathExpression(expression, names);
+    if (COMPILED.size > 4096)
+      COMPILED.clear();
+    COMPILED.set(key, compiled);
+  }
+  const result = compiled(variables);
+  if (!Number.isFinite(result))
+    throw new Error("Expression result is not finite");
+  return result;
 }
 function combinations(numbers) {
   let combos = [{}];
