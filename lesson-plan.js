@@ -14174,8 +14174,13 @@ function validateGeometryContent(action, path, variables) {
 }
 function validateGeometryConstructions(content, path) {
   const bindings = Array.isArray(content.bindings) ? content.bindings : [];
-  const bound = new Set(bindings.map((binding) => String(binding.target)));
+  const asBinding = (binding) => binding !== null && typeof binding === "object" && !Array.isArray(binding) ? binding : void 0;
+  const bound = new Set(bindings.flatMap((binding) => {
+    const record10 = asBinding(binding);
+    return record10 ? [String(record10.target)] : [];
+  }));
   const earlier = /* @__PURE__ */ new Set();
+  const crossings = new Set(content.points.filter((point) => point && typeof point === "object" && point.crossing !== void 0).map((point) => point.as));
   content.points.forEach((point, index) => {
     const pointPath = `${path}/content/points/${index}`;
     const reference = (value2, referencePath) => {
@@ -14224,7 +14229,8 @@ function validateGeometryConstructions(content, path) {
           if (!(requireFiniteNumber(point[radius], `${pointPath}/${radius}`) > 0))
             fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/${radius}`, "A radius is above 0");
           bindings.forEach((binding, bindingIndex) => {
-            if (binding.target === `${point.as}.${radius}` && binding.label !== void 0) {
+            const record10 = asBinding(binding);
+            if (record10 && record10.target === `${point.as}.${radius}` && record10.label !== void 0) {
               fail("OLL_INVALID_BINDING", `${path}/content/bindings/${bindingIndex}/label`, "A crossing's radius is not written as its label");
             }
           });
@@ -14236,6 +14242,10 @@ function validateGeometryConstructions(content, path) {
         if (bound.has(`${point.as}.${axis}`))
           fail("OLL_INVALID_BINDING", `${pointPath}/${axis}`, "A crossing's place is computed by the player, never bound");
       }
+    }
+    const interaction = point.interaction;
+    if (interaction && typeof interaction === "object" && crossings.has(interaction.center)) {
+      fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/interaction/center`, "A drag does not turn about a crossing: the player places it");
     }
     earlier.add(point.as);
   });
@@ -17654,9 +17664,21 @@ function buildFigure(input) {
       ...appears(polygon.appears, `${path}.appears`)
     };
   });
-  const runsOff = (point) => point.construction !== void 0 && ("lines" in point.construction || point.construction.circles.some(runsOff));
+  const heldAt = (point, combo) => {
+    const construction = point.construction;
+    if (!construction)
+      return true;
+    if ("circles" in construction)
+      return construction.circles.every((center) => heldAt(center, combo));
+    if (!construction.lines.every((end) => heldAt(end, combo)))
+      return false;
+    const [a, b, c, d] = construction.lines.map((end) => placeAt2(end, combo));
+    if (!a || !b || !c || !d)
+      return false;
+    const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], d[0] - c[0], d[1] - c[1]];
+    return Math.abs(ux * vy - uy * vx) >= Math.sin(FRAME_CROSSING_DEGREES * Math.PI / 180) * Math.hypot(ux, uy) * Math.hypot(vx, vy);
+  };
   const reaches = [];
-  const follows = (...points2) => points2.some(runsOff);
   const geometryCircles = circles.map((circle, index) => {
     const path = `circles[${index}]`;
     const alias = `circle-${index + 1}`;
@@ -17676,7 +17698,7 @@ function buildFigure(input) {
       if (!(evaluateMathExpression(radius, combo) > 0))
         throw new FigureError(`${path}.radius`, "must stay above 0 over the lesson numbers' ranges");
     }
-    reaches.push({ follows: follows(center), at: (combo) => {
+    reaches.push({ about: [center], at: (combo) => {
       const place5 = placeAt2(center, combo);
       if (!place5)
         return [];
@@ -17705,7 +17727,7 @@ function buildFigure(input) {
         const places = [center, ...through.through].map((point) => placeAt2(point, combo));
         return places.every(Boolean) ? geometryArcThrough(places[0], places.slice(1)) : void 0;
       };
-      reaches.push({ follows: follows(center, ...through.through), at: (combo) => {
+      reaches.push({ about: [center, ...through.through], at: (combo) => {
         const sweep = sweepAt(combo);
         const place5 = placeAt2(center, combo);
         return sweep && place5 ? alongArc(place5, ...sweep) : [];
@@ -17727,7 +17749,7 @@ function buildFigure(input) {
         throw new FigureError(`${path}.radius`, "must stay above 0 over the lesson numbers' ranges");
     }
     const [start, end] = through ? [through.start, through.end] : [radians(value2(arc.from, `${path}.from`)), radians(value2(arc.to, `${path}.to`))];
-    reaches.push({ follows: follows(center), at: (combo) => {
+    reaches.push({ about: [center], at: (combo) => {
       const place5 = placeAt2(center, combo);
       if (!place5)
         return [];
@@ -17764,18 +17786,14 @@ function buildFigure(input) {
   });
   if (bindings.length > 64)
     throw new FigureError("points", "the figure moves too many parts");
-  const placesAt = (combo) => {
-    const places = { steady: [], follow: [] };
-    for (const point of resolved.values()) {
-      const place5 = placeAt2(point, combo);
-      if (place5)
-        places[runsOff(point) ? "follow" : "steady"].push(place5);
-    }
-    for (const reach of reaches)
-      places[reach.follows ? "follow" : "steady"].push(...reach.at(combo));
-    return places;
-  };
-  const axes = input.frame === "plain" ? plainAxes(placesAt, frameCombos(numbers), initial, input.keep_axes) : planeAxes(input.x, input.y);
+  const placesAt = (combo, all2 = false) => [
+    ...[...resolved.values()].flatMap((point) => {
+      const place5 = all2 || heldAt(point, combo) ? placeAt2(point, combo) : void 0;
+      return place5 ? [place5] : [];
+    }),
+    ...reaches.flatMap((reach) => all2 || reach.about.every((point) => heldAt(point, combo)) ? reach.at(combo) : [])
+  ];
+  const axes = input.frame === "plain" ? plainAxes([...frameCombos(numbers).flatMap((combo) => placesAt(combo)), ...placesAt(initial, true)], input.keep_axes) : planeAxes(input.x, input.y);
   const geometry = {
     ...input.title ? { title: input.title } : {},
     ...input.frame === "coordinates" ? {} : { frame: input.frame },
@@ -17844,25 +17862,14 @@ function planeAxes(x, y) {
     equal_scale: true
   };
 }
-var FOLLOW_REACH = 0.25;
-function plainAxes(placesAt, combos, initial, keep) {
+var FRAME_CROSSING_DEGREES = 15;
+function plainAxes(places, keep) {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  const hold = ([x, y]) => {
+  for (const [x, y] of places) {
     minX = Math.min(minX, x);
     maxX = Math.max(maxX, x);
     minY = Math.min(minY, y);
     maxY = Math.max(maxY, y);
-  };
-  const seen = combos.map(placesAt);
-  for (const places of seen)
-    places.steady.forEach(hold);
-  placesAt(initial).follow.forEach(hold);
-  const room = Math.max(maxX - minX, maxY - minY, 1) * FOLLOW_REACH;
-  const [lowX, highX, lowY, highY] = [minX - room, maxX + room, minY - room, maxY + room];
-  for (const places of seen) {
-    for (const place5 of places.follow)
-      if (place5[0] >= lowX && place5[0] <= highX && place5[1] >= lowY && place5[1] <= highY)
-        hold(place5);
   }
   const span3 = Math.max(maxX - minX, maxY - minY, 1);
   const pad6 = span3 * 0.15;
