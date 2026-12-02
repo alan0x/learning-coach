@@ -13915,8 +13915,14 @@ function validateGeometryContent(action, path, variables) {
   const pointAliases = /* @__PURE__ */ new Set();
   content.points.forEach((point, index) => {
     const pointPath = `${path}/content/points/${index}`;
-    if (point && typeof point === "object" && point.show_coordinates !== void 0 && point.show_coordinates !== true) {
-      fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/show_coordinates`, "show_coordinates must be true");
+    if (point && typeof point === "object") {
+      const record10 = point;
+      if (record10.show_coordinates !== void 0 && record10.show_coordinates !== true)
+        fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/show_coordinates`, "show_coordinates must be true");
+      if (record10.label !== void 0 && typeof record10.label !== "string")
+        fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/label`, "A point's label is text");
+      if (record10.visible !== void 0 && typeof record10.visible !== "boolean")
+        fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/visible`, "A point's visible is true or false");
     }
     requireObject(point, pointPath);
     requireAlias(point.as, `${pointPath}/as`);
@@ -17097,6 +17103,14 @@ function buildFigure(input) {
   const numbers = input.numbers ?? [];
   if (numbers.length > FIGURE_LIMITS.numbers)
     throw new FigureError("numbers", `at most ${FIGURE_LIMITS.numbers}`);
+  if (input.keep_axes !== void 0) {
+    for (const axis of ["x", "y"]) {
+      const range = input.keep_axes[axis];
+      if (!range || !Number.isFinite(range.min) || !Number.isFinite(range.max) || !(range.max > range.min)) {
+        throw new FigureError(`keep_axes.${axis}`, "the frame on the board: min and max, finite, max above min");
+      }
+    }
+  }
   const names = numbers.map((number) => number.name);
   for (const number of numbers) {
     if (!(number.min <= number.initial && number.initial <= number.max))
@@ -17142,8 +17156,8 @@ function buildFigure(input) {
   };
   const fixed = (name, path) => {
     const point = pointByName(name, path);
-    if (point.source !== "coordinates" || !point.constant)
-      throw new FigureError(path, `'${name}' must be a fixed point given by numbers`);
+    if (!point.constant)
+      throw new FigureError(path, `'${name}' must be a fixed point: no lesson number moves it`);
     return { x: numeral(evaluateMathExpression(point.x, {})), y: numeral(evaluateMathExpression(point.y, {})) };
   };
   const degreeNumbers = /* @__PURE__ */ new Set();
@@ -17162,7 +17176,7 @@ function buildFigure(input) {
   const crossingPoint = (crossing, at2) => {
     if (crossing?.circles !== void 0 && crossing?.lines !== void 0)
       throw new FigureError(at2, "a crossing of circles or of lines, not both");
-    if (crossing?.circles === void 0 && crossing?.side !== void 0)
+    if (crossing?.lines !== void 0 && crossing?.side !== void 0)
       throw new FigureError(`${at2}.side`, "a side chooses between two circles' crossings");
     if (crossing?.circles !== void 0) {
       if (!Array.isArray(crossing.circles) || crossing.circles.length !== 2)
@@ -17547,7 +17561,8 @@ function plainAxes(resolved, reaches, combos, keep) {
   }
   const span3 = Math.max(maxX - minX, maxY - minY, 1);
   const pad6 = span3 * 0.15;
-  const side = (reach, padded, kept, low) => kept === void 0 ? padded : low ? reach < kept ? Math.min(kept, padded) : kept : reach > kept ? Math.max(kept, padded) : kept;
+  const keptMargin = keep ? Math.max(keep.x.max - keep.x.min, keep.y.max - keep.y.min) * 0.15 / 1.3 : 0;
+  const side = (reach, padded, kept, low) => kept === void 0 ? padded : low ? reach - keptMargin < kept - 1e-9 ? reach - keptMargin : kept : reach + keptMargin > kept + 1e-9 ? reach + keptMargin : kept;
   return {
     x: { min: round12(side(minX, minX - pad6, keep?.x.min, true)), max: round12(side(maxX, maxX + pad6, keep?.x.max, false)) },
     y: { min: round12(side(minY, minY - pad6, keep?.y.min, true)), max: round12(side(maxY, maxY + pad6, keep?.y.max, false)) },
