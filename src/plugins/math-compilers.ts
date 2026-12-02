@@ -844,7 +844,7 @@ function compileFigure(
   const input = parameters(content);
   allowParameterKeys(input, ["title", "figure"], path);
   const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : undefined;
-  const built = buildModelFigure({ as: base, role, place: placement, title, figure: input.figure, plan, path: `${path}.parameters` });
+  const built = buildModelFigure({ as: base, role, place: placement, title, figure: input.figure, plan, path });
   // Amendment 1: a later moment's added parts revise the figure, with its bindings (figureAdder).
   const axes = frameOf((built.actions[0] as { content?: Record<string, unknown> }).content);
   return {

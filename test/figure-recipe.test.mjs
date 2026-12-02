@@ -522,11 +522,129 @@ test("review of #228: an added part is refused by its own index, and an added an
     const bad = run(square, { points: [{ name: "Q", crossing: "lines", of: ["A", "C", "B"] }] });
     const turned = { frame: "plain", points: [{ name: "O", x: "0", y: "0" }, { name: "P", x: "n1", y: "0" }], segments: [{ from: "O", to: "P" }] };
     const degrees = run(turned, { points: [{ name: "R", from: "O", distance: "2", angle: "n1" }] }, [{ initial: 40, min: 10, max: 80, label: "a" }]);
-    console.log(JSON.stringify({ bad, degrees }));
+    // Review of #229 (Codex): an added part takes no appears, though the provider schema no longer offers it.
+    const appearing = run(turned, { points: [{ name: "R", x: "1", y: "1", appears: { number: "n1", from: "50" } }] }, [{ initial: 40, min: 10, max: 80, label: "a" }]);
+    console.log(JSON.stringify({ bad, degrees, appearing }));
   `);
   assert.equal(result.bad.error, "LESSON_PLAN_CAPABILITY_PARAMETER", JSON.stringify(result.bad));
   assert.match(result.bad.path, /\.parts\.points\[0\]\.of$/u);
   assert.doesNotMatch(result.bad.path, /figure\.points\[4\]/u);
   assert.equal(result.degrees.error, undefined, result.degrees.message);
   assert.equal(result.degrees.variables.find((variable) => variable.as === "number_01")?.unit, "°");
+  assert.equal(result.appearing.error, "LESSON_PLAN_CAPABILITY_PARAMETER", JSON.stringify(result.appearing));
+  assert.match(result.appearing.path, /\.parts\.points\[0\]\.appears$/u);
+});
+
+test("paid run 2 (2026-12-01): a part's appears names a lesson number from the section's own numbers; '1' is refused, never read as n1", () => {
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const outline = (numbers) => ({
+      version: "0.1", title: "t", goals: ["g"], ...(numbers ? { numbers: Array.from({ length: numbers }, () => ({ initial: 0, min: 0, max: 2, label: "step" })) } : {}),
+      course_visuals: [{ capability: "figure", create_section: 1, use_sections: [1, 2], relation: "primary", reusable_item: 1 }],
+      sections: [
+        { purpose: "p", allowed_capabilities: ["figure"], reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "figure" }] },
+        { purpose: "p", allowed_capabilities: [], reusable_items: [{ kind: "board_item", board_kind: "note" }] },
+      ],
+      close: { summary: "s", focus: [{ source: "reusable", section: 1, item: 1 }] },
+    });
+    const appears = (schema) => {
+      const found = [];
+      const visit = (value) => {
+        if (Array.isArray(value)) return value.forEach(visit);
+        if (!value || typeof value !== "object") return;
+        if (value.properties?.appears) found.push(value.properties.appears.properties);
+        Object.values(value).forEach(visit);
+      };
+      visit(schema);
+      return found;
+    };
+    const two = api.buildLessonPlanSectionDraftJsonSchema(outline(2), 1);
+    const later = api.buildLessonPlanSectionDraftJsonSchema(outline(2), 2, [2]);
+    // Review of #229 (Codex): a section drawing the figure with only n2 allowed offers only n2.
+    const restricted = api.buildLessonPlanSectionDraftJsonSchema(outline(2), 1, [2]);
+    const none = api.buildLessonPlanSectionDraftJsonSchema(outline(0), 1);
+    const first = api.buildLessonPlanBootstrapJsonSchema(2, ["figure"]);
+    const sent = [two, later, none, first, api.buildLessonPlanAdmissionBootstrapJsonSchema(2, ["figure"]), api.buildCameraLessonPlanAdmissionBootstrapJsonSchema(2, ["figure"])];
+    console.log(JSON.stringify({
+      two: appears(two).map((properties) => properties.number),
+      later: appears(later).map((properties) => properties.number),
+      restricted: appears(restricted).map((properties) => properties.number),
+      none: appears(none).map((properties) => Object.keys(properties)),
+      first: [...new Set(appears(first).map((properties) => JSON.stringify(properties.number)))],
+      marked: sent.filter((schema) => JSON.stringify(schema).includes("coach_lesson_number_name")).length,
+      recipe: JSON.stringify(api.RECIPE_SCHEMA_PROPERTIES.figure).includes("coach_lesson_number_name"),
+    }));
+  `);
+  // Section 1 draws the figure: both of the lesson's numbers, by name, in every part kind.
+  assert.equal(result.two.length, 6, "six part kinds, in course_visual_creates");
+  for (const number of result.two) assert.deepEqual(number, { enum: ["n1", "n2"] });
+  // Parts a moment adds (figure_additions) appear at that moment: no appears, in section 1 or later (review of #229,
+  // round 2: a later section offered numbers the figure's own need not include, always refused then).
+  assert.deepEqual(result.later, []);
+  assert.equal(result.restricted.length, 6);
+  for (const number of result.restricted) assert.deepEqual(number, { enum: ["n2"] });
+  // A lesson with no numbers has nothing for appears to name, and no appears (review of #229: one with only its from is
+  // always refused).
+  assert.deepEqual(result.none, []);
+  // The first request, written with its outline, offers the 16 numbers an outline may plan.
+  assert.deepEqual(result.first, [JSON.stringify({ enum: Array.from({ length: 16 }, (_unused, index) => `n${index + 1}`) })]);
+  // The mark is Coach's own, never sent; the recipe's shared schema keeps it for the next request.
+  assert.equal(result.marked, 0);
+  assert.equal(result.recipe, true);
+
+  // Written another way, the part is refused at its own field (one "parameters" in the path); never read as n1.
+  const base = EXAMPLES["fig-1-map-walk"];
+  const withAppears = (number) => ({ ...base, figure: { ...base.figure, segments: [{ ...base.figure.segments[0], appears: { number, from: "1" } }, base.figure.segments[1]] } });
+  const refused = withTrial(compileScript([["position", withAppears("1")], ["not-the-lessons", withAppears("n2")], ["by-name", withAppears("n1")], ["padded", withAppears("n01")]]));
+  assert.equal(refused.position.error, "LESSON_PLAN_CAPABILITY_PARAMETER", refused.position.message);
+  assert.match(refused.position.path, /\.content\.parameters\.figure\.segments\[0\]\.appears\.number$/u);
+  assert.match(refused.position.message, /n1, n2…; '1' is not one/u);
+  // A name the lesson has no number for is refused as any formula's is.
+  assert.equal(refused["not-the-lessons"].error, "LESSON_PLAN_NUMBER_REFERENCE");
+  for (const id of ["position", "not-the-lessons"]) assert.doesNotMatch(refused[id].path, /parameters\.parameters/u, refused[id].path);
+  assert.equal(refused["by-name"].error, undefined, refused["by-name"].message);
+  // Review of #229: "n01" is not how the lesson names n1, refused at the same field with the same reason.
+  assert.match(refused.padded.path, /\.appears\.number$/u);
+  assert.match(refused.padded.message, /'n01' is not one/u);
+});
+
+test("paid run 2 (2026-12-01): a point whose coordinates the player shows keeps its label's words, not the coordinates written into it", () => {
+  const base = EXAMPLES["fig-6-rotate-triangle"];
+  const labelled = (labels, show) => ({
+    ...base,
+    figure: { ...base.figure, points: base.figure.points.map((point, index) => (labels[index] === undefined ? point : { ...point, label: labels[index], ...(show ? { show_coordinates: true } : {}) })) },
+  });
+  const result = withTrial(compileScript([
+    ["shown", labelled(["School (2, 5)", "A(1,1)", "（3，4）"], true)],
+    ["full-width", labelled(["学校：（-1.5，3）"], true)],
+    ["not-shown", labelled(["School (2, 5)"], false)],
+    // Review of #229: an empty label stays empty; coordinates written as the formulas a moving point takes, a fraction, a
+    // leading-dot decimal or with a full stop after them are the coordinates too.
+    ["formulas", labelled(["", "School (n1, 5)", "P(x, y)", "A(1/2, .5).", "B (2*n1, n2+1)"], true)],
+    // Round 2: brackets inside the pair, implicit products, subscripts, roots.
+    ["nested", labelled(["School (2*(n1+1), 3)", "C(2n1, 3)", "P(x1, y1)", "Q(√2, 1)"], true)],
+    // Codex: brackets at any depth; a word in brackets with no comma stays.
+    ["deeper", labelled(["A (sqrt((n1+1)*2), 0)", "Mid (AB)", "（1，（2））。"], true)],
+    // Codex: no label, coordinates written into the name: the shown label is the name without them.
+    ["name", { language: "en-US", numbers: [], figure: { frame: "coordinates", x: { min: "-1", max: "5" }, y: { min: "-1", max: "5" },
+      points: [{ name: "O", x: "0", y: "0" }, { name: "B(2,1)", x: "2", y: "1", show_coordinates: true }], segments: [{ from: "O", to: "B(2,1)" }] } }],
+    // Confirmation review: words in brackets with a comma stay; punctuation after the pair and "=" before it go; an empty
+    // label is no label.
+    ["words", labelled(["Home (start, 8 am)", "公园（东门、西门）", "A(2,5)?", "B = (2, 5)..."], true)],
+    ["empty-name", { language: "en-US", numbers: [], figure: { frame: "coordinates", x: { min: "-1", max: "5" }, y: { min: "-1", max: "5" },
+      points: [{ name: "O", x: "0", y: "0" }, { name: "B(2,1)", label: "", x: "2", y: "1", show_coordinates: true }], segments: [{ from: "O", to: "B(2,1)" }] } }],
+  ]));
+  for (const id of ["shown", "full-width", "not-shown", "formulas", "nested", "deeper", "name", "words", "empty-name"]) assert.equal(result[id].error, undefined, `${id}: ${result[id].message}`);
+  const labels = (id) => result[id].content.points.map((point) => point.label);
+  // The words stay; a label of only coordinates shows the coordinates alone; the player writes the live ones after it.
+  assert.deepEqual(labels("shown").slice(0, 3), ["School", "A", ""]);
+  assert.deepEqual(labels("formulas").slice(0, 5), ["", "School", "P", "A", "B"]);
+  assert.deepEqual(labels("nested").slice(0, 4), ["School", "C", "P", "Q"]);
+  assert.deepEqual(labels("deeper").slice(0, 3), ["A", "Mid (AB)", ""]);
+  assert.equal(labels("name")[1], "B");
+  assert.deepEqual(labels("words").slice(0, 4), ["Home (start, 8 am)", "公园（东门、西门）", "A", "B"]);
+  assert.equal(labels("empty-name")[1], "B");
+  assert.equal(labels("full-width")[0], "学校");
+  // Without show_coordinates the label is the model's, as written.
+  assert.equal(labels("not-shown")[0], "School (2, 5)");
 });

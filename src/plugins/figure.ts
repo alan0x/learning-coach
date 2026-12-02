@@ -131,7 +131,13 @@ export function buildModelFigure(options: {
     if (!isRecord(raw) || typeof raw.number !== "string" || from === undefined) {
       fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "appears names a lesson number (n1) and the value it shows the part from");
     }
-    return { appears: { number: raw.number.trim(), from } };
+    // The number by its name, never its position or its value: "1" is not read as n1 (paid run 2, FIG-01).
+    const number = raw.number.trim();
+    const index = /^n([1-9]\d?)$/u.exec(number);
+    if (!index || !plan.numbers?.[Number(index[1]) - 1]) {
+      fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.number`, `appears.number names one of the lesson's numbers as n1, n2…; '${number}' is not one`);
+    }
+    return { appears: { number, from } };
   };
   const axis = (raw: Json, at: string) => {
     if (!present(raw)) return undefined;
@@ -143,7 +149,7 @@ export function buildModelFigure(options: {
   const points: FigurePoint[] = list(figure.points).map((point, index) => {
     const at = `${path}.points[${index}]`;
     const common = {
-      name: name(point.name, `${at}.name`), ...label(point.label),
+      name: name(point.name, `${at}.name`), ...label(point.show_coordinates === true ? shownLabel(point) : point.label),
       ...(point.hidden === true ? { hidden: true } : {}), ...(point.show_coordinates === true ? { show_coordinates: true } : {}),
       ...appears(point.appears, `${at}.appears`),
     };
@@ -254,6 +260,60 @@ export function buildModelFigure(options: {
   return { ...built, degree_numbers: built.degree_numbers.map(alias) };
 }
 
+/**
+ * The label without a coordinate pair written at its end: the bracketed group that closes the label (punctuation may
+ * follow), found by matching its brackets at any depth, holding two values with one comma between them at its own level
+ * ("(2, 5)", "（2，5）", ": (-1.5, 3)", "= (n1, 5)", "(sqrt((n1+1)*2), 0)", "(x1, y1)", "(√2, 1)"). With
+ * show_coordinates the player writes the coordinates, so a pair written at the end is coordinates (review of #229: a
+ * pattern of the shapes a formula takes always missed one). Words in brackets stay ("Home (start, 8 am)", "公园（东门、西门）":
+ * its confirmation review).
+ */
+function stripWrittenCoordinates(label: string): string {
+  const text = label.replace(/[\s.。;；!！?？…]*$/u, "");
+  if (!/[)）]$/u.test(text)) return label;
+  let depth = 0;
+  const commas: number[] = [];
+  for (let index = text.length - 1; index >= 0; index -= 1) {
+    const char = text[index]!;
+    if (char === ")" || char === "）") depth += 1;
+    else if (char === "(" || char === "（") {
+      depth -= 1;
+      if (depth > 0) continue;
+      if (commas.length !== 1) return label;
+      const sides = [text.slice(index + 1, commas[0]), text.slice(commas[0]! + 1, text.length - 1)];
+      return sides.every(isWrittenValue) ? text.slice(0, index).replace(/\s*[:：=＝]?\s*$/u, "") : label;
+    } else if (depth === 1 && /[,，]/u.test(char)) commas.push(index);
+  }
+  return label;
+}
+
+/** A number or formula as the lesson writes one: digits, n1…, x and y, sqrt, pi, √, π and operators. */
+function isWrittenValue(side: string): boolean {
+  const value = side.trim();
+  return /[\dxyn√π]/u.test(value) && /^(?:\d|\.|\s|[-+−*/×÷^()（）√π]|sqrt|pi|n\d+|[xy]\d*)+$/u.test(value);
+}
+
+/**
+ * A point's label when the player writes its coordinates after it (`show_coordinates`): the label's words without the
+ * coordinates the model also wrote at its end, which the player already shows and keeps up to date as the point moves
+ * (paid run 2: FIG-06's "A(1,1)" showed as "A(1,1)(1, 1)", and FIG-01's moving "School (2, 5)" kept its first
+ * position beside the new one). A label of only coordinates shows the coordinates alone (review of #229: not the
+ * point's name, which the model did not ask to show). With no label written (an empty one is none, as `present` reads
+ * it), the name when coordinates are written into it ("B(2,1)" shows "B"); the name stays the point's reference
+ * (review of #229, Codex).
+ */
+function shownLabel(point: Record<string, Json>): Json {
+  if (typeof point.label === "string" && point.label.trim() !== "") return withoutCoordinates(point.label);
+  if (typeof point.name !== "string") return point.label;
+  const stripped = withoutCoordinates(point.name);
+  return stripped !== point.name.trim() ? stripped : point.label;
+}
+
+function withoutCoordinates(label: Json): Json {
+  if (typeof label !== "string") return label;
+  return stripWrittenCoordinates(label).trim();
+}
+
 /** OLL's longest binding formula. */
 const BINDING_LENGTH = 256;
 
@@ -312,6 +372,12 @@ export function figureAdder(options: {
       const added = parts[field];
       if (added === undefined || added === null) continue;
       if (!Array.isArray(added)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}`, "a list of parts");
+      // An added part appears at the moment that adds it; a step number would hide it then (review of #229, Codex).
+      added.forEach((part, index) => {
+        if (part && typeof part === "object" && present((part as Record<string, Json>).appears)) {
+          fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}[${index}].appears`, "an added part appears at the moment that adds it: it takes no appears");
+        }
+      });
       next[field] = [...list(next[field]), ...added];
     }
     const other = figureNumbers({ figure: next }).find((number) => !own.has(number));
