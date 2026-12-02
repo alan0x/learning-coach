@@ -21519,46 +21519,59 @@ function wireFigureNumbers(figure, numbers = [], leaveOut = /* @__PURE__ */ new 
     }
     const names = Array.isArray(entry.points) ? entry.points.filter((each) => typeof each === "string" && each.trim() !== "") : [];
     if (names.length === 0) return skip(`${name} names no point`, number);
+    const undo = [];
+    const writes = [];
+    const pointSkip = (detail) => writes.push({ record: { number, outcome: "skipped", detail: `${at2}: ${detail}` } });
     for (const pointName of names) {
       const point = points.find((candidate) => typeof candidate.name === "string" && candidate.name.trim() === pointName.trim());
       if (!point) {
-        skip(`no point is named '${pointName}'`, number);
+        pointSkip(`no point is named '${pointName}'`);
         continue;
       }
       const way = wayOf(point);
       if (way !== meaning.way) {
-        skip(`${pointName} is given by ${way}, so it has no ${String(entry.is)}`, number);
+        pointSkip(`${pointName} is given by ${way}, so it has no ${String(entry.is)}`);
         continue;
       }
       const key = `${pointName.trim()}.${meaning.field}.${meaning.index ?? ""}`;
       if (seen.has(key)) {
-        skip(`${pointName}'s ${String(entry.is)} is declared twice; the first entry stands`, number);
+        pointSkip(`${pointName}'s ${String(entry.is)} is declared twice; the first entry stands`);
         continue;
       }
       const before = meaning.index === void 0 ? point[meaning.field] : Array.isArray(point.by) ? point.by[meaning.index] : void 0;
       const written = typeof before === "string" ? before.trim() : before;
       if (typeof written === "string" && written !== name && referencedNumbers(written).includes(number)) {
         seen.add(key);
-        wiring.push({ number, outcome: "already", detail: `${at2}: ${pointName}'s ${String(entry.is)} keeps its formula ${JSON.stringify(written)}, which uses ${name}` });
+        writes.push({ record: { number, outcome: "already", detail: `${at2}: ${pointName}'s ${String(entry.is)} keeps its formula ${JSON.stringify(written)}, which uses ${name}` } });
         continue;
       }
+      if (writes.some((each) => each.key === key)) continue;
       const previousBy = point.by;
+      const hadField = Object.hasOwn(point, meaning.field);
       if (meaning.index === void 0) point[meaning.field] = name;
       else {
         const by = Array.isArray(point.by) ? [...point.by] : [];
         by[meaning.index] = name;
         point.by = by;
       }
-      if (figureNumbers({ figure: wired }).length > FIGURE_LIMITS.numbers) {
-        if (meaning.index === void 0) point[meaning.field] = before;
-        else point.by = previousBy;
-        if (before === void 0 && meaning.index === void 0) delete point[meaning.field];
-        skip(`a figure uses at most ${FIGURE_LIMITS.numbers} lesson numbers`, number);
-        continue;
-      }
-      seen.add(key);
+      undo.push(() => {
+        if (meaning.index !== void 0) {
+          if (previousBy === void 0) delete point.by;
+          else point.by = previousBy;
+        } else if (hadField) point[meaning.field] = before;
+        else delete point[meaning.field];
+      });
       const outcome = written === name ? "already" : !present(written) || numeral2(written) !== void 0 ? "rescued" : "overridden";
-      wiring.push({ number, outcome, detail: `${at2}: ${pointName}'s ${String(entry.is)} is ${name}${outcome === "already" ? "" : `, was ${JSON.stringify(before ?? null)}`}` });
+      writes.push({ key, record: { number, outcome, detail: `${at2}: ${pointName}'s ${String(entry.is)} is ${name}${outcome === "already" ? "" : `, was ${JSON.stringify(before ?? null)}`}` } });
+    }
+    if (undo.length && figureNumbers({ figure: wired }).length > FIGURE_LIMITS.numbers) {
+      for (const restore of undo.reverse()) restore();
+      wiring.push(...writes.filter(({ key }) => key === void 0).map(({ record: record10 }) => record10));
+      return skip(`a figure uses at most ${FIGURE_LIMITS.numbers} lesson numbers`, number);
+    }
+    for (const { key, record: record10 } of writes) {
+      if (key !== void 0) seen.add(key);
+      wiring.push(record10);
     }
     return void 0;
   });
@@ -21579,6 +21592,16 @@ function wireFigureParameters(parameters3, numbers) {
   };
   if (fails(first.figure) === void 0 || fails(figure) !== void 0) return { parameters: { ...parameters3, figure: first.figure }, wiring: first.wiring };
   const entries = Array.isArray(figure.lesson_numbers) ? figure.lesson_numbers : [];
+  const numberOf2 = (entry) => {
+    const name = isRecord(entry) && typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
+    return name ? { number: Number(name[1]) } : {};
+  };
+  const wiredFailure = fails(first.figure);
+  for (const index of entries.keys()) {
+    const kept = wireFigureNumbers(figure, numbers ?? [], /* @__PURE__ */ new Set([index]));
+    if (fails(kept.figure) !== void 0) continue;
+    return { parameters: { ...parameters3, figure: kept.figure }, wiring: [...kept.wiring, { ...numberOf2(entries[index]), outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${wiredFailure}` }] };
+  }
   const leaveOut = /* @__PURE__ */ new Set();
   const dropped = [];
   entries.forEach((entry, index) => {
@@ -21586,8 +21609,7 @@ function wireFigureParameters(parameters3, numbers) {
     const failure = fails(wireFigureNumbers(figure, numbers ?? [], later).figure);
     if (failure === void 0) return;
     leaveOut.add(index);
-    const name = isRecord(entry) && typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
-    dropped.push({ ...name ? { number: Number(name[1]) } : {}, outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${failure}` });
+    dropped.push({ ...numberOf2(entry), outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${failure}` });
   });
   const final = wireFigureNumbers(figure, numbers ?? [], leaveOut);
   return { parameters: { ...parameters3, figure: final.figure }, wiring: [...final.wiring, ...dropped] };
@@ -21821,7 +21843,7 @@ function withoutCoordinates(label) {
 function withoutWrittenMeasure(label, units) {
   if (typeof label !== "string") return label;
   const unit5 = `(?:${[...units].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})`;
-  const number = "(?:\\d+(?:\\.\\d*)?|\\.\\d+)";
+  const number = "(?:\\d{1,3}(?:[,\uFF0C]\\d{3})+(?:\\.\\d*)?|\\d+(?:\\.\\d*)?|\\.\\d+)";
   const free = "(?<![\\p{Script=Latin}\\p{Script=Greek}\\p{N}_/.^*\xD7\xF7+\\-\u2212\u2032'])";
   const only5 = units === DEGREE_UNITS ? "(?:\\d{2,}(?:\\.\\d*)?|\\d*\\.\\d+)" : number;
   const text5 = label.replace(/[\s.。;；!！?？…]*$/u, "");
@@ -21834,7 +21856,7 @@ function withoutWrittenMeasure(label, units) {
   }
   return label;
 }
-var DEGREE_UNITS = ["\xB0", "\u5EA6"];
+var DEGREE_UNITS = ["\xB0", "\u5EA6", "degrees", "degree", "deg"];
 var LENGTH_UNIT_NAMES = [
   ["mm", "\u6BEB\u7C73"],
   ["cm", "\u5398\u7C73", "\u339D"],
@@ -21850,8 +21872,9 @@ var LENGTH_UNIT_NAMES = [
 ];
 function lengthUnits(figureUnit) {
   const own = typeof figureUnit === "string" ? figureUnit.trim() : "";
-  if (!new RegExp("\\p{L}", "u").test(own)) return LENGTH_UNIT_NAMES.flat();
-  return LENGTH_UNIT_NAMES.find((names) => names.some((name) => name.toLowerCase() === own.toLowerCase())) ?? [own];
+  const spelled = (name) => name.normalize("NFKC").toLowerCase();
+  if (!new RegExp("\\p{L}", "u").test(spelled(own))) return LENGTH_UNIT_NAMES.flat();
+  return LENGTH_UNIT_NAMES.find((names) => names.some((name) => spelled(name) === spelled(own))) ?? [own];
 }
 function escapeRegExp(text5) {
   return text5.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");

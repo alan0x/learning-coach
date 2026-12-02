@@ -961,3 +961,20 @@ test("amendment 3, step A, end to end: declared numbers that the figure wrote as
   assert.equal(bound.size, 2, JSON.stringify(result.bindings));
   assert.ok([...bound].every((expression) => /number_0[12]/u.test(expression)), JSON.stringify(result.bindings));
 });
+
+test("Codex review of #231: a thousands separator, spelled-out degrees and a unit written as one symbol", () => {
+  const figure = (unit, segmentLabels, angleLabels) => ({ language: "zh-CN", numbers: [], figure: { frame: "plain", ...(unit ? { unit } : {}),
+    points: [{ name: "C", x: "0", y: "0" }, { name: "A", x: "3", y: "0" }, { name: "B", x: "0", y: "4" }],
+    segments: segmentLabels.map((label, index) => ({ from: ["C", "C", "A"][index % 3], to: ["A", "B", "B"][index % 3], label, show_length: true })),
+    angles: angleLabels.map((label) => ({ at: "C", from: "A", to: "B", show: "size", label })) } });
+  const labels = withTrial(compileScript([
+    ["plain", figure(undefined, ["OA = 1,000 m", "AB 1,000 m"], ["θ = 90 degrees", "45 deg"])],
+    ["symbol", figure("㎝", ["Actual length = 300 m", "长 = 3 cm"], [])],
+  ]));
+  for (const id of ["plain", "symbol"]) assert.equal(labels[id].error, undefined, `${id}: ${labels[id].message}`);
+  const shown = (id, field) => labels[id].content[field].map((part) => part.label);
+  assert.deepEqual(shown("plain", "segments"), ["OA", "AB"]);
+  assert.deepEqual(shown("plain", "angle_marks"), ["θ", undefined]);
+  // "㎝" is centimetres: metres are another unit and stay; centimetres are its own.
+  assert.deepEqual(shown("symbol", "segments"), ["Actual length = 300 m", "长"]);
+});
