@@ -156,7 +156,8 @@ export function buildModelFigure(options: {
     const ways = [present(point.x) || present(point.y), present(point.from), present(point.image_of), present(point.crossing)].filter(Boolean).length;
     if (ways !== 1) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "give a point one way: x and y; from, distance and angle; image_of and move; or crossing");
     if (present(point.crossing)) {
-      // Amendment 1: where two fixed circles or two fixed lines cross, computed by the builder.
+      // Where two circles or two lines cross: computed by the builder when nothing moves them (amendment 1), by the player
+      // as a slider moves them (amendment 2).
       if (!Array.isArray(point.of)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.of`, "of is a list of point names");
       const of = point.of.map((each, index) => name(each, `${at}.of[${index}]`));
       if (point.crossing === "circles") {
@@ -228,7 +229,8 @@ export function buildModelFigure(options: {
     arcs: list(figure.arcs).map((arc, index): FigureArc => {
       const at = `${path}.arcs[${index}]`;
       const common = { center: name(arc.center, `${at}.center`), ...label(arc.label), ...appears(arc.appears, `${at}.appears`) };
-      // Amendment 1: a compass arc through one or two fixed points; its radius and ends are computed.
+      // A compass arc through one or two points; its radius and ends are computed (amendment 1), by the player when the
+      // points move (amendment 2).
       if (present(arc.through)) {
         if (!Array.isArray(arc.through)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.through`, "through is a list of one or two point names");
         const through = arc.through.map((each, k) => name(each, `${at}.through[${k}]`));

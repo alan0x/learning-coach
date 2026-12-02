@@ -7888,6 +7888,17 @@ var v0_1_schema_default = {
               visible: { type: "boolean" },
               show_coordinates: { const: true },
               appears_from: { $ref: "#/$defs/geometryAppearsFrom" },
+              crossing: {
+                type: "object",
+                additionalProperties: false,
+                properties: {
+                  lines: { type: "array", minItems: 4, maxItems: 4, items: { $ref: "#/$defs/alias" } },
+                  circles: { type: "array", minItems: 2, maxItems: 2, items: { $ref: "#/$defs/alias" } },
+                  side: { enum: ["left", "right"] }
+                }
+              },
+              first_radius: { type: "number", exclusiveMinimum: 0 },
+              second_radius: { type: "number", exclusiveMinimum: 0 },
               interaction: {
                 type: "object",
                 required: ["kind", "variable", "center"],
@@ -7987,7 +7998,8 @@ var v0_1_schema_default = {
               end_angle: { type: "number" },
               filled: { type: "boolean" },
               label: { type: "string" },
-              appears_from: { $ref: "#/$defs/geometryAppearsFrom" }
+              appears_from: { $ref: "#/$defs/geometryAppearsFrom" },
+              through: { type: "array", minItems: 1, maxItems: 2, items: { $ref: "#/$defs/alias" } }
             }
           }
         },
@@ -11857,7 +11869,8 @@ var OLL_ACTION_NAMES = [
 ];
 var OLL_BINDING_CAPABILITIES = {
   geometry: {
-    points: ["x", "y"],
+    // A crossing of circles carries its two radii (decision 0030 amendment 2).
+    points: ["x", "y", "first_radius", "second_radius"],
     circles: ["radius"],
     regular_polygons: ["sides", "radius", "rotation"],
     arcs: ["radius", "start_angle", "end_angle"]
@@ -11971,8 +11984,10 @@ var MATH_PLUGIN_MANIFEST = {
   // into the one they become (owner review, 2026-11-29; 0028 revision 5); lessons' requirements are unchanged.
   // 0.13.0: the figure, the `figure` builder on the core geometry kind (decision 0030); its lessons require the
   // player's geometry features (0.21.0), not this plugin. 0.14.0: the figure's crossings, arcs through points and
-  // coordinates that follow a point (0030 amendment 1); its lessons require the player's 0.22.0 features.
-  version: "0.14.0",
+  // coordinates that follow a point (0030 amendment 1); its lessons require the player's 0.22.0 features. 0.15.0: a
+  // crossing and an arc through points that follow the parts a lesson number moves, computed by the player (0030
+  // amendment 2); such lessons require the player's 0.23.0 `geometry:constructions`.
+  version: "0.15.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.1.0" },
   ollCore: ">=0.10.0"
@@ -12037,6 +12052,9 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   // sliders); an older player refuses the revision's bindings. A point's coordinates written by the player as it moves.
   "geometry:revised-bindings": "0.22.0",
   "geometry:point-coordinates": "0.22.0",
+  // Decision 0030 amendment 2: a crossing and an arc through points that the player computes from the figure as it
+  // stands, so they follow the parts the lesson numbers move; an older player would leave them where they started.
+  "geometry:constructions": "0.23.0",
   // Decision 0025: a card-level field bound by its bare name (the chart's number); an older player cannot place it.
   "value-bindings:card-field": "0.16.0",
   // Decision 0023 amendment 1: a row of blanks answered in one go; an older player has no such question.

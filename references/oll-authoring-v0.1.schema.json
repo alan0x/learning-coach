@@ -580,6 +580,17 @@
               "visible": {"type": "boolean"},
               "show_coordinates": {"const": true},
               "appears_from": {"$ref": "#/$defs/geometryAppearsFrom"},
+              "crossing": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "lines": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/alias"}},
+                  "circles": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/alias"}},
+                  "side": {"enum": ["left", "right"]}
+                }
+              },
+              "first_radius": {"type": "number", "exclusiveMinimum": 0},
+              "second_radius": {"type": "number", "exclusiveMinimum": 0},
               "interaction": {
                 "type": "object",
                 "required": ["kind", "variable", "center"],
@@ -674,7 +685,8 @@
               "end_angle": {"type": "number"},
               "filled": {"type": "boolean"},
               "label": {"type": "string"},
-              "appears_from": {"$ref": "#/$defs/geometryAppearsFrom"}
+              "appears_from": {"$ref": "#/$defs/geometryAppearsFrom"},
+              "through": {"type": "array", "minItems": 1, "maxItems": 2, "items": {"$ref": "#/$defs/alias"}}
             }
           }
         },
