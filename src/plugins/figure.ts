@@ -209,7 +209,7 @@ export function buildModelFigure(options: {
       return {
         from: name(segment.from, `${at}.from`), to: name(segment.to, `${at}.to`), ...(kind ? { kind } : {}),
         ...(segment.dashed === true ? { dashed: true } : {}), ...(segment.show_length === true ? { show_length: true } : {}),
-        ...label(segment.show_length === true ? withoutWrittenMeasure(segment.label, figure.unit) : segment.label), ...appears(segment.appears, `${at}.appears`),
+        ...label(segment.show_length === true ? withoutWrittenMeasure(segment.label, lengthUnits(figure.unit)) : segment.label), ...appears(segment.appears, `${at}.appears`),
       };
     }),
     polygons: list(figure.polygons).map((polygon, index) => {
@@ -243,7 +243,7 @@ export function buildModelFigure(options: {
       const show = angle.show === "mark" || angle.show === "size" ? angle.show : fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.show`, "show is mark or size");
       return {
         at: name(angle.at, `${at}.at`), from: name(angle.from, `${at}.from`), to: name(angle.to, `${at}.to`), show,
-        ...label(show === "size" ? withoutWrittenMeasure(angle.label, figure.unit) : angle.label), ...appears(angle.appears, `${at}.appears`),
+        ...label(show === "size" ? withoutWrittenMeasure(angle.label, DEGREE_UNITS) : angle.label), ...appears(angle.appears, `${at}.appears`),
       };
     }),
   };
@@ -319,24 +319,57 @@ function withoutCoordinates(label: Json): Json {
 /**
  * A segment's or an angle's label when the player writes its measure after it (`show_length`, `show: size`): without a
  * measure the model also wrote at its end, which the player shows and keeps up to date as the parts move (paid run 3:
- * "底边3m" showed as "底边3m = 3", "65°" as "65° = 65°"; with a slider the written number goes stale). A measure is a
- * number after "=" or ":", a number with a unit, or a label that is only a number. A name ending in a digit stays ("∠1",
- * "l2"), and a label of only a measure is empty, so the player shows the measure alone.
+ * "底边3m" showed as "底边3m = 3", "65°" as "65° = 65°"; with a slider the written number goes stale).
+ * - A measure is a number after "=" or ":", a number with one of `units` ("底边3m", "Right 5 blocks"), or a label that
+ *   is only a number. A connecting word left in front of it goes too ("底边长为3米", "AB is 5 cm").
+ * - Kept as written, because the number is not the measure the player shows (code review of #231):
+ *   - a name ending in a digit ("∠1", "l2", "l1 m"): the number must not follow a Latin or Greek letter, a digit or an
+ *     operator ("AB=1/2 m", "3+2 cm"), and a colon must not follow a digit (a ratio, "比例 1:2");
+ *   - an angle labelled only "1" to "9", a common way to name angles in Chinese textbooks;
+ *   - a number with another unit than the figure's, as on a scale drawing ("实际 300 米" on a grid of 格);
+ *   - a number with no unit and no "=" after a word ("底边3"), which could be a name ("线段1").
+ * A label of only a measure is empty, so the player shows the measure alone.
  */
-function withoutWrittenMeasure(label: Json, figureUnit: Json): Json {
+function withoutWrittenMeasure(label: Json, units: readonly string[]): Json {
   if (typeof label !== "string") return label;
-  const own = typeof figureUnit === "string" && figureUnit.trim() ? `|${figureUnit.trim().replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}` : "";
-  const unit = `(?:°|度|cm|mm|km|m|in|ft|yd|units?|blocks?|厘米|毫米|千米|分米|米|格|个单位|单位${own})`;
-  const number = "[-−+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)";
-  const text = label.replace(/[\s.。;；!！]*$/u, "");
+  const unit = `(?:${[...units].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})`;
+  const number = "(?:\\d+(?:\\.\\d*)?|\\.\\d+)";
+  const free = "(?<![\\p{Script=Latin}\\p{Script=Greek}\\p{N}_/.^*×÷+\\-−′'])";
+  const only = units === DEGREE_UNITS ? "(?:\\d{2,}(?:\\.\\d*)?|\\d*\\.\\d+)" : number;
+  const text = label.replace(/[\s.。;；!！?？…]*$/u, "");
   for (const pattern of [
-    new RegExp(`\\s*[=＝:：≈]\\s*${number}\\s*${unit}?$`, "u"),
-    new RegExp(`\\s*${number}\\s*${unit}$`, "u"),
-    new RegExp(`^\\s*${number}$`, "u"),
+    new RegExp(`\\s*(?:[=＝≈]|(?<!\\p{N}\\s*)[:：])\\s*${number}\\s*${unit}?$`, "iu"),
+    new RegExp(`\\s*${free}${number}\\s*${unit}$`, "iu"),
+    new RegExp(`^\\s*${only}$`, "u"),
   ]) {
-    if (pattern.test(text)) return text.replace(pattern, "").trim();
+    if (pattern.test(text)) return text.replace(pattern, "").replace(/(?:\s*(?:约为|大约|约|为|是|等于)|\s+(?:is|equals|about))$/iu, "").trim();
   }
   return label;
+}
+
+/** Degrees, the only unit an angle's size is written in. */
+const DEGREE_UNITS: readonly string[] = ["°", "度"];
+
+/** Ways of writing one length unit; a figure's `unit` stands for every way of writing it. */
+const LENGTH_UNIT_NAMES: readonly (readonly string[])[] = [
+  ["mm", "毫米"], ["cm", "厘米", "㎝"], ["dm", "分米"], ["m", "米", "metre", "metres", "meter", "meters"], ["km", "千米", "公里"],
+  ["in", "inch", "inches"], ["ft", "foot", "feet"], ["yd", "yard", "yards"], ["unit", "units", "单位", "个单位"],
+  ["block", "blocks"], ["格"],
+];
+
+/**
+ * The units a segment's written length may carry to count as the length the player shows: the figure's own unit (in any
+ * of its spellings), or any length unit when the figure names none, because the player then shows a bare number
+ * (paid run 3's FIG-03: "底边3m" with no unit). A unit with no letter in it ("1") is no unit.
+ */
+function lengthUnits(figureUnit: Json): readonly string[] {
+  const own = typeof figureUnit === "string" ? figureUnit.trim() : "";
+  if (!/\p{L}/u.test(own)) return LENGTH_UNIT_NAMES.flat();
+  return LENGTH_UNIT_NAMES.find((names) => names.some((name) => name.toLowerCase() === own.toLowerCase())) ?? [own];
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 }
 
 /** OLL's longest binding formula. */

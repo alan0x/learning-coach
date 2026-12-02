@@ -21597,7 +21597,7 @@ function buildModelFigure(options) {
         ...kind ? { kind } : {},
         ...segment.dashed === true ? { dashed: true } : {},
         ...segment.show_length === true ? { show_length: true } : {},
-        ...label(segment.show_length === true ? withoutWrittenMeasure(segment.label, figure.unit) : segment.label),
+        ...label(segment.show_length === true ? withoutWrittenMeasure(segment.label, lengthUnits(figure.unit)) : segment.label),
         ...appears(segment.appears, `${at2}.appears`)
       };
     }),
@@ -21635,7 +21635,7 @@ function buildModelFigure(options) {
         from: name(angle.from, `${at2}.from`),
         to: name(angle.to, `${at2}.to`),
         show,
-        ...label(show === "size" ? withoutWrittenMeasure(angle.label, figure.unit) : angle.label),
+        ...label(show === "size" ? withoutWrittenMeasure(angle.label, DEGREE_UNITS) : angle.label),
         ...appears(angle.appears, `${at2}.appears`)
       };
     })
@@ -21686,20 +21686,43 @@ function withoutCoordinates(label) {
   if (typeof label !== "string") return label;
   return stripWrittenCoordinates(label).trim();
 }
-function withoutWrittenMeasure(label, figureUnit) {
+function withoutWrittenMeasure(label, units) {
   if (typeof label !== "string") return label;
-  const own = typeof figureUnit === "string" && figureUnit.trim() ? `|${figureUnit.trim().replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}` : "";
-  const unit5 = `(?:\xB0|\u5EA6|cm|mm|km|m|in|ft|yd|units?|blocks?|\u5398\u7C73|\u6BEB\u7C73|\u5343\u7C73|\u5206\u7C73|\u7C73|\u683C|\u4E2A\u5355\u4F4D|\u5355\u4F4D${own})`;
-  const number = "[-\u2212+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)";
-  const text5 = label.replace(/[\s.。;；!！]*$/u, "");
+  const unit5 = `(?:${[...units].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})`;
+  const number = "(?:\\d+(?:\\.\\d*)?|\\.\\d+)";
+  const free = "(?<![\\p{Script=Latin}\\p{Script=Greek}\\p{N}_/.^*\xD7\xF7+\\-\u2212\u2032'])";
+  const only5 = units === DEGREE_UNITS ? "(?:\\d{2,}(?:\\.\\d*)?|\\d*\\.\\d+)" : number;
+  const text5 = label.replace(/[\s.。;；!！?？…]*$/u, "");
   for (const pattern of [
-    new RegExp(`\\s*[=\uFF1D:\uFF1A\u2248]\\s*${number}\\s*${unit5}?$`, "u"),
-    new RegExp(`\\s*${number}\\s*${unit5}$`, "u"),
-    new RegExp(`^\\s*${number}$`, "u")
+    new RegExp(`\\s*(?:[=\uFF1D\u2248]|(?<!\\p{N}\\s*)[:\uFF1A])\\s*${number}\\s*${unit5}?$`, "iu"),
+    new RegExp(`\\s*${free}${number}\\s*${unit5}$`, "iu"),
+    new RegExp(`^\\s*${only5}$`, "u")
   ]) {
-    if (pattern.test(text5)) return text5.replace(pattern, "").trim();
+    if (pattern.test(text5)) return text5.replace(pattern, "").replace(/(?:\s*(?:约为|大约|约|为|是|等于)|\s+(?:is|equals|about))$/iu, "").trim();
   }
   return label;
+}
+var DEGREE_UNITS = ["\xB0", "\u5EA6"];
+var LENGTH_UNIT_NAMES = [
+  ["mm", "\u6BEB\u7C73"],
+  ["cm", "\u5398\u7C73", "\u339D"],
+  ["dm", "\u5206\u7C73"],
+  ["m", "\u7C73", "metre", "metres", "meter", "meters"],
+  ["km", "\u5343\u7C73", "\u516C\u91CC"],
+  ["in", "inch", "inches"],
+  ["ft", "foot", "feet"],
+  ["yd", "yard", "yards"],
+  ["unit", "units", "\u5355\u4F4D", "\u4E2A\u5355\u4F4D"],
+  ["block", "blocks"],
+  ["\u683C"]
+];
+function lengthUnits(figureUnit) {
+  const own = typeof figureUnit === "string" ? figureUnit.trim() : "";
+  if (!new RegExp("\\p{L}", "u").test(own)) return LENGTH_UNIT_NAMES.flat();
+  return LENGTH_UNIT_NAMES.find((names) => names.some((name) => name.toLowerCase() === own.toLowerCase())) ?? [own];
+}
+function escapeRegExp(text5) {
+  return text5.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 }
 var BINDING_LENGTH = 256;
 function renameNumbers(value2, alias) {
