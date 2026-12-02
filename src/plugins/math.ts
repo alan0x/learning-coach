@@ -35,7 +35,7 @@ const FIGURE_GUIDANCE = "图形：在坐标平面（frame 写 coordinates）、�
 // first, as the solids' array does: the provider writes properties in schema order.
 const FIGURE_TEXT = { type: "string" } as const;
 // `number` names a lesson number (n1): the section schema offers the section's numbers only (schema-marks.ts).
-const FIGURE_APPEARS = { type: "object", properties: { number: LESSON_NUMBER_NAME, from: FIGURE_TEXT } } as const;
+const FIGURE_APPEARS = { type: "object", properties: { number: LESSON_NUMBER_NAME, from: FIGURE_TEXT }, required: ["number", "from"] } as const;
 const FIGURE_AXIS = { type: "object", properties: { min: FIGURE_TEXT, max: FIGURE_TEXT, label: FIGURE_TEXT } } as const;
 const FIGURE_NAMES = (maxItems: number) => ({ type: "array", maxItems, items: FIGURE_TEXT }) as const;
 const FIGURE_PARTS = {

@@ -149,7 +149,7 @@ export function buildModelFigure(options: {
   const points: FigurePoint[] = list(figure.points).map((point, index) => {
     const at = `${path}.points[${index}]`;
     const common = {
-      name: name(point.name, `${at}.name`), ...label(point.show_coordinates === true ? withoutCoordinates(point.label) : point.label),
+      name: name(point.name, `${at}.name`), ...label(point.show_coordinates === true ? shownLabel(point) : point.label),
       ...(point.hidden === true ? { hidden: true } : {}), ...(point.show_coordinates === true ? { show_coordinates: true } : {}),
       ...appears(point.appears, `${at}.appears`),
     };
@@ -261,13 +261,26 @@ export function buildModelFigure(options: {
 }
 
 /**
- * A coordinate pair written at a label's end: any bracketed pair with a comma in it, brackets inside it closed ("(2, 5)",
- * "（2，5）", ": (-1.5, 3)", "(n1, 5)", "(2*(n1+1), 3)", "(x1, y1)", "(√2, 1)"), with a full stop after it. With
- * show_coordinates the player writes the coordinates, so a pair written at the end is coordinates (review of #229, two
- * rounds: listing the shapes a formula takes always missed one).
+ * The label without a coordinate pair written at its end: the bracketed group that closes the label (a full stop may
+ * follow), found by matching its brackets at any depth, with a comma at its own level ("(2, 5)", "（2，5）", ": (-1.5, 3)",
+ * "(n1, 5)", "(sqrt((n1+1)*2), 0)", "(x1, y1)", "(√2, 1)"). With show_coordinates the player writes the coordinates,
+ * so a pair written at the end is coordinates (review of #229: a pattern of the shapes a formula takes always missed one).
  */
-const INNER = String.raw`(?:[^()（）]|[(（][^()（）]*[)）])`;
-const WRITTEN_COORDINATES = new RegExp(String.raw`\s*[:：]?\s*[(（]${INNER}*[,，、]${INNER}*[)）]\s*[.。;；!！]?\s*$`, "u");
+function stripWrittenCoordinates(label: string): string {
+  const text = label.replace(/\s*[.。;；!！]?\s*$/u, "");
+  if (!/[)）]$/u.test(text)) return label;
+  let depth = 0;
+  let comma = false;
+  for (let index = text.length - 1; index >= 0; index -= 1) {
+    const char = text[index]!;
+    if (char === ")" || char === "）") depth += 1;
+    else if (char === "(" || char === "（") {
+      depth -= 1;
+      if (depth === 0) return comma ? text.slice(0, index).replace(/\s*[:：]?\s*$/u, "") : label;
+    } else if (depth === 1 && /[,，、]/u.test(char)) comma = true;
+  }
+  return label;
+}
 
 /**
  * A point's label when the player writes its coordinates after it (`show_coordinates`): the label's words without the
@@ -276,9 +289,20 @@ const WRITTEN_COORDINATES = new RegExp(String.raw`\s*[:：]?\s*[(（]${INNER}*[,
  * position beside the new one). A label of only coordinates, like an empty one, shows the coordinates alone (review of
  * #229: not the point's name, which the model did not ask to show).
  */
+/**
+ * A shown point's label: its label, or (none written) its name when coordinates are written into it ("B(2,1)"), each
+ * without them. The name stays the point's reference (review of #229, Codex).
+ */
+function shownLabel(point: Record<string, Json>): Json {
+  if (typeof point.label === "string") return withoutCoordinates(point.label);
+  if (typeof point.name !== "string") return point.label;
+  const stripped = withoutCoordinates(point.name);
+  return stripped !== point.name.trim() ? stripped : point.label;
+}
+
 function withoutCoordinates(label: Json): Json {
   if (typeof label !== "string") return label;
-  return label.replace(WRITTEN_COORDINATES, "").trim();
+  return stripWrittenCoordinates(label).trim();
 }
 
 /** OLL's longest binding formula. */
@@ -339,6 +363,12 @@ export function figureAdder(options: {
       const added = parts[field];
       if (added === undefined || added === null) continue;
       if (!Array.isArray(added)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}`, "a list of parts");
+      // An added part appears at the moment that adds it; a step number would hide it then (review of #229, Codex).
+      added.forEach((part, index) => {
+        if (part && typeof part === "object" && present((part as Record<string, Json>).appears)) {
+          fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}[${index}].appears`, "an added part appears at the moment that adds it: it takes no appears");
+        }
+      });
       next[field] = [...list(next[field]), ...added];
     }
     const other = figureNumbers({ figure: next }).find((number) => !own.has(number));
