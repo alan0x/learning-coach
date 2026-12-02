@@ -395,7 +395,7 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
       return {
         parameters: wired,
         records: wiring.map(({ number, outcome, detail }) => ({
-          wired: outcome !== "skipped", ...(number ? { number } : {}),
+          ...(number ? { number } : {}),
           reason: outcome === "skipped" ? "figure_number_meaning_skipped" : `figure_number_${outcome}`, detail: `figure.${detail}`,
         })),
       };

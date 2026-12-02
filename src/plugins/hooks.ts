@@ -39,13 +39,13 @@ export interface RecipeHooks {
   bound_numbers?(content: LessonPlanVisualContent): number[];
   /**
    * Writes the lesson numbers the parameters declare into the fields they name, as the reply is read and before anything
-   * else reads the parameters (the figure's `lesson_numbers`, decision 0030 amendment 3). Each record says what was done:
-   * `wired` false is an entry left out, which a number nothing else uses is then recorded for. `detail` starts at the
-   * parameter it is about.
+   * else reads the parameters (the figure's `lesson_numbers`, decision 0030 amendment 3). Each record says what was done
+   * with one declaration (its reason); an entry left out removes nothing by itself: a number nothing then uses is recorded
+   * by the unused-number check. `detail` starts at the parameter it is about.
    */
   wire_parameters?(parameters: Record<string, unknown>, numbers: LessonPlan["numbers"]): {
     parameters: Record<string, unknown>;
-    records: Array<{ wired: boolean; number?: number; reason: string; detail: string }>;
+    records: Array<{ number?: number; reason: string; detail: string }>;
   };
   /** Lesson numbers the parameters declare, whether or not each fits: they count as listed for the unused-number record. */
   declared_numbers?(parameters: Record<string, unknown> | undefined): number[];

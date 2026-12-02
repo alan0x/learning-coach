@@ -131,7 +131,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "model_number_removed" | "figure_number_wired" | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -2380,7 +2380,7 @@ function lowerModelSectionDraft(
           const { parameters, records } = wire(declaring.parameters as Record<string, unknown>, outline.numbers);
           action = { ...action, content: { ...declaring, parameters } };
           for (const record of records) {
-            cardRemovals.push({ kind: record.wired ? "figure_number_wired" : "number_interaction_removed", ...(record.number ? { number: record.number } : {}), reason: record.reason, detail: `${entryPath}.content.parameters.${record.detail}` });
+            cardRemovals.push({ kind: "number_declaration", ...(record.number ? { number: record.number } : {}), reason: record.reason, detail: `${entryPath}.content.parameters.${record.detail}` });
           }
         }
         // A card that takes no lesson numbers (one moved by targets on it) reads none a create writes on it, as the
@@ -2396,7 +2396,8 @@ function lowerModelSectionDraft(
         // The numbers it declares count as listed (amendment 3): on a figure the outline plans for a later section, whose
         // create has no number list, a declared number that ends up unused is recorded too.
         const declaredHere = typeof created?.capability === "string"
-          ? RECIPE_HOOKS[created.capability]?.declared_numbers?.((created as { parameters?: Record<string, unknown> }).parameters) ?? [] : [];
+          ? (RECIPE_HOOKS[created.capability]?.declared_numbers?.((created as { parameters?: Record<string, unknown> }).parameters) ?? [])
+            .filter((number) => number <= (outline.numbers?.length ?? 0)) : [];
         const listed = [...new Set([...(Array.isArray(created?.numbers) ? created.numbers.filter((number): number is number => typeof number === "number") : []), ...declaredHere])];
         if (collectionName === "visual_creates" && listed.length && typeof created?.capability === "string"
           && (LESSON_PLAN_CAPABILITY_REGISTRY[created.capability as LessonPlanCapability] as { records_unused_numbers?: boolean } | undefined)?.records_unused_numbers) {
@@ -3022,7 +3023,7 @@ function lowerModelSectionDraft(
 }
 
 /** A question, card practice, number task or praise the lowering could not keep: a question's is an `answer_activity_removed`. */
-interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "model_number_removed" | "figure_number_wired"; number?: number; reason: string; detail: string }
+interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "model_number_removed" | "number_declaration"; number?: number; reason: string; detail: string }
 
 /**
  * The decimals a section's reply wrote outside what a lesson number holds, each left out with the number or the entry

@@ -811,7 +811,7 @@ test("amendment 3, step A: a declared number is written where it goes, whatever 
   assert.match(details, /n4 is an angle of the figure, in degrees; its unit is 'cm'/u);
   assert.match(details, /n9 is not one of the lesson's numbers/u);
   assert.match(details, /A's x is n1, was "2"/u);
-  assert.equal(result.records.filter((record) => record.wired).length, 6);
+  assert.equal(result.records.filter((record) => record.reason !== "figure_number_meaning_skipped").length, 6);
   // The numbers it declares count as listed, whether or not they fit.
   const declared = withTrial(`
     const api = await import(${here("../lesson-plan.js")});
@@ -834,7 +834,33 @@ test("amendment 3, step A: a declaration that stops the figure from building is 
   const points = Object.fromEntries(result.parameters.figure.points.map((point) => [point.name, point]));
   assert.deepEqual([points.A.x, points.P.y], ["1", "n2"]);
   assert.deepEqual(result.records.map((record) => record.reason), ["figure_number_rescued", "figure_number_meaning_skipped"]);
+  // Each record names the entry as the model wrote it (review of #233): P's is the second, the one left out the first.
+  assert.match(result.records[0].detail, /figure\.lesson_numbers\[1\]: P's y is n2/u);
   assert.match(result.records[1].detail, /figure\.lesson_numbers\[0\]: left out, the figure does not build with it/u);
+});
+
+test("review of #233: a formula that uses the number stays, the limit counts the figure as rewritten, and only the lesson's numbers count as planned", () => {
+  const wire = (figure, numbers) => withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    console.log(JSON.stringify(api.RECIPE_HOOKS.figure.wire_parameters({ figure: ${JSON.stringify(figure)} }, ${JSON.stringify(numbers)})));
+  `);
+  const number = (initial) => ({ initial, min: 0, max: 10, label: "n" });
+  // "180-n1" is the model's relation to n1: declaring n1 as C's direction keeps it.
+  const kept = wire({ frame: "plain", points: [{ name: "O", x: "0", y: "0" }, { name: "C", from: "O", distance: "3", angle: "180-n1" }],
+    lesson_numbers: [{ number: "n1", is: "direction", points: ["C"] }] }, [{ initial: 30, min: 0, max: 90, label: "a" }]);
+  assert.equal(kept.parameters.figure.points[1].angle, "180-n1");
+  assert.equal(kept.records[0].reason, "figure_number_already");
+  assert.match(kept.records[0].detail, /keeps its formula "180-n1", which uses n1/u);
+  // n1 replaces n2 in A's x: the figure then uses n1, n3, n4, n5, four numbers, within the limit.
+  const swapped = wire({ frame: "plain", points: [{ name: "A", x: "n2", y: "n3" }, { name: "B", x: "n4", y: "n5" }],
+    lesson_numbers: [{ number: "n1", is: "x", points: ["A"] }] }, [1, 2, 3, 4, 5].map(number));
+  assert.equal(swapped.parameters.figure.points[0].x, "n1");
+  assert.equal(swapped.records[0].reason, "figure_number_overridden");
+  // A fifth number is still past it, and the field keeps what the model wrote.
+  const fifth = wire({ frame: "plain", points: [{ name: "A", x: "n2", y: "n3" }, { name: "B", x: "n4", y: "1" }, { name: "C", x: "0", y: "n5" }],
+    lesson_numbers: [{ number: "n1", is: "y", points: ["B"] }] }, [1, 2, 3, 4, 5].map(number));
+  assert.equal(fifth.parameters.figure.points[1].y, "1");
+  assert.match(fifth.records[0].detail, /a figure uses at most 4 lesson numbers/u);
 });
 
 test("amendment 3, step A: the schema offers lesson_numbers after the points, naming the section's numbers, and none where it has no number", () => {
@@ -875,7 +901,7 @@ test("amendment 3, step A, end to end: declared numbers that the figure wrote as
   const numbers = [{ initial: -3, min: -4, max: -1, label: "A 的横坐标" }, { initial: 3, min: 1, max: 4, label: "B 的横坐标" }];
   const declared = { frame: "coordinates", x: { min: "-5", max: "5" }, y: { min: "-1", max: "4" },
     points: [{ name: "A", x: "-3", y: "2" }, { name: "B", x: "3", y: "2" }], segments: [{ from: "A", to: "B" }],
-    lesson_numbers: [{ number: "n1", is: "x", points: ["A"] }, { number: "n2", is: "x", points: ["B"] }] };
+    lesson_numbers: [{ number: "n1", is: "x", points: ["A"] }, { number: "n2", is: "x", points: ["B"] }, { number: "n9", is: "y", points: ["B"] }] };
   const result = withTrial(`
     const api = await import(${here("../lesson-plan.js")});
     const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
@@ -907,7 +933,8 @@ test("amendment 3, step A, end to end: declared numbers that the figure wrote as
     const write = generated.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).find((action) => action.kind === "geometry");
     console.log(JSON.stringify({ reasons: recorded.map((adjustment) => adjustment.reason).filter((reason) => /figure/u.test(reason)), bindings: write.content.bindings, variables: generated.lesson.variables ?? null, calls }));
   `);
-  assert.deepEqual(result.reasons, ["figure_number_rescued", "figure_number_rescued"]);
+  // n9 is no lesson number: skipped, and not reported as a number the outline planned (review of #233).
+  assert.deepEqual(result.reasons, ["figure_number_rescued", "figure_number_rescued", "figure_number_meaning_skipped"]);
   const bound = new Set(result.bindings.map((binding) => binding.expression));
   assert.equal(bound.size, 2, JSON.stringify(result.bindings));
   assert.ok([...bound].every((expression) => /number_0[12]/u.test(expression)), JSON.stringify(result.bindings));

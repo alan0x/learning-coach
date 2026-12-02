@@ -108,19 +108,23 @@ export interface FigureWiring {
  * point's x or y, its distance or direction from the point it is given from, a move's amount, or a construction step),
  * and Coach writes the number's name into that field. The model states the meaning; the program wires it, so a number
  * declared cannot lose its slider to a starting value written in its place (paid run 3: FIG-01 wrote 2, 5, 7, 1).
- * - The declaration wins over what the field says: a starting value ("2") or another formula there is replaced.
+ * - The declaration wins over what the field says: a starting value ("2") or a formula in other numbers there is
+ *   replaced. A formula that already uses the number ("180-n1") is the model's own relation, and stays (review of #233).
+ * `leaveOut`: entries, by their index, read as if absent (the fallback below); the others keep their own index.
  * - An entry that fits no field is skipped and recorded; nothing is refused: the number names no lesson number, a point
  *   is missing or given another way, the field is declared twice (the first entry stands), an angle's number is not in
  *   degrees, or the figure would use more lesson numbers than it may.
  * Returns a new figure; the model's `lesson_numbers` stay in it as written.
  */
-export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: string } | undefined> = []): { figure: Json; wiring: FigureWiring[] } {
+export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: string } | undefined> = [], leaveOut: ReadonlySet<number> = new Set()): { figure: Json; wiring: FigureWiring[] } {
   if (!isRecord(figure) || !Array.isArray(figure.lesson_numbers)) return { figure, wiring: [] };
   const wired: FigureRecord = structuredClone(figure);
   const points = list(wired.points);
   const seen = new Set<string>();
   const wiring: FigureWiring[] = [];
-  list(wired.lesson_numbers).forEach((entry, index) => {
+  (Array.isArray(wired.lesson_numbers) ? wired.lesson_numbers : []).forEach((raw, index) => {
+    if (leaveOut.has(index) || !isRecord(raw)) return;
+    const entry = raw;
     const at = `lesson_numbers[${index}]`;
     const skip = (detail: string, number?: number) => wiring.push({ ...(number ? { number } : {}), outcome: "skipped", detail: `${at}: ${detail}` });
     const name = typeof entry.number === "string" ? entry.number.trim() : "";
@@ -145,19 +149,30 @@ export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: 
       if (way !== meaning.way) { skip(`${pointName} is given by ${way}, so it has no ${String(entry.is)}`, number); continue; }
       const key = `${pointName.trim()}.${meaning.field}.${meaning.index ?? ""}`;
       if (seen.has(key)) { skip(`${pointName}'s ${String(entry.is)} is declared twice; the first entry stands`, number); continue; }
-      const uses = new Set(figureNumbers({ figure: wired }));
-      uses.add(number);
-      if (uses.size > FIGURE_LIMITS.numbers) { skip(`a figure uses at most ${FIGURE_LIMITS.numbers} lesson numbers`, number); continue; }
-      seen.add(key);
       const before = meaning.index === undefined ? point[meaning.field]
         : Array.isArray(point.by) ? point.by[meaning.index] : undefined;
+      const written = typeof before === "string" ? before.trim() : before;
+      // A formula that already uses the number stays: it is the model's relation (180-n1), not a starting value.
+      if (typeof written === "string" && written !== name && referencedNumbers(written).includes(number)) {
+        seen.add(key);
+        wiring.push({ number, outcome: "already", detail: `${at}: ${pointName}'s ${String(entry.is)} keeps its formula ${JSON.stringify(written)}, which uses ${name}` });
+        continue;
+      }
+      const previousBy = point.by;
       if (meaning.index === undefined) point[meaning.field] = name;
       else {
         const by = Array.isArray(point.by) ? [...point.by] : [];
         by[meaning.index] = name;
         point.by = by;
       }
-      const written = typeof before === "string" ? before.trim() : before;
+      // The limit counts the figure as written now, so a number this field held and no longer does is not counted.
+      if (figureNumbers({ figure: wired }).length > FIGURE_LIMITS.numbers) {
+        if (meaning.index === undefined) point[meaning.field] = before; else point.by = previousBy;
+        if (before === undefined && meaning.index === undefined) delete point[meaning.field];
+        skip(`a figure uses at most ${FIGURE_LIMITS.numbers} lesson numbers`, number);
+        continue;
+      }
+      seen.add(key);
       const outcome = written === name ? "already" : !present(written) || numeral(written) !== undefined ? "rescued" : "overridden";
       wiring.push({ number, outcome, detail: `${at}: ${pointName}'s ${String(entry.is)} is ${name}${outcome === "already" ? "" : `, was ${JSON.stringify(before ?? null)}`}` });
     }
@@ -187,17 +202,20 @@ export function wireFigureParameters(parameters: Record<string, unknown>, number
   };
   if (fails(first.figure) === undefined || fails(figure) !== undefined) return { parameters: { ...parameters, figure: first.figure }, wiring: first.wiring };
   // The wired figure fails where the model's builds: keep the entries one at a time, in order, while it still builds.
-  const entries = list((figure as FigureRecord).lesson_numbers);
-  let kept: FigureRecord[] = [];
+  // Entries are left out by index, so every record names the entry as the model wrote it (review of #233).
+  const entries = Array.isArray((figure as FigureRecord).lesson_numbers) ? (figure as FigureRecord).lesson_numbers as Json[] : [];
+  const leaveOut = new Set<number>();
   const dropped: FigureWiring[] = [];
-  for (const [index, entry] of entries.entries()) {
-    const trial = wireFigureNumbers({ ...(figure as FigureRecord), lesson_numbers: [...kept, entry] }, numbers ?? []);
-    const failure = fails(trial.figure);
-    if (failure === undefined) kept = [...kept, entry];
-    else dropped.push({ ...(typeof entry.number === "string" && /^n\d+$/u.test(entry.number.trim()) ? { number: Number(entry.number.trim().slice(1)) } : {}), outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${failure}` });
-  }
-  const final = wireFigureNumbers({ ...(figure as FigureRecord), lesson_numbers: kept }, numbers ?? []);
-  return { parameters: { ...parameters, figure: { ...(final.figure as FigureRecord), lesson_numbers: (figure as FigureRecord).lesson_numbers } }, wiring: [...final.wiring, ...dropped] };
+  entries.forEach((entry, index) => {
+    const later = new Set([...leaveOut, ...entries.keys()].filter((each) => leaveOut.has(each) || each > index));
+    const failure = fails(wireFigureNumbers(figure, numbers ?? [], later).figure);
+    if (failure === undefined) return;
+    leaveOut.add(index);
+    const name = isRecord(entry) && typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
+    dropped.push({ ...(name ? { number: Number(name[1]) } : {}), outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${failure}` });
+  });
+  const final = wireFigureNumbers(figure, numbers ?? [], leaveOut);
+  return { parameters: { ...parameters, figure: final.figure }, wiring: [...final.wiring, ...dropped] };
 }
 
 /** The lesson numbers a figure declares in `lesson_numbers` (by name, n1…), whether or not they fit a field. */
