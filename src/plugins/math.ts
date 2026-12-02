@@ -57,6 +57,12 @@ const FIGURE_PARTS = {
     at: FIGURE_TEXT, from: FIGURE_TEXT, to: FIGURE_TEXT, show: { enum: ["mark", "size"] }, label: FIGURE_TEXT, appears: FIGURE_APPEARS,
   }, required: ["at", "from", "to", "show"] } },
 } as const;
+// A later section's added parts appear at the moment that adds them, so they take no `appears` (review of #229: its
+// number was offered from the section's numbers, which the figure's own need not include, and always refused then).
+const FIGURE_ADDED_PARTS = Object.fromEntries(Object.entries(FIGURE_PARTS).map(([kind, part]) => {
+  const { appears: _appears, ...properties } = part.items.properties as Record<string, unknown>;
+  return [kind, { ...part, items: { ...part.items, properties } }];
+}));
 
 export const MATH_RECIPES = {
   function_plot: {
@@ -579,7 +585,7 @@ export const MATH_RECIPES = {
     // read (paid run 1 lost four lessons' sliders unseen: the figure wrote the numbers' starting values instead of n1).
     records_unused_numbers: true,
     // Amendment 1 (owner, 2026-12-01): a later moment adds the parts its narration names, written as the figure's own.
-    card_additions: { collection: "figure_additions", properties: FIGURE_PARTS },
+    card_additions: { collection: "figure_additions", properties: FIGURE_ADDED_PARTS },
     model_guidance: FIGURE_GUIDANCE,
   },
 } as const;

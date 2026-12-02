@@ -569,11 +569,11 @@ test("paid run 2 (2026-12-01): a part's appears names a lesson number from the s
     }));
   `);
   // Section 1 draws the figure: both of the lesson's numbers, by name, in every part kind.
-  assert.equal(result.two.length, 12, "six part kinds, in visual_creates and course_visual_creates");
+  assert.equal(result.two.length, 6, "six part kinds, in course_visual_creates");
   for (const number of result.two) assert.deepEqual(number, { enum: ["n1", "n2"] });
-  // A later section adds parts with the numbers it may use.
-  assert.ok(result.later.length > 0);
-  for (const number of result.later) assert.deepEqual(number, { enum: ["n2"] });
+  // Parts a moment adds (figure_additions) appear at that moment: no appears, in section 1 or later (review of #229,
+  // round 2: a later section offered numbers the figure's own need not include, always refused then).
+  assert.deepEqual(result.later, []);
   // A lesson with no numbers has nothing for appears to name, and no appears (review of #229: one with only its from is
   // always refused).
   assert.deepEqual(result.none, []);
@@ -612,12 +612,15 @@ test("paid run 2 (2026-12-01): a point whose coordinates the player shows keeps 
     // Review of #229: an empty label stays empty; coordinates written as the formulas a moving point takes, a fraction, a
     // leading-dot decimal or with a full stop after them are the coordinates too.
     ["formulas", labelled(["", "School (n1, 5)", "P(x, y)", "A(1/2, .5).", "B (2*n1, n2+1)"], true)],
+    // Round 2: brackets inside the pair, implicit products, subscripts, roots.
+    ["nested", labelled(["School (2*(n1+1), 3)", "C(2n1, 3)", "P(x1, y1)", "Q(√2, 1)"], true)],
   ]));
-  for (const id of ["shown", "full-width", "not-shown", "formulas"]) assert.equal(result[id].error, undefined, `${id}: ${result[id].message}`);
+  for (const id of ["shown", "full-width", "not-shown", "formulas", "nested"]) assert.equal(result[id].error, undefined, `${id}: ${result[id].message}`);
   const labels = (id) => result[id].content.points.map((point) => point.label);
   // The words stay; a label of only coordinates shows the coordinates alone; the player writes the live ones after it.
   assert.deepEqual(labels("shown").slice(0, 3), ["School", "A", ""]);
   assert.deepEqual(labels("formulas").slice(0, 5), ["", "School", "P", "A", "B"]);
+  assert.deepEqual(labels("nested").slice(0, 4), ["School", "C", "P", "Q"]);
   assert.equal(labels("full-width")[0], "学校");
   // Without show_coordinates the label is the model's, as written.
   assert.equal(labels("not-shown")[0], "School (2, 5)");

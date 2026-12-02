@@ -261,11 +261,13 @@ export function buildModelFigure(options: {
 }
 
 /**
- * A coordinate pair written at a label's end: "(2, 5)", "（2，5）", ": (-1.5, 3)", "(.5, 1/2)", and as formulas a moving
- * point's coordinates are written in: "(n1, 5)", "(x, y)", "(2*n1, n2+1)" (review of #229), with a full stop after it.
+ * A coordinate pair written at a label's end: any bracketed pair with a comma in it, brackets inside it closed ("(2, 5)",
+ * "（2，5）", ": (-1.5, 3)", "(n1, 5)", "(2*(n1+1), 3)", "(x1, y1)", "(√2, 1)"), with a full stop after it. With
+ * show_coordinates the player writes the coordinates, so a pair written at the end is coordinates (review of #229, two
+ * rounds: listing the shapes a formula takes always missed one).
  */
-const COORDINATE = String.raw`[-+−]?\s*(?:\d+(?:\.\d+)?|\.\d+|n\d{1,2}|[xy])(?:\s*[-+−*×/÷]\s*(?:\d+(?:\.\d+)?|\.\d+|n\d{1,2}|[xy]))*`;
-const WRITTEN_COORDINATES = new RegExp(String.raw`\s*[:：]?\s*[(（]\s*${COORDINATE}\s*[,，、]\s*${COORDINATE}\s*[)）]\s*[.。;；!！]?\s*$`, "u");
+const INNER = String.raw`(?:[^()（）]|[(（][^()（）]*[)）])`;
+const WRITTEN_COORDINATES = new RegExp(String.raw`\s*[:：]?\s*[(（]${INNER}*[,，、]${INNER}*[)）]\s*[.。;；!！]?\s*$`, "u");
 
 /**
  * A point's label when the player writes its coordinates after it (`show_coordinates`): the label's words without the

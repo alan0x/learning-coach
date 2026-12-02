@@ -19441,6 +19441,10 @@ var FIGURE_PARTS = {
     appears: FIGURE_APPEARS
   }, required: ["at", "from", "to", "show"] } }
 };
+var FIGURE_ADDED_PARTS = Object.fromEntries(Object.entries(FIGURE_PARTS).map(([kind, part]) => {
+  const { appears: _appears, ...properties } = part.items.properties;
+  return [kind, { ...part, items: { ...part.items, properties } }];
+}));
 var MATH_RECIPES = {
   function_plot: {
     parts: ["whole", "primary_curve", "moving_point", "primary_control"],
@@ -19962,7 +19966,7 @@ var MATH_RECIPES = {
     // read (paid run 1 lost four lessons' sliders unseen: the figure wrote the numbers' starting values instead of n1).
     records_unused_numbers: true,
     // Amendment 1 (owner, 2026-12-01): a later moment adds the parts its narration names, written as the figure's own.
-    card_additions: { collection: "figure_additions", properties: FIGURE_PARTS },
+    card_additions: { collection: "figure_additions", properties: FIGURE_ADDED_PARTS },
     model_guidance: FIGURE_GUIDANCE
   }
 };
@@ -21218,8 +21222,8 @@ function buildModelFigure(options) {
   }
   return { ...built, degree_numbers: built.degree_numbers.map(alias) };
 }
-var COORDINATE = String.raw`[-+−]?\s*(?:\d+(?:\.\d+)?|\.\d+|n\d{1,2}|[xy])(?:\s*[-+−*×/÷]\s*(?:\d+(?:\.\d+)?|\.\d+|n\d{1,2}|[xy]))*`;
-var WRITTEN_COORDINATES = new RegExp(String.raw`\s*[:：]?\s*[(（]\s*${COORDINATE}\s*[,，、]\s*${COORDINATE}\s*[)）]\s*[.。;；!！]?\s*$`, "u");
+var INNER = String.raw`(?:[^()（）]|[(（][^()（）]*[)）])`;
+var WRITTEN_COORDINATES = new RegExp(String.raw`\s*[:：]?\s*[(（]${INNER}*[,，、]${INNER}*[)）]\s*[.。;；!！]?\s*$`, "u");
 function withoutCoordinates(label) {
   if (typeof label !== "string") return label;
   return label.replace(WRITTEN_COORDINATES, "").trim();
