@@ -583,6 +583,7 @@
               "crossing": {
                 "type": "object",
                 "additionalProperties": false,
+                "oneOf": [{"required": ["lines"]}, {"required": ["circles", "side"]}],
                 "properties": {
                   "lines": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/alias"}},
                   "circles": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/alias"}},

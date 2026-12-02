@@ -701,7 +701,9 @@ test("amendment 2 (after paid run 2): crossings and an arc through points that a
 
   const c = result.compass.content.points.find((point) => point.label === "C");
   assert.deepEqual([c.crossing.circles.length, c.crossing.side], [2, "left"]);
-  assert.ok(result.compass.content.bindings.some((binding) => binding.target === `${c.as}.first_radius` && /number_01/u.test(binding.expression)));
+  for (const radius of ["first_radius", "second_radius"]) {
+    assert.ok(result.compass.content.bindings.some((binding) => binding.target === `${c.as}.${radius}` && /number_01/u.test(binding.expression)), `${radius} follows the opening`);
+  }
 
   const [drawn] = result.arc.content.arcs;
   assert.equal(drawn.through.length, 2);
