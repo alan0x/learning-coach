@@ -283,7 +283,7 @@ test("a stubbed generation run: the model's figure is lowered, reads its lesson 
   assert.deepEqual(result.content.angle_marks.map((mark) => mark.show), ["size", "size"]);
   const angle = result.variables.find((variable) => variable.as === "number_01");
   assert.deepEqual([angle.initial, angle.min, angle.max, angle.unit], [65, 10, 170, "°"]);
-  assert.deepEqual(result.plugins, { math: "0.13.0", shared: "0.1.0" });
+  assert.deepEqual(result.plugins, { math: "0.14.0", shared: "0.1.0" });
 });
 
 test("review of #226: the model's own formula length, empty fields left out, its own words in a refusal, the right section", () => {
@@ -357,4 +357,98 @@ test("paid run 1 (2026-12-01): a construction's step number, which only shows pa
   assert.equal(result["no-part-at-the-end"].error, "LESSON_PLAN_COMPILED_NO_EFFECT");
   assert.equal(result["hidden-only"].error, "LESSON_PLAN_COMPILED_NO_EFFECT");
   assert.equal(result["unreachable-step"].error, "LESSON_PLAN_COMPILED_NO_EFFECT");
+});
+
+// Amendment 1 (owner, 2026-12-01): paid run 1's construction, as the model would now write it. Section 1 draws the segment,
+// the two compass arcs and their crossings, computed; section 2 adds what its proof names (AC, BC, AD, BD, the point O
+// where AB and CD cross, the right angle there) to the same figure.
+const CONSTRUCTION = {
+  frame: "plain", unit: "cm",
+  points: [
+    { name: "A", x: "-3", y: "0" }, { name: "B", x: "3", y: "0" },
+    { name: "C", crossing: "circles", of: ["A", "B"], radii: ["4.6", "4.6"], side: "left" },
+    { name: "D", crossing: "circles", of: ["A", "B"], radii: ["4.6", "4.6"], side: "right" },
+  ],
+  arcs: [{ center: "A", through: ["C", "D"] }, { center: "B", through: ["C", "D"] }],
+  segments: [{ from: "A", to: "B" }, { from: "C", to: "D", kind: "line" }],
+};
+const PROOF_PARTS = {
+  segments: [{ from: "A", to: "C" }, { from: "B", to: "C" }, { from: "A", to: "D" }, { from: "B", to: "D" }],
+  points: [{ name: "O", crossing: "lines", of: ["A", "B", "C", "D"], show_coordinates: true }],
+  angles: [{ at: "O", from: "B", to: "C", show: "mark" }],
+};
+
+test("amendment 1: a later section is offered figure_additions for a figure planned up to it; the first request is not", () => {
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const outline = {
+      version: "0.1", title: "t", goals: ["g"],
+      course_visuals: [{ capability: "figure", create_section: 1, use_sections: [1, 2], relation: "primary", reusable_item: 1 }],
+      sections: [
+        { purpose: "p", allowed_capabilities: ["figure"], reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "figure" }] },
+        { purpose: "p", allowed_capabilities: [], reusable_items: [{ kind: "board_item", board_kind: "note" }] },
+      ],
+      close: { summary: "s", focus: [{ source: "reusable", section: 1, item: 1 }] },
+    };
+    const later = JSON.stringify(api.buildLessonPlanSectionDraftJsonSchema(outline, 2));
+    const first = JSON.stringify(api.buildLessonPlanBootstrapJsonSchema(2, ["figure"]));
+    console.log(JSON.stringify({ later: later.includes("figure_additions"), first: first.includes("figure_additions") }));
+  `);
+  assert.deepEqual(result, { later: true, first: false });
+});
+
+test("amendment 1: a stubbed run draws the construction with computed crossings, and section 2 adds the proof's parts to the same figure", () => {
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+    const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+    const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+    const plan = structuredClone(retiredCubeCourse);
+    delete plan.numbers;
+    for (const section of plan.sections) {
+      for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
+      if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
+      if (!section.student_activities?.length) delete section.student_activities;
+      for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
+      for (const moment of section.moments) for (const action of moment.actions) {
+        if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure: ${JSON.stringify(CONSTRUCTION)} } };
+      }
+    }
+    const drafts = plan.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }));
+    const outline = stagedOutline(plan, drafts);
+    drafts[0].course_visual_creates.visual_1.content = { parameters: { title: "Perpendicular bisector", figure: ${JSON.stringify(CONSTRUCTION)} } };
+    // The course's one visual (visual_1), now the figure; the outline names its visuals by feature, not by recipe.
+    const figureVisual = 1;
+    drafts[1].moments[0].figure_additions = [{ course_visual: figureVisual, ...${JSON.stringify(PROOF_PARTS)} }];
+    let calls = 0;
+    const generated = await api.generateLessonPlanWithModel(async (request) => {
+      calls += 1;
+      if (calls > 6) throw new Error("unexpected extra model request");
+      if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, outline, bootstrapSectionFromExact(outline, drafts[0]));
+      return JSON.stringify(drafts[request.section - 1]);
+    }, { turn_id: "figure-additions", learner_request: "How do you construct a perpendicular bisector with a compass?", language: "en-US" }, { max_attempts_per_part: 1 });
+    const actions = generated.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions);
+    const write = actions.find((action) => action.kind === "geometry");
+    const revise = actions.find((action) => action.do === "revise" && action.target === write.as);
+    console.log(JSON.stringify({ write: write.content, revise: revise?.content }));
+  `);
+  const { write, revise } = result;
+  const height = Math.sqrt(4.6 * 4.6 - 9);
+  const at = (content, label) => content.points.find((point) => point.label === label);
+  // Section 1: the crossings are computed, and each arc spans both, so the arcs meet at C and D.
+  assert.ok(Math.abs(at(write, "C").y - height) < 1e-9 && Math.abs(at(write, "D").y + height) < 1e-9);
+  const covers = (arc, point) => {
+    const center = write.points.find((each) => each.as === arc.center);
+    const angle = Math.atan2(point.y - center.y, point.x - center.x);
+    return [-1, 0, 1].some((turn) => arc.start_angle <= angle + turn * 2 * Math.PI && angle + turn * 2 * Math.PI <= arc.end_angle);
+  };
+  for (const arc of write.arcs) assert.ok(covers(arc, at(write, "C")) && covers(arc, at(write, "D")), JSON.stringify(arc));
+  // Section 2: the same figure with the proof's parts added after the first, in the same frame.
+  assert.ok(revise, "the figure is revised with the added parts");
+  assert.equal(revise.segments.length, write.segments.length + 4);
+  assert.equal(at(revise, "O").show_coordinates, true);
+  assert.ok(Math.abs(at(revise, "O").x) < 1e-9 && Math.abs(at(revise, "O").y) < 1e-9);
+  assert.deepEqual(revise.angle_marks.map((mark) => mark.show), ["mark"]);
+  assert.deepEqual(revise.axes, write.axes);
+  assert.deepEqual(revise.points.slice(0, write.points.length).map((point) => point.as), write.points.map((point) => point.as));
 });

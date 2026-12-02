@@ -13,6 +13,11 @@ export interface CompiledVisual {
    */
   variables?: Array<{ as: string; initial: number; min: number; max: number; label: string; control?: { kind: "slider"; step: number } }>;
   /**
+   * A figure's later parts (decision 0030 amendment 1): the revision that adds a moment's `parts` to it, with every part
+   * added before, keeping its bindings. Each call adds to the figure as it now stands.
+   */
+  adder?: (parts: Record<string, unknown>, path: string) => AuthoringAction[];
+  /**
    * For a visual whose numbers change only by its own rules (hook `number_moves`; the trading mat): how the
    * card plays a change as actions, and how "bring this number to a value" becomes the learner's task on it.
    */

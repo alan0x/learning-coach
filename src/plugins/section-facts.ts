@@ -17,6 +17,8 @@ export interface SectionFactsInput {
    * (0 is its start; what played, never what was written and left out), the practice it built into a task; and, for a
    * later card of the kind, the lesson's first card as created, with its practice.
    */
+  /** Parts earlier sections added to the visual (`card_add`; the figure, decision 0030 amendment 1), in order. */
+  added?: ReadonlyArray<Record<string, unknown>>;
   card?: {
     step: number;
     practice?: Record<string, unknown>;

@@ -8,7 +8,8 @@
 // The program reads which lesson numbers a figure uses from those formulas (`numbers_in_parameters`) and hands the
 // builder the formulas as the model wrote them, so the builder's 32-character limit is the model's own text. The lesson's
 // variables (number_01) replace n1 in what the builder wrote (review of #226: renamed first, "360-n1-n2-n3" was refused).
-import { buildFigure, FIGURE_LIMITS, type FigureInput, type FigureMove, type FigurePoint, type FigureValue } from "octos-lesson-language/plugin-math";
+import { buildFigure, FIGURE_LIMITS, type FigureArc, type FigureInput, type FigureMove, type FigurePoint, type FigureValue } from "octos-lesson-language/plugin-math";
+import type { AuthoringAction } from "octos-lesson-language";
 import type { LessonPlan, LessonPlanVisualContent } from "../lesson-plan.js";
 import { fail, variableAlias } from "../recipe-kit.js";
 
@@ -43,6 +44,7 @@ function figureValues(figure: FigureRecord): Array<{ value: Json; angle: boolean
     if (point.move === "slide") values.push({ value: by[0], angle: false }, { value: by[1], angle: false });
     if (point.move === "turn") values.push({ value: by[0], angle: true });
     if (point.move === "scale") values.push({ value: by[0], angle: false });
+    for (const radius of Array.isArray(point.radii) ? point.radii : []) values.push({ value: radius, angle: false });
   }
   for (const circle of list(figure.circles)) values.push({ value: circle.radius, angle: false });
   for (const arc of list(figure.arcs)) values.push({ value: arc.radius, angle: false }, { value: arc.from, angle: true }, { value: arc.to, angle: true });
@@ -97,6 +99,8 @@ export function figureDegreeUnits(content: LessonPlanVisualContent, plan: Lesson
 /** Builds the figure's geometry card from the model's `parameters.figure`. */
 export function buildModelFigure(options: {
   as: string; role: string; place: FigureInput["place"]; title: string | undefined; figure: Json; plan: LessonPlan; path: string;
+  /** A revision's frame: the axes the figure is on the board with (amendment 1, OLL review of #139). */
+  keep_axes?: FigureInput["keep_axes"];
 }): ReturnType<typeof buildFigure> {
   const { figure, plan } = options;
   const path = `${options.path}.figure`;
@@ -138,10 +142,26 @@ export function buildModelFigure(options: {
     const at = `${path}.points[${index}]`;
     const common = {
       name: name(point.name, `${at}.name`), ...label(point.label),
-      ...(point.hidden === true ? { hidden: true } : {}), ...appears(point.appears, `${at}.appears`),
+      ...(point.hidden === true ? { hidden: true } : {}), ...(point.show_coordinates === true ? { show_coordinates: true } : {}),
+      ...appears(point.appears, `${at}.appears`),
     };
-    const ways = [present(point.x) || present(point.y), present(point.from), present(point.image_of)].filter(Boolean).length;
-    if (ways !== 1) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "give a point one way: x and y; from, distance and angle; or image_of and move");
+    const ways = [present(point.x) || present(point.y), present(point.from), present(point.image_of), present(point.crossing)].filter(Boolean).length;
+    if (ways !== 1) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "give a point one way: x and y; from, distance and angle; image_of and move; or crossing");
+    if (present(point.crossing)) {
+      // Amendment 1: where two fixed circles or two fixed lines cross, computed by the builder.
+      const of = Array.isArray(point.of) ? point.of.map((each, index) => name(each, `${at}.of[${index}]`)) : [];
+      if (point.crossing === "circles") {
+        const radii = Array.isArray(point.radii) ? point.radii : [];
+        if (of.length !== 2 || radii.length !== 2) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "a crossing of circles: of is the two centers, radii their two radii");
+        const side = point.side === "left" || point.side === "right" ? { side: point.side } : {};
+        return { ...common, crossing: { circles: [{ center: of[0]!, radius: value(radii[0], `${at}.radii[0]`) }, { center: of[1]!, radius: value(radii[1], `${at}.radii[1]`) }], ...side } };
+      }
+      if (point.crossing === "lines") {
+        if (of.length !== 4) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.of`, "a crossing of lines: of is four points, two on each line");
+        return { ...common, crossing: { lines: [[of[0]!, of[1]!], [of[2]!, of[3]!]] } };
+      }
+      fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.crossing`, "crossing is circles or lines");
+    }
     if (present(point.x) || present(point.y)) return { ...common, x: value(point.x, `${at}.x`), y: value(point.y, `${at}.y`) };
     if (present(point.from)) {
       return { ...common, from: name(point.from, `${at}.from`), distance: value(point.distance, `${at}.distance`), angle: value(point.angle, `${at}.angle`) };
@@ -167,6 +187,7 @@ export function buildModelFigure(options: {
     ...(axis(figure.x, `${path}.x`) ? { x: axis(figure.x, `${path}.x`) } : {}),
     ...(axis(figure.y, `${path}.y`) ? { y: axis(figure.y, `${path}.y`) } : {}),
     ...(typeof figure.unit === "string" && figure.unit.trim() ? { length_unit: figure.unit.trim() } : {}),
+    ...(options.keep_axes ? { keep_axes: options.keep_axes } : {}),
     numbers,
     points,
     segments: list(figure.segments).map((segment, index) => {
@@ -193,12 +214,15 @@ export function buildModelFigure(options: {
         ...label(circle.label), ...appears(circle.appears, `${at}.appears`),
       };
     }),
-    arcs: list(figure.arcs).map((arc, index) => {
+    arcs: list(figure.arcs).map((arc, index): FigureArc => {
       const at = `${path}.arcs[${index}]`;
-      return {
-        center: name(arc.center, `${at}.center`), radius: value(arc.radius, `${at}.radius`),
-        from: value(arc.from, `${at}.from`), to: value(arc.to, `${at}.to`), ...label(arc.label), ...appears(arc.appears, `${at}.appears`),
-      };
+      const common = { center: name(arc.center, `${at}.center`), ...label(arc.label), ...appears(arc.appears, `${at}.appears`) };
+      // Amendment 1: a compass arc through one or two fixed points; its radius and ends are computed.
+      if (present(arc.through)) {
+        const through = Array.isArray(arc.through) ? arc.through.map((each, k) => name(each, `${at}.through[${k}]`)) : [];
+        return { ...common, through };
+      }
+      return { ...common, radius: value(arc.radius, `${at}.radius`), from: value(arc.from, `${at}.from`), to: value(arc.to, `${at}.to`) };
     }),
     angles: list(figure.angles).map((angle, index) => {
       const at = `${path}.angles[${index}]`;
@@ -244,5 +268,52 @@ function modelWords(message: string): string {
     .replace(/\.move\.(?:slide|reflect)\[(\d)\]/gu, ".by[$1]")
     .replace(/\.move\.(?:turn|scale)\b/gu, ".by[0]")
     .replace(/\.move\.about\b/gu, ".by[1]")
-    .replace(/\.move\.(?:slide|reflect)\b/gu, ".by");
+    .replace(/\.move\.(?:slide|reflect)\b/gu, ".by")
+    .replace(/\.crossing\.circles\[(\d)\]\.radius/gu, ".radii[$1]")
+    .replace(/\.crossing\.circles\[(\d)\]\.center/gu, ".of[$1]")
+    .replace(/\.crossing\.lines\[(\d)\]\[(\d)\]/gu, (_match, line: string, point: string) => `.of[${Number(line) * 2 + Number(point)}]`)
+    .replace(/\.crossing\.(?:circles|lines)\b/gu, ".of");
+}
+
+const FIGURE_PART_FIELDS = ["points", "segments", "polygons", "circles", "arcs", "angles"] as const;
+
+/** A geometry card's axes, as a revision keeps them. */
+export function frameOf(content: Record<string, unknown> | undefined): FigureInput["keep_axes"] | undefined {
+  const axes = content?.axes as { x?: { min?: unknown; max?: unknown }; y?: { min?: unknown; max?: unknown } } | undefined;
+  const [xMin, xMax, yMin, yMax] = [axes?.x?.min, axes?.x?.max, axes?.y?.min, axes?.y?.max];
+  return [xMin, xMax, yMin, yMax].every((value) => typeof value === "number")
+    ? { x: { min: xMin as number, max: xMax as number }, y: { min: yMin as number, max: yMax as number } } : undefined;
+}
+
+/**
+ * A figure's later parts (decision 0030 amendment 1; owner, 2026-12-01): each call adds a moment's parts to the figure as
+ * it now stands and returns the revision that draws it, rebuilt with every part and its bindings, so the sliders keep
+ * driving every part. Added parts use only the figure's own lesson numbers: the lesson declares no others for it.
+ */
+export function figureAdder(options: {
+  as: string; role: string; place: FigureInput["place"]; title: string | undefined; figure: Json; plan: LessonPlan; reason: string;
+  /** The axes the figure was written with: a revision keeps them, growing only where new parts need room. */
+  axes?: FigureInput["keep_axes"];
+}): (parts: Record<string, unknown>, path: string) => AuthoringAction[] {
+  let current = isRecord(options.figure) ? structuredClone(options.figure) : {};
+  let axes = options.axes;
+  const own = new Set(figureNumbers({ figure: current }));
+  return (parts, path) => {
+    const unknown = Object.keys(parts).find((field) => !(FIGURE_PART_FIELDS as readonly string[]).includes(field));
+    if (unknown !== undefined) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${unknown}`, `a figure takes added ${FIGURE_PART_FIELDS.join(", ")}`);
+    const next: FigureRecord = structuredClone(current);
+    for (const field of FIGURE_PART_FIELDS) {
+      const added = parts[field];
+      if (added === undefined || added === null) continue;
+      if (!Array.isArray(added)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}`, "a list of parts");
+      next[field] = [...list(next[field]), ...added];
+    }
+    const other = figureNumbers({ figure: next }).find((number) => !own.has(number));
+    if (other !== undefined) fail("LESSON_PLAN_NUMBER_REFERENCE", path, `added parts use the figure's own lesson numbers only; n${other} is not one of them`);
+    const built = buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure: next, plan: options.plan, path, ...(axes ? { keep_axes: axes } : {}) });
+    current = next;
+    const write = built.actions[0] as { content: Record<string, unknown> };
+    axes = frameOf(write.content) ?? axes;
+    return [{ do: "revise", target: options.as, content: write.content, reason: options.reason } as unknown as AuthoringAction];
+  };
 }
