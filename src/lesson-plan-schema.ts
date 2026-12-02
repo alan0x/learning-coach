@@ -1025,7 +1025,7 @@ function offerLessonNumberNames(built: LessonPlanJsonSchema, numberIndexes: read
   };
   // Where a section has no number to name, a mark left outside an object's properties cannot be offered or left out.
   const offered = () => {
-    if (names.length === 0) throw new Error("a lesson-number name outside an object's properties needs a number to offer");
+    if (names.length === 0) throw new LessonPlanError("LESSON_PLAN_CAPABILITY_PARAMETER", "schema", "a lesson-number name outside an object's properties needs a number to offer");
     return { enum: names };
   };
   visit(schema);

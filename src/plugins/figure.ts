@@ -261,40 +261,49 @@ export function buildModelFigure(options: {
 }
 
 /**
- * The label without a coordinate pair written at its end: the bracketed group that closes the label (a full stop may
- * follow), found by matching its brackets at any depth, with a comma at its own level ("(2, 5)", "（2，5）", ": (-1.5, 3)",
- * "(n1, 5)", "(sqrt((n1+1)*2), 0)", "(x1, y1)", "(√2, 1)"). With show_coordinates the player writes the coordinates,
- * so a pair written at the end is coordinates (review of #229: a pattern of the shapes a formula takes always missed one).
+ * The label without a coordinate pair written at its end: the bracketed group that closes the label (punctuation may
+ * follow), found by matching its brackets at any depth, holding two values with one comma between them at its own level
+ * ("(2, 5)", "（2，5）", ": (-1.5, 3)", "= (n1, 5)", "(sqrt((n1+1)*2), 0)", "(x1, y1)", "(√2, 1)"). With
+ * show_coordinates the player writes the coordinates, so a pair written at the end is coordinates (review of #229: a
+ * pattern of the shapes a formula takes always missed one). Words in brackets stay ("Home (start, 8 am)", "公园（东门、西门）":
+ * its confirmation review).
  */
 function stripWrittenCoordinates(label: string): string {
-  const text = label.replace(/\s*[.。;；!！]?\s*$/u, "");
+  const text = label.replace(/[\s.。;；!！?？…]*$/u, "");
   if (!/[)）]$/u.test(text)) return label;
   let depth = 0;
-  let comma = false;
+  const commas: number[] = [];
   for (let index = text.length - 1; index >= 0; index -= 1) {
     const char = text[index]!;
     if (char === ")" || char === "）") depth += 1;
     else if (char === "(" || char === "（") {
       depth -= 1;
-      if (depth === 0) return comma ? text.slice(0, index).replace(/\s*[:：]?\s*$/u, "") : label;
-    } else if (depth === 1 && /[,，、]/u.test(char)) comma = true;
+      if (depth > 0) continue;
+      if (commas.length !== 1) return label;
+      const sides = [text.slice(index + 1, commas[0]), text.slice(commas[0]! + 1, text.length - 1)];
+      return sides.every(isWrittenValue) ? text.slice(0, index).replace(/\s*[:：=＝]?\s*$/u, "") : label;
+    } else if (depth === 1 && /[,，]/u.test(char)) commas.push(index);
   }
   return label;
+}
+
+/** A number or formula as the lesson writes one: digits, n1…, x and y, sqrt, pi, √, π and operators. */
+function isWrittenValue(side: string): boolean {
+  const value = side.trim();
+  return /[\dxyn√π]/u.test(value) && /^(?:\d|\.|\s|[-+−*/×÷^()（）√π]|sqrt|pi|n\d+|[xy]\d*)+$/u.test(value);
 }
 
 /**
  * A point's label when the player writes its coordinates after it (`show_coordinates`): the label's words without the
  * coordinates the model also wrote at its end, which the player already shows and keeps up to date as the point moves
  * (paid run 2: FIG-06's "A(1,1)" showed as "A(1,1)(1, 1)", and FIG-01's moving "School (2, 5)" kept its first
- * position beside the new one). A label of only coordinates, like an empty one, shows the coordinates alone (review of
- * #229: not the point's name, which the model did not ask to show).
- */
-/**
- * A shown point's label: its label, or (none written) its name when coordinates are written into it ("B(2,1)"), each
- * without them. The name stays the point's reference (review of #229, Codex).
+ * position beside the new one). A label of only coordinates shows the coordinates alone (review of #229: not the
+ * point's name, which the model did not ask to show). With no label written (an empty one is none, as `present` reads
+ * it), the name when coordinates are written into it ("B(2,1)" shows "B"); the name stays the point's reference
+ * (review of #229, Codex).
  */
 function shownLabel(point: Record<string, Json>): Json {
-  if (typeof point.label === "string") return withoutCoordinates(point.label);
+  if (typeof point.label === "string" && point.label.trim() !== "") return withoutCoordinates(point.label);
   if (typeof point.name !== "string") return point.label;
   const stripped = withoutCoordinates(point.name);
   return stripped !== point.name.trim() ? stripped : point.label;

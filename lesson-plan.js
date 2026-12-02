@@ -21223,22 +21223,29 @@ function buildModelFigure(options) {
   return { ...built, degree_numbers: built.degree_numbers.map(alias) };
 }
 function stripWrittenCoordinates(label) {
-  const text5 = label.replace(/\s*[.。;；!！]?\s*$/u, "");
+  const text5 = label.replace(/[\s.。;；!！?？…]*$/u, "");
   if (!/[)）]$/u.test(text5)) return label;
   let depth = 0;
-  let comma = false;
+  const commas = [];
   for (let index = text5.length - 1; index >= 0; index -= 1) {
     const char = text5[index];
     if (char === ")" || char === "\uFF09") depth += 1;
     else if (char === "(" || char === "\uFF08") {
       depth -= 1;
-      if (depth === 0) return comma ? text5.slice(0, index).replace(/\s*[:：]?\s*$/u, "") : label;
-    } else if (depth === 1 && /[,，、]/u.test(char)) comma = true;
+      if (depth > 0) continue;
+      if (commas.length !== 1) return label;
+      const sides = [text5.slice(index + 1, commas[0]), text5.slice(commas[0] + 1, text5.length - 1)];
+      return sides.every(isWrittenValue) ? text5.slice(0, index).replace(/\s*[:：=＝]?\s*$/u, "") : label;
+    } else if (depth === 1 && /[,，]/u.test(char)) commas.push(index);
   }
   return label;
 }
+function isWrittenValue(side) {
+  const value2 = side.trim();
+  return /[\dxyn√π]/u.test(value2) && /^(?:\d|\.|\s|[-+−*/×÷^()（）√π]|sqrt|pi|n\d+|[xy]\d*)+$/u.test(value2);
+}
 function shownLabel(point) {
-  if (typeof point.label === "string") return withoutCoordinates(point.label);
+  if (typeof point.label === "string" && point.label.trim() !== "") return withoutCoordinates(point.label);
   if (typeof point.name !== "string") return point.label;
   const stripped = withoutCoordinates(point.name);
   return stripped !== point.name.trim() ? stripped : point.label;
@@ -28991,7 +28998,7 @@ function offerLessonNumberNames(built, numberIndexes) {
     }
   };
   const offered = () => {
-    if (names.length === 0) throw new Error("a lesson-number name outside an object's properties needs a number to offer");
+    if (names.length === 0) throw new LessonPlanError("LESSON_PLAN_CAPABILITY_PARAMETER", "schema", "a lesson-number name outside an object's properties needs a number to offer");
     return { enum: names };
   };
   visit(schema);

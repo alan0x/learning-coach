@@ -628,8 +628,13 @@ test("paid run 2 (2026-12-01): a point whose coordinates the player shows keeps 
     // Codex: no label, coordinates written into the name: the shown label is the name without them.
     ["name", { language: "en-US", numbers: [], figure: { frame: "coordinates", x: { min: "-1", max: "5" }, y: { min: "-1", max: "5" },
       points: [{ name: "O", x: "0", y: "0" }, { name: "B(2,1)", x: "2", y: "1", show_coordinates: true }], segments: [{ from: "O", to: "B(2,1)" }] } }],
+    // Confirmation review: words in brackets with a comma stay; punctuation after the pair and "=" before it go; an empty
+    // label is no label.
+    ["words", labelled(["Home (start, 8 am)", "公园（东门、西门）", "A(2,5)?", "B = (2, 5)..."], true)],
+    ["empty-name", { language: "en-US", numbers: [], figure: { frame: "coordinates", x: { min: "-1", max: "5" }, y: { min: "-1", max: "5" },
+      points: [{ name: "O", x: "0", y: "0" }, { name: "B(2,1)", label: "", x: "2", y: "1", show_coordinates: true }], segments: [{ from: "O", to: "B(2,1)" }] } }],
   ]));
-  for (const id of ["shown", "full-width", "not-shown", "formulas", "nested", "deeper", "name"]) assert.equal(result[id].error, undefined, `${id}: ${result[id].message}`);
+  for (const id of ["shown", "full-width", "not-shown", "formulas", "nested", "deeper", "name", "words", "empty-name"]) assert.equal(result[id].error, undefined, `${id}: ${result[id].message}`);
   const labels = (id) => result[id].content.points.map((point) => point.label);
   // The words stay; a label of only coordinates shows the coordinates alone; the player writes the live ones after it.
   assert.deepEqual(labels("shown").slice(0, 3), ["School", "A", ""]);
@@ -637,6 +642,8 @@ test("paid run 2 (2026-12-01): a point whose coordinates the player shows keeps 
   assert.deepEqual(labels("nested").slice(0, 4), ["School", "C", "P", "Q"]);
   assert.deepEqual(labels("deeper").slice(0, 3), ["A", "Mid (AB)", ""]);
   assert.equal(labels("name")[1], "B");
+  assert.deepEqual(labels("words").slice(0, 4), ["Home (start, 8 am)", "公园（东门、西门）", "A", "B"]);
+  assert.equal(labels("empty-name")[1], "B");
   assert.equal(labels("full-width")[0], "学校");
   // Without show_coordinates the label is the model's, as written.
   assert.equal(labels("not-shown")[0], "School (2, 5)");
