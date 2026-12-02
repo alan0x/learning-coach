@@ -874,7 +874,12 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
             leftOut = true;
             return;
           }
-          actions.push(...visual.adder(item.parts as Record<string, unknown>, `${actionPath}.parts`).map((action) => ({ ...action, ...actionWhen(item.timing) }) as AuthoringAction));
+          // Never before the figure itself, when this moment writes it later in its speech (review of #228), as a card move.
+          const PHASES = ["before_speech", "during_speech", "after_speech"];
+          const phase = (timing: unknown) => PHASES.indexOf(String(timing ?? "during_speech"));
+          const written = writtenHere.get(visual);
+          const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
+          actions.push(...visual.adder(item.parts as Record<string, unknown>, `${actionPath}.parts`).map((action) => ({ ...action, ...when }) as AuthoringAction));
         } else if (movers.has(item.number)) {
           const { visual, capability } = movers.get(item.number)!;
           if (!moved.has(visual)) {

@@ -124,6 +124,9 @@ export class CompiledVisualRegistry {
   private readonly cards = new Map<string, RenderedVisual[]>();
 
   reuse(visual: CompiledVisual): CompiledVisual {
+    // A figure that later moments add parts to (`adder`) is always its own card (review of #228): drawn as a focus on an
+    // earlier identical card it would lose its additions, and the earlier card would be revised under it.
+    if (visual.adder) return visual;
     if (this.cards.size === 0) {
       for (const action of visual.actions) {
         if (action.do !== "write" || !["plot", "geometry", "scene3d", "diagram"].includes(action.kind)) continue;

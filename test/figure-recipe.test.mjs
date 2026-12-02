@@ -492,3 +492,41 @@ test("amendment 1, item 4: a slider the outline planned that the figure never us
   assert.equal(result.length, 1, JSON.stringify(result));
   assert.match(result[0].detail, /n1, n2/u);
 });
+
+test("review of #228: an added part is refused by its own index, and an added angle's number is in degrees", () => {
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+    const run = (figure, parts, numbers) => {
+      const plan = structuredClone(retiredCubeCourse);
+      if (numbers) plan.numbers = numbers; else delete plan.numbers;
+      for (const section of plan.sections) {
+        for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
+        if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
+        if (!section.student_activities?.length) delete section.student_activities;
+        for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
+        for (const moment of section.moments) for (const action of moment.actions) {
+          if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure }, ...(numbers ? { numbers: [1] } : {}) };
+        }
+      }
+      const item = plan.sections[0].reusable_items.findIndex((each) => each.capability === "figure") + 1;
+      plan.sections[1].moments[0].actions.push({ action: "card_add", card: { section: 1, item }, parts });
+      try {
+        const compiled = api.compileAndValidateLessonPlan(plan, { language: "en-US" });
+        return { variables: compiled.lesson.lesson.variables ?? [] };
+      } catch (error) {
+        return { error: error.code, path: error.path, message: error.message };
+      }
+    };
+    const square = { frame: "plain", points: [{ name: "A", x: "0", y: "0" }, { name: "B", x: "2", y: "0" }, { name: "C", x: "2", y: "2" }, { name: "D", x: "0", y: "2" }], polygons: [{ corners: ["A", "B", "C", "D"] }] };
+    const bad = run(square, { points: [{ name: "Q", crossing: "lines", of: ["A", "C", "B"] }] });
+    const turned = { frame: "plain", points: [{ name: "O", x: "0", y: "0" }, { name: "P", x: "n1", y: "0" }], segments: [{ from: "O", to: "P" }] };
+    const degrees = run(turned, { points: [{ name: "R", from: "O", distance: "2", angle: "n1" }] }, [{ initial: 40, min: 10, max: 80, label: "a" }]);
+    console.log(JSON.stringify({ bad, degrees }));
+  `);
+  assert.equal(result.bad.error, "LESSON_PLAN_CAPABILITY_PARAMETER", JSON.stringify(result.bad));
+  assert.match(result.bad.path, /\.parts\.points\[0\]\.of$/u);
+  assert.doesNotMatch(result.bad.path, /figure\.points\[4\]/u);
+  assert.equal(result.degrees.error, undefined, result.degrees.message);
+  assert.equal(result.degrees.variables.find((variable) => variable.as === "number_01")?.unit, "°");
+});

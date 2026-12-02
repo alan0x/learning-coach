@@ -1,8 +1,9 @@
 // The figure (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1, scope note docs/instrument-plan/figure-scope.md):
 // points, segments, rays, lines, polygons, circles, arcs and angle marks from typed values, on a numbered plane, a plain
 // grid or a plain page. The model writes the figure in `parameters.figure`; OLL's figure builder draws it. Every length
-// and angle shown is computed by the player, never written by the model, and a figure is never revised (scope note,
-// decisions 2 and 3).
+// and angle shown is computed by the player, never written by the model (scope note, decision 2). Since amendment 1
+// (owner, 2026-12-01) a later moment adds parts to it (`figureAdder`): the figure is revised with every part and its
+// bindings.
 //
 // The model writes each value as text: a number ("3", "-1.5") or a short formula in the lesson numbers ("n1", "180-n1").
 // The program reads which lesson numbers a figure uses from those formulas (`numbers_in_parameters`) and hands the
@@ -44,7 +45,8 @@ function figureValues(figure: FigureRecord): Array<{ value: Json; angle: boolean
     if (point.move === "slide") values.push({ value: by[0], angle: false }, { value: by[1], angle: false });
     if (point.move === "turn") values.push({ value: by[0], angle: true });
     if (point.move === "scale") values.push({ value: by[0], angle: false });
-    for (const radius of Array.isArray(point.radii) ? point.radii : []) values.push({ value: radius, angle: false });
+    // Radii mean something only for a crossing of circles (review of #228: a leftover one on lines declared a dead slider).
+    if (point.crossing === "circles") for (const radius of Array.isArray(point.radii) ? point.radii : []) values.push({ value: radius, angle: false });
   }
   for (const circle of list(figure.circles)) values.push({ value: circle.radius, angle: false });
   for (const arc of list(figure.arcs)) values.push({ value: arc.radius, angle: false }, { value: arc.from, angle: true }, { value: arc.to, angle: true });
@@ -149,10 +151,13 @@ export function buildModelFigure(options: {
     if (ways !== 1) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "give a point one way: x and y; from, distance and angle; image_of and move; or crossing");
     if (present(point.crossing)) {
       // Amendment 1: where two fixed circles or two fixed lines cross, computed by the builder.
-      const of = Array.isArray(point.of) ? point.of.map((each, index) => name(each, `${at}.of[${index}]`)) : [];
+      if (!Array.isArray(point.of)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.of`, "of is a list of point names");
+      const of = point.of.map((each, index) => name(each, `${at}.of[${index}]`));
       if (point.crossing === "circles") {
-        const radii = Array.isArray(point.radii) ? point.radii : [];
+        if (!Array.isArray(point.radii)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.radii`, "radii is a list of two radii");
+        const radii = point.radii;
         if (of.length !== 2 || radii.length !== 2) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "a crossing of circles: of is the two centers, radii their two radii");
+        if (present(point.side) && point.side !== "left" && point.side !== "right") fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.side`, "side is left or right");
         const side = point.side === "left" || point.side === "right" ? { side: point.side } : {};
         return { ...common, crossing: { circles: [{ center: of[0]!, radius: value(radii[0], `${at}.radii[0]`) }, { center: of[1]!, radius: value(radii[1], `${at}.radii[1]`) }], ...side } };
       }
@@ -219,7 +224,8 @@ export function buildModelFigure(options: {
       const common = { center: name(arc.center, `${at}.center`), ...label(arc.label), ...appears(arc.appears, `${at}.appears`) };
       // Amendment 1: a compass arc through one or two fixed points; its radius and ends are computed.
       if (present(arc.through)) {
-        const through = Array.isArray(arc.through) ? arc.through.map((each, k) => name(each, `${at}.through[${k}]`)) : [];
+        if (!Array.isArray(arc.through)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.through`, "through is a list of one or two point names");
+        const through = arc.through.map((each, k) => name(each, `${at}.through[${k}]`));
         return { ...common, through };
       }
       return { ...common, radius: value(arc.radius, `${at}.radius`), from: value(arc.from, `${at}.from`), to: value(arc.to, `${at}.to`) };
@@ -310,7 +316,21 @@ export function figureAdder(options: {
     }
     const other = figureNumbers({ figure: next }).find((number) => !own.has(number));
     if (other !== undefined) fail("LESSON_PLAN_NUMBER_REFERENCE", path, `added parts use the figure's own lesson numbers only; n${other} is not one of them`);
-    const built = buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure: next, plan: options.plan, path, ...(axes ? { keep_axes: axes } : {}) });
+    // An added part's angle is in degrees as the figure's own are (review of #228).
+    figureDegreeUnits({ parameters: { figure: next } } as unknown as LessonPlanVisualContent, options.plan, path);
+    // A refusal names the added part as the moment wrote it (review of #228): its own index, not its place in the figure.
+    const drawn = Object.fromEntries(FIGURE_PART_FIELDS.map((field) => [field, list(current[field]).length]));
+    let built: ReturnType<typeof buildModelFigure>;
+    try {
+      built = buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure: next, plan: options.plan, path, ...(axes ? { keep_axes: axes } : {}) });
+    } catch (error) {
+      const own = (text: string) => text.replace(new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\.figure\\.(${FIGURE_PART_FIELDS.join("|")})\\[(\\d+)\\]`, "gu"),
+        (_match, field: string, index: string) => Number(index) >= drawn[field]! ? `${path}.${field}[${Number(index) - drawn[field]!}]` : `${path} (the figure's ${field}[${index}], already drawn)`);
+      const failure = error as Error & { path?: string };
+      if (typeof failure.path === "string") failure.path = own(failure.path);
+      failure.message = own(failure.message);
+      throw failure;
+    }
     current = next;
     const write = built.actions[0] as { content: Record<string, unknown> };
     axes = frameOf(write.content) ?? axes;

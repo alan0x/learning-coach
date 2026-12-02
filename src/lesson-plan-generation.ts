@@ -1191,6 +1191,15 @@ function sanitizeNonessentialVisuals(
             continue;
           }
           next.card = card;
+        } else if (next.action === "card_add") {
+          // Parts added to a figure follow its slot as a card move does (review of #228): renumbered with it, or taken out
+          // with it, recorded.
+          const card = normalizeCardSlot(next.card);
+          if (!card) {
+            adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_add" });
+            continue;
+          }
+          next.card = card;
         } else if (next.action === "create") {
           const reference = normalizeReference(next.placement?.reference, sectionNumber);
           if (next.placement && next.placement.reference && !reference) {

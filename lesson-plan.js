@@ -20993,7 +20993,7 @@ function figureValues(figure) {
     if (point.move === "slide") values.push({ value: by[0], angle: false }, { value: by[1], angle: false });
     if (point.move === "turn") values.push({ value: by[0], angle: true });
     if (point.move === "scale") values.push({ value: by[0], angle: false });
-    for (const radius of Array.isArray(point.radii) ? point.radii : []) values.push({ value: radius, angle: false });
+    if (point.crossing === "circles") for (const radius of Array.isArray(point.radii) ? point.radii : []) values.push({ value: radius, angle: false });
   }
   for (const circle of list3(figure.circles)) values.push({ value: circle.radius, angle: false });
   for (const arc of list3(figure.arcs)) values.push({ value: arc.radius, angle: false }, { value: arc.from, angle: true }, { value: arc.to, angle: true });
@@ -21079,10 +21079,13 @@ function buildModelFigure(options) {
     const ways = [present(point.x) || present(point.y), present(point.from), present(point.image_of), present(point.crossing)].filter(Boolean).length;
     if (ways !== 1) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "give a point one way: x and y; from, distance and angle; image_of and move; or crossing");
     if (present(point.crossing)) {
-      const of = Array.isArray(point.of) ? point.of.map((each, index2) => name(each, `${at2}.of[${index2}]`)) : [];
+      if (!Array.isArray(point.of)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.of`, "of is a list of point names");
+      const of = point.of.map((each, index2) => name(each, `${at2}.of[${index2}]`));
       if (point.crossing === "circles") {
-        const radii = Array.isArray(point.radii) ? point.radii : [];
+        if (!Array.isArray(point.radii)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.radii`, "radii is a list of two radii");
+        const radii = point.radii;
         if (of.length !== 2 || radii.length !== 2) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "a crossing of circles: of is the two centers, radii their two radii");
+        if (present(point.side) && point.side !== "left" && point.side !== "right") fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.side`, "side is left or right");
         const side = point.side === "left" || point.side === "right" ? { side: point.side } : {};
         return { ...common, crossing: { circles: [{ center: of[0], radius: value2(radii[0], `${at2}.radii[0]`) }, { center: of[1], radius: value2(radii[1], `${at2}.radii[1]`) }], ...side } };
       }
@@ -21158,7 +21161,8 @@ function buildModelFigure(options) {
       const at2 = `${path}.arcs[${index}]`;
       const common = { center: name(arc.center, `${at2}.center`), ...label(arc.label), ...appears(arc.appears, `${at2}.appears`) };
       if (present(arc.through)) {
-        const through = Array.isArray(arc.through) ? arc.through.map((each, k) => name(each, `${at2}.through[${k}]`)) : [];
+        if (!Array.isArray(arc.through)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.through`, "through is a list of one or two point names");
+        const through = arc.through.map((each, k) => name(each, `${at2}.through[${k}]`));
         return { ...common, through };
       }
       return { ...common, radius: value2(arc.radius, `${at2}.radius`), from: value2(arc.from, `${at2}.from`), to: value2(arc.to, `${at2}.to`) };
@@ -21228,7 +21232,21 @@ function figureAdder(options) {
     }
     const other = figureNumbers({ figure: next }).find((number) => !own.has(number));
     if (other !== void 0) fail2("LESSON_PLAN_NUMBER_REFERENCE", path, `added parts use the figure's own lesson numbers only; n${other} is not one of them`);
-    const built = buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure: next, plan: options.plan, path, ...axes ? { keep_axes: axes } : {} });
+    figureDegreeUnits({ parameters: { figure: next } }, options.plan, path);
+    const drawn = Object.fromEntries(FIGURE_PART_FIELDS.map((field) => [field, list3(current[field]).length]));
+    let built;
+    try {
+      built = buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure: next, plan: options.plan, path, ...axes ? { keep_axes: axes } : {} });
+    } catch (error) {
+      const own2 = (text5) => text5.replace(
+        new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\.figure\\.(${FIGURE_PART_FIELDS.join("|")})\\[(\\d+)\\]`, "gu"),
+        (_match, field, index) => Number(index) >= drawn[field] ? `${path}.${field}[${Number(index) - drawn[field]}]` : `${path} (the figure's ${field}[${index}], already drawn)`
+      );
+      const failure = error;
+      if (typeof failure.path === "string") failure.path = own2(failure.path);
+      failure.message = own2(failure.message);
+      throw failure;
+    }
     current = next;
     const write2 = built.actions[0];
     axes = frameOf(write2.content) ?? axes;
@@ -24149,6 +24167,7 @@ function cardIdentity(kind, content) {
 var CompiledVisualRegistry = class {
   cards = /* @__PURE__ */ new Map();
   reuse(visual) {
+    if (visual.adder) return visual;
     if (this.cards.size === 0) {
       for (const action of visual.actions) {
         if (action.do !== "write" || !["plot", "geometry", "scene3d", "diagram"].includes(action.kind)) continue;
@@ -27745,7 +27764,11 @@ function compileLessonPlan(value2, options = {}) {
             leftOut = true;
             return;
           }
-          actions.push(...visual.adder(item.parts, `${actionPath}.parts`).map((action) => ({ ...action, ...actionWhen(item.timing) })));
+          const PHASES2 = ["before_speech", "during_speech", "after_speech"];
+          const phase = (timing) => PHASES2.indexOf(String(timing ?? "during_speech"));
+          const written = writtenHere.get(visual);
+          const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
+          actions.push(...visual.adder(item.parts, `${actionPath}.parts`).map((action) => ({ ...action, ...when })));
         } else if (movers.has(item.number)) {
           const { visual, capability: capability2 } = movers.get(item.number);
           if (!moved.has(visual)) {
@@ -29988,6 +30011,13 @@ function sanitizeNonessentialVisuals(outlineValue, draftValues) {
           const card = normalizeCardSlot(next.card);
           if (!card) {
             adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_move" });
+            continue;
+          }
+          next.card = card;
+        } else if (next.action === "card_add") {
+          const card = normalizeCardSlot(next.card);
+          if (!card) {
+            adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_add" });
             continue;
           }
           next.card = card;
