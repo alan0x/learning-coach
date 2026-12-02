@@ -10,6 +10,7 @@ import { PLACE_VALUE_TRADE_OPERATIONS, PLACE_VALUE_TRADE_TARGETS } from "./place
 import { MAKE_TEN_ADDENDS, MAKE_TEN_TARGETS } from "./make-ten-moves.js";
 import { COMPARE_NUMERAL_LENGTH, COMPARE_TARGETS } from "./place-value-compare-moves.js";
 import { FIGURE_FRAMES, FIGURE_MOVES } from "./figure-words.js";
+import { LESSON_NUMBER_NAME } from "../schema-marks.js";
 
 // Counts a recipe draws, as whole numbers from min to max. The compiler fits slider ranges to them and
 // refuses a stated count outside them (Coach #78); the card text quotes the same numbers.
@@ -26,14 +27,15 @@ const PLACE_VALUE_CHART_GUIDANCE_HEAD = "数位表：照读法、展开式或每
 const PLACE_VALUE_CHART_GUIDANCE_TAIL = "，也不用于低年级的十个一换一个十（用方块）。数值依次是题目的数和练习的数（另一个数，不是题目的，免得孩子照抄演示），数值写这个数本身（如 0.309），不写 0：表一开始是空的，由程序摆，写实际大小（26.075），最多三位小数。given 是卡片上给出的：摆数写 name（读法）、expanded（值的和，如 4,000 + 50）、expanded_factors（如 4 × 1,000 + 5 × 10）或 place_counts（如 8个千、6个十和3个一）；拆数写 numeral，拆的数有小数时整数部分英文课不超过三位、中文课不超过四位。只有一位不是零的数（4000、0.05）不用 expanded，也不拆。带乘号的小数写法（3 × (1/10)）只用于英文五年级的小数题或题目自己这样写；中文课用 place_counts（3个0.1、9个0.01和2个0.001）或值的和（0.3 + 0.09 + 0.002）。卡片上的读法、展开式和数字都由程序写。摆数演示时把题目的数动画到表上现在的值：从 0 起，每一步摆上一位或几位，通常从最高位起（60408：先到 60000，再到 60400，最后 60408）；后面的节再写这个数，表不变。拆数演示时把题目的数动画到表上还剩的：每一步拿出一位或几位，如 60408 先到 408，再到 8，最后到 0。练习的数是孩子课后自己做的：课上可以说“课后试试……”，但不讲它怎么做、不写出它的算式、不说它的答案，outline 也不为它安排一节。练习：要留练习时写一道 card_activities，孩子在表上摆出或拆开练习的数；摆数题的 goal 和提示不写练习的数（卡片上已经给出它的读法或展开式）；拆完以后程序出一行空，写每一部分是多少。说数位用名字（千位、十分位、hundreds），不说怎么点卡片";
 
 // The figure's card text (scope note, 2026-11-30): what the model writes, in the order it writes it.
-const FIGURE_GUIDANCE = "图形：在坐标平面（frame 写 coordinates）、只有格子的网格（grid）或白纸（plain）上画点、线段、射线、直线、多边形、圆、圆弧和角。点按题目命名，位置四选一：x 和 y；from 一个点，写 distance 和 angle（度，从向右开始逆时针）；image_of 一个点，写 move 和 by：slide 的 by 是 [向右, 向上]，turn 是 [角度, 中心点]，reflect 是 [两个点]（关于过这两点的直线），scale 是 [倍数, 中心点]；两个圆或两条直线的交点写 crossing，不要自己算：circles 的 of 写两个圆心、radii 写两个半径、side 写 left 或 right（从第一个圆心看第二个圆心，左边或右边那个交点），lines 的 of 写四个点（前两个一条直线，后两个一条直线）。大纲为图形定的数（n1、n2…）要写进图形：哪个坐标、长度或角度随它变，就在那里写 n1，不写它的初值（写成初值，滑杆就没了）；也可以写短公式（180-n1、2*n1）。不随滑杆变的写数。长度和角度由程序算，不写度量：要显示长度给线段写 show_length，要显示角的大小写 show: size（mark 只画记号，直角画成方块）；要显示会动的点的坐标写 show_coordinates；题目问的量在它的线段、多边形、圆或圆弧上写 label \"?\"。segments 的 kind 写 ray 或 line 时由程序延长到边。作图的弧写 through（弧经过的一两个点，多半是交点），不写 radius、from、to。后面讲到图上还没有的部分（连一条线、一个新的点或交点、一个角），在那一刻用 figure_additions 加上：course_visual 写这张图，再写要加的部分，写法和图形里一样，已有的点按名字用；不要重画整张图。appears 只用于第一节里分步作图（number 写 n1，from 写它出现时 n1 的值），不要用在随滑杆运动的部分上（运动时会看不见）。coordinates 和 grid 都要写 x、y 的 min 和 max；plain 不写，由程序按点的位置定范围。辅助点写 hidden。最多 12 个点；圆和圆弧合计最多 8 个；线段、多边形和角合计最多 16 个；一个公式最多 32 个字符。不画曲线（用函数图）。";
+const FIGURE_GUIDANCE = "图形：在坐标平面（frame 写 coordinates）、只有格子的网格（grid）或白纸（plain）上画点、线段、射线、直线、多边形、圆、圆弧和角。点按题目命名，位置四选一：x 和 y；from 一个点，写 distance 和 angle（度，从向右开始逆时针）；image_of 一个点，写 move 和 by：slide 的 by 是 [向右, 向上]，turn 是 [角度, 中心点]，reflect 是 [两个点]（关于过这两点的直线），scale 是 [倍数, 中心点]；两个圆或两条直线的交点写 crossing，不要自己算：circles 的 of 写两个圆心、radii 写两个半径、side 写 left 或 right（从第一个圆心看第二个圆心，左边或右边那个交点），lines 的 of 写四个点（前两个一条直线，后两个一条直线）。大纲为图形定的数（n1、n2…）要写进图形：哪个坐标、长度或角度随它变，就在那里写 n1，不写它的初值（写成初值，滑杆就没了）；也可以写短公式（180-n1、2*n1）。不随滑杆变的写数。长度和角度由程序算，不写度量：要显示长度给线段写 show_length，要显示角的大小写 show: size（mark 只画记号，直角画成方块）；要显示会动的点的坐标写 show_coordinates（坐标由程序写在名字后面并随点更新，label 不写坐标：写 学校，不写 学校 (2, 5)）；题目问的量在它的线段、多边形、圆或圆弧上写 label \"?\"。segments 的 kind 写 ray 或 line 时由程序延长到边。作图的弧写 through（弧经过的一两个点，多半是交点），不写 radius、from、to。后面讲到图上还没有的部分（连一条线、一个新的点或交点、一个角），在那一刻用 figure_additions 加上：course_visual 写这张图，再写要加的部分，写法和图形里一样，已有的点按名字用；不要重画整张图。appears 只用于第一节里分步作图（number 写 n1，from 写它出现时 n1 的值），不要用在随滑杆运动的部分上（运动时会看不见）。coordinates 和 grid 都要写 x、y 的 min 和 max；plain 不写，由程序按点的位置定范围。辅助点写 hidden。最多 12 个点；圆和圆弧合计最多 8 个；线段、多边形和角合计最多 16 个；一个公式最多 32 个字符。不画曲线（用函数图）。";
 
 // The figure's provider-schema pieces (OLL decision 0030), here so its recipe's later parts (`card_additions`) take the
 // same parts as its create. Every value is text, a number or a short formula in the lesson numbers: a number field becomes
 // a decimal's mantissa and scale in the provider schema, and ten of them made the figure about 2 KB larger. Points come
 // first, as the solids' array does: the provider writes properties in schema order.
 const FIGURE_TEXT = { type: "string" } as const;
-const FIGURE_APPEARS = { type: "object", properties: { number: FIGURE_TEXT, from: FIGURE_TEXT } } as const;
+// `number` names a lesson number (n1): the section schema offers the section's numbers only (schema-marks.ts).
+const FIGURE_APPEARS = { type: "object", properties: { number: LESSON_NUMBER_NAME, from: FIGURE_TEXT } } as const;
 const FIGURE_AXIS = { type: "object", properties: { min: FIGURE_TEXT, max: FIGURE_TEXT, label: FIGURE_TEXT } } as const;
 const FIGURE_NAMES = (maxItems: number) => ({ type: "array", maxItems, items: FIGURE_TEXT }) as const;
 const FIGURE_PARTS = {

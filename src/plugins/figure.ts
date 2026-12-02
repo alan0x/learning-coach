@@ -131,7 +131,13 @@ export function buildModelFigure(options: {
     if (!isRecord(raw) || typeof raw.number !== "string" || from === undefined) {
       fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, "appears names a lesson number (n1) and the value it shows the part from");
     }
-    return { appears: { number: raw.number.trim(), from } };
+    // The number by its name, never its position or its value: "1" is not read as n1 (paid run 2, FIG-01).
+    const number = raw.number.trim();
+    const index = /^n(\d{1,2})$/u.exec(number);
+    if (!index || !plan.numbers?.[Number(index[1]) - 1]) {
+      fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.number`, `appears.number names one of the lesson's numbers as n1, n2…; '${number}' is not one`);
+    }
+    return { appears: { number, from } };
   };
   const axis = (raw: Json, at: string) => {
     if (!present(raw)) return undefined;
@@ -143,7 +149,7 @@ export function buildModelFigure(options: {
   const points: FigurePoint[] = list(figure.points).map((point, index) => {
     const at = `${path}.points[${index}]`;
     const common = {
-      name: name(point.name, `${at}.name`), ...label(point.label),
+      name: name(point.name, `${at}.name`), ...label(point.show_coordinates === true ? withoutCoordinates(point.label) : point.label),
       ...(point.hidden === true ? { hidden: true } : {}), ...(point.show_coordinates === true ? { show_coordinates: true } : {}),
       ...appears(point.appears, `${at}.appears`),
     };
@@ -252,6 +258,21 @@ export function buildModelFigure(options: {
     fail("LESSON_PLAN_CAPABILITY_PARAMETER", path, "the figure's formulas are too long once written out: use shorter formulas or fewer lesson numbers in one formula");
   }
   return { ...built, degree_numbers: built.degree_numbers.map(alias) };
+}
+
+/** A coordinate pair written at a label's end: "(2, 5)", "（2，5）", ": (-1.5, 3)". */
+const WRITTEN_COORDINATES = /\s*[:：]?\s*[(（]\s*[-+−]?\d+(?:\.\d+)?\s*[,，、]\s*[-+−]?\d+(?:\.\d+)?\s*[)）]\s*$/u;
+
+/**
+ * A point's label when the player writes its coordinates after it (`show_coordinates`): the label's words without the
+ * coordinates the model also wrote at its end, which the player already shows and keeps up to date as the point moves
+ * (paid run 2: FIG-06's "A(1,1)" showed as "A(1,1)(1, 1)", and FIG-01's moving "School (2, 5)" kept its first
+ * position beside the new one). A label of only coordinates leaves the point's name.
+ */
+function withoutCoordinates(label: Json): Json {
+  if (typeof label !== "string") return label;
+  const words = label.replace(WRITTEN_COORDINATES, "").trim();
+  return words || undefined;
 }
 
 /** OLL's longest binding formula. */
