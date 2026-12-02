@@ -283,7 +283,7 @@ test("a stubbed generation run: the model's figure is lowered, reads its lesson 
   assert.deepEqual(result.content.angle_marks.map((mark) => mark.show), ["size", "size"]);
   const angle = result.variables.find((variable) => variable.as === "number_01");
   assert.deepEqual([angle.initial, angle.min, angle.max, angle.unit], [65, 10, 170, "°"]);
-  assert.deepEqual(result.plugins, { math: "0.14.0", shared: "0.1.0" });
+  assert.deepEqual(result.plugins, { math: "0.15.0", shared: "0.1.0" });
 });
 
 test("review of #226: the model's own formula length, empty fields left out, its own words in a refusal, the right section", () => {
@@ -647,4 +647,68 @@ test("paid run 2 (2026-12-01): a point whose coordinates the player shows keeps 
   assert.equal(labels("full-width")[0], "学校");
   // Without show_coordinates the label is the model's, as written.
   assert.equal(labels("not-shown")[0], "School (2, 5)");
+});
+
+test("amendment 2 (after paid run 2): crossings and an arc through points that a slider moves compile as constructions the player computes", () => {
+  // FIG-05 as the model would write it now: the parallels, and a line turning about M that crosses them at P and Q.
+  const parallels = {
+    language: "zh-CN", numbers: [{ initial: 50, min: 30, max: 150, label: "截线的角度", unit: "度" }],
+    figure: {
+      frame: "plain",
+      points: [
+        { name: "a1", x: "-4", y: "1", hidden: true }, { name: "a2", x: "4", y: "1", hidden: true },
+        { name: "b1", x: "-4", y: "-1", hidden: true }, { name: "b2", x: "4", y: "-1", hidden: true },
+        { name: "M", x: "0", y: "0", hidden: true }, { name: "T", from: "M", distance: "3", angle: "n1", hidden: true },
+        { name: "P", crossing: "lines", of: ["a1", "a2", "M", "T"] }, { name: "Q", crossing: "lines", of: ["b1", "b2", "M", "T"] },
+      ],
+      segments: [{ from: "a1", to: "a2", kind: "line" }, { from: "b1", to: "b2", kind: "line" }, { from: "Q", to: "P", kind: "line" }],
+      angles: [{ at: "P", from: "a2", to: "T", show: "size", label: "∠1" }, { at: "Q", from: "b2", to: "P", show: "size", label: "∠2" }],
+    },
+  };
+  // A compass whose opening is the slider, and FIG-08's arc through a point that turns.
+  const compass = {
+    language: "en-US", numbers: [{ initial: 4, min: 3.5, max: 6, label: "opening" }],
+    figure: {
+      frame: "plain",
+      points: [
+        { name: "A", x: "-3", y: "0" }, { name: "B", x: "3", y: "0" },
+        { name: "C", crossing: "circles", of: ["A", "B"], radii: ["n1", "n1"], side: "left" },
+      ],
+      segments: [{ from: "A", to: "C" }, { from: "B", to: "C" }],
+    },
+  };
+  const arc = {
+    language: "en-US", numbers: [{ initial: 40, min: 10, max: 80, label: "half the central angle" }],
+    figure: {
+      frame: "plain",
+      points: [{ name: "O", x: "0", y: "0" }, { name: "A", x: "4", y: "0" }, { name: "B", from: "O", distance: "4", angle: "2*n1" }],
+      segments: [{ from: "O", to: "A" }, { from: "O", to: "B" }],
+      arcs: [{ center: "O", through: ["A", "B"] }],
+    },
+  };
+  // Measuring a point from a crossing that moves has no formula: refused with its reason.
+  const measured = { ...parallels, figure: { ...parallels.figure, points: [...parallels.figure.points, { name: "R", from: "P", distance: "1", angle: "0" }] } };
+  const result = withTrial(compileScript([["parallels", parallels], ["compass", compass], ["arc", arc], ["measured", measured]]));
+  for (const id of ["parallels", "compass", "arc"]) assert.equal(result[id].error, undefined, `${id}: ${result[id].path} ${result[id].message}`);
+
+  const points = result.parallels.content.points;
+  const crossing = (label) => points.find((point) => point.label === label).crossing;
+  assert.deepEqual(crossing("P").lines.length, 4);
+  assert.deepEqual(crossing("Q").lines.length, 4);
+  const p = points.find((point) => point.label === "P");
+  assert.ok(Math.abs(p.x - 1 / Math.tan(50 * Math.PI / 180)) < 1e-9 && p.y === 1, `P at the starting angle: ${p.x}, ${p.y}`);
+  assert.ok(!result.parallels.content.bindings.some((binding) => /\.(x|y)$/u.test(binding.target) && binding.target.startsWith(p.as)), "a crossing's place is never bound");
+
+  const c = result.compass.content.points.find((point) => point.label === "C");
+  assert.deepEqual([c.crossing.circles.length, c.crossing.side], [2, "left"]);
+  for (const radius of ["first_radius", "second_radius"]) {
+    assert.ok(result.compass.content.bindings.some((binding) => binding.target === `${c.as}.${radius}` && /number_01/u.test(binding.expression)), `${radius} follows the opening`);
+  }
+
+  const [drawn] = result.arc.content.arcs;
+  assert.equal(drawn.through.length, 2);
+  assert.ok(!result.arc.content.bindings.some((binding) => binding.target.startsWith(`${drawn.as}.`)), "an arc through points is never bound");
+
+  assert.equal(result.measured.error, "LESSON_PLAN_CAPABILITY_PARAMETER");
+  assert.match(result.measured.message, /crossing a lesson number moves/u);
 });

@@ -7842,6 +7842,18 @@ var v0_1_schema_default = {
               visible: { type: "boolean" },
               show_coordinates: { const: true },
               appears_from: { $ref: "#/$defs/geometryAppearsFrom" },
+              crossing: {
+                type: "object",
+                additionalProperties: false,
+                oneOf: [{ required: ["lines"], not: { anyOf: [{ required: ["side"] }, { required: ["circles"] }] } }, { required: ["circles", "side"], not: { required: ["lines"] } }],
+                properties: {
+                  lines: { type: "array", minItems: 4, maxItems: 4, items: { $ref: "#/$defs/alias" } },
+                  circles: { type: "array", minItems: 2, maxItems: 2, items: { $ref: "#/$defs/alias" } },
+                  side: { enum: ["left", "right"] }
+                }
+              },
+              first_radius: { type: "number", exclusiveMinimum: 0 },
+              second_radius: { type: "number", exclusiveMinimum: 0 },
               interaction: {
                 type: "object",
                 required: ["kind", "variable", "center"],
@@ -7941,7 +7953,8 @@ var v0_1_schema_default = {
               end_angle: { type: "number" },
               filled: { type: "boolean" },
               label: { type: "string" },
-              appears_from: { $ref: "#/$defs/geometryAppearsFrom" }
+              appears_from: { $ref: "#/$defs/geometryAppearsFrom" },
+              through: { type: "array", minItems: 1, maxItems: 2, items: { $ref: "#/$defs/alias" } }
             }
           }
         },
@@ -8693,6 +8706,122 @@ function solidFaceKeys(object2) {
 }
 function solidFaceTarget(objectId, face) {
   return `${objectId}-${face}-face`;
+}
+
+// node_modules/octos-lesson-language/dist/packages/core/src/geometry-constructions.js
+function evaluateGeometryConstructions(content) {
+  const points = Array.isArray(content.points) ? content.points : [];
+  const arcs = Array.isArray(content.arcs) ? content.arcs : [];
+  if (!points.some(isGeometryCrossing) && !arcs.some(isArcThrough))
+    return;
+  const byId = /* @__PURE__ */ new Map();
+  for (const point of points)
+    if (point && typeof point.id === "string")
+      byId.set(point.id, point);
+  const place5 = (id) => {
+    const point = typeof id === "string" ? byId.get(id) : void 0;
+    if (!point || point.binding_undefined === true)
+      return void 0;
+    const [x, y] = [Number(point.x), Number(point.y)];
+    return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : void 0;
+  };
+  for (const point of points) {
+    if (!isGeometryCrossing(point))
+      continue;
+    if (point.binding_undefined === true)
+      continue;
+    const crossing = point.crossing;
+    const found = Array.isArray(crossing.lines) ? geometryLinesCrossing(crossing.lines.map(place5)) : Array.isArray(crossing.circles) ? geometryCirclesCrossing(crossing.circles.map(place5), [Number(point.first_radius), Number(point.second_radius)], crossing.side === "right" ? "right" : "left") : void 0;
+    if (found) {
+      [point.x, point.y] = [roundGeometry(found[0]), roundGeometry(found[1])];
+      delete point.binding_undefined;
+    } else {
+      point.binding_undefined = true;
+    }
+  }
+  for (const arc of arcs) {
+    if (!isArcThrough(arc))
+      continue;
+    const center = place5(arc.center);
+    const through = arc.through.map(place5);
+    const sweep = center && through.every(Boolean) ? geometryArcThrough(center, through) : void 0;
+    if (sweep) {
+      [arc.radius, arc.start_angle, arc.end_angle] = sweep.map(roundGeometry);
+      delete arc.binding_undefined;
+    } else {
+      arc.binding_undefined = true;
+    }
+  }
+}
+function isGeometryCrossing(point) {
+  const crossing = point?.crossing;
+  return Boolean(crossing && typeof crossing === "object" && (Array.isArray(crossing.lines) || Array.isArray(crossing.circles)));
+}
+function isArcThrough(arc) {
+  return Array.isArray(arc?.through);
+}
+function clearGeometryConstructionMarks(content) {
+  for (const point of Array.isArray(content.points) ? content.points : [])
+    if (isGeometryCrossing(point))
+      delete point.binding_undefined;
+  for (const arc of Array.isArray(content.arcs) ? content.arcs : [])
+    if (isArcThrough(arc))
+      delete arc.binding_undefined;
+}
+function geometryLinesCrossing(ends, parallel = 1e-9) {
+  if (ends.length !== 4 || ends.some((end) => end === void 0))
+    return void 0;
+  const [p1, p2, p3, p4] = ends;
+  const [d1x, d1y, d2x, d2y] = [p2[0] - p1[0], p2[1] - p1[1], p4[0] - p3[0], p4[1] - p3[1]];
+  const scale2 = Math.max(Math.hypot(d1x, d1y), 1e-300) * Math.max(Math.hypot(d2x, d2y), 1e-300);
+  const det = d1x * d2y - d1y * d2x;
+  if (Math.hypot(d1x, d1y) < 1e-12 || Math.hypot(d2x, d2y) < 1e-12 || Math.abs(det) < parallel * scale2)
+    return void 0;
+  const t = ((p3[0] - p1[0]) * d2y - (p3[1] - p1[1]) * d2x) / det;
+  return [p1[0] + t * d1x, p1[1] + t * d1y];
+}
+function geometryCirclesCrossing(centers, radii, side) {
+  if (centers.length !== 2 || centers.some((center) => center === void 0))
+    return void 0;
+  const [[c1x, c1y], [c2x, c2y]] = centers;
+  const [r1, r2] = radii;
+  const d = Math.hypot(c2x - c1x, c2y - c1y);
+  if (!(d > 0) || !(r1 > 0) || !(r2 > 0))
+    return void 0;
+  const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+  const h2 = r1 * r1 - a * a;
+  if (h2 < -1e-9 * Math.max(r1 * r1, r2 * r2, d * d))
+    return void 0;
+  const h = Math.sqrt(Math.max(0, h2));
+  const [ux, uy] = [(c2x - c1x) / d, (c2y - c1y) / d];
+  const sign = side === "right" ? -1 : 1;
+  return [c1x + a * ux - sign * h * uy, c1y + a * uy + sign * h * ux];
+}
+function geometryArcThrough(center, through) {
+  const [cx, cy] = center;
+  const first = through[0];
+  if (!first)
+    return void 0;
+  const radius = Math.hypot(first[0] - cx, first[1] - cy);
+  if (!(radius > 1e-12))
+    return void 0;
+  const angle = ([x, y]) => Math.atan2(y - cy, x - cx) * 180 / Math.PI;
+  let low, high;
+  const second = through[1];
+  if (second) {
+    if (!(Math.hypot(second[0] - cx, second[1] - cy) > 1e-12))
+      return void 0;
+    const start = angle(first);
+    const turn2 = (angle(second) - start + 540) % 360 - 180;
+    [low, high] = turn2 >= 0 ? [start - 12, start + turn2 + 12] : [start + turn2 - 12, start + 12];
+  } else {
+    [low, high] = [angle(first) - 25, angle(first) + 25];
+  }
+  return [radius, low * Math.PI / 180, high * Math.PI / 180];
+}
+function roundGeometry(value2) {
+  const rounded = Number(value2.toFixed(12));
+  return Object.is(rounded, -0) ? 0 : rounded;
 }
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line.js
@@ -12465,7 +12594,8 @@ var OLL_ACTION_NAMES = [
 ];
 var OLL_BINDING_CAPABILITIES = {
   geometry: {
-    points: ["x", "y"],
+    // A crossing of circles carries its two radii (decision 0030 amendment 2).
+    points: ["x", "y", "first_radius", "second_radius"],
     circles: ["radius"],
     regular_polygons: ["sides", "radius", "rotation"],
     arcs: ["radius", "start_angle", "end_angle"]
@@ -12588,8 +12718,10 @@ var MATH_PLUGIN_MANIFEST = {
   // into the one they become (owner review, 2026-11-29; 0028 revision 5); lessons' requirements are unchanged.
   // 0.13.0: the figure, the `figure` builder on the core geometry kind (decision 0030); its lessons require the
   // player's geometry features (0.21.0), not this plugin. 0.14.0: the figure's crossings, arcs through points and
-  // coordinates that follow a point (0030 amendment 1); its lessons require the player's 0.22.0 features.
-  version: "0.14.0",
+  // coordinates that follow a point (0030 amendment 1); its lessons require the player's 0.22.0 features. 0.15.0: a
+  // crossing and an arc through points that follow the parts a lesson number moves, computed by the player (0030
+  // amendment 2); such lessons require the player's 0.23.0 `geometry:constructions`.
+  version: "0.15.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.1.0" },
   ollCore: ">=0.10.0"
@@ -12654,6 +12786,9 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   // sliders); an older player refuses the revision's bindings. A point's coordinates written by the player as it moves.
   "geometry:revised-bindings": "0.22.0",
   "geometry:point-coordinates": "0.22.0",
+  // Decision 0030 amendment 2: a crossing and an arc through points that the player computes from the figure as it
+  // stands, so they follow the parts the lesson numbers move; an older player would leave them where they started.
+  "geometry:constructions": "0.23.0",
   // Decision 0025: a card-level field bound by its bare name (the chart's number); an older player cannot place it.
   "value-bindings:card-field": "0.16.0",
   // Decision 0023 amendment 1: a row of blanks answered in one go; an older player has no such question.
@@ -14053,6 +14188,105 @@ function validateGeometryContent(action, path, variables) {
         requireString(mark.label, `${markPath}/label`);
     });
   }
+  validateGeometryConstructions(content, path);
+}
+function validateGeometryConstructions(content, path) {
+  const bindings = Array.isArray(content.bindings) ? content.bindings : [];
+  const asBinding = (binding) => binding !== null && typeof binding === "object" && !Array.isArray(binding) ? binding : void 0;
+  const bound = new Set(bindings.flatMap((binding) => {
+    const record10 = asBinding(binding);
+    return record10 && typeof record10.target === "string" ? [record10.target] : [];
+  }));
+  const earlier = /* @__PURE__ */ new Set();
+  const crossings = new Set(content.points.filter((point) => point && typeof point === "object" && point.crossing !== void 0).map((point) => point.as));
+  content.points.forEach((point, index) => {
+    const pointPath = `${path}/content/points/${index}`;
+    const reference = (value2, referencePath) => {
+      requireAlias(value2, referencePath);
+      if (!earlier.has(value2))
+        fail("OLL_REFERENCE_NOT_FOUND", referencePath, `A crossing reads points written before it; '${value2}' is not one`);
+      return value2;
+    };
+    const radii = ["first_radius", "second_radius"];
+    if (point.crossing === void 0) {
+      for (const radius of radii) {
+        if (point[radius] !== void 0 || bound.has(`${point.as}.${radius}`))
+          fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/${radius}`, `${radius} belongs to a crossing of circles`);
+      }
+    } else {
+      const crossingPath = `${pointPath}/crossing`;
+      requireObject(point.crossing, crossingPath);
+      const crossing = point.crossing;
+      for (const key of Object.keys(crossing)) {
+        if (!["lines", "circles", "side"].includes(key))
+          fail("OLL_INVALID_OPERATION_PAYLOAD", `${crossingPath}/${key}`, "A crossing has lines, or circles and a side");
+      }
+      if (crossing.lines === void 0 === (crossing.circles === void 0))
+        fail("OLL_INVALID_OPERATION_PAYLOAD", crossingPath, "A crossing is of two lines or of two circles");
+      if (crossing.lines !== void 0) {
+        if (!Array.isArray(crossing.lines) || crossing.lines.length !== 4)
+          fail("OLL_INVALID_OPERATION_PAYLOAD", `${crossingPath}/lines`, "Two lines: four points, the first two on one line and the last two on the other");
+        const ends = crossing.lines.map((end, end_index) => reference(end, `${crossingPath}/lines/${end_index}`));
+        if (ends[0] === ends[1] || ends[2] === ends[3])
+          fail("OLL_INVALID_OPERATION_PAYLOAD", `${crossingPath}/lines`, "A line is through two different points");
+        if (crossing.side !== void 0)
+          fail("OLL_INVALID_OPERATION_PAYLOAD", `${crossingPath}/side`, "A side chooses between two circles' crossings");
+        for (const radius of radii) {
+          if (point[radius] !== void 0 || bound.has(`${point.as}.${radius}`))
+            fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/${radius}`, `${radius} belongs to a crossing of circles`);
+        }
+      } else {
+        if (!Array.isArray(crossing.circles) || crossing.circles.length !== 2)
+          fail("OLL_INVALID_OPERATION_PAYLOAD", `${crossingPath}/circles`, "Two circles: their two centers");
+        const centers = crossing.circles.map((center, center_index) => reference(center, `${crossingPath}/circles/${center_index}`));
+        if (centers[0] === centers[1])
+          fail("OLL_INVALID_OPERATION_PAYLOAD", `${crossingPath}/circles`, "Two circles with different centers");
+        if (crossing.side !== "left" && crossing.side !== "right")
+          fail("OLL_INVALID_OPERATION_PAYLOAD", `${crossingPath}/side`, "left or right of the line from the first center to the second");
+        for (const radius of radii) {
+          if (!(requireFiniteNumber(point[radius], `${pointPath}/${radius}`) > 0))
+            fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/${radius}`, "A radius is above 0");
+          bindings.forEach((binding, bindingIndex) => {
+            const record10 = asBinding(binding);
+            if (record10 && record10.target === `${point.as}.${radius}` && record10.label !== void 0) {
+              fail("OLL_INVALID_BINDING", `${path}/content/bindings/${bindingIndex}/label`, "A crossing's radius is not written as its label");
+            }
+          });
+        }
+      }
+      if (point.interaction !== void 0)
+        fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/interaction`, "A crossing is placed by the player and is not dragged");
+      for (const axis of ["x", "y"]) {
+        if (bound.has(`${point.as}.${axis}`))
+          fail("OLL_INVALID_BINDING", `${pointPath}/${axis}`, "A crossing's place is computed by the player, never bound");
+      }
+    }
+    const interaction = point.interaction;
+    if (interaction && typeof interaction === "object" && crossings.has(interaction.center)) {
+      fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/interaction/center`, "A drag does not turn about a crossing: the player places it");
+    }
+    earlier.add(point.as);
+  });
+  (Array.isArray(content.arcs) ? content.arcs : []).forEach((arc, index) => {
+    if (arc.through === void 0)
+      return;
+    const throughPath = `${path}/content/arcs/${index}/through`;
+    if (!Array.isArray(arc.through) || arc.through.length < 1 || arc.through.length > 2)
+      fail("OLL_INVALID_OPERATION_PAYLOAD", throughPath, "One or two points the arc passes through");
+    arc.through.forEach((point, point_index) => {
+      requireAlias(point, `${throughPath}/${point_index}`);
+      if (!earlier.has(point))
+        fail("OLL_REFERENCE_NOT_FOUND", `${throughPath}/${point_index}`, `Geometry point '${point}' is not defined`);
+      if (point === arc.center)
+        fail("OLL_INVALID_OPERATION_PAYLOAD", `${throughPath}/${point_index}`, "A point the arc passes through is not its center");
+    });
+    if (arc.through.length === 2 && arc.through[0] === arc.through[1])
+      fail("OLL_INVALID_OPERATION_PAYLOAD", throughPath, "Two different points");
+    for (const field of ["radius", "start_angle", "end_angle"]) {
+      if (bound.has(`${arc.as}.${field}`))
+        fail("OLL_INVALID_BINDING", `${path}/content/arcs/${index}/${field}`, "An arc through points has its radius and ends computed by the player, never bound");
+    }
+  });
 }
 var GEOMETRY_FRAMES = ["coordinates", "grid", "plain"];
 var GEOMETRY_PART_FIELDS = ["points", "polygons", "circles", "segments", "arcs", "angle_marks"];
@@ -15108,6 +15342,16 @@ function normalizeAddressableContent(_host, nodeId, content) {
       }
       if (field === "arcs") {
         normalized.center = `${nodeId}:fragment:${item.center}`;
+        if (Array.isArray(item.through))
+          normalized.through = item.through.map((point) => `${nodeId}:fragment:${point}`);
+      }
+      if (field === "points" && item.crossing && typeof item.crossing === "object") {
+        const crossing = structuredClone(item.crossing);
+        for (const key of ["lines", "circles"]) {
+          if (Array.isArray(crossing[key]))
+            crossing[key] = crossing[key].map((point) => `${nodeId}:fragment:${point}`);
+        }
+        normalized.crossing = crossing;
       }
       if (field === "angle_marks") {
         for (const reference of ["at", "from", "to"])
@@ -15540,8 +15784,23 @@ function evaluateContentBindings(content, variables) {
     if (binding.hide_when_undefined === true)
       delete bindingTarget(evaluated, binding.target).record.binding_undefined;
   }
+  clearGeometryConstructionMarks(evaluated);
   for (const binding of Array.isArray(evaluated.bindings) ? evaluated.bindings : []) {
     const { record: record10, property } = bindingTarget(evaluated, binding.target);
+    if (property === "first_radius" || property === "second_radius") {
+      let evaluate3;
+      try {
+        evaluate3 = compileMathExpression(binding.expression, Object.keys(variables));
+      } catch (error) {
+        fail("OLL_BINDING_EVALUATION_FAILED", "content.bindings.expression", error instanceof Error ? error.message : "binding evaluation failed");
+      }
+      const value2 = evaluate3(variables);
+      if (!Number.isFinite(value2) || value2 <= 0)
+        record10.binding_undefined = true;
+      else
+        record10[property] = value2;
+      continue;
+    }
     if (binding.hide_when_undefined === true) {
       let value2;
       try {
@@ -15571,6 +15830,7 @@ function evaluateContentBindings(content, variables) {
       fail("OLL_BINDING_EVALUATION_FAILED", "content.bindings.expression", message);
     }
   }
+  evaluateGeometryConstructions(evaluated);
   return evaluated;
 }
 function canonicalTargetExists(state, target) {
@@ -17147,6 +17407,17 @@ function buildFigure(input) {
   };
   const radians = (degrees) => `(${degrees}*pi/180)`;
   const isConstant = (expression) => referencedMathVariables(expression, names).length === 0;
+  const initial = Object.fromEntries(numbers.map((number) => [number.name, number.initial]));
+  const sampleCombos = combinations(numbers);
+  const placeAt2 = (point, combo) => {
+    const construction = point.construction;
+    if (!construction)
+      return [evaluateMathExpression2(point.x, combo), evaluateMathExpression2(point.y, combo)];
+    if ("lines" in construction)
+      return geometryLinesCrossing(construction.lines.map((end) => placeAt2(end, combo)));
+    const radii = [evaluateMathExpression2(construction.radii[0], combo), evaluateMathExpression2(construction.radii[1], combo)];
+    return geometryCirclesCrossing(construction.circles.map((center) => placeAt2(center, combo)), radii, construction.side);
+  };
   const resolved = /* @__PURE__ */ new Map();
   const pointByName = (name, path) => {
     const found = typeof name === "string" ? resolved.get(name) : void 0;
@@ -17158,26 +17429,16 @@ function buildFigure(input) {
     const point = pointByName(name, path);
     if (!point.constant)
       throw new FigureError(path, `'${name}' must be a fixed point: no lesson number moves it`);
-    return { x: numeral(evaluateMathExpression(point.x, {})), y: numeral(evaluateMathExpression(point.y, {})) };
+    return { x: numeral(evaluateMathExpression2(point.x, {})), y: numeral(evaluateMathExpression2(point.y, {})) };
   };
   const degreeNumbers = /* @__PURE__ */ new Set();
-  const fixedAt = (name, at2) => {
-    const point = pointByName(name, at2);
-    if (!point.constant)
-      throw new FigureError(at2, `'${name}' moves with a lesson number: a crossing or an arc through points is of fixed points`);
-    return [evaluateMathExpression(point.x, {}), evaluateMathExpression(point.y, {})];
-  };
-  const constantValue = (raw, at2) => {
-    const expression = value2(raw, at2);
-    if (!isConstant(expression))
-      throw new FigureError(at2, "a crossing or an arc through points is of fixed parts: no lesson number here");
-    return evaluateMathExpression(expression, {});
-  };
-  const crossingPoint = (crossing, at2) => {
+  const fixedAt = (point) => [evaluateMathExpression2(point.x, {}), evaluateMathExpression2(point.y, {})];
+  const crossingOf = (crossing, at2) => {
     if (crossing?.circles !== void 0 && crossing?.lines !== void 0)
       throw new FigureError(at2, "a crossing of circles or of lines, not both");
     if (crossing?.lines !== void 0 && crossing?.side !== void 0)
       throw new FigureError(`${at2}.side`, "a side chooses between two circles' crossings");
+    let construction;
     if (crossing?.circles !== void 0) {
       if (!Array.isArray(crossing.circles) || crossing.circles.length !== 2)
         throw new FigureError(`${at2}.circles`, "two circles, each a center and a radius");
@@ -17185,53 +17446,107 @@ function buildFigure(input) {
         if (!circle || typeof circle !== "object" || typeof circle.center !== "string" || circle.radius === void 0)
           throw new FigureError(`${at2}.circles[${k}]`, "a circle is a center and a radius");
       });
-      const [[c1x, c1y], [c2x, c2y]] = crossing.circles.map((circle, k) => fixedAt(circle.center, `${at2}.circles[${k}].center`));
-      const [r1, r2] = crossing.circles.map((circle, k) => constantValue(circle.radius, `${at2}.circles[${k}].radius`));
-      const d = Math.hypot(c2x - c1x, c2y - c1y);
-      if (!(d > 0) || !(r1 > 0) || !(r2 > 0))
-        throw new FigureError(`${at2}.circles`, "two circles with different centers and radii above 0");
-      const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
-      const h2 = r1 * r1 - a * a;
-      if (h2 < -1e-9 * Math.max(1, r1 * r1))
-        throw new FigureError(`${at2}.circles`, "the two circles do not meet");
-      const h = Math.sqrt(Math.max(0, h2));
-      const [ux, uy] = [(c2x - c1x) / d, (c2y - c1y) / d];
-      const sign = crossing.side === "right" ? -1 : 1;
       if (crossing.side !== void 0 && crossing.side !== "left" && crossing.side !== "right")
         throw new FigureError(`${at2}.side`, "left or right");
-      return [c1x + a * ux - sign * h * uy, c1y + a * uy + sign * h * ux];
+      const centers = crossing.circles.map((circle, k) => pointByName(circle.center, `${at2}.circles[${k}].center`));
+      const radii = crossing.circles.map((circle, k) => value2(circle.radius, `${at2}.circles[${k}].radius`));
+      radii.forEach((radius, k) => {
+        for (const combo of sampleCombos) {
+          if (!(evaluateMathExpression2(radius, combo) > 0))
+            throw new FigureError(`${at2}.circles[${k}].radius`, "must stay above 0 over the lesson numbers' ranges");
+        }
+      });
+      if (centers[0] === centers[1])
+        throw new FigureError(`${at2}.circles`, "two circles with different centers and radii above 0");
+      construction = { circles: centers, radii, side: crossing.side === "right" ? "right" : "left" };
+      const starts = centers.map((center) => placeAt2(center, initial));
+      if (starts.every(Boolean) && Math.hypot(starts[1][0] - starts[0][0], starts[1][1] - starts[0][1]) === 0) {
+        throw new FigureError(`${at2}.circles`, "two circles with different centers and radii above 0");
+      }
+      const moving = centers.some((center) => !center.constant) || radii.some((radius) => !isConstant(radius));
+      const place5 = placeAt2({ alias: "", source: "construction", x: "", y: "", constant: false, construction }, initial);
+      if (!place5)
+        throw new FigureError(`${at2}.circles`, moving ? "the two circles do not meet at the lesson numbers' starting values" : "the two circles do not meet");
+      return moving ? { place: place5, construction } : { place: place5 };
     }
     if (crossing?.lines !== void 0) {
       if (!Array.isArray(crossing.lines) || crossing.lines.length !== 2 || crossing.lines.some((line) => !Array.isArray(line) || line.length !== 2)) {
         throw new FigureError(`${at2}.lines`, "two lines, each through two points");
       }
-      const [[p1, p2], [p3, p4]] = crossing.lines.map((line, k) => line.map((name, j) => fixedAt(name, `${at2}.lines[${k}][${j}]`)));
-      [[p1, p2], [p3, p4]].forEach(([a, b], k) => {
-        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-12)
+      const ends = crossing.lines.flatMap((line, k) => line.map((name, j) => pointByName(name, `${at2}.lines[${k}][${j}]`)));
+      [[ends[0], ends[1]], [ends[2], ends[3]]].forEach(([a, b], k) => {
+        const [p, q] = [placeAt2(a, initial), placeAt2(b, initial)];
+        if (a === b || p && q && Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-12)
           throw new FigureError(`${at2}.lines[${k}]`, "a line is through two different points");
       });
-      const [d1x, d1y, d2x, d2y] = [p2[0] - p1[0], p2[1] - p1[1], p4[0] - p3[0], p4[1] - p3[1]];
-      const det = d1x * d2y - d1y * d2x;
-      if (Math.abs(det) < 1e-12)
-        throw new FigureError(`${at2}.lines`, "the two lines are parallel");
-      const t = ((p3[0] - p1[0]) * d2y - (p3[1] - p1[1]) * d2x) / det;
-      return [p1[0] + t * d1x, p1[1] + t * d1y];
+      construction = { lines: ends };
+      const moving = ends.some((end) => !end.constant);
+      const place5 = moving ? placeAt2({ alias: "", source: "construction", x: "", y: "", constant: false, construction }, initial) : geometryLinesCrossing(ends.map(fixedAt), 1e-12);
+      if (!place5)
+        throw new FigureError(`${at2}.lines`, moving ? "the two lines are parallel at the lesson numbers' starting values" : "the two lines are parallel");
+      return moving ? { place: place5, construction } : { place: place5 };
     }
     throw new FigureError(at2, "a crossing of two circles or of two lines");
+  };
+  const jointSweeps = sweeps(numbers, 96, (others) => gridCombinations(others, [1, 1, 9, 5, 3][numbers.length] ?? 3));
+  const holdsAsAnArc = (center, through, at2) => {
+    for (const sweep of jointSweeps) {
+      let before;
+      for (const value3 of sweep.values) {
+        const combo = { ...sweep.rest, [sweep.name]: value3 };
+        const [c, a, b] = [placeAt2(center, combo), placeAt2(through[0], combo), through[1] ? placeAt2(through[1], combo) : void 0];
+        if (!c || !a || through[1] && !b) {
+          before = void 0;
+          continue;
+        }
+        if (!b)
+          continue;
+        const radius = Math.hypot(a[0] - c[0], a[1] - c[1]);
+        if (Math.abs(Math.hypot(b[0] - c[0], b[1] - c[1]) - radius) > 1e-6 * Math.max(1, radius)) {
+          throw new FigureError(at2, "the two points are not the same distance from the center");
+        }
+        const turn2 = ((Math.atan2(b[1] - c[1], b[0] - c[0]) - Math.atan2(a[1] - c[1], a[0] - c[0])) * 180 / Math.PI + 540) % 360 - 180;
+        if (before !== void 0 && Math.abs(turn2 - before) > 180) {
+          throw new FigureError(at2, `the two points pass half a circle apart as ${sweep.name} moves, where the arc would jump to the centre's other side: keep them less than 180\xB0 apart over the numbers' ranges`);
+        }
+        before = turn2;
+      }
+    }
   };
   const arcThrough = (arc, path) => {
     if (!Array.isArray(arc.through) || arc.through.length < 1 || arc.through.length > 2)
       throw new FigureError(`${path}.through`, "one or two points the arc passes through");
     if (arc.radius !== void 0 || arc.from !== void 0 || arc.to !== void 0)
       throw new FigureError(`${path}.through`, "an arc through points takes no radius, from or to: they are computed");
-    const [cx, cy] = fixedAt(arc.center, `${path}.center`);
-    const ends = arc.through.map((name, k) => fixedAt(name, `${path}.through[${k}]`));
-    const radius = Math.hypot(ends[0][0] - cx, ends[0][1] - cy);
-    if (!(radius > 0))
+    const center = pointByName(arc.center, `${path}.center`);
+    const through = arc.through.map((name, k) => pointByName(name, `${path}.through[${k}]`));
+    if (through.includes(center))
       throw new FigureError(`${path}.through`, "a point the arc passes through is not its center");
-    if (ends[1] && Math.abs(Math.hypot(ends[1][0] - cx, ends[1][1] - cy) - radius) > 1e-6 * Math.max(1, radius)) {
-      throw new FigureError(`${path}.through`, "the two points are not the same distance from the center");
+    if (through.length === 2 && through[0] === through[1])
+      throw new FigureError(`${path}.through`, "two different points");
+    const moving = [center, ...through].some((point) => !point.constant);
+    for (const combo of [initial, ...moving ? [] : sampleCombos]) {
+      const [c, a, b] = [placeAt2(center, combo), placeAt2(through[0], combo), through[1] ? placeAt2(through[1], combo) : void 0];
+      if (!c || !a)
+        continue;
+      const radius2 = Math.hypot(a[0] - c[0], a[1] - c[1]);
+      if (combo === initial && !(radius2 > 0))
+        throw new FigureError(`${path}.through`, "a point the arc passes through is not its center");
+      if (b && Math.abs(Math.hypot(b[0] - c[0], b[1] - c[1]) - radius2) > 1e-6 * Math.max(1, radius2)) {
+        throw new FigureError(`${path}.through`, "the two points are not the same distance from the center");
+      }
     }
+    if (moving) {
+      holdsAsAnArc(center, through, `${path}.through`);
+      const starts = [center, ...through].map((point) => placeAt2(point, initial));
+      const sweep = starts.every(Boolean) ? geometryArcThrough(starts[0], starts.slice(1)) : void 0;
+      if (!sweep)
+        throw new FigureError(`${path}.through`, "the points have no place at the lesson numbers' starting values");
+      return { through, sweep };
+    }
+    const [cx, cy] = fixedAt(center);
+    const ends = through.map(fixedAt);
+    const radius = Math.hypot(ends[0][0] - cx, ends[0][1] - cy);
     const angle = ([x, y]) => Math.atan2(y - cy, x - cx) * 180 / Math.PI;
     let low, high;
     if (ends[1]) {
@@ -17252,6 +17567,7 @@ function buildFigure(input) {
       throw new FigureError(`${path}.name`, `'${point.name}' is written twice`);
     let x, y, source;
     let interaction;
+    let construction;
     if ("x" in point) {
       source = "coordinates";
       x = value2(point.x, `${path}.x`);
@@ -17259,6 +17575,8 @@ function buildFigure(input) {
     } else if ("from" in point) {
       source = "polar";
       const from = pointByName(point.from, `${path}.from`);
+      if (from.source === "construction")
+        throw new FigureError(`${path}.from`, `'${point.from}' is a crossing a lesson number moves: no point can be measured from it`);
       if (from.source !== "coordinates")
         throw new FigureError(`${path}.from`, "a point at a distance and angle is measured from a point given by coordinates");
       const distance = value2(point.distance, `${path}.distance`);
@@ -17272,6 +17590,8 @@ function buildFigure(input) {
     } else if ("image_of" in point) {
       source = "image";
       const of = pointByName(point.image_of, `${path}.image_of`);
+      if (of.source === "construction")
+        throw new FigureError(`${path}.image_of`, `'${point.image_of}' is a crossing a lesson number moves: it has no image`);
       const move = point.move;
       if ("slide" in move || "scale" in move) {
         if (of.source === "image")
@@ -17314,15 +17634,15 @@ function buildFigure(input) {
         throw new FigureError(`${path}.move`, "a slide, turn, reflect or scale");
       }
     } else if ("crossing" in point) {
-      source = "coordinates";
-      const [px, py] = crossingPoint(point.crossing, `${path}.crossing`);
-      x = `(${numeral(px)})`;
-      y = `(${numeral(py)})`;
+      const crossing = crossingOf(point.crossing, `${path}.crossing`);
+      construction = crossing.construction;
+      source = construction ? "construction" : "coordinates";
+      [x, y] = construction ? ["", ""] : [`(${numeral(crossing.place[0])})`, `(${numeral(crossing.place[1])})`];
     } else {
       throw new FigureError(path, "a point is given by x and y, by from, distance and angle, by image_of and move, or by crossing");
     }
     const alias = `point-${index + 1}`;
-    const entry = { alias, source, x, y, constant: isConstant(x) && isConstant(y) };
+    const entry = { alias, source, x, y, constant: !construction && isConstant(x) && isConstant(y), ...construction ? { construction } : {} };
     resolved.set(point.name, entry);
     geometryPoints.push({
       as: alias,
@@ -17332,7 +17652,9 @@ function buildFigure(input) {
       ...point.hidden ? { visible: false } : { label: point.label ?? point.name },
       ...point.show_coordinates === true && !point.hidden ? { show_coordinates: true } : {},
       ...appears(point.appears, `${path}.appears`),
-      ...interaction ? { interaction } : {}
+      ...interaction ? { interaction } : {},
+      // Amendment 2: the player computes this point from the points it names, as they move.
+      ...construction ? { crossing: "lines" in construction ? { lines: construction.lines.map((end) => end.alias) } : { circles: construction.circles.map((center) => center.alias), side: construction.side } } : {}
     });
   });
   function appears(raw, path) {
@@ -17345,17 +17667,26 @@ function buildFigure(input) {
     return { appears_from: { variable: raw.number, value: raw.from } };
   }
   const bindings = [];
-  const initial = Object.fromEntries(numbers.map((number) => [number.name, number.initial]));
   const bind = (target, expression, path) => {
     if (expression.length > 256)
       throw new FigureError(path, "the formula is too long once written out");
-    const start = evaluateMathExpression(expression, initial);
+    const start = evaluateMathExpression2(expression, initial);
     if (!isConstant(expression))
       bindings.push({ target, expression });
     return start;
   };
   for (const [index, point] of points.entries()) {
     const entry = resolved.get(point.name);
+    if (entry.construction) {
+      const [startX, startY] = placeAt2(entry, initial);
+      geometryPoints[index].x = round12(startX);
+      geometryPoints[index].y = round12(startY);
+      if ("circles" in entry.construction) {
+        geometryPoints[index].first_radius = round12(bind(`${entry.alias}.first_radius`, entry.construction.radii[0], `points[${index}].crossing.circles[0].radius`));
+        geometryPoints[index].second_radius = round12(bind(`${entry.alias}.second_radius`, entry.construction.radii[1], `points[${index}].crossing.circles[1].radius`));
+      }
+      continue;
+    }
     geometryPoints[index].x = round12(bind(`${entry.alias}.x`, entry.x, `points[${index}].x`));
     geometryPoints[index].y = round12(bind(`${entry.alias}.y`, entry.y, `points[${index}].y`));
   }
@@ -17393,7 +17724,20 @@ function buildFigure(input) {
       ...appears(polygon.appears, `${path}.appears`)
     };
   });
-  const sampleCombos = combinations(numbers);
+  const heldAt = (point, combo) => {
+    const construction = point.construction;
+    if (!construction)
+      return true;
+    if ("circles" in construction)
+      return construction.circles.every((center) => heldAt(center, combo));
+    if (!construction.lines.every((end) => heldAt(end, combo)))
+      return false;
+    const [a, b, c, d] = construction.lines.map((end) => placeAt2(end, combo));
+    if (!a || !b || !c || !d)
+      return false;
+    const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], d[0] - c[0], d[1] - c[1]];
+    return Math.abs(ux * vy - uy * vx) >= Math.sin(FRAME_CROSSING_DEGREES * Math.PI / 180) * Math.hypot(ux, uy) * Math.hypot(vx, vy);
+  };
   const reaches = [];
   const geometryCircles = circles.map((circle, index) => {
     const path = `circles[${index}]`;
@@ -17402,8 +17746,9 @@ function buildFigure(input) {
     let radius;
     if (circle.through !== void 0 && circle.radius === void 0) {
       const through = pointByName(circle.through, `${path}.through`);
-      if (center.source !== "coordinates" || through.source !== "coordinates")
-        throw new FigureError(`${path}.through`, "a circle through a point needs its centre and that point given by coordinates");
+      if (center.source !== "coordinates" || through.source !== "coordinates") {
+        throw new FigureError(`${path}.through`, "a circle through a point needs its centre and that point given by coordinates (not a crossing, a distance and angle, or an image)");
+      }
       radius = `sqrt((${through.x}-${center.x})^2+(${through.y}-${center.y})^2)`;
     } else if (circle.radius !== void 0 && circle.through === void 0) {
       radius = value2(circle.radius, `${path}.radius`);
@@ -17411,10 +17756,16 @@ function buildFigure(input) {
       throw new FigureError(path, "a circle has a radius or a point it passes through, not both");
     }
     for (const combo of sampleCombos) {
-      if (!(evaluateMathExpression(radius, combo) > 0))
+      if (!(evaluateMathExpression2(radius, combo) > 0))
         throw new FigureError(`${path}.radius`, "must stay above 0 over the lesson numbers' ranges");
     }
-    reaches.push({ center, radius });
+    reaches.push({ about: [center], at: (combo) => {
+      const place5 = placeAt2(center, combo);
+      if (!place5)
+        return [];
+      const reach = evaluateMathExpression2(radius, combo);
+      return [[place5[0] - reach, place5[1] - reach], [place5[0] + reach, place5[1] + reach]];
+    } });
     return {
       as: alias,
       center: center.alias,
@@ -17423,18 +17774,48 @@ function buildFigure(input) {
       ...appears(circle.appears, `${path}.appears`)
     };
   });
+  const alongArc = ([x, y], radius, start, end) => Array.from({ length: 33 }, (_unused, step) => {
+    const angle = start + (end - start) * step / 32;
+    return [x + radius * Math.cos(angle), y + radius * Math.sin(angle)];
+  });
   const geometryArcs = arcs.map((arc, index) => {
     const path = `arcs[${index}]`;
     const alias = `arc-${index + 1}`;
     const center = pointByName(arc.center, `${path}.center`);
     const through = arc.through === void 0 ? void 0 : arcThrough(arc, path);
+    if (through && "sweep" in through) {
+      const sweepAt = (combo) => {
+        const places = [center, ...through.through].map((point) => placeAt2(point, combo));
+        return places.every(Boolean) ? geometryArcThrough(places[0], places.slice(1)) : void 0;
+      };
+      reaches.push({ about: [center, ...through.through], at: (combo) => {
+        const sweep = sweepAt(combo);
+        const place5 = placeAt2(center, combo);
+        return sweep && place5 ? alongArc(place5, ...sweep) : [];
+      } });
+      return {
+        as: alias,
+        center: center.alias,
+        radius: round12(through.sweep[0]),
+        start_angle: round12(through.sweep[1]),
+        end_angle: round12(through.sweep[2]),
+        through: through.through.map((point) => point.alias),
+        ...arc.label ? { label: arc.label } : {},
+        ...appears(arc.appears, `${path}.appears`)
+      };
+    }
     const radius = through ? through.radius : value2(arc.radius, `${path}.radius`);
     for (const combo of sampleCombos) {
-      if (!(evaluateMathExpression(radius, combo) > 0))
+      if (!(evaluateMathExpression2(radius, combo) > 0))
         throw new FigureError(`${path}.radius`, "must stay above 0 over the lesson numbers' ranges");
     }
     const [start, end] = through ? [through.start, through.end] : [radians(value2(arc.from, `${path}.from`)), radians(value2(arc.to, `${path}.to`))];
-    reaches.push({ center, radius, start, end });
+    reaches.push({ about: [center], at: (combo) => {
+      const place5 = placeAt2(center, combo);
+      if (!place5)
+        return [];
+      return alongArc(place5, evaluateMathExpression2(radius, combo), evaluateMathExpression2(start, combo), evaluateMathExpression2(end, combo));
+    } });
     return {
       as: alias,
       center: center.alias,
@@ -17466,7 +17847,40 @@ function buildFigure(input) {
   });
   if (bindings.length > 64)
     throw new FigureError("points", "the figure moves too many parts");
-  const axes = input.frame === "plain" ? plainAxes(resolved, reaches, frameCombos(numbers), input.keep_axes) : planeAxes(input.x, input.y);
+  const placesAt = (combo, all2 = false) => [
+    ...[...resolved.values()].flatMap((point) => {
+      const place5 = all2 || heldAt(point, combo) ? placeAt2(point, combo) : void 0;
+      return place5 ? [place5] : [];
+    }),
+    ...reaches.flatMap((reach) => all2 || reach.about.every((point) => heldAt(point, combo)) ? reach.at(combo) : [])
+  ];
+  const boundaryPlaces = () => {
+    const crossings = [...resolved.values()].filter((point) => point.construction && "lines" in point.construction);
+    if (crossings.length === 0)
+      return [];
+    const found = [];
+    for (const sweep of sweeps(numbers, 48, (others) => combinations(others))) {
+      const at2 = (value3) => ({ ...sweep.rest, [sweep.name]: value3 });
+      for (let step = 1; step < sweep.values.length; step += 1) {
+        for (const point of crossings) {
+          let [low, high] = [sweep.values[step - 1], sweep.values[step]];
+          const heldLow = heldAt(point, at2(low));
+          if (heldLow === heldAt(point, at2(high)))
+            continue;
+          for (let round = 0; round < 40; round += 1) {
+            const middle = (low + high) / 2;
+            if (heldAt(point, at2(middle)) === heldLow)
+              low = middle;
+            else
+              high = middle;
+          }
+          found.push(...placesAt(at2(heldLow ? low : high)));
+        }
+      }
+    }
+    return found;
+  };
+  const axes = input.frame === "plain" ? plainAxes([...frameCombos(numbers).flatMap((combo) => placesAt(combo)), ...placesAt(initial, true), ...boundaryPlaces()], input.keep_axes) : planeAxes(input.x, input.y);
   const geometry = {
     ...input.title ? { title: input.title } : {},
     ...input.frame === "coordinates" ? {} : { frame: input.frame },
@@ -17516,6 +17930,37 @@ function frameCombos(numbers) {
   });
   return combos;
 }
+function sweeps(numbers, steps, rest) {
+  return numbers.flatMap((number, index) => rest(numbers.filter((_, other) => other !== index)).map((others) => ({
+    name: number.name,
+    rest: others,
+    values: Array.from({ length: steps + 1 }, (_unused, step) => number.min + (number.max - number.min) * step / steps)
+  })));
+}
+function gridCombinations(numbers, count) {
+  let combos = [{}];
+  for (const number of numbers) {
+    const values = [number.initial, ...Array.from({ length: count }, (_unused, step) => number.min + (number.max - number.min) * step / Math.max(1, count - 1))];
+    combos = combos.flatMap((combo) => values.map((value2) => ({ ...combo, [number.name]: value2 })));
+  }
+  return combos;
+}
+var COMPILED = /* @__PURE__ */ new Map();
+function evaluateMathExpression2(expression, variables) {
+  const names = Object.keys(variables).sort();
+  const key = `${expression}\0${names.join(",")}`;
+  let compiled = COMPILED.get(key);
+  if (!compiled) {
+    compiled = compileMathExpression(expression, names);
+    if (COMPILED.size > 4096)
+      COMPILED.clear();
+    COMPILED.set(key, compiled);
+  }
+  const result = compiled(variables);
+  if (!Number.isFinite(result))
+    throw new Error("Expression result is not finite");
+  return result;
+}
 function combinations(numbers) {
   let combos = [{}];
   for (const number of numbers) {
@@ -17535,29 +17980,14 @@ function planeAxes(x, y) {
     equal_scale: true
   };
 }
-function plainAxes(resolved, reaches, combos, keep) {
+var FRAME_CROSSING_DEGREES = 15;
+function plainAxes(places, keep) {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  const take = (x, y, reach = 0) => {
-    minX = Math.min(minX, x - reach);
-    maxX = Math.max(maxX, x + reach);
-    minY = Math.min(minY, y - reach);
-    maxY = Math.max(maxY, y + reach);
-  };
-  for (const combo of combos) {
-    for (const point of resolved.values())
-      take(evaluateMathExpression(point.x, combo), evaluateMathExpression(point.y, combo));
-    for (const { center, radius, start, end } of reaches) {
-      const [x, y, r] = [center.x, center.y, radius].map((expression) => evaluateMathExpression(expression, combo));
-      if (start === void 0 || end === void 0) {
-        take(x, y, r);
-        continue;
-      }
-      const [from, to] = [evaluateMathExpression(start, combo), evaluateMathExpression(end, combo)];
-      for (let step = 0; step <= 32; step += 1) {
-        const angle = from + (to - from) * step / 32;
-        take(x + r * Math.cos(angle), y + r * Math.sin(angle));
-      }
-    }
+  for (const [x, y] of places) {
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
   }
   const span3 = Math.max(maxX - minX, maxY - minY, 1);
   const pad6 = span3 * 0.15;
@@ -19393,7 +19823,7 @@ var UNIT_SQUARES_PER_SIDE = { min: 1, max: 8 };
 var SCENE_FIRST_CAMERA = { yaw: 0.72, pitch: 0.55, zoom: 1 };
 var PLACE_VALUE_CHART_GUIDANCE_HEAD = "\u6570\u4F4D\u8868\uFF1A\u7167\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u6216\u6BCF\u4E00\u4F4D\u6709\u51E0\u4E2A\u6446\u51FA\u4E00\u4E2A\u6570\uFF0C\u6216\u628A\u4E00\u4E2A\u6570\u6309\u6570\u4F4D\u4E00\u4F4D\u4E00\u4F4D\u62C6\u5F00\uFF08\u5230\u767E\u4E07\u4F4D\u548C\u5343\u5206\u4F4D\uFF09\u3002\u4E0D\u7528\u4E8E\u6BD4\u8F83\u4E24\u4E2A\u6570\u3001\u5341\u4E2A\u8FD9\u4E00\u4F4D\u662F\u5DE6\u8FB9\u4E00\u4F4D\u7684\u4E00\u4E2A\u3001\u5728\u8868\u4E0A\u52A0\u51CF\u3001\u51D1\u6574";
 var PLACE_VALUE_CHART_GUIDANCE_TAIL = "\uFF0C\u4E5F\u4E0D\u7528\u4E8E\u4F4E\u5E74\u7EA7\u7684\u5341\u4E2A\u4E00\u6362\u4E00\u4E2A\u5341\uFF08\u7528\u65B9\u5757\uFF09\u3002\u6570\u503C\u4F9D\u6B21\u662F\u9898\u76EE\u7684\u6570\u548C\u7EC3\u4E60\u7684\u6570\uFF08\u53E6\u4E00\u4E2A\u6570\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u514D\u5F97\u5B69\u5B50\u7167\u6284\u6F14\u793A\uFF09\uFF0C\u6570\u503C\u5199\u8FD9\u4E2A\u6570\u672C\u8EAB\uFF08\u5982 0.309\uFF09\uFF0C\u4E0D\u5199 0\uFF1A\u8868\u4E00\u5F00\u59CB\u662F\u7A7A\u7684\uFF0C\u7531\u7A0B\u5E8F\u6446\uFF0C\u5199\u5B9E\u9645\u5927\u5C0F\uFF0826.075\uFF09\uFF0C\u6700\u591A\u4E09\u4F4D\u5C0F\u6570\u3002given \u662F\u5361\u7247\u4E0A\u7ED9\u51FA\u7684\uFF1A\u6446\u6570\u5199 name\uFF08\u8BFB\u6CD5\uFF09\u3001expanded\uFF08\u503C\u7684\u548C\uFF0C\u5982 4,000 + 50\uFF09\u3001expanded_factors\uFF08\u5982 4 \xD7 1,000 + 5 \xD7 10\uFF09\u6216 place_counts\uFF08\u5982 8\u4E2A\u5343\u30016\u4E2A\u5341\u548C3\u4E2A\u4E00\uFF09\uFF1B\u62C6\u6570\u5199 numeral\uFF0C\u62C6\u7684\u6570\u6709\u5C0F\u6570\u65F6\u6574\u6570\u90E8\u5206\u82F1\u6587\u8BFE\u4E0D\u8D85\u8FC7\u4E09\u4F4D\u3001\u4E2D\u6587\u8BFE\u4E0D\u8D85\u8FC7\u56DB\u4F4D\u3002\u53EA\u6709\u4E00\u4F4D\u4E0D\u662F\u96F6\u7684\u6570\uFF084000\u30010.05\uFF09\u4E0D\u7528 expanded\uFF0C\u4E5F\u4E0D\u62C6\u3002\u5E26\u4E58\u53F7\u7684\u5C0F\u6570\u5199\u6CD5\uFF083 \xD7 (1/10)\uFF09\u53EA\u7528\u4E8E\u82F1\u6587\u4E94\u5E74\u7EA7\u7684\u5C0F\u6570\u9898\u6216\u9898\u76EE\u81EA\u5DF1\u8FD9\u6837\u5199\uFF1B\u4E2D\u6587\u8BFE\u7528 place_counts\uFF083\u4E2A0.1\u30019\u4E2A0.01\u548C2\u4E2A0.001\uFF09\u6216\u503C\u7684\u548C\uFF080.3 + 0.09 + 0.002\uFF09\u3002\u5361\u7247\u4E0A\u7684\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u548C\u6570\u5B57\u90FD\u7531\u7A0B\u5E8F\u5199\u3002\u6446\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u73B0\u5728\u7684\u503C\uFF1A\u4ECE 0 \u8D77\uFF0C\u6BCF\u4E00\u6B65\u6446\u4E0A\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u901A\u5E38\u4ECE\u6700\u9AD8\u4F4D\u8D77\uFF0860408\uFF1A\u5148\u5230 60000\uFF0C\u518D\u5230 60400\uFF0C\u6700\u540E 60408\uFF09\uFF1B\u540E\u9762\u7684\u8282\u518D\u5199\u8FD9\u4E2A\u6570\uFF0C\u8868\u4E0D\u53D8\u3002\u62C6\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u8FD8\u5269\u7684\uFF1A\u6BCF\u4E00\u6B65\u62FF\u51FA\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u5982 60408 \u5148\u5230 408\uFF0C\u518D\u5230 8\uFF0C\u6700\u540E\u5230 0\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 card_activities\uFF0C\u5B69\u5B50\u5728\u8868\u4E0A\u6446\u51FA\u6216\u62C6\u5F00\u7EC3\u4E60\u7684\u6570\uFF1B\u6446\u6570\u9898\u7684 goal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u6570\uFF08\u5361\u7247\u4E0A\u5DF2\u7ECF\u7ED9\u51FA\u5B83\u7684\u8BFB\u6CD5\u6216\u5C55\u5F00\u5F0F\uFF09\uFF1B\u62C6\u5B8C\u4EE5\u540E\u7A0B\u5E8F\u51FA\u4E00\u884C\u7A7A\uFF0C\u5199\u6BCF\u4E00\u90E8\u5206\u662F\u591A\u5C11\u3002\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u5343\u4F4D\u3001\u5341\u5206\u4F4D\u3001hundreds\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247";
-var FIGURE_GUIDANCE = '\u56FE\u5F62\uFF1A\u5728\u5750\u6807\u5E73\u9762\uFF08frame \u5199 coordinates\uFF09\u3001\u53EA\u6709\u683C\u5B50\u7684\u7F51\u683C\uFF08grid\uFF09\u6216\u767D\u7EB8\uFF08plain\uFF09\u4E0A\u753B\u70B9\u3001\u7EBF\u6BB5\u3001\u5C04\u7EBF\u3001\u76F4\u7EBF\u3001\u591A\u8FB9\u5F62\u3001\u5706\u3001\u5706\u5F27\u548C\u89D2\u3002\u70B9\u6309\u9898\u76EE\u547D\u540D\uFF0C\u4F4D\u7F6E\u56DB\u9009\u4E00\uFF1Ax \u548C y\uFF1Bfrom \u4E00\u4E2A\u70B9\uFF0C\u5199 distance \u548C angle\uFF08\u5EA6\uFF0C\u4ECE\u5411\u53F3\u5F00\u59CB\u9006\u65F6\u9488\uFF09\uFF1Bimage_of \u4E00\u4E2A\u70B9\uFF0C\u5199 move \u548C by\uFF1Aslide \u7684 by \u662F [\u5411\u53F3, \u5411\u4E0A]\uFF0Cturn \u662F [\u89D2\u5EA6, \u4E2D\u5FC3\u70B9]\uFF0Creflect \u662F [\u4E24\u4E2A\u70B9]\uFF08\u5173\u4E8E\u8FC7\u8FD9\u4E24\u70B9\u7684\u76F4\u7EBF\uFF09\uFF0Cscale \u662F [\u500D\u6570, \u4E2D\u5FC3\u70B9]\uFF1B\u4E24\u4E2A\u5706\u6216\u4E24\u6761\u76F4\u7EBF\u7684\u4EA4\u70B9\u5199 crossing\uFF0C\u4E0D\u8981\u81EA\u5DF1\u7B97\uFF1Acircles \u7684 of \u5199\u4E24\u4E2A\u5706\u5FC3\u3001radii \u5199\u4E24\u4E2A\u534A\u5F84\u3001side \u5199 left \u6216 right\uFF08\u4ECE\u7B2C\u4E00\u4E2A\u5706\u5FC3\u770B\u7B2C\u4E8C\u4E2A\u5706\u5FC3\uFF0C\u5DE6\u8FB9\u6216\u53F3\u8FB9\u90A3\u4E2A\u4EA4\u70B9\uFF09\uFF0Clines \u7684 of \u5199\u56DB\u4E2A\u70B9\uFF08\u524D\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF0C\u540E\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF09\u3002\u5927\u7EB2\u4E3A\u56FE\u5F62\u5B9A\u7684\u6570\uFF08n1\u3001n2\u2026\uFF09\u8981\u5199\u8FDB\u56FE\u5F62\uFF1A\u54EA\u4E2A\u5750\u6807\u3001\u957F\u5EA6\u6216\u89D2\u5EA6\u968F\u5B83\u53D8\uFF0C\u5C31\u5728\u90A3\u91CC\u5199 n1\uFF0C\u4E0D\u5199\u5B83\u7684\u521D\u503C\uFF08\u5199\u6210\u521D\u503C\uFF0C\u6ED1\u6746\u5C31\u6CA1\u4E86\uFF09\uFF1B\u4E5F\u53EF\u4EE5\u5199\u77ED\u516C\u5F0F\uFF08180-n1\u30012*n1\uFF09\u3002\u4E0D\u968F\u6ED1\u6746\u53D8\u7684\u5199\u6570\u3002\u957F\u5EA6\u548C\u89D2\u5EA6\u7531\u7A0B\u5E8F\u7B97\uFF0C\u4E0D\u5199\u5EA6\u91CF\uFF1A\u8981\u663E\u793A\u957F\u5EA6\u7ED9\u7EBF\u6BB5\u5199 show_length\uFF0C\u8981\u663E\u793A\u89D2\u7684\u5927\u5C0F\u5199 show: size\uFF08mark \u53EA\u753B\u8BB0\u53F7\uFF0C\u76F4\u89D2\u753B\u6210\u65B9\u5757\uFF09\uFF1B\u8981\u663E\u793A\u4F1A\u52A8\u7684\u70B9\u7684\u5750\u6807\u5199 show_coordinates\uFF08\u5750\u6807\u7531\u7A0B\u5E8F\u5199\u5728\u540D\u5B57\u540E\u9762\u5E76\u968F\u70B9\u66F4\u65B0\uFF0Clabel \u4E0D\u5199\u5750\u6807\uFF1A\u5199 \u5B66\u6821\uFF0C\u4E0D\u5199 \u5B66\u6821 (2, 5)\uFF09\uFF1B\u9898\u76EE\u95EE\u7684\u91CF\u5728\u5B83\u7684\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u3001\u5706\u6216\u5706\u5F27\u4E0A\u5199 label "?"\u3002segments \u7684 kind \u5199 ray \u6216 line \u65F6\u7531\u7A0B\u5E8F\u5EF6\u957F\u5230\u8FB9\u3002\u4F5C\u56FE\u7684\u5F27\u5199 through\uFF08\u5F27\u7ECF\u8FC7\u7684\u4E00\u4E24\u4E2A\u70B9\uFF0C\u591A\u534A\u662F\u4EA4\u70B9\uFF09\uFF0C\u4E0D\u5199 radius\u3001from\u3001to\u3002\u540E\u9762\u8BB2\u5230\u56FE\u4E0A\u8FD8\u6CA1\u6709\u7684\u90E8\u5206\uFF08\u8FDE\u4E00\u6761\u7EBF\u3001\u4E00\u4E2A\u65B0\u7684\u70B9\u6216\u4EA4\u70B9\u3001\u4E00\u4E2A\u89D2\uFF09\uFF0C\u5728\u90A3\u4E00\u523B\u7528 figure_additions \u52A0\u4E0A\uFF1Acourse_visual \u5199\u8FD9\u5F20\u56FE\uFF0C\u518D\u5199\u8981\u52A0\u7684\u90E8\u5206\uFF0C\u5199\u6CD5\u548C\u56FE\u5F62\u91CC\u4E00\u6837\uFF0C\u5DF2\u6709\u7684\u70B9\u6309\u540D\u5B57\u7528\uFF1B\u4E0D\u8981\u91CD\u753B\u6574\u5F20\u56FE\u3002appears \u53EA\u7528\u4E8E\u7B2C\u4E00\u8282\u91CC\u5206\u6B65\u4F5C\u56FE\uFF08number \u5199 n1\uFF0Cfrom \u5199\u5B83\u51FA\u73B0\u65F6 n1 \u7684\u503C\uFF09\uFF0C\u4E0D\u8981\u7528\u5728\u968F\u6ED1\u6746\u8FD0\u52A8\u7684\u90E8\u5206\u4E0A\uFF08\u8FD0\u52A8\u65F6\u4F1A\u770B\u4E0D\u89C1\uFF09\u3002coordinates \u548C grid \u90FD\u8981\u5199 x\u3001y \u7684 min \u548C max\uFF1Bplain \u4E0D\u5199\uFF0C\u7531\u7A0B\u5E8F\u6309\u70B9\u7684\u4F4D\u7F6E\u5B9A\u8303\u56F4\u3002\u8F85\u52A9\u70B9\u5199 hidden\u3002\u6700\u591A 12 \u4E2A\u70B9\uFF1B\u5706\u548C\u5706\u5F27\u5408\u8BA1\u6700\u591A 8 \u4E2A\uFF1B\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u548C\u89D2\u5408\u8BA1\u6700\u591A 16 \u4E2A\uFF1B\u4E00\u4E2A\u516C\u5F0F\u6700\u591A 32 \u4E2A\u5B57\u7B26\u3002\u4E0D\u753B\u66F2\u7EBF\uFF08\u7528\u51FD\u6570\u56FE\uFF09\u3002';
+var FIGURE_GUIDANCE = '\u56FE\u5F62\uFF1A\u5728\u5750\u6807\u5E73\u9762\uFF08frame \u5199 coordinates\uFF09\u3001\u53EA\u6709\u683C\u5B50\u7684\u7F51\u683C\uFF08grid\uFF09\u6216\u767D\u7EB8\uFF08plain\uFF09\u4E0A\u753B\u70B9\u3001\u7EBF\u6BB5\u3001\u5C04\u7EBF\u3001\u76F4\u7EBF\u3001\u591A\u8FB9\u5F62\u3001\u5706\u3001\u5706\u5F27\u548C\u89D2\u3002\u70B9\u6309\u9898\u76EE\u547D\u540D\uFF0C\u4F4D\u7F6E\u56DB\u9009\u4E00\uFF1Ax \u548C y\uFF1Bfrom \u4E00\u4E2A\u70B9\uFF0C\u5199 distance \u548C angle\uFF08\u5EA6\uFF0C\u4ECE\u5411\u53F3\u5F00\u59CB\u9006\u65F6\u9488\uFF09\uFF1Bimage_of \u4E00\u4E2A\u70B9\uFF0C\u5199 move \u548C by\uFF1Aslide \u7684 by \u662F [\u5411\u53F3, \u5411\u4E0A]\uFF0Cturn \u662F [\u89D2\u5EA6, \u4E2D\u5FC3\u70B9]\uFF0Creflect \u662F [\u4E24\u4E2A\u70B9]\uFF08\u5173\u4E8E\u8FC7\u8FD9\u4E24\u70B9\u7684\u76F4\u7EBF\uFF09\uFF0Cscale \u662F [\u500D\u6570, \u4E2D\u5FC3\u70B9]\uFF1B\u4E24\u4E2A\u5706\u6216\u4E24\u6761\u76F4\u7EBF\u7684\u4EA4\u70B9\u5199 crossing\uFF0C\u4E0D\u8981\u81EA\u5DF1\u7B97\uFF1Acircles \u7684 of \u5199\u4E24\u4E2A\u5706\u5FC3\u3001radii \u5199\u4E24\u4E2A\u534A\u5F84\u3001side \u5199 left \u6216 right\uFF08\u4ECE\u7B2C\u4E00\u4E2A\u5706\u5FC3\u770B\u7B2C\u4E8C\u4E2A\u5706\u5FC3\uFF0C\u5DE6\u8FB9\u6216\u53F3\u8FB9\u90A3\u4E2A\u4EA4\u70B9\uFF09\uFF0Clines \u7684 of \u5199\u56DB\u4E2A\u70B9\uFF08\u524D\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF0C\u540E\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF09\u3002\u4EA4\u70B9\u53EF\u4EE5\u7528\u968F\u6ED1\u6746\u52A8\u7684\u70B9\u548C\u534A\u5F84\uFF08\u8F6C\u52A8\u7684\u76F4\u7EBF\u4E0E\u5E73\u884C\u7EBF\u7684\u4EA4\u70B9\u3001\u534A\u5F84\u5199 n1 \u7684\u4E24\u4E2A\u5706\uFF09\uFF0C\u7A0B\u5E8F\u8DDF\u7740\u91CD\u7B97\uFF1B\u6ED1\u6746\u5728\u521D\u503C\u65F6\u4EA4\u70B9\u5FC5\u987B\u5B58\u5728\uFF0C\u4E4B\u540E\u8F6C\u5230\u5E73\u884C\u6216\u4E24\u5706\u4E0D\u76F8\u4EA4\u65F6\uFF0C\u4EA4\u70B9\u548C\u7ECF\u8FC7\u5B83\u7684\u90E8\u5206\u6682\u65F6\u4E0D\u753B\u3002\u4F1A\u52A8\u7684\u4EA4\u70B9\u4E0D\u80FD\u7528\u4F5C from \u7684\u8D77\u70B9\u3001image_of \u7684\u539F\u70B9\u3001\u65CB\u8F6C\u6216\u7F29\u653E\u7684\u4E2D\u5FC3\u3001\u5BF9\u79F0\u8F74\u4E0A\u7684\u70B9\uFF1B\u5199 through \u7684\u5706\uFF0C\u5706\u5FC3\u548C\u7ECF\u8FC7\u7684\u70B9\u90FD\u8981\u7528 x \u548C y \u7ED9\u51FA\uFF08\u522B\u7684\u70B9\u4F5C\u5706\u5FC3\u65F6\u5199 radius\uFF09\u3002\u4F5C\u56FE\u7684\u5F27\u7ECF\u8FC7\u4E24\u4E2A\u70B9\u65F6\uFF0C\u4E24\u4E2A\u70B9\u5230\u5706\u5FC3\u4E00\u6837\u8FDC\uFF08\u70B9\u4F1A\u52A8\u65F6\u59CB\u7EC8\u4E00\u6837\u8FDC\uFF09\uFF1B\u5706\u5FC3\u6216\u7ECF\u8FC7\u7684\u70B9\u4F1A\u52A8\u65F6\uFF0C\u4E24\u70B9\u59CB\u7EC8\u76F8\u9694\u4E0D\u5230\u534A\u5708\u3002\u5927\u7EB2\u4E3A\u56FE\u5F62\u5B9A\u7684\u6570\uFF08n1\u3001n2\u2026\uFF09\u8981\u5199\u8FDB\u56FE\u5F62\uFF1A\u54EA\u4E2A\u5750\u6807\u3001\u957F\u5EA6\u6216\u89D2\u5EA6\u968F\u5B83\u53D8\uFF0C\u5C31\u5728\u90A3\u91CC\u5199 n1\uFF0C\u4E0D\u5199\u5B83\u7684\u521D\u503C\uFF08\u5199\u6210\u521D\u503C\uFF0C\u6ED1\u6746\u5C31\u6CA1\u4E86\uFF09\uFF1B\u4E5F\u53EF\u4EE5\u5199\u77ED\u516C\u5F0F\uFF08180-n1\u30012*n1\uFF09\u3002\u4E0D\u968F\u6ED1\u6746\u53D8\u7684\u5199\u6570\u3002\u957F\u5EA6\u548C\u89D2\u5EA6\u7531\u7A0B\u5E8F\u7B97\uFF0C\u4E0D\u5199\u5EA6\u91CF\uFF1A\u8981\u663E\u793A\u957F\u5EA6\u7ED9\u7EBF\u6BB5\u5199 show_length\uFF0C\u8981\u663E\u793A\u89D2\u7684\u5927\u5C0F\u5199 show: size\uFF08mark \u53EA\u753B\u8BB0\u53F7\uFF0C\u76F4\u89D2\u753B\u6210\u65B9\u5757\uFF09\uFF1B\u8981\u663E\u793A\u4F1A\u52A8\u7684\u70B9\u7684\u5750\u6807\u5199 show_coordinates\uFF08\u5750\u6807\u7531\u7A0B\u5E8F\u5199\u5728\u540D\u5B57\u540E\u9762\u5E76\u968F\u70B9\u66F4\u65B0\uFF0Clabel \u4E0D\u5199\u5750\u6807\uFF1A\u5199 \u5B66\u6821\uFF0C\u4E0D\u5199 \u5B66\u6821 (2, 5)\uFF09\uFF1B\u9898\u76EE\u95EE\u7684\u91CF\u5728\u5B83\u7684\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u3001\u5706\u6216\u5706\u5F27\u4E0A\u5199 label "?"\u3002segments \u7684 kind \u5199 ray \u6216 line \u65F6\u7531\u7A0B\u5E8F\u5EF6\u957F\u5230\u8FB9\u3002\u4F5C\u56FE\u7684\u5F27\u5199 through\uFF08\u5F27\u7ECF\u8FC7\u7684\u4E00\u4E24\u4E2A\u70B9\uFF0C\u591A\u534A\u662F\u4EA4\u70B9\uFF1B\u70B9\u52A8\u65F6\u5F27\u8DDF\u7740\u52A8\uFF09\uFF0C\u4E0D\u5199 radius\u3001from\u3001to\u3002\u540E\u9762\u8BB2\u5230\u56FE\u4E0A\u8FD8\u6CA1\u6709\u7684\u90E8\u5206\uFF08\u8FDE\u4E00\u6761\u7EBF\u3001\u4E00\u4E2A\u65B0\u7684\u70B9\u6216\u4EA4\u70B9\u3001\u4E00\u4E2A\u89D2\uFF09\uFF0C\u5728\u90A3\u4E00\u523B\u7528 figure_additions \u52A0\u4E0A\uFF1Acourse_visual \u5199\u8FD9\u5F20\u56FE\uFF0C\u518D\u5199\u8981\u52A0\u7684\u90E8\u5206\uFF0C\u5199\u6CD5\u548C\u56FE\u5F62\u91CC\u4E00\u6837\uFF0C\u5DF2\u6709\u7684\u70B9\u6309\u540D\u5B57\u7528\uFF1B\u4E0D\u8981\u91CD\u753B\u6574\u5F20\u56FE\u3002appears \u53EA\u7528\u4E8E\u7B2C\u4E00\u8282\u91CC\u5206\u6B65\u4F5C\u56FE\uFF08number \u5199 n1\uFF0Cfrom \u5199\u5B83\u51FA\u73B0\u65F6 n1 \u7684\u503C\uFF09\uFF0C\u4E0D\u8981\u7528\u5728\u968F\u6ED1\u6746\u8FD0\u52A8\u7684\u90E8\u5206\u4E0A\uFF08\u8FD0\u52A8\u65F6\u4F1A\u770B\u4E0D\u89C1\uFF09\u3002coordinates \u548C grid \u90FD\u8981\u5199 x\u3001y \u7684 min \u548C max\uFF1Bplain \u4E0D\u5199\uFF0C\u7531\u7A0B\u5E8F\u6309\u70B9\u7684\u4F4D\u7F6E\u5B9A\u8303\u56F4\u3002\u8F85\u52A9\u70B9\u5199 hidden\u3002\u6700\u591A 12 \u4E2A\u70B9\uFF1B\u5706\u548C\u5706\u5F27\u5408\u8BA1\u6700\u591A 8 \u4E2A\uFF1B\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u548C\u89D2\u5408\u8BA1\u6700\u591A 16 \u4E2A\uFF1B\u4E00\u4E2A\u516C\u5F0F\u6700\u591A 32 \u4E2A\u5B57\u7B26\u3002\u4E0D\u753B\u66F2\u7EBF\uFF08\u7528\u51FD\u6570\u56FE\uFF09\u3002';
 var FIGURE_TEXT = { type: "string" };
 var FIGURE_APPEARS = { type: "object", properties: { number: LESSON_NUMBER_NAME, from: FIGURE_TEXT }, required: ["number", "from"] };
 var FIGURE_AXIS = { type: "object", properties: { min: FIGURE_TEXT, max: FIGURE_TEXT, label: FIGURE_TEXT } };
@@ -19409,7 +19839,8 @@ var FIGURE_PARTS = {
     image_of: FIGURE_TEXT,
     move: { enum: [...FIGURE_MOVES] },
     by: FIGURE_NAMES(2),
-    // Amendment 1: where two fixed circles (two centers and their radii, and a side) or two fixed lines (four points) cross.
+    // Where two circles (two centers and their radii, and a side) or two lines (four points) cross: computed by the
+    // builder when fixed (amendment 1), by the player as a slider moves them (amendment 2).
     crossing: { enum: ["circles", "lines"] },
     of: FIGURE_NAMES(4),
     radii: FIGURE_NAMES(2),
@@ -19430,7 +19861,8 @@ var FIGURE_PARTS = {
   }, required: ["from", "to"] } },
   polygons: { type: "array", maxItems: 8, items: { type: "object", properties: { corners: { type: "array", minItems: 3, maxItems: 12, items: FIGURE_TEXT }, label: FIGURE_TEXT, appears: FIGURE_APPEARS }, required: ["corners"] } },
   circles: { type: "array", maxItems: 8, items: { type: "object", properties: { center: FIGURE_TEXT, radius: FIGURE_TEXT, through: FIGURE_TEXT, label: FIGURE_TEXT, appears: FIGURE_APPEARS }, required: ["center"] } },
-  // An arc by its radius and its ends in degrees, or through one or two fixed points (amendment 1: radius and ends computed).
+  // An arc by its radius and its ends in degrees, or through one or two points (amendment 1: radius and ends computed;
+  // amendment 2: by the player when the points move).
   arcs: { type: "array", maxItems: 8, items: { type: "object", properties: { center: FIGURE_TEXT, through: FIGURE_NAMES(2), radius: FIGURE_TEXT, from: FIGURE_TEXT, to: FIGURE_TEXT, label: FIGURE_TEXT, appears: FIGURE_APPEARS }, required: ["center"] } },
   angles: { type: "array", maxItems: 16, items: { type: "object", properties: {
     at: FIGURE_TEXT,
