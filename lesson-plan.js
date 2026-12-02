@@ -21689,7 +21689,7 @@ function withoutCoordinates(label) {
 function withoutWrittenMeasure(label, units) {
   if (typeof label !== "string") return label;
   const unit5 = `(?:${[...units].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})`;
-  const number = "(?:\\d+(?:\\.\\d*)?|\\.\\d+)";
+  const number = "(?:\\d{1,3}(?:[,\uFF0C]\\d{3})+(?:\\.\\d*)?|\\d+(?:\\.\\d*)?|\\.\\d+)";
   const free = "(?<![\\p{Script=Latin}\\p{Script=Greek}\\p{N}_/.^*\xD7\xF7+\\-\u2212\u2032'])";
   const only5 = units === DEGREE_UNITS ? "(?:\\d{2,}(?:\\.\\d*)?|\\d*\\.\\d+)" : number;
   const text5 = label.replace(/[\s.。;；!！?？…]*$/u, "");
@@ -21702,7 +21702,7 @@ function withoutWrittenMeasure(label, units) {
   }
   return label;
 }
-var DEGREE_UNITS = ["\xB0", "\u5EA6"];
+var DEGREE_UNITS = ["\xB0", "\u5EA6", "degrees", "degree", "deg"];
 var LENGTH_UNIT_NAMES = [
   ["mm", "\u6BEB\u7C73"],
   ["cm", "\u5398\u7C73", "\u339D"],
@@ -21718,8 +21718,9 @@ var LENGTH_UNIT_NAMES = [
 ];
 function lengthUnits(figureUnit) {
   const own = typeof figureUnit === "string" ? figureUnit.trim() : "";
-  if (!new RegExp("\\p{L}", "u").test(own)) return LENGTH_UNIT_NAMES.flat();
-  return LENGTH_UNIT_NAMES.find((names) => names.some((name) => name.toLowerCase() === own.toLowerCase())) ?? [own];
+  const spelled = (name) => name.normalize("NFKC").toLowerCase();
+  if (!new RegExp("\\p{L}", "u").test(spelled(own))) return LENGTH_UNIT_NAMES.flat();
+  return LENGTH_UNIT_NAMES.find((names) => names.some((name) => spelled(name) === spelled(own))) ?? [own];
 }
 function escapeRegExp(text5) {
   return text5.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");

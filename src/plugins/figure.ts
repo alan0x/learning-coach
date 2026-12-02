@@ -333,7 +333,8 @@ function withoutCoordinates(label: Json): Json {
 function withoutWrittenMeasure(label: Json, units: readonly string[]): Json {
   if (typeof label !== "string") return label;
   const unit = `(?:${[...units].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})`;
-  const number = "(?:\\d+(?:\\.\\d*)?|\\.\\d+)";
+  // A thousands separator is part of the number ("1,000 m"; Codex review of #231).
+  const number = "(?:\\d{1,3}(?:[,，]\\d{3})+(?:\\.\\d*)?|\\d+(?:\\.\\d*)?|\\.\\d+)";
   const free = "(?<![\\p{Script=Latin}\\p{Script=Greek}\\p{N}_/.^*×÷+\\-−′'])";
   const only = units === DEGREE_UNITS ? "(?:\\d{2,}(?:\\.\\d*)?|\\d*\\.\\d+)" : number;
   const text = label.replace(/[\s.。;；!！?？…]*$/u, "");
@@ -348,7 +349,7 @@ function withoutWrittenMeasure(label: Json, units: readonly string[]): Json {
 }
 
 /** Degrees, the only unit an angle's size is written in. */
-const DEGREE_UNITS: readonly string[] = ["°", "度"];
+const DEGREE_UNITS: readonly string[] = ["°", "度", "degrees", "degree", "deg"];
 
 /** Ways of writing one length unit; a figure's `unit` stands for every way of writing it. */
 const LENGTH_UNIT_NAMES: readonly (readonly string[])[] = [
@@ -364,8 +365,10 @@ const LENGTH_UNIT_NAMES: readonly (readonly string[])[] = [
  */
 function lengthUnits(figureUnit: Json): readonly string[] {
   const own = typeof figureUnit === "string" ? figureUnit.trim() : "";
-  if (!/\p{L}/u.test(own)) return LENGTH_UNIT_NAMES.flat();
-  return LENGTH_UNIT_NAMES.find((names) => names.some((name) => name.toLowerCase() === own.toLowerCase())) ?? [own];
+  // A unit written as one symbol ("㎝") is read as its letters (Codex review of #231).
+  const spelled = (name: string) => name.normalize("NFKC").toLowerCase();
+  if (!/\p{L}/u.test(spelled(own))) return LENGTH_UNIT_NAMES.flat();
+  return LENGTH_UNIT_NAMES.find((names) => names.some((name) => spelled(name) === spelled(own))) ?? [own];
 }
 
 function escapeRegExp(text: string): string {
