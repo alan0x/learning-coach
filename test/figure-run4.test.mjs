@@ -156,8 +156,10 @@ test("an added segment whose two ends stay at one place is left out and recorded
       left: recorded.filter((adjustment) => adjustment.reason === "card_add_left_out").map((adjustment) => adjustment.detail), board }));
   `);
   assert.deepEqual(result.segments, [["P", "A", null], ["P", "B", null], ["O", "B", null]], JSON.stringify(result));
-  assert.equal(result.left.length, 1);
+  assert.equal(result.left.length, 2);
   assert.match(result.left[0], /segments\[0\]: left out, its two ends "P" and "D" are at one place: it would draw nothing/u);
+  // D itself, used by nothing kept, would write its name over P's (owner, 2026-12-02).
+  assert.match(result.left[1], /points\[0\]: left out, "D" stays where "P" is and nothing added uses it/u);
   // Codex review of #235: section 3 reuses the figure and is told the parts as kept, without PD.
   assert.ok(result.board.length > 0, "section 3 is told the figure on the board");
   for (const segments of result.board) assert.deepEqual(segments, ["PA", "PB", "OB"], JSON.stringify(result.board));
@@ -261,4 +263,58 @@ test("where an added part is left out as the numbers move, the parts kept are th
   assert.equal(point.name, "C");
   assert.equal(point.angle, undefined, JSON.stringify(point));
   assert.equal(point.distance, "1");
+});
+
+test("an added point at an earlier point's place is kept where a kept part uses it", () => {
+  const result = withTrial(addScript([
+    ["used", { figure: CIRCLE, parts: { points: [{ name: "D", x: "-4", y: "0" }], segments: [{ from: "D", to: "B", label: "DB" }] } }],
+    ["unused", { figure: CIRCLE, parts: { points: [{ name: "D", x: "-4", y: "0" }, { name: "E", x: "4", y: "0" }], segments: [{ from: "O", to: "E" }] } }],
+  ]));
+  assert.deepEqual(result.used.segments, ["PB", "DB"], JSON.stringify(result.used));
+  assert.deepEqual(result.used.left, []);
+  assert.deepEqual(result.unused.segments, ["PB", "OE"], JSON.stringify(result.unused));
+  assert.match(result.unused.left.join("\n"), /points\[0\]: left out, "D" stays where "P" is/u);
+});
+
+// Owner, 2026-12-02 (paid run 4's FIG-07): a first-section visual created without its component's parameters.
+test("a first-section figure created without its parameters: only they are asked for, with the figure's own schema; the section is kept", () => {
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+    const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+    const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+    const figure = { frame: "plain", points: [{ name: "A", x: "0", y: "0" }, { name: "B", x: "4", y: "0" }], segments: [{ from: "A", to: "B" }] };
+    const plan = structuredClone(retiredCubeCourse);
+    delete plan.numbers;
+    for (const section of plan.sections) {
+      for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
+      if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
+      if (!section.student_activities?.length) delete section.student_activities;
+      for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
+      for (const moment of section.moments) for (const action of moment.actions) {
+        if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure } };
+      }
+    }
+    const drafts = plan.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }));
+    const outline = stagedOutline(plan, drafts);
+    drafts[0].course_visual_creates.visual_1.content = {};
+    const calls = []; const adjustments = []; let narrow;
+    const generated = await api.generateLessonPlanWithModel(async (request) => {
+      calls.push(request.part);
+      if (calls.length > 6) throw new Error("unexpected extra model request");
+      if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, outline, bootstrapSectionFromExact(outline, drafts[0]));
+      if (request.part === "visual_parameters") { narrow = { prompt: JSON.parse(request.prompt), schema: request.response_schema }; return JSON.stringify({ parameters: { figure } }); }
+      return JSON.stringify(drafts[request.section - 1]);
+    }, { turn_id: "figure-narrow", learner_request: "线段", language: "zh-CN" },
+      { max_attempts_per_part: 1, on_program_adjustment: (adjustment) => adjustments.push(adjustment) });
+    const drawn = generated.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => action.kind === "geometry").length;
+    console.log(JSON.stringify({ calls, drawn, missing: narrow?.prompt.visual.missing, required: narrow?.schema.properties.parameters.required,
+      recorded: adjustments.filter((each) => each.kind === "visual_parameters_requested").map((each) => each.detail) }));
+  `);
+  assert.deepEqual(result.calls.slice(0, 2), ["bootstrap", "visual_parameters"], JSON.stringify(result));
+  assert.equal(result.calls.filter((part) => part === "section").length, 2, "sections 2 and 3 only: section 1 is not written again");
+  assert.deepEqual(result.missing, ["figure"]);
+  assert.deepEqual(result.required, ["figure"]);
+  assert.equal(result.drawn, 1);
+  assert.deepEqual(result.recorded, ["section 1, course visual 1 (figure): created without figure"]);
 });

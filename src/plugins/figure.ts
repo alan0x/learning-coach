@@ -859,6 +859,33 @@ export function figureAdder(options: {
       next = { ...next, segments: segments.filter((_part, index) => !coincident.has(index)) };
       built = build(next);
     }
+    // An added point that stays at an earlier point's place, used by nothing kept, only writes its name over the
+    // other's (paid run 4's FIG-08: D written where P was, its diameter PD already left out): left out and recorded.
+    const sitting = (built.coincident_points ?? []).filter(({ point }) => point >= drawn.points!);
+    if (sitting.length) {
+      const points = list(next.points);
+      const named = (point: FigureRecord) => (typeof point.name === "string" ? point.name.trim() : "");
+      const unused = sitting.filter(({ point }) => {
+        const name = named(points[point]!);
+        const refs = new Set<string>();
+        const walk = (value: Json, key?: string): void => {
+          if (typeof value === "string") { if (!["label", "name", "title"].includes(key ?? "")) refs.add(value.trim()); return; }
+          if (Array.isArray(value)) { for (const each of value) walk(each, key); return; }
+          if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) walk(v as Json, k);
+        };
+        for (const field of FIGURE_PART_FIELDS) list(next[field]).forEach((part, index) => { if (!(field === "points" && index === point)) walk(part as Json); });
+        walk((next.lesson_numbers ?? []) as Json);
+        return name !== "" && !refs.has(name);
+      });
+      if (unused.length) {
+        const out = new Set(unused.map(({ point }) => point));
+        for (const { point, with: other } of unused) {
+          leftOut.push(`${path}.points[${added.points![point - drawn.points!]?.index ?? point - drawn.points!}]: left out, ${JSON.stringify(named(points[point]!))} stays where ${JSON.stringify(named(points[other]!))} is and nothing added uses it: its name would sit on the other's`);
+        }
+        next = { ...next, points: points.filter((_point, index) => !out.has(index)) };
+        built = build(next);
+      }
+    }
     if (FIGURE_PART_FIELDS.every((field) => list(next[field]).length === list(current[field]).length)) return { actions: [], left_out: leftOut, settled: [], kept: {} };
     // The added points settled (step B), named as the moment wrote them; the figure's own were recorded when it was drawn.
     const settled = settledNext.settled.flatMap((note) => {

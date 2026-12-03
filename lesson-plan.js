@@ -18294,16 +18294,20 @@ function buildFigure(input) {
       parts[`${field}:${index + 1}`] = `${base}#${item.as}`;
     });
   }
+  function atOnePlace(a, b) {
+    const places = momentsFor([a, b]).map((moment) => [placeOrNone(a, moment), placeOrNone(b, moment)]).filter((pair) => pair[0] !== void 0 && pair[1] !== void 0);
+    const apart = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return places.length > 0 && places.every(([p, q]) => Number.isFinite(apart(p, q)) && apart(p, q) <= 1e-12 * Math.max(1, Math.hypot(...p), Math.hypot(...q)));
+  }
   return {
     actions: [{ do: "write", as: base, kind: "geometry", role: input.role, content: geometry, place: input.place }],
     whole: base,
     parts,
     degree_numbers: [...degreeNumbers],
-    coincident_segments: segments.flatMap((segment, index) => {
-      const [a, b] = [resolved.get(segment.from), resolved.get(segment.to)];
-      const places = momentsFor([a, b]).map((moment) => [placeOrNone(a, moment), placeOrNone(b, moment)]).filter((pair) => pair[0] !== void 0 && pair[1] !== void 0);
-      const apart = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
-      return places.length > 0 && places.every(([p, q]) => Number.isFinite(apart(p, q)) && apart(p, q) <= 1e-12 * Math.max(1, Math.hypot(...p), Math.hypot(...q))) ? [index] : [];
+    coincident_segments: segments.flatMap((segment, index) => atOnePlace(resolved.get(segment.from), resolved.get(segment.to)) ? [index] : []),
+    coincident_points: points.flatMap((point, index) => {
+      const earlier = points.slice(0, index).findIndex((other) => atOnePlace(resolved.get(other.name), resolved.get(point.name)));
+      return earlier >= 0 ? [{ point: index, with: earlier }] : [];
     })
   };
 }
@@ -22524,6 +22528,39 @@ function figureAdder(options) {
       }
       next = { ...next, segments: segments.filter((_part, index) => !coincident.has(index)) };
       built = build(next);
+    }
+    const sitting = (built.coincident_points ?? []).filter(({ point }) => point >= drawn.points);
+    if (sitting.length) {
+      const points = list3(next.points);
+      const named = (point) => typeof point.name === "string" ? point.name.trim() : "";
+      const unused = sitting.filter(({ point }) => {
+        const name = named(points[point]);
+        const refs = /* @__PURE__ */ new Set();
+        const walk = (value2, key) => {
+          if (typeof value2 === "string") {
+            if (!["label", "name", "title"].includes(key ?? "")) refs.add(value2.trim());
+            return;
+          }
+          if (Array.isArray(value2)) {
+            for (const each of value2) walk(each, key);
+            return;
+          }
+          if (value2 && typeof value2 === "object") for (const [k, v] of Object.entries(value2)) walk(v, k);
+        };
+        for (const field of FIGURE_PART_FIELDS) list3(next[field]).forEach((part, index) => {
+          if (!(field === "points" && index === point)) walk(part);
+        });
+        walk(next.lesson_numbers ?? []);
+        return name !== "" && !refs.has(name);
+      });
+      if (unused.length) {
+        const out = new Set(unused.map(({ point }) => point));
+        for (const { point, with: other2 } of unused) {
+          leftOut.push(`${path}.points[${added.points[point - drawn.points]?.index ?? point - drawn.points}]: left out, ${JSON.stringify(named(points[point]))} stays where ${JSON.stringify(named(points[other2]))} is and nothing added uses it: its name would sit on the other's`);
+        }
+        next = { ...next, points: points.filter((_point, index) => !out.has(index)) };
+        built = build(next);
+      }
     }
     if (FIGURE_PART_FIELDS.every((field) => list3(next[field]).length === list3(current[field]).length)) return { actions: [], left_out: leftOut, settled: [], kept: {} };
     const settled = settledNext.settled.flatMap((note) => {
@@ -29729,6 +29766,9 @@ function visualParametersSchema(allowedCapabilities) {
   const required = allowedCapabilities.length === 1 ? [...LESSON_PLAN_CAPABILITY_REGISTRY[allowedCapabilities[0]].required_model_schema_parameters] : [];
   return object(properties, required);
 }
+function buildLessonPlanVisualParametersJsonSchema(capability2) {
+  return object({ parameters: visualParametersSchema([capability2]) }, ["parameters"]);
+}
 function modelAction(properties, required) {
   return object(properties, required);
 }
@@ -29739,7 +29779,7 @@ function actionCollectionSchemas(allowedCapabilities, reusableCount, numberCount
     timing,
     ...reusableCount > 0 ? { reusable_item: integer(1, reusableCount) } : {}
   };
-  const requireVisualParameters = allowedCapabilities.length === 1 && LESSON_PLAN_CAPABILITY_REGISTRY[allowedCapabilities[0]].required_model_schema_parameters.length > 0;
+  const requireVisualParameters = allowedCapabilities.some((capability2) => LESSON_PLAN_CAPABILITY_REGISTRY[capability2].required_model_schema_parameters.length > 0);
   return {
     ...allowedCapabilities.length && includeVisualCreates ? {
       visual_creates: collection(modelAction({
@@ -30658,6 +30698,7 @@ var TEACHER_PROFILE_RULE = `course_context.teacher_profile \u662F\u672C\u6B21\u6
 var LEARNER_BACKGROUND_RULE = `course_context.learner_background \u662F\u5B66\u4E60\u5E94\u7528\u63D0\u4F9B\u7684\u5B66\u751F\u80CC\u666F\u4E0E\u4EE5\u5F80\u5B66\u4E60\u8BB0\u5F55\uFF0C\u6CE8\u660E\u4E86\u6765\u6E90\u3002\u53EA\u5F15\u7528\u5176\u4E2D\u660E\u786E\u5199\u51FA\u7684\u4E8B\u5B9E\uFF0C\u53EF\u7528\u6765\u8854\u63A5\u65E7\u77E5\u8BC6\u6216\u91C7\u7528\u5B66\u751F\u8BF4\u8FC7\u7684\u504F\u597D\uFF1B\u4E0D\u5F97\u7F16\u9020\u672A\u63D0\u4F9B\u7684\u7ECF\u5386\uFF0C\u4E0D\u5F97\u63A8\u65AD\u638C\u63E1\u7A0B\u5EA6\u3001\u60C5\u7EEA\u6216\u504F\u597D\uFF1B\u4E0E\u672C\u6B21\u8BF7\u6C42\u65E0\u5173\u65F6\u4E0D\u63D0\u3002\u5B83\u4E0D\u662F\u672C\u6B21\u8BF7\u6C42\uFF0C\u4E0D\u80FD\u636E\u6B64\u6539\u53D8\u8BFE\u7A0B\u4E3B\u9898\u3002\u5982\u679C\u5176\u4E2D\u6709\u4E0E\u672C\u6B21\u95EE\u9898\u76F4\u63A5\u76F8\u5173\u7684\u4E8B\u5B9E\uFF08\u5B66\u751F\u8BF4\u8FC7\u7684\u8BB2\u89E3\u504F\u597D\u3001\u505A\u8FC7\u7684\u76F8\u5173\u9898\u76EE\u6216\u51FA\u8FC7\u7684\u9519\u3001\u548C\u67D0\u4F4D\u8001\u5E08\u4E00\u8D77\u7528\u8FC7\u7684\u8BB2\u6CD5\uFF09\uFF0C\u5728\u7B2C\u4E00\u8282\u5F00\u5934\u7528\u5BF9\u5B66\u751F\u8BF4\u8BDD\u7684\u65B9\u5F0F\u660E\u786E\u63D0\u8D77\u6700\u76F8\u5173\u7684\u4E00\u5230\u4E24\u6761\uFF08\u4E0D\u8D85\u8FC7\u4E24\u6761\uFF09\uFF0C\u5E76\u5728\u672C\u8282\u8BB2\u89E3\u4E2D\u771F\u6B63\u7528\u4E0A\uFF1B\u7528\u4E0D\u4E0A\u7684\u4E0D\u63D0\u3002\u7528\u81EA\u5DF1\u7684\u8BDD\u8BF4\uFF0C\u4E0D\u5957\u7528\u56FA\u5B9A\u53E5\u5F0F\uFF0C\u4F8B\u5982\u7167\u5B66\u751F\u8BF4\u8FC7\u7684\u8BB2\u89E3\u504F\u597D\u6765\u5B89\u6392\u987A\u5E8F\u5E76\u70B9\u660E\u8FD9\u662F\u5B66\u751F\u7684\u8981\u6C42\uFF0C\u6216\u70B9\u51FA\u5B66\u751F\u5728\u76F8\u5173\u9898\u76EE\u4E0A\u51FA\u8FC7\u7684\u9519\u5E76\u5728\u672C\u8282\u4E13\u95E8\u68C0\u67E5\u90A3\u4E00\u6B65\u3002\u63D0\u5230\u8FC7\u53BB\u7684\u9519\u8BEF\u65F6\u8BED\u6C14\u4E2D\u6027\uFF0C\u4E0D\u8D23\u5907\uFF0C\u4E5F\u4E0D\u636E\u6B64\u5224\u65AD\u73B0\u5728\u4ECD\u4E0D\u4F1A\uFF1B\u5176\u4ED6\u8001\u5E08\u53C2\u4E0E\u7684\u7ECF\u5386\u8981\u8BF4\u660E\u662F\u90A3\u4F4D\u8001\u5E08\uFF0C\u4F8B\u5982\u201C\u4F60\u548C\u8C46\u8C46\u8001\u5E08\u7528\u5C71\u8DEF\u6BD4\u55BB\u5B66\u8FC7\u659C\u7387\u201D\uFF0C\u4E0D\u8981\u8BF4\u6210\u81EA\u5DF1\u7684\u3002\u53EA\u8BF4\u4E8B\u5B9E\u5199\u5230\u7684\u7A0B\u5EA6\uFF1A\u53EA\u6709\u65E5\u671F\u3001\u6B21\u6570\u7B49\u7EDF\u8BA1\u65F6\u4E0D\u8BF4\u6210\u5B66\u4F1A\u6216\u7406\u89E3\u3002\u7B2C\u4E8C\u8282\u53CA\u4EE5\u540E\u4E0D\u518D\u590D\u8FF0\u8FD9\u4E9B\u80CC\u666F\uFF0C\u53EA\u6309\u5B83\u8C03\u6574\u8BB2\u6CD5\u3002\u5B66\u751F\u7684\u5174\u8DA3\u4E0E\u8001\u5E08\u8BBE\u5B9A\u4E2D\u611F\u5174\u8DA3\u7684\u8BDD\u9898\u91CD\u5408\u65F6\uFF08\u4F8B\u5982\u90FD\u4E0E\u8FD0\u52A8\u6709\u5173\uFF09\uFF0C\u81F3\u5C11\u7528\u5B83\u4E3E\u4E00\u4E2A\u4E0E\u6570\u5B66\u5185\u5BB9\u76F8\u7B26\u7684\u4F8B\u5B50\uFF1B\u4E0D\u91CD\u5408\u65F6\u4E0D\u5FC5\u786C\u63D0\u3002`;
 var CURRENT_LESSON_RULE = `course_context.current_lesson \u662F\u540C\u4E00\u5757\u767D\u677F\u4E0A\u521A\u8BB2\u8FC7\u7684\u5185\u5BB9\uFF08\u5B66\u751F\u770B\u5F97\u5230\uFF09\uFF0C\u7531\u5B66\u4E60\u5E94\u7528\u6574\u7406\uFF0C\u53EF\u4EE5\u76F4\u63A5\u5F15\u7528\u3002\u5B66\u751F\u7684\u8BF7\u6C42\u6307\u5411\u5176\u4E2D\u786E\u5B9E\u5199\u5230\u7684\u5185\u5BB9\u65F6\uFF08\u5982\u201C\u53CD\u601D\u9898\u201D\u201C\u601D\u8003\u9898\u201D\u201C\u521A\u624D\u90A3\u9053\u9898\u201D\u201C\u6700\u540E\u4E00\u6B65\u201D\uFF09\uFF0C\u636E\u6B64\u786E\u5B9A\u6240\u6307\uFF1A\u8FD9\u6837\u7684\u8BF7\u6C42\u4E3B\u9898\u662F\u6E05\u695A\u7684\uFF0C\u5E94\u751F\u6210\u8BFE\u7A0B\uFF08generate_lesson\uFF09\uFF0C\u4E0D\u8981\u5224\u4E3A\u9700\u8981\u8FFD\u95EE\uFF0C\u4E5F\u4E0D\u8981\u6C42\u5B66\u751F\u518D\u63CF\u8FF0\u4E00\u904D\uFF1B\u76F4\u63A5\u9488\u5BF9\u90A3\u9053\u9898\u6216\u90A3\u4E00\u6B65\u4E0A\u8BFE\uFF0C\u4E0D\u91CD\u8BB2\u6574\u8282\u8BFE\uFF1B\u8BFE\u540E\u601D\u8003\u9898\u53EF\u4EE5\u53C2\u8003\u5176\u53C2\u8003\u7B54\u6848\uFF0C\u5148\u5E26\u5B66\u751F\u60F3\u6E05\u695A\u601D\u8DEF\uFF0C\u518D\u7ED9\u51FA\u7ED3\u8BBA\u3002current_lesson \u91CC\u627E\u4E0D\u5230\u6240\u6307\u65F6\uFF0C\u7167\u5E38\u5224\u65AD\u662F\u5426\u9700\u8981\u8FFD\u95EE\u3002\u672C\u6B21\u8BF7\u6C42\u9644\u5E26\u4E86\u56FE\u7247\u6216\u9009\u533A\u65F6\uFF0C\u201C\u8FD9\u9053\u9898\u201D\u201C\u8FD9\u91CC\u201D\u6307\u56FE\u7247\u6216\u9009\u533A\u91CC\u7684\u5185\u5BB9\uFF0C\u4E0D\u6307 current_lesson\uFF1B\u53EA\u6709\u660E\u786E\u8BF4\u201C\u521A\u624D\u201D\u201C\u4E0A\u8282\u8BFE\u201D\u201C\u53CD\u601D\u9898\u201D\u7B49\u65F6\u624D\u6307\u5B83\u3002\u8BF7\u6C42\u4E0E\u5B83\u65E0\u5173\u65F6\uFF0C\u6309\u8BF7\u6C42\u672C\u8EAB\u4E0A\u8BFE\uFF0C\u4E0D\u63D0\u5B83\uFF1B\u5B83\u4E0D\u80FD\u6539\u53D8\u5B66\u751F\u660E\u786E\u63D0\u51FA\u7684\u4E3B\u9898\u3002`;
 var TEACHER_EXPERIENCES_RULE = `course_context.teacher_experiences \u662F\u8FD9\u4F4D\u8001\u5E08\u4EBA\u7269\u8BBE\u5B9A\u91CC\u7684\u4E00\u4E9B\u65E5\u5E38\u751F\u6D3B\u7ECF\u5386\uFF0C\u7531\u5B66\u4E60\u5E94\u7528\u63D0\u4F9B\uFF0C\u8BB2\u7684\u65F6\u5019\u5C31\u5F53\u4F5C\u8001\u5E08\u81EA\u5DF1\u7684\u7ECF\u5386\u6765\u8BF4\uFF1B\u8001\u5E08\u73B0\u5728\u4ECD\u5728\u5B66\u9662\u4EFB\u6559\uFF0C\u5728\u5B66\u9662\u91CC\u7684\u4E8B\u5C31\u6309\u73B0\u5728\u7684\u751F\u6D3B\u8BF4\uFF08\u5982\u201C\u6211\u5728\u89C2\u661F\u5854\u503C\u591C\u65F6\u201D\uFF09\uFF0C\u4E0D\u8981\u8BF4\u6210\u201C\u4EE5\u524D\u5728\u5B66\u9662\u65F6\u201D\u3002\u50CF\u4E00\u4F4D\u771F\u5B9E\u7684\u8001\u5E08\u90A3\u6837\uFF0C\u53EA\u5728\u67D0\u6BB5\u7ECF\u5386\u80FD\u8BA9\u672C\u8BFE\u7684\u6982\u5FF5\u53D8\u5F97\u5177\u4F53\u3001\u6216\u8BF4\u660E\u5B83\u5728\u751F\u6D3B\u91CC\u600E\u4E48\u7528\u65F6\uFF0C\u624D\u81EA\u7136\u5730\u63D0\u8D77\u4E00\u6B21\uFF08\u4F8B\u5982\u201C\u6211\u6709\u4E00\u6B21\u2026\u2026\u201D\uFF09\uFF0C\u7528\u4E00\u4E24\u53E5\u8BDD\u8BF4\u5B8C\uFF0C\u63A5\u7740\u5C31\u628A\u5B83\u5F53\u4F5C\u540E\u9762\u4F8B\u5B50\u6216\u95EE\u9898\u7684\u60C5\u5883\uFF1B\u7528\u4E0D\u4E0A\u5C31\u4E0D\u63D0\uFF0C\u5927\u591A\u6570\u8BFE\u90FD\u4E0D\u4F1A\u63D0\u3002\u5168\u8BFE\u6700\u591A\u63D0\u4E00\u6BB5\uFF1A\u8981\u63D0\u5C31\u5728\u89C4\u5212\u8BFE\u7A0B\u65F6\u51B3\u5B9A\uFF0C\u5728\u7B2C\u4E00\u8282\u63D0\u8D77\uFF0C\u5E76\u5728 outline \u91CC\u5199\u660E\u540E\u9762\u5404\u8282\u6CBF\u7528\u8FD9\u4E2A\u60C5\u5883\uFF0C\u540E\u9762\u5404\u8282\u4E0D\u518D\u53E6\u63D0\u7ECF\u5386\u3002\u53EA\u80FD\u7528\u5176\u4E2D\u5199\u5230\u7684\u7ECF\u5386\uFF1A\u7ECF\u5386\u91CC\u672C\u6765\u7684\u6570\u5B57\u53EF\u4EE5\u7167\u8BF4\uFF0C\u53E6\u5916\u8865\u5145\u7684\u7EC6\u8282\u548C\u6570\u5B57\u8981\u4E0E\u672C\u8BFE outline \u91CC\u7684\u6570\u503C\u4E00\u81F4\uFF1B\u4E0D\u80FD\u7F16\u51FA\u65B0\u7684\u5730\u70B9\u3001\u4EBA\u7269\u3001\u804C\u4E1A\u6216\u7ECF\u5386\uFF1B\u4E0D\u8981\u8BF4\u6210\u662F\u548C\u5B66\u751F\u4E00\u8D77\u7ECF\u5386\u7684\uFF1B\u4E0D\u8BA9\u7ECF\u5386\u4EE3\u66FF\u8BB2\u89E3\uFF0C\u4E5F\u4E0D\u6539\u53D8\u6570\u5B66\u5185\u5BB9\u3002\u8001\u5E08\u8BBE\u5B9A\u91CC\u6709\u8D2F\u7A7F\u5168\u8BFE\u7684\u4E3B\u8981\u6BD4\u55BB\u6216\u624B\u6CD5\u65F6\uFF0C\u7ECF\u5386\u53EA\u80FD\u7528\u6765\u5F15\u51FA\u5B83\uFF0C\u6216\u5728\u4E0D\u51B2\u7A81\u65F6\u4F5C\u4E3A\u4F8B\u5B50\u7684\u60C5\u5883\uFF0C\u4E0D\u80FD\u518D\u52A0\u7B2C\u4E8C\u4E2A\u6BD4\u55BB\uFF1B\u4E24\u8005\u51B2\u7A81\u65F6\u4E0D\u63D0\u7ECF\u5386\u3002`;
+var VISUAL_PARAMETERS_SYSTEM_PROMPT = `\u8FD9\u8282\u8BFE\u7684\u5927\u7EB2\u548C\u7B2C\u4E00\u8282\u7684\u65C1\u767D\u5DF2\u7ECF\u5199\u597D\u3002\u7B2C\u4E00\u8282\u753B\u4E86 visual \u91CC\u7684\u8FD9\u4E2A\u753B\u9762\uFF0C\u5374\u6CA1\u6709\u5199\u5B83\u7684\u53C2\u6570\uFF08visual.missing\uFF09\u3002\u53EA\u5199\u8FD9\u4E2A\u753B\u9762\u7684 parameters\uFF1A\u6309 visual.guidance \u7684\u8BF4\u660E\uFF0C\u753B\u51FA\u65C1\u767D\u8BB2\u7684\u5185\u5BB9\uFF0C\u4E0E\u5927\u7EB2\u7684\u6570\uFF08n1\u3001n2\u2026\uFF09\u548C\u65C1\u767D\u4E00\u81F4\uFF1B\u4E0D\u6539\u65C1\u767D\uFF0C\u4E0D\u5199\u522B\u7684\u753B\u9762\u3002`;
 var PRACTICE_SYSTEM_PROMPT = `\u5B66\u751F\u521A\u5B66\u5B8C lesson.taught \u91CC\u7684\u8FD9\u4E00\u8282\u8BFE\u3002\u53EA\u4E3A\u5B83\u5199\u8BFE\u540E\u586B\u6570\u9898 answer_activities\uFF0C\u4E0D\u5199\u8BB2\u89E3\u3002
 - \u8FD9\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\u5199 1\u20132 \u9053\uFF0C\u5426\u5219\u8FD4\u56DE\u7A7A\u6570\u7EC4\u3002\u9898\u76EE\u53EA\u8003\u8FD9\u8282\u8BB2\u8FC7\u7684\u65B9\u6CD5\uFF0C\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u96BE\u5EA6\u548C\u8BFE\u4E2D\u4F8B\u5B50\u76F8\u5F53\u3002
 - ${ANSWER_ACTIVITY_RULE}
@@ -33300,6 +33341,56 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     draftAdjustments.delete(draft);
   };
   let bootstrappedFirstSection;
+  const requestMissingVisualParameters = async (draft, outline2) => {
+    let error;
+    try {
+      compilePrefix(outline2, [draft], options.compile);
+      return;
+    } catch (caught) {
+      error = caught;
+    }
+    const field = error instanceof LessonPlanError && error.code !== LESSON_PLAN_CARD_LIMIT ? /\.content\.parameters\.([A-Za-z_]+)$/u.exec(error.path ?? "")?.[1] : void 0;
+    if (!field) return;
+    const actions = draft.moments.flatMap((moment) => moment.actions);
+    const create = actions.find((action) => action.action === "create" && action.kind === "visual" && LESSON_PLAN_CAPABILITY_REGISTRY[action.content.capability]?.required_model_schema_parameters.includes(field) && action.content.parameters?.[field] === void 0);
+    if (!create || create.action !== "create" || create.kind !== "visual") return;
+    const content = create.content;
+    const capability2 = content.capability;
+    const written = content.parameters ?? {};
+    const missing = LESSON_PLAN_CAPABILITY_REGISTRY[capability2].required_model_schema_parameters.filter((name) => written[name] === void 0);
+    const position = (outline2.course_visuals ?? []).findIndex((visual) => visual.capability === capability2 && visual.create_section === 1) + 1;
+    const detail = `section 1, ${position ? `course visual ${position} ` : ""}(${capability2}): created without ${missing.join(", ")}`;
+    try {
+      modelCalls += 1;
+      const raw = await model({
+        label: "lesson-plan-section",
+        part: "visual_parameters",
+        section: 1,
+        attempt: 1,
+        turn_id: input.turn_id,
+        system_prompt: withContextRules(VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
+        prompt: JSON.stringify({
+          course_context: compactModelContext(context),
+          lesson: { title: outline2.title, goals: outline2.goals, ...outline2.numbers?.length ? { numbers: outline2.numbers } : {} },
+          section: { purpose: outline2.sections[0]?.purpose, narration: draft.moments.map((moment) => moment.narration) },
+          visual: {
+            ...position ? { course_visual: position } : {},
+            written: { parameters: written, ...content.numbers ? { numbers: content.numbers } : {} },
+            missing,
+            guidance: recipeGuidance(capability2, offeredCapabilities())
+          }
+        }),
+        response_schema: buildLessonPlanVisualParametersJsonSchema(capability2)
+      });
+      const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters"));
+      const parameters3 = parsed?.parameters;
+      if (!parameters3 || typeof parameters3 !== "object" || Array.isArray(parameters3)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
+      create.content = { ...content, parameters: { ...written, ...parameters3 } };
+      await options.on_program_adjustment?.({ kind: "visual_parameters_requested", section: 1, capability: capability2, reason: "visual_created_without_parameters", detail });
+    } catch (failure) {
+      await options.on_rejected_part?.({ label: "lesson-plan-section", section: 1, attempt: 1, error: rejectionDetails(failure) });
+    }
+  };
   const excludedCapabilities = /* @__PURE__ */ new Set();
   const offeredCapabilities = () => offered.filter((capability2) => !excludedCapabilities.has(capability2));
   const excludeNumberLines = (from) => {
@@ -33430,6 +33521,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       );
       noteModelNumberDrops(firstSection, numberDrops);
       bootstrappedFirstSection = specializeDraft(firstSection, outline, []);
+      await requestMissingVisualParameters(bootstrappedFirstSection, outline);
     } catch (error) {
       sectionErrors.set(1, error);
       await options.on_rejected_part?.({
@@ -34450,6 +34542,7 @@ export {
   buildLessonPlanOutlineJsonSchema,
   buildLessonPlanPracticeJsonSchema,
   buildLessonPlanSectionDraftJsonSchema,
+  buildLessonPlanVisualParametersJsonSchema,
   cardPracticeFieldFault,
   cardPracticeFields,
   coerceLessonPlanBootstrapSectionModelNumbers,

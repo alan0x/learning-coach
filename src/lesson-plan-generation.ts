@@ -51,6 +51,7 @@ import {
   buildLessonPlanOutlineJsonSchema,
   buildLessonPlanPracticeJsonSchema,
   buildLessonPlanSectionDraftJsonSchema,
+  buildLessonPlanVisualParametersJsonSchema,
   coerceLessonPlanBootstrapSectionModelNumbers,
   coerceLessonPlanOutlineModelNumbers,
   coerceLessonPlanSectionModelNumbers,
@@ -103,7 +104,7 @@ export interface LessonPlanModelRequest {
   system_prompt: string;
   prompt: string;
   response_schema: LessonPlanJsonSchema;
-  part: "bootstrap" | "outline" | "section" | "practice";
+  part: "bootstrap" | "outline" | "section" | "practice" | "visual_parameters";
   section?: number;
   attempt: number;
   include_camera_media?: boolean;
@@ -131,7 +132,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -246,6 +247,9 @@ const TEACHER_EXPERIENCES_RULE = `course_context.teacher_experiences 是这位�
 // sets the scene, and these limits still apply while it is carried on.
 // A one-section lesson has no later section to carry practice, so after its
 // section is playable one small request asks only for typed questions.
+// The first section created a visual without its component's parameters: only those are written now (owner, 2026-12-02).
+const VISUAL_PARAMETERS_SYSTEM_PROMPT = `这节课的大纲和第一节的旁白已经写好。第一节画了 visual 里的这个画面，却没有写它的参数（visual.missing）。只写这个画面的 parameters：按 visual.guidance 的说明，画出旁白讲的内容，与大纲的数（n1、n2…）和旁白一致；不改旁白，不写别的画面。`;
+
 const PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这一节课。只为它写课后填数题 answer_activities，不写讲解。
 - 这节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时写 1–2 道，否则返回空数组。题目只考这节讲过的方法，用课中没算过的新数，难度和课中例子相当。
 - ${ANSWER_ACTIVITY_RULE}
@@ -3728,6 +3732,59 @@ export async function generateLessonPlanWithModel(
     draftAdjustments.delete(draft);
   };
   let bootstrappedFirstSection: LessonPlanSectionDraft | undefined;
+  // A first-section visual created without its component's required parameters (owner, 2026-12-02, after paid run
+  // 4's FIG-07: offered with another component, a figure was created with numbers only). The outline names the
+  // visual's component, so its fields are known; none of them can be filled without the lesson's meaning (the figure,
+  // a card's question, the steps), so the model is asked for this visual's parameters only, with its component's own
+  // schema, which requires them: the section as written is kept. Recorded; where the answer does not serve, the
+  // section is checked as written and repaired as before.
+  const requestMissingVisualParameters = async (draft: LessonPlanSectionDraft, outline: LessonPlanOutline): Promise<void> => {
+    // Only where the section as written is refused for a created visual's missing required field: the program's own
+    // fallbacks (fields it builds from the reply, a supporting visual it removes) stay as they are.
+    let error: unknown;
+    try { compilePrefix(outline, [draft], options.compile); return; } catch (caught) { error = caught; }
+    // A card's question it cannot show (`LESSON_PLAN_CARD_LIMIT`) keeps its own fallback: the card goes in place.
+    const field = error instanceof LessonPlanError && error.code !== LESSON_PLAN_CARD_LIMIT
+      ? /\.content\.parameters\.([A-Za-z_]+)$/u.exec(error.path ?? "")?.[1] : undefined;
+    if (!field) return;
+    const actions = draft.moments.flatMap((moment) => moment.actions);
+    const create = actions.find((action) => action.action === "create" && action.kind === "visual"
+      && LESSON_PLAN_CAPABILITY_REGISTRY[(action.content as LessonPlanVisualContent).capability]?.required_model_schema_parameters.includes(field)
+      && ((action.content as LessonPlanVisualContent).parameters as Record<string, unknown> | undefined)?.[field] === undefined);
+    if (!create || create.action !== "create" || create.kind !== "visual") return;
+    const content = create.content as LessonPlanVisualContent;
+    const capability = content.capability;
+    const written = (content.parameters ?? {}) as Record<string, unknown>;
+    const missing = LESSON_PLAN_CAPABILITY_REGISTRY[capability].required_model_schema_parameters.filter((name) => written[name] === undefined);
+    const position = (outline.course_visuals ?? []).findIndex((visual) => visual.capability === capability && visual.create_section === 1) + 1;
+    const detail = `section 1, ${position ? `course visual ${position} ` : ""}(${capability}): created without ${missing.join(", ")}`;
+    try {
+      modelCalls += 1;
+      const raw = await model({
+        label: "lesson-plan-section",
+        part: "visual_parameters",
+        section: 1,
+        attempt: 1,
+        turn_id: input.turn_id,
+        system_prompt: withContextRules(VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
+        prompt: JSON.stringify({
+          course_context: compactModelContext(context),
+          lesson: { title: outline.title, goals: outline.goals, ...(outline.numbers?.length ? { numbers: outline.numbers } : {}) },
+          section: { purpose: outline.sections[0]?.purpose, narration: draft.moments.map((moment) => moment.narration) },
+          visual: { ...(position ? { course_visual: position } : {}), written: { parameters: written, ...(content.numbers ? { numbers: content.numbers } : {}) }, missing,
+            guidance: recipeGuidance(capability, offeredCapabilities()) },
+        }),
+        response_schema: buildLessonPlanVisualParametersJsonSchema(capability),
+      });
+      const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")) as Record<string, unknown> | undefined;
+      const parameters = parsed?.parameters;
+      if (!parameters || typeof parameters !== "object" || Array.isArray(parameters)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
+      (create as { content: LessonPlanVisualContent }).content = { ...content, parameters: { ...written, ...(parameters as Record<string, unknown>) } } as LessonPlanVisualContent;
+      await options.on_program_adjustment?.({ kind: "visual_parameters_requested", section: 1, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES, reason: "visual_created_without_parameters", detail });
+    } catch (failure) {
+      await options.on_rejected_part?.({ label: "lesson-plan-section", section: 1, attempt: 1, error: rejectionDetails(failure) });
+    }
+  };
   // Capabilities that turned out unable to show this request; the fallback outline is asked without them,
   // so the worst case is the lesson the request gets without them.
   const excludedCapabilities = new Set<string>();
@@ -3889,6 +3946,7 @@ export async function generateLessonPlanWithModel(
       );
       noteModelNumberDrops(firstSection, numberDrops);
       bootstrappedFirstSection = specializeDraft(firstSection, outline, []);
+      await requestMissingVisualParameters(bootstrappedFirstSection, outline);
     } catch (error) {
       sectionErrors.set(1, error);
       await options.on_rejected_part?.({
