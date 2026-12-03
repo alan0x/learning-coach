@@ -860,7 +860,8 @@ export function figureAdder(options: {
       built = build(next);
     }
     // An added point that stays at an earlier point's place, used by nothing kept, only writes its name over the
-    // other's (paid run 4's FIG-08: D written where P was, its diameter PD already left out): left out and recorded.
+    // other's (paid run 4's FIG-08: D written where P was, its diameter PD already left out): kept as a hidden point and
+    // recorded, so a later moment that names it still finds it (Codex review of #236, round 2).
     const sitting = (built.coincident_points ?? []).filter(({ point }) => point >= drawn.points!);
     if (sitting.length) {
       const points = list(next.points);
@@ -887,10 +888,13 @@ export function figureAdder(options: {
       }
       if (unused.length) {
         const out = new Set(unused.map(({ point }) => point));
+        // The moment's own index, by name (round 2: an added point left out before it shifted the places).
+        const written = Array.isArray(parts.points) ? parts.points as Json[] : [];
         for (const { point, with: other } of unused) {
-          leftOut.push(`${path}.points[${added.points![point - drawn.points!]?.index ?? point - drawn.points!}]: left out, ${JSON.stringify(named(points[point]!))} stays where ${JSON.stringify(named(points[other]!))} is and nothing added uses it: its name would sit on the other's`);
+          const index = written.findIndex((part) => isRecord(part) && typeof part.name === "string" && part.name.trim() === named(points[point]!));
+          leftOut.push(`${path}.points[${index >= 0 ? index : point - drawn.points!}]: left out, ${JSON.stringify(named(points[point]!))} stays where ${JSON.stringify(named(points[other]!))} is and nothing added uses it: its name would sit on the other's (kept hidden, for a later moment that names it)`);
         }
-        next = { ...next, points: points.filter((_point, index) => !out.has(index)) };
+        next = { ...next, points: points.map((part, index) => (out.has(index) ? { ...part, hidden: true } : part)) };
         built = build(next);
       }
     }

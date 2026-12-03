@@ -327,6 +327,11 @@ export function buildLessonPlanVisualParametersJsonSchema(capability: LessonPlan
   return vertexCompatible(object({ parameters: visualParametersSchema([capability]) }, ["parameters"]));
 }
 
+/** The parameters-only reply with its decimals ({ mantissa, scale }) read as numbers (Codex review of #236, round 2). */
+export function coerceLessonPlanVisualParametersModelNumbers(value: unknown, capability: LessonPlanCapability): unknown {
+  return coerceModelNumbers(value, object({ parameters: visualParametersSchema([capability]) }, ["parameters"]), "$lessonPlanVisualParameters");
+}
+
 function contentSchema(allowedCapabilities: LessonPlanCapability[]): LessonPlanJsonSchema {
   return object({
     text: string(),

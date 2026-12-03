@@ -52,6 +52,7 @@ import {
   buildLessonPlanPracticeJsonSchema,
   buildLessonPlanSectionDraftJsonSchema,
   buildLessonPlanVisualParametersJsonSchema,
+  coerceLessonPlanVisualParametersModelNumbers,
   coerceLessonPlanBootstrapSectionModelNumbers,
   coerceLessonPlanOutlineModelNumbers,
   coerceLessonPlanSectionModelNumbers,
@@ -3757,7 +3758,7 @@ export async function generateLessonPlanWithModel(
       ...(isEntry(section?.course_visual_creates) ? Object.entries(section.course_visual_creates).flatMap(([key, entry]) => {
         const position = /^visual_(\d+)$/u.exec(key)?.[1];
         return isEntry(entry) && position ? [{ entry: { ...entry, course_visual: entry.course_visual ?? Number(position) },
-          moment: Number.isInteger(entry.moment) ? Number(entry.moment) : undefined, keyed: key }] : [];
+          moment: Number.isInteger(Number(entry.moment)) && Number(entry.moment) > 0 ? Number(entry.moment) : undefined, keyed: key }] : [];
       }) : []),
     ];
     // The course visual a create draws: the one it names, or, as the lowering matches it, the one section-1 visual of
@@ -3770,18 +3771,29 @@ export async function generateLessonPlanWithModel(
       const matches = firstVisuals.filter(({ visual, position }) => visual.capability === named && !namedPositions.has(position));
       return matches.length === 1 ? matches[0]!.position : undefined;
     };
-    // The refused create, where the refusal names it (compiling: an action of the lowered section). It must itself
-    // lack a required field: one the program built from the reply is not asked for (review of #236).
-    const refusedAt = /^\$lessonPlan\.sections\[0\]\.moments\[(\d+)\]\.actions\[(\d+)\]\.content(?:\.|$)/u.exec(error.path ?? "");
+    // The refused create, as far as the refusal names it (Codex review of #236, rounds 1 and 2):
+    // - a field of the parameters (`...content.parameters.<field>`): a create that lacks that field;
+    // - compiling, an action of the lowered section that itself lacks a required field: its component, and its moment
+    //   where two creates are of it (only when the field agrees: the compiler may have removed a visual before it);
+    // - lowering, a create of the reply (`course_visual_creates.visual_N`, `moments[i].visual_creates[j]`): that one.
+    const path = error.path ?? "";
+    const field = /\.content\.parameters\.([A-Za-z_]+)(?:[.[]|$)/u.exec(path)?.[1];
+    const refusedAt = /^\$lessonPlan\.sections\[0\]\.moments\[(\d+)\]\.actions\[(\d+)\]\.content(?:\.|$)/u.exec(path);
     let refused: { capability: string; moment: number } | undefined;
     if (refusedAt) {
       const action = lowered?.moments[Number(refusedAt[1])]?.actions[Number(refusedAt[2])];
-      if (!action || action.action !== "create" || action.kind !== "visual") return undefined;
-      const { capability, parameters } = action.content as LessonPlanVisualContent;
-      if (!LESSON_PLAN_CAPABILITY_REGISTRY[capability]?.required_model_schema_parameters
-        .some((name) => (parameters as Record<string, unknown> | undefined)?.[name] === undefined)) return undefined;
-      refused = { capability, moment: Number(refusedAt[1]) + 1 };
+      const content = action && action.action === "create" && action.kind === "visual" ? action.content as LessonPlanVisualContent : undefined;
+      const lacks = content ? LESSON_PLAN_CAPABILITY_REGISTRY[content.capability]?.required_model_schema_parameters
+        .filter((name) => (content.parameters as Record<string, unknown> | undefined)?.[name] === undefined) ?? [] : [];
+      if (content && lacks.length && (field === undefined || lacks.includes(field))) refused = { capability: content.capability, moment: Number(refusedAt[1]) + 1 };
+      else if (field === undefined) return undefined;
     }
+    const keyedAt = /^\$lessonPlanModelSection\.course_visual_creates\.(visual_\d+)(?:[.[]|$)/u.exec(path)?.[1];
+    const listedAt = /^\$lessonPlanModelSection\.moments\[(\d+)\]\.visual_creates\[(\d+)\](?:[.[]|$)/u.exec(path);
+    const named = keyedAt !== undefined ? entries.find((each) => each.keyed === keyedAt)?.entry
+      : listedAt ? (isEntry(moments[Number(listedAt[1])]) && Array.isArray((moments[Number(listedAt[1])] as Record<string, unknown>).visual_creates)
+        ? ((moments[Number(listedAt[1])] as Record<string, unknown>).visual_creates as unknown[])[Number(listedAt[2])] : undefined) : undefined;
+    if ((keyedAt !== undefined || listedAt) && !isEntry(named)) return undefined;
     const lacking = entries.flatMap(({ entry, moment, keyed }) => {
       const position = positionOf(entry);
       const visual = position === undefined ? undefined : firstVisuals.find((each) => each.position === position)?.visual;
@@ -3794,7 +3806,8 @@ export async function generateLessonPlanWithModel(
     });
     // The one create asked for: of the refused component (at the refused moment where that tells two apart); without a
     // named action (a lowering refusal), the only create that lacks a field. Otherwise nothing is asked.
-    const ofComponent = refused ? lacking.filter((each) => each.capability === refused!.capability) : lacking;
+    const ofComponent = lacking.filter((each) => (named === undefined || each.entry === named || (each.keyed !== undefined && each.keyed === keyedAt))
+      && (field === undefined || each.missing.includes(field)) && (refused === undefined || each.capability === refused.capability));
     const atMoment = refused && ofComponent.length > 1 ? ofComponent.filter((each) => each.moment === refused!.moment) : ofComponent;
     const found = atMoment.length === 1 ? atMoment[0] : undefined;
     // One create of that course visual, so the answer goes back to the one the model wrote.
@@ -3822,7 +3835,7 @@ export async function generateLessonPlanWithModel(
         }),
         response_schema: buildLessonPlanVisualParametersJsonSchema(capability),
       });
-      const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")) as Record<string, unknown> | undefined;
+      const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability as LessonPlanCapability) as Record<string, unknown> | undefined;
       const parameters = parsed?.parameters;
       if (!isEntry(parameters)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
       const completed = { ...content, parameters: { ...written, ...parameters } };

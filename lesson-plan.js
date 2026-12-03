@@ -18294,11 +18294,28 @@ function buildFigure(input) {
       parts[`${field}:${index + 1}`] = `${base}#${item.as}`;
     });
   }
+  const frameSpan = (() => {
+    const { x, y } = axes;
+    const span3 = Math.max(Number(x?.max) - Number(x?.min), Number(y?.max) - Number(y?.min));
+    return Number.isFinite(span3) && span3 > 0 ? span3 : 1;
+  })();
+  const samePlace = (p, q) => {
+    const apart = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return Number.isFinite(apart) && apart <= Math.max(1e-9 * frameSpan, 1e-12 * Math.max(Math.abs(p[0]), Math.abs(p[1]), Math.abs(q[0]), Math.abs(q[1])));
+  };
   function atOnePlace(a, b) {
     const places = momentsFor([a, b]).map((moment) => [placeOrNone(a, moment), placeOrNone(b, moment)]).filter((pair) => pair[0] !== void 0 && pair[1] !== void 0);
-    const apart = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
-    const tolerance = (p, q) => Math.max(1e-9, 1e-12 * Math.max(Math.abs(p[0]), Math.abs(p[1]), Math.abs(q[0]), Math.abs(q[1])));
-    return places.length > 0 && places.every(([p, q]) => Number.isFinite(apart(p, q)) && apart(p, q) <= tolerance(p, q));
+    return places.length > 0 && places.every(([p, q]) => samePlace(p, q));
+  }
+  function coveredBy(point, earlier) {
+    if (point.hidden || earlier.hidden || !noLater(gateOf(earlier.appears), gateOf(point.appears)))
+      return false;
+    const a = resolved.get(point.name), b = resolved.get(earlier.name);
+    const moments = momentsFor([a, b]).filter((moment) => placeOrNone(a, moment) !== void 0);
+    return moments.length > 0 && moments.every((moment) => {
+      const q = placeOrNone(b, moment);
+      return q !== void 0 && samePlace(placeOrNone(a, moment), q);
+    });
   }
   return {
     actions: [{ do: "write", as: base, kind: "geometry", role: input.role, content: geometry, place: input.place }],
@@ -18306,13 +18323,9 @@ function buildFigure(input) {
     parts,
     degree_numbers: [...degreeNumbers],
     coincident_segments: segments.flatMap((segment, index) => atOnePlace(resolved.get(segment.from), resolved.get(segment.to)) ? [index] : []),
-    // A shown point at an earlier shown point's place, the earlier one shown whenever this one is (review of #143: a
-    // hidden or later-appearing earlier point leaves this one the only one drawn there).
+    // A shown point never drawn apart from an earlier shown one (`coveredBy`).
     coincident_points: points.flatMap((point, index) => {
-      if (point.hidden)
-        return [];
-      const gate = gateOf(point.appears);
-      const earlier = points.slice(0, index).findIndex((other) => !other.hidden && checkMoments.every((_values, moment) => !shownAt(gate, moment) || shownAt(gateOf(other.appears), moment)) && atOnePlace(resolved.get(other.name), resolved.get(point.name)));
+      const earlier = points.slice(0, index).findIndex((other) => coveredBy(point, other));
       return earlier >= 0 ? [{ point: index, with: earlier }] : [];
     })
   };
@@ -22569,10 +22582,12 @@ function figureAdder(options) {
       }
       if (unused.length) {
         const out = new Set(unused.map(({ point }) => point));
+        const written = Array.isArray(parts.points) ? parts.points : [];
         for (const { point, with: other2 } of unused) {
-          leftOut.push(`${path}.points[${added.points[point - drawn.points]?.index ?? point - drawn.points}]: left out, ${JSON.stringify(named(points[point]))} stays where ${JSON.stringify(named(points[other2]))} is and nothing added uses it: its name would sit on the other's`);
+          const index = written.findIndex((part) => isRecord(part) && typeof part.name === "string" && part.name.trim() === named(points[point]));
+          leftOut.push(`${path}.points[${index >= 0 ? index : point - drawn.points}]: left out, ${JSON.stringify(named(points[point]))} stays where ${JSON.stringify(named(points[other2]))} is and nothing added uses it: its name would sit on the other's (kept hidden, for a later moment that names it)`);
         }
-        next = { ...next, points: points.filter((_point, index) => !out.has(index)) };
+        next = { ...next, points: points.map((part, index) => out.has(index) ? { ...part, hidden: true } : part) };
         built = build(next);
       }
     }
@@ -29783,6 +29798,9 @@ function visualParametersSchema(allowedCapabilities) {
 function buildLessonPlanVisualParametersJsonSchema(capability2) {
   return vertexCompatible(object({ parameters: visualParametersSchema([capability2]) }, ["parameters"]));
 }
+function coerceLessonPlanVisualParametersModelNumbers(value2, capability2) {
+  return coerceModelNumbers(value2, object({ parameters: visualParametersSchema([capability2]) }, ["parameters"]), "$lessonPlanVisualParameters");
+}
 function modelAction(properties, required) {
   return object(properties, required);
 }
@@ -33366,7 +33384,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         const position2 = /^visual_(\d+)$/u.exec(key)?.[1];
         return isEntry(entry2) && position2 ? [{
           entry: { ...entry2, course_visual: entry2.course_visual ?? Number(position2) },
-          moment: Number.isInteger(entry2.moment) ? Number(entry2.moment) : void 0,
+          moment: Number.isInteger(Number(entry2.moment)) && Number(entry2.moment) > 0 ? Number(entry2.moment) : void 0,
           keyed: key
         }] : [];
       }) : []
@@ -33375,19 +33393,25 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const namedPositions = new Set(entries.flatMap(({ entry: entry2 }) => Number.isInteger(entry2.course_visual) ? [Number(entry2.course_visual)] : []));
     const positionOf = (entry2) => {
       if (Number.isInteger(entry2.course_visual)) return Number(entry2.course_visual);
-      const named = isEntry(entry2.content) ? entry2.content.capability : void 0;
-      const matches = firstVisuals.filter(({ visual, position: position2 }) => visual.capability === named && !namedPositions.has(position2));
+      const named2 = isEntry(entry2.content) ? entry2.content.capability : void 0;
+      const matches = firstVisuals.filter(({ visual, position: position2 }) => visual.capability === named2 && !namedPositions.has(position2));
       return matches.length === 1 ? matches[0].position : void 0;
     };
-    const refusedAt = /^\$lessonPlan\.sections\[0\]\.moments\[(\d+)\]\.actions\[(\d+)\]\.content(?:\.|$)/u.exec(error.path ?? "");
+    const path = error.path ?? "";
+    const field = /\.content\.parameters\.([A-Za-z_]+)(?:[.[]|$)/u.exec(path)?.[1];
+    const refusedAt = /^\$lessonPlan\.sections\[0\]\.moments\[(\d+)\]\.actions\[(\d+)\]\.content(?:\.|$)/u.exec(path);
     let refused;
     if (refusedAt) {
       const action = lowered?.moments[Number(refusedAt[1])]?.actions[Number(refusedAt[2])];
-      if (!action || action.action !== "create" || action.kind !== "visual") return void 0;
-      const { capability: capability3, parameters: parameters3 } = action.content;
-      if (!LESSON_PLAN_CAPABILITY_REGISTRY[capability3]?.required_model_schema_parameters.some((name) => parameters3?.[name] === void 0)) return void 0;
-      refused = { capability: capability3, moment: Number(refusedAt[1]) + 1 };
+      const content2 = action && action.action === "create" && action.kind === "visual" ? action.content : void 0;
+      const lacks = content2 ? LESSON_PLAN_CAPABILITY_REGISTRY[content2.capability]?.required_model_schema_parameters.filter((name) => content2.parameters?.[name] === void 0) ?? [] : [];
+      if (content2 && lacks.length && (field === void 0 || lacks.includes(field))) refused = { capability: content2.capability, moment: Number(refusedAt[1]) + 1 };
+      else if (field === void 0) return void 0;
     }
+    const keyedAt = /^\$lessonPlanModelSection\.course_visual_creates\.(visual_\d+)(?:[.[]|$)/u.exec(path)?.[1];
+    const listedAt = /^\$lessonPlanModelSection\.moments\[(\d+)\]\.visual_creates\[(\d+)\](?:[.[]|$)/u.exec(path);
+    const named = keyedAt !== void 0 ? entries.find((each) => each.keyed === keyedAt)?.entry : listedAt ? isEntry(moments[Number(listedAt[1])]) && Array.isArray(moments[Number(listedAt[1])].visual_creates) ? moments[Number(listedAt[1])].visual_creates[Number(listedAt[2])] : void 0 : void 0;
+    if ((keyedAt !== void 0 || listedAt) && !isEntry(named)) return void 0;
     const lacking = entries.flatMap(({ entry: entry2, moment: moment2, keyed: keyed2 }) => {
       const position2 = positionOf(entry2);
       const visual = position2 === void 0 ? void 0 : firstVisuals.find((each) => each.position === position2)?.visual;
@@ -33398,7 +33422,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const missing2 = required.filter((name) => written2[name] === void 0);
       return capability3 && position2 !== void 0 && missing2.length ? [{ entry: entry2, keyed: keyed2, moment: moment2, position: position2, capability: capability3, content: content2, written: written2, missing: missing2 }] : [];
     });
-    const ofComponent = refused ? lacking.filter((each) => each.capability === refused.capability) : lacking;
+    const ofComponent = lacking.filter((each) => (named === void 0 || each.entry === named || each.keyed !== void 0 && each.keyed === keyedAt) && (field === void 0 || each.missing.includes(field)) && (refused === void 0 || each.capability === refused.capability));
     const atMoment = refused && ofComponent.length > 1 ? ofComponent.filter((each) => each.moment === refused.moment) : ofComponent;
     const found = atMoment.length === 1 ? atMoment[0] : void 0;
     if (!found || entries.filter(({ entry: entry2 }) => positionOf(entry2) === found.position).length !== 1) return void 0;
@@ -33429,7 +33453,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         }),
         response_schema: buildLessonPlanVisualParametersJsonSchema(capability2)
       });
-      const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters"));
+      const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability2);
       const parameters3 = parsed?.parameters;
       if (!isEntry(parameters3)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
       const completed = { ...content, parameters: { ...written, ...parameters3 } };
@@ -34611,6 +34635,7 @@ export {
   coerceLessonPlanBootstrapSectionModelNumbers,
   coerceLessonPlanOutlineModelNumbers,
   coerceLessonPlanSectionModelNumbers,
+  coerceLessonPlanVisualParametersModelNumbers,
   compileAndValidateLessonPlan,
   compileLessonPlan,
   countRange,

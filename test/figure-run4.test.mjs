@@ -352,6 +352,155 @@ test("two first-section figures: the one written without its figure is asked for
   assert.deepEqual(result.both.calls, ["bootstrap", "section", "section", "section"], JSON.stringify(result.both));
 });
 
+test("a supporting diagram the compiler removes before the refused figure: the figure is asked for, the diagram stays removed (Codex review of #236, round 2)", () => {
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+    const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+    const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+    const figure = { frame: "plain", points: [{ name: "A", x: "0", y: "0" }, { name: "B", x: "4", y: "0" }], segments: [{ from: "A", to: "B" }] };
+    const triangle = { frame: "plain", points: [{ name: "P", x: "0", y: "0" }, { name: "Q", x: "3", y: "0" }, { name: "R", x: "0", y: "3" }], polygons: [{ corners: ["P", "Q", "R"] }] };
+    const plan = structuredClone(retiredCubeCourse);
+    delete plan.numbers;
+    for (const section of plan.sections) {
+      for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
+      if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
+      if (!section.student_activities?.length) delete section.student_activities;
+      for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
+      for (const moment of section.moments) for (const action of moment.actions) {
+        if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure } };
+      }
+    }
+    const first = plan.sections[0];
+    const create = first.moments.flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual");
+    first.reusable_items.push({ kind: "board_item", board_kind: "visual", capability: "figure" });
+    first.moments[0].actions.push({ ...structuredClone(create), content: { capability: "figure", parameters: { figure: triangle } }, placement: { relation: "right_of", anchor: { section: 1, item: 1 } }, reusable_item: first.reusable_items.length });
+    first.reusable_items.push({ kind: "board_item", board_kind: "visual", capability: "process_diagram" });
+    // Before the second figure in the moment, so removing it moves the figure's place among the actions.
+    first.moments[0].actions.splice(1, 0, { ...structuredClone(create), role: "supporting_visual", content: { capability: "process_diagram", parameters: { steps: ["画线段", "取中点"] } }, placement: { relation: "below", anchor: { section: 1, item: 1 } }, reusable_item: first.reusable_items.length });
+    const drafts = plan.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }));
+    const outline = stagedOutline(plan, drafts);
+    // The diagram is written first in the moment, so it is course visual 2 and the second figure 3.
+    outline.course_visuals[2].relation = "comparison";
+    outline.course_visuals[2].related_visual = 1;
+    const creates = (section) => section.moments.flatMap((moment) => moment.visual_creates ?? []);
+    const run = async (habit) => {
+      const calls = []; let asked; let schema;
+      const generated = await api.generateLessonPlanWithModel(async (request) => {
+        calls.push(request.part);
+        if (calls.length > 8) throw new Error("unexpected extra model request");
+        if (request.label === "lesson-plan-bootstrap") { const section = bootstrapSectionFromExact(outline, structuredClone(drafts[0])); habit?.(section); return bootstrapModelResponse(request, outline, section); }
+        if (request.part === "visual_parameters") {
+          asked = JSON.parse(request.prompt).visual; schema = JSON.stringify(request.response_schema);
+          return JSON.stringify({ parameters: { figure: asked.course_visual === 3 ? triangle : figure } });
+        }
+        return JSON.stringify(drafts[request.section - 1]);
+      }, { turn_id: "two-figures", learner_request: "线段和三角形", language: "zh-CN" }, { max_attempts_per_part: 1 });
+      return { calls, asked: asked && { course_visual: asked.course_visual, moment: asked.moment, narration: asked.narration }, schema, lesson: generated.lesson };
+    };
+    const inline = await run();
+    const out = { narration: drafts[0].moments[0].narration };
+    const withoutDiagram = await run((section) => { delete creates(section).find((entry) => entry.course_visual === 2).content.parameters; });
+    out.diagram_removed = withoutDiagram.calls;
+    out.diagram_kinds = JSON.stringify(withoutDiagram.lesson).includes('"kind":"process"');
+    for (const [name, habit] of [
+      ["diagram and second", (section) => { for (const position of [2, 3]) delete creates(section).find((entry) => entry.course_visual === position).content.parameters; }],
+    ]) {
+      const each = await run(habit);
+      out[name] = { calls: each.calls, asked: each.asked, same: JSON.stringify(each.lesson) === JSON.stringify(inline.lesson), array_lengths: /"(?:min|max)Items"/u.test(each.schema ?? "") };
+    }
+    console.log(JSON.stringify(out));
+  `);
+  // The diagram without its steps alone: the program removes it, as before, with no request.
+  assert.deepEqual(result.diagram_removed, ["bootstrap", "section", "section"], JSON.stringify(result));
+  const each = result["diagram and second"];
+  assert.deepEqual(each.calls, ["bootstrap", "visual_parameters", "section", "section"], JSON.stringify(each));
+  assert.deepEqual(each.asked, { course_visual: 3, moment: 1, narration: result.narration });
+  assert.equal(each.array_lengths, false);
+});
+
+// Codex review of #236, round 2: the answer's decimals ({ mantissa, scale }, as the provider schema asks) are read as
+// numbers wherever the create was written, here in course_visual_creates.
+test("a parameters answer in decimals completes a create written in course_visual_creates as one written inline", () => {
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const sp = await import(${here("./sample-plans.mjs")});
+    const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+    const H = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+    const plan = sp.makeSamplePlanModelCompatible(sp.samplePlan("implicit_surface_with_section"));
+    const drafts = plan.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }, plan));
+    const outline = H.stagedOutline(plan, drafts);
+    const decimals = (value) => typeof value === "number" ? { mantissa: Math.round(value * 1e6), scale: 6 }
+      : Array.isArray(value) ? value.map(decimals) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, each]) => [key, decimals(each)])) : value;
+    let written;
+    const run = async (keyed) => {
+      const calls = [];
+      const generated = await api.generateLessonPlanWithModel(async (request) => {
+        calls.push(request.part);
+        if (calls.length > 8) throw new Error("unexpected extra model request");
+        if (request.part === "practice") return JSON.stringify({ answer_activities: [] });
+        if (request.label === "lesson-plan-bootstrap") {
+          const first = H.bootstrapSectionFromExact(outline, structuredClone(drafts[0]));
+          if (keyed) {
+            const moment = first.moments.findIndex((each) => each.visual_creates?.length);
+            const entry = first.moments[moment].visual_creates.shift();
+            written = entry.content.parameters;
+            delete entry.content.parameters;
+            first.course_visual_creates = { visual_1: { ...entry, moment: moment + 1 } };
+          }
+          return H.bootstrapModelResponse(request, outline, first);
+        }
+        if (request.part === "visual_parameters") return JSON.stringify({ parameters: decimals(written) });
+        return JSON.stringify(drafts[request.section - 1]);
+      }, { turn_id: "keyed", learner_request: "sample", language: "en-US" }, { max_attempts_per_part: 1 });
+      return { calls, lesson: JSON.stringify(generated.lesson) };
+    };
+    const inline = await run(false);
+    const keyed = await run(true);
+    console.log(JSON.stringify({ calls: keyed.calls, same: keyed.lesson === inline.lesson, numbers: /[0-9]/u.test(JSON.stringify(written)) }));
+  `, "");
+  assert.deepEqual(result.calls, ["bootstrap", "visual_parameters", "section"], JSON.stringify(result));
+  assert.equal(result.same, true);
+  assert.equal(result.numbers, true, "the parameters carry numbers, sent as decimals");
+});
+
+// Codex review of #236, round 2: a point kept hidden is still there for a later moment that names it.
+test("an added point at an earlier point's place, unused in its moment, is kept hidden: a later moment may use it", () => {
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+    const figure = { frame: "plain", points: [{ name: "A", x: "0", y: "0" }, { name: "B", x: "4", y: "0" }], segments: [{ from: "A", to: "B" }] };
+    const plan = structuredClone(retiredCubeCourse);
+    delete plan.numbers;
+    for (const section of plan.sections) {
+      for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
+      if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
+      if (!section.student_activities?.length) delete section.student_activities;
+      for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
+      for (const moment of section.moments) for (const action of moment.actions) if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure } };
+    }
+    const item = plan.sections[0].reusable_items.findIndex((each) => each.capability === "figure") + 1;
+    const second = plan.sections[1];
+    while (second.moments.length < 2) second.moments.push({ narration: "再看一步。", actions: [] });
+    second.moments[0].actions.push({ action: "card_add", card: { section: 1, item }, parts: { points: [{ name: "K", x: "1", y: "1" }, { name: "D", x: "0", y: "0" }] } });
+    second.moments[1].actions.push({ action: "card_add", card: { section: 1, item }, parts: { segments: [{ from: "D", to: "B" }] } });
+    try {
+      const compiled = api.compileAndValidateLessonPlan(plan, { language: "zh-CN" });
+      const revises = compiled.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => action.do === "revise");
+      const last = revises.at(-1).content;
+      const d = last.points.find((point) => point.label === "D" || point.as?.endsWith("point-4"));
+      console.log(JSON.stringify({ revises: revises.length, segments: last.segments.length, hidden: last.points.filter((point) => point.visible === false).length,
+        left: compiled.view_adjustments.filter((each) => each.reason === "card_add_left_out").map((each) => each.detail) }));
+    } catch (error) { console.log(JSON.stringify({ error: error.message })); }
+  `);
+  assert.equal(result.error, undefined, JSON.stringify(result));
+  assert.equal(result.revises, 2);
+  assert.equal(result.segments, 2, "AB and the later DB");
+  assert.equal(result.hidden, 1, "D, kept hidden");
+  // The record names D by its own index in its moment (round 2: not shifted by a point before it).
+  assert.match(result.left.join("\n"), /points\[1\]: left out, "D" stays where "A" is/u, JSON.stringify(result.left));
+});
+
 // Owner, 2026-12-02 (paid run 4's FIG-07): a first-section visual created without its component's parameters.
 test("a first-section figure created without its parameters: only they are asked for, with the figure's own schema; the section is kept", () => {
   const result = withTrial(`
