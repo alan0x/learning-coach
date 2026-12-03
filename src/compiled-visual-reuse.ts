@@ -17,7 +17,7 @@ export interface CompiledVisual {
    * added before, keeping its bindings. Each call adds to the figure as it now stands.
    */
   /** Parts a later moment adds; `left_out` names each added part the figure could not hold, recorded (amendment 3). */
-  adder?: (parts: Record<string, unknown>, path: string) => { actions: AuthoringAction[]; left_out: string[] };
+  adder?: (parts: Record<string, unknown>, path: string) => { actions: AuthoringAction[]; left_out: string[]; settled?: string[] };
   /**
    * For a visual whose numbers change only by its own rules (hook `number_moves`; the trading mat): how the
    * card plays a change as actions, and how "bring this number to a value" becomes the learner's task on it.

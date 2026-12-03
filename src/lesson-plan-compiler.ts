@@ -881,6 +881,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
           const added = visual.adder(item.parts as Record<string, unknown>, `${actionPath}.parts`);
           for (const detail of added.left_out) viewAdjustments.push({ section: sectionIndex, reason: "card_add_left_out", detail });
+          // Added points settled to what OLL takes (step B), recorded as the figure's own are.
+          for (const detail of added.settled ?? []) viewAdjustments.push({ section: sectionIndex, reason: "figure_point_settled", detail });
           if (added.left_out.length) leftOut = true;
           actions.push(...added.actions.map((action) => ({ ...action, ...when }) as AuthoringAction));
         } else if (movers.has(item.number)) {

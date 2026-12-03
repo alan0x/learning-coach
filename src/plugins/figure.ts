@@ -295,11 +295,19 @@ export function figureDegreeUnits(content: LessonPlanVisualContent, plan: Lesson
  */
 export function settleFigure(figure: Json, plan: LessonPlan): { figure: Json; settled: string[] } {
   if (!isRecord(figure) || !Array.isArray(figure.points)) return { figure, settled: [] };
+  // A declaration counts where it took effect: the field it names reads its number (review of #234: an entry wiring
+  // skipped or left out, such as a number the lesson does not have, must not decide which field stays).
   const declared = new Map<string, "distance" | "angle">();
+  const byName = new Map(list(figure.points).flatMap((point) => (typeof point.name === "string" ? [[point.name.trim(), point] as const] : [])));
   for (const entry of list(figure.lesson_numbers)) {
     const field = entry.is === "distance" ? "distance" : entry.is === "direction" || entry.is === "angle" ? "angle" : undefined;
-    if (!field || !Array.isArray(entry.points)) continue;
-    for (const each of entry.points) if (typeof each === "string" && !declared.has(each.trim())) declared.set(each.trim(), field);
+    const number = typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
+    if (!field || !number || !plan.numbers?.[Number(number[1]) - 1] || !Array.isArray(entry.points)) continue;
+    for (const each of entry.points) {
+      const target = typeof each === "string" ? byName.get(each.trim()) : undefined;
+      const holds = target && typeof target[field] === "string" && referencedNumbers(target[field] as string).includes(Number(number[1]));
+      if (holds && !declared.has((each as string).trim())) declared.set((each as string).trim(), field);
+    }
   }
   const settledFigure: FigureRecord = structuredClone(figure);
   const settled: string[] = [];
@@ -315,34 +323,43 @@ export function settleFigure(figure: Json, plan: LessonPlan): { figure: Json; se
       const keep = declared.get(pointName)
         ?? (reads("distance") !== reads("angle") ? (reads("distance") ? "distance" : "angle") : present(point.angle_from) ? "angle" : "distance");
       const other = keep === "distance" ? "angle" : "distance";
-      settled.push(`${at}: ${pointName} lies on a ${String(point.on)}: keeps its ${keep} ${JSON.stringify(point[keep])}; its ${other} ${JSON.stringify(point[other])} is left out, where it lies gives it`);
+      // Kept as a distance, the angle's own ray (angle_from) goes with the angle (review of #234).
+      const from = keep === "distance" && present(point.angle_from) ? ` and its angle_from ${JSON.stringify(point.angle_from)}` : "";
+      settled.push(`${at}: ${pointName} lies on a ${String(point.on)}: keeps its ${keep} ${JSON.stringify(point[keep])}; its ${other} ${JSON.stringify(point[other])}${from} ${from ? "are" : "is"} left out, where it lies gives it`);
       delete point[other];
+      if (from) delete point.angle_from;
     }
     const sideMeans = (present(point.angle_from) && present(point.angle)) || (point.on === "circle" && present(point.distance) && !present(point.angle));
     if (present(point.side) && !sideMeans) delete point.side;
   });
-  const written = relations.filter((point) => present(point.side));
+  const written = relations.filter((point) => present(point.side)).map((point) => (settledFigure.points as Json[]).indexOf(point));
   if (written.length) {
     const builds = (candidate: Json) => {
       try { buildSettledFigure({ as: "figure_check", role: "figure", place: {}, title: undefined, figure: candidate, plan, path: "figure_check" }); return true; } catch { return false; }
     };
+    const without = (indices: number[]) => {
+      const candidate: FigureRecord = structuredClone(settledFigure);
+      for (const index of indices) delete (candidate.points as FigureRecord[])[index]!.side;
+      return candidate;
+    };
+    const note = (index: number) => {
+      const point = (settledFigure.points as FigureRecord[])[index]!;
+      return `points[${index}]: ${String(point.name)}'s side ${JSON.stringify(point.side)} is left out: the figure builds with the side where it has a place`;
+    };
     if (!builds(settledFigure)) {
-      const unwritten: FigureRecord = structuredClone(settledFigure);
-      for (const point of unwritten.points as Json[]) if (isRecord(point) && relations.some((each) => each.name === point.name) && present(point.side)) delete point.side;
-      if (builds(unwritten)) {
-        for (const point of written) {
-          settled.push(`points[${(settledFigure.points as Json[]).indexOf(point)}]: ${String(point.name)}'s side ${JSON.stringify(point.side)} is left out: the figure builds with the side where it has a place`);
-        }
-        return { figure: unwritten, settled };
-      }
+      // One point's side at a time, so a side that holds is never dropped with one that does not (review of #234);
+      // then all of them, where two only fail together.
+      for (const index of written) if (builds(without([index]))) return { figure: without([index]), settled: [...settled, note(index)] };
+      if (builds(without(written))) return { figure: without(written), settled: [...settled, ...written.map(note)] };
     }
   }
   return { figure: settledFigure, settled };
 }
 
 /** Builds the figure's geometry card from the model's `parameters.figure`, settled first (`settleFigure`). */
-export function buildModelFigure(options: Parameters<typeof buildSettledFigure>[0]): ReturnType<typeof buildSettledFigure> {
-  return buildSettledFigure({ ...options, figure: settleFigure(options.figure, options.plan).figure });
+export function buildModelFigure(options: Parameters<typeof buildSettledFigure>[0]): ReturnType<typeof buildSettledFigure> & { settled: string[] } {
+  const { figure, settled } = settleFigure(options.figure, options.plan);
+  return { ...buildSettledFigure({ ...options, figure }), settled };
 }
 
 function buildSettledFigure(options: {
@@ -689,7 +706,7 @@ export function figureAdder(options: {
   as: string; role: string; place: FigureInput["place"]; title: string | undefined; figure: Json; plan: LessonPlan; reason: string;
   /** The axes the figure was written with: a revision keeps them, growing only where new parts need room. */
   axes?: FigureInput["keep_axes"];
-}): (parts: Record<string, unknown>, path: string) => { actions: AuthoringAction[]; left_out: string[] } {
+}): (parts: Record<string, unknown>, path: string) => { actions: AuthoringAction[]; left_out: string[]; settled: string[] } {
   let current = isRecord(options.figure) ? structuredClone(options.figure) : {};
   let axes = options.axes;
   const own = new Set(figureNumbers({ figure: current }));
@@ -747,11 +764,16 @@ export function figureAdder(options: {
       }
       next = kept;
       built = build(next);
-      if (FIGURE_PART_FIELDS.every((field) => list(next[field]).length === list(current[field]).length)) return { actions: [], left_out: leftOut };
+      if (FIGURE_PART_FIELDS.every((field) => list(next[field]).length === list(current[field]).length)) return { actions: [], left_out: leftOut, settled: [] };
     }
+    // The added points settled (step B), named as the moment wrote them; the figure's own were recorded when it was drawn.
+    const settled = built.settled.flatMap((note) => {
+      const index = Number(/^points\[(\d+)\]/u.exec(note)?.[1] ?? -1);
+      return index >= drawn.points! ? [note.replace(/^points\[\d+\]/u, `${path}.points[${index - drawn.points!}]`)] : [];
+    });
     current = next;
     const write = built.actions[0] as { content: Record<string, unknown> };
     axes = frameOf(write.content) ?? axes;
-    return { actions: [{ do: "revise", target: options.as, content: write.content, reason: options.reason } as unknown as AuthoringAction], left_out: leftOut };
+    return { actions: [{ do: "revise", target: options.as, content: write.content, reason: options.reason } as unknown as AuthoringAction], left_out: leftOut, settled };
   };
 }
