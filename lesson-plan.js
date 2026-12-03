@@ -33341,7 +33341,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     draftAdjustments.delete(draft);
   };
   let bootstrappedFirstSection;
-  const requestMissingVisualParameters = async (written_section, outline2, error) => {
+  const requestMissingVisualParameters = async (written_section, outline2, error, lowered) => {
     if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !/\.content(?:\.|$)/u.test(error.path ?? "")) return void 0;
     const isEntry = (entry2) => !!entry2 && typeof entry2 === "object" && !Array.isArray(entry2);
     const section = structuredClone(written_section);
@@ -33361,7 +33361,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const content2 = isEntry(entry2.content) ? entry2.content : {};
       const written2 = isEntry(content2.parameters) ? content2.parameters : {};
       const missing2 = required.filter((name) => written2[name] === void 0);
-      return capability3 && missing2.length ? [{ entry: entry2, position: position2, capability: capability3, content: content2, written: written2, missing: missing2 }] : [];
+      const builtByProgram = lowered !== void 0 && missing2.length > 0 && lowered.moments.flatMap((moment) => moment.actions).some((action) => action.action === "create" && action.kind === "visual" && action.content.capability === capability3 && missing2.every((name) => action.content.parameters?.[name] !== void 0));
+      return capability3 && missing2.length && !builtByProgram ? [{ entry: entry2, position: position2, capability: capability3, content: content2, written: written2, missing: missing2 }] : [];
     });
     const found = lacking[0];
     if (!found || entries.filter((entry2) => Number(entry2.course_visual) === found.position).length !== 1) return void 0;
@@ -33541,7 +33542,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         bootstrappedFirstSection = lowered;
         compilePrefix(outline, [lowered], options.compile);
       } catch (refusal) {
-        completed = await requestMissingVisualParameters(bootstrap.first_section, outline, refusal);
+        completed = await requestMissingVisualParameters(bootstrap.first_section, outline, refusal, lowered);
         if (completed === void 0 && lowered === void 0) throw refusal;
       }
       if (completed !== void 0) bootstrappedFirstSection = lowerFirstSection(completed, outline);

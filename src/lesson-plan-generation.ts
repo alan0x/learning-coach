@@ -3732,22 +3732,18 @@ export async function generateLessonPlanWithModel(
     draftAdjustments.delete(draft);
   };
   let bootstrappedFirstSection: LessonPlanSectionDraft | undefined;
-  // A first-section visual created without its component's required parameters (owner, 2026-12-02, after paid run
-  // 4's FIG-07: offered with another component, a figure was created with numbers only). The outline names the
-  // visual's component, so its fields are known; none of them can be filled without the lesson's meaning (the figure,
-  // a card's question, the steps), so the model is asked for this visual's parameters only, with its component's own
-  // schema, which requires them: the section as written is kept. Recorded; where the answer does not serve, the
-  // section is checked as written and repaired as before.
   // A first-section create written without a required field of its component (FIG-07, owner 2026-12-02): the program
   // knows the component from the outline's course visual, so it asks for that create's parameters only, with the
   // component's own schema, and the section is lowered again with them as if the model had written them. Only where the
   // section is refused at a visual's content (`error`), so the program's own fallbacks (fields it builds from the reply,
   // a supporting visual it removes) stay as they are; a card's question it cannot show (`LESSON_PLAN_CARD_LIMIT`) keeps
-  // its own fallback. Returns the completed section, or undefined when nothing was asked or the answer is unusable.
+  // its own fallback; a field the program builds from the reply (`lowered` has it) is not asked for. Returns the
+  // completed section, or undefined when nothing was asked or the answer is unusable.
   const requestMissingVisualParameters = async (
     written_section: unknown,
     outline: LessonPlanOutline,
     error: unknown,
+    lowered: LessonPlanSectionDraft | undefined,
   ): Promise<unknown> => {
     if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !/\.content(?:\.|$)/u.test(error.path ?? "")) return undefined;
     const isEntry = (entry: unknown): entry is Record<string, unknown> => !!entry && typeof entry === "object" && !Array.isArray(entry);
@@ -3769,7 +3765,11 @@ export async function generateLessonPlanWithModel(
       const content = isEntry(entry.content) ? entry.content : {};
       const written = isEntry(content.parameters) ? content.parameters : {};
       const missing = required.filter((name) => written[name] === undefined);
-      return capability && missing.length ? [{ entry, position, capability, content, written, missing }] : [];
+      // Lowered, the create may have the field already: the program built it from the reply.
+      const builtByProgram = lowered !== undefined && missing.length > 0 && lowered.moments.flatMap((moment) => moment.actions).some((action) => (
+        action.action === "create" && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability === capability
+        && missing.every((name) => ((action.content as LessonPlanVisualContent).parameters as Record<string, unknown> | undefined)?.[name] !== undefined)));
+      return capability && missing.length && !builtByProgram ? [{ entry, position, capability, content, written, missing }] : [];
     });
     // One create of that course visual, so the answer goes back to the one the model wrote.
     const found = lacking[0];
@@ -3979,7 +3979,7 @@ export async function generateLessonPlanWithModel(
         bootstrappedFirstSection = lowered;
         compilePrefix(outline, [lowered], options.compile);
       } catch (refusal) {
-        completed = await requestMissingVisualParameters(bootstrap.first_section, outline, refusal);
+        completed = await requestMissingVisualParameters(bootstrap.first_section, outline, refusal, lowered);
         // Not asked: a lowering refusal goes on as before; a compile refusal is met where it was before.
         if (completed === undefined && lowered === undefined) throw refusal;
       }
