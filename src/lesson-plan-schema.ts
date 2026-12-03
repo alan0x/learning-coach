@@ -323,7 +323,8 @@ function visualParametersSchema(allowedCapabilities: LessonPlanCapability[]): Le
  * section created the visual without them (owner, 2026-12-02, after paid run 4's FIG-07).
  */
 export function buildLessonPlanVisualParametersJsonSchema(capability: LessonPlanCapability): LessonPlanJsonSchema {
-  return object({ parameters: visualParametersSchema([capability]) }, ["parameters"]);
+  // As every request schema: provider-compatible (no array-length keywords, decimals as mantissa and scale; review of #236).
+  return vertexCompatible(object({ parameters: visualParametersSchema([capability]) }, ["parameters"]));
 }
 
 function contentSchema(allowedCapabilities: LessonPlanCapability[]): LessonPlanJsonSchema {

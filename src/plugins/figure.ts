@@ -865,18 +865,26 @@ export function figureAdder(options: {
     if (sitting.length) {
       const points = list(next.points);
       const named = (point: FigureRecord) => (typeof point.name === "string" ? point.name.trim() : "");
-      const unused = sitting.filter(({ point }) => {
-        const name = named(points[point]!);
-        const refs = new Set<string>();
-        const walk = (value: Json, key?: string): void => {
-          if (typeof value === "string") { if (!["label", "name", "title"].includes(key ?? "")) refs.add(value.trim()); return; }
-          if (Array.isArray(value)) { for (const each of value) walk(each, key); return; }
-          if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) walk(v as Json, k);
-        };
-        for (const field of FIGURE_PART_FIELDS) list(next[field]).forEach((part, index) => { if (!(field === "points" && index === point)) walk(part as Json); });
-        walk((next.lesson_numbers ?? []) as Json);
-        return name !== "" && !refs.has(name);
-      });
+      // Until nothing more goes: a point used only by another one left out goes too (review of #236).
+      const unused: typeof sitting = [];
+      for (let changed = true; changed;) {
+        changed = false;
+        for (const candidate of sitting) {
+          if (unused.includes(candidate)) continue;
+          const name = named(points[candidate.point]!);
+          const refs = new Set<string>();
+          const walk = (value: Json, key?: string): void => {
+            if (typeof value === "string") { if (!["label", "name", "title"].includes(key ?? "")) refs.add(value.trim()); return; }
+            if (Array.isArray(value)) { for (const each of value) walk(each, key); return; }
+            if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) walk(v as Json, k);
+          };
+          for (const field of FIGURE_PART_FIELDS) list(next[field]).forEach((part, index) => {
+            if (!(field === "points" && (index === candidate.point || unused.some(({ point }) => point === index)))) walk(part as Json);
+          });
+          walk((next.lesson_numbers ?? []) as Json);
+          if (name !== "" && !refs.has(name)) { unused.push(candidate); changed = true; }
+        }
+      }
       if (unused.length) {
         const out = new Set(unused.map(({ point }) => point));
         for (const { point, with: other } of unused) {
