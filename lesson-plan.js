@@ -17695,6 +17695,9 @@ function buildFigure(input) {
     if (point.side !== void 0 && point.angle_from === void 0 && !(hasDistance && point.on_circle !== void 0)) {
       throw new FigureError(`${path}.side`, "a side is where an angle measured from angle_from opens, or which of two circles' crossings");
     }
+    if (point.line_angle !== void 0 && !(Array.isArray(point.on_line) && point.on_line.length === 1)) {
+      throw new FigureError(`${path}.line_angle`, "a line's direction goes with one point on the line");
+    }
     if (!lies && !(hasDistance && hasAngle))
       throw new FigureError(path, "a point from another has a distance and an angle, or one of them and on_line or on_circle");
     if (lies && hasDistance === hasAngle) {
@@ -17746,9 +17749,22 @@ function buildFigure(input) {
     if (distance !== void 0 && !(evaluateMathExpression2(distance, initial) > 0)) {
       throw new FigureError(`${path}.distance`, "must be above 0 at the lesson numbers' starting values");
     }
+    let lineHelper;
     const line = point.on_line === void 0 ? void 0 : (() => {
-      if (!Array.isArray(point.on_line) || point.on_line.length !== 2)
-        throw new FigureError(`${path}.on_line`, "two points on the line");
+      if (!Array.isArray(point.on_line) || point.on_line.length !== 2 && point.on_line.length !== 1) {
+        throw new FigureError(`${path}.on_line`, "two points on the line, or one point and the line's direction");
+      }
+      if (point.on_line.length === 1) {
+        const through = pointByName(point.on_line[0], `${path}.on_line[0]`);
+        if (point.line_angle === void 0)
+          throw new FigureError(`${path}.line_angle`, "a line through one point: write its direction (degrees, counter-clockwise from the right)");
+        if (through.source === "construction")
+          throw new FigureError(`${path}.on_line[0]`, `'${point.on_line[0]}' is a crossing a lesson number moves: name two points on the line`);
+        const direction = radians(value2(point.line_angle, `${path}.line_angle`));
+        const [x, y] = [`${through.x}+cos${direction}`, `${through.y}+sin${direction}`];
+        lineHelper = { alias: `${alias}-line`, source: "image", x, y, constant: isConstant(x) && isConstant(y) };
+        return [through, lineHelper];
+      }
       const ends = point.on_line.map((name, k) => pointByName(name, `${path}.on_line[${k}]`));
       const [p, q] = ends.map((end) => placeAt2(end, initial));
       if (ends[0] === ends[1] || p && q && Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-12)
@@ -17767,7 +17783,7 @@ function buildFigure(input) {
       else if (helper2)
         construction2 = { line: [from, helper2], center: circle.center, radius: circle.radius, side: "forward", ray: true, radiusPath: circle.path };
       else if (line)
-        construction2 = { line, center: from, radius: distance, side: lineSide(line, from, distance), ray: false, radiusPath: `${path}.distance` };
+        construction2 = { line, center: from, radius: distance, side: lineHelper ? "forward" : lineSide(line, from, distance), ray: false, radiusPath: `${path}.distance` };
       else
         construction2 = { circles: [from, circle.center], radii: [distance, circle.radius], side, radiusPaths: [`${path}.distance`, circle.path] };
       const probe2 = { alias, source: "construction", x: "", y: "", constant: false, construction: construction2 };
@@ -17813,7 +17829,7 @@ function buildFigure(input) {
     }
     if (!moving)
       return { source: "coordinates", x: `(${numeral(place5[0])})`, y: `(${numeral(place5[1])})` };
-    return { source: "construction", x: "", y: "", construction, ...helper ? { helper } : {} };
+    return { source: "construction", x: "", y: "", construction, ...helper ? { helper } : {}, ...lineHelper ? { lineHelper } : {} };
   };
   const geometryPoints = [];
   const placed = [];
@@ -17827,6 +17843,7 @@ function buildFigure(input) {
     let interaction;
     let construction;
     let helper;
+    let lineHelper;
     if ("x" in point) {
       source = "coordinates";
       x = value2(point.x, `${path}.x`);
@@ -17842,6 +17859,7 @@ function buildFigure(input) {
       [x, y] = [given.x, given.y];
       construction = given.construction;
       helper = given.helper;
+      lineHelper = given.lineHelper;
       if (source === "polar" && point.angle_from === void 0 && typeof point.angle === "string" && names.includes(point.angle.trim())) {
         interaction = { kind: "angle_control", variable: point.angle.trim(), center: from.alias };
         degreeNumbers.add(point.angle.trim());
@@ -17908,6 +17926,11 @@ function buildFigure(input) {
       geometryPoints.push(written2);
       placed.push({ entry: helper, written: written2, path: `${path}.angle`, whole: true });
     }
+    if (lineHelper) {
+      const written2 = { as: lineHelper.alias, x: 0, y: 0, visible: false };
+      geometryPoints.push(written2);
+      placed.push({ entry: lineHelper, written: written2, path: `${path}.line_angle`, whole: true });
+    }
     const written = {
       as: alias,
       x: 0,
@@ -17923,6 +17946,13 @@ function buildFigure(input) {
     geometryPoints.push(written);
     placed.push({ entry, written, path });
   });
+  function sideAppears(angle, end) {
+    const of = (name) => points.find((point) => point.name === name)?.appears;
+    const all2 = [angle.appears, of(angle.at), of(end)].map(gateOf).filter((each) => each !== void 0);
+    if (all2.some((each) => each.number !== all2[0].number))
+      return null;
+    return all2.reduce((latest, each) => !latest || each.from > latest.from ? each : latest, void 0);
+  }
   function appears(raw, path) {
     if (raw === void 0)
       return {};
@@ -18115,6 +18145,97 @@ function buildFigure(input) {
       ...appears(angle.appears, `${path}.appears`)
     };
   });
+  const checkMoments = [initial, ...sampleCombos, ...sweeps(numbers, 48, () => [initial]).flatMap((sweep) => sweep.values.map((at2) => ({ ...sweep.rest, [sweep.name]: at2 })))];
+  const placesByPoint = /* @__PURE__ */ new Map();
+  const placeOrNone = (point, moment) => {
+    let places = placesByPoint.get(point);
+    if (!places)
+      placesByPoint.set(point, places = []);
+    if (moment in places)
+      return places[moment];
+    if (point.constant && moment !== 0)
+      return places[moment] = placeOrNone(point, 0);
+    let place5;
+    try {
+      const found = placeAt2(point, checkMoments[moment]);
+      place5 = found && Number.isFinite(found[0]) && Number.isFinite(found[1]) ? found : void 0;
+    } catch {
+      place5 = void 0;
+    }
+    return places[moment] = place5;
+  };
+  const momentsFor = (points2) => points2.every((point) => point.constant) ? [0] : checkMoments.map((_moment, index) => index);
+  const gateOf = (raw) => {
+    const number = raw && numbers.find((each) => each.name === raw.number);
+    return raw && !(number && number.min >= raw.from) ? raw : void 0;
+  };
+  const shownAt = (gate, moment) => gate === void 0 || checkMoments[moment][gate.number] >= gate.from;
+  const noLater = (drawn, side) => drawn === void 0 || side !== void 0 && drawn.number === side.number && drawn.from <= side.from;
+  const drawnLines = [
+    ...segments.map((segment) => ({ ends: [resolved.get(segment.from), resolved.get(segment.to)], kind: segment.kind ?? "segment", appears: gateOf(segment.appears) })),
+    ...polygons.flatMap((polygon) => polygon.corners.map((corner, k) => ({
+      ends: [resolved.get(corner), resolved.get(polygon.corners[(k + 1) % polygon.corners.length])],
+      kind: "segment",
+      appears: gateOf(polygon.appears)
+    })))
+  ];
+  const coversAt = (vertex, toward, a, b, kind) => {
+    const length2 = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const arm = Math.hypot(toward[0] - vertex[0], toward[1] - vertex[1]);
+    if (!(length2 > 1e-12) || !(arm > 1e-12) || !Number.isFinite(length2) || !Number.isFinite(arm))
+      return false;
+    const off = (p) => Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / length2;
+    const tolerance = 1e-9 * Math.max(1, length2, arm);
+    if (off(vertex) > tolerance || off(toward) > tolerance)
+      return false;
+    if (kind === "line")
+      return true;
+    const along = (p) => ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (length2 * length2);
+    const slack = tolerance / length2;
+    const onInk = (t2) => t2 >= -slack && (kind === "ray" || t2 <= 1 + slack);
+    const [v, t] = [along(vertex), along(toward)];
+    return onInk(v) && onInk(v + Math.sign(t - v) * 1e3 * slack);
+  };
+  const angleSides = [];
+  angles.forEach((angle, index) => {
+    const vertex = resolved.get(angle.at);
+    for (const end of [angle.from, angle.to]) {
+      const toward = resolved.get(end);
+      const gate = sideAppears(angle, end);
+      if (gate === null)
+        continue;
+      const key = [vertex.alias, toward.alias].sort().join(" ");
+      if (angleSides.some((side) => side.key === key && noLater(side.gate, gate)))
+        continue;
+      const covered = checkMoments.every((_combo, moment) => {
+        if (!shownAt(gate, moment))
+          return true;
+        const [v, t] = [placeOrNone(vertex, moment), placeOrNone(toward, moment)];
+        if (!v || !t)
+          return true;
+        return drawnLines.some(({ ends, kind, appears: shown }) => {
+          if (!shownAt(shown, moment))
+            return false;
+          const [a, b] = ends.map((each) => placeOrNone(each, moment));
+          return a !== void 0 && b !== void 0 && coversAt(v, t, a, b, kind);
+        });
+      });
+      if (covered)
+        continue;
+      for (let k = angleSides.length - 1; k >= 0; k -= 1)
+        if (angleSides[k].key === key && noLater(gate, angleSides[k].gate))
+          angleSides.splice(k, 1);
+      angleSides.push({
+        key,
+        gate,
+        as: `angle-${index + 1}-side-${end === angle.from ? 1 : 2}`,
+        from: vertex.alias,
+        to: toward.alias,
+        style: "solid",
+        ...appears(gate, `angles[${index}].appears`)
+      });
+    }
+  });
   if (bindings.length > 64)
     throw new FigureError("points", "the figure moves too many parts");
   const placesAt = (combo, all2 = false) => [
@@ -18159,7 +18280,7 @@ function buildFigure(input) {
     points: geometryPoints,
     ...geometryPolygons.length ? { polygons: geometryPolygons } : {},
     ...geometryCircles.length ? { circles: geometryCircles } : {},
-    ...geometrySegments.length ? { segments: geometrySegments } : {},
+    ...geometrySegments.length + angleSides.length ? { segments: [...geometrySegments, ...angleSides.map(({ key: _key, gate: _gate, ...side }) => side)] } : {},
     ...geometryArcs.length ? { arcs: geometryArcs } : {},
     ...geometryAngles.length ? { angle_marks: geometryAngles } : {},
     ...bindings.length ? { bindings } : {}
@@ -18177,7 +18298,13 @@ function buildFigure(input) {
     actions: [{ do: "write", as: base, kind: "geometry", role: input.role, content: geometry, place: input.place }],
     whole: base,
     parts,
-    degree_numbers: [...degreeNumbers]
+    degree_numbers: [...degreeNumbers],
+    coincident_segments: segments.flatMap((segment, index) => {
+      const [a, b] = [resolved.get(segment.from), resolved.get(segment.to)];
+      const places = momentsFor([a, b]).map((moment) => [placeOrNone(a, moment), placeOrNone(b, moment)]).filter((pair) => pair[0] !== void 0 && pair[1] !== void 0);
+      const apart = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+      return places.length > 0 && places.every(([p, q]) => Number.isFinite(apart(p, q)) && apart(p, q) <= 1e-12 * Math.max(1, Math.hypot(...p), Math.hypot(...q))) ? [index] : [];
+    })
   };
 }
 function numeral(value2) {
@@ -20094,7 +20221,7 @@ var UNIT_SQUARES_PER_SIDE = { min: 1, max: 8 };
 var SCENE_FIRST_CAMERA = { yaw: 0.72, pitch: 0.55, zoom: 1 };
 var PLACE_VALUE_CHART_GUIDANCE_HEAD = "\u6570\u4F4D\u8868\uFF1A\u7167\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u6216\u6BCF\u4E00\u4F4D\u6709\u51E0\u4E2A\u6446\u51FA\u4E00\u4E2A\u6570\uFF0C\u6216\u628A\u4E00\u4E2A\u6570\u6309\u6570\u4F4D\u4E00\u4F4D\u4E00\u4F4D\u62C6\u5F00\uFF08\u5230\u767E\u4E07\u4F4D\u548C\u5343\u5206\u4F4D\uFF09\u3002\u4E0D\u7528\u4E8E\u6BD4\u8F83\u4E24\u4E2A\u6570\u3001\u5341\u4E2A\u8FD9\u4E00\u4F4D\u662F\u5DE6\u8FB9\u4E00\u4F4D\u7684\u4E00\u4E2A\u3001\u5728\u8868\u4E0A\u52A0\u51CF\u3001\u51D1\u6574";
 var PLACE_VALUE_CHART_GUIDANCE_TAIL = "\uFF0C\u4E5F\u4E0D\u7528\u4E8E\u4F4E\u5E74\u7EA7\u7684\u5341\u4E2A\u4E00\u6362\u4E00\u4E2A\u5341\uFF08\u7528\u65B9\u5757\uFF09\u3002\u6570\u503C\u4F9D\u6B21\u662F\u9898\u76EE\u7684\u6570\u548C\u7EC3\u4E60\u7684\u6570\uFF08\u53E6\u4E00\u4E2A\u6570\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u514D\u5F97\u5B69\u5B50\u7167\u6284\u6F14\u793A\uFF09\uFF0C\u6570\u503C\u5199\u8FD9\u4E2A\u6570\u672C\u8EAB\uFF08\u5982 0.309\uFF09\uFF0C\u4E0D\u5199 0\uFF1A\u8868\u4E00\u5F00\u59CB\u662F\u7A7A\u7684\uFF0C\u7531\u7A0B\u5E8F\u6446\uFF0C\u5199\u5B9E\u9645\u5927\u5C0F\uFF0826.075\uFF09\uFF0C\u6700\u591A\u4E09\u4F4D\u5C0F\u6570\u3002given \u662F\u5361\u7247\u4E0A\u7ED9\u51FA\u7684\uFF1A\u6446\u6570\u5199 name\uFF08\u8BFB\u6CD5\uFF09\u3001expanded\uFF08\u503C\u7684\u548C\uFF0C\u5982 4,000 + 50\uFF09\u3001expanded_factors\uFF08\u5982 4 \xD7 1,000 + 5 \xD7 10\uFF09\u6216 place_counts\uFF08\u5982 8\u4E2A\u5343\u30016\u4E2A\u5341\u548C3\u4E2A\u4E00\uFF09\uFF1B\u62C6\u6570\u5199 numeral\uFF0C\u62C6\u7684\u6570\u6709\u5C0F\u6570\u65F6\u6574\u6570\u90E8\u5206\u82F1\u6587\u8BFE\u4E0D\u8D85\u8FC7\u4E09\u4F4D\u3001\u4E2D\u6587\u8BFE\u4E0D\u8D85\u8FC7\u56DB\u4F4D\u3002\u53EA\u6709\u4E00\u4F4D\u4E0D\u662F\u96F6\u7684\u6570\uFF084000\u30010.05\uFF09\u4E0D\u7528 expanded\uFF0C\u4E5F\u4E0D\u62C6\u3002\u5E26\u4E58\u53F7\u7684\u5C0F\u6570\u5199\u6CD5\uFF083 \xD7 (1/10)\uFF09\u53EA\u7528\u4E8E\u82F1\u6587\u4E94\u5E74\u7EA7\u7684\u5C0F\u6570\u9898\u6216\u9898\u76EE\u81EA\u5DF1\u8FD9\u6837\u5199\uFF1B\u4E2D\u6587\u8BFE\u7528 place_counts\uFF083\u4E2A0.1\u30019\u4E2A0.01\u548C2\u4E2A0.001\uFF09\u6216\u503C\u7684\u548C\uFF080.3 + 0.09 + 0.002\uFF09\u3002\u5361\u7247\u4E0A\u7684\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u548C\u6570\u5B57\u90FD\u7531\u7A0B\u5E8F\u5199\u3002\u6446\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u73B0\u5728\u7684\u503C\uFF1A\u4ECE 0 \u8D77\uFF0C\u6BCF\u4E00\u6B65\u6446\u4E0A\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u901A\u5E38\u4ECE\u6700\u9AD8\u4F4D\u8D77\uFF0860408\uFF1A\u5148\u5230 60000\uFF0C\u518D\u5230 60400\uFF0C\u6700\u540E 60408\uFF09\uFF1B\u540E\u9762\u7684\u8282\u518D\u5199\u8FD9\u4E2A\u6570\uFF0C\u8868\u4E0D\u53D8\u3002\u62C6\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u8FD8\u5269\u7684\uFF1A\u6BCF\u4E00\u6B65\u62FF\u51FA\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u5982 60408 \u5148\u5230 408\uFF0C\u518D\u5230 8\uFF0C\u6700\u540E\u5230 0\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 card_activities\uFF0C\u5B69\u5B50\u5728\u8868\u4E0A\u6446\u51FA\u6216\u62C6\u5F00\u7EC3\u4E60\u7684\u6570\uFF1B\u6446\u6570\u9898\u7684 goal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u6570\uFF08\u5361\u7247\u4E0A\u5DF2\u7ECF\u7ED9\u51FA\u5B83\u7684\u8BFB\u6CD5\u6216\u5C55\u5F00\u5F0F\uFF09\uFF1B\u62C6\u5B8C\u4EE5\u540E\u7A0B\u5E8F\u51FA\u4E00\u884C\u7A7A\uFF0C\u5199\u6BCF\u4E00\u90E8\u5206\u662F\u591A\u5C11\u3002\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u5343\u4F4D\u3001\u5341\u5206\u4F4D\u3001hundreds\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247";
-var FIGURE_GUIDANCE = '\u56FE\u5F62\uFF1A\u5728\u5750\u6807\u5E73\u9762\uFF08frame \u5199 coordinates\uFF09\u3001\u53EA\u6709\u683C\u5B50\u7684\u7F51\u683C\uFF08grid\uFF09\u6216\u767D\u7EB8\uFF08plain\uFF09\u4E0A\u753B\u70B9\u3001\u7EBF\u6BB5\u3001\u5C04\u7EBF\u3001\u76F4\u7EBF\u3001\u591A\u8FB9\u5F62\u3001\u5706\u3001\u5706\u5F27\u548C\u89D2\u3002\u5927\u7EB2\u7684\u6570\u4F9D\u6B21\u662F n1\u3001n2\u2026\uFF1A\u56FE\u5F62\u7528\u5230\u7684\u6BCF\u4E2A\u6570\u5728 lesson_numbers \u5199\u4E00\u6761\uFF0C\u8BF4\u5B83\u5728\u56FE\u4E0A\u662F\u4EC0\u4E48\uFF1Anumber \u5199 n1\uFF1Bis \u5199 x \u6216 y\uFF08points \u91CC\u7684\u70B9\u7684\u6A2A\u3001\u7EB5\u5750\u6807\uFF09\uFF0Cdistance\u3001direction \u6216 angle\uFF08\u7528 from \u7ED9\u51FA\u7684\u70B9\u79BB from \u7684\u8DDD\u79BB\u3001\u65B9\u5411\uFF0C\u6216\u4ECE angle_from \u91CF\u7684\u89D2\uFF09\uFF0Cslide_x\u3001slide_y\u3001turn \u6216 scale\uFF08\u7528 image_of \u7ED9\u51FA\u7684\u70B9\u7684\u5411\u53F3\u3001\u5411\u4E0A\u5E73\u79FB\uFF0C\u65CB\u8F6C\u89D2\u5EA6\uFF0C\u653E\u7F29\u500D\u6570\uFF09\uFF0Cstep\uFF08\u5206\u6B65\u4F5C\u56FE\u7684\u6B65\u6570\uFF0C\u90E8\u4EF6\u5199 appears\uFF0C\u4E0D\u5199 points\uFF09\uFF1Bpoints \u5199\u5B83\u5C5E\u4E8E\u7684\u70B9\uFF0C\u53EF\u4EE5\u51E0\u4E2A\u3002\u7A0B\u5E8F\u628A\u6570\u5199\u5230\u8FD9\u4E9B\u4F4D\u7F6E\uFF0C\u90A3\u91CC\u5199\u521D\u503C\u5373\u53EF\u3002\u8FD9\u51E0\u79CD\u8BF4\u4E0D\u4E86\u7684\uFF08\u5982 180-n1\uFF09\uFF0C\u624D\u5728\u4F4D\u7F6E\u91CC\u5199\u77ED\u516C\u5F0F\u3002\u522B\u7684\u4F4D\u7F6E\uFF08\u534A\u5F84\u3001\u5F27\u7684\u4E24\u7AEF\u3001figure_additions \u52A0\u7684\u90E8\u5206\uFF09\u968F\u6570\u53D8\u65F6\uFF0C\u5728\u90A3\u91CC\u5199 n1\uFF0C\u4E0D\u5199\u521D\u503C\uFF08\u5199\u6210\u521D\u503C\uFF0C\u6ED1\u6746\u5C31\u6CA1\u4E86\uFF09\u3002\u70B9\u6309\u9898\u76EE\u547D\u540D\uFF0C\u4F4D\u7F6E\u56DB\u9009\u4E00\uFF1Ax \u548C y\uFF1Bfrom \u4E00\u4E2A\u70B9\uFF0C\u5199 distance \u548C angle\uFF08\u5EA6\uFF0C\u4ECE\u5411\u53F3\u5F00\u59CB\u9006\u65F6\u9488\uFF1B\u5199\u4E86 angle_from \u4E00\u4E2A\u70B9\u65F6\uFF0C\u662F from \u5904\u4ECE\u5C04\u7EBF from\u2192angle_from \u91CF\u8D77\u7684\u89D2\uFF0C0 \u5230 180 \u5EA6\uFF0Cside \u5199 left \u9006\u65F6\u9488\u6216 right \u987A\u65F6\u9488\uFF09\uFF1B\u5B83\u53C8\u5728\u4E00\u6761\u76F4\u7EBF\u6216\u56FE\u4E0A\u753B\u4E86\u7684\u5706\u4E0A\u65F6\uFF0Cdistance \u548C angle \u53EA\u5199\u4E00\u4E2A\uFF0Con \u5199 line \u6216 circle\uFF0Cof \u5199\u76F4\u7EBF\u4E0A\u7684\u4E24\u4E2A\u70B9\u6216\u5706\u5FC3\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u5B83\u5728\u54EA\uFF08\u7EF3\u5B50\u4E00\u7AEF\u7CFB\u5728\u70B9\u4E0A\u3001\u53E6\u4E00\u7AEF\u5728\u8F68\u9053\u4E0A\u6ED1\uFF1Afrom \u7CFB\u4F4F\u7684\u70B9\uFF0Cdistance \u5199\u7EF3\u957F\uFF0Con line\uFF09\uFF1Bimage_of \u4E00\u4E2A\u70B9\uFF0C\u5199 move \u548C by\uFF1Aslide \u7684 by \u662F [\u5411\u53F3, \u5411\u4E0A]\uFF0Cturn \u662F [\u89D2\u5EA6, \u4E2D\u5FC3\u70B9]\uFF0Creflect \u662F [\u4E24\u4E2A\u70B9]\uFF08\u5173\u4E8E\u8FC7\u8FD9\u4E24\u70B9\u7684\u76F4\u7EBF\uFF09\uFF0Cscale \u662F [\u500D\u6570, \u4E2D\u5FC3\u70B9]\uFF1B\u4E24\u4E2A\u5706\u6216\u4E24\u6761\u76F4\u7EBF\u7684\u4EA4\u70B9\u5199 crossing\uFF0C\u4E0D\u8981\u81EA\u5DF1\u7B97\uFF1Acircles \u7684 of \u5199\u4E24\u4E2A\u5706\u5FC3\u3001radii \u5199\u4E24\u4E2A\u534A\u5F84\u3001side \u5199 left \u6216 right\uFF08\u4ECE\u7B2C\u4E00\u4E2A\u5706\u5FC3\u770B\u7B2C\u4E8C\u4E2A\u5706\u5FC3\uFF0C\u5DE6\u8FB9\u6216\u53F3\u8FB9\u90A3\u4E2A\u4EA4\u70B9\uFF09\uFF0Clines \u7684 of \u5199\u56DB\u4E2A\u70B9\uFF08\u524D\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF0C\u540E\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF09\u3002\u4EA4\u70B9\u53EF\u4EE5\u7528\u968F\u6ED1\u6746\u52A8\u7684\u70B9\u548C\u534A\u5F84\uFF08\u8F6C\u52A8\u7684\u76F4\u7EBF\u4E0E\u5E73\u884C\u7EBF\u7684\u4EA4\u70B9\u3001\u534A\u5F84\u5199 n1 \u7684\u4E24\u4E2A\u5706\uFF09\uFF0C\u7A0B\u5E8F\u8DDF\u7740\u91CD\u7B97\uFF1B\u6ED1\u6746\u5728\u521D\u503C\u65F6\u4EA4\u70B9\u5FC5\u987B\u5B58\u5728\uFF0C\u4E4B\u540E\u8F6C\u5230\u5E73\u884C\u6216\u4E24\u5706\u4E0D\u76F8\u4EA4\u65F6\uFF0C\u4EA4\u70B9\u548C\u7ECF\u8FC7\u5B83\u7684\u90E8\u5206\u6682\u65F6\u4E0D\u753B\u3002\u4F1A\u52A8\u7684\u4EA4\u70B9\u4E0D\u80FD\u7528\u4F5C from \u7684\u8D77\u70B9\u3001image_of \u7684\u539F\u70B9\u3001\u65CB\u8F6C\u6216\u7F29\u653E\u7684\u4E2D\u5FC3\u3001\u5BF9\u79F0\u8F74\u4E0A\u7684\u70B9\uFF1B\u5199 through \u7684\u5706\uFF0C\u5706\u5FC3\u548C\u7ECF\u8FC7\u7684\u70B9\u90FD\u8981\u7528 x \u548C y \u7ED9\u51FA\uFF08\u522B\u7684\u70B9\u4F5C\u5706\u5FC3\u65F6\u5199 radius\uFF09\u3002\u4F5C\u56FE\u7684\u5F27\u7ECF\u8FC7\u4E24\u4E2A\u70B9\u65F6\uFF0C\u4E24\u4E2A\u70B9\u5230\u5706\u5FC3\u4E00\u6837\u8FDC\uFF08\u70B9\u4F1A\u52A8\u65F6\u59CB\u7EC8\u4E00\u6837\u8FDC\uFF09\uFF1B\u5706\u5FC3\u6216\u7ECF\u8FC7\u7684\u70B9\u4F1A\u52A8\u65F6\uFF0C\u4E24\u70B9\u59CB\u7EC8\u76F8\u9694\u4E0D\u5230\u534A\u5708\u3002\u4E0D\u968F\u6ED1\u6746\u53D8\u7684\u5199\u6570\u3002\u957F\u5EA6\u548C\u89D2\u5EA6\u7531\u7A0B\u5E8F\u7B97\uFF0C\u4E0D\u5199\u5EA6\u91CF\uFF1A\u8981\u663E\u793A\u957F\u5EA6\u7ED9\u7EBF\u6BB5\u5199 show_length\uFF0C\u8981\u663E\u793A\u89D2\u7684\u5927\u5C0F\u5199 show: size\uFF08mark \u53EA\u753B\u8BB0\u53F7\uFF0C\u76F4\u89D2\u753B\u6210\u65B9\u5757\uFF09\uFF1B\u8981\u663E\u793A\u4F1A\u52A8\u7684\u70B9\u7684\u5750\u6807\u5199 show_coordinates\uFF08\u5750\u6807\u7531\u7A0B\u5E8F\u5199\u5728\u540D\u5B57\u540E\u9762\u5E76\u968F\u70B9\u66F4\u65B0\uFF0Clabel \u4E0D\u5199\u5750\u6807\uFF1A\u5199 P\uFF0C\u4E0D\u5199 P (6, 2)\uFF09\uFF1B\u9898\u76EE\u95EE\u7684\u91CF\u5728\u5B83\u7684\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u3001\u5706\u6216\u5706\u5F27\u4E0A\u5199 label "?"\u3002segments \u7684 kind \u5199 ray \u6216 line \u65F6\u7531\u7A0B\u5E8F\u5EF6\u957F\u5230\u8FB9\u3002\u4F5C\u56FE\u7684\u5F27\u5199 through\uFF08\u5F27\u7ECF\u8FC7\u7684\u4E00\u4E24\u4E2A\u70B9\uFF0C\u591A\u534A\u662F\u4EA4\u70B9\uFF1B\u70B9\u52A8\u65F6\u5F27\u8DDF\u7740\u52A8\uFF09\uFF0C\u4E0D\u5199 radius\u3001from\u3001to\u3002\u540E\u9762\u8BB2\u5230\u56FE\u4E0A\u8FD8\u6CA1\u6709\u7684\u90E8\u5206\uFF08\u8FDE\u4E00\u6761\u7EBF\u3001\u4E00\u4E2A\u65B0\u7684\u70B9\u6216\u4EA4\u70B9\u3001\u4E00\u4E2A\u89D2\uFF09\uFF0C\u5728\u90A3\u4E00\u523B\u7528 figure_additions \u52A0\u4E0A\uFF1Acourse_visual \u5199\u8FD9\u5F20\u56FE\uFF0C\u518D\u5199\u8981\u52A0\u7684\u90E8\u5206\uFF0C\u5199\u6CD5\u548C\u56FE\u5F62\u91CC\u4E00\u6837\uFF0C\u5DF2\u6709\u7684\u70B9\u6309\u540D\u5B57\u7528\uFF1B\u4E0D\u8981\u91CD\u753B\u6574\u5F20\u56FE\u3002appears \u53EA\u7528\u4E8E\u7B2C\u4E00\u8282\u91CC\u5206\u6B65\u4F5C\u56FE\uFF08number \u5199 n1\uFF0Cfrom \u5199\u5B83\u51FA\u73B0\u65F6 n1 \u7684\u503C\uFF09\uFF0C\u4E0D\u8981\u7528\u5728\u968F\u6ED1\u6746\u8FD0\u52A8\u7684\u90E8\u5206\u4E0A\uFF08\u8FD0\u52A8\u65F6\u4F1A\u770B\u4E0D\u89C1\uFF09\u3002coordinates \u548C grid \u90FD\u8981\u5199 x\u3001y \u7684 min \u548C max\uFF1Bplain \u4E0D\u5199\uFF0C\u7531\u7A0B\u5E8F\u6309\u70B9\u7684\u4F4D\u7F6E\u5B9A\u8303\u56F4\u3002\u8F85\u52A9\u70B9\u5199 hidden\u3002\u6700\u591A 12 \u4E2A\u70B9\uFF1B\u5706\u548C\u5706\u5F27\u5408\u8BA1\u6700\u591A 8 \u4E2A\uFF1B\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u548C\u89D2\u5408\u8BA1\u6700\u591A 16 \u4E2A\uFF1B\u4E00\u4E2A\u516C\u5F0F\u6700\u591A 32 \u4E2A\u5B57\u7B26\u3002\u4E0D\u753B\u66F2\u7EBF\uFF08\u7528\u51FD\u6570\u56FE\uFF09\u3002';
+var FIGURE_GUIDANCE = '\u56FE\u5F62\uFF1A\u5728\u5750\u6807\u5E73\u9762\uFF08frame \u5199 coordinates\uFF09\u3001\u53EA\u6709\u683C\u5B50\u7684\u7F51\u683C\uFF08grid\uFF09\u6216\u767D\u7EB8\uFF08plain\uFF09\u4E0A\u753B\u70B9\u3001\u7EBF\u6BB5\u3001\u5C04\u7EBF\u3001\u76F4\u7EBF\u3001\u591A\u8FB9\u5F62\u3001\u5706\u3001\u5706\u5F27\u548C\u89D2\u3002\u5927\u7EB2\u7684\u6570\u4F9D\u6B21\u662F n1\u3001n2\u2026\uFF1A\u56FE\u5F62\u7528\u5230\u7684\u6BCF\u4E2A\u6570\u5728 lesson_numbers \u5199\u4E00\u6761\uFF0C\u8BF4\u5B83\u5728\u56FE\u4E0A\u662F\u4EC0\u4E48\uFF1Anumber \u5199 n1\uFF1Bis \u5199 x \u6216 y\uFF08points \u91CC\u7684\u70B9\u7684\u6A2A\u3001\u7EB5\u5750\u6807\uFF09\uFF0Cdistance\u3001direction \u6216 angle\uFF08\u7528 from \u7ED9\u51FA\u7684\u70B9\u79BB from \u7684\u8DDD\u79BB\u3001\u65B9\u5411\uFF0C\u6216\u4ECE angle_from \u91CF\u7684\u89D2\uFF09\uFF0Cslide_x\u3001slide_y\u3001turn \u6216 scale\uFF08\u7528 image_of \u7ED9\u51FA\u7684\u70B9\u7684\u5411\u53F3\u3001\u5411\u4E0A\u5E73\u79FB\uFF0C\u65CB\u8F6C\u89D2\u5EA6\uFF0C\u653E\u7F29\u500D\u6570\uFF09\uFF0Cstep\uFF08\u5206\u6B65\u4F5C\u56FE\u7684\u6B65\u6570\uFF0C\u90E8\u4EF6\u5199 appears\uFF0C\u4E0D\u5199 points\uFF09\uFF1Bpoints \u5199\u5B83\u5C5E\u4E8E\u7684\u70B9\uFF0C\u53EF\u4EE5\u51E0\u4E2A\u3002\u7A0B\u5E8F\u628A\u6570\u5199\u5230\u8FD9\u4E9B\u4F4D\u7F6E\uFF0C\u90A3\u91CC\u4E5F\u7167\u6837\u5199\u4E0A\u521D\u503C\uFF1Ax \u548C y \u90FD\u5199\u7684\u70B9\uFF0C\u4E24\u4E2A\u90FD\u8981\u5199\uFF0C\u4E0D\u7559\u7A7A\u3002\u8FD9\u51E0\u79CD\u8BF4\u4E0D\u4E86\u7684\uFF08\u5982 180-n1\uFF09\uFF0C\u624D\u5728\u4F4D\u7F6E\u91CC\u5199\u77ED\u516C\u5F0F\u3002\u522B\u7684\u4F4D\u7F6E\uFF08\u534A\u5F84\u3001\u5F27\u7684\u4E24\u7AEF\u3001figure_additions \u52A0\u7684\u90E8\u5206\uFF09\u968F\u6570\u53D8\u65F6\uFF0C\u5728\u90A3\u91CC\u5199 n1\uFF0C\u4E0D\u5199\u521D\u503C\uFF08\u5199\u6210\u521D\u503C\uFF0C\u6ED1\u6746\u5C31\u6CA1\u4E86\uFF09\u3002\u70B9\u6309\u9898\u76EE\u547D\u540D\uFF0C\u4F4D\u7F6E\u56DB\u9009\u4E00\uFF1Ax \u548C y\uFF1Bfrom \u4E00\u4E2A\u70B9\uFF0C\u5199 distance \u548C angle\uFF08\u5EA6\uFF0C\u4ECE\u5411\u53F3\u5F00\u59CB\u9006\u65F6\u9488\uFF1B\u5199\u4E86 angle_from \u4E00\u4E2A\u70B9\u65F6\uFF0C\u662F from \u5904\u4ECE\u5C04\u7EBF from\u2192angle_from \u91CF\u8D77\u7684\u89D2\uFF0C0 \u5230 180 \u5EA6\uFF0Cside \u5199 left \u9006\u65F6\u9488\u6216 right \u987A\u65F6\u9488\uFF09\uFF1B\u5B83\u53C8\u5728\u4E00\u6761\u76F4\u7EBF\u6216\u56FE\u4E0A\u753B\u4E86\u7684\u5706\u4E0A\u65F6\uFF0Cdistance \u548C angle \u53EA\u5199\u4E00\u4E2A\uFF0Con \u5199 line \u6216 circle\uFF0Cof \u5199\u76F4\u7EBF\u4E0A\u7684\u4E24\u4E2A\u70B9\u6216\u5706\u5FC3\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u5B83\u5728\u54EA\uFF08\u7EF3\u5B50\u4E00\u7AEF\u7CFB\u5728\u70B9\u4E0A\u3001\u53E6\u4E00\u7AEF\u5728\u8F68\u9053\u4E0A\u6ED1\uFF1Afrom \u7CFB\u4F4F\u7684\u70B9\uFF0Cdistance \u5199\u7EF3\u957F\uFF0Con line\uFF09\uFF1B\u76F4\u7EBF\u4E0A\u53EA\u753B\u4E86\u4E00\u4E2A\u70B9\u65F6\uFF0Cof \u53EA\u5199\u8FD9\u4E2A\u70B9\uFF0Cline_angle \u5199\u76F4\u7EBF\u7684\u65B9\u5411\uFF08\u5EA6\uFF0C\u4ECE\u5411\u53F3\u5F00\u59CB\u9006\u65F6\u9488\uFF09\uFF0Cdistance \u6709\u4E24\u4E2A\u4EA4\u70B9\u65F6\u53D6\u6CBF\u8FD9\u4E2A\u65B9\u5411\u66F4\u8FDC\u7684\u90A3\u4E2A\uFF1B\u4E00\u4E2A\u70B9\u7531\u5B83\u548C\u522B\u7684\u70B9\u7684\u5173\u7CFB\u5B9A\u4E0B\u6765\uFF08\u5230\u67D0\u4E2A\u70B9\u7684\u957F\u5EA6\u4E0D\u53D8\u3001\u5728\u67D0\u6761\u7EBF\u6216\u5706\u4E0A\u3001\u4E24\u6761\u7EBF\u7684\u4EA4\u70B9\u3001\u79FB\u52A8\u51FA\u6765\u7684\u50CF\uFF09\u65F6\uFF0C\u6309\u5173\u7CFB\u5199\uFF0C\u4E0D\u5199\u81EA\u5DF1\u7B97\u51FA\u7684\u5750\u6807\uFF0C\u6ED1\u6746\u52A8\u65F6\u5173\u7CFB\u624D\u4FDD\u6301\uFF1Bimage_of \u4E00\u4E2A\u70B9\uFF0C\u5199 move \u548C by\uFF1Aslide \u7684 by \u662F [\u5411\u53F3, \u5411\u4E0A]\uFF0Cturn \u662F [\u89D2\u5EA6, \u4E2D\u5FC3\u70B9]\uFF0Creflect \u662F [\u4E24\u4E2A\u70B9]\uFF08\u5173\u4E8E\u8FC7\u8FD9\u4E24\u70B9\u7684\u76F4\u7EBF\uFF09\uFF0Cscale \u662F [\u500D\u6570, \u4E2D\u5FC3\u70B9]\uFF1B\u4E24\u4E2A\u5706\u6216\u4E24\u6761\u76F4\u7EBF\u7684\u4EA4\u70B9\u5199 crossing\uFF0C\u4E0D\u8981\u81EA\u5DF1\u7B97\uFF1Acircles \u7684 of \u5199\u4E24\u4E2A\u5706\u5FC3\u3001radii \u5199\u4E24\u4E2A\u534A\u5F84\u3001side \u5199 left \u6216 right\uFF08\u4ECE\u7B2C\u4E00\u4E2A\u5706\u5FC3\u770B\u7B2C\u4E8C\u4E2A\u5706\u5FC3\uFF0C\u5DE6\u8FB9\u6216\u53F3\u8FB9\u90A3\u4E2A\u4EA4\u70B9\uFF09\uFF0Clines \u7684 of \u5199\u56DB\u4E2A\u70B9\uFF08\u524D\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF0C\u540E\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF09\u3002\u4EA4\u70B9\u53EF\u4EE5\u7528\u968F\u6ED1\u6746\u52A8\u7684\u70B9\u548C\u534A\u5F84\uFF08\u8F6C\u52A8\u7684\u76F4\u7EBF\u4E0E\u5E73\u884C\u7EBF\u7684\u4EA4\u70B9\u3001\u534A\u5F84\u5199 n1 \u7684\u4E24\u4E2A\u5706\uFF09\uFF0C\u7A0B\u5E8F\u8DDF\u7740\u91CD\u7B97\uFF1B\u6ED1\u6746\u5728\u521D\u503C\u65F6\u4EA4\u70B9\u5FC5\u987B\u5B58\u5728\uFF0C\u4E4B\u540E\u8F6C\u5230\u5E73\u884C\u6216\u4E24\u5706\u4E0D\u76F8\u4EA4\u65F6\uFF0C\u4EA4\u70B9\u548C\u7ECF\u8FC7\u5B83\u7684\u90E8\u5206\u6682\u65F6\u4E0D\u753B\u3002\u4F1A\u52A8\u7684\u4EA4\u70B9\u4E0D\u80FD\u7528\u4F5C from \u7684\u8D77\u70B9\u3001image_of \u7684\u539F\u70B9\u3001\u65CB\u8F6C\u6216\u7F29\u653E\u7684\u4E2D\u5FC3\u3001\u5BF9\u79F0\u8F74\u4E0A\u7684\u70B9\uFF1B\u5199 through \u7684\u5706\uFF0C\u5706\u5FC3\u548C\u7ECF\u8FC7\u7684\u70B9\u90FD\u8981\u7528 x \u548C y \u7ED9\u51FA\uFF08\u522B\u7684\u70B9\u4F5C\u5706\u5FC3\u65F6\u5199 radius\uFF09\u3002\u4F5C\u56FE\u7684\u5F27\u7ECF\u8FC7\u4E24\u4E2A\u70B9\u65F6\uFF0C\u4E24\u4E2A\u70B9\u5230\u5706\u5FC3\u4E00\u6837\u8FDC\uFF08\u70B9\u4F1A\u52A8\u65F6\u59CB\u7EC8\u4E00\u6837\u8FDC\uFF09\uFF1B\u5706\u5FC3\u6216\u7ECF\u8FC7\u7684\u70B9\u4F1A\u52A8\u65F6\uFF0C\u4E24\u70B9\u59CB\u7EC8\u76F8\u9694\u4E0D\u5230\u534A\u5708\u3002\u4E0D\u968F\u6ED1\u6746\u53D8\u7684\u5199\u6570\u3002\u957F\u5EA6\u548C\u89D2\u5EA6\u7531\u7A0B\u5E8F\u7B97\uFF0C\u4E0D\u5199\u5EA6\u91CF\uFF1A\u8981\u663E\u793A\u957F\u5EA6\u7ED9\u7EBF\u6BB5\u5199 show_length\uFF0C\u8981\u663E\u793A\u89D2\u7684\u5927\u5C0F\u5199 show: size\uFF08mark \u53EA\u753B\u8BB0\u53F7\uFF0C\u76F4\u89D2\u753B\u6210\u65B9\u5757\uFF09\uFF1B\u8981\u663E\u793A\u4F1A\u52A8\u7684\u70B9\u7684\u5750\u6807\u5199 show_coordinates\uFF08\u5750\u6807\u7531\u7A0B\u5E8F\u5199\u5728\u540D\u5B57\u540E\u9762\u5E76\u968F\u70B9\u66F4\u65B0\uFF0Clabel \u4E0D\u5199\u5750\u6807\uFF1A\u5199 P\uFF0C\u4E0D\u5199 P (6, 2)\uFF09\uFF1B\u9898\u76EE\u95EE\u7684\u91CF\u5728\u5B83\u7684\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u3001\u5706\u6216\u5706\u5F27\u4E0A\u5199 label "?"\u3002segments \u7684 kind \u5199 ray \u6216 line \u65F6\u7531\u7A0B\u5E8F\u5EF6\u957F\u5230\u8FB9\u3002\u4F5C\u56FE\u7684\u5F27\u5199 through\uFF08\u5F27\u7ECF\u8FC7\u7684\u4E00\u4E24\u4E2A\u70B9\uFF0C\u591A\u534A\u662F\u4EA4\u70B9\uFF1B\u70B9\u52A8\u65F6\u5F27\u8DDF\u7740\u52A8\uFF09\uFF0C\u4E0D\u5199 radius\u3001from\u3001to\u3002\u540E\u9762\u8BB2\u5230\u56FE\u4E0A\u8FD8\u6CA1\u6709\u7684\u90E8\u5206\uFF08\u8FDE\u4E00\u6761\u7EBF\u3001\u4E00\u4E2A\u65B0\u7684\u70B9\u6216\u4EA4\u70B9\u3001\u4E00\u4E2A\u89D2\uFF09\uFF0C\u5728\u90A3\u4E00\u523B\u7528 figure_additions \u52A0\u4E0A\uFF1Acourse_visual \u5199\u8FD9\u5F20\u56FE\uFF0C\u518D\u5199\u8981\u52A0\u7684\u90E8\u5206\uFF0C\u5199\u6CD5\u548C\u56FE\u5F62\u91CC\u4E00\u6837\uFF0C\u5DF2\u6709\u7684\u70B9\u6309\u540D\u5B57\u7528\uFF1B\u4E0D\u8981\u91CD\u753B\u6574\u5F20\u56FE\u3002appears \u53EA\u7528\u4E8E\u7B2C\u4E00\u8282\u91CC\u5206\u6B65\u4F5C\u56FE\uFF08number \u5199 n1\uFF0Cfrom \u5199\u5B83\u51FA\u73B0\u65F6 n1 \u7684\u503C\uFF09\uFF0C\u4E0D\u8981\u7528\u5728\u968F\u6ED1\u6746\u8FD0\u52A8\u7684\u90E8\u5206\u4E0A\uFF08\u8FD0\u52A8\u65F6\u4F1A\u770B\u4E0D\u89C1\uFF09\u3002coordinates \u548C grid \u90FD\u8981\u5199 x\u3001y \u7684 min \u548C max\uFF1Bplain \u4E0D\u5199\uFF0C\u7531\u7A0B\u5E8F\u6309\u70B9\u7684\u4F4D\u7F6E\u5B9A\u8303\u56F4\u3002\u8F85\u52A9\u70B9\u5199 hidden\u3002\u6700\u591A 12 \u4E2A\u70B9\uFF1B\u5706\u548C\u5706\u5F27\u5408\u8BA1\u6700\u591A 8 \u4E2A\uFF1B\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u548C\u89D2\u5408\u8BA1\u6700\u591A 16 \u4E2A\uFF1B\u4E00\u4E2A\u516C\u5F0F\u6700\u591A 32 \u4E2A\u5B57\u7B26\u3002\u4E0D\u753B\u66F2\u7EBF\uFF08\u7528\u51FD\u6570\u56FE\uFF09\u3002';
 var FIGURE_TEXT = { type: "string" };
 var FIGURE_APPEARS = { type: "object", properties: { number: LESSON_NUMBER_NAME, from: FIGURE_TEXT }, required: ["number", "from"] };
 var FIGURE_AXIS = { type: "object", properties: { min: FIGURE_TEXT, max: FIGURE_TEXT, label: FIGURE_TEXT } };
@@ -20109,8 +20236,10 @@ var FIGURE_PARTS = {
     angle: FIGURE_TEXT,
     // Amendment 3, step B: an angle measured from the ray toward another point, and where a point given from another lies.
     // `on` names what the point lies on, and `of` its points (a line's two, a circle's center), as a crossing's `of` does.
+    // After paid run 4: a line through one point (`of`) in a direction, where the figure draws only one point of it.
     angle_from: FIGURE_TEXT,
     on: { enum: ["line", "circle"] },
+    line_angle: FIGURE_TEXT,
     image_of: FIGURE_TEXT,
     move: { enum: [...FIGURE_MOVES] },
     by: FIGURE_NAMES(2),
@@ -21732,6 +21861,7 @@ function figureValues(figure) {
     if (point.move === "turn") values.push({ value: by[0], angle: true });
     if (point.move === "scale") values.push({ value: by[0], angle: false });
     if (point.crossing === "circles") for (const radius of Array.isArray(point.radii) ? point.radii : []) values.push({ value: radius, angle: false });
+    if (wayOf(point) === "from" && point.on === "line" && Array.isArray(point.of) && point.of.length === 1) values.push({ value: point.line_angle, angle: true });
   }
   for (const circle of list3(figure.circles)) values.push({ value: circle.radius, angle: false });
   for (const arc of list3(figure.arcs)) values.push({ value: arc.radius, angle: false }, { value: arc.from, angle: true }, { value: arc.to, angle: true });
@@ -21961,9 +22091,14 @@ function settleFigure(figure, plan) {
     const candidate2 = structuredClone(figure);
     const notes2 = [];
     candidate2.points.forEach((point, index) => {
-      if (!isRecord(point) || wayOf(point) !== "from") return;
+      if (!isRecord(point)) return;
       const pointName = typeof point.name === "string" ? point.name.trim() : "";
       const at2 = `points[${index}]`;
+      if (present(point.line_angle) && !(wayOf(point) === "from" && point.on === "line" && Array.isArray(point.of) && point.of.length === 1)) {
+        notes2.push(`${at2}: ${pointName}'s line_angle ${JSON.stringify(point.line_angle)} means nothing ${wayOf(point) !== "from" ? `for a point given ${point.crossing !== void 0 ? "as a crossing" : point.move !== void 0 ? "by a move" : "by x and y"}` : point.on === "line" ? "with two points on its line" : "where it lies on no line"} and is left out`);
+        delete point.line_angle;
+      }
+      if (wayOf(point) !== "from") return;
       const kept = keep.get(index);
       if (kept) {
         const other = kept === "distance" ? "angle" : "distance";
@@ -22101,14 +22236,15 @@ function buildSettledFigure(options) {
       if (point.on !== "line" && point.on !== "circle") fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.on`, "on is line or circle");
       if (!Array.isArray(point.of)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.of`, "of names what the point lies on: a line's two points, or a circle's center");
       const of = point.of.map((each, k) => name(each, `${at2}.of[${k}]`));
-      if (of.length !== (point.on === "line" ? 2 : 1)) {
-        fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.of`, point.on === "line" ? "a point on a line: of is two points on the line" : "a point on a circle: of is the circle's center");
+      if (point.on === "line" ? of.length !== 2 && !(of.length === 1 && present(point.line_angle)) : of.length !== 1) {
+        fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.of`, point.on === "line" ? "a point on a line: of is two points on the line, or one point with line_angle, the line's direction" : "a point on a circle: of is the circle's center");
       }
       const kept = {
         ...present(point.distance) ? { distance: value2(point.distance, `${at2}.distance`) } : {},
         ...present(point.angle) ? { angle: value2(point.angle, `${at2}.angle`) } : {}
       };
-      return { ...common, from, ...kept, ...relation, ...point.on === "line" ? { on_line: [of[0], of[1]] } : { on_circle: of[0] } };
+      const lies = point.on === "circle" ? { on_circle: of[0] } : of.length === 1 ? { on_line: [of[0]], line_angle: value2(point.line_angle, `${at2}.line_angle`) } : { on_line: [of[0], of[1]] };
+      return { ...common, from, ...kept, ...relation, ...lies };
     }
     const by = Array.isArray(point.by) ? point.by : [];
     const move = (() => {
@@ -22307,16 +22443,28 @@ function figureAdder(options) {
     if (unknown !== void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${unknown}`, `a figure takes added ${FIGURE_PART_FIELDS.join(", ")}`);
     let next = structuredClone(current);
     for (const field of FIGURE_PART_FIELDS) {
-      const added = parts[field];
-      if (added === void 0 || added === null) continue;
-      if (!Array.isArray(added)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}`, "a list of parts");
-      added.forEach((part, index) => {
+      const written = parts[field];
+      if (written === void 0 || written === null) continue;
+      if (!Array.isArray(written)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}`, "a list of parts");
+      written.forEach((part, index) => {
         if (part && typeof part === "object" && present(part.appears)) {
           fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}[${index}].appears`, "an added part appears at the moment that adds it: it takes no appears");
         }
       });
-      next[field] = [...list3(next[field]), ...added];
     }
+    const leftOut = [];
+    const pointNames = new Set([...list3(current.points), ...list3(parts.points)].flatMap((point) => typeof point.name === "string" ? [point.name.trim()] : []));
+    const addedParts = (field) => (Array.isArray(parts[field]) ? parts[field] : []).flatMap((part, index) => {
+      if (!isRecord(part)) return [];
+      const end = (side) => typeof side === "string" ? side.trim() : void 0;
+      if (field === "segments" && end(part.from) !== void 0 && end(part.from) === end(part.to) && pointNames.has(end(part.from))) {
+        leftOut.push(`${path}.segments[${index}]: left out, its two ends are the one point ${JSON.stringify(end(part.from))}: it would draw nothing`);
+        return [];
+      }
+      return [{ part, index }];
+    });
+    const added = Object.fromEntries(FIGURE_PART_FIELDS.map((field) => [field, addedParts(field)]));
+    for (const field of FIGURE_PART_FIELDS) if (added[field].length) next[field] = [...list3(next[field]), ...added[field].map(({ part }) => part)];
     const settledNext = settleFigure(next, options.plan);
     next = settledNext.figure;
     const other = figureNumbers({ figure: next }).find((number) => !own.has(number));
@@ -22328,7 +22476,7 @@ function figureAdder(options) {
       (_match, field, index) => Number(index) >= drawn[field] ? `${path}.${field}[${Number(index) - drawn[field]}]` : `${path} (the figure's ${field}[${index}], already drawn)`
     );
     const build = (figure, plan = options.plan) => buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure, plan, path, ...axes ? { keep_axes: axes } : {} });
-    const leftOut = [];
+    let addedSegments = added.segments.map(({ index }) => index);
     let built;
     try {
       built = build(next);
@@ -22348,30 +22496,48 @@ function figureAdder(options) {
         failure.message = ownPath(failure.message);
         throw failure;
       }
-      let kept = structuredClone(current);
+      let kept2 = structuredClone(current);
+      addedSegments = [];
       for (const field of FIGURE_PART_FIELDS) {
-        list3(parts[field]).forEach((part, index) => {
-          const candidate = { ...kept, [field]: [...list3(kept[field]), part] };
+        const settledParts = list3(next[field]).slice(drawn[field]);
+        added[field].forEach(({ index }, k) => {
+          const part = settledParts[k];
+          const candidate = { ...kept2, [field]: [...list3(kept2[field]), part] };
           try {
             build(candidate);
-            kept = candidate;
+            kept2 = candidate;
+            if (field === "segments") addedSegments.push(index);
           } catch (partError) {
             leftOut.push(`${path}.${field}[${index}]: left out, it does not hold as the lesson numbers move: ${ownPath(partError.message)}`);
           }
         });
       }
-      next = kept;
+      next = kept2;
       built = build(next);
-      if (FIGURE_PART_FIELDS.every((field) => list3(next[field]).length === list3(current[field]).length)) return { actions: [], left_out: leftOut, settled: [] };
     }
+    const coincident = new Set((built.coincident_segments ?? []).filter((index) => index >= drawn.segments));
+    if (coincident.size) {
+      const segments = list3(next.segments);
+      for (const index of coincident) {
+        const part = segments[index];
+        leftOut.push(`${path}.segments[${addedSegments[index - drawn.segments]}]: left out, its two ends ${JSON.stringify(part.from)} and ${JSON.stringify(part.to)} are at one place: it would draw nothing`);
+      }
+      next = { ...next, segments: segments.filter((_part, index) => !coincident.has(index)) };
+      built = build(next);
+    }
+    if (FIGURE_PART_FIELDS.every((field) => list3(next[field]).length === list3(current[field]).length)) return { actions: [], left_out: leftOut, settled: [], kept: {} };
     const settled = settledNext.settled.flatMap((note) => {
       const index = Number(/^points\[(\d+)\]/u.exec(note)?.[1] ?? -1);
-      return index >= drawn.points ? [note.replace(/^points\[\d+\]/u, `${path}.points[${index - drawn.points}]`)] : [];
+      return index >= drawn.points ? [note.replace(/^points\[\d+\]/u, `${path}.points[${added.points[index - drawn.points]?.index ?? index - drawn.points}]`)] : [];
     });
+    const kept = Object.fromEntries(FIGURE_PART_FIELDS.flatMap((field) => {
+      const more = list3(next[field]).slice(list3(current[field]).length);
+      return more.length ? [[field, more]] : [];
+    }));
     current = next;
     const write2 = built.actions[0];
     axes = frameOf(write2.content) ?? axes;
-    return { actions: [{ do: "revise", target: options.as, content: write2.content, reason: options.reason }], left_out: leftOut, settled };
+    return { actions: [{ do: "revise", target: options.as, content: write2.content, reason: options.reason }], left_out: leftOut, settled, kept };
   };
 }
 
@@ -28644,6 +28810,7 @@ function compileLessonPlan(value2, options = {}) {
   const slotCapabilities = /* @__PURE__ */ new Map();
   const cardSteps = /* @__PURE__ */ new Map();
   const cardMovesPlayed = [];
+  const cardAddsKept = [];
   const cardPracticesBuilt = [];
   const unboundNumbers = /* @__PURE__ */ new Set();
   const cardNumbers = new Set(plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).flatMap((action) => action.action === "create" && action.kind === "visual" && RECIPE_HOOKS[action.content.capability]?.number_moves ? action.content.numbers ?? [] : []));
@@ -28910,6 +29077,7 @@ function compileLessonPlan(value2, options = {}) {
           for (const detail of added.left_out) viewAdjustments.push({ section: sectionIndex, reason: "card_add_left_out", detail });
           for (const detail of added.settled ?? []) viewAdjustments.push({ section: sectionIndex, reason: "figure_point_settled", detail });
           if (added.left_out.length) leftOut = true;
+          if (added.kept && Object.keys(added.kept).length) cardAddsKept.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, parts: added.kept });
           actions.push(...added.actions.map((action) => ({ ...action, ...when })));
         } else if (movers.has(item.number)) {
           const { visual, capability: capability2 } = movers.get(item.number);
@@ -29194,7 +29362,8 @@ function compileLessonPlan(value2, options = {}) {
     view_adjustments: viewAdjustments,
     program_adjustments: programAdjustments,
     ...cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {},
-    ...cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {}
+    ...cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {},
+    ...cardAddsKept.length ? { card_adds: cardAddsKept } : {}
   };
 }
 function expressionReferencesVariable(expression, variable) {
@@ -33584,6 +33753,10 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const outlineResult = await acceptOutline();
   if (outlineResult) return outlineResult;
   const currentNumbersBefore = (section) => numberStateAfter(outline, drafts.slice(0, section - 1)).current;
+  const compiledSlotNames = (prior, card, of) => {
+    const writtenSlot = new Map([...prior?.normalized.reusable_item_map ?? /* @__PURE__ */ new Map()].map(([key, slot]) => [`${key.split(":")[0]}:${slot}`, Number(key.split(":")[1])]));
+    return card.section === of.create_section && (writtenSlot.get(`${card.section}:${card.item}`) ?? card.item) === of.reusable_item;
+  };
   const cardFacts = (visual, section, prior) => {
     if (!LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_moves) return void 0;
     const writtenSlot = new Map([...prior?.normalized.reusable_item_map ?? /* @__PURE__ */ new Map()].map(([key, slot]) => [`${key.split(":")[0]}:${slot}`, Number(key.split(":")[1])]));
@@ -33613,7 +33786,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const established = source?.action === "create" && source.kind === "visual" ? source.content : void 0;
     const mode = visual.create_section === section ? "create" : "reuse";
     const card = cardFacts(visual, section, prior);
-    const added = drafts.slice(0, section - 1).flatMap((draft) => draft?.moments.flatMap((moment) => moment.actions) ?? []).flatMap((action) => action.action === "card_add" && action.card.section === visual.create_section && action.card.item === visual.reusable_item ? [action.parts] : []);
+    const written = drafts.slice(0, section - 1).flatMap((draft) => draft?.moments.flatMap((moment) => moment.actions) ?? []).flatMap((action) => action.action === "card_add" && action.card.section === visual.create_section && action.card.item === visual.reusable_item ? [action.parts] : []);
+    const added = prior?.compiled && written.length ? (prior.compiled.card_adds ?? []).filter((each) => compiledSlotNames(prior, each.card, visual)).map((each) => each.parts) : written;
     const { lead = {}, facts = {} } = SECTION_FACTS[visual.capability]?.({
       section,
       mode,
@@ -33645,7 +33819,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const priorPrefix = (section) => {
     const normalized = prefixSections(outline, drafts.slice(0, section - 1), options.compile);
     let compiled2;
-    const cards = (outline.course_visuals ?? []).some((visual) => LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_moves);
+    const cards = (outline.course_visuals ?? []).some((visual) => LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_moves || LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_additions);
     if (cards) try {
       compiled2 = compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
     } catch {

@@ -4260,6 +4260,11 @@ export async function generateLessonPlanWithModel(
   const currentNumbersBefore = (section: number): Map<number, number> => numberStateAfter(outline, drafts.slice(0, section - 1)).current;
   // A card moved by targets on it (`card_moves`; the times-ten card): the targets earlier sections played on it, the
   // practice written on it, and for a later card of the kind the lesson's first card with its practice.
+  // Whether a card named by its slot in the compiled prefix is this outline visual (the outline names it by its slot as written).
+  const compiledSlotNames = (prior: ReturnType<typeof priorPrefix> | undefined, card: { section: number; item: number }, of: NonNullable<LessonPlanOutline["course_visuals"]>[number]) => {
+    const writtenSlot = new Map([...(prior?.normalized.reusable_item_map ?? new Map<string, number>())].map(([key, slot]) => [`${key.split(":")[0]}:${slot}`, Number(key.split(":")[1])]));
+    return card.section === of.create_section && (writtenSlot.get(`${card.section}:${card.item}`) ?? card.item) === of.reusable_item;
+  };
   const cardFacts = (visual: NonNullable<LessonPlanOutline["course_visuals"]>[number], section: number, prior?: ReturnType<typeof priorPrefix>): SectionFactsInput["card"] | undefined => {
     if (!(LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability] as { card_moves?: unknown }).card_moves) return undefined;
     // The compiled prefix names a card by its slot there; the outline by the slot as written.
@@ -4299,9 +4304,13 @@ export async function generateLessonPlanWithModel(
     const established = source?.action === "create" && source.kind === "visual" ? source.content as LessonPlanVisualContent : undefined;
     const mode = visual.create_section === section ? "create" : "reuse";
     const card = cardFacts(visual, section, prior);
-    // Parts earlier sections added to it (`card_add`; the figure, decision 0030 amendment 1), in order.
-    const added = drafts.slice(0, section - 1).flatMap((draft) => draft?.moments.flatMap((moment) => moment.actions) ?? [])
+    // Parts earlier sections added to it (`card_add`; the figure, decision 0030 amendment 1), in order: as the compiled
+    // prefix kept them, where it compiled (Codex review of #235: a part left out was told as on the board); else as written.
+    const written = drafts.slice(0, section - 1).flatMap((draft) => draft?.moments.flatMap((moment) => moment.actions) ?? [])
       .flatMap((action) => (action.action === "card_add" && action.card.section === visual.create_section && action.card.item === visual.reusable_item ? [action.parts as Record<string, unknown>] : []));
+    const added = prior?.compiled && written.length
+      ? (prior.compiled.card_adds ?? []).filter((each) => compiledSlotNames(prior, each.card, visual)).map((each) => each.parts as Record<string, unknown>)
+      : written;
     const { lead = {}, facts = {} } = SECTION_FACTS[visual.capability]?.({
       section, mode, established, numbers: outline.numbers, state, language: input.language, ...(card ? { card } : {}), ...(added.length ? { added } : {}),
     }) ?? {};
@@ -4335,7 +4344,9 @@ export async function generateLessonPlanWithModel(
     const normalized = prefixSections(outline, drafts.slice(0, section - 1), options.compile);
     let compiled: CompiledLessonPlan | undefined;
     // Compiled only when the outline plans a card moved by targets (other lessons are told nothing from it).
-    const cards = (outline.course_visuals ?? []).some((visual) => (LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability] as { card_moves?: unknown }).card_moves);
+    // Also when a figure takes added parts, so a later section is told the parts as kept (Codex review of #235).
+    const cards = (outline.course_visuals ?? []).some((visual) => (LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability] as { card_moves?: unknown; card_additions?: unknown }).card_moves
+      || (LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability] as { card_additions?: unknown }).card_additions);
     if (cards) try {
       compiled = compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
     } catch { compiled = undefined; }
