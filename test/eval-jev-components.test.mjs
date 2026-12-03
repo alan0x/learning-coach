@@ -58,16 +58,22 @@ test("a trial's line kept apart joins the question only when its trial is named,
   for (const line of Object.values(trialLines)) assert.doesNotMatch(line, /ladder|wall|\(\s*-?\d/u);
 });
 
-test("the request asked carries a named trial's line, and no line of a trial that is not named", async () => {
+test("the request asked carries each named trial's own line, and no line of a trial that is not named", async () => {
+  const lines = JSON.parse(await readFile(new URL("../eval/jev-component-lines.json", import.meta.url), "utf8"));
+  const trialLines = JSON.parse(await readFile(new URL("../eval/jev-component-lines-trial.json", import.meta.url), "utf8"));
+  const none = jevComponentQuestion().criteria.none;
   const { seen } = await stub(json(200, { model: "jev-7", answers: { component: { choice: "none", probabilities: { none: 1 } } } }), async (url) => {
     await jevComponents({ key: KEY, model: "jev-latest", url, trials: ["figure", "right_triangle_leg"] }).ask("q");
+    await jevComponents({ key: KEY, model: "jev-latest", url, trials: ["point_mirror_in_axis"] }).ask("q");
+    await jevComponents({ key: KEY, model: "jev-latest", url, trials: ["right_triangle_leg", "point_mirror_in_axis"] }).ask("q");
     await jevComponents({ key: KEY, model: "jev-latest", url }).ask("q");
   });
-  const [named, plain] = seen.map((call) => Object.keys(call.body.questions.component.criteria));
-  assert.equal(named.includes("right_triangle_leg"), true);
-  assert.equal(named.includes("point_mirror_in_axis"), false);
-  assert.equal(named.at(-1), "none");
-  assert.deepEqual(plain, Object.keys(jevComponentQuestion().criteria));
+  const [triangle, mirror, both, plain] = seen.map((call) => call.body.questions.component.criteria);
+  assert.deepEqual(triangle, { ...lines, right_triangle_leg: trialLines.right_triangle_leg, none });
+  assert.deepEqual(mirror, { ...lines, point_mirror_in_axis: trialLines.point_mirror_in_axis, none });
+  assert.deepEqual(both, { ...lines, ...trialLines, none });
+  assert.deepEqual(plain, { ...lines, none });
+  for (const line of Object.values(trialLines)) assert.ok(line.length > 40);
 });
 
 test("an answer's probabilities become component_scores Coach accepts; the key is sent, never returned", async () => {

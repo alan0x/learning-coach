@@ -11,10 +11,15 @@ type Wired = { parameters: Parameters; records: Array<{ number?: number; reason:
 
 /** The most lesson numbers a lesson holds (lesson-plan.ts): past it the picture is drawn still, from the inputs. */
 const LESSON_NUMBER_LIMIT = 16;
-/** The sizes an input may have: a figure formula takes plain digits, and the player six decimals. */
+/**
+ * The sizes an input may have, read to six decimals: a figure formula takes plain digits. The request's number (a
+ * mantissa and a scale) can be smaller or larger; such a value is refused with the fact, as no school picture has one.
+ */
 const INPUT_SIZE = { min: 0.001, max: 1_000_000 } as const;
 /** The longest unit the geometry player writes. */
 const UNIT_LENGTH = 16;
+/** The longest label a lesson number carries. */
+const LABEL_LENGTH = 80;
 
 /** A number as a figure formula takes it: plain digits, at most six decimals, never an exponent. */
 function numeral(value: number): string {
@@ -34,10 +39,16 @@ function shortName(label: unknown, fallback: string): string {
   return name || fallback;
 }
 
-/** A unit the player can write, or none. */
-function shortUnit(unit: unknown): string | undefined {
+/** A unit the player can write (its limit counts UTF-16 units), or none. */
+export function shortUnit(unit: unknown): string | undefined {
   const text = typeof unit === "string" ? unit.trim() : "";
-  return text && [...text].length <= UNIT_LENGTH ? text : undefined;
+  return text && text.length <= UNIT_LENGTH ? text : undefined;
+}
+
+/** A slider's name as written, when a lesson number can carry it; else the fallback. */
+function sliderLabel(written: unknown, fallback: string): string {
+  const text = typeof written === "string" ? written.trim() : "";
+  return text && text.length <= LABEL_LENGTH ? text : fallback;
 }
 
 /** The most stops a slider is given so that its start sits on a round value. */
@@ -68,23 +79,9 @@ function sliderFrom(initial: number, low: number, high: number, stops: number, l
   return { initial, min, max, label, ...(unit ? { unit } : {}), ...(step ? { student_control: { kind: "slider", step } } : {}) };
 }
 
-/**
- * The lesson numbers for a component's sliders: for each wanted number, the one the lesson already holds with the same
- * label, start and range (a reply read a second time finds its own), else a new one after the lesson's numbers.
- * Returns each wanted number's place (from 1), or undefined when the lesson cannot hold them all: all or none.
- */
-function programNumbers(numbers: LessonPlan["numbers"], wanted: readonly LessonPlanNumber[]): { places: number[]; added: LessonPlanNumber[] } | undefined {
-  const held = numbers ?? [];
-  const added: LessonPlanNumber[] = [];
-  const same = (a: LessonPlanNumber, b: LessonPlanNumber) => a.label === b.label && a.initial === b.initial && a.min === b.min && a.max === b.max && (a.unit ?? "") === (b.unit ?? "");
-  const taken = new Set<number>();
-  const places = wanted.map((number) => {
-    const at = held.findIndex((each, index) => !taken.has(index) && same(each, number));
-    if (at >= 0) { taken.add(at); return at + 1; }
-    added.push(number);
-    return held.length + added.length;
-  });
-  return held.length + added.length <= LESSON_NUMBER_LIMIT ? { places, added } : undefined;
+/** The places (from 1) of `wanted` new numbers after the `held` the lesson has, or undefined when it cannot hold them all. */
+function placesAfter(held: number, wanted: number): number[] | undefined {
+  return held + wanted <= LESSON_NUMBER_LIMIT ? Array.from({ length: wanted }, (_, index) => held + index + 1) : undefined;
 }
 
 const NO_ROOM = (what: string) => [{ reason: "component_input_without_slider", detail: `${what}: the lesson holds no more numbers; the picture is drawn still` }];
@@ -100,19 +97,19 @@ export function rightTriangleInputs(parameters: Parameters): { leg: number; hypo
 
 /** The leg's slider: it starts on the leg as passed and stays inside the triangle's share of the hypotenuse. */
 export function rightTriangleSlider(parameters: Parameters, inputs: { leg: number; hypotenuse: number }): LessonPlanNumber {
-  const label = typeof parameters.leg_name === "string" && parameters.leg_name.trim() ? parameters.leg_name.trim()
-    : `${shortName(parameters.corner_label, "C")}${shortName(parameters.leg_end_label, "A")}`;
+  const named = `${shortName(parameters.corner_label, "C")}${shortName(parameters.leg_end_label, "A")}`;
+  const label = sliderLabel(parameters.leg_name, named.length <= LABEL_LENGTH ? named : "CA");
   const low = Math.min(inputs.leg, inputs.hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.min), high = Math.max(inputs.leg, inputs.hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max);
   return sliderFrom(inputs.leg, low, high, 15, label, shortUnit(parameters.length_unit));
 }
 
 /** As a reply is read: the leg's slider is made from the input, and it is the picture's one lesson number. */
-export function wireRightTriangle(parameters: Parameters, numbers: LessonPlan["numbers"]): Wired {
+export function wireRightTriangle(parameters: Parameters, numbers: LessonPlan["numbers"], context?: { number_count: number }): Wired {
   const inputs = rightTriangleInputs(parameters);
   if (!inputs) return { parameters, records: [], numbers: [] };
-  const made = programNumbers(numbers, [rightTriangleSlider(parameters, inputs)]);
-  if (!made) return { parameters, records: NO_ROOM("leg"), numbers: [] };
-  return { parameters, records: [], numbers: made.places, ...(made.added.length ? { added_numbers: made.added } : {}) };
+  const places = placesAfter(context?.number_count ?? numbers?.length ?? 0, 1);
+  if (!places) return { parameters, records: NO_ROOM("leg"), numbers: [] };
+  return { parameters, records: [], numbers: places, added_numbers: [rightTriangleSlider(parameters, inputs)] };
 }
 
 /**
@@ -158,17 +155,17 @@ export function pointMirrorInputs(parameters: Parameters): { x: number; y: numbe
 /** The point's two sliders: each starts on the coordinate as passed and runs the same way both sides of zero. */
 export function pointMirrorSliders(parameters: Parameters, inputs: { x: number; y: number }): [LessonPlanNumber, LessonPlanNumber] {
   const name = shortName(parameters.point_label, "P");
-  const slider = (value: number, axis: string) => sliderFrom(value, -reachOf(value), reachOf(value), 8, `${name}: ${axis}`);
+  const slider = (value: number, axis: string) => sliderFrom(value, -reachOf(value), reachOf(value), 8, sliderLabel(`${name}: ${axis}`, axis));
   return [slider(inputs.x, "x"), slider(inputs.y, "y")];
 }
 
 /** As a reply is read: the point's two sliders are made from its coordinates as passed, x then y. */
-export function wirePointMirror(parameters: Parameters, numbers: LessonPlan["numbers"]): Wired {
+export function wirePointMirror(parameters: Parameters, numbers: LessonPlan["numbers"], context?: { number_count: number }): Wired {
   const inputs = pointMirrorInputs(parameters);
   if (!inputs) return { parameters, records: [], numbers: [] };
-  const made = programNumbers(numbers, pointMirrorSliders(parameters, inputs));
-  if (!made) return { parameters, records: NO_ROOM("point_x, point_y"), numbers: [] };
-  return { parameters, records: [], numbers: made.places, ...(made.added.length ? { added_numbers: made.added } : {}) };
+  const places = placesAfter(context?.number_count ?? numbers?.length ?? 0, 2);
+  if (!places) return { parameters, records: NO_ROOM("point_x, point_y"), numbers: [] };
+  return { parameters, records: [], numbers: places, added_numbers: pointMirrorSliders(parameters, inputs) };
 }
 
 /**

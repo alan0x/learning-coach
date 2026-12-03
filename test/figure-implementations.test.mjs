@@ -110,7 +110,7 @@ const compile = (cases) => withTrials(`
 const TRIANGLE = { capability: "right_triangle_leg", parameters: { leg: 3, hypotenuse: 5, length_unit: "m", corner_label: "C", leg_end_label: "A", other_end_label: "B" } };
 const MIRROR = { capability: "point_mirror_in_axis", parameters: { point_x: 3, point_y: 2, mirror_axis: "y", point_label: "B", image_label: "A" } };
 const planned = (initial, min, max, label) => ({ initial, min, max, label });
-const wire = (name, parameters, numbers = []) => api.RECIPE_HOOKS[name].wire_parameters(parameters, numbers);
+const wire = (name, parameters, numbers = []) => api.RECIPE_HOOKS[name].wire_parameters(parameters, numbers, { number_count: numbers.length });
 
 test("the implementations are trials: installed by the math plugin, offered only when named, after the figure", () => {
   assert.deepEqual(api.TRIAL_RECIPES.slice(-3), ["figure", "right_triangle_leg", "point_mirror_in_axis"]);
@@ -240,11 +240,15 @@ test("the leg's slider starts on the leg as passed, stops on round values and st
   // A leg outside the usual share of the hypotenuse is still the start, and the range reaches it.
   assert.deepEqual(slider(4.9, 5), [1, 4.9, 0.1]);
   assert.deepEqual(slider(0.2, 5), [0.2, 4.7, 0.1]);
-  // Read a second time, the reply finds its own slider and adds none.
+  // The slider comes after the numbers the lesson holds, and is never one of them: a planned number with the very
+  // same label, start and range stays its own.
   const first = wire("right_triangle_leg", { leg: 3, hypotenuse: 5 }, [planned(3, 1, 4, "planned")]);
-  assert.deepEqual(first.numbers, [2]);
-  const again = wire("right_triangle_leg", { leg: 3, hypotenuse: 5 }, [planned(3, 1, 4, "planned"), ...first.added_numbers]);
-  assert.deepEqual([again.numbers, again.added_numbers], [[2], undefined]);
+  assert.deepEqual([first.numbers, first.added_numbers.length], [[2], 1]);
+  const same = wire("right_triangle_leg", { leg: 3, hypotenuse: 5 }, [{ ...first.added_numbers[0] }]);
+  assert.deepEqual([same.numbers, same.added_numbers.length], [[2], 1]);
+  // A name or unit a lesson number cannot carry is left for the default name, and no unit.
+  const long = wire("right_triangle_leg", { leg: 3, hypotenuse: 5, leg_name: "名".repeat(81), length_unit: "🧮".repeat(9) }).added_numbers[0];
+  assert.deepEqual([long.label, long.unit], ["CA", undefined]);
   // A lesson already holding all the numbers it can: the triangle is drawn still, and that is recorded.
   const full = wire("right_triangle_leg", { leg: 3, hypotenuse: 5 }, Array.from({ length: 16 }, (_, index) => planned(index, 0, 20, `n${index}`)));
   assert.deepEqual([full.numbers, full.added_numbers, full.records.map((record) => record.reason)], [[], undefined, ["component_input_without_slider"]]);
@@ -336,4 +340,102 @@ test("the mirror image with no sliders is the same picture drawn still; a missin
   // Two sliders or none: a lesson with room for only one more number draws the picture still.
   const full = wire("point_mirror_in_axis", MIRROR.parameters, Array.from({ length: 15 }, (_, index) => planned(index, 0, 20, `n${index}`)));
   assert.deepEqual([full.numbers, full.added_numbers, full.records.map((record) => record.reason)], [[], undefined, ["component_input_without_slider"]]);
+});
+
+// Lessons with more than one picture, animations, and replies that are refused and repaired: each case names what each
+// section draws, the animations written, and (`firstTry`) text replaced in section 2's first reply.
+const lessons = (cases) => withTrials(`
+  const api = await import(${here("../lesson-plan.js")});
+  const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+  const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+  const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+  const out = {};
+  for (const [id, example] of ${JSON.stringify(Object.entries(cases))}) {
+    const plan = structuredClone(retiredCubeCourse);
+    delete plan.numbers;
+    const [one, two, three] = plan.sections;
+    const look = { action: "focus", references: [{ source: "reusable", section: 1, item: 1 }], intent: "look", timing: "after_speech" };
+    const note = { action: "create", kind: "note", role: "explanation", content: { title: "t", items: ["a"] }, placement: { relation: "new_region" }, reusable_item: 1 };
+    const draw = (contents, first) => contents.map((content, index) => ({ action: "create", kind: "visual", role: "diagram", content, reusable_item: index + 1,
+      placement: index ? { relation: "below", reference: { source: "local_board_item", moment: 1, item: index }, gap: "normal" }
+        : first ? { relation: "new_region" } : { relation: "below", reference: { source: "reusable", section: 1, item: 1 }, gap: "normal" } }));
+    const items = (contents) => contents.map((content) => ({ kind: "board_item", board_kind: "visual", capability: content.capability }));
+    two.moments = two.moments.slice(0, 1); three.moments = three.moments.slice(0, 1);
+    delete two.student_activities; delete three.student_activities;
+    if (example.first) { one.reusable_items = items(example.first); one.moments[0].actions = draw(example.first, true); }
+    else { one.reusable_items = [{ kind: "board_item", board_kind: "note" }]; one.moments[0].actions = [note]; }
+    if (example.second) { two.reusable_items = items(example.second); two.moments[0].actions = draw(example.second, false); } else two.moments[0].actions = [look];
+    three.moments[0].actions = [look];
+    try {
+      const drafts = plan.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }));
+      const outline = stagedOutline(plan, drafts);
+      for (const { section, number, end_value } of example.animations ?? []) drafts[section - 1].moments[0].animations = [{ number, end_value, easing: "linear", duration_intent: "normal", timing: "during_speech" }];
+      let calls = 0, tries = 0;
+      const records = [], prefixes = [];
+      const generated = await api.generateLessonPlanWithModel(async (request) => {
+        calls += 1;
+        if (calls > 5) throw new Error("unexpected extra model request");
+        if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, outline, bootstrapSectionFromExact(outline, drafts[0]));
+        let text = JSON.stringify(drafts[request.section - 1]);
+        if (request.section === 2 && example.firstTry && (tries += 1) === 1) for (const [from, to] of example.firstTry) text = text.replace(from, to);
+        return text;
+      }, { turn_id: "implementation", learner_request: "q", language: "zh-CN" },
+        { max_attempts_per_part: 2, on_program_adjustment: (adjustment) => records.push(adjustment.reason),
+          on_playable_prefix: (event) => prefixes.push(event.compiled.lesson.lesson.variables ?? []) });
+      const pictures = generated.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => action.kind === "geometry")
+        .map((action) => [...new Set((action.content.bindings ?? []).map((binding) => binding.expression.match(/number_\\d+/u)[0]))].sort());
+      const variables = (generated.lesson.lesson.variables ?? []).map((variable) => [variable.label, variable.initial, variable.min, variable.max, variable.control?.step ?? null]);
+      const moves = (JSON.stringify(generated.lesson).match(/"variable":"number_\\d+","value":[-\\d.]+/gu) ?? []);
+      // Once a part is out, every number in it keeps its definition in each later part.
+      let changed = 0;
+      for (const [index, earlier] of prefixes.entries()) for (const variable of earlier) for (const later of prefixes.slice(index + 1)) {
+        if (JSON.stringify(later.find((each) => each.as === variable.as)) !== JSON.stringify(variable)) changed += 1;
+      }
+      out[id] = { variables, pictures, moves, calls, records: [...new Set(records)], parts: prefixes.length, changed };
+    } catch (error) {
+      out[id] = { error: error.code ?? "error", path: error.path, message: error.message };
+    }
+  }
+  console.log(JSON.stringify(out));
+`);
+
+const ARC = { capability: "circle_and_arc", parameters: { radius: 1, angle: 1 } };
+const LEG = ["CA", 3, 1, 4.7, 0.1], X = ["B: x", 3, -6, 6, 1], Y = ["B: y", 2, -5, 5, 1];
+
+test("the program's slider belongs to the picture that made it: another picture, an animation or a task written in the same reply cannot take it", () => {
+  const result = lessons({
+    triangleThenArc: { first: [TRIANGLE, ARC] },
+    arcThenTriangle: { first: [ARC, TRIANGLE] },
+    animatedMirror: { first: [MIRROR], animations: [{ section: 1, number: 1, end_value: 20 }] },
+    animatedTriangle: { first: [TRIANGLE], animations: [{ section: 1, number: 1, end_value: 5 }] },
+    later: { first: [TRIANGLE], animations: [{ section: 2, number: 1, end_value: 4 }] },
+  });
+  for (const [id, each] of Object.entries(result)) {
+    assert.equal(each.error, undefined, `${id}: ${each.path} ${each.message}`);
+    assert.deepEqual([each.calls, each.parts, each.changed], [3, 3, 0], id);
+  }
+  // An arc with no number list stays still wherever it is written: it does not take the triangle's slider.
+  assert.deepEqual(result.triangleThenArc.pictures, [["number_01"], []]);
+  assert.deepEqual(result.arcThenTriangle.pictures, [[], ["number_01"]]);
+  // The reply was not shown the number, so its "number 1" is not this slider: the slider keeps its range and stops.
+  assert.deepEqual([result.animatedMirror.variables, result.animatedMirror.moves, result.animatedMirror.records], [[X, Y], [], ["animation_number_not_shown"]]);
+  assert.deepEqual([result.animatedTriangle.variables, result.animatedTriangle.moves, result.animatedTriangle.records], [[LEG], [], ["animation_number_not_shown"]]);
+  // A later section is shown the slider and may move it.
+  assert.deepEqual([result.later.variables, result.later.moves, result.later.records], [[LEG], ['"variable":"number_01","value":4'], []]);
+});
+
+test("a section read again starts without the sliders its first reading made: a refused reply leaves no number behind", () => {
+  const result = lessons({
+    // Refused as it is read (a second moment that is no moment), after the triangle's slider was made for leg 4.
+    refusedInReading: { second: [TRIANGLE], firstTry: [['"leg":3', '"leg":4'], ['"moments":[', '"moments":["not a moment",']] },
+    // Read whole, the mirror's two sliders made for x = -2, then the compiler refuses the triangle (leg 6 of 5).
+    refusedByCompiler: { second: [MIRROR, TRIANGLE], firstTry: [['"leg":3', '"leg":6'], ['"point_x":3', '"point_x":-2']] },
+  });
+  for (const [id, each] of Object.entries(result)) {
+    assert.equal(each.error, undefined, `${id}: ${each.path} ${each.message}`);
+    // One refusal, one more model call; the numbers are the repair's only.
+    assert.deepEqual([each.calls, each.changed, each.records], [4, 0, []], id);
+  }
+  assert.deepEqual([result.refusedInReading.variables, result.refusedInReading.pictures], [[LEG], [["number_01"]]]);
+  assert.deepEqual([result.refusedByCompiler.variables, result.refusedByCompiler.pictures], [[X, Y, LEG], [["number_01", "number_02"], ["number_03"]]]);
 });

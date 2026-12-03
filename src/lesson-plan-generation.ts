@@ -2118,7 +2118,32 @@ function taughtContent(draft: LessonPlanSectionDraft): unknown[] {
   }));
 }
 
-function lowerModelSectionDraft(
+/**
+ * Lesson numbers a component made from its named inputs (`wire_parameters`' `added_numbers`), each with the section
+ * whose reply made it. Kept by object: an outline copied on the way loses them, and they are then read as numbers the
+ * outline planned.
+ */
+const PROGRAM_NUMBERS = new WeakMap<object, number>();
+
+/**
+ * Reads a section reply (`readModelSectionDraft`). The numbers a component makes as the reply is read belong to that
+ * reading: a section read again (a repair, or the first section completed) starts from the numbers its request showed,
+ * and a reply that is refused leaves none behind.
+ */
+function lowerModelSectionDraft(...args: Parameters<typeof readModelSectionDraft>): LessonPlanSectionDraft {
+  const [, outline, expectedSection] = args;
+  const shown = (outline.numbers ?? []).filter((number) => PROGRAM_NUMBERS.get(number) !== expectedSection);
+  if (shown.length !== (outline.numbers?.length ?? 0)) outline.numbers = shown;
+  const held = outline.numbers;
+  try {
+    return readModelSectionDraft(...args);
+  } catch (error) {
+    outline.numbers = held;
+    throw error;
+  }
+}
+
+function readModelSectionDraft(
   value: unknown,
   outline: LessonPlanOutline,
   expectedSection: number,
@@ -2131,6 +2156,10 @@ function lowerModelSectionDraft(
 ): LessonPlanSectionDraft {
   // Read before pruning, which copies the section: the program's revisions are keyed by the reconciled object.
   const programRevisions = value && typeof value === "object" ? PROGRAM_VISUAL_REVISIONS.get(value) : undefined;
+  // The numbers this reply could name: the ones its request showed. A number a component makes as the reply is read
+  // comes after them, and only the create that made it holds it.
+  const addressable = outline.numbers?.length ?? 0;
+  const addressableLabels = (outline.numbers ?? []).map((number) => number.label ?? "");
   const root = pruneModelNulls(value);
   if (!root || typeof root !== "object" || Array.isArray(root)) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection", "expected an object");
@@ -2380,13 +2409,17 @@ function lowerModelSectionDraft(
         // everything below and the lowering read the wired parameters (the figure's `lesson_numbers`, decision 0030
         // amendment 3; owner, 2026-12-02). What was wired, and what was left out, is recorded.
         const declaring = action.content as { capability?: unknown; parameters?: unknown } | undefined;
+        let ownsItsNumbers = false;
         const wire = collectionName === "visual_creates" && typeof declaring?.capability === "string" ? RECIPE_HOOKS[declaring.capability]?.wire_parameters : undefined;
         if (wire && declaring?.parameters && typeof declaring.parameters === "object" && !Array.isArray(declaring.parameters)) {
-          const { parameters, records, added_numbers: added, numbers: settled } = wire(declaring.parameters as Record<string, unknown>, outline.numbers);
+          const { parameters, records, added_numbers: added, numbers: settled } = wire(declaring.parameters as Record<string, unknown>, outline.numbers?.slice(0, addressable), { number_count: outline.numbers?.length ?? 0 });
           action = { ...action, content: { ...declaring, parameters, ...(settled ? { numbers: settled } : {}) } };
+          ownsItsNumbers = settled !== undefined;
           // Numbers a component makes from its named inputs join the lesson's, each with a slider.
           if (added?.length) {
-            outline.numbers = [...(outline.numbers ?? []), ...added.map((number) => ({ ...number, student_control: { kind: "slider" as const, step: number.student_control?.step ?? deriveSliderStep(number.min, number.max) } }))];
+            const made = added.map((number) => ({ ...number, student_control: { kind: "slider" as const, step: number.student_control?.step ?? deriveSliderStep(number.min, number.max) } }));
+            for (const number of made) PROGRAM_NUMBERS.set(number, expectedSection);
+            outline.numbers = [...(outline.numbers ?? []), ...made];
           }
           for (const record of records) {
             cardRemovals.push({ kind: "number_declaration", ...(record.number ? { number: record.number } : {}), reason: record.reason, detail: `${entryPath}.content.parameters.${record.detail}` });
@@ -2406,12 +2439,12 @@ function lowerModelSectionDraft(
         // create has no number list, a declared number that ends up unused is recorded too.
         const declaredHere = typeof created?.capability === "string"
           ? (RECIPE_HOOKS[created.capability]?.declared_numbers?.((created as { parameters?: Record<string, unknown> }).parameters) ?? [])
-            .filter((number) => number <= (outline.numbers?.length ?? 0)) : [];
+            .filter((number) => number <= addressable) : [];
         const listed = [...new Set([...(Array.isArray(created?.numbers) ? created.numbers.filter((number): number is number => typeof number === "number") : []), ...declaredHere])];
         if (collectionName === "visual_creates" && listed.length && typeof created?.capability === "string"
           && (LESSON_PLAN_CAPABILITY_REGISTRY[created.capability as LessonPlanCapability] as { records_unused_numbers?: boolean } | undefined)?.records_unused_numbers) {
           const parameters = (created as { parameters?: Record<string, unknown> }).parameters;
-          const used = new Set(RECIPE_HOOKS[created.capability]?.numbers_from_parameters?.(parameters ?? {}, { numberCount: outline.numbers?.length ?? 0, limit: 16 }) ?? []);
+          const used = new Set(RECIPE_HOOKS[created.capability]?.numbers_from_parameters?.(parameters ?? {}, { numberCount: addressable, limit: 16 }) ?? []);
           const unused = listed.filter((number) => !used.has(number));
           if (unused.length) {
             cardRemovals.push({ kind: "number_interaction_removed", reason: "figure_numbers_unused", detail: `${entryPath}.content.numbers: the outline planned ${unused.map((number) => `n${number}`).join(", ")} for this ${created.capability}, and no part of it uses ${unused.length > 1 ? "them" : "it"}: no slider` });
@@ -2446,8 +2479,8 @@ function lowerModelSectionDraft(
               descriptor.action,
               action,
               momentIndex + 1,
-              outline.numbers?.length ?? 0,
-              (outline.numbers ?? []).map((number) => number.label ?? ""),
+              ownsItsNumbers ? outline.numbers?.length ?? 0 : addressable,
+              ownsItsNumbers ? (outline.numbers ?? []).map((number) => number.label ?? "") : addressableLabels,
             ),
           },
         });
@@ -2477,8 +2510,8 @@ function lowerModelSectionDraft(
               ...(revision.timing !== undefined ? { timing: revision.timing } : {}),
             },
             momentIndex + 1,
-            outline.numbers?.length ?? 0,
-            (outline.numbers ?? []).map((number) => number.label ?? ""),
+            addressable,
+            addressableLabels,
           ),
         },
       });
@@ -2529,7 +2562,7 @@ function lowerModelSectionDraft(
     // replays nothing: left out, recorded, never a section repair.
     let restarts = moment.restart_numbers;
     if (Array.isArray(restarts)) {
-      const declared = outline.numbers?.length ?? 0;
+      const declared = addressable;
       const kept = restarts.filter((number) => Number.isInteger(number) && Number(number) >= 1 && Number(number) <= declared);
       if (kept.length !== restarts.length) {
         cardRemovals.push({ kind: "number_interaction_removed", reason: "restart_number_not_declared", detail: `${path}.restart_numbers: ${JSON.stringify(restarts.filter((number) => !kept.includes(number)))} not declared in the outline; left out` });
@@ -2550,6 +2583,19 @@ function lowerModelSectionDraft(
         "$lessonPlanModelSection.moments",
         `course visual ${position} was not created`,
       );
+    }
+  }
+  // An animation that lands, by its place, on a number a component made as this reply was read: the reply was not
+  // shown that number, so the animation is left out, as one of a number the lesson does not hold is.
+  const held = outline.numbers?.length ?? 0;
+  if (held > addressable) {
+    for (const [momentIndex, moment] of moments.entries()) {
+      moment.actions = moment.actions.filter((action) => {
+        const written = action as { action?: unknown; number?: unknown };
+        if (written.action !== "animate" || !(Number(written.number) > addressable && Number(written.number) <= held)) return true;
+        cardRemovals.push({ kind: "number_interaction_removed", reason: "animation_number_not_shown", detail: `$lessonPlanModelSection.moments[${momentIndex}].animations: number ${String(written.number)} was made by the program as this section was read; the animation is left out` });
+        return false;
+      });
     }
   }
   // Numbers this section's number line shows, and counts its visuals draw (squares in a row). Their
@@ -2631,7 +2677,7 @@ function lowerModelSectionDraft(
       const order = activities.length + 1;
       // A task on a number the outline does not declare (the bootstrap offers any of 16 before the outline is read):
       // a task is optional, so it goes alone, recorded, never a section repair.
-      if (kind === "number_target" && !(Number.isInteger(lowered.number) && Number(lowered.number) >= 1 && Number(lowered.number) <= (outline.numbers?.length ?? 0))) {
+      if (kind === "number_target" && !(Number.isInteger(lowered.number) && Number(lowered.number) >= 1 && Number(lowered.number) <= addressable)) {
         cardRemovals.push({ kind: "number_interaction_removed", reason: "activity_number_not_declared", detail: `${itemPath}: number ${String(lowered.number)} is not declared in the outline; the task is left out` });
         return;
       }

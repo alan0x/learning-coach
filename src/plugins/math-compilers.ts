@@ -28,7 +28,7 @@ import { placeValueTimesTenWordsGiveAnswer, timesTenDecimal, timesTenPath, times
 import { compareEnd, comparePracticeOf, compareProblemOf, compareStepOf, compareWordsGiveAnswer, type CompareProblem, type CompareTarget } from "./place-value-compare-moves.js";
 import { plotCurveNumbers, plotSampleNumbers } from "./plot-bindings.js";
 import { buildModelFigure, figureAdder, frameOf } from "./figure.js";
-import { inputNumber, pointMirrorFigure, pointMirrorInputs, rightTriangleFigure, rightTriangleInputs } from "./figure-implementations.js";
+import { inputNumber, pointMirrorFigure, pointMirrorInputs, rightTriangleFigure, rightTriangleInputs, shortUnit } from "./figure-implementations.js";
 import { planPlotView, type PlotView } from "../plot-view-planner.js";
 import { parseModelFormula } from "./math-formulas.js";
 import { compileMathExpression, type AuthoringAction } from "octos-lesson-language";
@@ -883,7 +883,7 @@ function compileRightTriangleLeg(
     as: base, role, place: placement, title, plan, path,
     figure: rightTriangleFigure({
       ...inputs, ...(legNumber ? { legNumber } : {}),
-      ...(typeof input.length_unit === "string" && input.length_unit.trim() && [...input.length_unit.trim()].length <= 16 ? { unit: input.length_unit.trim() } : {}),
+      ...(shortUnit(input.length_unit) ? { unit: shortUnit(input.length_unit) } : {}),
       labels: {
         corner: optionalText(input.corner_label, "C", `${path}.corner_label`),
         leg_end: optionalText(input.leg_end_label, "A", `${path}.leg_end_label`),

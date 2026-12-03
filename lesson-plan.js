@@ -22693,6 +22693,7 @@ function figureAdder(options) {
 var LESSON_NUMBER_LIMIT = 16;
 var INPUT_SIZE = { min: 1e-3, max: 1e6 };
 var UNIT_LENGTH = 16;
+var LABEL_LENGTH = 80;
 function numeral3(value2) {
   return String(Math.round(value2 * 1e6) / 1e6);
 }
@@ -22707,7 +22708,11 @@ function shortName(label, fallback) {
 }
 function shortUnit(unit5) {
   const text5 = typeof unit5 === "string" ? unit5.trim() : "";
-  return text5 && [...text5].length <= UNIT_LENGTH ? text5 : void 0;
+  return text5 && text5.length <= UNIT_LENGTH ? text5 : void 0;
+}
+function sliderLabel(written, fallback) {
+  const text5 = typeof written === "string" ? written.trim() : "";
+  return text5 && text5.length <= LABEL_LENGTH ? text5 : fallback;
 }
 var MOST_STOPS = 200;
 function roundStep(value2, span3, stops) {
@@ -22727,21 +22732,8 @@ function sliderFrom(initial, low, high, stops, label, unit5) {
   const max = step ? round6(initial + Math.floor((high - initial) / step + 1e-9) * step) : high;
   return { initial, min, max, label, ...unit5 ? { unit: unit5 } : {}, ...step ? { student_control: { kind: "slider", step } } : {} };
 }
-function programNumbers(numbers, wanted) {
-  const held = numbers ?? [];
-  const added = [];
-  const same = (a, b) => a.label === b.label && a.initial === b.initial && a.min === b.min && a.max === b.max && (a.unit ?? "") === (b.unit ?? "");
-  const taken = /* @__PURE__ */ new Set();
-  const places = wanted.map((number) => {
-    const at2 = held.findIndex((each, index) => !taken.has(index) && same(each, number));
-    if (at2 >= 0) {
-      taken.add(at2);
-      return at2 + 1;
-    }
-    added.push(number);
-    return held.length + added.length;
-  });
-  return held.length + added.length <= LESSON_NUMBER_LIMIT ? { places, added } : void 0;
+function placesAfter(held, wanted) {
+  return held + wanted <= LESSON_NUMBER_LIMIT ? Array.from({ length: wanted }, (_, index) => held + index + 1) : void 0;
 }
 var NO_ROOM = (what) => [{ reason: "component_input_without_slider", detail: `${what}: the lesson holds no more numbers; the picture is drawn still` }];
 var RIGHT_TRIANGLE_LEG_SHARE = { min: 0.2, max: 0.95 };
@@ -22750,16 +22742,17 @@ function rightTriangleInputs(parameters3) {
   return leg !== void 0 && hypotenuse !== void 0 && leg >= INPUT_SIZE.min && hypotenuse <= INPUT_SIZE.max && leg < hypotenuse ? { leg, hypotenuse } : void 0;
 }
 function rightTriangleSlider(parameters3, inputs) {
-  const label = typeof parameters3.leg_name === "string" && parameters3.leg_name.trim() ? parameters3.leg_name.trim() : `${shortName(parameters3.corner_label, "C")}${shortName(parameters3.leg_end_label, "A")}`;
+  const named = `${shortName(parameters3.corner_label, "C")}${shortName(parameters3.leg_end_label, "A")}`;
+  const label = sliderLabel(parameters3.leg_name, named.length <= LABEL_LENGTH ? named : "CA");
   const low = Math.min(inputs.leg, inputs.hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.min), high = Math.max(inputs.leg, inputs.hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max);
   return sliderFrom(inputs.leg, low, high, 15, label, shortUnit(parameters3.length_unit));
 }
-function wireRightTriangle(parameters3, numbers) {
+function wireRightTriangle(parameters3, numbers, context) {
   const inputs = rightTriangleInputs(parameters3);
   if (!inputs) return { parameters: parameters3, records: [], numbers: [] };
-  const made = programNumbers(numbers, [rightTriangleSlider(parameters3, inputs)]);
-  if (!made) return { parameters: parameters3, records: NO_ROOM("leg"), numbers: [] };
-  return { parameters: parameters3, records: [], numbers: made.places, ...made.added.length ? { added_numbers: made.added } : {} };
+  const places = placesAfter(context?.number_count ?? numbers?.length ?? 0, 1);
+  if (!places) return { parameters: parameters3, records: NO_ROOM("leg"), numbers: [] };
+  return { parameters: parameters3, records: [], numbers: places, added_numbers: [rightTriangleSlider(parameters3, inputs)] };
 }
 function rightTriangleFigure(input) {
   const leg = input.legNumber ? `n${input.legNumber}` : numeral3(input.leg);
@@ -22788,15 +22781,15 @@ function pointMirrorInputs(parameters3) {
 }
 function pointMirrorSliders(parameters3, inputs) {
   const name = shortName(parameters3.point_label, "P");
-  const slider = (value2, axis) => sliderFrom(value2, -reachOf(value2), reachOf(value2), 8, `${name}: ${axis}`);
+  const slider = (value2, axis) => sliderFrom(value2, -reachOf(value2), reachOf(value2), 8, sliderLabel(`${name}: ${axis}`, axis));
   return [slider(inputs.x, "x"), slider(inputs.y, "y")];
 }
-function wirePointMirror(parameters3, numbers) {
+function wirePointMirror(parameters3, numbers, context) {
   const inputs = pointMirrorInputs(parameters3);
   if (!inputs) return { parameters: parameters3, records: [], numbers: [] };
-  const made = programNumbers(numbers, pointMirrorSliders(parameters3, inputs));
-  if (!made) return { parameters: parameters3, records: NO_ROOM("point_x, point_y"), numbers: [] };
-  return { parameters: parameters3, records: [], numbers: made.places, ...made.added.length ? { added_numbers: made.added } : {} };
+  const places = placesAfter(context?.number_count ?? numbers?.length ?? 0, 2);
+  if (!places) return { parameters: parameters3, records: NO_ROOM("point_x, point_y"), numbers: [] };
+  return { parameters: parameters3, records: [], numbers: places, added_numbers: pointMirrorSliders(parameters3, inputs) };
 }
 function pointMirrorFigure(input) {
   const x = input.xNumber ? `n${input.xNumber}` : numeral3(input.x), y = input.yNumber ? `n${input.yNumber}` : numeral3(input.y);
@@ -27040,7 +27033,7 @@ function compileRightTriangleLeg(base, content, role, placement, plan, path) {
     figure: rightTriangleFigure({
       ...inputs,
       ...legNumber ? { legNumber } : {},
-      ...typeof input.length_unit === "string" && input.length_unit.trim() && [...input.length_unit.trim()].length <= 16 ? { unit: input.length_unit.trim() } : {},
+      ...shortUnit(input.length_unit) ? { unit: shortUnit(input.length_unit) } : {},
       labels: {
         corner: optionalText(input.corner_label, "C", `${path}.corner_label`),
         leg_end: optionalText(input.leg_end_label, "A", `${path}.leg_end_label`),
@@ -32390,8 +32383,23 @@ function taughtContent(draft) {
     written: moment.actions.flatMap((action) => action.action === "create" && (action.kind === "math" || action.kind === "note") ? [action.content] : [])
   }));
 }
-function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), earlierDrafts = []) {
+var PROGRAM_NUMBERS = /* @__PURE__ */ new WeakMap();
+function lowerModelSectionDraft(...args) {
+  const [, outline, expectedSection] = args;
+  const shown = (outline.numbers ?? []).filter((number) => PROGRAM_NUMBERS.get(number) !== expectedSection);
+  if (shown.length !== (outline.numbers?.length ?? 0)) outline.numbers = shown;
+  const held = outline.numbers;
+  try {
+    return readModelSectionDraft(...args);
+  } catch (error) {
+    outline.numbers = held;
+    throw error;
+  }
+}
+function readModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), earlierDrafts = []) {
   const programRevisions = value2 && typeof value2 === "object" ? PROGRAM_VISUAL_REVISIONS.get(value2) : void 0;
+  const addressable = outline.numbers?.length ?? 0;
+  const addressableLabels = (outline.numbers ?? []).map((number) => number.label ?? "");
   const root2 = pruneModelNulls(value2);
   if (!root2 || typeof root2 !== "object" || Array.isArray(root2)) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection", "expected an object");
@@ -32623,12 +32631,16 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
           action = withProgramCreateDefaults(action, descriptor.kind);
         }
         const declaring = action.content;
+        let ownsItsNumbers = false;
         const wire = collectionName === "visual_creates" && typeof declaring?.capability === "string" ? RECIPE_HOOKS[declaring.capability]?.wire_parameters : void 0;
         if (wire && declaring?.parameters && typeof declaring.parameters === "object" && !Array.isArray(declaring.parameters)) {
-          const { parameters: parameters3, records, added_numbers: added, numbers: settled } = wire(declaring.parameters, outline.numbers);
+          const { parameters: parameters3, records, added_numbers: added, numbers: settled } = wire(declaring.parameters, outline.numbers?.slice(0, addressable), { number_count: outline.numbers?.length ?? 0 });
           action = { ...action, content: { ...declaring, parameters: parameters3, ...settled ? { numbers: settled } : {} } };
+          ownsItsNumbers = settled !== void 0;
           if (added?.length) {
-            outline.numbers = [...outline.numbers ?? [], ...added.map((number) => ({ ...number, student_control: { kind: "slider", step: number.student_control?.step ?? deriveSliderStep(number.min, number.max) } }))];
+            const made = added.map((number) => ({ ...number, student_control: { kind: "slider", step: number.student_control?.step ?? deriveSliderStep(number.min, number.max) } }));
+            for (const number of made) PROGRAM_NUMBERS.set(number, expectedSection);
+            outline.numbers = [...outline.numbers ?? [], ...made];
           }
           for (const record10 of records) {
             cardRemovals.push({ kind: "number_declaration", ...record10.number ? { number: record10.number } : {}, reason: record10.reason, detail: `${entryPath}.content.parameters.${record10.detail}` });
@@ -32638,11 +32650,11 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         if (collectionName === "visual_creates" && Array.isArray(created?.numbers) && created.numbers.length && CARD_COLLECTIONS.some(({ capability: capability2, moves }) => moves && capability2 === created.capability)) {
           cardRemovals.push({ kind: "number_interaction_removed", reason: "card_numbers_not_read", detail: `${entryPath}.content.numbers: the ${String(created.capability)} card takes no lesson numbers; ${JSON.stringify(created.numbers)} not read` });
         }
-        const declaredHere = typeof created?.capability === "string" ? (RECIPE_HOOKS[created.capability]?.declared_numbers?.(created.parameters) ?? []).filter((number) => number <= (outline.numbers?.length ?? 0)) : [];
+        const declaredHere = typeof created?.capability === "string" ? (RECIPE_HOOKS[created.capability]?.declared_numbers?.(created.parameters) ?? []).filter((number) => number <= addressable) : [];
         const listed = [.../* @__PURE__ */ new Set([...Array.isArray(created?.numbers) ? created.numbers.filter((number) => typeof number === "number") : [], ...declaredHere])];
         if (collectionName === "visual_creates" && listed.length && typeof created?.capability === "string" && LESSON_PLAN_CAPABILITY_REGISTRY[created.capability]?.records_unused_numbers) {
           const parameters3 = created.parameters;
-          const used = new Set(RECIPE_HOOKS[created.capability]?.numbers_from_parameters?.(parameters3 ?? {}, { numberCount: outline.numbers?.length ?? 0, limit: 16 }) ?? []);
+          const used = new Set(RECIPE_HOOKS[created.capability]?.numbers_from_parameters?.(parameters3 ?? {}, { numberCount: addressable, limit: 16 }) ?? []);
           const unused = listed.filter((number) => !used.has(number));
           if (unused.length) {
             cardRemovals.push({ kind: "number_interaction_removed", reason: "figure_numbers_unused", detail: `${entryPath}.content.numbers: the outline planned ${unused.map((number) => `n${number}`).join(", ")} for this ${created.capability}, and no part of it uses ${unused.length > 1 ? "them" : "it"}: no slider` });
@@ -32675,8 +32687,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
               descriptor.action,
               action,
               momentIndex + 1,
-              outline.numbers?.length ?? 0,
-              (outline.numbers ?? []).map((number) => number.label ?? "")
+              ownsItsNumbers ? outline.numbers?.length ?? 0 : addressable,
+              ownsItsNumbers ? (outline.numbers ?? []).map((number) => number.label ?? "") : addressableLabels
             )
           }
         });
@@ -32702,8 +32714,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
               ...revision.timing !== void 0 ? { timing: revision.timing } : {}
             },
             momentIndex + 1,
-            outline.numbers?.length ?? 0,
-            (outline.numbers ?? []).map((number) => number.label ?? "")
+            addressable,
+            addressableLabels
           )
         }
       });
@@ -32751,7 +32763,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     }
     let restarts = moment.restart_numbers;
     if (Array.isArray(restarts)) {
-      const declared = outline.numbers?.length ?? 0;
+      const declared = addressable;
       const kept = restarts.filter((number) => Number.isInteger(number) && Number(number) >= 1 && Number(number) <= declared);
       if (kept.length !== restarts.length) {
         cardRemovals.push({ kind: "number_interaction_removed", reason: "restart_number_not_declared", detail: `${path}.restart_numbers: ${JSON.stringify(restarts.filter((number) => !kept.includes(number)))} not declared in the outline; left out` });
@@ -32772,6 +32784,17 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         "$lessonPlanModelSection.moments",
         `course visual ${position} was not created`
       );
+    }
+  }
+  const held = outline.numbers?.length ?? 0;
+  if (held > addressable) {
+    for (const [momentIndex, moment] of moments.entries()) {
+      moment.actions = moment.actions.filter((action) => {
+        const written = action;
+        if (written.action !== "animate" || !(Number(written.number) > addressable && Number(written.number) <= held)) return true;
+        cardRemovals.push({ kind: "number_interaction_removed", reason: "animation_number_not_shown", detail: `$lessonPlanModelSection.moments[${momentIndex}].animations: number ${String(written.number)} was made by the program as this section was read; the animation is left out` });
+        return false;
+      });
     }
   }
   const numberLineNumbers = new Set(moments.flatMap((moment) => moment.actions).flatMap((action) => {
@@ -32837,17 +32860,17 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
       const { goal, ...written } = activity;
       let lowered = kind === "number_target" && goal !== void 0 && written.prompt === void 0 ? { prompt: goal, ...written } : { ...written };
       const order = activities.length + 1;
-      if (kind === "number_target" && !(Number.isInteger(lowered.number) && Number(lowered.number) >= 1 && Number(lowered.number) <= (outline.numbers?.length ?? 0))) {
+      if (kind === "number_target" && !(Number.isInteger(lowered.number) && Number(lowered.number) >= 1 && Number(lowered.number) <= addressable)) {
         cardRemovals.push({ kind: "number_interaction_removed", reason: "activity_number_not_declared", detail: `${itemPath}: number ${String(lowered.number)} is not declared in the outline; the task is left out` });
         return;
       }
       if (kind === "number_target" && Number.isInteger(lowered.value_mantissa) && Number.isInteger(lowered.value_scale) && (Math.abs(Number(lowered.value_mantissa)) > 1e12 || Number(lowered.value_scale) < 0 || Number(lowered.value_scale) > 12)) {
-        const held = modelDecimalWithinRange(Number(lowered.value_mantissa), Number(lowered.value_scale));
-        if (!held) {
+        const held2 = modelDecimalWithinRange(Number(lowered.value_mantissa), Number(lowered.value_scale));
+        if (!held2) {
           cardRemovals.push({ kind: "number_interaction_removed", number: Number(lowered.number), reason: "number_out_of_range", detail: `${itemPath}: { value_mantissa: ${String(lowered.value_mantissa)}, value_scale: ${String(lowered.value_scale)} } is outside a lesson number (a whole part past 10^12); the task is left out` });
           return;
         }
-        lowered = { ...lowered, value_mantissa: held.mantissa, value_scale: held.scale };
+        lowered = { ...lowered, value_mantissa: held2.mantissa, value_scale: held2.scale };
       }
       if (kind === "number_target" && lowered.reference !== void 0) {
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);
