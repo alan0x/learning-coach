@@ -2382,8 +2382,12 @@ function lowerModelSectionDraft(
         const declaring = action.content as { capability?: unknown; parameters?: unknown } | undefined;
         const wire = collectionName === "visual_creates" && typeof declaring?.capability === "string" ? RECIPE_HOOKS[declaring.capability]?.wire_parameters : undefined;
         if (wire && declaring?.parameters && typeof declaring.parameters === "object" && !Array.isArray(declaring.parameters)) {
-          const { parameters, records } = wire(declaring.parameters as Record<string, unknown>, outline.numbers);
-          action = { ...action, content: { ...declaring, parameters } };
+          const { parameters, records, added_numbers: added, numbers: settled } = wire(declaring.parameters as Record<string, unknown>, outline.numbers);
+          action = { ...action, content: { ...declaring, parameters, ...(settled ? { numbers: settled } : {}) } };
+          // Numbers a component makes from its named inputs join the lesson's, each with a slider.
+          if (added?.length) {
+            outline.numbers = [...(outline.numbers ?? []), ...added.map((number) => ({ ...number, student_control: { kind: "slider" as const, step: number.student_control?.step ?? deriveSliderStep(number.min, number.max) } }))];
+          }
           for (const record of records) {
             cardRemovals.push({ kind: "number_declaration", ...(record.number ? { number: record.number } : {}), reason: record.reason, detail: `${entryPath}.content.parameters.${record.detail}` });
           }

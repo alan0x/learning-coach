@@ -28,7 +28,7 @@ import { placeValueTimesTenWordsGiveAnswer, timesTenDecimal, timesTenPath, times
 import { compareEnd, comparePracticeOf, compareProblemOf, compareStepOf, compareWordsGiveAnswer, type CompareProblem, type CompareTarget } from "./place-value-compare-moves.js";
 import { plotCurveNumbers, plotSampleNumbers } from "./plot-bindings.js";
 import { buildModelFigure, figureAdder, frameOf } from "./figure.js";
-import { RIGHT_TRIANGLE_LEG_SHARE, pointMirrorFigure, rightTriangleFigure } from "./figure-implementations.js";
+import { inputNumber, pointMirrorFigure, pointMirrorInputs, rightTriangleFigure, rightTriangleInputs } from "./figure-implementations.js";
 import { planPlotView, type PlotView } from "../plot-view-planner.js";
 import { parseModelFormula } from "./math-formulas.js";
 import { compileMathExpression, type AuthoringAction } from "octos-lesson-language";
@@ -854,8 +854,9 @@ function compileFigure(
   };
 }
 
-// Implementations on the figure (owner, 2026-12-03): the picture and its rules are ours (figure-implementations.ts);
-// the model's inputs are checked here against what the picture can be, and the figure's builder draws it.
+// Implementations on the figure (owner, 2026-12-03): the picture and its rules are ours (figure-implementations.ts).
+// The model's named inputs are checked here against what the picture can be; the slider's lesson number is the one the
+// program made from the input as the reply was read (`*_number`), and the figure's builder draws the picture.
 function compileRightTriangleLeg(
   base: string,
   content: LessonPlanVisualContent,
@@ -865,29 +866,24 @@ function compileRightTriangleLeg(
   path: string,
 ): CompiledVisual {
   const input = parameters(content);
-  allowParameterKeys(input, ["title", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label"], path);
-  const leg = content.numbers?.[0];
-  if (!leg) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, "the right triangle takes one lesson number: the known leg's length");
-  const definition = numberDefinition(plan, leg, `${path}.numbers[0]`);
-  const hypotenuse = input.hypotenuse;
-  if (typeof hypotenuse !== "number" || !Number.isFinite(hypotenuse) || hypotenuse <= 0) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.hypotenuse`, "write hypotenuse as a positive number: the hypotenuse's length");
-  }
-  if (!(definition.initial > 0 && definition.initial < hypotenuse)) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers[0]`, `the leg (${definition.initial}) must be shorter than the hypotenuse (${hypotenuse})`);
-  }
-  // The range is the component's (math-hooks fit_numbers); a number another picture shares keeps its own range, and
-  // then must already fit.
-  if (!(definition.min > 0 && definition.max < hypotenuse)) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers[0]`,
-      `the leg's range (${definition.min} to ${definition.max}) must stay between 0 and the hypotenuse (${hypotenuse}); at most ${RIGHT_TRIANGLE_LEG_SHARE.max} of it`);
-  }
+  allowParameterKeys(input, ["title", "leg", "hypotenuse", "length_unit", "leg_name", "corner_label", "leg_end_label", "other_end_label"], path);
+  const leg = inputNumber(input.leg), hypotenuse = inputNumber(input.hypotenuse);
+  if (hypotenuse === undefined || hypotenuse <= 0) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.hypotenuse`, "write hypotenuse as a positive number: the hypotenuse's length");
+  if (leg === undefined || leg <= 0) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.leg`, "write leg as a positive number: the known leg's length");
+  if (leg >= hypotenuse) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.leg`, `the leg (${leg}) must be shorter than the hypotenuse (${hypotenuse})`);
+  const inputs = rightTriangleInputs(input);
+  if (!inputs) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.leg`, `write leg and hypotenuse between 0.001 and 1000000 (leg ${leg}, hypotenuse ${hypotenuse})`);
+  // The slider is the program's (made from the leg as the reply was read): it starts on the leg and stays inside the
+  // hypotenuse. A number that is not that is not this picture's, and the triangle is drawn still.
+  const place = content.numbers?.length === 1 ? content.numbers[0] : undefined;
+  const definition = place ? plan.numbers?.[place - 1] : undefined;
+  const legNumber = place && definition && definition.initial === leg && definition.min > 0 && definition.max < hypotenuse ? place : undefined;
   const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : undefined;
   return builtVisual(buildModelFigure({
     as: base, role, place: placement, title, plan, path,
     figure: rightTriangleFigure({
-      leg, hypotenuse,
-      ...(typeof input.length_unit === "string" && input.length_unit.trim() ? { unit: input.length_unit.trim() } : definition.unit ? { unit: definition.unit } : {}),
+      ...inputs, ...(legNumber ? { legNumber } : {}),
+      ...(typeof input.length_unit === "string" && input.length_unit.trim() && [...input.length_unit.trim()].length <= 16 ? { unit: input.length_unit.trim() } : {}),
       labels: {
         corner: optionalText(input.corner_label, "C", `${path}.corner_label`),
         leg_end: optionalText(input.leg_end_label, "A", `${path}.leg_end_label`),
@@ -906,23 +902,25 @@ function compilePointMirrorInAxis(
   path: string,
 ): CompiledVisual {
   const input = parameters(content);
-  allowParameterKeys(input, ["title", "mirror_axis", "point_label", "image_label"], path);
-  const [x, y] = content.numbers ?? [];
-  if (!x || !y || x === y) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, "the mirror image takes two lesson numbers, in order: the point's x and its y");
+  allowParameterKeys(input, ["title", "point_x", "point_y", "mirror_axis", "point_label", "image_label"], path);
+  if (input.mirror_axis !== "x" && input.mirror_axis !== "y") fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.mirror_axis`, "write mirror_axis as x or y: the axis the image is mirrored in");
+  for (const name of ["point_x", "point_y"] as const) {
+    if (inputNumber(input[name]) === undefined) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${name}`, `write ${name} as a number: the point's ${name === "point_x" ? "x" : "y"} coordinate`);
   }
-  if (input.mirror_axis !== "x" && input.mirror_axis !== "y") {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.mirror_axis`, "write mirror_axis as x or y: the axis the image is mirrored in");
-  }
-  const xs = numberDefinition(plan, x, `${path}.numbers[0]`);
-  const ys = numberDefinition(plan, y, `${path}.numbers[1]`);
+  const inputs = pointMirrorInputs(input);
+  if (!inputs) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.point_x`, "write point_x and point_y between -1000000 and 1000000");
+  // The sliders are the program's (made from the coordinates as the reply was read), x then y, each starting on its
+  // coordinate. Numbers that are not those are not this picture's, and it is drawn still.
+  const [xPlace, yPlace] = content.numbers?.length === 2 ? content.numbers : [];
+  const ours = xPlace !== undefined && yPlace !== undefined && xPlace !== yPlace
+    && plan.numbers?.[xPlace - 1]?.initial === inputs.x && plan.numbers?.[yPlace - 1]?.initial === inputs.y;
+  const xNumber = ours ? xPlace : undefined, yNumber = ours ? yPlace : undefined;
   const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : undefined;
   return builtVisual(buildModelFigure({
     as: base, role, place: placement, title, plan, path,
     figure: pointMirrorFigure({
-      x, y, axis: input.mirror_axis,
+      ...inputs, ...(xNumber ? { xNumber } : {}), ...(yNumber ? { yNumber } : {}),
       labels: { point: optionalText(input.point_label, "P", `${path}.point_label`), image: optionalText(input.image_label, "P′", `${path}.image_label`) },
-      ranges: { x: { min: xs.min, max: xs.max }, y: { min: ys.min, max: ys.max } },
     }) as never,
   }));
 }

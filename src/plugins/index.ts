@@ -148,7 +148,7 @@ export const SCHEMA_PROPERTY_ORDER = [
   // The figure trial recipe (OLL decision 0030; instrument plan phase 1); last, so requests without it keep their order.
   "figure",
   // The implementations on the figure (owner, 2026-12-03); last, so requests without them keep their order.
-  "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label", "mirror_axis", "point_label", "image_label",
+  "leg", "hypotenuse", "length_unit", "leg_name", "corner_label", "leg_end_label", "other_end_label", "point_x", "point_y", "mirror_axis", "point_label", "image_label",
 ] as const;
 
 /** One prompt bullet: its core text and the installed plugins' sentences, or "" when empty. */

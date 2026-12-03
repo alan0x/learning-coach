@@ -46,6 +46,14 @@ export interface RecipeHooks {
   wire_parameters?(parameters: Record<string, unknown>, numbers: LessonPlan["numbers"]): {
     parameters: Record<string, unknown>;
     records: Array<{ number?: number; reason: string; detail: string }>;
+    /**
+     * Lesson numbers the component makes from its named inputs (an implementation on the figure; owner, 2026-12-03),
+     * appended after the lesson's numbers in this order, each with a slider (the hook's own step, else the program's).
+     * The hook finds its own again when a reply is read a second time.
+     */
+    added_numbers?: LessonPlanNumber[];
+    /** The picture's lesson numbers, when the component settles them itself: they replace any list the reply wrote. */
+    numbers?: number[];
   };
   /** Lesson numbers the parameters declare, whether or not each fits: they count as listed for the unused-number record. */
   declared_numbers?(parameters: Record<string, unknown> | undefined): number[];

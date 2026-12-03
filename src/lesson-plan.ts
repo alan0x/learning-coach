@@ -169,7 +169,9 @@ export const LESSON_PLAN_CAPABILITY_NUMBER_INPUTS = Object.fromEntries(
   LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs]),
 ) as Record<LessonPlanCapability, readonly string[]>;
 export const LESSON_PLAN_CAPABILITY_NUMBER_LIMITS = Object.fromEntries(
-  LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs.length]),
+  // With the numbers a component makes from its named inputs (`program_number_inputs`), which the outline never plans.
+  LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs.length
+    + ((LESSON_PLAN_CAPABILITY_REGISTRY[name] as { program_number_inputs?: readonly string[] }).program_number_inputs?.length ?? 0)]),
 ) as Record<LessonPlanCapability, number>;
 
 /**
