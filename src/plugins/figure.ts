@@ -598,14 +598,14 @@ export function figureAdder(options: {
   as: string; role: string; place: FigureInput["place"]; title: string | undefined; figure: Json; plan: LessonPlan; reason: string;
   /** The axes the figure was written with: a revision keeps them, growing only where new parts need room. */
   axes?: FigureInput["keep_axes"];
-}): (parts: Record<string, unknown>, path: string) => AuthoringAction[] {
+}): (parts: Record<string, unknown>, path: string) => { actions: AuthoringAction[]; left_out: string[] } {
   let current = isRecord(options.figure) ? structuredClone(options.figure) : {};
   let axes = options.axes;
   const own = new Set(figureNumbers({ figure: current }));
   return (parts, path) => {
     const unknown = Object.keys(parts).find((field) => !(FIGURE_PART_FIELDS as readonly string[]).includes(field));
     if (unknown !== undefined) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${unknown}`, `a figure takes added ${FIGURE_PART_FIELDS.join(", ")}`);
-    const next: FigureRecord = structuredClone(current);
+    let next: FigureRecord = structuredClone(current);
     for (const field of FIGURE_PART_FIELDS) {
       const added = parts[field];
       if (added === undefined || added === null) continue;
@@ -624,20 +624,43 @@ export function figureAdder(options: {
     figureDegreeUnits({ parameters: { figure: next } } as unknown as LessonPlanVisualContent, options.plan, path);
     // A refusal names the added part as the moment wrote it (review of #228): its own index, not its place in the figure.
     const drawn = Object.fromEntries(FIGURE_PART_FIELDS.map((field) => [field, list(current[field]).length]));
+    const ownPath = (text: string) => text.replace(new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\.figure\\.(${FIGURE_PART_FIELDS.join("|")})\\[(\\d+)\\]`, "gu"),
+      (_match, field: string, index: string) => Number(index) >= drawn[field]! ? `${path}.${field}[${Number(index) - drawn[field]!}]` : `${path} (the figure's ${field}[${index}], already drawn)`);
+    const build = (figure: FigureRecord, plan = options.plan) =>
+      buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure, plan, path, ...(axes ? { keep_axes: axes } : {}) });
+    const leftOut: string[] = [];
     let built: ReturnType<typeof buildModelFigure>;
     try {
-      built = buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure: next, plan: options.plan, path, ...(axes ? { keep_axes: axes } : {}) });
+      built = build(next);
     } catch (error) {
-      const own = (text: string) => text.replace(new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\.figure\\.(${FIGURE_PART_FIELDS.join("|")})\\[(\\d+)\\]`, "gu"),
-        (_match, field: string, index: string) => Number(index) >= drawn[field]! ? `${path}.${field}[${Number(index) - drawn[field]!}]` : `${path} (the figure's ${field}[${index}], already drawn)`);
       const failure = error as Error & { path?: string };
-      if (typeof failure.path === "string") failure.path = own(failure.path);
-      failure.message = own(failure.message);
-      throw failure;
+      // A figure whose numbers the program wired from its declarations (amendment 3) moves where the model may not have
+      // drawn it to: an added part that holds with the numbers at their starts, and not as they move (an arc through a
+      // point the slider moves and one it does not), is left out and recorded, never refused (Codex review of #233).
+      const held = { ...options.plan, numbers: options.plan.numbers?.map((number) => ({ ...number, min: number.initial, max: number.initial })) } as LessonPlan;
+      const holdsAtStart = (figure: FigureRecord) => { try { build(figure, held); return true; } catch { return false; } };
+      if (!(list(current.lesson_numbers).length > 0 && holdsAtStart(next))) {
+        if (typeof failure.path === "string") failure.path = ownPath(failure.path);
+        failure.message = ownPath(failure.message);
+        throw failure;
+      }
+      // Each added part in order, kept while the figure still builds with it.
+      let kept: FigureRecord = structuredClone(current);
+      for (const field of FIGURE_PART_FIELDS) {
+        list(parts[field]).forEach((part, index) => {
+          const candidate: FigureRecord = { ...kept, [field]: [...list(kept[field]), part] };
+          try { build(candidate); kept = candidate; } catch (partError) {
+            leftOut.push(`${path}.${field}[${index}]: left out, it does not hold as the lesson numbers move: ${ownPath((partError as Error).message)}`);
+          }
+        });
+      }
+      next = kept;
+      built = build(next);
+      if (FIGURE_PART_FIELDS.every((field) => list(next[field]).length === list(current[field]).length)) return { actions: [], left_out: leftOut };
     }
     current = next;
     const write = built.actions[0] as { content: Record<string, unknown> };
     axes = frameOf(write.content) ?? axes;
-    return [{ do: "revise", target: options.as, content: write.content, reason: options.reason } as unknown as AuthoringAction];
+    return { actions: [{ do: "revise", target: options.as, content: write.content, reason: options.reason } as unknown as AuthoringAction], left_out: leftOut };
   };
 }

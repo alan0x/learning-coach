@@ -21908,7 +21908,7 @@ function figureAdder(options) {
   return (parts, path) => {
     const unknown = Object.keys(parts).find((field) => !FIGURE_PART_FIELDS.includes(field));
     if (unknown !== void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${unknown}`, `a figure takes added ${FIGURE_PART_FIELDS.join(", ")}`);
-    const next = structuredClone(current);
+    let next = structuredClone(current);
     for (const field of FIGURE_PART_FIELDS) {
       const added = parts[field];
       if (added === void 0 || added === null) continue;
@@ -21924,23 +21924,51 @@ function figureAdder(options) {
     if (other !== void 0) fail2("LESSON_PLAN_NUMBER_REFERENCE", path, `added parts use the figure's own lesson numbers only; n${other} is not one of them`);
     figureDegreeUnits({ parameters: { figure: next } }, options.plan, path);
     const drawn = Object.fromEntries(FIGURE_PART_FIELDS.map((field) => [field, list3(current[field]).length]));
+    const ownPath = (text5) => text5.replace(
+      new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\.figure\\.(${FIGURE_PART_FIELDS.join("|")})\\[(\\d+)\\]`, "gu"),
+      (_match, field, index) => Number(index) >= drawn[field] ? `${path}.${field}[${Number(index) - drawn[field]}]` : `${path} (the figure's ${field}[${index}], already drawn)`
+    );
+    const build = (figure, plan = options.plan) => buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure, plan, path, ...axes ? { keep_axes: axes } : {} });
+    const leftOut = [];
     let built;
     try {
-      built = buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure: next, plan: options.plan, path, ...axes ? { keep_axes: axes } : {} });
+      built = build(next);
     } catch (error) {
-      const own2 = (text5) => text5.replace(
-        new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\.figure\\.(${FIGURE_PART_FIELDS.join("|")})\\[(\\d+)\\]`, "gu"),
-        (_match, field, index) => Number(index) >= drawn[field] ? `${path}.${field}[${Number(index) - drawn[field]}]` : `${path} (the figure's ${field}[${index}], already drawn)`
-      );
       const failure = error;
-      if (typeof failure.path === "string") failure.path = own2(failure.path);
-      failure.message = own2(failure.message);
-      throw failure;
+      const held = { ...options.plan, numbers: options.plan.numbers?.map((number) => ({ ...number, min: number.initial, max: number.initial })) };
+      const holdsAtStart = (figure) => {
+        try {
+          build(figure, held);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      if (!(list3(current.lesson_numbers).length > 0 && holdsAtStart(next))) {
+        if (typeof failure.path === "string") failure.path = ownPath(failure.path);
+        failure.message = ownPath(failure.message);
+        throw failure;
+      }
+      let kept = structuredClone(current);
+      for (const field of FIGURE_PART_FIELDS) {
+        list3(parts[field]).forEach((part, index) => {
+          const candidate = { ...kept, [field]: [...list3(kept[field]), part] };
+          try {
+            build(candidate);
+            kept = candidate;
+          } catch (partError) {
+            leftOut.push(`${path}.${field}[${index}]: left out, it does not hold as the lesson numbers move: ${ownPath(partError.message)}`);
+          }
+        });
+      }
+      next = kept;
+      built = build(next);
+      if (FIGURE_PART_FIELDS.every((field) => list3(next[field]).length === list3(current[field]).length)) return { actions: [], left_out: leftOut };
     }
     current = next;
     const write2 = built.actions[0];
     axes = frameOf(write2.content) ?? axes;
-    return [{ do: "revise", target: options.as, content: write2.content, reason: options.reason }];
+    return { actions: [{ do: "revise", target: options.as, content: write2.content, reason: options.reason }], left_out: leftOut };
   };
 }
 
@@ -28471,7 +28499,10 @@ function compileLessonPlan(value2, options = {}) {
           const phase = (timing) => PHASES2.indexOf(String(timing ?? "during_speech"));
           const written = writtenHere.get(visual);
           const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
-          actions.push(...visual.adder(item.parts, `${actionPath}.parts`).map((action) => ({ ...action, ...when })));
+          const added = visual.adder(item.parts, `${actionPath}.parts`);
+          for (const detail of added.left_out) viewAdjustments.push({ section: sectionIndex, reason: "card_add_left_out", detail });
+          if (added.left_out.length) leftOut = true;
+          actions.push(...added.actions.map((action) => ({ ...action, ...when })));
         } else if (movers.has(item.number)) {
           const { visual, capability: capability2 } = movers.get(item.number);
           if (!moved.has(visual)) {

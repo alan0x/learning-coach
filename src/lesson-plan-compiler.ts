@@ -879,7 +879,10 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           const phase = (timing: unknown) => PHASES.indexOf(String(timing ?? "during_speech"));
           const written = writtenHere.get(visual);
           const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
-          actions.push(...visual.adder(item.parts as Record<string, unknown>, `${actionPath}.parts`).map((action) => ({ ...action, ...when }) as AuthoringAction));
+          const added = visual.adder(item.parts as Record<string, unknown>, `${actionPath}.parts`);
+          for (const detail of added.left_out) viewAdjustments.push({ section: sectionIndex, reason: "card_add_left_out", detail });
+          if (added.left_out.length) leftOut = true;
+          actions.push(...added.actions.map((action) => ({ ...action, ...when }) as AuthoringAction));
         } else if (movers.has(item.number)) {
           const { visual, capability } = movers.get(item.number)!;
           if (!moved.has(visual)) {

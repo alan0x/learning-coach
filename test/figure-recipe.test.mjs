@@ -962,6 +962,62 @@ test("amendment 3, step A, end to end: declared numbers that the figure wrote as
   assert.ok([...bound].every((expression) => /number_0[12]/u.test(expression)), JSON.stringify(result.bindings));
 });
 
+test("Codex review of #233: on a figure with declarations, a later part that cannot hold as the numbers move is left out and recorded, not refused", () => {
+  // Section 1 declares A's x as n1; section 2 adds a segment and an arc about O through A and B, which holds only while
+  // A stays put. The segment is added, the arc is left out and recorded, and no repair is asked for. A figure that wrote
+  // n1 itself, with no declaration, is refused as before.
+  const run = (declare) => withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+    const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+    const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+    const figure = { frame: "plain", points: [{ name: "O", x: "0", y: "0" }, { name: "A", x: ${declare ? '"1"' : '"n1"'}, y: "0" }, { name: "B", x: "0", y: "1" }],
+      segments: [{ from: "O", to: "A" }], ${declare ? 'lesson_numbers: [{ number: "n1", is: "x", points: ["A"] }]' : ""} };
+    const plan = structuredClone(retiredCubeCourse);
+    plan.numbers = [{ initial: 1, min: 1, max: 2, label: "A 的横坐标" }];
+    for (const section of plan.sections) {
+      for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
+      if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
+      if (!section.student_activities?.length) delete section.student_activities;
+      for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
+      for (const moment of section.moments) for (const action of moment.actions) {
+        if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure } };
+      }
+    }
+    const drafts = plan.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }));
+    const outline = stagedOutline(plan, drafts);
+    drafts[0].course_visual_creates.visual_1.content = { parameters: { figure } };
+    drafts[1].moments[0].figure_additions = [{ course_visual: 1, segments: [{ from: "A", to: "B" }], arcs: [{ center: "O", through: ["A", "B"] }] }];
+    const labels = [];
+    const recorded = [];
+    try {
+      const generated = await api.generateLessonPlanWithModel(async (request) => {
+        labels.push(request.label);
+        if (labels.length > 6) throw new Error("unexpected extra model request");
+        if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, outline, bootstrapSectionFromExact(outline, drafts[0]));
+        return JSON.stringify(drafts[request.section - 1]);
+      }, { turn_id: "figure-added-left-out", learner_request: "圆弧", language: "zh-CN" },
+        { max_attempts_per_part: 1, on_program_adjustment: (adjustment) => recorded.push(adjustment) });
+      const actions = generated.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions);
+      const write = actions.find((action) => action.kind === "geometry");
+      const revise = actions.find((action) => action.do === "revise" && action.target === write.as);
+      console.log(JSON.stringify({ labels, bound: (write.content.bindings ?? []).length, segments: [write.content.segments.length, revise?.content.segments.length], arcs: revise?.content.arcs ?? null,
+        left: recorded.filter((adjustment) => adjustment.reason === "card_add_left_out").map((adjustment) => adjustment.detail) }));
+    } catch (error) {
+      console.log(JSON.stringify({ labels, error: error.message }));
+    }
+  `);
+  const declared = run(true);
+  assert.equal(declared.error, undefined, declared.error);
+  assert.deepEqual(declared.labels, ["lesson-plan-bootstrap", "lesson-plan-section", "lesson-plan-section"]);
+  assert.ok(declared.bound > 0, "A follows n1");
+  assert.deepEqual([declared.segments, declared.arcs], [[1, 2], null]);
+  assert.equal(declared.left.length, 1);
+  assert.match(declared.left[0], /parts\.arcs\[0\]: left out, it does not hold as the lesson numbers move: .*not the same distance from the center/u);
+  const written = run(false);
+  assert.match(written.error, /arcs\[0\]\.through: the two points are not the same distance from the center/u);
+});
+
 test("Codex review of #231: a thousands separator, spelled-out degrees and a unit written as one symbol", () => {
   const figure = (unit, segmentLabels, angleLabels) => ({ language: "zh-CN", numbers: [], figure: { frame: "plain", ...(unit ? { unit } : {}),
     points: [{ name: "C", x: "0", y: "0" }, { name: "A", x: "3", y: "0" }, { name: "B", x: "0", y: "4" }],
