@@ -47,6 +47,8 @@ function figureValues(figure: FigureRecord): Array<{ value: Json; angle: boolean
     if (point.move === "scale") values.push({ value: by[0], angle: false });
     // Radii mean something only for a crossing of circles (review of #228: a leftover one on lines declared a dead slider).
     if (point.crossing === "circles") for (const radius of Array.isArray(point.radii) ? point.radii : []) values.push({ value: radius, angle: false });
+    // A line through one point in a direction (after paid run 4): the direction means something only there.
+    if (point.on === "line" && Array.isArray(point.of) && point.of.length === 1) values.push({ value: point.line_angle, angle: true });
   }
   for (const circle of list(figure.circles)) values.push({ value: circle.radius, angle: false });
   for (const arc of list(figure.arcs)) values.push({ value: arc.radius, angle: false }, { value: arc.from, angle: true }, { value: arc.to, angle: true });
@@ -355,6 +357,11 @@ export function settleFigure(figure: Json, plan: LessonPlan): { figure: Json; se
         notes.push(`${at}: ${pointName} has no angle: its angle_from ${JSON.stringify(point.angle_from)} is left out`);
         delete point.angle_from;
       }
+      // A line's direction means something only for a line through one point (after paid run 4): left out elsewhere.
+      if (present(point.line_angle) && !(point.on === "line" && Array.isArray(point.of) && point.of.length === 1)) {
+        notes.push(`${at}: ${pointName}'s line_angle ${JSON.stringify(point.line_angle)} means nothing ${point.on === "line" ? "with two points on its line" : "where it lies on no line"} and is left out`);
+        delete point.line_angle;
+      }
       const sideMeans = (present(point.angle_from) && present(point.angle)) || (point.on === "circle" && present(point.distance) && !present(point.angle));
       if (present(point.side) && !sideMeans) {
         notes.push(`${at}: ${pointName}'s side ${JSON.stringify(point.side)} means nothing for it and is left out`);
@@ -493,14 +500,19 @@ function buildSettledFigure(options: {
       if (point.on !== "line" && point.on !== "circle") fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.on`, "on is line or circle");
       if (!Array.isArray(point.of)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.of`, "of names what the point lies on: a line's two points, or a circle's center");
       const of = point.of.map((each, k) => name(each, `${at}.of[${k}]`));
-      if (of.length !== (point.on === "line" ? 2 : 1)) {
-        fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.of`, point.on === "line" ? "a point on a line: of is two points on the line" : "a point on a circle: of is the circle's center");
+      // A line is two points on it, or one point and its direction (`line_angle`; owner, 2026-12-02, after paid run 4).
+      if (point.on === "line" ? of.length !== 2 && !(of.length === 1 && present(point.line_angle)) : of.length !== 1) {
+        fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.of`, point.on === "line"
+          ? "a point on a line: of is two points on the line, or one point with line_angle, the line's direction" : "a point on a circle: of is the circle's center");
       }
       const kept = {
         ...(present(point.distance) ? { distance: value(point.distance, `${at}.distance`) } : {}),
         ...(present(point.angle) ? { angle: value(point.angle, `${at}.angle`) } : {}),
       };
-      return { ...common, from, ...kept, ...relation, ...(point.on === "line" ? { on_line: [of[0]!, of[1]!] as [string, string] } : { on_circle: of[0]! }) };
+      const lies = point.on === "circle" ? { on_circle: of[0]! }
+        : of.length === 1 ? { on_line: [of[0]!] as [string], line_angle: value(point.line_angle, `${at}.line_angle`) }
+          : { on_line: [of[0]!, of[1]!] as [string, string] };
+      return { ...common, from, ...kept, ...relation, ...lies };
     }
     const by = Array.isArray(point.by) ? point.by : [];
     const move = ((): FigureMove => {
@@ -784,6 +796,8 @@ export function figureAdder(options: {
     const build = (figure: FigureRecord, plan = options.plan) =>
       buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure, plan, path, ...(axes ? { keep_axes: axes } : {}) });
     const leftOut: string[] = [];
+    // The moment's own index of each added segment in `next`, after the figure's own (the kept ones, where some are left out).
+    let addedSegments = list(parts.segments).map((_part, index) => index);
     let built: ReturnType<typeof buildModelFigure>;
     try {
       built = build(next);
@@ -801,18 +815,31 @@ export function figureAdder(options: {
       }
       // Each added part in order, kept while the figure still builds with it.
       let kept: FigureRecord = structuredClone(current);
+      addedSegments = [];
       for (const field of FIGURE_PART_FIELDS) {
         list(parts[field]).forEach((part, index) => {
           const candidate: FigureRecord = { ...kept, [field]: [...list(kept[field]), part] };
-          try { build(candidate); kept = candidate; } catch (partError) {
+          try { build(candidate); kept = candidate; if (field === "segments") addedSegments.push(index); } catch (partError) {
             leftOut.push(`${path}.${field}[${index}]: left out, it does not hold as the lesson numbers move: ${ownPath((partError as Error).message)}`);
           }
         });
       }
       next = kept;
       built = build(next);
-      if (FIGURE_PART_FIELDS.every((field) => list(next[field]).length === list(current[field]).length)) return { actions: [], left_out: leftOut, settled: [] };
     }
+    // An added segment whose two ends stay at one place draws nothing but its label (owner, 2026-12-02, paid run 4's
+    // FIG-08: a diameter PD with D written where P was): left out and recorded, never refused.
+    const coincident = new Set((built.coincident_segments ?? []).filter((index) => index >= drawn.segments!));
+    if (coincident.size) {
+      const segments = list(next.segments);
+      for (const index of coincident) {
+        const part = segments[index]!;
+        leftOut.push(`${path}.segments[${addedSegments[index - drawn.segments!]}]: left out, its two ends ${JSON.stringify(part.from)} and ${JSON.stringify(part.to)} are at one place: it would draw nothing`);
+      }
+      next = { ...next, segments: segments.filter((_part, index) => !coincident.has(index)) };
+      built = build(next);
+    }
+    if (FIGURE_PART_FIELDS.every((field) => list(next[field]).length === list(current[field]).length)) return { actions: [], left_out: leftOut, settled: [] };
     // The added points settled (step B), named as the moment wrote them; the figure's own were recorded when it was drawn.
     const settled = settledNext.settled.flatMap((note) => {
       const index = Number(/^points\[(\d+)\]/u.exec(note)?.[1] ?? -1);

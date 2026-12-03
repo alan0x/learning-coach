@@ -1,0 +1,163 @@
+// The figure after paid run 4 (owner, 2026-12-02; OLL decision 0030):
+// - a line through one point in a direction (`on: line`, `of` one point, `line_angle`): where the figure draws one point
+//   of the line only, `on` could not be written without inventing a hidden point;
+// - an added segment whose two ends stay at one place is left out and recorded (it would draw nothing but its label);
+// - an angle mark is drawn with its sides (OLL's builder; checked here through Coach's compile).
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const here = (path) => JSON.stringify(new URL(path, import.meta.url).href);
+
+function withTrial(script) {
+  return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+    env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: "figure" },
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  }));
+}
+
+// A plan with one figure visual on the first section, compiled through the real path.
+const compileScript = (entries) => `
+  const api = await import(${here("../lesson-plan.js")});
+  const { samplePlan } = await import(${here("./sample-plans.mjs")});
+  const out = {};
+  for (const [id, example] of ${JSON.stringify(entries)}) {
+    const plan = samplePlan("process_diagram");
+    const visual = plan.sections[0].moments[0].actions[0].content;
+    visual.capability = "figure";
+    visual.parameters = { title: id, figure: example.figure };
+    const numbers = api.RECIPE_HOOKS.figure.numbers_from_parameters(visual.parameters, { numberCount: example.numbers.length, limit: 4 });
+    if (numbers.length) visual.numbers = numbers; else delete visual.numbers;
+    if (example.numbers.length) plan.numbers = example.numbers.map((number) => ({ ...number })); else delete plan.numbers;
+    plan.sections[0].reusable_items[0].capability = "figure";
+    try {
+      const compiled = api.compileAndValidateLessonPlan(plan, { language: "zh-CN" });
+      const write = compiled.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).find((action) => action.kind === "geometry");
+      out[id] = { content: write.content, variables: compiled.lesson.lesson.variables ?? [], numbers };
+    } catch (error) {
+      out[id] = { error: error.code, path: error.path, message: error.message };
+    }
+  }
+  console.log(JSON.stringify(out));
+`;
+
+const wire = (figure, numbers) => withTrial(`
+  const api = await import(${here("../lesson-plan.js")});
+  console.log(JSON.stringify(api.RECIPE_HOOKS.figure.wire_parameters({ figure: ${JSON.stringify(figure)} }, ${JSON.stringify(numbers)})));
+`);
+
+// A rod on two tracks; the second track is drawn with one point only (its corner O).
+const ROD = {
+  numbers: [{ initial: 3, min: 1, max: 4.5, label: "一端到角的距离" }],
+  figure: {
+    frame: "plain",
+    points: [{ name: "O", x: "0", y: "0" }, { name: "A", x: "n1", y: "0" },
+      { name: "B", from: "A", distance: "5", on: "line", of: ["O"], line_angle: "90" }],
+    segments: [{ from: "O", to: "A" }, { from: "O", to: "B" }, { from: "A", to: "B", show_length: true }],
+  },
+};
+
+test("a line through one point in a direction: on line, of one point, line_angle; the length holds", () => {
+  const result = withTrial(compileScript(Object.entries({ rod: ROD, down: { ...ROD, figure: { ...ROD.figure, points: [...ROD.figure.points.slice(0, 2), { ...ROD.figure.points[2], line_angle: "270" }] } } })));
+  for (const id of ["rod", "down"]) assert.equal(result[id].error, undefined, `${id}: ${result[id].message}`);
+  const point = (id, label) => result[id].content.points.find((each) => each.label === label);
+  const top = point("rod", "B");
+  assert.deepEqual(top.crossing.line.length, 2, JSON.stringify(top));
+  assert.equal(top.first_radius, 5);
+  assert.ok(Math.abs(top.x) < 1e-9 && Math.abs(top.y - 4) < 1e-9, JSON.stringify(top));
+  assert.ok(Math.abs(point("down", "B").y + 4) < 1e-9, "270 is the other way along the line");
+  assert.deepEqual(result.rod.numbers, [1]);
+});
+
+test("a line's direction may be a lesson number, in degrees", () => {
+  const turning = { numbers: [{ initial: 60, min: 30, max: 150, label: "方向" }], figure: { frame: "plain",
+    points: [{ name: "M", x: "0", y: "0" }, { name: "A", x: "0", y: "2" }, { name: "P", from: "A", distance: "3", on: "line", of: ["M"], line_angle: "n1" }] } };
+  const result = withTrial(compileScript([["turning", turning]]));
+  assert.equal(result.turning.error, undefined, result.turning.message);
+  assert.deepEqual(result.turning.numbers, [1]);
+  assert.equal(result.turning.variables.find((variable) => variable.as === "number_01").unit, "°");
+});
+
+test("a line's direction where it means nothing is left out and recorded; one point with no direction is refused in the model's words", () => {
+  const twoPoints = wire({ ...ROD.figure, points: [ROD.figure.points[0], { name: "W", x: "0", y: "6" }, ROD.figure.points[1],
+    { ...ROD.figure.points[2], of: ["O", "W"] }] }, ROD.numbers);
+  assert.equal(twoPoints.parameters.figure.points[3].line_angle, undefined);
+  assert.match(twoPoints.records.find((record) => record.reason === "figure_point_settled").detail,
+    /figure\.points\[3\]: B's line_angle "90" means nothing with two points on its line and is left out/u);
+  const onCircle = wire({ ...ROD.figure, circles: [{ center: "O", radius: "4" }], points: [...ROD.figure.points.slice(0, 2),
+    { name: "B", from: "A", distance: "5", on: "circle", of: ["O"], line_angle: "90" }] }, ROD.numbers);
+  assert.equal(onCircle.parameters.figure.points[2].line_angle, undefined);
+  assert.match(onCircle.records.find((record) => record.reason === "figure_point_settled").detail, /line_angle "90" means nothing where it lies on no line/u);
+  const noDirection = { ...ROD, figure: { ...ROD.figure, points: [...ROD.figure.points.slice(0, 2), { name: "B", from: "A", distance: "5", on: "line", of: ["O"] }] } };
+  const refused = withTrial(compileScript([["noDirection", noDirection]]));
+  assert.equal(refused.noDirection.error, "LESSON_PLAN_CAPABILITY_PARAMETER");
+  assert.match(refused.noDirection.message, /points\[2\]\.of: a point on a line: of is two points on the line, or one point with line_angle/u);
+});
+
+test("an angle with no drawn sides is drawn with them", () => {
+  const bare = { numbers: [], figure: { frame: "plain",
+    points: [{ name: "O", x: "0", y: "0" }, { name: "A", x: "4", y: "0" }, { name: "B", x: "0", y: "4" }],
+    segments: [{ from: "O", to: "A" }], angles: [{ at: "O", from: "A", to: "B", show: "mark" }] } };
+  const result = withTrial(compileScript([["bare", bare]]));
+  assert.equal(result.bare.error, undefined, result.bare.message);
+  assert.deepEqual(result.bare.content.segments.map((segment) => segment.as), ["segment-1", "angle-1-side-2"]);
+});
+
+test("an added segment whose two ends stay at one place is left out and recorded; the moment's other parts are added", () => {
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+    const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+    const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+    const figure = { frame: "plain", points: [{ name: "O", x: "0", y: "0" }, { name: "P", x: "-4", y: "0" }, { name: "A", x: "4", y: "0" },
+      { name: "B", from: "O", distance: "4", angle: "n1" }], circles: [{ center: "O", radius: "4" }],
+      segments: [{ from: "P", to: "A" }, { from: "P", to: "B" }], lesson_numbers: [{ number: "n1", is: "angle", points: ["B"] }] };
+    const plan = structuredClone(retiredCubeCourse);
+    plan.numbers = [{ initial: 80, min: 30, max: 140, label: "圆心角", unit: "°" }];
+    for (const section of plan.sections) {
+      for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
+      if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
+      if (!section.student_activities?.length) delete section.student_activities;
+      for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
+      for (const moment of section.moments) for (const action of moment.actions) {
+        if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure } };
+      }
+    }
+    const drafts = plan.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }));
+    const outline = stagedOutline(plan, drafts);
+    drafts[0].course_visual_creates.visual_1.content = { parameters: { figure } };
+    // D is written where P already is: the diameter PD draws nothing; OB is a real part.
+    drafts[1].moments[0].figure_additions = [{ course_visual: 1, points: [{ name: "D", from: "O", distance: "4", angle: "180" }],
+      segments: [{ from: "P", to: "D", label: "直径 PD" }, { from: "O", to: "B" }] }];
+    const recorded = [];
+    let calls = 0;
+    const generated = await api.generateLessonPlanWithModel(async (request) => {
+      calls += 1;
+      if (calls > 6) throw new Error("unexpected extra model request");
+      if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, outline, bootstrapSectionFromExact(outline, drafts[0]));
+      return JSON.stringify(drafts[request.section - 1]);
+    }, { turn_id: "figure-coincident", learner_request: "圆周角", language: "zh-CN" },
+      { max_attempts_per_part: 1, on_program_adjustment: (adjustment) => recorded.push(adjustment) });
+    const actions = generated.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions);
+    const write = actions.find((action) => action.kind === "geometry");
+    const revise = actions.find((action) => action.do === "revise" && action.target === write.as);
+    const label = (alias) => revise.content.points.find((point) => point.as === alias)?.label;
+    console.log(JSON.stringify({ calls, segments: revise.content.segments.map((segment) => [label(segment.from), label(segment.to), segment.label ?? null]),
+      left: recorded.filter((adjustment) => adjustment.reason === "card_add_left_out").map((adjustment) => adjustment.detail) }));
+  `);
+  assert.deepEqual(result.segments, [["P", "A", null], ["P", "B", null], ["O", "B", null]], JSON.stringify(result));
+  assert.equal(result.left.length, 1);
+  assert.match(result.left[0], /segments\[0\]: left out, its two ends "P" and "D" are at one place: it would draw nothing/u);
+});
+
+test("the card text names no example question's scene", () => {
+  const api = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    console.log(JSON.stringify(api.LESSON_PLAN_CAPABILITY_REGISTRY.figure.model_guidance));
+  `);
+  for (const word of ["梯", "墙", "截线", "ladder", "wall", "transversal"]) assert.ok(!api.includes(word), `the card text names ${word}`);
+  assert.match(api, /line_angle 写直线的方向/u);
+});
