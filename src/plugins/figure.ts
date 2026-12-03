@@ -296,7 +296,8 @@ export function figureDegreeUnits(content: LessonPlanVisualContent, plan: Lesson
  * reply as it is read, to record what changed.
  */
 export function settleFigure(figure: Json, plan: LessonPlan): { figure: Json; settled: string[] } {
-  if (!isRecord(figure) || !Array.isArray(figure.points)) return { figure, settled: [] };
+  if (!isRecord(figure)) return { figure, settled: [] };
+  if (!Array.isArray(figure.points)) return settleAskedParts(figure);
   // A declaration counts where it took effect: its field reads its number, and an angle's number is in degrees (reviews
   // of #234: an entry wiring skipped, a number the lesson does not have or one in metres, never decides which field
   // stays). A point declared both ways is settled as if neither were declared: never by the entries' order.
@@ -405,7 +406,35 @@ export function settleFigure(figure: Json, plan: LessonPlan): { figure: Json; se
     candidate = without;
     notes.push(note);
   }
-  return { figure: candidate, settled: notes };
+  // The asked quantity on a figure no number moves (paid run 5: "? = 4 m" on the side the lesson goes on to work out).
+  // A part labelled "?" is what the question asks (the card's text says so for segments); the player writes a shown
+  // size after the label, and where nothing moves that size is only the answer, on the figure from its first moment.
+  // It is left out: a segment's `show_length`, and an angle's `show: size` becomes its mark. A figure a number moves
+  // keeps the size: there it is a reading that changes, and the lessons tell the learner to watch it (4 of 4 recorded).
+  const asked = settleAskedParts(candidate);
+  return { figure: asked.figure, settled: [...notes, ...asked.settled] };
+}
+
+/** A label that marks the asked quantity: "?" alone, or a name set equal to it ("d = ?", "BC＝？"). */
+function marksAsked(label: Json): boolean {
+  return typeof label === "string" && /(?:^|[=＝])\s*[?？]$/u.test(label.trim());
+}
+
+/** A figure no number moves, with no size written on a part labelled "?", and what changed (see `settleFigure`). */
+function settleAskedParts(figure: FigureRecord): { figure: FigureRecord; settled: string[] } {
+  if (figureNumbers({ figure }).length) return { figure, settled: [] };
+  const segments = list(figure.segments), angles = list(figure.angles);
+  const shownSegments = segments.flatMap((segment, index) => (marksAsked(segment.label) && segment.show_length === true ? [index] : []));
+  const shownAngles = angles.flatMap((angle, index) => (marksAsked(angle.label) && angle.show === "size" ? [index] : []));
+  if (!shownSegments.length && !shownAngles.length) return { figure, settled: [] };
+  const settled: FigureRecord = structuredClone(figure);
+  for (const index of shownSegments) delete (settled.segments as FigureRecord[])[index]!.show_length;
+  for (const index of shownAngles) (settled.angles as FigureRecord[])[index]!.show = "mark";
+  const why = "marks what the question asks and no number moves the figure: its size is not written on it";
+  return { figure: settled, settled: [
+    ...shownSegments.map((index) => `segments[${index}]: the label ${JSON.stringify(segments[index]!.label)} ${why} (show_length left out)`),
+    ...shownAngles.map((index) => `angles[${index}]: the label ${JSON.stringify(angles[index]!.label)} ${why} (show: size becomes mark)`),
+  ] };
 }
 
 /** Builds the figure's geometry card from the model's `parameters.figure`, settled first (`settleFigure`). */
@@ -899,10 +928,13 @@ export function figureAdder(options: {
       }
     }
     if (FIGURE_PART_FIELDS.every((field) => list(next[field]).length === list(current[field]).length)) return { actions: [], left_out: leftOut, settled: [], kept: {} };
-    // The added points settled (step B), named as the moment wrote them; the figure's own were recorded when it was drawn.
+    // The added parts settled (step B's points; a part labelled "?"), named as the moment wrote them; the figure's own
+    // were recorded when it was drawn.
     const settled = settledNext.settled.flatMap((note) => {
-      const index = Number(/^points\[(\d+)\]/u.exec(note)?.[1] ?? -1);
-      return index >= drawn.points! ? [note.replace(/^points\[\d+\]/u, `${path}.points[${added.points![index - drawn.points!]?.index ?? index - drawn.points!}]`)] : [];
+      const [, field, at] = /^(points|segments|angles)\[(\d+)\]/u.exec(note) ?? [];
+      const index = Number(at ?? -1);
+      if (!field || index < drawn[field]!) return [];
+      return [note.replace(/^[a-z]+\[\d+\]/u, `${path}.${field}[${added[field]![index - drawn[field]!]?.index ?? index - drawn[field]!}]`)];
     });
     // The parts this moment added, as kept (Codex review of #235: a later section was told of a part left out).
     const kept = Object.fromEntries(FIGURE_PART_FIELDS.flatMap((field) => {
