@@ -97,11 +97,12 @@ export function rightTriangleLegRange(definition: Pick<NumberDefinition, "initia
  * would change is one this triangle cannot keep.
  */
 export function keepsShownRange(definition: Pick<NumberDefinition, "initial" | "min" | "max" | "student_control">, hypotenuse: number): boolean {
-  const step = definition.student_control?.step;
+  // A control with no step written gets one from that rule, which is a change too.
+  const control = definition.student_control;
   return definition.min > 0 && definition.initial < hypotenuse
     && definition.max <= Math.max(hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max, definition.initial)
     && definition.min >= Math.max(1e-6, definition.max / 1_000)
-    && (step === undefined || step === (definition.max - definition.min) / 200);
+    && (!control || control.step === (definition.max - definition.min) / 200);
 }
 
 /**
