@@ -481,10 +481,12 @@ test("a second triangle on a slider that is already set never changes it: it mov
       // the triangle moves, under it it is drawn still.
       tenth: afterFigure({ initial: 1, min: 0.3, max: 2 }, { leg: 1, hypotenuse: 3 }),
       underTenth: afterFigure({ initial: 1, min: 0.29, max: 2 }, { leg: 1, hypotenuse: 3 }),
+      // A tenth whose seventh decimal is a 5 (review of #240, round 2): still a tenth.
+      tenthLong: afterFigure({ initial: 1.0000025, min: 1.0000025, max: 4 }, { leg: 2, hypotenuse: 10.000025 }),
     }));
   `);
   for (const [id, each] of Object.entries(result)) if (id !== "textLeg") assert.equal(each.error, undefined, `${id}: ${each.error}`);
-  const { fits, past, startPast, together, togetherSmall, noLeg, same, textLeg, oddStep, lowBottom, afterFigure, noStep, unit, tenth, underTenth } = result;
+  const { fits, past, startPast, together, togetherSmall, noLeg, same, textLeg, oddStep, lowBottom, afterFigure, noStep, unit, tenth, underTenth, tenthLong } = result;
   // The range is the first triangle's, whatever comes after.
   assert.deepEqual([fits.range, past.range, startPast.range, together.range, togetherSmall.range, noLeg.range, same.range],
     [[3, 1, 4], [9.4, 9.25, 16.75], [6, 2, 9], [3, 1, 4], [3, 3, 28], [3, 3, 15], [3, 1, 4]]);
@@ -517,6 +519,8 @@ test("a second triangle on a slider that is already set never changes it: it mov
   assert.deepEqual([noStep.bound, noStep.range, noStep.records], [false, [3, 1, 4], ["triangle_drawn_still"]]);
   assert.deepEqual([tenth.bound, tenth.range, tenth.records], [true, [1, 0.3, 2], ["triangle_keeps_shown_range"]]);
   assert.deepEqual([underTenth.bound, underTenth.range, underTenth.records], [false, [1, 0.29, 2], ["triangle_drawn_still"]]);
+  // (Its own range is the shown one, as its start is the least value: nothing to record.)
+  assert.deepEqual([tenthLong.bound, tenthLong.range, tenthLong.records], [true, [1.0000025, 1.0000025, 4], []]);
 });
 
 test("a triangle drawn still is told so: the next section's request shows it with no number, and an equal picture on another number does not take it over", () => {

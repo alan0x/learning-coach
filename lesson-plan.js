@@ -22738,7 +22738,7 @@ function rightTriangleLegRange(definition, hypotenuse) {
 var LATER_TRIANGLE_LEG_SHARE_MIN = 0.1;
 function keepsShownRange(definition, hypotenuse) {
   const control = definition.student_control;
-  return definition.min > 0 && definition.initial < hypotenuse && sixDecimals(definition.min) >= sixDecimals(hypotenuse * LATER_TRIANGLE_LEG_SHARE_MIN) && definition.max <= Math.max(hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max, definition.initial) && definition.min >= Math.max(1e-6, definition.max / 1e3) && (!control || control.step === (definition.max - definition.min) / 200);
+  return definition.min > 0 && definition.initial < hypotenuse && definition.min >= hypotenuse * LATER_TRIANGLE_LEG_SHARE_MIN - 1e-6 && definition.max <= Math.max(hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max, definition.initial) && definition.min >= Math.max(1e-6, definition.max / 1e3) && (!control || control.step === (definition.max - definition.min) / 200);
 }
 var LATER_TRIANGLE = /* @__PURE__ */ new WeakMap();
 function pointMirrorFigure(input) {
