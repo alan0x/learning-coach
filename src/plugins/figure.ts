@@ -14,7 +14,7 @@ import type { AuthoringAction } from "octos-lesson-language";
 import type { LessonPlan, LessonPlanVisualContent } from "../lesson-plan.js";
 import { fail, variableAlias } from "../recipe-kit.js";
 
-import { FIGURE_FRAMES, FIGURE_MOVES } from "./figure-words.js";
+import { FIGURE_FRAMES, FIGURE_MOVES, FIGURE_NUMBER_MEANINGS } from "./figure-words.js";
 
 /** A lesson number as the model writes it in a figure: n1, n2, ... */
 const NUMBER_NAME = /\bn(\d{1,2})\b/gu;
@@ -71,6 +71,183 @@ export function figureNumbers(parameters: Record<string, unknown> | undefined): 
   for (const { value } of figureValues(figure)) if (typeof value === "string") for (const number of referencedNumbers(value)) found.add(number);
   for (const appears of figureAppears(figure)) if (typeof appears.number === "string") for (const number of referencedNumbers(appears.number)) found.add(number);
   return [...found].filter((number) => number >= 1).sort((a, b) => a - b);
+}
+
+/** The field each meaning fills, on a point given the way it names (amendment 3, step A). */
+const MEANING_FIELDS: Record<Exclude<(typeof FIGURE_NUMBER_MEANINGS)[number], "step">, { way: string; field: "x" | "y" | "distance" | "angle" | "by"; index?: number }> = {
+  x: { way: "x and y", field: "x" }, y: { way: "x and y", field: "y" },
+  distance: { way: "from", field: "distance" }, direction: { way: "from", field: "angle" },
+  slide_x: { way: "slide", field: "by", index: 0 }, slide_y: { way: "slide", field: "by", index: 1 },
+  turn: { way: "turn", field: "by", index: 0 }, scale: { way: "scale", field: "by", index: 0 },
+};
+
+/** How a point is given: "x and y", "from", its move ("slide", "turn", "reflect", "scale") or "crossing". */
+function wayOf(point: FigureRecord): string {
+  if (present(point.crossing)) return "crossing";
+  if (present(point.image_of)) return typeof point.move === "string" ? point.move : "image_of";
+  if (present(point.from)) return "from";
+  return "x and y";
+}
+
+/** What Coach did with one entry of a figure's `lesson_numbers`. */
+export interface FigureWiring {
+  number?: number;
+  /**
+   * - rescued: the field held a number or nothing, now the lesson number (the slider run 3 lost);
+   * - already: it held the number's name;
+   * - overridden: it held another formula, and the declaration wins;
+   * - step: a construction step, which parts name in `appears`;
+   * - skipped: the entry fits no field, and the number is recorded as unused if nothing else uses it.
+   */
+  outcome: "rescued" | "already" | "overridden" | "step" | "skipped";
+  detail: string;
+}
+
+/**
+ * Amendment 3, step A (owner, 2026-12-02): the figure says what each of its lesson numbers is (`lesson_numbers`: a
+ * point's x or y, its distance or direction from the point it is given from, a move's amount, or a construction step),
+ * and Coach writes the number's name into that field. The model states the meaning; the program wires it, so a number
+ * declared cannot lose its slider to a starting value written in its place (paid run 3: FIG-01 wrote 2, 5, 7, 1).
+ * - The declaration wins over what the field says: a starting value ("2") or a formula in other numbers there is
+ *   replaced. A formula that already uses the number ("180-n1") is the model's own relation, and stays (review of #233).
+ * `leaveOut`: entries, by their index, read as if absent (the fallback below); the others keep their own index.
+ * - An entry that fits no field is skipped and recorded; nothing is refused: the number names no lesson number, a point
+ *   is missing or given another way, the field is declared twice (the first entry stands), an angle's number is not in
+ *   degrees, or the figure would use more lesson numbers than it may.
+ * Returns a new figure; the model's `lesson_numbers` stay in it as written.
+ */
+export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: string } | undefined> = [], leaveOut: ReadonlySet<number> = new Set()): { figure: Json; wiring: FigureWiring[] } {
+  if (!isRecord(figure) || !Array.isArray(figure.lesson_numbers)) return { figure, wiring: [] };
+  const wired: FigureRecord = structuredClone(figure);
+  const points = list(wired.points);
+  const seen = new Set<string>();
+  const wiring: FigureWiring[] = [];
+  (Array.isArray(wired.lesson_numbers) ? wired.lesson_numbers : []).forEach((raw, index) => {
+    if (leaveOut.has(index) || !isRecord(raw)) return;
+    const entry = raw;
+    const at = `lesson_numbers[${index}]`;
+    const skip = (detail: string, number?: number) => wiring.push({ ...(number ? { number } : {}), outcome: "skipped", detail: `${at}: ${detail}` });
+    const name = typeof entry.number === "string" ? entry.number.trim() : "";
+    const match = /^n([1-9]\d?)$/u.exec(name);
+    if (!match) return skip(`'${String(entry.number)}' is not a lesson number's name (n1, n2…)`);
+    const number = Number(match[1]);
+    const definition = numbers[number - 1];
+    if (!definition) return skip(`${name} is not one of the lesson's numbers`, number);
+    if (entry.is === "step") return wiring.push({ number, outcome: "step", detail: `${at}: ${name} is a construction step` });
+    const meaning = typeof entry.is === "string" && entry.is in MEANING_FIELDS ? MEANING_FIELDS[entry.is as keyof typeof MEANING_FIELDS] : undefined;
+    if (!meaning) return skip(`is '${String(entry.is)}' is not one of ${FIGURE_NUMBER_MEANINGS.join(", ")}`, number);
+    if (entry.is === "direction" || entry.is === "turn") {
+      const unit = definition.unit?.trim().toLowerCase() ?? "";
+      if (unit && (RADIANS.test(unit) || !DEGREES.test(unit))) return skip(`${name} is an angle of the figure, in degrees; its unit is '${definition.unit}'`, number);
+    }
+    const names = Array.isArray(entry.points) ? entry.points.filter((each): each is string => typeof each === "string" && each.trim() !== "") : [];
+    if (names.length === 0) return skip(`${name} names no point`, number);
+    // The entry's fields are written together, and the limit is counted once they all are: one number replacing two
+    // others across points fits where each write alone would not (Codex review of #233).
+    const undo: Array<() => void> = [];
+    const writes: Array<{ key?: string; record: FigureWiring }> = [];
+    const pointSkip = (detail: string) => writes.push({ record: { number, outcome: "skipped", detail: `${at}: ${detail}` } });
+    for (const pointName of names) {
+      const point = points.find((candidate) => typeof candidate.name === "string" && candidate.name.trim() === pointName.trim());
+      if (!point) { pointSkip(`no point is named '${pointName}'`); continue; }
+      const way = wayOf(point);
+      if (way !== meaning.way) { pointSkip(`${pointName} is given by ${way}, so it has no ${String(entry.is)}`); continue; }
+      const key = `${pointName.trim()}.${meaning.field}.${meaning.index ?? ""}`;
+      if (seen.has(key)) { pointSkip(`${pointName}'s ${String(entry.is)} is declared twice; the first entry stands`); continue; }
+      const before = meaning.index === undefined ? point[meaning.field]
+        : Array.isArray(point.by) ? point.by[meaning.index] : undefined;
+      const written = typeof before === "string" ? before.trim() : before;
+      // A formula that already uses the number stays: it is the model's relation (180-n1), not a starting value.
+      if (typeof written === "string" && written !== name && referencedNumbers(written).includes(number)) {
+        seen.add(key);
+        writes.push({ record: { number, outcome: "already", detail: `${at}: ${pointName}'s ${String(entry.is)} keeps its formula ${JSON.stringify(written)}, which uses ${name}` } });
+        continue;
+      }
+      if (writes.some((each) => each.key === key)) continue;
+      const previousBy = point.by;
+      const hadField = Object.hasOwn(point, meaning.field);
+      if (meaning.index === undefined) point[meaning.field] = name;
+      else {
+        const by = Array.isArray(point.by) ? [...point.by] : [];
+        by[meaning.index] = name;
+        point.by = by;
+      }
+      undo.push(() => {
+        if (meaning.index !== undefined) { if (previousBy === undefined) delete point.by; else point.by = previousBy; }
+        else if (hadField) point[meaning.field] = before as Json; else delete point[meaning.field];
+      });
+      const outcome = written === name ? "already" : !present(written) || numeral(written) !== undefined ? "rescued" : "overridden";
+      writes.push({ key, record: { number, outcome, detail: `${at}: ${pointName}'s ${String(entry.is)} is ${name}${outcome === "already" ? "" : `, was ${JSON.stringify(before ?? null)}`}` } });
+    }
+    // The limit counts the figure as written now, so a number these fields held and no longer do is not counted.
+    if (undo.length && figureNumbers({ figure: wired }).length > FIGURE_LIMITS.numbers) {
+      for (const restore of undo.reverse()) restore();
+      wiring.push(...writes.filter(({ key }) => key === undefined).map(({ record }) => record));
+      return skip(`a figure uses at most ${FIGURE_LIMITS.numbers} lesson numbers`, number);
+    }
+    for (const { key, record } of writes) { if (key !== undefined) seen.add(key); wiring.push(record); }
+    return undefined;
+  });
+  return { figure: wired, wiring };
+}
+
+/**
+ * The figure's parameters with its declared numbers wired (`wireFigureNumbers`), as the reply is read. A declaration that
+ * stops the figure from building, where the model's own figure builds (a range the starting value never met, a formula
+ * undefined at the number's end), is left out and recorded: a slider the program adds must never cost the lesson its
+ * figure (amendment 3; never a refusal).
+ */
+export function wireFigureParameters(parameters: Record<string, unknown>, numbers: LessonPlan["numbers"]): { parameters: Record<string, unknown>; wiring: FigureWiring[] } {
+  const figure = parameters.figure;
+  const first = wireFigureNumbers(figure, numbers ?? []);
+  if (!first.wiring.some(({ outcome }) => outcome === "rescued" || outcome === "overridden")) return { parameters: { ...parameters, figure: first.figure }, wiring: first.wiring };
+  const plan = { numbers: numbers ?? [] } as unknown as LessonPlan;
+  const fails = (candidate: Json): string | undefined => {
+    try {
+      buildModelFigure({ as: "figure_check", role: "figure", place: {}, title: undefined, figure: candidate, plan, path: "figure_check" });
+      return undefined;
+    } catch (error) {
+      return (error as Error).message;
+    }
+  };
+  if (fails(first.figure) === undefined || fails(figure) !== undefined) return { parameters: { ...parameters, figure: first.figure }, wiring: first.wiring };
+  // The wired figure fails where the model's builds. Entries are left out by index, so every record names the entry as
+  // the model wrote it (review of #233).
+  const entries = Array.isArray((figure as FigureRecord).lesson_numbers) ? (figure as FigureRecord).lesson_numbers as Json[] : [];
+  const numberOf = (entry: Json) => {
+    const name = isRecord(entry) && typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
+    return name ? { number: Number(name[1]) } : {};
+  };
+  // First, one entry left out: entries that hold only together (two points moved by one number along an arc) all stay
+  // when a single other entry is the fault (Codex review of #233).
+  const wiredFailure = fails(first.figure)!;
+  for (const index of entries.keys()) {
+    const kept = wireFigureNumbers(figure, numbers ?? [], new Set([index]));
+    if (fails(kept.figure) !== undefined) continue;
+    return { parameters: { ...parameters, figure: kept.figure }, wiring: [...kept.wiring, { ...numberOf(entries[index]!), outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${wiredFailure}` }] };
+  }
+  // Otherwise keep the entries one at a time, in order, while it still builds.
+  const leaveOut = new Set<number>();
+  const dropped: FigureWiring[] = [];
+  entries.forEach((entry, index) => {
+    const later = new Set([...leaveOut, ...entries.keys()].filter((each) => leaveOut.has(each) || each > index));
+    const failure = fails(wireFigureNumbers(figure, numbers ?? [], later).figure);
+    if (failure === undefined) return;
+    leaveOut.add(index);
+    dropped.push({ ...numberOf(entry), outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${failure}` });
+  });
+  const final = wireFigureNumbers(figure, numbers ?? [], leaveOut);
+  return { parameters: { ...parameters, figure: final.figure }, wiring: [...final.wiring, ...dropped] };
+}
+
+/** The lesson numbers a figure declares in `lesson_numbers` (by name, n1…), whether or not they fit a field. */
+export function figureDeclaredNumbers(parameters: Record<string, unknown> | undefined): number[] {
+  const figure = parameters?.figure;
+  if (!isRecord(figure)) return [];
+  return [...new Set(list(figure.lesson_numbers).flatMap((entry) => {
+    const match = typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
+    return match ? [Number(match[1])] : [];
+  }))].sort((a, b) => a - b);
 }
 
 const DEGREES = /角度|度|°|degree|deg/u;
@@ -421,14 +598,14 @@ export function figureAdder(options: {
   as: string; role: string; place: FigureInput["place"]; title: string | undefined; figure: Json; plan: LessonPlan; reason: string;
   /** The axes the figure was written with: a revision keeps them, growing only where new parts need room. */
   axes?: FigureInput["keep_axes"];
-}): (parts: Record<string, unknown>, path: string) => AuthoringAction[] {
+}): (parts: Record<string, unknown>, path: string) => { actions: AuthoringAction[]; left_out: string[] } {
   let current = isRecord(options.figure) ? structuredClone(options.figure) : {};
   let axes = options.axes;
   const own = new Set(figureNumbers({ figure: current }));
   return (parts, path) => {
     const unknown = Object.keys(parts).find((field) => !(FIGURE_PART_FIELDS as readonly string[]).includes(field));
     if (unknown !== undefined) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${unknown}`, `a figure takes added ${FIGURE_PART_FIELDS.join(", ")}`);
-    const next: FigureRecord = structuredClone(current);
+    let next: FigureRecord = structuredClone(current);
     for (const field of FIGURE_PART_FIELDS) {
       const added = parts[field];
       if (added === undefined || added === null) continue;
@@ -447,20 +624,43 @@ export function figureAdder(options: {
     figureDegreeUnits({ parameters: { figure: next } } as unknown as LessonPlanVisualContent, options.plan, path);
     // A refusal names the added part as the moment wrote it (review of #228): its own index, not its place in the figure.
     const drawn = Object.fromEntries(FIGURE_PART_FIELDS.map((field) => [field, list(current[field]).length]));
+    const ownPath = (text: string) => text.replace(new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\.figure\\.(${FIGURE_PART_FIELDS.join("|")})\\[(\\d+)\\]`, "gu"),
+      (_match, field: string, index: string) => Number(index) >= drawn[field]! ? `${path}.${field}[${Number(index) - drawn[field]!}]` : `${path} (the figure's ${field}[${index}], already drawn)`);
+    const build = (figure: FigureRecord, plan = options.plan) =>
+      buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure, plan, path, ...(axes ? { keep_axes: axes } : {}) });
+    const leftOut: string[] = [];
     let built: ReturnType<typeof buildModelFigure>;
     try {
-      built = buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure: next, plan: options.plan, path, ...(axes ? { keep_axes: axes } : {}) });
+      built = build(next);
     } catch (error) {
-      const own = (text: string) => text.replace(new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\.figure\\.(${FIGURE_PART_FIELDS.join("|")})\\[(\\d+)\\]`, "gu"),
-        (_match, field: string, index: string) => Number(index) >= drawn[field]! ? `${path}.${field}[${Number(index) - drawn[field]!}]` : `${path} (the figure's ${field}[${index}], already drawn)`);
       const failure = error as Error & { path?: string };
-      if (typeof failure.path === "string") failure.path = own(failure.path);
-      failure.message = own(failure.message);
-      throw failure;
+      // A figure whose numbers the program wired from its declarations (amendment 3) moves where the model may not have
+      // drawn it to: an added part that holds with the numbers at their starts, and not as they move (an arc through a
+      // point the slider moves and one it does not), is left out and recorded, never refused (Codex review of #233).
+      const held = { ...options.plan, numbers: options.plan.numbers?.map((number) => ({ ...number, min: number.initial, max: number.initial })) } as LessonPlan;
+      const holdsAtStart = (figure: FigureRecord) => { try { build(figure, held); return true; } catch { return false; } };
+      if (!(list(current.lesson_numbers).length > 0 && holdsAtStart(next))) {
+        if (typeof failure.path === "string") failure.path = ownPath(failure.path);
+        failure.message = ownPath(failure.message);
+        throw failure;
+      }
+      // Each added part in order, kept while the figure still builds with it.
+      let kept: FigureRecord = structuredClone(current);
+      for (const field of FIGURE_PART_FIELDS) {
+        list(parts[field]).forEach((part, index) => {
+          const candidate: FigureRecord = { ...kept, [field]: [...list(kept[field]), part] };
+          try { build(candidate); kept = candidate; } catch (partError) {
+            leftOut.push(`${path}.${field}[${index}]: left out, it does not hold as the lesson numbers move: ${ownPath((partError as Error).message)}`);
+          }
+        });
+      }
+      next = kept;
+      built = build(next);
+      if (FIGURE_PART_FIELDS.every((field) => list(next[field]).length === list(current[field]).length)) return { actions: [], left_out: leftOut };
     }
     current = next;
     const write = built.actions[0] as { content: Record<string, unknown> };
     axes = frameOf(write.content) ?? axes;
-    return [{ do: "revise", target: options.as, content: write.content, reason: options.reason } as unknown as AuthoringAction];
+    return { actions: [{ do: "revise", target: options.as, content: write.content, reason: options.reason } as unknown as AuthoringAction], left_out: leftOut };
   };
 }

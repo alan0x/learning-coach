@@ -16,7 +16,8 @@ export interface CompiledVisual {
    * A figure's later parts (decision 0030 amendment 1): the revision that adds a moment's `parts` to it, with every part
    * added before, keeping its bindings. Each call adds to the figure as it now stands.
    */
-  adder?: (parts: Record<string, unknown>, path: string) => AuthoringAction[];
+  /** Parts a later moment adds; `left_out` names each added part the figure could not hold, recorded (amendment 3). */
+  adder?: (parts: Record<string, unknown>, path: string) => { actions: AuthoringAction[]; left_out: string[] };
   /**
    * For a visual whose numbers change only by its own rules (hook `number_moves`; the trading mat): how the
    * card plays a change as actions, and how "bring this number to a value" becomes the learner's task on it.

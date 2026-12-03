@@ -38,6 +38,18 @@ export interface RecipeHooks {
   /** Lesson numbers that drive this visual, when its parameters decide them. */
   bound_numbers?(content: LessonPlanVisualContent): number[];
   /**
+   * Writes the lesson numbers the parameters declare into the fields they name, as the reply is read and before anything
+   * else reads the parameters (the figure's `lesson_numbers`, decision 0030 amendment 3). Each record says what was done
+   * with one declaration (its reason); an entry left out removes nothing by itself: a number nothing then uses is recorded
+   * by the unused-number check. `detail` starts at the parameter it is about.
+   */
+  wire_parameters?(parameters: Record<string, unknown>, numbers: LessonPlan["numbers"]): {
+    parameters: Record<string, unknown>;
+    records: Array<{ number?: number; reason: string; detail: string }>;
+  };
+  /** Lesson numbers the parameters declare, whether or not each fits: they count as listed for the unused-number record. */
+  declared_numbers?(parameters: Record<string, unknown> | undefined): number[];
+  /**
    * Fits the numbers a newly created visual shows to what the lesson teaches (a number line's ticks),
    * in place; returns each fitted number with its tick step (0: ranges only). `shared` holds numbers
    * another visual also shows, which a recipe must leave alone.
