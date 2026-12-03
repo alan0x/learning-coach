@@ -712,3 +712,72 @@ test("amendment 2 (after paid run 2): crossings and an arc through points that a
   assert.equal(result.measured.error, "LESSON_PLAN_CAPABILITY_PARAMETER");
   assert.match(result.measured.message, /crossing a lesson number moves/u);
 });
+
+test("paid run 3 (2026-12-02): a segment or angle whose measure the player shows keeps its label's words, not the measure written into it", () => {
+  const figure = (segmentLabels, angleLabels, show = true, unit) => ({ language: "zh-CN", numbers: [], figure: { frame: "plain", ...(unit ? { unit } : {}),
+    points: [{ name: "C", x: "0", y: "0" }, { name: "A", x: "3", y: "0" }, { name: "B", x: "0", y: "4" }],
+    segments: segmentLabels.map((label, index) => ({ from: ["C", "C", "A"][index % 3], to: ["A", "B", "B"][index % 3], label, ...(show ? { show_length: true } : {}) })),
+    angles: angleLabels.map((label) => ({ at: "C", from: "A", to: "B", show: show ? "size" : "mark", label })) } });
+  const result = withTrial(compileScript([
+    ["shown", figure(["底边3m", "梯长 = 5 米", "AB: 4."], ["65°", "θ = 90°", "∠1"])],
+    ["kept", figure(["l2", "?", "Right 5 blocks"], ["∠ABC", "90", "x"], true, "blocks")],
+    ["not-shown", figure(["底边3m", "?", "l1"], ["65°"], false)],
+  ]));
+  for (const id of ["shown", "kept", "not-shown"]) assert.equal(result[id].error, undefined, `${id}: ${result[id].message}`);
+  const labels = (id, field) => result[id].content[field].map((part) => part.label);
+  // The words stay and a label of only a measure is empty: the player writes the live measure after it. With no unit on
+  // the figure (paid run 3's FIG-03), any length unit counts.
+  assert.deepEqual(labels("shown", "segments"), ["底边", "梯长", "AB"]);
+  assert.deepEqual(labels("shown", "angle_marks"), [undefined, "θ", "∠1"]);
+  // A name ending in a digit, a question mark, and words stay; the figure's own unit is a unit ("5 blocks").
+  assert.deepEqual(labels("kept", "segments"), ["l2", "?", "Right"]);
+  assert.deepEqual(labels("kept", "angle_marks"), ["∠ABC", undefined, "x"]);
+  // Without a shown measure the label is the model's, as written.
+  assert.deepEqual(labels("not-shown", "segments"), ["底边3m", "?", "l1"]);
+  assert.deepEqual(labels("not-shown", "angle_marks"), ["65°"]);
+});
+
+test("code review of #231: a number that is not the shown measure stays in the label", () => {
+  const figure = (unit, segmentLabels, angleLabels) => ({ language: "zh-CN", numbers: [], figure: { frame: "plain", ...(unit ? { unit } : {}),
+    points: [{ name: "C", x: "0", y: "0" }, { name: "A", x: "3", y: "0" }, { name: "B", x: "0", y: "4" }],
+    segments: segmentLabels.map((label, index) => ({ from: ["C", "C", "A"][index % 3], to: ["A", "B", "B"][index % 3], label, show_length: true })),
+    angles: angleLabels.map((label) => ({ at: "C", from: "A", to: "B", show: "size", label })) } });
+  const result = withTrial(compileScript([
+    ["names", figure(undefined, ["l1 m", "AB=1/2 m", "比例 1:2", "线段1", "底边3"], ["1", "2", "∠1 = 30°", "9°"])],
+    ["scale", figure("格", ["实际 300 米", "实际 = 300 米", "长 3 格"], ["turn after 5 格"])],
+    ["spelling", figure("m", ["长 3 米", "AB = 3 metres", "5 km"], [])],
+    ["words", figure(undefined, ["底边长为3米", "AB is 5 cm", "AB = 3 cm?", "AB = ?"], [])],
+    ["no-letter-unit", figure("1", ["底边3m"], [])],
+  ]));
+  for (const id of ["names", "scale", "spelling", "words", "no-letter-unit"]) assert.equal(result[id].error, undefined, `${id}: ${result[id].message}`);
+  const labels = (id, field) => result[id].content[field].map((part) => part.label);
+  // A name ending in a digit, a fraction or a ratio, and an unmarked number after a word stay; Chinese angle names "1", "2" stay.
+  assert.deepEqual(labels("names", "segments"), ["l1 m", "AB=1/2 m", "比例 1:2", "线段1", "底边3"]);
+  assert.deepEqual(labels("names", "angle_marks"), ["1", "2", "∠1", undefined]);
+  // Another unit than the figure's is a different quantity (a scale drawing); an angle is measured only in degrees.
+  assert.deepEqual(labels("scale", "segments"), ["实际 300 米", "实际 = 300 米", "长"]);
+  assert.deepEqual(labels("scale", "angle_marks"), ["turn after 5 格"]);
+  // The figure's unit in any spelling counts as its own.
+  assert.deepEqual(labels("spelling", "segments"), ["长", "AB", "5 km"]);
+  // A connecting word goes with the measure; trailing punctuation does not hide it; "?" stays.
+  assert.deepEqual(labels("words", "segments"), ["底边长", "AB", "AB", "AB = ?"]);
+  // A unit with no letter in it is no unit, so any length unit counts.
+  assert.deepEqual(labels("no-letter-unit", "segments"), ["底边"]);
+});
+
+test("Codex review of #231: a thousands separator, spelled-out degrees and a unit written as one symbol", () => {
+  const figure = (unit, segmentLabels, angleLabels) => ({ language: "zh-CN", numbers: [], figure: { frame: "plain", ...(unit ? { unit } : {}),
+    points: [{ name: "C", x: "0", y: "0" }, { name: "A", x: "3", y: "0" }, { name: "B", x: "0", y: "4" }],
+    segments: segmentLabels.map((label, index) => ({ from: ["C", "C", "A"][index % 3], to: ["A", "B", "B"][index % 3], label, show_length: true })),
+    angles: angleLabels.map((label) => ({ at: "C", from: "A", to: "B", show: "size", label })) } });
+  const labels = withTrial(compileScript([
+    ["plain", figure(undefined, ["OA = 1,000 m", "AB 1,000 m"], ["θ = 90 degrees", "45 deg"])],
+    ["symbol", figure("㎝", ["Actual length = 300 m", "长 = 3 cm"], [])],
+  ]));
+  for (const id of ["plain", "symbol"]) assert.equal(labels[id].error, undefined, `${id}: ${labels[id].message}`);
+  const shown = (id, field) => labels[id].content[field].map((part) => part.label);
+  assert.deepEqual(shown("plain", "segments"), ["OA", "AB"]);
+  assert.deepEqual(shown("plain", "angle_marks"), ["θ", undefined]);
+  // "㎝" is centimetres: metres are another unit and stay; centimetres are its own.
+  assert.deepEqual(shown("symbol", "segments"), ["Actual length = 300 m", "长"]);
+});
