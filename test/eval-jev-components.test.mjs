@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { jevComponentQuestion, jevComponentRequest, jevComponents } from "../scripts/eval-math-expressiveness.mjs";
+import { jevComponentLines, jevComponentQuestion, jevComponentRequest, jevComponents } from "../scripts/eval-math-expressiveness.mjs";
 import { profileJev } from "../scripts/eval-subject-routing.mjs";
 
 const api = await import(new URL("../lesson-plan.js", import.meta.url));
@@ -44,6 +44,18 @@ test("the question is the component probe's: one choice over the lines and none,
   assert.deepEqual(Object.keys(request.questions), ["component"]);
   assert.deepEqual(request.state, { learner_request: "What is 3 + 5?", input_modality: "text", has_camera_frame: false, has_selection: false });
   assert.equal(request.model, "jev-latest");
+});
+
+test("a trial's line kept apart joins the question only when its trial is named, after the standing lines", async () => {
+  const lines = JSON.parse(await readFile(new URL("../eval/jev-component-lines.json", import.meta.url), "utf8"));
+  const trialLines = JSON.parse(await readFile(new URL("../eval/jev-component-lines-trial.json", import.meta.url), "utf8"));
+  for (const id of Object.keys(trialLines)) { assert.ok(api.TRIAL_RECIPES.includes(id), id); assert.equal(id in lines, false, id); }
+  assert.deepEqual(jevComponentLines(), lines);
+  assert.deepEqual(jevComponentLines(["figure"]), lines);
+  assert.deepEqual(Object.keys(jevComponentLines(["figure", "right_triangle_leg"])), [...Object.keys(lines), "right_triangle_leg"]);
+  assert.deepEqual(Object.keys(jevComponentLines(["point_mirror_in_axis", "right_triangle_leg"])), [...Object.keys(lines), "right_triangle_leg", "point_mirror_in_axis"]);
+  // Described by the object, never by a test question's story.
+  for (const line of Object.values(trialLines)) assert.doesNotMatch(line, /ladder|wall|\(\s*-?\d/u);
 });
 
 test("an answer's probabilities become component_scores Coach accepts; the key is sent, never returned", async () => {

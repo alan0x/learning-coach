@@ -28,6 +28,7 @@ import { placeValueTimesTenWordsGiveAnswer, timesTenDecimal, timesTenPath, times
 import { compareEnd, comparePracticeOf, compareProblemOf, compareStepOf, compareWordsGiveAnswer, type CompareProblem, type CompareTarget } from "./place-value-compare-moves.js";
 import { plotCurveNumbers, plotSampleNumbers } from "./plot-bindings.js";
 import { buildModelFigure, figureAdder, frameOf } from "./figure.js";
+import { RIGHT_TRIANGLE_LEG_SHARE, pointMirrorFigure, rightTriangleFigure } from "./figure-implementations.js";
 import { planPlotView, type PlotView } from "../plot-view-planner.js";
 import { parseModelFormula } from "./math-formulas.js";
 import { compileMathExpression, type AuthoringAction } from "octos-lesson-language";
@@ -853,6 +854,78 @@ function compileFigure(
   };
 }
 
+// Implementations on the figure (owner, 2026-12-03): the picture and its rules are ours (figure-implementations.ts);
+// the model's inputs are checked here against what the picture can be, and the figure's builder draws it.
+function compileRightTriangleLeg(
+  base: string,
+  content: LessonPlanVisualContent,
+  role: string,
+  placement: ReturnType<typeof place>,
+  plan: LessonPlan,
+  path: string,
+): CompiledVisual {
+  const input = parameters(content);
+  allowParameterKeys(input, ["title", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label"], path);
+  const leg = content.numbers?.[0];
+  if (!leg) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, "the right triangle takes one lesson number: the known leg's length");
+  const definition = numberDefinition(plan, leg, `${path}.numbers[0]`);
+  const hypotenuse = input.hypotenuse;
+  if (typeof hypotenuse !== "number" || !Number.isFinite(hypotenuse) || hypotenuse <= 0) {
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.hypotenuse`, "write hypotenuse as a positive number: the hypotenuse's length");
+  }
+  if (!(definition.initial > 0 && definition.initial < hypotenuse)) {
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers[0]`, `the leg (${definition.initial}) must be shorter than the hypotenuse (${hypotenuse})`);
+  }
+  // The range is the component's (math-hooks fit_numbers); a number another picture shares keeps its own range, and
+  // then must already fit.
+  if (!(definition.min > 0 && definition.max < hypotenuse)) {
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers[0]`,
+      `the leg's range (${definition.min} to ${definition.max}) must stay between 0 and the hypotenuse (${hypotenuse}); at most ${RIGHT_TRIANGLE_LEG_SHARE.max} of it`);
+  }
+  const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : undefined;
+  return builtVisual(buildModelFigure({
+    as: base, role, place: placement, title, plan, path,
+    figure: rightTriangleFigure({
+      leg, hypotenuse,
+      ...(typeof input.length_unit === "string" && input.length_unit.trim() ? { unit: input.length_unit.trim() } : definition.unit ? { unit: definition.unit } : {}),
+      labels: {
+        corner: optionalText(input.corner_label, "C", `${path}.corner_label`),
+        leg_end: optionalText(input.leg_end_label, "A", `${path}.leg_end_label`),
+        other_end: optionalText(input.other_end_label, "B", `${path}.other_end_label`),
+      },
+    }) as never,
+  }));
+}
+
+function compilePointMirrorInAxis(
+  base: string,
+  content: LessonPlanVisualContent,
+  role: string,
+  placement: ReturnType<typeof place>,
+  plan: LessonPlan,
+  path: string,
+): CompiledVisual {
+  const input = parameters(content);
+  allowParameterKeys(input, ["title", "mirror_axis", "point_label", "image_label"], path);
+  const [x, y] = content.numbers ?? [];
+  if (!x || !y || x === y) {
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, "the mirror image takes two lesson numbers, in order: the point's x and its y");
+  }
+  if (input.mirror_axis !== "x" && input.mirror_axis !== "y") {
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.mirror_axis`, "write mirror_axis as x or y: the axis the image is mirrored in");
+  }
+  const xs = numberDefinition(plan, x, `${path}.numbers[0]`);
+  const ys = numberDefinition(plan, y, `${path}.numbers[1]`);
+  const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : undefined;
+  return builtVisual(buildModelFigure({
+    as: base, role, place: placement, title, plan, path,
+    figure: pointMirrorFigure({
+      x, y, axis: input.mirror_axis,
+      labels: { point: optionalText(input.point_label, "P", `${path}.point_label`), image: optionalText(input.image_label, "P′", `${path}.image_label`) },
+      ranges: { x: { min: xs.min, max: xs.max }, y: { min: ys.min, max: ys.max } },
+    }) as never,
+  }));
+}
 
 function compileRectangleUnitSquareArray(
   base: string,
@@ -2489,4 +2562,6 @@ export const MATH_COMPILERS = {
   place_value_times_ten: compilePlaceValueTimesTen,
   place_value_compare: compilePlaceValueCompare,
   figure: compileFigure,
+  right_triangle_leg: compileRightTriangleLeg,
+  point_mirror_in_axis: compilePointMirrorInAxis,
 } satisfies Record<string, VisualCompiler>;
