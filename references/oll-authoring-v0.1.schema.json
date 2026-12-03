@@ -583,11 +583,18 @@
               "crossing": {
                 "type": "object",
                 "additionalProperties": false,
-                "oneOf": [{"required": ["lines"], "not": {"anyOf": [{"required": ["side"]}, {"required": ["circles"]}]}}, {"required": ["circles", "side"], "not": {"required": ["lines"]}}],
+                "oneOf": [
+                  {"required": ["lines"], "not": {"anyOf": [{"required": ["side"]}, {"required": ["circles"]}, {"required": ["line"]}, {"required": ["circle"]}, {"required": ["ray"]}]}},
+                  {"required": ["circles", "side"], "properties": {"side": {"enum": ["left", "right"]}}, "not": {"anyOf": [{"required": ["lines"]}, {"required": ["line"]}, {"required": ["circle"]}, {"required": ["ray"]}]}},
+                  {"required": ["line", "circle", "side"], "properties": {"side": {"enum": ["forward", "back"]}}, "not": {"anyOf": [{"required": ["lines"]}, {"required": ["circles"]}]}}
+                ],
                 "properties": {
                   "lines": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/alias"}},
                   "circles": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/alias"}},
-                  "side": {"enum": ["left", "right"]}
+                  "line": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/alias"}},
+                  "circle": {"$ref": "#/$defs/alias"},
+                  "side": {"enum": ["left", "right", "forward", "back"]},
+                  "ray": {"type": "boolean"}
                 }
               },
               "first_radius": {"type": "number", "exclusiveMinimum": 0},

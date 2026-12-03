@@ -88,7 +88,11 @@ test("the guard: with no component offered every first request is within the pro
 
 // A host-picked lesson (owner, 2026-11-28): Jev scores the components and every request offers at most
 // COMPONENT_PICK_MAX of them. With every trial recipe on, the largest that many (each measured alone, on its largest
-// first request) keep every first request, in all its variants, within the budget as built: no decimal is opened.
+// first request) keep every first request, in all its variants, within the budget as sent. A set past it before Coach's
+// fallback (the first section's decimals opened, \`withinProviderBudget\`) passes when the fallback brings it within: after
+// paid run 4 (2026-12-02), figure + solid_3d + place_value_trade, a set Jev has never picked in 94 scored questions, is
+// 14,098 B before the fallback and at most 13,785 B as sent (every request variant); Gemini accepted that set's opened
+// request (13,479 B) and a 13,996 B one (probes, 2026-12-02). Past the budget even opened, the guard fails.
 test("the guard: with every trial on, any COMPONENT_PICK_MAX of the offered recipes keeps every first request within the budget", () => {
   const result = withTrials(`
     const api = await import(${here("../lesson-plan.js")});
@@ -109,13 +113,16 @@ test("the guard: with every trial on, any COMPONENT_PICK_MAX of the offered reci
   `, api.TRIAL_RECIPES);
   assert.equal(result.offered, result.catalog + result.trials.length, "every trial recipe is offered");
   assert.equal(Object.keys(result.sets).length, result.max * 6 * PART_COUNTS.length);
-  const over = Object.entries(result.sets).filter(([, { bytes, opened }]) => bytes > api.PROVIDER_SCHEMA_BUDGET_BYTES || opened)
+  const over = Object.entries(result.sets).filter(([, { bytes }]) => bytes > api.PROVIDER_SCHEMA_BUDGET_BYTES)
     .map(([schema, { bytes, opened }]) => `${schema} with [${result.largest.slice(0, Number(schema.split(" ")[0])).join(", ")}]: ${bytes} B${opened ? ", decimals opened" : ""}`);
   assert.deepEqual(over, [], [
-    `A first request offering COMPONENT_PICK_MAX (${result.max}) components is past the provider's budget (${api.PROVIDER_SCHEMA_BUDGET_BYTES} B),`,
-    "or needed its decimals opened to fit. Lower COMPONENT_PICK_MAX or make the largest components' schemas smaller.",
+    `A first request offering COMPONENT_PICK_MAX (${result.max}) components is past the provider's budget (${api.PROVIDER_SCHEMA_BUDGET_BYTES} B)`,
+    "even with its first section's decimals opened. Lower COMPONENT_PICK_MAX or make the largest components' schemas smaller.",
     ...over,
   ].join("\n"));
+  // Which sets need the fallback, so a change that adds one is seen (2026-12-02: only the three largest, with three offered).
+  const opened = Object.entries(result.sets).filter(([, { opened }]) => opened).map(([schema]) => schema);
+  assert.ok(opened.every((schema) => schema.startsWith(`${result.max} `)), `the fallback is needed only with ${result.max} offered: ${opened.join(", ")}`);
 });
 
 test("within the budget nothing changes; past it, the first section's decimals open a step at a time, the outline's keep their range", () => {

@@ -283,7 +283,7 @@ test("a stubbed generation run: the model's figure is lowered, reads its lesson 
   assert.deepEqual(result.content.angle_marks.map((mark) => mark.show), ["size", "size"]);
   const angle = result.variables.find((variable) => variable.as === "number_01");
   assert.deepEqual([angle.initial, angle.min, angle.max, angle.unit], [65, 10, 170, "°"]);
-  assert.deepEqual(result.plugins, { math: "0.15.0", shared: "0.1.0" });
+  assert.deepEqual(result.plugins, { math: "0.16.0", shared: "0.1.0" });
 });
 
 test("review of #226: the model's own formula length, empty fields left out, its own words in a refusal, the right section", () => {
@@ -912,7 +912,7 @@ test("amendment 3, step A: the schema offers lesson_numbers after the points, na
   `);
   assert.deepEqual(result.order, ["frame", "points", "lesson_numbers"]);
   assert.equal(result.first, 16);
-  assert.deepEqual(result.is, ["x", "y", "distance", "direction", "slide_x", "slide_y", "turn", "scale", "step"]);
+  assert.deepEqual(result.is, ["x", "y", "distance", "direction", "angle", "slide_x", "slide_y", "turn", "scale", "step"]);
   assert.deepEqual(result.later, ["n1", "n2"]);
   assert.equal(result.none, false);
 });
@@ -1033,4 +1033,230 @@ test("Codex review of #231: a thousands separator, spelled-out degrees and a uni
   assert.deepEqual(shown("plain", "angle_marks"), ["θ", undefined]);
   // "㎝" is centimetres: metres are another unit and stay; centimetres are its own.
   assert.deepEqual(shown("symbol", "segments"), ["Actual length = 300 m", "长"]);
+});
+
+// Amendment 3, step B: a point given from another says where it lies (`on` a line or circle, `of` its points) and keeps
+// its distance or its angle; `angle_from` measures the angle from the ray toward another point.
+const LADDER = {
+  numbers: [{ initial: 3, min: 1, max: 4.5, label: "梯脚离墙" }],
+  figure: {
+    frame: "plain",
+    points: [{ name: "O", x: "0", y: "0" }, { name: "W", x: "0", y: "6" }, { name: "A", x: "n1", y: "0" },
+      // The wall named top first: the crossing between its two points is still the one up the wall.
+      { name: "B", from: "A", distance: "5", on: "line", of: ["W", "O"] }],
+    segments: [{ from: "O", to: "W" }, { from: "O", to: "A" }, { from: "A", to: "B", show_length: true }],
+  },
+};
+const TRANSVERSAL = {
+  numbers: [{ initial: 60, min: 30, max: 150, label: "转角" }],
+  figure: {
+    frame: "plain",
+    points: [{ name: "V", x: "0", y: "0" }, { name: "U", x: "4", y: "0" }, { name: "L", x: "-4", y: "2" }, { name: "R", x: "4", y: "2" },
+      { name: "P", from: "V", angle: "n1", angle_from: "U", on: "line", of: ["L", "R"] }],
+    segments: [{ from: "V", to: "U", kind: "line" }, { from: "L", to: "R", kind: "line" }, { from: "V", to: "P", kind: "line" }],
+    angles: [{ at: "V", from: "U", to: "P", show: "size" }],
+  },
+};
+const INSCRIBED = {
+  numbers: [{ initial: 35, min: 5, max: 55, label: "圆周角" }],
+  figure: {
+    frame: "plain",
+    // The circle written through a point, as a model may write it.
+    points: [{ name: "O", x: "0", y: "0" }, { name: "A", x: "-3", y: "0" }, { name: "B", x: "3", y: "0" },
+      { name: "P", from: "A", angle: "n1", angle_from: "B", side: "right", on: "circle", of: ["O"] }],
+    circles: [{ center: "O", through: "A" }],
+    segments: [{ from: "A", to: "B" }, { from: "A", to: "P" }, { from: "B", to: "P" }],
+    angles: [{ at: "A", from: "B", to: "P", show: "size" }],
+  },
+};
+
+test("amendment 3, step B: on and of become where the point lies: the player's constructions, computed as the number moves", () => {
+  const result = withTrial(compileScript(Object.entries({ ladder: LADDER, transversal: TRANSVERSAL, inscribed: INSCRIBED })));
+  for (const id of ["ladder", "transversal", "inscribed"]) assert.equal(result[id].error, undefined, `${id}: ${result[id].path} ${result[id].message}`);
+  const point = (id, label) => result[id].content.points.find((each) => each.label === label);
+  // The ladder's top: a line and a circle about the foot, the length fixed.
+  const top = point("ladder", "B");
+  assert.ok(top.crossing.line && top.crossing.circle, JSON.stringify(top));
+  assert.equal(top.first_radius, 5);
+  // The transversal: the arm through its hidden point meets line 2; the angle is the slider's, in degrees.
+  assert.ok(point("transversal", "P").crossing.lines, JSON.stringify(point("transversal", "P")));
+  assert.equal(result.transversal.variables.find((variable) => variable.as === "number_01").unit, "°");
+  // The inscribed angle on a circle written through a point: the arm's ray meets it.
+  const inscribed = point("inscribed", "P");
+  assert.equal(inscribed.crossing.ray, true, JSON.stringify(inscribed));
+});
+
+test("amendment 3, step B: the reply is settled to what OLL takes, by program, and every change is recorded", () => {
+  const wire = (figure, numbers) => withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    console.log(JSON.stringify(api.RECIPE_HOOKS.figure.wire_parameters({ figure: ${JSON.stringify(figure)} }, ${JSON.stringify(numbers)})));
+  `);
+  // Both a distance and an angle on a point that lies on a line: the declared one stays, else the one naming a number.
+  const both = (lesson_numbers, angle) => wire({ ...TRANSVERSAL.figure, lesson_numbers,
+    points: [...TRANSVERSAL.figure.points.slice(0, 4), { name: "P", from: "V", distance: "3", angle, angle_from: "U", on: "line", of: ["L", "R"] }] }, TRANSVERSAL.numbers);
+  const kept = (result) => { const p = result.parameters.figure.points[4]; return [p.distance ?? null, p.angle ?? null]; };
+  assert.deepEqual(kept(both([], "n1")), [null, "n1"]);
+  assert.deepEqual(kept(both([{ number: "n1", is: "angle", points: ["P"] }], "60")), [null, "n1"]);
+  assert.deepEqual(kept(both([{ number: "n1", is: "distance", points: ["P"] }], "60")), ["n1", null]);
+  const settled = both([], "n1").records.filter((record) => record.reason === "figure_point_settled");
+  assert.equal(settled.length, 1);
+  assert.match(settled[0].detail, /figure\.points\[4\]: P lies on a line: keeps its angle "n1"; its distance "3" is left out/u);
+  // A declaration fills the field a point on a line keeps; the other is where it lies, so it is skipped and recorded.
+  const other = wire({ ...TRANSVERSAL.figure, points: [...TRANSVERSAL.figure.points.slice(0, 4), { ...TRANSVERSAL.figure.points[4], angle: "60" }],
+    lesson_numbers: [{ number: "n1", is: "distance", points: ["P"] }, { number: "n1", is: "direction", points: ["P"] }] }, TRANSVERSAL.numbers);
+  assert.deepEqual(other.records.map((record) => record.reason), ["figure_number_meaning_skipped", "figure_number_rescued"]);
+  assert.match(other.records[0].detail, /P lies on a line and keeps its angle; where it lies gives its distance/u);
+  assert.equal(other.parameters.figure.points[4].angle, "n1");
+  // A written side where the figure has no place there: left out, recorded, and the side with a place is taken.
+  const below = { ...TRANSVERSAL.figure, points: [...TRANSVERSAL.figure.points.slice(0, 2), { name: "L", x: "-4", y: "-2" }, { name: "R", x: "4", y: "-2" },
+    { ...TRANSVERSAL.figure.points[4], side: "left" }] };
+  const sided = wire(below, TRANSVERSAL.numbers);
+  assert.equal(sided.parameters.figure.points[4].side, undefined);
+  assert.match(sided.records.find((record) => record.reason === "figure_point_settled").detail, /figure\.points\[4\]: P's side "left" is left out/u);
+  // A side that means nothing for the point (a distance on a line) is dropped, as before step B.
+  const ladder = wire({ ...LADDER.figure, points: [...LADDER.figure.points.slice(0, 3), { ...LADDER.figure.points[3], side: "left" }] }, LADDER.numbers);
+  assert.equal(ladder.parameters.figure.points[3].side, undefined);
+});
+
+test("amendment 3, step B: a refusal names the model's own fields, on and of", () => {
+  // (A written side with no place is settled, not refused: the test above.) A line through one point twice is refused.
+  const behind = { ...TRANSVERSAL, figure: { ...TRANSVERSAL.figure, points: [...TRANSVERSAL.figure.points.slice(0, 4),
+    { ...TRANSVERSAL.figure.points[4], of: ["L", "L"] }] } };
+  const wrongOf = { ...LADDER, figure: { ...LADDER.figure, points: [...LADDER.figure.points.slice(0, 3), { ...LADDER.figure.points[3], of: ["W"] }] } };
+  const result = withTrial(compileScript(Object.entries({ behind, wrongOf })));
+  assert.equal(result.behind.error, "LESSON_PLAN_CAPABILITY_PARAMETER");
+  assert.match(result.behind.message, /points\[4\]\.of/u);
+  assert.doesNotMatch(result.behind.message, /on_line|on_circle/u);
+  assert.match(result.wrongOf.message, /of is two points on the line/u);
+});
+
+test("review of #234: kept as a distance, the angle's ray goes too; only the side that has no place is left out; a declaration counts where it took effect", () => {
+  const wire = (figure, numbers) => withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    console.log(JSON.stringify(api.RECIPE_HOOKS.figure.wire_parameters({ figure: ${JSON.stringify(figure)} }, ${JSON.stringify(numbers)})));
+  `);
+  const [V, U, L, R] = TRANSVERSAL.figure.points;
+  // A distance that names the number is kept; angle_from goes with the angle, and the figure builds.
+  const distance = wire({ ...TRANSVERSAL.figure, angles: [], points: [V, U, L, R, { name: "P", from: "V", distance: "n1", angle: "60", angle_from: "U", on: "line", of: ["L", "R"] }] },
+    [{ initial: 3, min: 2.5, max: 6, label: "距离" }]);
+  const p = distance.parameters.figure.points[4];
+  assert.deepEqual([p.distance, p.angle, p.angle_from], ["n1", undefined, undefined]);
+  assert.match(distance.records.find((record) => record.reason === "figure_point_settled").detail, /its angle "60" and its angle_from "U" are left out/u);
+  const built = withTrial(compileScript([["distance", { numbers: [{ initial: 3, min: 2.5, max: 6, label: "距离" }], figure: distance.parameters.figure }]]));
+  assert.equal(built.distance.error, undefined, built.distance.message);
+  // Two sides written: P's holds (below the diameter), Q's has no place; only Q's is left out.
+  const two = wire({ ...INSCRIBED.figure, angles: [], points: [...INSCRIBED.figure.points,
+    { name: "S", x: "-3", y: "-5" }, { name: "T", x: "3", y: "-5" },
+    { name: "Q", from: "O", angle: "30", angle_from: "B", side: "left", on: "line", of: ["S", "T"] }] }, INSCRIBED.numbers);
+  const sides = Object.fromEntries(two.parameters.figure.points.map((point) => [point.name, point.side]));
+  assert.deepEqual([sides.P, sides.Q], ["right", undefined]);
+  assert.deepEqual(two.records.filter((record) => record.reason === "figure_point_settled").map((record) => record.detail),
+    ["figure.points[6]: Q's side \"left\" is left out: the figure builds with the side where it has a place"]);
+  // n9 is not one of the lesson's numbers: its declaration does not decide that P keeps its angle.
+  const n9 = wire({ ...TRANSVERSAL.figure, angles: [], points: [V, U, L, R, { name: "P", from: "V", distance: "n1", angle: "60", on: "line", of: ["L", "R"] }],
+    lesson_numbers: [{ number: "n9", is: "angle", points: ["P"] }] }, [{ initial: 3, min: 2.5, max: 6, label: "距离" }]);
+  assert.deepEqual([n9.parameters.figure.points[4].distance, n9.parameters.figure.points[4].angle], ["n1", undefined]);
+});
+
+test("review of #234: a point added later is settled too, and recorded by its own index", () => {
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+    const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+    const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+    const figure = ${JSON.stringify({ ...TRANSVERSAL.figure, angles: [] })};
+    const plan = structuredClone(retiredCubeCourse);
+    plan.numbers = ${JSON.stringify(TRANSVERSAL.numbers)};
+    for (const section of plan.sections) {
+      for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
+      if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
+      if (!section.student_activities?.length) delete section.student_activities;
+      for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
+      for (const moment of section.moments) for (const action of moment.actions) {
+        if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure } };
+      }
+    }
+    const drafts = plan.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }));
+    const outline = stagedOutline(plan, drafts);
+    drafts[0].course_visual_creates.visual_1.content = { parameters: { figure } };
+    drafts[1].moments[0].figure_additions = [{ course_visual: 1, points: [{ name: "Q", from: "V", distance: "3", angle: "180-n1", angle_from: "U", on: "line", of: ["L", "R"] }] }];
+    const recorded = [];
+    let calls = 0;
+    const generated = await api.generateLessonPlanWithModel(async (request) => {
+      calls += 1;
+      if (calls > 6) throw new Error("unexpected extra model request");
+      if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, outline, bootstrapSectionFromExact(outline, drafts[0]));
+      return JSON.stringify(drafts[request.section - 1]);
+    }, { turn_id: "figure-added-settled", learner_request: "截线", language: "zh-CN" },
+      { max_attempts_per_part: 1, on_program_adjustment: (adjustment) => recorded.push(adjustment) });
+    console.log(JSON.stringify({ calls, settled: recorded.filter((adjustment) => adjustment.reason === "figure_point_settled").map((adjustment) => adjustment.detail) }));
+  `);
+  assert.equal(result.settled.length, 1, JSON.stringify(result));
+  assert.match(result.settled[0], /points\[0\]: Q lies on a line: keeps its angle "180-n1"; its distance "3" is left out/u);
+  assert.doesNotMatch(result.settled[0], /points\[5\]/u);
+});
+
+test("Codex review of #234: settling is order-free, keeps the field that builds, and records every change", () => {
+  const wire = (figure, numbers) => withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    console.log(JSON.stringify(api.RECIPE_HOOKS.figure.wire_parameters({ figure: ${JSON.stringify(figure)} }, ${JSON.stringify(numbers)})));
+  `);
+  const [V, U, L, R] = TRANSVERSAL.figure.points;
+  const base = { ...TRANSVERSAL.figure, angles: [] };
+  const two = [{ initial: 3, min: 2.5, max: 6, label: "距离" }, { initial: 60, min: 30, max: 150, label: "角" }];
+  const kept = (result) => { const p = result.parameters.figure.points[4]; return [p.distance ?? null, p.angle ?? null]; };
+  // Both declared: the entries' order does not decide.
+  const P = { name: "P", from: "V", distance: "3", angle: "60", on: "line", of: ["L", "R"] };
+  const forward = wire({ ...base, points: [V, U, L, R, P], lesson_numbers: [{ number: "n1", is: "distance", points: ["P"] }, { number: "n2", is: "angle", points: ["P"] }] }, two);
+  const backward = wire({ ...base, points: [V, U, L, R, P], lesson_numbers: [{ number: "n2", is: "angle", points: ["P"] }, { number: "n1", is: "distance", points: ["P"] }] }, two);
+  assert.deepEqual(kept(forward), kept(backward));
+  // An angle declared with a number in metres does not decide.
+  const metres = wire({ ...base, points: [V, U, L, R, { ...P, distance: "n1", angle: "n2" }], lesson_numbers: [{ number: "n2", is: "angle", points: ["P"] }, { number: "n1", is: "distance", points: ["P"] }] },
+    [two[0], { ...two[1], unit: "m" }]);
+  assert.deepEqual(kept(metres), ["n1", null]);
+  // A distance that never reaches the line: its angle is kept, and why is recorded.
+  const short = wire({ ...base, points: [V, U, L, R, { ...P, distance: "1" }] }, [two[1]]);
+  assert.deepEqual(kept(short), [null, "60"]);
+  assert.match(short.records.find((record) => record.reason === "figure_point_settled").detail, /keeps its angle "60", the figure building only with it/u);
+  // A stray angle_from on a distance, and a side that means nothing, are left out and recorded.
+  const stray = wire({ ...base, points: [V, U, L, R, { name: "P", from: "V", distance: "3", angle_from: "U", side: "right", on: "line", of: ["L", "R"] }] }, [two[0]]);
+  assert.deepEqual([stray.parameters.figure.points[4].angle_from, stray.parameters.figure.points[4].side], [undefined, undefined]);
+  const details = stray.records.filter((record) => record.reason === "figure_point_settled").map((record) => record.detail).join("\n");
+  assert.match(details, /no angle: its angle_from "U" is left out/u);
+  assert.match(details, /side "right" means nothing for it/u);
+  // Two sides with no place and one that holds: only the two are left out.
+  const three = wire({ ...INSCRIBED.figure, angles: [], points: [...INSCRIBED.figure.points,
+    { name: "S", x: "-3", y: "-5" }, { name: "T", x: "3", y: "-5" },
+    { name: "Q", from: "O", angle: "30", angle_from: "B", side: "left", on: "line", of: ["S", "T"] },
+    { name: "W", from: "O", angle: "50", angle_from: "B", side: "left", on: "line", of: ["S", "T"] }] }, INSCRIBED.numbers);
+  const sides = Object.fromEntries(three.parameters.figure.points.map((point) => [point.name, point.side]));
+  assert.deepEqual([sides.P, sides.Q, sides.W], ["right", undefined, undefined]);
+});
+
+test("Codex review of #234: an added point is settled before its fields are checked", () => {
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+    const figure = { frame: "plain", points: [{ name: "V", x: "0", y: "0" }, { name: "L", x: "-4", y: "2" }, { name: "R", x: "4", y: "2" }, { name: "A", x: "n1", y: "0" }], segments: [{ from: "L", to: "R" }, { from: "V", to: "A" }] };
+    const plan = structuredClone(retiredCubeCourse);
+    plan.numbers = [{ initial: 3, min: 2.5, max: 4, label: "长", unit: "m" }];
+    for (const section of plan.sections) {
+      for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
+      if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
+      if (!section.student_activities?.length) delete section.student_activities;
+      for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
+      for (const moment of section.moments) for (const action of moment.actions) {
+        if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure }, numbers: [1] };
+      }
+    }
+    const item = plan.sections[0].reusable_items.findIndex((each) => each.capability === "figure") + 1;
+    plan.sections[1].moments[0].actions.push({ action: "card_add", card: { section: 1, item }, parts: { points: [{ name: "P", from: "V", distance: "n1", angle: "n1", on: "line", of: ["L", "R"] }] } });
+    try {
+      api.compileAndValidateLessonPlan(plan, { language: "zh-CN" });
+      console.log(JSON.stringify({ ok: true }));
+    } catch (error) {
+      console.log(JSON.stringify({ error: error.code, message: error.message }));
+    }
+  `);
+  assert.deepEqual(result, { ok: true }, JSON.stringify(result));
 });

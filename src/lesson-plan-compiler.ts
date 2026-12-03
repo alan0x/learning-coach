@@ -41,6 +41,12 @@ export interface CompiledLessonPlan {
    * card's own fields as written, in the order its recipe declares them. Present only when one did.
    */
   card_practices?: Array<{ section: number; card: { section: number; item: number }; fields: Record<string, unknown> }>;
+  /**
+   * The parts each `card_add` added to a figure, as the figure kept them (a part left out is not here), by the card's
+   * slot in the compiled plan, in order. Present only when a moment added parts (Codex review of #235: a later section
+   * was told of the parts as written, a left-out one among them).
+   */
+  card_adds?: Array<{ section: number; moment: number; card: { section: number; item: number }; parts: Record<string, unknown[]> }>;
 }
 
 /** Compiled kinds a lesson number can drive: every output kind of a registered recipe with number inputs. */
@@ -579,6 +585,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   const cardSteps = new Map<CompiledVisual, number>();
   // What played on each card, as it plays, and the practices that became tasks: later sections are told these.
   const cardMovesPlayed: NonNullable<CompiledLessonPlan["card_moves"]> = [];
+  const cardAddsKept: NonNullable<CompiledLessonPlan["card_adds"]> = [];
   const cardPracticesBuilt: NonNullable<CompiledLessonPlan["card_practices"]> = [];
   // Lesson numbers such a card reads but does not bind (the place-value chart): not declared in the lesson.
   const unboundNumbers = new Set<number>();
@@ -881,7 +888,10 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
           const added = visual.adder(item.parts as Record<string, unknown>, `${actionPath}.parts`);
           for (const detail of added.left_out) viewAdjustments.push({ section: sectionIndex, reason: "card_add_left_out", detail });
+          // Added points settled to what OLL takes (step B), recorded as the figure's own are.
+          for (const detail of added.settled ?? []) viewAdjustments.push({ section: sectionIndex, reason: "figure_point_settled", detail });
           if (added.left_out.length) leftOut = true;
+          if (added.kept && Object.keys(added.kept).length) cardAddsKept.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, parts: added.kept });
           actions.push(...added.actions.map((action) => ({ ...action, ...when }) as AuthoringAction));
         } else if (movers.has(item.number)) {
           const { visual, capability } = movers.get(item.number)!;
@@ -1191,7 +1201,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     close: { summary: plan.close.summary, focus: closeFocus },
   };
   return { lesson: applyLessonOpeningPolicy(lesson, options.opening_policy ?? (options.construction_rules === "explicit-v1" ? { kind: "title" } : { kind: "preserve" })), resolved, plugins: lessonPlanPlugins(plan), view_adjustments: viewAdjustments, program_adjustments: programAdjustments,
-    ...(cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {}), ...(cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {}) };
+    ...(cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {}), ...(cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {}),
+    ...(cardAddsKept.length ? { card_adds: cardAddsKept } : {}) };
 }
 
 function expressionReferencesVariable(expression: unknown, variable: string): boolean {

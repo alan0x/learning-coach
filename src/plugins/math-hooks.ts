@@ -5,7 +5,7 @@ import { lessonText, lessonTextLanguage } from "../lesson-text.js";
 import { assertRange, fail, mathExpressionToOll, optionalNumber, parameters, safeFunctionExpression } from "../recipe-kit.js";
 import { implicitSurfaceDomain } from "../scene3d-surfaces.js";
 import type { PluginHooks, RecipeHooks } from "./hooks.js";
-import { figureDeclaredNumbers, figureDegreeUnits, figureNumbers, wireFigureParameters } from "./figure.js";
+import { figureDeclaredNumbers, figureDegreeUnits, figureNumbers, settleFigure, wireFigureParameters } from "./figure.js";
 import { fitComparedNumbers, fitNumberLineNumbers, fitRoundingNumbers, fitSolutionNumbers, fitStepsNumbers } from "./number-line-fit.js";
 import { normalizePlotInputInstructions, validateTeachingClaims } from "./math-teaching-contracts.js";
 import { formulaError, formulaFunctions, parseModelFormula } from "./math-formulas.js";
@@ -392,12 +392,17 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     // Amendment 3, step A (owner, 2026-12-02): the numbers the figure declares are written where they go.
     wire_parameters: (parameters, numbers) => {
       const { parameters: wired, wiring } = wireFigureParameters(parameters, numbers);
+      // Step B: a point that lies on a line or circle, settled to what OLL takes (figure.ts, `settleFigure`).
+      const { figure, settled } = settleFigure(wired.figure as never, { numbers: numbers ?? [] } as unknown as LessonPlan);
       return {
-        parameters: wired,
-        records: wiring.map(({ number, outcome, detail }) => ({
-          ...(number ? { number } : {}),
-          reason: outcome === "skipped" ? "figure_number_meaning_skipped" : `figure_number_${outcome}`, detail: `figure.${detail}`,
-        })),
+        parameters: { ...wired, figure },
+        records: [
+          ...wiring.map(({ number, outcome, detail }) => ({
+            ...(number ? { number } : {}),
+            reason: outcome === "skipped" ? "figure_number_meaning_skipped" : `figure_number_${outcome}`, detail: `figure.${detail}`,
+          })),
+          ...settled.map((detail) => ({ reason: "figure_point_settled", detail: `figure.${detail}` })),
+        ],
       };
     },
     declared_numbers: (parameters) => figureDeclaredNumbers(parameters),
