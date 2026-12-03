@@ -40,16 +40,27 @@ function shortUnit(unit: unknown): string | undefined {
   return text && [...text].length <= UNIT_LENGTH ? text : undefined;
 }
 
-/** The coarsest step, of 1, 0.5, 0.1, 0.05 … times a power of ten, that the value sits on and that gives `stops` stops over `span`. */
+/** The most stops a slider is given so that its start sits on a round value. */
+const MOST_STOPS = 200;
+
+/**
+ * A slider's step, of 1, 0.5, 0.1, 0.05 … times a power of ten: the coarsest that gives `stops` stops over `span` and
+ * that the value sits on, so the stops are round values. A value no such step holds within `MOST_STOPS` stops (1/3,
+ * 1.234) takes the coarsest step all the same: its stops are then the value plus and minus whole steps.
+ */
 function roundStep(value: number, span: number, stops: number): number {
+  let coarsest = 0;
   for (let power = Math.ceil(Math.log10(span)); power >= -6; power -= 1) for (const lead of [1, 0.5]) {
     const step = round6(lead * 10 ** power);
-    if (step > 0 && span / step >= stops && Math.abs(value / step - Math.round(value / step)) < 1e-9) return step;
+    if (!(step > 0) || span / step < stops) continue;
+    coarsest ||= step;
+    if (span / step > MOST_STOPS) return coarsest;
+    if (Math.abs(value / step - Math.round(value / step)) < 1e-9) return step;
   }
-  return 0;
+  return coarsest;
 }
 
-/** A slider that starts on the input and stops on round values: whole steps from the input, as far as `low` and `high`. */
+/** A slider that starts on the input: whole steps from the input, as far as `low` and `high`. */
 function sliderFrom(initial: number, low: number, high: number, stops: number, label: string, unit?: string): LessonPlanNumber {
   const step = roundStep(initial, high - low, stops);
   const min = step ? round6(initial - Math.floor((initial - low) / step + 1e-9) * step) : low;

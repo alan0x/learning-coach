@@ -197,6 +197,40 @@ test("the right triangle: whatever numbers the lesson planned, the program's sli
   assert.deepEqual(content.angle_marks.map((mark) => [mark.at, mark.from, mark.to, mark.show]), [[corner, legEnd, otherEnd, "mark"]]);
 });
 
+test("values that are not round in binary still get their sliders, and every stop is right", () => {
+  const result = generate({
+    close: { ...TRIANGLE, parameters: { leg: 2.4, hypotenuse: 2.6 } },
+    small: { ...TRIANGLE, parameters: { leg: 0.7, hypotenuse: 1.3 } },
+    text: { ...TRIANGLE, parameters: { leg: "0.3", hypotenuse: "0.5" } },
+    thirds: { ...TRIANGLE, parameters: { leg: 1 / 3, hypotenuse: 2 / 3 } },
+    point: { ...MIRROR, parameters: { point_x: 1.1, point_y: -0.3, mirror_axis: "x" } },
+    fine: { ...MIRROR, parameters: { point_x: 0.07, point_y: 2.345, mirror_axis: "y" } },
+  });
+  const hypotenuse = { close: 2.6, small: 1.3, text: 0.5, thirds: 0.666667 };
+  for (const [id, each] of Object.entries(result)) {
+    assert.equal(each.error, undefined, `${id}: ${each.path} ${each.message}`);
+    assert.deepEqual([each.calls, each.records], [3, []], id);
+    const sliders = id in hypotenuse ? 1 : 2;
+    // Bound, not listed and left still: each slider has a step, and the picture follows each of them.
+    assert.equal(each.variables.length, sliders, id);
+    for (const variable of each.variables) assert.ok(variable.step > 0 && variable.min < variable.initial + 1e-9 && variable.initial < variable.max + 1e-9, `${id}: ${JSON.stringify(variable)}`);
+    assert.ok(each.played.length >= 15, `${id}: ${each.played.length} stops`);
+    assert.equal(new Set(each.played.map(({ points }) => JSON.stringify(points))).size, each.played.length, `${id}: every stop draws its own picture`);
+    for (const { stop, points } of each.played) {
+      if (id in hypotenuse) {
+        const [, foot, top] = points;
+        assert.ok(Math.abs(foot[0] - stop[0]) < 1e-9 && Math.abs(Math.hypot(foot[0] - top[0], foot[1] - top[1]) - hypotenuse[id]) < 1e-6, `${id} at ${stop[0]}`);
+      } else {
+        const [point, image] = points;
+        assert.ok(Math.abs(point[0] - stop[0]) < 1e-9 && Math.abs(point[1] - stop[1]) < 1e-9, `${id} at ${stop}`);
+        assert.ok(id === "point" ? Math.abs(image[0] - stop[0]) < 1e-9 && Math.abs(image[1] + stop[1]) < 1e-9 : Math.abs(image[0] + stop[0]) < 1e-9 && Math.abs(image[1] - stop[1]) < 1e-9, `${id} at ${stop}`);
+      }
+    }
+    // The start is one of the stops.
+    assert.ok(each.played.some(({ stop }) => stop.every((value, index) => Math.abs(value - each.variables[index].initial) < 1e-9)), `${id}: the start is a stop`);
+  }
+});
+
 test("the leg's slider starts on the leg as passed, stops on round values and stays inside the triangle", () => {
   const slider = (leg, hypotenuse) => { const [made] = wire("right_triangle_leg", { leg, hypotenuse }).added_numbers; return [made.min, made.max, made.student_control.step]; };
   assert.deepEqual(slider(3, 5), [1, 4.7, 0.1]);

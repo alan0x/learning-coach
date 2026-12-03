@@ -877,7 +877,7 @@ function compileRightTriangleLeg(
   // hypotenuse. A number that is not that is not this picture's, and the triangle is drawn still.
   const place = content.numbers?.length === 1 ? content.numbers[0] : undefined;
   const definition = place ? plan.numbers?.[place - 1] : undefined;
-  const legNumber = place && definition && definition.initial === leg && definition.min > 0 && definition.max < hypotenuse ? place : undefined;
+  const legNumber = place && definition && Math.abs(definition.initial - inputs.leg) < 1e-9 && definition.min > 0 && definition.max < inputs.hypotenuse ? place : undefined;
   const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : undefined;
   return builtVisual(buildModelFigure({
     as: base, role, place: placement, title, plan, path,
@@ -913,7 +913,7 @@ function compilePointMirrorInAxis(
   // coordinate. Numbers that are not those are not this picture's, and it is drawn still.
   const [xPlace, yPlace] = content.numbers?.length === 2 ? content.numbers : [];
   const ours = xPlace !== undefined && yPlace !== undefined && xPlace !== yPlace
-    && plan.numbers?.[xPlace - 1]?.initial === inputs.x && plan.numbers?.[yPlace - 1]?.initial === inputs.y;
+    && Math.abs((plan.numbers?.[xPlace - 1]?.initial ?? Number.NaN) - inputs.x) < 1e-9 && Math.abs((plan.numbers?.[yPlace - 1]?.initial ?? Number.NaN) - inputs.y) < 1e-9;
   const xNumber = ours ? xPlace : undefined, yNumber = ours ? yPlace : undefined;
   const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : undefined;
   return builtVisual(buildModelFigure({

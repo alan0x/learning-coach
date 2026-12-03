@@ -22709,12 +22709,17 @@ function shortUnit(unit5) {
   const text5 = typeof unit5 === "string" ? unit5.trim() : "";
   return text5 && [...text5].length <= UNIT_LENGTH ? text5 : void 0;
 }
+var MOST_STOPS = 200;
 function roundStep(value2, span3, stops) {
+  let coarsest = 0;
   for (let power2 = Math.ceil(Math.log10(span3)); power2 >= -6; power2 -= 1) for (const lead of [1, 0.5]) {
     const step = round6(lead * 10 ** power2);
-    if (step > 0 && span3 / step >= stops && Math.abs(value2 / step - Math.round(value2 / step)) < 1e-9) return step;
+    if (!(step > 0) || span3 / step < stops) continue;
+    coarsest ||= step;
+    if (span3 / step > MOST_STOPS) return coarsest;
+    if (Math.abs(value2 / step - Math.round(value2 / step)) < 1e-9) return step;
   }
-  return 0;
+  return coarsest;
 }
 function sliderFrom(initial, low, high, stops, label, unit5) {
   const step = roundStep(initial, high - low, stops);
@@ -27023,7 +27028,7 @@ function compileRightTriangleLeg(base, content, role, placement, plan, path) {
   if (!inputs) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.leg`, `write leg and hypotenuse between 0.001 and 1000000 (leg ${leg}, hypotenuse ${hypotenuse})`);
   const place5 = content.numbers?.length === 1 ? content.numbers[0] : void 0;
   const definition = place5 ? plan.numbers?.[place5 - 1] : void 0;
-  const legNumber = place5 && definition && definition.initial === leg && definition.min > 0 && definition.max < hypotenuse ? place5 : void 0;
+  const legNumber = place5 && definition && Math.abs(definition.initial - inputs.leg) < 1e-9 && definition.min > 0 && definition.max < inputs.hypotenuse ? place5 : void 0;
   const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : void 0;
   return builtVisual(buildModelFigure({
     as: base,
@@ -27054,7 +27059,7 @@ function compilePointMirrorInAxis(base, content, role, placement, plan, path) {
   const inputs = pointMirrorInputs(input);
   if (!inputs) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.point_x`, "write point_x and point_y between -1000000 and 1000000");
   const [xPlace, yPlace] = content.numbers?.length === 2 ? content.numbers : [];
-  const ours = xPlace !== void 0 && yPlace !== void 0 && xPlace !== yPlace && plan.numbers?.[xPlace - 1]?.initial === inputs.x && plan.numbers?.[yPlace - 1]?.initial === inputs.y;
+  const ours = xPlace !== void 0 && yPlace !== void 0 && xPlace !== yPlace && Math.abs((plan.numbers?.[xPlace - 1]?.initial ?? Number.NaN) - inputs.x) < 1e-9 && Math.abs((plan.numbers?.[yPlace - 1]?.initial ?? Number.NaN) - inputs.y) < 1e-9;
   const xNumber = ours ? xPlace : void 0, yNumber = ours ? yPlace : void 0;
   const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : void 0;
   return builtVisual(buildModelFigure({
