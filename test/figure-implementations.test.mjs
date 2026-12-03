@@ -244,6 +244,24 @@ test("the right triangle: the leg's number is the slider, the hypotenuse keeps i
   assert.deepEqual(content.angle_marks.map((mark) => [mark.at, mark.from, mark.to, mark.show]), [[corner, legEnd, otherEnd, "mark"]]);
 });
 
+test("a reply that plans the numbers and leaves the same values out of its parameters still gets its sliders, with no extra call", () => {
+  // The first request's create is shared by every component offered, so its schema cannot require one component's values.
+  const result = generate({
+    triangle: { capability: "right_triangle_leg", parameters: { hypotenuse: 5 }, planned: [LEG] },
+    later: { capability: "right_triangle_leg", parameters: { hypotenuse: 5 }, planned: [LEG], where: 2 },
+    mirror: { capability: "point_mirror_in_axis", parameters: { mirror_axis: "y" }, planned: XY },
+  });
+  ok(result);
+  for (const id of ["triangle", "later"]) {
+    assert.equal(result[id].calls, 3, id);
+    assert.deepEqual(result[id].bindings, [["point-2.x", "(number_01)"], ["point-3.y", "(sqrt(5^2-number_01^2))"]], id);
+    hypotenuseStays(id, result[id].played, 5);
+  }
+  assert.equal(result.mirror.calls, 3);
+  assert.deepEqual(result.mirror.content.points.map((point) => [point.x, point.y]), [[3, 2], [-3, 2]]);
+  assert.equal(result.mirror.bindings.length, 4);
+});
+
 test("with no number for an input the picture is drawn still from the passed value: no slider, no refusal, no extra call", () => {
   const result = generate({
     triangle: TRIANGLE,
