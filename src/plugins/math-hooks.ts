@@ -437,9 +437,13 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
         }
         return new Map([[leg, 0]]);
       }
-      // Drawn still: the state of a triangle with no number. Its leg is its own; one that left it out takes the
-      // number's start where that is a triangle.
-      if (own === undefined && definition.initial > 0 && definition.initial < hypotenuse) content.parameters = { ...content.parameters, leg: definition.initial };
+      // Drawn still: the state of a triangle with no number. Its leg is its own; one that wrote none takes the
+      // number's start where that is a triangle (a leg written as anything but a number is left for the compiler to
+      // refuse). It keeps the number's unit, which a bound triangle shows.
+      const still: Record<string, unknown> = {};
+      if (content.parameters?.leg === undefined && definition.initial > 0 && definition.initial < hypotenuse) still.leg = definition.initial;
+      if (content.parameters?.length_unit === undefined && definition.unit) still.length_unit = definition.unit;
+      if (Object.keys(still).length) content.parameters = { ...content.parameters, ...still } as typeof content.parameters;
       delete content.numbers;
       LATER_TRIANGLE.set(content, { reason: "triangle_drawn_still",
         detail: `${shown}, and not every value in it is a triangle with a hypotenuse of ${hypotenuse}; this triangle is drawn still` });

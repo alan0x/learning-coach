@@ -22733,7 +22733,8 @@ function rightTriangleLegRange(definition, hypotenuse) {
   return { min: Math.min(min, definition.initial), max: Math.max(max, definition.initial) };
 }
 function keepsShownRange(definition, hypotenuse) {
-  return definition.min > 0 && definition.initial < hypotenuse && definition.max <= Math.max(hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max, definition.initial);
+  const step = definition.student_control?.step;
+  return definition.min > 0 && definition.initial < hypotenuse && definition.max <= Math.max(hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max, definition.initial) && definition.min >= Math.max(1e-6, definition.max / 1e3) && (step === void 0 || step === (definition.max - definition.min) / 200);
 }
 var LATER_TRIANGLE = /* @__PURE__ */ new WeakMap();
 function pointMirrorFigure(input) {
@@ -24183,7 +24184,10 @@ var MATH_HOOKS = {
         }
         return /* @__PURE__ */ new Map([[leg, 0]]);
       }
-      if (own === void 0 && definition.initial > 0 && definition.initial < hypotenuse) content.parameters = { ...content.parameters, leg: definition.initial };
+      const still = {};
+      if (content.parameters?.leg === void 0 && definition.initial > 0 && definition.initial < hypotenuse) still.leg = definition.initial;
+      if (content.parameters?.length_unit === void 0 && definition.unit) still.length_unit = definition.unit;
+      if (Object.keys(still).length) content.parameters = { ...content.parameters, ...still };
       delete content.numbers;
       LATER_TRIANGLE.set(content, {
         reason: "triangle_drawn_still",

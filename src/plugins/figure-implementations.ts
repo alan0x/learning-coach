@@ -92,10 +92,16 @@ export function rightTriangleLegRange(definition: Pick<NumberDefinition, "initia
  * triangle's own range (or the slider's start, which is never left out). The low floor is not asked of it: below a
  * fifth the triangle is thin and its "?" touches the hypotenuse, which the owner accepted for a comparison
  * (2026-12-03) over a lesson that stops.
+ * The slider must also be one the rule for every positive number leaves as it is (its least value at least a
+ * thousandth of its greatest, its step the range over 200): that rule runs on every bound triangle, and a slider it
+ * would change is one this triangle cannot keep.
  */
-export function keepsShownRange(definition: Pick<NumberDefinition, "initial" | "min" | "max">, hypotenuse: number): boolean {
+export function keepsShownRange(definition: Pick<NumberDefinition, "initial" | "min" | "max" | "student_control">, hypotenuse: number): boolean {
+  const step = definition.student_control?.step;
   return definition.min > 0 && definition.initial < hypotenuse
-    && definition.max <= Math.max(hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max, definition.initial);
+    && definition.max <= Math.max(hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max, definition.initial)
+    && definition.min >= Math.max(1e-6, definition.max / 1_000)
+    && (step === undefined || step === (definition.max - definition.min) / 200);
 }
 
 /**
