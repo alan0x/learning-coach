@@ -446,7 +446,7 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
       if (Object.keys(still).length) content.parameters = { ...content.parameters, ...still } as typeof content.parameters;
       delete content.numbers;
       LATER_TRIANGLE.set(content, { reason: "triangle_drawn_still",
-        detail: `${shown}, and not every value in it is a triangle with a hypotenuse of ${hypotenuse}; this triangle is drawn still` });
+        detail: `${shown}, which a triangle with a hypotenuse of ${hypotenuse} cannot keep (every value must be its leg, from a tenth of the hypotenuse up); this triangle is drawn still` });
       return new Map();
     },
   },

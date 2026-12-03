@@ -22735,9 +22735,10 @@ function rightTriangleLegRange(definition, hypotenuse) {
   }
   return { min: Math.min(min, definition.initial), max: Math.max(max, definition.initial) };
 }
+var LATER_TRIANGLE_LEG_SHARE_MIN = 0.1;
 function keepsShownRange(definition, hypotenuse) {
   const control = definition.student_control;
-  return definition.min > 0 && definition.initial < hypotenuse && definition.max <= Math.max(hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max, definition.initial) && definition.min >= Math.max(1e-6, definition.max / 1e3) && (!control || control.step === (definition.max - definition.min) / 200);
+  return definition.min > 0 && definition.initial < hypotenuse && sixDecimals(definition.min) >= sixDecimals(hypotenuse * LATER_TRIANGLE_LEG_SHARE_MIN) && definition.max <= Math.max(hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max, definition.initial) && definition.min >= Math.max(1e-6, definition.max / 1e3) && (!control || control.step === (definition.max - definition.min) / 200);
 }
 var LATER_TRIANGLE = /* @__PURE__ */ new WeakMap();
 function pointMirrorFigure(input) {
@@ -24194,7 +24195,7 @@ var MATH_HOOKS = {
       delete content.numbers;
       LATER_TRIANGLE.set(content, {
         reason: "triangle_drawn_still",
-        detail: `${shown}, and not every value in it is a triangle with a hypotenuse of ${hypotenuse}; this triangle is drawn still`
+        detail: `${shown}, which a triangle with a hypotenuse of ${hypotenuse} cannot keep (every value must be its leg, from a tenth of the hypotenuse up); this triangle is drawn still`
       });
       return /* @__PURE__ */ new Map();
     }

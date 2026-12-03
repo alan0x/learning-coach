@@ -477,24 +477,31 @@ test("a second triangle on a slider that is already set never changes it: it mov
       afterFigure: afterFigure({ initial: 3, min: 1, max: 4, student_control: { kind: "slider", step: 0.015 } }, { leg: 3, hypotenuse: 10 }),
       // A control with no step written would get one: not kept either.
       noStep: afterFigure({ initial: 3, min: 1, max: 4, student_control: { kind: "slider" } }, { leg: 3, hypotenuse: 10 }),
+      // The low floor is a tenth of the hypotenuse, read to six decimals (3 * 0.1 is not 0.3 in floats): at a tenth
+      // the triangle moves, under it it is drawn still.
+      tenth: afterFigure({ initial: 1, min: 0.3, max: 2 }, { leg: 1, hypotenuse: 3 }),
+      underTenth: afterFigure({ initial: 1, min: 0.29, max: 2 }, { leg: 1, hypotenuse: 3 }),
     }));
   `);
   for (const [id, each] of Object.entries(result)) if (id !== "textLeg") assert.equal(each.error, undefined, `${id}: ${each.error}`);
-  const { fits, past, startPast, together, togetherSmall, noLeg, same, textLeg, oddStep, lowBottom, afterFigure, noStep, unit } = result;
+  const { fits, past, startPast, together, togetherSmall, noLeg, same, textLeg, oddStep, lowBottom, afterFigure, noStep, unit, tenth, underTenth } = result;
   // The range is the first triangle's, whatever comes after.
   assert.deepEqual([fits.range, past.range, startPast.range, together.range, togetherSmall.range, noLeg.range, same.range],
     [[3, 1, 4], [9.4, 9.25, 16.75], [6, 2, 9], [3, 1, 4], [3, 3, 28], [3, 3, 15], [3, 1, 4]]);
   // Every lesson has a slider of 200 steps, and the stops played are its own.
   for (const [id, each] of Object.entries({ fits, past, startPast, together, togetherSmall, noLeg, same })) assert.deepEqual([each.slider, each.stops], ["slider", 200], id);
   // Moves with the slider, each hypotenuse keeping its own length at all 201 stops.
-  for (const [id, each, second] of [["fits", fits, 10], ["together", together, 30]]) {
+  // (In "fits" the slider's least value, 1, is exactly a tenth of the second hypotenuse.)
+  for (const [id, each, second] of [["fits", fits, 10]]) {
     assert.deepEqual([each.bound, each.lengths, each.lost], [[true, true], [[5], [second]], 0], id);
     // Both legs are the slider's value at every stop: the second really moves.
     assert.deepEqual(each.follows, [201, 201], id);
     assert.deepEqual(each.records.map(([, reason]) => reason), ["triangle_keeps_shown_range"], id);
   }
   // Drawn still, from its own leg (or the number's start): the first still moves, and no point loses its place.
-  for (const [id, each, lengths, legs] of [["past", past, [[20], [9.5]], [9.4, 9.4]], ["startPast", startPast, [[10], [5]], [6, 3]], ["togetherSmall", togetherSmall, [[30], [5]], [3, 3]], ["noLeg", noLeg, [[20], [9]], [3, 3]]]) {
+  for (const [id, each, lengths, legs] of [["past", past, [[20], [9.5]], [9.4, 9.4]], ["startPast", startPast, [[10], [5]], [6, 3]], ["togetherSmall", togetherSmall, [[30], [5]], [3, 3]], ["noLeg", noLeg, [[20], [9]], [3, 3]],
+    // A needle (owner, 2026-12-03): the slider's least value, 1, is a thirtieth of the second hypotenuse.
+    ["together", together, [[5], [30]], [3, 3]]]) {
     assert.deepEqual([each.bound, each.lengths, each.lost, each.legs], [[true, false], lengths, 0, legs], id);
     assert.equal(each.follows[0], 201, id);
     assert.ok(each.follows[1] <= 1, `${id}: the still triangle's leg is the slider's value at ${each.follows[1]} stops`);
@@ -508,6 +515,8 @@ test("a second triangle on a slider that is already set never changes it: it mov
   assert.deepEqual([lowBottom.bound, lowBottom.range, lowBottom.records], [false, [3, 0.002, 4], ["triangle_drawn_still"]]);
   assert.deepEqual([afterFigure.bound, afterFigure.range, afterFigure.records], [true, [3, 1, 4], ["triangle_keeps_shown_range"]]);
   assert.deepEqual([noStep.bound, noStep.range, noStep.records], [false, [3, 1, 4], ["triangle_drawn_still"]]);
+  assert.deepEqual([tenth.bound, tenth.range, tenth.records], [true, [1, 0.3, 2], ["triangle_keeps_shown_range"]]);
+  assert.deepEqual([underTenth.bound, underTenth.range, underTenth.records], [false, [1, 0.29, 2], ["triangle_drawn_still"]]);
 });
 
 test("a triangle drawn still is told so: the next section's request shows it with no number, and an equal picture on another number does not take it over", () => {
