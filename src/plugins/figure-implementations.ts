@@ -86,12 +86,18 @@ export function rightTriangleLegRange(definition: Pick<NumberDefinition, "initia
   return { min: Math.min(min, definition.initial), max: Math.max(max, definition.initial) };
 }
 
+/** The least share of its hypotenuse a later triangle's leg may have on a slider it did not set. */
+export const LATER_TRIANGLE_LEG_SHARE_MIN = 0.1;
+
 /**
  * Whether a triangle may move with a slider whose range is already set (an earlier triangle fitted it, or an earlier
  * section shows it): every value of the range is a triangle of this hypotenuse, up to the same top share as a
- * triangle's own range (or the slider's start, which is never left out). The low floor is not asked of it: below a
- * fifth the triangle is thin and its "?" touches the hypotenuse, which the owner accepted for a comparison
- * (2026-12-03) over a lesson that stops.
+ * triangle's own range (or the slider's start, which is never left out). Its low floor is a tenth of the hypotenuse,
+ * not a triangle's own fifth: between the two the triangle is thin and its "?" touches the hypotenuse, which the owner
+ * accepted for a comparison over a lesson that stops; under a tenth it is a needle with crowded labels, and the owner
+ * chose to draw it still (2026-12-03, seen at a thirtieth). The tenth is met within a millionth, the picture's own
+ * precision: a slider from 0.3 keeps a hypotenuse of 3 (3 * 0.1 is not 0.3 in floats), and one from 1.0000025 keeps a
+ * hypotenuse of 10.000025 (Codex review of #240, round 2: rounding each side had drawn that one still).
  * The slider must also be one the rule for every positive number leaves as it is (its least value at least a
  * thousandth of its greatest, its step the range over 200): that rule runs on every bound triangle, and a slider it
  * would change is one this triangle cannot keep.
@@ -100,6 +106,7 @@ export function keepsShownRange(definition: Pick<NumberDefinition, "initial" | "
   // A control with no step written gets one from that rule, which is a change too.
   const control = definition.student_control;
   return definition.min > 0 && definition.initial < hypotenuse
+    && definition.min >= hypotenuse * LATER_TRIANGLE_LEG_SHARE_MIN - 1e-6
     && definition.max <= Math.max(hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max, definition.initial)
     && definition.min >= Math.max(1e-6, definition.max / 1_000)
     && (!control || control.step === (definition.max - definition.min) / 200);

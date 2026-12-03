@@ -37,6 +37,12 @@ export interface CompiledLessonPlan {
    */
   card_moves?: Array<{ section: number; moment: number; card: { section: number; item: number }; target: string; step: number }>;
   /**
+   * Pictures the range step drew without the lesson numbers their create lists (a later triangle on a slider that is
+   * already set, drawn still), by the create's place in the compiled plan (section, moment and action, each 1-based).
+   * Present only when there is one. A later section is told from it that the picture shows no number.
+   */
+  pictures_without_numbers?: Array<{ section: number; moment: number; action: number }>;
+  /**
    * The practices a card built into a task (`card_practice`), by the card's slot in the compiled plan, each with the
    * card's own fields as written, in the order its recipe declares them. Present only when one did.
    */
@@ -80,13 +86,16 @@ function normalizedVisualIdentity(content: LessonPlanVisualContent, includeNumbe
 }
 
 
-function mergeEquivalentVisualInputs(plan: LessonPlan): void {
+function mergeEquivalentVisualInputs(plan: LessonPlan, withoutNumbers: ReadonlyMap<LessonPlanVisualContent, unknown>): void {
   const groups = new Map<string, LessonPlanVisualContent[]>();
   for (const section of plan.sections) {
     for (const moment of section.moments) {
       for (const action of moment.actions) {
         if (action.action !== "create" || action.kind !== "visual") continue;
         const content = action.content as LessonPlanVisualContent;
+        // A picture the range step drew without its numbers is not given an equal picture's: it would move with a
+        // number it was taken off, or with another one (Codex review of #239).
+        if (withoutNumbers.has(content)) continue;
         const identity = normalizedVisualIdentity(content, false);
         const group = groups.get(identity) ?? [];
         group.push(content);
@@ -183,7 +192,9 @@ function positiveIntegerProgramRange(
  * emitted. The model may request a useful teaching range; installed
  * capabilities own the executable range that can actually affect a visual.
  */
-function normalizeProgramOwnedNumberRanges(plan: LessonPlan): void {
+function normalizeProgramOwnedNumberRanges(plan: LessonPlan): Map<LessonPlanVisualContent, { section: number; moment: number; action: number }> {
+  // The creates a fit left without the numbers they listed, each with its place (1-based).
+  const withoutNumbers = new Map<LessonPlanVisualContent, { section: number; moment: number; action: number }>();
   const constrained = new Set<number>();
   const integerSides = new Set<number>();
   // Numbers a number line fitted to its ticks, with the tick step (0: ranges only, no ticks to snap to).
@@ -229,10 +240,12 @@ function normalizeProgramOwnedNumberRanges(plan: LessonPlan): void {
         const fit = RECIPE_HOOKS[content.capability]?.fit_numbers;
         if (fit && action.action === "create") {
           const shared = new Set([...visualsUsing].filter(([number, count]) => count > 1 && content.numbers?.includes(number)).map(([number]) => number));
+          const listed = (content.numbers?.length ?? 0) > 0;
           for (const [number, step] of fit(content, plan, shared)) {
             constrained.add(number);
             if (step > 0) tickSteps.set(number, step);
           }
+          if (listed && !content.numbers?.length) withoutNumbers.set(content, { section: sectionIndex + 1, moment: momentIndex + 1, action: actionIndex + 1 });
         }
         const policies = LESSON_PLAN_CAPABILITY_REGISTRY[content.capability].number_input_policies;
         for (const [inputIndex, numberIndex] of (content.numbers ?? []).entries()) {
@@ -287,7 +300,7 @@ function normalizeProgramOwnedNumberRanges(plan: LessonPlan): void {
     }
     for (const number of newFixedRangeNumbers) publishedFixedRangeNumbers.add(number);
   }
-  if (constrained.size === 0) return;
+  if (constrained.size === 0) return withoutNumbers;
   // Counts are whole numbers: 3.4 squares draws as 3, which is a rounding, not a change.
   const count = (value: number) => Math.round(value);
   // A count the lesson states is never moved: it is drawn as stated, or refused for the part of the plan
@@ -378,6 +391,7 @@ function normalizeProgramOwnedNumberRanges(plan: LessonPlan): void {
       }
     }
   }
+  return withoutNumbers;
 }
 
 function compileVisual(
@@ -554,9 +568,9 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   setLessonTextLanguage(plan, options.language);
   for (const hooks of PLUGIN_HOOKS) hooks.normalize_plan?.(plan);
   for (const hooks of PLUGIN_HOOKS) hooks.check_plan?.(plan);
-  normalizeProgramOwnedNumberRanges(plan);
+  const withoutNumbers = normalizeProgramOwnedNumberRanges(plan);
   resolveMetNumberTargets(plan);
-  mergeEquivalentVisualInputs(plan);
+  mergeEquivalentVisualInputs(plan, withoutNumbers);
   for (const [sectionIndex, section] of plan.sections.entries()) for (const moment of section.moments) for (const action of moment.actions) {
     if (action.action !== "create" || action.kind !== "visual") continue;
     const visual = action.content as LessonPlanVisualContent;
@@ -1208,7 +1222,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     close: { summary: plan.close.summary, focus: closeFocus },
   };
   return { lesson: applyLessonOpeningPolicy(lesson, options.opening_policy ?? (options.construction_rules === "explicit-v1" ? { kind: "title" } : { kind: "preserve" })), resolved, plugins: lessonPlanPlugins(plan), view_adjustments: viewAdjustments, program_adjustments: programAdjustments,
-    ...(cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {}), ...(cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {}),
+    ...(cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {}), ...(withoutNumbers.size ? { pictures_without_numbers: [...withoutNumbers.values()] } : {}), ...(cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {}),
     ...(cardAddsKept.length ? { card_adds: cardAddsKept } : {}) };
 }
 

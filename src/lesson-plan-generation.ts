@@ -2035,6 +2035,8 @@ function earlierSectionsRecord(
   slots: ReadonlyMap<string, number>,
   /** What played on the cards moved by targets, as the prefix compiled (`CompiledLessonPlan.card_moves`). */
   playedCardMoves: NonNullable<CompiledLessonPlan["card_moves"]> = [],
+  /** The creates the prefix drew without the numbers they list (`CompiledLessonPlan.pictures_without_numbers`). */
+  withoutNumbers: NonNullable<CompiledLessonPlan["pictures_without_numbers"]> = [],
 ): EarlierSectionsRecord {
   // The outline's picture, by the slot the section wrote it in: the prefix's clean-up renumbers the slots after a
   // picture it takes out (review of #191, B1), and the outline keeps the slots as written.
@@ -2062,7 +2064,7 @@ function earlierSectionsRecord(
     shown = walkShown;
     const wrote: string[] = [];
     const drew: Array<Record<string, unknown>> = [];
-    for (const action of moment.actions) {
+    for (const [actionAt, action] of moment.actions.entries()) {
       if ((action.action !== "create" && action.action !== "revise")) continue;
       if (action.kind !== "visual") {
         const text = boardText(action.content);
@@ -2071,12 +2073,14 @@ function earlierSectionsRecord(
       }
       const content = action.content as LessonPlanVisualContent;
       const visual = courseVisual(draftAt + 1, action);
-      if (action.action === "create") pictures.push({ visual, capability: content.capability, ...(content.numbers ? { numbers: content.numbers } : {}) });
+      // The numbers the picture shows as drawn: none when the prefix drew it without the ones its create lists.
+      const numbers = withoutNumbers.some((place) => place.section === draftAt + 1 && place.moment === momentAt + 1 && place.action === actionAt + 1) ? undefined : content.numbers;
+      if (action.action === "create") pictures.push({ visual, capability: content.capability, ...(numbers ? { numbers } : {}) });
       drew.push({
         ...(visual ? { course_visual: visual } : {}),
         capability: content.capability,
         ...(action.action === "revise" ? { revised: true } : {}),
-        ...(content.numbers?.length ? { numbers: values(content.numbers, drawn) } : {}),
+        ...(numbers?.length ? { numbers: values(numbers, drawn) } : {}),
       });
     }
     const moved = [...after].filter(([number, value]) => drawn.get(number) !== value).map(([number, to]) => ({ number: shown(number), to }));
@@ -4483,13 +4487,16 @@ export async function generateLessonPlanWithModel(
     // Also when a figure takes added parts, so a later section is told the parts as kept (Codex review of #235).
     const cards = (outline.course_visuals ?? []).some((visual) => (LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability] as { card_moves?: unknown; card_additions?: unknown }).card_moves
       || (LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability] as { card_additions?: unknown }).card_additions);
-    if (cards) try {
+    // Also when a picture may be drawn without its numbers (a later triangle drawn still): a later section is told the
+    // picture as drawn (Codex review of #239).
+    const still = (outline.course_visuals ?? []).some((visual) => recipeDeclares(visual.capability, "may_draw_without_numbers"));
+    if (cards || still) try {
       compiled = compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
     } catch { compiled = undefined; }
     return { normalized, compiled };
   };
   const earlierRecord = (section: number, prior = priorPrefix(section)) =>
-    earlierSectionsRecord(outline, prior.normalized.drafts, (earlier) => compileDroppedActivities.get(drafts[earlier - 1]!), prior.normalized.reusable_item_map, prior.compiled?.card_moves ?? []);
+    earlierSectionsRecord(outline, prior.normalized.drafts, (earlier) => compileDroppedActivities.get(drafts[earlier - 1]!), prior.normalized.reusable_item_map, prior.compiled?.card_moves ?? [], prior.compiled?.pictures_without_numbers ?? []);
   const generateSection = async (section: number): Promise<LessonPlanSectionDraft> => {
     const attempt = (sectionAttempts.get(section) ?? 0) + 1;
     sectionAttempts.set(section, attempt);
