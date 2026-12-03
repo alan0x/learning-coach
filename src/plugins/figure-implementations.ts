@@ -29,8 +29,11 @@ export function shortUnit(unit: unknown): string | undefined {
   return text && text.length <= UNIT_LENGTH ? text : undefined;
 }
 
-/** The share of the hypotenuse the moving leg may take: the triangle stays a triangle at both ends of the slider. */
-export const RIGHT_TRIANGLE_LEG_SHARE = { min: 0.1, max: 0.95 } as const;
+/**
+ * The share of the hypotenuse the moving leg may take: the triangle stays a triangle at both ends of the slider. Below
+ * a fifth it is a sliver: the "?" on the asked leg touches the hypotenuse (measured in a browser at a tenth).
+ */
+export const RIGHT_TRIANGLE_LEG_SHARE = { min: 0.2, max: 0.95 } as const;
 
 /**
  * A right triangle with a hypotenuse of fixed length: one leg is the input, the other leg follows, and the right angle

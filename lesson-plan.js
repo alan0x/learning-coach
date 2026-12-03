@@ -22696,7 +22696,7 @@ function shortUnit(unit5) {
   const text5 = typeof unit5 === "string" ? unit5.trim() : "";
   return text5 && text5.length <= UNIT_LENGTH ? text5 : void 0;
 }
-var RIGHT_TRIANGLE_LEG_SHARE = { min: 0.1, max: 0.95 };
+var RIGHT_TRIANGLE_LEG_SHARE = { min: 0.2, max: 0.95 };
 function rightTriangleFigure(input) {
   const leg = input.legNumber ? `n${input.legNumber}` : numeral3(input.leg);
   return {

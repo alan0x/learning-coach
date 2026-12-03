@@ -228,7 +228,7 @@ test("the right triangle: the leg's number is the slider, the hypotenuse keeps i
     hypotenuseStays(id, result[id].played, 5);
   }
   // The component owns the range: a planned 0 to 10 becomes the part the triangle can take.
-  assert.deepEqual(result.wide.variables.map((variable) => [variable.initial, variable.min, variable.max]), [[3, 0.5, 4.75]]);
+  assert.deepEqual(result.wide.variables.map((variable) => [variable.initial, variable.min, variable.max]), [[3, 1, 4.75]]);
   hypotenuseStays("wide", result.wide.played, 5);
   // A lesson with more numbers than the component lists: the reply's list says which is the leg.
   assert.deepEqual(result.second.bindings[0], ["point-2.x", "(number_02)"]);
@@ -347,7 +347,7 @@ test("the leg's range is what the triangle can be, for a number another picture 
     console.log(JSON.stringify({ alone: range(), figure: range(figure), longer: range(longer), small: range(undefined, { initial: 0.2, min: 0.001, max: 4 }) }));
   `);
   // The planned 0.1 to 4.99 becomes the part a triangle with a hypotenuse of 5 can take.
-  assert.deepEqual(result.alone, [3, 0.5, 4.75, 0.02125]);
+  assert.deepEqual(result.alone, [3, 1, 4.75, 0.01875]);
   // A later section's picture on the same number changes nothing: what the first section showed stays as shown.
   assert.deepEqual(result.figure, result.alone);
   // A later triangle with another hypotenuse on the same leg would change it: refused by the rule every shown slider
