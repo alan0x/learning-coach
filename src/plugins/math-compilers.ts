@@ -28,7 +28,7 @@ import { placeValueTimesTenWordsGiveAnswer, timesTenDecimal, timesTenPath, times
 import { compareEnd, comparePracticeOf, compareProblemOf, compareStepOf, compareWordsGiveAnswer, type CompareProblem, type CompareTarget } from "./place-value-compare-moves.js";
 import { plotCurveNumbers, plotSampleNumbers } from "./plot-bindings.js";
 import { buildModelFigure, figureAdder, frameOf } from "./figure.js";
-import { INPUT_SIZE as IMPLEMENTATION_INPUT_SIZE, RIGHT_TRIANGLE_LEG_SHARE, pointMirrorFigure, rightTriangleFigure, shortUnit, type MirrorCoordinate } from "./figure-implementations.js";
+import { INPUT_SIZE as IMPLEMENTATION_INPUT_SIZE, RIGHT_TRIANGLE_LEG_SHARE, pointMirrorFigure, rightTriangleFigure, shortUnit, sixDecimals, type MirrorCoordinate } from "./figure-implementations.js";
 import { planPlotView, type PlotView } from "../plot-view-planner.js";
 import { parseModelFormula } from "./math-formulas.js";
 import { compileMathExpression, type AuthoringAction } from "octos-lesson-language";
@@ -870,10 +870,12 @@ function compileRightTriangleLeg(
   allowParameterKeys(input, ["title", "leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label"], path);
   const legNumber = content.numbers?.[0];
   const definition = legNumber ? numberDefinition(plan, legNumber, `${path}.numbers[0]`) : undefined;
-  const hypotenuse = input.hypotenuse;
-  if (typeof hypotenuse !== "number" || !Number.isFinite(hypotenuse) || hypotenuse <= 0) {
+  if (typeof input.hypotenuse !== "number" || !Number.isFinite(input.hypotenuse) || input.hypotenuse <= 0) {
     fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.hypotenuse`, "write hypotenuse as a positive number: the hypotenuse's length");
   }
+  // Lengths are judged as the picture's formula reads them, to six decimals: two that differ only past that are one
+  // length there, and are refused as one.
+  const hypotenuse = sixDecimals(input.hypotenuse);
   if (hypotenuse < IMPLEMENTATION_INPUT_SIZE.min || hypotenuse > IMPLEMENTATION_INPUT_SIZE.max) {
     fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.hypotenuse`, `the hypotenuse (${hypotenuse}) must be from ${IMPLEMENTATION_INPUT_SIZE.min} to ${IMPLEMENTATION_INPUT_SIZE.max}`);
   }
@@ -881,9 +883,9 @@ function compileRightTriangleLeg(
   if (!definition && input.leg === undefined) {
     fail("LESSON_PLAN_CAPABILITY_PARAMETER", legPath, "write leg as a positive number: the known leg's length");
   }
-  const leg = definition?.initial ?? optionalNumber(input.leg, 0, legPath);
+  const leg = definition?.initial ?? sixDecimals(optionalNumber(input.leg, 0, legPath));
   if (!(leg > 0 && leg < hypotenuse)) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", legPath, `the leg (${leg}) must be shorter than the hypotenuse (${hypotenuse})`);
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", legPath, `the leg (${leg}) must be shorter than the hypotenuse (${hypotenuse}), read to six decimals`);
   }
   // The range is the component's (math-hooks fit_numbers), fitted before this runs.
   if (definition && !(definition.min > 0 && definition.max < hypotenuse)) {

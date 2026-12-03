@@ -63,11 +63,16 @@ const generate = (cases) => withTrials(`
       const drafts = plan.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }));
       const outline = stagedOutline(plan, drafts);
       let calls = 0;
+      let offered;
       const records = [];
       const generated = await api.generateLessonPlanWithModel(async (request) => {
         calls += 1;
         if (calls > 3) throw new Error("unexpected extra model request");
-        if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, outline, bootstrapSectionFromExact(outline, drafts[0]));
+        if (request.label === "lesson-plan-bootstrap") {
+          // The rows the model receives in its first request: [features, numbers, purpose].
+          offered = JSON.parse(request.prompt).visual_recipes.map(([features, numbers]) => [features, numbers]);
+          return bootstrapModelResponse(request, outline, bootstrapSectionFromExact(outline, drafts[0]));
+        }
         return JSON.stringify(drafts[request.section - 1]);
       }, { turn_id: "implementation", learner_request: "q", language: "zh-CN" },
         { max_attempts_per_part: 1, on_program_adjustment: (adjustment) => records.push(adjustment.reason) });
@@ -84,7 +89,7 @@ const generate = (cases) => withTrials(`
         return { stop, points: drawn.points.map((point) => [point.x, point.y]), axes: drawn.axes };
       });
       out[id] = {
-        content: write.content, bindings: (write.content.bindings ?? []).map((binding) => [binding.target, binding.expression]), played, calls, records: [...new Set(records)],
+        content: write.content, bindings: (write.content.bindings ?? []).map((binding) => [binding.target, binding.expression]), played, calls, offered, records: [...new Set(records)],
         variables: variables.map((variable) => ({ as: variable.as, label: variable.label, unit: variable.unit, initial: variable.initial, min: variable.min, max: variable.max, slider: variable.control?.kind === "slider" })),
         // What each section does to a slider, and the tasks that ask the learner to drag one.
         animations: steps.flatMap((step, index) => step.beats.flatMap((beat) => beat.actions).filter((action) => action.do === "animate").map((action) => [index + 1, action.variable, action.value])),
@@ -145,7 +150,18 @@ test("the implementations are trials: installed by the math plugin, offered only
   assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-11), ["leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label", "point_x", "point_y", "mirror_axis", "point_label", "image_label"]);
 });
 
-test("each component lists its numbers by name, as the other slider components do, and the model sees the list in the first request", () => {
+test("the first request the model receives lists each component's numbers by name", () => {
+  const result = generate({ triangle: { ...TRIANGLE, planned: [LEG] }, mirror: { ...MIRROR, planned: XY } });
+  ok(result);
+  // Read from the request itself (the stubbed model's first call), not from the registry.
+  for (const id of ["triangle", "mirror"]) {
+    const rows = new Map(result[id].offered.map(([features, numbers]) => [features.join(), numbers]));
+    assert.deepEqual(rows.get("right_triangle_leg"), ["leg"], id);
+    assert.deepEqual(rows.get("point_mirror_in_axis"), ["point_x", "point_y"], id);
+  }
+});
+
+test("each component lists its numbers by name, as the other slider components do, in the registry and the schemas", () => {
   const offered = withTrials(`
     const api = await import(${here("../lesson-plan.js")});
     const createOf = (schema, name) => {
@@ -283,7 +299,7 @@ test("with no number for an input the picture is drawn still from the passed val
   assert.deepEqual([result.mirror.bindings, result.mirror.variables], [[], []]);
 });
 
-test("the mirror image: at every stop of both sliders the image is the point's mirror in the named axis, and both stay in the picture", () => {
+test("the mirror image: across both sliders (21 by 21 values, a sample of their stops) the image is the point's mirror in the named axis, and both stay in the picture", () => {
   const wide = [planned(3, -10, 10, "横坐标"), planned(2, -10, 10, "纵坐标")];
   const result = generate({
     listed: { ...MIRROR, planned: XY, listed: [1, 2] },
@@ -373,6 +389,57 @@ test("the leg's range is what the triangle can be, for a number another picture 
   assert.match(result.longer, /without changing number 1 in the published graph/u);
   // The leg's own start is never left out of its range.
   assert.deepEqual(result.small.slice(0, 3), [0.2, 0.2, 4]);
+});
+
+test("a later triangle never changes a slider an earlier section has shown, also when the two ranges have one width (and so one step)", () => {
+  const result = withTrials(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { samplePlan } = await import(${here("./sample-plans.mjs")});
+    const range = (first, later, start) => {
+      const plan = samplePlan("process_diagram");
+      plan.numbers = [{ label: "leg", student_control: { kind: "slider", step: 0.5 }, ...start }];
+      const [one, two] = plan.sections;
+      one.moments[0].actions[0].content = { capability: "right_triangle_leg", parameters: first, numbers: [1] };
+      one.reusable_items[0].capability = "right_triangle_leg";
+      two.reusable_items = [{ kind: "board_item", board_kind: "visual", capability: "right_triangle_leg" }];
+      two.moments[0].actions.push({ action: "create", kind: "visual", role: "diagram", content: { capability: "right_triangle_leg", parameters: later, numbers: [1] }, reusable_item: 1,
+        placement: { relation: "below", reference: { source: "reusable", section: 1, item: 1 }, gap: "normal" } });
+      try {
+        const [number] = api.compileAndValidateLessonPlan(plan, { language: "zh-CN" }).lesson.lesson.variables;
+        return [number.initial, number.min, number.max];
+      } catch (error) { return error.path + ": " + error.message; }
+    };
+    console.log(JSON.stringify({
+      // 9.25 to 16.75 and 1.9 to 9.4 are both 7.5 wide: the step is 0.0375 either way.
+      sameWidth: range({ leg: 9.4, hypotenuse: 20 }, { leg: 9.4, hypotenuse: 9.5 }, { initial: 9.4, min: 9.25, max: 16.75 }),
+      // A later triangle the shown range already fits changes nothing and is drawn.
+      fits: range({ leg: 3, hypotenuse: 5 }, { leg: 3, hypotenuse: 5.5 }, { initial: 3, min: 1.2, max: 4 }),
+    }));
+  `);
+  assert.match(result.sameWidth, /sections\[1\].*without changing number 1 in the published graph/u);
+  assert.deepEqual(result.fits, [3, 1.2, 4]);
+});
+
+test("lengths are judged as the picture reads them, to six decimals; a fixed mirror point and its image are rounded once", () => {
+  const result = compile({
+    // 0.0010003 and 0.0010004 are one length to six decimals: no triangle, still or moving.
+    still: { capability: "right_triangle_leg", parameters: { leg: 0.0010003, hypotenuse: 0.0010004 } },
+    moving: { capability: "right_triangle_leg", parameters: { leg: 0.0010003, hypotenuse: 0.0010004 }, listed: [1], numbers: [planned(0.0010003, 0.0005, 0.00100035, "leg")] },
+    decimals: { capability: "right_triangle_leg", parameters: { leg: 7.25, hypotenuse: 12.75 } },
+    right: { capability: "point_mirror_in_axis", parameters: { point_x: 0.0000005, point_y: 3, mirror_axis: "y" } },
+    left: { capability: "point_mirror_in_axis", parameters: { point_x: -0.0000005, point_y: 3, mirror_axis: "y" } },
+    below: { capability: "point_mirror_in_axis", parameters: { point_x: 2, point_y: -0.0000005, mirror_axis: "x" } },
+  });
+  for (const id of ["still", "moving"]) {
+    assert.equal(result[id].error, "LESSON_PLAN_CAPABILITY_PARAMETER", id);
+    assert.match(result[id].message, /must be shorter than the hypotenuse \(0\.001\), read to six decimals/u, id);
+  }
+  const place = (id) => result[id].content.points.map((point) => [point.x, point.y]);
+  assert.ok(Math.abs(place("decimals")[2][1] - Math.sqrt(12.75 ** 2 - 7.25 ** 2)) < 1e-9);
+  // The image is the written point with one sign changed, whatever the rounding did to it.
+  for (const id of ["right", "left"]) { const [[x, y], [mx, my]] = place(id); assert.deepEqual([mx, my], [x === 0 ? 0 : -x, y], id); }
+  assert.deepEqual(place("right"), [[0.000001, 3], [-0.000001, 3]]);
+  { const [[x, y], [mx, my]] = place("below"); assert.deepEqual([mx, my], [x, y === 0 ? 0 : -y]); }
 });
 
 test("the right triangle refuses what cannot be a triangle, with the fact", () => {

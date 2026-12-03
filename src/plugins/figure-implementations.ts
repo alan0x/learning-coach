@@ -18,9 +18,14 @@ export const INPUT_SIZE = { min: 0.001, max: 1_000_000 } as const;
 /** The longest unit the geometry player writes. */
 const UNIT_LENGTH = 16;
 
+/** A value as a figure formula reads it: to six decimals. What is checked is what is drawn. */
+export function sixDecimals(value: number): number {
+  return Math.round(value * 1e6) / 1e6;
+}
+
 /** A number as a figure formula takes it: plain digits, at most six decimals, never an exponent. */
 function numeral(value: number): string {
-  return String(Math.round(value * 1e6) / 1e6);
+  return String(sixDecimals(value));
 }
 
 /** A unit the player can write (its limit counts UTF-16 units), or none. */
@@ -67,18 +72,18 @@ export function rightTriangleFigure(input: {
 
 /**
  * The leg's range the triangle allows: inside the hypotenuse's share, keeping what the lesson planned where it fits and
- * never leaving out the leg's own start. Fitting twice changes nothing.
+ * never leaving out the leg's own start; none when the number is left as written. Taking it twice changes nothing.
  */
-export function fitRightTriangleLeg(definition: NumberDefinition, hypotenuse: number): void {
-  if (!(hypotenuse > 0)) return;
-  // A start the triangle cannot have is left as written: the compiler says so (it is the question's own number).
-  if (!(definition.initial > 0 && definition.initial < hypotenuse)) return;
+export function rightTriangleLegRange(definition: Pick<NumberDefinition, "initial" | "min" | "max">, hypotenuse: number): { min: number; max: number } | undefined {
+  if (!(hypotenuse > 0)) return undefined;
+  // A start the triangle cannot have is left as written (it is the question's own number): the compiler refuses one at
+  // or past the hypotenuse; one at or below zero is raised by the rule every positive number has, as a radius is.
+  if (!(definition.initial > 0 && definition.initial < hypotenuse)) return undefined;
   const allowed = { min: hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.min, max: hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max };
   let min = Math.max(definition.min, allowed.min);
   let max = Math.min(definition.max, allowed.max);
   if (!(min < max)) { min = allowed.min; max = allowed.max; }
-  definition.min = Math.min(min, definition.initial);
-  definition.max = Math.max(max, definition.initial);
+  return { min: Math.min(min, definition.initial), max: Math.max(max, definition.initial) };
 }
 
 /** One coordinate of the mirrored point: a lesson number with its range, or the value passed. */
@@ -94,7 +99,9 @@ export function pointMirrorFigure(input: {
   labels: { point: string; image: string };
 }): FigureJson {
   const written = (coordinate: MirrorCoordinate) => ("number" in coordinate ? `n${coordinate.number}` : numeral(coordinate.value));
-  const minus = (coordinate: MirrorCoordinate) => ("number" in coordinate ? `-n${coordinate.number}` : numeral(-coordinate.value));
+  // The image's fixed coordinate is the written one with its sign changed: rounded once, so 0.0000005 does not become
+  // 0.000001 on one side and 0 on the other.
+  const minus = (coordinate: MirrorCoordinate) => ("number" in coordinate ? `-n${coordinate.number}` : numeral(-sixDecimals(coordinate.value)));
   const reach = (coordinate: MirrorCoordinate) => ("number" in coordinate ? { min: coordinate.min, max: coordinate.max } : { min: coordinate.value, max: coordinate.value });
   // The mirrored coordinate runs both ways from the axis; the other one keeps the axis in view.
   const both = (range: { min: number; max: number }) => { const far = Math.ceil(Math.max(Math.abs(range.min), Math.abs(range.max))) + 1; return { min: -far, max: far }; };

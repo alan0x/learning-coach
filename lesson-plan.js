@@ -22689,8 +22689,11 @@ function figureAdder(options) {
 // src/plugins/figure-implementations.ts
 var INPUT_SIZE = { min: 1e-3, max: 1e6 };
 var UNIT_LENGTH = 16;
+function sixDecimals(value2) {
+  return Math.round(value2 * 1e6) / 1e6;
+}
 function numeral3(value2) {
-  return String(Math.round(value2 * 1e6) / 1e6);
+  return String(sixDecimals(value2));
 }
 function shortUnit(unit5) {
   const text5 = typeof unit5 === "string" ? unit5.trim() : "";
@@ -22717,9 +22720,9 @@ function rightTriangleFigure(input) {
     ...input.unit ? { unit: input.unit } : {}
   };
 }
-function fitRightTriangleLeg(definition, hypotenuse) {
-  if (!(hypotenuse > 0)) return;
-  if (!(definition.initial > 0 && definition.initial < hypotenuse)) return;
+function rightTriangleLegRange(definition, hypotenuse) {
+  if (!(hypotenuse > 0)) return void 0;
+  if (!(definition.initial > 0 && definition.initial < hypotenuse)) return void 0;
   const allowed = { min: hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.min, max: hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max };
   let min = Math.max(definition.min, allowed.min);
   let max = Math.min(definition.max, allowed.max);
@@ -22727,12 +22730,11 @@ function fitRightTriangleLeg(definition, hypotenuse) {
     min = allowed.min;
     max = allowed.max;
   }
-  definition.min = Math.min(min, definition.initial);
-  definition.max = Math.max(max, definition.initial);
+  return { min: Math.min(min, definition.initial), max: Math.max(max, definition.initial) };
 }
 function pointMirrorFigure(input) {
   const written = (coordinate) => "number" in coordinate ? `n${coordinate.number}` : numeral3(coordinate.value);
-  const minus = (coordinate) => "number" in coordinate ? `-n${coordinate.number}` : numeral3(-coordinate.value);
+  const minus = (coordinate) => "number" in coordinate ? `-n${coordinate.number}` : numeral3(-sixDecimals(coordinate.value));
   const reach = (coordinate) => "number" in coordinate ? { min: coordinate.min, max: coordinate.max } : { min: coordinate.value, max: coordinate.value };
   const both = (range) => {
     const far = Math.ceil(Math.max(Math.abs(range.min), Math.abs(range.max))) + 1;
@@ -23893,6 +23895,24 @@ var BASE_TEN_COUNT_NAMES = {
   "en-US": ["ones", "tens", "hundreds"],
   "zh-CN": ["\u4E00\u7684\u4E2A\u6570", "\u5341\u7684\u4E2A\u6570", "\u767E\u7684\u4E2A\u6570"]
 };
+function shownBefore(plan, content, number) {
+  let shown = false;
+  for (const [sectionIndex, section] of plan.sections.entries()) {
+    let shownHere = false;
+    for (const [momentIndex, moment] of section.moments.entries()) {
+      for (const [actionIndex, action] of moment.actions.entries()) {
+        if (action.action !== "create" && action.action !== "revise" || action.kind !== "visual") continue;
+        if (action.content === content) {
+          return shown ? `$lessonPlan.sections[${sectionIndex}].moments[${momentIndex}].actions[${actionIndex}].content.parameters` : void 0;
+        }
+        const other = action.content;
+        if (recipeDeclares(other.capability, "ranges_fixed_once_shown") && other.numbers?.includes(number)) shownHere = true;
+      }
+    }
+    shown ||= shownHere;
+  }
+  return void 0;
+}
 var MATH_HOOKS = {
   // OLL 0021 amendment 2, rule 2: a card first written without its values takes them from the first later
   // create that has them. The model often writes the shape and view first and the values in a later moment;
@@ -24128,7 +24148,9 @@ var MATH_HOOKS = {
   },
   // Implementations on the figure (owner, 2026-12-03). The lesson's numbers are the component's inputs, in the order
   // the outline request gives. The leg's range is what the triangle can be: a bound of the picture, as a `bounded`
-  // input's is, so it holds for a number another picture shares too (and never changes when a later section shares it).
+  // input's is, so it holds for a number another picture shares too. A range an earlier section has shown is never
+  // changed: a later triangle that would need another one is refused, as the compiler refuses any change to a shown
+  // slider (it sees only a changed step, and two ranges of one width have the same step).
   right_triangle_leg: {
     numbers_from_parameters: (_parameters, context) => inputsInOrder(1, context.numberCount),
     fit_numbers(content, plan) {
@@ -24136,7 +24158,13 @@ var MATH_HOOKS = {
       const definition = leg ? plan.numbers?.[leg - 1] : void 0;
       const hypotenuse = inputValue(content.parameters?.hypotenuse);
       if (!leg || !definition || hypotenuse === void 0) return /* @__PURE__ */ new Map();
-      fitRightTriangleLeg(definition, hypotenuse);
+      const range = rightTriangleLegRange(definition, sixDecimals(hypotenuse));
+      if (range && (range.min !== definition.min || range.max !== definition.max)) {
+        const here = shownBefore(plan, content, leg);
+        if (here) fail2("LESSON_PLAN_INTERACTION_MISMATCH", here, `Use a number that fits this visual without changing number ${leg} in the published graph`);
+        definition.min = range.min;
+        definition.max = range.max;
+      }
       return /* @__PURE__ */ new Map([[leg, 0]]);
     }
   },
@@ -26979,10 +27007,10 @@ function compileRightTriangleLeg(base, content, role, placement, plan, path) {
   allowParameterKeys(input, ["title", "leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label"], path);
   const legNumber = content.numbers?.[0];
   const definition = legNumber ? numberDefinition(plan, legNumber, `${path}.numbers[0]`) : void 0;
-  const hypotenuse = input.hypotenuse;
-  if (typeof hypotenuse !== "number" || !Number.isFinite(hypotenuse) || hypotenuse <= 0) {
+  if (typeof input.hypotenuse !== "number" || !Number.isFinite(input.hypotenuse) || input.hypotenuse <= 0) {
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.hypotenuse`, "write hypotenuse as a positive number: the hypotenuse's length");
   }
+  const hypotenuse = sixDecimals(input.hypotenuse);
   if (hypotenuse < INPUT_SIZE.min || hypotenuse > INPUT_SIZE.max) {
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.hypotenuse`, `the hypotenuse (${hypotenuse}) must be from ${INPUT_SIZE.min} to ${INPUT_SIZE.max}`);
   }
@@ -26990,9 +27018,9 @@ function compileRightTriangleLeg(base, content, role, placement, plan, path) {
   if (!definition && input.leg === void 0) {
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", legPath, "write leg as a positive number: the known leg's length");
   }
-  const leg = definition?.initial ?? optionalNumber(input.leg, 0, legPath);
+  const leg = definition?.initial ?? sixDecimals(optionalNumber(input.leg, 0, legPath));
   if (!(leg > 0 && leg < hypotenuse)) {
-    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", legPath, `the leg (${leg}) must be shorter than the hypotenuse (${hypotenuse})`);
+    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", legPath, `the leg (${leg}) must be shorter than the hypotenuse (${hypotenuse}), read to six decimals`);
   }
   if (definition && !(definition.min > 0 && definition.max < hypotenuse)) {
     fail2(
