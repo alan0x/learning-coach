@@ -134,8 +134,14 @@ test("an added segment whose two ends stay at one place is left out and recorded
       segments: [{ from: "P", to: "D", label: "直径 PD" }, { from: "O", to: "B" }] }];
     const recorded = [];
     let calls = 0;
+    const later = [];
     const generated = await api.generateLessonPlanWithModel(async (request) => {
       calls += 1;
+      if (request.section === 3) {
+        const find = (value) => !value || typeof value !== "object" ? undefined : value.figure_on_board ?? Object.values(value).map(find).find(Boolean);
+        let prompt; try { prompt = JSON.parse(request.prompt); } catch { prompt = undefined; }
+        later.push(prompt ? (find(prompt)?.segments ?? []).map((segment) => segment.from + segment.to) : String(request.prompt).slice(0, 300));
+      }
       if (calls > 6) throw new Error("unexpected extra model request");
       if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, outline, bootstrapSectionFromExact(outline, drafts[0]));
       return JSON.stringify(drafts[request.section - 1]);
@@ -145,12 +151,81 @@ test("an added segment whose two ends stay at one place is left out and recorded
     const write = actions.find((action) => action.kind === "geometry");
     const revise = actions.find((action) => action.do === "revise" && action.target === write.as);
     const label = (alias) => revise.content.points.find((point) => point.as === alias)?.label;
+    const board = later;
     console.log(JSON.stringify({ calls, segments: revise.content.segments.map((segment) => [label(segment.from), label(segment.to), segment.label ?? null]),
-      left: recorded.filter((adjustment) => adjustment.reason === "card_add_left_out").map((adjustment) => adjustment.detail) }));
+      left: recorded.filter((adjustment) => adjustment.reason === "card_add_left_out").map((adjustment) => adjustment.detail), board }));
   `);
   assert.deepEqual(result.segments, [["P", "A", null], ["P", "B", null], ["O", "B", null]], JSON.stringify(result));
   assert.equal(result.left.length, 1);
   assert.match(result.left[0], /segments\[0\]: left out, its two ends "P" and "D" are at one place: it would draw nothing/u);
+  // Codex review of #235: section 3 reuses the figure and is told the parts as kept, without PD.
+  assert.ok(result.board.length > 0, "section 3 is told the figure on the board");
+  for (const segments of result.board) assert.deepEqual(segments, ["PA", "PB", "OB"], JSON.stringify(result.board));
+});
+
+// Codex review of #235, round 1: a figure with a later moment's parts, compiled through the real path.
+const addScript = (cases) => `
+  const api = await import(${here("../lesson-plan.js")});
+  const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+  const out = {};
+  for (const [id, { figure, parts, numbers }] of ${JSON.stringify(cases)}) {
+    const plan = structuredClone(retiredCubeCourse);
+    if (numbers) plan.numbers = numbers; else delete plan.numbers;
+    for (const section of plan.sections) {
+      for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
+      if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
+      if (!section.student_activities?.length) delete section.student_activities;
+      for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
+      for (const moment of section.moments) for (const action of moment.actions) {
+        if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure }, ...(numbers ? { numbers: [1] } : {}) };
+      }
+    }
+    const item = plan.sections[0].reusable_items.findIndex((each) => each.capability === "figure") + 1;
+    plan.sections[1].moments[0].actions.push({ action: "card_add", card: { section: 1, item }, parts });
+    try {
+      const compiled = api.compileAndValidateLessonPlan(plan, { language: "zh-CN" });
+      const revise = compiled.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).find((action) => action.do === "revise");
+      const label = (alias) => revise.content.points.find((point) => point.as === alias)?.label;
+      out[id] = { segments: revise ? revise.content.segments.filter((segment) => !/side/u.test(segment.as)).map((segment) => label(segment.from) + label(segment.to)) : null,
+        left: compiled.view_adjustments.filter((each) => each.reason === "card_add_left_out").map((each) => each.detail) };
+    } catch (error) {
+      out[id] = { error: error.code, message: error.message };
+    }
+  }
+  console.log(JSON.stringify(out));
+`;
+const CIRCLE = { frame: "plain", points: [{ name: "O", x: "0", y: "0" }, { name: "P", x: "-4", y: "0" }, { name: "B", x: "0", y: "4" }], segments: [{ from: "P", to: "B" }] };
+
+test("an added segment from a point to itself is left out and recorded; records name a part by the moment's own index", () => {
+  const result = withTrial(addScript([
+    ["self", { figure: CIRCLE, parts: { segments: [{ from: "P", to: "P" }, { from: "O", to: "B" }] } }],
+    ["skipped", { figure: CIRCLE, parts: { points: [{ name: "D", x: "-4", y: "0" }], segments: [null, { from: "P", to: "D" }, { from: "O", to: "B" }] } }],
+  ]));
+  assert.deepEqual(result.self.segments, ["PB", "OB"], JSON.stringify(result.self));
+  assert.match(result.self.left.join("\n"), /segments\[0\]: left out, its two ends are the one point "P": it would draw nothing/u);
+  assert.deepEqual(result.skipped.segments, ["PB", "OB"], JSON.stringify(result.skipped));
+  assert.match(result.skipped.left.join("\n"), /segments\[1\]: left out, its two ends "P" and "D" are at one place/u);
+});
+
+test("an added segment with length between the ends of a number's range is kept", () => {
+  const result = withTrial(addScript([["between", {
+    numbers: [{ initial: 1, min: 0, max: 2, label: "t" }],
+    figure: { frame: "plain", points: [{ name: "A", x: "0", y: "0" }, { name: "B", x: "n1*(n1-1)*(n1-2)", y: "0" }, { name: "C", x: "0", y: "3" }], segments: [{ from: "A", to: "C" }],
+      lesson_numbers: [{ number: "n1", is: "x", points: ["B"] }] },
+    parts: { segments: [{ from: "A", to: "B" }] },
+  }]]));
+  assert.deepEqual(result.between.segments, ["AC", "AB"], JSON.stringify(result.between));
+  assert.deepEqual(result.between.left, []);
+});
+
+test("a line's direction on a point given by x and y is left out and recorded, never read as an angle", () => {
+  const figure = { frame: "plain", points: [{ name: "O", x: "0", y: "0" }, { name: "A", x: "1", y: "2", on: "line", of: ["O"], line_angle: "n1" }, { name: "B", x: "n1", y: "0" }],
+    segments: [{ from: "O", to: "A" }, { from: "O", to: "B" }] };
+  const wired = wire(figure, [{ initial: 3, min: 1, max: 5, label: "长", unit: "cm" }]);
+  assert.equal(wired.parameters.figure.points[1].line_angle, undefined);
+  assert.match(wired.records.find((record) => record.reason === "figure_point_settled").detail, /points\[1\]: A's line_angle "n1" means nothing for a point given by x and y and is left out/u);
+  const compiled = withTrial(compileScript([["coordinates", { numbers: [{ initial: 3, min: 1, max: 5, label: "长", unit: "cm" }], figure }]]));
+  assert.equal(compiled.coordinates.error, undefined, compiled.coordinates.message);
 });
 
 test("the card text names no example question's scene", () => {

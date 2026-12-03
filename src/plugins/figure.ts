@@ -48,7 +48,7 @@ function figureValues(figure: FigureRecord): Array<{ value: Json; angle: boolean
     // Radii mean something only for a crossing of circles (review of #228: a leftover one on lines declared a dead slider).
     if (point.crossing === "circles") for (const radius of Array.isArray(point.radii) ? point.radii : []) values.push({ value: radius, angle: false });
     // A line through one point in a direction (after paid run 4): the direction means something only there.
-    if (point.on === "line" && Array.isArray(point.of) && point.of.length === 1) values.push({ value: point.line_angle, angle: true });
+    if (wayOf(point) === "from" && point.on === "line" && Array.isArray(point.of) && point.of.length === 1) values.push({ value: point.line_angle, angle: true });
   }
   for (const circle of list(figure.circles)) values.push({ value: circle.radius, angle: false });
   for (const arc of list(figure.arcs)) values.push({ value: arc.radius, angle: false }, { value: arc.from, angle: true }, { value: arc.to, angle: true });
@@ -340,9 +340,16 @@ export function settleFigure(figure: Json, plan: LessonPlan): { figure: Json; se
     const candidate: FigureRecord = structuredClone(figure);
     const notes: string[] = [];
     (candidate.points as Json[]).forEach((point, index) => {
-      if (!isRecord(point) || wayOf(point) !== "from") return;
+      if (!isRecord(point)) return;
       const pointName = typeof point.name === "string" ? point.name.trim() : "";
       const at = `points[${index}]`;
+      // A line's direction means something only for a point placed from another on a line through one point (after paid
+      // run 4): left out elsewhere, also on a point given by x and y (Codex review of #235: kept there, read as an angle).
+      if (present(point.line_angle) && !(wayOf(point) === "from" && point.on === "line" && Array.isArray(point.of) && point.of.length === 1)) {
+        notes.push(`${at}: ${pointName}'s line_angle ${JSON.stringify(point.line_angle)} means nothing ${wayOf(point) !== "from" ? `for a point given ${point.crossing !== undefined ? "as a crossing" : point.move !== undefined ? "by a move" : "by x and y"}` : point.on === "line" ? "with two points on its line" : "where it lies on no line"} and is left out`);
+        delete point.line_angle;
+      }
+      if (wayOf(point) !== "from") return;
       const kept = keep.get(index);
       if (kept) {
         const other = kept === "distance" ? "angle" : "distance";
@@ -356,11 +363,6 @@ export function settleFigure(figure: Json, plan: LessonPlan): { figure: Json; se
       if (present(point.angle_from) && !present(point.angle)) {
         notes.push(`${at}: ${pointName} has no angle: its angle_from ${JSON.stringify(point.angle_from)} is left out`);
         delete point.angle_from;
-      }
-      // A line's direction means something only for a line through one point (after paid run 4): left out elsewhere.
-      if (present(point.line_angle) && !(point.on === "line" && Array.isArray(point.of) && point.of.length === 1)) {
-        notes.push(`${at}: ${pointName}'s line_angle ${JSON.stringify(point.line_angle)} means nothing ${point.on === "line" ? "with two points on its line" : "where it lies on no line"} and is left out`);
-        delete point.line_angle;
       }
       const sideMeans = (present(point.angle_from) && present(point.angle)) || (point.on === "circle" && present(point.distance) && !present(point.angle));
       if (present(point.side) && !sideMeans) {
@@ -761,7 +763,7 @@ export function figureAdder(options: {
   as: string; role: string; place: FigureInput["place"]; title: string | undefined; figure: Json; plan: LessonPlan; reason: string;
   /** The axes the figure was written with: a revision keeps them, growing only where new parts need room. */
   axes?: FigureInput["keep_axes"];
-}): (parts: Record<string, unknown>, path: string) => { actions: AuthoringAction[]; left_out: string[]; settled: string[] } {
+}): (parts: Record<string, unknown>, path: string) => { actions: AuthoringAction[]; left_out: string[]; settled: string[]; kept: Record<string, FigureRecord[]> } {
   let current = isRecord(options.figure) ? structuredClone(options.figure) : {};
   let axes = options.axes;
   const own = new Set(figureNumbers({ figure: current }));
@@ -770,17 +772,29 @@ export function figureAdder(options: {
     if (unknown !== undefined) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${unknown}`, `a figure takes added ${FIGURE_PART_FIELDS.join(", ")}`);
     let next: FigureRecord = structuredClone(current);
     for (const field of FIGURE_PART_FIELDS) {
-      const added = parts[field];
-      if (added === undefined || added === null) continue;
-      if (!Array.isArray(added)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}`, "a list of parts");
+      const written = parts[field];
+      if (written === undefined || written === null) continue;
+      if (!Array.isArray(written)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}`, "a list of parts");
       // An added part appears at the moment that adds it; a step number would hide it then (review of #229, Codex).
-      added.forEach((part, index) => {
+      written.forEach((part, index) => {
         if (part && typeof part === "object" && present((part as Record<string, Json>).appears)) {
           fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}[${index}].appears`, "an added part appears at the moment that adds it: it takes no appears");
         }
       });
-      next[field] = [...list(next[field]), ...added];
     }
+    const leftOut: string[] = [];
+    // Each added part with the moment's own index (Codex review of #235: a record named a part's place after non-parts
+    // were dropped). An added segment from a point to itself draws nothing: left out and recorded, never refused.
+    const addedParts = (field: string) => (Array.isArray(parts[field]) ? parts[field] as Json[] : []).flatMap((part, index) => {
+      if (!isRecord(part)) return [];
+      if (field === "segments" && typeof part.from === "string" && part.from === part.to) {
+        leftOut.push(`${path}.segments[${index}]: left out, its two ends are the one point ${JSON.stringify(part.from)}: it would draw nothing`);
+        return [];
+      }
+      return [{ part, index }];
+    });
+    const added = Object.fromEntries(FIGURE_PART_FIELDS.map((field) => [field, addedParts(field)]));
+    for (const field of FIGURE_PART_FIELDS) if (added[field]!.length) next[field] = [...list(next[field]), ...added[field]!.map(({ part }) => part)];
     // Step B: the added points settled before anything reads them (Codex review of #234: an angle left out by settling
     // was checked for degrees first and refused).
     const settledNext = settleFigure(next, options.plan);
@@ -795,9 +809,8 @@ export function figureAdder(options: {
       (_match, field: string, index: string) => Number(index) >= drawn[field]! ? `${path}.${field}[${Number(index) - drawn[field]!}]` : `${path} (the figure's ${field}[${index}], already drawn)`);
     const build = (figure: FigureRecord, plan = options.plan) =>
       buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure, plan, path, ...(axes ? { keep_axes: axes } : {}) });
-    const leftOut: string[] = [];
     // The moment's own index of each added segment in `next`, after the figure's own (the kept ones, where some are left out).
-    let addedSegments = list(parts.segments).map((_part, index) => index);
+    let addedSegments = added.segments!.map(({ index }) => index);
     let built: ReturnType<typeof buildModelFigure>;
     try {
       built = build(next);
@@ -817,7 +830,7 @@ export function figureAdder(options: {
       let kept: FigureRecord = structuredClone(current);
       addedSegments = [];
       for (const field of FIGURE_PART_FIELDS) {
-        list(parts[field]).forEach((part, index) => {
+        added[field]!.forEach(({ part, index }) => {
           const candidate: FigureRecord = { ...kept, [field]: [...list(kept[field]), part] };
           try { build(candidate); kept = candidate; if (field === "segments") addedSegments.push(index); } catch (partError) {
             leftOut.push(`${path}.${field}[${index}]: left out, it does not hold as the lesson numbers move: ${ownPath((partError as Error).message)}`);
@@ -839,15 +852,20 @@ export function figureAdder(options: {
       next = { ...next, segments: segments.filter((_part, index) => !coincident.has(index)) };
       built = build(next);
     }
-    if (FIGURE_PART_FIELDS.every((field) => list(next[field]).length === list(current[field]).length)) return { actions: [], left_out: leftOut, settled: [] };
+    if (FIGURE_PART_FIELDS.every((field) => list(next[field]).length === list(current[field]).length)) return { actions: [], left_out: leftOut, settled: [], kept: {} };
     // The added points settled (step B), named as the moment wrote them; the figure's own were recorded when it was drawn.
     const settled = settledNext.settled.flatMap((note) => {
       const index = Number(/^points\[(\d+)\]/u.exec(note)?.[1] ?? -1);
-      return index >= drawn.points! ? [note.replace(/^points\[\d+\]/u, `${path}.points[${index - drawn.points!}]`)] : [];
+      return index >= drawn.points! ? [note.replace(/^points\[\d+\]/u, `${path}.points[${added.points![index - drawn.points!]?.index ?? index - drawn.points!}]`)] : [];
     });
+    // The parts this moment added, as kept (Codex review of #235: a later section was told of a part left out).
+    const kept = Object.fromEntries(FIGURE_PART_FIELDS.flatMap((field) => {
+      const more = list(next[field]).slice(list(current[field]).length);
+      return more.length ? [[field, more]] : [];
+    }));
     current = next;
     const write = built.actions[0] as { content: Record<string, unknown> };
     axes = frameOf(write.content) ?? axes;
-    return { actions: [{ do: "revise", target: options.as, content: write.content, reason: options.reason } as unknown as AuthoringAction], left_out: leftOut, settled };
+    return { actions: [{ do: "revise", target: options.as, content: write.content, reason: options.reason } as unknown as AuthoringAction], left_out: leftOut, settled, kept };
   };
 }

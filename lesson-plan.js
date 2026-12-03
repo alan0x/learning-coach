@@ -17695,6 +17695,9 @@ function buildFigure(input) {
     if (point.side !== void 0 && point.angle_from === void 0 && !(hasDistance && point.on_circle !== void 0)) {
       throw new FigureError(`${path}.side`, "a side is where an angle measured from angle_from opens, or which of two circles' crossings");
     }
+    if (point.line_angle !== void 0 && !(Array.isArray(point.on_line) && point.on_line.length === 1)) {
+      throw new FigureError(`${path}.line_angle`, "a line's direction goes with one point on the line");
+    }
     if (!lies && !(hasDistance && hasAngle))
       throw new FigureError(path, "a point from another has a distance and an angle, or one of them and on_line or on_circle");
     if (lies && hasDistance === hasAngle) {
@@ -17745,9 +17748,6 @@ function buildFigure(input) {
     }
     if (distance !== void 0 && !(evaluateMathExpression2(distance, initial) > 0)) {
       throw new FigureError(`${path}.distance`, "must be above 0 at the lesson numbers' starting values");
-    }
-    if (point.line_angle !== void 0 && !(Array.isArray(point.on_line) && point.on_line.length === 1)) {
-      throw new FigureError(`${path}.line_angle`, "a line's direction goes with one point on the line");
     }
     let lineHelper;
     const line = point.on_line === void 0 ? void 0 : (() => {
@@ -17949,7 +17949,9 @@ function buildFigure(input) {
   function sideAppears(angle, end) {
     const of = (name) => points.find((point) => point.name === name)?.appears;
     const all2 = [angle.appears, of(angle.at), of(end)].filter((each) => each !== void 0);
-    return all2.filter((each) => each.number === all2[0]?.number).reduce((latest, each) => !latest || each.from > latest.from ? each : latest, void 0);
+    if (all2.some((each) => each.number !== all2[0].number))
+      return null;
+    return all2.reduce((latest, each) => !latest || each.from > latest.from ? each : latest, void 0);
   }
   function appears(raw, path) {
     if (raw === void 0)
@@ -18143,11 +18145,22 @@ function buildFigure(input) {
       ...appears(angle.appears, `${path}.appears`)
     };
   });
+  const checkMoments = [initial, ...sampleCombos, ...jointSweeps.flatMap((sweep) => sweep.values.map((at2) => ({ ...sweep.rest, [sweep.name]: at2 })))];
+  const placeOrNone = (point, combo) => {
+    try {
+      const place5 = placeAt2(point, combo);
+      return place5 && Number.isFinite(place5[0]) && Number.isFinite(place5[1]) ? place5 : void 0;
+    } catch {
+      return void 0;
+    }
+  };
+  const noLater = (part, side) => part === void 0 || side !== void 0 && part.number === side.number && part.from <= side.from;
   const drawnLines = [
-    ...segments.map((segment) => ({ ends: [resolved.get(segment.from), resolved.get(segment.to)], kind: segment.kind ?? "segment" })),
+    ...segments.map((segment) => ({ ends: [resolved.get(segment.from), resolved.get(segment.to)], kind: segment.kind ?? "segment", appears: segment.appears })),
     ...polygons.flatMap((polygon) => polygon.corners.map((corner, k) => ({
       ends: [resolved.get(corner), resolved.get(polygon.corners[(k + 1) % polygon.corners.length])],
-      kind: "segment"
+      kind: "segment",
+      appears: polygon.appears
     })))
   ];
   const coversAt = (vertex, toward, a, b, kind) => {
@@ -18162,37 +18175,43 @@ function buildFigure(input) {
     if (kind === "line")
       return true;
     const along = (p) => ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (length2 * length2);
+    const slack = tolerance / length2;
+    const onInk = (t2) => t2 >= -slack && (kind === "ray" || t2 <= 1 + slack);
     const [v, t] = [along(vertex), along(toward)];
-    const next = v + 1e-6 * Math.sign(t - v);
-    return next >= -1e-12 && (kind === "ray" || next <= 1 + 1e-12);
+    return onInk(v) && onInk(v + Math.sign(t - v) * Math.min(1e-6, 1 / length2));
   };
   const angleSides = [];
-  const sidesDrawn = /* @__PURE__ */ new Set();
+  const sidesDrawn = /* @__PURE__ */ new Map();
   angles.forEach((angle, index) => {
     const vertex = resolved.get(angle.at);
     for (const end of [angle.from, angle.to]) {
       const toward = resolved.get(end);
-      const key = [vertex.alias, toward.alias].sort().join(" ");
-      if (sidesDrawn.has(key))
+      const gate = sideAppears(angle, end);
+      if (gate === null)
         continue;
-      const covered = [initial, ...sampleCombos].every((combo) => {
-        const [v, t] = [placeAt2(vertex, combo), placeAt2(toward, combo)];
+      const key = [vertex.alias, toward.alias].sort().join(" ");
+      if ((sidesDrawn.get(key) ?? []).some((drawn) => noLater(drawn, gate)))
+        continue;
+      const covered = checkMoments.every((combo) => {
+        const [v, t] = [placeOrNone(vertex, combo), placeOrNone(toward, combo)];
         if (!v || !t)
           return true;
-        return drawnLines.some(({ ends, kind }) => {
-          const [a, b] = ends.map((end2) => placeAt2(end2, combo));
+        return drawnLines.some(({ ends, kind, appears: shown }) => {
+          if (!noLater(shown, gate))
+            return false;
+          const [a, b] = ends.map((each) => placeOrNone(each, combo));
           return a !== void 0 && b !== void 0 && coversAt(v, t, a, b, kind);
         });
       });
-      sidesDrawn.add(key);
       if (covered)
         continue;
+      sidesDrawn.set(key, [...sidesDrawn.get(key) ?? [], gate]);
       angleSides.push({
         as: `angle-${index + 1}-side-${end === angle.from ? 1 : 2}`,
         from: vertex.alias,
         to: toward.alias,
         style: "solid",
-        ...appears(sideAppears(angle, end), `angles[${index}].appears`)
+        ...appears(gate, `angles[${index}].appears`)
       });
     }
   });
@@ -18261,8 +18280,8 @@ function buildFigure(input) {
     degree_numbers: [...degreeNumbers],
     coincident_segments: segments.flatMap((segment, index) => {
       const [a, b] = [resolved.get(segment.from), resolved.get(segment.to)];
-      const places = [initial, ...sampleCombos].map((combo) => [placeAt2(a, combo), placeAt2(b, combo)]).filter((pair) => pair[0] !== void 0 && pair[1] !== void 0);
-      return places.length > 0 && places.every(([p, q]) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= 1e-9 * Math.max(1, Math.hypot(p[0], p[1]))) ? [index] : [];
+      const places = checkMoments.map((combo) => [placeOrNone(a, combo), placeOrNone(b, combo)]).filter((pair) => pair[0] !== void 0 && pair[1] !== void 0);
+      return places.length > 0 && places.every(([p, q]) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= 1e-12 * Math.max(1, Math.hypot(...p), Math.hypot(...q))) ? [index] : [];
     })
   };
 }
@@ -21820,7 +21839,7 @@ function figureValues(figure) {
     if (point.move === "turn") values.push({ value: by[0], angle: true });
     if (point.move === "scale") values.push({ value: by[0], angle: false });
     if (point.crossing === "circles") for (const radius of Array.isArray(point.radii) ? point.radii : []) values.push({ value: radius, angle: false });
-    if (point.on === "line" && Array.isArray(point.of) && point.of.length === 1) values.push({ value: point.line_angle, angle: true });
+    if (wayOf(point) === "from" && point.on === "line" && Array.isArray(point.of) && point.of.length === 1) values.push({ value: point.line_angle, angle: true });
   }
   for (const circle of list3(figure.circles)) values.push({ value: circle.radius, angle: false });
   for (const arc of list3(figure.arcs)) values.push({ value: arc.radius, angle: false }, { value: arc.from, angle: true }, { value: arc.to, angle: true });
@@ -22050,9 +22069,14 @@ function settleFigure(figure, plan) {
     const candidate2 = structuredClone(figure);
     const notes2 = [];
     candidate2.points.forEach((point, index) => {
-      if (!isRecord(point) || wayOf(point) !== "from") return;
+      if (!isRecord(point)) return;
       const pointName = typeof point.name === "string" ? point.name.trim() : "";
       const at2 = `points[${index}]`;
+      if (present(point.line_angle) && !(wayOf(point) === "from" && point.on === "line" && Array.isArray(point.of) && point.of.length === 1)) {
+        notes2.push(`${at2}: ${pointName}'s line_angle ${JSON.stringify(point.line_angle)} means nothing ${wayOf(point) !== "from" ? `for a point given ${point.crossing !== void 0 ? "as a crossing" : point.move !== void 0 ? "by a move" : "by x and y"}` : point.on === "line" ? "with two points on its line" : "where it lies on no line"} and is left out`);
+        delete point.line_angle;
+      }
+      if (wayOf(point) !== "from") return;
       const kept = keep.get(index);
       if (kept) {
         const other = kept === "distance" ? "angle" : "distance";
@@ -22064,10 +22088,6 @@ function settleFigure(figure, plan) {
       if (present(point.angle_from) && !present(point.angle)) {
         notes2.push(`${at2}: ${pointName} has no angle: its angle_from ${JSON.stringify(point.angle_from)} is left out`);
         delete point.angle_from;
-      }
-      if (present(point.line_angle) && !(point.on === "line" && Array.isArray(point.of) && point.of.length === 1)) {
-        notes2.push(`${at2}: ${pointName}'s line_angle ${JSON.stringify(point.line_angle)} means nothing ${point.on === "line" ? "with two points on its line" : "where it lies on no line"} and is left out`);
-        delete point.line_angle;
       }
       const sideMeans = present(point.angle_from) && present(point.angle) || point.on === "circle" && present(point.distance) && !present(point.angle);
       if (present(point.side) && !sideMeans) {
@@ -22401,16 +22421,26 @@ function figureAdder(options) {
     if (unknown !== void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${unknown}`, `a figure takes added ${FIGURE_PART_FIELDS.join(", ")}`);
     let next = structuredClone(current);
     for (const field of FIGURE_PART_FIELDS) {
-      const added = parts[field];
-      if (added === void 0 || added === null) continue;
-      if (!Array.isArray(added)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}`, "a list of parts");
-      added.forEach((part, index) => {
+      const written = parts[field];
+      if (written === void 0 || written === null) continue;
+      if (!Array.isArray(written)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}`, "a list of parts");
+      written.forEach((part, index) => {
         if (part && typeof part === "object" && present(part.appears)) {
           fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}[${index}].appears`, "an added part appears at the moment that adds it: it takes no appears");
         }
       });
-      next[field] = [...list3(next[field]), ...added];
     }
+    const leftOut = [];
+    const addedParts = (field) => (Array.isArray(parts[field]) ? parts[field] : []).flatMap((part, index) => {
+      if (!isRecord(part)) return [];
+      if (field === "segments" && typeof part.from === "string" && part.from === part.to) {
+        leftOut.push(`${path}.segments[${index}]: left out, its two ends are the one point ${JSON.stringify(part.from)}: it would draw nothing`);
+        return [];
+      }
+      return [{ part, index }];
+    });
+    const added = Object.fromEntries(FIGURE_PART_FIELDS.map((field) => [field, addedParts(field)]));
+    for (const field of FIGURE_PART_FIELDS) if (added[field].length) next[field] = [...list3(next[field]), ...added[field].map(({ part }) => part)];
     const settledNext = settleFigure(next, options.plan);
     next = settledNext.figure;
     const other = figureNumbers({ figure: next }).find((number) => !own.has(number));
@@ -22422,8 +22452,7 @@ function figureAdder(options) {
       (_match, field, index) => Number(index) >= drawn[field] ? `${path}.${field}[${Number(index) - drawn[field]}]` : `${path} (the figure's ${field}[${index}], already drawn)`
     );
     const build = (figure, plan = options.plan) => buildModelFigure({ as: options.as, role: options.role, place: options.place, title: options.title, figure, plan, path, ...axes ? { keep_axes: axes } : {} });
-    const leftOut = [];
-    let addedSegments = list3(parts.segments).map((_part, index) => index);
+    let addedSegments = added.segments.map(({ index }) => index);
     let built;
     try {
       built = build(next);
@@ -22443,21 +22472,21 @@ function figureAdder(options) {
         failure.message = ownPath(failure.message);
         throw failure;
       }
-      let kept = structuredClone(current);
+      let kept2 = structuredClone(current);
       addedSegments = [];
       for (const field of FIGURE_PART_FIELDS) {
-        list3(parts[field]).forEach((part, index) => {
-          const candidate = { ...kept, [field]: [...list3(kept[field]), part] };
+        added[field].forEach(({ part, index }) => {
+          const candidate = { ...kept2, [field]: [...list3(kept2[field]), part] };
           try {
             build(candidate);
-            kept = candidate;
+            kept2 = candidate;
             if (field === "segments") addedSegments.push(index);
           } catch (partError) {
             leftOut.push(`${path}.${field}[${index}]: left out, it does not hold as the lesson numbers move: ${ownPath(partError.message)}`);
           }
         });
       }
-      next = kept;
+      next = kept2;
       built = build(next);
     }
     const coincident = new Set((built.coincident_segments ?? []).filter((index) => index >= drawn.segments));
@@ -22470,15 +22499,19 @@ function figureAdder(options) {
       next = { ...next, segments: segments.filter((_part, index) => !coincident.has(index)) };
       built = build(next);
     }
-    if (FIGURE_PART_FIELDS.every((field) => list3(next[field]).length === list3(current[field]).length)) return { actions: [], left_out: leftOut, settled: [] };
+    if (FIGURE_PART_FIELDS.every((field) => list3(next[field]).length === list3(current[field]).length)) return { actions: [], left_out: leftOut, settled: [], kept: {} };
     const settled = settledNext.settled.flatMap((note) => {
       const index = Number(/^points\[(\d+)\]/u.exec(note)?.[1] ?? -1);
-      return index >= drawn.points ? [note.replace(/^points\[\d+\]/u, `${path}.points[${index - drawn.points}]`)] : [];
+      return index >= drawn.points ? [note.replace(/^points\[\d+\]/u, `${path}.points[${added.points[index - drawn.points]?.index ?? index - drawn.points}]`)] : [];
     });
+    const kept = Object.fromEntries(FIGURE_PART_FIELDS.flatMap((field) => {
+      const more = list3(next[field]).slice(list3(current[field]).length);
+      return more.length ? [[field, more]] : [];
+    }));
     current = next;
     const write2 = built.actions[0];
     axes = frameOf(write2.content) ?? axes;
-    return { actions: [{ do: "revise", target: options.as, content: write2.content, reason: options.reason }], left_out: leftOut, settled };
+    return { actions: [{ do: "revise", target: options.as, content: write2.content, reason: options.reason }], left_out: leftOut, settled, kept };
   };
 }
 
@@ -28751,6 +28784,7 @@ function compileLessonPlan(value2, options = {}) {
   const slotCapabilities = /* @__PURE__ */ new Map();
   const cardSteps = /* @__PURE__ */ new Map();
   const cardMovesPlayed = [];
+  const cardAddsKept = [];
   const cardPracticesBuilt = [];
   const unboundNumbers = /* @__PURE__ */ new Set();
   const cardNumbers = new Set(plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).flatMap((action) => action.action === "create" && action.kind === "visual" && RECIPE_HOOKS[action.content.capability]?.number_moves ? action.content.numbers ?? [] : []));
@@ -29017,6 +29051,7 @@ function compileLessonPlan(value2, options = {}) {
           for (const detail of added.left_out) viewAdjustments.push({ section: sectionIndex, reason: "card_add_left_out", detail });
           for (const detail of added.settled ?? []) viewAdjustments.push({ section: sectionIndex, reason: "figure_point_settled", detail });
           if (added.left_out.length) leftOut = true;
+          if (added.kept && Object.keys(added.kept).length) cardAddsKept.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, parts: added.kept });
           actions.push(...added.actions.map((action) => ({ ...action, ...when })));
         } else if (movers.has(item.number)) {
           const { visual, capability: capability2 } = movers.get(item.number);
@@ -29301,7 +29336,8 @@ function compileLessonPlan(value2, options = {}) {
     view_adjustments: viewAdjustments,
     program_adjustments: programAdjustments,
     ...cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {},
-    ...cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {}
+    ...cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {},
+    ...cardAddsKept.length ? { card_adds: cardAddsKept } : {}
   };
 }
 function expressionReferencesVariable(expression, variable) {
@@ -33691,6 +33727,10 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const outlineResult = await acceptOutline();
   if (outlineResult) return outlineResult;
   const currentNumbersBefore = (section) => numberStateAfter(outline, drafts.slice(0, section - 1)).current;
+  const compiledSlotNames = (prior, card, of) => {
+    const writtenSlot = new Map([...prior?.normalized.reusable_item_map ?? /* @__PURE__ */ new Map()].map(([key, slot]) => [`${key.split(":")[0]}:${slot}`, Number(key.split(":")[1])]));
+    return card.section === of.create_section && (writtenSlot.get(`${card.section}:${card.item}`) ?? card.item) === of.reusable_item;
+  };
   const cardFacts = (visual, section, prior) => {
     if (!LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_moves) return void 0;
     const writtenSlot = new Map([...prior?.normalized.reusable_item_map ?? /* @__PURE__ */ new Map()].map(([key, slot]) => [`${key.split(":")[0]}:${slot}`, Number(key.split(":")[1])]));
@@ -33720,7 +33760,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const established = source?.action === "create" && source.kind === "visual" ? source.content : void 0;
     const mode = visual.create_section === section ? "create" : "reuse";
     const card = cardFacts(visual, section, prior);
-    const added = drafts.slice(0, section - 1).flatMap((draft) => draft?.moments.flatMap((moment) => moment.actions) ?? []).flatMap((action) => action.action === "card_add" && action.card.section === visual.create_section && action.card.item === visual.reusable_item ? [action.parts] : []);
+    const written = drafts.slice(0, section - 1).flatMap((draft) => draft?.moments.flatMap((moment) => moment.actions) ?? []).flatMap((action) => action.action === "card_add" && action.card.section === visual.create_section && action.card.item === visual.reusable_item ? [action.parts] : []);
+    const added = prior?.compiled && written.length ? (prior.compiled.card_adds ?? []).filter((each) => compiledSlotNames(prior, each.card, visual)).map((each) => each.parts) : written;
     const { lead = {}, facts = {} } = SECTION_FACTS[visual.capability]?.({
       section,
       mode,
@@ -33752,7 +33793,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const priorPrefix = (section) => {
     const normalized = prefixSections(outline, drafts.slice(0, section - 1), options.compile);
     let compiled2;
-    const cards = (outline.course_visuals ?? []).some((visual) => LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_moves);
+    const cards = (outline.course_visuals ?? []).some((visual) => LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_moves || LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_additions);
     if (cards) try {
       compiled2 = compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
     } catch {
