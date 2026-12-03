@@ -76,7 +76,7 @@ export function figureNumbers(parameters: Record<string, unknown> | undefined): 
 /** The field each meaning fills, on a point given the way it names (amendment 3, step A). */
 const MEANING_FIELDS: Record<Exclude<(typeof FIGURE_NUMBER_MEANINGS)[number], "step">, { way: string; field: "x" | "y" | "distance" | "angle" | "by"; index?: number }> = {
   x: { way: "x and y", field: "x" }, y: { way: "x and y", field: "y" },
-  distance: { way: "from", field: "distance" }, direction: { way: "from", field: "angle" },
+  distance: { way: "from", field: "distance" }, direction: { way: "from", field: "angle" }, angle: { way: "from", field: "angle" },
   slide_x: { way: "slide", field: "by", index: 0 }, slide_y: { way: "slide", field: "by", index: 1 },
   turn: { way: "turn", field: "by", index: 0 }, scale: { way: "scale", field: "by", index: 0 },
 };
@@ -136,7 +136,7 @@ export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: 
     if (entry.is === "step") return wiring.push({ number, outcome: "step", detail: `${at}: ${name} is a construction step` });
     const meaning = typeof entry.is === "string" && entry.is in MEANING_FIELDS ? MEANING_FIELDS[entry.is as keyof typeof MEANING_FIELDS] : undefined;
     if (!meaning) return skip(`is '${String(entry.is)}' is not one of ${FIGURE_NUMBER_MEANINGS.join(", ")}`, number);
-    if (entry.is === "direction" || entry.is === "turn") {
+    if (entry.is === "direction" || entry.is === "angle" || entry.is === "turn") {
       const unit = definition.unit?.trim().toLowerCase() ?? "";
       if (unit && (RADIANS.test(unit) || !DEGREES.test(unit))) return skip(`${name} is an angle of the figure, in degrees; its unit is '${definition.unit}'`, number);
     }
@@ -152,6 +152,12 @@ export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: 
       if (!point) { pointSkip(`no point is named '${pointName}'`); continue; }
       const way = wayOf(point);
       if (way !== meaning.way) { pointSkip(`${pointName} is given by ${way}, so it has no ${String(entry.is)}`); continue; }
+      // A point that lies on a line or circle keeps one of its distance and angle; where it lies gives the other (step B).
+      // A declaration fills the one it has, or either when it has neither.
+      if (way === "from" && present(point.on)) {
+        const other = meaning.field === "distance" ? "angle" : "distance";
+        if (present(point[other]) && !present(point[meaning.field])) { pointSkip(`${pointName} lies on a ${String(point.on)} and keeps its ${other === "angle" ? "angle" : "distance"}; where it lies gives its ${String(entry.is)}`); continue; }
+      }
       const key = `${pointName.trim()}.${meaning.field}.${meaning.index ?? ""}`;
       if (seen.has(key)) { pointSkip(`${pointName}'s ${String(entry.is)} is declared twice; the first entry stands`); continue; }
       const before = meaning.index === undefined ? point[meaning.field]
@@ -275,8 +281,71 @@ export function figureDegreeUnits(content: LessonPlanVisualContent, plan: Lesson
   }
 }
 
-/** Builds the figure's geometry card from the model's `parameters.figure`. */
-export function buildModelFigure(options: {
+/**
+ * Amendment 3, step B: a point given `from` another that lies on a line or a circle (`on`, and `of` its points) keeps one
+ * of its distance and angle; where it lies gives the other. The model's reply is settled to what OLL takes, by program:
+ * - both written: the declared one stays (`lesson_numbers`: distance; direction or angle); else the one that names a
+ *   lesson number, else the angle when it is measured from `angle_from`, else the distance. The other is left out;
+ * - a `side` means something only for an angle measured from `angle_from` or a distance on a circle: dropped elsewhere,
+ *   as before step B;
+ * - a written side where the figure does not build, and builds with the side unwritten (OLL then takes the side where the
+ *   point has a place): the written side is left out.
+ * Every change is recorded. `buildModelFigure` settles every figure it builds (later additions too); the hook settles the
+ * reply as it is read, to record what changed.
+ */
+export function settleFigure(figure: Json, plan: LessonPlan): { figure: Json; settled: string[] } {
+  if (!isRecord(figure) || !Array.isArray(figure.points)) return { figure, settled: [] };
+  const declared = new Map<string, "distance" | "angle">();
+  for (const entry of list(figure.lesson_numbers)) {
+    const field = entry.is === "distance" ? "distance" : entry.is === "direction" || entry.is === "angle" ? "angle" : undefined;
+    if (!field || !Array.isArray(entry.points)) continue;
+    for (const each of entry.points) if (typeof each === "string" && !declared.has(each.trim())) declared.set(each.trim(), field);
+  }
+  const settledFigure: FigureRecord = structuredClone(figure);
+  const settled: string[] = [];
+  const relations: FigureRecord[] = [];
+  (settledFigure.points as Json[]).forEach((point, index) => {
+    if (!isRecord(point) || wayOf(point) !== "from") return;
+    const pointName = typeof point.name === "string" ? point.name.trim() : "";
+    const at = `points[${index}]`;
+    const lies = present(point.on);
+    if (lies || present(point.angle_from)) relations.push(point);
+    if (lies && present(point.distance) && present(point.angle)) {
+      const reads = (field: "distance" | "angle") => typeof point[field] === "string" && referencedNumbers(point[field] as string).length > 0;
+      const keep = declared.get(pointName)
+        ?? (reads("distance") !== reads("angle") ? (reads("distance") ? "distance" : "angle") : present(point.angle_from) ? "angle" : "distance");
+      const other = keep === "distance" ? "angle" : "distance";
+      settled.push(`${at}: ${pointName} lies on a ${String(point.on)}: keeps its ${keep} ${JSON.stringify(point[keep])}; its ${other} ${JSON.stringify(point[other])} is left out, where it lies gives it`);
+      delete point[other];
+    }
+    const sideMeans = (present(point.angle_from) && present(point.angle)) || (point.on === "circle" && present(point.distance) && !present(point.angle));
+    if (present(point.side) && !sideMeans) delete point.side;
+  });
+  const written = relations.filter((point) => present(point.side));
+  if (written.length) {
+    const builds = (candidate: Json) => {
+      try { buildSettledFigure({ as: "figure_check", role: "figure", place: {}, title: undefined, figure: candidate, plan, path: "figure_check" }); return true; } catch { return false; }
+    };
+    if (!builds(settledFigure)) {
+      const unwritten: FigureRecord = structuredClone(settledFigure);
+      for (const point of unwritten.points as Json[]) if (isRecord(point) && relations.some((each) => each.name === point.name) && present(point.side)) delete point.side;
+      if (builds(unwritten)) {
+        for (const point of written) {
+          settled.push(`points[${(settledFigure.points as Json[]).indexOf(point)}]: ${String(point.name)}'s side ${JSON.stringify(point.side)} is left out: the figure builds with the side where it has a place`);
+        }
+        return { figure: unwritten, settled };
+      }
+    }
+  }
+  return { figure: settledFigure, settled };
+}
+
+/** Builds the figure's geometry card from the model's `parameters.figure`, settled first (`settleFigure`). */
+export function buildModelFigure(options: Parameters<typeof buildSettledFigure>[0]): ReturnType<typeof buildSettledFigure> {
+  return buildSettledFigure({ ...options, figure: settleFigure(options.figure, options.plan).figure });
+}
+
+function buildSettledFigure(options: {
   as: string; role: string; place: FigureInput["place"]; title: string | undefined; figure: Json; plan: LessonPlan; path: string;
   /** A revision's frame: the axes the figure is on the board with (amendment 1, OLL review of #139). */
   keep_axes?: FigureInput["keep_axes"];
@@ -353,7 +422,25 @@ export function buildModelFigure(options: {
     }
     if (present(point.x) || present(point.y)) return { ...common, x: value(point.x, `${at}.x`), y: value(point.y, `${at}.y`) };
     if (present(point.from)) {
-      return { ...common, from: name(point.from, `${at}.from`), distance: value(point.distance, `${at}.distance`), angle: value(point.angle, `${at}.angle`) };
+      const from = name(point.from, `${at}.from`);
+      // Step B: an angle measured from the ray toward another point, and on which side of it.
+      const relation = {
+        ...(present(point.angle_from) ? { angle_from: name(point.angle_from, `${at}.angle_from`) } : {}),
+        ...(point.side === "left" || point.side === "right" ? { side: point.side } : {}),
+      };
+      if (!present(point.on)) return { ...common, from, distance: value(point.distance, `${at}.distance`), angle: value(point.angle, `${at}.angle`), ...relation };
+      // Where the point lies: `on` a line (`of` its two points) or a circle (`of` its center).
+      if (point.on !== "line" && point.on !== "circle") fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.on`, "on is line or circle");
+      if (!Array.isArray(point.of)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.of`, "of names what the point lies on: a line's two points, or a circle's center");
+      const of = point.of.map((each, k) => name(each, `${at}.of[${k}]`));
+      if (of.length !== (point.on === "line" ? 2 : 1)) {
+        fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${at}.of`, point.on === "line" ? "a point on a line: of is two points on the line" : "a point on a circle: of is the circle's center");
+      }
+      const kept = {
+        ...(present(point.distance) ? { distance: value(point.distance, `${at}.distance`) } : {}),
+        ...(present(point.angle) ? { angle: value(point.angle, `${at}.angle`) } : {}),
+      };
+      return { ...common, from, ...kept, ...relation, ...(point.on === "line" ? { on_line: [of[0]!, of[1]!] as [string, string] } : { on_circle: of[0]! }) };
     }
     const by = Array.isArray(point.by) ? point.by : [];
     const move = ((): FigureMove => {
@@ -576,7 +663,11 @@ function modelWords(message: string): string {
     .replace(/\.crossing\.circles\[(\d)\]\.radius/gu, ".radii[$1]")
     .replace(/\.crossing\.circles\[(\d)\]\.center/gu, ".of[$1]")
     .replace(/\.crossing\.lines\[(\d)\]\[(\d)\]/gu, (_match, line: string, point: string) => `.of[${Number(line) * 2 + Number(point)}]`)
-    .replace(/\.crossing\.(?:circles|lines)\b/gu, ".of");
+    .replace(/\.crossing\.(?:circles|lines)\b/gu, ".of")
+    // Step B: where a point lies is the model's `on` and `of`.
+    .replace(/\bon_line or on_circle\b/gu, "on and of")
+    .replace(/\.on_(?:line|circle)\b/gu, ".of")
+    .replace(/\bon_(line|circle)\b/gu, "on: $1");
 }
 
 const FIGURE_PART_FIELDS = ["points", "segments", "polygons", "circles", "arcs", "angles"] as const;
