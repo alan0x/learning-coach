@@ -417,7 +417,7 @@ export function settleFigure(figure: Json, plan: LessonPlan): { figure: Json; se
 
 /** A label that marks the asked quantity: "?" alone, or a name set equal to it ("d = ?", "BC＝？"; not "AB >= ?"). */
 function marksAsked(label: Json): boolean {
-  return typeof label === "string" && /^(?:.*[^<>≤≥≠!=＝\s]\s*[=＝]\s*)?[?？]$/u.test(label.trim());
+  return typeof label === "string" && /^(?:.*[^<>≤≥≠!＜＞！=＝\s]\s*[=＝]\s*)?[?？]$/u.test(label.trim());
 }
 
 /** A figure no number moves, with no size written on a part labelled "?", and what changed (see `settleFigure`). */

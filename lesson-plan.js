@@ -22178,7 +22178,7 @@ function settleFigure(figure, plan) {
   return { figure: asked.figure, settled: [...notes, ...asked.settled] };
 }
 function marksAsked(label) {
-  return typeof label === "string" && /^(?:.*[^<>≤≥≠!=＝\s]\s*[=＝]\s*)?[?？]$/u.test(label.trim());
+  return typeof label === "string" && /^(?:.*[^<>≤≥≠!＜＞！=＝\s]\s*[=＝]\s*)?[?？]$/u.test(label.trim());
 }
 function settleAskedParts(figure) {
   if (figureNumbers({ figure }).length) return { figure, settled: [] };

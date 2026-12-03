@@ -61,8 +61,8 @@ test("a question mark elsewhere in a label, no size shown, or a figure a number 
   assert.deepEqual(wired.parameters.figure.angles, figure.angles);
   assert.deepEqual(wired.records.filter((record) => record.reason === "figure_point_settled"), []);
   // A comparison is not "name = ?": "AB >= ?" keeps its length. An entry that is no object shifts no index.
-  const mixed = wire({ ...TRIANGLE, angles: [], segments: [null, { from: "A", to: "B", show_length: true, label: "AB >= ?" }, { from: "B", to: "C", show_length: true, label: "= ?" }, { from: "A", to: "C", show_length: true, label: "?" }] });
-  assert.deepEqual(mixed.parameters.figure.segments.map((segment) => segment?.show_length === true), [false, true, true, false]);
+  const mixed = wire({ ...TRIANGLE, angles: [], segments: [null, { from: "A", to: "B", show_length: true, label: "AB >= ?" }, { from: "B", to: "C", show_length: true, label: "= ?" }, { from: "A", to: "C", show_length: true, label: "?" }, { from: "A", to: "B", show_length: true, label: "AB ＞＝ ？" }] });
+  assert.deepEqual(mixed.parameters.figure.segments.map((segment) => segment?.show_length === true), [false, true, true, false, true]);
   assert.deepEqual(mixed.records.filter((record) => record.reason === "figure_point_settled").map((record) => record.detail),
     ["figure.segments[3]: the label \"?\" marks what the question asks and no number moves the figure: its size is not written on it (show_length left out)"]);
   // A figure a number moves keeps every size: the asked angle's reading changes with the slider.
