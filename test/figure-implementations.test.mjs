@@ -510,6 +510,73 @@ test("a second triangle on a slider that is already set never changes it: it mov
   assert.deepEqual([noStep.bound, noStep.range, noStep.records], [false, [3, 1, 4], ["triangle_drawn_still"]]);
 });
 
+test("a triangle drawn still is told so: the next section's request shows it with no number, and an equal picture on another number does not take it over", () => {
+  // Codex review of #239 (two findings left open there). A later section was told the still triangle shows the slider's
+  // value, and a still triangle equal to a picture on another number became a focus on that moving picture.
+  const result = withTrials(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+    const { samplePlan } = await import(${here("./sample-plans.mjs")});
+    const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+    const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+    const item = { kind: "board_item", board_kind: "visual", capability: "right_triangle_leg" };
+    const below = { relation: "below", reference: { source: "reusable", section: 1, item: 1 }, gap: "normal" };
+    const tri = (parameters, numbers, slot, placement) => ({ action: "create", kind: "visual", role: "diagram", content: { capability: "right_triangle_leg", parameters, numbers }, reusable_item: slot, placement });
+    // Through generation: a triangle in section 1, a second in section 2, and what section 3's request says of both.
+    const told = async (number, first, second) => {
+      const plan = structuredClone(retiredCubeCourse);
+      plan.numbers = [{ label: "leg", unit: "m", ...number }];
+      const [one, two, three] = plan.sections;
+      const look = { action: "focus", references: [{ source: "reusable", section: 1, item: 1 }], intent: "look", timing: "after_speech" };
+      two.moments = two.moments.slice(0, 1); three.moments = three.moments.slice(0, 1);
+      delete one.student_activities; delete two.student_activities; delete three.student_activities;
+      one.reusable_items = [item]; one.moments[0].actions = [tri(first, [1], 1, { relation: "new_region" })];
+      two.reusable_items = [item]; two.moments[0].actions = [tri(second, [1], 1, below)];
+      three.moments[0].actions = [look];
+      const drafts = plan.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }));
+      const outline = stagedOutline(plan, drafts);
+      outline.course_visuals = outline.course_visuals.map((visual, index) => index === 1 ? { ...visual, relation: "comparison", related_visual: 1 } : visual);
+      const find = (value, key, found = []) => { if (value && typeof value === "object") for (const [name, child] of Object.entries(value)) { if (name === key) found.push(child); find(child, key, found); } return found; };
+      let calls = 0, now, drew;
+      const generated = await api.generateLessonPlanWithModel(async (request) => {
+        calls += 1;
+        if (calls > 3) throw new Error("unexpected extra model request");
+        if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, outline, bootstrapSectionFromExact(outline, drafts[0]));
+        if (request.section === 3) { const prompt = JSON.parse(request.prompt); [now] = find(prompt, "pictures_now"); drew = find(prompt, "drew").flat(); }
+        return JSON.stringify(drafts[request.section - 1]);
+      }, { turn_id: "told", learner_request: "q", language: "zh-CN" }, { max_attempts_per_part: 1 });
+      const writes = generated.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => action.kind === "geometry");
+      const numbers = (pictures) => pictures.map((picture) => (picture.numbers ?? []).map((each) => each.number));
+      return { calls, bound: writes.map((write) => (write.content.bindings ?? []).length > 0), now: numbers(now), drew: numbers(drew) };
+    };
+    // Compiled: a triangle on each of two numbers, then one on the first number with the second's lengths.
+    const plan = samplePlan("process_diagram");
+    plan.numbers = [{ label: "a", initial: 6, min: 2, max: 9 }, { label: "b", initial: 2, min: 1, max: 4 }];
+    const [one, two] = plan.sections;
+    one.reusable_items = [item, item];
+    one.moments[0].actions = [tri({ leg: 6, hypotenuse: 10 }, [1], 1, { relation: "new_region" }), tri({ leg: 3, hypotenuse: 5 }, [2], 2, { relation: "new_region" })];
+    two.reusable_items = [item];
+    const at = two.moments[0].actions.push(tri({ leg: 3, hypotenuse: 5 }, [1], 1, below));
+    const compiled = api.compileAndValidateLessonPlan(plan, { language: "zh-CN" });
+    const writes = compiled.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => action.kind === "geometry");
+    console.log(JSON.stringify({
+      still: await told({ initial: 6, min: 2, max: 9 }, { leg: 6, hypotenuse: 10 }, { leg: 3, hypotenuse: 5 }),
+      moves: await told({ initial: 3, min: 1, max: 4 }, { leg: 3, hypotenuse: 5 }, { leg: 3, hypotenuse: 10 }),
+      equal: { bindings: writes.map((write) => (write.content.bindings ?? []).map((binding) => binding.expression)), legs: writes.map((write) => write.content.points[1].x),
+        places: compiled.pictures_without_numbers, want: [{ section: 2, moment: 1, action: at }] },
+    }));
+  `);
+  // The still triangle: drawn unbound, and section 3 is told it shows no number (the first still shows number 1).
+  assert.deepEqual(result.still, { calls: 3, bound: [true, false], now: [[1], []], drew: [[1], []] });
+  // A second triangle that moves is told as before.
+  assert.deepEqual(result.moves, { calls: 3, bound: [true, true], now: [[1], [1]], drew: [[1], [1]] });
+  // Three pictures: the third stands still at its own leg and takes no number from its equal on number 2.
+  assert.deepEqual(result.equal.bindings.map((each) => each.length), [2, 2, 0]);
+  assert.match(result.equal.bindings[1].join(" "), /number_02/u);
+  assert.deepEqual(result.equal.legs, [6, 2, 3]);
+  assert.deepEqual(result.equal.places, result.equal.want);
+});
+
 test("lengths are judged as the picture reads them, to six decimals; a fixed mirror point and its image are rounded once", () => {
   const result = compile({
     // 0.0010003 and 0.0010004 are one length to six decimals: no triangle, still or moving.

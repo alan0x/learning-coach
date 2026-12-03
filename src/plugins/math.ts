@@ -614,6 +614,9 @@ export const MATH_RECIPES = {
     output_kinds: ["geometry"],
     // Its frame is fitted to every place the slider takes its points, as a plain figure's is.
     ranges_fixed_once_shown: true,
+    // A later triangle on a slider that is already set may be drawn still (math-hooks fit_numbers): later sections
+    // are told so from the compiled prefix.
+    may_draw_without_numbers: true,
     student_controls: ["slider"],
     required_features: ["right_triangle_leg"],
     model_guidance: RIGHT_TRIANGLE_LEG_GUIDANCE,

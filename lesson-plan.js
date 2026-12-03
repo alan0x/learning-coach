@@ -20847,6 +20847,9 @@ var MATH_RECIPES = {
     output_kinds: ["geometry"],
     // Its frame is fitted to every place the slider takes its points, as a plain figure's is.
     ranges_fixed_once_shown: true,
+    // A later triangle on a slider that is already set may be drawn still (math-hooks fit_numbers): later sections
+    // are told so from the compiled prefix.
+    may_draw_without_numbers: true,
     student_controls: ["slider"],
     required_features: ["right_triangle_leg"],
     model_guidance: RIGHT_TRIANGLE_LEG_GUIDANCE
@@ -28794,13 +28797,14 @@ function normalizedVisualIdentity(content, includeNumbers = true) {
     ...includeNumbers ? { numbers: content.numbers ?? [] } : {}
   }));
 }
-function mergeEquivalentVisualInputs(plan) {
+function mergeEquivalentVisualInputs(plan, withoutNumbers) {
   const groups = /* @__PURE__ */ new Map();
   for (const section of plan.sections) {
     for (const moment of section.moments) {
       for (const action of moment.actions) {
         if (action.action !== "create" || action.kind !== "visual") continue;
         const content = action.content;
+        if (withoutNumbers.has(content)) continue;
         const identity = normalizedVisualIdentity(content, false);
         const group = groups.get(identity) ?? [];
         group.push(content);
@@ -28872,6 +28876,7 @@ function positiveIntegerProgramRange(definition, maximum) {
   if (definition.student_control) definition.student_control.step = 1;
 }
 function normalizeProgramOwnedNumberRanges(plan) {
+  const withoutNumbers = /* @__PURE__ */ new Map();
   const constrained = /* @__PURE__ */ new Set();
   const integerSides = /* @__PURE__ */ new Set();
   const tickSteps = /* @__PURE__ */ new Map();
@@ -28902,10 +28907,12 @@ function normalizeProgramOwnedNumberRanges(plan) {
         const fit = RECIPE_HOOKS[content.capability]?.fit_numbers;
         if (fit && action.action === "create") {
           const shared = new Set([...visualsUsing].filter(([number, count2]) => count2 > 1 && content.numbers?.includes(number)).map(([number]) => number));
+          const listed = (content.numbers?.length ?? 0) > 0;
           for (const [number, step] of fit(content, plan, shared)) {
             constrained.add(number);
             if (step > 0) tickSteps.set(number, step);
           }
+          if (listed && !content.numbers?.length) withoutNumbers.set(content, { section: sectionIndex + 1, moment: momentIndex + 1, action: actionIndex + 1 });
         }
         const policies = LESSON_PLAN_CAPABILITY_REGISTRY[content.capability].number_input_policies;
         for (const [inputIndex, numberIndex] of (content.numbers ?? []).entries()) {
@@ -28963,7 +28970,7 @@ function normalizeProgramOwnedNumberRanges(plan) {
     }
     for (const number of newFixedRangeNumbers) publishedFixedRangeNumbers.add(number);
   }
-  if (constrained.size === 0) return;
+  if (constrained.size === 0) return withoutNumbers;
   const count = (value2) => Math.round(value2);
   const check = (number, value2, path, kind) => {
     const drawn = count(value2);
@@ -29040,6 +29047,7 @@ function normalizeProgramOwnedNumberRanges(plan) {
       }
     }
   }
+  return withoutNumbers;
 }
 function compileVisual(base, content, role, placement, plan, path) {
   if ((content.numbers?.length ?? 0) > LESSON_PLAN_CAPABILITY_NUMBER_LIMITS[content.capability]) {
@@ -29165,9 +29173,9 @@ function compileLessonPlan(value2, options = {}) {
   setLessonTextLanguage(plan, options.language);
   for (const hooks of PLUGIN_HOOKS) hooks.normalize_plan?.(plan);
   for (const hooks of PLUGIN_HOOKS) hooks.check_plan?.(plan);
-  normalizeProgramOwnedNumberRanges(plan);
+  const withoutNumbers = normalizeProgramOwnedNumberRanges(plan);
   resolveMetNumberTargets(plan);
-  mergeEquivalentVisualInputs(plan);
+  mergeEquivalentVisualInputs(plan, withoutNumbers);
   for (const [sectionIndex, section] of plan.sections.entries()) for (const moment of section.moments) for (const action of moment.actions) {
     if (action.action !== "create" || action.kind !== "visual") continue;
     const visual = action.content;
@@ -29743,6 +29751,7 @@ function compileLessonPlan(value2, options = {}) {
     view_adjustments: viewAdjustments,
     program_adjustments: programAdjustments,
     ...cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {},
+    ...withoutNumbers.size ? { pictures_without_numbers: [...withoutNumbers.values()] } : {},
     ...cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {},
     ...cardAddsKept.length ? { card_adds: cardAddsKept } : {}
   };
@@ -32358,7 +32367,7 @@ function boardText(content) {
   if ("columns" in content) return [content.columns, ...content.rows].map((row) => row.join(" | ")).join("; ");
   return void 0;
 }
-function earlierSectionsRecord(outline, drafts, dropped, slots, playedCardMoves = []) {
+function earlierSectionsRecord(outline, drafts, dropped, slots, playedCardMoves = [], withoutNumbers = []) {
   const writtenSlot = new Map([...slots].map(([key, slot]) => [`${key.split(":")[0]}:${slot}`, Number(key.split(":")[1])]));
   const courseVisual = (section, action) => {
     if (action.action !== "create" || action.kind !== "visual" || !Number.isInteger(action.reusable_item)) return 0;
@@ -32378,7 +32387,7 @@ function earlierSectionsRecord(outline, drafts, dropped, slots, playedCardMoves 
     shown = walkShown;
     const wrote = [];
     const drew = [];
-    for (const action of moment.actions) {
+    for (const [actionAt, action] of moment.actions.entries()) {
       if (action.action !== "create" && action.action !== "revise") continue;
       if (action.kind !== "visual") {
         const text5 = boardText(action.content);
@@ -32387,12 +32396,13 @@ function earlierSectionsRecord(outline, drafts, dropped, slots, playedCardMoves 
       }
       const content = action.content;
       const visual = courseVisual(draftAt + 1, action);
-      if (action.action === "create") pictures.push({ visual, capability: content.capability, ...content.numbers ? { numbers: content.numbers } : {} });
+      const numbers = withoutNumbers.some((place5) => place5.section === draftAt + 1 && place5.moment === momentAt + 1 && place5.action === actionAt + 1) ? void 0 : content.numbers;
+      if (action.action === "create") pictures.push({ visual, capability: content.capability, ...numbers ? { numbers } : {} });
       drew.push({
         ...visual ? { course_visual: visual } : {},
         capability: content.capability,
         ...action.action === "revise" ? { revised: true } : {},
-        ...content.numbers?.length ? { numbers: values(content.numbers, drawn) } : {}
+        ...numbers?.length ? { numbers: values(numbers, drawn) } : {}
       });
     }
     const moved = [...after].filter(([number, value2]) => drawn.get(number) !== value2).map(([number, to]) => ({ number: shown(number), to }));
@@ -34314,14 +34324,15 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const normalized = prefixSections(outline, drafts.slice(0, section - 1), options.compile);
     let compiled2;
     const cards = (outline.course_visuals ?? []).some((visual) => LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_moves || LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_additions);
-    if (cards) try {
+    const still = (outline.course_visuals ?? []).some((visual) => recipeDeclares(visual.capability, "may_draw_without_numbers"));
+    if (cards || still) try {
       compiled2 = compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
     } catch {
       compiled2 = void 0;
     }
     return { normalized, compiled: compiled2 };
   };
-  const earlierRecord = (section, prior = priorPrefix(section)) => earlierSectionsRecord(outline, prior.normalized.drafts, (earlier) => compileDroppedActivities.get(drafts[earlier - 1]), prior.normalized.reusable_item_map, prior.compiled?.card_moves ?? []);
+  const earlierRecord = (section, prior = priorPrefix(section)) => earlierSectionsRecord(outline, prior.normalized.drafts, (earlier) => compileDroppedActivities.get(drafts[earlier - 1]), prior.normalized.reusable_item_map, prior.compiled?.card_moves ?? [], prior.compiled?.pictures_without_numbers ?? []);
   const generateSection = async (section) => {
     const attempt = (sectionAttempts.get(section) ?? 0) + 1;
     sectionAttempts.set(section, attempt);
