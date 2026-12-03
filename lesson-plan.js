@@ -17948,7 +17948,7 @@ function buildFigure(input) {
   });
   function sideAppears(angle, end) {
     const of = (name) => points.find((point) => point.name === name)?.appears;
-    const all2 = [angle.appears, of(angle.at), of(end)].filter((each) => each !== void 0);
+    const all2 = [angle.appears, of(angle.at), of(end)].map(gateOf).filter((each) => each !== void 0);
     if (all2.some((each) => each.number !== all2[0].number))
       return null;
     return all2.reduce((latest, each) => !latest || each.from > latest.from ? each : latest, void 0);
@@ -18145,28 +18145,44 @@ function buildFigure(input) {
       ...appears(angle.appears, `${path}.appears`)
     };
   });
-  const checkMoments = [initial, ...sampleCombos, ...jointSweeps.flatMap((sweep) => sweep.values.map((at2) => ({ ...sweep.rest, [sweep.name]: at2 })))];
-  const placeOrNone = (point, combo) => {
+  const checkMoments = [initial, ...sampleCombos, ...sweeps(numbers, 48, () => [initial]).flatMap((sweep) => sweep.values.map((at2) => ({ ...sweep.rest, [sweep.name]: at2 })))];
+  const placesByPoint = /* @__PURE__ */ new Map();
+  const placeOrNone = (point, moment) => {
+    let places = placesByPoint.get(point);
+    if (!places)
+      placesByPoint.set(point, places = []);
+    if (moment in places)
+      return places[moment];
+    if (point.constant && moment !== 0)
+      return places[moment] = placeOrNone(point, 0);
+    let place5;
     try {
-      const place5 = placeAt2(point, combo);
-      return place5 && Number.isFinite(place5[0]) && Number.isFinite(place5[1]) ? place5 : void 0;
+      const found = placeAt2(point, checkMoments[moment]);
+      place5 = found && Number.isFinite(found[0]) && Number.isFinite(found[1]) ? found : void 0;
     } catch {
-      return void 0;
+      place5 = void 0;
     }
+    return places[moment] = place5;
   };
-  const noLater = (part, side) => part === void 0 || side !== void 0 && part.number === side.number && part.from <= side.from;
+  const momentsFor = (points2) => points2.every((point) => point.constant) ? [0] : checkMoments.map((_moment, index) => index);
+  const gateOf = (raw) => {
+    const number = raw && numbers.find((each) => each.name === raw.number);
+    return raw && !(number && number.min >= raw.from) ? raw : void 0;
+  };
+  const shownAt = (gate, moment) => gate === void 0 || checkMoments[moment][gate.number] >= gate.from;
+  const noLater = (drawn, side) => drawn === void 0 || side !== void 0 && drawn.number === side.number && drawn.from <= side.from;
   const drawnLines = [
-    ...segments.map((segment) => ({ ends: [resolved.get(segment.from), resolved.get(segment.to)], kind: segment.kind ?? "segment", appears: segment.appears })),
+    ...segments.map((segment) => ({ ends: [resolved.get(segment.from), resolved.get(segment.to)], kind: segment.kind ?? "segment", appears: gateOf(segment.appears) })),
     ...polygons.flatMap((polygon) => polygon.corners.map((corner, k) => ({
       ends: [resolved.get(corner), resolved.get(polygon.corners[(k + 1) % polygon.corners.length])],
       kind: "segment",
-      appears: polygon.appears
+      appears: gateOf(polygon.appears)
     })))
   ];
   const coversAt = (vertex, toward, a, b, kind) => {
     const length2 = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const arm = Math.hypot(toward[0] - vertex[0], toward[1] - vertex[1]);
-    if (!(length2 > 1e-12) || !(arm > 1e-12))
+    if (!(length2 > 1e-12) || !(arm > 1e-12) || !Number.isFinite(length2) || !Number.isFinite(arm))
       return false;
     const off = (p) => Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / length2;
     const tolerance = 1e-9 * Math.max(1, length2, arm);
@@ -18178,10 +18194,9 @@ function buildFigure(input) {
     const slack = tolerance / length2;
     const onInk = (t2) => t2 >= -slack && (kind === "ray" || t2 <= 1 + slack);
     const [v, t] = [along(vertex), along(toward)];
-    return onInk(v) && onInk(v + Math.sign(t - v) * Math.min(1e-6, 1 / length2));
+    return onInk(v) && onInk(v + Math.sign(t - v) * 1e3 * slack);
   };
   const angleSides = [];
-  const sidesDrawn = /* @__PURE__ */ new Map();
   angles.forEach((angle, index) => {
     const vertex = resolved.get(angle.at);
     for (const end of [angle.from, angle.to]) {
@@ -18190,23 +18205,29 @@ function buildFigure(input) {
       if (gate === null)
         continue;
       const key = [vertex.alias, toward.alias].sort().join(" ");
-      if ((sidesDrawn.get(key) ?? []).some((drawn) => noLater(drawn, gate)))
+      if (angleSides.some((side) => side.key === key && noLater(side.gate, gate)))
         continue;
-      const covered = checkMoments.every((combo) => {
-        const [v, t] = [placeOrNone(vertex, combo), placeOrNone(toward, combo)];
+      const covered = checkMoments.every((_combo, moment) => {
+        if (!shownAt(gate, moment))
+          return true;
+        const [v, t] = [placeOrNone(vertex, moment), placeOrNone(toward, moment)];
         if (!v || !t)
           return true;
         return drawnLines.some(({ ends, kind, appears: shown }) => {
-          if (!noLater(shown, gate))
+          if (!shownAt(shown, moment))
             return false;
-          const [a, b] = ends.map((each) => placeOrNone(each, combo));
+          const [a, b] = ends.map((each) => placeOrNone(each, moment));
           return a !== void 0 && b !== void 0 && coversAt(v, t, a, b, kind);
         });
       });
       if (covered)
         continue;
-      sidesDrawn.set(key, [...sidesDrawn.get(key) ?? [], gate]);
+      for (let k = angleSides.length - 1; k >= 0; k -= 1)
+        if (angleSides[k].key === key && noLater(gate, angleSides[k].gate))
+          angleSides.splice(k, 1);
       angleSides.push({
+        key,
+        gate,
         as: `angle-${index + 1}-side-${end === angle.from ? 1 : 2}`,
         from: vertex.alias,
         to: toward.alias,
@@ -18259,7 +18280,7 @@ function buildFigure(input) {
     points: geometryPoints,
     ...geometryPolygons.length ? { polygons: geometryPolygons } : {},
     ...geometryCircles.length ? { circles: geometryCircles } : {},
-    ...geometrySegments.length + angleSides.length ? { segments: [...geometrySegments, ...angleSides] } : {},
+    ...geometrySegments.length + angleSides.length ? { segments: [...geometrySegments, ...angleSides.map(({ key: _key, gate: _gate, ...side }) => side)] } : {},
     ...geometryArcs.length ? { arcs: geometryArcs } : {},
     ...geometryAngles.length ? { angle_marks: geometryAngles } : {},
     ...bindings.length ? { bindings } : {}
@@ -18280,8 +18301,9 @@ function buildFigure(input) {
     degree_numbers: [...degreeNumbers],
     coincident_segments: segments.flatMap((segment, index) => {
       const [a, b] = [resolved.get(segment.from), resolved.get(segment.to)];
-      const places = checkMoments.map((combo) => [placeOrNone(a, combo), placeOrNone(b, combo)]).filter((pair) => pair[0] !== void 0 && pair[1] !== void 0);
-      return places.length > 0 && places.every(([p, q]) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= 1e-12 * Math.max(1, Math.hypot(...p), Math.hypot(...q))) ? [index] : [];
+      const places = momentsFor([a, b]).map((moment) => [placeOrNone(a, moment), placeOrNone(b, moment)]).filter((pair) => pair[0] !== void 0 && pair[1] !== void 0);
+      const apart = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+      return places.length > 0 && places.every(([p, q]) => Number.isFinite(apart(p, q)) && apart(p, q) <= 1e-12 * Math.max(1, Math.hypot(...p), Math.hypot(...q))) ? [index] : [];
     })
   };
 }
@@ -22431,10 +22453,12 @@ function figureAdder(options) {
       });
     }
     const leftOut = [];
+    const pointNames = new Set([...list3(current.points), ...list3(parts.points)].flatMap((point) => typeof point.name === "string" ? [point.name.trim()] : []));
     const addedParts = (field) => (Array.isArray(parts[field]) ? parts[field] : []).flatMap((part, index) => {
       if (!isRecord(part)) return [];
-      if (field === "segments" && typeof part.from === "string" && part.from === part.to) {
-        leftOut.push(`${path}.segments[${index}]: left out, its two ends are the one point ${JSON.stringify(part.from)}: it would draw nothing`);
+      const end = (side) => typeof side === "string" ? side.trim() : void 0;
+      if (field === "segments" && end(part.from) !== void 0 && end(part.from) === end(part.to) && pointNames.has(end(part.from))) {
+        leftOut.push(`${path}.segments[${index}]: left out, its two ends are the one point ${JSON.stringify(end(part.from))}: it would draw nothing`);
         return [];
       }
       return [{ part, index }];
@@ -22475,7 +22499,9 @@ function figureAdder(options) {
       let kept2 = structuredClone(current);
       addedSegments = [];
       for (const field of FIGURE_PART_FIELDS) {
-        added[field].forEach(({ part, index }) => {
+        const settledParts = list3(next[field]).slice(drawn[field]);
+        added[field].forEach(({ index }, k) => {
+          const part = settledParts[k];
           const candidate = { ...kept2, [field]: [...list3(kept2[field]), part] };
           try {
             build(candidate);

@@ -785,10 +785,14 @@ export function figureAdder(options: {
     const leftOut: string[] = [];
     // Each added part with the moment's own index (Codex review of #235: a record named a part's place after non-parts
     // were dropped). An added segment from a point to itself draws nothing: left out and recorded, never refused.
+    // A point the figure has, by its trimmed name, as the builder reads names (round 2: " A " is A; an unknown name is
+    // left to the builder, which refuses it).
+    const pointNames = new Set([...list(current.points), ...list(parts.points)].flatMap((point) => (typeof point.name === "string" ? [point.name.trim()] : [])));
     const addedParts = (field: string) => (Array.isArray(parts[field]) ? parts[field] as Json[] : []).flatMap((part, index) => {
       if (!isRecord(part)) return [];
-      if (field === "segments" && typeof part.from === "string" && part.from === part.to) {
-        leftOut.push(`${path}.segments[${index}]: left out, its two ends are the one point ${JSON.stringify(part.from)}: it would draw nothing`);
+      const end = (side: Json) => (typeof side === "string" ? side.trim() : undefined);
+      if (field === "segments" && end(part.from) !== undefined && end(part.from) === end(part.to) && pointNames.has(end(part.from)!)) {
+        leftOut.push(`${path}.segments[${index}]: left out, its two ends are the one point ${JSON.stringify(end(part.from))}: it would draw nothing`);
         return [];
       }
       return [{ part, index }];
@@ -826,11 +830,14 @@ export function figureAdder(options: {
         failure.message = ownPath(failure.message);
         throw failure;
       }
-      // Each added part in order, kept while the figure still builds with it.
+      // Each added part in order, as settled (Codex review of #235, round 2: the parts as written were kept, a settled
+      // field among them), kept while the figure still builds with it.
       let kept: FigureRecord = structuredClone(current);
       addedSegments = [];
       for (const field of FIGURE_PART_FIELDS) {
-        added[field]!.forEach(({ part, index }) => {
+        const settledParts = list(next[field]).slice(drawn[field]!);
+        added[field]!.forEach(({ index }, k) => {
+          const part = settledParts[k]!;
           const candidate: FigureRecord = { ...kept, [field]: [...list(kept[field]), part] };
           try { build(candidate); kept = candidate; if (field === "segments") addedSegments.push(index); } catch (partError) {
             leftOut.push(`${path}.${field}[${index}]: left out, it does not hold as the lesson numbers move: ${ownPath((partError as Error).message)}`);

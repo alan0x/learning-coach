@@ -187,7 +187,7 @@ const addScript = (cases) => `
       const revise = compiled.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).find((action) => action.do === "revise");
       const label = (alias) => revise.content.points.find((point) => point.as === alias)?.label;
       out[id] = { segments: revise ? revise.content.segments.filter((segment) => !/side/u.test(segment.as)).map((segment) => label(segment.from) + label(segment.to)) : null,
-        left: compiled.view_adjustments.filter((each) => each.reason === "card_add_left_out").map((each) => each.detail) };
+        left: compiled.view_adjustments.filter((each) => each.reason === "card_add_left_out").map((each) => each.detail), adds: compiled.card_adds ?? [] };
     } catch (error) {
       out[id] = { error: error.code, message: error.message };
     }
@@ -235,4 +235,30 @@ test("the card text names no example question's scene", () => {
   `);
   for (const word of ["梯", "墙", "截线", "ladder", "wall", "transversal"]) assert.ok(!api.includes(word), `the card text names ${word}`);
   assert.match(api, /line_angle 写直线的方向/u);
+});
+
+// Codex review of #235, round 2.
+test("a segment's two ends are compared by name as the builder reads it; an unknown point is still refused", () => {
+  const result = withTrial(addScript([
+    ["spaced", { figure: CIRCLE, parts: { segments: [{ from: "P", to: " P " }, { from: "O", to: "B" }] } }],
+    ["unknown", { figure: CIRCLE, parts: { segments: [{ from: "Q", to: "Q" }] } }],
+  ]));
+  assert.deepEqual(result.spaced.segments, ["PB", "OB"], JSON.stringify(result.spaced));
+  assert.match(result.spaced.left.join("\n"), /segments\[0\]: left out, its two ends are the one point "P"/u);
+  assert.equal(result.unknown.error, "LESSON_PLAN_CAPABILITY_PARAMETER", JSON.stringify(result.unknown));
+});
+
+test("where an added part is left out as the numbers move, the parts kept are the settled ones", () => {
+  const result = withTrial(addScript([["settled", {
+    numbers: [{ initial: 1, min: 1, max: 2, label: "t" }],
+    figure: { frame: "plain", points: [{ name: "O", x: "0", y: "0" }, { name: "A", x: "n1", y: "0" }, { name: "B", x: "0", y: "1" }], segments: [{ from: "O", to: "A" }],
+      lesson_numbers: [{ number: "n1", is: "x", points: ["A"] }] },
+    parts: { points: [{ name: "C", from: "O", distance: "1", angle: "45", on: "line", of: ["O", "A"] }], segments: [{ from: "B", to: "C" }], arcs: [{ center: "O", through: ["A", "B"] }] },
+  }]]));
+  assert.equal(result.settled.error, undefined, result.settled.message);
+  assert.match(result.settled.left.join("\n"), /arcs\[0\]: left out/u, JSON.stringify(result.settled));
+  const point = result.settled.adds[0].parts.points[0];
+  assert.equal(point.name, "C");
+  assert.equal(point.angle, undefined, JSON.stringify(point));
+  assert.equal(point.distance, "1");
 });
