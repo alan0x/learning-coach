@@ -1150,6 +1150,13 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     .matchAll(/\bnumber_(\d{2,})\b/gu)].map((match) => Number(match[1])));
   const declared = (index: number) => !unboundNumbers.has(index)
     && (used.has(index) || plan.numbers?.[index - 1]?.student_control !== undefined);
+  // Numbers the lesson planned that nothing in the finished lesson uses have no slider. Recorded once for the lesson,
+  // so a planned number never goes without a trace (paid run 5: a picture written with fixed values, whose create
+  // listed no number).
+  const unusedNumbers = (plan.numbers ?? []).flatMap((number, index) => (!declared(index + 1) ? [`n${index + 1} (${JSON.stringify(number.label)}, starting at ${number.initial})`] : []));
+  if (unusedNumbers.length) {
+    viewAdjustments.push({ section: 1, reason: "planned_number_unused", detail: `numbers: the lesson planned ${unusedNumbers.join(", ")} and nothing in it uses ${unusedNumbers.length > 1 ? "them" : "it"}: no slider` });
+  }
   const lesson: AuthoringLesson = {
     dsl: "octos.lesson",
     version: "0.1",

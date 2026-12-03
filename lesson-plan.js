@@ -22076,7 +22076,8 @@ function figureDegreeUnits(content, plan, path) {
   }
 }
 function settleFigure(figure, plan) {
-  if (!isRecord(figure) || !Array.isArray(figure.points)) return { figure, settled: [] };
+  if (!isRecord(figure)) return { figure, settled: [] };
+  if (!Array.isArray(figure.points)) return settleAskedParts(figure);
   const declared = /* @__PURE__ */ new Map();
   const byName = new Map(list3(figure.points).flatMap((point) => typeof point.name === "string" ? [[point.name.trim(), point]] : []));
   for (const entry of list3(figure.lesson_numbers)) {
@@ -22173,7 +22174,31 @@ function settleFigure(figure, plan) {
     candidate = without;
     notes.push(note);
   }
-  return { figure: candidate, settled: notes };
+  const asked = settleAskedParts(candidate);
+  return { figure: asked.figure, settled: [...notes, ...asked.settled] };
+}
+function marksAsked(label) {
+  return typeof label === "string" && /^(?:.*[^<>≤≥≠!＜＞！=＝\s]\s*[=＝]\s*)?[?？]$/u.test(label.trim());
+}
+function settleAskedParts(figure) {
+  if (figureNumbers({ figure }).length || figureDeclaredNumbers({ figure }).length) return { figure, settled: [] };
+  const asked = (field, shows) => (Array.isArray(figure[field]) ? figure[field] : []).flatMap((part2, index) => isRecord(part2) && marksAsked(part2.label) && shows(part2) ? [index] : []);
+  const shownSegments = asked("segments", (segment) => segment.show_length === true);
+  const shownAngles = asked("angles", (angle) => angle.show === "size");
+  if (!shownSegments.length && !shownAngles.length) return { figure, settled: [] };
+  const settled = structuredClone(figure);
+  const part = (field, index) => settled[field][index];
+  const why = "marks what the question asks and no number moves the figure: its size is not written on it";
+  const notes = [];
+  for (const index of shownSegments) {
+    delete part("segments", index).show_length;
+    notes.push(`segments[${index}]: the label ${JSON.stringify(part("segments", index).label)} ${why} (show_length left out)`);
+  }
+  for (const index of shownAngles) {
+    part("angles", index).show = "mark";
+    notes.push(`angles[${index}]: the label ${JSON.stringify(part("angles", index).label)} ${why} (show: size becomes mark)`);
+  }
+  return { figure: settled, settled: notes };
 }
 function buildModelFigure(options) {
   const { figure, settled } = settleFigure(options.figure, options.plan);
@@ -22593,8 +22618,10 @@ function figureAdder(options) {
     }
     if (FIGURE_PART_FIELDS.every((field) => list3(next[field]).length === list3(current[field]).length)) return { actions: [], left_out: leftOut, settled: [], kept: {} };
     const settled = settledNext.settled.flatMap((note) => {
-      const index = Number(/^points\[(\d+)\]/u.exec(note)?.[1] ?? -1);
-      return index >= drawn.points ? [note.replace(/^points\[\d+\]/u, `${path}.points[${added.points[index - drawn.points]?.index ?? index - drawn.points}]`)] : [];
+      const [, field, at2] = /^(points|segments|angles)\[(\d+)\]/u.exec(note) ?? [];
+      const index = Number(at2 ?? -1);
+      if (!field || index < drawn[field]) return [];
+      return [note.replace(/^[a-z]+\[\d+\]/u, `${path}.${field}[${added[field][index - drawn[field]]?.index ?? index - drawn[field]}]`)];
     });
     const kept = Object.fromEntries(FIGURE_PART_FIELDS.flatMap((field) => {
       const more = list3(next[field]).slice(list3(current[field]).length);
@@ -29368,6 +29395,10 @@ function compileLessonPlan(value2, options = {}) {
   const closeFocus = plan.close.focus.map((_item, index) => reference(`$lessonPlan.close.focus[${index}]`));
   const used = new Set([...JSON.stringify({ steps: steps.map((step) => step.beats.map(({ actions, start }) => ({ actions, start }))), tasks }).matchAll(/\bnumber_(\d{2,})\b/gu)].map((match) => Number(match[1])));
   const declared = (index) => !unboundNumbers.has(index) && (used.has(index) || plan.numbers?.[index - 1]?.student_control !== void 0);
+  const unusedNumbers = (plan.numbers ?? []).flatMap((number, index) => !declared(index + 1) ? [`n${index + 1} (${JSON.stringify(number.label)}, starting at ${number.initial})`] : []);
+  if (unusedNumbers.length) {
+    viewAdjustments.push({ section: 1, reason: "planned_number_unused", detail: `numbers: the lesson planned ${unusedNumbers.join(", ")} and nothing in it uses ${unusedNumbers.length > 1 ? "them" : "it"}: no slider` });
+  }
   const lesson = {
     dsl: "octos.lesson",
     version: "0.1",

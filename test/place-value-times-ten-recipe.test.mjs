@@ -692,7 +692,11 @@ test("old habits in a bootstrap that states the question: numbers on the create,
     assert.deepEqual(log.moved.map(([, variable, value]) => [short(variable), value]), [["counted_in", 10], ["counted_in", 1]], name);
     assert.deepEqual(log.tasks.map(([kind]) => kind), ["card_fact", "numeric_row"], name);
   }
-  const reasons = (name) => result[name].adjustments.map(([, , , reason]) => reason);
+  // The five old numbers the outline declares are used by nothing: one record for the lesson, whatever the habit.
+  for (const name of Object.keys(result)) {
+    assert.equal(result[name].adjustments.filter(([, , , reason]) => reason === "planned_number_unused").length, name.endsWith("@5") ? 1 : 0, name);
+  }
+  const reasons = (name) => result[name].adjustments.map(([, , , reason]) => reason).filter((reason) => reason !== "planned_number_unused");
   assert.deepEqual([reasons("numbers@0"), reasons("numbers@5")], [["card_numbers_not_read"], ["card_numbers_not_read"]]);
   assert.deepEqual([reasons("animations@0"), reasons("animations@5")], [["number_not_bound_to_any_executable_visual"], ["number_not_bound_to_any_executable_visual"]]);
   assert.deepEqual([reasons("number_activities@0"), reasons("number_activities@5")], [["activity_number_not_declared"], ["activity_depends_on_number_without_an_executable_visual"]]);
