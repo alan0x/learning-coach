@@ -51,6 +51,8 @@ import {
   buildLessonPlanOutlineJsonSchema,
   buildLessonPlanPracticeJsonSchema,
   buildLessonPlanSectionDraftJsonSchema,
+  buildLessonPlanVisualParametersJsonSchema,
+  coerceLessonPlanVisualParametersModelNumbers,
   coerceLessonPlanBootstrapSectionModelNumbers,
   coerceLessonPlanOutlineModelNumbers,
   coerceLessonPlanSectionModelNumbers,
@@ -103,7 +105,7 @@ export interface LessonPlanModelRequest {
   system_prompt: string;
   prompt: string;
   response_schema: LessonPlanJsonSchema;
-  part: "bootstrap" | "outline" | "section" | "practice";
+  part: "bootstrap" | "outline" | "section" | "practice" | "visual_parameters";
   section?: number;
   attempt: number;
   include_camera_media?: boolean;
@@ -131,7 +133,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -246,6 +248,9 @@ const TEACHER_EXPERIENCES_RULE = `course_context.teacher_experiences 是这位�
 // sets the scene, and these limits still apply while it is carried on.
 // A one-section lesson has no later section to carry practice, so after its
 // section is playable one small request asks only for typed questions.
+// The first section created a visual without its component's parameters: only those are written now (owner, 2026-12-02).
+const VISUAL_PARAMETERS_SYSTEM_PROMPT = `这节课的大纲和第一节的旁白已经写好。第一节画了 visual 里的这个画面，却没有写它的参数（visual.missing）。只写这个画面的 parameters：按 visual.guidance 的说明，画出它出现的那一刻（visual.moment）旁白（visual.narration）讲的内容，与大纲的数（n1、n2…）和旁白一致；不改旁白，不写别的画面。`;
+
 const PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这一节课。只为它写课后填数题 answer_activities，不写讲解。
 - 这节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时写 1–2 道，否则返回空数组。题目只考这节讲过的方法，用课中没算过的新数，难度和课中例子相当。
 - ${ANSWER_ACTIVITY_RULE}
@@ -3728,6 +3733,121 @@ export async function generateLessonPlanWithModel(
     draftAdjustments.delete(draft);
   };
   let bootstrappedFirstSection: LessonPlanSectionDraft | undefined;
+  // A first-section create written without a required field of its component (FIG-07, owner 2026-12-02): the program
+  // knows the component from the outline's course visual, so it asks for that create's parameters only, with the
+  // component's own schema, and the section is lowered again with them as if the model had written them. Only where the
+  // section is refused at a visual's content (`error`), so the program's own fallbacks (fields it builds from the reply,
+  // a supporting visual it removes) stay as they are; a card's question it cannot show (`LESSON_PLAN_CARD_LIMIT`) keeps
+  // its own fallback; a field the program builds from the reply (`lowered` has it) is not asked for. Returns the
+  // completed section, or undefined when nothing was asked or the answer is unusable.
+  const requestMissingVisualParameters = async (
+    written_section: unknown,
+    outline: LessonPlanOutline,
+    error: unknown,
+    lowered: LessonPlanSectionDraft | undefined,
+  ): Promise<unknown> => {
+    if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !/\.content(?:\.|$)/u.test(error.path ?? "")) return undefined;
+    const isEntry = (entry: unknown): entry is Record<string, unknown> => !!entry && typeof entry === "object" && !Array.isArray(entry);
+    const section = structuredClone(written_section) as { moments?: unknown; course_visual_creates?: unknown };
+    const moments = Array.isArray(section?.moments) ? section.moments : [];
+    // The creates as the model wrote them, in a moment's visual_creates or in course_visual_creates, each with its
+    // moment (from 1) where the reply says it.
+    const entries = [
+      ...moments.flatMap((moment, index) => (isEntry(moment) && Array.isArray(moment.visual_creates)
+        ? moment.visual_creates.filter(isEntry).map((entry) => ({ entry, moment: index + 1, keyed: undefined as string | undefined })) : [])),
+      ...(isEntry(section?.course_visual_creates) ? Object.entries(section.course_visual_creates).flatMap(([key, entry]) => {
+        const position = /^visual_(\d+)$/u.exec(key)?.[1];
+        return isEntry(entry) && position ? [{ entry: { ...entry, course_visual: entry.course_visual ?? Number(position) },
+          moment: Number.isInteger(Number(entry.moment)) && Number(entry.moment) > 0 ? Number(entry.moment) : undefined, keyed: key }] : [];
+      }) : []),
+    ];
+    // The course visual a create draws: the one it names, or, as the lowering matches it, the one section-1 visual of
+    // the component it names (review of #236).
+    const firstVisuals = (outline.course_visuals ?? []).flatMap((visual, index) => (visual.create_section === 1 ? [{ visual, position: index + 1 }] : []));
+    const namedPositions = new Set(entries.flatMap(({ entry }) => (Number.isInteger(entry.course_visual) ? [Number(entry.course_visual)] : [])));
+    const positionOf = (entry: Record<string, unknown>): number | undefined => {
+      if (Number.isInteger(entry.course_visual)) return Number(entry.course_visual);
+      const named = isEntry(entry.content) ? entry.content.capability : undefined;
+      const matches = firstVisuals.filter(({ visual, position }) => visual.capability === named && !namedPositions.has(position));
+      return matches.length === 1 ? matches[0]!.position : undefined;
+    };
+    // The refused create, as far as the refusal names it (Codex review of #236, rounds 1 and 2):
+    // - a field of the parameters (`...content.parameters.<field>`): a create that lacks that field;
+    // - compiling, an action of the lowered section that itself lacks a required field: its component, and its moment
+    //   where two creates are of it (only when the field agrees: the compiler may have removed a visual before it);
+    // - lowering, a create of the reply (`course_visual_creates.visual_N`, `moments[i].visual_creates[j]`): that one.
+    const path = error.path ?? "";
+    const field = /\.content\.parameters\.([A-Za-z_]+)(?:[.[]|$)/u.exec(path)?.[1];
+    const refusedAt = /^\$lessonPlan\.sections\[0\]\.moments\[(\d+)\]\.actions\[(\d+)\]\.content(?:\.|$)/u.exec(path);
+    let refused: { capability: string; moment: number } | undefined;
+    if (refusedAt) {
+      const action = lowered?.moments[Number(refusedAt[1])]?.actions[Number(refusedAt[2])];
+      const content = action && action.action === "create" && action.kind === "visual" ? action.content as LessonPlanVisualContent : undefined;
+      const lacks = content ? LESSON_PLAN_CAPABILITY_REGISTRY[content.capability]?.required_model_schema_parameters
+        .filter((name) => (content.parameters as Record<string, unknown> | undefined)?.[name] === undefined) ?? [] : [];
+      if (content && lacks.length && (field === undefined || lacks.includes(field))) refused = { capability: content.capability, moment: Number(refusedAt[1]) + 1 };
+      else if (field === undefined) return undefined;
+    }
+    const keyedAt = /^\$lessonPlanModelSection\.course_visual_creates\.(visual_\d+)(?:[.[]|$)/u.exec(path)?.[1];
+    const listedAt = /^\$lessonPlanModelSection\.moments\[(\d+)\]\.visual_creates\[(\d+)\](?:[.[]|$)/u.exec(path);
+    const named = keyedAt !== undefined ? entries.find((each) => each.keyed === keyedAt)?.entry
+      : listedAt ? (isEntry(moments[Number(listedAt[1])]) && Array.isArray((moments[Number(listedAt[1])] as Record<string, unknown>).visual_creates)
+        ? ((moments[Number(listedAt[1])] as Record<string, unknown>).visual_creates as unknown[])[Number(listedAt[2])] : undefined) : undefined;
+    if ((keyedAt !== undefined || listedAt) && !isEntry(named)) return undefined;
+    const lacking = entries.flatMap(({ entry, moment, keyed }) => {
+      const position = positionOf(entry);
+      const visual = position === undefined ? undefined : firstVisuals.find((each) => each.position === position)?.visual;
+      const capability = visual?.capability;
+      const required = capability ? LESSON_PLAN_CAPABILITY_REGISTRY[capability]?.required_model_schema_parameters ?? [] : [];
+      const content = isEntry(entry.content) ? entry.content : {};
+      const written = isEntry(content.parameters) ? content.parameters : {};
+      const missing = required.filter((name) => written[name] === undefined);
+      return capability && position !== undefined && missing.length ? [{ entry, keyed, moment, position, capability, content, written, missing }] : [];
+    });
+    // The one create asked for: of the refused component (at the refused moment where that tells two apart); without a
+    // named action (a lowering refusal), the only create that lacks a field. Otherwise nothing is asked.
+    const ofComponent = lacking.filter((each) => (named === undefined || each.entry === named || (each.keyed !== undefined && each.keyed === keyedAt))
+      && (field === undefined || each.missing.includes(field)) && (refused === undefined || each.capability === refused.capability));
+    const atMoment = refused && ofComponent.length > 1 ? ofComponent.filter((each) => each.moment === refused!.moment) : ofComponent;
+    const found = atMoment.length === 1 ? atMoment[0] : undefined;
+    // One create of that course visual, so the answer goes back to the one the model wrote.
+    if (!found || entries.filter(({ entry }) => positionOf(entry) === found.position).length !== 1) return undefined;
+    const { entry, keyed, moment, position, capability, content, written, missing } = found;
+    const section_narration = moments.map((each) => (isEntry(each) ? each.narration : undefined));
+    const detail = `section 1, course visual ${position} (${capability}): created without ${missing.join(", ")}`;
+    try {
+      modelCalls += 1;
+      const raw = await model({
+        label: "lesson-plan-section",
+        part: "visual_parameters",
+        section: 1,
+        attempt: 1,
+        turn_id: input.turn_id,
+        system_prompt: withContextRules(VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
+        prompt: JSON.stringify({
+          course_context: compactModelContext(context),
+          lesson: { title: outline.title, goals: outline.goals, ...(outline.numbers?.length ? { numbers: outline.numbers } : {}) },
+          section: { purpose: outline.sections[0]?.purpose, narration: section_narration },
+          // The moment that draws it, with what is said there (review of #236: the same create in another moment).
+          visual: { course_visual: position, ...(moment !== undefined ? { moment, narration: section_narration[moment - 1] } : {}),
+            written: { parameters: written, ...(content.numbers !== undefined ? { numbers: content.numbers } : {}) }, missing,
+            guidance: recipeGuidance(capability, offeredCapabilities()) },
+        }),
+        response_schema: buildLessonPlanVisualParametersJsonSchema(capability),
+      });
+      const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability as LessonPlanCapability) as Record<string, unknown> | undefined;
+      const parameters = parsed?.parameters;
+      if (!isEntry(parameters)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
+      const completed = { ...content, parameters: { ...written, ...parameters } };
+      if (keyed !== undefined) (section.course_visual_creates as Record<string, Record<string, unknown>>)[keyed]!.content = completed;
+      else entry.content = completed;
+      await options.on_program_adjustment?.({ kind: "visual_parameters_requested", section: 1, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES, reason: "visual_created_without_parameters", detail });
+      return section;
+    } catch (failure) {
+      await options.on_rejected_part?.({ label: "lesson-plan-section", section: 1, attempt: 1, error: rejectionDetails(failure) });
+      return undefined;
+    }
+  };
   // Capabilities that turned out unable to show this request; the fallback outline is asked without them,
   // so the worst case is the lesson the request gets without them.
   const excludedCapabilities = new Set<string>();
@@ -3876,19 +3996,35 @@ export async function generateLessonPlanWithModel(
       throw error;
     }
     try {
-      const numberDrops: ModelNumberDrop[] = [];
-      const firstSection = lowerModelSectionDraft(
-        reconcileBootstrapFirstSectionPositions(
-          coerceLessonPlanBootstrapSectionModelNumbers(bootstrap.first_section, numberDrops, offered),
-          outline,
-        ),
-        outline,
-        1,
-        true,
-        input.language,
-      );
-      noteModelNumberDrops(firstSection, numberDrops);
-      bootstrappedFirstSection = specializeDraft(firstSection, outline, []);
+      const lowerFirstSection = (written: unknown, plan: LessonPlanOutline): LessonPlanSectionDraft => {
+        const numberDrops: ModelNumberDrop[] = [];
+        const firstSection = lowerModelSectionDraft(
+          reconcileBootstrapFirstSectionPositions(
+            coerceLessonPlanBootstrapSectionModelNumbers(written, numberDrops, offered),
+            plan,
+          ),
+          plan,
+          1,
+          true,
+          input.language,
+        );
+        noteModelNumberDrops(firstSection, numberDrops);
+        return specializeDraft(firstSection, plan, []);
+      };
+      // A created visual written without its required fields: those fields only are asked for, and the section is
+      // lowered again with them (`requestMissingVisualParameters`), whether lowering or compiling refused it.
+      let completed: unknown;
+      let lowered: LessonPlanSectionDraft | undefined;
+      try {
+        lowered = lowerFirstSection(bootstrap.first_section, outline);
+        bootstrappedFirstSection = lowered;
+        compilePrefix(outline, [lowered], options.compile);
+      } catch (refusal) {
+        completed = await requestMissingVisualParameters(bootstrap.first_section, outline, refusal, lowered);
+        // Not asked: a lowering refusal goes on as before; a compile refusal is met where it was before.
+        if (completed === undefined && lowered === undefined) throw refusal;
+      }
+      if (completed !== undefined) bootstrappedFirstSection = lowerFirstSection(completed, outline);
     } catch (error) {
       sectionErrors.set(1, error);
       await options.on_rejected_part?.({

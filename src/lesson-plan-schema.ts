@@ -318,6 +318,20 @@ function visualParametersSchema(allowedCapabilities: LessonPlanCapability[]): Le
   return object(properties, required);
 }
 
+/**
+ * One visual's parameters, as its component takes them, its own fields required: what Coach asks for when the first
+ * section created the visual without them (owner, 2026-12-02, after paid run 4's FIG-07).
+ */
+export function buildLessonPlanVisualParametersJsonSchema(capability: LessonPlanCapability): LessonPlanJsonSchema {
+  // As every request schema: provider-compatible (no array-length keywords, decimals as mantissa and scale; review of #236).
+  return vertexCompatible(object({ parameters: visualParametersSchema([capability]) }, ["parameters"]));
+}
+
+/** The parameters-only reply with its decimals ({ mantissa, scale }) read as numbers (Codex review of #236, round 2). */
+export function coerceLessonPlanVisualParametersModelNumbers(value: unknown, capability: LessonPlanCapability): unknown {
+  return coerceModelNumbers(value, object({ parameters: visualParametersSchema([capability]) }, ["parameters"]), "$lessonPlanVisualParameters");
+}
+
 function contentSchema(allowedCapabilities: LessonPlanCapability[]): LessonPlanJsonSchema {
   return object({
     text: string(),
@@ -362,8 +376,11 @@ function actionCollectionSchemas(
     timing,
     ...(reusableCount > 0 ? { reusable_item: integer(1, reusableCount) } : {}),
   };
-  const requireVisualParameters = allowedCapabilities.length === 1
-    && LESSON_PLAN_CAPABILITY_REGISTRY[allowedCapabilities[0]].required_model_schema_parameters.length > 0;
+  // A create writes its parameters whenever an offered component needs some (owner, 2026-12-02, after paid run 4's
+  // FIG-07: with two offered, a figure was created with none). With one offered its own fields are required too
+  // (`visualParametersSchema`); with more, the create names no component, so Coach asks for a missing component's
+  // fields on their own (`buildLessonPlanVisualParametersJsonSchema`).
+  const requireVisualParameters = allowedCapabilities.some((capability) => LESSON_PLAN_CAPABILITY_REGISTRY[capability].required_model_schema_parameters.length > 0);
   return {
     ...(allowedCapabilities.length && includeVisualCreates ? {
       visual_creates: collection(modelAction({

@@ -859,6 +859,45 @@ export function figureAdder(options: {
       next = { ...next, segments: segments.filter((_part, index) => !coincident.has(index)) };
       built = build(next);
     }
+    // An added point that stays at an earlier point's place, used by nothing kept, only writes its name over the
+    // other's (paid run 4's FIG-08: D written where P was, its diameter PD already left out): kept as a hidden point and
+    // recorded, so a later moment that names it still finds it (Codex review of #236, round 2).
+    const sitting = (built.coincident_points ?? []).filter(({ point }) => point >= drawn.points!);
+    if (sitting.length) {
+      const points = list(next.points);
+      const named = (point: FigureRecord) => (typeof point.name === "string" ? point.name.trim() : "");
+      // Until nothing more goes: a point used only by another one left out goes too (review of #236).
+      const unused: typeof sitting = [];
+      for (let changed = true; changed;) {
+        changed = false;
+        for (const candidate of sitting) {
+          if (unused.includes(candidate)) continue;
+          const name = named(points[candidate.point]!);
+          const refs = new Set<string>();
+          const walk = (value: Json, key?: string): void => {
+            if (typeof value === "string") { if (!["label", "name", "title"].includes(key ?? "")) refs.add(value.trim()); return; }
+            if (Array.isArray(value)) { for (const each of value) walk(each, key); return; }
+            if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) walk(v as Json, k);
+          };
+          for (const field of FIGURE_PART_FIELDS) list(next[field]).forEach((part, index) => {
+            if (!(field === "points" && (index === candidate.point || unused.some(({ point }) => point === index)))) walk(part as Json);
+          });
+          walk((next.lesson_numbers ?? []) as Json);
+          if (name !== "" && !refs.has(name)) { unused.push(candidate); changed = true; }
+        }
+      }
+      if (unused.length) {
+        const out = new Set(unused.map(({ point }) => point));
+        // The moment's own index, by name (round 2: an added point left out before it shifted the places).
+        const written = Array.isArray(parts.points) ? parts.points as Json[] : [];
+        for (const { point, with: other } of unused) {
+          const index = written.findIndex((part) => isRecord(part) && typeof part.name === "string" && part.name.trim() === named(points[point]!));
+          leftOut.push(`${path}.points[${index >= 0 ? index : point - drawn.points!}]: left out, ${JSON.stringify(named(points[point]!))} stays where ${JSON.stringify(named(points[other]!))} is and nothing added uses it: its name would sit on the other's (kept hidden, for a later moment that names it)`);
+        }
+        next = { ...next, points: points.map((part, index) => (out.has(index) ? { ...part, hidden: true } : part)) };
+        built = build(next);
+      }
+    }
     if (FIGURE_PART_FIELDS.every((field) => list(next[field]).length === list(current[field]).length)) return { actions: [], left_out: leftOut, settled: [], kept: {} };
     // The added points settled (step B), named as the moment wrote them; the figure's own were recorded when it was drawn.
     const settled = settledNext.settled.flatMap((note) => {
