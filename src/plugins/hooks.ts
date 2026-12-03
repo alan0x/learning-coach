@@ -43,17 +43,9 @@ export interface RecipeHooks {
    * with one declaration (its reason); an entry left out removes nothing by itself: a number nothing then uses is recorded
    * by the unused-number check. `detail` starts at the parameter it is about.
    */
-  wire_parameters?(parameters: Record<string, unknown>, numbers: LessonPlan["numbers"], context?: { /** How many numbers the lesson holds now, with those made as this reply is read. */ number_count: number }): {
+  wire_parameters?(parameters: Record<string, unknown>, numbers: LessonPlan["numbers"]): {
     parameters: Record<string, unknown>;
     records: Array<{ number?: number; reason: string; detail: string }>;
-    /**
-     * Lesson numbers the component makes from its named inputs (an implementation on the figure; owner, 2026-12-03),
-     * appended after the lesson's numbers (`context.number_count`) in this order, each with a slider (the hook's own
-     * step, else the program's). They belong to this reading of the reply: read again, the section starts without them.
-     */
-    added_numbers?: LessonPlanNumber[];
-    /** The picture's lesson numbers, when the component settles them itself: they replace any list the reply wrote. */
-    numbers?: number[];
   };
   /** Lesson numbers the parameters declare, whether or not each fits: they count as listed for the unused-number record. */
   declared_numbers?(parameters: Record<string, unknown> | undefined): number[];

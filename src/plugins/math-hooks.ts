@@ -6,7 +6,7 @@ import { assertRange, fail, mathExpressionToOll, optionalNumber, parameters, saf
 import { implicitSurfaceDomain } from "../scene3d-surfaces.js";
 import type { PluginHooks, RecipeHooks } from "./hooks.js";
 import { figureDeclaredNumbers, figureDegreeUnits, figureNumbers, settleFigure, wireFigureParameters } from "./figure.js";
-import { wirePointMirror, wireRightTriangle } from "./figure-implementations.js";
+import { fitRightTriangleLeg, hypotenuseOf, inputsInOrder } from "./figure-implementations.js";
 import { fitComparedNumbers, fitNumberLineNumbers, fitRoundingNumbers, fitSolutionNumbers, fitStepsNumbers } from "./number-line-fit.js";
 import { normalizePlotInputInstructions, validateTeachingClaims } from "./math-teaching-contracts.js";
 import { formulaError, formulaFunctions, parseModelFormula } from "./math-formulas.js";
@@ -384,10 +384,22 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     // and give the input no radius range.
     free_number: (content) => content.parameters?.radius_expression !== undefined,
   },
-  // Implementations on the figure (owner, 2026-12-03): the model passes named inputs; as the reply is read the program
-  // makes each slider from its input, and those are the picture's lesson numbers (figure-implementations.ts).
-  right_triangle_leg: { wire_parameters: wireRightTriangle },
-  point_mirror_in_axis: { wire_parameters: wirePointMirror },
+  // Implementations on the figure (owner, 2026-12-03). The lesson's numbers are the component's inputs, in the order
+  // the outline request gives; the leg's range is the triangle's (a number another picture shares is left alone).
+  right_triangle_leg: {
+    numbers_from_parameters: (_parameters, context) => inputsInOrder(1, context.numberCount),
+    fit_numbers(content, plan, shared) {
+      const leg = content.numbers?.[0];
+      const definition = leg ? plan.numbers?.[leg - 1] : undefined;
+      const hypotenuse = hypotenuseOf(content);
+      if (!leg || !definition || hypotenuse === undefined || shared.has(leg)) return new Map();
+      fitRightTriangleLeg(definition, hypotenuse);
+      return new Map([[leg, 0]]);
+    },
+  },
+  point_mirror_in_axis: {
+    numbers_from_parameters: (_parameters, context) => inputsInOrder(2, context.numberCount),
+  },
   // The figure (OLL decision 0030): its lesson numbers are the ones its formulas and its parts' `appears` name, and a
   // number it uses as an angle on its own is in degrees (figure.ts).
   figure: {
