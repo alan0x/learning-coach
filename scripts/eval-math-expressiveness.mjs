@@ -38,8 +38,20 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const JEV_URL = "https://api.typesafe.ai/v1/systemone";
 const JEV_NONE = "No interactive component fits this request: it needs a plain explanation, or a picture none of the other choices draws.";
 
+/**
+ * The component lines Jev chooses from: eval/jev-component-lines.json, and after them the lines of the named trial
+ * recipes that are kept apart in eval/jev-component-lines-trial.json (a trial's line joins every run's question only
+ * when it is in the first file; these join only the runs that switch the trial on, so other runs ask what they asked).
+ */
+export function jevComponentLines(trials = []) {
+  const lines = JSON.parse(readFileSync(join(root, "eval", "jev-component-lines.json"), "utf8"));
+  if (!trials.length) return lines;
+  const trialLines = JSON.parse(readFileSync(join(root, "eval", "jev-component-lines-trial.json"), "utf8"));
+  return { ...lines, ...Object.fromEntries(Object.entries(trialLines).filter(([id]) => trials.includes(id) && !(id in lines))) };
+}
+
 /** The component question, exactly as the Jev component probe asked it (2026-11-28): one choice, the lines and `none`. */
-export function jevComponentQuestion(lines = JSON.parse(readFileSync(join(root, "eval", "jev-component-lines.json"), "utf8"))) {
+export function jevComponentQuestion(lines = jevComponentLines()) {
   return {
     type: "choice",
     instructions: "Which interactive component best helps teach this request? Choose none when no component fits.",
@@ -60,8 +72,8 @@ export function jevComponentRequest(prompt, model, question = jevComponentQuesti
  * Asks Jev the component question, counting calls. A call never throws: a failed one (HTTP error, timeout, an answer
  * without probabilities from 0 to 1) gives `error` and no `scores`. Nothing it returns holds the key.
  */
-export function jevComponents({ key, model, url = JEV_URL, timeoutMs = 10_000 }) {
-  const question = jevComponentQuestion();
+export function jevComponents({ key, model, url = JEV_URL, timeoutMs = 10_000, trials = [] }) {
+  const question = jevComponentQuestion(jevComponentLines(trials));
   let calls = 0;
   return {
     model,
@@ -218,7 +230,7 @@ async function main() {
   if (args.includes("--jev-profile") && (!jevProfile || jevProfile.startsWith("--"))) throw new Error("--jev-profile needs an Octos profile path");
   const maxJevCalls = Number(option("--max-jev-calls", "100"));
   if (!Number.isInteger(maxJevCalls) || maxJevCalls < 0) throw new Error("--max-jev-calls must be a whole number");
-  const jev = jevProfile ? jevComponents(await profileJev(resolve(jevProfile))) : undefined;
+  const jev = jevProfile ? jevComponents({ ...(await profileJev(resolve(jevProfile))), trials: (trial ?? "").split(",").map((name) => name.trim()).filter(Boolean) }) : undefined;
   const read = (name) => JSON.parse(readFileSync(join(root, "testsuite", name), "utf8"));
   const set = read("math-expressiveness-question-set.json");
   const m1 = read("math-expressiveness-m1-baseline.json");

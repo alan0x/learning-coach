@@ -80,7 +80,7 @@ export const RETIRED_RECIPES = ["cube_with_section"] as const satisfies readonly
  * offers it by naming it in LEARNING_COACH_TRIAL_RECIPES (comma-separated);
  * a trial recipe goes after the catalog.
  */
-export const TRIAL_RECIPES = ["constant_speed_motion", "fraction_model", "figure"] as const satisfies readonly (keyof AllRecipes)[];
+export const TRIAL_RECIPES = ["constant_speed_motion", "fraction_model", "figure", "right_triangle_leg", "point_mirror_in_axis"] as const satisfies readonly (keyof AllRecipes)[];
 
 /** The trial recipes a comma-separated list names, in TRIAL_RECIPES order. */
 export function enabledTrialRecipes(list: string | undefined): Array<typeof TRIAL_RECIPES[number]> {
@@ -147,6 +147,8 @@ export const SCHEMA_PROPERTY_ORDER = [
   "place_value_compare_question",
   // The figure trial recipe (OLL decision 0030; instrument plan phase 1); last, so requests without it keep their order.
   "figure",
+  // The implementations on the figure (owner, 2026-12-03); last, so requests without them keep their order.
+  "leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label", "point_x", "point_y", "mirror_axis", "point_label", "image_label",
 ] as const;
 
 /** One prompt bullet: its core text and the installed plugins' sentences, or "" when empty. */

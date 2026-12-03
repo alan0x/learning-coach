@@ -28,6 +28,7 @@ import { placeValueTimesTenWordsGiveAnswer, timesTenDecimal, timesTenPath, times
 import { compareEnd, comparePracticeOf, compareProblemOf, compareStepOf, compareWordsGiveAnswer, type CompareProblem, type CompareTarget } from "./place-value-compare-moves.js";
 import { plotCurveNumbers, plotSampleNumbers } from "./plot-bindings.js";
 import { buildModelFigure, figureAdder, frameOf } from "./figure.js";
+import { INPUT_SIZE as IMPLEMENTATION_INPUT_SIZE, RIGHT_TRIANGLE_LEG_SHARE, pointMirrorFigure, rightTriangleFigure, shortUnit, sixDecimals, type MirrorCoordinate } from "./figure-implementations.js";
 import { planPlotView, type PlotView } from "../plot-view-planner.js";
 import { parseModelFormula } from "./math-formulas.js";
 import { compileMathExpression, type AuthoringAction } from "octos-lesson-language";
@@ -853,6 +854,95 @@ function compileFigure(
   };
 }
 
+// Implementations on the figure (owner, 2026-12-03): the picture and its rules are ours (figure-implementations.ts);
+// the model's inputs are checked here against what the picture can be, and the figure's builder draws it. An input
+// reads as circle_and_arc's do: the lesson number bound to it, else the parameter of the same name. A bound number
+// moves the picture from its own start; with none the picture is drawn still.
+function compileRightTriangleLeg(
+  base: string,
+  content: LessonPlanVisualContent,
+  role: string,
+  placement: ReturnType<typeof place>,
+  plan: LessonPlan,
+  path: string,
+): CompiledVisual {
+  const input = parameters(content);
+  allowParameterKeys(input, ["title", "leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label"], path);
+  const legNumber = content.numbers?.[0];
+  const definition = legNumber ? numberDefinition(plan, legNumber, `${path}.numbers[0]`) : undefined;
+  if (typeof input.hypotenuse !== "number" || !Number.isFinite(input.hypotenuse) || input.hypotenuse <= 0) {
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.hypotenuse`, "write hypotenuse as a positive number: the hypotenuse's length");
+  }
+  // Lengths are judged as the picture's formula reads them, to six decimals: two that differ only past that are one
+  // length there, and are refused as one.
+  const hypotenuse = sixDecimals(input.hypotenuse);
+  if (hypotenuse < IMPLEMENTATION_INPUT_SIZE.min || hypotenuse > IMPLEMENTATION_INPUT_SIZE.max) {
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.hypotenuse`, `the hypotenuse (${hypotenuse}) must be from ${IMPLEMENTATION_INPUT_SIZE.min} to ${IMPLEMENTATION_INPUT_SIZE.max}`);
+  }
+  const legPath = definition ? `${path}.numbers[0]` : `${path}.leg`;
+  if (!definition && input.leg === undefined) {
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", legPath, "write leg as a positive number: the known leg's length");
+  }
+  const leg = definition?.initial ?? sixDecimals(optionalNumber(input.leg, 0, legPath));
+  if (!(leg > 0 && leg < hypotenuse)) {
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", legPath, `the leg (${leg}) must be shorter than the hypotenuse (${hypotenuse}), read to six decimals`);
+  }
+  // The range is the component's (math-hooks fit_numbers), fitted before this runs.
+  if (definition && !(definition.min > 0 && definition.max < hypotenuse)) {
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", legPath,
+      `the leg's range (${definition.min} to ${definition.max}) must stay between 0 and the hypotenuse (${hypotenuse}); at most ${RIGHT_TRIANGLE_LEG_SHARE.max} of it`);
+  }
+  const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : undefined;
+  const unit = shortUnit(input.length_unit) ?? shortUnit(definition?.unit);
+  return builtVisual(buildModelFigure({
+    as: base, role, place: placement, title, plan, path,
+    figure: rightTriangleFigure({
+      leg, hypotenuse,
+      ...(legNumber ? { legNumber } : {}),
+      ...(unit ? { unit } : {}),
+      labels: {
+        corner: optionalText(input.corner_label, "C", `${path}.corner_label`),
+        leg_end: optionalText(input.leg_end_label, "A", `${path}.leg_end_label`),
+        other_end: optionalText(input.other_end_label, "B", `${path}.other_end_label`),
+      },
+    }) as never,
+  }));
+}
+
+function compilePointMirrorInAxis(
+  base: string,
+  content: LessonPlanVisualContent,
+  role: string,
+  placement: ReturnType<typeof place>,
+  plan: LessonPlan,
+  path: string,
+): CompiledVisual {
+  const input = parameters(content);
+  allowParameterKeys(input, ["title", "point_x", "point_y", "mirror_axis", "point_label", "image_label"], path);
+  if (input.mirror_axis !== "x" && input.mirror_axis !== "y") {
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.mirror_axis`, "write mirror_axis as x or y: the axis the image is mirrored in");
+  }
+  // In order, the point's x and its y: a coordinate with a lesson number moves with it, one with none stays as passed.
+  const coordinate = (position: 0 | 1, name: "point_x" | "point_y"): MirrorCoordinate => {
+    const number = content.numbers?.[position];
+    const definition = number ? numberDefinition(plan, number, `${path}.numbers[${position}]`) : undefined;
+    const at = definition ? `${path}.numbers[${position}]` : `${path}.${name}`;
+    if (!definition && input[name] === undefined) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, `write ${name} as a number: the point's ${name === "point_x" ? "x" : "y"}`);
+    const reach = definition ? [definition.min, definition.max] : [optionalNumber(input[name], 0, at)];
+    if (reach.some((value) => Math.abs(value) > IMPLEMENTATION_INPUT_SIZE.max)) {
+      fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, `the point's ${name === "point_x" ? "x" : "y"} must stay within ${IMPLEMENTATION_INPUT_SIZE.max} of zero`);
+    }
+    return number && definition ? { number, min: definition.min, max: definition.max } : { value: reach[0]! };
+  };
+  const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : undefined;
+  return builtVisual(buildModelFigure({
+    as: base, role, place: placement, title, plan, path,
+    figure: pointMirrorFigure({
+      x: coordinate(0, "point_x"), y: coordinate(1, "point_y"), axis: input.mirror_axis,
+      labels: { point: optionalText(input.point_label, "P", `${path}.point_label`), image: optionalText(input.image_label, "P′", `${path}.image_label`) },
+    }) as never,
+  }));
+}
 
 function compileRectangleUnitSquareArray(
   base: string,
@@ -2489,4 +2579,6 @@ export const MATH_COMPILERS = {
   place_value_times_ten: compilePlaceValueTimesTen,
   place_value_compare: compilePlaceValueCompare,
   figure: compileFigure,
+  right_triangle_leg: compileRightTriangleLeg,
+  point_mirror_in_axis: compilePointMirrorInAxis,
 } satisfies Record<string, VisualCompiler>;

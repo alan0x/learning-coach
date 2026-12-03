@@ -20048,7 +20048,7 @@ var halfWidth2 = (text5) => text5.replace(FULL_WIDTH3, (char) => String.fromChar
 function placeValueWordsWrite(words, thousandths) {
   const text5 = halfWidth2(String(words));
   const numerals = text5.match(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu) ?? [];
-  return numerals.some((numeral3) => placeValueThousandths(Number(numeral3.replace(/[,   ]/gu, ""))) === thousandths);
+  return numerals.some((numeral4) => placeValueThousandths(Number(numeral4.replace(/[,   ]/gu, ""))) === thousandths);
 }
 
 // src/plugins/place-value-trade-moves.ts
@@ -20245,6 +20245,8 @@ var SCENE_FIRST_CAMERA = { yaw: 0.72, pitch: 0.55, zoom: 1 };
 var PLACE_VALUE_CHART_GUIDANCE_HEAD = "\u6570\u4F4D\u8868\uFF1A\u7167\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u6216\u6BCF\u4E00\u4F4D\u6709\u51E0\u4E2A\u6446\u51FA\u4E00\u4E2A\u6570\uFF0C\u6216\u628A\u4E00\u4E2A\u6570\u6309\u6570\u4F4D\u4E00\u4F4D\u4E00\u4F4D\u62C6\u5F00\uFF08\u5230\u767E\u4E07\u4F4D\u548C\u5343\u5206\u4F4D\uFF09\u3002\u4E0D\u7528\u4E8E\u6BD4\u8F83\u4E24\u4E2A\u6570\u3001\u5341\u4E2A\u8FD9\u4E00\u4F4D\u662F\u5DE6\u8FB9\u4E00\u4F4D\u7684\u4E00\u4E2A\u3001\u5728\u8868\u4E0A\u52A0\u51CF\u3001\u51D1\u6574";
 var PLACE_VALUE_CHART_GUIDANCE_TAIL = "\uFF0C\u4E5F\u4E0D\u7528\u4E8E\u4F4E\u5E74\u7EA7\u7684\u5341\u4E2A\u4E00\u6362\u4E00\u4E2A\u5341\uFF08\u7528\u65B9\u5757\uFF09\u3002\u6570\u503C\u4F9D\u6B21\u662F\u9898\u76EE\u7684\u6570\u548C\u7EC3\u4E60\u7684\u6570\uFF08\u53E6\u4E00\u4E2A\u6570\uFF0C\u4E0D\u662F\u9898\u76EE\u7684\uFF0C\u514D\u5F97\u5B69\u5B50\u7167\u6284\u6F14\u793A\uFF09\uFF0C\u6570\u503C\u5199\u8FD9\u4E2A\u6570\u672C\u8EAB\uFF08\u5982 0.309\uFF09\uFF0C\u4E0D\u5199 0\uFF1A\u8868\u4E00\u5F00\u59CB\u662F\u7A7A\u7684\uFF0C\u7531\u7A0B\u5E8F\u6446\uFF0C\u5199\u5B9E\u9645\u5927\u5C0F\uFF0826.075\uFF09\uFF0C\u6700\u591A\u4E09\u4F4D\u5C0F\u6570\u3002given \u662F\u5361\u7247\u4E0A\u7ED9\u51FA\u7684\uFF1A\u6446\u6570\u5199 name\uFF08\u8BFB\u6CD5\uFF09\u3001expanded\uFF08\u503C\u7684\u548C\uFF0C\u5982 4,000 + 50\uFF09\u3001expanded_factors\uFF08\u5982 4 \xD7 1,000 + 5 \xD7 10\uFF09\u6216 place_counts\uFF08\u5982 8\u4E2A\u5343\u30016\u4E2A\u5341\u548C3\u4E2A\u4E00\uFF09\uFF1B\u62C6\u6570\u5199 numeral\uFF0C\u62C6\u7684\u6570\u6709\u5C0F\u6570\u65F6\u6574\u6570\u90E8\u5206\u82F1\u6587\u8BFE\u4E0D\u8D85\u8FC7\u4E09\u4F4D\u3001\u4E2D\u6587\u8BFE\u4E0D\u8D85\u8FC7\u56DB\u4F4D\u3002\u53EA\u6709\u4E00\u4F4D\u4E0D\u662F\u96F6\u7684\u6570\uFF084000\u30010.05\uFF09\u4E0D\u7528 expanded\uFF0C\u4E5F\u4E0D\u62C6\u3002\u5E26\u4E58\u53F7\u7684\u5C0F\u6570\u5199\u6CD5\uFF083 \xD7 (1/10)\uFF09\u53EA\u7528\u4E8E\u82F1\u6587\u4E94\u5E74\u7EA7\u7684\u5C0F\u6570\u9898\u6216\u9898\u76EE\u81EA\u5DF1\u8FD9\u6837\u5199\uFF1B\u4E2D\u6587\u8BFE\u7528 place_counts\uFF083\u4E2A0.1\u30019\u4E2A0.01\u548C2\u4E2A0.001\uFF09\u6216\u503C\u7684\u548C\uFF080.3 + 0.09 + 0.002\uFF09\u3002\u5361\u7247\u4E0A\u7684\u8BFB\u6CD5\u3001\u5C55\u5F00\u5F0F\u548C\u6570\u5B57\u90FD\u7531\u7A0B\u5E8F\u5199\u3002\u6446\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u73B0\u5728\u7684\u503C\uFF1A\u4ECE 0 \u8D77\uFF0C\u6BCF\u4E00\u6B65\u6446\u4E0A\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u901A\u5E38\u4ECE\u6700\u9AD8\u4F4D\u8D77\uFF0860408\uFF1A\u5148\u5230 60000\uFF0C\u518D\u5230 60400\uFF0C\u6700\u540E 60408\uFF09\uFF1B\u540E\u9762\u7684\u8282\u518D\u5199\u8FD9\u4E2A\u6570\uFF0C\u8868\u4E0D\u53D8\u3002\u62C6\u6570\u6F14\u793A\u65F6\u628A\u9898\u76EE\u7684\u6570\u52A8\u753B\u5230\u8868\u4E0A\u8FD8\u5269\u7684\uFF1A\u6BCF\u4E00\u6B65\u62FF\u51FA\u4E00\u4F4D\u6216\u51E0\u4F4D\uFF0C\u5982 60408 \u5148\u5230 408\uFF0C\u518D\u5230 8\uFF0C\u6700\u540E\u5230 0\u3002\u7EC3\u4E60\u7684\u6570\u662F\u5B69\u5B50\u8BFE\u540E\u81EA\u5DF1\u505A\u7684\uFF1A\u8BFE\u4E0A\u53EF\u4EE5\u8BF4\u201C\u8BFE\u540E\u8BD5\u8BD5\u2026\u2026\u201D\uFF0C\u4F46\u4E0D\u8BB2\u5B83\u600E\u4E48\u505A\u3001\u4E0D\u5199\u51FA\u5B83\u7684\u7B97\u5F0F\u3001\u4E0D\u8BF4\u5B83\u7684\u7B54\u6848\uFF0Coutline \u4E5F\u4E0D\u4E3A\u5B83\u5B89\u6392\u4E00\u8282\u3002\u7EC3\u4E60\uFF1A\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u4E00\u9053 card_activities\uFF0C\u5B69\u5B50\u5728\u8868\u4E0A\u6446\u51FA\u6216\u62C6\u5F00\u7EC3\u4E60\u7684\u6570\uFF1B\u6446\u6570\u9898\u7684 goal \u548C\u63D0\u793A\u4E0D\u5199\u7EC3\u4E60\u7684\u6570\uFF08\u5361\u7247\u4E0A\u5DF2\u7ECF\u7ED9\u51FA\u5B83\u7684\u8BFB\u6CD5\u6216\u5C55\u5F00\u5F0F\uFF09\uFF1B\u62C6\u5B8C\u4EE5\u540E\u7A0B\u5E8F\u51FA\u4E00\u884C\u7A7A\uFF0C\u5199\u6BCF\u4E00\u90E8\u5206\u662F\u591A\u5C11\u3002\u8BF4\u6570\u4F4D\u7528\u540D\u5B57\uFF08\u5343\u4F4D\u3001\u5341\u5206\u4F4D\u3001hundreds\uFF09\uFF0C\u4E0D\u8BF4\u600E\u4E48\u70B9\u5361\u7247";
 var FIGURE_GUIDANCE = '\u56FE\u5F62\uFF1A\u5728\u5750\u6807\u5E73\u9762\uFF08frame \u5199 coordinates\uFF09\u3001\u53EA\u6709\u683C\u5B50\u7684\u7F51\u683C\uFF08grid\uFF09\u6216\u767D\u7EB8\uFF08plain\uFF09\u4E0A\u753B\u70B9\u3001\u7EBF\u6BB5\u3001\u5C04\u7EBF\u3001\u76F4\u7EBF\u3001\u591A\u8FB9\u5F62\u3001\u5706\u3001\u5706\u5F27\u548C\u89D2\u3002\u5927\u7EB2\u7684\u6570\u4F9D\u6B21\u662F n1\u3001n2\u2026\uFF1A\u56FE\u5F62\u7528\u5230\u7684\u6BCF\u4E2A\u6570\u5728 lesson_numbers \u5199\u4E00\u6761\uFF0C\u8BF4\u5B83\u5728\u56FE\u4E0A\u662F\u4EC0\u4E48\uFF1Anumber \u5199 n1\uFF1Bis \u5199 x \u6216 y\uFF08points \u91CC\u7684\u70B9\u7684\u6A2A\u3001\u7EB5\u5750\u6807\uFF09\uFF0Cdistance\u3001direction \u6216 angle\uFF08\u7528 from \u7ED9\u51FA\u7684\u70B9\u79BB from \u7684\u8DDD\u79BB\u3001\u65B9\u5411\uFF0C\u6216\u4ECE angle_from \u91CF\u7684\u89D2\uFF09\uFF0Cslide_x\u3001slide_y\u3001turn \u6216 scale\uFF08\u7528 image_of \u7ED9\u51FA\u7684\u70B9\u7684\u5411\u53F3\u3001\u5411\u4E0A\u5E73\u79FB\uFF0C\u65CB\u8F6C\u89D2\u5EA6\uFF0C\u653E\u7F29\u500D\u6570\uFF09\uFF0Cstep\uFF08\u5206\u6B65\u4F5C\u56FE\u7684\u6B65\u6570\uFF0C\u90E8\u4EF6\u5199 appears\uFF0C\u4E0D\u5199 points\uFF09\uFF1Bpoints \u5199\u5B83\u5C5E\u4E8E\u7684\u70B9\uFF0C\u53EF\u4EE5\u51E0\u4E2A\u3002\u7A0B\u5E8F\u628A\u6570\u5199\u5230\u8FD9\u4E9B\u4F4D\u7F6E\uFF0C\u90A3\u91CC\u4E5F\u7167\u6837\u5199\u4E0A\u521D\u503C\uFF1Ax \u548C y \u90FD\u5199\u7684\u70B9\uFF0C\u4E24\u4E2A\u90FD\u8981\u5199\uFF0C\u4E0D\u7559\u7A7A\u3002\u8FD9\u51E0\u79CD\u8BF4\u4E0D\u4E86\u7684\uFF08\u5982 180-n1\uFF09\uFF0C\u624D\u5728\u4F4D\u7F6E\u91CC\u5199\u77ED\u516C\u5F0F\u3002\u522B\u7684\u4F4D\u7F6E\uFF08\u534A\u5F84\u3001\u5F27\u7684\u4E24\u7AEF\u3001figure_additions \u52A0\u7684\u90E8\u5206\uFF09\u968F\u6570\u53D8\u65F6\uFF0C\u5728\u90A3\u91CC\u5199 n1\uFF0C\u4E0D\u5199\u521D\u503C\uFF08\u5199\u6210\u521D\u503C\uFF0C\u6ED1\u6746\u5C31\u6CA1\u4E86\uFF09\u3002\u70B9\u6309\u9898\u76EE\u547D\u540D\uFF0C\u4F4D\u7F6E\u56DB\u9009\u4E00\uFF1Ax \u548C y\uFF1Bfrom \u4E00\u4E2A\u70B9\uFF0C\u5199 distance \u548C angle\uFF08\u5EA6\uFF0C\u4ECE\u5411\u53F3\u5F00\u59CB\u9006\u65F6\u9488\uFF1B\u5199\u4E86 angle_from \u4E00\u4E2A\u70B9\u65F6\uFF0C\u662F from \u5904\u4ECE\u5C04\u7EBF from\u2192angle_from \u91CF\u8D77\u7684\u89D2\uFF0C0 \u5230 180 \u5EA6\uFF0Cside \u5199 left \u9006\u65F6\u9488\u6216 right \u987A\u65F6\u9488\uFF09\uFF1B\u5B83\u53C8\u5728\u4E00\u6761\u76F4\u7EBF\u6216\u56FE\u4E0A\u753B\u4E86\u7684\u5706\u4E0A\u65F6\uFF0Cdistance \u548C angle \u53EA\u5199\u4E00\u4E2A\uFF0Con \u5199 line \u6216 circle\uFF0Cof \u5199\u76F4\u7EBF\u4E0A\u7684\u4E24\u4E2A\u70B9\u6216\u5706\u5FC3\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u5B83\u5728\u54EA\uFF08\u7EF3\u5B50\u4E00\u7AEF\u7CFB\u5728\u70B9\u4E0A\u3001\u53E6\u4E00\u7AEF\u5728\u8F68\u9053\u4E0A\u6ED1\uFF1Afrom \u7CFB\u4F4F\u7684\u70B9\uFF0Cdistance \u5199\u7EF3\u957F\uFF0Con line\uFF09\uFF1B\u76F4\u7EBF\u4E0A\u53EA\u753B\u4E86\u4E00\u4E2A\u70B9\u65F6\uFF0Cof \u53EA\u5199\u8FD9\u4E2A\u70B9\uFF0Cline_angle \u5199\u76F4\u7EBF\u7684\u65B9\u5411\uFF08\u5EA6\uFF0C\u4ECE\u5411\u53F3\u5F00\u59CB\u9006\u65F6\u9488\uFF09\uFF0Cdistance \u6709\u4E24\u4E2A\u4EA4\u70B9\u65F6\u53D6\u6CBF\u8FD9\u4E2A\u65B9\u5411\u66F4\u8FDC\u7684\u90A3\u4E2A\uFF1B\u4E00\u4E2A\u70B9\u7531\u5B83\u548C\u522B\u7684\u70B9\u7684\u5173\u7CFB\u5B9A\u4E0B\u6765\uFF08\u5230\u67D0\u4E2A\u70B9\u7684\u957F\u5EA6\u4E0D\u53D8\u3001\u5728\u67D0\u6761\u7EBF\u6216\u5706\u4E0A\u3001\u4E24\u6761\u7EBF\u7684\u4EA4\u70B9\u3001\u79FB\u52A8\u51FA\u6765\u7684\u50CF\uFF09\u65F6\uFF0C\u6309\u5173\u7CFB\u5199\uFF0C\u4E0D\u5199\u81EA\u5DF1\u7B97\u51FA\u7684\u5750\u6807\uFF0C\u6ED1\u6746\u52A8\u65F6\u5173\u7CFB\u624D\u4FDD\u6301\uFF1Bimage_of \u4E00\u4E2A\u70B9\uFF0C\u5199 move \u548C by\uFF1Aslide \u7684 by \u662F [\u5411\u53F3, \u5411\u4E0A]\uFF0Cturn \u662F [\u89D2\u5EA6, \u4E2D\u5FC3\u70B9]\uFF0Creflect \u662F [\u4E24\u4E2A\u70B9]\uFF08\u5173\u4E8E\u8FC7\u8FD9\u4E24\u70B9\u7684\u76F4\u7EBF\uFF09\uFF0Cscale \u662F [\u500D\u6570, \u4E2D\u5FC3\u70B9]\uFF1B\u4E24\u4E2A\u5706\u6216\u4E24\u6761\u76F4\u7EBF\u7684\u4EA4\u70B9\u5199 crossing\uFF0C\u4E0D\u8981\u81EA\u5DF1\u7B97\uFF1Acircles \u7684 of \u5199\u4E24\u4E2A\u5706\u5FC3\u3001radii \u5199\u4E24\u4E2A\u534A\u5F84\u3001side \u5199 left \u6216 right\uFF08\u4ECE\u7B2C\u4E00\u4E2A\u5706\u5FC3\u770B\u7B2C\u4E8C\u4E2A\u5706\u5FC3\uFF0C\u5DE6\u8FB9\u6216\u53F3\u8FB9\u90A3\u4E2A\u4EA4\u70B9\uFF09\uFF0Clines \u7684 of \u5199\u56DB\u4E2A\u70B9\uFF08\u524D\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF0C\u540E\u4E24\u4E2A\u4E00\u6761\u76F4\u7EBF\uFF09\u3002\u4EA4\u70B9\u53EF\u4EE5\u7528\u968F\u6ED1\u6746\u52A8\u7684\u70B9\u548C\u534A\u5F84\uFF08\u8F6C\u52A8\u7684\u76F4\u7EBF\u4E0E\u5E73\u884C\u7EBF\u7684\u4EA4\u70B9\u3001\u534A\u5F84\u5199 n1 \u7684\u4E24\u4E2A\u5706\uFF09\uFF0C\u7A0B\u5E8F\u8DDF\u7740\u91CD\u7B97\uFF1B\u6ED1\u6746\u5728\u521D\u503C\u65F6\u4EA4\u70B9\u5FC5\u987B\u5B58\u5728\uFF0C\u4E4B\u540E\u8F6C\u5230\u5E73\u884C\u6216\u4E24\u5706\u4E0D\u76F8\u4EA4\u65F6\uFF0C\u4EA4\u70B9\u548C\u7ECF\u8FC7\u5B83\u7684\u90E8\u5206\u6682\u65F6\u4E0D\u753B\u3002\u4F1A\u52A8\u7684\u4EA4\u70B9\u4E0D\u80FD\u7528\u4F5C from \u7684\u8D77\u70B9\u3001image_of \u7684\u539F\u70B9\u3001\u65CB\u8F6C\u6216\u7F29\u653E\u7684\u4E2D\u5FC3\u3001\u5BF9\u79F0\u8F74\u4E0A\u7684\u70B9\uFF1B\u5199 through \u7684\u5706\uFF0C\u5706\u5FC3\u548C\u7ECF\u8FC7\u7684\u70B9\u90FD\u8981\u7528 x \u548C y \u7ED9\u51FA\uFF08\u522B\u7684\u70B9\u4F5C\u5706\u5FC3\u65F6\u5199 radius\uFF09\u3002\u4F5C\u56FE\u7684\u5F27\u7ECF\u8FC7\u4E24\u4E2A\u70B9\u65F6\uFF0C\u4E24\u4E2A\u70B9\u5230\u5706\u5FC3\u4E00\u6837\u8FDC\uFF08\u70B9\u4F1A\u52A8\u65F6\u59CB\u7EC8\u4E00\u6837\u8FDC\uFF09\uFF1B\u5706\u5FC3\u6216\u7ECF\u8FC7\u7684\u70B9\u4F1A\u52A8\u65F6\uFF0C\u4E24\u70B9\u59CB\u7EC8\u76F8\u9694\u4E0D\u5230\u534A\u5708\u3002\u4E0D\u968F\u6ED1\u6746\u53D8\u7684\u5199\u6570\u3002\u957F\u5EA6\u548C\u89D2\u5EA6\u7531\u7A0B\u5E8F\u7B97\uFF0C\u4E0D\u5199\u5EA6\u91CF\uFF1A\u8981\u663E\u793A\u957F\u5EA6\u7ED9\u7EBF\u6BB5\u5199 show_length\uFF0C\u8981\u663E\u793A\u89D2\u7684\u5927\u5C0F\u5199 show: size\uFF08mark \u53EA\u753B\u8BB0\u53F7\uFF0C\u76F4\u89D2\u753B\u6210\u65B9\u5757\uFF09\uFF1B\u8981\u663E\u793A\u4F1A\u52A8\u7684\u70B9\u7684\u5750\u6807\u5199 show_coordinates\uFF08\u5750\u6807\u7531\u7A0B\u5E8F\u5199\u5728\u540D\u5B57\u540E\u9762\u5E76\u968F\u70B9\u66F4\u65B0\uFF0Clabel \u4E0D\u5199\u5750\u6807\uFF1A\u5199 P\uFF0C\u4E0D\u5199 P (6, 2)\uFF09\uFF1B\u9898\u76EE\u95EE\u7684\u91CF\u5728\u5B83\u7684\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u3001\u5706\u6216\u5706\u5F27\u4E0A\u5199 label "?"\u3002segments \u7684 kind \u5199 ray \u6216 line \u65F6\u7531\u7A0B\u5E8F\u5EF6\u957F\u5230\u8FB9\u3002\u4F5C\u56FE\u7684\u5F27\u5199 through\uFF08\u5F27\u7ECF\u8FC7\u7684\u4E00\u4E24\u4E2A\u70B9\uFF0C\u591A\u534A\u662F\u4EA4\u70B9\uFF1B\u70B9\u52A8\u65F6\u5F27\u8DDF\u7740\u52A8\uFF09\uFF0C\u4E0D\u5199 radius\u3001from\u3001to\u3002\u540E\u9762\u8BB2\u5230\u56FE\u4E0A\u8FD8\u6CA1\u6709\u7684\u90E8\u5206\uFF08\u8FDE\u4E00\u6761\u7EBF\u3001\u4E00\u4E2A\u65B0\u7684\u70B9\u6216\u4EA4\u70B9\u3001\u4E00\u4E2A\u89D2\uFF09\uFF0C\u5728\u90A3\u4E00\u523B\u7528 figure_additions \u52A0\u4E0A\uFF1Acourse_visual \u5199\u8FD9\u5F20\u56FE\uFF0C\u518D\u5199\u8981\u52A0\u7684\u90E8\u5206\uFF0C\u5199\u6CD5\u548C\u56FE\u5F62\u91CC\u4E00\u6837\uFF0C\u5DF2\u6709\u7684\u70B9\u6309\u540D\u5B57\u7528\uFF1B\u4E0D\u8981\u91CD\u753B\u6574\u5F20\u56FE\u3002appears \u53EA\u7528\u4E8E\u7B2C\u4E00\u8282\u91CC\u5206\u6B65\u4F5C\u56FE\uFF08number \u5199 n1\uFF0Cfrom \u5199\u5B83\u51FA\u73B0\u65F6 n1 \u7684\u503C\uFF09\uFF0C\u4E0D\u8981\u7528\u5728\u968F\u6ED1\u6746\u8FD0\u52A8\u7684\u90E8\u5206\u4E0A\uFF08\u8FD0\u52A8\u65F6\u4F1A\u770B\u4E0D\u89C1\uFF09\u3002coordinates \u548C grid \u90FD\u8981\u5199 x\u3001y \u7684 min \u548C max\uFF1Bplain \u4E0D\u5199\uFF0C\u7531\u7A0B\u5E8F\u6309\u70B9\u7684\u4F4D\u7F6E\u5B9A\u8303\u56F4\u3002\u8F85\u52A9\u70B9\u5199 hidden\u3002\u6700\u591A 12 \u4E2A\u70B9\uFF1B\u5706\u548C\u5706\u5F27\u5408\u8BA1\u6700\u591A 8 \u4E2A\uFF1B\u7EBF\u6BB5\u3001\u591A\u8FB9\u5F62\u548C\u89D2\u5408\u8BA1\u6700\u591A 16 \u4E2A\uFF1B\u4E00\u4E2A\u516C\u5F0F\u6700\u591A 32 \u4E2A\u5B57\u7B26\u3002\u4E0D\u753B\u66F2\u7EBF\uFF08\u7528\u51FD\u6570\u56FE\uFF09\u3002';
+var RIGHT_TRIANGLE_LEG_GUIDANCE = "\u76F4\u89D2\u4E09\u89D2\u5F62\uFF08\u5DF2\u77E5\u659C\u8FB9\u548C\u4E00\u6761\u76F4\u89D2\u8FB9\uFF0C\u6C42\u53E6\u4E00\u6761\u76F4\u89D2\u8FB9\uFF09\uFF1A\u659C\u8FB9\u957F\u5EA6\u4E0D\u53D8\uFF0C\u6ED1\u6746\u6539\u53D8\u5DF2\u77E5\u7684\u90A3\u6761\u76F4\u89D2\u8FB9\uFF0C\u53E6\u4E00\u6761\u76F4\u89D2\u8FB9\u7531\u7A0B\u5E8F\u7B97\u51FA\u3001\u8DDF\u7740\u53D8\uFF0C\u76F4\u89D2\u59CB\u7EC8\u662F\u76F4\u89D2\uFF1B\u56FE\u4E0A\u5199\u51FA\u659C\u8FB9\u548C\u5DF2\u77E5\u76F4\u89D2\u8FB9\u7684\u957F\u5EA6\uFF0C\u8981\u6C42\u7684\u90A3\u6761\u8FB9\u53EA\u5199\u201C?\u201D\uFF0C\u4E0D\u5199\u6570\u503C\u3002\u6570\u503C\u53EA\u6709\u4E00\u4E2A\uFF1A\u5DF2\u77E5\u76F4\u89D2\u8FB9\u7684\u957F\uFF0C\u5B83\u5C31\u662F\u6ED1\u6746\uFF08\u521D\u503C\u662F\u9898\u76EE\u7ED9\u7684\uFF0C\u5FC5\u987B\u6BD4\u659C\u8FB9\u77ED\uFF09\u3002parameters \u5199 leg\uFF08\u5DF2\u77E5\u76F4\u89D2\u8FB9\u7684\u957F\uFF0C\u9898\u76EE\u7ED9\u7684\u503C\uFF09\u548C hypotenuse\uFF08\u659C\u8FB9\u957F\uFF09\uFF1B\u53EF\u5199 length_unit\uFF08\u957F\u5EA6\u5355\u4F4D\uFF09\u548C\u4E09\u4E2A\u9876\u70B9\u7684\u540D\u5B57\uFF1Acorner_label\uFF08\u76F4\u89D2\u9876\u70B9\uFF09\u3001leg_end_label\uFF08\u5DF2\u77E5\u76F4\u89D2\u8FB9\u7684\u53E6\u4E00\u7AEF\uFF09\u3001other_end_label\uFF08\u7B2C\u4E09\u4E2A\u9876\u70B9\uFF09\u3002\u4E0D\u5199\u70B9\u7684\u5750\u6807\uFF0C\u4E5F\u4E0D\u5199\u4EFB\u4F55\u5173\u7CFB\u3002\u5DF2\u77E5\u4E24\u6761\u76F4\u89D2\u8FB9\u6C42\u659C\u8FB9\u3001\u6216\u4E0D\u662F\u76F4\u89D2\u4E09\u89D2\u5F62\u7684\uFF0C\u4E0D\u7528\u5B83\u3002";
+var POINT_MIRROR_GUIDANCE = "\u5750\u6807\u5E73\u9762\u4E0A\u4E00\u4E2A\u70B9\u548C\u5B83\u5173\u4E8E x \u8F74\u6216 y \u8F74\u7684\u5BF9\u79F0\u70B9\uFF1A\u4E24\u4E2A\u6ED1\u6746\u6539\u53D8\u8FD9\u4E2A\u70B9\u7684\u6A2A\u3001\u7EB5\u5750\u6807\uFF0C\u5BF9\u79F0\u70B9\u7531\u7A0B\u5E8F\u7B97\u51FA\u3001\u8DDF\u7740\u52A8\uFF0C\u4E24\u4E2A\u70B9\u7684\u5750\u6807\u4E00\u76F4\u5199\u5728\u70B9\u65C1\uFF0C\u4E24\u70B9\u4E4B\u95F4\u8FDE\u4E00\u6761\u7EBF\u6BB5\uFF08\u4E0D\u5199\u957F\u5EA6\uFF09\u3002\u6570\u503C\u4F9D\u6B21\u662F\u4E24\u4E2A\uFF1A\u70B9\u7684\u6A2A\u5750\u6807\u3001\u7EB5\u5750\u6807\uFF0C\u5B83\u4EEC\u5C31\u662F\u4E24\u4E2A\u6ED1\u6746\uFF08\u521D\u503C\u662F\u9898\u76EE\u7ED9\u7684\u70B9\uFF09\u3002parameters \u5199 point_x\u3001point_y\uFF08\u9898\u76EE\u7ED9\u7684\u70B9\u7684\u6A2A\u3001\u7EB5\u5750\u6807\uFF09\u548C mirror_axis\uFF08x \u6216 y\uFF1A\u5173\u4E8E\u54EA\u6761\u5750\u6807\u8F74\u5BF9\u79F0\uFF09\uFF1B\u53EF\u5199 point_label \u548C image_label\uFF08\u4E24\u4E2A\u70B9\u7684\u540D\u5B57\uFF0C\u4E0D\u5199\u5750\u6807\uFF09\u3002\u4E0D\u5199\u4EFB\u4F55\u5173\u7CFB\u3002\u5173\u4E8E\u522B\u7684\u76F4\u7EBF\u6216\u5173\u4E8E\u539F\u70B9\u5BF9\u79F0\u7684\uFF0C\u4E0D\u7528\u5B83\u3002";
 var FIGURE_TEXT = { type: "string" };
 var FIGURE_APPEARS = { type: "object", properties: { number: LESSON_NUMBER_NAME, from: FIGURE_TEXT }, required: ["number", "from"] };
 var FIGURE_AXIS = { type: "object", properties: { min: FIGURE_TEXT, max: FIGURE_TEXT, label: FIGURE_TEXT } };
@@ -20827,6 +20829,41 @@ var MATH_RECIPES = {
     // Amendment 1 (owner, 2026-12-01): a later moment adds the parts its narration names, written as the figure's own.
     card_additions: { collection: "figure_additions", properties: FIGURE_ADDED_PARTS },
     model_guidance: FIGURE_GUIDANCE
+  },
+  // Implementations on the figure (owner, 2026-12-03; figure-implementations.ts): a named component with inputs, whose
+  // picture and rules are written once, by us, in the figure's words. The model passes numbers and names; it writes no
+  // point and no rule. An input is a lesson number and a parameter of the same name, as circle_and_arc's angle and
+  // radius are: the lesson's number for it is the slider, and with no number the picture is drawn still from the
+  // parameter. One kind each. Trials until their paid run and the owner's review.
+  right_triangle_leg: {
+    parts: ["whole"],
+    number_inputs: ["leg"],
+    number_input_policies: [{ kind: "positive" }],
+    parameter_names: ["title", "leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label"],
+    model_parameter_names: ["title", "leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label"],
+    // No default is true of a question's triangle: both lengths are always passed.
+    required_model_schema_parameters: ["leg", "hypotenuse"],
+    semantic_parameters: ["leg", "hypotenuse"],
+    output_kinds: ["geometry"],
+    // Its frame is fitted to every place the slider takes its points, as a plain figure's is.
+    ranges_fixed_once_shown: true,
+    student_controls: ["slider"],
+    required_features: ["right_triangle_leg"],
+    model_guidance: RIGHT_TRIANGLE_LEG_GUIDANCE
+  },
+  point_mirror_in_axis: {
+    parts: ["whole"],
+    number_inputs: ["point_x", "point_y"],
+    number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }],
+    parameter_names: ["title", "point_x", "point_y", "mirror_axis", "point_label", "image_label"],
+    model_parameter_names: ["title", "point_x", "point_y", "mirror_axis", "point_label", "image_label"],
+    required_model_schema_parameters: ["point_x", "point_y", "mirror_axis"],
+    semantic_parameters: ["point_x", "point_y", "mirror_axis"],
+    output_kinds: ["geometry"],
+    ranges_fixed_once_shown: true,
+    student_controls: ["slider"],
+    required_features: ["point_mirror_in_axis"],
+    model_guidance: POINT_MIRROR_GUIDANCE
   }
 };
 var text4 = { type: "string" };
@@ -20944,7 +20981,10 @@ var MATH_SCHEMA_PROPERTIES = {
     x: FIGURE_AXIS,
     y: FIGURE_AXIS,
     unit: FIGURE_TEXT
-  }, required: ["frame", "points"] } }
+  }, required: ["frame", "points"] } },
+  // The implementations on the figure: only inputs, never a point or a rule.
+  right_triangle_leg: { leg: { type: "number", minimum: 0 }, hypotenuse: { type: "number", minimum: 0 }, length_unit: text4, corner_label: text4, leg_end_label: text4, other_end_label: text4 },
+  point_mirror_in_axis: { point_x: { type: "number" }, point_y: { type: "number" }, mirror_axis: { enum: ["x", "y"] }, point_label: text4, image_label: text4 }
 };
 var MATH_PLUGIN = {
   // The manifest and the Jev subject line are the OLL shared layer's.
@@ -21345,7 +21385,7 @@ var RECIPE_CATALOG_ORDER = [
   "place_value_compare"
 ];
 var RETIRED_RECIPES = ["cube_with_section"];
-var TRIAL_RECIPES = ["constant_speed_motion", "fraction_model", "figure"];
+var TRIAL_RECIPES = ["constant_speed_motion", "fraction_model", "figure", "right_triangle_leg", "point_mirror_in_axis"];
 function enabledTrialRecipes(list4) {
   const named = new Set((list4 ?? "").split(",").map((name) => name.trim()).filter(Boolean));
   return TRIAL_RECIPES.filter((name) => named.has(name));
@@ -21415,7 +21455,19 @@ var SCHEMA_PROPERTY_ORDER = [
   // The compare card's question (owner, 2026-11-28); last, so requests without it keep their order.
   "place_value_compare_question",
   // The figure trial recipe (OLL decision 0030; instrument plan phase 1); last, so requests without it keep their order.
-  "figure"
+  "figure",
+  // The implementations on the figure (owner, 2026-12-03); last, so requests without them keep their order.
+  "leg",
+  "hypotenuse",
+  "length_unit",
+  "corner_label",
+  "leg_end_label",
+  "other_end_label",
+  "point_x",
+  "point_y",
+  "mirror_axis",
+  "point_label",
+  "image_label"
 ];
 function promptSlot(slot, core = "", plugins = INSTALLED_PLUGINS) {
   const text5 = core + plugins.map((plugin) => plugin.prompt_rules[slot] ?? "").join("");
@@ -22634,6 +22686,81 @@ function figureAdder(options) {
   };
 }
 
+// src/plugins/figure-implementations.ts
+var INPUT_SIZE = { min: 1e-3, max: 1e6 };
+var UNIT_LENGTH = 16;
+function sixDecimals(value2) {
+  return Math.round(value2 * 1e6) / 1e6;
+}
+function numeral3(value2) {
+  return String(sixDecimals(value2));
+}
+function shortUnit(unit5) {
+  const text5 = typeof unit5 === "string" ? unit5.trim() : "";
+  return text5 && text5.length <= UNIT_LENGTH ? text5 : void 0;
+}
+var RIGHT_TRIANGLE_LEG_SHARE = { min: 0.2, max: 0.95 };
+function rightTriangleFigure(input) {
+  const leg = input.legNumber ? `n${input.legNumber}` : numeral3(input.leg);
+  return {
+    frame: "plain",
+    points: [
+      { name: "corner", x: "0", y: "0", label: input.labels.corner },
+      { name: "leg_end", x: leg, y: "0", label: input.labels.leg_end },
+      // The hypotenuse is squared by the player, not here: a rounded square would change its length.
+      { name: "other_end", x: "0", y: `sqrt(${numeral3(input.hypotenuse)}^2-${leg}^2)`, label: input.labels.other_end }
+    ],
+    segments: [
+      { from: "corner", to: "leg_end", show_length: true },
+      { from: "leg_end", to: "other_end", show_length: true },
+      { from: "corner", to: "other_end", label: "?" }
+    ],
+    polygons: [{ corners: ["corner", "leg_end", "other_end"] }],
+    angles: [{ at: "corner", from: "leg_end", to: "other_end", show: "mark" }],
+    ...input.unit ? { unit: input.unit } : {}
+  };
+}
+function rightTriangleLegRange(definition, hypotenuse) {
+  if (!(hypotenuse > 0)) return void 0;
+  if (!(definition.initial > 0 && definition.initial < hypotenuse)) return void 0;
+  const allowed = { min: hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.min, max: hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max };
+  let min = Math.max(definition.min, allowed.min);
+  let max = Math.min(definition.max, allowed.max);
+  if (!(min < max)) {
+    min = allowed.min;
+    max = allowed.max;
+  }
+  return { min: Math.min(min, definition.initial), max: Math.max(max, definition.initial) };
+}
+function pointMirrorFigure(input) {
+  const written = (coordinate) => "number" in coordinate ? `n${coordinate.number}` : numeral3(coordinate.value);
+  const minus = (coordinate) => "number" in coordinate ? `-n${coordinate.number}` : numeral3(-sixDecimals(coordinate.value));
+  const reach = (coordinate) => "number" in coordinate ? { min: coordinate.min, max: coordinate.max } : { min: coordinate.value, max: coordinate.value };
+  const both = (range) => {
+    const far = Math.ceil(Math.max(Math.abs(range.min), Math.abs(range.max))) + 1;
+    return { min: -far, max: far };
+  };
+  const withAxis = (range) => ({ min: Math.floor(Math.min(range.min, 0)) - 1, max: Math.ceil(Math.max(range.max, 0)) + 1 });
+  const xs = input.axis === "y" ? both(reach(input.x)) : withAxis(reach(input.x));
+  const ys = input.axis === "x" ? both(reach(input.y)) : withAxis(reach(input.y));
+  return {
+    frame: "coordinates",
+    points: [
+      { name: "point", x: written(input.x), y: written(input.y), label: input.labels.point, show_coordinates: true },
+      { name: "image", x: input.axis === "y" ? minus(input.x) : written(input.x), y: input.axis === "x" ? minus(input.y) : written(input.y), label: input.labels.image, show_coordinates: true }
+    ],
+    segments: [{ from: "point", to: "image" }],
+    x: { min: numeral3(xs.min), max: numeral3(xs.max), label: "x" },
+    y: { min: numeral3(ys.min), max: numeral3(ys.max), label: "y" }
+  };
+}
+function inputsInOrder(inputs, numberCount) {
+  return numberCount === inputs ? Array.from({ length: inputs }, (_, index) => index + 1) : [];
+}
+function inputValue(value2) {
+  return typeof value2 === "number" && Number.isFinite(value2) ? value2 : void 0;
+}
+
 // src/plugins/number-line-fit.ts
 var fractionTolerance = (denominator) => Math.min(0.011, 0.25 / (denominator * denominator));
 var MAX_WINDOW = 58;
@@ -23768,6 +23895,24 @@ var BASE_TEN_COUNT_NAMES = {
   "en-US": ["ones", "tens", "hundreds"],
   "zh-CN": ["\u4E00\u7684\u4E2A\u6570", "\u5341\u7684\u4E2A\u6570", "\u767E\u7684\u4E2A\u6570"]
 };
+function shownBefore(plan, content, number) {
+  let shown = false;
+  for (const [sectionIndex, section] of plan.sections.entries()) {
+    let shownHere = false;
+    for (const [momentIndex, moment] of section.moments.entries()) {
+      for (const [actionIndex, action] of moment.actions.entries()) {
+        if (action.action !== "create" && action.action !== "revise" || action.kind !== "visual") continue;
+        if (action.content === content) {
+          return shown ? `$lessonPlan.sections[${sectionIndex}].moments[${momentIndex}].actions[${actionIndex}].content.parameters` : void 0;
+        }
+        const other = action.content;
+        if (recipeDeclares(other.capability, "ranges_fixed_once_shown") && other.numbers?.includes(number)) shownHere = true;
+      }
+    }
+    shown ||= shownHere;
+  }
+  return void 0;
+}
 var MATH_HOOKS = {
   // OLL 0021 amendment 2, rule 2: a card first written without its values takes them from the first later
   // create that has them. The model often writes the shape and view first and the values in a later moment;
@@ -24000,6 +24145,31 @@ var MATH_HOOKS = {
     // is not itself a radius. Keep shared height/time/etc. controls intact,
     // and give the input no radius range.
     free_number: (content) => content.parameters?.radius_expression !== void 0
+  },
+  // Implementations on the figure (owner, 2026-12-03). The lesson's numbers are the component's inputs, in the order
+  // the outline request gives. The leg's range is what the triangle can be: a bound of the picture, as a `bounded`
+  // input's is, so it holds for a number another picture shares too. A range an earlier section has shown is never
+  // changed: a later triangle that would need another one is refused, as the compiler refuses any change to a shown
+  // slider (it sees only a changed step, and two ranges of one width have the same step).
+  right_triangle_leg: {
+    numbers_from_parameters: (_parameters, context) => inputsInOrder(1, context.numberCount),
+    fit_numbers(content, plan) {
+      const leg = content.numbers?.[0];
+      const definition = leg ? plan.numbers?.[leg - 1] : void 0;
+      const hypotenuse = inputValue(content.parameters?.hypotenuse);
+      if (!leg || !definition || hypotenuse === void 0) return /* @__PURE__ */ new Map();
+      const range = rightTriangleLegRange(definition, sixDecimals(hypotenuse));
+      if (range && (range.min !== definition.min || range.max !== definition.max)) {
+        const here = shownBefore(plan, content, leg);
+        if (here) fail2("LESSON_PLAN_INTERACTION_MISMATCH", here, `Use a number that fits this visual without changing number ${leg} in the published graph`);
+        definition.min = range.min;
+        definition.max = range.max;
+      }
+      return /* @__PURE__ */ new Map([[leg, 0]]);
+    }
+  },
+  point_mirror_in_axis: {
+    numbers_from_parameters: (_parameters, context) => inputsInOrder(2, context.numberCount)
   },
   // The figure (OLL decision 0030): its lesson numbers are the ones its formulas and its parts' `appears` name, and a
   // number it uses as an angle on its own is in degrees (figure.ts).
@@ -26832,6 +27002,88 @@ function compileFigure(base, content, role, placement, plan, path) {
     adder: figureAdder({ as: base, role, place: placement, title, figure: input.figure, plan, reason: compileText(plan, "\u753B\u9762\u7684\u4E0B\u4E00\u6B65"), ...axes ? { axes } : {} })
   };
 }
+function compileRightTriangleLeg(base, content, role, placement, plan, path) {
+  const input = parameters(content);
+  allowParameterKeys(input, ["title", "leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label"], path);
+  const legNumber = content.numbers?.[0];
+  const definition = legNumber ? numberDefinition(plan, legNumber, `${path}.numbers[0]`) : void 0;
+  if (typeof input.hypotenuse !== "number" || !Number.isFinite(input.hypotenuse) || input.hypotenuse <= 0) {
+    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.hypotenuse`, "write hypotenuse as a positive number: the hypotenuse's length");
+  }
+  const hypotenuse = sixDecimals(input.hypotenuse);
+  if (hypotenuse < INPUT_SIZE.min || hypotenuse > INPUT_SIZE.max) {
+    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.hypotenuse`, `the hypotenuse (${hypotenuse}) must be from ${INPUT_SIZE.min} to ${INPUT_SIZE.max}`);
+  }
+  const legPath = definition ? `${path}.numbers[0]` : `${path}.leg`;
+  if (!definition && input.leg === void 0) {
+    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", legPath, "write leg as a positive number: the known leg's length");
+  }
+  const leg = definition?.initial ?? sixDecimals(optionalNumber(input.leg, 0, legPath));
+  if (!(leg > 0 && leg < hypotenuse)) {
+    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", legPath, `the leg (${leg}) must be shorter than the hypotenuse (${hypotenuse}), read to six decimals`);
+  }
+  if (definition && !(definition.min > 0 && definition.max < hypotenuse)) {
+    fail2(
+      "LESSON_PLAN_CAPABILITY_PARAMETER",
+      legPath,
+      `the leg's range (${definition.min} to ${definition.max}) must stay between 0 and the hypotenuse (${hypotenuse}); at most ${RIGHT_TRIANGLE_LEG_SHARE.max} of it`
+    );
+  }
+  const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : void 0;
+  const unit5 = shortUnit(input.length_unit) ?? shortUnit(definition?.unit);
+  return builtVisual(buildModelFigure({
+    as: base,
+    role,
+    place: placement,
+    title,
+    plan,
+    path,
+    figure: rightTriangleFigure({
+      leg,
+      hypotenuse,
+      ...legNumber ? { legNumber } : {},
+      ...unit5 ? { unit: unit5 } : {},
+      labels: {
+        corner: optionalText(input.corner_label, "C", `${path}.corner_label`),
+        leg_end: optionalText(input.leg_end_label, "A", `${path}.leg_end_label`),
+        other_end: optionalText(input.other_end_label, "B", `${path}.other_end_label`)
+      }
+    })
+  }));
+}
+function compilePointMirrorInAxis(base, content, role, placement, plan, path) {
+  const input = parameters(content);
+  allowParameterKeys(input, ["title", "point_x", "point_y", "mirror_axis", "point_label", "image_label"], path);
+  if (input.mirror_axis !== "x" && input.mirror_axis !== "y") {
+    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.mirror_axis`, "write mirror_axis as x or y: the axis the image is mirrored in");
+  }
+  const coordinate = (position, name) => {
+    const number = content.numbers?.[position];
+    const definition = number ? numberDefinition(plan, number, `${path}.numbers[${position}]`) : void 0;
+    const at2 = definition ? `${path}.numbers[${position}]` : `${path}.${name}`;
+    if (!definition && input[name] === void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, `write ${name} as a number: the point's ${name === "point_x" ? "x" : "y"}`);
+    const reach = definition ? [definition.min, definition.max] : [optionalNumber(input[name], 0, at2)];
+    if (reach.some((value2) => Math.abs(value2) > INPUT_SIZE.max)) {
+      fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, `the point's ${name === "point_x" ? "x" : "y"} must stay within ${INPUT_SIZE.max} of zero`);
+    }
+    return number && definition ? { number, min: definition.min, max: definition.max } : { value: reach[0] };
+  };
+  const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : void 0;
+  return builtVisual(buildModelFigure({
+    as: base,
+    role,
+    place: placement,
+    title,
+    plan,
+    path,
+    figure: pointMirrorFigure({
+      x: coordinate(0, "point_x"),
+      y: coordinate(1, "point_y"),
+      axis: input.mirror_axis,
+      labels: { point: optionalText(input.point_label, "P", `${path}.point_label`), image: optionalText(input.image_label, "P\u2032", `${path}.image_label`) }
+    })
+  }));
+}
 function compileRectangleUnitSquareArray(base, content, role, placement, plan, path) {
   const input = parameters(content);
   allowParameterKeys(input, ["title"], path);
@@ -28127,7 +28379,9 @@ var MATH_COMPILERS = {
   make_ten: compileMakeTen,
   place_value_times_ten: compilePlaceValueTimesTen,
   place_value_compare: compilePlaceValueCompare,
-  figure: compileFigure
+  figure: compileFigure,
+  right_triangle_leg: compileRightTriangleLeg,
+  point_mirror_in_axis: compilePointMirrorInAxis
 };
 
 // src/plugins/physics-compilers.ts

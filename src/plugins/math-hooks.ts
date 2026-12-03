@@ -1,11 +1,12 @@
 // Recipe hooks of the math plugin.
 import { compileMathExpression } from "octos-lesson-language";
-import { type LessonPlan, type LessonPlanMathToken, type LessonPlanOutline, type LessonPlanSectionDraft, type LessonPlanVisualContent } from "../lesson-plan.js";
+import { recipeDeclares, type LessonPlan, type LessonPlanMathToken, type LessonPlanOutline, type LessonPlanSectionDraft, type LessonPlanVisualContent } from "../lesson-plan.js";
 import { lessonText, lessonTextLanguage } from "../lesson-text.js";
 import { assertRange, fail, mathExpressionToOll, optionalNumber, parameters, safeFunctionExpression } from "../recipe-kit.js";
 import { implicitSurfaceDomain } from "../scene3d-surfaces.js";
 import type { PluginHooks, RecipeHooks } from "./hooks.js";
 import { figureDeclaredNumbers, figureDegreeUnits, figureNumbers, settleFigure, wireFigureParameters } from "./figure.js";
+import { inputValue, inputsInOrder, rightTriangleLegRange, sixDecimals } from "./figure-implementations.js";
 import { fitComparedNumbers, fitNumberLineNumbers, fitRoundingNumbers, fitSolutionNumbers, fitStepsNumbers } from "./number-line-fit.js";
 import { normalizePlotInputInstructions, validateTeachingClaims } from "./math-teaching-contracts.js";
 import { formulaError, formulaFunctions, parseModelFormula } from "./math-formulas.js";
@@ -104,6 +105,29 @@ const BASE_TEN_COUNT_NAMES = {
   "en-US": ["ones", "tens", "hundreds"],
   "zh-CN": ["一的个数", "十的个数", "百的个数"],
 } as const;
+
+/**
+ * Where `content` is in the plan, when a section before its own already shows `number` on a visual whose ranges are
+ * fixed once shown (the compiler's own rule for a published slider); nothing otherwise.
+ */
+function shownBefore(plan: LessonPlan, content: LessonPlanVisualContent, number: number): string | undefined {
+  let shown = false;
+  for (const [sectionIndex, section] of plan.sections.entries()) {
+    let shownHere = false;
+    for (const [momentIndex, moment] of section.moments.entries()) {
+      for (const [actionIndex, action] of moment.actions.entries()) {
+        if ((action.action !== "create" && action.action !== "revise") || action.kind !== "visual") continue;
+        if (action.content === content) {
+          return shown ? `$lessonPlan.sections[${sectionIndex}].moments[${momentIndex}].actions[${actionIndex}].content.parameters` : undefined;
+        }
+        const other = action.content as LessonPlanVisualContent;
+        if (recipeDeclares(other.capability, "ranges_fixed_once_shown") && other.numbers?.includes(number)) shownHere = true;
+      }
+    }
+    shown ||= shownHere;
+  }
+  return undefined;
+}
 
 export const MATH_HOOKS: Record<string, RecipeHooks> = {
   // OLL 0021 amendment 2, rule 2: a card first written without its values takes them from the first later
@@ -382,6 +406,31 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     // is not itself a radius. Keep shared height/time/etc. controls intact,
     // and give the input no radius range.
     free_number: (content) => content.parameters?.radius_expression !== undefined,
+  },
+  // Implementations on the figure (owner, 2026-12-03). The lesson's numbers are the component's inputs, in the order
+  // the outline request gives. The leg's range is what the triangle can be: a bound of the picture, as a `bounded`
+  // input's is, so it holds for a number another picture shares too. A range an earlier section has shown is never
+  // changed: a later triangle that would need another one is refused, as the compiler refuses any change to a shown
+  // slider (it sees only a changed step, and two ranges of one width have the same step).
+  right_triangle_leg: {
+    numbers_from_parameters: (_parameters, context) => inputsInOrder(1, context.numberCount),
+    fit_numbers(content, plan) {
+      const leg = content.numbers?.[0];
+      const definition = leg ? plan.numbers?.[leg - 1] : undefined;
+      const hypotenuse = inputValue(content.parameters?.hypotenuse);
+      if (!leg || !definition || hypotenuse === undefined) return new Map();
+      const range = rightTriangleLegRange(definition, sixDecimals(hypotenuse));
+      if (range && (range.min !== definition.min || range.max !== definition.max)) {
+        const here = shownBefore(plan, content, leg);
+        if (here) fail("LESSON_PLAN_INTERACTION_MISMATCH", here, `Use a number that fits this visual without changing number ${leg} in the published graph`);
+        definition.min = range.min;
+        definition.max = range.max;
+      }
+      return new Map([[leg, 0]]);
+    },
+  },
+  point_mirror_in_axis: {
+    numbers_from_parameters: (_parameters, context) => inputsInOrder(2, context.numberCount),
   },
   // The figure (OLL decision 0030): its lesson numbers are the ones its formulas and its parts' `appears` name, and a
   // number it uses as an angle on its own is in degrees (figure.ts).

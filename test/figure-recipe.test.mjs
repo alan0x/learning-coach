@@ -21,12 +21,12 @@ function withTrial(script) {
   }));
 }
 
-test("the figure is a trial: installed by the math plugin, offered only when named, last among the trials", () => {
-  assert.equal(api.TRIAL_RECIPES.at(-1), "figure");
+test("the figure is a trial: installed by the math plugin, offered only when named, last among the trials but for its implementations", () => {
+  assert.equal(api.TRIAL_RECIPES.at(-3), "figure");
   assert.equal(api.OFFERED_RECIPES.includes("figure"), false);
   assert.equal(api.RECIPE_CATALOG_ORDER.includes("figure"), false);
   assert.equal(api.RECIPE_PLUGIN.figure, "math");
-  assert.equal(api.SCHEMA_PROPERTY_ORDER.at(-1), "figure");
+  assert.equal(api.SCHEMA_PROPERTY_ORDER.at(-12), "figure");
 });
 
 const step = (max) => ({ initial: 0, min: 0, max, label: "step" });
