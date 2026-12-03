@@ -22181,7 +22181,7 @@ function marksAsked(label) {
   return typeof label === "string" && /^(?:.*[^<>≤≥≠!＜＞！=＝\s]\s*[=＝]\s*)?[?？]$/u.test(label.trim());
 }
 function settleAskedParts(figure) {
-  if (figureNumbers({ figure }).length) return { figure, settled: [] };
+  if (figureNumbers({ figure }).length || figureDeclaredNumbers({ figure }).length) return { figure, settled: [] };
   const asked = (field, shows) => (Array.isArray(figure[field]) ? figure[field] : []).flatMap((part2, index) => isRecord(part2) && marksAsked(part2.label) && shows(part2) ? [index] : []);
   const shownSegments = asked("segments", (segment) => segment.show_length === true);
   const shownAngles = asked("angles", (angle) => angle.show === "size");

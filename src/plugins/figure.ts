@@ -422,7 +422,9 @@ function marksAsked(label: Json): boolean {
 
 /** A figure no number moves, with no size written on a part labelled "?", and what changed (see `settleFigure`). */
 function settleAskedParts(figure: FigureRecord): { figure: FigureRecord; settled: string[] } {
-  if (figureNumbers({ figure }).length) return { figure, settled: [] };
+  // A number the figure reads in a formula, or one it declares (a plan compiled without the wiring step still has
+  // its declarations, not yet written into the points).
+  if (figureNumbers({ figure }).length || figureDeclaredNumbers({ figure }).length) return { figure, settled: [] };
   // By each part's own place in its list: an entry that is no object is skipped, and shifts nothing.
   const asked = (field: "segments" | "angles", shows: (part: FigureRecord) => boolean): number[] =>
     (Array.isArray(figure[field]) ? figure[field] : []).flatMap((part, index) => (isRecord(part) && marksAsked(part.label) && shows(part) ? [index] : []));

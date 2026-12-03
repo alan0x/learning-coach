@@ -130,16 +130,16 @@ const addScript = (cases) => `
   const api = await import(${here("../lesson-plan.js")});
   const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
   const out = {};
-  for (const [id, { figure, parts }] of ${JSON.stringify(cases)}) {
+  for (const [id, { figure, parts, numbers }] of ${JSON.stringify(cases)}) {
     const plan = structuredClone(retiredCubeCourse);
-    delete plan.numbers;
+    if (numbers) plan.numbers = numbers; else delete plan.numbers;
     for (const section of plan.sections) {
       for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
       if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
       if (!section.student_activities?.length) delete section.student_activities;
       for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
       for (const moment of section.moments) for (const action of moment.actions) {
-        if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure } };
+        if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure }, ...(numbers ? { numbers: [1] } : {}) };
       }
     }
     const item = plan.sections[0].reusable_items.findIndex((each) => each.capability === "figure") + 1;
@@ -156,11 +156,17 @@ const addScript = (cases) => `
   console.log(JSON.stringify(out));
 `;
 
-test("a part a later moment adds with \"?\" and show_length is drawn without its length, recorded by the moment's own index", () => {
+test("a part a later moment adds with \"?\" and show_length is drawn without its length, recorded by the moment's own index; on a figure a number moves it keeps it", () => {
   const figure = { frame: "plain", points: TRIANGLE.points, segments: [{ from: "A", to: "B", show_length: true, label: "AB" }] };
   const result = withTrial(addScript([["added", { figure, parts: { segments: [{ from: "A", to: "C", show_length: true, label: "AC" }, { from: "B", to: "C", show_length: true, label: "?" }] } }]]));
   assert.equal(result.added.error, undefined, result.added.message);
   assert.deepEqual(result.added.segments, [["AB", true], ["AC", true], ["?", false]]);
   assert.equal(result.added.settled.length, 1, JSON.stringify(result.added.settled));
   assert.match(result.added.settled[0], /\.parts\.segments\[1\]: the label "\?" marks what the question asks and no number moves the figure: its size is not written on it \(show_length left out\)$/u);
+  // The same added side on a figure a declared number moves keeps its length: it is a reading that changes.
+  const moving = { ...figure, points: [TRIANGLE.points[0], { name: "B", x: "6", y: "0" }, TRIANGLE.points[2]], lesson_numbers: [{ number: "n1", is: "x", points: ["B"] }] };
+  const kept = withTrial(addScript([["moving", { figure: moving, numbers: [{ initial: 6, min: 2, max: 8, label: "AB" }], parts: { segments: [{ from: "B", to: "C", show_length: true, label: "?" }] } }]]));
+  assert.equal(kept.moving.error, undefined, kept.moving.message);
+  assert.deepEqual(kept.moving.segments, [["AB", true], ["?", true]]);
+  assert.deepEqual(kept.moving.settled, []);
 });
