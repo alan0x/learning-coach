@@ -22178,22 +22178,27 @@ function settleFigure(figure, plan) {
   return { figure: asked.figure, settled: [...notes, ...asked.settled] };
 }
 function marksAsked(label) {
-  return typeof label === "string" && /(?:^|[=＝])\s*[?？]$/u.test(label.trim());
+  return typeof label === "string" && /^(?:.*[^<>≤≥≠!=＝\s]\s*[=＝]\s*)?[?？]$/u.test(label.trim());
 }
 function settleAskedParts(figure) {
   if (figureNumbers({ figure }).length) return { figure, settled: [] };
-  const segments = list3(figure.segments), angles = list3(figure.angles);
-  const shownSegments = segments.flatMap((segment, index) => marksAsked(segment.label) && segment.show_length === true ? [index] : []);
-  const shownAngles = angles.flatMap((angle, index) => marksAsked(angle.label) && angle.show === "size" ? [index] : []);
+  const asked = (field, shows) => (Array.isArray(figure[field]) ? figure[field] : []).flatMap((part2, index) => isRecord(part2) && marksAsked(part2.label) && shows(part2) ? [index] : []);
+  const shownSegments = asked("segments", (segment) => segment.show_length === true);
+  const shownAngles = asked("angles", (angle) => angle.show === "size");
   if (!shownSegments.length && !shownAngles.length) return { figure, settled: [] };
   const settled = structuredClone(figure);
-  for (const index of shownSegments) delete settled.segments[index].show_length;
-  for (const index of shownAngles) settled.angles[index].show = "mark";
+  const part = (field, index) => settled[field][index];
   const why = "marks what the question asks and no number moves the figure: its size is not written on it";
-  return { figure: settled, settled: [
-    ...shownSegments.map((index) => `segments[${index}]: the label ${JSON.stringify(segments[index].label)} ${why} (show_length left out)`),
-    ...shownAngles.map((index) => `angles[${index}]: the label ${JSON.stringify(angles[index].label)} ${why} (show: size becomes mark)`)
-  ] };
+  const notes = [];
+  for (const index of shownSegments) {
+    delete part("segments", index).show_length;
+    notes.push(`segments[${index}]: the label ${JSON.stringify(part("segments", index).label)} ${why} (show_length left out)`);
+  }
+  for (const index of shownAngles) {
+    part("angles", index).show = "mark";
+    notes.push(`angles[${index}]: the label ${JSON.stringify(part("angles", index).label)} ${why} (show: size becomes mark)`);
+  }
+  return { figure: settled, settled: notes };
 }
 function buildModelFigure(options) {
   const { figure, settled } = settleFigure(options.figure, options.plan);

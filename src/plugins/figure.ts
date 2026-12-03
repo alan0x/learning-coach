@@ -415,26 +415,33 @@ export function settleFigure(figure: Json, plan: LessonPlan): { figure: Json; se
   return { figure: asked.figure, settled: [...notes, ...asked.settled] };
 }
 
-/** A label that marks the asked quantity: "?" alone, or a name set equal to it ("d = ?", "BC＝？"). */
+/** A label that marks the asked quantity: "?" alone, or a name set equal to it ("d = ?", "BC＝？"; not "AB >= ?"). */
 function marksAsked(label: Json): boolean {
-  return typeof label === "string" && /(?:^|[=＝])\s*[?？]$/u.test(label.trim());
+  return typeof label === "string" && /^(?:.*[^<>≤≥≠!=＝\s]\s*[=＝]\s*)?[?？]$/u.test(label.trim());
 }
 
 /** A figure no number moves, with no size written on a part labelled "?", and what changed (see `settleFigure`). */
 function settleAskedParts(figure: FigureRecord): { figure: FigureRecord; settled: string[] } {
   if (figureNumbers({ figure }).length) return { figure, settled: [] };
-  const segments = list(figure.segments), angles = list(figure.angles);
-  const shownSegments = segments.flatMap((segment, index) => (marksAsked(segment.label) && segment.show_length === true ? [index] : []));
-  const shownAngles = angles.flatMap((angle, index) => (marksAsked(angle.label) && angle.show === "size" ? [index] : []));
+  // By each part's own place in its list: an entry that is no object is skipped, and shifts nothing.
+  const asked = (field: "segments" | "angles", shows: (part: FigureRecord) => boolean): number[] =>
+    (Array.isArray(figure[field]) ? figure[field] : []).flatMap((part, index) => (isRecord(part) && marksAsked(part.label) && shows(part) ? [index] : []));
+  const shownSegments = asked("segments", (segment) => segment.show_length === true);
+  const shownAngles = asked("angles", (angle) => angle.show === "size");
   if (!shownSegments.length && !shownAngles.length) return { figure, settled: [] };
   const settled: FigureRecord = structuredClone(figure);
-  for (const index of shownSegments) delete (settled.segments as FigureRecord[])[index]!.show_length;
-  for (const index of shownAngles) (settled.angles as FigureRecord[])[index]!.show = "mark";
+  const part = (field: "segments" | "angles", index: number) => (settled[field] as FigureRecord[])[index]!;
   const why = "marks what the question asks and no number moves the figure: its size is not written on it";
-  return { figure: settled, settled: [
-    ...shownSegments.map((index) => `segments[${index}]: the label ${JSON.stringify(segments[index]!.label)} ${why} (show_length left out)`),
-    ...shownAngles.map((index) => `angles[${index}]: the label ${JSON.stringify(angles[index]!.label)} ${why} (show: size becomes mark)`),
-  ] };
+  const notes: string[] = [];
+  for (const index of shownSegments) {
+    delete part("segments", index).show_length;
+    notes.push(`segments[${index}]: the label ${JSON.stringify(part("segments", index).label)} ${why} (show_length left out)`);
+  }
+  for (const index of shownAngles) {
+    part("angles", index).show = "mark";
+    notes.push(`angles[${index}]: the label ${JSON.stringify(part("angles", index).label)} ${why} (show: size becomes mark)`);
+  }
+  return { figure: settled, settled: notes };
 }
 
 /** Builds the figure's geometry card from the model's `parameters.figure`, settled first (`settleFigure`). */
