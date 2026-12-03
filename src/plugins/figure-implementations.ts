@@ -86,6 +86,24 @@ export function rightTriangleLegRange(definition: Pick<NumberDefinition, "initia
   return { min: Math.min(min, definition.initial), max: Math.max(max, definition.initial) };
 }
 
+/**
+ * Whether a triangle may move with a slider whose range is already set (an earlier triangle fitted it, or an earlier
+ * section shows it): every value of the range is a triangle of this hypotenuse, up to the same top share as a
+ * triangle's own range (or the slider's start, which is never left out). The low floor is not asked of it: below a
+ * fifth the triangle is thin and its "?" touches the hypotenuse, which the owner accepted for a comparison
+ * (2026-12-03) over a lesson that stops.
+ */
+export function keepsShownRange(definition: Pick<NumberDefinition, "initial" | "min" | "max">, hypotenuse: number): boolean {
+  return definition.min > 0 && definition.initial < hypotenuse
+    && definition.max <= Math.max(hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max, definition.initial);
+}
+
+/**
+ * What the range step decided for a later triangle on a slider that is already set (math-hooks `fit_numbers`), kept
+ * for the compile step's record: it kept the shown range where its own would differ, or it is drawn still.
+ */
+export const LATER_TRIANGLE = new WeakMap<object, { reason: "triangle_keeps_shown_range" | "triangle_drawn_still"; detail: string }>();
+
 /** One coordinate of the mirrored point: a lesson number with its range, or the value passed. */
 export type MirrorCoordinate = { number: number; min: number; max: number } | { value: number };
 

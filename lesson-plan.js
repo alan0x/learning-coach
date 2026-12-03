@@ -22732,6 +22732,10 @@ function rightTriangleLegRange(definition, hypotenuse) {
   }
   return { min: Math.min(min, definition.initial), max: Math.max(max, definition.initial) };
 }
+function keepsShownRange(definition, hypotenuse) {
+  return definition.min > 0 && definition.initial < hypotenuse && definition.max <= Math.max(hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max, definition.initial);
+}
+var LATER_TRIANGLE = /* @__PURE__ */ new WeakMap();
 function pointMirrorFigure(input) {
   const written = (coordinate) => "number" in coordinate ? `n${coordinate.number}` : numeral3(coordinate.value);
   const minus = (coordinate) => "number" in coordinate ? `-n${coordinate.number}` : numeral3(-sixDecimals(coordinate.value));
@@ -23895,23 +23899,23 @@ var BASE_TEN_COUNT_NAMES = {
   "en-US": ["ones", "tens", "hundreds"],
   "zh-CN": ["\u4E00\u7684\u4E2A\u6570", "\u5341\u7684\u4E2A\u6570", "\u767E\u7684\u4E2A\u6570"]
 };
-function shownBefore(plan, content, number) {
+function rangeSetBefore(plan, content, number) {
   let shown = false;
-  for (const [sectionIndex, section] of plan.sections.entries()) {
+  for (const section of plan.sections) {
     let shownHere = false;
-    for (const [momentIndex, moment] of section.moments.entries()) {
-      for (const [actionIndex, action] of moment.actions.entries()) {
+    for (const moment of section.moments) {
+      for (const action of moment.actions) {
         if (action.action !== "create" && action.action !== "revise" || action.kind !== "visual") continue;
-        if (action.content === content) {
-          return shown ? `$lessonPlan.sections[${sectionIndex}].moments[${momentIndex}].actions[${actionIndex}].content.parameters` : void 0;
-        }
+        if (action.content === content) return shown;
         const other = action.content;
-        if (recipeDeclares(other.capability, "ranges_fixed_once_shown") && other.numbers?.includes(number)) shownHere = true;
+        if (!other.numbers?.includes(number)) continue;
+        if (other.capability === "right_triangle_leg" && action.action === "create") return true;
+        if (recipeDeclares(other.capability, "ranges_fixed_once_shown")) shownHere = true;
       }
     }
     shown ||= shownHere;
   }
-  return void 0;
+  return false;
 }
 var MATH_HOOKS = {
   // OLL 0021 amendment 2, rule 2: a card first written without its values takes them from the first later
@@ -24148,24 +24152,44 @@ var MATH_HOOKS = {
   },
   // Implementations on the figure (owner, 2026-12-03). The lesson's numbers are the component's inputs, in the order
   // the outline request gives. The leg's range is what the triangle can be: a bound of the picture, as a `bounded`
-  // input's is, so it holds for a number another picture shares too. A range an earlier section has shown is never
-  // changed: a later triangle that would need another one is refused, as the compiler refuses any change to a shown
-  // slider (it sees only a changed step, and two ranges of one width have the same step).
+  // input's is, so it holds for a number another picture shares too. The first triangle on a number sets it. A range
+  // that is already set is never changed (a shown slider keeps its range): a later triangle moves over it when every
+  // value in it is a triangle of its own hypotenuse, and is drawn still, from its own leg, when not (owner,
+  // 2026-12-03, option A: a comparison of two triangles used to stop the lesson at its second part).
   right_triangle_leg: {
     numbers_from_parameters: (_parameters, context) => inputsInOrder(1, context.numberCount),
     fit_numbers(content, plan) {
       const leg = content.numbers?.[0];
       const definition = leg ? plan.numbers?.[leg - 1] : void 0;
-      const hypotenuse = inputValue(content.parameters?.hypotenuse);
-      if (!leg || !definition || hypotenuse === void 0) return /* @__PURE__ */ new Map();
-      const range = rightTriangleLegRange(definition, sixDecimals(hypotenuse));
-      if (range && (range.min !== definition.min || range.max !== definition.max)) {
-        const here = shownBefore(plan, content, leg);
-        if (here) fail2("LESSON_PLAN_INTERACTION_MISMATCH", here, `Use a number that fits this visual without changing number ${leg} in the published graph`);
-        definition.min = range.min;
-        definition.max = range.max;
+      const written = inputValue(content.parameters?.hypotenuse);
+      if (!leg || !definition || written === void 0) return /* @__PURE__ */ new Map();
+      const hypotenuse = sixDecimals(written);
+      const range = rightTriangleLegRange(definition, hypotenuse);
+      if (!rangeSetBefore(plan, content, leg)) {
+        if (range) {
+          definition.min = range.min;
+          definition.max = range.max;
+        }
+        return /* @__PURE__ */ new Map([[leg, 0]]);
       }
-      return /* @__PURE__ */ new Map([[leg, 0]]);
+      const shown = `number ${leg} already runs from ${definition.min} to ${definition.max}`;
+      const own = inputValue(content.parameters?.leg);
+      if (keepsShownRange(definition, hypotenuse)) {
+        if (range && (range.min !== definition.min || range.max !== definition.max)) {
+          LATER_TRIANGLE.set(content, {
+            reason: "triangle_keeps_shown_range",
+            detail: `${shown}; this triangle (hypotenuse ${hypotenuse}) moves over that range, not its own ${range.min} to ${range.max}` + (own !== void 0 && own !== definition.initial ? `; it starts at the number's ${definition.initial}, not at its own leg ${own}` : "")
+          });
+        }
+        return /* @__PURE__ */ new Map([[leg, 0]]);
+      }
+      if (own === void 0 && definition.initial > 0 && definition.initial < hypotenuse) content.parameters = { ...content.parameters, leg: definition.initial };
+      delete content.numbers;
+      LATER_TRIANGLE.set(content, {
+        reason: "triangle_drawn_still",
+        detail: `${shown}, and not every value in it is a triangle with a hypotenuse of ${hypotenuse}; this triangle is drawn still`
+      });
+      return /* @__PURE__ */ new Map();
     }
   },
   point_mirror_in_axis: {
@@ -27031,7 +27055,8 @@ function compileRightTriangleLeg(base, content, role, placement, plan, path) {
   }
   const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : void 0;
   const unit5 = shortUnit(input.length_unit) ?? shortUnit(definition?.unit);
-  return builtVisual(buildModelFigure({
+  const later = LATER_TRIANGLE.get(content);
+  const built = builtVisual(buildModelFigure({
     as: base,
     role,
     place: placement,
@@ -27050,6 +27075,7 @@ function compileRightTriangleLeg(base, content, role, placement, plan, path) {
       }
     })
   }));
+  return later ? { ...built, adjustments: [{ reason: later.reason, detail: `${path}: ${later.detail}` }] } : built;
 }
 function compilePointMirrorInAxis(base, content, role, placement, plan, path) {
   const input = parameters(content);
