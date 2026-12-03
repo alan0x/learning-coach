@@ -1,36 +1,55 @@
 // Implementations on the figure (owner, 2026-12-03): a named component with inputs, whose picture and rules are written
-// once, here, in the figure's own words (OLL decision 0030). The model picks one and passes numbers; it writes no point
-// and no rule, and a slider only changes an input. Each is one kind: no modes. They add no drawing code: the picture
-// goes through the figure's builder like any figure (`buildModelFigure`).
-import type { LessonPlan, LessonPlanVisualContent } from "../lesson-plan.js";
+// once, here, in the figure's own words (OLL decision 0030). The model picks one and passes its inputs; it writes no
+// point and no rule. An input takes a lesson number the way the other slider components do (circle_and_arc's angle and
+// radius): the component lists its numbers by name, the lesson plans one for each, and that number is the slider. The
+// same input is also a parameter of the same name: with a number bound the picture moves from the number's start, and
+// with none it is drawn still from the parameter. Each is one kind: no modes. They add no drawing code: the picture goes
+// through the figure's builder like any figure (`buildModelFigure`).
+import type { LessonPlan } from "../lesson-plan.js";
 
 type FigureJson = Record<string, unknown>;
 type NumberDefinition = NonNullable<LessonPlan["numbers"]>[number];
+
+/**
+ * The sizes an input may have: a figure formula takes plain digits, read to six decimals. A value outside is refused
+ * with the fact, as no school picture has one.
+ */
+export const INPUT_SIZE = { min: 0.001, max: 1_000_000 } as const;
+/** The longest unit the geometry player writes. */
+const UNIT_LENGTH = 16;
 
 /** A number as a figure formula takes it: plain digits, at most six decimals, never an exponent. */
 function numeral(value: number): string {
   return String(Math.round(value * 1e6) / 1e6);
 }
 
+/** A unit the player can write (its limit counts UTF-16 units), or none. */
+export function shortUnit(unit: unknown): string | undefined {
+  const text = typeof unit === "string" ? unit.trim() : "";
+  return text && text.length <= UNIT_LENGTH ? text : undefined;
+}
+
 /** The share of the hypotenuse the moving leg may take: the triangle stays a triangle at both ends of the slider. */
 export const RIGHT_TRIANGLE_LEG_SHARE = { min: 0.1, max: 0.95 } as const;
 
 /**
- * A right triangle with a hypotenuse of fixed length: one leg is the lesson number, the other leg follows, and the right
- * angle stays right. The leg lies along the bottom from the corner, the other leg stands on the corner. The two known
- * sides show their lengths as the player computes them; the side that follows is the asked one and shows "?" only.
+ * A right triangle with a hypotenuse of fixed length: one leg is the input, the other leg follows, and the right angle
+ * stays right. The leg lies along the bottom from the corner, the other leg stands on the corner. The two known sides
+ * show their lengths as the player computes them; the side that follows is the asked one and shows "?" only. With a
+ * lesson number (`legNumber`) the leg is that number; with none the same triangle is drawn still, from `leg`.
  */
 export function rightTriangleFigure(input: {
-  leg: number; hypotenuse: number; unit?: string;
+  leg: number; hypotenuse: number; legNumber?: number; unit?: string;
   labels: { corner: string; leg_end: string; other_end: string };
 }): FigureJson {
-  const n = `n${input.leg}`;
+  const leg = input.legNumber ? `n${input.legNumber}` : numeral(input.leg);
   return {
     frame: "plain",
     points: [
       { name: "corner", x: "0", y: "0", label: input.labels.corner },
-      { name: "leg_end", x: n, y: "0", label: input.labels.leg_end },
-      { name: "other_end", x: "0", y: `sqrt(${numeral(input.hypotenuse * input.hypotenuse)}-${n}^2)`, label: input.labels.other_end },
+      { name: "leg_end", x: leg, y: "0", label: input.labels.leg_end },
+      // The hypotenuse is squared by the player, not here: a rounded square would change its length.
+      { name: "other_end", x: "0", y: `sqrt(${numeral(input.hypotenuse)}^2-${leg}^2)`, label: input.labels.other_end },
     ],
     segments: [
       { from: "corner", to: "leg_end", show_length: true },
@@ -43,12 +62,15 @@ export function rightTriangleFigure(input: {
   };
 }
 
-/** The leg's range the triangle allows: inside the hypotenuse's share, keeping what the lesson planned where it fits. */
+/**
+ * The leg's range the triangle allows: inside the hypotenuse's share, keeping what the lesson planned where it fits and
+ * never leaving out the leg's own start. Fitting twice changes nothing.
+ */
 export function fitRightTriangleLeg(definition: NumberDefinition, hypotenuse: number): void {
   if (!(hypotenuse > 0)) return;
-  const allowed = { min: hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.min, max: hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max };
-  // A starting value the triangle cannot have is left as written: the compiler says so (it is the question's own number).
+  // A start the triangle cannot have is left as written: the compiler says so (it is the question's own number).
   if (!(definition.initial > 0 && definition.initial < hypotenuse)) return;
+  const allowed = { min: hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.min, max: hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max };
   let min = Math.max(definition.min, allowed.min);
   let max = Math.min(definition.max, allowed.max);
   if (!(min < max)) { min = allowed.min; max = allowed.max; }
@@ -56,26 +78,31 @@ export function fitRightTriangleLeg(definition: NumberDefinition, hypotenuse: nu
   definition.max = Math.max(max, definition.initial);
 }
 
+/** One coordinate of the mirrored point: a lesson number with its range, or the value passed. */
+export type MirrorCoordinate = { number: number; min: number; max: number } | { value: number };
+
 /**
- * A point on the coordinate plane and its mirror image in the x axis or the y axis: the point's coordinates are the two
- * lesson numbers, the image follows, and both show their coordinates. The plane holds every place the sliders reach.
+ * A point on the coordinate plane and its mirror image in the x axis or the y axis: the point's coordinates are the
+ * inputs, the image follows, and both show their coordinates. A coordinate with a lesson number moves with it; one with
+ * none stays as passed. The plane holds every place the sliders reach.
  */
 export function pointMirrorFigure(input: {
-  x: number; y: number; axis: "x" | "y";
+  x: MirrorCoordinate; y: MirrorCoordinate; axis: "x" | "y";
   labels: { point: string; image: string };
-  ranges: { x: { min: number; max: number }; y: { min: number; max: number } };
 }): FigureJson {
-  const x = `n${input.x}`, y = `n${input.y}`;
+  const written = (coordinate: MirrorCoordinate) => ("number" in coordinate ? `n${coordinate.number}` : numeral(coordinate.value));
+  const minus = (coordinate: MirrorCoordinate) => ("number" in coordinate ? `-n${coordinate.number}` : numeral(-coordinate.value));
+  const reach = (coordinate: MirrorCoordinate) => ("number" in coordinate ? { min: coordinate.min, max: coordinate.max } : { min: coordinate.value, max: coordinate.value });
   // The mirrored coordinate runs both ways from the axis; the other one keeps the axis in view.
-  const both = (range: { min: number; max: number }) => { const reach = Math.ceil(Math.max(Math.abs(range.min), Math.abs(range.max))) + 1; return { min: -reach, max: reach }; };
+  const both = (range: { min: number; max: number }) => { const far = Math.ceil(Math.max(Math.abs(range.min), Math.abs(range.max))) + 1; return { min: -far, max: far }; };
   const withAxis = (range: { min: number; max: number }) => ({ min: Math.floor(Math.min(range.min, 0)) - 1, max: Math.ceil(Math.max(range.max, 0)) + 1 });
-  const xs = input.axis === "y" ? both(input.ranges.x) : withAxis(input.ranges.x);
-  const ys = input.axis === "x" ? both(input.ranges.y) : withAxis(input.ranges.y);
+  const xs = input.axis === "y" ? both(reach(input.x)) : withAxis(reach(input.x));
+  const ys = input.axis === "x" ? both(reach(input.y)) : withAxis(reach(input.y));
   return {
     frame: "coordinates",
     points: [
-      { name: "point", x, y, label: input.labels.point, show_coordinates: true },
-      { name: "image", x: input.axis === "y" ? `-${x}` : x, y: input.axis === "x" ? `-${y}` : y, label: input.labels.image, show_coordinates: true },
+      { name: "point", x: written(input.x), y: written(input.y), label: input.labels.point, show_coordinates: true },
+      { name: "image", x: input.axis === "y" ? minus(input.x) : written(input.x), y: input.axis === "x" ? minus(input.y) : written(input.y), label: input.labels.image, show_coordinates: true },
     ],
     segments: [{ from: "point", to: "image" }],
     x: { min: numeral(xs.min), max: numeral(xs.max), label: "x" },
@@ -91,8 +118,7 @@ export function inputsInOrder(inputs: number, numberCount: number): number[] {
   return numberCount === inputs ? Array.from({ length: inputs }, (_, index) => index + 1) : [];
 }
 
-/** The right triangle's hypotenuse as the model passed it, or undefined. */
-export function hypotenuseOf(content: LessonPlanVisualContent): number | undefined {
-  const value = (content.parameters as Record<string, unknown> | undefined)?.hypotenuse;
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
+/** A parameter's value when it is a number a figure formula can write. */
+export function inputValue(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }

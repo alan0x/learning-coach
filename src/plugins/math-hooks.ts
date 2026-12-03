@@ -6,7 +6,7 @@ import { assertRange, fail, mathExpressionToOll, optionalNumber, parameters, saf
 import { implicitSurfaceDomain } from "../scene3d-surfaces.js";
 import type { PluginHooks, RecipeHooks } from "./hooks.js";
 import { figureDeclaredNumbers, figureDegreeUnits, figureNumbers, settleFigure, wireFigureParameters } from "./figure.js";
-import { fitRightTriangleLeg, hypotenuseOf, inputsInOrder } from "./figure-implementations.js";
+import { fitRightTriangleLeg, inputValue, inputsInOrder } from "./figure-implementations.js";
 import { fitComparedNumbers, fitNumberLineNumbers, fitRoundingNumbers, fitSolutionNumbers, fitStepsNumbers } from "./number-line-fit.js";
 import { normalizePlotInputInstructions, validateTeachingClaims } from "./math-teaching-contracts.js";
 import { formulaError, formulaFunctions, parseModelFormula } from "./math-formulas.js";
@@ -385,14 +385,15 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     free_number: (content) => content.parameters?.radius_expression !== undefined,
   },
   // Implementations on the figure (owner, 2026-12-03). The lesson's numbers are the component's inputs, in the order
-  // the outline request gives; the leg's range is the triangle's (a number another picture shares is left alone).
+  // the outline request gives. The leg's range is what the triangle can be: a bound of the picture, as a `bounded`
+  // input's is, so it holds for a number another picture shares too (and never changes when a later section shares it).
   right_triangle_leg: {
     numbers_from_parameters: (_parameters, context) => inputsInOrder(1, context.numberCount),
-    fit_numbers(content, plan, shared) {
+    fit_numbers(content, plan) {
       const leg = content.numbers?.[0];
       const definition = leg ? plan.numbers?.[leg - 1] : undefined;
-      const hypotenuse = hypotenuseOf(content);
-      if (!leg || !definition || hypotenuse === undefined || shared.has(leg)) return new Map();
+      const hypotenuse = inputValue(content.parameters?.hypotenuse);
+      if (!leg || !definition || hypotenuse === undefined) return new Map();
       fitRightTriangleLeg(definition, hypotenuse);
       return new Map([[leg, 0]]);
     },

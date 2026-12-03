@@ -34,8 +34,8 @@ const FIGURE_GUIDANCE = "图形：在坐标平面（frame 写 coordinates）、�
 // a decimal's mantissa and scale in the provider schema, and ten of them made the figure about 2 KB larger. Points come
 // first, as the solids' array does: the provider writes properties in schema order.
 // The implementations on the figure, each described by its object: what it shows, what the slider is, what follows.
-const RIGHT_TRIANGLE_LEG_GUIDANCE = "直角三角形（已知斜边和一条直角边，求另一条直角边）：斜边长度不变，滑杆改变已知的那条直角边，另一条直角边由程序算出、跟着变，直角始终是直角；图上写出斜边和已知直角边的长度，要求的那条边只写“?”，不写数值。numbers 只写一个数：已知直角边的长（初值是题目给的，必须比斜边短）。parameters 写 hypotenuse（斜边长，一个数）；可写 length_unit（长度单位）和三个顶点的名字：corner_label（直角顶点）、leg_end_label（已知直角边的另一端）、other_end_label（第三个顶点）。不写点的坐标，也不写任何关系。已知两条直角边求斜边、或不是直角三角形的，不用它。";
-const POINT_MIRROR_GUIDANCE = "坐标平面上一个点和它关于 x 轴或 y 轴的对称点：两个滑杆改变这个点的横、纵坐标，对称点由程序算出、跟着动，两个点的坐标一直写在点旁，两点之间连一条线段（不写长度）。numbers 依次写两个数：点的横坐标、纵坐标（初值是题目给的点）。parameters 写 mirror_axis（x 或 y：关于哪条坐标轴对称）；可写 point_label 和 image_label（两个点的名字，不写坐标）。不写点的坐标，也不写任何关系。关于别的直线或关于原点对称的，不用它。";
+const RIGHT_TRIANGLE_LEG_GUIDANCE = "直角三角形（已知斜边和一条直角边，求另一条直角边）：斜边长度不变，滑杆改变已知的那条直角边，另一条直角边由程序算出、跟着变，直角始终是直角；图上写出斜边和已知直角边的长度，要求的那条边只写“?”，不写数值。数值只有一个：已知直角边的长，它就是滑杆（初值是题目给的，必须比斜边短）。parameters 写 leg（已知直角边的长，题目给的值）和 hypotenuse（斜边长）；可写 length_unit（长度单位）和三个顶点的名字：corner_label（直角顶点）、leg_end_label（已知直角边的另一端）、other_end_label（第三个顶点）。不写点的坐标，也不写任何关系。已知两条直角边求斜边、或不是直角三角形的，不用它。";
+const POINT_MIRROR_GUIDANCE = "坐标平面上一个点和它关于 x 轴或 y 轴的对称点：两个滑杆改变这个点的横、纵坐标，对称点由程序算出、跟着动，两个点的坐标一直写在点旁，两点之间连一条线段（不写长度）。数值依次是两个：点的横坐标、纵坐标，它们就是两个滑杆（初值是题目给的点）。parameters 写 point_x、point_y（题目给的点的横、纵坐标）和 mirror_axis（x 或 y：关于哪条坐标轴对称）；可写 point_label 和 image_label（两个点的名字，不写坐标）。不写任何关系。关于别的直线或关于原点对称的，不用它。";
 const FIGURE_TEXT = { type: "string" } as const;
 // `number` names a lesson number (n1): the section schema offers the section's numbers only (schema-marks.ts).
 const FIGURE_APPEARS = { type: "object", properties: { number: LESSON_NUMBER_NAME, from: FIGURE_TEXT }, required: ["number", "from"] } as const;
@@ -599,15 +599,18 @@ export const MATH_RECIPES = {
   },
   // Implementations on the figure (owner, 2026-12-03; figure-implementations.ts): a named component with inputs, whose
   // picture and rules are written once, by us, in the figure's words. The model passes numbers and names; it writes no
-  // point and no rule, and the slider is the input. One kind each. Trials until their paid run and the owner's review.
+  // point and no rule. An input is a lesson number and a parameter of the same name, as circle_and_arc's angle and
+  // radius are: the lesson's number for it is the slider, and with no number the picture is drawn still from the
+  // parameter. One kind each. Trials until their paid run and the owner's review.
   right_triangle_leg: {
     parts: ["whole"],
     number_inputs: ["leg"],
     number_input_policies: [{ kind: "positive" }],
-    parameter_names: ["title", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label"],
-    model_parameter_names: ["title", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label"],
-    required_model_schema_parameters: ["hypotenuse"],
-    semantic_parameters: ["hypotenuse"],
+    parameter_names: ["title", "leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label"],
+    model_parameter_names: ["title", "leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label"],
+    // No default is true of a question's triangle: both lengths are always passed.
+    required_model_schema_parameters: ["leg", "hypotenuse"],
+    semantic_parameters: ["leg", "hypotenuse"],
     output_kinds: ["geometry"],
     // Its frame is fitted to every place the slider takes its points, as a plain figure's is.
     ranges_fixed_once_shown: true,
@@ -619,10 +622,10 @@ export const MATH_RECIPES = {
     parts: ["whole"],
     number_inputs: ["point_x", "point_y"],
     number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }],
-    parameter_names: ["title", "mirror_axis", "point_label", "image_label"],
-    model_parameter_names: ["title", "mirror_axis", "point_label", "image_label"],
-    required_model_schema_parameters: ["mirror_axis"],
-    semantic_parameters: ["mirror_axis"],
+    parameter_names: ["title", "point_x", "point_y", "mirror_axis", "point_label", "image_label"],
+    model_parameter_names: ["title", "point_x", "point_y", "mirror_axis", "point_label", "image_label"],
+    required_model_schema_parameters: ["point_x", "point_y", "mirror_axis"],
+    semantic_parameters: ["point_x", "point_y", "mirror_axis"],
     output_kinds: ["geometry"],
     ranges_fixed_once_shown: true,
     student_controls: ["slider"],
@@ -741,8 +744,8 @@ const MATH_SCHEMA_PROPERTIES = {
     x: FIGURE_AXIS, y: FIGURE_AXIS, unit: FIGURE_TEXT,
   }, required: ["frame", "points"] } },
   // The implementations on the figure: only inputs, never a point or a rule.
-  right_triangle_leg: { hypotenuse: { type: "number", minimum: 0 }, length_unit: text, corner_label: text, leg_end_label: text, other_end_label: text },
-  point_mirror_in_axis: { mirror_axis: { enum: ["x", "y"] }, point_label: text, image_label: text },
+  right_triangle_leg: { leg: { type: "number", minimum: 0 }, hypotenuse: { type: "number", minimum: 0 }, length_unit: text, corner_label: text, leg_end_label: text, other_end_label: text },
+  point_mirror_in_axis: { point_x: { type: "number" }, point_y: { type: "number" }, mirror_axis: { enum: ["x", "y"] }, point_label: text, image_label: text },
 };
 
 export const MATH_PLUGIN = {
