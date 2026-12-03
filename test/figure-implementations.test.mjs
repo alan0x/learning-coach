@@ -384,40 +384,130 @@ test("the leg's range is what the triangle can be, for a number another picture 
   assert.deepEqual(result.alone, [3, 1, 4.75, 0.01875]);
   // A later section's picture on the same number changes nothing: what the first section showed stays as shown.
   assert.deepEqual(result.figure, result.alone);
-  // A later triangle with another hypotenuse on the same leg would change it: refused by the rule every shown slider
-  // has (the section is written again with a number of its own).
-  assert.match(result.longer, /without changing number 1 in the published graph/u);
+  // A later triangle with another hypotenuse on the same leg changes nothing either: it moves over the shown range.
+  assert.deepEqual(result.longer, result.alone);
   // The leg's own start is never left out of its range.
   assert.deepEqual(result.small.slice(0, 3), [0.2, 0.2, 4]);
 });
 
-test("a later triangle never changes a slider an earlier section has shown, also when the two ranges have one width (and so one step)", () => {
+test("a second triangle on a slider that is already set never changes it: it moves over the shown range where every value is a triangle, and is drawn still where not", () => {
+  // Owner, 2026-12-03 (option A): a lesson comparing two triangles of different sizes on one slider used to stop at
+  // its second part. The first triangle on a number sets its range; a later one keeps it or is drawn still.
   const result = withTrials(`
     const api = await import(${here("../lesson-plan.js")});
+    const oll = await import("octos-lesson-language");
     const { samplePlan } = await import(${here("./sample-plans.mjs")});
-    const range = (first, later, start) => {
+    const lesson = (first, later, start, together) => {
       const plan = samplePlan("process_diagram");
-      plan.numbers = [{ label: "leg", student_control: { kind: "slider", step: 0.5 }, ...start }];
+      // The slider as generation makes it: a control whose step is the range over 200.
+      plan.numbers = [{ label: "leg", student_control: { kind: "slider", step: (start.max - start.min) / 200 }, ...start }];
+      const focusesBefore = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).filter((action) => action.action === "focus").length;
       const [one, two] = plan.sections;
       one.moments[0].actions[0].content = { capability: "right_triangle_leg", parameters: first, numbers: [1] };
       one.reusable_items[0].capability = "right_triangle_leg";
+      const second = { action: "create", kind: "visual", role: "diagram", content: { capability: "right_triangle_leg", parameters: later, numbers: [1] }, reusable_item: together ? 2 : 1,
+        placement: together ? { relation: "new_region" } : { relation: "below", reference: { source: "reusable", section: 1, item: 1 }, gap: "normal" } };
+      const item = { kind: "board_item", board_kind: "visual", capability: "right_triangle_leg" };
+      if (together) { one.reusable_items.push(item); one.moments[0].actions.push(second); }
+      else { two.reusable_items = [item]; two.moments[0].actions.push(second); }
+      try {
+        const compiled = api.compileAndValidateLessonPlan(plan, { language: "zh-CN" });
+        const [number] = compiled.lesson.lesson.variables;
+        const writes = compiled.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => action.kind === "geometry");
+        // Every stop of the slider: each triangle's hypotenuse as drawn, and whether a point has no place.
+        let board = oll.reduceCanonicalEvents(oll.normalizeAuthoringLesson(compiled.lesson, { lessonId: "t", boardId: "b", baseRevision: 0, regionIntent: "new_topic" }));
+        // Every stop of the slider as compiled: from its least value by its own step.
+        const stops = Math.round((number.max - number.min) / number.control.step);
+        const lengths = [new Set(), new Set()]; let lost = 0; const follows = [0, 0];
+        for (let index = 0; index <= stops; index += 1) {
+          const value = Math.min(number.max, number.min + number.control.step * index);
+          board = oll.setLessonVariables(board, { [number.as]: value });
+          Object.values(board.nodes).filter((node) => node.kind === "geometry").forEach((node, at) => {
+            const [, a, b] = node.content.points;
+            if (![a.x, a.y, b.x, b.y].every(Number.isFinite)) lost += 1; else lengths[at].add(Math.hypot(a.x - b.x, a.y - b.y).toFixed(6));
+            // The stops at which this triangle's leg is the slider's value.
+            if (Math.abs(a.x - value) < 1e-9) follows[at] += 1;
+          });
+        }
+        const focuses = compiled.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => action.do === "focus").length;
+        return { range: [number.initial, number.min, number.max], bound: writes.map((write) => (write.content.bindings ?? []).length > 0), legs: writes.map((write) => write.content.points[1].x),
+          follows: follows.slice(0, writes.length), stops, slider: number.control.kind, focuses, focusesBefore, units: writes.map((write) => write.content.length_unit ?? null),
+          lengths: lengths.map((each) => [...each].map(Number)), lost, records: compiled.view_adjustments.filter((each) => each.reason.startsWith("triangle_")).map((each) => [each.section, each.reason]) };
+      } catch (error) { return { error: error.path + ": " + error.message }; }
+    };
+    // A triangle in the second section on a number the first section shows on the drawing component.
+    const afterFigure = (start, later) => {
+      const plan = samplePlan("process_diagram");
+      plan.numbers = [{ label: "leg", ...start }];
+      const [one, two] = plan.sections;
+      one.moments[0].actions[0].content = { capability: "figure", parameters: { figure: { frame: "plain", points: [{ name: "A", x: "0", y: "0" }, { name: "B", x: "n1", y: "0" }], segments: [{ from: "A", to: "B" }] } } };
+      one.reusable_items[0].capability = "figure";
       two.reusable_items = [{ kind: "board_item", board_kind: "visual", capability: "right_triangle_leg" }];
       two.moments[0].actions.push({ action: "create", kind: "visual", role: "diagram", content: { capability: "right_triangle_leg", parameters: later, numbers: [1] }, reusable_item: 1,
         placement: { relation: "below", reference: { source: "reusable", section: 1, item: 1 }, gap: "normal" } });
       try {
-        const [number] = api.compileAndValidateLessonPlan(plan, { language: "zh-CN" }).lesson.lesson.variables;
-        return [number.initial, number.min, number.max];
-      } catch (error) { return error.path + ": " + error.message; }
+        const compiled = api.compileAndValidateLessonPlan(plan, { language: "zh-CN" });
+        const [number] = compiled.lesson.lesson.variables;
+        const triangle = compiled.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => action.kind === "geometry")[1];
+        return { range: [number.initial, number.min, number.max], bound: (triangle.content.bindings ?? []).length > 0, records: compiled.view_adjustments.filter((each) => each.reason.startsWith("triangle_")).map((each) => each.reason) };
+      } catch (error) { return { error: error.path + ": " + error.message }; }
     };
     console.log(JSON.stringify({
-      // 9.25 to 16.75 and 1.9 to 9.4 are both 7.5 wide: the step is 0.0375 either way.
-      sameWidth: range({ leg: 9.4, hypotenuse: 20 }, { leg: 9.4, hypotenuse: 9.5 }, { initial: 9.4, min: 9.25, max: 16.75 }),
-      // A later triangle the shown range already fits changes nothing and is drawn.
-      fits: range({ leg: 3, hypotenuse: 5 }, { leg: 3, hypotenuse: 5.5 }, { initial: 3, min: 1.2, max: 4 }),
+      // The shown 1 to 4 holds only triangles of a hypotenuse of 10: the second moves with the first.
+      fits: lesson({ leg: 3, hypotenuse: 5 }, { leg: 3, hypotenuse: 10 }, { initial: 3, min: 1, max: 4 }),
+      // The review's case: 9.25 to 16.75 and 1.9 to 9.4 are both 7.5 wide, so the step is the same either way.
+      past: lesson({ leg: 9.4, hypotenuse: 20 }, { leg: 9.4, hypotenuse: 9.5 }, { initial: 9.4, min: 9.25, max: 16.75 }),
+      // The slider's start is itself past the second hypotenuse: the second is drawn still from its own leg.
+      startPast: lesson({ leg: 6, hypotenuse: 10 }, { leg: 3, hypotenuse: 5 }, { initial: 6, min: 2, max: 9 }),
+      // Both in one section, six times apart, either way round.
+      together: lesson({ leg: 3, hypotenuse: 5 }, { leg: 3, hypotenuse: 30 }, { initial: 3, min: 1, max: 4 }, true),
+      togetherSmall: lesson({ leg: 3, hypotenuse: 30 }, { leg: 3, hypotenuse: 5 }, { initial: 3, min: 1, max: 28 }, true),
+      // The second left its leg out (the lesson planned the number): drawn still at the number's start.
+      noLeg: lesson({ leg: 3, hypotenuse: 20 }, { hypotenuse: 9 }, { initial: 3, min: 1, max: 15 }),
+      // The same triangle again changes nothing and says nothing.
+      same: lesson({ leg: 3, hypotenuse: 5 }, { leg: 3, hypotenuse: 5 }, { initial: 3, min: 1, max: 4 }),
+      // A leg written as text is refused, not replaced by the number's start.
+      textLeg: lesson({ leg: 4, hypotenuse: 10 }, { leg: "3", hypotenuse: 5 }, { initial: 4, min: 2, max: 9 }),
+      // A shown slider the rule for positive numbers would change (a step that is not the range over 200; a bottom
+      // under a thousandth of the top) cannot be kept: the triangle is drawn still, and the lesson is made.
+      oddStep: afterFigure({ initial: 3, min: 1, max: 4, student_control: { kind: "slider", step: 0.5 } }, { leg: 3, hypotenuse: 10 }),
+      // A still triangle keeps the number's unit, as a moving one shows it.
+      unit: lesson({ leg: 6, hypotenuse: 10 }, { leg: 3, hypotenuse: 5 }, { initial: 6, min: 2, max: 9, unit: "m" }),
+      lowBottom: afterFigure({ initial: 3, min: 0.002, max: 4 }, { leg: 3, hypotenuse: 10 }),
+      afterFigure: afterFigure({ initial: 3, min: 1, max: 4, student_control: { kind: "slider", step: 0.015 } }, { leg: 3, hypotenuse: 10 }),
+      // A control with no step written would get one: not kept either.
+      noStep: afterFigure({ initial: 3, min: 1, max: 4, student_control: { kind: "slider" } }, { leg: 3, hypotenuse: 10 }),
     }));
   `);
-  assert.match(result.sameWidth, /sections\[1\].*without changing number 1 in the published graph/u);
-  assert.deepEqual(result.fits, [3, 1.2, 4]);
+  for (const [id, each] of Object.entries(result)) if (id !== "textLeg") assert.equal(each.error, undefined, `${id}: ${each.error}`);
+  const { fits, past, startPast, together, togetherSmall, noLeg, same, textLeg, oddStep, lowBottom, afterFigure, noStep, unit } = result;
+  // The range is the first triangle's, whatever comes after.
+  assert.deepEqual([fits.range, past.range, startPast.range, together.range, togetherSmall.range, noLeg.range, same.range],
+    [[3, 1, 4], [9.4, 9.25, 16.75], [6, 2, 9], [3, 1, 4], [3, 3, 28], [3, 3, 15], [3, 1, 4]]);
+  // Every lesson has a slider of 200 steps, and the stops played are its own.
+  for (const [id, each] of Object.entries({ fits, past, startPast, together, togetherSmall, noLeg, same })) assert.deepEqual([each.slider, each.stops], ["slider", 200], id);
+  // Moves with the slider, each hypotenuse keeping its own length at all 201 stops.
+  for (const [id, each, second] of [["fits", fits, 10], ["together", together, 30]]) {
+    assert.deepEqual([each.bound, each.lengths, each.lost], [[true, true], [[5], [second]], 0], id);
+    // Both legs are the slider's value at every stop: the second really moves.
+    assert.deepEqual(each.follows, [201, 201], id);
+    assert.deepEqual(each.records.map(([, reason]) => reason), ["triangle_keeps_shown_range"], id);
+  }
+  // Drawn still, from its own leg (or the number's start): the first still moves, and no point loses its place.
+  for (const [id, each, lengths, legs] of [["past", past, [[20], [9.5]], [9.4, 9.4]], ["startPast", startPast, [[10], [5]], [6, 3]], ["togetherSmall", togetherSmall, [[30], [5]], [3, 3]], ["noLeg", noLeg, [[20], [9]], [3, 3]]]) {
+    assert.deepEqual([each.bound, each.lengths, each.lost, each.legs], [[true, false], lengths, 0, legs], id);
+    assert.equal(each.follows[0], 201, id);
+    assert.ok(each.follows[1] <= 1, `${id}: the still triangle's leg is the slider's value at ${each.follows[1]} stops`);
+    assert.deepEqual(each.records.map(([, reason]) => reason), ["triangle_drawn_still"], id);
+  }
+  // An equal picture is drawn once and shown again (the shared rule for equal pictures): one picture, one more focus.
+  assert.deepEqual([same.bound, same.records, same.focuses - same.focusesBefore], [[true], [], 1]);
+  assert.match(textLeg.error, /leg/u);
+  assert.deepEqual([unit.bound, unit.units], [[true, false], ["m", "m"]]);
+  assert.deepEqual([oddStep.bound, oddStep.range, oddStep.records], [false, [3, 1, 4], ["triangle_drawn_still"]]);
+  assert.deepEqual([lowBottom.bound, lowBottom.range, lowBottom.records], [false, [3, 0.002, 4], ["triangle_drawn_still"]]);
+  assert.deepEqual([afterFigure.bound, afterFigure.range, afterFigure.records], [true, [3, 1, 4], ["triangle_keeps_shown_range"]]);
+  assert.deepEqual([noStep.bound, noStep.range, noStep.records], [false, [3, 1, 4], ["triangle_drawn_still"]]);
 });
 
 test("lengths are judged as the picture reads them, to six decimals; a fixed mirror point and its image are rounded once", () => {

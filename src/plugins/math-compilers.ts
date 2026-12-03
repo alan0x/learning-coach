@@ -28,7 +28,7 @@ import { placeValueTimesTenWordsGiveAnswer, timesTenDecimal, timesTenPath, times
 import { compareEnd, comparePracticeOf, compareProblemOf, compareStepOf, compareWordsGiveAnswer, type CompareProblem, type CompareTarget } from "./place-value-compare-moves.js";
 import { plotCurveNumbers, plotSampleNumbers } from "./plot-bindings.js";
 import { buildModelFigure, figureAdder, frameOf } from "./figure.js";
-import { INPUT_SIZE as IMPLEMENTATION_INPUT_SIZE, RIGHT_TRIANGLE_LEG_SHARE, pointMirrorFigure, rightTriangleFigure, shortUnit, sixDecimals, type MirrorCoordinate } from "./figure-implementations.js";
+import { INPUT_SIZE as IMPLEMENTATION_INPUT_SIZE, LATER_TRIANGLE, RIGHT_TRIANGLE_LEG_SHARE, pointMirrorFigure, rightTriangleFigure, shortUnit, sixDecimals, type MirrorCoordinate } from "./figure-implementations.js";
 import { planPlotView, type PlotView } from "../plot-view-planner.js";
 import { parseModelFormula } from "./math-formulas.js";
 import { compileMathExpression, type AuthoringAction } from "octos-lesson-language";
@@ -894,7 +894,9 @@ function compileRightTriangleLeg(
   }
   const title = typeof input.title === "string" && input.title.trim() ? input.title.trim() : undefined;
   const unit = shortUnit(input.length_unit) ?? shortUnit(definition?.unit);
-  return builtVisual(buildModelFigure({
+  // A later triangle on a slider that was already set: what the range step did with it, for the record.
+  const later = LATER_TRIANGLE.get(content);
+  const built = builtVisual(buildModelFigure({
     as: base, role, place: placement, title, plan, path,
     figure: rightTriangleFigure({
       leg, hypotenuse,
@@ -907,6 +909,7 @@ function compileRightTriangleLeg(
       },
     }) as never,
   }));
+  return later ? { ...built, adjustments: [{ reason: later.reason, detail: `${path}: ${later.detail}` }] } : built;
 }
 
 function compilePointMirrorInAxis(

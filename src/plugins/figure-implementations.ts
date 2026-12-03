@@ -86,6 +86,31 @@ export function rightTriangleLegRange(definition: Pick<NumberDefinition, "initia
   return { min: Math.min(min, definition.initial), max: Math.max(max, definition.initial) };
 }
 
+/**
+ * Whether a triangle may move with a slider whose range is already set (an earlier triangle fitted it, or an earlier
+ * section shows it): every value of the range is a triangle of this hypotenuse, up to the same top share as a
+ * triangle's own range (or the slider's start, which is never left out). The low floor is not asked of it: below a
+ * fifth the triangle is thin and its "?" touches the hypotenuse, which the owner accepted for a comparison
+ * (2026-12-03) over a lesson that stops.
+ * The slider must also be one the rule for every positive number leaves as it is (its least value at least a
+ * thousandth of its greatest, its step the range over 200): that rule runs on every bound triangle, and a slider it
+ * would change is one this triangle cannot keep.
+ */
+export function keepsShownRange(definition: Pick<NumberDefinition, "initial" | "min" | "max" | "student_control">, hypotenuse: number): boolean {
+  // A control with no step written gets one from that rule, which is a change too.
+  const control = definition.student_control;
+  return definition.min > 0 && definition.initial < hypotenuse
+    && definition.max <= Math.max(hypotenuse * RIGHT_TRIANGLE_LEG_SHARE.max, definition.initial)
+    && definition.min >= Math.max(1e-6, definition.max / 1_000)
+    && (!control || control.step === (definition.max - definition.min) / 200);
+}
+
+/**
+ * What the range step decided for a later triangle on a slider that is already set (math-hooks `fit_numbers`), kept
+ * for the compile step's record: it kept the shown range where its own would differ, or it is drawn still.
+ */
+export const LATER_TRIANGLE = new WeakMap<object, { reason: "triangle_keeps_shown_range" | "triangle_drawn_still"; detail: string }>();
+
 /** One coordinate of the mirrored point: a lesson number with its range, or the value passed. */
 export type MirrorCoordinate = { number: number; min: number; max: number } | { value: number };
 
