@@ -3738,26 +3738,44 @@ export async function generateLessonPlanWithModel(
   // a card's question, the steps), so the model is asked for this visual's parameters only, with its component's own
   // schema, which requires them: the section as written is kept. Recorded; where the answer does not serve, the
   // section is checked as written and repaired as before.
-  const requestMissingVisualParameters = async (draft: LessonPlanSectionDraft, outline: LessonPlanOutline): Promise<void> => {
-    // Only where the section as written is refused for a created visual's missing required field: the program's own
-    // fallbacks (fields it builds from the reply, a supporting visual it removes) stay as they are.
-    let error: unknown;
-    try { compilePrefix(outline, [draft], options.compile); return; } catch (caught) { error = caught; }
-    // A card's question it cannot show (`LESSON_PLAN_CARD_LIMIT`) keeps its own fallback: the card goes in place.
-    const field = error instanceof LessonPlanError && error.code !== LESSON_PLAN_CARD_LIMIT
-      ? /\.content\.parameters\.([A-Za-z_]+)$/u.exec(error.path ?? "")?.[1] : undefined;
-    if (!field) return;
-    const actions = draft.moments.flatMap((moment) => moment.actions);
-    const create = actions.find((action) => action.action === "create" && action.kind === "visual"
-      && LESSON_PLAN_CAPABILITY_REGISTRY[(action.content as LessonPlanVisualContent).capability]?.required_model_schema_parameters.includes(field)
-      && ((action.content as LessonPlanVisualContent).parameters as Record<string, unknown> | undefined)?.[field] === undefined);
-    if (!create || create.action !== "create" || create.kind !== "visual") return;
-    const content = create.content as LessonPlanVisualContent;
-    const capability = content.capability;
-    const written = (content.parameters ?? {}) as Record<string, unknown>;
-    const missing = LESSON_PLAN_CAPABILITY_REGISTRY[capability].required_model_schema_parameters.filter((name) => written[name] === undefined);
-    const position = (outline.course_visuals ?? []).findIndex((visual) => visual.capability === capability && visual.create_section === 1) + 1;
-    const detail = `section 1, ${position ? `course visual ${position} ` : ""}(${capability}): created without ${missing.join(", ")}`;
+  // A first-section create written without a required field of its component (FIG-07, owner 2026-12-02): the program
+  // knows the component from the outline's course visual, so it asks for that create's parameters only, with the
+  // component's own schema, and the section is lowered again with them as if the model had written them. Only where the
+  // section is refused at a visual's content (`error`), so the program's own fallbacks (fields it builds from the reply,
+  // a supporting visual it removes) stay as they are; a card's question it cannot show (`LESSON_PLAN_CARD_LIMIT`) keeps
+  // its own fallback. Returns the completed section, or undefined when nothing was asked or the answer is unusable.
+  const requestMissingVisualParameters = async (
+    written_section: unknown,
+    outline: LessonPlanOutline,
+    error: unknown,
+  ): Promise<unknown> => {
+    if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !/\.content(?:\.|$)/u.test(error.path ?? "")) return undefined;
+    const isEntry = (entry: unknown): entry is Record<string, unknown> => !!entry && typeof entry === "object" && !Array.isArray(entry);
+    const section = structuredClone(written_section) as { moments?: unknown; course_visual_creates?: unknown };
+    const moments = Array.isArray(section?.moments) ? section.moments : [];
+    // The creates as the model wrote them, in a moment's visual_creates or in course_visual_creates.
+    const entries = [
+      ...moments.flatMap((moment) => (isEntry(moment) && Array.isArray(moment.visual_creates) ? moment.visual_creates.filter(isEntry) : [])),
+      ...(isEntry(section?.course_visual_creates) ? Object.entries(section.course_visual_creates).flatMap(([key, entry]) => {
+        const position = /^visual_(\d+)$/u.exec(key)?.[1];
+        return isEntry(entry) && position ? [{ ...entry, course_visual: entry.course_visual ?? Number(position), keyed: key }] : [];
+      }) : []),
+    ];
+    const lacking = entries.flatMap((entry) => {
+      const position = Number(entry.course_visual);
+      const visual = (outline.course_visuals ?? [])[position - 1];
+      const capability = visual?.create_section === 1 ? visual.capability : undefined;
+      const required = capability ? LESSON_PLAN_CAPABILITY_REGISTRY[capability]?.required_model_schema_parameters ?? [] : [];
+      const content = isEntry(entry.content) ? entry.content : {};
+      const written = isEntry(content.parameters) ? content.parameters : {};
+      const missing = required.filter((name) => written[name] === undefined);
+      return capability && missing.length ? [{ entry, position, capability, content, written, missing }] : [];
+    });
+    // One create of that course visual, so the answer goes back to the one the model wrote.
+    const found = lacking[0];
+    if (!found || entries.filter((entry) => Number(entry.course_visual) === found.position).length !== 1) return undefined;
+    const { entry, position, capability, content, written, missing } = found;
+    const detail = `section 1, course visual ${position} (${capability}): created without ${missing.join(", ")}`;
     try {
       modelCalls += 1;
       const raw = await model({
@@ -3770,19 +3788,23 @@ export async function generateLessonPlanWithModel(
         prompt: JSON.stringify({
           course_context: compactModelContext(context),
           lesson: { title: outline.title, goals: outline.goals, ...(outline.numbers?.length ? { numbers: outline.numbers } : {}) },
-          section: { purpose: outline.sections[0]?.purpose, narration: draft.moments.map((moment) => moment.narration) },
-          visual: { ...(position ? { course_visual: position } : {}), written: { parameters: written, ...(content.numbers ? { numbers: content.numbers } : {}) }, missing,
+          section: { purpose: outline.sections[0]?.purpose, narration: moments.map((moment) => (isEntry(moment) ? moment.narration : undefined)) },
+          visual: { course_visual: position, written: { parameters: written, ...(content.numbers !== undefined ? { numbers: content.numbers } : {}) }, missing,
             guidance: recipeGuidance(capability, offeredCapabilities()) },
         }),
         response_schema: buildLessonPlanVisualParametersJsonSchema(capability),
       });
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")) as Record<string, unknown> | undefined;
       const parameters = parsed?.parameters;
-      if (!parameters || typeof parameters !== "object" || Array.isArray(parameters)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
-      (create as { content: LessonPlanVisualContent }).content = { ...content, parameters: { ...written, ...(parameters as Record<string, unknown>) } } as LessonPlanVisualContent;
+      if (!isEntry(parameters)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
+      const completed = { ...content, parameters: { ...written, ...parameters } };
+      if (typeof entry.keyed === "string") (section.course_visual_creates as Record<string, Record<string, unknown>>)[entry.keyed]!.content = completed;
+      else entry.content = completed;
       await options.on_program_adjustment?.({ kind: "visual_parameters_requested", section: 1, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES, reason: "visual_created_without_parameters", detail });
+      return section;
     } catch (failure) {
       await options.on_rejected_part?.({ label: "lesson-plan-section", section: 1, attempt: 1, error: rejectionDetails(failure) });
+      return undefined;
     }
   };
   // Capabilities that turned out unable to show this request; the fallback outline is asked without them,
@@ -3933,20 +3955,35 @@ export async function generateLessonPlanWithModel(
       throw error;
     }
     try {
-      const numberDrops: ModelNumberDrop[] = [];
-      const firstSection = lowerModelSectionDraft(
-        reconcileBootstrapFirstSectionPositions(
-          coerceLessonPlanBootstrapSectionModelNumbers(bootstrap.first_section, numberDrops, offered),
-          outline,
-        ),
-        outline,
-        1,
-        true,
-        input.language,
-      );
-      noteModelNumberDrops(firstSection, numberDrops);
-      bootstrappedFirstSection = specializeDraft(firstSection, outline, []);
-      await requestMissingVisualParameters(bootstrappedFirstSection, outline);
+      const lowerFirstSection = (written: unknown, plan: LessonPlanOutline): LessonPlanSectionDraft => {
+        const numberDrops: ModelNumberDrop[] = [];
+        const firstSection = lowerModelSectionDraft(
+          reconcileBootstrapFirstSectionPositions(
+            coerceLessonPlanBootstrapSectionModelNumbers(written, numberDrops, offered),
+            plan,
+          ),
+          plan,
+          1,
+          true,
+          input.language,
+        );
+        noteModelNumberDrops(firstSection, numberDrops);
+        return specializeDraft(firstSection, plan, []);
+      };
+      // A created visual written without its required fields: those fields only are asked for, and the section is
+      // lowered again with them (`requestMissingVisualParameters`), whether lowering or compiling refused it.
+      let completed: unknown;
+      let lowered: LessonPlanSectionDraft | undefined;
+      try {
+        lowered = lowerFirstSection(bootstrap.first_section, outline);
+        bootstrappedFirstSection = lowered;
+        compilePrefix(outline, [lowered], options.compile);
+      } catch (refusal) {
+        completed = await requestMissingVisualParameters(bootstrap.first_section, outline, refusal);
+        // Not asked: a lowering refusal goes on as before; a compile refusal is met where it was before.
+        if (completed === undefined && lowered === undefined) throw refusal;
+      }
+      if (completed !== undefined) bootstrappedFirstSection = lowerFirstSection(completed, outline);
     } catch (error) {
       sectionErrors.set(1, error);
       await options.on_rejected_part?.({

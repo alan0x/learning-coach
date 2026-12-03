@@ -3421,6 +3421,60 @@ test("an invalid camera observation in a streamed prefix asks for a clearer fram
   });
 });
 
+// FIG-07 fallback (owner 2026-12-02): a first-section create written without its required fields gets those fields
+// only, asked with the component's own schema; the section is lowered again with them, so a curve's positional tokens
+// become the lesson's numbers exactly as when written inline. An answer that still lacks them falls to the section-1
+// rewrite (one call more than before the fallback).
+for (const answered of [true, false]) test(`a first-section plot created without its parameters: ${answered ? "only they are asked for and lowered as if written inline" : "an answer still without them falls to the section-1 rewrite"}`, async () => {
+  const plan = completeLessonPlanFixtures.quadratic_translation;
+  const decimal = (value) => ({ mantissa: Math.round(value * 10 ** 6), scale: 6 });
+  const outline = {
+    version: plan.version, title: plan.title, goals: plan.goals,
+    numbers: plan.numbers.map((number) => ({ ...number, initial: decimal(number.initial), min: decimal(number.min), max: decimal(number.max),
+      student_control: { ...number.student_control, step: decimal(number.student_control.step) } })),
+    request_coverage: [{ request_part: 1, treatment: "teach", sections: [1, 2, 3] }],
+    sections: plan.sections.map(({ purpose, reusable_items, moments }) => ({
+      purpose,
+      allowed_capabilities: [...new Set(moments.flatMap((moment) => moment.actions)
+        .filter((action) => action.action === "create" && action.kind === "visual").map((action) => action.content.capability))],
+      ...(reusable_items ? { reusable_items } : {}),
+    })),
+    close: { summary: plan.close.summary },
+  };
+  const drafts = plan.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({
+    version: plan.version, section: index + 1, moments, ...(student_activities ? { student_activities } : {}) }));
+  Object.assign(outline, modelCourseVisualStructure(plan, drafts));
+  const input = { turn_id: "turn-narrow-plot", learner_request: "用 h 和 k 移动整条抛物线。", request_parts: ["用 h 和 k 移动整条抛物线。"] };
+  const inline = await generateLessonPlanWithModel(async (request) => (request.label === "lesson-plan-bootstrap"
+    ? bootstrapModelResponse(request, outline, drafts[0]) : JSON.stringify(drafts[request.section - 1])), input);
+  const written = drafts[0].course_visual_creates.visual_1.content.parameters;
+  const calls = [];
+  const adjustments = [];
+  const generated = await generateLessonPlanWithModel(async (request) => {
+    calls.push(`${request.part}${request.section ? ` ${request.section}` : ""}`);
+    if (request.label === "lesson-plan-bootstrap") {
+      const bare = structuredClone(drafts[0]);
+      delete bare.course_visual_creates.visual_1.content.parameters;
+      return bootstrapModelResponse(request, outline, bare);
+    }
+    if (request.part === "visual_parameters") {
+      assert.deepEqual(JSON.parse(request.prompt).visual.missing, ["formulas"]);
+      assert.deepEqual(request.response_schema.required, ["parameters"]);
+      assert.ok(request.response_schema.properties.parameters.required.includes("formulas"));
+      return JSON.stringify({ parameters: answered ? written : { title: "抛物线" } });
+    }
+    return JSON.stringify(drafts[request.section - 1]);
+  }, input, { on_program_adjustment: (event) => adjustments.push(event.kind) });
+  if (answered) {
+    assert.deepEqual(calls, ["bootstrap", "visual_parameters 1", "section 2", "section 3"]);
+    assert.ok(adjustments.includes("visual_parameters_requested"));
+    assert.deepEqual(generated.lesson, inline.lesson);
+  } else {
+    assert.deepEqual(calls, ["bootstrap", "visual_parameters 1", "section 1", "section 2", "section 3"]);
+    assert.deepEqual(generated.lesson, inline.lesson);
+  }
+});
+
 test("the staged model path lowers positional curve tokens into a multi-number plot", async () => {
   const plan = completeLessonPlanFixtures.quadratic_translation;
   const decimal = (value) => ({ mantissa: Math.round(value * 10 ** 6), scale: 6 });

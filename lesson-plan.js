@@ -33341,25 +33341,32 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     draftAdjustments.delete(draft);
   };
   let bootstrappedFirstSection;
-  const requestMissingVisualParameters = async (draft, outline2) => {
-    let error;
-    try {
-      compilePrefix(outline2, [draft], options.compile);
-      return;
-    } catch (caught) {
-      error = caught;
-    }
-    const field = error instanceof LessonPlanError && error.code !== LESSON_PLAN_CARD_LIMIT ? /\.content\.parameters\.([A-Za-z_]+)$/u.exec(error.path ?? "")?.[1] : void 0;
-    if (!field) return;
-    const actions = draft.moments.flatMap((moment) => moment.actions);
-    const create = actions.find((action) => action.action === "create" && action.kind === "visual" && LESSON_PLAN_CAPABILITY_REGISTRY[action.content.capability]?.required_model_schema_parameters.includes(field) && action.content.parameters?.[field] === void 0);
-    if (!create || create.action !== "create" || create.kind !== "visual") return;
-    const content = create.content;
-    const capability2 = content.capability;
-    const written = content.parameters ?? {};
-    const missing = LESSON_PLAN_CAPABILITY_REGISTRY[capability2].required_model_schema_parameters.filter((name) => written[name] === void 0);
-    const position = (outline2.course_visuals ?? []).findIndex((visual) => visual.capability === capability2 && visual.create_section === 1) + 1;
-    const detail = `section 1, ${position ? `course visual ${position} ` : ""}(${capability2}): created without ${missing.join(", ")}`;
+  const requestMissingVisualParameters = async (written_section, outline2, error) => {
+    if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !/\.content(?:\.|$)/u.test(error.path ?? "")) return void 0;
+    const isEntry = (entry2) => !!entry2 && typeof entry2 === "object" && !Array.isArray(entry2);
+    const section = structuredClone(written_section);
+    const moments = Array.isArray(section?.moments) ? section.moments : [];
+    const entries = [
+      ...moments.flatMap((moment) => isEntry(moment) && Array.isArray(moment.visual_creates) ? moment.visual_creates.filter(isEntry) : []),
+      ...isEntry(section?.course_visual_creates) ? Object.entries(section.course_visual_creates).flatMap(([key, entry2]) => {
+        const position2 = /^visual_(\d+)$/u.exec(key)?.[1];
+        return isEntry(entry2) && position2 ? [{ ...entry2, course_visual: entry2.course_visual ?? Number(position2), keyed: key }] : [];
+      }) : []
+    ];
+    const lacking = entries.flatMap((entry2) => {
+      const position2 = Number(entry2.course_visual);
+      const visual = (outline2.course_visuals ?? [])[position2 - 1];
+      const capability3 = visual?.create_section === 1 ? visual.capability : void 0;
+      const required = capability3 ? LESSON_PLAN_CAPABILITY_REGISTRY[capability3]?.required_model_schema_parameters ?? [] : [];
+      const content2 = isEntry(entry2.content) ? entry2.content : {};
+      const written2 = isEntry(content2.parameters) ? content2.parameters : {};
+      const missing2 = required.filter((name) => written2[name] === void 0);
+      return capability3 && missing2.length ? [{ entry: entry2, position: position2, capability: capability3, content: content2, written: written2, missing: missing2 }] : [];
+    });
+    const found = lacking[0];
+    if (!found || entries.filter((entry2) => Number(entry2.course_visual) === found.position).length !== 1) return void 0;
+    const { entry, position, capability: capability2, content, written, missing } = found;
+    const detail = `section 1, course visual ${position} (${capability2}): created without ${missing.join(", ")}`;
     try {
       modelCalls += 1;
       const raw = await model({
@@ -33372,10 +33379,10 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         prompt: JSON.stringify({
           course_context: compactModelContext(context),
           lesson: { title: outline2.title, goals: outline2.goals, ...outline2.numbers?.length ? { numbers: outline2.numbers } : {} },
-          section: { purpose: outline2.sections[0]?.purpose, narration: draft.moments.map((moment) => moment.narration) },
+          section: { purpose: outline2.sections[0]?.purpose, narration: moments.map((moment) => isEntry(moment) ? moment.narration : void 0) },
           visual: {
-            ...position ? { course_visual: position } : {},
-            written: { parameters: written, ...content.numbers ? { numbers: content.numbers } : {} },
+            course_visual: position,
+            written: { parameters: written, ...content.numbers !== void 0 ? { numbers: content.numbers } : {} },
             missing,
             guidance: recipeGuidance(capability2, offeredCapabilities())
           }
@@ -33384,11 +33391,15 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       });
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters"));
       const parameters3 = parsed?.parameters;
-      if (!parameters3 || typeof parameters3 !== "object" || Array.isArray(parameters3)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
-      create.content = { ...content, parameters: { ...written, ...parameters3 } };
+      if (!isEntry(parameters3)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
+      const completed = { ...content, parameters: { ...written, ...parameters3 } };
+      if (typeof entry.keyed === "string") section.course_visual_creates[entry.keyed].content = completed;
+      else entry.content = completed;
       await options.on_program_adjustment?.({ kind: "visual_parameters_requested", section: 1, capability: capability2, reason: "visual_created_without_parameters", detail });
+      return section;
     } catch (failure) {
       await options.on_rejected_part?.({ label: "lesson-plan-section", section: 1, attempt: 1, error: rejectionDetails(failure) });
+      return void 0;
     }
   };
   const excludedCapabilities = /* @__PURE__ */ new Set();
@@ -33508,20 +33519,32 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       throw error;
     }
     try {
-      const numberDrops = [];
-      const firstSection = lowerModelSectionDraft(
-        reconcileBootstrapFirstSectionPositions(
-          coerceLessonPlanBootstrapSectionModelNumbers(bootstrap.first_section, numberDrops, offered),
-          outline
-        ),
-        outline,
-        1,
-        true,
-        input.language
-      );
-      noteModelNumberDrops(firstSection, numberDrops);
-      bootstrappedFirstSection = specializeDraft(firstSection, outline, []);
-      await requestMissingVisualParameters(bootstrappedFirstSection, outline);
+      const lowerFirstSection = (written, plan) => {
+        const numberDrops = [];
+        const firstSection = lowerModelSectionDraft(
+          reconcileBootstrapFirstSectionPositions(
+            coerceLessonPlanBootstrapSectionModelNumbers(written, numberDrops, offered),
+            plan
+          ),
+          plan,
+          1,
+          true,
+          input.language
+        );
+        noteModelNumberDrops(firstSection, numberDrops);
+        return specializeDraft(firstSection, plan, []);
+      };
+      let completed;
+      let lowered;
+      try {
+        lowered = lowerFirstSection(bootstrap.first_section, outline);
+        bootstrappedFirstSection = lowered;
+        compilePrefix(outline, [lowered], options.compile);
+      } catch (refusal) {
+        completed = await requestMissingVisualParameters(bootstrap.first_section, outline, refusal);
+        if (completed === void 0 && lowered === void 0) throw refusal;
+      }
+      if (completed !== void 0) bootstrappedFirstSection = lowerFirstSection(completed, outline);
     } catch (error) {
       sectionErrors.set(1, error);
       await options.on_rejected_part?.({
