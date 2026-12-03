@@ -17651,14 +17651,25 @@ function buildFigure(input) {
     return { center, radius: `sqrt((${through.x}-${center.x})^2+(${through.y}-${center.y})^2)`, path };
   };
   const lineSide = (line, center, radius) => {
-    const [a, b, c] = [placeAt2(line[0], initial), placeAt2(line[1], initial), placeAt2(center, initial)];
+    const moments = [initial, ...sampleCombos, ...jointSweeps.flatMap((sweep) => sweep.values.map((at2) => ({ ...sweep.rest, [sweep.name]: at2 })))];
+    for (const combo of moments) {
+      const side = lineSideAt(line, center, radius, combo);
+      if (side)
+        return side;
+    }
+    return "forward";
+  };
+  const lineSideAt = (line, center, radius, combo) => {
+    const [a, b, c] = [placeAt2(line[0], combo), placeAt2(line[1], combo), placeAt2(center, combo)];
     if (!a || !b || !c)
-      return "forward";
-    const r = evaluateMathExpression2(radius, initial);
+      return void 0;
+    const r = evaluateMathExpression2(radius, combo);
     const [forward, back] = ["forward", "back"].map((side) => geometryLineCircleCrossing([a, b], c, r, side));
     if (!forward || !back)
-      return "forward";
+      return void 0;
     const length2 = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!(length2 > 1e-12) || Math.hypot(forward[0] - back[0], forward[1] - back[1]) <= 1e-9 * Math.max(1, length2, Math.abs(r)))
+      return void 0;
     const along = (place5) => ((place5[0] - a[0]) * (b[0] - a[0]) + (place5[1] - a[1]) * (b[1] - a[1])) / length2;
     const within = (place5) => along(place5) >= -1e-9 * Math.max(1, length2) && along(place5) <= length2 * (1 + 1e-9);
     if (within(forward) !== within(back))
@@ -17719,6 +17730,10 @@ function buildFigure(input) {
     if (!lies) {
       if (!toward)
         return { source: "polar", x: `${from.x}+${distance}*cos(${radians(angle)})`, y: `${from.y}+${distance}*sin(${radians(angle)})` };
+      for (const combo of [...sampleCombos, ...jointSweeps.flatMap((sweep) => sweep.values.map((at2) => ({ ...sweep.rest, [sweep.name]: at2 })))]) {
+        if (!(evaluateMathExpression2(distance, combo) > 0))
+          throw new FigureError(`${path}.distance`, "with angle_from, the distance stays above 0 over the lesson numbers' ranges: below 0 the point is on the other side, and the figure shows another angle");
+      }
       if (from.constant && toward.constant) {
         const [v, u] = [fixedAt(from), fixedAt(toward)];
         const base2 = numeral(Math.atan2(u[1] - v[1], u[0] - v[0]) * 180 / Math.PI);
@@ -21914,59 +21929,93 @@ function settleFigure(figure, plan) {
   for (const entry of list3(figure.lesson_numbers)) {
     const field = entry.is === "distance" ? "distance" : entry.is === "direction" || entry.is === "angle" ? "angle" : void 0;
     const number = typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
-    if (!field || !number || !plan.numbers?.[Number(number[1]) - 1] || !Array.isArray(entry.points)) continue;
+    const definition = number ? plan.numbers?.[Number(number[1]) - 1] : void 0;
+    if (!field || !number || !definition || !Array.isArray(entry.points)) continue;
+    const unit5 = definition.unit?.trim().toLowerCase() ?? "";
+    if (field === "angle" && unit5 && (RADIANS.test(unit5) || !DEGREES.test(unit5))) continue;
     for (const each of entry.points) {
       const target = typeof each === "string" ? byName.get(each.trim()) : void 0;
-      const holds3 = target && typeof target[field] === "string" && referencedNumbers(target[field]).includes(Number(number[1]));
-      if (holds3 && !declared.has(each.trim())) declared.set(each.trim(), field);
+      if (!(target && typeof target[field] === "string" && referencedNumbers(target[field]).includes(Number(number[1])))) continue;
+      const fields = declared.get(each.trim()) ?? /* @__PURE__ */ new Set();
+      fields.add(field);
+      declared.set(each.trim(), fields);
     }
   }
-  const settledFigure = structuredClone(figure);
-  const settled = [];
-  const relations = [];
-  settledFigure.points.forEach((point, index) => {
-    if (!isRecord(point) || wayOf(point) !== "from") return;
-    const pointName = typeof point.name === "string" ? point.name.trim() : "";
-    const at2 = `points[${index}]`;
-    const lies = present(point.on);
-    if (lies || present(point.angle_from)) relations.push(point);
-    if (lies && present(point.distance) && present(point.angle)) {
-      const reads = (field) => typeof point[field] === "string" && referencedNumbers(point[field]).length > 0;
-      const keep = declared.get(pointName) ?? (reads("distance") !== reads("angle") ? reads("distance") ? "distance" : "angle" : present(point.angle_from) ? "angle" : "distance");
-      const other = keep === "distance" ? "angle" : "distance";
-      const from = keep === "distance" && present(point.angle_from) ? ` and its angle_from ${JSON.stringify(point.angle_from)}` : "";
-      settled.push(`${at2}: ${pointName} lies on a ${String(point.on)}: keeps its ${keep} ${JSON.stringify(point[keep])}; its ${other} ${JSON.stringify(point[other])}${from} ${from ? "are" : "is"} left out, where it lies gives it`);
-      delete point[other];
-      if (from) delete point.angle_from;
+  const builds = (candidate2) => {
+    try {
+      buildSettledFigure({ as: "figure_check", role: "figure", place: {}, title: void 0, figure: candidate2, plan, path: "figure_check" });
+      return void 0;
+    } catch (error) {
+      return error.message;
     }
-    const sideMeans = present(point.angle_from) && present(point.angle) || point.on === "circle" && present(point.distance) && !present(point.angle);
-    if (present(point.side) && !sideMeans) delete point.side;
+  };
+  const original = figure.points;
+  const both = /* @__PURE__ */ new Map();
+  original.forEach((point, index) => {
+    if (!isRecord(point) || wayOf(point) !== "from" || !present(point.on) || !present(point.distance) || !present(point.angle)) return;
+    const reads = (field) => typeof point[field] === "string" && referencedNumbers(point[field]).length > 0;
+    const fields = declared.get(typeof point.name === "string" ? point.name.trim() : "");
+    both.set(index, fields?.size === 1 ? [...fields][0] : reads("distance") !== reads("angle") ? reads("distance") ? "distance" : "angle" : present(point.angle_from) ? "angle" : "distance");
   });
-  const written = relations.filter((point) => present(point.side)).map((point) => settledFigure.points.indexOf(point));
-  if (written.length) {
-    const builds = (candidate) => {
-      try {
-        buildSettledFigure({ as: "figure_check", role: "figure", place: {}, title: void 0, figure: candidate, plan, path: "figure_check" });
-        return true;
-      } catch {
-        return false;
+  const settle = (keep, why) => {
+    const candidate2 = structuredClone(figure);
+    const notes2 = [];
+    candidate2.points.forEach((point, index) => {
+      if (!isRecord(point) || wayOf(point) !== "from") return;
+      const pointName = typeof point.name === "string" ? point.name.trim() : "";
+      const at2 = `points[${index}]`;
+      const kept = keep.get(index);
+      if (kept) {
+        const other = kept === "distance" ? "angle" : "distance";
+        const from = kept === "distance" && present(point.angle_from) ? ` and its angle_from ${JSON.stringify(point.angle_from)}` : "";
+        notes2.push(`${at2}: ${pointName} lies on a ${String(point.on)}: keeps its ${kept} ${JSON.stringify(point[kept])}${why.get(index) ?? ""}; its ${other} ${JSON.stringify(point[other])}${from} ${from ? "are" : "is"} left out, where it lies gives it`);
+        delete point[other];
+        if (from) delete point.angle_from;
       }
-    };
-    const without = (indices) => {
-      const candidate = structuredClone(settledFigure);
-      for (const index of indices) delete candidate.points[index].side;
-      return candidate;
-    };
-    const note = (index) => {
-      const point = settledFigure.points[index];
-      return `points[${index}]: ${String(point.name)}'s side ${JSON.stringify(point.side)} is left out: the figure builds with the side where it has a place`;
-    };
-    if (!builds(settledFigure)) {
-      for (const index of written) if (builds(without([index]))) return { figure: without([index]), settled: [...settled, note(index)] };
-      if (builds(without(written))) return { figure: without(written), settled: [...settled, ...written.map(note)] };
+      if (present(point.angle_from) && !present(point.angle)) {
+        notes2.push(`${at2}: ${pointName} has no angle: its angle_from ${JSON.stringify(point.angle_from)} is left out`);
+        delete point.angle_from;
+      }
+      const sideMeans = present(point.angle_from) && present(point.angle) || point.on === "circle" && present(point.distance) && !present(point.angle);
+      if (present(point.side) && !sideMeans) {
+        notes2.push(`${at2}: ${pointName}'s side ${JSON.stringify(point.side)} means nothing for it and is left out`);
+        delete point.side;
+      }
+    });
+    return { candidate: candidate2, notes: notes2 };
+  };
+  let { candidate, notes } = settle(both, /* @__PURE__ */ new Map());
+  if (both.size && builds(candidate) !== void 0) {
+    for (const [index, kept] of both) {
+      const flipped = new Map(both).set(index, kept === "distance" ? "angle" : "distance");
+      const tried = settle(flipped, /* @__PURE__ */ new Map([[index, ", the figure building only with it"]]));
+      if (builds(tried.candidate) === void 0) {
+        ({ candidate, notes } = tried);
+        break;
+      }
     }
   }
-  return { figure: settledFigure, settled };
+  const sides = () => candidate.points.flatMap((point, index) => isRecord(point) && wayOf(point) === "from" && present(point.side) ? [index] : []);
+  for (let round = sides().length; round > 0; round -= 1) {
+    const failure = builds(candidate);
+    if (failure === void 0) break;
+    const named = Number(/points\[(\d+)\]/u.exec(failure)?.[1] ?? -1);
+    const index = sides().includes(named) ? named : sides().find((each) => {
+      const without2 = structuredClone(candidate);
+      delete without2.points[each].side;
+      return builds(without2) === void 0;
+    });
+    if (index === void 0 || index < 0) break;
+    const without = structuredClone(candidate);
+    const point = without.points[index];
+    const note = `points[${index}]: ${String(point.name)}'s side ${JSON.stringify(point.side)} is left out: the figure builds with the side where it has a place`;
+    delete point.side;
+    const after = builds(without);
+    if (after !== void 0 && Number(/points\[(\d+)\]/u.exec(after)?.[1] ?? -1) === index) break;
+    candidate = without;
+    notes.push(note);
+  }
+  return { figure: candidate, settled: notes };
 }
 function buildModelFigure(options) {
   const { figure, settled } = settleFigure(options.figure, options.plan);
@@ -22268,6 +22317,8 @@ function figureAdder(options) {
       });
       next[field] = [...list3(next[field]), ...added];
     }
+    const settledNext = settleFigure(next, options.plan);
+    next = settledNext.figure;
     const other = figureNumbers({ figure: next }).find((number) => !own.has(number));
     if (other !== void 0) fail2("LESSON_PLAN_NUMBER_REFERENCE", path, `added parts use the figure's own lesson numbers only; n${other} is not one of them`);
     figureDegreeUnits({ parameters: { figure: next } }, options.plan, path);
@@ -22313,7 +22364,7 @@ function figureAdder(options) {
       built = build(next);
       if (FIGURE_PART_FIELDS.every((field) => list3(next[field]).length === list3(current[field]).length)) return { actions: [], left_out: leftOut, settled: [] };
     }
-    const settled = built.settled.flatMap((note) => {
+    const settled = settledNext.settled.flatMap((note) => {
       const index = Number(/^points\[(\d+)\]/u.exec(note)?.[1] ?? -1);
       return index >= drawn.points ? [note.replace(/^points\[\d+\]/u, `${path}.points[${index - drawn.points}]`)] : [];
     });

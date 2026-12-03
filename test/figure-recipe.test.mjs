@@ -1195,3 +1195,68 @@ test("review of #234: a point added later is settled too, and recorded by its ow
   assert.match(result.settled[0], /points\[0\]: Q lies on a line: keeps its angle "180-n1"; its distance "3" is left out/u);
   assert.doesNotMatch(result.settled[0], /points\[5\]/u);
 });
+
+test("Codex review of #234: settling is order-free, keeps the field that builds, and records every change", () => {
+  const wire = (figure, numbers) => withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    console.log(JSON.stringify(api.RECIPE_HOOKS.figure.wire_parameters({ figure: ${JSON.stringify(figure)} }, ${JSON.stringify(numbers)})));
+  `);
+  const [V, U, L, R] = TRANSVERSAL.figure.points;
+  const base = { ...TRANSVERSAL.figure, angles: [] };
+  const two = [{ initial: 3, min: 2.5, max: 6, label: "距离" }, { initial: 60, min: 30, max: 150, label: "角" }];
+  const kept = (result) => { const p = result.parameters.figure.points[4]; return [p.distance ?? null, p.angle ?? null]; };
+  // Both declared: the entries' order does not decide.
+  const P = { name: "P", from: "V", distance: "3", angle: "60", on: "line", of: ["L", "R"] };
+  const forward = wire({ ...base, points: [V, U, L, R, P], lesson_numbers: [{ number: "n1", is: "distance", points: ["P"] }, { number: "n2", is: "angle", points: ["P"] }] }, two);
+  const backward = wire({ ...base, points: [V, U, L, R, P], lesson_numbers: [{ number: "n2", is: "angle", points: ["P"] }, { number: "n1", is: "distance", points: ["P"] }] }, two);
+  assert.deepEqual(kept(forward), kept(backward));
+  // An angle declared with a number in metres does not decide.
+  const metres = wire({ ...base, points: [V, U, L, R, { ...P, distance: "n1", angle: "n2" }], lesson_numbers: [{ number: "n2", is: "angle", points: ["P"] }, { number: "n1", is: "distance", points: ["P"] }] },
+    [two[0], { ...two[1], unit: "m" }]);
+  assert.deepEqual(kept(metres), ["n1", null]);
+  // A distance that never reaches the line: its angle is kept, and why is recorded.
+  const short = wire({ ...base, points: [V, U, L, R, { ...P, distance: "1" }] }, [two[1]]);
+  assert.deepEqual(kept(short), [null, "60"]);
+  assert.match(short.records.find((record) => record.reason === "figure_point_settled").detail, /keeps its angle "60", the figure building only with it/u);
+  // A stray angle_from on a distance, and a side that means nothing, are left out and recorded.
+  const stray = wire({ ...base, points: [V, U, L, R, { name: "P", from: "V", distance: "3", angle_from: "U", side: "right", on: "line", of: ["L", "R"] }] }, [two[0]]);
+  assert.deepEqual([stray.parameters.figure.points[4].angle_from, stray.parameters.figure.points[4].side], [undefined, undefined]);
+  const details = stray.records.filter((record) => record.reason === "figure_point_settled").map((record) => record.detail).join("\n");
+  assert.match(details, /no angle: its angle_from "U" is left out/u);
+  assert.match(details, /side "right" means nothing for it/u);
+  // Two sides with no place and one that holds: only the two are left out.
+  const three = wire({ ...INSCRIBED.figure, angles: [], points: [...INSCRIBED.figure.points,
+    { name: "S", x: "-3", y: "-5" }, { name: "T", x: "3", y: "-5" },
+    { name: "Q", from: "O", angle: "30", angle_from: "B", side: "left", on: "line", of: ["S", "T"] },
+    { name: "W", from: "O", angle: "50", angle_from: "B", side: "left", on: "line", of: ["S", "T"] }] }, INSCRIBED.numbers);
+  const sides = Object.fromEntries(three.parameters.figure.points.map((point) => [point.name, point.side]));
+  assert.deepEqual([sides.P, sides.Q, sides.W], ["right", undefined, undefined]);
+});
+
+test("Codex review of #234: an added point is settled before its fields are checked", () => {
+  const result = withTrial(`
+    const api = await import(${here("../lesson-plan.js")});
+    const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+    const figure = { frame: "plain", points: [{ name: "V", x: "0", y: "0" }, { name: "L", x: "-4", y: "2" }, { name: "R", x: "4", y: "2" }, { name: "A", x: "n1", y: "0" }], segments: [{ from: "L", to: "R" }, { from: "V", to: "A" }] };
+    const plan = structuredClone(retiredCubeCourse);
+    plan.numbers = [{ initial: 3, min: 2.5, max: 4, label: "长", unit: "m" }];
+    for (const section of plan.sections) {
+      for (const moment of section.moments) moment.actions = moment.actions.filter((action) => action.action !== "animate");
+      if (section.student_activities) section.student_activities = section.student_activities.filter((activity) => activity.kind !== "number_target" && activity.kind !== "scene3d_view");
+      if (!section.student_activities?.length) delete section.student_activities;
+      for (const item of section.reusable_items ?? []) if (item.capability === "cube_with_section") item.capability = "figure";
+      for (const moment of section.moments) for (const action of moment.actions) {
+        if (action.content?.capability === "cube_with_section") action.content = { capability: "figure", parameters: { figure }, numbers: [1] };
+      }
+    }
+    const item = plan.sections[0].reusable_items.findIndex((each) => each.capability === "figure") + 1;
+    plan.sections[1].moments[0].actions.push({ action: "card_add", card: { section: 1, item }, parts: { points: [{ name: "P", from: "V", distance: "n1", angle: "n1", on: "line", of: ["L", "R"] }] } });
+    try {
+      api.compileAndValidateLessonPlan(plan, { language: "zh-CN" });
+      console.log(JSON.stringify({ ok: true }));
+    } catch (error) {
+      console.log(JSON.stringify({ error: error.code, message: error.message }));
+    }
+  `);
+  assert.deepEqual(result, { ok: true }, JSON.stringify(result));
+});
