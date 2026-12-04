@@ -37,7 +37,7 @@ export type ChartLineKind = (typeof CHART_LINE_KINDS)[number];
 
 /** The parameters the component takes. */
 export const CHART_PARAMETERS = [
-  "title", "chart_type", "chart_rows", "x_label", "y_label", "chart_unit", "icon_value", "chart_show", "chart_line_kind", "chart_line", "chart_line_label", "chart_build_up",
+  "title", "chart_type", "chart_rows", "x_label", "y_label", "chart_unit", "icon_value", "chart_show", "chart_line_kind", "chart_line", "chart_line_label", "chart_build_up", "chart_slider",
 ] as const;
 
 /** Rows each chart type holds: at least one, at most OLL's limit. */
@@ -127,21 +127,39 @@ function rowsOf(parameters: Record<string, unknown> | undefined): Record<string,
 }
 
 /**
- * Every lesson number the chart draws, in the order they are named (rows first, then the line), each once: only the
- * fields its chart type draws (a bar's x is not drawn), and the line only on a scatter plot with both its inputs.
+ * The lesson numbers chart_slider names: the values the learner changes with a slider (owner, 2026-12-04, after paid run
+ * 4: the program gave sliders to values the model only wrote as lesson numbers, CH-01 and CH-09). Empty when it names
+ * none, or is not written.
+ */
+export function chartSliderNumbers(parameters: Record<string, unknown> | undefined): number[] {
+  const named = Array.isArray(parameters?.chart_slider) ? parameters!.chart_slider as unknown[] : [];
+  const found: number[] = [];
+  for (const raw of named) {
+    const cell = readCell(raw);
+    if ("lesson" in cell && !found.includes(cell.lesson)) found.push(cell.lesson);
+  }
+  return found;
+}
+
+/**
+ * Every lesson number the chart follows, in the order they are named (rows first, then the line), each once: a row's
+ * value only when chart_slider names it, in the fields its chart type draws (a bar's x is not drawn); the line's two on a
+ * scatter plot with both its inputs (chart_line_kind tilt is the learner's line). Any other lesson number in a row is
+ * drawn as its value (wireChartParameters).
  */
 export function chartNumbers(parameters: Record<string, unknown> | undefined): number[] {
   const found: number[] = [];
-  const add = (raw: Json) => {
+  const sliders = chartSliderNumbers(parameters);
+  const add = (raw: Json, row = true) => {
     const cell = readCell(raw);
-    if ("lesson" in cell && !found.includes(cell.lesson)) found.push(cell.lesson);
+    if ("lesson" in cell && (!row || sliders.includes(cell.lesson)) && !found.includes(cell.lesson)) found.push(cell.lesson);
   };
   const chart = CHART_TYPES.includes(parameters?.chart_type as ChartType) ? parameters!.chart_type as ChartType : undefined;
   for (const row of rowsOf(parameters)) {
     for (const field of chart ? valueFields(chart) : (["value", "x", "y"] as const)) add(chart ? rowValue(row, field) : row[field]);
   }
   const line = parameters?.chart_line;
-  if ((!chart || chart === "scatter") && isWholeLine(line)) { add(line.slope); add(line.height); }
+  if ((!chart || chart === "scatter") && isWholeLine(line)) { add(line.slope, false); add(line.height, false); }
   return found;
 }
 
@@ -225,10 +243,16 @@ export function wireChartParameters(parameters: Record<string, unknown>, numbers
   // A line graph's x values, and a scatter plot's with the line of best fit, are plain numbers (OLL): a lesson number
   // there is written as its starting value first, so it takes none of the two.
   const kept: number[] = [];
-  const settle = (raw: Json, at: string, plain = false): Json => {
+  const sliders = chartSliderNumbers(parameters);
+  const settle = (raw: Json, at: string, plain = false, row = true): Json => {
     const cell = readCell(raw);
     if (!("lesson" in cell)) return raw;
     const definition = numbers?.[cell.lesson - 1];
+    if (definition && row && !sliders.includes(cell.lesson)) {
+      // No slider is asked for this value: it is drawn as the number it stands for.
+      records.push({ number: cell.lesson, reason: "chart_number_drawn_as_value", detail: `${at}: chart_slider does not name n${cell.lesson}, so the learner does not change it; drawn as its value ${definition.initial}` });
+      return String(definition.initial);
+    }
     if (definition && !plain && (kept.includes(cell.lesson) || kept.length < CHART_NUMBER_LIMIT)) {
       if (!kept.includes(cell.lesson)) kept.push(cell.lesson);
       return raw;
@@ -287,7 +311,7 @@ export function wireChartParameters(parameters: Record<string, unknown>, numbers
   if (isRecord(wired.chart_line)) {
     const line: Record<string, unknown> = { ...wired.chart_line };
     for (const field of ["slope", "height"] as const) {
-      const value = settle(line[field], `chart_line.${field}`);
+      const value = settle(line[field], `chart_line.${field}`, false, false);
       if (value === undefined) delete line[field]; else line[field] = value;
     }
     if (isWholeLine(line)) wired.chart_line = line;
@@ -310,6 +334,11 @@ export function wireChartParameters(parameters: Record<string, unknown>, numbers
       delete wired.icon_value;
     }
   }
+  for (const number of sliders) {
+    if (!kept.includes(number)) records.push({ number, reason: "chart_slider_left_out", detail: `chart_slider: n${number} is not a value the chart follows (no row's value is n${number}, or the chart follows two already); no slider for it` });
+  }
+  // What the chart's lesson numbers are read from once wired (chartNumbers): the named values the chart follows.
+  wired.chart_slider = sliders.filter((number) => kept.includes(number)).map((number) => `n${number}`);
   if (wired.chart_build_up === true && kept.length) {
     wired.chart_build_up = false;
     records.push({ reason: "chart_build_up_left_out", detail: `chart_build_up: a chart with a slider (n${kept.join(", n")}) is drawn whole; its data cannot appear one item per step` });

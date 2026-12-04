@@ -12012,6 +12012,22 @@ function validateDataChartContent(raw, path, fail4) {
     }
   }
 }
+function formatDataChartNumber(value2) {
+  const rounded = Math.round(Number(`${Number(value2.toPrecision(12))}e2`)) / 100;
+  const printed = String(Object.is(rounded, -0) ? 0 : rounded);
+  return printed.startsWith("-") ? `\u2212${printed.slice(1)}` : printed;
+}
+function dataChartStats(values) {
+  const finiteValues = values.filter((value2) => Number.isFinite(value2));
+  if (!finiteValues.length)
+    return void 0;
+  const sorted = [...finiteValues].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return {
+    mean: finiteValues.reduce((sum2, value2) => sum2 + value2, 0) / finiteValues.length,
+    median: sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+  };
+}
 
 // node_modules/octos-lesson-language/dist/packages/core/src/cards.js
 function wholeForwardDemonstration(spec) {
@@ -21900,7 +21916,8 @@ var CHART_PARAMETERS = [
   "chart_line_kind",
   "chart_line",
   "chart_line_label",
-  "chart_build_up"
+  "chart_build_up",
+  "chart_slider"
 ];
 var CHART_ROW_LIMITS = {
   bar: DATA_CHART_LIMITS.categories,
@@ -21957,11 +21974,21 @@ function rowsOf(parameters3) {
   const rows = parameters3?.chart_rows;
   return Array.isArray(rows) ? rows.filter(isRecord) : [];
 }
-function chartNumbers(parameters3) {
+function chartSliderNumbers(parameters3) {
+  const named = Array.isArray(parameters3?.chart_slider) ? parameters3.chart_slider : [];
   const found = [];
-  const add5 = (raw) => {
+  for (const raw of named) {
     const cell2 = readCell(raw);
     if ("lesson" in cell2 && !found.includes(cell2.lesson)) found.push(cell2.lesson);
+  }
+  return found;
+}
+function chartNumbers(parameters3) {
+  const found = [];
+  const sliders = chartSliderNumbers(parameters3);
+  const add5 = (raw, row = true) => {
+    const cell2 = readCell(raw);
+    if ("lesson" in cell2 && (!row || sliders.includes(cell2.lesson)) && !found.includes(cell2.lesson)) found.push(cell2.lesson);
   };
   const chart = CHART_TYPES.includes(parameters3?.chart_type) ? parameters3.chart_type : void 0;
   for (const row of rowsOf(parameters3)) {
@@ -21969,8 +21996,8 @@ function chartNumbers(parameters3) {
   }
   const line = parameters3?.chart_line;
   if ((!chart || chart === "scatter") && isWholeLine(line)) {
-    add5(line.slope);
-    add5(line.height);
+    add5(line.slope, false);
+    add5(line.height, false);
   }
   return found;
 }
@@ -22032,10 +22059,15 @@ function wireChartParameters(parameters3, numbers) {
   const fields = valueFields(chart);
   const fixedX = plainX(chart, Array.isArray(wired.chart_show) ? wired.chart_show : [], wired.chart_line);
   const kept = [];
-  const settle = (raw, at2, plain2 = false) => {
+  const sliders = chartSliderNumbers(parameters3);
+  const settle = (raw, at2, plain2 = false, row = true) => {
     const cell2 = readCell(raw);
     if (!("lesson" in cell2)) return raw;
     const definition = numbers?.[cell2.lesson - 1];
+    if (definition && row && !sliders.includes(cell2.lesson)) {
+      records.push({ number: cell2.lesson, reason: "chart_number_drawn_as_value", detail: `${at2}: chart_slider does not name n${cell2.lesson}, so the learner does not change it; drawn as its value ${definition.initial}` });
+      return String(definition.initial);
+    }
     if (definition && !plain2 && (kept.includes(cell2.lesson) || kept.length < CHART_NUMBER_LIMIT)) {
       if (!kept.includes(cell2.lesson)) kept.push(cell2.lesson);
       return raw;
@@ -22095,7 +22127,7 @@ function wireChartParameters(parameters3, numbers) {
   if (isRecord(wired.chart_line)) {
     const line = { ...wired.chart_line };
     for (const field of ["slope", "height"]) {
-      const value2 = settle(line[field], `chart_line.${field}`);
+      const value2 = settle(line[field], `chart_line.${field}`, false, false);
       if (value2 === void 0) delete line[field];
       else line[field] = value2;
     }
@@ -22117,6 +22149,10 @@ function wireChartParameters(parameters3, numbers) {
       delete wired.icon_value;
     }
   }
+  for (const number of sliders) {
+    if (!kept.includes(number)) records.push({ number, reason: "chart_slider_left_out", detail: `chart_slider: n${number} is not a value the chart follows (no row's value is n${number}, or the chart follows two already); no slider for it` });
+  }
+  wired.chart_slider = sliders.filter((number) => kept.includes(number)).map((number) => `n${number}`);
   if (wired.chart_build_up === true && kept.length) {
     wired.chart_build_up = false;
     records.push({ reason: "chart_build_up_left_out", detail: `chart_build_up: a chart with a slider (n${kept.join(", n")}) is drawn whole; its data cannot appear one item per step` });
@@ -22171,7 +22207,7 @@ var PROCESS_DIAGRAM_CONTRACT = {
   max_step_characters: 80,
   max_title_characters: 120
 };
-var DATA_CHART_GUIDANCE = "\u6570\u636E\u56FE\uFF1Achart_type \u5199 bar\uFF08\u6761\u5F62\u56FE\uFF09\u3001picture\uFF08\u8C61\u5F62\u7EDF\u8BA1\u56FE\uFF0Cicon_value \u5199\u4E00\u4E2A\u56FE\u6807\u4EE3\u8868 1\u30012\u30015 \u6216 10\uFF09\u3001dot\uFF08\u70B9\u56FE\uFF1A\u6570\u636E\u70B9\u53E0\u5728\u6570\u8F74\u4E0A\uFF09\u3001scatter\uFF08\u6563\u70B9\u56FE\uFF09\u6216 line\uFF08\u6298\u7EBF\u56FE\uFF09\uFF0C\u6309\u9898\u76EE\u8981\u7684\u56FE\u5199\uFF0C\u4E0D\u7531\u6570\u636E\u63A8\u65AD\u3002chart_rows \u662F\u5168\u90E8\u6570\u636E\uFF0C\u6BCF\u884C\u4E00\u9879\uFF1Abar\u3001picture \u5199 label \u548C value\uFF1Bdot \u53EA\u5199 value\uFF08\u53EF\u5199\u5206\u6570 9/4 \u6216\u5E26\u5206\u6570 2 1/4\uFF09\uFF1Bscatter\u3001line \u5199 x \u548C y\uFF08line \u6309 x \u4ECE\u5C0F\u5230\u5927\uFF09\u3002x_label\u3001y_label \u662F\u4E24\u6761\u8F74\u7684\u540D\u5B57\uFF0Cchart_unit \u662F\u5355\u4F4D\u3002\u5750\u6807\u8F74\u523B\u5EA6\u3001\u5E73\u5747\u6570\u3001\u4E2D\u4F4D\u6570\u548C\u6700\u4F73\u62DF\u5408\u7EBF\u7531\u7A0B\u5E8F\u7B97\u51FA\u3002chart_show \u53EF\u5199\uFF1Avalues\uFF08\u6761\u5F62\u56FE\u4E0A\u5199\u6570\u3001\u6563\u70B9\u548C\u6298\u7EBF\u70B9\u65C1\u5199\u5750\u6807\uFF09\u3001mean\u3001median\uFF08bar\u3001dot\uFF09\u3002chart_line_kind \u662F\u753B\u56FE\u65F6\u6563\u70B9\u56FE\u4E0A\u7684\u76F4\u7EBF\uFF1Abest_fit \u662F\u6982\u62EC\u8D8B\u52BF\u7684\u6700\u4F73\u62DF\u5408\u7EBF\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u5B83\u3001\u753B\u51FA\u5B83\u5E76\u5728\u56FE\u4E0A\u5199\u51FA\u5B83\u7684\u65B9\u7A0B\uFF1Btilt \u662F\u5B66\u751F\u503E\u659C\u3001\u5E73\u79FB\u7684\u76F4\u7EBF\uFF0C\u5B83\u7684 slope \u548C height \u5199\u5728 chart_line\uFF08\u5199 n1\u3001n2\uFF09\uFF0Cchart_line_label \u662F\u5B83\u7684\u540D\u5B57\uFF1Bnone \u662F\u6CA1\u6709\u76F4\u7EBF\u3002\u4E00\u9879\u6570\u636E\u5199\u6210\u8BFE\u7A0B\u6570\u503C\u540D\uFF08\u5982 n1\uFF09\u65F6\uFF0C\u5B83\u968F\u6ED1\u6746\u53D8\u3002chart_build_up \u4E3A true \u65F6\uFF0C\u56FE\u5148\u753B\u6210\u7A7A\u7684\u3002data_chart_moves \u7684 shown \u662F\u8FD9\u4E00\u523B\u56FE\u4E0A\u7684\u6837\u5B50\uFF1A\u6570\u5B57\u662F\u6570\u636E\u9879\u6570\uFF08\u6309 chart_rows \u7684\u987A\u5E8F\uFF0C3 \u662F\u524D 3 \u9879\uFF09\uFF0Call \u662F\u5168\u90E8\u6570\u636E\uFF0Cbest_fit \u662F\u5168\u90E8\u6570\u636E\u548C\u6563\u70B9\u56FE\u7684\u6700\u4F73\u62DF\u5408\u7EBF\u3002\u753B\u56FE\u7684\u8FD9\u4E00\u8282\u91CC\u6CA1\u6709 shown \u65F6\uFF0C\u56FE\u6574\u4E2A\u753B\u51FA\uFF1B\u540E\u9762\u7684\u8282\u53EF\u63A5\u7740\u5199\u3002\u6709\u6ED1\u6746\u7684\u56FE\u6574\u4E2A\u753B\u51FA\u3002";
+var DATA_CHART_GUIDANCE = "\u6570\u636E\u56FE\uFF1Achart_type \u5199 bar\uFF08\u6761\u5F62\u56FE\uFF09\u3001picture\uFF08\u8C61\u5F62\u7EDF\u8BA1\u56FE\uFF0Cicon_value \u5199\u4E00\u4E2A\u56FE\u6807\u4EE3\u8868 1\u30012\u30015 \u6216 10\uFF09\u3001dot\uFF08\u70B9\u56FE\uFF1A\u6570\u636E\u70B9\u53E0\u5728\u6570\u8F74\u4E0A\uFF09\u3001scatter\uFF08\u6563\u70B9\u56FE\uFF09\u6216 line\uFF08\u6298\u7EBF\u56FE\uFF09\uFF0C\u6309\u9898\u76EE\u8981\u7684\u56FE\u5199\uFF0C\u4E0D\u7531\u6570\u636E\u63A8\u65AD\u3002chart_rows \u662F\u5168\u90E8\u6570\u636E\uFF0C\u6BCF\u884C\u4E00\u9879\uFF1Abar\u3001picture \u5199 label \u548C value\uFF1Bdot \u53EA\u5199 value\uFF08\u53EF\u5199\u5206\u6570 9/4 \u6216\u5E26\u5206\u6570 2 1/4\uFF09\uFF1Bscatter\u3001line \u5199 x \u548C y\uFF08line \u6309 x \u4ECE\u5C0F\u5230\u5927\uFF09\u3002x_label\u3001y_label \u662F\u4E24\u6761\u8F74\u7684\u540D\u5B57\uFF0Cchart_unit \u662F\u5355\u4F4D\u3002\u5750\u6807\u8F74\u523B\u5EA6\u3001\u5E73\u5747\u6570\u3001\u4E2D\u4F4D\u6570\u548C\u6700\u4F73\u62DF\u5408\u7EBF\u7531\u7A0B\u5E8F\u7B97\u51FA\u3002chart_show \u53EF\u5199\uFF1Avalues\uFF08\u6761\u5F62\u56FE\u4E0A\u5199\u6570\u3001\u6563\u70B9\u548C\u6298\u7EBF\u70B9\u65C1\u5199\u5750\u6807\uFF09\u3001mean\u3001median\uFF08bar\u3001dot\uFF09\u3002chart_line_kind \u662F\u753B\u56FE\u65F6\u6563\u70B9\u56FE\u4E0A\u7684\u76F4\u7EBF\uFF1Abest_fit \u662F\u6982\u62EC\u8D8B\u52BF\u7684\u6700\u4F73\u62DF\u5408\u7EBF\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u5B83\u3001\u753B\u51FA\u5B83\u5E76\u5728\u56FE\u4E0A\u5199\u51FA\u5B83\u7684\u65B9\u7A0B\uFF1Btilt \u662F\u5B66\u751F\u503E\u659C\u3001\u5E73\u79FB\u7684\u76F4\u7EBF\uFF0C\u5B83\u7684 slope \u548C height \u5199\u5728 chart_line\uFF08\u5199 n1\u3001n2\uFF09\uFF0Cchart_line_label \u662F\u5B83\u7684\u540D\u5B57\uFF1Bnone \u662F\u6CA1\u6709\u76F4\u7EBF\u3002chart_slider \u662F\u5B66\u751F\u7528\u6ED1\u6746\u6539\u53D8\u7684\u6570\u636E\u9879\uFF1A\u5199\u5B83\u4EEC\u7684\u8BFE\u7A0B\u6570\u503C\u540D\uFF08\u5982 n1\uFF09\uFF0C\u6700\u591A\u4E24\u4E2A\uFF0C\u90A3\u4E00\u9879\u5728 chart_rows \u91CC\u4E5F\u5199\u8FD9\u4E2A\u540D\u5B57\uFF1B\u7A7A\u8868\u793A\u56FE\u4E0A\u6CA1\u6709\u6ED1\u6746\uFF0C\u5176\u4F59\u6570\u636E\u9879\u90FD\u753B\u6210\u5B83\u4EEC\u7684\u6570\u3002chart_build_up \u4E3A true \u65F6\uFF0C\u56FE\u5148\u753B\u6210\u7A7A\u7684\u3002data_chart_moves \u7684 shown \u662F\u8FD9\u4E00\u523B\u56FE\u4E0A\u7684\u6837\u5B50\uFF1A\u6570\u5B57\u662F\u6570\u636E\u9879\u6570\uFF08\u6309 chart_rows \u7684\u987A\u5E8F\uFF0C3 \u662F\u524D 3 \u9879\uFF09\uFF0Call \u662F\u5168\u90E8\u6570\u636E\uFF0Cbest_fit \u662F\u5168\u90E8\u6570\u636E\u548C\u6563\u70B9\u56FE\u7684\u6700\u4F73\u62DF\u5408\u7EBF\u3002\u753B\u56FE\u7684\u8FD9\u4E00\u8282\u91CC\u6CA1\u6709 shown \u65F6\uFF0C\u56FE\u6574\u4E2A\u753B\u51FA\uFF1B\u540E\u9762\u7684\u8282\u53EF\u63A5\u7740\u5199\u3002\u6709\u6ED1\u6746\u7684\u56FE\u6574\u4E2A\u753B\u51FA\u3002";
 var SHARED_RECIPES = {
   process_diagram: {
     parts: ["whole", "first_step", "current_step", "last_step"],
@@ -22196,8 +22232,8 @@ var SHARED_RECIPES = {
     number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }],
     parameter_names: CHART_PARAMETERS,
     model_parameter_names: CHART_PARAMETERS,
-    required_model_schema_parameters: ["chart_type", "chart_rows", "chart_line_kind"],
-    semantic_parameters: ["chart_type", "chart_rows", "chart_show", "chart_line_kind", "chart_line", "chart_build_up"],
+    required_model_schema_parameters: ["chart_type", "chart_rows", "chart_line_kind", "chart_slider"],
+    semantic_parameters: ["chart_type", "chart_rows", "chart_show", "chart_line_kind", "chart_line", "chart_build_up", "chart_slider"],
     // Bar, picture and dot are the chart kind; scatter and line are the plot kind (the note's option B).
     output_kinds: ["data_chart", "plot"],
     numbers_in_parameters: true,
@@ -22234,7 +22270,8 @@ var SHARED_PLUGIN = {
       chart_line_kind: { enum: [...CHART_LINE_KINDS] },
       chart_line: { type: "object", properties: { slope: TEXT, height: TEXT } },
       chart_line_label: TEXT,
-      chart_build_up: { type: "boolean" }
+      chart_build_up: { type: "boolean" },
+      chart_slider: { type: "array", items: TEXT }
     }
   },
   prompt_rules: {
@@ -22468,7 +22505,8 @@ var SCHEMA_PROPERTY_ORDER = [
   "chart_line_kind",
   "chart_line",
   "chart_line_label",
-  "chart_build_up"
+  "chart_build_up",
+  "chart_slider"
 ];
 function promptSlot(slot, core = "", plugins = INSTALLED_PLUGINS) {
   const text7 = core + plugins.map((plugin) => plugin.prompt_rules[slot] ?? "").join("");
@@ -32130,8 +32168,41 @@ var MATH_SECTION_FACTS = {
   })
 };
 
+// src/plugins/shared-facts.ts
+var dataChart = ({ mode, established, numbers, state }) => {
+  const raw = established?.parameters;
+  if (mode !== "reuse" || !raw || typeof raw !== "object") return {};
+  try {
+    const { parameters: parameters3 } = wireChartParameters(raw, numbers);
+    const card = chartCardInput(parameters3, (number) => `n${number}`);
+    const valueOf2 = (value2) => {
+      if (typeof value2 === "number") return value2;
+      const cell2 = readCell(value2);
+      if ("number" in cell2) return cell2.number;
+      if ("lesson" in cell2) return state.get(cell2.lesson) ?? numbers?.[cell2.lesson - 1]?.initial ?? Number.NaN;
+      return Number.NaN;
+    };
+    const rows = card.rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value2]) => [key, key === "label" ? value2 : valueOf2(value2)])));
+    if (rows.some((row) => Object.entries(row).some(([key, value2]) => key !== "label" && !Number.isFinite(value2)))) return {};
+    const facts = {};
+    if (card.chart === "scatter" && !card.tilt && rows.length >= 2) {
+      const drawn = dataChartCard({ chart: "scatter", rows, show: ["best_fit"], line_label: "" }).content;
+      const equation = drawn.curves?.find((curve) => typeof curve.label === "string" && curve.label.startsWith("y"))?.label;
+      if (equation) facts.chart_line_of_best_fit = equation;
+    }
+    if (card.chart === "bar" || card.chart === "dot") {
+      const stats = dataChartStats(rows.map((row) => row.value));
+      if (stats) Object.assign(facts, { chart_mean: formatDataChartNumber(stats.mean), chart_median: formatDataChartNumber(stats.median) });
+    }
+    return Object.keys(facts).length ? { facts: { computed_by_program: facts } } : {};
+  } catch {
+    return {};
+  }
+};
+var SHARED_SECTION_FACTS = { data_chart: dataChart };
+
 // src/plugins/section-facts.ts
-var SECTION_FACTS = Object.assign(/* @__PURE__ */ Object.create(null), MATH_SECTION_FACTS);
+var SECTION_FACTS = Object.assign(/* @__PURE__ */ Object.create(null), MATH_SECTION_FACTS, SHARED_SECTION_FACTS);
 
 // src/lesson-plan-generation.ts
 var ANSWER_ACTIVITY_RULE = "answer \u53EA\u5199\u4E00\u4E2A\u6570\uFF08\u6574\u6570\u3001\u5C0F\u6570\u3001\u5206\u6570 3/4\u3001\u5E26\u5206\u6570 2 3/4\uFF09\uFF0C\u4E0D\u5E26\u5355\u4F4D\u6216 %\uFF0C\u767E\u5206\u6570\u9898\u5199\u767E\u5206\u53F7\u524D\u7684\u6570\u5E76\u628A % \u5199\u5165 unit\uFF1Bcheck \u5199\u53EA\u542B\u6570\u5B57\u7684\u7B97\u5F0F\uFF08\u5982 2*3/4\uFF09\uFF0C\u7A0B\u5E8F\u6838\u5BF9\u5B83\u4E0E answer \u76F8\u7B49\uFF1B\u7ED3\u679C\u8981\u56DB\u820D\u4E94\u5165\u65F6 answer \u5199\u6210\u5C0F\u6570\uFF08\u5982 11.21\u30012.0\uFF09\uFF0C\u9898\u76EE\u5199\u660E\u4FDD\u7559\u51E0\u4F4D\u5C0F\u6570\uFF0C\u7A0B\u5E8F\u6309\u4F4D\u6570\u6838\u5BF9\uFF1B\u9898\u76EE\u8981\u6C42\u6700\u7B80\u5206\u6570\u65F6 simplest_fraction \u5FC5\u987B\u4E3A true\uFF0C\u5426\u5219\u6CA1\u7EA6\u5206\u7684\u7B54\u6848\u4E5F\u7B97\u5BF9\uFF1Bunit \u53EA\u5199\u5355\u4F4D\uFF0C\u6CA1\u6709\u5C31\u7701\u7565\uFF1Bhints \u5199 1\u20132 \u6761\u4E0D\u7ED9\u51FA\u7B54\u6848\u7684\u63D0\u793A\u3002";

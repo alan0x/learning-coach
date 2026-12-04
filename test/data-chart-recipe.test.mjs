@@ -114,12 +114,12 @@ test("the data chart is a trial of the shared plugin: offered only when named, l
   assert.equal(api.RECIPE_CATALOG_ORDER.includes("data_chart"), false);
   assert.equal(api.OFFERED_RECIPES.includes("data_chart"), false);
   assert.equal(api.RECIPE_PLUGIN.data_chart, "shared");
-  assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-9), ["chart_type", "chart_rows", "chart_unit", "icon_value", "chart_show", "chart_line_kind", "chart_line", "chart_line_label", "chart_build_up"]);
+  assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-10), ["chart_type", "chart_rows", "chart_unit", "icon_value", "chart_show", "chart_line_kind", "chart_line", "chart_line_label", "chart_build_up", "chart_slider"]);
   const offered = withTrials(`
     const api = await import(${here("../lesson-plan.js")});
     console.log(JSON.stringify({ offered: api.OFFERED_RECIPES.at(-1), registry: api.LESSON_PLAN_CAPABILITY_REGISTRY.data_chart.required_model_schema_parameters }));
   `);
-  assert.deepEqual(offered, { offered: "data_chart", registry: ["chart_type", "chart_rows", "chart_line_kind"] });
+  assert.deepEqual(offered, { offered: "data_chart", registry: ["chart_type", "chart_rows", "chart_line_kind", "chart_slider"] });
 });
 
 test("a bar chart built up step by step: drawn empty, then as many bars as each moment names, then all of them", () => {
@@ -156,9 +156,9 @@ test("a bar chart built up step by step: drawn empty, then as many bars as each 
 
 test("a value written as a lesson number follows its slider: the dot plot's mean moves and its median stays", () => {
   const result = generate({
-    dot: { parameters: { ...DOT, chart_rows: [...DOT.chart_rows.slice(0, 5), { value: "n1" }], chart_show: ["mean", "median"] }, planned: [planned(3, 3, 8, "最长的")] },
+    dot: { parameters: { ...DOT, chart_rows: [...DOT.chart_rows.slice(0, 5), { value: "n1" }], chart_show: ["mean", "median"], chart_slider: ["n1"] }, planned: [planned(3, 3, 8, "最长的")] },
     // A build-up asked for on a chart with a slider: drawn whole, recorded, no extra call.
-    both: { parameters: { ...DOT, chart_rows: [...DOT.chart_rows.slice(0, 5), { value: "n1" }], chart_build_up: true }, planned: [planned(3, 3, 8, "最长的")], moves: [["1"], []] },
+    both: { parameters: { ...DOT, chart_rows: [...DOT.chart_rows.slice(0, 5), { value: "n1" }], chart_build_up: true, chart_slider: ["n1"] }, planned: [planned(3, 3, 8, "最长的")], moves: [["1"], []] },
   });
   ok(result);
   const { dot, both } = result;
@@ -267,13 +267,40 @@ test("a move to best_fit draws every point and the line of best fit from that mo
   for (const each of [built, jump, whole, fit, bar]) assert.equal(each.calls, 3);
 });
 
+test("a slider only where chart_slider names the value: a value written as a lesson number with no slider asked is drawn as its number, and the data still appears step by step", () => {
+  const result = generate({
+    // As paid run 4's CH-01 and CH-09: two values written as lesson numbers, built up, no slider named.
+    unnamed: { parameters: { ...BAR, chart_rows: [{ label: "红", value: "n1" }, { label: "蓝", value: "n2" }, { label: "绿", value: "5" }], chart_build_up: true, chart_slider: [] }, planned: [planned(3, 0, 9, "红"), planned(8, 0, 9, "蓝")], firstMoves: ["1"], moves: [["all"], []] },
+    // As CH-03: the one value the learner changes is named, and it follows its slider.
+    named: { parameters: { ...DOT, chart_rows: [...DOT.chart_rows.slice(0, 5), { value: "n1" }], chart_slider: ["n1"] }, planned: [planned(3, 3, 8, "最长的")] },
+    // A name no value uses: no slider, recorded.
+    stray: { parameters: { ...BAR, chart_slider: ["n1"] }, planned: [planned(3, 0, 9, "k")] },
+    // Not written (a reply read before the input existed): no slider.
+    absent: { parameters: { ...BAR, chart_rows: [{ label: "红", value: "n1" }, { label: "蓝", value: "8" }] }, planned: [planned(3, 0, 9, "红")] },
+  });
+  ok(result);
+  const { unnamed, named, stray, absent } = result;
+  assert.equal(unnamed.variables.length, 0);
+  assert.deepEqual(unnamed.bindings, []);
+  assert.ok(unnamed.records.includes("chart_number_drawn_as_value"), unnamed.records.join(","));
+  assert.equal(unnamed.records.includes("chart_build_up_left_out"), false);
+  assert.deepEqual(unnamed.revisions, [[1], [3], []]);
+  assert.deepEqual(named.variables.map((variable) => variable.slider), [true]);
+  assert.equal(named.bindings.length, 1);
+  assert.equal(stray.variables.length, 0);
+  assert.ok(stray.records.includes("chart_slider_left_out"), stray.records.join(","));
+  assert.equal(absent.variables.length, 0);
+  assert.ok(absent.records.includes("chart_number_drawn_as_value"), absent.records.join(","));
+  for (const each of [unnamed, named, stray, absent]) assert.equal(each.calls, 3);
+});
+
 test("what a chart type does not show, a line or icon on the wrong chart, and a third lesson number are left out, recorded, with no extra call", () => {
   const result = generate({
     show: { parameters: { ...LINE, chart_show: ["values", "mean", "best_fit"], chart_line: { slope: "1", height: "2" }, icon_value: 5 } },
-    third: { parameters: { ...BAR, chart_rows: [{ label: "a", value: "n1" }, { label: "b", value: "n2" }, { label: "c", value: "n3" }] }, planned: [planned(2, 0, 9, "a"), planned(3, 0, 9, "b"), planned(4, 0, 9, "c")] },
+    third: { parameters: { ...BAR, chart_rows: [{ label: "a", value: "n1" }, { label: "b", value: "n2" }, { label: "c", value: "n3" }], chart_slider: ["n1", "n2", "n3"] }, planned: [planned(2, 0, 9, "a"), planned(3, 0, 9, "b"), planned(4, 0, 9, "c")] },
     moveless: { parameters: { ...LINE, chart_build_up: true } },
     // A line graph's x on a lesson number, and its rows out of order: drawn at the starting value, in order of x.
-    line_x: { parameters: { ...LINE, chart_rows: [{ x: "2", y: "9" }, { x: "0", y: "4" }, { x: "n1", y: "7" }, { x: "3", y: "10" }] }, planned: [planned(1, 0, 3, "天")] },
+    line_x: { parameters: { ...LINE, chart_rows: [{ x: "2", y: "9" }, { x: "0", y: "4" }, { x: "n1", y: "7" }, { x: "3", y: "10" }], chart_slider: ["n1"] }, planned: [planned(1, 0, 3, "天")] },
     // Half a line; icons of 1 for a column of 36; a title past the card's 120 characters; a bar's x names a number it
     // does not draw.
     half: { parameters: { ...SCATTER, chart_line: { slope: "2" } } },
@@ -324,7 +351,7 @@ test("a chart that cannot be drawn names itself when compiled: data it cannot sh
   assert.equal(fault({ ...BAR, chart_type: "pie" }), "LESSON_PLAN_CAPABILITY_PARAMETER chart_type");
   assert.equal(fault({ chart_type: "bar", chart_rows: [] }), "LESSON_PLAN_CAPABILITY_PARAMETER chart_rows");
   // A line graph's y may be written as value; fractions, mixed numbers and lesson numbers are values.
-  assert.equal(fault({ ...LINE, chart_rows: [{ x: "1", value: "2" }, { x: "2", y: "n1" }] }, [planned(3, 0, 9, "k")]), undefined);
+  assert.equal(fault({ ...LINE, chart_rows: [{ x: "1", value: "2" }, { x: "2", y: "n1" }], chart_slider: ["n1"] }, [planned(3, 0, 9, "k")]), undefined);
   assert.equal(fault({ ...DOT, chart_rows: [{ value: "2 1/4" }, { value: "9/4" }, { value: "-1.5" }] }), undefined);
   assert.equal(fault({ ...BAR, chart_rows: [{ label: "a", value: "1,200" }] }), undefined);
   // What OLL itself cannot draw: quarters out to 1,200 need more than 100 ticks; a line graph with one x twice; a picture
@@ -334,7 +361,7 @@ test("a chart that cannot be drawn names itself when compiled: data it cannot sh
   assert.equal(fault({ chart_type: "picture", chart_rows: [{ label: "a", value: "250" }] }), "LESSON_PLAN_CARD_LIMIT ");
   assert.equal(fault({ ...BAR, chart_rows: [{ label: "a", value: "2,000,000" }] }), "LESSON_PLAN_CARD_LIMIT ");
   // With its lesson numbers' ranges: a column that can grow to 500.
-  assert.equal(fault({ chart_type: "picture", chart_rows: [{ label: "a", value: "n1" }] }, [planned(5, 0, 500, "k")]), "LESSON_PLAN_CARD_LIMIT ");
+  assert.equal(fault({ chart_type: "picture", chart_rows: [{ label: "a", value: "n1" }], chart_slider: ["n1"] }, [planned(5, 0, 500, "k")]), "LESSON_PLAN_CARD_LIMIT ");
 });
 
 // The chart compiled alone: the code and where, or undefined when it is drawn. Every fault names the chart.
@@ -444,7 +471,7 @@ test("a later section's chart that cannot be drawn: that section is written once
 
 test("a later section cannot widen the range of a number a published chart follows: its animation is kept within it, as the function plot's", () => {
   const result = withdrawal(`
-    const plan = chartPlan(${JSON.stringify({ ...DOT, chart_rows: [{ value: "1" }, { value: "2" }, { value: "n1" }] })});
+    const plan = chartPlan(${JSON.stringify({ ...DOT, chart_rows: [{ value: "1" }, { value: "2" }, { value: "n1" }], chart_slider: ["n1"] })});
     plan.numbers = [{ initial: 3, min: 0, max: 8, label: "k", student_control: { kind: "slider", step: 1 } }];
     plan.sections[1].moments[0].actions.push({ action: "animate", number: 1, end_value: 20, easing: "linear", duration_intent: "brief", timing: "during_speech" });
     let asked = 0;
@@ -461,4 +488,18 @@ test("a later section cannot widen the range of a number a published chart follo
   // Section 1's chart keeps the axis it was published with: 0 to 8, never stretched to 20.
   assert.equal(result.charts, 1);
   assert.ok(result.chart.axis.max < 20, JSON.stringify(result.chart.axis));
+});
+
+test("a later section is told the numbers the program computed for a chart on the board: a scatter plot's line of best fit as the chart writes it, a bar chart's or dot plot's mean and median", () => {
+  const facts = (parameters, mode = "reuse", numbers = [], state = new Map()) => api.SECTION_FACTS.data_chart({ section: 2, mode, established: { capability: "data_chart", parameters }, numbers, state });
+  assert.deepEqual(facts({ ...SCATTER, chart_line_kind: "none" }), { facts: { computed_by_program: { chart_line_of_best_fit: "y = 1.8x + 1.2" } } });
+  assert.deepEqual(facts({ ...BAR }), { facts: { computed_by_program: { chart_mean: "4.5", chart_median: "4" } } });
+  // A value on a slider: at the number's value as the section starts.
+  assert.deepEqual(facts({ ...BAR, chart_rows: [...BAR.chart_rows.slice(0, 3), { label: "黄", value: "n1" }], chart_slider: ["n1"] }, "reuse", [{ initial: 2, min: 0, max: 9, label: "k" }], new Map([[1, 6]])).facts.computed_by_program.chart_mean, "5.5");
+  // The line graph and a line the learner tilts have no line of best fit; a chart created in this section is not told.
+  assert.deepEqual(facts({ ...LINE }), {});
+  assert.deepEqual(facts({ ...SCATTER, chart_line_kind: "tilt", chart_line: { slope: "n1", height: "n2" } }, "reuse", [{ initial: 1, min: 0, max: 3, label: "a" }, { initial: 2, min: 0, max: 5, label: "b" }]), {});
+  assert.deepEqual(facts({ ...SCATTER }, "create"), {});
+  // Only the chart's hook is new: every other recipe's facts are the math plugin's, as before.
+  assert.deepEqual(Object.keys(api.SECTION_FACTS).filter((name) => name !== "data_chart").sort(), ["base_ten_trade","circle_polygon_bounds","figure","function_plot","geometric_rearrangement","make_ten","place_value_chart","place_value_compare","place_value_times_ten","place_value_trade"]);
 });

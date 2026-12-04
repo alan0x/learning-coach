@@ -28,7 +28,7 @@ test("the figure is offered by default since 2026-12-03 (owner), in the catalog 
   assert.ok(api.OFFERED_RECIPES.includes("figure"));
   assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes("figure"));
   assert.equal(api.RECIPE_PLUGIN.figure, "math");
-  assert.equal(api.SCHEMA_PROPERTY_ORDER.at(-21), "figure"); // its implementations' eleven and the data chart's nine follow it
+  assert.equal(api.SCHEMA_PROPERTY_ORDER.at(-22), "figure"); // its implementations' eleven and the data chart's ten follow it
 });
 
 const step = (max) => ({ initial: 0, min: 0, max, label: "step" });
