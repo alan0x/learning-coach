@@ -18,6 +18,8 @@ export interface CompileLessonPlanOptions extends ResolveLessonPlanOptions {
   adaptation_context_refs?: string[];
   board_context?: { board_id: string; revision: number };
   validation_host?: { lesson_id?: string; board_id?: string; base_revision?: number };
+  /** The plan holds every section of the lesson (the whole lesson, or the prefix with its last section): a card's `finish` plays. */
+  complete?: boolean;
 }
 
 
@@ -964,6 +966,20 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     });
     steps.push({ key: `section-${pad(sectionIndex)}`, purpose: section.purpose, beats });
   });
+  // A card that must reach a target by the lesson's end and was never moved there (its `finish`: the data chart's line
+  // of best fit) reaches it after the last moment's speech, recorded. Only a plan with every section knows its end.
+  const lastBeat = steps.at(-1)?.beats.at(-1);
+  if (options.complete && lastBeat) {
+    for (const visual of new Set(slotVisuals.values())) {
+      if (!visual.card?.finish) continue;
+      const from = cardSteps.get(visual) ?? 0;
+      const to = visual.card.stepOf(from, visual.card.finish);
+      if (to <= from) continue;
+      cardSteps.set(visual, to);
+      lastBeat.actions.push(...visual.card.play(from, to).map((action) => ({ ...action, when: "after_speech" }) as AuthoringAction));
+      viewAdjustments.push({ section: plan.sections.length, reason: "card_finished_at_end", detail: `the card ${visual.whole} never moved to ${visual.card.finish}; it does after the lesson's last moment` });
+    }
+  }
 
   const tasks: NonNullable<AuthoringLesson["lesson"]["tasks"]> = [];
   const reflections: NonNullable<AuthoringLesson["lesson"]["reflections"]> = [];

@@ -217,7 +217,8 @@ test("chart_line_kind says which line a scatter plot has; what cannot be drawn i
     // Built up: the line of best fit is its own last step; all is every point, best_fit is every point and the line
     // (paid run 6, CH-08: the line came with the last points, before the speech drew it).
     built: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_build_up: true }, firstMoves: ["2"], moves: [["all"], ["best_fit"]] },
-    // Built up and never moved to best_fit: the line is not drawn (no stored lesson since the best_fit target has done this).
+    // Built up and never moved to best_fit (paid run 3, CH-08, before the target existed): the line is drawn after the
+    // lesson's last moment, recorded; a chart stating a line always ends with it.
     unmoved: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_build_up: true }, firstMoves: ["2"], moves: [["all"], []] },
   });
   ok(result);
@@ -241,7 +242,9 @@ test("chart_line_kind says which line a scatter plot has; what cannot be drawn i
   assert.equal(built.plotted[2].length, 1);
   assert.equal(built.plotted[2][0].points, 5);
   assert.equal(built.plotted[2][0].curves.length, 1);
-  assert.deepEqual(unmoved.plotted.map((list) => list.map((each) => [each.points, each.curves.length])), [[[2, 0]], [[5, 0]], []]);
+  assert.deepEqual(unmoved.plotted.map((list) => list.map((each) => [each.points, each.curves.length])), [[[2, 0]], [[5, 0]], [[5, 1]]]);
+  assert.ok(unmoved.records.includes("card_finished_at_end"), unmoved.records.join(","));
+  assert.equal(built.records.includes("card_finished_at_end"), false);
 });
 
 test("a move to best_fit draws every point and the line of best fit from that moment, on a scatter plot drawn with no line", () => {

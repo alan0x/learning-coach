@@ -58,6 +58,11 @@ export interface CompiledVisual {
     play(from: number, to: number): AuthoringAction[];
     replay: string[];
     /**
+     * A target the card has reached by the lesson's end (the data chart's line of best fit, held back for its own move):
+     * a lesson that never moves it there plays it after the last moment's speech, recorded. Absent on every other card.
+     */
+    finish?: string;
+    /**
      * `words` are the goal and hints (never the praise, which shows on the practice's last step). `praiseFault` reads the
      * model's praise in the card's own terms: why it states something false (the praise alone goes), or undefined.
      */

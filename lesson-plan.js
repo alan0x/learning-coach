@@ -29672,7 +29672,8 @@ function compileDataChart(base, content, role, placement, plan, path) {
         content: dataChartCard(atStep(to)).content,
         reason: compileText(plan, "\u518D\u51FA\u73B0\u4E00\u4E9B\u6570\u636E")
       }] : [],
-      replay: []
+      replay: [],
+      ...lineHeld ? { finish: "best_fit" } : {}
     }
   };
 }
@@ -30673,6 +30674,18 @@ function compileLessonPlan(value2, options = {}) {
     });
     steps.push({ key: `section-${pad2(sectionIndex)}`, purpose: section.purpose, beats });
   });
+  const lastBeat = steps.at(-1)?.beats.at(-1);
+  if (options.complete && lastBeat) {
+    for (const visual of new Set(slotVisuals.values())) {
+      if (!visual.card?.finish) continue;
+      const from = cardSteps.get(visual) ?? 0;
+      const to = visual.card.stepOf(from, visual.card.finish);
+      if (to <= from) continue;
+      cardSteps.set(visual, to);
+      lastBeat.actions.push(...visual.card.play(from, to).map((action) => ({ ...action, when: "after_speech" })));
+      viewAdjustments.push({ section: plan.sections.length, reason: "card_finished_at_end", detail: `the card ${visual.whole} never moved to ${visual.card.finish}; it does after the lesson's last moment` });
+    }
+  }
   const tasks = [];
   const reflections = [];
   const seenTaskSemantics = /* @__PURE__ */ new Set();
@@ -34634,7 +34647,7 @@ function sectionIndexFromError(error, sectionCount) {
   return Number.isInteger(offset) && offset >= 0 && offset < sectionCount ? offset + 1 : void 0;
 }
 function compilePrefix(outline, drafts, options) {
-  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), { ...options, construction_rules: "explicit-v1" });
+  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), { ...options, construction_rules: "explicit-v1", complete: drafts.length === outline.sections.length });
 }
 function prefixPlan(outline, drafts, options) {
   const normalized = prefixSections(outline, drafts, options);
@@ -36171,7 +36184,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     try {
       const normalized = normalizeExecutableNumberInteractions(outline, drafts);
       const plan = assembleLessonPlan(normalized.outline, normalized.drafts, options.compile);
-      compiled = compileAndValidateLessonPlan(plan, { ...options.compile, construction_rules: "explicit-v1" });
+      compiled = compileAndValidateLessonPlan(plan, { ...options.compile, construction_rules: "explicit-v1", complete: true });
       compiledOutline = normalized.outline;
       compiledDrafts = normalized.drafts;
       programAdjustments = normalized.adjustments;

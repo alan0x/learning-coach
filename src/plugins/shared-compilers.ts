@@ -166,6 +166,7 @@ function compileDataChart(
         do: "revise", target: built.whole, content: dataChartCard(atStep(to)).content, reason: compileText(plan, "再出现一些数据"),
       } as AuthoringAction] : []),
       replay: [],
+      ...(lineHeld ? { finish: "best_fit" } : {}),
     },
   };
 }
