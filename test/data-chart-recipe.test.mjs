@@ -499,7 +499,7 @@ test("a later section cannot widen the range of a number a published chart follo
 
 test("a later section is told the numbers the program computed for a chart on the board: a scatter plot's line of best fit as the chart writes it, a bar chart's or dot plot's mean and median", () => {
   const facts = (parameters, mode = "reuse", numbers = [], state = new Map()) => api.SECTION_FACTS.data_chart({ section: 2, mode, established: { capability: "data_chart", parameters }, numbers, state });
-  assert.deepEqual(facts({ ...SCATTER, chart_line_kind: "none" }), { facts: { computed_by_program: { chart_line_of_best_fit: "y = 1.8x + 1.2" } } });
+  assert.deepEqual(facts({ ...SCATTER, chart_line_kind: "none" }), { facts: { computed_by_program: { chart_line_of_best_fit: "y = 1.8x + 1.2", chart_line_of_best_fit_at: { "x = 1": "y = 3", "x = 5": "y = 10.2" } } } });
   assert.deepEqual(facts({ ...BAR }), { facts: { computed_by_program: { chart_mean: "4.5", chart_median: "4" } } });
   // A value on a slider: at the number's value as the section starts.
   assert.deepEqual(facts({ ...BAR, chart_rows: [...BAR.chart_rows.slice(0, 3), { label: "黄", value: "n1" }], chart_slider: ["n1"] }, "reuse", [{ initial: 2, min: 0, max: 9, label: "k" }], new Map([[1, 6]])).facts.computed_by_program.chart_mean, "5.5");

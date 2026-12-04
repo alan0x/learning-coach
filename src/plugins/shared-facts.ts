@@ -28,6 +28,16 @@ const dataChart: SectionFactsHook = ({ mode, established, numbers, state }) => {
       const drawn = dataChartCard({ chart: "scatter", rows: rows as never, show: ["best_fit"], line_label: "" }).content as { curves?: Array<{ label?: string }> };
       const equation = drawn.curves?.find((curve) => typeof curve.label === "string" && curve.label.startsWith("y"))?.label;
       if (equation) facts.chart_line_of_best_fit = equation;
+      // The line's height at the first and last x, from the line the chart draws (paid run 7, CH-08b: given the equation
+      // alone, the model worked out 2.71 × 50 as the line's height at 50, 135.5, where the line is at 135.2).
+      const xs = rows.map((row) => row.x as number), ys = rows.map((row) => row.y as number);
+      const meanX = xs.reduce((sum, x) => sum + x, 0) / xs.length, meanY = ys.reduce((sum, y) => sum + y, 0) / ys.length;
+      const spread = xs.reduce((sum, x) => sum + (x - meanX) ** 2, 0);
+      if (equation && spread > 0) {
+        const slope = xs.reduce((sum, x, index) => sum + (x - meanX) * (ys[index]! - meanY), 0) / spread;
+        const at = (x: number) => [`x = ${formatDataChartNumber(x)}`, `y = ${formatDataChartNumber(meanY + slope * (x - meanX))}`];
+        facts.chart_line_of_best_fit_at = Object.fromEntries([...new Set([Math.min(...xs), Math.max(...xs)])].map(at));
+      }
     }
     if (card.chart === "bar" || card.chart === "dot") {
       const stats = dataChartStats(rows.map((row) => row.value as number));

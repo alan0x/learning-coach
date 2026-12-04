@@ -32211,6 +32211,14 @@ var dataChart = ({ mode, established, numbers, state }) => {
       const drawn = dataChartCard({ chart: "scatter", rows, show: ["best_fit"], line_label: "" }).content;
       const equation = drawn.curves?.find((curve) => typeof curve.label === "string" && curve.label.startsWith("y"))?.label;
       if (equation) facts.chart_line_of_best_fit = equation;
+      const xs = rows.map((row) => row.x), ys = rows.map((row) => row.y);
+      const meanX = xs.reduce((sum2, x) => sum2 + x, 0) / xs.length, meanY = ys.reduce((sum2, y) => sum2 + y, 0) / ys.length;
+      const spread = xs.reduce((sum2, x) => sum2 + (x - meanX) ** 2, 0);
+      if (equation && spread > 0) {
+        const slope = xs.reduce((sum2, x, index) => sum2 + (x - meanX) * (ys[index] - meanY), 0) / spread;
+        const at2 = (x) => [`x = ${formatDataChartNumber(x)}`, `y = ${formatDataChartNumber(meanY + slope * (x - meanX))}`];
+        facts.chart_line_of_best_fit_at = Object.fromEntries([.../* @__PURE__ */ new Set([Math.min(...xs), Math.max(...xs)])].map(at2));
+      }
     }
     if (card.chart === "bar" || card.chart === "dot") {
       const stats = dataChartStats(rows.map((row) => row.value));
