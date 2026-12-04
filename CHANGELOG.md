@@ -14,14 +14,16 @@
     - features no offered component matches still fail as before.
   - **Sizes** (`inlinedSchemaBytes`, as sent).
     - One component offered, or none: every first request is byte-identical to main 370c997 (pinned in `test/create-names-component.test.mjs`).
-    - Two offered: +205 to +504 B over every ordered pair of the 27 components (largest variant of each).
+    - Two offered: +205 to +504 B over every ordered pair of the 27 components; three: +83 to +890 B over all 2,925 sets (largest variant of each, as sent). The prototype's +264 to +417 B covered only the sets it measured. Where three are offered, the decimal fallback opens more of the first section, so some sets grow less.
     - The largest default set, `figure` + `solid_3d` + `place_value_trade`, goes from 13,811 B to 13,953 B as sent, within `PROVIDER_SCHEMA_BUDGET_BYTES` (14,000 B). Its decimals now open in 11 of 18 variants, up from 5 (6 of 9 for request parts 1 to 3, as the prototype measured). `figure` + `solid_3d` go from 12,282 B to 12,523 B, unopened.
+    - All 2,925 sets of three stay within the budget, at most 13,953 B, and none opens the scale step.
     - The guard (`test/provider-schema-budget.test.mjs`) passes with trials off and on. Its decimal-opening example now uses the three largest components. The catalog before the adoptions, every recipe at once, is past the budget even opened (15,127 to 15,698 B); no entry point sends it.
-  - **Requests** (`request-compare.mjs` in the same folder, adapted from the 0.32.0 switch-on's `adopt-compare.mjs`, one digest per request against main 370c997).
-    - First requests: the 4,296 that offer two or three components change (716 offers, two languages, three routes); the 168 that offer none or one are identical.
+    - Vertex's streamed first request also adds `propertyOrdering` to every object, branches included: the largest set's request as sent there is 17,520 B (17,202 B before). The Gemini probe sent the schema without it, so the branched schema has not been probed through Vertex.
+  - **Requests** (`pr-check/request-compare.mjs` in that folder, adapted from the 0.32.0 switch-on's `adopt-compare.mjs`, one digest per request against main 370c997; `pr-check/summary.txt`).
+    - First requests: the 5,728 that offer two or three components change (716 offers: every ordered pair and 14 sets of three; two languages; four routes: text (the admission request, which voice also uses), camera, selection, and the plain first request). The 224 that offer none or one are identical.
     - The 52 recorded lessons of paid runs 1 to 6 (run 1's FIG-07 rerun included), replayed with the components Jev picked: the 38 that offered two or three components send a different first request; every later section, practice and parameters-only request is identical. The 14 that offered one component send identical requests throughout.
     - All 52, replayed with Jev's picks and with every recipe offered, make the same lessons with the same calls and the same records.
-  - **The request digests** (`eval/request-hashes.json`, re-recorded with `npm run payload:measure -- --record-hashes`). All 2,160 request digests change: every recorded run's first request offers the 20 components before the adoptions (`hashedOffer`), so it carries the branches. All 2,160 lesson digests are unchanged.
+  - **The request digests** (`eval/request-hashes.json`, re-recorded with `npm run payload:measure -- --record-hashes`). All 2,160 request digests change: every recorded run's first request offers the 20 components before the adoptions (`hashedOffer`), so it carries the branches. All 2,160 lesson digests are unchanged. Those hashed first requests are now 15.1 to 15.7 KB, with both decimal steps opened, so they are past the budget; 0.30.0 kept that offer as the largest request that fits. They remain the digests' offer; no entry point sends them.
   - Version 0.33.0, so an installed build can be told from 0.32.0.
 
 ## 0.32.0 - 2026-12-04
