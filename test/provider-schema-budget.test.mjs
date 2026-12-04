@@ -95,7 +95,9 @@ test("the guard: with no component offered every first request is within the pro
 // request (13,479 B) and a 13,996 B one (probes, 2026-12-02). Past the budget even opened, the guard fails.
 // Since the figure was adopted (2026-12-03) the same check runs on the default catalog too, production's own offer. The
 // two components built on it (adopted 2026-12-04) are smaller than the three largest, which stay figure, solid_3d and
-// place_value_trade (at most 13,811 B as sent, before and after).
+// place_value_trade (at most 13,811 B as sent, before and after). Since a create names its component when several are
+// offered (decision 1A, 2026-12-04: one branch of parameters per component), those three are at most 13,953 B as sent,
+// their decimals opened in 11 of the 18 variants (5 before); two of them are at most 12,523 B (12,282 before), unopened.
 test("the guard: any COMPONENT_PICK_MAX of the offered recipes keeps every first request within the budget, with the trials off and with every trial on", () => {
   for (const trials of [[], api.TRIAL_RECIPES]) {
   const result = withTrials(`
@@ -140,7 +142,8 @@ test("within the budget nothing changes; past it, the first section's decimals o
     const before = api.RECIPE_CATALOG_ORDER.filter((name) => !cards.includes(name));
     const offered = ${offered ?? "undefined"};
     const schema = api[${JSON.stringify(builder)}](2, offered);
-    const course = schema.properties.course.properties;
+    // The text request has no admission envelope: its outline and first section are at the top.
+    const course = schema.properties.course?.properties ?? schema.properties;
     const refs = (value) => JSON.stringify(value).match(/#\\/\\$defs\\/modelDecimal\\w*/gu) ?? [];
     const task = course.first_section.properties.number_activities.items.properties;
     console.log(JSON.stringify({
@@ -154,15 +157,20 @@ test("within the budget nothing changes; past it, the first section's decimals o
   `, trials);
   const bounded = { type: "integer", minimum: -1_000_000_000_000, maximum: 1_000_000_000_000 };
   const scales = { enum: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] };
-  // Within the budget: as built, byte for byte (the request hashes hold it too). The catalog before the adoption, every
-  // recipe at once, is the largest request that still fits.
-  const off = shape([], "buildCameraLessonPlanAdmissionBootstrapJsonSchema", "before");
+  // Within the budget: as built, byte for byte. Since a create names its component when several are offered (decision
+  // 1A, 2026-12-04: one branch of parameters per offered component), the three largest components on the text request
+  // (13,953 B) are the largest request that still fits; the catalog before the adoptions, every recipe at once, no
+  // longer does (it opens both steps, below).
+  const off = shape([], "buildLessonPlanBootstrapJsonSchema", `["figure", "solid_3d", "place_value_trade"]`);
   assert.deepEqual([off.defs, off.outline, off.section, off.task], [["modelDecimal"], ["#/$defs/modelDecimal"], ["#/$defs/modelDecimal"], [bounded, scales]]);
-  // That catalog and the times-ten card: the mantissa's range goes, the scale keeps 0 to 12. (How the decimals open, not
-  // a guard: no Coach entry point sends a request this large, see the top of this file.)
-  const one = shape([], "buildLessonPlanAdmissionBootstrapJsonSchema", `[...before, "place_value_times_ten"]`);
+  // The same three on the admission request: the mantissa's range goes, the scale keeps 0 to 12.
+  const one = shape([], "buildLessonPlanAdmissionBootstrapJsonSchema", `["figure", "solid_3d", "place_value_trade"]`);
   assert.deepEqual([one.outline, one.section, one.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpenRange"], [{ type: "integer" }, scales]]);
   assert.deepEqual(one.open, { modelDecimalOpenRange: { mantissa: { type: "integer" }, scale: scales } });
+  // The catalog before the adoptions, every recipe at once on the camera request: the scale opens too. (How the decimals
+  // open, not a guard: no Coach entry point sends a request this large, see the top of this file.)
+  const before = shape([], "buildCameraLessonPlanAdmissionBootstrapJsonSchema", "before");
+  assert.deepEqual([before.outline, before.section, before.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpen"], [{ type: "integer" }, { type: "integer" }]]);
   // Every recipe and every trial on the camera request: the scale opens too.
   const all = shape(api.TRIAL_RECIPES, "buildCameraLessonPlanAdmissionBootstrapJsonSchema");
   assert.deepEqual([all.outline, all.section, all.task], [["#/$defs/modelDecimal"], ["#/$defs/modelDecimalOpen"], [{ type: "integer" }, { type: "integer" }]]);
@@ -176,7 +184,8 @@ test("no request is offered a second card's example: every card that takes a sec
   const result = withTrials(`
     const api = await import(${here("../lesson-plan.js")});
     const first = api.buildLessonPlanAdmissionBootstrapJsonSchema(2).properties.course.properties.first_section;
-    const parameters = first.properties.moments.items.properties.visual_creates.items.properties.content.properties.parameters.properties;
+    // Every recipe offered: one branch of parameters per component (decision 1A), so every branch's fields.
+    const parameters = Object.assign({}, ...first.properties.moments.items.properties.visual_creates.items.properties.content.properties.parameters.anyOf.map((branch) => branch.properties));
     const outline = {
       version: "0.1", title: "t", goals: ["g"], numbers: [],
       course_visuals: [

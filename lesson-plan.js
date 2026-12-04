@@ -30342,6 +30342,36 @@ function outlineShape(value2) {
   }
   return outline;
 }
+function createsNameTheirComponent(schema, offered) {
+  if (offered.length < 2) return schema;
+  const branches = (merged) => offered.map((capability2) => {
+    const own = new Set(Object.keys(visualParametersSchema([capability2]).properties));
+    const properties = Object.fromEntries(Object.entries(merged).filter(([name]) => own.has(name)).map(([name, property]) => [name, structuredClone(property)]));
+    const required = LESSON_PLAN_CAPABILITY_REGISTRY[capability2].required_model_schema_parameters.filter((name) => name in properties);
+    return object({ component: { enum: [capability2] }, ...properties }, ["component", ...required]);
+  });
+  const visit = (candidate) => {
+    if (Array.isArray(candidate)) {
+      candidate.forEach(visit);
+      return;
+    }
+    if (!candidate || typeof candidate !== "object") return;
+    for (const [key, child] of Object.entries(candidate)) {
+      const content = key === "visual_creates" ? child?.items?.properties?.content : void 0;
+      const contentProperties = content?.properties;
+      const merged = contentProperties?.parameters?.properties;
+      if (!content || !contentProperties || !merged) {
+        visit(child);
+        continue;
+      }
+      contentProperties.parameters = { anyOf: branches(merged) };
+      const required = Array.isArray(content.required) ? content.required : [];
+      content.required = required.includes("parameters") ? required : [...required, "parameters"];
+    }
+  };
+  visit(schema);
+  return schema;
+}
 function bootstrapPermissiveOutline(offered = capabilityNames) {
   return {
     sections: [{
@@ -30378,7 +30408,7 @@ function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = capa
   }
   return withinProviderBudget(vertexCompatible(object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
+    first_section: createsNameTheirComponent(lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true), offered)
   }, ["outline", "first_section"])));
 }
 function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = capabilityNames) {
@@ -30387,7 +30417,7 @@ function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offer
   }
   const course = object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
+    first_section: createsNameTheirComponent(lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true), offered)
   }, ["outline", "first_section"]);
   course.nullable = true;
   return withinProviderBudget(vertexCompatible(object({
@@ -30402,7 +30432,7 @@ function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0,
   }
   const course = object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
+    first_section: createsNameTheirComponent(lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true), offered)
   }, ["outline", "first_section"]);
   course.nullable = true;
   return withinProviderBudget(vertexCompatible(object({
@@ -31249,7 +31279,27 @@ function lowerModelOutlineNumber(entry, index) {
   }
   return number;
 }
-function lowerModelOutline(value2, requestPartCount, offered, visualsOffered) {
+function takeCreateComponents(firstSection, offered) {
+  const components = /* @__PURE__ */ new Map();
+  const isEntry = (value2) => !!value2 && typeof value2 === "object" && !Array.isArray(value2);
+  const moments = isEntry(firstSection) && Array.isArray(firstSection.moments) ? firstSection.moments : [];
+  const named = moments.flatMap((moment) => isEntry(moment) && Array.isArray(moment.visual_creates) ? moment.visual_creates : []).some((entry) => isEntry(entry) && isEntry(entry.content) && isEntry(entry.content.parameters) && Object.hasOwn(entry.content.parameters, "component"));
+  if (!named) return { section: firstSection, components };
+  const section = structuredClone(firstSection);
+  const creates = section.moments.flatMap((moment, momentIndex) => isEntry(moment) && Array.isArray(moment.visual_creates) ? moment.visual_creates.flatMap((entry, index) => isEntry(entry) ? [{ entry, moment: momentIndex + 1, order: Number(entry.order), index }] : []) : []).sort((left, right) => left.moment - right.moment || (Number.isFinite(left.order) ? left.order : Number.MAX_SAFE_INTEGER) - (Number.isFinite(right.order) ? right.order : Number.MAX_SAFE_INTEGER) || left.index - right.index);
+  for (const { entry } of creates) {
+    const parameters3 = isEntry(entry.content) && isEntry(entry.content.parameters) ? entry.content.parameters : void 0;
+    if (!parameters3 || !Object.hasOwn(parameters3, "component")) continue;
+    const component = parameters3.component;
+    delete parameters3.component;
+    if (typeof component !== "string" || !offered.includes(component)) continue;
+    if (Number.isInteger(entry.course_visual) && !components.has(Number(entry.course_visual))) {
+      components.set(Number(entry.course_visual), component);
+    }
+  }
+  return { section, components };
+}
+function lowerModelOutline(value2, requestPartCount, offered, visualsOffered, createComponents, differs) {
   const root2 = pruneModelNulls(value2);
   if (!root2 || typeof root2 !== "object" || Array.isArray(root2)) return root2;
   const candidate = root2;
@@ -31313,7 +31363,12 @@ function lowerModelOutline(value2, requestPartCount, offered, visualsOffered) {
           }
           return feature;
         });
-        visual.capability = matchLessonPlanCapability(requestedFeatures, offered);
+        const matched = matchLessonPlanCapability(requestedFeatures, offered);
+        const named = visual.create_section === 1 ? createComponents?.get(visualIndex + 1) : void 0;
+        visual.capability = named ?? matched;
+        if (named !== void 0 && named !== matched) {
+          differs?.push({ position: visualIndex + 1, features: requestedFeatures, matched, named });
+        }
         delete visual.required_features;
       }
       const createSection = Number(visual.create_section);
@@ -33671,10 +33726,21 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const offered = lessonOffer(input);
   const sectionPrompt = sectionSystemPrompt(offered);
   let firstSlot = false;
-  const readOutline = (raw, visualsOffered) => {
-    const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered);
+  const readOutline = (raw, visualsOffered, createComponents, differs) => {
+    const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered, createComponents, differs);
     const slot = addFirstSectionSlot(lowered);
     return { outline: validateLessonPlanOutline(lowered, fixedRequestParts.length), slot };
+  };
+  const reportCreateComponents = async (differs) => {
+    for (const { position, features, matched, named } of differs) {
+      await options.on_program_adjustment?.({
+        kind: "course_visual_component_set",
+        section: 1,
+        capability: named,
+        reason: "create_component_differs",
+        detail: `course visual ${position}: its features (${features.join(", ")}) match ${matched}; its create names ${named}, so it is drawn as ${named} in every section`
+      });
+    }
   };
   const reportFirstSlot = async () => {
     if (!firstSlot || !outline) return;
@@ -33906,7 +33972,11 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanBootstrap.course", "expected outline and first_section");
     }
     const bootstrap = course;
-    ({ outline, slot: firstSlot } = readOutline(bootstrap.outline, offered.length > 0));
+    const created = takeCreateComponents(bootstrap.first_section, offered);
+    bootstrap.first_section = created.section;
+    const differs = [];
+    ({ outline, slot: firstSlot } = readOutline(bootstrap.outline, offered.length > 0, created.components, differs));
+    await reportCreateComponents(differs);
     const writtenKind = firstSlot ? lastBoardCreateKind(bootstrap.first_section) : void 0;
     if (writtenKind) outline.sections[0].reusable_items[0].board_kind = writtenKind;
     await reportFirstSlot();
@@ -35019,6 +35089,7 @@ export {
   resolveLessonPlan,
   roundingPlaces,
   roundingTolerance,
+  takeCreateComponents,
   validateLessonPlan,
   validateLessonPlanNumbers,
   validateLessonPlanOutline,
