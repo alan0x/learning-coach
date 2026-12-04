@@ -44,7 +44,23 @@ export function makeSamplePlanModelCompatible(plan) {
 export function samplePlan(capability) {
   const plan = samplePlanOf(capability);
   return capability === "place_value_times_ten" ? asTimesTenSample(plan) : capability === "place_value_trade" ? asTradeSample(plan)
-    : capability === "make_ten" ? asMakeTenSample(plan) : capability === "place_value_compare" ? asCompareSample(plan) : plan;
+    : capability === "make_ten" ? asMakeTenSample(plan) : capability === "place_value_compare" ? asCompareSample(plan)
+    : capability === "figure" ? asFigureSample(plan) : plan;
+}
+
+/**
+ * The figure (OLL decision 0030) draws what the model writes in `parameters.figure`: the sample is a triangle whose top
+ * corner's x is the lesson's one number, so the sample's animation and its slider task move the figure.
+ */
+function asFigureSample(plan) {
+  plan.sections[0].moments[0].actions[0].content.parameters = {
+    figure: {
+      frame: "plain",
+      points: [{ name: "A", x: "-2", y: "0" }, { name: "B", x: "2", y: "0" }, { name: "C", x: "n1", y: "3" }],
+      polygons: [{ corners: ["A", "B", "C"] }],
+    },
+  };
+  return plan;
 }
 
 /**

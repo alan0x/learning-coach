@@ -93,7 +93,9 @@ test("the guard: with no component offered every first request is within the pro
 // paid run 4 (2026-12-02), figure + solid_3d + place_value_trade, a set Jev has never picked in 94 scored questions, is
 // 14,098 B before the fallback and at most 13,785 B as sent (every request variant); Gemini accepted that set's opened
 // request (13,479 B) and a 13,996 B one (probes, 2026-12-02). Past the budget even opened, the guard fails.
-test("the guard: with every trial on, any COMPONENT_PICK_MAX of the offered recipes keeps every first request within the budget", () => {
+// Since the figure was adopted (2026-12-03) the same check runs on the default catalog too, production's own offer.
+test("the guard: any COMPONENT_PICK_MAX of the offered recipes keeps every first request within the budget, with the trials off and with every trial on", () => {
+  for (const trials of [[], api.TRIAL_RECIPES]) {
   const result = withTrials(`
     const api = await import(${here("../lesson-plan.js")});
     const bootstraps = ["buildLessonPlanBootstrapJsonSchema", "buildLessonPlanAdmissionBootstrapJsonSchema", "buildCameraLessonPlanAdmissionBootstrapJsonSchema"];
@@ -110,8 +112,8 @@ test("the guard: with every trial on, any COMPONENT_PICK_MAX of the offered reci
       }
     }
     console.log(JSON.stringify({ offered: api.OFFERED_RECIPES.length, catalog: api.RECIPE_CATALOG_ORDER.length, trials: api.TRIAL_RECIPES, max: api.COMPONENT_PICK_MAX, largest, sets }));
-  `, api.TRIAL_RECIPES);
-  assert.equal(result.offered, result.catalog + result.trials.length, "every trial recipe is offered");
+  `, trials);
+  assert.equal(result.offered, result.catalog + trials.length, trials.length ? "every trial recipe is offered" : "no trial recipe is offered");
   assert.equal(Object.keys(result.sets).length, result.max * 6 * PART_COUNTS.length);
   const over = Object.entries(result.sets).filter(([, { bytes }]) => bytes > api.PROVIDER_SCHEMA_BUDGET_BYTES)
     .map(([schema, { bytes, opened }]) => `${schema} with [${result.largest.slice(0, Number(schema.split(" ")[0])).join(", ")}]: ${bytes} B${opened ? ", decimals opened" : ""}`);
@@ -123,14 +125,16 @@ test("the guard: with every trial on, any COMPONENT_PICK_MAX of the offered reci
   // Which sets need the fallback, so a change that adds one is seen (2026-12-02: only the three largest, with three offered).
   const opened = Object.entries(result.sets).filter(([, { opened }]) => opened).map(([schema]) => schema);
   assert.ok(opened.every((schema) => schema.startsWith(`${result.max} `)), `the fallback is needed only with ${result.max} offered: ${opened.join(", ")}`);
+  }
 });
 
 test("within the budget nothing changes; past it, the first section's decimals open a step at a time, the outline's keep their range", () => {
   // \`offered\`: the recipes the request offers (absent: every offered recipe, which no Coach entry point sends since
-  // 2026-11-29, but a library caller may). "before" is the catalog before the four place-value cards were adopted.
+  // 2026-11-29, but a library caller may). "before" is the catalog before the four place-value cards (2026-11-29) and
+  // the figure (2026-12-03) were adopted.
   const shape = (trials, builder, offered) => withTrials(`
     const api = await import(${here("../lesson-plan.js")});
-    const cards = ["place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"];
+    const cards = ["place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "figure"];
     const before = api.RECIPE_CATALOG_ORDER.filter((name) => !cards.includes(name));
     const offered = ${offered ?? "undefined"};
     const schema = api[${JSON.stringify(builder)}](2, offered);
