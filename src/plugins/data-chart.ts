@@ -3,7 +3,7 @@
 // names, what to show, which values follow lesson numbers and whether the data appears one item per step. The program
 // chooses the scale and computes every number the chart shows (the mean, the median, the line of best fit). A trial until
 // its paid run and the owner's review.
-import { DATA_CHART_ICON_VALUES, DATA_CHART_LIMITS, DATA_CHART_TYPES, PLOT_CHART_LIMITS, dataChartCard, type DataChartRow } from "octos-lesson-language/plugin-shared";
+import { DATA_CHART_ICON_VALUES, DATA_CHART_LIMITS, DATA_CHART_TYPES, PLOT_CHART_LIMITS, type DataChartRow } from "octos-lesson-language/plugin-shared";
 import type { LessonPlan } from "../lesson-plan.js";
 
 type Json = unknown;
@@ -167,7 +167,7 @@ export function wireChartParameters(parameters: Record<string, unknown>, numbers
     delete wired.icon_value;
     records.push({ reason: "chart_icon_value_left_out", detail: `icon_value: an icon stands for 1, 2, 5 or 10, not ${JSON.stringify(parameters.icon_value)}; the program chooses` });
   }
-  // Words longer than the card takes are left out, the chart kept; a category's name is not (removal_reason).
+  // Words longer than the card takes are left out, the chart kept; a category's name is not (chartFault).
   if (chart !== "scatter" && chart !== "line") {
     for (const [name, limit] of Object.entries(CHART_WORD_LIMITS)) {
       const words = parameters[name];
@@ -275,27 +275,28 @@ export function wireChartParameters(parameters: Record<string, unknown>, numbers
   return { parameters: wired, records };
 }
 
-/** Why the chart cannot be drawn from these parameters (the visual is removed, the lesson kept), or undefined. */
-export function chartRemovalReason(parameters: Record<string, unknown> | undefined): string | undefined {
+/**
+ * Why the chart cannot be drawn from these (wired) parameters, or undefined; read when it is compiled. A chart type or
+ * rows missing are parameters the program asks for (`parameters`); anything else is data the chart cannot show
+ * (`card`): the chart is withdrawn and the lesson kept (LESSON_PLAN_CARD_LIMIT), never cut down or asked for again.
+ * Removing it as the reply is read would lose a lesson whose only picture it is (its close looks at it; review of #242).
+ */
+export function chartFault(parameters: Record<string, unknown> | undefined): { reason: string; at: string; detail: string; refusal: "parameters" | "card" } | undefined {
   const chart = parameters?.chart_type;
-  if (!CHART_TYPES.includes(chart as ChartType)) return "chart_type_missing";
+  if (!CHART_TYPES.includes(chart as ChartType)) return { reason: "chart_type_missing", at: "chart_type", detail: `write chart_type as ${CHART_TYPES.join(", ")}`, refusal: "parameters" };
   const rows = parameters?.chart_rows;
-  if (!Array.isArray(rows) || !rows.length) return "chart_rows_missing";
-  if (rows.length > CHART_ROW_LIMITS[chart as ChartType]) return "chart_rows_out_of_range";
-  for (const row of rows) {
-    if (!isRecord(row)) return "chart_row_not_drawable";
-    for (const field of valueFields(chart as ChartType)) if ("fault" in readCell(rowValue(row, field))) return "chart_row_not_drawable";
+  if (!Array.isArray(rows) || !rows.length) return { reason: "chart_rows_missing", at: "chart_rows", detail: "write the chart's rows", refusal: "parameters" };
+  const type = chart as ChartType;
+  if (rows.length > CHART_ROW_LIMITS[type]) return { reason: "chart_rows_out_of_range", at: "chart_rows", detail: `a ${type} chart holds at most ${CHART_ROW_LIMITS[type]} rows, not ${rows.length}`, refusal: "card" };
+  for (const [index, row] of rows.entries()) {
+    if (!isRecord(row)) return { reason: "chart_row_not_drawable", at: `chart_rows[${index}]`, detail: "a row is an object", refusal: "card" };
+    for (const field of valueFields(type)) {
+      const cell = readCell(rowValue(row, field));
+      if ("fault" in cell) return { reason: "chart_row_not_drawable", at: `chart_rows[${index}].${field}`, detail: `a value ${cell.fault}`, refusal: "card" };
+    }
     // A bar's or icon column's name must fit under it (OLL); one drawn with a number for a name would mislead.
-    if ((chart === "bar" || chart === "picture") && typeof row.label === "string" && row.label.trim().length > DATA_CHART_LIMITS.label) return "chart_label_too_long";
-  }
-  // With every value a plain number, OLL's own builder is asked before the chart is written (a dot plot of sevenths, a
-  // line graph with one x twice, a picture graph past its icons): a chart it cannot draw goes now, the lesson kept. A
-  // chart on lesson numbers is checked when it is compiled, with their ranges (shared-compilers.ts).
-  if (!chartNumbers(parameters).length) {
-    try {
-      dataChartCard(chartCardInput(parameters!, () => { throw new Error("no lesson numbers"); }));
-    } catch {
-      return "chart_not_drawable";
+    if ((type === "bar" || type === "picture") && typeof row.label === "string" && row.label.trim().length > DATA_CHART_LIMITS.label) {
+      return { reason: "chart_label_too_long", at: `chart_rows[${index}].label`, detail: `a category's name is at most ${DATA_CHART_LIMITS.label} characters, not ${row.label.trim().length}`, refusal: "card" };
     }
   }
   return undefined;

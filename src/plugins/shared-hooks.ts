@@ -1,7 +1,7 @@
 // Recipe hooks of the shared plugin.
 import type { RecipeHooks } from "./hooks.js";
 import { PROCESS_DIAGRAM_CONTRACT } from "./shared.js";
-import { chartNumbers, chartRemovalReason, wireChartParameters } from "./data-chart.js";
+import { chartNumbers, wireChartParameters } from "./data-chart.js";
 
 export const SHARED_HOOKS: Record<string, RecipeHooks> = {
   process_diagram: {
@@ -36,6 +36,5 @@ export const SHARED_HOOKS: Record<string, RecipeHooks> = {
     bound_numbers: (content) => chartNumbers(content.parameters),
     declared_numbers: (parameters) => chartNumbers(parameters),
     wire_parameters: (parameters, numbers) => wireChartParameters(parameters, numbers),
-    removal_reason: (content) => chartRemovalReason(content.parameters),
   },
 };

@@ -215,6 +215,8 @@ test("what a chart type does not show, a line or icon on the wrong chart, and a 
     half: { parameters: { ...SCATTER, chart_line: { slope: "2" } } },
     icons: { parameters: { chart_type: "picture", chart_rows: [{ label: "a", value: "36" }, { label: "b", value: "12" }], icon_value: 1 } },
     words: { parameters: { ...BAR, title: "长".repeat(130), chart_rows: [{ label: "a", value: "3", x: "n1" }] }, planned: [planned(1, 0, 3, "k")] },
+    // A line with an empty input is left out as the reply is read; the chart stays.
+    empty_line: { parameters: { ...SCATTER, chart_line: { slope: "", height: "" }, chart_line_label: "" } },
   });
   ok(result);
   for (const each of Object.values(result)) assert.equal(each.calls, 3);
@@ -237,40 +239,139 @@ test("what a chart type does not show, a line or icon on the wrong chart, and a 
   assert.ok(result.words.records.includes("chart_words_left_out"), result.words.records.join(","));
   assert.equal(result.words.content.title, undefined);
   assert.equal(result.words.variables.length, 0);
+  assert.ok(result.empty_line.records.includes("chart_line_left_out"), result.empty_line.records.join(","));
+  assert.equal(result.empty_line.kind, "plot");
 });
 
-test("a chart OLL cannot draw on its lesson numbers' ranges names the chart, so it is withdrawn and the lesson kept (LESSON_PLAN_CARD_LIMIT)", () => {
-  const plan = { numbers: [planned(5, 0, 500, "a")], sections: [] };
-  const content = { capability: "data_chart", parameters: { chart_type: "picture", chart_rows: [{ label: "a", value: "n1" }, { label: "b", value: "4" }] } };
-  assert.throws(() => api.PLUGIN_COMPILERS.shared.data_chart("chart", content, "diagram", { relation: "new_region" }, plan, "$lessonPlan.sections[0].moments[0].actions[0].content.parameters"),
-    (error) => error.code === "LESSON_PLAN_CARD_LIMIT" && error.capability === "data_chart" && /50 icons of 10/u.test(error.message));
-});
 
-test("a chart that cannot be drawn is removed from the lesson, recorded with why (Coach's removal keeps the lesson; lesson-plan.test.mjs)", () => {
-  const removal = (parameters) => api.RECIPE_HOOKS.data_chart.removal_reason({ capability: "data_chart", parameters });
+test("a chart that cannot be drawn names itself when compiled: data it cannot show withdraws it, a missing type or rows are asked for", () => {
+  const fault = (parameters, numbers) => compileFault(parameters, numbers);
   const rows = (count) => Array.from({ length: count }, (_, index) => ({ label: `m${index + 1}`, value: String(index + 1) }));
-  assert.equal(removal({ ...BAR }), undefined);
-  assert.equal(removal({ ...BAR, chart_rows: rows(12) }), undefined);
+  assert.equal(api.RECIPE_HOOKS.data_chart.removal_reason, undefined, "never removed as the reply is read: a lesson whose only picture it is would be lost");
+  assert.equal(fault({ ...BAR }), undefined);
+  assert.equal(fault({ ...BAR, chart_rows: rows(12) }), undefined);
   // Never cut down: a chart of more rows than its type holds goes whole.
-  assert.equal(removal({ ...BAR, chart_rows: rows(13) }), "chart_rows_out_of_range");
-  assert.equal(removal({ ...DOT, chart_rows: rows(31) }), "chart_rows_out_of_range");
-  assert.equal(removal({ ...SCATTER, chart_rows: rows(17).map(({ value }) => ({ x: value, y: value })) }), "chart_rows_out_of_range");
-  assert.equal(removal({ ...BAR, chart_rows: [{ label: "a", value: "about six" }] }), "chart_row_not_drawable");
-  assert.equal(removal({ ...SCATTER, chart_rows: [{ x: "1" }] }), "chart_row_not_drawable");
-  assert.equal(removal({ ...BAR, chart_type: "pie" }), "chart_type_missing");
-  assert.equal(removal({ chart_type: "bar", chart_rows: [] }), "chart_rows_missing");
+  assert.equal(fault({ ...BAR, chart_rows: rows(13) }), "LESSON_PLAN_CARD_LIMIT chart_rows");
+  assert.equal(fault({ ...DOT, chart_rows: rows(31) }), "LESSON_PLAN_CARD_LIMIT chart_rows");
+  assert.equal(fault({ ...SCATTER, chart_rows: rows(17).map(({ value }) => ({ x: value, y: value })) }), "LESSON_PLAN_CARD_LIMIT chart_rows");
+  assert.equal(fault({ ...BAR, chart_rows: [{ label: "a", value: "about six" }] }), "LESSON_PLAN_CARD_LIMIT chart_rows[0].value");
+  assert.equal(fault({ ...SCATTER, chart_rows: [{ x: "1" }] }), "LESSON_PLAN_CARD_LIMIT chart_rows[0].y");
+  assert.equal(fault({ ...BAR, chart_rows: [{ label: "长".repeat(41), value: "3" }] }), "LESSON_PLAN_CARD_LIMIT chart_rows[0].label");
+  assert.equal(fault({ ...BAR, chart_type: "pie" }), "LESSON_PLAN_CAPABILITY_PARAMETER chart_type");
+  assert.equal(fault({ chart_type: "bar", chart_rows: [] }), "LESSON_PLAN_CAPABILITY_PARAMETER chart_rows");
   // A line graph's y may be written as value; fractions, mixed numbers and lesson numbers are values.
-  assert.equal(removal({ ...LINE, chart_rows: [{ x: "1", value: "2" }, { x: "2", y: "n1" }] }), undefined);
-  assert.equal(removal({ ...DOT, chart_rows: [{ value: "2 1/4" }, { value: "9/4" }, { value: "-1.5" }] }), undefined);
-  assert.equal(removal({ ...BAR, chart_rows: [{ label: "a", value: "1,200" }] }), undefined);
-  // With plain numbers OLL's builder is asked first: quarters out to 1,200 need more than 100 ticks; a line graph with
-  // one x twice; a picture column of 250 needs more than 20 icons of 10.
-  assert.equal(removal({ ...DOT, chart_rows: [{ value: "2 1/4" }, { value: "1,200" }] }), "chart_not_drawable");
-  assert.equal(removal({ ...LINE, chart_rows: [{ x: "1", y: "2" }, { x: "1", y: "3" }] }), "chart_not_drawable");
-  assert.equal(removal({ chart_type: "picture", chart_rows: [{ label: "a", value: "250" }] }), "chart_not_drawable");
-  // On lesson numbers it is asked when compiled, with their ranges (the test above).
-  assert.equal(removal({ chart_type: "picture", chart_rows: [{ label: "a", value: "n1" }] }), undefined);
-  assert.equal(removal({ ...BAR, chart_rows: [{ label: "长".repeat(41), value: "3" }] }), "chart_label_too_long");
-  // A line with an empty input is left out as the reply is read; the chart stays.
-  assert.equal(removal({ ...SCATTER, chart_line: { slope: "", height: "" } }), undefined);
+  assert.equal(fault({ ...LINE, chart_rows: [{ x: "1", value: "2" }, { x: "2", y: "n1" }] }, [planned(3, 0, 9, "k")]), undefined);
+  assert.equal(fault({ ...DOT, chart_rows: [{ value: "2 1/4" }, { value: "9/4" }, { value: "-1.5" }] }), undefined);
+  assert.equal(fault({ ...BAR, chart_rows: [{ label: "a", value: "1,200" }] }), undefined);
+  // What OLL itself cannot draw: quarters out to 1,200 need more than 100 ticks; a line graph with one x twice; a picture
+  // column of 250 needs more than 20 icons of 10; a value past a million (OLL's check of the card, not its builder).
+  assert.equal(fault({ ...DOT, chart_rows: [{ value: "2 1/4" }, { value: "1,200" }] }), "LESSON_PLAN_CARD_LIMIT ");
+  assert.equal(fault({ ...LINE, chart_rows: [{ x: "1", y: "2" }, { x: "1", y: "3" }] }), "LESSON_PLAN_CARD_LIMIT ");
+  assert.equal(fault({ chart_type: "picture", chart_rows: [{ label: "a", value: "250" }] }), "LESSON_PLAN_CARD_LIMIT ");
+  assert.equal(fault({ ...BAR, chart_rows: [{ label: "a", value: "2,000,000" }] }), "LESSON_PLAN_CARD_LIMIT ");
+  // With its lesson numbers' ranges: a column that can grow to 500.
+  assert.equal(fault({ chart_type: "picture", chart_rows: [{ label: "a", value: "n1" }] }, [planned(5, 0, 500, "k")]), "LESSON_PLAN_CARD_LIMIT ");
+});
+
+// The chart compiled alone: the code and where, or undefined when it is drawn. Every fault names the chart.
+function compileFault(parameters, numbers = []) {
+  const at = "$lessonPlan.sections[0].moments[0].actions[0].content.parameters";
+  try {
+    api.PLUGIN_COMPILERS.shared.data_chart("chart", { capability: "data_chart", parameters }, "diagram", { relation: "new_region" }, { numbers, sections: [] }, at);
+    return undefined;
+  } catch (error) {
+    assert.equal(error.capability, "data_chart", error.message);
+    return `${error.code} ${error.path.slice(at.length + 1)}`;
+  }
+}
+
+// A lesson read through the real generation path from stubbed replies (as the times-ten card's tests do): `reply` may
+// answer a request otherwise, such as a section asked again without a withdrawn picture.
+const withdrawal = (body) => withTrials(`
+  const api = await import(${here("../lesson-plan.js")});
+  const sp = await import(${here("./sample-plans.mjs")});
+  const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+  const H = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+  const chartPlan = (parameters) => {
+    const plan = sp.samplePlan("data_chart");
+    delete plan.numbers;
+    const first = plan.sections[0];
+    delete first.student_activities;
+    first.moments[0].actions = first.moments[0].actions.filter((action) => action.action !== "animate");
+    first.moments[0].actions[0].content = { capability: "data_chart", parameters };
+    return plan;
+  };
+  const run = async (plan, reply, outlineHabit) => {
+    const compatible = sp.makeSamplePlanModelCompatible(plan);
+    const drafts = compatible.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }, compatible));
+    const outline = H.stagedOutline(compatible, drafts);
+    outlineHabit?.(outline);
+    const log = { requests: [], rejected: [], adjustments: [] };
+    try {
+      const generated = await api.generateLessonPlanWithModel(async (next) => {
+        log.requests.push(next.label + (next.section ?? "") + (next.part === "practice" ? "-practice" : ""));
+        if (log.requests.length > 8) throw new Error("too many requests");
+        if (next.part === "practice") return JSON.stringify({ answer_activities: [] });
+        if (next.label === "lesson-plan-bootstrap") return H.bootstrapModelResponse(next, outline, H.bootstrapSectionFromExact(outline, structuredClone(reply?.(next, drafts[0]) ?? drafts[0])));
+        const draft = structuredClone(drafts[next.section - 1]);
+        return JSON.stringify(reply?.(next, draft) ?? draft);
+      }, { turn_id: "chart", learner_request: "q", language: "en-US" }, {
+        max_attempts_per_part: 3,
+        on_rejected_part: (part) => log.rejected.push([part.label + (part.section ?? ""), part.error.code]),
+        on_program_adjustment: (adjustment) => log.adjustments.push([adjustment.kind, adjustment.section, adjustment.capability ?? null, adjustment.reason]),
+      });
+      const actions = generated.lesson.steps.flatMap((step) => step.beats.flatMap((beat) => beat.actions));
+      log.charts = actions.filter((action) => action.do === "write" && (action.kind === "data_chart" || action.kind === "plot")).length;
+      log.sections = generated.lesson.steps.length;
+    } catch (caught) { log.error = caught.message.slice(0, 300); }
+    return log;
+  };
+  ${body}
+`);
+
+test("a lesson whose only picture is a chart that cannot be drawn: the chart is withdrawn, section 1 written once more with a note slot, the lesson kept", () => {
+  const result = withdrawal(`
+    const out = {};
+    for (const [name, parameters] of ${JSON.stringify(Object.entries({
+      rows: { chart_type: "bar", chart_rows: Array.from({ length: 13 }, (_, index) => ({ label: `m${index + 1}`, value: String(index + 1) })) },
+      million: { chart_type: "bar", chart_rows: [{ label: "a", value: "2,000,000" }, { label: "b", value: "40" }] },
+    }))}) {
+      const plan = chartPlan(parameters);
+      plan.sections = [plan.sections[0]];
+      // Written again without the chart, section 1 fills the note slot it is given.
+      out[name] = await run(plan, (request, draft) => (request.label === "lesson-plan-section" && request.section === 1 && JSON.parse(request.prompt).removed_picture
+        ? { moments: [{ narration: "The data.", delivery: "neutral" }], reusable_board_creates: { item_1: { moment: 1, content: { title: "Data", items: ["40"] } } } }
+        : draft));
+    }
+    console.log(JSON.stringify(out));
+  `);
+  for (const [name, each] of Object.entries(result)) {
+    assert.equal(each.error, undefined, `${name}: ${each.error}`);
+    // One section call more; never a request to write the chart again.
+    assert.deepEqual(each.requests, ["lesson-plan-bootstrap", "lesson-plan-section1", "lesson-plan-section1-practice"], `${name}: ${JSON.stringify(each.rejected)}`);
+    assert.deepEqual(each.rejected, [["lesson-plan-section1", "LESSON_PLAN_CARD_LIMIT"]], name);
+    assert.deepEqual(each.adjustments.filter(([kind]) => kind === "visual_removed" || kind === "reusable_item_added"), [
+      ["visual_removed", 1, "data_chart", "card_cannot_show_question"],
+      ["reusable_item_added", 1, null, "section_lost_its_only_item"],
+    ], name);
+    assert.equal(each.charts, 0, name);
+  }
+});
+
+test("a later section's chart that cannot be drawn: that section is written once more without it, the first chart kept", () => {
+  const result = withdrawal(`
+    const plan = chartPlan(${JSON.stringify(BAR)});
+    plan.sections[1] = { purpose: "Another chart", reusable_items: [{ kind: "board_item", board_kind: "visual", capability: "data_chart" }], moments: [
+      { narration: "Another chart.", actions: [{ action: "create", kind: "visual", role: "main_visual", content: { capability: "data_chart", parameters: { chart_type: "picture", chart_rows: [{ label: "a", value: "250" }] } }, placement: { relation: "new_region" }, reusable_item: 1 }] },
+    ] };
+    plan.close = { summary: "Review.", focus: [{ source: "reusable", section: 1, item: 1 }] };
+    console.log(JSON.stringify(await run(plan, (request, draft) => (request.section === 2 && JSON.parse(request.prompt).removed_picture
+      ? { moments: [{ narration: "Back to the first chart.", delivery: "neutral" }] } : draft),
+      // A second chart, planned as a comparison with the first (as an outline plans a second example).
+      (outline) => { outline.course_visuals[1] = { ...outline.course_visuals[1], relation: "comparison", related_visual: 1 }; })));
+  `);
+  assert.equal(result.error, undefined, result.error);
+  assert.deepEqual(result.requests, ["lesson-plan-bootstrap", "lesson-plan-section2", "lesson-plan-section2"], JSON.stringify(result.rejected));
+  assert.deepEqual(result.adjustments.filter(([kind]) => kind === "visual_removed"), [["visual_removed", 2, "data_chart", "card_cannot_show_question"]]);
+  assert.equal(result.charts, 1);
 });

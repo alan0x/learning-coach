@@ -22098,24 +22098,21 @@ function wireChartParameters(parameters3, numbers) {
   }
   return { parameters: wired, records };
 }
-function chartRemovalReason(parameters3) {
+function chartFault(parameters3) {
   const chart = parameters3?.chart_type;
-  if (!CHART_TYPES.includes(chart)) return "chart_type_missing";
+  if (!CHART_TYPES.includes(chart)) return { reason: "chart_type_missing", at: "chart_type", detail: `write chart_type as ${CHART_TYPES.join(", ")}`, refusal: "parameters" };
   const rows = parameters3?.chart_rows;
-  if (!Array.isArray(rows) || !rows.length) return "chart_rows_missing";
-  if (rows.length > CHART_ROW_LIMITS[chart]) return "chart_rows_out_of_range";
-  for (const row of rows) {
-    if (!isRecord(row)) return "chart_row_not_drawable";
-    for (const field of valueFields(chart)) if ("fault" in readCell(rowValue(row, field))) return "chart_row_not_drawable";
-    if ((chart === "bar" || chart === "picture") && typeof row.label === "string" && row.label.trim().length > DATA_CHART_LIMITS.label) return "chart_label_too_long";
-  }
-  if (!chartNumbers(parameters3).length) {
-    try {
-      dataChartCard(chartCardInput(parameters3, () => {
-        throw new Error("no lesson numbers");
-      }));
-    } catch {
-      return "chart_not_drawable";
+  if (!Array.isArray(rows) || !rows.length) return { reason: "chart_rows_missing", at: "chart_rows", detail: "write the chart's rows", refusal: "parameters" };
+  const type = chart;
+  if (rows.length > CHART_ROW_LIMITS[type]) return { reason: "chart_rows_out_of_range", at: "chart_rows", detail: `a ${type} chart holds at most ${CHART_ROW_LIMITS[type]} rows, not ${rows.length}`, refusal: "card" };
+  for (const [index, row] of rows.entries()) {
+    if (!isRecord(row)) return { reason: "chart_row_not_drawable", at: `chart_rows[${index}]`, detail: "a row is an object", refusal: "card" };
+    for (const field of valueFields(type)) {
+      const cell2 = readCell(rowValue(row, field));
+      if ("fault" in cell2) return { reason: "chart_row_not_drawable", at: `chart_rows[${index}].${field}`, detail: `a value ${cell2.fault}`, refusal: "card" };
+    }
+    if ((type === "bar" || type === "picture") && typeof row.label === "string" && row.label.trim().length > DATA_CHART_LIMITS.label) {
+      return { reason: "chart_label_too_long", at: `chart_rows[${index}].label`, detail: `a category's name is at most ${DATA_CHART_LIMITS.label} characters, not ${row.label.trim().length}`, refusal: "card" };
     }
   }
   return void 0;
@@ -22149,7 +22146,7 @@ var PROCESS_DIAGRAM_CONTRACT = {
   max_step_characters: 80,
   max_title_characters: 120
 };
-var DATA_CHART_GUIDANCE = "\u6570\u636E\u56FE\uFF1Achart_type \u5199 bar\uFF08\u6761\u5F62\u56FE\uFF09\u3001picture\uFF08\u8C61\u5F62\u7EDF\u8BA1\u56FE\uFF0Cicon_value \u5199\u4E00\u4E2A\u56FE\u6807\u4EE3\u8868 1\u30012\u30015 \u6216 10\uFF09\u3001dot\uFF08\u70B9\u56FE\uFF1A\u6570\u636E\u70B9\u53E0\u5728\u6570\u8F74\u4E0A\uFF09\u3001scatter\uFF08\u6563\u70B9\u56FE\uFF09\u6216 line\uFF08\u6298\u7EBF\u56FE\uFF09\uFF0C\u6309\u9898\u76EE\u8981\u7684\u56FE\u5199\uFF0C\u4E0D\u7531\u6570\u636E\u63A8\u65AD\u3002chart_rows \u6BCF\u884C\u4E00\u9879\u6570\u636E\uFF1Abar\u3001picture \u5199 label \u548C value\uFF1Bdot \u53EA\u5199 value\uFF08\u53EF\u5199\u5206\u6570 9/4 \u6216\u5E26\u5206\u6570 2 1/4\uFF09\uFF1Bscatter\u3001line \u5199 x \u548C y\uFF08line \u6309 x \u4ECE\u5C0F\u5230\u5927\uFF09\u3002x_label\u3001y_label \u5199\u4E24\u6761\u8F74\u7684\u540D\u5B57\uFF0Cchart_unit \u5199\u5355\u4F4D\u3002\u5750\u6807\u8F74\u523B\u5EA6\u3001\u5E73\u5747\u6570\u3001\u4E2D\u4F4D\u6570\u3001\u6700\u4F73\u62DF\u5408\u7EBF\u90FD\u7531\u7A0B\u5E8F\u7B97\u51FA\uFF0C\u4E0D\u8981\u5199\u3002chart_show \u53EF\u5199\uFF1Avalues\uFF08\u6761\u5F62\u56FE\u4E0A\u5199\u6570\u3001\u6563\u70B9\u548C\u6298\u7EBF\u70B9\u65C1\u5199\u5750\u6807\uFF09\u3001mean\u3001median\uFF08bar\u3001dot\uFF09\u3001best_fit\uFF08scatter \u7684\u6700\u4F73\u62DF\u5408\u7EBF\uFF09\u3002\u8981\u8BA9\u4E00\u9879\u6570\u636E\u968F\u6ED1\u6746\u53D8\uFF0C\u628A\u5B83\u5199\u6210\u8BFE\u7A0B\u6570\u503C\u540D\uFF08\u5982 n1\uFF09\u3002\u6563\u70B9\u56FE\u4E0A\u8BA9\u5B66\u751F\u503E\u659C\u3001\u5E73\u79FB\u7684\u76F4\u7EBF\u5199 chart_line \u7684 slope \u548C height\uFF08\u5199 n1\u3001n2\uFF09\uFF0Cchart_line_label \u662F\u5B83\u7684\u540D\u5B57\u3002chart_build_up \u4E3A true \u65F6\u6570\u636E\u4E00\u5F00\u59CB\u4E0D\u51FA\u73B0\uFF0C\u4E4B\u540E\u7684\u65F6\u523B\u5728 data_chart_moves \u5199 next_item\uFF08\u518D\u51FA\u73B0\u4E00\u9879\uFF09\u6216 all_items\uFF08\u5168\u90E8\u51FA\u73B0\uFF09\uFF1B\u6709\u6ED1\u6746\u7684\u56FE\u4E0D\u80FD\u9010\u9879\u51FA\u73B0\u3002";
+var DATA_CHART_GUIDANCE = "\u6570\u636E\u56FE\uFF1Achart_type \u5199 bar\uFF08\u6761\u5F62\u56FE\uFF09\u3001picture\uFF08\u8C61\u5F62\u7EDF\u8BA1\u56FE\uFF0Cicon_value \u5199\u4E00\u4E2A\u56FE\u6807\u4EE3\u8868 1\u30012\u30015 \u6216 10\uFF09\u3001dot\uFF08\u70B9\u56FE\uFF1A\u6570\u636E\u70B9\u53E0\u5728\u6570\u8F74\u4E0A\uFF09\u3001scatter\uFF08\u6563\u70B9\u56FE\uFF09\u6216 line\uFF08\u6298\u7EBF\u56FE\uFF09\uFF0C\u6309\u9898\u76EE\u8981\u7684\u56FE\u5199\uFF0C\u4E0D\u7531\u6570\u636E\u63A8\u65AD\u3002chart_rows \u6BCF\u884C\u4E00\u9879\u6570\u636E\uFF1Abar\u3001picture \u5199 label \u548C value\uFF1Bdot \u53EA\u5199 value\uFF08\u53EF\u5199\u5206\u6570 9/4 \u6216\u5E26\u5206\u6570 2 1/4\uFF09\uFF1Bscatter\u3001line \u5199 x \u548C y\uFF08line \u6309 x \u4ECE\u5C0F\u5230\u5927\uFF09\u3002x_label\u3001y_label \u5199\u4E24\u6761\u8F74\u7684\u540D\u5B57\uFF0Cchart_unit \u5199\u5355\u4F4D\u3002\u5750\u6807\u8F74\u523B\u5EA6\u3001\u5E73\u5747\u6570\u3001\u4E2D\u4F4D\u6570\u3001\u6700\u4F73\u62DF\u5408\u7EBF\u90FD\u7531\u7A0B\u5E8F\u7B97\u51FA\uFF0C\u4E0D\u8981\u5199\u3002chart_show \u53EF\u5199\uFF1Avalues\uFF08\u6761\u5F62\u56FE\u4E0A\u5199\u6570\u3001\u6563\u70B9\u548C\u6298\u7EBF\u70B9\u65C1\u5199\u5750\u6807\uFF09\u3001mean\u3001median\uFF08bar\u3001dot\uFF09\u3001best_fit\uFF08scatter \u7684\u6700\u4F73\u62DF\u5408\u7EBF\uFF09\u3002\u8981\u8BA9\u4E00\u9879\u6570\u636E\u968F\u6ED1\u6746\u53D8\uFF0C\u628A\u5B83\u5199\u6210\u8BFE\u7A0B\u6570\u503C\u540D\uFF08\u5982 n1\uFF09\u3002\u6563\u70B9\u56FE\u4E0A\u8BA9\u5B66\u751F\u503E\u659C\u3001\u5E73\u79FB\u7684\u76F4\u7EBF\u5199 chart_line \u7684 slope \u548C height\uFF08\u5199 n1\u3001n2\uFF09\uFF0Cchart_line_label \u662F\u5B83\u7684\u540D\u5B57\u3002chart_build_up \u4E3A true \u65F6\u6570\u636E\u4E00\u5F00\u59CB\u4E0D\u51FA\u73B0\uFF1A\u753B\u56FE\u7684\u8FD9\u4E00\u8282\u91CC\uFF0C\u753B\u56FE\u4E4B\u540E\u7684\u65F6\u523B\u5728 data_chart_moves \u5199 next_item\uFF08\u518D\u51FA\u73B0\u4E00\u9879\uFF09\u6216 all_items\uFF08\u5168\u90E8\u51FA\u73B0\uFF09\uFF0C\u540E\u9762\u7684\u8282\u53EF\u63A5\u7740\u5199\uFF1B\u8FD9\u4E00\u8282\u4E0D\u5199\u5C31\u6574\u56FE\u753B\u51FA\u3002\u6709\u6ED1\u6746\u7684\u56FE\u4E0D\u80FD\u9010\u9879\u51FA\u73B0\u3002";
 var SHARED_RECIPES = {
   process_diagram: {
     parts: ["whole", "first_step", "current_step", "last_step"],
@@ -25398,8 +25395,7 @@ var SHARED_HOOKS = {
     numbers_from_parameters: (parameters3) => chartNumbers(parameters3),
     bound_numbers: (content) => chartNumbers(content.parameters),
     declared_numbers: (parameters3) => chartNumbers(parameters3),
-    wire_parameters: (parameters3, numbers) => wireChartParameters(parameters3, numbers),
-    removal_reason: (content) => chartRemovalReason(content.parameters)
+    wire_parameters: (parameters3, numbers) => wireChartParameters(parameters3, numbers)
   }
 };
 
@@ -29504,22 +29500,29 @@ function chartIsMoved(plan, path) {
   if (!section || !Number.isInteger(item)) return false;
   return section.moments.slice(Number(at2[2])).some((moment) => moment.actions.some((action) => action.action === "card_move" && action.card.section === Number(at2[1]) + 1 && action.card.item === item));
 }
+function checkChartWithOll(actions, whole2, numbers, full) {
+  const lesson = {
+    dsl: "octos.lesson",
+    version: "0.1",
+    profile: "authoring",
+    lesson: { mode: "explain", language: "zh-CN", title: "chart", goals: ["chart"], ...numbers.length ? { variables: numbers.map(({ name, initial, min, max }) => ({ as: name, initial, min, max })) } : {} },
+    steps: [{ key: "s", purpose: "chart", beats: [
+      { key: "b", say: "chart", actions },
+      ...full ? [{ key: "all", say: "chart", actions: [{ do: "revise", target: whole2, content: full, reason: "chart" }] }] : []
+    ] }],
+    close: { summary: "chart", focus: [whole2] }
+  };
+  const schema = validateAuthoringSchema(lesson);
+  if (!schema.valid) throw new Error(`${schema.errors[0]?.instancePath ?? ""} ${schema.errors[0]?.message ?? "does not match OLL's schema"}`.trim());
+  validateAuthoringLesson(lesson, { assets: [] });
+  normalizeAuthoringLesson(lesson, { lessonId: "chart-check", boardId: "chart-check", baseRevision: 0, resourceContext: { assets: [] } });
+}
 function compileDataChart(base, content, role, placement, plan, path) {
   const input = parameters(content);
   allowParameterKeys(input, CHART_PARAMETERS, path);
   const chart = input.chart_type;
-  if (!CHART_TYPES.includes(chart)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_type`, `write chart_type as ${CHART_TYPES.join(", ")}`, "data_chart");
-  const rawRows = Array.isArray(input.chart_rows) ? input.chart_rows : [];
-  if (rawRows.length < 1 || rawRows.length > CHART_ROW_LIMITS[chart]) {
-    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_rows`, `a ${chart} chart has 1 to ${CHART_ROW_LIMITS[chart]} rows`, "data_chart");
-  }
-  rawRows.forEach((raw, index) => {
-    const row = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-    for (const field of valueFields(chart)) {
-      const cell2 = readCell(rowValue(row, field));
-      if ("fault" in cell2) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_rows[${index}].${field}`, `a value ${cell2.fault}`, "data_chart");
-    }
-  });
+  const fault = chartFault(input);
+  if (fault) fail2(fault.refusal === "card" ? LESSON_PLAN_CARD_LIMIT : "LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${fault.at}`, `the data chart cannot be drawn: ${fault.detail}`, "data_chart");
   const used = chartNumbers(input);
   const lessonNumbers = used.map((number) => {
     const definition = plan.numbers?.[number - 1];
@@ -29548,6 +29551,7 @@ function compileDataChart(base, content, role, placement, plan, path) {
   let built;
   try {
     built = buildDataChart({ as: base, role, place: placement, ...common, ...buildUp ? { shown: 0 } : {} });
+    checkChartWithOll(built.actions, built.whole, lessonNumbers, buildUp ? dataChartCard({ ...common, shown: rows.length }).content : void 0);
   } catch (error) {
     fail2(LESSON_PLAN_CARD_LIMIT, path, `the data chart cannot draw this data: ${error.message}`, "data_chart");
   }

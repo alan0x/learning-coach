@@ -1,12 +1,12 @@
 // Recipe compilers of the shared plugin: validated recipe parameters to OLL authoring actions.
 import { buildDataChart, dataChartCard, type DataChartInput } from "octos-lesson-language/plugin-shared";
 import { buildProcessDiagram } from "octos-lesson-language/plugin-shared";
-import type { AuthoringAction } from "octos-lesson-language";
+import { normalizeAuthoringLesson, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson } from "octos-lesson-language";
 import { compileText } from "../lesson-text.js";
 import { type CompiledVisual } from "../compiled-visual-reuse.js";
 import { LESSON_PLAN_CARD_LIMIT, type LessonPlan, type LessonPlanVisualContent } from "../lesson-plan.js";
 import { parameters, allowParameterKeys, fail, variableAlias, optionalText, optionalStringArray, place, type VisualCompiler } from "../recipe-kit.js";
-import { CHART_PARAMETERS, CHART_ROW_LIMITS, CHART_TYPES, chartCardInput, chartNumbers, readCell, rowValue, valueFields, type ChartType } from "./data-chart.js";
+import { CHART_PARAMETERS, chartCardInput, chartFault, chartNumbers, type ChartType } from "./data-chart.js";
 
 function compileProcessDiagram(
   base: string,
@@ -47,6 +47,26 @@ function chartIsMoved(plan: LessonPlan, path: string): boolean {
   )));
 }
 
+/**
+ * OLL's own checks of the chart, before it is written: its schema and its rules (a value past ±1,000,000, a word past
+ * the card's limit), on a lesson of the chart alone, drawn whole when it is built up. Throws OLL's reason.
+ */
+function checkChartWithOll(actions: AuthoringAction[], whole: string, numbers: Array<{ name: string; initial: number; min: number; max: number }>, full?: Record<string, unknown>): void {
+  const lesson = {
+    dsl: "octos.lesson", version: "0.1", profile: "authoring",
+    lesson: { mode: "explain", language: "zh-CN", title: "chart", goals: ["chart"], ...(numbers.length ? { variables: numbers.map(({ name, initial, min, max }) => ({ as: name, initial, min, max })) } : {}) },
+    steps: [{ key: "s", purpose: "chart", beats: [
+      { key: "b", say: "chart", actions },
+      ...(full ? [{ key: "all", say: "chart", actions: [{ do: "revise", target: whole, content: full, reason: "chart" }] }] : []),
+    ] }],
+    close: { summary: "chart", focus: [whole] },
+  } as unknown as AuthoringLesson;
+  const schema = validateAuthoringSchema(lesson);
+  if (!schema.valid) throw new Error(`${schema.errors[0]?.instancePath ?? ""} ${schema.errors[0]?.message ?? "does not match OLL's schema"}`.trim());
+  validateAuthoringLesson(lesson, { assets: [] });
+  normalizeAuthoringLesson(lesson, { lessonId: "chart-check", boardId: "chart-check", baseRevision: 0, resourceContext: { assets: [] } });
+}
+
 // The data chart (OLL decision 0031; data-chart.ts): the model's chart type and data, read as the shared builder takes
 // them; the builder chooses the scale and computes what the chart shows. A value written as a lesson number follows it.
 function compileDataChart(
@@ -60,20 +80,10 @@ function compileDataChart(
   const input = parameters(content);
   allowParameterKeys(input, CHART_PARAMETERS, path);
   const chart = input.chart_type as ChartType;
-  // The reply's slips are settled as it is read (wire_parameters) and a chart that cannot be drawn is removed there
-  // (removal_reason); these faults name the chart, so it is withdrawn and the lesson kept if one is ever reached.
-  if (!CHART_TYPES.includes(chart)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_type`, `write chart_type as ${CHART_TYPES.join(", ")}`, "data_chart");
-  const rawRows = Array.isArray(input.chart_rows) ? input.chart_rows : [];
-  if (rawRows.length < 1 || rawRows.length > CHART_ROW_LIMITS[chart]) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_rows`, `a ${chart} chart has 1 to ${CHART_ROW_LIMITS[chart]} rows`, "data_chart");
-  }
-  rawRows.forEach((raw, index) => {
-    const row = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
-    for (const field of valueFields(chart)) {
-      const cell = readCell(rowValue(row, field));
-      if ("fault" in cell) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_rows[${index}].${field}`, `a value ${cell.fault}`, "data_chart");
-    }
-  });
+  // The reply's slips are settled as it is read (wire_parameters). A chart that still cannot be drawn names itself, so
+  // it is withdrawn and the lesson kept (chartFault); a missing chart type or rows are asked for.
+  const fault = chartFault(input);
+  if (fault) fail(fault.refusal === "card" ? LESSON_PLAN_CARD_LIMIT : "LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${fault.at}`, `the data chart cannot be drawn: ${fault.detail}`, "data_chart");
   const used = chartNumbers(input);
   const lessonNumbers = used.map((number) => {
     const definition = plan.numbers?.[number - 1];
@@ -107,9 +117,11 @@ function compileDataChart(
   let built;
   try {
     built = buildDataChart({ as: base, role, place: placement, ...common, ...(buildUp ? { shown: 0 } : {}) });
+    checkChartWithOll(built.actions, built.whole, lessonNumbers, buildUp ? dataChartCard({ ...common, shown: rows.length }).content : undefined);
   } catch (error) {
-    // OLL's builder cannot draw this data with these lesson numbers' ranges: the chart goes at once and the section is
-    // written without it, never asked to write the chart again (LESSON_PLAN_CARD_LIMIT, as the times-ten card's).
+    // OLL cannot draw this data (its builder, or its checks of the card, with these lesson numbers' ranges): the chart
+    // goes at once and the section is written without it, never asked to write the chart again (LESSON_PLAN_CARD_LIMIT,
+    // as the times-ten card's). One section call more; the lesson is kept.
     fail(LESSON_PLAN_CARD_LIMIT, path, `the data chart cannot draw this data: ${(error as Error).message}`, "data_chart");
   }
   const steps = buildUp ? rows.length : 0;
