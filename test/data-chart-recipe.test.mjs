@@ -204,27 +204,30 @@ test("a scatter plot with a line the learner tilts and lifts: the two lesson num
   assert.equal(still.variables.length, 0);
 });
 
-test("chart_line_kind says which line a scatter plot has; what cannot be drawn is settled by the program, recorded, with no extra call", () => {
+test("chart_line_kind says whether the learner moves a line; the line of best fit comes where chart_start or a move says best_fit; what cannot be drawn is settled, recorded, with no extra call", () => {
   const result = generate({
-    fit: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_start: "best_fit" } },
+    fit: { parameters: { ...SCATTER, chart_line_kind: "none", chart_start: "best_fit" } },
     // Stated with its line but started with every point and never moved to best_fit: no line (the chart shows what was stated).
-    unstated: { parameters: { ...SCATTER, chart_line_kind: "best_fit" } },
-    // A line the learner moves, with no slope and height: the lesson still has a line, the line of best fit.
+    unstated: { parameters: { ...SCATTER, chart_line_kind: "none" } },
+    // The removed best_fit kind (a reply recorded before 2026-12-04): read as none; the line still comes where stated.
+    oldKind: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_start: "best_fit" } },
+    // A line the learner moves, with no slope and height: left out, recorded.
     tilt_bare: { parameters: { ...SCATTER, chart_line_kind: "tilt", chart_start: "best_fit" } },
     // None: a chart_line written anyway is left out.
     none: { parameters: { ...SCATTER, chart_line_kind: "none", chart_line: { slope: "2", height: "1" } } },
     // Only a scatter plot has a line across its points.
-    bar: { parameters: { ...BAR, chart_line_kind: "best_fit" } },
+    bar: { parameters: { ...BAR, chart_line_kind: "tilt", chart_line: { slope: "2", height: "1" } } },
     // Built up: the line of best fit is its own last step; all is every point, best_fit is every point and the line
     // (paid run 6, CH-08: the line came with the last points, before the speech drew it).
-    built: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_start: "empty" }, firstMoves: ["2"], moves: [["all"], ["best_fit"]] },
+    built: { parameters: { ...SCATTER, chart_line_kind: "none", chart_start: "empty" }, firstMoves: ["2"], moves: [["all"], ["best_fit"]] },
     // Drawn whole, its section moving it to all and a later one to best_fit (paid run 8, CH-08b): the line comes then.
-    wholeMoved: { parameters: { ...SCATTER, chart_line_kind: "best_fit" }, firstMoves: ["all"], moves: [["best_fit"], []] },
+    wholeMoved: { parameters: { ...SCATTER, chart_line_kind: "none" }, firstMoves: ["all"], moves: [["best_fit"], []] },
     // Built up and never moved to best_fit: no line.
-    unmoved: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_start: "empty" }, firstMoves: ["2"], moves: [["all"], []] },
+    unmoved: { parameters: { ...SCATTER, chart_line_kind: "none", chart_start: "empty" }, firstMoves: ["2"], moves: [["all"], []] },
   });
   ok(result);
-  const { fit, unstated, tilt_bare, none, bar, built, unmoved, wholeMoved } = result;
+  const { fit, unstated, oldKind, tilt_bare, none, bar, built, unmoved, wholeMoved } = result;
+  assert.ok((oldKind.content.curves ?? []).length, JSON.stringify(oldKind.content));
   assert.deepEqual(unstated.content.curves ?? [], []);
   assert.equal(wholeMoved.content.points.length, 5);
   assert.deepEqual(wholeMoved.content.curves ?? [], []);
@@ -232,8 +235,9 @@ test("chart_line_kind says which line a scatter plot has; what cannot be drawn i
   const bestFit = (content) => (content.curves ?? []).find((curve) => /^最佳拟合线/u.test(curve.label ?? ""));
   assert.match(bestFit(fit.content).label, /y = 1\.8x \+ 1\.2/u);
   assert.equal(fit.records.includes("chart_line_kind_read_from_show"), false);
+  // A moved line with no slope and height is left out; the line of best fit is there because chart_start says so.
   assert.ok(bestFit(tilt_bare.content), JSON.stringify(tilt_bare.content.curves));
-  assert.ok(tilt_bare.records.includes("chart_tilt_line_drawn_as_best_fit"), tilt_bare.records.join(","));
+  assert.ok(tilt_bare.records.includes("chart_line_left_out"), tilt_bare.records.join(","));
   assert.equal(tilt_bare.variables.length, 0);
   assert.deepEqual(none.content.curves ?? [], []);
   assert.ok(none.records.includes("chart_line_left_out"), none.records.join(","));
@@ -260,7 +264,7 @@ test("a move to best_fit draws every point and the line of best fit from that mo
     // Drawn whole with no line: the move draws the line.
     whole: { parameters: { ...SCATTER, chart_line_kind: "none" }, moves: [["best_fit"], []] },
     // Started with the line: the move is reached.
-    fit: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_start: "best_fit" }, moves: [["best_fit"], []] },
+    fit: { parameters: { ...SCATTER, chart_line_kind: "none", chart_start: "best_fit" }, moves: [["best_fit"], []] },
     // Another chart has no line across its points: the move is all.
     bar: { parameters: { ...BAR, chart_start: "empty", chart_line_kind: "none" }, firstMoves: ["1"], moves: [["best_fit"], []] },
   });
@@ -530,7 +534,7 @@ test("the chart shows exactly what was stated: chart_start, then each move's sho
   // Owner, 2026-12-04, after paid runs 6 to 8. Every combination of chart type, line kind, start and the moves of three
   // sections; after each section the chart is the furthest state stated so far (items shown, and whether the line is).
   const cases = {};
-  for (const type of ["scatter", "bar"]) for (const kind of type === "scatter" ? ["none", "best_fit"] : ["none"])
+  for (const type of ["scatter", "bar"]) for (const kind of ["none"])
     for (const start of ["empty", "all", "best_fit"]) for (const first of [null, "2", "all", "best_fit"])
       for (const two of [null, "3", "all", "best_fit"]) for (const three of [null, "all", "best_fit"]) {
         cases[[type, kind, start, first, two, three].join("|")] = {
@@ -558,6 +562,6 @@ test("the chart shows exactly what was stated: chart_start, then each move's sho
       if (JSON.stringify(now) !== JSON.stringify(state(stated))) differs.push(`${id} section ${section + 1}: shows ${now}, stated ${state(stated)}`);
     });
   }
-  assert.equal(Object.keys(result).length, 432);
+  assert.equal(Object.keys(result).length, 288);
   assert.deepEqual(differs, []);
 });

@@ -31,8 +31,12 @@ export const CHART_SHOWS_BY_TYPE: Readonly<Record<ChartType, readonly ChartShow[
  */
 export const MODEL_CHART_SHOWS = ["values", "mean", "median"] as const;
 
-/** The line across a scatter plot: the line of best fit (the program's), a line the learner moves (chart_line), or none. */
-export const CHART_LINE_KINDS = ["best_fit", "tilt", "none"] as const;
+/**
+ * A line the learner moves across a scatter plot (tilt: chart_line's slope and height), or none. The line of best fit is
+ * not a kind: it appears where chart_start or a move says best_fit (owner, 2026-12-04: a best_fit kind changed nothing
+ * once the chart shows exactly what was stated, so it was removed).
+ */
+export const CHART_LINE_KINDS = ["tilt", "none"] as const;
 export type ChartLineKind = (typeof CHART_LINE_KINDS)[number];
 
 /** The parameters the component takes. */
@@ -119,9 +123,12 @@ export function rowValue(row: Record<string, unknown>, field: "value" | "x" | "y
   return row[rowKey(row, field)];
 }
 
-/** Whether a chart's x values must be plain numbers: a line graph's, and a scatter plot's with the line of best fit (OLL). */
-function plainX(chart: ChartType, show: readonly unknown[], line: unknown): boolean {
-  return chart === "line" || (chart === "scatter" && show.includes("best_fit") && !isWholeLine(line));
+/**
+ * Whether a chart's x values must be plain numbers: a line graph's, and a scatter plot's that may draw the line of best
+ * fit (OLL) — any scatter plot without a line the learner moves, since a move to best_fit can draw it.
+ */
+function plainX(chart: ChartType, line: unknown): boolean {
+  return chart === "line" || (chart === "scatter" && !isWholeLine(line));
 }
 
 /** A line the learner tilts has both its inputs, each a number or a lesson number. */
@@ -198,20 +205,21 @@ export function wireChartParameters(parameters: Record<string, unknown>, numbers
     }
     wired.chart_show = [...new Set(kept)];
   }
-  // The chart's line, as chart_line_kind says (required). A reply without it (one read before the input existed) keeps
-  // the old reading: best_fit in chart_show, or a line the learner moves when chart_line has both inputs.
+  // The line the learner moves, as chart_line_kind says (required). A reply without it (one read before the input
+  // existed) is read as a moved line when chart_line has both inputs; one with the old best_fit kind, as none (the line
+  // of best fit comes where chart_start or a move says best_fit).
   const shows: unknown[] = Array.isArray(wired.chart_show) ? wired.chart_show as unknown[] : [];
   let kind: ChartLineKind = CHART_LINE_KINDS.includes(parameters.chart_line_kind as ChartLineKind) ? parameters.chart_line_kind as ChartLineKind
-    : shows.includes("best_fit") ? "best_fit" : isWholeLine(parameters.chart_line) ? "tilt" : "none";
-  if (parameters.chart_line_kind === undefined && kind !== "none") records.push({ reason: "chart_line_kind_read_from_show", detail: `chart_line_kind: not written; read as ${kind} from chart_show and chart_line` });
+    : parameters.chart_line_kind === undefined && isWholeLine(parameters.chart_line) ? "tilt" : "none";
+  if (parameters.chart_line_kind === undefined && kind !== "none") records.push({ reason: "chart_line_kind_read_from_show", detail: `chart_line_kind: not written; read as ${kind} from chart_line` });
   if (kind !== "none" && chart !== "scatter") {
     // Only a scatter plot has a line across its points: on any other chart the program draws none.
     records.push({ reason: "chart_line_left_out", detail: `chart_line_kind: only a scatter plot has a line across its points; ${kind} left out of the ${chart} chart` });
     kind = "none";
   } else if (kind === "tilt" && !isWholeLine(parameters.chart_line)) {
-    // A line the learner moves needs its slope and height; without them the lesson still has a line: the best fit.
-    records.push({ reason: "chart_tilt_line_drawn_as_best_fit", detail: "chart_line_kind: a line the learner moves needs chart_line's slope and height; the line of best fit is drawn instead" });
-    kind = "best_fit";
+    // A line the learner moves needs its slope and height; without them there is no such line.
+    records.push({ reason: "chart_line_left_out", detail: "chart_line_kind: a line the learner moves needs chart_line's slope and height; left out" });
+    kind = "none";
   }
   if (kind !== "tilt" && parameters.chart_line !== undefined && chart === "scatter") {
     delete wired.chart_line;
@@ -219,7 +227,7 @@ export function wireChartParameters(parameters: Record<string, unknown>, numbers
     records.push({ reason: "chart_line_left_out", detail: `chart_line: chart_line_kind is ${kind}, so the learner moves no line; left out` });
   }
   wired.chart_line_kind = kind;
-  if (chart === "scatter") wired.chart_show = [...shows.filter((name) => name !== "best_fit"), ...(kind === "best_fit" ? ["best_fit"] : [])];
+  if (chart === "scatter") wired.chart_show = shows.filter((name) => name !== "best_fit");
   if (parameters.chart_line !== undefined && chart !== "scatter") {
     delete wired.chart_line;
     delete wired.chart_line_label;
@@ -249,7 +257,7 @@ export function wireChartParameters(parameters: Record<string, unknown>, numbers
     }
   }
   const fields = valueFields(chart);
-  const fixedX = plainX(chart, Array.isArray(wired.chart_show) ? wired.chart_show : [], wired.chart_line);
+  const fixedX = plainX(chart, wired.chart_line);
   // Lesson numbers: the first two the lesson declares follow their sliders; any other is written as its starting value.
   // A line graph's x values, and a scatter plot's with the line of best fit, are plain numbers (OLL): a lesson number
   // there is written as its starting value first, so it takes none of the two.
