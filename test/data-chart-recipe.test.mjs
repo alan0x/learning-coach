@@ -214,11 +214,14 @@ test("chart_line_kind says which line a scatter plot has; what cannot be drawn i
     none: { parameters: { ...SCATTER, chart_line_kind: "none", chart_line: { slope: "2", height: "1" } } },
     // Only a scatter plot has a line across its points.
     bar: { parameters: { ...BAR, chart_line_kind: "best_fit" } },
-    // Built up: the line of best fit is held back until every point is shown (OLL fits it to the points shown).
-    built: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_build_up: true }, firstMoves: ["2"], moves: [["all"], []] },
+    // Built up: the line of best fit is its own last step; all is every point, best_fit is every point and the line
+    // (paid run 6, CH-08: the line came with the last points, before the speech drew it).
+    built: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_build_up: true }, firstMoves: ["2"], moves: [["all"], ["best_fit"]] },
+    // Built up and never moved to best_fit: the line is not drawn (no stored lesson since the best_fit target has done this).
+    unmoved: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_build_up: true }, firstMoves: ["2"], moves: [["all"], []] },
   });
   ok(result);
-  const { fit, tilt_bare, none, bar, built } = result;
+  const { fit, tilt_bare, none, bar, built, unmoved } = result;
   const bestFit = (content) => (content.curves ?? []).find((curve) => /^最佳拟合线/u.test(curve.label ?? ""));
   assert.match(bestFit(fit.content).label, /y = 1\.8x \+ 1\.2/u);
   assert.equal(fit.records.includes("chart_line_kind_read_from_show"), false);
@@ -230,14 +233,15 @@ test("chart_line_kind says which line a scatter plot has; what cannot be drawn i
   assert.equal(bar.kind, "data_chart");
   assert.ok(bar.records.includes("chart_line_left_out"), bar.records.join(","));
   for (const each of [fit, tilt_bare, none, bar, built]) assert.equal(each.calls, 3);
-  // Drawn empty with no line; 2 points with no line; all 5 with the line of best fit.
+  // Drawn empty with no line; 2 points with no line; all 5 with no line; then the line of best fit.
   assert.deepEqual(built.content.points ?? [], []);
   assert.deepEqual(built.content.curves ?? [], []);
   assert.deepEqual(built.plotted[0], [{ points: 2, curves: [] }]);
-  assert.equal(built.plotted[1].length, 1);
-  assert.equal(built.plotted[1][0].points, 5);
-  assert.equal(built.plotted[1][0].curves.length, 1);
-  assert.deepEqual(built.plotted[2], []);
+  assert.deepEqual(built.plotted[1], [{ points: 5, curves: [] }]);
+  assert.equal(built.plotted[2].length, 1);
+  assert.equal(built.plotted[2][0].points, 5);
+  assert.equal(built.plotted[2][0].curves.length, 1);
+  assert.deepEqual(unmoved.plotted.map((list) => list.map((each) => [each.points, each.curves.length])), [[[2, 0]], [[5, 0]], []]);
 });
 
 test("a move to best_fit draws every point and the line of best fit from that moment, on a scatter plot drawn with no line", () => {
@@ -502,4 +506,32 @@ test("a later section is told the numbers the program computed for a chart on th
   assert.deepEqual(facts({ ...SCATTER }, "create"), {});
   // Only the chart's hook is new: every other recipe's facts are the math plugin's, as before.
   assert.deepEqual(Object.keys(api.SECTION_FACTS).filter((name) => name !== "data_chart").sort(), ["base_ten_trade","circle_polygon_bounds","figure","function_plot","geometric_rearrangement","make_ten","place_value_chart","place_value_compare","place_value_times_ten","place_value_trade"]);
+});
+
+test("a section whose first move on the chart names a count below all its items draws the data step by step, recorded, even when chart_build_up is not true", () => {
+  const result = generate({
+    // Paid run 6, CH-02 and CH-06: shows 3 where the chart is drawn, then all, with chart_build_up left out.
+    counted: { parameters: { ...SCATTER, chart_line_kind: "none" }, firstMoves: ["2"], moves: [["all"], []] },
+    bar: { parameters: { ...BAR, chart_line_kind: "none" }, firstMoves: ["1"], moves: [["all"], []] },
+    // Paid run 6, CH-04: the first move is all, so the chart is drawn whole, as before.
+    allFirst: { parameters: { ...SCATTER, chart_line_kind: "none" }, firstMoves: ["all"], moves: [["best_fit"], []] },
+    // Only the section that draws the chart decides: a later section's count finds it drawn whole.
+    later: { parameters: { ...SCATTER, chart_line_kind: "none" }, moves: [["2"], []] },
+  });
+  ok(result);
+  const { counted, bar, allFirst, later } = result;
+  for (const each of [counted, bar, allFirst, later]) assert.equal(each.calls, 3);
+  assert.deepEqual(counted.content.points ?? [], []);
+  assert.deepEqual(counted.plotted.map((list) => list.map((each) => each.points)), [[2], [5], []]);
+  assert.ok(counted.records.includes("chart_build_up_from_moves"), counted.records.join(","));
+  assert.equal(bar.content.shown, 0);
+  assert.deepEqual(bar.revisions[0], [1]);
+  assert.equal(bar.revisions[1].length, 1);
+  assert.ok(bar.records.includes("chart_build_up_from_moves"), bar.records.join(","));
+  assert.equal(allFirst.content.points.length, 5);
+  assert.equal(allFirst.records.includes("chart_build_up_from_moves"), false);
+  assert.deepEqual(allFirst.plotted.map((list) => list.map((each) => [each.points, each.curves.length])), [[], [[5, 1]], []]);
+  assert.equal(later.content.points.length, 5);
+  assert.equal(later.records.includes("chart_build_up_from_moves"), false);
+  assert.ok(later.records.includes("card_target_reached"), later.records.join(","));
 });

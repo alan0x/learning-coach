@@ -29568,14 +29568,14 @@ function compileProcessDiagram(base, content, role, placement, plan, path) {
   });
   return { actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)) };
 }
-function chartIsMoved(plan, path) {
+function chartMoves(plan, path) {
   const at2 = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\]/u.exec(path);
-  if (!at2) return false;
+  if (!at2) return [];
   const section = plan.sections[Number(at2[1])];
   const create = section?.moments[Number(at2[2])]?.actions[Number(at2[3])];
   const item = create?.reusable_item;
-  if (!section || !Number.isInteger(item)) return false;
-  return section.moments.slice(Number(at2[2])).some((moment) => moment.actions.some((action) => action.action === "card_move" && action.card.section === Number(at2[1]) + 1 && action.card.item === item));
+  if (!section || !Number.isInteger(item)) return [];
+  return section.moments.slice(Number(at2[2])).flatMap((moment) => moment.actions.flatMap((action) => action.action === "card_move" && action.card.section === Number(at2[1]) + 1 && action.card.item === item ? [String(action.to)] : []));
 }
 function checkChartWithOll(actions, whole2, numbers, full) {
   const lesson = {
@@ -29620,8 +29620,13 @@ function compileDataChart(base, content, role, placement, plan, path) {
   };
   const rows = card.rows;
   const adjustments = [];
-  let buildUp = input.chart_build_up === true && !lessonNumbers.length;
-  if (buildUp && !chartIsMoved(plan, path)) {
+  const moves = chartMoves(plan, path);
+  const firstCount = moves.length && /^\d+$/u.test(moves[0]) && Number(moves[0]) < rows.length ? Number(moves[0]) : void 0;
+  let buildUp = (input.chart_build_up === true || firstCount !== void 0) && !lessonNumbers.length;
+  if (buildUp && input.chart_build_up !== true) {
+    adjustments.push({ reason: "chart_build_up_from_moves", detail: `${path}.chart_build_up: the section's first move shows ${firstCount} of ${rows.length} items, so the data appears step by step` });
+  }
+  if (buildUp && !moves.length) {
     buildUp = false;
     adjustments.push({ reason: "chart_build_up_without_moves", detail: `${path}.chart_build_up: no moment moves the chart, so it is drawn whole` });
   }
@@ -29634,8 +29639,9 @@ function compileDataChart(base, content, role, placement, plan, path) {
     fail2(LESSON_PLAN_CARD_LIMIT, path, `the data chart cannot draw this data: ${error.message}`, "data_chart");
   }
   const steps = buildUp ? rows.length : 0;
-  const withFit = { ...common, show: [...common.show, "best_fit"], shown: rows.length, line_label: compileText(plan, "\u6700\u4F73\u62DF\u5408\u7EBF") };
-  const fitDrawable = chart === "scatter" && !common.show.includes("best_fit") && !card.tilt && !lessonNumbers.length && (() => {
+  const lineHeld = buildUp && chart === "scatter" && common.show.includes("best_fit") && !card.tilt;
+  const withFit = { ...common, show: [.../* @__PURE__ */ new Set([...common.show, "best_fit"])], shown: rows.length, line_label: compileText(plan, "\u6700\u4F73\u62DF\u5408\u7EBF") };
+  const fitDrawable = chart === "scatter" && (lineHeld || !common.show.includes("best_fit")) && !card.tilt && !lessonNumbers.length && (() => {
     try {
       dataChartCard(withFit);
       return true;
@@ -29644,7 +29650,7 @@ function compileDataChart(base, content, role, placement, plan, path) {
     }
   })();
   const fitStep = fitDrawable ? steps + 1 : steps;
-  const atStep = (shown) => shown < rows.length && common.show.includes("best_fit") ? { ...common, show: common.show.filter((name) => name !== "best_fit"), shown } : { ...common, shown };
+  const atStep = (shown) => (shown < rows.length || lineHeld) && common.show.includes("best_fit") ? { ...common, show: common.show.filter((name) => name !== "best_fit"), shown } : { ...common, shown };
   return {
     actions: built.actions,
     whole: built.whole,

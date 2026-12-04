@@ -30,20 +30,20 @@ function compileProcessDiagram(
 }
 
 /**
- * Whether the section that draws the card (the create at `path`) moves it, from the create's moment on. Only that
+ * The targets the section that draws the card (the create at `path`) moves it to, in order, from the create's moment on. Only that
  * section decides, as the place-value chart's `drawnWith` does: a section is published before later ones are written,
  * so a later section's move cannot change how the card was drawn (review of #242). A later section that moves a chart
  * drawn whole finds no step left, recorded as reached.
  */
-function chartIsMoved(plan: LessonPlan, path: string): boolean {
+function chartMoves(plan: LessonPlan, path: string): string[] {
   const at = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\]/u.exec(path);
-  if (!at) return false;
+  if (!at) return [];
   const section = plan.sections[Number(at[1])];
   const create = section?.moments[Number(at[2])]?.actions[Number(at[3])] as { reusable_item?: unknown } | undefined;
   const item = create?.reusable_item;
-  if (!section || !Number.isInteger(item)) return false;
-  return section.moments.slice(Number(at[2])).some((moment) => moment.actions.some((action) => (
-    action.action === "card_move" && action.card.section === Number(at[1]) + 1 && action.card.item === item
+  if (!section || !Number.isInteger(item)) return [];
+  return section.moments.slice(Number(at[2])).flatMap((moment) => moment.actions.flatMap((action) => (
+    action.action === "card_move" && action.card.section === Number(at[1]) + 1 && action.card.item === item ? [String(action.to)] : []
   )));
 }
 
@@ -109,8 +109,16 @@ function compileDataChart(
   // The data appears one item per step only when the model asks for it, no value follows a slider (read as the reply is
   // read: wire_parameters), and a later moment moves the card; asked for with no move, the chart is drawn whole, recorded.
   const adjustments: Array<{ reason: string; detail: string }> = [];
-  let buildUp = input.chart_build_up === true && !lessonNumbers.length;
-  if (buildUp && !chartIsMoved(plan, path)) {
+  // A section whose first move on the chart names a count below all its items states that the chart shows that many
+  // then, so the data appears step by step even when chart_build_up is not true (recorded): drawn whole, the chart would
+  // show every item while the speech brings them in.
+  const moves = chartMoves(plan, path);
+  const firstCount = moves.length && /^\d+$/u.test(moves[0]!) && Number(moves[0]) < rows.length ? Number(moves[0]) : undefined;
+  let buildUp = (input.chart_build_up === true || firstCount !== undefined) && !lessonNumbers.length;
+  if (buildUp && input.chart_build_up !== true) {
+    adjustments.push({ reason: "chart_build_up_from_moves", detail: `${path}.chart_build_up: the section's first move shows ${firstCount} of ${rows.length} items, so the data appears step by step` });
+  }
+  if (buildUp && !moves.length) {
     buildUp = false;
     adjustments.push({ reason: "chart_build_up_without_moves", detail: `${path}.chart_build_up: no moment moves the chart, so it is drawn whole` });
   }
@@ -127,18 +135,22 @@ function compileDataChart(
     fail(LESSON_PLAN_CARD_LIMIT, path, `the data chart cannot draw this data: ${(error as Error).message}`, "data_chart");
   }
   const steps = buildUp ? rows.length : 0;
-  // A move to best_fit shows every row and the line of best fit. A scatter plot already drawing the line (chart_line_kind
-  // best_fit) has it once every row is shown, so the move is the same as all. A scatter plot with no line gets one step
+  // A move to best_fit shows every row and the line of best fit. A scatter plot drawn whole with its line (chart_line_kind
+  // best_fit) has it from the start, so the move is the same as all. A scatter plot with no line gets one step
   // more, which draws the line of best fit from then on. A chart with a line the learner tilts, with a value on a
   // slider, or of another type keeps its picture: the move is all.
-  const withFit = { ...common, show: [...common.show, "best_fit"] as typeof common.show, shown: rows.length, line_label: compileText(plan, "最佳拟合线") };
-  const fitDrawable = chart === "scatter" && !common.show.includes("best_fit") && !card.tilt && !lessonNumbers.length && (() => {
+  // A scatter plot drawing the line (chart_line_kind best_fit) whose data appears step by step draws the line as its own
+  // last step too: all is every item, best_fit is every item and the line, as the request states them. A section that
+  // moves it to all and a later one to best_fit then draws the line when that later moment says so.
+  const lineHeld = buildUp && chart === "scatter" && common.show.includes("best_fit") && !card.tilt;
+  const withFit = { ...common, show: [...new Set([...common.show, "best_fit"])] as typeof common.show, shown: rows.length, line_label: compileText(plan, "最佳拟合线") };
+  const fitDrawable = chart === "scatter" && (lineHeld || !common.show.includes("best_fit")) && !card.tilt && !lessonNumbers.length && (() => {
     try { dataChartCard(withFit); return true; } catch { return false; }
   })();
   const fitStep = fitDrawable ? steps + 1 : steps;
   // While the data is still appearing, the line of best fit is held back: OLL fits it to the points shown, so it would
   // appear after two points and move as each one comes. It is drawn once every point is shown (review of decision 2A).
-  const atStep = (shown: number) => (shown < rows.length && common.show.includes("best_fit")
+  const atStep = (shown: number) => ((shown < rows.length || lineHeld) && common.show.includes("best_fit")
     ? { ...common, show: common.show.filter((name) => name !== "best_fit"), shown } : { ...common, shown });
   return {
     actions: built.actions, whole: built.whole, parts: new Map([["whole", built.whole]]),
