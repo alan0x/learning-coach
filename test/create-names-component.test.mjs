@@ -104,8 +104,9 @@ test("later sections, outlines and the parameters-only request keep one componen
 });
 
 /** A sample lesson generated from fixed replies; `habit` changes the first reply's section 1. */
-async function generate(capability, offered, habit, outlineHabit) {
+async function generate(capability, offered, habit, outlineHabit, { attempts = 1, planHabit } = {}) {
   const plan = makeSamplePlanModelCompatible(samplePlan(capability));
+  planHabit?.(plan);
   const drafts = plan.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }, plan));
   const outline = H.stagedOutline(plan, drafts);
   const calls = [];
@@ -126,10 +127,13 @@ async function generate(capability, offered, habit, outlineHabit) {
         outlineHabit?.(written);
         return H.bootstrapModelResponse(request, written, first);
       }
-      if (request.part === "visual_parameters") return JSON.stringify({ parameters: structuredClone(drafts[0].course_visual_creates.visual_1.content.parameters) });
+      if (request.part === "visual_parameters") {
+        const asked = JSON.parse(request.prompt).visual.course_visual;
+        return JSON.stringify({ parameters: structuredClone(drafts[0].course_visual_creates[`visual_${asked}`].content.parameters) });
+      }
       return JSON.stringify(drafts[request.section - 1]);
     }, { turn_id: "names", learner_request: plan.title, language: "en-US", input_modality: "text", offered_recipes: offered },
-    { max_attempts_per_part: 1, on_program_adjustment: (adjustment) => adjustments.push(adjustment) });
+    { max_attempts_per_part: attempts, on_program_adjustment: (adjustment) => adjustments.push(adjustment) });
   } catch (caught) { error = caught.message; }
   return { calls, adjustments, prompts, error, lesson: generated && JSON.stringify(generated.lesson), outline: generated?.outline,
     differs: adjustments.filter((each) => each.reason === "create_component_differs").map(({ kind, section, capability, detail }) => ({ kind, section, capability, detail })) };
@@ -238,6 +242,55 @@ test("a named swap the outline cannot hold keeps the features' component, with n
   assert.equal(kept.differs.length, 1, JSON.stringify(kept.differs));
   assert.equal(kept.differs[0].capability, "number_line");
   assert.match(kept.differs[0].detail, /^course visual 1: its features \(number_line\) match number_line; its create names number_line_compare, not used: section 1 cannot be drawn with number_line_compare \(.*two lesson numbers.*\); it is drawn as number_line, the create's fields read as number_line's$/u);
+});
+
+// Review of #244, round 2: the reviewer's case. A swap the outline holds, in a first section the program cannot keep for
+// another reason (a moment's delivery): the swap goes back before section 1 is written again, so the retry is the
+// features' outline's and no outline is asked for. The calls are those of the same reply without names (main's).
+test("a swap whose first section is not kept goes back before section 1 is written again: main's calls, no outline asked", async () => {
+  const offered = ["number_line", "number_line_compare"];
+  const defect = (creates, first) => { first.moments[0].delivery = 5; };
+  const main = await generate("number_line", offered, defect, undefined, { attempts: 2 });
+  const run = await generate("number_line", offered, (creates, first) => { named("number_line_compare")(creates); defect(creates, first); }, undefined, { attempts: 2 });
+  assert.equal(main.error, undefined, main.error);
+  assert.equal(run.error, undefined, run.error);
+  assert.deepEqual(main.calls, ["bootstrap", "section", "section"]);
+  assert.deepEqual(run.calls, main.calls);
+  assert.equal(run.lesson, main.lesson);
+  assert.equal(run.outline.course_visuals[0].capability, "number_line");
+  assert.deepEqual(run.differs, [{
+    kind: "course_visual_component_set", section: 1, capability: "number_line",
+    detail: "course visual 1: its features (number_line) match number_line; its create names number_line_compare, not used: section 1 as the reply wrote it was not kept ($lessonPlan.sections[0].moments[0].delivery: unsupported delivery); it is drawn as number_line, the create's fields read as number_line's",
+  }]);
+});
+
+// Review of #244, round 2: section 1 read again after a swap goes back asks no "visual_parameters" request twice.
+test("two visuals: one swap goes back, the other's missing field is asked for once", async () => {
+  const offered = ["number_line", "number_line_compare", "figure"];
+  const figure = { frame: "plain", points: [{ name: "A", x: "0", y: "0" }, { name: "B", x: "4", y: "0" }], segments: [{ from: "A", to: "B" }] };
+  // The figure is created first in the moment, so compiling meets its missing field before the line's.
+  const planHabit = (plan) => {
+    const first = plan.sections[0];
+    first.reusable_items.push({ kind: "board_item", board_kind: "visual", capability: "figure" });
+    first.moments[0].actions.unshift({ action: "create", kind: "visual", role: "main_visual", content: { capability: "figure", parameters: { figure } },
+      placement: { relation: "new_region" }, reusable_item: first.reusable_items.length });
+  };
+  const withoutFigure = (creates) => { for (const create of creates) if (create.content.parameters.figure) delete create.content.parameters.figure; };
+  const main = await generate("number_line", offered, withoutFigure, undefined, { planHabit });
+  const run = await generate("number_line", offered, (creates) => {
+    const names = creates.map((create) => ("figure" in create.content.parameters ? "figure" : "number_line_compare"));
+    withoutFigure(creates);
+    creates.forEach((create, index) => { create.content.parameters = { component: names[index], ...create.content.parameters }; });
+  }, undefined, { planHabit });
+  assert.equal(main.error, undefined, main.error);
+  assert.equal(run.error, undefined, run.error);
+  assert.equal(main.calls.filter((part) => part === "visual_parameters").length, 1, JSON.stringify(main.calls));
+  assert.deepEqual(run.calls, main.calls, "one visual_parameters request, as without names");
+  assert.equal(run.lesson, main.lesson);
+  const line = run.outline.course_visuals.findIndex((visual) => visual.capability === "number_line");
+  assert.ok(line >= 0, JSON.stringify(run.outline.course_visuals));
+  assert.equal(run.differs.length, 1, JSON.stringify(run.differs));
+  assert.match(run.differs[0].detail, /its create names number_line_compare, not used: section 1 cannot be drawn with number_line_compare \(.*two lesson numbers.*\); it is drawn as number_line/u);
 });
 
 test("a later create of the same visual naming another component is left out, recorded, never compiled with that component", async () => {

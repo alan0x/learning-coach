@@ -3857,6 +3857,42 @@ export async function generateLessonPlanWithModel(
     }
     return { outline: chosen, accepted, decisions };
   };
+  type CreateComponentDecision = ReturnType<typeof decideCreateComponents>["decisions"][number];
+  /**
+   * The first request's decisions on named components while their outline stands (review of #244, rounds 1 and 2):
+   * the outline as its features match, the outline with the swaps (`swapped`, while any stands), and the records, which
+   * are emitted once section 1 is accepted on that outline (`emitCreateComponentRecords`), so a record never describes
+   * a swap that did not last or an outline that was dropped.
+   */
+  let createSwaps: {
+    features: LessonPlanOutline;
+    swapped?: LessonPlanOutline;
+    decisions: CreateComponentDecision[];
+    leftOut: Array<{ capability: LessonPlanCapability; detail: string }>;
+  } | undefined;
+  /** The swapped visuals back to their features' components, with why (never an excluded component or a new outline). */
+  const revertCreateSwaps = (why: (named: LessonPlanCapability) => string) => {
+    if (!createSwaps?.swapped) return;
+    for (const decision of createSwaps.decisions) decision.why ??= why(decision.named);
+    createSwaps.swapped = undefined;
+    outline = createSwaps.features;
+  };
+  const emitCreateComponentRecords = async () => {
+    const state = createSwaps;
+    createSwaps = undefined;
+    if (!state || (outline !== state.features && outline !== state.swapped)) return;
+    for (const { position, features, matched, named, why } of state.decisions) {
+      await options.on_program_adjustment?.({
+        kind: "course_visual_component_set", section: 1, capability: why === undefined ? named : matched, reason: "create_component_differs",
+        detail: why === undefined
+          ? `course visual ${position}: its features (${features.join(", ")}) match ${matched}; its create names ${named}, which draws them too, so it is drawn as ${named} in every section`
+          : `course visual ${position}: its features (${features.join(", ")}) match ${matched}; its create names ${named}, not used: ${why}; it is drawn as ${matched}, the create's fields read as ${matched}'s`,
+      });
+    }
+    for (const { capability, detail } of state.leftOut) {
+      await options.on_program_adjustment?.({ kind: "course_visual_component_set", section: 1, capability, reason: "create_component_differs", detail });
+    }
+  };
   const reportFirstSlot = async () => {
     if (!firstSlot || !outline) return;
     await options.on_program_adjustment?.({
@@ -3891,6 +3927,8 @@ export async function generateLessonPlanWithModel(
   // a supporting visual it removes) stay as they are; a card's question it cannot show (`LESSON_PLAN_CARD_LIMIT`) keeps
   // its own fallback; a field the program builds from the reply (`lowered` has it) is not asked for. Returns the
   // completed section, or undefined when nothing was asked or the answer is unusable.
+  // The answers of "visual_parameters" requests, by create (`requestMissingVisualParameters`); undefined: none usable.
+  const visualParametersAnswers = new Map<string, Record<string, unknown> | undefined>();
   const requestMissingVisualParameters = async (
     written_section: unknown,
     outline: LessonPlanOutline,
@@ -3966,6 +4004,18 @@ export async function generateLessonPlanWithModel(
     const { entry, keyed, moment, position, capability, content, written, missing } = found;
     const section_narration = moments.map((each) => (isEntry(each) ? each.narration : undefined));
     const detail = `section 1, course visual ${position} (${capability}): created without ${missing.join(", ")}`;
+    // The same create asked for once: section 1 read again after a swap goes back (review of #244, round 2) takes the
+    // answer it had, or goes on without one, with no second request.
+    const key = JSON.stringify([position, capability, written, content.numbers ?? null]);
+    if (visualParametersAnswers.has(key)) {
+      const answered = visualParametersAnswers.get(key);
+      if (answered === undefined) return undefined;
+      const again = { ...content, parameters: { ...written, ...answered } };
+      if (keyed !== undefined) (section.course_visual_creates as Record<string, Record<string, unknown>>)[keyed]!.content = again;
+      else entry.content = again;
+      return section;
+    }
+    visualParametersAnswers.set(key, undefined);
     try {
       modelCalls += 1;
       const raw = await model({
@@ -3989,6 +4039,7 @@ export async function generateLessonPlanWithModel(
       const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability as LessonPlanCapability) as Record<string, unknown> | undefined;
       const parameters = parsed?.parameters;
       if (!isEntry(parameters)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
+      visualParametersAnswers.set(key, parameters);
       const completed = { ...content, parameters: { ...written, ...parameters } };
       if (keyed !== undefined) (section.course_visual_creates as Record<string, Record<string, unknown>>)[keyed]!.content = completed;
       else entry.content = completed;
@@ -4169,11 +4220,13 @@ export async function generateLessonPlanWithModel(
       noteModelNumberDrops(firstSection, numberDrops);
       return specializeDraft(firstSection, plan, []);
     };
-    // Section 1 against `plan`, its creates fitted to it; returns the fault the outline owns, if compiling meets one.
+    // Section 1 against `plan`, its creates fitted to it: the fault the outline owns, if compiling meets one, and the
+    // section's own refusal, reported by the caller once section 1 is read for the last time.
     const writeFirstSection = async (plan: LessonPlanOutline) => {
       const fitted = fitCreatesToOutline(bootstrap.first_section, created.creates, plan);
       bootstrappedFirstSection = undefined;
       sectionErrors.delete(1);
+      let refused: unknown;
       try {
         // A created visual written without its required fields: those fields only are asked for, and the section is
         // lowered again with them (`requestMissingVisualParameters`), whether lowering or compiling refused it.
@@ -4191,35 +4244,43 @@ export async function generateLessonPlanWithModel(
         if (completed !== undefined) bootstrappedFirstSection = lowerFirstSection(completed, plan);
       } catch (error) {
         sectionErrors.set(1, error);
-        await options.on_rejected_part?.({
-          label: "lesson-plan-section",
-          section: 1,
-          attempt: 1,
-          error: rejectionDetails(error),
-        });
+        refused = error;
       }
       // Compile the first section against its outline now: a fault the outline owns (values no number
       // line can show) rejects the whole bootstrap, so the outline is asked again, without that visual.
       // Any other compile fault is the section's, and acceptSection retries it as before.
       let fault: unknown;
+      let compileError: unknown;
       if (bootstrappedFirstSection) {
         try {
           compilePrefix(plan, [bootstrappedFirstSection], options.compile);
         } catch (error) {
+          compileError = error;
           if (isOutlineOwnedFault(error)) fault = error;
         }
       }
-      return { fault, records: fitted.records };
+      const clean = bootstrappedFirstSection !== undefined && compileError === undefined;
+      return { fault, refused, clean, failure: refused ?? compileError, records: fitted.records };
     };
+    createSwaps = { features: featuresOutline, ...(decided.accepted.size ? { swapped: outline } : {}), decisions: decided.decisions, leftOut: [] };
     let written = await writeFirstSection(outline);
-    // A fault the outline owns where a visual is drawn as its create's component: the visuals go back to their features'
-    // components and section 1 is read again, so the switch never asks for the outline again.
-    if (written.fault && decided.accepted.size > 0) {
-      const message = written.fault instanceof Error ? written.fault.message : String(written.fault);
-      for (const decision of decided.decisions) decision.why ??= `section 1 cannot be drawn with ${decision.named} (${message})`;
-      decided.accepted.clear();
-      outline = featuresOutline;
-      written = await writeFirstSection(outline);
+    // A swap stands only on the section the reply wrote for it: where that section is not kept as written (refused,
+    // or a compile fault, the outline's or its own), the visuals go back to their features' components and section 1 is
+    // read again, so a retry and any outline request are those of the features' outline (review of #244, round 2).
+    if (createSwaps.swapped && !written.clean) {
+      const failure = written.fault ?? written.failure;
+      const message = failure instanceof Error ? failure.message : String(failure);
+      revertCreateSwaps((named) => written.fault ? `section 1 cannot be drawn with ${named} (${message})` : `section 1 as the reply wrote it was not kept (${message})`);
+      written = await writeFirstSection(outline!);
+    }
+    createSwaps.leftOut = written.records;
+    if (written.refused !== undefined) {
+      await options.on_rejected_part?.({
+        label: "lesson-plan-section",
+        section: 1,
+        attempt: 1,
+        error: rejectionDetails(written.refused),
+      });
     }
     const outlineFault = written.fault;
     if (outlineFault) {
@@ -4228,18 +4289,6 @@ export async function generateLessonPlanWithModel(
       bootstrappedFirstSection = undefined;
       sectionErrors.delete(1);
       throw outlineFault;
-    }
-    // Recorded once the outline is accepted (review of #244, round 1).
-    for (const { position, features, matched, named, why } of decided.decisions) {
-      await options.on_program_adjustment?.({
-        kind: "course_visual_component_set", section: 1, capability: why === undefined ? named : matched, reason: "create_component_differs",
-        detail: why === undefined
-          ? `course visual ${position}: its features (${features.join(", ")}) match ${matched}; its create names ${named}, which draws them too, so it is drawn as ${named} in every section`
-          : `course visual ${position}: its features (${features.join(", ")}) match ${matched}; its create names ${named}, not used: ${why}; it is drawn as ${matched}, the create's fields read as ${matched}'s`,
-      });
-    }
-    for (const { capability, detail } of written.records) {
-      await options.on_program_adjustment?.({ kind: "course_visual_component_set", section: 1, capability, reason: "create_component_differs", detail });
     }
   } catch (error) {
     const partialResponse = partialModelResponse(error);
@@ -5007,8 +5056,23 @@ export async function generateLessonPlanWithModel(
   const acceptFirstSection = async (): Promise<LessonPlanGenerationResult | undefined> => {
     try {
       await acceptSection(1, bootstrappedFirstSection);
+      // The records of the first request's named components, now that section 1 stands on their outline.
+      await emitCreateComponentRecords();
       return undefined;
     } catch (error) {
+      // A fault the outline owns on a visual drawn as its create's component (or one that names no picture) while the
+      // swap stands: the visuals go back to their features' components and section 1 is written again, never a
+      // component excluded or an outline asked for because of the swap (review of #244, round 2).
+      if (createSwaps?.swapped && outline === createSwaps.swapped && (isOutlineOwnedFault(error) || isOutlineNumbersFault(error))) {
+        const picture = (error instanceof LessonPlanError ? error.capability : undefined) ?? faultingPicture(error, 1);
+        if (picture === undefined || createSwaps.decisions.some((decision) => decision.why === undefined && decision.named === picture)) {
+          const message = error instanceof Error ? error.message : String(error);
+          revertCreateSwaps((named) => `section 1 cannot be drawn with ${named} (${message})`);
+          bootstrappedFirstSection = undefined;
+          sectionErrors.delete(1);
+          return acceptFirstSection();
+        }
+      }
       // A question a card cannot show as stated (`LESSON_PLAN_CARD_LIMIT`): the card goes from section 1 in place, the
       // outline kept, and section 1 is written once more without it (the attempt that drew it is not a repair). Only
       // when that outline would not be valid does the outline restart below take the card out instead.
