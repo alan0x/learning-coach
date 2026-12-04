@@ -195,7 +195,9 @@ export function checkPayloadCeilings(report, ceilings) {
  * the figure adopted on 2026-12-03 and the two components built on it adopted on 2026-12-04. Since 2026-11-29 every
  * request offers the components Jev picked (none without scores), and a request offering every recipe is past the
  * provider's schema budget, so the digests hold the requests as they were before those adoptions, byte for byte; the
- * adopted recipes' own tests and the schema budget guard hold theirs.
+ * adopted recipes' own tests and the schema budget guard hold theirs. Since a create names its component when several are
+ * offered (decision 1A, 2026-12-04), these first requests are past the budget too (15.1 to 15.7 KB, both decimal steps
+ * opened): the offer stays the digests' own, a request no entry point sends.
  */
 export const ADOPTED_2026_11_29 = ["place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"];
 export const ADOPTED_2026_12_03 = ["figure"];

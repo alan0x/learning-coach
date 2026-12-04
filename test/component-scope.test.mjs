@@ -144,8 +144,11 @@ test("a picked set changes every request: schema enums, recipe properties, catal
   assert.equal(prompt.visual_recipes.length, 2);
   assert.ok(JSON.parse(broad.requests[0].prompt).visual_recipes.length > 2);
   const section = first.response_schema.properties.course.properties.first_section;
-  // Recipe-specific parameters: the function plot's and the number line's only (the program names the recipe).
-  const parameters = Object.keys(section.properties.moments.items.properties.visual_creates.items.properties.content.properties.parameters.properties);
+  // Recipe-specific parameters: the function plot's and the number line's only, one branch each, named by the create
+  // (decision 1A, 2026-12-04).
+  const branches = section.properties.moments.items.properties.visual_creates.items.properties.content.properties.parameters.anyOf;
+  assert.deepEqual(branches.map((branch) => branch.properties.component.enum), [["function_plot"], ["number_line"]]);
+  const parameters = branches.flatMap((branch) => Object.keys(branch.properties));
   assert.ok(parameters.includes("formulas"));
   assert.equal(parameters.includes("solids"), false);
   assert.equal(parameters.includes("leg_a"), false);

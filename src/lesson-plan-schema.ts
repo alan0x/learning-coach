@@ -378,7 +378,8 @@ function actionCollectionSchemas(
   };
   // A create writes its parameters whenever an offered component needs some (owner, 2026-12-02, after paid run 4's
   // FIG-07: with two offered, a figure was created with none). With one offered its own fields are required too
-  // (`visualParametersSchema`); with more, the create names no component, so Coach asks for a missing component's
+  // (`visualParametersSchema`); with more, the first request's create names its component and that component's fields
+  // are required (`createsNameTheirComponent`, decision 1A, 2026-12-04). A create that still lacks one is asked for its
   // fields on their own (`buildLessonPlanVisualParametersJsonSchema`).
   const requireVisualParameters = allowedCapabilities.some((capability) => LESSON_PLAN_CAPABILITY_REGISTRY[capability].required_model_schema_parameters.length > 0);
   return {
@@ -630,6 +631,45 @@ function outlineShape(value: unknown): LessonPlanOutline {
   return outline as LessonPlanOutline;
 }
 
+/**
+ * A create names its component when several are offered (owner, 2026-12-04, decision 1A). With one parameters object
+ * holding every offered component's fields, a create named no component, so no component's fields could be required:
+ * the data chart left out `chart_rows` in 5 of 5 paid-run lessons with two offered, and paid run 4's FIG-07 created a
+ * figure without its own field. Here each `visual_creates` collection offering more than one component takes its
+ * `parameters` as one branch per offered component, in the offered order: its name first (`component`), then that
+ * component's own fields, cut from the merged object as the request built it (its number names, its enums), with the
+ * component's required fields required. The create's `content` requires `parameters`. With one component offered, or
+ * none, the schema is returned as built, byte for byte. Only the schema sent is branched: a reply is read against the
+ * merged shape, after the program takes `component` out (`takeCreateComponents`).
+ */
+function createsNameTheirComponent(schema: LessonPlanJsonSchema, offered: readonly LessonPlanCapability[]): LessonPlanJsonSchema {
+  if (offered.length < 2) return schema;
+  const branches = (merged: Record<string, unknown>) => offered.map((capability) => {
+    const own = new Set(Object.keys(visualParametersSchema([capability]).properties as Record<string, unknown>));
+    const properties = Object.fromEntries(Object.entries(merged).filter(([name]) => own.has(name))
+      .map(([name, property]) => [name, structuredClone(property)]));
+    const required = LESSON_PLAN_CAPABILITY_REGISTRY[capability].required_model_schema_parameters.filter((name) => name in properties);
+    return object({ component: { enum: [capability] }, ...properties }, ["component", ...required]);
+  });
+  const visit = (candidate: unknown): void => {
+    if (Array.isArray(candidate)) { candidate.forEach(visit); return; }
+    if (!candidate || typeof candidate !== "object") return;
+    for (const [key, child] of Object.entries(candidate as Record<string, unknown>)) {
+      const content = key === "visual_creates"
+        ? ((child as { items?: { properties?: { content?: LessonPlanJsonSchema } } } | undefined)?.items?.properties?.content)
+        : undefined;
+      const contentProperties = content?.properties as Record<string, LessonPlanJsonSchema> | undefined;
+      const merged = contentProperties?.parameters?.properties as Record<string, unknown> | undefined;
+      if (!content || !contentProperties || !merged) { visit(child); continue; }
+      contentProperties.parameters = { anyOf: branches(merged) };
+      const required = Array.isArray(content.required) ? content.required as string[] : [];
+      content.required = required.includes("parameters") ? required : [...required, "parameters"];
+    }
+  };
+  visit(schema);
+  return schema;
+}
+
 /** The first request's section 1, offering `offered` (every recipe unless a host picked the lesson's components). */
 function bootstrapPermissiveOutline(offered: readonly LessonPlanCapability[] = capabilityNames): LessonPlanOutline {
   return {
@@ -694,7 +734,7 @@ export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered
   }
   return withinProviderBudget(vertexCompatible(object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
+    first_section: createsNameTheirComponent(lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true), offered),
   }, ["outline", "first_section"])));
 }
 
@@ -704,7 +744,7 @@ export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0
   }
   const course = object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
+    first_section: createsNameTheirComponent(lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true), offered),
   }, ["outline", "first_section"]);
   course.nullable = true;
   return withinProviderBudget(vertexCompatible(object({
@@ -720,7 +760,7 @@ export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCou
   }
   const course = object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
+    first_section: createsNameTheirComponent(lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true), offered),
   }, ["outline", "first_section"]);
   course.nullable = true;
   return withinProviderBudget(vertexCompatible(object({

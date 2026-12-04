@@ -2933,8 +2933,11 @@ test("the exact section schema withholds viewport parameters and the program com
   const visual = firstSectionSchema.properties.moments.items.properties.visual_creates.items;
   assert.equal("course_visual" in visual.properties, true);
   assert.equal("reusable_item" in visual.properties, true);
+  // Every recipe offered: one branch of parameters per component (decision 1A), none with a viewport field.
+  const branches = visual.properties.content.properties.parameters.anyOf;
+  assert.ok(branches.length > 1);
   for (const field of ["x_min", "x_max", "y_min", "y_max", "samples"]) {
-    assert.equal(field in visual.properties.content.properties.parameters.properties, false);
+    for (const branch of branches) assert.equal(field in branch.properties, false);
   }
   const plot = generated.lesson.steps[0].beats[0].actions.find(
     (action) => action.do === "write" && action.kind === "plot",
