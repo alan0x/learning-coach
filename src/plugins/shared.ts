@@ -4,7 +4,7 @@
 // and the recipe rules in its prompts from the installed plugins.
 import { SHARED_PLUGIN_MANIFEST } from "octos-lesson-language/plugin-shared";
 import type { CoachSubjectPlugin } from "./types.js";
-import { CHART_LINE_KINDS, CHART_MOVE_TARGETS, CHART_PARAMETERS, CHART_TYPES, MODEL_CHART_SHOWS } from "./data-chart.js";
+import { CHART_LINE_KINDS, CHART_MOVE_TARGETS, CHART_NUMBER_LIMIT, CHART_PARAMETERS, CHART_SLIDER_NAMES, CHART_TYPES, MODEL_CHART_SHOWS } from "./data-chart.js";
 
 export const PROCESS_DIAGRAM_CONTRACT = {
   min_steps: 2,
@@ -80,7 +80,9 @@ export const SHARED_PLUGIN = {
       chart_line: { type: "object", properties: { slope: TEXT, height: TEXT } },
       chart_line_label: TEXT,
       chart_build_up: { type: "boolean" },
-      chart_slider: { type: "array", items: TEXT },
+      // A lesson number's name, as the outline numbers them (n1 is its first); typed, so it is never another name the
+      // request uses (paid run 5, CH-03 wrote the chart's number input "chart_number_1" there and in its row).
+      chart_slider: { type: "array", maxItems: CHART_NUMBER_LIMIT, items: { enum: CHART_SLIDER_NAMES } },
     },
   },
   prompt_rules: {

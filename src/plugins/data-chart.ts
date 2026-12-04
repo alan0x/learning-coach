@@ -52,6 +52,9 @@ export const CHART_ROW_LIMITS: Readonly<Record<ChartType, number>> = {
 /** Lesson numbers one chart follows: one data value, or a line's tilt and height. */
 export const CHART_NUMBER_LIMIT = 2;
 
+/** The names chart_slider takes: a lesson number's, n1 to n16 (the outline plans at most 16). */
+export const CHART_SLIDER_NAMES: string[] = Array.from({ length: 16 }, (_unused, index) => `n${index + 1}`);
+
 /**
  * The targets a later moment writes on a chart whose data appears step by step: how many rows (in the order written)
  * the chart shows after the move, all of them, or all of them with the line of best fit (`best_fit`). A count, never "one more": the model states what its speech shows

@@ -21927,6 +21927,7 @@ var CHART_ROW_LIMITS = {
   line: PLOT_CHART_LIMITS.pairs
 };
 var CHART_NUMBER_LIMIT = 2;
+var CHART_SLIDER_NAMES = Array.from({ length: 16 }, (_unused, index) => `n${index + 1}`);
 var CHART_MOVE_TARGETS = [
   ...Array.from({ length: Math.max(...Object.values(CHART_ROW_LIMITS)) }, (_unused, index) => String(index + 1)),
   "all",
@@ -22271,7 +22272,9 @@ var SHARED_PLUGIN = {
       chart_line: { type: "object", properties: { slope: TEXT, height: TEXT } },
       chart_line_label: TEXT,
       chart_build_up: { type: "boolean" },
-      chart_slider: { type: "array", items: TEXT }
+      // A lesson number's name, as the outline numbers them (n1 is its first); typed, so it is never another name the
+      // request uses (paid run 5, CH-03 wrote the chart's number input "chart_number_1" there and in its row).
+      chart_slider: { type: "array", maxItems: CHART_NUMBER_LIMIT, items: { enum: CHART_SLIDER_NAMES } }
     }
   },
   prompt_rules: {
