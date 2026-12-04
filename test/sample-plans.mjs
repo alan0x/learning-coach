@@ -45,7 +45,39 @@ export function samplePlan(capability) {
   const plan = samplePlanOf(capability);
   return capability === "place_value_times_ten" ? asTimesTenSample(plan) : capability === "place_value_trade" ? asTradeSample(plan)
     : capability === "make_ten" ? asMakeTenSample(plan) : capability === "place_value_compare" ? asCompareSample(plan)
-    : capability === "figure" ? asFigureSample(plan) : plan;
+    : capability === "figure" ? asFigureSample(plan) : capability === "right_triangle_leg" ? asRightTriangleLegSample(plan)
+    : capability === "point_mirror_in_axis" ? asPointMirrorSample(plan) : plan;
+}
+
+/** Sets a sample's lesson numbers, its animation's end and its slider task's value (the generic ones fit neither). */
+function withNumbers(plan, numbers, { animateTo, target, prompt }) {
+  plan.numbers = numbers;
+  const actions = plan.sections[0].moments[0].actions;
+  actions.find((action) => action.action === "animate").end_value = animateTo;
+  Object.assign(plan.sections[0].student_activities[0], { value: target, prompt });
+  return plan;
+}
+
+/**
+ * The right triangle with one leg on a lesson number (owner, 2026-12-03; adopted 2026-12-04): hypotenuse 5 m, the known
+ * leg 3 m on the slider (1 to 4 m, below the hypotenuse), the other leg following; as test/figure-implementations does.
+ */
+function asRightTriangleLegSample(plan) {
+  plan.sections[0].moments[0].actions[0].content.parameters = { leg: 3, hypotenuse: 5, length_unit: "m", corner_label: "C", leg_end_label: "A", other_end_label: "B" };
+  return withNumbers(plan, [{ initial: 3, min: 1, max: 4, label: "known leg", unit: "m", student_control: { kind: "slider", step: 0.05 } }],
+    { animateTo: 4, target: 4, prompt: "Move the known leg to 4 m." });
+}
+
+/**
+ * A point and its mirror image in the y axis (owner, 2026-12-03; adopted 2026-12-04): the point (3, 2), its x and y on
+ * the lesson's two numbers; as test/figure-implementations does.
+ */
+function asPointMirrorSample(plan) {
+  plan.sections[0].moments[0].actions[0].content.parameters = { point_x: 3, point_y: 2, mirror_axis: "y", point_label: "B", image_label: "A" };
+  return withNumbers(plan, [
+    { initial: 3, min: 1, max: 6, label: "x", student_control: { kind: "slider", step: 0.05 } },
+    { initial: 2, min: 0, max: 4, label: "y" },
+  ], { animateTo: 5, target: 5, prompt: "Move the point's x to 5." });
 }
 
 /**
@@ -156,7 +188,9 @@ function samplePlanOf(capability) {
           ? 5
           : capability === "make_ten"
             ? 6
-            : 1;
+            : capability === "point_mirror_in_axis"
+              ? 2
+              : 1;
   // The number line's question types (decisions 0013 and 0016): the parameters each one needs.
   const numberLineParameters = { number_line_solution: { relation: "x>a" }, number_line_rounding: { place: "tens" } }[capability];
   const hasNumber = numberCount > 0;

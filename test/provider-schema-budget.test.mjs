@@ -93,7 +93,9 @@ test("the guard: with no component offered every first request is within the pro
 // paid run 4 (2026-12-02), figure + solid_3d + place_value_trade, a set Jev has never picked in 94 scored questions, is
 // 14,098 B before the fallback and at most 13,785 B as sent (every request variant); Gemini accepted that set's opened
 // request (13,479 B) and a 13,996 B one (probes, 2026-12-02). Past the budget even opened, the guard fails.
-// Since the figure was adopted (2026-12-03) the same check runs on the default catalog too, production's own offer.
+// Since the figure was adopted (2026-12-03) the same check runs on the default catalog too, production's own offer. The
+// two components built on it (adopted 2026-12-04) are smaller than the three largest, which stay figure, solid_3d and
+// place_value_trade (at most 13,811 B as sent, before and after).
 test("the guard: any COMPONENT_PICK_MAX of the offered recipes keeps every first request within the budget, with the trials off and with every trial on", () => {
   for (const trials of [[], api.TRIAL_RECIPES]) {
   const result = withTrials(`
@@ -130,11 +132,11 @@ test("the guard: any COMPONENT_PICK_MAX of the offered recipes keeps every first
 
 test("within the budget nothing changes; past it, the first section's decimals open a step at a time, the outline's keep their range", () => {
   // \`offered\`: the recipes the request offers (absent: every offered recipe, which no Coach entry point sends since
-  // 2026-11-29, but a library caller may). "before" is the catalog before the four place-value cards (2026-11-29) and
-  // the figure (2026-12-03) were adopted.
+  // 2026-11-29, but a library caller may). "before" is the catalog before the four place-value cards (2026-11-29), the
+  // figure (2026-12-03) and the two components built on it (2026-12-04) were adopted.
   const shape = (trials, builder, offered) => withTrials(`
     const api = await import(${here("../lesson-plan.js")});
-    const cards = ["place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "figure"];
+    const cards = ["place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "figure", "right_triangle_leg", "point_mirror_in_axis"];
     const before = api.RECIPE_CATALOG_ORDER.filter((name) => !cards.includes(name));
     const offered = ${offered ?? "undefined"};
     const schema = api[${JSON.stringify(builder)}](2, offered);

@@ -66,9 +66,14 @@ export const RECIPE_CATALOG_ORDER = [
   "place_value_compare",
   // The figure, the geometry drawing component (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1): adopted by the
   // owner on 2026-12-03 after five paid runs on its 8 example questions and the owner's reviews ("I approve enabling the
-  // geometry drawing component by default"). Last, where the runs offered it. The two components built on it
-  // (right_triangle_leg, point_mirror_in_axis; paid run 6) stay trials.
+  // geometry drawing component by default"). Last, where the runs offered it.
   "figure",
+  // The two components built on the figure (the third track: a named component with inputs; figure-implementations.ts):
+  // adopted by the owner on 2026-12-04 ("Enable both components by default"), after paid run 6 and the owner's reply to
+  // its result (2026-12-03: its two open problems left unresolved for now). Last, after the figure, in the order the trial offered them. A lesson is offered them only when Jev's scores pick
+  // them (their Jev lines: OLL 7b9da49).
+  "right_triangle_leg",
+  "point_mirror_in_axis",
 ] as const satisfies readonly (keyof AllRecipes)[];
 
 /**
@@ -85,7 +90,7 @@ export const RETIRED_RECIPES = ["cube_with_section"] as const satisfies readonly
  * offers it by naming it in LEARNING_COACH_TRIAL_RECIPES (comma-separated);
  * a trial recipe goes after the catalog.
  */
-export const TRIAL_RECIPES = ["constant_speed_motion", "fraction_model", "right_triangle_leg", "point_mirror_in_axis", "data_chart"] as const satisfies readonly (keyof AllRecipes)[];
+export const TRIAL_RECIPES = ["constant_speed_motion", "fraction_model", "data_chart"] as const satisfies readonly (keyof AllRecipes)[];
 
 /** The trial recipes a comma-separated list names, in TRIAL_RECIPES order. */
 export function enabledTrialRecipes(list: string | undefined): Array<typeof TRIAL_RECIPES[number]> {
@@ -152,7 +157,7 @@ export const SCHEMA_PROPERTY_ORDER = [
   "place_value_compare_question",
   // The figure recipe (OLL decision 0030; instrument plan phase 1; a trial until 2026-12-03); last, so requests without it keep their order.
   "figure",
-  // The implementations on the figure (owner, 2026-12-03); last, so requests without them keep their order.
+  // The implementations on the figure (owner, 2026-12-03; trials until 2026-12-04); last, so requests without them keep their order.
   "leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label", "point_x", "point_y", "mirror_axis", "point_label", "image_label",
   // The data chart trial recipe (OLL decision 0031; instrument plan phase 2); last, so requests without it keep their order.
   "chart_type", "chart_rows", "chart_unit", "icon_value", "chart_show", "chart_line", "chart_line_label", "chart_build_up",

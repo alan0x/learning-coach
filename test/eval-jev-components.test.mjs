@@ -46,36 +46,50 @@ test("the question is the component probe's: one choice over the lines and none,
   assert.equal(request.model, "jev-latest");
 });
 
-test("a trial's line kept apart joins the question only when its trial is named, after the standing lines", async () => {
+// The two components built on the figure were trials with their lines kept apart (run 6 asked Jev with them) until the
+// owner adopted both on 2026-12-04: their lines are standing lines now, in OLL 7b9da49's words (MATH_COMPONENT_LINES),
+// where the triangle's no longer names a control ("on a slider" became "that changes").
+const ADOPTED_LINES = {
+  right_triangle_leg: "A right triangle with a hypotenuse of fixed length and one known leg that changes, the other leg following: finding a missing leg with the Pythagorean theorem.",
+  point_mirror_in_axis: "A point on x-y coordinate axes and its mirror image in the x-axis or the y-axis, moving together with both coordinates shown: reflection in an axis and how the coordinates change.",
+};
+
+test("a trial's line is kept apart; the two components built on the figure are standing lines since 2026-12-04, after the figure", async () => {
   const lines = JSON.parse(await readFile(new URL("../eval/jev-component-lines.json", import.meta.url), "utf8"));
   const trialLines = JSON.parse(await readFile(new URL("../eval/jev-component-lines-trial.json", import.meta.url), "utf8"));
   for (const id of Object.keys(trialLines)) { assert.ok(api.TRIAL_RECIPES.includes(id), id); assert.equal(id in lines, false, id); }
+  assert.deepEqual(Object.keys(lines).slice(-3), ["figure", "right_triangle_leg", "point_mirror_in_axis"]);
+  for (const [id, line] of Object.entries(ADOPTED_LINES)) {
+    assert.equal(lines[id], line, id);
+    assert.equal(id in trialLines, false, id);
+    assert.ok(api.RECIPE_CATALOG_ORDER.includes(id), id);
+  }
   assert.deepEqual(jevComponentLines(), lines);
+  // Naming an adopted component, as a trial run once did, changes nothing.
   assert.deepEqual(jevComponentLines(["figure"]), lines);
-  assert.deepEqual(Object.keys(jevComponentLines(["figure", "right_triangle_leg"])), [...Object.keys(lines), "right_triangle_leg"]);
-  assert.deepEqual(Object.keys(jevComponentLines(["point_mirror_in_axis", "right_triangle_leg"])), [...Object.keys(lines), "right_triangle_leg", "point_mirror_in_axis"]);
-  // Described by the object, never by a test question's story.
-  for (const line of Object.values(trialLines)) assert.doesNotMatch(line, /ladder|wall|\(\s*-?\d/u);
+  assert.deepEqual(jevComponentLines(["figure", "right_triangle_leg", "point_mirror_in_axis"]), lines);
+  // Described by the object, never by a test question's story, and naming no control (owner, 2026-11-24).
+  for (const line of [...Object.values(ADOPTED_LINES), ...Object.values(trialLines)]) assert.doesNotMatch(line, /ladder|wall|slider|\(\s*-?\d/u);
 });
 
-test("the request asked carries each named trial's own line, and no line of a trial that is not named", async () => {
+test("the request asked carries every standing line, the two adopted components' included, whether or not they are named", async () => {
   const lines = JSON.parse(await readFile(new URL("../eval/jev-component-lines.json", import.meta.url), "utf8"));
-  const trialLines = JSON.parse(await readFile(new URL("../eval/jev-component-lines-trial.json", import.meta.url), "utf8"));
   const none = jevComponentQuestion().criteria.none;
   const { seen } = await stub(json(200, { model: "jev-7", answers: { component: { choice: "none", probabilities: { none: 1 } } } }), async (url) => {
     await jevComponents({ key: KEY, model: "jev-latest", url, trials: ["figure", "right_triangle_leg"] }).ask("q");
-    await jevComponents({ key: KEY, model: "jev-latest", url, trials: ["point_mirror_in_axis"] }).ask("q");
     await jevComponents({ key: KEY, model: "jev-latest", url, trials: ["right_triangle_leg", "point_mirror_in_axis"] }).ask("q");
     await jevComponents({ key: KEY, model: "jev-latest", url }).ask("q");
     await jevComponents({ key: KEY, model: "jev-latest", url, trials: ["data_chart"] }).ask("q");
   });
-  const [triangle, mirror, both, plain, chart] = seen.map((call) => call.body.questions.component.criteria);
-  assert.deepEqual(triangle, { ...lines, right_triangle_leg: trialLines.right_triangle_leg, none });
-  assert.deepEqual(mirror, { ...lines, point_mirror_in_axis: trialLines.point_mirror_in_axis, none });
-  assert.deepEqual(both, { ...lines, right_triangle_leg: trialLines.right_triangle_leg, point_mirror_in_axis: trialLines.point_mirror_in_axis, none });
-  assert.deepEqual(plain, { ...lines, none });
-  assert.deepEqual(chart, { ...lines, data_chart: trialLines.data_chart, none });
-  for (const line of Object.values(trialLines)) assert.ok(line.length > 40);
+  const [figureNamed, both, plain, chart] = seen.map((call) => call.body.questions.component.criteria);
+  for (const criteria of [figureNamed, both, plain]) assert.deepEqual(criteria, { ...lines, none });
+  for (const [id, line] of Object.entries(ADOPTED_LINES)) assert.equal(plain[id], line, id);
+  for (const line of Object.values(ADOPTED_LINES)) assert.ok(line.length > 40);
+  // A named trial's kept-apart line joins after every standing line, before none; unnamed, it stays out (review of #243).
+  const trialLines = JSON.parse(await readFile(new URL("../eval/jev-component-lines-trial.json", import.meta.url), "utf8"));
+  assert.deepEqual(Object.keys(chart), [...Object.keys(lines), "data_chart", "none"]);
+  assert.equal(chart.data_chart, trialLines.data_chart);
+  assert.equal("data_chart" in plain, false);
 });
 
 test("an answer's probabilities become component_scores Coach accepts; the key is sent, never returned", async () => {

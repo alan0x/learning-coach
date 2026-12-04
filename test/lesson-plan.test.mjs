@@ -111,7 +111,7 @@ test("the capability registry separates model teaching choices from program exec
 
 
 test("every registered visual capability has a fixed valid Lesson Plan sample", () => {
-  assert.equal(capabilities.length, 25);
+  assert.equal(capabilities.length, 27);
   assert.deepEqual([...LESSON_PLAN_CAPABILITY_NAMES].sort(), [...capabilities].sort());
   for (const capability of capabilities) {
     assert.deepEqual(
@@ -167,6 +167,8 @@ test("all fixed capability samples compile through the complete OLL validation p
     place_value_times_ten: ["place_value_times_ten"],
     place_value_compare: ["place_value_compare"],
     figure: ["geometry"],
+    right_triangle_leg: ["geometry"],
+    point_mirror_in_axis: ["geometry"],
   };
   for (const capability of capabilities) {
     const compiled = compileAndValidateLessonPlan(samplePlan(capability));

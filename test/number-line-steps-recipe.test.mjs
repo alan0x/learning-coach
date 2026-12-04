@@ -48,9 +48,9 @@ const passes = (id, result) => {
 
 test("the line in steps is offered by default, after the other number lines, where the trial put it (owner, 2026-11-15)", () => {
   assert.equal(api.TRIAL_RECIPES.includes("number_line_steps"), false);
-  // solid_3d follows it since 2026-11-18 (then the trading mat, the chart, since 2026-11-29 the four place-value cards
-  // and since 2026-12-03 the figure).
-  assert.deepEqual(api.LESSON_PLAN_CAPABILITY_NAMES.slice(-10, -7), ["number_line_rounding", "number_line_steps", "solid_3d"]);
+  // solid_3d follows it since 2026-11-18 (then the trading mat, the chart, since 2026-11-29 the four place-value cards,
+  // since 2026-12-03 the figure and since 2026-12-04 the two components built on it).
+  assert.deepEqual(api.LESSON_PLAN_CAPABILITY_NAMES.slice(-12, -9), ["number_line_rounding", "number_line_steps", "solid_3d"]);
   assert.equal(api.RECIPE_PLUGIN.number_line_steps, "math");
 });
 
