@@ -13056,6 +13056,8 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   // Decision 0030 amendment 3: where a line meets a circle, computed by the player (a point that keeps its distance from
   // a moving point while it lies on a line; an angle's arm ending on a circle); an older player has no such crossing.
   "geometry:line-circle-crossing": "0.24.0",
+  // A plot curve with `legend: false` (the data chart's line graph, decision 0031); an older player listed its formula.
+  "plot:curve-no-legend": "0.25.0",
   // Decision 0025: a card-level field bound by its bare name (the chart's number); an older player cannot place it.
   "value-bindings:card-field": "0.16.0",
   // Decision 0023 amendment 1: a row of blanks answered in one go; an older player has no such question.
@@ -14029,12 +14031,14 @@ function validateContentFragments(content, path) {
     return fragment.as;
   });
 }
-function collectAddressableContent(content, path = "/content") {
+var KIND_PART_FIELDS = { [DATA_CHART_KIND]: ["categories", "values"] };
+function kindPartFields(kind) {
+  return kind !== void 0 && Object.hasOwn(KIND_PART_FIELDS, kind) ? KIND_PART_FIELDS[kind] : [];
+}
+function collectAddressableContent(content, path = "/content", kind) {
   const result = validateContentFragments(content, path);
-  for (const field of ["curves", "points", "guides", "regions", "elements", "edges", "polygons", "regular_polygons", "circles", "segments", "arcs", "angle_marks", "objects", "sections", "highlights", "selections", "jumps", "intervals", "fractions", "places", "categories", "values"]) {
+  for (const field of ["curves", "points", "guides", "regions", "elements", "edges", "polygons", "regular_polygons", "circles", "segments", "arcs", "angle_marks", "objects", "sections", "highlights", "selections", "jumps", "intervals", "fractions", "places", ...kindPartFields(kind)]) {
     if (!content?.[field])
-      continue;
-    if ((field === "categories" || field === "values") && !Array.isArray(content[field]))
       continue;
     for (const [index, item] of content[field].entries()) {
       if (item?.as)
@@ -14961,6 +14965,8 @@ function validatePlotContent(action, path, variables) {
     const curve = rawCurve;
     requireString(curve.expression, `${curvePath}/expression`);
     validateCurveInterval(curve, curvePath);
+    if (curve.legend !== void 0 && typeof curve.legend !== "boolean")
+      fail("OLL_INVALID_OPERATION_PAYLOAD", `${curvePath}/legend`, "legend is true or false");
     if (curve.kind !== "implicit") {
       const expression = curve.expression.trim().replace(/^y\s*=/iu, "").trim();
       try {
@@ -15346,7 +15352,7 @@ function validateAuthoringLesson(document2, resourceContext = null) {
               fail("OLL_REFERENCE_NOT_FOUND", `${actionPath}/source/selection`, `Selection '${action.source.selection}' is not part of this lesson's ink`);
             }
           }
-          const fragments = collectAddressableContent(action.content, `${actionPath}/content`);
+          const fragments = collectAddressableContent(action.content, `${actionPath}/content`, action.kind);
           const uniqueFragments = /* @__PURE__ */ new Set();
           for (const fragment of fragments) {
             requireAlias(fragment, `${actionPath}/content`);
@@ -15526,7 +15532,7 @@ function validateAuthoringLesson(document2, resourceContext = null) {
             }
             revisedCard.kind.validateContent(action.content, `${actionPath}/content`, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", failPath, message));
           }
-          const revisedFragments = collectAddressableContent(action.content, `${actionPath}/content`);
+          const revisedFragments = collectAddressableContent(action.content, `${actionPath}/content`, dataChartNodes.has(resolved.alias) ? DATA_CHART_KIND : void 0);
           if (revisedFragments.length) {
             const unique = /* @__PURE__ */ new Set();
             for (const fragment of revisedFragments) {
@@ -15635,9 +15641,9 @@ function validateAuthoringLesson(document2, resourceContext = null) {
 function stableId(host, type, alias) {
   return `${host.lessonId}:${type}:${alias}`;
 }
-function normalizeAddressableContent(_host, nodeId, content) {
+function normalizeAddressableContent(_host, nodeId, content, kind) {
   const clone = structuredClone(content);
-  for (const field of ["fragments", "curves", "points", "guides", "regions", "elements", "edges", "polygons", "regular_polygons", "circles", "segments", "arcs", "angle_marks", "objects", "sections", "highlights", "selections", "jumps", "intervals", "fractions", "places", "categories", "values"]) {
+  for (const field of ["fragments", "curves", "points", "guides", "regions", "elements", "edges", "polygons", "regular_polygons", "circles", "segments", "arcs", "angle_marks", "objects", "sections", "highlights", "selections", "jumps", "intervals", "fractions", "places", ...kindPartFields(kind)]) {
     if (!Array.isArray(clone?.[field]))
       continue;
     clone[field] = clone[field].map((item) => {
@@ -15732,7 +15738,8 @@ function buildCanonicalRegistry(document2, host) {
           registry.set(action.as, {
             type: "node",
             id: stableId(host, "node", action.as),
-            fragments: new Set(collectAddressableContent(action.content))
+            kind: action.kind,
+            fragments: new Set(collectAddressableContent(action.content, void 0, action.kind))
           });
         } else if (action.do === "connect") {
           registry.set(action.as, { type: "connection", id: stableId(host, "connection", action.as), fragments: /* @__PURE__ */ new Set() });
@@ -15793,7 +15800,7 @@ function normalizeAction(action, context) {
         id: nodeId,
         kind: action.kind,
         role: action.role,
-        content: normalizeAddressableContent(host, nodeId, action.content),
+        content: normalizeAddressableContent(host, nodeId, action.content, action.kind),
         placement: normalizePlacement(registry, action.place),
         ...action.source ? { source: structuredClone(action.source) } : {},
         ...host.regionId ? { region_id: host.regionId } : {}
@@ -15888,7 +15895,7 @@ function normalizeAction(action, context) {
       op: "board.revise",
       target,
       revision: {
-        content: normalizeAddressableContent(host, target.node_id, action.content),
+        content: normalizeAddressableContent(host, target.node_id, action.content, registry.get(splitTarget(action.target, "target").alias)?.kind),
         reason: action.reason
       }
     };
@@ -21447,9 +21454,7 @@ var PLOT_CHART_IDS = {
   piece: (index) => `piece-${index + 1}`,
   series: "data",
   bestFit: "best-fit",
-  tiltLine: "tilt-line",
-  referenceA: "reference-a",
-  referenceB: "reference-b"
+  tiltLine: "tilt-line"
 };
 var tidy = (value2) => Number(value2.toPrecision(12));
 var text6 = (value2) => {
@@ -21482,7 +21487,17 @@ function planChartAxis(low, high) {
     max = 0;
   return { min: tidy(min), max: tidy(max) };
 }
+var NUMBER_NAME = /^[a-z][a-z0-9_]{0,63}$/u;
+function checkChartNumbers(numbers) {
+  for (const number of numbers) {
+    if (!NUMBER_NAME.test(number.name) || number.name === "x" || number.name === "y")
+      throw new Error(`a lesson number is named '${number.name}': a name is lowercase letters, digits and _, and not x or y`);
+    if (![number.initial, number.min, number.max].every(Number.isFinite) || number.min > number.max)
+      throw new Error(`lesson number '${number.name}' has no range from min to max`);
+  }
+}
 function resolver(numbers) {
+  checkChartNumbers(numbers);
   const byName = new Map(numbers.map((number) => [number.name, number]));
   return (value2, where) => {
     if (typeof value2 === "number") {
@@ -21539,6 +21554,12 @@ function plotChartContent(input) {
         throw new Error(`pair ${index + 1} x: a line graph's x values increase`);
     });
   }
+  if (input.chart === "scatter" && show.has("best_fit") && !(show.has("tilt_line") && input.tilt)) {
+    all2.forEach((pair, index) => {
+      if (pair.x.bound)
+        throw new Error(`pair ${index + 1} x: with the line of best fit a scatter plot's x values are plain numbers`);
+    });
+  }
   const xAxis = planChartAxis(Math.min(...all2.map((pair) => pair.x.min)), Math.max(...all2.map((pair) => pair.x.max)));
   const yAxis = planChartAxis(Math.min(...all2.map((pair) => pair.y.min)), Math.max(...all2.map((pair) => pair.y.max)));
   const drawn = all2.slice(0, count);
@@ -21548,9 +21569,8 @@ function plotChartContent(input) {
   let line;
   if (input.chart === "scatter") {
     if (show.has("tilt_line") && input.tilt) {
-      resolve(input.tilt.slope, "tilt.slope");
-      resolve(input.tilt.height, "tilt.height");
-      line = { slope: input.tilt.slope, height: input.tilt.height, id: PLOT_CHART_IDS.tiltLine, label: input.line_label ?? "line" };
+      const slope = resolve(input.tilt.slope, "tilt.slope"), height = resolve(input.tilt.height, "tilt.height");
+      line = { slope: slope.text, height: height.text, id: PLOT_CHART_IDS.tiltLine, label: input.line_label ?? "line" };
     } else if (show.has("best_fit")) {
       const fit = bestFitLine(drawn);
       if (fit)
@@ -21558,16 +21578,6 @@ function plotChartContent(input) {
     }
   }
   const lineBound = line !== void 0 && /[a-z]/iu.test(`${line.slope}${line.height}`);
-  if (line && show.has("slope")) {
-    const span3 = xAxis.max - xAxis.min, step = niceStep(span3 / 6);
-    const a = tidy(Math.ceil((xAxis.min + span3 * 0.3) / step) * step), b = tidy(a + Math.max(step, Math.floor(span3 * 0.3 / step) * step));
-    const evaluate3 = (x) => evaluateLine(line, x, input.lesson_numbers ?? []);
-    for (const [id, x] of [[PLOT_CHART_IDS.referenceA, a], [PLOT_CHART_IDS.referenceB, b]]) {
-      points.push({ as: id, x, y: tidy(evaluate3(x)), label: "" });
-      if (lineBound)
-        bindings.push({ target: `${id}.y`, expression: lineAt(line, x) });
-    }
-  }
   drawn.forEach((pair, index) => {
     const id = PLOT_CHART_IDS.point(index);
     points.push({ as: id, x: tidy(pair.x.initial), y: tidy(pair.y.initial), label: pair.label ?? (show.has("values") ? input.chart === "line" ? "{y}" : "{coords}" : "") });
@@ -21576,8 +21586,10 @@ function plotChartContent(input) {
     if (pair.y.bound)
       bindings.push({ target: `${id}.y`, expression: pair.y.text });
   });
-  if (line)
-    curves.push({ as: line.id, expression: lineAt(line, "x"), ...line.label ? { label: line.label } : {} });
+  if (line) {
+    const label = lineBound ? line.label : `${line.label ? `${line.label}\uFF08` : ""}${lineEquation(evaluateLine(line, 1, []) - evaluateLine(line, 0, []), evaluateLine(line, 0, []))}${line.label ? "\uFF09" : ""}`;
+    curves.push({ as: line.id, expression: lineAt(line, "x"), ...label ? { label } : {} });
+  }
   if (input.chart === "line") {
     for (let index = 0; index + 1 < drawn.length; index += 1) {
       const from = drawn[index], to = drawn[index + 1];
@@ -21589,6 +21601,8 @@ function plotChartContent(input) {
         from: tidy(from.x.initial),
         to: tidy(to.x.initial),
         to_closed: index + 2 === drawn.length,
+        // The pieces are the data's own line, not a formula: no legend item (review of #147).
+        legend: false,
         expression: `${from.y.text}+${rise}*(x-${inside(from.x.text)})/${run}`
       });
     }
@@ -21598,9 +21612,18 @@ function plotChartContent(input) {
     axes: { x: { ...xAxis, label: input.x_label ?? "" }, y: { ...yAxis, label: input.y_label ?? "" } },
     curves,
     points,
-    ...line && show.has("slope") ? { measurement: "secant" } : {},
     ...bindings.length ? { bindings } : {}
   };
+}
+function lineEquation(slope, height) {
+  const round = (value2) => {
+    const rounded = Math.round(Number(`${Number(value2.toPrecision(12))}e2`)) / 100;
+    return Object.is(rounded, -0) ? 0 : rounded;
+  };
+  const a = round(slope), b = round(height);
+  const slopeText = a === 0 ? "" : a === 1 ? "x" : a === -1 ? "\u2212x" : `${String(a).replace("-", "\u2212")}x`;
+  const heightText = b === 0 ? slopeText ? "" : "0" : slopeText ? b < 0 ? ` \u2212 ${String(-b)}` : ` + ${String(b)}` : String(b).replace("-", "\u2212");
+  return `y = ${slopeText}${heightText}`;
 }
 function evaluateLine(line, x, numbers) {
   const scope = Object.fromEntries(numbers.map((number) => [number.name, number.initial]));
@@ -21672,6 +21695,7 @@ function niceStep2(raw) {
   return tidy2((normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * power2);
 }
 function items(input, prefix) {
+  checkChartNumbers(input.lesson_numbers ?? []);
   const numbers = new Map((input.lesson_numbers ?? []).map((number) => [number.name, number]));
   return input.rows.map((row, index) => {
     const value2 = row.value ?? row.y ?? row.x;
@@ -21686,38 +21710,55 @@ function items(input, prefix) {
 }
 function planBarAxis(low, high) {
   const top = Math.max(high, 1), bottom = Math.min(low, 0);
-  let step = top - bottom <= 12 ? 1 : niceStep2((top - bottom) / 8);
-  while (Math.ceil(top / step) + 1 - Math.floor(bottom / step) > DATA_CHART_LIMITS.steps)
+  const span3 = top - bottom;
+  let step = span3 <= 12 && span3 >= 2 ? 1 : niceStep2(span3 / 8);
+  const room = (edge, value2) => Math.abs(edge - value2) < step * 0.25;
+  const range = () => {
+    let max2 = Math.ceil(top / step) * step, min2 = Math.floor(bottom / step) * step;
+    if (room(max2, top))
+      max2 += step;
+    if (bottom < 0 && room(min2, bottom))
+      min2 -= step;
+    return { min: min2, max: max2 };
+  };
+  while ((range().max - range().min) / step > DATA_CHART_LIMITS.steps)
     step = niceStep2(step * 1.5);
-  const max = Math.ceil(top / step) * step;
-  return { min: tidy2(Math.floor(bottom / step) * step), max: tidy2(max - top < step * 0.25 ? max + step : max), step };
+  const { min, max } = range();
+  return { min: tidy2(min), max: tidy2(max), step };
 }
 function planDotAxis(values, low, high) {
   const whole2 = (value2) => Math.abs(value2 - Math.round(value2)) < 1e-9;
-  let parts = 1;
-  for (let candidate = 1; candidate <= DATA_CHART_LIMITS.parts; candidate += 1) {
+  const span3 = Math.max(high - low, 0);
+  const fits = (edge2) => span3 / edge2 + 2 <= DATA_CHART_LIMITS.ticks;
+  let step, parts = 1, decimal2 = false;
+  for (let candidate = 1; candidate <= DATA_CHART_LIMITS.parts && step === void 0; candidate += 1) {
     if (values.every((value2) => whole2(value2 * candidate))) {
+      step = 1;
       parts = candidate;
-      break;
     }
-    if (candidate === DATA_CHART_LIMITS.parts)
-      parts = 1;
   }
-  const span3 = Math.max(1, high - low);
-  let step = span3 <= 30 ? 1 : niceStep2(span3 / 20);
-  if (step > 1)
-    parts = 1;
+  if (step === void 0) {
+    for (const edge2 of [0.1, 0.01, 1e-3])
+      if (step === void 0 && values.every((value2) => whole2(value2 / edge2))) {
+        step = edge2;
+        decimal2 = true;
+      }
+  }
+  if (step === void 0)
+    throw new Error("a dot plot's values are whole numbers, fractions with a denominator up to 12, or decimals to thousandths");
+  if (parts === 1 && step === 1) {
+    const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1e3];
+    step = steps.find((each) => values.every((value2) => whole2(value2 / each)) && fits(each)) ?? 1;
+  }
   const edge = step / parts;
+  if (!fits(edge))
+    throw new Error(`a dot plot shows its values on at most ${DATA_CHART_LIMITS.ticks} ticks: these values need ${Math.ceil(span3 / edge) + 1}`);
   let min = Math.floor(low / edge + 1e-9) * edge, max = Math.ceil(high / edge - 1e-9) * edge;
-  if (low - min < edge * 0.5 && (low < 0 || min - edge >= 0))
+  if (low - min < edge * 0.5 && (low < 0 || min - edge >= -1e-9))
     min -= edge;
   if (max - high < edge * 0.5)
     max += edge;
-  while ((max - min) / step * parts > DATA_CHART_LIMITS.ticks && parts > 1)
-    parts = 1;
-  while ((max - min) / step > DATA_CHART_LIMITS.ticks)
-    step = niceStep2(step * 1.5);
-  return { min: tidy2(min), max: tidy2(max), step, ...parts > 1 ? { parts } : {} };
+  return { min: tidy2(min), max: tidy2(max), step, ...parts > 1 ? { parts } : {}, ...decimal2 ? { label_style: "decimal" } : {} };
 }
 function dataChartCard(input) {
   const show = new Set(input.show ?? []);
@@ -21735,7 +21776,7 @@ function dataChartCard(input) {
       ...input.title !== void 0 ? { title: input.title } : {},
       ...input.x_label !== void 0 ? { x_label: input.x_label } : {},
       ...input.y_label !== void 0 ? { y_label: input.y_label } : {},
-      show: [...show].filter((name) => name === "values" || name === "best_fit" || name === "tilt_line" || name === "slope"),
+      show: [...show].filter((name) => name === "values" || name === "best_fit" || name === "tilt_line"),
       ...input.shown !== void 0 ? { shown: input.shown } : {},
       ...input.lesson_numbers ? { lesson_numbers: input.lesson_numbers } : {},
       ...input.tilt ? { tilt: input.tilt } : {},
@@ -21755,7 +21796,13 @@ function dataChartCard(input) {
   else if (input.chart === "bar")
     axis = planBarAxis(low, high);
   else {
-    iconValue = input.icon_value ?? DATA_CHART_ICON_VALUES.find((value2) => high / value2 <= 10) ?? 10;
+    if (low < 0)
+      throw new Error("a picture graph's values are not negative");
+    const columns = (value2) => Math.ceil(high / value2 - 1e-9);
+    iconValue = input.icon_value ?? DATA_CHART_ICON_VALUES.find((value2) => columns(value2) <= 10) ?? DATA_CHART_ICON_VALUES.find((value2) => columns(value2) <= DATA_CHART_LIMITS.icons) ?? 10;
+    if (columns(iconValue) > DATA_CHART_LIMITS.icons) {
+      throw new Error(`a picture graph's column holds at most ${DATA_CHART_LIMITS.icons} icons: ${high} needs ${columns(iconValue)} icons of ${iconValue}`);
+    }
     axis = { min: 0, max: Math.max(iconValue, Math.ceil(high / iconValue) * iconValue), step: iconValue };
   }
   const bindings = list4.filter((item) => item.number).map((item) => ({ target: `${item.id}.value`, expression: item.number }));
@@ -21832,12 +21879,12 @@ function buildProcessDiagram(input) {
 
 // src/plugins/data-chart.ts
 var CHART_TYPES = DATA_CHART_TYPES;
-var CHART_SHOWS = ["values", "mean", "median", "best_fit", "slope"];
+var CHART_SHOWS = ["values", "mean", "median", "best_fit"];
 var CHART_SHOWS_BY_TYPE = {
   bar: ["values", "mean", "median"],
   picture: [],
   dot: ["mean", "median"],
-  scatter: ["values", "best_fit", "slope"],
+  scatter: ["values", "best_fit"],
   line: ["values"]
 };
 var CHART_PARAMETERS = [
@@ -21862,7 +21909,7 @@ var CHART_ROW_LIMITS = {
 };
 var CHART_NUMBER_LIMIT = 2;
 var CHART_MOVE_TARGETS = ["next_item", "all_items"];
-var NUMBER_NAME = /^n([1-9]\d?)$/u;
+var NUMBER_NAME2 = /^n([1-9]\d?)$/u;
 var DECIMAL2 = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u;
 var FRACTION3 = /^([+-]?)(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/u;
 var isRecord = (value2) => Boolean(value2) && typeof value2 === "object" && !Array.isArray(value2);
@@ -21870,7 +21917,7 @@ function readCell(raw) {
   if (typeof raw === "number") return Number.isFinite(raw) ? { number: raw } : { fault: "is not a number" };
   if (typeof raw !== "string" || !raw.trim()) return { fault: "is missing" };
   const text7 = raw.trim().replace(/,(?=\d{3}\b)/gu, "").replace(/[−–]/gu, "-");
-  const name = NUMBER_NAME.exec(text7);
+  const name = NUMBER_NAME2.exec(text7);
   if (name) return { lesson: Number(name[1]) };
   if (DECIMAL2.test(text7)) return { number: Number(text7) };
   const fraction3 = FRACTION3.exec(text7);
@@ -21883,9 +21930,21 @@ function readCell(raw) {
 function valueFields(chart) {
   return chart === "scatter" || chart === "line" ? ["x", "y"] : ["value"];
 }
-function rowValue(row, field) {
-  return field === "y" ? row.y ?? row.value : row[field];
+function rowKey(row, field) {
+  if (field === "y") return row.y !== void 0 ? "y" : "value";
+  if (field === "value") return row.value !== void 0 ? "value" : row.y !== void 0 ? "y" : "x";
+  return field;
 }
+function rowValue(row, field) {
+  return row[rowKey(row, field)];
+}
+function plainX(chart, show, line) {
+  return chart === "line" || chart === "scatter" && show.includes("best_fit") && !isWholeLine(line);
+}
+function isWholeLine(line) {
+  return isRecord(line) && !("fault" in readCell(line.slope)) && !("fault" in readCell(line.height));
+}
+var CHART_WORD_LIMITS = { title: 120, x_label: 64, y_label: 64, chart_unit: 24 };
 function rowsOf(parameters3) {
   const rows = parameters3?.chart_rows;
   return Array.isArray(rows) ? rows.filter(isRecord) : [];
@@ -21896,9 +21955,12 @@ function chartNumbers(parameters3) {
     const cell2 = readCell(raw);
     if ("lesson" in cell2 && !found.includes(cell2.lesson)) found.push(cell2.lesson);
   };
-  for (const row of rowsOf(parameters3)) for (const field of ["value", "x", "y"]) add5(row[field]);
+  const chart = CHART_TYPES.includes(parameters3?.chart_type) ? parameters3.chart_type : void 0;
+  for (const row of rowsOf(parameters3)) {
+    for (const field of chart ? valueFields(chart) : ["value", "x", "y"]) add5(chart ? rowValue(row, field) : row[field]);
+  }
   const line = parameters3?.chart_line;
-  if (isRecord(line)) {
+  if ((!chart || chart === "scatter") && isWholeLine(line)) {
     add5(line.slope);
     add5(line.height);
   }
@@ -21921,6 +21983,10 @@ function wireChartParameters(parameters3, numbers) {
     delete wired.chart_line;
     delete wired.chart_line_label;
     records.push({ reason: "chart_line_left_out", detail: `chart_line: only a scatter plot has a line the learner tilts; left out of the ${chart} chart` });
+  } else if (parameters3.chart_line !== void 0 && !isWholeLine(parameters3.chart_line)) {
+    delete wired.chart_line;
+    delete wired.chart_line_label;
+    records.push({ reason: "chart_line_left_out", detail: "chart_line: a line the learner tilts needs both slope and height; left out" });
   }
   if (parameters3.icon_value !== void 0 && chart !== "picture") {
     delete wired.icon_value;
@@ -21929,14 +21995,29 @@ function wireChartParameters(parameters3, numbers) {
     delete wired.icon_value;
     records.push({ reason: "chart_icon_value_left_out", detail: `icon_value: an icon stands for 1, 2, 5 or 10, not ${JSON.stringify(parameters3.icon_value)}; the program chooses` });
   }
+  if (chart !== "scatter" && chart !== "line") {
+    for (const [name, limit] of Object.entries(CHART_WORD_LIMITS)) {
+      const words = parameters3[name];
+      if (typeof words === "string" && words.trim().length > limit) {
+        delete wired[name];
+        records.push({ reason: "chart_words_left_out", detail: `${name}: a ${chart} chart's ${name} is at most ${limit} characters, not ${words.trim().length}; left out` });
+      }
+    }
+  }
+  const fields = valueFields(chart);
+  const fixedX = plainX(chart, Array.isArray(wired.chart_show) ? wired.chart_show : [], wired.chart_line);
   const kept = [];
-  const settle = (raw, at2) => {
+  const settle = (raw, at2, plain2 = false) => {
     const cell2 = readCell(raw);
     if (!("lesson" in cell2)) return raw;
     const definition = numbers?.[cell2.lesson - 1];
-    if (definition && (kept.includes(cell2.lesson) || kept.length < CHART_NUMBER_LIMIT)) {
+    if (definition && !plain2 && (kept.includes(cell2.lesson) || kept.length < CHART_NUMBER_LIMIT)) {
       if (!kept.includes(cell2.lesson)) kept.push(cell2.lesson);
       return raw;
+    }
+    if (definition && plain2) {
+      records.push({ number: cell2.lesson, reason: "chart_x_written_as_value", detail: `${at2}: a ${chart === "line" ? "line graph's" : "scatter plot's (with the line of best fit)"} x values are plain numbers; n${cell2.lesson} is drawn at its starting value ${definition.initial}` });
+      return String(definition.initial);
     }
     if (definition) {
       records.push({ number: cell2.lesson, reason: "chart_number_written_as_value", detail: `${at2}: a chart follows at most ${CHART_NUMBER_LIMIT} lesson numbers; n${cell2.lesson} is drawn at its starting value ${definition.initial}` });
@@ -21946,34 +22027,70 @@ function wireChartParameters(parameters3, numbers) {
     return void 0;
   };
   if (Array.isArray(parameters3.chart_rows)) {
-    const rows = [];
-    parameters3.chart_rows.forEach((row, index) => {
-      if (!isRecord(row)) {
-        rows.push(row);
-        return;
-      }
+    const settled = parameters3.chart_rows.map((row, index) => {
+      if (!isRecord(row)) return { row, lost: false };
       const next = { ...row };
       let lost = false;
-      for (const field of ["value", "x", "y"]) {
-        if (row[field] === void 0) continue;
-        const value2 = settle(row[field], `chart_rows[${index}].${field}`);
+      for (const field of fixedX ? ["x"] : []) {
+        const key = rowKey(row, field);
+        if (row[key] === void 0) continue;
+        const value2 = settle(row[key], `chart_rows[${index}].${key}`, true);
         if (value2 === void 0) lost = true;
-        else next[field] = value2;
+        else next[key] = value2;
       }
-      if (lost) records.push({ reason: "chart_row_left_out", detail: `chart_rows[${index}]: a value names no lesson number; the row is left out` });
-      else rows.push(next);
+      return { row: next, lost };
     });
-    wired.chart_rows = rows;
+    for (const [index, entry] of settled.entries()) {
+      if (!isRecord(entry.row) || entry.lost) continue;
+      for (const field of fields) {
+        if (fixedX && field === "x") continue;
+        const key = rowKey(entry.row, field);
+        if (entry.row[key] === void 0) continue;
+        const value2 = settle(entry.row[key], `chart_rows[${index}].${key}`);
+        if (value2 === void 0) entry.lost = true;
+        else entry.row[key] = value2;
+      }
+    }
+    const rows = [];
+    settled.forEach((entry, index) => {
+      if (entry.lost) records.push({ reason: "chart_row_left_out", detail: `chart_rows[${index}]: a value names no lesson number; the row is left out` });
+      else rows.push(entry.row);
+    });
+    if (chart === "line") {
+      const xs = rows.map((row) => isRecord(row) ? readCell(row.x) : { fault: "" });
+      if (xs.every((cell2) => "number" in cell2)) {
+        const order = rows.map((_, index) => index).sort((a, b) => xs[a].number - xs[b].number);
+        if (order.some((at2, index) => at2 !== index)) {
+          records.push({ reason: "chart_rows_sorted", detail: "chart_rows: a line graph's points are joined left to right; the rows are drawn in order of x" });
+          wired.chart_rows = order.map((at2) => rows[at2]);
+        } else wired.chart_rows = rows;
+      } else wired.chart_rows = rows;
+    } else wired.chart_rows = rows;
   }
   if (isRecord(wired.chart_line)) {
     const line = { ...wired.chart_line };
     for (const field of ["slope", "height"]) {
-      if (line[field] === void 0) continue;
       const value2 = settle(line[field], `chart_line.${field}`);
       if (value2 === void 0) delete line[field];
       else line[field] = value2;
     }
-    wired.chart_line = line;
+    if (isWholeLine(line)) wired.chart_line = line;
+    else {
+      delete wired.chart_line;
+      delete wired.chart_line_label;
+      records.push({ reason: "chart_line_left_out", detail: "chart_line: a line the learner tilts needs both slope and height; left out" });
+    }
+  }
+  if (chart === "picture" && typeof wired.icon_value === "number" && Array.isArray(wired.chart_rows)) {
+    const highest = Math.max(0, ...wired.chart_rows.filter(isRecord).map((row) => {
+      const cell2 = readCell(rowValue(row, "value"));
+      return "number" in cell2 ? cell2.number : "lesson" in cell2 ? numbers?.[cell2.lesson - 1]?.max ?? 0 : 0;
+    }));
+    const needed = Math.ceil(highest / wired.icon_value - 1e-9);
+    if (needed > DATA_CHART_LIMITS.icons) {
+      records.push({ reason: "chart_icon_value_left_out", detail: `icon_value: with icons of ${wired.icon_value} the column of ${highest} needs ${needed} icons, more than the ${DATA_CHART_LIMITS.icons} a column holds; the program chooses` });
+      delete wired.icon_value;
+    }
   }
   if (wired.chart_build_up === true && kept.length) {
     wired.chart_build_up = false;
@@ -21990,8 +22107,39 @@ function chartRemovalReason(parameters3) {
   for (const row of rows) {
     if (!isRecord(row)) return "chart_row_not_drawable";
     for (const field of valueFields(chart)) if ("fault" in readCell(rowValue(row, field))) return "chart_row_not_drawable";
+    if ((chart === "bar" || chart === "picture") && typeof row.label === "string" && row.label.trim().length > DATA_CHART_LIMITS.label) return "chart_label_too_long";
+  }
+  if (!chartNumbers(parameters3).length) {
+    try {
+      dataChartCard(chartCardInput(parameters3, () => {
+        throw new Error("no lesson numbers");
+      }));
+    } catch {
+      return "chart_not_drawable";
+    }
   }
   return void 0;
+}
+function chartCardInput(parameters3, lesson) {
+  const chart = parameters3.chart_type;
+  const value2 = (raw) => {
+    const cell2 = readCell(raw);
+    if ("fault" in cell2) throw new Error(`a value ${cell2.fault}`);
+    return "lesson" in cell2 ? lesson(cell2.lesson) : cell2.number;
+  };
+  const rows = rowsOf(parameters3).map((row) => ({
+    ...typeof row.label === "string" && row.label.trim() ? { label: row.label.trim() } : {},
+    ...Object.fromEntries(valueFields(chart).map((field) => [field, value2(rowValue(row, field))]))
+  }));
+  const show = (Array.isArray(parameters3.chart_show) ? parameters3.chart_show : []).filter((name) => CHART_SHOWS_BY_TYPE[chart].includes(name));
+  const line = chart === "scatter" && isWholeLine(parameters3.chart_line) ? parameters3.chart_line : void 0;
+  return {
+    chart,
+    rows,
+    show: [...new Set(show), ...line ? ["tilt_line"] : []],
+    ...chart === "picture" && DATA_CHART_ICON_VALUES.includes(parameters3.icon_value) ? { icon_value: parameters3.icon_value } : {},
+    ...line ? { tilt: { slope: value2(line.slope), height: value2(line.height) } } : {}
+  };
 }
 
 // src/plugins/shared.ts
@@ -22001,7 +22149,7 @@ var PROCESS_DIAGRAM_CONTRACT = {
   max_step_characters: 80,
   max_title_characters: 120
 };
-var DATA_CHART_GUIDANCE = "\u6570\u636E\u56FE\uFF1Achart_type \u5199 bar\uFF08\u6761\u5F62\u56FE\uFF09\u3001picture\uFF08\u8C61\u5F62\u7EDF\u8BA1\u56FE\uFF0Cicon_value \u5199\u4E00\u4E2A\u56FE\u6807\u4EE3\u8868 1\u30012\u30015 \u6216 10\uFF09\u3001dot\uFF08\u70B9\u56FE\uFF1A\u6570\u636E\u70B9\u53E0\u5728\u6570\u8F74\u4E0A\uFF09\u3001scatter\uFF08\u6563\u70B9\u56FE\uFF09\u6216 line\uFF08\u6298\u7EBF\u56FE\uFF09\uFF0C\u6309\u9898\u76EE\u8981\u7684\u56FE\u5199\uFF0C\u4E0D\u7531\u6570\u636E\u63A8\u65AD\u3002chart_rows \u6BCF\u884C\u4E00\u9879\u6570\u636E\uFF1Abar\u3001picture \u5199 label \u548C value\uFF1Bdot \u53EA\u5199 value\uFF08\u53EF\u5199\u5206\u6570 9/4 \u6216\u5E26\u5206\u6570 2 1/4\uFF09\uFF1Bscatter\u3001line \u5199 x \u548C y\uFF08line \u6309 x \u4ECE\u5C0F\u5230\u5927\uFF09\u3002x_label\u3001y_label \u5199\u4E24\u6761\u8F74\u7684\u540D\u5B57\uFF0Cchart_unit \u5199\u5355\u4F4D\u3002\u5750\u6807\u8F74\u523B\u5EA6\u3001\u5E73\u5747\u6570\u3001\u4E2D\u4F4D\u6570\u3001\u6700\u4F73\u62DF\u5408\u7EBF\u90FD\u7531\u7A0B\u5E8F\u7B97\u51FA\uFF0C\u4E0D\u8981\u5199\u3002chart_show \u53EF\u5199\uFF1Avalues\uFF08\u6761\u5F62\u56FE\u4E0A\u5199\u6570\u3001\u6563\u70B9\u548C\u6298\u7EBF\u70B9\u65C1\u5199\u5750\u6807\uFF09\u3001mean\u3001median\uFF08bar\u3001dot\uFF09\u3001best_fit\uFF08scatter \u7684\u6700\u4F73\u62DF\u5408\u7EBF\uFF09\u3001slope\uFF08\u76F4\u7EBF\u4E0A\u7684\u659C\u7387\u4E09\u89D2\u5F62\uFF09\u3002\u8981\u8BA9\u4E00\u9879\u6570\u636E\u968F\u6ED1\u6746\u53D8\uFF0C\u628A\u5B83\u5199\u6210\u8BFE\u7A0B\u6570\u503C\u540D\uFF08\u5982 n1\uFF09\u3002\u6563\u70B9\u56FE\u4E0A\u8BA9\u5B66\u751F\u503E\u659C\u3001\u5E73\u79FB\u7684\u76F4\u7EBF\u5199 chart_line \u7684 slope \u548C height\uFF08\u5199 n1\u3001n2\uFF09\uFF0Cchart_line_label \u662F\u5B83\u7684\u540D\u5B57\u3002chart_build_up \u4E3A true \u65F6\u6570\u636E\u4E00\u5F00\u59CB\u4E0D\u51FA\u73B0\uFF0C\u4E4B\u540E\u7684\u65F6\u523B\u5728 data_chart_moves \u5199 next_item\uFF08\u518D\u51FA\u73B0\u4E00\u9879\uFF09\u6216 all_items\uFF08\u5168\u90E8\u51FA\u73B0\uFF09\uFF1B\u6709\u6ED1\u6746\u7684\u56FE\u4E0D\u80FD\u9010\u9879\u51FA\u73B0\u3002";
+var DATA_CHART_GUIDANCE = "\u6570\u636E\u56FE\uFF1Achart_type \u5199 bar\uFF08\u6761\u5F62\u56FE\uFF09\u3001picture\uFF08\u8C61\u5F62\u7EDF\u8BA1\u56FE\uFF0Cicon_value \u5199\u4E00\u4E2A\u56FE\u6807\u4EE3\u8868 1\u30012\u30015 \u6216 10\uFF09\u3001dot\uFF08\u70B9\u56FE\uFF1A\u6570\u636E\u70B9\u53E0\u5728\u6570\u8F74\u4E0A\uFF09\u3001scatter\uFF08\u6563\u70B9\u56FE\uFF09\u6216 line\uFF08\u6298\u7EBF\u56FE\uFF09\uFF0C\u6309\u9898\u76EE\u8981\u7684\u56FE\u5199\uFF0C\u4E0D\u7531\u6570\u636E\u63A8\u65AD\u3002chart_rows \u6BCF\u884C\u4E00\u9879\u6570\u636E\uFF1Abar\u3001picture \u5199 label \u548C value\uFF1Bdot \u53EA\u5199 value\uFF08\u53EF\u5199\u5206\u6570 9/4 \u6216\u5E26\u5206\u6570 2 1/4\uFF09\uFF1Bscatter\u3001line \u5199 x \u548C y\uFF08line \u6309 x \u4ECE\u5C0F\u5230\u5927\uFF09\u3002x_label\u3001y_label \u5199\u4E24\u6761\u8F74\u7684\u540D\u5B57\uFF0Cchart_unit \u5199\u5355\u4F4D\u3002\u5750\u6807\u8F74\u523B\u5EA6\u3001\u5E73\u5747\u6570\u3001\u4E2D\u4F4D\u6570\u3001\u6700\u4F73\u62DF\u5408\u7EBF\u90FD\u7531\u7A0B\u5E8F\u7B97\u51FA\uFF0C\u4E0D\u8981\u5199\u3002chart_show \u53EF\u5199\uFF1Avalues\uFF08\u6761\u5F62\u56FE\u4E0A\u5199\u6570\u3001\u6563\u70B9\u548C\u6298\u7EBF\u70B9\u65C1\u5199\u5750\u6807\uFF09\u3001mean\u3001median\uFF08bar\u3001dot\uFF09\u3001best_fit\uFF08scatter \u7684\u6700\u4F73\u62DF\u5408\u7EBF\uFF09\u3002\u8981\u8BA9\u4E00\u9879\u6570\u636E\u968F\u6ED1\u6746\u53D8\uFF0C\u628A\u5B83\u5199\u6210\u8BFE\u7A0B\u6570\u503C\u540D\uFF08\u5982 n1\uFF09\u3002\u6563\u70B9\u56FE\u4E0A\u8BA9\u5B66\u751F\u503E\u659C\u3001\u5E73\u79FB\u7684\u76F4\u7EBF\u5199 chart_line \u7684 slope \u548C height\uFF08\u5199 n1\u3001n2\uFF09\uFF0Cchart_line_label \u662F\u5B83\u7684\u540D\u5B57\u3002chart_build_up \u4E3A true \u65F6\u6570\u636E\u4E00\u5F00\u59CB\u4E0D\u51FA\u73B0\uFF0C\u4E4B\u540E\u7684\u65F6\u523B\u5728 data_chart_moves \u5199 next_item\uFF08\u518D\u51FA\u73B0\u4E00\u9879\uFF09\u6216 all_items\uFF08\u5168\u90E8\u51FA\u73B0\uFF09\uFF1B\u6709\u6ED1\u6746\u7684\u56FE\u4E0D\u80FD\u9010\u9879\u51FA\u73B0\u3002";
 var SHARED_RECIPES = {
   process_diagram: {
     parts: ["whole", "first_step", "current_step", "last_step"],
@@ -22359,6 +22507,9 @@ var EN = {
   "\u5F97\u5230\u7ED3\u8BBA": "Draw a conclusion",
   "\u4E0B\u4E00\u6B65": "Next step",
   "\u8FC7\u7A0B\u56FE": "Process diagram",
+  "\u518D\u51FA\u73B0\u4E00\u9879\u6570\u636E": "One more item of data",
+  "\u6700\u4F73\u62DF\u5408\u7EBF": "Line of best fit",
+  "\u76F4\u7EBF": "Line",
   "\u6570\u503C": "the value",
   "\u76EE\u6807\uFF1A{{v0}}\u662F {{v1}}{{v2}}\u3002": "Goal: {{v0}} is {{v1}}{{v2}}.",
   "\u5B8C\u6210\uFF0C{{v0}}\u73B0\u5728\u662F {{v1}}{{v2}}\u3002": "Done: {{v0}} is now {{v1}}{{v2}}.",
@@ -22738,7 +22889,7 @@ function scaledAngleExpression(variable, scale2) {
 }
 
 // src/plugins/figure.ts
-var NUMBER_NAME2 = /\bn(\d{1,2})\b/gu;
+var NUMBER_NAME3 = /\bn(\d{1,2})\b/gu;
 var NUMERAL = /^\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*$/u;
 var present = (value2) => value2 !== void 0 && value2 !== null && value2 !== "";
 function numeral2(value2) {
@@ -22767,7 +22918,7 @@ function figureAppears(figure) {
   return ["points", "segments", "polygons", "circles", "arcs", "angles"].flatMap((field) => list3(figure[field])).flatMap((part) => isRecord2(part.appears) ? [part.appears] : []);
 }
 function referencedNumbers(text7) {
-  return [...text7.matchAll(NUMBER_NAME2)].map((match) => Number(match[1]));
+  return [...text7.matchAll(NUMBER_NAME3)].map((match) => Number(match[1]));
 }
 function figureNumbers(parameters3) {
   const figure = parameters3?.figure;
@@ -23254,7 +23405,7 @@ function buildSettledFigure(options) {
   } catch (error) {
     return fail2("LESSON_PLAN_CAPABILITY_PARAMETER", path, modelWords(error.message));
   }
-  const alias = (name2) => name2.replace(NUMBER_NAME2, (_match, digits) => variableAlias(Number(digits)));
+  const alias = (name2) => name2.replace(NUMBER_NAME3, (_match, digits) => variableAlias(Number(digits)));
   for (const action of built.actions) renameNumbers(action.content, alias);
   const bindings = built.actions.flatMap((action) => action.content?.bindings ?? []);
   if (bindings.some((binding) => binding.expression.length > BINDING_LENGTH)) {
@@ -29347,55 +29498,47 @@ function compileProcessDiagram(base, content, role, placement, plan, path) {
 function chartIsMoved(plan, path) {
   const at2 = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\]/u.exec(path);
   if (!at2) return false;
-  const create = plan.sections[Number(at2[1])]?.moments[Number(at2[2])]?.actions[Number(at2[3])];
+  const section = plan.sections[Number(at2[1])];
+  const create = section?.moments[Number(at2[2])]?.actions[Number(at2[3])];
   const item = create?.reusable_item;
-  if (!Number.isInteger(item)) return false;
-  return plan.sections.some((section) => section.moments.some((moment) => moment.actions.some((action) => action.action === "card_move" && action.card.section === Number(at2[1]) + 1 && action.card.item === item)));
+  if (!section || !Number.isInteger(item)) return false;
+  return section.moments.slice(Number(at2[2])).some((moment) => moment.actions.some((action) => action.action === "card_move" && action.card.section === Number(at2[1]) + 1 && action.card.item === item));
 }
 function compileDataChart(base, content, role, placement, plan, path) {
   const input = parameters(content);
   allowParameterKeys(input, CHART_PARAMETERS, path);
   const chart = input.chart_type;
-  if (!CHART_TYPES.includes(chart)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_type`, `write chart_type as ${CHART_TYPES.join(", ")}`);
+  if (!CHART_TYPES.includes(chart)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_type`, `write chart_type as ${CHART_TYPES.join(", ")}`, "data_chart");
   const rawRows = Array.isArray(input.chart_rows) ? input.chart_rows : [];
   if (rawRows.length < 1 || rawRows.length > CHART_ROW_LIMITS[chart]) {
-    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_rows`, `a ${chart} chart has 1 to ${CHART_ROW_LIMITS[chart]} rows`);
+    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_rows`, `a ${chart} chart has 1 to ${CHART_ROW_LIMITS[chart]} rows`, "data_chart");
   }
-  const value2 = (raw, at2) => {
-    const cell2 = readCell(raw);
-    if ("fault" in cell2) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, `a value ${cell2.fault}`);
-    return "lesson" in cell2 ? variableAlias(cell2.lesson) : cell2.number;
-  };
-  const rows = rawRows.map((raw, index) => {
-    const at2 = `${path}.chart_rows[${index}]`;
+  rawRows.forEach((raw, index) => {
     const row = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-    const label = typeof row.label === "string" && row.label.trim() ? { label: row.label.trim() } : {};
-    const fields = Object.fromEntries(valueFields(chart).map((field) => [field, value2(rowValue(row, field), `${at2}.${field}`)]));
-    return { ...label, ...fields };
+    for (const field of valueFields(chart)) {
+      const cell2 = readCell(rowValue(row, field));
+      if ("fault" in cell2) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_rows[${index}].${field}`, `a value ${cell2.fault}`, "data_chart");
+    }
   });
   const used = chartNumbers(input);
   const lessonNumbers = used.map((number) => {
     const definition = plan.numbers?.[number - 1];
-    if (!definition) fail2("LESSON_PLAN_NUMBER_REFERENCE", path, `n${number} is not one of the lesson's numbers`);
+    if (!definition) fail2("LESSON_PLAN_NUMBER_REFERENCE", path, `n${number} is not one of the lesson's numbers`, "data_chart");
     return { name: variableAlias(number), initial: definition.initial, min: definition.min, max: definition.max };
   });
+  const card = chartCardInput(input, variableAlias);
   const text7 = (raw) => typeof raw === "string" && raw.trim() ? raw.trim() : void 0;
-  const show = (Array.isArray(input.chart_show) ? input.chart_show : []).filter((name) => CHART_SHOWS_BY_TYPE[chart].includes(name));
-  const line = input.chart_line && typeof input.chart_line === "object" && !Array.isArray(input.chart_line) ? input.chart_line : void 0;
-  const tilt = chart === "scatter" && line && line.slope !== void 0 && line.height !== void 0 ? { slope: String(value2(line.slope, `${path}.chart_line.slope`)), height: String(value2(line.height, `${path}.chart_line.height`)) } : void 0;
+  const lineLabel = card.tilt ? text7(input.chart_line_label) ?? compileText(plan, "\u76F4\u7EBF") : card.show.includes("best_fit") ? compileText(plan, "\u6700\u4F73\u62DF\u5408\u7EBF") : void 0;
   const common = {
-    chart,
-    rows,
+    ...card,
     ...text7(input.title) ? { title: text7(input.title) } : {},
     ...text7(input.x_label) ? { x_label: text7(input.x_label) } : {},
     ...text7(input.y_label) ? { y_label: text7(input.y_label) } : {},
     ...text7(input.chart_unit) ? { unit: text7(input.chart_unit) } : {},
-    ...chart === "picture" && typeof input.icon_value === "number" ? { icon_value: input.icon_value } : {},
-    show: [...show, ...tilt ? ["tilt_line"] : []],
     ...lessonNumbers.length ? { lesson_numbers: lessonNumbers } : {},
-    ...tilt ? { tilt } : {},
-    ...tilt && text7(input.chart_line_label) ? { line_label: text7(input.chart_line_label) } : {}
+    ...lineLabel ? { line_label: lineLabel } : {}
   };
+  const rows = card.rows;
   const adjustments = [];
   let buildUp = input.chart_build_up === true && !lessonNumbers.length;
   if (buildUp && !chartIsMoved(plan, path)) {
@@ -29406,7 +29549,7 @@ function compileDataChart(base, content, role, placement, plan, path) {
   try {
     built = buildDataChart({ as: base, role, place: placement, ...common, ...buildUp ? { shown: 0 } : {} });
   } catch (error) {
-    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", path, `the chart cannot be drawn: ${error.message}`);
+    fail2(LESSON_PLAN_CARD_LIMIT, path, `the data chart cannot draw this data: ${error.message}`, "data_chart");
   }
   const steps = buildUp ? rows.length : 0;
   return {

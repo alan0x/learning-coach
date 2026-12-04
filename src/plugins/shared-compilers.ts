@@ -1,12 +1,12 @@
 // Recipe compilers of the shared plugin: validated recipe parameters to OLL authoring actions.
-import { buildDataChart, dataChartCard, type DataChartInput, type DataChartRow } from "octos-lesson-language/plugin-shared";
+import { buildDataChart, dataChartCard, type DataChartInput } from "octos-lesson-language/plugin-shared";
 import { buildProcessDiagram } from "octos-lesson-language/plugin-shared";
 import type { AuthoringAction } from "octos-lesson-language";
 import { compileText } from "../lesson-text.js";
 import { type CompiledVisual } from "../compiled-visual-reuse.js";
-import { type LessonPlan, type LessonPlanVisualContent } from "../lesson-plan.js";
+import { LESSON_PLAN_CARD_LIMIT, type LessonPlan, type LessonPlanVisualContent } from "../lesson-plan.js";
 import { parameters, allowParameterKeys, fail, variableAlias, optionalText, optionalStringArray, place, type VisualCompiler } from "../recipe-kit.js";
-import { CHART_PARAMETERS, CHART_ROW_LIMITS, CHART_SHOWS_BY_TYPE, CHART_TYPES, chartNumbers, readCell, rowValue, valueFields, type ChartShow, type ChartType } from "./data-chart.js";
+import { CHART_PARAMETERS, CHART_ROW_LIMITS, CHART_TYPES, chartCardInput, chartNumbers, readCell, rowValue, valueFields, type ChartType } from "./data-chart.js";
 
 function compileProcessDiagram(
   base: string,
@@ -29,16 +29,22 @@ function compileProcessDiagram(
   return { actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)) };
 }
 
-/** Whether any moment of the plan moves the card the create at `path` draws (its slot: the section, and the create's item). */
+/**
+ * Whether the section that draws the card (the create at `path`) moves it, from the create's moment on. Only that
+ * section decides, as the place-value chart's `drawnWith` does: a section is published before later ones are written,
+ * so a later section's move cannot change how the card was drawn (review of #242). A later section that moves a chart
+ * drawn whole finds no step left, recorded as reached.
+ */
 function chartIsMoved(plan: LessonPlan, path: string): boolean {
   const at = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\]/u.exec(path);
   if (!at) return false;
-  const create = plan.sections[Number(at[1])]?.moments[Number(at[2])]?.actions[Number(at[3])] as { reusable_item?: unknown } | undefined;
+  const section = plan.sections[Number(at[1])];
+  const create = section?.moments[Number(at[2])]?.actions[Number(at[3])] as { reusable_item?: unknown } | undefined;
   const item = create?.reusable_item;
-  if (!Number.isInteger(item)) return false;
-  return plan.sections.some((section) => section.moments.some((moment) => moment.actions.some((action) => (
+  if (!section || !Number.isInteger(item)) return false;
+  return section.moments.slice(Number(at[2])).some((moment) => moment.actions.some((action) => (
     action.action === "card_move" && action.card.section === Number(at[1]) + 1 && action.card.item === item
-  ))));
+  )));
 }
 
 // The data chart (OLL decision 0031; data-chart.ts): the model's chart type and data, read as the shared builder takes
@@ -54,47 +60,42 @@ function compileDataChart(
   const input = parameters(content);
   allowParameterKeys(input, CHART_PARAMETERS, path);
   const chart = input.chart_type as ChartType;
-  if (!CHART_TYPES.includes(chart)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_type`, `write chart_type as ${CHART_TYPES.join(", ")}`);
+  // The reply's slips are settled as it is read (wire_parameters) and a chart that cannot be drawn is removed there
+  // (removal_reason); these faults name the chart, so it is withdrawn and the lesson kept if one is ever reached.
+  if (!CHART_TYPES.includes(chart)) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_type`, `write chart_type as ${CHART_TYPES.join(", ")}`, "data_chart");
   const rawRows = Array.isArray(input.chart_rows) ? input.chart_rows : [];
   if (rawRows.length < 1 || rawRows.length > CHART_ROW_LIMITS[chart]) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_rows`, `a ${chart} chart has 1 to ${CHART_ROW_LIMITS[chart]} rows`);
+    fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_rows`, `a ${chart} chart has 1 to ${CHART_ROW_LIMITS[chart]} rows`, "data_chart");
   }
-  const value = (raw: unknown, at: string): number | string => {
-    const cell = readCell(raw);
-    if ("fault" in cell) fail("LESSON_PLAN_CAPABILITY_PARAMETER", at, `a value ${cell.fault}`);
-    // A lesson number by the lesson variable it is (number_01), so the builder's bindings name it as the lesson does.
-    return "lesson" in cell ? variableAlias(cell.lesson) : cell.number;
-  };
-  const rows: DataChartRow[] = rawRows.map((raw, index) => {
-    const at = `${path}.chart_rows[${index}]`;
+  rawRows.forEach((raw, index) => {
     const row = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
-    const label = typeof row.label === "string" && row.label.trim() ? { label: row.label.trim() } : {};
-    const fields = Object.fromEntries(valueFields(chart).map((field) => [field, value(rowValue(row, field), `${at}.${field}`)]));
-    return { ...label, ...fields };
+    for (const field of valueFields(chart)) {
+      const cell = readCell(rowValue(row, field));
+      if ("fault" in cell) fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_rows[${index}].${field}`, `a value ${cell.fault}`, "data_chart");
+    }
   });
   const used = chartNumbers(input);
   const lessonNumbers = used.map((number) => {
     const definition = plan.numbers?.[number - 1];
-    if (!definition) fail("LESSON_PLAN_NUMBER_REFERENCE", path, `n${number} is not one of the lesson's numbers`);
+    if (!definition) fail("LESSON_PLAN_NUMBER_REFERENCE", path, `n${number} is not one of the lesson's numbers`, "data_chart");
     return { name: variableAlias(number), initial: definition.initial, min: definition.min, max: definition.max };
   });
+  // A lesson number by the lesson variable it is (number_01), so the builder's bindings name it as the lesson does.
+  const card = chartCardInput(input, variableAlias);
   const text = (raw: unknown) => (typeof raw === "string" && raw.trim() ? raw.trim() : undefined);
-  const show = (Array.isArray(input.chart_show) ? input.chart_show : []).filter((name): name is ChartShow => CHART_SHOWS_BY_TYPE[chart].includes(name as ChartShow));
-  const line = input.chart_line && typeof input.chart_line === "object" && !Array.isArray(input.chart_line) ? input.chart_line as Record<string, unknown> : undefined;
-  const tilt = chart === "scatter" && line && line.slope !== undefined && line.height !== undefined
-    ? { slope: String(value(line.slope, `${path}.chart_line.slope`)), height: String(value(line.height, `${path}.chart_line.height`)) } : undefined;
+  // The line's name: the model's, else the program's in the lesson's language (OLL's own is English).
+  const lineLabel = card.tilt ? text(input.chart_line_label) ?? compileText(plan, "直线")
+    : card.show.includes("best_fit") ? compileText(plan, "最佳拟合线") : undefined;
   const common: Omit<DataChartInput, "as" | "role" | "place"> = {
-    chart, rows,
+    ...card,
     ...(text(input.title) ? { title: text(input.title)! } : {}),
     ...(text(input.x_label) ? { x_label: text(input.x_label)! } : {}),
     ...(text(input.y_label) ? { y_label: text(input.y_label)! } : {}),
     ...(text(input.chart_unit) ? { unit: text(input.chart_unit)! } : {}),
-    ...(chart === "picture" && typeof input.icon_value === "number" ? { icon_value: input.icon_value as 1 | 2 | 5 | 10 } : {}),
-    show: [...show, ...(tilt ? ["tilt_line" as const] : [])],
     ...(lessonNumbers.length ? { lesson_numbers: lessonNumbers } : {}),
-    ...(tilt ? { tilt } : {}),
-    ...(tilt && text(input.chart_line_label) ? { line_label: text(input.chart_line_label)! } : {}),
+    ...(lineLabel ? { line_label: lineLabel } : {}),
   };
+  const rows = card.rows;
   // The data appears one item per step only when the model asks for it, no value follows a slider (read as the reply is
   // read: wire_parameters), and a later moment moves the card; asked for with no move, the chart is drawn whole, recorded.
   const adjustments: Array<{ reason: string; detail: string }> = [];
@@ -107,7 +108,9 @@ function compileDataChart(
   try {
     built = buildDataChart({ as: base, role, place: placement, ...common, ...(buildUp ? { shown: 0 } : {}) });
   } catch (error) {
-    fail("LESSON_PLAN_CAPABILITY_PARAMETER", path, `the chart cannot be drawn: ${(error as Error).message}`);
+    // OLL's builder cannot draw this data with these lesson numbers' ranges: the chart goes at once and the section is
+    // written without it, never asked to write the chart again (LESSON_PLAN_CARD_LIMIT, as the times-ten card's).
+    fail(LESSON_PLAN_CARD_LIMIT, path, `the data chart cannot draw this data: ${(error as Error).message}`, "data_chart");
   }
   const steps = buildUp ? rows.length : 0;
   return {

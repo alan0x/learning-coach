@@ -15,7 +15,7 @@ export const PROCESS_DIAGRAM_CONTRACT = {
 
 // The data chart's guidance: the chart types, the data each takes, what the program computes, and how values move or
 // appear. No example question (owner rule: never copy one into request text).
-const DATA_CHART_GUIDANCE = "数据图：chart_type 写 bar（条形图）、picture（象形统计图，icon_value 写一个图标代表 1、2、5 或 10）、dot（点图：数据点叠在数轴上）、scatter（散点图）或 line（折线图），按题目要的图写，不由数据推断。chart_rows 每行一项数据：bar、picture 写 label 和 value；dot 只写 value（可写分数 9/4 或带分数 2 1/4）；scatter、line 写 x 和 y（line 按 x 从小到大）。x_label、y_label 写两条轴的名字，chart_unit 写单位。坐标轴刻度、平均数、中位数、最佳拟合线都由程序算出，不要写。chart_show 可写：values（条形图上写数、散点和折线点旁写坐标）、mean、median（bar、dot）、best_fit（scatter 的最佳拟合线）、slope（直线上的斜率三角形）。要让一项数据随滑杆变，把它写成课程数值名（如 n1）。散点图上让学生倾斜、平移的直线写 chart_line 的 slope 和 height（写 n1、n2），chart_line_label 是它的名字。chart_build_up 为 true 时数据一开始不出现，之后的时刻在 data_chart_moves 写 next_item（再出现一项）或 all_items（全部出现）；有滑杆的图不能逐项出现。";
+const DATA_CHART_GUIDANCE = "数据图：chart_type 写 bar（条形图）、picture（象形统计图，icon_value 写一个图标代表 1、2、5 或 10）、dot（点图：数据点叠在数轴上）、scatter（散点图）或 line（折线图），按题目要的图写，不由数据推断。chart_rows 每行一项数据：bar、picture 写 label 和 value；dot 只写 value（可写分数 9/4 或带分数 2 1/4）；scatter、line 写 x 和 y（line 按 x 从小到大）。x_label、y_label 写两条轴的名字，chart_unit 写单位。坐标轴刻度、平均数、中位数、最佳拟合线都由程序算出，不要写。chart_show 可写：values（条形图上写数、散点和折线点旁写坐标）、mean、median（bar、dot）、best_fit（scatter 的最佳拟合线）。要让一项数据随滑杆变，把它写成课程数值名（如 n1）。散点图上让学生倾斜、平移的直线写 chart_line 的 slope 和 height（写 n1、n2），chart_line_label 是它的名字。chart_build_up 为 true 时数据一开始不出现，之后的时刻在 data_chart_moves 写 next_item（再出现一项）或 all_items（全部出现）；有滑杆的图不能逐项出现。";
 
 export const SHARED_RECIPES = {
   process_diagram: {

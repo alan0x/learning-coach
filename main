@@ -12142,6 +12142,8 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   // Decision 0030 amendment 3: where a line meets a circle, computed by the player (a point that keeps its distance from
   // a moving point while it lies on a line; an angle's arm ending on a circle); an older player has no such crossing.
   "geometry:line-circle-crossing": "0.24.0",
+  // A plot curve with `legend: false` (the data chart's line graph, decision 0031); an older player listed its formula.
+  "plot:curve-no-legend": "0.25.0",
   // Decision 0025: a card-level field bound by its bare name (the chart's number); an older player cannot place it.
   "value-bindings:card-field": "0.16.0",
   // Decision 0023 amendment 1: a row of blanks answered in one go; an older player has no such question.
@@ -12239,6 +12241,7 @@ var SCENE3D_PRESET_VIEWS = {
   isometric: { yaw: 0.72, pitch: 0.55 }
 };
 var BINDABLE_NODE_KINDS = ["geometry", "plot", "scene3d", NUMBER_LINE_KIND, FRACTION_MODEL_KIND, DATA_CHART_KIND, ...TAP_CARD_KIND_NAMES];
+var KIND_PART_FIELDS = { [DATA_CHART_KIND]: ["categories", "values"] };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/demonstration-pace.js
 var DEMONSTRATION_STEP_MS = 2e3;

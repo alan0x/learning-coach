@@ -3,7 +3,7 @@
 // names, what to show, which values follow lesson numbers and whether the data appears one item per step. The program
 // chooses the scale and computes every number the chart shows (the mean, the median, the line of best fit). A trial until
 // its paid run and the owner's review.
-import { DATA_CHART_ICON_VALUES, DATA_CHART_LIMITS, DATA_CHART_TYPES, PLOT_CHART_LIMITS } from "octos-lesson-language/plugin-shared";
+import { DATA_CHART_ICON_VALUES, DATA_CHART_LIMITS, DATA_CHART_TYPES, PLOT_CHART_LIMITS, dataChartCard, type DataChartRow } from "octos-lesson-language/plugin-shared";
 import type { LessonPlan } from "../lesson-plan.js";
 
 type Json = unknown;
@@ -13,13 +13,14 @@ export type ChartType = (typeof DATA_CHART_TYPES)[number];
 export const CHART_TYPES: readonly ChartType[] = DATA_CHART_TYPES;
 
 /** What the model may ask the chart to show, and what each chart type shows of it (anything else is left out, recorded). */
-export const CHART_SHOWS = ["values", "mean", "median", "best_fit", "slope"] as const;
+// No slope triangle (review of OLL #147): a still line's legend gives its equation.
+export const CHART_SHOWS = ["values", "mean", "median", "best_fit"] as const;
 export type ChartShow = (typeof CHART_SHOWS)[number];
 export const CHART_SHOWS_BY_TYPE: Readonly<Record<ChartType, readonly ChartShow[]>> = {
   bar: ["values", "mean", "median"],
   picture: [],
   dot: ["mean", "median"],
-  scatter: ["values", "best_fit", "slope"],
+  scatter: ["values", "best_fit"],
   line: ["values"],
 };
 
@@ -72,26 +73,55 @@ export function valueFields(chart: ChartType): readonly ("value" | "x" | "y")[] 
   return chart === "scatter" || chart === "line" ? ["x", "y"] : ["value"];
 }
 
-/** A row's value in one field; a scatter plot's or line graph's y may be written as value. */
-export function rowValue(row: Record<string, unknown>, field: "value" | "x" | "y"): unknown {
-  return field === "y" ? row.y ?? row.value : row[field];
+/**
+ * The key a row's value is written under, for one field the chart draws: a scatter plot's or line graph's y may be
+ * written as value; a bar's, an icon column's or a dot's value as y or x (as OLL's builder reads it).
+ */
+export function rowKey(row: Record<string, unknown>, field: "value" | "x" | "y"): "value" | "x" | "y" {
+  if (field === "y") return row.y !== undefined ? "y" : "value";
+  if (field === "value") return row.value !== undefined ? "value" : row.y !== undefined ? "y" : "x";
+  return field;
 }
+
+/** A row's value in one field the chart draws (rowKey). */
+export function rowValue(row: Record<string, unknown>, field: "value" | "x" | "y"): unknown {
+  return row[rowKey(row, field)];
+}
+
+/** Whether a chart's x values must be plain numbers: a line graph's, and a scatter plot's with the line of best fit (OLL). */
+function plainX(chart: ChartType, show: readonly unknown[], line: unknown): boolean {
+  return chart === "line" || (chart === "scatter" && show.includes("best_fit") && !isWholeLine(line));
+}
+
+/** A line the learner tilts has both its inputs, each a number or a lesson number. */
+function isWholeLine(line: unknown): line is Record<string, unknown> {
+  return isRecord(line) && !("fault" in readCell(line.slope)) && !("fault" in readCell(line.height));
+}
+
+/** The longest words a bar chart, picture graph or dot plot takes (OLL's data_chart kind; the plot kind sets none). */
+export const CHART_WORD_LIMITS = { title: 120, x_label: 64, y_label: 64, chart_unit: 24 } as const;
 
 function rowsOf(parameters: Record<string, unknown> | undefined): Record<string, unknown>[] {
   const rows = parameters?.chart_rows;
   return Array.isArray(rows) ? rows.filter(isRecord) : [];
 }
 
-/** Every lesson number the parameters name, in the order they are named (rows first, then the line), each once. */
+/**
+ * Every lesson number the chart draws, in the order they are named (rows first, then the line), each once: only the
+ * fields its chart type draws (a bar's x is not drawn), and the line only on a scatter plot with both its inputs.
+ */
 export function chartNumbers(parameters: Record<string, unknown> | undefined): number[] {
   const found: number[] = [];
   const add = (raw: Json) => {
     const cell = readCell(raw);
     if ("lesson" in cell && !found.includes(cell.lesson)) found.push(cell.lesson);
   };
-  for (const row of rowsOf(parameters)) for (const field of ["value", "x", "y"] as const) add(row[field]);
+  const chart = CHART_TYPES.includes(parameters?.chart_type as ChartType) ? parameters!.chart_type as ChartType : undefined;
+  for (const row of rowsOf(parameters)) {
+    for (const field of chart ? valueFields(chart) : (["value", "x", "y"] as const)) add(chart ? rowValue(row, field) : row[field]);
+  }
   const line = parameters?.chart_line;
-  if (isRecord(line)) { add(line.slope); add(line.height); }
+  if ((!chart || chart === "scatter") && isWholeLine(line)) { add(line.slope); add(line.height); }
   return found;
 }
 
@@ -123,6 +153,11 @@ export function wireChartParameters(parameters: Record<string, unknown>, numbers
     delete wired.chart_line;
     delete wired.chart_line_label;
     records.push({ reason: "chart_line_left_out", detail: `chart_line: only a scatter plot has a line the learner tilts; left out of the ${chart} chart` });
+  } else if (parameters.chart_line !== undefined && !isWholeLine(parameters.chart_line)) {
+    // A line drawn from half its inputs would be a guess: it is left out, and the chart drawn without it.
+    delete wired.chart_line;
+    delete wired.chart_line_label;
+    records.push({ reason: "chart_line_left_out", detail: "chart_line: a line the learner tilts needs both slope and height; left out" });
   }
   if (parameters.icon_value !== undefined && chart !== "picture") {
     delete wired.icon_value;
@@ -132,15 +167,33 @@ export function wireChartParameters(parameters: Record<string, unknown>, numbers
     delete wired.icon_value;
     records.push({ reason: "chart_icon_value_left_out", detail: `icon_value: an icon stands for 1, 2, 5 or 10, not ${JSON.stringify(parameters.icon_value)}; the program chooses` });
   }
+  // Words longer than the card takes are left out, the chart kept; a category's name is not (removal_reason).
+  if (chart !== "scatter" && chart !== "line") {
+    for (const [name, limit] of Object.entries(CHART_WORD_LIMITS)) {
+      const words = parameters[name];
+      if (typeof words === "string" && words.trim().length > limit) {
+        delete wired[name];
+        records.push({ reason: "chart_words_left_out", detail: `${name}: a ${chart} chart's ${name} is at most ${limit} characters, not ${words.trim().length}; left out` });
+      }
+    }
+  }
+  const fields = valueFields(chart);
+  const fixedX = plainX(chart, Array.isArray(wired.chart_show) ? wired.chart_show : [], wired.chart_line);
   // Lesson numbers: the first two the lesson declares follow their sliders; any other is written as its starting value.
+  // A line graph's x values, and a scatter plot's with the line of best fit, are plain numbers (OLL): a lesson number
+  // there is written as its starting value first, so it takes none of the two.
   const kept: number[] = [];
-  const settle = (raw: Json, at: string): Json => {
+  const settle = (raw: Json, at: string, plain = false): Json => {
     const cell = readCell(raw);
     if (!("lesson" in cell)) return raw;
     const definition = numbers?.[cell.lesson - 1];
-    if (definition && (kept.includes(cell.lesson) || kept.length < CHART_NUMBER_LIMIT)) {
+    if (definition && !plain && (kept.includes(cell.lesson) || kept.length < CHART_NUMBER_LIMIT)) {
       if (!kept.includes(cell.lesson)) kept.push(cell.lesson);
       return raw;
+    }
+    if (definition && plain) {
+      records.push({ number: cell.lesson, reason: "chart_x_written_as_value", detail: `${at}: a ${chart === "line" ? "line graph's" : "scatter plot's (with the line of best fit)"} x values are plain numbers; n${cell.lesson} is drawn at its starting value ${definition.initial}` });
+      return String(definition.initial);
     }
     if (definition) {
       records.push({ number: cell.lesson, reason: "chart_number_written_as_value", detail: `${at}: a chart follows at most ${CHART_NUMBER_LIMIT} lesson numbers; n${cell.lesson} is drawn at its starting value ${definition.initial}` });
@@ -150,29 +203,70 @@ export function wireChartParameters(parameters: Record<string, unknown>, numbers
     return undefined;
   };
   if (Array.isArray(parameters.chart_rows)) {
-    const rows: unknown[] = [];
-    parameters.chart_rows.forEach((row, index) => {
-      if (!isRecord(row)) { rows.push(row); return; }
+    const settled = parameters.chart_rows.map((row, index) => {
+      if (!isRecord(row)) return { row: row as unknown, lost: false };
       const next: Record<string, unknown> = { ...row };
       let lost = false;
-      for (const field of ["value", "x", "y"] as const) {
-        if (row[field] === undefined) continue;
-        const value = settle(row[field], `chart_rows[${index}].${field}`);
-        if (value === undefined) lost = true; else next[field] = value;
+      for (const field of fixedX ? ["x" as const] : []) {
+        const key = rowKey(row, field);
+        if (row[key] === undefined) continue;
+        const value = settle(row[key], `chart_rows[${index}].${key}`, true);
+        if (value === undefined) lost = true; else next[key] = value;
       }
-      if (lost) records.push({ reason: "chart_row_left_out", detail: `chart_rows[${index}]: a value names no lesson number; the row is left out` });
-      else rows.push(next);
+      return { row: next as unknown, lost };
     });
-    wired.chart_rows = rows;
+    for (const [index, entry] of settled.entries()) {
+      if (!isRecord(entry.row) || entry.lost) continue;
+      for (const field of fields) {
+        if (fixedX && field === "x") continue;
+        const key = rowKey(entry.row, field);
+        if (entry.row[key] === undefined) continue;
+        const value = settle(entry.row[key], `chart_rows[${index}].${key}`);
+        if (value === undefined) entry.lost = true; else entry.row[key] = value;
+      }
+    }
+    const rows: unknown[] = [];
+    settled.forEach((entry, index) => {
+      if (entry.lost) records.push({ reason: "chart_row_left_out", detail: `chart_rows[${index}]: a value names no lesson number; the row is left out` });
+      else rows.push(entry.row);
+    });
+    // A line graph joins its points left to right: rows written out of order are drawn in order of x.
+    if (chart === "line") {
+      const xs = rows.map((row) => (isRecord(row) ? readCell(row.x) : { fault: "" }));
+      if (xs.every((cell) => "number" in cell)) {
+        const order = rows.map((_, index) => index).sort((a, b) => (xs[a] as { number: number }).number - (xs[b] as { number: number }).number);
+        if (order.some((at, index) => at !== index)) {
+          records.push({ reason: "chart_rows_sorted", detail: "chart_rows: a line graph's points are joined left to right; the rows are drawn in order of x" });
+          wired.chart_rows = order.map((at) => rows[at]);
+        } else wired.chart_rows = rows;
+      } else wired.chart_rows = rows;
+    } else wired.chart_rows = rows;
   }
   if (isRecord(wired.chart_line)) {
     const line: Record<string, unknown> = { ...wired.chart_line };
     for (const field of ["slope", "height"] as const) {
-      if (line[field] === undefined) continue;
       const value = settle(line[field], `chart_line.${field}`);
       if (value === undefined) delete line[field]; else line[field] = value;
     }
-    wired.chart_line = line;
+    if (isWholeLine(line)) wired.chart_line = line;
+    else {
+      delete wired.chart_line;
+      delete wired.chart_line_label;
+      records.push({ reason: "chart_line_left_out", detail: "chart_line: a line the learner tilts needs both slope and height; left out" });
+    }
+  }
+  // A picture graph's column holds at most DATA_CHART_LIMITS.icons icons: an icon value that would need more is the
+  // model's slip, and the program chooses one instead (as it does when none is written).
+  if (chart === "picture" && typeof wired.icon_value === "number" && Array.isArray(wired.chart_rows)) {
+    const highest = Math.max(0, ...wired.chart_rows.filter(isRecord).map((row) => {
+      const cell = readCell(rowValue(row, "value"));
+      return "number" in cell ? cell.number : "lesson" in cell ? numbers?.[cell.lesson - 1]?.max ?? 0 : 0;
+    }));
+    const needed = Math.ceil(highest / wired.icon_value - 1e-9);
+    if (needed > DATA_CHART_LIMITS.icons) {
+      records.push({ reason: "chart_icon_value_left_out", detail: `icon_value: with icons of ${wired.icon_value} the column of ${highest} needs ${needed} icons, more than the ${DATA_CHART_LIMITS.icons} a column holds; the program chooses` });
+      delete wired.icon_value;
+    }
   }
   if (wired.chart_build_up === true && kept.length) {
     wired.chart_build_up = false;
@@ -191,6 +285,45 @@ export function chartRemovalReason(parameters: Record<string, unknown> | undefin
   for (const row of rows) {
     if (!isRecord(row)) return "chart_row_not_drawable";
     for (const field of valueFields(chart as ChartType)) if ("fault" in readCell(rowValue(row, field))) return "chart_row_not_drawable";
+    // A bar's or icon column's name must fit under it (OLL); one drawn with a number for a name would mislead.
+    if ((chart === "bar" || chart === "picture") && typeof row.label === "string" && row.label.trim().length > DATA_CHART_LIMITS.label) return "chart_label_too_long";
+  }
+  // With every value a plain number, OLL's own builder is asked before the chart is written (a dot plot of sevenths, a
+  // line graph with one x twice, a picture graph past its icons): a chart it cannot draw goes now, the lesson kept. A
+  // chart on lesson numbers is checked when it is compiled, with their ranges (shared-compilers.ts).
+  if (!chartNumbers(parameters).length) {
+    try {
+      dataChartCard(chartCardInput(parameters!, () => { throw new Error("no lesson numbers"); }));
+    } catch {
+      return "chart_not_drawable";
+    }
   }
   return undefined;
+}
+
+/**
+ * What OLL's chart builder takes from the (wired) parameters, but for the words: the chart type, its rows, what it shows,
+ * the icon value and the line. `lesson(n)` gives the name a lesson number has in the lesson (number_01).
+ */
+export function chartCardInput(parameters: Record<string, unknown>, lesson: (number: number) => string): {
+  chart: ChartType; rows: DataChartRow[]; show: Array<ChartShow | "tilt_line">; icon_value?: 1 | 2 | 5 | 10; tilt?: { slope: number | string; height: number | string };
+} {
+  const chart = parameters.chart_type as ChartType;
+  const value = (raw: unknown): number | string => {
+    const cell = readCell(raw);
+    if ("fault" in cell) throw new Error(`a value ${cell.fault}`);
+    return "lesson" in cell ? lesson(cell.lesson) : cell.number;
+  };
+  const rows: DataChartRow[] = rowsOf(parameters).map((row) => ({
+    ...(typeof row.label === "string" && row.label.trim() ? { label: row.label.trim() } : {}),
+    ...Object.fromEntries(valueFields(chart).map((field) => [field, value(rowValue(row, field))])),
+  }));
+  const show = (Array.isArray(parameters.chart_show) ? parameters.chart_show : []).filter((name): name is ChartShow => CHART_SHOWS_BY_TYPE[chart].includes(name as ChartShow));
+  const line = chart === "scatter" && isWholeLine(parameters.chart_line) ? parameters.chart_line : undefined;
+  return {
+    chart, rows,
+    show: [...new Set(show), ...(line ? ["tilt_line" as const] : [])],
+    ...(chart === "picture" && DATA_CHART_ICON_VALUES.includes(parameters.icon_value as never) ? { icon_value: parameters.icon_value as 1 | 2 | 5 | 10 } : {}),
+    ...(line ? { tilt: { slope: value(line.slope), height: value(line.height) } } : {}),
+  };
 }
