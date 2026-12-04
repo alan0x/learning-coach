@@ -30342,6 +30342,36 @@ function outlineShape(value2) {
   }
   return outline;
 }
+function createsNameTheirComponent(schema, offered) {
+  if (offered.length < 2) return schema;
+  const branches = (merged) => offered.map((capability2) => {
+    const own = new Set(Object.keys(visualParametersSchema([capability2]).properties));
+    const properties = Object.fromEntries(Object.entries(merged).filter(([name]) => own.has(name)).map(([name, property]) => [name, structuredClone(property)]));
+    const required = LESSON_PLAN_CAPABILITY_REGISTRY[capability2].required_model_schema_parameters.filter((name) => name in properties);
+    return object({ component: { enum: [capability2] }, ...properties }, ["component", ...required]);
+  });
+  const visit = (candidate) => {
+    if (Array.isArray(candidate)) {
+      candidate.forEach(visit);
+      return;
+    }
+    if (!candidate || typeof candidate !== "object") return;
+    for (const [key, child] of Object.entries(candidate)) {
+      const content = key === "visual_creates" ? child?.items?.properties?.content : void 0;
+      const contentProperties = content?.properties;
+      const merged = contentProperties?.parameters?.properties;
+      if (!content || !contentProperties || !merged) {
+        visit(child);
+        continue;
+      }
+      contentProperties.parameters = { anyOf: branches(merged) };
+      const required = Array.isArray(content.required) ? content.required : [];
+      content.required = required.includes("parameters") ? required : [...required, "parameters"];
+    }
+  };
+  visit(schema);
+  return schema;
+}
 function bootstrapPermissiveOutline(offered = capabilityNames) {
   return {
     sections: [{
@@ -30378,7 +30408,7 @@ function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = capa
   }
   return withinProviderBudget(vertexCompatible(object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
+    first_section: createsNameTheirComponent(lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true), offered)
   }, ["outline", "first_section"])));
 }
 function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = capabilityNames) {
@@ -30387,7 +30417,7 @@ function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offer
   }
   const course = object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
+    first_section: createsNameTheirComponent(lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true), offered)
   }, ["outline", "first_section"]);
   course.nullable = true;
   return withinProviderBudget(vertexCompatible(object({
@@ -30402,7 +30432,7 @@ function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0,
   }
   const course = object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
+    first_section: createsNameTheirComponent(lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true), offered)
   }, ["outline", "first_section"]);
   course.nullable = true;
   return withinProviderBudget(vertexCompatible(object({
@@ -31040,7 +31070,9 @@ var bootstrapFirstSectionPrompt = (offered) => [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
   `- first_section \u53EA\u5199 moments \u4EE5\u53CA\u53EF\u9009\u7684 card_activities\u3001number_activities\u3001scene3d_activities\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
-  `- \u7B2C\u4E00\u8282\u65B0\u753B\u9762\u5199\u5165 moment.visual_creates\uFF1Bcourse_visual\u3001content.numbers \u5206\u522B\u5F15\u7528 outline.course_visuals\u3001outline.numbers \u7684\u4ECE1\u5F00\u59CB\u4F4D\u7F6E\u3002content.parameters \u4EC5\u5199\u6570\u5B66\u5185\u5BB9\uFF0C\u80FD\u529B\u7531\u7A0B\u5E8F\u786E\u5B9A\uFF1B\u590D\u7528\u753B\u9762\u4E0D\u91CD\u5EFA\u3002`,
+  // With several components offered a create names its own (decision 1A): the sentence states that fact; with one, or
+  // none, it is as before, byte for byte.
+  `- \u7B2C\u4E00\u8282\u65B0\u753B\u9762\u5199\u5165 moment.visual_creates\uFF1Bcourse_visual\u3001content.numbers \u5206\u522B\u5F15\u7528 outline.course_visuals\u3001outline.numbers \u7684\u4ECE1\u5F00\u59CB\u4F4D\u7F6E\u3002${offered.length > 1 ? "content.parameters.component \u662F\u8FD9\u4E2A\u753B\u9762\u7684\u7EC4\u4EF6\uFF0C\u5176\u4F59\u5B57\u6BB5\u662F\u5B83\u7684\u6570\u5B66\u5185\u5BB9" : "content.parameters \u4EC5\u5199\u6570\u5B66\u5185\u5BB9\uFF0C\u80FD\u529B\u7531\u7A0B\u5E8F\u786E\u5B9A"}\uFF1B\u590D\u7528\u753B\u9762\u4E0D\u91CD\u5EFA\u3002`,
   `- \u7B2C\u4E00\u8282\u516C\u5F0F/\u7B14\u8BB0\u5199\u5165 moment.math_creates/note_creates\uFF1B\u53EF\u590D\u7528\u9879\u7528 reusable_item \u5F15\u7528\u76EE\u5F55\u4E2D\u4ECE1\u5F00\u59CB\u7684\u4F4D\u7F6E\uFF0C\u4E34\u65F6\u9879\u4E0D\u586B\u3002\u7A0B\u5E8F\u751F\u6210\u7A33\u5B9A\u5F15\u7528\u3002`,
   `- first_section \u4F7F\u7528 outline \u4E2D\u6570\u503C\u548C\u753B\u9762\u7684\u5148\u540E\u987A\u5E8F\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u3001\u5BF9\u8C61\u5F15\u7528\u3001course_visual_creates \u6216 reusable_board_creates\u3002`,
   `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
@@ -31249,7 +31281,57 @@ function lowerModelOutlineNumber(entry, index) {
   }
   return number;
 }
-function lowerModelOutline(value2, requestPartCount, offered, visualsOffered) {
+function takeCreateComponents(firstSection, offered) {
+  const components = /* @__PURE__ */ new Map();
+  const isEntry = (value2) => !!value2 && typeof value2 === "object" && !Array.isArray(value2);
+  const moments = isEntry(firstSection) && Array.isArray(firstSection.moments) ? firstSection.moments : [];
+  const named = moments.flatMap((moment) => isEntry(moment) && Array.isArray(moment.visual_creates) ? moment.visual_creates : []).some((entry) => isEntry(entry) && isEntry(entry.content) && isEntry(entry.content.parameters) && Object.hasOwn(entry.content.parameters, "component"));
+  if (!named) return { section: firstSection, creates: [], components };
+  const section = structuredClone(firstSection);
+  const sorted = section.moments.flatMap((moment, momentIndex) => isEntry(moment) && Array.isArray(moment.visual_creates) ? moment.visual_creates.flatMap((entry, index) => isEntry(entry) ? [{ entry, moment: momentIndex, order: Number(entry.order), index }] : []) : []).sort((left, right) => left.moment - right.moment || (Number.isFinite(left.order) ? left.order : Number.MAX_SAFE_INTEGER) - (Number.isFinite(right.order) ? right.order : Number.MAX_SAFE_INTEGER) || left.index - right.index);
+  const creates = [];
+  const firstOf = /* @__PURE__ */ new Set();
+  for (const { entry, moment, index } of sorted) {
+    const parameters3 = isEntry(entry.content) && isEntry(entry.content.parameters) ? entry.content.parameters : void 0;
+    const written = parameters3 && Object.hasOwn(parameters3, "component") ? parameters3.component : void 0;
+    if (parameters3) delete parameters3.component;
+    const component = typeof written === "string" && offered.includes(written) ? written : void 0;
+    const position = Number.isInteger(entry.course_visual) ? Number(entry.course_visual) : void 0;
+    creates.push({ moment, index, ...position !== void 0 ? { position } : {}, ...component ? { component } : {} });
+    if (position === void 0 || firstOf.has(position)) continue;
+    firstOf.add(position);
+    if (component) components.set(position, component);
+  }
+  return { section, creates, components };
+}
+function fitCreatesToOutline(firstSection, creates, outline) {
+  const records = [];
+  if (!creates.some((create) => create.component !== void 0)) return { section: firstSection, records };
+  const section = structuredClone(firstSection);
+  const seen = /* @__PURE__ */ new Set();
+  const leftOut = [];
+  for (const create of creates) {
+    if (create.position === void 0) continue;
+    const first = !seen.has(create.position);
+    seen.add(create.position);
+    const visual = outline.course_visuals?.[create.position - 1];
+    if (!visual || visual.create_section !== 1 || create.component === void 0 || create.component === visual.capability) continue;
+    if (first) {
+      const content = section.moments[create.moment].visual_creates[create.index].content;
+      if (!content || !content.parameters || typeof content.parameters !== "object" || Array.isArray(content.parameters)) continue;
+      const own = new Set(Object.keys(buildLessonPlanVisualParametersJsonSchema(visual.capability).properties.parameters.properties));
+      content.parameters = Object.fromEntries(Object.entries(content.parameters).filter(([name]) => own.has(name)));
+      continue;
+    }
+    leftOut.push(create);
+    records.push({ position: create.position, capability: visual.capability, detail: `course visual ${create.position}: a later create (moment ${create.moment + 1}) names ${create.component}; the visual is ${visual.capability}, so that create is left out` });
+  }
+  for (const create of [...leftOut].sort((left, right) => right.moment - left.moment || right.index - left.index)) {
+    section.moments[create.moment].visual_creates.splice(create.index, 1);
+  }
+  return { section, records };
+}
+function lowerModelOutline(value2, requestPartCount, offered, visualsOffered, createComponents) {
   const root2 = pruneModelNulls(value2);
   if (!root2 || typeof root2 !== "object" || Array.isArray(root2)) return root2;
   const candidate = root2;
@@ -31313,7 +31395,9 @@ function lowerModelOutline(value2, requestPartCount, offered, visualsOffered) {
           }
           return feature;
         });
-        visual.capability = matchLessonPlanCapability(requestedFeatures, offered);
+        const matched = matchLessonPlanCapability(requestedFeatures, offered);
+        const named = visual.create_section === 1 ? createComponents?.get(visualIndex + 1) : void 0;
+        visual.capability = named ?? matched;
         delete visual.required_features;
       }
       const createSection = Number(visual.create_section);
@@ -33671,10 +33755,67 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const offered = lessonOffer(input);
   const sectionPrompt = sectionSystemPrompt(offered);
   let firstSlot = false;
-  const readOutline = (raw, visualsOffered) => {
-    const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered);
+  const readOutline = (raw, visualsOffered, createComponents) => {
+    const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered, createComponents);
     const slot = addFirstSectionSlot(lowered);
     return { outline: validateLessonPlanOutline(lowered, fixedRequestParts.length), slot };
+  };
+  const decideCreateComponents = (raw, base, components, writtenKind) => {
+    const accepted = /* @__PURE__ */ new Map();
+    const decisions = [];
+    let chosen = base;
+    const rawVisuals = raw && typeof raw === "object" && Array.isArray(raw.course_visuals) ? raw.course_visuals : [];
+    for (const [position, named] of [...components].sort(([left], [right]) => left - right)) {
+      const visual = base.course_visuals?.[position - 1];
+      if (!visual || visual.create_section !== 1 || visual.capability === named) continue;
+      const rawVisual = rawVisuals[position - 1];
+      const features = Array.isArray(rawVisual?.required_features) ? rawVisual.required_features.map(String) : [];
+      const provided = LESSON_PLAN_CAPABILITY_REGISTRY[named].required_features;
+      const undrawn = features.filter((feature) => !provided.includes(feature));
+      let why;
+      if (undrawn.length) why = `${named} does not draw ${undrawn.join(", ")}`;
+      else {
+        try {
+          const trial = new Map([...accepted, [position, named]]);
+          const read = readOutline(raw, offered.length > 0, trial);
+          if (read.slot && writtenKind) read.outline.sections[0].reusable_items[0].board_kind = writtenKind;
+          for (const hooks of PLUGIN_HOOKS) hooks.prepare_outline?.(read.outline, { request: input.learner_request, language: input.language });
+          checkOutlineVisuals(read.outline, excludedCapabilities);
+          const fault = outlineNumbersMissing(read.outline, 1);
+          if (fault && fault.message !== outlineNumbersMissing(base, 1)?.message) throw fault;
+          accepted.set(position, named);
+          chosen = read.outline;
+        } catch (error) {
+          why = `the outline does not hold with ${named} (${error instanceof Error ? error.message : String(error)})`;
+        }
+      }
+      decisions.push({ position, features, matched: visual.capability, named, ...why !== void 0 ? { why } : {} });
+    }
+    return { outline: chosen, accepted, decisions };
+  };
+  let createSwaps;
+  const revertCreateSwaps = (why) => {
+    if (!createSwaps?.swapped) return;
+    for (const decision of createSwaps.decisions) decision.why ??= why(decision.named);
+    createSwaps.swapped = void 0;
+    outline = createSwaps.features;
+  };
+  const emitCreateComponentRecords = async () => {
+    const state = createSwaps;
+    createSwaps = void 0;
+    if (!state || outline !== state.features && outline !== state.swapped) return;
+    for (const { position, features, matched, named, why } of state.decisions) {
+      await options.on_program_adjustment?.({
+        kind: "course_visual_component_set",
+        section: 1,
+        capability: why === void 0 ? named : matched,
+        reason: "create_component_differs",
+        detail: why === void 0 ? `course visual ${position}: its features (${features.join(", ")}) match ${matched}; its create names ${named}, which draws them too, so it is drawn as ${named} in every section` : `course visual ${position}: its features (${features.join(", ")}) match ${matched}; its create names ${named}, not used: ${why}; it is drawn as ${matched}, the create's fields read as ${matched}'s`
+      });
+    }
+    for (const { capability: capability2, detail } of state.leftOut) {
+      await options.on_program_adjustment?.({ kind: "course_visual_component_set", section: 1, capability: capability2, reason: "create_component_differs", detail });
+    }
   };
   const reportFirstSlot = async () => {
     if (!firstSlot || !outline) return;
@@ -33709,6 +33850,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     draftAdjustments.delete(draft);
   };
   let bootstrappedFirstSection;
+  const visualParametersAnswers = /* @__PURE__ */ new Map();
   const requestMissingVisualParameters = async (written_section, outline2, error, lowered) => {
     if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !/\.content(?:\.|$)/u.test(error.path ?? "")) return void 0;
     const isEntry = (entry2) => !!entry2 && typeof entry2 === "object" && !Array.isArray(entry2);
@@ -33716,12 +33858,12 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const moments = Array.isArray(section?.moments) ? section.moments : [];
     const entries = [
       ...moments.flatMap((moment2, index) => isEntry(moment2) && Array.isArray(moment2.visual_creates) ? moment2.visual_creates.filter(isEntry).map((entry2) => ({ entry: entry2, moment: index + 1, keyed: void 0 })) : []),
-      ...isEntry(section?.course_visual_creates) ? Object.entries(section.course_visual_creates).flatMap(([key, entry2]) => {
-        const position2 = /^visual_(\d+)$/u.exec(key)?.[1];
+      ...isEntry(section?.course_visual_creates) ? Object.entries(section.course_visual_creates).flatMap(([key2, entry2]) => {
+        const position2 = /^visual_(\d+)$/u.exec(key2)?.[1];
         return isEntry(entry2) && position2 ? [{
           entry: { ...entry2, course_visual: entry2.course_visual ?? Number(position2) },
           moment: Number.isInteger(Number(entry2.moment)) && Number(entry2.moment) > 0 ? Number(entry2.moment) : void 0,
-          keyed: key
+          keyed: key2
         }] : [];
       }) : []
     ];
@@ -33765,6 +33907,16 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const { entry, keyed, moment, position, capability: capability2, content, written, missing } = found;
     const section_narration = moments.map((each) => isEntry(each) ? each.narration : void 0);
     const detail = `section 1, course visual ${position} (${capability2}): created without ${missing.join(", ")}`;
+    const key = JSON.stringify([position, capability2, written, content.numbers ?? null]);
+    if (visualParametersAnswers.has(key)) {
+      const answered = visualParametersAnswers.get(key);
+      if (answered === void 0) return void 0;
+      const again = { ...content, parameters: { ...written, ...answered } };
+      if (keyed !== void 0) section.course_visual_creates[keyed].content = again;
+      else entry.content = again;
+      return section;
+    }
+    visualParametersAnswers.set(key, void 0);
     try {
       modelCalls += 1;
       const raw = await model({
@@ -33792,6 +33944,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability2);
       const parameters3 = parsed?.parameters;
       if (!isEntry(parameters3)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
+      visualParametersAnswers.set(key, parameters3);
       const completed = { ...content, parameters: { ...written, ...parameters3 } };
       if (keyed !== void 0) section.course_visual_creates[keyed].content = completed;
       else entry.content = completed;
@@ -33906,6 +34059,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanBootstrap.course", "expected outline and first_section");
     }
     const bootstrap = course;
+    const created = takeCreateComponents(bootstrap.first_section, offered);
+    bootstrap.first_section = created.section;
     ({ outline, slot: firstSlot } = readOutline(bootstrap.outline, offered.length > 0));
     const writtenKind = firstSlot ? lastBoardCreateKind(bootstrap.first_section) : void 0;
     if (writtenKind) outline.sections[0].reusable_items[0].board_kind = writtenKind;
@@ -33918,50 +34073,76 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       outline = void 0;
       throw error;
     }
-    try {
-      const lowerFirstSection = (written, plan) => {
-        const numberDrops = [];
-        const firstSection = lowerModelSectionDraft(
-          reconcileBootstrapFirstSectionPositions(
-            coerceLessonPlanBootstrapSectionModelNumbers(written, numberDrops, offered),
-            plan
-          ),
-          plan,
-          1,
-          true,
-          input.language
-        );
-        noteModelNumberDrops(firstSection, numberDrops);
-        return specializeDraft(firstSection, plan, []);
-      };
-      let completed;
-      let lowered;
+    const featuresOutline = outline;
+    const decided = decideCreateComponents(bootstrap.outline, featuresOutline, created.components, writtenKind);
+    outline = decided.outline;
+    const lowerFirstSection = (written2, plan) => {
+      const numberDrops = [];
+      const firstSection = lowerModelSectionDraft(
+        reconcileBootstrapFirstSectionPositions(
+          coerceLessonPlanBootstrapSectionModelNumbers(written2, numberDrops, offered),
+          plan
+        ),
+        plan,
+        1,
+        true,
+        input.language
+      );
+      noteModelNumberDrops(firstSection, numberDrops);
+      return specializeDraft(firstSection, plan, []);
+    };
+    const writeFirstSection = async (plan) => {
+      const fitted = fitCreatesToOutline(bootstrap.first_section, created.creates, plan);
+      bootstrappedFirstSection = void 0;
+      sectionErrors.delete(1);
+      let refused;
       try {
-        lowered = lowerFirstSection(bootstrap.first_section, outline);
-        bootstrappedFirstSection = lowered;
-        compilePrefix(outline, [lowered], options.compile);
-      } catch (refusal) {
-        completed = await requestMissingVisualParameters(bootstrap.first_section, outline, refusal, lowered);
-        if (completed === void 0 && lowered === void 0) throw refusal;
+        let completed;
+        let lowered;
+        try {
+          lowered = lowerFirstSection(fitted.section, plan);
+          bootstrappedFirstSection = lowered;
+          compilePrefix(plan, [lowered], options.compile);
+        } catch (refusal) {
+          completed = await requestMissingVisualParameters(fitted.section, plan, refusal, lowered);
+          if (completed === void 0 && lowered === void 0) throw refusal;
+        }
+        if (completed !== void 0) bootstrappedFirstSection = lowerFirstSection(completed, plan);
+      } catch (error) {
+        sectionErrors.set(1, error);
+        refused = error;
       }
-      if (completed !== void 0) bootstrappedFirstSection = lowerFirstSection(completed, outline);
-    } catch (error) {
-      sectionErrors.set(1, error);
+      let fault;
+      let compileError;
+      if (bootstrappedFirstSection) {
+        try {
+          compilePrefix(plan, [bootstrappedFirstSection], options.compile);
+        } catch (error) {
+          compileError = error;
+          if (isOutlineOwnedFault(error)) fault = error;
+        }
+      }
+      const clean = bootstrappedFirstSection !== void 0 && compileError === void 0;
+      return { fault, refused, clean, failure: refused ?? compileError, records: fitted.records };
+    };
+    createSwaps = { features: featuresOutline, ...decided.accepted.size ? { swapped: outline } : {}, decisions: decided.decisions, leftOut: [] };
+    let written = await writeFirstSection(outline);
+    if (createSwaps.swapped && !written.clean) {
+      const failure = written.fault ?? written.failure;
+      const message = failure instanceof Error ? failure.message : String(failure);
+      revertCreateSwaps((named) => written.fault ? `section 1 cannot be drawn with ${named} (${message})` : `section 1 as the reply wrote it was not kept (${message})`);
+      written = await writeFirstSection(outline);
+    }
+    createSwaps.leftOut = written.records;
+    if (written.refused !== void 0) {
       await options.on_rejected_part?.({
         label: "lesson-plan-section",
         section: 1,
         attempt: 1,
-        error: rejectionDetails(error)
+        error: rejectionDetails(written.refused)
       });
     }
-    let outlineFault;
-    if (bootstrappedFirstSection) {
-      try {
-        compilePrefix(outline, [bootstrappedFirstSection], options.compile);
-      } catch (error) {
-        if (isOutlineOwnedFault(error)) outlineFault = error;
-      }
-    }
+    const outlineFault = written.fault;
     if (outlineFault) {
       if (outline) excludeFaulting(outline, outlineFault);
       outline = void 0;
@@ -34641,8 +34822,19 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const acceptFirstSection = async () => {
     try {
       await acceptSection(1, bootstrappedFirstSection);
+      await emitCreateComponentRecords();
       return void 0;
     } catch (error) {
+      if (createSwaps?.swapped && outline === createSwaps.swapped && (isOutlineOwnedFault(error) || isOutlineNumbersFault(error))) {
+        const picture2 = (error instanceof LessonPlanError ? error.capability : void 0) ?? faultingPicture(error, 1);
+        if (picture2 === void 0 || createSwaps.decisions.some((decision) => decision.why === void 0 && decision.named === picture2)) {
+          const message = error instanceof Error ? error.message : String(error);
+          revertCreateSwaps((named) => `section 1 cannot be drawn with ${named} (${message})`);
+          bootstrappedFirstSection = void 0;
+          sectionErrors.delete(1);
+          return acceptFirstSection();
+        }
+      }
       const cardLimit = error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability !== void 0;
       if (cardLimit && outline && !withdrawnFrom(1, error.capability)) {
         const withdrawn = withdrawSectionVisual(outline, 1, error.capability, fixedRequestParts.length, true);
@@ -35019,6 +35211,7 @@ export {
   resolveLessonPlan,
   roundingPlaces,
   roundingTolerance,
+  takeCreateComponents,
   validateLessonPlan,
   validateLessonPlanNumbers,
   validateLessonPlanOutline,
