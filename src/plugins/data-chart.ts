@@ -41,8 +41,14 @@ export const CHART_ROW_LIMITS: Readonly<Record<ChartType, number>> = {
 /** Lesson numbers one chart follows: one data value, or a line's tilt and height. */
 export const CHART_NUMBER_LIMIT = 2;
 
-/** The targets a later moment writes on a chart whose data appears one item per step. */
-export const CHART_MOVE_TARGETS = ["next_item", "all_items"] as const;
+/**
+ * The targets a later moment writes on a chart whose data appears step by step: how many rows (in the order written)
+ * the chart shows after the move, or all of them. A count, never "one more": the model states what its speech shows
+ * (paid run 1, 2026-12-04: with "next_item" the speech named three heights while one dot appeared).
+ */
+export const CHART_MOVE_TARGETS: readonly string[] = [
+  ...Array.from({ length: Math.max(...Object.values(CHART_ROW_LIMITS)) }, (_unused, index) => String(index + 1)), "all",
+];
 
 const NUMBER_NAME = /^n([1-9]\d?)$/u;
 const DECIMAL = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u;

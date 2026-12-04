@@ -128,13 +128,13 @@ function compileDataChart(
   return {
     actions: built.actions, whole: built.whole, parts: new Map([["whole", built.whole]]),
     ...(adjustments.length ? { adjustments } : {}),
-    // Moved by targets: each step rewrites the card with one more item (or all of them). A chart drawn whole has no
-    // step left, so a target on it is recorded as reached.
+    // Moved by targets: a target names how many rows the card shows after it (or all of them), and the card is rewritten
+    // with them. A count at or below what is shown, or any target on a chart drawn whole, is recorded as reached.
     card: {
       steps,
-      stepOf: (at, target) => (target === "all_items" ? steps : Math.min(steps, at + 1)),
+      stepOf: (_at, target) => (target === "all" ? steps : Math.min(steps, Number(target))),
       play: (from, to) => (to > from ? [{
-        do: "revise", target: built.whole, content: dataChartCard({ ...common, shown: to }).content, reason: compileText(plan, "再出现一项数据"),
+        do: "revise", target: built.whole, content: dataChartCard({ ...common, shown: to }).content, reason: compileText(plan, "再出现一些数据"),
       } as AuthoringAction] : []),
       replay: [],
     },

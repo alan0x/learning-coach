@@ -120,15 +120,15 @@ test("the data chart is a trial of the shared plugin: offered only when named, l
   assert.deepEqual(offered, { offered: "data_chart", registry: ["chart_type", "chart_rows"] });
 });
 
-test("a bar chart built up one item per step: drawn empty, then one more bar, then all of them, at the moments that say so", () => {
+test("a bar chart built up step by step: drawn empty, then as many bars as each moment names, then all of them", () => {
   const result = generate({
     // The section that draws the chart moves it, so it is drawn empty; later sections go on from where it stands.
-    bar: { parameters: { ...BAR, chart_show: ["values"], chart_build_up: true }, firstMoves: ["next_item"], moves: [["next_item"], ["all_items"]] },
-    // A target past the last item: recorded as reached, nothing played.
-    done: { parameters: { ...BAR, chart_build_up: true }, firstMoves: ["all_items"], moves: [["next_item"], []] },
+    bar: { parameters: { ...BAR, chart_show: ["values"], chart_build_up: true }, firstMoves: ["1"], moves: [["3"], ["all"]] },
+    // A count at or below what is shown: recorded as reached, nothing played.
+    done: { parameters: { ...BAR, chart_build_up: true }, firstMoves: ["all"], moves: [["2"], []] },
     // Only later sections move it: section 1 is published before they are written, so the chart is drawn whole there
     // and stays so (review of #242); the later targets are recorded as reached.
-    later: { parameters: { ...BAR, chart_build_up: true }, moves: [["next_item"], ["all_items"]] },
+    later: { parameters: { ...BAR, chart_build_up: true }, moves: [["1"], ["all"]] },
   });
   ok(result);
   const { bar, done, later } = result;
@@ -139,7 +139,7 @@ test("a bar chart built up one item per step: drawn empty, then one more bar, th
   assert.equal(bar.content.show_values, true);
   // The program's scale: counted in ones up to the largest value, with room on top.
   assert.deepEqual(bar.content.axis, { min: 0, max: 9, step: 1 });
-  assert.deepEqual(bar.revisions, [[1], [2], [4]]);
+  assert.deepEqual(bar.revisions, [[1], [3], [4]]);
   assert.deepEqual(done.revisions, [[4], [], []]);
   assert.ok(done.records.includes("card_target_reached"), done.records.join(","));
   assert.equal(later.content.shown, undefined);
@@ -156,7 +156,7 @@ test("a value written as a lesson number follows its slider: the dot plot's mean
   const result = generate({
     dot: { parameters: { ...DOT, chart_rows: [...DOT.chart_rows.slice(0, 5), { value: "n1" }], chart_show: ["mean", "median"] }, planned: [planned(3, 3, 8, "最长的")] },
     // A build-up asked for on a chart with a slider: drawn whole, recorded, no extra call.
-    both: { parameters: { ...DOT, chart_rows: [...DOT.chart_rows.slice(0, 5), { value: "n1" }], chart_build_up: true }, planned: [planned(3, 3, 8, "最长的")], moves: [["next_item"], []] },
+    both: { parameters: { ...DOT, chart_rows: [...DOT.chart_rows.slice(0, 5), { value: "n1" }], chart_build_up: true }, planned: [planned(3, 3, 8, "最长的")], moves: [["1"], []] },
   });
   ok(result);
   const { dot, both } = result;
