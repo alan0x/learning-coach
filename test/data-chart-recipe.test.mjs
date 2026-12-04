@@ -1,0 +1,213 @@
+// The data chart (OLL decision 0031; Learn docs/instrument-plan/data-charts-scope.md, approved by the owner 2026-12-03),
+// a trial recipe of the shared plugin: the model names the chart type and passes the data; the program draws it, chooses
+// the scale and computes what it shows. A value written as a lesson number follows its slider; data appears one item
+// per step by targets a later moment writes on the card. The questions here are written for the tests, not taken from
+// the example questions or the question set.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const api = await import(new URL("../lesson-plan.js", import.meta.url));
+const here = (path) => JSON.stringify(new URL(path, import.meta.url).href);
+
+function withTrials(script, trials = "data_chart") {
+  return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+    env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: trials },
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+  }));
+}
+
+// A three-section lesson written as the model writes it: the chart created in section 1, then each later section's one
+// moment writes the targets given for it on the card (`moves`: [section 2's, section 3's]), read through the real
+// generation path from stubbed replies; then played in OLL across its sliders.
+const generate = (cases) => withTrials(`
+  const api = await import(${here("../lesson-plan.js")});
+  const oll = await import("octos-lesson-language");
+  const { retiredCubeCourse } = await import(${here("./lesson-plan-course-fixtures.mjs")});
+  const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+  const { bootstrapModelResponse, bootstrapSectionFromExact, stagedOutline, toModelSectionDraft } = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+  const out = {};
+  for (const [id, example] of ${JSON.stringify(Object.entries(cases))}) {
+    const plan = structuredClone(retiredCubeCourse);
+    if (example.planned?.length) plan.numbers = example.planned; else delete plan.numbers;
+    const [one, two, three] = plan.sections;
+    const look = { action: "focus", references: [{ source: "reusable", section: 1, item: 1 }], intent: "look", timing: "after_speech" };
+    const content = { capability: "data_chart", parameters: example.parameters };
+    const visual = { action: "create", kind: "visual", role: "diagram", content, reusable_item: 1, placement: { relation: "new_region" } };
+    two.moments = two.moments.slice(0, 1); three.moments = three.moments.slice(0, 1);
+    delete one.student_activities; delete two.student_activities; delete three.student_activities;
+    one.reusable_items = [{ kind: "board_item", board_kind: "visual", capability: "data_chart" }];
+    one.moments[0].actions = [visual];
+    // A note beside the chart, which the close also looks at: a lesson whose chart goes still has its note.
+    if (example.note) {
+      one.reusable_items.push({ kind: "board_item", board_kind: "note" });
+      one.moments[0].actions.push({ action: "create", kind: "note", role: "explanation", content: { title: "t", items: ["a"] }, placement: { relation: "new_region" }, reusable_item: 2 });
+      plan.close.focus = [{ source: "reusable", section: 1, item: 1 }, { source: "reusable", section: 1, item: 2 }];
+    }
+    const moves = example.moves ?? [[], []];
+    two.moments[0].actions = [look, ...moves[0].map((to) => ({ action: "card_move", card: { section: 1, item: 1 }, to }))];
+    three.moments[0].actions = [look, ...moves[1].map((to) => ({ action: "card_move", card: { section: 1, item: 1 }, to }))];
+    try {
+      const drafts = plan.sections.map(({ moments, student_activities }, index) => toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }, plan));
+      const outline = stagedOutline(plan, drafts);
+      let calls = 0;
+      const records = [];
+      const generated = await api.generateLessonPlanWithModel(async (request) => {
+        calls += 1;
+        if (calls > 3) throw new Error("unexpected extra model request");
+        if (request.label === "lesson-plan-bootstrap") return bootstrapModelResponse(request, outline, bootstrapSectionFromExact(outline, drafts[0]));
+        return JSON.stringify(drafts[request.section - 1]);
+      }, { turn_id: "chart", learner_request: "q", language: "zh-CN" },
+        { max_attempts_per_part: 1, on_program_adjustment: (adjustment) => records.push(adjustment.reason) });
+      const steps = generated.lesson.steps;
+      const actions = steps.map((step) => step.beats.flatMap((beat) => beat.actions));
+      const write = actions.flat().find((action) => action.do === "write" && (action.kind === "data_chart" || action.kind === "plot"));
+      if (!write) { out[id] = { visuals: 0, calls, records: [...new Set(records)] }; continue; }
+      const variables = generated.lesson.lesson.variables ?? [];
+      // Played across each slider's range: what the card shows at each end.
+      let board = oll.reduceCanonicalEvents(oll.normalizeAuthoringLesson(generated.lesson, { lessonId: "t", boardId: "b", baseRevision: 0, regionIntent: "new_topic" }));
+      const ends = variables.map((variable) => {
+        const drawn = [variable.min, variable.max].map((value) => {
+          board = oll.setLessonVariables(board, { [variable.as]: value });
+          return Object.values(board.nodes).find((node) => node.kind === write.kind).content;
+        });
+        board = oll.setLessonVariables(board, { [variable.as]: variable.initial });
+        return drawn;
+      });
+      out[id] = {
+        kind: write?.kind, content: write?.content, calls, records: [...new Set(records)], ends,
+        bindings: (write?.content?.bindings ?? []).map((binding) => [binding.target, binding.expression]),
+        variables: variables.map((variable) => ({ as: variable.as, initial: variable.initial, min: variable.min, max: variable.max, slider: variable.control?.kind === "slider" })),
+        // Each section's revisions of the card: how many items it shows after each.
+        revisions: actions.map((list) => list.filter((action) => action.do === "revise").map((action) => action.content.shown)),
+        visuals: actions.flat().filter((action) => action.do === "write" && (action.kind === "data_chart" || action.kind === "plot")).length,
+      };
+    } catch (error) {
+      out[id] = { error: error.code ?? "error", path: error.path, message: error.message };
+    }
+  }
+  console.log(JSON.stringify(out));
+`);
+
+const planned = (initial, min, max, label) => ({ initial, min, max, label });
+const ok = (result) => { for (const [id, each] of Object.entries(result)) assert.equal(each.error, undefined, `${id}: ${each.path} ${each.message}`); };
+
+const BAR = { chart_type: "bar", chart_rows: [{ label: "红", value: "3" }, { label: "蓝", value: "8" }, { label: "绿", value: "5" }, { label: "黄", value: "2" }], x_label: "颜色", y_label: "人数" };
+const DOT = { chart_type: "dot", chart_rows: ["1", "1 1/2", "2", "2", "5/2", "3"].map((value) => ({ value })), x_label: "长度", chart_unit: "cm" };
+const SCATTER = { chart_type: "scatter", chart_rows: [[1, 3], [2, 5], [3, 6], [4, 9], [5, 10]].map(([x, y]) => ({ x: String(x), y: String(y) })), x_label: "x", y_label: "y" };
+const LINE = { chart_type: "line", chart_rows: [[0, 4], [1, 7], [2, 9], [3, 10]].map(([x, y]) => ({ x: String(x), y: String(y) })), x_label: "天", y_label: "高度" };
+
+test("the data chart is a trial of the shared plugin: offered only when named, last", () => {
+  assert.equal(api.TRIAL_RECIPES.at(-1), "data_chart");
+  assert.equal(api.RECIPE_CATALOG_ORDER.includes("data_chart"), false);
+  assert.equal(api.OFFERED_RECIPES.includes("data_chart"), false);
+  assert.equal(api.RECIPE_PLUGIN.data_chart, "shared");
+  assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-8), ["chart_type", "chart_rows", "chart_unit", "icon_value", "chart_show", "chart_line", "chart_line_label", "chart_build_up"]);
+  const offered = withTrials(`
+    const api = await import(${here("../lesson-plan.js")});
+    console.log(JSON.stringify({ offered: api.OFFERED_RECIPES.at(-1), registry: api.LESSON_PLAN_CAPABILITY_REGISTRY.data_chart.required_model_schema_parameters }));
+  `);
+  assert.deepEqual(offered, { offered: "data_chart", registry: ["chart_type", "chart_rows"] });
+});
+
+test("a bar chart built up one item per step: drawn empty, then one more bar, then all of them, at the moments that say so", () => {
+  const result = generate({
+    bar: { parameters: { ...BAR, chart_show: ["values"], chart_build_up: true }, moves: [["next_item"], ["all_items"]] },
+    // A target past the last item: recorded as reached, nothing played.
+    done: { parameters: { ...BAR, chart_build_up: true }, moves: [["all_items"], ["next_item"]] },
+  });
+  ok(result);
+  const { bar, done } = result;
+  assert.equal(bar.calls, 3);
+  assert.equal(bar.kind, "data_chart");
+  assert.equal(bar.content.shown, 0);
+  assert.deepEqual(bar.content.categories.map((category) => [category.label, category.value]), [["红", 3], ["蓝", 8], ["绿", 5], ["黄", 2]]);
+  assert.equal(bar.content.show_values, true);
+  // The program's scale: counted in ones up to the largest value, with room on top.
+  assert.deepEqual(bar.content.axis, { min: 0, max: 9, step: 1 });
+  assert.deepEqual(bar.revisions, [[], [1], [4]]);
+  assert.deepEqual(done.revisions, [[], [4], []]);
+  assert.ok(done.records.includes("card_target_reached"), done.records.join(","));
+});
+
+test("a value written as a lesson number follows its slider: the dot plot's mean moves and its median stays", () => {
+  const result = generate({
+    dot: { parameters: { ...DOT, chart_rows: [...DOT.chart_rows.slice(0, 5), { value: "n1" }], chart_show: ["mean", "median"] }, planned: [planned(3, 3, 8, "最长的")] },
+    // A build-up asked for on a chart with a slider: drawn whole, recorded, no extra call.
+    both: { parameters: { ...DOT, chart_rows: [...DOT.chart_rows.slice(0, 5), { value: "n1" }], chart_build_up: true }, planned: [planned(3, 3, 8, "最长的")], moves: [["next_item"], []] },
+  });
+  ok(result);
+  const { dot, both } = result;
+  assert.equal(dot.kind, "data_chart");
+  assert.deepEqual(dot.variables, [{ as: "number_01", initial: 3, min: 3, max: 8, slider: true }]);
+  assert.equal(dot.bindings.length, 1);
+  assert.equal(dot.bindings[0][0], "v6.value");
+  assert.match(dot.bindings[0][1], /number_01/u);
+  // The axis holds every place the slider takes the value: it never rescales.
+  assert.ok(dot.content.axis.max >= 8, JSON.stringify(dot.content.axis));
+  const [[low, high]] = dot.ends;
+  assert.deepEqual([low.values.at(-1).value, high.values.at(-1).value], [3, 8]);
+  assert.equal(both.calls, 3);
+  assert.equal(both.content.shown, undefined);
+  assert.ok(both.records.includes("chart_build_up_left_out"), both.records.join(","));
+  assert.deepEqual(both.revisions, [[], [], []]);
+});
+
+test("a scatter plot with a line the learner tilts and lifts: the two lesson numbers are its slope and height", () => {
+  const result = generate({
+    tilt: { parameters: { ...SCATTER, chart_line: { slope: "n1", height: "n2" }, chart_line_label: "直线", chart_show: ["slope"] }, planned: [planned(1, 0, 3, "斜率"), planned(2, 0, 5, "截距")] },
+    fit: { parameters: { ...SCATTER, chart_show: ["best_fit", "values"] } },
+  });
+  ok(result);
+  const { tilt, fit } = result;
+  assert.equal(tilt.kind, "plot");
+  assert.deepEqual(tilt.variables.map((variable) => [variable.as, variable.slider]), [["number_01", true], ["number_02", true]]);
+  const line = tilt.content.curves.find((curve) => /number_01/u.test(curve.expression));
+  assert.ok(line, JSON.stringify(tilt.content.curves));
+  assert.match(line.expression, /number_02/u);
+  assert.equal(tilt.content.measurement, "secant");
+  // The program's line of best fit, as a still curve: 1.8x + 1.4 through these five points.
+  assert.equal(fit.kind, "plot");
+  const best = fit.content.curves.find((curve) => curve.label === "line of best fit" || curve.as === "best-fit");
+  assert.ok(best, JSON.stringify(fit.content.curves));
+  assert.equal(fit.variables.length, 0);
+});
+
+test("what a chart type does not show, a line or icon on the wrong chart, and a third lesson number are left out, recorded, with no extra call", () => {
+  const result = generate({
+    show: { parameters: { ...LINE, chart_show: ["values", "mean", "best_fit"], chart_line: { slope: "1", height: "2" }, icon_value: 5 } },
+    third: { parameters: { ...BAR, chart_rows: [{ label: "a", value: "n1" }, { label: "b", value: "n2" }, { label: "c", value: "n3" }] }, planned: [planned(2, 0, 9, "a"), planned(3, 0, 9, "b"), planned(4, 0, 9, "c")] },
+    moveless: { parameters: { ...LINE, chart_build_up: true } },
+  });
+  ok(result);
+  for (const each of Object.values(result)) assert.equal(each.calls, 3);
+  assert.deepEqual(["chart_show_left_out", "chart_line_left_out", "chart_icon_value_left_out"].filter((reason) => !result.show.records.includes(reason)), []);
+  assert.equal(result.show.kind, "plot");
+  assert.ok(result.third.records.includes("chart_number_written_as_value"), result.third.records.join(","));
+  assert.equal(result.third.bindings.length, 2);
+  assert.equal(result.third.content.categories[2].value, 4);
+  // Asked to build up with no moment that moves it: drawn whole, recorded.
+  assert.ok(result.moveless.records.includes("chart_build_up_without_moves"), result.moveless.records.join(","));
+  assert.equal(result.moveless.content.curves.some((curve) => curve.series === "data"), true);
+});
+
+test("a chart that cannot be drawn is removed from the lesson, recorded with why (Coach's removal keeps the lesson; lesson-plan.test.mjs)", () => {
+  const removal = (parameters) => api.RECIPE_HOOKS.data_chart.removal_reason({ capability: "data_chart", parameters });
+  const rows = (count) => Array.from({ length: count }, (_, index) => ({ label: `m${index + 1}`, value: String(index + 1) }));
+  assert.equal(removal({ ...BAR }), undefined);
+  assert.equal(removal({ ...BAR, chart_rows: rows(12) }), undefined);
+  // Never cut down: a chart of more rows than its type holds goes whole.
+  assert.equal(removal({ ...BAR, chart_rows: rows(13) }), "chart_rows_out_of_range");
+  assert.equal(removal({ ...DOT, chart_rows: rows(31) }), "chart_rows_out_of_range");
+  assert.equal(removal({ ...SCATTER, chart_rows: rows(17).map(({ value }) => ({ x: value, y: value })) }), "chart_rows_out_of_range");
+  assert.equal(removal({ ...BAR, chart_rows: [{ label: "a", value: "about six" }] }), "chart_row_not_drawable");
+  assert.equal(removal({ ...SCATTER, chart_rows: [{ x: "1" }] }), "chart_row_not_drawable");
+  assert.equal(removal({ ...BAR, chart_type: "pie" }), "chart_type_missing");
+  assert.equal(removal({ chart_type: "bar", chart_rows: [] }), "chart_rows_missing");
+  // A line graph's y may be written as value; fractions, mixed numbers and lesson numbers are values.
+  assert.equal(removal({ ...LINE, chart_rows: [{ x: "1", value: "2" }, { x: "2", y: "n1" }] }), undefined);
+  assert.equal(removal({ ...DOT, chart_rows: [{ value: "2 1/4" }, { value: "9/4" }, { value: "-1.5" }, { value: "1,200" }] }), undefined);
+});

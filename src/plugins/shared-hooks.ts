@@ -1,6 +1,7 @@
 // Recipe hooks of the shared plugin.
 import type { RecipeHooks } from "./hooks.js";
 import { PROCESS_DIAGRAM_CONTRACT } from "./shared.js";
+import { chartNumbers, chartRemovalReason, wireChartParameters } from "./data-chart.js";
 
 export const SHARED_HOOKS: Record<string, RecipeHooks> = {
   process_diagram: {
@@ -28,5 +29,13 @@ export const SHARED_HOOKS: Record<string, RecipeHooks> = {
       }
       return undefined;
     },
+  },
+  // The data chart (data-chart.ts): its lesson numbers are the ones its values name (n1), as the figure's are.
+  data_chart: {
+    numbers_from_parameters: (parameters) => chartNumbers(parameters),
+    bound_numbers: (content) => chartNumbers(content.parameters),
+    declared_numbers: (parameters) => chartNumbers(parameters),
+    wire_parameters: (parameters, numbers) => wireChartParameters(parameters, numbers),
+    removal_reason: (content) => chartRemovalReason(content.parameters),
   },
 };

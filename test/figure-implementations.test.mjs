@@ -141,14 +141,14 @@ const hypotenuseStays = (id, played, length) => {
 };
 
 test("the implementations are trials: installed by the math plugin, offered only when named, last, so after the figure (adopted 2026-12-03)", () => {
-  assert.deepEqual(api.TRIAL_RECIPES.slice(-2), ["right_triangle_leg", "point_mirror_in_axis"]);
+  assert.deepEqual(api.TRIAL_RECIPES.slice(-3, -1), ["right_triangle_leg", "point_mirror_in_axis"]); // the data chart trial follows them
   assert.equal(api.RECIPE_CATALOG_ORDER.at(-1), "figure");
   for (const name of ["right_triangle_leg", "point_mirror_in_axis"]) {
     assert.equal(api.OFFERED_RECIPES.includes(name), false);
     assert.equal(api.RECIPE_CATALOG_ORDER.includes(name), false);
     assert.equal(api.RECIPE_PLUGIN[name], "math");
   }
-  assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-11), ["leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label", "point_x", "point_y", "mirror_axis", "point_label", "image_label"]);
+  assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-19, -8) /* the data chart trial's eight follow them */, ["leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label", "point_x", "point_y", "mirror_axis", "point_label", "image_label"]);
 });
 
 test("the first request the model receives lists each component's numbers by name", () => {

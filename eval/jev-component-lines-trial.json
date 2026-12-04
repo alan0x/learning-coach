@@ -1,4 +1,5 @@
 {
   "right_triangle_leg": "A right triangle with a hypotenuse of fixed length and one known leg on a slider, the other leg following: finding a missing leg with the Pythagorean theorem.",
-  "point_mirror_in_axis": "A point on x-y coordinate axes and its mirror image in the x-axis or the y-axis, moving together with both coordinates shown: reflection in an axis and how the coordinates change."
+  "point_mirror_in_axis": "A point on x-y coordinate axes and its mirror image in the x-axis or the y-axis, moving together with both coordinates shown: reflection in an axis and how the coordinates change.",
+  "data_chart": "A chart of data the lesson gives: a bar chart, a picture graph, a dot plot (line plot), a scatter plot or a line graph, with the mean, the median or the line of best fit computed and drawn; one value can follow a slider, a line can be tilted across a scatter plot, or the data can appear one item at a time: reading and comparing data, center and spread, and how one quantity changes with another."
 }

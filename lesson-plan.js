@@ -1000,14 +1000,14 @@ var require_codegen = __commonJS({
         return replaceName(expr);
       if (!canOptimize(expr))
         return expr;
-      return new code_1._Code(expr._items.reduce((items, c) => {
+      return new code_1._Code(expr._items.reduce((items2, c) => {
         if (c instanceof code_1.Name)
           c = replaceName(c);
         if (c instanceof code_1._Code)
-          items.push(...c._items);
+          items2.push(...c._items);
         else
-          items.push(c);
-        return items;
+          items2.push(c);
+        return items2;
       }, []));
       function replaceName(n) {
         const c = constants[n.str];
@@ -1165,7 +1165,7 @@ var require_util = __commonJS({
         mergeNames: (gen, from, to) => gen.if((0, codegen_1._)`${to} !== true && ${from} !== undefined`, () => gen.assign(to, (0, codegen_1._)`${from} === true ? true : ${to} > ${from} ? ${to} : ${from}`)),
         mergeToName: (gen, from, to) => gen.if((0, codegen_1._)`${to} !== true`, () => gen.assign(to, from === true ? true : (0, codegen_1._)`${to} > ${from} ? ${to} : ${from}`)),
         mergeValues: (from, to) => from === true ? true : Math.max(from, to),
-        resultToName: (gen, items) => gen.var("items", items)
+        resultToName: (gen, items2) => gen.var("items", items2)
       })
     };
     function evaluatedPropsToName(gen, ps) {
@@ -1673,13 +1673,13 @@ var require_defaults = __commonJS({
     var codegen_1 = require_codegen();
     var util_1 = require_util();
     function assignDefaults(it, ty) {
-      const { properties, items } = it.schema;
+      const { properties, items: items2 } = it.schema;
       if (ty === "object" && properties) {
         for (const key in properties) {
           assignDefault(it, key, properties[key].default);
         }
-      } else if (ty === "array" && Array.isArray(items)) {
-        items.forEach((sch, i) => assignDefault(it, i, sch.default));
+      } else if (ty === "array" && Array.isArray(items2)) {
+        items2.forEach((sch, i) => assignDefault(it, i, sch.default));
       }
     }
     exports.assignDefaults = assignDefaults;
@@ -2230,15 +2230,15 @@ var require_resolve = __commonJS({
       }
       return count;
     }
-    function getFullPath(resolver, id = "", normalize2) {
+    function getFullPath(resolver2, id = "", normalize2) {
       if (normalize2 !== false)
         id = normalizeId(id);
-      const p = resolver.parse(id);
-      return _getFullPath(resolver, p);
+      const p = resolver2.parse(id);
+      return _getFullPath(resolver2, p);
     }
     exports.getFullPath = getFullPath;
-    function _getFullPath(resolver, p) {
-      const serialized = resolver.serialize(p);
+    function _getFullPath(resolver2, p) {
+      const serialized = resolver2.serialize(p);
       return serialized.split("#")[0] + "#";
     }
     exports._getFullPath = _getFullPath;
@@ -2247,9 +2247,9 @@ var require_resolve = __commonJS({
       return id ? id.replace(TRAILING_SLASH_HASH, "") : "";
     }
     exports.normalizeId = normalizeId;
-    function resolveUrl(resolver, baseId, id) {
+    function resolveUrl(resolver2, baseId, id) {
       id = normalizeId(id);
-      return resolver.resolve(baseId, id);
+      return resolver2.resolve(baseId, id);
     }
     exports.resolveUrl = resolveUrl;
     var ANCHOR = /^[a-z_][-a-z0-9._]*$/i;
@@ -2483,11 +2483,11 @@ var require_validate = __commonJS({
         gen.return((0, codegen_1._)`${names_1.default.errors} === 0`);
       }
     }
-    function assignEvaluated({ gen, evaluated, props, items }) {
+    function assignEvaluated({ gen, evaluated, props, items: items2 }) {
       if (props instanceof codegen_1.Name)
         gen.assign((0, codegen_1._)`${evaluated}.props`, props);
-      if (items instanceof codegen_1.Name)
-        gen.assign((0, codegen_1._)`${evaluated}.items`, items);
+      if (items2 instanceof codegen_1.Name)
+        gen.assign((0, codegen_1._)`${evaluated}.items`, items2);
     }
     function schemaKeywords(it, types, typeErrors, errsCount) {
       const { gen, schema, data, allErrors, opts, self } = it;
@@ -2845,10 +2845,10 @@ var require_ref_error = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     var resolve_1 = require_resolve();
     var MissingRefError = class extends Error {
-      constructor(resolver, baseId, ref, msg) {
+      constructor(resolver2, baseId, ref, msg) {
         super(msg || `can't resolve reference ${ref} from id ${baseId}`);
-        this.missingRef = (0, resolve_1.resolveUrl)(resolver, baseId, ref);
-        this.missingSchema = (0, resolve_1.normalizeId)((0, resolve_1.getFullPath)(resolver, this.missingRef));
+        this.missingRef = (0, resolve_1.resolveUrl)(resolver2, baseId, ref);
+        this.missingSchema = (0, resolve_1.normalizeId)((0, resolve_1.getFullPath)(resolver2, this.missingRef));
       }
     };
     exports.default = MissingRefError;
@@ -2950,12 +2950,12 @@ var require_compile = __commonJS({
           validate.source = { validateName, validateCode, scopeValues: gen._values };
         }
         if (this.opts.unevaluated) {
-          const { props, items } = schemaCxt;
+          const { props, items: items2 } = schemaCxt;
           validate.evaluated = {
             props: props instanceof codegen_1.Name ? void 0 : props,
-            items: items instanceof codegen_1.Name ? void 0 : items,
+            items: items2 instanceof codegen_1.Name ? void 0 : items2,
             dynamicProps: props instanceof codegen_1.Name,
-            dynamicItems: items instanceof codegen_1.Name
+            dynamicItems: items2 instanceof codegen_1.Name
           };
           if (validate.source)
             validate.source.evaluated = (0, codegen_1.stringify)(validate.evaluated);
@@ -4336,7 +4336,7 @@ var require_core = __commonJS({
       errorsText(errors = this.errors, { separator = ", ", dataVar = "data" } = {}) {
         if (!errors || errors.length === 0)
           return "No errors";
-        return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text6, msg) => text6 + separator + msg);
+        return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text7, msg) => text7 + separator + msg);
       }
       $dataMetaSchema(metaSchema, keywordsJsonPointers) {
         const rules = this.RULES.all;
@@ -4681,8 +4681,8 @@ var require_ref = __commonJS({
               it.items = util_1.mergeEvaluated.items(gen, schEvaluated.items, it.items);
             }
           } else {
-            const items = gen.var("items", (0, codegen_1._)`${source}.evaluated.items`);
-            it.items = util_1.mergeEvaluated.items(gen, items, it.items, codegen_1.Name);
+            const items2 = gen.var("items", (0, codegen_1._)`${source}.evaluated.items`);
+            it.items = util_1.mergeEvaluated.items(gen, items2, it.items, codegen_1.Name);
           }
         }
       }
@@ -5222,28 +5222,28 @@ var require_additionalItems = __commonJS({
       error,
       code(cxt) {
         const { parentSchema, it } = cxt;
-        const { items } = parentSchema;
-        if (!Array.isArray(items)) {
+        const { items: items2 } = parentSchema;
+        if (!Array.isArray(items2)) {
           (0, util_1.checkStrictMode)(it, '"additionalItems" is ignored when "items" is not an array of schemas');
           return;
         }
-        validateAdditionalItems(cxt, items);
+        validateAdditionalItems(cxt, items2);
       }
     };
-    function validateAdditionalItems(cxt, items) {
+    function validateAdditionalItems(cxt, items2) {
       const { gen, schema, data, keyword, it } = cxt;
       it.items = true;
       const len = gen.const("len", (0, codegen_1._)`${data}.length`);
       if (schema === false) {
-        cxt.setParams({ len: items.length });
-        cxt.pass((0, codegen_1._)`${len} <= ${items.length}`);
+        cxt.setParams({ len: items2.length });
+        cxt.pass((0, codegen_1._)`${len} <= ${items2.length}`);
       } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-        const valid = gen.var("valid", (0, codegen_1._)`${len} <= ${items.length}`);
+        const valid = gen.var("valid", (0, codegen_1._)`${len} <= ${items2.length}`);
         gen.if((0, codegen_1.not)(valid), () => validateItems(valid));
         cxt.ok(valid);
       }
       function validateItems(valid) {
-        gen.forRange("i", items.length, len, (i) => {
+        gen.forRange("i", items2.length, len, (i) => {
           cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid);
           if (!it.allErrors)
             gen.if((0, codegen_1.not)(valid), () => gen.break());
@@ -6382,16 +6382,16 @@ var require_unevaluatedItems = __commonJS({
       error,
       code(cxt) {
         const { gen, schema, data, it } = cxt;
-        const items = it.items || 0;
-        if (items === true)
+        const items2 = it.items || 0;
+        if (items2 === true)
           return;
         const len = gen.const("len", (0, codegen_1._)`${data}.length`);
         if (schema === false) {
-          cxt.setParams({ len: items });
-          cxt.fail((0, codegen_1._)`${len} > ${items}`);
+          cxt.setParams({ len: items2 });
+          cxt.fail((0, codegen_1._)`${len} > ${items2}`);
         } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-          const valid = gen.var("valid", (0, codegen_1._)`${len} <= ${items}`);
-          gen.if((0, codegen_1.not)(valid), () => validateItems(valid, items));
+          const valid = gen.var("valid", (0, codegen_1._)`${len} <= ${items2}`);
+          gen.if((0, codegen_1.not)(valid), () => validateItems(valid, items2));
           cxt.ok(valid);
         }
         it.items = true;
@@ -7180,8 +7180,8 @@ var FULL_WIDTH = {
   "\uFF0C": ",",
   "\u3000": " "
 };
-function normalize(text6) {
-  return text6.replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 65248)).replace(/[－−–／÷．。，　]/g, (char) => FULL_WIDTH[char]).trim().replace(/\s+/g, " ").replace(/\s*\/\s*/g, "/").replace(/^-\s+/, "-");
+function normalize(text7) {
+  return text7.replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 65248)).replace(/[－−–／÷．。，　]/g, (char) => FULL_WIDTH[char]).trim().replace(/\s+/g, " ").replace(/\s*\/\s*/g, "/").replace(/^-\s+/, "-");
 }
 var INTEGER = /^(-?)(\d{1,3}(?:,\d{3})+|\d+)$/;
 var DECIMAL = /^(-?)(\d{1,3}(?:,\d{3})+|\d*)\.(\d+)$/;
@@ -7190,10 +7190,10 @@ var MIXED = /^(-?)(\d+) (\d+)\/(\d+)$/;
 function safe(...values) {
   return values.every(Number.isSafeInteger);
 }
-function parseNumericAnswer(text6) {
-  if (typeof text6 !== "string" || text6.length > 64)
+function parseNumericAnswer(text7) {
+  if (typeof text7 !== "string" || text7.length > 64)
     return void 0;
-  const written = normalize(text6);
+  const written = normalize(text7);
   let match = INTEGER.exec(written);
   if (match) {
     const value2 = Number(match[2].replace(/,/g, ""));
@@ -8953,8 +8953,8 @@ var NUMBER_LINE_LIMITS = {
 };
 var FRACTION2 = /^\s*(-)?\s*(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)\s*$/u;
 var gcd = (a, b) => b === 0 ? Math.abs(a) : gcd(b, a % b);
-function parseFraction(text6) {
-  const match = FRACTION2.exec(text6);
+function parseFraction(text7) {
+  const match = FRACTION2.exec(text7);
   if (!match)
     return void 0;
   const [, sign, whole2, top, bottom] = match;
@@ -9134,8 +9134,8 @@ function decimalPlaces(unit5) {
   return 3;
 }
 function formatDecimal(value2, unit5) {
-  const text6 = value2.toFixed(decimalPlaces(unit5)).replace(/(\.\d*?)0+$/u, "$1").replace(/\.$/u, "");
-  return text6 === "-0" || text6 === "\u22120" ? "0" : text6.replace("-", "\u2212");
+  const text7 = value2.toFixed(decimalPlaces(unit5)).replace(/(\.\d*?)0+$/u, "$1").replace(/\.$/u, "");
+  return text7 === "-0" || text7 === "\u22120" ? "0" : text7.replace("-", "\u2212");
 }
 function planNumberLineTicks(content) {
   const step = planTickStep(content);
@@ -9365,7 +9365,7 @@ function wholeNumber2(raw, path, low, high, fail4, what) {
   return raw;
 }
 var hasTray = (columns, p) => p >= 0 && p < columns - 1;
-var valueOf = (counts) => counts.reduce((sum, count, p) => sum + count * 10 ** p, 0);
+var valueOf = (counts) => counts.reduce((sum2, count, p) => sum2 + count * 10 ** p, 0);
 function validateBaseTenTradeContent(raw, path, fail4, options = {}) {
   const content = record3(raw, path, fail4);
   only3(content, ["title", "caption", "columns", "places", "bindings", "language"], path, fail4);
@@ -9751,7 +9751,7 @@ function placeValueRemoveDisk(chart, place5) {
   return { ok: true, chart: { ...chart, [place5]: chart[place5] - 1 } };
 }
 function placeValueChartValue(chart) {
-  return Object.entries(chart).reduce((sum, [place5, count]) => sum + count * 10 ** (Number(place5) + 3), 0);
+  return Object.entries(chart).reduce((sum2, [place5, count]) => sum2 + count * 10 ** (Number(place5) + 3), 0);
 }
 function placeValueBuiltRight(chart, target) {
   return placeValueChartValue(chart) === target;
@@ -9836,7 +9836,7 @@ function validatePlaceValueChartContent(raw, path, fail4, options = {}) {
   if (placeValueTaskFault(target, given) === "one_place") {
     fail4(`${path}/target`, `${placeValueNumeral(target)} has one non-zero place: given as ${given === "numeral" ? "a numeral to pull apart" : "an expanded form"}, it shows its own answer`);
   }
-  if (mode === "build" && content.places.reduce((sum, item) => sum + item.count * 10 ** (item.place + 3), 0) === target) {
+  if (mode === "build" && content.places.reduce((sum2, item) => sum2 + item.count * 10 ** (item.place + 3), 0) === target) {
     fail4(`${path}/places`, `The chart already holds ${placeValueNumeral(target)}: a build task starts before the number is built`);
   }
 }
@@ -10064,13 +10064,13 @@ function placeValueTradeCell(state, place5) {
 }
 var cell = placeValueTradeCell;
 function placeValueTradeChartValue(state) {
-  return state.problem.columns.reduce((sum, p) => {
+  return state.problem.columns.reduce((sum2, p) => {
     const c = cell(state, p);
-    return sum + (c.carry + c.top + (state.problem.op === "+" ? c.second : 0) + c.answer) * unit(p);
+    return sum2 + (c.carry + c.top + (state.problem.op === "+" ? c.second : 0) + c.answer) * unit(p);
   }, 0);
 }
 function placeValueTradeTakenValue(state) {
-  return state.problem.op === "-" ? state.problem.columns.reduce((sum, p) => sum + (isTaken(state, p) ? state.problem.db[p] * unit(p) : 0), 0) : 0;
+  return state.problem.op === "-" ? state.problem.columns.reduce((sum2, p) => sum2 + (isTaken(state, p) ? state.problem.db[p] * unit(p) : 0), 0) : 0;
 }
 var refuse = (reason, extra = {}) => ({ ok: false, reason, ...extra });
 var done = (state, anim) => ({ ok: true, state, anim });
@@ -10249,7 +10249,7 @@ function placeValueTradeDemoAt(problem, finished) {
   const n = problem.columns.length;
   const v = Number.isFinite(finished) ? Math.min(n, Math.max(0, finished)) : 0;
   const k = Math.min(n, Math.floor(v + 1e-9));
-  const before = steps.slice(0, k).reduce((sum, step) => sum + step.actions.length, 0);
+  const before = steps.slice(0, k).reduce((sum2, step) => sum2 + step.actions.length, 0);
   if (k >= n)
     return { k, j: 0, value: k, index: before };
   const m = steps[k].actions.length;
@@ -10405,10 +10405,10 @@ function placeValueTradeFacts(state) {
     cells: columns.map((p) => ({ place: p, ...cell(state, p) }))
   };
 }
-function list2(items, zh) {
-  if (items.length < 2)
-    return items.join("");
-  return zh ? `${items.slice(0, -1).join("\u3001")}\u548C${items.at(-1)}` : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+function list2(items2, zh) {
+  if (items2.length < 2)
+    return items2.join("");
+  return zh ? `${items2.slice(0, -1).join("\u3001")}\u548C${items2.at(-1)}` : `${items2.slice(0, -1).join(", ")} and ${items2.at(-1)}`;
 }
 var PLACE_VALUE_TRADE_WORDS = {
   "en-US": {
@@ -10666,17 +10666,17 @@ function makeTenRow(a, b, language = "en-US") {
   const problem = makeTenProblemOf(a, b);
   const words = MAKE_TEN_WORDS[language] ?? MAKE_TEN_WORDS["en-US"];
   const parts = [];
-  let text6 = [];
+  let text7 = [];
   let leftSeen = 0;
   const flush = () => {
-    if (text6.length) {
-      parts.push({ text: text6.join(" ") });
-      text6 = [];
+    if (text7.length) {
+      parts.push({ text: text7.join(" ") });
+      text7 = [];
     }
   };
   for (const token of makeTenChain(problem)) {
     if (!isBlank(token)) {
-      text6.push(typeof token === "string" ? token : String(token.n));
+      text7.push(typeof token === "string" ? token : String(token.n));
       continue;
     }
     flush();
@@ -11037,7 +11037,7 @@ function placeValueTimesTenColumn(state, place5) {
   return out;
 }
 function placeValueTimesTenChartValue(state) {
-  return state.stages.reduce((sum, k) => sum + sizeAt(state.problem, k) * unit2(placeAt(state.problem, k)), 0);
+  return state.stages.reduce((sum2, k) => sum2 + sizeAt(state.problem, k) * unit2(placeAt(state.problem, k)), 0);
 }
 var placeValueTimesTenBrokenCount = (state) => state.stages.filter((k) => k >= 1).length;
 var refuse2 = (reason, extra = {}) => ({ ok: false, reason, ...extra });
@@ -11255,7 +11255,7 @@ function placeValueTimesTenState(raw) {
 }
 var placeValueTimesTenRowFields = (apart) => apart === 2 ? ["moved_once", "moved_twice"] : ["moved_once"];
 function placeValueTimesTenRowSets(state) {
-  const mask = (bits) => bits.reduce((sum, on, i) => sum + (on ? 2 ** i : 0), 0);
+  const mask = (bits) => bits.reduce((sum2, on, i) => sum2 + (on ? 2 ** i : 0), 0);
   return { moved_once: mask(state.stages.map((k) => k >= 1)), moved_twice: mask(state.stages.map((k) => k >= 2)) };
 }
 function placeValueTimesTenChanges(before, after) {
@@ -11443,8 +11443,8 @@ var PLACE_VALUE_COMPARE_SIGN_PLACES = ["greater", "equal", "less"];
 var PLACE_VALUE_COMPARE_TAP_PLACES = Object.freeze([...PLACE_VALUE_TAP_PLACES, ...PLACE_VALUE_COMPARE_SIGN_PLACES]);
 var placeValueCompareSignAt = (index) => Number.isInteger(index) && index >= PLACE_VALUE_TAP_PLACES.length ? PLACE_VALUE_COMPARE_SIGNS[index - PLACE_VALUE_TAP_PLACES.length] : void 0;
 var PLACE_VALUE_COMPARE_TAPS = ["same", "different", "sign", "column"];
-function placeValueCompareParse(text6) {
-  const written = String(text6).trim().replace(/,/g, "");
+function placeValueCompareParse(text7) {
+  const written = String(text7).trim().replace(/,/g, "");
   const match = /^(\d{1,7})(?:\.(\d+))?$/.exec(written);
   if (!match)
     return void 0;
@@ -11986,8 +11986,8 @@ function validateDataChartContent(raw, path, fail4) {
   if (!Array.isArray(list4) || list4.length < 1 || list4.length > limit)
     fail4(itemsPath, `A ${name} has 1 to ${limit} ${field}`);
   const bound = boundItems(content);
-  const items = list4.map((item, index) => record9(item, `${itemsPath}/${index}`, fail4));
-  for (const [index, item] of items.entries()) {
+  const items2 = list4.map((item, index) => record9(item, `${itemsPath}/${index}`, fail4));
+  for (const [index, item] of items2.entries()) {
     const itemPath = `${itemsPath}/${index}`;
     only5(item, chart === "dot" ? ["as", "value"] : ["as", "label", "value"], itemPath, fail4);
     if (typeof item.as !== "string" || !item.as)
@@ -12001,8 +12001,8 @@ function validateDataChartContent(raw, path, fail4) {
     if (value2 < min - 1e-9 || value2 > max + 1e-9)
       fail4(`${itemPath}/value`, `A written value lies on the axis (${min} to ${max})`);
   }
-  if (content.shown !== void 0 && (!Number.isInteger(content.shown) || content.shown < 0 || content.shown > items.length)) {
-    fail4(`${path}/shown`, `shown is a whole number from 0 to ${items.length}, the number of ${field}`);
+  if (content.shown !== void 0 && (!Number.isInteger(content.shown) || content.shown < 0 || content.shown > items2.length)) {
+    fail4(`${path}/shown`, `shown is a whole number from 0 to ${items2.length}, the number of ${field}`);
   }
   if (content.bindings !== void 0) {
     if (!Array.isArray(content.bindings))
@@ -12099,7 +12099,7 @@ var BASE_TEN_TRADE_CARD = Object.freeze({
         const places = Array.isArray(content.places) ? content.places : [];
         const bound = boundTargets(content);
         const columns = places.length;
-        const value2 = places.reduce((sum, place5, p) => sum + startValue(bound.get(`${place5.id}.count`)) * 10 ** p, 0);
+        const value2 = places.reduce((sum2, place5, p) => sum2 + startValue(bound.get(`${place5.id}.count`)) * 10 ** p, 0);
         const result = {};
         places.forEach((place5, p) => {
           const count = bound.get(`${place5.id}.count`);
@@ -12165,7 +12165,7 @@ var BASE_TEN_TRADE_CARD = Object.freeze({
         }
         const start = baseTenMat({ ...content, places: places.map((place5) => ({ ...place5, count: startValue(bound.get(`${place5.id}.count`)), tray: startValue(bound.get(`${place5.id}.tray`)) })) });
         const p = BASE_TEN_TRADE_PLACES.indexOf(completion.at);
-        const distance = (mat) => mat.counts.reduce((sum, count, q) => sum + Math.abs(count - start.counts[q]), 0);
+        const distance = (mat) => mat.counts.reduce((sum2, count, q) => sum2 + Math.abs(count - start.counts[q]), 0);
         const made = baseTenTapReachable(start).filter((mat) => mat.counts[p] === completion.value && mat.trays.every((tray) => tray === 0)).sort((a, b) => distance(a) - distance(b))[0];
         if (!made)
           return void 0;
@@ -12362,9 +12362,9 @@ var PLACE_VALUE_TRADE_CARD = Object.freeze({
     const lang = language === "zh-CN" ? "zh-CN" : "en-US";
     const tap = TRADE_TAP_OF_REASON[reason];
     if (state && tap) {
-      const text6 = placeValueTradeRefusalText(state, { tap, place: placeValueTapPlace(place5) }, lang);
-      if (text6)
-        return text6;
+      const text7 = placeValueTradeRefusalText(state, { tap, place: placeValueTapPlace(place5) }, lang);
+      if (text7)
+        return text7;
     }
     const words = PLACE_VALUE_TRADE_WORDS[lang];
     const plain2 = reason === "not_down" ? words.refusal.nothing_yet : words.refusal[reason];
@@ -12596,9 +12596,9 @@ var PLACE_VALUE_TIMES_TEN_CARD = Object.freeze({
     const lang = language === "zh-CN" ? "zh-CN" : "en-US";
     const tap = TIMES_TEN_TAP_OF_REASON[reason];
     if (state && tap) {
-      const text6 = placeValueTimesTenRefusalText(state, { tap, row: place5 }, lang);
-      if (text6)
-        return text6;
+      const text7 = placeValueTimesTenRefusalText(state, { tap, row: place5 }, lang);
+      if (text7)
+        return text7;
     }
     const words = PLACE_VALUE_TIMES_TEN_WORDS[lang];
     return reason === "demonstrating" ? words.refusal.demonstrating : words.other;
@@ -13202,9 +13202,9 @@ function convexPolygon(base) {
     return false;
   if (!base.every((point) => point && typeof point === "object" && Number.isFinite(point.x) && Number.isFinite(point.y)))
     return false;
-  const area = base.reduce((sum, point, index) => {
+  const area = base.reduce((sum2, point, index) => {
     const next = base[(index + 1) % base.length];
-    return sum + point.x * next.y - next.x * point.y;
+    return sum2 + point.x * next.y - next.x * point.y;
   }, 0) / 2;
   if (Math.abs(area) < 1e-9)
     return false;
@@ -16401,9 +16401,9 @@ function regularBase(radius, sides) {
   });
 }
 function signedArea(base) {
-  return base.reduce((sum, point, index) => {
+  return base.reduce((sum2, point, index) => {
     const next = base[(index + 1) % base.length];
-    return sum + point.x * next.y - next.x * point.y;
+    return sum2 + point.x * next.y - next.x * point.y;
   }, 0) / 2;
 }
 function convexBase(base) {
@@ -16474,17 +16474,17 @@ function polyhedronFacets(kind, c, radius) {
 }
 function prismLike(c, base, height, topScale, unfold) {
   const area = signedArea(base);
-  const middle = base.reduce((sum, point, index) => {
+  const middle = base.reduce((sum2, point, index) => {
     const next = base[(index + 1) % base.length], k = point.x * next.y - next.x * point.y;
-    return { x: sum.x + (point.x + next.x) * k / (6 * area), y: sum.y + (point.y + next.y) * k / (6 * area) };
+    return { x: sum2.x + (point.x + next.x) * k / (6 * area), y: sum2.y + (point.y + next.y) * k / (6 * area) };
   }, { x: 0, y: 0 });
   const centred = base.map((point) => ({ x: point.x - middle.x, y: point.y - middle.y }));
   const corners = area < 0 ? [...centred].reverse() : centred;
   const bottomZ = c.z - height / 2, topZ = c.z + height / 2;
   const bottom = corners.map((point) => ({ x: c.x + point.x, y: c.y + point.y, z: bottomZ }));
   const top = corners.map((point) => ({ x: c.x + point.x * topScale, y: c.y + point.y * topScale, z: topZ }));
-  const inside = average([...bottom, ...top]);
-  const facets = [{ ...flatFace([...bottom].reverse(), inside), surface: "bottom" }];
+  const inside2 = average([...bottom, ...top]);
+  const facets = [{ ...flatFace([...bottom].reverse(), inside2), surface: "bottom" }];
   let front = 0;
   bottom.forEach((point, index) => {
     const mid = average([point, bottom[(index + 1) % bottom.length]]);
@@ -16493,7 +16493,7 @@ function prismLike(c, base, height, topScale, unfold) {
   });
   bottom.forEach((point, index) => {
     const next = (index + 1) % bottom.length;
-    const face = flatFace(topScale > 0 ? [point, bottom[next], top[next], top[index]] : [point, bottom[next], top[0]], inside);
+    const face = flatFace(topScale > 0 ? [point, bottom[next], top[next], top[index]] : [point, bottom[next], top[0]], inside2);
     const axis = unit3(sub(bottom[next], point));
     const outward = cross(axis, UP);
     const toward = unit3(sub(average(face.points.slice(2)), average([point, bottom[next]])));
@@ -16502,7 +16502,7 @@ function prismLike(c, base, height, topScale, unfold) {
     facets.push(hinged({ ...face, surface: `side-${index + 1}` }, [hinge]));
     if (index === front && topScale > 0) {
       const topHinge = { at: top[index], axis: unit3(sub(top[next], top[index])), angle: unfold * angle };
-      facets.push(hinged({ ...flatFace(top, inside), surface: "top" }, [topHinge, hinge]));
+      facets.push(hinged({ ...flatFace(top, inside2), surface: "top" }, [topHinge, hinge]));
     }
   });
   return facets;
@@ -18538,8 +18538,8 @@ function buildFigure(input) {
   const parts = { whole: base };
   for (const point of points)
     parts[`point:${point.name}`] = `${base}#${resolved.get(point.name).alias}`;
-  for (const [field, items] of [["segment", geometrySegments], ["polygon", geometryPolygons], ["circle", geometryCircles], ["arc", geometryArcs], ["angle", geometryAngles]]) {
-    items.forEach((item, index) => {
+  for (const [field, items2] of [["segment", geometrySegments], ["polygon", geometryPolygons], ["circle", geometryCircles], ["arc", geometryArcs], ["angle", geometryAngles]]) {
+    items2.forEach((item, index) => {
       parts[`${field}:${index + 1}`] = `${base}#${item.as}`;
     });
   }
@@ -19321,7 +19321,7 @@ function divide(a, b) {
   return { text: `${wrap(a)}/${wrap(b)}` };
 }
 var zeroBelow = (value2, scale2) => `(${value2})*(1-floor(1/(1+floor(abs(${value2})${scale2 ? `/${scale2}` : ""}*1e12))))`;
-var snapped = (text6) => zeroBelow(text6);
+var snapped = (text7) => zeroBelow(text7);
 var canCancel = (scalar) => scalar.value === void 0 && /[+-]/u.test(scalar.text.replace(/^-/u, "").replace(/(\d)e[+-]/gu, "$1e"));
 var snap = (scalar) => canCancel(scalar) ? { text: snapped(scalar.text) } : scalar;
 var degree = (p) => p.reduce((highest, scalar, power2) => isZero(scalar) ? highest : power2, 0);
@@ -19373,10 +19373,10 @@ function polynomialOf(tokens, maxDegree = 2) {
         else if (exponent.value === 1)
           result = left;
         else if (exponent.value !== void 0 && Number.isInteger(exponent.value) && exponent.value >= 2 && exponent.value <= maxDegree) {
-          let product = left;
-          for (let step = 1; step < exponent.value && product; step += 1)
-            product = times(product, left, maxDegree);
-          result = product;
+          let product2 = left;
+          for (let step = 1; step < exponent.value && product2; step += 1)
+            product2 = times(product2, left, maxDegree);
+          result = product2;
         } else
           return void 0;
       }
@@ -19417,7 +19417,7 @@ function markParts(tokens, requested, labels, check, path) {
   const linear = isZero(a);
   const parts = [];
   const owners = /* @__PURE__ */ new Map();
-  const written = (snappedPart, plainPart) => [snappedPart.x, snappedPart.y, snappedPart.value].every((text6) => text6 === void 0 || text6.length <= 240) ? snappedPart : plainPart;
+  const written = (snappedPart, plainPart) => [snappedPart.x, snappedPart.y, snappedPart.value].every((text7) => text7 === void 0 || text7.length <= 240) ? snappedPart : plainPart;
   for (const mark of marks) {
     const before = parts.length;
     if (mark === "intercepts") {
@@ -19447,8 +19447,8 @@ function markParts(tokens, requested, labels, check, path) {
       owners.set(part, mark);
   }
   for (const part of parts)
-    for (const text6 of [part.x, part.y, part.value]) {
-      if (text6 !== void 0 && text6.length > 240)
+    for (const text7 of [part.x, part.y, part.value]) {
+      if (text7 !== void 0 && text7.length > 240)
         refuse3(owners.get(part), "is too long an expression for this formula");
     }
   return parts;
@@ -19488,7 +19488,7 @@ function treeOf(tokens) {
 var polyOf = (tokens, node) => polynomialOf(tokens.slice(node.start, node.end));
 var degreeOf = (p) => p.reduce((highest, scalar, power2) => scalar.value === 0 ? highest : power2, 0);
 var at = (p, power2) => p[power2] ?? { text: "0", value: 0 };
-var wrap2 = (text6) => /^[A-Za-z_][A-Za-z0-9_]*$|^\d+(\.\d+)?$/u.test(text6) ? text6 : `(${text6})`;
+var wrap2 = (text7) => /^[A-Za-z_][A-Za-z0-9_]*$|^\d+(\.\d+)?$/u.test(text7) ? text7 : `(${text7})`;
 function shapeOf(tokens, root2) {
   const terms = [];
   const split = (node2, sign) => {
@@ -19507,10 +19507,10 @@ function shapeOf(tokens, root2) {
   };
   const kParts = [];
   const cores = terms.filter(({ node: node2, sign }) => {
-    const text6 = constantTerm(node2);
-    if (text6 === void 0)
+    const text7 = constantTerm(node2);
+    if (text7 === void 0)
       return true;
-    kParts.push(sign === 1 ? wrap2(text6) : `-${wrap2(text6)}`);
+    kParts.push(sign === 1 ? wrap2(text7) : `-${wrap2(text7)}`);
     return false;
   });
   if (cores.length !== 1)
@@ -19588,7 +19588,7 @@ function formulaBars(tokens, want, check, path) {
   if (!root2)
     return refuse3(first, "could not be derived");
   const all2 = (axis) => ({ axis, from: null, to: null, from_closed: false, to_closed: false });
-  const proved = (text6) => check.sign(text6) !== "unknown";
+  const proved = (text7) => check.sign(text7) !== "unknown";
   const bySign = (sign, end, up, axis) => {
     const s = check.sign(sign);
     const upBar = (guarded2) => ({ axis, from: guarded2, to: null, from_closed: up.from_closed, to_closed: false });
@@ -19682,8 +19682,8 @@ function formulaBars(tokens, want, check, path) {
 }
 function guarded(bars, first, refuse3) {
   for (const bar of bars)
-    for (const text6 of [bar.from, bar.to]) {
-      if (text6 !== null && text6.length > 240)
+    for (const text7 of [bar.from, bar.to]) {
+      if (text7 !== null && text7.length > 240)
         refuse3(first, "is too long an expression for this formula");
     }
   return bars;
@@ -19720,8 +19720,8 @@ function pieceBars(pieces, want, path) {
   }
   return bars;
   function toBar(axis, span3) {
-    const text6 = (value2) => value2 === null ? null : String(Number(value2.toPrecision(12)));
-    return { axis, from: text6(span3.from), to: text6(span3.to), from_closed: span3.from !== null && span3.from_closed, to_closed: span3.to !== null && span3.to_closed };
+    const text7 = (value2) => value2 === null ? null : String(Number(value2.toPrecision(12)));
+    return { axis, from: text7(span3.from), to: text7(span3.to), from_closed: span3.from !== null && span3.from_closed, to_closed: span3.to !== null && span3.to_closed };
   }
   function join(spans) {
     const low = (span3) => span3.from ?? -Infinity, high = (span3) => span3.to ?? Infinity;
@@ -19791,8 +19791,8 @@ var FUNCTIONS2 = {
   exp: ([lo, hi]) => [Math.exp(lo), Math.exp(hi)],
   abs: ([lo, hi]) => lo >= 0 ? [lo, hi] : hi <= 0 ? [-hi, -lo] : [0, Math.max(-lo, hi)]
 };
-function intervalOf(text6, bounds) {
-  const tokens = text6.match(/\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|[A-Za-z_][A-Za-z0-9_]*|[-+*/^(),]|\S/gu) ?? [];
+function intervalOf(text7, bounds) {
+  const tokens = text7.match(/\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|[A-Za-z_][A-Za-z0-9_]*|[-+*/^(),]|\S/gu) ?? [];
   let position = 0;
   const peek = () => tokens[position];
   const fail4 = () => {
@@ -19803,16 +19803,16 @@ function intervalOf(text6, bounds) {
       fail4();
     position += 1;
   };
-  const sum = () => {
-    let value2 = product();
+  const sum2 = () => {
+    let value2 = product2();
     while (peek() === "+" || peek() === "-") {
       const operator = tokens[position++];
-      const right = product();
+      const right = product2();
       value2 = operator === "+" ? [value2[0] + right[0], value2[1] + right[1]] : [value2[0] - right[1], value2[1] - right[0]];
     }
     return value2;
   };
-  const product = () => {
+  const product2 = () => {
     let value2 = unary();
     while (peek() === "*" || peek() === "/") {
       const operator = tokens[position++];
@@ -19843,7 +19843,7 @@ function intervalOf(text6, bounds) {
     if (token === void 0)
       return fail4();
     if (token === "(") {
-      const value2 = sum();
+      const value2 = sum2();
       expect(")");
       return value2;
     }
@@ -19854,7 +19854,7 @@ function intervalOf(text6, bounds) {
     if (/^[A-Za-z_]/u.test(token)) {
       if (peek() === "(") {
         position += 1;
-        const argument = sum();
+        const argument = sum2();
         expect(")");
         const f = FUNCTIONS2[token];
         return f ? f(argument) : ALL;
@@ -19868,7 +19868,7 @@ function intervalOf(text6, bounds) {
     return fail4();
   };
   try {
-    const value2 = sum();
+    const value2 = sum2();
     if (position !== tokens.length)
       return ALL;
     return Number.isNaN(value2[0]) || Number.isNaN(value2[1]) ? ALL : value2;
@@ -20153,7 +20153,7 @@ function timesTenStepOf(problem, at2, target) {
   return Math.min(last, at2 + 1);
 }
 var FULL_WIDTH2 = /[０-９．，＝]/gu;
-var halfWidth = (text6) => text6.replace(FULL_WIDTH2, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+var halfWidth = (text7) => text7.replace(FULL_WIDTH2, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
 function placeValueTimesTenWordsGiveAnswer(words, practice) {
   const count = practice.question === "times" ? practice.renamed : practice.result;
   if (count === 10) return false;
@@ -20237,9 +20237,9 @@ function placeValueState(start, content, drawnWith) {
 function placeValueNextValues(number, from, build) {
   if (build) {
     const parts = placeValueParts(number);
-    return [.../* @__PURE__ */ new Set([...parts.map((_, k) => parts.slice(0, k + 1).reduce((sum, part) => sum + part.value, 0)), number])].filter((value2) => value2 > from && placesOnlyIn(from, value2).length === 0);
+    return [.../* @__PURE__ */ new Set([...parts.map((_, k) => parts.slice(0, k + 1).reduce((sum2, part) => sum2 + part.value, 0)), number])].filter((value2) => value2 > from && placesOnlyIn(from, value2).length === 0);
   }
-  return placeValueParts(from).map((_, k, all2) => all2.slice(k + 1).reduce((sum, part) => sum + part.value, 0));
+  return placeValueParts(from).map((_, k, all2) => all2.slice(k + 1).reduce((sum2, part) => sum2 + part.value, 0));
 }
 function placeValueMove(state, position, to) {
   if (position !== 0 || state.length < 3) return "the practice number is the learner's: it does not move in the lesson. Animate the question's number to show the demonstration";
@@ -20293,10 +20293,10 @@ function placeValueMoves(state, moves) {
   return { steps, ...ignored.length ? { ignored } : {} };
 }
 var FULL_WIDTH3 = /[０-９．，]/gu;
-var halfWidth2 = (text6) => text6.replace(FULL_WIDTH3, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+var halfWidth2 = (text7) => text7.replace(FULL_WIDTH3, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
 function placeValueWordsWrite(words, thousandths) {
-  const text6 = halfWidth2(String(words));
-  const numerals = text6.match(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu) ?? [];
+  const text7 = halfWidth2(String(words));
+  const numerals = text7.match(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu) ?? [];
   return numerals.some((numeral4) => placeValueThousandths(Number(numeral4.replace(/[,   ]/gu, ""))) === thousandths);
 }
 
@@ -20349,14 +20349,14 @@ function placeValueTradeStepOf(columns, at2, target) {
   return Math.min(columns.length, at2 + 1);
 }
 var FULL_WIDTH4 = /[０-９．，＝]/gu;
-var halfWidth3 = (text6) => text6.replace(FULL_WIDTH4, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+var halfWidth3 = (text7) => text7.replace(FULL_WIDTH4, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
 var STATES_ANSWER = /(?:=|\b(?:equals?|makes?|answer(?:\s+is)?|total(?:\s+is)?|difference(?:\s+is)?|result(?:\s+is)?|is\s+left)|等于|得数是?|答案是?|结果是?|一共是?|还剩)\s*$/iu;
 function placeValueTradeWordsGiveAnswer(words, answer, practice) {
-  const text6 = halfWidth3(String(words));
-  for (const match of text6.matchAll(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu)) {
+  const text7 = halfWidth3(String(words));
+  for (const match of text7.matchAll(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu)) {
     if (placeValueThousandths(Number(match[0].replace(/[,   ]/gu, ""))) !== answer) continue;
     if (!practice.includes(answer)) return true;
-    if (STATES_ANSWER.test(text6.slice(0, match.index))) return true;
+    if (STATES_ANSWER.test(text7.slice(0, match.index))) return true;
   }
   return false;
 }
@@ -20394,9 +20394,9 @@ function makeTenNext(a, b, filled) {
   return filled >= MAKE_TEN_PLACES ? `the ${big}'s frame holds ten at ${MAKE_TEN_PLACES}` : `the next value, ${filled + 1}, moves one of the ${small} into the ${big}'s frame`;
 }
 var FULL_WIDTH5 = /[０-９＝]/gu;
-var halfWidth4 = (text6) => text6.replace(FULL_WIDTH5, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
-function makeTenWordsGiveAnswer(words, sum) {
-  for (const match of halfWidth4(String(words)).matchAll(/\d+/gu)) if (Number(match[0]) === sum) return true;
+var halfWidth4 = (text7) => text7.replace(FULL_WIDTH5, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+function makeTenWordsGiveAnswer(words, sum2) {
+  for (const match of halfWidth4(String(words)).matchAll(/\d+/gu)) if (Number(match[0]) === sum2) return true;
   return false;
 }
 
@@ -20404,16 +20404,16 @@ function makeTenWordsGiveAnswer(words, sum) {
 var COMPARE_TARGETS = ["next_place", "to_sign", "start_over"];
 var COMPARE_NUMERAL_LENGTH = 16;
 var FULL_WIDTH6 = /[０-９．，＜＞＝]/gu;
-var halfWidth5 = (text6) => text6.replace(FULL_WIDTH6, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
-function compareNumeralOf(text6) {
-  if (typeof text6 !== "string" || !text6.trim()) return { fault: 'a number is written as text, as the question writes it ("0.70", "7284")' };
-  const written = halfWidth5(text6).replace(/。/gu, ".").trim();
+var halfWidth5 = (text7) => text7.replace(FULL_WIDTH6, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+function compareNumeralOf(text7) {
+  if (typeof text7 !== "string" || !text7.trim()) return { fault: 'a number is written as text, as the question writes it ("0.70", "7284")' };
+  const written = halfWidth5(text7).replace(/。/gu, ".").trim();
   if (written.includes(",") && !/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/u.test(written)) {
-    return { fault: `"${text6}" is not a number the card writes: a comma only groups thousands before the point (7,284; 0.7, never 0,7)` };
+    return { fault: `"${text7}" is not a number the card writes: a comma only groups thousands before the point (7,284; 0.7, never 0,7)` };
   }
   const read = placeValueCompareParse(written);
-  if (!read) return { fault: `"${text6}" is not a number the card writes: digits, at most seven before the point (0 to 9,999,999.999)` };
-  if (read.value === void 0) return { fault: `"${text6}" has ${read.dec} decimals: the card writes at most three (thousandths)` };
+  if (!read) return { fault: `"${text7}" is not a number the card writes: digits, at most seven before the point (0 to 9,999,999.999)` };
+  if (read.value === void 0) return { fault: `"${text7}" has ${read.dec} decimals: the card writes at most three (thousandths)` };
   return { value: read.value, dec: read.dec };
 }
 function compareQuestionOf(value2) {
@@ -20461,7 +20461,7 @@ function compareStepOf(pair, at2, target) {
 }
 var compareNumeral = (n) => `${Math.floor(n.value / 1e3)}${n.dec ? `.${String(n.value % 1e3).padStart(3, "0").slice(0, n.dec)}` : ""}`;
 function compareWordsGiveAnswer(words, practice) {
-  const text6 = halfWidth5(String(words)).replace(/(\d),(?=\d{3})/gu, "$1");
+  const text7 = halfWidth5(String(words)).replace(/(\d),(?=\d{3})/gu, "$1");
   const flip = { ">": "<", "<": ">", "=": "=" };
   const between = {
     ">": [">", "is (?:greater|bigger|larger|more) than", "greater than", "bigger than", "larger than", "\u5927\u4E8E", "\u6BD4\\s*Q\\s*(?:\u66F4|\u8FD8|\u8981)?\\s*(?:\u5927|\u591A)"],
@@ -20474,7 +20474,7 @@ function compareWordsGiveAnswer(words, practice) {
   };
   const x = practice.a, y = practice.b;
   const num = (value2) => `(?<!\\d)(?<!\\d\\.)${valueOf2(value2)}(?!\\d)(?!\\.\\d)`;
-  const said = (p, sign, q) => between[sign].some((part) => (part.includes("Q") ? new RegExp(`${num(p)}\\s*${part.replace("Q", num(q))}`, "iu") : new RegExp(`${num(p)}\\s*(?:${part})\\s*${num(q)}`, "iu")).test(text6));
+  const said = (p, sign, q) => between[sign].some((part) => (part.includes("Q") ? new RegExp(`${num(p)}\\s*${part.replace("Q", num(q))}`, "iu") : new RegExp(`${num(p)}\\s*(?:${part})\\s*${num(q)}`, "iu")).test(text7));
   return said(x, practice.relation, y) || said(y, flip[practice.relation], x);
 }
 
@@ -21265,23 +21265,23 @@ var PHYSICS_SUBJECT_DESCRIPTION = {
   "en-US": "Physics: motion and forces, energy, circuits, light, sound, buoyancy"
 };
 function buildSpringAndMass(input) {
-  const { text: text6 } = input;
+  const { text: text7 } = input;
   const phase = input.phase ? input.phase.initial : input.fixed_phase ?? 0;
   const expression = input.phase?.expression;
   const motion = `${input.as}-motion`;
   const plot = `${input.as}-plot`;
   const geometry = {
-    title: text6.title,
-    axes: { x: { min: -1.5, max: 1.5, label: text6.displacement }, y: { min: -0.6, max: 0.6 }, equal_scale: true },
+    title: text7.title,
+    axes: { x: { min: -1.5, max: 1.5, label: text7.displacement }, y: { min: -0.6, max: 0.6 }, equal_scale: true },
     points: [
-      { as: "anchor", x: -1.25, y: 0, label: text6.anchor },
-      { as: "equilibrium", x: 0, y: 0, label: text6.equilibrium },
-      { as: "mass", x: Math.cos(phase), y: 0, label: text6.mass },
+      { as: "anchor", x: -1.25, y: 0, label: text7.anchor },
+      { as: "equilibrium", x: 0, y: 0, label: text7.equilibrium },
+      { as: "mass", x: Math.cos(phase), y: 0, label: text7.mass },
       { as: "force-tip", x: Math.cos(phase) * 0.5, y: 0, visible: false }
     ],
     segments: [
       { as: "spring", from: "anchor", to: "mass", style: "solid" },
-      { as: "force-arrow", from: "mass", to: "force-tip", style: "solid", label: text6.restoring_force }
+      { as: "force-arrow", from: "mass", to: "force-tip", style: "solid", label: text7.restoring_force }
     ],
     ...expression ? {
       bindings: [
@@ -21291,10 +21291,10 @@ function buildSpringAndMass(input) {
     } : {}
   };
   const plotContent = {
-    title: text6.plot_title,
-    axes: { x: { min: input.phase?.min ?? 0, max: input.phase?.max ?? Math.PI * 2, label: text6.phase }, y: { min: -1.2, max: 1.2, label: text6.displacement } },
+    title: text7.plot_title,
+    axes: { x: { min: input.phase?.min ?? 0, max: input.phase?.max ?? Math.PI * 2, label: text7.phase }, y: { min: -1.2, max: 1.2, label: text7.displacement } },
     curves: [{ as: "primary-curve", expression: "cos(x)", label: "x = cos(t)" }],
-    points: [{ as: "moving-point", x: phase, y: Math.cos(phase), label: text6.current_state }],
+    points: [{ as: "moving-point", x: phase, y: Math.cos(phase), label: text7.current_state }],
     ...expression ? {
       bindings: [
         { target: "moving-point.x", expression },
@@ -21306,8 +21306,8 @@ function buildSpringAndMass(input) {
     actions: [
       { do: "write", as: motion, kind: "geometry", role: input.role, content: geometry, place: input.place },
       { do: "write", as: plot, kind: "plot", role: input.role, content: plotContent, place: { relation: "right_of", anchor: motion, gap: "normal" } },
-      { do: "connect", as: `${input.as}-link`, from: motion, to: plot, relation: "same_state", label: text6.link_label },
-      { do: "group", as: input.as, role: input.role, label: text6.group_label, members: [motion, plot] }
+      { do: "connect", as: `${input.as}-link`, from: motion, to: plot, relation: "same_state", label: text7.link_label },
+      { do: "group", as: input.as, role: input.role, label: text7.group_label, members: [motion, plot] }
     ],
     whole: input.as,
     parts: {
@@ -21333,7 +21333,7 @@ function quantityValue(quantity) {
   return quantity.expression ? `(${quantity.expression})` : String(quantity.initial);
 }
 function buildConstantSpeedMotion(input) {
-  const { text: text6, time, speed } = input;
+  const { text: text7, time, speed } = input;
   if (!(time.max > 0) || !(speed.max > 0))
     throw new Error("constant-speed motion needs a positive time and speed maximum");
   if (time.initial < 0 || time.initial > time.max || speed.initial <= 0 || speed.initial > speed.max) {
@@ -21348,12 +21348,12 @@ function buildConstantSpeedMotion(input) {
   const driven9 = Boolean(time.expression || speed.expression);
   const lane = Number((0.08 * length2).toPrecision(12));
   const trackContent = {
-    title: text6.title,
-    axes: { x: { min: -0.05 * length2, max: 1.05 * length2, label: text6.distance_axis }, y: { min: -0.1 * length2, max: 0.2 * length2, label: "" }, equal_scale: true },
+    title: text7.title,
+    axes: { x: { min: -0.05 * length2, max: 1.05 * length2, label: text7.distance_axis }, y: { min: -0.1 * length2, max: 0.2 * length2, label: "" }, equal_scale: true },
     points: [
-      { as: "start", x: 0, y: lane, label: text6.start },
+      { as: "start", x: 0, y: lane, label: text7.start },
       { as: "finish", x: length2, y: lane, visible: false },
-      { as: "object", x: distance, y: lane, label: driven9 ? `${text6.distance_readout}${distance}${text6.distance_unit ? ` ${text6.distance_unit}` : ""}` : text6.object }
+      { as: "object", x: distance, y: lane, label: driven9 ? `${text7.distance_readout}${distance}${text7.distance_unit ? ` ${text7.distance_unit}` : ""}` : text7.object }
     ],
     segments: [
       { as: "track", from: "start", to: "finish", style: "dashed" },
@@ -21363,15 +21363,15 @@ function buildConstantSpeedMotion(input) {
       bindings: [{
         target: "object.x",
         expression: `${v}*${t}`,
-        label: { prefix: text6.distance_readout, suffix: text6.distance_unit ? ` ${text6.distance_unit}` : "", precision: 1 }
+        label: { prefix: text7.distance_readout, suffix: text7.distance_unit ? ` ${text7.distance_unit}` : "", precision: 1 }
       }]
     } : {}
   };
   const graphContent = {
-    title: text6.plot_title,
-    axes: { x: { min: 0, max: time.max, label: text6.time_axis }, y: { min: 0, max: length2, label: text6.distance_axis } },
-    curves: [{ as: "primary-curve", expression: `${v}*x`, label: text6.curve_label }],
-    points: [{ as: "moving-point", x: time.initial, y: distance, label: text6.current_state }],
+    title: text7.plot_title,
+    axes: { x: { min: 0, max: time.max, label: text7.time_axis }, y: { min: 0, max: length2, label: text7.distance_axis } },
+    curves: [{ as: "primary-curve", expression: `${v}*x`, label: text7.curve_label }],
+    points: [{ as: "moving-point", x: time.initial, y: distance, label: text7.current_state }],
     ...driven9 ? {
       bindings: [
         { target: "moving-point.x", expression: t },
@@ -21383,8 +21383,8 @@ function buildConstantSpeedMotion(input) {
     actions: [
       { do: "write", as: track, kind: "geometry", role: input.role, content: trackContent, place: input.place },
       { do: "write", as: graph, kind: "plot", role: input.role, content: graphContent, place: { relation: "right_of", anchor: track, gap: "normal" } },
-      { do: "connect", as: `${input.as}-link`, from: track, to: graph, relation: "same_state", label: text6.link_label },
-      { do: "group", as: input.as, role: input.role, label: text6.group_label, members: [track, graph] }
+      { do: "connect", as: `${input.as}-link`, from: track, to: graph, relation: "same_state", label: text7.link_label },
+      { do: "group", as: input.as, role: input.role, label: text7.group_label, members: [track, graph] }
     ],
     whole: input.as,
     parts: {
@@ -21440,6 +21440,359 @@ var PHYSICS_PLUGIN = {
   prompt_rules: {}
 };
 
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/data-chart-plot.js
+var PLOT_CHART_LIMITS = { pairs: 16 };
+var PLOT_CHART_IDS = {
+  point: (index) => `p${index + 1}`,
+  piece: (index) => `piece-${index + 1}`,
+  series: "data",
+  bestFit: "best-fit",
+  tiltLine: "tilt-line",
+  referenceA: "reference-a",
+  referenceB: "reference-b"
+};
+var tidy = (value2) => Number(value2.toPrecision(12));
+var text6 = (value2) => {
+  const plain2 = String(tidy(value2));
+  return /e/iu.test(plain2) ? tidy(value2).toFixed(15).replace(/\.?0+$/u, "") : plain2;
+};
+var inside = (value2) => value2.startsWith("-") ? `(${value2})` : value2;
+function niceStep(raw) {
+  if (!Number.isFinite(raw) || raw <= 0)
+    return 1;
+  const power2 = 10 ** Math.floor(Math.log10(raw));
+  const normalized = raw / power2;
+  return tidy((normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * power2);
+}
+function planChartAxis(low, high) {
+  if (!(high > low)) {
+    low -= 1;
+    high += 1;
+  }
+  const step = niceStep((high - low) / 6);
+  let min = Math.floor(low / step) * step;
+  let max = Math.ceil(high / step) * step;
+  if (low - min < step * 0.1)
+    min -= step;
+  if (max - high < step * 0.1)
+    max += step;
+  if (low >= 0 && low <= high - low)
+    min = 0;
+  if (high <= 0 && -high <= high - low)
+    max = 0;
+  return { min: tidy(min), max: tidy(max) };
+}
+function resolver(numbers) {
+  const byName = new Map(numbers.map((number) => [number.name, number]));
+  return (value2, where) => {
+    if (typeof value2 === "number") {
+      if (!Number.isFinite(value2))
+        throw new Error(`${where} is not a number`);
+      return { text: text6(value2), initial: value2, min: value2, max: value2, bound: false };
+    }
+    const number = byName.get(value2);
+    if (!number)
+      throw new Error(`${where} names '${value2}', which is not one of the chart's lesson numbers`);
+    return { text: number.name, initial: number.initial, min: number.min, max: number.max, bound: true };
+  };
+}
+function sum(terms) {
+  const constant2 = terms.reduce((total, term2) => typeof term2 === "number" ? total + term2 : total, 0);
+  const names = terms.filter((term2) => typeof term2 === "string");
+  if (!names.length)
+    return text6(constant2);
+  return `(${[...constant2 !== 0 ? [text6(constant2)] : [], ...names].join("+")})`;
+}
+var product = (a, b) => !a.bound && !b.bound ? a.initial * b.initial : `${inside(a.text)}*${inside(b.text)}`;
+var term = (value2) => value2.bound ? value2.text : value2.initial;
+function bestFitLine(pairs) {
+  const n = pairs.length;
+  if (n < 2)
+    return void 0;
+  const xs = pairs.map((pair) => pair.x.initial);
+  if (Math.max(...xs) - Math.min(...xs) < 1e-12)
+    return void 0;
+  if (pairs.every((pair) => !pair.x.bound && !pair.y.bound)) {
+    const mx = xs.reduce((a, b) => a + b, 0) / n, my = pairs.reduce((a, pair) => a + pair.y.initial, 0) / n;
+    const sxx2 = xs.reduce((a, x) => a + (x - mx) ** 2, 0);
+    const slope2 = pairs.reduce((a, pair) => a + (pair.x.initial - mx) * (pair.y.initial - my), 0) / sxx2;
+    return { slope: text6(slope2), height: text6(my - slope2 * mx) };
+  }
+  const sx = sum(pairs.map((pair) => term(pair.x))), sy = sum(pairs.map((pair) => term(pair.y)));
+  const sxy = sum(pairs.map((pair) => product(pair.x, pair.y))), sxx = sum(pairs.map((pair) => product(pair.x, pair.x)));
+  const slope = `((${n}*${sxy}-${sx}*${sy})/(${n}*${sxx}-${sx}*${sx}))`;
+  return { slope, height: `((${sy}-${slope}*${sx})/${n})` };
+}
+var lineAt = (line, x) => `${inside(line.slope)}*${x === "x" ? "x" : inside(text6(x))}+${inside(line.height)}`;
+function plotChartContent(input) {
+  if (input.pairs.length < 1 || input.pairs.length > PLOT_CHART_LIMITS.pairs)
+    throw new Error(`A scatter plot or line graph has 1 to ${PLOT_CHART_LIMITS.pairs} pairs`);
+  const resolve = resolver(input.lesson_numbers ?? []);
+  const show = new Set(input.show ?? []);
+  const all2 = input.pairs.map((pair, index) => ({ x: resolve(pair.x, `pair ${index + 1} x`), y: resolve(pair.y, `pair ${index + 1} y`), label: pair.label }));
+  const count = Math.max(0, Math.min(all2.length, Math.floor(input.shown ?? all2.length)));
+  if (input.chart === "line") {
+    all2.forEach((pair, index) => {
+      if (pair.x.bound)
+        throw new Error(`pair ${index + 1} x: a line graph's x values are plain numbers`);
+      if (index > 0 && !(pair.x.initial > all2[index - 1].x.initial))
+        throw new Error(`pair ${index + 1} x: a line graph's x values increase`);
+    });
+  }
+  const xAxis = planChartAxis(Math.min(...all2.map((pair) => pair.x.min)), Math.max(...all2.map((pair) => pair.x.max)));
+  const yAxis = planChartAxis(Math.min(...all2.map((pair) => pair.y.min)), Math.max(...all2.map((pair) => pair.y.max)));
+  const drawn = all2.slice(0, count);
+  const points = [];
+  const bindings = [];
+  const curves = [];
+  let line;
+  if (input.chart === "scatter") {
+    if (show.has("tilt_line") && input.tilt) {
+      resolve(input.tilt.slope, "tilt.slope");
+      resolve(input.tilt.height, "tilt.height");
+      line = { slope: input.tilt.slope, height: input.tilt.height, id: PLOT_CHART_IDS.tiltLine, label: input.line_label ?? "line" };
+    } else if (show.has("best_fit")) {
+      const fit = bestFitLine(drawn);
+      if (fit)
+        line = { ...fit, id: PLOT_CHART_IDS.bestFit, label: input.line_label ?? "line of best fit" };
+    }
+  }
+  const lineBound = line !== void 0 && /[a-z]/iu.test(`${line.slope}${line.height}`);
+  if (line && show.has("slope")) {
+    const span3 = xAxis.max - xAxis.min, step = niceStep(span3 / 6);
+    const a = tidy(Math.ceil((xAxis.min + span3 * 0.3) / step) * step), b = tidy(a + Math.max(step, Math.floor(span3 * 0.3 / step) * step));
+    const evaluate3 = (x) => evaluateLine(line, x, input.lesson_numbers ?? []);
+    for (const [id, x] of [[PLOT_CHART_IDS.referenceA, a], [PLOT_CHART_IDS.referenceB, b]]) {
+      points.push({ as: id, x, y: tidy(evaluate3(x)), label: "" });
+      if (lineBound)
+        bindings.push({ target: `${id}.y`, expression: lineAt(line, x) });
+    }
+  }
+  drawn.forEach((pair, index) => {
+    const id = PLOT_CHART_IDS.point(index);
+    points.push({ as: id, x: tidy(pair.x.initial), y: tidy(pair.y.initial), label: pair.label ?? (show.has("values") ? input.chart === "line" ? "{y}" : "{coords}" : "") });
+    if (pair.x.bound)
+      bindings.push({ target: `${id}.x`, expression: pair.x.text });
+    if (pair.y.bound)
+      bindings.push({ target: `${id}.y`, expression: pair.y.text });
+  });
+  if (line)
+    curves.push({ as: line.id, expression: lineAt(line, "x"), ...line.label ? { label: line.label } : {} });
+  if (input.chart === "line") {
+    for (let index = 0; index + 1 < drawn.length; index += 1) {
+      const from = drawn[index], to = drawn[index + 1];
+      const run = text6(to.x.initial - from.x.initial);
+      const rise = !from.y.bound && !to.y.bound ? inside(text6(to.y.initial - from.y.initial)) : `(${to.y.text}-${inside(from.y.text)})`;
+      curves.push({
+        as: PLOT_CHART_IDS.piece(index),
+        series: PLOT_CHART_IDS.series,
+        from: tidy(from.x.initial),
+        to: tidy(to.x.initial),
+        to_closed: index + 2 === drawn.length,
+        expression: `${from.y.text}+${rise}*(x-${inside(from.x.text)})/${run}`
+      });
+    }
+  }
+  return {
+    ...input.title !== void 0 ? { title: input.title } : {},
+    axes: { x: { ...xAxis, label: input.x_label ?? "" }, y: { ...yAxis, label: input.y_label ?? "" } },
+    curves,
+    points,
+    ...line && show.has("slope") ? { measurement: "secant" } : {},
+    ...bindings.length ? { bindings } : {}
+  };
+}
+function evaluateLine(line, x, numbers) {
+  const scope = Object.fromEntries(numbers.map((number) => [number.name, number.initial]));
+  const value2 = (expression) => evaluateArithmetic(expression, scope);
+  return value2(line.slope) * x + value2(line.height);
+}
+function evaluateArithmetic(expression, scope) {
+  let at2 = 0;
+  const peek = () => expression[at2];
+  const skip = () => {
+    while (peek() === " ")
+      at2 += 1;
+  };
+  const atom = () => {
+    skip();
+    if (peek() === "(") {
+      at2 += 1;
+      const inner = add5();
+      skip();
+      at2 += 1;
+      return inner;
+    }
+    if (peek() === "-") {
+      at2 += 1;
+      return -atom();
+    }
+    const match = /^(?:\d+(?:\.\d+)?(?:e[-+]?\d+)?|[a-z][a-z0-9_]*)/iu.exec(expression.slice(at2));
+    if (!match)
+      throw new Error(`Cannot read '${expression.slice(at2, at2 + 12)}'`);
+    at2 += match[0].length;
+    if (/^[a-z]/iu.test(match[0])) {
+      if (!(match[0] in scope))
+        throw new Error(`'${match[0]}' is not one of the chart's lesson numbers`);
+      return scope[match[0]];
+    }
+    return Number(match[0]);
+  };
+  const multiply3 = () => {
+    let value2 = atom();
+    for (skip(); peek() === "*" || peek() === "/"; skip()) {
+      const op = peek();
+      at2 += 1;
+      const next = atom();
+      value2 = op === "*" ? value2 * next : value2 / next;
+    }
+    return value2;
+  };
+  const add5 = () => {
+    let value2 = multiply3();
+    for (skip(); peek() === "+" || peek() === "-"; skip()) {
+      const op = peek();
+      at2 += 1;
+      const next = multiply3();
+      value2 = op === "+" ? value2 + next : value2 - next;
+    }
+    return value2;
+  };
+  return add5();
+}
+
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/data-chart-builder.js
+var DATA_CHART_TYPES = ["bar", "picture", "dot", "scatter", "line"];
+var tidy2 = (value2) => Number(value2.toPrecision(12));
+function niceStep2(raw) {
+  if (!Number.isFinite(raw) || raw <= 0)
+    return 1;
+  const power2 = 10 ** Math.floor(Math.log10(raw));
+  const normalized = raw / power2;
+  return tidy2((normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * power2);
+}
+function items(input, prefix) {
+  const numbers = new Map((input.lesson_numbers ?? []).map((number) => [number.name, number]));
+  return input.rows.map((row, index) => {
+    const value2 = row.value ?? row.y ?? row.x;
+    const id = `${prefix}${index + 1}`;
+    if (typeof value2 === "number" && Number.isFinite(value2))
+      return { id, label: row.label, initial: value2, min: value2, max: value2 };
+    const number = typeof value2 === "string" ? numbers.get(value2) : void 0;
+    if (!number)
+      throw new Error(`row ${index + 1}: its value is a number or the name of one of the chart's lesson numbers`);
+    return { id, label: row.label, initial: number.initial, min: number.min, max: number.max, number: number.name };
+  });
+}
+function planBarAxis(low, high) {
+  const top = Math.max(high, 1), bottom = Math.min(low, 0);
+  let step = top - bottom <= 12 ? 1 : niceStep2((top - bottom) / 8);
+  while (Math.ceil(top / step) + 1 - Math.floor(bottom / step) > DATA_CHART_LIMITS.steps)
+    step = niceStep2(step * 1.5);
+  const max = Math.ceil(top / step) * step;
+  return { min: tidy2(Math.floor(bottom / step) * step), max: tidy2(max - top < step * 0.25 ? max + step : max), step };
+}
+function planDotAxis(values, low, high) {
+  const whole2 = (value2) => Math.abs(value2 - Math.round(value2)) < 1e-9;
+  let parts = 1;
+  for (let candidate = 1; candidate <= DATA_CHART_LIMITS.parts; candidate += 1) {
+    if (values.every((value2) => whole2(value2 * candidate))) {
+      parts = candidate;
+      break;
+    }
+    if (candidate === DATA_CHART_LIMITS.parts)
+      parts = 1;
+  }
+  const span3 = Math.max(1, high - low);
+  let step = span3 <= 30 ? 1 : niceStep2(span3 / 20);
+  if (step > 1)
+    parts = 1;
+  const edge = step / parts;
+  let min = Math.floor(low / edge + 1e-9) * edge, max = Math.ceil(high / edge - 1e-9) * edge;
+  if (low - min < edge * 0.5 && (low < 0 || min - edge >= 0))
+    min -= edge;
+  if (max - high < edge * 0.5)
+    max += edge;
+  while ((max - min) / step * parts > DATA_CHART_LIMITS.ticks && parts > 1)
+    parts = 1;
+  while ((max - min) / step > DATA_CHART_LIMITS.ticks)
+    step = niceStep2(step * 1.5);
+  return { min: tidy2(min), max: tidy2(max), step, ...parts > 1 ? { parts } : {} };
+}
+function dataChartCard(input) {
+  const show = new Set(input.show ?? []);
+  if (input.chart === "scatter" || input.chart === "line") {
+    if (input.rows.length > PLOT_CHART_LIMITS.pairs)
+      throw new Error(`A scatter plot or line graph has at most ${PLOT_CHART_LIMITS.pairs} rows`);
+    const pairs = input.rows.map((row, index) => {
+      if (row.x === void 0 || (row.y ?? row.value) === void 0)
+        throw new Error(`row ${index + 1}: a point has x and y`);
+      return { x: row.x, y: row.y ?? row.value, ...row.label !== void 0 ? { label: row.label } : {} };
+    });
+    return { kind: "plot", content: plotChartContent({
+      chart: input.chart,
+      pairs,
+      ...input.title !== void 0 ? { title: input.title } : {},
+      ...input.x_label !== void 0 ? { x_label: input.x_label } : {},
+      ...input.y_label !== void 0 ? { y_label: input.y_label } : {},
+      show: [...show].filter((name) => name === "values" || name === "best_fit" || name === "tilt_line" || name === "slope"),
+      ...input.shown !== void 0 ? { shown: input.shown } : {},
+      ...input.lesson_numbers ? { lesson_numbers: input.lesson_numbers } : {},
+      ...input.tilt ? { tilt: input.tilt } : {},
+      ...input.line_label !== void 0 ? { line_label: input.line_label } : {}
+    }) };
+  }
+  const dot2 = input.chart === "dot";
+  const list4 = items(input, dot2 ? "v" : "c");
+  const limit = dot2 ? DATA_CHART_LIMITS.values : DATA_CHART_LIMITS.categories;
+  if (list4.length < 1 || list4.length > limit)
+    throw new Error(`A ${dot2 ? "dot plot" : "bar chart or picture graph"} has 1 to ${limit} rows`);
+  const low = Math.min(...list4.map((item) => item.min)), high = Math.max(...list4.map((item) => item.max));
+  let axis;
+  let iconValue;
+  if (dot2)
+    axis = planDotAxis(list4.map((item) => item.initial), low, high);
+  else if (input.chart === "bar")
+    axis = planBarAxis(low, high);
+  else {
+    iconValue = input.icon_value ?? DATA_CHART_ICON_VALUES.find((value2) => high / value2 <= 10) ?? 10;
+    axis = { min: 0, max: Math.max(iconValue, Math.ceil(high / iconValue) * iconValue), step: iconValue };
+  }
+  const bindings = list4.filter((item) => item.number).map((item) => ({ target: `${item.id}.value`, expression: item.number }));
+  const shown = input.shown === void 0 ? void 0 : Math.max(0, Math.min(list4.length, Math.floor(input.shown)));
+  return { kind: DATA_CHART_KIND, content: {
+    ...input.title !== void 0 ? { title: input.title } : {},
+    chart: input.chart,
+    ...dot2 ? { values: list4.map((item) => ({ as: item.id, value: tidy2(item.initial) })) } : { categories: list4.map((item, index) => ({ as: item.id, label: item.label ?? String(index + 1), value: tidy2(item.initial) })) },
+    ...iconValue !== void 0 ? { icon_value: iconValue } : {},
+    ...dot2 ? (input.x_label ?? input.y_label) !== void 0 ? { value_label: input.x_label ?? input.y_label } : {} : { ...input.y_label !== void 0 ? { value_label: input.y_label } : {}, ...input.x_label !== void 0 ? { category_label: input.x_label } : {} },
+    ...input.unit !== void 0 ? { unit: input.unit } : {},
+    axis,
+    ...input.chart === "bar" && show.has("values") ? { show_values: true } : {},
+    ...input.chart !== "picture" && show.has("mean") ? { show_mean: true } : {},
+    ...input.chart !== "picture" && show.has("median") ? { show_median: true } : {},
+    ...shown !== void 0 ? { shown } : {},
+    ...bindings.length ? { bindings } : {}
+  } };
+}
+function buildDataChart(input) {
+  const { as, role, place: place5, ...rest } = input;
+  const card = dataChartCard(rest);
+  const plot = card.kind === "plot";
+  const item = (index) => `${as}#${plot ? PLOT_CHART_IDS.point(index) : `${input.chart === "dot" ? "v" : "c"}${index + 1}`}`;
+  const curves = plot ? card.content.curves : [];
+  const line = curves.find((curve) => curve.as === PLOT_CHART_IDS.bestFit || curve.as === PLOT_CHART_IDS.tiltLine);
+  return {
+    actions: [{ do: "write", as, kind: card.kind, role, content: card.content, place: place5 }],
+    whole: as,
+    parts: {
+      whole: as,
+      ...Object.fromEntries(input.rows.map((_, index) => [`row_${index + 1}`, item(index)])),
+      ...line ? { line: `${as}#${line.as}` } : {}
+    }
+  };
+}
+
 // node_modules/octos-lesson-language/dist/packages/plugin-shared/src/index.js
 var SHARED_PLUGIN_MANIFEST = {
   id: "shared",
@@ -21477,6 +21830,170 @@ function buildProcessDiagram(input) {
   };
 }
 
+// src/plugins/data-chart.ts
+var CHART_TYPES = DATA_CHART_TYPES;
+var CHART_SHOWS = ["values", "mean", "median", "best_fit", "slope"];
+var CHART_SHOWS_BY_TYPE = {
+  bar: ["values", "mean", "median"],
+  picture: [],
+  dot: ["mean", "median"],
+  scatter: ["values", "best_fit", "slope"],
+  line: ["values"]
+};
+var CHART_PARAMETERS = [
+  "title",
+  "chart_type",
+  "chart_rows",
+  "x_label",
+  "y_label",
+  "chart_unit",
+  "icon_value",
+  "chart_show",
+  "chart_line",
+  "chart_line_label",
+  "chart_build_up"
+];
+var CHART_ROW_LIMITS = {
+  bar: DATA_CHART_LIMITS.categories,
+  picture: DATA_CHART_LIMITS.categories,
+  dot: DATA_CHART_LIMITS.values,
+  scatter: PLOT_CHART_LIMITS.pairs,
+  line: PLOT_CHART_LIMITS.pairs
+};
+var CHART_NUMBER_LIMIT = 2;
+var CHART_MOVE_TARGETS = ["next_item", "all_items"];
+var NUMBER_NAME = /^n([1-9]\d?)$/u;
+var DECIMAL2 = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u;
+var FRACTION3 = /^([+-]?)(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/u;
+var isRecord = (value2) => Boolean(value2) && typeof value2 === "object" && !Array.isArray(value2);
+function readCell(raw) {
+  if (typeof raw === "number") return Number.isFinite(raw) ? { number: raw } : { fault: "is not a number" };
+  if (typeof raw !== "string" || !raw.trim()) return { fault: "is missing" };
+  const text7 = raw.trim().replace(/,(?=\d{3}\b)/gu, "").replace(/[−–]/gu, "-");
+  const name = NUMBER_NAME.exec(text7);
+  if (name) return { lesson: Number(name[1]) };
+  if (DECIMAL2.test(text7)) return { number: Number(text7) };
+  const fraction3 = FRACTION3.exec(text7);
+  if (fraction3 && Number(fraction3[4]) > 0) {
+    const value2 = Number(fraction3[2] ?? 0) + Number(fraction3[3]) / Number(fraction3[4]);
+    return { number: fraction3[1] === "-" ? -value2 : value2 };
+  }
+  return { fault: `'${raw}' is not a number, a fraction or a lesson number (n1)` };
+}
+function valueFields(chart) {
+  return chart === "scatter" || chart === "line" ? ["x", "y"] : ["value"];
+}
+function rowValue(row, field) {
+  return field === "y" ? row.y ?? row.value : row[field];
+}
+function rowsOf(parameters3) {
+  const rows = parameters3?.chart_rows;
+  return Array.isArray(rows) ? rows.filter(isRecord) : [];
+}
+function chartNumbers(parameters3) {
+  const found = [];
+  const add5 = (raw) => {
+    const cell2 = readCell(raw);
+    if ("lesson" in cell2 && !found.includes(cell2.lesson)) found.push(cell2.lesson);
+  };
+  for (const row of rowsOf(parameters3)) for (const field of ["value", "x", "y"]) add5(row[field]);
+  const line = parameters3?.chart_line;
+  if (isRecord(line)) {
+    add5(line.slope);
+    add5(line.height);
+  }
+  return found;
+}
+function wireChartParameters(parameters3, numbers) {
+  const records = [];
+  const chart = CHART_TYPES.includes(parameters3.chart_type) ? parameters3.chart_type : void 0;
+  if (!chart) return { parameters: parameters3, records };
+  const wired = { ...parameters3 };
+  if (Array.isArray(parameters3.chart_show)) {
+    const allowed = CHART_SHOWS_BY_TYPE[chart];
+    const kept2 = parameters3.chart_show.filter((name) => allowed.includes(name));
+    for (const name of parameters3.chart_show) {
+      if (!kept2.includes(name)) records.push({ reason: "chart_show_left_out", detail: `chart_show: a ${chart} chart does not show ${JSON.stringify(name)}; left out` });
+    }
+    wired.chart_show = [...new Set(kept2)];
+  }
+  if (parameters3.chart_line !== void 0 && chart !== "scatter") {
+    delete wired.chart_line;
+    delete wired.chart_line_label;
+    records.push({ reason: "chart_line_left_out", detail: `chart_line: only a scatter plot has a line the learner tilts; left out of the ${chart} chart` });
+  }
+  if (parameters3.icon_value !== void 0 && chart !== "picture") {
+    delete wired.icon_value;
+    records.push({ reason: "chart_icon_value_left_out", detail: `icon_value: only a picture graph has icons; left out of the ${chart} chart` });
+  } else if (parameters3.icon_value !== void 0 && !DATA_CHART_ICON_VALUES.includes(parameters3.icon_value)) {
+    delete wired.icon_value;
+    records.push({ reason: "chart_icon_value_left_out", detail: `icon_value: an icon stands for 1, 2, 5 or 10, not ${JSON.stringify(parameters3.icon_value)}; the program chooses` });
+  }
+  const kept = [];
+  const settle = (raw, at2) => {
+    const cell2 = readCell(raw);
+    if (!("lesson" in cell2)) return raw;
+    const definition = numbers?.[cell2.lesson - 1];
+    if (definition && (kept.includes(cell2.lesson) || kept.length < CHART_NUMBER_LIMIT)) {
+      if (!kept.includes(cell2.lesson)) kept.push(cell2.lesson);
+      return raw;
+    }
+    if (definition) {
+      records.push({ number: cell2.lesson, reason: "chart_number_written_as_value", detail: `${at2}: a chart follows at most ${CHART_NUMBER_LIMIT} lesson numbers; n${cell2.lesson} is drawn at its starting value ${definition.initial}` });
+      return String(definition.initial);
+    }
+    records.push({ reason: "chart_number_unknown", detail: `${at2}: n${cell2.lesson} is not one of the lesson's numbers` });
+    return void 0;
+  };
+  if (Array.isArray(parameters3.chart_rows)) {
+    const rows = [];
+    parameters3.chart_rows.forEach((row, index) => {
+      if (!isRecord(row)) {
+        rows.push(row);
+        return;
+      }
+      const next = { ...row };
+      let lost = false;
+      for (const field of ["value", "x", "y"]) {
+        if (row[field] === void 0) continue;
+        const value2 = settle(row[field], `chart_rows[${index}].${field}`);
+        if (value2 === void 0) lost = true;
+        else next[field] = value2;
+      }
+      if (lost) records.push({ reason: "chart_row_left_out", detail: `chart_rows[${index}]: a value names no lesson number; the row is left out` });
+      else rows.push(next);
+    });
+    wired.chart_rows = rows;
+  }
+  if (isRecord(wired.chart_line)) {
+    const line = { ...wired.chart_line };
+    for (const field of ["slope", "height"]) {
+      if (line[field] === void 0) continue;
+      const value2 = settle(line[field], `chart_line.${field}`);
+      if (value2 === void 0) delete line[field];
+      else line[field] = value2;
+    }
+    wired.chart_line = line;
+  }
+  if (wired.chart_build_up === true && kept.length) {
+    wired.chart_build_up = false;
+    records.push({ reason: "chart_build_up_left_out", detail: `chart_build_up: a chart with a slider (n${kept.join(", n")}) is drawn whole; its data cannot appear one item per step` });
+  }
+  return { parameters: wired, records };
+}
+function chartRemovalReason(parameters3) {
+  const chart = parameters3?.chart_type;
+  if (!CHART_TYPES.includes(chart)) return "chart_type_missing";
+  const rows = parameters3?.chart_rows;
+  if (!Array.isArray(rows) || !rows.length) return "chart_rows_missing";
+  if (rows.length > CHART_ROW_LIMITS[chart]) return "chart_rows_out_of_range";
+  for (const row of rows) {
+    if (!isRecord(row)) return "chart_row_not_drawable";
+    for (const field of valueFields(chart)) if ("fault" in readCell(rowValue(row, field))) return "chart_row_not_drawable";
+  }
+  return void 0;
+}
+
 // src/plugins/shared.ts
 var PROCESS_DIAGRAM_CONTRACT = {
   min_steps: 2,
@@ -21484,6 +22001,7 @@ var PROCESS_DIAGRAM_CONTRACT = {
   max_step_characters: 80,
   max_title_characters: 120
 };
+var DATA_CHART_GUIDANCE = "\u6570\u636E\u56FE\uFF1Achart_type \u5199 bar\uFF08\u6761\u5F62\u56FE\uFF09\u3001picture\uFF08\u8C61\u5F62\u7EDF\u8BA1\u56FE\uFF0Cicon_value \u5199\u4E00\u4E2A\u56FE\u6807\u4EE3\u8868 1\u30012\u30015 \u6216 10\uFF09\u3001dot\uFF08\u70B9\u56FE\uFF1A\u6570\u636E\u70B9\u53E0\u5728\u6570\u8F74\u4E0A\uFF09\u3001scatter\uFF08\u6563\u70B9\u56FE\uFF09\u6216 line\uFF08\u6298\u7EBF\u56FE\uFF09\uFF0C\u6309\u9898\u76EE\u8981\u7684\u56FE\u5199\uFF0C\u4E0D\u7531\u6570\u636E\u63A8\u65AD\u3002chart_rows \u6BCF\u884C\u4E00\u9879\u6570\u636E\uFF1Abar\u3001picture \u5199 label \u548C value\uFF1Bdot \u53EA\u5199 value\uFF08\u53EF\u5199\u5206\u6570 9/4 \u6216\u5E26\u5206\u6570 2 1/4\uFF09\uFF1Bscatter\u3001line \u5199 x \u548C y\uFF08line \u6309 x \u4ECE\u5C0F\u5230\u5927\uFF09\u3002x_label\u3001y_label \u5199\u4E24\u6761\u8F74\u7684\u540D\u5B57\uFF0Cchart_unit \u5199\u5355\u4F4D\u3002\u5750\u6807\u8F74\u523B\u5EA6\u3001\u5E73\u5747\u6570\u3001\u4E2D\u4F4D\u6570\u3001\u6700\u4F73\u62DF\u5408\u7EBF\u90FD\u7531\u7A0B\u5E8F\u7B97\u51FA\uFF0C\u4E0D\u8981\u5199\u3002chart_show \u53EF\u5199\uFF1Avalues\uFF08\u6761\u5F62\u56FE\u4E0A\u5199\u6570\u3001\u6563\u70B9\u548C\u6298\u7EBF\u70B9\u65C1\u5199\u5750\u6807\uFF09\u3001mean\u3001median\uFF08bar\u3001dot\uFF09\u3001best_fit\uFF08scatter \u7684\u6700\u4F73\u62DF\u5408\u7EBF\uFF09\u3001slope\uFF08\u76F4\u7EBF\u4E0A\u7684\u659C\u7387\u4E09\u89D2\u5F62\uFF09\u3002\u8981\u8BA9\u4E00\u9879\u6570\u636E\u968F\u6ED1\u6746\u53D8\uFF0C\u628A\u5B83\u5199\u6210\u8BFE\u7A0B\u6570\u503C\u540D\uFF08\u5982 n1\uFF09\u3002\u6563\u70B9\u56FE\u4E0A\u8BA9\u5B66\u751F\u503E\u659C\u3001\u5E73\u79FB\u7684\u76F4\u7EBF\u5199 chart_line \u7684 slope \u548C height\uFF08\u5199 n1\u3001n2\uFF09\uFF0Cchart_line_label \u662F\u5B83\u7684\u540D\u5B57\u3002chart_build_up \u4E3A true \u65F6\u6570\u636E\u4E00\u5F00\u59CB\u4E0D\u51FA\u73B0\uFF0C\u4E4B\u540E\u7684\u65F6\u523B\u5728 data_chart_moves \u5199 next_item\uFF08\u518D\u51FA\u73B0\u4E00\u9879\uFF09\u6216 all_items\uFF08\u5168\u90E8\u51FA\u73B0\uFF09\uFF1B\u6709\u6ED1\u6746\u7684\u56FE\u4E0D\u80FD\u9010\u9879\u51FA\u73B0\u3002";
 var SHARED_RECIPES = {
   process_diagram: {
     parts: ["whole", "first_step", "current_step", "last_step"],
@@ -21497,8 +22015,31 @@ var SHARED_RECIPES = {
     student_controls: [],
     required_features: ["ordered_process_steps"],
     model_guidance: "\u6982\u5FF5\u6216\u6B65\u9AA4\u6D41\u7A0B\u56FE\uFF1B\u6CA1\u6709\u51E0\u4F55\u79FB\u52A8\uFF0C\u4E5F\u4E0D\u63A5\u53D7\u6570\u503C\u8F93\u5165"
+  },
+  // The data chart (OLL decision 0031; Learn docs/instrument-plan/data-charts-scope.md, approved 2026-12-03; data-chart.ts).
+  // A value written as a lesson number follows its slider, as the figure's do; the data appears one item per step only
+  // on a chart with no slider, by targets a later moment writes on the card (`card_moves`). A trial until its paid run
+  // and the owner's review.
+  data_chart: {
+    parts: ["whole"],
+    number_inputs: ["chart_number_1", "chart_number_2"],
+    number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }],
+    parameter_names: CHART_PARAMETERS,
+    model_parameter_names: CHART_PARAMETERS,
+    required_model_schema_parameters: ["chart_type", "chart_rows"],
+    semantic_parameters: ["chart_type", "chart_rows", "chart_show", "chart_line", "chart_build_up"],
+    // Bar, picture and dot are the chart kind; scatter and line are the plot kind (the note's option B).
+    output_kinds: ["data_chart", "plot"],
+    numbers_in_parameters: true,
+    records_unused_numbers: true,
+    student_controls: ["slider"],
+    required_features: ["data_chart"],
+    // The start-over target is not offered: the chart's steps rewrite the card, and a replay resets only variables.
+    card_moves: { collection: "data_chart_moves", target: "shown", targets: CHART_MOVE_TARGETS, restart: "start_over" },
+    model_guidance: DATA_CHART_GUIDANCE
   }
 };
+var TEXT = { type: "string" };
 var SHARED_PLUGIN = {
   manifest: SHARED_PLUGIN_MANIFEST,
   recipes: SHARED_RECIPES,
@@ -21506,6 +22047,20 @@ var SHARED_PLUGIN = {
     process_diagram: {
       // Strings carry no length keywords; the validator enforces them.
       steps: { type: "array", minItems: PROCESS_DIAGRAM_CONTRACT.min_steps, maxItems: PROCESS_DIAGRAM_CONTRACT.max_steps, items: { type: "string" } }
+    },
+    // Values are text: a number, a fraction or a lesson number (n1), as the figure's are (a number field becomes a
+    // decimal's mantissa and scale in the provider schema). x_label and y_label are the function plot's, the same text.
+    data_chart: {
+      chart_type: { enum: [...CHART_TYPES] },
+      chart_rows: { type: "array", items: { type: "object", properties: { label: TEXT, value: TEXT, x: TEXT, y: TEXT } } },
+      x_label: TEXT,
+      y_label: TEXT,
+      chart_unit: TEXT,
+      icon_value: { enum: [1, 2, 5, 10] },
+      chart_show: { type: "array", items: { enum: [...CHART_SHOWS] } },
+      chart_line: { type: "object", properties: { slope: TEXT, height: TEXT } },
+      chart_line_label: TEXT,
+      chart_build_up: { type: "boolean" }
     }
   },
   prompt_rules: {
@@ -21642,7 +22197,7 @@ var RECIPE_CATALOG_ORDER = [
   "figure"
 ];
 var RETIRED_RECIPES = ["cube_with_section"];
-var TRIAL_RECIPES = ["constant_speed_motion", "fraction_model", "right_triangle_leg", "point_mirror_in_axis"];
+var TRIAL_RECIPES = ["constant_speed_motion", "fraction_model", "right_triangle_leg", "point_mirror_in_axis", "data_chart"];
 function enabledTrialRecipes(list4) {
   const named = new Set((list4 ?? "").split(",").map((name) => name.trim()).filter(Boolean));
   return TRIAL_RECIPES.filter((name) => named.has(name));
@@ -21724,11 +22279,20 @@ var SCHEMA_PROPERTY_ORDER = [
   "point_y",
   "mirror_axis",
   "point_label",
-  "image_label"
+  "image_label",
+  // The data chart trial recipe (OLL decision 0031; instrument plan phase 2); last, so requests without it keep their order.
+  "chart_type",
+  "chart_rows",
+  "chart_unit",
+  "icon_value",
+  "chart_show",
+  "chart_line",
+  "chart_line_label",
+  "chart_build_up"
 ];
 function promptSlot(slot, core = "", plugins = INSTALLED_PLUGINS) {
-  const text6 = core + plugins.map((plugin) => plugin.prompt_rules[slot] ?? "").join("");
-  return text6 ? `- ${text6}` : "";
+  const text7 = core + plugins.map((plugin) => plugin.prompt_rules[slot] ?? "").join("");
+  return text7 ? `- ${text7}` : "";
 }
 
 // src/lesson-text.ts
@@ -22035,8 +22599,8 @@ function numberDefinition(plan, index, path) {
   if (!definition) fail2("LESSON_PLAN_NUMBER_REFERENCE", path, "number reference is unavailable");
   return definition;
 }
-function namedNumbers(text6, plan) {
-  return text6.replace(/\bn([1-9])\b/gu, (placeholder, digit) => {
+function namedNumbers(text7, plan) {
+  return text7.replace(/\bn([1-9])\b/gu, (placeholder, digit) => {
     const label = plan.numbers?.[Number(digit) - 1]?.label?.trim();
     if (!label) return placeholder;
     return /([A-Za-z\u03b1-\u03c9])$/u.exec(label)?.[1] ?? label;
@@ -22149,13 +22713,13 @@ function formatMathExpressionDisplay(expression, symbol) {
       const right = pop(token.operator);
       const left = pop(token.operator);
       const leftText = left.level < DISPLAY_LEVEL_ADD ? parenthesize(left) : left.text;
-      let text6;
+      let text7;
       if (token.operator === "add") {
-        text6 = right.minus !== void 0 ? `${leftText} \u2212 ${right.minus}` : `${leftText} + ${right.text}`;
+        text7 = right.minus !== void 0 ? `${leftText} \u2212 ${right.minus}` : `${leftText} + ${right.text}`;
       } else {
-        text6 = right.minus !== void 0 ? `${leftText} + ${right.minus}` : `${leftText} \u2212 ${right.level <= DISPLAY_LEVEL_ADD ? parenthesize(right) : right.text}`;
+        text7 = right.minus !== void 0 ? `${leftText} + ${right.minus}` : `${leftText} \u2212 ${right.level <= DISPLAY_LEVEL_ADD ? parenthesize(right) : right.text}`;
       }
-      stack.push({ text: text6, level: DISPLAY_LEVEL_ADD });
+      stack.push({ text: text7, level: DISPLAY_LEVEL_ADD });
     }
   }
   const result = stack[0];
@@ -22174,15 +22738,15 @@ function scaledAngleExpression(variable, scale2) {
 }
 
 // src/plugins/figure.ts
-var NUMBER_NAME = /\bn(\d{1,2})\b/gu;
+var NUMBER_NAME2 = /\bn(\d{1,2})\b/gu;
 var NUMERAL = /^\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*$/u;
 var present = (value2) => value2 !== void 0 && value2 !== null && value2 !== "";
 function numeral2(value2) {
   if (typeof value2 === "number") return Number.isFinite(value2) ? value2 : void 0;
   return typeof value2 === "string" && NUMERAL.test(value2) ? Number(value2) : void 0;
 }
-var isRecord = (value2) => typeof value2 === "object" && value2 !== null && !Array.isArray(value2);
-var list3 = (value2) => Array.isArray(value2) ? value2.filter(isRecord) : [];
+var isRecord2 = (value2) => typeof value2 === "object" && value2 !== null && !Array.isArray(value2);
+var list3 = (value2) => Array.isArray(value2) ? value2.filter(isRecord2) : [];
 function figureValues(figure) {
   const values = [];
   for (const point of list3(figure.points)) {
@@ -22200,14 +22764,14 @@ function figureValues(figure) {
   return values.filter((entry) => entry.value !== void 0 && entry.value !== null);
 }
 function figureAppears(figure) {
-  return ["points", "segments", "polygons", "circles", "arcs", "angles"].flatMap((field) => list3(figure[field])).flatMap((part) => isRecord(part.appears) ? [part.appears] : []);
+  return ["points", "segments", "polygons", "circles", "arcs", "angles"].flatMap((field) => list3(figure[field])).flatMap((part) => isRecord2(part.appears) ? [part.appears] : []);
 }
-function referencedNumbers(text6) {
-  return [...text6.matchAll(NUMBER_NAME)].map((match) => Number(match[1]));
+function referencedNumbers(text7) {
+  return [...text7.matchAll(NUMBER_NAME2)].map((match) => Number(match[1]));
 }
 function figureNumbers(parameters3) {
   const figure = parameters3?.figure;
-  if (!isRecord(figure)) return [];
+  if (!isRecord2(figure)) return [];
   const found = /* @__PURE__ */ new Set();
   for (const { value: value2 } of figureValues(figure)) if (typeof value2 === "string") for (const number of referencedNumbers(value2)) found.add(number);
   for (const appears of figureAppears(figure)) if (typeof appears.number === "string") for (const number of referencedNumbers(appears.number)) found.add(number);
@@ -22231,13 +22795,13 @@ function wayOf(point) {
   return "x and y";
 }
 function wireFigureNumbers(figure, numbers = [], leaveOut = /* @__PURE__ */ new Set()) {
-  if (!isRecord(figure) || !Array.isArray(figure.lesson_numbers)) return { figure, wiring: [] };
+  if (!isRecord2(figure) || !Array.isArray(figure.lesson_numbers)) return { figure, wiring: [] };
   const wired = structuredClone(figure);
   const points = list3(wired.points);
   const seen = /* @__PURE__ */ new Set();
   const wiring = [];
   (Array.isArray(wired.lesson_numbers) ? wired.lesson_numbers : []).forEach((raw, index) => {
-    if (leaveOut.has(index) || !isRecord(raw)) return;
+    if (leaveOut.has(index) || !isRecord2(raw)) return;
     const entry = raw;
     const at2 = `lesson_numbers[${index}]`;
     const skip = (detail, number2) => wiring.push({ ...number2 ? { number: number2 } : {}, outcome: "skipped", detail: `${at2}: ${detail}` });
@@ -22337,7 +22901,7 @@ function wireFigureParameters(parameters3, numbers) {
   if (fails(first.figure) === void 0 || fails(figure) !== void 0) return { parameters: { ...parameters3, figure: first.figure }, wiring: first.wiring };
   const entries = Array.isArray(figure.lesson_numbers) ? figure.lesson_numbers : [];
   const numberOf2 = (entry) => {
-    const name = isRecord(entry) && typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
+    const name = isRecord2(entry) && typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
     return name ? { number: Number(name[1]) } : {};
   };
   const wiredFailure = fails(first.figure);
@@ -22360,7 +22924,7 @@ function wireFigureParameters(parameters3, numbers) {
 }
 function figureDeclaredNumbers(parameters3) {
   const figure = parameters3?.figure;
-  if (!isRecord(figure)) return [];
+  if (!isRecord2(figure)) return [];
   return [...new Set(list3(figure.lesson_numbers).flatMap((entry) => {
     const match = typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
     return match ? [Number(match[1])] : [];
@@ -22370,7 +22934,7 @@ var DEGREES = /角度|度|°|degree|deg/u;
 var RADIANS = /弧度|radian|rad/u;
 function figureDegreeUnits(content, plan, path) {
   const figure = content.parameters?.figure;
-  if (!isRecord(figure)) return;
+  if (!isRecord2(figure)) return;
   for (const { value: value2, angle } of figureValues(figure)) {
     if (!angle || typeof value2 !== "string") continue;
     const match = /^\s*n(\d{1,2})\s*$/u.exec(value2);
@@ -22385,7 +22949,7 @@ function figureDegreeUnits(content, plan, path) {
   }
 }
 function settleFigure(figure, plan) {
-  if (!isRecord(figure)) return { figure, settled: [] };
+  if (!isRecord2(figure)) return { figure, settled: [] };
   if (!Array.isArray(figure.points)) return settleAskedParts(figure);
   const declared = /* @__PURE__ */ new Map();
   const byName = new Map(list3(figure.points).flatMap((point) => typeof point.name === "string" ? [[point.name.trim(), point]] : []));
@@ -22415,7 +22979,7 @@ function settleFigure(figure, plan) {
   const original = figure.points;
   const both = /* @__PURE__ */ new Map();
   original.forEach((point, index) => {
-    if (!isRecord(point) || wayOf(point) !== "from" || !present(point.on) || !present(point.distance) || !present(point.angle)) return;
+    if (!isRecord2(point) || wayOf(point) !== "from" || !present(point.on) || !present(point.distance) || !present(point.angle)) return;
     const reads = (field) => typeof point[field] === "string" && referencedNumbers(point[field]).length > 0;
     const fields = declared.get(typeof point.name === "string" ? point.name.trim() : "");
     both.set(index, fields?.size === 1 ? [...fields][0] : reads("distance") !== reads("angle") ? reads("distance") ? "distance" : "angle" : present(point.angle_from) ? "angle" : "distance");
@@ -22424,7 +22988,7 @@ function settleFigure(figure, plan) {
     const candidate2 = structuredClone(figure);
     const notes2 = [];
     candidate2.points.forEach((point, index) => {
-      if (!isRecord(point)) return;
+      if (!isRecord2(point)) return;
       const pointName = typeof point.name === "string" ? point.name.trim() : "";
       const at2 = `points[${index}]`;
       if (present(point.line_angle) && !(wayOf(point) === "from" && point.on === "line" && Array.isArray(point.of) && point.of.length === 1)) {
@@ -22463,7 +23027,7 @@ function settleFigure(figure, plan) {
       }
     }
   }
-  const sides = () => candidate.points.flatMap((point, index) => isRecord(point) && wayOf(point) === "from" && present(point.side) ? [index] : []);
+  const sides = () => candidate.points.flatMap((point, index) => isRecord2(point) && wayOf(point) === "from" && present(point.side) ? [index] : []);
   for (let round = sides().length; round > 0; round -= 1) {
     const failure = builds(candidate);
     if (failure === void 0) break;
@@ -22491,7 +23055,7 @@ function marksAsked(label) {
 }
 function settleAskedParts(figure) {
   if (figureNumbers({ figure }).length || figureDeclaredNumbers({ figure }).length) return { figure, settled: [] };
-  const asked = (field, shows) => (Array.isArray(figure[field]) ? figure[field] : []).flatMap((part2, index) => isRecord(part2) && marksAsked(part2.label) && shows(part2) ? [index] : []);
+  const asked = (field, shows) => (Array.isArray(figure[field]) ? figure[field] : []).flatMap((part2, index) => isRecord2(part2) && marksAsked(part2.label) && shows(part2) ? [index] : []);
   const shownSegments = asked("segments", (segment) => segment.show_length === true);
   const shownAngles = asked("angles", (angle) => angle.show === "size");
   if (!shownSegments.length && !shownAngles.length) return { figure, settled: [] };
@@ -22516,7 +23080,7 @@ function buildModelFigure(options) {
 function buildSettledFigure(options) {
   const { figure, plan } = options;
   const path = `${options.path}.figure`;
-  if (!isRecord(figure)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", path, "write the figure as an object with frame and points");
+  if (!isRecord2(figure)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", path, "write the figure as an object with frame and points");
   const used = figureNumbers({ figure });
   if (used.length > FIGURE_LIMITS.numbers) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", path, `a figure uses at most ${FIGURE_LIMITS.numbers} lesson numbers`);
   const numbers = used.map((number) => {
@@ -22537,8 +23101,8 @@ function buildSettledFigure(options) {
   const label = (raw) => typeof raw === "string" ? { label: raw } : {};
   const appears = (raw, at2) => {
     if (!present(raw)) return {};
-    const from = isRecord(raw) ? numeral2(raw.from) : void 0;
-    if (!isRecord(raw) || typeof raw.number !== "string" || from === void 0) {
+    const from = isRecord2(raw) ? numeral2(raw.from) : void 0;
+    if (!isRecord2(raw) || typeof raw.number !== "string" || from === void 0) {
       fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "appears names a lesson number (n1) and the value it shows the part from");
     }
     const number = raw.number.trim();
@@ -22550,8 +23114,8 @@ function buildSettledFigure(options) {
   };
   const axis = (raw, at2) => {
     if (!present(raw)) return void 0;
-    const [min, max] = isRecord(raw) ? [numeral2(raw.min), numeral2(raw.max)] : [];
-    if (!isRecord(raw) || min === void 0 || max === void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "an axis has min and max, as numbers");
+    const [min, max] = isRecord2(raw) ? [numeral2(raw.min), numeral2(raw.max)] : [];
+    if (!isRecord2(raw) || min === void 0 || max === void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "an axis has min and max, as numbers");
     return { min, max, ...label(raw.label) };
   };
   const points = list3(figure.points).map((point, index) => {
@@ -22690,7 +23254,7 @@ function buildSettledFigure(options) {
   } catch (error) {
     return fail2("LESSON_PLAN_CAPABILITY_PARAMETER", path, modelWords(error.message));
   }
-  const alias = (name2) => name2.replace(NUMBER_NAME, (_match, digits) => variableAlias(Number(digits)));
+  const alias = (name2) => name2.replace(NUMBER_NAME2, (_match, digits) => variableAlias(Number(digits)));
   for (const action of built.actions) renameNumbers(action.content, alias);
   const bindings = built.actions.flatMap((action) => action.content?.bindings ?? []);
   if (bindings.some((binding) => binding.expression.length > BINDING_LENGTH)) {
@@ -22699,19 +23263,19 @@ function buildSettledFigure(options) {
   return { ...built, degree_numbers: built.degree_numbers.map(alias) };
 }
 function stripWrittenCoordinates(label) {
-  const text6 = label.replace(/[\s.。;；!！?？…]*$/u, "");
-  if (!/[)）]$/u.test(text6)) return label;
+  const text7 = label.replace(/[\s.。;；!！?？…]*$/u, "");
+  if (!/[)）]$/u.test(text7)) return label;
   let depth = 0;
   const commas = [];
-  for (let index = text6.length - 1; index >= 0; index -= 1) {
-    const char = text6[index];
+  for (let index = text7.length - 1; index >= 0; index -= 1) {
+    const char = text7[index];
     if (char === ")" || char === "\uFF09") depth += 1;
     else if (char === "(" || char === "\uFF08") {
       depth -= 1;
       if (depth > 0) continue;
       if (commas.length !== 1) return label;
-      const sides = [text6.slice(index + 1, commas[0]), text6.slice(commas[0] + 1, text6.length - 1)];
-      return sides.every(isWrittenValue) ? text6.slice(0, index).replace(/\s*[:：=＝]?\s*$/u, "") : label;
+      const sides = [text7.slice(index + 1, commas[0]), text7.slice(commas[0] + 1, text7.length - 1)];
+      return sides.every(isWrittenValue) ? text7.slice(0, index).replace(/\s*[:：=＝]?\s*$/u, "") : label;
     } else if (depth === 1 && /[,，]/u.test(char)) commas.push(index);
   }
   return label;
@@ -22736,13 +23300,13 @@ function withoutWrittenMeasure(label, units) {
   const number = "(?:\\d{1,3}(?:[,\uFF0C]\\d{3})+(?:\\.\\d*)?|\\d+(?:\\.\\d*)?|\\.\\d+)";
   const free = "(?<![\\p{Script=Latin}\\p{Script=Greek}\\p{N}_/.^*\xD7\xF7+\\-\u2212\u2032'])";
   const only6 = units === DEGREE_UNITS ? "(?:\\d{2,}(?:\\.\\d*)?|\\d*\\.\\d+)" : number;
-  const text6 = label.replace(/[\s.。;；!！?？…]*$/u, "");
+  const text7 = label.replace(/[\s.。;；!！?？…]*$/u, "");
   for (const pattern of [
     new RegExp(`\\s*(?:[=\uFF1D\u2248]|(?<!\\p{N}\\s*)[:\uFF1A])\\s*${number}\\s*${unit5}?$`, "iu"),
     new RegExp(`\\s*${free}${number}\\s*${unit5}$`, "iu"),
     new RegExp(`^\\s*${only6}$`, "u")
   ]) {
-    if (pattern.test(text6)) return text6.replace(pattern, "").replace(/(?:\s*(?:约为|大约|约|为|是|等于)|\s+(?:is|equals|about))$/iu, "").trim();
+    if (pattern.test(text7)) return text7.replace(pattern, "").replace(/(?:\s*(?:约为|大约|约|为|是|等于)|\s+(?:is|equals|about))$/iu, "").trim();
   }
   return label;
 }
@@ -22766,8 +23330,8 @@ function lengthUnits(figureUnit) {
   if (!new RegExp("\\p{L}", "u").test(spelled(own))) return LENGTH_UNIT_NAMES.flat();
   return LENGTH_UNIT_NAMES.find((names) => names.some((name) => spelled(name) === spelled(own))) ?? [own];
 }
-function escapeRegExp(text6) {
-  return text6.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+function escapeRegExp(text7) {
+  return text7.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 }
 var BINDING_LENGTH = 256;
 function renameNumbers(value2, alias) {
@@ -22775,7 +23339,7 @@ function renameNumbers(value2, alias) {
     for (const item of value2) renameNumbers(item, alias);
     return;
   }
-  if (!isRecord(value2)) return;
+  if (!isRecord2(value2)) return;
   for (const [key, field] of Object.entries(value2)) {
     if (key === "expression" && typeof field === "string") value2[key] = alias(field);
     else if (key === "variable" && typeof field === "string" && /^n\d{1,2}$/u.test(field)) value2[key] = alias(field);
@@ -22792,7 +23356,7 @@ function frameOf(content) {
   return [xMin, xMax, yMin, yMax].every((value2) => typeof value2 === "number") ? { x: { min: xMin, max: xMax }, y: { min: yMin, max: yMax } } : void 0;
 }
 function figureAdder(options) {
-  let current = isRecord(options.figure) ? structuredClone(options.figure) : {};
+  let current = isRecord2(options.figure) ? structuredClone(options.figure) : {};
   let axes = options.axes;
   const own = new Set(figureNumbers({ figure: current }));
   return (parts, path) => {
@@ -22812,7 +23376,7 @@ function figureAdder(options) {
     const leftOut = [];
     const pointNames = new Set([...list3(current.points), ...list3(parts.points)].flatMap((point) => typeof point.name === "string" ? [point.name.trim()] : []));
     const addedParts = (field) => (Array.isArray(parts[field]) ? parts[field] : []).flatMap((part, index) => {
-      if (!isRecord(part)) return [];
+      if (!isRecord2(part)) return [];
       const end = (side) => typeof side === "string" ? side.trim() : void 0;
       if (field === "segments" && end(part.from) !== void 0 && end(part.from) === end(part.to) && pointNames.has(end(part.from))) {
         leftOut.push(`${path}.segments[${index}]: left out, its two ends are the one point ${JSON.stringify(end(part.from))}: it would draw nothing`);
@@ -22828,7 +23392,7 @@ function figureAdder(options) {
     if (other !== void 0) fail2("LESSON_PLAN_NUMBER_REFERENCE", path, `added parts use the figure's own lesson numbers only; n${other} is not one of them`);
     figureDegreeUnits({ parameters: { figure: next } }, options.plan, path);
     const drawn = Object.fromEntries(FIGURE_PART_FIELDS.map((field) => [field, list3(current[field]).length]));
-    const ownPath = (text6) => text6.replace(
+    const ownPath = (text7) => text7.replace(
       new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\.figure\\.(${FIGURE_PART_FIELDS.join("|")})\\[(\\d+)\\]`, "gu"),
       (_match, field, index) => Number(index) >= drawn[field] ? `${path}.${field}[${Number(index) - drawn[field]}]` : `${path} (the figure's ${field}[${index}], already drawn)`
     );
@@ -22918,7 +23482,7 @@ function figureAdder(options) {
         const out = new Set(unused.map(({ point }) => point));
         const written = Array.isArray(parts.points) ? parts.points : [];
         for (const { point, with: other2 } of unused) {
-          const index = written.findIndex((part) => isRecord(part) && typeof part.name === "string" && part.name.trim() === named(points[point]));
+          const index = written.findIndex((part) => isRecord2(part) && typeof part.name === "string" && part.name.trim() === named(points[point]));
           leftOut.push(`${path}.points[${index >= 0 ? index : point - drawn.points}]: left out, ${JSON.stringify(named(points[point]))} stays where ${JSON.stringify(named(points[other2]))} is and nothing added uses it: its name would sit on the other's (kept hidden, for a later moment that names it)`);
         }
         next = { ...next, points: points.map((part, index) => out.has(index) ? { ...part, hidden: true } : part) };
@@ -22953,8 +23517,8 @@ function numeral3(value2) {
   return String(sixDecimals(value2));
 }
 function shortUnit(unit5) {
-  const text6 = typeof unit5 === "string" ? unit5.trim() : "";
-  return text6 && text6.length <= UNIT_LENGTH ? text6 : void 0;
+  const text7 = typeof unit5 === "string" ? unit5.trim() : "";
+  return text7 && text7.length <= UNIT_LENGTH ? text7 : void 0;
 }
 var RIGHT_TRIANGLE_LEG_SHARE = { min: 0.2, max: 0.95 };
 function rightTriangleFigure(input) {
@@ -23040,9 +23604,9 @@ var repeats = (numerator, denominator) => {
 };
 var exactlyOn = (value2, denominator) => Math.abs(value2 * denominator - Math.round(value2 * denominator)) <= 1e-9 * Math.max(1, Math.abs(value2 * denominator));
 var decimalPlaces2 = (value2) => {
-  const text6 = String(Math.abs(value2));
-  if (text6.includes("e")) return 0;
-  return text6.includes(".") ? text6.length - text6.indexOf(".") - 1 : 0;
+  const text7 = String(Math.abs(value2));
+  if (text7.includes("e")) return 0;
+  return text7.includes(".") ? text7.length - text7.indexOf(".") - 1 : 0;
 };
 var roundedFrom = (value2, denominator) => {
   const places = decimalPlaces2(value2);
@@ -23529,9 +24093,9 @@ function polynomial(tokens) {
         const sign = token.operator === "add" ? 1 : -1;
         stack.push([a[0] + sign * b[0], a[1] + sign * b[1], a[2] + sign * b[2]]);
       } else if (token.operator === "multiply" || token.operator === "power" && b[0] === 2 && b[1] === 0 && b[2] === 0) {
-        const product = multiply2(a, token.operator === "power" ? a : b);
-        if (!product) return;
-        stack.push(product);
+        const product2 = multiply2(a, token.operator === "power" ? a : b);
+        if (!product2) return;
+        stack.push(product2);
       } else return;
     } else return;
   }
@@ -23547,7 +24111,7 @@ var sampleIntent = /割线|采样点|曲线上.{0,6}标记|标记.{0,6}沿曲线
 var interactionVerb = /调整|移动|平移|拖动|拖拽|滑块|\b(?:adjust|move|shift|translate|drag|slider|change)\b/iu;
 var negativeInstruction = /不(?:要|能|必|用|会|可)|别(?:拖|动|调整)|没有|无法|\b(?:no|not|never|cannot|can['’]t|don['’]t)\b/iu;
 var pastInstruction = /(?:刚才|之前|先前|上[一]?节|上次)|\b(?:previously|earlier|last time|we (?:moved|adjusted|shifted|translated|dragged))\b/iu;
-var clauses = (text6) => text6.split(/[。！？!?；;，,]/u);
+var clauses = (text7) => text7.split(/[。！？!?；;，,]/u);
 function sectionVisuals(draft) {
   return draft.moments.flatMap((moment, index) => moment.actions.flatMap((action) => action.action === "create" && action.kind === "visual" ? [{ visual: action.content, moment: index + 1, slot: action.reusable_item, section: draft.section }] : []));
 }
@@ -23574,8 +24138,8 @@ function curveExistsAt(visual, xs) {
 function structuralUse(draft, number) {
   return draft.moments.some((moment) => moment.actions.some((action) => action.action === "animate" && action.number === number)) || (draft.student_activities ?? []).some((activity) => activity.kind === "number_target" && (activity.number_controls.some((control) => control.number === number) || activity.expression?.some((token) => token.kind === "number" && token.number === number)));
 }
-function positiveInstruction(text6, pattern) {
-  return pattern.test(text6) && !negativeInstruction.test(text6) && !pastInstruction.test(text6);
+function positiveInstruction(text7, pattern) {
+  return pattern.test(text7) && !negativeInstruction.test(text7) && !pastInstruction.test(text7);
 }
 function recoverVertex(visual, candidates, outline) {
   const tokens = visual.parameters?.expression_tokens;
@@ -23604,9 +24168,9 @@ function normalizePlotDraftBindings(draft, context) {
   const visuals = sectionVisuals(draft);
   const previousVisuals = accepted.flatMap(sectionVisuals);
   const plots = visuals.filter(({ visual }) => visual.capability === "function_plot");
-  const text6 = sectionText(draft);
-  const plotText = [...text6, ...clauses(outline.sections[draft.section - 1]?.purpose ?? ""), ...clauses(request)];
-  const wantsVertex = plots.length === 1 && text6.some((line) => positiveInstruction(line, vertexInstruction) && (visuals.length === 1 || /抛物线|\bparabola\b/iu.test(line)));
+  const text7 = sectionText(draft);
+  const plotText = [...text7, ...clauses(outline.sections[draft.section - 1]?.purpose ?? ""), ...clauses(request)];
+  const wantsVertex = plots.length === 1 && text7.some((line) => positiveInstruction(line, vertexInstruction) && (visuals.length === 1 || /抛物线|\bparabola\b/iu.test(line)));
   const asksForSamples = (line) => positiveInstruction(line, sampleIntent) && interactionVerb.test(line);
   const wantsSamples = plotText.some(asksForSamples);
   const hasSampleIntent = plotText.some((line) => positiveInstruction(line, sampleIntent));
@@ -23621,7 +24185,7 @@ function normalizePlotDraftBindings(draft, context) {
     if (!label) return false;
     const roleLabel = vertexRole(label) ? label.replace(/[hk]$/u, "").trim() : label;
     const singleSymbol = /^[a-z]$/u.test(roleLabel) ? new RegExp(`\\b${roleLabel}\\b`, "iu") : void 0;
-    return text6.some((line) => positiveInstruction(line, interactionVerb) && (singleSymbol ? singleSymbol.test(line) : line.toLowerCase().includes(roleLabel)));
+    return text7.some((line) => positiveInstruction(line, interactionVerb) && (singleSymbol ? singleSymbol.test(line) : line.toLowerCase().includes(roleLabel)));
   };
   const dropped = /* @__PURE__ */ new Set();
   const droppedSampleSlots = /* @__PURE__ */ new Set();
@@ -23703,7 +24267,7 @@ function normalizePlotDraftBindings(draft, context) {
     else delete visual.numbers;
   }
   const previousDroppedPlotInUse = accepted.some((earlier) => [...omittedSamplePlots.get(earlier) ?? []].some((slot) => inUse(earlier.section, slot)));
-  if (previousDroppedPlotInUse && text6.some(asksForSamples) && !activeSamplePlots.length) {
+  if (previousDroppedPlotInUse && text7.some(asksForSamples) && !activeSamplePlots.length) {
     fail2(
       "LESSON_PLAN_INTERACTION_MISMATCH",
       `$lessonPlanSection[${draft.section}].moments`,
@@ -23818,14 +24382,14 @@ function validateRearrangementClaims(plan) {
     }
     return [];
   };
-  const check = (text6, visuals, path) => {
+  const check = (text7, visuals, path) => {
     if (visuals.size !== 1) return;
     const visual = [...visuals][0];
     if (visual.capability !== "geometric_rearrangement") return;
     const construction = visual.parameters?.construction ?? "right_triangle_square";
     const facts = REARRANGEMENT_FACTS[construction];
     if (!facts) return;
-    const claims = text6.replace(/\\(?:text|mathrm|operatorname)\{([^{}]+)\}/gu, "$1").split(/[。！？!?；;\n]/u).filter((claim) => !/不是|并非|不等于|没有|不能|假设|想象|另一种|另一张|其他构造|如果|not |isn't|imagine|another /iu.test(claim));
+    const claims = text7.replace(/\\(?:text|mathrm|operatorname)\{([^{}]+)\}/gu, "$1").split(/[。！？!?；;\n]/u).filter((claim) => !/不是|并非|不等于|没有|不能|假设|想象|另一种|另一张|其他构造|如果|not |isn't|imagine|another /iu.test(claim));
     const wrongPieces = construction === "square_area_identity" && claims.some((claim) => /(?:这(?:个|张|些|幅)|图中|图里|内部|里面|画面|包含).{0,20}(?:四|4)\s*(?:个|块|片)?(?:完全相同的|全等的|全等|完全相同|一样的)?(?:直角)?三角形/u.test(claim));
     const wrongFrame = construction === "right_triangle_square" && claims.some((claim) => /(?:外框|外侧正方形|这个大正方形|大正方形)(?:的)?边长.{0,8}(?:是|为|等于|就是).{0,4}(?:斜边\s*)?c(?![a-z])/iu.test(claim) || /(?:中间|中央|中心).{0,8}(?:正方形|留白).{0,8}(?:边长|面积).{0,8}(?:b\s*[-−]\s*a|a\s*[-−]\s*b)/iu.test(claim) || /(?:S_?\{?(?:大正方形|外框)\}?|S[（(](?:大正方形|外框)[）)])\s*=\s*c(?:²|\^\{?2\}?)/u.test(claim));
     const wrongControl = claims.some((claim) => /(?:拖动|拖拽|调整|滑动).{0,12}(?:滑块|滑杆|进度).{0,16}(?:改变|调整).{0,8}(?:边长|三边|斜边|直角边)/u.test(claim));
@@ -23907,29 +24471,29 @@ function validateTeachingClaims(plan) {
   const onlyFixedLineSamples = plots.length === 1 && fixedLineSamples(plots[0]);
   for (const [si, section] of plan.sections.entries()) {
     for (const [mi, moment] of section.moments.entries()) {
-      const text6 = moment.narration ?? "";
-      const claims = text6.split(/[。！？!?；;]/);
-      const englishClaims = text6.split(/(?<=[.!?;])\s+/u).filter((claim) => !/\?\s*$/.test(claim) && !/\b(?:not|never|cannot|can't|doesn't|isn't|don't|whether|if)\b/i.test(claim));
+      const text7 = moment.narration ?? "";
+      const claims = text7.split(/[。！？!?；;]/);
+      const englishClaims = text7.split(/(?<=[.!?;])\s+/u).filter((claim) => !/\?\s*$/.test(claim) && !/\b(?:not|never|cannot|can't|doesn't|isn't|don't|whether|if)\b/i.test(claim));
       if (hasCircleArea && englishClaims.some((claim) => /\b(?:base|height)\b.{0,25}\b(?:exactly|equals?|is)\b.{0,15}(?:πr|pi\s*\*?\s*r|radius|\br\b)/i.test(claim)) && !/\b(?:approach|tend|limit|infinite|finer|approx|curved)\w*\b/i.test(section.moments.slice(0, mi + 1).map((moment2) => moment2.narration).join(" "))) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "finite sectors have curved edges; base tends to pi*r and height tends to r as subdivisions increase");
       }
       if (onlyFixedLineSamples && englishClaims.some((claim) => /\b(?:slope|steepness)\b.{0,20}\b(?:changes?|changing|varies|varying)\b/i.test(claim) && !/\b(?:unchanged|constant|fixed|invariant|remains?|stays?)\b/i.test(claim))) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "moving two samples on a fixed straight line preserves its slope; use a nonlinear curve for changing secant slope");
       }
-      if (plots.length && englishClaims.some((claim) => /\b(?:larger|greater|increas\w*)\s+(?:signed\s+)?(?:slope|k)\b.{0,45}\bsteeper\b/i.test(claim)) && !/\b(?:absolute|positive|magnitude)\b|k\s*>\s*0/i.test(text6)) {
+      if (plots.length && englishClaims.some((claim) => /\b(?:larger|greater|increas\w*)\s+(?:signed\s+)?(?:slope|k)\b.{0,45}\bsteeper\b/i.test(claim)) && !/\b(?:absolute|positive|magnitude)\b|k\s*>\s*0/i.test(text7)) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "steepness depends on absolute slope; larger signed k is not always steeper");
       }
-      if (hasCircleArea && /(?:高|底边|底边长|底)(?:度|长度)?(?:正好|恰好|精确|就是|等于|为|是){1,3}.{0,8}(?:半径|πr|r)/.test(text6) && !/趋近|趋于|极限|无限|越来越|近似|接近/.test(section.moments.slice(0, mi + 1).map((m) => m.narration).join(" "))) {
+      if (hasCircleArea && /(?:高|底边|底边长|底)(?:度|长度)?(?:正好|恰好|精确|就是|等于|为|是){1,3}.{0,8}(?:半径|πr|r)/.test(text7) && !/趋近|趋于|极限|无限|越来越|近似|接近/.test(section.moments.slice(0, mi + 1).map((m) => m.narration).join(" "))) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "finite sectors have curved edges; base tends to pi*r and height tends to r as subdivisions increase");
       }
-      if (plots.length && /拖(?:动|拽)(?:图上|图中|曲线上|一下|这个|那个|两个|两|的|\s)*(?:点\s*[ABＰP]|[ABＰP]\s*点|两个点|两点)/.test(text6) && !/滑块|滑杆|改变点 [AB](?: 或点 [AB])? 的横坐标/.test(text6)) {
+      if (plots.length && /拖(?:动|拽)(?:图上|图中|曲线上|一下|这个|那个|两个|两|的|\s)*(?:点\s*[ABＰP]|[ABＰP]\s*点|两个点|两点)/.test(text7) && !/滑块|滑杆|改变点 [AB](?: 或点 [AB])? 的横坐标/.test(text7)) {
         throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "a plot point cannot be dragged; a point moves only when the lesson number that is its x-coordinate changes");
       }
       if (onlyFixedLineSamples && claims.some((claim) => /(?:斜率|倾斜角度|倾斜程度|倾斜方向|陡峭程度)(?:的数值)?(?:就|也|会|将|随之|随点移动|发生|而|从而|不断|逐渐|产生|有所|明显|直接|可以|能够|能|\s|[，,]){0,8}(?:改变|变化)(?!量|率)|(?:改变|变化)(?:了|着|其|它的|直线的|连线的|割线的|两点连线的|\s){0,5}(?:斜率|倾斜角度|倾斜程度|陡峭程度)/.test(claim) && !/不变|不会|不改变|保持|无论|有没有|是否|会不会/.test(claim))) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "moving two samples on a fixed straight line preserves its slope; use a nonlinear curve for changing secant slope");
       }
-      const steepnessClaim = (text6.match(/[^。！？!?；;]+[。！？!?；;]?/g) ?? []).some((sentence) => /(?:斜率|k).{0,10}越大.{0,12}越陡/.test(sentence) && !/[？?]\s*$/.test(sentence) && !/吗|是否|不一定|未必|并不|并非|不是|不总是|不能说/.test(sentence));
-      if (steepnessClaim && !/绝对值|正数|为正|大于.?0|k\s*>\s*0/.test(text6)) {
+      const steepnessClaim = (text7.match(/[^。！？!?；;]+[。！？!?；;]?/g) ?? []).some((sentence) => /(?:斜率|k).{0,10}越大.{0,12}越陡/.test(sentence) && !/[？?]\s*$/.test(sentence) && !/吗|是否|不一定|未必|并不|并非|不是|不总是|不能说/.test(sentence));
+      if (steepnessClaim && !/绝对值|正数|为正|大于.?0|k\s*>\s*0/.test(text7)) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "steepness depends on absolute slope; larger signed k is not always steeper");
       }
     }
@@ -23938,22 +24502,22 @@ function validateTeachingClaims(plan) {
       for (const action of visuals) {
         if (action.action !== "create" || action.kind !== "visual") continue;
         const visual = action.content;
-        const text6 = [section.purpose, moment.narration, visual.parameters?.title].join(" ");
+        const text7 = [section.purpose, moment.narration, visual.parameters?.title].join(" ");
         const path = `$plan.sections[${si}].moments[${mi}]`;
-        if (visual.capability === "geometric_rearrangement" && /圆(?:的)?面积|circle.{0,12}area|area.{0,12}circle/i.test(text6) && /证明|推导|拼|重排|prove|derive/i.test(text6)) {
+        if (visual.capability === "geometric_rearrangement" && /圆(?:的)?面积|circle.{0,12}area|area.{0,12}circle/i.test(text7) && /证明|推导|拼|重排|prove|derive/i.test(text7)) {
           throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", path, "circle area requires circle_area_rearrangement; polygon recipes cannot prove pi*r^2");
         }
         if (visual.capability !== "function_plot") continue;
         const tokens = visual.parameters?.expression_tokens;
         const dynamic = Array.isArray(tokens) && tokens.some((t) => t?.kind === "number");
         const count = plotSampleNumbers(visual.parameters).length;
-        if (!dynamic && /整条.{0,8}(移动|平移)|(?:平移|移动)整条|translate.{0,12}(curve|parabola)/i.test(text6)) {
+        if (!dynamic && /整条.{0,8}(移动|平移)|(?:平移|移动)整条|translate.{0,12}(curve|parabola)/i.test(text7)) {
           throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH", path, "moving the whole curve requires formula number references; static sample inputs only move points");
         }
-        if (/两个点|两点|two points/i.test(text6) && /分别.{0,8}(移动|调整|拖)|移动.{0,6}(两个点|两点)|独立.{0,8}(点|控制)|move.{0,12}(both|two)/i.test(text6) && count !== 2) {
+        if (/两个点|两点|two points/i.test(text7) && /分别.{0,8}(移动|调整|拖)|移动.{0,6}(两个点|两点)|独立.{0,8}(点|控制)|move.{0,12}(both|two)/i.test(text7) && count !== 2) {
           throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH", path, `two independently moving points require a formula without n1/n2 and parameters.points [{slider: "n1"}, {slider: "n2"}]; received ${count} sample inputs, dynamic=${dynamic}`);
         }
-        if (/拖(?:动|拽).{0,10}(图上|图中|曲线上).{0,8}点/.test(text6)) {
+        if (/拖(?:动|拽).{0,10}(图上|图中|曲线上).{0,8}点/.test(text7)) {
           throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH", path, "a plot point cannot be dragged; a point moves only when the lesson number that is its x-coordinate changes");
         }
       }
@@ -24511,7 +25075,7 @@ function lowerPoints(parameters3, numberCount) {
   }
   if (!Array.isArray(raw) || raw.length > 2) fail2("LESSON_PLAN_POINT", path, "points holds one or two points");
   if (parameters3.pieces !== void 0) fail2("LESSON_PLAN_POINT", path, "points sit on one formula; a piecewise function takes no points");
-  const items = raw.map((entry, index) => {
+  const items2 = raw.map((entry, index) => {
     const where = `${path}[${index}]`;
     const point = entry && typeof entry === "object" && !Array.isArray(entry) ? entry : void 0;
     const fixed = point && typeof point.x === "number" && Number.isFinite(point.x) && typeof point.y === "number" && Number.isFinite(point.y) && point.slider === void 0;
@@ -24526,22 +25090,22 @@ function lowerPoints(parameters3, numberCount) {
     }
     return { kind: "moving", number, ...label ? { label } : {} };
   });
-  if (items.some((item) => item.kind === "fixed") && items.some((item) => item.kind === "moving")) {
+  if (items2.some((item) => item.kind === "fixed") && items2.some((item) => item.kind === "moving")) {
     fail2("LESSON_PLAN_POINT", path, "the points of one plot are all fixed ({x, y}) or all dragged ({slider}), not both");
   }
-  if (items[0].kind === "moving") {
-    const numbers = items.map((item) => item.number);
+  if (items2[0].kind === "moving") {
+    const numbers = items2.map((item) => item.number);
     if (new Set(numbers).size !== numbers.length) fail2("LESSON_PLAN_POINT", path, "two dragged points need two different lesson numbers");
     delete parameters3.points;
     parameters3.sample_x_numbers = numbers;
-    const labels = items.map((item) => item.label);
+    const labels = items2.map((item) => item.label);
     const free = ["A", "B"].filter((name) => !labels.includes(name));
-    if (labels.some((label) => label !== void 0)) parameters3.sample_labels = labels.map((label) => label ?? (items.length === 2 ? free.shift() : "P"));
+    if (labels.some((label) => label !== void 0)) parameters3.sample_labels = labels.map((label) => label ?? (items2.length === 2 ? free.shift() : "P"));
     return true;
   }
-  const xs = items.map((item) => item.x);
+  const xs = items2.map((item) => item.x);
   if (new Set(xs).size !== xs.length) fail2("LESSON_PLAN_POINT", path, "two fixed points need two different x");
-  parameters3.points = items.map(({ kind: _kind, ...point }) => point);
+  parameters3.points = items2.map(({ kind: _kind, ...point }) => point);
   return false;
 }
 var PIECE_ENDS = { "[]": [true, true], "[)": [true, false], "(]": [false, true], "()": [false, false] };
@@ -24677,6 +25241,14 @@ var SHARED_HOOKS = {
       }
       return void 0;
     }
+  },
+  // The data chart (data-chart.ts): its lesson numbers are the ones its values name (n1), as the figure's are.
+  data_chart: {
+    numbers_from_parameters: (parameters3) => chartNumbers(parameters3),
+    bound_numbers: (content) => chartNumbers(content.parameters),
+    declared_numbers: (parameters3) => chartNumbers(parameters3),
+    wire_parameters: (parameters3, numbers) => wireChartParameters(parameters3, numbers),
+    removal_reason: (content) => chartRemovalReason(content.parameters)
   }
 };
 
@@ -25078,9 +25650,9 @@ function validateBoardContent(kind, value2, path, numberCount, resourceCount) {
   } else if (kind === "note") {
     allowedKeys(content, ["title", "items"], path);
     nonEmptyString(content.title, `${path}.title`, 240);
-    const items = array(content.items, `${path}.items`);
-    if (items.length === 0) fail3("LESSON_PLAN_CONTENT", `${path}.items`, "note requires at least one item");
-    items.forEach((item, index) => nonEmptyString(item, `${path}.items[${index}]`));
+    const items2 = array(content.items, `${path}.items`);
+    if (items2.length === 0) fail3("LESSON_PLAN_CONTENT", `${path}.items`, "note requires at least one item");
+    items2.forEach((item, index) => nonEmptyString(item, `${path}.items[${index}]`));
   } else if (kind === "table") {
     allowedKeys(content, ["columns", "rows"], path);
     const columns = array(content.columns, `${path}.columns`);
@@ -25628,22 +26200,22 @@ var ROUNDING_PLACE_NAMES = {
   thousandth: 3
 };
 function roundingPlaces(prompt, answer) {
-  const text6 = prompt.replace(/\s+/gu, " ");
-  if (/(?:不(?:用|要|必|需要?)|无需|别)\s*(?:四舍五入|取近似|保留)|\b(?:do not|don't|without|no need to) round/iu.test(text6)) return void 0;
-  const chinesePlaces = /保留\s*([0-6一二两三四五六])\s*位小数/u.exec(text6);
+  const text7 = prompt.replace(/\s+/gu, " ");
+  if (/(?:不(?:用|要|必|需要?)|无需|别)\s*(?:四舍五入|取近似|保留)|\b(?:do not|don't|without|no need to) round/iu.test(text7)) return void 0;
+  const chinesePlaces = /保留\s*([0-6一二两三四五六])\s*位小数/u.exec(text7);
   if (chinesePlaces) return ROUNDING_DIGITS[chinesePlaces[1]];
-  const chineseNamed = /精确到\s*(个位|整数|十分位|百分位|千分位)/u.exec(text6);
+  const chineseNamed = /精确到\s*(个位|整数|十分位|百分位|千分位)/u.exec(text7);
   if (chineseNamed) return ROUNDING_PLACE_NAMES[chineseNamed[1]];
-  const chineseUnit = /精确到\s*0?\.(0*)1(?![0-9])/u.exec(text6);
+  const chineseUnit = /精确到\s*0?\.(0*)1(?![0-9])/u.exec(text7);
   if (chineseUnit) return chineseUnit[1].length + 1;
-  if (/保留整数|取整数|(?:四舍五入|精确)(?:到|为|成)\s*(?:整数|个位)/u.test(text6)) return 0;
-  const englishPlaces = /\b([0-6]|one|two|three|four|five|six)\s+decimal\s+places?\b/iu.exec(text6);
+  if (/保留整数|取整数|(?:四舍五入|精确)(?:到|为|成)\s*(?:整数|个位)/u.test(text7)) return 0;
+  const englishPlaces = /\b([0-6]|one|two|three|four|five|six)\s+decimal\s+places?\b/iu.exec(text7);
   if (englishPlaces) return ROUNDING_DIGITS[englishPlaces[1].toLowerCase()];
-  const englishNamed = /\bnearest\s+(whole number|integer|one|tenth|hundredth|thousandth)s?\b/iu.exec(text6);
+  const englishNamed = /\bnearest\s+(whole number|integer|one|tenth|hundredth|thousandth)s?\b/iu.exec(text7);
   if (englishNamed) return ROUNDING_PLACE_NAMES[englishNamed[1].toLowerCase()];
-  const englishUnit = /\bnearest\s+0?\.(0*)1(?![0-9])/iu.exec(text6);
+  const englishUnit = /\bnearest\s+0?\.(0*)1(?![0-9])/iu.exec(text7);
   if (englishUnit) return englishUnit[1].length + 1;
-  if (/四舍五入|\bround(?:ed|ing)?\b/iu.test(text6)) {
+  if (/四舍五入|\bround(?:ed|ing)?\b/iu.test(text7)) {
     const written = answer.trim().replace(/[０-９]/gu, (digit) => String.fromCharCode(digit.charCodeAt(0) - 65248)).replace(/[．。]/gu, ".");
     return /\.(\d+)$/u.exec(written)?.[1]?.length ?? 0;
   }
@@ -26102,14 +26674,14 @@ function union(a, b) {
   if (!b) return a;
   return { min: Math.min(a.min, b.min), max: Math.max(a.max, b.max) };
 }
-function niceStep(raw) {
+function niceStep3(raw) {
   if (!(raw > 0) || !Number.isFinite(raw)) return 1;
   const power2 = 10 ** Math.floor(Math.log10(raw));
   const normalized = raw / power2;
   return ([1, 2, 2.5, 5, 10].find((value2) => normalized <= value2 + 1e-9) ?? 10) * power2;
 }
 function snap3(range, unit5 = 1) {
-  const step = unit5 === 1 ? niceStep(span2(range) / 20) : unit5 * Math.max(1, Math.round(span2(range) / unit5 / 8));
+  const step = unit5 === 1 ? niceStep3(span2(range) / 20) : unit5 * Math.max(1, Math.round(span2(range) / unit5 / 8));
   const round = (value2) => Number(value2.toPrecision(12));
   return { min: round(Math.floor(range.min / step + 1e-9) * step), max: round(Math.ceil(range.max / step - 1e-9) * step) };
 }
@@ -26209,8 +26781,8 @@ function isCircularArc(curve, scan) {
   const radius = Math.hypot(p.x - cx, p.y - cy);
   return radius <= 10 * span2(scan) && points.every((pt) => Math.abs(Math.hypot(pt.x - cx, pt.y - cy) - radius) < 1e-9 * Math.max(1, radius));
 }
-function bisect(f, inside, outside) {
-  let a = inside, b = outside;
+function bisect(f, inside2, outside) {
+  let a = inside2, b = outside;
   for (let index = 0; index < 50; index += 1) {
     const mid = (a + b) / 2;
     if (f(mid)) a = mid;
@@ -26253,10 +26825,10 @@ function analyse(curve, scan) {
     if (finite3(y0) !== finite3(y1)) {
       const before = ys.slice(Math.max(0, index - 4), index), after = ys.slice(index, index + 4);
       if (before.every((v) => finite3(v) === finite3(y0)) && after.every((v) => finite3(v) === finite3(y1))) {
-        const inside = finite3(y0) ? x0 : x1, outside = finite3(y0) ? x1 : x0;
-        const edge = bisect((x) => finite3(curve(x)), inside, outside);
+        const inside2 = finite3(y0) ? x0 : x1, outside = finite3(y0) ? x1 : x0;
+        const edge = bisect((x) => finite3(curve(x)), inside2, outside);
         if (!known(edge)) {
-          const direction = inside > outside ? 1 : -1;
+          const direction = inside2 > outside ? 1 : -1;
           const near3 = curve(edge + direction * 1e-9), farther = curve(edge + direction * 1e-6);
           const bounded = finite3(near3) && finite3(farther) && Math.abs(near3 - farther) <= 0.05 * Math.max(1, Math.abs(farther));
           features.push({ kind: "edge", x: edge, ...bounded ? { y: near3 } : {} });
@@ -26347,7 +26919,7 @@ function selectCluster(features, anchors) {
   }
   const score = (cluster) => {
     const anchored = anchors.some((x) => x >= cluster[0].x - CLUSTER_GAP && x <= cluster.at(-1).x + CLUSTER_GAP);
-    return (anchored ? 1e3 : 0) + cluster.reduce((sum, feature) => sum + WEIGHT[feature.kind], 0) - Math.min(...cluster.map((feature) => Math.abs(feature.x))) * 1e-3;
+    return (anchored ? 1e3 : 0) + cluster.reduce((sum2, feature) => sum2 + WEIGHT[feature.kind], 0) - Math.min(...cluster.map((feature) => Math.abs(feature.x))) * 1e-3;
   };
   const best = clusters.reduce((a, b) => score(b) > score(a) ? b : a);
   return { kept: best, dropped: clusters.filter((cluster) => cluster !== best).flat() };
@@ -26369,9 +26941,9 @@ function planPlotView(input) {
   };
   const naturalStart = quantityX && compiled.every((_, index) => finite3(curveAt(index, initial)(1e-9))) && teaching.every((point) => point.x >= 0) && !(input.requested?.x?.min !== void 0 && input.requested.x.min < 0);
   const scan = naturalStart ? { min: 0, max: 2 * SCAN_HALF_WIDTH } : { min: -SCAN_HALF_WIDTH, max: SCAN_HALF_WIDTH };
-  const focus = teaching.length ? teaching.reduce((sum, point) => sum + point.x, 0) / teaching.length : naturalStart ? 0 : 0;
+  const focus = teaching.length ? teaching.reduce((sum2, point) => sum2 + point.x, 0) / teaching.length : naturalStart ? 0 : 0;
   const describe = (state) => {
-    const items = compiled.map((_, index) => {
+    const items2 = compiled.map((_, index) => {
       const curve = curveAt(index, state);
       const period = periodOf(input.expressions[index], state);
       let features = analyse(curve, scan);
@@ -26382,13 +26954,13 @@ function planPlotView(input) {
       }
       return { index, state, curve, features, quadratic: quadraticOf(curve), period };
     });
-    if (items.length > 1) {
-      const statePeriods = items.map((item) => item.period);
+    if (items2.length > 1) {
+      const statePeriods = items2.map((item) => item.period);
       const radius = statePeriods.every((period) => period !== void 0) ? Math.min(FEATURE_RADIUS, Math.max(...statePeriods)) : FEATURE_RADIUS;
-      const crossings = intersections(items.map((item) => item.curve), scan).filter((feature) => Math.abs(feature.x - focus) <= radius + 1e-9);
-      items[0].features.push(...crossings);
+      const crossings = intersections(items2.map((item) => item.curve), scan).filter((feature) => Math.abs(feature.x - focus) <= radius + 1e-9);
+      items2[0].features.push(...crossings);
     }
-    return items;
+    return items2;
   };
   const shownStates = [initial, ...input.demonstrations ?? []];
   const base = shownStates.flatMap(describe);
@@ -26412,10 +26984,10 @@ function planPlotView(input) {
     }
     return region;
   };
-  const growthEnd = (items) => {
+  const growthEnd = (items2) => {
     const candidates = [1, 2, 2.5, 3, 4, 5, 6, 8].flatMap((m) => [1, 10, 100, 1e3].map((p) => m * p)).sort((a, b) => a - b);
     for (const end of candidates) {
-      if (items.every((item) => {
+      if (items2.every((item) => {
         const start = item.curve(0), value2 = item.curve(end);
         if (!finite3(start) || !finite3(value2)) return false;
         return Math.abs(start) > 1e-9 ? Math.abs(value2 - start) >= 2 * Math.abs(start) : end >= MIN_SPAN;
@@ -26423,11 +26995,11 @@ function planPlotView(input) {
     }
     return MIN_SPAN;
   };
-  const undefinedBeyond = (items, edge, direction) => items.every((item) => [0.01, 0.1, 1].every((step) => !finite3(item.curve(edge + direction * step))));
-  const xWindow = (items, features) => {
-    const selected = items.map((item) => item.features.filter(features));
+  const undefinedBeyond = (items2, edge, direction) => items2.every((item) => [0.01, 0.1, 1].every((step) => !finite3(item.curve(edge + direction * step))));
+  const xWindow = (items2, features) => {
+    const selected = items2.map((item) => item.features.filter(features));
     let range = hull([
-      ...items.flatMap((item, index) => {
+      ...items2.flatMap((item, index) => {
         const region = regionOf(item, selected[index]);
         return region ? [region.min, region.max] : [];
       }),
@@ -26439,12 +27011,12 @@ function planPlotView(input) {
       if (naturalStart) return { min: 0, max: Math.max(range?.max ?? 0, period) };
       return union(range, { min: focus - period, max: focus + period });
     }
-    if (naturalStart && featureCount <= 1) return union(range, { min: 0, max: growthEnd(items) });
+    if (naturalStart && featureCount <= 1) return union(range, { min: 0, max: growthEnd(items2) });
     if (allQuadratic) return range;
     if (range && featureCount >= 2) range = { min: range.min - span2(range) * 0.25, max: range.max + span2(range) * 0.25 };
     const edges = selected.flat().filter((feature) => feature.kind === "edge");
-    const leftEdge = edges.filter((edge) => undefinedBeyond(items, edge.x, -1)).map((edge) => edge.x);
-    const rightEdge = edges.filter((edge) => undefinedBeyond(items, edge.x, 1)).map((edge) => edge.x);
+    const leftEdge = edges.filter((edge) => undefinedBeyond(items2, edge.x, -1)).map((edge) => edge.x);
+    const rightEdge = edges.filter((edge) => undefinedBeyond(items2, edge.x, 1)).map((edge) => edge.x);
     const lower = leftEdge.length ? Math.max(...leftEdge) : -Infinity;
     const upper = rightEdge.length ? Math.min(...rightEdge) : Infinity;
     const turning = new Set(selected.flat().filter((feature) => feature.kind === "extremum").map((feature) => feature.x.toFixed(3))).size >= 2;
@@ -26459,10 +27031,10 @@ function planPlotView(input) {
     if (range.max > upper) range = { min: Math.max(lower, Math.min(range.min, upper - wanted)), max: upper };
     return range;
   };
-  const yExtent = (items, window) => {
+  const yExtent = (items2, window) => {
     const values = [];
     const guard = span2(window) * 0.04;
-    const avoid = items.flatMap((item) => item.features.filter((feature) => feature.kind === "pole" || feature.kind === "edge" && feature.y === void 0).map((feature) => feature.x));
+    const avoid = items2.flatMap((item) => item.features.filter((feature) => feature.kind === "pole" || feature.kind === "edge" && feature.y === void 0).map((feature) => feature.x));
     const sampled = (item, range) => {
       for (let i = 0; i <= 400; i += 1) {
         const t = range.min + span2(range) * i / 400;
@@ -26471,7 +27043,7 @@ function planPlotView(input) {
         if (finite3(value2)) values.push(value2);
       }
     };
-    for (const item of items) {
+    for (const item of items2) {
       const features = item.features.filter((feature) => keptSet.has(feature) || inCluster(feature)).filter((feature) => feature.x >= window.min && feature.x <= window.max);
       if (item.quadratic) {
         const halfWidth6 = quadraticHalfWidth(item.quadratic.a);
@@ -26496,9 +27068,9 @@ function planPlotView(input) {
     let candidateY = yContent;
     for (const value2 of [parameter.min, parameter.max]) {
       if (value2 === parameter.initial) continue;
-      const items = describe({ ...initial, [parameter.name]: value2 });
-      candidateX = union(candidateX, xWindow(items, inCluster));
-      candidateY = union(candidateY, yExtent(items, candidateX));
+      const items2 = describe({ ...initial, [parameter.name]: value2 });
+      candidateX = union(candidateX, xWindow(items2, inCluster));
+      candidateY = union(candidateY, yExtent(items2, candidateX));
     }
     if (!candidateX || !candidateY || !baseY) continue;
     if (span2(candidateX) <= EXTREME_ALLOWANCE * span2(baseX) && span2(candidateY) <= EXTREME_ALLOWANCE * Math.max(span2(baseY), 1e-9)) {
@@ -26539,9 +27111,9 @@ function planPlotView(input) {
       ...teaching.map((point) => point.y)
     ]);
     const samples = base.flatMap((item) => Array.from({ length: 81 }, (_, i) => item.curve(x.min + span2(x) * i / 80))).filter(finite3);
-    const inside = samples.filter((value2) => value2 >= proposal.min && value2 <= proposal.max).length;
+    const inside2 = samples.filter((value2) => value2 >= proposal.min && value2 <= proposal.max).length;
     const keeps = !mustY || mustY.min >= proposal.min && mustY.max <= proposal.max;
-    if (proposal.max > proposal.min && keeps && inside >= samples.length * 0.3) {
+    if (proposal.max > proposal.min && keeps && inside2 >= samples.length * 0.3) {
       y = proposal;
       acceptedY = true;
     } else {
@@ -26889,17 +27461,17 @@ function compileFunctionPlot(base, content, role, placement, plan, path) {
       const reached = [parameter.min, parameter.max, parameter.initial, ...demonstrations.map((state) => state[parameter.name])];
       return [parameter.name, [Math.min(...reached), Math.max(...reached)]];
     }));
-    const sign = (text6) => {
-      const interval = intervalOf(text6, bounds);
+    const sign = (text7) => {
+      const interval = intervalOf(text7, bounds);
       const proved = signOf(interval);
       if (proved === "unknown") return proved;
-      const f = compileMathExpression(text6, variables);
+      const f = compileMathExpression(text7, variables);
       const corners = variables.reduce((states, name) => states.flatMap((state) => bounds[name].map((value2) => ({ ...state, [name]: value2 }))), [{}]);
-      const inside = Array.from({ length: 32 }, (_, index) => Object.fromEntries(variables.map((name, position) => {
+      const inside2 = Array.from({ length: 32 }, (_, index) => Object.fromEntries(variables.map((name, position) => {
         const [lo, hi] = bounds[name];
         return [name, lo + (hi - lo) * ((index + 1) * (position + 2) * 0.6180339887 % 1)];
       })));
-      for (const state of [...corners.slice(0, 64), ...inside]) {
+      for (const state of [...corners.slice(0, 64), ...inside2]) {
         let value2 = Number.NaN;
         try {
           value2 = f(state);
@@ -26998,15 +27570,15 @@ function appendBars(action, bars, initial, labels) {
   const intervals = [];
   const bindings = [...content.bindings ?? []];
   const variables = Object.keys(initial);
-  const reads = (text6) => /\bnumber_\d+\b/u.test(text6);
+  const reads = (text7) => /\bnumber_\d+\b/u.test(text7);
   const labelled = /* @__PURE__ */ new Set();
   bars.forEach((bar, index) => {
     const as = `${bar.axis === "x" ? "domain" : "range"}-${index + 1}`;
-    const end = (text6) => {
-      if (text6 === null) return null;
+    const end = (text7) => {
+      if (text7 === null) return null;
       let value2 = Number.NaN;
       try {
-        value2 = compileMathExpression(text6, variables)(initial);
+        value2 = compileMathExpression(text7, variables)(initial);
       } catch {
       }
       return Number.isFinite(value2) ? Number(value2.toPrecision(12)) : 0;
@@ -27022,8 +27594,8 @@ function appendBars(action, bars, initial, labels) {
       ...!labelled.has(bar.axis) || bar.alternative ? { label: labels(bar.axis === "x" ? "\u5B9A\u4E49\u57DF" : "\u503C\u57DF") } : {}
     });
     labelled.add(bar.axis);
-    for (const [key, text6] of [["from", bar.from], ["to", bar.to]]) {
-      if (text6 !== null && reads(text6)) bindings.push({ target: `${as}.${key}`, expression: text6, hide_when_undefined: true });
+    for (const [key, text7] of [["from", bar.from], ["to", bar.to]]) {
+      if (text7 !== null && reads(text7)) bindings.push({ target: `${as}.${key}`, expression: text7, hide_when_undefined: true });
     }
   });
   content.intervals = intervals;
@@ -27040,9 +27612,9 @@ function plotPieces(value2, expressionCount, path) {
 }
 function pointYMatches(curve, written) {
   if (!Number.isFinite(curve)) return false;
-  const text6 = String(written);
-  const exponent = /e-(\d+)$/iu.exec(text6);
-  const mantissaDigits = text6.replace(/e.*$/iu, "").split(".")[1]?.length ?? 0;
+  const text7 = String(written);
+  const exponent = /e-(\d+)$/iu.exec(text7);
+  const mantissaDigits = text7.replace(/e.*$/iu, "").split(".")[1]?.length ?? 0;
   const digits = exponent ? mantissaDigits + Number(exponent[1]) : mantissaDigits;
   const tolerance = digits > 0 ? 0.5 * 10 ** -digits : 0;
   return Math.abs(curve - written) <= tolerance + 1e-9 * Math.max(1, Math.abs(written));
@@ -27059,7 +27631,7 @@ function appendMarks(action, marks, initial) {
   const points = [...content.points ?? []];
   const guides = [...content.guides ?? []];
   const bindings = [...content.bindings ?? []];
-  const reads = (text6) => text6 !== void 0 && /\bnumber_\d+\b/u.test(text6);
+  const reads = (text7) => text7 !== void 0 && /\bnumber_\d+\b/u.test(text7);
   for (const mark of marks) {
     const where = mark.at(initial);
     const keys = mark.kind === "point" ? ["x", "y"] : ["value"];
@@ -27726,7 +28298,7 @@ function compileNumberLineSteps(base, content, role, placement, plan, path) {
   const hops = oneWay && moves.every((move, position) => takes[position].every(whole2) && (move.student_control?.step === void 0 || whole2(move.student_control.step)) && Math.ceil(Math.max(...takes[position].map(Math.abs)) / unit5 - 1e-9) <= NUMBER_LINE_LIMITS.hops);
   const startVariable = variableAlias(startNumber);
   const moveVariables = moveNumbers.map((number) => variableAlias(number));
-  const sum = (count) => [startVariable, ...moveVariables.slice(0, count)].map((name) => `(${name})`).join("+");
+  const sum2 = (count) => [startVariable, ...moveVariables.slice(0, count)].map((name) => `(${name})`).join("+");
   const sumInitial = (count) => Number([start, ...moves.slice(0, count)].reduce((total, definition) => total + definition.initial, 0).toPrecision(12));
   const jumpNames = ["move", "move2", "move3"];
   const built = buildNumberLine({
@@ -27738,11 +28310,11 @@ function compileNumberLineSteps(base, content, role, placement, plan, path) {
     ticks: frame.ticks,
     points: [
       { as: "start", value: { expression: startVariable, initial: start.initial }, label: compileText(plan, "\u8D77\u70B9") },
-      { as: "end", value: { expression: sum(moves.length), initial: sumInitial(moves.length) }, label: compileText(plan, "\u7EC8\u70B9") }
+      { as: "end", value: { expression: sum2(moves.length), initial: sumInitial(moves.length) }, label: compileText(plan, "\u7EC8\u70B9") }
     ],
     jumps: moves.map((move, position) => ({
       as: jumpNames[position],
-      from: position === 0 ? "start" : { expression: sum(position), initial: sumInitial(position) },
+      from: position === 0 ? "start" : { expression: sum2(position), initial: sumInitial(position) },
       by: { expression: moveVariables[position], initial: move.initial },
       hops
     }))
@@ -28078,21 +28650,21 @@ function compileBaseTenTrade(base, content, role, placement, plan, path) {
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, `a lesson has one trading mat: this lesson's is on lesson numbers ${(first.content.numbers ?? []).join(", ")}`, "base_ten_trade");
   }
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
-  const text6 = BASE_TEN_TEXT[language];
+  const text7 = BASE_TEN_TEXT[language];
   const state = baseTenState(start);
   const columns = state.length;
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_");
   const counts = state.map((_, place5) => numbers[place5] !== void 0 ? variableAlias(numbers[place5]) : `${stem}_hundreds`);
   const trays = [`${stem}_tray_ones`, `${stem}_tray_tens`].slice(0, columns - 1);
   const variables = [
-    ...trays.map((as, place5) => ({ as, initial: 0, min: 0, max: BASE_TEN_TRADE_LIMITS.tray, label: text6.tray[place5] })),
-    ...columns === 3 && numbers[2] === void 0 ? [{ as: counts[2], initial: 0, min: 0, max: BASE_TEN_TRADE_LIMITS.drawn[2], label: text6.hundreds }] : []
+    ...trays.map((as, place5) => ({ as, initial: 0, min: 0, max: BASE_TEN_TRADE_LIMITS.tray, label: text7.tray[place5] })),
+    ...columns === 3 && numbers[2] === void 0 ? [{ as: counts[2], initial: 0, min: 0, max: BASE_TEN_TRADE_LIMITS.drawn[2], label: text7.hundreds }] : []
   ];
   const built = buildBaseTenTrade({
     as: base,
     role,
     place: placement,
-    title: text6.title[columns - 2],
+    title: text7.title[columns - 2],
     ...language === "zh-CN" ? { language } : {},
     columns,
     places: state.map((count, place5) => ({
@@ -28111,7 +28683,7 @@ function compileBaseTenTrade(base, content, role, placement, plan, path) {
       play(steps, room) {
         const actions = [];
         const tradesOf = (step) => ((step.from[step.position] ?? 0) - (step.to[step.position] ?? 0)) / 10;
-        const quick = (from) => 2 * steps.slice(from).reduce((sum, step) => sum + tradesOf(step), 0);
+        const quick = (from) => 2 * steps.slice(from).reduce((sum2, step) => sum2 + tradesOf(step), 0);
         for (const [index, step] of steps.entries()) {
           const place5 = step.position;
           const at2 = BASE_TEN_PLACE_NAMES[place5];
@@ -28177,7 +28749,7 @@ function compilePlaceValueChart(base, content, role, placement, plan, path) {
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, `a lesson has one place-value chart: this lesson's is on lesson numbers ${(first.content.numbers ?? []).join(", ")}`, "place_value_chart");
   }
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
-  const text6 = PLACE_VALUE_TEXT[language];
+  const text7 = PLACE_VALUE_TEXT[language];
   const [number, practice] = values.map((value2) => Math.round(value2 * 1e3));
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const { top_place, decimals } = placeValueColumnsFor([number, ...practice !== void 0 ? [practice] : []], language);
@@ -28208,12 +28780,12 @@ function compilePlaceValueChart(base, content, role, placement, plan, path) {
   });
   const variables = [
     // From the smaller to the larger of the two numbers: OLL checks the card at both ends.
-    ...practice !== void 0 ? [{ as: numberVariable, initial: number, min: Math.min(number, practice), max: Math.max(number, practice), label: text6.number }] : [],
+    ...practice !== void 0 ? [{ as: numberVariable, initial: number, min: Math.min(number, practice), max: Math.max(number, practice), label: text7.number }] : [],
     ...columns.flatMap((place5) => {
       const name = placeValueColumnName(place5, language);
       return [
-        { as: variableOf(place5, "count"), initial: startCount(place5), min: 0, max: 9, label: text6.count(name) },
-        ...mode === "apart" ? [{ as: variableOf(place5, "pulled"), initial: 0, min: 0, max: 9, label: text6.pulled(name) }] : []
+        { as: variableOf(place5, "count"), initial: startCount(place5), min: 0, max: 9, label: text7.count(name) },
+        ...mode === "apart" ? [{ as: variableOf(place5, "pulled"), initial: 0, min: 0, max: 9, label: text7.pulled(name) }] : []
       ];
     })
   ];
@@ -28300,7 +28872,7 @@ function compilePlaceValueTrade(base, content, role, placement, plan, path) {
   const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.content.capability === "place_value_trade");
   const isFirst = !first || first.action !== "create" || first.content === content;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
-  const text6 = PLACE_VALUE_TRADE_TEXT[language];
+  const text7 = PLACE_VALUE_TRADE_TEXT[language];
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const aVariable = `${stem}_a`, bVariable = `${stem}_b`, finishedVariable = `${stem}_finished`;
   const statusOf = (column) => `${stem}_${PLACE_VALUE_PLACE_ALIASES[column].replace(/-/gu, "_")}_status`;
@@ -28319,11 +28891,11 @@ function compilePlaceValueTrade(base, content, role, placement, plan, path) {
   const most = placeValueTradeColumnsMax(columns);
   const variables = [
     ...isFirst ? [
-      { as: aVariable, initial: a, min: 0, max: most, label: text6.a },
-      { as: bVariable, initial: b, min: 0, max: most, label: text6.b }
+      { as: aVariable, initial: a, min: 0, max: most, label: text7.a },
+      { as: bVariable, initial: b, min: 0, max: most, label: text7.b }
     ] : [],
-    { as: finishedVariable, initial: 0, min: 0, max: columns.length, label: text6.finished },
-    ...isFirst ? columns.map((column) => ({ as: statusOf(column), initial: 0, min: 0, max: placeValueTradeMaxStatus(operation), label: text6.status(placeValueColumnName(column, language)) })) : []
+    { as: finishedVariable, initial: 0, min: 0, max: columns.length, label: text7.finished },
+    ...isFirst ? columns.map((column) => ({ as: statusOf(column), initial: 0, min: 0, max: placeValueTradeMaxStatus(operation), label: text7.status(placeValueColumnName(column, language)) })) : []
   ];
   return {
     actions: built.actions,
@@ -28387,7 +28959,7 @@ function compileMakeTen(base, content, role, placement, plan, path) {
   const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.content.capability === "make_ten");
   const isFirst = !first || first.action !== "create" || first.content === content;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
-  const text6 = MAKE_TEN_TEXT[language];
+  const text7 = MAKE_TEN_TEXT[language];
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const name = (field) => `${stem}_${field}`;
   const bound = (field, initial) => isFirst || field === "filled" ? { expression: name(field), initial } : initial;
@@ -28404,11 +28976,11 @@ function compileMakeTen(base, content, role, placement, plan, path) {
   });
   const variables = [
     ...isFirst ? [
-      { as: name("a"), initial: a, min: 1, max: 9, label: text6.a },
-      { as: name("b"), initial: b, min: 1, max: 9, label: text6.b }
+      { as: name("a"), initial: a, min: 1, max: 9, label: text7.a },
+      { as: name("b"), initial: b, min: 1, max: 9, label: text7.b }
     ] : [],
-    { as: name("filled"), initial: start, min: 0, max: MAKE_TEN_PLACES, label: text6.filled },
-    ...isFirst ? [{ as: name("moved"), initial: 0, min: 0, max: MAKE_TEN_MAX_MOVED, label: text6.moved }] : []
+    { as: name("filled"), initial: start, min: 0, max: MAKE_TEN_PLACES, label: text7.filled },
+    ...isFirst ? [{ as: name("moved"), initial: 0, min: 0, max: MAKE_TEN_MAX_MOVED, label: text7.moved }] : []
   ];
   const path_ = makeTenPath(problem);
   return {
@@ -28431,9 +29003,9 @@ function compileMakeTen(base, content, role, placement, plan, path) {
           const practice = makeTenPracticeOf(problem, fields.first_addend, fields.second_addend);
           if ("fault" in practice) return { drop: `the practice cannot start the card: ${practice.fault}`, reason: "practice_not_drawable" };
           const { a: pa, b: pb } = practice;
-          const sum = makeTenSum(pa, pb);
-          if (words.some((each) => makeTenWordsGiveAnswer(each, sum))) {
-            return { drop: `the task's words write ${sum}, the sum the learner is to find on the card`, reason: "practice_answer_in_words" };
+          const sum2 = makeTenSum(pa, pb);
+          if (words.some((each) => makeTenWordsGiveAnswer(each, sum2))) {
+            return { drop: `the task's words write ${sum2}, the sum the learner is to find on the card`, reason: "practice_answer_in_words" };
           }
           const values = { [name("a")]: pa, [name("b")]: pb, [name("filled")]: makeTenFreshCount(pa, pb), [name("moved")]: 0 };
           return {
@@ -28472,7 +29044,7 @@ function compilePlaceValueTimesTen(base, content, role, placement, plan, path) {
   const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.content.capability === "place_value_times_ten");
   const isFirst = !first || first.action !== "create" || first.content === content;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
-  const text6 = TIMES_TEN_TEXT[language];
+  const text7 = TIMES_TEN_TEXT[language];
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const name = (field) => `${stem}_${field}`;
   const rowFields = placeValueTimesTenRowFields(problem.g);
@@ -28496,11 +29068,11 @@ function compilePlaceValueTimesTen(base, content, role, placement, plan, path) {
   }
   const variables = [
     ...isFirst ? [
-      { as: name("amount"), initial: problem.amount, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text6.amount },
-      { as: name("target"), initial: problem.target, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text6.target }
+      { as: name("amount"), initial: problem.amount, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text7.amount },
+      { as: name("target"), initial: problem.target, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text7.target }
     ] : [],
-    { as: name("counted_in"), initial: problem.start, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text6.counted_in },
-    ...isFirst ? rowFields.map((field) => ({ as: name(field), initial: 0, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_ROWS, label: text6[field] })) : []
+    { as: name("counted_in"), initial: problem.start, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text7.counted_in },
+    ...isFirst ? rowFields.map((field) => ({ as: name(field), initial: 0, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_ROWS, label: text7[field] })) : []
   ];
   const path_ = timesTenPath(problem);
   const stated = found.question;
@@ -28570,7 +29142,7 @@ function compilePlaceValueCompare(base, content, role, placement, plan, path) {
   const card = found;
   const { pair, numbers: [A, B] } = card;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
-  const text6 = COMPARE_TEXT[language];
+  const text7 = COMPARE_TEXT[language];
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const name = (field) => `${stem}_${field}`;
   const built = buildPlaceValueCompare({
@@ -28588,13 +29160,13 @@ function compilePlaceValueCompare(base, content, role, placement, plan, path) {
   });
   const end = compareEnd(pair);
   const variables = [
-    { as: name("a"), initial: A.value, min: 0, max: PLACE_VALUE_COMPARE_MAX_VALUE, label: text6.a },
-    { as: name("b"), initial: B.value, min: 0, max: PLACE_VALUE_COMPARE_MAX_VALUE, label: text6.b },
-    { as: name("a_decimals"), initial: A.dec, min: 0, max: PLACE_VALUE_COMPARE_MAX_DECIMALS, label: text6.a_decimals },
-    { as: name("b_decimals"), initial: B.dec, min: 0, max: PLACE_VALUE_COMPARE_MAX_DECIMALS, label: text6.b_decimals },
-    { as: name("compared"), initial: 0, min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS + 1, label: text6.compared },
-    { as: name("marked"), initial: 0, min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS, label: text6.marked },
-    { as: name("signed"), initial: 0, min: 0, max: 1, label: text6.signed }
+    { as: name("a"), initial: A.value, min: 0, max: PLACE_VALUE_COMPARE_MAX_VALUE, label: text7.a },
+    { as: name("b"), initial: B.value, min: 0, max: PLACE_VALUE_COMPARE_MAX_VALUE, label: text7.b },
+    { as: name("a_decimals"), initial: A.dec, min: 0, max: PLACE_VALUE_COMPARE_MAX_DECIMALS, label: text7.a_decimals },
+    { as: name("b_decimals"), initial: B.dec, min: 0, max: PLACE_VALUE_COMPARE_MAX_DECIMALS, label: text7.b_decimals },
+    { as: name("compared"), initial: 0, min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS + 1, label: text7.compared },
+    { as: name("marked"), initial: 0, min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS, label: text7.marked },
+    { as: name("signed"), initial: 0, min: 0, max: 1, label: text7.signed }
   ];
   return {
     actions: built.actions,
@@ -28772,8 +29344,94 @@ function compileProcessDiagram(base, content, role, placement, plan, path) {
   });
   return { actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)) };
 }
+function chartIsMoved(plan, path) {
+  const at2 = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\]/u.exec(path);
+  if (!at2) return false;
+  const create = plan.sections[Number(at2[1])]?.moments[Number(at2[2])]?.actions[Number(at2[3])];
+  const item = create?.reusable_item;
+  if (!Number.isInteger(item)) return false;
+  return plan.sections.some((section) => section.moments.some((moment) => moment.actions.some((action) => action.action === "card_move" && action.card.section === Number(at2[1]) + 1 && action.card.item === item)));
+}
+function compileDataChart(base, content, role, placement, plan, path) {
+  const input = parameters(content);
+  allowParameterKeys(input, CHART_PARAMETERS, path);
+  const chart = input.chart_type;
+  if (!CHART_TYPES.includes(chart)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_type`, `write chart_type as ${CHART_TYPES.join(", ")}`);
+  const rawRows = Array.isArray(input.chart_rows) ? input.chart_rows : [];
+  if (rawRows.length < 1 || rawRows.length > CHART_ROW_LIMITS[chart]) {
+    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.chart_rows`, `a ${chart} chart has 1 to ${CHART_ROW_LIMITS[chart]} rows`);
+  }
+  const value2 = (raw, at2) => {
+    const cell2 = readCell(raw);
+    if ("fault" in cell2) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, `a value ${cell2.fault}`);
+    return "lesson" in cell2 ? variableAlias(cell2.lesson) : cell2.number;
+  };
+  const rows = rawRows.map((raw, index) => {
+    const at2 = `${path}.chart_rows[${index}]`;
+    const row = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const label = typeof row.label === "string" && row.label.trim() ? { label: row.label.trim() } : {};
+    const fields = Object.fromEntries(valueFields(chart).map((field) => [field, value2(rowValue(row, field), `${at2}.${field}`)]));
+    return { ...label, ...fields };
+  });
+  const used = chartNumbers(input);
+  const lessonNumbers = used.map((number) => {
+    const definition = plan.numbers?.[number - 1];
+    if (!definition) fail2("LESSON_PLAN_NUMBER_REFERENCE", path, `n${number} is not one of the lesson's numbers`);
+    return { name: variableAlias(number), initial: definition.initial, min: definition.min, max: definition.max };
+  });
+  const text7 = (raw) => typeof raw === "string" && raw.trim() ? raw.trim() : void 0;
+  const show = (Array.isArray(input.chart_show) ? input.chart_show : []).filter((name) => CHART_SHOWS_BY_TYPE[chart].includes(name));
+  const line = input.chart_line && typeof input.chart_line === "object" && !Array.isArray(input.chart_line) ? input.chart_line : void 0;
+  const tilt = chart === "scatter" && line && line.slope !== void 0 && line.height !== void 0 ? { slope: String(value2(line.slope, `${path}.chart_line.slope`)), height: String(value2(line.height, `${path}.chart_line.height`)) } : void 0;
+  const common = {
+    chart,
+    rows,
+    ...text7(input.title) ? { title: text7(input.title) } : {},
+    ...text7(input.x_label) ? { x_label: text7(input.x_label) } : {},
+    ...text7(input.y_label) ? { y_label: text7(input.y_label) } : {},
+    ...text7(input.chart_unit) ? { unit: text7(input.chart_unit) } : {},
+    ...chart === "picture" && typeof input.icon_value === "number" ? { icon_value: input.icon_value } : {},
+    show: [...show, ...tilt ? ["tilt_line"] : []],
+    ...lessonNumbers.length ? { lesson_numbers: lessonNumbers } : {},
+    ...tilt ? { tilt } : {},
+    ...tilt && text7(input.chart_line_label) ? { line_label: text7(input.chart_line_label) } : {}
+  };
+  const adjustments = [];
+  let buildUp = input.chart_build_up === true && !lessonNumbers.length;
+  if (buildUp && !chartIsMoved(plan, path)) {
+    buildUp = false;
+    adjustments.push({ reason: "chart_build_up_without_moves", detail: `${path}.chart_build_up: no moment moves the chart, so it is drawn whole` });
+  }
+  let built;
+  try {
+    built = buildDataChart({ as: base, role, place: placement, ...common, ...buildUp ? { shown: 0 } : {} });
+  } catch (error) {
+    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", path, `the chart cannot be drawn: ${error.message}`);
+  }
+  const steps = buildUp ? rows.length : 0;
+  return {
+    actions: built.actions,
+    whole: built.whole,
+    parts: /* @__PURE__ */ new Map([["whole", built.whole]]),
+    ...adjustments.length ? { adjustments } : {},
+    // Moved by targets: each step rewrites the card with one more item (or all of them). A chart drawn whole has no
+    // step left, so a target on it is recorded as reached.
+    card: {
+      steps,
+      stepOf: (at2, target) => target === "all_items" ? steps : Math.min(steps, at2 + 1),
+      play: (from, to) => to > from ? [{
+        do: "revise",
+        target: built.whole,
+        content: dataChartCard({ ...common, shown: to }).content,
+        reason: compileText(plan, "\u518D\u51FA\u73B0\u4E00\u9879\u6570\u636E")
+      }] : [],
+      replay: []
+    }
+  };
+}
 var SHARED_COMPILERS = {
-  process_diagram: compileProcessDiagram
+  process_diagram: compileProcessDiagram,
+  data_chart: compileDataChart
 };
 
 // src/plugins/compilers.ts
@@ -28806,8 +29464,8 @@ var add4 = (a, b) => fraction2(a.n * b.d + b.n * a.d, a.d * b.d);
 var sub3 = (a, b) => fraction2(a.n * b.d - b.n * a.d, a.d * b.d);
 var mul2 = (a, b) => fraction2(a.n * b.n, a.d * b.d);
 var div = (a, b) => b.n === 0n ? void 0 : fraction2(a.n * b.d, a.d * b.n);
-function decimal(text6, negative) {
-  const plain2 = text6.replace(/,/g, "");
+function decimal(text7, negative) {
+  const plain2 = text7.replace(/,/g, "");
   const [whole2, part = ""] = plain2.split(".");
   const n = BigInt(`${whole2}${part}`) * (negative ? -1n : 1n);
   return fraction2(n, 10n ** BigInt(part.length));
@@ -28855,7 +29513,7 @@ var CLAUSE_END = /[!?。！？；;\n、]|\.(?!\d)|(?<!\d)[,，:：]|[,，:：](?
 var GLUE = /[A-Za-zα-ωπ%°²³⁰¹⁴⁵⁶⁷⁸⁹^′″\u0300-\u036f]/u;
 var NUMBER = /^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/u;
 var LOOKAHEAD = 40;
-function tokenize2(text6) {
+function tokenize2(text7) {
   const placed = [];
   let i = 0;
   const push = (token, length2) => {
@@ -28863,8 +29521,8 @@ function tokenize2(text6) {
     i += length2;
   };
   const previous = () => placed[placed.length - 1];
-  while (i < text6.length) {
-    const ch = text6[i];
+  while (i < text7.length) {
+    const ch = text7[i];
     if (ch === "\n" || ch === "\r") {
       push({ kind: "other", text: ch }, 1);
       continue;
@@ -28877,21 +29535,21 @@ function tokenize2(text6) {
       i += 1;
       continue;
     }
-    const ahead = text6.slice(i, i + LOOKAHEAD);
+    const ahead = text7.slice(i, i + LOOKAHEAD);
     const signed = /^[-−–‒－]\d/u.test(ahead) && previous()?.kind !== "num" && previous()?.text !== ")";
     const unsigned = signed ? ahead.slice(1) : ahead;
     const fractionNumber = /^(\d+)\/(\d+)(?![\d.,]?\d)/u.exec(unsigned);
     const number = fractionNumber ?? NUMBER.exec(unsigned);
     if (number) {
       const length2 = number[0].length + (signed ? 1 : 0);
-      const before = text6[i - 1] ?? "";
-      const after = text6[i + length2] ?? "";
+      const before = text7[i - 1] ?? "";
+      const after = text7[i + length2] ?? "";
       const value2 = fractionNumber ? div(decimal(fractionNumber[1], signed), decimal(fractionNumber[2], false)) : decimal(number[0], signed);
       if (!value2) {
         push({ kind: "other", text: number[0] }, length2);
         continue;
       }
-      push({ kind: "num", value: value2, glued: GLUE.test(before) || GLUE.test(after) || new RegExp("\\p{L}", "u").test(after), text: text6.slice(i, i + length2) }, length2);
+      push({ kind: "num", value: value2, glued: GLUE.test(before) || GLUE.test(after) || new RegExp("\\p{L}", "u").test(after), text: text7.slice(i, i + length2) }, length2);
       continue;
     }
     if (ch === "=" || ch === "\uFF1D") {
@@ -28903,7 +29561,7 @@ function tokenize2(text6) {
       continue;
     }
     const lower = ahead.toLowerCase();
-    const latinBoundary = (length2) => !/[A-Za-z]/u.test(text6[i + length2] ?? "");
+    const latinBoundary = (length2) => !/[A-Za-z]/u.test(text7[i + length2] ?? "");
     const wordOp = WORD_OPS.find(([word2]) => lower.startsWith(word2) && (!/[a-z]/u.test(word2[0]) || latinBoundary(word2.length)));
     if (wordOp) {
       push({ kind: "op", op: wordOp[1], text: wordOp[0] }, wordOp[0].length);
@@ -28969,15 +29627,15 @@ function holds2(exact, resultText, result, taskPlaces) {
   const cutOff = places >= 2 && towardZero && abs(difference.n) * scale2 < difference.d;
   return rounded || cutOff;
 }
-function praiseArithmetic(text6, options = {}) {
-  text6 = (text6 ?? "").replace(new RegExp("(?<=\\p{L})[\u2019\u2018](?=\\p{L})", "gu"), "'");
-  const tokens = tokenize2(text6);
+function praiseArithmetic(text7, options = {}) {
+  text7 = (text7 ?? "").replace(new RegExp("(?<=\\p{L})[\u2019\u2018](?=\\p{L})", "gu"), "'");
+  const tokens = tokenize2(text7);
   const claims = [];
-  const sentenceEnds = [...text6.matchAll(SENTENCE_END)].map((match) => match.index);
-  const clauseEnds = [...text6.matchAll(CLAUSE_END)].map((match) => match.index);
+  const sentenceEnds = [...text7.matchAll(SENTENCE_END)].map((match) => match.index);
+  const clauseEnds = [...text7.matchAll(CLAUSE_END)].map((match) => match.index);
   const span3 = (ends, start, end) => {
     let from = 0;
-    let to = text6.length;
+    let to = text7.length;
     for (const index of ends) {
       if (index < start) from = index + 1;
       else if (index >= end) {
@@ -28985,16 +29643,16 @@ function praiseArithmetic(text6, options = {}) {
         break;
       }
     }
-    return text6.slice(from, to);
+    return text7.slice(from, to);
   };
-  const betweenDigits = (token) => /\d/u.test(text6[token.at - 1] ?? "") && /\d/u.test(text6[token.at + 1] ?? "");
+  const betweenDigits = (token) => /\d/u.test(text7[token.at - 1] ?? "") && /\d/u.test(text7[token.at + 1] ?? "");
   tokens.forEach((token, e) => {
     if (token.kind !== "eq") return;
     const result = tokens[e + 1];
     if (result?.kind !== "num" || result.glued) return;
     const after = tokens[e + 2];
     if (after && /^[:：,]$/u.test(after.text) && betweenDigits(after)) return;
-    if (!ENDS_CLAUSE.test(text6.slice(result.end, result.end + LOOKAHEAD).replace(/^[ \t]+/u, ""))) return;
+    if (!ENDS_CLAUSE.test(text7.slice(result.end, result.end + LOOKAHEAD).replace(/^[ \t]+/u, ""))) return;
     const values = [];
     const ops = [];
     let k = e - 1;
@@ -29012,7 +29670,7 @@ function praiseArithmetic(text6, options = {}) {
     const before = tokens[k - 1];
     const chain = before?.kind === "eq" && before.symbol && (tokens[k - 2]?.kind === "num" || /^[)\]}|]$/u.test(tokens[k - 2]?.text ?? ""));
     if (before && (before.kind === "num" || operatorAt(tokens, k - 1) || chain || /^[([{|]$/u.test(before.text) || /^[:：,]$/u.test(before.text) && betweenDigits(before) || LABEL.test(before.text))) return;
-    const spacedEquals = !token.symbol || /\s/u.test(text6[token.at - 1] ?? "") || /\s/u.test(text6[token.end] ?? "");
+    const spacedEquals = !token.symbol || /\s/u.test(text7[token.at - 1] ?? "") || /\s/u.test(text7[token.end] ?? "");
     const opTokens = tokens.slice(k, e).filter((_t, index) => index % 2 === 1);
     if (spacedEquals && opTokens.some((op) => op.kind === "op" && op.op === "-" && op.text !== "\u2212" && betweenDigits(op))) return;
     const spoken = opTokens.some((op) => !(op.text in SYMBOL_OPS));
@@ -29024,7 +29682,7 @@ function praiseArithmetic(text6, options = {}) {
     const clause = span3(clauseEnds, start, end);
     const sentence = span3(sentenceEnds, start, end);
     if (NEGATED.test(clause) || ASKED_CLAUSE.test(clause) || ASKED_SENTENCE.test(sentence) || ROUNDED.test(sentence) || ops.includes("/") && REMAINDER.test(sentence)) return;
-    claims.push({ text: text6.slice(start, end).trim(), holds: holds2(exact, result.text, result.value, options.places) });
+    claims.push({ text: text7.slice(start, end).trim(), holds: holds2(exact, result.text, result.value, options.places) });
   });
   return {
     verdict: claims.length === 0 ? "none" : claims.every((claim) => claim.holds) ? "true" : "false",
@@ -30385,7 +31043,7 @@ function modelAction(properties, required) {
 }
 function actionCollectionSchemas(allowedCapabilities, reusableCount, numberCount, allowedNumberIndexes = Array.from({ length: numberCount }, (_unused, index) => index + 1), courseVisualPositions = [], includeVisualCreates = true, includeVisualCapability = true) {
   const timing = { enum: timingNames };
-  const collection = (items) => ({ type: "array", items });
+  const collection = (items2) => ({ type: "array", items: items2 });
   const createCommon = {
     timing,
     ...reusableCount > 0 ? { reusable_item: integer(1, reusableCount) } : {}
@@ -30978,10 +31636,10 @@ function completedObjectText(source, propertyName) {
   return void 0;
 }
 function completedJsonObjectProperty(source, propertyName) {
-  const text6 = completedObjectText(source, propertyName);
-  if (text6 === void 0) return void 0;
+  const text7 = completedObjectText(source, propertyName);
+  if (text7 === void 0) return void 0;
   try {
-    return JSON.parse(text6);
+    return JSON.parse(text7);
   } catch {
     return void 0;
   }
@@ -30995,8 +31653,8 @@ var MATH_SECTION_FACTS = {
     const figure = established?.parameters?.figure;
     if (mode !== "reuse" || !figure || typeof figure !== "object" || Array.isArray(figure)) return {};
     const now = structuredClone(figure);
-    for (const parts of added) for (const [field, items] of Object.entries(parts)) {
-      if (Array.isArray(items)) now[field] = [...Array.isArray(now[field]) ? now[field] : [], ...items];
+    for (const parts of added) for (const [field, items2] of Object.entries(parts)) {
+      if (Array.isArray(items2)) now[field] = [...Array.isArray(now[field]) ? now[field] : [], ...items2];
     }
     return { facts: { figure_on_board: now } };
   },
@@ -31757,9 +32415,9 @@ function isExecutableProcessDiagram(content) {
 function rebuildCreatePlacements(outline, drafts) {
   const latestReusableBefore = (sectionNumber) => {
     for (let section = sectionNumber - 1; section >= 1; section -= 1) {
-      const items = outline.sections[section - 1]?.reusable_items ?? [];
-      for (let item = items.length; item >= 1; item -= 1) {
-        if (items[item - 1]?.kind === "board_item") {
+      const items2 = outline.sections[section - 1]?.reusable_items ?? [];
+      for (let item = items2.length; item >= 1; item -= 1) {
+        if (items2[item - 1]?.kind === "board_item") {
           return { source: "reusable", section, item };
         }
       }
@@ -32075,9 +32733,9 @@ function sanitizeNonessentialVisuals(outlineValue, draftValues) {
         if (reference) return [{ ...activity, reference }];
         if (activity.kind === "reflection" || activity.kind === "numeric_answer") {
           for (let earlier = sectionNumber; earlier >= 1; earlier -= 1) {
-            const items = outline.sections[earlier - 1]?.reusable_items ?? [];
-            for (let item = items.length; item >= 1; item -= 1) {
-              if (items[item - 1]?.kind === "board_item") return [{ ...activity, reference: { source: "reusable", section: earlier, item } }];
+            const items2 = outline.sections[earlier - 1]?.reusable_items ?? [];
+            for (let item = items2.length; item >= 1; item -= 1) {
+              if (items2[item - 1]?.kind === "board_item") return [{ ...activity, reference: { source: "reusable", section: earlier, item } }];
             }
           }
         }
@@ -32645,8 +33303,8 @@ function earlierSectionsRecord(outline, drafts, dropped, slots, playedCardMoves 
     for (const [actionAt, action] of moment.actions.entries()) {
       if (action.action !== "create" && action.action !== "revise") continue;
       if (action.kind !== "visual") {
-        const text6 = boardText(action.content);
-        if (text6) wrote.push(text6);
+        const text7 = boardText(action.content);
+        if (text7) wrote.push(text7);
         continue;
       }
       const content = action.content;
@@ -33207,9 +33865,9 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   }
   let earlierCard;
   for (let section = expectedSection - 1; section >= 1 && !earlierCard; section -= 1) {
-    const items = outline.sections[section - 1]?.reusable_items ?? [];
-    for (let item = items.length; item >= 1 && !earlierCard; item -= 1) {
-      if (items[item - 1]?.kind === "board_item") earlierCard = { source: "reusable", section, item };
+    const items2 = outline.sections[section - 1]?.reusable_items ?? [];
+    for (let item = items2.length; item >= 1 && !earlierCard; item -= 1) {
+      if (items2[item - 1]?.kind === "board_item") earlierCard = { source: "reusable", section, item };
     }
   }
   let questionCard;
@@ -34984,7 +35642,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       attempt: 1,
       error: rejectionDetails(error)
     });
-    let items;
+    let items2;
     try {
       const raw = await model({
         label: "lesson-plan-section",
@@ -35001,12 +35659,12 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice"));
-      items = Array.isArray(parsed?.answer_activities) ? parsed.answer_activities.slice(0, 2) : [];
+      items2 = Array.isArray(parsed?.answer_activities) ? parsed.answer_activities.slice(0, 2) : [];
     } catch (error) {
       await reject(error);
       return;
     }
-    for (const item of items) {
+    for (const item of items2) {
       if (!item || typeof item !== "object" || Array.isArray(item)) continue;
       const activity = lowerAnswerActivity(item, card);
       const candidate = { ...draft, student_activities: [...drafts[0].student_activities ?? [], activity] };
@@ -35145,8 +35803,8 @@ function frameRawReply(record11) {
 function envelopeText(payload) {
   const candidates = payload?.candidates;
   if (!Array.isArray(candidates)) return void 0;
-  const text6 = candidates.flatMap((candidate) => candidate.content?.parts ?? []).map((part) => typeof part.text === "string" ? part.text : "").join("");
-  return text6 || void 0;
+  const text7 = candidates.flatMap((candidate) => candidate.content?.parts ?? []).map((part) => typeof part.text === "string" ? part.text : "").join("");
+  return text7 || void 0;
 }
 function modelTextFromRawReply(line) {
   const rest = line.startsWith(RAW_REPLY_PREFIX) ? line.slice(RAW_REPLY_PREFIX.length) : line;

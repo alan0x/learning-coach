@@ -67,12 +67,14 @@ test("the request asked carries each named trial's own line, and no line of a tr
     await jevComponents({ key: KEY, model: "jev-latest", url, trials: ["point_mirror_in_axis"] }).ask("q");
     await jevComponents({ key: KEY, model: "jev-latest", url, trials: ["right_triangle_leg", "point_mirror_in_axis"] }).ask("q");
     await jevComponents({ key: KEY, model: "jev-latest", url }).ask("q");
+    await jevComponents({ key: KEY, model: "jev-latest", url, trials: ["data_chart"] }).ask("q");
   });
-  const [triangle, mirror, both, plain] = seen.map((call) => call.body.questions.component.criteria);
+  const [triangle, mirror, both, plain, chart] = seen.map((call) => call.body.questions.component.criteria);
   assert.deepEqual(triangle, { ...lines, right_triangle_leg: trialLines.right_triangle_leg, none });
   assert.deepEqual(mirror, { ...lines, point_mirror_in_axis: trialLines.point_mirror_in_axis, none });
-  assert.deepEqual(both, { ...lines, ...trialLines, none });
+  assert.deepEqual(both, { ...lines, right_triangle_leg: trialLines.right_triangle_leg, point_mirror_in_axis: trialLines.point_mirror_in_axis, none });
   assert.deepEqual(plain, { ...lines, none });
+  assert.deepEqual(chart, { ...lines, data_chart: trialLines.data_chart, none });
   for (const line of Object.values(trialLines)) assert.ok(line.length > 40);
 });
 
