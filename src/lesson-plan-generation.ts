@@ -5232,7 +5232,9 @@ export async function generateLessonPlanWithModel(
     try {
       const normalized = normalizeExecutableNumberInteractions(outline, drafts);
       const plan = assembleLessonPlan(normalized.outline, normalized.drafts, options.compile);
-      compiled = compileAndValidateLessonPlan(plan, { ...options.compile, construction_rules: "explicit-v1", complete: true });
+      // A lesson ended early at its published sections never gains a card's `finish` in a section already playing: its
+      // last prefix was compiled before the end was known.
+      compiled = compileAndValidateLessonPlan(plan, { ...options.compile, construction_rules: "explicit-v1", complete: !endedEarly });
       compiledOutline = normalized.outline;
       compiledDrafts = normalized.drafts;
       programAdjustments = normalized.adjustments;

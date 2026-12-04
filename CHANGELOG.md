@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.34.0 - 2026-12-04
+
+- **The data chart, a trial recipe of the shared plugin** (OLL decision 0031; owner-approved scope, Learn `docs/instrument-plan/data-charts-scope.md`). It is off by default and offered only when named (`LEARNING_COACH_TRIAL_RECIPES=data_chart`). It covers bar, picture, dot, scatter and line charts, from rows the model writes. OLL computes the scale, mean, median and line of best fit. See #242 for the slips each input settles and their records.
+  - **Named inputs** (owner: components state their inputs; facts, not rules): `chart_type` and `chart_rows` (required); `chart_line_kind` (required: best_fit, tilt or none; decision 2A); `chart_slider` (required, possibly empty: the lesson numbers, `n1` to `n16`, that the learner changes on a slider; at most two). A value written as a lesson number that `chart_slider` does not name is drawn as its number (`chart_number_drawn_as_value`). Paid run 4, CH-01 and CH-09: sliders that were never asked for.
+  - **Step by step** (`data_chart_moves`): `shown` is what the chart shows at that moment. It is a count of items in the order written, `all`, or `best_fit` (every item and the scatter plot's line of best fit).
+    - A section whose first move shows fewer than all items draws the data step by step, even when `chart_build_up` is not true (`chart_build_up_from_moves`; paid run 6, CH-02 and CH-06).
+    - On a scatter plot built up with `chart_line_kind` best_fit, the line is its own last step (paid runs 4 and 6, CH-08: the line came with the last points).
+    - A line never moved to is drawn after the lesson's last moment (a card's `finish`; `card_finished_at_end`). In a lesson ended early, it is not added to a section already playing.
+  - **Facts for later sections** (`computed_by_program`, `src/plugins/shared-facts.ts`): a scatter plot's line of best fit as the chart writes it, and the line's height at the first and last x; a bar chart's or dot plot's mean and median. Paid run 4, CH-04: the speech gave its own equation. Paid run 7, CH-08b: given the equation alone, the speech put the line at 135.5 where it is 135.2.
+  - **Effect on other components:** with the trial off, every request is byte-identical. With it on, the figure runs' 6,729 request and lesson lines are identical. The card loop's `finish` and the compile option `complete` act only on a card that names a `finish`; only the data chart does. OLL pin `30d87ca` (shared plugin 0.2.0).
+
 ## 0.33.0 - 2026-12-04
 
 - **A create names its component when several are offered** (owner, 2026-12-04, decision 1A: "Let's go with your recommended option for both decisions").

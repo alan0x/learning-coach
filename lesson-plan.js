@@ -36192,7 +36192,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     try {
       const normalized = normalizeExecutableNumberInteractions(outline, drafts);
       const plan = assembleLessonPlan(normalized.outline, normalized.drafts, options.compile);
-      compiled = compileAndValidateLessonPlan(plan, { ...options.compile, construction_rules: "explicit-v1", complete: true });
+      compiled = compileAndValidateLessonPlan(plan, { ...options.compile, construction_rules: "explicit-v1", complete: !endedEarly });
       compiledOutline = normalized.outline;
       compiledDrafts = normalized.drafts;
       programAdjustments = normalized.adjustments;
