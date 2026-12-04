@@ -2,7 +2,7 @@
 // only when LEARNING_COACH_TRIAL_RECIPES names it, so requests and recorded lessons are unchanged without it. The model
 // only chooses the card: it has no lesson numbers, no parameters and no control the lesson knows of. A stubbed
 // generation run carries the card from the provider's reply to the lesson (test through the real path), and the
-// compiled lesson passes OLL's own check and plays.
+// compiled lesson passes OLL's own check and puts the card on OLL's board. (The card in a browser: OLL's own checks.)
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -41,8 +41,10 @@ test("the model gives the card nothing: no lesson numbers, no parameters, no con
   assert.deepEqual(recipe.output_kinds, ["fourier_drawing"]);
   assert.deepEqual(recipe.required_features, ["fourier_drawing"]);
   assert.deepEqual(api.RECIPE_SCHEMA_PROPERTIES.fourier_drawing, {});
-  // The guidance names no number the drawing decides and no control (owner, 2026-11-24: the model never names one).
+  // The guidance names no number the drawing or the slider decides (review of #245: "30 circles" invites narration to
+  // say it) and no control (owner, 2026-11-24: the model never names one).
   assert.match(recipe.model_guidance, /^傅里叶画画：/u);
+  assert.doesNotMatch(recipe.model_guidance, /\d+ ?个(转动的)?圆/u);
   assert.doesNotMatch(recipe.model_guidance, /slider|滑杆|拖动|“[^”]*”按钮/u);
 });
 
@@ -53,7 +55,7 @@ test("the trial's Jev line is kept apart and joins only the runs that switch the
   assert.equal("fourier_drawing" in lines, false);
 });
 
-test("a stubbed generation run: the card reaches the lesson with empty content; the lesson passes OLL's check and plays", () => {
+test("a stubbed generation run: the card reaches the lesson with empty content, passes OLL's check and is on OLL's board", () => {
   const result = withTrial(`
     const api = await import(${here("../lesson-plan.js")});
     const oll = await import("octos-lesson-language");
@@ -87,7 +89,8 @@ test("a stubbed generation run: the card reaches the lesson with empty content; 
       oll.validateAuthoringLesson(generated.lesson);
       const events = oll.normalizeAuthoringLesson(generated.lesson, { lessonId: "fourier", boardId: "fourier", baseRevision: 0, regionIntent: "new_topic" });
       const requirements = oll.deriveExecutionRequirements(events);
-      return { calls, writes, plugins: generated.plugins, variables: generated.lesson.lesson.variables ?? [], requirements: requirements.requiredPlugins, features: requirements.requiredCapabilities };
+      const onBoard = Object.values(oll.reduceCanonicalEvents(events).nodes).filter((node) => node.kind === "fourier_drawing").map((node) => node.content);
+      return { calls, writes, onBoard, plugins: generated.plugins, variables: generated.lesson.lesson.variables ?? [], requirements: requirements.requiredPlugins, features: requirements.requiredCapabilities };
     };
     // As the schema has it, and with a parameter the model wrote anyway: the card's content is empty both times.
     console.log(JSON.stringify({ plain: await run({}), extra: await run({ title: "Circles", circles: 30 }) }));
@@ -95,6 +98,7 @@ test("a stubbed generation run: the card reaches the lesson with empty content; 
   for (const [name, run] of Object.entries(result)) {
     assert.equal(run.writes.length, 1, `${name}: one card`);
     assert.deepEqual(run.writes[0].content, {}, `${name}: empty content`);
+    assert.deepEqual(run.onBoard, [{}], `${name}: one card on the board, empty`);
     assert.deepEqual(run.variables, [], `${name}: no lesson numbers`);
     assert.deepEqual(run.requirements, { math: "0.17.0" }, `${name}: needs the math plugin with the card`);
     assert.ok(run.features.includes("plugin:math/fourier-drawing@1"), name);

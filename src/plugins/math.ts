@@ -75,7 +75,7 @@ const FIGURE_ADDED_PARTS = Object.fromEntries(Object.entries(FIGURE_PARTS).map((
 
 // The Fourier drawing takes nothing from the model: the guidance says what the card shows by itself, when it fits, and
 // what narration must not claim (numbers that depend on the learner's drawing, the card's controls, moves it cannot do).
-const FOURIER_DRAWING_GUIDANCE = "傅里叶画画：卡片自己演示、自己计算；不用 outline 的 numbers，parameters 什么都不写。卡片一出现就用 30 个转动的圆画它自己的样图（一颗星星）；孩子可以在卡片上自己画一幅画，卡片把画变成傅里叶级数，用一串转动的圆重新画出来，圆越多画得越像。用于：傅里叶级数，用转动的圆（周转圆、复数的旋转相加）画出任意一条闭合的线，为什么很多圆加起来能画出尖角。不用于：一个函数的图像（用函数图）、一个点的圆周运动或正弦波从哪里来（用单位圆）。讲解可以说每个圆都匀速转、转速是整数（负的是反着转）、圆越多越像，并请孩子自己画一幅试试；不说具体的半径、转速或圆的个数（这些数由孩子的画决定），不说卡片上的按钮叫什么；课不能让卡片动，也不给它练习。";
+const FOURIER_DRAWING_GUIDANCE = "傅里叶画画：卡片自己演示、自己计算；不用 outline 的 numbers，parameters 什么都不写。卡片一出现就用一串转动的圆画它自己的样图（一颗星星）；孩子可以在卡片上自己画一幅画，卡片把画变成傅里叶级数，用一串转动的圆重新画出来，圆越多画得越像。用于：傅里叶级数，用转动的圆（周转圆、复数的旋转相加）画出任意一条闭合的线，为什么很多圆加起来能画出尖角。不用于：一个函数的图像（用函数图）、一个点的圆周运动或正弦波从哪里来（用单位圆）。讲解可以说每个圆都匀速转、转速是整数（负的是反着转）、圆越多越像，并请孩子自己画一幅试试；不说具体的半径、转速或圆的个数（这些数由孩子的画决定），不说卡片上的按钮叫什么；课不能让卡片动，也不给它练习。";
 
 export const MATH_RECIPES = {
   function_plot: {
