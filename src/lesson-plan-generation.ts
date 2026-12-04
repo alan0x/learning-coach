@@ -3345,7 +3345,7 @@ function compilePrefix(
   drafts: LessonPlanSectionDraft[],
   options: CompileLessonPlanOptions | undefined,
 ): CompiledLessonPlan {
-  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), { ...options, construction_rules: "explicit-v1", complete: drafts.length === outline.sections.length });
+  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), { ...options, construction_rules: "explicit-v1" });
 }
 
 /** The lesson plan a playable prefix compiles: the one a compile fault's path points into. */
@@ -5232,9 +5232,7 @@ export async function generateLessonPlanWithModel(
     try {
       const normalized = normalizeExecutableNumberInteractions(outline, drafts);
       const plan = assembleLessonPlan(normalized.outline, normalized.drafts, options.compile);
-      // A lesson ended early at its published sections never gains a card's `finish` in a section already playing: its
-      // last prefix was compiled before the end was known.
-      compiled = compileAndValidateLessonPlan(plan, { ...options.compile, construction_rules: "explicit-v1", complete: !endedEarly });
+      compiled = compileAndValidateLessonPlan(plan, { ...options.compile, construction_rules: "explicit-v1" });
       compiledOutline = normalized.outline;
       compiledDrafts = normalized.drafts;
       programAdjustments = normalized.adjustments;

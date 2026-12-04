@@ -6,7 +6,7 @@ import { compileText } from "../lesson-text.js";
 import { type CompiledVisual } from "../compiled-visual-reuse.js";
 import { LESSON_PLAN_CARD_LIMIT, type LessonPlan, type LessonPlanVisualContent } from "../lesson-plan.js";
 import { parameters, allowParameterKeys, fail, variableAlias, optionalText, optionalStringArray, place, type VisualCompiler } from "../recipe-kit.js";
-import { CHART_PARAMETERS, chartCardInput, chartFault, chartNumbers, type ChartType } from "./data-chart.js";
+import { CHART_PARAMETERS, CHART_STARTS, chartCardInput, chartFault, chartNumbers, type ChartStart, type ChartType } from "./data-chart.js";
 
 function compileProcessDiagram(
   base: string,
@@ -27,24 +27,6 @@ function compileProcessDiagram(
     link_label: compileText(plan, "下一步"),
   });
   return { actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)) };
-}
-
-/**
- * The targets the section that draws the card (the create at `path`) moves it to, in order, from the create's moment on. Only that
- * section decides, as the place-value chart's `drawnWith` does: a section is published before later ones are written,
- * so a later section's move cannot change how the card was drawn (review of #242). A later section that moves a chart
- * drawn whole finds no step left, recorded as reached.
- */
-function chartMoves(plan: LessonPlan, path: string): string[] {
-  const at = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\]/u.exec(path);
-  if (!at) return [];
-  const section = plan.sections[Number(at[1])];
-  const create = section?.moments[Number(at[2])]?.actions[Number(at[3])] as { reusable_item?: unknown } | undefined;
-  const item = create?.reusable_item;
-  if (!section || !Number.isInteger(item)) return [];
-  return section.moments.slice(Number(at[2])).flatMap((moment) => moment.actions.flatMap((action) => (
-    action.action === "card_move" && action.card.section === Number(at[1]) + 1 && action.card.item === item ? [String(action.to)] : []
-  )));
 }
 
 /**
@@ -106,70 +88,51 @@ function compileDataChart(
     ...(lineLabel ? { line_label: lineLabel } : {}),
   };
   const rows = card.rows;
-  // The data appears one item per step only when the model asks for it, no value follows a slider (read as the reply is
-  // read: wire_parameters), and a later moment moves the card; asked for with no move, the chart is drawn whole, recorded.
+  const count = rows.length;
+  // The chart shows exactly what was stated (owner, 2026-12-04, after paid runs 6 to 8): chart_start when it is drawn,
+  // then each move's `shown`, never back. A state is a rank: how many items show (0 to all), and one more for every item
+  // with a scatter plot's line of best fit. chart_line_kind says which line the chart has, never when: the line of best
+  // fit appears only where chart_start or a move says best_fit. On another chart, or one whose line the learner tilts,
+  // best_fit is every item.
   const adjustments: Array<{ reason: string; detail: string }> = [];
-  // A section whose first move on the chart names a count below all its items states that the chart shows that many
-  // then, so the data appears step by step even when chart_build_up is not true (recorded): drawn whole, the chart would
-  // show every item while the speech brings them in.
-  const moves = chartMoves(plan, path);
-  const firstCount = moves.length && /^\d+$/u.test(moves[0]!) && Number(moves[0]) < rows.length ? Number(moves[0]) : undefined;
-  let buildUp = (input.chart_build_up === true || firstCount !== undefined) && !lessonNumbers.length;
-  if (buildUp && input.chart_build_up !== true) {
-    adjustments.push({ reason: "chart_build_up_from_moves", detail: `${path}.chart_build_up: the section's first move shows ${firstCount} of ${rows.length} items, so the data appears step by step` });
-  }
-  if (buildUp && !moves.length) {
-    buildUp = false;
-    adjustments.push({ reason: "chart_build_up_without_moves", detail: `${path}.chart_build_up: no moment moves the chart, so it is drawn whole` });
-  }
-  // A scatter plot drawing the line (chart_line_kind best_fit) whose section moves it draws the line as its own last
-  // step: all is every item, best_fit is every item and the line, as the request states them. A section that moves it
-  // to all and a later one to best_fit then draws the line when that later moment says so (paid runs 4 and 6, CH-08,
-  // built up; paid run 8, CH-08b, drawn whole with a move to all). A line never moved to is drawn at the lesson's end
-  // (`finish`). Drawn with no move in its section, the chart has its line from the start.
-  const lineHeld = chart === "scatter" && common.show.includes("best_fit") && !card.tilt && !lessonNumbers.length && (buildUp || moves.length > 0);
-  const withoutLine = (input: typeof common) => ({ ...input, show: input.show.filter((name) => name !== "best_fit") });
-  // The chart as first drawn when its data appears step by step: empty, without the line of best fit.
-  const atStepFirst = (input: typeof common) => ({ ...withoutLine(input), shown: 0 });
+  const withoutLine = { ...common, show: common.show.filter((name) => name !== "best_fit") };
+  const withFit = { ...common, show: [...new Set([...common.show, "best_fit"])] as typeof common.show, shown: count, line_label: compileText(plan, "最佳拟合线") };
+  const fitDrawable = chart === "scatter" && !card.tilt && (() => {
+    try { dataChartCard(withFit); return true; } catch { return false; }
+  })();
+  const top = fitDrawable ? count + 1 : count;
+  const rankOf = (target: string): number => (target === "best_fit" ? top : target === "all" ? count : target === "empty" ? 0 : Math.min(count, Number(target)));
+  const contentAt = (rank: number) => (rank > count ? withFit : { ...withoutLine, shown: rank });
+  // chart_start is required; a reply without it (one recorded before it existed) is drawn with every item, recorded.
+  const start = CHART_STARTS.includes(input.chart_start as ChartStart) ? input.chart_start as ChartStart : "all";
+  if (start !== input.chart_start) adjustments.push({ reason: "chart_start_missing", detail: `${path}.chart_start: not written; drawn with every item` });
+  const startRank = rankOf(start);
+  // A chart with a slider is drawn once and never rewritten (a rewritten card keeps no binding; wire_parameters settled
+  // an empty start): a move finds it as drawn, recorded as reached.
+  const fixed = lessonNumbers.length > 0;
   let built;
   try {
-    built = buildDataChart({ as: base, role, place: placement, ...(buildUp ? atStepFirst(common) : lineHeld ? withoutLine(common) : common) });
-    checkChartWithOll(built.actions, built.whole, lessonNumbers, buildUp || lineHeld ? dataChartCard({ ...common, shown: rows.length }).content : undefined);
+    built = buildDataChart({ as: base, role, place: placement, ...(startRank === count ? withoutLine : contentAt(startRank)) });
+    checkChartWithOll(built.actions, built.whole, lessonNumbers, !fixed && startRank < top ? dataChartCard(contentAt(top)).content : undefined);
   } catch (error) {
     // OLL cannot draw this data (its builder, or its checks of the card, with these lesson numbers' ranges): the chart
     // goes at once and the section is written without it, never asked to write the chart again (LESSON_PLAN_CARD_LIMIT,
     // as the times-ten card's). One section call more; the lesson is kept.
     fail(LESSON_PLAN_CARD_LIMIT, path, `the data chart cannot draw this data: ${(error as Error).message}`, "data_chart");
   }
-  const steps = buildUp ? rows.length : 0;
-  // A move to best_fit shows every row and the line of best fit. A scatter plot drawn with its line from the start
-  // (chart_line_kind best_fit, no move in its section) has it already, so the move is the same as all. A scatter plot with no line gets one step
-  // more, which draws the line of best fit from then on. A chart with a line the learner tilts, with a value on a
-  // slider, or of another type keeps its picture: the move is all.
-  const withFit = { ...common, show: [...new Set([...common.show, "best_fit"])] as typeof common.show, shown: rows.length, line_label: compileText(plan, "最佳拟合线") };
-  const fitDrawable = chart === "scatter" && (lineHeld || !common.show.includes("best_fit")) && !card.tilt && !lessonNumbers.length && (() => {
-    try { dataChartCard(withFit); return true; } catch { return false; }
-  })();
-  const fitStep = fitDrawable ? steps + 1 : steps;
-  // While the data is still appearing, the line of best fit is held back: OLL fits it to the points shown, so it would
-  // appear after two points and move as each one comes. It is drawn once every point is shown (review of decision 2A).
-  const atStep = (shown: number) => ((shown < rows.length || lineHeld) && common.show.includes("best_fit")
-    ? { ...common, show: common.show.filter((name) => name !== "best_fit"), shown } : { ...common, shown });
   return {
     actions: built.actions, whole: built.whole, parts: new Map([["whole", built.whole]]),
     ...(adjustments.length ? { adjustments } : {}),
-    // Moved by targets: a target names how many rows the card shows after it (or all of them), and the card is rewritten
-    // with them. A count at or below what is shown, or any target on a chart drawn whole, is recorded as reached.
+    // Moved by targets: a step is a rank past the start. A target at or below what is shown, or any target on a chart with
+    // a slider, is recorded as reached.
     card: {
-      steps,
-      stepOf: (_at, target) => (target === "best_fit" ? fitStep : target === "all" ? steps : Math.min(steps, Number(target))),
-      play: (from, to) => (to > from ? [to > steps ? {
-        do: "revise", target: built.whole, content: dataChartCard(withFit).content, reason: compileText(plan, "画出最佳拟合线"),
-      } as AuthoringAction : {
-        do: "revise", target: built.whole, content: dataChartCard(atStep(to)).content, reason: compileText(plan, "再出现一些数据"),
+      steps: fixed ? 0 : top - startRank,
+      stepOf: (_at, target) => (fixed ? 0 : Math.max(0, rankOf(target) - startRank)),
+      play: (from, to) => (to > from ? [{
+        do: "revise", target: built.whole, content: dataChartCard(contentAt(startRank + to)).content,
+        reason: compileText(plan, startRank + to > count ? "画出最佳拟合线" : "再出现一些数据"),
       } as AuthoringAction] : []),
       replay: [],
-      ...(lineHeld ? { finish: "best_fit" } : {}),
     },
   };
 }

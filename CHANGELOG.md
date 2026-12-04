@@ -5,13 +5,23 @@
 ## 0.34.0 - 2026-12-04
 
 - **The data chart, a trial recipe of the shared plugin** (OLL decision 0031; owner-approved scope, Learn `docs/instrument-plan/data-charts-scope.md`). It is off by default and offered only when named (`LEARNING_COACH_TRIAL_RECIPES=data_chart`). It covers bar, picture, dot, scatter and line charts, from rows the model writes. OLL computes the scale, mean, median and line of best fit. See #242 for the slips each input settles and their records.
-  - **Named inputs** (owner: components state their inputs; facts, not rules): `chart_type` and `chart_rows` (required); `chart_line_kind` (required: best_fit, tilt or none; decision 2A); `chart_slider` (required, possibly empty: the lesson numbers, `n1` to `n16`, that the learner changes on a slider; at most two). A value written as a lesson number that `chart_slider` does not name is drawn as its number (`chart_number_drawn_as_value`). Paid run 4, CH-01 and CH-09: sliders that were never asked for.
-  - **Step by step** (`data_chart_moves`): `shown` is what the chart shows at that moment. It is a count of items in the order written, `all`, or `best_fit` (every item and the scatter plot's line of best fit).
-    - A section whose first move shows fewer than all items draws the data step by step, even when `chart_build_up` is not true (`chart_build_up_from_moves`; paid run 6, CH-02 and CH-06).
-    - On a scatter plot built up with `chart_line_kind` best_fit, the line is its own last step (paid runs 4 and 6, CH-08: the line came with the last points).
-    - A line never moved to is drawn after the lesson's last moment (a card's `finish`; `card_finished_at_end`). In a lesson ended early, it is not added to a section already playing.
+  - **Named inputs** (owner: components state their inputs; facts, not rules):
+    - `chart_type` and `chart_rows`;
+    - `chart_line_kind` (best_fit, tilt or none; decision 2A): which line the chart has, never when it appears;
+    - `chart_start` (empty, all or best_fit): what the chart shows when it is drawn;
+    - `chart_slider` (possibly empty): the lesson numbers, `n1` to `n16`, the learner changes on a slider (at most two).
+
+    All are required. A value written as a lesson number that `chart_slider` does not name is drawn as its number (`chart_number_drawn_as_value`). Paid run 4, CH-01 and CH-09: sliders that were never asked for.
+  - **The chart shows exactly what was stated** (owner, 2026-12-04, after paid runs 6 to 8). A chart starts as `chart_start` says. After that, each move's `shown` changes it, never back: a count of items in the order written, `all`, or `best_fit` (every item and the scatter plot's line of best fit).
+    - The program overrides none of it. In paid runs 4, 6 and 8, five lessons were out of step with the speech while their moves matched it; in each, a separate build-up setting or the line kind decided instead.
+    - `test/data-chart-recipe.test.mjs` checks every combination of chart type, line kind, start and three sections' moves (432 of them): each shows what was stated.
+    - A chart with a slider (`chart_slider`, or a line the learner tilts) is drawn once and never rewritten, because a rewritten card keeps no binding. An empty start there draws every item (`chart_start_drawn_whole`), and the request states this.
   - **Facts for later sections** (`computed_by_program`, `src/plugins/shared-facts.ts`): a scatter plot's line of best fit as the chart writes it, and the line's height at the first and last x; a bar chart's or dot plot's mean and median. Paid run 4, CH-04: the speech gave its own equation. Paid run 7, CH-08b: given the equation alone, the speech put the line at 135.5 where it is 135.2.
-  - **Effect on other components:** with the trial off, every request is byte-identical. With it on, the figure runs' 6,729 request and lesson lines are identical. The card loop's `finish` and the compile option `complete` act only on a card that names a `finish`; only the data chart does. OLL pin `30d87ca` (shared plugin 0.2.0).
+  - **Effect on other components:**
+    - With the trial off, every request is byte-identical.
+    - With it on, only requests that offer the chart change; every lesson of the figure runs is identical.
+    - No shared code changes. With figure, 3D solids and the chart offered, the request is 13,683 of 14,000 B as sent, and the program's existing decimal fallback opens.
+    - OLL pin `30d87ca` (shared plugin 0.2.0).
 
 ## 0.33.0 - 2026-12-04
 

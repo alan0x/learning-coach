@@ -4,7 +4,7 @@
 // and the recipe rules in its prompts from the installed plugins.
 import { SHARED_PLUGIN_MANIFEST } from "octos-lesson-language/plugin-shared";
 import type { CoachSubjectPlugin } from "./types.js";
-import { CHART_LINE_KINDS, CHART_MOVE_TARGETS, CHART_NUMBER_LIMIT, CHART_PARAMETERS, CHART_SLIDER_NAMES, CHART_TYPES, MODEL_CHART_SHOWS } from "./data-chart.js";
+import { CHART_LINE_KINDS, CHART_MOVE_TARGETS, CHART_NUMBER_LIMIT, CHART_PARAMETERS, CHART_SLIDER_NAMES, CHART_STARTS, CHART_TYPES, MODEL_CHART_SHOWS } from "./data-chart.js";
 
 export const PROCESS_DIAGRAM_CONTRACT = {
   min_steps: 2,
@@ -15,7 +15,7 @@ export const PROCESS_DIAGRAM_CONTRACT = {
 
 // The data chart's guidance: the chart types, the data each takes, what the program computes, and how values move or
 // appear. No example question (owner rule: never copy one into request text).
-const DATA_CHART_GUIDANCE = "数据图：chart_type 写 bar（条形图）、picture（象形统计图，icon_value 写一个图标代表 1、2、5 或 10）、dot（点图：数据点叠在数轴上）、scatter（散点图）或 line（折线图），按题目要的图写，不由数据推断。chart_rows 是全部数据，每行一项：bar、picture 写 label 和 value；dot 只写 value（可写分数 9/4 或带分数 2 1/4）；scatter、line 写 x 和 y（line 按 x 从小到大）。x_label、y_label 是两条轴的名字，chart_unit 是单位。坐标轴刻度、平均数、中位数和最佳拟合线由程序算出。chart_show 可写：values（条形图上写数、散点和折线点旁写坐标）、mean、median（bar、dot）。chart_line_kind 是画图时散点图上的直线：best_fit 是概括趋势的最佳拟合线，程序算出它、画出它并在图上写出它的方程；tilt 是学生倾斜、平移的直线，它的 slope 和 height 写在 chart_line（写 n1、n2），chart_line_label 是它的名字；none 是没有直线。chart_slider 是学生用滑杆改变的数据项：写它们的课程数值名（如 n1），最多两个，那一项在 chart_rows 里也写这个名字；空表示图上没有滑杆，其余数据项都画成它们的数。chart_build_up 为 true 时，图先画成空的。data_chart_moves 的 shown 是这一刻图上的样子：数字是数据项数（按 chart_rows 的顺序，3 是前 3 项），all 是全部数据，best_fit 是全部数据和散点图的最佳拟合线。画图的这一节里没有 shown 时，图整个画出；后面的节可接着写。有滑杆的图整个画出。";
+const DATA_CHART_GUIDANCE = "数据图：chart_type 写 bar（条形图）、picture（象形统计图，icon_value 写一个图标代表 1、2、5 或 10）、dot（点图：数据点叠在数轴上）、scatter（散点图）或 line（折线图），按题目要的图写，不由数据推断。chart_rows 是全部数据，每行一项：bar、picture 写 label 和 value；dot 只写 value（可写分数 9/4 或带分数 2 1/4）；scatter、line 写 x 和 y（line 按 x 从小到大）。x_label、y_label 是两条轴的名字，chart_unit 是单位。坐标轴刻度、平均数、中位数和最佳拟合线由程序算出。chart_show 可写：values（条形图上写数、散点和折线点旁写坐标）、mean、median（bar、dot）。chart_line_kind 是画图时散点图上的直线：best_fit 是概括趋势的最佳拟合线，程序算出它并在图上写出它的方程；tilt 是学生倾斜、平移的直线，它的 slope 和 height 写在 chart_line（写 n1、n2），chart_line_label 是它的名字；none 是没有直线。chart_slider 是学生用滑杆改变的数据项：写它们的课程数值名（如 n1），最多两个，那一项在 chart_rows 里也写这个名字；空表示图上没有滑杆，其余数据项都画成它们的数。chart_start 是图刚画出时的样子，data_chart_moves 的 shown 是此后这一刻图上的样子：empty 是空图，数字是数据项数（按 chart_rows 的顺序，3 是前 3 项），all 是全部数据，best_fit 是全部数据和散点图的最佳拟合线。图上一直是最近写的样子。有滑杆（chart_slider 或 tilt 直线）的图一开始就是全部数据，画出后不再改变。";
 
 export const SHARED_RECIPES = {
   process_diagram: {
@@ -41,8 +41,8 @@ export const SHARED_RECIPES = {
     number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }],
     parameter_names: CHART_PARAMETERS,
     model_parameter_names: CHART_PARAMETERS,
-    required_model_schema_parameters: ["chart_type", "chart_rows", "chart_line_kind", "chart_slider"],
-    semantic_parameters: ["chart_type", "chart_rows", "chart_show", "chart_line_kind", "chart_line", "chart_build_up", "chart_slider"],
+    required_model_schema_parameters: ["chart_type", "chart_rows", "chart_line_kind", "chart_start", "chart_slider"],
+    semantic_parameters: ["chart_type", "chart_rows", "chart_show", "chart_line_kind", "chart_line", "chart_start", "chart_slider"],
     // Bar, picture and dot are the chart kind; scatter and line are the plot kind (the note's option B).
     output_kinds: ["data_chart", "plot"],
     numbers_in_parameters: true,
@@ -79,7 +79,7 @@ export const SHARED_PLUGIN = {
       chart_line_kind: { enum: [...CHART_LINE_KINDS] },
       chart_line: { type: "object", properties: { slope: TEXT, height: TEXT } },
       chart_line_label: TEXT,
-      chart_build_up: { type: "boolean" },
+      chart_start: { enum: [...CHART_STARTS] },
       // A lesson number's name, as the outline numbers them (n1 is its first); typed, so it is never another name the
       // request uses (paid run 5, CH-03 wrote the chart's number input "chart_number_1" there and in its row).
       chart_slider: { type: "array", maxItems: CHART_NUMBER_LIMIT, items: { enum: CHART_SLIDER_NAMES } },

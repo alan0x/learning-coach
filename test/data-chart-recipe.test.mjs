@@ -35,7 +35,7 @@ const generate = (cases) => withTrials(`
     if (example.planned?.length) plan.numbers = example.planned; else delete plan.numbers;
     const [one, two, three] = plan.sections;
     const look = { action: "focus", references: [{ source: "reusable", section: 1, item: 1 }], intent: "look", timing: "after_speech" };
-    const content = { capability: "data_chart", parameters: example.parameters };
+    const content = { capability: "data_chart", parameters: example.noStart ? example.parameters : { chart_start: "all", ...example.parameters } };
     const visual = { action: "create", kind: "visual", role: "diagram", content, reusable_item: 1, placement: { relation: "new_region" } };
     two.moments = two.moments.slice(0, 1); three.moments = three.moments.slice(0, 1);
     delete one.student_activities; delete two.student_activities; delete three.student_activities;
@@ -114,23 +114,22 @@ test("the data chart is a trial of the shared plugin: offered only when named, l
   assert.equal(api.RECIPE_CATALOG_ORDER.includes("data_chart"), false);
   assert.equal(api.OFFERED_RECIPES.includes("data_chart"), false);
   assert.equal(api.RECIPE_PLUGIN.data_chart, "shared");
-  assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-10), ["chart_type", "chart_rows", "chart_unit", "icon_value", "chart_show", "chart_line_kind", "chart_line", "chart_line_label", "chart_build_up", "chart_slider"]);
+  assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-10), ["chart_type", "chart_rows", "chart_unit", "icon_value", "chart_show", "chart_line_kind", "chart_line", "chart_line_label", "chart_start", "chart_slider"]);
   const offered = withTrials(`
     const api = await import(${here("../lesson-plan.js")});
     console.log(JSON.stringify({ offered: api.OFFERED_RECIPES.at(-1), registry: api.LESSON_PLAN_CAPABILITY_REGISTRY.data_chart.required_model_schema_parameters }));
   `);
-  assert.deepEqual(offered, { offered: "data_chart", registry: ["chart_type", "chart_rows", "chart_line_kind", "chart_slider"] });
+  assert.deepEqual(offered, { offered: "data_chart", registry: ["chart_type", "chart_rows", "chart_line_kind", "chart_start", "chart_slider"] });
 });
 
 test("a bar chart built up step by step: drawn empty, then as many bars as each moment names, then all of them", () => {
   const result = generate({
     // The section that draws the chart moves it, so it is drawn empty; later sections go on from where it stands.
-    bar: { parameters: { ...BAR, chart_show: ["values"], chart_build_up: true }, firstMoves: ["1"], moves: [["3"], ["all"]] },
+    bar: { parameters: { ...BAR, chart_show: ["values"], chart_start: "empty" }, firstMoves: ["1"], moves: [["3"], ["all"]] },
     // A count at or below what is shown: recorded as reached, nothing played.
-    done: { parameters: { ...BAR, chart_build_up: true }, firstMoves: ["all"], moves: [["2"], []] },
-    // Only later sections move it: section 1 is published before they are written, so the chart is drawn whole there
-    // and stays so (review of #242); the later targets are recorded as reached.
-    later: { parameters: { ...BAR, chart_build_up: true }, moves: [["1"], ["all"]] },
+    done: { parameters: { ...BAR, chart_start: "empty" }, firstMoves: ["all"], moves: [["2"], []] },
+    // Drawn empty, as stated, and moved only by later sections: it shows what each states.
+    later: { parameters: { ...BAR, chart_start: "empty" }, moves: [["1"], ["all"]] },
   });
   ok(result);
   const { bar, done, later } = result;
@@ -144,9 +143,9 @@ test("a bar chart built up step by step: drawn empty, then as many bars as each 
   assert.deepEqual(bar.revisions, [[1], [3], [4]]);
   assert.deepEqual(done.revisions, [[4], [], []]);
   assert.ok(done.records.includes("card_target_reached"), done.records.join(","));
-  assert.equal(later.content.shown, undefined);
-  assert.deepEqual(later.revisions, [[], [], []]);
-  assert.deepEqual(["chart_build_up_without_moves", "card_target_reached"].filter((reason) => !later.records.includes(reason)), []);
+  assert.equal(later.content.shown, 0);
+  assert.deepEqual(later.revisions, [[], [1], [4]]);
+  assert.equal(later.records.includes("card_target_reached"), false);
   // Every published prefix draws section 1's chart as the whole lesson does.
   for (const each of [bar, done, later]) {
     assert.deepEqual(each.prefixes.map((prefix) => prefix.completed_sections), [1, 2, 3]);
@@ -157,8 +156,8 @@ test("a bar chart built up step by step: drawn empty, then as many bars as each 
 test("a value written as a lesson number follows its slider: the dot plot's mean moves and its median stays", () => {
   const result = generate({
     dot: { parameters: { ...DOT, chart_rows: [...DOT.chart_rows.slice(0, 5), { value: "n1" }], chart_show: ["mean", "median"], chart_slider: ["n1"] }, planned: [planned(3, 3, 8, "最长的")] },
-    // A build-up asked for on a chart with a slider: drawn whole, recorded, no extra call.
-    both: { parameters: { ...DOT, chart_rows: [...DOT.chart_rows.slice(0, 5), { value: "n1" }], chart_build_up: true, chart_slider: ["n1"] }, planned: [planned(3, 3, 8, "最长的")], moves: [["1"], []] },
+    // An empty start on a chart with a slider: drawn with every item (it is never rewritten), recorded, no extra call.
+    both: { parameters: { ...DOT, chart_rows: [...DOT.chart_rows.slice(0, 5), { value: "n1" }], chart_start: "empty", chart_slider: ["n1"] }, planned: [planned(3, 3, 8, "最长的")], moves: [["1"], []] },
   });
   ok(result);
   const { dot, both } = result;
@@ -173,14 +172,14 @@ test("a value written as a lesson number follows its slider: the dot plot's mean
   assert.deepEqual([low.values.at(-1).value, high.values.at(-1).value], [3, 8]);
   assert.equal(both.calls, 3);
   assert.equal(both.content.shown, undefined);
-  assert.ok(both.records.includes("chart_build_up_left_out"), both.records.join(","));
+  assert.ok(both.records.includes("chart_start_drawn_whole"), both.records.join(","));
   assert.deepEqual(both.revisions, [[], [], []]);
 });
 
 test("a scatter plot with a line the learner tilts and lifts: the two lesson numbers are its slope and height", () => {
   const result = generate({
     tilt: { parameters: { ...SCATTER, chart_line: { slope: "n1", height: "n2" }, chart_line_label: "你画的直线" }, planned: [planned(1, 0, 3, "斜率"), planned(2, 0, 5, "截距")] },
-    fit: { parameters: { ...SCATTER, chart_show: ["best_fit", "values"] } },
+    fit: { parameters: { ...SCATTER, chart_show: ["best_fit", "values"], chart_start: "best_fit" } },
     // A still line from plain numbers, named by the program in the lesson's language.
     still: { parameters: { ...SCATTER, chart_line: { slope: "2", height: "1" } } },
   });
@@ -207,24 +206,26 @@ test("a scatter plot with a line the learner tilts and lifts: the two lesson num
 
 test("chart_line_kind says which line a scatter plot has; what cannot be drawn is settled by the program, recorded, with no extra call", () => {
   const result = generate({
-    fit: { parameters: { ...SCATTER, chart_line_kind: "best_fit" } },
+    fit: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_start: "best_fit" } },
+    // Stated with its line but started with every point and never moved to best_fit: no line (the chart shows what was stated).
+    unstated: { parameters: { ...SCATTER, chart_line_kind: "best_fit" } },
     // A line the learner moves, with no slope and height: the lesson still has a line, the line of best fit.
-    tilt_bare: { parameters: { ...SCATTER, chart_line_kind: "tilt" } },
+    tilt_bare: { parameters: { ...SCATTER, chart_line_kind: "tilt", chart_start: "best_fit" } },
     // None: a chart_line written anyway is left out.
     none: { parameters: { ...SCATTER, chart_line_kind: "none", chart_line: { slope: "2", height: "1" } } },
     // Only a scatter plot has a line across its points.
     bar: { parameters: { ...BAR, chart_line_kind: "best_fit" } },
     // Built up: the line of best fit is its own last step; all is every point, best_fit is every point and the line
     // (paid run 6, CH-08: the line came with the last points, before the speech drew it).
-    built: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_build_up: true }, firstMoves: ["2"], moves: [["all"], ["best_fit"]] },
+    built: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_start: "empty" }, firstMoves: ["2"], moves: [["all"], ["best_fit"]] },
     // Drawn whole, its section moving it to all and a later one to best_fit (paid run 8, CH-08b): the line comes then.
     wholeMoved: { parameters: { ...SCATTER, chart_line_kind: "best_fit" }, firstMoves: ["all"], moves: [["best_fit"], []] },
-    // Built up and never moved to best_fit (paid run 3, CH-08, before the target existed): the line is drawn after the
-    // lesson's last moment, recorded; a chart stating a line always ends with it.
-    unmoved: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_build_up: true }, firstMoves: ["2"], moves: [["all"], []] },
+    // Built up and never moved to best_fit: no line.
+    unmoved: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_start: "empty" }, firstMoves: ["2"], moves: [["all"], []] },
   });
   ok(result);
-  const { fit, tilt_bare, none, bar, built, unmoved, wholeMoved } = result;
+  const { fit, unstated, tilt_bare, none, bar, built, unmoved, wholeMoved } = result;
+  assert.deepEqual(unstated.content.curves ?? [], []);
   assert.equal(wholeMoved.content.points.length, 5);
   assert.deepEqual(wholeMoved.content.curves ?? [], []);
   assert.deepEqual(wholeMoved.plotted.map((list) => list.map((each) => [each.points, each.curves.length])), [[], [[5, 1]], []]);
@@ -247,23 +248,21 @@ test("chart_line_kind says which line a scatter plot has; what cannot be drawn i
   assert.equal(built.plotted[2].length, 1);
   assert.equal(built.plotted[2][0].points, 5);
   assert.equal(built.plotted[2][0].curves.length, 1);
-  assert.deepEqual(unmoved.plotted.map((list) => list.map((each) => [each.points, each.curves.length])), [[[2, 0]], [[5, 0]], [[5, 1]]]);
-  assert.ok(unmoved.records.includes("card_finished_at_end"), unmoved.records.join(","));
-  assert.equal(built.records.includes("card_finished_at_end"), false);
+  assert.deepEqual(unmoved.plotted.map((list) => list.map((each) => [each.points, each.curves.length])), [[[2, 0]], [[5, 0]], []]);
 });
 
 test("a move to best_fit draws every point and the line of best fit from that moment, on a scatter plot drawn with no line", () => {
   const result = generate({
     // Built up with no line, as paid run 3's lessons: points, then all of them, then the line in a later section.
-    built: { parameters: { ...SCATTER, chart_line_kind: "none", chart_build_up: true }, firstMoves: ["2"], moves: [["all"], ["best_fit"]] },
+    built: { parameters: { ...SCATTER, chart_line_kind: "none", chart_start: "empty" }, firstMoves: ["2"], moves: [["all"], ["best_fit"]] },
     // Straight from 2 points to the line: every point and the line at once.
-    jump: { parameters: { ...SCATTER, chart_line_kind: "none", chart_build_up: true }, firstMoves: ["2"], moves: [["best_fit"], []] },
+    jump: { parameters: { ...SCATTER, chart_line_kind: "none", chart_start: "empty" }, firstMoves: ["2"], moves: [["best_fit"], []] },
     // Drawn whole with no line: the move draws the line.
     whole: { parameters: { ...SCATTER, chart_line_kind: "none" }, moves: [["best_fit"], []] },
-    // The line already drawn: the move is reached.
-    fit: { parameters: { ...SCATTER, chart_line_kind: "best_fit" }, moves: [["best_fit"], []] },
+    // Started with the line: the move is reached.
+    fit: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_start: "best_fit" }, moves: [["best_fit"], []] },
     // Another chart has no line across its points: the move is all.
-    bar: { parameters: { ...BAR, chart_build_up: true, chart_line_kind: "none" }, firstMoves: ["1"], moves: [["best_fit"], []] },
+    bar: { parameters: { ...BAR, chart_start: "empty", chart_line_kind: "none" }, firstMoves: ["1"], moves: [["best_fit"], []] },
   });
   ok(result);
   const { built, jump, whole, fit, bar } = result;
@@ -282,7 +281,7 @@ test("a move to best_fit draws every point and the line of best fit from that mo
 test("a slider only where chart_slider names the value: a value written as a lesson number with no slider asked is drawn as its number, and the data still appears step by step", () => {
   const result = generate({
     // As paid run 4's CH-01 and CH-09: two values written as lesson numbers, built up, no slider named.
-    unnamed: { parameters: { ...BAR, chart_rows: [{ label: "红", value: "n1" }, { label: "蓝", value: "n2" }, { label: "绿", value: "5" }], chart_build_up: true, chart_slider: [] }, planned: [planned(3, 0, 9, "红"), planned(8, 0, 9, "蓝")], firstMoves: ["1"], moves: [["all"], []] },
+    unnamed: { parameters: { ...BAR, chart_rows: [{ label: "红", value: "n1" }, { label: "蓝", value: "n2" }, { label: "绿", value: "5" }], chart_start: "empty", chart_slider: [] }, planned: [planned(3, 0, 9, "红"), planned(8, 0, 9, "蓝")], firstMoves: ["1"], moves: [["all"], []] },
     // As CH-03: the one value the learner changes is named, and it follows its slider.
     named: { parameters: { ...DOT, chart_rows: [...DOT.chart_rows.slice(0, 5), { value: "n1" }], chart_slider: ["n1"] }, planned: [planned(3, 3, 8, "最长的")] },
     // A name no value uses: no slider, recorded.
@@ -295,7 +294,7 @@ test("a slider only where chart_slider names the value: a value written as a les
   assert.equal(unnamed.variables.length, 0);
   assert.deepEqual(unnamed.bindings, []);
   assert.ok(unnamed.records.includes("chart_number_drawn_as_value"), unnamed.records.join(","));
-  assert.equal(unnamed.records.includes("chart_build_up_left_out"), false);
+  assert.equal(unnamed.records.includes("chart_start_drawn_whole"), false);
   assert.deepEqual(unnamed.revisions, [[1], [3], []]);
   assert.deepEqual(named.variables.map((variable) => variable.slider), [true]);
   assert.equal(named.bindings.length, 1);
@@ -310,7 +309,9 @@ test("what a chart type does not show, a line or icon on the wrong chart, and a 
   const result = generate({
     show: { parameters: { ...LINE, chart_show: ["values", "mean", "best_fit"], chart_line: { slope: "1", height: "2" }, icon_value: 5 } },
     third: { parameters: { ...BAR, chart_rows: [{ label: "a", value: "n1" }, { label: "b", value: "n2" }, { label: "c", value: "n3" }], chart_slider: ["n1", "n2", "n3"] }, planned: [planned(2, 0, 9, "a"), planned(3, 0, 9, "b"), planned(4, 0, 9, "c")] },
-    moveless: { parameters: { ...LINE, chart_build_up: true } },
+    moveless: { parameters: { ...LINE, chart_start: "empty" } },
+    // No chart_start (a reply recorded before it existed): drawn with every item, recorded.
+    startless: { parameters: { ...LINE }, noStart: true },
     // A line graph's x on a lesson number, and its rows out of order: drawn at the starting value, in order of x.
     line_x: { parameters: { ...LINE, chart_rows: [{ x: "2", y: "9" }, { x: "0", y: "4" }, { x: "n1", y: "7" }, { x: "3", y: "10" }], chart_slider: ["n1"] }, planned: [planned(1, 0, 3, "天")] },
     // Half a line; icons of 1 for a column of 36; a title past the card's 120 characters; a bar's x names a number it
@@ -328,9 +329,10 @@ test("what a chart type does not show, a line or icon on the wrong chart, and a 
   assert.ok(result.third.records.includes("chart_number_written_as_value"), result.third.records.join(","));
   assert.equal(result.third.bindings.length, 2);
   assert.equal(result.third.content.categories[2].value, 4);
-  // Asked to build up with no moment that moves it: drawn whole, recorded.
-  assert.ok(result.moveless.records.includes("chart_build_up_without_moves"), result.moveless.records.join(","));
-  assert.equal(result.moveless.content.curves.some((curve) => curve.series === "data"), true);
+  // Stated empty with no moment that moves it: empty, as stated (the lesson's own statement; nothing settled).
+  assert.equal((result.moveless.content.points ?? []).length, 0);
+  assert.ok(result.startless.records.includes("chart_start_missing"), result.startless.records.join(","));
+  assert.equal(result.startless.content.points.length, 4);
   assert.deepEqual(["chart_x_written_as_value", "chart_rows_sorted"].filter((reason) => !result.line_x.records.includes(reason)), []);
   assert.deepEqual(result.line_x.content.points.map((point) => [point.x, point.y]), [[0, 4], [1, 7], [2, 9], [3, 10]]);
   assert.equal(result.line_x.variables.length, 0);
@@ -516,30 +518,35 @@ test("a later section is told the numbers the program computed for a chart on th
   assert.deepEqual(Object.keys(api.SECTION_FACTS).filter((name) => name !== "data_chart").sort(), ["base_ten_trade","circle_polygon_bounds","figure","function_plot","geometric_rearrangement","make_ten","place_value_chart","place_value_compare","place_value_times_ten","place_value_trade"]);
 });
 
-test("a section whose first move on the chart names a count below all its items draws the data step by step, recorded, even when chart_build_up is not true", () => {
-  const result = generate({
-    // Paid run 6, CH-02 and CH-06: shows 3 where the chart is drawn, then all, with chart_build_up left out.
-    counted: { parameters: { ...SCATTER, chart_line_kind: "none" }, firstMoves: ["2"], moves: [["all"], []] },
-    bar: { parameters: { ...BAR, chart_line_kind: "none" }, firstMoves: ["1"], moves: [["all"], []] },
-    // Paid run 6, CH-04: the first move is all, so the chart is drawn whole, as before.
-    allFirst: { parameters: { ...SCATTER, chart_line_kind: "none" }, firstMoves: ["all"], moves: [["best_fit"], []] },
-    // Only the section that draws the chart decides: a later section's count finds it drawn whole.
-    later: { parameters: { ...SCATTER, chart_line_kind: "none" }, moves: [["2"], []] },
-  });
+test("the chart shows exactly what was stated: chart_start, then each move's shown, never back (every combination)", () => {
+  // Owner, 2026-12-04, after paid runs 6 to 8. Every combination of chart type, line kind, start and the moves of three
+  // sections; after each section the chart is the furthest state stated so far (items shown, and whether the line is).
+  const cases = {};
+  for (const type of ["scatter", "bar"]) for (const kind of type === "scatter" ? ["none", "best_fit"] : ["none"])
+    for (const start of ["empty", "all", "best_fit"]) for (const first of [null, "2", "all", "best_fit"])
+      for (const two of [null, "3", "all", "best_fit"]) for (const three of [null, "all", "best_fit"]) {
+        cases[[type, kind, start, first, two, three].join("|")] = {
+          parameters: { ...(type === "scatter" ? SCATTER : BAR), chart_line_kind: kind, chart_start: start },
+          firstMoves: first ? [first] : [], moves: [two ? [two] : [], three ? [three] : []],
+        };
+      }
+  const result = generate(cases);
   ok(result);
-  const { counted, bar, allFirst, later } = result;
-  for (const each of [counted, bar, allFirst, later]) assert.equal(each.calls, 3);
-  assert.deepEqual(counted.content.points ?? [], []);
-  assert.deepEqual(counted.plotted.map((list) => list.map((each) => each.points)), [[2], [5], []]);
-  assert.ok(counted.records.includes("chart_build_up_from_moves"), counted.records.join(","));
-  assert.equal(bar.content.shown, 0);
-  assert.deepEqual(bar.revisions[0], [1]);
-  assert.equal(bar.revisions[1].length, 1);
-  assert.ok(bar.records.includes("chart_build_up_from_moves"), bar.records.join(","));
-  assert.equal(allFirst.content.points.length, 5);
-  assert.equal(allFirst.records.includes("chart_build_up_from_moves"), false);
-  assert.deepEqual(allFirst.plotted.map((list) => list.map((each) => [each.points, each.curves.length])), [[], [[5, 1]], []]);
-  assert.equal(later.content.points.length, 5);
-  assert.equal(later.records.includes("chart_build_up_from_moves"), false);
-  assert.ok(later.records.includes("card_target_reached"), later.records.join(","));
+  const differs = [];
+  for (const [id, r] of Object.entries(result)) {
+    const [type, , start, ...moves] = id.split("|");
+    const items = type === "scatter" ? SCATTER.chart_rows.length : BAR.chart_rows.length;
+    const rank = (t) => (t === "best_fit" ? (type === "scatter" ? items + 1 : items) : t === "all" ? items : t === "empty" ? 0 : Number(t));
+    const state = (n) => [Math.min(n, items), n > items ? 1 : 0];
+    let now = type === "scatter" ? [r.content.points?.length ?? 0, (r.content.curves ?? []).length ? 1 : 0] : [r.content.shown ?? items, 0];
+    let stated = rank(start);
+    moves.forEach((move, section) => {
+      if (move !== "") stated = Math.max(stated, rank(move));
+      const list = type === "scatter" ? r.plotted[section] : r.revisions[section];
+      if (list?.length) { const last = list.at(-1); now = type === "scatter" ? [last.points, last.curves.length ? 1 : 0] : [last ?? items, 0]; }
+      if (JSON.stringify(now) !== JSON.stringify(state(stated))) differs.push(`${id} section ${section + 1}: shows ${now}, stated ${state(stated)}`);
+    });
+  }
+  assert.equal(Object.keys(result).length, 432);
+  assert.deepEqual(differs, []);
 });

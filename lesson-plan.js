@@ -21916,7 +21916,7 @@ var CHART_PARAMETERS = [
   "chart_line_kind",
   "chart_line",
   "chart_line_label",
-  "chart_build_up",
+  "chart_start",
   "chart_slider"
 ];
 var CHART_ROW_LIMITS = {
@@ -21927,6 +21927,7 @@ var CHART_ROW_LIMITS = {
   line: PLOT_CHART_LIMITS.pairs
 };
 var CHART_NUMBER_LIMIT = 2;
+var CHART_STARTS = ["empty", "all", "best_fit"];
 var CHART_SLIDER_NAMES = Array.from({ length: 16 }, (_unused, index) => `n${index + 1}`);
 var CHART_MOVE_TARGETS = [
   ...Array.from({ length: Math.max(...Object.values(CHART_ROW_LIMITS)) }, (_unused, index) => String(index + 1)),
@@ -22154,9 +22155,9 @@ function wireChartParameters(parameters3, numbers) {
     if (!kept.includes(number)) records.push({ number, reason: "chart_slider_left_out", detail: `chart_slider: n${number} is not a value the chart follows (no row's value is n${number}, or the chart follows two already); no slider for it` });
   }
   wired.chart_slider = sliders.filter((number) => kept.includes(number)).map((number) => `n${number}`);
-  if (wired.chart_build_up === true && kept.length) {
-    wired.chart_build_up = false;
-    records.push({ reason: "chart_build_up_left_out", detail: `chart_build_up: a chart with a slider (n${kept.join(", n")}) is drawn whole; its data cannot appear one item per step` });
+  if (wired.chart_start === "empty" && kept.length) {
+    wired.chart_start = "all";
+    records.push({ reason: "chart_start_drawn_whole", detail: `chart_start: a chart with a slider (n${kept.join(", n")}) is drawn with every item; it is never rewritten` });
   }
   return { parameters: wired, records };
 }
@@ -22208,7 +22209,7 @@ var PROCESS_DIAGRAM_CONTRACT = {
   max_step_characters: 80,
   max_title_characters: 120
 };
-var DATA_CHART_GUIDANCE = "\u6570\u636E\u56FE\uFF1Achart_type \u5199 bar\uFF08\u6761\u5F62\u56FE\uFF09\u3001picture\uFF08\u8C61\u5F62\u7EDF\u8BA1\u56FE\uFF0Cicon_value \u5199\u4E00\u4E2A\u56FE\u6807\u4EE3\u8868 1\u30012\u30015 \u6216 10\uFF09\u3001dot\uFF08\u70B9\u56FE\uFF1A\u6570\u636E\u70B9\u53E0\u5728\u6570\u8F74\u4E0A\uFF09\u3001scatter\uFF08\u6563\u70B9\u56FE\uFF09\u6216 line\uFF08\u6298\u7EBF\u56FE\uFF09\uFF0C\u6309\u9898\u76EE\u8981\u7684\u56FE\u5199\uFF0C\u4E0D\u7531\u6570\u636E\u63A8\u65AD\u3002chart_rows \u662F\u5168\u90E8\u6570\u636E\uFF0C\u6BCF\u884C\u4E00\u9879\uFF1Abar\u3001picture \u5199 label \u548C value\uFF1Bdot \u53EA\u5199 value\uFF08\u53EF\u5199\u5206\u6570 9/4 \u6216\u5E26\u5206\u6570 2 1/4\uFF09\uFF1Bscatter\u3001line \u5199 x \u548C y\uFF08line \u6309 x \u4ECE\u5C0F\u5230\u5927\uFF09\u3002x_label\u3001y_label \u662F\u4E24\u6761\u8F74\u7684\u540D\u5B57\uFF0Cchart_unit \u662F\u5355\u4F4D\u3002\u5750\u6807\u8F74\u523B\u5EA6\u3001\u5E73\u5747\u6570\u3001\u4E2D\u4F4D\u6570\u548C\u6700\u4F73\u62DF\u5408\u7EBF\u7531\u7A0B\u5E8F\u7B97\u51FA\u3002chart_show \u53EF\u5199\uFF1Avalues\uFF08\u6761\u5F62\u56FE\u4E0A\u5199\u6570\u3001\u6563\u70B9\u548C\u6298\u7EBF\u70B9\u65C1\u5199\u5750\u6807\uFF09\u3001mean\u3001median\uFF08bar\u3001dot\uFF09\u3002chart_line_kind \u662F\u753B\u56FE\u65F6\u6563\u70B9\u56FE\u4E0A\u7684\u76F4\u7EBF\uFF1Abest_fit \u662F\u6982\u62EC\u8D8B\u52BF\u7684\u6700\u4F73\u62DF\u5408\u7EBF\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u5B83\u3001\u753B\u51FA\u5B83\u5E76\u5728\u56FE\u4E0A\u5199\u51FA\u5B83\u7684\u65B9\u7A0B\uFF1Btilt \u662F\u5B66\u751F\u503E\u659C\u3001\u5E73\u79FB\u7684\u76F4\u7EBF\uFF0C\u5B83\u7684 slope \u548C height \u5199\u5728 chart_line\uFF08\u5199 n1\u3001n2\uFF09\uFF0Cchart_line_label \u662F\u5B83\u7684\u540D\u5B57\uFF1Bnone \u662F\u6CA1\u6709\u76F4\u7EBF\u3002chart_slider \u662F\u5B66\u751F\u7528\u6ED1\u6746\u6539\u53D8\u7684\u6570\u636E\u9879\uFF1A\u5199\u5B83\u4EEC\u7684\u8BFE\u7A0B\u6570\u503C\u540D\uFF08\u5982 n1\uFF09\uFF0C\u6700\u591A\u4E24\u4E2A\uFF0C\u90A3\u4E00\u9879\u5728 chart_rows \u91CC\u4E5F\u5199\u8FD9\u4E2A\u540D\u5B57\uFF1B\u7A7A\u8868\u793A\u56FE\u4E0A\u6CA1\u6709\u6ED1\u6746\uFF0C\u5176\u4F59\u6570\u636E\u9879\u90FD\u753B\u6210\u5B83\u4EEC\u7684\u6570\u3002chart_build_up \u4E3A true \u65F6\uFF0C\u56FE\u5148\u753B\u6210\u7A7A\u7684\u3002data_chart_moves \u7684 shown \u662F\u8FD9\u4E00\u523B\u56FE\u4E0A\u7684\u6837\u5B50\uFF1A\u6570\u5B57\u662F\u6570\u636E\u9879\u6570\uFF08\u6309 chart_rows \u7684\u987A\u5E8F\uFF0C3 \u662F\u524D 3 \u9879\uFF09\uFF0Call \u662F\u5168\u90E8\u6570\u636E\uFF0Cbest_fit \u662F\u5168\u90E8\u6570\u636E\u548C\u6563\u70B9\u56FE\u7684\u6700\u4F73\u62DF\u5408\u7EBF\u3002\u753B\u56FE\u7684\u8FD9\u4E00\u8282\u91CC\u6CA1\u6709 shown \u65F6\uFF0C\u56FE\u6574\u4E2A\u753B\u51FA\uFF1B\u540E\u9762\u7684\u8282\u53EF\u63A5\u7740\u5199\u3002\u6709\u6ED1\u6746\u7684\u56FE\u6574\u4E2A\u753B\u51FA\u3002";
+var DATA_CHART_GUIDANCE = "\u6570\u636E\u56FE\uFF1Achart_type \u5199 bar\uFF08\u6761\u5F62\u56FE\uFF09\u3001picture\uFF08\u8C61\u5F62\u7EDF\u8BA1\u56FE\uFF0Cicon_value \u5199\u4E00\u4E2A\u56FE\u6807\u4EE3\u8868 1\u30012\u30015 \u6216 10\uFF09\u3001dot\uFF08\u70B9\u56FE\uFF1A\u6570\u636E\u70B9\u53E0\u5728\u6570\u8F74\u4E0A\uFF09\u3001scatter\uFF08\u6563\u70B9\u56FE\uFF09\u6216 line\uFF08\u6298\u7EBF\u56FE\uFF09\uFF0C\u6309\u9898\u76EE\u8981\u7684\u56FE\u5199\uFF0C\u4E0D\u7531\u6570\u636E\u63A8\u65AD\u3002chart_rows \u662F\u5168\u90E8\u6570\u636E\uFF0C\u6BCF\u884C\u4E00\u9879\uFF1Abar\u3001picture \u5199 label \u548C value\uFF1Bdot \u53EA\u5199 value\uFF08\u53EF\u5199\u5206\u6570 9/4 \u6216\u5E26\u5206\u6570 2 1/4\uFF09\uFF1Bscatter\u3001line \u5199 x \u548C y\uFF08line \u6309 x \u4ECE\u5C0F\u5230\u5927\uFF09\u3002x_label\u3001y_label \u662F\u4E24\u6761\u8F74\u7684\u540D\u5B57\uFF0Cchart_unit \u662F\u5355\u4F4D\u3002\u5750\u6807\u8F74\u523B\u5EA6\u3001\u5E73\u5747\u6570\u3001\u4E2D\u4F4D\u6570\u548C\u6700\u4F73\u62DF\u5408\u7EBF\u7531\u7A0B\u5E8F\u7B97\u51FA\u3002chart_show \u53EF\u5199\uFF1Avalues\uFF08\u6761\u5F62\u56FE\u4E0A\u5199\u6570\u3001\u6563\u70B9\u548C\u6298\u7EBF\u70B9\u65C1\u5199\u5750\u6807\uFF09\u3001mean\u3001median\uFF08bar\u3001dot\uFF09\u3002chart_line_kind \u662F\u753B\u56FE\u65F6\u6563\u70B9\u56FE\u4E0A\u7684\u76F4\u7EBF\uFF1Abest_fit \u662F\u6982\u62EC\u8D8B\u52BF\u7684\u6700\u4F73\u62DF\u5408\u7EBF\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u5B83\u5E76\u5728\u56FE\u4E0A\u5199\u51FA\u5B83\u7684\u65B9\u7A0B\uFF1Btilt \u662F\u5B66\u751F\u503E\u659C\u3001\u5E73\u79FB\u7684\u76F4\u7EBF\uFF0C\u5B83\u7684 slope \u548C height \u5199\u5728 chart_line\uFF08\u5199 n1\u3001n2\uFF09\uFF0Cchart_line_label \u662F\u5B83\u7684\u540D\u5B57\uFF1Bnone \u662F\u6CA1\u6709\u76F4\u7EBF\u3002chart_slider \u662F\u5B66\u751F\u7528\u6ED1\u6746\u6539\u53D8\u7684\u6570\u636E\u9879\uFF1A\u5199\u5B83\u4EEC\u7684\u8BFE\u7A0B\u6570\u503C\u540D\uFF08\u5982 n1\uFF09\uFF0C\u6700\u591A\u4E24\u4E2A\uFF0C\u90A3\u4E00\u9879\u5728 chart_rows \u91CC\u4E5F\u5199\u8FD9\u4E2A\u540D\u5B57\uFF1B\u7A7A\u8868\u793A\u56FE\u4E0A\u6CA1\u6709\u6ED1\u6746\uFF0C\u5176\u4F59\u6570\u636E\u9879\u90FD\u753B\u6210\u5B83\u4EEC\u7684\u6570\u3002chart_start \u662F\u56FE\u521A\u753B\u51FA\u65F6\u7684\u6837\u5B50\uFF0Cdata_chart_moves \u7684 shown \u662F\u6B64\u540E\u8FD9\u4E00\u523B\u56FE\u4E0A\u7684\u6837\u5B50\uFF1Aempty \u662F\u7A7A\u56FE\uFF0C\u6570\u5B57\u662F\u6570\u636E\u9879\u6570\uFF08\u6309 chart_rows \u7684\u987A\u5E8F\uFF0C3 \u662F\u524D 3 \u9879\uFF09\uFF0Call \u662F\u5168\u90E8\u6570\u636E\uFF0Cbest_fit \u662F\u5168\u90E8\u6570\u636E\u548C\u6563\u70B9\u56FE\u7684\u6700\u4F73\u62DF\u5408\u7EBF\u3002\u56FE\u4E0A\u4E00\u76F4\u662F\u6700\u8FD1\u5199\u7684\u6837\u5B50\u3002\u6709\u6ED1\u6746\uFF08chart_slider \u6216 tilt \u76F4\u7EBF\uFF09\u7684\u56FE\u4E00\u5F00\u59CB\u5C31\u662F\u5168\u90E8\u6570\u636E\uFF0C\u753B\u51FA\u540E\u4E0D\u518D\u6539\u53D8\u3002";
 var SHARED_RECIPES = {
   process_diagram: {
     parts: ["whole", "first_step", "current_step", "last_step"],
@@ -22233,8 +22234,8 @@ var SHARED_RECIPES = {
     number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }],
     parameter_names: CHART_PARAMETERS,
     model_parameter_names: CHART_PARAMETERS,
-    required_model_schema_parameters: ["chart_type", "chart_rows", "chart_line_kind", "chart_slider"],
-    semantic_parameters: ["chart_type", "chart_rows", "chart_show", "chart_line_kind", "chart_line", "chart_build_up", "chart_slider"],
+    required_model_schema_parameters: ["chart_type", "chart_rows", "chart_line_kind", "chart_start", "chart_slider"],
+    semantic_parameters: ["chart_type", "chart_rows", "chart_show", "chart_line_kind", "chart_line", "chart_start", "chart_slider"],
     // Bar, picture and dot are the chart kind; scatter and line are the plot kind (the note's option B).
     output_kinds: ["data_chart", "plot"],
     numbers_in_parameters: true,
@@ -22271,7 +22272,7 @@ var SHARED_PLUGIN = {
       chart_line_kind: { enum: [...CHART_LINE_KINDS] },
       chart_line: { type: "object", properties: { slope: TEXT, height: TEXT } },
       chart_line_label: TEXT,
-      chart_build_up: { type: "boolean" },
+      chart_start: { enum: [...CHART_STARTS] },
       // A lesson number's name, as the outline numbers them (n1 is its first); typed, so it is never another name the
       // request uses (paid run 5, CH-03 wrote the chart's number input "chart_number_1" there and in its row).
       chart_slider: { type: "array", maxItems: CHART_NUMBER_LIMIT, items: { enum: CHART_SLIDER_NAMES } }
@@ -22508,7 +22509,7 @@ var SCHEMA_PROPERTY_ORDER = [
   "chart_line_kind",
   "chart_line",
   "chart_line_label",
-  "chart_build_up",
+  "chart_start",
   "chart_slider"
 ];
 function promptSlot(slot, core = "", plugins = INSTALLED_PLUGINS) {
@@ -29568,15 +29569,6 @@ function compileProcessDiagram(base, content, role, placement, plan, path) {
   });
   return { actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)) };
 }
-function chartMoves(plan, path) {
-  const at2 = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\]/u.exec(path);
-  if (!at2) return [];
-  const section = plan.sections[Number(at2[1])];
-  const create = section?.moments[Number(at2[2])]?.actions[Number(at2[3])];
-  const item = create?.reusable_item;
-  if (!section || !Number.isInteger(item)) return [];
-  return section.moments.slice(Number(at2[2])).flatMap((moment) => moment.actions.flatMap((action) => action.action === "card_move" && action.card.section === Number(at2[1]) + 1 && action.card.item === item ? [String(action.to)] : []));
-}
 function checkChartWithOll(actions, whole2, numbers, full) {
   const lesson = {
     dsl: "octos.lesson",
@@ -29619,30 +29611,11 @@ function compileDataChart(base, content, role, placement, plan, path) {
     ...lineLabel ? { line_label: lineLabel } : {}
   };
   const rows = card.rows;
+  const count = rows.length;
   const adjustments = [];
-  const moves = chartMoves(plan, path);
-  const firstCount = moves.length && /^\d+$/u.test(moves[0]) && Number(moves[0]) < rows.length ? Number(moves[0]) : void 0;
-  let buildUp = (input.chart_build_up === true || firstCount !== void 0) && !lessonNumbers.length;
-  if (buildUp && input.chart_build_up !== true) {
-    adjustments.push({ reason: "chart_build_up_from_moves", detail: `${path}.chart_build_up: the section's first move shows ${firstCount} of ${rows.length} items, so the data appears step by step` });
-  }
-  if (buildUp && !moves.length) {
-    buildUp = false;
-    adjustments.push({ reason: "chart_build_up_without_moves", detail: `${path}.chart_build_up: no moment moves the chart, so it is drawn whole` });
-  }
-  const lineHeld = chart === "scatter" && common.show.includes("best_fit") && !card.tilt && !lessonNumbers.length && (buildUp || moves.length > 0);
-  const withoutLine = (input2) => ({ ...input2, show: input2.show.filter((name) => name !== "best_fit") });
-  const atStepFirst = (input2) => ({ ...withoutLine(input2), shown: 0 });
-  let built;
-  try {
-    built = buildDataChart({ as: base, role, place: placement, ...buildUp ? atStepFirst(common) : lineHeld ? withoutLine(common) : common });
-    checkChartWithOll(built.actions, built.whole, lessonNumbers, buildUp || lineHeld ? dataChartCard({ ...common, shown: rows.length }).content : void 0);
-  } catch (error) {
-    fail2(LESSON_PLAN_CARD_LIMIT, path, `the data chart cannot draw this data: ${error.message}`, "data_chart");
-  }
-  const steps = buildUp ? rows.length : 0;
-  const withFit = { ...common, show: [.../* @__PURE__ */ new Set([...common.show, "best_fit"])], shown: rows.length, line_label: compileText(plan, "\u6700\u4F73\u62DF\u5408\u7EBF") };
-  const fitDrawable = chart === "scatter" && (lineHeld || !common.show.includes("best_fit")) && !card.tilt && !lessonNumbers.length && (() => {
+  const withoutLine = { ...common, show: common.show.filter((name) => name !== "best_fit") };
+  const withFit = { ...common, show: [.../* @__PURE__ */ new Set([...common.show, "best_fit"])], shown: count, line_label: compileText(plan, "\u6700\u4F73\u62DF\u5408\u7EBF") };
+  const fitDrawable = chart === "scatter" && !card.tilt && (() => {
     try {
       dataChartCard(withFit);
       return true;
@@ -29650,31 +29623,37 @@ function compileDataChart(base, content, role, placement, plan, path) {
       return false;
     }
   })();
-  const fitStep = fitDrawable ? steps + 1 : steps;
-  const atStep = (shown) => (shown < rows.length || lineHeld) && common.show.includes("best_fit") ? { ...common, show: common.show.filter((name) => name !== "best_fit"), shown } : { ...common, shown };
+  const top = fitDrawable ? count + 1 : count;
+  const rankOf = (target) => target === "best_fit" ? top : target === "all" ? count : target === "empty" ? 0 : Math.min(count, Number(target));
+  const contentAt = (rank) => rank > count ? withFit : { ...withoutLine, shown: rank };
+  const start = CHART_STARTS.includes(input.chart_start) ? input.chart_start : "all";
+  if (start !== input.chart_start) adjustments.push({ reason: "chart_start_missing", detail: `${path}.chart_start: not written; drawn with every item` });
+  const startRank = rankOf(start);
+  const fixed = lessonNumbers.length > 0;
+  let built;
+  try {
+    built = buildDataChart({ as: base, role, place: placement, ...startRank === count ? withoutLine : contentAt(startRank) });
+    checkChartWithOll(built.actions, built.whole, lessonNumbers, !fixed && startRank < top ? dataChartCard(contentAt(top)).content : void 0);
+  } catch (error) {
+    fail2(LESSON_PLAN_CARD_LIMIT, path, `the data chart cannot draw this data: ${error.message}`, "data_chart");
+  }
   return {
     actions: built.actions,
     whole: built.whole,
     parts: /* @__PURE__ */ new Map([["whole", built.whole]]),
     ...adjustments.length ? { adjustments } : {},
-    // Moved by targets: a target names how many rows the card shows after it (or all of them), and the card is rewritten
-    // with them. A count at or below what is shown, or any target on a chart drawn whole, is recorded as reached.
+    // Moved by targets: a step is a rank past the start. A target at or below what is shown, or any target on a chart with
+    // a slider, is recorded as reached.
     card: {
-      steps,
-      stepOf: (_at, target) => target === "best_fit" ? fitStep : target === "all" ? steps : Math.min(steps, Number(target)),
-      play: (from, to) => to > from ? [to > steps ? {
+      steps: fixed ? 0 : top - startRank,
+      stepOf: (_at, target) => fixed ? 0 : Math.max(0, rankOf(target) - startRank),
+      play: (from, to) => to > from ? [{
         do: "revise",
         target: built.whole,
-        content: dataChartCard(withFit).content,
-        reason: compileText(plan, "\u753B\u51FA\u6700\u4F73\u62DF\u5408\u7EBF")
-      } : {
-        do: "revise",
-        target: built.whole,
-        content: dataChartCard(atStep(to)).content,
-        reason: compileText(plan, "\u518D\u51FA\u73B0\u4E00\u4E9B\u6570\u636E")
+        content: dataChartCard(contentAt(startRank + to)).content,
+        reason: compileText(plan, startRank + to > count ? "\u753B\u51FA\u6700\u4F73\u62DF\u5408\u7EBF" : "\u518D\u51FA\u73B0\u4E00\u4E9B\u6570\u636E")
       }] : [],
-      replay: [],
-      ...lineHeld ? { finish: "best_fit" } : {}
+      replay: []
     }
   };
 }
@@ -30675,18 +30654,6 @@ function compileLessonPlan(value2, options = {}) {
     });
     steps.push({ key: `section-${pad2(sectionIndex)}`, purpose: section.purpose, beats });
   });
-  const lastBeat = steps.at(-1)?.beats.at(-1);
-  if (options.complete && lastBeat) {
-    for (const visual of new Set(slotVisuals.values())) {
-      if (!visual.card?.finish) continue;
-      const from = cardSteps.get(visual) ?? 0;
-      const to = visual.card.stepOf(from, visual.card.finish);
-      if (to <= from) continue;
-      cardSteps.set(visual, to);
-      lastBeat.actions.push(...visual.card.play(from, to).map((action) => ({ ...action, when: "after_speech" })));
-      viewAdjustments.push({ section: plan.sections.length, reason: "card_finished_at_end", detail: `the card ${visual.whole} never moved to ${visual.card.finish}; it does after the lesson's last moment` });
-    }
-  }
   const tasks = [];
   const reflections = [];
   const seenTaskSemantics = /* @__PURE__ */ new Set();
@@ -34656,7 +34623,7 @@ function sectionIndexFromError(error, sectionCount) {
   return Number.isInteger(offset) && offset >= 0 && offset < sectionCount ? offset + 1 : void 0;
 }
 function compilePrefix(outline, drafts, options) {
-  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), { ...options, construction_rules: "explicit-v1", complete: drafts.length === outline.sections.length });
+  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), { ...options, construction_rules: "explicit-v1" });
 }
 function prefixPlan(outline, drafts, options) {
   const normalized = prefixSections(outline, drafts, options);
@@ -36193,7 +36160,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     try {
       const normalized = normalizeExecutableNumberInteractions(outline, drafts);
       const plan = assembleLessonPlan(normalized.outline, normalized.drafts, options.compile);
-      compiled = compileAndValidateLessonPlan(plan, { ...options.compile, construction_rules: "explicit-v1", complete: !endedEarly });
+      compiled = compileAndValidateLessonPlan(plan, { ...options.compile, construction_rules: "explicit-v1" });
       compiledOutline = normalized.outline;
       compiledDrafts = normalized.drafts;
       programAdjustments = normalized.adjustments;

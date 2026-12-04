@@ -37,7 +37,7 @@ export type ChartLineKind = (typeof CHART_LINE_KINDS)[number];
 
 /** The parameters the component takes. */
 export const CHART_PARAMETERS = [
-  "title", "chart_type", "chart_rows", "x_label", "y_label", "chart_unit", "icon_value", "chart_show", "chart_line_kind", "chart_line", "chart_line_label", "chart_build_up", "chart_slider",
+  "title", "chart_type", "chart_rows", "x_label", "y_label", "chart_unit", "icon_value", "chart_show", "chart_line_kind", "chart_line", "chart_line_label", "chart_start", "chart_slider",
 ] as const;
 
 /** Rows each chart type holds: at least one, at most OLL's limit. */
@@ -51,6 +51,14 @@ export const CHART_ROW_LIMITS: Readonly<Record<ChartType, number>> = {
 
 /** Lesson numbers one chart follows: one data value, or a line's tilt and height. */
 export const CHART_NUMBER_LIMIT = 2;
+
+/**
+ * What the chart shows when it is drawn (owner, 2026-12-04, after paid runs 6 to 8: the chart shows exactly what was
+ * stated): empty, every item, or every item and a scatter plot's line of best fit. With data_chart_moves it is the only
+ * input that says when anything appears; chart_line_kind says which line the chart has, never when.
+ */
+export const CHART_STARTS = ["empty", "all", "best_fit"] as const;
+export type ChartStart = (typeof CHART_STARTS)[number];
 
 /** The names chart_slider takes: a lesson number's, n1 to n16 (the outline plans at most 16). */
 export const CHART_SLIDER_NAMES: string[] = Array.from({ length: 16 }, (_unused, index) => `n${index + 1}`);
@@ -342,9 +350,10 @@ export function wireChartParameters(parameters: Record<string, unknown>, numbers
   }
   // What the chart's lesson numbers are read from once wired (chartNumbers): the named values the chart follows.
   wired.chart_slider = sliders.filter((number) => kept.includes(number)).map((number) => `n${number}`);
-  if (wired.chart_build_up === true && kept.length) {
-    wired.chart_build_up = false;
-    records.push({ reason: "chart_build_up_left_out", detail: `chart_build_up: a chart with a slider (n${kept.join(", n")}) is drawn whole; its data cannot appear one item per step` });
+  // A chart with a slider is drawn once and never rewritten (a rewritten card keeps no binding): it starts with every item.
+  if (wired.chart_start === "empty" && kept.length) {
+    wired.chart_start = "all";
+    records.push({ reason: "chart_start_drawn_whole", detail: `chart_start: a chart with a slider (n${kept.join(", n")}) is drawn with every item; it is never rewritten` });
   }
   return { parameters: wired, records };
 }
