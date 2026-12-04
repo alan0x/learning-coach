@@ -321,7 +321,9 @@ const withdrawal = (body) => withTrials(`
         on_program_adjustment: (adjustment) => log.adjustments.push([adjustment.kind, adjustment.section, adjustment.capability ?? null, adjustment.reason]),
       });
       const actions = generated.lesson.steps.flatMap((step) => step.beats.flatMap((beat) => beat.actions));
-      log.charts = actions.filter((action) => action.do === "write" && (action.kind === "data_chart" || action.kind === "plot")).length;
+      const charts = actions.filter((action) => action.do === "write" && (action.kind === "data_chart" || action.kind === "plot"));
+      log.charts = charts.length;
+      log.chart = charts[0]?.content;
       log.sections = generated.lesson.steps.length;
     } catch (caught) { log.error = caught.message.slice(0, 300); }
     return log;
@@ -374,4 +376,25 @@ test("a later section's chart that cannot be drawn: that section is written once
   assert.deepEqual(result.requests, ["lesson-plan-bootstrap", "lesson-plan-section2", "lesson-plan-section2"], JSON.stringify(result.rejected));
   assert.deepEqual(result.adjustments.filter(([kind]) => kind === "visual_removed"), [["visual_removed", 2, "data_chart", "card_cannot_show_question"]]);
   assert.equal(result.charts, 1);
+});
+
+test("a later section cannot widen the range of a number a published chart follows: its animation is kept within it, as the function plot's", () => {
+  const result = withdrawal(`
+    const plan = chartPlan(${JSON.stringify({ ...DOT, chart_rows: [{ value: "1" }, { value: "2" }, { value: "n1" }] })});
+    plan.numbers = [{ initial: 3, min: 0, max: 8, label: "k", student_control: { kind: "slider", step: 1 } }];
+    plan.sections[1].moments[0].actions.push({ action: "animate", number: 1, end_value: 20, easing: "linear", duration_intent: "brief", timing: "during_speech" });
+    let asked = 0;
+    // Told the range, the section is written again within it.
+    console.log(JSON.stringify(await run(plan, (request, draft) => {
+      if (request.section !== 2 || (asked += 1) === 1) return draft;
+      draft.moments[0].animations = draft.moments[0].animations.map((animation) => ({ ...animation, end_value: 6 }));
+      return draft;
+    })));
+  `);
+  assert.equal(result.error, undefined, result.error);
+  assert.deepEqual(result.requests, ["lesson-plan-bootstrap", "lesson-plan-section2", "lesson-plan-section2"], JSON.stringify(result.rejected));
+  assert.deepEqual(result.rejected, [["lesson-plan-section2", "LESSON_PLAN_INTERACTION_MISMATCH"]]);
+  // Section 1's chart keeps the axis it was published with: 0 to 8, never stretched to 20.
+  assert.equal(result.charts, 1);
+  assert.ok(result.chart.axis.max < 20, JSON.stringify(result.chart.axis));
 });

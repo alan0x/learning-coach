@@ -47,6 +47,9 @@ export const SHARED_RECIPES = {
     output_kinds: ["data_chart", "plot"],
     numbers_in_parameters: true,
     records_unused_numbers: true,
+    // A published chart's axes hold its lesson numbers' ranges: a later section cannot widen one (review 2 of #242, as the
+    // function plot and the figure).
+    ranges_fixed_once_shown: true,
     student_controls: ["slider"],
     required_features: ["data_chart"],
     // The start-over target is not offered: the chart's steps rewrite the card, and a replay resets only variables.
