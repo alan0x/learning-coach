@@ -7679,7 +7679,7 @@ var v0_1_schema_default = {
         do: { enum: ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap"] },
         when: { enum: ["before_speech", "during_speech", "after_speech"] },
         as: { $ref: "#/$defs/alias" },
-        kind: { enum: ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"] },
+        kind: { enum: ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart"] },
         role: { type: "string" },
         content: { type: "object" },
         place: { $ref: "#/$defs/placement" },
@@ -7807,6 +7807,13 @@ var v0_1_schema_default = {
             properties: { do: { const: "write" }, kind: { const: "place_value_compare" } }
           },
           then: { properties: { content: { $ref: "#/$defs/placeValueCompareContent" } } }
+        },
+        {
+          if: {
+            required: ["do", "kind"],
+            properties: { do: { const: "write" }, kind: { const: "data_chart" } }
+          },
+          then: { properties: { content: { $ref: "#/$defs/dataChartContent" } } }
         },
         {
           if: { properties: { do: { const: "revise" } } },
@@ -8238,6 +8245,62 @@ var v0_1_schema_default = {
         counted_in: { type: "integer", minimum: 1, maximum: 9e9 },
         moved_once: { type: "integer", minimum: 0, maximum: 511 },
         moved_twice: { type: "integer", minimum: 0, maximum: 511 },
+        bindings: {
+          type: "array",
+          minItems: 1,
+          maxItems: 64,
+          items: { $ref: "#/$defs/valueBinding" }
+        }
+      }
+    },
+    dataChartContent: {
+      type: "object",
+      required: ["chart", "axis"],
+      properties: {
+        title: { type: "string", maxLength: 120 },
+        chart: { enum: ["bar", "picture", "dot"] },
+        categories: {
+          type: "array",
+          minItems: 1,
+          maxItems: 12,
+          items: {
+            type: "object",
+            required: ["as", "label", "value"],
+            additionalProperties: false,
+            properties: { as: { type: "string" }, label: { type: "string", minLength: 1, maxLength: 40 }, value: { type: "number" } }
+          }
+        },
+        icon_value: { enum: [1, 2, 5, 10] },
+        values: {
+          type: "array",
+          minItems: 1,
+          maxItems: 30,
+          items: {
+            type: "object",
+            required: ["as", "value"],
+            additionalProperties: false,
+            properties: { as: { type: "string" }, value: { type: "number" } }
+          }
+        },
+        value_label: { type: "string", maxLength: 64 },
+        category_label: { type: "string", maxLength: 64 },
+        unit: { type: "string", maxLength: 24 },
+        axis: {
+          type: "object",
+          required: ["min", "max", "step"],
+          additionalProperties: false,
+          properties: {
+            min: { type: "number" },
+            max: { type: "number" },
+            step: { type: "number", exclusiveMinimum: 0 },
+            parts: { type: "integer", minimum: 1, maximum: 12 },
+            label_style: { enum: ["fraction", "decimal"] }
+          }
+        },
+        show_values: { type: "boolean" },
+        show_mean: { type: "boolean" },
+        show_median: { type: "boolean" },
+        shown: { type: "integer", minimum: 0, maximum: 30 },
         bindings: {
           type: "array",
           minItems: 1,
@@ -11043,6 +11106,15 @@ function placeValueCompareRefusalText(state, tap, language = "en-US") {
   }
 }
 
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/data-chart.js
+var DATA_CHART_KIND = "data_chart";
+var DATA_CHART_FEATURE = "plugin:shared/data-chart@1";
+var DATA_CHART_PLUGIN_VERSION = "0.2.0";
+var DATA_CHART_BINDINGS = {
+  categories: ["value"],
+  values: ["value"]
+};
+
 // node_modules/octos-lesson-language/dist/packages/core/src/cards.js
 function wholeForwardDemonstration(spec) {
   return Object.freeze({
@@ -11898,7 +11970,9 @@ var OLL_BINDING_CAPABILITIES = {
   place_value_chart: PLACE_VALUE_CHART_BINDINGS,
   place_value_trade: PLACE_VALUE_TRADE_BINDINGS,
   // The make-ten card has no parts: every field it binds is card-level (below).
-  make_ten: {}
+  make_ten: {},
+  // The shared plugin's data chart (decision 0031): a category's or a value's `value`.
+  data_chart: DATA_CHART_BINDINGS
 };
 var OLL_CARD_BINDING_CAPABILITIES = Object.freeze({
   place_value_chart: PLACE_VALUE_CHART_CARD_BINDINGS,
@@ -11999,7 +12073,7 @@ var MATH_PLUGIN_MANIFEST = {
   // player's 0.24.0 `geometry:line-circle-crossing` where a line meets a circle.
   version: "0.16.0",
   // Every subject plugin depends on the shared tools (decision 0012).
-  depends: { shared: "0.1.0" },
+  depends: { shared: "0.2.0" },
   ollCore: ">=0.10.0"
 };
 
@@ -12068,6 +12142,8 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   // Decision 0030 amendment 3: where a line meets a circle, computed by the player (a point that keeps its distance from
   // a moving point while it lies on a line; an angle's arm ending on a circle); an older player has no such crossing.
   "geometry:line-circle-crossing": "0.24.0",
+  // A plot curve with `legend: false` (the data chart's line graph, decision 0031); an older player listed its formula.
+  "plot:curve-no-legend": "0.25.0",
   // Decision 0025: a card-level field bound by its bare name (the chart's number); an older player cannot place it.
   "value-bindings:card-field": "0.16.0",
   // Decision 0023 amendment 1: a row of blanks answered in one go; an older player has no such question.
@@ -12105,6 +12181,16 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   "scene3d:caption": "0.13.0"
 });
 var looksLikeNumberLine = (content) => typeof content.range === "object" && content.range !== null && ["points", "jumps", "intervals", "ticks"].some((field) => field in content);
+var SHARED_PLUGIN_INSTALLED = { id: "shared", version: "0.2.0" };
+var looksLikeDataChart = (content) => (content.chart === "bar" || content.chart === "picture" || content.chart === "dot") && typeof content.axis === "object" && content.axis !== null;
+var SHARED_EXTENSION = {
+  plugin: { id: SHARED_PLUGIN_INSTALLED.id, version: SHARED_PLUGIN_INSTALLED.version },
+  features: { [DATA_CHART_FEATURE]: DATA_CHART_PLUGIN_VERSION },
+  detect(content, kind, use) {
+    if (kind === DATA_CHART_KIND || kind === void 0 && looksLikeDataChart(content))
+      use(DATA_CHART_FEATURE);
+  }
+};
 var FIRST_PARTY_EXTENSIONS = Object.freeze([
   {
     plugin: { id: MATH_PLUGIN_MANIFEST.id, version: MATH_PLUGIN_MANIFEST.version },
@@ -12138,10 +12224,11 @@ var FIRST_PARTY_EXTENSIONS = Object.freeze([
       if (kind === PLACE_VALUE_COMPARE_KIND)
         use(PLACE_VALUE_COMPARE_FEATURE);
     }
-  }
+  },
+  SHARED_EXTENSION
 ]);
 var FIRST_PARTY_FEATURES = Object.freeze(Object.assign({}, ...FIRST_PARTY_EXTENSIONS.map((extension) => extension.features)));
-var PLUGIN_NODE_FEATURES = Object.freeze({ [NUMBER_LINE_KIND]: NUMBER_LINE_FEATURE, [FRACTION_MODEL_KIND]: FRACTION_MODEL_FEATURE, [BASE_TEN_TRADE_KIND]: BASE_TEN_TRADE_FEATURE, [PLACE_VALUE_CHART_KIND]: PLACE_VALUE_CHART_FEATURE, [PLACE_VALUE_TRADE_KIND]: PLACE_VALUE_TRADE_FEATURE, [MAKE_TEN_KIND]: MAKE_TEN_FEATURE, [PLACE_VALUE_TIMES_TEN_KIND]: PLACE_VALUE_TIMES_TEN_FEATURE, [PLACE_VALUE_COMPARE_KIND]: PLACE_VALUE_COMPARE_FEATURE });
+var PLUGIN_NODE_FEATURES = Object.freeze({ [NUMBER_LINE_KIND]: NUMBER_LINE_FEATURE, [FRACTION_MODEL_KIND]: FRACTION_MODEL_FEATURE, [BASE_TEN_TRADE_KIND]: BASE_TEN_TRADE_FEATURE, [PLACE_VALUE_CHART_KIND]: PLACE_VALUE_CHART_FEATURE, [PLACE_VALUE_TRADE_KIND]: PLACE_VALUE_TRADE_FEATURE, [MAKE_TEN_KIND]: MAKE_TEN_FEATURE, [PLACE_VALUE_TIMES_TEN_KIND]: PLACE_VALUE_TIMES_TEN_FEATURE, [PLACE_VALUE_COMPARE_KIND]: PLACE_VALUE_COMPARE_FEATURE, [DATA_CHART_KIND]: DATA_CHART_FEATURE });
 
 // node_modules/octos-lesson-language/dist/packages/core/src/index.js
 var ajv = new import__.Ajv2020({ allErrors: true, strict: false });
@@ -12153,7 +12240,8 @@ var SCENE3D_PRESET_VIEWS = {
   top: { yaw: 0, pitch: Math.PI / 2 },
   isometric: { yaw: 0.72, pitch: 0.55 }
 };
-var BINDABLE_NODE_KINDS = ["geometry", "plot", "scene3d", NUMBER_LINE_KIND, FRACTION_MODEL_KIND, ...TAP_CARD_KIND_NAMES];
+var BINDABLE_NODE_KINDS = ["geometry", "plot", "scene3d", NUMBER_LINE_KIND, FRACTION_MODEL_KIND, DATA_CHART_KIND, ...TAP_CARD_KIND_NAMES];
+var KIND_PART_FIELDS = { [DATA_CHART_KIND]: ["categories", "values"] };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/demonstration-pace.js
 var DEMONSTRATION_STEP_MS = 2e3;

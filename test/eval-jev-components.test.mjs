@@ -79,10 +79,17 @@ test("the request asked carries every standing line, the two adopted components'
     await jevComponents({ key: KEY, model: "jev-latest", url, trials: ["figure", "right_triangle_leg"] }).ask("q");
     await jevComponents({ key: KEY, model: "jev-latest", url, trials: ["right_triangle_leg", "point_mirror_in_axis"] }).ask("q");
     await jevComponents({ key: KEY, model: "jev-latest", url }).ask("q");
+    await jevComponents({ key: KEY, model: "jev-latest", url, trials: ["data_chart"] }).ask("q");
   });
-  for (const call of seen) assert.deepEqual(call.body.questions.component.criteria, { ...lines, none });
-  for (const [id, line] of Object.entries(ADOPTED_LINES)) assert.equal(seen[2].body.questions.component.criteria[id], line, id);
+  const [figureNamed, both, plain, chart] = seen.map((call) => call.body.questions.component.criteria);
+  for (const criteria of [figureNamed, both, plain]) assert.deepEqual(criteria, { ...lines, none });
+  for (const [id, line] of Object.entries(ADOPTED_LINES)) assert.equal(plain[id], line, id);
   for (const line of Object.values(ADOPTED_LINES)) assert.ok(line.length > 40);
+  // A named trial's kept-apart line joins after every standing line, before none; unnamed, it stays out (review of #243).
+  const trialLines = JSON.parse(await readFile(new URL("../eval/jev-component-lines-trial.json", import.meta.url), "utf8"));
+  assert.deepEqual(Object.keys(chart), [...Object.keys(lines), "data_chart", "none"]);
+  assert.equal(chart.data_chart, trialLines.data_chart);
+  assert.equal("data_chart" in plain, false);
 });
 
 test("an answer's probabilities become component_scores Coach accepts; the key is sent, never returned", async () => {

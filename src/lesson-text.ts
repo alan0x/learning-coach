@@ -14,7 +14,7 @@ const EN: Readonly<Record<string, string>> = {
   "每行方格数（长）": "Squares per row (length)", "行数（宽）": "Number of rows (width)", "1 平方单位": "1 square unit",
   "{{v0}} 等分圆的面积重排": "Rearranging a circle divided into {{v0}} sectors",
   "半径 r={{v0}}；每块均为真实扇形，重排面积不变。有限等分的边缘仍弯曲；等分越细，底趋近 πr，高趋近 r，面积为 πr²。": "Radius r={{v0}}. Each piece is a true sector, and rearranging preserves area. With finitely many sectors the edges remain curved. As the sectors become finer, the base approaches πr and the height approaches r; the area is πr².",
-  "开始": "Start", "观察变化": "Observe the change", "得到结论": "Draw a conclusion", "下一步": "Next step", "过程图": "Process diagram", "数值": "the value",
+  "开始": "Start", "观察变化": "Observe the change", "得到结论": "Draw a conclusion", "下一步": "Next step", "过程图": "Process diagram", "再出现一些数据": "More of the data appears", "画出最佳拟合线": "The line of best fit is drawn", "最佳拟合线": "Line of best fit", "直线": "Line", "数值": "the value",
   "目标：{{v0}}是 {{v1}}{{v2}}。": "Goal: {{v0}} is {{v1}}{{v2}}.", "完成，{{v0}}现在是 {{v1}}{{v2}}。": "Done: {{v0}} is now {{v1}}{{v2}}.",
   "继续观察已有的同一画面": "Continue observing the same existing visual", "继续观察当前画面": "Continue observing the current visual",
   "观察数值和画面怎样一起变化。": "Watch how the value and the picture change together.",

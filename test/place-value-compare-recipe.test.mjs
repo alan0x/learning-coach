@@ -111,7 +111,7 @@ test("place_value_compare is offered by default since 2026-11-29 (owner); the ca
     const api = await import(${here("../lesson-plan.js")});
     const entry = api.LESSON_PLAN_CAPABILITY_REGISTRY.place_value_compare;
     console.log(JSON.stringify({ offered: api.OFFERED_RECIPES, entry, hooks: Object.keys(api.RECIPE_HOOKS.place_value_compare), schema: api.RECIPE_SCHEMA_PROPERTIES.place_value_compare,
-      order: api.SCHEMA_PROPERTY_ORDER.slice(-13, -12) /* the figure's property and its implementations' eleven follow it */, line: api.recipeGuidance("number_line_compare", api.LESSON_PLAN_CAPABILITY_NAMES) }));
+      order: api.SCHEMA_PROPERTY_ORDER.slice(-23, -22) /* the figure's property, its implementations' eleven and the data chart's ten follow it */, line: api.recipeGuidance("number_line_compare", api.LESSON_PLAN_CAPABILITY_NAMES) }));
   `);
   const { entry } = offered;
   assert.equal(offered.offered.at(-4), "place_value_compare");

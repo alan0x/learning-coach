@@ -1,5 +1,6 @@
 import type { LessonPlanOutline, LessonPlanVisualContent } from "../lesson-plan.js";
 import { MATH_SECTION_FACTS } from "./math-facts.js";
+import { SHARED_SECTION_FACTS } from "./shared-facts.js";
 
 /** What Coach knows about a course visual when it writes a later section. */
 export interface SectionFactsInput {
@@ -39,4 +40,4 @@ export type SectionFactsHook = (input: SectionFactsInput) => SectionFacts;
 
 /** Section-fact hooks of the installed plugins, keyed by recipe. */
 // Null prototype, like RECIPE_HOOKS: unknown names find nothing.
-export const SECTION_FACTS: Readonly<Record<string, SectionFactsHook | undefined>> = Object.assign(Object.create(null), MATH_SECTION_FACTS);
+export const SECTION_FACTS: Readonly<Record<string, SectionFactsHook | undefined>> = Object.assign(Object.create(null), MATH_SECTION_FACTS, SHARED_SECTION_FACTS);

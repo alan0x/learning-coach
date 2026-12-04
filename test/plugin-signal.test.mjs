@@ -52,7 +52,7 @@ test("the shadow scope names what a scoped request would contain and what the le
   // Jev's `none` answer selects the shared tools alone.
   const none = shadowScope({ plugins: ["shared"], plugin_source: "jev" }, INSTALLED_PLUGINS);
   assert.deepEqual(none.scoped_plugins, ["shared"]);
-  assert.deepEqual(none.scoped_recipes, ["process_diagram"]);
+  assert.deepEqual(none.scoped_recipes, ["process_diagram", "data_chart"]);
 });
 
 test("every lesson action and the lesson tool declare the installed plugin IDs", async () => {

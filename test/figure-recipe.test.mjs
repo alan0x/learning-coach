@@ -28,7 +28,7 @@ test("the figure is offered by default since 2026-12-03 (owner), in the catalog 
   assert.ok(api.OFFERED_RECIPES.includes("figure"));
   assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes("figure"));
   assert.equal(api.RECIPE_PLUGIN.figure, "math");
-  assert.equal(api.SCHEMA_PROPERTY_ORDER.at(-12), "figure");
+  assert.equal(api.SCHEMA_PROPERTY_ORDER.at(-22), "figure"); // its implementations' eleven and the data chart's ten follow it
 });
 
 const step = (max) => ({ initial: 0, min: 0, max, label: "step" });
@@ -285,7 +285,7 @@ test("a stubbed generation run: the model's figure is lowered, reads its lesson 
   assert.deepEqual(result.content.angle_marks.map((mark) => mark.show), ["size", "size"]);
   const angle = result.variables.find((variable) => variable.as === "number_01");
   assert.deepEqual([angle.initial, angle.min, angle.max, angle.unit], [65, 10, 170, "°"]);
-  assert.deepEqual(result.plugins, { math: "0.16.0", shared: "0.1.0" });
+  assert.deepEqual(result.plugins, { math: "0.16.0", shared: "0.2.0" });
 });
 
 test("review of #226: the model's own formula length, empty fields left out, its own words in a refusal, the right section", () => {
