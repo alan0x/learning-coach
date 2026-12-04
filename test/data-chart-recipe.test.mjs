@@ -538,7 +538,10 @@ test("the chart shows exactly what was stated: chart_start, then each move's sho
           firstMoves: first ? [first] : [], moves: [two ? [two] : [], three ? [three] : []],
         };
       }
-  const result = generate(cases);
+  // In batches: one script with every case is past Linux's limit on one argument (E2BIG in CI).
+  const ids = Object.keys(cases);
+  const result = {};
+  for (let at = 0; at < ids.length; at += 48) Object.assign(result, generate(Object.fromEntries(ids.slice(at, at + 48).map((id) => [id, cases[id]]))));
   ok(result);
   const differs = [];
   for (const [id, r] of Object.entries(result)) {
