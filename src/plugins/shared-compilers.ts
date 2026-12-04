@@ -122,12 +122,19 @@ function compileDataChart(
     buildUp = false;
     adjustments.push({ reason: "chart_build_up_without_moves", detail: `${path}.chart_build_up: no moment moves the chart, so it is drawn whole` });
   }
+  // A scatter plot drawing the line (chart_line_kind best_fit) whose section moves it draws the line as its own last
+  // step: all is every item, best_fit is every item and the line, as the request states them. A section that moves it
+  // to all and a later one to best_fit then draws the line when that later moment says so (paid runs 4 and 6, CH-08,
+  // built up; paid run 8, CH-08b, drawn whole with a move to all). A line never moved to is drawn at the lesson's end
+  // (`finish`). Drawn with no move in its section, the chart has its line from the start.
+  const lineHeld = chart === "scatter" && common.show.includes("best_fit") && !card.tilt && !lessonNumbers.length && (buildUp || moves.length > 0);
+  const withoutLine = (input: typeof common) => ({ ...input, show: input.show.filter((name) => name !== "best_fit") });
   // The chart as first drawn when its data appears step by step: empty, without the line of best fit.
-  const atStepFirst = (input: typeof common) => ({ ...input, show: input.show.filter((name) => name !== "best_fit"), shown: 0 });
+  const atStepFirst = (input: typeof common) => ({ ...withoutLine(input), shown: 0 });
   let built;
   try {
-    built = buildDataChart({ as: base, role, place: placement, ...(buildUp ? atStepFirst(common) : common) });
-    checkChartWithOll(built.actions, built.whole, lessonNumbers, buildUp ? dataChartCard({ ...common, shown: rows.length }).content : undefined);
+    built = buildDataChart({ as: base, role, place: placement, ...(buildUp ? atStepFirst(common) : lineHeld ? withoutLine(common) : common) });
+    checkChartWithOll(built.actions, built.whole, lessonNumbers, buildUp || lineHeld ? dataChartCard({ ...common, shown: rows.length }).content : undefined);
   } catch (error) {
     // OLL cannot draw this data (its builder, or its checks of the card, with these lesson numbers' ranges): the chart
     // goes at once and the section is written without it, never asked to write the chart again (LESSON_PLAN_CARD_LIMIT,
@@ -135,14 +142,10 @@ function compileDataChart(
     fail(LESSON_PLAN_CARD_LIMIT, path, `the data chart cannot draw this data: ${(error as Error).message}`, "data_chart");
   }
   const steps = buildUp ? rows.length : 0;
-  // A move to best_fit shows every row and the line of best fit. A scatter plot drawn whole with its line (chart_line_kind
-  // best_fit) has it from the start, so the move is the same as all. A scatter plot with no line gets one step
+  // A move to best_fit shows every row and the line of best fit. A scatter plot drawn with its line from the start
+  // (chart_line_kind best_fit, no move in its section) has it already, so the move is the same as all. A scatter plot with no line gets one step
   // more, which draws the line of best fit from then on. A chart with a line the learner tilts, with a value on a
   // slider, or of another type keeps its picture: the move is all.
-  // A scatter plot drawing the line (chart_line_kind best_fit) whose data appears step by step draws the line as its own
-  // last step too: all is every item, best_fit is every item and the line, as the request states them. A section that
-  // moves it to all and a later one to best_fit then draws the line when that later moment says so.
-  const lineHeld = buildUp && chart === "scatter" && common.show.includes("best_fit") && !card.tilt;
   const withFit = { ...common, show: [...new Set([...common.show, "best_fit"])] as typeof common.show, shown: rows.length, line_label: compileText(plan, "最佳拟合线") };
   const fitDrawable = chart === "scatter" && (lineHeld || !common.show.includes("best_fit")) && !card.tilt && !lessonNumbers.length && (() => {
     try { dataChartCard(withFit); return true; } catch { return false; }

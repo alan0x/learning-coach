@@ -29630,16 +29630,17 @@ function compileDataChart(base, content, role, placement, plan, path) {
     buildUp = false;
     adjustments.push({ reason: "chart_build_up_without_moves", detail: `${path}.chart_build_up: no moment moves the chart, so it is drawn whole` });
   }
-  const atStepFirst = (input2) => ({ ...input2, show: input2.show.filter((name) => name !== "best_fit"), shown: 0 });
+  const lineHeld = chart === "scatter" && common.show.includes("best_fit") && !card.tilt && !lessonNumbers.length && (buildUp || moves.length > 0);
+  const withoutLine = (input2) => ({ ...input2, show: input2.show.filter((name) => name !== "best_fit") });
+  const atStepFirst = (input2) => ({ ...withoutLine(input2), shown: 0 });
   let built;
   try {
-    built = buildDataChart({ as: base, role, place: placement, ...buildUp ? atStepFirst(common) : common });
-    checkChartWithOll(built.actions, built.whole, lessonNumbers, buildUp ? dataChartCard({ ...common, shown: rows.length }).content : void 0);
+    built = buildDataChart({ as: base, role, place: placement, ...buildUp ? atStepFirst(common) : lineHeld ? withoutLine(common) : common });
+    checkChartWithOll(built.actions, built.whole, lessonNumbers, buildUp || lineHeld ? dataChartCard({ ...common, shown: rows.length }).content : void 0);
   } catch (error) {
     fail2(LESSON_PLAN_CARD_LIMIT, path, `the data chart cannot draw this data: ${error.message}`, "data_chart");
   }
   const steps = buildUp ? rows.length : 0;
-  const lineHeld = buildUp && chart === "scatter" && common.show.includes("best_fit") && !card.tilt;
   const withFit = { ...common, show: [.../* @__PURE__ */ new Set([...common.show, "best_fit"])], shown: rows.length, line_label: compileText(plan, "\u6700\u4F73\u62DF\u5408\u7EBF") };
   const fitDrawable = chart === "scatter" && (lineHeld || !common.show.includes("best_fit")) && !card.tilt && !lessonNumbers.length && (() => {
     try {

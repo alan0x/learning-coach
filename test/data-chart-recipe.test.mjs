@@ -217,12 +217,17 @@ test("chart_line_kind says which line a scatter plot has; what cannot be drawn i
     // Built up: the line of best fit is its own last step; all is every point, best_fit is every point and the line
     // (paid run 6, CH-08: the line came with the last points, before the speech drew it).
     built: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_build_up: true }, firstMoves: ["2"], moves: [["all"], ["best_fit"]] },
+    // Drawn whole, its section moving it to all and a later one to best_fit (paid run 8, CH-08b): the line comes then.
+    wholeMoved: { parameters: { ...SCATTER, chart_line_kind: "best_fit" }, firstMoves: ["all"], moves: [["best_fit"], []] },
     // Built up and never moved to best_fit (paid run 3, CH-08, before the target existed): the line is drawn after the
     // lesson's last moment, recorded; a chart stating a line always ends with it.
     unmoved: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_build_up: true }, firstMoves: ["2"], moves: [["all"], []] },
   });
   ok(result);
-  const { fit, tilt_bare, none, bar, built, unmoved } = result;
+  const { fit, tilt_bare, none, bar, built, unmoved, wholeMoved } = result;
+  assert.equal(wholeMoved.content.points.length, 5);
+  assert.deepEqual(wholeMoved.content.curves ?? [], []);
+  assert.deepEqual(wholeMoved.plotted.map((list) => list.map((each) => [each.points, each.curves.length])), [[], [[5, 1]], []]);
   const bestFit = (content) => (content.curves ?? []).find((curve) => /^最佳拟合线/u.test(curve.label ?? ""));
   assert.match(bestFit(fit.content).label, /y = 1\.8x \+ 1\.2/u);
   assert.equal(fit.records.includes("chart_line_kind_read_from_show"), false);
