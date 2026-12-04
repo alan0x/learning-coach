@@ -22,9 +22,9 @@ function withTrial(script) {
   }));
 }
 
-test("the figure is offered by default since 2026-12-03 (owner), last in the catalog where its runs offered it, installed by the math plugin", () => {
+test("the figure is offered by default since 2026-12-03 (owner), in the catalog where its runs offered it, before the two components built on it, installed by the math plugin", () => {
   assert.equal(api.TRIAL_RECIPES.includes("figure"), false);
-  assert.equal(api.RECIPE_CATALOG_ORDER.at(-1), "figure");
+  assert.equal(api.RECIPE_CATALOG_ORDER.at(-3), "figure"); // the two components built on it follow it since 2026-12-04
   assert.ok(api.OFFERED_RECIPES.includes("figure"));
   assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes("figure"));
   assert.equal(api.RECIPE_PLUGIN.figure, "math");
