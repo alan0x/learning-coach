@@ -32159,7 +32159,7 @@ var MATH_SECTION_FACTS = {
 };
 
 // src/plugins/shared-facts.ts
-var dataChart = ({ mode, established, numbers, state }) => {
+var dataChart = ({ mode, established, numbers, state, card: moved }) => {
   const raw = established?.parameters;
   if (mode !== "reuse" || !raw || typeof raw !== "object") return {};
   try {
@@ -32175,10 +32175,12 @@ var dataChart = ({ mode, established, numbers, state }) => {
     const rows = card.rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value2]) => [key, key === "label" ? value2 : valueOf2(value2)])));
     if (rows.some((row) => Object.entries(row).some(([key, value2]) => key !== "label" && !Number.isFinite(value2)))) return {};
     const facts = {};
+    let fits = false;
     if (card.chart === "scatter" && !card.tilt && rows.length >= 2) {
       const drawn = dataChartCard({ chart: "scatter", rows, show: ["best_fit"], line_label: "" }).content;
       const equation = drawn.curves?.find((curve) => typeof curve.label === "string" && curve.label.startsWith("y"))?.label;
       if (equation) facts.chart_line_of_best_fit = equation;
+      fits = Boolean(equation);
       const xs = rows.map((row) => row.x), ys = rows.map((row) => row.y);
       const meanX = xs.reduce((sum2, x) => sum2 + x, 0) / xs.length, meanY = ys.reduce((sum2, y) => sum2 + y, 0) / ys.length;
       const spread = xs.reduce((sum2, x) => sum2 + (x - meanX) ** 2, 0);
@@ -32192,7 +32194,13 @@ var dataChart = ({ mode, established, numbers, state }) => {
       const stats = dataChartStats(rows.map((row) => row.value));
       if (stats) Object.assign(facts, { chart_mean: formatDataChartNumber(stats.mean), chart_median: formatDataChartNumber(stats.median) });
     }
-    return Object.keys(facts).length ? { facts: { computed_by_program: facts } } : {};
+    const count = rows.length;
+    const top = fits ? count + 1 : count;
+    const start = parameters3.chart_start === "empty" ? 0 : parameters3.chart_start === "best_fit" ? top : count;
+    const sliding = chartNumbers(parameters3).length > 0;
+    const rank = Math.min(top, start + (sliding ? 0 : moved?.step ?? 0));
+    const shownNow = rank === 0 ? "empty" : rank < count ? String(rank) : rank > count ? "best_fit" : "all";
+    return { facts: { chart_shown_now: shownNow, ...Object.keys(facts).length ? { computed_by_program: facts } : {} } };
   } catch {
     return {};
   }

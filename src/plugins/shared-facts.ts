@@ -4,9 +4,9 @@
 // chart writes them: a scatter plot's line of best fit; a bar chart's or dot plot's mean and median. Facts, no rule.
 import { dataChartCard, dataChartStats, formatDataChartNumber } from "octos-lesson-language/plugin-shared";
 import type { SectionFactsHook } from "./section-facts.js";
-import { chartCardInput, readCell, wireChartParameters } from "./data-chart.js";
+import { chartCardInput, chartNumbers, readCell, wireChartParameters } from "./data-chart.js";
 
-const dataChart: SectionFactsHook = ({ mode, established, numbers, state }) => {
+const dataChart: SectionFactsHook = ({ mode, established, numbers, state, card: moved }) => {
   const raw = established?.parameters;
   if (mode !== "reuse" || !raw || typeof raw !== "object") return {};
   try {
@@ -23,11 +23,13 @@ const dataChart: SectionFactsHook = ({ mode, established, numbers, state }) => {
     const rows = card.rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, key === "label" ? value : valueOf(value as number | string)])));
     if (rows.some((row) => Object.entries(row).some(([key, value]) => key !== "label" && !Number.isFinite(value as number)))) return {};
     const facts: Record<string, unknown> = {};
+    let fits = false;
     if (card.chart === "scatter" && !card.tilt && rows.length >= 2) {
       // The equation exactly as the chart writes it beside its line (OLL's plot card, with no name before it).
       const drawn = dataChartCard({ chart: "scatter", rows: rows as never, show: ["best_fit"], line_label: "" }).content as { curves?: Array<{ label?: string }> };
       const equation = drawn.curves?.find((curve) => typeof curve.label === "string" && curve.label.startsWith("y"))?.label;
       if (equation) facts.chart_line_of_best_fit = equation;
+      fits = Boolean(equation);
       // The line's height at the first and last x, from the line the chart draws (paid run 7, CH-08b: given the equation
       // alone, the model worked out 2.71 × 50 as the line's height at 50, 135.5, where the line is at 135.2).
       const xs = rows.map((row) => row.x as number), ys = rows.map((row) => row.y as number);
@@ -43,7 +45,16 @@ const dataChart: SectionFactsHook = ({ mode, established, numbers, state }) => {
       const stats = dataChartStats(rows.map((row) => row.value as number));
       if (stats) Object.assign(facts, { chart_mean: formatDataChartNumber(stats.mean), chart_median: formatDataChartNumber(stats.median) });
     }
-    return Object.keys(facts).length ? { facts: { computed_by_program: facts } } : {};
+    // What the chart shows as this section starts, in the words chart_start and shown use: chart_start, then the steps
+    // the moves played (owner, 2026-12-04: the chart shows exactly what was stated; a later section is told where it is).
+    // A chart with a slider never moves from its start. Rank: items shown, one more for every item with the line.
+    const count = rows.length;
+    const top = fits ? count + 1 : count;
+    const start = parameters.chart_start === "empty" ? 0 : parameters.chart_start === "best_fit" ? top : count;
+    const sliding = chartNumbers(parameters).length > 0;
+    const rank = Math.min(top, start + (sliding ? 0 : moved?.step ?? 0));
+    const shownNow = rank === 0 ? "empty" : rank < count ? String(rank) : rank > count ? "best_fit" : "all";
+    return { facts: { chart_shown_now: shownNow, ...(Object.keys(facts).length ? { computed_by_program: facts } : {}) } };
   } catch {
     return {};
   }

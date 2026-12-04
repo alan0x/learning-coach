@@ -505,14 +505,22 @@ test("a later section cannot widen the range of a number a published chart follo
 });
 
 test("a later section is told the numbers the program computed for a chart on the board: a scatter plot's line of best fit as the chart writes it, a bar chart's or dot plot's mean and median", () => {
-  const facts = (parameters, mode = "reuse", numbers = [], state = new Map()) => api.SECTION_FACTS.data_chart({ section: 2, mode, established: { capability: "data_chart", parameters }, numbers, state });
-  assert.deepEqual(facts({ ...SCATTER, chart_line_kind: "none" }), { facts: { computed_by_program: { chart_line_of_best_fit: "y = 1.8x + 1.2", chart_line_of_best_fit_at: { "x = 1": "y = 3", "x = 5": "y = 10.2" } } } });
-  assert.deepEqual(facts({ ...BAR }), { facts: { computed_by_program: { chart_mean: "4.5", chart_median: "4" } } });
-  // A value on a slider: at the number's value as the section starts.
-  assert.deepEqual(facts({ ...BAR, chart_rows: [...BAR.chart_rows.slice(0, 3), { label: "黄", value: "n1" }], chart_slider: ["n1"] }, "reuse", [{ initial: 2, min: 0, max: 9, label: "k" }], new Map([[1, 6]])).facts.computed_by_program.chart_mean, "5.5");
+  const facts = (parameters, mode = "reuse", numbers = [], state = new Map(), card) => api.SECTION_FACTS.data_chart({ section: 2, mode, established: { capability: "data_chart", parameters }, numbers, state, ...(card ? { card } : {}) });
+  assert.deepEqual(facts({ ...SCATTER, chart_line_kind: "none", chart_start: "all" }), { facts: { chart_shown_now: "all", computed_by_program: { chart_line_of_best_fit: "y = 1.8x + 1.2", chart_line_of_best_fit_at: { "x = 1": "y = 3", "x = 5": "y = 10.2" } } } });
+  assert.deepEqual(facts({ ...BAR, chart_start: "all" }), { facts: { chart_shown_now: "all", computed_by_program: { chart_mean: "4.5", chart_median: "4" } } });
+  // What the chart shows now, in chart_start's and shown's words: the start, then the steps the moves played.
+  assert.equal(facts({ ...SCATTER, chart_start: "empty" }, "reuse", [], new Map(), { step: 0 }).facts.chart_shown_now, "empty");
+  assert.equal(facts({ ...SCATTER, chart_start: "empty" }, "reuse", [], new Map(), { step: 3 }).facts.chart_shown_now, "3");
+  assert.equal(facts({ ...SCATTER, chart_start: "empty" }, "reuse", [], new Map(), { step: 5 }).facts.chart_shown_now, "all");
+  assert.equal(facts({ ...SCATTER, chart_start: "all" }, "reuse", [], new Map(), { step: 1 }).facts.chart_shown_now, "best_fit");
+  assert.equal(facts({ ...BAR, chart_start: "all" }, "reuse", [], new Map(), { step: 1 }).facts.chart_shown_now, "all");
+  // A value on a slider: at the number's value as the section starts; the chart never moves from its start.
+  const sliding = facts({ ...BAR, chart_rows: [...BAR.chart_rows.slice(0, 3), { label: "黄", value: "n1" }], chart_slider: ["n1"], chart_start: "empty" }, "reuse", [{ initial: 2, min: 0, max: 9, label: "k" }], new Map([[1, 6]]), { step: 2 }).facts;
+  assert.equal(sliding.computed_by_program.chart_mean, "5.5");
+  assert.equal(sliding.chart_shown_now, "all");
   // The line graph and a line the learner tilts have no line of best fit; a chart created in this section is not told.
-  assert.deepEqual(facts({ ...LINE }), {});
-  assert.deepEqual(facts({ ...SCATTER, chart_line_kind: "tilt", chart_line: { slope: "n1", height: "n2" } }, "reuse", [{ initial: 1, min: 0, max: 3, label: "a" }, { initial: 2, min: 0, max: 5, label: "b" }]), {});
+  assert.deepEqual(facts({ ...LINE, chart_start: "all" }), { facts: { chart_shown_now: "all" } });
+  assert.deepEqual(facts({ ...SCATTER, chart_line_kind: "tilt", chart_line: { slope: "n1", height: "n2" }, chart_start: "all" }, "reuse", [{ initial: 1, min: 0, max: 3, label: "a" }, { initial: 2, min: 0, max: 5, label: "b" }]), { facts: { chart_shown_now: "all" } });
   assert.deepEqual(facts({ ...SCATTER }, "create"), {});
   // Only the chart's hook is new: every other recipe's facts are the math plugin's, as before.
   assert.deepEqual(Object.keys(api.SECTION_FACTS).filter((name) => name !== "data_chart").sort(), ["base_ten_trade","circle_polygon_bounds","figure","function_plot","geometric_rearrangement","make_ten","place_value_chart","place_value_compare","place_value_times_ten","place_value_trade"]);
