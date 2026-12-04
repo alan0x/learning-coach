@@ -21912,7 +21912,10 @@ var CHART_ROW_LIMITS = {
 var CHART_NUMBER_LIMIT = 2;
 var CHART_MOVE_TARGETS = [
   ...Array.from({ length: Math.max(...Object.values(CHART_ROW_LIMITS)) }, (_unused, index) => String(index + 1)),
-  "all"
+  "all",
+  // Every row and the line of best fit across a scatter plot's points, from this moment on (paid run 3, 2026-12-04: the
+  // line came after the points, often in the second part, while chart_line_kind is stated when the chart is drawn).
+  "best_fit"
 ];
 var NUMBER_NAME2 = /^n([1-9]\d?)$/u;
 var DECIMAL2 = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u;
@@ -22168,7 +22171,7 @@ var PROCESS_DIAGRAM_CONTRACT = {
   max_step_characters: 80,
   max_title_characters: 120
 };
-var DATA_CHART_GUIDANCE = "\u6570\u636E\u56FE\uFF1Achart_type \u5199 bar\uFF08\u6761\u5F62\u56FE\uFF09\u3001picture\uFF08\u8C61\u5F62\u7EDF\u8BA1\u56FE\uFF0Cicon_value \u5199\u4E00\u4E2A\u56FE\u6807\u4EE3\u8868 1\u30012\u30015 \u6216 10\uFF09\u3001dot\uFF08\u70B9\u56FE\uFF1A\u6570\u636E\u70B9\u53E0\u5728\u6570\u8F74\u4E0A\uFF09\u3001scatter\uFF08\u6563\u70B9\u56FE\uFF09\u6216 line\uFF08\u6298\u7EBF\u56FE\uFF09\uFF0C\u6309\u9898\u76EE\u8981\u7684\u56FE\u5199\uFF0C\u4E0D\u7531\u6570\u636E\u63A8\u65AD\u3002chart_rows \u662F\u5168\u90E8\u6570\u636E\uFF0C\u6BCF\u884C\u4E00\u9879\uFF1Abar\u3001picture \u5199 label \u548C value\uFF1Bdot \u53EA\u5199 value\uFF08\u53EF\u5199\u5206\u6570 9/4 \u6216\u5E26\u5206\u6570 2 1/4\uFF09\uFF1Bscatter\u3001line \u5199 x \u548C y\uFF08line \u6309 x \u4ECE\u5C0F\u5230\u5927\uFF09\u3002x_label\u3001y_label \u662F\u4E24\u6761\u8F74\u7684\u540D\u5B57\uFF0Cchart_unit \u662F\u5355\u4F4D\u3002\u5750\u6807\u8F74\u523B\u5EA6\u3001\u5E73\u5747\u6570\u3001\u4E2D\u4F4D\u6570\u548C\u6700\u4F73\u62DF\u5408\u7EBF\u7531\u7A0B\u5E8F\u7B97\u51FA\u3002chart_show \u53EF\u5199\uFF1Avalues\uFF08\u6761\u5F62\u56FE\u4E0A\u5199\u6570\u3001\u6563\u70B9\u548C\u6298\u7EBF\u70B9\u65C1\u5199\u5750\u6807\uFF09\u3001mean\u3001median\uFF08bar\u3001dot\uFF09\u3002chart_line_kind \u662F\u6563\u70B9\u56FE\u4E0A\u7684\u76F4\u7EBF\uFF1Abest_fit \u662F\u6982\u62EC\u8D8B\u52BF\u7684\u6700\u4F73\u62DF\u5408\u7EBF\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u5B83\u3001\u753B\u51FA\u5B83\u5E76\u5728\u56FE\u4E0A\u5199\u51FA\u5B83\u7684\u65B9\u7A0B\uFF1Btilt \u662F\u5B66\u751F\u503E\u659C\u3001\u5E73\u79FB\u7684\u76F4\u7EBF\uFF0C\u5B83\u7684 slope \u548C height \u5199\u5728 chart_line\uFF08\u5199 n1\u3001n2\uFF09\uFF0Cchart_line_label \u662F\u5B83\u7684\u540D\u5B57\uFF1Bnone \u662F\u6CA1\u6709\u76F4\u7EBF\u3002\u4E00\u9879\u6570\u636E\u5199\u6210\u8BFE\u7A0B\u6570\u503C\u540D\uFF08\u5982 n1\uFF09\u65F6\uFF0C\u5B83\u968F\u6ED1\u6746\u53D8\u3002chart_build_up \u4E3A true \u65F6\uFF0C\u56FE\u5148\u753B\u6210\u7A7A\u7684\uFF1Bdata_chart_moves \u7684 shown \u662F\u8FD9\u4E00\u523B\u56FE\u4E0A\u7684\u6570\u636E\u9879\u6570\uFF08\u6309 chart_rows \u7684\u987A\u5E8F\uFF0C3 \u662F\u524D 3 \u9879\uFF09\uFF0Call \u662F\u5168\u90E8\u3002\u753B\u56FE\u7684\u8FD9\u4E00\u8282\u91CC\u6CA1\u6709 shown \u65F6\uFF0C\u56FE\u6574\u4E2A\u753B\u51FA\uFF1B\u540E\u9762\u7684\u8282\u53EF\u63A5\u7740\u5199\u3002\u6709\u6ED1\u6746\u7684\u56FE\u6574\u4E2A\u753B\u51FA\u3002";
+var DATA_CHART_GUIDANCE = "\u6570\u636E\u56FE\uFF1Achart_type \u5199 bar\uFF08\u6761\u5F62\u56FE\uFF09\u3001picture\uFF08\u8C61\u5F62\u7EDF\u8BA1\u56FE\uFF0Cicon_value \u5199\u4E00\u4E2A\u56FE\u6807\u4EE3\u8868 1\u30012\u30015 \u6216 10\uFF09\u3001dot\uFF08\u70B9\u56FE\uFF1A\u6570\u636E\u70B9\u53E0\u5728\u6570\u8F74\u4E0A\uFF09\u3001scatter\uFF08\u6563\u70B9\u56FE\uFF09\u6216 line\uFF08\u6298\u7EBF\u56FE\uFF09\uFF0C\u6309\u9898\u76EE\u8981\u7684\u56FE\u5199\uFF0C\u4E0D\u7531\u6570\u636E\u63A8\u65AD\u3002chart_rows \u662F\u5168\u90E8\u6570\u636E\uFF0C\u6BCF\u884C\u4E00\u9879\uFF1Abar\u3001picture \u5199 label \u548C value\uFF1Bdot \u53EA\u5199 value\uFF08\u53EF\u5199\u5206\u6570 9/4 \u6216\u5E26\u5206\u6570 2 1/4\uFF09\uFF1Bscatter\u3001line \u5199 x \u548C y\uFF08line \u6309 x \u4ECE\u5C0F\u5230\u5927\uFF09\u3002x_label\u3001y_label \u662F\u4E24\u6761\u8F74\u7684\u540D\u5B57\uFF0Cchart_unit \u662F\u5355\u4F4D\u3002\u5750\u6807\u8F74\u523B\u5EA6\u3001\u5E73\u5747\u6570\u3001\u4E2D\u4F4D\u6570\u548C\u6700\u4F73\u62DF\u5408\u7EBF\u7531\u7A0B\u5E8F\u7B97\u51FA\u3002chart_show \u53EF\u5199\uFF1Avalues\uFF08\u6761\u5F62\u56FE\u4E0A\u5199\u6570\u3001\u6563\u70B9\u548C\u6298\u7EBF\u70B9\u65C1\u5199\u5750\u6807\uFF09\u3001mean\u3001median\uFF08bar\u3001dot\uFF09\u3002chart_line_kind \u662F\u753B\u56FE\u65F6\u6563\u70B9\u56FE\u4E0A\u7684\u76F4\u7EBF\uFF1Abest_fit \u662F\u6982\u62EC\u8D8B\u52BF\u7684\u6700\u4F73\u62DF\u5408\u7EBF\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u5B83\u3001\u753B\u51FA\u5B83\u5E76\u5728\u56FE\u4E0A\u5199\u51FA\u5B83\u7684\u65B9\u7A0B\uFF1Btilt \u662F\u5B66\u751F\u503E\u659C\u3001\u5E73\u79FB\u7684\u76F4\u7EBF\uFF0C\u5B83\u7684 slope \u548C height \u5199\u5728 chart_line\uFF08\u5199 n1\u3001n2\uFF09\uFF0Cchart_line_label \u662F\u5B83\u7684\u540D\u5B57\uFF1Bnone \u662F\u6CA1\u6709\u76F4\u7EBF\u3002\u4E00\u9879\u6570\u636E\u5199\u6210\u8BFE\u7A0B\u6570\u503C\u540D\uFF08\u5982 n1\uFF09\u65F6\uFF0C\u5B83\u968F\u6ED1\u6746\u53D8\u3002chart_build_up \u4E3A true \u65F6\uFF0C\u56FE\u5148\u753B\u6210\u7A7A\u7684\u3002data_chart_moves \u7684 shown \u662F\u8FD9\u4E00\u523B\u56FE\u4E0A\u7684\u6837\u5B50\uFF1A\u6570\u5B57\u662F\u6570\u636E\u9879\u6570\uFF08\u6309 chart_rows \u7684\u987A\u5E8F\uFF0C3 \u662F\u524D 3 \u9879\uFF09\uFF0Call \u662F\u5168\u90E8\u6570\u636E\uFF0Cbest_fit \u662F\u5168\u90E8\u6570\u636E\u548C\u6563\u70B9\u56FE\u7684\u6700\u4F73\u62DF\u5408\u7EBF\u3002\u753B\u56FE\u7684\u8FD9\u4E00\u8282\u91CC\u6CA1\u6709 shown \u65F6\uFF0C\u56FE\u6574\u4E2A\u753B\u51FA\uFF1B\u540E\u9762\u7684\u8282\u53EF\u63A5\u7740\u5199\u3002\u6709\u6ED1\u6746\u7684\u56FE\u6574\u4E2A\u753B\u51FA\u3002";
 var SHARED_RECIPES = {
   process_diagram: {
     parts: ["whole", "first_step", "current_step", "last_step"],
@@ -22537,6 +22540,7 @@ var EN = {
   "\u4E0B\u4E00\u6B65": "Next step",
   "\u8FC7\u7A0B\u56FE": "Process diagram",
   "\u518D\u51FA\u73B0\u4E00\u4E9B\u6570\u636E": "More of the data appears",
+  "\u753B\u51FA\u6700\u4F73\u62DF\u5408\u7EBF": "The line of best fit is drawn",
   "\u6700\u4F73\u62DF\u5408\u7EBF": "Line of best fit",
   "\u76F4\u7EBF": "Line",
   "\u6570\u503C": "the value",
@@ -29589,6 +29593,16 @@ function compileDataChart(base, content, role, placement, plan, path) {
     fail2(LESSON_PLAN_CARD_LIMIT, path, `the data chart cannot draw this data: ${error.message}`, "data_chart");
   }
   const steps = buildUp ? rows.length : 0;
+  const withFit = { ...common, show: [...common.show, "best_fit"], shown: rows.length, line_label: compileText(plan, "\u6700\u4F73\u62DF\u5408\u7EBF") };
+  const fitDrawable = chart === "scatter" && !common.show.includes("best_fit") && !card.tilt && !lessonNumbers.length && (() => {
+    try {
+      dataChartCard(withFit);
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  const fitStep = fitDrawable ? steps + 1 : steps;
   const atStep = (shown) => shown < rows.length && common.show.includes("best_fit") ? { ...common, show: common.show.filter((name) => name !== "best_fit"), shown } : { ...common, shown };
   return {
     actions: built.actions,
@@ -29599,8 +29613,13 @@ function compileDataChart(base, content, role, placement, plan, path) {
     // with them. A count at or below what is shown, or any target on a chart drawn whole, is recorded as reached.
     card: {
       steps,
-      stepOf: (_at, target) => target === "all" ? steps : Math.min(steps, Number(target)),
-      play: (from, to) => to > from ? [{
+      stepOf: (_at, target) => target === "best_fit" ? fitStep : target === "all" ? steps : Math.min(steps, Number(target)),
+      play: (from, to) => to > from ? [to > steps ? {
+        do: "revise",
+        target: built.whole,
+        content: dataChartCard(withFit).content,
+        reason: compileText(plan, "\u753B\u51FA\u6700\u4F73\u62DF\u5408\u7EBF")
+      } : {
         do: "revise",
         target: built.whole,
         content: dataChartCard(atStep(to)).content,

@@ -54,11 +54,14 @@ export const CHART_NUMBER_LIMIT = 2;
 
 /**
  * The targets a later moment writes on a chart whose data appears step by step: how many rows (in the order written)
- * the chart shows after the move, or all of them. A count, never "one more": the model states what its speech shows
+ * the chart shows after the move, all of them, or all of them with the line of best fit (`best_fit`). A count, never "one more": the model states what its speech shows
  * (paid run 1, 2026-12-04: with "next_item" the speech named three heights while one dot appeared).
  */
 export const CHART_MOVE_TARGETS: readonly string[] = [
   ...Array.from({ length: Math.max(...Object.values(CHART_ROW_LIMITS)) }, (_unused, index) => String(index + 1)), "all",
+  // Every row and the line of best fit across a scatter plot's points, from this moment on (paid run 3, 2026-12-04: the
+  // line came after the points, often in the second part, while chart_line_kind is stated when the chart is drawn).
+  "best_fit",
 ];
 
 const NUMBER_NAME = /^n([1-9]\d?)$/u;

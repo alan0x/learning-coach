@@ -240,6 +240,33 @@ test("chart_line_kind says which line a scatter plot has; what cannot be drawn i
   assert.deepEqual(built.plotted[2], []);
 });
 
+test("a move to best_fit draws every point and the line of best fit from that moment, on a scatter plot drawn with no line", () => {
+  const result = generate({
+    // Built up with no line, as paid run 3's lessons: points, then all of them, then the line in a later section.
+    built: { parameters: { ...SCATTER, chart_line_kind: "none", chart_build_up: true }, firstMoves: ["2"], moves: [["all"], ["best_fit"]] },
+    // Straight from 2 points to the line: every point and the line at once.
+    jump: { parameters: { ...SCATTER, chart_line_kind: "none", chart_build_up: true }, firstMoves: ["2"], moves: [["best_fit"], []] },
+    // Drawn whole with no line: the move draws the line.
+    whole: { parameters: { ...SCATTER, chart_line_kind: "none" }, moves: [["best_fit"], []] },
+    // The line already drawn: the move is reached.
+    fit: { parameters: { ...SCATTER, chart_line_kind: "best_fit" }, moves: [["best_fit"], []] },
+    // Another chart has no line across its points: the move is all.
+    bar: { parameters: { ...BAR, chart_build_up: true, chart_line_kind: "none" }, firstMoves: ["1"], moves: [["best_fit"], []] },
+  });
+  ok(result);
+  const { built, jump, whole, fit, bar } = result;
+  const fitCurves = (list) => list.map((each) => each.curves.length);
+  assert.deepEqual(built.plotted.map((list) => list.map((each) => each.points)), [[2], [5], [5]]);
+  assert.deepEqual(built.plotted.map(fitCurves), [[0], [0], [1]]);
+  assert.deepEqual(jump.plotted.map((list) => list.map((each) => [each.points, each.curves.length])), [[[2, 0]], [[5, 1]], []]);
+  assert.deepEqual(whole.content.curves ?? [], []);
+  assert.deepEqual(whole.plotted.map((list) => list.map((each) => [each.points, each.curves.length])), [[], [[5, 1]], []]);
+  assert.equal(fit.plotted.flat().length, 0);
+  assert.ok(fit.records.includes("card_target_reached"), fit.records.join(","));
+  assert.deepEqual(bar.revisions, [[1], [4], []]);
+  for (const each of [built, jump, whole, fit, bar]) assert.equal(each.calls, 3);
+});
+
 test("what a chart type does not show, a line or icon on the wrong chart, and a third lesson number are left out, recorded, with no extra call", () => {
   const result = generate({
     show: { parameters: { ...LINE, chart_show: ["values", "mean", "best_fit"], chart_line: { slope: "1", height: "2" }, icon_value: 5 } },

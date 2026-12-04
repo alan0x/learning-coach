@@ -127,6 +127,15 @@ function compileDataChart(
     fail(LESSON_PLAN_CARD_LIMIT, path, `the data chart cannot draw this data: ${(error as Error).message}`, "data_chart");
   }
   const steps = buildUp ? rows.length : 0;
+  // A move to best_fit shows every row and the line of best fit. A scatter plot already drawing the line (chart_line_kind
+  // best_fit) has it once every row is shown, so the move is the same as all. A scatter plot with no line gets one step
+  // more, which draws the line of best fit from then on. A chart with a line the learner tilts, with a value on a
+  // slider, or of another type keeps its picture: the move is all.
+  const withFit = { ...common, show: [...common.show, "best_fit"] as typeof common.show, shown: rows.length, line_label: compileText(plan, "最佳拟合线") };
+  const fitDrawable = chart === "scatter" && !common.show.includes("best_fit") && !card.tilt && !lessonNumbers.length && (() => {
+    try { dataChartCard(withFit); return true; } catch { return false; }
+  })();
+  const fitStep = fitDrawable ? steps + 1 : steps;
   // While the data is still appearing, the line of best fit is held back: OLL fits it to the points shown, so it would
   // appear after two points and move as each one comes. It is drawn once every point is shown (review of decision 2A).
   const atStep = (shown: number) => (shown < rows.length && common.show.includes("best_fit")
@@ -138,8 +147,10 @@ function compileDataChart(
     // with them. A count at or below what is shown, or any target on a chart drawn whole, is recorded as reached.
     card: {
       steps,
-      stepOf: (_at, target) => (target === "all" ? steps : Math.min(steps, Number(target))),
-      play: (from, to) => (to > from ? [{
+      stepOf: (_at, target) => (target === "best_fit" ? fitStep : target === "all" ? steps : Math.min(steps, Number(target))),
+      play: (from, to) => (to > from ? [to > steps ? {
+        do: "revise", target: built.whole, content: dataChartCard(withFit).content, reason: compileText(plan, "画出最佳拟合线"),
+      } as AuthoringAction : {
         do: "revise", target: built.whole, content: dataChartCard(atStep(to)).content, reason: compileText(plan, "再出现一些数据"),
       } as AuthoringAction] : []),
       replay: [],
