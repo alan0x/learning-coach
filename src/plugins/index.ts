@@ -69,8 +69,8 @@ export const RECIPE_CATALOG_ORDER = [
   // geometry drawing component by default"). Last, where the runs offered it.
   "figure",
   // The two components built on the figure (the third track: a named component with inputs; figure-implementations.ts):
-  // adopted by the owner on 2026-12-04 after paid run 6 and the owner's review ("Enable both components by default").
-  // Last, after the figure, in the order the trial offered them. A lesson is offered them only when Jev's scores pick
+  // adopted by the owner on 2026-12-04 ("Enable both components by default"), after paid run 6 and the owner's reply to
+  // its result (2026-12-03: its two open problems left unresolved for now). Last, after the figure, in the order the trial offered them. A lesson is offered them only when Jev's scores pick
   // them (their Jev lines: OLL 7b9da49).
   "right_triangle_leg",
   "point_mirror_in_axis",

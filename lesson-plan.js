@@ -20834,7 +20834,7 @@ var MATH_RECIPES = {
   // picture and rules are written once, by us, in the figure's words. The model passes numbers and names; it writes no
   // point and no rule. An input is a lesson number and a parameter of the same name, as circle_and_arc's angle and
   // radius are: the lesson's number for it is the slider, and with no number the picture is drawn still from the
-  // parameter. One kind each. Adopted 2026-12-04, after their paid run (run 6) and the owner's review.
+  // parameter. One kind each. Adopted 2026-12-04, after their paid run (run 6) and the owner's reply to its result.
   right_triangle_leg: {
     parts: ["whole"],
     number_inputs: ["leg"],
@@ -21391,8 +21391,8 @@ var RECIPE_CATALOG_ORDER = [
   // geometry drawing component by default"). Last, where the runs offered it.
   "figure",
   // The two components built on the figure (the third track: a named component with inputs; figure-implementations.ts):
-  // adopted by the owner on 2026-12-04 after paid run 6 and the owner's review ("Enable both components by default").
-  // Last, after the figure, in the order the trial offered them. A lesson is offered them only when Jev's scores pick
+  // adopted by the owner on 2026-12-04 ("Enable both components by default"), after paid run 6 and the owner's reply to
+  // its result (2026-12-03: its two open problems left unresolved for now). Last, after the figure, in the order the trial offered them. A lesson is offered them only when Jev's scores pick
   // them (their Jev lines: OLL 7b9da49).
   "right_triangle_leg",
   "point_mirror_in_axis"
