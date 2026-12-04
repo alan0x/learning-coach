@@ -16,8 +16,8 @@ test("the number line and its three question types are offered by default, befor
     assert.equal(api.RECIPE_PLUGIN[name], "math");
   }
   // solid_3d joined after them on 2026-11-18, where its own gate measured it.
-  assert.deepEqual(api.RECIPE_CATALOG_ORDER.slice(-13, -9), types);
-  assert.deepEqual(api.RECIPE_CATALOG_ORDER.slice(-9), ["number_line_steps", "solid_3d", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "figure"]);
+  assert.deepEqual(api.RECIPE_CATALOG_ORDER.slice(-15, -11), types);
+  assert.deepEqual(api.RECIPE_CATALOG_ORDER.slice(-11), ["number_line_steps", "solid_3d", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "figure", "right_triangle_leg", "point_mirror_in_axis"]);
 });
 
 const compile = (numbers, parameters = {}, extra = {}) => {

@@ -203,7 +203,7 @@ test("a second card may show the next step on the same digits: a count, then its
 
 test("place_value_times_ten is offered by default since 2026-11-29 (owner); the card takes no lesson numbers and its guidance says so", () => {
   assert.equal(api.TRIAL_RECIPES.includes("place_value_times_ten"), false);
-  assert.equal(api.RECIPE_CATALOG_ORDER.at(-3), "place_value_times_ten"); // the figure is last since 2026-12-03
+  assert.equal(api.RECIPE_CATALOG_ORDER.at(-5), "place_value_times_ten"); // the figure follows since 2026-12-03, the two components built on it since 2026-12-04
   assert.ok(api.OFFERED_RECIPES.includes("place_value_times_ten"));
   assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes("place_value_times_ten"));
   assert.equal(api.RECIPE_PLUGIN.place_value_times_ten, "math");

@@ -601,7 +601,7 @@ export const MATH_RECIPES = {
   // picture and rules are written once, by us, in the figure's words. The model passes numbers and names; it writes no
   // point and no rule. An input is a lesson number and a parameter of the same name, as circle_and_arc's angle and
   // radius are: the lesson's number for it is the slider, and with no number the picture is drawn still from the
-  // parameter. One kind each. Trials until their paid run and the owner's review.
+  // parameter. One kind each. Adopted 2026-12-04, after their paid run (run 6) and the owner's review.
   right_triangle_leg: {
     parts: ["whole"],
     number_inputs: ["leg"],

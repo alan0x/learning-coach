@@ -1,5 +1,6 @@
 // Implementations on the figure (owner, 2026-12-03): a named component with inputs, whose picture and rules are written
-// once, by us, in the figure's words. The model passes numbers and names; a slider only changes an input. Two trials:
+// once, by us, in the figure's words. The model passes numbers and names; a slider only changes an input. Two of them,
+// trials until the owner adopted both on 2026-12-04 ("Enable both components by default"):
 // - right_triangle_leg: a right triangle with a hypotenuse of fixed length; one leg is the slider, the other follows;
 // - point_mirror_in_axis: a point on the coordinate plane and its mirror image in the x axis or the y axis.
 // An input takes a lesson number the way the other slider components do (circle_and_arc's angle and radius): the
@@ -17,7 +18,10 @@ const api = await import(new URL("../lesson-plan.js", import.meta.url));
 const here = (path) => JSON.stringify(new URL(path, import.meta.url).href);
 const TRIALS = "figure,right_triangle_leg,point_mirror_in_axis";
 
-/** Runs a script with the trials on (the switch is read once, when the module loads). */
+/**
+ * Runs a script as the trials ran it (the switch is read once, when the module loads). All three are in the catalog
+ * since 2026-12-04, so naming them changes nothing.
+ */
 function withTrials(script) {
   return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], {
     env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: TRIALS },
@@ -140,12 +144,12 @@ const hypotenuseStays = (id, played, length) => {
   }
 };
 
-test("the implementations are trials: installed by the math plugin, offered only when named, last, so after the figure (adopted 2026-12-03)", () => {
-  assert.deepEqual(api.TRIAL_RECIPES.slice(-2), ["right_triangle_leg", "point_mirror_in_axis"]);
-  assert.equal(api.RECIPE_CATALOG_ORDER.at(-1), "figure");
+test("the implementations are offered by default since 2026-12-04 (owner), last in the catalog, after the figure, in the trial's order", () => {
+  assert.deepEqual(api.RECIPE_CATALOG_ORDER.slice(-3), ["figure", "right_triangle_leg", "point_mirror_in_axis"]);
+  assert.deepEqual(api.OFFERED_RECIPES.slice(-3), ["figure", "right_triangle_leg", "point_mirror_in_axis"]);
   for (const name of ["right_triangle_leg", "point_mirror_in_axis"]) {
-    assert.equal(api.OFFERED_RECIPES.includes(name), false);
-    assert.equal(api.RECIPE_CATALOG_ORDER.includes(name), false);
+    assert.equal(api.TRIAL_RECIPES.includes(name), false);
+    assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes(name));
     assert.equal(api.RECIPE_PLUGIN[name], "math");
   }
   assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-11), ["leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label", "point_x", "point_y", "mirror_axis", "point_label", "image_label"]);

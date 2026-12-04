@@ -25,5 +25,7 @@
   "make_ten": "Two ten frames for adding two one-digit numbers whose sum passes ten: part of one addend fills the other's frame to ten, so the sum becomes ten plus the rest (grade 1 make-ten strategy).",
   "place_value_times_ten": "A place-value chart counting the same amount in a different unit: one of a place breaks into ten of the place to its right, ten join into one to its left; also 'ten times' or 'one tenth of'.",
   "place_value_compare": "Two multi-digit whole numbers or decimals lined up place by place in one chart and compared digit by digit from the largest place, until the first different digit decides which is greater.",
-  "figure": "Points joined into a geometry figure on a grid or a plain page: segments, rays, lines, polygons, circles, arcs, angle marks and lengths measured live; angle facts, transformations, constructions."
+  "figure": "Points joined into a geometry figure on a grid or a plain page: segments, rays, lines, polygons, circles, arcs, angle marks and lengths measured live; angle facts, transformations, constructions.",
+  "right_triangle_leg": "A right triangle with a hypotenuse of fixed length and one known leg that changes, the other leg following: finding a missing leg with the Pythagorean theorem.",
+  "point_mirror_in_axis": "A point on x-y coordinate axes and its mirror image in the x-axis or the y-axis, moving together with both coordinates shown: reflection in an axis and how the coordinates change."
 }

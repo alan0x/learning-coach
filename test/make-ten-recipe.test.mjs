@@ -117,7 +117,7 @@ const secondCardSection = (pair, moves = ["ten_made"]) => `{ purpose: "Another e
 
 test("make_ten is offered by default since 2026-11-29 (owner); the card takes no lesson numbers and its guidance says so", () => {
   assert.equal(api.TRIAL_RECIPES.includes("make_ten"), false);
-  assert.equal(api.RECIPE_CATALOG_ORDER.at(-4), "make_ten"); // the figure is last since 2026-12-03
+  assert.equal(api.RECIPE_CATALOG_ORDER.at(-6), "make_ten"); // the figure follows since 2026-12-03, the two components built on it since 2026-12-04
   assert.ok(api.OFFERED_RECIPES.includes("make_ten"));
   assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes("make_ten"));
   assert.equal(api.RECIPE_PLUGIN.make_ten, "math");
@@ -127,7 +127,7 @@ test("make_ten is offered by default since 2026-11-29 (owner); the card takes no
     console.log(JSON.stringify({ offered: api.OFFERED_RECIPES, names: api.LESSON_PLAN_CAPABILITY_NAMES, entry, hooks: Object.keys(api.RECIPE_HOOKS.make_ten), schema: api.RECIPE_SCHEMA_PROPERTIES.make_ten, order: api.SCHEMA_PROPERTY_ORDER.filter((name) => name === "make_ten_question") }));
   `);
   const { entry } = offered;
-  assert.equal(offered.offered.at(-4), "make_ten");
+  assert.equal(offered.offered.at(-6), "make_ten");
   assert.ok(offered.names.includes("make_ten"));
   // No lesson numbers, no program number, no minimum: a lesson without practice keeps the card (owner, 2026-11-28).
   assert.deepEqual([entry.number_inputs, entry.numbers_in_parameters, entry.program_number_inputs, entry.min_lesson_numbers, entry.wrong_number_moves, entry.number_roles], [[], true, undefined, undefined, undefined, undefined]);
