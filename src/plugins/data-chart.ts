@@ -24,9 +24,20 @@ export const CHART_SHOWS_BY_TYPE: Readonly<Record<ChartType, readonly ChartShow[
   line: ["values"],
 };
 
+/**
+ * What the model writes in chart_show: the line of best fit is not among them. Whether the chart has a line is its own
+ * required input, chart_line_kind (owner, 2026-12-04, after paid runs 1 and 2: lessons talked about a trend line the
+ * chart never drew, because no input said whether the chart has one).
+ */
+export const MODEL_CHART_SHOWS = ["values", "mean", "median"] as const;
+
+/** The line across a scatter plot: the line of best fit (the program's), a line the learner moves (chart_line), or none. */
+export const CHART_LINE_KINDS = ["best_fit", "tilt", "none"] as const;
+export type ChartLineKind = (typeof CHART_LINE_KINDS)[number];
+
 /** The parameters the component takes. */
 export const CHART_PARAMETERS = [
-  "title", "chart_type", "chart_rows", "x_label", "y_label", "chart_unit", "icon_value", "chart_show", "chart_line", "chart_line_label", "chart_build_up",
+  "title", "chart_type", "chart_rows", "x_label", "y_label", "chart_unit", "icon_value", "chart_show", "chart_line_kind", "chart_line", "chart_line_label", "chart_build_up",
 ] as const;
 
 /** Rows each chart type holds: at least one, at most OLL's limit. */
@@ -155,6 +166,28 @@ export function wireChartParameters(parameters: Record<string, unknown>, numbers
     }
     wired.chart_show = [...new Set(kept)];
   }
+  // The chart's line, as chart_line_kind says (required). A reply without it (one read before the input existed) keeps
+  // the old reading: best_fit in chart_show, or a line the learner moves when chart_line has both inputs.
+  const shows: unknown[] = Array.isArray(wired.chart_show) ? wired.chart_show as unknown[] : [];
+  let kind: ChartLineKind = CHART_LINE_KINDS.includes(parameters.chart_line_kind as ChartLineKind) ? parameters.chart_line_kind as ChartLineKind
+    : shows.includes("best_fit") ? "best_fit" : isWholeLine(parameters.chart_line) ? "tilt" : "none";
+  if (parameters.chart_line_kind === undefined && kind !== "none") records.push({ reason: "chart_line_kind_read_from_show", detail: `chart_line_kind: not written; read as ${kind} from chart_show and chart_line` });
+  if (kind !== "none" && chart !== "scatter") {
+    // Only a scatter plot has a line across its points: on any other chart the program draws none.
+    records.push({ reason: "chart_line_left_out", detail: `chart_line_kind: only a scatter plot has a line across its points; ${kind} left out of the ${chart} chart` });
+    kind = "none";
+  } else if (kind === "tilt" && !isWholeLine(parameters.chart_line)) {
+    // A line the learner moves needs its slope and height; without them the lesson still has a line: the best fit.
+    records.push({ reason: "chart_tilt_line_drawn_as_best_fit", detail: "chart_line_kind: a line the learner moves needs chart_line's slope and height; the line of best fit is drawn instead" });
+    kind = "best_fit";
+  }
+  if (kind !== "tilt" && parameters.chart_line !== undefined && chart === "scatter") {
+    delete wired.chart_line;
+    delete wired.chart_line_label;
+    records.push({ reason: "chart_line_left_out", detail: `chart_line: chart_line_kind is ${kind}, so the learner moves no line; left out` });
+  }
+  wired.chart_line_kind = kind;
+  if (chart === "scatter") wired.chart_show = [...shows.filter((name) => name !== "best_fit"), ...(kind === "best_fit" ? ["best_fit"] : [])];
   if (parameters.chart_line !== undefined && chart !== "scatter") {
     delete wired.chart_line;
     delete wired.chart_line_label;

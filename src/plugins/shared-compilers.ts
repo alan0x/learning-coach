@@ -114,9 +114,11 @@ function compileDataChart(
     buildUp = false;
     adjustments.push({ reason: "chart_build_up_without_moves", detail: `${path}.chart_build_up: no moment moves the chart, so it is drawn whole` });
   }
+  // The chart as first drawn when its data appears step by step: empty, without the line of best fit.
+  const atStepFirst = (input: typeof common) => ({ ...input, show: input.show.filter((name) => name !== "best_fit"), shown: 0 });
   let built;
   try {
-    built = buildDataChart({ as: base, role, place: placement, ...common, ...(buildUp ? { shown: 0 } : {}) });
+    built = buildDataChart({ as: base, role, place: placement, ...(buildUp ? atStepFirst(common) : common) });
     checkChartWithOll(built.actions, built.whole, lessonNumbers, buildUp ? dataChartCard({ ...common, shown: rows.length }).content : undefined);
   } catch (error) {
     // OLL cannot draw this data (its builder, or its checks of the card, with these lesson numbers' ranges): the chart
@@ -125,6 +127,10 @@ function compileDataChart(
     fail(LESSON_PLAN_CARD_LIMIT, path, `the data chart cannot draw this data: ${(error as Error).message}`, "data_chart");
   }
   const steps = buildUp ? rows.length : 0;
+  // While the data is still appearing, the line of best fit is held back: OLL fits it to the points shown, so it would
+  // appear after two points and move as each one comes. It is drawn once every point is shown (review of decision 2A).
+  const atStep = (shown: number) => (shown < rows.length && common.show.includes("best_fit")
+    ? { ...common, show: common.show.filter((name) => name !== "best_fit"), shown } : { ...common, shown });
   return {
     actions: built.actions, whole: built.whole, parts: new Map([["whole", built.whole]]),
     ...(adjustments.length ? { adjustments } : {}),
@@ -134,7 +140,7 @@ function compileDataChart(
       steps,
       stepOf: (_at, target) => (target === "all" ? steps : Math.min(steps, Number(target))),
       play: (from, to) => (to > from ? [{
-        do: "revise", target: built.whole, content: dataChartCard({ ...common, shown: to }).content, reason: compileText(plan, "再出现一些数据"),
+        do: "revise", target: built.whole, content: dataChartCard(atStep(to)).content, reason: compileText(plan, "再出现一些数据"),
       } as AuthoringAction] : []),
       replay: [],
     },

@@ -4,7 +4,7 @@
 // and the recipe rules in its prompts from the installed plugins.
 import { SHARED_PLUGIN_MANIFEST } from "octos-lesson-language/plugin-shared";
 import type { CoachSubjectPlugin } from "./types.js";
-import { CHART_MOVE_TARGETS, CHART_PARAMETERS, CHART_SHOWS, CHART_TYPES } from "./data-chart.js";
+import { CHART_LINE_KINDS, CHART_MOVE_TARGETS, CHART_PARAMETERS, CHART_TYPES, MODEL_CHART_SHOWS } from "./data-chart.js";
 
 export const PROCESS_DIAGRAM_CONTRACT = {
   min_steps: 2,
@@ -15,7 +15,7 @@ export const PROCESS_DIAGRAM_CONTRACT = {
 
 // The data chart's guidance: the chart types, the data each takes, what the program computes, and how values move or
 // appear. No example question (owner rule: never copy one into request text).
-const DATA_CHART_GUIDANCE = "数据图：chart_type 写 bar（条形图）、picture（象形统计图，icon_value 写一个图标代表 1、2、5 或 10）、dot（点图：数据点叠在数轴上）、scatter（散点图）或 line（折线图），按题目要的图写，不由数据推断。chart_rows 每行一项数据：bar、picture 写 label 和 value；dot 只写 value（可写分数 9/4 或带分数 2 1/4）；scatter、line 写 x 和 y（line 按 x 从小到大）。x_label、y_label 写两条轴的名字，chart_unit 写单位。坐标轴刻度、平均数、中位数、最佳拟合线都由程序算出，不要写。讲解要说到概括散点趋势的直线时，chart_show 写 best_fit（或写 chart_line 让学生倾斜），直线和它的方程由程序画在图上，讲解里不要自己算直线的方程。chart_show 可写：values（条形图上写数、散点和折线点旁写坐标）、mean、median（bar、dot）、best_fit（scatter 的最佳拟合线）。要让一项数据随滑杆变，把它写成课程数值名（如 n1）。散点图上让学生倾斜、平移的直线写 chart_line 的 slope 和 height（写 n1、n2），chart_line_label 是它的名字。chart_rows 总要写出全部数据。chart_build_up 为 true 时这些数据先不画出：画图的这一节里，画图之后的时刻在 data_chart_moves 的 shown 写这时图上共有几项数据（按 chart_rows 的顺序，3 是前 3 项）或 all（全部），讲解说到哪几项就写到那里；后面的节可接着写；这一节不写就整图画出。有滑杆的图不能逐项出现。";
+const DATA_CHART_GUIDANCE = "数据图：chart_type 写 bar（条形图）、picture（象形统计图，icon_value 写一个图标代表 1、2、5 或 10）、dot（点图：数据点叠在数轴上）、scatter（散点图）或 line（折线图），按题目要的图写，不由数据推断。chart_rows 是全部数据，每行一项：bar、picture 写 label 和 value；dot 只写 value（可写分数 9/4 或带分数 2 1/4）；scatter、line 写 x 和 y（line 按 x 从小到大）。x_label、y_label 是两条轴的名字，chart_unit 是单位。坐标轴刻度、平均数、中位数和最佳拟合线由程序算出。chart_show 可写：values（条形图上写数、散点和折线点旁写坐标）、mean、median（bar、dot）。chart_line_kind 是散点图上的直线：best_fit 是概括趋势的最佳拟合线，程序算出它、画出它并在图上写出它的方程；tilt 是学生倾斜、平移的直线，它的 slope 和 height 写在 chart_line（写 n1、n2），chart_line_label 是它的名字；none 是没有直线。一项数据写成课程数值名（如 n1）时，它随滑杆变。chart_build_up 为 true 时，图先画成空的；data_chart_moves 的 shown 是这一刻图上的数据项数（按 chart_rows 的顺序，3 是前 3 项），all 是全部。画图的这一节里没有 shown 时，图整个画出；后面的节可接着写。有滑杆的图整个画出。";
 
 export const SHARED_RECIPES = {
   process_diagram: {
@@ -41,8 +41,8 @@ export const SHARED_RECIPES = {
     number_input_policies: [{ kind: "unbounded" }, { kind: "unbounded" }],
     parameter_names: CHART_PARAMETERS,
     model_parameter_names: CHART_PARAMETERS,
-    required_model_schema_parameters: ["chart_type", "chart_rows"],
-    semantic_parameters: ["chart_type", "chart_rows", "chart_show", "chart_line", "chart_build_up"],
+    required_model_schema_parameters: ["chart_type", "chart_rows", "chart_line_kind"],
+    semantic_parameters: ["chart_type", "chart_rows", "chart_show", "chart_line_kind", "chart_line", "chart_build_up"],
     // Bar, picture and dot are the chart kind; scatter and line are the plot kind (the note's option B).
     output_kinds: ["data_chart", "plot"],
     numbers_in_parameters: true,
@@ -75,7 +75,8 @@ export const SHARED_PLUGIN = {
       chart_rows: { type: "array", items: { type: "object", properties: { label: TEXT, value: TEXT, x: TEXT, y: TEXT } } },
       x_label: TEXT, y_label: TEXT, chart_unit: TEXT,
       icon_value: { enum: [1, 2, 5, 10] },
-      chart_show: { type: "array", items: { enum: [...CHART_SHOWS] } },
+      chart_show: { type: "array", items: { enum: [...MODEL_CHART_SHOWS] } },
+      chart_line_kind: { enum: [...CHART_LINE_KINDS] },
       chart_line: { type: "object", properties: { slope: TEXT, height: TEXT } },
       chart_line_label: TEXT,
       chart_build_up: { type: "boolean" },

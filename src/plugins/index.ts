@@ -160,7 +160,7 @@ export const SCHEMA_PROPERTY_ORDER = [
   // The implementations on the figure (owner, 2026-12-03; trials until 2026-12-04); last, so requests without them keep their order.
   "leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label", "point_x", "point_y", "mirror_axis", "point_label", "image_label",
   // The data chart trial recipe (OLL decision 0031; instrument plan phase 2); last, so requests without it keep their order.
-  "chart_type", "chart_rows", "chart_unit", "icon_value", "chart_show", "chart_line", "chart_line_label", "chart_build_up",
+  "chart_type", "chart_rows", "chart_unit", "icon_value", "chart_show", "chart_line_kind", "chart_line", "chart_line_label", "chart_build_up",
 ] as const;
 
 /** One prompt bullet: its core text and the installed plugins' sentences, or "" when empty. */

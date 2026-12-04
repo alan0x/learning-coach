@@ -152,7 +152,7 @@ test("the implementations are offered by default since 2026-12-04 (owner), last 
     assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes(name));
     assert.equal(api.RECIPE_PLUGIN[name], "math");
   }
-  assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-19, -8) /* the data chart trial's eight follow them */, ["leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label", "point_x", "point_y", "mirror_axis", "point_label", "image_label"]);
+  assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-20, -9) /* the data chart trial's nine follow them */, ["leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label", "point_x", "point_y", "mirror_axis", "point_label", "image_label"]);
 });
 
 test("the first request the model receives lists each component's numbers by name", () => {

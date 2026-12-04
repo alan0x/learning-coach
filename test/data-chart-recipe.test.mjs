@@ -90,6 +90,8 @@ const generate = (cases) => withTrials(`
         variables: variables.map((variable) => ({ as: variable.as, initial: variable.initial, min: variable.min, max: variable.max, slider: variable.control?.kind === "slider" })),
         // Each section's revisions of the card: how many items it shows after each.
         revisions: actions.map((list) => list.filter((action) => action.do === "revise").map((action) => action.content.shown)),
+        // A plot's revisions (scatter, line graph): the points and curves each one draws.
+        plotted: actions.map((list) => list.filter((action) => action.do === "revise" && action.kind !== "data_chart" && Array.isArray(action.content.points)).map((action) => ({ points: action.content.points.length, curves: (action.content.curves ?? []).map((curve) => curve.as) }))),
         visuals: actions.flat().filter((action) => action.do === "write" && (action.kind === "data_chart" || action.kind === "plot")).length,
       };
     } catch (error) {
@@ -112,12 +114,12 @@ test("the data chart is a trial of the shared plugin: offered only when named, l
   assert.equal(api.RECIPE_CATALOG_ORDER.includes("data_chart"), false);
   assert.equal(api.OFFERED_RECIPES.includes("data_chart"), false);
   assert.equal(api.RECIPE_PLUGIN.data_chart, "shared");
-  assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-8), ["chart_type", "chart_rows", "chart_unit", "icon_value", "chart_show", "chart_line", "chart_line_label", "chart_build_up"]);
+  assert.deepEqual(api.SCHEMA_PROPERTY_ORDER.slice(-9), ["chart_type", "chart_rows", "chart_unit", "icon_value", "chart_show", "chart_line_kind", "chart_line", "chart_line_label", "chart_build_up"]);
   const offered = withTrials(`
     const api = await import(${here("../lesson-plan.js")});
     console.log(JSON.stringify({ offered: api.OFFERED_RECIPES.at(-1), registry: api.LESSON_PLAN_CAPABILITY_REGISTRY.data_chart.required_model_schema_parameters }));
   `);
-  assert.deepEqual(offered, { offered: "data_chart", registry: ["chart_type", "chart_rows"] });
+  assert.deepEqual(offered, { offered: "data_chart", registry: ["chart_type", "chart_rows", "chart_line_kind"] });
 });
 
 test("a bar chart built up step by step: drawn empty, then as many bars as each moment names, then all of them", () => {
@@ -201,6 +203,41 @@ test("a scatter plot with a line the learner tilts and lifts: the two lesson num
   const drawn = still.content.curves.find((curve) => /^直线/u.test(curve.label ?? ""));
   assert.ok(drawn, JSON.stringify(still.content.curves));
   assert.equal(still.variables.length, 0);
+});
+
+test("chart_line_kind says which line a scatter plot has; what cannot be drawn is settled by the program, recorded, with no extra call", () => {
+  const result = generate({
+    fit: { parameters: { ...SCATTER, chart_line_kind: "best_fit" } },
+    // A line the learner moves, with no slope and height: the lesson still has a line, the line of best fit.
+    tilt_bare: { parameters: { ...SCATTER, chart_line_kind: "tilt" } },
+    // None: a chart_line written anyway is left out.
+    none: { parameters: { ...SCATTER, chart_line_kind: "none", chart_line: { slope: "2", height: "1" } } },
+    // Only a scatter plot has a line across its points.
+    bar: { parameters: { ...BAR, chart_line_kind: "best_fit" } },
+    // Built up: the line of best fit is held back until every point is shown (OLL fits it to the points shown).
+    built: { parameters: { ...SCATTER, chart_line_kind: "best_fit", chart_build_up: true }, firstMoves: ["2"], moves: [["all"], []] },
+  });
+  ok(result);
+  const { fit, tilt_bare, none, bar, built } = result;
+  const bestFit = (content) => (content.curves ?? []).find((curve) => /^最佳拟合线/u.test(curve.label ?? ""));
+  assert.match(bestFit(fit.content).label, /y = 1\.8x \+ 1\.2/u);
+  assert.equal(fit.records.includes("chart_line_kind_read_from_show"), false);
+  assert.ok(bestFit(tilt_bare.content), JSON.stringify(tilt_bare.content.curves));
+  assert.ok(tilt_bare.records.includes("chart_tilt_line_drawn_as_best_fit"), tilt_bare.records.join(","));
+  assert.equal(tilt_bare.variables.length, 0);
+  assert.deepEqual(none.content.curves ?? [], []);
+  assert.ok(none.records.includes("chart_line_left_out"), none.records.join(","));
+  assert.equal(bar.kind, "data_chart");
+  assert.ok(bar.records.includes("chart_line_left_out"), bar.records.join(","));
+  for (const each of [fit, tilt_bare, none, bar, built]) assert.equal(each.calls, 3);
+  // Drawn empty with no line; 2 points with no line; all 5 with the line of best fit.
+  assert.deepEqual(built.content.points ?? [], []);
+  assert.deepEqual(built.content.curves ?? [], []);
+  assert.deepEqual(built.plotted[0], [{ points: 2, curves: [] }]);
+  assert.equal(built.plotted[1].length, 1);
+  assert.equal(built.plotted[1][0].points, 5);
+  assert.equal(built.plotted[1][0].curves.length, 1);
+  assert.deepEqual(built.plotted[2], []);
 });
 
 test("what a chart type does not show, a line or icon on the wrong chart, and a third lesson number are left out, recorded, with no extra call", () => {
