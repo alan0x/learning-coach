@@ -20808,7 +20808,7 @@ var MATH_RECIPES = {
   // The figure (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1): points, segments, rays, lines, polygons,
   // circles, arcs and angle marks from typed values, on a numbered plane, a plain grid or a plain page. The model writes
   // the figure; every length and angle shown is computed by the player, and a figure is never revised. Its lesson numbers
-  // are read from its formulas (figure.ts). Adopted 2026-12-03, after six paid runs and the owner's reviews.
+  // are read from its formulas (figure.ts). Adopted 2026-12-03, after five paid runs and the owner's reviews.
   figure: {
     parts: ["whole"],
     number_inputs: ["figure_number_1", "figure_number_2", "figure_number_3", "figure_number_4"],
@@ -21387,9 +21387,9 @@ var RECIPE_CATALOG_ORDER = [
   "place_value_times_ten",
   "place_value_compare",
   // The figure, the geometry drawing component (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1): adopted by the
-  // owner on 2026-12-03 after six paid runs on its 8 example questions and the owner's reviews ("I approve enabling the
+  // owner on 2026-12-03 after five paid runs on its 8 example questions and the owner's reviews ("I approve enabling the
   // geometry drawing component by default"). Last, where the runs offered it. The two components built on it
-  // (right_triangle_leg, point_mirror_in_axis) stay trials.
+  // (right_triangle_leg, point_mirror_in_axis; paid run 6) stay trials.
   "figure"
 ];
 var RETIRED_RECIPES = ["cube_with_section"];

@@ -65,9 +65,9 @@ export const RECIPE_CATALOG_ORDER = [
   "place_value_times_ten",
   "place_value_compare",
   // The figure, the geometry drawing component (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1): adopted by the
-  // owner on 2026-12-03 after six paid runs on its 8 example questions and the owner's reviews ("I approve enabling the
+  // owner on 2026-12-03 after five paid runs on its 8 example questions and the owner's reviews ("I approve enabling the
   // geometry drawing component by default"). Last, where the runs offered it. The two components built on it
-  // (right_triangle_leg, point_mirror_in_axis) stay trials.
+  // (right_triangle_leg, point_mirror_in_axis; paid run 6) stay trials.
   "figure",
 ] as const satisfies readonly (keyof AllRecipes)[];
 
