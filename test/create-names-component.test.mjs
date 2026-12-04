@@ -7,7 +7,10 @@
 // - the program takes `component` out before anything reads the parameters, so every component compiles as before, and
 //   a reply without it (recorded before) reads as it did;
 // - a create that names another component than its course visual's features match is drawn as the named component, in
-//   every section, recorded (`create_component_differs`); no refusal, no retry.
+//   every section, only where that component draws every feature the visual asks for and the outline holds with it;
+//   otherwise the features' component stays and the create's fields are read as its own (review of #244, round 1).
+//   Either way it is recorded (`create_component_differs`) once the outline is accepted; no refusal, no outline asked
+//   again.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
@@ -70,6 +73,29 @@ test("one component offered, or none: every first request is byte-identical to m
   assert.equal(hash.digest("hex").slice(0, 16), MAIN_SINGLE_AND_NONE_DIGEST);
 });
 
+test("the first request's prompt states that a create names its component only when several are offered", async () => {
+  const systemPrompt = async (offered, fields = {}) => {
+    let prompt;
+    try {
+      await api.generateLessonPlanWithModel(async (request) => { prompt = request.system_prompt; throw new Error("stop"); },
+        { turn_id: "p", learner_request: "Draw a triangle", language: "en-US", ...fields, offered_recipes: offered });
+    } catch {}
+    return prompt;
+  };
+  const several = "content.parameters.component 是这个画面的组件，其余字段是它的数学内容";
+  const before = "content.parameters 仅写数学内容，能力由程序确定";
+  for (const fields of [{}, { input_modality: "text" }, { input_modality: "text", camera_input: true }, { input_modality: "text", selection_input: true }]) {
+    for (const offered of [[], ["figure"]]) {
+      const prompt = await systemPrompt(offered, fields);
+      assert.ok(prompt.includes(before) && !prompt.includes(several), JSON.stringify([fields, offered]));
+    }
+    for (const offered of [["figure", "solid_3d"], ["figure", "solid_3d", "place_value_trade"]]) {
+      const prompt = await systemPrompt(offered, fields);
+      assert.ok(prompt.includes(several) && !prompt.includes(before), JSON.stringify([fields, offered]));
+    }
+  }
+});
+
 test("later sections, outlines and the parameters-only request keep one component's schema: no branches", () => {
   for (const builder of ["buildLessonPlanOutlineJsonSchema", "buildLessonPlanAdmissionOutlineJsonSchema", "buildCameraLessonPlanAdmissionOutlineJsonSchema"]) {
     assert.equal(JSON.stringify(api[builder](2, [], ["figure", "solid_3d"])).includes("anyOf"), false, builder);
@@ -95,7 +121,7 @@ async function generate(capability, offered, habit, outlineHabit) {
       if (request.part === "practice") return JSON.stringify({ answer_activities: [] });
       if (request.label === "lesson-plan-bootstrap") {
         const first = H.bootstrapSectionFromExact(outline, structuredClone(drafts[0]));
-        habit?.(first.moments.flatMap((moment) => moment.visual_creates ?? []));
+        habit?.(first.moments.flatMap((moment) => moment.visual_creates ?? []), first);
         const written = structuredClone(outline);
         outlineHabit?.(written);
         return H.bootstrapModelResponse(request, written, first);
@@ -105,7 +131,8 @@ async function generate(capability, offered, habit, outlineHabit) {
     }, { turn_id: "names", learner_request: plan.title, language: "en-US", input_modality: "text", offered_recipes: offered },
     { max_attempts_per_part: 1, on_program_adjustment: (adjustment) => adjustments.push(adjustment) });
   } catch (caught) { error = caught.message; }
-  return { calls, adjustments, prompts, error, lesson: generated && JSON.stringify(generated.lesson), outline: generated?.outline };
+  return { calls, adjustments, prompts, error, lesson: generated && JSON.stringify(generated.lesson), outline: generated?.outline,
+    differs: adjustments.filter((each) => each.reason === "create_component_differs").map(({ kind, section, capability, detail }) => ({ kind, section, capability, detail })) };
 }
 
 /** A reply's numbers as the provider schema writes them, { mantissa, scale }. */
@@ -139,9 +166,15 @@ test("the program reads the name and takes it out; a reply without names is retu
     { course_visual: 1, content: { parameters: { component: "figure", figure: {} } } },
     { course_visual: 3, content: { parameters: { component: "number_line" } } },
   ] }] };
-  const { section: read, components } = api.takeCreateComponents(section, ["figure", "solid_3d"]);
-  // The first create of a course visual decides it; a component not offered names nothing.
+  const { section: read, components, creates } = api.takeCreateComponents(section, ["figure", "solid_3d"]);
+  // The first create of a course visual is its candidate; a component not offered names nothing.
   assert.deepEqual([...components], [[2, "figure"], [1, "solid_3d"]]);
+  assert.deepEqual(creates, [
+    { moment: 0, index: 0, position: 2, component: "figure" },
+    { moment: 0, index: 1, position: 1, component: "solid_3d" },
+    { moment: 0, index: 2, position: 1, component: "figure" },
+    { moment: 0, index: 3, position: 3 },
+  ]);
   assert.equal(JSON.stringify(read).includes("component"), false);
   assert.equal(JSON.stringify(section).includes("component"), true, "the reply itself is not changed");
   const old = { moments: [{ narration: "n", visual_creates: [{ course_visual: 1, content: { parameters: { figure: {} } } }] }] };
@@ -150,30 +183,80 @@ test("the program reads the name and takes it out; a reply without names is retu
   assert.equal(unchanged.components.size, 0);
 });
 
-test("a create naming another component than its course visual's features: drawn as the named one in every section, recorded", async () => {
-  const offered = ["figure", "solid_3d"];
-  const before = await generate("solid_3d", offered);
-  // The outline asks for the figure's features; the create names the solid and writes the solid's fields.
-  const differs = await generate("solid_3d", offered, named("solid_3d"), (outline) => { outline.course_visuals[0].required_features = ["figure"]; });
+test("a create naming a component that draws its visual's features: drawn as the named one in every section, recorded", async () => {
+  const offered = ["number_line", "number_line_compare"];
+  const before = await generate("number_line_compare", offered);
+  assert.equal(before.error, undefined, before.error);
+  // The outline asks for a number line only (the number line's own); the create names the compare line, which draws it too.
+  const differs = await generate("number_line_compare", offered, named("number_line_compare"), (outline) => { outline.course_visuals[0].required_features = ["number_line"]; });
   assert.equal(differs.error, undefined, differs.error);
-  assert.equal(differs.lesson, before.lesson, "the lesson the solid's own outline makes");
+  assert.equal(differs.lesson, before.lesson, "the lesson the compare line's own outline makes");
   assert.deepEqual(differs.calls, before.calls, "no retry, no parameters-only request");
-  assert.equal(differs.outline.course_visuals[0].capability, "solid_3d");
-  assert.deepEqual(differs.outline.sections[0].allowed_capabilities, ["solid_3d"]);
-  assert.deepEqual(differs.adjustments.filter((each) => each.reason === "create_component_differs").map(({ kind, section, capability, detail }) => ({ kind, section, capability, detail })), [{
-    kind: "course_visual_component_set", section: 1, capability: "solid_3d",
-    detail: "course visual 1: its features (figure) match figure; its create names solid_3d, so it is drawn as solid_3d in every section",
+  assert.equal(differs.outline.course_visuals[0].capability, "number_line_compare");
+  assert.deepEqual(differs.differs, [{
+    kind: "course_visual_component_set", section: 1, capability: "number_line_compare",
+    detail: "course visual 1: its features (number_line) match number_line; its create names number_line_compare, which draws them too, so it is drawn as number_line_compare in every section",
   }]);
-  // A later section is told the visual is the solid.
+  // A later section is told the visual is the compare line.
   const later = differs.prompts.slice(1).map((prompt) => JSON.parse(prompt)).filter((prompt) => prompt.visuals_for_section);
   assert.ok(later.length > 0, "a later section request");
-  for (const prompt of later) {
-    assert.deepEqual(prompt.visuals_for_section.map((visual) => visual.capability), ["solid_3d"]);
-  }
+  for (const prompt of later) assert.deepEqual(prompt.visuals_for_section.map((visual) => visual.capability), ["number_line_compare"]);
   // Named as its features match: nothing recorded.
-  const same = await generate("solid_3d", offered, named("solid_3d"));
+  const same = await generate("number_line_compare", offered, named("number_line_compare"));
   assert.equal(same.lesson, before.lesson);
-  assert.deepEqual(same.adjustments.filter((each) => each.reason === "create_component_differs"), []);
+  assert.deepEqual(same.differs, []);
+});
+
+test("a create naming a component that does not draw its visual's features: the features' component stays, its fields asked for as before", async () => {
+  // The features call for the solution line, which requires its relation; the create names the plain number line,
+  // which requires nothing and has no solution set, and writes no relation.
+  const offered = ["number_line", "number_line_solution"];
+  const before = await generate("number_line_solution", offered);
+  assert.equal(before.error, undefined, before.error);
+  const kept = await generate("number_line_solution", offered, named("number_line", ({ relation, ...rest }) => rest));
+  assert.equal(kept.error, undefined, kept.error);
+  assert.equal(kept.outline.course_visuals[0].capability, "number_line_solution");
+  assert.equal(kept.lesson, before.lesson, "the solution line, with the relation it was asked for");
+  assert.deepEqual(kept.calls, ["bootstrap", "visual_parameters", ...before.calls.slice(1)], "the relation is asked for on its own; no outline request");
+  assert.deepEqual(kept.differs, [{
+    kind: "course_visual_component_set", section: 1, capability: "number_line_solution",
+    detail: "course visual 1: its features (number_line, solution_set) match number_line_solution; its create names number_line, not used: number_line does not draw solution_set; it is drawn as number_line_solution, the create's fields read as number_line_solution's",
+  }]);
+});
+
+test("a named swap the outline cannot hold keeps the features' component, with no outline asked again", async () => {
+  // One lesson number; the create names the compare line, which draws a number line too but compares two numbers.
+  const offered = ["number_line", "number_line_compare"];
+  const before = await generate("number_line", offered);
+  assert.equal(before.error, undefined, before.error);
+  const kept = await generate("number_line", offered, named("number_line_compare"));
+  assert.equal(kept.error, undefined, kept.error);
+  assert.equal(kept.outline.course_visuals[0].capability, "number_line");
+  assert.equal(kept.calls.filter((part) => part === "outline" || part === "bootstrap").length, 1, JSON.stringify(kept.calls));
+  assert.equal(kept.lesson, before.lesson);
+  // One record, once the outline is accepted: the swap was tried and not used.
+  assert.equal(kept.differs.length, 1, JSON.stringify(kept.differs));
+  assert.equal(kept.differs[0].capability, "number_line");
+  assert.match(kept.differs[0].detail, /^course visual 1: its features \(number_line\) match number_line; its create names number_line_compare, not used: section 1 cannot be drawn with number_line_compare \(.*two lesson numbers.*\); it is drawn as number_line, the create's fields read as number_line's$/u);
+});
+
+test("a later create of the same visual naming another component is left out, recorded, never compiled with that component", async () => {
+  const offered = ["figure", "solid_3d"];
+  const before = await generate("solid_3d", offered);
+  const figure = { frame: "plain", points: [{ name: "A", x: "0", y: "0" }, { name: "B", x: "4", y: "0" }], segments: [{ from: "A", to: "B" }] };
+  const run = await generate("solid_3d", offered, (creates, first) => {
+    named("solid_3d")(creates);
+    const [create] = creates;
+    const moment = first.moments.findIndex((each) => each.visual_creates?.includes(create));
+    first.moments[moment].visual_creates.push({ ...structuredClone(create), content: { parameters: { component: "figure", figure } } });
+  });
+  assert.equal(run.error, undefined, run.error);
+  assert.equal(run.lesson, before.lesson);
+  assert.deepEqual(run.calls, before.calls);
+  assert.deepEqual(run.differs, [{
+    kind: "course_visual_component_set", section: 1, capability: "solid_3d",
+    detail: "course visual 1: a later create (moment 1) names figure; the visual is solid_3d, so that create is left out",
+  }]);
 });
 
 test("a named figure with its field needs no parameters-only request; one written without it (a reply from before) still gets it", async () => {

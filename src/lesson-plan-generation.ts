@@ -210,7 +210,11 @@ const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) =
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
   `- first_section 只写 moments 以及可选的 card_activities、number_activities、scene3d_activities。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
-  `- 第一节新画面写入 moment.visual_creates；course_visual、content.numbers 分别引用 outline.course_visuals、outline.numbers 的从1开始位置。content.parameters 仅写数学内容，能力由程序确定；复用画面不重建。`,
+  // With several components offered a create names its own (decision 1A): the sentence states that fact; with one, or
+  // none, it is as before, byte for byte.
+  `- 第一节新画面写入 moment.visual_creates；course_visual、content.numbers 分别引用 outline.course_visuals、outline.numbers 的从1开始位置。${offered.length > 1
+    ? "content.parameters.component 是这个画面的组件，其余字段是它的数学内容"
+    : "content.parameters 仅写数学内容，能力由程序确定"}；复用画面不重建。`,
   `- 第一节公式/笔记写入 moment.math_creates/note_creates；可复用项用 reusable_item 引用目录中从1开始的位置，临时项不填。程序生成稳定引用。`,
   `- first_section 使用 outline 中数值和画面的先后顺序，不生成 OLL、执行 ID、变量名、对象名、对象引用、course_visual_creates 或 reusable_board_creates。`,
   `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
@@ -496,49 +500,98 @@ function lowerModelOutlineNumber(entry: unknown, index: number): unknown {
   return number;
 }
 
-/** A section-1 visual whose create names another component than its features match (`lowerModelOutline`). */
-interface CreateComponentDiffers {
-  position: number;
-  features: string[];
-  matched: LessonPlanCapability;
-  named: LessonPlanCapability;
+/** A first-section create as the reply wrote it: where it is, the course visual it names, and the component it names. */
+interface NamedCreate {
+  /** The moment (from 0) and the place in that moment's `visual_creates`. */
+  moment: number;
+  index: number;
+  position?: number;
+  /** The component the create names, when it names an offered one. */
+  component?: LessonPlanCapability;
 }
 
 /**
  * The component each create of the first section names (decision 1A, owner 2026-12-04: with several components offered,
  * a create's parameters name their component, `createsNameTheirComponent`), taken out of the parameters before anything
- * else reads them, so every component sees the parameters it saw before. Returns the section without the names, and
- * the component of each course visual by the first create that names it with an offered component, in the order the
- * section's positions are matched (`reconcileBootstrapFirstSectionPositions`: by moment, then as written). A reply
+ * else reads them, so every component sees the parameters it saw before. Returns the section without the names; every
+ * create, in the order the section's positions are matched (`reconcileBootstrapFirstSectionPositions`: by moment, then
+ * as written), with the component it names; and, by course visual, the component its first create names. A reply
  * without names (one component offered, or a reply recorded before) is returned as it is, with no names.
  */
 export function takeCreateComponents(
   firstSection: unknown,
   offered: readonly LessonPlanCapability[],
-): { section: unknown; components: Map<number, LessonPlanCapability> } {
+): { section: unknown; creates: NamedCreate[]; components: Map<number, LessonPlanCapability> } {
   const components = new Map<number, LessonPlanCapability>();
   const isEntry = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
   const moments = isEntry(firstSection) && Array.isArray(firstSection.moments) ? firstSection.moments : [];
   const named = moments.flatMap((moment) => (isEntry(moment) && Array.isArray(moment.visual_creates) ? moment.visual_creates : []))
     .some((entry) => isEntry(entry) && isEntry(entry.content) && isEntry(entry.content.parameters) && Object.hasOwn(entry.content.parameters, "component"));
-  if (!named) return { section: firstSection, components };
+  if (!named) return { section: firstSection, creates: [], components };
   const section = structuredClone(firstSection) as { moments: unknown[] };
-  const creates = section.moments.flatMap((moment, momentIndex) => (isEntry(moment) && Array.isArray(moment.visual_creates)
-    ? moment.visual_creates.flatMap((entry, index) => (isEntry(entry) ? [{ entry, moment: momentIndex + 1, order: Number(entry.order), index }] : []))
+  const sorted = section.moments.flatMap((moment, momentIndex) => (isEntry(moment) && Array.isArray(moment.visual_creates)
+    ? moment.visual_creates.flatMap((entry, index) => (isEntry(entry) ? [{ entry, moment: momentIndex, order: Number(entry.order), index }] : []))
     : [])).sort((left, right) => left.moment - right.moment
       || (Number.isFinite(left.order) ? left.order : Number.MAX_SAFE_INTEGER) - (Number.isFinite(right.order) ? right.order : Number.MAX_SAFE_INTEGER)
       || left.index - right.index);
-  for (const { entry } of creates) {
+  const creates: NamedCreate[] = [];
+  const firstOf = new Set<number>();
+  for (const { entry, moment, index } of sorted) {
     const parameters = isEntry(entry.content) && isEntry(entry.content.parameters) ? entry.content.parameters : undefined;
-    if (!parameters || !Object.hasOwn(parameters, "component")) continue;
-    const component = parameters.component;
-    delete parameters.component;
-    if (typeof component !== "string" || !offered.includes(component as LessonPlanCapability)) continue;
-    if (Number.isInteger(entry.course_visual) && !components.has(Number(entry.course_visual))) {
-      components.set(Number(entry.course_visual), component as LessonPlanCapability);
-    }
+    const written = parameters && Object.hasOwn(parameters, "component") ? parameters.component : undefined;
+    if (parameters) delete parameters.component;
+    const component = typeof written === "string" && offered.includes(written as LessonPlanCapability) ? written as LessonPlanCapability : undefined;
+    const position = Number.isInteger(entry.course_visual) ? Number(entry.course_visual) : undefined;
+    creates.push({ moment, index, ...(position !== undefined ? { position } : {}), ...(component ? { component } : {}) });
+    // The create the section draws for a course visual is its first (reconcile's match): its name is the candidate.
+    if (position === undefined || firstOf.has(position)) continue;
+    firstOf.add(position);
+    if (component) components.set(position, component);
   }
-  return { section, components };
+  return { section, creates, components };
+}
+
+/**
+ * A first section's creates fitted to the course visuals' components as decided (`outline`), so no create is compiled
+ * with another component's fields (review of #244, round 1). Of a section-1 course visual's creates:
+ * - one naming its component, or none, is kept as written;
+ * - the first (the one the section draws), naming another component, keeps only the visual's own component's fields:
+ *   its fields are read as that component's, and a required field it lacks is asked for on its own, as before
+ *   (`requestMissingVisualParameters`);
+ * - a later one naming another component is left out, recorded (a card's next step or a later choice of the same
+ *   visual is then always of its component: `choose_first_create`, `then_create`).
+ * Returns a copy of the section and the records.
+ */
+function fitCreatesToOutline(
+  firstSection: unknown,
+  creates: readonly NamedCreate[],
+  outline: LessonPlanOutline,
+): { section: unknown; records: Array<{ position: number; capability: LessonPlanCapability; detail: string }> } {
+  const records: Array<{ position: number; capability: LessonPlanCapability; detail: string }> = [];
+  if (!creates.some((create) => create.component !== undefined)) return { section: firstSection, records };
+  const section = structuredClone(firstSection) as { moments: Array<{ visual_creates?: Array<Record<string, unknown>> }> };
+  const seen = new Set<number>();
+  const leftOut: NamedCreate[] = [];
+  for (const create of creates) {
+    if (create.position === undefined) continue;
+    const first = !seen.has(create.position);
+    seen.add(create.position);
+    const visual = outline.course_visuals?.[create.position - 1];
+    if (!visual || visual.create_section !== 1 || create.component === undefined || create.component === visual.capability) continue;
+    if (first) {
+      const content = section.moments[create.moment]!.visual_creates![create.index]!.content as Record<string, unknown> | undefined;
+      if (!content || !content.parameters || typeof content.parameters !== "object" || Array.isArray(content.parameters)) continue;
+      const own = new Set(Object.keys((buildLessonPlanVisualParametersJsonSchema(visual.capability).properties as { parameters: { properties: Record<string, unknown> } }).parameters.properties));
+      content.parameters = Object.fromEntries(Object.entries(content.parameters as Record<string, unknown>).filter(([name]) => own.has(name)));
+      continue;
+    }
+    leftOut.push(create);
+    records.push({ position: create.position, capability: visual.capability, detail: `course visual ${create.position}: a later create (moment ${create.moment + 1}) names ${create.component}; the visual is ${visual.capability}, so that create is left out` });
+  }
+  for (const create of [...leftOut].sort((left, right) => right.moment - left.moment || right.index - left.index)) {
+    section.moments[create.moment]!.visual_creates!.splice(create.index, 1);
+  }
+  return { section, records };
 }
 
 /**
@@ -551,9 +604,8 @@ function lowerModelOutline(
   requestPartCount: number,
   offered: readonly LessonPlanCapability[],
   visualsOffered: boolean,
-  /** The component each section-1 create names, by course visual (`takeCreateComponents`); differences are pushed to `differs`. */
+  /** A section-1 course visual drawn as the component its create names (`decideCreateComponents`), by position. */
   createComponents?: ReadonlyMap<number, LessonPlanCapability>,
-  differs?: CreateComponentDiffers[],
 ): unknown {
   const root = pruneModelNulls(value);
   if (!root || typeof root !== "object" || Array.isArray(root)) return root;
@@ -628,13 +680,10 @@ function lowerModelOutline(
           return feature;
         });
         const matched = matchLessonPlanCapability(requestedFeatures as LessonPlanVisualFeature[], offered);
-        // A section-1 visual is the component its create names (decision 1A, owner 2026-12-04): its parameters were
-        // written for that component, so the section, and every later section, draws it as that component.
+        // A section-1 visual drawn as the component its create names (decision 1A), where the program found that
+        // component draws the visual's features and the outline holds with it (`decideCreateComponents`).
         const named = visual.create_section === 1 ? createComponents?.get(visualIndex + 1) : undefined;
         visual.capability = named ?? matched;
-        if (named !== undefined && named !== matched) {
-          differs?.push({ position: visualIndex + 1, features: requestedFeatures as string[], matched, named });
-        }
         delete visual.required_features;
       }
       const createSection = Number(visual.create_section);
@@ -3760,21 +3809,53 @@ export async function generateLessonPlanWithModel(
   // Whether the accepted outline's section 1 has the program's note slot (`addFirstSectionSlot`).
   let firstSlot = false;
   // An outline as a reply wrote it, read as the program reads it (`visualsOffered`: the request offered a visual).
-  // `createComponents`: the component each first-section create names (`takeCreateComponents`), when the reply wrote
-  // its section 1 with the outline; a visual whose create names another component than its features match is that
-  // component (`differs`, reported by `reportCreateComponents`).
-  const readOutline = (raw: unknown, visualsOffered: boolean, createComponents?: ReadonlyMap<number, LessonPlanCapability>, differs?: CreateComponentDiffers[]) => {
-    const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered, createComponents, differs);
+  // `createComponents`: section-1 course visuals drawn as the component their create names (`decideCreateComponents`).
+  const readOutline = (raw: unknown, visualsOffered: boolean, createComponents?: ReadonlyMap<number, LessonPlanCapability>) => {
+    const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered, createComponents);
     const slot = addFirstSectionSlot(lowered);
     return { outline: validateLessonPlanOutline(lowered, fixedRequestParts.length), slot };
   };
-  const reportCreateComponents = async (differs: readonly CreateComponentDiffers[]) => {
-    for (const { position, features, matched, named } of differs) {
-      await options.on_program_adjustment?.({
-        kind: "course_visual_component_set", section: 1, capability: named, reason: "create_component_differs",
-        detail: `course visual ${position}: its features (${features.join(", ")}) match ${matched}; its create names ${named}, so it is drawn as ${named} in every section`,
-      });
+  /**
+   * Which section-1 course visuals are drawn as the component their first create names (decision 1A; review of #244,
+   * round 1). The outline is first read as its features match (`base`, accepted with its checks). A visual whose create
+   * names another component is drawn as that component only when that component draws every feature the visual asks
+   * for and the outline, read with it, passes the same checks (`checkOutlineVisuals`, `outlineNumbersMissing`), tried
+   * without a refusal; otherwise it stays its features' component and the create's fields are read as that component's
+   * (`fitCreatesToOutline`). Each case is recorded (`create_component_differs`) once the outline is accepted.
+   */
+  const decideCreateComponents = (raw: unknown, base: LessonPlanOutline, components: ReadonlyMap<number, LessonPlanCapability>, writtenKind: "math" | "note" | undefined) => {
+    const accepted = new Map<number, LessonPlanCapability>();
+    const decisions: Array<{ position: number; features: string[]; matched: LessonPlanCapability; named: LessonPlanCapability; why?: string }> = [];
+    let chosen = base;
+    const rawVisuals = (raw && typeof raw === "object" && Array.isArray((raw as { course_visuals?: unknown }).course_visuals)
+      ? (raw as { course_visuals: unknown[] }).course_visuals : []);
+    for (const [position, named] of [...components].sort(([left], [right]) => left - right)) {
+      const visual = base.course_visuals?.[position - 1];
+      if (!visual || visual.create_section !== 1 || visual.capability === named) continue;
+      const rawVisual = rawVisuals[position - 1] as { required_features?: unknown } | undefined;
+      const features = Array.isArray(rawVisual?.required_features) ? rawVisual!.required_features.map(String) : [];
+      const provided: readonly string[] = LESSON_PLAN_CAPABILITY_REGISTRY[named].required_features;
+      const undrawn = features.filter((feature) => !provided.includes(feature));
+      let why: string | undefined;
+      if (undrawn.length) why = `${named} does not draw ${undrawn.join(", ")}`;
+      else {
+        try {
+          const trial = new Map([...accepted, [position, named]]);
+          const read = readOutline(raw, offered.length > 0, trial);
+          if (read.slot && writtenKind) read.outline.sections[0]!.reusable_items![0]!.board_kind = writtenKind;
+          for (const hooks of PLUGIN_HOOKS) hooks.prepare_outline?.(read.outline, { request: input.learner_request, language: input.language });
+          checkOutlineVisuals(read.outline, excludedCapabilities);
+          const fault = outlineNumbersMissing(read.outline, 1);
+          if (fault && fault.message !== outlineNumbersMissing(base, 1)?.message) throw fault;
+          accepted.set(position, named);
+          chosen = read.outline;
+        } catch (error) {
+          why = `the outline does not hold with ${named} (${error instanceof Error ? error.message : String(error)})`;
+        }
+      }
+      decisions.push({ position, features, matched: visual.capability, named, ...(why !== undefined ? { why } : {}) });
     }
+    return { outline: chosen, accepted, decisions };
   };
   const reportFirstSlot = async () => {
     if (!firstSlot || !outline) return;
@@ -4054,9 +4135,7 @@ export async function generateLessonPlanWithModel(
     // Each create's named component is taken out of its parameters before anything reads them (decision 1A).
     const created = takeCreateComponents(bootstrap.first_section, offered);
     bootstrap.first_section = created.section;
-    const differs: CreateComponentDiffers[] = [];
-    ({ outline, slot: firstSlot } = readOutline(bootstrap.outline, offered.length > 0, created.components, differs));
-    await reportCreateComponents(differs);
+    ({ outline, slot: firstSlot } = readOutline(bootstrap.outline, offered.length > 0));
     // The slot is the kind of the last formula or note the reply's first section wrote, so the section as written
     // fills it.
     const writtenKind = firstSlot ? lastBoardCreateKind(bootstrap.first_section) : undefined;
@@ -4070,62 +4149,97 @@ export async function generateLessonPlanWithModel(
       outline = undefined;
       throw error;
     }
-    try {
-      const lowerFirstSection = (written: unknown, plan: LessonPlanOutline): LessonPlanSectionDraft => {
-        const numberDrops: ModelNumberDrop[] = [];
-        const firstSection = lowerModelSectionDraft(
-          reconcileBootstrapFirstSectionPositions(
-            coerceLessonPlanBootstrapSectionModelNumbers(written, numberDrops, offered),
-            plan,
-          ),
+    // The outline as its features match is accepted; a visual whose create names another component may then be drawn
+    // as that component (`decideCreateComponents`), never by a refusal or an outline asked again.
+    const featuresOutline: LessonPlanOutline = outline;
+    const decided = decideCreateComponents(bootstrap.outline, featuresOutline, created.components, writtenKind);
+    outline = decided.outline;
+    const lowerFirstSection = (written: unknown, plan: LessonPlanOutline): LessonPlanSectionDraft => {
+      const numberDrops: ModelNumberDrop[] = [];
+      const firstSection = lowerModelSectionDraft(
+        reconcileBootstrapFirstSectionPositions(
+          coerceLessonPlanBootstrapSectionModelNumbers(written, numberDrops, offered),
           plan,
-          1,
-          true,
-          input.language,
-        );
-        noteModelNumberDrops(firstSection, numberDrops);
-        return specializeDraft(firstSection, plan, []);
-      };
-      // A created visual written without its required fields: those fields only are asked for, and the section is
-      // lowered again with them (`requestMissingVisualParameters`), whether lowering or compiling refused it.
-      let completed: unknown;
-      let lowered: LessonPlanSectionDraft | undefined;
+        ),
+        plan,
+        1,
+        true,
+        input.language,
+      );
+      noteModelNumberDrops(firstSection, numberDrops);
+      return specializeDraft(firstSection, plan, []);
+    };
+    // Section 1 against `plan`, its creates fitted to it; returns the fault the outline owns, if compiling meets one.
+    const writeFirstSection = async (plan: LessonPlanOutline) => {
+      const fitted = fitCreatesToOutline(bootstrap.first_section, created.creates, plan);
+      bootstrappedFirstSection = undefined;
+      sectionErrors.delete(1);
       try {
-        lowered = lowerFirstSection(bootstrap.first_section, outline);
-        bootstrappedFirstSection = lowered;
-        compilePrefix(outline, [lowered], options.compile);
-      } catch (refusal) {
-        completed = await requestMissingVisualParameters(bootstrap.first_section, outline, refusal, lowered);
-        // Not asked: a lowering refusal goes on as before; a compile refusal is met where it was before.
-        if (completed === undefined && lowered === undefined) throw refusal;
-      }
-      if (completed !== undefined) bootstrappedFirstSection = lowerFirstSection(completed, outline);
-    } catch (error) {
-      sectionErrors.set(1, error);
-      await options.on_rejected_part?.({
-        label: "lesson-plan-section",
-        section: 1,
-        attempt: 1,
-        error: rejectionDetails(error),
-      });
-    }
-    // Compile the first section against its outline now: a fault the outline owns (values no number
-    // line can show) rejects the whole bootstrap, so the outline is asked again, without that visual.
-    // Any other compile fault is the section's, and acceptSection retries it as before.
-    let outlineFault: unknown;
-    if (bootstrappedFirstSection) {
-      try {
-        compilePrefix(outline, [bootstrappedFirstSection], options.compile);
+        // A created visual written without its required fields: those fields only are asked for, and the section is
+        // lowered again with them (`requestMissingVisualParameters`), whether lowering or compiling refused it.
+        let completed: unknown;
+        let lowered: LessonPlanSectionDraft | undefined;
+        try {
+          lowered = lowerFirstSection(fitted.section, plan);
+          bootstrappedFirstSection = lowered;
+          compilePrefix(plan, [lowered], options.compile);
+        } catch (refusal) {
+          completed = await requestMissingVisualParameters(fitted.section, plan, refusal, lowered);
+          // Not asked: a lowering refusal goes on as before; a compile refusal is met where it was before.
+          if (completed === undefined && lowered === undefined) throw refusal;
+        }
+        if (completed !== undefined) bootstrappedFirstSection = lowerFirstSection(completed, plan);
       } catch (error) {
-        if (isOutlineOwnedFault(error)) outlineFault = error;
+        sectionErrors.set(1, error);
+        await options.on_rejected_part?.({
+          label: "lesson-plan-section",
+          section: 1,
+          attempt: 1,
+          error: rejectionDetails(error),
+        });
       }
+      // Compile the first section against its outline now: a fault the outline owns (values no number
+      // line can show) rejects the whole bootstrap, so the outline is asked again, without that visual.
+      // Any other compile fault is the section's, and acceptSection retries it as before.
+      let fault: unknown;
+      if (bootstrappedFirstSection) {
+        try {
+          compilePrefix(plan, [bootstrappedFirstSection], options.compile);
+        } catch (error) {
+          if (isOutlineOwnedFault(error)) fault = error;
+        }
+      }
+      return { fault, records: fitted.records };
+    };
+    let written = await writeFirstSection(outline);
+    // A fault the outline owns where a visual is drawn as its create's component: the visuals go back to their features'
+    // components and section 1 is read again, so the switch never asks for the outline again.
+    if (written.fault && decided.accepted.size > 0) {
+      const message = written.fault instanceof Error ? written.fault.message : String(written.fault);
+      for (const decision of decided.decisions) decision.why ??= `section 1 cannot be drawn with ${decision.named} (${message})`;
+      decided.accepted.clear();
+      outline = featuresOutline;
+      written = await writeFirstSection(outline);
     }
+    const outlineFault = written.fault;
     if (outlineFault) {
       if (outline) excludeFaulting(outline, outlineFault);
       outline = undefined;
       bootstrappedFirstSection = undefined;
       sectionErrors.delete(1);
       throw outlineFault;
+    }
+    // Recorded once the outline is accepted (review of #244, round 1).
+    for (const { position, features, matched, named, why } of decided.decisions) {
+      await options.on_program_adjustment?.({
+        kind: "course_visual_component_set", section: 1, capability: why === undefined ? named : matched, reason: "create_component_differs",
+        detail: why === undefined
+          ? `course visual ${position}: its features (${features.join(", ")}) match ${matched}; its create names ${named}, which draws them too, so it is drawn as ${named} in every section`
+          : `course visual ${position}: its features (${features.join(", ")}) match ${matched}; its create names ${named}, not used: ${why}; it is drawn as ${matched}, the create's fields read as ${matched}'s`,
+      });
+    }
+    for (const { capability, detail } of written.records) {
+      await options.on_program_adjustment?.({ kind: "course_visual_component_set", section: 1, capability, reason: "create_component_differs", detail });
     }
   } catch (error) {
     const partialResponse = partialModelResponse(error);
