@@ -64,6 +64,11 @@ export const RECIPE_CATALOG_ORDER = [
   "make_ten",
   "place_value_times_ten",
   "place_value_compare",
+  // The figure, the geometry drawing component (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1): adopted by the
+  // owner on 2026-12-03 after six paid runs on its 8 example questions and the owner's reviews ("I approve enabling the
+  // geometry drawing component by default"). Last, where the runs offered it. The two components built on it
+  // (right_triangle_leg, point_mirror_in_axis) stay trials.
+  "figure",
 ] as const satisfies readonly (keyof AllRecipes)[];
 
 /**
@@ -80,7 +85,7 @@ export const RETIRED_RECIPES = ["cube_with_section"] as const satisfies readonly
  * offers it by naming it in LEARNING_COACH_TRIAL_RECIPES (comma-separated);
  * a trial recipe goes after the catalog.
  */
-export const TRIAL_RECIPES = ["constant_speed_motion", "fraction_model", "figure", "right_triangle_leg", "point_mirror_in_axis"] as const satisfies readonly (keyof AllRecipes)[];
+export const TRIAL_RECIPES = ["constant_speed_motion", "fraction_model", "right_triangle_leg", "point_mirror_in_axis"] as const satisfies readonly (keyof AllRecipes)[];
 
 /** The trial recipes a comma-separated list names, in TRIAL_RECIPES order. */
 export function enabledTrialRecipes(list: string | undefined): Array<typeof TRIAL_RECIPES[number]> {
@@ -145,7 +150,7 @@ export const SCHEMA_PROPERTY_ORDER = [
   "make_ten_question",
   // The compare card's question (owner, 2026-11-28); last, so requests without it keep their order.
   "place_value_compare_question",
-  // The figure trial recipe (OLL decision 0030; instrument plan phase 1); last, so requests without it keep their order.
+  // The figure recipe (OLL decision 0030; instrument plan phase 1; a trial until 2026-12-03); last, so requests without it keep their order.
   "figure",
   // The implementations on the figure (owner, 2026-12-03); last, so requests without them keep their order.
   "leg", "hypotenuse", "length_unit", "corner_label", "leg_end_label", "other_end_label", "point_x", "point_y", "mirror_axis", "point_label", "image_label",

@@ -575,7 +575,7 @@ export const MATH_RECIPES = {
   // The figure (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1): points, segments, rays, lines, polygons,
   // circles, arcs and angle marks from typed values, on a numbered plane, a plain grid or a plain page. The model writes
   // the figure; every length and angle shown is computed by the player, and a figure is never revised. Its lesson numbers
-  // are read from its formulas (figure.ts). A trial until its paid run and the owner's review.
+  // are read from its formulas (figure.ts). Adopted 2026-12-03, after six paid runs and the owner's reviews.
   figure: {
     parts: ["whole"],
     number_inputs: ["figure_number_1", "figure_number_2", "figure_number_3", "figure_number_4"],

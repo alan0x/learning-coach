@@ -1,4 +1,5 @@
-// The figure (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1, step 1.4). A trial, off by default. The model
+// The figure (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1). Offered by default since 2026-12-03 (the
+// owner's approval, step 1.6); a trial before that. The model
 // writes the figure as typed values in `parameters.figure`: points, segments, rays, lines, polygons, circles, arcs and
 // angle marks; OLL's figure builder draws it and the player computes every length and angle shown. The eight example
 // questions of the scope note (Learn docs/instrument-plan/figure-scope.md) are written here as the model would write
@@ -11,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const api = await import(new URL("../lesson-plan.js", import.meta.url));
 const here = (path) => JSON.stringify(new URL(path, import.meta.url).href);
 
-/** Runs a script with the figure trial on (the switch is read once, when the module loads). */
+/** Runs a script as the trial ran it. The figure is in the catalog since 2026-12-03, so naming it changes nothing. */
 function withTrial(script) {
   return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], {
     env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: "figure" },
@@ -21,10 +22,11 @@ function withTrial(script) {
   }));
 }
 
-test("the figure is a trial: installed by the math plugin, offered only when named, last among the trials but for its implementations", () => {
-  assert.equal(api.TRIAL_RECIPES.at(-3), "figure");
-  assert.equal(api.OFFERED_RECIPES.includes("figure"), false);
-  assert.equal(api.RECIPE_CATALOG_ORDER.includes("figure"), false);
+test("the figure is offered by default since 2026-12-03 (owner), last in the catalog where its runs offered it, installed by the math plugin", () => {
+  assert.equal(api.TRIAL_RECIPES.includes("figure"), false);
+  assert.equal(api.RECIPE_CATALOG_ORDER.at(-1), "figure");
+  assert.ok(api.OFFERED_RECIPES.includes("figure"));
+  assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes("figure"));
   assert.equal(api.RECIPE_PLUGIN.figure, "math");
   assert.equal(api.SCHEMA_PROPERTY_ORDER.at(-12), "figure");
 });

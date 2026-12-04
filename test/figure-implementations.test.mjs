@@ -140,8 +140,9 @@ const hypotenuseStays = (id, played, length) => {
   }
 };
 
-test("the implementations are trials: installed by the math plugin, offered only when named, after the figure", () => {
-  assert.deepEqual(api.TRIAL_RECIPES.slice(-3), ["figure", "right_triangle_leg", "point_mirror_in_axis"]);
+test("the implementations are trials: installed by the math plugin, offered only when named, last, so after the figure (adopted 2026-12-03)", () => {
+  assert.deepEqual(api.TRIAL_RECIPES.slice(-2), ["right_triangle_leg", "point_mirror_in_axis"]);
+  assert.equal(api.RECIPE_CATALOG_ORDER.at(-1), "figure");
   for (const name of ["right_triangle_leg", "point_mirror_in_axis"]) {
     assert.equal(api.OFFERED_RECIPES.includes(name), false);
     assert.equal(api.RECIPE_CATALOG_ORDER.includes(name), false);

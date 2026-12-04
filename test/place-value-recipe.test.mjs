@@ -17,8 +17,8 @@ const CASES = JSON.parse(readFileSync(new URL("../testsuite/place-value-dev-case
 
 test("place_value_chart is offered by default, after the mat in the catalog (owner, 2026-11-26), on lesson numbers, one field of its own", () => {
   assert.equal(api.TRIAL_RECIPES.includes("place_value_chart"), false);
-  // The four place-value cards follow it since 2026-11-29.
-  assert.equal(api.RECIPE_CATALOG_ORDER.at(-5), "place_value_chart");
+  // The four place-value cards follow it since 2026-11-29, the figure since 2026-12-03.
+  assert.equal(api.RECIPE_CATALOG_ORDER.at(-6), "place_value_chart");
   assert.ok(api.OFFERED_RECIPES.includes("place_value_chart"));
   assert.ok(api.LESSON_PLAN_CAPABILITY_NAMES.includes("place_value_chart"));
   assert.equal(api.RECIPE_PLUGIN.place_value_chart, "math");
@@ -259,7 +259,7 @@ test("the catalog offers the chart before the four place-value cards and the mod
       { turn_id: "place-value", learner_request: "How do I write 8,305 in expanded form?", language: "en-US" }, { max_attempts_per_part: 1 }).catch(() => {});
     console.log(JSON.stringify({ offered: api.OFFERED_RECIPES, names: api.LESSON_PLAN_CAPABILITY_NAMES, text: JSON.stringify(request) }));
   `);
-  assert.equal(result.offered.at(-5), "place_value_chart");
+  assert.equal(result.offered.at(-6), "place_value_chart");
   assert.ok(result.names.includes("place_value_chart"));
   assert.ok(result.text.includes("place_value_parts"));
   assert.ok(result.text.includes("数位表"));
