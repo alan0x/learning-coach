@@ -1,0 +1,58 @@
+// Runs route B trial scenarios through the real generation path from stubbed replies (no model call), with
+// LEARNING_COACH_ROUTE_B=1 set by the caller (the switch is read once, when the module loads). Each scenario's replies
+// are written as the provider sends them: decimals as { mantissa, scale }. Prints one JSON object, by scenario name.
+const api = await import(new URL("../lesson-plan.js", import.meta.url));
+
+
+async function run(scenario) {
+  const requests = [];
+  const rejected = [];
+  const adjustments = [];
+  const prefixes = [];
+  const replies = structuredClone(scenario.replies);
+  let generated;
+  let error;
+  try {
+    generated = await api.generateLessonPlanWithModel(async (request) => {
+      requests.push(request);
+      const key = request.label === "lesson-plan-bootstrap" ? "bootstrap"
+        : request.part === "visual_parameters" ? "visual_parameters"
+        : request.label === "lesson-plan-section" ? `section_${request.section}`
+          : request.label;
+      const queue = replies[key];
+      if (!Array.isArray(queue) || !queue.length) throw new Error(`no stubbed reply for ${key}`);
+      const reply = queue.length > 1 ? queue.shift() : queue[0];
+      return JSON.stringify(reply);
+    }, { turn_id: `rb-${scenario.name}`, learner_request: scenario.request ?? "Teach me", language: "en-US", offered_recipes: scenario.offered }, {
+      max_attempts_per_part: scenario.attempts ?? 2,
+      on_rejected_part: (part) => { rejected.push(part.error); },
+      on_program_adjustment: (adjustment) => { adjustments.push(adjustment); },
+      on_playable_prefix: (prefix) => { prefixes.push({ sections: prefix.completed_sections, writes: writesOf(prefix.compiled?.lesson) }); },
+    });
+  } catch (caught) {
+    error = { code: caught.code, path: caught.path, message: caught.message };
+  }
+  const actions = generated ? generated.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions) : [];
+  return {
+    calls: requests.map((request) => request.part === "visual_parameters" ? "visual_parameters" : request.label === "lesson-plan-section" ? `section_${request.section}` : request.label),
+    sections: generated?.lesson.steps.length,
+    writes: writesOf(generated?.lesson),
+    sets: actions.filter((action) => action.do === "set").map(({ target, value }) => ({ target: target.replace(/^.*?\./u, ""), value })),
+    variables: generated?.lesson.lesson.variables?.length ?? 0,
+    rejected,
+    adjustments: adjustments.map(({ kind, reason, detail }) => ({ kind, reason, ...(detail ? { detail } : {}) })),
+    prefixes,
+    error,
+    requests: scenario.keep_requests ? requests.map((request) => ({ label: request.label, section: request.section, system: request.system_prompt, prompt: JSON.parse(request.prompt), schema: request.response_schema })) : undefined,
+  };
+}
+
+function writesOf(lesson) {
+  if (!lesson) return [];
+  return lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => action.kind === "component").map((action) => action.content);
+}
+
+const scenarios = JSON.parse(process.argv[2]);
+const out = {};
+for (const scenario of scenarios) out[scenario.name] = await run(scenario);
+console.log(JSON.stringify(out));

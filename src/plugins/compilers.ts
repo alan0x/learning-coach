@@ -5,6 +5,7 @@ import type { VisualCompiler } from "../recipe-kit.js";
 import { MATH_COMPILERS } from "./math-compilers.js";
 import { PHYSICS_COMPILERS } from "./physics-compilers.js";
 import { SHARED_COMPILERS } from "./shared-compilers.js";
+import { ROUTE_B_COMPILERS } from "./route-b-compilers.js";
 
 /** Each installed plugin's recipe compilers, keyed by plugin ID. */
 // Chemistry, biology and earth_space have no recipes yet (subject plan P2).
@@ -17,4 +18,6 @@ export const VISUAL_COMPILERS = {
   ...MATH_COMPILERS,
   ...PHYSICS_COMPILERS,
   ...SHARED_COMPILERS,
+  // Route B components (decision 0032 trial): reached only when the trial offers them.
+  ...ROUTE_B_COMPILERS,
 } satisfies Record<LessonPlanVisualContent["capability"], VisualCompiler>;

@@ -368,10 +368,10 @@
       "required": ["do"],
       "additionalProperties": false,
       "properties": {
-        "do": {"enum": ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap"]},
+        "do": {"enum": ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap", "set"]},
         "when": {"enum": ["before_speech", "during_speech", "after_speech"]},
         "as": {"$ref": "#/$defs/alias"},
-        "kind": {"enum": ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"]},
+        "kind": {"enum": ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "component"]},
         "role": {"type": "string"},
         "content": {"type": "object"},
         "place": {"$ref": "#/$defs/placement"},
@@ -386,7 +386,7 @@
         "intent": {"type": "string"},
         "expression": {"type": "string"},
         "variable": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
-        "value": {"type": "number"},
+        "value": {"type": ["number", "boolean", "string"]},
         "easing": {"enum": ["linear", "ease_in_out"]},
         "duration_intent": {"enum": ["brief", "normal", "extended"]},
         "reason": {"type": "string"},
@@ -501,6 +501,13 @@
           "then": {"properties": {"content": {"$ref": "#/$defs/placeValueCompareContent"}}}
         },
         {
+          "if": {
+            "required": ["do", "kind"],
+            "properties": {"do": {"const": "write"}, "kind": {"const": "data_chart"}}
+          },
+          "then": {"properties": {"content": {"$ref": "#/$defs/dataChartContent"}}}
+        },
+        {
           "if": {"properties": {"do": {"const": "revise"}}},
           "then": {"required": ["target", "content", "reason"]}
         },
@@ -538,7 +545,18 @@
         },
         {
           "if": {"properties": {"do": {"const": "animate"}}},
-          "then": {"required": ["variable", "value"]}
+          "then": {"required": ["variable", "value"], "properties": {"value": {"type": "number"}}}
+        },
+        {
+          "if": {"properties": {"do": {"const": "set"}}},
+          "then": {"required": ["target", "value"]}
+        },
+        {
+          "if": {
+            "required": ["do", "kind"],
+            "properties": {"do": {"const": "write"}, "kind": {"const": "component"}}
+          },
+          "then": {"properties": {"content": {"$ref": "#/$defs/componentContent"}}}
         },
         {
           "if": {"properties": {"do": {"const": "tap"}}},
@@ -925,6 +943,61 @@
         "counted_in": {"type": "integer", "minimum": 1, "maximum": 9000000000},
         "moved_once": {"type": "integer", "minimum": 0, "maximum": 511},
         "moved_twice": {"type": "integer", "minimum": 0, "maximum": 511},
+        "bindings": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {"$ref": "#/$defs/valueBinding"}
+        }
+      }
+    },
+    "componentContent": {
+      "type": "object",
+      "required": ["component", "args"],
+      "additionalProperties": false,
+      "properties": {
+        "component": {"type": "string", "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*@[1-9][0-9]*$"},
+        "args": {"type": "object"}
+      }
+    },
+    "dataChartContent": {
+      "type": "object",
+      "required": ["chart", "axis"],
+      "properties": {
+        "title": {"type": "string", "maxLength": 120},
+        "chart": {"enum": ["bar", "picture", "dot"]},
+        "categories": {
+          "type": "array", "minItems": 1, "maxItems": 12,
+          "items": {
+            "type": "object", "required": ["as", "label", "value"], "additionalProperties": false,
+            "properties": {"as": {"type": "string"}, "label": {"type": "string", "minLength": 1, "maxLength": 40}, "value": {"type": "number"}}
+          }
+        },
+        "icon_value": {"enum": [1, 2, 5, 10]},
+        "values": {
+          "type": "array", "minItems": 1, "maxItems": 30,
+          "items": {
+            "type": "object", "required": ["as", "value"], "additionalProperties": false,
+            "properties": {"as": {"type": "string"}, "value": {"type": "number"}}
+          }
+        },
+        "value_label": {"type": "string", "maxLength": 64},
+        "category_label": {"type": "string", "maxLength": 64},
+        "unit": {"type": "string", "maxLength": 24},
+        "axis": {
+          "type": "object", "required": ["min", "max", "step"], "additionalProperties": false,
+          "properties": {
+            "min": {"type": "number"},
+            "max": {"type": "number"},
+            "step": {"type": "number", "exclusiveMinimum": 0},
+            "parts": {"type": "integer", "minimum": 1, "maximum": 12},
+            "label_style": {"enum": ["fraction", "decimal"]}
+          }
+        },
+        "show_values": {"type": "boolean"},
+        "show_mean": {"type": "boolean"},
+        "show_median": {"type": "boolean"},
+        "shown": {"type": "integer", "minimum": 0, "maximum": 30},
         "bindings": {
           "type": "array",
           "minItems": 1,

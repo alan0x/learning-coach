@@ -57,7 +57,8 @@ const ADOPTED_LINES = {
 test("a trial's line is kept apart; the two components built on the figure are standing lines since 2026-12-04, after the figure", async () => {
   const lines = JSON.parse(await readFile(new URL("../eval/jev-component-lines.json", import.meta.url), "utf8"));
   const trialLines = JSON.parse(await readFile(new URL("../eval/jev-component-lines-trial.json", import.meta.url), "utf8"));
-  for (const id of Object.keys(trialLines)) { assert.ok(api.TRIAL_RECIPES.includes(id), id); assert.equal(id in lines, false, id); }
+  // A trial recipe's line, or a route B trial component's (OLL decision 0032: `bar_chart`).
+  for (const id of Object.keys(trialLines)) { assert.ok(api.TRIAL_RECIPES.includes(id) || Object.values(api.ROUTE_B_NAMES).includes(id), id); assert.equal(id in lines, false, id); }
   assert.deepEqual(Object.keys(lines).slice(-3), ["figure", "right_triangle_leg", "point_mirror_in_axis"]);
   for (const [id, line] of Object.entries(ADOPTED_LINES)) {
     assert.equal(lines[id], line, id);

@@ -11,6 +11,7 @@ import {
   type LessonPlanOutline,
 } from "./lesson-plan.js";
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
+import { ROUTE_B_SETS, isRouteBCapability } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
@@ -495,6 +496,27 @@ function cardCollectionSchemas(
       }, ["course_visual", ...Object.keys(entry.card_practice.properties), "goal", "hints"]);
     }
   }
+  // Sets of component cards (route B trial, OLL decision 0032): one collection for every component card this section
+  // uses (in the first request, any course visual, as its creates are): the cards its request lists, each with its
+  // parameters now (review of #246). The value goes in the field its parameter's type names; the parameter is its
+  // address in the call (`shown`, `rows.r2.value`).
+  const componentPositions = bootstrapPermissive
+    ? (allowedCapabilities.some(isRouteBCapability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [])
+    : (outline.course_visuals ?? []).flatMap((visual, index) => (isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex
+      && visual.use_sections.includes(sectionIndex) ? [index + 1] : []));
+  if (componentPositions.length) {
+    moves[ROUTE_B_SETS] = {
+      type: "array",
+      items: object({
+        timing: { enum: timingNames },
+        course_visual: { enum: componentPositions },
+        parameter: { type: "string" },
+        number: { type: "number" },
+        on: { type: "boolean" },
+        choice: { type: "string" },
+      }, ["course_visual", "parameter"]),
+    };
+  }
   return { moves, practice };
 }
 
@@ -638,7 +660,8 @@ function bootstrapPermissiveOutline(offered: readonly LessonPlanCapability[] = c
       allowed_capabilities: [...offered],
       reusable_items: [],
     }],
-    numbers: Array.from({ length: 16 }, () => ({ initial: 0, min: 0, max: 1 })),
+    // Route B components take no lesson numbers (owner's question 4: outline numbers are dropped).
+    numbers: offered.some(isRouteBCapability) ? [] : Array.from({ length: 16 }, () => ({ initial: 0, min: 0, max: 1 })),
   } as LessonPlanOutline;
 }
 
@@ -787,7 +810,8 @@ function lessonPlanOutlineShapeJsonSchema(
     title: string(160),
     goals: { type: "array", minItems: 1, maxItems: 8, items: string(480) },
     teaching_strategies: { type: "array", maxItems: 16, items: string(240) },
-    numbers: { type: "array", maxItems: 16, items: numberSchema() },
+    // Route B trial (owner's question 4): no outline numbers; each component call holds its own parameters.
+    ...(offered.some(isRouteBCapability) ? {} : { numbers: { type: "array", maxItems: 16, items: numberSchema() } }),
     ...(requestPartCount > 0 ? {
       request_coverage: {
         type: "array",
@@ -812,9 +836,11 @@ function lessonPlanOutlineShapeJsonSchema(
             items: { enum: features },
           },
           use_sections: { type: "array", maxItems: 24, items: integer(1, 24) },
+          // Route B trial: the section that first draws the picture, stated (owner, 2026-12-06, Step 6's RB-06/RB-07).
+          ...(offered.some(isRouteBCapability) ? { first_drawn_section: integer(1, 24) } : {}),
           relation: { enum: ["primary", "supporting", "comparison"] },
           related_visual: integer(1, 32),
-        }, ["required_features", "use_sections", "relation"]),
+        }, ["required_features", "use_sections", ...(offered.some(isRouteBCapability) ? ["first_drawn_section"] : []), "relation"]),
       },
     } : {}),
     sections: {
