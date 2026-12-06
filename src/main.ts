@@ -3016,7 +3016,7 @@ async function main(): Promise<void> {
       });
     };
     {
-      const { generateLessonPlanWithModel, INSTALLED_PLUGINS, OFFERED_RECIPES, inlinedSchemaBytes, lessonPlanFirstRequestSchema } = await import("./lesson-plan.js");
+      const { generateLessonPlanWithModel, INSTALLED_PLUGINS, OFFERED_RECIPES, ROUTE_B_ON, routeBScores, inlinedSchemaBytes, lessonPlanFirstRequestSchema } = await import("./lesson-plan.js");
       // Shadow mode (subject plan P2): record the host's subject signal and what a
       // scoped request would have contained; the request itself stays broad.
       let pluginSignal: PluginSignal | undefined;
@@ -3031,7 +3031,9 @@ async function main(): Promise<void> {
       // picked ones; a host with no scores says why, and the lesson is offered none (owner, 2026-11-28: plain board
       // writing). With neither field the lesson is offered none too (NO_SCORES_SENT): every recipe at once is past the
       // provider's schema budget since the four place-value cards were adopted (2026-11-29).
-      const componentScope = input.component_scores ? pickComponents(input.component_scores, OFFERED_RECIPES)
+      // The route B trial (OLL decision 0032): Jev scores its lines as before; a route B component's line is read as
+      // the component's score, and only route B components are offered, so a legacy component's score picks nothing.
+      const componentScope = input.component_scores ? pickComponents(ROUTE_B_ON ? routeBScores(input.component_scores) : input.component_scores, OFFERED_RECIPES)
         : noComponents(input.component_scores_unavailable ?? NO_SCORES_SENT);
       const lessonInput = {
         turn_id: input.turn_id,

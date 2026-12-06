@@ -400,6 +400,22 @@ export interface LessonPlanCardAddAction {
   timing?: LessonPlanTiming;
 }
 
+/**
+ * A change of one parameter of a component card on the board (route B trial, OLL decision 0032): the card is named by
+ * its slot, as a card move's is, and the parameter by its address in the call (`shown`, `rows.r2.value`). The value is
+ * in the field its parameter's type names (`number`, `on`, `choice`), as the model wrote it; the compiler reads that
+ * field and passes it to OLL's `set` unchanged, after OLL's own check (`planLessonSet`).
+ */
+export interface LessonPlanSetAction {
+  action: "set";
+  card: { section: number; item: number };
+  parameter: string;
+  number?: number;
+  on?: boolean;
+  choice?: string;
+  timing?: LessonPlanTiming;
+}
+
 export interface LessonPlanPointAtAction {
   action: "point_at";
   reference: LessonPlanReference;
@@ -423,7 +439,8 @@ export type LessonPlanAction =
   | LessonPlanTeacherExpressionAction
   | LessonPlanAnimateAction
   | LessonPlanCardMoveAction
-  | LessonPlanCardAddAction;
+  | LessonPlanCardAddAction
+  | LessonPlanSetAction;
 
 export interface LessonPlanMoment {
   restart_numbers?: number[];
@@ -1274,6 +1291,14 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
           // The parts are the recipe's to check when it adds them (the figure's builder); a slot no such card fills is
           // the compiler's to leave out, recorded, as it leaves out a move on a card drawn later.
           if (!action.parts || typeof action.parts !== "object" || Array.isArray(action.parts)) fail("LESSON_PLAN_ACTION", `${itemPath}.parts`, "the parts the moment adds to the card");
+          optionalTiming(action.timing, `${itemPath}.timing`);
+        } else if (actionKind === "set") {
+          allowedKeys(action, ["action", "card", "parameter", "number", "on", "choice", "timing"], itemPath);
+          validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
+          // Which field holds the value, whether the card has this parameter and whether it can take the value are the
+          // compiler's to check, by the signature and OLL's own check (`planLessonSet`), so a fault names the card; a slot
+          // no component card fills is the compiler's to leave out, recorded, as a card move's is.
+          if (typeof action.parameter !== "string") fail("LESSON_PLAN_ACTION", `${itemPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
           optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "animate") {
           allowedKeys(action, ["action", "number", "end_value", "easing", "duration_intent", "timing"], itemPath);

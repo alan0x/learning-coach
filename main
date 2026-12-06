@@ -15614,7 +15614,7 @@ async function main() {
       });
     };
     {
-      const { generateLessonPlanWithModel, INSTALLED_PLUGINS, OFFERED_RECIPES, inlinedSchemaBytes, lessonPlanFirstRequestSchema } = await import("./lesson-plan.js");
+      const { generateLessonPlanWithModel, INSTALLED_PLUGINS, OFFERED_RECIPES, ROUTE_B_ON, routeBScores, inlinedSchemaBytes, lessonPlanFirstRequestSchema } = await import("./lesson-plan.js");
       let pluginSignal;
       try {
         pluginSignal = checkPluginIds(input.plugin_signal, INSTALLED_PLUGINS);
@@ -15623,7 +15623,7 @@ async function main() {
         throw error;
       }
       const subjectScope = shadowScope(pluginSignal, INSTALLED_PLUGINS);
-      const componentScope = input.component_scores ? pickComponents(input.component_scores, OFFERED_RECIPES) : noComponents(input.component_scores_unavailable ?? NO_SCORES_SENT);
+      const componentScope = input.component_scores ? pickComponents(ROUTE_B_ON ? routeBScores(input.component_scores) : input.component_scores, OFFERED_RECIPES) : noComponents(input.component_scores_unavailable ?? NO_SCORES_SENT);
       const lessonInput = {
         turn_id: input.turn_id,
         learner_request: input.learner_request,

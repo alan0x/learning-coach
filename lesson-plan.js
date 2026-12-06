@@ -12319,6 +12319,13 @@ function componentDefinition(reference, path = "component", fail4 = throwing, co
     fail4(path, `Unknown component '${String(reference)}'; known: ${components.map((candidate) => `${candidate.id}@${candidate.major}`).join(", ")}`);
   return definition;
 }
+function componentSignature(definition) {
+  return {
+    component: `${definition.id}@${definition.major}`,
+    meaning: definition.meaning,
+    parameters: structuredClone(definition.signature)
+  };
+}
 function checkValue(parameter, value2, path, fail4) {
   const allowed = parameter.allowed ?? {};
   switch (parameter.type) {
@@ -22170,6 +22177,109 @@ var EARTH_SPACE_PLUGIN = {
   prompt_rules: {}
 };
 
+// src/plugins/route-b.ts
+var ROUTE_B_COMPONENTS = ["shared/bar_chart@1", "math/number_line_solution@1"];
+var ROUTE_B_NAMES = {
+  "shared/bar_chart@1": "bar_chart",
+  "math/number_line_solution@1": "number_line_solution"
+};
+var GUIDES = {
+  "shared/bar_chart@1": "\u6761\u5F62\u56FE\uFF1A\u8BFE\u7ED9\u51FA\u5404\u7C7B\u522B\u548C\u5B83\u4EEC\u7684\u503C\uFF0C\u6BCF\u7C7B\u4E00\u6839\u6761\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u6839\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u6BCF\u6839\u6761\u7684\u6570\u3001\u5E73\u5747\u6570\u548C\u4E2D\u4F4D\u6570\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u6839\u6761\u7684\u503C\u3001\u753B\u51FA\u7684\u6761\u6570\uFF0C\u6216\u663E\u793A\u54EA\u4E9B\u6807\u8BB0\u3002",
+  "math/number_line_solution@1": "\u6570\u8F74\u4E0A\u7684\u4E0D\u7B49\u5F0F\u89E3\u96C6\uFF1A\u5148\u89E3\u51FA\u8FB9\u754C\uFF1Brelation \u662F\u89E3\u96C6\u7684\u5F62\u5F0F\uFF0Ca\u3001b \u662F\u5B83\u7684\u8FB9\u754C\uFF08|x\u22123|<2 \u5199 a<x<b\uFF0Ca=1\uFF0Cb=5\uFF09\uFF1B\u53EA\u6709\u4E00\u4E2A\u8FB9\u754C\u7684\u5F62\u5F0F\u4E0D\u5199 b\u3002\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5F62\u5F0F\u548C\u8FB9\u754C\u3002"
+};
+function routeBEnabled(value2) {
+  return value2 === "1";
+}
+function isRouteBCapability(capability2) {
+  return typeof capability2 === "string" && ROUTE_B_COMPONENTS.includes(capability2);
+}
+function routeBDefinition(capability2) {
+  const found = FIRST_PARTY_COMPONENTS.find((definition) => `${definition.id}@${definition.major}` === capability2);
+  if (!found) throw new Error(`OLL has no component ${capability2}`);
+  return found;
+}
+function routeBComponentOfJevLine(line) {
+  return ROUTE_B_COMPONENTS.find((component) => ROUTE_B_NAMES[component] === line);
+}
+function parameterText(parameter) {
+  const allowed = parameter.allowed ?? {};
+  const facts = [
+    parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type,
+    parameter.required ? "required" : "optional",
+    parameter.access === "adjustable" ? "the lesson can change it" : ""
+  ].filter(Boolean).join(", ");
+  const fields = parameter.rows ? `; each: ${parameter.rows.fields.map((field) => `${field.name} (${parameterText(field)})`).join("; ")}` : "";
+  return `${parameter.meaning} [${facts}]${fields}`;
+}
+function routeBGuidance(capability2) {
+  const signature = componentSignature(routeBDefinition(capability2));
+  const parameters3 = signature.parameters.map((parameter) => `${parameter.name}: ${parameterText(parameter)}`).join(" | ");
+  return `${GUIDES[capability2]} Parameters: ${parameters3}`;
+}
+function parameterSchema(parameter) {
+  switch (parameter.type) {
+    case "number":
+      return { type: "number" };
+    case "integer":
+      return { type: "integer" };
+    case "boolean":
+      return { type: "boolean" };
+    case "choice":
+      return { enum: [...parameter.allowed?.choices ?? []] };
+    case "text":
+      return { type: "string" };
+    case "rows": {
+      const fields = parameter.rows?.fields ?? [];
+      return {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          properties: Object.fromEntries(fields.map((field) => [field.name, parameterSchema(field)])),
+          required: fields.filter((field) => field.required).map((field) => field.name)
+        }
+      };
+    }
+  }
+}
+function routeBSchemaProperties(capability2) {
+  return Object.fromEntries(routeBDefinition(capability2).signature.map((parameter) => [parameter.name, parameterSchema(parameter)]));
+}
+function routeBRecipe(capability2) {
+  const signature = routeBDefinition(capability2).signature;
+  const names = signature.map((parameter) => parameter.name);
+  return {
+    parts: [],
+    number_inputs: [],
+    number_input_policies: [],
+    parameter_names: names,
+    model_parameter_names: names,
+    required_model_schema_parameters: signature.filter((parameter) => parameter.required).map((parameter) => parameter.name),
+    // Every argument is the picture's content: two calls with different rows are two charts.
+    semantic_parameters: names,
+    output_kinds: ["component"],
+    student_controls: [],
+    required_features: [ROUTE_B_NAMES[capability2]],
+    model_guidance: routeBGuidance(capability2),
+    route_b: true
+  };
+}
+function routeBPlugin(capability2) {
+  return routeBDefinition(capability2).plugin.id;
+}
+var ROUTE_B_SETS = "sets";
+var ROUTE_B_VALUE_FIELDS = { number: "number", integer: "number", boolean: "on", choice: "choice" };
+function routeBParameterType(capability2, address) {
+  const [name, row, field, ...rest] = address.split(".");
+  const parameter = routeBDefinition(capability2).signature.find((each) => each.name === name);
+  if (!parameter) return void 0;
+  const target = parameter.type === "rows" ? row && field && !rest.length ? parameter.rows?.fields.find((each) => each.name === field) : void 0 : row === void 0 ? parameter : void 0;
+  return target && target.type in ROUTE_B_VALUE_FIELDS ? target.type : void 0;
+}
+function routeBScores(scores) {
+  return Object.fromEntries(Object.entries(scores).map(([id, score]) => [routeBComponentOfJevLine(id) ?? id, score]));
+}
+
 // src/plugins/index.ts
 var INSTALLED_PLUGINS = [
   MATH_PLUGIN,
@@ -22245,16 +22355,19 @@ function offeredRecipes(trials) {
   const retired = new Set(trials.flatMap((name) => TRIAL_RETIRES[name] ?? []));
   return [...RECIPE_CATALOG_ORDER.filter((name) => !retired.has(name)), ...trials];
 }
-var OFFERED_RECIPES = offeredRecipes(enabledTrialRecipes(processEnvironment?.LEARNING_COACH_TRIAL_RECIPES));
+var ROUTE_B_ON = routeBEnabled(processEnvironment?.LEARNING_COACH_ROUTE_B);
+var OFFERED_RECIPES = ROUTE_B_ON ? [...ROUTE_B_COMPONENTS] : offeredRecipes(enabledTrialRecipes(processEnvironment?.LEARNING_COACH_TRIAL_RECIPES));
 var PLUGIN_RECIPE_REGISTRY = Object.fromEntries(
-  OFFERED_RECIPES.map((name) => [name, ALL_RECIPES[name]])
+  OFFERED_RECIPES.map((name) => [name, ROUTE_B_COMPONENTS.includes(name) ? routeBRecipe(name) : ALL_RECIPES[name]])
 );
-var RECIPE_PLUGIN = Object.fromEntries(
-  INSTALLED_PLUGINS.flatMap((plugin) => Object.keys(plugin.recipes).map((name) => [name, plugin.manifest.id]))
-);
+var RECIPE_PLUGIN = Object.fromEntries([
+  ...INSTALLED_PLUGINS.flatMap((plugin) => Object.keys(plugin.recipes).map((name) => [name, plugin.manifest.id])),
+  ...ROUTE_B_ON ? ROUTE_B_COMPONENTS.map((name) => [name, routeBPlugin(name)]) : []
+]);
 var RECIPE_SCHEMA_PROPERTIES = Object.assign(
   {},
-  ...INSTALLED_PLUGINS.map((plugin) => plugin.schema_properties)
+  ...INSTALLED_PLUGINS.map((plugin) => plugin.schema_properties),
+  ...ROUTE_B_ON ? ROUTE_B_COMPONENTS.map((name) => ({ [name]: routeBSchemaProperties(name) })) : []
 );
 var SCHEMA_PROPERTY_ORDER = [
   "title",
@@ -26002,6 +26115,11 @@ function resolveLessonPlan(value2, options = {}) {
           validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
           if (!action.parts || typeof action.parts !== "object" || Array.isArray(action.parts)) fail3("LESSON_PLAN_ACTION", `${itemPath}.parts`, "the parts the moment adds to the card");
           optionalTiming(action.timing, `${itemPath}.timing`);
+        } else if (actionKind === "set") {
+          allowedKeys(action, ["action", "card", "parameter", "number", "on", "choice", "timing"], itemPath);
+          validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
+          if (typeof action.parameter !== "string") fail3("LESSON_PLAN_ACTION", `${itemPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
+          optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "animate") {
           allowedKeys(action, ["action", "number", "end_value", "easing", "duration_intent", "timing"], itemPath);
           const number = positiveIndex(action.number, `${itemPath}.number`);
@@ -29368,6 +29486,24 @@ var SHARED_COMPILERS = {
   process_diagram: compileProcessDiagram
 };
 
+// src/plugins/route-b-compilers.ts
+var ROUTE_B_ARGS_FAULT = "LESSON_PLAN_COMPONENT_ARGS";
+function checkRouteBArgs(capability2, args, path) {
+  return checkComponentArgs(routeBDefinition(capability2), args, "", (at2, message) => fail2(ROUTE_B_ARGS_FAULT, `${path}${at2.replaceAll("/", ".")}`, message, capability2));
+}
+function compileRouteB(capability2) {
+  return (base, content, role, placement, _plan, path) => {
+    const args = content.parameters ?? {};
+    checkRouteBArgs(capability2, args, path);
+    return {
+      actions: [{ do: "write", as: base, kind: "component", role, place: placement, content: { component: capability2, args: structuredClone(args) } }],
+      whole: base,
+      parts: /* @__PURE__ */ new Map()
+    };
+  };
+}
+var ROUTE_B_COMPILERS = Object.fromEntries(ROUTE_B_COMPONENTS.map((capability2) => [capability2, compileRouteB(capability2)]));
+
 // src/plugins/compilers.ts
 var PLUGIN_COMPILERS = {
   math: MATH_COMPILERS,
@@ -29380,7 +29516,9 @@ var PLUGIN_COMPILERS = {
 var VISUAL_COMPILERS = {
   ...MATH_COMPILERS,
   ...PHYSICS_COMPILERS,
-  ...SHARED_COMPILERS
+  ...SHARED_COMPILERS,
+  // Route B components (decision 0032 trial): reached only when the trial offers them.
+  ...ROUTE_B_COMPILERS
 };
 
 // src/praise-arithmetic.ts
@@ -30041,6 +30179,7 @@ function compileLessonPlan(value2, options = {}) {
   const slotVisuals = /* @__PURE__ */ new Map();
   const slotCapabilities = /* @__PURE__ */ new Map();
   const cardSteps = /* @__PURE__ */ new Map();
+  const componentCards = /* @__PURE__ */ new Map();
   const cardMovesPlayed = [];
   const cardAddsKept = [];
   const cardPracticesBuilt = [];
@@ -30191,6 +30330,14 @@ function compileLessonPlan(value2, options = {}) {
             if (Number.isInteger(item.reusable_item)) {
               slotVisuals.set(`${sectionIndex}:${item.reusable_item}`, visual);
               slotCapabilities.set(`${sectionIndex}:${item.reusable_item}`, visualContent.capability);
+              if (!existing && isRouteBCapability(visualContent.capability)) {
+                componentCards.set(`${sectionIndex}:${item.reusable_item}`, {
+                  slot: { section: sectionIndex, item: item.reusable_item },
+                  alias: visual.whole,
+                  capability: visualContent.capability,
+                  card: callComponent({ component: visualContent.capability, args: visualContent.parameters ?? {} })
+                });
+              }
             }
             if (visual.card && !existing) cardSteps.set(visual, 0);
             wholeTargets.set(alias, visual.whole);
@@ -30294,6 +30441,32 @@ function compileLessonPlan(value2, options = {}) {
           cardSteps.set(visual, to);
           cardMovesPlayed.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, target: item.to, step: to });
           actions.push(...visual.card.play(from, to).map((action) => ({ ...action, ...when })));
+        } else if (item.action === "set") {
+          const entry = componentCards.get(`${item.card.section}:${item.card.item}`);
+          if (!entry) {
+            viewAdjustments.push({ section: sectionIndex, reason: "set_left_out", detail: `${actionPath}: no component card drawn in section ${item.card.section}, item ${item.card.item}; left out` });
+            leftOut = true;
+            return;
+          }
+          const type = routeBParameterType(entry.capability, item.parameter);
+          if (!type) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
+          const field = ROUTE_B_VALUE_FIELDS[type];
+          const value3 = item[field];
+          if (value3 === void 0) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
+          const change = planLessonSet(
+            routeBDefinition(entry.capability),
+            entry.card,
+            item.parameter,
+            value3,
+            (at2, message) => fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${at2 === "value" ? field : "parameter"}`, message, entry.capability)
+          );
+          entry.card = change.card;
+          const PHASES2 = ["before_speech", "during_speech", "after_speech"];
+          const phase = (timing) => PHASES2.indexOf(String(timing ?? "during_speech"));
+          const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
+          const written = visual ? writtenHere.get(visual) : void 0;
+          const when = actionWhen(visual && writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
+          actions.push({ do: "set", target: `${entry.alias}.${item.parameter}`, value: value3, ...when });
         } else if (item.action === "card_add") {
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
           if (!visual?.adder) {
@@ -30600,7 +30773,8 @@ function compileLessonPlan(value2, options = {}) {
     ...cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {},
     ...withoutNumbers.size ? { pictures_without_numbers: [...withoutNumbers.values()] } : {},
     ...cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {},
-    ...cardAddsKept.length ? { card_adds: cardAddsKept } : {}
+    ...cardAddsKept.length ? { card_adds: cardAddsKept } : {},
+    ...componentCards.size ? { component_cards: [...componentCards.values()].map((entry) => ({ card: { ...entry.slot }, component: entry.capability, args: structuredClone(entry.card.args) })) } : {}
   };
 }
 function expressionReferencesVariable(expression, variable) {
@@ -31069,6 +31243,20 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
       }, ["course_visual", ...Object.keys(entry.card_practice.properties), "goal", "hints"]);
     }
   }
+  const componentPositions = bootstrapPermissive ? allowedCapabilities.some(isRouteBCapability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [] : (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex ? [index + 1] : []);
+  if (componentPositions.length) {
+    moves[ROUTE_B_SETS] = {
+      type: "array",
+      items: object({
+        timing: { enum: timingNames },
+        course_visual: { enum: componentPositions },
+        parameter: { type: "string" },
+        number: { type: "number" },
+        on: { type: "boolean" },
+        choice: { type: "string" }
+      }, ["course_visual", "parameter"])
+    };
+  }
   return { moves, practice };
 }
 function courseVisualCreatesSchema(outline, sectionIndex, allowedNumberIndexes) {
@@ -31185,7 +31373,8 @@ function bootstrapPermissiveOutline(offered = capabilityNames) {
       allowed_capabilities: [...offered],
       reusable_items: []
     }],
-    numbers: Array.from({ length: 16 }, () => ({ initial: 0, min: 0, max: 1 }))
+    // Route B components take no lesson numbers (owner's question 4: outline numbers are dropped).
+    numbers: offered.some(isRouteBCapability) ? [] : Array.from({ length: 16 }, () => ({ initial: 0, min: 0, max: 1 }))
   };
 }
 function buildLessonPlanOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = capabilityNames) {
@@ -31282,7 +31471,8 @@ function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = [], offer
     title: string(160),
     goals: { type: "array", minItems: 1, maxItems: 8, items: string(480) },
     teaching_strategies: { type: "array", maxItems: 16, items: string(240) },
-    numbers: { type: "array", maxItems: 16, items: numberSchema() },
+    // Route B trial (owner's question 4): no outline numbers; each component call holds its own parameters.
+    ...offered.some(isRouteBCapability) ? {} : { numbers: { type: "array", maxItems: 16, items: numberSchema() } },
     ...requestPartCount > 0 ? {
       request_coverage: {
         type: "array",
@@ -31839,7 +32029,48 @@ var SECTION_FACTS = Object.assign(/* @__PURE__ */ Object.create(null), MATH_SECT
 
 // src/lesson-plan-generation.ts
 var ANSWER_ACTIVITY_RULE = "answer \u53EA\u5199\u4E00\u4E2A\u6570\uFF08\u6574\u6570\u3001\u5C0F\u6570\u3001\u5206\u6570 3/4\u3001\u5E26\u5206\u6570 2 3/4\uFF09\uFF0C\u4E0D\u5E26\u5355\u4F4D\u6216 %\uFF0C\u767E\u5206\u6570\u9898\u5199\u767E\u5206\u53F7\u524D\u7684\u6570\u5E76\u628A % \u5199\u5165 unit\uFF1Bcheck \u5199\u53EA\u542B\u6570\u5B57\u7684\u7B97\u5F0F\uFF08\u5982 2*3/4\uFF09\uFF0C\u7A0B\u5E8F\u6838\u5BF9\u5B83\u4E0E answer \u76F8\u7B49\uFF1B\u7ED3\u679C\u8981\u56DB\u820D\u4E94\u5165\u65F6 answer \u5199\u6210\u5C0F\u6570\uFF08\u5982 11.21\u30012.0\uFF09\uFF0C\u9898\u76EE\u5199\u660E\u4FDD\u7559\u51E0\u4F4D\u5C0F\u6570\uFF0C\u7A0B\u5E8F\u6309\u4F4D\u6570\u6838\u5BF9\uFF1B\u9898\u76EE\u8981\u6C42\u6700\u7B80\u5206\u6570\u65F6 simplest_fraction \u5FC5\u987B\u4E3A true\uFF0C\u5426\u5219\u6CA1\u7EA6\u5206\u7684\u7B54\u6848\u4E5F\u7B97\u5BF9\uFF1Bunit \u53EA\u5199\u5355\u4F4D\uFF0C\u6CA1\u6709\u5C31\u7701\u7565\uFF1Bhints \u5199 1\u20132 \u6761\u4E0D\u7ED9\u51FA\u7B54\u6848\u7684\u63D0\u793A\u3002";
-var outlineSystemPrompt = (visualsOffered) => [
+var ROUTE_B_COMPONENT_LINES = [
+  `- visual_recipes \u4E3A [\u540D\u79F0,[],\u8BF4\u660E]\uFF1A\u6BCF\u4E2A\u662F\u4E00\u4E2A\u7EC4\u4EF6\uFF0C\u8BF4\u660E\u5199\u5B83\u753B\u4EC0\u4E48\uFF0C\u5E76\u5217\u51FA\u5B83\u7684\u53C2\u6570\u53CA\u542B\u4E49\uFF08Parameters\uFF09\u3002`,
+  `- course_visuals \u7684 required_features \u5199\u6240\u9009\u7EC4\u4EF6\u7684\u540D\u79F0\uFF0C\u53EA\u5217\u5FC5\u8981\u753B\u9762\uFF1B\u540E\u7EED\u590D\u7528\uFF0C\u786E\u9700\u5E76\u6392\u624D\u5EFA comparison\uFF0Csupporting/comparison \u6307\u5411\u8F83\u65E9\u753B\u9762\u3002`,
+  `- \u9009\u62E9\u7EC4\u4EF6\u65F6\uFF0C\u4EE5\u672C\u8282\u9700\u8981\u5C55\u793A\u7684\u6570\u5B66\u5173\u7CFB\u4E3A\u4F9D\u636E\uFF1B\u4E0D\u80FD\u4EC5\u56E0\u8BB2\u89E3\u4E2D\u51FA\u73B0\u67D0\u4E2A\u6570\u5B66\u5BF9\u8C61\uFF0C\u5C31\u9009\u7528\u753B\u5B83\u7684\u7EC4\u4EF6\u3002`,
+  `- \u76EE\u5F55\u4E0D\u5199\u6570\u503C\uFF1A\u753B\u9762\u4E0A\u7684\u6570\u90FD\u662F\u7EC4\u4EF6\u7684\u53C2\u6570\uFF0C\u5728\u5404\u8282\u521B\u5EFA\u7EC4\u4EF6\u65F6\u5199\u51FA\u3002`
+];
+var ROUTE_B_OUTLINE_PROMPT = [
+  `\u8BBE\u8BA1\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID \u6216\u81EA\u7531\u5BF9\u8C61\u540D\u3002`,
+  ...ROUTE_B_COMPONENT_LINES,
+  `- request_coverage \u4F9D request_parts \u987A\u5E8F\u8986\u76D6\uFF1A\u53EF\u5B9E\u73B0\u5199 teach+\u7AE0\u8282\u3002\u53EA\u662F\u8981\u6C42\u7684\u4E92\u52A8\u6216\u753B\u9762\u5F62\u5F0F\u505A\u4E0D\u5230\uFF08\u5982\u53EF\u81EA\u7531\u62D6\u52A8\u9876\u70B9\u7684\u4EFB\u610F\u4E09\u89D2\u5F62\uFF09\uFF0C\u4F46\u6570\u5B66\u5185\u5BB9\u80FD\u7528\u5DF2\u6709\u753B\u9762\u8BB2\u5BF9\u65F6\uFF0C\u5199 teach \u5E76\u6362\u6210\u53EF\u5B9E\u73B0\u7684\u753B\u9762\uFF0C\u5728\u7B2C\u4E00\u8282\u65C1\u767D\u91CC\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6362\u6210\u4E86\u4EC0\u4E48\uFF1B\u53EA\u6709\u6570\u5B66\u5185\u5BB9\u672C\u8EAB\u65E0\u6CD5\u6B63\u786E\u5448\u73B0\u65F6\u624D\u5199 unsupported\u3001\u7A7A\u7AE0\u8282\u53CA\u539F\u56E0\uFF0C\u7981\u6B62\u9519\u8BEF\u66FF\u4EE3\u3002`,
+  `- \u6309\u72EC\u7ACB\u6559\u5B66\u76EE\u6807\u548C\u5B66\u4E60\u8FDB\u7A0B\u5206\u8282\uFF0C\u4E0D\u6309\u4E3B\u9898\u6570\u6216\u753B\u9762\u6570\u5206\u8282\u3002\u6BCF\u8282\u53EA\u627F\u62C5\u4E00\u4E2A\u5B8C\u6210\u540E\u53EF\u9A8C\u8BC1\u7684\u76EE\u6807\uFF1B\u8FDE\u7EED\u63A8\u5BFC\u53CA\u987B\u540C\u6B65\u89C2\u5BDF\u7684\u753B\u9762\u7559\u5728\u540C\u4E00\u8282\u7684\u591A\u4E2A moment\u3002\u7B80\u5355\u95EE\u9898\u80FD\u56F4\u7ED5\u4E00\u4E2A\u76EE\u6807\u8BB2\u6E05\u65F6\u7528 1 \u8282\uFF1B\u82E5\u987B\u5206\u522B\u5EFA\u7ACB\u76F4\u89C9\u3001\u7EA0\u9519\u6216\u89E3\u91CA\u539F\u7406\u3001\u63A8\u5BFC\u6216\u6F14\u793A\u3001\u5E94\u7528\u3001\u68C0\u67E5\u638C\u63E1\u4E2D\u7684\u591A\u4E2A\u76EE\u6807\uFF0C\u62C6\u6210 2\u20134 \u8282\u3002\u4E0D\u8981\u4E3A\u51D1\u8282\u6570\u91CD\u590D\u5F00\u573A\u3001\u5B9A\u4E49\u6216\u603B\u7ED3\uFF0C\u4E5F\u4E0D\u8981\u628A\u672C\u5E94\u72EC\u7ACB\u7684\u63A8\u5BFC\u3001\u5E94\u7528\u548C\u68C0\u67E5\u5168\u585E\u8FDB\u4E00\u8282\u3002\u6BCF\u8282\u90FD\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u540E\u9762\u7684\u8282\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u7ECF\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u6CA1\u6709\u65B0\u4E1C\u897F\u7684\u8282\u4E0D\u8981\u89C4\u5212\u3002\u4E3A\u4EC0\u4E48\u987B\u63A8\u5BFC\uFF0C\u600E\u4E48\u7B97\u987B\u6B65\u9AA4\u4E0E\u68C0\u9A8C\uFF0C\u662F\u4EC0\u4E48\u987B\u76F4\u89C9\u4E0E\u8FB9\u754C\u3002\u4E0D\u731C\u5E74\u7EA7\uFF1Bclose \u53EA\u603B\u7ED3\u3002`,
+  `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
+].join("\n");
+var ROUTE_B_PARAMETER_LINE = `- \u7EC4\u4EF6\u7684 content.parameters \u6309\u5B83\u7684\u8BF4\u660E\uFF08Parameters\uFF09\u5199\uFF1A\u5FC5\u9700\u7684\u90FD\u5199\uFF0C\u53EF\u9009\u7684\u9700\u8981\u65F6\u624D\u5199\uFF1B\u4E0D\u5199\u8BF4\u660E\u91CC\u6CA1\u6709\u7684\u53C2\u6570\u3002rows \u4F9D\u6B21\u662F\u5404\u884C\uFF0C\u7A0B\u5E8F\u6309\u987A\u5E8F\u628A\u5B83\u4EEC\u547D\u540D\u4E3A r1\u3001r2\u2026\u3002`;
+var ROUTE_B_SETS_LINE = `- sets \u6539\u53D8\u677F\u4E0A\u4E00\u5F20\u7EC4\u4EF6\u5361\u7247\u7684\u4E00\u4E2A\u53C2\u6570\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08rows \u4E2D\u4E00\u884C\u7684\u503C\u5199 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\u3002\u6570\u9010\u6E10\u53D8\u5230\u65B0\u503C\uFF0C\u5176\u4F59\u7ACB\u5373\u5207\u6362\uFF1B\u8FDE\u7EED\u6F14\u793A\u627F\u63A5\u5361\u7247\u6B64\u523B\u7684\u53C2\u6570\uFF1B\u503C\u5DF2\u662F\u6B64\u523B\u7684\u503C\u5219\u4E0D\u5199\u3002visuals_for_section \u91CC\u5361\u7247\u7684 now \u662F\u5B83\u6B64\u523B\u7684\u53C2\u6570\u3002`;
+var ROUTE_B_SECTION_PROMPT = [
+  `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
+  `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
+  `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
+  ROUTE_B_PARAMETER_LINE,
+  `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
+  `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
+  ROUTE_B_SETS_LINE,
+  `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002`,
+  `- \u601D\u8003\u9898\u8BFE\u4E2D\u53EA\u95EE\u4E0D\u7B54\uFF1B\u9898\u4E0E\u53C2\u8003\u7B54\u6848\u5199\u5165 reflection_activities\uFF0C\u8BFE\u540E\u4EE5\u6536\u8D77\u7684\u7B54\u6848\u5361\u7247\u51FA\u73B0\u3002`,
+  `- \u672C\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\uFF0C\u5199 1 \u9053 answer_activities \u8BA9\u5B66\u751F\u8BFE\u540E\u586B\u6570\uFF1A\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u8BFE\u4E2D\u4E0D\u8BF4\u7B54\u6848\u3002${ANSWER_ACTIVITY_RULE}`,
+  `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
+].join("\n");
+var ROUTE_B_FIRST_SECTION_PROMPT = [
+  `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
+  `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
+  `- first_section \u53EA\u5199 moments\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
+  `- \u7B2C\u4E00\u8282\u65B0\u753B\u9762\u5199\u5165 moment.visual_creates\uFF1Bcourse_visual \u5F15\u7528 outline.course_visuals \u7684\u4ECE1\u5F00\u59CB\u4F4D\u7F6E\uFF1B\u590D\u7528\u753B\u9762\u4E0D\u91CD\u5EFA\u3002`,
+  ROUTE_B_PARAMETER_LINE,
+  `- \u7B2C\u4E00\u8282\u516C\u5F0F/\u7B14\u8BB0\u5199\u5165 moment.math_creates/note_creates\uFF1B\u53EF\u590D\u7528\u9879\u7528 reusable_item \u5F15\u7528\u76EE\u5F55\u4E2D\u4ECE1\u5F00\u59CB\u7684\u4F4D\u7F6E\uFF0C\u4E34\u65F6\u9879\u4E0D\u586B\u3002\u7A0B\u5E8F\u751F\u6210\u7A33\u5B9A\u5F15\u7528\u3002`,
+  `- first_section \u4F7F\u7528 outline \u4E2D\u753B\u9762\u7684\u5148\u540E\u987A\u5E8F\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u3001\u5BF9\u8C61\u5F15\u7528\u3001course_visual_creates \u6216 reusable_board_creates\u3002`,
+  `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
+  `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
+  ROUTE_B_SETS_LINE,
+  `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002`
+].join("\n");
+var outlineSystemPrompt = (visualsOffered) => ROUTE_B_ON && visualsOffered ? ROUTE_B_OUTLINE_PROMPT : [
   `\u8BBE\u8BA1\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u7EC4\u4EF6\u540D\u6216\u81EA\u7531\u5BF9\u8C61\u540D\u3002`,
   ...visualsOffered ? [
     `- \u9700\u8981\u540C\u6B65\u5BF9\u7167\u7684\u56FE\u590D\u7528\u540C\u4E00\u5171\u4EAB\u6570\u503C\uFF0C\u5E76\u901A\u8FC7 supporting/comparison \u58F0\u660E\u5173\u8054\uFF1B\u4E0D\u8981\u7528\u4E24\u4E2A\u72EC\u7ACB main \u56FE\u8868\u793A\u540C\u4E00\u8054\u52A8\u5173\u7CFB\u3002`,
@@ -31854,7 +32085,7 @@ var outlineSystemPrompt = (visualsOffered) => [
   `- \u6309\u72EC\u7ACB\u6559\u5B66\u76EE\u6807\u548C\u5B66\u4E60\u8FDB\u7A0B\u5206\u8282\uFF0C\u4E0D\u6309\u4E3B\u9898\u6570\u6216\u753B\u9762\u6570\u5206\u8282\u3002\u6BCF\u8282\u53EA\u627F\u62C5\u4E00\u4E2A\u5B8C\u6210\u540E\u53EF\u9A8C\u8BC1\u7684\u76EE\u6807\uFF1B\u8FDE\u7EED\u63A8\u5BFC\u53CA\u987B\u540C\u6B65\u89C2\u5BDF\u7684\u753B\u9762\u7559\u5728\u540C\u4E00\u8282\u7684\u591A\u4E2A moment\u3002\u7B80\u5355\u95EE\u9898\u80FD\u56F4\u7ED5\u4E00\u4E2A\u76EE\u6807\u8BB2\u6E05\u65F6\u7528 1 \u8282\uFF1B\u82E5\u987B\u5206\u522B\u5EFA\u7ACB\u76F4\u89C9\u3001\u7EA0\u9519\u6216\u89E3\u91CA\u539F\u7406\u3001\u63A8\u5BFC\u6216\u6F14\u793A\u3001\u5E94\u7528\u3001\u68C0\u67E5\u638C\u63E1\u4E2D\u7684\u591A\u4E2A\u76EE\u6807\uFF0C\u62C6\u6210 2\u20134 \u8282\u3002\u4E0D\u8981\u4E3A\u51D1\u8282\u6570\u91CD\u590D\u5F00\u573A\u3001\u5B9A\u4E49\u6216\u603B\u7ED3\uFF0C\u4E5F\u4E0D\u8981\u628A\u672C\u5E94\u72EC\u7ACB\u7684\u63A8\u5BFC\u3001\u5E94\u7528\u548C\u68C0\u67E5\u5168\u585E\u8FDB\u4E00\u8282\u3002\u6BCF\u8282\u90FD\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u540E\u9762\u7684\u8282\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u7ECF\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u6CA1\u6709\u65B0\u4E1C\u897F\u7684\u8282\u4E0D\u8981\u89C4\u5212\u3002\u4E3A\u4EC0\u4E48\u987B\u63A8\u5BFC\uFF0C\u600E\u4E48\u7B97\u987B\u6B65\u9AA4\u4E0E\u68C0\u9A8C\uFF0C\u662F\u4EC0\u4E48\u987B\u76F4\u89C9\u4E0E\u8FB9\u754C\u3002\u4E0D\u731C\u5E74\u7EA7\uFF1Bclose \u53EA\u603B\u7ED3\u3002`,
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var sectionSystemPrompt = (offered) => [
+var sectionSystemPrompt = (offered) => ROUTE_B_ON && offered.length ? ROUTE_B_SECTION_PROMPT : [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
@@ -31872,7 +32103,7 @@ var sectionSystemPrompt = (offered) => [
   promptSlot("section.constructions"),
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var bootstrapFirstSectionPrompt = (offered) => [
+var bootstrapFirstSectionPrompt = (offered) => ROUTE_B_ON && offered.length ? ROUTE_B_FIRST_SECTION_PROMPT : [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
   `- first_section \u53EA\u5199 moments \u4EE5\u53CA\u53EF\u9009\u7684 card_activities\u3001number_activities\u3001scene3d_activities\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
@@ -32305,7 +32536,7 @@ function lowerModelBoardContent(kind, value2, numberCount, numberLabels = []) {
   const visualNumbers = Array.isArray(content.numbers) ? content.numbers.filter((number) => Number.isInteger(number)) : [];
   const forceNoNumbers = hooks?.lower_model_parameters?.(parameters3, { numberCount, numberLabels, visualNumbers })?.no_numbers === true;
   if (typeof content.title === "string" && parameters3.title === void 0) parameters3.title = content.title;
-  if (typeof capability2 === "string" && capability2 in LESSON_PLAN_VISUAL_PARAMETER_NAMES) {
+  if (typeof capability2 === "string" && !isRouteBCapability(capability2) && capability2 in LESSON_PLAN_VISUAL_PARAMETER_NAMES) {
     const allowedParameters = new Set(
       LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES[capability2]
     );
@@ -32613,6 +32844,13 @@ function sanitizeNonessentialVisuals(outlineValue, draftValues) {
           const card = normalizeCardSlot(next.card);
           if (!card) {
             adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_add" });
+            continue;
+          }
+          next.card = card;
+        } else if (next.action === "set") {
+          const card = normalizeCardSlot(next.card);
+          if (!card) {
+            adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:set" });
             continue;
           }
           next.card = card;
@@ -33445,7 +33683,9 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     "restart_numbers",
     ...Object.keys(modelActionCollections),
     ...CARD_COLLECTIONS.flatMap(({ moves }) => moves ? [moves.collection] : []),
-    ...CARD_COLLECTIONS.flatMap(({ additions }) => additions ? [additions.collection] : [])
+    ...CARD_COLLECTIONS.flatMap(({ additions }) => additions ? [additions.collection] : []),
+    // A component card's sets (route B trial): a field only while the trial is on.
+    ...ROUTE_B_ON ? [ROUTE_B_SETS] : []
   ]);
   const cardSlot = (position, capability2) => {
     const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : void 0;
@@ -33617,6 +33857,27 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
           card,
           to: move[moves.target],
           ...move.timing !== void 0 ? { timing: move.timing } : {}
+        } });
+      });
+    }
+    {
+      const collection = moment[ROUTE_B_SETS] ?? [];
+      if (!Array.isArray(collection)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `${path}.${ROUTE_B_SETS}`, "expected an array");
+      collection.forEach((entry, entryIndex) => {
+        const entryPath = `${path}.${ROUTE_B_SETS}[${entryIndex}]`;
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", entryPath, "expected an object");
+        const set2 = entry;
+        const declaration = Number.isInteger(set2.course_visual) ? courseVisuals[Number(set2.course_visual) - 1] : void 0;
+        if (!declaration || !isRouteBCapability(declaration.capability) || declaration.create_section > expectedSection) {
+          cardRemovals.push({ kind: "plot_view_adjusted", reason: "set_left_out", detail: `${entryPath}: course visual ${String(set2.course_visual)} is no component card planned up to this section; left out` });
+          return;
+        }
+        ordered.push({ order: ordered.length + 1, action: {
+          action: "set",
+          card: { section: declaration.create_section, item: declaration.reusable_item },
+          parameter: set2.parameter,
+          ...Object.fromEntries(["number", "on", "choice"].flatMap((field) => set2[field] !== void 0 ? [[field, set2[field]]] : [])),
+          ...set2.timing !== void 0 ? { timing: set2.timing } : {}
         } });
       });
     }
@@ -34918,7 +35179,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   };
   const faultSite = (error, section) => {
     if (!(error instanceof LessonPlanError) || !outline) return void 0;
-    const at2 = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\](\.content\b|\.end_value$)/u.exec(error.path);
+    const at2 = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\](\.content\b|\.end_value$|\.(?:parameter|number|on|choice)$)/u.exec(error.path);
     if (!at2) return void 0;
     let plan;
     try {
@@ -34947,6 +35208,9 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         move: { number: action.number, end_value: action.end_value }
       } : void 0;
     }
+    if (action?.action === "set" && error.capability) {
+      return { kind: "set", section: action.card.section, capability: error.capability, numbers: [], in: sectionAt + 1, moment: momentAt, action: actionAt };
+    }
     return void 0;
   };
   const faultingPicture = (error, section) => {
@@ -34959,10 +35223,13 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const leaveOutEarlierPictureMoves = (error, section) => {
     const site = faultSite(error, section);
     const draft = drafts[section - 1];
-    if (!site || !draft || site.section >= section) return void 0;
+    if (!site || !draft || site.kind !== "set" && site.section >= section) return void 0;
     const keyOf = (moment, action) => `${moment}:${action}`;
     const candidates = /* @__PURE__ */ new Set();
-    if (site.kind === "animate") {
+    if (site.kind === "set") {
+      const own = draft.moments[site.moment]?.actions[site.action];
+      if (site.in === section && own?.action === "set") candidates.add(keyOf(site.moment, site.action));
+    } else if (site.kind === "animate") {
       const own = draft.moments[site.moment]?.actions[site.action];
       if (site.in === section && own?.action === "animate" && own.number === site.move?.number && own.end_value === site.move.end_value && site.numbers.includes(own.number)) candidates.add(keyOf(site.moment, site.action));
     } else {
@@ -34997,9 +35264,10 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const narrationOnly = draft.moments[momentAt].actions.every((_each, offset) => removed.has(keyOf(momentAt, offset)));
       const at2 = `$lessonPlan.sections[${section - 1}].moments[${momentAt}].actions[${actionAt}]`;
       const number = action.action === "animate" ? action.number : void 0;
-      const fact = `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
+      const fact = action.action === "set" ? `the ${site.capability} card does not take this set of ${action.parameter}` : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
       return {
         detail: `${at2}: ${fact}; left out`,
+        ...action.action === "set" ? { reason: "set_left_out" } : {},
         ...narrationOnly ? { narration_only_moment: true } : {}
       };
     });
@@ -35159,6 +35427,12 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       // (owner, 2026-11-24: request size is tracked, not capped; each request carries what its cards need).
       guidance: recipeGuidance(visual.capability, offeredCapabilities()),
       ...facts,
+      // A component card on the board (route B trial): its parameters now, as the compiled prefix left it after the
+      // sets that played (OLL's planLessonSet, the one source; challenge 15).
+      ...(() => {
+        const now = mode === "reuse" && isRouteBCapability(visual.capability) && prior?.compiled ? (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual))?.args : void 0;
+        return now ? { now } : {};
+      })(),
       ...visual.related_visual === void 0 ? {} : { related_visual: visual.related_visual }
     }];
   });
@@ -35172,7 +35446,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     let compiled2;
     const cards = (outline.course_visuals ?? []).some((visual) => LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_moves || LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_additions);
     const still = (outline.course_visuals ?? []).some((visual) => recipeDeclares(visual.capability, "may_draw_without_numbers"));
-    if (cards || still) try {
+    const components = (outline.course_visuals ?? []).some((visual) => isRouteBCapability(visual.capability));
+    if (cards || still || components) try {
       compiled2 = compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
     } catch {
       compiled2 = void 0;
@@ -35390,7 +35665,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         if ((sectionAttempts.get(section) ?? 0) >= maxAttempts) {
           const capability2 = faultingPicture(error, section);
           const site = faultSite(error, section);
-          const withdrawable = site ? site.section === section : error instanceof LessonPlanError && error.capability !== void 0;
+          const withdrawable = site ? site.section === section && site.kind !== "set" : error instanceof LessonPlanError && error.capability !== void 0;
           const withdrawn2 = withdrawable && capability2 !== void 0 && await withdrawLaterSectionVisual(
             section,
             capability2,
@@ -35789,6 +36064,9 @@ export {
   RECIPE_PLUGIN,
   RECIPE_SCHEMA_PROPERTIES,
   RETIRED_RECIPES,
+  ROUTE_B_COMPONENTS,
+  ROUTE_B_NAMES,
+  ROUTE_B_ON,
   SCHEMA_PROPERTY_ORDER,
   SECTION_FACTS,
   TRIAL_RECIPES,
@@ -35855,6 +36133,8 @@ export {
   resolveLessonPlan,
   roundingPlaces,
   roundingTolerance,
+  routeBGuidance,
+  routeBScores,
   validateLessonPlan,
   validateLessonPlanNumbers,
   validateLessonPlanOutline,

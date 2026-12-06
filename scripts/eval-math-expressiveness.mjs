@@ -12,10 +12,12 @@
  *
  *   node scripts/eval-math-expressiveness.mjs --octos-profile ~/.octos/profiles/<id>.json --out <dir>
  *     [--ids K2-01,G35-03] [--max-calls 400] [--lesson-calls 12] [--build <dir with main>]
- *     [--cases-file <cases.json>] [--trial <recipes>]
+ *     [--cases-file <cases.json>] [--trial <recipes>] [--route-b]
  *     [--jev-profile <octos profile path>] [--max-jev-calls 100]
  *   --trial names trial recipes to switch on (LEARNING_COACH_TRIAL_RECIPES) for a probe of a recipe that is
  *   not on yet; without it the run is the default build's, as before.
+ *   --route-b switches the route B trial on (LEARNING_COACH_ROUTE_B=1, OLL decision 0032): the lesson is offered route
+ *   B components only, and Jev's question gains the trial lines of those components (`bar_chart`).
  *   --jev-profile asks Jev, before each case, which component best helps teach it (the component probe's question,
  *   2026-11-28: one choice over eval/jev-component-lines.json and `none`), and passes the answer's probabilities to
  *   Coach as `component_scores`, so the lesson is offered only the components Coach picks from them. The Jev key is
@@ -230,7 +232,10 @@ async function main() {
   if (args.includes("--jev-profile") && (!jevProfile || jevProfile.startsWith("--"))) throw new Error("--jev-profile needs an Octos profile path");
   const maxJevCalls = Number(option("--max-jev-calls", "100"));
   if (!Number.isInteger(maxJevCalls) || maxJevCalls < 0) throw new Error("--max-jev-calls must be a whole number");
-  const jev = jevProfile ? jevComponents({ ...(await profileJev(resolve(jevProfile))), trials: (trial ?? "").split(",").map((name) => name.trim()).filter(Boolean) }) : undefined;
+  const routeB = args.includes("--route-b");
+  // The route B trial's components whose Jev lines are kept apart (eval/jev-component-lines-trial.json).
+  const routeBLines = routeB ? ["bar_chart"] : [];
+  const jev = jevProfile ? jevComponents({ ...(await profileJev(resolve(jevProfile))), trials: [...(trial ?? "").split(",").map((name) => name.trim()).filter(Boolean), ...routeBLines] }) : undefined;
   const read = (name) => JSON.parse(readFileSync(join(root, "testsuite", name), "utf8"));
   const set = read("math-expressiveness-question-set.json");
   const m1 = read("math-expressiveness-m1-baseline.json");
@@ -253,9 +258,10 @@ async function main() {
   await mkdir(resolve(out), { recursive: true });
   const reportPath = join(resolve(out), "report.json");
   const report = existsSync(reportPath) ? JSON.parse(readFileSync(reportPath, "utf8"))
-    : { ...route, build, ...(trial ? { trial_recipes: trial } : {}), ...(jev ? { jev_model: jev.model, jev_calls: 0 } : {}), rows: [] };
+    : { ...route, build, ...(trial ? { trial_recipes: trial } : {}), ...(routeB ? { route_b: true } : {}), ...(jev ? { jev_model: jev.model, jev_calls: 0 } : {}), rows: [] };
   // A run directory holds one arm: resuming it with other trial recipes, or with Jev on or off, would mix two arms.
   if ((report.trial_recipes ?? null) !== (trial ?? null)) throw new Error(`${reportPath} was made with trial recipes ${JSON.stringify(report.trial_recipes ?? null)}; use another --out`);
+  if ((report.route_b ?? false) !== routeB) throw new Error(`${reportPath} was made ${report.route_b ? "with" : "without"} --route-b; use another --out`);
   if ((report.jev_model ?? null) !== (jev?.model ?? null)) throw new Error(`${reportPath} was made with Jev ${JSON.stringify(report.jev_model ?? null)}; use another --out`);
   const done = new Set(report.rows.map((row) => row.id));
   let spent = report.rows.reduce((sum, row) => sum + row.calls, 0);
@@ -279,6 +285,8 @@ async function main() {
     // Only what --trial names is on: a variable left in the shell never changes a run.
     delete env.LEARNING_COACH_TRIAL_RECIPES;
     if (trial) env.LEARNING_COACH_TRIAL_RECIPES = trial;
+    delete env.LEARNING_COACH_ROUTE_B;
+    if (routeB) env.LEARNING_COACH_ROUTE_B = "1";
     const input = { turn_id: turn, learner_request: q.prompt, request_source: "self_contained", language: q.language === "zh-CN" ? "zh-CN" : "en", input_modality: "text" };
     // Jev's answer before generation, as Learn's gate gives it: its probabilities are the case's component_scores.
     // A failed call sends `jev_failed`, as Learn's gate does: the lesson is board writing, recorded in the row. Without

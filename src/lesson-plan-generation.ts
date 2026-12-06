@@ -63,7 +63,8 @@ import {
   type ModelNumberDrop,
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
-import { promptSlot } from "./plugins/index.js";
+import { ROUTE_B_ON, promptSlot } from "./plugins/index.js";
+import { ROUTE_B_SETS, isRouteBCapability } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
 
@@ -167,9 +168,54 @@ export type LessonPlanGenerationResult = GeneratedLessonPlan | NonLessonPlanResp
 
 const ANSWER_ACTIVITY_RULE = "answer 只写一个数（整数、小数、分数 3/4、带分数 2 3/4），不带单位或 %，百分数题写百分号前的数并把 % 写入 unit；check 写只含数字的算式（如 2*3/4），程序核对它与 answer 相等；结果要四舍五入时 answer 写成小数（如 11.21、2.0），题目写明保留几位小数，程序按位数核对；题目要求最简分数时 simplest_fraction 必须为 true，否则没约分的答案也算对；unit 只写单位，没有就省略；hints 写 1–2 条不给出答案的提示。";
 
+// The route B trial's rules (OLL decision 0032, Phase 1): the lesson offers components only, each named, with its
+// parameters and their meanings in its guidance; the outline has no numbers, and a section changes a card by setting one
+// of its parameters. Every rule that does not concern pictures or numbers is today's, word for word.
+const ROUTE_B_COMPONENT_LINES = [
+  `- visual_recipes 为 [名称,[],说明]：每个是一个组件，说明写它画什么，并列出它的参数及含义（Parameters）。`,
+  `- course_visuals 的 required_features 写所选组件的名称，只列必要画面；后续复用，确需并排才建 comparison，supporting/comparison 指向较早画面。`,
+  `- 选择组件时，以本节需要展示的数学关系为依据；不能仅因讲解中出现某个数学对象，就选用画它的组件。`,
+  `- 目录不写数值：画面上的数都是组件的参数，在各节创建组件时写出。`,
+];
+const ROUTE_B_OUTLINE_PROMPT = [
+  `设计完整课程目录，不生成 OLL、执行 ID 或自由对象名。`,
+  ...ROUTE_B_COMPONENT_LINES,
+  `- request_coverage 依 request_parts 顺序覆盖：可实现写 teach+章节。只是要求的互动或画面形式做不到（如可自由拖动顶点的任意三角形），但数学内容能用已有画面讲对时，写 teach 并换成可实现的画面，在第一节旁白里用一句话说明换成了什么；只有数学内容本身无法正确呈现时才写 unsupported、空章节及原因，禁止错误替代。`,
+  `- 按独立教学目标和学习进程分节，不按主题数或画面数分节。每节只承担一个完成后可验证的目标；连续推导及须同步观察的画面留在同一节的多个 moment。简单问题能围绕一个目标讲清时用 1 节；若须分别建立直觉、纠错或解释原理、推导或演示、应用、检查掌握中的多个目标，拆成 2–4 节。不要为凑节数重复开场、定义或总结，也不要把本应独立的推导、应用和检查全塞进一节。每节都要带来新的东西：新的例子、新的步骤，或学生课后自己动手；后面的节不重讲前面已经展示过的内容，没有新东西的节不要规划。为什么须推导，怎么算须步骤与检验，是什么须直觉与边界。不猜年级；close 只总结。`,
+  `只返回符合响应 Schema 的 JSON。`,
+].join("\n");
+const ROUTE_B_PARAMETER_LINE = `- 组件的 content.parameters 按它的说明（Parameters）写：必需的都写，可选的需要时才写；不写说明里没有的参数。rows 依次是各行，程序按顺序把它们命名为 r1、r2…。`;
+const ROUTE_B_SETS_LINE = `- sets 改变板上一张组件卡片的一个参数：course_visual 是哪张卡片，parameter 是参数的名字（rows 中一行的值写 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中。数逐渐变到新值，其余立即切换；连续演示承接卡片此刻的参数；值已是此刻的值则不写。visuals_for_section 里卡片的 now 是它此刻的参数。`;
+const ROUTE_B_SECTION_PROMPT = [
+  `只编写课程目录指定的一节，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
+  `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
+  `- 目录中本节 create 的画面按顺序写入 course_visual_creates 并指定 moment；reuse 的画面不得重建。目录声明的公式和笔记分别按顺序写入 reusable_math_creates、reusable_note_creates；空清单省略。`,
+  ROUTE_B_PARAMETER_LINE,
+  `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
+  `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
+  ROUTE_B_SETS_LINE,
+  `- 课中教师演示，学生不动手。`,
+  `- 思考题课中只问不答；题与参考答案写入 reflection_activities，课后以收起的答案卡片出现。`,
+  `- 本节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，写 1 道 answer_activities 让学生课后填数：用课中没算过的新数，课中不说答案。${ANSWER_ACTIVITY_RULE}`,
+  `只返回符合响应 Schema 的 JSON。`,
+].join("\n");
+const ROUTE_B_FIRST_SECTION_PROMPT = [
+  `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
+  `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
+  `- first_section 只写 moments。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
+  `- 第一节新画面写入 moment.visual_creates；course_visual 引用 outline.course_visuals 的从1开始位置；复用画面不重建。`,
+  ROUTE_B_PARAMETER_LINE,
+  `- 第一节公式/笔记写入 moment.math_creates/note_creates；可复用项用 reusable_item 引用目录中从1开始的位置，临时项不填。程序生成稳定引用。`,
+  `- first_section 使用 outline 中画面的先后顺序，不生成 OLL、执行 ID、变量名、对象名、对象引用、course_visual_creates 或 reusable_board_creates。`,
+  `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
+  `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
+  ROUTE_B_SETS_LINE,
+  `- 课中教师演示，学生不动手。`,
+].join("\n");
+
 // The outline's rules. `visualsOffered` false: the request offers no picture (no component picked, or the picked ones
 // taken out), so the rules on choosing pictures give way to one that says so; with pictures they are as they were.
-const outlineSystemPrompt = (visualsOffered: boolean) => [
+const outlineSystemPrompt = (visualsOffered: boolean) => ROUTE_B_ON && visualsOffered ? ROUTE_B_OUTLINE_PROMPT : [
   `设计完整课程目录，不生成 OLL、执行 ID、组件名或自由对象名。`,
   ...(visualsOffered ? [
     `- 需要同步对照的图复用同一共享数值，并通过 supporting/comparison 声明关联；不要用两个独立 main 图表示同一联动关系。`,
@@ -187,7 +233,7 @@ const outlineSystemPrompt = (visualsOffered: boolean) => [
 
 // The prompts that name an offered card's own practice field (`cardPracticeRule`) are built for the recipes the lesson
 // offers; for every offered recipe they are the text they always were.
-const sectionSystemPrompt = (offered: readonly LessonPlanCapability[]) => [
+const sectionSystemPrompt = (offered: readonly LessonPlanCapability[]) => ROUTE_B_ON && offered.length ? ROUTE_B_SECTION_PROMPT : [
   `只编写课程目录指定的一节，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
   `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 目录中本节 create 的画面按顺序写入 course_visual_creates 并指定 moment；reuse 的画面不得重建。目录声明的公式和笔记分别按顺序写入 reusable_math_creates、reusable_note_creates；空清单省略。`,
@@ -206,7 +252,7 @@ const sectionSystemPrompt = (offered: readonly LessonPlanCapability[]) => [
   `只返回符合响应 Schema 的 JSON。`,
 ].filter(Boolean).join("\n");
 
-const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => [
+const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => ROUTE_B_ON && offered.length ? ROUTE_B_FIRST_SECTION_PROMPT : [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
   `- first_section 只写 moments 以及可选的 card_activities、number_activities、scene3d_activities。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
@@ -790,7 +836,9 @@ function lowerModelBoardContent(
   const visualNumbers = Array.isArray(content.numbers) ? content.numbers.filter((number): number is number => Number.isInteger(number)) : [];
   const forceNoNumbers = hooks?.lower_model_parameters?.(parameters, { numberCount, numberLabels, visualNumbers })?.no_numbers === true;
   if (typeof content.title === "string" && parameters.title === undefined) parameters.title = content.title;
-  if (typeof capability === "string" && capability in LESSON_PLAN_VISUAL_PARAMETER_NAMES) {
+  // A component call's arguments pass as written (route B trial): a name the signature lacks is OLL's check to refuse,
+  // naming the card, never dropped here.
+  if (typeof capability === "string" && !isRouteBCapability(capability) && capability in LESSON_PLAN_VISUAL_PARAMETER_NAMES) {
     const allowedParameters = new Set(
       LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES[
         capability as keyof typeof LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES
@@ -1202,6 +1250,15 @@ function sanitizeNonessentialVisuals(
           const card = normalizeCardSlot(next.card);
           if (!card) {
             adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_add" });
+            continue;
+          }
+          next.card = card;
+        } else if (next.action === "set") {
+          // A set of a component card (route B trial) follows its slot as a card move does: renumbered with it, or taken
+          // out with it, recorded.
+          const card = normalizeCardSlot(next.card);
+          if (!card) {
+            adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:set" });
             continue;
           }
           next.card = card;
@@ -2296,7 +2353,9 @@ function lowerModelSectionDraft(
   const createdCourseVisuals = new Set<number>();
   const momentKeys = new Set(["narration", "delivery", "restart_numbers", ...Object.keys(modelActionCollections),
     ...CARD_COLLECTIONS.flatMap(({ moves }) => (moves ? [moves.collection] : [])),
-    ...CARD_COLLECTIONS.flatMap(({ additions }) => (additions ? [additions.collection] : []))]);
+    ...CARD_COLLECTIONS.flatMap(({ additions }) => (additions ? [additions.collection] : [])),
+    // A component card's sets (route B trial): a field only while the trial is on.
+    ...(ROUTE_B_ON ? [ROUTE_B_SETS] : [])]);
   // A card named by course visual: the slot its create fills (its section and item), when the outline plans a card of
   // `capability` there up to this section; undefined otherwise (the bootstrap offers any of 16 positions).
   const cardSlot = (position: unknown, capability: string): { section: number; item: number } | undefined => {
@@ -2501,6 +2560,29 @@ function lowerModelSectionDraft(
           action: "card_move", card, to: move[moves.target],
           ...(move.timing !== undefined ? { timing: move.timing } : {}),
         } });
+      });
+    }
+    // Sets of a component card (route B trial, OLL decision 0032): after the moment's own actions, in the order written.
+    // The value is read from the field the parameter's type names (`number`, `on`, `choice`); the program never guesses.
+    {
+      const collection = moment[ROUTE_B_SETS] ?? [];
+      if (!Array.isArray(collection)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `${path}.${ROUTE_B_SETS}`, "expected an array");
+      collection.forEach((entry, entryIndex) => {
+        const entryPath = `${path}.${ROUTE_B_SETS}[${entryIndex}]`;
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", entryPath, "expected an object");
+        const set = entry as Record<string, unknown>;
+        const declaration = Number.isInteger(set.course_visual) ? courseVisuals[Number(set.course_visual) - 1] : undefined;
+        if (!declaration || !isRouteBCapability(declaration.capability) || declaration.create_section > expectedSection) {
+          cardRemovals.push({ kind: "plot_view_adjusted", reason: "set_left_out", detail: `${entryPath}: course visual ${String(set.course_visual)} is no component card planned up to this section; left out` });
+          return;
+        }
+        // Whether the card has the parameter and the value is in its type's field is the compiler's check, so that a
+        // fault names the card and the lesson keeps its picture or its section.
+        ordered.push({ order: ordered.length + 1, action: {
+          action: "set", card: { section: declaration.create_section, item: declaration.reusable_item }, parameter: set.parameter,
+          ...Object.fromEntries((["number", "on", "choice"] as const).flatMap((field) => (set[field] !== undefined ? [[field, set[field]]] : []))),
+          ...(set.timing !== undefined ? { timing: set.timing } : {}),
+        } as LessonPlanAction });
       });
     }
     // Parts added to a figure on the board (`card_additions`; decision 0030 amendment 1): after the moment's own
@@ -4197,11 +4279,11 @@ export async function generateLessonPlanWithModel(
   // action at the fault's path, when it is a visual's create (the picture's own check) or an animation (a move the
   // picture refuses), with the section it is in and the picture's capability and numbers. Undefined otherwise.
   const faultSite = (error: unknown, section: number): {
-    kind: "create" | "animate"; section: number; capability: string; numbers: number[]; in: number; moment: number; action: number;
+    kind: "create" | "animate" | "set"; section: number; capability: string; numbers: number[]; in: number; moment: number; action: number;
     move?: { number: number; end_value: number };
   } | undefined => {
     if (!(error instanceof LessonPlanError) || !outline) return undefined;
-    const at = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\](\.content\b|\.end_value$)/u.exec(error.path);
+    const at = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\](\.content\b|\.end_value$|\.(?:parameter|number|on|choice)$)/u.exec(error.path);
     if (!at) return undefined;
     let plan: LessonPlan;
     try { plan = prefixPlan(outline, drafts.slice(0, section), options.compile); } catch { return undefined; }
@@ -4224,6 +4306,10 @@ export async function generateLessonPlanWithModel(
         in: sectionAt + 1, moment: momentAt, action: actionAt, move: { number: action.number, end_value: action.end_value },
       } : undefined;
     }
+    if (action?.action === "set" && error.capability) {
+      // A set a component card refuses (route B trial): the card is the one its slot names.
+      return { kind: "set", section: action.card.section, capability: error.capability, numbers: [], in: sectionAt + 1, moment: momentAt, action: actionAt };
+    }
     return undefined;
   };
   // The picture a fault is about: the recipe it names, or, for a fault the outline owns that names none (a number
@@ -4243,10 +4329,14 @@ export async function generateLessonPlanWithModel(
   const leaveOutEarlierPictureMoves = (error: unknown, section: number): CompiledLessonPlan | undefined => {
     const site = faultSite(error, section);
     const draft = drafts[section - 1];
-    if (!site || !draft || site.section >= section) return undefined;
+    // A set a component card refuses is left out whichever section drew the card (route B trial): the card stays.
+    if (!site || !draft || (site.kind !== "set" && site.section >= section)) return undefined;
     const keyOf = (moment: number, action: number) => `${moment}:${action}`;
     const candidates = new Set<string>();
-    if (site.kind === "animate") {
+    if (site.kind === "set") {
+      const own = draft.moments[site.moment]?.actions[site.action];
+      if (site.in === section && own?.action === "set") candidates.add(keyOf(site.moment, site.action));
+    } else if (site.kind === "animate") {
       // The fault's own move, read in the section's draft at the same place (the compiled plan is assembled from it).
       // Only this section's own move, the same move in its draft at the same place as in the plan compile saw.
       const own = draft.moments[site.moment]?.actions[site.action];
@@ -4281,9 +4371,11 @@ export async function generateLessonPlanWithModel(
       const narrationOnly = draft.moments[momentAt]!.actions.every((_each, offset) => removed.has(keyOf(momentAt, offset)));
       const at = `$lessonPlan.sections[${section - 1}].moments[${momentAt}].actions[${actionAt}]`;
       const number = action.action === "animate" ? action.number : undefined;
-      const fact = `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
+      const fact = action.action === "set" ? `the ${site.capability} card does not take this set of ${action.parameter}`
+        : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
       return {
         detail: `${at}: ${fact}; left out`,
+        ...(action.action === "set" ? { reason: "set_left_out" } : {}),
         ...(narrationOnly ? { narration_only_moment: true as const } : {}),
       };
     });
@@ -4291,7 +4383,7 @@ export async function generateLessonPlanWithModel(
     draft.moments.forEach((moment, momentAt) => { moment.actions = moment.actions.filter((_action, actionAt) => !removed.has(keyOf(momentAt, actionAt))); });
     return compiled;
   };
-  let leftOutMoves: Array<{ detail: string; narration_only_moment?: true }> = [];
+  let leftOutMoves: Array<{ detail: string; reason?: string; narration_only_moment?: true }> = [];
   // A later section's picture is taken out of the outline, and the section is written without it, told why.
   const withdrawLaterSectionVisual = async (section: number, capability: string, reason: string, detail: string, reported?: () => Promise<void>): Promise<boolean> => {
     const withdrawn = section > 1 && !withdrawnFrom(section, capability) && outline
@@ -4462,6 +4554,13 @@ export async function generateLessonPlanWithModel(
       // (owner, 2026-11-24: request size is tracked, not capped; each request carries what its cards need).
       guidance: recipeGuidance(visual.capability, offeredCapabilities()),
       ...facts,
+      // A component card on the board (route B trial): its parameters now, as the compiled prefix left it after the
+      // sets that played (OLL's planLessonSet, the one source; challenge 15).
+      ...(() => {
+        const now = mode === "reuse" && isRouteBCapability(visual.capability) && prior?.compiled
+          ? (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual))?.args : undefined;
+        return now ? { now } : {};
+      })(),
       ...(visual.related_visual === undefined ? {} : { related_visual: visual.related_visual }),
     }];
   });
@@ -4490,7 +4589,9 @@ export async function generateLessonPlanWithModel(
     // Also when a picture may be drawn without its numbers (a later triangle drawn still): a later section is told the
     // picture as drawn (Codex review of #239).
     const still = (outline.course_visuals ?? []).some((visual) => recipeDeclares(visual.capability, "may_draw_without_numbers"));
-    if (cards || still) try {
+    // Also when the lesson draws a component card (route B trial): a later section is told each card's parameters now.
+    const components = (outline.course_visuals ?? []).some((visual) => isRouteBCapability(visual.capability));
+    if (cards || still || components) try {
       compiled = compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
     } catch { compiled = undefined; }
     return { normalized, compiled };
@@ -4717,7 +4818,8 @@ export async function generateLessonPlanWithModel(
           // With no known site, the recipe the fault names decides, as before. The capability still names the
           // picture when the lesson ends early (below).
           const site = faultSite(error, section);
-          const withdrawable = site ? site.section === section : error instanceof LessonPlanError && error.capability !== undefined;
+          // A set a component card refuses never withdraws the card: the set alone is left out (below).
+          const withdrawable = site ? site.section === section && site.kind !== "set" : error instanceof LessonPlanError && error.capability !== undefined;
           const withdrawn = withdrawable && capability !== undefined && await withdrawLaterSectionVisual(
             section, capability, "visual_limits_after_retries", error instanceof Error ? error.message : String(error),
             async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) }); },
