@@ -29763,6 +29763,13 @@ function praiseArithmetic(text6, options = {}) {
 }
 
 // src/lesson-plan-compiler.ts
+function canonicalJson(value2) {
+  if (Array.isArray(value2)) return `[${value2.map(canonicalJson).join(",")}]`;
+  if (value2 && typeof value2 === "object") {
+    return `{${Object.keys(value2).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value2[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value2);
+}
 var NUMBER_DRIVEN_KINDS = new Set(Object.values(LESSON_PLAN_CAPABILITY_REGISTRY).flatMap((recipe) => recipe.number_inputs?.length || recipe.card_moves ? recipe.output_kinds ?? [] : []));
 function normalizedVisualIdentity(content, includeNumbers = true) {
   const sourceParameters = content.parameters ?? {};
@@ -30294,7 +30301,8 @@ function compileLessonPlan(value2, options = {}) {
             const identity = normalizedVisualIdentity(visualContent);
             const ownCard = Number.isInteger(item.reusable_item) && (recipeCardMoves(visualContent.capability) !== void 0 || isRouteBCapability(visualContent.capability));
             const existing = ownCard ? void 0 : reusableVisuals.get(identity);
-            if (item.distinct_visual && existing) {
+            const sameRouteBCard = item.distinct_visual && isRouteBCapability(visualContent.capability) && [...componentCards.values()].some((entry) => entry.capability === visualContent.capability && canonicalJson(entry.card.args) === canonicalJson(callComponent({ component: visualContent.capability, args: visualContent.parameters ?? {} }).args));
+            if (item.distinct_visual && (existing || sameRouteBCard)) {
               fail2(
                 "LESSON_PLAN_COURSE_VISUAL",
                 `${actionPath}.content.parameters`,
@@ -35268,7 +35276,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const narrationOnly = draft.moments[momentAt].actions.every((_each, offset) => removed.has(keyOf(momentAt, offset)));
       const at2 = `$lessonPlan.sections[${section - 1}].moments[${momentAt}].actions[${actionAt}]`;
       const number = action.action === "animate" ? action.number : void 0;
-      const fact = action.action === "set" ? `the ${site.capability} card does not take this set of ${action.parameter}` : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
+      const setCard = action.action === "set" ? (outline?.course_visuals ?? []).find((visual) => visual.create_section === action.card.section && visual.reusable_item === action.card.item)?.capability ?? site.capability : void 0;
+      const fact = action.action === "set" ? `the ${setCard} card does not take this set of ${action.parameter}` : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
       return {
         detail: `${at2}: ${fact}; left out`,
         ...action.action === "set" ? { reason: "set_left_out" } : {},
@@ -35580,12 +35589,15 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   };
   const acceptSection = async (section, initialCandidate) => {
     let candidate = initialCandidate;
-    const keepWithoutLeftOut = async (kept, error) => {
+    const recordLeftOut = async (error) => {
       await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
       sectionErrors.delete(section);
       for (const left of leftOutMoves) {
         await options.on_program_adjustment?.({ kind: left.reason === "set_left_out" ? "component_set_left_out" : "plot_view_adjusted", section, reason: "animation_left_out", ...left });
       }
+    };
+    const keepWithoutLeftOut = async (kept, error) => {
+      await recordLeftOut(error);
       await reportDraftAdjustments(drafts[section - 1]);
       noteCompiledDrops(kept, section);
       await options.on_playable_prefix?.({ completed_sections: section, compiled: kept });
@@ -35602,138 +35614,141 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       try {
         prefix = compilePrefix(outline, drafts.slice(0, section), options.compile);
       } catch (error) {
-        if (section === 1 && isOutlineOwnedFault(error)) throw error;
-        if (await dropTasksOllRefused(error, candidate, section)) continue;
-        if (error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability) {
-          if (section === 1) throw error;
-          const withdrawn2 = await withdrawLaterSectionVisual(
-            section,
-            error.capability,
-            "card_cannot_show_question",
-            error.message,
-            async () => {
-              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-            }
-          );
-          if (withdrawn2) {
-            sectionErrors.delete(section);
-            sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
-            candidate = void 0;
-            continue;
-          }
-          const shorter = outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : void 0;
-          if (shorter) {
-            await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-            outline = shorter;
-            drafts.length = section - 1;
-            sectionErrors.delete(section);
-            endedEarly = true;
-            await options.on_program_adjustment?.({
-              kind: "sections_removed",
-              section,
-              capability: error.capability,
-              reason: "card_cannot_show_question",
-              detail: error.message,
-              close_summary: "left_out"
-            });
-            return;
-          }
-        }
-        if (error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
-          if (section === 1 && outlineRestarts < 2) throw error;
-        }
-        if (section > 1 && error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
-          const cardsIn2 = (from) => (from?.course_visuals ?? []).filter((visual) => visual.capability === error.tapCard).length;
-          const unlinked2 = outline ? structuredClone(outline) : void 0;
-          for (const visual of unlinked2?.course_visuals ?? []) {
-            const related = visual.related_visual === void 0 ? void 0 : unlinked2.course_visuals[visual.related_visual - 1];
-            if (visual.capability === error.tapCard && visual.create_section === section && related?.capability === error.capability) {
-              delete visual.related_visual;
-              visual.relation = "primary";
-            }
-          }
-          const trial = unlinked2 ? withdrawSectionVisual(unlinked2, section, error.capability, fixedRequestParts.length) : void 0;
-          const cardSurvives = !withdrawnFrom(section, error.capability) && trial !== void 0 && cardsIn2(trial) === cardsIn2(outline);
-          if (cardSurvives) outline = unlinked2;
-          const withdrawn2 = cardSurvives && await withdrawLaterSectionVisual(
-            section,
-            error.capability,
-            "shares_tap_card_numbers",
-            error.message,
-            async () => {
-              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-            }
-          );
-          if (withdrawn2) {
-            sectionErrors.delete(section);
-            sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
-            candidate = void 0;
-            continue;
-          }
-        }
-        if (error instanceof LessonPlanError && error.withdrawAtOnce && error.tapCard) {
-          error = new LessonPlanError(error.code, error.path, error.message.slice(error.path.length + 2), error.tapCard);
-        }
         if (faultSite(error, section)?.kind === "set") {
           const kept = leaveOutEarlierPictureMoves(error, section);
           if (kept) {
-            await keepWithoutLeftOut(kept, error);
-            return;
+            await recordLeftOut(error);
+            prefix = kept;
           }
         }
-        const previousError = sectionErrors.get(section);
-        if (unsupportedSectionResponse(error, previousError, input.language)) throw error;
-        if ((sectionAttempts.get(section) ?? 0) >= maxAttempts) {
-          const capability2 = faultingPicture(error, section);
-          const site = faultSite(error, section);
-          const withdrawable = site ? site.section === section && site.kind !== "set" : error instanceof LessonPlanError && error.capability !== void 0;
-          const withdrawn2 = withdrawable && capability2 !== void 0 && await withdrawLaterSectionVisual(
-            section,
-            capability2,
-            "visual_limits_after_retries",
-            error instanceof Error ? error.message : String(error),
-            async () => {
-              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+        if (!prefix) {
+          if (section === 1 && isOutlineOwnedFault(error)) throw error;
+          if (await dropTasksOllRefused(error, candidate, section)) continue;
+          if (error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability) {
+            if (section === 1) throw error;
+            const withdrawn2 = await withdrawLaterSectionVisual(
+              section,
+              error.capability,
+              "card_cannot_show_question",
+              error.message,
+              async () => {
+                await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              }
+            );
+            if (withdrawn2) {
+              sectionErrors.delete(section);
+              sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
+              candidate = void 0;
+              continue;
             }
-          );
-          if (!withdrawn2) {
-            const kept = leaveOutEarlierPictureMoves(error, section);
-            if (kept) {
-              await keepWithoutLeftOut(kept, error);
+            const shorter = outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : void 0;
+            if (shorter) {
+              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              outline = shorter;
+              drafts.length = section - 1;
+              sectionErrors.delete(section);
+              endedEarly = true;
+              await options.on_program_adjustment?.({
+                kind: "sections_removed",
+                section,
+                capability: error.capability,
+                reason: "card_cannot_show_question",
+                detail: error.message,
+                close_summary: "left_out"
+              });
               return;
             }
-            const shorter = capability2 !== void 0 && outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : void 0;
-            if (!shorter) throw error;
-            await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-            outline = shorter;
-            drafts.length = section - 1;
-            sectionErrors.delete(section);
-            endedEarly = true;
-            await options.on_program_adjustment?.({
-              kind: "sections_removed",
-              section,
-              capability: capability2,
-              reason: "visual_limits_after_retries",
-              detail: error instanceof Error ? error.message : String(error),
-              close_summary: "left_out"
-            });
-            return;
           }
-          sectionErrors.delete(section);
-          sectionAttempts.set(section, maxAttempts - 1);
+          if (error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
+            if (section === 1 && outlineRestarts < 2) throw error;
+          }
+          if (section > 1 && error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
+            const cardsIn2 = (from) => (from?.course_visuals ?? []).filter((visual) => visual.capability === error.tapCard).length;
+            const unlinked2 = outline ? structuredClone(outline) : void 0;
+            for (const visual of unlinked2?.course_visuals ?? []) {
+              const related = visual.related_visual === void 0 ? void 0 : unlinked2.course_visuals[visual.related_visual - 1];
+              if (visual.capability === error.tapCard && visual.create_section === section && related?.capability === error.capability) {
+                delete visual.related_visual;
+                visual.relation = "primary";
+              }
+            }
+            const trial = unlinked2 ? withdrawSectionVisual(unlinked2, section, error.capability, fixedRequestParts.length) : void 0;
+            const cardSurvives = !withdrawnFrom(section, error.capability) && trial !== void 0 && cardsIn2(trial) === cardsIn2(outline);
+            if (cardSurvives) outline = unlinked2;
+            const withdrawn2 = cardSurvives && await withdrawLaterSectionVisual(
+              section,
+              error.capability,
+              "shares_tap_card_numbers",
+              error.message,
+              async () => {
+                await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              }
+            );
+            if (withdrawn2) {
+              sectionErrors.delete(section);
+              sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
+              candidate = void 0;
+              continue;
+            }
+          }
+          if (error instanceof LessonPlanError && error.withdrawAtOnce && error.tapCard) {
+            error = new LessonPlanError(error.code, error.path, error.message.slice(error.path.length + 2), error.tapCard);
+          }
+          const previousError = sectionErrors.get(section);
+          if (unsupportedSectionResponse(error, previousError, input.language)) throw error;
+          if ((sectionAttempts.get(section) ?? 0) >= maxAttempts) {
+            const capability2 = faultingPicture(error, section);
+            const site = faultSite(error, section);
+            const withdrawable = site ? site.section === section && site.kind !== "set" : error instanceof LessonPlanError && error.capability !== void 0;
+            const withdrawn2 = withdrawable && capability2 !== void 0 && await withdrawLaterSectionVisual(
+              section,
+              capability2,
+              "visual_limits_after_retries",
+              error instanceof Error ? error.message : String(error),
+              async () => {
+                await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              }
+            );
+            if (!withdrawn2) {
+              const kept = leaveOutEarlierPictureMoves(error, section);
+              if (kept) {
+                await keepWithoutLeftOut(kept, error);
+                return;
+              }
+              const shorter = capability2 !== void 0 && outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : void 0;
+              if (!shorter) throw error;
+              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              outline = shorter;
+              drafts.length = section - 1;
+              sectionErrors.delete(section);
+              endedEarly = true;
+              await options.on_program_adjustment?.({
+                kind: "sections_removed",
+                section,
+                capability: capability2,
+                reason: "visual_limits_after_retries",
+                detail: error instanceof Error ? error.message : String(error),
+                close_summary: "left_out"
+              });
+              return;
+            }
+            sectionErrors.delete(section);
+            sectionAttempts.set(section, maxAttempts - 1);
+            candidate = void 0;
+            continue;
+          }
+          sectionErrors.set(section, error);
+          await options.on_rejected_part?.({
+            label: "lesson-plan-section",
+            section,
+            attempt: sectionAttempts.get(section) ?? 1,
+            error: rejectionDetails(error)
+          });
           candidate = void 0;
           continue;
         }
-        sectionErrors.set(section, error);
-        await options.on_rejected_part?.({
-          label: "lesson-plan-section",
-          section,
-          attempt: sectionAttempts.get(section) ?? 1,
-          error: rejectionDetails(error)
-        });
-        candidate = void 0;
-        continue;
       }
+      if (!prefix) throw new Error("lesson-plan section compiled to nothing");
       const overflow = section === 1 && outline ? plannedCardOverflow(outline, candidate, prefix.lesson.lesson.variables?.length ?? 0) : void 0;
       const unlinked = overflow && outline ? structuredClone(outline) : void 0;
       for (const visual of unlinked?.course_visuals ?? []) {

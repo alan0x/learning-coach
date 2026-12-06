@@ -4380,7 +4380,10 @@ export async function generateLessonPlanWithModel(
       const narrationOnly = draft.moments[momentAt]!.actions.every((_each, offset) => removed.has(keyOf(momentAt, offset)));
       const at = `$lessonPlan.sections[${section - 1}].moments[${momentAt}].actions[${actionAt}]`;
       const number = action.action === "animate" ? action.number : undefined;
-      const fact = action.action === "set" ? `the ${site.capability} card does not take this set of ${action.parameter}`
+      // A set names the card it targets (its slot), which need not be the first fault's (review of #246, round 2).
+      const setCard = action.action === "set" ? (outline?.course_visuals ?? []).find((visual) => visual.create_section === action.card.section
+        && visual.reusable_item === action.card.item)?.capability ?? site.capability : undefined;
+      const fact = action.action === "set" ? `the ${setCard} card does not take this set of ${action.parameter}`
         : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
       return {
         detail: `${at}: ${fact}; left out`,
@@ -4730,13 +4733,17 @@ export async function generateLessonPlanWithModel(
     initialCandidate?: LessonPlanSectionDraft,
   ): Promise<void> => {
     let candidate = initialCandidate;
-    // The section kept without the moves or sets a picture refuses (`leaveOutEarlierPictureMoves`), recorded, published.
-    const keepWithoutLeftOut = async (kept: CompiledLessonPlan, error: unknown) => {
+    // The moves or sets a picture refuses, left out of the section (`leaveOutEarlierPictureMoves`): recorded.
+    const recordLeftOut = async (error: unknown) => {
       await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
       sectionErrors.delete(section);
       for (const left of leftOutMoves) {
         await options.on_program_adjustment?.({ kind: left.reason === "set_left_out" ? "component_set_left_out" : "plot_view_adjusted", section, reason: "animation_left_out", ...left });
       }
+    };
+    // The section kept without them, recorded and published.
+    const keepWithoutLeftOut = async (kept: CompiledLessonPlan, error: unknown) => {
+      await recordLeftOut(error);
       await reportDraftAdjustments(drafts[section - 1]!);
       noteCompiledDrops(kept, section);
       await options.on_playable_prefix?.({ completed_sections: section, compiled: kept });
@@ -4752,149 +4759,153 @@ export async function generateLessonPlanWithModel(
       candidate ??= await generateSection(section);
       await dropUncheckedAnswerActivities(candidate, section);
       drafts[section - 1] = candidate;
-      let prefix: CompiledLessonPlan;
+      let prefix: CompiledLessonPlan | undefined;
       try {
         prefix = compilePrefix(outline, drafts.slice(0, section), options.compile);
       } catch (error) {
-        // A fault only the outline can fix is not retried as a section: the caller asks for a new outline.
-        if (section === 1 && isOutlineOwnedFault(error)) throw error;
-        if (await dropTasksOllRefused(error, candidate, section)) continue;
-        // A question a card cannot show as stated (`LESSON_PLAN_CARD_LIMIT`; the times-ten card, owner 2026-11-28): the
-        // card goes at once and the section is written without it, never asked to write the question again. Section 1's
-        // goes in place, in acceptFirstSection; a later section's here. The attempt that drew it is not a repair.
-        if (error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability) {
-          if (section === 1) throw error;
-          const withdrawn = await withdrawLaterSectionVisual(section, error.capability, "card_cannot_show_question", error.message,
-            async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) }); });
-          if (withdrawn) {
-            sectionErrors.delete(section);
-            sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
-            candidate = undefined;
-            continue;
-          }
-          // The card cannot go from the outline: the lesson ends at its published sections, recorded, never a request to
-          // write the question again (a lesson is never lost to a picture).
-          const shorter = outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : undefined;
-          if (shorter) {
-            await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-            outline = shorter;
-            drafts.length = section - 1;
-            sectionErrors.delete(section);
-            endedEarly = true;
-            await options.on_program_adjustment?.({
-              kind: "sections_removed", section, capability: error.capability as keyof typeof LESSON_PLAN_CAPABILITIES,
-              reason: "card_cannot_show_question", detail: error.message, close_summary: "left_out",
-            });
-            return;
-          }
-        }
-        // A picture on a tap card's lesson numbers goes at once, with no repair: the card is the need's picture.
-        // Section 1's by a new outline without it (acceptFirstSection), a later section's from the outline in place.
-        if (error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
-          // Section 1's goes by a new outline, while one is left; with both spent the card is named and repaired as
-          // usual, as on main (review of #186, round 2).
-          if (section === 1 && outlineRestarts < 2) throw error;
-        }
-        if (section > 1 && error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
-          // The card must survive the withdrawal: a card related to the picture (supporting it) would go with it
-          // (review of #186). Then the card is named, as before, and the section is repaired as usual.
-          const cardsIn = (from: LessonPlanOutline | undefined) => (from?.course_visuals ?? []).filter((visual) => visual.capability === error.tapCard).length;
-          // A card that supports the picture is unlinked from it first, so it stays as a picture of its own.
-          const unlinked = outline ? structuredClone(outline) : undefined;
-          for (const visual of unlinked?.course_visuals ?? []) {
-            const related = visual.related_visual === undefined ? undefined : unlinked!.course_visuals![visual.related_visual - 1];
-            if (visual.capability === error.tapCard && visual.create_section === section && related?.capability === error.capability) {
-              delete visual.related_visual;
-              visual.relation = "primary";
-            }
-          }
-          const trial = unlinked ? withdrawSectionVisual(unlinked, section, error.capability, fixedRequestParts.length) : undefined;
-          const cardSurvives = !withdrawnFrom(section, error.capability) && trial !== undefined && cardsIn(trial) === cardsIn(outline);
-          if (cardSurvives) outline = unlinked;
-          const withdrawn = cardSurvives && await withdrawLaterSectionVisual(
-            section, error.capability, "shares_tap_card_numbers", error.message,
-            async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) }); },
-          );
-          if (withdrawn) {
-            // The attempt that drew the picture is not a repair: the section keeps its whole repair budget.
-            sectionErrors.delete(section);
-            sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
-            candidate = undefined;
-            continue;
-          }
-        }
-        if (error instanceof LessonPlanError && error.withdrawAtOnce && error.tapCard) {
-          error = new LessonPlanError(error.code, error.path, error.message.slice(error.path.length + 2), error.tapCard);
-        }
         // A set a component card refuses is left out at once, with no repair request (review of #246): every set the
-        // section's cards refuse goes, each set they take stays, and the section is kept. When the section still fails
-        // without them, its repairs run as before.
+        // section's cards refuse goes, each set they take stays, and the section goes on as compiled without them, through
+        // the checks below (section 1's card budgets; round 2). When it still fails without them, its repairs run as before.
         if (faultSite(error, section)?.kind === "set") {
           const kept = leaveOutEarlierPictureMoves(error, section);
           if (kept) {
-            await keepWithoutLeftOut(kept, error);
-            return;
+            await recordLeftOut(error);
+            prefix = kept;
           }
         }
-        const previousError = sectionErrors.get(section);
-        if (unsupportedSectionResponse(error, previousError, input.language)) throw error;
-        if ((sectionAttempts.get(section) ?? 0) >= maxAttempts) {
-          // The repairs are spent on a picture's own limits: a later section is written once more without
-          // that picture, outside the repair budget, so the lesson keeps its published sections. Section 1
-          // is handled by acceptFirstSection, which asks for a new outline without it.
-          const capability = faultingPicture(error, section);
-          // Only a picture this section drew can go: when the fault's site is known it must be in this section, so a
-          // fault on an earlier picture never withdraws this section's own picture of the same kind (review of #190).
-          // With no known site, the recipe the fault names decides, as before. The capability still names the
-          // picture when the lesson ends early (below).
-          const site = faultSite(error, section);
-          // A set a component card refuses never withdraws the card: the set alone is left out (below).
-          const withdrawable = site ? site.section === section && site.kind !== "set" : error instanceof LessonPlanError && error.capability !== undefined;
-          const withdrawn = withdrawable && capability !== undefined && await withdrawLaterSectionVisual(
-            section, capability, "visual_limits_after_retries", error instanceof Error ? error.message : String(error),
-            async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) }); },
-          );
-          if (!withdrawn) {
-            // A move of a picture an earlier section drew, which that picture cannot show: the section is kept
-            // without it, with no extra call (review of #190), recorded as #188 records a move a card leaves out.
-            const kept = leaveOutEarlierPictureMoves(error, section);
-            if (kept) {
-              await keepWithoutLeftOut(kept, error);
+        if (!prefix) {
+          // A fault only the outline can fix is not retried as a section: the caller asks for a new outline.
+          if (section === 1 && isOutlineOwnedFault(error)) throw error;
+          if (await dropTasksOllRefused(error, candidate, section)) continue;
+          // A question a card cannot show as stated (`LESSON_PLAN_CARD_LIMIT`; the times-ten card, owner 2026-11-28): the
+          // card goes at once and the section is written without it, never asked to write the question again. Section 1's
+          // goes in place, in acceptFirstSection; a later section's here. The attempt that drew it is not a repair.
+          if (error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability) {
+            if (section === 1) throw error;
+            const withdrawn = await withdrawLaterSectionVisual(section, error.capability, "card_cannot_show_question", error.message,
+              async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) }); });
+            if (withdrawn) {
+              sectionErrors.delete(section);
+              sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
+              candidate = undefined;
+              continue;
+            }
+            // The card cannot go from the outline: the lesson ends at its published sections, recorded, never a request to
+            // write the question again (a lesson is never lost to a picture).
+            const shorter = outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : undefined;
+            if (shorter) {
+              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              outline = shorter;
+              drafts.length = section - 1;
+              sectionErrors.delete(section);
+              endedEarly = true;
+              await options.on_program_adjustment?.({
+                kind: "sections_removed", section, capability: error.capability as keyof typeof LESSON_PLAN_CAPABILITIES,
+                reason: "card_cannot_show_question", detail: error.message, close_summary: "left_out",
+              });
               return;
             }
-            // A picture an earlier section drew cannot be taken out (35P-04 objective run, PF-03: section 2's
-            // repairs were spent on section 1's trading mat): the lesson ends at its published sections instead.
-            const shorter = capability !== undefined && outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : undefined;
-            if (!shorter) throw error;
-            await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-            outline = shorter;
-            drafts.length = section - 1;
-            sectionErrors.delete(section);
-            // The outline's close was written for the whole lesson and may describe the removed sections: the lesson
-            // is played without it (owner's call on #189). OLL still requires a close, so it keeps its focus.
-            endedEarly = true;
-            await options.on_program_adjustment?.({
-              kind: "sections_removed", section, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES,
-              reason: "visual_limits_after_retries", detail: error instanceof Error ? error.message : String(error),
-              close_summary: "left_out",
-            });
-            return;
           }
-          sectionErrors.delete(section);
-          sectionAttempts.set(section, maxAttempts - 1);
+          // A picture on a tap card's lesson numbers goes at once, with no repair: the card is the need's picture.
+          // Section 1's by a new outline without it (acceptFirstSection), a later section's from the outline in place.
+          if (error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
+            // Section 1's goes by a new outline, while one is left; with both spent the card is named and repaired as
+            // usual, as on main (review of #186, round 2).
+            if (section === 1 && outlineRestarts < 2) throw error;
+          }
+          if (section > 1 && error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
+            // The card must survive the withdrawal: a card related to the picture (supporting it) would go with it
+            // (review of #186). Then the card is named, as before, and the section is repaired as usual.
+            const cardsIn = (from: LessonPlanOutline | undefined) => (from?.course_visuals ?? []).filter((visual) => visual.capability === error.tapCard).length;
+            // A card that supports the picture is unlinked from it first, so it stays as a picture of its own.
+            const unlinked = outline ? structuredClone(outline) : undefined;
+            for (const visual of unlinked?.course_visuals ?? []) {
+              const related = visual.related_visual === undefined ? undefined : unlinked!.course_visuals![visual.related_visual - 1];
+              if (visual.capability === error.tapCard && visual.create_section === section && related?.capability === error.capability) {
+                delete visual.related_visual;
+                visual.relation = "primary";
+              }
+            }
+            const trial = unlinked ? withdrawSectionVisual(unlinked, section, error.capability, fixedRequestParts.length) : undefined;
+            const cardSurvives = !withdrawnFrom(section, error.capability) && trial !== undefined && cardsIn(trial) === cardsIn(outline);
+            if (cardSurvives) outline = unlinked;
+            const withdrawn = cardSurvives && await withdrawLaterSectionVisual(
+              section, error.capability, "shares_tap_card_numbers", error.message,
+              async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) }); },
+            );
+            if (withdrawn) {
+              // The attempt that drew the picture is not a repair: the section keeps its whole repair budget.
+              sectionErrors.delete(section);
+              sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
+              candidate = undefined;
+              continue;
+            }
+          }
+          if (error instanceof LessonPlanError && error.withdrawAtOnce && error.tapCard) {
+            error = new LessonPlanError(error.code, error.path, error.message.slice(error.path.length + 2), error.tapCard);
+          }
+          const previousError = sectionErrors.get(section);
+          if (unsupportedSectionResponse(error, previousError, input.language)) throw error;
+          if ((sectionAttempts.get(section) ?? 0) >= maxAttempts) {
+            // The repairs are spent on a picture's own limits: a later section is written once more without
+            // that picture, outside the repair budget, so the lesson keeps its published sections. Section 1
+            // is handled by acceptFirstSection, which asks for a new outline without it.
+            const capability = faultingPicture(error, section);
+            // Only a picture this section drew can go: when the fault's site is known it must be in this section, so a
+            // fault on an earlier picture never withdraws this section's own picture of the same kind (review of #190).
+            // With no known site, the recipe the fault names decides, as before. The capability still names the
+            // picture when the lesson ends early (below).
+            const site = faultSite(error, section);
+            // A set a component card refuses never withdraws the card: the set alone is left out (below).
+            const withdrawable = site ? site.section === section && site.kind !== "set" : error instanceof LessonPlanError && error.capability !== undefined;
+            const withdrawn = withdrawable && capability !== undefined && await withdrawLaterSectionVisual(
+              section, capability, "visual_limits_after_retries", error instanceof Error ? error.message : String(error),
+              async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) }); },
+            );
+            if (!withdrawn) {
+              // A move of a picture an earlier section drew, which that picture cannot show: the section is kept
+              // without it, with no extra call (review of #190), recorded as #188 records a move a card leaves out.
+              const kept = leaveOutEarlierPictureMoves(error, section);
+              if (kept) {
+                await keepWithoutLeftOut(kept, error);
+                return;
+              }
+              // A picture an earlier section drew cannot be taken out (35P-04 objective run, PF-03: section 2's
+              // repairs were spent on section 1's trading mat): the lesson ends at its published sections instead.
+              const shorter = capability !== undefined && outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : undefined;
+              if (!shorter) throw error;
+              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              outline = shorter;
+              drafts.length = section - 1;
+              sectionErrors.delete(section);
+              // The outline's close was written for the whole lesson and may describe the removed sections: the lesson
+              // is played without it (owner's call on #189). OLL still requires a close, so it keeps its focus.
+              endedEarly = true;
+              await options.on_program_adjustment?.({
+                kind: "sections_removed", section, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES,
+                reason: "visual_limits_after_retries", detail: error instanceof Error ? error.message : String(error),
+                close_summary: "left_out",
+              });
+              return;
+            }
+            sectionErrors.delete(section);
+            sectionAttempts.set(section, maxAttempts - 1);
+            candidate = undefined;
+            continue;
+          }
+          sectionErrors.set(section, error);
+          await options.on_rejected_part?.({
+            label: "lesson-plan-section",
+            section,
+            attempt: sectionAttempts.get(section) ?? 1,
+            error: rejectionDetails(error),
+          });
           candidate = undefined;
           continue;
         }
-        sectionErrors.set(section, error);
-        await options.on_rejected_part?.({
-          label: "lesson-plan-section",
-          section,
-          attempt: sectionAttempts.get(section) ?? 1,
-          error: rejectionDetails(error),
-        });
-        candidate = undefined;
-        continue;
       }
+      // Every path above that has no compiled section ends in continue, return or throw.
+      if (!prefix) throw new Error("lesson-plan section compiled to nothing");
       // Section 1 and the card the outline's numbers were written for cannot both fit: section 1's other heavy picture
       // goes before anything is published, as a picture certain to share the card's numbers does at acceptance, and
       // section 1 is written again without it (review of #194, B2).

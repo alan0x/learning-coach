@@ -118,6 +118,16 @@ const TABLE = runScenarios([
     section_1: [{ moments: [moment("A"), moment("B", { sets: [set(1, "rows.r9.value", 1)] })], course_visual_creates: { visual_1: { moment: 1, content: { parameters: barArgs() } } } }],
     section_2: [laterSet()],
   } },
+  // A comparison that would show what the first card shows now is refused (round 2); the section's next reply draws one
+  // that differs, and the lesson keeps both.
+  { name: "same_state_comparison", offered: [BAR], replies: {
+    bootstrap: [{ outline: outline([{ feature: "bar_chart" }, { feature: "bar_chart", create: 2, relation: "comparison", related: 1 }]), first_section: { moments: [
+      moment("All three.", { visual_creates: [create(1, barArgs())] })] } }],
+    section_2: [
+      { moments: [moment("The same.")], course_visual_creates: { visual_2: { moment: 1, content: { parameters: barArgs() } } } },
+      { moments: [moment("One bar.")], course_visual_creates: { visual_2: { moment: 1, content: { parameters: barArgs({ shown: 1 }) } } } },
+    ],
+  } },
   // A later set beyond the axis widens the card's frame in the player; the published section 1 is never recompiled.
   { name: "set_beyond_axis", ...barLesson(drawn, laterSet(set(1, "rows.r2.value", 40))) },
 ]);
@@ -215,6 +225,10 @@ test("a set's faults: the set alone is left out at once and recorded, with no mo
   const again = TABLE.same_args_new_card;
   assert.equal(again.writes.length, 2, "two cards");
   assert.deepEqual(again.sets.map(({ value }) => value), [3, 2]);
+  const same = TABLE.same_state_comparison;
+  assert.equal(same.rejected[0]?.code, "LESSON_PLAN_COURSE_VISUAL");
+  assert.equal(same.writes.length, 2);
+  assert.deepEqual(same.writes[1].args, written(barArgs({ shown: 1 })));
   const own = TABLE.own_set_stays_wrong;
   assert.equal(own.sections, 2);
   assert.deepEqual(own.calls.filter((call) => call === "section_1"), [], "section 1's refused set costs no request");

@@ -23,6 +23,15 @@ export interface CompileLessonPlanOptions extends ResolveLessonPlanOptions {
 }
 
 
+/** JSON with object keys sorted: two component calls' arguments compared by value. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson((value as Record<string, unknown>)[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
 export interface CompiledLessonPlan {
   lesson: AuthoringLesson;
   resolved: ResolvedLessonPlan;
@@ -761,7 +770,12 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
             const ownCard = Number.isInteger(item.reusable_item)
               && (recipeCardMoves(visualContent.capability) !== undefined || isRouteBCapability(visualContent.capability));
             const existing = ownCard ? undefined : reusableVisuals.get(identity);
-            if (item.distinct_visual && existing) {
+            // A route B comparison must differ from a card of the same component as that card is now, after the sets that
+            // played (review of #246, round 2): its first state beside the changed card is a comparison; the same state is not.
+            const sameRouteBCard = item.distinct_visual && isRouteBCapability(visualContent.capability)
+              && [...componentCards.values()].some((entry) => entry.capability === visualContent.capability
+                && canonicalJson(entry.card.args) === canonicalJson(callComponent({ component: visualContent.capability, args: (visualContent.parameters ?? {}) as JsonObject }).args));
+            if (item.distinct_visual && (existing || sameRouteBCard)) {
               fail(
                 "LESSON_PLAN_COURSE_VISUAL",
                 `${actionPath}.content.parameters`,
