@@ -2221,7 +2221,7 @@ const MAKE_TEN_TEXT = {
 } as const;
 
 /**
- * The Fourier drawing (OLL decision 0032): a sealed card. The model only chooses it, so there is nothing to read and
+ * The Fourier drawing (OLL decision 0033): a sealed card. The model only chooses it, so there is nothing to read and
  * nothing to refuse: any parameter the model writes anyway is left out (the card's content is always empty), and the
  * card goes where the plan places it.
  */

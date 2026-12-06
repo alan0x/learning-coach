@@ -21177,7 +21177,7 @@ var MATH_RECIPES = {
     required_features: ["point_mirror_in_axis"],
     model_guidance: POINT_MIRROR_GUIDANCE
   },
-  // The Fourier drawing (OLL decision 0032; owner, 2026-12-04: a sealed card of the third track). The model only chooses
+  // The Fourier drawing (OLL decision 0033; owner, 2026-12-04: a sealed card of the third track). The model only chooses
   // it: no lesson numbers, no parameters, no moves, no practice. The card opens on its own example drawn by turning
   // circles, and the learner draws their own picture on it. A trial until the owner has seen lessons with it.
   fourier_drawing: {
@@ -21197,7 +21197,7 @@ var MATH_RECIPES = {
 };
 var text5 = { type: "string" };
 var MATH_SCHEMA_PROPERTIES = {
-  // The Fourier drawing takes no parameters (OLL decision 0032).
+  // The Fourier drawing takes no parameters (OLL decision 0033).
   fourier_drawing: {},
   // The compiler derives legends from the formulas when none are supplied.
   function_plot: {

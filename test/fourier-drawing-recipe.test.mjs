@@ -1,4 +1,4 @@
-// The Fourier drawing recipe (OLL decision 0032; owner, 2026-12-04: a sealed card of the third track). A trial: offered
+// The Fourier drawing recipe (OLL decision 0033; owner, 2026-12-04: a sealed card of the third track). A trial: offered
 // only when LEARNING_COACH_TRIAL_RECIPES names it, so requests and recorded lessons are unchanged without it. The model
 // only chooses the card: it has no lesson numbers, no parameters and no control the lesson knows of. A stubbed
 // generation run carries the card from the provider's reply to the lesson (test through the real path), and the
