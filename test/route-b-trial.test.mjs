@@ -102,7 +102,7 @@ const TABLE = runScenarios([
   { name: "two_sets_refused", ...barLesson(drawn, laterSet(set(1, "rows.r9.value", 4), set(1, "rows.r3.value", 4), set(1, "shown", 99))) },
   // A card used in section 1 only: section 2's request does not list it, so a set on it is left out (review of #246).
   { name: "set_card_not_used", offered: [BAR], replies: {
-    bootstrap: [{ outline: { ...outline([{ feature: "bar_chart" }]), course_visuals: [{ required_features: ["bar_chart"], use_sections: [1], relation: "primary" }],
+    bootstrap: [{ outline: { ...outline([{ feature: "bar_chart" }]), course_visuals: [{ required_features: ["bar_chart"], use_sections: [1], first_drawn_section: 1, relation: "primary" }],
       sections: [{ purpose: "S1" }, { purpose: "S2", reusable_items: [{ kind: "board_item", board_kind: "note" }] }] }, first_section: drawn }],
     section_2: [{ moments: [moment("B", { sets: [set(1, "shown", 1)] })], reusable_board_creates: { item_1: { moment: 1, content: { title: "Note", items: ["x"] } } } }],
   } },
@@ -127,6 +127,21 @@ const TABLE = runScenarios([
       { moments: [moment("The same.")], course_visual_creates: { visual_2: { moment: 1, content: { parameters: barArgs() } } } },
       { moments: [moment("One bar.")], course_visual_creates: { visual_2: { moment: 1, content: { parameters: barArgs({ shown: 1 }) } } } },
     ],
+  } },
+  // The outline states the section that first draws a picture (owner, 2026-12-06; Step 6's RB-06 and RB-07): "solve,
+  // then draw" lists the line in sections 1 and 2 and draws it in 2. Section 1 is not asked again to draw it.
+  { name: "solve_then_draw", offered: [SOLUTION], replies: {
+    bootstrap: [{ outline: { ...outline([{ feature: "number_line_solution" }]), course_visuals: [{ required_features: ["number_line_solution"], use_sections: [1, 2], first_drawn_section: 2, relation: "primary" }],
+      sections: [{ purpose: "Solve", reusable_items: [{ kind: "board_item", board_kind: "note" }] }, { purpose: "Draw" }] },
+      first_section: { moments: [moment("Solve it.", { note_creates: [{ reusable_item: 1, content: { title: "Steps", items: ["x > 4"] } }] })] } }],
+    section_2: [{ moments: [moment("Now draw it.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: solutionArgs({ relation: "x>a", a: d(4), b: undefined }) } } } }],
+  } },
+  // A draw section the model did not list among the uses: it is a use; nothing earlier can use the picture.
+  { name: "drawn_section_not_listed", offered: [BAR], replies: {
+    bootstrap: [{ outline: { ...outline([{ feature: "bar_chart" }]), course_visuals: [{ required_features: ["bar_chart"], use_sections: [1], first_drawn_section: 2, relation: "primary" }],
+      sections: [{ purpose: "Read", reusable_items: [{ kind: "board_item", board_kind: "note" }] }, { purpose: "Draw" }] },
+      first_section: { moments: [moment("The votes.", { note_creates: [{ reusable_item: 1, content: { title: "Votes", items: ["Apple 3"] } }] })] } }],
+    section_2: [{ moments: [moment("The chart.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: barArgs() } } } }],
   } },
   // A later set beyond the axis widens the card's frame in the player; the published section 1 is never recompiled.
   { name: "set_beyond_axis", ...barLesson(drawn, laterSet(set(1, "rows.r2.value", 40))) },
@@ -234,6 +249,19 @@ test("a set's faults: the set alone is left out at once and recorded, with no mo
   assert.deepEqual(own.calls.filter((call) => call === "section_1"), [], "section 1's refused set costs no request");
   assert.equal(own.writes.length, 1, "a set never withdraws its card");
   assert.ok(own.adjustments.some((each) => each.reason === "set_left_out"));
+});
+
+test("the outline's first_drawn_section places the picture: no section is asked again to draw it", () => {
+  for (const name of ["solve_then_draw", "drawn_section_not_listed"]) {
+    const row = TABLE[name];
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2"], name);
+    assert.deepEqual(row.rejected, [], name);
+    assert.equal(row.sections, 2, name);
+    assert.equal(row.writes.length, 1, name);
+    // Published section 1 has no picture; the whole lesson draws it in section 2.
+    assert.deepEqual(row.prefixes[0].writes, [], name);
+  }
+  assert.deepEqual(TABLE.solve_then_draw.writes[0].args, { relation: "x>a", a: 4 });
 });
 
 test("a later set beyond the axis leaves every published section unchanged", () => {

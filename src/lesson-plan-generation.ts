@@ -176,6 +176,7 @@ const ROUTE_B_COMPONENT_LINES = [
   `- course_visuals 的 required_features 写所选组件的名称，只列必要画面；后续复用，确需并排才建 comparison，supporting/comparison 指向较早画面。`,
   `- 选择组件时，以本节需要展示的数学关系为依据；不能仅因讲解中出现某个数学对象，就选用画它的组件。`,
   `- 目录不写数值：画面上的数都是组件的参数，在各节创建组件时写出。`,
+  `- course_visuals 的 first_drawn_section 是第一次画出这个画面的节，use_sections 是用到它的各节。`,
 ];
 const ROUTE_B_OUTLINE_PROMPT = [
   `设计完整课程目录，不生成 OLL、执行 ID 或自由对象名。`,
@@ -601,11 +602,20 @@ function lowerModelOutline(
     candidate.course_visuals = candidate.course_visuals.map((entry, visualIndex) => {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
       const visual = { ...(entry as Record<string, unknown>) };
+      // Route B trial (owner, 2026-12-06): the outline states the section that first draws each picture; it is never
+      // read from the list of sections that use it (Step 6: "solve, then draw" listed the line in both sections, and
+      // section 1 was asked again to draw it). A section before it cannot use a picture not yet drawn.
+      const drawnAt = offered.some(isRouteBCapability) && Number.isInteger(visual.first_drawn_section) && Number(visual.first_drawn_section) > 0
+        ? Number(visual.first_drawn_section) : undefined;
+      delete visual.first_drawn_section;
       if (Array.isArray(visual.use_sections)) {
         const sections = visual.use_sections.filter((section) => Number.isInteger(section) && Number(section) > 0)
           .map(Number);
-        if (sections.length > 0) visual.create_section = Math.min(...sections);
-      }
+        if (drawnAt !== undefined) {
+          visual.create_section = drawnAt;
+          visual.use_sections = sections.filter((section) => section >= drawnAt);
+        } else if (sections.length > 0) visual.create_section = Math.min(...sections);
+      } else if (drawnAt !== undefined) visual.create_section = drawnAt;
       if (!Array.isArray(visual.required_features)) {
         throw new LessonPlanError(
           "LESSON_PLAN_CAPABILITY_REQUIREMENTS",

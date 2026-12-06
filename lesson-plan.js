@@ -31505,9 +31505,11 @@ function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = [], offer
             items: { enum: features }
           },
           use_sections: { type: "array", maxItems: 24, items: integer(1, 24) },
+          // Route B trial: the section that first draws the picture, stated (owner, 2026-12-06, Step 6's RB-06/RB-07).
+          ...offered.some(isRouteBCapability) ? { first_drawn_section: integer(1, 24) } : {},
           relation: { enum: ["primary", "supporting", "comparison"] },
           related_visual: integer(1, 32)
-        }, ["required_features", "use_sections", "relation"])
+        }, ["required_features", "use_sections", ...offered.some(isRouteBCapability) ? ["first_drawn_section"] : [], "relation"])
       }
     } : {},
     sections: {
@@ -32041,7 +32043,8 @@ var ROUTE_B_COMPONENT_LINES = [
   `- visual_recipes \u4E3A [\u540D\u79F0,[],\u8BF4\u660E]\uFF1A\u6BCF\u4E2A\u662F\u4E00\u4E2A\u7EC4\u4EF6\uFF0C\u8BF4\u660E\u5199\u5B83\u753B\u4EC0\u4E48\uFF0C\u5E76\u5217\u51FA\u5B83\u7684\u53C2\u6570\u53CA\u542B\u4E49\uFF08Parameters\uFF09\u3002`,
   `- course_visuals \u7684 required_features \u5199\u6240\u9009\u7EC4\u4EF6\u7684\u540D\u79F0\uFF0C\u53EA\u5217\u5FC5\u8981\u753B\u9762\uFF1B\u540E\u7EED\u590D\u7528\uFF0C\u786E\u9700\u5E76\u6392\u624D\u5EFA comparison\uFF0Csupporting/comparison \u6307\u5411\u8F83\u65E9\u753B\u9762\u3002`,
   `- \u9009\u62E9\u7EC4\u4EF6\u65F6\uFF0C\u4EE5\u672C\u8282\u9700\u8981\u5C55\u793A\u7684\u6570\u5B66\u5173\u7CFB\u4E3A\u4F9D\u636E\uFF1B\u4E0D\u80FD\u4EC5\u56E0\u8BB2\u89E3\u4E2D\u51FA\u73B0\u67D0\u4E2A\u6570\u5B66\u5BF9\u8C61\uFF0C\u5C31\u9009\u7528\u753B\u5B83\u7684\u7EC4\u4EF6\u3002`,
-  `- \u76EE\u5F55\u4E0D\u5199\u6570\u503C\uFF1A\u753B\u9762\u4E0A\u7684\u6570\u90FD\u662F\u7EC4\u4EF6\u7684\u53C2\u6570\uFF0C\u5728\u5404\u8282\u521B\u5EFA\u7EC4\u4EF6\u65F6\u5199\u51FA\u3002`
+  `- \u76EE\u5F55\u4E0D\u5199\u6570\u503C\uFF1A\u753B\u9762\u4E0A\u7684\u6570\u90FD\u662F\u7EC4\u4EF6\u7684\u53C2\u6570\uFF0C\u5728\u5404\u8282\u521B\u5EFA\u7EC4\u4EF6\u65F6\u5199\u51FA\u3002`,
+  `- course_visuals \u7684 first_drawn_section \u662F\u7B2C\u4E00\u6B21\u753B\u51FA\u8FD9\u4E2A\u753B\u9762\u7684\u8282\uFF0Cuse_sections \u662F\u7528\u5230\u5B83\u7684\u5404\u8282\u3002`
 ];
 var ROUTE_B_OUTLINE_PROMPT = [
   `\u8BBE\u8BA1\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID \u6216\u81EA\u7531\u5BF9\u8C61\u540D\u3002`,
@@ -32365,10 +32368,15 @@ function lowerModelOutline(value2, requestPartCount, offered, visualsOffered) {
     candidate.course_visuals = candidate.course_visuals.map((entry, visualIndex) => {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
       const visual = { ...entry };
+      const drawnAt = offered.some(isRouteBCapability) && Number.isInteger(visual.first_drawn_section) && Number(visual.first_drawn_section) > 0 ? Number(visual.first_drawn_section) : void 0;
+      delete visual.first_drawn_section;
       if (Array.isArray(visual.use_sections)) {
         const sections2 = visual.use_sections.filter((section2) => Number.isInteger(section2) && Number(section2) > 0).map(Number);
-        if (sections2.length > 0) visual.create_section = Math.min(...sections2);
-      }
+        if (drawnAt !== void 0) {
+          visual.create_section = drawnAt;
+          visual.use_sections = sections2.filter((section2) => section2 >= drawnAt);
+        } else if (sections2.length > 0) visual.create_section = Math.min(...sections2);
+      } else if (drawnAt !== void 0) visual.create_section = drawnAt;
       if (!Array.isArray(visual.required_features)) {
         throw new LessonPlanError(
           "LESSON_PLAN_CAPABILITY_REQUIREMENTS",

@@ -22,7 +22,8 @@ export function outline(visuals, sections = 2) {
     title: "Route B", goals: ["See the picture change"],
     request_coverage: [{ treatment: "teach", sections: Array.from({ length: sections }, (_unused, index) => index + 1) }],
     course_visuals: visuals.map(({ feature, create = 1, relation = "primary", related }) => ({
-      required_features: [feature], use_sections: Array.from({ length: sections - create + 1 }, (_unused, index) => create + index), relation,
+      required_features: [feature], use_sections: Array.from({ length: sections - create + 1 }, (_unused, index) => create + index),
+      first_drawn_section: create, relation,
       ...(related ? { related_visual: related } : {}),
     })),
     sections: Array.from({ length: sections }, (_unused, index) => ({ purpose: `Section ${index + 1}` })),

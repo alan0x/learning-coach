@@ -836,9 +836,11 @@ function lessonPlanOutlineShapeJsonSchema(
             items: { enum: features },
           },
           use_sections: { type: "array", maxItems: 24, items: integer(1, 24) },
+          // Route B trial: the section that first draws the picture, stated (owner, 2026-12-06, Step 6's RB-06/RB-07).
+          ...(offered.some(isRouteBCapability) ? { first_drawn_section: integer(1, 24) } : {}),
           relation: { enum: ["primary", "supporting", "comparison"] },
           related_visual: integer(1, 32),
-        }, ["required_features", "use_sections", "relation"]),
+        }, ["required_features", "use_sections", ...(offered.some(isRouteBCapability) ? ["first_drawn_section"] : []), "relation"]),
       },
     } : {}),
     sections: {
