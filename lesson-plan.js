@@ -4336,7 +4336,7 @@ var require_core = __commonJS({
       errorsText(errors = this.errors, { separator = ", ", dataVar = "data" } = {}) {
         if (!errors || errors.length === 0)
           return "No errors";
-        return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text5, msg) => text5 + separator + msg);
+        return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text6, msg) => text6 + separator + msg);
       }
       $dataMetaSchema(metaSchema, keywordsJsonPointers) {
         const rules = this.RULES.all;
@@ -7180,8 +7180,8 @@ var FULL_WIDTH = {
   "\uFF0C": ",",
   "\u3000": " "
 };
-function normalize(text5) {
-  return text5.replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 65248)).replace(/[－−–／÷．。，　]/g, (char) => FULL_WIDTH[char]).trim().replace(/\s+/g, " ").replace(/\s*\/\s*/g, "/").replace(/^-\s+/, "-");
+function normalize(text6) {
+  return text6.replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 65248)).replace(/[－−–／÷．。，　]/g, (char) => FULL_WIDTH[char]).trim().replace(/\s+/g, " ").replace(/\s*\/\s*/g, "/").replace(/^-\s+/, "-");
 }
 var INTEGER = /^(-?)(\d{1,3}(?:,\d{3})+|\d+)$/;
 var DECIMAL = /^(-?)(\d{1,3}(?:,\d{3})+|\d*)\.(\d+)$/;
@@ -7190,10 +7190,10 @@ var MIXED = /^(-?)(\d+) (\d+)\/(\d+)$/;
 function safe(...values) {
   return values.every(Number.isSafeInteger);
 }
-function parseNumericAnswer(text5) {
-  if (typeof text5 !== "string" || text5.length > 64)
+function parseNumericAnswer(text6) {
+  if (typeof text6 !== "string" || text6.length > 64)
     return void 0;
-  const written = normalize(text5);
+  const written = normalize(text6);
   let match = INTEGER.exec(written);
   if (match) {
     const value2 = Number(match[2].replace(/,/g, ""));
@@ -7630,10 +7630,10 @@ var v0_1_schema_default = {
       required: ["do"],
       additionalProperties: false,
       properties: {
-        do: { enum: ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap"] },
+        do: { enum: ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap", "set"] },
         when: { enum: ["before_speech", "during_speech", "after_speech"] },
         as: { $ref: "#/$defs/alias" },
-        kind: { enum: ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"] },
+        kind: { enum: ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "component"] },
         role: { type: "string" },
         content: { type: "object" },
         place: { $ref: "#/$defs/placement" },
@@ -7648,7 +7648,7 @@ var v0_1_schema_default = {
         intent: { type: "string" },
         expression: { type: "string" },
         variable: { type: "string", pattern: "^[a-z][a-z0-9_]{0,63}$" },
-        value: { type: "number" },
+        value: { type: ["number", "boolean", "string"] },
         easing: { enum: ["linear", "ease_in_out"] },
         duration_intent: { enum: ["brief", "normal", "extended"] },
         reason: { type: "string" },
@@ -7763,6 +7763,13 @@ var v0_1_schema_default = {
           then: { properties: { content: { $ref: "#/$defs/placeValueCompareContent" } } }
         },
         {
+          if: {
+            required: ["do", "kind"],
+            properties: { do: { const: "write" }, kind: { const: "data_chart" } }
+          },
+          then: { properties: { content: { $ref: "#/$defs/dataChartContent" } } }
+        },
+        {
           if: { properties: { do: { const: "revise" } } },
           then: { required: ["target", "content", "reason"] }
         },
@@ -7800,7 +7807,18 @@ var v0_1_schema_default = {
         },
         {
           if: { properties: { do: { const: "animate" } } },
-          then: { required: ["variable", "value"] }
+          then: { required: ["variable", "value"], properties: { value: { type: "number" } } }
+        },
+        {
+          if: { properties: { do: { const: "set" } } },
+          then: { required: ["target", "value"] }
+        },
+        {
+          if: {
+            required: ["do", "kind"],
+            properties: { do: { const: "write" }, kind: { const: "component" } }
+          },
+          then: { properties: { content: { $ref: "#/$defs/componentContent" } } }
         },
         {
           if: { properties: { do: { const: "tap" } } },
@@ -8192,6 +8210,71 @@ var v0_1_schema_default = {
         counted_in: { type: "integer", minimum: 1, maximum: 9e9 },
         moved_once: { type: "integer", minimum: 0, maximum: 511 },
         moved_twice: { type: "integer", minimum: 0, maximum: 511 },
+        bindings: {
+          type: "array",
+          minItems: 1,
+          maxItems: 64,
+          items: { $ref: "#/$defs/valueBinding" }
+        }
+      }
+    },
+    componentContent: {
+      type: "object",
+      required: ["component", "args"],
+      additionalProperties: false,
+      properties: {
+        component: { type: "string", pattern: "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*@[1-9][0-9]*$" },
+        args: { type: "object" }
+      }
+    },
+    dataChartContent: {
+      type: "object",
+      required: ["chart", "axis"],
+      properties: {
+        title: { type: "string", maxLength: 120 },
+        chart: { enum: ["bar", "picture", "dot"] },
+        categories: {
+          type: "array",
+          minItems: 1,
+          maxItems: 12,
+          items: {
+            type: "object",
+            required: ["as", "label", "value"],
+            additionalProperties: false,
+            properties: { as: { type: "string" }, label: { type: "string", minLength: 1, maxLength: 40 }, value: { type: "number" } }
+          }
+        },
+        icon_value: { enum: [1, 2, 5, 10] },
+        values: {
+          type: "array",
+          minItems: 1,
+          maxItems: 30,
+          items: {
+            type: "object",
+            required: ["as", "value"],
+            additionalProperties: false,
+            properties: { as: { type: "string" }, value: { type: "number" } }
+          }
+        },
+        value_label: { type: "string", maxLength: 64 },
+        category_label: { type: "string", maxLength: 64 },
+        unit: { type: "string", maxLength: 24 },
+        axis: {
+          type: "object",
+          required: ["min", "max", "step"],
+          additionalProperties: false,
+          properties: {
+            min: { type: "number" },
+            max: { type: "number" },
+            step: { type: "number", exclusiveMinimum: 0 },
+            parts: { type: "integer", minimum: 1, maximum: 12 },
+            label_style: { enum: ["fraction", "decimal"] }
+          }
+        },
+        show_values: { type: "boolean" },
+        show_mean: { type: "boolean" },
+        show_median: { type: "boolean" },
+        shown: { type: "integer", minimum: 0, maximum: 30 },
         bindings: {
           type: "array",
           minItems: 1,
@@ -8890,8 +8973,8 @@ var NUMBER_LINE_LIMITS = {
 };
 var FRACTION2 = /^\s*(-)?\s*(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)\s*$/u;
 var gcd = (a, b) => b === 0 ? Math.abs(a) : gcd(b, a % b);
-function parseFraction(text5) {
-  const match = FRACTION2.exec(text5);
+function parseFraction(text6) {
+  const match = FRACTION2.exec(text6);
   if (!match)
     return void 0;
   const [, sign, whole2, top, bottom] = match;
@@ -9071,8 +9154,8 @@ function decimalPlaces(unit5) {
   return 3;
 }
 function formatDecimal(value2, unit5) {
-  const text5 = value2.toFixed(decimalPlaces(unit5)).replace(/(\.\d*?)0+$/u, "$1").replace(/\.$/u, "");
-  return text5 === "-0" || text5 === "\u22120" ? "0" : text5.replace("-", "\u2212");
+  const text6 = value2.toFixed(decimalPlaces(unit5)).replace(/(\.\d*?)0+$/u, "$1").replace(/\.$/u, "");
+  return text6 === "-0" || text6 === "\u22120" ? "0" : text6.replace("-", "\u2212");
 }
 function planNumberLineTicks(content) {
   const step = planTickStep(content);
@@ -10603,17 +10686,17 @@ function makeTenRow(a, b, language = "en-US") {
   const problem = makeTenProblemOf(a, b);
   const words = MAKE_TEN_WORDS[language] ?? MAKE_TEN_WORDS["en-US"];
   const parts = [];
-  let text5 = [];
+  let text6 = [];
   let leftSeen = 0;
   const flush = () => {
-    if (text5.length) {
-      parts.push({ text: text5.join(" ") });
-      text5 = [];
+    if (text6.length) {
+      parts.push({ text: text6.join(" ") });
+      text6 = [];
     }
   };
   for (const token of makeTenChain(problem)) {
     if (!isBlank(token)) {
-      text5.push(typeof token === "string" ? token : String(token.n));
+      text6.push(typeof token === "string" ? token : String(token.n));
       continue;
     }
     flush();
@@ -11380,8 +11463,8 @@ var PLACE_VALUE_COMPARE_SIGN_PLACES = ["greater", "equal", "less"];
 var PLACE_VALUE_COMPARE_TAP_PLACES = Object.freeze([...PLACE_VALUE_TAP_PLACES, ...PLACE_VALUE_COMPARE_SIGN_PLACES]);
 var placeValueCompareSignAt = (index) => Number.isInteger(index) && index >= PLACE_VALUE_TAP_PLACES.length ? PLACE_VALUE_COMPARE_SIGNS[index - PLACE_VALUE_TAP_PLACES.length] : void 0;
 var PLACE_VALUE_COMPARE_TAPS = ["same", "different", "sign", "column"];
-function placeValueCompareParse(text5) {
-  const written = String(text5).trim().replace(/,/g, "");
+function placeValueCompareParse(text6) {
+  const written = String(text6).trim().replace(/,/g, "");
   const match = /^(\d{1,7})(?:\.(\d+))?$/.exec(written);
   if (!match)
     return void 0;
@@ -11787,6 +11870,631 @@ function placeValueCompareStepSentences(pair, from, to, language = "en-US") {
   return sentences;
 }
 
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/data-chart.js
+var DATA_CHART_KIND = "data_chart";
+var DATA_CHART_FEATURE = "plugin:shared/data-chart@1";
+var DATA_CHART_PLUGIN_VERSION = "0.2.0";
+var DATA_CHART_BINDINGS = {
+  categories: ["value"],
+  values: ["value"]
+};
+var DATA_CHART_ICON_VALUES = [1, 2, 5, 10];
+var DATA_CHART_LIMITS = {
+  categories: 12,
+  values: 30,
+  /** Equal parts of one unit on a dot plot's line. */
+  parts: 12,
+  /** Tick steps on a bar chart's value axis. */
+  steps: 20,
+  /** Smallest ticks on a dot plot's line. */
+  ticks: 100,
+  /** Icon places in one column of a picture graph (axis.max ÷ icon_value). */
+  icons: 20,
+  /** Characters in a category's name. */
+  label: 40,
+  /** The largest size of a value or an axis end. */
+  magnitude: 1e6
+};
+function record9(value2, path, fail4) {
+  if (!value2 || typeof value2 !== "object" || Array.isArray(value2))
+    fail4(path, "Expected an object");
+  return value2;
+}
+function only5(value2, allowed, path, fail4) {
+  for (const key of Object.keys(value2))
+    if (!allowed.includes(key))
+      fail4(`${path}/${key}`, `Unknown data chart field '${key}'`);
+}
+function text4(raw, path, fail4, max) {
+  if (raw !== void 0 && (typeof raw !== "string" || raw.length > max))
+    fail4(path, `Expected text of at most ${max} characters`);
+}
+function flag(raw, path, fail4) {
+  if (raw !== void 0 && typeof raw !== "boolean")
+    fail4(path, "Expected true or false");
+}
+function finite(raw, path, fail4) {
+  if (typeof raw !== "number" || !Number.isFinite(raw) || Math.abs(raw) > DATA_CHART_LIMITS.magnitude) {
+    fail4(path, `Expected a number between \u2212${DATA_CHART_LIMITS.magnitude.toLocaleString("en-US")} and ${DATA_CHART_LIMITS.magnitude.toLocaleString("en-US")}`);
+  }
+  return raw;
+}
+var CHART_NAMES = { bar: "bar chart", picture: "picture graph", dot: "dot plot" };
+var CHART_FIELDS = {
+  bar: ["categories", "category_label", "show_values", "show_mean", "show_median"],
+  picture: ["categories", "category_label", "icon_value"],
+  dot: ["values", "show_mean", "show_median"]
+};
+var COMMON_FIELDS = ["title", "chart", "value_label", "unit", "axis", "shown", "bindings"];
+function boundItems(content) {
+  const bound = /* @__PURE__ */ new Set();
+  for (const binding of Array.isArray(content.bindings) ? content.bindings : []) {
+    const target = binding?.target;
+    if (typeof target === "string" && target.endsWith(".value"))
+      bound.add(target.slice(0, -".value".length));
+  }
+  return bound;
+}
+function validateDataChartContent(raw, path, fail4) {
+  const content = record9(raw, path, fail4);
+  if (content.chart !== "bar" && content.chart !== "picture" && content.chart !== "dot")
+    fail4(`${path}/chart`, "The chart is bar, picture or dot");
+  const chart = content.chart;
+  const name = CHART_NAMES[chart];
+  const every = Object.values(CHART_FIELDS).flat();
+  for (const key of Object.keys(content)) {
+    if (COMMON_FIELDS.includes(key) || CHART_FIELDS[chart].includes(key))
+      continue;
+    if (every.includes(key))
+      fail4(`${path}/${key}`, `A ${name} has no '${key}'`);
+    fail4(`${path}/${key}`, `Unknown data chart field '${key}'`);
+  }
+  text4(content.title, `${path}/title`, fail4, 120);
+  text4(content.value_label, `${path}/value_label`, fail4, 64);
+  text4(content.category_label, `${path}/category_label`, fail4, 64);
+  text4(content.unit, `${path}/unit`, fail4, 24);
+  flag(content.show_values, `${path}/show_values`, fail4);
+  flag(content.show_mean, `${path}/show_mean`, fail4);
+  flag(content.show_median, `${path}/show_median`, fail4);
+  const axisPath = `${path}/axis`;
+  const axis = record9(content.axis, axisPath, fail4);
+  only5(axis, chart === "dot" ? ["min", "max", "step", "parts", "label_style"] : ["min", "max", "step"], axisPath, fail4);
+  const min = finite(axis.min, `${axisPath}/min`, fail4);
+  const max = finite(axis.max, `${axisPath}/max`, fail4);
+  if (!(min < max))
+    fail4(axisPath, "The axis needs min < max");
+  const step = finite(axis.step, `${axisPath}/step`, fail4);
+  if (!(step > 0))
+    fail4(`${axisPath}/step`, "The tick step is a positive number");
+  const steps = (max - min) / step;
+  let iconValue = 1;
+  if (chart === "bar" && steps > DATA_CHART_LIMITS.steps + 1e-9) {
+    fail4(`${axisPath}/step`, `The axis holds more than ${DATA_CHART_LIMITS.steps} steps; use a larger step`);
+  }
+  if (chart === "picture") {
+    if (min !== 0)
+      fail4(`${axisPath}/min`, "A picture graph counts its icons from 0");
+    if (content.icon_value !== void 0 && !DATA_CHART_ICON_VALUES.includes(content.icon_value)) {
+      fail4(`${path}/icon_value`, `One icon stands for ${DATA_CHART_ICON_VALUES.slice(0, -1).join(", ")} or ${DATA_CHART_ICON_VALUES.at(-1)}`);
+    }
+    iconValue = content.icon_value ?? 1;
+    if (max / iconValue > DATA_CHART_LIMITS.icons + 1e-9) {
+      fail4(`${axisPath}/max`, `A column holds at most ${DATA_CHART_LIMITS.icons} icons; let one icon stand for more, or lower the axis max`);
+    }
+  }
+  if (chart === "dot") {
+    const parts = axis.parts ?? 1;
+    if (!Number.isInteger(parts) || parts < 1 || parts > DATA_CHART_LIMITS.parts) {
+      fail4(`${axisPath}/parts`, `Parts are a whole number from 1 to ${DATA_CHART_LIMITS.parts}`);
+    }
+    if (parts > 1 && !Number.isInteger(step))
+      fail4(`${axisPath}/parts`, "Units cut into parts need a whole-number step");
+    if (axis.label_style !== void 0 && axis.label_style !== "fraction" && axis.label_style !== "decimal") {
+      fail4(`${axisPath}/label_style`, "The label style is fraction or decimal");
+    }
+    if (axis.label_style === "fraction" && !Number.isInteger(step))
+      fail4(`${axisPath}/label_style`, "Fraction labels need a whole-number step");
+    const ticks = parts > 1 ? (max - min) * parts : steps;
+    if (ticks > DATA_CHART_LIMITS.ticks + 1e-9) {
+      fail4(axisPath, `The line holds more than ${DATA_CHART_LIMITS.ticks} of the smallest ticks; use a larger step or fewer parts`);
+    }
+  }
+  const field = chart === "dot" ? "values" : "categories";
+  const limit = DATA_CHART_LIMITS[field];
+  const itemsPath = `${path}/${field}`;
+  const list4 = content[field];
+  if (!Array.isArray(list4) || list4.length < 1 || list4.length > limit)
+    fail4(itemsPath, `A ${name} has 1 to ${limit} ${field}`);
+  const bound = boundItems(content);
+  const items = list4.map((item, index) => record9(item, `${itemsPath}/${index}`, fail4));
+  for (const [index, item] of items.entries()) {
+    const itemPath = `${itemsPath}/${index}`;
+    only5(item, chart === "dot" ? ["as", "value"] : ["as", "label", "value"], itemPath, fail4);
+    if (typeof item.as !== "string" || !item.as)
+      fail4(`${itemPath}/as`, "Each item has a name (as), so the lesson can point at it");
+    if (chart !== "dot" && (typeof item.label !== "string" || !item.label.trim() || item.label.length > DATA_CHART_LIMITS.label)) {
+      fail4(`${itemPath}/label`, `A category's name is text of 1 to ${DATA_CHART_LIMITS.label} characters`);
+    }
+    const value2 = finite(item.value, `${itemPath}/value`, fail4);
+    if (bound.has(item.as))
+      continue;
+    if (value2 < min - 1e-9 || value2 > max + 1e-9)
+      fail4(`${itemPath}/value`, `A written value lies on the axis (${min} to ${max})`);
+  }
+  if (content.shown !== void 0 && (!Number.isInteger(content.shown) || content.shown < 0 || content.shown > items.length)) {
+    fail4(`${path}/shown`, `shown is a whole number from 0 to ${items.length}, the number of ${field}`);
+  }
+  if (content.bindings !== void 0) {
+    if (!Array.isArray(content.bindings))
+      fail4(`${path}/bindings`, "Expected an array");
+    for (const [index, binding] of content.bindings.entries()) {
+      only5(record9(binding, `${path}/bindings/${index}`, fail4), ["target", "expression"], `${path}/bindings/${index}`, fail4);
+    }
+  }
+}
+
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/data-chart-builder.js
+var tidy = (value2) => Number(value2.toPrecision(12));
+function niceStep(raw) {
+  if (!Number.isFinite(raw) || raw <= 0)
+    return 1;
+  const power2 = 10 ** Math.floor(Math.log10(raw));
+  const normalized = raw / power2;
+  return tidy((normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * power2);
+}
+function planBarAxis(low, high) {
+  const top = Math.max(high, 1), bottom = Math.min(low, 0);
+  const span3 = top - bottom;
+  let step = span3 <= 12 && span3 >= 2 ? 1 : niceStep(span3 / 8);
+  const room = (edge, value2) => Math.abs(edge - value2) < step * 0.25;
+  const range = () => {
+    let max2 = Math.ceil(top / step) * step, min2 = Math.floor(bottom / step) * step;
+    if (room(max2, top))
+      max2 += step;
+    if (bottom < 0 && room(min2, bottom))
+      min2 -= step;
+    return { min: min2, max: max2 };
+  };
+  while ((range().max - range().min) / step > DATA_CHART_LIMITS.steps)
+    step = niceStep(step * 1.5);
+  const { min, max } = range();
+  return { min: tidy(min), max: tidy(max), step };
+}
+
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/bar-chart-component.js
+var BAR_CHART_COMPONENT_ID = "shared/bar_chart";
+var BAR_CHART_COMPONENT_FEATURE = "plugin:shared/bar-chart@1";
+var BAR_CHART_COMPONENT_PLUGIN_VERSION = "0.3.0";
+var ROW_FIELDS = [
+  { name: "label", meaning: "the category's name, written under its bar", type: "text", required: true, allowed: { max_length: DATA_CHART_LIMITS.label }, access: "hidden" },
+  { name: "value", meaning: "the bar's value", type: "number", required: true, allowed: { min: -DATA_CHART_LIMITS.magnitude, max: DATA_CHART_LIMITS.magnitude }, access: "adjustable" }
+];
+var SIGNATURE = [
+  {
+    name: "rows",
+    meaning: "the categories in order, each with its name and value",
+    type: "rows",
+    required: true,
+    default: [{ name: "r1", label: "A", value: 3 }, { name: "r2", label: "B", value: 5 }, { name: "r3", label: "C", value: 2 }],
+    allowed: { min_rows: 1, max_rows: DATA_CHART_LIMITS.categories },
+    access: "hidden",
+    rows: { fields: ROW_FIELDS }
+  },
+  { name: "value_label", meaning: "what the values count or measure", type: "text", required: true, default: "Count", allowed: { max_length: 64 }, access: "hidden" },
+  { name: "title", meaning: "the chart's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
+  { name: "category_label", meaning: "what the categories are", type: "text", required: false, allowed: { max_length: 64 }, access: "hidden" },
+  { name: "unit", meaning: "the values' unit", type: "text", required: false, allowed: { max_length: 24 }, access: "hidden" },
+  { name: "shown", meaning: "how many bars are drawn, the first ones in order; all when left out", type: "integer", required: false, allowed: { min: 0, max: DATA_CHART_LIMITS.categories }, access: "adjustable" },
+  { name: "show_values", meaning: "the number above each bar", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "show_mean", meaning: "a line at the mean of the bars drawn", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "show_median", meaning: "a line at the median of the bars drawn", type: "boolean", required: false, default: false, access: "adjustable" }
+];
+var rowsOf = (args) => Array.isArray(args.rows) ? args.rows : [];
+var axisOf = (frame) => frame.axis;
+function settle(args, previous) {
+  const values = rowsOf(args).map((row) => row.value);
+  if (!previous)
+    return { frame: { axis: planBarAxis(Math.min(...values), Math.max(...values)) }, records: [] };
+  const axis = axisOf(previous);
+  if (values.every((value2) => value2 >= axis.min - 1e-9 && value2 <= axis.max + 1e-9))
+    return { frame: previous, records: [] };
+  const widened = planBarAxis(Math.min(axis.min, ...values), Math.max(axis.max, ...values));
+  return {
+    frame: { axis: widened },
+    records: [{ field: "axis", from: { ...axis }, to: { ...widened }, reason: "a value the lesson set lies beyond the axis" }]
+  };
+}
+function limits(args, frame, address) {
+  if (address.row) {
+    const axis = axisOf(frame);
+    return { type: "number", min: axis.min, max: axis.max, step: axis.step >= 1 ? 1 : axis.step / 5 };
+  }
+  if (address.parameter.name === "shown")
+    return { type: "integer", min: 0, max: rowsOf(args).length };
+  if (address.parameter.type === "boolean")
+    return { type: "boolean" };
+  return void 0;
+}
+function derive(args, frame) {
+  const rows = rowsOf(args);
+  const chart = {
+    ...args.title !== void 0 ? { title: args.title } : {},
+    chart: "bar",
+    categories: rows.map((row) => ({ as: row.name, label: row.label, value: row.value })),
+    ...args.value_label !== void 0 ? { value_label: args.value_label } : {},
+    ...args.category_label !== void 0 ? { category_label: args.category_label } : {},
+    ...args.unit !== void 0 ? { unit: args.unit } : {},
+    axis: { ...axisOf(frame) },
+    ...args.show_values === true ? { show_values: true } : {},
+    ...args.show_mean === true ? { show_mean: true } : {},
+    ...args.show_median === true ? { show_median: true } : {},
+    ...args.shown !== void 0 ? { shown: args.shown } : {}
+  };
+  const shown = args.shown === void 0 ? rows.length : Number(args.shown);
+  const statistics = args.show_mean === true || args.show_median === true;
+  return { chart, ...statistics && shown > 0 && shown < rows.length ? { statistics_of: shown } : {} };
+}
+var BAR_CHART_COMPONENT = {
+  id: BAR_CHART_COMPONENT_ID,
+  major: 1,
+  feature: BAR_CHART_COMPONENT_FEATURE,
+  plugin: { id: "shared", version: BAR_CHART_COMPONENT_PLUGIN_VERSION },
+  meaning: "a bar chart: one bar per category; bars can be drawn one by one and the mean and median shown",
+  signature: SIGNATURE,
+  valid(args) {
+    const count = rowsOf(args).length;
+    if (args.shown !== void 0 && Number(args.shown) > count)
+      return { reason: `shown is at most the number of rows (${count})` };
+    return true;
+  },
+  settle,
+  limits,
+  derive
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-solution-component.js
+var NUMBER_LINE_SOLUTION_COMPONENT_ID = "math/number_line_solution";
+var NUMBER_LINE_SOLUTION_COMPONENT_FEATURE = "plugin:math/number-line-solution@1";
+var NUMBER_LINE_SOLUTION_COMPONENT_PLUGIN_VERSION = "0.17.0";
+var SOLUTION_FORMS = Object.freeze({
+  "x>a": { bounds: 1, pieces: [{ from: "a", to: null, fromClosed: false }] },
+  "x>=a": { bounds: 1, pieces: [{ from: "a", to: null, fromClosed: true }] },
+  "x<a": { bounds: 1, pieces: [{ from: null, to: "a", toClosed: false }] },
+  "x<=a": { bounds: 1, pieces: [{ from: null, to: "a", toClosed: true }] },
+  "a<x<b": { bounds: 2, pieces: [{ from: "a", to: "b", fromClosed: false, toClosed: false }] },
+  "a<=x<=b": { bounds: 2, pieces: [{ from: "a", to: "b", fromClosed: true, toClosed: true }] },
+  "a<x<=b": { bounds: 2, pieces: [{ from: "a", to: "b", fromClosed: false, toClosed: true }] },
+  "a<=x<b": { bounds: 2, pieces: [{ from: "a", to: "b", fromClosed: true, toClosed: false }] },
+  "x<a|x>b": { bounds: 2, union: true, pieces: [{ from: null, to: "a", toClosed: false }, { from: "b", to: null, fromClosed: false }] },
+  "x<=a|x>=b": { bounds: 2, union: true, pieces: [{ from: null, to: "a", toClosed: true }, { from: "b", to: null, fromClosed: true }] },
+  "x<a|x>=b": { bounds: 2, union: true, pieces: [{ from: null, to: "a", toClosed: false }, { from: "b", to: null, fromClosed: true }] },
+  "x<=a|x>b": { bounds: 2, union: true, pieces: [{ from: null, to: "a", toClosed: true }, { from: "b", to: null, fromClosed: false }] }
+});
+var SOLUTION_FORM_NAMES = Object.keys(SOLUTION_FORMS);
+var MAGNITUDE = 1e5;
+var SIGNATURE2 = [
+  { name: "relation", meaning: "the solution set's form, with a and b its bounds (|x\u22123|<2 is a<x<b with a=1, b=5)", type: "choice", required: true, default: "a<x<b", allowed: { choices: SOLUTION_FORM_NAMES }, access: "adjustable" },
+  { name: "a", meaning: "the first bound", type: "number", required: true, default: 2, allowed: { min: -MAGNITUDE, max: MAGNITUDE }, access: "adjustable" },
+  { name: "b", meaning: "the second bound; needed by the forms with two bounds", type: "number", required: false, default: 6, allowed: { min: -MAGNITUDE, max: MAGNITUDE }, access: "adjustable" },
+  { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
+  { name: "label_style", meaning: "how ticks between whole numbers are named", type: "choice", required: false, default: "decimal", allowed: { choices: ["decimal", "fraction"] }, access: "hidden" }
+];
+var formOf = (args) => SOLUTION_FORMS[String(args.relation)];
+var bounds = (args) => (formOf(args).bounds === 2 ? [args.a, args.b] : [args.a]).map(Number);
+var onGrid = (value2, parts) => Math.abs(value2 * parts - Math.round(value2 * parts)) <= 1e-9 * Math.max(1, Math.abs(value2 * parts));
+var exactDecimal = (parts) => {
+  let rest = parts;
+  for (const prime of [2, 5])
+    while (rest % prime === 0)
+      rest /= prime;
+  return rest === 1;
+};
+function planFrame(values, labelStyle) {
+  let min = Math.floor(Math.min(...values) - 2 + 1e-9);
+  let max = Math.ceil(Math.max(...values) + 2 - 1e-9);
+  if (min > 0 && min <= 2)
+    min = 0;
+  if (max < 0 && max >= -2)
+    max = 0;
+  const span3 = max - min;
+  if (span3 <= 60) {
+    const parts = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24].find((count) => count <= NUMBER_LINE_LIMITS.subdivisions && span3 * count <= NUMBER_LINE_LIMITS.ticks && values.every((value2) => onGrid(value2, count))) ?? 1;
+    if (parts === 1)
+      return { range: { min, max }, ticks: { step: 1, subdivisions: 1, labels: "major" } };
+    const format = labelStyle === "fraction" || !exactDecimal(parts) ? "fraction" : "decimal";
+    return { range: { min, max }, ticks: { step: 1, subdivisions: parts, labels: "all", format } };
+  }
+  const raw = span3 / 10;
+  const power2 = 10 ** Math.floor(Math.log10(raw));
+  const step = Number(([1, 2, 5, 10].map((factor) => factor * power2).find((candidate) => candidate >= raw * (1 - 1e-9)) ?? 10 * power2).toPrecision(12));
+  return { range: { min: Math.floor(min / step) * step, max: Math.ceil(max / step) * step }, ticks: { step, subdivisions: 1, labels: "major" } };
+}
+function settle2(args, previous) {
+  const values = bounds(args);
+  const style = String(args.label_style ?? "decimal");
+  if (!previous)
+    return { frame: planFrame(values, style), records: [] };
+  const frame = previous;
+  const unit5 = (frame.ticks.step ?? 1) / (frame.ticks.subdivisions ?? 1);
+  const fits = values.every((value2) => value2 >= frame.range.min && value2 <= frame.range.max && Math.abs(value2 / unit5 - Math.round(value2 / unit5)) <= 1e-9 * Math.max(1, Math.abs(value2 / unit5)));
+  if (fits)
+    return { frame: previous, records: [] };
+  const widened = planFrame([...values, frame.range.min + 2, frame.range.max - 2], style);
+  if (JSON.stringify(widened) === JSON.stringify(frame))
+    return { frame: previous, records: [] };
+  return {
+    frame: widened,
+    records: [{ field: "range", from: structuredClone(previous), to: widened, reason: "a bound the lesson set lies off the line or between its ticks" }]
+  };
+}
+function limits2(args, frame, address) {
+  const name = address.parameter.name;
+  if (name === "relation")
+    return { type: "choice", choices: SOLUTION_FORM_NAMES.filter((form) => SOLUTION_FORMS[form].bounds === formOf(args).bounds) };
+  if (name === "b" && formOf(args).bounds === 1)
+    return void 0;
+  if (name === "a" || name === "b") {
+    const { range, ticks } = frame;
+    const subdivisions = ticks.subdivisions ?? 1;
+    const step = (ticks.step ?? 1) / (subdivisions > 1 ? subdivisions : (ticks.step ?? 1) > 1 ? 10 : 1);
+    return { type: "number", min: range.min, max: range.max, step };
+  }
+  return void 0;
+}
+function derive2(args, frame) {
+  const form = formOf(args);
+  const { range, ticks } = frame;
+  const a = Number(args.a), b = Number(args.b);
+  const line = {
+    ...args.title !== void 0 ? { title: String(args.title) } : {},
+    range: { ...range },
+    ticks: { ...ticks }
+  };
+  const at2 = (end) => end === "a" ? a : end === "b" ? b : null;
+  const drawn = (piece, as) => ({
+    as,
+    from: at2(piece.from),
+    to: at2(piece.to),
+    ...piece.from !== null ? { from_closed: Boolean(piece.fromClosed) } : {},
+    ...piece.to !== null ? { to_closed: Boolean(piece.toClosed) } : {}
+  });
+  if (form.bounds === 1)
+    return { line: { ...line, intervals: [drawn(form.pieces[0], "set")] }, empty: false };
+  if (!form.union) {
+    const piece = form.pieces[0];
+    if (a < b)
+      return { line: { ...line, intervals: [drawn(piece, "set")] }, empty: false };
+    if (a === b && piece.fromClosed && piece.toClosed)
+      return { line: { ...line, points: [{ as: "set", value: a, style: "closed" }] }, empty: false };
+    return { line, empty: true };
+  }
+  if (a < b)
+    return { line: { ...line, intervals: form.pieces.map((piece, index) => drawn(piece, index === 0 ? "set" : "set2")) }, empty: false };
+  const [left, right] = form.pieces;
+  if (a === b && !left.toClosed && !right.fromClosed) {
+    return { line: { ...line, intervals: [drawn(left, "set"), drawn(right, "set2")] }, empty: false };
+  }
+  return { line: { ...line, intervals: [{ as: "set", from: null, to: null }] }, empty: false };
+}
+var NUMBER_LINE_SOLUTION_COMPONENT = {
+  id: NUMBER_LINE_SOLUTION_COMPONENT_ID,
+  major: 1,
+  feature: NUMBER_LINE_SOLUTION_COMPONENT_FEATURE,
+  plugin: { id: "math", version: NUMBER_LINE_SOLUTION_COMPONENT_PLUGIN_VERSION },
+  meaning: "an inequality's solution set on a number line: open or filled ends, rays or an interval, drawn from the form and its bounds",
+  signature: SIGNATURE2,
+  valid(args) {
+    if (formOf(args).bounds === 2 && args.b === void 0)
+      return { reason: `the form ${String(args.relation)} has two bounds: give b` };
+    return true;
+  },
+  settle: settle2,
+  limits: limits2,
+  derive: derive2
+};
+
+// node_modules/octos-lesson-language/dist/packages/core/src/components.js
+var COMPONENT_KIND = "component";
+var SET_ACTION_OP = "lesson.parameter.set";
+var FIRST_PARTY_COMPONENTS = Object.freeze([BAR_CHART_COMPONENT, NUMBER_LINE_SOLUTION_COMPONENT]);
+var ROW_NAME = /^[a-z][a-z0-9_]{0,15}$/;
+var COMPONENT_REFERENCE = /^([a-z][a-z0-9_]*\/[a-z][a-z0-9_]*)@([1-9][0-9]*)$/;
+var ComponentError = class extends Error {
+  path;
+  constructor(path, message) {
+    super(message);
+    this.path = path;
+    this.name = "ComponentError";
+  }
+};
+var throwing = (path, message) => {
+  throw new ComponentError(path, message);
+};
+function componentDefinition(reference, path = "component", fail4 = throwing, components = FIRST_PARTY_COMPONENTS) {
+  const match = typeof reference === "string" ? COMPONENT_REFERENCE.exec(reference) : null;
+  if (!match)
+    fail4(path, "A component is named as <plugin>/<name>@<major>, such as shared/bar_chart@1");
+  const definition = components.find((candidate) => candidate.id === match[1] && candidate.major === Number(match[2]));
+  if (!definition)
+    fail4(path, `Unknown component '${String(reference)}'; known: ${components.map((candidate) => `${candidate.id}@${candidate.major}`).join(", ")}`);
+  return definition;
+}
+function checkValue(parameter, value2, path, fail4) {
+  const allowed = parameter.allowed ?? {};
+  switch (parameter.type) {
+    case "number":
+    case "integer": {
+      if (typeof value2 !== "number" || !Number.isFinite(value2))
+        fail4(path, `'${parameter.name}' is a finite number`);
+      if (parameter.type === "integer" && !Number.isInteger(value2))
+        fail4(path, `'${parameter.name}' is a whole number`);
+      if (allowed.min !== void 0 && value2 < allowed.min)
+        fail4(path, `'${parameter.name}' is at least ${allowed.min}`);
+      if (allowed.max !== void 0 && value2 > allowed.max)
+        fail4(path, `'${parameter.name}' is at most ${allowed.max}`);
+      return;
+    }
+    case "boolean":
+      if (typeof value2 !== "boolean")
+        fail4(path, `'${parameter.name}' is true or false`);
+      return;
+    case "choice":
+      if (typeof value2 !== "string" || !(allowed.choices ?? []).includes(value2))
+        fail4(path, `'${parameter.name}' is one of ${(allowed.choices ?? []).join(", ")}`);
+      return;
+    case "text":
+      if (typeof value2 !== "string" || !value2.trim())
+        fail4(path, `'${parameter.name}' is text`);
+      if (allowed.max_length !== void 0 && value2.length > allowed.max_length)
+        fail4(path, `'${parameter.name}' is at most ${allowed.max_length} characters`);
+      return;
+    case "rows":
+      fail4(path, `'${parameter.name}' is a list of rows`);
+  }
+}
+function checkRows(parameter, value2, path, fail4) {
+  const allowed = parameter.allowed ?? {};
+  if (!Array.isArray(value2))
+    fail4(path, `'${parameter.name}' is a list of rows`);
+  const min = allowed.min_rows ?? 1, max = allowed.max_rows ?? Infinity;
+  if (value2.length < min || value2.length > max)
+    fail4(path, `'${parameter.name}' has ${min} to ${max} rows`);
+  const fields = parameter.rows?.fields ?? [];
+  const given = /* @__PURE__ */ new Set();
+  value2.forEach((row, index) => {
+    if (row && typeof row === "object" && !Array.isArray(row) && row.name !== void 0) {
+      if (typeof row.name !== "string" || !ROW_NAME.test(row.name))
+        fail4(`${path}/${index}/name`, "A row's name is short lower-case ASCII, such as r1");
+      if (given.has(row.name))
+        fail4(`${path}/${index}/name`, `Row name '${row.name}' is used twice`);
+      given.add(row.name);
+    }
+  });
+  return value2.map((row, index) => {
+    const rowPath = `${path}/${index}`;
+    if (!row || typeof row !== "object" || Array.isArray(row))
+      fail4(rowPath, "A row is an object");
+    for (const key of Object.keys(row)) {
+      if (key !== "name" && !fields.some((field) => field.name === key))
+        fail4(`${rowPath}/${key}`, `A row of '${parameter.name}' has no '${key}'`);
+    }
+    for (const field of fields) {
+      if (row[field.name] === void 0) {
+        if (field.required)
+          fail4(`${rowPath}/${field.name}`, `Each row of '${parameter.name}' has '${field.name}'`);
+        continue;
+      }
+      checkValue(field, row[field.name], `${rowPath}/${field.name}`, fail4);
+    }
+    let name = row.name;
+    if (name === void 0) {
+      name = `r${index + 1}`;
+      if (given.has(name))
+        fail4(`${rowPath}/name`, `Row ${index + 1} has no name, and 'r${index + 1}' is another row's: name every row`);
+    }
+    return { name, ...Object.fromEntries(fields.filter((field) => row[field.name] !== void 0).map((field) => [field.name, structuredClone(row[field.name])])) };
+  });
+}
+function checkComponentArgs(definition, args, path, fail4 = throwing) {
+  if (!args || typeof args !== "object" || Array.isArray(args))
+    fail4(path, "The arguments are an object");
+  const record11 = args;
+  for (const key of Object.keys(record11)) {
+    if (!definition.signature.some((parameter) => parameter.name === key)) {
+      fail4(`${path}/${key}`, `${definition.id}@${definition.major} has no parameter '${key}'; its parameters: ${definition.signature.map((parameter) => parameter.name).join(", ")}`);
+    }
+  }
+  const checked = {};
+  for (const parameter of definition.signature) {
+    const value2 = record11[parameter.name];
+    if (value2 === void 0) {
+      if (parameter.required)
+        fail4(`${path}/${parameter.name}`, `'${parameter.name}' is required: ${parameter.meaning}`);
+      continue;
+    }
+    if (parameter.type === "rows")
+      checked[parameter.name] = checkRows(parameter, value2, `${path}/${parameter.name}`, fail4);
+    else {
+      checkValue(parameter, value2, `${path}/${parameter.name}`, fail4);
+      checked[parameter.name] = structuredClone(value2);
+    }
+  }
+  const verdict = definition.valid(checked);
+  if (verdict !== true)
+    fail4(path, verdict.reason);
+  return checked;
+}
+function parameterAddress(definition, args, path, at2 = "target", fail4 = throwing) {
+  const parts = path.split(".");
+  const parameter = definition.find((candidate) => candidate.name === parts[0]);
+  if (!parameter)
+    fail4(at2, `No parameter '${parts[0]}'`);
+  if (parameter.type === "rows") {
+    if (parts.length !== 3)
+      fail4(at2, `A row's field is addressed as ${parameter.name}.<row name>.<field>`);
+    const [, name, fieldName] = parts;
+    if (!args[parameter.name]?.some((row) => row.name === name))
+      fail4(at2, `No row '${name}' in '${parameter.name}'`);
+    const field = parameter.rows?.fields.find((candidate) => candidate.name === fieldName);
+    if (!field)
+      fail4(at2, `A row of '${parameter.name}' has no '${fieldName}'`);
+    if (field.access !== "adjustable")
+      fail4(at2, `A row's '${fieldName}' is fixed once the component is called`);
+    return { path, parameter, row: { name, field } };
+  }
+  if (parts.length !== 1)
+    fail4(at2, `'${parameter.name}' is addressed by its name alone`);
+  if (parameter.access !== "adjustable")
+    fail4(at2, `'${parameter.name}' is fixed once the component is called`);
+  return { path, parameter };
+}
+function withParameter(args, address, value2) {
+  const next = structuredClone(args);
+  if (address.row) {
+    const row = next[address.parameter.name].find((candidate) => candidate.name === address.row.name);
+    row[address.row.field.name] = structuredClone(value2);
+  } else
+    next[address.parameter.name] = structuredClone(value2);
+  return next;
+}
+function callComponent(content, path = "content", fail4 = throwing, components) {
+  const definition = componentDefinition(content.component, `${path}/component`, fail4, components);
+  const args = checkComponentArgs(definition, content.args, `${path}/args`, fail4);
+  const { frame } = definition.settle(args, void 0);
+  return { component: `${definition.id}@${definition.major}`, args, frame, derived: definition.derive(args, frame), lesson_args: structuredClone(args), moved: [] };
+}
+function planLessonSet(definition, card, path, value2, fail4 = throwing) {
+  const address = parameterAddress(definition.signature, card.args, path, "target", fail4);
+  checkValue(address.row?.field ?? address.parameter, value2, "value", fail4);
+  let start = card.args;
+  let end = withParameter(start, address, value2);
+  let reset = [];
+  if (card.moved.length && definition.valid(end) !== true) {
+    reset = [...card.moved];
+    start = card.lesson_args;
+    end = withParameter(start, address, value2);
+  }
+  const verdict = definition.valid(end);
+  if (verdict !== true)
+    fail4("value", verdict.reason);
+  const lessonArgs = withParameter(card.lesson_args, address, value2);
+  const { frame, records } = definition.settle(end, card.frame);
+  return {
+    start,
+    end,
+    reset,
+    card: {
+      ...card,
+      args: end,
+      frame,
+      derived: definition.derive(end, frame),
+      lesson_args: lessonArgs,
+      moved: reset.length ? [] : card.moved.filter((moved) => moved !== path),
+      ...records.length || card.settled ? { settled: [...card.settled ?? [], ...records] } : {}
+    }
+  };
+}
+
 // node_modules/octos-lesson-language/dist/packages/core/src/cards.js
 function wholeForwardDemonstration(spec) {
   return Object.freeze({
@@ -12136,9 +12844,9 @@ var PLACE_VALUE_TRADE_CARD = Object.freeze({
     const lang = language === "zh-CN" ? "zh-CN" : "en-US";
     const tap = TRADE_TAP_OF_REASON[reason];
     if (state && tap) {
-      const text5 = placeValueTradeRefusalText(state, { tap, place: placeValueTapPlace(place5) }, lang);
-      if (text5)
-        return text5;
+      const text6 = placeValueTradeRefusalText(state, { tap, place: placeValueTapPlace(place5) }, lang);
+      if (text6)
+        return text6;
     }
     const words = PLACE_VALUE_TRADE_WORDS[lang];
     const plain2 = reason === "not_down" ? words.refusal.nothing_yet : words.refusal[reason];
@@ -12370,9 +13078,9 @@ var PLACE_VALUE_TIMES_TEN_CARD = Object.freeze({
     const lang = language === "zh-CN" ? "zh-CN" : "en-US";
     const tap = TIMES_TEN_TAP_OF_REASON[reason];
     if (state && tap) {
-      const text5 = placeValueTimesTenRefusalText(state, { tap, row: place5 }, lang);
-      if (text5)
-        return text5;
+      const text6 = placeValueTimesTenRefusalText(state, { tap, row: place5 }, lang);
+      if (text6)
+        return text6;
     }
     const words = PLACE_VALUE_TIMES_TEN_WORDS[lang];
     return reason === "demonstrating" ? words.refusal.demonstrating : words.other;
@@ -12610,7 +13318,9 @@ var OLL_NODE_KINDS = [
   "image",
   "table",
   "note",
-  "ink"
+  "ink",
+  // A component call (decision 0032): the card is drawn by the named first-party component.
+  "component"
 ];
 var OLL_ACTION_NAMES = [
   "write",
@@ -12624,7 +13334,9 @@ var OLL_ACTION_NAMES = [
   "animate",
   "hide",
   "view",
-  "tap"
+  "tap",
+  // Sets a component card's parameter (decision 0032 §3).
+  "set"
 ];
 var OLL_BINDING_CAPABILITIES = {
   geometry: {
@@ -12649,7 +13361,9 @@ var OLL_BINDING_CAPABILITIES = {
   place_value_chart: PLACE_VALUE_CHART_BINDINGS,
   place_value_trade: PLACE_VALUE_TRADE_BINDINGS,
   // The make-ten card has no parts: every field it binds is card-level (below).
-  make_ten: {}
+  make_ten: {},
+  // The shared plugin's data chart (decision 0031): a category's or a value's `value`.
+  data_chart: DATA_CHART_BINDINGS
 };
 var OLL_CARD_BINDING_CAPABILITIES = Object.freeze({
   place_value_chart: PLACE_VALUE_CHART_CARD_BINDINGS,
@@ -12756,10 +13470,11 @@ var MATH_PLUGIN_MANIFEST = {
   // crossing and an arc through points that follow the parts a lesson number moves, computed by the player (0030
   // amendment 2); such lessons require the player's 0.23.0 `geometry:constructions`. 0.16.0: a point given from another
   // that lies on a line or a circle and keeps its distance or its angle (0030 amendment 3); one that moves requires the
-  // player's 0.24.0 `geometry:line-circle-crossing` where a line meets a circle.
-  version: "0.16.0",
+  // player's 0.24.0 `geometry:line-circle-crossing` where a line meets a circle. 0.17.0: the solution-set component
+  // `math/number_line_solution@1`, run by the player (decision 0032); its lessons require player 0.26.0.
+  version: "0.17.0",
   // Every subject plugin depends on the shared tools (decision 0012).
-  depends: { shared: "0.1.0" },
+  depends: { shared: "0.3.0" },
   ollCore: ">=0.10.0"
 };
 
@@ -12828,6 +13543,8 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   // Decision 0030 amendment 3: where a line meets a circle, computed by the player (a point that keeps its distance from
   // a moving point while it lies on a line; an angle's arm ending on a circle); an older player has no such crossing.
   "geometry:line-circle-crossing": "0.24.0",
+  // A plot curve with `legend: false` (the data chart's line graph, decision 0031); an older player listed its formula.
+  "plot:curve-no-legend": "0.25.0",
   // Decision 0025: a card-level field bound by its bare name (the chart's number); an older player cannot place it.
   "value-bindings:card-field": "0.16.0",
   // Decision 0023 amendment 1: a row of blanks answered in one go; an older player has no such question.
@@ -12862,14 +13579,33 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   // A secant point hidden where the curve has no value; an older player measured it at a stale y.
   "plot:secant-hide-undefined": "0.12.0",
   // A line under a 3D scene (a solid's volume, surface area or counts); an older player left it out.
-  "scene3d:caption": "0.13.0"
+  "scene3d:caption": "0.13.0",
+  // Decision 0032: a component call and the lesson's `set`; the player runs the component's body. Each component is
+  // also its plugin's feature.
+  "node:component": "0.26.0",
+  "action:lesson.parameter.set": "0.26.0"
 });
+var calls = (content, kind, id) => kind === "component" && content.component === `${id}@1`;
 var looksLikeNumberLine = (content) => typeof content.range === "object" && content.range !== null && ["points", "jumps", "intervals", "ticks"].some((field) => field in content);
+var SHARED_PLUGIN_INSTALLED = { id: "shared", version: "0.3.0" };
+var looksLikeDataChart = (content) => (content.chart === "bar" || content.chart === "picture" || content.chart === "dot") && typeof content.axis === "object" && content.axis !== null;
+var SHARED_EXTENSION = {
+  plugin: { id: SHARED_PLUGIN_INSTALLED.id, version: SHARED_PLUGIN_INSTALLED.version },
+  features: { [DATA_CHART_FEATURE]: DATA_CHART_PLUGIN_VERSION, [BAR_CHART_COMPONENT_FEATURE]: BAR_CHART_COMPONENT_PLUGIN_VERSION },
+  detect(content, kind, use) {
+    if (kind === DATA_CHART_KIND || kind === void 0 && looksLikeDataChart(content))
+      use(DATA_CHART_FEATURE);
+    if (calls(content, kind, BAR_CHART_COMPONENT_ID))
+      use(BAR_CHART_COMPONENT_FEATURE);
+  }
+};
 var FIRST_PARTY_EXTENSIONS = Object.freeze([
   {
     plugin: { id: MATH_PLUGIN_MANIFEST.id, version: MATH_PLUGIN_MANIFEST.version },
-    features: { [NUMBER_LINE_FEATURE]: NUMBER_LINE_PLUGIN_VERSION, [NUMBER_LINE_JUMP_LANES_FEATURE]: NUMBER_LINE_JUMP_LANES_VERSION, [FRACTION_MODEL_FEATURE]: FRACTION_MODEL_PLUGIN_VERSION, [BASE_TEN_TRADE_FEATURE]: BASE_TEN_TRADE_PLUGIN_VERSION, [BASE_TEN_TRADE_LANGUAGE_FEATURE]: BASE_TEN_TRADE_LANGUAGE_VERSION, [BASE_TEN_TRADE_SLIDER_FEATURE]: BASE_TEN_TRADE_SLIDER_VERSION, [PLACE_VALUE_CHART_FEATURE]: PLACE_VALUE_CHART_PLUGIN_VERSION, [PLACE_VALUE_TRADE_FEATURE]: PLACE_VALUE_TRADE_PLUGIN_VERSION, [MAKE_TEN_FEATURE]: MAKE_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_FEATURE]: PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_FEATURE]: PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_VERSION, [PLACE_VALUE_COMPARE_FEATURE]: PLACE_VALUE_COMPARE_PLUGIN_VERSION },
+    features: { [NUMBER_LINE_FEATURE]: NUMBER_LINE_PLUGIN_VERSION, [NUMBER_LINE_JUMP_LANES_FEATURE]: NUMBER_LINE_JUMP_LANES_VERSION, [FRACTION_MODEL_FEATURE]: FRACTION_MODEL_PLUGIN_VERSION, [BASE_TEN_TRADE_FEATURE]: BASE_TEN_TRADE_PLUGIN_VERSION, [BASE_TEN_TRADE_LANGUAGE_FEATURE]: BASE_TEN_TRADE_LANGUAGE_VERSION, [BASE_TEN_TRADE_SLIDER_FEATURE]: BASE_TEN_TRADE_SLIDER_VERSION, [PLACE_VALUE_CHART_FEATURE]: PLACE_VALUE_CHART_PLUGIN_VERSION, [PLACE_VALUE_TRADE_FEATURE]: PLACE_VALUE_TRADE_PLUGIN_VERSION, [MAKE_TEN_FEATURE]: MAKE_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_FEATURE]: PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_FEATURE]: PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_VERSION, [PLACE_VALUE_COMPARE_FEATURE]: PLACE_VALUE_COMPARE_PLUGIN_VERSION, [NUMBER_LINE_SOLUTION_COMPONENT_FEATURE]: NUMBER_LINE_SOLUTION_COMPONENT_PLUGIN_VERSION },
     detect(content, kind, use, lesson) {
+      if (calls(content, kind, NUMBER_LINE_SOLUTION_COMPONENT_ID))
+        use(NUMBER_LINE_SOLUTION_COMPONENT_FEATURE);
       if (kind === NUMBER_LINE_KIND || kind === void 0 && looksLikeNumberLine(content)) {
         use(NUMBER_LINE_FEATURE);
         if (usesJumpLanes(content))
@@ -12898,10 +13634,11 @@ var FIRST_PARTY_EXTENSIONS = Object.freeze([
       if (kind === PLACE_VALUE_COMPARE_KIND)
         use(PLACE_VALUE_COMPARE_FEATURE);
     }
-  }
+  },
+  SHARED_EXTENSION
 ]);
 var FIRST_PARTY_FEATURES = Object.freeze(Object.assign({}, ...FIRST_PARTY_EXTENSIONS.map((extension) => extension.features)));
-var PLUGIN_NODE_FEATURES = Object.freeze({ [NUMBER_LINE_KIND]: NUMBER_LINE_FEATURE, [FRACTION_MODEL_KIND]: FRACTION_MODEL_FEATURE, [BASE_TEN_TRADE_KIND]: BASE_TEN_TRADE_FEATURE, [PLACE_VALUE_CHART_KIND]: PLACE_VALUE_CHART_FEATURE, [PLACE_VALUE_TRADE_KIND]: PLACE_VALUE_TRADE_FEATURE, [MAKE_TEN_KIND]: MAKE_TEN_FEATURE, [PLACE_VALUE_TIMES_TEN_KIND]: PLACE_VALUE_TIMES_TEN_FEATURE, [PLACE_VALUE_COMPARE_KIND]: PLACE_VALUE_COMPARE_FEATURE });
+var PLUGIN_NODE_FEATURES = Object.freeze({ [NUMBER_LINE_KIND]: NUMBER_LINE_FEATURE, [FRACTION_MODEL_KIND]: FRACTION_MODEL_FEATURE, [BASE_TEN_TRADE_KIND]: BASE_TEN_TRADE_FEATURE, [PLACE_VALUE_CHART_KIND]: PLACE_VALUE_CHART_FEATURE, [PLACE_VALUE_TRADE_KIND]: PLACE_VALUE_TRADE_FEATURE, [MAKE_TEN_KIND]: MAKE_TEN_FEATURE, [PLACE_VALUE_TIMES_TEN_KIND]: PLACE_VALUE_TIMES_TEN_FEATURE, [PLACE_VALUE_COMPARE_KIND]: PLACE_VALUE_COMPARE_FEATURE, [DATA_CHART_KIND]: DATA_CHART_FEATURE });
 
 // node_modules/octos-lesson-language/dist/packages/core/src/opening.js
 function applyLessonOpeningPolicy(source, policy = { kind: "preserve" }) {
@@ -13696,7 +14433,7 @@ function bindableTargets(action) {
   }
   return targets;
 }
-var BINDABLE_NODE_KINDS = ["geometry", "plot", "scene3d", NUMBER_LINE_KIND, FRACTION_MODEL_KIND, ...TAP_CARD_KIND_NAMES];
+var BINDABLE_NODE_KINDS = ["geometry", "plot", "scene3d", NUMBER_LINE_KIND, FRACTION_MODEL_KIND, DATA_CHART_KIND, ...TAP_CARD_KIND_NAMES];
 function validateValueBindings(action, path, variables) {
   if (action.content.bindings === void 0)
     return;
@@ -13767,6 +14504,15 @@ function splitTarget(value2, path) {
     requireAlias(fragment, path);
   return { alias, fragment };
 }
+function splitParameterTarget(value2, path) {
+  requireString(value2, path);
+  const dot2 = value2.indexOf(".");
+  if (dot2 <= 0 || dot2 === value2.length - 1)
+    fail("OLL_INVALID_REFERENCE", path, `A set names the card and its parameter, such as 'chart.shown', not '${value2}'`);
+  const alias = value2.slice(0, dot2);
+  requireAlias(alias, path);
+  return { alias, path: value2.slice(dot2 + 1) };
+}
 function register(registry, alias, type, path, fragments = []) {
   requireAlias(alias, path);
   if (registry.has(alias)) {
@@ -13790,9 +14536,13 @@ function validateContentFragments(content, path) {
     return fragment.as;
   });
 }
-function collectAddressableContent(content, path = "/content") {
+var KIND_PART_FIELDS = { [DATA_CHART_KIND]: ["categories", "values"] };
+function kindPartFields(kind) {
+  return kind !== void 0 && Object.hasOwn(KIND_PART_FIELDS, kind) ? KIND_PART_FIELDS[kind] : [];
+}
+function collectAddressableContent(content, path = "/content", kind) {
   const result = validateContentFragments(content, path);
-  for (const field of ["curves", "points", "guides", "regions", "elements", "edges", "polygons", "regular_polygons", "circles", "segments", "arcs", "angle_marks", "objects", "sections", "highlights", "selections", "jumps", "intervals", "fractions", "places"]) {
+  for (const field of ["curves", "points", "guides", "regions", "elements", "edges", "polygons", "regular_polygons", "circles", "segments", "arcs", "angle_marks", "objects", "sections", "highlights", "selections", "jumps", "intervals", "fractions", "places", ...kindPartFields(kind)]) {
     if (!content?.[field])
       continue;
     for (const [index, item] of content[field].entries()) {
@@ -14090,12 +14840,12 @@ function validateGeometryContent(action, path, variables) {
   content.points.forEach((point, index) => {
     const pointPath = `${path}/content/points/${index}`;
     if (point && typeof point === "object") {
-      const record10 = point;
-      if (record10.show_coordinates !== void 0 && record10.show_coordinates !== true)
+      const record11 = point;
+      if (record11.show_coordinates !== void 0 && record11.show_coordinates !== true)
         fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/show_coordinates`, "show_coordinates must be true");
-      if (record10.label !== void 0 && typeof record10.label !== "string")
+      if (record11.label !== void 0 && typeof record11.label !== "string")
         fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/label`, "A point's label is text");
-      if (record10.visible !== void 0 && typeof record10.visible !== "boolean")
+      if (record11.visible !== void 0 && typeof record11.visible !== "boolean")
         fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/visible`, "A point's visible is true or false");
     }
     requireObject(point, pointPath);
@@ -14233,8 +14983,8 @@ function validateGeometryConstructions(content, path) {
   const bindings = Array.isArray(content.bindings) ? content.bindings : [];
   const asBinding = (binding) => binding !== null && typeof binding === "object" && !Array.isArray(binding) ? binding : void 0;
   const bound = new Set(bindings.flatMap((binding) => {
-    const record10 = asBinding(binding);
-    return record10 && typeof record10.target === "string" ? [record10.target] : [];
+    const record11 = asBinding(binding);
+    return record11 && typeof record11.target === "string" ? [record11.target] : [];
   }));
   const earlier = /* @__PURE__ */ new Set();
   const crossings = new Set(content.points.filter((point) => point && typeof point === "object" && point.crossing !== void 0).map((point) => point.as));
@@ -14285,8 +15035,8 @@ function validateGeometryConstructions(content, path) {
         if (point.second_radius !== void 0 || bound.has(`${point.as}.second_radius`))
           fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/second_radius`, "A crossing of a line and a circle has one radius, its first_radius");
         bindings.forEach((binding, bindingIndex) => {
-          const record10 = asBinding(binding);
-          if (record10 && record10.target === `${point.as}.first_radius` && record10.label !== void 0) {
+          const record11 = asBinding(binding);
+          if (record11 && record11.target === `${point.as}.first_radius` && record11.label !== void 0) {
             fail("OLL_INVALID_BINDING", `${path}/content/bindings/${bindingIndex}/label`, "A crossing's radius is not written as its label");
           }
         });
@@ -14314,8 +15064,8 @@ function validateGeometryConstructions(content, path) {
           if (!(requireFiniteNumber(point[radius], `${pointPath}/${radius}`) > 0))
             fail("OLL_INVALID_OPERATION_PAYLOAD", `${pointPath}/${radius}`, "A radius is above 0");
           bindings.forEach((binding, bindingIndex) => {
-            const record10 = asBinding(binding);
-            if (record10 && record10.target === `${point.as}.${radius}` && record10.label !== void 0) {
+            const record11 = asBinding(binding);
+            if (record11 && record11.target === `${point.as}.${radius}` && record11.label !== void 0) {
               fail("OLL_INVALID_BINDING", `${path}/content/bindings/${bindingIndex}/label`, "A crossing's radius is not written as its label");
             }
           });
@@ -14720,6 +15470,8 @@ function validatePlotContent(action, path, variables) {
     const curve = rawCurve;
     requireString(curve.expression, `${curvePath}/expression`);
     validateCurveInterval(curve, curvePath);
+    if (curve.legend !== void 0 && typeof curve.legend !== "boolean")
+      fail("OLL_INVALID_OPERATION_PAYLOAD", `${curvePath}/legend`, "legend is true or false");
     if (curve.kind !== "implicit") {
       const expression = curve.expression.trim().replace(/^y\s*=/iu, "").trim();
       try {
@@ -14893,6 +15645,16 @@ function validateActionPayload(action, path) {
       fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/tap`, `Unknown tap '${String(action.tap)}'`);
     if (!Object.values(TAP_CARD_KINDS).some((card) => card.places.includes(action.at)))
       fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/at`, `Unknown place '${String(action.at)}'`);
+  } else if (action.do === "set") {
+    requireString(action.target, `${path}/target`);
+    if (!["number", "boolean", "string"].includes(typeof action.value))
+      fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/value`, "A parameter is set to a number, true or false, or a choice");
+    if (action.easing !== void 0 && !ANIMATION_EASINGS.has(action.easing)) {
+      fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/easing`, `Unknown animation easing '${action.easing}'`);
+    }
+    if (action.duration_intent !== void 0 && !ANIMATION_DURATION_INTENTS.has(action.duration_intent)) {
+      fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/duration_intent`, `Unknown animation duration intent '${action.duration_intent}'`);
+    }
   } else if (action.do === "animate") {
     requireVariableAlias(action.variable, `${path}/variable`);
     requireFiniteNumber(action.value, `${path}/value`);
@@ -14955,6 +15717,9 @@ function validateAuthoringLesson(document2, resourceContext = null) {
   const inkNodes = /* @__PURE__ */ new Map();
   const numberLineNodes = /* @__PURE__ */ new Set();
   const fractionModelNodes = /* @__PURE__ */ new Set();
+  const dataChartNodes = /* @__PURE__ */ new Set();
+  const componentCalls = /* @__PURE__ */ new Map();
+  const componentCards = /* @__PURE__ */ new Map();
   const geometryWrites = /* @__PURE__ */ new Map();
   const registerGeometryPointControls = (action) => {
     for (const point of Array.isArray(action.content.points) ? action.content.points : []) {
@@ -15104,7 +15869,15 @@ function validateAuthoringLesson(document2, resourceContext = null) {
               fail("OLL_REFERENCE_NOT_FOUND", `${actionPath}/source/selection`, `Selection '${action.source.selection}' is not part of this lesson's ink`);
             }
           }
-          const fragments = collectAddressableContent(action.content, `${actionPath}/content`);
+          if (action.kind === COMPONENT_KIND) {
+            for (const key of Object.keys(action.content)) {
+              if (key !== "component" && key !== "args")
+                fail("OLL_INVALID_OPERATION_PAYLOAD", `${actionPath}/content/${key}`, `A component card's content is its component and args, not '${key}'`);
+            }
+            callComponent(action.content, `${actionPath}/content`, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", failPath, message));
+            componentCalls.set(action.as, action.content);
+          }
+          const fragments = collectAddressableContent(action.content, `${actionPath}/content`, action.kind);
           const uniqueFragments = /* @__PURE__ */ new Set();
           for (const fragment of fragments) {
             requireAlias(fragment, `${actionPath}/content`);
@@ -15141,6 +15914,10 @@ function validateAuthoringLesson(document2, resourceContext = null) {
           if (action.kind === FRACTION_MODEL_KIND) {
             fractionModelNodes.add(action.as);
             validateFractionModelContent(action.content, `${actionPath}/content`, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", failPath, message));
+          }
+          if (action.kind === DATA_CHART_KIND) {
+            dataChartNodes.add(action.as);
+            validateDataChartContent(action.content, `${actionPath}/content`, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", failPath, message));
           }
           const tapCard = tapCardKind(action.kind);
           if (tapCard) {
@@ -15203,6 +15980,18 @@ function validateAuthoringLesson(document2, resourceContext = null) {
           tappedCards.add(target.alias);
           return;
         }
+        if (action.do === "set") {
+          const { alias, path: parameter } = splitParameterTarget(action.target, `${actionPath}/target`);
+          resolveLocal(registry, alias, `${actionPath}/target`, ["node"]);
+          requireVisible(alias, `${actionPath}/target`);
+          const call = componentCalls.get(alias);
+          if (!call)
+            fail("OLL_INVALID_REFERENCE", `${actionPath}/target`, `'${alias}' is not a component card of this lesson: only a component's parameters are set`);
+          const definition = componentDefinition(call.component);
+          const args = checkComponentArgs(definition, call.args, `${actionPath}/target`);
+          parameterAddress(definition.signature, args, parameter, `${actionPath}/target`, (failPath, message) => fail("OLL_INVALID_REFERENCE", failPath, message));
+          return;
+        }
         if (action.do === "animate") {
           const variable = document2.lesson.variables?.find((candidate) => candidate.as === action.variable);
           if (!variable)
@@ -15249,6 +16038,9 @@ function validateAuthoringLesson(document2, resourceContext = null) {
             fail("OLL_INVALID_REFERENCE", `${actionPath}/target`, "External board references are read-only");
           }
           requireVisible(action.target, `${actionPath}/target`);
+          if (componentCalls.has(resolved.alias)) {
+            fail("OLL_INVALID_OPERATION", `${actionPath}/do`, "A component card is not revised: set its parameters");
+          }
           const geometryWrite = geometryWrites.get(resolved.alias);
           if (geometryWrite) {
             const revised = { ...geometryWrite, content: action.content };
@@ -15270,6 +16062,9 @@ function validateAuthoringLesson(document2, resourceContext = null) {
           if (fractionModelNodes.has(resolved.alias)) {
             validateFractionModelContent(action.content, `${actionPath}/content`, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", failPath, message));
           }
+          if (dataChartNodes.has(resolved.alias)) {
+            validateDataChartContent(action.content, `${actionPath}/content`, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", failPath, message));
+          }
           const revisedCard = tapCards.get(resolved.alias);
           if (revisedCard) {
             if (Array.isArray(revisedCard.content.bindings)) {
@@ -15277,7 +16072,7 @@ function validateAuthoringLesson(document2, resourceContext = null) {
             }
             revisedCard.kind.validateContent(action.content, `${actionPath}/content`, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", failPath, message));
           }
-          const revisedFragments = collectAddressableContent(action.content, `${actionPath}/content`);
+          const revisedFragments = collectAddressableContent(action.content, `${actionPath}/content`, dataChartNodes.has(resolved.alias) ? DATA_CHART_KIND : void 0);
           if (revisedFragments.length) {
             const unique = /* @__PURE__ */ new Set();
             for (const fragment of revisedFragments) {
@@ -15326,6 +16121,17 @@ function validateAuthoringLesson(document2, resourceContext = null) {
             return;
           if (action.do === "write")
             checkOpensFresh(action, playedValues, `${beatPath}/actions/${actionIndex}`);
+          if (action.do === "write" && action.kind === COMPONENT_KIND)
+            componentCards.set(action.as, callComponent(action.content));
+          if (action.do === "set") {
+            const setPath = `${beatPath}/actions/${actionIndex}`;
+            const { alias, path: parameter } = splitParameterTarget(action.target, `${setPath}/target`);
+            const card = componentCards.get(alias);
+            if (!card)
+              fail("OLL_INVALID_OPERATION", setPath, `'${alias}' is set before it is written`);
+            const definition = componentDefinition(card.component);
+            componentCards.set(alias, planLessonSet(definition, card, parameter, action.value, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", `${setPath}/${failPath}`, message)).card);
+          }
           if (action.do === "animate") {
             checkDemonstrationRange(shownCards, document2.lesson.variables ?? [], action.variable, action.value, `${beatPath}/actions/${actionIndex}`, playedValues);
             checkDemonstrationAnimate(shownCards, action.variable, action.value, playedValues[action.variable], `${beatPath}/actions/${actionIndex}`, playedValues);
@@ -15386,13 +16192,13 @@ function validateAuthoringLesson(document2, resourceContext = null) {
 function stableId(host, type, alias) {
   return `${host.lessonId}:${type}:${alias}`;
 }
-function normalizeAddressableContent(_host, nodeId, content) {
+function normalizeAddressableContent(_host, nodeId, content, kind) {
   const clone = structuredClone(content);
-  for (const field of ["fragments", "curves", "points", "guides", "regions", "elements", "edges", "polygons", "regular_polygons", "circles", "segments", "arcs", "angle_marks", "objects", "sections", "highlights", "selections", "jumps", "intervals", "fractions", "places"]) {
+  for (const field of ["fragments", "curves", "points", "guides", "regions", "elements", "edges", "polygons", "regular_polygons", "circles", "segments", "arcs", "angle_marks", "objects", "sections", "highlights", "selections", "jumps", "intervals", "fractions", "places", ...kindPartFields(kind)]) {
     if (!Array.isArray(clone?.[field]))
       continue;
     clone[field] = clone[field].map((item) => {
-      if (!item.as)
+      if (!item?.as)
         return item;
       const { as, ...rest } = item;
       const normalized = { id: `${nodeId}:fragment:${as}`, ...rest };
@@ -15483,7 +16289,8 @@ function buildCanonicalRegistry(document2, host) {
           registry.set(action.as, {
             type: "node",
             id: stableId(host, "node", action.as),
-            fragments: new Set(collectAddressableContent(action.content))
+            kind: action.kind,
+            fragments: new Set(collectAddressableContent(action.content, void 0, action.kind))
           });
         } else if (action.do === "connect") {
           registry.set(action.as, { type: "connection", id: stableId(host, "connection", action.as), fragments: /* @__PURE__ */ new Set() });
@@ -15537,6 +16344,7 @@ function normalizeAction(action, context) {
   const actionId = `${host.lessonId}:action:${sequence}:${beatIndex + 1}:${actionIndex + 1}`;
   if (action.do === "write") {
     const nodeId = requireRegistryId(registry, action.as);
+    const content = action.kind === COMPONENT_KIND ? { component: action.content.component, args: checkComponentArgs(componentDefinition(action.content.component), action.content.args, "content/args") } : normalizeAddressableContent(host, nodeId, action.content, action.kind);
     return {
       action_id: actionId,
       op: "board.create",
@@ -15544,7 +16352,7 @@ function normalizeAction(action, context) {
         id: nodeId,
         kind: action.kind,
         role: action.role,
-        content: normalizeAddressableContent(host, nodeId, action.content),
+        content,
         placement: normalizePlacement(registry, action.place),
         ...action.source ? { source: structuredClone(action.source) } : {},
         ...host.regionId ? { region_id: host.regionId } : {}
@@ -15567,6 +16375,20 @@ function normalizeAction(action, context) {
       animation: {
         variable: action.variable,
         to: action.value,
+        easing: action.easing ?? "linear",
+        duration_intent: action.duration_intent ?? "normal"
+      }
+    };
+  }
+  if (action.do === "set") {
+    const { alias, path } = splitParameterTarget(action.target, "target");
+    return {
+      action_id: actionId,
+      op: SET_ACTION_OP,
+      target: canonicalTarget(registry, alias),
+      parameter: {
+        path,
+        value: action.value,
         easing: action.easing ?? "linear",
         duration_intent: action.duration_intent ?? "normal"
       }
@@ -15639,7 +16461,7 @@ function normalizeAction(action, context) {
       op: "board.revise",
       target,
       revision: {
-        content: normalizeAddressableContent(host, target.node_id, action.content),
+        content: normalizeAddressableContent(host, target.node_id, action.content, registry.get(splitTarget(action.target, "target").alias)?.kind),
         reason: action.reason
       }
     };
@@ -15821,10 +16643,10 @@ function bindingTarget(content, target) {
   const fragmentId = target.slice(0, separator);
   const property = target.slice(separator + 1);
   for (const [field, properties] of Object.entries(OLL_CANONICAL_BINDING_CAPABILITIES)) {
-    const record10 = (Array.isArray(content[field]) ? content[field] : []).find((item) => item.id === fragmentId);
-    if (record10 && properties.includes(property))
-      return { record: record10, property };
-    if (record10)
+    const record11 = (Array.isArray(content[field]) ? content[field] : []).find((item) => item.id === fragmentId);
+    if (record11 && properties.includes(property))
+      return { record: record11, property };
+    if (record11)
       fail("OLL_INVALID_BINDING", "content.bindings.target", `Property '${property}' cannot be bound on '${field}'`);
   }
   fail("OLL_REFERENCE_NOT_FOUND", "content.bindings.target", `Canonical binding target '${target}' was not found`);
@@ -15855,7 +16677,7 @@ function evaluateContentBindings(content, variables) {
   }
   clearGeometryConstructionMarks(evaluated);
   for (const binding of Array.isArray(evaluated.bindings) ? evaluated.bindings : []) {
-    const { record: record10, property } = bindingTarget(evaluated, binding.target);
+    const { record: record11, property } = bindingTarget(evaluated, binding.target);
     if (property === "first_radius" || property === "second_radius") {
       let evaluate3;
       try {
@@ -15865,9 +16687,9 @@ function evaluateContentBindings(content, variables) {
       }
       const value2 = evaluate3(variables);
       if (!Number.isFinite(value2) || value2 <= 0)
-        record10.binding_undefined = true;
+        record11.binding_undefined = true;
       else
-        record10[property] = value2;
+        record11[property] = value2;
       continue;
     }
     if (binding.hide_when_undefined === true) {
@@ -15878,22 +16700,22 @@ function evaluateContentBindings(content, variables) {
         value2 = void 0;
       }
       if (value2 === void 0 || !Number.isFinite(value2)) {
-        record10.binding_undefined = true;
+        record11.binding_undefined = true;
         continue;
       }
     }
     try {
-      record10[property] = evaluateMathExpression(binding.expression, variables);
-      if (property === "radius" && (record10[property] < 0 || record10[property] === 0 && binding.allow_zero !== true)) {
+      record11[property] = evaluateMathExpression(binding.expression, variables);
+      if (property === "radius" && (record11[property] < 0 || record11[property] === 0 && binding.allow_zero !== true)) {
         throw new Error("Bound radius must be positive unless explicitly allowed to degenerate to zero");
       }
       if (property === "unfold")
-        record10[property] = Math.min(1, Math.max(0, record10[property]));
-      if (property === "sides" && (record10[property] < 3 || record10[property] > 384)) {
+        record11[property] = Math.min(1, Math.max(0, record11[property]));
+      if (property === "sides" && (record11[property] < 3 || record11[property] > 384)) {
         throw new Error("Bound polygon sides must be in 3..384");
       }
       if (binding.label)
-        record10.label = formatBoundNumericLabel(record10[property], binding.label);
+        record11.label = formatBoundNumericLabel(record11[property], binding.label);
     } catch (error) {
       const message = error instanceof Error ? error.message : "binding evaluation failed";
       fail("OLL_BINDING_EVALUATION_FAILED", "content.bindings.expression", message);
@@ -15925,7 +16747,7 @@ function applyCanonicalAction(state, action) {
     if (anchor && !state.nodes[anchor] && !state.groups[anchor])
       fail("OLL_REFERENCE_NOT_FOUND", "action.node.placement.anchor", `Anchor '${anchor}' not found`);
     const node = structuredClone(action.node);
-    node.content = evaluateContentBindings(node.content, bindingValues(state));
+    node.content = node.kind === COMPONENT_KIND ? callComponent(node.content, "action.node.content", (path, message) => fail("OLL_INVALID_EVENT", path, message)) : evaluateContentBindings(node.content, bindingValues(state));
     state.nodes[action.node.id] = node;
     if (action.node.placement?.relation === "replaces") {
       const replaced = state.nodes[anchor];
@@ -15969,6 +16791,8 @@ function applyCanonicalAction(state, action) {
     const node = state.nodes[action.target.node_id];
     if (!node)
       fail("OLL_REFERENCE_NOT_FOUND", "action.target", `Node '${action.target.node_id}' not found`);
+    if (node.kind === COMPONENT_KIND)
+      fail("OLL_INVALID_EVENT", "action.target", "A component card is not revised: set its parameters");
     node.content = evaluateContentBindings(action.revision.content, bindingValues(state));
   } else if (action.op === "board.emphasize") {
     if (!action.target || !action.emphasis)
@@ -16017,6 +16841,11 @@ function applyCanonicalAction(state, action) {
       return [alias, change.after];
     }));
     Object.assign(state, setLessonVariables(state, values));
+  } else if (action.op === SET_ACTION_OP) {
+    const node = action.target?.node_id ? state.nodes[action.target.node_id] : void 0;
+    if (!node || node.kind !== COMPONENT_KIND || !action.parameter)
+      fail("OLL_REFERENCE_NOT_FOUND", "action.target", "A set acts on a component card");
+    node.content = setComponentCard(node.content, action.parameter.path, action.parameter.value);
   } else if (action.op === "lesson.variable.animate") {
     if (!action.animation)
       fail("OLL_INVALID_EVENT", "action.animation", "lesson.variable.animate requires animation");
@@ -16044,9 +16873,15 @@ function setLessonVariables(state, changes) {
   }
   const values = bindingValues(updated);
   for (const node of Object.values(updated.nodes)) {
+    if (node.kind === COMPONENT_KIND)
+      continue;
     node.content = evaluateContentBindings(node.content, values);
   }
   return updated;
+}
+function setComponentCard(card, path, value2) {
+  const fails = (failPath, message) => fail("OLL_INVALID_EVENT", `action.parameter.${failPath}`, message);
+  return planLessonSet(componentDefinition(card.component, "component", fails), card, path, value2, fails).card;
 }
 function commitCanonicalStep(state, stepId) {
   if (state.applied_steps.includes(stepId))
@@ -19072,7 +19907,7 @@ function divide(a, b) {
   return { text: `${wrap(a)}/${wrap(b)}` };
 }
 var zeroBelow = (value2, scale2) => `(${value2})*(1-floor(1/(1+floor(abs(${value2})${scale2 ? `/${scale2}` : ""}*1e12))))`;
-var snapped = (text5) => zeroBelow(text5);
+var snapped = (text6) => zeroBelow(text6);
 var canCancel = (scalar) => scalar.value === void 0 && /[+-]/u.test(scalar.text.replace(/^-/u, "").replace(/(\d)e[+-]/gu, "$1e"));
 var snap = (scalar) => canCancel(scalar) ? { text: snapped(scalar.text) } : scalar;
 var degree = (p) => p.reduce((highest, scalar, power2) => isZero(scalar) ? highest : power2, 0);
@@ -19168,7 +20003,7 @@ function markParts(tokens, requested, labels, check, path) {
   const linear = isZero(a);
   const parts = [];
   const owners = /* @__PURE__ */ new Map();
-  const written = (snappedPart, plainPart) => [snappedPart.x, snappedPart.y, snappedPart.value].every((text5) => text5 === void 0 || text5.length <= 240) ? snappedPart : plainPart;
+  const written = (snappedPart, plainPart) => [snappedPart.x, snappedPart.y, snappedPart.value].every((text6) => text6 === void 0 || text6.length <= 240) ? snappedPart : plainPart;
   for (const mark of marks) {
     const before = parts.length;
     if (mark === "intercepts") {
@@ -19198,8 +20033,8 @@ function markParts(tokens, requested, labels, check, path) {
       owners.set(part, mark);
   }
   for (const part of parts)
-    for (const text5 of [part.x, part.y, part.value]) {
-      if (text5 !== void 0 && text5.length > 240)
+    for (const text6 of [part.x, part.y, part.value]) {
+      if (text6 !== void 0 && text6.length > 240)
         refuse3(owners.get(part), "is too long an expression for this formula");
     }
   return parts;
@@ -19239,7 +20074,7 @@ function treeOf(tokens) {
 var polyOf = (tokens, node) => polynomialOf(tokens.slice(node.start, node.end));
 var degreeOf = (p) => p.reduce((highest, scalar, power2) => scalar.value === 0 ? highest : power2, 0);
 var at = (p, power2) => p[power2] ?? { text: "0", value: 0 };
-var wrap2 = (text5) => /^[A-Za-z_][A-Za-z0-9_]*$|^\d+(\.\d+)?$/u.test(text5) ? text5 : `(${text5})`;
+var wrap2 = (text6) => /^[A-Za-z_][A-Za-z0-9_]*$|^\d+(\.\d+)?$/u.test(text6) ? text6 : `(${text6})`;
 function shapeOf(tokens, root2) {
   const terms = [];
   const split = (node2, sign) => {
@@ -19258,10 +20093,10 @@ function shapeOf(tokens, root2) {
   };
   const kParts = [];
   const cores = terms.filter(({ node: node2, sign }) => {
-    const text5 = constantTerm(node2);
-    if (text5 === void 0)
+    const text6 = constantTerm(node2);
+    if (text6 === void 0)
       return true;
-    kParts.push(sign === 1 ? wrap2(text5) : `-${wrap2(text5)}`);
+    kParts.push(sign === 1 ? wrap2(text6) : `-${wrap2(text6)}`);
     return false;
   });
   if (cores.length !== 1)
@@ -19339,7 +20174,7 @@ function formulaBars(tokens, want, check, path) {
   if (!root2)
     return refuse3(first, "could not be derived");
   const all2 = (axis) => ({ axis, from: null, to: null, from_closed: false, to_closed: false });
-  const proved = (text5) => check.sign(text5) !== "unknown";
+  const proved = (text6) => check.sign(text6) !== "unknown";
   const bySign = (sign, end, up, axis) => {
     const s = check.sign(sign);
     const upBar = (guarded2) => ({ axis, from: guarded2, to: null, from_closed: up.from_closed, to_closed: false });
@@ -19433,8 +20268,8 @@ function formulaBars(tokens, want, check, path) {
 }
 function guarded(bars, first, refuse3) {
   for (const bar of bars)
-    for (const text5 of [bar.from, bar.to]) {
-      if (text5 !== null && text5.length > 240)
+    for (const text6 of [bar.from, bar.to]) {
+      if (text6 !== null && text6.length > 240)
         refuse3(first, "is too long an expression for this formula");
     }
   return bars;
@@ -19471,8 +20306,8 @@ function pieceBars(pieces, want, path) {
   }
   return bars;
   function toBar(axis, span3) {
-    const text5 = (value2) => value2 === null ? null : String(Number(value2.toPrecision(12)));
-    return { axis, from: text5(span3.from), to: text5(span3.to), from_closed: span3.from !== null && span3.from_closed, to_closed: span3.to !== null && span3.to_closed };
+    const text6 = (value2) => value2 === null ? null : String(Number(value2.toPrecision(12)));
+    return { axis, from: text6(span3.from), to: text6(span3.to), from_closed: span3.from !== null && span3.from_closed, to_closed: span3.to !== null && span3.to_closed };
   }
   function join(spans) {
     const low = (span3) => span3.from ?? -Infinity, high = (span3) => span3.to ?? Infinity;
@@ -19496,9 +20331,9 @@ function pieceBars(pieces, want, path) {
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/interval.js
 var ALL = [-Infinity, Infinity];
-var finite = ([lo, hi]) => Number.isFinite(lo) && Number.isFinite(hi);
+var finite2 = ([lo, hi]) => Number.isFinite(lo) && Number.isFinite(hi);
 function times2(a, b) {
-  if (!finite(a) || !finite(b))
+  if (!finite2(a) || !finite2(b))
     return ALL;
   const products = [a[0] * b[0], a[0] * b[1], a[1] * b[0], a[1] * b[1]];
   return [Math.min(...products), Math.max(...products)];
@@ -19510,7 +20345,7 @@ function reciprocal([lo, hi]) {
 }
 function power(base, exponent) {
   if (exponent[0] !== exponent[1]) {
-    if (base[0] !== base[1] || !(base[0] > 0) || !finite(exponent))
+    if (base[0] !== base[1] || !(base[0] > 0) || !finite2(exponent))
       return ALL;
     const ends2 = [base[0] ** exponent[0], base[0] ** exponent[1]];
     return [Math.min(...ends2), Math.max(...ends2)];
@@ -19521,7 +20356,7 @@ function power(base, exponent) {
       return [1, 1];
     if (n < 0)
       return reciprocal(power(base, [-n, -n]));
-    if (!finite(base))
+    if (!finite2(base))
       return ALL;
     const [lo, hi] = base;
     if (n % 2 === 1)
@@ -19532,7 +20367,7 @@ function power(base, exponent) {
       return [hi ** n, lo ** n];
     return [0, Math.max(lo ** n, hi ** n)];
   }
-  if (!(base[0] > 0) || !finite(base))
+  if (!(base[0] > 0) || !finite2(base))
     return ALL;
   const ends = [base[0] ** n, base[1] ** n];
   return [Math.min(...ends), Math.max(...ends)];
@@ -19542,8 +20377,8 @@ var FUNCTIONS2 = {
   exp: ([lo, hi]) => [Math.exp(lo), Math.exp(hi)],
   abs: ([lo, hi]) => lo >= 0 ? [lo, hi] : hi <= 0 ? [-hi, -lo] : [0, Math.max(-lo, hi)]
 };
-function intervalOf(text5, bounds) {
-  const tokens = text5.match(/\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|[A-Za-z_][A-Za-z0-9_]*|[-+*/^(),]|\S/gu) ?? [];
+function intervalOf(text6, bounds2) {
+  const tokens = text6.match(/\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|[A-Za-z_][A-Za-z0-9_]*|[-+*/^(),]|\S/gu) ?? [];
   let position = 0;
   const peek = () => tokens[position];
   const fail4 = () => {
@@ -19614,7 +20449,7 @@ function intervalOf(text5, bounds) {
         return [Math.PI, Math.PI];
       if (token === "e")
         return [Math.E, Math.E];
-      return bounds[token] ?? fail4();
+      return bounds2[token] ?? fail4();
     }
     return fail4();
   };
@@ -19904,7 +20739,7 @@ function timesTenStepOf(problem, at2, target) {
   return Math.min(last, at2 + 1);
 }
 var FULL_WIDTH2 = /[０-９．，＝]/gu;
-var halfWidth = (text5) => text5.replace(FULL_WIDTH2, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+var halfWidth = (text6) => text6.replace(FULL_WIDTH2, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
 function placeValueTimesTenWordsGiveAnswer(words, practice) {
   const count = practice.question === "times" ? practice.renamed : practice.result;
   if (count === 10) return false;
@@ -20044,10 +20879,10 @@ function placeValueMoves(state, moves) {
   return { steps, ...ignored.length ? { ignored } : {} };
 }
 var FULL_WIDTH3 = /[０-９．，]/gu;
-var halfWidth2 = (text5) => text5.replace(FULL_WIDTH3, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+var halfWidth2 = (text6) => text6.replace(FULL_WIDTH3, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
 function placeValueWordsWrite(words, thousandths) {
-  const text5 = halfWidth2(String(words));
-  const numerals = text5.match(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu) ?? [];
+  const text6 = halfWidth2(String(words));
+  const numerals = text6.match(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu) ?? [];
   return numerals.some((numeral4) => placeValueThousandths(Number(numeral4.replace(/[,   ]/gu, ""))) === thousandths);
 }
 
@@ -20100,14 +20935,14 @@ function placeValueTradeStepOf(columns, at2, target) {
   return Math.min(columns.length, at2 + 1);
 }
 var FULL_WIDTH4 = /[０-９．，＝]/gu;
-var halfWidth3 = (text5) => text5.replace(FULL_WIDTH4, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+var halfWidth3 = (text6) => text6.replace(FULL_WIDTH4, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
 var STATES_ANSWER = /(?:=|\b(?:equals?|makes?|answer(?:\s+is)?|total(?:\s+is)?|difference(?:\s+is)?|result(?:\s+is)?|is\s+left)|等于|得数是?|答案是?|结果是?|一共是?|还剩)\s*$/iu;
 function placeValueTradeWordsGiveAnswer(words, answer, practice) {
-  const text5 = halfWidth3(String(words));
-  for (const match of text5.matchAll(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu)) {
+  const text6 = halfWidth3(String(words));
+  for (const match of text6.matchAll(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu)) {
     if (placeValueThousandths(Number(match[0].replace(/[,   ]/gu, ""))) !== answer) continue;
     if (!practice.includes(answer)) return true;
-    if (STATES_ANSWER.test(text5.slice(0, match.index))) return true;
+    if (STATES_ANSWER.test(text6.slice(0, match.index))) return true;
   }
   return false;
 }
@@ -20145,7 +20980,7 @@ function makeTenNext(a, b, filled) {
   return filled >= MAKE_TEN_PLACES ? `the ${big}'s frame holds ten at ${MAKE_TEN_PLACES}` : `the next value, ${filled + 1}, moves one of the ${small} into the ${big}'s frame`;
 }
 var FULL_WIDTH5 = /[０-９＝]/gu;
-var halfWidth4 = (text5) => text5.replace(FULL_WIDTH5, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+var halfWidth4 = (text6) => text6.replace(FULL_WIDTH5, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
 function makeTenWordsGiveAnswer(words, sum) {
   for (const match of halfWidth4(String(words)).matchAll(/\d+/gu)) if (Number(match[0]) === sum) return true;
   return false;
@@ -20155,16 +20990,16 @@ function makeTenWordsGiveAnswer(words, sum) {
 var COMPARE_TARGETS = ["next_place", "to_sign", "start_over"];
 var COMPARE_NUMERAL_LENGTH = 16;
 var FULL_WIDTH6 = /[０-９．，＜＞＝]/gu;
-var halfWidth5 = (text5) => text5.replace(FULL_WIDTH6, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
-function compareNumeralOf(text5) {
-  if (typeof text5 !== "string" || !text5.trim()) return { fault: 'a number is written as text, as the question writes it ("0.70", "7284")' };
-  const written = halfWidth5(text5).replace(/。/gu, ".").trim();
+var halfWidth5 = (text6) => text6.replace(FULL_WIDTH6, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
+function compareNumeralOf(text6) {
+  if (typeof text6 !== "string" || !text6.trim()) return { fault: 'a number is written as text, as the question writes it ("0.70", "7284")' };
+  const written = halfWidth5(text6).replace(/。/gu, ".").trim();
   if (written.includes(",") && !/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/u.test(written)) {
-    return { fault: `"${text5}" is not a number the card writes: a comma only groups thousands before the point (7,284; 0.7, never 0,7)` };
+    return { fault: `"${text6}" is not a number the card writes: a comma only groups thousands before the point (7,284; 0.7, never 0,7)` };
   }
   const read = placeValueCompareParse(written);
-  if (!read) return { fault: `"${text5}" is not a number the card writes: digits, at most seven before the point (0 to 9,999,999.999)` };
-  if (read.value === void 0) return { fault: `"${text5}" has ${read.dec} decimals: the card writes at most three (thousandths)` };
+  if (!read) return { fault: `"${text6}" is not a number the card writes: digits, at most seven before the point (0 to 9,999,999.999)` };
+  if (read.value === void 0) return { fault: `"${text6}" has ${read.dec} decimals: the card writes at most three (thousandths)` };
   return { value: read.value, dec: read.dec };
 }
 function compareQuestionOf(value2) {
@@ -20212,7 +21047,7 @@ function compareStepOf(pair, at2, target) {
 }
 var compareNumeral = (n) => `${Math.floor(n.value / 1e3)}${n.dec ? `.${String(n.value % 1e3).padStart(3, "0").slice(0, n.dec)}` : ""}`;
 function compareWordsGiveAnswer(words, practice) {
-  const text5 = halfWidth5(String(words)).replace(/(\d),(?=\d{3})/gu, "$1");
+  const text6 = halfWidth5(String(words)).replace(/(\d),(?=\d{3})/gu, "$1");
   const flip = { ">": "<", "<": ">", "=": "=" };
   const between = {
     ">": [">", "is (?:greater|bigger|larger|more) than", "greater than", "bigger than", "larger than", "\u5927\u4E8E", "\u6BD4\\s*Q\\s*(?:\u66F4|\u8FD8|\u8981)?\\s*(?:\u5927|\u591A)"],
@@ -20225,7 +21060,7 @@ function compareWordsGiveAnswer(words, practice) {
   };
   const x = practice.a, y = practice.b;
   const num = (value2) => `(?<!\\d)(?<!\\d\\.)${valueOf2(value2)}(?!\\d)(?!\\.\\d)`;
-  const said = (p, sign, q) => between[sign].some((part) => (part.includes("Q") ? new RegExp(`${num(p)}\\s*${part.replace("Q", num(q))}`, "iu") : new RegExp(`${num(p)}\\s*(?:${part})\\s*${num(q)}`, "iu")).test(text5));
+  const said = (p, sign, q) => between[sign].some((part) => (part.includes("Q") ? new RegExp(`${num(p)}\\s*${part.replace("Q", num(q))}`, "iu") : new RegExp(`${num(p)}\\s*(?:${part})\\s*${num(q)}`, "iu")).test(text6));
   return said(x, practice.relation, y) || said(y, flip[practice.relation], x);
 }
 
@@ -20869,27 +21704,27 @@ var MATH_RECIPES = {
     model_guidance: POINT_MIRROR_GUIDANCE
   }
 };
-var text4 = { type: "string" };
+var text5 = { type: "string" };
 var MATH_SCHEMA_PROPERTIES = {
   // The compiler derives legends from the formulas when none are supplied.
   function_plot: {
-    x_label: text4,
-    y_label: text4,
-    formulas: { type: "array", minItems: 1, maxItems: 8, items: text4 },
+    x_label: text5,
+    y_label: text5,
+    formulas: { type: "array", minItems: 1, maxItems: 8, items: text5 },
     // A point is what the model means: a fixed point {x, y} on the curve, or a dragged point {slider: "n1"}
     // (decision 0020; replaces sample_x_numbers, which asked for an index into the outline's numbers).
-    points: { type: "array", maxItems: 2, items: { type: "object", additionalProperties: false, properties: { x: { type: "number" }, y: { type: "number" }, slider: text4, label: text4 } } },
+    points: { type: "array", maxItems: 2, items: { type: "object", additionalProperties: false, properties: { x: { type: "number" }, y: { type: "number" }, slider: text5, label: text5 } } },
     marks: { type: "array", maxItems: PLOT_MARKS2.length, items: { enum: [...PLOT_MARKS2] } },
-    pieces: { type: "array", maxItems: 4, items: { type: "object", additionalProperties: false, required: ["formula", "ends"], properties: { formula: text4, x_from: { type: "number" }, x_to: { type: "number" }, ends: { enum: ["[]", "[)", "(]", "()"] } } } }
+    pieces: { type: "array", maxItems: 4, items: { type: "object", additionalProperties: false, required: ["formula", "ends"], properties: { formula: text5, x_from: { type: "number" }, x_to: { type: "number" }, ends: { enum: ["[]", "[)", "(]", "()"] } } } }
   },
   unit_circle_projection: { projection: { enum: ["sin", "cos"] } },
   circle_polygon_bounds: { radius: { type: "number", minimum: 0 } },
   circle_and_arc: { radius: { type: "number", minimum: 0 }, angle: { type: "number" } },
-  function_surface_with_section: { expression: text4, section_axis: { enum: ["x", "y", "z"] }, section_value: { type: "number" } },
-  implicit_surface_with_section: { expression: text4, section_axis: { enum: ["x", "y", "z"] }, level: { type: "number" } },
+  function_surface_with_section: { expression: text5, section_axis: { enum: ["x", "y", "z"] }, section_value: { type: "number" } },
+  implicit_surface_with_section: { expression: text5, section_axis: { enum: ["x", "y", "z"] }, level: { type: "number" } },
   coordinate_circle: {
     radius: { type: "number", minimum: 0 },
-    radius_expression: text4,
+    radius_expression: text5,
     center_x: { type: "number" },
     center_y: { type: "number" }
   },
@@ -20986,8 +21821,8 @@ var MATH_SCHEMA_PROPERTIES = {
     unit: FIGURE_TEXT
   }, required: ["frame", "points"] } },
   // The implementations on the figure: only inputs, never a point or a rule.
-  right_triangle_leg: { leg: { type: "number", minimum: 0 }, hypotenuse: { type: "number", minimum: 0 }, length_unit: text4, corner_label: text4, leg_end_label: text4, other_end_label: text4 },
-  point_mirror_in_axis: { point_x: { type: "number" }, point_y: { type: "number" }, mirror_axis: { enum: ["x", "y"] }, point_label: text4, image_label: text4 }
+  right_triangle_leg: { leg: { type: "number", minimum: 0 }, hypotenuse: { type: "number", minimum: 0 }, length_unit: text5, corner_label: text5, leg_end_label: text5, other_end_label: text5 },
+  point_mirror_in_axis: { point_x: { type: "number" }, point_y: { type: "number" }, mirror_axis: { enum: ["x", "y"] }, point_label: text5, image_label: text5 }
 };
 var MATH_PLUGIN = {
   // The manifest and the Jev subject line are the OLL shared layer's.
@@ -21008,7 +21843,7 @@ var MATH_PLUGIN = {
 var PHYSICS_PLUGIN_MANIFEST = {
   id: "physics",
   version: "0.1.0",
-  depends: { shared: "0.1.0" },
+  depends: { shared: "0.3.0" },
   ollCore: ">=0.10.0"
 };
 var PHYSICS_SUBJECT_DESCRIPTION = {
@@ -21016,23 +21851,23 @@ var PHYSICS_SUBJECT_DESCRIPTION = {
   "en-US": "Physics: motion and forces, energy, circuits, light, sound, buoyancy"
 };
 function buildSpringAndMass(input) {
-  const { text: text5 } = input;
+  const { text: text6 } = input;
   const phase = input.phase ? input.phase.initial : input.fixed_phase ?? 0;
   const expression = input.phase?.expression;
   const motion = `${input.as}-motion`;
   const plot = `${input.as}-plot`;
   const geometry = {
-    title: text5.title,
-    axes: { x: { min: -1.5, max: 1.5, label: text5.displacement }, y: { min: -0.6, max: 0.6 }, equal_scale: true },
+    title: text6.title,
+    axes: { x: { min: -1.5, max: 1.5, label: text6.displacement }, y: { min: -0.6, max: 0.6 }, equal_scale: true },
     points: [
-      { as: "anchor", x: -1.25, y: 0, label: text5.anchor },
-      { as: "equilibrium", x: 0, y: 0, label: text5.equilibrium },
-      { as: "mass", x: Math.cos(phase), y: 0, label: text5.mass },
+      { as: "anchor", x: -1.25, y: 0, label: text6.anchor },
+      { as: "equilibrium", x: 0, y: 0, label: text6.equilibrium },
+      { as: "mass", x: Math.cos(phase), y: 0, label: text6.mass },
       { as: "force-tip", x: Math.cos(phase) * 0.5, y: 0, visible: false }
     ],
     segments: [
       { as: "spring", from: "anchor", to: "mass", style: "solid" },
-      { as: "force-arrow", from: "mass", to: "force-tip", style: "solid", label: text5.restoring_force }
+      { as: "force-arrow", from: "mass", to: "force-tip", style: "solid", label: text6.restoring_force }
     ],
     ...expression ? {
       bindings: [
@@ -21042,10 +21877,10 @@ function buildSpringAndMass(input) {
     } : {}
   };
   const plotContent = {
-    title: text5.plot_title,
-    axes: { x: { min: input.phase?.min ?? 0, max: input.phase?.max ?? Math.PI * 2, label: text5.phase }, y: { min: -1.2, max: 1.2, label: text5.displacement } },
+    title: text6.plot_title,
+    axes: { x: { min: input.phase?.min ?? 0, max: input.phase?.max ?? Math.PI * 2, label: text6.phase }, y: { min: -1.2, max: 1.2, label: text6.displacement } },
     curves: [{ as: "primary-curve", expression: "cos(x)", label: "x = cos(t)" }],
-    points: [{ as: "moving-point", x: phase, y: Math.cos(phase), label: text5.current_state }],
+    points: [{ as: "moving-point", x: phase, y: Math.cos(phase), label: text6.current_state }],
     ...expression ? {
       bindings: [
         { target: "moving-point.x", expression },
@@ -21057,8 +21892,8 @@ function buildSpringAndMass(input) {
     actions: [
       { do: "write", as: motion, kind: "geometry", role: input.role, content: geometry, place: input.place },
       { do: "write", as: plot, kind: "plot", role: input.role, content: plotContent, place: { relation: "right_of", anchor: motion, gap: "normal" } },
-      { do: "connect", as: `${input.as}-link`, from: motion, to: plot, relation: "same_state", label: text5.link_label },
-      { do: "group", as: input.as, role: input.role, label: text5.group_label, members: [motion, plot] }
+      { do: "connect", as: `${input.as}-link`, from: motion, to: plot, relation: "same_state", label: text6.link_label },
+      { do: "group", as: input.as, role: input.role, label: text6.group_label, members: [motion, plot] }
     ],
     whole: input.as,
     parts: {
@@ -21084,7 +21919,7 @@ function quantityValue(quantity) {
   return quantity.expression ? `(${quantity.expression})` : String(quantity.initial);
 }
 function buildConstantSpeedMotion(input) {
-  const { text: text5, time, speed } = input;
+  const { text: text6, time, speed } = input;
   if (!(time.max > 0) || !(speed.max > 0))
     throw new Error("constant-speed motion needs a positive time and speed maximum");
   if (time.initial < 0 || time.initial > time.max || speed.initial <= 0 || speed.initial > speed.max) {
@@ -21099,12 +21934,12 @@ function buildConstantSpeedMotion(input) {
   const driven9 = Boolean(time.expression || speed.expression);
   const lane = Number((0.08 * length2).toPrecision(12));
   const trackContent = {
-    title: text5.title,
-    axes: { x: { min: -0.05 * length2, max: 1.05 * length2, label: text5.distance_axis }, y: { min: -0.1 * length2, max: 0.2 * length2, label: "" }, equal_scale: true },
+    title: text6.title,
+    axes: { x: { min: -0.05 * length2, max: 1.05 * length2, label: text6.distance_axis }, y: { min: -0.1 * length2, max: 0.2 * length2, label: "" }, equal_scale: true },
     points: [
-      { as: "start", x: 0, y: lane, label: text5.start },
+      { as: "start", x: 0, y: lane, label: text6.start },
       { as: "finish", x: length2, y: lane, visible: false },
-      { as: "object", x: distance, y: lane, label: driven9 ? `${text5.distance_readout}${distance}${text5.distance_unit ? ` ${text5.distance_unit}` : ""}` : text5.object }
+      { as: "object", x: distance, y: lane, label: driven9 ? `${text6.distance_readout}${distance}${text6.distance_unit ? ` ${text6.distance_unit}` : ""}` : text6.object }
     ],
     segments: [
       { as: "track", from: "start", to: "finish", style: "dashed" },
@@ -21114,15 +21949,15 @@ function buildConstantSpeedMotion(input) {
       bindings: [{
         target: "object.x",
         expression: `${v}*${t}`,
-        label: { prefix: text5.distance_readout, suffix: text5.distance_unit ? ` ${text5.distance_unit}` : "", precision: 1 }
+        label: { prefix: text6.distance_readout, suffix: text6.distance_unit ? ` ${text6.distance_unit}` : "", precision: 1 }
       }]
     } : {}
   };
   const graphContent = {
-    title: text5.plot_title,
-    axes: { x: { min: 0, max: time.max, label: text5.time_axis }, y: { min: 0, max: length2, label: text5.distance_axis } },
-    curves: [{ as: "primary-curve", expression: `${v}*x`, label: text5.curve_label }],
-    points: [{ as: "moving-point", x: time.initial, y: distance, label: text5.current_state }],
+    title: text6.plot_title,
+    axes: { x: { min: 0, max: time.max, label: text6.time_axis }, y: { min: 0, max: length2, label: text6.distance_axis } },
+    curves: [{ as: "primary-curve", expression: `${v}*x`, label: text6.curve_label }],
+    points: [{ as: "moving-point", x: time.initial, y: distance, label: text6.current_state }],
     ...driven9 ? {
       bindings: [
         { target: "moving-point.x", expression: t },
@@ -21134,8 +21969,8 @@ function buildConstantSpeedMotion(input) {
     actions: [
       { do: "write", as: track, kind: "geometry", role: input.role, content: trackContent, place: input.place },
       { do: "write", as: graph, kind: "plot", role: input.role, content: graphContent, place: { relation: "right_of", anchor: track, gap: "normal" } },
-      { do: "connect", as: `${input.as}-link`, from: track, to: graph, relation: "same_state", label: text5.link_label },
-      { do: "group", as: input.as, role: input.role, label: text5.group_label, members: [track, graph] }
+      { do: "connect", as: `${input.as}-link`, from: track, to: graph, relation: "same_state", label: text6.link_label },
+      { do: "group", as: input.as, role: input.role, label: text6.group_label, members: [track, graph] }
     ],
     whole: input.as,
     parts: {
@@ -21194,7 +22029,8 @@ var PHYSICS_PLUGIN = {
 // node_modules/octos-lesson-language/dist/packages/plugin-shared/src/index.js
 var SHARED_PLUGIN_MANIFEST = {
   id: "shared",
-  version: "0.1.0",
+  // 0.3.0: the bar chart component `shared/bar_chart@1`, run by the player (decision 0032).
+  version: "0.3.0",
   depends: {},
   ollCore: ">=0.10.0"
 };
@@ -21270,7 +22106,7 @@ var CHEMISTRY_PLUGIN_MANIFEST = {
   id: "chemistry",
   version: "0.1.0",
   // Every subject plugin depends on the shared tools (decision 0012).
-  depends: { shared: "0.1.0" },
+  depends: { shared: "0.3.0" },
   ollCore: ">=0.10.0"
 };
 var CHEMISTRY_SUBJECT_DESCRIPTION = {
@@ -21293,7 +22129,7 @@ var BIOLOGY_PLUGIN_MANIFEST = {
   id: "biology",
   version: "0.1.0",
   // Every subject plugin depends on the shared tools (decision 0012).
-  depends: { shared: "0.1.0" },
+  depends: { shared: "0.3.0" },
   ollCore: ">=0.10.0"
 };
 var BIOLOGY_SUBJECT_DESCRIPTION = {
@@ -21316,7 +22152,7 @@ var EARTH_SPACE_PLUGIN_MANIFEST = {
   id: "earth_space",
   version: "0.1.0",
   // Every subject plugin depends on the shared tools (decision 0012).
-  depends: { shared: "0.1.0" },
+  depends: { shared: "0.3.0" },
   ollCore: ">=0.10.0"
 };
 var EARTH_SPACE_SUBJECT_DESCRIPTION = {
@@ -21483,8 +22319,8 @@ var SCHEMA_PROPERTY_ORDER = [
   "image_label"
 ];
 function promptSlot(slot, core = "", plugins = INSTALLED_PLUGINS) {
-  const text5 = core + plugins.map((plugin) => plugin.prompt_rules[slot] ?? "").join("");
-  return text5 ? `- ${text5}` : "";
+  const text6 = core + plugins.map((plugin) => plugin.prompt_rules[slot] ?? "").join("");
+  return text6 ? `- ${text6}` : "";
 }
 
 // src/lesson-text.ts
@@ -21791,8 +22627,8 @@ function numberDefinition(plan, index, path) {
   if (!definition) fail2("LESSON_PLAN_NUMBER_REFERENCE", path, "number reference is unavailable");
   return definition;
 }
-function namedNumbers(text5, plan) {
-  return text5.replace(/\bn([1-9])\b/gu, (placeholder, digit) => {
+function namedNumbers(text6, plan) {
+  return text6.replace(/\bn([1-9])\b/gu, (placeholder, digit) => {
     const label = plan.numbers?.[Number(digit) - 1]?.label?.trim();
     if (!label) return placeholder;
     return /([A-Za-z\u03b1-\u03c9])$/u.exec(label)?.[1] ?? label;
@@ -21905,13 +22741,13 @@ function formatMathExpressionDisplay(expression, symbol) {
       const right = pop(token.operator);
       const left = pop(token.operator);
       const leftText = left.level < DISPLAY_LEVEL_ADD ? parenthesize(left) : left.text;
-      let text5;
+      let text6;
       if (token.operator === "add") {
-        text5 = right.minus !== void 0 ? `${leftText} \u2212 ${right.minus}` : `${leftText} + ${right.text}`;
+        text6 = right.minus !== void 0 ? `${leftText} \u2212 ${right.minus}` : `${leftText} + ${right.text}`;
       } else {
-        text5 = right.minus !== void 0 ? `${leftText} + ${right.minus}` : `${leftText} \u2212 ${right.level <= DISPLAY_LEVEL_ADD ? parenthesize(right) : right.text}`;
+        text6 = right.minus !== void 0 ? `${leftText} + ${right.minus}` : `${leftText} \u2212 ${right.level <= DISPLAY_LEVEL_ADD ? parenthesize(right) : right.text}`;
       }
-      stack.push({ text: text5, level: DISPLAY_LEVEL_ADD });
+      stack.push({ text: text6, level: DISPLAY_LEVEL_ADD });
     }
   }
   const result = stack[0];
@@ -21958,8 +22794,8 @@ function figureValues(figure) {
 function figureAppears(figure) {
   return ["points", "segments", "polygons", "circles", "arcs", "angles"].flatMap((field) => list3(figure[field])).flatMap((part) => isRecord(part.appears) ? [part.appears] : []);
 }
-function referencedNumbers(text5) {
-  return [...text5.matchAll(NUMBER_NAME)].map((match) => Number(match[1]));
+function referencedNumbers(text6) {
+  return [...text6.matchAll(NUMBER_NAME)].map((match) => Number(match[1]));
 }
 function figureNumbers(parameters3) {
   const figure = parameters3?.figure;
@@ -22066,12 +22902,12 @@ function wireFigureNumbers(figure, numbers = [], leaveOut = /* @__PURE__ */ new 
     }
     if (undo.length && figureNumbers({ figure: wired }).length > FIGURE_LIMITS.numbers) {
       for (const restore of undo.reverse()) restore();
-      wiring.push(...writes.filter(({ key }) => key === void 0).map(({ record: record10 }) => record10));
+      wiring.push(...writes.filter(({ key }) => key === void 0).map(({ record: record11 }) => record11));
       return skip(`a figure uses at most ${FIGURE_LIMITS.numbers} lesson numbers`, number);
     }
-    for (const { key, record: record10 } of writes) {
+    for (const { key, record: record11 } of writes) {
       if (key !== void 0) seen.add(key);
-      wiring.push(record10);
+      wiring.push(record11);
     }
     return void 0;
   });
@@ -22176,7 +23012,7 @@ function settleFigure(figure, plan) {
     const fields = declared.get(typeof point.name === "string" ? point.name.trim() : "");
     both.set(index, fields?.size === 1 ? [...fields][0] : reads("distance") !== reads("angle") ? reads("distance") ? "distance" : "angle" : present(point.angle_from) ? "angle" : "distance");
   });
-  const settle = (keep, why) => {
+  const settle3 = (keep, why) => {
     const candidate2 = structuredClone(figure);
     const notes2 = [];
     candidate2.points.forEach((point, index) => {
@@ -22208,11 +23044,11 @@ function settleFigure(figure, plan) {
     });
     return { candidate: candidate2, notes: notes2 };
   };
-  let { candidate, notes } = settle(both, /* @__PURE__ */ new Map());
+  let { candidate, notes } = settle3(both, /* @__PURE__ */ new Map());
   if (both.size && builds(candidate) !== void 0) {
     for (const [index, kept] of both) {
       const flipped = new Map(both).set(index, kept === "distance" ? "angle" : "distance");
-      const tried = settle(flipped, /* @__PURE__ */ new Map([[index, ", the figure building only with it"]]));
+      const tried = settle3(flipped, /* @__PURE__ */ new Map([[index, ", the figure building only with it"]]));
       if (builds(tried.candidate) === void 0) {
         ({ candidate, notes } = tried);
         break;
@@ -22455,19 +23291,19 @@ function buildSettledFigure(options) {
   return { ...built, degree_numbers: built.degree_numbers.map(alias) };
 }
 function stripWrittenCoordinates(label) {
-  const text5 = label.replace(/[\s.。;；!！?？…]*$/u, "");
-  if (!/[)）]$/u.test(text5)) return label;
+  const text6 = label.replace(/[\s.。;；!！?？…]*$/u, "");
+  if (!/[)）]$/u.test(text6)) return label;
   let depth = 0;
   const commas = [];
-  for (let index = text5.length - 1; index >= 0; index -= 1) {
-    const char = text5[index];
+  for (let index = text6.length - 1; index >= 0; index -= 1) {
+    const char = text6[index];
     if (char === ")" || char === "\uFF09") depth += 1;
     else if (char === "(" || char === "\uFF08") {
       depth -= 1;
       if (depth > 0) continue;
       if (commas.length !== 1) return label;
-      const sides = [text5.slice(index + 1, commas[0]), text5.slice(commas[0] + 1, text5.length - 1)];
-      return sides.every(isWrittenValue) ? text5.slice(0, index).replace(/\s*[:：=＝]?\s*$/u, "") : label;
+      const sides = [text6.slice(index + 1, commas[0]), text6.slice(commas[0] + 1, text6.length - 1)];
+      return sides.every(isWrittenValue) ? text6.slice(0, index).replace(/\s*[:：=＝]?\s*$/u, "") : label;
     } else if (depth === 1 && /[,，]/u.test(char)) commas.push(index);
   }
   return label;
@@ -22491,14 +23327,14 @@ function withoutWrittenMeasure(label, units) {
   const unit5 = `(?:${[...units].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})`;
   const number = "(?:\\d{1,3}(?:[,\uFF0C]\\d{3})+(?:\\.\\d*)?|\\d+(?:\\.\\d*)?|\\.\\d+)";
   const free = "(?<![\\p{Script=Latin}\\p{Script=Greek}\\p{N}_/.^*\xD7\xF7+\\-\u2212\u2032'])";
-  const only5 = units === DEGREE_UNITS ? "(?:\\d{2,}(?:\\.\\d*)?|\\d*\\.\\d+)" : number;
-  const text5 = label.replace(/[\s.。;；!！?？…]*$/u, "");
+  const only6 = units === DEGREE_UNITS ? "(?:\\d{2,}(?:\\.\\d*)?|\\d*\\.\\d+)" : number;
+  const text6 = label.replace(/[\s.。;；!！?？…]*$/u, "");
   for (const pattern of [
     new RegExp(`\\s*(?:[=\uFF1D\u2248]|(?<!\\p{N}\\s*)[:\uFF1A])\\s*${number}\\s*${unit5}?$`, "iu"),
     new RegExp(`\\s*${free}${number}\\s*${unit5}$`, "iu"),
-    new RegExp(`^\\s*${only5}$`, "u")
+    new RegExp(`^\\s*${only6}$`, "u")
   ]) {
-    if (pattern.test(text5)) return text5.replace(pattern, "").replace(/(?:\s*(?:约为|大约|约|为|是|等于)|\s+(?:is|equals|about))$/iu, "").trim();
+    if (pattern.test(text6)) return text6.replace(pattern, "").replace(/(?:\s*(?:约为|大约|约|为|是|等于)|\s+(?:is|equals|about))$/iu, "").trim();
   }
   return label;
 }
@@ -22522,8 +23358,8 @@ function lengthUnits(figureUnit) {
   if (!new RegExp("\\p{L}", "u").test(spelled(own))) return LENGTH_UNIT_NAMES.flat();
   return LENGTH_UNIT_NAMES.find((names) => names.some((name) => spelled(name) === spelled(own))) ?? [own];
 }
-function escapeRegExp(text5) {
-  return text5.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+function escapeRegExp(text6) {
+  return text6.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 }
 var BINDING_LENGTH = 256;
 function renameNumbers(value2, alias) {
@@ -22584,7 +23420,7 @@ function figureAdder(options) {
     if (other !== void 0) fail2("LESSON_PLAN_NUMBER_REFERENCE", path, `added parts use the figure's own lesson numbers only; n${other} is not one of them`);
     figureDegreeUnits({ parameters: { figure: next } }, options.plan, path);
     const drawn = Object.fromEntries(FIGURE_PART_FIELDS.map((field) => [field, list3(current[field]).length]));
-    const ownPath = (text5) => text5.replace(
+    const ownPath = (text6) => text6.replace(
       new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\.figure\\.(${FIGURE_PART_FIELDS.join("|")})\\[(\\d+)\\]`, "gu"),
       (_match, field, index) => Number(index) >= drawn[field] ? `${path}.${field}[${Number(index) - drawn[field]}]` : `${path} (the figure's ${field}[${index}], already drawn)`
     );
@@ -22709,8 +23545,8 @@ function numeral3(value2) {
   return String(sixDecimals(value2));
 }
 function shortUnit(unit5) {
-  const text5 = typeof unit5 === "string" ? unit5.trim() : "";
-  return text5 && text5.length <= UNIT_LENGTH ? text5 : void 0;
+  const text6 = typeof unit5 === "string" ? unit5.trim() : "";
+  return text6 && text6.length <= UNIT_LENGTH ? text6 : void 0;
 }
 var RIGHT_TRIANGLE_LEG_SHARE = { min: 0.2, max: 0.95 };
 function rightTriangleFigure(input) {
@@ -22796,9 +23632,9 @@ var repeats = (numerator, denominator) => {
 };
 var exactlyOn = (value2, denominator) => Math.abs(value2 * denominator - Math.round(value2 * denominator)) <= 1e-9 * Math.max(1, Math.abs(value2 * denominator));
 var decimalPlaces2 = (value2) => {
-  const text5 = String(Math.abs(value2));
-  if (text5.includes("e")) return 0;
-  return text5.includes(".") ? text5.length - text5.indexOf(".") - 1 : 0;
+  const text6 = String(Math.abs(value2));
+  if (text6.includes("e")) return 0;
+  return text6.includes(".") ? text6.length - text6.indexOf(".") - 1 : 0;
 };
 var roundedFrom = (value2, denominator) => {
   const places = decimalPlaces2(value2);
@@ -23303,7 +24139,7 @@ var sampleIntent = /割线|采样点|曲线上.{0,6}标记|标记.{0,6}沿曲线
 var interactionVerb = /调整|移动|平移|拖动|拖拽|滑块|\b(?:adjust|move|shift|translate|drag|slider|change)\b/iu;
 var negativeInstruction = /不(?:要|能|必|用|会|可)|别(?:拖|动|调整)|没有|无法|\b(?:no|not|never|cannot|can['’]t|don['’]t)\b/iu;
 var pastInstruction = /(?:刚才|之前|先前|上[一]?节|上次)|\b(?:previously|earlier|last time|we (?:moved|adjusted|shifted|translated|dragged))\b/iu;
-var clauses = (text5) => text5.split(/[。！？!?；;，,]/u);
+var clauses = (text6) => text6.split(/[。！？!?；;，,]/u);
 function sectionVisuals(draft) {
   return draft.moments.flatMap((moment, index) => moment.actions.flatMap((action) => action.action === "create" && action.kind === "visual" ? [{ visual: action.content, moment: index + 1, slot: action.reusable_item, section: draft.section }] : []));
 }
@@ -23330,8 +24166,8 @@ function curveExistsAt(visual, xs) {
 function structuralUse(draft, number) {
   return draft.moments.some((moment) => moment.actions.some((action) => action.action === "animate" && action.number === number)) || (draft.student_activities ?? []).some((activity) => activity.kind === "number_target" && (activity.number_controls.some((control) => control.number === number) || activity.expression?.some((token) => token.kind === "number" && token.number === number)));
 }
-function positiveInstruction(text5, pattern) {
-  return pattern.test(text5) && !negativeInstruction.test(text5) && !pastInstruction.test(text5);
+function positiveInstruction(text6, pattern) {
+  return pattern.test(text6) && !negativeInstruction.test(text6) && !pastInstruction.test(text6);
 }
 function recoverVertex(visual, candidates, outline) {
   const tokens = visual.parameters?.expression_tokens;
@@ -23360,9 +24196,9 @@ function normalizePlotDraftBindings(draft, context) {
   const visuals = sectionVisuals(draft);
   const previousVisuals = accepted.flatMap(sectionVisuals);
   const plots = visuals.filter(({ visual }) => visual.capability === "function_plot");
-  const text5 = sectionText(draft);
-  const plotText = [...text5, ...clauses(outline.sections[draft.section - 1]?.purpose ?? ""), ...clauses(request)];
-  const wantsVertex = plots.length === 1 && text5.some((line) => positiveInstruction(line, vertexInstruction) && (visuals.length === 1 || /抛物线|\bparabola\b/iu.test(line)));
+  const text6 = sectionText(draft);
+  const plotText = [...text6, ...clauses(outline.sections[draft.section - 1]?.purpose ?? ""), ...clauses(request)];
+  const wantsVertex = plots.length === 1 && text6.some((line) => positiveInstruction(line, vertexInstruction) && (visuals.length === 1 || /抛物线|\bparabola\b/iu.test(line)));
   const asksForSamples = (line) => positiveInstruction(line, sampleIntent) && interactionVerb.test(line);
   const wantsSamples = plotText.some(asksForSamples);
   const hasSampleIntent = plotText.some((line) => positiveInstruction(line, sampleIntent));
@@ -23377,7 +24213,7 @@ function normalizePlotDraftBindings(draft, context) {
     if (!label) return false;
     const roleLabel = vertexRole(label) ? label.replace(/[hk]$/u, "").trim() : label;
     const singleSymbol = /^[a-z]$/u.test(roleLabel) ? new RegExp(`\\b${roleLabel}\\b`, "iu") : void 0;
-    return text5.some((line) => positiveInstruction(line, interactionVerb) && (singleSymbol ? singleSymbol.test(line) : line.toLowerCase().includes(roleLabel)));
+    return text6.some((line) => positiveInstruction(line, interactionVerb) && (singleSymbol ? singleSymbol.test(line) : line.toLowerCase().includes(roleLabel)));
   };
   const dropped = /* @__PURE__ */ new Set();
   const droppedSampleSlots = /* @__PURE__ */ new Set();
@@ -23459,7 +24295,7 @@ function normalizePlotDraftBindings(draft, context) {
     else delete visual.numbers;
   }
   const previousDroppedPlotInUse = accepted.some((earlier) => [...omittedSamplePlots.get(earlier) ?? []].some((slot) => inUse(earlier.section, slot)));
-  if (previousDroppedPlotInUse && text5.some(asksForSamples) && !activeSamplePlots.length) {
+  if (previousDroppedPlotInUse && text6.some(asksForSamples) && !activeSamplePlots.length) {
     fail2(
       "LESSON_PLAN_INTERACTION_MISMATCH",
       `$lessonPlanSection[${draft.section}].moments`,
@@ -23574,14 +24410,14 @@ function validateRearrangementClaims(plan) {
     }
     return [];
   };
-  const check = (text5, visuals, path) => {
+  const check = (text6, visuals, path) => {
     if (visuals.size !== 1) return;
     const visual = [...visuals][0];
     if (visual.capability !== "geometric_rearrangement") return;
     const construction = visual.parameters?.construction ?? "right_triangle_square";
     const facts = REARRANGEMENT_FACTS[construction];
     if (!facts) return;
-    const claims = text5.replace(/\\(?:text|mathrm|operatorname)\{([^{}]+)\}/gu, "$1").split(/[。！？!?；;\n]/u).filter((claim) => !/不是|并非|不等于|没有|不能|假设|想象|另一种|另一张|其他构造|如果|not |isn't|imagine|another /iu.test(claim));
+    const claims = text6.replace(/\\(?:text|mathrm|operatorname)\{([^{}]+)\}/gu, "$1").split(/[。！？!?；;\n]/u).filter((claim) => !/不是|并非|不等于|没有|不能|假设|想象|另一种|另一张|其他构造|如果|not |isn't|imagine|another /iu.test(claim));
     const wrongPieces = construction === "square_area_identity" && claims.some((claim) => /(?:这(?:个|张|些|幅)|图中|图里|内部|里面|画面|包含).{0,20}(?:四|4)\s*(?:个|块|片)?(?:完全相同的|全等的|全等|完全相同|一样的)?(?:直角)?三角形/u.test(claim));
     const wrongFrame = construction === "right_triangle_square" && claims.some((claim) => /(?:外框|外侧正方形|这个大正方形|大正方形)(?:的)?边长.{0,8}(?:是|为|等于|就是).{0,4}(?:斜边\s*)?c(?![a-z])/iu.test(claim) || /(?:中间|中央|中心).{0,8}(?:正方形|留白).{0,8}(?:边长|面积).{0,8}(?:b\s*[-−]\s*a|a\s*[-−]\s*b)/iu.test(claim) || /(?:S_?\{?(?:大正方形|外框)\}?|S[（(](?:大正方形|外框)[）)])\s*=\s*c(?:²|\^\{?2\}?)/u.test(claim));
     const wrongControl = claims.some((claim) => /(?:拖动|拖拽|调整|滑动).{0,12}(?:滑块|滑杆|进度).{0,16}(?:改变|调整).{0,8}(?:边长|三边|斜边|直角边)/u.test(claim));
@@ -23663,29 +24499,29 @@ function validateTeachingClaims(plan) {
   const onlyFixedLineSamples = plots.length === 1 && fixedLineSamples(plots[0]);
   for (const [si, section] of plan.sections.entries()) {
     for (const [mi, moment] of section.moments.entries()) {
-      const text5 = moment.narration ?? "";
-      const claims = text5.split(/[。！？!?；;]/);
-      const englishClaims = text5.split(/(?<=[.!?;])\s+/u).filter((claim) => !/\?\s*$/.test(claim) && !/\b(?:not|never|cannot|can't|doesn't|isn't|don't|whether|if)\b/i.test(claim));
+      const text6 = moment.narration ?? "";
+      const claims = text6.split(/[。！？!?；;]/);
+      const englishClaims = text6.split(/(?<=[.!?;])\s+/u).filter((claim) => !/\?\s*$/.test(claim) && !/\b(?:not|never|cannot|can't|doesn't|isn't|don't|whether|if)\b/i.test(claim));
       if (hasCircleArea && englishClaims.some((claim) => /\b(?:base|height)\b.{0,25}\b(?:exactly|equals?|is)\b.{0,15}(?:πr|pi\s*\*?\s*r|radius|\br\b)/i.test(claim)) && !/\b(?:approach|tend|limit|infinite|finer|approx|curved)\w*\b/i.test(section.moments.slice(0, mi + 1).map((moment2) => moment2.narration).join(" "))) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "finite sectors have curved edges; base tends to pi*r and height tends to r as subdivisions increase");
       }
       if (onlyFixedLineSamples && englishClaims.some((claim) => /\b(?:slope|steepness)\b.{0,20}\b(?:changes?|changing|varies|varying)\b/i.test(claim) && !/\b(?:unchanged|constant|fixed|invariant|remains?|stays?)\b/i.test(claim))) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "moving two samples on a fixed straight line preserves its slope; use a nonlinear curve for changing secant slope");
       }
-      if (plots.length && englishClaims.some((claim) => /\b(?:larger|greater|increas\w*)\s+(?:signed\s+)?(?:slope|k)\b.{0,45}\bsteeper\b/i.test(claim)) && !/\b(?:absolute|positive|magnitude)\b|k\s*>\s*0/i.test(text5)) {
+      if (plots.length && englishClaims.some((claim) => /\b(?:larger|greater|increas\w*)\s+(?:signed\s+)?(?:slope|k)\b.{0,45}\bsteeper\b/i.test(claim)) && !/\b(?:absolute|positive|magnitude)\b|k\s*>\s*0/i.test(text6)) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "steepness depends on absolute slope; larger signed k is not always steeper");
       }
-      if (hasCircleArea && /(?:高|底边|底边长|底)(?:度|长度)?(?:正好|恰好|精确|就是|等于|为|是){1,3}.{0,8}(?:半径|πr|r)/.test(text5) && !/趋近|趋于|极限|无限|越来越|近似|接近/.test(section.moments.slice(0, mi + 1).map((m) => m.narration).join(" "))) {
+      if (hasCircleArea && /(?:高|底边|底边长|底)(?:度|长度)?(?:正好|恰好|精确|就是|等于|为|是){1,3}.{0,8}(?:半径|πr|r)/.test(text6) && !/趋近|趋于|极限|无限|越来越|近似|接近/.test(section.moments.slice(0, mi + 1).map((m) => m.narration).join(" "))) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "finite sectors have curved edges; base tends to pi*r and height tends to r as subdivisions increase");
       }
-      if (plots.length && /拖(?:动|拽)(?:图上|图中|曲线上|一下|这个|那个|两个|两|的|\s)*(?:点\s*[ABＰP]|[ABＰP]\s*点|两个点|两点)/.test(text5) && !/滑块|滑杆|改变点 [AB](?: 或点 [AB])? 的横坐标/.test(text5)) {
+      if (plots.length && /拖(?:动|拽)(?:图上|图中|曲线上|一下|这个|那个|两个|两|的|\s)*(?:点\s*[ABＰP]|[ABＰP]\s*点|两个点|两点)/.test(text6) && !/滑块|滑杆|改变点 [AB](?: 或点 [AB])? 的横坐标/.test(text6)) {
         throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "a plot point cannot be dragged; a point moves only when the lesson number that is its x-coordinate changes");
       }
       if (onlyFixedLineSamples && claims.some((claim) => /(?:斜率|倾斜角度|倾斜程度|倾斜方向|陡峭程度)(?:的数值)?(?:就|也|会|将|随之|随点移动|发生|而|从而|不断|逐渐|产生|有所|明显|直接|可以|能够|能|\s|[，,]){0,8}(?:改变|变化)(?!量|率)|(?:改变|变化)(?:了|着|其|它的|直线的|连线的|割线的|两点连线的|\s){0,5}(?:斜率|倾斜角度|倾斜程度|陡峭程度)/.test(claim) && !/不变|不会|不改变|保持|无论|有没有|是否|会不会/.test(claim))) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "moving two samples on a fixed straight line preserves its slope; use a nonlinear curve for changing secant slope");
       }
-      const steepnessClaim = (text5.match(/[^。！？!?；;]+[。！？!?；;]?/g) ?? []).some((sentence) => /(?:斜率|k).{0,10}越大.{0,12}越陡/.test(sentence) && !/[？?]\s*$/.test(sentence) && !/吗|是否|不一定|未必|并不|并非|不是|不总是|不能说/.test(sentence));
-      if (steepnessClaim && !/绝对值|正数|为正|大于.?0|k\s*>\s*0/.test(text5)) {
+      const steepnessClaim = (text6.match(/[^。！？!?；;]+[。！？!?；;]?/g) ?? []).some((sentence) => /(?:斜率|k).{0,10}越大.{0,12}越陡/.test(sentence) && !/[？?]\s*$/.test(sentence) && !/吗|是否|不一定|未必|并不|并非|不是|不总是|不能说/.test(sentence));
+      if (steepnessClaim && !/绝对值|正数|为正|大于.?0|k\s*>\s*0/.test(text6)) {
         throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", `$plan.sections[${si}].moments[${mi}]`, "steepness depends on absolute slope; larger signed k is not always steeper");
       }
     }
@@ -23694,22 +24530,22 @@ function validateTeachingClaims(plan) {
       for (const action of visuals) {
         if (action.action !== "create" || action.kind !== "visual") continue;
         const visual = action.content;
-        const text5 = [section.purpose, moment.narration, visual.parameters?.title].join(" ");
+        const text6 = [section.purpose, moment.narration, visual.parameters?.title].join(" ");
         const path = `$plan.sections[${si}].moments[${mi}]`;
-        if (visual.capability === "geometric_rearrangement" && /圆(?:的)?面积|circle.{0,12}area|area.{0,12}circle/i.test(text5) && /证明|推导|拼|重排|prove|derive/i.test(text5)) {
+        if (visual.capability === "geometric_rearrangement" && /圆(?:的)?面积|circle.{0,12}area|area.{0,12}circle/i.test(text6) && /证明|推导|拼|重排|prove|derive/i.test(text6)) {
           throw new LessonPlanError("LESSON_PLAN_TEACHING_MISMATCH", path, "circle area requires circle_area_rearrangement; polygon recipes cannot prove pi*r^2");
         }
         if (visual.capability !== "function_plot") continue;
         const tokens = visual.parameters?.expression_tokens;
         const dynamic = Array.isArray(tokens) && tokens.some((t) => t?.kind === "number");
         const count = plotSampleNumbers(visual.parameters).length;
-        if (!dynamic && /整条.{0,8}(移动|平移)|(?:平移|移动)整条|translate.{0,12}(curve|parabola)/i.test(text5)) {
+        if (!dynamic && /整条.{0,8}(移动|平移)|(?:平移|移动)整条|translate.{0,12}(curve|parabola)/i.test(text6)) {
           throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH", path, "moving the whole curve requires formula number references; static sample inputs only move points");
         }
-        if (/两个点|两点|two points/i.test(text5) && /分别.{0,8}(移动|调整|拖)|移动.{0,6}(两个点|两点)|独立.{0,8}(点|控制)|move.{0,12}(both|two)/i.test(text5) && count !== 2) {
+        if (/两个点|两点|two points/i.test(text6) && /分别.{0,8}(移动|调整|拖)|移动.{0,6}(两个点|两点)|独立.{0,8}(点|控制)|move.{0,12}(both|two)/i.test(text6) && count !== 2) {
           throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH", path, `two independently moving points require a formula without n1/n2 and parameters.points [{slider: "n1"}, {slider: "n2"}]; received ${count} sample inputs, dynamic=${dynamic}`);
         }
-        if (/拖(?:动|拽).{0,10}(图上|图中|曲线上).{0,8}点/.test(text5)) {
+        if (/拖(?:动|拽).{0,10}(图上|图中|曲线上).{0,8}点/.test(text6)) {
           throw new LessonPlanError("LESSON_PLAN_INTERACTION_MISMATCH", path, "a plot point cannot be dragged; a point moves only when the lesson number that is its x-coordinate changes");
         }
       }
@@ -24111,7 +24947,7 @@ var MATH_HOOKS = {
       delete parameters3.curve_label;
       return { no_numbers: true };
     },
-    validate_parameters(parameters3, { path, numberCount, fail: fail4, record: record10, array: array2, validateMathExpression: validateMathExpression2 }) {
+    validate_parameters(parameters3, { path, numberCount, fail: fail4, record: record11, array: array2, validateMathExpression: validateMathExpression2 }) {
       if (parameters3 === void 0) {
         fail4(
           "LESSON_PLAN_EXPRESSION",
@@ -24119,7 +24955,7 @@ var MATH_HOOKS = {
           "a function plot requires an explicit mathematical expression"
         );
       }
-      const visualParameters = record10(parameters3, `${path}.parameters`);
+      const visualParameters = record11(parameters3, `${path}.parameters`);
       const expressionFields = ["expression", "expressions", "expression_tokens"].filter((field) => visualParameters[field] !== void 0);
       if (expressionFields.length !== 1) {
         fail4(
@@ -24460,8 +25296,8 @@ function recipeInitialCamera(capability2) {
   return camera;
 }
 var LESSON_PLAN_CARD_LIMIT = "LESSON_PLAN_CARD_LIMIT";
-function recipeDeclares(capability2, flag) {
-  return recipeEntry(capability2)?.[flag] === true;
+function recipeDeclares(capability2, flag2) {
+  return recipeEntry(capability2)?.[flag2] === true;
 }
 function recipeNumberRole(capability2, position) {
   const roles = recipeEntry(capability2)?.number_roles;
@@ -24609,7 +25445,7 @@ var teacherExpressions = /* @__PURE__ */ new Set(["neutral", "encouraging", "car
 function fail3(code, path, message) {
   throw new LessonPlanError(code, path, message);
 }
-function record9(value2, path) {
+function record10(value2, path) {
   if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) {
     fail3("LESSON_PLAN_TYPE", path, "expected an object");
   }
@@ -24681,7 +25517,7 @@ function validateParameters(value2, path) {
     value2.forEach((item, index) => validateParameters(item, `${path}[${index}]`));
     return;
   }
-  const object2 = record9(value2, path);
+  const object2 = record10(value2, path);
   for (const [key, item] of Object.entries(object2)) {
     if (FORBIDDEN_PARAMETER_KEYS.has(key) || key.endsWith("_id")) {
       fail3("LESSON_PLAN_MODEL_ID", `${path}.${key}`, "business identity fields are not allowed in model-authored parameters");
@@ -24690,7 +25526,7 @@ function validateParameters(value2, path) {
   }
 }
 function recipeValidationContext(path, numberCount) {
-  return { path, numberCount, fail: fail3, record: record9, array, validateMathExpression };
+  return { path, numberCount, fail: fail3, record: record10, array, validateMathExpression };
 }
 function validateMathExpression(value2, path, numberCount, allowInput = false) {
   const tokens = array(value2, path);
@@ -24699,7 +25535,7 @@ function validateMathExpression(value2, path, numberCount, allowInput = false) {
   const numbers = /* @__PURE__ */ new Set();
   tokens.forEach((entry, index) => {
     const tokenPath = `${path}[${index}]`;
-    const token = record9(entry, tokenPath);
+    const token = record10(entry, tokenPath);
     const kind = token.kind;
     if (kind === "input") {
       allowedKeys(token, ["kind"], tokenPath);
@@ -24745,7 +25581,7 @@ function capability(value2, path) {
   return value2;
 }
 function validatePart(value2, path) {
-  const part = record9(value2, path);
+  const part = record10(value2, path);
   const kind = part.kind;
   if (kind === "capability") {
     allowedKeys(part, ["kind", "role"], path);
@@ -24758,7 +25594,7 @@ function validatePart(value2, path) {
   fail3("LESSON_PLAN_PART", `${path}.kind`, "unsupported part reference");
 }
 function validateCardSlot(value2, path, sectionIndex) {
-  const card = record9(value2, path);
+  const card = record10(value2, path);
   allowedKeys(card, ["section", "item"], path);
   const section = positiveIndex(card.section, `${path}.section`);
   positiveIndex(card.item, `${path}.item`);
@@ -24780,7 +25616,7 @@ function cardCapabilityAt(sections, value2) {
 }
 var orList = (names) => names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names.join("");
 function validateReference(value2, path) {
-  const ref = record9(value2, path);
+  const ref = record10(value2, path);
   const part = ref.part === void 0 ? void 0 : validatePart(ref.part, `${path}.part`);
   if (ref.source === "local_board_item" || ref.source === "local_connection" || ref.source === "local_group") {
     allowedKeys(ref, ["source", "moment", "item", "part"], path);
@@ -24811,7 +25647,7 @@ function validateReference(value2, path) {
   fail3("LESSON_PLAN_REFERENCE", `${path}.source`, "unsupported reference source");
 }
 function validatePlacement2(value2, path) {
-  const placement = record9(value2, path);
+  const placement = record10(value2, path);
   allowedKeys(placement, ["relation", "reference", "align", "gap"], path);
   const relation = placement.relation;
   const relations = /* @__PURE__ */ new Set(["new_region", "below", "above", "left_of", "right_of", "near", "inside", "overlay"]);
@@ -24824,7 +25660,7 @@ function validatePlacement2(value2, path) {
   return placement;
 }
 function validateBoardContent(kind, value2, path, numberCount, resourceCount) {
-  const content = record9(value2, path);
+  const content = record10(value2, path);
   if (kind === "text" || kind === "shape") {
     allowedKeys(content, ["text"], path);
     nonEmptyString(content.text, `${path}.text`);
@@ -24900,7 +25736,7 @@ function validateLessonPlanNumbers(value2, path) {
   if (numbers.length > 16) fail3("LESSON_PLAN_NUMBERS", path, "expected at most 16 numeric states");
   numbers.forEach((entry, index) => {
     const numberPath = `${path}[${index}]`;
-    const number = record9(entry, numberPath);
+    const number = record10(entry, numberPath);
     allowedKeys(number, ["initial", "min", "max", "label", "unit", "student_control"], numberPath);
     const initial = finiteNumber(number.initial, `${numberPath}.initial`);
     const min = finiteNumber(number.min, `${numberPath}.min`);
@@ -24912,7 +25748,7 @@ function validateLessonPlanNumbers(value2, path) {
     optionalString(number.unit, `${numberPath}.unit`, 32);
     if (number.student_control === void 0) return;
     const controlPath = `${numberPath}.student_control`;
-    const control = record9(number.student_control, controlPath);
+    const control = record10(number.student_control, controlPath);
     allowedKeys(control, ["kind", "step"], controlPath);
     if (control.kind !== "slider") fail3("LESSON_PLAN_CONTROL", `${controlPath}.kind`, "only slider is supported");
     if (control.step === void 0) return;
@@ -24931,7 +25767,7 @@ function validateLessonPlanNumbers(value2, path) {
   return numbers;
 }
 function resolveLessonPlan(value2, options = {}) {
-  const root2 = record9(value2, "$lessonPlan");
+  const root2 = record10(value2, "$lessonPlan");
   allowedKeys(root2, ["version", "title", "goals", "teaching_strategies", "numbers", "sections", "close"], "$lessonPlan");
   if (root2.version !== LESSON_PLAN_VERSION) fail3("LESSON_PLAN_VERSION", "$lessonPlan.version", `expected '${LESSON_PLAN_VERSION}'`);
   nonEmptyString(root2.title, "$lessonPlan.title", 160);
@@ -25006,14 +25842,14 @@ function resolveLessonPlan(value2, options = {}) {
   rawSections.forEach((rawSection, sectionOffset) => {
     const sectionIndex = sectionOffset + 1;
     const path = `$lessonPlan.sections[${sectionOffset}]`;
-    const section = record9(rawSection, path);
+    const section = record10(rawSection, path);
     allowedKeys(section, ["purpose", "reusable_items", "moments", "student_activities"], path);
     nonEmptyString(section.purpose, `${path}.purpose`, 480);
     const reusableDeclarations = section.reusable_items === void 0 ? [] : array(section.reusable_items, `${path}.reusable_items`);
     if (reusableDeclarations.length > 32) fail3("LESSON_PLAN_REUSABLE", `${path}.reusable_items`, "expected at most 32 reusable items");
     const declarations = reusableDeclarations.map((entry, declarationOffset) => {
       const declarationPath = `${path}.reusable_items[${declarationOffset}]`;
-      const declaration = record9(entry, declarationPath);
+      const declaration = record10(entry, declarationPath);
       allowedKeys(declaration, ["kind", "board_kind", "capability"], declarationPath);
       if (!["board_item", "connection", "group"].includes(String(declaration.kind))) fail3("LESSON_PLAN_REUSABLE", `${declarationPath}.kind`, "unsupported reusable item kind");
       if (declaration.kind === "board_item") {
@@ -25045,7 +25881,7 @@ function resolveLessonPlan(value2, options = {}) {
     rawMoments.forEach((rawMoment, momentOffset) => {
       const momentIndex = momentOffset + 1;
       const momentPath = `${path}.moments[${momentOffset}]`;
-      const moment = record9(rawMoment, momentPath);
+      const moment = record10(rawMoment, momentPath);
       allowedKeys(moment, ["narration", "delivery", "actions", "restart_numbers"], momentPath);
       if (moment.restart_numbers !== void 0) {
         const restarts = array(moment.restart_numbers, `${momentPath}.restart_numbers`);
@@ -25067,7 +25903,7 @@ function resolveLessonPlan(value2, options = {}) {
       let groupIndex = 0;
       actions.forEach((entry, actionOffset) => {
         const itemPath = `${momentPath}.actions[${actionOffset}]`;
-        const action = record9(entry, itemPath);
+        const action = record10(entry, itemPath);
         const actionKind = action.action;
         if (actionKind === "create") {
           allowedKeys(action, ["action", "kind", "role", "content", "timing", "placement", "reusable_item", "distinct_visual"], itemPath);
@@ -25172,7 +26008,7 @@ function resolveLessonPlan(value2, options = {}) {
           requiredVisualNumberUses.push({ number, path: `${itemPath}.number` });
           if (number > rawNumbers.length) fail3("LESSON_PLAN_NUMBER_REFERENCE", `${itemPath}.number`, "number reference is unavailable");
           const end = finiteNumber(action.end_value, `${itemPath}.end_value`);
-          const definition = record9(rawNumbers[number - 1], `$lessonPlan.numbers[${number - 1}]`);
+          const definition = record10(rawNumbers[number - 1], `$lessonPlan.numbers[${number - 1}]`);
           if (!cardMovedNumbers2.has(number) && (end < Number(definition.min) || end > Number(definition.max))) fail3("LESSON_PLAN_ANIMATION", `${itemPath}.end_value`, "animation end is outside the number range");
           if (action.easing !== void 0 && !["linear", "ease_in_out"].includes(String(action.easing))) fail3("LESSON_PLAN_ANIMATION", `${itemPath}.easing`, "unsupported easing");
           if (action.duration_intent !== void 0 && !["brief", "normal", "extended"].includes(String(action.duration_intent))) fail3("LESSON_PLAN_ANIMATION", `${itemPath}.duration_intent`, "unsupported duration intent");
@@ -25199,7 +26035,7 @@ function resolveLessonPlan(value2, options = {}) {
     const activities = section.student_activities === void 0 ? [] : array(section.student_activities, `${path}.student_activities`);
     activities.forEach((entry, index) => {
       const activityPath = `${path}.student_activities[${index}]`;
-      const activity = record9(entry, activityPath);
+      const activity = record10(entry, activityPath);
       if (activity.kind === "reflection") {
         allowedKeys(activity, ["kind", "prompt", "answer", "reference"], activityPath);
         nonEmptyString(activity.prompt, `${activityPath}.prompt`, 480);
@@ -25225,7 +26061,7 @@ function resolveLessonPlan(value2, options = {}) {
         const seenNumbers = /* @__PURE__ */ new Set();
         numberControls.forEach((entry2, controlIndex) => {
           const controlPath = `${activityPath}.number_controls[${controlIndex}]`;
-          const control = record9(entry2, controlPath);
+          const control = record10(entry2, controlPath);
           allowedKeys(control, ["number", "controls"], controlPath);
           const number = positiveIndex(control.number, `${controlPath}.number`);
           requiredVisualNumberUses.push({ number, path: `${controlPath}.number` });
@@ -25308,7 +26144,7 @@ function resolveLessonPlan(value2, options = {}) {
       reusable_items: resolvedReusable
     });
   });
-  const close = record9(root2.close, "$lessonPlan.close");
+  const close = record10(root2.close, "$lessonPlan.close");
   allowedKeys(close, ["summary", "focus"], "$lessonPlan.close");
   nonEmptyString(close.summary, "$lessonPlan.close.summary", 1200);
   const closeFocus = array(close.focus, "$lessonPlan.close.focus");
@@ -25384,22 +26220,22 @@ var ROUNDING_PLACE_NAMES = {
   thousandth: 3
 };
 function roundingPlaces(prompt, answer) {
-  const text5 = prompt.replace(/\s+/gu, " ");
-  if (/(?:不(?:用|要|必|需要?)|无需|别)\s*(?:四舍五入|取近似|保留)|\b(?:do not|don't|without|no need to) round/iu.test(text5)) return void 0;
-  const chinesePlaces = /保留\s*([0-6一二两三四五六])\s*位小数/u.exec(text5);
+  const text6 = prompt.replace(/\s+/gu, " ");
+  if (/(?:不(?:用|要|必|需要?)|无需|别)\s*(?:四舍五入|取近似|保留)|\b(?:do not|don't|without|no need to) round/iu.test(text6)) return void 0;
+  const chinesePlaces = /保留\s*([0-6一二两三四五六])\s*位小数/u.exec(text6);
   if (chinesePlaces) return ROUNDING_DIGITS[chinesePlaces[1]];
-  const chineseNamed = /精确到\s*(个位|整数|十分位|百分位|千分位)/u.exec(text5);
+  const chineseNamed = /精确到\s*(个位|整数|十分位|百分位|千分位)/u.exec(text6);
   if (chineseNamed) return ROUNDING_PLACE_NAMES[chineseNamed[1]];
-  const chineseUnit = /精确到\s*0?\.(0*)1(?![0-9])/u.exec(text5);
+  const chineseUnit = /精确到\s*0?\.(0*)1(?![0-9])/u.exec(text6);
   if (chineseUnit) return chineseUnit[1].length + 1;
-  if (/保留整数|取整数|(?:四舍五入|精确)(?:到|为|成)\s*(?:整数|个位)/u.test(text5)) return 0;
-  const englishPlaces = /\b([0-6]|one|two|three|four|five|six)\s+decimal\s+places?\b/iu.exec(text5);
+  if (/保留整数|取整数|(?:四舍五入|精确)(?:到|为|成)\s*(?:整数|个位)/u.test(text6)) return 0;
+  const englishPlaces = /\b([0-6]|one|two|three|four|five|six)\s+decimal\s+places?\b/iu.exec(text6);
   if (englishPlaces) return ROUNDING_DIGITS[englishPlaces[1].toLowerCase()];
-  const englishNamed = /\bnearest\s+(whole number|integer|one|tenth|hundredth|thousandth)s?\b/iu.exec(text5);
+  const englishNamed = /\bnearest\s+(whole number|integer|one|tenth|hundredth|thousandth)s?\b/iu.exec(text6);
   if (englishNamed) return ROUNDING_PLACE_NAMES[englishNamed[1].toLowerCase()];
-  const englishUnit = /\bnearest\s+0?\.(0*)1(?![0-9])/iu.exec(text5);
+  const englishUnit = /\bnearest\s+0?\.(0*)1(?![0-9])/iu.exec(text6);
   if (englishUnit) return englishUnit[1].length + 1;
-  if (/四舍五入|\bround(?:ed|ing)?\b/iu.test(text5)) {
+  if (/四舍五入|\bround(?:ed|ing)?\b/iu.test(text6)) {
     const written = answer.trim().replace(/[０-９]/gu, (digit) => String.fromCharCode(digit.charCodeAt(0) - 65248)).replace(/[．。]/gu, ".");
     return /\.(\d+)$/u.exec(written)?.[1]?.length ?? 0;
   }
@@ -25458,7 +26294,7 @@ function validateLessonPlan(value2, options = {}) {
   return resolveLessonPlan(value2, options).plan;
 }
 function validateLessonPlanOutline(value2, expectedRequestParts = 0) {
-  const outline = record9(value2, "$lessonPlanOutline");
+  const outline = record10(value2, "$lessonPlanOutline");
   allowedKeys(outline, ["version", "title", "goals", "teaching_strategies", "numbers", "request_coverage", "course_visuals", "sections", "close"], "$lessonPlanOutline");
   if (expectedRequestParts > 0 && outline.course_visuals === void 0) {
     fail3(
@@ -25485,7 +26321,7 @@ function validateLessonPlanOutline(value2, expectedRequestParts = 0) {
   const declarationsBySection = [];
   sections.forEach((entry, index) => {
     const path = `$lessonPlanOutline.sections[${index}]`;
-    const section = record9(entry, path);
+    const section = record10(entry, path);
     allowedKeys(section, ["purpose", "allowed_capabilities", "reusable_items"], path);
     nonEmptyString(section.purpose, `${path}.purpose`, 480);
     const allowedCapabilities = array(section.allowed_capabilities, `${path}.allowed_capabilities`);
@@ -25499,7 +26335,7 @@ function validateLessonPlanOutline(value2, expectedRequestParts = 0) {
     if (declarations.length > 32) fail3("LESSON_PLAN_REUSABLE", `${path}.reusable_items`, "expected at most 32 reusable items");
     declarationsBySection.push(declarations.map((declarationValue, declarationIndex) => {
       const declarationPath = `${path}.reusable_items[${declarationIndex}]`;
-      const declaration = record9(declarationValue, declarationPath);
+      const declaration = record10(declarationValue, declarationPath);
       allowedKeys(declaration, ["kind", "board_kind", "capability"], declarationPath);
       if (!["board_item", "connection", "group"].includes(String(declaration.kind))) fail3("LESSON_PLAN_REUSABLE", `${declarationPath}.kind`, "unsupported reusable item kind");
       if (declaration.kind === "board_item") {
@@ -25524,7 +26360,7 @@ function validateLessonPlanOutline(value2, expectedRequestParts = 0) {
   const secondCardsByCapability = /* @__PURE__ */ new Set();
   courseVisuals.forEach((entry, index) => {
     const path = `$lessonPlanOutline.course_visuals[${index}]`;
-    const visual = record9(entry, path);
+    const visual = record10(entry, path);
     allowedKeys(visual, ["capability", "create_section", "use_sections", "relation", "related_visual", "reusable_item"], path);
     const visualCapability = capability(visual.capability, `${path}.capability`);
     const createSection = positiveIndex(visual.create_section, `${path}.create_section`);
@@ -25576,7 +26412,7 @@ function validateLessonPlanOutline(value2, expectedRequestParts = 0) {
     const seen = /* @__PURE__ */ new Set();
     coverage.forEach((entry, index) => {
       const path = `$lessonPlanOutline.request_coverage[${index}]`;
-      const item = record9(entry, path);
+      const item = record10(entry, path);
       allowedKeys(item, ["request_part", "treatment", "sections", "reason"], path);
       const requestPart = positiveIndex(item.request_part, `${path}.request_part`);
       if (expectedRequestParts > 0 && requestPart > expectedRequestParts) fail3("LESSON_PLAN_REQUEST_COVERAGE", `${path}.request_part`, "request part is unavailable");
@@ -25605,7 +26441,7 @@ function validateLessonPlanOutline(value2, expectedRequestParts = 0) {
       }
     }
   }
-  const close = record9(outline.close, "$lessonPlanOutline.close");
+  const close = record10(outline.close, "$lessonPlanOutline.close");
   allowedKeys(close, ["summary", "focus"], "$lessonPlanOutline.close");
   nonEmptyString(close.summary, "$lessonPlanOutline.close.summary", 1200);
   const closeFocus = array(close.focus, "$lessonPlanOutline.close.focus");
@@ -25632,7 +26468,7 @@ function validateLessonPlanOutline(value2, expectedRequestParts = 0) {
   return structuredClone(value2);
 }
 function assembleLessonPlan(outlineValue, draftValues, options = {}) {
-  const outline = record9(validateLessonPlanOutline(outlineValue), "$lessonPlanOutline");
+  const outline = record10(validateLessonPlanOutline(outlineValue), "$lessonPlanOutline");
   allowedKeys(outline, ["version", "title", "goals", "teaching_strategies", "numbers", "request_coverage", "course_visuals", "sections", "close"], "$lessonPlanOutline");
   if (outline.version !== LESSON_PLAN_VERSION) {
     fail3("LESSON_PLAN_VERSION", "$lessonPlanOutline.version", `expected '${LESSON_PLAN_VERSION}'`);
@@ -25645,7 +26481,7 @@ function assembleLessonPlan(outlineValue, draftValues, options = {}) {
   }
   sections.forEach((entry, index) => {
     const path = `$lessonPlanOutline.sections[${index}]`;
-    const section = record9(entry, path);
+    const section = record10(entry, path);
     allowedKeys(section, ["purpose", "allowed_capabilities", "reusable_items"], path);
     nonEmptyString(section.purpose, `${path}.purpose`, 480);
     const allowedCapabilities = array(section.allowed_capabilities, `${path}.allowed_capabilities`);
@@ -25657,7 +26493,7 @@ function assembleLessonPlan(outlineValue, draftValues, options = {}) {
     });
     if (section.reusable_items !== void 0) {
       array(section.reusable_items, `${path}.reusable_items`).forEach((entry2, reusableIndex) => {
-        const declaration = record9(entry2, `${path}.reusable_items[${reusableIndex}]`);
+        const declaration = record10(entry2, `${path}.reusable_items[${reusableIndex}]`);
         if (declaration.capability !== void 0) {
           const value2 = capability(declaration.capability, `${path}.reusable_items[${reusableIndex}].capability`);
           if (!seenCapabilities.has(value2)) fail3("LESSON_PLAN_CAPABILITY", `${path}.reusable_items[${reusableIndex}].capability`, "reusable capability is not allowed for this section");
@@ -25665,7 +26501,7 @@ function assembleLessonPlan(outlineValue, draftValues, options = {}) {
       });
     }
   });
-  const close = record9(outline.close, "$lessonPlanOutline.close");
+  const close = record10(outline.close, "$lessonPlanOutline.close");
   allowedKeys(close, ["summary", "focus"], "$lessonPlanOutline.close");
   nonEmptyString(close.summary, "$lessonPlanOutline.close.summary", 1200);
   const outlineFocus = array(close.focus, "$lessonPlanOutline.close.focus");
@@ -25687,7 +26523,7 @@ function assembleLessonPlan(outlineValue, draftValues, options = {}) {
   const bySection = /* @__PURE__ */ new Map();
   drafts.forEach((entry, index) => {
     const path = `$lessonPlanSectionDrafts[${index}]`;
-    const draft = record9(entry, path);
+    const draft = record10(entry, path);
     allowedKeys(draft, ["version", "section", "moments", "student_activities"], path);
     if (draft.version !== LESSON_PLAN_VERSION) fail3("LESSON_PLAN_VERSION", `${path}.version`, `expected '${LESSON_PLAN_VERSION}'`);
     const section = positiveIndex(draft.section, `${path}.section`);
@@ -25698,11 +26534,11 @@ function assembleLessonPlan(outlineValue, draftValues, options = {}) {
     const outlineSection = sections[section - 1];
     const allowedCapabilities = new Set(array(outlineSection.allowed_capabilities, `$lessonPlanOutline.sections[${section - 1}].allowed_capabilities`));
     array(draft.moments, `${path}.moments`).forEach((momentValue, momentIndex) => {
-      const moment = record9(momentValue, `${path}.moments[${momentIndex}]`);
+      const moment = record10(momentValue, `${path}.moments[${momentIndex}]`);
       array(moment.actions, `${path}.moments[${momentIndex}].actions`).forEach((actionValue, actionIndex) => {
-        const action = record9(actionValue, `${path}.moments[${momentIndex}].actions[${actionIndex}]`);
+        const action = record10(actionValue, `${path}.moments[${momentIndex}].actions[${actionIndex}]`);
         if (action.action !== "create" || action.kind !== "visual") return;
-        const content = record9(action.content, `${path}.moments[${momentIndex}].actions[${actionIndex}].content`);
+        const content = record10(action.content, `${path}.moments[${momentIndex}].actions[${actionIndex}].content`);
         if (!allowedCapabilities.has(content.capability)) {
           fail3("LESSON_PLAN_CAPABILITY", `${path}.moments[${momentIndex}].actions[${actionIndex}].content.capability`, "visual capability is not allowed by the course outline");
         }
@@ -25741,9 +26577,9 @@ function cardIdentity(kind, content) {
       return;
     }
     if (!value2 || typeof value2 !== "object") return;
-    const record10 = value2;
-    if (typeof record10.as === "string" && !fragments.has(record10.as)) fragments.set(record10.as, `part-${fragments.size}`);
-    Object.values(record10).forEach(collect);
+    const record11 = value2;
+    if (typeof record11.as === "string" && !fragments.has(record11.as)) fragments.set(record11.as, `part-${fragments.size}`);
+    Object.values(record11).forEach(collect);
   };
   collect(content);
   const localReference = (value2) => {
@@ -25843,7 +26679,7 @@ var FEATURE_Y_MARGIN = 0.5;
 var EDGE_INSET = 0.08;
 var EXTREME_ALLOWANCE = 1.5;
 var EQUAL_ASPECT = { min: 0.5, max: 2 };
-function finite2(value2) {
+function finite3(value2) {
   return Number.isFinite(value2) && Math.abs(value2) < 1e12;
 }
 function span2(range) {
@@ -25858,14 +26694,14 @@ function union(a, b) {
   if (!b) return a;
   return { min: Math.min(a.min, b.min), max: Math.max(a.max, b.max) };
 }
-function niceStep(raw) {
+function niceStep2(raw) {
   if (!(raw > 0) || !Number.isFinite(raw)) return 1;
   const power2 = 10 ** Math.floor(Math.log10(raw));
   const normalized = raw / power2;
   return ([1, 2, 2.5, 5, 10].find((value2) => normalized <= value2 + 1e-9) ?? 10) * power2;
 }
 function snap3(range, unit5 = 1) {
-  const step = unit5 === 1 ? niceStep(span2(range) / 20) : unit5 * Math.max(1, Math.round(span2(range) / unit5 / 8));
+  const step = unit5 === 1 ? niceStep2(span2(range) / 20) : unit5 * Math.max(1, Math.round(span2(range) / unit5 / 8));
   const round = (value2) => Number(value2.toPrecision(12));
   return { min: round(Math.floor(range.min / step + 1e-9) * step), max: round(Math.ceil(range.max / step - 1e-9) * step) };
 }
@@ -25909,12 +26745,12 @@ function affineArgument(argument, variables) {
   if (stack.length === 1 && result && Number.isFinite(result.offset) && Number.isFinite(result.slope) && Math.abs(result.slope) >= 1e-9) return result;
 }
 function periodOf(expression, state) {
-  const calls = [...expression.matchAll(/\b(sin|cos|tan)\s*\(/gu)];
-  if (!calls.length) return;
+  const calls2 = [...expression.matchAll(/\b(sin|cos|tan)\s*\(/gu)];
+  if (!calls2.length) return;
   const periods = [];
   let rest = "";
   let cursor = 0;
-  for (const match of calls) {
+  for (const match of calls2) {
     if (match.index < cursor) return;
     const start = match.index + match[0].length;
     let end = start, depth = 1;
@@ -25953,7 +26789,7 @@ function linearSlopeOf(curve) {
   return slope;
 }
 function isCircularArc(curve, scan) {
-  const xs = Array.from({ length: 41 }, (_, index) => scan.min + span2(scan) * index / 40).filter((x) => finite2(curve(x)));
+  const xs = Array.from({ length: 41 }, (_, index) => scan.min + span2(scan) * index / 40).filter((x) => finite3(curve(x)));
   if (xs.length < 6) return false;
   const points = xs.map((x) => ({ x, y: curve(x) }));
   const [p, q, r] = [points[0], points[Math.floor(points.length / 2)], points.at(-1)];
@@ -25979,7 +26815,7 @@ function analyse(curve, scan) {
   const xs = Array.from({ length: count + 1 }, (_, index) => scan.min + span2(scan) * index / count);
   const ys = xs.map(curve);
   const features = [];
-  const magnitudes = ys.filter(finite2).map(Math.abs).sort((a, b) => a - b);
+  const magnitudes = ys.filter(finite3).map(Math.abs).sort((a, b) => a - b);
   const typical = Math.max(1, magnitudes[Math.floor(magnitudes.length / 2)] ?? 1);
   const known = (x) => features.some((feature) => Math.abs(feature.x - x) < SCAN_STEP);
   const poleAt = (x0) => {
@@ -25994,33 +26830,33 @@ function analyse(curve, scan) {
     return growing >= 3 && previous > 1e3 * typical;
   };
   const holeAt = (x0) => {
-    if (finite2(curve(x0))) return;
+    if (finite3(curve(x0))) return;
     const left = curve(x0 - 1e-7), right = curve(x0 + 1e-7);
-    if (finite2(left) && finite2(right) && Math.abs(left - right) < 1e-4 * Math.max(1, Math.abs(left))) return { x: x0, y: (left + right) / 2 };
+    if (finite3(left) && finite3(right) && Math.abs(left - right) < 1e-4 * Math.max(1, Math.abs(left))) return { x: x0, y: (left + right) / 2 };
   };
   for (let x = Math.ceil(scan.min * 2) / 2; x <= scan.max; x += 0.5) {
     const at2 = Number(x.toFixed(6));
     const hole = holeAt(at2);
     if (hole) features.push({ kind: "hole", ...hole });
-    else if (!finite2(curve(at2)) && finite2(curve(at2 - 0.01)) && finite2(curve(at2 + 0.01)) && poleAt(at2)) features.push({ kind: "pole", x: at2 });
+    else if (!finite3(curve(at2)) && finite3(curve(at2 - 0.01)) && finite3(curve(at2 + 0.01)) && poleAt(at2)) features.push({ kind: "pole", x: at2 });
   }
   for (let index = 1; index < xs.length; index += 1) {
     const [x0, x1, y0, y1] = [xs[index - 1], xs[index], ys[index - 1], ys[index]];
-    if (finite2(y0) !== finite2(y1)) {
+    if (finite3(y0) !== finite3(y1)) {
       const before = ys.slice(Math.max(0, index - 4), index), after = ys.slice(index, index + 4);
-      if (before.every((v) => finite2(v) === finite2(y0)) && after.every((v) => finite2(v) === finite2(y1))) {
-        const inside = finite2(y0) ? x0 : x1, outside = finite2(y0) ? x1 : x0;
-        const edge = bisect((x) => finite2(curve(x)), inside, outside);
+      if (before.every((v) => finite3(v) === finite3(y0)) && after.every((v) => finite3(v) === finite3(y1))) {
+        const inside = finite3(y0) ? x0 : x1, outside = finite3(y0) ? x1 : x0;
+        const edge = bisect((x) => finite3(curve(x)), inside, outside);
         if (!known(edge)) {
           const direction = inside > outside ? 1 : -1;
           const near3 = curve(edge + direction * 1e-9), farther = curve(edge + direction * 1e-6);
-          const bounded = finite2(near3) && finite2(farther) && Math.abs(near3 - farther) <= 0.05 * Math.max(1, Math.abs(farther));
+          const bounded = finite3(near3) && finite3(farther) && Math.abs(near3 - farther) <= 0.05 * Math.max(1, Math.abs(farther));
           features.push({ kind: "edge", x: edge, ...bounded ? { y: near3 } : {} });
         }
       }
       continue;
     }
-    if (!finite2(y0) || !finite2(y1)) continue;
+    if (!finite3(y0) || !finite3(y1)) continue;
     if (y0 === 0) {
       if (!known(x0)) features.push({ kind: "root", x: x0, y: 0 });
     } else if (Math.sign(y0) * Math.sign(y1) < 0) {
@@ -26041,7 +26877,7 @@ function analyse(curve, scan) {
     }
     if (index >= 2) {
       const yPrev = ys[index - 2];
-      if (finite2(yPrev) && (y0 - yPrev) * (y1 - y0) < 0) {
+      if (finite3(yPrev) && (y0 - yPrev) * (y1 - y0) < 0) {
         const maximum = y0 > yPrev;
         let a = xs[index - 2], b = x1;
         const ratio2 = (Math.sqrt(5) - 1) / 2;
@@ -26052,14 +26888,14 @@ function analyse(curve, scan) {
         }
         const x = (a + b) / 2, y = curve(x);
         if (!known(x)) {
-          if (finite2(y) && !poleAt(x)) features.push({ kind: "extremum", x, y });
+          if (finite3(y) && !poleAt(x)) features.push({ kind: "extremum", x, y });
           else features.push({ kind: "pole", x });
         }
       }
     }
   }
   const intercept = curve(0);
-  if (finite2(intercept) && scan.min <= 0 && scan.max >= 0 && !features.some((f) => f.kind === "hole" && f.x === 0)) {
+  if (finite3(intercept) && scan.min <= 0 && scan.max >= 0 && !features.some((f) => f.kind === "hole" && f.x === 0)) {
     features.push({ kind: "intercept", x: 0, y: intercept });
   }
   return features;
@@ -26074,7 +26910,7 @@ function intersections(curves, scan) {
       for (let index = 1; index <= count; index += 1) {
         const x = scan.min + span2(scan) * index / count;
         const current = difference(x);
-        if (finite2(previous) && finite2(current) && Math.sign(previous) * Math.sign(current) < 0) {
+        if (finite3(previous) && finite3(current) && Math.sign(previous) * Math.sign(current) < 0) {
           let a = x - span2(scan) / count, b = x, fa = previous;
           for (let step = 0; step < 60; step += 1) {
             const mid = (a + b) / 2, fm = difference(mid);
@@ -26084,7 +26920,7 @@ function intersections(curves, scan) {
             } else b = mid;
           }
           const at2 = (a + b) / 2, y = curves[i](at2);
-          if (finite2(y) && Math.abs(difference(at2)) < 1e-6 * Math.max(1, Math.abs(y))) found.push({ kind: "intersection", x: at2, y });
+          if (finite3(y) && Math.abs(difference(at2)) < 1e-6 * Math.max(1, Math.abs(y))) found.push({ kind: "intersection", x: at2, y });
         }
         previous = current;
       }
@@ -26123,7 +26959,7 @@ function planPlotView(input) {
       return Number.NaN;
     }
   };
-  const naturalStart = quantityX && compiled.every((_, index) => finite2(curveAt(index, initial)(1e-9))) && teaching.every((point) => point.x >= 0) && !(input.requested?.x?.min !== void 0 && input.requested.x.min < 0);
+  const naturalStart = quantityX && compiled.every((_, index) => finite3(curveAt(index, initial)(1e-9))) && teaching.every((point) => point.x >= 0) && !(input.requested?.x?.min !== void 0 && input.requested.x.min < 0);
   const scan = naturalStart ? { min: 0, max: 2 * SCAN_HALF_WIDTH } : { min: -SCAN_HALF_WIDTH, max: SCAN_HALF_WIDTH };
   const focus = teaching.length ? teaching.reduce((sum, point) => sum + point.x, 0) / teaching.length : naturalStart ? 0 : 0;
   const describe = (state) => {
@@ -26173,13 +27009,13 @@ function planPlotView(input) {
     for (const end of candidates) {
       if (items.every((item) => {
         const start = item.curve(0), value2 = item.curve(end);
-        if (!finite2(start) || !finite2(value2)) return false;
+        if (!finite3(start) || !finite3(value2)) return false;
         return Math.abs(start) > 1e-9 ? Math.abs(value2 - start) >= 2 * Math.abs(start) : end >= MIN_SPAN;
       })) return end;
     }
     return MIN_SPAN;
   };
-  const undefinedBeyond = (items, edge, direction) => items.every((item) => [0.01, 0.1, 1].every((step) => !finite2(item.curve(edge + direction * step))));
+  const undefinedBeyond = (items, edge, direction) => items.every((item) => [0.01, 0.1, 1].every((step) => !finite3(item.curve(edge + direction * step))));
   const xWindow = (items, features) => {
     const selected = items.map((item) => item.features.filter(features));
     let range = hull([
@@ -26224,7 +27060,7 @@ function planPlotView(input) {
         const t = range.min + span2(range) * i / 400;
         if (avoid.some((x2) => Math.abs(t - x2) < guard)) continue;
         const value2 = item.curve(t);
-        if (finite2(value2)) values.push(value2);
+        if (finite3(value2)) values.push(value2);
       }
     };
     for (const item of items) {
@@ -26274,7 +27110,7 @@ function planPlotView(input) {
   let acceptedX = false;
   if (requestedX && (requestedX.min !== void 0 || requestedX.max !== void 0)) {
     const proposal = { min: requestedX.min ?? x.min, max: requestedX.max ?? x.max };
-    const curveFinite = proposal.max > proposal.min && base.some((item) => Array.from({ length: 41 }, (_, i) => item.curve(proposal.min + span2(proposal) * i / 40)).filter(finite2).length >= 10);
+    const curveFinite = proposal.max > proposal.min && base.some((item) => Array.from({ length: 41 }, (_, i) => item.curve(proposal.min + span2(proposal) * i / 40)).filter(finite3).length >= 10);
     const keepsTeaching = teaching.every((point) => point.x >= proposal.min && point.x <= proposal.max);
     const tooWide = span2(proposal) > 4 * Math.max(span2(x), MIN_SPAN);
     if (curveFinite && keepsTeaching && !tooWide) {
@@ -26294,7 +27130,7 @@ function planPlotView(input) {
       ...kept.filter((feature) => feature.y !== void 0 && feature.x >= x.min && feature.x <= x.max && feature.kind !== "intercept").map((feature) => feature.y),
       ...teaching.map((point) => point.y)
     ]);
-    const samples = base.flatMap((item) => Array.from({ length: 81 }, (_, i) => item.curve(x.min + span2(x) * i / 80))).filter(finite2);
+    const samples = base.flatMap((item) => Array.from({ length: 81 }, (_, i) => item.curve(x.min + span2(x) * i / 80))).filter(finite3);
     const inside = samples.filter((value2) => value2 >= proposal.min && value2 <= proposal.max).length;
     const keeps = !mustY || mustY.min >= proposal.min && mustY.max <= proposal.max;
     if (proposal.max > proposal.min && keeps && inside >= samples.length * 0.3) {
@@ -26343,9 +27179,9 @@ function planPlotView(input) {
 function pluginTokens(tokens) {
   return tokens.map((token) => token.kind === "number" ? { kind: "variable", name: variableAlias(token.number) } : token);
 }
-function reported(derive) {
+function reported(derive3) {
   try {
-    return derive();
+    return derive3();
   } catch (error) {
     if (error instanceof PlotDerivationRefusal) throw new LessonPlanError("LESSON_PLAN_CAPABILITY_PARAMETER", error.path, error.message);
     throw error;
@@ -26641,18 +27477,18 @@ function compileFunctionPlot(base, content, role, placement, plan, path) {
   if (barMarks.length) {
     const want = { domain: barMarks.includes("domain"), range: barMarks.includes("range") };
     const variables = curveParameters.map((parameter) => parameter.name);
-    const bounds = Object.fromEntries(curveParameters.map((parameter) => {
+    const bounds2 = Object.fromEntries(curveParameters.map((parameter) => {
       const reached = [parameter.min, parameter.max, parameter.initial, ...demonstrations.map((state) => state[parameter.name])];
       return [parameter.name, [Math.min(...reached), Math.max(...reached)]];
     }));
-    const sign = (text5) => {
-      const interval = intervalOf(text5, bounds);
+    const sign = (text6) => {
+      const interval = intervalOf(text6, bounds2);
       const proved = signOf(interval);
       if (proved === "unknown") return proved;
-      const f = compileMathExpression(text5, variables);
-      const corners = variables.reduce((states, name) => states.flatMap((state) => bounds[name].map((value2) => ({ ...state, [name]: value2 }))), [{}]);
+      const f = compileMathExpression(text6, variables);
+      const corners = variables.reduce((states, name) => states.flatMap((state) => bounds2[name].map((value2) => ({ ...state, [name]: value2 }))), [{}]);
       const inside = Array.from({ length: 32 }, (_, index) => Object.fromEntries(variables.map((name, position) => {
-        const [lo, hi] = bounds[name];
+        const [lo, hi] = bounds2[name];
         return [name, lo + (hi - lo) * ((index + 1) * (position + 2) * 0.6180339887 % 1)];
       })));
       for (const state of [...corners.slice(0, 64), ...inside]) {
@@ -26740,9 +27576,9 @@ function secondSampleTwoRight(plan, sampleNumber, expression, creationMoments, p
     ends: [d.min, d.max].map(point)
   };
 }
-function leftOutWhenRefused(derive) {
+function leftOutWhenRefused(derive3) {
   try {
-    derive();
+    derive3();
     return true;
   } catch (error) {
     if (error instanceof LessonPlanError && error.code === "LESSON_PLAN_CAPABILITY_PARAMETER") return false;
@@ -26754,15 +27590,15 @@ function appendBars(action, bars, initial, labels) {
   const intervals = [];
   const bindings = [...content.bindings ?? []];
   const variables = Object.keys(initial);
-  const reads = (text5) => /\bnumber_\d+\b/u.test(text5);
+  const reads = (text6) => /\bnumber_\d+\b/u.test(text6);
   const labelled = /* @__PURE__ */ new Set();
   bars.forEach((bar, index) => {
     const as = `${bar.axis === "x" ? "domain" : "range"}-${index + 1}`;
-    const end = (text5) => {
-      if (text5 === null) return null;
+    const end = (text6) => {
+      if (text6 === null) return null;
       let value2 = Number.NaN;
       try {
-        value2 = compileMathExpression(text5, variables)(initial);
+        value2 = compileMathExpression(text6, variables)(initial);
       } catch {
       }
       return Number.isFinite(value2) ? Number(value2.toPrecision(12)) : 0;
@@ -26778,8 +27614,8 @@ function appendBars(action, bars, initial, labels) {
       ...!labelled.has(bar.axis) || bar.alternative ? { label: labels(bar.axis === "x" ? "\u5B9A\u4E49\u57DF" : "\u503C\u57DF") } : {}
     });
     labelled.add(bar.axis);
-    for (const [key, text5] of [["from", bar.from], ["to", bar.to]]) {
-      if (text5 !== null && reads(text5)) bindings.push({ target: `${as}.${key}`, expression: text5, hide_when_undefined: true });
+    for (const [key, text6] of [["from", bar.from], ["to", bar.to]]) {
+      if (text6 !== null && reads(text6)) bindings.push({ target: `${as}.${key}`, expression: text6, hide_when_undefined: true });
     }
   });
   content.intervals = intervals;
@@ -26796,9 +27632,9 @@ function plotPieces(value2, expressionCount, path) {
 }
 function pointYMatches(curve, written) {
   if (!Number.isFinite(curve)) return false;
-  const text5 = String(written);
-  const exponent = /e-(\d+)$/iu.exec(text5);
-  const mantissaDigits = text5.replace(/e.*$/iu, "").split(".")[1]?.length ?? 0;
+  const text6 = String(written);
+  const exponent = /e-(\d+)$/iu.exec(text6);
+  const mantissaDigits = text6.replace(/e.*$/iu, "").split(".")[1]?.length ?? 0;
   const digits = exponent ? mantissaDigits + Number(exponent[1]) : mantissaDigits;
   const tolerance = digits > 0 ? 0.5 * 10 ** -digits : 0;
   return Math.abs(curve - written) <= tolerance + 1e-9 * Math.max(1, Math.abs(written));
@@ -26815,7 +27651,7 @@ function appendMarks(action, marks, initial) {
   const points = [...content.points ?? []];
   const guides = [...content.guides ?? []];
   const bindings = [...content.bindings ?? []];
-  const reads = (text5) => text5 !== void 0 && /\bnumber_\d+\b/u.test(text5);
+  const reads = (text6) => text6 !== void 0 && /\bnumber_\d+\b/u.test(text6);
   for (const mark of marks) {
     const where = mark.at(initial);
     const keys = mark.kind === "point" ? ["x", "y"] : ["value"];
@@ -27195,12 +28031,12 @@ function compileCircleArea(base, content, role, placement, plan, path) {
   }));
 }
 var NUMBER_LINE_SPLITS = Array.from({ length: NUMBER_LINE_LIMITS.subdivisions }, (_unused, index) => index + 1);
-var exactDecimal = (parts) => {
+var exactDecimal2 = (parts) => {
   let rest = parts;
   for (const prime of [2, 5]) while (rest % prime === 0) rest /= prime;
   return rest === 1;
 };
-var onGrid = (value2, parts) => Math.abs(value2 * parts - Math.round(value2 * parts)) < 1e-9;
+var onGrid2 = (value2, parts) => Math.abs(value2 * parts - Math.round(value2 * parts)) < 1e-9;
 function numberLineLabelStyle(content, path) {
   const input = parameters(content);
   allowParameterKeys(input, ["title", "label_style"], path);
@@ -27218,11 +28054,11 @@ function numberLineFrame(values, grid, shown, labelStyle, path, fit = "margin") 
     if (max <= min) max = min + 1;
   }
   const span3 = max - min;
-  const holdAll = (count, of) => of.every((value2) => onGrid(value2 / count, 1));
+  const holdAll = (count, of) => of.every((value2) => onGrid2(value2 / count, 1));
   const ticksFor = (of) => {
     const whole2 = [1, ...COARSE_UNITS].find((count) => span3 / count <= 60 && holdAll(count, of));
     if (whole2) return { step: whole2, subdivisions: 1 };
-    const parts = NUMBER_LINE_SPLITS.find((count) => of.every((value2) => onGrid(value2, count)) && span3 * count <= NUMBER_LINE_LIMITS.ticks);
+    const parts = NUMBER_LINE_SPLITS.find((count) => of.every((value2) => onGrid2(value2, count)) && span3 * count <= NUMBER_LINE_LIMITS.ticks);
     return parts ? { step: 1, subdivisions: parts } : void 0;
   };
   const ticks = ticksFor(grid) ?? ticksFor(shown);
@@ -27242,7 +28078,7 @@ function numberLineFrame(values, grid, shown, labelStyle, path, fit = "margin") 
       subdivisions: ticks.subdivisions,
       labels: ticks.subdivisions > 1 ? "all" : "major",
       // Decimals only where they are exact (halves, fifths, tenths …): thirds stay fractions, never 0.333.
-      ...labelStyle === "decimal" && ticks.subdivisions > 1 && exactDecimal(ticks.subdivisions) ? { format: "decimal" } : {}
+      ...labelStyle === "decimal" && ticks.subdivisions > 1 && exactDecimal2(ticks.subdivisions) ? { format: "decimal" } : {}
     }
   };
 }
@@ -27295,23 +28131,23 @@ function compileNumberLineSolution(base, content, role, placement, plan, path) {
   if (!relation) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.relation`, `relation is one of ${SOLUTION_RELATION_NAMES.join(", ")}`);
   const numbers = content.numbers ?? [];
   if (numbers.length < relation.bounds) fail2("LESSON_PLAN_OUTLINE_VISUAL", `${path}.numbers`, `the relation ${String(input.relation)} needs ${relation.bounds} lesson number(s) for its boundaries`);
-  const bounds = numbers.slice(0, relation.bounds).map((number, index) => ({ number, definition: numberDefinition(plan, number, `${path}.numbers[${index}]`) }));
-  if (bounds.length === 2 && !(bounds[0].definition.initial < bounds[1].definition.initial)) {
+  const bounds2 = numbers.slice(0, relation.bounds).map((number, index) => ({ number, definition: numberDefinition(plan, number, `${path}.numbers[${index}]`) }));
+  if (bounds2.length === 2 && !(bounds2[0].definition.initial < bounds2[1].definition.initial)) {
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, "the first boundary (a) must be smaller than the second (b)");
   }
-  if (bounds.length === 2) {
-    const [first, second] = bounds.map(({ number, definition }) => [definition.initial, ...lessonValues(plan, number)]);
+  if (bounds2.length === 2) {
+    const [first, second] = bounds2.map(({ number, definition }) => [definition.initial, ...lessonValues(plan, number)]);
     if (!(Math.max(...first) < Math.min(...second))) {
       fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, "every value the lesson gives the first boundary (a) must stay smaller than every value it gives the second (b)");
     }
   }
-  const values = bounds.flatMap(({ definition }) => [definition.min, definition.max, definition.initial]);
-  const steps = bounds.map(({ definition }) => definition.student_control?.step).filter((step) => typeof step === "number" && step > 0);
-  const shown = bounds.flatMap(({ number, definition }) => [definition.initial, ...lessonValues(plan, number)]);
+  const values = bounds2.flatMap(({ definition }) => [definition.min, definition.max, definition.initial]);
+  const steps = bounds2.map(({ definition }) => definition.student_control?.step).filter((step) => typeof step === "number" && step > 0);
+  const shown = bounds2.flatMap(({ number, definition }) => [definition.initial, ...lessonValues(plan, number)]);
   const frame = numberLineFrame([...values, Math.min(...values) - 2, Math.max(...values) + 2], [...values, ...steps], shown, labelStyle, path, "tight");
   const at2 = (name) => {
     if (name === null) return null;
-    const bound = bounds[name === "a" ? 0 : 1];
+    const bound = bounds2[name === "a" ? 0 : 1];
     return { expression: variableAlias(bound.number), initial: bound.definition.initial };
   };
   const built = buildNumberLine({
@@ -27420,7 +28256,7 @@ function compileNumberLine(base, content, role, placement, plan, path) {
   const frame = numberLineFrame(values, grid, shown, labelStyle, path);
   const { step, subdivisions } = frame;
   const unit5 = step / subdivisions;
-  const whole2 = (value2) => onGrid(value2 / unit5, 1);
+  const whole2 = (value2) => onGrid2(value2 / unit5, 1);
   const reach = change ? Math.max(Math.abs(change.min), Math.abs(change.max)) : 0;
   const sliderStep = change?.student_control?.step;
   const hopsFit = change !== void 0 && [change.min, change.max, change.initial].every(whole2) && (sliderStep === void 0 || whole2(sliderStep)) && Math.ceil(reach / unit5 - 1e-9) <= NUMBER_LINE_LIMITS.hops;
@@ -27476,7 +28312,7 @@ function compileNumberLineSteps(base, content, role, placement, plan, path) {
   ];
   const frame = numberLineFrame(values, grid, shown, labelStyle, path);
   const unit5 = frame.step / frame.subdivisions;
-  const whole2 = (value2) => onGrid(value2 / unit5, 1);
+  const whole2 = (value2) => onGrid2(value2 / unit5, 1);
   const takes = moves.map((move, position) => move.student_control ? [move.min, move.max, move.initial] : [move.initial, ...lessonValues(plan, moveNumbers[position])]);
   const oneWay = takes.every((values2) => values2.every((value2) => value2 >= 0)) || takes.every((values2) => values2.every((value2) => value2 <= 0));
   const hops = oneWay && moves.every((move, position) => takes[position].every(whole2) && (move.student_control?.step === void 0 || whole2(move.student_control.step)) && Math.ceil(Math.max(...takes[position].map(Math.abs)) / unit5 - 1e-9) <= NUMBER_LINE_LIMITS.hops);
@@ -27511,17 +28347,17 @@ var REGULAR_SIDES = { min: 3, max: 8 };
 var SOLID_MEASURES = ["volume", "surface_area", "counts"];
 function modelSolid(value2, path, adjustments) {
   if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", path, "expected a solid: its shape and sizes");
-  const record10 = value2;
-  if (!SOLID_SHAPES.includes(record10.shape)) {
+  const record11 = value2;
+  if (!SOLID_SHAPES.includes(record11.shape)) {
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.shape`, `expected one of ${SOLID_SHAPES.join(", ")}`);
   }
-  const solid = { shape: record10.shape };
+  const solid = { shape: record11.shape };
   const used = SHAPE_SIZES[solid.shape];
   for (const key of SOLID_SIZES) {
-    const size = record10[key];
+    const size = record11[key];
     if (size === void 0 || size === null) continue;
     const round = solid.shape === "cylinder" || solid.shape === "cone" || solid.shape === "sphere" || solid.shape === "hemisphere";
-    if (!used.includes(key) && (size === 0 || key === "sides" && round || key === "top_radius" && solid.shape === "cylinder" && size === record10.radius)) {
+    if (!used.includes(key) && (size === 0 || key === "sides" && round || key === "top_radius" && solid.shape === "cylinder" && size === record11.radius)) {
       adjustments.push({ reason: "solid_unused_size", detail: `${path}.${key}: ${String(size)} on a ${solid.shape}, not used` });
       continue;
     }
@@ -27700,8 +28536,8 @@ function compileFractionModel(base, content, role, placement, plan, path) {
   if (!Array.isArray(written) || written.length !== count) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions`, `${view} shows ${count === 2 ? "two fractions" : "one fraction"}`);
   const fractions = written.map((item, index) => {
     const at2 = `${path}.fractions[${index}]`;
-    const record10 = item && typeof item === "object" && !Array.isArray(item) ? item : fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "expected {numerator, denominator}");
-    const numerator = record10.numerator, denominator = record10.denominator;
+    const record11 = item && typeof item === "object" && !Array.isArray(item) ? item : fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "expected {numerator, denominator}");
+    const numerator = record11.numerator, denominator = record11.denominator;
     if (typeof numerator !== "number" || !Number.isInteger(numerator) || numerator < 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.numerator`, "the numerator is a whole number of parts, 0 or more");
     if (typeof denominator !== "number" || !Number.isInteger(denominator) || denominator < 1) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.denominator`, "the denominator is a whole number of equal parts, 1 or more");
     return { numerator, denominator };
@@ -27834,21 +28670,21 @@ function compileBaseTenTrade(base, content, role, placement, plan, path) {
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, `a lesson has one trading mat: this lesson's is on lesson numbers ${(first.content.numbers ?? []).join(", ")}`, "base_ten_trade");
   }
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
-  const text5 = BASE_TEN_TEXT[language];
+  const text6 = BASE_TEN_TEXT[language];
   const state = baseTenState(start);
   const columns = state.length;
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_");
   const counts = state.map((_, place5) => numbers[place5] !== void 0 ? variableAlias(numbers[place5]) : `${stem}_hundreds`);
   const trays = [`${stem}_tray_ones`, `${stem}_tray_tens`].slice(0, columns - 1);
   const variables = [
-    ...trays.map((as, place5) => ({ as, initial: 0, min: 0, max: BASE_TEN_TRADE_LIMITS.tray, label: text5.tray[place5] })),
-    ...columns === 3 && numbers[2] === void 0 ? [{ as: counts[2], initial: 0, min: 0, max: BASE_TEN_TRADE_LIMITS.drawn[2], label: text5.hundreds }] : []
+    ...trays.map((as, place5) => ({ as, initial: 0, min: 0, max: BASE_TEN_TRADE_LIMITS.tray, label: text6.tray[place5] })),
+    ...columns === 3 && numbers[2] === void 0 ? [{ as: counts[2], initial: 0, min: 0, max: BASE_TEN_TRADE_LIMITS.drawn[2], label: text6.hundreds }] : []
   ];
   const built = buildBaseTenTrade({
     as: base,
     role,
     place: placement,
-    title: text5.title[columns - 2],
+    title: text6.title[columns - 2],
     ...language === "zh-CN" ? { language } : {},
     columns,
     places: state.map((count, place5) => ({
@@ -27933,7 +28769,7 @@ function compilePlaceValueChart(base, content, role, placement, plan, path) {
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, `a lesson has one place-value chart: this lesson's is on lesson numbers ${(first.content.numbers ?? []).join(", ")}`, "place_value_chart");
   }
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
-  const text5 = PLACE_VALUE_TEXT[language];
+  const text6 = PLACE_VALUE_TEXT[language];
   const [number, practice] = values.map((value2) => Math.round(value2 * 1e3));
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const { top_place, decimals } = placeValueColumnsFor([number, ...practice !== void 0 ? [practice] : []], language);
@@ -27964,12 +28800,12 @@ function compilePlaceValueChart(base, content, role, placement, plan, path) {
   });
   const variables = [
     // From the smaller to the larger of the two numbers: OLL checks the card at both ends.
-    ...practice !== void 0 ? [{ as: numberVariable, initial: number, min: Math.min(number, practice), max: Math.max(number, practice), label: text5.number }] : [],
+    ...practice !== void 0 ? [{ as: numberVariable, initial: number, min: Math.min(number, practice), max: Math.max(number, practice), label: text6.number }] : [],
     ...columns.flatMap((place5) => {
       const name = placeValueColumnName(place5, language);
       return [
-        { as: variableOf(place5, "count"), initial: startCount(place5), min: 0, max: 9, label: text5.count(name) },
-        ...mode === "apart" ? [{ as: variableOf(place5, "pulled"), initial: 0, min: 0, max: 9, label: text5.pulled(name) }] : []
+        { as: variableOf(place5, "count"), initial: startCount(place5), min: 0, max: 9, label: text6.count(name) },
+        ...mode === "apart" ? [{ as: variableOf(place5, "pulled"), initial: 0, min: 0, max: 9, label: text6.pulled(name) }] : []
       ];
     })
   ];
@@ -28056,7 +28892,7 @@ function compilePlaceValueTrade(base, content, role, placement, plan, path) {
   const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.content.capability === "place_value_trade");
   const isFirst = !first || first.action !== "create" || first.content === content;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
-  const text5 = PLACE_VALUE_TRADE_TEXT[language];
+  const text6 = PLACE_VALUE_TRADE_TEXT[language];
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const aVariable = `${stem}_a`, bVariable = `${stem}_b`, finishedVariable = `${stem}_finished`;
   const statusOf = (column) => `${stem}_${PLACE_VALUE_PLACE_ALIASES[column].replace(/-/gu, "_")}_status`;
@@ -28075,11 +28911,11 @@ function compilePlaceValueTrade(base, content, role, placement, plan, path) {
   const most = placeValueTradeColumnsMax(columns);
   const variables = [
     ...isFirst ? [
-      { as: aVariable, initial: a, min: 0, max: most, label: text5.a },
-      { as: bVariable, initial: b, min: 0, max: most, label: text5.b }
+      { as: aVariable, initial: a, min: 0, max: most, label: text6.a },
+      { as: bVariable, initial: b, min: 0, max: most, label: text6.b }
     ] : [],
-    { as: finishedVariable, initial: 0, min: 0, max: columns.length, label: text5.finished },
-    ...isFirst ? columns.map((column) => ({ as: statusOf(column), initial: 0, min: 0, max: placeValueTradeMaxStatus(operation), label: text5.status(placeValueColumnName(column, language)) })) : []
+    { as: finishedVariable, initial: 0, min: 0, max: columns.length, label: text6.finished },
+    ...isFirst ? columns.map((column) => ({ as: statusOf(column), initial: 0, min: 0, max: placeValueTradeMaxStatus(operation), label: text6.status(placeValueColumnName(column, language)) })) : []
   ];
   return {
     actions: built.actions,
@@ -28143,7 +28979,7 @@ function compileMakeTen(base, content, role, placement, plan, path) {
   const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.content.capability === "make_ten");
   const isFirst = !first || first.action !== "create" || first.content === content;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
-  const text5 = MAKE_TEN_TEXT[language];
+  const text6 = MAKE_TEN_TEXT[language];
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const name = (field) => `${stem}_${field}`;
   const bound = (field, initial) => isFirst || field === "filled" ? { expression: name(field), initial } : initial;
@@ -28160,11 +28996,11 @@ function compileMakeTen(base, content, role, placement, plan, path) {
   });
   const variables = [
     ...isFirst ? [
-      { as: name("a"), initial: a, min: 1, max: 9, label: text5.a },
-      { as: name("b"), initial: b, min: 1, max: 9, label: text5.b }
+      { as: name("a"), initial: a, min: 1, max: 9, label: text6.a },
+      { as: name("b"), initial: b, min: 1, max: 9, label: text6.b }
     ] : [],
-    { as: name("filled"), initial: start, min: 0, max: MAKE_TEN_PLACES, label: text5.filled },
-    ...isFirst ? [{ as: name("moved"), initial: 0, min: 0, max: MAKE_TEN_MAX_MOVED, label: text5.moved }] : []
+    { as: name("filled"), initial: start, min: 0, max: MAKE_TEN_PLACES, label: text6.filled },
+    ...isFirst ? [{ as: name("moved"), initial: 0, min: 0, max: MAKE_TEN_MAX_MOVED, label: text6.moved }] : []
   ];
   const path_ = makeTenPath(problem);
   return {
@@ -28228,7 +29064,7 @@ function compilePlaceValueTimesTen(base, content, role, placement, plan, path) {
   const first = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).find((action) => action.action === "create" && action.kind === "visual" && action.content.capability === "place_value_times_ten");
   const isFirst = !first || first.action !== "create" || first.content === content;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
-  const text5 = TIMES_TEN_TEXT[language];
+  const text6 = TIMES_TEN_TEXT[language];
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const name = (field) => `${stem}_${field}`;
   const rowFields = placeValueTimesTenRowFields(problem.g);
@@ -28252,11 +29088,11 @@ function compilePlaceValueTimesTen(base, content, role, placement, plan, path) {
   }
   const variables = [
     ...isFirst ? [
-      { as: name("amount"), initial: problem.amount, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text5.amount },
-      { as: name("target"), initial: problem.target, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text5.target }
+      { as: name("amount"), initial: problem.amount, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text6.amount },
+      { as: name("target"), initial: problem.target, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text6.target }
     ] : [],
-    { as: name("counted_in"), initial: problem.start, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text5.counted_in },
-    ...isFirst ? rowFields.map((field) => ({ as: name(field), initial: 0, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_ROWS, label: text5[field] })) : []
+    { as: name("counted_in"), initial: problem.start, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_VALUE, label: text6.counted_in },
+    ...isFirst ? rowFields.map((field) => ({ as: name(field), initial: 0, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_ROWS, label: text6[field] })) : []
   ];
   const path_ = timesTenPath(problem);
   const stated = found.question;
@@ -28326,7 +29162,7 @@ function compilePlaceValueCompare(base, content, role, placement, plan, path) {
   const card = found;
   const { pair, numbers: [A, B] } = card;
   const language = /^en(?:-|$)/iu.test(lessonTextLanguage(plan)) ? "en-US" : "zh-CN";
-  const text5 = COMPARE_TEXT[language];
+  const text6 = COMPARE_TEXT[language];
   const stem = base.replace(/[^A-Za-z0-9]+/gu, "_").toLowerCase();
   const name = (field) => `${stem}_${field}`;
   const built = buildPlaceValueCompare({
@@ -28344,13 +29180,13 @@ function compilePlaceValueCompare(base, content, role, placement, plan, path) {
   });
   const end = compareEnd(pair);
   const variables = [
-    { as: name("a"), initial: A.value, min: 0, max: PLACE_VALUE_COMPARE_MAX_VALUE, label: text5.a },
-    { as: name("b"), initial: B.value, min: 0, max: PLACE_VALUE_COMPARE_MAX_VALUE, label: text5.b },
-    { as: name("a_decimals"), initial: A.dec, min: 0, max: PLACE_VALUE_COMPARE_MAX_DECIMALS, label: text5.a_decimals },
-    { as: name("b_decimals"), initial: B.dec, min: 0, max: PLACE_VALUE_COMPARE_MAX_DECIMALS, label: text5.b_decimals },
-    { as: name("compared"), initial: 0, min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS + 1, label: text5.compared },
-    { as: name("marked"), initial: 0, min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS, label: text5.marked },
-    { as: name("signed"), initial: 0, min: 0, max: 1, label: text5.signed }
+    { as: name("a"), initial: A.value, min: 0, max: PLACE_VALUE_COMPARE_MAX_VALUE, label: text6.a },
+    { as: name("b"), initial: B.value, min: 0, max: PLACE_VALUE_COMPARE_MAX_VALUE, label: text6.b },
+    { as: name("a_decimals"), initial: A.dec, min: 0, max: PLACE_VALUE_COMPARE_MAX_DECIMALS, label: text6.a_decimals },
+    { as: name("b_decimals"), initial: B.dec, min: 0, max: PLACE_VALUE_COMPARE_MAX_DECIMALS, label: text6.b_decimals },
+    { as: name("compared"), initial: 0, min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS + 1, label: text6.compared },
+    { as: name("marked"), initial: 0, min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS, label: text6.marked },
+    { as: name("signed"), initial: 0, min: 0, max: 1, label: text6.signed }
   ];
   return {
     actions: built.actions,
@@ -28562,8 +29398,8 @@ var add4 = (a, b) => fraction2(a.n * b.d + b.n * a.d, a.d * b.d);
 var sub3 = (a, b) => fraction2(a.n * b.d - b.n * a.d, a.d * b.d);
 var mul2 = (a, b) => fraction2(a.n * b.n, a.d * b.d);
 var div = (a, b) => b.n === 0n ? void 0 : fraction2(a.n * b.d, a.d * b.n);
-function decimal(text5, negative) {
-  const plain2 = text5.replace(/,/g, "");
+function decimal(text6, negative) {
+  const plain2 = text6.replace(/,/g, "");
   const [whole2, part = ""] = plain2.split(".");
   const n = BigInt(`${whole2}${part}`) * (negative ? -1n : 1n);
   return fraction2(n, 10n ** BigInt(part.length));
@@ -28611,7 +29447,7 @@ var CLAUSE_END = /[!?。！？；;\n、]|\.(?!\d)|(?<!\d)[,，:：]|[,，:：](?
 var GLUE = /[A-Za-zα-ωπ%°²³⁰¹⁴⁵⁶⁷⁸⁹^′″\u0300-\u036f]/u;
 var NUMBER = /^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/u;
 var LOOKAHEAD = 40;
-function tokenize2(text5) {
+function tokenize2(text6) {
   const placed = [];
   let i = 0;
   const push = (token, length2) => {
@@ -28619,8 +29455,8 @@ function tokenize2(text5) {
     i += length2;
   };
   const previous = () => placed[placed.length - 1];
-  while (i < text5.length) {
-    const ch = text5[i];
+  while (i < text6.length) {
+    const ch = text6[i];
     if (ch === "\n" || ch === "\r") {
       push({ kind: "other", text: ch }, 1);
       continue;
@@ -28633,21 +29469,21 @@ function tokenize2(text5) {
       i += 1;
       continue;
     }
-    const ahead = text5.slice(i, i + LOOKAHEAD);
+    const ahead = text6.slice(i, i + LOOKAHEAD);
     const signed = /^[-−–‒－]\d/u.test(ahead) && previous()?.kind !== "num" && previous()?.text !== ")";
     const unsigned = signed ? ahead.slice(1) : ahead;
     const fractionNumber = /^(\d+)\/(\d+)(?![\d.,]?\d)/u.exec(unsigned);
     const number = fractionNumber ?? NUMBER.exec(unsigned);
     if (number) {
       const length2 = number[0].length + (signed ? 1 : 0);
-      const before = text5[i - 1] ?? "";
-      const after = text5[i + length2] ?? "";
+      const before = text6[i - 1] ?? "";
+      const after = text6[i + length2] ?? "";
       const value2 = fractionNumber ? div(decimal(fractionNumber[1], signed), decimal(fractionNumber[2], false)) : decimal(number[0], signed);
       if (!value2) {
         push({ kind: "other", text: number[0] }, length2);
         continue;
       }
-      push({ kind: "num", value: value2, glued: GLUE.test(before) || GLUE.test(after) || new RegExp("\\p{L}", "u").test(after), text: text5.slice(i, i + length2) }, length2);
+      push({ kind: "num", value: value2, glued: GLUE.test(before) || GLUE.test(after) || new RegExp("\\p{L}", "u").test(after), text: text6.slice(i, i + length2) }, length2);
       continue;
     }
     if (ch === "=" || ch === "\uFF1D") {
@@ -28659,7 +29495,7 @@ function tokenize2(text5) {
       continue;
     }
     const lower = ahead.toLowerCase();
-    const latinBoundary = (length2) => !/[A-Za-z]/u.test(text5[i + length2] ?? "");
+    const latinBoundary = (length2) => !/[A-Za-z]/u.test(text6[i + length2] ?? "");
     const wordOp = WORD_OPS.find(([word2]) => lower.startsWith(word2) && (!/[a-z]/u.test(word2[0]) || latinBoundary(word2.length)));
     if (wordOp) {
       push({ kind: "op", op: wordOp[1], text: wordOp[0] }, wordOp[0].length);
@@ -28725,15 +29561,15 @@ function holds2(exact, resultText, result, taskPlaces) {
   const cutOff = places >= 2 && towardZero && abs(difference.n) * scale2 < difference.d;
   return rounded || cutOff;
 }
-function praiseArithmetic(text5, options = {}) {
-  text5 = (text5 ?? "").replace(new RegExp("(?<=\\p{L})[\u2019\u2018](?=\\p{L})", "gu"), "'");
-  const tokens = tokenize2(text5);
+function praiseArithmetic(text6, options = {}) {
+  text6 = (text6 ?? "").replace(new RegExp("(?<=\\p{L})[\u2019\u2018](?=\\p{L})", "gu"), "'");
+  const tokens = tokenize2(text6);
   const claims = [];
-  const sentenceEnds = [...text5.matchAll(SENTENCE_END)].map((match) => match.index);
-  const clauseEnds = [...text5.matchAll(CLAUSE_END)].map((match) => match.index);
+  const sentenceEnds = [...text6.matchAll(SENTENCE_END)].map((match) => match.index);
+  const clauseEnds = [...text6.matchAll(CLAUSE_END)].map((match) => match.index);
   const span3 = (ends, start, end) => {
     let from = 0;
-    let to = text5.length;
+    let to = text6.length;
     for (const index of ends) {
       if (index < start) from = index + 1;
       else if (index >= end) {
@@ -28741,16 +29577,16 @@ function praiseArithmetic(text5, options = {}) {
         break;
       }
     }
-    return text5.slice(from, to);
+    return text6.slice(from, to);
   };
-  const betweenDigits = (token) => /\d/u.test(text5[token.at - 1] ?? "") && /\d/u.test(text5[token.at + 1] ?? "");
+  const betweenDigits = (token) => /\d/u.test(text6[token.at - 1] ?? "") && /\d/u.test(text6[token.at + 1] ?? "");
   tokens.forEach((token, e) => {
     if (token.kind !== "eq") return;
     const result = tokens[e + 1];
     if (result?.kind !== "num" || result.glued) return;
     const after = tokens[e + 2];
     if (after && /^[:：,]$/u.test(after.text) && betweenDigits(after)) return;
-    if (!ENDS_CLAUSE.test(text5.slice(result.end, result.end + LOOKAHEAD).replace(/^[ \t]+/u, ""))) return;
+    if (!ENDS_CLAUSE.test(text6.slice(result.end, result.end + LOOKAHEAD).replace(/^[ \t]+/u, ""))) return;
     const values = [];
     const ops = [];
     let k = e - 1;
@@ -28768,7 +29604,7 @@ function praiseArithmetic(text5, options = {}) {
     const before = tokens[k - 1];
     const chain = before?.kind === "eq" && before.symbol && (tokens[k - 2]?.kind === "num" || /^[)\]}|]$/u.test(tokens[k - 2]?.text ?? ""));
     if (before && (before.kind === "num" || operatorAt(tokens, k - 1) || chain || /^[([{|]$/u.test(before.text) || /^[:：,]$/u.test(before.text) && betweenDigits(before) || LABEL.test(before.text))) return;
-    const spacedEquals = !token.symbol || /\s/u.test(text5[token.at - 1] ?? "") || /\s/u.test(text5[token.end] ?? "");
+    const spacedEquals = !token.symbol || /\s/u.test(text6[token.at - 1] ?? "") || /\s/u.test(text6[token.end] ?? "");
     const opTokens = tokens.slice(k, e).filter((_t, index) => index % 2 === 1);
     if (spacedEquals && opTokens.some((op) => op.kind === "op" && op.op === "-" && op.text !== "\u2212" && betweenDigits(op))) return;
     const spoken = opTokens.some((op) => !(op.text in SYMBOL_OPS));
@@ -28780,7 +29616,7 @@ function praiseArithmetic(text5, options = {}) {
     const clause = span3(clauseEnds, start, end);
     const sentence = span3(sentenceEnds, start, end);
     if (NEGATED.test(clause) || ASKED_CLAUSE.test(clause) || ASKED_SENTENCE.test(sentence) || ROUNDED.test(sentence) || ops.includes("/") && REMAINDER.test(sentence)) return;
-    claims.push({ text: text5.slice(start, end).trim(), holds: holds2(exact, result.text, result.value, options.places) });
+    claims.push({ text: text6.slice(start, end).trim(), holds: holds2(exact, result.text, result.value, options.places) });
   });
   return {
     verdict: claims.length === 0 ? "none" : claims.every((claim) => claim.holds) ? "true" : "false",
@@ -29920,9 +30756,9 @@ function inlinedSchemaBytes(schema) {
   const expand = (value2, depth) => {
     if (Array.isArray(value2)) return value2.map((item) => expand(item, depth));
     if (!value2 || typeof value2 !== "object") return value2;
-    const record10 = value2;
-    if (typeof record10.$ref === "string" && depth < 32) return expand(definitions[record10.$ref.split("/").at(-1)], depth + 1);
-    return Object.fromEntries(Object.entries(record10).filter(([key]) => key !== "$defs").map(([key, child]) => [key, expand(child, depth)]));
+    const record11 = value2;
+    if (typeof record11.$ref === "string" && depth < 32) return expand(definitions[record11.$ref.split("/").at(-1)], depth + 1);
+    return Object.fromEntries(Object.entries(record11).filter(([key]) => key !== "$defs").map(([key, child]) => [key, expand(child, depth)]));
   };
   return Buffer.byteLength(JSON.stringify(expand(schema, 0)));
 }
@@ -29948,17 +30784,17 @@ function vertexCompatible(value2) {
   let usesDecimal = false;
   const visit = (candidate) => {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return;
-    const record10 = candidate;
-    delete record10.minItems;
-    delete record10.maxItems;
-    delete record10[LESSON_NUMBER_NAME_MARK];
-    if (record10.type === "number") {
+    const record11 = candidate;
+    delete record11.minItems;
+    delete record11.maxItems;
+    delete record11[LESSON_NUMBER_NAME_MARK];
+    if (record11.type === "number") {
       usesDecimal = true;
-      for (const key of Object.keys(record10)) delete record10[key];
-      record10.$ref = "#/$defs/modelDecimal";
+      for (const key of Object.keys(record11)) delete record11[key];
+      record11.$ref = "#/$defs/modelDecimal";
       return;
     }
-    for (const child of Object.values(record10)) {
+    for (const child of Object.values(record11)) {
       if (Array.isArray(child)) child.forEach(visit);
       else visit(child);
     }
@@ -29992,18 +30828,18 @@ function withinProviderBudget(schema) {
         return;
       }
       if (!candidate || typeof candidate !== "object") return;
-      const record10 = candidate;
-      if (typeof record10.$ref === "string" && record10.$ref.startsWith("#/$defs/modelDecimal")) {
-        record10.$ref = step === "mantissa" ? "#/$defs/modelDecimalOpenRange" : "#/$defs/modelDecimalOpen";
+      const record11 = candidate;
+      if (typeof record11.$ref === "string" && record11.$ref.startsWith("#/$defs/modelDecimal")) {
+        record11.$ref = step === "mantissa" ? "#/$defs/modelDecimalOpenRange" : "#/$defs/modelDecimalOpen";
         opened = true;
         return;
       }
       if (key === `value_${step}`) {
-        for (const field of Object.keys(record10)) delete record10[field];
-        record10.type = "integer";
+        for (const field of Object.keys(record11)) delete record11[field];
+        record11.type = "integer";
         return;
       }
-      for (const [childKey, child] of Object.entries(record10)) {
+      for (const [childKey, child] of Object.entries(record11)) {
         if (childKey === "properties" && child && typeof child === "object" && !Array.isArray(child)) {
           for (const [name, property] of Object.entries(child)) visit(property, name);
         } else visit(child);
@@ -30624,9 +31460,9 @@ function offerLessonNumberNames(built, numberIndexes) {
   const names = numberIndexes.map((index) => `n${index}`);
   const marked = (value2) => Boolean(value2 && typeof value2 === "object" && value2[LESSON_NUMBER_NAME_MARK] === true);
   const holdsMarked = (value2) => {
-    const record10 = value2 && typeof value2 === "object" ? value2 : void 0;
-    const properties = record10?.properties;
-    return Boolean(properties && typeof properties === "object" && Object.values(properties).some(marked)) || record10?.type === "array" && holdsMarked(record10.items);
+    const record11 = value2 && typeof value2 === "object" ? value2 : void 0;
+    const properties = record11?.properties;
+    return Boolean(properties && typeof properties === "object" && Object.values(properties).some(marked)) || record11?.type === "array" && holdsMarked(record11.items);
   };
   const visit = (candidate) => {
     if (Array.isArray(candidate)) {
@@ -30637,17 +31473,17 @@ function offerLessonNumberNames(built, numberIndexes) {
       return;
     }
     if (!candidate || typeof candidate !== "object") return;
-    const record10 = candidate;
-    const properties = record10.properties;
+    const record11 = candidate;
+    const properties = record11.properties;
     if (names.length === 0 && properties && typeof properties === "object") {
       for (const [key, value2] of Object.entries(properties)) {
         if (!marked(value2) && !holdsMarked(value2)) continue;
         delete properties[key];
-        if (Array.isArray(record10.required)) record10.required = record10.required.filter((name) => name !== key);
+        if (Array.isArray(record11.required)) record11.required = record11.required.filter((name) => name !== key);
       }
     }
-    for (const [key, child] of Object.entries(record10)) {
-      if (marked(child)) record10[key] = offered();
+    for (const [key, child] of Object.entries(record11)) {
+      if (marked(child)) record11[key] = offered();
       else visit(child);
     }
   };
@@ -30734,10 +31570,10 @@ function completedObjectText(source, propertyName) {
   return void 0;
 }
 function completedJsonObjectProperty(source, propertyName) {
-  const text5 = completedObjectText(source, propertyName);
-  if (text5 === void 0) return void 0;
+  const text6 = completedObjectText(source, propertyName);
+  if (text6 === void 0) return void 0;
   try {
-    return JSON.parse(text5);
+    return JSON.parse(text6);
   } catch {
     return void 0;
   }
@@ -32032,14 +32868,14 @@ function lowerModelActionReferences(actionName, action, currentMoment, numberCou
   }
   return lowered;
 }
-function lowerIntegerDecimal(record10, prefix, path) {
-  const mantissa = record10[`${prefix}_mantissa`];
-  const scale2 = record10[`${prefix}_scale`];
+function lowerIntegerDecimal(record11, prefix, path) {
+  const mantissa = record11[`${prefix}_mantissa`];
+  const scale2 = record11[`${prefix}_scale`];
   if (!Number.isInteger(mantissa) || Math.abs(Number(mantissa)) > 1e12 || !Number.isInteger(scale2) || Number(scale2) < 0 || Number(scale2) > 12) {
     throw new LessonPlanError("LESSON_PLAN_MODEL_NUMBER", path, "expected bounded integer mantissa and scale from 0 to 12");
   }
-  delete record10[`${prefix}_mantissa`];
-  delete record10[`${prefix}_scale`];
+  delete record11[`${prefix}_mantissa`];
+  delete record11[`${prefix}_scale`];
   return Number(mantissa) / 10 ** Number(scale2);
 }
 function cardMovedNumbers(actions) {
@@ -32401,8 +33237,8 @@ function earlierSectionsRecord(outline, drafts, dropped, slots, playedCardMoves 
     for (const [actionAt, action] of moment.actions.entries()) {
       if (action.action !== "create" && action.action !== "revise") continue;
       if (action.kind !== "visual") {
-        const text5 = boardText(action.content);
-        if (text5) wrote.push(text5);
+        const text6 = boardText(action.content);
+        if (text6) wrote.push(text6);
         continue;
       }
       const content = action.content;
@@ -32685,8 +33521,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         if (wire && declaring?.parameters && typeof declaring.parameters === "object" && !Array.isArray(declaring.parameters)) {
           const { parameters: parameters3, records } = wire(declaring.parameters, outline.numbers);
           action = { ...action, content: { ...declaring, parameters: parameters3 } };
-          for (const record10 of records) {
-            cardRemovals.push({ kind: "number_declaration", ...record10.number ? { number: record10.number } : {}, reason: record10.reason, detail: `${entryPath}.content.parameters.${record10.detail}` });
+          for (const record11 of records) {
+            cardRemovals.push({ kind: "number_declaration", ...record11.number ? { number: record11.number } : {}, reason: record11.reason, detail: `${entryPath}.content.parameters.${record11.detail}` });
           }
         }
         const created = action.content;
@@ -33399,9 +34235,9 @@ function prefixSections(outline, drafts, options) {
   };
   return normalizeExecutableNumberInteractions(prefixOutline, drafts);
 }
-function withdrawSectionVisual(outline, section, capability2, expectedRequestParts, keepSectionItem = false, only5) {
+function withdrawSectionVisual(outline, section, capability2, expectedRequestParts, keepSectionItem = false, only6) {
   const visuals = outline.course_visuals ?? [];
-  const dropped = new Set(visuals.flatMap((visual, index) => visual.capability === capability2 && visual.create_section === section && (only5 === void 0 || only5 === index + 1) ? [index + 1] : []));
+  const dropped = new Set(visuals.flatMap((visual, index) => visual.capability === capability2 && visual.create_section === section && (only6 === void 0 || only6 === index + 1) ? [index + 1] : []));
   if (!dropped.size) return void 0;
   const unlinked = /* @__PURE__ */ new Set();
   for (let changed = true; changed; ) {
@@ -33431,7 +34267,7 @@ function withdrawSectionVisual(outline, section, capability2, expectedRequestPar
       entry.reusable_items = kept;
     }
     if (entry.reusable_items) entry.reusable_items = kept;
-    const keepsKind = LESSON_PLAN_CAPABILITY_REGISTRY[capability2]?.second_card === true && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability2 && visual.create_section === offset + 1) || only5 !== void 0 && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability2 && (visual.create_section === offset + 1 || visual.use_sections.includes(offset + 1)));
+    const keepsKind = LESSON_PLAN_CAPABILITY_REGISTRY[capability2]?.second_card === true && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability2 && visual.create_section === offset + 1) || only6 !== void 0 && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability2 && (visual.create_section === offset + 1 || visual.use_sections.includes(offset + 1)));
     if (offset + 1 >= section && !keepsKind) entry.allowed_capabilities = entry.allowed_capabilities.filter((allowed) => allowed !== capability2);
   });
   const positionMap = /* @__PURE__ */ new Map();
@@ -34894,23 +35730,23 @@ function noComponents(unavailable) {
 
 // src/raw-reply.ts
 var RAW_REPLY_PREFIX = "learning-coach: raw ";
-function frameRawReply(record10) {
-  return `${RAW_REPLY_PREFIX}${JSON.stringify(record10)}
+function frameRawReply(record11) {
+  return `${RAW_REPLY_PREFIX}${JSON.stringify(record11)}
 `;
 }
 function envelopeText(payload) {
   const candidates = payload?.candidates;
   if (!Array.isArray(candidates)) return void 0;
-  const text5 = candidates.flatMap((candidate) => candidate.content?.parts ?? []).map((part) => typeof part.text === "string" ? part.text : "").join("");
-  return text5 || void 0;
+  const text6 = candidates.flatMap((candidate) => candidate.content?.parts ?? []).map((part) => typeof part.text === "string" ? part.text : "").join("");
+  return text6 || void 0;
 }
 function modelTextFromRawReply(line) {
   const rest = line.startsWith(RAW_REPLY_PREFIX) ? line.slice(RAW_REPLY_PREFIX.length) : line;
   if (rest.startsWith("{")) {
     try {
-      const record10 = JSON.parse(rest);
-      if (record10.kind === "content" && typeof record10.body === "string") return record10.body;
-      if (record10.kind === "payload") return envelopeText(record10.body);
+      const record11 = JSON.parse(rest);
+      if (record11.kind === "content" && typeof record11.body === "string") return record11.body;
+      if (record11.kind === "payload") return envelopeText(record11.body);
     } catch {
     }
   }
