@@ -3033,7 +3033,9 @@ async function main(): Promise<void> {
       // provider's schema budget since the four place-value cards were adopted (2026-11-29).
       // The route B trial (OLL decision 0032): Jev scores its lines as before; a route B component's line is read as
       // the component's score, and only route B components are offered, so a legacy component's score picks nothing.
-      const componentScope = input.component_scores ? pickComponents(ROUTE_B_ON ? routeBScores(input.component_scores) : input.component_scores, OFFERED_RECIPES)
+      // The trace keeps the scores as the host sent them (Jev's line ids); `picked` names the components (review of #246).
+      const componentScope = input.component_scores
+        ? (ROUTE_B_ON ? { ...pickComponents(routeBScores(input.component_scores), OFFERED_RECIPES), scores: input.component_scores } : pickComponents(input.component_scores, OFFERED_RECIPES))
         : noComponents(input.component_scores_unavailable ?? NO_SCORES_SENT);
       const lessonInput = {
         turn_id: input.turn_id,

@@ -496,12 +496,14 @@ function cardCollectionSchemas(
       }, ["course_visual", ...Object.keys(entry.card_practice.properties), "goal", "hints"]);
     }
   }
-  // Sets of component cards (route B trial, OLL decision 0032): one collection for every component card planned up to
-  // this section (in the first request, any course visual, as its creates are). The value goes in the field its
-  // parameter's type names; the parameter is its address in the call (`shown`, `rows.r2.value`).
+  // Sets of component cards (route B trial, OLL decision 0032): one collection for every component card this section
+  // uses (in the first request, any course visual, as its creates are): the cards its request lists, each with its
+  // parameters now (review of #246). The value goes in the field its parameter's type names; the parameter is its
+  // address in the call (`shown`, `rows.r2.value`).
   const componentPositions = bootstrapPermissive
     ? (allowedCapabilities.some(isRouteBCapability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [])
-    : (outline.course_visuals ?? []).flatMap((visual, index) => (isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex ? [index + 1] : []));
+    : (outline.course_visuals ?? []).flatMap((visual, index) => (isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex
+      && visual.use_sections.includes(sectionIndex) ? [index + 1] : []));
   if (componentPositions.length) {
     moves[ROUTE_B_SETS] = {
       type: "array",

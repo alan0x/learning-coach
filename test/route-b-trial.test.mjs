@@ -92,13 +92,27 @@ const TABLE = runScenarios([
     moment("B", { sets: [set(1, "relation", "a<=x<=b"), set(1, "a", -1.5)] }),
   ] }) },
   // Sets: in the creating section and later; to a card not drawn; to a hidden parameter, a row past the last, a value
-  // past the allowed range, a value in the wrong field. A fault costs one more call, then the set alone is left out.
+  // past the allowed range, a value in the wrong field. A set the card refuses is left out at once, with no more call
+  // (review of #246); every set the cards refuse goes, and each they take stays.
   { name: "set_hidden", ...barLesson(drawn, [laterSet({ course_visual: 1, parameter: "value_label", choice: "Kg" })]) },
   { name: "set_row_past_last", ...barLesson(drawn, [laterSet(set(1, "rows.r9.value", 4))]) },
   { name: "set_out_of_range", ...barLesson(drawn, [laterSet(set(1, "rows.r1.value", 2000000))]) },
   { name: "set_wrong_field", ...barLesson(drawn, [laterSet({ course_visual: 1, parameter: "show_mean", number: d(1) })]) },
   { name: "set_card_not_drawn", ...barLesson(drawn, laterSet(set(2, "shown", 1))) },
-  { name: "set_fixed_on_retry", ...barLesson(drawn, [laterSet(set(1, "rows.r9.value", 4)), laterSet(set(1, "rows.r3.value", 4))]) },
+  { name: "two_sets_refused", ...barLesson(drawn, laterSet(set(1, "rows.r9.value", 4), set(1, "rows.r3.value", 4), set(1, "shown", 99))) },
+  // A card used in section 1 only: section 2's request does not list it, so a set on it is left out (review of #246).
+  { name: "set_card_not_used", offered: [BAR], replies: {
+    bootstrap: [{ outline: { ...outline([{ feature: "bar_chart" }]), course_visuals: [{ required_features: ["bar_chart"], use_sections: [1], relation: "primary" }],
+      sections: [{ purpose: "S1" }, { purpose: "S2", reusable_items: [{ kind: "board_item", board_kind: "note" }] }] }, first_section: drawn }],
+    section_2: [{ moments: [moment("B", { sets: [set(1, "shown", 1)] })], reusable_board_creates: { item_1: { moment: 1, content: { title: "Note", items: ["x"] } } } }],
+  } },
+  // A second card that writes the first card's arguments after the first was changed: its own card, its sets its own
+  // (review of #246: it was a focus on the changed first card, and its sets were left out).
+  { name: "same_args_new_card", offered: [BAR], replies: {
+    bootstrap: [{ outline: outline([{ feature: "bar_chart" }, { feature: "bar_chart", create: 2, relation: "comparison", related: 1 }]), first_section: { moments: [
+      moment("One bar.", { visual_creates: [create(1, barArgs({ shown: 1 }))] }), moment("All three.", { sets: [set(1, "shown", 3)] })] } }],
+    section_2: [{ moments: [moment("Again, one bar.", { sets: [set(2, "shown", 2)] })], course_visual_creates: { visual_2: { moment: 1, content: { parameters: barArgs({ shown: 1 }) } } } }],
+  } },
   { name: "own_set_stays_wrong", offered: [BAR], replies: {
     bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: { moments: [moment("A", { visual_creates: [create(1, barArgs())] }), moment("B", { sets: [set(1, "rows.r9.value", 1)] })] } }],
     section_1: [{ moments: [moment("A"), moment("B", { sets: [set(1, "rows.r9.value", 1)] })], course_visual_creates: { visual_1: { moment: 1, content: { parameters: barArgs() } } } }],
@@ -174,25 +188,36 @@ test("the solution line: b required with two bounds, unused with one (OLL's rule
   assert.deepEqual(TABLE.solution_sets.sets, [{ target: "relation", value: "a<=x<=b" }, { target: "a", value: -1.5 }]);
 });
 
-test("a set's faults: one more call, then the set alone is left out and recorded; the card and the section stay", () => {
+test("a set's faults: the set alone is left out at once and recorded, with no more call; the card and the section stay", () => {
   for (const name of ["set_hidden", "set_row_past_last", "set_out_of_range", "set_wrong_field"]) {
     const row = TABLE[name];
     assert.equal(row.sections, 2, name);
     assert.equal(row.writes.length, 1, name);
     assert.deepEqual(row.sets, [], name);
-    assert.equal(row.rejected.length, 2, name);
+    assert.equal(row.rejected.length, 1, name);
+    assert.equal(row.calls.filter((call) => call === "section_2").length, 1, `${name}: no repair request`);
     assert.ok(row.rejected.every((each) => each.code === "LESSON_PLAN_COMPONENT_SET" && each.capability === BAR), name);
-    assert.ok(row.adjustments.some((each) => each.reason === "set_left_out"), name);
+    assert.ok(row.adjustments.some((each) => each.kind === "component_set_left_out" && each.reason === "set_left_out"), name);
   }
   assert.match(TABLE.set_hidden.rejected[0].message, /'value_label' is no parameter of bar_chart the lesson can set/u);
   assert.match(TABLE.set_row_past_last.rejected[0].message, /No row 'r9'/u);
   assert.match(TABLE.set_wrong_field.rejected[0].message, /'show_mean' is a boolean: its value is written in on/u);
   assert.deepEqual(TABLE.set_card_not_drawn.rejected, []);
   assert.ok(TABLE.set_card_not_drawn.adjustments.some((each) => each.reason === "set_left_out"));
-  assert.deepEqual(TABLE.set_fixed_on_retry.sets, [{ target: "rows.r3.value", value: 4 }]);
-  assert.equal(TABLE.set_fixed_on_retry.rejected.length, 1);
+  // Two sets refused in one section: both left out, the one the card takes kept.
+  const two = TABLE.two_sets_refused;
+  assert.deepEqual([two.sections, two.writes.length, two.sets], [2, 1, [{ target: "rows.r3.value", value: 4 }]]);
+  assert.equal(two.adjustments.filter((each) => each.kind === "component_set_left_out").length, 2);
+  assert.equal(two.calls.filter((call) => call === "section_2").length, 1);
+  const unused = TABLE.set_card_not_used;
+  assert.deepEqual([unused.sections, unused.sets, unused.rejected], [2, [], []]);
+  assert.ok(unused.adjustments.some((each) => each.kind === "component_set_left_out" && /no component card this section uses/u.test(each.detail ?? "")));
+  const again = TABLE.same_args_new_card;
+  assert.equal(again.writes.length, 2, "two cards");
+  assert.deepEqual(again.sets.map(({ value }) => value), [3, 2]);
   const own = TABLE.own_set_stays_wrong;
   assert.equal(own.sections, 2);
+  assert.deepEqual(own.calls.filter((call) => call === "section_1"), [], "section 1's refused set costs no request");
   assert.equal(own.writes.length, 1, "a set never withdraws its card");
   assert.ok(own.adjustments.some((each) => each.reason === "set_left_out"));
 });

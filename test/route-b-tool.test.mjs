@@ -85,6 +85,8 @@ test("through the tool: Jev's bar_chart line offers the bar chart alone, and the
   }
   assert.deepEqual(unexpected, []);
   const scope = trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "started").component_scope;
+  // The trace keeps Jev's scores as the host sent them; `picked` names the component (review of #246).
+  assert.deepEqual(scope.scores, { bar_chart: 0.4, function_plot: 0.9, none: 0.1 });
   assert.deepEqual(scope.picked, [{ component: "shared/bar_chart@1", score: 0.4 }]);
   assert.deepEqual(scope.ignored_not_offered, ["function_plot"]);
   const prompt = JSON.parse(JSON.parse(bodies[0]).contents[0].parts.find((part) => part.text).text);

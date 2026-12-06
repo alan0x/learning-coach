@@ -755,7 +755,11 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
             // create, and the outline plans each one as its own course visual (its slot): it is always drawn as its own
             // card, never merged into an earlier card that states the same question (review of #215: a second card stated
             // as the question became a focus on the first, and section 2's targets played the question's own columns).
-            const ownCard = Number.isInteger(item.reusable_item) && recipeCardMoves(visualContent.capability) !== undefined;
+            // A route B component card is its own card too: the lesson's sets name its slot and change it, so a later call
+            // that writes the same arguments is a new card, never a focus on one an earlier set may have changed (review
+            // of #246).
+            const ownCard = Number.isInteger(item.reusable_item)
+              && (recipeCardMoves(visualContent.capability) !== undefined || isRouteBCapability(visualContent.capability));
             const existing = ownCard ? undefined : reusableVisuals.get(identity);
             if (item.distinct_visual && existing) {
               fail(

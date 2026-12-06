@@ -30292,7 +30292,7 @@ function compileLessonPlan(value2, options = {}) {
           if (item.kind === "visual") {
             const visualContent = item.content;
             const identity = normalizedVisualIdentity(visualContent);
-            const ownCard = Number.isInteger(item.reusable_item) && recipeCardMoves(visualContent.capability) !== void 0;
+            const ownCard = Number.isInteger(item.reusable_item) && (recipeCardMoves(visualContent.capability) !== void 0 || isRouteBCapability(visualContent.capability));
             const existing = ownCard ? void 0 : reusableVisuals.get(identity);
             if (item.distinct_visual && existing) {
               fail2(
@@ -31243,7 +31243,7 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
       }, ["course_visual", ...Object.keys(entry.card_practice.properties), "goal", "hints"]);
     }
   }
-  const componentPositions = bootstrapPermissive ? allowedCapabilities.some(isRouteBCapability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [] : (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex ? [index + 1] : []);
+  const componentPositions = bootstrapPermissive ? allowedCapabilities.some(isRouteBCapability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [] : (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex && visual.use_sections.includes(sectionIndex) ? [index + 1] : []);
   if (componentPositions.length) {
     moves[ROUTE_B_SETS] = {
       type: "array",
@@ -32535,7 +32535,7 @@ function lowerModelBoardContent(kind, value2, numberCount, numberLabels = []) {
   const hooks = typeof capability2 === "string" ? RECIPE_HOOKS[capability2] : void 0;
   const visualNumbers = Array.isArray(content.numbers) ? content.numbers.filter((number) => Number.isInteger(number)) : [];
   const forceNoNumbers = hooks?.lower_model_parameters?.(parameters3, { numberCount, numberLabels, visualNumbers })?.no_numbers === true;
-  if (typeof content.title === "string" && parameters3.title === void 0) parameters3.title = content.title;
+  if (typeof content.title === "string" && parameters3.title === void 0 && !(typeof capability2 === "string" && isRouteBCapability(capability2))) parameters3.title = content.title;
   if (typeof capability2 === "string" && !isRouteBCapability(capability2) && capability2 in LESSON_PLAN_VISUAL_PARAMETER_NAMES) {
     const allowedParameters = new Set(
       LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES[capability2]
@@ -33868,8 +33868,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", entryPath, "expected an object");
         const set2 = entry;
         const declaration = Number.isInteger(set2.course_visual) ? courseVisuals[Number(set2.course_visual) - 1] : void 0;
-        if (!declaration || !isRouteBCapability(declaration.capability) || declaration.create_section > expectedSection) {
-          cardRemovals.push({ kind: "plot_view_adjusted", reason: "set_left_out", detail: `${entryPath}: course visual ${String(set2.course_visual)} is no component card planned up to this section; left out` });
+        if (!declaration || !isRouteBCapability(declaration.capability) || declaration.create_section > expectedSection || !declaration.use_sections.includes(expectedSection)) {
+          cardRemovals.push({ kind: "component_set_left_out", reason: "set_left_out", detail: `${entryPath}: course visual ${String(set2.course_visual)} is no component card this section uses; left out` });
           return;
         }
         ordered.push({ order: ordered.length + 1, action: {
@@ -35228,7 +35228,11 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const candidates = /* @__PURE__ */ new Set();
     if (site.kind === "set") {
       const own = draft.moments[site.moment]?.actions[site.action];
-      if (site.in === section && own?.action === "set") candidates.add(keyOf(site.moment, site.action));
+      if (site.in === section && own?.action === "set") {
+        draft.moments.forEach((moment, momentAt) => moment.actions.forEach((action, actionAt) => {
+          if (action.action === "set") candidates.add(keyOf(momentAt, actionAt));
+        }));
+      }
     } else if (site.kind === "animate") {
       const own = draft.moments[site.moment]?.actions[site.action];
       if (site.in === section && own?.action === "animate" && own.number === site.move?.number && own.end_value === site.move.end_value && site.numbers.includes(own.number)) candidates.add(keyOf(site.moment, site.action));
@@ -35576,6 +35580,16 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   };
   const acceptSection = async (section, initialCandidate) => {
     let candidate = initialCandidate;
+    const keepWithoutLeftOut = async (kept, error) => {
+      await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+      sectionErrors.delete(section);
+      for (const left of leftOutMoves) {
+        await options.on_program_adjustment?.({ kind: left.reason === "set_left_out" ? "component_set_left_out" : "plot_view_adjusted", section, reason: "animation_left_out", ...left });
+      }
+      await reportDraftAdjustments(drafts[section - 1]);
+      noteCompiledDrops(kept, section);
+      await options.on_playable_prefix?.({ completed_sections: section, compiled: kept });
+    };
     if (outline) for (const hooks of PLUGIN_HOOKS) hooks.prepare_section?.(outline, section, { language: input.language, drafts: drafts.slice(0, section - 1) });
     const missing = outline ? outlineNumbersMissing(outline, section) : void 0;
     if (missing && section === 1) throw missing;
@@ -35660,6 +35674,13 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         if (error instanceof LessonPlanError && error.withdrawAtOnce && error.tapCard) {
           error = new LessonPlanError(error.code, error.path, error.message.slice(error.path.length + 2), error.tapCard);
         }
+        if (faultSite(error, section)?.kind === "set") {
+          const kept = leaveOutEarlierPictureMoves(error, section);
+          if (kept) {
+            await keepWithoutLeftOut(kept, error);
+            return;
+          }
+        }
         const previousError = sectionErrors.get(section);
         if (unsupportedSectionResponse(error, previousError, input.language)) throw error;
         if ((sectionAttempts.get(section) ?? 0) >= maxAttempts) {
@@ -35678,12 +35699,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           if (!withdrawn2) {
             const kept = leaveOutEarlierPictureMoves(error, section);
             if (kept) {
-              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-              sectionErrors.delete(section);
-              for (const left of leftOutMoves) await options.on_program_adjustment?.({ kind: "plot_view_adjusted", section, reason: "animation_left_out", ...left });
-              await reportDraftAdjustments(drafts[section - 1]);
-              noteCompiledDrops(kept, section);
-              await options.on_playable_prefix?.({ completed_sections: section, compiled: kept });
+              await keepWithoutLeftOut(kept, error);
               return;
             }
             const shorter = capability2 !== void 0 && outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : void 0;
@@ -35937,7 +35953,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     await options.on_program_adjustment?.(adjustment);
   }
   for (const adjustment of compiled.view_adjustments) {
-    await options.on_program_adjustment?.({ kind: "plot_view_adjusted", ...adjustment });
+    await options.on_program_adjustment?.({ kind: adjustment.reason === "set_left_out" ? "component_set_left_out" : "plot_view_adjusted", ...adjustment });
   }
   for (const adjustment of compiled.program_adjustments) {
     await options.on_program_adjustment?.(adjustment);

@@ -134,7 +134,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -835,7 +835,8 @@ function lowerModelBoardContent(
   const hooks = typeof capability === "string" ? RECIPE_HOOKS[capability] : undefined;
   const visualNumbers = Array.isArray(content.numbers) ? content.numbers.filter((number): number is number => Number.isInteger(number)) : [];
   const forceNoNumbers = hooks?.lower_model_parameters?.(parameters, { numberCount, numberLabels, visualNumbers })?.no_numbers === true;
-  if (typeof content.title === "string" && parameters.title === undefined) parameters.title = content.title;
+  // A component call's arguments are the model's own (route B trial): no content-level title is copied into them.
+  if (typeof content.title === "string" && parameters.title === undefined && !(typeof capability === "string" && isRouteBCapability(capability))) parameters.title = content.title;
   // A component call's arguments pass as written (route B trial): a name the signature lacks is OLL's check to refuse,
   // naming the card, never dropped here.
   if (typeof capability === "string" && !isRouteBCapability(capability) && capability in LESSON_PLAN_VISUAL_PARAMETER_NAMES) {
@@ -2572,8 +2573,10 @@ function lowerModelSectionDraft(
         if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", entryPath, "expected an object");
         const set = entry as Record<string, unknown>;
         const declaration = Number.isInteger(set.course_visual) ? courseVisuals[Number(set.course_visual) - 1] : undefined;
-        if (!declaration || !isRouteBCapability(declaration.capability) || declaration.create_section > expectedSection) {
-          cardRemovals.push({ kind: "plot_view_adjusted", reason: "set_left_out", detail: `${entryPath}: course visual ${String(set.course_visual)} is no component card planned up to this section; left out` });
+        // Only a card this section uses (the cards its request lists, each with its parameters now; review of #246).
+        if (!declaration || !isRouteBCapability(declaration.capability) || declaration.create_section > expectedSection
+          || !declaration.use_sections.includes(expectedSection)) {
+          cardRemovals.push({ kind: "component_set_left_out", reason: "set_left_out", detail: `${entryPath}: course visual ${String(set.course_visual)} is no component card this section uses; left out` });
           return;
         }
         // Whether the card has the parameter and the value is in its type's field is the compiler's check, so that a
@@ -3114,7 +3117,7 @@ function lowerModelSectionDraft(
 }
 
 /** A question, card practice, number task or praise the lowering could not keep: a question's is an `answer_activity_removed`. */
-interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "model_number_removed" | "number_declaration"; number?: number; reason: string; detail: string }
+interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration"; number?: number; reason: string; detail: string }
 
 /**
  * The decimals a section's reply wrote outside what a lesson number holds, each left out with the number or the entry
@@ -4334,8 +4337,14 @@ export async function generateLessonPlanWithModel(
     const keyOf = (moment: number, action: number) => `${moment}:${action}`;
     const candidates = new Set<string>();
     if (site.kind === "set") {
+      // Every set of the section is a candidate, so that two sets the cards refuse are both left out; each set that
+      // compiles goes back in below (review of #246).
       const own = draft.moments[site.moment]?.actions[site.action];
-      if (site.in === section && own?.action === "set") candidates.add(keyOf(site.moment, site.action));
+      if (site.in === section && own?.action === "set") {
+        draft.moments.forEach((moment, momentAt) => moment.actions.forEach((action, actionAt) => {
+          if (action.action === "set") candidates.add(keyOf(momentAt, actionAt));
+        }));
+      }
     } else if (site.kind === "animate") {
       // The fault's own move, read in the section's draft at the same place (the compiled plan is assembled from it).
       // Only this section's own move, the same move in its draft at the same place as in the plan compile saw.
@@ -4721,6 +4730,17 @@ export async function generateLessonPlanWithModel(
     initialCandidate?: LessonPlanSectionDraft,
   ): Promise<void> => {
     let candidate = initialCandidate;
+    // The section kept without the moves or sets a picture refuses (`leaveOutEarlierPictureMoves`), recorded, published.
+    const keepWithoutLeftOut = async (kept: CompiledLessonPlan, error: unknown) => {
+      await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+      sectionErrors.delete(section);
+      for (const left of leftOutMoves) {
+        await options.on_program_adjustment?.({ kind: left.reason === "set_left_out" ? "component_set_left_out" : "plot_view_adjusted", section, reason: "animation_left_out", ...left });
+      }
+      await reportDraftAdjustments(drafts[section - 1]!);
+      noteCompiledDrops(kept, section);
+      await options.on_playable_prefix?.({ completed_sections: section, compiled: kept });
+    };
     // A card the outline gave too few lesson numbers is lost whatever the section writes (a section cannot add
     // an outline number), so it goes now, before any section is written or retried: section 1's by a new
     // outline without it (acceptFirstSection), a later section's from the outline in place.
@@ -4806,6 +4826,16 @@ export async function generateLessonPlanWithModel(
         if (error instanceof LessonPlanError && error.withdrawAtOnce && error.tapCard) {
           error = new LessonPlanError(error.code, error.path, error.message.slice(error.path.length + 2), error.tapCard);
         }
+        // A set a component card refuses is left out at once, with no repair request (review of #246): every set the
+        // section's cards refuse goes, each set they take stays, and the section is kept. When the section still fails
+        // without them, its repairs run as before.
+        if (faultSite(error, section)?.kind === "set") {
+          const kept = leaveOutEarlierPictureMoves(error, section);
+          if (kept) {
+            await keepWithoutLeftOut(kept, error);
+            return;
+          }
+        }
         const previousError = sectionErrors.get(section);
         if (unsupportedSectionResponse(error, previousError, input.language)) throw error;
         if ((sectionAttempts.get(section) ?? 0) >= maxAttempts) {
@@ -4829,12 +4859,7 @@ export async function generateLessonPlanWithModel(
             // without it, with no extra call (review of #190), recorded as #188 records a move a card leaves out.
             const kept = leaveOutEarlierPictureMoves(error, section);
             if (kept) {
-              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-              sectionErrors.delete(section);
-              for (const left of leftOutMoves) await options.on_program_adjustment?.({ kind: "plot_view_adjusted", section, reason: "animation_left_out", ...left });
-              await reportDraftAdjustments(drafts[section - 1]!);
-              noteCompiledDrops(kept, section);
-              await options.on_playable_prefix?.({ completed_sections: section, compiled: kept });
+              await keepWithoutLeftOut(kept, error);
               return;
             }
             // A picture an earlier section drew cannot be taken out (35P-04 objective run, PF-03: section 2's
@@ -5115,7 +5140,7 @@ export async function generateLessonPlanWithModel(
     await options.on_program_adjustment?.(adjustment);
   }
   for (const adjustment of compiled.view_adjustments) {
-    await options.on_program_adjustment?.({ kind: "plot_view_adjusted", ...adjustment });
+    await options.on_program_adjustment?.({ kind: adjustment.reason === "set_left_out" ? "component_set_left_out" : "plot_view_adjusted", ...adjustment });
   }
   for (const adjustment of compiled.program_adjustments) {
     await options.on_program_adjustment?.(adjustment);
