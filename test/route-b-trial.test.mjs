@@ -4,6 +4,9 @@
 // written. The free table below runs each request and reply combination through the real generation path from stubbed
 // replies (no model call) and records its outcome: passed unchanged, one more call, the picture withdrawn with the
 // lesson kept, or a set left out (recorded). No row ends with the lesson lost.
+// Every well-formed reply validates against the provider schema of the request it answers (checked with Ajv,
+// 2026-12-06); the fault rows (a missing or unknown argument, text for a number, a set on an undrawn card, `sets` with
+// the trial off) do not, by design: they test Coach's own checks behind the schema.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BAR, SOLUTION, barArgs, create, d, moment, outline, runScenarios, set, solutionArgs } from "./route-b-scenarios.mjs";

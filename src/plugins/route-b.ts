@@ -22,7 +22,7 @@ export const ROUTE_B_NAMES: Readonly<Record<RouteBComponent, string>> = {
  */
 const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "shared/bar_chart@1": "条形图：课给出各类别和它们的值，每类一根条；可以先画出前几根再画出其余，可以显示每根条的数、平均数和中位数；课中可以改变一根条的值、画出的条数，或显示哪些标记。",
-  "math/number_line_solution@1": "数轴上的不等式解集：先解出边界；relation 是解集的形式，a、b 是它的边界（|x−3|<2 写 a<x<b，a=1，b=5）；只有一个边界的形式不写 b。课中可以改变形式和边界。",
+  "math/number_line_solution@1": "数轴上的不等式解集：relation 是解集的形式，a、b 是它边界上的数；只有一个边界的形式只用 a。课中可以改变形式和边界。",
 };
 
 /** The trial is on: LEARNING_COACH_ROUTE_B=1. Read once, at load, as the trial recipes are. */
