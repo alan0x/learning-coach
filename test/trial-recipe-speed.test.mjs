@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { MOTION_CASES, NUMBER_LINE_CASES, OTHER_CASE_IDS, TRIAL_CASES, casesFromFile, numberLineInPart, numberLineLesson, lessonShownStates, recipesInPart, summarize } from "../scripts/eval-trial-recipe-speed.mjs";
+import { MOTION_CASES, NUMBER_LINE_CASES, OTHER_CASE_IDS, TRIAL_CASES, casesFromFile, numberLineInPart, numberLineLesson, lessonShownStates, pairPlan, recipesInPart, summarize } from "../scripts/eval-trial-recipe-speed.mjs";
 
 test("trial-recipe cases pair motion requests with held-out requests from other subjects", async () => {
   const heldOut = new Set(JSON.parse(await readFile(new URL("../eval/subject-routing-heldout.json", import.meta.url), "utf8")).cases.map((item) => item.id));
@@ -167,10 +167,11 @@ test("the harness runs pairs and quality cases, keeps raw replies, judges each c
   };
   await writeFile(join(dir, "part.json"), JSON.stringify(part));
   await writeFile(join(dir, "main"), `
-    const { mkdirSync, copyFileSync } = await import("node:fs");
+    const { mkdirSync, copyFileSync, appendFileSync } = await import("node:fs");
     let input = ""; process.stdin.on("data", (chunk) => { input += chunk; });
     process.stdin.on("end", () => {
       const { turn_id } = JSON.parse(input);
+      appendFileSync(${JSON.stringify(join(dir, "inputs.jsonl"))}, input.trim() + "\\n");
       const dir = process.env.OCTOS_WORK_DIR + "/study/oll"; mkdirSync(dir, { recursive: true });
       const path = dir + "/" + turn_id + ".part-001.octos-lesson.json"; copyFileSync(${JSON.stringify(join(dir, "part.json"))}, path);
       const say = (line) => process.stderr.write(line + "\\n");
@@ -224,6 +225,21 @@ test("the harness runs pairs and quality cases, keeps raw replies, judges each c
     await assert.rejects(new Promise((done, fail) => execFile(process.execPath, [script, "--stub-build-no-scores", "--build", dir, "--recipes", "number_line", "--octos-profile", join(dir, "profile.json"), "--pairs", "0", "--max-calls", "20", ...tail],
       { timeout: 60000 }, (error, _stdout, stderr) => (error ? fail(new Error(stderr)) : done()))), /--cases-file needs a path/);
   }
+  // Jev scores (Phase 2A): asked once per case, and both arms of the case get the same answer. Stub scores here: no call.
+  await writeFile(join(dir, "pairs.json"), JSON.stringify({ cases: [{ id: "G-01", language: "en-US", prompt: "Votes: 7, 5, 8. Which won?" }, { id: "G-02", language: "en-US", prompt: "Solve x > 4 on a line." }] }));
+  await writeFile(join(dir, "scores.json"), JSON.stringify({ "G-01": { bar_chart: 0.9, none: 0.1 }, "*": { number_line_solution: 1 } }));
+  await writeFile(join(dir, "inputs.jsonl"), "");
+  await new Promise((done, fail) => execFile(process.execPath, [script, "--baseline-build", dir, "--build", dir, "--recipes", "number_line", "--octos-profile", join(dir, "profile.json"), "--pair-cases-file", join(dir, "pairs.json"), "--jev-stub-scores", join(dir, "scores.json"), "--pairs", "4", "--quality-repeats", "0", "--max-calls", "20", "--out", join(dir, "jev.json")],
+    { timeout: 60000 }, (error, _stdout, stderr) => (error ? fail(new Error(stderr)) : done())));
+  const withJev = JSON.parse(await readFile(join(dir, "jev.json"), "utf8"));
+  assert.deepEqual([withJev.jev_model, withJev.jev_calls], ["stub", 2], "one Jev answer per case");
+  assert.deepEqual(withJev.rows.map((row) => [row.case, row.arm]), [["G-01", "baseline"], ["G-01", "candidate"], ["G-02", "baseline"], ["G-02", "candidate"], ["G-01", "candidate"], ["G-01", "baseline"], ["G-02", "candidate"], ["G-02", "baseline"]]);
+  const sent = (await readFile(join(dir, "inputs.jsonl"), "utf8")).trim().split("\n").map((line) => JSON.parse(line));
+  assert.equal(sent.length, 8);
+  for (const input of sent) {
+    assert.deepEqual(input.component_scores, input.learner_request.startsWith("Votes") ? { bar_chart: 0.9, none: 0.1 } : { number_line_solution: 1 });
+  }
+  assert.deepEqual(withJev.rows.find((row) => row.case === "G-01").jev, { scores: { bar_chart: 0.9, none: 0.1 } });
   // A budget too small for the plan is reported, never passed over.
   await run(3, join(dir, "short.json"));
   const short = JSON.parse(await readFile(join(dir, "short.json"), "utf8"));
@@ -435,4 +451,23 @@ test("the trading mat probe runs the 33 development cases, both languages, near 
   assert.equal(unplayable.hard.length, 1);
   assert.match(unplayable.hard[0], /^the lesson plays: /);
   assert.deepEqual(unplayable.soft, ["one trading mat: 0 mats"]);
+});
+
+test("speed pairs: an extension continues through the cases, and a case asked again runs with the other arm first", () => {
+  // The route B gate: 24 questions, a first run of 20 pairs, then extensions of 20 with --pair-offset.
+  const first = Array.from({ length: 20 }, (_, pair) => pairPlan(pair, 24));
+  const extension = Array.from({ length: 20 }, (_, step) => pairPlan(20 + step, 24));
+  assert.deepEqual(first.map((plan) => plan.index), Array.from({ length: 20 }, (_, index) => index));
+  assert.deepEqual(extension.slice(0, 4).map((plan) => plan.index), [20, 21, 22, 23], "the extension asks the cases the first run left");
+  assert.deepEqual(extension.slice(4).map((plan) => plan.index), Array.from({ length: 16 }, (_, index) => index));
+  // Within a pass the two arms alternate which goes first, two pairs at a time (unchanged from earlier runs).
+  assert.deepEqual(first.slice(0, 4).map((plan) => plan.order[0]), ["baseline", "baseline", "candidate", "candidate"]);
+  // Each case's second and third asking flips its first one.
+  for (let index = 0; index < 24; index += 1) {
+    const orders = [index, index + 24, index + 48].map((pair) => pairPlan(pair, 24).order[0]);
+    assert.notEqual(orders[0], orders[1], `case ${index}`);
+    assert.equal(orders[0], orders[2], `case ${index}`);
+  }
+  // Three arms keep their six-order cycle.
+  assert.deepEqual(pairPlan(7, 24, true).order, ["candidate", "previous", "baseline"]);
 });

@@ -1,7 +1,7 @@
-// The route B trial through the tool process (OLL decision 0032, Phase 1 step 5): with LEARNING_COACH_ROUTE_B=1 the
-// host's Jev scores name the bar chart by its Jev line; the tool reads that line as the component's score, offers only
-// route B components, and the lesson carries the call to OLL as the model wrote it. A local server stands in for the
-// provider: no model call.
+// Route B through the tool process (OLL decision 0032; default-on since Phase 2A, owner 2026-12-06): the host's Jev
+// scores name the bar chart by its Jev line; scored highest, it makes the lesson route B, the legacy line below it is
+// traced as dropped by protocol, and the lesson carries the call to OLL as the model wrote it. A local server stands in
+// for the provider: no model call.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
@@ -24,7 +24,6 @@ async function runTool({ baseUrl, serviceAccount, workDirectory, input }) {
       VERTEX_BASE_URL: `${baseUrl}/v1`,
       OLL_MODEL: "gemini-3.6-flash",
       OCTOS_WORK_DIR: workDirectory,
-      LEARNING_COACH_ROUTE_B: "1",
     },
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -37,7 +36,7 @@ async function runTool({ baseUrl, serviceAccount, workDirectory, input }) {
   return { exitCode, stderr };
 }
 
-test("through the tool: Jev's bar_chart line offers the bar chart alone, and the lesson writes the call unchanged", async () => {
+test("through the tool: Jev's bar_chart line, scored first, makes the lesson route B, and the lesson writes the call unchanged", async () => {
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const bootstrap = {
     disposition: "generate_lesson", learner_response: "",
@@ -72,9 +71,9 @@ test("through the tool: Jev's bar_chart line offers the bar chart alone, and the
       project_id: "test-project", client_email: "lesson@test-project.iam.gserviceaccount.com",
       private_key: privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: `http://127.0.0.1:${port}/token`,
     };
-    // A legacy line scored higher: the trial does not offer it, so it is traced as not offered.
+    // A legacy line scored below it: the lesson's protocol is route B, so it is traced as dropped by protocol.
     const result = await runTool({ baseUrl: `http://127.0.0.1:${port}`, serviceAccount, workDirectory,
-      input: { component_scores: { bar_chart: 0.4, function_plot: 0.9, none: 0.1 } } });
+      input: { component_scores: { bar_chart: 0.9, function_plot: 0.4, none: 0.1 } } });
     assert.equal(result.exitCode, 0, result.stderr);
     trace = (await readFile(join(workDirectory, "study", "oll", "route-b-001.generation-trace.jsonl"), "utf8"))
       .trim().split("\n").map((line) => JSON.parse(line));
@@ -86,9 +85,10 @@ test("through the tool: Jev's bar_chart line offers the bar chart alone, and the
   assert.deepEqual(unexpected, []);
   const scope = trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "started").component_scope;
   // The trace keeps Jev's scores as the host sent them; `picked` names the component (review of #246).
-  assert.deepEqual(scope.scores, { bar_chart: 0.4, function_plot: 0.9, none: 0.1 });
-  assert.deepEqual(scope.picked, [{ component: "shared/bar_chart@1", score: 0.4 }]);
-  assert.deepEqual(scope.ignored_not_offered, ["function_plot"]);
+  assert.deepEqual(scope.scores, { bar_chart: 0.9, function_plot: 0.4, none: 0.1 });
+  assert.deepEqual(scope.picked, [{ component: "shared/bar_chart@1", score: 0.9, rank: 1 }]);
+  assert.deepEqual(scope.ignored_not_offered, []);
+  assert.deepEqual([scope.protocol, scope.dropped_by_protocol], ["route_b", [{ line: "function_plot", score: 0.4, rank: 2 }]]);
   const prompt = JSON.parse(JSON.parse(bodies[0]).contents[0].parts.find((part) => part.text).text);
   assert.deepEqual(prompt.visual_recipes.map(([features]) => features), [["bar_chart"]]);
   const writes = lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => action.kind === "component");

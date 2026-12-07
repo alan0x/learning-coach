@@ -17,7 +17,16 @@ export const LESSON_PLAN_CAPABILITY_REGISTRY = PLUGIN_RECIPE_REGISTRY;
 export type LessonPlanCapability = keyof typeof LESSON_PLAN_CAPABILITY_REGISTRY;
 export type LessonPlanVisualFeature = typeof LESSON_PLAN_CAPABILITY_REGISTRY[LessonPlanCapability]["required_features"][number];
 
-export const LESSON_PLAN_CAPABILITY_NAMES = Object.keys(LESSON_PLAN_CAPABILITY_REGISTRY) as LessonPlanCapability[];
+/** Every registered capability, both families (Phase 2A): the legacy recipes, then the route B components. */
+export const ALL_CAPABILITY_NAMES = Object.keys(LESSON_PLAN_CAPABILITY_REGISTRY) as LessonPlanCapability[];
+
+/**
+ * The legacy recipes, in catalog order: what a lesson is offered when no host picked its components. Since Phase 2A the
+ * registry also holds the route B components (ALL_CAPABILITY_NAMES); a request never offers both families, so the
+ * default and this name keep their meaning from before route B joined the registry.
+ */
+export const LESSON_PLAN_CAPABILITY_NAMES = ALL_CAPABILITY_NAMES.filter((name) => !(LESSON_PLAN_CAPABILITY_REGISTRY[name] as { route_b?: true }).route_b);
+export const LEGACY_CAPABILITY_NAMES = LESSON_PLAN_CAPABILITY_NAMES;
 
 /**
  * Whether a recipe draws a number line (OLL decisions 0013 and 0016). Every safeguard the number line
@@ -159,17 +168,22 @@ export function recipeMinLessonNumbers(capability: string | undefined): number {
   const declared = recipeEntry(capability)?.min_lesson_numbers;
   return typeof declared === "number" && Number.isInteger(declared) && declared > 0 ? declared : 0;
 }
+/** The features the legacy recipes provide, in catalog order (as before route B joined the registry). */
 export const LESSON_PLAN_VISUAL_FEATURES = [...new Set(
   LESSON_PLAN_CAPABILITY_NAMES.flatMap((name) => [...LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features]),
 )] as LessonPlanVisualFeature[];
+/** Every feature some registered capability provides, both families: the legacy features, then route B's own names. */
+export const ALL_VISUAL_FEATURES = [...new Set(
+  ALL_CAPABILITY_NAMES.flatMap((name) => [...LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features]),
+)] as LessonPlanVisualFeature[];
 export const LESSON_PLAN_CAPABILITIES = Object.fromEntries(
-  LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].parts]),
+  ALL_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].parts]),
 ) as Record<LessonPlanCapability, readonly string[]>;
 export const LESSON_PLAN_CAPABILITY_NUMBER_INPUTS = Object.fromEntries(
-  LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs]),
+  ALL_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs]),
 ) as Record<LessonPlanCapability, readonly string[]>;
 export const LESSON_PLAN_CAPABILITY_NUMBER_LIMITS = Object.fromEntries(
-  LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs.length]),
+  ALL_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs.length]),
 ) as Record<LessonPlanCapability, number>;
 
 /**
@@ -188,7 +202,7 @@ export function countRange(policy: { readonly kind: string; readonly min?: numbe
  */
 export function matchLessonPlanCapability(
   features: readonly LessonPlanVisualFeature[],
-  offered: readonly LessonPlanCapability[] = LESSON_PLAN_CAPABILITY_NAMES,
+  offered: readonly LessonPlanCapability[] = LEGACY_CAPABILITY_NAMES,
 ): LessonPlanCapability {
   const requested = [...new Set(features)];
   if (requested.length === 0) {
@@ -507,6 +521,28 @@ export type LessonPlanStudentActivity =
     hint_after_attempts?: number;
     success_message?: string;
     [field: string]: unknown;
+  }
+  | {
+    /**
+     * A practice target on a component card's parameter (Phase 2A; OLL decision 0032 amendment 3): the card, the
+     * parameter's address as a set writes it, the value in its type's field. OLL's own check, on the card where the task
+     * opens, decides at compile whether it becomes a task.
+     */
+    kind: "component_target";
+    card: { section: number; item: number };
+    parameter: string;
+    number?: number;
+    on?: boolean;
+    choice?: string;
+    prompt: string;
+    hints: string[];
+    hint_after_attempts?: number;
+    success_message?: string;
+    /**
+     * Said after the section's last narration when the target becomes a task (owner, 2026-12-07, C(a)): an invitation
+     * is never spoken for a task the lesson does not have. Only a target the lesson's last section writes has one.
+     */
+    invitation?: string;
   }
   | {
     kind: "scene3d_view";
@@ -1375,10 +1411,17 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
         // check (its limits drop only this task): here, their kinds. A slot no such card fills is the compiler's to drop,
         // recorded; its fields are any card's.
         const declared = recipeCardPractice(cardCapabilityAt(rawSections, activity.card))?.properties;
-        const fields = declared ? Object.keys(declared) : LESSON_PLAN_CAPABILITY_NAMES.flatMap((name) => Object.keys(recipeCardPractice(name)?.properties ?? {}));
+        const fields = declared ? Object.keys(declared) : ALL_CAPABILITY_NAMES.flatMap((name) => Object.keys(recipeCardPractice(name)?.properties ?? {}));
         allowedKeys(activity, [...CARD_PRACTICE_KEYS, ...fields], activityPath);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         for (const [name, property] of Object.entries(declared ?? {})) validateCardPracticeField(activity[name], property, name, `${activityPath}.${name}`);
+      } else if (activity.kind === "component_target") {
+        // The value's field, the parameter and the target are the compiler's to check by the signature and OLL's own
+        // check, so a fault leaves only this task out, recorded; a slot no component card fills is left out the same way.
+        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
+        if (activity.invitation !== undefined) nonEmptyString(activity.invitation, `${activityPath}.invitation`, 480);
+        validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
+        if (typeof activity.parameter !== "string") fail("LESSON_PLAN_ACTIVITY", `${activityPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
       } else if (activity.kind === "scene3d_view") {
         allowedKeys(activity, [
           "kind", "reference", "prompt", "controls", "match", "yaw", "pitch", "zoom",

@@ -119,3 +119,69 @@ export function pickComponents(scores: ComponentScores, offered: readonly string
 export function noComponents(unavailable: ComponentScoresUnavailable | typeof NO_SCORES_SENT): ComponentScope {
   return { unavailable, picked: [], ignored_not_offered: [], none_first: false, none_certain: false };
 }
+
+/** A component family: its offered components, each with the Jev line that scores it. */
+export interface ComponentFamily {
+  name: "legacy" | "route_b";
+  /** In catalog order: the component, and its Jev line id (a legacy recipe's line is its own name). */
+  components: ReadonlyArray<{ component: string; line: string }>;
+}
+
+/** A component of the other family that would have been in Jev's top COMPONENT_PICK_MAX: left out by the lesson's protocol. */
+export interface DroppedByProtocol {
+  /** Jev's line id. */
+  line: string;
+  score: number;
+  /** Its place among every line scored above 0 (1 = highest). */
+  rank: number;
+}
+
+export interface ProtocolScope extends ComponentScope {
+  /** The lesson's protocol: the family of Jev's highest-scored line; `none` when no component is offered. */
+  protocol: "legacy" | "route_b" | "none";
+  /** Each picked component with its line's place among every line scored above 0, across both families. */
+  picked: Array<{ component: string; score: number; rank?: number }>;
+  dropped_by_protocol: DroppedByProtocol[];
+}
+
+/**
+ * One protocol per lesson (Phase 2A, owner 2026-12-06, decision 1(a)): the legacy components and the route B components
+ * are never offered in one request, because their outline and section protocols differ. Every line Jev scored above 0
+ * that some family offers is ranked, highest first, a tie in catalog order (the legacy catalog, then route B). The
+ * family of the first is the lesson's protocol; a line both families offer (the solution number line, decision 2(b)) makes
+ * the lesson route B when it is first, and is offered as the legacy component below a legacy first. Up to
+ * COMPONENT_PICK_MAX lines of that family scored above 0 are offered (today's floor, however small: the owner's
+ * decision keeps it). A line of the other family that would have been in the top COMPONENT_PICK_MAX is recorded as
+ * dropped by protocol, never offered. The `none` rule is pickComponents's, unchanged.
+ */
+export function pickComponentsByProtocol(scores: ComponentScores, legacy: ComponentFamily, routeB: ComponentFamily): ProtocolScope {
+  const base = pickComponents(scores, legacy.components.map(({ component }) => component));
+  const families = [legacy, routeB];
+  // Each line once, at its first catalog place.
+  const lines = new Map<string, { order: number; families: Map<ComponentFamily["name"], string> }>();
+  let order = 0;
+  for (const family of families) {
+    for (const { component, line } of family.components) {
+      const entry = lines.get(line) ?? { order: order, families: new Map() };
+      entry.families.set(family.name, component);
+      lines.set(line, entry);
+      order += 1;
+    }
+  }
+  const ranked = [...lines.entries()]
+    .flatMap(([line, entry]) => (Object.hasOwn(scores, line) && scores[line]! > 0 ? [{ line, score: scores[line]!, ...entry }] : []))
+    .sort((left, right) => right.score - left.score || left.order - right.order)
+    .map((entry, index) => ({ ...entry, rank: index + 1 }));
+  const offeredIds = new Set(lines.keys());
+  const ignored = Object.keys(scores).filter((id) => id !== NO_COMPONENT && !offeredIds.has(id));
+  if (base.none_certain || ranked.length === 0) {
+    return { ...base, picked: [], ignored_not_offered: ignored, protocol: "none", dropped_by_protocol: [] };
+  }
+  const first = ranked[0]!;
+  const protocol: "legacy" | "route_b" = first.families.has("route_b") ? "route_b" : "legacy";
+  const picked = ranked.filter((entry) => entry.families.has(protocol)).slice(0, COMPONENT_PICK_MAX)
+    .map((entry) => ({ component: entry.families.get(protocol)!, score: entry.score, rank: entry.rank }));
+  const dropped = ranked.slice(0, COMPONENT_PICK_MAX).filter((entry) => !entry.families.has(protocol))
+    .map(({ line, score, rank }) => ({ line, score, rank }));
+  return { ...base, picked, ignored_not_offered: ignored, protocol, dropped_by_protocol: dropped };
+}

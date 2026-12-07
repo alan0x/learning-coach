@@ -12,12 +12,14 @@
  *
  *   node scripts/eval-math-expressiveness.mjs --octos-profile ~/.octos/profiles/<id>.json --out <dir>
  *     [--ids K2-01,G35-03] [--max-calls 400] [--lesson-calls 12] [--build <dir with main>]
- *     [--cases-file <cases.json>] [--trial <recipes>] [--route-b]
+ *     [--cases-file <cases.json>] [--trial <recipes>] [--route-b-off]
  *     [--jev-profile <octos profile path>] [--max-jev-calls 100]
  *   --trial names trial recipes to switch on (LEARNING_COACH_TRIAL_RECIPES) for a probe of a recipe that is
  *   not on yet; without it the run is the default build's, as before.
- *   --route-b switches the route B trial on (LEARNING_COACH_ROUTE_B=1, OLL decision 0032): the lesson is offered route
- *   B components only, and Jev's question gains the trial lines of those components (`bar_chart`).
+ *   Route B (OLL decision 0032) is on by default since Phase 2A (owner, 2026-12-06): each lesson uses the protocol of
+ *   Jev's top-scored component, and Jev's question gains the route B lines not yet in eval/jev-component-lines.json
+ *   (`bar_chart`). --route-b-off sets the kill switch (LEARNING_COACH_ROUTE_B=0): legacy components only, and Jev's
+ *   question as before. (--route-b, the Phase 1 trial's switch, is the default now and changes nothing.)
  *   --jev-profile asks Jev, before each case, which component best helps teach it (the component probe's question,
  *   2026-11-28: one choice over eval/jev-component-lines.json and `none`), and passes the answer's probabilities to
  *   Coach as `component_scores`, so the lesson is offered only the components Coach picks from them. The Jev key is
@@ -232,8 +234,9 @@ async function main() {
   if (args.includes("--jev-profile") && (!jevProfile || jevProfile.startsWith("--"))) throw new Error("--jev-profile needs an Octos profile path");
   const maxJevCalls = Number(option("--max-jev-calls", "100"));
   if (!Number.isInteger(maxJevCalls) || maxJevCalls < 0) throw new Error("--max-jev-calls must be a whole number");
-  const routeB = args.includes("--route-b");
-  // The route B trial's components whose Jev lines are kept apart (eval/jev-component-lines-trial.json).
+  const routeB = !args.includes("--route-b-off");
+  // Route B's components whose Jev lines are kept apart (eval/jev-component-lines-trial.json) until the production lines
+  // hold them (Phase 2A, decision 5).
   const routeBLines = routeB ? ["bar_chart"] : [];
   const jev = jevProfile ? jevComponents({ ...(await profileJev(resolve(jevProfile))), trials: [...(trial ?? "").split(",").map((name) => name.trim()).filter(Boolean), ...routeBLines] }) : undefined;
   const read = (name) => JSON.parse(readFileSync(join(root, "testsuite", name), "utf8"));
@@ -286,7 +289,7 @@ async function main() {
     delete env.LEARNING_COACH_TRIAL_RECIPES;
     if (trial) env.LEARNING_COACH_TRIAL_RECIPES = trial;
     delete env.LEARNING_COACH_ROUTE_B;
-    if (routeB) env.LEARNING_COACH_ROUTE_B = "1";
+    if (!routeB) env.LEARNING_COACH_ROUTE_B = "0";
     const input = { turn_id: turn, learner_request: q.prompt, request_source: "self_contained", language: q.language === "zh-CN" ? "zh-CN" : "en", input_modality: "text" };
     // Jev's answer before generation, as Learn's gate gives it: its probabilities are the case's component_scores.
     // A failed call sends `jev_failed`, as Learn's gate does: the lesson is board writing, recorded in the row. Without

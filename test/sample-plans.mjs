@@ -562,6 +562,8 @@ export function placeValueTradeColumnCount(operation, [a, b]) {
 export function requestHashFixtures(registry, courseFixtures) {
   const fixtures = { ...courseFixtures };
   for (const capability of Object.keys(registry)) {
+    // A route B component has no legacy sample (Phase 2A: both families in one registry).
+    if (registry[capability].route_b) continue;
     const plan = makeSamplePlanModelCompatible(samplePlan(capability));
     // Without steps the diagram is removed and the sample has nothing to close on.
     if (capability === "process_diagram") plan.sections[0].moments[0].actions[0].content.parameters = { steps: ["观察", "计算", "验证"] };

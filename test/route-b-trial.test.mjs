@@ -9,22 +9,37 @@
 // the trial off) do not, by design: they test Coach's own checks behind the schema.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { execFileSync } from "node:child_process";
 import { BAR, SOLUTION, barArgs, create, d, moment, outline, runScenarios, set, solutionArgs } from "./route-b-scenarios.mjs";
 
 const api = await import(new URL("../lesson-plan.js", import.meta.url));
 
-test("off by default: no route B component is offered, and a `sets` field is unknown", () => {
-  assert.equal(api.ROUTE_B_ON, false);
+test("on by default (Phase 2A); a `sets` field is unknown in a lesson not of the route B protocol; =0 is the kill switch", () => {
+  assert.equal(api.ROUTE_B_ON, true);
+  assert.deepEqual(api.ROUTE_B_OFFERED, [...api.ROUTE_B_COMPONENTS]);
   for (const component of api.ROUTE_B_COMPONENTS) {
+    // Both families in one registry; the legacy offer and the legacy names stay legacy.
+    assert.ok(component in api.LESSON_PLAN_CAPABILITY_REGISTRY);
+    assert.ok(api.RECIPE_SCHEMA_PROPERTIES[component]);
     assert.equal(api.OFFERED_RECIPES.includes(component), false);
     assert.equal(api.LESSON_PLAN_CAPABILITY_NAMES.includes(component), false);
-    assert.equal(api.RECIPE_SCHEMA_PROPERTIES[component], undefined);
   }
-  const off = runScenarios([{
-    name: "sets_without_trial", offered: [],
+  // A lesson offered no route B component (here none at all): `sets` is not a field of its sections.
+  const legacy = runScenarios([{
+    name: "sets_in_a_legacy_lesson", offered: [],
     replies: { bootstrap: [{ outline: { ...outline([], 1), course_visuals: undefined }, first_section: { moments: [moment("A", { sets: [], note_creates: [{ reusable_item: 1, content: { title: "Note", items: ["x"] } }] })] } }], section_1: [{ moments: [moment("A")], reusable_board_creates: { item_1: { moment: 1, content: { title: "Note", items: ["x"] } } } }, { answer_activities: [] }] },
-  }], { LEARNING_COACH_ROUTE_B: "" }).sets_without_trial;
-  assert.ok(off.rejected.some((each) => each.code === "LESSON_PLAN_UNKNOWN_FIELD" && /sets/u.test(each.path)), JSON.stringify(off.rejected));
+  }], {}).sets_in_a_legacy_lesson;
+  assert.ok(legacy.rejected.some((each) => each.code === "LESSON_PLAN_UNKNOWN_FIELD" && /sets/u.test(each.path)), JSON.stringify(legacy.rejected));
+  // The kill switch: no route B component anywhere, and the offer is the legacy catalog's (pickComponents).
+  const off = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", `
+    const api = await import(${JSON.stringify(new URL("../lesson-plan.js", import.meta.url).href)});
+    console.log(JSON.stringify({ on: api.ROUTE_B_ON, offered: api.ROUTE_B_OFFERED, registry: Object.keys(api.LESSON_PLAN_CAPABILITY_REGISTRY),
+      scope: api.componentScopeFor({ bar_chart: 0.9, number_line_solution: 0.6, function_plot: 0.3 }) }));`], { env: { ...process.env, LEARNING_COACH_ROUTE_B: "0" }, encoding: "utf8" }));
+  assert.equal(off.on, false);
+  assert.deepEqual(off.offered, []);
+  assert.deepEqual(off.registry, [...api.OFFERED_RECIPES]);
+  assert.deepEqual(off.scope, api.pickComponents({ bar_chart: 0.9, number_line_solution: 0.6, function_plot: 0.3 }, api.OFFERED_RECIPES));
+  assert.deepEqual(off.scope.picked.map(({ component }) => component), ["number_line_solution", "function_plot"]);
 });
 
 test("Jev's offer rule: a route B component's line is read as its score; a legacy line picks nothing", () => {
@@ -254,7 +269,8 @@ test("a set's faults: the set alone is left out at once and recorded, with no mo
 test("the outline's first_drawn_section places the picture: no section is asked again to draw it", () => {
   for (const name of ["solve_then_draw", "drawn_section_not_listed"]) {
     const row = TABLE[name];
-    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2"], name);
+    // The card is first drawn in the last section, so the practice-only request follows it (owner, 2026-12-07, A(a)).
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2", "practice_2"], name);
     assert.deepEqual(row.rejected, [], name);
     assert.equal(row.sections, 2, name);
     assert.equal(row.writes.length, 1, name);

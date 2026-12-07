@@ -7480,6 +7480,16 @@ var v0_1_schema_default = {
                 properties: {
                   kind: { const: "row_entry" }
                 }
+              },
+              {
+                type: "object",
+                required: ["kind", "node", "parameter"],
+                additionalProperties: false,
+                properties: {
+                  kind: { const: "parameter_change" },
+                  node: { $ref: "#/$defs/alias" },
+                  parameter: { type: "string", pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$" }
+                }
               }
             ]
           }
@@ -7565,6 +7575,17 @@ var v0_1_schema_default = {
                     ]
                   }
                 }
+              }
+            },
+            {
+              type: "object",
+              required: ["kind", "node", "parameter", "value"],
+              additionalProperties: false,
+              properties: {
+                kind: { const: "component_target" },
+                node: { $ref: "#/$defs/alias" },
+                parameter: { type: "string", pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$" },
+                value: { type: ["number", "boolean", "string"] }
               }
             }
           ]
@@ -12148,6 +12169,7 @@ var BAR_CHART_COMPONENT = {
     return true;
   },
   settle,
+  unset: (args, address) => address.parameter.name === "shown" ? rowsOf(args).length : void 0,
   limits,
   derive
 };
@@ -12464,6 +12486,11 @@ function withParameter(args, address, value2) {
     next[address.parameter.name] = structuredClone(value2);
   return next;
 }
+function parameterValue(args, address) {
+  if (!address.row)
+    return args[address.parameter.name];
+  return args[address.parameter.name].find((row) => row.name === address.row.name)?.[address.row.field.name];
+}
 function callComponent(content, path = "content", fail4 = throwing, components) {
   const definition = componentDefinition(content.component, `${path}/component`, fail4, components);
   const args = checkComponentArgs(definition, content.args, `${path}/args`, fail4);
@@ -12500,6 +12527,87 @@ function planLessonSet(definition, card, path, value2, fail4 = throwing) {
       ...records.length || card.settled ? { settled: [...card.settled ?? [], ...records] } : {}
     }
   };
+}
+function parameterLimits(definition, card, path) {
+  const address = parameterAddress(definition.signature, card.args, path);
+  return definition.limits(card.args, card.frame, address);
+}
+function withinLimits(limits3, value2) {
+  if (limits3.type === "boolean")
+    return typeof value2 === "boolean";
+  if (limits3.type === "choice")
+    return typeof value2 === "string" && limits3.choices.includes(value2);
+  if (typeof value2 !== "number" || !Number.isFinite(value2) || value2 < limits3.min - 1e-9 || value2 > limits3.max + 1e-9)
+    return false;
+  return limits3.type !== "integer" || Number.isInteger(value2);
+}
+function onStep(limits3, value2) {
+  if (limits3.type !== "number" || !(limits3.step > 0))
+    return true;
+  if (Math.abs(value2 - limits3.min) < 1e-9 || Math.abs(value2 - limits3.max) < 1e-9)
+    return true;
+  const steps = (value2 - limits3.min) / limits3.step;
+  return Math.abs(steps - Math.round(steps)) < 1e-6;
+}
+function effectiveValue(definition, args, address) {
+  const value2 = parameterValue(args, address);
+  if (value2 !== void 0)
+    return value2;
+  const field = address.row?.field ?? address.parameter;
+  return field.default !== void 0 ? field.default : definition.unset?.(args, address);
+}
+function componentTargetMet(card, path, value2, components = FIRST_PARTY_COMPONENTS) {
+  const definition = componentDefinition(card.component, "component", throwing, components);
+  let address;
+  try {
+    address = parameterAddress(definition.signature, card.args, path);
+  } catch {
+    return false;
+  }
+  const current = effectiveValue(definition, card.args, address);
+  if (typeof current === "number" && typeof value2 === "number") {
+    const limits3 = definition.limits(card.args, card.frame, address);
+    const half = limits3?.type === "number" ? limits3.step / 2 : 0;
+    return Math.abs(current - value2) < half - 1e-9 || current === value2;
+  }
+  return current === value2;
+}
+function componentTaskStart(card, earlierTargets, components = FIRST_PARTY_COMPONENTS) {
+  const definition = componentDefinition(card.component, "component", throwing, components);
+  let args = structuredClone(card.lesson_args);
+  for (const target of earlierTargets)
+    args = withParameter(args, parameterAddress(definition.signature, args, target.parameter), target.value);
+  return { ...card, args, derived: definition.derive(args, card.frame), moved: [] };
+}
+function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPONENTS) {
+  const definition = componentDefinition(card.component, "component", throwing, components);
+  let address;
+  try {
+    address = parameterAddress(definition.signature, card.args, String(path));
+  } catch (error) {
+    return { code: "parameter", reason: error.message };
+  }
+  try {
+    checkValue(address.row?.field ?? address.parameter, value2, "value", throwing);
+  } catch (error) {
+    return { code: "type", reason: error.message };
+  }
+  const limits3 = definition.limits(card.args, card.frame, address);
+  if (!limits3)
+    return { code: "range", reason: `The learner cannot change '${address.path}' on this card` };
+  if (!withinLimits(limits3, value2)) {
+    const span3 = limits3.type === "number" || limits3.type === "integer" ? `${limits3.min} to ${limits3.max}` : limits3.type === "choice" ? limits3.choices.join(", ") : "true or false";
+    return { code: "range", reason: `'${address.path}' can be set to ${span3} here, not ${JSON.stringify(value2)}` };
+  }
+  if (!onStep(limits3, value2)) {
+    return { code: "step", reason: `'${address.path}' moves in steps of ${limits3.step} from ${limits3.min}; ${String(value2)} is between two` };
+  }
+  const verdict = definition.valid(withParameter(card.args, address, value2));
+  if (verdict !== true)
+    return { code: "invalid", reason: verdict.reason };
+  if (componentTargetMet(card, address.path, value2, components))
+    return { code: "already", reason: `The card already shows ${JSON.stringify(value2)} for '${address.path}' where the task opens` };
+  return true;
 }
 
 // node_modules/octos-lesson-language/dist/packages/core/src/cards.js
@@ -13510,6 +13618,8 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   "student-tasks:expression_target": "0.1.0",
   "student-tasks:scene3d_view_target": "0.1.0",
   "student-tasks:numeric_answer": "0.5.0",
+  // Decision 0032 amendment 3: a practice target on a component card's parameter, reached with the card's own control.
+  "student-tasks:component_target": "0.27.0",
   // Decision 0023: the learner taps a card and says "done"; an older player has no taps or card facts.
   "student-tasks:card_fact": "0.14.0",
   // Decision 0023 amendment 5: a count the learner taps the card to; an older player knows only no_trade_left.
@@ -14250,7 +14360,31 @@ function cardSliderTask(task, path, allowedVariables, cardSliders, contents, dec
   })));
   return { piles };
 }
-function validateStudentTasks(document2, variables, availableControls, scene3dCameras, registry, numberLineGrids = /* @__PURE__ */ new Map(), tapCards = /* @__PURE__ */ new Map(), cardSliders = /* @__PURE__ */ new Map()) {
+function validateComponentStudentTask(task, path, componentCards, hiddenAliases, targets) {
+  requireObject(task.completion, `${path}/completion`);
+  const { node, parameter, value: value2 } = task.completion;
+  requireAlias(node, `${path}/completion/node`);
+  const card = componentCards.get(node);
+  if (!card)
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/node`, `A component_target task reads a component card the lesson writes; '${node}' is not one`);
+  if (hiddenAliases.has(node))
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/node`, `'${node}' is hidden when the lesson ends`);
+  if (typeof parameter !== "string" || !parameter)
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/parameter`, "A component_target names a parameter, such as rows.r2.value");
+  requireArray(task.allowed_operations, `${path}/allowed_operations`);
+  const operation = task.allowed_operations[0];
+  if (task.allowed_operations.length !== 1 || operation?.kind !== "parameter_change" || operation.node !== node || operation.parameter !== parameter) {
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/allowed_operations`, "A component_target task allows exactly one operation: parameter_change on its card and parameter");
+  }
+  const earlier = targets.get(node) ?? [];
+  const verdict = checkComponentTarget(componentTaskStart(card, earlier), parameter, value2);
+  if (verdict !== true)
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion`, verdict.reason);
+  targets.set(node, [...earlier, { parameter, value: value2 }]);
+  validateTaskFeedback(task, path);
+}
+function validateStudentTasks(document2, variables, availableControls, scene3dCameras, registry, numberLineGrids = /* @__PURE__ */ new Map(), tapCards = /* @__PURE__ */ new Map(), cardSliders = /* @__PURE__ */ new Map(), componentCards = /* @__PURE__ */ new Map(), hiddenAliases = /* @__PURE__ */ new Set()) {
+  const componentTargets = /* @__PURE__ */ new Map();
   const matContents = matCardContents(tapCards);
   const taskAliases = /* @__PURE__ */ new Set();
   let lastCardTask;
@@ -14279,6 +14413,10 @@ function validateStudentTasks(document2, variables, availableControls, scene3dCa
     }
     const previousCardTask = lastCardTask;
     lastCardTask = void 0;
+    if (task.completion.kind === "component_target") {
+      validateComponentStudentTask(task, path, componentCards, hiddenAliases, componentTargets);
+      continue;
+    }
     if (task.completion.kind === "numeric_answer") {
       validateAnswerStudentTask(task, path, registry);
       requireCardAnswers(task, previousCardTask, path);
@@ -16186,7 +16324,7 @@ function validateAuthoringLesson(document2, resourceContext = null) {
       }
     }
   }
-  validateStudentTasks(document2, lessonVariables, availableStudentControls, scene3dCameras, registry, numberLineGrids, tapCards, cardSliders);
+  validateStudentTasks(document2, lessonVariables, availableStudentControls, scene3dCameras, registry, numberLineGrids, tapCards, cardSliders, componentCards, hidden);
   validateReflections(document2, registry);
   if (document2.close?.focus) {
     for (let index = 0; index < document2.close.focus.length; index += 1) {
@@ -16522,6 +16660,13 @@ function normalizeAuthoringLesson(document2, host) {
         if (operation.kind === "card_tap")
           operation.node = cardTask.completion.node;
       }
+      continue;
+    }
+    if (candidate.completion.kind === "component_target") {
+      const componentTask = candidate;
+      componentTask.completion.node = requireRegistryId(registry, componentTask.completion.node);
+      for (const operation of componentTask.allowed_operations)
+        operation.node = componentTask.completion.node;
       continue;
     }
     const task = candidate;
@@ -22188,7 +22333,7 @@ var GUIDES = {
   "math/number_line_solution@1": "\u6570\u8F74\u4E0A\u7684\u4E0D\u7B49\u5F0F\u89E3\u96C6\uFF1Arelation \u662F\u89E3\u96C6\u7684\u5F62\u5F0F\uFF0Ca\u3001b \u662F\u5B83\u8FB9\u754C\u4E0A\u7684\u6570\uFF1B\u53EA\u6709\u4E00\u4E2A\u8FB9\u754C\u7684\u5F62\u5F0F\u53EA\u7528 a\u3002\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5F62\u5F0F\u548C\u8FB9\u754C\u3002"
 };
 function routeBEnabled(value2) {
-  return value2 === "1";
+  return value2?.trim() !== "0";
 }
 function isRouteBCapability(capability2) {
   return typeof capability2 === "string" && ROUTE_B_COMPONENTS.includes(capability2);
@@ -22268,6 +22413,7 @@ function routeBPlugin(capability2) {
   return routeBDefinition(capability2).plugin.id;
 }
 var ROUTE_B_SETS = "sets";
+var ROUTE_B_PRACTICE = "component_activities";
 var ROUTE_B_VALUE_FIELDS = { number: "number", integer: "number", boolean: "on", choice: "choice" };
 function routeBParameterType(capability2, address) {
   const [name, row, field, ...rest] = address.split(".");
@@ -22278,6 +22424,30 @@ function routeBParameterType(capability2, address) {
 }
 function routeBScores(scores) {
   return Object.fromEntries(Object.entries(scores).map(([id, score]) => [routeBComponentOfJevLine(id) ?? id, score]));
+}
+function routeBLearnerRange(capability2, card) {
+  const definition = routeBDefinition(capability2);
+  const paths = [];
+  for (const parameter of definition.signature) {
+    if (parameter.type === "rows") {
+      const rows = Array.isArray(card.args[parameter.name]) ? card.args[parameter.name] : [];
+      for (const row of rows) for (const field of parameter.rows?.fields ?? []) {
+        if (field.access === "adjustable" && row.name) paths.push(`${parameter.name}.${row.name}.${field.name}`);
+      }
+    } else if (parameter.access === "adjustable") paths.push(parameter.name);
+  }
+  const range = {};
+  for (const path of paths) {
+    let limits3;
+    try {
+      limits3 = parameterLimits(definition, card, path);
+    } catch {
+      continue;
+    }
+    if (!limits3 || limits3.type === "boolean") continue;
+    range[path] = limits3.type === "number" ? { from: limits3.min, to: limits3.max, step: limits3.step } : limits3.type === "integer" ? { from: limits3.min, to: limits3.max, step: 1 } : { choices: [...limits3.choices] };
+  }
+  return range;
 }
 
 // src/plugins/index.ts
@@ -22356,9 +22526,10 @@ function offeredRecipes(trials) {
   return [...RECIPE_CATALOG_ORDER.filter((name) => !retired.has(name)), ...trials];
 }
 var ROUTE_B_ON = routeBEnabled(processEnvironment?.LEARNING_COACH_ROUTE_B);
-var OFFERED_RECIPES = ROUTE_B_ON ? [...ROUTE_B_COMPONENTS] : offeredRecipes(enabledTrialRecipes(processEnvironment?.LEARNING_COACH_TRIAL_RECIPES));
+var OFFERED_RECIPES = offeredRecipes(enabledTrialRecipes(processEnvironment?.LEARNING_COACH_TRIAL_RECIPES));
+var ROUTE_B_OFFERED = ROUTE_B_ON ? [...ROUTE_B_COMPONENTS] : [];
 var PLUGIN_RECIPE_REGISTRY = Object.fromEntries(
-  OFFERED_RECIPES.map((name) => [name, ROUTE_B_COMPONENTS.includes(name) ? routeBRecipe(name) : ALL_RECIPES[name]])
+  [...OFFERED_RECIPES, ...ROUTE_B_OFFERED].map((name) => [name, ROUTE_B_COMPONENTS.includes(name) ? routeBRecipe(name) : ALL_RECIPES[name]])
 );
 var RECIPE_PLUGIN = Object.fromEntries([
   ...INSTALLED_PLUGINS.flatMap((plugin) => Object.keys(plugin.recipes).map((name) => [name, plugin.manifest.id])),
@@ -24590,7 +24761,7 @@ function validateRearrangementClaims(plan) {
       const selected = /* @__PURE__ */ new Set();
       if (activity.kind === "number_target") {
         for (const control of activity.number_controls) for (const visual of byNumber.get(control.number) ?? []) selected.add(visual);
-      } else if (activity.kind === "card_practice") {
+      } else if (activity.kind === "card_practice" || activity.kind === "component_target") {
         const visual = reusable.get(`${activity.card.section}:${activity.card.item}`);
         if (visual) selected.add(visual);
       } else {
@@ -25392,7 +25563,9 @@ var PLUGIN_HOOKS = [MATH_PLUGIN_HOOKS];
 // src/lesson-plan.ts
 var LESSON_PLAN_VERSION = "0.1";
 var LESSON_PLAN_CAPABILITY_REGISTRY = PLUGIN_RECIPE_REGISTRY;
-var LESSON_PLAN_CAPABILITY_NAMES = Object.keys(LESSON_PLAN_CAPABILITY_REGISTRY);
+var ALL_CAPABILITY_NAMES = Object.keys(LESSON_PLAN_CAPABILITY_REGISTRY);
+var LESSON_PLAN_CAPABILITY_NAMES = ALL_CAPABILITY_NAMES.filter((name) => !LESSON_PLAN_CAPABILITY_REGISTRY[name].route_b);
+var LEGACY_CAPABILITY_NAMES = LESSON_PLAN_CAPABILITY_NAMES;
 function isNumberLineCapability(capability2) {
   const kinds = recipeEntry(capability2)?.output_kinds;
   return Array.isArray(kinds) && kinds.includes("number_line");
@@ -25457,20 +25630,23 @@ function recipeMinLessonNumbers(capability2) {
 var LESSON_PLAN_VISUAL_FEATURES = [...new Set(
   LESSON_PLAN_CAPABILITY_NAMES.flatMap((name) => [...LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features])
 )];
+var ALL_VISUAL_FEATURES = [...new Set(
+  ALL_CAPABILITY_NAMES.flatMap((name) => [...LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features])
+)];
 var LESSON_PLAN_CAPABILITIES = Object.fromEntries(
-  LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].parts])
+  ALL_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].parts])
 );
 var LESSON_PLAN_CAPABILITY_NUMBER_INPUTS = Object.fromEntries(
-  LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs])
+  ALL_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs])
 );
 var LESSON_PLAN_CAPABILITY_NUMBER_LIMITS = Object.fromEntries(
-  LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs.length])
+  ALL_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs.length])
 );
 function countRange(policy) {
   if (policy.kind !== "side_count" && policy.kind !== "positive_integer" || policy.min === void 0 || policy.max === void 0) return void 0;
   return { min: policy.min, max: policy.max, required: policy.required === true };
 }
-function matchLessonPlanCapability(features, offered = LESSON_PLAN_CAPABILITY_NAMES) {
+function matchLessonPlanCapability(features, offered = LEGACY_CAPABILITY_NAMES) {
   const requested = [...new Set(features)];
   if (requested.length === 0) {
     throw new LessonPlanError(
@@ -26195,10 +26371,15 @@ function resolveLessonPlan(value2, options = {}) {
         if (finiteNumber(activity.tolerance, `${activityPath}.tolerance`) <= 0) fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.tolerance`, "tolerance must be positive");
       } else if (activity.kind === "card_practice") {
         const declared = recipeCardPractice(cardCapabilityAt(rawSections, activity.card))?.properties;
-        const fields = declared ? Object.keys(declared) : LESSON_PLAN_CAPABILITY_NAMES.flatMap((name) => Object.keys(recipeCardPractice(name)?.properties ?? {}));
+        const fields = declared ? Object.keys(declared) : ALL_CAPABILITY_NAMES.flatMap((name) => Object.keys(recipeCardPractice(name)?.properties ?? {}));
         allowedKeys(activity, [...CARD_PRACTICE_KEYS, ...fields], activityPath);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         for (const [name, property] of Object.entries(declared ?? {})) validateCardPracticeField(activity[name], property, name, `${activityPath}.${name}`);
+      } else if (activity.kind === "component_target") {
+        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
+        if (activity.invitation !== void 0) nonEmptyString(activity.invitation, `${activityPath}.invitation`, 480);
+        validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
+        if (typeof activity.parameter !== "string") fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
       } else if (activity.kind === "scene3d_view") {
         allowedKeys(activity, [
           "kind",
@@ -30561,6 +30742,7 @@ function compileLessonPlan(value2, options = {}) {
     }
     tasks.push(task);
   };
+  const componentTargets = /* @__PURE__ */ new Map();
   plan.sections.forEach((section, sectionOffset) => {
     const sectionPath = `$lessonPlan.sections[${sectionOffset}]`;
     section.student_activities?.forEach((activity, activityOffset) => {
@@ -30603,6 +30785,48 @@ function compileLessonPlan(value2, options = {}) {
         ...activity.hint_after_attempts ? { hint_after_attempts: activity.hint_after_attempts } : {},
         ...praise ? { success_message: praise } : {}
       };
+      if (activity.kind === "component_target") {
+        if (options.hold_component_targets) return;
+        const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
+        const leaveOut = (reason, detail) => programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
+        if (!entry) {
+          leaveOut("component_target_not_on_card", `no component card drawn in section ${activity.card.section}, item ${activity.card.item}`);
+          return;
+        }
+        const type = routeBParameterType(entry.capability, activity.parameter);
+        if (!type) {
+          leaveOut("component_target_parameter", `'${activity.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the learner can set`);
+          return;
+        }
+        const field = ROUTE_B_VALUE_FIELDS[type];
+        const value3 = activity[field];
+        if (value3 === void 0) {
+          leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`);
+          return;
+        }
+        const earlier = componentTargets.get(entry.alias) ?? [];
+        const verdict = checkComponentTarget(componentTaskStart(entry.card, earlier), activity.parameter, value3);
+        if (verdict !== true) {
+          leaveOut(`component_target_${verdict.code}`, verdict.reason);
+          return;
+        }
+        const before = tasks.length;
+        addTask({
+          ...common,
+          allowed_operations: [{ kind: "parameter_change", node: entry.alias, parameter: activity.parameter }],
+          completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value: value3 }
+        }, droppedPraise);
+        if (tasks.length > before) {
+          componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value: value3 }]);
+          if (activity.invitation) {
+            const beat = steps[sectionOffset]?.beats.at(-1);
+            const said = beat ? joinSpoken(beat.say, namedNumbers(activity.invitation, plan)) : void 0;
+            if (beat && said.length <= SAY_MAX) beat.say = said;
+            else programAdjustments.push({ section: sectionOffset + 1, kind: "invitation_removed", reason: "invitation_too_long", task: taskAlias, detail: `${taskAlias} (${activityPath}.invitation): the section's last line with it would pass ${SAY_MAX} characters; the task is kept without it` });
+          }
+        }
+        return;
+      }
       if (activity.kind === "card_practice") {
         const slot = `${activity.card.section}:${activity.card.item}`;
         const visual = slotVisuals.get(slot);
@@ -30782,7 +31006,7 @@ function compileLessonPlan(value2, options = {}) {
     ...withoutNumbers.size ? { pictures_without_numbers: [...withoutNumbers.values()] } : {},
     ...cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {},
     ...cardAddsKept.length ? { card_adds: cardAddsKept } : {},
-    ...componentCards.size ? { component_cards: [...componentCards.values()].map((entry) => ({ card: { ...entry.slot }, component: entry.capability, args: structuredClone(entry.card.args) })) } : {}
+    ...componentCards.size ? { component_cards: [...componentCards.values()].map((entry) => ({ card: { ...entry.slot }, component: entry.capability, args: structuredClone(entry.card.args), learner_range: routeBLearnerRange(entry.capability, entry.card) })) } : {}
   };
 }
 function expressionReferencesVariable(expression, variable) {
@@ -30930,6 +31154,11 @@ function compileAndValidateLessonPlan(value2, options = {}) {
   }
   return compiled;
 }
+var SAY_MAX = 1200;
+function joinSpoken(said, more) {
+  if (!said?.trim()) return more;
+  return /[\u2014\u2026\u201c\u201d\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]$/u.test(said.trimEnd()) ? `${said.trimEnd()}${more}` : `${said.trimEnd()} ${more}`;
+}
 
 // src/lesson-plan-schema.ts
 var PROVIDER_SCHEMA_BUDGET_BYTES = 14e3;
@@ -30944,7 +31173,8 @@ function inlinedSchemaBytes(schema) {
   };
   return Buffer.byteLength(JSON.stringify(expand(schema, 0)));
 }
-var capabilityNames = LESSON_PLAN_CAPABILITY_NAMES;
+var capabilityNames = ALL_CAPABILITY_NAMES;
+var defaultOffer = LEGACY_CAPABILITY_NAMES;
 var timingNames = ["before_speech", "during_speech", "after_speech"];
 var deliveryNames = ["neutral", "patient", "encouraging", "careful", "emphatic"];
 var LESSON_PLAN_VISUAL_PARAMETER_NAMES = Object.fromEntries(
@@ -31265,6 +31495,23 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
       }, ["course_visual", "parameter"])
     };
   }
+  const drawnComponents = bootstrapPermissive ? [] : (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability) && visual.create_section < sectionIndex && visual.use_sections.includes(sectionIndex) ? [index + 1] : []);
+  if (drawnComponents.length) {
+    const last = sectionIndex === (outline.sections?.length ?? 0);
+    practice[ROUTE_B_PRACTICE] = {
+      type: "array",
+      maxItems: 4,
+      items: object({
+        course_visual: { enum: drawnComponents },
+        parameter: { type: "string" },
+        number: { type: "number" },
+        on: { type: "boolean" },
+        choice: { type: "string" },
+        ...goalActivitySchema(),
+        ...last ? { invitation: { type: "string" } } : {}
+      }, ["course_visual", "parameter", "goal", "hints"])
+    };
+  }
   return { moves, practice };
 }
 function courseVisualCreatesSchema(outline, sectionIndex, allowedNumberIndexes) {
@@ -31374,7 +31621,7 @@ function outlineShape(value2) {
   }
   return outline;
 }
-function bootstrapPermissiveOutline(offered = capabilityNames) {
+function bootstrapPermissiveOutline(offered = defaultOffer) {
   return {
     sections: [{
       purpose: "combined first response",
@@ -31385,13 +31632,13 @@ function bootstrapPermissiveOutline(offered = capabilityNames) {
     numbers: offered.some(isRouteBCapability) ? [] : Array.from({ length: 16 }, () => ({ initial: 0, min: 0, max: 1 }))
   };
 }
-function buildLessonPlanOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = capabilityNames) {
+function buildLessonPlanOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
   return vertexCompatible(lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded, offered));
 }
-function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = capabilityNames) {
+function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -31405,7 +31652,7 @@ function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, exclude
     }, ["disposition", "learner_response", "course"])
   });
 }
-function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = capabilityNames) {
+function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -31414,7 +31661,7 @@ function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = capa
     first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
   }, ["outline", "first_section"])));
 }
-function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = capabilityNames) {
+function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -31429,7 +31676,7 @@ function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offer
     course
   }, ["disposition", "learner_response", "course"])));
 }
-function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = capabilityNames) {
+function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -31449,7 +31696,7 @@ function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0,
     course
   }, ["disposition", "learner_response", "image_observation", "course"])));
 }
-function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = capabilityNames) {
+function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -31468,12 +31715,12 @@ function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, e
     }, ["disposition", "learner_response", "image_observation", "course"])
   });
 }
-function outlineFeatures(excluded, offered = capabilityNames) {
+function outlineFeatures(excluded, offered = defaultOffer) {
   const kept = offered.filter((name) => !excluded.includes(name));
-  if (kept.length === capabilityNames.length) return LESSON_PLAN_VISUAL_FEATURES;
-  return LESSON_PLAN_VISUAL_FEATURES.filter((feature) => kept.some((name) => LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features.includes(feature)));
+  if (kept.length === defaultOffer.length && kept.every((name) => defaultOffer.includes(name))) return LESSON_PLAN_VISUAL_FEATURES;
+  return ALL_VISUAL_FEATURES.filter((feature) => kept.some((name) => LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features.includes(feature)));
 }
-function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = [], offered = capabilityNames) {
+function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = [], offered = defaultOffer) {
   const features = outlineFeatures(excluded, offered);
   return object({
     title: string(160),
@@ -31546,8 +31793,29 @@ function answerActivitiesSchema() {
     }, ["prompt", "answer", "check", "hints"])
   };
 }
-function buildLessonPlanPracticeJsonSchema() {
-  return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
+function buildLessonPlanPracticeJsonSchema(componentPositions = [], withAnswers = true) {
+  if (!componentPositions.length) return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
+  return vertexCompatible(practiceShape(componentPositions, withAnswers));
+}
+function coerceLessonPlanPracticeModelNumbers(value2, componentPositions, drops, withAnswers = true) {
+  return coerceModelNumbers(value2, practiceShape(componentPositions, withAnswers), "$lessonPlanPractice", drops);
+}
+function practiceShape(componentPositions, withAnswers = true) {
+  return object({
+    ...withAnswers ? { answer_activities: answerActivitiesSchema() } : {},
+    [ROUTE_B_PRACTICE]: {
+      type: "array",
+      maxItems: 4,
+      items: object({
+        course_visual: { enum: [...componentPositions] },
+        parameter: { type: "string" },
+        number: { type: "number" },
+        on: { type: "boolean" },
+        choice: { type: "string" },
+        ...goalActivitySchema()
+      }, ["course_visual", "parameter", "goal", "hints"])
+    }
+  }, [withAnswers ? "answer_activities" : ROUTE_B_PRACTICE]);
 }
 function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allowedNumberIndexes, taskNumberIndexes, cardPositions) {
   return vertexCompatible(lessonPlanSectionDraftShapeJsonSchema(
@@ -31702,7 +31970,7 @@ function coerceLessonPlanSectionModelNumbers(value2, outlineValue, sectionIndex,
     drops
   );
 }
-function coerceLessonPlanBootstrapSectionModelNumbers(value2, drops, offered = capabilityNames) {
+function coerceLessonPlanBootstrapSectionModelNumbers(value2, drops, offered = defaultOffer) {
   return coerceModelNumbers(
     value2,
     lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
@@ -32055,7 +32323,9 @@ var ROUTE_B_OUTLINE_PROMPT = [
 ].join("\n");
 var ROUTE_B_PARAMETER_LINE = `- \u7EC4\u4EF6\u7684 content.parameters \u6309\u5B83\u7684\u8BF4\u660E\uFF08Parameters\uFF09\u5199\uFF1A\u5FC5\u9700\u7684\u90FD\u5199\uFF0C\u53EF\u9009\u7684\u9700\u8981\u65F6\u624D\u5199\uFF1B\u4E0D\u5199\u8BF4\u660E\u91CC\u6CA1\u6709\u7684\u53C2\u6570\u3002rows \u4F9D\u6B21\u662F\u5404\u884C\uFF0C\u7A0B\u5E8F\u6309\u987A\u5E8F\u628A\u5B83\u4EEC\u547D\u540D\u4E3A r1\u3001r2\u2026\u3002`;
 var ROUTE_B_SETS_LINE = `- sets \u6539\u53D8\u677F\u4E0A\u4E00\u5F20\u7EC4\u4EF6\u5361\u7247\u7684\u4E00\u4E2A\u53C2\u6570\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08rows \u4E2D\u4E00\u884C\u7684\u503C\u5199 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\u3002\u6570\u9010\u6E10\u53D8\u5230\u65B0\u503C\uFF0C\u5176\u4F59\u7ACB\u5373\u5207\u6362\uFF1B\u8FDE\u7EED\u6F14\u793A\u627F\u63A5\u5361\u7247\u6B64\u523B\u7684\u53C2\u6570\uFF1B\u503C\u5DF2\u662F\u6B64\u523B\u7684\u503C\u5219\u4E0D\u5199\u3002visuals_for_section \u91CC\u5361\u7247\u7684 now \u662F\u5B83\u6B64\u523B\u7684\u53C2\u6570\u3002`;
-var ROUTE_B_SECTION_PROMPT = [
+var ROUTE_B_PRACTICE_LINE = `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002\u8BFE\u540E\u7EC3\u4E60\u4E0D\u662F\u6BCF\u8282\u90FD\u8981\u6709\uFF1B\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u5728 component_activities\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u548C\u503C\u7684\u5199\u6CD5\u4E0E sets \u76F8\u540C\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002visuals_for_section \u91CC\u5361\u7247\u7684 learner_range \u662F\u5B66\u751F\u6B64\u523B\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002`;
+var ROUTE_B_INVITATION_LINE = `- component_activities \u7684 invitation \u662F\u8FD9\u9053\u7EC3\u4E60\u7684\u4E00\u53E5\u8BFE\u540E\u9080\u8BF7\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u2026\u2026\u201D\uFF09\uFF0C\u53EA\u8BF4\u8981\u505A\u7684\u9898\uFF0C\u4E0D\u8BF4\u63A7\u4EF6\u6216\u600E\u4E48\u64CD\u4F5C\uFF1B\u7EC3\u4E60\u6210\u7ACB\u65F6\uFF0C\u7A0B\u5E8F\u628A\u5B83\u63A5\u5728\u672C\u8282\u6700\u540E\u4E00\u4E2A moment \u7684\u65C1\u767D\u4E4B\u540E\u3002`;
+var routeBSectionPrompt = (last) => [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
@@ -32063,7 +32333,8 @@ var ROUTE_B_SECTION_PROMPT = [
   `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
   `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
   ROUTE_B_SETS_LINE,
-  `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002`,
+  ROUTE_B_PRACTICE_LINE,
+  ...last ? [ROUTE_B_INVITATION_LINE] : [],
   `- \u601D\u8003\u9898\u8BFE\u4E2D\u53EA\u95EE\u4E0D\u7B54\uFF1B\u9898\u4E0E\u53C2\u8003\u7B54\u6848\u5199\u5165 reflection_activities\uFF0C\u8BFE\u540E\u4EE5\u6536\u8D77\u7684\u7B54\u6848\u5361\u7247\u51FA\u73B0\u3002`,
   `- \u672C\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\uFF0C\u5199 1 \u9053 answer_activities \u8BA9\u5B66\u751F\u8BFE\u540E\u586B\u6570\uFF1A\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u8BFE\u4E2D\u4E0D\u8BF4\u7B54\u6848\u3002${ANSWER_ACTIVITY_RULE}`,
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
@@ -32081,7 +32352,8 @@ var ROUTE_B_FIRST_SECTION_PROMPT = [
   ROUTE_B_SETS_LINE,
   `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002`
 ].join("\n");
-var outlineSystemPrompt = (visualsOffered) => ROUTE_B_ON && visualsOffered ? ROUTE_B_OUTLINE_PROMPT : [
+var outlineSystemPrompt = (offered) => offered.some(isRouteBCapability) ? ROUTE_B_OUTLINE_PROMPT : outlineSystemPromptLegacy(offered.length > 0);
+var outlineSystemPromptLegacy = (visualsOffered) => [
   `\u8BBE\u8BA1\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u7EC4\u4EF6\u540D\u6216\u81EA\u7531\u5BF9\u8C61\u540D\u3002`,
   ...visualsOffered ? [
     `- \u9700\u8981\u540C\u6B65\u5BF9\u7167\u7684\u56FE\u590D\u7528\u540C\u4E00\u5171\u4EAB\u6570\u503C\uFF0C\u5E76\u901A\u8FC7 supporting/comparison \u58F0\u660E\u5173\u8054\uFF1B\u4E0D\u8981\u7528\u4E24\u4E2A\u72EC\u7ACB main \u56FE\u8868\u793A\u540C\u4E00\u8054\u52A8\u5173\u7CFB\u3002`,
@@ -32096,7 +32368,7 @@ var outlineSystemPrompt = (visualsOffered) => ROUTE_B_ON && visualsOffered ? ROU
   `- \u6309\u72EC\u7ACB\u6559\u5B66\u76EE\u6807\u548C\u5B66\u4E60\u8FDB\u7A0B\u5206\u8282\uFF0C\u4E0D\u6309\u4E3B\u9898\u6570\u6216\u753B\u9762\u6570\u5206\u8282\u3002\u6BCF\u8282\u53EA\u627F\u62C5\u4E00\u4E2A\u5B8C\u6210\u540E\u53EF\u9A8C\u8BC1\u7684\u76EE\u6807\uFF1B\u8FDE\u7EED\u63A8\u5BFC\u53CA\u987B\u540C\u6B65\u89C2\u5BDF\u7684\u753B\u9762\u7559\u5728\u540C\u4E00\u8282\u7684\u591A\u4E2A moment\u3002\u7B80\u5355\u95EE\u9898\u80FD\u56F4\u7ED5\u4E00\u4E2A\u76EE\u6807\u8BB2\u6E05\u65F6\u7528 1 \u8282\uFF1B\u82E5\u987B\u5206\u522B\u5EFA\u7ACB\u76F4\u89C9\u3001\u7EA0\u9519\u6216\u89E3\u91CA\u539F\u7406\u3001\u63A8\u5BFC\u6216\u6F14\u793A\u3001\u5E94\u7528\u3001\u68C0\u67E5\u638C\u63E1\u4E2D\u7684\u591A\u4E2A\u76EE\u6807\uFF0C\u62C6\u6210 2\u20134 \u8282\u3002\u4E0D\u8981\u4E3A\u51D1\u8282\u6570\u91CD\u590D\u5F00\u573A\u3001\u5B9A\u4E49\u6216\u603B\u7ED3\uFF0C\u4E5F\u4E0D\u8981\u628A\u672C\u5E94\u72EC\u7ACB\u7684\u63A8\u5BFC\u3001\u5E94\u7528\u548C\u68C0\u67E5\u5168\u585E\u8FDB\u4E00\u8282\u3002\u6BCF\u8282\u90FD\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u540E\u9762\u7684\u8282\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u7ECF\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u6CA1\u6709\u65B0\u4E1C\u897F\u7684\u8282\u4E0D\u8981\u89C4\u5212\u3002\u4E3A\u4EC0\u4E48\u987B\u63A8\u5BFC\uFF0C\u600E\u4E48\u7B97\u987B\u6B65\u9AA4\u4E0E\u68C0\u9A8C\uFF0C\u662F\u4EC0\u4E48\u987B\u76F4\u89C9\u4E0E\u8FB9\u754C\u3002\u4E0D\u731C\u5E74\u7EA7\uFF1Bclose \u53EA\u603B\u7ED3\u3002`,
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var sectionSystemPrompt = (offered) => ROUTE_B_ON && offered.length ? ROUTE_B_SECTION_PROMPT : [
+var sectionSystemPrompt = (offered, last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last) : [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
@@ -32114,7 +32386,7 @@ var sectionSystemPrompt = (offered) => ROUTE_B_ON && offered.length ? ROUTE_B_SE
   promptSlot("section.constructions"),
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var bootstrapFirstSectionPrompt = (offered) => ROUTE_B_ON && offered.length ? ROUTE_B_FIRST_SECTION_PROMPT : [
+var bootstrapFirstSectionPrompt = (offered) => offered.some(isRouteBCapability) ? ROUTE_B_FIRST_SECTION_PROMPT : [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
   `- first_section \u53EA\u5199 moments \u4EE5\u53CA\u53EF\u9009\u7684 card_activities\u3001number_activities\u3001scene3d_activities\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
@@ -32148,6 +32420,14 @@ var PRACTICE_SYSTEM_PROMPT = `\u5B66\u751F\u521A\u5B66\u5B8C lesson.taught \u91C
 - \u8FD9\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\u5199 1\u20132 \u9053\uFF0C\u5426\u5219\u8FD4\u56DE\u7A7A\u6570\u7EC4\u3002\u9898\u76EE\u53EA\u8003\u8FD9\u8282\u8BB2\u8FC7\u7684\u65B9\u6CD5\uFF0C\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u96BE\u5EA6\u548C\u8BFE\u4E2D\u4F8B\u5B50\u76F8\u5F53\u3002
 - ${ANSWER_ACTIVITY_RULE}
 \u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`;
+var ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT = `\u5B66\u751F\u521A\u5B66\u5B8C lesson.taught \u91CC\u7684\u8FD9\u8282\u8BFE\u3002\u53EA\u5199\u8BFE\u540E\u7EC3\u4E60\uFF0C\u4E0D\u5199\u8BB2\u89E3\u3002
+- \u53EF\u4EE5\u5728 component_activities \u91CC\u7559\u5361\u7247\u4E0A\u7684\u7EC3\u4E60\uFF0C\u4E5F\u53EF\u4EE5\u8FD4\u56DE\u7A7A\u6570\u7EC4\uFF1Acourse_visual \u662F component_cards \u91CC\u7684\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08rows \u4E2D\u4E00\u884C\u7684\u503C\u5199 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\u3002component_cards \u91CC\u5361\u7247\u7684 now \u662F\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0Clearner_range \u662F\u5B66\u751F\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230 now\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002
+\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`;
+var ROUTE_B_PRACTICE_SYSTEM_PROMPT = `\u5B66\u751F\u521A\u5B66\u5B8C lesson.taught \u91CC\u7684\u8FD9\u4E00\u8282\u8BFE\u3002\u53EA\u5199\u8BFE\u540E\u7EC3\u4E60\uFF0C\u4E0D\u5199\u8BB2\u89E3\u3002
+- \u8FD9\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\uFF0C\u53EF\u4EE5\u5199 1\u20132 \u9053 answer_activities \u8BFE\u540E\u586B\u6570\u9898\uFF0C\u5426\u5219\u8FD4\u56DE\u7A7A\u6570\u7EC4\u3002\u9898\u76EE\u53EA\u8003\u8FD9\u8282\u8BB2\u8FC7\u7684\u65B9\u6CD5\uFF0C\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u96BE\u5EA6\u548C\u8BFE\u4E2D\u4F8B\u5B50\u76F8\u5F53\u3002
+- ${ANSWER_ACTIVITY_RULE}
+- \u4E5F\u53EF\u4EE5\u5728 component_activities \u91CC\u7559\u5361\u7247\u4E0A\u7684\u7EC3\u4E60\uFF1Acourse_visual \u662F component_cards \u91CC\u7684\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08rows \u4E2D\u4E00\u884C\u7684\u503C\u5199 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\u3002component_cards \u91CC\u5361\u7247\u7684 now \u662F\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0Clearner_range \u662F\u5B66\u751F\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230 now\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002
+\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`;
 var LATER_SECTION_RECORD_RULE = `course_and_section.previous_sections[].taught \u662F\u524D\u9762\u5404\u8282\u5B9E\u9645\u8BB2\u8FC7\u7684\u5185\u5BB9\uFF08\u65C1\u767D\u3001\u677F\u4E66\u3001\u753B\u9762\u53CA\u6570\u503C\u53D8\u5316\uFF09\uFF0Clearner_turn \u662F\u5DF2\u7559\u7684\u8BFE\u540E\u7EC3\u4E60\uFF0Cpictures_now \u662F\u753B\u9762\u6B64\u523B\u663E\u793A\u7684\u6570\u503C\u3002\u672C\u8282\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u4E0D\u91CD\u590D\u5DF2\u7559\u8FC7\u7684\u7EC3\u4E60\u3002`;
 var LATER_SECTION_EXPERIENCE_RULE = `\u8FD9\u8282\u8BFE\u53EF\u80FD\u6CBF\u7528\u4E86\u8001\u5E08\u5728\u7B2C\u4E00\u8282\u63D0\u8D77\u7684\u4E00\u6BB5\u81EA\u5DF1\u7684\u7ECF\u5386\u4F5C\u4E3A\u60C5\u5883\u3002\u5982\u679C outline \u5199\u660E\u6CBF\u7528\uFF0C\u5C31\u6309 outline \u7EE7\u7EED\u8FD9\u4E2A\u60C5\u5883\uFF0C\u4E0D\u518D\u63D0\u65B0\u7684\u7ECF\u5386\uFF0C\u4E0D\u8865\u5145\u65B0\u7684\u5730\u70B9\u3001\u4EBA\u7269\u6216\u7ECF\u5386\uFF0C\u4E5F\u4E0D\u8BF4\u6210\u662F\u548C\u5B66\u751F\u4E00\u8D77\u7ECF\u5386\u7684\uFF1Boutline \u6CA1\u5199\u5C31\u4E0D\u63D0\u3002`;
 function withContextRules(systemPrompt, context) {
@@ -32162,7 +32442,7 @@ function withContextRules(systemPrompt, context) {
 
 ${rules.join("\n")}` : systemPrompt;
 }
-var bootstrapSystemPrompt = (offered) => `${outlineSystemPrompt(offered.length > 0)}
+var bootstrapSystemPrompt = (offered) => `${outlineSystemPrompt(offered)}
 
 ${bootstrapFirstSectionPrompt(offered)}
 
@@ -32174,21 +32454,21 @@ var admissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u6B63\u5C1D\u8BD
 \u53EA\u505A\u4E0A\u8FF0\u8BED\u4E49\u5224\u65AD\uFF0C\u4E0D\u4F7F\u7528\u5B57\u6570\u3001\u8BED\u8A00\u6216\u56FA\u5B9A\u5173\u952E\u8BCD\u4F5C\u4E3A\u89C4\u5219\u3002
 
 ${bootstrapSystemPrompt(offered)}`;
-var admissionOutlineSystemPrompt = (visualsOffered) => `\u7528\u6237\u6B63\u5C1D\u8BD5\u4ECE\u6587\u5B57\u8F93\u5165\u6216\u8BED\u97F3\u8F93\u5165\u5F00\u59CB\u4E00\u6574\u8282\u767D\u677F\u8BFE\u7A0B\u3002\u5148\u5224\u65AD\u5F53\u524D\u5185\u5BB9\u662F\u5426\u8DB3\u4EE5\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\uFF0C\u4E0D\u8981\u4ECE\u53EF\u7528\u753B\u9762\u6216\u6570\u5B66\u80FD\u529B\u731C\u6D4B\u7528\u6237\u6CA1\u6709\u8868\u8FBE\u7684\u4E3B\u9898\u3002
+var admissionOutlineSystemPrompt = (offered) => `\u7528\u6237\u6B63\u5C1D\u8BD5\u4ECE\u6587\u5B57\u8F93\u5165\u6216\u8BED\u97F3\u8F93\u5165\u5F00\u59CB\u4E00\u6574\u8282\u767D\u677F\u8BFE\u7A0B\u3002\u5148\u5224\u65AD\u5F53\u524D\u5185\u5BB9\u662F\u5426\u8DB3\u4EE5\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\uFF0C\u4E0D\u8981\u4ECE\u53EF\u7528\u753B\u9762\u6216\u6570\u5B66\u80FD\u529B\u731C\u6D4B\u7528\u6237\u6CA1\u6709\u8868\u8FBE\u7684\u4E3B\u9898\u3002
 - generate_lesson\uFF1A\u7528\u6237\u63D0\u51FA\u4E86\u5B66\u4E60\u95EE\u9898\u3001\u89E3\u91CA\u8BF7\u6C42\uFF0C\u6216\u6E05\u695A\u8BF4\u51FA\u4E86\u60F3\u5B66\u4E60\u7684\u4E3B\u9898\u3002\u7B80\u77ED\u4F46\u660E\u786E\u7684\u4E3B\u9898\uFF08\u4F8B\u5982\u201C\u52FE\u80A1\u5B9A\u7406\u201D\uFF09\u4E5F\u5C5E\u4E8E\u8FD9\u4E00\u7C7B\u3002\u6B64\u65F6 course \u5FC5\u987B\u5305\u542B\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0Clearner_response \u7559\u7A7A\u3002\u4E0D\u8981\u751F\u6210\u4EFB\u4F55\u4E00\u8282\u7684\u65C1\u767D\u6216\u677F\u4E66\u5185\u5BB9\u3002
 - clarify\uFF1A\u8FD9\u662F\u771F\u5B9E\u8BDD\u8BED\uFF0C\u4F46\u5185\u5BB9\u6B8B\u7F3A\u3001\u542B\u4E49\u4E0D\u6E05\u6216\u6CA1\u6709\u8BF4\u660E\u8981\u5B66\u4EC0\u4E48\uFF0C\u65E0\u6CD5\u53EF\u9760\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\u3002\u6B64\u65F6 course \u5FC5\u987B\u4E3A null\uFF0C\u7528 learner_response \u7B80\u77ED\u8FFD\u95EE\u7528\u6237\u60F3\u5B66\u4E60\u4EC0\u4E48\u3002\u4F8B\u5982 \u201CThe book.\u201D \u5E94\u8FFD\u95EE\u7528\u6237\u60F3\u4E86\u89E3\u8FD9\u672C\u4E66\u7684\u4EC0\u4E48\u5185\u5BB9\uFF0C\u800C\u4E0D\u662F\u731C\u6210\u6570\u5B66\u8BFE\u7A0B\u3002
 - ignore\uFF1A\u53EA\u662F\u8BED\u6C14\u8BCD\u3001\u53E3\u5934\u586B\u5145\u6216\u6CA1\u6709\u53EF\u56DE\u5E94\u5185\u5BB9\u3002\u6B64\u65F6 course \u5FC5\u987B\u4E3A null\uFF0Clearner_response \u7559\u7A7A\u3002
 \u53EA\u505A\u4E0A\u8FF0\u8BED\u4E49\u5224\u65AD\uFF0C\u4E0D\u4F7F\u7528\u5B57\u6570\u3001\u8BED\u8A00\u6216\u56FA\u5B9A\u5173\u952E\u8BCD\u4F5C\u4E3A\u89C4\u5219\u3002
 
-${outlineSystemPrompt(visualsOffered)}`;
-var cameraAdmissionOutlineSystemPrompt = (visualsOffered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u6B64\u523B\u7684\u6444\u50CF\u5934\u753B\u9762\u3002\u53EA\u5728\u8FD9\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8BFB\u53D6\u56FE\u7247\u3002
+${outlineSystemPrompt(offered)}`;
+var cameraAdmissionOutlineSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u6B64\u523B\u7684\u6444\u50CF\u5934\u753B\u9762\u3002\u53EA\u5728\u8FD9\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8BFB\u53D6\u56FE\u7247\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u56FE\u7247\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\u3001\u54EA\u4E9B\u5730\u65B9\u4E0D\u786E\u5B9A\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u5982\u679C request_parts \u5DF2\u6E05\u695A\u8BF4\u660E\u5B66\u4E60\u4E3B\u9898\uFF0C\u4EE5\u6587\u5B57\u4E3A\u4E3B\uFF1B\u65E0\u5173\u80CC\u666F\u4E0D\u80FD\u6539\u53D8\u4E3B\u9898\u3002
 - \u5982\u679C request_parts \u4F7F\u7528\u201C\u8FD9\u4E2A\u3001\u8FD9\u91CC\u3001\u8FD9\u9053\u9898\u3001\u6211\u624B\u4E0A\u7684\u5185\u5BB9\u201D\u7B49\u6307\u4EE3\uFF0C\u4F7F\u7528 image_observation \u786E\u5B9A\u4E3B\u9898\u3002
 - \u56FE\u7247\u65E0\u6CD5\u770B\u6E05\u4E14\u6587\u5B57\u53C8\u4E0D\u80FD\u72EC\u7ACB\u786E\u5B9A\u4E3B\u9898\u65F6\uFF0C\u8FD4\u56DE clarify \u548C\u7B80\u77ED\u8FFD\u95EE\uFF0Ccourse \u5FC5\u987B\u4E3A null\u3002
 - \u56FE\u7247\u90E8\u5206\u53EF\u8BFB\u65F6\uFF0C\u628A\u4E0D\u786E\u5B9A\u5185\u5BB9\u4FDD\u7559\u5728 uncertainties \u4E2D\uFF0C\u4E0D\u8981\u628A\u731C\u6D4B\u5F53\u6210\u786E\u5B9A\u4E8B\u5B9E\u3002
 
-${admissionOutlineSystemPrompt(visualsOffered)}`;
+${admissionOutlineSystemPrompt(offered)}`;
 var cameraAdmissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u6B64\u523B\u7684\u6444\u50CF\u5934\u753B\u9762\u3002\u53EA\u5728\u8FD9\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8BFB\u53D6\u56FE\u7247\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u56FE\u7247\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\u3001\u54EA\u4E9B\u5730\u65B9\u4E0D\u786E\u5B9A\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u5982\u679C request_parts \u5DF2\u6E05\u695A\u8BF4\u660E\u5B66\u4E60\u4E3B\u9898\uFF0C\u4EE5\u6587\u5B57\u4E3A\u4E3B\uFF1B\u65E0\u5173\u80CC\u666F\u4E0D\u80FD\u6539\u53D8\u4E3B\u9898\u3002
@@ -32197,14 +32477,14 @@ var cameraAdmissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA
 - \u56FE\u7247\u90E8\u5206\u53EF\u8BFB\u65F6\uFF0C\u628A\u4E0D\u786E\u5B9A\u5185\u5BB9\u4FDD\u7559\u5728 uncertainties \u4E2D\uFF0C\u4E0D\u8981\u628A\u731C\u6D4B\u5F53\u6210\u786E\u5B9A\u4E8B\u5B9E\u3002
 
 ${admissionBootstrapSystemPrompt(offered)}`;
-var selectionAdmissionOutlineSystemPrompt = (visualsOffered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u521A\u521A\u4ECE\u767D\u677F\u6846\u9009\u51FA\u7684\u624B\u5199\u5185\u5BB9\u56FE\u7247\uFF08\u5305\u542B\u624B\u5199\u7B14\u8FF9\uFF0C\u4E5F\u53EF\u80FD\u5305\u542B\u88AB\u624B\u5199\u5708\u9009/\u6846\u9009\u7684\u767D\u677F\u5361\u7247\u3001\u516C\u5F0F\u6216\u56FE\u8868\uFF09\u3002\u53EA\u8BFB\u53D6\u8FD9\u4E2A\u9009\u533A\uFF0C\u4E0D\u8981\u628A\u9009\u533A\u4E4B\u5916\u7684\u767D\u677F\u5185\u5BB9\u5F53\u4F5C\u8F93\u5165\u3002
+var selectionAdmissionOutlineSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u521A\u521A\u4ECE\u767D\u677F\u6846\u9009\u51FA\u7684\u624B\u5199\u5185\u5BB9\u56FE\u7247\uFF08\u5305\u542B\u624B\u5199\u7B14\u8FF9\uFF0C\u4E5F\u53EF\u80FD\u5305\u542B\u88AB\u624B\u5199\u5708\u9009/\u6846\u9009\u7684\u767D\u677F\u5361\u7247\u3001\u516C\u5F0F\u6216\u56FE\u8868\uFF09\u3002\u53EA\u8BFB\u53D6\u8FD9\u4E2A\u9009\u533A\uFF0C\u4E0D\u8981\u628A\u9009\u533A\u4E4B\u5916\u7684\u767D\u677F\u5185\u5BB9\u5F53\u4F5C\u8F93\u5165\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u9009\u533A\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\uFF08\u5305\u62EC\u767D\u677F\u5361\u7247\u4E2D\u7684\u6587\u5B57\u3001LaTeX\u516C\u5F0F\u3001\u56FE\u8868\u6216\u624B\u5199\u7B14\u8FF9\uFF09\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u9009\u533A\u662F\u7528\u6237\u660E\u786E\u6307\u5B9A\u7684\u5B66\u4E60\u5BF9\u8C61\u3002\u82E5\u7528\u6237\u7528\u624B\u5199\u7EBF\u6761/\u7B14\u8FF9\u5708\u51FA\u6216\u6307\u5411\u4E86\u67D0\u5F20\u5361\u7247/\u516C\u5F0F\uFF0C\u5E94\u91CD\u70B9\u7406\u89E3\u88AB\u5708\u51FA/\u6307\u5411\u7684\u767D\u677F\u5361\u7247\u4E0E\u6838\u5FC3\u77E5\u8BC6\u70B9\u3002request_parts \u4F7F\u7528\u201C\u8FD9\u4E2A\u3001\u8FD9\u91CC\u3001\u8FD9\u4E2A\u516C\u5F0F\u201D\u7B49\u6307\u4EE3\u65F6\uFF0C\u5FC5\u987B\u7ED3\u5408 image_observation \u4E0E request_parts \u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\u3002
 - \u5982\u679C request_parts \u5DF2\u7ECF\u7ED9\u51FA\u5177\u4F53\u6559\u5B66\u8981\u6C42\u6216\u9009\u4E2D\u7684\u767D\u677F\u5185\u5BB9\uFF0C\u5C06\u5B83\u4E0E\u9009\u533A\u5185\u5BB9\u5408\u5E76\u7406\u89E3\uFF1B\u4E0D\u8981\u7528\u65E0\u5173\u77E5\u8BC6\u66FF\u6362\u9009\u533A\u91CC\u7684\u8868\u8FBE\u5F0F\u3002
 - \u9009\u533A\u65E0\u6CD5\u770B\u6E05\u4E14\u6587\u5B57\u53C8\u4E0D\u80FD\u72EC\u7ACB\u786E\u5B9A\u4E3B\u9898\u65F6\uFF0C\u8FD4\u56DE clarify\uFF0C\u8981\u6C42\u7528\u6237\u91CD\u65B0\u6846\u9009\u6216\u5199\u5927\u4E00\u4E9B\uFF0Ccourse \u5FC5\u987B\u4E3A null\u3002
 - \u9009\u533A\u90E8\u5206\u53EF\u8BFB\u65F6\uFF0C\u628A\u4E0D\u786E\u5B9A\u5185\u5BB9\u4FDD\u7559\u5728 uncertainties \u4E2D\uFF0C\u4E0D\u8981\u628A\u731C\u6D4B\u5F53\u6210\u786E\u5B9A\u4E8B\u5B9E\u3002
 
-${admissionOutlineSystemPrompt(visualsOffered)}`;
+${admissionOutlineSystemPrompt(offered)}`;
 var selectionAdmissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u521A\u521A\u4ECE\u767D\u677F\u6846\u9009\u51FA\u7684\u624B\u5199\u5185\u5BB9\u56FE\u7247\uFF08\u5305\u542B\u624B\u5199\u7B14\u8FF9\uFF0C\u4E5F\u53EF\u80FD\u5305\u542B\u88AB\u624B\u5199\u5708\u9009/\u6846\u9009\u7684\u767D\u677F\u5361\u7247\u3001\u516C\u5F0F\u6216\u56FE\u8868\uFF09\u3002\u53EA\u8BFB\u53D6\u8FD9\u4E2A\u9009\u533A\uFF0C\u4E0D\u8981\u628A\u9009\u533A\u4E4B\u5916\u7684\u767D\u677F\u5185\u5BB9\u5F53\u4F5C\u8F93\u5165\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u9009\u533A\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\uFF08\u5305\u62EC\u767D\u677F\u5361\u7247\u4E2D\u7684\u6587\u5B57\u3001LaTeX\u516C\u5F0F\u3001\u56FE\u8868\u6216\u624B\u5199\u7B14\u8FF9\uFF09\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u9009\u533A\u662F\u7528\u6237\u660E\u786E\u6307\u5B9A\u7684\u5B66\u4E60\u5BF9\u8C61\u3002\u82E5\u7528\u6237\u7528\u624B\u5199\u7EBF\u6761/\u7B14\u8FF9\u5708\u51FA\u6216\u6307\u5411\u4E86\u67D0\u5F20\u5361\u7247/\u516C\u5F0F\uFF0C\u5E94\u91CD\u70B9\u7406\u89E3\u88AB\u5708\u51FA/\u6307\u5411\u7684\u767D\u677F\u5361\u7247\u4E0E\u6838\u5FC3\u77E5\u8BC6\u70B9\u3002request_parts \u4F7F\u7528\u201C\u8FD9\u4E2A\u3001\u8FD9\u91CC\u3001\u8FD9\u4E2A\u516C\u5F0F\u201D\u7B49\u6307\u4EE3\u65F6\uFF0C\u5FC5\u987B\u7ED3\u5408 image_observation \u4E0E request_parts \u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\u3002
@@ -32387,7 +32667,8 @@ function lowerModelOutline(value2, requestPartCount, offered, visualsOffered) {
       {
         const featurePath = `$lessonPlanOutline.course_visuals[${visualIndex}].required_features`;
         const requestedFeatures = visual.required_features.map((feature, featureIndex) => {
-          if (typeof feature !== "string" || !LESSON_PLAN_VISUAL_FEATURES.includes(feature)) {
+          const known = offered.some(isRouteBCapability) ? ALL_VISUAL_FEATURES : LESSON_PLAN_VISUAL_FEATURES;
+          if (typeof feature !== "string" || !known.includes(feature)) {
             throw new LessonPlanError(
               "LESSON_PLAN_UNSUPPORTED_REQUIREMENT",
               `${featurePath}[${featureIndex}]`,
@@ -32471,7 +32752,7 @@ function lastBoardCreateKind(firstSection) {
   }
   return kind;
 }
-var CARD_COLLECTIONS = LESSON_PLAN_CAPABILITY_NAMES.flatMap((capability2) => {
+var CARD_COLLECTIONS = ALL_CAPABILITY_NAMES.flatMap((capability2) => {
   const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability2];
   return entry.card_moves || entry.card_practice || entry.card_additions ? [{ capability: capability2, moves: entry.card_moves, practice: entry.card_practice, additions: entry.card_additions }] : [];
 });
@@ -32915,6 +33196,12 @@ function sanitizeNonessentialVisuals(outlineValue, draftValues) {
           const card = normalizeCardSlot(activity.card);
           if (card) return [{ ...activity, card }];
           adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_practice" });
+          return [];
+        }
+        if (activity.kind === "component_target") {
+          const card = normalizeCardSlot(activity.card);
+          if (card) return [{ ...activity, card }];
+          adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:component_target" });
           return [];
         }
         const reference = normalizeReference(activity.reference, sectionNumber);
@@ -33521,7 +33808,11 @@ function earlierSectionsRecord(outline, drafts, dropped, slots, playedCardMoves 
   const end = walk.state;
   drafts.forEach((draft, draftAt) => {
     const kept = (draft.student_activities ?? []).filter((_activity, index) => !dropped(draftAt + 1)?.has(index));
-    if (kept.length) sections[draftAt].learner_turn = kept.map((activity) => ({ kind: activity.kind, prompt: activity.prompt }));
+    if (kept.length) sections[draftAt].learner_turn = kept.map((activity) => ({
+      kind: activity.kind,
+      prompt: activity.prompt,
+      ...activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number ?? activity.on ?? activity.choice } : {}
+    }));
   });
   return {
     sections,
@@ -33538,7 +33829,7 @@ function taughtContent(draft) {
     written: moment.actions.flatMap((action) => action.action === "create" && (action.kind === "math" || action.kind === "note") ? [action.content] : [])
   }));
 }
-function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), earlierDrafts = []) {
+function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), earlierDrafts = [], routeB = false) {
   const programRevisions = value2 && typeof value2 === "object" ? PROGRAM_VISUAL_REVISIONS.get(value2) : void 0;
   const root2 = pruneModelNulls(value2);
   if (!root2 || typeof root2 !== "object" || Array.isArray(root2)) {
@@ -33556,6 +33847,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     "scene3d_activities",
     "reflection_activities",
     "answer_activities",
+    // Practice on a component card (Phase 2A): a field only in a lesson whose protocol is route B, as `sets`.
+    ...routeB ? [ROUTE_B_PRACTICE] : [],
     ...CARD_COLLECTIONS.flatMap(({ practice }) => practice ? [practice.collection] : [])
   ]);
   for (const key of Object.keys(candidate)) {
@@ -33700,8 +33993,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     ...Object.keys(modelActionCollections),
     ...CARD_COLLECTIONS.flatMap(({ moves }) => moves ? [moves.collection] : []),
     ...CARD_COLLECTIONS.flatMap(({ additions }) => additions ? [additions.collection] : []),
-    // A component card's sets (route B trial): a field only while the trial is on.
-    ...ROUTE_B_ON ? [ROUTE_B_SETS] : []
+    // A component card's sets (route B): a field only in a lesson whose protocol is route B.
+    ...routeB ? [ROUTE_B_SETS] : []
   ]);
   const cardSlot = (position, capability2) => {
     const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : void 0;
@@ -34074,6 +34367,16 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
       } });
     });
   }
+  for (const activity of lowerComponentActivities(
+    candidate[ROUTE_B_PRACTICE],
+    courseVisuals,
+    expectedSection,
+    cardRemovals,
+    "earlier",
+    expectedSection === outline.sections.length
+  )) {
+    activities.push({ order: activities.length + 1, activity });
+  }
   let earlierCard;
   for (let section = expectedSection - 1; section >= 1 && !earlierCard; section -= 1) {
     const items = outline.sections[section - 1]?.reusable_items ?? [];
@@ -34297,7 +34600,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     }
     localCounts.push(currentCounts);
   });
-  const sceneCapabilities = new Set(LESSON_PLAN_CAPABILITY_NAMES.filter((capability2) => LESSON_PLAN_CAPABILITY_REGISTRY[capability2].output_kinds.includes("scene3d")));
+  const sceneCapabilities = new Set(ALL_CAPABILITY_NAMES.filter((capability2) => LESSON_PLAN_CAPABILITY_REGISTRY[capability2].output_kinds.includes("scene3d")));
   let sceneReference;
   for (const [item, target] of [...currentReusableTargets.entries()].reverse()) {
     if (target.capability && sceneCapabilities.has(target.capability)) {
@@ -34345,6 +34648,64 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   };
   if (removed.length || cardRemovals.length) LOWERING_REMOVALS.set(draft, [...removed, ...cardRemovals]);
   return draft;
+}
+var COMPONENT_PRACTICE_MAX = 4;
+var COMPONENT_PRACTICE_HINTS_MAX = 8;
+function lowerComponentActivities(written, courseVisuals, section, removals, drawn, invitations = false) {
+  if (written === void 0) return [];
+  const path = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`;
+  if (!Array.isArray(written)) {
+    removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${path}: expected an array; left out` });
+    return [];
+  }
+  return written.flatMap((value2, index) => {
+    const itemPath = `${path}[${index}]`;
+    if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: expected an object; left out` });
+      return [];
+    }
+    if (index >= COMPONENT_PRACTICE_MAX) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: more than ${COMPONENT_PRACTICE_MAX} practice targets in a section; left out` });
+      return [];
+    }
+    const entry = value2;
+    const { course_visual: position, parameter, goal, prompt, hints, success_message, invitation } = entry;
+    const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : void 0;
+    const stated = typeof drawn === "string" ? declaration !== void 0 && declaration.use_sections.includes(section) && (drawn === "earlier" ? declaration.create_section < section : declaration.create_section <= section) : drawn.includes(Number(position));
+    if (!declaration || !isRouteBCapability(declaration.capability) || !stated) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: course visual ${String(position)} is no component card this request states; the task is left out` });
+      return [];
+    }
+    if (typeof parameter !== "string" || !parameter.trim()) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}.parameter: expected the parameter's address, such as shown or rows.r2.value; the task is left out` });
+      return [];
+    }
+    const fault = taskWordsFault({ goal: goal ?? prompt, hints, success_message });
+    if (fault.task) {
+      removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
+      return [];
+    }
+    if (hints.length > COMPONENT_PRACTICE_HINTS_MAX) {
+      removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.hints: more than ${COMPONENT_PRACTICE_HINTS_MAX} hints; the task is left out` });
+      return [];
+    }
+    if (fault.message) removals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
+    const invitationOk = invitations && typeof invitation === "string" && invitation.trim().length > 0 && invitation.length <= 480;
+    if (invitations && invitation !== void 0 && !invitationOk) {
+      removals.push({ kind: "card_practice_removed", reason: "invitation_left_out", detail: `${itemPath}.invitation: expected a non-empty string of at most 480 characters; the task is kept without it` });
+    }
+    return [{
+      kind: "component_target",
+      card: { section: declaration.create_section, item: declaration.reusable_item },
+      parameter,
+      ...invitationOk ? { invitation: invitation.trim() } : {},
+      ...Object.fromEntries(["number", "on", "choice"].flatMap((field) => entry[field] !== void 0 ? [[field, entry[field]]] : [])),
+      prompt: goal ?? prompt,
+      hints,
+      ...success_message !== void 0 && !fault.message ? { success_message } : {},
+      hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS
+    }];
+  });
 }
 function noteModelNumberDrops(draft, drops) {
   if (!drops.length) return;
@@ -34481,7 +34842,11 @@ function sectionIndexFromError(error, sectionCount) {
   return Number.isInteger(offset) && offset >= 0 && offset < sectionCount ? offset + 1 : void 0;
 }
 function compilePrefix(outline, drafts, options) {
-  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), { ...options, construction_rules: "explicit-v1" });
+  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), {
+    ...options,
+    construction_rules: "explicit-v1",
+    ...drafts.length < outline.sections.length ? { hold_component_targets: true } : {}
+  });
 }
 function prefixPlan(outline, drafts, options) {
   const normalized = prefixSections(outline, drafts, options);
@@ -34748,12 +35113,15 @@ function locallyUnsupportedLessonRequest(request, language) {
 }
 function lessonOffer(input) {
   const picked = input.offered_recipes;
-  if (picked === void 0) return LESSON_PLAN_CAPABILITY_NAMES;
-  const unknown = picked.filter((name) => !LESSON_PLAN_CAPABILITY_NAMES.includes(name));
+  if (picked === void 0) return LEGACY_CAPABILITY_NAMES;
+  if (picked.some(isRouteBCapability) && !picked.every(isRouteBCapability)) {
+    throw new LessonPlanError("LESSON_PLAN_CAPABILITY", "$offered_recipes", `route B and legacy recipes in one offer: ${picked.join(", ")}`);
+  }
+  const unknown = picked.filter((name) => !ALL_CAPABILITY_NAMES.includes(name));
   if (unknown.length) {
     throw new LessonPlanError("LESSON_PLAN_CAPABILITY", "$offered_recipes", `not an offered recipe: ${unknown.join(", ")}`);
   }
-  return LESSON_PLAN_CAPABILITY_NAMES.filter((name) => picked.includes(name));
+  return ALL_CAPABILITY_NAMES.filter((name) => picked.includes(name));
 }
 function firstRequestSchema(observeCamera, admissionInput, requestPartCount, offered) {
   return observeCamera ? buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount, offered) : admissionInput ? buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount, offered) : buildLessonPlanBootstrapJsonSchema(requestPartCount, offered);
@@ -34783,6 +35151,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const admissionInput = input.input_modality === "voice" || input.input_modality === "text";
   const offered = lessonOffer(input);
   const sectionPrompt = sectionSystemPrompt(offered);
+  const lastSectionPrompt = sectionSystemPrompt(offered, true);
   let firstSlot = false;
   const readOutline = (raw, visualsOffered) => {
     const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered);
@@ -35042,7 +35411,10 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           plan,
           1,
           true,
-          input.language
+          input.language,
+          /* @__PURE__ */ new Set(),
+          [],
+          offered.some(isRouteBCapability)
         );
         noteModelNumberDrops(firstSection, numberDrops);
         return specializeDraft(firstSection, plan, []);
@@ -35133,7 +35505,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           part: "outline",
           attempt,
           turn_id: input.turn_id,
-          system_prompt: withContextRules(observeCamera ? input.selection_input === true ? selectionAdmissionOutlineSystemPrompt(offeredCapabilities().length > 0) : cameraAdmissionOutlineSystemPrompt(offeredCapabilities().length > 0) : admissionInput ? admissionOutlineSystemPrompt(offeredCapabilities().length > 0) : outlineSystemPrompt(offeredCapabilities().length > 0), context),
+          system_prompt: withContextRules(observeCamera ? input.selection_input === true ? selectionAdmissionOutlineSystemPrompt(offeredCapabilities()) : cameraAdmissionOutlineSystemPrompt(offeredCapabilities()) : admissionInput ? admissionOutlineSystemPrompt(offeredCapabilities()) : outlineSystemPrompt(offeredCapabilities()), context),
           prompt: JSON.stringify({
             course_context: compactModelContext(stableCameraObservation ? { ...context, camera_observation: stableCameraObservation } : context),
             request_parts: fixedRequestParts,
@@ -35451,8 +35823,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       // A component card on the board (route B trial): its parameters now, as the compiled prefix left it after the
       // sets that played (OLL's planLessonSet, the one source; challenge 15).
       ...(() => {
-        const now = mode === "reuse" && isRouteBCapability(visual.capability) && prior?.compiled ? (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual))?.args : void 0;
-        return now ? { now } : {};
+        const compiled2 = mode === "reuse" && isRouteBCapability(visual.capability) && prior?.compiled ? (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual)) : void 0;
+        return compiled2 ? { now: compiled2.args, ...Object.keys(compiled2.learner_range ?? {}).length ? { learner_range: compiled2.learner_range } : {} } : {};
       })(),
       ...visual.related_visual === void 0 ? {} : { related_visual: visual.related_visual }
     }];
@@ -35492,7 +35864,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         attempt,
         turn_id: input.turn_id,
         system_prompt: section === 1 ? withContextRules(sectionPrompt, context) : [
-          withContextRules(sectionPrompt, laterSectionContext),
+          withContextRules(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, laterSectionContext),
           LATER_SECTION_RECORD_RULE,
           ...typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : []
         ].join("\n\n"),
@@ -35541,7 +35913,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         true,
         input.language,
         new Set(cardMovedNumbers(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))),
-        drafts.slice(0, section - 1)
+        drafts.slice(0, section - 1),
+        offered.some(isRouteBCapability)
       );
       noteModelNumberDrops(candidate, numberDrops);
       specializeDraft(candidate, outline, drafts.slice(0, section - 1));
@@ -35880,6 +36253,23 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       model_calls: modelCalls
     };
   }
+  const keepTargetsThatCompile = async (section, targets) => {
+    for (const target of targets) {
+      const candidate = drafts.map((draft, index) => index === section - 1 ? { ...draft, student_activities: [...draft.student_activities ?? [], target] } : draft);
+      try {
+        const normalized = normalizeExecutableNumberInteractions(outline, candidate);
+        compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
+        drafts[section - 1] = candidate[section - 1];
+      } catch (error) {
+        await options.on_program_adjustment?.({
+          kind: "card_practice_removed",
+          section,
+          reason: "component_practice_left_out",
+          detail: `a practice target on the lesson's course visual cards could not compile with the whole lesson; left out: ${String(error?.message ?? error).slice(0, 200)}`
+        });
+      }
+    }
+  };
   const addSingleSectionPractice = async () => {
     const draft = drafts[0];
     const card = draft && practiceCard(draft);
@@ -35890,7 +36280,25 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       attempt: 1,
       error: rejectionDetails(error)
     });
+    const componentCards = offered.some(isRouteBCapability) ? (() => {
+      let compiled2;
+      try {
+        compiled2 = compilePrefix(outline, [draft], options.compile);
+      } catch {
+        return [];
+      }
+      return (compiled2.component_cards ?? []).flatMap((each) => {
+        const position = (outline.course_visuals ?? []).findIndex((visual) => isRouteBCapability(visual.capability) && visual.create_section === each.card.section && visual.reusable_item === each.card.item) + 1;
+        return position ? [{
+          course_visual: position,
+          component: ROUTE_B_NAMES[each.component] ?? each.component,
+          now: each.args,
+          ...Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}
+        }] : [];
+      });
+    })() : [];
     let items;
+    let componentItems;
     try {
       const raw = await model({
         label: "lesson-plan-section",
@@ -35898,20 +36306,36 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: withContextRules(componentCards.length ? ROUTE_B_PRACTICE_SYSTEM_PROMPT : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
-          lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) }
+          lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
+          ...componentCards.length ? { component_cards: componentCards } : {}
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema()
+        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual))
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice"));
       items = Array.isArray(parsed?.answer_activities) ? parsed.answer_activities.slice(0, 2) : [];
+      if (componentCards.length) {
+        const drops = [];
+        try {
+          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops);
+          componentItems = coerced[ROUTE_B_PRACTICE];
+        } catch (error) {
+          await reject(error);
+        }
+        for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: 1, reason: "number_out_of_range", detail: `${path}: ${detail}` });
+      }
     } catch (error) {
       await reject(error);
       return;
     }
+    const removals = [];
+    let targets = [];
+    targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], 1, removals, "this");
+    for (const removal of removals) await options.on_program_adjustment?.({ ...removal, kind: removal.kind ?? "card_practice_removed", section: 1 });
+    await keepTargetsThatCompile(1, targets);
     for (const item of items) {
       if (!item || typeof item !== "object" || Array.isArray(item)) continue;
       const activity = lowerAnswerActivity(item, card);
@@ -35938,6 +36362,66 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       };
     }
   }
+  const addAfterLessonCardPractice = async () => {
+    if (outline.sections.length < 2 || !offered.some(isRouteBCapability)) return;
+    const unoffered = (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability) && !visual.use_sections.some((used) => used > visual.create_section) ? [index + 1] : []);
+    if (!unoffered.length) return;
+    const last = outline.sections.length;
+    const reject = (error) => options.on_rejected_part?.({
+      label: "lesson-plan-section",
+      section: last,
+      attempt: 1,
+      error: rejectionDetails(error)
+    });
+    let compiledLesson;
+    try {
+      compiledLesson = compilePrefix(outline, drafts, options.compile);
+    } catch {
+      return;
+    }
+    const componentCards = (compiledLesson.component_cards ?? []).flatMap((each) => {
+      const position = (outline.course_visuals ?? []).findIndex((visual) => isRouteBCapability(visual.capability) && visual.create_section === each.card.section && visual.reusable_item === each.card.item) + 1;
+      return unoffered.includes(position) ? [{
+        course_visual: position,
+        component: ROUTE_B_NAMES[each.component] ?? each.component,
+        now: each.args,
+        ...Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}
+      }] : [];
+    });
+    if (!componentCards.length) return;
+    const positions = componentCards.map((each) => each.course_visual);
+    let componentItems;
+    try {
+      const raw = await model({
+        label: "lesson-plan-section",
+        part: "practice",
+        section: last,
+        attempt: 1,
+        turn_id: input.turn_id,
+        system_prompt: withContextRules(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        prompt: JSON.stringify({
+          course_context: compactModelContext(laterSectionContext),
+          lesson: { title: outline.title, goals: outline.goals, taught: drafts.flatMap((draft) => taughtContent(draft)) },
+          component_cards: componentCards
+        }),
+        response_schema: buildLessonPlanPracticeJsonSchema(positions, false)
+      });
+      modelCalls += 1;
+      const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice"));
+      const drops = [];
+      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false);
+      componentItems = coerced[ROUTE_B_PRACTICE];
+      for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: last, reason: "number_out_of_range", detail: `${path}: ${detail}` });
+    } catch (error) {
+      await reject(error);
+      return;
+    }
+    const removals = [];
+    const targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], last, removals, positions);
+    for (const removal of removals) await options.on_program_adjustment?.({ ...removal, kind: removal.kind ?? "card_practice_removed", section: last });
+    await keepTargetsThatCompile(last, targets);
+  };
+  await addAfterLessonCardPractice();
   let compiled;
   let compiledOutline;
   let compiledDrafts;
@@ -36041,6 +36525,41 @@ function pickComponents(scores, offered) {
 function noComponents(unavailable) {
   return { unavailable, picked: [], ignored_not_offered: [], none_first: false, none_certain: false };
 }
+function pickComponentsByProtocol(scores, legacy, routeB) {
+  const base = pickComponents(scores, legacy.components.map(({ component }) => component));
+  const families = [legacy, routeB];
+  const lines = /* @__PURE__ */ new Map();
+  let order = 0;
+  for (const family of families) {
+    for (const { component, line } of family.components) {
+      const entry = lines.get(line) ?? { order, families: /* @__PURE__ */ new Map() };
+      entry.families.set(family.name, component);
+      lines.set(line, entry);
+      order += 1;
+    }
+  }
+  const ranked = [...lines.entries()].flatMap(([line, entry]) => Object.hasOwn(scores, line) && scores[line] > 0 ? [{ line, score: scores[line], ...entry }] : []).sort((left, right) => right.score - left.score || left.order - right.order).map((entry, index) => ({ ...entry, rank: index + 1 }));
+  const offeredIds = new Set(lines.keys());
+  const ignored = Object.keys(scores).filter((id) => id !== NO_COMPONENT && !offeredIds.has(id));
+  if (base.none_certain || ranked.length === 0) {
+    return { ...base, picked: [], ignored_not_offered: ignored, protocol: "none", dropped_by_protocol: [] };
+  }
+  const first = ranked[0];
+  const protocol = first.families.has("route_b") ? "route_b" : "legacy";
+  const picked = ranked.filter((entry) => entry.families.has(protocol)).slice(0, COMPONENT_PICK_MAX).map((entry) => ({ component: entry.families.get(protocol), score: entry.score, rank: entry.rank }));
+  const dropped = ranked.slice(0, COMPONENT_PICK_MAX).filter((entry) => !entry.families.has(protocol)).map(({ line, score, rank }) => ({ line, score, rank }));
+  return { ...base, picked, ignored_not_offered: ignored, protocol, dropped_by_protocol: dropped };
+}
+
+// src/component-offer.ts
+function componentScopeFor(scores) {
+  if (!ROUTE_B_OFFERED.length) return pickComponents(scores, OFFERED_RECIPES);
+  return pickComponentsByProtocol(
+    scores,
+    { name: "legacy", components: OFFERED_RECIPES.map((component) => ({ component, line: component })) },
+    { name: "route_b", components: ROUTE_B_OFFERED.map((component) => ({ component, line: ROUTE_B_NAMES[component] })) }
+  );
+}
 
 // src/raw-reply.ts
 var RAW_REPLY_PREFIX = "learning-coach: raw ";
@@ -36075,11 +36594,14 @@ function modelTextFromRawReply(line) {
   }
 }
 export {
+  ALL_CAPABILITY_NAMES,
+  ALL_VISUAL_FEATURES,
   COMPONENT_NONE_CERTAIN,
   COMPONENT_PICK_MAX,
   COMPONENT_SCORES_UNAVAILABLE_REASONS,
   ComponentScoresError,
   INSTALLED_PLUGINS,
+  LEGACY_CAPABILITY_NAMES,
   LESSON_PLAN_CAPABILITIES,
   LESSON_PLAN_CAPABILITY_NAMES,
   LESSON_PLAN_CAPABILITY_NUMBER_INPUTS,
@@ -36105,6 +36627,7 @@ export {
   RETIRED_RECIPES,
   ROUTE_B_COMPONENTS,
   ROUTE_B_NAMES,
+  ROUTE_B_OFFERED,
   ROUTE_B_ON,
   SCHEMA_PROPERTY_ORDER,
   SECTION_FACTS,
@@ -36124,10 +36647,12 @@ export {
   cardPracticeFields,
   coerceLessonPlanBootstrapSectionModelNumbers,
   coerceLessonPlanOutlineModelNumbers,
+  coerceLessonPlanPracticeModelNumbers,
   coerceLessonPlanSectionModelNumbers,
   coerceLessonPlanVisualParametersModelNumbers,
   compileAndValidateLessonPlan,
   compileLessonPlan,
+  componentScopeFor,
   countRange,
   deriveLessonRequestParts,
   enabledTrialRecipes,
@@ -36152,6 +36677,7 @@ export {
   parseComponentScores,
   parseComponentScoresUnavailable,
   pickComponents,
+  pickComponentsByProtocol,
   placeValueThousandths,
   placeValueWordsWrite,
   plannedCardOverflow,
