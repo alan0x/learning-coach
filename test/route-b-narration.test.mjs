@@ -69,6 +69,14 @@ const TABLE = runScenarios([
     narration_2: [{ moments: { moment_1: { narration: "The votes and their mean, 3.33.", delivery: "neutral" }, moment_2: { narration: "Compare.", delivery: "neutral" } } }],
     practice_2: [{ component_activities: [] }],
   } },
+  // The same, with a narration reply never usable: section 1 is published before section 2 is written.
+  { name: "drawn_in_section_2_unusable_always", keep_requests: true, offered: [BAR], replies: {
+    bootstrap: [{ outline: outline([{ feature: "bar_chart", create: 2 }]),
+      first_section: { moments: [moment("First, the question.", { note_creates: [{ reusable_item: 1, content: { title: "Question", items: ["Which fruit?"] } }] })] } }],
+    section_2: [{ moments: [moment("The votes and their mean, 3."), moment("Compare.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: barArgs({ show_mean: true }) } } } }],
+    narration_2: Array.from({ length: 4 }, () => ({ moments: { moment_1: { narration: "The votes and their mean, 3.33.", delivery: "neutral" } } })),
+    practice_2: [{ component_activities: [] }],
+  } },
   // A set the card refuses in the drawing section is left out once, never stated, never back after the narration.
   { name: "refused_set", keep_requests: true, offered: [BAR], replies: {
     bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: { moments: [
@@ -135,7 +143,7 @@ test("a section drawing a card that turns on its mean and median is asked for it
   assert.match(JSON.stringify(request.prompt.section_cards), /the mean of the 12 values drawn[^"]*: 30\.67/u);
   assert.match(JSON.stringify(request.prompt.section_cards), /the median of the 12 values drawn[^"]*: 30"/u);
   // No first-draft narration or board writing in the request.
-  assert.doesNotMatch(request.prompt.course_and_section ? JSON.stringify(request) : "", /28\.5|360/u);
+  assert.doesNotMatch(JSON.stringify(request), /28\.5|360|The mean is 30 seconds/u);
   // The schema: one moment per moment written, each required, no sets; the outline's board item.
   const schema = request.schema;
   assert.deepEqual(schema.properties.moments.required, ["moment_1", "moment_2", "moment_3"]);
@@ -217,6 +225,15 @@ test("a narration reply the plan never takes: asked again until the section's at
   assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "narration_1", "narration_1", "narration_1"]);
   assert.ok(row.error, "the lesson fails");
   assert.equal(row.rejected.length, 3);
+});
+
+test("a later section's narration reply never usable: section 1 was published; the section's attempts are spent and the lesson fails", () => {
+  const row = TABLE.drawn_in_section_2_unusable_always;
+  // Section 2's first reply is its attempt 1; the narration's two repairs are its attempts 2 and 3.
+  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2", "narration_2", "narration_2"]);
+  assert.equal(row.prefixes.length, 1);
+  assert.equal(row.rejected.length, 2);
+  assert.equal(row.error.code, "LESSON_PLAN_SECTION_DRAFTS");
 });
 
 test("an unusable narration reply is asked again with its error, and the next one is used", () => {
