@@ -114,20 +114,27 @@ export function offeredRecipes(trials: ReadonlyArray<typeof TRIAL_RECIPES[number
 }
 
 /**
- * The route B trial (OLL decision 0032, Phase 1): with LEARNING_COACH_ROUTE_B=1 only route B components are offered,
- * so the old and new protocols never meet in one request (owner's question 4). Off, nothing changes.
+ * Route B (OLL decision 0032) is on by default since Phase 2A (owner, 2026-12-06): its components are offered beside the
+ * legacy catalog, and each lesson uses one protocol (pickComponentsByProtocol), so the old and new protocols never meet
+ * in one request (the owner's question 4). LEARNING_COACH_ROUTE_B=0 is the kill switch: no route B component is offered
+ * and every request and offer is as before Phase 2A.
  */
 export const ROUTE_B_ON = routeBEnabled(processEnvironment?.LEARNING_COACH_ROUTE_B);
 
 type RegistryName = typeof RECIPE_CATALOG_ORDER[number] | typeof TRIAL_RECIPES[number];
 
-/** Recipes offered to the model, in catalog order; with the route B trial on, its components only. */
-export const OFFERED_RECIPES: ReadonlyArray<RegistryName | RouteBComponent> = ROUTE_B_ON
-  ? [...ROUTE_B_COMPONENTS]
-  : offeredRecipes(enabledTrialRecipes(processEnvironment?.LEARNING_COACH_TRIAL_RECIPES));
+/**
+ * The legacy recipes offered, in catalog order: the catalog, and the trial recipes LEARNING_COACH_TRIAL_RECIPES names.
+ * A lesson of the legacy protocol is offered the few of these Jev picks.
+ */
+export const OFFERED_RECIPES: ReadonlyArray<RegistryName> = offeredRecipes(enabledTrialRecipes(processEnvironment?.LEARNING_COACH_TRIAL_RECIPES));
 
+/** The route B components offered: both pilots unless the kill switch is set. A route B lesson is offered the few Jev picks. */
+export const ROUTE_B_OFFERED: readonly RouteBComponent[] = ROUTE_B_ON ? [...ROUTE_B_COMPONENTS] : [];
+
+/** Both families in one registry: the legacy recipes, then the route B components. A request offers one family. */
 export const PLUGIN_RECIPE_REGISTRY = Object.fromEntries(
-  OFFERED_RECIPES.map((name) => [name, (ROUTE_B_COMPONENTS as readonly string[]).includes(name) ? routeBRecipe(name as RouteBComponent) : ALL_RECIPES[name as RegistryName]]),
+  [...OFFERED_RECIPES, ...ROUTE_B_OFFERED].map((name) => [name, (ROUTE_B_COMPONENTS as readonly string[]).includes(name) ? routeBRecipe(name as RouteBComponent) : ALL_RECIPES[name as RegistryName]]),
 ) as { readonly [Name in RegistryName]: AllRecipes[Name] } & { readonly [Name in RouteBComponent]: ReturnType<typeof routeBRecipe> };
 
 /** The plugin that owns each recipe; a route B component's is the OLL plugin that ships it. */

@@ -1,7 +1,9 @@
 import {
-  LESSON_PLAN_CAPABILITY_NAMES,
+  ALL_CAPABILITY_NAMES,
+  LEGACY_CAPABILITY_NAMES,
   LESSON_PLAN_CAPABILITY_NUMBER_LIMITS,
   LESSON_PLAN_CAPABILITY_REGISTRY,
+  ALL_VISUAL_FEATURES,
   LESSON_PLAN_VISUAL_FEATURES,
   LessonPlanError,
   outlinePracticeCards,
@@ -44,7 +46,9 @@ export function inlinedSchemaBytes(schema: LessonPlanJsonSchema): number {
   return Buffer.byteLength(JSON.stringify(expand(schema, 0)));
 }
 
-const capabilityNames = LESSON_PLAN_CAPABILITY_NAMES;
+const capabilityNames = ALL_CAPABILITY_NAMES;
+/** A request's offer when none is given: the legacy catalog (Phase 2A: a request offers one family). */
+const defaultOffer = LEGACY_CAPABILITY_NAMES;
 const timingNames = ["before_speech", "during_speech", "after_speech"];
 const deliveryNames = ["neutral", "patient", "encouraging", "careful", "emphatic"];
 const boardKinds = ["text", "math", "shape", "note", "table", "image", "visual"];
@@ -653,7 +657,7 @@ function outlineShape(value: unknown): LessonPlanOutline {
 }
 
 /** The first request's section 1, offering `offered` (every recipe unless a host picked the lesson's components). */
-function bootstrapPermissiveOutline(offered: readonly LessonPlanCapability[] = capabilityNames): LessonPlanOutline {
+function bootstrapPermissiveOutline(offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanOutline {
   return {
     sections: [{
       purpose: "combined first response",
@@ -673,7 +677,7 @@ function bootstrapPermissiveOutline(offered: readonly LessonPlanCapability[] = c
 export function buildLessonPlanOutlineJsonSchema(
   requestPartCount = 0,
   excluded: readonly string[] = [],
-  offered: readonly LessonPlanCapability[] = capabilityNames,
+  offered: readonly LessonPlanCapability[] = defaultOffer,
 ): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
@@ -689,7 +693,7 @@ export function buildLessonPlanOutlineJsonSchema(
 export function buildLessonPlanAdmissionOutlineJsonSchema(
   requestPartCount = 0,
   excluded: readonly string[] = [],
-  offered: readonly LessonPlanCapability[] = capabilityNames,
+  offered: readonly LessonPlanCapability[] = defaultOffer,
 ): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
@@ -711,7 +715,7 @@ export function buildLessonPlanAdmissionOutlineJsonSchema(
  * broad provider schema. After the response arrives, the program validates
  * the outline first and narrows the section against that accepted outline.
  */
-export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = capabilityNames): LessonPlanJsonSchema {
+export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -721,7 +725,7 @@ export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered
   }, ["outline", "first_section"])));
 }
 
-export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = capabilityNames): LessonPlanJsonSchema {
+export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -737,7 +741,7 @@ export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0
   }, ["disposition", "learner_response", "course"])));
 }
 
-export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = capabilityNames): LessonPlanJsonSchema {
+export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -767,7 +771,7 @@ export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCou
 export function buildCameraLessonPlanAdmissionOutlineJsonSchema(
   requestPartCount = 0,
   excluded: readonly string[] = [],
-  offered: readonly LessonPlanCapability[] = capabilityNames,
+  offered: readonly LessonPlanCapability[] = defaultOffer,
 ): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
@@ -789,10 +793,10 @@ export function buildCameraLessonPlanAdmissionOutlineJsonSchema(
 }
 
 /** The visual features an outline may ask for: every feature some offered capability not excluded requires. */
-function outlineFeatures(excluded: readonly string[], offered: readonly LessonPlanCapability[] = capabilityNames): readonly string[] {
+function outlineFeatures(excluded: readonly string[], offered: readonly LessonPlanCapability[] = defaultOffer): readonly string[] {
   const kept = offered.filter((name) => !excluded.includes(name));
-  if (kept.length === capabilityNames.length) return LESSON_PLAN_VISUAL_FEATURES;
-  return LESSON_PLAN_VISUAL_FEATURES.filter((feature) => kept.some((name) => (LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features as readonly string[]).includes(feature)));
+  if (kept.length === defaultOffer.length && kept.every((name) => defaultOffer.includes(name))) return LESSON_PLAN_VISUAL_FEATURES;
+  return ALL_VISUAL_FEATURES.filter((feature) => kept.some((name) => (LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features as readonly string[]).includes(feature)));
 }
 
 /**
@@ -803,7 +807,7 @@ function outlineFeatures(excluded: readonly string[], offered: readonly LessonPl
 function lessonPlanOutlineShapeJsonSchema(
   requestPartCount: number,
   excluded: readonly string[] = [],
-  offered: readonly LessonPlanCapability[] = capabilityNames,
+  offered: readonly LessonPlanCapability[] = defaultOffer,
 ): LessonPlanJsonSchema {
   const features = outlineFeatures(excluded, offered);
   return object({
@@ -1098,7 +1102,7 @@ export function coerceLessonPlanSectionModelNumbers(
 export function coerceLessonPlanBootstrapSectionModelNumbers(
   value: unknown,
   drops?: ModelNumberDrop[],
-  offered: readonly LessonPlanCapability[] = capabilityNames,
+  offered: readonly LessonPlanCapability[] = defaultOffer,
 ): unknown {
   return coerceModelNumbers(
     value,

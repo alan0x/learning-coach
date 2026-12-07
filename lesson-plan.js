@@ -22188,7 +22188,7 @@ var GUIDES = {
   "math/number_line_solution@1": "\u6570\u8F74\u4E0A\u7684\u4E0D\u7B49\u5F0F\u89E3\u96C6\uFF1Arelation \u662F\u89E3\u96C6\u7684\u5F62\u5F0F\uFF0Ca\u3001b \u662F\u5B83\u8FB9\u754C\u4E0A\u7684\u6570\uFF1B\u53EA\u6709\u4E00\u4E2A\u8FB9\u754C\u7684\u5F62\u5F0F\u53EA\u7528 a\u3002\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5F62\u5F0F\u548C\u8FB9\u754C\u3002"
 };
 function routeBEnabled(value2) {
-  return value2 === "1";
+  return value2?.trim() !== "0";
 }
 function isRouteBCapability(capability2) {
   return typeof capability2 === "string" && ROUTE_B_COMPONENTS.includes(capability2);
@@ -22356,9 +22356,10 @@ function offeredRecipes(trials) {
   return [...RECIPE_CATALOG_ORDER.filter((name) => !retired.has(name)), ...trials];
 }
 var ROUTE_B_ON = routeBEnabled(processEnvironment?.LEARNING_COACH_ROUTE_B);
-var OFFERED_RECIPES = ROUTE_B_ON ? [...ROUTE_B_COMPONENTS] : offeredRecipes(enabledTrialRecipes(processEnvironment?.LEARNING_COACH_TRIAL_RECIPES));
+var OFFERED_RECIPES = offeredRecipes(enabledTrialRecipes(processEnvironment?.LEARNING_COACH_TRIAL_RECIPES));
+var ROUTE_B_OFFERED = ROUTE_B_ON ? [...ROUTE_B_COMPONENTS] : [];
 var PLUGIN_RECIPE_REGISTRY = Object.fromEntries(
-  OFFERED_RECIPES.map((name) => [name, ROUTE_B_COMPONENTS.includes(name) ? routeBRecipe(name) : ALL_RECIPES[name]])
+  [...OFFERED_RECIPES, ...ROUTE_B_OFFERED].map((name) => [name, ROUTE_B_COMPONENTS.includes(name) ? routeBRecipe(name) : ALL_RECIPES[name]])
 );
 var RECIPE_PLUGIN = Object.fromEntries([
   ...INSTALLED_PLUGINS.flatMap((plugin) => Object.keys(plugin.recipes).map((name) => [name, plugin.manifest.id])),
@@ -25392,7 +25393,9 @@ var PLUGIN_HOOKS = [MATH_PLUGIN_HOOKS];
 // src/lesson-plan.ts
 var LESSON_PLAN_VERSION = "0.1";
 var LESSON_PLAN_CAPABILITY_REGISTRY = PLUGIN_RECIPE_REGISTRY;
-var LESSON_PLAN_CAPABILITY_NAMES = Object.keys(LESSON_PLAN_CAPABILITY_REGISTRY);
+var ALL_CAPABILITY_NAMES = Object.keys(LESSON_PLAN_CAPABILITY_REGISTRY);
+var LESSON_PLAN_CAPABILITY_NAMES = ALL_CAPABILITY_NAMES.filter((name) => !LESSON_PLAN_CAPABILITY_REGISTRY[name].route_b);
+var LEGACY_CAPABILITY_NAMES = LESSON_PLAN_CAPABILITY_NAMES;
 function isNumberLineCapability(capability2) {
   const kinds = recipeEntry(capability2)?.output_kinds;
   return Array.isArray(kinds) && kinds.includes("number_line");
@@ -25457,20 +25460,23 @@ function recipeMinLessonNumbers(capability2) {
 var LESSON_PLAN_VISUAL_FEATURES = [...new Set(
   LESSON_PLAN_CAPABILITY_NAMES.flatMap((name) => [...LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features])
 )];
+var ALL_VISUAL_FEATURES = [...new Set(
+  ALL_CAPABILITY_NAMES.flatMap((name) => [...LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features])
+)];
 var LESSON_PLAN_CAPABILITIES = Object.fromEntries(
-  LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].parts])
+  ALL_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].parts])
 );
 var LESSON_PLAN_CAPABILITY_NUMBER_INPUTS = Object.fromEntries(
-  LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs])
+  ALL_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs])
 );
 var LESSON_PLAN_CAPABILITY_NUMBER_LIMITS = Object.fromEntries(
-  LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs.length])
+  ALL_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs.length])
 );
 function countRange(policy) {
   if (policy.kind !== "side_count" && policy.kind !== "positive_integer" || policy.min === void 0 || policy.max === void 0) return void 0;
   return { min: policy.min, max: policy.max, required: policy.required === true };
 }
-function matchLessonPlanCapability(features, offered = LESSON_PLAN_CAPABILITY_NAMES) {
+function matchLessonPlanCapability(features, offered = LEGACY_CAPABILITY_NAMES) {
   const requested = [...new Set(features)];
   if (requested.length === 0) {
     throw new LessonPlanError(
@@ -26195,7 +26201,7 @@ function resolveLessonPlan(value2, options = {}) {
         if (finiteNumber(activity.tolerance, `${activityPath}.tolerance`) <= 0) fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.tolerance`, "tolerance must be positive");
       } else if (activity.kind === "card_practice") {
         const declared = recipeCardPractice(cardCapabilityAt(rawSections, activity.card))?.properties;
-        const fields = declared ? Object.keys(declared) : LESSON_PLAN_CAPABILITY_NAMES.flatMap((name) => Object.keys(recipeCardPractice(name)?.properties ?? {}));
+        const fields = declared ? Object.keys(declared) : ALL_CAPABILITY_NAMES.flatMap((name) => Object.keys(recipeCardPractice(name)?.properties ?? {}));
         allowedKeys(activity, [...CARD_PRACTICE_KEYS, ...fields], activityPath);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         for (const [name, property] of Object.entries(declared ?? {})) validateCardPracticeField(activity[name], property, name, `${activityPath}.${name}`);
@@ -30944,7 +30950,8 @@ function inlinedSchemaBytes(schema) {
   };
   return Buffer.byteLength(JSON.stringify(expand(schema, 0)));
 }
-var capabilityNames = LESSON_PLAN_CAPABILITY_NAMES;
+var capabilityNames = ALL_CAPABILITY_NAMES;
+var defaultOffer = LEGACY_CAPABILITY_NAMES;
 var timingNames = ["before_speech", "during_speech", "after_speech"];
 var deliveryNames = ["neutral", "patient", "encouraging", "careful", "emphatic"];
 var LESSON_PLAN_VISUAL_PARAMETER_NAMES = Object.fromEntries(
@@ -31374,7 +31381,7 @@ function outlineShape(value2) {
   }
   return outline;
 }
-function bootstrapPermissiveOutline(offered = capabilityNames) {
+function bootstrapPermissiveOutline(offered = defaultOffer) {
   return {
     sections: [{
       purpose: "combined first response",
@@ -31385,13 +31392,13 @@ function bootstrapPermissiveOutline(offered = capabilityNames) {
     numbers: offered.some(isRouteBCapability) ? [] : Array.from({ length: 16 }, () => ({ initial: 0, min: 0, max: 1 }))
   };
 }
-function buildLessonPlanOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = capabilityNames) {
+function buildLessonPlanOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
   return vertexCompatible(lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded, offered));
 }
-function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = capabilityNames) {
+function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -31405,7 +31412,7 @@ function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, exclude
     }, ["disposition", "learner_response", "course"])
   });
 }
-function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = capabilityNames) {
+function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -31414,7 +31421,7 @@ function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = capa
     first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
   }, ["outline", "first_section"])));
 }
-function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = capabilityNames) {
+function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -31429,7 +31436,7 @@ function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offer
     course
   }, ["disposition", "learner_response", "course"])));
 }
-function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = capabilityNames) {
+function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -31449,7 +31456,7 @@ function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0,
     course
   }, ["disposition", "learner_response", "image_observation", "course"])));
 }
-function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = capabilityNames) {
+function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -31468,12 +31475,12 @@ function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, e
     }, ["disposition", "learner_response", "image_observation", "course"])
   });
 }
-function outlineFeatures(excluded, offered = capabilityNames) {
+function outlineFeatures(excluded, offered = defaultOffer) {
   const kept = offered.filter((name) => !excluded.includes(name));
-  if (kept.length === capabilityNames.length) return LESSON_PLAN_VISUAL_FEATURES;
-  return LESSON_PLAN_VISUAL_FEATURES.filter((feature) => kept.some((name) => LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features.includes(feature)));
+  if (kept.length === defaultOffer.length && kept.every((name) => defaultOffer.includes(name))) return LESSON_PLAN_VISUAL_FEATURES;
+  return ALL_VISUAL_FEATURES.filter((feature) => kept.some((name) => LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features.includes(feature)));
 }
-function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = [], offered = capabilityNames) {
+function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = [], offered = defaultOffer) {
   const features = outlineFeatures(excluded, offered);
   return object({
     title: string(160),
@@ -31702,7 +31709,7 @@ function coerceLessonPlanSectionModelNumbers(value2, outlineValue, sectionIndex,
     drops
   );
 }
-function coerceLessonPlanBootstrapSectionModelNumbers(value2, drops, offered = capabilityNames) {
+function coerceLessonPlanBootstrapSectionModelNumbers(value2, drops, offered = defaultOffer) {
   return coerceModelNumbers(
     value2,
     lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
@@ -32081,7 +32088,8 @@ var ROUTE_B_FIRST_SECTION_PROMPT = [
   ROUTE_B_SETS_LINE,
   `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002`
 ].join("\n");
-var outlineSystemPrompt = (visualsOffered) => ROUTE_B_ON && visualsOffered ? ROUTE_B_OUTLINE_PROMPT : [
+var outlineSystemPrompt = (offered) => offered.some(isRouteBCapability) ? ROUTE_B_OUTLINE_PROMPT : outlineSystemPromptLegacy(offered.length > 0);
+var outlineSystemPromptLegacy = (visualsOffered) => [
   `\u8BBE\u8BA1\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u7EC4\u4EF6\u540D\u6216\u81EA\u7531\u5BF9\u8C61\u540D\u3002`,
   ...visualsOffered ? [
     `- \u9700\u8981\u540C\u6B65\u5BF9\u7167\u7684\u56FE\u590D\u7528\u540C\u4E00\u5171\u4EAB\u6570\u503C\uFF0C\u5E76\u901A\u8FC7 supporting/comparison \u58F0\u660E\u5173\u8054\uFF1B\u4E0D\u8981\u7528\u4E24\u4E2A\u72EC\u7ACB main \u56FE\u8868\u793A\u540C\u4E00\u8054\u52A8\u5173\u7CFB\u3002`,
@@ -32096,7 +32104,7 @@ var outlineSystemPrompt = (visualsOffered) => ROUTE_B_ON && visualsOffered ? ROU
   `- \u6309\u72EC\u7ACB\u6559\u5B66\u76EE\u6807\u548C\u5B66\u4E60\u8FDB\u7A0B\u5206\u8282\uFF0C\u4E0D\u6309\u4E3B\u9898\u6570\u6216\u753B\u9762\u6570\u5206\u8282\u3002\u6BCF\u8282\u53EA\u627F\u62C5\u4E00\u4E2A\u5B8C\u6210\u540E\u53EF\u9A8C\u8BC1\u7684\u76EE\u6807\uFF1B\u8FDE\u7EED\u63A8\u5BFC\u53CA\u987B\u540C\u6B65\u89C2\u5BDF\u7684\u753B\u9762\u7559\u5728\u540C\u4E00\u8282\u7684\u591A\u4E2A moment\u3002\u7B80\u5355\u95EE\u9898\u80FD\u56F4\u7ED5\u4E00\u4E2A\u76EE\u6807\u8BB2\u6E05\u65F6\u7528 1 \u8282\uFF1B\u82E5\u987B\u5206\u522B\u5EFA\u7ACB\u76F4\u89C9\u3001\u7EA0\u9519\u6216\u89E3\u91CA\u539F\u7406\u3001\u63A8\u5BFC\u6216\u6F14\u793A\u3001\u5E94\u7528\u3001\u68C0\u67E5\u638C\u63E1\u4E2D\u7684\u591A\u4E2A\u76EE\u6807\uFF0C\u62C6\u6210 2\u20134 \u8282\u3002\u4E0D\u8981\u4E3A\u51D1\u8282\u6570\u91CD\u590D\u5F00\u573A\u3001\u5B9A\u4E49\u6216\u603B\u7ED3\uFF0C\u4E5F\u4E0D\u8981\u628A\u672C\u5E94\u72EC\u7ACB\u7684\u63A8\u5BFC\u3001\u5E94\u7528\u548C\u68C0\u67E5\u5168\u585E\u8FDB\u4E00\u8282\u3002\u6BCF\u8282\u90FD\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u540E\u9762\u7684\u8282\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u7ECF\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u6CA1\u6709\u65B0\u4E1C\u897F\u7684\u8282\u4E0D\u8981\u89C4\u5212\u3002\u4E3A\u4EC0\u4E48\u987B\u63A8\u5BFC\uFF0C\u600E\u4E48\u7B97\u987B\u6B65\u9AA4\u4E0E\u68C0\u9A8C\uFF0C\u662F\u4EC0\u4E48\u987B\u76F4\u89C9\u4E0E\u8FB9\u754C\u3002\u4E0D\u731C\u5E74\u7EA7\uFF1Bclose \u53EA\u603B\u7ED3\u3002`,
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var sectionSystemPrompt = (offered) => ROUTE_B_ON && offered.length ? ROUTE_B_SECTION_PROMPT : [
+var sectionSystemPrompt = (offered) => offered.some(isRouteBCapability) ? ROUTE_B_SECTION_PROMPT : [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
@@ -32114,7 +32122,7 @@ var sectionSystemPrompt = (offered) => ROUTE_B_ON && offered.length ? ROUTE_B_SE
   promptSlot("section.constructions"),
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var bootstrapFirstSectionPrompt = (offered) => ROUTE_B_ON && offered.length ? ROUTE_B_FIRST_SECTION_PROMPT : [
+var bootstrapFirstSectionPrompt = (offered) => offered.some(isRouteBCapability) ? ROUTE_B_FIRST_SECTION_PROMPT : [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
   `- first_section \u53EA\u5199 moments \u4EE5\u53CA\u53EF\u9009\u7684 card_activities\u3001number_activities\u3001scene3d_activities\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
@@ -32162,7 +32170,7 @@ function withContextRules(systemPrompt, context) {
 
 ${rules.join("\n")}` : systemPrompt;
 }
-var bootstrapSystemPrompt = (offered) => `${outlineSystemPrompt(offered.length > 0)}
+var bootstrapSystemPrompt = (offered) => `${outlineSystemPrompt(offered)}
 
 ${bootstrapFirstSectionPrompt(offered)}
 
@@ -32174,21 +32182,21 @@ var admissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u6B63\u5C1D\u8BD
 \u53EA\u505A\u4E0A\u8FF0\u8BED\u4E49\u5224\u65AD\uFF0C\u4E0D\u4F7F\u7528\u5B57\u6570\u3001\u8BED\u8A00\u6216\u56FA\u5B9A\u5173\u952E\u8BCD\u4F5C\u4E3A\u89C4\u5219\u3002
 
 ${bootstrapSystemPrompt(offered)}`;
-var admissionOutlineSystemPrompt = (visualsOffered) => `\u7528\u6237\u6B63\u5C1D\u8BD5\u4ECE\u6587\u5B57\u8F93\u5165\u6216\u8BED\u97F3\u8F93\u5165\u5F00\u59CB\u4E00\u6574\u8282\u767D\u677F\u8BFE\u7A0B\u3002\u5148\u5224\u65AD\u5F53\u524D\u5185\u5BB9\u662F\u5426\u8DB3\u4EE5\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\uFF0C\u4E0D\u8981\u4ECE\u53EF\u7528\u753B\u9762\u6216\u6570\u5B66\u80FD\u529B\u731C\u6D4B\u7528\u6237\u6CA1\u6709\u8868\u8FBE\u7684\u4E3B\u9898\u3002
+var admissionOutlineSystemPrompt = (offered) => `\u7528\u6237\u6B63\u5C1D\u8BD5\u4ECE\u6587\u5B57\u8F93\u5165\u6216\u8BED\u97F3\u8F93\u5165\u5F00\u59CB\u4E00\u6574\u8282\u767D\u677F\u8BFE\u7A0B\u3002\u5148\u5224\u65AD\u5F53\u524D\u5185\u5BB9\u662F\u5426\u8DB3\u4EE5\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\uFF0C\u4E0D\u8981\u4ECE\u53EF\u7528\u753B\u9762\u6216\u6570\u5B66\u80FD\u529B\u731C\u6D4B\u7528\u6237\u6CA1\u6709\u8868\u8FBE\u7684\u4E3B\u9898\u3002
 - generate_lesson\uFF1A\u7528\u6237\u63D0\u51FA\u4E86\u5B66\u4E60\u95EE\u9898\u3001\u89E3\u91CA\u8BF7\u6C42\uFF0C\u6216\u6E05\u695A\u8BF4\u51FA\u4E86\u60F3\u5B66\u4E60\u7684\u4E3B\u9898\u3002\u7B80\u77ED\u4F46\u660E\u786E\u7684\u4E3B\u9898\uFF08\u4F8B\u5982\u201C\u52FE\u80A1\u5B9A\u7406\u201D\uFF09\u4E5F\u5C5E\u4E8E\u8FD9\u4E00\u7C7B\u3002\u6B64\u65F6 course \u5FC5\u987B\u5305\u542B\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0Clearner_response \u7559\u7A7A\u3002\u4E0D\u8981\u751F\u6210\u4EFB\u4F55\u4E00\u8282\u7684\u65C1\u767D\u6216\u677F\u4E66\u5185\u5BB9\u3002
 - clarify\uFF1A\u8FD9\u662F\u771F\u5B9E\u8BDD\u8BED\uFF0C\u4F46\u5185\u5BB9\u6B8B\u7F3A\u3001\u542B\u4E49\u4E0D\u6E05\u6216\u6CA1\u6709\u8BF4\u660E\u8981\u5B66\u4EC0\u4E48\uFF0C\u65E0\u6CD5\u53EF\u9760\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\u3002\u6B64\u65F6 course \u5FC5\u987B\u4E3A null\uFF0C\u7528 learner_response \u7B80\u77ED\u8FFD\u95EE\u7528\u6237\u60F3\u5B66\u4E60\u4EC0\u4E48\u3002\u4F8B\u5982 \u201CThe book.\u201D \u5E94\u8FFD\u95EE\u7528\u6237\u60F3\u4E86\u89E3\u8FD9\u672C\u4E66\u7684\u4EC0\u4E48\u5185\u5BB9\uFF0C\u800C\u4E0D\u662F\u731C\u6210\u6570\u5B66\u8BFE\u7A0B\u3002
 - ignore\uFF1A\u53EA\u662F\u8BED\u6C14\u8BCD\u3001\u53E3\u5934\u586B\u5145\u6216\u6CA1\u6709\u53EF\u56DE\u5E94\u5185\u5BB9\u3002\u6B64\u65F6 course \u5FC5\u987B\u4E3A null\uFF0Clearner_response \u7559\u7A7A\u3002
 \u53EA\u505A\u4E0A\u8FF0\u8BED\u4E49\u5224\u65AD\uFF0C\u4E0D\u4F7F\u7528\u5B57\u6570\u3001\u8BED\u8A00\u6216\u56FA\u5B9A\u5173\u952E\u8BCD\u4F5C\u4E3A\u89C4\u5219\u3002
 
-${outlineSystemPrompt(visualsOffered)}`;
-var cameraAdmissionOutlineSystemPrompt = (visualsOffered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u6B64\u523B\u7684\u6444\u50CF\u5934\u753B\u9762\u3002\u53EA\u5728\u8FD9\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8BFB\u53D6\u56FE\u7247\u3002
+${outlineSystemPrompt(offered)}`;
+var cameraAdmissionOutlineSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u6B64\u523B\u7684\u6444\u50CF\u5934\u753B\u9762\u3002\u53EA\u5728\u8FD9\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8BFB\u53D6\u56FE\u7247\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u56FE\u7247\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\u3001\u54EA\u4E9B\u5730\u65B9\u4E0D\u786E\u5B9A\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u5982\u679C request_parts \u5DF2\u6E05\u695A\u8BF4\u660E\u5B66\u4E60\u4E3B\u9898\uFF0C\u4EE5\u6587\u5B57\u4E3A\u4E3B\uFF1B\u65E0\u5173\u80CC\u666F\u4E0D\u80FD\u6539\u53D8\u4E3B\u9898\u3002
 - \u5982\u679C request_parts \u4F7F\u7528\u201C\u8FD9\u4E2A\u3001\u8FD9\u91CC\u3001\u8FD9\u9053\u9898\u3001\u6211\u624B\u4E0A\u7684\u5185\u5BB9\u201D\u7B49\u6307\u4EE3\uFF0C\u4F7F\u7528 image_observation \u786E\u5B9A\u4E3B\u9898\u3002
 - \u56FE\u7247\u65E0\u6CD5\u770B\u6E05\u4E14\u6587\u5B57\u53C8\u4E0D\u80FD\u72EC\u7ACB\u786E\u5B9A\u4E3B\u9898\u65F6\uFF0C\u8FD4\u56DE clarify \u548C\u7B80\u77ED\u8FFD\u95EE\uFF0Ccourse \u5FC5\u987B\u4E3A null\u3002
 - \u56FE\u7247\u90E8\u5206\u53EF\u8BFB\u65F6\uFF0C\u628A\u4E0D\u786E\u5B9A\u5185\u5BB9\u4FDD\u7559\u5728 uncertainties \u4E2D\uFF0C\u4E0D\u8981\u628A\u731C\u6D4B\u5F53\u6210\u786E\u5B9A\u4E8B\u5B9E\u3002
 
-${admissionOutlineSystemPrompt(visualsOffered)}`;
+${admissionOutlineSystemPrompt(offered)}`;
 var cameraAdmissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u6B64\u523B\u7684\u6444\u50CF\u5934\u753B\u9762\u3002\u53EA\u5728\u8FD9\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8BFB\u53D6\u56FE\u7247\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u56FE\u7247\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\u3001\u54EA\u4E9B\u5730\u65B9\u4E0D\u786E\u5B9A\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u5982\u679C request_parts \u5DF2\u6E05\u695A\u8BF4\u660E\u5B66\u4E60\u4E3B\u9898\uFF0C\u4EE5\u6587\u5B57\u4E3A\u4E3B\uFF1B\u65E0\u5173\u80CC\u666F\u4E0D\u80FD\u6539\u53D8\u4E3B\u9898\u3002
@@ -32197,14 +32205,14 @@ var cameraAdmissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA
 - \u56FE\u7247\u90E8\u5206\u53EF\u8BFB\u65F6\uFF0C\u628A\u4E0D\u786E\u5B9A\u5185\u5BB9\u4FDD\u7559\u5728 uncertainties \u4E2D\uFF0C\u4E0D\u8981\u628A\u731C\u6D4B\u5F53\u6210\u786E\u5B9A\u4E8B\u5B9E\u3002
 
 ${admissionBootstrapSystemPrompt(offered)}`;
-var selectionAdmissionOutlineSystemPrompt = (visualsOffered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u521A\u521A\u4ECE\u767D\u677F\u6846\u9009\u51FA\u7684\u624B\u5199\u5185\u5BB9\u56FE\u7247\uFF08\u5305\u542B\u624B\u5199\u7B14\u8FF9\uFF0C\u4E5F\u53EF\u80FD\u5305\u542B\u88AB\u624B\u5199\u5708\u9009/\u6846\u9009\u7684\u767D\u677F\u5361\u7247\u3001\u516C\u5F0F\u6216\u56FE\u8868\uFF09\u3002\u53EA\u8BFB\u53D6\u8FD9\u4E2A\u9009\u533A\uFF0C\u4E0D\u8981\u628A\u9009\u533A\u4E4B\u5916\u7684\u767D\u677F\u5185\u5BB9\u5F53\u4F5C\u8F93\u5165\u3002
+var selectionAdmissionOutlineSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u521A\u521A\u4ECE\u767D\u677F\u6846\u9009\u51FA\u7684\u624B\u5199\u5185\u5BB9\u56FE\u7247\uFF08\u5305\u542B\u624B\u5199\u7B14\u8FF9\uFF0C\u4E5F\u53EF\u80FD\u5305\u542B\u88AB\u624B\u5199\u5708\u9009/\u6846\u9009\u7684\u767D\u677F\u5361\u7247\u3001\u516C\u5F0F\u6216\u56FE\u8868\uFF09\u3002\u53EA\u8BFB\u53D6\u8FD9\u4E2A\u9009\u533A\uFF0C\u4E0D\u8981\u628A\u9009\u533A\u4E4B\u5916\u7684\u767D\u677F\u5185\u5BB9\u5F53\u4F5C\u8F93\u5165\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u9009\u533A\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\uFF08\u5305\u62EC\u767D\u677F\u5361\u7247\u4E2D\u7684\u6587\u5B57\u3001LaTeX\u516C\u5F0F\u3001\u56FE\u8868\u6216\u624B\u5199\u7B14\u8FF9\uFF09\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u9009\u533A\u662F\u7528\u6237\u660E\u786E\u6307\u5B9A\u7684\u5B66\u4E60\u5BF9\u8C61\u3002\u82E5\u7528\u6237\u7528\u624B\u5199\u7EBF\u6761/\u7B14\u8FF9\u5708\u51FA\u6216\u6307\u5411\u4E86\u67D0\u5F20\u5361\u7247/\u516C\u5F0F\uFF0C\u5E94\u91CD\u70B9\u7406\u89E3\u88AB\u5708\u51FA/\u6307\u5411\u7684\u767D\u677F\u5361\u7247\u4E0E\u6838\u5FC3\u77E5\u8BC6\u70B9\u3002request_parts \u4F7F\u7528\u201C\u8FD9\u4E2A\u3001\u8FD9\u91CC\u3001\u8FD9\u4E2A\u516C\u5F0F\u201D\u7B49\u6307\u4EE3\u65F6\uFF0C\u5FC5\u987B\u7ED3\u5408 image_observation \u4E0E request_parts \u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\u3002
 - \u5982\u679C request_parts \u5DF2\u7ECF\u7ED9\u51FA\u5177\u4F53\u6559\u5B66\u8981\u6C42\u6216\u9009\u4E2D\u7684\u767D\u677F\u5185\u5BB9\uFF0C\u5C06\u5B83\u4E0E\u9009\u533A\u5185\u5BB9\u5408\u5E76\u7406\u89E3\uFF1B\u4E0D\u8981\u7528\u65E0\u5173\u77E5\u8BC6\u66FF\u6362\u9009\u533A\u91CC\u7684\u8868\u8FBE\u5F0F\u3002
 - \u9009\u533A\u65E0\u6CD5\u770B\u6E05\u4E14\u6587\u5B57\u53C8\u4E0D\u80FD\u72EC\u7ACB\u786E\u5B9A\u4E3B\u9898\u65F6\uFF0C\u8FD4\u56DE clarify\uFF0C\u8981\u6C42\u7528\u6237\u91CD\u65B0\u6846\u9009\u6216\u5199\u5927\u4E00\u4E9B\uFF0Ccourse \u5FC5\u987B\u4E3A null\u3002
 - \u9009\u533A\u90E8\u5206\u53EF\u8BFB\u65F6\uFF0C\u628A\u4E0D\u786E\u5B9A\u5185\u5BB9\u4FDD\u7559\u5728 uncertainties \u4E2D\uFF0C\u4E0D\u8981\u628A\u731C\u6D4B\u5F53\u6210\u786E\u5B9A\u4E8B\u5B9E\u3002
 
-${admissionOutlineSystemPrompt(visualsOffered)}`;
+${admissionOutlineSystemPrompt(offered)}`;
 var selectionAdmissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u521A\u521A\u4ECE\u767D\u677F\u6846\u9009\u51FA\u7684\u624B\u5199\u5185\u5BB9\u56FE\u7247\uFF08\u5305\u542B\u624B\u5199\u7B14\u8FF9\uFF0C\u4E5F\u53EF\u80FD\u5305\u542B\u88AB\u624B\u5199\u5708\u9009/\u6846\u9009\u7684\u767D\u677F\u5361\u7247\u3001\u516C\u5F0F\u6216\u56FE\u8868\uFF09\u3002\u53EA\u8BFB\u53D6\u8FD9\u4E2A\u9009\u533A\uFF0C\u4E0D\u8981\u628A\u9009\u533A\u4E4B\u5916\u7684\u767D\u677F\u5185\u5BB9\u5F53\u4F5C\u8F93\u5165\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u9009\u533A\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\uFF08\u5305\u62EC\u767D\u677F\u5361\u7247\u4E2D\u7684\u6587\u5B57\u3001LaTeX\u516C\u5F0F\u3001\u56FE\u8868\u6216\u624B\u5199\u7B14\u8FF9\uFF09\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u9009\u533A\u662F\u7528\u6237\u660E\u786E\u6307\u5B9A\u7684\u5B66\u4E60\u5BF9\u8C61\u3002\u82E5\u7528\u6237\u7528\u624B\u5199\u7EBF\u6761/\u7B14\u8FF9\u5708\u51FA\u6216\u6307\u5411\u4E86\u67D0\u5F20\u5361\u7247/\u516C\u5F0F\uFF0C\u5E94\u91CD\u70B9\u7406\u89E3\u88AB\u5708\u51FA/\u6307\u5411\u7684\u767D\u677F\u5361\u7247\u4E0E\u6838\u5FC3\u77E5\u8BC6\u70B9\u3002request_parts \u4F7F\u7528\u201C\u8FD9\u4E2A\u3001\u8FD9\u91CC\u3001\u8FD9\u4E2A\u516C\u5F0F\u201D\u7B49\u6307\u4EE3\u65F6\uFF0C\u5FC5\u987B\u7ED3\u5408 image_observation \u4E0E request_parts \u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\u3002
@@ -32387,7 +32395,7 @@ function lowerModelOutline(value2, requestPartCount, offered, visualsOffered) {
       {
         const featurePath = `$lessonPlanOutline.course_visuals[${visualIndex}].required_features`;
         const requestedFeatures = visual.required_features.map((feature, featureIndex) => {
-          if (typeof feature !== "string" || !LESSON_PLAN_VISUAL_FEATURES.includes(feature)) {
+          if (typeof feature !== "string" || !ALL_VISUAL_FEATURES.includes(feature)) {
             throw new LessonPlanError(
               "LESSON_PLAN_UNSUPPORTED_REQUIREMENT",
               `${featurePath}[${featureIndex}]`,
@@ -32471,7 +32479,7 @@ function lastBoardCreateKind(firstSection) {
   }
   return kind;
 }
-var CARD_COLLECTIONS = LESSON_PLAN_CAPABILITY_NAMES.flatMap((capability2) => {
+var CARD_COLLECTIONS = ALL_CAPABILITY_NAMES.flatMap((capability2) => {
   const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability2];
   return entry.card_moves || entry.card_practice || entry.card_additions ? [{ capability: capability2, moves: entry.card_moves, practice: entry.card_practice, additions: entry.card_additions }] : [];
 });
@@ -33538,7 +33546,7 @@ function taughtContent(draft) {
     written: moment.actions.flatMap((action) => action.action === "create" && (action.kind === "math" || action.kind === "note") ? [action.content] : [])
   }));
 }
-function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), earlierDrafts = []) {
+function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), earlierDrafts = [], routeB = false) {
   const programRevisions = value2 && typeof value2 === "object" ? PROGRAM_VISUAL_REVISIONS.get(value2) : void 0;
   const root2 = pruneModelNulls(value2);
   if (!root2 || typeof root2 !== "object" || Array.isArray(root2)) {
@@ -33700,8 +33708,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     ...Object.keys(modelActionCollections),
     ...CARD_COLLECTIONS.flatMap(({ moves }) => moves ? [moves.collection] : []),
     ...CARD_COLLECTIONS.flatMap(({ additions }) => additions ? [additions.collection] : []),
-    // A component card's sets (route B trial): a field only while the trial is on.
-    ...ROUTE_B_ON ? [ROUTE_B_SETS] : []
+    // A component card's sets (route B): a field only in a lesson whose protocol is route B.
+    ...routeB ? [ROUTE_B_SETS] : []
   ]);
   const cardSlot = (position, capability2) => {
     const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : void 0;
@@ -34297,7 +34305,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     }
     localCounts.push(currentCounts);
   });
-  const sceneCapabilities = new Set(LESSON_PLAN_CAPABILITY_NAMES.filter((capability2) => LESSON_PLAN_CAPABILITY_REGISTRY[capability2].output_kinds.includes("scene3d")));
+  const sceneCapabilities = new Set(ALL_CAPABILITY_NAMES.filter((capability2) => LESSON_PLAN_CAPABILITY_REGISTRY[capability2].output_kinds.includes("scene3d")));
   let sceneReference;
   for (const [item, target] of [...currentReusableTargets.entries()].reverse()) {
     if (target.capability && sceneCapabilities.has(target.capability)) {
@@ -34748,12 +34756,15 @@ function locallyUnsupportedLessonRequest(request, language) {
 }
 function lessonOffer(input) {
   const picked = input.offered_recipes;
-  if (picked === void 0) return LESSON_PLAN_CAPABILITY_NAMES;
-  const unknown = picked.filter((name) => !LESSON_PLAN_CAPABILITY_NAMES.includes(name));
+  if (picked === void 0) return LEGACY_CAPABILITY_NAMES;
+  if (picked.some(isRouteBCapability) && !picked.every(isRouteBCapability)) {
+    throw new LessonPlanError("LESSON_PLAN_CAPABILITY", "$offered_recipes", `route B and legacy recipes in one offer: ${picked.join(", ")}`);
+  }
+  const unknown = picked.filter((name) => !ALL_CAPABILITY_NAMES.includes(name));
   if (unknown.length) {
     throw new LessonPlanError("LESSON_PLAN_CAPABILITY", "$offered_recipes", `not an offered recipe: ${unknown.join(", ")}`);
   }
-  return LESSON_PLAN_CAPABILITY_NAMES.filter((name) => picked.includes(name));
+  return ALL_CAPABILITY_NAMES.filter((name) => picked.includes(name));
 }
 function firstRequestSchema(observeCamera, admissionInput, requestPartCount, offered) {
   return observeCamera ? buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount, offered) : admissionInput ? buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount, offered) : buildLessonPlanBootstrapJsonSchema(requestPartCount, offered);
@@ -35042,7 +35053,10 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           plan,
           1,
           true,
-          input.language
+          input.language,
+          /* @__PURE__ */ new Set(),
+          [],
+          offered.some(isRouteBCapability)
         );
         noteModelNumberDrops(firstSection, numberDrops);
         return specializeDraft(firstSection, plan, []);
@@ -35133,7 +35147,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           part: "outline",
           attempt,
           turn_id: input.turn_id,
-          system_prompt: withContextRules(observeCamera ? input.selection_input === true ? selectionAdmissionOutlineSystemPrompt(offeredCapabilities().length > 0) : cameraAdmissionOutlineSystemPrompt(offeredCapabilities().length > 0) : admissionInput ? admissionOutlineSystemPrompt(offeredCapabilities().length > 0) : outlineSystemPrompt(offeredCapabilities().length > 0), context),
+          system_prompt: withContextRules(observeCamera ? input.selection_input === true ? selectionAdmissionOutlineSystemPrompt(offeredCapabilities()) : cameraAdmissionOutlineSystemPrompt(offeredCapabilities()) : admissionInput ? admissionOutlineSystemPrompt(offeredCapabilities()) : outlineSystemPrompt(offeredCapabilities()), context),
           prompt: JSON.stringify({
             course_context: compactModelContext(stableCameraObservation ? { ...context, camera_observation: stableCameraObservation } : context),
             request_parts: fixedRequestParts,
@@ -35541,7 +35555,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         true,
         input.language,
         new Set(cardMovedNumbers(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))),
-        drafts.slice(0, section - 1)
+        drafts.slice(0, section - 1),
+        offered.some(isRouteBCapability)
       );
       noteModelNumberDrops(candidate, numberDrops);
       specializeDraft(candidate, outline, drafts.slice(0, section - 1));
@@ -36041,6 +36056,41 @@ function pickComponents(scores, offered) {
 function noComponents(unavailable) {
   return { unavailable, picked: [], ignored_not_offered: [], none_first: false, none_certain: false };
 }
+function pickComponentsByProtocol(scores, legacy, routeB) {
+  const base = pickComponents(scores, legacy.components.map(({ component }) => component));
+  const families = [legacy, routeB];
+  const lines = /* @__PURE__ */ new Map();
+  let order = 0;
+  for (const family of families) {
+    for (const { component, line } of family.components) {
+      const entry = lines.get(line) ?? { order, families: /* @__PURE__ */ new Map() };
+      entry.families.set(family.name, component);
+      lines.set(line, entry);
+      order += 1;
+    }
+  }
+  const ranked = [...lines.entries()].flatMap(([line, entry]) => Object.hasOwn(scores, line) && scores[line] > 0 ? [{ line, score: scores[line], ...entry }] : []).sort((left, right) => right.score - left.score || left.order - right.order).map((entry, index) => ({ ...entry, rank: index + 1 }));
+  const offeredIds = new Set(lines.keys());
+  const ignored = Object.keys(scores).filter((id) => id !== NO_COMPONENT && !offeredIds.has(id));
+  if (base.none_certain || ranked.length === 0) {
+    return { ...base, picked: [], ignored_not_offered: ignored, protocol: "none", dropped_by_protocol: [] };
+  }
+  const first = ranked[0];
+  const protocol = first.families.has("route_b") ? "route_b" : "legacy";
+  const picked = ranked.filter((entry) => entry.families.has(protocol)).slice(0, COMPONENT_PICK_MAX).map((entry) => ({ component: entry.families.get(protocol), score: entry.score, rank: entry.rank }));
+  const dropped = ranked.slice(0, COMPONENT_PICK_MAX).filter((entry) => !entry.families.has(protocol)).map(({ line, score, rank }) => ({ line, score, rank }));
+  return { ...base, picked, ignored_not_offered: ignored, protocol, dropped_by_protocol: dropped };
+}
+
+// src/component-offer.ts
+function componentScopeFor(scores) {
+  if (!ROUTE_B_OFFERED.length) return pickComponents(scores, OFFERED_RECIPES);
+  return pickComponentsByProtocol(
+    scores,
+    { name: "legacy", components: OFFERED_RECIPES.map((component) => ({ component, line: component })) },
+    { name: "route_b", components: ROUTE_B_OFFERED.map((component) => ({ component, line: ROUTE_B_NAMES[component] })) }
+  );
+}
 
 // src/raw-reply.ts
 var RAW_REPLY_PREFIX = "learning-coach: raw ";
@@ -36075,11 +36125,14 @@ function modelTextFromRawReply(line) {
   }
 }
 export {
+  ALL_CAPABILITY_NAMES,
+  ALL_VISUAL_FEATURES,
   COMPONENT_NONE_CERTAIN,
   COMPONENT_PICK_MAX,
   COMPONENT_SCORES_UNAVAILABLE_REASONS,
   ComponentScoresError,
   INSTALLED_PLUGINS,
+  LEGACY_CAPABILITY_NAMES,
   LESSON_PLAN_CAPABILITIES,
   LESSON_PLAN_CAPABILITY_NAMES,
   LESSON_PLAN_CAPABILITY_NUMBER_INPUTS,
@@ -36105,6 +36158,7 @@ export {
   RETIRED_RECIPES,
   ROUTE_B_COMPONENTS,
   ROUTE_B_NAMES,
+  ROUTE_B_OFFERED,
   ROUTE_B_ON,
   SCHEMA_PROPERTY_ORDER,
   SECTION_FACTS,
@@ -36128,6 +36182,7 @@ export {
   coerceLessonPlanVisualParametersModelNumbers,
   compileAndValidateLessonPlan,
   compileLessonPlan,
+  componentScopeFor,
   countRange,
   deriveLessonRequestParts,
   enabledTrialRecipes,
@@ -36152,6 +36207,7 @@ export {
   parseComponentScores,
   parseComponentScoresUnavailable,
   pickComponents,
+  pickComponentsByProtocol,
   placeValueThousandths,
   placeValueWordsWrite,
   plannedCardOverflow,

@@ -9,12 +9,13 @@ import {
   recipeBuildsOwnPractice,
   recipeMinLessonNumbers, recipeNumberRole,
   recipeGuidance,
-  LESSON_PLAN_CAPABILITY_NAMES,
+  ALL_CAPABILITY_NAMES,
+  LEGACY_CAPABILITY_NAMES,
   LESSON_PLAN_CAPABILITY_NUMBER_LIMITS,
   LESSON_PLAN_CAPABILITY_REGISTRY,
   countRange,
   LESSON_PLAN_CAPABILITIES,
-  LESSON_PLAN_VISUAL_FEATURES,
+  ALL_VISUAL_FEATURES,
   LESSON_PLAN_VERSION,
   LessonPlanError,
   LESSON_PLAN_CARD_LIMIT,
@@ -63,7 +64,7 @@ import {
   type ModelNumberDrop,
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
-import { ROUTE_B_ON, promptSlot } from "./plugins/index.js";
+import { promptSlot } from "./plugins/index.js";
 import { ROUTE_B_SETS, isRouteBCapability } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
@@ -214,9 +215,11 @@ const ROUTE_B_FIRST_SECTION_PROMPT = [
   `- 课中教师演示，学生不动手。`,
 ].join("\n");
 
-// The outline's rules. `visualsOffered` false: the request offers no picture (no component picked, or the picked ones
-// taken out), so the rules on choosing pictures give way to one that says so; with pictures they are as they were.
-const outlineSystemPrompt = (visualsOffered: boolean) => ROUTE_B_ON && visualsOffered ? ROUTE_B_OUTLINE_PROMPT : [
+// The outline's rules, for the recipes the request offers. None (no component picked, or the picked ones taken out): the
+// rules on choosing pictures give way to one that says so. Route B components (the lesson's protocol, Phase 2A): the
+// route B outline. Legacy recipes: as they were.
+const outlineSystemPrompt = (offered: readonly LessonPlanCapability[]) => offered.some(isRouteBCapability) ? ROUTE_B_OUTLINE_PROMPT : outlineSystemPromptLegacy(offered.length > 0);
+const outlineSystemPromptLegacy = (visualsOffered: boolean) => [
   `设计完整课程目录，不生成 OLL、执行 ID、组件名或自由对象名。`,
   ...(visualsOffered ? [
     `- 需要同步对照的图复用同一共享数值，并通过 supporting/comparison 声明关联；不要用两个独立 main 图表示同一联动关系。`,
@@ -234,7 +237,7 @@ const outlineSystemPrompt = (visualsOffered: boolean) => ROUTE_B_ON && visualsOf
 
 // The prompts that name an offered card's own practice field (`cardPracticeRule`) are built for the recipes the lesson
 // offers; for every offered recipe they are the text they always were.
-const sectionSystemPrompt = (offered: readonly LessonPlanCapability[]) => ROUTE_B_ON && offered.length ? ROUTE_B_SECTION_PROMPT : [
+const sectionSystemPrompt = (offered: readonly LessonPlanCapability[]) => offered.some(isRouteBCapability) ? ROUTE_B_SECTION_PROMPT : [
   `只编写课程目录指定的一节，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
   `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 目录中本节 create 的画面按顺序写入 course_visual_creates 并指定 moment；reuse 的画面不得重建。目录声明的公式和笔记分别按顺序写入 reusable_math_creates、reusable_note_creates；空清单省略。`,
@@ -253,7 +256,7 @@ const sectionSystemPrompt = (offered: readonly LessonPlanCapability[]) => ROUTE_
   `只返回符合响应 Schema 的 JSON。`,
 ].filter(Boolean).join("\n");
 
-const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => ROUTE_B_ON && offered.length ? ROUTE_B_FIRST_SECTION_PROMPT : [
+const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => offered.some(isRouteBCapability) ? ROUTE_B_FIRST_SECTION_PROMPT : [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
   `- first_section 只写 moments 以及可选的 card_activities、number_activities、scene3d_activities。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
@@ -322,7 +325,7 @@ function withContextRules(systemPrompt: string, context: Record<string, unknown>
   return rules.length ? `${systemPrompt}\n\n${rules.join("\n")}` : systemPrompt;
 }
 
-const bootstrapSystemPrompt = (offered: readonly LessonPlanCapability[]) => `${outlineSystemPrompt(offered.length > 0)}
+const bootstrapSystemPrompt = (offered: readonly LessonPlanCapability[]) => `${outlineSystemPrompt(offered)}
 
 ${bootstrapFirstSectionPrompt(offered)}
 
@@ -336,22 +339,22 @@ const admissionBootstrapSystemPrompt = (offered: readonly LessonPlanCapability[]
 
 ${bootstrapSystemPrompt(offered)}`;
 
-const admissionOutlineSystemPrompt = (visualsOffered: boolean) => `用户正尝试从文字输入或语音输入开始一整节白板课程。先判断当前内容是否足以确定课程主题，不要从可用画面或数学能力猜测用户没有表达的主题。
+const admissionOutlineSystemPrompt = (offered: readonly LessonPlanCapability[]) => `用户正尝试从文字输入或语音输入开始一整节白板课程。先判断当前内容是否足以确定课程主题，不要从可用画面或数学能力猜测用户没有表达的主题。
 - generate_lesson：用户提出了学习问题、解释请求，或清楚说出了想学习的主题。简短但明确的主题（例如“勾股定理”）也属于这一类。此时 course 必须包含完整课程目录，learner_response 留空。不要生成任何一节的旁白或板书内容。
 - clarify：这是真实话语，但内容残缺、含义不清或没有说明要学什么，无法可靠确定课程主题。此时 course 必须为 null，用 learner_response 简短追问用户想学习什么。例如 “The book.” 应追问用户想了解这本书的什么内容，而不是猜成数学课程。
 - ignore：只是语气词、口头填充或没有可回应内容。此时 course 必须为 null，learner_response 留空。
 只做上述语义判断，不使用字数、语言或固定关键词作为规则。
 
-${outlineSystemPrompt(visualsOffered)}`;
+${outlineSystemPrompt(offered)}`;
 
-const cameraAdmissionOutlineSystemPrompt = (visualsOffered: boolean) => `用户提交了一段文字或语音，同时附带了一张此刻的摄像头画面。只在这一次请求中读取图片。
+const cameraAdmissionOutlineSystemPrompt = (offered: readonly LessonPlanCapability[]) => `用户提交了一段文字或语音，同时附带了一张此刻的摄像头画面。只在这一次请求中读取图片。
 - image_observation 必须忠实记录图片是否看清、实际看到了什么、哪些地方不确定。不要补写图片中不存在的题目、公式或文字。
 - 如果 request_parts 已清楚说明学习主题，以文字为主；无关背景不能改变主题。
 - 如果 request_parts 使用“这个、这里、这道题、我手上的内容”等指代，使用 image_observation 确定主题。
 - 图片无法看清且文字又不能独立确定主题时，返回 clarify 和简短追问，course 必须为 null。
 - 图片部分可读时，把不确定内容保留在 uncertainties 中，不要把猜测当成确定事实。
 
-${admissionOutlineSystemPrompt(visualsOffered)}`;
+${admissionOutlineSystemPrompt(offered)}`;
 
 const cameraAdmissionBootstrapSystemPrompt = (offered: readonly LessonPlanCapability[]) => `用户提交了一段文字或语音，同时附带了一张此刻的摄像头画面。只在这一次请求中读取图片。
 - image_observation 必须忠实记录图片是否看清、实际看到了什么、哪些地方不确定。不要补写图片中不存在的题目、公式或文字。
@@ -362,14 +365,14 @@ const cameraAdmissionBootstrapSystemPrompt = (offered: readonly LessonPlanCapabi
 
 ${admissionBootstrapSystemPrompt(offered)}`;
 
-const selectionAdmissionOutlineSystemPrompt = (visualsOffered: boolean) => `用户提交了一段文字或语音，同时附带了一张刚刚从白板框选出的手写内容图片（包含手写笔迹，也可能包含被手写圈选/框选的白板卡片、公式或图表）。只读取这个选区，不要把选区之外的白板内容当作输入。
+const selectionAdmissionOutlineSystemPrompt = (offered: readonly LessonPlanCapability[]) => `用户提交了一段文字或语音，同时附带了一张刚刚从白板框选出的手写内容图片（包含手写笔迹，也可能包含被手写圈选/框选的白板卡片、公式或图表）。只读取这个选区，不要把选区之外的白板内容当作输入。
 - image_observation 必须忠实记录选区是否看清、实际看到了什么（包括白板卡片中的文字、LaTeX公式、图表或手写笔迹）。不要补写图片中不存在的题目、公式或文字。
 - 选区是用户明确指定的学习对象。若用户用手写线条/笔迹圈出或指向了某张卡片/公式，应重点理解被圈出/指向的白板卡片与核心知识点。request_parts 使用“这个、这里、这个公式”等指代时，必须结合 image_observation 与 request_parts 确定课程主题。
 - 如果 request_parts 已经给出具体教学要求或选中的白板内容，将它与选区内容合并理解；不要用无关知识替换选区里的表达式。
 - 选区无法看清且文字又不能独立确定主题时，返回 clarify，要求用户重新框选或写大一些，course 必须为 null。
 - 选区部分可读时，把不确定内容保留在 uncertainties 中，不要把猜测当成确定事实。
 
-${admissionOutlineSystemPrompt(visualsOffered)}`;
+${admissionOutlineSystemPrompt(offered)}`;
 
 const selectionAdmissionBootstrapSystemPrompt = (offered: readonly LessonPlanCapability[]) => `用户提交了一段文字或语音，同时附带了一张刚刚从白板框选出的手写内容图片（包含手写笔迹，也可能包含被手写圈选/框选的白板卡片、公式或图表）。只读取这个选区，不要把选区之外的白板内容当作输入。
 - image_observation 必须忠实记录选区是否看清、实际看到了什么（包括白板卡片中的文字、LaTeX公式、图表或手写笔迹）。不要补写图片中不存在的题目、公式或文字。
@@ -626,7 +629,7 @@ function lowerModelOutline(
       {
         const featurePath = `$lessonPlanOutline.course_visuals[${visualIndex}].required_features`;
         const requestedFeatures = visual.required_features.map((feature, featureIndex) => {
-          if (typeof feature !== "string" || !LESSON_PLAN_VISUAL_FEATURES.includes(feature as LessonPlanVisualFeature)) {
+          if (typeof feature !== "string" || !ALL_VISUAL_FEATURES.includes(feature as LessonPlanVisualFeature)) {
             throw new LessonPlanError(
               "LESSON_PLAN_UNSUPPORTED_REQUIREMENT",
               `${featurePath}[${featureIndex}]`,
@@ -732,7 +735,7 @@ function lastBoardCreateKind(firstSection: unknown): "math" | "note" | undefined
  * The card collections the offered recipes declare (`card_moves`, `card_practice`; the times-ten card, owner
  * 2026-11-28): a moment's targets on a card and a section's practice on one, each naming the card by course visual.
  */
-const CARD_COLLECTIONS = LESSON_PLAN_CAPABILITY_NAMES.flatMap((capability) => {
+const CARD_COLLECTIONS = ALL_CAPABILITY_NAMES.flatMap((capability) => {
   const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability] as {
     card_moves?: { collection: string; target: string };
     card_practice?: { collection: string; properties: Record<string, unknown> };
@@ -2200,6 +2203,8 @@ function lowerModelSectionDraft(
   earlierCardNumbers: ReadonlySet<number> = new Set(),
   /** The sections already written: a card practice may name a card one of them drew. */
   earlierDrafts: readonly LessonPlanSectionDraft[] = [],
+  /** The lesson uses the route B protocol (its offer is route B): a moment may write sets. */
+  routeB = false,
 ): LessonPlanSectionDraft {
   // Read before pruning, which copies the section: the program's revisions are keyed by the reconciled object.
   const programRevisions = value && typeof value === "object" ? PROGRAM_VISUAL_REVISIONS.get(value) : undefined;
@@ -2365,8 +2370,8 @@ function lowerModelSectionDraft(
   const momentKeys = new Set(["narration", "delivery", "restart_numbers", ...Object.keys(modelActionCollections),
     ...CARD_COLLECTIONS.flatMap(({ moves }) => (moves ? [moves.collection] : [])),
     ...CARD_COLLECTIONS.flatMap(({ additions }) => (additions ? [additions.collection] : [])),
-    // A component card's sets (route B trial): a field only while the trial is on.
-    ...(ROUTE_B_ON ? [ROUTE_B_SETS] : [])]);
+    // A component card's sets (route B): a field only in a lesson whose protocol is route B.
+    ...(routeB ? [ROUTE_B_SETS] : [])]);
   // A card named by course visual: the slot its create fills (its section and item), when the outline plans a card of
   // `capability` there up to this section; undefined otherwise (the bootstrap offers any of 16 positions).
   const cardSlot = (position: unknown, capability: string): { section: number; item: number } | undefined => {
@@ -3074,7 +3079,7 @@ function lowerModelSectionDraft(
     }
     localCounts.push(currentCounts);
   });
-  const sceneCapabilities = new Set(LESSON_PLAN_CAPABILITY_NAMES.filter((capability) => (
+  const sceneCapabilities = new Set(ALL_CAPABILITY_NAMES.filter((capability) => (
     LESSON_PLAN_CAPABILITY_REGISTRY[capability].output_kinds.includes("scene3d" as never)
   )));
   let sceneReference: Record<string, unknown> | undefined;
@@ -3735,16 +3740,22 @@ function locallyUnsupportedLessonRequest(request: string, language?: string): st
   return undefined;
 }
 
-/** The recipes a lesson's requests offer (`offered_recipes`), in catalog order; every offered recipe when absent. */
+/**
+ * The recipes a lesson's requests offer (`offered_recipes`), in catalog order; every legacy recipe when absent. One
+ * family only (Phase 2A, decision 1(a)): an offer of both families is a programming error, never a mixed prompt.
+ */
 function lessonOffer(input: LessonPlanGenerationInput): readonly LessonPlanCapability[] {
   const picked = input.offered_recipes;
-  if (picked === undefined) return LESSON_PLAN_CAPABILITY_NAMES;
-  const unknown = picked.filter((name) => !(LESSON_PLAN_CAPABILITY_NAMES as readonly string[]).includes(name));
+  if (picked === undefined) return LEGACY_CAPABILITY_NAMES;
+  if (picked.some(isRouteBCapability) && !picked.every(isRouteBCapability)) {
+    throw new LessonPlanError("LESSON_PLAN_CAPABILITY", "$offered_recipes", `route B and legacy recipes in one offer: ${picked.join(", ")}`);
+  }
+  const unknown = picked.filter((name) => !(ALL_CAPABILITY_NAMES as readonly string[]).includes(name));
   if (unknown.length) {
     throw new LessonPlanError("LESSON_PLAN_CAPABILITY", "$offered_recipes", `not an offered recipe: ${unknown.join(", ")}`);
   }
   // Catalog order, never the selector's: the same picked set is always the same request.
-  return LESSON_PLAN_CAPABILITY_NAMES.filter((name) => picked.includes(name));
+  return ALL_CAPABILITY_NAMES.filter((name) => picked.includes(name));
 }
 
 /** The first request's response schema (the combined outline and first section) on its route. */
@@ -4106,6 +4117,9 @@ export async function generateLessonPlanWithModel(
           1,
           true,
           input.language,
+          new Set(),
+          [],
+          offered.some(isRouteBCapability),
         );
         noteModelNumberDrops(firstSection, numberDrops);
         return specializeDraft(firstSection, plan, []);
@@ -4213,11 +4227,11 @@ export async function generateLessonPlanWithModel(
         turn_id: input.turn_id,
         system_prompt: withContextRules(observeCamera
           ? input.selection_input === true
-            ? selectionAdmissionOutlineSystemPrompt(offeredCapabilities().length > 0)
-            : cameraAdmissionOutlineSystemPrompt(offeredCapabilities().length > 0)
+            ? selectionAdmissionOutlineSystemPrompt(offeredCapabilities())
+            : cameraAdmissionOutlineSystemPrompt(offeredCapabilities())
           : admissionInput
-            ? admissionOutlineSystemPrompt(offeredCapabilities().length > 0)
-            : outlineSystemPrompt(offeredCapabilities().length > 0), context),
+            ? admissionOutlineSystemPrompt(offeredCapabilities())
+            : outlineSystemPrompt(offeredCapabilities()), context),
         prompt: JSON.stringify({
           course_context: compactModelContext(stableCameraObservation
             ? { ...context, camera_observation: stableCameraObservation }
@@ -4679,6 +4693,7 @@ export async function generateLessonPlanWithModel(
         input.language,
         new Set(cardMovedNumbers(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))),
         drafts.slice(0, section - 1),
+        offered.some(isRouteBCapability),
       );
       noteModelNumberDrops(candidate, numberDrops);
       specializeDraft(candidate, outline, drafts.slice(0, section - 1));

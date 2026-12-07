@@ -53,7 +53,8 @@ import { completeLessonPlanFixtures } from "./lesson-plan-course-fixtures.mjs";
 import { modelResponseHelpers } from "./model-responses.mjs";
 import { localBoardItem, makeSamplePlanModelCompatible, reusable, samplePlan, staticFunctionTokens } from "./sample-plans.mjs";
 
-const capabilities = Object.keys(LESSON_PLAN_CAPABILITIES);
+// The legacy recipes (route B components have no sample plan: test/route-b-trial.test.mjs holds theirs).
+const capabilities = Object.keys(LESSON_PLAN_CAPABILITIES).filter((name) => !LESSON_PLAN_CAPABILITY_REGISTRY[name].route_b);
 
 test("model-facing visual requirements select the unique least-extra installed program", () => {
   assert.equal(

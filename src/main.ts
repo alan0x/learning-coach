@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { frameRawReply } from "./raw-reply.js";
 import { checkPluginIds, parsePluginSignal, PluginSignalError, pluginsOutsideScope, shadowScope, type PluginSignal } from "./plugin-signal.js";
-import { ComponentScoresError, NO_SCORES_SENT, noComponents, parseComponentScores, parseComponentScoresUnavailable, pickComponents, type ComponentScores, type ComponentScoresUnavailable } from "./component-scope.js";
+import { ComponentScoresError, NO_SCORES_SENT, noComponents, parseComponentScores, parseComponentScoresUnavailable, type ComponentScores, type ComponentScoresUnavailable } from "./component-scope.js";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -3016,7 +3016,7 @@ async function main(): Promise<void> {
       });
     };
     {
-      const { generateLessonPlanWithModel, INSTALLED_PLUGINS, OFFERED_RECIPES, ROUTE_B_ON, routeBScores, inlinedSchemaBytes, lessonPlanFirstRequestSchema } = await import("./lesson-plan.js");
+      const { generateLessonPlanWithModel, INSTALLED_PLUGINS, componentScopeFor, inlinedSchemaBytes, lessonPlanFirstRequestSchema } = await import("./lesson-plan.js");
       // Shadow mode (subject plan P2): record the host's subject signal and what a
       // scoped request would have contained; the request itself stays broad.
       let pluginSignal: PluginSignal | undefined;
@@ -3031,11 +3031,11 @@ async function main(): Promise<void> {
       // picked ones; a host with no scores says why, and the lesson is offered none (owner, 2026-11-28: plain board
       // writing). With neither field the lesson is offered none too (NO_SCORES_SENT): every recipe at once is past the
       // provider's schema budget since the four place-value cards were adopted (2026-11-29).
-      // The route B trial (OLL decision 0032): Jev scores its lines as before; a route B component's line is read as
-      // the component's score, and only route B components are offered, so a legacy component's score picks nothing.
-      // The trace keeps the scores as the host sent them (Jev's line ids); `picked` names the components (review of #246).
+      // One protocol per lesson (Phase 2A, owner 2026-12-06): the family of Jev's highest-scored line, legacy or route B,
+      // and up to three of that family above 0; the other family's lines in the top three are traced as dropped by
+      // protocol. A route B component's line is Jev's own id; the trace keeps the scores as the host sent them.
       const componentScope = input.component_scores
-        ? (ROUTE_B_ON ? { ...pickComponents(routeBScores(input.component_scores), OFFERED_RECIPES), scores: input.component_scores } : pickComponents(input.component_scores, OFFERED_RECIPES))
+        ? componentScopeFor(input.component_scores)
         : noComponents(input.component_scores_unavailable ?? NO_SCORES_SENT);
       const lessonInput = {
         turn_id: input.turn_id,
