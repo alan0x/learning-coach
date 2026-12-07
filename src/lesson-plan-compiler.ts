@@ -1,5 +1,7 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
+import { callComponent, checkComponentTarget, componentTaskStart, planLessonSet, type ComponentCardState, type JsonObject } from "octos-lesson-language";
+import { ROUTE_B_NAMES, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
@@ -13,6 +15,8 @@ export { includeWrittenCardsInFocus, mathExpressionToOll } from "./recipe-kit.js
 
 export interface CompileLessonPlanOptions extends ResolveLessonPlanOptions {
   construction_rules?: "legacy" | "explicit-v1";
+  /** A playable prefix: practice targets on component cards are held back until the whole lesson (review of #247). */
+  hold_component_targets?: boolean;
   opening_policy?: LessonOpeningPolicy;
   language?: string;
   adaptation_context_refs?: string[];
@@ -20,6 +24,15 @@ export interface CompileLessonPlanOptions extends ResolveLessonPlanOptions {
   validation_host?: { lesson_id?: string; board_id?: string; base_revision?: number };
 }
 
+
+/** JSON with object keys sorted: two component calls' arguments compared by value. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson((value as Record<string, unknown>)[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
 
 export interface CompiledLessonPlan {
   lesson: AuthoringLesson;
@@ -29,7 +42,7 @@ export interface CompiledLessonPlan {
   /** Visual decisions the program made for this lesson, by section (1-based). */
   view_adjustments: Array<{ section: number; reason: string; detail: string }>;
   /** Other program changes to the lesson's text, by section (1-based); each names its kind. */
-  program_adjustments: Array<{ section: number; kind: "success_message_removed" | "success_message_unchecked" | "activity_removed"; reason: string; detail: string; task: string }>;
+  program_adjustments: Array<{ section: number; kind: "success_message_removed" | "success_message_unchecked" | "activity_removed" | "invitation_removed"; reason: string; detail: string; task: string }>;
   /**
    * Targets that played on a card moved by targets (`card_move`; the times-ten card), in the order they play (a replay
    * first in its moment), each with the step the card then shows; a target left out or already shown is not here.
@@ -42,6 +55,12 @@ export interface CompiledLessonPlan {
    * Present only when there is one. A later section is told from it that the picture shows no number.
    */
   pictures_without_numbers?: Array<{ section: number; moment: number; action: number }>;
+  /**
+   * Each component card (route B trial, OLL decision 0032) as the lesson leaves it, after the sets that played: its
+   * slot in the compiled plan, the component and its current arguments (OLL's `planLessonSet`, the one source). Present
+   * only when the lesson draws one; a later section is told from it what each card shows.
+   */
+  component_cards?: Array<{ card: { section: number; item: number }; component: string; args: JsonObject; learner_range: Record<string, unknown> }>;
   /**
    * The practices a card built into a task (`card_practice`), by the card's slot in the compiled plan, each with the
    * card's own fields as written, in the order its recipe declares them. Present only when one did.
@@ -597,6 +616,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   // The capability each such slot's create names: its recipe declares the card's targets, restart and practice fields.
   const slotCapabilities = new Map<string, string>();
   const cardSteps = new Map<CompiledVisual, number>();
+  // Component cards (route B trial), by slot: the alias the call is written under and the card as the lesson has set it.
+  const componentCards = new Map<string, { slot: { section: number; item: number }; alias: string; capability: RouteBComponent; card: ComponentCardState }>();
   // What played on each card, as it plays, and the practices that became tasks: later sections are told these.
   const cardMovesPlayed: NonNullable<CompiledLessonPlan["card_moves"]> = [];
   const cardAddsKept: NonNullable<CompiledLessonPlan["card_adds"]> = [];
@@ -745,9 +766,18 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
             // create, and the outline plans each one as its own course visual (its slot): it is always drawn as its own
             // card, never merged into an earlier card that states the same question (review of #215: a second card stated
             // as the question became a focus on the first, and section 2's targets played the question's own columns).
-            const ownCard = Number.isInteger(item.reusable_item) && recipeCardMoves(visualContent.capability) !== undefined;
+            // A route B component card is its own card too: the lesson's sets name its slot and change it, so a later call
+            // that writes the same arguments is a new card, never a focus on one an earlier set may have changed (review
+            // of #246).
+            const ownCard = Number.isInteger(item.reusable_item)
+              && (recipeCardMoves(visualContent.capability) !== undefined || isRouteBCapability(visualContent.capability));
             const existing = ownCard ? undefined : reusableVisuals.get(identity);
-            if (item.distinct_visual && existing) {
+            // A route B comparison must differ from a card of the same component as that card is now, after the sets that
+            // played (review of #246, round 2): its first state beside the changed card is a comparison; the same state is not.
+            const sameRouteBCard = item.distinct_visual && isRouteBCapability(visualContent.capability)
+              && [...componentCards.values()].some((entry) => entry.capability === visualContent.capability
+                && canonicalJson(entry.card.args) === canonicalJson(callComponent({ component: visualContent.capability, args: (visualContent.parameters ?? {}) as JsonObject }).args));
+            if (item.distinct_visual && (existing || sameRouteBCard)) {
               fail(
                 "LESSON_PLAN_COURSE_VISUAL",
                 `${actionPath}.content.parameters`,
@@ -784,6 +814,12 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
             if (Number.isInteger(item.reusable_item)) {
               slotVisuals.set(`${sectionIndex}:${item.reusable_item}`, visual);
               slotCapabilities.set(`${sectionIndex}:${item.reusable_item}`, visualContent.capability);
+              if (!existing && isRouteBCapability(visualContent.capability)) {
+                componentCards.set(`${sectionIndex}:${item.reusable_item}`, {
+                  slot: { section: sectionIndex, item: item.reusable_item! }, alias: visual.whole, capability: visualContent.capability,
+                  card: callComponent({ component: visualContent.capability, args: (visualContent.parameters ?? {}) as JsonObject }),
+                });
+              }
             }
             if (visual.card && !existing) cardSteps.set(visual, 0);
             wholeTargets.set(alias, visual.whole);
@@ -886,6 +922,30 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           cardSteps.set(visual, to);
           cardMovesPlayed.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, target: item.to, step: to });
           actions.push(...visual.card.play(from, to).map((action) => ({ ...action, ...when })));
+        } else if (item.action === "set") {
+          // A parameter of a component card (route B trial): OLL's own check decides whether the card takes it, and the
+          // set passes to OLL as written. A fault names the card's component, so the picture can be withdrawn.
+          const entry = componentCards.get(`${item.card.section}:${item.card.item}`);
+          if (!entry) {
+            viewAdjustments.push({ section: sectionIndex, reason: "set_left_out", detail: `${actionPath}: no component card drawn in section ${item.card.section}, item ${item.card.item}; left out` });
+            leftOut = true;
+            return;
+          }
+          // The value is in the field the parameter's type names (the signature's type, never a guess from the value).
+          const type = routeBParameterType(entry.capability, item.parameter);
+          if (!type) fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
+          const field = ROUTE_B_VALUE_FIELDS[type];
+          const value = item[field];
+          if (value === undefined) fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
+          const change = planLessonSet(routeBDefinition(entry.capability), entry.card, item.parameter, value,
+            (at, message) => fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${at === "value" ? field : "parameter"}`, message, entry.capability));
+          entry.card = change.card;
+          const PHASES = ["before_speech", "during_speech", "after_speech"];
+          const phase = (timing: unknown) => PHASES.indexOf(String(timing ?? "during_speech"));
+          const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
+          const written = visual ? writtenHere.get(visual) : undefined;
+          const when = actionWhen(visual && writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
+          actions.push({ do: "set", target: `${entry.alias}.${item.parameter}`, value, ...when } as AuthoringAction);
         } else if (item.action === "card_add") {
           // Parts a moment adds to a figure on the board (decision 0030 amendment 1): the figure revised with them and
           // with every part added before, keeping its bindings.
@@ -994,6 +1054,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     }
     tasks.push(task);
   };
+  // The targets of the practice tasks kept on each component card, in order: where the next task on it opens.
+  const componentTargets = new Map<string, Array<{ parameter: string; value: unknown }>>();
   plan.sections.forEach((section, sectionOffset) => {
     const sectionPath = `$lessonPlan.sections[${sectionOffset}]`;
     section.student_activities?.forEach((activity, activityOffset) => {
@@ -1039,6 +1101,42 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         ...(activity.hint_after_attempts ? { hint_after_attempts: activity.hint_after_attempts } : {}),
         ...(praise ? { success_message: praise } : {}),
       };
+      if (activity.kind === "component_target") {
+        if (options.hold_component_targets) return;
+        // A practice target on a component card (Phase 2A; OLL decision 0032 amendment 3): the value is in the field the
+        // parameter's type names, and OLL's own check, on the card where the task opens (the lesson's last values with
+        // the earlier targets on it), decides whether it becomes a task. One it cannot take goes alone, recorded.
+        const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
+        const leaveOut = (reason: string, detail: string) =>
+          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
+        if (!entry) { leaveOut("component_target_not_on_card", `no component card drawn in section ${activity.card.section}, item ${activity.card.item}`); return; }
+        const type = routeBParameterType(entry.capability, activity.parameter);
+        if (!type) { leaveOut("component_target_parameter", `'${activity.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the learner can set`); return; }
+        const field = ROUTE_B_VALUE_FIELDS[type];
+        const value = activity[field];
+        if (value === undefined) { leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`); return; }
+        const earlier = componentTargets.get(entry.alias) ?? [];
+        const verdict = checkComponentTarget(componentTaskStart(entry.card, earlier), activity.parameter, value);
+        if (verdict !== true) { leaveOut(`component_target_${verdict.code}`, verdict.reason); return; }
+        const before = tasks.length;
+        addTask({
+          ...common,
+          allowed_operations: [{ kind: "parameter_change", node: entry.alias, parameter: activity.parameter }],
+          completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value },
+        } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
+        if (tasks.length > before) {
+          componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value }]);
+          // Its invitation joins the section's last narration only now that it is a task (owner, 2026-12-07, C(a)).
+          // One that would take the line past what OLL says in one beat goes alone, recorded; the task stays.
+          if (activity.invitation) {
+            const beat = steps[sectionOffset]?.beats.at(-1);
+            const said = beat ? joinSpoken(beat.say, namedNumbers(activity.invitation, plan)) : undefined;
+            if (beat && said!.length <= SAY_MAX) beat.say = said;
+            else programAdjustments.push({ section: sectionOffset + 1, kind: "invitation_removed", reason: "invitation_too_long", task: taskAlias, detail: `${taskAlias} (${activityPath}.invitation): the section's last line with it would pass ${SAY_MAX} characters; the task is kept without it` });
+          }
+        }
+        return;
+      }
       if (activity.kind === "card_practice") {
         // The learner's practice on a card: the card builds the task from its own fields (as its recipe declares them,
         // `card_practice.properties`; the times-ten card's amount and unit); a practice it cannot set goes alone,
@@ -1223,7 +1321,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   };
   return { lesson: applyLessonOpeningPolicy(lesson, options.opening_policy ?? (options.construction_rules === "explicit-v1" ? { kind: "title" } : { kind: "preserve" })), resolved, plugins: lessonPlanPlugins(plan), view_adjustments: viewAdjustments, program_adjustments: programAdjustments,
     ...(cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {}), ...(withoutNumbers.size ? { pictures_without_numbers: [...withoutNumbers.values()] } : {}), ...(cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {}),
-    ...(cardAddsKept.length ? { card_adds: cardAddsKept } : {}) };
+    ...(cardAddsKept.length ? { card_adds: cardAddsKept } : {}),
+    ...(componentCards.size ? { component_cards: [...componentCards.values()].map((entry) => ({ card: { ...entry.slot }, component: entry.capability, args: structuredClone(entry.card.args), learner_range: routeBLearnerRange(entry.capability, entry.card) })) } : {}) };
 }
 
 function expressionReferencesVariable(expression: unknown, variable: string): boolean {
@@ -1404,4 +1503,16 @@ export function compileAndValidateLessonPlan(value: unknown, options: CompileLes
     fail("LESSON_PLAN_OLL_SEMANTIC", "$lesson", error instanceof Error ? error.message : "compiled OLL failed semantic validation");
   }
   return compiled;
+}
+
+/** The most a beat says (OLL's authoring schema, `say`). */
+const SAY_MAX = 1200;
+
+/**
+ * A sentence said after a narration: a space between them unless the narration ends in CJK text or a mark CJK text ends
+ * with (…, —, ”, kana, full-width forms), or has none.
+ */
+function joinSpoken(said: string | undefined, more: string): string {
+  if (!said?.trim()) return more;
+  return /[\u2014\u2026\u201c\u201d\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]$/u.test(said.trimEnd()) ? `${said.trimEnd()}${more}` : `${said.trimEnd()} ${more}`;
 }

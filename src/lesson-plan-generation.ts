@@ -9,11 +9,13 @@ import {
   recipeBuildsOwnPractice,
   recipeMinLessonNumbers, recipeNumberRole,
   recipeGuidance,
-  LESSON_PLAN_CAPABILITY_NAMES,
+  ALL_CAPABILITY_NAMES,
+  LEGACY_CAPABILITY_NAMES,
   LESSON_PLAN_CAPABILITY_NUMBER_LIMITS,
   LESSON_PLAN_CAPABILITY_REGISTRY,
   countRange,
   LESSON_PLAN_CAPABILITIES,
+  ALL_VISUAL_FEATURES,
   LESSON_PLAN_VISUAL_FEATURES,
   LESSON_PLAN_VERSION,
   LessonPlanError,
@@ -50,6 +52,7 @@ import {
   buildLessonPlanBootstrapJsonSchema,
   buildLessonPlanOutlineJsonSchema,
   buildLessonPlanPracticeJsonSchema,
+  coerceLessonPlanPracticeModelNumbers,
   buildLessonPlanSectionDraftJsonSchema,
   buildLessonPlanVisualParametersJsonSchema,
   coerceLessonPlanVisualParametersModelNumbers,
@@ -64,6 +67,7 @@ import {
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
 import { promptSlot } from "./plugins/index.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, type RouteBComponent } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
 
@@ -133,7 +137,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -167,9 +171,63 @@ export type LessonPlanGenerationResult = GeneratedLessonPlan | NonLessonPlanResp
 
 const ANSWER_ACTIVITY_RULE = "answer 只写一个数（整数、小数、分数 3/4、带分数 2 3/4），不带单位或 %，百分数题写百分号前的数并把 % 写入 unit；check 写只含数字的算式（如 2*3/4），程序核对它与 answer 相等；结果要四舍五入时 answer 写成小数（如 11.21、2.0），题目写明保留几位小数，程序按位数核对；题目要求最简分数时 simplest_fraction 必须为 true，否则没约分的答案也算对；unit 只写单位，没有就省略；hints 写 1–2 条不给出答案的提示。";
 
-// The outline's rules. `visualsOffered` false: the request offers no picture (no component picked, or the picked ones
-// taken out), so the rules on choosing pictures give way to one that says so; with pictures they are as they were.
-const outlineSystemPrompt = (visualsOffered: boolean) => [
+// The route B trial's rules (OLL decision 0032, Phase 1): the lesson offers components only, each named, with its
+// parameters and their meanings in its guidance; the outline has no numbers, and a section changes a card by setting one
+// of its parameters. Every rule that does not concern pictures or numbers is today's, word for word.
+const ROUTE_B_COMPONENT_LINES = [
+  `- visual_recipes 为 [名称,[],说明]：每个是一个组件，说明写它画什么，并列出它的参数及含义（Parameters）。`,
+  `- course_visuals 的 required_features 写所选组件的名称，只列必要画面；后续复用，确需并排才建 comparison，supporting/comparison 指向较早画面。`,
+  `- 选择组件时，以本节需要展示的数学关系为依据；不能仅因讲解中出现某个数学对象，就选用画它的组件。`,
+  `- 目录不写数值：画面上的数都是组件的参数，在各节创建组件时写出。`,
+  `- course_visuals 的 first_drawn_section 是第一次画出这个画面的节，use_sections 是用到它的各节。`,
+];
+const ROUTE_B_OUTLINE_PROMPT = [
+  `设计完整课程目录，不生成 OLL、执行 ID 或自由对象名。`,
+  ...ROUTE_B_COMPONENT_LINES,
+  `- request_coverage 依 request_parts 顺序覆盖：可实现写 teach+章节。只是要求的互动或画面形式做不到（如可自由拖动顶点的任意三角形），但数学内容能用已有画面讲对时，写 teach 并换成可实现的画面，在第一节旁白里用一句话说明换成了什么；只有数学内容本身无法正确呈现时才写 unsupported、空章节及原因，禁止错误替代。`,
+  `- 按独立教学目标和学习进程分节，不按主题数或画面数分节。每节只承担一个完成后可验证的目标；连续推导及须同步观察的画面留在同一节的多个 moment。简单问题能围绕一个目标讲清时用 1 节；若须分别建立直觉、纠错或解释原理、推导或演示、应用、检查掌握中的多个目标，拆成 2–4 节。不要为凑节数重复开场、定义或总结，也不要把本应独立的推导、应用和检查全塞进一节。每节都要带来新的东西：新的例子、新的步骤，或学生课后自己动手；后面的节不重讲前面已经展示过的内容，没有新东西的节不要规划。为什么须推导，怎么算须步骤与检验，是什么须直觉与边界。不猜年级；close 只总结。`,
+  `只返回符合响应 Schema 的 JSON。`,
+].join("\n");
+const ROUTE_B_PARAMETER_LINE = `- 组件的 content.parameters 按它的说明（Parameters）写：必需的都写，可选的需要时才写；不写说明里没有的参数。rows 依次是各行，程序按顺序把它们命名为 r1、r2…。`;
+const ROUTE_B_SETS_LINE = `- sets 改变板上一张组件卡片的一个参数：course_visual 是哪张卡片，parameter 是参数的名字（rows 中一行的值写 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中。数逐渐变到新值，其余立即切换；连续演示承接卡片此刻的参数；值已是此刻的值则不写。visuals_for_section 里卡片的 now 是它此刻的参数。`;
+// A practice on a component card (Phase 2A; owner 2026-12-06, decision 3): facts the model states, the program checks.
+const ROUTE_B_PRACTICE_LINE = `- 课中教师演示，学生不动手。课后练习不是每节都要有；要留练习时写在 component_activities：course_visual 是哪张卡片，parameter 和值的写法与 sets 相同，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。练习按顺序做，每道题打开时卡片回到课结束时的参数，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。visuals_for_section 里卡片的 learner_range 是学生此刻能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。`;
+// The lesson's last section (owner, 2026-12-07, C(a)): a target's invitation is its own field, which the program says after
+// the section's last narration only when the target becomes a task. An earlier section's request has no such field.
+const ROUTE_B_INVITATION_LINE = `- component_activities 的 invitation 是这道练习的一句课后邀请（如“下课后你来试试……”），只说要做的题，不说控件或怎么操作；练习成立时，程序把它接在本节最后一个 moment 的旁白之后。`;
+const routeBSectionPrompt = (last: boolean) => [
+  `只编写课程目录指定的一节，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
+  `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
+  `- 目录中本节 create 的画面按顺序写入 course_visual_creates 并指定 moment；reuse 的画面不得重建。目录声明的公式和笔记分别按顺序写入 reusable_math_creates、reusable_note_creates；空清单省略。`,
+  ROUTE_B_PARAMETER_LINE,
+  `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
+  `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
+  ROUTE_B_SETS_LINE,
+  ROUTE_B_PRACTICE_LINE,
+  ...(last ? [ROUTE_B_INVITATION_LINE] : []),
+  `- 思考题课中只问不答；题与参考答案写入 reflection_activities，课后以收起的答案卡片出现。`,
+  `- 本节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，写 1 道 answer_activities 让学生课后填数：用课中没算过的新数，课中不说答案。${ANSWER_ACTIVITY_RULE}`,
+  `只返回符合响应 Schema 的 JSON。`,
+].join("\n");
+const ROUTE_B_FIRST_SECTION_PROMPT = [
+  `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
+  `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
+  `- first_section 只写 moments。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
+  `- 第一节新画面写入 moment.visual_creates；course_visual 引用 outline.course_visuals 的从1开始位置；复用画面不重建。`,
+  ROUTE_B_PARAMETER_LINE,
+  `- 第一节公式/笔记写入 moment.math_creates/note_creates；可复用项用 reusable_item 引用目录中从1开始的位置，临时项不填。程序生成稳定引用。`,
+  `- first_section 使用 outline 中画面的先后顺序，不生成 OLL、执行 ID、变量名、对象名、对象引用、course_visual_creates 或 reusable_board_creates。`,
+  `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
+  `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
+  ROUTE_B_SETS_LINE,
+  `- 课中教师演示，学生不动手。`,
+].join("\n");
+
+// The outline's rules, for the recipes the request offers. None (no component picked, or the picked ones taken out): the
+// rules on choosing pictures give way to one that says so. Route B components (the lesson's protocol, Phase 2A): the
+// route B outline. Legacy recipes: as they were.
+const outlineSystemPrompt = (offered: readonly LessonPlanCapability[]) => offered.some(isRouteBCapability) ? ROUTE_B_OUTLINE_PROMPT : outlineSystemPromptLegacy(offered.length > 0);
+const outlineSystemPromptLegacy = (visualsOffered: boolean) => [
   `设计完整课程目录，不生成 OLL、执行 ID、组件名或自由对象名。`,
   ...(visualsOffered ? [
     `- 需要同步对照的图复用同一共享数值，并通过 supporting/comparison 声明关联；不要用两个独立 main 图表示同一联动关系。`,
@@ -187,7 +245,7 @@ const outlineSystemPrompt = (visualsOffered: boolean) => [
 
 // The prompts that name an offered card's own practice field (`cardPracticeRule`) are built for the recipes the lesson
 // offers; for every offered recipe they are the text they always were.
-const sectionSystemPrompt = (offered: readonly LessonPlanCapability[]) => [
+const sectionSystemPrompt = (offered: readonly LessonPlanCapability[], last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last) : [
   `只编写课程目录指定的一节，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
   `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 目录中本节 create 的画面按顺序写入 course_visual_creates 并指定 moment；reuse 的画面不得重建。目录声明的公式和笔记分别按顺序写入 reusable_math_creates、reusable_note_creates；空清单省略。`,
@@ -206,7 +264,7 @@ const sectionSystemPrompt = (offered: readonly LessonPlanCapability[]) => [
   `只返回符合响应 Schema 的 JSON。`,
 ].filter(Boolean).join("\n");
 
-const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => [
+const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => offered.some(isRouteBCapability) ? ROUTE_B_FIRST_SECTION_PROMPT : [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
   `- first_section 只写 moments 以及可选的 card_activities、number_activities、scene3d_activities。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
@@ -256,6 +314,18 @@ const PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这一节课
 - ${ANSWER_ACTIVITY_RULE}
 只返回符合响应 Schema 的 JSON。`;
 
+// The practice request after a one-section lesson whose cards are components (Phase 2A): the card's parameters now and
+// what the learner can set them to are in the request, as a later section's are.
+// After a longer route B lesson (owner, 2026-12-07, A(a)): targets only, on the cards no section's request offered practice on.
+const ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这节课。只写课后练习，不写讲解。
+- 可以在 component_activities 里留卡片上的练习，也可以返回空数组：course_visual 是 component_cards 里的哪张卡片，parameter 是参数的名字（rows 中一行的值写 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。component_cards 里卡片的 now 是课结束时的参数，learner_range 是学生能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。练习按顺序做，每道题打开时卡片回到 now，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。
+只返回符合响应 Schema 的 JSON。`;
+const ROUTE_B_PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这一节课。只写课后练习，不写讲解。
+- 这节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，可以写 1–2 道 answer_activities 课后填数题，否则返回空数组。题目只考这节讲过的方法，用课中没算过的新数，难度和课中例子相当。
+- ${ANSWER_ACTIVITY_RULE}
+- 也可以在 component_activities 里留卡片上的练习：course_visual 是 component_cards 里的哪张卡片，parameter 是参数的名字（rows 中一行的值写 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。component_cards 里卡片的 now 是课结束时的参数，learner_range 是学生能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。练习按顺序做，每道题打开时卡片回到 now，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。
+只返回符合响应 Schema 的 JSON。`;
+
 // Later sections see what the earlier sections actually did (`earlierSectionsRecord`), not only their purposes
 // (owner, 2026-11-27: a second section retold the first).
 const LATER_SECTION_RECORD_RULE = `course_and_section.previous_sections[].taught 是前面各节实际讲过的内容（旁白、板书、画面及数值变化），learner_turn 是已留的课后练习，pictures_now 是画面此刻显示的数值。本节要带来新的东西：新的例子、新的步骤，或学生课后自己动手；不重讲前面已展示过的内容，不重复已留过的练习。`;
@@ -275,7 +345,7 @@ function withContextRules(systemPrompt: string, context: Record<string, unknown>
   return rules.length ? `${systemPrompt}\n\n${rules.join("\n")}` : systemPrompt;
 }
 
-const bootstrapSystemPrompt = (offered: readonly LessonPlanCapability[]) => `${outlineSystemPrompt(offered.length > 0)}
+const bootstrapSystemPrompt = (offered: readonly LessonPlanCapability[]) => `${outlineSystemPrompt(offered)}
 
 ${bootstrapFirstSectionPrompt(offered)}
 
@@ -289,22 +359,22 @@ const admissionBootstrapSystemPrompt = (offered: readonly LessonPlanCapability[]
 
 ${bootstrapSystemPrompt(offered)}`;
 
-const admissionOutlineSystemPrompt = (visualsOffered: boolean) => `用户正尝试从文字输入或语音输入开始一整节白板课程。先判断当前内容是否足以确定课程主题，不要从可用画面或数学能力猜测用户没有表达的主题。
+const admissionOutlineSystemPrompt = (offered: readonly LessonPlanCapability[]) => `用户正尝试从文字输入或语音输入开始一整节白板课程。先判断当前内容是否足以确定课程主题，不要从可用画面或数学能力猜测用户没有表达的主题。
 - generate_lesson：用户提出了学习问题、解释请求，或清楚说出了想学习的主题。简短但明确的主题（例如“勾股定理”）也属于这一类。此时 course 必须包含完整课程目录，learner_response 留空。不要生成任何一节的旁白或板书内容。
 - clarify：这是真实话语，但内容残缺、含义不清或没有说明要学什么，无法可靠确定课程主题。此时 course 必须为 null，用 learner_response 简短追问用户想学习什么。例如 “The book.” 应追问用户想了解这本书的什么内容，而不是猜成数学课程。
 - ignore：只是语气词、口头填充或没有可回应内容。此时 course 必须为 null，learner_response 留空。
 只做上述语义判断，不使用字数、语言或固定关键词作为规则。
 
-${outlineSystemPrompt(visualsOffered)}`;
+${outlineSystemPrompt(offered)}`;
 
-const cameraAdmissionOutlineSystemPrompt = (visualsOffered: boolean) => `用户提交了一段文字或语音，同时附带了一张此刻的摄像头画面。只在这一次请求中读取图片。
+const cameraAdmissionOutlineSystemPrompt = (offered: readonly LessonPlanCapability[]) => `用户提交了一段文字或语音，同时附带了一张此刻的摄像头画面。只在这一次请求中读取图片。
 - image_observation 必须忠实记录图片是否看清、实际看到了什么、哪些地方不确定。不要补写图片中不存在的题目、公式或文字。
 - 如果 request_parts 已清楚说明学习主题，以文字为主；无关背景不能改变主题。
 - 如果 request_parts 使用“这个、这里、这道题、我手上的内容”等指代，使用 image_observation 确定主题。
 - 图片无法看清且文字又不能独立确定主题时，返回 clarify 和简短追问，course 必须为 null。
 - 图片部分可读时，把不确定内容保留在 uncertainties 中，不要把猜测当成确定事实。
 
-${admissionOutlineSystemPrompt(visualsOffered)}`;
+${admissionOutlineSystemPrompt(offered)}`;
 
 const cameraAdmissionBootstrapSystemPrompt = (offered: readonly LessonPlanCapability[]) => `用户提交了一段文字或语音，同时附带了一张此刻的摄像头画面。只在这一次请求中读取图片。
 - image_observation 必须忠实记录图片是否看清、实际看到了什么、哪些地方不确定。不要补写图片中不存在的题目、公式或文字。
@@ -315,14 +385,14 @@ const cameraAdmissionBootstrapSystemPrompt = (offered: readonly LessonPlanCapabi
 
 ${admissionBootstrapSystemPrompt(offered)}`;
 
-const selectionAdmissionOutlineSystemPrompt = (visualsOffered: boolean) => `用户提交了一段文字或语音，同时附带了一张刚刚从白板框选出的手写内容图片（包含手写笔迹，也可能包含被手写圈选/框选的白板卡片、公式或图表）。只读取这个选区，不要把选区之外的白板内容当作输入。
+const selectionAdmissionOutlineSystemPrompt = (offered: readonly LessonPlanCapability[]) => `用户提交了一段文字或语音，同时附带了一张刚刚从白板框选出的手写内容图片（包含手写笔迹，也可能包含被手写圈选/框选的白板卡片、公式或图表）。只读取这个选区，不要把选区之外的白板内容当作输入。
 - image_observation 必须忠实记录选区是否看清、实际看到了什么（包括白板卡片中的文字、LaTeX公式、图表或手写笔迹）。不要补写图片中不存在的题目、公式或文字。
 - 选区是用户明确指定的学习对象。若用户用手写线条/笔迹圈出或指向了某张卡片/公式，应重点理解被圈出/指向的白板卡片与核心知识点。request_parts 使用“这个、这里、这个公式”等指代时，必须结合 image_observation 与 request_parts 确定课程主题。
 - 如果 request_parts 已经给出具体教学要求或选中的白板内容，将它与选区内容合并理解；不要用无关知识替换选区里的表达式。
 - 选区无法看清且文字又不能独立确定主题时，返回 clarify，要求用户重新框选或写大一些，course 必须为 null。
 - 选区部分可读时，把不确定内容保留在 uncertainties 中，不要把猜测当成确定事实。
 
-${admissionOutlineSystemPrompt(visualsOffered)}`;
+${admissionOutlineSystemPrompt(offered)}`;
 
 const selectionAdmissionBootstrapSystemPrompt = (offered: readonly LessonPlanCapability[]) => `用户提交了一段文字或语音，同时附带了一张刚刚从白板框选出的手写内容图片（包含手写笔迹，也可能包含被手写圈选/框选的白板卡片、公式或图表）。只读取这个选区，不要把选区之外的白板内容当作输入。
 - image_observation 必须忠实记录选区是否看清、实际看到了什么（包括白板卡片中的文字、LaTeX公式、图表或手写笔迹）。不要补写图片中不存在的题目、公式或文字。
@@ -555,11 +625,20 @@ function lowerModelOutline(
     candidate.course_visuals = candidate.course_visuals.map((entry, visualIndex) => {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
       const visual = { ...(entry as Record<string, unknown>) };
+      // Route B trial (owner, 2026-12-06): the outline states the section that first draws each picture; it is never
+      // read from the list of sections that use it (Step 6: "solve, then draw" listed the line in both sections, and
+      // section 1 was asked again to draw it). A section before it cannot use a picture not yet drawn.
+      const drawnAt = offered.some(isRouteBCapability) && Number.isInteger(visual.first_drawn_section) && Number(visual.first_drawn_section) > 0
+        ? Number(visual.first_drawn_section) : undefined;
+      delete visual.first_drawn_section;
       if (Array.isArray(visual.use_sections)) {
         const sections = visual.use_sections.filter((section) => Number.isInteger(section) && Number(section) > 0)
           .map(Number);
-        if (sections.length > 0) visual.create_section = Math.min(...sections);
-      }
+        if (drawnAt !== undefined) {
+          visual.create_section = drawnAt;
+          visual.use_sections = sections.filter((section) => section >= drawnAt);
+        } else if (sections.length > 0) visual.create_section = Math.min(...sections);
+      } else if (drawnAt !== undefined) visual.create_section = drawnAt;
       if (!Array.isArray(visual.required_features)) {
         throw new LessonPlanError(
           "LESSON_PLAN_CAPABILITY_REQUIREMENTS",
@@ -570,7 +649,9 @@ function lowerModelOutline(
       {
         const featurePath = `$lessonPlanOutline.course_visuals[${visualIndex}].required_features`;
         const requestedFeatures = visual.required_features.map((feature, featureIndex) => {
-          if (typeof feature !== "string" || !LESSON_PLAN_VISUAL_FEATURES.includes(feature as LessonPlanVisualFeature)) {
+          // The offered family's features: a legacy lesson's outline is read as before route B (its repair text too).
+          const known: readonly string[] = offered.some(isRouteBCapability) ? ALL_VISUAL_FEATURES : LESSON_PLAN_VISUAL_FEATURES;
+          if (typeof feature !== "string" || !known.includes(feature)) {
             throw new LessonPlanError(
               "LESSON_PLAN_UNSUPPORTED_REQUIREMENT",
               `${featurePath}[${featureIndex}]`,
@@ -676,7 +757,7 @@ function lastBoardCreateKind(firstSection: unknown): "math" | "note" | undefined
  * The card collections the offered recipes declare (`card_moves`, `card_practice`; the times-ten card, owner
  * 2026-11-28): a moment's targets on a card and a section's practice on one, each naming the card by course visual.
  */
-const CARD_COLLECTIONS = LESSON_PLAN_CAPABILITY_NAMES.flatMap((capability) => {
+const CARD_COLLECTIONS = ALL_CAPABILITY_NAMES.flatMap((capability) => {
   const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability] as {
     card_moves?: { collection: string; target: string };
     card_practice?: { collection: string; properties: Record<string, unknown> };
@@ -789,8 +870,11 @@ function lowerModelBoardContent(
   const hooks = typeof capability === "string" ? RECIPE_HOOKS[capability] : undefined;
   const visualNumbers = Array.isArray(content.numbers) ? content.numbers.filter((number): number is number => Number.isInteger(number)) : [];
   const forceNoNumbers = hooks?.lower_model_parameters?.(parameters, { numberCount, numberLabels, visualNumbers })?.no_numbers === true;
-  if (typeof content.title === "string" && parameters.title === undefined) parameters.title = content.title;
-  if (typeof capability === "string" && capability in LESSON_PLAN_VISUAL_PARAMETER_NAMES) {
+  // A component call's arguments are the model's own (route B trial): no content-level title is copied into them.
+  if (typeof content.title === "string" && parameters.title === undefined && !(typeof capability === "string" && isRouteBCapability(capability))) parameters.title = content.title;
+  // A component call's arguments pass as written (route B trial): a name the signature lacks is OLL's check to refuse,
+  // naming the card, never dropped here.
+  if (typeof capability === "string" && !isRouteBCapability(capability) && capability in LESSON_PLAN_VISUAL_PARAMETER_NAMES) {
     const allowedParameters = new Set(
       LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES[
         capability as keyof typeof LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES
@@ -1205,6 +1289,15 @@ function sanitizeNonessentialVisuals(
             continue;
           }
           next.card = card;
+        } else if (next.action === "set") {
+          // A set of a component card (route B trial) follows its slot as a card move does: renumbered with it, or taken
+          // out with it, recorded.
+          const card = normalizeCardSlot(next.card);
+          if (!card) {
+            adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:set" });
+            continue;
+          }
+          next.card = card;
         } else if (next.action === "create") {
           const reference = normalizeReference(next.placement?.reference, sectionNumber);
           if (next.placement && next.placement.reference && !reference) {
@@ -1250,6 +1343,12 @@ function sanitizeNonessentialVisuals(
           const card = normalizeCardSlot(activity.card);
           if (card) return [{ ...activity, card }];
           adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_practice" });
+          return [];
+        }
+        if (activity.kind === "component_target") {
+          const card = normalizeCardSlot(activity.card);
+          if (card) return [{ ...activity, card }];
+          adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:component_target" });
           return [];
         }
         const reference = normalizeReference(activity.reference, sectionNumber);
@@ -2101,7 +2200,9 @@ function earlierSectionsRecord(
   const end = walk.state;
   drafts.forEach((draft, draftAt) => {
     const kept = (draft.student_activities ?? []).filter((_activity, index) => !dropped(draftAt + 1)?.has(index));
-    if (kept.length) sections[draftAt]!.learner_turn = kept.map((activity) => ({ kind: activity.kind, prompt: activity.prompt }));
+    // A target on a component card says which parameter and value: a later target on the same card opens from it.
+    if (kept.length) sections[draftAt]!.learner_turn = kept.map((activity) => ({ kind: activity.kind, prompt: activity.prompt,
+      ...(activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number ?? activity.on ?? activity.choice } : {}) }));
   });
   return {
     sections,
@@ -2132,6 +2233,8 @@ function lowerModelSectionDraft(
   earlierCardNumbers: ReadonlySet<number> = new Set(),
   /** The sections already written: a card practice may name a card one of them drew. */
   earlierDrafts: readonly LessonPlanSectionDraft[] = [],
+  /** The lesson uses the route B protocol (its offer is route B): a moment may write sets. */
+  routeB = false,
 ): LessonPlanSectionDraft {
   // Read before pruning, which copies the section: the program's revisions are keyed by the reconciled object.
   const programRevisions = value && typeof value === "object" ? PROGRAM_VISUAL_REVISIONS.get(value) : undefined;
@@ -2143,6 +2246,8 @@ function lowerModelSectionDraft(
   const allowedRoot = new Set([
     "version", "section", "moments", "course_visual_creates", "reusable_board_creates",
     "card_activities", "number_activities", "scene3d_activities", "reflection_activities", "answer_activities",
+    // Practice on a component card (Phase 2A): a field only in a lesson whose protocol is route B, as `sets`.
+    ...(routeB ? [ROUTE_B_PRACTICE] : []),
     ...CARD_COLLECTIONS.flatMap(({ practice }) => (practice ? [practice.collection] : [])),
   ]);
   for (const key of Object.keys(candidate)) {
@@ -2296,7 +2401,9 @@ function lowerModelSectionDraft(
   const createdCourseVisuals = new Set<number>();
   const momentKeys = new Set(["narration", "delivery", "restart_numbers", ...Object.keys(modelActionCollections),
     ...CARD_COLLECTIONS.flatMap(({ moves }) => (moves ? [moves.collection] : [])),
-    ...CARD_COLLECTIONS.flatMap(({ additions }) => (additions ? [additions.collection] : []))]);
+    ...CARD_COLLECTIONS.flatMap(({ additions }) => (additions ? [additions.collection] : [])),
+    // A component card's sets (route B): a field only in a lesson whose protocol is route B.
+    ...(routeB ? [ROUTE_B_SETS] : [])]);
   // A card named by course visual: the slot its create fills (its section and item), when the outline plans a card of
   // `capability` there up to this section; undefined otherwise (the bootstrap offers any of 16 positions).
   const cardSlot = (position: unknown, capability: string): { section: number; item: number } | undefined => {
@@ -2501,6 +2608,31 @@ function lowerModelSectionDraft(
           action: "card_move", card, to: move[moves.target],
           ...(move.timing !== undefined ? { timing: move.timing } : {}),
         } });
+      });
+    }
+    // Sets of a component card (route B trial, OLL decision 0032): after the moment's own actions, in the order written.
+    // The value is read from the field the parameter's type names (`number`, `on`, `choice`); the program never guesses.
+    {
+      const collection = moment[ROUTE_B_SETS] ?? [];
+      if (!Array.isArray(collection)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `${path}.${ROUTE_B_SETS}`, "expected an array");
+      collection.forEach((entry, entryIndex) => {
+        const entryPath = `${path}.${ROUTE_B_SETS}[${entryIndex}]`;
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", entryPath, "expected an object");
+        const set = entry as Record<string, unknown>;
+        const declaration = Number.isInteger(set.course_visual) ? courseVisuals[Number(set.course_visual) - 1] : undefined;
+        // Only a card this section uses (the cards its request lists, each with its parameters now; review of #246).
+        if (!declaration || !isRouteBCapability(declaration.capability) || declaration.create_section > expectedSection
+          || !declaration.use_sections.includes(expectedSection)) {
+          cardRemovals.push({ kind: "component_set_left_out", reason: "set_left_out", detail: `${entryPath}: course visual ${String(set.course_visual)} is no component card this section uses; left out` });
+          return;
+        }
+        // Whether the card has the parameter and the value is in its type's field is the compiler's check, so that a
+        // fault names the card and the lesson keeps its picture or its section.
+        ordered.push({ order: ordered.length + 1, action: {
+          action: "set", card: { section: declaration.create_section, item: declaration.reusable_item }, parameter: set.parameter,
+          ...Object.fromEntries((["number", "on", "choice"] as const).flatMap((field) => (set[field] !== undefined ? [[field, set[field]]] : []))),
+          ...(set.timing !== undefined ? { timing: set.timing } : {}),
+        } as LessonPlanAction });
       });
     }
     // Parts added to a figure on the board (`card_additions`; decision 0030 amendment 1): after the moment's own
@@ -2708,6 +2840,11 @@ function lowerModelSectionDraft(
         hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS,
       } });
     });
+  }
+  // Practice targets on a component card (Phase 2A; OLL decision 0032 amendment 3).
+  for (const activity of lowerComponentActivities(candidate[ROUTE_B_PRACTICE], courseVisuals, expectedSection, cardRemovals, "earlier",
+    expectedSection === outline.sections.length)) {
+    activities.push({ order: activities.length + 1, activity });
   }
   // A thinking question sits by the last formula or note this section wrote
   // (the program chooses the card; the model writes only question and answer).
@@ -2979,7 +3116,7 @@ function lowerModelSectionDraft(
     }
     localCounts.push(currentCounts);
   });
-  const sceneCapabilities = new Set(LESSON_PLAN_CAPABILITY_NAMES.filter((capability) => (
+  const sceneCapabilities = new Set(ALL_CAPABILITY_NAMES.filter((capability) => (
     LESSON_PLAN_CAPABILITY_REGISTRY[capability].output_kinds.includes("scene3d" as never)
   )));
   let sceneReference: Record<string, unknown> | undefined;
@@ -3031,8 +3168,95 @@ function lowerModelSectionDraft(
   return draft;
 }
 
+/** The practice targets a section keeps (the schema's own list length, which the provider's schema drops). */
+const COMPONENT_PRACTICE_MAX = 4;
+/** The hints a task holds (OLL's authoring schema). */
+const COMPONENT_PRACTICE_HINTS_MAX = 8;
+
+/**
+ * Practice targets on a component card (Phase 2A; OLL decision 0032 amendment 3): its card by course visual, the
+ * parameter as a set writes it, the value in its type's field, its words. A practice is optional: one on no component
+ * card this section uses, or with no parameter, or whose words the plan cannot take, is left out alone, recorded, never
+ * a repair. Whether the card takes the target where the task opens is OLL's own check, at compile.
+ */
+function lowerComponentActivities(
+  written: unknown,
+  courseVisuals: NonNullable<LessonPlanOutline["course_visuals"]>,
+  section: number,
+  removals: LoweringRemoval[],
+  /**
+   * "earlier": a section's request, which offers the cards earlier sections drew; "this": the practice request after a
+   * one-section lesson; a list: the practice request after a longer lesson, which states these course visuals.
+   */
+  drawn: "earlier" | "this" | readonly number[],
+  /** The lesson's last section's request: a target may carry its spoken invitation (owner, 2026-12-07, C(a)). */
+  invitations = false,
+): LessonPlanStudentActivity[] {
+  if (written === undefined) return [];
+  const path = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`;
+  // A practice is optional: a malformed list or entry loses only itself, recorded, never the section (review of #247).
+  if (!Array.isArray(written)) {
+    removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${path}: expected an array; left out` });
+    return [];
+  }
+  return written.flatMap((value, index) => {
+    const itemPath = `${path}[${index}]`;
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: expected an object; left out` });
+      return [];
+    }
+    // At most COMPONENT_PRACTICE_MAX a section: the provider's schema keeps no list length (review of #247).
+    if (index >= COMPONENT_PRACTICE_MAX) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: more than ${COMPONENT_PRACTICE_MAX} practice targets in a section; left out` });
+      return [];
+    }
+    const entry = value as Record<string, unknown>;
+    const { course_visual: position, parameter, goal, prompt, hints, success_message, invitation } = entry;
+    const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : undefined;
+    // Only a card the request stated (its parameters and the learner's range): drawn before this section, or, after a
+    // one-section lesson, in it, or one the after-lesson request listed. A target in the reply that draws its card is
+    // left out (review of #247).
+    const stated = typeof drawn === "string"
+      ? declaration !== undefined && declaration.use_sections.includes(section)
+        && (drawn === "earlier" ? declaration.create_section < section : declaration.create_section <= section)
+      : drawn.includes(Number(position));
+    if (!declaration || !isRouteBCapability(declaration.capability) || !stated) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: course visual ${String(position)} is no component card this request states; the task is left out` });
+      return [];
+    }
+    if (typeof parameter !== "string" || !parameter.trim()) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}.parameter: expected the parameter's address, such as shown or rows.r2.value; the task is left out` });
+      return [];
+    }
+    const fault = taskWordsFault({ goal: goal ?? prompt, hints, success_message });
+    if (fault.task) {
+      removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
+      return [];
+    }
+    // OLL takes at most 8 hints a task; the provider's schema keeps no list length (review of #247).
+    if ((hints as unknown[]).length > COMPONENT_PRACTICE_HINTS_MAX) {
+      removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.hints: more than ${COMPONENT_PRACTICE_HINTS_MAX} hints; the task is left out` });
+      return [];
+    }
+    if (fault.message) removals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
+    // An invitation the plan cannot take goes alone, recorded; the target stays. Only the last section's request offers one.
+    const invitationOk = invitations && typeof invitation === "string" && invitation.trim().length > 0 && invitation.length <= 480;
+    if (invitations && invitation !== undefined && !invitationOk) {
+      removals.push({ kind: "card_practice_removed", reason: "invitation_left_out", detail: `${itemPath}.invitation: expected a non-empty string of at most 480 characters; the task is kept without it` });
+    }
+    return [{
+      kind: "component_target", card: { section: declaration.create_section, item: declaration.reusable_item }, parameter,
+      ...(invitationOk ? { invitation: (invitation as string).trim() } : {}),
+      ...Object.fromEntries((["number", "on", "choice"] as const).flatMap((field) => (entry[field] !== undefined ? [[field, entry[field]]] : []))),
+      prompt: (goal ?? prompt) as string, hints: hints as string[],
+      ...(success_message !== undefined && !fault.message ? { success_message: success_message as string } : {}),
+      hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS,
+    } as LessonPlanStudentActivity];
+  });
+}
+
 /** A question, card practice, number task or praise the lowering could not keep: a question's is an `answer_activity_removed`. */
-interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "model_number_removed" | "number_declaration"; number?: number; reason: string; detail: string }
+interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration"; number?: number; reason: string; detail: string }
 
 /**
  * The decimals a section's reply wrote outside what a lesson number holds, each left out with the number or the entry
@@ -3241,7 +3465,13 @@ function compilePrefix(
   drafts: LessonPlanSectionDraft[],
   options: CompileLessonPlanOptions | undefined,
 ): CompiledLessonPlan {
-  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), { ...options, construction_rules: "explicit-v1" });
+  // A playable prefix holds the practice targets on component cards back until the whole lesson is written: a later
+  // section's set can change where a task opens, and a task once delivered must stay (review of #247). Practice opens
+  // after the lesson, so a learner sees no difference.
+  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), {
+    ...options, construction_rules: "explicit-v1",
+    ...(drafts.length < outline.sections.length ? { hold_component_targets: true } : {}),
+  });
 }
 
 /** The lesson plan a playable prefix compiles: the one a compile fault's path points into. */
@@ -3640,16 +3870,22 @@ function locallyUnsupportedLessonRequest(request: string, language?: string): st
   return undefined;
 }
 
-/** The recipes a lesson's requests offer (`offered_recipes`), in catalog order; every offered recipe when absent. */
+/**
+ * The recipes a lesson's requests offer (`offered_recipes`), in catalog order; every legacy recipe when absent. One
+ * family only (Phase 2A, decision 1(a)): an offer of both families is a programming error, never a mixed prompt.
+ */
 function lessonOffer(input: LessonPlanGenerationInput): readonly LessonPlanCapability[] {
   const picked = input.offered_recipes;
-  if (picked === undefined) return LESSON_PLAN_CAPABILITY_NAMES;
-  const unknown = picked.filter((name) => !(LESSON_PLAN_CAPABILITY_NAMES as readonly string[]).includes(name));
+  if (picked === undefined) return LEGACY_CAPABILITY_NAMES;
+  if (picked.some(isRouteBCapability) && !picked.every(isRouteBCapability)) {
+    throw new LessonPlanError("LESSON_PLAN_CAPABILITY", "$offered_recipes", `route B and legacy recipes in one offer: ${picked.join(", ")}`);
+  }
+  const unknown = picked.filter((name) => !(ALL_CAPABILITY_NAMES as readonly string[]).includes(name));
   if (unknown.length) {
     throw new LessonPlanError("LESSON_PLAN_CAPABILITY", "$offered_recipes", `not an offered recipe: ${unknown.join(", ")}`);
   }
   // Catalog order, never the selector's: the same picked set is always the same request.
-  return LESSON_PLAN_CAPABILITY_NAMES.filter((name) => picked.includes(name));
+  return ALL_CAPABILITY_NAMES.filter((name) => picked.includes(name));
 }
 
 /** The first request's response schema (the combined outline and first section) on its route. */
@@ -3702,6 +3938,7 @@ export async function generateLessonPlanWithModel(
   // The recipes every request of this lesson offers: the host's picked components, or every recipe.
   const offered = lessonOffer(input);
   const sectionPrompt = sectionSystemPrompt(offered);
+  const lastSectionPrompt = sectionSystemPrompt(offered, true);
   // Whether the accepted outline's section 1 has the program's note slot (`addFirstSectionSlot`).
   let firstSlot = false;
   // An outline as a reply wrote it, read as the program reads it (`visualsOffered`: the request offered a visual).
@@ -4011,6 +4248,9 @@ export async function generateLessonPlanWithModel(
           1,
           true,
           input.language,
+          new Set(),
+          [],
+          offered.some(isRouteBCapability),
         );
         noteModelNumberDrops(firstSection, numberDrops);
         return specializeDraft(firstSection, plan, []);
@@ -4118,11 +4358,11 @@ export async function generateLessonPlanWithModel(
         turn_id: input.turn_id,
         system_prompt: withContextRules(observeCamera
           ? input.selection_input === true
-            ? selectionAdmissionOutlineSystemPrompt(offeredCapabilities().length > 0)
-            : cameraAdmissionOutlineSystemPrompt(offeredCapabilities().length > 0)
+            ? selectionAdmissionOutlineSystemPrompt(offeredCapabilities())
+            : cameraAdmissionOutlineSystemPrompt(offeredCapabilities())
           : admissionInput
-            ? admissionOutlineSystemPrompt(offeredCapabilities().length > 0)
-            : outlineSystemPrompt(offeredCapabilities().length > 0), context),
+            ? admissionOutlineSystemPrompt(offeredCapabilities())
+            : outlineSystemPrompt(offeredCapabilities()), context),
         prompt: JSON.stringify({
           course_context: compactModelContext(stableCameraObservation
             ? { ...context, camera_observation: stableCameraObservation }
@@ -4197,11 +4437,11 @@ export async function generateLessonPlanWithModel(
   // action at the fault's path, when it is a visual's create (the picture's own check) or an animation (a move the
   // picture refuses), with the section it is in and the picture's capability and numbers. Undefined otherwise.
   const faultSite = (error: unknown, section: number): {
-    kind: "create" | "animate"; section: number; capability: string; numbers: number[]; in: number; moment: number; action: number;
+    kind: "create" | "animate" | "set"; section: number; capability: string; numbers: number[]; in: number; moment: number; action: number;
     move?: { number: number; end_value: number };
   } | undefined => {
     if (!(error instanceof LessonPlanError) || !outline) return undefined;
-    const at = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\](\.content\b|\.end_value$)/u.exec(error.path);
+    const at = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\](\.content\b|\.end_value$|\.(?:parameter|number|on|choice)$)/u.exec(error.path);
     if (!at) return undefined;
     let plan: LessonPlan;
     try { plan = prefixPlan(outline, drafts.slice(0, section), options.compile); } catch { return undefined; }
@@ -4224,6 +4464,10 @@ export async function generateLessonPlanWithModel(
         in: sectionAt + 1, moment: momentAt, action: actionAt, move: { number: action.number, end_value: action.end_value },
       } : undefined;
     }
+    if (action?.action === "set" && error.capability) {
+      // A set a component card refuses (route B trial): the card is the one its slot names.
+      return { kind: "set", section: action.card.section, capability: error.capability, numbers: [], in: sectionAt + 1, moment: momentAt, action: actionAt };
+    }
     return undefined;
   };
   // The picture a fault is about: the recipe it names, or, for a fault the outline owns that names none (a number
@@ -4243,10 +4487,20 @@ export async function generateLessonPlanWithModel(
   const leaveOutEarlierPictureMoves = (error: unknown, section: number): CompiledLessonPlan | undefined => {
     const site = faultSite(error, section);
     const draft = drafts[section - 1];
-    if (!site || !draft || site.section >= section) return undefined;
+    // A set a component card refuses is left out whichever section drew the card (route B trial): the card stays.
+    if (!site || !draft || (site.kind !== "set" && site.section >= section)) return undefined;
     const keyOf = (moment: number, action: number) => `${moment}:${action}`;
     const candidates = new Set<string>();
-    if (site.kind === "animate") {
+    if (site.kind === "set") {
+      // Every set of the section is a candidate, so that two sets the cards refuse are both left out; each set that
+      // compiles goes back in below (review of #246).
+      const own = draft.moments[site.moment]?.actions[site.action];
+      if (site.in === section && own?.action === "set") {
+        draft.moments.forEach((moment, momentAt) => moment.actions.forEach((action, actionAt) => {
+          if (action.action === "set") candidates.add(keyOf(momentAt, actionAt));
+        }));
+      }
+    } else if (site.kind === "animate") {
       // The fault's own move, read in the section's draft at the same place (the compiled plan is assembled from it).
       // Only this section's own move, the same move in its draft at the same place as in the plan compile saw.
       const own = draft.moments[site.moment]?.actions[site.action];
@@ -4281,9 +4535,14 @@ export async function generateLessonPlanWithModel(
       const narrationOnly = draft.moments[momentAt]!.actions.every((_each, offset) => removed.has(keyOf(momentAt, offset)));
       const at = `$lessonPlan.sections[${section - 1}].moments[${momentAt}].actions[${actionAt}]`;
       const number = action.action === "animate" ? action.number : undefined;
-      const fact = `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
+      // A set names the card it targets (its slot), which need not be the first fault's (review of #246, round 2).
+      const setCard = action.action === "set" ? (outline?.course_visuals ?? []).find((visual) => visual.create_section === action.card.section
+        && visual.reusable_item === action.card.item)?.capability ?? site.capability : undefined;
+      const fact = action.action === "set" ? `the ${setCard} card does not take this set of ${action.parameter}`
+        : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
       return {
         detail: `${at}: ${fact}; left out`,
+        ...(action.action === "set" ? { reason: "set_left_out" } : {}),
         ...(narrationOnly ? { narration_only_moment: true as const } : {}),
       };
     });
@@ -4291,7 +4550,7 @@ export async function generateLessonPlanWithModel(
     draft.moments.forEach((moment, momentAt) => { moment.actions = moment.actions.filter((_action, actionAt) => !removed.has(keyOf(momentAt, actionAt))); });
     return compiled;
   };
-  let leftOutMoves: Array<{ detail: string; narration_only_moment?: true }> = [];
+  let leftOutMoves: Array<{ detail: string; reason?: string; narration_only_moment?: true }> = [];
   // A later section's picture is taken out of the outline, and the section is written without it, told why.
   const withdrawLaterSectionVisual = async (section: number, capability: string, reason: string, detail: string, reported?: () => Promise<void>): Promise<boolean> => {
     const withdrawn = section > 1 && !withdrawnFrom(section, capability) && outline
@@ -4462,6 +4721,14 @@ export async function generateLessonPlanWithModel(
       // (owner, 2026-11-24: request size is tracked, not capped; each request carries what its cards need).
       guidance: recipeGuidance(visual.capability, offeredCapabilities()),
       ...facts,
+      // A component card on the board (route B trial): its parameters now, as the compiled prefix left it after the
+      // sets that played (OLL's planLessonSet, the one source; challenge 15).
+      ...(() => {
+        const compiled = mode === "reuse" && isRouteBCapability(visual.capability) && prior?.compiled
+          ? (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual)) : undefined;
+        // And what the learner can set each parameter to now (OLL's limits), for a practice target (Phase 2A).
+        return compiled ? { now: compiled.args, ...(Object.keys(compiled.learner_range ?? {}).length ? { learner_range: compiled.learner_range } : {}) } : {};
+      })(),
       ...(visual.related_visual === undefined ? {} : { related_visual: visual.related_visual }),
     }];
   });
@@ -4490,7 +4757,9 @@ export async function generateLessonPlanWithModel(
     // Also when a picture may be drawn without its numbers (a later triangle drawn still): a later section is told the
     // picture as drawn (Codex review of #239).
     const still = (outline.course_visuals ?? []).some((visual) => recipeDeclares(visual.capability, "may_draw_without_numbers"));
-    if (cards || still) try {
+    // Also when the lesson draws a component card (route B trial): a later section is told each card's parameters now.
+    const components = (outline.course_visuals ?? []).some((visual) => isRouteBCapability(visual.capability));
+    if (cards || still || components) try {
       compiled = compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
     } catch { compiled = undefined; }
     return { normalized, compiled };
@@ -4514,7 +4783,7 @@ export async function generateLessonPlanWithModel(
         turn_id: input.turn_id,
         system_prompt: section === 1
           ? withContextRules(sectionPrompt, context)
-          : [withContextRules(sectionPrompt, laterSectionContext), LATER_SECTION_RECORD_RULE,
+          : [withContextRules(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, laterSectionContext), LATER_SECTION_RECORD_RULE,
             ...(typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : [])].join("\n\n"),
         prompt: JSON.stringify({
           course_context: compactModelContext(section === 1 ? context : laterSectionContext),
@@ -4556,6 +4825,7 @@ export async function generateLessonPlanWithModel(
         input.language,
         new Set(cardMovedNumbers(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))),
         drafts.slice(0, section - 1),
+        offered.some(isRouteBCapability),
       );
       noteModelNumberDrops(candidate, numberDrops);
       specializeDraft(candidate, outline, drafts.slice(0, section - 1));
@@ -4620,6 +4890,21 @@ export async function generateLessonPlanWithModel(
     initialCandidate?: LessonPlanSectionDraft,
   ): Promise<void> => {
     let candidate = initialCandidate;
+    // The moves or sets a picture refuses, left out of the section (`leaveOutEarlierPictureMoves`): recorded.
+    const recordLeftOut = async (error: unknown) => {
+      await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+      sectionErrors.delete(section);
+      for (const left of leftOutMoves) {
+        await options.on_program_adjustment?.({ kind: left.reason === "set_left_out" ? "component_set_left_out" : "plot_view_adjusted", section, reason: "animation_left_out", ...left });
+      }
+    };
+    // The section kept without them, recorded and published.
+    const keepWithoutLeftOut = async (kept: CompiledLessonPlan, error: unknown) => {
+      await recordLeftOut(error);
+      await reportDraftAdjustments(drafts[section - 1]!);
+      noteCompiledDrops(kept, section);
+      await options.on_playable_prefix?.({ completed_sections: section, compiled: kept });
+    };
     // A card the outline gave too few lesson numbers is lost whatever the section writes (a section cannot add
     // an outline number), so it goes now, before any section is written or retried: section 1's by a new
     // outline without it (acceptFirstSection), a later section's from the outline in place.
@@ -4631,143 +4916,153 @@ export async function generateLessonPlanWithModel(
       candidate ??= await generateSection(section);
       await dropUncheckedAnswerActivities(candidate, section);
       drafts[section - 1] = candidate;
-      let prefix: CompiledLessonPlan;
+      let prefix: CompiledLessonPlan | undefined;
       try {
         prefix = compilePrefix(outline, drafts.slice(0, section), options.compile);
       } catch (error) {
-        // A fault only the outline can fix is not retried as a section: the caller asks for a new outline.
-        if (section === 1 && isOutlineOwnedFault(error)) throw error;
-        if (await dropTasksOllRefused(error, candidate, section)) continue;
-        // A question a card cannot show as stated (`LESSON_PLAN_CARD_LIMIT`; the times-ten card, owner 2026-11-28): the
-        // card goes at once and the section is written without it, never asked to write the question again. Section 1's
-        // goes in place, in acceptFirstSection; a later section's here. The attempt that drew it is not a repair.
-        if (error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability) {
-          if (section === 1) throw error;
-          const withdrawn = await withdrawLaterSectionVisual(section, error.capability, "card_cannot_show_question", error.message,
-            async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) }); });
-          if (withdrawn) {
-            sectionErrors.delete(section);
-            sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
-            candidate = undefined;
-            continue;
-          }
-          // The card cannot go from the outline: the lesson ends at its published sections, recorded, never a request to
-          // write the question again (a lesson is never lost to a picture).
-          const shorter = outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : undefined;
-          if (shorter) {
-            await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-            outline = shorter;
-            drafts.length = section - 1;
-            sectionErrors.delete(section);
-            endedEarly = true;
-            await options.on_program_adjustment?.({
-              kind: "sections_removed", section, capability: error.capability as keyof typeof LESSON_PLAN_CAPABILITIES,
-              reason: "card_cannot_show_question", detail: error.message, close_summary: "left_out",
-            });
-            return;
+        // A set a component card refuses is left out at once, with no repair request (review of #246): every set the
+        // section's cards refuse goes, each set they take stays, and the section goes on as compiled without them, through
+        // the checks below (section 1's card budgets; round 2). When it still fails without them, its repairs run as before.
+        if (faultSite(error, section)?.kind === "set") {
+          const kept = leaveOutEarlierPictureMoves(error, section);
+          if (kept) {
+            await recordLeftOut(error);
+            prefix = kept;
           }
         }
-        // A picture on a tap card's lesson numbers goes at once, with no repair: the card is the need's picture.
-        // Section 1's by a new outline without it (acceptFirstSection), a later section's from the outline in place.
-        if (error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
-          // Section 1's goes by a new outline, while one is left; with both spent the card is named and repaired as
-          // usual, as on main (review of #186, round 2).
-          if (section === 1 && outlineRestarts < 2) throw error;
-        }
-        if (section > 1 && error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
-          // The card must survive the withdrawal: a card related to the picture (supporting it) would go with it
-          // (review of #186). Then the card is named, as before, and the section is repaired as usual.
-          const cardsIn = (from: LessonPlanOutline | undefined) => (from?.course_visuals ?? []).filter((visual) => visual.capability === error.tapCard).length;
-          // A card that supports the picture is unlinked from it first, so it stays as a picture of its own.
-          const unlinked = outline ? structuredClone(outline) : undefined;
-          for (const visual of unlinked?.course_visuals ?? []) {
-            const related = visual.related_visual === undefined ? undefined : unlinked!.course_visuals![visual.related_visual - 1];
-            if (visual.capability === error.tapCard && visual.create_section === section && related?.capability === error.capability) {
-              delete visual.related_visual;
-              visual.relation = "primary";
-            }
-          }
-          const trial = unlinked ? withdrawSectionVisual(unlinked, section, error.capability, fixedRequestParts.length) : undefined;
-          const cardSurvives = !withdrawnFrom(section, error.capability) && trial !== undefined && cardsIn(trial) === cardsIn(outline);
-          if (cardSurvives) outline = unlinked;
-          const withdrawn = cardSurvives && await withdrawLaterSectionVisual(
-            section, error.capability, "shares_tap_card_numbers", error.message,
-            async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) }); },
-          );
-          if (withdrawn) {
-            // The attempt that drew the picture is not a repair: the section keeps its whole repair budget.
-            sectionErrors.delete(section);
-            sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
-            candidate = undefined;
-            continue;
-          }
-        }
-        if (error instanceof LessonPlanError && error.withdrawAtOnce && error.tapCard) {
-          error = new LessonPlanError(error.code, error.path, error.message.slice(error.path.length + 2), error.tapCard);
-        }
-        const previousError = sectionErrors.get(section);
-        if (unsupportedSectionResponse(error, previousError, input.language)) throw error;
-        if ((sectionAttempts.get(section) ?? 0) >= maxAttempts) {
-          // The repairs are spent on a picture's own limits: a later section is written once more without
-          // that picture, outside the repair budget, so the lesson keeps its published sections. Section 1
-          // is handled by acceptFirstSection, which asks for a new outline without it.
-          const capability = faultingPicture(error, section);
-          // Only a picture this section drew can go: when the fault's site is known it must be in this section, so a
-          // fault on an earlier picture never withdraws this section's own picture of the same kind (review of #190).
-          // With no known site, the recipe the fault names decides, as before. The capability still names the
-          // picture when the lesson ends early (below).
-          const site = faultSite(error, section);
-          const withdrawable = site ? site.section === section : error instanceof LessonPlanError && error.capability !== undefined;
-          const withdrawn = withdrawable && capability !== undefined && await withdrawLaterSectionVisual(
-            section, capability, "visual_limits_after_retries", error instanceof Error ? error.message : String(error),
-            async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) }); },
-          );
-          if (!withdrawn) {
-            // A move of a picture an earlier section drew, which that picture cannot show: the section is kept
-            // without it, with no extra call (review of #190), recorded as #188 records a move a card leaves out.
-            const kept = leaveOutEarlierPictureMoves(error, section);
-            if (kept) {
-              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+        if (!prefix) {
+          // A fault only the outline can fix is not retried as a section: the caller asks for a new outline.
+          if (section === 1 && isOutlineOwnedFault(error)) throw error;
+          if (await dropTasksOllRefused(error, candidate, section)) continue;
+          // A question a card cannot show as stated (`LESSON_PLAN_CARD_LIMIT`; the times-ten card, owner 2026-11-28): the
+          // card goes at once and the section is written without it, never asked to write the question again. Section 1's
+          // goes in place, in acceptFirstSection; a later section's here. The attempt that drew it is not a repair.
+          if (error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability) {
+            if (section === 1) throw error;
+            const withdrawn = await withdrawLaterSectionVisual(section, error.capability, "card_cannot_show_question", error.message,
+              async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) }); });
+            if (withdrawn) {
               sectionErrors.delete(section);
-              for (const left of leftOutMoves) await options.on_program_adjustment?.({ kind: "plot_view_adjusted", section, reason: "animation_left_out", ...left });
-              await reportDraftAdjustments(drafts[section - 1]!);
-              noteCompiledDrops(kept, section);
-              await options.on_playable_prefix?.({ completed_sections: section, compiled: kept });
+              sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
+              candidate = undefined;
+              continue;
+            }
+            // The card cannot go from the outline: the lesson ends at its published sections, recorded, never a request to
+            // write the question again (a lesson is never lost to a picture).
+            const shorter = outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : undefined;
+            if (shorter) {
+              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              outline = shorter;
+              drafts.length = section - 1;
+              sectionErrors.delete(section);
+              endedEarly = true;
+              await options.on_program_adjustment?.({
+                kind: "sections_removed", section, capability: error.capability as keyof typeof LESSON_PLAN_CAPABILITIES,
+                reason: "card_cannot_show_question", detail: error.message, close_summary: "left_out",
+              });
               return;
             }
-            // A picture an earlier section drew cannot be taken out (35P-04 objective run, PF-03: section 2's
-            // repairs were spent on section 1's trading mat): the lesson ends at its published sections instead.
-            const shorter = capability !== undefined && outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : undefined;
-            if (!shorter) throw error;
-            await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-            outline = shorter;
-            drafts.length = section - 1;
-            sectionErrors.delete(section);
-            // The outline's close was written for the whole lesson and may describe the removed sections: the lesson
-            // is played without it (owner's call on #189). OLL still requires a close, so it keeps its focus.
-            endedEarly = true;
-            await options.on_program_adjustment?.({
-              kind: "sections_removed", section, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES,
-              reason: "visual_limits_after_retries", detail: error instanceof Error ? error.message : String(error),
-              close_summary: "left_out",
-            });
-            return;
           }
-          sectionErrors.delete(section);
-          sectionAttempts.set(section, maxAttempts - 1);
+          // A picture on a tap card's lesson numbers goes at once, with no repair: the card is the need's picture.
+          // Section 1's by a new outline without it (acceptFirstSection), a later section's from the outline in place.
+          if (error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
+            // Section 1's goes by a new outline, while one is left; with both spent the card is named and repaired as
+            // usual, as on main (review of #186, round 2).
+            if (section === 1 && outlineRestarts < 2) throw error;
+          }
+          if (section > 1 && error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
+            // The card must survive the withdrawal: a card related to the picture (supporting it) would go with it
+            // (review of #186). Then the card is named, as before, and the section is repaired as usual.
+            const cardsIn = (from: LessonPlanOutline | undefined) => (from?.course_visuals ?? []).filter((visual) => visual.capability === error.tapCard).length;
+            // A card that supports the picture is unlinked from it first, so it stays as a picture of its own.
+            const unlinked = outline ? structuredClone(outline) : undefined;
+            for (const visual of unlinked?.course_visuals ?? []) {
+              const related = visual.related_visual === undefined ? undefined : unlinked!.course_visuals![visual.related_visual - 1];
+              if (visual.capability === error.tapCard && visual.create_section === section && related?.capability === error.capability) {
+                delete visual.related_visual;
+                visual.relation = "primary";
+              }
+            }
+            const trial = unlinked ? withdrawSectionVisual(unlinked, section, error.capability, fixedRequestParts.length) : undefined;
+            const cardSurvives = !withdrawnFrom(section, error.capability) && trial !== undefined && cardsIn(trial) === cardsIn(outline);
+            if (cardSurvives) outline = unlinked;
+            const withdrawn = cardSurvives && await withdrawLaterSectionVisual(
+              section, error.capability, "shares_tap_card_numbers", error.message,
+              async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) }); },
+            );
+            if (withdrawn) {
+              // The attempt that drew the picture is not a repair: the section keeps its whole repair budget.
+              sectionErrors.delete(section);
+              sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
+              candidate = undefined;
+              continue;
+            }
+          }
+          if (error instanceof LessonPlanError && error.withdrawAtOnce && error.tapCard) {
+            error = new LessonPlanError(error.code, error.path, error.message.slice(error.path.length + 2), error.tapCard);
+          }
+          const previousError = sectionErrors.get(section);
+          if (unsupportedSectionResponse(error, previousError, input.language)) throw error;
+          if ((sectionAttempts.get(section) ?? 0) >= maxAttempts) {
+            // The repairs are spent on a picture's own limits: a later section is written once more without
+            // that picture, outside the repair budget, so the lesson keeps its published sections. Section 1
+            // is handled by acceptFirstSection, which asks for a new outline without it.
+            const capability = faultingPicture(error, section);
+            // Only a picture this section drew can go: when the fault's site is known it must be in this section, so a
+            // fault on an earlier picture never withdraws this section's own picture of the same kind (review of #190).
+            // With no known site, the recipe the fault names decides, as before. The capability still names the
+            // picture when the lesson ends early (below).
+            const site = faultSite(error, section);
+            // A set a component card refuses never withdraws the card: the set alone is left out (below).
+            const withdrawable = site ? site.section === section && site.kind !== "set" : error instanceof LessonPlanError && error.capability !== undefined;
+            const withdrawn = withdrawable && capability !== undefined && await withdrawLaterSectionVisual(
+              section, capability, "visual_limits_after_retries", error instanceof Error ? error.message : String(error),
+              async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) }); },
+            );
+            if (!withdrawn) {
+              // A move of a picture an earlier section drew, which that picture cannot show: the section is kept
+              // without it, with no extra call (review of #190), recorded as #188 records a move a card leaves out.
+              const kept = leaveOutEarlierPictureMoves(error, section);
+              if (kept) {
+                await keepWithoutLeftOut(kept, error);
+                return;
+              }
+              // A picture an earlier section drew cannot be taken out (35P-04 objective run, PF-03: section 2's
+              // repairs were spent on section 1's trading mat): the lesson ends at its published sections instead.
+              const shorter = capability !== undefined && outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : undefined;
+              if (!shorter) throw error;
+              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              outline = shorter;
+              drafts.length = section - 1;
+              sectionErrors.delete(section);
+              // The outline's close was written for the whole lesson and may describe the removed sections: the lesson
+              // is played without it (owner's call on #189). OLL still requires a close, so it keeps its focus.
+              endedEarly = true;
+              await options.on_program_adjustment?.({
+                kind: "sections_removed", section, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES,
+                reason: "visual_limits_after_retries", detail: error instanceof Error ? error.message : String(error),
+                close_summary: "left_out",
+              });
+              return;
+            }
+            sectionErrors.delete(section);
+            sectionAttempts.set(section, maxAttempts - 1);
+            candidate = undefined;
+            continue;
+          }
+          sectionErrors.set(section, error);
+          await options.on_rejected_part?.({
+            label: "lesson-plan-section",
+            section,
+            attempt: sectionAttempts.get(section) ?? 1,
+            error: rejectionDetails(error),
+          });
           candidate = undefined;
           continue;
         }
-        sectionErrors.set(section, error);
-        await options.on_rejected_part?.({
-          label: "lesson-plan-section",
-          section,
-          attempt: sectionAttempts.get(section) ?? 1,
-          error: rejectionDetails(error),
-        });
-        candidate = undefined;
-        continue;
       }
+      // Every path above that has no compiled section ends in continue, return or throw.
+      if (!prefix) throw new Error("lesson-plan section compiled to nothing");
       // Section 1 and the card the outline's numbers were written for cannot both fit: section 1's other heavy picture
       // goes before anything is published, as a picture certain to share the card's numbers does at acceptance, and
       // section 1 is written again without it (review of #194, B2).
@@ -4914,6 +5209,24 @@ export async function generateLessonPlanWithModel(
     };
   }
 
+  // Practice targets written after the whole lesson (the request after a one-section lesson, and after a longer route B
+  // lesson): each is kept only if the whole lesson still compiles with it, as the final compile will; one that does not
+  // (past OLL's 16 tasks, say) goes alone, recorded, never the lesson that has already played (review of #247).
+  const keepTargetsThatCompile = async (section: number, targets: LessonPlanStudentActivity[]): Promise<void> => {
+    for (const target of targets) {
+      const candidate = drafts.map((draft, index) => index === section - 1
+        ? { ...draft!, student_activities: [...(draft!.student_activities ?? []), target] } : draft!);
+      try {
+        const normalized = normalizeExecutableNumberInteractions(outline, candidate);
+        compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
+        drafts[section - 1] = candidate[section - 1]!;
+      } catch (error) {
+        await options.on_program_adjustment?.({ kind: "card_practice_removed", section, reason: "component_practice_left_out",
+          detail: `a practice target on the lesson's course visual cards could not compile with the whole lesson; left out: ${String((error as Error)?.message ?? error).slice(0, 200)}` } as never);
+      }
+    }
+  };
+
   // Practice is optional: any failure leaves the lesson as it was, and a
   // question that fails its checks is dropped rather than repaired.
   const addSingleSectionPractice = async (): Promise<void> => {
@@ -4923,7 +5236,20 @@ export async function generateLessonPlanWithModel(
     const reject = (error: unknown) => options.on_rejected_part?.({
       label: "lesson-plan-section", section: 1, attempt: 1, error: rejectionDetails(error),
     });
+    // A lesson of the route B protocol (Phase 2A): its component cards as the lesson leaves them, each with what the
+    // learner can set its parameters to (OLL's limits), so a practice target is written knowing both.
+    const componentCards = offered.some(isRouteBCapability) ? (() => {
+      let compiled: CompiledLessonPlan | undefined;
+      try { compiled = compilePrefix(outline, [draft], options.compile); } catch { return []; }
+      return (compiled.component_cards ?? []).flatMap((each) => {
+        const position = (outline.course_visuals ?? []).findIndex((visual) => isRouteBCapability(visual.capability)
+          && visual.create_section === each.card.section && visual.reusable_item === each.card.item) + 1;
+        return position ? [{ course_visual: position, component: ROUTE_B_NAMES[each.component as RouteBComponent] ?? each.component, now: each.args,
+          ...(Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}) }] : [];
+      });
+    })() : [];
     let items: unknown[];
+    let componentItems: unknown;
     try {
       const raw = await model({
         label: "lesson-plan-section",
@@ -4931,20 +5257,36 @@ export async function generateLessonPlanWithModel(
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: withContextRules(componentCards.length ? ROUTE_B_PRACTICE_SYSTEM_PROMPT : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
+          ...(componentCards.length ? { component_cards: componentCards } : {}),
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(),
+        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual)),
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice")) as Record<string, unknown> | undefined;
       items = Array.isArray(parsed?.answer_activities) ? parsed.answer_activities.slice(0, 2) : [];
+      if (componentCards.length) {
+        const drops: ModelNumberDrop[] = [];
+        // A fault in the targets loses only them: the questions stay.
+        try {
+          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops) as Record<string, unknown>;
+          componentItems = coerced[ROUTE_B_PRACTICE];
+        } catch (error) { await reject(error); }
+        for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: 1, reason: "number_out_of_range", detail: `${path}: ${detail}` } as never);
+      }
     } catch (error) {
       await reject(error);
       return;
     }
+    // Practice targets: each left out alone, recorded, when the lowering or OLL's check at compile cannot take it.
+    const removals: LoweringRemoval[] = [];
+    let targets: LessonPlanStudentActivity[] = [];
+    targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], 1, removals, "this");
+    for (const removal of removals) await options.on_program_adjustment?.({ ...removal, kind: removal.kind ?? "card_practice_removed", section: 1 } as never);
+    await keepTargetsThatCompile(1, targets);
     for (const item of items) {
       if (!item || typeof item !== "object" || Array.isArray(item)) continue;
       const activity = lowerAnswerActivity(item as Record<string, unknown>, card) as unknown as LessonPlanStudentActivity;
@@ -4974,6 +5316,62 @@ export async function generateLessonPlanWithModel(
       };
     }
   }
+  // A route B lesson of several sections (owner, 2026-12-07, A(a)): a component card no section's request offered practice
+  // on (drawn in the section that last uses it) gets one practice-only request once every section is written and the
+  // last one is published, so the first playable part is not delayed. Its tasks join the lesson, as practice opens after
+  // it; no step changes. A practice is optional: any failure leaves the lesson as it was.
+  const addAfterLessonCardPractice = async (): Promise<void> => {
+    if (outline.sections.length < 2 || !offered.some(isRouteBCapability)) return;
+    const unoffered = (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability)
+      && !visual.use_sections.some((used) => used > visual.create_section) ? [index + 1] : []);
+    if (!unoffered.length) return;
+    const last = outline.sections.length;
+    const reject = (error: unknown) => options.on_rejected_part?.({
+      label: "lesson-plan-section", section: last, attempt: 1, error: rejectionDetails(error),
+    });
+    let compiledLesson: CompiledLessonPlan | undefined;
+    try { compiledLesson = compilePrefix(outline, drafts, options.compile); } catch { return; }
+    const componentCards = (compiledLesson.component_cards ?? []).flatMap((each) => {
+      const position = (outline.course_visuals ?? []).findIndex((visual) => isRouteBCapability(visual.capability)
+        && visual.create_section === each.card.section && visual.reusable_item === each.card.item) + 1;
+      return unoffered.includes(position) ? [{ course_visual: position, component: ROUTE_B_NAMES[each.component as RouteBComponent] ?? each.component, now: each.args,
+        ...(Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}) }] : [];
+    });
+    if (!componentCards.length) return;
+    const positions = componentCards.map((each) => each.course_visual);
+    let componentItems: unknown;
+    try {
+      const raw = await model({
+        label: "lesson-plan-section",
+        part: "practice",
+        section: last,
+        attempt: 1,
+        turn_id: input.turn_id,
+        system_prompt: withContextRules(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        prompt: JSON.stringify({
+          course_context: compactModelContext(laterSectionContext),
+          lesson: { title: outline.title, goals: outline.goals, taught: drafts.flatMap((draft) => taughtContent(draft)) },
+          component_cards: componentCards,
+        }),
+        response_schema: buildLessonPlanPracticeJsonSchema(positions, false),
+      });
+      modelCalls += 1;
+      const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice")) as Record<string, unknown> | undefined;
+      const drops: ModelNumberDrop[] = [];
+      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false) as Record<string, unknown>;
+      componentItems = coerced[ROUTE_B_PRACTICE];
+      for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: last, reason: "number_out_of_range", detail: `${path}: ${detail}` } as never);
+    } catch (error) {
+      await reject(error);
+      return;
+    }
+    const removals: LoweringRemoval[] = [];
+    const targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], last, removals, positions);
+    for (const removal of removals) await options.on_program_adjustment?.({ ...removal, kind: removal.kind ?? "card_practice_removed", section: last } as never);
+    await keepTargetsThatCompile(last, targets);
+  };
+  await addAfterLessonCardPractice();
+
   let compiled: CompiledLessonPlan | undefined;
   let compiledOutline: LessonPlanOutline | undefined;
   let compiledDrafts: LessonPlanSectionDraft[] | undefined;
@@ -5013,7 +5411,7 @@ export async function generateLessonPlanWithModel(
     await options.on_program_adjustment?.(adjustment);
   }
   for (const adjustment of compiled.view_adjustments) {
-    await options.on_program_adjustment?.({ kind: "plot_view_adjusted", ...adjustment });
+    await options.on_program_adjustment?.({ kind: adjustment.reason === "set_left_out" ? "component_set_left_out" : "plot_view_adjusted", ...adjustment });
   }
   for (const adjustment of compiled.program_adjustments) {
     await options.on_program_adjustment?.(adjustment);

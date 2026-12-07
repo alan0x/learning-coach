@@ -19,7 +19,8 @@ test("each recipe belongs to exactly one installed plugin, as the plan assigns",
   assert.equal(TRIAL_RECIPES.some((name) => RECIPE_CATALOG_ORDER.includes(name)), false);
   assert.equal(RETIRED_RECIPES.some((name) => RECIPE_CATALOG_ORDER.includes(name) || TRIAL_RECIPES.includes(name)), false);
   assert.equal(new Set(RECIPE_CATALOG_ORDER).size, RECIPE_CATALOG_ORDER.length);
-  assert.deepEqual(Object.keys(LESSON_PLAN_CAPABILITY_REGISTRY), [...RECIPE_CATALOG_ORDER], "the registry follows the catalog order");
+  // Both families in one registry since Phase 2A (owner, 2026-12-06): the catalog, then the route B components.
+  assert.deepEqual(Object.keys(LESSON_PLAN_CAPABILITY_REGISTRY), [...RECIPE_CATALOG_ORDER, ...api.ROUTE_B_COMPONENTS], "the registry follows the catalog order, then route B");
   assert.equal(RECIPE_PLUGIN.spring_and_mass, "physics");
   assert.equal(RECIPE_PLUGIN.constant_speed_motion, "physics");
   assert.equal(RECIPE_PLUGIN.process_diagram, "shared");
@@ -55,7 +56,10 @@ test("each plugin compiles exactly the recipes it declares", () => {
 test("recipes that share a schema property declare it identically, and every property has a place in the order", () => {
   const { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } = api;
   const seen = new Map();
+  // A request offers one family (Phase 2A), so the legacy recipes share a declaration among themselves; the route B
+  // components' properties come from OLL's signatures, never beside a legacy recipe's (test/route-b-trial.test.mjs).
   for (const [recipe, properties] of Object.entries(RECIPE_SCHEMA_PROPERTIES)) {
+    if (api.ROUTE_B_COMPONENTS.includes(recipe)) continue;
     assert.ok(RECIPE_CATALOG_ORDER.includes(recipe) || api.TRIAL_RECIPES.includes(recipe), `${recipe} is a known recipe`);
     for (const [name, schema] of Object.entries(properties)) {
       if (seen.has(name)) assert.deepEqual(schema, seen.get(name).schema, `${name}: ${recipe} vs ${seen.get(name).recipe}`);
@@ -135,11 +139,11 @@ test("a compiled lesson records the plugins that built its visuals", () => {
   assert.equal(typeof lessonPlanPlugins, "function");
   const plan = (capability) => ({ sections: [{ moments: [{ actions: [{ action: "create", kind: "visual", content: { capability } }] }] }] });
   assert.deepEqual(lessonPlanPlugins({ sections: [] }), {});
-  assert.deepEqual(lessonPlanPlugins(plan("process_diagram")), { shared: "0.2.0" });
-  assert.deepEqual(lessonPlanPlugins(plan("spring_and_mass")), { physics: "0.1.0", shared: "0.2.0" });
+  assert.deepEqual(lessonPlanPlugins(plan("process_diagram")), { shared: "0.3.0" });
+  assert.deepEqual(lessonPlanPlugins(plan("spring_and_mass")), { physics: "0.1.0", shared: "0.3.0" });
   // The math plugin's installed version (0.10.0 since the make-ten card, OLL 0027). Learn reads only the names;
   // a player checks the versions a lesson's features need (a number line still needs math 0.2.0).
-  assert.deepEqual(lessonPlanPlugins(plan("unit_circle_projection")), { math: "0.17.0", shared: "0.2.0" });
+  assert.deepEqual(lessonPlanPlugins(plan("unit_circle_projection")), { math: "0.18.0", shared: "0.3.0" });
   assert.equal(typeof compileLessonPlan, "function");
 });
 

@@ -100,9 +100,9 @@ test("a stubbed generation run: the card reaches the lesson with empty content, 
     assert.deepEqual(run.writes[0].content, {}, `${name}: empty content`);
     assert.deepEqual(run.onBoard, [{}], `${name}: one card on the board, empty`);
     assert.deepEqual(run.variables, [], `${name}: no lesson numbers`);
-    assert.deepEqual(run.requirements, { math: "0.17.0" }, `${name}: needs the math plugin with the card`);
+    assert.deepEqual(run.requirements, { math: "0.18.0" }, `${name}: needs the math plugin with the card`);
     assert.ok(run.features.includes("plugin:math/fourier-drawing@1"), name);
-    assert.deepEqual(run.plugins, { math: "0.17.0", shared: "0.2.0" });
+    assert.deepEqual(run.plugins, { math: "0.18.0", shared: "0.3.0" });
     assert.ok(run.calls <= 3, `${name}: no extra model request (${run.calls})`);
   }
 });

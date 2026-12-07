@@ -181,7 +181,7 @@ function validateRearrangementClaims(plan: LessonPlan): void {
       const selected = new Set<LessonPlanVisualContent>();
       if (activity.kind === "number_target") {
         for (const control of activity.number_controls) for (const visual of byNumber.get(control.number) ?? []) selected.add(visual);
-      } else if (activity.kind === "card_practice") {
+      } else if (activity.kind === "card_practice" || activity.kind === "component_target") {
         const visual = reusable.get(`${activity.card.section}:${activity.card.item}`);
         if (visual) selected.add(visual);
       } else {

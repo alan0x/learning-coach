@@ -5,6 +5,7 @@ import { CHEMISTRY_PLUGIN } from "./chemistry.js";
 import { BIOLOGY_PLUGIN } from "./biology.js";
 import { EARTH_SPACE_PLUGIN } from "./earth-space.js";
 import type { CoachSubjectPlugin, PromptSlot } from "./types.js";
+import { ROUTE_B_COMPONENTS, routeBEnabled, routeBPlugin, routeBRecipe, routeBSchemaProperties, type RouteBComponent } from "./route-b.js";
 
 export type { CoachSubjectPlugin, PromptSlot } from "./types.js";
 export { MATH_PLUGIN, PHYSICS_PLUGIN, CHEMISTRY_PLUGIN, BIOLOGY_PLUGIN, EARTH_SPACE_PLUGIN, SHARED_PLUGIN };
@@ -112,23 +113,40 @@ export function offeredRecipes(trials: ReadonlyArray<typeof TRIAL_RECIPES[number
   return [...RECIPE_CATALOG_ORDER.filter((name) => !retired.has(name)), ...trials];
 }
 
-/** Recipes offered to the model, in catalog order. */
-export const OFFERED_RECIPES: ReadonlyArray<typeof RECIPE_CATALOG_ORDER[number] | typeof TRIAL_RECIPES[number]> =
-  offeredRecipes(enabledTrialRecipes(processEnvironment?.LEARNING_COACH_TRIAL_RECIPES));
+/**
+ * Route B (OLL decision 0032) is on by default since Phase 2A (owner, 2026-12-06): its components are offered beside the
+ * legacy catalog, and each lesson uses one protocol (pickComponentsByProtocol), so the old and new protocols never meet
+ * in one request (the owner's question 4). LEARNING_COACH_ROUTE_B=0 is the kill switch: no route B component is offered
+ * and every request and offer is as before Phase 2A.
+ */
+export const ROUTE_B_ON = routeBEnabled(processEnvironment?.LEARNING_COACH_ROUTE_B);
 
 type RegistryName = typeof RECIPE_CATALOG_ORDER[number] | typeof TRIAL_RECIPES[number];
+
+/**
+ * The legacy recipes offered, in catalog order: the catalog, and the trial recipes LEARNING_COACH_TRIAL_RECIPES names.
+ * A lesson of the legacy protocol is offered the few of these Jev picks.
+ */
+export const OFFERED_RECIPES: ReadonlyArray<RegistryName> = offeredRecipes(enabledTrialRecipes(processEnvironment?.LEARNING_COACH_TRIAL_RECIPES));
+
+/** The route B components offered: both pilots unless the kill switch is set. A route B lesson is offered the few Jev picks. */
+export const ROUTE_B_OFFERED: readonly RouteBComponent[] = ROUTE_B_ON ? [...ROUTE_B_COMPONENTS] : [];
+
+/** Both families in one registry: the legacy recipes, then the route B components. A request offers one family. */
 export const PLUGIN_RECIPE_REGISTRY = Object.fromEntries(
-  OFFERED_RECIPES.map((name) => [name, ALL_RECIPES[name]]),
-) as { readonly [Name in RegistryName]: AllRecipes[Name] };
+  [...OFFERED_RECIPES, ...ROUTE_B_OFFERED].map((name) => [name, (ROUTE_B_COMPONENTS as readonly string[]).includes(name) ? routeBRecipe(name as RouteBComponent) : ALL_RECIPES[name as RegistryName]]),
+) as { readonly [Name in RegistryName]: AllRecipes[Name] } & { readonly [Name in RouteBComponent]: ReturnType<typeof routeBRecipe> };
 
-/** The plugin that owns each recipe. */
-export const RECIPE_PLUGIN = Object.fromEntries(
-  INSTALLED_PLUGINS.flatMap((plugin) => Object.keys(plugin.recipes).map((name) => [name, plugin.manifest.id])),
-) as Record<typeof RECIPE_CATALOG_ORDER[number], string>;
+/** The plugin that owns each recipe; a route B component's is the OLL plugin that ships it. */
+export const RECIPE_PLUGIN = Object.fromEntries([
+  ...INSTALLED_PLUGINS.flatMap((plugin) => Object.keys(plugin.recipes).map((name) => [name, plugin.manifest.id])),
+  ...(ROUTE_B_ON ? ROUTE_B_COMPONENTS.map((name) => [name, routeBPlugin(name)]) : []),
+]) as Record<typeof RECIPE_CATALOG_ORDER[number] | RouteBComponent, string>;
 
-/** Provider-schema properties per recipe, from the plugin that owns it. */
+/** Provider-schema properties per recipe, from the plugin that owns it; a route B component's from its signature. */
 export const RECIPE_SCHEMA_PROPERTIES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = Object.assign(
   {}, ...INSTALLED_PLUGINS.map((plugin) => plugin.schema_properties),
+  ...(ROUTE_B_ON ? ROUTE_B_COMPONENTS.map((name) => ({ [name]: routeBSchemaProperties(name) })) : []),
 );
 
 /**

@@ -7480,6 +7480,16 @@ var v0_1_schema_default = {
                 properties: {
                   kind: { const: "row_entry" }
                 }
+              },
+              {
+                type: "object",
+                required: ["kind", "node", "parameter"],
+                additionalProperties: false,
+                properties: {
+                  kind: { const: "parameter_change" },
+                  node: { $ref: "#/$defs/alias" },
+                  parameter: { type: "string", pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$" }
+                }
               }
             ]
           }
@@ -7566,6 +7576,17 @@ var v0_1_schema_default = {
                   }
                 }
               }
+            },
+            {
+              type: "object",
+              required: ["kind", "node", "parameter", "value"],
+              additionalProperties: false,
+              properties: {
+                kind: { const: "component_target" },
+                node: { $ref: "#/$defs/alias" },
+                parameter: { type: "string", pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$" },
+                value: { type: ["number", "boolean", "string"] }
+              }
             }
           ]
         },
@@ -7630,10 +7651,10 @@ var v0_1_schema_default = {
       required: ["do"],
       additionalProperties: false,
       properties: {
-        do: { enum: ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap"] },
+        do: { enum: ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap", "set"] },
         when: { enum: ["before_speech", "during_speech", "after_speech"] },
         as: { $ref: "#/$defs/alias" },
-        kind: { enum: ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "fourier_drawing"] },
+        kind: { enum: ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "component", "fourier_drawing"] },
         role: { type: "string" },
         content: { type: "object" },
         place: { $ref: "#/$defs/placement" },
@@ -7648,7 +7669,7 @@ var v0_1_schema_default = {
         intent: { type: "string" },
         expression: { type: "string" },
         variable: { type: "string", pattern: "^[a-z][a-z0-9_]{0,63}$" },
-        value: { type: "number" },
+        value: { type: ["number", "boolean", "string"] },
         easing: { enum: ["linear", "ease_in_out"] },
         duration_intent: { enum: ["brief", "normal", "extended"] },
         reason: { type: "string" },
@@ -7814,7 +7835,18 @@ var v0_1_schema_default = {
         },
         {
           if: { properties: { do: { const: "animate" } } },
-          then: { required: ["variable", "value"] }
+          then: { required: ["variable", "value"], properties: { value: { type: "number" } } }
+        },
+        {
+          if: { properties: { do: { const: "set" } } },
+          then: { required: ["target", "value"] }
+        },
+        {
+          if: {
+            required: ["do", "kind"],
+            properties: { do: { const: "write" }, kind: { const: "component" } }
+          },
+          then: { properties: { content: { $ref: "#/$defs/componentContent" } } }
         },
         {
           if: { properties: { do: { const: "tap" } } },
@@ -8218,6 +8250,15 @@ var v0_1_schema_default = {
       type: "object",
       additionalProperties: false,
       properties: {}
+    },
+    componentContent: {
+      type: "object",
+      required: ["component", "args"],
+      additionalProperties: false,
+      properties: {
+        component: { type: "string", pattern: "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*@[1-9][0-9]*$" },
+        args: { type: "object" }
+      }
     },
     dataChartContent: {
       type: "object",
@@ -12025,10 +12066,566 @@ function validateDataChartContent(raw, path, fail4) {
   }
 }
 
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/data-chart-builder.js
+var tidy = (value2) => Number(value2.toPrecision(12));
+function niceStep(raw) {
+  if (!Number.isFinite(raw) || raw <= 0)
+    return 1;
+  const power2 = 10 ** Math.floor(Math.log10(raw));
+  const normalized = raw / power2;
+  return tidy((normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * power2);
+}
+function planBarAxis(low, high) {
+  const top = Math.max(high, 1), bottom = Math.min(low, 0);
+  const span3 = top - bottom;
+  let step = span3 <= 12 && span3 >= 2 ? 1 : niceStep(span3 / 8);
+  const room = (edge, value2) => Math.abs(edge - value2) < step * 0.25;
+  const range = () => {
+    let max2 = Math.ceil(top / step) * step, min2 = Math.floor(bottom / step) * step;
+    if (room(max2, top))
+      max2 += step;
+    if (bottom < 0 && room(min2, bottom))
+      min2 -= step;
+    return { min: min2, max: max2 };
+  };
+  while ((range().max - range().min) / step > DATA_CHART_LIMITS.steps)
+    step = niceStep(step * 1.5);
+  const { min, max } = range();
+  return { min: tidy(min), max: tidy(max), step };
+}
+
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/bar-chart-component.js
+var BAR_CHART_COMPONENT_ID = "shared/bar_chart";
+var BAR_CHART_COMPONENT_FEATURE = "plugin:shared/bar-chart@1";
+var BAR_CHART_COMPONENT_PLUGIN_VERSION = "0.3.0";
+var ROW_FIELDS = [
+  { name: "label", meaning: "the category's name, written under its bar", type: "text", required: true, allowed: { max_length: DATA_CHART_LIMITS.label }, access: "hidden" },
+  { name: "value", meaning: "the bar's value", type: "number", required: true, allowed: { min: -DATA_CHART_LIMITS.magnitude, max: DATA_CHART_LIMITS.magnitude }, access: "adjustable" }
+];
+var SIGNATURE = [
+  {
+    name: "rows",
+    meaning: "the categories in order, each with its name and value",
+    type: "rows",
+    required: true,
+    default: [{ name: "r1", label: "A", value: 3 }, { name: "r2", label: "B", value: 5 }, { name: "r3", label: "C", value: 2 }],
+    allowed: { min_rows: 1, max_rows: DATA_CHART_LIMITS.categories },
+    access: "hidden",
+    rows: { fields: ROW_FIELDS }
+  },
+  { name: "value_label", meaning: "what the values count or measure", type: "text", required: true, default: "Count", allowed: { max_length: 64 }, access: "hidden" },
+  { name: "title", meaning: "the chart's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
+  { name: "category_label", meaning: "what the categories are", type: "text", required: false, allowed: { max_length: 64 }, access: "hidden" },
+  { name: "unit", meaning: "the values' unit", type: "text", required: false, allowed: { max_length: 24 }, access: "hidden" },
+  { name: "shown", meaning: "how many bars are drawn, the first ones in order; all when left out", type: "integer", required: false, allowed: { min: 0, max: DATA_CHART_LIMITS.categories }, access: "adjustable" },
+  { name: "show_values", meaning: "the number above each bar", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "show_mean", meaning: "a line at the mean of the bars drawn", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "show_median", meaning: "a line at the median of the bars drawn", type: "boolean", required: false, default: false, access: "adjustable" }
+];
+var rowsOf = (args) => Array.isArray(args.rows) ? args.rows : [];
+var axisOf = (frame) => frame.axis;
+function settle(args, previous) {
+  const values = rowsOf(args).map((row) => row.value);
+  if (!previous)
+    return { frame: { axis: planBarAxis(Math.min(...values), Math.max(...values)) }, records: [] };
+  const axis = axisOf(previous);
+  if (values.every((value2) => value2 >= axis.min - 1e-9 && value2 <= axis.max + 1e-9))
+    return { frame: previous, records: [] };
+  const widened = planBarAxis(Math.min(axis.min, ...values), Math.max(axis.max, ...values));
+  return {
+    frame: { axis: widened },
+    records: [{ field: "axis", from: { ...axis }, to: { ...widened }, reason: "a value the lesson set lies beyond the axis" }]
+  };
+}
+function limits(args, frame, address) {
+  if (address.row) {
+    const axis = axisOf(frame);
+    return { type: "number", min: axis.min, max: axis.max, step: axis.step >= 1 ? 1 : axis.step / 5 };
+  }
+  if (address.parameter.name === "shown")
+    return { type: "integer", min: 0, max: rowsOf(args).length };
+  if (address.parameter.type === "boolean")
+    return { type: "boolean" };
+  return void 0;
+}
+function derive(args, frame) {
+  const rows = rowsOf(args);
+  const chart = {
+    ...args.title !== void 0 ? { title: args.title } : {},
+    chart: "bar",
+    categories: rows.map((row) => ({ as: row.name, label: row.label, value: row.value })),
+    ...args.value_label !== void 0 ? { value_label: args.value_label } : {},
+    ...args.category_label !== void 0 ? { category_label: args.category_label } : {},
+    ...args.unit !== void 0 ? { unit: args.unit } : {},
+    axis: { ...axisOf(frame) },
+    ...args.show_values === true ? { show_values: true } : {},
+    ...args.show_mean === true ? { show_mean: true } : {},
+    ...args.show_median === true ? { show_median: true } : {},
+    ...args.shown !== void 0 ? { shown: args.shown } : {}
+  };
+  const shown = args.shown === void 0 ? rows.length : Number(args.shown);
+  const statistics = args.show_mean === true || args.show_median === true;
+  return { chart, ...statistics && shown > 0 && shown < rows.length ? { statistics_of: shown } : {} };
+}
+var BAR_CHART_COMPONENT = {
+  id: BAR_CHART_COMPONENT_ID,
+  major: 1,
+  feature: BAR_CHART_COMPONENT_FEATURE,
+  plugin: { id: "shared", version: BAR_CHART_COMPONENT_PLUGIN_VERSION },
+  meaning: "a bar chart: one bar per category; bars can be drawn one by one and the mean and median shown",
+  signature: SIGNATURE,
+  valid(args) {
+    const count = rowsOf(args).length;
+    if (args.shown !== void 0 && Number(args.shown) > count)
+      return { reason: `shown is at most the number of rows (${count})` };
+    return true;
+  },
+  settle,
+  unset: (args, address) => address.parameter.name === "shown" ? rowsOf(args).length : void 0,
+  limits,
+  derive
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-solution-component.js
+var NUMBER_LINE_SOLUTION_COMPONENT_ID = "math/number_line_solution";
+var NUMBER_LINE_SOLUTION_COMPONENT_FEATURE = "plugin:math/number-line-solution@1";
+var NUMBER_LINE_SOLUTION_COMPONENT_PLUGIN_VERSION = "0.17.0";
+var SOLUTION_FORMS = Object.freeze({
+  "x>a": { bounds: 1, pieces: [{ from: "a", to: null, fromClosed: false }] },
+  "x>=a": { bounds: 1, pieces: [{ from: "a", to: null, fromClosed: true }] },
+  "x<a": { bounds: 1, pieces: [{ from: null, to: "a", toClosed: false }] },
+  "x<=a": { bounds: 1, pieces: [{ from: null, to: "a", toClosed: true }] },
+  "a<x<b": { bounds: 2, pieces: [{ from: "a", to: "b", fromClosed: false, toClosed: false }] },
+  "a<=x<=b": { bounds: 2, pieces: [{ from: "a", to: "b", fromClosed: true, toClosed: true }] },
+  "a<x<=b": { bounds: 2, pieces: [{ from: "a", to: "b", fromClosed: false, toClosed: true }] },
+  "a<=x<b": { bounds: 2, pieces: [{ from: "a", to: "b", fromClosed: true, toClosed: false }] },
+  "x<a|x>b": { bounds: 2, union: true, pieces: [{ from: null, to: "a", toClosed: false }, { from: "b", to: null, fromClosed: false }] },
+  "x<=a|x>=b": { bounds: 2, union: true, pieces: [{ from: null, to: "a", toClosed: true }, { from: "b", to: null, fromClosed: true }] },
+  "x<a|x>=b": { bounds: 2, union: true, pieces: [{ from: null, to: "a", toClosed: false }, { from: "b", to: null, fromClosed: true }] },
+  "x<=a|x>b": { bounds: 2, union: true, pieces: [{ from: null, to: "a", toClosed: true }, { from: "b", to: null, fromClosed: false }] }
+});
+var SOLUTION_FORM_NAMES = Object.keys(SOLUTION_FORMS);
+var MAGNITUDE = 1e5;
+var SIGNATURE2 = [
+  { name: "relation", meaning: "the solution set's form, with a and b its bounds", type: "choice", required: true, default: "a<x<b", allowed: { choices: SOLUTION_FORM_NAMES }, access: "adjustable" },
+  { name: "a", meaning: "the first bound", type: "number", required: true, default: 2, allowed: { min: -MAGNITUDE, max: MAGNITUDE }, access: "adjustable" },
+  { name: "b", meaning: "the second bound; needed by the forms with two bounds", type: "number", required: false, default: 6, allowed: { min: -MAGNITUDE, max: MAGNITUDE }, access: "adjustable" },
+  { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
+  { name: "label_style", meaning: "how ticks between whole numbers are named", type: "choice", required: false, default: "decimal", allowed: { choices: ["decimal", "fraction"] }, access: "hidden" }
+];
+var formOf = (args) => SOLUTION_FORMS[String(args.relation)];
+var bounds = (args) => (formOf(args).bounds === 2 ? [args.a, args.b] : [args.a]).map(Number);
+var onGrid = (value2, parts) => Math.abs(value2 * parts - Math.round(value2 * parts)) <= 1e-9 * Math.max(1, Math.abs(value2 * parts));
+var exactDecimal = (parts) => {
+  let rest = parts;
+  for (const prime of [2, 5])
+    while (rest % prime === 0)
+      rest /= prime;
+  return rest === 1;
+};
+function planFrame(values, labelStyle) {
+  let min = Math.floor(Math.min(...values) - 2 + 1e-9);
+  let max = Math.ceil(Math.max(...values) + 2 - 1e-9);
+  if (min > 0 && min <= 2)
+    min = 0;
+  if (max < 0 && max >= -2)
+    max = 0;
+  const span3 = max - min;
+  if (span3 <= 60) {
+    const parts = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24].find((count) => count <= NUMBER_LINE_LIMITS.subdivisions && span3 * count <= NUMBER_LINE_LIMITS.ticks && values.every((value2) => onGrid(value2, count))) ?? 1;
+    if (parts === 1)
+      return { range: { min, max }, ticks: { step: 1, subdivisions: 1, labels: "major" } };
+    const format = labelStyle === "fraction" || !exactDecimal(parts) ? "fraction" : "decimal";
+    return { range: { min, max }, ticks: { step: 1, subdivisions: parts, labels: "all", format } };
+  }
+  const raw = span3 / 10;
+  const power2 = 10 ** Math.floor(Math.log10(raw));
+  const step = Number(([1, 2, 5, 10].map((factor) => factor * power2).find((candidate) => candidate >= raw * (1 - 1e-9)) ?? 10 * power2).toPrecision(12));
+  return { range: { min: Math.floor(min / step) * step, max: Math.ceil(max / step) * step }, ticks: { step, subdivisions: 1, labels: "major" } };
+}
+function settle2(args, previous) {
+  const values = bounds(args);
+  const style = String(args.label_style ?? "decimal");
+  if (!previous)
+    return { frame: planFrame(values, style), records: [] };
+  const frame = previous;
+  const unit5 = (frame.ticks.step ?? 1) / (frame.ticks.subdivisions ?? 1);
+  const fits = values.every((value2) => value2 >= frame.range.min && value2 <= frame.range.max && Math.abs(value2 / unit5 - Math.round(value2 / unit5)) <= 1e-9 * Math.max(1, Math.abs(value2 / unit5)));
+  if (fits)
+    return { frame: previous, records: [] };
+  const widened = planFrame([...values, frame.range.min + 2, frame.range.max - 2], style);
+  if (JSON.stringify(widened) === JSON.stringify(frame))
+    return { frame: previous, records: [] };
+  return {
+    frame: widened,
+    records: [{ field: "range", from: structuredClone(previous), to: widened, reason: "a bound the lesson set lies off the line or between its ticks" }]
+  };
+}
+function limits2(args, frame, address) {
+  const name = address.parameter.name;
+  if (name === "relation")
+    return { type: "choice", choices: SOLUTION_FORM_NAMES.filter((form) => SOLUTION_FORMS[form].bounds === formOf(args).bounds) };
+  if (name === "b" && formOf(args).bounds === 1)
+    return void 0;
+  if (name === "a" || name === "b") {
+    const { range, ticks } = frame;
+    const subdivisions = ticks.subdivisions ?? 1;
+    const step = (ticks.step ?? 1) / (subdivisions > 1 ? subdivisions : (ticks.step ?? 1) > 1 ? 10 : 1);
+    return { type: "number", min: range.min, max: range.max, step };
+  }
+  return void 0;
+}
+function derive2(args, frame) {
+  const form = formOf(args);
+  const { range, ticks } = frame;
+  const a = Number(args.a), b = Number(args.b);
+  const line = {
+    ...args.title !== void 0 ? { title: String(args.title) } : {},
+    range: { ...range },
+    ticks: { ...ticks }
+  };
+  const at2 = (end) => end === "a" ? a : end === "b" ? b : null;
+  const drawn = (piece, as) => ({
+    as,
+    from: at2(piece.from),
+    to: at2(piece.to),
+    ...piece.from !== null ? { from_closed: Boolean(piece.fromClosed) } : {},
+    ...piece.to !== null ? { to_closed: Boolean(piece.toClosed) } : {}
+  });
+  if (form.bounds === 1)
+    return { line: { ...line, intervals: [drawn(form.pieces[0], "set")] }, empty: false };
+  if (!form.union) {
+    const piece = form.pieces[0];
+    if (a < b)
+      return { line: { ...line, intervals: [drawn(piece, "set")] }, empty: false };
+    if (a === b && piece.fromClosed && piece.toClosed)
+      return { line: { ...line, points: [{ as: "set", value: a, style: "closed" }] }, empty: false };
+    return { line, empty: true };
+  }
+  if (a < b)
+    return { line: { ...line, intervals: form.pieces.map((piece, index) => drawn(piece, index === 0 ? "set" : "set2")) }, empty: false };
+  const [left, right] = form.pieces;
+  if (a === b && !left.toClosed && !right.fromClosed) {
+    return { line: { ...line, intervals: [drawn(left, "set"), drawn(right, "set2")] }, empty: false };
+  }
+  return { line: { ...line, intervals: [{ as: "set", from: null, to: null }] }, empty: false };
+}
+var NUMBER_LINE_SOLUTION_COMPONENT = {
+  id: NUMBER_LINE_SOLUTION_COMPONENT_ID,
+  major: 1,
+  feature: NUMBER_LINE_SOLUTION_COMPONENT_FEATURE,
+  plugin: { id: "math", version: NUMBER_LINE_SOLUTION_COMPONENT_PLUGIN_VERSION },
+  meaning: "an inequality's solution set on a number line: open or filled ends, rays or an interval, drawn from the form and its bounds",
+  signature: SIGNATURE2,
+  valid(args) {
+    if (formOf(args).bounds === 2 && args.b === void 0)
+      return { reason: `the form ${String(args.relation)} has two bounds: give b` };
+    return true;
+  },
+  settle: settle2,
+  limits: limits2,
+  derive: derive2
+};
+
+// node_modules/octos-lesson-language/dist/packages/core/src/components.js
+var COMPONENT_KIND = "component";
+var SET_ACTION_OP = "lesson.parameter.set";
+var FIRST_PARTY_COMPONENTS = Object.freeze([BAR_CHART_COMPONENT, NUMBER_LINE_SOLUTION_COMPONENT]);
+var ROW_NAME = /^[a-z][a-z0-9_]{0,15}$/;
+var COMPONENT_REFERENCE = /^([a-z][a-z0-9_]*\/[a-z][a-z0-9_]*)@([1-9][0-9]*)$/;
+var ComponentError = class extends Error {
+  path;
+  constructor(path, message) {
+    super(message);
+    this.path = path;
+    this.name = "ComponentError";
+  }
+};
+var throwing = (path, message) => {
+  throw new ComponentError(path, message);
+};
+function componentDefinition(reference, path = "component", fail4 = throwing, components = FIRST_PARTY_COMPONENTS) {
+  const match = typeof reference === "string" ? COMPONENT_REFERENCE.exec(reference) : null;
+  if (!match)
+    fail4(path, "A component is named as <plugin>/<name>@<major>, such as shared/bar_chart@1");
+  const definition = components.find((candidate) => candidate.id === match[1] && candidate.major === Number(match[2]));
+  if (!definition)
+    fail4(path, `Unknown component '${String(reference)}'; known: ${components.map((candidate) => `${candidate.id}@${candidate.major}`).join(", ")}`);
+  return definition;
+}
+function componentSignature(definition) {
+  return {
+    component: `${definition.id}@${definition.major}`,
+    meaning: definition.meaning,
+    parameters: structuredClone(definition.signature)
+  };
+}
+function checkValue(parameter, value2, path, fail4) {
+  const allowed = parameter.allowed ?? {};
+  switch (parameter.type) {
+    case "number":
+    case "integer": {
+      if (typeof value2 !== "number" || !Number.isFinite(value2))
+        fail4(path, `'${parameter.name}' is a finite number`);
+      if (parameter.type === "integer" && !Number.isInteger(value2))
+        fail4(path, `'${parameter.name}' is a whole number`);
+      if (allowed.min !== void 0 && value2 < allowed.min)
+        fail4(path, `'${parameter.name}' is at least ${allowed.min}`);
+      if (allowed.max !== void 0 && value2 > allowed.max)
+        fail4(path, `'${parameter.name}' is at most ${allowed.max}`);
+      return;
+    }
+    case "boolean":
+      if (typeof value2 !== "boolean")
+        fail4(path, `'${parameter.name}' is true or false`);
+      return;
+    case "choice":
+      if (typeof value2 !== "string" || !(allowed.choices ?? []).includes(value2))
+        fail4(path, `'${parameter.name}' is one of ${(allowed.choices ?? []).join(", ")}`);
+      return;
+    case "text":
+      if (typeof value2 !== "string" || !value2.trim())
+        fail4(path, `'${parameter.name}' is text`);
+      if (allowed.max_length !== void 0 && value2.length > allowed.max_length)
+        fail4(path, `'${parameter.name}' is at most ${allowed.max_length} characters`);
+      return;
+    case "rows":
+      fail4(path, `'${parameter.name}' is a list of rows`);
+  }
+}
+function checkRows(parameter, value2, path, fail4) {
+  const allowed = parameter.allowed ?? {};
+  if (!Array.isArray(value2))
+    fail4(path, `'${parameter.name}' is a list of rows`);
+  const min = allowed.min_rows ?? 1, max = allowed.max_rows ?? Infinity;
+  if (value2.length < min || value2.length > max)
+    fail4(path, `'${parameter.name}' has ${min} to ${max} rows`);
+  const fields = parameter.rows?.fields ?? [];
+  const given = /* @__PURE__ */ new Set();
+  value2.forEach((row, index) => {
+    if (row && typeof row === "object" && !Array.isArray(row) && row.name !== void 0) {
+      if (typeof row.name !== "string" || !ROW_NAME.test(row.name))
+        fail4(`${path}/${index}/name`, "A row's name is short lower-case ASCII, such as r1");
+      if (given.has(row.name))
+        fail4(`${path}/${index}/name`, `Row name '${row.name}' is used twice`);
+      given.add(row.name);
+    }
+  });
+  return value2.map((row, index) => {
+    const rowPath = `${path}/${index}`;
+    if (!row || typeof row !== "object" || Array.isArray(row))
+      fail4(rowPath, "A row is an object");
+    for (const key of Object.keys(row)) {
+      if (key !== "name" && !fields.some((field) => field.name === key))
+        fail4(`${rowPath}/${key}`, `A row of '${parameter.name}' has no '${key}'`);
+    }
+    for (const field of fields) {
+      if (row[field.name] === void 0) {
+        if (field.required)
+          fail4(`${rowPath}/${field.name}`, `Each row of '${parameter.name}' has '${field.name}'`);
+        continue;
+      }
+      checkValue(field, row[field.name], `${rowPath}/${field.name}`, fail4);
+    }
+    let name = row.name;
+    if (name === void 0) {
+      name = `r${index + 1}`;
+      if (given.has(name))
+        fail4(`${rowPath}/name`, `Row ${index + 1} has no name, and 'r${index + 1}' is another row's: name every row`);
+    }
+    return { name, ...Object.fromEntries(fields.filter((field) => row[field.name] !== void 0).map((field) => [field.name, structuredClone(row[field.name])])) };
+  });
+}
+function checkComponentArgs(definition, args, path, fail4 = throwing) {
+  if (!args || typeof args !== "object" || Array.isArray(args))
+    fail4(path, "The arguments are an object");
+  const record11 = args;
+  for (const key of Object.keys(record11)) {
+    if (!definition.signature.some((parameter) => parameter.name === key)) {
+      fail4(`${path}/${key}`, `${definition.id}@${definition.major} has no parameter '${key}'; its parameters: ${definition.signature.map((parameter) => parameter.name).join(", ")}`);
+    }
+  }
+  const checked = {};
+  for (const parameter of definition.signature) {
+    const value2 = record11[parameter.name];
+    if (value2 === void 0) {
+      if (parameter.required)
+        fail4(`${path}/${parameter.name}`, `'${parameter.name}' is required: ${parameter.meaning}`);
+      continue;
+    }
+    if (parameter.type === "rows")
+      checked[parameter.name] = checkRows(parameter, value2, `${path}/${parameter.name}`, fail4);
+    else {
+      checkValue(parameter, value2, `${path}/${parameter.name}`, fail4);
+      checked[parameter.name] = structuredClone(value2);
+    }
+  }
+  const verdict = definition.valid(checked);
+  if (verdict !== true)
+    fail4(path, verdict.reason);
+  return checked;
+}
+function parameterAddress(definition, args, path, at2 = "target", fail4 = throwing) {
+  const parts = path.split(".");
+  const parameter = definition.find((candidate) => candidate.name === parts[0]);
+  if (!parameter)
+    fail4(at2, `No parameter '${parts[0]}'`);
+  if (parameter.type === "rows") {
+    if (parts.length !== 3)
+      fail4(at2, `A row's field is addressed as ${parameter.name}.<row name>.<field>`);
+    const [, name, fieldName] = parts;
+    if (!args[parameter.name]?.some((row) => row.name === name))
+      fail4(at2, `No row '${name}' in '${parameter.name}'`);
+    const field = parameter.rows?.fields.find((candidate) => candidate.name === fieldName);
+    if (!field)
+      fail4(at2, `A row of '${parameter.name}' has no '${fieldName}'`);
+    if (field.access !== "adjustable")
+      fail4(at2, `A row's '${fieldName}' is fixed once the component is called`);
+    return { path, parameter, row: { name, field } };
+  }
+  if (parts.length !== 1)
+    fail4(at2, `'${parameter.name}' is addressed by its name alone`);
+  if (parameter.access !== "adjustable")
+    fail4(at2, `'${parameter.name}' is fixed once the component is called`);
+  return { path, parameter };
+}
+function withParameter(args, address, value2) {
+  const next = structuredClone(args);
+  if (address.row) {
+    const row = next[address.parameter.name].find((candidate) => candidate.name === address.row.name);
+    row[address.row.field.name] = structuredClone(value2);
+  } else
+    next[address.parameter.name] = structuredClone(value2);
+  return next;
+}
+function parameterValue(args, address) {
+  if (!address.row)
+    return args[address.parameter.name];
+  return args[address.parameter.name].find((row) => row.name === address.row.name)?.[address.row.field.name];
+}
+function callComponent(content, path = "content", fail4 = throwing, components) {
+  const definition = componentDefinition(content.component, `${path}/component`, fail4, components);
+  const args = checkComponentArgs(definition, content.args, `${path}/args`, fail4);
+  const { frame } = definition.settle(args, void 0);
+  return { component: `${definition.id}@${definition.major}`, args, frame, derived: definition.derive(args, frame), lesson_args: structuredClone(args), moved: [] };
+}
+function planLessonSet(definition, card, path, value2, fail4 = throwing) {
+  const address = parameterAddress(definition.signature, card.args, path, "target", fail4);
+  checkValue(address.row?.field ?? address.parameter, value2, "value", fail4);
+  let start = card.args;
+  let end = withParameter(start, address, value2);
+  let reset = [];
+  if (card.moved.length && definition.valid(end) !== true) {
+    reset = [...card.moved];
+    start = card.lesson_args;
+    end = withParameter(start, address, value2);
+  }
+  const verdict = definition.valid(end);
+  if (verdict !== true)
+    fail4("value", verdict.reason);
+  const lessonArgs = withParameter(card.lesson_args, address, value2);
+  const { frame, records } = definition.settle(end, card.frame);
+  return {
+    start,
+    end,
+    reset,
+    card: {
+      ...card,
+      args: end,
+      frame,
+      derived: definition.derive(end, frame),
+      lesson_args: lessonArgs,
+      moved: reset.length ? [] : card.moved.filter((moved) => moved !== path),
+      ...records.length || card.settled ? { settled: [...card.settled ?? [], ...records] } : {}
+    }
+  };
+}
+function parameterLimits(definition, card, path) {
+  const address = parameterAddress(definition.signature, card.args, path);
+  return definition.limits(card.args, card.frame, address);
+}
+function withinLimits(limits3, value2) {
+  if (limits3.type === "boolean")
+    return typeof value2 === "boolean";
+  if (limits3.type === "choice")
+    return typeof value2 === "string" && limits3.choices.includes(value2);
+  if (typeof value2 !== "number" || !Number.isFinite(value2) || value2 < limits3.min - 1e-9 || value2 > limits3.max + 1e-9)
+    return false;
+  return limits3.type !== "integer" || Number.isInteger(value2);
+}
+function onStep(limits3, value2) {
+  if (limits3.type !== "number" || !(limits3.step > 0))
+    return true;
+  if (Math.abs(value2 - limits3.min) < 1e-9 || Math.abs(value2 - limits3.max) < 1e-9)
+    return true;
+  const steps = (value2 - limits3.min) / limits3.step;
+  return Math.abs(steps - Math.round(steps)) < 1e-6;
+}
+function effectiveValue(definition, args, address) {
+  const value2 = parameterValue(args, address);
+  if (value2 !== void 0)
+    return value2;
+  const field = address.row?.field ?? address.parameter;
+  return field.default !== void 0 ? field.default : definition.unset?.(args, address);
+}
+function componentTargetMet(card, path, value2, components = FIRST_PARTY_COMPONENTS) {
+  const definition = componentDefinition(card.component, "component", throwing, components);
+  let address;
+  try {
+    address = parameterAddress(definition.signature, card.args, path);
+  } catch {
+    return false;
+  }
+  const current = effectiveValue(definition, card.args, address);
+  if (typeof current === "number" && typeof value2 === "number") {
+    const limits3 = definition.limits(card.args, card.frame, address);
+    const half = limits3?.type === "number" ? limits3.step / 2 : 0;
+    return Math.abs(current - value2) < half - 1e-9 || current === value2;
+  }
+  return current === value2;
+}
+function componentTaskStart(card, earlierTargets, components = FIRST_PARTY_COMPONENTS) {
+  const definition = componentDefinition(card.component, "component", throwing, components);
+  let args = structuredClone(card.lesson_args);
+  for (const target of earlierTargets)
+    args = withParameter(args, parameterAddress(definition.signature, args, target.parameter), target.value);
+  return { ...card, args, derived: definition.derive(args, card.frame), moved: [] };
+}
+function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPONENTS) {
+  const definition = componentDefinition(card.component, "component", throwing, components);
+  let address;
+  try {
+    address = parameterAddress(definition.signature, card.args, String(path));
+  } catch (error) {
+    return { code: "parameter", reason: error.message };
+  }
+  try {
+    checkValue(address.row?.field ?? address.parameter, value2, "value", throwing);
+  } catch (error) {
+    return { code: "type", reason: error.message };
+  }
+  const limits3 = definition.limits(card.args, card.frame, address);
+  if (!limits3)
+    return { code: "range", reason: `The learner cannot change '${address.path}' on this card` };
+  if (!withinLimits(limits3, value2)) {
+    const span3 = limits3.type === "number" || limits3.type === "integer" ? `${limits3.min} to ${limits3.max}` : limits3.type === "choice" ? limits3.choices.join(", ") : "true or false";
+    return { code: "range", reason: `'${address.path}' can be set to ${span3} here, not ${JSON.stringify(value2)}` };
+  }
+  if (!onStep(limits3, value2)) {
+    return { code: "step", reason: `'${address.path}' moves in steps of ${limits3.step} from ${limits3.min}; ${String(value2)} is between two` };
+  }
+  const verdict = definition.valid(withParameter(card.args, address, value2));
+  if (verdict !== true)
+    return { code: "invalid", reason: verdict.reason };
+  if (componentTargetMet(card, address.path, value2, components))
+    return { code: "already", reason: `The card already shows ${JSON.stringify(value2)} for '${address.path}' where the task opens` };
+  return true;
+}
+
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/fourier-drawing.js
 var FOURIER_DRAWING_KIND = "fourier_drawing";
 var FOURIER_DRAWING_FEATURE = "plugin:math/fourier-drawing@1";
-var FOURIER_DRAWING_PLUGIN_VERSION = "0.17.0";
+var FOURIER_DRAWING_PLUGIN_VERSION = "0.18.0";
 var FOURIER_DRAWING_BINDINGS = {};
 var FOURIER_DRAWING_SAMPLES = 256;
 var FOURIER_DRAWING_CIRCLE_STOPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 130, 160, 200, FOURIER_DRAWING_SAMPLES - 1];
@@ -12039,7 +12636,7 @@ function validateFourierDrawingContent(content, path, fail4) {
     return;
   }
   for (const field of Object.keys(content)) {
-    fail4(`${path}/${field}`, `A fourier drawing takes no content: '${field}' is not one of its fields (decision 0032)`);
+    fail4(`${path}/${field}`, `A fourier drawing takes no content: '${field}' is not one of its fields (decision 0033)`);
   }
 }
 
@@ -12866,7 +13463,9 @@ var OLL_NODE_KINDS = [
   "image",
   "table",
   "note",
-  "ink"
+  "ink",
+  // A component call (decision 0032): the card is drawn by the named first-party component.
+  "component"
 ];
 var OLL_ACTION_NAMES = [
   "write",
@@ -12880,7 +13479,9 @@ var OLL_ACTION_NAMES = [
   "animate",
   "hide",
   "view",
-  "tap"
+  "tap",
+  // Sets a component card's parameter (decision 0032 §3).
+  "set"
 ];
 var OLL_BINDING_CAPABILITIES = {
   geometry: {
@@ -12908,7 +13509,7 @@ var OLL_BINDING_CAPABILITIES = {
   make_ten: {},
   // The shared plugin's data chart (decision 0031): a category's or a value's `value`.
   data_chart: DATA_CHART_BINDINGS,
-  // The math plugin's Fourier drawing (decision 0032) is sealed: nothing on it is bound.
+  // The math plugin's Fourier drawing (decision 0033) is sealed: nothing on it is bound.
   fourier_drawing: FOURIER_DRAWING_BINDINGS
 };
 var OLL_CARD_BINDING_CAPABILITIES = Object.freeze({
@@ -13016,11 +13617,13 @@ var MATH_PLUGIN_MANIFEST = {
   // crossing and an arc through points that follow the parts a lesson number moves, computed by the player (0030
   // amendment 2); such lessons require the player's 0.23.0 `geometry:constructions`. 0.16.0: a point given from another
   // that lies on a line or a circle and keeps its distance or its angle (0030 amendment 3); one that moves requires the
-  // player's 0.24.0 `geometry:line-circle-crossing` where a line meets a circle. 0.17.0: the Fourier drawing, the sealed
-  // `fourier_drawing` card (decision 0032): the learner draws, and turning circles draw it again.
-  version: "0.17.0",
+  // player's 0.24.0 `geometry:line-circle-crossing` where a line meets a circle. 0.17.0: the solution-set component
+  // `math/number_line_solution@1`, run by the player (decision 0032); its lessons require player 0.26.0. 0.18.0: the
+  // Fourier drawing, the sealed `fourier_drawing` card (decision 0033): the learner draws, and turning circles draw it
+  // again.
+  version: "0.18.0",
   // Every subject plugin depends on the shared tools (decision 0012).
-  depends: { shared: "0.2.0" },
+  depends: { shared: "0.3.0" },
   ollCore: ">=0.10.0"
 };
 
@@ -13049,6 +13652,8 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   "student-tasks:expression_target": "0.1.0",
   "student-tasks:scene3d_view_target": "0.1.0",
   "student-tasks:numeric_answer": "0.5.0",
+  // Decision 0032 amendment 3: a practice target on a component card's parameter, reached with the card's own control.
+  "student-tasks:component_target": "0.27.0",
   // Decision 0023: the learner taps a card and says "done"; an older player has no taps or card facts.
   "student-tasks:card_fact": "0.14.0",
   // Decision 0023 amendment 5: a count the learner taps the card to; an older player knows only no_trade_left.
@@ -13125,24 +13730,33 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   // A secant point hidden where the curve has no value; an older player measured it at a stale y.
   "plot:secant-hide-undefined": "0.12.0",
   // A line under a 3D scene (a solid's volume, surface area or counts); an older player left it out.
-  "scene3d:caption": "0.13.0"
+  "scene3d:caption": "0.13.0",
+  // Decision 0032: a component call and the lesson's `set`; the player runs the component's body. Each component is
+  // also its plugin's feature.
+  "node:component": "0.26.0",
+  "action:lesson.parameter.set": "0.26.0"
 });
+var calls = (content, kind, id) => kind === "component" && content.component === `${id}@1`;
 var looksLikeNumberLine = (content) => typeof content.range === "object" && content.range !== null && ["points", "jumps", "intervals", "ticks"].some((field) => field in content);
-var SHARED_PLUGIN_INSTALLED = { id: "shared", version: "0.2.0" };
+var SHARED_PLUGIN_INSTALLED = { id: "shared", version: "0.3.0" };
 var looksLikeDataChart = (content) => (content.chart === "bar" || content.chart === "picture" || content.chart === "dot") && typeof content.axis === "object" && content.axis !== null;
 var SHARED_EXTENSION = {
   plugin: { id: SHARED_PLUGIN_INSTALLED.id, version: SHARED_PLUGIN_INSTALLED.version },
-  features: { [DATA_CHART_FEATURE]: DATA_CHART_PLUGIN_VERSION },
+  features: { [DATA_CHART_FEATURE]: DATA_CHART_PLUGIN_VERSION, [BAR_CHART_COMPONENT_FEATURE]: BAR_CHART_COMPONENT_PLUGIN_VERSION },
   detect(content, kind, use) {
     if (kind === DATA_CHART_KIND || kind === void 0 && looksLikeDataChart(content))
       use(DATA_CHART_FEATURE);
+    if (calls(content, kind, BAR_CHART_COMPONENT_ID))
+      use(BAR_CHART_COMPONENT_FEATURE);
   }
 };
 var FIRST_PARTY_EXTENSIONS = Object.freeze([
   {
     plugin: { id: MATH_PLUGIN_MANIFEST.id, version: MATH_PLUGIN_MANIFEST.version },
-    features: { [NUMBER_LINE_FEATURE]: NUMBER_LINE_PLUGIN_VERSION, [NUMBER_LINE_JUMP_LANES_FEATURE]: NUMBER_LINE_JUMP_LANES_VERSION, [FRACTION_MODEL_FEATURE]: FRACTION_MODEL_PLUGIN_VERSION, [BASE_TEN_TRADE_FEATURE]: BASE_TEN_TRADE_PLUGIN_VERSION, [BASE_TEN_TRADE_LANGUAGE_FEATURE]: BASE_TEN_TRADE_LANGUAGE_VERSION, [BASE_TEN_TRADE_SLIDER_FEATURE]: BASE_TEN_TRADE_SLIDER_VERSION, [PLACE_VALUE_CHART_FEATURE]: PLACE_VALUE_CHART_PLUGIN_VERSION, [PLACE_VALUE_TRADE_FEATURE]: PLACE_VALUE_TRADE_PLUGIN_VERSION, [MAKE_TEN_FEATURE]: MAKE_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_FEATURE]: PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_FEATURE]: PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_VERSION, [PLACE_VALUE_COMPARE_FEATURE]: PLACE_VALUE_COMPARE_PLUGIN_VERSION, [FOURIER_DRAWING_FEATURE]: FOURIER_DRAWING_PLUGIN_VERSION },
+    features: { [NUMBER_LINE_FEATURE]: NUMBER_LINE_PLUGIN_VERSION, [NUMBER_LINE_JUMP_LANES_FEATURE]: NUMBER_LINE_JUMP_LANES_VERSION, [FRACTION_MODEL_FEATURE]: FRACTION_MODEL_PLUGIN_VERSION, [BASE_TEN_TRADE_FEATURE]: BASE_TEN_TRADE_PLUGIN_VERSION, [BASE_TEN_TRADE_LANGUAGE_FEATURE]: BASE_TEN_TRADE_LANGUAGE_VERSION, [BASE_TEN_TRADE_SLIDER_FEATURE]: BASE_TEN_TRADE_SLIDER_VERSION, [PLACE_VALUE_CHART_FEATURE]: PLACE_VALUE_CHART_PLUGIN_VERSION, [PLACE_VALUE_TRADE_FEATURE]: PLACE_VALUE_TRADE_PLUGIN_VERSION, [MAKE_TEN_FEATURE]: MAKE_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_FEATURE]: PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_FEATURE]: PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_VERSION, [PLACE_VALUE_COMPARE_FEATURE]: PLACE_VALUE_COMPARE_PLUGIN_VERSION, [NUMBER_LINE_SOLUTION_COMPONENT_FEATURE]: NUMBER_LINE_SOLUTION_COMPONENT_PLUGIN_VERSION, [FOURIER_DRAWING_FEATURE]: FOURIER_DRAWING_PLUGIN_VERSION },
     detect(content, kind, use, lesson) {
+      if (calls(content, kind, NUMBER_LINE_SOLUTION_COMPONENT_ID))
+        use(NUMBER_LINE_SOLUTION_COMPONENT_FEATURE);
       if (kind === NUMBER_LINE_KIND || kind === void 0 && looksLikeNumberLine(content)) {
         use(NUMBER_LINE_FEATURE);
         if (usesJumpLanes(content))
@@ -13782,7 +14396,31 @@ function cardSliderTask(task, path, allowedVariables, cardSliders, contents, dec
   })));
   return { piles };
 }
-function validateStudentTasks(document2, variables, availableControls, scene3dCameras, registry, numberLineGrids = /* @__PURE__ */ new Map(), tapCards = /* @__PURE__ */ new Map(), cardSliders = /* @__PURE__ */ new Map()) {
+function validateComponentStudentTask(task, path, componentCards, hiddenAliases, targets) {
+  requireObject(task.completion, `${path}/completion`);
+  const { node, parameter, value: value2 } = task.completion;
+  requireAlias(node, `${path}/completion/node`);
+  const card = componentCards.get(node);
+  if (!card)
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/node`, `A component_target task reads a component card the lesson writes; '${node}' is not one`);
+  if (hiddenAliases.has(node))
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/node`, `'${node}' is hidden when the lesson ends`);
+  if (typeof parameter !== "string" || !parameter)
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/parameter`, "A component_target names a parameter, such as rows.r2.value");
+  requireArray(task.allowed_operations, `${path}/allowed_operations`);
+  const operation = task.allowed_operations[0];
+  if (task.allowed_operations.length !== 1 || operation?.kind !== "parameter_change" || operation.node !== node || operation.parameter !== parameter) {
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/allowed_operations`, "A component_target task allows exactly one operation: parameter_change on its card and parameter");
+  }
+  const earlier = targets.get(node) ?? [];
+  const verdict = checkComponentTarget(componentTaskStart(card, earlier), parameter, value2);
+  if (verdict !== true)
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion`, verdict.reason);
+  targets.set(node, [...earlier, { parameter, value: value2 }]);
+  validateTaskFeedback(task, path);
+}
+function validateStudentTasks(document2, variables, availableControls, scene3dCameras, registry, numberLineGrids = /* @__PURE__ */ new Map(), tapCards = /* @__PURE__ */ new Map(), cardSliders = /* @__PURE__ */ new Map(), componentCards = /* @__PURE__ */ new Map(), hiddenAliases = /* @__PURE__ */ new Set()) {
+  const componentTargets = /* @__PURE__ */ new Map();
   const matContents = matCardContents(tapCards);
   const taskAliases = /* @__PURE__ */ new Set();
   let lastCardTask;
@@ -13811,6 +14449,10 @@ function validateStudentTasks(document2, variables, availableControls, scene3dCa
     }
     const previousCardTask = lastCardTask;
     lastCardTask = void 0;
+    if (task.completion.kind === "component_target") {
+      validateComponentStudentTask(task, path, componentCards, hiddenAliases, componentTargets);
+      continue;
+    }
     if (task.completion.kind === "numeric_answer") {
       validateAnswerStudentTask(task, path, registry);
       requireCardAnswers(task, previousCardTask, path);
@@ -14042,6 +14684,15 @@ function splitTarget(value2, path) {
   if (fragment !== void 0)
     requireAlias(fragment, path);
   return { alias, fragment };
+}
+function splitParameterTarget(value2, path) {
+  requireString(value2, path);
+  const dot2 = value2.indexOf(".");
+  if (dot2 <= 0 || dot2 === value2.length - 1)
+    fail("OLL_INVALID_REFERENCE", path, `A set names the card and its parameter, such as 'chart.shown', not '${value2}'`);
+  const alias = value2.slice(0, dot2);
+  requireAlias(alias, path);
+  return { alias, path: value2.slice(dot2 + 1) };
 }
 function register(registry, alias, type, path, fragments = []) {
   requireAlias(alias, path);
@@ -15175,6 +15826,16 @@ function validateActionPayload(action, path) {
       fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/tap`, `Unknown tap '${String(action.tap)}'`);
     if (!Object.values(TAP_CARD_KINDS).some((card) => card.places.includes(action.at)))
       fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/at`, `Unknown place '${String(action.at)}'`);
+  } else if (action.do === "set") {
+    requireString(action.target, `${path}/target`);
+    if (!["number", "boolean", "string"].includes(typeof action.value))
+      fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/value`, "A parameter is set to a number, true or false, or a choice");
+    if (action.easing !== void 0 && !ANIMATION_EASINGS.has(action.easing)) {
+      fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/easing`, `Unknown animation easing '${action.easing}'`);
+    }
+    if (action.duration_intent !== void 0 && !ANIMATION_DURATION_INTENTS.has(action.duration_intent)) {
+      fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/duration_intent`, `Unknown animation duration intent '${action.duration_intent}'`);
+    }
   } else if (action.do === "animate") {
     requireVariableAlias(action.variable, `${path}/variable`);
     requireFiniteNumber(action.value, `${path}/value`);
@@ -15238,6 +15899,8 @@ function validateAuthoringLesson(document2, resourceContext = null) {
   const numberLineNodes = /* @__PURE__ */ new Set();
   const fractionModelNodes = /* @__PURE__ */ new Set();
   const dataChartNodes = /* @__PURE__ */ new Set();
+  const componentCalls = /* @__PURE__ */ new Map();
+  const componentCards = /* @__PURE__ */ new Map();
   const fourierDrawingNodes = /* @__PURE__ */ new Set();
   const geometryWrites = /* @__PURE__ */ new Map();
   const registerGeometryPointControls = (action) => {
@@ -15388,6 +16051,14 @@ function validateAuthoringLesson(document2, resourceContext = null) {
               fail("OLL_REFERENCE_NOT_FOUND", `${actionPath}/source/selection`, `Selection '${action.source.selection}' is not part of this lesson's ink`);
             }
           }
+          if (action.kind === COMPONENT_KIND) {
+            for (const key of Object.keys(action.content)) {
+              if (key !== "component" && key !== "args")
+                fail("OLL_INVALID_OPERATION_PAYLOAD", `${actionPath}/content/${key}`, `A component card's content is its component and args, not '${key}'`);
+            }
+            callComponent(action.content, `${actionPath}/content`, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", failPath, message));
+            componentCalls.set(action.as, action.content);
+          }
           const fragments = collectAddressableContent(action.content, `${actionPath}/content`, action.kind);
           const uniqueFragments = /* @__PURE__ */ new Set();
           for (const fragment of fragments) {
@@ -15495,6 +16166,18 @@ function validateAuthoringLesson(document2, resourceContext = null) {
           tappedCards.add(target.alias);
           return;
         }
+        if (action.do === "set") {
+          const { alias, path: parameter } = splitParameterTarget(action.target, `${actionPath}/target`);
+          resolveLocal(registry, alias, `${actionPath}/target`, ["node"]);
+          requireVisible(alias, `${actionPath}/target`);
+          const call = componentCalls.get(alias);
+          if (!call)
+            fail("OLL_INVALID_REFERENCE", `${actionPath}/target`, `'${alias}' is not a component card of this lesson: only a component's parameters are set`);
+          const definition = componentDefinition(call.component);
+          const args = checkComponentArgs(definition, call.args, `${actionPath}/target`);
+          parameterAddress(definition.signature, args, parameter, `${actionPath}/target`, (failPath, message) => fail("OLL_INVALID_REFERENCE", failPath, message));
+          return;
+        }
         if (action.do === "animate") {
           const variable = document2.lesson.variables?.find((candidate) => candidate.as === action.variable);
           if (!variable)
@@ -15541,6 +16224,9 @@ function validateAuthoringLesson(document2, resourceContext = null) {
             fail("OLL_INVALID_REFERENCE", `${actionPath}/target`, "External board references are read-only");
           }
           requireVisible(action.target, `${actionPath}/target`);
+          if (componentCalls.has(resolved.alias)) {
+            fail("OLL_INVALID_OPERATION", `${actionPath}/do`, "A component card is not revised: set its parameters");
+          }
           const geometryWrite = geometryWrites.get(resolved.alias);
           if (geometryWrite) {
             const revised = { ...geometryWrite, content: action.content };
@@ -15624,6 +16310,17 @@ function validateAuthoringLesson(document2, resourceContext = null) {
             return;
           if (action.do === "write")
             checkOpensFresh(action, playedValues, `${beatPath}/actions/${actionIndex}`);
+          if (action.do === "write" && action.kind === COMPONENT_KIND)
+            componentCards.set(action.as, callComponent(action.content));
+          if (action.do === "set") {
+            const setPath = `${beatPath}/actions/${actionIndex}`;
+            const { alias, path: parameter } = splitParameterTarget(action.target, `${setPath}/target`);
+            const card = componentCards.get(alias);
+            if (!card)
+              fail("OLL_INVALID_OPERATION", setPath, `'${alias}' is set before it is written`);
+            const definition = componentDefinition(card.component);
+            componentCards.set(alias, planLessonSet(definition, card, parameter, action.value, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", `${setPath}/${failPath}`, message)).card);
+          }
           if (action.do === "animate") {
             checkDemonstrationRange(shownCards, document2.lesson.variables ?? [], action.variable, action.value, `${beatPath}/actions/${actionIndex}`, playedValues);
             checkDemonstrationAnimate(shownCards, action.variable, action.value, playedValues[action.variable], `${beatPath}/actions/${actionIndex}`, playedValues);
@@ -15671,7 +16368,7 @@ function validateAuthoringLesson(document2, resourceContext = null) {
       }
     }
   }
-  validateStudentTasks(document2, lessonVariables, availableStudentControls, scene3dCameras, registry, numberLineGrids, tapCards, cardSliders);
+  validateStudentTasks(document2, lessonVariables, availableStudentControls, scene3dCameras, registry, numberLineGrids, tapCards, cardSliders, componentCards, hidden);
   validateReflections(document2, registry);
   if (document2.close?.focus) {
     for (let index = 0; index < document2.close.focus.length; index += 1) {
@@ -15836,6 +16533,7 @@ function normalizeAction(action, context) {
   const actionId = `${host.lessonId}:action:${sequence}:${beatIndex + 1}:${actionIndex + 1}`;
   if (action.do === "write") {
     const nodeId = requireRegistryId(registry, action.as);
+    const content = action.kind === COMPONENT_KIND ? { component: action.content.component, args: checkComponentArgs(componentDefinition(action.content.component), action.content.args, "content/args") } : normalizeAddressableContent(host, nodeId, action.content, action.kind);
     return {
       action_id: actionId,
       op: "board.create",
@@ -15843,7 +16541,7 @@ function normalizeAction(action, context) {
         id: nodeId,
         kind: action.kind,
         role: action.role,
-        content: normalizeAddressableContent(host, nodeId, action.content, action.kind),
+        content,
         placement: normalizePlacement(registry, action.place),
         ...action.source ? { source: structuredClone(action.source) } : {},
         ...host.regionId ? { region_id: host.regionId } : {}
@@ -15866,6 +16564,20 @@ function normalizeAction(action, context) {
       animation: {
         variable: action.variable,
         to: action.value,
+        easing: action.easing ?? "linear",
+        duration_intent: action.duration_intent ?? "normal"
+      }
+    };
+  }
+  if (action.do === "set") {
+    const { alias, path } = splitParameterTarget(action.target, "target");
+    return {
+      action_id: actionId,
+      op: SET_ACTION_OP,
+      target: canonicalTarget(registry, alias),
+      parameter: {
+        path,
+        value: action.value,
         easing: action.easing ?? "linear",
         duration_intent: action.duration_intent ?? "normal"
       }
@@ -15992,6 +16704,13 @@ function normalizeAuthoringLesson(document2, host) {
         if (operation.kind === "card_tap")
           operation.node = cardTask.completion.node;
       }
+      continue;
+    }
+    if (candidate.completion.kind === "component_target") {
+      const componentTask = candidate;
+      componentTask.completion.node = requireRegistryId(registry, componentTask.completion.node);
+      for (const operation of componentTask.allowed_operations)
+        operation.node = componentTask.completion.node;
       continue;
     }
     const task = candidate;
@@ -16224,7 +16943,7 @@ function applyCanonicalAction(state, action) {
     if (anchor && !state.nodes[anchor] && !state.groups[anchor])
       fail("OLL_REFERENCE_NOT_FOUND", "action.node.placement.anchor", `Anchor '${anchor}' not found`);
     const node = structuredClone(action.node);
-    node.content = evaluateContentBindings(node.content, bindingValues(state));
+    node.content = node.kind === COMPONENT_KIND ? callComponent(node.content, "action.node.content", (path, message) => fail("OLL_INVALID_EVENT", path, message)) : evaluateContentBindings(node.content, bindingValues(state));
     state.nodes[action.node.id] = node;
     if (action.node.placement?.relation === "replaces") {
       const replaced = state.nodes[anchor];
@@ -16268,6 +16987,8 @@ function applyCanonicalAction(state, action) {
     const node = state.nodes[action.target.node_id];
     if (!node)
       fail("OLL_REFERENCE_NOT_FOUND", "action.target", `Node '${action.target.node_id}' not found`);
+    if (node.kind === COMPONENT_KIND)
+      fail("OLL_INVALID_EVENT", "action.target", "A component card is not revised: set its parameters");
     node.content = evaluateContentBindings(action.revision.content, bindingValues(state));
   } else if (action.op === "board.emphasize") {
     if (!action.target || !action.emphasis)
@@ -16316,6 +17037,11 @@ function applyCanonicalAction(state, action) {
       return [alias, change.after];
     }));
     Object.assign(state, setLessonVariables(state, values));
+  } else if (action.op === SET_ACTION_OP) {
+    const node = action.target?.node_id ? state.nodes[action.target.node_id] : void 0;
+    if (!node || node.kind !== COMPONENT_KIND || !action.parameter)
+      fail("OLL_REFERENCE_NOT_FOUND", "action.target", "A set acts on a component card");
+    node.content = setComponentCard(node.content, action.parameter.path, action.parameter.value);
   } else if (action.op === "lesson.variable.animate") {
     if (!action.animation)
       fail("OLL_INVALID_EVENT", "action.animation", "lesson.variable.animate requires animation");
@@ -16343,9 +17069,15 @@ function setLessonVariables(state, changes) {
   }
   const values = bindingValues(updated);
   for (const node of Object.values(updated.nodes)) {
+    if (node.kind === COMPONENT_KIND)
+      continue;
     node.content = evaluateContentBindings(node.content, values);
   }
   return updated;
+}
+function setComponentCard(card, path, value2) {
+  const fails = (failPath, message) => fail("OLL_INVALID_EVENT", `action.parameter.${failPath}`, message);
+  return planLessonSet(componentDefinition(card.component, "component", fails), card, path, value2, fails).card;
 }
 function commitCanonicalStep(state, stepId) {
   if (state.applied_steps.includes(stepId))
@@ -19850,7 +20582,7 @@ var FUNCTIONS2 = {
   exp: ([lo, hi]) => [Math.exp(lo), Math.exp(hi)],
   abs: ([lo, hi]) => lo >= 0 ? [lo, hi] : hi <= 0 ? [-hi, -lo] : [0, Math.max(-lo, hi)]
 };
-function intervalOf(text6, bounds) {
+function intervalOf(text6, bounds2) {
   const tokens = text6.match(/\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|[A-Za-z_][A-Za-z0-9_]*|[-+*/^(),]|\S/gu) ?? [];
   let position = 0;
   const peek = () => tokens[position];
@@ -19922,7 +20654,7 @@ function intervalOf(text6, bounds) {
         return [Math.PI, Math.PI];
       if (token === "e")
         return [Math.E, Math.E];
-      return bounds[token] ?? fail4();
+      return bounds2[token] ?? fail4();
     }
     return fail4();
   };
@@ -21336,7 +22068,7 @@ var MATH_PLUGIN = {
 var PHYSICS_PLUGIN_MANIFEST = {
   id: "physics",
   version: "0.1.0",
-  depends: { shared: "0.2.0" },
+  depends: { shared: "0.3.0" },
   ollCore: ">=0.10.0"
 };
 var PHYSICS_SUBJECT_DESCRIPTION = {
@@ -21522,7 +22254,8 @@ var PHYSICS_PLUGIN = {
 // node_modules/octos-lesson-language/dist/packages/plugin-shared/src/index.js
 var SHARED_PLUGIN_MANIFEST = {
   id: "shared",
-  version: "0.2.0",
+  // 0.3.0: the bar chart component `shared/bar_chart@1`, run by the player (decision 0032).
+  version: "0.3.0",
   depends: {},
   ollCore: ">=0.10.0"
 };
@@ -21598,7 +22331,7 @@ var CHEMISTRY_PLUGIN_MANIFEST = {
   id: "chemistry",
   version: "0.1.0",
   // Every subject plugin depends on the shared tools (decision 0012).
-  depends: { shared: "0.2.0" },
+  depends: { shared: "0.3.0" },
   ollCore: ">=0.10.0"
 };
 var CHEMISTRY_SUBJECT_DESCRIPTION = {
@@ -21621,7 +22354,7 @@ var BIOLOGY_PLUGIN_MANIFEST = {
   id: "biology",
   version: "0.1.0",
   // Every subject plugin depends on the shared tools (decision 0012).
-  depends: { shared: "0.2.0" },
+  depends: { shared: "0.3.0" },
   ollCore: ">=0.10.0"
 };
 var BIOLOGY_SUBJECT_DESCRIPTION = {
@@ -21644,7 +22377,7 @@ var EARTH_SPACE_PLUGIN_MANIFEST = {
   id: "earth_space",
   version: "0.1.0",
   // Every subject plugin depends on the shared tools (decision 0012).
-  depends: { shared: "0.2.0" },
+  depends: { shared: "0.3.0" },
   ollCore: ">=0.10.0"
 };
 var EARTH_SPACE_SUBJECT_DESCRIPTION = {
@@ -21661,6 +22394,134 @@ var EARTH_SPACE_PLUGIN = {
   schema_properties: {},
   prompt_rules: {}
 };
+
+// src/plugins/route-b.ts
+var ROUTE_B_COMPONENTS = ["shared/bar_chart@1", "math/number_line_solution@1"];
+var ROUTE_B_NAMES = {
+  "shared/bar_chart@1": "bar_chart",
+  "math/number_line_solution@1": "number_line_solution"
+};
+var GUIDES = {
+  "shared/bar_chart@1": "\u6761\u5F62\u56FE\uFF1A\u8BFE\u7ED9\u51FA\u5404\u7C7B\u522B\u548C\u5B83\u4EEC\u7684\u503C\uFF0C\u6BCF\u7C7B\u4E00\u6839\u6761\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u6839\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u6BCF\u6839\u6761\u7684\u6570\u3001\u5E73\u5747\u6570\u548C\u4E2D\u4F4D\u6570\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u6839\u6761\u7684\u503C\u3001\u753B\u51FA\u7684\u6761\u6570\uFF0C\u6216\u663E\u793A\u54EA\u4E9B\u6807\u8BB0\u3002",
+  "math/number_line_solution@1": "\u6570\u8F74\u4E0A\u7684\u4E0D\u7B49\u5F0F\u89E3\u96C6\uFF1Arelation \u662F\u89E3\u96C6\u7684\u5F62\u5F0F\uFF0Ca\u3001b \u662F\u5B83\u8FB9\u754C\u4E0A\u7684\u6570\uFF1B\u53EA\u6709\u4E00\u4E2A\u8FB9\u754C\u7684\u5F62\u5F0F\u53EA\u7528 a\u3002\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5F62\u5F0F\u548C\u8FB9\u754C\u3002"
+};
+function routeBEnabled(value2) {
+  return value2?.trim() !== "0";
+}
+function isRouteBCapability(capability2) {
+  return typeof capability2 === "string" && ROUTE_B_COMPONENTS.includes(capability2);
+}
+function routeBDefinition(capability2) {
+  const found = FIRST_PARTY_COMPONENTS.find((definition) => `${definition.id}@${definition.major}` === capability2);
+  if (!found) throw new Error(`OLL has no component ${capability2}`);
+  return found;
+}
+function routeBComponentOfJevLine(line) {
+  return ROUTE_B_COMPONENTS.find((component) => ROUTE_B_NAMES[component] === line);
+}
+function parameterText(parameter) {
+  const allowed = parameter.allowed ?? {};
+  const facts = [
+    parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type,
+    parameter.required ? "required" : "optional",
+    parameter.access === "adjustable" ? "the lesson can change it" : ""
+  ].filter(Boolean).join(", ");
+  const fields = parameter.rows ? `; each: ${parameter.rows.fields.map((field) => `${field.name} (${parameterText(field)})`).join("; ")}` : "";
+  return `${parameter.meaning} [${facts}]${fields}`;
+}
+function routeBGuidance(capability2) {
+  const signature = componentSignature(routeBDefinition(capability2));
+  const parameters3 = signature.parameters.map((parameter) => `${parameter.name}: ${parameterText(parameter)}`).join(" | ");
+  return `${GUIDES[capability2]} Parameters: ${parameters3}`;
+}
+function parameterSchema(parameter) {
+  switch (parameter.type) {
+    case "number":
+      return { type: "number" };
+    case "integer":
+      return { type: "integer" };
+    case "boolean":
+      return { type: "boolean" };
+    case "choice":
+      return { enum: [...parameter.allowed?.choices ?? []] };
+    case "text":
+      return { type: "string" };
+    case "rows": {
+      const fields = parameter.rows?.fields ?? [];
+      return {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          properties: Object.fromEntries(fields.map((field) => [field.name, parameterSchema(field)])),
+          required: fields.filter((field) => field.required).map((field) => field.name)
+        }
+      };
+    }
+  }
+}
+function routeBSchemaProperties(capability2) {
+  return Object.fromEntries(routeBDefinition(capability2).signature.map((parameter) => [parameter.name, parameterSchema(parameter)]));
+}
+function routeBRecipe(capability2) {
+  const signature = routeBDefinition(capability2).signature;
+  const names = signature.map((parameter) => parameter.name);
+  return {
+    parts: [],
+    number_inputs: [],
+    number_input_policies: [],
+    parameter_names: names,
+    model_parameter_names: names,
+    required_model_schema_parameters: signature.filter((parameter) => parameter.required).map((parameter) => parameter.name),
+    // Every argument is the picture's content: two calls with different rows are two charts.
+    semantic_parameters: names,
+    output_kinds: ["component"],
+    student_controls: [],
+    required_features: [ROUTE_B_NAMES[capability2]],
+    model_guidance: routeBGuidance(capability2),
+    route_b: true
+  };
+}
+function routeBPlugin(capability2) {
+  return routeBDefinition(capability2).plugin.id;
+}
+var ROUTE_B_SETS = "sets";
+var ROUTE_B_PRACTICE = "component_activities";
+var ROUTE_B_VALUE_FIELDS = { number: "number", integer: "number", boolean: "on", choice: "choice" };
+function routeBParameterType(capability2, address) {
+  const [name, row, field, ...rest] = address.split(".");
+  const parameter = routeBDefinition(capability2).signature.find((each) => each.name === name);
+  if (!parameter) return void 0;
+  const target = parameter.type === "rows" ? row && field && !rest.length ? parameter.rows?.fields.find((each) => each.name === field) : void 0 : row === void 0 ? parameter : void 0;
+  return target && target.type in ROUTE_B_VALUE_FIELDS ? target.type : void 0;
+}
+function routeBScores(scores) {
+  return Object.fromEntries(Object.entries(scores).map(([id, score]) => [routeBComponentOfJevLine(id) ?? id, score]));
+}
+function routeBLearnerRange(capability2, card) {
+  const definition = routeBDefinition(capability2);
+  const paths = [];
+  for (const parameter of definition.signature) {
+    if (parameter.type === "rows") {
+      const rows = Array.isArray(card.args[parameter.name]) ? card.args[parameter.name] : [];
+      for (const row of rows) for (const field of parameter.rows?.fields ?? []) {
+        if (field.access === "adjustable" && row.name) paths.push(`${parameter.name}.${row.name}.${field.name}`);
+      }
+    } else if (parameter.access === "adjustable") paths.push(parameter.name);
+  }
+  const range = {};
+  for (const path of paths) {
+    let limits3;
+    try {
+      limits3 = parameterLimits(definition, card, path);
+    } catch {
+      continue;
+    }
+    if (!limits3 || limits3.type === "boolean") continue;
+    range[path] = limits3.type === "number" ? { from: limits3.min, to: limits3.max, step: limits3.step } : limits3.type === "integer" ? { from: limits3.min, to: limits3.max, step: 1 } : { choices: [...limits3.choices] };
+  }
+  return range;
+}
 
 // src/plugins/index.ts
 var INSTALLED_PLUGINS = [
@@ -21737,16 +22598,20 @@ function offeredRecipes(trials) {
   const retired = new Set(trials.flatMap((name) => TRIAL_RETIRES[name] ?? []));
   return [...RECIPE_CATALOG_ORDER.filter((name) => !retired.has(name)), ...trials];
 }
+var ROUTE_B_ON = routeBEnabled(processEnvironment?.LEARNING_COACH_ROUTE_B);
 var OFFERED_RECIPES = offeredRecipes(enabledTrialRecipes(processEnvironment?.LEARNING_COACH_TRIAL_RECIPES));
+var ROUTE_B_OFFERED = ROUTE_B_ON ? [...ROUTE_B_COMPONENTS] : [];
 var PLUGIN_RECIPE_REGISTRY = Object.fromEntries(
-  OFFERED_RECIPES.map((name) => [name, ALL_RECIPES[name]])
+  [...OFFERED_RECIPES, ...ROUTE_B_OFFERED].map((name) => [name, ROUTE_B_COMPONENTS.includes(name) ? routeBRecipe(name) : ALL_RECIPES[name]])
 );
-var RECIPE_PLUGIN = Object.fromEntries(
-  INSTALLED_PLUGINS.flatMap((plugin) => Object.keys(plugin.recipes).map((name) => [name, plugin.manifest.id]))
-);
+var RECIPE_PLUGIN = Object.fromEntries([
+  ...INSTALLED_PLUGINS.flatMap((plugin) => Object.keys(plugin.recipes).map((name) => [name, plugin.manifest.id])),
+  ...ROUTE_B_ON ? ROUTE_B_COMPONENTS.map((name) => [name, routeBPlugin(name)]) : []
+]);
 var RECIPE_SCHEMA_PROPERTIES = Object.assign(
   {},
-  ...INSTALLED_PLUGINS.map((plugin) => plugin.schema_properties)
+  ...INSTALLED_PLUGINS.map((plugin) => plugin.schema_properties),
+  ...ROUTE_B_ON ? ROUTE_B_COMPONENTS.map((name) => ({ [name]: routeBSchemaProperties(name) })) : []
 );
 var SCHEMA_PROPERTY_ORDER = [
   "title",
@@ -22504,7 +23369,7 @@ function settleFigure(figure, plan) {
     const fields = declared.get(typeof point.name === "string" ? point.name.trim() : "");
     both.set(index, fields?.size === 1 ? [...fields][0] : reads("distance") !== reads("angle") ? reads("distance") ? "distance" : "angle" : present(point.angle_from) ? "angle" : "distance");
   });
-  const settle = (keep, why) => {
+  const settle3 = (keep, why) => {
     const candidate2 = structuredClone(figure);
     const notes2 = [];
     candidate2.points.forEach((point, index) => {
@@ -22536,11 +23401,11 @@ function settleFigure(figure, plan) {
     });
     return { candidate: candidate2, notes: notes2 };
   };
-  let { candidate, notes } = settle(both, /* @__PURE__ */ new Map());
+  let { candidate, notes } = settle3(both, /* @__PURE__ */ new Map());
   if (both.size && builds(candidate) !== void 0) {
     for (const [index, kept] of both) {
       const flipped = new Map(both).set(index, kept === "distance" ? "angle" : "distance");
-      const tried = settle(flipped, /* @__PURE__ */ new Map([[index, ", the figure building only with it"]]));
+      const tried = settle3(flipped, /* @__PURE__ */ new Map([[index, ", the figure building only with it"]]));
       if (builds(tried.candidate) === void 0) {
         ({ candidate, notes } = tried);
         break;
@@ -23969,7 +24834,7 @@ function validateRearrangementClaims(plan) {
       const selected = /* @__PURE__ */ new Set();
       if (activity.kind === "number_target") {
         for (const control of activity.number_controls) for (const visual of byNumber.get(control.number) ?? []) selected.add(visual);
-      } else if (activity.kind === "card_practice") {
+      } else if (activity.kind === "card_practice" || activity.kind === "component_target") {
         const visual = reusable.get(`${activity.card.section}:${activity.card.item}`);
         if (visual) selected.add(visual);
       } else {
@@ -24771,7 +25636,9 @@ var PLUGIN_HOOKS = [MATH_PLUGIN_HOOKS];
 // src/lesson-plan.ts
 var LESSON_PLAN_VERSION = "0.1";
 var LESSON_PLAN_CAPABILITY_REGISTRY = PLUGIN_RECIPE_REGISTRY;
-var LESSON_PLAN_CAPABILITY_NAMES = Object.keys(LESSON_PLAN_CAPABILITY_REGISTRY);
+var ALL_CAPABILITY_NAMES = Object.keys(LESSON_PLAN_CAPABILITY_REGISTRY);
+var LESSON_PLAN_CAPABILITY_NAMES = ALL_CAPABILITY_NAMES.filter((name) => !LESSON_PLAN_CAPABILITY_REGISTRY[name].route_b);
+var LEGACY_CAPABILITY_NAMES = LESSON_PLAN_CAPABILITY_NAMES;
 function isNumberLineCapability(capability2) {
   const kinds = recipeEntry(capability2)?.output_kinds;
   return Array.isArray(kinds) && kinds.includes("number_line");
@@ -24836,20 +25703,23 @@ function recipeMinLessonNumbers(capability2) {
 var LESSON_PLAN_VISUAL_FEATURES = [...new Set(
   LESSON_PLAN_CAPABILITY_NAMES.flatMap((name) => [...LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features])
 )];
+var ALL_VISUAL_FEATURES = [...new Set(
+  ALL_CAPABILITY_NAMES.flatMap((name) => [...LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features])
+)];
 var LESSON_PLAN_CAPABILITIES = Object.fromEntries(
-  LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].parts])
+  ALL_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].parts])
 );
 var LESSON_PLAN_CAPABILITY_NUMBER_INPUTS = Object.fromEntries(
-  LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs])
+  ALL_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs])
 );
 var LESSON_PLAN_CAPABILITY_NUMBER_LIMITS = Object.fromEntries(
-  LESSON_PLAN_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs.length])
+  ALL_CAPABILITY_NAMES.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].number_inputs.length])
 );
 function countRange(policy) {
   if (policy.kind !== "side_count" && policy.kind !== "positive_integer" || policy.min === void 0 || policy.max === void 0) return void 0;
   return { min: policy.min, max: policy.max, required: policy.required === true };
 }
-function matchLessonPlanCapability(features, offered = LESSON_PLAN_CAPABILITY_NAMES) {
+function matchLessonPlanCapability(features, offered = LEGACY_CAPABILITY_NAMES) {
   const requested = [...new Set(features)];
   if (requested.length === 0) {
     throw new LessonPlanError(
@@ -25494,6 +26364,11 @@ function resolveLessonPlan(value2, options = {}) {
           validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
           if (!action.parts || typeof action.parts !== "object" || Array.isArray(action.parts)) fail3("LESSON_PLAN_ACTION", `${itemPath}.parts`, "the parts the moment adds to the card");
           optionalTiming(action.timing, `${itemPath}.timing`);
+        } else if (actionKind === "set") {
+          allowedKeys(action, ["action", "card", "parameter", "number", "on", "choice", "timing"], itemPath);
+          validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
+          if (typeof action.parameter !== "string") fail3("LESSON_PLAN_ACTION", `${itemPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
+          optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "animate") {
           allowedKeys(action, ["action", "number", "end_value", "easing", "duration_intent", "timing"], itemPath);
           const number = positiveIndex(action.number, `${itemPath}.number`);
@@ -25569,10 +26444,15 @@ function resolveLessonPlan(value2, options = {}) {
         if (finiteNumber(activity.tolerance, `${activityPath}.tolerance`) <= 0) fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.tolerance`, "tolerance must be positive");
       } else if (activity.kind === "card_practice") {
         const declared = recipeCardPractice(cardCapabilityAt(rawSections, activity.card))?.properties;
-        const fields = declared ? Object.keys(declared) : LESSON_PLAN_CAPABILITY_NAMES.flatMap((name) => Object.keys(recipeCardPractice(name)?.properties ?? {}));
+        const fields = declared ? Object.keys(declared) : ALL_CAPABILITY_NAMES.flatMap((name) => Object.keys(recipeCardPractice(name)?.properties ?? {}));
         allowedKeys(activity, [...CARD_PRACTICE_KEYS, ...fields], activityPath);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         for (const [name, property] of Object.entries(declared ?? {})) validateCardPracticeField(activity[name], property, name, `${activityPath}.${name}`);
+      } else if (activity.kind === "component_target") {
+        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
+        if (activity.invitation !== void 0) nonEmptyString(activity.invitation, `${activityPath}.invitation`, 480);
+        validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
+        if (typeof activity.parameter !== "string") fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
       } else if (activity.kind === "scene3d_view") {
         allowedKeys(activity, [
           "kind",
@@ -26186,14 +27066,14 @@ function union(a, b) {
   if (!b) return a;
   return { min: Math.min(a.min, b.min), max: Math.max(a.max, b.max) };
 }
-function niceStep(raw) {
+function niceStep2(raw) {
   if (!(raw > 0) || !Number.isFinite(raw)) return 1;
   const power2 = 10 ** Math.floor(Math.log10(raw));
   const normalized = raw / power2;
   return ([1, 2, 2.5, 5, 10].find((value2) => normalized <= value2 + 1e-9) ?? 10) * power2;
 }
 function snap3(range, unit5 = 1) {
-  const step = unit5 === 1 ? niceStep(span2(range) / 20) : unit5 * Math.max(1, Math.round(span2(range) / unit5 / 8));
+  const step = unit5 === 1 ? niceStep2(span2(range) / 20) : unit5 * Math.max(1, Math.round(span2(range) / unit5 / 8));
   const round = (value2) => Number(value2.toPrecision(12));
   return { min: round(Math.floor(range.min / step + 1e-9) * step), max: round(Math.ceil(range.max / step - 1e-9) * step) };
 }
@@ -26237,12 +27117,12 @@ function affineArgument(argument, variables) {
   if (stack.length === 1 && result && Number.isFinite(result.offset) && Number.isFinite(result.slope) && Math.abs(result.slope) >= 1e-9) return result;
 }
 function periodOf(expression, state) {
-  const calls = [...expression.matchAll(/\b(sin|cos|tan)\s*\(/gu)];
-  if (!calls.length) return;
+  const calls2 = [...expression.matchAll(/\b(sin|cos|tan)\s*\(/gu)];
+  if (!calls2.length) return;
   const periods = [];
   let rest = "";
   let cursor = 0;
-  for (const match of calls) {
+  for (const match of calls2) {
     if (match.index < cursor) return;
     const start = match.index + match[0].length;
     let end = start, depth = 1;
@@ -26671,9 +27551,9 @@ function planPlotView(input) {
 function pluginTokens(tokens) {
   return tokens.map((token) => token.kind === "number" ? { kind: "variable", name: variableAlias(token.number) } : token);
 }
-function reported(derive) {
+function reported(derive3) {
   try {
-    return derive();
+    return derive3();
   } catch (error) {
     if (error instanceof PlotDerivationRefusal) throw new LessonPlanError("LESSON_PLAN_CAPABILITY_PARAMETER", error.path, error.message);
     throw error;
@@ -26969,18 +27849,18 @@ function compileFunctionPlot(base, content, role, placement, plan, path) {
   if (barMarks.length) {
     const want = { domain: barMarks.includes("domain"), range: barMarks.includes("range") };
     const variables = curveParameters.map((parameter) => parameter.name);
-    const bounds = Object.fromEntries(curveParameters.map((parameter) => {
+    const bounds2 = Object.fromEntries(curveParameters.map((parameter) => {
       const reached = [parameter.min, parameter.max, parameter.initial, ...demonstrations.map((state) => state[parameter.name])];
       return [parameter.name, [Math.min(...reached), Math.max(...reached)]];
     }));
     const sign = (text6) => {
-      const interval = intervalOf(text6, bounds);
+      const interval = intervalOf(text6, bounds2);
       const proved = signOf(interval);
       if (proved === "unknown") return proved;
       const f = compileMathExpression(text6, variables);
-      const corners = variables.reduce((states, name) => states.flatMap((state) => bounds[name].map((value2) => ({ ...state, [name]: value2 }))), [{}]);
+      const corners = variables.reduce((states, name) => states.flatMap((state) => bounds2[name].map((value2) => ({ ...state, [name]: value2 }))), [{}]);
       const inside = Array.from({ length: 32 }, (_, index) => Object.fromEntries(variables.map((name, position) => {
-        const [lo, hi] = bounds[name];
+        const [lo, hi] = bounds2[name];
         return [name, lo + (hi - lo) * ((index + 1) * (position + 2) * 0.6180339887 % 1)];
       })));
       for (const state of [...corners.slice(0, 64), ...inside]) {
@@ -27068,9 +27948,9 @@ function secondSampleTwoRight(plan, sampleNumber, expression, creationMoments, p
     ends: [d.min, d.max].map(point)
   };
 }
-function leftOutWhenRefused(derive) {
+function leftOutWhenRefused(derive3) {
   try {
-    derive();
+    derive3();
     return true;
   } catch (error) {
     if (error instanceof LessonPlanError && error.code === "LESSON_PLAN_CAPABILITY_PARAMETER") return false;
@@ -27523,12 +28403,12 @@ function compileCircleArea(base, content, role, placement, plan, path) {
   }));
 }
 var NUMBER_LINE_SPLITS = Array.from({ length: NUMBER_LINE_LIMITS.subdivisions }, (_unused, index) => index + 1);
-var exactDecimal = (parts) => {
+var exactDecimal2 = (parts) => {
   let rest = parts;
   for (const prime of [2, 5]) while (rest % prime === 0) rest /= prime;
   return rest === 1;
 };
-var onGrid = (value2, parts) => Math.abs(value2 * parts - Math.round(value2 * parts)) < 1e-9;
+var onGrid2 = (value2, parts) => Math.abs(value2 * parts - Math.round(value2 * parts)) < 1e-9;
 function numberLineLabelStyle(content, path) {
   const input = parameters(content);
   allowParameterKeys(input, ["title", "label_style"], path);
@@ -27546,11 +28426,11 @@ function numberLineFrame(values, grid, shown, labelStyle, path, fit = "margin") 
     if (max <= min) max = min + 1;
   }
   const span3 = max - min;
-  const holdAll = (count, of) => of.every((value2) => onGrid(value2 / count, 1));
+  const holdAll = (count, of) => of.every((value2) => onGrid2(value2 / count, 1));
   const ticksFor = (of) => {
     const whole2 = [1, ...COARSE_UNITS].find((count) => span3 / count <= 60 && holdAll(count, of));
     if (whole2) return { step: whole2, subdivisions: 1 };
-    const parts = NUMBER_LINE_SPLITS.find((count) => of.every((value2) => onGrid(value2, count)) && span3 * count <= NUMBER_LINE_LIMITS.ticks);
+    const parts = NUMBER_LINE_SPLITS.find((count) => of.every((value2) => onGrid2(value2, count)) && span3 * count <= NUMBER_LINE_LIMITS.ticks);
     return parts ? { step: 1, subdivisions: parts } : void 0;
   };
   const ticks = ticksFor(grid) ?? ticksFor(shown);
@@ -27570,7 +28450,7 @@ function numberLineFrame(values, grid, shown, labelStyle, path, fit = "margin") 
       subdivisions: ticks.subdivisions,
       labels: ticks.subdivisions > 1 ? "all" : "major",
       // Decimals only where they are exact (halves, fifths, tenths …): thirds stay fractions, never 0.333.
-      ...labelStyle === "decimal" && ticks.subdivisions > 1 && exactDecimal(ticks.subdivisions) ? { format: "decimal" } : {}
+      ...labelStyle === "decimal" && ticks.subdivisions > 1 && exactDecimal2(ticks.subdivisions) ? { format: "decimal" } : {}
     }
   };
 }
@@ -27623,23 +28503,23 @@ function compileNumberLineSolution(base, content, role, placement, plan, path) {
   if (!relation) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.relation`, `relation is one of ${SOLUTION_RELATION_NAMES.join(", ")}`);
   const numbers = content.numbers ?? [];
   if (numbers.length < relation.bounds) fail2("LESSON_PLAN_OUTLINE_VISUAL", `${path}.numbers`, `the relation ${String(input.relation)} needs ${relation.bounds} lesson number(s) for its boundaries`);
-  const bounds = numbers.slice(0, relation.bounds).map((number, index) => ({ number, definition: numberDefinition(plan, number, `${path}.numbers[${index}]`) }));
-  if (bounds.length === 2 && !(bounds[0].definition.initial < bounds[1].definition.initial)) {
+  const bounds2 = numbers.slice(0, relation.bounds).map((number, index) => ({ number, definition: numberDefinition(plan, number, `${path}.numbers[${index}]`) }));
+  if (bounds2.length === 2 && !(bounds2[0].definition.initial < bounds2[1].definition.initial)) {
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, "the first boundary (a) must be smaller than the second (b)");
   }
-  if (bounds.length === 2) {
-    const [first, second] = bounds.map(({ number, definition }) => [definition.initial, ...lessonValues(plan, number)]);
+  if (bounds2.length === 2) {
+    const [first, second] = bounds2.map(({ number, definition }) => [definition.initial, ...lessonValues(plan, number)]);
     if (!(Math.max(...first) < Math.min(...second))) {
       fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, "every value the lesson gives the first boundary (a) must stay smaller than every value it gives the second (b)");
     }
   }
-  const values = bounds.flatMap(({ definition }) => [definition.min, definition.max, definition.initial]);
-  const steps = bounds.map(({ definition }) => definition.student_control?.step).filter((step) => typeof step === "number" && step > 0);
-  const shown = bounds.flatMap(({ number, definition }) => [definition.initial, ...lessonValues(plan, number)]);
+  const values = bounds2.flatMap(({ definition }) => [definition.min, definition.max, definition.initial]);
+  const steps = bounds2.map(({ definition }) => definition.student_control?.step).filter((step) => typeof step === "number" && step > 0);
+  const shown = bounds2.flatMap(({ number, definition }) => [definition.initial, ...lessonValues(plan, number)]);
   const frame = numberLineFrame([...values, Math.min(...values) - 2, Math.max(...values) + 2], [...values, ...steps], shown, labelStyle, path, "tight");
   const at2 = (name) => {
     if (name === null) return null;
-    const bound = bounds[name === "a" ? 0 : 1];
+    const bound = bounds2[name === "a" ? 0 : 1];
     return { expression: variableAlias(bound.number), initial: bound.definition.initial };
   };
   const built = buildNumberLine({
@@ -27748,7 +28628,7 @@ function compileNumberLine(base, content, role, placement, plan, path) {
   const frame = numberLineFrame(values, grid, shown, labelStyle, path);
   const { step, subdivisions } = frame;
   const unit5 = step / subdivisions;
-  const whole2 = (value2) => onGrid(value2 / unit5, 1);
+  const whole2 = (value2) => onGrid2(value2 / unit5, 1);
   const reach = change ? Math.max(Math.abs(change.min), Math.abs(change.max)) : 0;
   const sliderStep = change?.student_control?.step;
   const hopsFit = change !== void 0 && [change.min, change.max, change.initial].every(whole2) && (sliderStep === void 0 || whole2(sliderStep)) && Math.ceil(reach / unit5 - 1e-9) <= NUMBER_LINE_LIMITS.hops;
@@ -27804,7 +28684,7 @@ function compileNumberLineSteps(base, content, role, placement, plan, path) {
   ];
   const frame = numberLineFrame(values, grid, shown, labelStyle, path);
   const unit5 = frame.step / frame.subdivisions;
-  const whole2 = (value2) => onGrid(value2 / unit5, 1);
+  const whole2 = (value2) => onGrid2(value2 / unit5, 1);
   const takes = moves.map((move, position) => move.student_control ? [move.min, move.max, move.initial] : [move.initial, ...lessonValues(plan, moveNumbers[position])]);
   const oneWay = takes.every((values2) => values2.every((value2) => value2 >= 0)) || takes.every((values2) => values2.every((value2) => value2 <= 0));
   const hops = oneWay && moves.every((move, position) => takes[position].every(whole2) && (move.student_control?.step === void 0 || whole2(move.student_control.step)) && Math.ceil(Math.max(...takes[position].map(Math.abs)) / unit5 - 1e-9) <= NUMBER_LINE_LIMITS.hops);
@@ -28865,6 +29745,24 @@ var SHARED_COMPILERS = {
   process_diagram: compileProcessDiagram
 };
 
+// src/plugins/route-b-compilers.ts
+var ROUTE_B_ARGS_FAULT = "LESSON_PLAN_COMPONENT_ARGS";
+function checkRouteBArgs(capability2, args, path) {
+  return checkComponentArgs(routeBDefinition(capability2), args, "", (at2, message) => fail2(ROUTE_B_ARGS_FAULT, `${path}${at2.replaceAll("/", ".")}`, message, capability2));
+}
+function compileRouteB(capability2) {
+  return (base, content, role, placement, _plan, path) => {
+    const args = content.parameters ?? {};
+    checkRouteBArgs(capability2, args, path);
+    return {
+      actions: [{ do: "write", as: base, kind: "component", role, place: placement, content: { component: capability2, args: structuredClone(args) } }],
+      whole: base,
+      parts: /* @__PURE__ */ new Map()
+    };
+  };
+}
+var ROUTE_B_COMPILERS = Object.fromEntries(ROUTE_B_COMPONENTS.map((capability2) => [capability2, compileRouteB(capability2)]));
+
 // src/plugins/compilers.ts
 var PLUGIN_COMPILERS = {
   math: MATH_COMPILERS,
@@ -28877,7 +29775,9 @@ var PLUGIN_COMPILERS = {
 var VISUAL_COMPILERS = {
   ...MATH_COMPILERS,
   ...PHYSICS_COMPILERS,
-  ...SHARED_COMPILERS
+  ...SHARED_COMPILERS,
+  // Route B components (decision 0032 trial): reached only when the trial offers them.
+  ...ROUTE_B_COMPILERS
 };
 
 // src/praise-arithmetic.ts
@@ -29122,6 +30022,13 @@ function praiseArithmetic(text6, options = {}) {
 }
 
 // src/lesson-plan-compiler.ts
+function canonicalJson(value2) {
+  if (Array.isArray(value2)) return `[${value2.map(canonicalJson).join(",")}]`;
+  if (value2 && typeof value2 === "object") {
+    return `{${Object.keys(value2).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value2[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value2);
+}
 var NUMBER_DRIVEN_KINDS = new Set(Object.values(LESSON_PLAN_CAPABILITY_REGISTRY).flatMap((recipe) => recipe.number_inputs?.length || recipe.card_moves ? recipe.output_kinds ?? [] : []));
 function normalizedVisualIdentity(content, includeNumbers = true) {
   const sourceParameters = content.parameters ?? {};
@@ -29538,6 +30445,7 @@ function compileLessonPlan(value2, options = {}) {
   const slotVisuals = /* @__PURE__ */ new Map();
   const slotCapabilities = /* @__PURE__ */ new Map();
   const cardSteps = /* @__PURE__ */ new Map();
+  const componentCards = /* @__PURE__ */ new Map();
   const cardMovesPlayed = [];
   const cardAddsKept = [];
   const cardPracticesBuilt = [];
@@ -29650,9 +30558,10 @@ function compileLessonPlan(value2, options = {}) {
           if (item.kind === "visual") {
             const visualContent = item.content;
             const identity = normalizedVisualIdentity(visualContent);
-            const ownCard = Number.isInteger(item.reusable_item) && recipeCardMoves(visualContent.capability) !== void 0;
+            const ownCard = Number.isInteger(item.reusable_item) && (recipeCardMoves(visualContent.capability) !== void 0 || isRouteBCapability(visualContent.capability));
             const existing = ownCard ? void 0 : reusableVisuals.get(identity);
-            if (item.distinct_visual && existing) {
+            const sameRouteBCard = item.distinct_visual && isRouteBCapability(visualContent.capability) && [...componentCards.values()].some((entry) => entry.capability === visualContent.capability && canonicalJson(entry.card.args) === canonicalJson(callComponent({ component: visualContent.capability, args: visualContent.parameters ?? {} }).args));
+            if (item.distinct_visual && (existing || sameRouteBCard)) {
               fail2(
                 "LESSON_PLAN_COURSE_VISUAL",
                 `${actionPath}.content.parameters`,
@@ -29688,6 +30597,14 @@ function compileLessonPlan(value2, options = {}) {
             if (Number.isInteger(item.reusable_item)) {
               slotVisuals.set(`${sectionIndex}:${item.reusable_item}`, visual);
               slotCapabilities.set(`${sectionIndex}:${item.reusable_item}`, visualContent.capability);
+              if (!existing && isRouteBCapability(visualContent.capability)) {
+                componentCards.set(`${sectionIndex}:${item.reusable_item}`, {
+                  slot: { section: sectionIndex, item: item.reusable_item },
+                  alias: visual.whole,
+                  capability: visualContent.capability,
+                  card: callComponent({ component: visualContent.capability, args: visualContent.parameters ?? {} })
+                });
+              }
             }
             if (visual.card && !existing) cardSteps.set(visual, 0);
             wholeTargets.set(alias, visual.whole);
@@ -29791,6 +30708,32 @@ function compileLessonPlan(value2, options = {}) {
           cardSteps.set(visual, to);
           cardMovesPlayed.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, target: item.to, step: to });
           actions.push(...visual.card.play(from, to).map((action) => ({ ...action, ...when })));
+        } else if (item.action === "set") {
+          const entry = componentCards.get(`${item.card.section}:${item.card.item}`);
+          if (!entry) {
+            viewAdjustments.push({ section: sectionIndex, reason: "set_left_out", detail: `${actionPath}: no component card drawn in section ${item.card.section}, item ${item.card.item}; left out` });
+            leftOut = true;
+            return;
+          }
+          const type = routeBParameterType(entry.capability, item.parameter);
+          if (!type) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
+          const field = ROUTE_B_VALUE_FIELDS[type];
+          const value3 = item[field];
+          if (value3 === void 0) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
+          const change = planLessonSet(
+            routeBDefinition(entry.capability),
+            entry.card,
+            item.parameter,
+            value3,
+            (at2, message) => fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${at2 === "value" ? field : "parameter"}`, message, entry.capability)
+          );
+          entry.card = change.card;
+          const PHASES2 = ["before_speech", "during_speech", "after_speech"];
+          const phase = (timing) => PHASES2.indexOf(String(timing ?? "during_speech"));
+          const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
+          const written = visual ? writtenHere.get(visual) : void 0;
+          const when = actionWhen(visual && writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
+          actions.push({ do: "set", target: `${entry.alias}.${item.parameter}`, value: value3, ...when });
         } else if (item.action === "card_add") {
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
           if (!visual?.adder) {
@@ -29877,6 +30820,7 @@ function compileLessonPlan(value2, options = {}) {
     }
     tasks.push(task);
   };
+  const componentTargets = /* @__PURE__ */ new Map();
   plan.sections.forEach((section, sectionOffset) => {
     const sectionPath = `$lessonPlan.sections[${sectionOffset}]`;
     section.student_activities?.forEach((activity, activityOffset) => {
@@ -29919,6 +30863,48 @@ function compileLessonPlan(value2, options = {}) {
         ...activity.hint_after_attempts ? { hint_after_attempts: activity.hint_after_attempts } : {},
         ...praise ? { success_message: praise } : {}
       };
+      if (activity.kind === "component_target") {
+        if (options.hold_component_targets) return;
+        const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
+        const leaveOut = (reason, detail) => programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
+        if (!entry) {
+          leaveOut("component_target_not_on_card", `no component card drawn in section ${activity.card.section}, item ${activity.card.item}`);
+          return;
+        }
+        const type = routeBParameterType(entry.capability, activity.parameter);
+        if (!type) {
+          leaveOut("component_target_parameter", `'${activity.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the learner can set`);
+          return;
+        }
+        const field = ROUTE_B_VALUE_FIELDS[type];
+        const value3 = activity[field];
+        if (value3 === void 0) {
+          leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`);
+          return;
+        }
+        const earlier = componentTargets.get(entry.alias) ?? [];
+        const verdict = checkComponentTarget(componentTaskStart(entry.card, earlier), activity.parameter, value3);
+        if (verdict !== true) {
+          leaveOut(`component_target_${verdict.code}`, verdict.reason);
+          return;
+        }
+        const before = tasks.length;
+        addTask({
+          ...common,
+          allowed_operations: [{ kind: "parameter_change", node: entry.alias, parameter: activity.parameter }],
+          completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value: value3 }
+        }, droppedPraise);
+        if (tasks.length > before) {
+          componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value: value3 }]);
+          if (activity.invitation) {
+            const beat = steps[sectionOffset]?.beats.at(-1);
+            const said = beat ? joinSpoken(beat.say, namedNumbers(activity.invitation, plan)) : void 0;
+            if (beat && said.length <= SAY_MAX) beat.say = said;
+            else programAdjustments.push({ section: sectionOffset + 1, kind: "invitation_removed", reason: "invitation_too_long", task: taskAlias, detail: `${taskAlias} (${activityPath}.invitation): the section's last line with it would pass ${SAY_MAX} characters; the task is kept without it` });
+          }
+        }
+        return;
+      }
       if (activity.kind === "card_practice") {
         const slot = `${activity.card.section}:${activity.card.item}`;
         const visual = slotVisuals.get(slot);
@@ -30097,7 +31083,8 @@ function compileLessonPlan(value2, options = {}) {
     ...cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {},
     ...withoutNumbers.size ? { pictures_without_numbers: [...withoutNumbers.values()] } : {},
     ...cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {},
-    ...cardAddsKept.length ? { card_adds: cardAddsKept } : {}
+    ...cardAddsKept.length ? { card_adds: cardAddsKept } : {},
+    ...componentCards.size ? { component_cards: [...componentCards.values()].map((entry) => ({ card: { ...entry.slot }, component: entry.capability, args: structuredClone(entry.card.args), learner_range: routeBLearnerRange(entry.capability, entry.card) })) } : {}
   };
 }
 function expressionReferencesVariable(expression, variable) {
@@ -30245,6 +31232,11 @@ function compileAndValidateLessonPlan(value2, options = {}) {
   }
   return compiled;
 }
+var SAY_MAX = 1200;
+function joinSpoken(said, more) {
+  if (!said?.trim()) return more;
+  return /[\u2014\u2026\u201c\u201d\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]$/u.test(said.trimEnd()) ? `${said.trimEnd()}${more}` : `${said.trimEnd()} ${more}`;
+}
 
 // src/lesson-plan-schema.ts
 var PROVIDER_SCHEMA_BUDGET_BYTES = 14e3;
@@ -30259,7 +31251,8 @@ function inlinedSchemaBytes(schema) {
   };
   return Buffer.byteLength(JSON.stringify(expand(schema, 0)));
 }
-var capabilityNames = LESSON_PLAN_CAPABILITY_NAMES;
+var capabilityNames = ALL_CAPABILITY_NAMES;
+var defaultOffer = LEGACY_CAPABILITY_NAMES;
 var timingNames = ["before_speech", "during_speech", "after_speech"];
 var deliveryNames = ["neutral", "patient", "encouraging", "careful", "emphatic"];
 var LESSON_PLAN_VISUAL_PARAMETER_NAMES = Object.fromEntries(
@@ -30566,6 +31559,37 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
       }, ["course_visual", ...Object.keys(entry.card_practice.properties), "goal", "hints"]);
     }
   }
+  const componentPositions = bootstrapPermissive ? allowedCapabilities.some(isRouteBCapability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [] : (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex && visual.use_sections.includes(sectionIndex) ? [index + 1] : []);
+  if (componentPositions.length) {
+    moves[ROUTE_B_SETS] = {
+      type: "array",
+      items: object({
+        timing: { enum: timingNames },
+        course_visual: { enum: componentPositions },
+        parameter: { type: "string" },
+        number: { type: "number" },
+        on: { type: "boolean" },
+        choice: { type: "string" }
+      }, ["course_visual", "parameter"])
+    };
+  }
+  const drawnComponents = bootstrapPermissive ? [] : (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability) && visual.create_section < sectionIndex && visual.use_sections.includes(sectionIndex) ? [index + 1] : []);
+  if (drawnComponents.length) {
+    const last = sectionIndex === (outline.sections?.length ?? 0);
+    practice[ROUTE_B_PRACTICE] = {
+      type: "array",
+      maxItems: 4,
+      items: object({
+        course_visual: { enum: drawnComponents },
+        parameter: { type: "string" },
+        number: { type: "number" },
+        on: { type: "boolean" },
+        choice: { type: "string" },
+        ...goalActivitySchema(),
+        ...last ? { invitation: { type: "string" } } : {}
+      }, ["course_visual", "parameter", "goal", "hints"])
+    };
+  }
   return { moves, practice };
 }
 function courseVisualCreatesSchema(outline, sectionIndex, allowedNumberIndexes) {
@@ -30675,23 +31699,24 @@ function outlineShape(value2) {
   }
   return outline;
 }
-function bootstrapPermissiveOutline(offered = capabilityNames) {
+function bootstrapPermissiveOutline(offered = defaultOffer) {
   return {
     sections: [{
       purpose: "combined first response",
       allowed_capabilities: [...offered],
       reusable_items: []
     }],
-    numbers: Array.from({ length: 16 }, () => ({ initial: 0, min: 0, max: 1 }))
+    // Route B components take no lesson numbers (owner's question 4: outline numbers are dropped).
+    numbers: offered.some(isRouteBCapability) ? [] : Array.from({ length: 16 }, () => ({ initial: 0, min: 0, max: 1 }))
   };
 }
-function buildLessonPlanOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = capabilityNames) {
+function buildLessonPlanOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
   return vertexCompatible(lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded, offered));
 }
-function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = capabilityNames) {
+function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -30705,7 +31730,7 @@ function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, exclude
     }, ["disposition", "learner_response", "course"])
   });
 }
-function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = capabilityNames) {
+function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -30714,7 +31739,7 @@ function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = capa
     first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
   }, ["outline", "first_section"])));
 }
-function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = capabilityNames) {
+function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -30729,7 +31754,7 @@ function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offer
     course
   }, ["disposition", "learner_response", "course"])));
 }
-function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = capabilityNames) {
+function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -30749,7 +31774,7 @@ function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0,
     course
   }, ["disposition", "learner_response", "image_observation", "course"])));
 }
-function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = capabilityNames) {
+function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -30768,18 +31793,19 @@ function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, e
     }, ["disposition", "learner_response", "image_observation", "course"])
   });
 }
-function outlineFeatures(excluded, offered = capabilityNames) {
+function outlineFeatures(excluded, offered = defaultOffer) {
   const kept = offered.filter((name) => !excluded.includes(name));
-  if (kept.length === capabilityNames.length) return LESSON_PLAN_VISUAL_FEATURES;
-  return LESSON_PLAN_VISUAL_FEATURES.filter((feature) => kept.some((name) => LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features.includes(feature)));
+  if (kept.length === defaultOffer.length && kept.every((name) => defaultOffer.includes(name))) return LESSON_PLAN_VISUAL_FEATURES;
+  return ALL_VISUAL_FEATURES.filter((feature) => kept.some((name) => LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features.includes(feature)));
 }
-function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = [], offered = capabilityNames) {
+function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = [], offered = defaultOffer) {
   const features = outlineFeatures(excluded, offered);
   return object({
     title: string(160),
     goals: { type: "array", minItems: 1, maxItems: 8, items: string(480) },
     teaching_strategies: { type: "array", maxItems: 16, items: string(240) },
-    numbers: { type: "array", maxItems: 16, items: numberSchema() },
+    // Route B trial (owner's question 4): no outline numbers; each component call holds its own parameters.
+    ...offered.some(isRouteBCapability) ? {} : { numbers: { type: "array", maxItems: 16, items: numberSchema() } },
     ...requestPartCount > 0 ? {
       request_coverage: {
         type: "array",
@@ -30804,9 +31830,11 @@ function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = [], offer
             items: { enum: features }
           },
           use_sections: { type: "array", maxItems: 24, items: integer(1, 24) },
+          // Route B trial: the section that first draws the picture, stated (owner, 2026-12-06, Step 6's RB-06/RB-07).
+          ...offered.some(isRouteBCapability) ? { first_drawn_section: integer(1, 24) } : {},
           relation: { enum: ["primary", "supporting", "comparison"] },
           related_visual: integer(1, 32)
-        }, ["required_features", "use_sections", "relation"])
+        }, ["required_features", "use_sections", ...offered.some(isRouteBCapability) ? ["first_drawn_section"] : [], "relation"])
       }
     } : {},
     sections: {
@@ -30843,8 +31871,29 @@ function answerActivitiesSchema() {
     }, ["prompt", "answer", "check", "hints"])
   };
 }
-function buildLessonPlanPracticeJsonSchema() {
-  return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
+function buildLessonPlanPracticeJsonSchema(componentPositions = [], withAnswers = true) {
+  if (!componentPositions.length) return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
+  return vertexCompatible(practiceShape(componentPositions, withAnswers));
+}
+function coerceLessonPlanPracticeModelNumbers(value2, componentPositions, drops, withAnswers = true) {
+  return coerceModelNumbers(value2, practiceShape(componentPositions, withAnswers), "$lessonPlanPractice", drops);
+}
+function practiceShape(componentPositions, withAnswers = true) {
+  return object({
+    ...withAnswers ? { answer_activities: answerActivitiesSchema() } : {},
+    [ROUTE_B_PRACTICE]: {
+      type: "array",
+      maxItems: 4,
+      items: object({
+        course_visual: { enum: [...componentPositions] },
+        parameter: { type: "string" },
+        number: { type: "number" },
+        on: { type: "boolean" },
+        choice: { type: "string" },
+        ...goalActivitySchema()
+      }, ["course_visual", "parameter", "goal", "hints"])
+    }
+  }, [withAnswers ? "answer_activities" : ROUTE_B_PRACTICE]);
 }
 function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allowedNumberIndexes, taskNumberIndexes, cardPositions) {
   return vertexCompatible(lessonPlanSectionDraftShapeJsonSchema(
@@ -30999,7 +32048,7 @@ function coerceLessonPlanSectionModelNumbers(value2, outlineValue, sectionIndex,
     drops
   );
 }
-function coerceLessonPlanBootstrapSectionModelNumbers(value2, drops, offered = capabilityNames) {
+function coerceLessonPlanBootstrapSectionModelNumbers(value2, drops, offered = defaultOffer) {
   return coerceModelNumbers(
     value2,
     lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
@@ -31336,7 +32385,53 @@ var SECTION_FACTS = Object.assign(/* @__PURE__ */ Object.create(null), MATH_SECT
 
 // src/lesson-plan-generation.ts
 var ANSWER_ACTIVITY_RULE = "answer \u53EA\u5199\u4E00\u4E2A\u6570\uFF08\u6574\u6570\u3001\u5C0F\u6570\u3001\u5206\u6570 3/4\u3001\u5E26\u5206\u6570 2 3/4\uFF09\uFF0C\u4E0D\u5E26\u5355\u4F4D\u6216 %\uFF0C\u767E\u5206\u6570\u9898\u5199\u767E\u5206\u53F7\u524D\u7684\u6570\u5E76\u628A % \u5199\u5165 unit\uFF1Bcheck \u5199\u53EA\u542B\u6570\u5B57\u7684\u7B97\u5F0F\uFF08\u5982 2*3/4\uFF09\uFF0C\u7A0B\u5E8F\u6838\u5BF9\u5B83\u4E0E answer \u76F8\u7B49\uFF1B\u7ED3\u679C\u8981\u56DB\u820D\u4E94\u5165\u65F6 answer \u5199\u6210\u5C0F\u6570\uFF08\u5982 11.21\u30012.0\uFF09\uFF0C\u9898\u76EE\u5199\u660E\u4FDD\u7559\u51E0\u4F4D\u5C0F\u6570\uFF0C\u7A0B\u5E8F\u6309\u4F4D\u6570\u6838\u5BF9\uFF1B\u9898\u76EE\u8981\u6C42\u6700\u7B80\u5206\u6570\u65F6 simplest_fraction \u5FC5\u987B\u4E3A true\uFF0C\u5426\u5219\u6CA1\u7EA6\u5206\u7684\u7B54\u6848\u4E5F\u7B97\u5BF9\uFF1Bunit \u53EA\u5199\u5355\u4F4D\uFF0C\u6CA1\u6709\u5C31\u7701\u7565\uFF1Bhints \u5199 1\u20132 \u6761\u4E0D\u7ED9\u51FA\u7B54\u6848\u7684\u63D0\u793A\u3002";
-var outlineSystemPrompt = (visualsOffered) => [
+var ROUTE_B_COMPONENT_LINES = [
+  `- visual_recipes \u4E3A [\u540D\u79F0,[],\u8BF4\u660E]\uFF1A\u6BCF\u4E2A\u662F\u4E00\u4E2A\u7EC4\u4EF6\uFF0C\u8BF4\u660E\u5199\u5B83\u753B\u4EC0\u4E48\uFF0C\u5E76\u5217\u51FA\u5B83\u7684\u53C2\u6570\u53CA\u542B\u4E49\uFF08Parameters\uFF09\u3002`,
+  `- course_visuals \u7684 required_features \u5199\u6240\u9009\u7EC4\u4EF6\u7684\u540D\u79F0\uFF0C\u53EA\u5217\u5FC5\u8981\u753B\u9762\uFF1B\u540E\u7EED\u590D\u7528\uFF0C\u786E\u9700\u5E76\u6392\u624D\u5EFA comparison\uFF0Csupporting/comparison \u6307\u5411\u8F83\u65E9\u753B\u9762\u3002`,
+  `- \u9009\u62E9\u7EC4\u4EF6\u65F6\uFF0C\u4EE5\u672C\u8282\u9700\u8981\u5C55\u793A\u7684\u6570\u5B66\u5173\u7CFB\u4E3A\u4F9D\u636E\uFF1B\u4E0D\u80FD\u4EC5\u56E0\u8BB2\u89E3\u4E2D\u51FA\u73B0\u67D0\u4E2A\u6570\u5B66\u5BF9\u8C61\uFF0C\u5C31\u9009\u7528\u753B\u5B83\u7684\u7EC4\u4EF6\u3002`,
+  `- \u76EE\u5F55\u4E0D\u5199\u6570\u503C\uFF1A\u753B\u9762\u4E0A\u7684\u6570\u90FD\u662F\u7EC4\u4EF6\u7684\u53C2\u6570\uFF0C\u5728\u5404\u8282\u521B\u5EFA\u7EC4\u4EF6\u65F6\u5199\u51FA\u3002`,
+  `- course_visuals \u7684 first_drawn_section \u662F\u7B2C\u4E00\u6B21\u753B\u51FA\u8FD9\u4E2A\u753B\u9762\u7684\u8282\uFF0Cuse_sections \u662F\u7528\u5230\u5B83\u7684\u5404\u8282\u3002`
+];
+var ROUTE_B_OUTLINE_PROMPT = [
+  `\u8BBE\u8BA1\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID \u6216\u81EA\u7531\u5BF9\u8C61\u540D\u3002`,
+  ...ROUTE_B_COMPONENT_LINES,
+  `- request_coverage \u4F9D request_parts \u987A\u5E8F\u8986\u76D6\uFF1A\u53EF\u5B9E\u73B0\u5199 teach+\u7AE0\u8282\u3002\u53EA\u662F\u8981\u6C42\u7684\u4E92\u52A8\u6216\u753B\u9762\u5F62\u5F0F\u505A\u4E0D\u5230\uFF08\u5982\u53EF\u81EA\u7531\u62D6\u52A8\u9876\u70B9\u7684\u4EFB\u610F\u4E09\u89D2\u5F62\uFF09\uFF0C\u4F46\u6570\u5B66\u5185\u5BB9\u80FD\u7528\u5DF2\u6709\u753B\u9762\u8BB2\u5BF9\u65F6\uFF0C\u5199 teach \u5E76\u6362\u6210\u53EF\u5B9E\u73B0\u7684\u753B\u9762\uFF0C\u5728\u7B2C\u4E00\u8282\u65C1\u767D\u91CC\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6362\u6210\u4E86\u4EC0\u4E48\uFF1B\u53EA\u6709\u6570\u5B66\u5185\u5BB9\u672C\u8EAB\u65E0\u6CD5\u6B63\u786E\u5448\u73B0\u65F6\u624D\u5199 unsupported\u3001\u7A7A\u7AE0\u8282\u53CA\u539F\u56E0\uFF0C\u7981\u6B62\u9519\u8BEF\u66FF\u4EE3\u3002`,
+  `- \u6309\u72EC\u7ACB\u6559\u5B66\u76EE\u6807\u548C\u5B66\u4E60\u8FDB\u7A0B\u5206\u8282\uFF0C\u4E0D\u6309\u4E3B\u9898\u6570\u6216\u753B\u9762\u6570\u5206\u8282\u3002\u6BCF\u8282\u53EA\u627F\u62C5\u4E00\u4E2A\u5B8C\u6210\u540E\u53EF\u9A8C\u8BC1\u7684\u76EE\u6807\uFF1B\u8FDE\u7EED\u63A8\u5BFC\u53CA\u987B\u540C\u6B65\u89C2\u5BDF\u7684\u753B\u9762\u7559\u5728\u540C\u4E00\u8282\u7684\u591A\u4E2A moment\u3002\u7B80\u5355\u95EE\u9898\u80FD\u56F4\u7ED5\u4E00\u4E2A\u76EE\u6807\u8BB2\u6E05\u65F6\u7528 1 \u8282\uFF1B\u82E5\u987B\u5206\u522B\u5EFA\u7ACB\u76F4\u89C9\u3001\u7EA0\u9519\u6216\u89E3\u91CA\u539F\u7406\u3001\u63A8\u5BFC\u6216\u6F14\u793A\u3001\u5E94\u7528\u3001\u68C0\u67E5\u638C\u63E1\u4E2D\u7684\u591A\u4E2A\u76EE\u6807\uFF0C\u62C6\u6210 2\u20134 \u8282\u3002\u4E0D\u8981\u4E3A\u51D1\u8282\u6570\u91CD\u590D\u5F00\u573A\u3001\u5B9A\u4E49\u6216\u603B\u7ED3\uFF0C\u4E5F\u4E0D\u8981\u628A\u672C\u5E94\u72EC\u7ACB\u7684\u63A8\u5BFC\u3001\u5E94\u7528\u548C\u68C0\u67E5\u5168\u585E\u8FDB\u4E00\u8282\u3002\u6BCF\u8282\u90FD\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u540E\u9762\u7684\u8282\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u7ECF\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u6CA1\u6709\u65B0\u4E1C\u897F\u7684\u8282\u4E0D\u8981\u89C4\u5212\u3002\u4E3A\u4EC0\u4E48\u987B\u63A8\u5BFC\uFF0C\u600E\u4E48\u7B97\u987B\u6B65\u9AA4\u4E0E\u68C0\u9A8C\uFF0C\u662F\u4EC0\u4E48\u987B\u76F4\u89C9\u4E0E\u8FB9\u754C\u3002\u4E0D\u731C\u5E74\u7EA7\uFF1Bclose \u53EA\u603B\u7ED3\u3002`,
+  `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
+].join("\n");
+var ROUTE_B_PARAMETER_LINE = `- \u7EC4\u4EF6\u7684 content.parameters \u6309\u5B83\u7684\u8BF4\u660E\uFF08Parameters\uFF09\u5199\uFF1A\u5FC5\u9700\u7684\u90FD\u5199\uFF0C\u53EF\u9009\u7684\u9700\u8981\u65F6\u624D\u5199\uFF1B\u4E0D\u5199\u8BF4\u660E\u91CC\u6CA1\u6709\u7684\u53C2\u6570\u3002rows \u4F9D\u6B21\u662F\u5404\u884C\uFF0C\u7A0B\u5E8F\u6309\u987A\u5E8F\u628A\u5B83\u4EEC\u547D\u540D\u4E3A r1\u3001r2\u2026\u3002`;
+var ROUTE_B_SETS_LINE = `- sets \u6539\u53D8\u677F\u4E0A\u4E00\u5F20\u7EC4\u4EF6\u5361\u7247\u7684\u4E00\u4E2A\u53C2\u6570\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08rows \u4E2D\u4E00\u884C\u7684\u503C\u5199 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\u3002\u6570\u9010\u6E10\u53D8\u5230\u65B0\u503C\uFF0C\u5176\u4F59\u7ACB\u5373\u5207\u6362\uFF1B\u8FDE\u7EED\u6F14\u793A\u627F\u63A5\u5361\u7247\u6B64\u523B\u7684\u53C2\u6570\uFF1B\u503C\u5DF2\u662F\u6B64\u523B\u7684\u503C\u5219\u4E0D\u5199\u3002visuals_for_section \u91CC\u5361\u7247\u7684 now \u662F\u5B83\u6B64\u523B\u7684\u53C2\u6570\u3002`;
+var ROUTE_B_PRACTICE_LINE = `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002\u8BFE\u540E\u7EC3\u4E60\u4E0D\u662F\u6BCF\u8282\u90FD\u8981\u6709\uFF1B\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u5728 component_activities\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u548C\u503C\u7684\u5199\u6CD5\u4E0E sets \u76F8\u540C\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002visuals_for_section \u91CC\u5361\u7247\u7684 learner_range \u662F\u5B66\u751F\u6B64\u523B\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002`;
+var ROUTE_B_INVITATION_LINE = `- component_activities \u7684 invitation \u662F\u8FD9\u9053\u7EC3\u4E60\u7684\u4E00\u53E5\u8BFE\u540E\u9080\u8BF7\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u2026\u2026\u201D\uFF09\uFF0C\u53EA\u8BF4\u8981\u505A\u7684\u9898\uFF0C\u4E0D\u8BF4\u63A7\u4EF6\u6216\u600E\u4E48\u64CD\u4F5C\uFF1B\u7EC3\u4E60\u6210\u7ACB\u65F6\uFF0C\u7A0B\u5E8F\u628A\u5B83\u63A5\u5728\u672C\u8282\u6700\u540E\u4E00\u4E2A moment \u7684\u65C1\u767D\u4E4B\u540E\u3002`;
+var routeBSectionPrompt = (last) => [
+  `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
+  `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
+  `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
+  ROUTE_B_PARAMETER_LINE,
+  `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
+  `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
+  ROUTE_B_SETS_LINE,
+  ROUTE_B_PRACTICE_LINE,
+  ...last ? [ROUTE_B_INVITATION_LINE] : [],
+  `- \u601D\u8003\u9898\u8BFE\u4E2D\u53EA\u95EE\u4E0D\u7B54\uFF1B\u9898\u4E0E\u53C2\u8003\u7B54\u6848\u5199\u5165 reflection_activities\uFF0C\u8BFE\u540E\u4EE5\u6536\u8D77\u7684\u7B54\u6848\u5361\u7247\u51FA\u73B0\u3002`,
+  `- \u672C\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\uFF0C\u5199 1 \u9053 answer_activities \u8BA9\u5B66\u751F\u8BFE\u540E\u586B\u6570\uFF1A\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u8BFE\u4E2D\u4E0D\u8BF4\u7B54\u6848\u3002${ANSWER_ACTIVITY_RULE}`,
+  `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
+].join("\n");
+var ROUTE_B_FIRST_SECTION_PROMPT = [
+  `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
+  `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
+  `- first_section \u53EA\u5199 moments\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
+  `- \u7B2C\u4E00\u8282\u65B0\u753B\u9762\u5199\u5165 moment.visual_creates\uFF1Bcourse_visual \u5F15\u7528 outline.course_visuals \u7684\u4ECE1\u5F00\u59CB\u4F4D\u7F6E\uFF1B\u590D\u7528\u753B\u9762\u4E0D\u91CD\u5EFA\u3002`,
+  ROUTE_B_PARAMETER_LINE,
+  `- \u7B2C\u4E00\u8282\u516C\u5F0F/\u7B14\u8BB0\u5199\u5165 moment.math_creates/note_creates\uFF1B\u53EF\u590D\u7528\u9879\u7528 reusable_item \u5F15\u7528\u76EE\u5F55\u4E2D\u4ECE1\u5F00\u59CB\u7684\u4F4D\u7F6E\uFF0C\u4E34\u65F6\u9879\u4E0D\u586B\u3002\u7A0B\u5E8F\u751F\u6210\u7A33\u5B9A\u5F15\u7528\u3002`,
+  `- first_section \u4F7F\u7528 outline \u4E2D\u753B\u9762\u7684\u5148\u540E\u987A\u5E8F\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u3001\u5BF9\u8C61\u5F15\u7528\u3001course_visual_creates \u6216 reusable_board_creates\u3002`,
+  `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
+  `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
+  ROUTE_B_SETS_LINE,
+  `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002`
+].join("\n");
+var outlineSystemPrompt = (offered) => offered.some(isRouteBCapability) ? ROUTE_B_OUTLINE_PROMPT : outlineSystemPromptLegacy(offered.length > 0);
+var outlineSystemPromptLegacy = (visualsOffered) => [
   `\u8BBE\u8BA1\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u7EC4\u4EF6\u540D\u6216\u81EA\u7531\u5BF9\u8C61\u540D\u3002`,
   ...visualsOffered ? [
     `- \u9700\u8981\u540C\u6B65\u5BF9\u7167\u7684\u56FE\u590D\u7528\u540C\u4E00\u5171\u4EAB\u6570\u503C\uFF0C\u5E76\u901A\u8FC7 supporting/comparison \u58F0\u660E\u5173\u8054\uFF1B\u4E0D\u8981\u7528\u4E24\u4E2A\u72EC\u7ACB main \u56FE\u8868\u793A\u540C\u4E00\u8054\u52A8\u5173\u7CFB\u3002`,
@@ -31351,7 +32446,7 @@ var outlineSystemPrompt = (visualsOffered) => [
   `- \u6309\u72EC\u7ACB\u6559\u5B66\u76EE\u6807\u548C\u5B66\u4E60\u8FDB\u7A0B\u5206\u8282\uFF0C\u4E0D\u6309\u4E3B\u9898\u6570\u6216\u753B\u9762\u6570\u5206\u8282\u3002\u6BCF\u8282\u53EA\u627F\u62C5\u4E00\u4E2A\u5B8C\u6210\u540E\u53EF\u9A8C\u8BC1\u7684\u76EE\u6807\uFF1B\u8FDE\u7EED\u63A8\u5BFC\u53CA\u987B\u540C\u6B65\u89C2\u5BDF\u7684\u753B\u9762\u7559\u5728\u540C\u4E00\u8282\u7684\u591A\u4E2A moment\u3002\u7B80\u5355\u95EE\u9898\u80FD\u56F4\u7ED5\u4E00\u4E2A\u76EE\u6807\u8BB2\u6E05\u65F6\u7528 1 \u8282\uFF1B\u82E5\u987B\u5206\u522B\u5EFA\u7ACB\u76F4\u89C9\u3001\u7EA0\u9519\u6216\u89E3\u91CA\u539F\u7406\u3001\u63A8\u5BFC\u6216\u6F14\u793A\u3001\u5E94\u7528\u3001\u68C0\u67E5\u638C\u63E1\u4E2D\u7684\u591A\u4E2A\u76EE\u6807\uFF0C\u62C6\u6210 2\u20134 \u8282\u3002\u4E0D\u8981\u4E3A\u51D1\u8282\u6570\u91CD\u590D\u5F00\u573A\u3001\u5B9A\u4E49\u6216\u603B\u7ED3\uFF0C\u4E5F\u4E0D\u8981\u628A\u672C\u5E94\u72EC\u7ACB\u7684\u63A8\u5BFC\u3001\u5E94\u7528\u548C\u68C0\u67E5\u5168\u585E\u8FDB\u4E00\u8282\u3002\u6BCF\u8282\u90FD\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u540E\u9762\u7684\u8282\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u7ECF\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u6CA1\u6709\u65B0\u4E1C\u897F\u7684\u8282\u4E0D\u8981\u89C4\u5212\u3002\u4E3A\u4EC0\u4E48\u987B\u63A8\u5BFC\uFF0C\u600E\u4E48\u7B97\u987B\u6B65\u9AA4\u4E0E\u68C0\u9A8C\uFF0C\u662F\u4EC0\u4E48\u987B\u76F4\u89C9\u4E0E\u8FB9\u754C\u3002\u4E0D\u731C\u5E74\u7EA7\uFF1Bclose \u53EA\u603B\u7ED3\u3002`,
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var sectionSystemPrompt = (offered) => [
+var sectionSystemPrompt = (offered, last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last) : [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
@@ -31369,7 +32464,7 @@ var sectionSystemPrompt = (offered) => [
   promptSlot("section.constructions"),
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var bootstrapFirstSectionPrompt = (offered) => [
+var bootstrapFirstSectionPrompt = (offered) => offered.some(isRouteBCapability) ? ROUTE_B_FIRST_SECTION_PROMPT : [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
   `- first_section \u53EA\u5199 moments \u4EE5\u53CA\u53EF\u9009\u7684 card_activities\u3001number_activities\u3001scene3d_activities\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
@@ -31403,6 +32498,14 @@ var PRACTICE_SYSTEM_PROMPT = `\u5B66\u751F\u521A\u5B66\u5B8C lesson.taught \u91C
 - \u8FD9\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\u5199 1\u20132 \u9053\uFF0C\u5426\u5219\u8FD4\u56DE\u7A7A\u6570\u7EC4\u3002\u9898\u76EE\u53EA\u8003\u8FD9\u8282\u8BB2\u8FC7\u7684\u65B9\u6CD5\uFF0C\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u96BE\u5EA6\u548C\u8BFE\u4E2D\u4F8B\u5B50\u76F8\u5F53\u3002
 - ${ANSWER_ACTIVITY_RULE}
 \u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`;
+var ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT = `\u5B66\u751F\u521A\u5B66\u5B8C lesson.taught \u91CC\u7684\u8FD9\u8282\u8BFE\u3002\u53EA\u5199\u8BFE\u540E\u7EC3\u4E60\uFF0C\u4E0D\u5199\u8BB2\u89E3\u3002
+- \u53EF\u4EE5\u5728 component_activities \u91CC\u7559\u5361\u7247\u4E0A\u7684\u7EC3\u4E60\uFF0C\u4E5F\u53EF\u4EE5\u8FD4\u56DE\u7A7A\u6570\u7EC4\uFF1Acourse_visual \u662F component_cards \u91CC\u7684\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08rows \u4E2D\u4E00\u884C\u7684\u503C\u5199 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\u3002component_cards \u91CC\u5361\u7247\u7684 now \u662F\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0Clearner_range \u662F\u5B66\u751F\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230 now\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002
+\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`;
+var ROUTE_B_PRACTICE_SYSTEM_PROMPT = `\u5B66\u751F\u521A\u5B66\u5B8C lesson.taught \u91CC\u7684\u8FD9\u4E00\u8282\u8BFE\u3002\u53EA\u5199\u8BFE\u540E\u7EC3\u4E60\uFF0C\u4E0D\u5199\u8BB2\u89E3\u3002
+- \u8FD9\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\uFF0C\u53EF\u4EE5\u5199 1\u20132 \u9053 answer_activities \u8BFE\u540E\u586B\u6570\u9898\uFF0C\u5426\u5219\u8FD4\u56DE\u7A7A\u6570\u7EC4\u3002\u9898\u76EE\u53EA\u8003\u8FD9\u8282\u8BB2\u8FC7\u7684\u65B9\u6CD5\uFF0C\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u96BE\u5EA6\u548C\u8BFE\u4E2D\u4F8B\u5B50\u76F8\u5F53\u3002
+- ${ANSWER_ACTIVITY_RULE}
+- \u4E5F\u53EF\u4EE5\u5728 component_activities \u91CC\u7559\u5361\u7247\u4E0A\u7684\u7EC3\u4E60\uFF1Acourse_visual \u662F component_cards \u91CC\u7684\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08rows \u4E2D\u4E00\u884C\u7684\u503C\u5199 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\u3002component_cards \u91CC\u5361\u7247\u7684 now \u662F\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0Clearner_range \u662F\u5B66\u751F\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230 now\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002
+\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`;
 var LATER_SECTION_RECORD_RULE = `course_and_section.previous_sections[].taught \u662F\u524D\u9762\u5404\u8282\u5B9E\u9645\u8BB2\u8FC7\u7684\u5185\u5BB9\uFF08\u65C1\u767D\u3001\u677F\u4E66\u3001\u753B\u9762\u53CA\u6570\u503C\u53D8\u5316\uFF09\uFF0Clearner_turn \u662F\u5DF2\u7559\u7684\u8BFE\u540E\u7EC3\u4E60\uFF0Cpictures_now \u662F\u753B\u9762\u6B64\u523B\u663E\u793A\u7684\u6570\u503C\u3002\u672C\u8282\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u4E0D\u91CD\u590D\u5DF2\u7559\u8FC7\u7684\u7EC3\u4E60\u3002`;
 var LATER_SECTION_EXPERIENCE_RULE = `\u8FD9\u8282\u8BFE\u53EF\u80FD\u6CBF\u7528\u4E86\u8001\u5E08\u5728\u7B2C\u4E00\u8282\u63D0\u8D77\u7684\u4E00\u6BB5\u81EA\u5DF1\u7684\u7ECF\u5386\u4F5C\u4E3A\u60C5\u5883\u3002\u5982\u679C outline \u5199\u660E\u6CBF\u7528\uFF0C\u5C31\u6309 outline \u7EE7\u7EED\u8FD9\u4E2A\u60C5\u5883\uFF0C\u4E0D\u518D\u63D0\u65B0\u7684\u7ECF\u5386\uFF0C\u4E0D\u8865\u5145\u65B0\u7684\u5730\u70B9\u3001\u4EBA\u7269\u6216\u7ECF\u5386\uFF0C\u4E5F\u4E0D\u8BF4\u6210\u662F\u548C\u5B66\u751F\u4E00\u8D77\u7ECF\u5386\u7684\uFF1Boutline \u6CA1\u5199\u5C31\u4E0D\u63D0\u3002`;
 function withContextRules(systemPrompt, context) {
@@ -31417,7 +32520,7 @@ function withContextRules(systemPrompt, context) {
 
 ${rules.join("\n")}` : systemPrompt;
 }
-var bootstrapSystemPrompt = (offered) => `${outlineSystemPrompt(offered.length > 0)}
+var bootstrapSystemPrompt = (offered) => `${outlineSystemPrompt(offered)}
 
 ${bootstrapFirstSectionPrompt(offered)}
 
@@ -31429,21 +32532,21 @@ var admissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u6B63\u5C1D\u8BD
 \u53EA\u505A\u4E0A\u8FF0\u8BED\u4E49\u5224\u65AD\uFF0C\u4E0D\u4F7F\u7528\u5B57\u6570\u3001\u8BED\u8A00\u6216\u56FA\u5B9A\u5173\u952E\u8BCD\u4F5C\u4E3A\u89C4\u5219\u3002
 
 ${bootstrapSystemPrompt(offered)}`;
-var admissionOutlineSystemPrompt = (visualsOffered) => `\u7528\u6237\u6B63\u5C1D\u8BD5\u4ECE\u6587\u5B57\u8F93\u5165\u6216\u8BED\u97F3\u8F93\u5165\u5F00\u59CB\u4E00\u6574\u8282\u767D\u677F\u8BFE\u7A0B\u3002\u5148\u5224\u65AD\u5F53\u524D\u5185\u5BB9\u662F\u5426\u8DB3\u4EE5\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\uFF0C\u4E0D\u8981\u4ECE\u53EF\u7528\u753B\u9762\u6216\u6570\u5B66\u80FD\u529B\u731C\u6D4B\u7528\u6237\u6CA1\u6709\u8868\u8FBE\u7684\u4E3B\u9898\u3002
+var admissionOutlineSystemPrompt = (offered) => `\u7528\u6237\u6B63\u5C1D\u8BD5\u4ECE\u6587\u5B57\u8F93\u5165\u6216\u8BED\u97F3\u8F93\u5165\u5F00\u59CB\u4E00\u6574\u8282\u767D\u677F\u8BFE\u7A0B\u3002\u5148\u5224\u65AD\u5F53\u524D\u5185\u5BB9\u662F\u5426\u8DB3\u4EE5\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\uFF0C\u4E0D\u8981\u4ECE\u53EF\u7528\u753B\u9762\u6216\u6570\u5B66\u80FD\u529B\u731C\u6D4B\u7528\u6237\u6CA1\u6709\u8868\u8FBE\u7684\u4E3B\u9898\u3002
 - generate_lesson\uFF1A\u7528\u6237\u63D0\u51FA\u4E86\u5B66\u4E60\u95EE\u9898\u3001\u89E3\u91CA\u8BF7\u6C42\uFF0C\u6216\u6E05\u695A\u8BF4\u51FA\u4E86\u60F3\u5B66\u4E60\u7684\u4E3B\u9898\u3002\u7B80\u77ED\u4F46\u660E\u786E\u7684\u4E3B\u9898\uFF08\u4F8B\u5982\u201C\u52FE\u80A1\u5B9A\u7406\u201D\uFF09\u4E5F\u5C5E\u4E8E\u8FD9\u4E00\u7C7B\u3002\u6B64\u65F6 course \u5FC5\u987B\u5305\u542B\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0Clearner_response \u7559\u7A7A\u3002\u4E0D\u8981\u751F\u6210\u4EFB\u4F55\u4E00\u8282\u7684\u65C1\u767D\u6216\u677F\u4E66\u5185\u5BB9\u3002
 - clarify\uFF1A\u8FD9\u662F\u771F\u5B9E\u8BDD\u8BED\uFF0C\u4F46\u5185\u5BB9\u6B8B\u7F3A\u3001\u542B\u4E49\u4E0D\u6E05\u6216\u6CA1\u6709\u8BF4\u660E\u8981\u5B66\u4EC0\u4E48\uFF0C\u65E0\u6CD5\u53EF\u9760\u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\u3002\u6B64\u65F6 course \u5FC5\u987B\u4E3A null\uFF0C\u7528 learner_response \u7B80\u77ED\u8FFD\u95EE\u7528\u6237\u60F3\u5B66\u4E60\u4EC0\u4E48\u3002\u4F8B\u5982 \u201CThe book.\u201D \u5E94\u8FFD\u95EE\u7528\u6237\u60F3\u4E86\u89E3\u8FD9\u672C\u4E66\u7684\u4EC0\u4E48\u5185\u5BB9\uFF0C\u800C\u4E0D\u662F\u731C\u6210\u6570\u5B66\u8BFE\u7A0B\u3002
 - ignore\uFF1A\u53EA\u662F\u8BED\u6C14\u8BCD\u3001\u53E3\u5934\u586B\u5145\u6216\u6CA1\u6709\u53EF\u56DE\u5E94\u5185\u5BB9\u3002\u6B64\u65F6 course \u5FC5\u987B\u4E3A null\uFF0Clearner_response \u7559\u7A7A\u3002
 \u53EA\u505A\u4E0A\u8FF0\u8BED\u4E49\u5224\u65AD\uFF0C\u4E0D\u4F7F\u7528\u5B57\u6570\u3001\u8BED\u8A00\u6216\u56FA\u5B9A\u5173\u952E\u8BCD\u4F5C\u4E3A\u89C4\u5219\u3002
 
-${outlineSystemPrompt(visualsOffered)}`;
-var cameraAdmissionOutlineSystemPrompt = (visualsOffered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u6B64\u523B\u7684\u6444\u50CF\u5934\u753B\u9762\u3002\u53EA\u5728\u8FD9\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8BFB\u53D6\u56FE\u7247\u3002
+${outlineSystemPrompt(offered)}`;
+var cameraAdmissionOutlineSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u6B64\u523B\u7684\u6444\u50CF\u5934\u753B\u9762\u3002\u53EA\u5728\u8FD9\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8BFB\u53D6\u56FE\u7247\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u56FE\u7247\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\u3001\u54EA\u4E9B\u5730\u65B9\u4E0D\u786E\u5B9A\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u5982\u679C request_parts \u5DF2\u6E05\u695A\u8BF4\u660E\u5B66\u4E60\u4E3B\u9898\uFF0C\u4EE5\u6587\u5B57\u4E3A\u4E3B\uFF1B\u65E0\u5173\u80CC\u666F\u4E0D\u80FD\u6539\u53D8\u4E3B\u9898\u3002
 - \u5982\u679C request_parts \u4F7F\u7528\u201C\u8FD9\u4E2A\u3001\u8FD9\u91CC\u3001\u8FD9\u9053\u9898\u3001\u6211\u624B\u4E0A\u7684\u5185\u5BB9\u201D\u7B49\u6307\u4EE3\uFF0C\u4F7F\u7528 image_observation \u786E\u5B9A\u4E3B\u9898\u3002
 - \u56FE\u7247\u65E0\u6CD5\u770B\u6E05\u4E14\u6587\u5B57\u53C8\u4E0D\u80FD\u72EC\u7ACB\u786E\u5B9A\u4E3B\u9898\u65F6\uFF0C\u8FD4\u56DE clarify \u548C\u7B80\u77ED\u8FFD\u95EE\uFF0Ccourse \u5FC5\u987B\u4E3A null\u3002
 - \u56FE\u7247\u90E8\u5206\u53EF\u8BFB\u65F6\uFF0C\u628A\u4E0D\u786E\u5B9A\u5185\u5BB9\u4FDD\u7559\u5728 uncertainties \u4E2D\uFF0C\u4E0D\u8981\u628A\u731C\u6D4B\u5F53\u6210\u786E\u5B9A\u4E8B\u5B9E\u3002
 
-${admissionOutlineSystemPrompt(visualsOffered)}`;
+${admissionOutlineSystemPrompt(offered)}`;
 var cameraAdmissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u6B64\u523B\u7684\u6444\u50CF\u5934\u753B\u9762\u3002\u53EA\u5728\u8FD9\u4E00\u6B21\u8BF7\u6C42\u4E2D\u8BFB\u53D6\u56FE\u7247\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u56FE\u7247\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\u3001\u54EA\u4E9B\u5730\u65B9\u4E0D\u786E\u5B9A\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u5982\u679C request_parts \u5DF2\u6E05\u695A\u8BF4\u660E\u5B66\u4E60\u4E3B\u9898\uFF0C\u4EE5\u6587\u5B57\u4E3A\u4E3B\uFF1B\u65E0\u5173\u80CC\u666F\u4E0D\u80FD\u6539\u53D8\u4E3B\u9898\u3002
@@ -31452,14 +32555,14 @@ var cameraAdmissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA
 - \u56FE\u7247\u90E8\u5206\u53EF\u8BFB\u65F6\uFF0C\u628A\u4E0D\u786E\u5B9A\u5185\u5BB9\u4FDD\u7559\u5728 uncertainties \u4E2D\uFF0C\u4E0D\u8981\u628A\u731C\u6D4B\u5F53\u6210\u786E\u5B9A\u4E8B\u5B9E\u3002
 
 ${admissionBootstrapSystemPrompt(offered)}`;
-var selectionAdmissionOutlineSystemPrompt = (visualsOffered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u521A\u521A\u4ECE\u767D\u677F\u6846\u9009\u51FA\u7684\u624B\u5199\u5185\u5BB9\u56FE\u7247\uFF08\u5305\u542B\u624B\u5199\u7B14\u8FF9\uFF0C\u4E5F\u53EF\u80FD\u5305\u542B\u88AB\u624B\u5199\u5708\u9009/\u6846\u9009\u7684\u767D\u677F\u5361\u7247\u3001\u516C\u5F0F\u6216\u56FE\u8868\uFF09\u3002\u53EA\u8BFB\u53D6\u8FD9\u4E2A\u9009\u533A\uFF0C\u4E0D\u8981\u628A\u9009\u533A\u4E4B\u5916\u7684\u767D\u677F\u5185\u5BB9\u5F53\u4F5C\u8F93\u5165\u3002
+var selectionAdmissionOutlineSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u521A\u521A\u4ECE\u767D\u677F\u6846\u9009\u51FA\u7684\u624B\u5199\u5185\u5BB9\u56FE\u7247\uFF08\u5305\u542B\u624B\u5199\u7B14\u8FF9\uFF0C\u4E5F\u53EF\u80FD\u5305\u542B\u88AB\u624B\u5199\u5708\u9009/\u6846\u9009\u7684\u767D\u677F\u5361\u7247\u3001\u516C\u5F0F\u6216\u56FE\u8868\uFF09\u3002\u53EA\u8BFB\u53D6\u8FD9\u4E2A\u9009\u533A\uFF0C\u4E0D\u8981\u628A\u9009\u533A\u4E4B\u5916\u7684\u767D\u677F\u5185\u5BB9\u5F53\u4F5C\u8F93\u5165\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u9009\u533A\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\uFF08\u5305\u62EC\u767D\u677F\u5361\u7247\u4E2D\u7684\u6587\u5B57\u3001LaTeX\u516C\u5F0F\u3001\u56FE\u8868\u6216\u624B\u5199\u7B14\u8FF9\uFF09\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u9009\u533A\u662F\u7528\u6237\u660E\u786E\u6307\u5B9A\u7684\u5B66\u4E60\u5BF9\u8C61\u3002\u82E5\u7528\u6237\u7528\u624B\u5199\u7EBF\u6761/\u7B14\u8FF9\u5708\u51FA\u6216\u6307\u5411\u4E86\u67D0\u5F20\u5361\u7247/\u516C\u5F0F\uFF0C\u5E94\u91CD\u70B9\u7406\u89E3\u88AB\u5708\u51FA/\u6307\u5411\u7684\u767D\u677F\u5361\u7247\u4E0E\u6838\u5FC3\u77E5\u8BC6\u70B9\u3002request_parts \u4F7F\u7528\u201C\u8FD9\u4E2A\u3001\u8FD9\u91CC\u3001\u8FD9\u4E2A\u516C\u5F0F\u201D\u7B49\u6307\u4EE3\u65F6\uFF0C\u5FC5\u987B\u7ED3\u5408 image_observation \u4E0E request_parts \u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\u3002
 - \u5982\u679C request_parts \u5DF2\u7ECF\u7ED9\u51FA\u5177\u4F53\u6559\u5B66\u8981\u6C42\u6216\u9009\u4E2D\u7684\u767D\u677F\u5185\u5BB9\uFF0C\u5C06\u5B83\u4E0E\u9009\u533A\u5185\u5BB9\u5408\u5E76\u7406\u89E3\uFF1B\u4E0D\u8981\u7528\u65E0\u5173\u77E5\u8BC6\u66FF\u6362\u9009\u533A\u91CC\u7684\u8868\u8FBE\u5F0F\u3002
 - \u9009\u533A\u65E0\u6CD5\u770B\u6E05\u4E14\u6587\u5B57\u53C8\u4E0D\u80FD\u72EC\u7ACB\u786E\u5B9A\u4E3B\u9898\u65F6\uFF0C\u8FD4\u56DE clarify\uFF0C\u8981\u6C42\u7528\u6237\u91CD\u65B0\u6846\u9009\u6216\u5199\u5927\u4E00\u4E9B\uFF0Ccourse \u5FC5\u987B\u4E3A null\u3002
 - \u9009\u533A\u90E8\u5206\u53EF\u8BFB\u65F6\uFF0C\u628A\u4E0D\u786E\u5B9A\u5185\u5BB9\u4FDD\u7559\u5728 uncertainties \u4E2D\uFF0C\u4E0D\u8981\u628A\u731C\u6D4B\u5F53\u6210\u786E\u5B9A\u4E8B\u5B9E\u3002
 
-${admissionOutlineSystemPrompt(visualsOffered)}`;
+${admissionOutlineSystemPrompt(offered)}`;
 var selectionAdmissionBootstrapSystemPrompt = (offered) => `\u7528\u6237\u63D0\u4EA4\u4E86\u4E00\u6BB5\u6587\u5B57\u6216\u8BED\u97F3\uFF0C\u540C\u65F6\u9644\u5E26\u4E86\u4E00\u5F20\u521A\u521A\u4ECE\u767D\u677F\u6846\u9009\u51FA\u7684\u624B\u5199\u5185\u5BB9\u56FE\u7247\uFF08\u5305\u542B\u624B\u5199\u7B14\u8FF9\uFF0C\u4E5F\u53EF\u80FD\u5305\u542B\u88AB\u624B\u5199\u5708\u9009/\u6846\u9009\u7684\u767D\u677F\u5361\u7247\u3001\u516C\u5F0F\u6216\u56FE\u8868\uFF09\u3002\u53EA\u8BFB\u53D6\u8FD9\u4E2A\u9009\u533A\uFF0C\u4E0D\u8981\u628A\u9009\u533A\u4E4B\u5916\u7684\u767D\u677F\u5185\u5BB9\u5F53\u4F5C\u8F93\u5165\u3002
 - image_observation \u5FC5\u987B\u5FE0\u5B9E\u8BB0\u5F55\u9009\u533A\u662F\u5426\u770B\u6E05\u3001\u5B9E\u9645\u770B\u5230\u4E86\u4EC0\u4E48\uFF08\u5305\u62EC\u767D\u677F\u5361\u7247\u4E2D\u7684\u6587\u5B57\u3001LaTeX\u516C\u5F0F\u3001\u56FE\u8868\u6216\u624B\u5199\u7B14\u8FF9\uFF09\u3002\u4E0D\u8981\u8865\u5199\u56FE\u7247\u4E2D\u4E0D\u5B58\u5728\u7684\u9898\u76EE\u3001\u516C\u5F0F\u6216\u6587\u5B57\u3002
 - \u9009\u533A\u662F\u7528\u6237\u660E\u786E\u6307\u5B9A\u7684\u5B66\u4E60\u5BF9\u8C61\u3002\u82E5\u7528\u6237\u7528\u624B\u5199\u7EBF\u6761/\u7B14\u8FF9\u5708\u51FA\u6216\u6307\u5411\u4E86\u67D0\u5F20\u5361\u7247/\u516C\u5F0F\uFF0C\u5E94\u91CD\u70B9\u7406\u89E3\u88AB\u5708\u51FA/\u6307\u5411\u7684\u767D\u677F\u5361\u7247\u4E0E\u6838\u5FC3\u77E5\u8BC6\u70B9\u3002request_parts \u4F7F\u7528\u201C\u8FD9\u4E2A\u3001\u8FD9\u91CC\u3001\u8FD9\u4E2A\u516C\u5F0F\u201D\u7B49\u6307\u4EE3\u65F6\uFF0C\u5FC5\u987B\u7ED3\u5408 image_observation \u4E0E request_parts \u786E\u5B9A\u8BFE\u7A0B\u4E3B\u9898\u3002
@@ -31623,10 +32726,15 @@ function lowerModelOutline(value2, requestPartCount, offered, visualsOffered) {
     candidate.course_visuals = candidate.course_visuals.map((entry, visualIndex) => {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
       const visual = { ...entry };
+      const drawnAt = offered.some(isRouteBCapability) && Number.isInteger(visual.first_drawn_section) && Number(visual.first_drawn_section) > 0 ? Number(visual.first_drawn_section) : void 0;
+      delete visual.first_drawn_section;
       if (Array.isArray(visual.use_sections)) {
         const sections2 = visual.use_sections.filter((section2) => Number.isInteger(section2) && Number(section2) > 0).map(Number);
-        if (sections2.length > 0) visual.create_section = Math.min(...sections2);
-      }
+        if (drawnAt !== void 0) {
+          visual.create_section = drawnAt;
+          visual.use_sections = sections2.filter((section2) => section2 >= drawnAt);
+        } else if (sections2.length > 0) visual.create_section = Math.min(...sections2);
+      } else if (drawnAt !== void 0) visual.create_section = drawnAt;
       if (!Array.isArray(visual.required_features)) {
         throw new LessonPlanError(
           "LESSON_PLAN_CAPABILITY_REQUIREMENTS",
@@ -31637,7 +32745,8 @@ function lowerModelOutline(value2, requestPartCount, offered, visualsOffered) {
       {
         const featurePath = `$lessonPlanOutline.course_visuals[${visualIndex}].required_features`;
         const requestedFeatures = visual.required_features.map((feature, featureIndex) => {
-          if (typeof feature !== "string" || !LESSON_PLAN_VISUAL_FEATURES.includes(feature)) {
+          const known = offered.some(isRouteBCapability) ? ALL_VISUAL_FEATURES : LESSON_PLAN_VISUAL_FEATURES;
+          if (typeof feature !== "string" || !known.includes(feature)) {
             throw new LessonPlanError(
               "LESSON_PLAN_UNSUPPORTED_REQUIREMENT",
               `${featurePath}[${featureIndex}]`,
@@ -31721,7 +32830,7 @@ function lastBoardCreateKind(firstSection) {
   }
   return kind;
 }
-var CARD_COLLECTIONS = LESSON_PLAN_CAPABILITY_NAMES.flatMap((capability2) => {
+var CARD_COLLECTIONS = ALL_CAPABILITY_NAMES.flatMap((capability2) => {
   const entry = LESSON_PLAN_CAPABILITY_REGISTRY[capability2];
   return entry.card_moves || entry.card_practice || entry.card_additions ? [{ capability: capability2, moves: entry.card_moves, practice: entry.card_practice, additions: entry.card_additions }] : [];
 });
@@ -31801,8 +32910,8 @@ function lowerModelBoardContent(kind, value2, numberCount, numberLabels = []) {
   const hooks = typeof capability2 === "string" ? RECIPE_HOOKS[capability2] : void 0;
   const visualNumbers = Array.isArray(content.numbers) ? content.numbers.filter((number) => Number.isInteger(number)) : [];
   const forceNoNumbers = hooks?.lower_model_parameters?.(parameters3, { numberCount, numberLabels, visualNumbers })?.no_numbers === true;
-  if (typeof content.title === "string" && parameters3.title === void 0) parameters3.title = content.title;
-  if (typeof capability2 === "string" && capability2 in LESSON_PLAN_VISUAL_PARAMETER_NAMES) {
+  if (typeof content.title === "string" && parameters3.title === void 0 && !(typeof capability2 === "string" && isRouteBCapability(capability2))) parameters3.title = content.title;
+  if (typeof capability2 === "string" && !isRouteBCapability(capability2) && capability2 in LESSON_PLAN_VISUAL_PARAMETER_NAMES) {
     const allowedParameters = new Set(
       LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES[capability2]
     );
@@ -32113,6 +33222,13 @@ function sanitizeNonessentialVisuals(outlineValue, draftValues) {
             continue;
           }
           next.card = card;
+        } else if (next.action === "set") {
+          const card = normalizeCardSlot(next.card);
+          if (!card) {
+            adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:set" });
+            continue;
+          }
+          next.card = card;
         } else if (next.action === "create") {
           const reference = normalizeReference(next.placement?.reference, sectionNumber);
           if (next.placement && next.placement.reference && !reference) {
@@ -32158,6 +33274,12 @@ function sanitizeNonessentialVisuals(outlineValue, draftValues) {
           const card = normalizeCardSlot(activity.card);
           if (card) return [{ ...activity, card }];
           adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_practice" });
+          return [];
+        }
+        if (activity.kind === "component_target") {
+          const card = normalizeCardSlot(activity.card);
+          if (card) return [{ ...activity, card }];
+          adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:component_target" });
           return [];
         }
         const reference = normalizeReference(activity.reference, sectionNumber);
@@ -32764,7 +33886,11 @@ function earlierSectionsRecord(outline, drafts, dropped, slots, playedCardMoves 
   const end = walk.state;
   drafts.forEach((draft, draftAt) => {
     const kept = (draft.student_activities ?? []).filter((_activity, index) => !dropped(draftAt + 1)?.has(index));
-    if (kept.length) sections[draftAt].learner_turn = kept.map((activity) => ({ kind: activity.kind, prompt: activity.prompt }));
+    if (kept.length) sections[draftAt].learner_turn = kept.map((activity) => ({
+      kind: activity.kind,
+      prompt: activity.prompt,
+      ...activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number ?? activity.on ?? activity.choice } : {}
+    }));
   });
   return {
     sections,
@@ -32781,7 +33907,7 @@ function taughtContent(draft) {
     written: moment.actions.flatMap((action) => action.action === "create" && (action.kind === "math" || action.kind === "note") ? [action.content] : [])
   }));
 }
-function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), earlierDrafts = []) {
+function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), earlierDrafts = [], routeB = false) {
   const programRevisions = value2 && typeof value2 === "object" ? PROGRAM_VISUAL_REVISIONS.get(value2) : void 0;
   const root2 = pruneModelNulls(value2);
   if (!root2 || typeof root2 !== "object" || Array.isArray(root2)) {
@@ -32799,6 +33925,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     "scene3d_activities",
     "reflection_activities",
     "answer_activities",
+    // Practice on a component card (Phase 2A): a field only in a lesson whose protocol is route B, as `sets`.
+    ...routeB ? [ROUTE_B_PRACTICE] : [],
     ...CARD_COLLECTIONS.flatMap(({ practice }) => practice ? [practice.collection] : [])
   ]);
   for (const key of Object.keys(candidate)) {
@@ -32942,7 +34070,9 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     "restart_numbers",
     ...Object.keys(modelActionCollections),
     ...CARD_COLLECTIONS.flatMap(({ moves }) => moves ? [moves.collection] : []),
-    ...CARD_COLLECTIONS.flatMap(({ additions }) => additions ? [additions.collection] : [])
+    ...CARD_COLLECTIONS.flatMap(({ additions }) => additions ? [additions.collection] : []),
+    // A component card's sets (route B): a field only in a lesson whose protocol is route B.
+    ...routeB ? [ROUTE_B_SETS] : []
   ]);
   const cardSlot = (position, capability2) => {
     const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : void 0;
@@ -33114,6 +34244,27 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
           card,
           to: move[moves.target],
           ...move.timing !== void 0 ? { timing: move.timing } : {}
+        } });
+      });
+    }
+    {
+      const collection = moment[ROUTE_B_SETS] ?? [];
+      if (!Array.isArray(collection)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `${path}.${ROUTE_B_SETS}`, "expected an array");
+      collection.forEach((entry, entryIndex) => {
+        const entryPath = `${path}.${ROUTE_B_SETS}[${entryIndex}]`;
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", entryPath, "expected an object");
+        const set2 = entry;
+        const declaration = Number.isInteger(set2.course_visual) ? courseVisuals[Number(set2.course_visual) - 1] : void 0;
+        if (!declaration || !isRouteBCapability(declaration.capability) || declaration.create_section > expectedSection || !declaration.use_sections.includes(expectedSection)) {
+          cardRemovals.push({ kind: "component_set_left_out", reason: "set_left_out", detail: `${entryPath}: course visual ${String(set2.course_visual)} is no component card this section uses; left out` });
+          return;
+        }
+        ordered.push({ order: ordered.length + 1, action: {
+          action: "set",
+          card: { section: declaration.create_section, item: declaration.reusable_item },
+          parameter: set2.parameter,
+          ...Object.fromEntries(["number", "on", "choice"].flatMap((field) => set2[field] !== void 0 ? [[field, set2[field]]] : [])),
+          ...set2.timing !== void 0 ? { timing: set2.timing } : {}
         } });
       });
     }
@@ -33293,6 +34444,16 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS
       } });
     });
+  }
+  for (const activity of lowerComponentActivities(
+    candidate[ROUTE_B_PRACTICE],
+    courseVisuals,
+    expectedSection,
+    cardRemovals,
+    "earlier",
+    expectedSection === outline.sections.length
+  )) {
+    activities.push({ order: activities.length + 1, activity });
   }
   let earlierCard;
   for (let section = expectedSection - 1; section >= 1 && !earlierCard; section -= 1) {
@@ -33517,7 +34678,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     }
     localCounts.push(currentCounts);
   });
-  const sceneCapabilities = new Set(LESSON_PLAN_CAPABILITY_NAMES.filter((capability2) => LESSON_PLAN_CAPABILITY_REGISTRY[capability2].output_kinds.includes("scene3d")));
+  const sceneCapabilities = new Set(ALL_CAPABILITY_NAMES.filter((capability2) => LESSON_PLAN_CAPABILITY_REGISTRY[capability2].output_kinds.includes("scene3d")));
   let sceneReference;
   for (const [item, target] of [...currentReusableTargets.entries()].reverse()) {
     if (target.capability && sceneCapabilities.has(target.capability)) {
@@ -33565,6 +34726,64 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   };
   if (removed.length || cardRemovals.length) LOWERING_REMOVALS.set(draft, [...removed, ...cardRemovals]);
   return draft;
+}
+var COMPONENT_PRACTICE_MAX = 4;
+var COMPONENT_PRACTICE_HINTS_MAX = 8;
+function lowerComponentActivities(written, courseVisuals, section, removals, drawn, invitations = false) {
+  if (written === void 0) return [];
+  const path = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`;
+  if (!Array.isArray(written)) {
+    removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${path}: expected an array; left out` });
+    return [];
+  }
+  return written.flatMap((value2, index) => {
+    const itemPath = `${path}[${index}]`;
+    if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: expected an object; left out` });
+      return [];
+    }
+    if (index >= COMPONENT_PRACTICE_MAX) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: more than ${COMPONENT_PRACTICE_MAX} practice targets in a section; left out` });
+      return [];
+    }
+    const entry = value2;
+    const { course_visual: position, parameter, goal, prompt, hints, success_message, invitation } = entry;
+    const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : void 0;
+    const stated = typeof drawn === "string" ? declaration !== void 0 && declaration.use_sections.includes(section) && (drawn === "earlier" ? declaration.create_section < section : declaration.create_section <= section) : drawn.includes(Number(position));
+    if (!declaration || !isRouteBCapability(declaration.capability) || !stated) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: course visual ${String(position)} is no component card this request states; the task is left out` });
+      return [];
+    }
+    if (typeof parameter !== "string" || !parameter.trim()) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}.parameter: expected the parameter's address, such as shown or rows.r2.value; the task is left out` });
+      return [];
+    }
+    const fault = taskWordsFault({ goal: goal ?? prompt, hints, success_message });
+    if (fault.task) {
+      removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
+      return [];
+    }
+    if (hints.length > COMPONENT_PRACTICE_HINTS_MAX) {
+      removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.hints: more than ${COMPONENT_PRACTICE_HINTS_MAX} hints; the task is left out` });
+      return [];
+    }
+    if (fault.message) removals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
+    const invitationOk = invitations && typeof invitation === "string" && invitation.trim().length > 0 && invitation.length <= 480;
+    if (invitations && invitation !== void 0 && !invitationOk) {
+      removals.push({ kind: "card_practice_removed", reason: "invitation_left_out", detail: `${itemPath}.invitation: expected a non-empty string of at most 480 characters; the task is kept without it` });
+    }
+    return [{
+      kind: "component_target",
+      card: { section: declaration.create_section, item: declaration.reusable_item },
+      parameter,
+      ...invitationOk ? { invitation: invitation.trim() } : {},
+      ...Object.fromEntries(["number", "on", "choice"].flatMap((field) => entry[field] !== void 0 ? [[field, entry[field]]] : [])),
+      prompt: goal ?? prompt,
+      hints,
+      ...success_message !== void 0 && !fault.message ? { success_message } : {},
+      hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS
+    }];
+  });
 }
 function noteModelNumberDrops(draft, drops) {
   if (!drops.length) return;
@@ -33701,7 +34920,11 @@ function sectionIndexFromError(error, sectionCount) {
   return Number.isInteger(offset) && offset >= 0 && offset < sectionCount ? offset + 1 : void 0;
 }
 function compilePrefix(outline, drafts, options) {
-  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), { ...options, construction_rules: "explicit-v1" });
+  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), {
+    ...options,
+    construction_rules: "explicit-v1",
+    ...drafts.length < outline.sections.length ? { hold_component_targets: true } : {}
+  });
 }
 function prefixPlan(outline, drafts, options) {
   const normalized = prefixSections(outline, drafts, options);
@@ -33968,12 +35191,15 @@ function locallyUnsupportedLessonRequest(request, language) {
 }
 function lessonOffer(input) {
   const picked = input.offered_recipes;
-  if (picked === void 0) return LESSON_PLAN_CAPABILITY_NAMES;
-  const unknown = picked.filter((name) => !LESSON_PLAN_CAPABILITY_NAMES.includes(name));
+  if (picked === void 0) return LEGACY_CAPABILITY_NAMES;
+  if (picked.some(isRouteBCapability) && !picked.every(isRouteBCapability)) {
+    throw new LessonPlanError("LESSON_PLAN_CAPABILITY", "$offered_recipes", `route B and legacy recipes in one offer: ${picked.join(", ")}`);
+  }
+  const unknown = picked.filter((name) => !ALL_CAPABILITY_NAMES.includes(name));
   if (unknown.length) {
     throw new LessonPlanError("LESSON_PLAN_CAPABILITY", "$offered_recipes", `not an offered recipe: ${unknown.join(", ")}`);
   }
-  return LESSON_PLAN_CAPABILITY_NAMES.filter((name) => picked.includes(name));
+  return ALL_CAPABILITY_NAMES.filter((name) => picked.includes(name));
 }
 function firstRequestSchema(observeCamera, admissionInput, requestPartCount, offered) {
   return observeCamera ? buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount, offered) : admissionInput ? buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount, offered) : buildLessonPlanBootstrapJsonSchema(requestPartCount, offered);
@@ -34003,6 +35229,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const admissionInput = input.input_modality === "voice" || input.input_modality === "text";
   const offered = lessonOffer(input);
   const sectionPrompt = sectionSystemPrompt(offered);
+  const lastSectionPrompt = sectionSystemPrompt(offered, true);
   let firstSlot = false;
   const readOutline = (raw, visualsOffered) => {
     const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered);
@@ -34262,7 +35489,10 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           plan,
           1,
           true,
-          input.language
+          input.language,
+          /* @__PURE__ */ new Set(),
+          [],
+          offered.some(isRouteBCapability)
         );
         noteModelNumberDrops(firstSection, numberDrops);
         return specializeDraft(firstSection, plan, []);
@@ -34353,7 +35583,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           part: "outline",
           attempt,
           turn_id: input.turn_id,
-          system_prompt: withContextRules(observeCamera ? input.selection_input === true ? selectionAdmissionOutlineSystemPrompt(offeredCapabilities().length > 0) : cameraAdmissionOutlineSystemPrompt(offeredCapabilities().length > 0) : admissionInput ? admissionOutlineSystemPrompt(offeredCapabilities().length > 0) : outlineSystemPrompt(offeredCapabilities().length > 0), context),
+          system_prompt: withContextRules(observeCamera ? input.selection_input === true ? selectionAdmissionOutlineSystemPrompt(offeredCapabilities()) : cameraAdmissionOutlineSystemPrompt(offeredCapabilities()) : admissionInput ? admissionOutlineSystemPrompt(offeredCapabilities()) : outlineSystemPrompt(offeredCapabilities()), context),
           prompt: JSON.stringify({
             course_context: compactModelContext(stableCameraObservation ? { ...context, camera_observation: stableCameraObservation } : context),
             request_parts: fixedRequestParts,
@@ -34415,7 +35645,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   };
   const faultSite = (error, section) => {
     if (!(error instanceof LessonPlanError) || !outline) return void 0;
-    const at2 = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\](\.content\b|\.end_value$)/u.exec(error.path);
+    const at2 = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\](\.content\b|\.end_value$|\.(?:parameter|number|on|choice)$)/u.exec(error.path);
     if (!at2) return void 0;
     let plan;
     try {
@@ -34444,6 +35674,9 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         move: { number: action.number, end_value: action.end_value }
       } : void 0;
     }
+    if (action?.action === "set" && error.capability) {
+      return { kind: "set", section: action.card.section, capability: error.capability, numbers: [], in: sectionAt + 1, moment: momentAt, action: actionAt };
+    }
     return void 0;
   };
   const faultingPicture = (error, section) => {
@@ -34456,10 +35689,17 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const leaveOutEarlierPictureMoves = (error, section) => {
     const site = faultSite(error, section);
     const draft = drafts[section - 1];
-    if (!site || !draft || site.section >= section) return void 0;
+    if (!site || !draft || site.kind !== "set" && site.section >= section) return void 0;
     const keyOf = (moment, action) => `${moment}:${action}`;
     const candidates = /* @__PURE__ */ new Set();
-    if (site.kind === "animate") {
+    if (site.kind === "set") {
+      const own = draft.moments[site.moment]?.actions[site.action];
+      if (site.in === section && own?.action === "set") {
+        draft.moments.forEach((moment, momentAt) => moment.actions.forEach((action, actionAt) => {
+          if (action.action === "set") candidates.add(keyOf(momentAt, actionAt));
+        }));
+      }
+    } else if (site.kind === "animate") {
       const own = draft.moments[site.moment]?.actions[site.action];
       if (site.in === section && own?.action === "animate" && own.number === site.move?.number && own.end_value === site.move.end_value && site.numbers.includes(own.number)) candidates.add(keyOf(site.moment, site.action));
     } else {
@@ -34494,9 +35734,11 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const narrationOnly = draft.moments[momentAt].actions.every((_each, offset) => removed.has(keyOf(momentAt, offset)));
       const at2 = `$lessonPlan.sections[${section - 1}].moments[${momentAt}].actions[${actionAt}]`;
       const number = action.action === "animate" ? action.number : void 0;
-      const fact = `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
+      const setCard = action.action === "set" ? (outline?.course_visuals ?? []).find((visual) => visual.create_section === action.card.section && visual.reusable_item === action.card.item)?.capability ?? site.capability : void 0;
+      const fact = action.action === "set" ? `the ${setCard} card does not take this set of ${action.parameter}` : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
       return {
         detail: `${at2}: ${fact}; left out`,
+        ...action.action === "set" ? { reason: "set_left_out" } : {},
         ...narrationOnly ? { narration_only_moment: true } : {}
       };
     });
@@ -34656,6 +35898,12 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       // (owner, 2026-11-24: request size is tracked, not capped; each request carries what its cards need).
       guidance: recipeGuidance(visual.capability, offeredCapabilities()),
       ...facts,
+      // A component card on the board (route B trial): its parameters now, as the compiled prefix left it after the
+      // sets that played (OLL's planLessonSet, the one source; challenge 15).
+      ...(() => {
+        const compiled2 = mode === "reuse" && isRouteBCapability(visual.capability) && prior?.compiled ? (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual)) : void 0;
+        return compiled2 ? { now: compiled2.args, ...Object.keys(compiled2.learner_range ?? {}).length ? { learner_range: compiled2.learner_range } : {} } : {};
+      })(),
       ...visual.related_visual === void 0 ? {} : { related_visual: visual.related_visual }
     }];
   });
@@ -34669,7 +35917,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     let compiled2;
     const cards = (outline.course_visuals ?? []).some((visual) => LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_moves || LESSON_PLAN_CAPABILITY_REGISTRY[visual.capability].card_additions);
     const still = (outline.course_visuals ?? []).some((visual) => recipeDeclares(visual.capability, "may_draw_without_numbers"));
-    if (cards || still) try {
+    const components = (outline.course_visuals ?? []).some((visual) => isRouteBCapability(visual.capability));
+    if (cards || still || components) try {
       compiled2 = compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
     } catch {
       compiled2 = void 0;
@@ -34693,7 +35942,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         attempt,
         turn_id: input.turn_id,
         system_prompt: section === 1 ? withContextRules(sectionPrompt, context) : [
-          withContextRules(sectionPrompt, laterSectionContext),
+          withContextRules(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, laterSectionContext),
           LATER_SECTION_RECORD_RULE,
           ...typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : []
         ].join("\n\n"),
@@ -34742,7 +35991,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         true,
         input.language,
         new Set(cardMovedNumbers(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))),
-        drafts.slice(0, section - 1)
+        drafts.slice(0, section - 1),
+        offered.some(isRouteBCapability)
       );
       noteModelNumberDrops(candidate, numberDrops);
       specializeDraft(candidate, outline, drafts.slice(0, section - 1));
@@ -34798,6 +36048,19 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   };
   const acceptSection = async (section, initialCandidate) => {
     let candidate = initialCandidate;
+    const recordLeftOut = async (error) => {
+      await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+      sectionErrors.delete(section);
+      for (const left of leftOutMoves) {
+        await options.on_program_adjustment?.({ kind: left.reason === "set_left_out" ? "component_set_left_out" : "plot_view_adjusted", section, reason: "animation_left_out", ...left });
+      }
+    };
+    const keepWithoutLeftOut = async (kept, error) => {
+      await recordLeftOut(error);
+      await reportDraftAdjustments(drafts[section - 1]);
+      noteCompiledDrops(kept, section);
+      await options.on_playable_prefix?.({ completed_sections: section, compiled: kept });
+    };
     if (outline) for (const hooks of PLUGIN_HOOKS) hooks.prepare_section?.(outline, section, { language: input.language, drafts: drafts.slice(0, section - 1) });
     const missing = outline ? outlineNumbersMissing(outline, section) : void 0;
     if (missing && section === 1) throw missing;
@@ -34810,136 +36073,141 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       try {
         prefix = compilePrefix(outline, drafts.slice(0, section), options.compile);
       } catch (error) {
-        if (section === 1 && isOutlineOwnedFault(error)) throw error;
-        if (await dropTasksOllRefused(error, candidate, section)) continue;
-        if (error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability) {
-          if (section === 1) throw error;
-          const withdrawn2 = await withdrawLaterSectionVisual(
-            section,
-            error.capability,
-            "card_cannot_show_question",
-            error.message,
-            async () => {
-              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-            }
-          );
-          if (withdrawn2) {
-            sectionErrors.delete(section);
-            sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
-            candidate = void 0;
-            continue;
+        if (faultSite(error, section)?.kind === "set") {
+          const kept = leaveOutEarlierPictureMoves(error, section);
+          if (kept) {
+            await recordLeftOut(error);
+            prefix = kept;
           }
-          const shorter = outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : void 0;
-          if (shorter) {
-            await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-            outline = shorter;
-            drafts.length = section - 1;
-            sectionErrors.delete(section);
-            endedEarly = true;
-            await options.on_program_adjustment?.({
-              kind: "sections_removed",
+        }
+        if (!prefix) {
+          if (section === 1 && isOutlineOwnedFault(error)) throw error;
+          if (await dropTasksOllRefused(error, candidate, section)) continue;
+          if (error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability) {
+            if (section === 1) throw error;
+            const withdrawn2 = await withdrawLaterSectionVisual(
               section,
-              capability: error.capability,
-              reason: "card_cannot_show_question",
-              detail: error.message,
-              close_summary: "left_out"
-            });
-            return;
-          }
-        }
-        if (error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
-          if (section === 1 && outlineRestarts < 2) throw error;
-        }
-        if (section > 1 && error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
-          const cardsIn2 = (from) => (from?.course_visuals ?? []).filter((visual) => visual.capability === error.tapCard).length;
-          const unlinked2 = outline ? structuredClone(outline) : void 0;
-          for (const visual of unlinked2?.course_visuals ?? []) {
-            const related = visual.related_visual === void 0 ? void 0 : unlinked2.course_visuals[visual.related_visual - 1];
-            if (visual.capability === error.tapCard && visual.create_section === section && related?.capability === error.capability) {
-              delete visual.related_visual;
-              visual.relation = "primary";
-            }
-          }
-          const trial = unlinked2 ? withdrawSectionVisual(unlinked2, section, error.capability, fixedRequestParts.length) : void 0;
-          const cardSurvives = !withdrawnFrom(section, error.capability) && trial !== void 0 && cardsIn2(trial) === cardsIn2(outline);
-          if (cardSurvives) outline = unlinked2;
-          const withdrawn2 = cardSurvives && await withdrawLaterSectionVisual(
-            section,
-            error.capability,
-            "shares_tap_card_numbers",
-            error.message,
-            async () => {
-              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-            }
-          );
-          if (withdrawn2) {
-            sectionErrors.delete(section);
-            sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
-            candidate = void 0;
-            continue;
-          }
-        }
-        if (error instanceof LessonPlanError && error.withdrawAtOnce && error.tapCard) {
-          error = new LessonPlanError(error.code, error.path, error.message.slice(error.path.length + 2), error.tapCard);
-        }
-        const previousError = sectionErrors.get(section);
-        if (unsupportedSectionResponse(error, previousError, input.language)) throw error;
-        if ((sectionAttempts.get(section) ?? 0) >= maxAttempts) {
-          const capability2 = faultingPicture(error, section);
-          const site = faultSite(error, section);
-          const withdrawable = site ? site.section === section : error instanceof LessonPlanError && error.capability !== void 0;
-          const withdrawn2 = withdrawable && capability2 !== void 0 && await withdrawLaterSectionVisual(
-            section,
-            capability2,
-            "visual_limits_after_retries",
-            error instanceof Error ? error.message : String(error),
-            async () => {
-              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-            }
-          );
-          if (!withdrawn2) {
-            const kept = leaveOutEarlierPictureMoves(error, section);
-            if (kept) {
-              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              error.capability,
+              "card_cannot_show_question",
+              error.message,
+              async () => {
+                await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              }
+            );
+            if (withdrawn2) {
               sectionErrors.delete(section);
-              for (const left of leftOutMoves) await options.on_program_adjustment?.({ kind: "plot_view_adjusted", section, reason: "animation_left_out", ...left });
-              await reportDraftAdjustments(drafts[section - 1]);
-              noteCompiledDrops(kept, section);
-              await options.on_playable_prefix?.({ completed_sections: section, compiled: kept });
+              sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
+              candidate = void 0;
+              continue;
+            }
+            const shorter = outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : void 0;
+            if (shorter) {
+              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              outline = shorter;
+              drafts.length = section - 1;
+              sectionErrors.delete(section);
+              endedEarly = true;
+              await options.on_program_adjustment?.({
+                kind: "sections_removed",
+                section,
+                capability: error.capability,
+                reason: "card_cannot_show_question",
+                detail: error.message,
+                close_summary: "left_out"
+              });
               return;
             }
-            const shorter = capability2 !== void 0 && outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : void 0;
-            if (!shorter) throw error;
-            await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
-            outline = shorter;
-            drafts.length = section - 1;
-            sectionErrors.delete(section);
-            endedEarly = true;
-            await options.on_program_adjustment?.({
-              kind: "sections_removed",
-              section,
-              capability: capability2,
-              reason: "visual_limits_after_retries",
-              detail: error instanceof Error ? error.message : String(error),
-              close_summary: "left_out"
-            });
-            return;
           }
-          sectionErrors.delete(section);
-          sectionAttempts.set(section, maxAttempts - 1);
+          if (error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
+            if (section === 1 && outlineRestarts < 2) throw error;
+          }
+          if (section > 1 && error instanceof LessonPlanError && error.withdrawAtOnce && error.capability) {
+            const cardsIn2 = (from) => (from?.course_visuals ?? []).filter((visual) => visual.capability === error.tapCard).length;
+            const unlinked2 = outline ? structuredClone(outline) : void 0;
+            for (const visual of unlinked2?.course_visuals ?? []) {
+              const related = visual.related_visual === void 0 ? void 0 : unlinked2.course_visuals[visual.related_visual - 1];
+              if (visual.capability === error.tapCard && visual.create_section === section && related?.capability === error.capability) {
+                delete visual.related_visual;
+                visual.relation = "primary";
+              }
+            }
+            const trial = unlinked2 ? withdrawSectionVisual(unlinked2, section, error.capability, fixedRequestParts.length) : void 0;
+            const cardSurvives = !withdrawnFrom(section, error.capability) && trial !== void 0 && cardsIn2(trial) === cardsIn2(outline);
+            if (cardSurvives) outline = unlinked2;
+            const withdrawn2 = cardSurvives && await withdrawLaterSectionVisual(
+              section,
+              error.capability,
+              "shares_tap_card_numbers",
+              error.message,
+              async () => {
+                await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              }
+            );
+            if (withdrawn2) {
+              sectionErrors.delete(section);
+              sectionAttempts.set(section, Math.max(0, (sectionAttempts.get(section) ?? 1) - 1));
+              candidate = void 0;
+              continue;
+            }
+          }
+          if (error instanceof LessonPlanError && error.withdrawAtOnce && error.tapCard) {
+            error = new LessonPlanError(error.code, error.path, error.message.slice(error.path.length + 2), error.tapCard);
+          }
+          const previousError = sectionErrors.get(section);
+          if (unsupportedSectionResponse(error, previousError, input.language)) throw error;
+          if ((sectionAttempts.get(section) ?? 0) >= maxAttempts) {
+            const capability2 = faultingPicture(error, section);
+            const site = faultSite(error, section);
+            const withdrawable = site ? site.section === section && site.kind !== "set" : error instanceof LessonPlanError && error.capability !== void 0;
+            const withdrawn2 = withdrawable && capability2 !== void 0 && await withdrawLaterSectionVisual(
+              section,
+              capability2,
+              "visual_limits_after_retries",
+              error instanceof Error ? error.message : String(error),
+              async () => {
+                await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              }
+            );
+            if (!withdrawn2) {
+              const kept = leaveOutEarlierPictureMoves(error, section);
+              if (kept) {
+                await keepWithoutLeftOut(kept, error);
+                return;
+              }
+              const shorter = capability2 !== void 0 && outline ? endOutlineBefore(outline, section, fixedRequestParts.length) : void 0;
+              if (!shorter) throw error;
+              await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(error) });
+              outline = shorter;
+              drafts.length = section - 1;
+              sectionErrors.delete(section);
+              endedEarly = true;
+              await options.on_program_adjustment?.({
+                kind: "sections_removed",
+                section,
+                capability: capability2,
+                reason: "visual_limits_after_retries",
+                detail: error instanceof Error ? error.message : String(error),
+                close_summary: "left_out"
+              });
+              return;
+            }
+            sectionErrors.delete(section);
+            sectionAttempts.set(section, maxAttempts - 1);
+            candidate = void 0;
+            continue;
+          }
+          sectionErrors.set(section, error);
+          await options.on_rejected_part?.({
+            label: "lesson-plan-section",
+            section,
+            attempt: sectionAttempts.get(section) ?? 1,
+            error: rejectionDetails(error)
+          });
           candidate = void 0;
           continue;
         }
-        sectionErrors.set(section, error);
-        await options.on_rejected_part?.({
-          label: "lesson-plan-section",
-          section,
-          attempt: sectionAttempts.get(section) ?? 1,
-          error: rejectionDetails(error)
-        });
-        candidate = void 0;
-        continue;
       }
+      if (!prefix) throw new Error("lesson-plan section compiled to nothing");
       const overflow = section === 1 && outline ? plannedCardOverflow(outline, candidate, prefix.lesson.lesson.variables?.length ?? 0) : void 0;
       const unlinked = overflow && outline ? structuredClone(outline) : void 0;
       for (const visual of unlinked?.course_visuals ?? []) {
@@ -35063,6 +36331,23 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       model_calls: modelCalls
     };
   }
+  const keepTargetsThatCompile = async (section, targets) => {
+    for (const target of targets) {
+      const candidate = drafts.map((draft, index) => index === section - 1 ? { ...draft, student_activities: [...draft.student_activities ?? [], target] } : draft);
+      try {
+        const normalized = normalizeExecutableNumberInteractions(outline, candidate);
+        compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
+        drafts[section - 1] = candidate[section - 1];
+      } catch (error) {
+        await options.on_program_adjustment?.({
+          kind: "card_practice_removed",
+          section,
+          reason: "component_practice_left_out",
+          detail: `a practice target on the lesson's course visual cards could not compile with the whole lesson; left out: ${String(error?.message ?? error).slice(0, 200)}`
+        });
+      }
+    }
+  };
   const addSingleSectionPractice = async () => {
     const draft = drafts[0];
     const card = draft && practiceCard(draft);
@@ -35073,7 +36358,25 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       attempt: 1,
       error: rejectionDetails(error)
     });
+    const componentCards = offered.some(isRouteBCapability) ? (() => {
+      let compiled2;
+      try {
+        compiled2 = compilePrefix(outline, [draft], options.compile);
+      } catch {
+        return [];
+      }
+      return (compiled2.component_cards ?? []).flatMap((each) => {
+        const position = (outline.course_visuals ?? []).findIndex((visual) => isRouteBCapability(visual.capability) && visual.create_section === each.card.section && visual.reusable_item === each.card.item) + 1;
+        return position ? [{
+          course_visual: position,
+          component: ROUTE_B_NAMES[each.component] ?? each.component,
+          now: each.args,
+          ...Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}
+        }] : [];
+      });
+    })() : [];
     let items;
+    let componentItems;
     try {
       const raw = await model({
         label: "lesson-plan-section",
@@ -35081,20 +36384,36 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: withContextRules(componentCards.length ? ROUTE_B_PRACTICE_SYSTEM_PROMPT : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
-          lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) }
+          lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
+          ...componentCards.length ? { component_cards: componentCards } : {}
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema()
+        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual))
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice"));
       items = Array.isArray(parsed?.answer_activities) ? parsed.answer_activities.slice(0, 2) : [];
+      if (componentCards.length) {
+        const drops = [];
+        try {
+          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops);
+          componentItems = coerced[ROUTE_B_PRACTICE];
+        } catch (error) {
+          await reject(error);
+        }
+        for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: 1, reason: "number_out_of_range", detail: `${path}: ${detail}` });
+      }
     } catch (error) {
       await reject(error);
       return;
     }
+    const removals = [];
+    let targets = [];
+    targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], 1, removals, "this");
+    for (const removal of removals) await options.on_program_adjustment?.({ ...removal, kind: removal.kind ?? "card_practice_removed", section: 1 });
+    await keepTargetsThatCompile(1, targets);
     for (const item of items) {
       if (!item || typeof item !== "object" || Array.isArray(item)) continue;
       const activity = lowerAnswerActivity(item, card);
@@ -35121,6 +36440,66 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       };
     }
   }
+  const addAfterLessonCardPractice = async () => {
+    if (outline.sections.length < 2 || !offered.some(isRouteBCapability)) return;
+    const unoffered = (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability) && !visual.use_sections.some((used) => used > visual.create_section) ? [index + 1] : []);
+    if (!unoffered.length) return;
+    const last = outline.sections.length;
+    const reject = (error) => options.on_rejected_part?.({
+      label: "lesson-plan-section",
+      section: last,
+      attempt: 1,
+      error: rejectionDetails(error)
+    });
+    let compiledLesson;
+    try {
+      compiledLesson = compilePrefix(outline, drafts, options.compile);
+    } catch {
+      return;
+    }
+    const componentCards = (compiledLesson.component_cards ?? []).flatMap((each) => {
+      const position = (outline.course_visuals ?? []).findIndex((visual) => isRouteBCapability(visual.capability) && visual.create_section === each.card.section && visual.reusable_item === each.card.item) + 1;
+      return unoffered.includes(position) ? [{
+        course_visual: position,
+        component: ROUTE_B_NAMES[each.component] ?? each.component,
+        now: each.args,
+        ...Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}
+      }] : [];
+    });
+    if (!componentCards.length) return;
+    const positions = componentCards.map((each) => each.course_visual);
+    let componentItems;
+    try {
+      const raw = await model({
+        label: "lesson-plan-section",
+        part: "practice",
+        section: last,
+        attempt: 1,
+        turn_id: input.turn_id,
+        system_prompt: withContextRules(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        prompt: JSON.stringify({
+          course_context: compactModelContext(laterSectionContext),
+          lesson: { title: outline.title, goals: outline.goals, taught: drafts.flatMap((draft) => taughtContent(draft)) },
+          component_cards: componentCards
+        }),
+        response_schema: buildLessonPlanPracticeJsonSchema(positions, false)
+      });
+      modelCalls += 1;
+      const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice"));
+      const drops = [];
+      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false);
+      componentItems = coerced[ROUTE_B_PRACTICE];
+      for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: last, reason: "number_out_of_range", detail: `${path}: ${detail}` });
+    } catch (error) {
+      await reject(error);
+      return;
+    }
+    const removals = [];
+    const targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], last, removals, positions);
+    for (const removal of removals) await options.on_program_adjustment?.({ ...removal, kind: removal.kind ?? "card_practice_removed", section: last });
+    await keepTargetsThatCompile(last, targets);
+  };
+  await addAfterLessonCardPractice();
   let compiled;
   let compiledOutline;
   let compiledDrafts;
@@ -35159,7 +36538,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     await options.on_program_adjustment?.(adjustment);
   }
   for (const adjustment of compiled.view_adjustments) {
-    await options.on_program_adjustment?.({ kind: "plot_view_adjusted", ...adjustment });
+    await options.on_program_adjustment?.({ kind: adjustment.reason === "set_left_out" ? "component_set_left_out" : "plot_view_adjusted", ...adjustment });
   }
   for (const adjustment of compiled.program_adjustments) {
     await options.on_program_adjustment?.(adjustment);
@@ -35224,6 +36603,41 @@ function pickComponents(scores, offered) {
 function noComponents(unavailable) {
   return { unavailable, picked: [], ignored_not_offered: [], none_first: false, none_certain: false };
 }
+function pickComponentsByProtocol(scores, legacy, routeB) {
+  const base = pickComponents(scores, legacy.components.map(({ component }) => component));
+  const families = [legacy, routeB];
+  const lines = /* @__PURE__ */ new Map();
+  let order = 0;
+  for (const family of families) {
+    for (const { component, line } of family.components) {
+      const entry = lines.get(line) ?? { order, families: /* @__PURE__ */ new Map() };
+      entry.families.set(family.name, component);
+      lines.set(line, entry);
+      order += 1;
+    }
+  }
+  const ranked = [...lines.entries()].flatMap(([line, entry]) => Object.hasOwn(scores, line) && scores[line] > 0 ? [{ line, score: scores[line], ...entry }] : []).sort((left, right) => right.score - left.score || left.order - right.order).map((entry, index) => ({ ...entry, rank: index + 1 }));
+  const offeredIds = new Set(lines.keys());
+  const ignored = Object.keys(scores).filter((id) => id !== NO_COMPONENT && !offeredIds.has(id));
+  if (base.none_certain || ranked.length === 0) {
+    return { ...base, picked: [], ignored_not_offered: ignored, protocol: "none", dropped_by_protocol: [] };
+  }
+  const first = ranked[0];
+  const protocol = first.families.has("route_b") ? "route_b" : "legacy";
+  const picked = ranked.filter((entry) => entry.families.has(protocol)).slice(0, COMPONENT_PICK_MAX).map((entry) => ({ component: entry.families.get(protocol), score: entry.score, rank: entry.rank }));
+  const dropped = ranked.slice(0, COMPONENT_PICK_MAX).filter((entry) => !entry.families.has(protocol)).map(({ line, score, rank }) => ({ line, score, rank }));
+  return { ...base, picked, ignored_not_offered: ignored, protocol, dropped_by_protocol: dropped };
+}
+
+// src/component-offer.ts
+function componentScopeFor(scores) {
+  if (!ROUTE_B_OFFERED.length) return pickComponents(scores, OFFERED_RECIPES);
+  return pickComponentsByProtocol(
+    scores,
+    { name: "legacy", components: OFFERED_RECIPES.map((component) => ({ component, line: component })) },
+    { name: "route_b", components: ROUTE_B_OFFERED.map((component) => ({ component, line: ROUTE_B_NAMES[component] })) }
+  );
+}
 
 // src/raw-reply.ts
 var RAW_REPLY_PREFIX = "learning-coach: raw ";
@@ -35258,11 +36672,14 @@ function modelTextFromRawReply(line) {
   }
 }
 export {
+  ALL_CAPABILITY_NAMES,
+  ALL_VISUAL_FEATURES,
   COMPONENT_NONE_CERTAIN,
   COMPONENT_PICK_MAX,
   COMPONENT_SCORES_UNAVAILABLE_REASONS,
   ComponentScoresError,
   INSTALLED_PLUGINS,
+  LEGACY_CAPABILITY_NAMES,
   LESSON_PLAN_CAPABILITIES,
   LESSON_PLAN_CAPABILITY_NAMES,
   LESSON_PLAN_CAPABILITY_NUMBER_INPUTS,
@@ -35286,6 +36703,10 @@ export {
   RECIPE_PLUGIN,
   RECIPE_SCHEMA_PROPERTIES,
   RETIRED_RECIPES,
+  ROUTE_B_COMPONENTS,
+  ROUTE_B_NAMES,
+  ROUTE_B_OFFERED,
+  ROUTE_B_ON,
   SCHEMA_PROPERTY_ORDER,
   SECTION_FACTS,
   TRIAL_RECIPES,
@@ -35304,10 +36725,12 @@ export {
   cardPracticeFields,
   coerceLessonPlanBootstrapSectionModelNumbers,
   coerceLessonPlanOutlineModelNumbers,
+  coerceLessonPlanPracticeModelNumbers,
   coerceLessonPlanSectionModelNumbers,
   coerceLessonPlanVisualParametersModelNumbers,
   compileAndValidateLessonPlan,
   compileLessonPlan,
+  componentScopeFor,
   countRange,
   deriveLessonRequestParts,
   enabledTrialRecipes,
@@ -35332,6 +36755,7 @@ export {
   parseComponentScores,
   parseComponentScoresUnavailable,
   pickComponents,
+  pickComponentsByProtocol,
   placeValueThousandths,
   placeValueWordsWrite,
   plannedCardOverflow,
@@ -35352,6 +36776,8 @@ export {
   resolveLessonPlan,
   roundingPlaces,
   roundingTolerance,
+  routeBGuidance,
+  routeBScores,
   validateLessonPlan,
   validateLessonPlanNumbers,
   validateLessonPlanOutline,

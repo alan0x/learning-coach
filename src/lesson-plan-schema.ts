@@ -1,7 +1,9 @@
 import {
-  LESSON_PLAN_CAPABILITY_NAMES,
+  ALL_CAPABILITY_NAMES,
+  LEGACY_CAPABILITY_NAMES,
   LESSON_PLAN_CAPABILITY_NUMBER_LIMITS,
   LESSON_PLAN_CAPABILITY_REGISTRY,
+  ALL_VISUAL_FEATURES,
   LESSON_PLAN_VISUAL_FEATURES,
   LessonPlanError,
   outlinePracticeCards,
@@ -11,6 +13,7 @@ import {
   type LessonPlanOutline,
 } from "./lesson-plan.js";
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
+import { ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
@@ -43,7 +46,9 @@ export function inlinedSchemaBytes(schema: LessonPlanJsonSchema): number {
   return Buffer.byteLength(JSON.stringify(expand(schema, 0)));
 }
 
-const capabilityNames = LESSON_PLAN_CAPABILITY_NAMES;
+const capabilityNames = ALL_CAPABILITY_NAMES;
+/** A request's offer when none is given: the legacy catalog (Phase 2A: a request offers one family). */
+const defaultOffer = LEGACY_CAPABILITY_NAMES;
 const timingNames = ["before_speech", "during_speech", "after_speech"];
 const deliveryNames = ["neutral", "patient", "encouraging", "careful", "emphatic"];
 const boardKinds = ["text", "math", "shape", "note", "table", "image", "visual"];
@@ -495,6 +500,54 @@ function cardCollectionSchemas(
       }, ["course_visual", ...Object.keys(entry.card_practice.properties), "goal", "hints"]);
     }
   }
+  // Sets of component cards (route B trial, OLL decision 0032): one collection for every component card this section
+  // uses (in the first request, any course visual, as its creates are): the cards its request lists, each with its
+  // parameters now (review of #246). The value goes in the field its parameter's type names; the parameter is its
+  // address in the call (`shown`, `rows.r2.value`).
+  const componentPositions = bootstrapPermissive
+    ? (allowedCapabilities.some(isRouteBCapability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [])
+    : (outline.course_visuals ?? []).flatMap((visual, index) => (isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex
+      && visual.use_sections.includes(sectionIndex) ? [index + 1] : []));
+  if (componentPositions.length) {
+    moves[ROUTE_B_SETS] = {
+      type: "array",
+      items: object({
+        timing: { enum: timingNames },
+        course_visual: { enum: componentPositions },
+        parameter: { type: "string" },
+        number: { type: "number" },
+        on: { type: "boolean" },
+        choice: { type: "string" },
+      }, ["course_visual", "parameter"]),
+    };
+  }
+  // Practice on a component card's parameter (Phase 2A; OLL decision 0032 amendment 3): a section's targets on the
+  // component cards drawn before it, the parameter written as a set writes it, the value in its type's field, and the
+  // task's words. Whether the card takes the target where the task opens is OLL's own check, at compile.
+  // Only where the request states each card's parameters now and what the learner can set them to: a later section,
+  // never the first request (the card is drawn in the same reply), and only the cards the section uses.
+  const drawnComponents = bootstrapPermissive ? []
+    : (outline.course_visuals ?? []).flatMap((visual, index) => (isRouteBCapability(visual.capability) && visual.create_section < sectionIndex
+      && visual.use_sections.includes(sectionIndex) ? [index + 1] : []));
+  if (drawnComponents.length) {
+    // The lesson's last section: its targets are settled when it is first delivered, so a kept one's spoken invitation
+    // (`invitation`) can join the section's last narration. An earlier section's targets are settled only with the
+    // whole lesson, after the section is delivered, and a delivered section never changes: no invitation there.
+    const last = sectionIndex === (outline.sections?.length ?? 0);
+    practice[ROUTE_B_PRACTICE] = {
+      type: "array",
+      maxItems: 4,
+      items: object({
+        course_visual: { enum: drawnComponents },
+        parameter: { type: "string" },
+        number: { type: "number" },
+        on: { type: "boolean" },
+        choice: { type: "string" },
+        ...goalActivitySchema(),
+        ...(last ? { invitation: { type: "string" } } : {}),
+      }, ["course_visual", "parameter", "goal", "hints"]),
+    };
+  }
   return { moves, practice };
 }
 
@@ -631,14 +684,15 @@ function outlineShape(value: unknown): LessonPlanOutline {
 }
 
 /** The first request's section 1, offering `offered` (every recipe unless a host picked the lesson's components). */
-function bootstrapPermissiveOutline(offered: readonly LessonPlanCapability[] = capabilityNames): LessonPlanOutline {
+function bootstrapPermissiveOutline(offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanOutline {
   return {
     sections: [{
       purpose: "combined first response",
       allowed_capabilities: [...offered],
       reusable_items: [],
     }],
-    numbers: Array.from({ length: 16 }, () => ({ initial: 0, min: 0, max: 1 })),
+    // Route B components take no lesson numbers (owner's question 4: outline numbers are dropped).
+    numbers: offered.some(isRouteBCapability) ? [] : Array.from({ length: 16 }, () => ({ initial: 0, min: 0, max: 1 })),
   } as LessonPlanOutline;
 }
 
@@ -650,7 +704,7 @@ function bootstrapPermissiveOutline(offered: readonly LessonPlanCapability[] = c
 export function buildLessonPlanOutlineJsonSchema(
   requestPartCount = 0,
   excluded: readonly string[] = [],
-  offered: readonly LessonPlanCapability[] = capabilityNames,
+  offered: readonly LessonPlanCapability[] = defaultOffer,
 ): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
@@ -666,7 +720,7 @@ export function buildLessonPlanOutlineJsonSchema(
 export function buildLessonPlanAdmissionOutlineJsonSchema(
   requestPartCount = 0,
   excluded: readonly string[] = [],
-  offered: readonly LessonPlanCapability[] = capabilityNames,
+  offered: readonly LessonPlanCapability[] = defaultOffer,
 ): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
@@ -688,7 +742,7 @@ export function buildLessonPlanAdmissionOutlineJsonSchema(
  * broad provider schema. After the response arrives, the program validates
  * the outline first and narrows the section against that accepted outline.
  */
-export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = capabilityNames): LessonPlanJsonSchema {
+export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -698,7 +752,7 @@ export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered
   }, ["outline", "first_section"])));
 }
 
-export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = capabilityNames): LessonPlanJsonSchema {
+export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -714,7 +768,7 @@ export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0
   }, ["disposition", "learner_response", "course"])));
 }
 
-export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = capabilityNames): LessonPlanJsonSchema {
+export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
@@ -744,7 +798,7 @@ export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCou
 export function buildCameraLessonPlanAdmissionOutlineJsonSchema(
   requestPartCount = 0,
   excluded: readonly string[] = [],
-  offered: readonly LessonPlanCapability[] = capabilityNames,
+  offered: readonly LessonPlanCapability[] = defaultOffer,
 ): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
@@ -766,10 +820,10 @@ export function buildCameraLessonPlanAdmissionOutlineJsonSchema(
 }
 
 /** The visual features an outline may ask for: every feature some offered capability not excluded requires. */
-function outlineFeatures(excluded: readonly string[], offered: readonly LessonPlanCapability[] = capabilityNames): readonly string[] {
+function outlineFeatures(excluded: readonly string[], offered: readonly LessonPlanCapability[] = defaultOffer): readonly string[] {
   const kept = offered.filter((name) => !excluded.includes(name));
-  if (kept.length === capabilityNames.length) return LESSON_PLAN_VISUAL_FEATURES;
-  return LESSON_PLAN_VISUAL_FEATURES.filter((feature) => kept.some((name) => (LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features as readonly string[]).includes(feature)));
+  if (kept.length === defaultOffer.length && kept.every((name) => defaultOffer.includes(name))) return LESSON_PLAN_VISUAL_FEATURES;
+  return ALL_VISUAL_FEATURES.filter((feature) => kept.some((name) => (LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features as readonly string[]).includes(feature)));
 }
 
 /**
@@ -780,14 +834,15 @@ function outlineFeatures(excluded: readonly string[], offered: readonly LessonPl
 function lessonPlanOutlineShapeJsonSchema(
   requestPartCount: number,
   excluded: readonly string[] = [],
-  offered: readonly LessonPlanCapability[] = capabilityNames,
+  offered: readonly LessonPlanCapability[] = defaultOffer,
 ): LessonPlanJsonSchema {
   const features = outlineFeatures(excluded, offered);
   return object({
     title: string(160),
     goals: { type: "array", minItems: 1, maxItems: 8, items: string(480) },
     teaching_strategies: { type: "array", maxItems: 16, items: string(240) },
-    numbers: { type: "array", maxItems: 16, items: numberSchema() },
+    // Route B trial (owner's question 4): no outline numbers; each component call holds its own parameters.
+    ...(offered.some(isRouteBCapability) ? {} : { numbers: { type: "array", maxItems: 16, items: numberSchema() } }),
     ...(requestPartCount > 0 ? {
       request_coverage: {
         type: "array",
@@ -812,9 +867,11 @@ function lessonPlanOutlineShapeJsonSchema(
             items: { enum: features },
           },
           use_sections: { type: "array", maxItems: 24, items: integer(1, 24) },
+          // Route B trial: the section that first draws the picture, stated (owner, 2026-12-06, Step 6's RB-06/RB-07).
+          ...(offered.some(isRouteBCapability) ? { first_drawn_section: integer(1, 24) } : {}),
           relation: { enum: ["primary", "supporting", "comparison"] },
           related_visual: integer(1, 32),
-        }, ["required_features", "use_sections", "relation"]),
+        }, ["required_features", "use_sections", ...(offered.some(isRouteBCapability) ? ["first_drawn_section"] : []), "relation"]),
       },
     } : {}),
     sections: {
@@ -854,9 +911,40 @@ function answerActivitiesSchema(): LessonPlanJsonSchema {
   };
 }
 
-/** The practice-only request that follows a one-section lesson. */
-export function buildLessonPlanPracticeJsonSchema(): LessonPlanJsonSchema {
-  return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
+/**
+ * The practice-only request that follows a one-section lesson; with the component cards it drew (Phase 2A), also
+ * practice targets on them, the value in the field its parameter's type names.
+ */
+export function buildLessonPlanPracticeJsonSchema(componentPositions: readonly number[] = [], withAnswers = true): LessonPlanJsonSchema {
+  if (!componentPositions.length) return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
+  return vertexCompatible(practiceShape(componentPositions, withAnswers));
+}
+
+/** A practice reply's decimals read against the schema its request sent (`{ mantissa, scale }`, as a section's). */
+export function coerceLessonPlanPracticeModelNumbers(value: unknown, componentPositions: readonly number[], drops?: ModelNumberDrop[], withAnswers = true): unknown {
+  return coerceModelNumbers(value, practiceShape(componentPositions, withAnswers), "$lessonPlanPractice", drops);
+}
+
+/**
+ * `withAnswers`: the request after a one-section lesson also asks typed questions; the one after a longer route B lesson,
+ * for the component cards no section's request offered practice on (owner, 2026-12-07, A(a)), asks only targets.
+ */
+function practiceShape(componentPositions: readonly number[], withAnswers = true): LessonPlanJsonSchema {
+  return object({
+    ...(withAnswers ? { answer_activities: answerActivitiesSchema() } : {}),
+    [ROUTE_B_PRACTICE]: {
+      type: "array",
+      maxItems: 4,
+      items: object({
+        course_visual: { enum: [...componentPositions] },
+        parameter: { type: "string" },
+        number: { type: "number" },
+        on: { type: "boolean" },
+        choice: { type: "string" },
+        ...goalActivitySchema(),
+      }, ["course_visual", "parameter", "goal", "hints"]),
+    },
+  }, [withAnswers ? "answer_activities" : ROUTE_B_PRACTICE]);
 }
 
 export function buildLessonPlanSectionDraftJsonSchema(
@@ -1072,7 +1160,7 @@ export function coerceLessonPlanSectionModelNumbers(
 export function coerceLessonPlanBootstrapSectionModelNumbers(
   value: unknown,
   drops?: ModelNumberDrop[],
-  offered: readonly LessonPlanCapability[] = capabilityNames,
+  offered: readonly LessonPlanCapability[] = defaultOffer,
 ): unknown {
   return coerceModelNumbers(
     value,

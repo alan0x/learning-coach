@@ -2688,8 +2688,10 @@ test("component scores scope the lesson's requests and are traced; without them 
   assert.equal(api.COMPONENT_SCORES_UNAVAILABLE_REASONS.includes(api.NO_SCORES_SENT), false, "not a reason a host may send");
   const scope = started(scored).component_scope;
   assert.deepEqual(scope.scores, scores);
-  assert.deepEqual(scope.picked, [{ component: "place_value_chart", score: 0.71 }, { component: "number_line", score: 0.12 }]);
+  // One protocol per lesson (Phase 2A): the legacy family here, each picked line with its place among every line scored.
+  assert.deepEqual(scope.picked, [{ component: "place_value_chart", score: 0.71, rank: 1 }, { component: "number_line", score: 0.12, rank: 2 }]);
   assert.deepEqual(scope.ignored_not_offered, ["history_timeline", "fraction_model"]);
+  assert.deepEqual([scope.protocol, scope.dropped_by_protocol], ["legacy", []]);
   assert.equal(scope.none_first, false);
   assert.equal(scope.none_certain, false);
   assert.equal(scope.first_request_inlined_schema_bytes, api.inlinedSchemaBytes(api.lessonPlanFirstRequestSchema({

@@ -6,7 +6,8 @@
 // Both arms run the same Coach build through the real tool process, exactly
 // as Octos starts it; they differ only in LEARNING_COACH_TRIAL_RECIPES, so the
 // candidate's requests also offer the trial recipe (its card, guidance and
-// schema). Jev is left out: the gate is the same in both arms.
+// schema). With --jev-profile, Jev is asked the component question once per case, as Learn's gate asks it, and both
+// arms of the case get the same answer (Phase 2A: since Coach 0.30.0 a lesson without scores is offered no component).
 //
 // Cases mix requests the recipe fits (constant-speed motion) with requests
 // from other subjects, which pay for the larger request without using it.
@@ -29,6 +30,11 @@
 //   --recipes picks the fitting requests only).
 //   The gate for the 2026-11-15 switch-ons: --baseline-build <75578ab> --build <main> --recipes extensions_switch_on
 //   --pairs 40 --lesson-calls 4.
+//   Jev scores (Phase 2A): --jev-profile <octos profile> [--max-jev-calls 30] asks Jev once per case and gives both arms
+//   the answer; --jev-stub-scores <json> gives fixed scores instead, with no Jev call ({"<case id>": scores, "*": scores}).
+//   --pair-cases-file <json> (same shape as --cases-file): the speed pairs' cases, in file order, all of the fitting kind,
+//   for a gate on questions written for it (the route B gate: --baseline-build <main> --build <2A> --pair-cases-file …).
+//   --pair-offset <n>: start at pair n (an extension of the gate: --pairs 20 --pair-offset 20 continues with case 21).
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -42,8 +48,39 @@ import { judgeSolids } from "./solids-judge.mjs";
 import { judgeFractions } from "./fraction-judge.mjs";
 import { judgeTradingMat } from "./base-ten-judge.mjs";
 import { refuseWithoutScores } from "./no-scores-guard.mjs";
+import { jevComponents } from "./eval-math-expressiveness.mjs";
+import { profileJev } from "./eval-subject-routing.mjs";
 
-refuseWithoutScores(import.meta.url, "eval-trial-recipe-speed");
+// With Jev scores (Phase 2A) the lessons are offered what Jev picks, so the guard lets the run go.
+if (!process.argv.includes("--jev-profile") && !process.argv.includes("--jev-stub-scores")) refuseWithoutScores(import.meta.url, "eval-trial-recipe-speed");
+
+/**
+ * Jev's answer for each case, asked once and shared by every arm and repeat of that case (Phase 2A): the arms differ
+ * only in the build or the trial recipes, never in the scores. A failed call is `jev_failed` for both arms, as Learn's
+ * gate sends it. Past the Jev budget a case gets no answer and is not run.
+ */
+export function caseJev(jev, maxCalls) {
+  const answers = new Map();
+  let calls = 0;
+  return {
+    get calls() { return calls; },
+    async forCase(item) {
+      if (!jev) return {};
+      if (!answers.has(item.id)) {
+        if (calls >= maxCalls) return undefined;
+        calls += 1;
+        const answer = await jev.ask(item.prompt, item);
+        answers.set(item.id, answer.scores ? { component_scores: answer.scores } : { component_scores_unavailable: "jev_failed", jev_error: answer.error });
+      }
+      return answers.get(item.id);
+    },
+  };
+}
+
+/** Fixed scores by case id ("*": every other case), for a dry run: no Jev call. */
+export function stubJev(table) {
+  return { model: "stub", async ask(_prompt, item) { const scores = table[item.id] ?? table["*"]; return scores ? { scores } : { error: "no stub scores" }; } };
+}
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -245,6 +282,20 @@ export const TRIAL_CASES = { constant_speed_motion: MOTION_CASES, number_line: N
  * order. They carry no expectations, so nothing is judged in the run: each row records what its arm drew and
  * the raw replies are kept, to be read afterwards. `near_miss` (or `nearMiss`) marks a near miss.
  */
+const THREE_ARM_ORDERS = [["baseline", "candidate", "previous"], ["candidate", "previous", "baseline"], ["previous", "baseline", "candidate"], ["baseline", "previous", "candidate"], ["previous", "candidate", "baseline"], ["candidate", "baseline", "previous"]];
+
+/**
+ * The case a speed pair asks and the order its arms run. Two arms alternate which goes first, and each pass over the
+ * cases flips that, so a case asked again runs with the other arm first; three arms cycle through all six orders.
+ * `pair` counts across runs (--pair-offset), so an extension picks up the next cases.
+ */
+export function pairPlan(pair, caseCount, threeArms = false) {
+  const index = pair % caseCount;
+  if (threeArms) return { index, order: THREE_ARM_ORDERS[pair % 6] };
+  const flip = (Math.floor(index / 2) + Math.floor(pair / caseCount)) % 2;
+  return { index, order: flip ? ["candidate", "baseline"] : ["baseline", "candidate"] };
+}
+
 export function casesFromFile(text) {
   const { cases } = JSON.parse(text);
   if (!Array.isArray(cases) || !cases.length) throw new Error("--cases-file has no cases");
@@ -680,6 +731,10 @@ async function main() {
   const args = process.argv.slice(2);
   const option = (name, fallback) => { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : fallback; };
   const pairs = Number(option("--pairs", "20"));
+  // --pair-offset <n>: an extension run (the gate adds 20 pairs at a time) starts at pair n, so it continues through
+  // the cases where the earlier run stopped instead of asking the first ones again.
+  const pairOffset = Number(option("--pair-offset", "0"));
+  if (!Number.isInteger(pairOffset) || pairOffset < 0) throw new Error("--pair-offset needs a whole number, 0 or more");
   const maxCalls = Number(option("--max-calls", "60"));
   // Calls one lesson may start before it is stopped (default 3, as every earlier run). Coach itself gives
   // the first section the bootstrap plus three attempts, so --lesson-calls 4 lets a lesson run as it would
@@ -698,6 +753,17 @@ async function main() {
   const profilePath = option("--octos-profile");
   const out = option("--out");
   if (!profilePath) throw new Error("--octos-profile is required");
+  const jevProfile = option("--jev-profile");
+  if (args.includes("--jev-profile") && (!jevProfile || jevProfile.startsWith("--"))) throw new Error("--jev-profile needs an Octos profile path");
+  const jevStubFile = option("--jev-stub-scores");
+  if (jevProfile && jevStubFile) throw new Error("--jev-profile and --jev-stub-scores cannot be used together");
+  const maxJevCalls = Number(option("--max-jev-calls", "30"));
+  if (!Number.isInteger(maxJevCalls) || maxJevCalls < 0) throw new Error("--max-jev-calls must be a whole number");
+  // The bar chart's Jev line joins the question until it is in eval/jev-component-lines.json (Phase 2A, decision 5).
+  const jevClient = jevProfile ? jevComponents({ ...(await profileJev(resolve(jevProfile))), trials: ["bar_chart"] })
+    : jevStubFile ? stubJev(JSON.parse(await readFile(resolve(jevStubFile), "utf8"))) : undefined;
+  const jevCases = caseJev(jevClient, maxJevCalls);
+  const jevFor = (item) => jevCases.forCase(item);
   const routeEnv = await profileRouteEnvironment(profilePath);
   const heldOut = new Map(JSON.parse(await readFile(join(root, "eval/subject-routing-heldout.json"), "utf8")).cases.map((item) => [item.id, item]));
   // Speed pairs need requests the first recipe fits; a quality-only run (--pairs 0) needs none.
@@ -708,7 +774,11 @@ async function main() {
   // (held-out routing cases or natural math cases), to measure what offering the recipes costs them.
   const naturalMath = new Map(JSON.parse(await readFile(join(root, "testsuite/math-natural-course-cases.json"), "utf8")).cases.map((item) => [item.id, item]));
   const otherIds = option("--other-cases")?.split(",").map((id) => id.trim()).filter(Boolean);
-  const cases = otherIds
+  const pairCasesFile = option("--pair-cases-file");
+  if (args.includes("--pair-cases-file") && (!pairCasesFile || pairCasesFile.startsWith("--"))) throw new Error("--pair-cases-file needs a path");
+  const cases = pairCasesFile
+    ? casesFromFile(await readFile(resolve(pairCasesFile), "utf8")).map((item) => ({ ...item, kind: "motion" }))
+    : otherIds
     ? otherIds.map((id) => {
       const item = heldOut.get(id) ?? naturalMath.get(id);
       if (!item) throw new Error(`no held-out or natural math case '${id}'`);
@@ -738,6 +808,8 @@ async function main() {
   // later fit can be replayed against what the model actually wrote at no cost.
   const env = { ...process.env, ...routeEnv, OCTOS_WORK_DIR: workDir, OLL_DEBUG_GENERATION: "1" };
   delete env.LEARNING_COACH_TRIAL_RECIPES;
+  // Route B is each build's own default (on since Phase 2A); a switch left in the shell never changes an arm.
+  delete env.LEARNING_COACH_ROUTE_B;
   const route = { provider: routeEnv.OCTOS_PROFILE_LLM_PROVIDER, model: routeEnv.OCTOS_PROFILE_LLM_MODEL };
   const budget = { remaining: maxCalls };
   const rows = [];
@@ -746,14 +818,17 @@ async function main() {
     if (!out) return;
     await mkdir(dirname(resolve(out)), { recursive: true });
     // The compiled first parts stay in work_dir after the run, as evidence of what each lesson drew.
-    await writeFile(resolve(out), `${JSON.stringify({ measured_at: new Date().toISOString(), ...route, trial_recipes: baselineBuild ? null : recipes, ...(baselineBuild ? { baseline_build: baselineBuild, candidate_build: build } : {}), pairs, max_calls: maxCalls, work_dir: workDir, summary: { ...summarize(rows), ...(notRun.length ? { not_run: notRun } : {}) }, rows }, null, 1)}\n`);
+    await writeFile(resolve(out), `${JSON.stringify({ measured_at: new Date().toISOString(), ...route, trial_recipes: baselineBuild ? null : recipes, ...(baselineBuild ? { baseline_build: baselineBuild, candidate_build: build } : {}), pairs, max_calls: maxCalls, ...(jevClient ? { jev_model: jevClient.model, jev_calls: jevCases.calls } : {}), work_dir: workDir, summary: { ...summarize(rows), ...(notRun.length ? { not_run: notRun } : {}) }, rows }, null, 1)}\n`);
   };
   console.error(JSON.stringify({ stage: "trial-recipe-speed", ...route, trial_recipes: baselineBuild ? null : recipes, ...(baselineBuild ? { baseline_build: baselineBuild, candidate_build: build, fitting_cases: recipes } : {}), pairs, max_calls: maxCalls }));
   const { appendFileSync, readFileSync, copyFileSync, mkdirSync } = await import("node:fs");
   const keepParts = option("--keep-parts") ? resolve(option("--keep-parts")) : null;
   if (keepParts) mkdirSync(keepParts, { recursive: true });
   const runOne = async (pair, item, arm, order) => {
-    const input = { turn_id: `trial-${pair}-${arm}-${Date.now()}`, learner_request: item.prompt, request_source: "self_contained", language: caseLanguage(item), input_modality: "text" };
+    const jevAnswer = await jevFor(item);
+    if (!jevAnswer) { notRun.push(`${item.id} ${arm}: no Jev answer (budget ${maxJevCalls} Jev calls)`); return; }
+    const { jev_error: jevError, ...scored } = jevAnswer;
+    const input = { turn_id: `trial-${pair}-${arm}-${Date.now()}`, learner_request: item.prompt, request_source: "self_contained", language: caseLanguage(item), input_modality: "text", ...scored };
     const tool = await runTool({
       build: arm === "previous" ? previousBuild : arm === "baseline" && baselineBuild ? baselineBuild : build,
       input, env: baselineBuild || arm === "baseline" ? env : { ...env, LEARNING_COACH_TRIAL_RECIPES: recipes },
@@ -776,7 +851,8 @@ async function main() {
       },
     });
     const { first_part_path: _path, ...kept } = tool;
-    const row = { pair, case: item.id, kind: item.kind, arm, order: order.indexOf(arm), ...kept };
+    const row = { pair, case: item.id, kind: item.kind, arm, order: order.indexOf(arm), ...kept,
+      ...(jevClient ? { jev: scored.component_scores ? { scores: scored.component_scores } : { unavailable: scored.component_scores_unavailable, error: jevError } } : {}) };
     // The first call's thinking tokens, from its last usage record (runs 9 and 9b: offering the recipes
     // made the model think more often on requests they do not fit).
     try {
@@ -796,12 +872,10 @@ async function main() {
     console.error(JSON.stringify({ pair, case: item.id, kind: item.kind, arm, outcome: row.outcome, ms: row.first_playable_ms, calls: row.calls, recipes: row.recipes ?? null, ...(row.quality ? { hard: row.quality.hard } : {}) }));
     await persist();
   };
-  for (let pair = 0; pair < pairs && budget.remaining > 0; pair += 1) {
-    const item = cases[pair % cases.length];
-    // Two arms alternate which goes first; three cycle through all six orders.
-    const order = previousBuild
-      ? [["baseline", "candidate", "previous"], ["candidate", "previous", "baseline"], ["previous", "baseline", "candidate"], ["baseline", "previous", "candidate"], ["previous", "candidate", "baseline"], ["candidate", "baseline", "previous"]][pair % 6]
-      : Math.floor(pair / 2) % 2 === 0 ? ["baseline", "candidate"] : ["candidate", "baseline"];
+  for (let step = 0; step < pairs && budget.remaining > 0; step += 1) {
+    const pair = pairOffset + step;
+    const { index, order } = pairPlan(pair, cases.length, Boolean(previousBuild));
+    const item = cases[index];
     for (const arm of order) {
       if (budget.remaining <= 0) break;
       await runOne(pair, item, arm, order);

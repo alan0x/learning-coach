@@ -223,6 +223,17 @@
                   "kind": {"const": "row_entry"}
                 }
               }
+,
+              {
+                "type": "object",
+                "required": ["kind", "node", "parameter"],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {"const": "parameter_change"},
+                  "node": {"$ref": "#/$defs/alias"},
+                  "parameter": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$"}
+                }
+              }
             ]
           }
         },
@@ -306,6 +317,17 @@
                   }
                 }
               }
+            },
+            {
+              "type": "object",
+              "required": ["kind", "node", "parameter", "value"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {"const": "component_target"},
+                "node": {"$ref": "#/$defs/alias"},
+                "parameter": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$"},
+                "value": {"type": ["number", "boolean", "string"]}
+              }
             }
           ]
         },
@@ -368,10 +390,10 @@
       "required": ["do"],
       "additionalProperties": false,
       "properties": {
-        "do": {"enum": ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap"]},
+        "do": {"enum": ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap", "set"]},
         "when": {"enum": ["before_speech", "during_speech", "after_speech"]},
         "as": {"$ref": "#/$defs/alias"},
-        "kind": {"enum": ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "fourier_drawing"]},
+        "kind": {"enum": ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "component", "fourier_drawing"]},
         "role": {"type": "string"},
         "content": {"type": "object"},
         "place": {"$ref": "#/$defs/placement"},
@@ -386,7 +408,7 @@
         "intent": {"type": "string"},
         "expression": {"type": "string"},
         "variable": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
-        "value": {"type": "number"},
+        "value": {"type": ["number", "boolean", "string"]},
         "easing": {"enum": ["linear", "ease_in_out"]},
         "duration_intent": {"enum": ["brief", "normal", "extended"]},
         "reason": {"type": "string"},
@@ -552,7 +574,18 @@
         },
         {
           "if": {"properties": {"do": {"const": "animate"}}},
-          "then": {"required": ["variable", "value"]}
+          "then": {"required": ["variable", "value"], "properties": {"value": {"type": "number"}}}
+        },
+        {
+          "if": {"properties": {"do": {"const": "set"}}},
+          "then": {"required": ["target", "value"]}
+        },
+        {
+          "if": {
+            "required": ["do", "kind"],
+            "properties": {"do": {"const": "write"}, "kind": {"const": "component"}}
+          },
+          "then": {"properties": {"content": {"$ref": "#/$defs/componentContent"}}}
         },
         {
           "if": {"properties": {"do": {"const": "tap"}}},
@@ -951,6 +984,15 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {}
+    },
+    "componentContent": {
+      "type": "object",
+      "required": ["component", "args"],
+      "additionalProperties": false,
+      "properties": {
+        "component": {"type": "string", "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*@[1-9][0-9]*$"},
+        "args": {"type": "object"}
+      }
     },
     "dataChartContent": {
       "type": "object",
