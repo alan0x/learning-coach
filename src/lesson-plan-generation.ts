@@ -219,6 +219,8 @@ const routeBSectionPrompt = (last: boolean) => [
 // A section that turns on a computed mark (the mean, the median, the line of best fit) on a card it draws (owner,
 // 2026-12-07, after the 2B-1 confirming run): its cards as written, what each card computes after each of their actions,
 // and the section's narration and board writing written with them (`narrateWithComputedFacts`).
+// A narration request is asked once, and once more with its error (owner, 2026-12-07).
+const ROUTE_B_NARRATION_ATTEMPTS = 2;
 const ROUTE_B_NARRATION_PROMPT = [
   `只编写课程目录指定的一节的旁白、板书、聚焦和指示，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
   `- 本节的组件卡片已经写好：section_cards 依次是本节卡片的动作，moment 是它在哪个 moment，draw 是画出卡片（值是卡片的参数），set 是改变卡片的一个参数，timing 是它在该 moment 旁白之前、之中或之后；computed 是这个动作之后卡片计算并显示的值，由程序按卡片算出。`,
@@ -1872,8 +1874,7 @@ const PROGRAM_VISUAL_REVISIONS = new WeakMap<object, Map<number, { moment: numbe
  * A section's narration and board writing, written with its cards' computed values (`narrateWithComputedFacts`), in the
  * section as first written: each moment's narration, delivery, formulas, notes, focuses and points are the narration
  * reply's; its card draws and sets (and every other action) stay as the draft has them, the draws first, the rest after,
- * as lowering orders a moment. The section's activities are the narration's lowering of the same activities, so a typed
- * question sits by the board as it now is.
+ * as lowering orders a moment. The section's activities stay as the draft has them (the narration request asks none).
  */
 function withNarration(candidate: LessonPlanSectionDraft, narrated: LessonPlanSectionDraft): void {
   const written = (action: LessonPlanAction) => (action.action === "create" && (action.kind === "math" || action.kind === "note"))
@@ -1885,8 +1886,6 @@ function withNarration(candidate: LessonPlanSectionDraft, narrated: LessonPlanSe
     moment.delivery = next.delivery;
     moment.actions = [...moment.actions.filter(drawn), ...next.actions.filter(written), ...moment.actions.filter((action) => !drawn(action) && !written(action))];
   });
-  if (narrated.student_activities) candidate.student_activities = narrated.student_activities;
-  else delete candidate.student_activities;
 }
 
 /**
@@ -4887,7 +4886,7 @@ export async function generateLessonPlanWithModel(
   // cards stay as written: their draws and sets, as the compiled section plays them, each with what the card computes
   // after it (OLL's facts), are stated, and the section's narration and board writing are asked with them, one moment
   // for each moment written. Returns the draft with them, or undefined when the section turns on no such mark. An
-  // unusable reply is asked again with its error, from the section's own repairs.
+  // unusable reply is asked once more with its error; one never usable leaves the section as first compiled, recorded.
   const narrateWithComputedFacts = async (section: number, candidate: LessonPlanSectionDraft, prefix: CompiledLessonPlan): Promise<LessonPlanSectionDraft | undefined> => {
     const origin = draftOrigins.get(candidate);
     if (!outline || !origin || narratedDrafts.has(candidate)) return undefined;
@@ -4918,34 +4917,25 @@ export async function generateLessonPlanWithModel(
     }
     const currentNumbers = currentNumbersBefore(section);
     const prior = section > 1 ? priorPrefix(section) : undefined;
+    // Two asks: the request, and once more with its error. A reply never usable leaves the section as its first reply
+    // compiled, with its first words, recorded (owner, 2026-12-07): a lesson that compiled is never lost to its narration.
     let error: unknown;
-    while (true) {
-      const attempt = (sectionAttempts.get(section) ?? 0) + 1;
-      if (error !== undefined) {
-        sectionAttempts.set(section, attempt);
-        if (attempt > maxAttempts) throw error;
-      }
-      let raw: string;
-      try {
-        raw = await model({
-          label: "lesson-plan-section",
-          part: "narration",
-          section,
-          attempt: error === undefined ? 1 : attempt,
-          turn_id: input.turn_id,
-          system_prompt: sectionSystem(section, ROUTE_B_NARRATION_PROMPT),
-          prompt: JSON.stringify({
-            ...sectionRequestBody(section, allowedNumberIndexes, currentNumbers, prior),
-            section_cards: sectionCards,
-            ...(error !== undefined ? { previous_validation_error: errorFeedback(error) } : {}),
-          }),
-          response_schema: schema,
-        });
-        modelCalls += 1;
-      } catch (failure) {
-        if (error !== undefined) sectionAttempts.set(section, attempt - 1);
-        throw failure;
-      }
+    for (let attempt = 1; attempt <= ROUTE_B_NARRATION_ATTEMPTS; attempt += 1) {
+      const raw = await model({
+        label: "lesson-plan-section",
+        part: "narration",
+        section,
+        attempt,
+        turn_id: input.turn_id,
+        system_prompt: sectionSystem(section, ROUTE_B_NARRATION_PROMPT),
+        prompt: JSON.stringify({
+          ...sectionRequestBody(section, allowedNumberIndexes, currentNumbers, prior),
+          section_cards: sectionCards,
+          ...(error !== undefined ? { previous_validation_error: errorFeedback(error) } : {}),
+        }),
+        response_schema: schema,
+      });
+      modelCalls += 1;
       try {
         const reply = pruneModelNulls(parseModelJson(raw, `lessonPlanSection${section}Narration`)) as Record<string, unknown> | undefined;
         const written = structuredClone(origin.written) as Record<string, unknown>;
@@ -4954,27 +4944,32 @@ export async function generateLessonPlanWithModel(
         // the section's own was; the cards' draws stay where the section wrote them, and the sets played are the draft's
         // own, past OLL's checks (`withNarration`).
         written.moments = (written.moments as unknown[]).map((moment, index) => {
-          const reply = replyMoments[`moment_${index + 1}`];
+          const replyMoment = replyMoments[`moment_${index + 1}`];
           const sets = moment && typeof moment === "object" ? (moment as Record<string, unknown>)[ROUTE_B_SETS] : undefined;
-          return sets !== undefined && reply && typeof reply === "object" && !Array.isArray(reply) ? { ...reply, [ROUTE_B_SETS]: sets } : reply;
+          return sets !== undefined && replyMoment && typeof replyMoment === "object" && !Array.isArray(replyMoment) ? { ...replyMoment, [ROUTE_B_SETS]: sets } : replyMoment;
         });
         if (reply?.reusable_board_creates !== undefined) written.reusable_board_creates = reply.reusable_board_creates;
         else delete written.reusable_board_creates;
         const narrated = origin.lower(written);
-        withNarration(candidate, narrated);
+        const next = structuredClone(candidate);
+        withNarration(next, narrated);
+        // The section with the narration compiles as the section did, or the reply is not usable.
+        compilePrefix(plan, [...drafts.slice(0, section - 1), next], options.compile);
         // What the lowering left out is the narrated section's (its sets included, lowered again as written).
         const adjustments = draftAdjustments.get(narrated) ?? [];
-        if (adjustments.length) draftAdjustments.set(candidate, adjustments);
-        else draftAdjustments.delete(candidate);
-        narratedDrafts.add(candidate);
-        return candidate;
+        if (adjustments.length) draftAdjustments.set(next, adjustments);
+        narratedDrafts.add(next);
+        return next;
       } catch (failure) {
         error = failure;
-        sectionErrors.set(section, failure);
-        await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(failure) });
-        if (unsupportedSectionResponse(failure, undefined, input.language)) throw failure;
+        await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt, error: rejectionDetails(failure) });
+        if (unsupportedSectionResponse(failure, undefined, input.language)) break;
       }
     }
+    narratedDrafts.add(candidate);
+    await options.on_program_adjustment?.({ kind: "narration_not_asked", section, reason: "narration_not_usable",
+      detail: error instanceof Error ? error.message : String(error) });
+    return undefined;
   };
   const generateSection = async (section: number): Promise<LessonPlanSectionDraft> => {
     const attempt = (sectionAttempts.get(section) ?? 0) + 1;

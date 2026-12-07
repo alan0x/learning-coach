@@ -69,7 +69,7 @@ const TABLE = runScenarios([
     narration_2: [{ moments: { moment_1: { narration: "The votes and their mean, 3.33.", delivery: "neutral" }, moment_2: { narration: "Compare.", delivery: "neutral" } } }],
     practice_2: [{ component_activities: [] }],
   } },
-  // The same, with a narration reply never usable: section 1 is published before section 2 is written.
+  // The same, with a narration reply never usable: section 2 kept as its first reply compiled.
   { name: "drawn_in_section_2_unusable_always", keep_requests: true, offered: [BAR], replies: {
     bootstrap: [{ outline: outline([{ feature: "bar_chart", create: 2 }]),
       first_section: { moments: [moment("First, the question.", { note_creates: [{ reusable_item: 1, content: { title: "Question", items: ["Which fruit?"] } }] })] } }],
@@ -105,7 +105,7 @@ const TABLE = runScenarios([
     narration_1: [echo({ moments: [moment("The times."), moment("One time changes."), moment("The mean."), moment("Another changes.")] })],
     section_2: [{ moments: [moment("Next.")] }],
   } },
-  // A narration reply the plan never takes: asked again with its error until the section's attempts are spent.
+  // A narration reply the plan never takes: asked once more with its error, then the section as its first reply compiled.
   { name: "narration_unusable_always", keep_requests: true, offered: [BAR], replies: {
     bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: { moments: [moment("The votes.", { visual_creates: [create(1, barArgs({ show_median: true }))] }), moment("More.")] } }],
     narration_1: Array.from({ length: 4 }, () => ({ moments: { moment_1: { narration: "The median is 3.", delivery: "neutral" } } })),
@@ -220,20 +220,29 @@ test("each card action is stated with the card as it stands after it: a value se
   assert.deepEqual(row.sets.map((each) => each.target), ["values.r12.value", "show_mean", "values.r1.value"]);
 });
 
-test("a narration reply the plan never takes: asked again until the section's attempts are spent, and the lesson fails", () => {
+test("a narration reply the plan never takes: asked twice, then section 1 is kept as its first reply compiled, recorded", () => {
   const row = TABLE.narration_unusable_always;
-  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "narration_1", "narration_1", "narration_1"]);
-  assert.ok(row.error, "the lesson fails");
-  assert.equal(row.rejected.length, 3);
+  assert.equal(row.error, undefined, JSON.stringify(row.error));
+  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "narration_1", "narration_1", "section_2"]);
+  assert.equal(row.rejected.length, 2);
+  assert.ok(row.requests.filter((request) => request.part === "narration")[1].prompt.previous_validation_error);
+  // The first reply's words and card, as before this change.
+  assert.deepEqual(says(row).slice(0, 2), ["The votes.", "More."]);
+  assert.deepEqual(row.writes.map((each) => each.args.show_median), [true]);
+  const record = row.adjustments.filter((each) => each.kind === "narration_not_asked");
+  assert.deepEqual(record.map((each) => each.reason), ["narration_not_usable"]);
+  assert.match(record[0].detail, /moments\[1\]/u);
 });
 
-test("a later section's narration reply never usable: section 1 was published; the section's attempts are spent and the lesson fails", () => {
+test("a later section's narration reply never usable: asked twice, then the section is kept as its first reply compiled, recorded", () => {
   const row = TABLE.drawn_in_section_2_unusable_always;
-  // Section 2's first reply is its attempt 1; the narration's two repairs are its attempts 2 and 3.
-  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2", "narration_2", "narration_2"]);
-  assert.equal(row.prefixes.length, 1);
+  assert.equal(row.error, undefined, JSON.stringify(row.error));
+  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2", "narration_2", "narration_2", "practice_2"]);
   assert.equal(row.rejected.length, 2);
-  assert.equal(row.error.code, "LESSON_PLAN_SECTION_DRAFTS");
+  assert.equal(says(row).at(-2), "The votes and their mean, 3.");
+  const record = row.adjustments.filter((each) => each.kind === "narration_not_asked");
+  assert.deepEqual(record.map((each) => each.reason), ["narration_not_usable"]);
+  assert.match(record[0].detail, /moments\[1\]/u);
 });
 
 test("an unusable narration reply is asked again with its error, and the next one is used", () => {

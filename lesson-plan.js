@@ -33367,6 +33367,7 @@ var routeBSectionPrompt = (last) => [
   `- \u672C\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\uFF0C\u5199 1 \u9053 answer_activities \u8BA9\u5B66\u751F\u8BFE\u540E\u586B\u6570\uFF1A\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u8BFE\u4E2D\u4E0D\u8BF4\u7B54\u6848\u3002${ANSWER_ACTIVITY_RULE}`,
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].join("\n");
+var ROUTE_B_NARRATION_ATTEMPTS = 2;
 var ROUTE_B_NARRATION_PROMPT = [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\u7684\u65C1\u767D\u3001\u677F\u4E66\u3001\u805A\u7126\u548C\u6307\u793A\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u672C\u8282\u7684\u7EC4\u4EF6\u5361\u7247\u5DF2\u7ECF\u5199\u597D\uFF1Asection_cards \u4F9D\u6B21\u662F\u672C\u8282\u5361\u7247\u7684\u52A8\u4F5C\uFF0Cmoment \u662F\u5B83\u5728\u54EA\u4E2A moment\uFF0Cdraw \u662F\u753B\u51FA\u5361\u7247\uFF08\u503C\u662F\u5361\u7247\u7684\u53C2\u6570\uFF09\uFF0Cset \u662F\u6539\u53D8\u5361\u7247\u7684\u4E00\u4E2A\u53C2\u6570\uFF0Ctiming \u662F\u5B83\u5728\u8BE5 moment \u65C1\u767D\u4E4B\u524D\u3001\u4E4B\u4E2D\u6216\u4E4B\u540E\uFF1Bcomputed \u662F\u8FD9\u4E2A\u52A8\u4F5C\u4E4B\u540E\u5361\u7247\u8BA1\u7B97\u5E76\u663E\u793A\u7684\u503C\uFF0C\u7531\u7A0B\u5E8F\u6309\u5361\u7247\u7B97\u51FA\u3002`,
@@ -34613,8 +34614,6 @@ function withNarration(candidate, narrated) {
     moment.delivery = next.delivery;
     moment.actions = [...moment.actions.filter(drawn), ...next.actions.filter(written), ...moment.actions.filter((action) => !drawn(action) && !written(action))];
   });
-  if (narrated.student_activities) candidate.student_activities = narrated.student_activities;
-  else delete candidate.student_activities;
 }
 function readKeyedRouteBCreates(section, outline, offered) {
   const isEntry = (entry) => !!entry && typeof entry === "object" && !Array.isArray(entry);
@@ -36999,58 +36998,55 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const currentNumbers = currentNumbersBefore(section);
     const prior = section > 1 ? priorPrefix(section) : void 0;
     let error;
-    while (true) {
-      const attempt = (sectionAttempts.get(section) ?? 0) + 1;
-      if (error !== void 0) {
-        sectionAttempts.set(section, attempt);
-        if (attempt > maxAttempts) throw error;
-      }
-      let raw;
-      try {
-        raw = await model({
-          label: "lesson-plan-section",
-          part: "narration",
-          section,
-          attempt: error === void 0 ? 1 : attempt,
-          turn_id: input.turn_id,
-          system_prompt: sectionSystem(section, ROUTE_B_NARRATION_PROMPT),
-          prompt: JSON.stringify({
-            ...sectionRequestBody(section, allowedNumberIndexes, currentNumbers, prior),
-            section_cards: sectionCards,
-            ...error !== void 0 ? { previous_validation_error: errorFeedback(error) } : {}
-          }),
-          response_schema: schema
-        });
-        modelCalls += 1;
-      } catch (failure) {
-        if (error !== void 0) sectionAttempts.set(section, attempt - 1);
-        throw failure;
-      }
+    for (let attempt = 1; attempt <= ROUTE_B_NARRATION_ATTEMPTS; attempt += 1) {
+      const raw = await model({
+        label: "lesson-plan-section",
+        part: "narration",
+        section,
+        attempt,
+        turn_id: input.turn_id,
+        system_prompt: sectionSystem(section, ROUTE_B_NARRATION_PROMPT),
+        prompt: JSON.stringify({
+          ...sectionRequestBody(section, allowedNumberIndexes, currentNumbers, prior),
+          section_cards: sectionCards,
+          ...error !== void 0 ? { previous_validation_error: errorFeedback(error) } : {}
+        }),
+        response_schema: schema
+      });
+      modelCalls += 1;
       try {
         const reply = pruneModelNulls(parseModelJson(raw, `lessonPlanSection${section}Narration`));
         const written = structuredClone(origin.written);
         const replyMoments = reply?.moments && typeof reply.moments === "object" && !Array.isArray(reply.moments) ? reply.moments : {};
         written.moments = written.moments.map((moment, index) => {
-          const reply2 = replyMoments[`moment_${index + 1}`];
+          const replyMoment = replyMoments[`moment_${index + 1}`];
           const sets = moment && typeof moment === "object" ? moment[ROUTE_B_SETS] : void 0;
-          return sets !== void 0 && reply2 && typeof reply2 === "object" && !Array.isArray(reply2) ? { ...reply2, [ROUTE_B_SETS]: sets } : reply2;
+          return sets !== void 0 && replyMoment && typeof replyMoment === "object" && !Array.isArray(replyMoment) ? { ...replyMoment, [ROUTE_B_SETS]: sets } : replyMoment;
         });
         if (reply?.reusable_board_creates !== void 0) written.reusable_board_creates = reply.reusable_board_creates;
         else delete written.reusable_board_creates;
         const narrated = origin.lower(written);
-        withNarration(candidate, narrated);
+        const next = structuredClone(candidate);
+        withNarration(next, narrated);
+        compilePrefix(plan, [...drafts.slice(0, section - 1), next], options.compile);
         const adjustments = draftAdjustments.get(narrated) ?? [];
-        if (adjustments.length) draftAdjustments.set(candidate, adjustments);
-        else draftAdjustments.delete(candidate);
-        narratedDrafts.add(candidate);
-        return candidate;
+        if (adjustments.length) draftAdjustments.set(next, adjustments);
+        narratedDrafts.add(next);
+        return next;
       } catch (failure) {
         error = failure;
-        sectionErrors.set(section, failure);
-        await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(failure) });
-        if (unsupportedSectionResponse(failure, void 0, input.language)) throw failure;
+        await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt, error: rejectionDetails(failure) });
+        if (unsupportedSectionResponse(failure, void 0, input.language)) break;
       }
     }
+    narratedDrafts.add(candidate);
+    await options.on_program_adjustment?.({
+      kind: "narration_not_asked",
+      section,
+      reason: "narration_not_usable",
+      detail: error instanceof Error ? error.message : String(error)
+    });
+    return void 0;
   };
   const generateSection = async (section) => {
     const attempt = (sectionAttempts.get(section) ?? 0) + 1;
