@@ -33513,6 +33513,7 @@ var LEARNER_BACKGROUND_RULE = `course_context.learner_background \u662F\u5B66\u4
 var CURRENT_LESSON_RULE = `course_context.current_lesson \u662F\u540C\u4E00\u5757\u767D\u677F\u4E0A\u521A\u8BB2\u8FC7\u7684\u5185\u5BB9\uFF08\u5B66\u751F\u770B\u5F97\u5230\uFF09\uFF0C\u7531\u5B66\u4E60\u5E94\u7528\u6574\u7406\uFF0C\u53EF\u4EE5\u76F4\u63A5\u5F15\u7528\u3002\u5B66\u751F\u7684\u8BF7\u6C42\u6307\u5411\u5176\u4E2D\u786E\u5B9E\u5199\u5230\u7684\u5185\u5BB9\u65F6\uFF08\u5982\u201C\u53CD\u601D\u9898\u201D\u201C\u601D\u8003\u9898\u201D\u201C\u521A\u624D\u90A3\u9053\u9898\u201D\u201C\u6700\u540E\u4E00\u6B65\u201D\uFF09\uFF0C\u636E\u6B64\u786E\u5B9A\u6240\u6307\uFF1A\u8FD9\u6837\u7684\u8BF7\u6C42\u4E3B\u9898\u662F\u6E05\u695A\u7684\uFF0C\u5E94\u751F\u6210\u8BFE\u7A0B\uFF08generate_lesson\uFF09\uFF0C\u4E0D\u8981\u5224\u4E3A\u9700\u8981\u8FFD\u95EE\uFF0C\u4E5F\u4E0D\u8981\u6C42\u5B66\u751F\u518D\u63CF\u8FF0\u4E00\u904D\uFF1B\u76F4\u63A5\u9488\u5BF9\u90A3\u9053\u9898\u6216\u90A3\u4E00\u6B65\u4E0A\u8BFE\uFF0C\u4E0D\u91CD\u8BB2\u6574\u8282\u8BFE\uFF1B\u8BFE\u540E\u601D\u8003\u9898\u53EF\u4EE5\u53C2\u8003\u5176\u53C2\u8003\u7B54\u6848\uFF0C\u5148\u5E26\u5B66\u751F\u60F3\u6E05\u695A\u601D\u8DEF\uFF0C\u518D\u7ED9\u51FA\u7ED3\u8BBA\u3002current_lesson \u91CC\u627E\u4E0D\u5230\u6240\u6307\u65F6\uFF0C\u7167\u5E38\u5224\u65AD\u662F\u5426\u9700\u8981\u8FFD\u95EE\u3002\u672C\u6B21\u8BF7\u6C42\u9644\u5E26\u4E86\u56FE\u7247\u6216\u9009\u533A\u65F6\uFF0C\u201C\u8FD9\u9053\u9898\u201D\u201C\u8FD9\u91CC\u201D\u6307\u56FE\u7247\u6216\u9009\u533A\u91CC\u7684\u5185\u5BB9\uFF0C\u4E0D\u6307 current_lesson\uFF1B\u53EA\u6709\u660E\u786E\u8BF4\u201C\u521A\u624D\u201D\u201C\u4E0A\u8282\u8BFE\u201D\u201C\u53CD\u601D\u9898\u201D\u7B49\u65F6\u624D\u6307\u5B83\u3002\u8BF7\u6C42\u4E0E\u5B83\u65E0\u5173\u65F6\uFF0C\u6309\u8BF7\u6C42\u672C\u8EAB\u4E0A\u8BFE\uFF0C\u4E0D\u63D0\u5B83\uFF1B\u5B83\u4E0D\u80FD\u6539\u53D8\u5B66\u751F\u660E\u786E\u63D0\u51FA\u7684\u4E3B\u9898\u3002`;
 var TEACHER_EXPERIENCES_RULE = `course_context.teacher_experiences \u662F\u8FD9\u4F4D\u8001\u5E08\u4EBA\u7269\u8BBE\u5B9A\u91CC\u7684\u4E00\u4E9B\u65E5\u5E38\u751F\u6D3B\u7ECF\u5386\uFF0C\u7531\u5B66\u4E60\u5E94\u7528\u63D0\u4F9B\uFF0C\u8BB2\u7684\u65F6\u5019\u5C31\u5F53\u4F5C\u8001\u5E08\u81EA\u5DF1\u7684\u7ECF\u5386\u6765\u8BF4\uFF1B\u8001\u5E08\u73B0\u5728\u4ECD\u5728\u5B66\u9662\u4EFB\u6559\uFF0C\u5728\u5B66\u9662\u91CC\u7684\u4E8B\u5C31\u6309\u73B0\u5728\u7684\u751F\u6D3B\u8BF4\uFF08\u5982\u201C\u6211\u5728\u89C2\u661F\u5854\u503C\u591C\u65F6\u201D\uFF09\uFF0C\u4E0D\u8981\u8BF4\u6210\u201C\u4EE5\u524D\u5728\u5B66\u9662\u65F6\u201D\u3002\u50CF\u4E00\u4F4D\u771F\u5B9E\u7684\u8001\u5E08\u90A3\u6837\uFF0C\u53EA\u5728\u67D0\u6BB5\u7ECF\u5386\u80FD\u8BA9\u672C\u8BFE\u7684\u6982\u5FF5\u53D8\u5F97\u5177\u4F53\u3001\u6216\u8BF4\u660E\u5B83\u5728\u751F\u6D3B\u91CC\u600E\u4E48\u7528\u65F6\uFF0C\u624D\u81EA\u7136\u5730\u63D0\u8D77\u4E00\u6B21\uFF08\u4F8B\u5982\u201C\u6211\u6709\u4E00\u6B21\u2026\u2026\u201D\uFF09\uFF0C\u7528\u4E00\u4E24\u53E5\u8BDD\u8BF4\u5B8C\uFF0C\u63A5\u7740\u5C31\u628A\u5B83\u5F53\u4F5C\u540E\u9762\u4F8B\u5B50\u6216\u95EE\u9898\u7684\u60C5\u5883\uFF1B\u7528\u4E0D\u4E0A\u5C31\u4E0D\u63D0\uFF0C\u5927\u591A\u6570\u8BFE\u90FD\u4E0D\u4F1A\u63D0\u3002\u5168\u8BFE\u6700\u591A\u63D0\u4E00\u6BB5\uFF1A\u8981\u63D0\u5C31\u5728\u89C4\u5212\u8BFE\u7A0B\u65F6\u51B3\u5B9A\uFF0C\u5728\u7B2C\u4E00\u8282\u63D0\u8D77\uFF0C\u5E76\u5728 outline \u91CC\u5199\u660E\u540E\u9762\u5404\u8282\u6CBF\u7528\u8FD9\u4E2A\u60C5\u5883\uFF0C\u540E\u9762\u5404\u8282\u4E0D\u518D\u53E6\u63D0\u7ECF\u5386\u3002\u53EA\u80FD\u7528\u5176\u4E2D\u5199\u5230\u7684\u7ECF\u5386\uFF1A\u7ECF\u5386\u91CC\u672C\u6765\u7684\u6570\u5B57\u53EF\u4EE5\u7167\u8BF4\uFF0C\u53E6\u5916\u8865\u5145\u7684\u7EC6\u8282\u548C\u6570\u5B57\u8981\u4E0E\u672C\u8BFE outline \u91CC\u7684\u6570\u503C\u4E00\u81F4\uFF1B\u4E0D\u80FD\u7F16\u51FA\u65B0\u7684\u5730\u70B9\u3001\u4EBA\u7269\u3001\u804C\u4E1A\u6216\u7ECF\u5386\uFF1B\u4E0D\u8981\u8BF4\u6210\u662F\u548C\u5B66\u751F\u4E00\u8D77\u7ECF\u5386\u7684\uFF1B\u4E0D\u8BA9\u7ECF\u5386\u4EE3\u66FF\u8BB2\u89E3\uFF0C\u4E5F\u4E0D\u6539\u53D8\u6570\u5B66\u5185\u5BB9\u3002\u8001\u5E08\u8BBE\u5B9A\u91CC\u6709\u8D2F\u7A7F\u5168\u8BFE\u7684\u4E3B\u8981\u6BD4\u55BB\u6216\u624B\u6CD5\u65F6\uFF0C\u7ECF\u5386\u53EA\u80FD\u7528\u6765\u5F15\u51FA\u5B83\uFF0C\u6216\u5728\u4E0D\u51B2\u7A81\u65F6\u4F5C\u4E3A\u4F8B\u5B50\u7684\u60C5\u5883\uFF0C\u4E0D\u80FD\u518D\u52A0\u7B2C\u4E8C\u4E2A\u6BD4\u55BB\uFF1B\u4E24\u8005\u51B2\u7A81\u65F6\u4E0D\u63D0\u7ECF\u5386\u3002`;
 var VISUAL_PARAMETERS_SYSTEM_PROMPT = `\u8FD9\u8282\u8BFE\u7684\u5927\u7EB2\u548C\u7B2C\u4E00\u8282\u7684\u65C1\u767D\u5DF2\u7ECF\u5199\u597D\u3002\u7B2C\u4E00\u8282\u753B\u4E86 visual \u91CC\u7684\u8FD9\u4E2A\u753B\u9762\uFF0C\u5374\u6CA1\u6709\u5199\u5B83\u7684\u53C2\u6570\uFF08visual.missing\uFF09\u3002\u53EA\u5199\u8FD9\u4E2A\u753B\u9762\u7684 parameters\uFF1A\u6309 visual.guidance \u7684\u8BF4\u660E\uFF0C\u753B\u51FA\u5B83\u51FA\u73B0\u7684\u90A3\u4E00\u523B\uFF08visual.moment\uFF09\u65C1\u767D\uFF08visual.narration\uFF09\u8BB2\u7684\u5185\u5BB9\uFF0C\u4E0E\u5927\u7EB2\u7684\u6570\uFF08n1\u3001n2\u2026\uFF09\u548C\u65C1\u767D\u4E00\u81F4\uFF1B\u4E0D\u6539\u65C1\u767D\uFF0C\u4E0D\u5199\u522B\u7684\u753B\u9762\u3002`;
+var ROUTE_B_VISUAL_PARAMETERS_SYSTEM_PROMPT = `\u8FD9\u8282\u8BFE\u7684\u5927\u7EB2\u548C\u7B2C\u4E00\u8282\u7EC4\u4EF6\u5361\u7247\u7684\u52A8\u4F5C\u5DF2\u7ECF\u5199\u597D\uFF0C\u7B2C\u4E00\u8282\u7684\u65C1\u767D\u5728\u4E4B\u540E\u5199\u3002\u7B2C\u4E00\u8282\u753B\u4E86 visual \u91CC\u7684\u8FD9\u4E2A\u753B\u9762\uFF0C\u5374\u6CA1\u6709\u5199\u5B83\u7684\u53C2\u6570\uFF08visual.missing\uFF09\u3002\u53EA\u5199\u8FD9\u4E2A\u753B\u9762\u7684 parameters\uFF1A\u6309 visual.guidance \u7684\u8BF4\u660E\uFF0C\u753B\u51FA\u7B2C\u4E00\u8282\uFF08section.purpose\uFF09\u5728\u5B83\u51FA\u73B0\u7684\u90A3\u4E00\u523B\uFF08visual.moment\uFF09\u8981\u8BB2\u7684\u5185\u5BB9\uFF0C\u4E0E\u5927\u7EB2\u7684\u6570\uFF08n1\u3001n2\u2026\uFF09\u4E00\u81F4\uFF1B\u4E0D\u5199\u522B\u7684\u753B\u9762\u3002`;
 var PRACTICE_SYSTEM_PROMPT = `\u5B66\u751F\u521A\u5B66\u5B8C lesson.taught \u91CC\u7684\u8FD9\u4E00\u8282\u8BFE\u3002\u53EA\u4E3A\u5B83\u5199\u8BFE\u540E\u586B\u6570\u9898 answer_activities\uFF0C\u4E0D\u5199\u8BB2\u89E3\u3002
 - \u8FD9\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\u5199 1\u20132 \u9053\uFF0C\u5426\u5219\u8FD4\u56DE\u7A7A\u6570\u7EC4\u3002\u9898\u76EE\u53EA\u8003\u8FD9\u8282\u8BB2\u8FC7\u7684\u65B9\u6CD5\uFF0C\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u96BE\u5EA6\u548C\u8BFE\u4E2D\u4F8B\u5B50\u76F8\u5F53\u3002
 - ${ANSWER_ACTIVITY_RULE}
@@ -36310,7 +36311,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     draftAdjustments.delete(draft);
   };
   let bootstrappedFirstSection;
-  const requestMissingVisualParameters = async (written_section, outline2, error, lowered) => {
+  const requestMissingVisualParameters = async (written_section, outline2, error, lowered, words = true) => {
     if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !/\.content(?:\.|$)/u.test(error.path ?? "")) return void 0;
     const isEntry2 = (entry2) => !!entry2 && typeof entry2 === "object" && !Array.isArray(entry2);
     const section = structuredClone(written_section);
@@ -36374,15 +36375,15 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
+        system_prompt: withContextRules(words ? VISUAL_PARAMETERS_SYSTEM_PROMPT : ROUTE_B_VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
         prompt: JSON.stringify({
           course_context: compactModelContext(context),
           lesson: { title: outline2.title, goals: outline2.goals, ...outline2.numbers?.length ? { numbers: outline2.numbers } : {} },
-          section: { purpose: outline2.sections[0]?.purpose, narration: section_narration },
+          section: { purpose: outline2.sections[0]?.purpose, ...words ? { narration: section_narration } : {} },
           // The moment that draws it, with what is said there (review of #236: the same create in another moment).
           visual: {
             course_visual: position,
-            ...moment !== void 0 ? { moment, narration: section_narration[moment - 1] } : {},
+            ...moment !== void 0 ? { moment, ...words ? { narration: section_narration[moment - 1] } : {} } : {},
             written: { parameters: written, ...content.numbers !== void 0 ? { numbers: content.numbers } : {} },
             missing,
             guidance: recipeGuidance(capability2, offeredCapabilities())
@@ -36502,12 +36503,13 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       bootstrappedFirstSection = lowered;
       compilePrefix(plan, [lowered], options.compile);
     } catch (refusal) {
-      completed = await requestMissingVisualParameters(writtenFirstSection, plan, refusal, lowered);
+      completed = firstParametersAsked ? void 0 : await requestMissingVisualParameters(writtenFirstSection, plan, refusal, lowered);
       if (completed === void 0 && lowered === void 0) throw refusal;
     }
     if (completed !== void 0) bootstrappedFirstSection = lowerFirstSection(completed, plan);
   };
   let chartFirstActions;
+  let firstParametersAsked = false;
   try {
     const observeCamera = (input.camera_input === true || input.selection_input === true) && stableCameraObservation === void 0;
     modelCalls += 1;
@@ -37072,7 +37074,17 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     });
     return steps2;
   };
-  const cardFault = (error) => error instanceof LessonPlanError && (error.capability !== void 0 || /(?:visual_creates|course_visual_creates|\.sets\[|\.content(?:\.|$)|\.parameters(?:\.|$))/u.test(error.path ?? ""));
+  const cardFault = (error, section, lowered) => {
+    if (!(error instanceof LessonPlanError)) return false;
+    if (error.capability !== void 0) return true;
+    const path = error.path ?? "";
+    const at2 = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\]/u.exec(path);
+    if (at2) {
+      const action = Number(at2[1]) === section - 1 ? lowered?.moments[Number(at2[2])]?.actions[Number(at2[3])] : void 0;
+      return !!action && (action.action === "set" || (action.action === "create" || action.action === "revise") && action.kind === "visual");
+    }
+    return /(?:visual_creates|course_visual_creates|\.sets\[|\.parameters(?:\.|$))/u.test(path);
+  };
   const mergeWords = (section, actions, words, first) => {
     const actionMoments = actions.moments;
     if (!isEntry(words) || !Array.isArray(words.moments) || words.moments.length !== actionMoments.length) {
@@ -37081,9 +37093,11 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const moments = words.moments.map((moment, index) => {
       const acts = isEntry(actionMoments[index]) ? actionMoments[index] : {};
       const kept = Object.fromEntries((first ? ["visual_creates", ROUTE_B_SETS] : [ROUTE_B_SETS]).flatMap((name) => acts[name] !== void 0 ? [[name, acts[name]]] : []));
-      return isEntry(moment) ? { ...moment, ...kept } : moment;
+      if (!isEntry(moment)) return moment;
+      const { visual_creates: _creates, [ROUTE_B_SETS]: _sets, ...said } = moment;
+      return { ...said, ...kept };
     });
-    const { moments: _written, reusable_board_creates: board, ...rest } = words;
+    const { moments: _written, reusable_board_creates: board, course_visual_creates: _visuals, ...rest } = words;
     if (!first) {
       return {
         ...rest,
@@ -37137,8 +37151,10 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       practiceCardPositionsForSection(plan, drafts, section)
     );
     const earlier = drafts.slice(0, section - 1);
+    let lowered;
     const tryCompile = (merged) => {
-      const lowered = first ? lowerFirstSection(merged, plan) : lowerSection(merged, section, allowedNumberIndexes);
+      lowered = void 0;
+      lowered = first ? lowerFirstSection(merged, plan) : lowerSection(merged, section, allowedNumberIndexes);
       compilePrefix(plan, [...earlier, withoutUncheckedQuestions(lowered, section)], options.compile);
     };
     let error;
@@ -37165,7 +37181,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         tryCompile(merged);
         return merged;
       } catch (failure) {
-        if (merged !== void 0 && cardFault(failure)) return merged;
+        if (merged !== void 0 && cardFault(failure, section, lowered)) return merged;
         error = failure;
         await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt, error: rejectionDetails(failure) });
         if (unsupportedSectionResponse(failure, void 0, input.language)) break;
@@ -37179,6 +37195,24 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       detail: error instanceof Error ? error.message : String(error)
     });
     return void 0;
+  };
+  const completeFirstActions = async (actions, plan) => {
+    const items = plan.sections[0]?.reusable_items ?? [];
+    const standIn = {
+      moments: actions.moments.map(() => ({ narration: "-", delivery: "neutral" })),
+      reusable_board_creates: Object.fromEntries(items.flatMap((item, index) => item.kind === "board_item" && (item.board_kind === "math" || item.board_kind === "note") ? [[`item_${index + 1}`, { moment: 1, content: item.board_kind === "math" ? { latex: "-" } : { title: "-", items: ["-"] } }]] : []))
+    };
+    let lowered;
+    try {
+      lowered = lowerFirstSection(mergeWords(1, actions, standIn, true), plan);
+      compilePrefix(plan, [lowered], options.compile);
+      return actions;
+    } catch (refusal) {
+      const calls2 = modelCalls;
+      const completed = await requestMissingVisualParameters(structuredClone(actions), plan, refusal, lowered, false);
+      if (modelCalls > calls2) firstParametersAsked = true;
+      return isEntry(completed) && Array.isArray(completed.moments) ? completed : actions;
+    }
   };
   const lowerSection = (parsed, section, allowedNumberIndexes) => {
     const numberDrops = [];
@@ -37581,7 +37615,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         if (!isEntry(actions) || !Array.isArray(actions.moments) || !actions.moments.length) {
           throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.moments", "expected the section's moments, each with its card actions");
         }
-        const merged = await writeWords(1, actions, true);
+        const merged = await writeWords(1, await completeFirstActions(actions, outline), true);
         if (merged !== void 0) await acceptBootstrapFirstSection(merged, outline);
       } catch (error) {
         if (!(error instanceof LessonPlanError)) throw error;

@@ -112,6 +112,14 @@ const TABLE = runScenarios([
     section_2: [{ moments: [{ sets: [set(1, "show_mean", true)] }, {}] }, { moments: [moment("The mean, 3.33.", { sets: [set(1, "show_mean", true)] })] }],
     words_2: [{ moments: [moment("One of two.")] }],
   } },
+  // Words whose board writing the plan cannot take (an empty formula), twice: section 1 is written as one reply.
+  { name: "words_board_fault", keep_requests: true, offered: [BAR], replies: {
+    bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: { moments: [{ visual_creates: [create(1, barArgs())] }] } }],
+    words_1: [{ moments: [moment("The votes.", { math_creates: [{ content: { latex: "" } }] })] }],
+    section_1: [{ moments: [moment("The votes.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: barArgs() } } } }],
+    section_2: [{ moments: [{}] }],
+    words_2: [{ moments: [moment("Next.")] }],
+  } },
   // A set the card refuses in the actions: left out once, never stated, the section kept.
   { name: "refused_set", keep_requests: true, offered: [BAR], replies: {
     bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: { moments: [{ visual_creates: [create(1, barArgs())] }, { sets: [set(1, "show_mean", true), set(1, "rows.r9.value", 4)] }] } }],
@@ -303,6 +311,15 @@ test("words never usable: the section is written as one reply, as before chart f
   assert.equal(later.prefixes[0].sections, 1, "section 1 published");
   assert.deepEqual(later.adjustments.filter((each) => each.kind === "narration_not_asked").map((each) => each.reason), ["narration_not_usable"]);
   assert.equal(says(later).at(-1), "The mean, 3.33.");
+});
+
+test("a fault in the words' board writing is the words': asked once more, then the section as one reply", () => {
+  const row = TABLE.words_board_fault;
+  assert.equal(row.error, undefined, JSON.stringify(row.error));
+  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "words_1", "words_1", "section_1", "section_2", "words_2"]);
+  assert.match(row.rejected[0].path, /content\.latex$/u);
+  assert.deepEqual(row.adjustments.filter((each) => each.kind === "narration_not_asked").map((each) => each.reason), ["narration_not_usable"]);
+  assert.equal(says(row)[0], "The votes.");
 });
 
 test("a set the card refuses is left out once, never stated to the words request", () => {

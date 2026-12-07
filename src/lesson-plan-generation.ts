@@ -361,6 +361,9 @@ const TEACHER_EXPERIENCES_RULE = `course_context.teacher_experiences 是这位�
 // section is playable one small request asks only for typed questions.
 // The first section created a visual without its component's parameters: only those are written now (owner, 2026-12-02).
 const VISUAL_PARAMETERS_SYSTEM_PROMPT = `这节课的大纲和第一节的旁白已经写好。第一节画了 visual 里的这个画面，却没有写它的参数（visual.missing）。只写这个画面的 parameters：按 visual.guidance 的说明，画出它出现的那一刻（visual.moment）旁白（visual.narration）讲的内容，与大纲的数（n1、n2…）和旁白一致；不改旁白，不写别的画面。`;
+// Chart first (owner, 2026-12-07): section 1's card actions are written and its words not yet; they are written after,
+// with what the card computes as drawn with these parameters.
+const ROUTE_B_VISUAL_PARAMETERS_SYSTEM_PROMPT = `这节课的大纲和第一节组件卡片的动作已经写好，第一节的旁白在之后写。第一节画了 visual 里的这个画面，却没有写它的参数（visual.missing）。只写这个画面的 parameters：按 visual.guidance 的说明，画出第一节（section.purpose）在它出现的那一刻（visual.moment）要讲的内容，与大纲的数（n1、n2…）一致；不写别的画面。`;
 
 const PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这一节课。只为它写课后填数题 answer_activities，不写讲解。
 - 这节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时写 1–2 道，否则返回空数组。题目只考这节讲过的方法，用课中没算过的新数，难度和课中例子相当。
@@ -4069,6 +4072,7 @@ export async function generateLessonPlanWithModel(
     outline: LessonPlanOutline,
     error: unknown,
     lowered: LessonPlanSectionDraft | undefined,
+    words = true,
   ): Promise<unknown> => {
     if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !/\.content(?:\.|$)/u.test(error.path ?? "")) return undefined;
     const isEntry = (entry: unknown): entry is Record<string, unknown> => !!entry && typeof entry === "object" && !Array.isArray(entry);
@@ -4147,13 +4151,13 @@ export async function generateLessonPlanWithModel(
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
+        system_prompt: withContextRules(words ? VISUAL_PARAMETERS_SYSTEM_PROMPT : ROUTE_B_VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
         prompt: JSON.stringify({
           course_context: compactModelContext(context),
           lesson: { title: outline.title, goals: outline.goals, ...(outline.numbers?.length ? { numbers: outline.numbers } : {}) },
-          section: { purpose: outline.sections[0]?.purpose, narration: section_narration },
+          section: { purpose: outline.sections[0]?.purpose, ...(words ? { narration: section_narration } : {}) },
           // The moment that draws it, with what is said there (review of #236: the same create in another moment).
-          visual: { course_visual: position, ...(moment !== undefined ? { moment, narration: section_narration[moment - 1] } : {}),
+          visual: { course_visual: position, ...(moment !== undefined ? { moment, ...(words ? { narration: section_narration[moment - 1] } : {}) } : {}),
             written: { parameters: written, ...(content.numbers !== undefined ? { numbers: content.numbers } : {}) }, missing,
             guidance: recipeGuidance(capability, offeredCapabilities()) },
         }),
@@ -4295,7 +4299,7 @@ export async function generateLessonPlanWithModel(
       bootstrappedFirstSection = lowered;
       compilePrefix(plan, [lowered], options.compile);
     } catch (refusal) {
-      completed = await requestMissingVisualParameters(writtenFirstSection, plan, refusal, lowered);
+      completed = firstParametersAsked ? undefined : await requestMissingVisualParameters(writtenFirstSection, plan, refusal, lowered);
       // Not asked: a lowering refusal goes on as before; a compile refusal is met where it was before.
       if (completed === undefined && lowered === undefined) throw refusal;
     }
@@ -4303,6 +4307,8 @@ export async function generateLessonPlanWithModel(
   };
   // Section 1's card actions as the chart-first first request wrote them, until its words are asked.
   let chartFirstActions: unknown;
+  // Chart first: section 1's missing parameters already asked for, before its words (asked once, as before).
+  let firstParametersAsked = false;
 
   // The normal latency path asks for the complete outline and section 1 once.
   // It is speculative only in transport shape: the outline is validated first
@@ -4947,10 +4953,20 @@ export async function generateLessonPlanWithModel(
     });
     return steps;
   };
-  // A fault in the cards a section's actions wrote (a create's content, a set, a card's own check), not in its words: the
-  // section goes on to its own repairs, as one reply's would.
-  const cardFault = (error: unknown) => error instanceof LessonPlanError && (error.capability !== undefined
-    || /(?:visual_creates|course_visual_creates|\.sets\[|\.content(?:\.|$)|\.parameters(?:\.|$))/u.test(error.path ?? ""));
+  // A fault in the cards a section's actions wrote (a create, a set, a card's own check), not in its words: the section goes
+  // on to its own repairs, as one reply's would. A compiled action's fault is the card's only when that action is a card's
+  // (a visual's create or revise, or a set); a formula's or a note's content is the words'.
+  const cardFault = (error: unknown, section: number, lowered: LessonPlanSectionDraft | undefined): boolean => {
+    if (!(error instanceof LessonPlanError)) return false;
+    if (error.capability !== undefined) return true;
+    const path = error.path ?? "";
+    const at = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\]/u.exec(path);
+    if (at) {
+      const action = Number(at[1]) === section - 1 ? lowered?.moments[Number(at[2])]?.actions[Number(at[3])] : undefined;
+      return !!action && (action.action === "set" || ((action.action === "create" || action.action === "revise") && action.kind === "visual"));
+    }
+    return /(?:visual_creates|course_visual_creates|\.sets\[|\.parameters(?:\.|$))/u.test(path);
+  };
   // The section as one reply writes it: each moment's words with its card actions; section 1 in the first request's shape
   // (its board items in the moment the words name, by their place in the outline), a later section in its own.
   const mergeWords = (section: number, actions: Record<string, unknown>, words: unknown, first: boolean): Record<string, unknown> => {
@@ -4961,9 +4977,12 @@ export async function generateLessonPlanWithModel(
     const moments = words.moments.map((moment, index) => {
       const acts = isEntry(actionMoments[index]) ? actionMoments[index] as Record<string, unknown> : {};
       const kept = Object.fromEntries((first ? ["visual_creates", ROUTE_B_SETS] : [ROUTE_B_SETS]).flatMap((name) => (acts[name] !== undefined ? [[name, acts[name]]] : [])));
-      return isEntry(moment) ? { ...moment, ...kept } : moment;
+      // The cards are the actions' only: a card action in the words is not the section's.
+      if (!isEntry(moment)) return moment;
+      const { visual_creates: _creates, [ROUTE_B_SETS]: _sets, ...said } = moment;
+      return { ...said, ...kept };
     });
-    const { moments: _written, reusable_board_creates: board, ...rest } = words;
+    const { moments: _written, reusable_board_creates: board, course_visual_creates: _visuals, ...rest } = words;
     if (!first) {
       return { ...rest, moments, ...(board !== undefined ? { reusable_board_creates: board } : {}),
         ...(actions.course_visual_creates !== undefined ? { course_visual_creates: actions.course_visual_creates } : {}) };
@@ -5012,8 +5031,10 @@ export async function generateLessonPlanWithModel(
     const schema = buildLessonPlanSectionWordsJsonSchema(plan, section, activities, allowedNumberIndexes,
       taskNumberIndexesForSection(plan, drafts, section, allowedNumberIndexes), practiceCardPositionsForSection(plan, drafts, section));
     const earlier = drafts.slice(0, section - 1);
+    let lowered: LessonPlanSectionDraft | undefined;
     const tryCompile = (merged: Record<string, unknown>) => {
-      const lowered = first ? lowerFirstSection(merged, plan) : lowerSection(merged, section, allowedNumberIndexes);
+      lowered = undefined;
+      lowered = first ? lowerFirstSection(merged, plan) : lowerSection(merged, section, allowedNumberIndexes);
       compilePrefix(plan, [...earlier, withoutUncheckedQuestions(lowered, section)], options.compile);
     };
     let error: unknown;
@@ -5040,7 +5061,7 @@ export async function generateLessonPlanWithModel(
         tryCompile(merged);
         return merged;
       } catch (failure) {
-        if (merged !== undefined && cardFault(failure)) return merged;
+        if (merged !== undefined && cardFault(failure, section, lowered)) return merged;
         error = failure;
         await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt, error: rejectionDetails(failure) });
         if (unsupportedSectionResponse(failure, undefined, input.language)) break;
@@ -5050,6 +5071,29 @@ export async function generateLessonPlanWithModel(
     await options.on_program_adjustment?.({ kind: "narration_not_asked", section, reason: "narration_not_usable",
       detail: error instanceof Error ? error.message : String(error) });
     return undefined;
+  };
+  // Chart first, section 1: a create the first request wrote without its required fields has them asked for before the
+  // words (`requestMissingVisualParameters`, once), so the words request states the card as it is drawn. The cards are
+  // checked with stand-in words (a dash per moment and per declared formula or note) that are never kept or sent.
+  const completeFirstActions = async (actions: Record<string, unknown>, plan: LessonPlanOutline): Promise<Record<string, unknown>> => {
+    const items = plan.sections[0]?.reusable_items ?? [];
+    const standIn = {
+      moments: (actions.moments as unknown[]).map(() => ({ narration: "-", delivery: "neutral" })),
+      reusable_board_creates: Object.fromEntries(items.flatMap((item, index) => (item.kind === "board_item" && (item.board_kind === "math" || item.board_kind === "note")
+        ? [[`item_${index + 1}`, { moment: 1, content: item.board_kind === "math" ? { latex: "-" } : { title: "-", items: ["-"] } }]] : []))),
+    };
+    let lowered: LessonPlanSectionDraft | undefined;
+    try {
+      lowered = lowerFirstSection(mergeWords(1, actions, standIn, true), plan);
+      compilePrefix(plan, [lowered], options.compile);
+      return actions;
+    } catch (refusal) {
+      const calls = modelCalls;
+      const completed = await requestMissingVisualParameters(structuredClone(actions), plan, refusal, lowered, false);
+      if (modelCalls > calls) firstParametersAsked = true;
+      // Not asked, or no usable answer: the section's own checks meet the refusal after its words, as before.
+      return isEntry(completed) && Array.isArray(completed.moments) ? completed : actions;
+    }
   };
   // A later section's reply (or section 1's, asked again), read: coerced, lowered against the sections before it.
   const lowerSection = (parsed: unknown, section: number, allowedNumberIndexes: number[]): LessonPlanSectionDraft => {
@@ -5501,7 +5545,7 @@ export async function generateLessonPlanWithModel(
         if (!isEntry(actions) || !Array.isArray(actions.moments) || !actions.moments.length) {
           throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.moments", "expected the section's moments, each with its card actions");
         }
-        const merged = await writeWords(1, actions, true);
+        const merged = await writeWords(1, await completeFirstActions(actions, outline), true);
         if (merged !== undefined) await acceptBootstrapFirstSection(merged, outline);
       } catch (error) {
         if (!(error instanceof LessonPlanError)) throw error;

@@ -322,12 +322,19 @@ test("mixed offers: a new component beside the bar chart, two new ones, three in
     assert.deepEqual(TABLE[name].writes.map(({ args }) => args.rows.map((row) => row.value)), [[2.5, 4], [3, 5]], name);
   }
   // A create under the other component's name, or under none: that visual's own parameters are asked for once, with its
-  // own schema (whole-number counts), and the lesson keeps both pictures.
+  // own schema (whole-number counts), and the lesson keeps both pictures. Chart first: asked before section 1's words, so
+  // the words request states both cards as drawn; the parameters request has no narration yet.
   for (const name of ["mixed:other_name", "mixed:no_name"]) {
-    assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", "words_1", "visual_parameters", "practice_1"], name);
+    assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", "visual_parameters", "words_1", "practice_1"], name);
     assert.deepEqual(TABLE[name].writes.map(({ args }) => args.rows.map((row) => row.value)), [[2.5, 4], [3, 5]], name);
   }
-  const asked = TABLE["mixed:other_name"].requests.find((request) => request.part === "visual_parameters").schema;
+  const words = TABLE["mixed:other_name"].requests.find((request) => request.part === "words");
+  assert.deepEqual(words.prompt.section_cards.map(({ component, draw }) => [component, draw.rows.map((row) => row.value)]), [["bar_chart", [2.5, 4]], ["picture_graph", [3, 5]]]);
+  const parametersRequest = TABLE["mixed:other_name"].requests.find((request) => request.part === "visual_parameters");
+  assert.equal(parametersRequest.prompt.section.narration, undefined);
+  assert.equal(parametersRequest.prompt.visual.narration, undefined);
+  assert.match(parametersRequest.system, /第一节的旁白在之后写/u);
+  const asked = parametersRequest.schema;
   assert.match(JSON.stringify(asked), /"rows":\{"type":"array","items":\{"type":"object","additionalProperties":false,"properties":\{"label":\{"type":"string"\},"value":\{"type":"integer"[^}]*\}/u);
   const someX = TABLE["line:x_on_some_points"];
   assert.equal(someX.rejected[0].capability, LINE);

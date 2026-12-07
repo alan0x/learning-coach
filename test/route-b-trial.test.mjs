@@ -78,7 +78,7 @@ const TABLE = runScenarios([
   }] } },
   // The call's own faults (section 1): a missing required argument is asked for once; one that stays wrong takes the
   // picture out of a new outline; an unknown argument or a wrong type is refused by name.
-  { name: "missing_then_given", offered: [BAR], replies: {
+  { name: "missing_then_given", keep_requests: true, offered: [BAR], replies: {
     bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: { moments: [moment("A", { visual_creates: [create(1, { value_label: "Votes" })] })] } }],
     visual_parameters: [{ parameters: barArgs() }], section_2: [laterSet()],
   } },
@@ -208,8 +208,12 @@ test("both components offered: the first request carries both signatures within 
 });
 
 test("the call's faults: asked for once, refused by name, or the picture withdrawn with the lesson kept", () => {
-  assert.deepEqual(TABLE.missing_then_given.calls, ["lesson-plan-bootstrap", "words_1", "visual_parameters", "section_2", "words_2"]);
+  // Chart first: the missing parameters are asked for before section 1's words, so its words request states the card.
+  assert.deepEqual(TABLE.missing_then_given.calls, ["lesson-plan-bootstrap", "visual_parameters", "words_1", "section_2", "words_2"]);
   assert.equal(TABLE.missing_then_given.writes.length, 1);
+  const words = TABLE.missing_then_given.requests.find((request) => request.part === "words" && request.section === 1);
+  assert.deepEqual(words.prompt.section_cards.map(({ draw }) => draw.rows.length), [barArgs().rows.length]);
+  assert.ok(words.prompt.section_cards[0].computed.some((fact) => /mean/u.test(fact)));
   assert.match(TABLE.unknown_argument.rejected[0].message, /has no parameter 'colour'/u);
   assert.equal(TABLE.unknown_argument.rejected[0].capability, BAR);
   // Chart first: the words are asked before the card is compiled, so a refused call costs its words request too.
