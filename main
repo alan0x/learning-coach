@@ -11261,6 +11261,7 @@ var PLOT_LABEL_INTERVALS = 5;
 function plotLabelStep(y) {
   return niceStep((y.max - y.min) / PLOT_LABEL_INTERVALS);
 }
+var WRITTEN_FIT_DECIMALS = 2;
 function writtenFitLine(points, axes) {
   const fit = fitLine(points);
   if (typeof fit !== "object")
@@ -11269,8 +11270,8 @@ function writtenFitLine(points, axes) {
   const mx = points.reduce((total, point) => total + point.x, 0) / n, my = points.reduce((total, point) => total + point.y, 0) / n;
   const tolerance = plotLabelStep(axes.y) / 2;
   const reach = Math.max(Math.abs(axes.x.min), Math.abs(axes.x.max), axes.x.max - axes.x.min, 1e-12);
-  const slopeDigits = Math.min(12, Math.max(0, Math.ceil(Math.log10(reach / tolerance) - 1e-9)));
-  const heightDigits = Math.min(12, Math.max(0, Math.ceil(-Math.log10(tolerance / 2) - 1e-9)));
+  const slopeDigits = Math.min(12, Math.max(WRITTEN_FIT_DECIMALS, Math.ceil(Math.log10(reach / tolerance) - 1e-9)));
+  const heightDigits = Math.min(12, Math.max(WRITTEN_FIT_DECIMALS, Math.ceil(-Math.log10(tolerance / 2) - 1e-9)));
   const round = (value, digits) => {
     const rounded = Number(value.toFixed(digits));
     return Object.is(rounded, -0) ? 0 : rounded;
