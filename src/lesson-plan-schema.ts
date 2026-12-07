@@ -13,7 +13,7 @@ import {
   type LessonPlanOutline,
 } from "./lesson-plan.js";
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
-import { ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability } from "./plugins/route-b.js";
+import { ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, mergeRouteBParameterSchemas } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
@@ -311,7 +311,16 @@ function visualParametersSchema(allowedCapabilities: LessonPlanCapability[]): Le
   ));
   const declared: Record<string, unknown> = {};
   if (modelParameters.has("title")) declared.title = string(240);
-  for (const capability of allowedCapabilities) Object.assign(declared, RECIPE_SCHEMA_PROPERTIES[capability]);
+  // Route B components that share a parameter name get one schema that takes either's values (Phase 2B-1); a legacy
+  // request is built as before, the later recipe's schema replacing the earlier's.
+  const routeB: Record<string, Record<string, unknown>> = {};
+  for (const capability of allowedCapabilities) {
+    if (!isRouteBCapability(capability)) { Object.assign(declared, RECIPE_SCHEMA_PROPERTIES[capability]); continue; }
+    for (const [name, schema] of Object.entries(RECIPE_SCHEMA_PROPERTIES[capability] as Record<string, Record<string, unknown>>)) {
+      routeB[name] = name in routeB ? mergeRouteBParameterSchemas(routeB[name], schema) : schema;
+    }
+  }
+  Object.assign(declared, routeB);
   const order: readonly string[] = SCHEMA_PROPERTY_ORDER;
   const properties = Object.fromEntries([
     ...order.filter((name) => name in declared),
