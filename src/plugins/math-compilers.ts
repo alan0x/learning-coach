@@ -12,6 +12,7 @@ import {
   buildMakeTen, makeTenChainText, makeTenFreshCount, makeTenProblemOf, makeTenRow, MAKE_TEN_MAX_MOVED, MAKE_TEN_PLACES,
   buildPlaceValueTimesTen, placeValueTimesTenAnswerParts, placeValueTimesTenDoneText, placeValueTimesTenRowFields,
   PLACE_VALUE_TIMES_TEN_MAX_ROWS, PLACE_VALUE_TIMES_TEN_MAX_PLACE,
+  buildFourierDrawing,
   buildPlaceValueCompare, placeValueCompareDoneText, PLACE_VALUE_COMPARE_MAX_COLUMNS, PLACE_VALUE_COMPARE_MAX_DECIMALS, PLACE_VALUE_COMPARE_MAX_VALUE,
   type BuiltRecipe, type RearrangementConstruction, type Solid, type SolidMeasureKind,
 } from "octos-lesson-language/plugin-math";
@@ -2220,6 +2221,16 @@ const MAKE_TEN_TEXT = {
 } as const;
 
 /**
+ * The Fourier drawing (OLL decision 0033): a sealed card. The model only chooses it, so there is nothing to read and
+ * nothing to refuse: any parameter the model writes anyway is left out (the card's content is always empty), and the
+ * card goes where the plan places it.
+ */
+function compileFourierDrawing(base: string, _content: LessonPlanVisualContent, role: string, placement: ReturnType<typeof place>): CompiledVisual {
+  const built = buildFourierDrawing({ as: base, role, place: placement });
+  return { actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)) };
+}
+
+/**
  * The make-ten card (OLL decision 0027, need K2N-19): two ten frames; the smaller number's counters fill the
  * bigger number's frame, so 8 + 6 becomes 10 + 4. The model states the question in the card's parameters
  * (`make_ten_question`: first_addend, second_addend, in the order the question writes them; owner, 2026-11-28: the
@@ -2584,4 +2595,5 @@ export const MATH_COMPILERS = {
   figure: compileFigure,
   right_triangle_leg: compileRightTriangleLeg,
   point_mirror_in_axis: compilePointMirrorInAxis,
+  fourier_drawing: compileFourierDrawing,
 } satisfies Record<string, VisualCompiler>;

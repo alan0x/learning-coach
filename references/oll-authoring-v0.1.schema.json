@@ -393,7 +393,7 @@
         "do": {"enum": ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap", "set"]},
         "when": {"enum": ["before_speech", "during_speech", "after_speech"]},
         "as": {"$ref": "#/$defs/alias"},
-        "kind": {"enum": ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "component"]},
+        "kind": {"enum": ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "component", "fourier_drawing"]},
         "role": {"type": "string"},
         "content": {"type": "object"},
         "place": {"$ref": "#/$defs/placement"},
@@ -528,6 +528,13 @@
             "properties": {"do": {"const": "write"}, "kind": {"const": "data_chart"}}
           },
           "then": {"properties": {"content": {"$ref": "#/$defs/dataChartContent"}}}
+        },
+        {
+          "if": {
+            "required": ["do", "kind"],
+            "properties": {"do": {"const": "write"}, "kind": {"const": "fourier_drawing"}}
+          },
+          "then": {"properties": {"content": {"$ref": "#/$defs/fourierDrawingContent"}}}
         },
         {
           "if": {"properties": {"do": {"const": "revise"}}},
@@ -972,6 +979,11 @@
           "items": {"$ref": "#/$defs/valueBinding"}
         }
       }
+    },
+    "fourierDrawingContent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
     },
     "componentContent": {
       "type": "object",

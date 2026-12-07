@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.37.0 - 2026-12-07
+
+- **The Fourier drawing, a trial recipe off by default** (OLL decision 0033, OLL #149 1681be6; math plugin 0.18.0, feature `plugin:math/fourier-drawing@1`). `fourier_drawing` joins `TRIAL_RECIPES`; it is offered only when `LEARNING_COACH_TRIAL_RECIPES` names it. The card is sealed (owner, 2026-12-04: the third track's cards take no parameters): the model only chooses it.
+  - **Nothing for the model to write:** no lesson numbers, no parameters, no schema properties, and no control the lesson knows of (the card's slider and buttons are its own). A parameter the model writes anyway is left out; the card's content is always empty, with no refusal and no extra request.
+  - **Guidance** (sent only when the card is offered): what the card shows by itself, when it fits (Fourier series, epicycles) and when it does not; narration names no radius, speed or circle count, and no control.
+  - **Jev:** its line is kept apart in `eval/jev-component-lines-trial.json`, beside route B's `bar_chart`, and joins only runs that switch the trial on.
+  - **Effect on other components:** with the trial off, every request is unchanged (request hashes pass). Compiled lessons record math 0.18.0 (the installed plugin); Phase 2A's math 0.17.0 (`math/number_line_solution@1`) is unchanged.
+  - `test/fourier-drawing-recipe.test.mjs`: the trial switch, the empty inputs, and a stubbed generation run whose lesson OLL validates, needing math 0.18.0.
+  - Version 0.37.0.
+
 ## 0.36.0 - 2026-12-07
 
 - **Practice targets on a component card** (Phase 2A, owner 2026-12-06, decision 3 (a) + (i); OLL decision 0032 amendment 3, OLL 13a7b04, player 0.27.0). A route B lesson may leave after-class practice on its component cards: `component_activities`, each naming the card (`course_visual`), the parameter as a set writes it (`rows.r2.value`, `shown`), the value in the field its type names (`number`, `on`, `choice`) and the task's words. Coach compiles each into a `component_target` task with its one `parameter_change`, after OLL's own check (`checkComponentTarget`) on the card where the task opens: the lesson's last values, with the earlier targets on that card applied. A target the card would not take there goes alone, recorded as `activity_removed` with `component_target_<code>` (parameter, type, range, step, invalid, already); a target on no card the request stated, with no parameter, past four in a section, malformed, or with words the plan cannot take is left out at lowering, recorded. No target costs a request or the lesson.

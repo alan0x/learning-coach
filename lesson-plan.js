@@ -7654,7 +7654,7 @@ var v0_1_schema_default = {
         do: { enum: ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap", "set"] },
         when: { enum: ["before_speech", "during_speech", "after_speech"] },
         as: { $ref: "#/$defs/alias" },
-        kind: { enum: ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "component"] },
+        kind: { enum: ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "component", "fourier_drawing"] },
         role: { type: "string" },
         content: { type: "object" },
         place: { $ref: "#/$defs/placement" },
@@ -7789,6 +7789,13 @@ var v0_1_schema_default = {
             properties: { do: { const: "write" }, kind: { const: "data_chart" } }
           },
           then: { properties: { content: { $ref: "#/$defs/dataChartContent" } } }
+        },
+        {
+          if: {
+            required: ["do", "kind"],
+            properties: { do: { const: "write" }, kind: { const: "fourier_drawing" } }
+          },
+          then: { properties: { content: { $ref: "#/$defs/fourierDrawingContent" } } }
         },
         {
           if: { properties: { do: { const: "revise" } } },
@@ -8238,6 +8245,11 @@ var v0_1_schema_default = {
           items: { $ref: "#/$defs/valueBinding" }
         }
       }
+    },
+    fourierDrawingContent: {
+      type: "object",
+      additionalProperties: false,
+      properties: {}
     },
     componentContent: {
       type: "object",
@@ -12610,6 +12622,24 @@ function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPO
   return true;
 }
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fourier-drawing.js
+var FOURIER_DRAWING_KIND = "fourier_drawing";
+var FOURIER_DRAWING_FEATURE = "plugin:math/fourier-drawing@1";
+var FOURIER_DRAWING_PLUGIN_VERSION = "0.18.0";
+var FOURIER_DRAWING_BINDINGS = {};
+var FOURIER_DRAWING_SAMPLES = 256;
+var FOURIER_DRAWING_CIRCLE_STOPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 130, 160, 200, FOURIER_DRAWING_SAMPLES - 1];
+var FOURIER_DRAWING_DEFAULT_STOP = FOURIER_DRAWING_CIRCLE_STOPS.indexOf(30);
+function validateFourierDrawingContent(content, path, fail4) {
+  if (typeof content !== "object" || content === null || Array.isArray(content)) {
+    fail4(path, "A fourier drawing's content is an empty object");
+    return;
+  }
+  for (const field of Object.keys(content)) {
+    fail4(`${path}/${field}`, `A fourier drawing takes no content: '${field}' is not one of its fields (decision 0033)`);
+  }
+}
+
 // node_modules/octos-lesson-language/dist/packages/core/src/cards.js
 function wholeForwardDemonstration(spec) {
   return Object.freeze({
@@ -13478,7 +13508,9 @@ var OLL_BINDING_CAPABILITIES = {
   // The make-ten card has no parts: every field it binds is card-level (below).
   make_ten: {},
   // The shared plugin's data chart (decision 0031): a category's or a value's `value`.
-  data_chart: DATA_CHART_BINDINGS
+  data_chart: DATA_CHART_BINDINGS,
+  // The math plugin's Fourier drawing (decision 0033) is sealed: nothing on it is bound.
+  fourier_drawing: FOURIER_DRAWING_BINDINGS
 };
 var OLL_CARD_BINDING_CAPABILITIES = Object.freeze({
   place_value_chart: PLACE_VALUE_CHART_CARD_BINDINGS,
@@ -13586,8 +13618,10 @@ var MATH_PLUGIN_MANIFEST = {
   // amendment 2); such lessons require the player's 0.23.0 `geometry:constructions`. 0.16.0: a point given from another
   // that lies on a line or a circle and keeps its distance or its angle (0030 amendment 3); one that moves requires the
   // player's 0.24.0 `geometry:line-circle-crossing` where a line meets a circle. 0.17.0: the solution-set component
-  // `math/number_line_solution@1`, run by the player (decision 0032); its lessons require player 0.26.0.
-  version: "0.17.0",
+  // `math/number_line_solution@1`, run by the player (decision 0032); its lessons require player 0.26.0. 0.18.0: the
+  // Fourier drawing, the sealed `fourier_drawing` card (decision 0033): the learner draws, and turning circles draw it
+  // again.
+  version: "0.18.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.3.0" },
   ollCore: ">=0.10.0"
@@ -13719,7 +13753,7 @@ var SHARED_EXTENSION = {
 var FIRST_PARTY_EXTENSIONS = Object.freeze([
   {
     plugin: { id: MATH_PLUGIN_MANIFEST.id, version: MATH_PLUGIN_MANIFEST.version },
-    features: { [NUMBER_LINE_FEATURE]: NUMBER_LINE_PLUGIN_VERSION, [NUMBER_LINE_JUMP_LANES_FEATURE]: NUMBER_LINE_JUMP_LANES_VERSION, [FRACTION_MODEL_FEATURE]: FRACTION_MODEL_PLUGIN_VERSION, [BASE_TEN_TRADE_FEATURE]: BASE_TEN_TRADE_PLUGIN_VERSION, [BASE_TEN_TRADE_LANGUAGE_FEATURE]: BASE_TEN_TRADE_LANGUAGE_VERSION, [BASE_TEN_TRADE_SLIDER_FEATURE]: BASE_TEN_TRADE_SLIDER_VERSION, [PLACE_VALUE_CHART_FEATURE]: PLACE_VALUE_CHART_PLUGIN_VERSION, [PLACE_VALUE_TRADE_FEATURE]: PLACE_VALUE_TRADE_PLUGIN_VERSION, [MAKE_TEN_FEATURE]: MAKE_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_FEATURE]: PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_FEATURE]: PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_VERSION, [PLACE_VALUE_COMPARE_FEATURE]: PLACE_VALUE_COMPARE_PLUGIN_VERSION, [NUMBER_LINE_SOLUTION_COMPONENT_FEATURE]: NUMBER_LINE_SOLUTION_COMPONENT_PLUGIN_VERSION },
+    features: { [NUMBER_LINE_FEATURE]: NUMBER_LINE_PLUGIN_VERSION, [NUMBER_LINE_JUMP_LANES_FEATURE]: NUMBER_LINE_JUMP_LANES_VERSION, [FRACTION_MODEL_FEATURE]: FRACTION_MODEL_PLUGIN_VERSION, [BASE_TEN_TRADE_FEATURE]: BASE_TEN_TRADE_PLUGIN_VERSION, [BASE_TEN_TRADE_LANGUAGE_FEATURE]: BASE_TEN_TRADE_LANGUAGE_VERSION, [BASE_TEN_TRADE_SLIDER_FEATURE]: BASE_TEN_TRADE_SLIDER_VERSION, [PLACE_VALUE_CHART_FEATURE]: PLACE_VALUE_CHART_PLUGIN_VERSION, [PLACE_VALUE_TRADE_FEATURE]: PLACE_VALUE_TRADE_PLUGIN_VERSION, [MAKE_TEN_FEATURE]: MAKE_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_FEATURE]: PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_FEATURE]: PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_VERSION, [PLACE_VALUE_COMPARE_FEATURE]: PLACE_VALUE_COMPARE_PLUGIN_VERSION, [NUMBER_LINE_SOLUTION_COMPONENT_FEATURE]: NUMBER_LINE_SOLUTION_COMPONENT_PLUGIN_VERSION, [FOURIER_DRAWING_FEATURE]: FOURIER_DRAWING_PLUGIN_VERSION },
     detect(content, kind, use, lesson) {
       if (calls(content, kind, NUMBER_LINE_SOLUTION_COMPONENT_ID))
         use(NUMBER_LINE_SOLUTION_COMPONENT_FEATURE);
@@ -13750,12 +13784,14 @@ var FIRST_PARTY_EXTENSIONS = Object.freeze([
       }
       if (kind === PLACE_VALUE_COMPARE_KIND)
         use(PLACE_VALUE_COMPARE_FEATURE);
+      if (kind === FOURIER_DRAWING_KIND)
+        use(FOURIER_DRAWING_FEATURE);
     }
   },
   SHARED_EXTENSION
 ]);
 var FIRST_PARTY_FEATURES = Object.freeze(Object.assign({}, ...FIRST_PARTY_EXTENSIONS.map((extension) => extension.features)));
-var PLUGIN_NODE_FEATURES = Object.freeze({ [NUMBER_LINE_KIND]: NUMBER_LINE_FEATURE, [FRACTION_MODEL_KIND]: FRACTION_MODEL_FEATURE, [BASE_TEN_TRADE_KIND]: BASE_TEN_TRADE_FEATURE, [PLACE_VALUE_CHART_KIND]: PLACE_VALUE_CHART_FEATURE, [PLACE_VALUE_TRADE_KIND]: PLACE_VALUE_TRADE_FEATURE, [MAKE_TEN_KIND]: MAKE_TEN_FEATURE, [PLACE_VALUE_TIMES_TEN_KIND]: PLACE_VALUE_TIMES_TEN_FEATURE, [PLACE_VALUE_COMPARE_KIND]: PLACE_VALUE_COMPARE_FEATURE, [DATA_CHART_KIND]: DATA_CHART_FEATURE });
+var PLUGIN_NODE_FEATURES = Object.freeze({ [NUMBER_LINE_KIND]: NUMBER_LINE_FEATURE, [FRACTION_MODEL_KIND]: FRACTION_MODEL_FEATURE, [BASE_TEN_TRADE_KIND]: BASE_TEN_TRADE_FEATURE, [PLACE_VALUE_CHART_KIND]: PLACE_VALUE_CHART_FEATURE, [PLACE_VALUE_TRADE_KIND]: PLACE_VALUE_TRADE_FEATURE, [MAKE_TEN_KIND]: MAKE_TEN_FEATURE, [PLACE_VALUE_TIMES_TEN_KIND]: PLACE_VALUE_TIMES_TEN_FEATURE, [PLACE_VALUE_COMPARE_KIND]: PLACE_VALUE_COMPARE_FEATURE, [DATA_CHART_KIND]: DATA_CHART_FEATURE, [FOURIER_DRAWING_KIND]: FOURIER_DRAWING_FEATURE });
 
 // node_modules/octos-lesson-language/dist/packages/core/src/opening.js
 function applyLessonOpeningPolicy(source, policy = { kind: "preserve" }) {
@@ -15865,6 +15901,7 @@ function validateAuthoringLesson(document2, resourceContext = null) {
   const dataChartNodes = /* @__PURE__ */ new Set();
   const componentCalls = /* @__PURE__ */ new Map();
   const componentCards = /* @__PURE__ */ new Map();
+  const fourierDrawingNodes = /* @__PURE__ */ new Set();
   const geometryWrites = /* @__PURE__ */ new Map();
   const registerGeometryPointControls = (action) => {
     for (const point of Array.isArray(action.content.points) ? action.content.points : []) {
@@ -16064,6 +16101,10 @@ function validateAuthoringLesson(document2, resourceContext = null) {
             dataChartNodes.add(action.as);
             validateDataChartContent(action.content, `${actionPath}/content`, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", failPath, message));
           }
+          if (action.kind === FOURIER_DRAWING_KIND) {
+            fourierDrawingNodes.add(action.as);
+            validateFourierDrawingContent(action.content, `${actionPath}/content`, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", failPath, message));
+          }
           const tapCard = tapCardKind(action.kind);
           if (tapCard) {
             tapCards.set(action.as, { kind: tapCard, content: action.content });
@@ -16209,6 +16250,9 @@ function validateAuthoringLesson(document2, resourceContext = null) {
           }
           if (dataChartNodes.has(resolved.alias)) {
             validateDataChartContent(action.content, `${actionPath}/content`, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", failPath, message));
+          }
+          if (fourierDrawingNodes.has(resolved.alias)) {
+            validateFourierDrawingContent(action.content, `${actionPath}/content`, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", failPath, message));
           }
           const revisedCard = tapCards.get(resolved.alias);
           if (revisedCard) {
@@ -19967,6 +20011,15 @@ function buildPlaceValueCompare(input) {
   };
 }
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fourier-drawing-builder.js
+function buildFourierDrawing(input) {
+  return {
+    actions: [{ do: "write", as: input.as, kind: FOURIER_DRAWING_KIND, role: input.role, content: {}, place: input.place }],
+    whole: input.as,
+    parts: { whole: input.as }
+  };
+}
+
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-form.js
 var NUMBER_LINE_FORM_LIMITS = { span: 40, subdivisions: NUMBER_LINE_LIMITS.subdivisions, moves: 3 };
 
@@ -21293,6 +21346,7 @@ var FIGURE_ADDED_PARTS = Object.fromEntries(Object.entries(FIGURE_PARTS).map(([k
   const { appears: _appears, ...properties } = part.items.properties;
   return [kind, { ...part, items: { ...part.items, properties } }];
 }));
+var FOURIER_DRAWING_GUIDANCE = "\u5085\u91CC\u53F6\u753B\u753B\uFF1A\u5361\u7247\u81EA\u5DF1\u6F14\u793A\u3001\u81EA\u5DF1\u8BA1\u7B97\uFF1B\u4E0D\u7528 outline \u7684 numbers\uFF0Cparameters \u4EC0\u4E48\u90FD\u4E0D\u5199\u3002\u5361\u7247\u4E00\u51FA\u73B0\u5C31\u7528\u4E00\u4E32\u8F6C\u52A8\u7684\u5706\u753B\u5B83\u81EA\u5DF1\u7684\u6837\u56FE\uFF08\u4E00\u9897\u661F\u661F\uFF09\uFF1B\u5B69\u5B50\u53EF\u4EE5\u5728\u5361\u7247\u4E0A\u81EA\u5DF1\u753B\u4E00\u5E45\u753B\uFF0C\u5361\u7247\u628A\u753B\u53D8\u6210\u5085\u91CC\u53F6\u7EA7\u6570\uFF0C\u7528\u4E00\u4E32\u8F6C\u52A8\u7684\u5706\u91CD\u65B0\u753B\u51FA\u6765\uFF0C\u5706\u8D8A\u591A\u753B\u5F97\u8D8A\u50CF\u3002\u7528\u4E8E\uFF1A\u5085\u91CC\u53F6\u7EA7\u6570\uFF0C\u7528\u8F6C\u52A8\u7684\u5706\uFF08\u5468\u8F6C\u5706\u3001\u590D\u6570\u7684\u65CB\u8F6C\u76F8\u52A0\uFF09\u753B\u51FA\u4EFB\u610F\u4E00\u6761\u95ED\u5408\u7684\u7EBF\uFF0C\u4E3A\u4EC0\u4E48\u5F88\u591A\u5706\u52A0\u8D77\u6765\u80FD\u753B\u51FA\u5C16\u89D2\u3002\u4E0D\u7528\u4E8E\uFF1A\u4E00\u4E2A\u51FD\u6570\u7684\u56FE\u50CF\uFF08\u7528\u51FD\u6570\u56FE\uFF09\u3001\u4E00\u4E2A\u70B9\u7684\u5706\u5468\u8FD0\u52A8\u6216\u6B63\u5F26\u6CE2\u4ECE\u54EA\u91CC\u6765\uFF08\u7528\u5355\u4F4D\u5706\uFF09\u3002\u8BB2\u89E3\u53EF\u4EE5\u8BF4\u6BCF\u4E2A\u5706\u90FD\u5300\u901F\u8F6C\u3001\u8F6C\u901F\u662F\u6574\u6570\uFF08\u8D1F\u7684\u662F\u53CD\u7740\u8F6C\uFF09\u3001\u5706\u8D8A\u591A\u8D8A\u50CF\uFF0C\u5E76\u8BF7\u5B69\u5B50\u81EA\u5DF1\u753B\u4E00\u5E45\u8BD5\u8BD5\uFF1B\u4E0D\u8BF4\u5177\u4F53\u7684\u534A\u5F84\u3001\u8F6C\u901F\u6216\u5706\u7684\u4E2A\u6570\uFF08\u8FD9\u4E9B\u6570\u7531\u5B69\u5B50\u7684\u753B\u51B3\u5B9A\uFF09\uFF0C\u4E0D\u8BF4\u5361\u7247\u4E0A\u7684\u6309\u94AE\u53EB\u4EC0\u4E48\uFF1B\u8BFE\u4E0D\u80FD\u8BA9\u5361\u7247\u52A8\uFF0C\u4E5F\u4E0D\u7ED9\u5B83\u7EC3\u4E60\u3002";
 var MATH_RECIPES = {
   function_plot: {
     parts: ["whole", "primary_curve", "moving_point", "primary_control"],
@@ -21854,10 +21908,29 @@ var MATH_RECIPES = {
     student_controls: ["slider"],
     required_features: ["point_mirror_in_axis"],
     model_guidance: POINT_MIRROR_GUIDANCE
+  },
+  // The Fourier drawing (OLL decision 0033; owner, 2026-12-04: a sealed card of the third track). The model only chooses
+  // it: no lesson numbers, no parameters, no moves, no practice. The card opens on its own example drawn by turning
+  // circles, and the learner draws their own picture on it. A trial until the owner has seen lessons with it.
+  fourier_drawing: {
+    parts: ["whole"],
+    number_inputs: [],
+    number_input_policies: [],
+    parameter_names: [],
+    model_parameter_names: [],
+    required_model_schema_parameters: [],
+    semantic_parameters: [],
+    output_kinds: ["fourier_drawing"],
+    // No control the lesson knows of: the card's slider and buttons are its own, and the model never names a control.
+    student_controls: [],
+    required_features: ["fourier_drawing"],
+    model_guidance: FOURIER_DRAWING_GUIDANCE
   }
 };
 var text5 = { type: "string" };
 var MATH_SCHEMA_PROPERTIES = {
+  // The Fourier drawing takes no parameters (OLL decision 0033).
+  fourier_drawing: {},
   // The compiler derives legends from the formulas when none are supplied.
   function_plot: {
     x_label: text5,
@@ -22514,7 +22587,7 @@ var RECIPE_CATALOG_ORDER = [
   "point_mirror_in_axis"
 ];
 var RETIRED_RECIPES = ["cube_with_section"];
-var TRIAL_RECIPES = ["constant_speed_motion", "fraction_model"];
+var TRIAL_RECIPES = ["constant_speed_motion", "fraction_model", "fourier_drawing"];
 function enabledTrialRecipes(list4) {
   const named = new Set((list4 ?? "").split(",").map((name) => name.trim()).filter(Boolean));
   return TRIAL_RECIPES.filter((name) => named.has(name));
@@ -29267,6 +29340,10 @@ var MAKE_TEN_TEXT = {
   "en-US": { a: "the first number", b: "the second number", filled: "in the bigger number's frame", moved: "moved across" },
   "zh-CN": { a: "\u7B2C\u4E00\u4E2A\u6570", b: "\u7B2C\u4E8C\u4E2A\u6570", filled: "\u5927\u6570\u90A3\u4E00\u6846\u91CC\u6709\u51E0\u4E2A", moved: "\u79FB\u8FC7\u53BB\u51E0\u4E2A" }
 };
+function compileFourierDrawing(base, _content, role, placement) {
+  const built = buildFourierDrawing({ as: base, role, place: placement });
+  return { actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)) };
+}
 function compileMakeTen(base, content, role, placement, plan, path) {
   allowParameterKeys(parameters(content), ["make_ten_question"], path);
   const found = makeTenCardOf(parameters(content).make_ten_question);
@@ -29560,7 +29637,8 @@ var MATH_COMPILERS = {
   place_value_compare: compilePlaceValueCompare,
   figure: compileFigure,
   right_triangle_leg: compileRightTriangleLeg,
-  point_mirror_in_axis: compilePointMirrorInAxis
+  point_mirror_in_axis: compilePointMirrorInAxis,
+  fourier_drawing: compileFourierDrawing
 };
 
 // src/plugins/physics-compilers.ts

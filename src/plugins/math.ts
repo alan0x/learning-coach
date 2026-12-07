@@ -73,6 +73,10 @@ const FIGURE_ADDED_PARTS = Object.fromEntries(Object.entries(FIGURE_PARTS).map((
   return [kind, { ...part, items: { ...part.items, properties } }];
 }));
 
+// The Fourier drawing takes nothing from the model: the guidance says what the card shows by itself, when it fits, and
+// what narration must not claim (numbers that depend on the learner's drawing, the card's controls, moves it cannot do).
+const FOURIER_DRAWING_GUIDANCE = "傅里叶画画：卡片自己演示、自己计算；不用 outline 的 numbers，parameters 什么都不写。卡片一出现就用一串转动的圆画它自己的样图（一颗星星）；孩子可以在卡片上自己画一幅画，卡片把画变成傅里叶级数，用一串转动的圆重新画出来，圆越多画得越像。用于：傅里叶级数，用转动的圆（周转圆、复数的旋转相加）画出任意一条闭合的线，为什么很多圆加起来能画出尖角。不用于：一个函数的图像（用函数图）、一个点的圆周运动或正弦波从哪里来（用单位圆）。讲解可以说每个圆都匀速转、转速是整数（负的是反着转）、圆越多越像，并请孩子自己画一幅试试；不说具体的半径、转速或圆的个数（这些数由孩子的画决定），不说卡片上的按钮叫什么；课不能让卡片动，也不给它练习。";
+
 export const MATH_RECIPES = {
   function_plot: {
     parts: ["whole", "primary_curve", "moving_point", "primary_control"],
@@ -635,6 +639,23 @@ export const MATH_RECIPES = {
     required_features: ["point_mirror_in_axis"],
     model_guidance: POINT_MIRROR_GUIDANCE,
   },
+  // The Fourier drawing (OLL decision 0033; owner, 2026-12-04: a sealed card of the third track). The model only chooses
+  // it: no lesson numbers, no parameters, no moves, no practice. The card opens on its own example drawn by turning
+  // circles, and the learner draws their own picture on it. A trial until the owner has seen lessons with it.
+  fourier_drawing: {
+    parts: ["whole"],
+    number_inputs: [],
+    number_input_policies: [],
+    parameter_names: [],
+    model_parameter_names: [],
+    required_model_schema_parameters: [],
+    semantic_parameters: [],
+    output_kinds: ["fourier_drawing"],
+    // No control the lesson knows of: the card's slider and buttons are its own, and the model never names a control.
+    student_controls: [],
+    required_features: ["fourier_drawing"],
+    model_guidance: FOURIER_DRAWING_GUIDANCE,
+  },
 } as const;
 
 // Provider-schema properties each recipe adds to a visual's parameters.
@@ -642,6 +663,8 @@ export const MATH_RECIPES = {
 // the Lesson Plan validator enforces the limits after generation.
 const text = { type: "string" } as const;
 const MATH_SCHEMA_PROPERTIES = {
+  // The Fourier drawing takes no parameters (OLL decision 0033).
+  fourier_drawing: {},
   // The compiler derives legends from the formulas when none are supplied.
   function_plot: {
     x_label: text,
