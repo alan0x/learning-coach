@@ -46,9 +46,9 @@ const TABLE = [
   // A tie between the solution line and a legacy line: catalog order puts function_plot first.
   ["solution line tied with a legacy first", { number_line_solution: 0.5, function_plot: 0.5 },
     { protocol: "legacy", picked: [["function_plot", 1], ["number_line_solution", 2]], dropped: [], ignored: [] }],
-  // Today's floor: a same-family line at 0.01 is offered, beyond the overall top three.
-  ["near-zero same-family fill", { bar_chart: 0.6, function_plot: 0.25, number_line: 0.1, coordinate_circle: 0.04, number_line_solution: 0.01 },
-    { protocol: "route_b", picked: [[BAR, 1], [SOLUTION, 5]], dropped: [["function_plot", 2], ["number_line", 3]], ignored: [] }],
+  // A route B line below the floor is never offered as route B (owner, 2026-12-07); the solution line stays a legacy line.
+  ["near-zero route B fill (below the floor)", { bar_chart: 0.6, function_plot: 0.25, number_line: 0.1, coordinate_circle: 0.04, number_line_solution: 0.01 },
+    { protocol: "route_b", picked: [[BAR, 1]], dropped: [["function_plot", 2], ["number_line", 3]], ignored: [] }],
   ["near-zero legacy fill", { function_plot: 0.6, bar_chart: 0.3, number_line: 0.09, coordinate_circle: 0.01 },
     { protocol: "legacy", picked: [["function_plot", 1], ["number_line", 3], ["coordinate_circle", 4]], dropped: [["bar_chart", 2]], ignored: [] }],
   // A line no family offers is listed, never an error.
@@ -59,6 +59,46 @@ const TABLE = [
 for (const [name, scores, expected] of TABLE) {
   test(`offer: ${name}`, () => assert.deepEqual(offer(scores), expected));
 }
+
+// The route B score floor (owner, 2026-12-07): first or second, at, just below or well below the floor, with and without a
+// legacy line, the solution line (both families), and `none`.
+const DOT = "shared/dot_plot@1", PICTURE = "shared/picture_graph@1";
+const FLOOR_TABLE = [
+  ["route B first at the floor", { dot_plot: 0.12 }, { protocol: "route_b", picked: [[DOT, 1]], below: [] }],
+  ["route B first just below the floor: board only", { dot_plot: 0.1199 }, { protocol: "none", picked: [], below: [["dot_plot", 0.1199]] }],
+  ["CB-08 shape: a fraction question, the picture graph at 0.02", { fraction_model: 0.97, picture_graph: 0.02 },
+    { protocol: "none", picked: [], below: [["picture_graph", 0.02]] }],
+  ["route B first below the floor, a legacy line below it: legacy", { picture_graph: 0.1, function_plot: 0.05 },
+    { protocol: "legacy", picked: [["function_plot", 1]], below: [["picture_graph", 0.1]] }],
+  ["route B second below the floor: left out", { dot_plot: 0.9, bar_chart: 0.01 }, { protocol: "route_b", picked: [[DOT, 1]], below: [["bar_chart", 0.01]] }],
+  ["route B second above the floor: kept", { bar_chart: 0.6, dot_plot: 0.14 }, { protocol: "route_b", picked: [[BAR, 1], [DOT, 2]], below: [] }],
+  ["route B third below the floor, second above", { bar_chart: 0.6, picture_graph: 0.3, line_graph: 0.09 },
+    { protocol: "route_b", picked: [[BAR, 1], [PICTURE, 2]], below: [["line_graph", 0.09]] }],
+  ["solution line first below the floor, legacy below: the legacy solution line", { number_line_solution: 0.1, function_plot: 0.05 },
+    { protocol: "legacy", picked: [["number_line_solution", 1], ["function_plot", 2]], below: [["number_line_solution", 0.1]] }],
+  ["solution line alone below the floor: the legacy solution line", { number_line_solution: 0.1 },
+    { protocol: "legacy", picked: [["number_line_solution", 1]], below: [["number_line_solution", 0.1]] }],
+  ["solution line at the floor: route B", { number_line_solution: 0.12, function_plot: 0.05 },
+    { protocol: "route_b", picked: [[SOLUTION, 1]], below: [] }],
+  ["none first below 0.8, route B below the floor: board only", { none: 0.6, bar_chart: 0.05 }, { protocol: "none", picked: [], below: [["bar_chart", 0.05]] }],
+  ["none certain, route B above the floor: board only", { none: 0.85, bar_chart: 0.5 }, { protocol: "none", picked: [], below: [] }],
+];
+for (const [name, scores, expected] of FLOOR_TABLE) {
+  test(`floor: ${name}`, () => {
+    const scope = api.componentScopeFor(scores);
+    assert.deepEqual({ protocol: scope.protocol, picked: scope.picked.map(({ component, rank }) => [component, rank]), below: scope.below_route_b_floor.map(({ line, score }) => [line, score]) }, expected);
+  });
+}
+
+test("the floor is 0.12 and exported", () => assert.equal(api.ROUTE_B_SCORE_FLOOR, 0.12));
+
+test("the floor leaves the legacy catalog's offer alone: every legacy-protocol row is pickComponents's over the legacy catalog", () => {
+  for (const [, scores] of FLOOR_TABLE) {
+    const scope = api.componentScopeFor(scores);
+    if (scope.protocol !== "legacy") continue;
+    assert.deepEqual(scope.picked.map(({ component, score }) => ({ component, score })), api.pickComponents(scores, api.OFFERED_RECIPES).picked);
+  }
+});
 
 test("a legacy-protocol offer is pickComponents's over the legacy catalog, component for component (request identity)", () => {
   for (const [, scores] of TABLE) {

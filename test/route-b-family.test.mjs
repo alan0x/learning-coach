@@ -366,7 +366,7 @@ test("Jev's top 3 across families: the family of the first line decides; a new l
     const each = api.componentScopeFor(scores);
     return { protocol: each.protocol, picked: each.picked.map(({ component }) => component), dropped: each.dropped_by_protocol.map(({ line }) => line) };
   };
-  assert.deepEqual(scope({ dot_plot: 0.5, function_plot: 0.3, scatter_plot: 0.15, picture_graph: 0.05 }),
+  assert.deepEqual(scope({ dot_plot: 0.5, function_plot: 0.3, scatter_plot: 0.15, picture_graph: 0.13 }),
     { protocol: "route_b", picked: [DOT, SCATTER, PICTURE], dropped: ["function_plot"] });
   assert.deepEqual(scope({ function_plot: 0.6, line_graph: 0.3, number_line: 0.1 }),
     { protocol: "legacy", picked: ["function_plot", "number_line"], dropped: ["line_graph"] });
