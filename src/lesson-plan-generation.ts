@@ -51,6 +51,7 @@ import {
   buildLessonPlanBootstrapJsonSchema,
   buildLessonPlanOutlineJsonSchema,
   buildLessonPlanPracticeJsonSchema,
+  coerceLessonPlanPracticeModelNumbers,
   buildLessonPlanSectionDraftJsonSchema,
   buildLessonPlanVisualParametersJsonSchema,
   coerceLessonPlanVisualParametersModelNumbers,
@@ -65,7 +66,7 @@ import {
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
 import { promptSlot } from "./plugins/index.js";
-import { ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, type RouteBComponent } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
 
@@ -189,7 +190,7 @@ const ROUTE_B_OUTLINE_PROMPT = [
 const ROUTE_B_PARAMETER_LINE = `- 组件的 content.parameters 按它的说明（Parameters）写：必需的都写，可选的需要时才写；不写说明里没有的参数。rows 依次是各行，程序按顺序把它们命名为 r1、r2…。`;
 const ROUTE_B_SETS_LINE = `- sets 改变板上一张组件卡片的一个参数：course_visual 是哪张卡片，parameter 是参数的名字（rows 中一行的值写 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中。数逐渐变到新值，其余立即切换；连续演示承接卡片此刻的参数；值已是此刻的值则不写。visuals_for_section 里卡片的 now 是它此刻的参数。`;
 // A practice on a component card (Phase 2A; owner 2026-12-06, decision 3): facts the model states, the program checks.
-const ROUTE_B_PRACTICE_LINE = `- 课中教师演示，学生不动手。课后练习不是每节都要有；要留练习时写在 component_activities：course_visual 是哪张卡片，parameter 和值的写法与 sets 相同，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。练习按顺序做，每道题打开时卡片回到课结束时的参数，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。邀请只放最后一个 moment，并说明是课后去做（如“下课后你来试试”）：课中学生还不能动手，不说“现在试试”。邀请只说要做的题，不说控件或怎么操作。`;
+const ROUTE_B_PRACTICE_LINE = `- 课中教师演示，学生不动手。课后练习不是每节都要有；要留练习时写在 component_activities：course_visual 是哪张卡片，parameter 和值的写法与 sets 相同，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。练习按顺序做，每道题打开时卡片回到课结束时的参数，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。visuals_for_section 里卡片的 learner_range 是学生此刻能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。邀请只放最后一个 moment，并说明是课后去做（如“下课后你来试试”）：课中学生还不能动手，不说“现在试试”。邀请只说要做的题，不说控件或怎么操作。`;
 const ROUTE_B_SECTION_PROMPT = [
   `只编写课程目录指定的一节，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
   `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
@@ -206,7 +207,7 @@ const ROUTE_B_SECTION_PROMPT = [
 const ROUTE_B_FIRST_SECTION_PROMPT = [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
-  `- first_section 只写 moments 以及可选的 component_activities。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
+  `- first_section 只写 moments。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 第一节新画面写入 moment.visual_creates；course_visual 引用 outline.course_visuals 的从1开始位置；复用画面不重建。`,
   ROUTE_B_PARAMETER_LINE,
   `- 第一节公式/笔记写入 moment.math_creates/note_creates；可复用项用 reusable_item 引用目录中从1开始的位置，临时项不填。程序生成稳定引用。`,
@@ -214,7 +215,7 @@ const ROUTE_B_FIRST_SECTION_PROMPT = [
   `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
   `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
   ROUTE_B_SETS_LINE,
-  ROUTE_B_PRACTICE_LINE,
+  `- 课中教师演示，学生不动手。`,
 ].join("\n");
 
 // The outline's rules, for the recipes the request offers. None (no component picked, or the picked ones taken out): the
@@ -306,6 +307,14 @@ const VISUAL_PARAMETERS_SYSTEM_PROMPT = `这节课的大纲和第一节的旁白
 const PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这一节课。只为它写课后填数题 answer_activities，不写讲解。
 - 这节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时写 1–2 道，否则返回空数组。题目只考这节讲过的方法，用课中没算过的新数，难度和课中例子相当。
 - ${ANSWER_ACTIVITY_RULE}
+只返回符合响应 Schema 的 JSON。`;
+
+// The practice request after a one-section lesson whose cards are components (Phase 2A): the card's parameters now and
+// what the learner can set them to are in the request, as a later section's are.
+const ROUTE_B_PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这一节课。只写课后练习，不写讲解。
+- 这节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，可以写 1–2 道 answer_activities 课后填数题，否则返回空数组。题目只考这节讲过的方法，用课中没算过的新数，难度和课中例子相当。
+- ${ANSWER_ACTIVITY_RULE}
+- 也可以在 component_activities 里留卡片上的练习：course_visual 是 component_cards 里的哪张卡片，parameter 是参数的名字（rows 中一行的值写 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。component_cards 里卡片的 now 是课结束时的参数，learner_range 是学生能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。练习按顺序做，每道题打开时卡片回到 now，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。
 只返回符合响应 Schema 的 JSON。`;
 
 // Later sections see what the earlier sections actually did (`earlierSectionsRecord`), not only their purposes
@@ -2223,7 +2232,9 @@ function lowerModelSectionDraft(
   const candidate = root as Record<string, unknown>;
   const allowedRoot = new Set([
     "version", "section", "moments", "course_visual_creates", "reusable_board_creates",
-    "card_activities", "number_activities", "scene3d_activities", "reflection_activities", "answer_activities", ROUTE_B_PRACTICE,
+    "card_activities", "number_activities", "scene3d_activities", "reflection_activities", "answer_activities",
+    // Practice on a component card (Phase 2A): a field only in a lesson whose protocol is route B, as `sets`.
+    ...(routeB ? [ROUTE_B_PRACTICE] : []),
     ...CARD_COLLECTIONS.flatMap(({ practice }) => (practice ? [practice.collection] : [])),
   ]);
   for (const key of Object.keys(candidate)) {
@@ -2817,36 +2828,9 @@ function lowerModelSectionDraft(
       } });
     });
   }
-  // Practice targets on a component card (Phase 2A; OLL decision 0032 amendment 3): its card by course visual, the
-  // parameter as a set writes it, the value in its type's field, its words. A practice is optional: one on no component
-  // card drawn up to this section, or whose words the plan cannot take, is left out alone, recorded, never a repair.
-  // Whether the card takes the target where the task opens is OLL's own check, at compile.
-  {
-    const written = candidate[ROUTE_B_PRACTICE] ?? [];
-    if (!Array.isArray(written)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`, "expected an array");
-    written.forEach((value, index) => {
-      const itemPath = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}[${index}]`;
-      if (!value || typeof value !== "object" || Array.isArray(value)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
-      const { course_visual: position, parameter, goal, prompt, hints, success_message } = value as Record<string, unknown>;
-      const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : undefined;
-      if (!declaration || !isRouteBCapability(declaration.capability) || declaration.create_section > expectedSection) {
-        cardRemovals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: course visual ${String(position)} is no component card drawn up to this section; the task is left out` });
-        return;
-      }
-      const fault = taskWordsFault({ goal: goal ?? prompt, hints, success_message });
-      if (fault.task) {
-        cardRemovals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
-        return;
-      }
-      if (fault.message) cardRemovals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
-      activities.push({ order: activities.length + 1, activity: {
-        kind: "component_target", card: { section: declaration.create_section, item: declaration.reusable_item }, parameter,
-        ...Object.fromEntries((["number", "on", "choice"] as const).flatMap((field) => ((value as Record<string, unknown>)[field] !== undefined ? [[field, (value as Record<string, unknown>)[field]]] : []))),
-        prompt: goal ?? prompt, hints,
-        ...(success_message !== undefined && !fault.message ? { success_message } : {}),
-        hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS,
-      } });
-    });
+  // Practice targets on a component card (Phase 2A; OLL decision 0032 amendment 3).
+  for (const activity of lowerComponentActivities(candidate[ROUTE_B_PRACTICE], courseVisuals, expectedSection, cardRemovals)) {
+    activities.push({ order: activities.length + 1, activity });
   }
   // A thinking question sits by the last formula or note this section wrote
   // (the program chooses the card; the model writes only question and answer).
@@ -3168,6 +3152,50 @@ function lowerModelSectionDraft(
   };
   if (removed.length || cardRemovals.length) LOWERING_REMOVALS.set(draft, [...removed, ...cardRemovals]);
   return draft;
+}
+
+/**
+ * Practice targets on a component card (Phase 2A; OLL decision 0032 amendment 3): its card by course visual, the
+ * parameter as a set writes it, the value in its type's field, its words. A practice is optional: one on no component
+ * card this section uses, or with no parameter, or whose words the plan cannot take, is left out alone, recorded, never
+ * a repair. Whether the card takes the target where the task opens is OLL's own check, at compile.
+ */
+function lowerComponentActivities(
+  written: unknown,
+  courseVisuals: NonNullable<LessonPlanOutline["course_visuals"]>,
+  section: number,
+  removals: LoweringRemoval[],
+): LessonPlanStudentActivity[] {
+  if (written === undefined) return [];
+  if (!Array.isArray(written)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`, "expected an array");
+  return written.flatMap((value, index) => {
+    const itemPath = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}[${index}]`;
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
+    const entry = value as Record<string, unknown>;
+    const { course_visual: position, parameter, goal, prompt, hints, success_message } = entry;
+    const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : undefined;
+    if (!declaration || !isRouteBCapability(declaration.capability) || declaration.create_section > section || !declaration.use_sections.includes(section)) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: course visual ${String(position)} is no component card this section uses; the task is left out` });
+      return [];
+    }
+    if (typeof parameter !== "string" || !parameter.trim()) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}.parameter: expected the parameter's address, such as shown or rows.r2.value; the task is left out` });
+      return [];
+    }
+    const fault = taskWordsFault({ goal: goal ?? prompt, hints, success_message });
+    if (fault.task) {
+      removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
+      return [];
+    }
+    if (fault.message) removals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
+    return [{
+      kind: "component_target", card: { section: declaration.create_section, item: declaration.reusable_item }, parameter,
+      ...Object.fromEntries((["number", "on", "choice"] as const).flatMap((field) => (entry[field] !== undefined ? [[field, entry[field]]] : []))),
+      prompt: (goal ?? prompt) as string, hints: hints as string[],
+      ...(success_message !== undefined && !fault.message ? { success_message: success_message as string } : {}),
+      hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS,
+    } as LessonPlanStudentActivity];
+  });
 }
 
 /** A question, card practice, number task or praise the lowering could not keep: a question's is an `answer_activity_removed`. */
@@ -4632,9 +4660,10 @@ export async function generateLessonPlanWithModel(
       // A component card on the board (route B trial): its parameters now, as the compiled prefix left it after the
       // sets that played (OLL's planLessonSet, the one source; challenge 15).
       ...(() => {
-        const now = mode === "reuse" && isRouteBCapability(visual.capability) && prior?.compiled
-          ? (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual))?.args : undefined;
-        return now ? { now } : {};
+        const compiled = mode === "reuse" && isRouteBCapability(visual.capability) && prior?.compiled
+          ? (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual)) : undefined;
+        // And what the learner can set each parameter to now (OLL's limits), for a practice target (Phase 2A).
+        return compiled ? { now: compiled.args, ...(Object.keys(compiled.learner_range ?? {}).length ? { learner_range: compiled.learner_range } : {}) } : {};
       })(),
       ...(visual.related_visual === undefined ? {} : { related_visual: visual.related_visual }),
     }];
@@ -5125,7 +5154,20 @@ export async function generateLessonPlanWithModel(
     const reject = (error: unknown) => options.on_rejected_part?.({
       label: "lesson-plan-section", section: 1, attempt: 1, error: rejectionDetails(error),
     });
+    // A lesson of the route B protocol (Phase 2A): its component cards as the lesson leaves them, each with what the
+    // learner can set its parameters to (OLL's limits), so a practice target is written knowing both.
+    const componentCards = offered.some(isRouteBCapability) ? (() => {
+      let compiled: CompiledLessonPlan | undefined;
+      try { compiled = compilePrefix(outline, [draft], options.compile); } catch { return []; }
+      return (compiled.component_cards ?? []).flatMap((each) => {
+        const position = (outline.course_visuals ?? []).findIndex((visual) => isRouteBCapability(visual.capability)
+          && visual.create_section === each.card.section && visual.reusable_item === each.card.item) + 1;
+        return position ? [{ course_visual: position, component: ROUTE_B_NAMES[each.component as RouteBComponent] ?? each.component, now: each.args,
+          ...(Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}) }] : [];
+      });
+    })() : [];
     let items: unknown[];
+    let componentItems: unknown;
     try {
       const raw = await model({
         label: "lesson-plan-section",
@@ -5133,20 +5175,36 @@ export async function generateLessonPlanWithModel(
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: withContextRules(componentCards.length ? ROUTE_B_PRACTICE_SYSTEM_PROMPT : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
+          ...(componentCards.length ? { component_cards: componentCards } : {}),
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(),
+        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual)),
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice")) as Record<string, unknown> | undefined;
       items = Array.isArray(parsed?.answer_activities) ? parsed.answer_activities.slice(0, 2) : [];
+      if (componentCards.length) {
+        const drops: ModelNumberDrop[] = [];
+        // A fault in the targets loses only them: the questions stay.
+        try {
+          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops) as Record<string, unknown>;
+          componentItems = coerced[ROUTE_B_PRACTICE];
+        } catch (error) { await reject(error); }
+        for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: 1, reason: "number_out_of_range", detail: `${path}: ${detail}` } as never);
+      }
     } catch (error) {
       await reject(error);
       return;
     }
+    // Practice targets: each left out alone, recorded, when the lowering or OLL's check at compile cannot take it.
+    const removals: LoweringRemoval[] = [];
+    let targets: LessonPlanStudentActivity[] = [];
+    try { targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], 1, removals); } catch (error) { await reject(error); }
+    for (const removal of removals) await options.on_program_adjustment?.({ ...removal, kind: removal.kind ?? "card_practice_removed", section: 1 } as never);
+    if (targets.length) drafts[0] = { ...drafts[0]!, student_activities: [...(drafts[0]!.student_activities ?? []), ...targets] };
     for (const item of items) {
       if (!item || typeof item !== "object" || Array.isArray(item)) continue;
       const activity = lowerAnswerActivity(item as Record<string, unknown>, card) as unknown as LessonPlanStudentActivity;

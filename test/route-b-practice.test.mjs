@@ -35,12 +35,31 @@ const TABLE = runScenarios([
   { name: "lesson_sets_it", ...barPractice([target(1, "shown", 2)], [set(1, "shown", 2)]) },
   { name: "card_not_drawn", ...barPractice([target(2, "shown", 1)]) },
   { name: "words_missing", ...barPractice([target(1, "rows.r2.value", 4, { hints: [] })]) },
-  // In the first section of a one-section lesson, on the solution line: a choice and a number on its steps.
-  { name: "first_section_solution", offered: [SOLUTION], replies: {
+  // A one-section lesson on the solution line: its practice request names the card as the lesson leaves it and what the
+  // learner can set; a choice and a number on its steps.
+  { name: "one_section_solution", keep_requests: true, offered: [SOLUTION], replies: {
     bootstrap: [{ outline: outline([{ feature: "number_line_solution" }], 1), first_section: {
       moments: [moment("The solution set.", { visual_creates: [create(1, solutionArgs())] })],
-      component_activities: [target(1, "relation", "a<=x<=b"), target(1, "a", 2)],
+    } }], section_1: [{ answer_activities: [], component_activities: [target(1, "relation", "a<=x<=b"), target(1, "a", 2), target(1, "a", 40)] }] } },
+  // A target in the first request (written with the card it draws) is not offered there: left out, recorded.
+  { name: "first_request_target", offered: [SOLUTION], replies: {
+    bootstrap: [{ outline: outline([{ feature: "number_line_solution" }], 1), first_section: {
+      moments: [moment("The solution set.", { visual_creates: [create(1, solutionArgs())] })],
+      component_activities: [target(1, "a", 2)],
     } }], section_1: [PRACTICE] } },
+  { name: "no_parameter", ...barPractice([{ course_visual: 1, number: d(4), goal: "Make it 4.", hints: ["The bar."] }]) },
+  // A target in section 2 that section 3's own set then shows: where the task opens (the lesson's last values) it is
+  // already shown, so it is left out at the whole lesson's compile.
+  { name: "later_section_sets_it", offered: [BAR], replies: {
+    bootstrap: [{ outline: outline([{ feature: "bar_chart" }], 3), first_section: drawn }],
+    section_2: [{ moments: [moment("After class, try it.")], component_activities: [target(1, "rows.r2.value", 4)] }],
+    section_3: [{ moments: [moment("Watch.", { sets: [set(1, "rows.r2.value", 4)] })] }],
+  } },
+  // A lesson not of the route B protocol: the field is unknown.
+  { name: "legacy_lesson", offered: [], replies: {
+    bootstrap: [{ outline: { ...outline([], 1), course_visuals: undefined, sections: [{ purpose: "S1", reusable_items: [{ kind: "board_item", board_kind: "note" }] }] },
+      first_section: { moments: [moment("A", { note_creates: [{ reusable_item: 1, content: { title: "Note", items: ["x"] } }] })], component_activities: [] } }],
+    section_1: [{ moments: [moment("A")], reusable_board_creates: { item_1: { moment: 1, content: { title: "Note", items: ["x"] } } } }, { answer_activities: [] }] } },
 ]);
 
 const targets = (row) => row.tasks.map(({ completion }) => [completion.parameter, completion.value]);
@@ -61,7 +80,7 @@ test("a practice target becomes a component_target task on the card's node, with
   const item = later.schema.properties.component_activities.items;
   assert.deepEqual(item.properties.course_visual.enum, [1]);
   assert.deepEqual(Object.keys(item.properties).filter((key) => ["parameter", "number", "on", "choice"].includes(key)), ["parameter", "number", "on", "choice"]);
-  assert.ok(bootstrap.schema.properties.first_section.properties.component_activities);
+  assert.equal(bootstrap.schema.properties.first_section.properties.component_activities, undefined);
   assert.match(later.system, /component_activities/u);
 });
 
@@ -88,8 +107,40 @@ test("a target on no component card, or with words the plan cannot take, is left
   for (const name of ["card_not_drawn", "words_missing"]) assert.deepEqual(TABLE[name].tasks, [], name);
 });
 
-test("in the first section, on the solution line: a choice and a number on its steps", () => {
-  assert.deepEqual(targets(TABLE.first_section_solution), [["relation", "a<=x<=b"], ["a", 2]]);
+test("a one-section lesson: the practice request states the card as the lesson leaves it and what the learner can set", () => {
+  const row = TABLE.one_section_solution;
+  assert.deepEqual(targets(row), [["relation", "a<=x<=b"], ["a", 2]]);
+  assert.deepEqual(leftOut(row).map((each) => each.reason), ["component_target_range"]);
+  const practice = row.requests.find((request) => request.label === "lesson-plan-section" && request.prompt.component_cards);
+  const [card] = practice.prompt.component_cards;
+  assert.equal(card.course_visual, 1);
+  assert.equal(card.component, "number_line_solution");
+  assert.deepEqual(card.now, { relation: "a<x<b", a: 1, b: 5 });
+  assert.deepEqual(card.learner_range.a, { from: -1, to: 7, step: 1 });
+  assert.ok(card.learner_range.relation.choices.includes("a<=x<=b"));
+  assert.deepEqual(practice.schema.properties.component_activities.items.properties.course_visual.enum, [1]);
+  // The first request offers no practice target: the card is drawn in the same reply.
+  const bootstrap = row.requests[0];
+  assert.equal(bootstrap.schema.properties.first_section.properties.component_activities, undefined);
+  assert.doesNotMatch(bootstrap.system, /component_activities/u);
+  assert.deepEqual(TABLE.first_request_target.tasks, []);
+});
+
+test("a later section is told what the learner can set each of the card's parameters to now", () => {
+  const later = TABLE.two_targets.requests[1];
+  const visual = later.prompt.visuals_for_section[0];
+  assert.deepEqual(visual.learner_range["rows.r2.value"], { from: 0, to: 6, step: 1 });
+  assert.deepEqual(visual.learner_range.shown, { from: 0, to: 3, step: 1 });
+  assert.equal(visual.learner_range.show_mean, undefined, "a switch is on or off");
+});
+
+test("a target with no parameter, one that a later section's set shows, and the field in a legacy lesson", () => {
+  assert.deepEqual(leftOut(TABLE.no_parameter).map((each) => each.reason), ["component_practice_left_out"]);
+  const later = TABLE.later_section_sets_it;
+  assert.equal(later.sections, 3);
+  assert.deepEqual(later.tasks, []);
+  assert.ok(leftOut(later).some((each) => each.reason === "component_target_already"), JSON.stringify(leftOut(later)));
+  assert.ok(TABLE.legacy_lesson.rejected.some((each) => each.code === "LESSON_PLAN_UNKNOWN_FIELD" && /component_activities/u.test(each.path)), JSON.stringify(TABLE.legacy_lesson.rejected));
 });
 
 test("no row of the practice table loses the lesson", () => {

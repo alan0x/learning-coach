@@ -522,11 +522,13 @@ function cardCollectionSchemas(
     };
   }
   // Practice on a component card's parameter (Phase 2A; OLL decision 0032 amendment 3): a section's targets on the
-  // component cards drawn up to it, the parameter written as a set writes it, the value in its type's field, and the
+  // component cards drawn before it, the parameter written as a set writes it, the value in its type's field, and the
   // task's words. Whether the card takes the target where the task opens is OLL's own check, at compile.
-  const drawnComponents = bootstrapPermissive
-    ? (allowedCapabilities.some(isRouteBCapability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [])
-    : (outline.course_visuals ?? []).flatMap((visual, index) => (isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex ? [index + 1] : []));
+  // Only where the request states each card's parameters now and what the learner can set them to: a later section,
+  // never the first request (the card is drawn in the same reply), and only the cards the section uses.
+  const drawnComponents = bootstrapPermissive ? []
+    : (outline.course_visuals ?? []).flatMap((visual, index) => (isRouteBCapability(visual.capability) && visual.create_section < sectionIndex
+      && visual.use_sections.includes(sectionIndex) ? [index + 1] : []));
   if (drawnComponents.length) {
     practice[ROUTE_B_PRACTICE] = {
       type: "array",
@@ -904,9 +906,36 @@ function answerActivitiesSchema(): LessonPlanJsonSchema {
   };
 }
 
-/** The practice-only request that follows a one-section lesson. */
-export function buildLessonPlanPracticeJsonSchema(): LessonPlanJsonSchema {
-  return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
+/**
+ * The practice-only request that follows a one-section lesson; with the component cards it drew (Phase 2A), also
+ * practice targets on them, the value in the field its parameter's type names.
+ */
+export function buildLessonPlanPracticeJsonSchema(componentPositions: readonly number[] = []): LessonPlanJsonSchema {
+  if (!componentPositions.length) return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
+  return vertexCompatible(practiceShape(componentPositions));
+}
+
+/** A practice reply's decimals read against the schema its request sent (`{ mantissa, scale }`, as a section's). */
+export function coerceLessonPlanPracticeModelNumbers(value: unknown, componentPositions: readonly number[], drops?: ModelNumberDrop[]): unknown {
+  return coerceModelNumbers(value, practiceShape(componentPositions), "$lessonPlanPractice", drops);
+}
+
+function practiceShape(componentPositions: readonly number[]): LessonPlanJsonSchema {
+  return object({
+    answer_activities: answerActivitiesSchema(),
+    [ROUTE_B_PRACTICE]: {
+      type: "array",
+      maxItems: 4,
+      items: object({
+        course_visual: { enum: [...componentPositions] },
+        parameter: { type: "string" },
+        number: { type: "number" },
+        on: { type: "boolean" },
+        choice: { type: "string" },
+        ...goalActivitySchema(),
+      }, ["course_visual", "parameter", "goal", "hints"]),
+    },
+  }, ["answer_activities"]);
 }
 
 export function buildLessonPlanSectionDraftJsonSchema(

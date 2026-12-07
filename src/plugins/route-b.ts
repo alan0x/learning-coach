@@ -2,7 +2,7 @@
 // calls and sets, Coach checks them against each component's signature (OLL's own, the one source) and passes them to
 // OLL unchanged. A lesson whose Jev top scorer is a route B component uses this protocol; LEARNING_COACH_ROUTE_B=0 offers
 // none of it, and every request is as before.
-import { FIRST_PARTY_COMPONENTS, componentSignature, type ComponentDefinition, type ComponentParameter } from "octos-lesson-language";
+import { FIRST_PARTY_COMPONENTS, componentSignature, parameterLimits, type ComponentCardState, type ComponentDefinition, type ComponentParameter } from "octos-lesson-language";
 
 /** The route B components the trial offers, by OLL id and major version. */
 export const ROUTE_B_COMPONENTS = ["shared/bar_chart@1", "math/number_line_solution@1"] as const;
@@ -148,4 +148,31 @@ export function routeBParameterType(capability: RouteBComponent, address: string
  */
 export function routeBScores<Score>(scores: Readonly<Record<string, Score>>): Record<string, Score> {
   return Object.fromEntries(Object.entries(scores).map(([id, score]) => [routeBComponentOfJevLine(id) ?? id, score]));
+}
+
+/**
+ * What the learner can set each adjustable parameter of a card to now (OLL's own limits, the one source; Phase 2A): a
+ * number's span and step, an integer's span, a choice's options. A switch is left out (on or off); a parameter the
+ * learner cannot change now is absent. A later section is told it beside the card's parameters now.
+ */
+export function routeBLearnerRange(capability: RouteBComponent, card: ComponentCardState): Record<string, unknown> {
+  const definition = routeBDefinition(capability);
+  const paths: string[] = [];
+  for (const parameter of definition.signature) {
+    if (parameter.type === "rows") {
+      const rows = Array.isArray(card.args[parameter.name]) ? card.args[parameter.name] as Array<{ name?: string }> : [];
+      for (const row of rows) for (const field of parameter.rows?.fields ?? []) {
+        if (field.access === "adjustable" && row.name) paths.push(`${parameter.name}.${row.name}.${field.name}`);
+      }
+    } else if (parameter.access === "adjustable") paths.push(parameter.name);
+  }
+  const range: Record<string, unknown> = {};
+  for (const path of paths) {
+    let limits;
+    try { limits = parameterLimits(definition, card, path); } catch { continue; }
+    if (!limits || limits.type === "boolean") continue;
+    range[path] = limits.type === "number" ? { from: limits.min, to: limits.max, step: limits.step }
+      : limits.type === "integer" ? { from: limits.min, to: limits.max, step: 1 } : { choices: [...limits.choices] };
+  }
+  return range;
 }
