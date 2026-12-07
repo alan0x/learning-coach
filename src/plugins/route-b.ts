@@ -105,32 +105,6 @@ function parameterSchema(parameter: ComponentParameter): Record<string, unknown>
   }
 }
 
-/**
- * Two offered components' schemas for one parameter name, as one schema that takes what either takes (Phase 2B-1): a
- * request offering several components has one property per name, and the bar chart's `rows` (a value any number) and
- * the picture graph's (a value a whole number) share a name. A whole number and a number give a number; two choices,
- * every option of both; two lists, every field of both, each so merged, required only where both require it. The
- * component's own signature still checks each call (OLL, at compile): a picture graph's count of 4.5 is refused by
- * name. Equal schemas are kept as they are, so a request whose components share no name differently is as before.
- * Any other pair (text and a number) keeps the later one; test/route-b-family.test.mjs checks no two offered
- * components have such a pair.
- */
-export function mergeRouteBParameterSchemas(earlier: Record<string, unknown>, later: Record<string, unknown>): Record<string, unknown> {
-  if (JSON.stringify(earlier) === JSON.stringify(later)) return earlier;
-  const types = new Set([earlier.type, later.type]);
-  if (types.size === 2 && types.has("integer") && types.has("number") && Object.keys(earlier).length === 1 && Object.keys(later).length === 1) return { type: "number" };
-  if (Array.isArray(earlier.enum) && Array.isArray(later.enum)) return { enum: [...new Set([...earlier.enum, ...later.enum])] };
-  const items = (schema: Record<string, unknown>) => schema.type === "array" ? schema.items as Record<string, unknown> | undefined : undefined;
-  const first = items(earlier), second = items(later);
-  if (first?.type === "object" && second?.type === "object") {
-    const fields = { ...(first.properties as Record<string, Record<string, unknown>>) };
-    for (const [name, field] of Object.entries(second.properties as Record<string, Record<string, unknown>>)) fields[name] = name in fields ? mergeRouteBParameterSchemas(fields[name], field) : field;
-    const required = (first.required as string[]).filter((name) => (second.required as string[]).includes(name));
-    return { type: "array", items: { type: "object", additionalProperties: false, properties: fields, required } };
-  }
-  return later;
-}
-
 /** The provider-schema properties of each route B component's arguments. */
 export function routeBSchemaProperties(capability: RouteBComponent): Record<string, Record<string, unknown>> {
   return Object.fromEntries(routeBDefinition(capability).signature.map((parameter) => [parameter.name, parameterSchema(parameter)]));

@@ -13,7 +13,7 @@ import {
   type LessonPlanOutline,
 } from "./lesson-plan.js";
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
-import { ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, mergeRouteBParameterSchemas } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, type RouteBComponent } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
@@ -311,16 +311,7 @@ function visualParametersSchema(allowedCapabilities: LessonPlanCapability[]): Le
   ));
   const declared: Record<string, unknown> = {};
   if (modelParameters.has("title")) declared.title = string(240);
-  // Route B components that share a parameter name get one schema that takes either's values (Phase 2B-1); a legacy
-  // request is built as before, the later recipe's schema replacing the earlier's.
-  const routeB: Record<string, Record<string, unknown>> = {};
-  for (const capability of allowedCapabilities) {
-    if (!isRouteBCapability(capability)) { Object.assign(declared, RECIPE_SCHEMA_PROPERTIES[capability]); continue; }
-    for (const [name, schema] of Object.entries(RECIPE_SCHEMA_PROPERTIES[capability] as Record<string, Record<string, unknown>>)) {
-      routeB[name] = name in routeB ? mergeRouteBParameterSchemas(routeB[name], schema) : schema;
-    }
-  }
-  Object.assign(declared, routeB);
+  for (const capability of allowedCapabilities) Object.assign(declared, RECIPE_SCHEMA_PROPERTIES[capability]);
   const order: readonly string[] = SCHEMA_PROPERTY_ORDER;
   const properties = Object.fromEntries([
     ...order.filter((name) => name in declared),
@@ -344,6 +335,20 @@ export function buildLessonPlanVisualParametersJsonSchema(capability: LessonPlan
 /** The parameters-only reply with its decimals ({ mantissa, scale }) read as numbers (Codex review of #236, round 2). */
 export function coerceLessonPlanVisualParametersModelNumbers(value: unknown, capability: LessonPlanCapability): unknown {
   return coerceModelNumbers(value, object({ parameters: visualParametersSchema([capability]) }, ["parameters"]), "$lessonPlanVisualParameters");
+}
+
+/**
+ * Whether a request's visual creates write each component's parameters under the component's name: two or more route B
+ * components offered (owner, 2026-12-07, decision A). A picture graph's counts are then whole numbers in the request
+ * itself, whatever else is offered beside it.
+ */
+export function routeBParametersKeyed(offered: readonly LessonPlanCapability[]): boolean {
+  return offered.length > 1 && offered.every(isRouteBCapability);
+}
+
+/** Each offered component's parameters, its own types and required fields, under its name (`ROUTE_B_NAMES`). */
+function routeBKeyedParameters(offered: readonly RouteBComponent[]): Record<string, LessonPlanJsonSchema> {
+  return Object.fromEntries(offered.map((capability) => [ROUTE_B_NAMES[capability], visualParametersSchema([capability])]));
 }
 
 function contentSchema(allowedCapabilities: LessonPlanCapability[]): LessonPlanJsonSchema {
@@ -393,7 +398,9 @@ function actionCollectionSchemas(
   // A create writes its parameters whenever an offered component needs some (owner, 2026-12-02, after paid run 4's
   // FIG-07: with two offered, a figure was created with none). With one offered its own fields are required too
   // (`visualParametersSchema`); with more, the create names no component, so Coach asks for a missing component's
-  // fields on their own (`buildLessonPlanVisualParametersJsonSchema`).
+  // fields on their own (`buildLessonPlanVisualParametersJsonSchema`). Route B components, two or more: each one's own
+  // required fields, under its name.
+  const keyed = routeBParametersKeyed(allowedCapabilities);
   const requireVisualParameters = allowedCapabilities.some((capability) => LESSON_PLAN_CAPABILITY_REGISTRY[capability].required_model_schema_parameters.length > 0);
   return {
     ...(allowedCapabilities.length && includeVisualCreates ? {
@@ -404,7 +411,9 @@ function actionCollectionSchemas(
           : {}),
         content: object({
           ...(includeVisualCapability ? { capability: { enum: allowedCapabilities } } : {}),
-          parameters: visualParametersSchema(allowedCapabilities),
+          // Two or more route B components offered (owner, 2026-12-07, decision A): each component's parameters, its own
+          // types, under its name (`routeBKeyedParameters`); one offered, or legacy recipes, as before.
+          ...(keyed ? routeBKeyedParameters(allowedCapabilities as RouteBComponent[]) : { parameters: visualParametersSchema(allowedCapabilities) }),
           ...(numberCount > 0 ? {
             numbers: {
               type: "array",
@@ -416,7 +425,7 @@ function actionCollectionSchemas(
           } : {}),
         }, [
           ...(includeVisualCapability ? ["capability"] : []),
-          ...(requireVisualParameters ? ["parameters"] : []),
+          ...(requireVisualParameters && !keyed ? ["parameters"] : []),
         ]),
       }, [...(courseVisualPositions.length > 0 ? ["course_visual"] : []), "content"])),
     } : {}),
@@ -1171,10 +1180,29 @@ export function coerceLessonPlanBootstrapSectionModelNumbers(
   drops?: ModelNumberDrop[],
   offered: readonly LessonPlanCapability[] = defaultOffer,
 ): unknown {
-  return coerceModelNumbers(
+  const coerced = coerceModelNumbers(
     value,
     lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
     "$lessonPlanModelSection",
     drops,
   );
+  if (!routeBParametersKeyed(offered)) return coerced;
+  // Each component's parameters, read as Coach reads them (`content.capability` and `content.parameters`, from the
+  // component's name), against that component's own schema.
+  const isEntry = (entry: unknown): entry is Record<string, unknown> => !!entry && typeof entry === "object" && !Array.isArray(entry);
+  const moments = isEntry(coerced) && Array.isArray(coerced.moments) ? coerced.moments : [];
+  moments.forEach((moment, momentIndex) => {
+    if (!isEntry(moment) || !Array.isArray(moment.visual_creates)) return;
+    moment.visual_creates.forEach((create, createIndex) => {
+      const content = isEntry(create) && isEntry(create.content) ? create.content : undefined;
+      if (!content || !isRouteBCapability(content.capability) || !offered.includes(content.capability) || !isEntry(content.parameters)) return;
+      content.parameters = coerceModelNumbers(
+        content.parameters,
+        visualParametersSchema([content.capability]),
+        `$lessonPlanModelSection.moments[${momentIndex}].visual_creates[${createIndex}].content.parameters`,
+        drops,
+      );
+    });
+  });
+  return coerced;
 }

@@ -5,7 +5,7 @@
 // alone and recorded, with no more call. No row loses the lesson.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BAR, SOLUTION, barArgs, create, d, moment, outline, runScenarios, set, solutionArgs } from "./route-b-scenarios.mjs";
+import { BAR, SOLUTION, barArgs, create, d, keyed, moment, outline, runScenarios, set, solutionArgs } from "./route-b-scenarios.mjs";
 
 const PRACTICE = { answer_activities: [] };
 const drawn = { moments: [moment("Here are the votes.", { visual_creates: [create(1, barArgs())] })] };
@@ -33,7 +33,8 @@ const tasksFull = () => {
     .flatMap(([parameter, list]) => list.map((value) => target(1, parameter, value)));
   const plan = outline([{ feature: "bar_chart" }, { feature: "number_line_solution", create: 5 }], 5);
   return {
-    bootstrap: [{ outline: plan, first_section: drawn }],
+    // Both components offered: the bar chart's parameters under its name.
+    bootstrap: [{ outline: plan, first_section: { moments: [moment("Here are the votes.", { visual_creates: [keyed(1, "bar_chart", barArgs())] })] } }],
     ...Object.fromEntries([2, 3, 4, 5].map((section) => [`section_${section}`, [{
       moments: [moment(`Part ${section}.`)], component_activities: values.slice((section - 2) * 4, (section - 1) * 4),
       ...(section === 5 ? { course_visual_creates: { visual_2: { moment: 1, content: { parameters: solutionArgs() } } } } : {}),

@@ -33,6 +33,8 @@ export function outline(visuals, sections = 2) {
 
 export const moment = (narration, extra = {}) => ({ narration, delivery: "neutral", ...extra });
 export const create = (position, parameters) => ({ course_visual: position, content: { parameters } });
+/** A first-section create when two or more components are offered: its parameters under its component's name (decision A). */
+export const keyed = (position, feature, parameters) => ({ course_visual: position, content: { [feature]: parameters } });
 export const set = (position, parameter, value) => ({
   course_visual: position, parameter,
   ...(typeof value === "boolean" ? { on: value } : typeof value === "string" ? { choice: value } : { number: d(value) }),

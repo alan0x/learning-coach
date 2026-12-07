@@ -12,8 +12,10 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { FIRST_PARTY_COMPONENTS, callComponent, componentCardFacts, planLessonSet } from "octos-lesson-language";
 import { SHARED_COMPONENT_LINES } from "octos-lesson-language/plugin-shared";
-import { BAR, barArgs, create, d, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
+import { BAR, barArgs, create, d, keyed as keyedCreate, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
 import { ROUTE_B_JEV_LINES } from "../scripts/eval-math-expressiveness.mjs";
+// OLL's own validator (a dependency of octos-lesson-language): the request schema as a provider reads it.
+import Ajv from "ajv";
 
 const api = await import(new URL("../lesson-plan.js", import.meta.url));
 
@@ -99,6 +101,15 @@ const oneSection = (component, args) => ({
 });
 
 // --- The table -----------------------------------------------------------------------------------------------------
+/** A first-section create when two or more components are offered: its parameters under its component's name. */
+const keyed = (position, component, parameters) => keyedCreate(position, featureOf(component), parameters);
+/** The bar chart beside the picture graph: a bar of 2.5 (a decimal), pictures of 3 and 5 (whole numbers). */
+const PICTURE_ROWS = { rows: [{ label: "A", value: 3 }, { label: "B", value: 5 }], value_label: "Books" };
+const BAR_ROWS = barArgs({ rows: [{ label: "A", value: d(2.5) }, { label: "B", value: d(4) }] });
+const barAndPictureOutline = () => outline([{ feature: "bar_chart" }, { feature: "picture_graph", relation: "supporting", related: 1 }], 1);
+const BAR_AND_PICTURE = { outline: barAndPictureOutline(), first_section: { moments: [moment("Two pictures.", { visual_creates: [keyed(1, BAR, BAR_ROWS), keyed(2, PICTURE, PICTURE_ROWS)] })] } };
+/** The bar chart drawn as above, and the picture graph's create with `content` as given. */
+const withPictureCreate = (content) => ({ outline: barAndPictureOutline(), first_section: { moments: [moment("Two pictures.", { visual_creates: [keyed(1, BAR, BAR_ROWS), { course_visual: 2, content }] })] } });
 const SINGLE = [];
 for (const component of NEW) for (const [name, args] of Object.entries(combinations(definitionOf(component)))) SINGLE.push({ name: `${featureOf(component)}:${name}`, component, args });
 
@@ -142,30 +153,29 @@ const TABLE = runScenarios([
       section_2: [{ moments: [moment("Look again.")], component_activities: [{ ...set(1, `${list.name}.r1.${field.name}`, args[list.name][0][field.name] + 1), goal: "Change the first one.", hints: ["Look at the first one."] }] }],
     } };
   }),
-  // Mixed offers. A new component beside the bar chart; two new components; three in one lesson, each drawn.
+  // Mixed offers. A new component beside the bar chart; two new components; three in one lesson, each drawn. With two
+  // or more offered, a create writes its parameters under its component's name (`keyed`).
   { name: "mixed:bar_and_dot", keep_requests: true, offered: [BAR, DOT], replies: { section_1: [PRACTICE], bootstrap: [{
     outline: outline([{ feature: "bar_chart" }, { feature: "dot_plot", relation: "supporting", related: 1 }], 1),
-    first_section: { moments: [moment("Two pictures.", { visual_creates: [create(1, barArgs({ show_table: true })), create(2, written(definitionOf(DOT), requiredArgs(definitionOf(DOT))))] })] },
+    first_section: { moments: [moment("Two pictures.", { visual_creates: [keyed(1, BAR, barArgs({ show_table: true })), keyed(2, DOT, written(definitionOf(DOT), requiredArgs(definitionOf(DOT))))] })] },
   }] } },
   { name: "mixed:line_and_scatter", keep_requests: true, offered: [LINE, SCATTER], replies: { section_1: [PRACTICE], bootstrap: [{
     outline: outline([{ feature: "line_graph" }, { feature: "scatter_plot", relation: "supporting", related: 1 }], 1),
-    first_section: { moments: [moment("Two pictures.", { visual_creates: [create(1, written(definitionOf(LINE), requiredArgs(definitionOf(LINE)))), create(2, written(definitionOf(SCATTER), { ...requiredArgs(definitionOf(SCATTER)), show_best_fit: true }))] })] },
+    first_section: { moments: [moment("Two pictures.", { visual_creates: [keyed(1, LINE, written(definitionOf(LINE), requiredArgs(definitionOf(LINE)))), keyed(2, SCATTER, written(definitionOf(SCATTER), { ...requiredArgs(definitionOf(SCATTER)), show_best_fit: true }))] })] },
   }] } },
   { name: "mixed:three_new", keep_requests: true, offered: [DOT, LINE, PICTURE], replies: { section_1: [PRACTICE], bootstrap: [{
     outline: outline([{ feature: "dot_plot" }, { feature: "line_graph", relation: "supporting", related: 1 }, { feature: "picture_graph", relation: "supporting", related: 1 }], 1),
-    first_section: { moments: [moment("Three pictures.", { visual_creates: [NEW.filter((each) => each !== SCATTER).map((component, index) => create(index + 1, written(definitionOf(component), requiredArgs(definitionOf(component)))))].flat() })] },
+    first_section: { moments: [moment("Three pictures.", { visual_creates: NEW.filter((each) => each !== SCATTER).map((component, index) => keyed(index + 1, component, written(definitionOf(component), requiredArgs(definitionOf(component))))) })] },
   }] } },
-  // The bar chart and the picture graph share `rows`: the bar chart offered first still takes 2.5, the picture graph a
-  // whole number, and a picture graph's 4.5 is refused by name (OLL's signature), asked for once more, the lesson kept.
-  { name: "mixed:bar_then_picture", keep_requests: true, offered: [BAR, PICTURE], replies: { section_1: [PRACTICE], bootstrap: [{
-    outline: outline([{ feature: "bar_chart" }, { feature: "picture_graph", relation: "supporting", related: 1 }], 1),
-    first_section: { moments: [moment("Two pictures.", { visual_creates: [create(1, barArgs({ rows: [{ label: "A", value: d(2.5) }, { label: "B", value: d(4) }] })), create(2, { rows: [{ label: "A", value: d(3) }, { label: "B", value: d(5) }], value_label: "Books" })] })] },
-  }] } },
-  { name: "mixed:picture_count_not_whole", offered: [BAR, PICTURE], replies: {
-    bootstrap: [{ outline: outline([{ feature: "bar_chart" }, { feature: "picture_graph", relation: "supporting", related: 1 }], 1),
-      first_section: { moments: [moment("Two pictures.", { visual_creates: [create(1, barArgs()), create(2, { rows: [{ label: "A", value: d(4.5) }], value_label: "Books" })] })] } }],
-    section_1: [{ moments: [moment("Two pictures.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: barArgs() } }, visual_2: { moment: 1, content: { parameters: { rows: [{ label: "A", value: 4 }], value_label: "Books" } } } } }, PRACTICE],
-  } },
+  // The bar chart and the picture graph both have `rows`: each create's rows are its own component's, so the bar chart's
+  // value is any number (2.5) and the picture graph's a whole number, whichever is offered first.
+  ...[[BAR, PICTURE], [PICTURE, BAR]].map((offered) => ({ name: `mixed:${offered.map(featureOf).join("+")}`, keep_requests: true, offered, replies: { section_1: [PRACTICE], bootstrap: [BAR_AND_PICTURE] } })),
+  // What a create may write under the names (decision A): the outline visual's own component decides. Under both names,
+  // its own are read; under the other component's name only, or under none, it has none, and Coach asks for that
+  // visual's own parameters once (its own schema), the lesson keeping both pictures.
+  { name: "mixed:both_names", offered: [BAR, PICTURE], replies: { section_1: [PRACTICE], bootstrap: [withPictureCreate({ bar_chart: barArgs(), picture_graph: PICTURE_ROWS })] } },
+  { name: "mixed:other_name", keep_requests: true, offered: [BAR, PICTURE], replies: { section_1: [PRACTICE], bootstrap: [withPictureCreate({ bar_chart: { rows: [{ label: "A", value: d(2.5) }], value_label: "Books" } })], visual_parameters: [{ parameters: PICTURE_ROWS }] } },
+  { name: "mixed:no_name", offered: [BAR, PICTURE], replies: { section_1: [PRACTICE], bootstrap: [withPictureCreate({})], visual_parameters: [{ parameters: PICTURE_ROWS }] } },
   // The line graph's x on some points only is refused by name (OLL), asked for once more.
   { name: "line:x_on_some_points", offered: [LINE], replies: {
     bootstrap: [{ outline: outline([{ feature: "line_graph" }], 1), first_section: { moments: [moment("A", { visual_creates: [create(1, { points: [{ label: "A", value: d(1), x: d(1990) }, { label: "B", value: d(2) }], value_label: "V" })] })] } }],
@@ -293,46 +303,62 @@ test("a practice target on each new list's first row becomes a task on its card"
   }
 });
 
-test("mixed offers: a new component beside the bar chart, two new ones, three in one lesson; shared names take either's values", () => {
-  for (const name of ["mixed:bar_and_dot", "mixed:line_and_scatter", "mixed:three_new", "mixed:bar_then_picture"]) {
+test("mixed offers: a new component beside the bar chart, two new ones, three in one lesson; each create's parameters are its own component's", () => {
+  for (const name of ["mixed:bar_and_dot", "mixed:line_and_scatter", "mixed:three_new", "mixed:bar_chart+picture_graph", "mixed:picture_graph+bar_chart", "mixed:both_names"]) {
     assert.deepEqual(TABLE[name].rejected, [], name);
     assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", "practice_1"], name);
   }
   assert.deepEqual(TABLE["mixed:bar_and_dot"].writes.map(({ component }) => component), [BAR, DOT]);
   assert.equal(TABLE["mixed:bar_and_dot"].writes[0].args.show_table, true);
   assert.deepEqual(TABLE["mixed:three_new"].writes.map(({ component }) => component), [DOT, LINE, PICTURE]);
-  assert.deepEqual(TABLE["mixed:bar_then_picture"].writes.map(({ args }) => args.rows.map((row) => row.value)), [[2.5, 4], [3, 5]]);
-  // The request offering both lists one `rows` whose value is any number (the bar chart's), whichever is offered first.
-  const rowsOfRequest = (row) => JSON.stringify(row.requests[0].schema).match(/"rows":\{"type":"array","items":\{[^]*?"required":\[[^\]]*\]\}\}/u)?.[0];
-  assert.match(rowsOfRequest(TABLE["mixed:bar_then_picture"]), /"value":\{"\$ref":"#\/\$defs\/modelDecimal"\}/u);
-  for (const pair of [[BAR, PICTURE], [PICTURE, BAR]]) {
-    const schema = JSON.stringify(api.buildLessonPlanBootstrapJsonSchema(2, pair));
-    assert.match(schema, /"rows":\{"type":"array","items":\{"type":"object","additionalProperties":false,"properties":\{"label":\{"type":"string"\},"value":\{"\$ref":"#\/\$defs\/modelDecimal"\}\},"required":\["label","value"\]\}\}/u, pair.join(" + "));
+  for (const name of ["mixed:bar_chart+picture_graph", "mixed:picture_graph+bar_chart", "mixed:both_names"]) {
+    assert.deepEqual(TABLE[name].writes.map(({ args }) => args.rows.map((row) => row.value)), [[2.5, 4], [3, 5]], name);
   }
-  // A picture graph's count of 4.5 is refused by name, asked for once more; the lesson keeps both pictures.
-  const notWhole = TABLE["mixed:picture_count_not_whole"];
-  assert.equal(notWhole.rejected[0].capability, PICTURE);
-  assert.match(notWhole.rejected[0].path, /rows/u);
-  assert.deepEqual(notWhole.writes.map(({ component }) => component), [BAR, PICTURE]);
+  // A create under the other component's name, or under none: that visual's own parameters are asked for once, with its
+  // own schema (whole-number counts), and the lesson keeps both pictures.
+  for (const name of ["mixed:other_name", "mixed:no_name"]) {
+    assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", "visual_parameters", "practice_1"], name);
+    assert.deepEqual(TABLE[name].writes.map(({ args }) => args.rows.map((row) => row.value)), [[2.5, 4], [3, 5]], name);
+  }
+  const asked = TABLE["mixed:other_name"].requests[1].schema;
+  assert.match(JSON.stringify(asked), /"rows":\{"type":"array","items":\{"type":"object","additionalProperties":false,"properties":\{"label":\{"type":"string"\},"value":\{"type":"integer"[^}]*\}/u);
   const someX = TABLE["line:x_on_some_points"];
   assert.equal(someX.rejected[0].capability, LINE);
   assert.deepEqual(someX.writes.map(({ args }) => args.points.map((point) => point.x)), [[undefined, undefined]]);
 });
 
-test("every two route B components that share a parameter name merge to one schema, whichever is offered first", () => {
-  const canonical = (value) => JSON.stringify(value, (_key, each) => (Array.isArray(each) && each.every((item) => typeof item === "string") ? [...each].sort() : each));
-  const shared = [];
-  for (const [index, left] of api.ROUTE_B_COMPONENTS.entries()) for (const right of api.ROUTE_B_COMPONENTS.slice(index + 1)) {
-    const a = api.routeBSchemaProperties(left), b = api.routeBSchemaProperties(right);
-    for (const name of Object.keys(a).filter((each) => each in b)) {
-      if (JSON.stringify(a[name]) === JSON.stringify(b[name])) continue;
-      shared.push(`${featureOf(left)}/${featureOf(right)} ${name}`);
-      assert.equal(canonical(api.mergeRouteBParameterSchemas(a[name], b[name])), canonical(api.mergeRouteBParameterSchemas(b[name], a[name])), `${left} ${right} ${name}`);
+test("the bar chart and the picture graph offered together: a picture count of 2.5 is outside the request's schema, a bar of 2.5 inside (Ajv)", () => {
+  const ajv = new (Ajv.default ?? Ajv)({ strict: false });
+  for (const name of ["mixed:bar_chart+picture_graph", "mixed:picture_graph+bar_chart"]) {
+    // The schema as the request sent it.
+    const validate = ajv.compile(TABLE[name].requests[0].schema);
+    const reply = (pictureValue) => withPictureCreate({ picture_graph: { ...PICTURE_ROWS, rows: [{ label: "A", value: pictureValue }, PICTURE_ROWS.rows[1]] } });
+    assert.equal(validate(BAR_AND_PICTURE), true, `${name}: ${JSON.stringify(validate.errors)}`);
+    assert.equal(validate(reply(3)), true, name);
+    for (const pictureValue of [2.5, d(2.5)]) {
+      assert.equal(validate(reply(pictureValue)), false, `${name}: picture count ${JSON.stringify(pictureValue)}`);
+      assert.ok(validate.errors.some((error) => /picture_graph\/rows\/0\/value$/u.test(error.instancePath)), `${name}: ${JSON.stringify(validate.errors)}`);
     }
+    // The bar chart's 2.5, as the provider writes a decimal, is inside it (the first reply above).
+    assert.deepEqual(BAR_ROWS.rows[0].value, d(2.5));
+    // Each component's own required fields.
+    const content = JSON.stringify(TABLE[name].requests[0].schema).match(/"picture_graph":\{"type":"object"[^]*?"required":\[[^\]]*\]\}/u)?.[0];
+    assert.match(content ?? "", /"required":\["rows","value_label"\]|"required":\["value_label","rows"\]/u, name);
   }
-  // The names two components declare differently today: the bar chart's and the picture graph's rows, the two orders of
-  // label_style's choices.
-  assert.deepEqual(shared, ["bar_chart/picture_graph rows", "number_line_solution/dot_plot label_style"]);
+});
+
+test("one route B component offered, or legacy recipes: a create's content.parameters as before", () => {
+  const contentOf = (offered) => {
+    const schema = api.buildLessonPlanBootstrapJsonSchema(1, offered);
+    return schema.properties.first_section.properties.moments.items.properties.visual_creates.items.properties.content;
+  };
+  for (const offered of [[BAR], [PICTURE], ["function_plot", "number_line"]]) {
+    assert.deepEqual(Object.keys(contentOf(offered).properties).filter((name) => name !== "numbers"), ["parameters"], offered.join(" + "));
+  }
+  // Two offered: each component's own parameters under its name, nothing else.
+  const two = contentOf([BAR, PICTURE]);
+  assert.deepEqual(Object.keys(two.properties), ["bar_chart", "picture_graph"]);
+  assert.deepEqual(two.properties.picture_graph.properties.rows.items.properties.value, { type: "integer" });
 });
 
 test("Jev's top 3 across families: the family of the first line decides; a new line below a legacy first is dropped and recorded", () => {

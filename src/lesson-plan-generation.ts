@@ -57,6 +57,7 @@ import {
   buildLessonPlanVisualParametersJsonSchema,
   coerceLessonPlanVisualParametersModelNumbers,
   coerceLessonPlanBootstrapSectionModelNumbers,
+  routeBParametersKeyed,
   coerceLessonPlanOutlineModelNumbers,
   coerceLessonPlanSectionModelNumbers,
   LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES,
@@ -209,12 +210,16 @@ const routeBSectionPrompt = (last: boolean) => [
   `- 本节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，写 1 道 answer_activities 让学生课后填数：用课中没算过的新数，课中不说答案。${ANSWER_ACTIVITY_RULE}`,
   `只返回符合响应 Schema 的 JSON。`,
 ].join("\n");
-const ROUTE_B_FIRST_SECTION_PROMPT = [
+// Two or more components offered (owner, 2026-12-07, decision A): a first-section create's content has one field per
+// offered component, named as the outline names it, each with that component's own parameters
+// (`routeBParametersKeyed`).
+const ROUTE_B_KEYED_PARAMETER_LINE = `- visual_creates 的 content 中每个字段名是一个组件的名称，与 outline.course_visuals 的 required_features 中的名称相同；画面的参数写在它所用组件名称的字段中，按该组件的说明（Parameters）写：必需的都写，可选的需要时才写；不写说明里没有的参数。列表参数（a list，如 rows）依次是各行，程序按顺序把它们命名为 r1、r2…。`;
+const routeBFirstSectionPrompt = (keyed: boolean) => [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
   `- first_section 只写 moments。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 第一节新画面写入 moment.visual_creates；course_visual 引用 outline.course_visuals 的从1开始位置；复用画面不重建。`,
-  ROUTE_B_PARAMETER_LINE,
+  keyed ? ROUTE_B_KEYED_PARAMETER_LINE : ROUTE_B_PARAMETER_LINE,
   `- 第一节公式/笔记写入 moment.math_creates/note_creates；可复用项用 reusable_item 引用目录中从1开始的位置，临时项不填。程序生成稳定引用。`,
   `- first_section 使用 outline 中画面的先后顺序，不生成 OLL、执行 ID、变量名、对象名、对象引用、course_visual_creates 或 reusable_board_creates。`,
   `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
@@ -264,7 +269,7 @@ const sectionSystemPrompt = (offered: readonly LessonPlanCapability[], last = fa
   `只返回符合响应 Schema 的 JSON。`,
 ].filter(Boolean).join("\n");
 
-const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => offered.some(isRouteBCapability) ? ROUTE_B_FIRST_SECTION_PROMPT : [
+const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => offered.some(isRouteBCapability) ? routeBFirstSectionPrompt(routeBParametersKeyed(offered)) : [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
   `- first_section 只写 moments 以及可选的 card_activities、number_activities、scene3d_activities。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
@@ -1847,6 +1852,36 @@ function lowerModelActivityNumbers(
  * section so a model reply can never supply one.
  */
 const PROGRAM_VISUAL_REVISIONS = new WeakMap<object, Map<number, { moment: number; timing?: unknown; content: Record<string, unknown> }>>();
+
+/**
+ * Two or more route B components offered (owner, 2026-12-07, decision A): a first-section create writes its parameters
+ * under its component's name. Read as Coach reads every create: the outline visual it names (`course_visual`) is drawn
+ * by that visual's component, whose parameters are the ones under its name; written under no other name. A create that
+ * writes none under that name has none, and Coach asks for that visual's own (`requestMissingVisualParameters`). A create
+ * that names no route B visual of the outline keeps the one component it writes, as a create naming its capability.
+ */
+function readKeyedRouteBCreates(section: unknown, outline: LessonPlanOutline, offered: readonly LessonPlanCapability[]): unknown {
+  const isEntry = (entry: unknown): entry is Record<string, unknown> => !!entry && typeof entry === "object" && !Array.isArray(entry);
+  if (!routeBParametersKeyed(offered) || !isEntry(section) || !Array.isArray(section.moments)) return section;
+  const components = offered.filter(isRouteBCapability);
+  const root = structuredClone(section);
+  for (const moment of root.moments as unknown[]) {
+    if (!isEntry(moment) || !Array.isArray(moment.visual_creates)) continue;
+    for (const create of moment.visual_creates) {
+      if (!isEntry(create) || !isEntry(create.content)) continue;
+      const content = create.content;
+      const named = Number.isInteger(create.course_visual) ? outline.course_visuals?.[Number(create.course_visual) - 1] : undefined;
+      const written = components.filter((capability) => isEntry(content[ROUTE_B_NAMES[capability]]));
+      const capability = named && isRouteBCapability(named.capability) ? named.capability : written.length === 1 ? written[0] : undefined;
+      const parameters = capability ? content[ROUTE_B_NAMES[capability]] : undefined;
+      for (const each of components) delete content[ROUTE_B_NAMES[each]];
+      if (capability) content.capability = capability;
+      if (isEntry(parameters)) content.parameters = parameters;
+      else delete content.parameters;
+    }
+  }
+  return root;
+}
 
 function reconcileBootstrapFirstSectionPositions(
   value: unknown,
@@ -4259,12 +4294,13 @@ export async function generateLessonPlanWithModel(
       // lowered again with them (`requestMissingVisualParameters`), whether lowering or compiling refused it.
       let completed: unknown;
       let lowered: LessonPlanSectionDraft | undefined;
+      const writtenFirstSection = readKeyedRouteBCreates(bootstrap.first_section, outline, offered);
       try {
-        lowered = lowerFirstSection(bootstrap.first_section, outline);
+        lowered = lowerFirstSection(writtenFirstSection, outline);
         bootstrappedFirstSection = lowered;
         compilePrefix(outline, [lowered], options.compile);
       } catch (refusal) {
-        completed = await requestMissingVisualParameters(bootstrap.first_section, outline, refusal, lowered);
+        completed = await requestMissingVisualParameters(writtenFirstSection, outline, refusal, lowered);
         // Not asked: a lowering refusal goes on as before; a compile refusal is met where it was before.
         if (completed === undefined && lowered === undefined) throw refusal;
       }
