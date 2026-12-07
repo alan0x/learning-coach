@@ -30820,7 +30820,9 @@ function compileLessonPlan(value2, options = {}) {
           componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value: value3 }]);
           if (activity.invitation) {
             const beat = steps[sectionOffset]?.beats.at(-1);
-            if (beat) beat.say = joinSpoken(beat.say, namedNumbers(activity.invitation, plan));
+            const said = beat ? joinSpoken(beat.say, namedNumbers(activity.invitation, plan)) : void 0;
+            if (beat && said.length <= SAY_MAX) beat.say = said;
+            else programAdjustments.push({ section: sectionOffset + 1, kind: "invitation_removed", reason: "invitation_too_long", task: taskAlias, detail: `${taskAlias} (${activityPath}.invitation): the section's last line with it would pass ${SAY_MAX} characters; the task is kept without it` });
           }
         }
         return;
@@ -31152,9 +31154,10 @@ function compileAndValidateLessonPlan(value2, options = {}) {
   }
   return compiled;
 }
+var SAY_MAX = 1200;
 function joinSpoken(said, more) {
   if (!said?.trim()) return more;
-  return /[\u3000-\u303f\uff00-\uffef\u4e00-\u9fff]$/u.test(said.trimEnd()) ? `${said.trimEnd()}${more}` : `${said.trimEnd()} ${more}`;
+  return /[\u2014\u2026\u201c\u201d\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]$/u.test(said.trimEnd()) ? `${said.trimEnd()}${more}` : `${said.trimEnd()} ${more}`;
 }
 
 // src/lesson-plan-schema.ts
@@ -34647,6 +34650,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   return draft;
 }
 var COMPONENT_PRACTICE_MAX = 4;
+var COMPONENT_PRACTICE_HINTS_MAX = 8;
 function lowerComponentActivities(written, courseVisuals, section, removals, drawn, invitations = false) {
   if (written === void 0) return [];
   const path = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`;
@@ -34679,6 +34683,10 @@ function lowerComponentActivities(written, courseVisuals, section, removals, dra
     const fault = taskWordsFault({ goal: goal ?? prompt, hints, success_message });
     if (fault.task) {
       removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
+      return [];
+    }
+    if (hints.length > COMPONENT_PRACTICE_HINTS_MAX) {
+      removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.hints: more than ${COMPONENT_PRACTICE_HINTS_MAX} hints; the task is left out` });
       return [];
     }
     if (fault.message) removals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
@@ -36245,6 +36253,23 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       model_calls: modelCalls
     };
   }
+  const keepTargetsThatCompile = async (section, targets) => {
+    for (const target of targets) {
+      const candidate = drafts.map((draft, index) => index === section - 1 ? { ...draft, student_activities: [...draft.student_activities ?? [], target] } : draft);
+      try {
+        const normalized = normalizeExecutableNumberInteractions(outline, candidate);
+        compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
+        drafts[section - 1] = candidate[section - 1];
+      } catch (error) {
+        await options.on_program_adjustment?.({
+          kind: "card_practice_removed",
+          section,
+          reason: "component_practice_left_out",
+          detail: `a practice target on the lesson's course visual cards could not compile with the whole lesson; left out: ${String(error?.message ?? error).slice(0, 200)}`
+        });
+      }
+    }
+  };
   const addSingleSectionPractice = async () => {
     const draft = drafts[0];
     const card = draft && practiceCard(draft);
@@ -36310,7 +36335,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     let targets = [];
     targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], 1, removals, "this");
     for (const removal of removals) await options.on_program_adjustment?.({ ...removal, kind: removal.kind ?? "card_practice_removed", section: 1 });
-    if (targets.length) drafts[0] = { ...drafts[0], student_activities: [...drafts[0].student_activities ?? [], ...targets] };
+    await keepTargetsThatCompile(1, targets);
     for (const item of items) {
       if (!item || typeof item !== "object" || Array.isArray(item)) continue;
       const activity = lowerAnswerActivity(item, card);
@@ -36394,7 +36419,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const removals = [];
     const targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], last, removals, positions);
     for (const removal of removals) await options.on_program_adjustment?.({ ...removal, kind: removal.kind ?? "card_practice_removed", section: last });
-    if (targets.length) drafts[last - 1] = { ...drafts[last - 1], student_activities: [...drafts[last - 1].student_activities ?? [], ...targets] };
+    await keepTargetsThatCompile(last, targets);
   };
   await addAfterLessonCardPractice();
   let compiled;

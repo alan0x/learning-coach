@@ -15,14 +15,17 @@ async function run(scenario) {
   try {
     generated = await api.generateLessonPlanWithModel(async (request) => {
       requests.push(request);
+      // A practice request takes `practice_<n>` when the scenario gives one, else its section's replies (as before).
       const key = request.label === "lesson-plan-bootstrap" ? "bootstrap"
         : request.part === "visual_parameters" ? "visual_parameters"
+        : request.part === "practice" && replies[`practice_${request.section}`] ? `practice_${request.section}`
         : request.label === "lesson-plan-section" ? `section_${request.section}`
           : request.label;
       const queue = replies[key];
       if (!Array.isArray(queue) || !queue.length) throw new Error(`no stubbed reply for ${key}`);
       const reply = queue.length > 1 ? queue.shift() : queue[0];
-      return JSON.stringify(reply);
+      // { raw: "…" } is sent as written: a reply that is no JSON.
+      return reply && typeof reply === "object" && typeof reply.raw === "string" ? reply.raw : JSON.stringify(reply);
     }, { turn_id: `rb-${scenario.name}`, learner_request: scenario.request ?? "Teach me", language: "en-US", offered_recipes: scenario.offered }, {
       max_attempts_per_part: scenario.attempts ?? 2,
       on_rejected_part: (part) => { rejected.push(part.error); },

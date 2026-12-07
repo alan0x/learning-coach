@@ -23,8 +23,25 @@ const barPractice = (targets, sets = [], first = drawn) => ({
 const lastSectionCard = (practice) => ({
   bootstrap: [{ outline: { ...outline([{ feature: "bar_chart", create: 2 }]), sections: [{ purpose: "S1", reusable_items: [{ kind: "board_item", board_kind: "note" }] }, { purpose: "S2" }] },
     first_section: { moments: [moment("Votes.", { note_creates: [{ reusable_item: 1, content: { title: "Votes", items: ["Apple 3"] } }] })] } }],
-  section_2: [{ moments: [moment("Here.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: barArgs() } } } }, ...practice],
+  section_2: [{ moments: [moment("Here.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: barArgs() } } } }],
+  practice_2: practice,
 });
+// A five-section lesson: the bar chart drawn in section 1, a solution line first drawn in section 5; sections 2 to 5 write 4 targets each
+// on card 1 (rows 3, 5, 2 on an axis to 6), 16 in all, OLL's most; the after-lesson request then targets card 2.
+const tasksFull = () => {
+  const values = [["rows.r1.value", [0, 1, 2, 4, 5, 6]], ["rows.r2.value", [0, 1, 2, 3, 4, 6]], ["rows.r3.value", [0, 1, 3, 4]]]
+    .flatMap(([parameter, list]) => list.map((value) => target(1, parameter, value)));
+  const plan = outline([{ feature: "bar_chart" }, { feature: "number_line_solution", create: 5 }], 5);
+  return {
+    bootstrap: [{ outline: plan, first_section: drawn }],
+    ...Object.fromEntries([2, 3, 4, 5].map((section) => [`section_${section}`, [{
+      moments: [moment(`Part ${section}.`)], component_activities: values.slice((section - 2) * 4, (section - 1) * 4),
+      ...(section === 5 ? { course_visual_creates: { visual_2: { moment: 1, content: { parameters: solutionArgs() } } } } : {}),
+    }]])),
+    practice_5: [{ component_activities: [target(2, "a", 2)] }],
+  };
+};
+const hints = (count) => Array.from({ length: count }, (_unused, index) => `Hint ${index + 1}.`);
 
 const TABLE = runScenarios([
   { name: "two_targets", keep_requests: true, ...barPractice([target(1, "rows.r2.value", 4), target(1, "show_mean", true)]) },
@@ -82,7 +99,16 @@ const TABLE = runScenarios([
   // practice-only request follows the last section, stating the card as the lesson leaves it.
   { name: "last_section_card", keep_requests: true, offered: [BAR], replies: lastSectionCard([{ component_activities: [target(1, "shown", 2), target(1, "rows.r1.value", 9)] }]) },
   { name: "last_section_card_none", offered: [BAR], replies: lastSectionCard([{ component_activities: [] }]) },
-  { name: "last_section_card_fails", offered: [BAR], replies: lastSectionCard(["not json"]) },
+  { name: "last_section_card_fails", offered: [BAR], replies: lastSectionCard([{ raw: "not json" }]) },
+  // Nine hints (OLL takes 8): left out at lowering, recorded; the lesson that played stays.
+  { name: "last_section_card_hints", offered: [BAR], replies: lastSectionCard([{ component_activities: [target(1, "shown", 2, { hints: hints(9) }), target(1, "shown", 1)] }]) },
+  // A target the whole lesson cannot take at compile (past OLL's 16 tasks): left out alone, recorded, the lesson kept.
+  // Sections 2 to 5 keep 16 targets on the first card; the card first drawn in section 5 then gets one more.
+  { name: "last_section_card_tasks_full", offered: [BAR, SOLUTION], replies: tasksFull() },
+  // An invitation that would take the last line past 1200 characters goes alone, recorded; the task stays.
+  { name: "invitation_too_long", ...barPractice([target(1, "rows.r2.value", 4, { invitation: "x".repeat(400) }), target(1, "show_mean", true, { invitation: "y".repeat(400) }), target(1, "shown", 2, { invitation: "z".repeat(400) })]) },
+  { name: "invitation_cjk", offered: [BAR], replies: { bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: drawn }],
+    section_2: [{ moments: [moment("下课后你来试试……")], component_activities: [target(1, "rows.r2.value", 4, { invitation: "把香蕉改成4。" })] }] } },
   // The invitation (owner, 2026-12-07, C(a)): the last section's kept target says it after the section's last narration.
   { name: "invitation_kept", keep_requests: true, ...barPractice([target(1, "rows.r2.value", 4, { invitation: "After class, make bananas 4." }), target(1, "show_mean", true, { invitation: "Then show the mean." })]) },
   { name: "invitation_refused", ...barPractice([target(1, "rows.r1.value", 8, { invitation: "After class, make apples 8." })]) },
@@ -285,4 +311,31 @@ test("the last section's kept target says its invitation after the section's las
   assert.equal(row.tasks.length, 1);
   assert.equal(row.final_steps[1].beats.at(-1).say, "Next.");
   assert.match(row.requests.find((request) => request.section === 3).system, /invitation/u);
+});
+
+test("a practice fault after the whole lesson loses only the target: no reply, nine hints, past OLL's 16 tasks (review of #247)", () => {
+  const fails = TABLE.last_section_card_fails;
+  assert.deepEqual(fails.tasks, []);
+  assert.equal(fails.rejected.length, 1, "the failed reply is recorded");
+  const nine = TABLE.last_section_card_hints;
+  assert.deepEqual(targets(nine), [["shown", 1]]);
+  assert.ok(leftOut(nine).some((each) => each.reason === "words_malformed" && /more than 8 hints/u.test(each.detail)));
+  const full = TABLE.last_section_card_tasks_full;
+  assert.equal(full.error, undefined, JSON.stringify(full.error));
+  assert.equal(full.sections, 5);
+  assert.equal(full.tasks.length, 16, JSON.stringify(leftOut(full)));
+  assert.ok(full.calls.includes("practice_5"));
+  assert.ok(leftOut(full).some((each) => each.reason === "component_practice_left_out" && /compile with the whole lesson/u.test(each.detail)), JSON.stringify(leftOut(full)));
+  for (const name of ["last_section_card_fails", "last_section_card_hints", "last_section_card_tasks_full"]) {
+    assert.equal(TABLE[name].calls.filter((call) => call.startsWith("section_")).length, TABLE[name].sections - 1, `${name}: no repair request`);
+  }
+});
+
+test("an invitation past the line's 1200 characters goes alone, recorded, the task kept; a CJK line joins with no space", () => {
+  const long = TABLE.invitation_too_long;
+  assert.equal(long.tasks.length, 3);
+  const said = long.final_steps.at(-1).beats.at(-1).say;
+  assert.ok(said.length <= 1200, String(said.length));
+  assert.equal(long.adjustments.filter((each) => each.kind === "invitation_removed").length, 1);
+  assert.equal(TABLE.invitation_cjk.final_steps.at(-1).beats.at(-1).say, "下课后你来试试……把香蕉改成4。");
 });

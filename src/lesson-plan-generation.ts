@@ -3170,6 +3170,8 @@ function lowerModelSectionDraft(
 
 /** The practice targets a section keeps (the schema's own list length, which the provider's schema drops). */
 const COMPONENT_PRACTICE_MAX = 4;
+/** The hints a task holds (OLL's authoring schema). */
+const COMPONENT_PRACTICE_HINTS_MAX = 8;
 
 /**
  * Practice targets on a component card (Phase 2A; OLL decision 0032 amendment 3): its card by course visual, the
@@ -3229,6 +3231,11 @@ function lowerComponentActivities(
     const fault = taskWordsFault({ goal: goal ?? prompt, hints, success_message });
     if (fault.task) {
       removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
+      return [];
+    }
+    // OLL takes at most 8 hints a task; the provider's schema keeps no list length (review of #247).
+    if ((hints as unknown[]).length > COMPONENT_PRACTICE_HINTS_MAX) {
+      removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.hints: more than ${COMPONENT_PRACTICE_HINTS_MAX} hints; the task is left out` });
       return [];
     }
     if (fault.message) removals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
@@ -5202,6 +5209,24 @@ export async function generateLessonPlanWithModel(
     };
   }
 
+  // Practice targets written after the whole lesson (the request after a one-section lesson, and after a longer route B
+  // lesson): each is kept only if the whole lesson still compiles with it, as the final compile will; one that does not
+  // (past OLL's 16 tasks, say) goes alone, recorded, never the lesson that has already played (review of #247).
+  const keepTargetsThatCompile = async (section: number, targets: LessonPlanStudentActivity[]): Promise<void> => {
+    for (const target of targets) {
+      const candidate = drafts.map((draft, index) => index === section - 1
+        ? { ...draft!, student_activities: [...(draft!.student_activities ?? []), target] } : draft!);
+      try {
+        const normalized = normalizeExecutableNumberInteractions(outline, candidate);
+        compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
+        drafts[section - 1] = candidate[section - 1]!;
+      } catch (error) {
+        await options.on_program_adjustment?.({ kind: "card_practice_removed", section, reason: "component_practice_left_out",
+          detail: `a practice target on the lesson's course visual cards could not compile with the whole lesson; left out: ${String((error as Error)?.message ?? error).slice(0, 200)}` } as never);
+      }
+    }
+  };
+
   // Practice is optional: any failure leaves the lesson as it was, and a
   // question that fails its checks is dropped rather than repaired.
   const addSingleSectionPractice = async (): Promise<void> => {
@@ -5261,7 +5286,7 @@ export async function generateLessonPlanWithModel(
     let targets: LessonPlanStudentActivity[] = [];
     targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], 1, removals, "this");
     for (const removal of removals) await options.on_program_adjustment?.({ ...removal, kind: removal.kind ?? "card_practice_removed", section: 1 } as never);
-    if (targets.length) drafts[0] = { ...drafts[0]!, student_activities: [...(drafts[0]!.student_activities ?? []), ...targets] };
+    await keepTargetsThatCompile(1, targets);
     for (const item of items) {
       if (!item || typeof item !== "object" || Array.isArray(item)) continue;
       const activity = lowerAnswerActivity(item as Record<string, unknown>, card) as unknown as LessonPlanStudentActivity;
@@ -5343,7 +5368,7 @@ export async function generateLessonPlanWithModel(
     const removals: LoweringRemoval[] = [];
     const targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], last, removals, positions);
     for (const removal of removals) await options.on_program_adjustment?.({ ...removal, kind: removal.kind ?? "card_practice_removed", section: last } as never);
-    if (targets.length) drafts[last - 1] = { ...drafts[last - 1]!, student_activities: [...(drafts[last - 1]!.student_activities ?? []), ...targets] };
+    await keepTargetsThatCompile(last, targets);
   };
   await addAfterLessonCardPractice();
 

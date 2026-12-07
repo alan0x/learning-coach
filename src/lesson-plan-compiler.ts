@@ -42,7 +42,7 @@ export interface CompiledLessonPlan {
   /** Visual decisions the program made for this lesson, by section (1-based). */
   view_adjustments: Array<{ section: number; reason: string; detail: string }>;
   /** Other program changes to the lesson's text, by section (1-based); each names its kind. */
-  program_adjustments: Array<{ section: number; kind: "success_message_removed" | "success_message_unchecked" | "activity_removed"; reason: string; detail: string; task: string }>;
+  program_adjustments: Array<{ section: number; kind: "success_message_removed" | "success_message_unchecked" | "activity_removed" | "invitation_removed"; reason: string; detail: string; task: string }>;
   /**
    * Targets that played on a card moved by targets (`card_move`; the times-ten card), in the order they play (a replay
    * first in its moment), each with the step the card then shows; a target left out or already shown is not here.
@@ -1127,9 +1127,12 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         if (tasks.length > before) {
           componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value }]);
           // Its invitation joins the section's last narration only now that it is a task (owner, 2026-12-07, C(a)).
+          // One that would take the line past what OLL says in one beat goes alone, recorded; the task stays.
           if (activity.invitation) {
             const beat = steps[sectionOffset]?.beats.at(-1);
-            if (beat) beat.say = joinSpoken(beat.say, namedNumbers(activity.invitation, plan));
+            const said = beat ? joinSpoken(beat.say, namedNumbers(activity.invitation, plan)) : undefined;
+            if (beat && said!.length <= SAY_MAX) beat.say = said;
+            else programAdjustments.push({ section: sectionOffset + 1, kind: "invitation_removed", reason: "invitation_too_long", task: taskAlias, detail: `${taskAlias} (${activityPath}.invitation): the section's last line with it would pass ${SAY_MAX} characters; the task is kept without it` });
           }
         }
         return;
@@ -1502,8 +1505,14 @@ export function compileAndValidateLessonPlan(value: unknown, options: CompileLes
   return compiled;
 }
 
-/** A sentence said after a narration: a space between them unless the narration ends in a CJK mark or has none. */
+/** The most a beat says (OLL's authoring schema, `say`). */
+const SAY_MAX = 1200;
+
+/**
+ * A sentence said after a narration: a space between them unless the narration ends in CJK text or a mark CJK text ends
+ * with (…, —, ”, kana, full-width forms), or has none.
+ */
 function joinSpoken(said: string | undefined, more: string): string {
   if (!said?.trim()) return more;
-  return /[\u3000-\u303f\uff00-\uffef\u4e00-\u9fff]$/u.test(said.trimEnd()) ? `${said.trimEnd()}${more}` : `${said.trimEnd()} ${more}`;
+  return /[\u2014\u2026\u201c\u201d\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]$/u.test(said.trimEnd()) ? `${said.trimEnd()}${more}` : `${said.trimEnd()} ${more}`;
 }
