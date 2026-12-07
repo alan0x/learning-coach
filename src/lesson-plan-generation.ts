@@ -4737,6 +4737,17 @@ export async function generateLessonPlanWithModel(
       ...(visual.related_visual === undefined ? {} : { related_visual: visual.related_visual }),
     }];
   });
+  // The component cards an earlier section drew that this section does not use: still on the board, so the section is
+  // told what each computes and writes as it begins (Phase 2B-1, owner decision 4 (a)); the cards it uses carry theirs
+  // in visuals_for_section (`computed`). None when no such card computes anything.
+  const otherCardsComputed = (section: number, prior?: ReturnType<typeof priorPrefix>) => {
+    const cards = (outline.course_visuals ?? []).flatMap((visual, index) => {
+      if (!isRouteBCapability(visual.capability) || visual.create_section >= section || visual.use_sections.includes(section) || !prior?.compiled) return [];
+      const compiled = (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual));
+      return compiled?.facts?.length ? [{ course_visual: index + 1, component: ROUTE_B_NAMES[visual.capability as RouteBComponent], computed: compiled.facts }] : [];
+    });
+    return cards.length ? { other_cards_computed: cards } : {};
+  };
   const assignedRequestParts = (section: number) => (outline.request_coverage ?? [])
     .filter((item) => item.treatment === "teach" && item.sections.includes(section))
     .map((item) => ({
@@ -4795,6 +4806,7 @@ export async function generateLessonPlanWithModel(
           course_and_section: sectionPromptContext(outline, section, allowedNumberIndexes, currentNumbers,
             prior ? earlierRecord(section, prior) : undefined, input.language),
           visuals_for_section: visualsForSection(section, currentNumbers, prior),
+          ...otherCardsComputed(section, prior),
           assigned_request_parts: assignedRequestParts(section),
           // The note stays for later sections too: their purposes may also name the picture (review of this change).
           ...([...withdrawnNotes.keys()].some((from) => from <= section)

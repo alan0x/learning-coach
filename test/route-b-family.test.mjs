@@ -131,6 +131,17 @@ const TABLE = runScenarios([
       section_2: [{ moments: [moment("Now the rest.", { sets: later.map(([parameter, value]) => set(1, parameter, value)) })] }],
     },
   })),
+  // A practice target on each new list (Phase 2A's component_activities): the first row's adjustable field, one more.
+  ...NEW.map((component) => {
+    const definition = definitionOf(component);
+    const list = rowsParameter(definition);
+    const field = list.rows.fields.find((each) => each.access === "adjustable");
+    const args = requiredArgs(definition);
+    return { name: `practice:${featureOf(component)}`, offered: [component], replies: {
+      bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(definition, args))] })] } }],
+      section_2: [{ moments: [moment("Look again.")], component_activities: [{ ...set(1, `${list.name}.r1.${field.name}`, args[list.name][0][field.name] + 1), goal: "Change the first one.", hints: ["Look at the first one."] }] }],
+    } };
+  }),
   // Mixed offers. A new component beside the bar chart; two new components; three in one lesson, each drawn.
   { name: "mixed:bar_and_dot", keep_requests: true, offered: [BAR, DOT], replies: { section_1: [PRACTICE], bootstrap: [{
     outline: outline([{ feature: "bar_chart" }, { feature: "dot_plot", relation: "supporting", related: 1 }], 1),
@@ -228,7 +239,7 @@ test("a later section sets every adjustable parameter, and is told each card's c
   assert.match(TABLE["later:scatter_plot"].requests[1].prompt.visuals_for_section[0].computed[1], /^no line of best fit: /u);
 });
 
-test("the bar chart's later section is told its mean and median; a set in section 1 moves them; the solution line has none", () => {
+test("the bar chart's later section is told its mean and median, used or not; a set in section 1 moves them; the solution line has none", () => {
   const rows = runScenarios([
     { name: "bar", keep_requests: true, offered: [BAR], replies: {
       bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: { moments: [
@@ -236,6 +247,13 @@ test("the bar chart's later section is told its mean and median; a set in sectio
         moment("The second bar grows.", { sets: [set(1, "rows.r2.value", 9)] }),
       ] } }],
       section_2: [{ moments: [moment("The mean.", { sets: [set(1, "show_mean", true)] })] }],
+    } },
+    // A card section 2 does not use stays on the board: section 2 is told its facts beside the cards it uses.
+    { name: "bar_not_used", keep_requests: true, offered: [BAR], replies: {
+      bootstrap: [{ outline: { ...outline([{ feature: "bar_chart" }]), course_visuals: [{ required_features: ["bar_chart"], use_sections: [1], first_drawn_section: 1, relation: "primary" }],
+        sections: [{ purpose: "S1" }, { purpose: "S2", reusable_items: [{ kind: "board_item", board_kind: "note" }] }] },
+        first_section: { moments: [moment("The votes.", { visual_creates: [create(1, barArgs())] })] } }],
+      section_2: [{ moments: [moment("What the mean says.")], reusable_board_creates: { item_1: { moment: 1, content: { title: "Mean", items: ["3.33"] } } } }],
     } },
     { name: "solution", keep_requests: true, offered: ["math/number_line_solution@1"], replies: {
       bootstrap: [{ outline: outline([{ feature: "number_line_solution" }]), first_section: { moments: [moment("A", { visual_creates: [create(1, { relation: "x>a", a: d(2) })] })] } }],
@@ -249,9 +267,30 @@ test("the bar chart's later section is told its mean and median; a set in sectio
     "the mean of all 3 bars, which the chart writes once every bar is drawn: 4.67",
     "the median of all 3 bars, which the chart writes once every bar is drawn: 3",
   ]);
+  assert.equal("other_cards_computed" in rows.bar.requests[1].prompt, false, "a card the section uses is told in visuals_for_section");
+  const notUsed = rows.bar_not_used.requests[1].prompt;
+  assert.deepEqual(notUsed.visuals_for_section, []);
+  assert.deepEqual(notUsed.other_cards_computed, [{ course_visual: 1, component: "bar_chart", computed: [
+    "how many bars are drawn, the first ones in order, of 3: 3",
+    "the mean of the 3 bars drawn, as the chart writes it: 3.33",
+    "the median of the 3 bars drawn, as the chart writes it: 3",
+  ] }]);
+  assert.deepEqual(rows.bar_not_used.rejected, []);
   const solution = rows.solution.requests[1].prompt.visuals_for_section[0];
   assert.equal(solution.mode, "reuse");
   assert.equal("computed" in solution, false);
+});
+
+test("a practice target on each new list's first row becomes a task on its card", () => {
+  for (const component of NEW) {
+    const row = TABLE[`practice:${featureOf(component)}`];
+    const list = rowsParameter(definitionOf(component));
+    assert.deepEqual(row.rejected, [], component);
+    assert.deepEqual(row.adjustments, [], component);
+    assert.equal(row.final_tasks.length, 1, component);
+    assert.equal(row.final_tasks[0].completion.kind, "component_target", component);
+    assert.match(JSON.stringify(row.final_tasks[0].completion), new RegExp(`${list.name}\\.r1\\.`, "u"), component);
+  }
 });
 
 test("mixed offers: a new component beside the bar chart, two new ones, three in one lesson; shared names take either's values", () => {
