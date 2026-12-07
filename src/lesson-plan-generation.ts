@@ -16,6 +16,7 @@ import {
   countRange,
   LESSON_PLAN_CAPABILITIES,
   ALL_VISUAL_FEATURES,
+  LESSON_PLAN_VISUAL_FEATURES,
   LESSON_PLAN_VERSION,
   LessonPlanError,
   LESSON_PLAN_CARD_LIMIT,
@@ -640,7 +641,9 @@ function lowerModelOutline(
       {
         const featurePath = `$lessonPlanOutline.course_visuals[${visualIndex}].required_features`;
         const requestedFeatures = visual.required_features.map((feature, featureIndex) => {
-          if (typeof feature !== "string" || !ALL_VISUAL_FEATURES.includes(feature as LessonPlanVisualFeature)) {
+          // The offered family's features: a legacy lesson's outline is read as before route B (its repair text too).
+          const known: readonly string[] = offered.some(isRouteBCapability) ? ALL_VISUAL_FEATURES : LESSON_PLAN_VISUAL_FEATURES;
+          if (typeof feature !== "string" || !known.includes(feature)) {
             throw new LessonPlanError(
               "LESSON_PLAN_UNSUPPORTED_REQUIREMENT",
               `${featurePath}[${featureIndex}]`,
@@ -2189,7 +2192,9 @@ function earlierSectionsRecord(
   const end = walk.state;
   drafts.forEach((draft, draftAt) => {
     const kept = (draft.student_activities ?? []).filter((_activity, index) => !dropped(draftAt + 1)?.has(index));
-    if (kept.length) sections[draftAt]!.learner_turn = kept.map((activity) => ({ kind: activity.kind, prompt: activity.prompt }));
+    // A target on a component card says which parameter and value: a later target on the same card opens from it.
+    if (kept.length) sections[draftAt]!.learner_turn = kept.map((activity) => ({ kind: activity.kind, prompt: activity.prompt,
+      ...(activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number ?? activity.on ?? activity.choice } : {}) }));
   });
   return {
     sections,
@@ -2829,7 +2834,7 @@ function lowerModelSectionDraft(
     });
   }
   // Practice targets on a component card (Phase 2A; OLL decision 0032 amendment 3).
-  for (const activity of lowerComponentActivities(candidate[ROUTE_B_PRACTICE], courseVisuals, expectedSection, cardRemovals)) {
+  for (const activity of lowerComponentActivities(candidate[ROUTE_B_PRACTICE], courseVisuals, expectedSection, cardRemovals, "earlier")) {
     activities.push({ order: activities.length + 1, activity });
   }
   // A thinking question sits by the last formula or note this section wrote
@@ -3154,6 +3159,9 @@ function lowerModelSectionDraft(
   return draft;
 }
 
+/** The practice targets a section keeps (the schema's own list length, which the provider's schema drops). */
+const COMPONENT_PRACTICE_MAX = 4;
+
 /**
  * Practice targets on a component card (Phase 2A; OLL decision 0032 amendment 3): its card by course visual, the
  * parameter as a set writes it, the value in its type's field, its words. A practice is optional: one on no component
@@ -3165,17 +3173,35 @@ function lowerComponentActivities(
   courseVisuals: NonNullable<LessonPlanOutline["course_visuals"]>,
   section: number,
   removals: LoweringRemoval[],
+  /** "earlier": a section's request, which offers the cards earlier sections drew; "this": the practice request after a one-section lesson. */
+  drawn: "earlier" | "this",
 ): LessonPlanStudentActivity[] {
   if (written === undefined) return [];
-  if (!Array.isArray(written)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`, "expected an array");
+  const path = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`;
+  // A practice is optional: a malformed list or entry loses only itself, recorded, never the section (review of #247).
+  if (!Array.isArray(written)) {
+    removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${path}: expected an array; left out` });
+    return [];
+  }
   return written.flatMap((value, index) => {
-    const itemPath = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}[${index}]`;
-    if (!value || typeof value !== "object" || Array.isArray(value)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
+    const itemPath = `${path}[${index}]`;
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: expected an object; left out` });
+      return [];
+    }
+    // At most COMPONENT_PRACTICE_MAX a section: the provider's schema keeps no list length (review of #247).
+    if (index >= COMPONENT_PRACTICE_MAX) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: more than ${COMPONENT_PRACTICE_MAX} practice targets in a section; left out` });
+      return [];
+    }
     const entry = value as Record<string, unknown>;
     const { course_visual: position, parameter, goal, prompt, hints, success_message } = entry;
     const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : undefined;
-    if (!declaration || !isRouteBCapability(declaration.capability) || declaration.create_section > section || !declaration.use_sections.includes(section)) {
-      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: course visual ${String(position)} is no component card this section uses; the task is left out` });
+    // Only a card the request stated (its parameters and the learner's range): drawn before this section, or, after a
+    // one-section lesson, in it. A target in the reply that draws its card is left out (review of #247).
+    if (!declaration || !isRouteBCapability(declaration.capability) || !declaration.use_sections.includes(section)
+      || (drawn === "earlier" ? declaration.create_section >= section : declaration.create_section > section)) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: course visual ${String(position)} is no component card this request states; the task is left out` });
       return [];
     }
     if (typeof parameter !== "string" || !parameter.trim()) {
@@ -3408,7 +3434,13 @@ function compilePrefix(
   drafts: LessonPlanSectionDraft[],
   options: CompileLessonPlanOptions | undefined,
 ): CompiledLessonPlan {
-  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), { ...options, construction_rules: "explicit-v1" });
+  // A playable prefix holds the practice targets on component cards back until the whole lesson is written: a later
+  // section's set can change where a task opens, and a task once delivered must stay (review of #247). Practice opens
+  // after the lesson, so a learner sees no difference.
+  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), {
+    ...options, construction_rules: "explicit-v1",
+    ...(drafts.length < outline.sections.length ? { hold_component_targets: true } : {}),
+  });
 }
 
 /** The lesson plan a playable prefix compiles: the one a compile fault's path points into. */
@@ -5202,7 +5234,7 @@ export async function generateLessonPlanWithModel(
     // Practice targets: each left out alone, recorded, when the lowering or OLL's check at compile cannot take it.
     const removals: LoweringRemoval[] = [];
     let targets: LessonPlanStudentActivity[] = [];
-    try { targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], 1, removals); } catch (error) { await reject(error); }
+    targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], 1, removals, "this");
     for (const removal of removals) await options.on_program_adjustment?.({ ...removal, kind: removal.kind ?? "card_practice_removed", section: 1 } as never);
     if (targets.length) drafts[0] = { ...drafts[0]!, student_activities: [...(drafts[0]!.student_activities ?? []), ...targets] };
     for (const item of items) {

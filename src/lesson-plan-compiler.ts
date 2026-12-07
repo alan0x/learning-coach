@@ -15,6 +15,8 @@ export { includeWrittenCardsInFocus, mathExpressionToOll } from "./recipe-kit.js
 
 export interface CompileLessonPlanOptions extends ResolveLessonPlanOptions {
   construction_rules?: "legacy" | "explicit-v1";
+  /** A playable prefix: practice targets on component cards are held back until the whole lesson (review of #247). */
+  hold_component_targets?: boolean;
   opening_policy?: LessonOpeningPolicy;
   language?: string;
   adaptation_context_refs?: string[];
@@ -1100,6 +1102,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         ...(praise ? { success_message: praise } : {}),
       };
       if (activity.kind === "component_target") {
+        if (options.hold_component_targets) return;
         // A practice target on a component card (Phase 2A; OLL decision 0032 amendment 3): the value is in the field the
         // parameter's type names, and OLL's own check, on the card where the task opens (the lesson's last values with
         // the earlier targets on it), decides whether it becomes a task. One it cannot take goes alone, recorded.

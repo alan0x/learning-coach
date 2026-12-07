@@ -30785,6 +30785,7 @@ function compileLessonPlan(value2, options = {}) {
         ...praise ? { success_message: praise } : {}
       };
       if (activity.kind === "component_target") {
+        if (options.hold_component_targets) return;
         const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
         const leaveOut = (reason, detail) => programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
         if (!entry) {
@@ -32645,7 +32646,8 @@ function lowerModelOutline(value2, requestPartCount, offered, visualsOffered) {
       {
         const featurePath = `$lessonPlanOutline.course_visuals[${visualIndex}].required_features`;
         const requestedFeatures = visual.required_features.map((feature, featureIndex) => {
-          if (typeof feature !== "string" || !ALL_VISUAL_FEATURES.includes(feature)) {
+          const known = offered.some(isRouteBCapability) ? ALL_VISUAL_FEATURES : LESSON_PLAN_VISUAL_FEATURES;
+          if (typeof feature !== "string" || !known.includes(feature)) {
             throw new LessonPlanError(
               "LESSON_PLAN_UNSUPPORTED_REQUIREMENT",
               `${featurePath}[${featureIndex}]`,
@@ -33785,7 +33787,11 @@ function earlierSectionsRecord(outline, drafts, dropped, slots, playedCardMoves 
   const end = walk.state;
   drafts.forEach((draft, draftAt) => {
     const kept = (draft.student_activities ?? []).filter((_activity, index) => !dropped(draftAt + 1)?.has(index));
-    if (kept.length) sections[draftAt].learner_turn = kept.map((activity) => ({ kind: activity.kind, prompt: activity.prompt }));
+    if (kept.length) sections[draftAt].learner_turn = kept.map((activity) => ({
+      kind: activity.kind,
+      prompt: activity.prompt,
+      ...activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number ?? activity.on ?? activity.choice } : {}
+    }));
   });
   return {
     sections,
@@ -34340,7 +34346,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
       } });
     });
   }
-  for (const activity of lowerComponentActivities(candidate[ROUTE_B_PRACTICE], courseVisuals, expectedSection, cardRemovals)) {
+  for (const activity of lowerComponentActivities(candidate[ROUTE_B_PRACTICE], courseVisuals, expectedSection, cardRemovals, "earlier")) {
     activities.push({ order: activities.length + 1, activity });
   }
   let earlierCard;
@@ -34615,17 +34621,29 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   if (removed.length || cardRemovals.length) LOWERING_REMOVALS.set(draft, [...removed, ...cardRemovals]);
   return draft;
 }
-function lowerComponentActivities(written, courseVisuals, section, removals) {
+var COMPONENT_PRACTICE_MAX = 4;
+function lowerComponentActivities(written, courseVisuals, section, removals, drawn) {
   if (written === void 0) return [];
-  if (!Array.isArray(written)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`, "expected an array");
+  const path = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`;
+  if (!Array.isArray(written)) {
+    removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${path}: expected an array; left out` });
+    return [];
+  }
   return written.flatMap((value2, index) => {
-    const itemPath = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}[${index}]`;
-    if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
+    const itemPath = `${path}[${index}]`;
+    if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: expected an object; left out` });
+      return [];
+    }
+    if (index >= COMPONENT_PRACTICE_MAX) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: more than ${COMPONENT_PRACTICE_MAX} practice targets in a section; left out` });
+      return [];
+    }
     const entry = value2;
     const { course_visual: position, parameter, goal, prompt, hints, success_message } = entry;
     const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : void 0;
-    if (!declaration || !isRouteBCapability(declaration.capability) || declaration.create_section > section || !declaration.use_sections.includes(section)) {
-      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: course visual ${String(position)} is no component card this section uses; the task is left out` });
+    if (!declaration || !isRouteBCapability(declaration.capability) || !declaration.use_sections.includes(section) || (drawn === "earlier" ? declaration.create_section >= section : declaration.create_section > section)) {
+      removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: course visual ${String(position)} is no component card this request states; the task is left out` });
       return [];
     }
     if (typeof parameter !== "string" || !parameter.trim()) {
@@ -34785,7 +34803,11 @@ function sectionIndexFromError(error, sectionCount) {
   return Number.isInteger(offset) && offset >= 0 && offset < sectionCount ? offset + 1 : void 0;
 }
 function compilePrefix(outline, drafts, options) {
-  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), { ...options, construction_rules: "explicit-v1" });
+  return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), {
+    ...options,
+    construction_rules: "explicit-v1",
+    ...drafts.length < outline.sections.length ? { hold_component_targets: true } : {}
+  });
 }
 function prefixPlan(outline, drafts, options) {
   const normalized = prefixSections(outline, drafts, options);
@@ -36254,11 +36276,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     }
     const removals = [];
     let targets = [];
-    try {
-      targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], 1, removals);
-    } catch (error) {
-      await reject(error);
-    }
+    targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], 1, removals, "this");
     for (const removal of removals) await options.on_program_adjustment?.({ ...removal, kind: removal.kind ?? "card_practice_removed", section: 1 });
     if (targets.length) drafts[0] = { ...drafts[0], student_activities: [...drafts[0].student_activities ?? [], ...targets] };
     for (const item of items) {

@@ -27,7 +27,7 @@ async function run(scenario) {
       max_attempts_per_part: scenario.attempts ?? 2,
       on_rejected_part: (part) => { rejected.push(part.error); },
       on_program_adjustment: (adjustment) => { adjustments.push(adjustment); },
-      on_playable_prefix: (prefix) => { prefixes.push({ sections: prefix.completed_sections, writes: writesOf(prefix.compiled?.lesson) }); },
+      on_playable_prefix: (prefix) => { prefixes.push({ sections: prefix.completed_sections, writes: writesOf(prefix.compiled?.lesson), tasks: (prefix.compiled?.lesson?.lesson?.tasks ?? []).map((task) => task.as) }); },
     });
   } catch (caught) {
     error = { code: caught.code, path: caught.path, message: caught.message };

@@ -45,8 +45,18 @@ const TABLE = runScenarios([
   { name: "first_request_target", offered: [SOLUTION], replies: {
     bootstrap: [{ outline: outline([{ feature: "number_line_solution" }], 1), first_section: {
       moments: [moment("The solution set.", { visual_creates: [create(1, solutionArgs())] })],
-      component_activities: [target(1, "a", 2)],
+      component_activities: [target(1, "a", 2), target(1, "relation", "a<=x<=b")],
     } }], section_1: [PRACTICE] } },
+  // A target in a section's reply on the card that reply draws: its request did not state the card (review of #247).
+  { name: "same_reply_card", offered: [BAR], replies: {
+    bootstrap: [{ outline: { ...outline([{ feature: "bar_chart", create: 2 }]), sections: [{ purpose: "S1", reusable_items: [{ kind: "board_item", board_kind: "note" }] }, { purpose: "S2" }] },
+      first_section: { moments: [moment("Votes.", { note_creates: [{ reusable_item: 1, content: { title: "Votes", items: ["Apple 3"] } }] })] } }],
+    section_2: [{ moments: [moment("Here.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: barArgs() } } }, component_activities: [target(1, "shown", 2)] }],
+  } },
+  // More than four in a section, a malformed entry, a list that is no list: each lost alone, the section kept.
+  { name: "six_targets", ...barPractice([1, 2, 3, 4, 6, 0].map((value) => target(1, "rows.r1.value", value))) },
+  { name: "malformed_entry", ...barPractice([null, "shown", target(1, "rows.r2.value", 4)]) },
+  { name: "not_a_list", ...barPractice({ course_visual: 1 }) },
   { name: "no_parameter", ...barPractice([{ course_visual: 1, number: d(4), goal: "Make it 4.", hints: ["The bar."] }]) },
   // A target in section 2 that section 3's own set then shows: where the task opens (the lesson's last values) it is
   // already shown, so it is left out at the whole lesson's compile.
@@ -54,6 +64,11 @@ const TABLE = runScenarios([
     bootstrap: [{ outline: outline([{ feature: "bar_chart" }], 3), first_section: drawn }],
     section_2: [{ moments: [moment("After class, try it.")], component_activities: [target(1, "rows.r2.value", 4)] }],
     section_3: [{ moments: [moment("Watch.", { sets: [set(1, "rows.r2.value", 4)] })] }],
+  } },
+  { name: "later_section_sets_it_told", keep_requests: true, offered: [BAR], replies: {
+    bootstrap: [{ outline: outline([{ feature: "bar_chart" }], 3), first_section: drawn }],
+    section_2: [{ moments: [moment("After class, try it.")], component_activities: [target(1, "rows.r2.value", 4)] }],
+    section_3: [{ moments: [moment("Watch.")] }],
   } },
   // A lesson not of the route B protocol: the field is unknown.
   { name: "legacy_lesson", offered: [], replies: {
@@ -124,6 +139,7 @@ test("a one-section lesson: the practice request states the card as the lesson l
   assert.equal(bootstrap.schema.properties.first_section.properties.component_activities, undefined);
   assert.doesNotMatch(bootstrap.system, /component_activities/u);
   assert.deepEqual(TABLE.first_request_target.tasks, []);
+  assert.deepEqual(leftOut(TABLE.first_request_target).map((each) => each.reason), ["component_practice_left_out", "component_practice_left_out"]);
 });
 
 test("a later section is told what the learner can set each of the card's parameters to now", () => {
@@ -134,6 +150,35 @@ test("a later section is told what the learner can set each of the card's parame
   assert.equal(visual.learner_range.show_mean, undefined, "a switch is on or off");
 });
 
+test("a target on the card its own reply draws, more than four, a malformed entry or list: left out alone, the section kept", () => {
+  assert.deepEqual(TABLE.same_reply_card.tasks, []);
+  assert.deepEqual(leftOut(TABLE.same_reply_card).map((each) => each.reason), ["component_practice_left_out"]);
+  assert.deepEqual(targets(TABLE.six_targets), [["rows.r1.value", 1], ["rows.r1.value", 2], ["rows.r1.value", 3], ["rows.r1.value", 4]]);
+  assert.deepEqual(leftOut(TABLE.six_targets).map((each) => each.reason), ["component_practice_left_out", "component_practice_left_out"]);
+  assert.deepEqual(targets(TABLE.malformed_entry), [["rows.r2.value", 4]]);
+  assert.equal(leftOut(TABLE.malformed_entry).length, 2);
+  assert.deepEqual(TABLE.not_a_list.tasks, []);
+  for (const name of ["same_reply_card", "six_targets", "malformed_entry", "not_a_list"]) {
+    assert.equal(TABLE[name].calls.filter((call) => call === "section_2").length, 1, `${name}: no repair request`);
+    assert.equal(TABLE[name].sections, 2, name);
+  }
+});
+
+test("a playable prefix holds the practice targets back: a task, once delivered, is never taken away (review of #247)", () => {
+  for (const [name, row] of Object.entries(TABLE)) {
+    if (!row.sections) continue;
+    const final = row.tasks.map((task) => task.as);
+    for (const prefix of row.prefixes) assert.deepEqual(prefix.tasks.filter((task) => !final.includes(task)), [], `${name}: ${JSON.stringify(row.prefixes.map((each) => each.tasks))}`);
+  }
+  // Section 2's target is in no prefix before the whole lesson; section 3's set makes it shown, so it is left out once.
+  const later = TABLE.later_section_sets_it;
+  assert.deepEqual(later.prefixes.map((each) => each.tasks.length), later.prefixes.map(() => 0));
+  // Later sections are told the targets left before.
+  const told = TABLE.later_section_sets_it_told;
+  const record = told.requests.find((request) => request.section === 3).prompt;
+  assert.match(JSON.stringify(record), /"parameter":"rows\.r2\.value","target":4/u);
+});
+
 test("a target with no parameter, one that a later section's set shows, and the field in a legacy lesson", () => {
   assert.deepEqual(leftOut(TABLE.no_parameter).map((each) => each.reason), ["component_practice_left_out"]);
   const later = TABLE.later_section_sets_it;
@@ -141,6 +186,16 @@ test("a target with no parameter, one that a later section's set shows, and the 
   assert.deepEqual(later.tasks, []);
   assert.ok(leftOut(later).some((each) => each.reason === "component_target_already"), JSON.stringify(leftOut(later)));
   assert.ok(TABLE.legacy_lesson.rejected.some((each) => each.code === "LESSON_PLAN_UNKNOWN_FIELD" && /component_activities/u.test(each.path)), JSON.stringify(TABLE.legacy_lesson.rejected));
+});
+
+test("a legacy lesson's outline naming a route B feature is refused as before route B, its repair request byte-identical with =0 (review of #247)", () => {
+  const scenario = [{ name: "legacy_names_bar", keep_requests: true, offered: ["function_plot"], attempts: 2,
+    replies: { bootstrap: [{ outline: outline([{ feature: "bar_chart" }], 1), first_section: { moments: [moment("x")] } }] } }];
+  const on = runScenarios(scenario, {}).legacy_names_bar;
+  const off = runScenarios(scenario, { LEARNING_COACH_ROUTE_B: "0" }).legacy_names_bar;
+  assert.deepEqual(on.rejected, off.rejected);
+  assert.match(on.rejected[0].message, /unsupported visual feature: bar_chart/u);
+  assert.equal(JSON.stringify(on.requests), JSON.stringify(off.requests));
 });
 
 test("no row of the practice table loses the lesson", () => {
