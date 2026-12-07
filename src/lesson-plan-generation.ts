@@ -65,7 +65,7 @@ import {
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
 import { promptSlot } from "./plugins/index.js";
-import { ROUTE_B_SETS, isRouteBCapability } from "./plugins/route-b.js";
+import { ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
 
@@ -188,6 +188,8 @@ const ROUTE_B_OUTLINE_PROMPT = [
 ].join("\n");
 const ROUTE_B_PARAMETER_LINE = `- 组件的 content.parameters 按它的说明（Parameters）写：必需的都写，可选的需要时才写；不写说明里没有的参数。rows 依次是各行，程序按顺序把它们命名为 r1、r2…。`;
 const ROUTE_B_SETS_LINE = `- sets 改变板上一张组件卡片的一个参数：course_visual 是哪张卡片，parameter 是参数的名字（rows 中一行的值写 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中。数逐渐变到新值，其余立即切换；连续演示承接卡片此刻的参数；值已是此刻的值则不写。visuals_for_section 里卡片的 now 是它此刻的参数。`;
+// A practice on a component card (Phase 2A; owner 2026-12-06, decision 3): facts the model states, the program checks.
+const ROUTE_B_PRACTICE_LINE = `- 课中教师演示，学生不动手。课后练习不是每节都要有；要留练习时写在 component_activities：course_visual 是哪张卡片，parameter 和值的写法与 sets 相同，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。练习按顺序做，每道题打开时卡片回到课结束时的参数，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。邀请只放最后一个 moment，并说明是课后去做（如“下课后你来试试”）：课中学生还不能动手，不说“现在试试”。邀请只说要做的题，不说控件或怎么操作。`;
 const ROUTE_B_SECTION_PROMPT = [
   `只编写课程目录指定的一节，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
   `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
@@ -196,7 +198,7 @@ const ROUTE_B_SECTION_PROMPT = [
   `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
   `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
   ROUTE_B_SETS_LINE,
-  `- 课中教师演示，学生不动手。`,
+  ROUTE_B_PRACTICE_LINE,
   `- 思考题课中只问不答；题与参考答案写入 reflection_activities，课后以收起的答案卡片出现。`,
   `- 本节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，写 1 道 answer_activities 让学生课后填数：用课中没算过的新数，课中不说答案。${ANSWER_ACTIVITY_RULE}`,
   `只返回符合响应 Schema 的 JSON。`,
@@ -204,7 +206,7 @@ const ROUTE_B_SECTION_PROMPT = [
 const ROUTE_B_FIRST_SECTION_PROMPT = [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
-  `- first_section 只写 moments。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
+  `- first_section 只写 moments 以及可选的 component_activities。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 第一节新画面写入 moment.visual_creates；course_visual 引用 outline.course_visuals 的从1开始位置；复用画面不重建。`,
   ROUTE_B_PARAMETER_LINE,
   `- 第一节公式/笔记写入 moment.math_creates/note_creates；可复用项用 reusable_item 引用目录中从1开始的位置，临时项不填。程序生成稳定引用。`,
@@ -212,7 +214,7 @@ const ROUTE_B_FIRST_SECTION_PROMPT = [
   `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
   `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
   ROUTE_B_SETS_LINE,
-  `- 课中教师演示，学生不动手。`,
+  ROUTE_B_PRACTICE_LINE,
 ].join("\n");
 
 // The outline's rules, for the recipes the request offers. None (no component picked, or the picked ones taken out): the
@@ -1323,6 +1325,12 @@ function sanitizeNonessentialVisuals(
           adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_practice" });
           return [];
         }
+        if (activity.kind === "component_target") {
+          const card = normalizeCardSlot(activity.card);
+          if (card) return [{ ...activity, card }];
+          adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:component_target" });
+          return [];
+        }
         const reference = normalizeReference(activity.reference, sectionNumber);
         if (reference) return [{ ...activity, reference }];
         // A typed or thinking question whose card was removed asks beside the latest card still kept from
@@ -2215,7 +2223,7 @@ function lowerModelSectionDraft(
   const candidate = root as Record<string, unknown>;
   const allowedRoot = new Set([
     "version", "section", "moments", "course_visual_creates", "reusable_board_creates",
-    "card_activities", "number_activities", "scene3d_activities", "reflection_activities", "answer_activities",
+    "card_activities", "number_activities", "scene3d_activities", "reflection_activities", "answer_activities", ROUTE_B_PRACTICE,
     ...CARD_COLLECTIONS.flatMap(({ practice }) => (practice ? [practice.collection] : [])),
   ]);
   for (const key of Object.keys(candidate)) {
@@ -2804,6 +2812,37 @@ function lowerModelSectionDraft(
       if (fault.message) cardRemovals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
       activities.push({ order: activities.length + 1, activity: {
         kind: "card_practice", card, ...fields, prompt: goal ?? prompt, hints,
+        ...(success_message !== undefined && !fault.message ? { success_message } : {}),
+        hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS,
+      } });
+    });
+  }
+  // Practice targets on a component card (Phase 2A; OLL decision 0032 amendment 3): its card by course visual, the
+  // parameter as a set writes it, the value in its type's field, its words. A practice is optional: one on no component
+  // card drawn up to this section, or whose words the plan cannot take, is left out alone, recorded, never a repair.
+  // Whether the card takes the target where the task opens is OLL's own check, at compile.
+  {
+    const written = candidate[ROUTE_B_PRACTICE] ?? [];
+    if (!Array.isArray(written)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`, "expected an array");
+    written.forEach((value, index) => {
+      const itemPath = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}[${index}]`;
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
+      const { course_visual: position, parameter, goal, prompt, hints, success_message } = value as Record<string, unknown>;
+      const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : undefined;
+      if (!declaration || !isRouteBCapability(declaration.capability) || declaration.create_section > expectedSection) {
+        cardRemovals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: course visual ${String(position)} is no component card drawn up to this section; the task is left out` });
+        return;
+      }
+      const fault = taskWordsFault({ goal: goal ?? prompt, hints, success_message });
+      if (fault.task) {
+        cardRemovals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
+        return;
+      }
+      if (fault.message) cardRemovals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
+      activities.push({ order: activities.length + 1, activity: {
+        kind: "component_target", card: { section: declaration.create_section, item: declaration.reusable_item }, parameter,
+        ...Object.fromEntries((["number", "on", "choice"] as const).flatMap((field) => ((value as Record<string, unknown>)[field] !== undefined ? [[field, (value as Record<string, unknown>)[field]]] : []))),
+        prompt: goal ?? prompt, hints,
         ...(success_message !== undefined && !fault.message ? { success_message } : {}),
         hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS,
       } });

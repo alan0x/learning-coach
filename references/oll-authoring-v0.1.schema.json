@@ -223,6 +223,17 @@
                   "kind": {"const": "row_entry"}
                 }
               }
+,
+              {
+                "type": "object",
+                "required": ["kind", "node", "parameter"],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {"const": "parameter_change"},
+                  "node": {"$ref": "#/$defs/alias"},
+                  "parameter": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$"}
+                }
+              }
             ]
           }
         },
@@ -305,6 +316,17 @@
                     ]
                   }
                 }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["kind", "node", "parameter", "value"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {"const": "component_target"},
+                "node": {"$ref": "#/$defs/alias"},
+                "parameter": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$"},
+                "value": {"type": ["number", "boolean", "string"]}
               }
             }
           ]

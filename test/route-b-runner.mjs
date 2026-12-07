@@ -39,6 +39,7 @@ async function run(scenario) {
     writes: writesOf(generated?.lesson),
     sets: actions.filter((action) => action.do === "set").map(({ target, value }) => ({ target: target.replace(/^.*?\./u, ""), value })),
     variables: generated?.lesson.lesson.variables?.length ?? 0,
+    tasks: (generated?.lesson.lesson.tasks ?? []).map(({ as, prompt, hints, allowed_operations, completion }) => ({ as, prompt, hints, allowed_operations, completion })),
     rejected,
     adjustments: adjustments.map(({ kind, reason, detail }) => ({ kind, reason, ...(detail ? { detail } : {}) })),
     prefixes,

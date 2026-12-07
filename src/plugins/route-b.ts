@@ -124,6 +124,8 @@ export function routeBPlugin(capability: RouteBComponent): string {
 
 /** The model's collection of sets in a moment, and the field each parameter type's value is written in. */
 export const ROUTE_B_SETS = "sets";
+/** A section's practice targets on its component cards (Phase 2A; OLL decision 0032 amendment 3). */
+export const ROUTE_B_PRACTICE = "component_activities";
 export const ROUTE_B_VALUE_FIELDS = { number: "number", integer: "number", boolean: "on", choice: "choice" } as const;
 
 /**

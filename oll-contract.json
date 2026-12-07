@@ -2,7 +2,7 @@
   "contract_version": 1,
   "oll": {
     "repository": "alan0x/octos-lesson-language",
-    "ref": "a670e2e5710ffdad7380dfec0739fe7ccd4dc5dd",
+    "ref": "13a7b04cd24801dd4e9b752c802b50e0189753af",
     "package_version": "0.1.0-rc.1"
   },
   "profile": {
@@ -11,6 +11,6 @@
     "schema_id": "https://octos.dev/schema/lesson/authoring/0.1",
     "source": "schema/authoring/v0.1.schema.json",
     "vendored": "references/oll-authoring-v0.1.schema.json",
-    "sha256": "b101a41f669ea2c798354d28c77b11c29e3448d2b902093c936387fbf9febb0c"
+    "sha256": "d1d84fb11b1989db45ffa2888af80b8dde64b9980b679420ebf37330915a339a"
   }
 }

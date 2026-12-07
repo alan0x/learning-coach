@@ -7480,6 +7480,16 @@ var v0_1_schema_default = {
                 properties: {
                   kind: { const: "row_entry" }
                 }
+              },
+              {
+                type: "object",
+                required: ["kind", "node", "parameter"],
+                additionalProperties: false,
+                properties: {
+                  kind: { const: "parameter_change" },
+                  node: { $ref: "#/$defs/alias" },
+                  parameter: { type: "string", pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$" }
+                }
               }
             ]
           }
@@ -7565,6 +7575,17 @@ var v0_1_schema_default = {
                     ]
                   }
                 }
+              }
+            },
+            {
+              type: "object",
+              required: ["kind", "node", "parameter", "value"],
+              additionalProperties: false,
+              properties: {
+                kind: { const: "component_target" },
+                node: { $ref: "#/$defs/alias" },
+                parameter: { type: "string", pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$" },
+                value: { type: ["number", "boolean", "string"] }
               }
             }
           ]
@@ -12148,6 +12169,7 @@ var BAR_CHART_COMPONENT = {
     return true;
   },
   settle,
+  unset: (args, address) => address.parameter.name === "shown" ? rowsOf(args).length : void 0,
   limits,
   derive
 };
@@ -12464,6 +12486,11 @@ function withParameter(args, address, value2) {
     next[address.parameter.name] = structuredClone(value2);
   return next;
 }
+function parameterValue(args, address) {
+  if (!address.row)
+    return args[address.parameter.name];
+  return args[address.parameter.name].find((row) => row.name === address.row.name)?.[address.row.field.name];
+}
 function callComponent(content, path = "content", fail4 = throwing, components) {
   const definition = componentDefinition(content.component, `${path}/component`, fail4, components);
   const args = checkComponentArgs(definition, content.args, `${path}/args`, fail4);
@@ -12500,6 +12527,83 @@ function planLessonSet(definition, card, path, value2, fail4 = throwing) {
       ...records.length || card.settled ? { settled: [...card.settled ?? [], ...records] } : {}
     }
   };
+}
+function withinLimits(limits3, value2) {
+  if (limits3.type === "boolean")
+    return typeof value2 === "boolean";
+  if (limits3.type === "choice")
+    return typeof value2 === "string" && limits3.choices.includes(value2);
+  if (typeof value2 !== "number" || !Number.isFinite(value2) || value2 < limits3.min - 1e-9 || value2 > limits3.max + 1e-9)
+    return false;
+  return limits3.type !== "integer" || Number.isInteger(value2);
+}
+function onStep(limits3, value2) {
+  if (limits3.type !== "number" || !(limits3.step > 0))
+    return true;
+  if (Math.abs(value2 - limits3.min) < 1e-9 || Math.abs(value2 - limits3.max) < 1e-9)
+    return true;
+  const steps = (value2 - limits3.min) / limits3.step;
+  return Math.abs(steps - Math.round(steps)) < 1e-6;
+}
+function effectiveValue(definition, args, address) {
+  const value2 = parameterValue(args, address);
+  if (value2 !== void 0)
+    return value2;
+  const field = address.row?.field ?? address.parameter;
+  return field.default !== void 0 ? field.default : definition.unset?.(args, address);
+}
+function componentTargetMet(card, path, value2, components = FIRST_PARTY_COMPONENTS) {
+  const definition = componentDefinition(card.component, "component", throwing, components);
+  let address;
+  try {
+    address = parameterAddress(definition.signature, card.args, path);
+  } catch {
+    return false;
+  }
+  const current = effectiveValue(definition, card.args, address);
+  if (typeof current === "number" && typeof value2 === "number") {
+    const limits3 = definition.limits(card.args, card.frame, address);
+    const half = limits3?.type === "number" ? limits3.step / 2 : 0;
+    return Math.abs(current - value2) < half - 1e-9 || current === value2;
+  }
+  return current === value2;
+}
+function componentTaskStart(card, earlierTargets, components = FIRST_PARTY_COMPONENTS) {
+  const definition = componentDefinition(card.component, "component", throwing, components);
+  let args = structuredClone(card.lesson_args);
+  for (const target of earlierTargets)
+    args = withParameter(args, parameterAddress(definition.signature, args, target.parameter), target.value);
+  return { ...card, args, derived: definition.derive(args, card.frame), moved: [] };
+}
+function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPONENTS) {
+  const definition = componentDefinition(card.component, "component", throwing, components);
+  let address;
+  try {
+    address = parameterAddress(definition.signature, card.args, String(path));
+  } catch (error) {
+    return { code: "parameter", reason: error.message };
+  }
+  try {
+    checkValue(address.row?.field ?? address.parameter, value2, "value", throwing);
+  } catch (error) {
+    return { code: "type", reason: error.message };
+  }
+  const limits3 = definition.limits(card.args, card.frame, address);
+  if (!limits3)
+    return { code: "range", reason: `The learner cannot change '${address.path}' on this card` };
+  if (!withinLimits(limits3, value2)) {
+    const span3 = limits3.type === "number" || limits3.type === "integer" ? `${limits3.min} to ${limits3.max}` : limits3.type === "choice" ? limits3.choices.join(", ") : "true or false";
+    return { code: "range", reason: `'${address.path}' can be set to ${span3} here, not ${JSON.stringify(value2)}` };
+  }
+  if (!onStep(limits3, value2)) {
+    return { code: "step", reason: `'${address.path}' moves in steps of ${limits3.step} from ${limits3.min}; ${String(value2)} is between two` };
+  }
+  const verdict = definition.valid(withParameter(card.args, address, value2));
+  if (verdict !== true)
+    return { code: "invalid", reason: verdict.reason };
+  if (componentTargetMet(card, address.path, value2, components))
+    return { code: "already", reason: `The card already shows ${JSON.stringify(value2)} for '${address.path}' where the task opens` };
+  return true;
 }
 
 // node_modules/octos-lesson-language/dist/packages/core/src/cards.js
@@ -13510,6 +13614,8 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   "student-tasks:expression_target": "0.1.0",
   "student-tasks:scene3d_view_target": "0.1.0",
   "student-tasks:numeric_answer": "0.5.0",
+  // Decision 0032 amendment 3: a practice target on a component card's parameter, reached with the card's own control.
+  "student-tasks:component_target": "0.27.0",
   // Decision 0023: the learner taps a card and says "done"; an older player has no taps or card facts.
   "student-tasks:card_fact": "0.14.0",
   // Decision 0023 amendment 5: a count the learner taps the card to; an older player knows only no_trade_left.
@@ -14250,7 +14356,31 @@ function cardSliderTask(task, path, allowedVariables, cardSliders, contents, dec
   })));
   return { piles };
 }
-function validateStudentTasks(document2, variables, availableControls, scene3dCameras, registry, numberLineGrids = /* @__PURE__ */ new Map(), tapCards = /* @__PURE__ */ new Map(), cardSliders = /* @__PURE__ */ new Map()) {
+function validateComponentStudentTask(task, path, componentCards, hiddenAliases, targets) {
+  requireObject(task.completion, `${path}/completion`);
+  const { node, parameter, value: value2 } = task.completion;
+  requireAlias(node, `${path}/completion/node`);
+  const card = componentCards.get(node);
+  if (!card)
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/node`, `A component_target task reads a component card the lesson writes; '${node}' is not one`);
+  if (hiddenAliases.has(node))
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/node`, `'${node}' is hidden when the lesson ends`);
+  if (typeof parameter !== "string" || !parameter)
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/parameter`, "A component_target names a parameter, such as rows.r2.value");
+  requireArray(task.allowed_operations, `${path}/allowed_operations`);
+  const operation = task.allowed_operations[0];
+  if (task.allowed_operations.length !== 1 || operation?.kind !== "parameter_change" || operation.node !== node || operation.parameter !== parameter) {
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/allowed_operations`, "A component_target task allows exactly one operation: parameter_change on its card and parameter");
+  }
+  const earlier = targets.get(node) ?? [];
+  const verdict = checkComponentTarget(componentTaskStart(card, earlier), parameter, value2);
+  if (verdict !== true)
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion`, verdict.reason);
+  targets.set(node, [...earlier, { parameter, value: value2 }]);
+  validateTaskFeedback(task, path);
+}
+function validateStudentTasks(document2, variables, availableControls, scene3dCameras, registry, numberLineGrids = /* @__PURE__ */ new Map(), tapCards = /* @__PURE__ */ new Map(), cardSliders = /* @__PURE__ */ new Map(), componentCards = /* @__PURE__ */ new Map(), hiddenAliases = /* @__PURE__ */ new Set()) {
+  const componentTargets = /* @__PURE__ */ new Map();
   const matContents = matCardContents(tapCards);
   const taskAliases = /* @__PURE__ */ new Set();
   let lastCardTask;
@@ -14279,6 +14409,10 @@ function validateStudentTasks(document2, variables, availableControls, scene3dCa
     }
     const previousCardTask = lastCardTask;
     lastCardTask = void 0;
+    if (task.completion.kind === "component_target") {
+      validateComponentStudentTask(task, path, componentCards, hiddenAliases, componentTargets);
+      continue;
+    }
     if (task.completion.kind === "numeric_answer") {
       validateAnswerStudentTask(task, path, registry);
       requireCardAnswers(task, previousCardTask, path);
@@ -16186,7 +16320,7 @@ function validateAuthoringLesson(document2, resourceContext = null) {
       }
     }
   }
-  validateStudentTasks(document2, lessonVariables, availableStudentControls, scene3dCameras, registry, numberLineGrids, tapCards, cardSliders);
+  validateStudentTasks(document2, lessonVariables, availableStudentControls, scene3dCameras, registry, numberLineGrids, tapCards, cardSliders, componentCards, hidden);
   validateReflections(document2, registry);
   if (document2.close?.focus) {
     for (let index = 0; index < document2.close.focus.length; index += 1) {
@@ -16522,6 +16656,13 @@ function normalizeAuthoringLesson(document2, host) {
         if (operation.kind === "card_tap")
           operation.node = cardTask.completion.node;
       }
+      continue;
+    }
+    if (candidate.completion.kind === "component_target") {
+      const componentTask = candidate;
+      componentTask.completion.node = requireRegistryId(registry, componentTask.completion.node);
+      for (const operation of componentTask.allowed_operations)
+        operation.node = componentTask.completion.node;
       continue;
     }
     const task = candidate;
@@ -22268,6 +22409,7 @@ function routeBPlugin(capability2) {
   return routeBDefinition(capability2).plugin.id;
 }
 var ROUTE_B_SETS = "sets";
+var ROUTE_B_PRACTICE = "component_activities";
 var ROUTE_B_VALUE_FIELDS = { number: "number", integer: "number", boolean: "on", choice: "choice" };
 function routeBParameterType(capability2, address) {
   const [name, row, field, ...rest] = address.split(".");
@@ -24591,7 +24733,7 @@ function validateRearrangementClaims(plan) {
       const selected = /* @__PURE__ */ new Set();
       if (activity.kind === "number_target") {
         for (const control of activity.number_controls) for (const visual of byNumber.get(control.number) ?? []) selected.add(visual);
-      } else if (activity.kind === "card_practice") {
+      } else if (activity.kind === "card_practice" || activity.kind === "component_target") {
         const visual = reusable.get(`${activity.card.section}:${activity.card.item}`);
         if (visual) selected.add(visual);
       } else {
@@ -26205,6 +26347,10 @@ function resolveLessonPlan(value2, options = {}) {
         allowedKeys(activity, [...CARD_PRACTICE_KEYS, ...fields], activityPath);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         for (const [name, property] of Object.entries(declared ?? {})) validateCardPracticeField(activity[name], property, name, `${activityPath}.${name}`);
+      } else if (activity.kind === "component_target") {
+        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "prompt", "hints", "hint_after_attempts", "success_message"], activityPath);
+        validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
+        if (typeof activity.parameter !== "string") fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
       } else if (activity.kind === "scene3d_view") {
         allowedKeys(activity, [
           "kind",
@@ -30567,6 +30713,7 @@ function compileLessonPlan(value2, options = {}) {
     }
     tasks.push(task);
   };
+  const componentTargets = /* @__PURE__ */ new Map();
   plan.sections.forEach((section, sectionOffset) => {
     const sectionPath = `$lessonPlan.sections[${sectionOffset}]`;
     section.student_activities?.forEach((activity, activityOffset) => {
@@ -30609,6 +30756,39 @@ function compileLessonPlan(value2, options = {}) {
         ...activity.hint_after_attempts ? { hint_after_attempts: activity.hint_after_attempts } : {},
         ...praise ? { success_message: praise } : {}
       };
+      if (activity.kind === "component_target") {
+        const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
+        const leaveOut = (reason, detail) => programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
+        if (!entry) {
+          leaveOut("component_target_not_on_card", `no component card drawn in section ${activity.card.section}, item ${activity.card.item}`);
+          return;
+        }
+        const type = routeBParameterType(entry.capability, activity.parameter);
+        if (!type) {
+          leaveOut("component_target_parameter", `'${activity.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the learner can set`);
+          return;
+        }
+        const field = ROUTE_B_VALUE_FIELDS[type];
+        const value3 = activity[field];
+        if (value3 === void 0) {
+          leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`);
+          return;
+        }
+        const earlier = componentTargets.get(entry.alias) ?? [];
+        const verdict = checkComponentTarget(componentTaskStart(entry.card, earlier), activity.parameter, value3);
+        if (verdict !== true) {
+          leaveOut(`component_target_${verdict.code}`, verdict.reason);
+          return;
+        }
+        const before = tasks.length;
+        addTask({
+          ...common,
+          allowed_operations: [{ kind: "parameter_change", node: entry.alias, parameter: activity.parameter }],
+          completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value: value3 }
+        }, droppedPraise);
+        if (tasks.length > before) componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value: value3 }]);
+        return;
+      }
       if (activity.kind === "card_practice") {
         const slot = `${activity.card.section}:${activity.card.item}`;
         const visual = slotVisuals.get(slot);
@@ -31270,6 +31450,21 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
         on: { type: "boolean" },
         choice: { type: "string" }
       }, ["course_visual", "parameter"])
+    };
+  }
+  const drawnComponents = bootstrapPermissive ? allowedCapabilities.some(isRouteBCapability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [] : (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex ? [index + 1] : []);
+  if (drawnComponents.length) {
+    practice[ROUTE_B_PRACTICE] = {
+      type: "array",
+      maxItems: 4,
+      items: object({
+        course_visual: { enum: drawnComponents },
+        parameter: { type: "string" },
+        number: { type: "number" },
+        on: { type: "boolean" },
+        choice: { type: "string" },
+        ...goalActivitySchema()
+      }, ["course_visual", "parameter", "goal", "hints"])
     };
   }
   return { moves, practice };
@@ -32062,6 +32257,7 @@ var ROUTE_B_OUTLINE_PROMPT = [
 ].join("\n");
 var ROUTE_B_PARAMETER_LINE = `- \u7EC4\u4EF6\u7684 content.parameters \u6309\u5B83\u7684\u8BF4\u660E\uFF08Parameters\uFF09\u5199\uFF1A\u5FC5\u9700\u7684\u90FD\u5199\uFF0C\u53EF\u9009\u7684\u9700\u8981\u65F6\u624D\u5199\uFF1B\u4E0D\u5199\u8BF4\u660E\u91CC\u6CA1\u6709\u7684\u53C2\u6570\u3002rows \u4F9D\u6B21\u662F\u5404\u884C\uFF0C\u7A0B\u5E8F\u6309\u987A\u5E8F\u628A\u5B83\u4EEC\u547D\u540D\u4E3A r1\u3001r2\u2026\u3002`;
 var ROUTE_B_SETS_LINE = `- sets \u6539\u53D8\u677F\u4E0A\u4E00\u5F20\u7EC4\u4EF6\u5361\u7247\u7684\u4E00\u4E2A\u53C2\u6570\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08rows \u4E2D\u4E00\u884C\u7684\u503C\u5199 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\u3002\u6570\u9010\u6E10\u53D8\u5230\u65B0\u503C\uFF0C\u5176\u4F59\u7ACB\u5373\u5207\u6362\uFF1B\u8FDE\u7EED\u6F14\u793A\u627F\u63A5\u5361\u7247\u6B64\u523B\u7684\u53C2\u6570\uFF1B\u503C\u5DF2\u662F\u6B64\u523B\u7684\u503C\u5219\u4E0D\u5199\u3002visuals_for_section \u91CC\u5361\u7247\u7684 now \u662F\u5B83\u6B64\u523B\u7684\u53C2\u6570\u3002`;
+var ROUTE_B_PRACTICE_LINE = `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002\u8BFE\u540E\u7EC3\u4E60\u4E0D\u662F\u6BCF\u8282\u90FD\u8981\u6709\uFF1B\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u5728 component_activities\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u548C\u503C\u7684\u5199\u6CD5\u4E0E sets \u76F8\u540C\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002\u9080\u8BF7\u53EA\u653E\u6700\u540E\u4E00\u4E2A moment\uFF0C\u5E76\u8BF4\u660E\u662F\u8BFE\u540E\u53BB\u505A\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u201D\uFF09\uFF1A\u8BFE\u4E2D\u5B66\u751F\u8FD8\u4E0D\u80FD\u52A8\u624B\uFF0C\u4E0D\u8BF4\u201C\u73B0\u5728\u8BD5\u8BD5\u201D\u3002\u9080\u8BF7\u53EA\u8BF4\u8981\u505A\u7684\u9898\uFF0C\u4E0D\u8BF4\u63A7\u4EF6\u6216\u600E\u4E48\u64CD\u4F5C\u3002`;
 var ROUTE_B_SECTION_PROMPT = [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
@@ -32070,7 +32266,7 @@ var ROUTE_B_SECTION_PROMPT = [
   `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
   `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
   ROUTE_B_SETS_LINE,
-  `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002`,
+  ROUTE_B_PRACTICE_LINE,
   `- \u601D\u8003\u9898\u8BFE\u4E2D\u53EA\u95EE\u4E0D\u7B54\uFF1B\u9898\u4E0E\u53C2\u8003\u7B54\u6848\u5199\u5165 reflection_activities\uFF0C\u8BFE\u540E\u4EE5\u6536\u8D77\u7684\u7B54\u6848\u5361\u7247\u51FA\u73B0\u3002`,
   `- \u672C\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\uFF0C\u5199 1 \u9053 answer_activities \u8BA9\u5B66\u751F\u8BFE\u540E\u586B\u6570\uFF1A\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u8BFE\u4E2D\u4E0D\u8BF4\u7B54\u6848\u3002${ANSWER_ACTIVITY_RULE}`,
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
@@ -32078,7 +32274,7 @@ var ROUTE_B_SECTION_PROMPT = [
 var ROUTE_B_FIRST_SECTION_PROMPT = [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
-  `- first_section \u53EA\u5199 moments\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
+  `- first_section \u53EA\u5199 moments \u4EE5\u53CA\u53EF\u9009\u7684 component_activities\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u7B2C\u4E00\u8282\u65B0\u753B\u9762\u5199\u5165 moment.visual_creates\uFF1Bcourse_visual \u5F15\u7528 outline.course_visuals \u7684\u4ECE1\u5F00\u59CB\u4F4D\u7F6E\uFF1B\u590D\u7528\u753B\u9762\u4E0D\u91CD\u5EFA\u3002`,
   ROUTE_B_PARAMETER_LINE,
   `- \u7B2C\u4E00\u8282\u516C\u5F0F/\u7B14\u8BB0\u5199\u5165 moment.math_creates/note_creates\uFF1B\u53EF\u590D\u7528\u9879\u7528 reusable_item \u5F15\u7528\u76EE\u5F55\u4E2D\u4ECE1\u5F00\u59CB\u7684\u4F4D\u7F6E\uFF0C\u4E34\u65F6\u9879\u4E0D\u586B\u3002\u7A0B\u5E8F\u751F\u6210\u7A33\u5B9A\u5F15\u7528\u3002`,
@@ -32086,7 +32282,7 @@ var ROUTE_B_FIRST_SECTION_PROMPT = [
   `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
   `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
   ROUTE_B_SETS_LINE,
-  `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002`
+  ROUTE_B_PRACTICE_LINE
 ].join("\n");
 var outlineSystemPrompt = (offered) => offered.some(isRouteBCapability) ? ROUTE_B_OUTLINE_PROMPT : outlineSystemPromptLegacy(offered.length > 0);
 var outlineSystemPromptLegacy = (visualsOffered) => [
@@ -32925,6 +33121,12 @@ function sanitizeNonessentialVisuals(outlineValue, draftValues) {
           adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_practice" });
           return [];
         }
+        if (activity.kind === "component_target") {
+          const card = normalizeCardSlot(activity.card);
+          if (card) return [{ ...activity, card }];
+          adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:component_target" });
+          return [];
+        }
         const reference = normalizeReference(activity.reference, sectionNumber);
         if (reference) return [{ ...activity, reference }];
         if (activity.kind === "reflection" || activity.kind === "numeric_answer") {
@@ -33564,6 +33766,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     "scene3d_activities",
     "reflection_activities",
     "answer_activities",
+    ROUTE_B_PRACTICE,
     ...CARD_COLLECTIONS.flatMap(({ practice }) => practice ? [practice.collection] : [])
   ]);
   for (const key of Object.keys(candidate)) {
@@ -34075,6 +34278,36 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         kind: "card_practice",
         card,
         ...fields,
+        prompt: goal ?? prompt,
+        hints,
+        ...success_message !== void 0 && !fault.message ? { success_message } : {},
+        hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS
+      } });
+    });
+  }
+  {
+    const written = candidate[ROUTE_B_PRACTICE] ?? [];
+    if (!Array.isArray(written)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`, "expected an array");
+    written.forEach((value3, index) => {
+      const itemPath = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}[${index}]`;
+      if (!value3 || typeof value3 !== "object" || Array.isArray(value3)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
+      const { course_visual: position, parameter, goal, prompt, hints, success_message } = value3;
+      const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : void 0;
+      if (!declaration || !isRouteBCapability(declaration.capability) || declaration.create_section > expectedSection) {
+        cardRemovals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: course visual ${String(position)} is no component card drawn up to this section; the task is left out` });
+        return;
+      }
+      const fault = taskWordsFault({ goal: goal ?? prompt, hints, success_message });
+      if (fault.task) {
+        cardRemovals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
+        return;
+      }
+      if (fault.message) cardRemovals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
+      activities.push({ order: activities.length + 1, activity: {
+        kind: "component_target",
+        card: { section: declaration.create_section, item: declaration.reusable_item },
+        parameter,
+        ...Object.fromEntries(["number", "on", "choice"].flatMap((field) => value3[field] !== void 0 ? [[field, value3[field]]] : [])),
         prompt: goal ?? prompt,
         hints,
         ...success_message !== void 0 && !fault.message ? { success_message } : {},

@@ -13,7 +13,7 @@ import {
   type LessonPlanOutline,
 } from "./lesson-plan.js";
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
-import { ROUTE_B_SETS, isRouteBCapability } from "./plugins/route-b.js";
+import { ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
@@ -519,6 +519,26 @@ function cardCollectionSchemas(
         on: { type: "boolean" },
         choice: { type: "string" },
       }, ["course_visual", "parameter"]),
+    };
+  }
+  // Practice on a component card's parameter (Phase 2A; OLL decision 0032 amendment 3): a section's targets on the
+  // component cards drawn up to it, the parameter written as a set writes it, the value in its type's field, and the
+  // task's words. Whether the card takes the target where the task opens is OLL's own check, at compile.
+  const drawnComponents = bootstrapPermissive
+    ? (allowedCapabilities.some(isRouteBCapability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [])
+    : (outline.course_visuals ?? []).flatMap((visual, index) => (isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex ? [index + 1] : []));
+  if (drawnComponents.length) {
+    practice[ROUTE_B_PRACTICE] = {
+      type: "array",
+      maxItems: 4,
+      items: object({
+        course_visual: { enum: drawnComponents },
+        parameter: { type: "string" },
+        number: { type: "number" },
+        on: { type: "boolean" },
+        choice: { type: "string" },
+        ...goalActivitySchema(),
+      }, ["course_visual", "parameter", "goal", "hints"]),
     };
   }
   return { moves, practice };

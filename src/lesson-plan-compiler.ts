@@ -1,6 +1,6 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
-import { callComponent, planLessonSet, type ComponentCardState, type JsonObject } from "octos-lesson-language";
+import { callComponent, checkComponentTarget, componentTaskStart, planLessonSet, type ComponentCardState, type JsonObject } from "octos-lesson-language";
 import { ROUTE_B_NAMES, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBDefinition, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
@@ -1052,6 +1052,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     }
     tasks.push(task);
   };
+  // The targets of the practice tasks kept on each component card, in order: where the next task on it opens.
+  const componentTargets = new Map<string, Array<{ parameter: string; value: unknown }>>();
   plan.sections.forEach((section, sectionOffset) => {
     const sectionPath = `$lessonPlan.sections[${sectionOffset}]`;
     section.student_activities?.forEach((activity, activityOffset) => {
@@ -1097,6 +1099,31 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         ...(activity.hint_after_attempts ? { hint_after_attempts: activity.hint_after_attempts } : {}),
         ...(praise ? { success_message: praise } : {}),
       };
+      if (activity.kind === "component_target") {
+        // A practice target on a component card (Phase 2A; OLL decision 0032 amendment 3): the value is in the field the
+        // parameter's type names, and OLL's own check, on the card where the task opens (the lesson's last values with
+        // the earlier targets on it), decides whether it becomes a task. One it cannot take goes alone, recorded.
+        const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
+        const leaveOut = (reason: string, detail: string) =>
+          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
+        if (!entry) { leaveOut("component_target_not_on_card", `no component card drawn in section ${activity.card.section}, item ${activity.card.item}`); return; }
+        const type = routeBParameterType(entry.capability, activity.parameter);
+        if (!type) { leaveOut("component_target_parameter", `'${activity.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the learner can set`); return; }
+        const field = ROUTE_B_VALUE_FIELDS[type];
+        const value = activity[field];
+        if (value === undefined) { leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`); return; }
+        const earlier = componentTargets.get(entry.alias) ?? [];
+        const verdict = checkComponentTarget(componentTaskStart(entry.card, earlier), activity.parameter, value);
+        if (verdict !== true) { leaveOut(`component_target_${verdict.code}`, verdict.reason); return; }
+        const before = tasks.length;
+        addTask({
+          ...common,
+          allowed_operations: [{ kind: "parameter_change", node: entry.alias, parameter: activity.parameter }],
+          completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value },
+        } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
+        if (tasks.length > before) componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value }]);
+        return;
+      }
       if (activity.kind === "card_practice") {
         // The learner's practice on a card: the card builds the task from its own fields (as its recipe declares them,
         // `card_practice.properties`; the times-ten card's amount and unit); a practice it cannot set goes alone,

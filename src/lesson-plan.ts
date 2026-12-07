@@ -523,6 +523,23 @@ export type LessonPlanStudentActivity =
     [field: string]: unknown;
   }
   | {
+    /**
+     * A practice target on a component card's parameter (Phase 2A; OLL decision 0032 amendment 3): the card, the
+     * parameter's address as a set writes it, the value in its type's field. OLL's own check, on the card where the task
+     * opens, decides at compile whether it becomes a task.
+     */
+    kind: "component_target";
+    card: { section: number; item: number };
+    parameter: string;
+    number?: number;
+    on?: boolean;
+    choice?: string;
+    prompt: string;
+    hints: string[];
+    hint_after_attempts?: number;
+    success_message?: string;
+  }
+  | {
     kind: "scene3d_view";
     reference: LessonPlanReference;
     prompt: string;
@@ -1393,6 +1410,12 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
         allowedKeys(activity, [...CARD_PRACTICE_KEYS, ...fields], activityPath);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         for (const [name, property] of Object.entries(declared ?? {})) validateCardPracticeField(activity[name], property, name, `${activityPath}.${name}`);
+      } else if (activity.kind === "component_target") {
+        // The value's field, the parameter and the target are the compiler's to check by the signature and OLL's own
+        // check, so a fault leaves only this task out, recorded; a slot no component card fills is left out the same way.
+        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "prompt", "hints", "hint_after_attempts", "success_message"], activityPath);
+        validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
+        if (typeof activity.parameter !== "string") fail("LESSON_PLAN_ACTIVITY", `${activityPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
       } else if (activity.kind === "scene3d_view") {
         allowedKeys(activity, [
           "kind", "reference", "prompt", "controls", "match", "yaw", "pitch", "zoom",
