@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execFileSync } from "node:child_process";
-import { BAR, SOLUTION, barArgs, create, d, keyed, moment, outline, runScenarios, set, solutionArgs } from "./route-b-scenarios.mjs";
+import { BAR, SOLUTION, barArgs, create, d, echo, keyed, moment, outline, runScenarios, set, solutionArgs } from "./route-b-scenarios.mjs";
 
 const api = await import(new URL("../lesson-plan.js", import.meta.url));
 
@@ -56,14 +56,15 @@ test("Jev's offer rule: a route B component's line is read as its score; a legac
 // A two-section bar chart lesson: section 1 draws it and sets it; section 2 sets it again.
 const barLesson = (first, second) => ({
   offered: [BAR],
-  replies: { bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: first }], section_2: Array.isArray(second) ? second : [second] },
+  // A section 1 that turns the mean or median on is asked for its narration with the chart's values: written again as it was.
+  replies: { bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: first }], narration_1: [echo(first)], section_2: Array.isArray(second) ? second : [second] },
 });
 const drawn = { moments: [moment("Here are the votes.", { visual_creates: [create(1, barArgs())] })] };
 const laterSet = (...sets) => ({ moments: [moment("Watch the bar.", { sets })] });
 // A one-section lesson; its one practice-only request is answered with no question.
 const PRACTICE = { answer_activities: [] };
 const oneSection = (component, feature, first) => ({
-  offered: [component], replies: { bootstrap: [{ outline: outline([{ feature }], 1), first_section: first }], section_1: [PRACTICE] },
+  offered: [component], replies: { bootstrap: [{ outline: outline([{ feature }], 1), first_section: first }], narration_1: [echo(first)], section_1: [PRACTICE] },
 });
 
 const TABLE = runScenarios([
@@ -166,7 +167,8 @@ const written = (args) => JSON.parse(JSON.stringify(args, (key, value) => (value
 
 test("the call passes to OLL as the model wrote it, and sets go through as written", () => {
   const bar = TABLE.bar;
-  assert.deepEqual(bar.calls, ["lesson-plan-bootstrap", "section_2"]);
+  // Section 1 turns the mean on: its narration is asked with the chart's values (route-b-narration.test.mjs).
+  assert.deepEqual(bar.calls, ["lesson-plan-bootstrap", "narration_1", "section_2"]);
   assert.equal(bar.sections, 2);
   assert.equal(bar.variables, 0, "no lesson numbers");
   assert.deepEqual(bar.writes, [{ component: BAR, args: written(barArgs({ shown: 1 })) }]);
@@ -175,7 +177,8 @@ test("the call passes to OLL as the model wrote it, and sets go through as writt
 });
 
 test("the requests: no outline numbers, each component named with its parameters, sets in place of animations", () => {
-  const [bootstrap, later] = TABLE.bar.requests;
+  const bootstrap = TABLE.bar.requests[0];
+  const later = TABLE.bar.requests.find((request) => request.section === 2 && request.part === "section");
   const outlineProperties = Object.keys(bootstrap.schema.properties.outline.properties);
   assert.equal(outlineProperties.includes("numbers"), false);
   assert.deepEqual(bootstrap.schema.properties.outline.properties.course_visuals.items.properties.required_features.items.enum, ["bar_chart"]);

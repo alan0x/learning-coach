@@ -54,10 +54,13 @@ import {
   buildLessonPlanPracticeJsonSchema,
   coerceLessonPlanPracticeModelNumbers,
   buildLessonPlanSectionDraftJsonSchema,
+  buildLessonPlanSectionNarrationJsonSchema,
   buildLessonPlanVisualParametersJsonSchema,
   coerceLessonPlanVisualParametersModelNumbers,
   coerceLessonPlanBootstrapSectionModelNumbers,
   routeBParametersKeyed,
+  inlinedSchemaBytes,
+  PROVIDER_SCHEMA_BUDGET_BYTES,
   coerceLessonPlanOutlineModelNumbers,
   coerceLessonPlanSectionModelNumbers,
   LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES,
@@ -110,7 +113,7 @@ export interface LessonPlanModelRequest {
   system_prompt: string;
   prompt: string;
   response_schema: LessonPlanJsonSchema;
-  part: "bootstrap" | "outline" | "section" | "practice" | "visual_parameters";
+  part: "bootstrap" | "outline" | "section" | "practice" | "visual_parameters" | "narration";
   section?: number;
   attempt: number;
   include_camera_media?: boolean;
@@ -138,7 +141,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "visual_parameters_requested" | "narration_not_asked" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -213,6 +216,18 @@ const routeBSectionPrompt = (last: boolean) => [
 // Two or more components offered (owner, 2026-12-07, decision A): a first-section create's content has one field per
 // offered component, named as the outline names it, each with that component's own parameters
 // (`routeBParametersKeyed`).
+// A section that turns on a computed mark (the mean, the median, the line of best fit) on a card it draws (owner,
+// 2026-12-07, after the 2B-1 confirming run): its cards as written, what each card computes after each of their actions,
+// and the section's narration and board writing written with them (`narrateWithComputedFacts`).
+const ROUTE_B_NARRATION_PROMPT = [
+  `只编写课程目录指定的一节的旁白、板书、聚焦和指示，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
+  `- 本节的组件卡片已经写好：section_cards 依次是本节卡片的动作，moment 是它在哪个 moment，draw 是画出卡片（值是卡片的参数），set 是改变卡片的一个参数，timing 是它在该 moment 旁白之前、之中或之后；computed 是这个动作之后卡片计算并显示的值，由程序按卡片算出。`,
+  `- moments 的 moment_1、moment_2…依次是本节的各 moment，卡片的每个动作在它的 moment 中播放。`,
+  `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
+  `- 目录声明的公式和笔记写入 reusable_board_creates 并指定 moment；其余公式和笔记写入所在 moment 的 math_creates、note_creates。`,
+  `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
+  `只返回符合响应 Schema 的 JSON。`,
+].join("\n");
 const ROUTE_B_KEYED_PARAMETER_LINE = `- visual_creates 的 content 中每个字段名是一个组件的名称，与 outline.course_visuals 的 required_features 中的名称相同；画面的参数写在它所用组件名称的字段中，按该组件的说明（Parameters）写：必需的都写，可选的需要时才写；不写说明里没有的参数。列表参数（a list，如 rows）依次是各行，程序按顺序把它们命名为 r1、r2…。`;
 const routeBFirstSectionPrompt = (keyed: boolean) => [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
@@ -1852,6 +1867,27 @@ function lowerModelActivityNumbers(
  * section so a model reply can never supply one.
  */
 const PROGRAM_VISUAL_REVISIONS = new WeakMap<object, Map<number, { moment: number; timing?: unknown; content: Record<string, unknown> }>>();
+
+/**
+ * A section's narration and board writing, written with its cards' computed values (`narrateWithComputedFacts`), in the
+ * section as first written: each moment's narration, delivery, formulas, notes, focuses and points are the narration
+ * reply's; its card draws and sets (and every other action) stay as the draft has them, the draws first, the rest after,
+ * as lowering orders a moment. The section's activities are the narration's lowering of the same activities, so a typed
+ * question sits by the board as it now is.
+ */
+function withNarration(candidate: LessonPlanSectionDraft, narrated: LessonPlanSectionDraft): void {
+  const written = (action: LessonPlanAction) => (action.action === "create" && (action.kind === "math" || action.kind === "note"))
+    || action.action === "focus" || action.action === "point_at";
+  const drawn = (action: LessonPlanAction) => action.action === "create" && action.kind === "visual";
+  candidate.moments.forEach((moment, index) => {
+    const next = narrated.moments[index]!;
+    moment.narration = next.narration;
+    moment.delivery = next.delivery;
+    moment.actions = [...moment.actions.filter(drawn), ...next.actions.filter(written), ...moment.actions.filter((action) => !drawn(action) && !written(action))];
+  });
+  if (narrated.student_activities) candidate.student_activities = narrated.student_activities;
+  else delete candidate.student_activities;
+}
 
 /**
  * Two or more route B components offered (owner, 2026-12-07, decision A): a first-section create writes its parameters
@@ -3993,6 +4029,11 @@ export async function generateLessonPlanWithModel(
   let outline: LessonPlanOutline | undefined;
   type ProgramAdjustment = Parameters<NonNullable<GenerateLessonPlanOptions["on_program_adjustment"]>>[0];
   const draftAdjustments = new WeakMap<LessonPlanSectionDraft, ProgramAdjustment[]>();
+  // Each section draft as the reply wrote it, read (coerced; section 1 reconciled with its outline), and how it is lowered:
+  // a narration asked after its cards' computed values is lowered the same way (`narrateWithComputedFacts`).
+  const draftOrigins = new WeakMap<LessonPlanSectionDraft, { written: unknown; lower: (written: unknown) => LessonPlanSectionDraft }>();
+  // Drafts whose narration and board writing were written with their cards' computed values.
+  const narratedDrafts = new WeakSet<LessonPlanSectionDraft>();
   const specializeDraft = (draft: LessonPlanSectionDraft, outline: LessonPlanOutline, accepted: readonly LessonPlanSectionDraft[]) => {
     const adjustments: ProgramAdjustment[] = (LOWERING_REMOVALS.get(draft) ?? []).map(({ kind, ...removed }) => ({
       kind: kind ?? "answer_activity_removed" as const, section: draft.section, ...removed,
@@ -4274,11 +4315,14 @@ export async function generateLessonPlanWithModel(
     try {
       const lowerFirstSection = (written: unknown, plan: LessonPlanOutline): LessonPlanSectionDraft => {
         const numberDrops: ModelNumberDrop[] = [];
+        const fixed = reconcileBootstrapFirstSectionPositions(
+          coerceLessonPlanBootstrapSectionModelNumbers(written, numberDrops, offered),
+          plan,
+        );
+        const lower = (section: unknown) => specializeDraft(lowerModelSectionDraft(section, plan, 1, true, input.language, new Set(), [], offered.some(isRouteBCapability)), plan, []);
+        const origin = structuredClone(fixed);
         const firstSection = lowerModelSectionDraft(
-          reconcileBootstrapFirstSectionPositions(
-            coerceLessonPlanBootstrapSectionModelNumbers(written, numberDrops, offered),
-            plan,
-          ),
+          fixed,
           plan,
           1,
           true,
@@ -4288,6 +4332,8 @@ export async function generateLessonPlanWithModel(
           offered.some(isRouteBCapability),
         );
         noteModelNumberDrops(firstSection, numberDrops);
+        // The section as Coach read it, for a narration asked with its cards' computed values (`narrateWithComputedFacts`).
+        draftOrigins.set(firstSection, { written: origin, lower });
         return specializeDraft(firstSection, plan, []);
       };
       // A created visual written without its required fields: those fields only are asked for, and the section is
@@ -4818,6 +4864,113 @@ export async function generateLessonPlanWithModel(
   };
   const earlierRecord = (section: number, prior = priorPrefix(section)) =>
     earlierSectionsRecord(outline, prior.normalized.drafts, (earlier) => compileDroppedActivities.get(drafts[earlier - 1]!), prior.normalized.reusable_item_map, prior.compiled?.card_moves ?? [], prior.compiled?.pictures_without_numbers ?? []);
+  // What a section's request states (before any validation error): the course, the section and its place, its visuals,
+  // the other cards' computed values, its request parts and a removed picture's note.
+  const sectionRequestBody = (section: number, allowedNumberIndexes: number[], currentNumbers: Map<number, number>, prior?: ReturnType<typeof priorPrefix>) => ({
+    course_context: compactModelContext(section === 1 ? context : laterSectionContext),
+    course_and_section: sectionPromptContext(outline!, section, allowedNumberIndexes, currentNumbers,
+      prior ? earlierRecord(section, prior) : undefined, input.language),
+    visuals_for_section: visualsForSection(section, currentNumbers, prior),
+    ...otherCardsComputed(section, prior),
+    assigned_request_parts: assignedRequestParts(section),
+    // The note stays for later sections too: their purposes may also name the picture (review of this change).
+    ...([...withdrawnNotes.keys()].some((from) => from <= section)
+      ? { removed_picture: [...withdrawnNotes].filter(([from]) => from <= section).flatMap(([, notes]) => [...notes.values()]).join(" ") } : {}),
+  });
+  const sectionSystem = (section: number, prompt: string) => section === 1
+    ? withContextRules(prompt, context)
+    : [withContextRules(prompt, laterSectionContext), LATER_SECTION_RECORD_RULE,
+      ...(typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : [])].join("\n\n");
+  // A section that turns on a computed mark (the mean, the median, the line of best fit) on a card it draws (owner,
+  // 2026-12-07, after the 2B-1 confirming run: CB-01 said a mean of 30 where the chart shows 30.67, CB-04 y = 2x + 7 where
+  // it shows 1.98x + 6.79). Its reply wrote the card and the narration together, before the card's values existed. The
+  // cards stay as written: their draws and sets, as the compiled section plays them, each with what the card computes
+  // after it (OLL's facts), are stated, and the section's narration and board writing are asked with them, one moment
+  // for each moment written. Returns the draft with them, or undefined when the section turns on no such mark. An
+  // unusable reply is asked again with its error, from the section's own repairs.
+  const narrateWithComputedFacts = async (section: number, candidate: LessonPlanSectionDraft, prefix: CompiledLessonPlan): Promise<LessonPlanSectionDraft | undefined> => {
+    const origin = draftOrigins.get(candidate);
+    if (!outline || !origin || narratedDrafts.has(candidate)) return undefined;
+    const steps = (prefix.component_steps ?? []).filter((step) => step.section === section);
+    if (!steps.some((step) => step.card.section === section && step.marks.length > 0)) return undefined;
+    const plan = outline;
+    const normalized = prefixSections(plan, drafts.slice(0, section), options.compile);
+    const positionOf = (card: { section: number; item: number }) => (plan.course_visuals ?? []).findIndex((visual) => compiledSlotNames({ normalized } as ReturnType<typeof priorPrefix>, card, visual)) + 1;
+    const sectionCards = steps.map((step) => ({
+      moment: step.moment,
+      course_visual: positionOf(step.card),
+      component: ROUTE_B_NAMES[step.component as RouteBComponent],
+      ...(step.draw ? { draw: step.draw } : {}),
+      ...(step.set ? { set: step.set } : {}),
+      timing: step.timing ?? "during_speech",
+      computed: step.facts,
+    }));
+    const allowedNumberIndexes = executableNumberIndexesForSection(plan, drafts, section);
+    const schema = buildLessonPlanSectionNarrationJsonSchema(plan, section, candidate.moments.length, allowedNumberIndexes,
+      taskNumberIndexesForSection(plan, drafts, section, allowedNumberIndexes), practiceCardPositionsForSection(plan, drafts, section));
+    // One moment's schema for each moment written: a section of more moments than the provider's schema budget holds
+    // (about ten) keeps its narration as written, recorded.
+    if (inlinedSchemaBytes(schema) > PROVIDER_SCHEMA_BUDGET_BYTES) {
+      narratedDrafts.add(candidate);
+      await options.on_program_adjustment?.({ kind: "narration_not_asked", section, reason: "narration_schema_over_budget",
+        detail: `${candidate.moments.length} moments: the narration request's schema is ${inlinedSchemaBytes(schema)} B, past ${PROVIDER_SCHEMA_BUDGET_BYTES} B` });
+      return undefined;
+    }
+    const currentNumbers = currentNumbersBefore(section);
+    const prior = section > 1 ? priorPrefix(section) : undefined;
+    let error: unknown;
+    while (true) {
+      const attempt = (sectionAttempts.get(section) ?? 0) + 1;
+      if (error !== undefined) {
+        sectionAttempts.set(section, attempt);
+        if (attempt > maxAttempts) throw error;
+      }
+      let raw: string;
+      try {
+        raw = await model({
+          label: "lesson-plan-section",
+          part: "narration",
+          section,
+          attempt: error === undefined ? 1 : attempt,
+          turn_id: input.turn_id,
+          system_prompt: sectionSystem(section, ROUTE_B_NARRATION_PROMPT),
+          prompt: JSON.stringify({
+            ...sectionRequestBody(section, allowedNumberIndexes, currentNumbers, prior),
+            section_cards: sectionCards,
+            ...(error !== undefined ? { previous_validation_error: errorFeedback(error) } : {}),
+          }),
+          response_schema: schema,
+        });
+        modelCalls += 1;
+      } catch (failure) {
+        if (error !== undefined) sectionAttempts.set(section, attempt - 1);
+        throw failure;
+      }
+      try {
+        const reply = pruneModelNulls(parseModelJson(raw, `lessonPlanSection${section}Narration`)) as Record<string, unknown> | undefined;
+        const written = structuredClone(origin.written) as Record<string, unknown>;
+        const replyMoments = reply?.moments && typeof reply.moments === "object" && !Array.isArray(reply.moments) ? reply.moments as Record<string, unknown> : {};
+        // Each moment as the narration reply writes it; the cards' draws stay where the section wrote them, and its sets
+        // are the draft's own (`withNarration`).
+        written.moments = (written.moments as unknown[]).map((_moment, index) => replyMoments[`moment_${index + 1}`]);
+        if (reply?.reusable_board_creates !== undefined) written.reusable_board_creates = reply.reusable_board_creates;
+        else delete written.reusable_board_creates;
+        const narrated = origin.lower(written);
+        withNarration(candidate, narrated);
+        const kept = (draftAdjustments.get(candidate) ?? []).filter((adjustment) => adjustment.kind === "component_set_left_out" || adjustment.kind === "model_number_removed");
+        const adjustments = [...(draftAdjustments.get(narrated) ?? []), ...kept];
+        if (adjustments.length) draftAdjustments.set(candidate, adjustments);
+        else draftAdjustments.delete(candidate);
+        narratedDrafts.add(candidate);
+        return candidate;
+      } catch (failure) {
+        error = failure;
+        sectionErrors.set(section, failure);
+        await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(failure) });
+        if (unsupportedSectionResponse(failure, undefined, input.language)) throw failure;
+      }
+    }
+  };
   const generateSection = async (section: number): Promise<LessonPlanSectionDraft> => {
     const attempt = (sectionAttempts.get(section) ?? 0) + 1;
     sectionAttempts.set(section, attempt);
@@ -4833,20 +4986,9 @@ export async function generateLessonPlanWithModel(
         section,
         attempt,
         turn_id: input.turn_id,
-        system_prompt: section === 1
-          ? withContextRules(sectionPrompt, context)
-          : [withContextRules(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, laterSectionContext), LATER_SECTION_RECORD_RULE,
-            ...(typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : [])].join("\n\n"),
+        system_prompt: sectionSystem(section, section === 1 ? sectionPrompt : section === outline.sections.length ? lastSectionPrompt : sectionPrompt),
         prompt: JSON.stringify({
-          course_context: compactModelContext(section === 1 ? context : laterSectionContext),
-          course_and_section: sectionPromptContext(outline, section, allowedNumberIndexes, currentNumbers,
-            prior ? earlierRecord(section, prior) : undefined, input.language),
-          visuals_for_section: visualsForSection(section, currentNumbers, prior),
-          ...otherCardsComputed(section, prior),
-          assigned_request_parts: assignedRequestParts(section),
-          // The note stays for later sections too: their purposes may also name the picture (review of this change).
-          ...([...withdrawnNotes.keys()].some((from) => from <= section)
-            ? { removed_picture: [...withdrawnNotes].filter(([from]) => from <= section).flatMap(([, notes]) => [...notes.values()]).join(" ") } : {}),
+          ...sectionRequestBody(section, allowedNumberIndexes, currentNumbers, prior),
           ...(sectionErrors.has(section)
             ? { previous_validation_error: errorFeedback(sectionErrors.get(section)) }
             : {}),
@@ -4864,14 +5006,24 @@ export async function generateLessonPlanWithModel(
     let candidate: LessonPlanSectionDraft;
     const numberDrops: ModelNumberDrop[] = [];
     try {
+      const plan = outline;
+      const earlier = drafts.slice(0, section - 1);
+      const lower = (written: unknown) => {
+        const lowered = lowerModelSectionDraft(written, plan, section, true, input.language,
+          new Set(cardMovedNumbers(earlier.flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))), earlier, offered.some(isRouteBCapability));
+        specializeDraft(lowered, plan, earlier);
+        return lowered;
+      };
+      const written = coerceLessonPlanSectionModelNumbers(
+        pruneModelNulls(parseModelJson(raw, `lessonPlanSection${section}`)),
+        outline,
+        section,
+        allowedNumberIndexes,
+        numberDrops,
+      );
+      const origin = structuredClone(written);
       candidate = lowerModelSectionDraft(
-        coerceLessonPlanSectionModelNumbers(
-          pruneModelNulls(parseModelJson(raw, `lessonPlanSection${section}`)),
-          outline,
-          section,
-          allowedNumberIndexes,
-          numberDrops,
-        ),
+        written,
         outline,
         section,
         true,
@@ -4882,6 +5034,8 @@ export async function generateLessonPlanWithModel(
       );
       noteModelNumberDrops(candidate, numberDrops);
       specializeDraft(candidate, outline, drafts.slice(0, section - 1));
+      // The section as Coach read it, for a narration asked with its cards' computed values (`narrateWithComputedFacts`).
+      draftOrigins.set(candidate, { written: origin, lower });
     } catch (error) {
       const previousError = sectionErrors.get(section);
       sectionErrors.set(section, error);
@@ -5135,6 +5289,14 @@ export async function generateLessonPlanWithModel(
       if (overflow && withdrawn && cardsIn(withdrawn) === cardsIn(outline)) {
         await withdrawBeforePublishing(1, overflow.capability, withdrawn, "planned_card_budget", overflow.detail);
         candidate = undefined;
+        continue;
+      }
+      // A section that turns on a computed mark on a card it draws: its narration and board writing are written with the
+      // card's computed values, the cards as written, and the section compiled again (`narrateWithComputedFacts`).
+      const narrated = await narrateWithComputedFacts(section, candidate, prefix);
+      if (narrated) {
+        candidate = narrated;
+        sectionErrors.delete(section);
         continue;
       }
       // A second card planned for a later section that would go over the 16 variables goes now, before anything is

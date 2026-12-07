@@ -12,7 +12,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { FIRST_PARTY_COMPONENTS, callComponent, componentCardFacts, planLessonSet } from "octos-lesson-language";
 import { SHARED_COMPONENT_LINES } from "octos-lesson-language/plugin-shared";
-import { BAR, barArgs, create, d, keyed as keyedCreate, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
+import { BAR, barArgs, create, d, echo, keyed as keyedCreate, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
 import { ROUTE_B_JEV_LINES } from "../scripts/eval-math-expressiveness.mjs";
 // OLL's own validator (a dependency of octos-lesson-language): the request schema as a provider reads it.
 import Ajv from "ajv";
@@ -95,10 +95,14 @@ function written(definition, args) {
       : value;
   return Object.fromEntries(Object.entries(args).map(([name, value]) => [name, typed(definition.signature.find((parameter) => parameter.name === name), value)]));
 }
-const oneSection = (component, args) => ({
-  offered: [component],
-  replies: { bootstrap: [{ outline: outline([{ feature: featureOf(component) }], 1), first_section: { moments: [moment("Here is the chart.", { visual_creates: [create(1, written(definitionOf(component), args))] })] } }], section_1: [PRACTICE] },
-});
+const oneSection = (component, args) => {
+  const first = { moments: [moment("Here is the chart.", { visual_creates: [create(1, written(definitionOf(component), args))] })] };
+  return { offered: [component], replies: { bootstrap: [{ outline: outline([{ feature: featureOf(component) }], 1), first_section: first }], narration_1: [echo(first)], section_1: [PRACTICE] } };
+};
+/** Whether arguments turn on a computed mark (the section drawing the card is then asked for its narration with the values). */
+/** A section's own request (not its narration request). */
+const sectionRequest = (row, section) => row.requests.find((request) => request.section === section && request.part === "section");
+const marksOn = (args) => api.ROUTE_B_COMPUTED_MARKS.some((name) => args[name] === true);
 
 // --- The table -----------------------------------------------------------------------------------------------------
 /** A first-section create when two or more components are offered: its parameters under its component's name. */
@@ -129,16 +133,18 @@ function laterSetsLesson(component) {
   return { component, args, first, later };
 }
 const LATER = NEW.map(laterSetsLesson);
+const laterFirst = (component, args, first) => ({ moments: [
+  moment("The first one.", { visual_creates: [create(1, written(definitionOf(component), args))] }),
+  ...(first.length ? [moment("Its mean.", { sets: first.map(([parameter, value]) => set(1, parameter, value)) })] : []),
+] });
 
 const TABLE = runScenarios([
   ...SINGLE.map(({ name, component, args }) => ({ name, ...oneSection(component, args) })),
   ...LATER.map(({ component, args, first, later }) => ({
     name: `later:${featureOf(component)}`, keep_requests: true, offered: [component],
     replies: {
-      bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [
-        moment("The first one.", { visual_creates: [create(1, written(definitionOf(component), args))] }),
-        ...(first.length ? [moment("Its mean.", { sets: first.map(([parameter, value]) => set(1, parameter, value)) })] : []),
-      ] } }],
+      bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: laterFirst(component, args, first) }],
+      narration_1: [echo(laterFirst(component, args, first))],
       section_2: [{ moments: [moment("Now the rest.", { sets: later.map(([parameter, value]) => set(1, parameter, value)) })] }],
     },
   })),
@@ -159,7 +165,8 @@ const TABLE = runScenarios([
     outline: outline([{ feature: "bar_chart" }, { feature: "dot_plot", relation: "supporting", related: 1 }], 1),
     first_section: { moments: [moment("Two pictures.", { visual_creates: [keyed(1, BAR, barArgs({ show_table: true })), keyed(2, DOT, written(definitionOf(DOT), requiredArgs(definitionOf(DOT))))] })] },
   }] } },
-  { name: "mixed:line_and_scatter", keep_requests: true, offered: [LINE, SCATTER], replies: { section_1: [PRACTICE], bootstrap: [{
+  // The scatter plot drawn with its line of best fit: section 1's narration is asked with the chart's values.
+  { name: "mixed:line_and_scatter", keep_requests: true, offered: [LINE, SCATTER], replies: { section_1: [PRACTICE], narration_1: [echo({ moments: [moment("Two pictures.")] })], bootstrap: [{
     outline: outline([{ feature: "line_graph" }, { feature: "scatter_plot", relation: "supporting", related: 1 }], 1),
     first_section: { moments: [moment("Two pictures.", { visual_creates: [keyed(1, LINE, written(definitionOf(LINE), requiredArgs(definitionOf(LINE)))), keyed(2, SCATTER, written(definitionOf(SCATTER), { ...requiredArgs(definitionOf(SCATTER)), show_best_fit: true }))] })] },
   }] } },
@@ -214,7 +221,7 @@ test("every argument combination of each signature compiles, with no more call a
   const failed = SINGLE.filter(({ name }) => TABLE[name].error || TABLE[name].rejected.length || TABLE[name].adjustments.length || TABLE[name].writes.length !== 1);
   assert.deepEqual(failed.map(({ name }) => [name, TABLE[name].error?.message ?? TABLE[name].rejected[0]?.message ?? TABLE[name].adjustments[0]?.detail ?? `${TABLE[name].writes.length} writes`]), []);
   for (const { name, component, args } of SINGLE) {
-    assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", "practice_1"], name);
+    assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", ...(marksOn(args) ? ["narration_1"] : []), "practice_1"], name);
     // Passed to OLL as written: nothing filled in, renamed or settled by Coach.
     assert.deepEqual(TABLE[name].writes, [{ component, args: plain(written(definitionOf(component), args)) }], name);
   }
@@ -231,7 +238,8 @@ test("a later section sets every adjustable parameter, and is told each card's c
     assert.deepEqual(row.sets.map(({ target }) => target), [...first, ...later].map(([parameter]) => parameter), component);
     // The section that draws the card is told no facts (they do not exist before its call); section 2 is, of the card as
     // section 1 left it, read with OLL's componentCardFacts (fact meaning, then the chart's text).
-    const [bootstrap, section2] = row.requests;
+    const bootstrap = row.requests[0];
+    const section2 = row.requests.find((request) => request.section === 2 && request.part === "section");
     assert.doesNotMatch(bootstrap.prompt.visuals_for_section ? JSON.stringify(bootstrap.prompt.visuals_for_section) : "", /"computed"/u);
     let card = callComponent({ component, args });
     for (const [parameter, value] of first) card = planLessonSet(definitionOf(component), card, parameter, value).card;
@@ -242,11 +250,11 @@ test("a later section sets every adjustable parameter, and is told each card's c
     assert.ok(expected.length > 0, component);
   }
   // As the chart writes them: one dot drawn, its mean the one value; the scatter plot has no best fit with one point.
-  const dot = TABLE["later:dot_plot"].requests[1].prompt.visuals_for_section[0].computed;
+  const dot = sectionRequest(TABLE["later:dot_plot"], 2).prompt.visuals_for_section[0].computed;
   assert.equal(dot[0], "how many values are drawn as dots, the first ones in order, of 3: 1");
   assert.match(dot[1], /^the mean of the 1 values drawn, as the chart computes it and writes it when show_mean is on: 1$/u);
   assert.ok(dot.some((fact) => fact.startsWith("the mean of all 3 values")), JSON.stringify(dot));
-  assert.match(TABLE["later:scatter_plot"].requests[1].prompt.visuals_for_section[0].computed[1], /^no line of best fit: /u);
+  assert.match(sectionRequest(TABLE["later:scatter_plot"], 2).prompt.visuals_for_section[0].computed[1], /^no line of best fit: /u);
 });
 
 test("the bar chart's later section is told its mean and median, used or not; a set in section 1 moves them; the solution line has none", () => {
@@ -306,7 +314,7 @@ test("a practice target on each new list's first row becomes a task on its card"
 test("mixed offers: a new component beside the bar chart, two new ones, three in one lesson; each create's parameters are its own component's", () => {
   for (const name of ["mixed:bar_and_dot", "mixed:line_and_scatter", "mixed:three_new", "mixed:bar_chart+picture_graph", "mixed:picture_graph+bar_chart", "mixed:both_names"]) {
     assert.deepEqual(TABLE[name].rejected, [], name);
-    assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", "practice_1"], name);
+    assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", ...(name === "mixed:line_and_scatter" ? ["narration_1"] : []), "practice_1"], name);
   }
   assert.deepEqual(TABLE["mixed:bar_and_dot"].writes.map(({ component }) => component), [BAR, DOT]);
   assert.equal(TABLE["mixed:bar_and_dot"].writes[0].args.show_table, true);
@@ -410,7 +418,7 @@ test("every offer of up to three route B components keeps every first request wi
   assert.equal(largest.opened, false, "no first section's decimals opened");
   // A later section: each component's own request, and the three-component lesson's first request.
   for (const { component } of LATER) {
-    const later = TABLE[`later:${featureOf(component)}`].requests[1];
+    const later = sectionRequest(TABLE[`later:${featureOf(component)}`], 2);
     assert.ok(api.inlinedSchemaBytes(later.schema) <= api.PROVIDER_SCHEMA_BUDGET_BYTES, component);
   }
   assert.ok(api.inlinedSchemaBytes(TABLE["mixed:three_new"].requests[0].schema) <= api.PROVIDER_SCHEMA_BUDGET_BYTES);

@@ -984,6 +984,34 @@ export function buildLessonPlanSectionDraftJsonSchema(
   ));
 }
 
+/**
+ * A section's narration and board writing, its component cards already written (owner, 2026-12-07, after the 2B-1
+ * confirming run): the section's own moment shape without its sets, one per moment it wrote (`moment_1` …, each
+ * required, so every card action keeps its moment), and the outline's board items for the section, as its section
+ * request has them.
+ */
+export function buildLessonPlanSectionNarrationJsonSchema(
+  outlineValue: unknown,
+  sectionIndex: number,
+  momentCount: number,
+  allowedNumberIndexes?: number[],
+  taskNumberIndexes?: number[],
+  cardPositions?: number[],
+): LessonPlanJsonSchema {
+  const shape = lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, false, allowedNumberIndexes, taskNumberIndexes, cardPositions);
+  const properties = shape.properties as Record<string, LessonPlanJsonSchema>;
+  const moment = structuredClone((properties.moments as { items: LessonPlanJsonSchema }).items);
+  const momentProperties = moment.properties as Record<string, unknown>;
+  delete momentProperties[ROUTE_B_SETS];
+  moment.required = ((moment.required as string[] | undefined) ?? []).filter((name) => name in momentProperties);
+  const names = Array.from({ length: momentCount }, (_unused, index) => `moment_${index + 1}`);
+  const board = properties.reusable_board_creates;
+  return vertexCompatible(object({
+    moments: object(Object.fromEntries(names.map((name) => [name, moment])), names),
+    ...(board ? { reusable_board_creates: board } : {}),
+  }, ["moments", ...(board && ((shape.required as string[] | undefined) ?? []).includes("reusable_board_creates") ? ["reusable_board_creates"] : [])]));
+}
+
 function lessonPlanSectionDraftShapeJsonSchema(
   outlineValue: unknown,
   sectionIndex: number,

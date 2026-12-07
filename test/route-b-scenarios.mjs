@@ -35,6 +35,26 @@ export const moment = (narration, extra = {}) => ({ narration, delivery: "neutra
 export const create = (position, parameters) => ({ course_visual: position, content: { parameters } });
 /** A first-section create when two or more components are offered: its parameters under its component's name (decision A). */
 export const keyed = (position, feature, parameters) => ({ course_visual: position, content: { [feature]: parameters } });
+/**
+ * A narration reply that writes a section's moments again as the section wrote them (its narration, delivery, focuses,
+ * points, formulas and notes; a reusable one under reusable_board_creates): for a row whose subject is not the narration
+ * a section with a computed mark is asked for (owner, 2026-12-07).
+ */
+export function echo(section) {
+  const moments = {};
+  const board = { ...(section.reusable_board_creates ?? {}) };
+  section.moments.forEach((written, index) => {
+    const out = { narration: written.narration, delivery: written.delivery };
+    for (const key of ["focuses", "points"]) if (written[key]) out[key] = written[key];
+    for (const key of ["math_creates", "note_creates"]) {
+      const own = (written[key] ?? []).filter((entry) => entry.reusable_item === undefined);
+      if (own.length) out[key] = own;
+      for (const { reusable_item: item, ...entry } of (written[key] ?? []).filter((each) => each.reusable_item !== undefined)) board[`item_${item}`] = { moment: index + 1, ...entry };
+    }
+    moments[`moment_${index + 1}`] = out;
+  });
+  return { moments, ...(Object.keys(board).length ? { reusable_board_creates: board } : {}) };
+}
 export const set = (position, parameter, value) => ({
   course_visual: position, parameter,
   ...(typeof value === "boolean" ? { on: value } : typeof value === "string" ? { choice: value } : { number: d(value) }),

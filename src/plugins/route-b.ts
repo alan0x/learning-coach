@@ -201,3 +201,15 @@ export function routeBLearnerRange(capability: RouteBComponent, card: ComponentC
 export function routeBCardFacts(card: ComponentCardState): string[] {
   return componentCardFacts(card).map((fact) => (fact.text ? `${fact.meaning}: ${fact.text}` : fact.meaning));
 }
+
+/**
+ * The switches that show a value the card computes (owner, 2026-12-07, after the 2B-1 confirming run): the mean, the
+ * median, the line of best fit. OLL's facts do not name the switch that shows each one, so the names are kept here;
+ * test/route-b-narration.test.mjs checks them against OLL's signatures and facts.
+ */
+export const ROUTE_B_COMPUTED_MARKS = Object.freeze(["show_mean", "show_median", "show_best_fit"]);
+
+/** The computed marks a card shows as the lesson has set it (`lesson_args`, never a learner's values). */
+export function routeBMarksOn(card: ComponentCardState): string[] {
+  return ROUTE_B_COMPUTED_MARKS.filter((name) => (card.lesson_args as Record<string, unknown>)[name] === true);
+}

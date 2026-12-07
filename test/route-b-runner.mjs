@@ -18,6 +18,7 @@ async function run(scenario) {
       // A practice request takes `practice_<n>` when the scenario gives one, else its section's replies (as before).
       const key = request.label === "lesson-plan-bootstrap" ? "bootstrap"
         : request.part === "visual_parameters" ? "visual_parameters"
+        : request.part === "narration" ? `narration_${request.section}`
         : request.part === "practice" && replies[`practice_${request.section}`] ? `practice_${request.section}`
         : request.label === "lesson-plan-section" ? `section_${request.section}`
           : request.label;
@@ -37,7 +38,7 @@ async function run(scenario) {
   }
   const actions = generated ? generated.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions) : [];
   return {
-    calls: requests.map((request) => request.part === "visual_parameters" ? "visual_parameters" : request.part === "practice" ? `practice_${request.section}` : request.label === "lesson-plan-section" ? `section_${request.section}` : request.label),
+    calls: requests.map((request) => request.part === "visual_parameters" ? "visual_parameters" : request.part === "narration" ? `narration_${request.section}` : request.part === "practice" ? `practice_${request.section}` : request.label === "lesson-plan-section" ? `section_${request.section}` : request.label),
     sections: generated?.lesson.steps.length,
     writes: writesOf(generated?.lesson),
     sets: actions.filter((action) => action.do === "set").map(({ target, value }) => ({ target: target.replace(/^.*?\./u, ""), value })),
@@ -49,7 +50,7 @@ async function run(scenario) {
     final_steps: generated?.lesson.steps,
     final_tasks: generated?.lesson.lesson.tasks ?? [],
     error,
-    requests: scenario.keep_requests ? requests.map((request) => ({ label: request.label, section: request.section, system: request.system_prompt, prompt: JSON.parse(request.prompt), schema: request.response_schema })) : undefined,
+    requests: scenario.keep_requests ? requests.map((request) => ({ label: request.label, part: request.part, section: request.section, system: request.system_prompt, prompt: JSON.parse(request.prompt), schema: request.response_schema })) : undefined,
   };
 }
 
