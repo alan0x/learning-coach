@@ -12114,6 +12114,12 @@ function dataChartStats(values) {
     median: sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
   };
 }
+function nameWithUnit(name, unit5) {
+  const said = name.trim(), units = unit5.trim();
+  if (!said || !units || said.toLowerCase() === units.toLowerCase())
+    return said;
+  return `${said} (${units})`;
+}
 
 // node_modules/octos-lesson-language/dist/packages/plugin-shared/src/data-chart-plot.js
 var PLOT_CHART_LIMITS = { pairs: 16 };
@@ -12286,20 +12292,8 @@ var SHOW_TABLE_PARAMETER = {
   default: false,
   access: "adjustable"
 };
-function settleTableRoom(frame, previous, lesson) {
-  const kept = previous?.table === true || frame.table === true;
-  if (kept || lesson?.show_table !== true)
-    return { frame: kept && frame.table !== true ? { ...frame, table: true } : frame, records: [] };
-  return {
-    frame: { ...frame, table: true },
-    records: previous ? [{ field: "table", from: {}, to: { table: true }, reason: "the lesson shows the table: the card keeps room for it from now on" }] : []
-  };
-}
-function tableDerived(args, frame, shape, table) {
-  return {
-    ...frame.table === true ? { table_space: { ...shape } } : {},
-    ...args.show_table === true ? { table: table() } : {}
-  };
+function tableDerived(args, table) {
+  return args.show_table === true ? { table: table() } : {};
 }
 function formatTableNumber(value2) {
   const written = (Object.is(value2, -0) ? 0 : value2).toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 12 });
@@ -12307,10 +12301,9 @@ function formatTableNumber(value2) {
 }
 function tableHeading(label, unit5) {
   const text6 = typeof label === "string" && label.trim() ? label.trim() : "";
-  const units = typeof unit5 === "string" && unit5.trim() ? unit5.trim() : "";
   if (!text6)
     return null;
-  return units ? `${text6} (${units})` : text6;
+  return nameWithUnit(text6, typeof unit5 === "string" ? unit5 : "");
 }
 
 // node_modules/octos-lesson-language/dist/packages/plugin-shared/src/bar-chart-component.js
@@ -12358,10 +12351,8 @@ function settleAxis(args, previous) {
     records: [{ field: "axis", from: { ...axis }, to: { ...widened }, reason: "a value the lesson set lies beyond the axis" }]
   };
 }
-function settle(args, previous, lesson) {
-  const axis = settleAxis(args, previous);
-  const room2 = settleTableRoom(axis.frame, previous, lesson);
-  return { frame: room2.frame, records: [...axis.records, ...room2.records] };
+function settle(args, previous) {
+  return settleAxis(args, previous);
 }
 function limits(args, frame, address) {
   if (address.row) {
@@ -12395,7 +12386,7 @@ function derive(args, frame) {
     chart,
     ...statistics && shown > 0 && shown < rows.length ? { statistics_of: shown } : {},
     // The table (decision 0034 §2): the bars' names and values; bars not drawn yet are blank rows.
-    ...tableDerived(args, frame, { kind: "rows", count: rows.length }, () => ({
+    ...tableDerived(args, () => ({
       kind: "rows",
       headings: [tableHeading(args.category_label), tableHeading(args.value_label, args.unit)],
       rows: rows.map((row, index) => index < shown ? [row.label, formatTableNumber(row.value)] : ["", ""])
@@ -12528,8 +12519,7 @@ function settle2(args, previous, lesson) {
     }
   }
   const unit5 = settleControlUnit(frame, previous, values, axisOf2(frame).min, baseStep(axisOf2(frame)), wasOf(previous));
-  const room2 = settleTableRoom(unit5.frame, previous, lesson);
-  return { frame: room2.frame, records: [...records, ...unit5.records, ...room2.records] };
+  return { frame: unit5.frame, records: [...records, ...unit5.records] };
 }
 function limits2(args, frame, address) {
   if (address.row) {
@@ -12558,7 +12548,7 @@ function derive2(args, frame) {
   };
   return {
     chart,
-    ...tableDerived(args, frame, { kind: "rows", count: points.length }, () => ({
+    ...tableDerived(args, () => ({
       kind: "rows",
       headings: [tableHeading(args.category_label), tableHeading(args.value_label, args.unit)],
       rows: points.map((point, index) => index < shown ? [point.label, formatTableNumber(point.value)] : ["", ""])
@@ -12653,8 +12643,7 @@ function settle3(args, previous, lesson) {
         records.push({ field: "counts", from: before === void 0 ? {} : { counts: before }, to: { counts: widened.counts }, reason: "a count the lesson set is past the icons a column holds: its count is written over its column" });
     }
   }
-  const table = settleTableRoom(frame, previous, lesson);
-  return { frame: table.frame, records: [...records, ...table.records] };
+  return { frame, records };
 }
 var countsOf = (frame) => typeof frame.counts === "number" ? frame.counts : void 0;
 function limits3(args, frame, address) {
@@ -12684,7 +12673,7 @@ function derive3(args, frame) {
   };
   return {
     chart,
-    ...tableDerived(args, frame, { kind: "rows", count: rows.length }, () => ({
+    ...tableDerived(args, () => ({
       kind: "rows",
       headings: [tableHeading(args.category_label), tableHeading(args.value_label, args.unit)],
       rows: rows.map((row, index) => index < shown ? [row.label, formatTableNumber(row.value)] : ["", ""])
@@ -12808,8 +12797,7 @@ function settle4(args, previous, lesson) {
       records.push({ field: "stack", from: { stack: before }, to: { stack }, reason: "the lesson's values stack higher than the room kept" });
     frame = records.length === 0 ? previous : { ...previous, axis, unit: unit5, stack };
   }
-  const table = settleTableRoom(frame, previous, lesson);
-  return { frame: table.frame, records: [...records, ...table.records] };
+  return { frame, records };
 }
 function limits4(args, frame, address) {
   if (address.row) {
@@ -12855,7 +12843,7 @@ function derive4(args, frame) {
   };
   return {
     chart,
-    ...tableDerived(args, frame, { kind: "grid", count: rows.length }, () => ({
+    ...tableDerived(args, () => ({
       kind: "grid",
       heading: tableHeading(args.value_label, args.unit),
       values: rows.map((row, index) => index < shown ? dotPlotValueText(row.value, axis, unitOf(frame)) : "")
@@ -12986,8 +12974,7 @@ function settle5(args, previous, lesson) {
       records.push({ field: "slope_step", from: { slope_step: slopeStepOf(old) }, to: { slope_step: stepped.slope_step }, reason: "the slope the lesson set lies between the control's steps" });
     frame = records.length === 0 ? old : stepped;
   }
-  const table = settleTableRoom(frame, previous, lesson);
-  return { frame: table.frame, records: [...records, ...table.records] };
+  return { frame, records };
 }
 function limits5(args, raw, address) {
   const frame = frameOf(raw);
@@ -13028,7 +13015,7 @@ function derive5(args, raw) {
     plot,
     best_fit: args.show_best_fit === true ? scatterBestFit(args, raw) : "off",
     own_line: args.show_own_line === true ? scatterOwnLine(args, raw) : "off",
-    ...tableDerived(args, raw, { kind: "rows", count: pairs.length }, () => ({
+    ...tableDerived(args, () => ({
       kind: "rows",
       headings: [tableHeading(args.x_label), tableHeading(args.y_label)],
       rows: pairs.map((pair, index) => index < shown ? [formatTableNumber(pair.x), formatTableNumber(pair.y)] : ["", ""])
