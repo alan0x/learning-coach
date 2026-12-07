@@ -36,24 +36,31 @@ export const create = (position, parameters) => ({ course_visual: position, cont
 /** A first-section create when two or more components are offered: its parameters under its component's name (decision A). */
 export const keyed = (position, feature, parameters) => ({ course_visual: position, content: { [feature]: parameters } });
 /**
- * A narration reply that writes a section's moments again as the section wrote them (its narration, delivery, focuses,
- * points, formulas and notes; a reusable one under reusable_board_creates): for a row whose subject is not the narration
- * a section with a computed mark is asked for (owner, 2026-12-07).
+ * The words a section wrote, as a chart-first words reply writes them (owner, 2026-12-07): each moment's narration,
+ * delivery, focuses, points, formulas and notes, in a list (no card actions); section 1 written in the first request's
+ * shape (`first`) has its reusable formulas and notes under reusable_board_creates, a later section keeps its own board
+ * items and practice. For a row whose subject is not the words, the runner answers a words request with the words its
+ * section's stubbed reply wrote.
  */
-export function echo(section) {
-  const moments = {};
+export function echo(section, first = true) {
   const board = { ...(section.reusable_board_creates ?? {}) };
-  section.moments.forEach((written, index) => {
-    const out = { narration: written.narration, delivery: written.delivery };
-    for (const key of ["focuses", "points"]) if (written[key]) out[key] = written[key];
+  const moments = section.moments.map((written, index) => {
+    const { visual_creates: _drawn, sets: _sets, ...out } = written;
+    if (!first) return out;
     for (const key of ["math_creates", "note_creates"]) {
       const own = (written[key] ?? []).filter((entry) => entry.reusable_item === undefined);
-      if (own.length) out[key] = own;
+      if (own.length) out[key] = own; else delete out[key];
       for (const { reusable_item: item, ...entry } of (written[key] ?? []).filter((each) => each.reusable_item !== undefined)) board[`item_${item}`] = { moment: index + 1, ...entry };
     }
-    moments[`moment_${index + 1}`] = out;
+    return out;
   });
-  return { moments, ...(Object.keys(board).length ? { reusable_board_creates: board } : {}) };
+  const { moments: _moments, course_visual_creates: _creates, reusable_board_creates: _board, ...rest } = section;
+  return { ...(first ? {} : rest), moments, ...(Object.keys(board).length ? { reusable_board_creates: board } : {}) };
+}
+/** A section's card actions only, as a chart-first actions reply writes them. */
+export function actionsOf(section, first = true) {
+  const moments = section.moments.map((written) => Object.fromEntries(Object.entries(written).filter(([key]) => (first ? ["visual_creates", "sets"] : ["sets"]).includes(key))));
+  return { moments, ...(!first && section.course_visual_creates ? { course_visual_creates: section.course_visual_creates } : {}) };
 }
 export const set = (position, parameter, value) => ({
   course_visual: position, parameter,

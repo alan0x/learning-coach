@@ -284,7 +284,7 @@ export interface StructuredModelRequest {
   thinkingLevel?: ThinkingLevel;
   signal?: AbortSignal;
   media?: { mimeType: "image/png" | "image/jpeg" | "image/webp"; data: string };
-  lessonPlanPart?: "bootstrap" | "outline" | "section" | "practice" | "visual_parameters" | "narration";
+  lessonPlanPart?: "bootstrap" | "outline" | "section" | "practice" | "visual_parameters" | "words";
   lessonPlanSection?: number;
   lessonPlanAttempt?: number;
 }

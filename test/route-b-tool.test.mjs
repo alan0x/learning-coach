@@ -56,7 +56,9 @@ test("through the tool: Jev's bar_chart line, scored first, makes the lesson rou
     for await (const chunk of request) body += chunk;
     bodies.push(body);
     const schema = JSON.parse(body).generationConfig.responseJsonSchema;
-    const content = schema.properties?.course ? bootstrap : schema.properties?.answer_activities ? { answer_activities: [] } : undefined;
+    // Chart first (owner, 2026-12-07): the bar chart computes its mean and median, so section 1's words are asked next.
+    const content = schema.properties?.course ? bootstrap : schema.properties?.answer_activities ? { answer_activities: [] }
+      : schema.properties?.moments ? { moments: [moment("Here are the votes.")] } : undefined;
     if (!content) unexpected.push(Object.keys(schema.properties ?? {}));
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(content ?? {}) }] } }] }));

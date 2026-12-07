@@ -167,8 +167,8 @@ const written = (args) => JSON.parse(JSON.stringify(args, (key, value) => (value
 
 test("the call passes to OLL as the model wrote it, and sets go through as written", () => {
   const bar = TABLE.bar;
-  // Section 1 turns the mean on: its narration is asked with the chart's values (route-b-narration.test.mjs).
-  assert.deepEqual(bar.calls, ["lesson-plan-bootstrap", "narration_1", "section_2"]);
+  // Chart first: each section's words follow its card actions, with what the chart computes (route-b-chart-first.test.mjs).
+  assert.deepEqual(bar.calls, ["lesson-plan-bootstrap", "words_1", "section_2", "words_2"]);
   assert.equal(bar.sections, 2);
   assert.equal(bar.variables, 0, "no lesson numbers");
   assert.deepEqual(bar.writes, [{ component: BAR, args: written(barArgs({ shown: 1 })) }]);
@@ -208,11 +208,12 @@ test("both components offered: the first request carries both signatures within 
 });
 
 test("the call's faults: asked for once, refused by name, or the picture withdrawn with the lesson kept", () => {
-  assert.deepEqual(TABLE.missing_then_given.calls, ["lesson-plan-bootstrap", "visual_parameters", "section_2"]);
+  assert.deepEqual(TABLE.missing_then_given.calls, ["lesson-plan-bootstrap", "words_1", "visual_parameters", "section_2", "words_2"]);
   assert.equal(TABLE.missing_then_given.writes.length, 1);
   assert.match(TABLE.unknown_argument.rejected[0].message, /has no parameter 'colour'/u);
   assert.equal(TABLE.unknown_argument.rejected[0].capability, BAR);
-  assert.deepEqual(TABLE.unknown_argument.calls, ["lesson-plan-bootstrap", "section_1", "section_2"]);
+  // Chart first: the words are asked before the card is compiled, so a refused call costs its words request too.
+  assert.deepEqual(TABLE.unknown_argument.calls, ["lesson-plan-bootstrap", "words_1", "section_1", "words_1", "section_2", "words_2"]);
   assert.equal(TABLE.text_for_a_number.rejected[0].code, "LESSON_PLAN_MODEL_NUMBER");
   assert.equal(TABLE.text_for_a_number.sections, 2);
   const later = TABLE.later_create_stays_wrong;
@@ -273,7 +274,9 @@ test("the outline's first_drawn_section places the picture: no section is asked 
   for (const name of ["solve_then_draw", "drawn_section_not_listed"]) {
     const row = TABLE[name];
     // The card is first drawn in the last section, so the practice-only request follows it (owner, 2026-12-07, A(a)).
-    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2", "practice_2"], name);
+    // The bar chart computes its mean and median, so its lesson is written chart first; the solution line's is not.
+    const chartFirst = name === "drawn_section_not_listed";
+    assert.deepEqual(row.calls, chartFirst ? ["lesson-plan-bootstrap", "words_1", "section_2", "words_2", "practice_2"] : ["lesson-plan-bootstrap", "section_2", "practice_2"], name);
     assert.deepEqual(row.rejected, [], name);
     assert.equal(row.sections, 2, name);
     assert.equal(row.writes.length, 1, name);

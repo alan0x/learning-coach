@@ -13,7 +13,7 @@ import {
   type LessonPlanOutline,
 } from "./lesson-plan.js";
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, isRouteBComputing, type RouteBComponent } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
@@ -766,7 +766,7 @@ export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered
   }
   return withinProviderBudget(vertexCompatible(object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
+    first_section: bootstrapFirstSectionShape(offered),
   }, ["outline", "first_section"])));
 }
 
@@ -776,7 +776,7 @@ export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0
   }
   const course = object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
+    first_section: bootstrapFirstSectionShape(offered),
   }, ["outline", "first_section"]);
   course.nullable = true;
   return withinProviderBudget(vertexCompatible(object({
@@ -792,7 +792,7 @@ export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCou
   }
   const course = object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
+    first_section: bootstrapFirstSectionShape(offered),
   }, ["outline", "first_section"]);
   course.nullable = true;
   return withinProviderBudget(vertexCompatible(object({
@@ -985,31 +985,78 @@ export function buildLessonPlanSectionDraftJsonSchema(
 }
 
 /**
- * A section's narration and board writing, its component cards already written (owner, 2026-12-07, after the 2B-1
- * confirming run): the section's own moment shape without its sets, one per moment it wrote (`moment_1` …, each
- * required, so every card action keeps its moment), and the outline's board items for the section, as its section
- * request has them.
+ * "Chart first, then words" (owner, 2026-12-07): a lesson offered a component whose card computes a value (the bar
+ * chart's and the dot plot's mean and median, the scatter plot's line of best fit; `isRouteBComputing`) writes its first
+ * section's card actions in the first request, and the section's words in the next, with what the cards compute after
+ * each action. Every other offer's first section is as before, byte for byte.
  */
-export function buildLessonPlanSectionNarrationJsonSchema(
+export function routeBChartFirst(offered: readonly LessonPlanCapability[]): boolean {
+  return offered.some(isRouteBComputing);
+}
+
+/** The first request's first section: in chart-first, each moment's card actions only (`visual_creates`, `sets`). */
+function bootstrapFirstSectionShape(offered: readonly LessonPlanCapability[]): LessonPlanJsonSchema {
+  const shape = lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true);
+  return routeBChartFirst(offered) ? cardActionsOnly(shape, ["visual_creates", ROUTE_B_SETS], false) : shape;
+}
+
+/**
+ * A section's moments with only the fields named (`keep`), none required (a moment with no card action is an empty
+ * object); with `courseCreates`, the section's `course_visual_creates` as its section request has them, and nothing else.
+ */
+function cardActionsOnly(shape: LessonPlanJsonSchema, keep: readonly string[], courseCreates: boolean): LessonPlanJsonSchema {
+  const properties = shape.properties as Record<string, LessonPlanJsonSchema>;
+  const moments = structuredClone(properties.moments as LessonPlanJsonSchema & { items: LessonPlanJsonSchema });
+  const momentProperties = moments.items.properties as Record<string, unknown>;
+  moments.items = object(Object.fromEntries(keep.filter((name) => name in momentProperties).map((name) => [name, momentProperties[name]])));
+  const creates = courseCreates ? properties.course_visual_creates : undefined;
+  return object({ moments, ...(creates ? { course_visual_creates: creates } : {}) }, ["moments", ...(creates ? ["course_visual_creates"] : [])]);
+}
+
+/** A chart-first section's card actions (a later section, or section 1 asked again): each moment's sets, and its creates. */
+export function buildLessonPlanSectionActionsJsonSchema(
   outlineValue: unknown,
   sectionIndex: number,
-  momentCount: number,
+  allowedNumberIndexes?: number[],
+): LessonPlanJsonSchema {
+  return vertexCompatible(cardActionsOnly(lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, false, allowedNumberIndexes), [ROUTE_B_SETS], true));
+}
+
+/**
+ * A chart-first section's words: its section request's shape without the card actions (no `course_visual_creates`, no
+ * `visual_creates` or `sets` in a moment), the moments as a list (one for each moment the actions wrote; the request
+ * states how many, and the program checks it, as the provider takes no list length). `activities`: the section's
+ * practice and questions too, as its section request has them; the first request's section has none.
+ */
+export function buildLessonPlanSectionWordsJsonSchema(
+  outlineValue: unknown,
+  sectionIndex: number,
+  activities: boolean,
+  allowedNumberIndexes?: number[],
+  taskNumberIndexes?: number[],
+  cardPositions?: number[],
+): LessonPlanJsonSchema {
+  return vertexCompatible(sectionWordsShape(outlineValue, sectionIndex, activities, allowedNumberIndexes, taskNumberIndexes, cardPositions));
+}
+
+function sectionWordsShape(
+  outlineValue: unknown,
+  sectionIndex: number,
+  activities: boolean,
   allowedNumberIndexes?: number[],
   taskNumberIndexes?: number[],
   cardPositions?: number[],
 ): LessonPlanJsonSchema {
   const shape = lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, false, allowedNumberIndexes, taskNumberIndexes, cardPositions);
-  const properties = shape.properties as Record<string, LessonPlanJsonSchema>;
-  const moment = structuredClone((properties.moments as { items: LessonPlanJsonSchema }).items);
-  const momentProperties = moment.properties as Record<string, unknown>;
+  const properties = { ...(shape.properties as Record<string, LessonPlanJsonSchema>) };
+  const moments = structuredClone(properties.moments as LessonPlanJsonSchema & { items: LessonPlanJsonSchema });
+  const momentProperties = moments.items.properties as Record<string, unknown>;
+  delete momentProperties.visual_creates;
   delete momentProperties[ROUTE_B_SETS];
-  moment.required = ((moment.required as string[] | undefined) ?? []).filter((name) => name in momentProperties);
-  const names = Array.from({ length: momentCount }, (_unused, index) => `moment_${index + 1}`);
-  const board = properties.reusable_board_creates;
-  return vertexCompatible(object({
-    moments: object(Object.fromEntries(names.map((name) => [name, moment])), names),
-    ...(board ? { reusable_board_creates: board } : {}),
-  }, ["moments", ...(board && ((shape.required as string[] | undefined) ?? []).includes("reusable_board_creates") ? ["reusable_board_creates"] : [])]));
+  properties.moments = moments;
+  delete properties.course_visual_creates;
+  const kept = activities ? properties : Object.fromEntries(Object.entries(properties).filter(([name]) => name === "moments" || name === "reusable_board_creates"));
+  return object(kept, ((shape.required as string[] | undefined) ?? []).filter((name) => name in kept));
 }
 
 function lessonPlanSectionDraftShapeJsonSchema(
