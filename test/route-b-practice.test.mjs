@@ -19,6 +19,13 @@ const barPractice = (targets, sets = [], first = drawn) => ({
     section_2: [{ moments: [moment("After class, try it.", { sets })], component_activities: targets }] },
 });
 
+// A two-section lesson whose card is first drawn in section 2, the last: the section reply, then the practice reply.
+const lastSectionCard = (practice) => ({
+  bootstrap: [{ outline: { ...outline([{ feature: "bar_chart", create: 2 }]), sections: [{ purpose: "S1", reusable_items: [{ kind: "board_item", board_kind: "note" }] }, { purpose: "S2" }] },
+    first_section: { moments: [moment("Votes.", { note_creates: [{ reusable_item: 1, content: { title: "Votes", items: ["Apple 3"] } }] })] } }],
+  section_2: [{ moments: [moment("Here.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: barArgs() } } } }, ...practice],
+});
+
 const TABLE = runScenarios([
   { name: "two_targets", keep_requests: true, ...barPractice([target(1, "rows.r2.value", 4), target(1, "show_mean", true)]) },
   // The chart's axis runs 0 to 6 for these votes: a bar past it is out of the learner's reach.
@@ -51,7 +58,8 @@ const TABLE = runScenarios([
   { name: "same_reply_card", offered: [BAR], replies: {
     bootstrap: [{ outline: { ...outline([{ feature: "bar_chart", create: 2 }]), sections: [{ purpose: "S1", reusable_items: [{ kind: "board_item", board_kind: "note" }] }, { purpose: "S2" }] },
       first_section: { moments: [moment("Votes.", { note_creates: [{ reusable_item: 1, content: { title: "Votes", items: ["Apple 3"] } }] })] } }],
-    section_2: [{ moments: [moment("Here.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: barArgs() } } }, component_activities: [target(1, "shown", 2)] }],
+    section_2: [{ moments: [moment("Here.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: barArgs() } } }, component_activities: [target(1, "shown", 2)] },
+      { component_activities: [] }],
   } },
   // More than four in a section, a malformed entry, a list that is no list: each lost alone, the section kept.
   { name: "six_targets", ...barPractice([1, 2, 3, 4, 6, 0].map((value) => target(1, "rows.r1.value", value))) },
@@ -69,6 +77,22 @@ const TABLE = runScenarios([
     bootstrap: [{ outline: outline([{ feature: "bar_chart" }], 3), first_section: drawn }],
     section_2: [{ moments: [moment("After class, try it.")], component_activities: [target(1, "rows.r2.value", 4)] }],
     section_3: [{ moments: [moment("Watch.")] }],
+  } },
+  // A card drawn in the lesson's last section (owner, 2026-12-07, A(a)): no section's request offers practice on it, so one
+  // practice-only request follows the last section, stating the card as the lesson leaves it.
+  { name: "last_section_card", keep_requests: true, offered: [BAR], replies: lastSectionCard([{ component_activities: [target(1, "shown", 2), target(1, "rows.r1.value", 9)] }]) },
+  { name: "last_section_card_none", offered: [BAR], replies: lastSectionCard([{ component_activities: [] }]) },
+  { name: "last_section_card_fails", offered: [BAR], replies: lastSectionCard(["not json"]) },
+  // The invitation (owner, 2026-12-07, C(a)): the last section's kept target says it after the section's last narration.
+  { name: "invitation_kept", keep_requests: true, ...barPractice([target(1, "rows.r2.value", 4, { invitation: "After class, make bananas 4." }), target(1, "show_mean", true, { invitation: "Then show the mean." })]) },
+  { name: "invitation_refused", ...barPractice([target(1, "rows.r1.value", 8, { invitation: "After class, make apples 8." })]) },
+  { name: "invitation_none", ...barPractice([]) },
+  { name: "invitation_malformed", ...barPractice([target(1, "rows.r2.value", 4, { invitation: "" })]) },
+  // An earlier section's request offers no invitation: its targets are settled only with the whole lesson.
+  { name: "invitation_earlier_section", keep_requests: true, offered: [BAR], replies: {
+    bootstrap: [{ outline: outline([{ feature: "bar_chart" }], 3), first_section: drawn }],
+    section_2: [{ moments: [moment("Next.")], component_activities: [target(1, "rows.r2.value", 4, { invitation: "After class, make bananas 4." })] }],
+    section_3: [{ moments: [moment("Last.")] }],
   } },
   // A lesson not of the route B protocol: the field is unknown.
   { name: "legacy_lesson", offered: [], replies: {
@@ -210,4 +234,55 @@ test("what a learner already has stays: every playable prefix's steps lead the f
       for (const task of prefix.task_objects) assert.deepEqual(task, row.final_tasks.find((each) => each.as === task.as), `${name}: task ${task.as}`);
     }
   }
+});
+
+test("a card first drawn in the last section gets one practice-only request after it, its targets checked as any (A(a))", () => {
+  const row = TABLE.last_section_card;
+  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2", "practice_2"]);
+  assert.deepEqual(targets(row), [["shown", 2]], JSON.stringify(leftOut(row)));
+  assert.deepEqual(leftOut(row).map((each) => each.reason), ["component_target_range"]);
+  const practice = row.requests.at(-1);
+  assert.equal(practice.section, 2);
+  const [card] = practice.prompt.component_cards;
+  assert.equal(card.course_visual, 1);
+  assert.equal(card.component, "bar_chart");
+  assert.ok(card.learner_range["rows.r1.value"]);
+  assert.deepEqual(Object.keys(practice.schema.properties), ["component_activities"], "targets only: no typed questions in a longer lesson");
+  assert.equal(practice.schema.properties.component_activities.items.properties.invitation, undefined, "no invitation: the section is delivered");
+  assert.ok(practice.prompt.lesson.taught.length >= 2, "what every section taught");
+  // No target, or a reply that fails: the lesson as it was, the request made once.
+  for (const name of ["last_section_card_none", "last_section_card_fails"]) {
+    assert.deepEqual(TABLE[name].tasks, [], name);
+    assert.equal(TABLE[name].sections, 2, name);
+    assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", "section_2", "practice_2"], name);
+    assert.deepEqual(TABLE[name].final_steps, TABLE.last_section_card.final_steps, `${name}: the steps do not change`);
+  }
+  // A card a later section's request offered gets no extra request.
+  assert.deepEqual(TABLE.two_targets.calls, ["lesson-plan-bootstrap", "section_2"]);
+  assert.deepEqual(TABLE.later_section_sets_it_told.calls, ["lesson-plan-bootstrap", "section_2", "section_3"]);
+});
+
+test("the last section's kept target says its invitation after the section's last narration; a refused one says nothing (C(a))", () => {
+  const said = (row) => row.final_steps.at(-1).beats.at(-1).say;
+  assert.equal(said(TABLE.invitation_kept), "After class, try it. After class, make bananas 4. Then show the mean.");
+  assert.equal(TABLE.invitation_kept.tasks.length, 2);
+  // A target OLL refuses leaves the step exactly as the same reply with no practice.
+  assert.deepEqual(TABLE.invitation_refused.tasks, []);
+  assert.deepEqual(TABLE.invitation_refused.final_steps, TABLE.invitation_none.final_steps);
+  // An invitation the plan cannot take goes alone, recorded; the target stays.
+  assert.equal(TABLE.invitation_malformed.tasks.length, 1);
+  assert.ok(leftOut(TABLE.invitation_malformed).some((each) => each.reason === "invitation_left_out"));
+  assert.equal(said(TABLE.invitation_malformed), "After class, try it.");
+  // The request: the last section's schema and text name the field; an earlier section's do not.
+  const last = TABLE.invitation_kept.requests.find((request) => request.section === 2);
+  assert.ok(last.schema.properties.component_activities.items.properties.invitation);
+  assert.match(last.system, /invitation/u);
+  const earlier = TABLE.invitation_earlier_section.requests.find((request) => request.section === 2);
+  assert.equal(earlier.schema.properties.component_activities.items.properties.invitation, undefined);
+  assert.doesNotMatch(earlier.system, /invitation/u);
+  // An earlier section's target keeps the task and says nothing extra.
+  const row = TABLE.invitation_earlier_section;
+  assert.equal(row.tasks.length, 1);
+  assert.equal(row.final_steps[1].beats.at(-1).say, "Next.");
+  assert.match(row.requests.find((request) => request.section === 3).system, /invitation/u);
 });

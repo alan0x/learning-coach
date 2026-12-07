@@ -269,7 +269,8 @@ test("a set's faults: the set alone is left out at once and recorded, with no mo
 test("the outline's first_drawn_section places the picture: no section is asked again to draw it", () => {
   for (const name of ["solve_then_draw", "drawn_section_not_listed"]) {
     const row = TABLE[name];
-    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2"], name);
+    // The card is first drawn in the last section, so the practice-only request follows it (owner, 2026-12-07, A(a)).
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2", "practice_2"], name);
     assert.deepEqual(row.rejected, [], name);
     assert.equal(row.sections, 2, name);
     assert.equal(row.writes.length, 1, name);

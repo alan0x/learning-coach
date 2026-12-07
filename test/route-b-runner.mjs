@@ -34,7 +34,7 @@ async function run(scenario) {
   }
   const actions = generated ? generated.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions) : [];
   return {
-    calls: requests.map((request) => request.part === "visual_parameters" ? "visual_parameters" : request.label === "lesson-plan-section" ? `section_${request.section}` : request.label),
+    calls: requests.map((request) => request.part === "visual_parameters" ? "visual_parameters" : request.part === "practice" ? `practice_${request.section}` : request.label === "lesson-plan-section" ? `section_${request.section}` : request.label),
     sections: generated?.lesson.steps.length,
     writes: writesOf(generated?.lesson),
     sets: actions.filter((action) => action.do === "set").map(({ target, value }) => ({ target: target.replace(/^.*?\./u, ""), value })),

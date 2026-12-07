@@ -530,6 +530,10 @@ function cardCollectionSchemas(
     : (outline.course_visuals ?? []).flatMap((visual, index) => (isRouteBCapability(visual.capability) && visual.create_section < sectionIndex
       && visual.use_sections.includes(sectionIndex) ? [index + 1] : []));
   if (drawnComponents.length) {
+    // The lesson's last section: its targets are settled when it is first delivered, so a kept one's spoken invitation
+    // (`invitation`) can join the section's last narration. An earlier section's targets are settled only with the
+    // whole lesson, after the section is delivered, and a delivered section never changes: no invitation there.
+    const last = sectionIndex === (outline.sections?.length ?? 0);
     practice[ROUTE_B_PRACTICE] = {
       type: "array",
       maxItems: 4,
@@ -540,6 +544,7 @@ function cardCollectionSchemas(
         on: { type: "boolean" },
         choice: { type: "string" },
         ...goalActivitySchema(),
+        ...(last ? { invitation: { type: "string" } } : {}),
       }, ["course_visual", "parameter", "goal", "hints"]),
     };
   }
@@ -910,19 +915,23 @@ function answerActivitiesSchema(): LessonPlanJsonSchema {
  * The practice-only request that follows a one-section lesson; with the component cards it drew (Phase 2A), also
  * practice targets on them, the value in the field its parameter's type names.
  */
-export function buildLessonPlanPracticeJsonSchema(componentPositions: readonly number[] = []): LessonPlanJsonSchema {
+export function buildLessonPlanPracticeJsonSchema(componentPositions: readonly number[] = [], withAnswers = true): LessonPlanJsonSchema {
   if (!componentPositions.length) return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
-  return vertexCompatible(practiceShape(componentPositions));
+  return vertexCompatible(practiceShape(componentPositions, withAnswers));
 }
 
 /** A practice reply's decimals read against the schema its request sent (`{ mantissa, scale }`, as a section's). */
-export function coerceLessonPlanPracticeModelNumbers(value: unknown, componentPositions: readonly number[], drops?: ModelNumberDrop[]): unknown {
-  return coerceModelNumbers(value, practiceShape(componentPositions), "$lessonPlanPractice", drops);
+export function coerceLessonPlanPracticeModelNumbers(value: unknown, componentPositions: readonly number[], drops?: ModelNumberDrop[], withAnswers = true): unknown {
+  return coerceModelNumbers(value, practiceShape(componentPositions, withAnswers), "$lessonPlanPractice", drops);
 }
 
-function practiceShape(componentPositions: readonly number[]): LessonPlanJsonSchema {
+/**
+ * `withAnswers`: the request after a one-section lesson also asks typed questions; the one after a longer route B lesson,
+ * for the component cards no section's request offered practice on (owner, 2026-12-07, A(a)), asks only targets.
+ */
+function practiceShape(componentPositions: readonly number[], withAnswers = true): LessonPlanJsonSchema {
   return object({
-    answer_activities: answerActivitiesSchema(),
+    ...(withAnswers ? { answer_activities: answerActivitiesSchema() } : {}),
     [ROUTE_B_PRACTICE]: {
       type: "array",
       maxItems: 4,
@@ -935,7 +944,7 @@ function practiceShape(componentPositions: readonly number[]): LessonPlanJsonSch
         ...goalActivitySchema(),
       }, ["course_visual", "parameter", "goal", "hints"]),
     },
-  }, ["answer_activities"]);
+  }, [withAnswers ? "answer_activities" : ROUTE_B_PRACTICE]);
 }
 
 export function buildLessonPlanSectionDraftJsonSchema(

@@ -538,6 +538,11 @@ export type LessonPlanStudentActivity =
     hints: string[];
     hint_after_attempts?: number;
     success_message?: string;
+    /**
+     * Said after the section's last narration when the target becomes a task (owner, 2026-12-07, C(a)): an invitation
+     * is never spoken for a task the lesson does not have. Only a target the lesson's last section writes has one.
+     */
+    invitation?: string;
   }
   | {
     kind: "scene3d_view";
@@ -1413,7 +1418,8 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
       } else if (activity.kind === "component_target") {
         // The value's field, the parameter and the target are the compiler's to check by the signature and OLL's own
         // check, so a fault leaves only this task out, recorded; a slot no component card fills is left out the same way.
-        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "prompt", "hints", "hint_after_attempts", "success_message"], activityPath);
+        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
+        if (activity.invitation !== undefined) nonEmptyString(activity.invitation, `${activityPath}.invitation`, 480);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         if (typeof activity.parameter !== "string") fail("LESSON_PLAN_ACTIVITY", `${activityPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
       } else if (activity.kind === "scene3d_view") {

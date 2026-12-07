@@ -1124,7 +1124,14 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           allowed_operations: [{ kind: "parameter_change", node: entry.alias, parameter: activity.parameter }],
           completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value },
         } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
-        if (tasks.length > before) componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value }]);
+        if (tasks.length > before) {
+          componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value }]);
+          // Its invitation joins the section's last narration only now that it is a task (owner, 2026-12-07, C(a)).
+          if (activity.invitation) {
+            const beat = steps[sectionOffset]?.beats.at(-1);
+            if (beat) beat.say = joinSpoken(beat.say, namedNumbers(activity.invitation, plan));
+          }
+        }
         return;
       }
       if (activity.kind === "card_practice") {
@@ -1493,4 +1500,10 @@ export function compileAndValidateLessonPlan(value: unknown, options: CompileLes
     fail("LESSON_PLAN_OLL_SEMANTIC", "$lesson", error instanceof Error ? error.message : "compiled OLL failed semantic validation");
   }
   return compiled;
+}
+
+/** A sentence said after a narration: a space between them unless the narration ends in a CJK mark or has none. */
+function joinSpoken(said: string | undefined, more: string): string {
+  if (!said?.trim()) return more;
+  return /[\u3000-\u303f\uff00-\uffef\u4e00-\u9fff]$/u.test(said.trimEnd()) ? `${said.trimEnd()}${more}` : `${said.trimEnd()} ${more}`;
 }
