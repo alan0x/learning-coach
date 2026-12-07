@@ -1,0 +1,352 @@
+// The data-chart family as route B components (Phase 2B-1; OLL decision 0034). Free table: for each new component, the
+// argument combinations its signature allows (fewest and most rows, every optional parameter left out and written, shown
+// at 0, 1 and all, every switch, every choice, every optional row field, a value at each end of its range, the longest
+// text) are written by a stubbed reply and run through the real generation path to a compiled lesson (OLL's own checks
+// at compile), with no model call. The rows are generated from OLL's signatures (the one source), so a signature change
+// reaches the table. Then: every adjustable parameter set in a later section, each later section told the card's
+// computed facts as OLL computes them, mixed offers (a new component beside the bar chart, two new components, three in
+// one lesson, Jev's top 3 across families), the Jev lines as OLL writes them, and the provider's schema budget for every
+// offer of up to three route B components.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { FIRST_PARTY_COMPONENTS, callComponent, componentCardFacts, planLessonSet } from "octos-lesson-language";
+import { SHARED_COMPONENT_LINES } from "octos-lesson-language/plugin-shared";
+import { BAR, barArgs, create, d, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
+import { ROUTE_B_JEV_LINES } from "../scripts/eval-math-expressiveness.mjs";
+
+const api = await import(new URL("../lesson-plan.js", import.meta.url));
+
+const NEW = ["shared/dot_plot@1", "shared/line_graph@1", "shared/scatter_plot@1", "shared/picture_graph@1"];
+const DOT = NEW[0], LINE = NEW[1], SCATTER = NEW[2], PICTURE = NEW[3];
+const definitionOf = (component) => FIRST_PARTY_COMPONENTS.find((each) => `${each.id}@${each.major}` === component);
+const featureOf = (component) => api.ROUTE_B_NAMES[component];
+const PRACTICE = { answer_activities: [] };
+
+// --- Arguments from a signature ------------------------------------------------------------------------------------
+/** A field's value in row `index` (in range, distinct x for a scatter plot, increasing x on a line graph). */
+function fieldValue(field, index) {
+  if (field.type === "text") return `${field.name} ${index + 1}`;
+  if (field.type === "integer") return Math.max(field.allowed?.min ?? 0, index + 2);
+  if (field.name === "x") return 1990 + 5 * index;
+  return Number((index + 1 + (index % 3) * 0.25).toFixed(2));
+}
+function rowsOf(parameter, count, { optionalFields = false } = {}) {
+  return Array.from({ length: count }, (_unused, index) => Object.fromEntries(parameter.rows.fields
+    .filter((field) => field.required || optionalFields)
+    .map((field) => [field.name, fieldValue(field, index)])));
+}
+/** A parameter's value when it is written (the most rows; a switch on; the first choice). */
+function parameterValue(parameter, rows) {
+  switch (parameter.type) {
+    case "rows": return rowsOf(parameter, Math.min(parameter.allowed?.max_rows ?? 3, 3));
+    case "text": return parameter.name;
+    case "boolean": return true;
+    case "choice": return parameter.allowed.choices[0];
+    case "integer": return parameter.name === "shown" ? rows : Math.min(parameter.allowed?.max ?? 2, 2);
+    case "number": return 0.5;
+  }
+}
+const rowsParameter = (definition) => definition.signature.find((parameter) => parameter.type === "rows");
+/** The plain arguments: required parameters only, three rows (or the fewest allowed). */
+function requiredArgs(definition, count = 3) {
+  const list = rowsParameter(definition);
+  return Object.fromEntries(definition.signature.filter((parameter) => parameter.required)
+    .map((parameter) => [parameter.name, parameter === list ? rowsOf(list, Math.max(count, list.allowed?.min_rows ?? 1)) : parameterValue(parameter, count)]));
+}
+/** Every argument combination the table runs for one component, by name. */
+function combinations(definition) {
+  const list = rowsParameter(definition);
+  const base = requiredArgs(definition);
+  const count = base[list.name].length;
+  const out = { required_only: base };
+  out.every_optional = Object.fromEntries(definition.signature.map((parameter) => [parameter.name, parameter === list ? base[list.name] : parameter.required ? base[parameter.name] : parameterValue(parameter, count)]));
+  out.fewest_rows = { ...base, [list.name]: rowsOf(list, list.allowed.min_rows) };
+  out.most_rows = { ...base, [list.name]: rowsOf(list, list.allowed.max_rows) };
+  for (const shown of [0, 1, count]) out[`shown_${shown}`] = { ...base, shown };
+  const switches = definition.signature.filter((parameter) => parameter.type === "boolean");
+  for (const parameter of switches) out[`${parameter.name}_alone`] = { ...base, [parameter.name]: true };
+  out.every_switch_off = { ...base, ...Object.fromEntries(switches.map((parameter) => [parameter.name, false])) };
+  for (const parameter of definition.signature.filter((each) => each.type === "choice")) {
+    for (const choice of parameter.allowed.choices) out[`${parameter.name}_${choice}`] = { ...base, [parameter.name]: choice };
+  }
+  if (list.rows.fields.some((field) => !field.required)) out.optional_row_fields = { ...base, [list.name]: rowsOf(list, count, { optionalFields: true }) };
+  for (const field of list.rows.fields.filter((each) => (each.type === "number" || each.type === "integer") && each.access === "adjustable")) {
+    for (const end of ["min", "max"]) {
+      const rows = structuredClone(base[list.name]);
+      rows[0][field.name] = field.allowed[end];
+      out[`${field.name}_at_${end}`] = { ...base, [list.name]: rows };
+    }
+  }
+  for (const parameter of definition.signature.filter((each) => each.type === "number" || (each.type === "integer" && each.name !== "shown"))) {
+    for (const end of ["min", "max"]) if (parameter.allowed?.[end] !== undefined) out[`${parameter.name}_at_${end}`] = { ...base, [parameter.name]: parameter.allowed[end] };
+  }
+  const longest = definition.signature.filter((each) => each.type === "text" && each.allowed?.max_length);
+  out.longest_text = { ...base, ...Object.fromEntries(longest.map((parameter) => [parameter.name, "W".repeat(parameter.allowed.max_length)])) };
+  return out;
+}
+
+/** The arguments as the provider writes them: every number of a number type as { mantissa, scale }. */
+function written(definition, args) {
+  const typed = (parameter, value) => parameter.type === "number" ? d(value)
+    : parameter.type === "rows" ? value.map((row) => Object.fromEntries(Object.entries(row).map(([name, field]) => [name, typed(parameter.rows.fields.find((each) => each.name === name), field)])))
+      : value;
+  return Object.fromEntries(Object.entries(args).map(([name, value]) => [name, typed(definition.signature.find((parameter) => parameter.name === name), value)]));
+}
+const oneSection = (component, args) => ({
+  offered: [component],
+  replies: { bootstrap: [{ outline: outline([{ feature: featureOf(component) }], 1), first_section: { moments: [moment("Here is the chart.", { visual_creates: [create(1, written(definitionOf(component), args))] })] } }], section_1: [PRACTICE] },
+});
+
+// --- The table -----------------------------------------------------------------------------------------------------
+const SINGLE = [];
+for (const component of NEW) for (const [name, args] of Object.entries(combinations(definitionOf(component)))) SINGLE.push({ name: `${featureOf(component)}:${name}`, component, args });
+
+/** A two-section lesson: section 1 draws the card with one item shown and sets the mean on where it has one; section 2 sets every adjustable parameter. */
+function laterSetsLesson(component) {
+  const definition = definitionOf(component);
+  const list = rowsParameter(definition);
+  const args = { ...requiredArgs(definition), shown: 1 };
+  const count = args[list.name].length;
+  const first = definition.signature.some((parameter) => parameter.name === "show_mean") ? [["show_mean", true]] : [];
+  const later = [
+    ["shown", count],
+    ...definition.signature.filter((parameter) => parameter.type === "boolean" && parameter.name !== "show_mean").map((parameter) => [parameter.name, true]),
+    ...list.rows.fields.filter((field) => field.access === "adjustable").map((field) => [`${list.name}.r2.${field.name}`, field.type === "integer" ? 7 : 7.5]),
+    ...definition.signature.filter((parameter) => parameter.type === "number" && parameter.access === "adjustable").map((parameter) => [parameter.name, 1]),
+  ];
+  return { component, args, first, later };
+}
+const LATER = NEW.map(laterSetsLesson);
+
+const TABLE = runScenarios([
+  ...SINGLE.map(({ name, component, args }) => ({ name, ...oneSection(component, args) })),
+  ...LATER.map(({ component, args, first, later }) => ({
+    name: `later:${featureOf(component)}`, keep_requests: true, offered: [component],
+    replies: {
+      bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [
+        moment("The first one.", { visual_creates: [create(1, written(definitionOf(component), args))] }),
+        ...(first.length ? [moment("Its mean.", { sets: first.map(([parameter, value]) => set(1, parameter, value)) })] : []),
+      ] } }],
+      section_2: [{ moments: [moment("Now the rest.", { sets: later.map(([parameter, value]) => set(1, parameter, value)) })] }],
+    },
+  })),
+  // Mixed offers. A new component beside the bar chart; two new components; three in one lesson, each drawn.
+  { name: "mixed:bar_and_dot", keep_requests: true, offered: [BAR, DOT], replies: { section_1: [PRACTICE], bootstrap: [{
+    outline: outline([{ feature: "bar_chart" }, { feature: "dot_plot", relation: "supporting", related: 1 }], 1),
+    first_section: { moments: [moment("Two pictures.", { visual_creates: [create(1, barArgs({ show_table: true })), create(2, written(definitionOf(DOT), requiredArgs(definitionOf(DOT))))] })] },
+  }] } },
+  { name: "mixed:line_and_scatter", keep_requests: true, offered: [LINE, SCATTER], replies: { section_1: [PRACTICE], bootstrap: [{
+    outline: outline([{ feature: "line_graph" }, { feature: "scatter_plot", relation: "supporting", related: 1 }], 1),
+    first_section: { moments: [moment("Two pictures.", { visual_creates: [create(1, written(definitionOf(LINE), requiredArgs(definitionOf(LINE)))), create(2, written(definitionOf(SCATTER), { ...requiredArgs(definitionOf(SCATTER)), show_best_fit: true }))] })] },
+  }] } },
+  { name: "mixed:three_new", keep_requests: true, offered: [DOT, LINE, PICTURE], replies: { section_1: [PRACTICE], bootstrap: [{
+    outline: outline([{ feature: "dot_plot" }, { feature: "line_graph", relation: "supporting", related: 1 }, { feature: "picture_graph", relation: "supporting", related: 1 }], 1),
+    first_section: { moments: [moment("Three pictures.", { visual_creates: [NEW.filter((each) => each !== SCATTER).map((component, index) => create(index + 1, written(definitionOf(component), requiredArgs(definitionOf(component)))))].flat() })] },
+  }] } },
+  // The bar chart and the picture graph share `rows`: the bar chart offered first still takes 2.5, the picture graph a
+  // whole number, and a picture graph's 4.5 is refused by name (OLL's signature), asked for once more, the lesson kept.
+  { name: "mixed:bar_then_picture", keep_requests: true, offered: [BAR, PICTURE], replies: { section_1: [PRACTICE], bootstrap: [{
+    outline: outline([{ feature: "bar_chart" }, { feature: "picture_graph", relation: "supporting", related: 1 }], 1),
+    first_section: { moments: [moment("Two pictures.", { visual_creates: [create(1, barArgs({ rows: [{ label: "A", value: d(2.5) }, { label: "B", value: d(4) }] })), create(2, { rows: [{ label: "A", value: d(3) }, { label: "B", value: d(5) }], value_label: "Books" })] })] },
+  }] } },
+  { name: "mixed:picture_count_not_whole", offered: [BAR, PICTURE], replies: {
+    bootstrap: [{ outline: outline([{ feature: "bar_chart" }, { feature: "picture_graph", relation: "supporting", related: 1 }], 1),
+      first_section: { moments: [moment("Two pictures.", { visual_creates: [create(1, barArgs()), create(2, { rows: [{ label: "A", value: d(4.5) }], value_label: "Books" })] })] } }],
+    section_1: [{ moments: [moment("Two pictures.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: barArgs() } }, visual_2: { moment: 1, content: { parameters: { rows: [{ label: "A", value: 4 }], value_label: "Books" } } } } }, PRACTICE],
+  } },
+  // The line graph's x on some points only is refused by name (OLL), asked for once more.
+  { name: "line:x_on_some_points", offered: [LINE], replies: {
+    bootstrap: [{ outline: outline([{ feature: "line_graph" }], 1), first_section: { moments: [moment("A", { visual_creates: [create(1, { points: [{ label: "A", value: d(1), x: d(1990) }, { label: "B", value: d(2) }], value_label: "V" })] })] } }],
+    section_1: [{ moments: [moment("A")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: { points: [{ label: "A", value: d(1) }, { label: "B", value: d(2) }], value_label: "V" } } } } }, PRACTICE],
+  } },
+]);
+
+const plain = (value) => JSON.parse(JSON.stringify(value, (_key, each) => (each && typeof each === "object" && "mantissa" in each ? each.mantissa / 10 ** each.scale : each)));
+
+test("the family: four components joined to route B, each read from its Jev line, each with a guide naming no control", () => {
+  assert.deepEqual(api.ROUTE_B_COMPONENTS, [BAR, "math/number_line_solution@1", ...NEW]);
+  assert.deepEqual(NEW.map(featureOf), ["dot_plot", "line_graph", "scatter_plot", "picture_graph"]);
+  for (const component of NEW) {
+    assert.ok(definitionOf(component), component);
+    assert.equal(api.RECIPE_PLUGIN[component], "shared");
+    const guidance = api.routeBGuidance(component);
+    // The guide, then the signature's parameters as OLL states them; a list's address (r1, r2 …) is the request's own line.
+    assert.match(guidance, / Parameters: /u);
+    for (const parameter of definitionOf(component).signature) assert.ok(guidance.includes(`${parameter.name}: ${parameter.meaning}`), `${component} ${parameter.name}`);
+    assert.doesNotMatch(guidance.split(" Parameters: ")[0], /滑块|按钮|拖动|点击|slider|button|drag|click/iu);
+  }
+  // The bar chart's table (shared 0.4.0) is in its signature as offered.
+  assert.match(api.routeBGuidance(BAR), /show_table: /u);
+  assert.deepEqual(Object.keys(api.routeBSchemaProperties(BAR)).at(-1), "show_table");
+});
+
+test("Jev's lines of the four are OLL's own, kept apart as route B lines until the production lines hold them", async () => {
+  const trialLines = JSON.parse(await readFile(new URL("../eval/jev-component-lines-trial.json", import.meta.url), "utf8"));
+  for (const line of ["bar_chart", ...NEW.map(featureOf)]) assert.equal(trialLines[line], SHARED_COMPONENT_LINES[line], line);
+  assert.deepEqual(Object.keys(trialLines), ["bar_chart", ...NEW.map(featureOf)]);
+  // The eval scripts ask Jev with them (eval-math-expressiveness.mjs, eval-trial-recipe-speed.mjs).
+  assert.deepEqual([...ROUTE_B_JEV_LINES], Object.keys(trialLines));
+});
+
+test("every argument combination of each signature compiles, with no more call and nothing left out", () => {
+  const failed = SINGLE.filter(({ name }) => TABLE[name].error || TABLE[name].rejected.length || TABLE[name].adjustments.length || TABLE[name].writes.length !== 1);
+  assert.deepEqual(failed.map(({ name }) => [name, TABLE[name].error?.message ?? TABLE[name].rejected[0]?.message ?? TABLE[name].adjustments[0]?.detail ?? `${TABLE[name].writes.length} writes`]), []);
+  for (const { name, component, args } of SINGLE) {
+    assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", "practice_1"], name);
+    // Passed to OLL as written: nothing filled in, renamed or settled by Coach.
+    assert.deepEqual(TABLE[name].writes, [{ component, args: plain(written(definitionOf(component), args)) }], name);
+  }
+  // The table's size, per component: a change to a signature changes it, and this line says so.
+  assert.deepEqual(Object.fromEntries(NEW.map((component) => [featureOf(component), SINGLE.filter((row) => row.component === component).length])),
+    { dot_plot: 16, line_graph: 14, scatter_plot: 19, picture_graph: 14 });
+});
+
+test("a later section sets every adjustable parameter, and is told each card's computed facts as OLL computes them", () => {
+  for (const { component, args, first, later } of LATER) {
+    const row = TABLE[`later:${featureOf(component)}`];
+    assert.deepEqual(row.rejected, [], component);
+    assert.deepEqual(row.adjustments, [], component);
+    assert.deepEqual(row.sets.map(({ target }) => target), [...first, ...later].map(([parameter]) => parameter), component);
+    // The section that draws the card is told no facts (they do not exist before its call); section 2 is, of the card as
+    // section 1 left it, read with OLL's componentCardFacts (fact meaning, then the chart's text).
+    const [bootstrap, section2] = row.requests;
+    assert.doesNotMatch(bootstrap.prompt.visuals_for_section ? JSON.stringify(bootstrap.prompt.visuals_for_section) : "", /"computed"/u);
+    let card = callComponent({ component, args });
+    for (const [parameter, value] of first) card = planLessonSet(definitionOf(component), card, parameter, value).card;
+    const expected = componentCardFacts(card).map((fact) => (fact.text ? `${fact.meaning}: ${fact.text}` : fact.meaning));
+    const visual = section2.prompt.visuals_for_section[0];
+    assert.equal(visual.mode, "reuse");
+    assert.deepEqual(visual.computed, expected, component);
+    assert.ok(expected.length > 0, component);
+  }
+  // As the chart writes them: one dot drawn, its mean the one value; the scatter plot has no best fit with one point.
+  const dot = TABLE["later:dot_plot"].requests[1].prompt.visuals_for_section[0].computed;
+  assert.equal(dot[0], "how many values are drawn as dots, the first ones in order, of 3: 1");
+  assert.match(dot[1], /^the mean of the 1 values drawn, as the chart writes it: 1$/u);
+  assert.ok(dot.some((fact) => fact.startsWith("the mean of all 3 values")), JSON.stringify(dot));
+  assert.match(TABLE["later:scatter_plot"].requests[1].prompt.visuals_for_section[0].computed[1], /^no line of best fit: /u);
+});
+
+test("the bar chart's later section is told its mean and median; a set in section 1 moves them; the solution line has none", () => {
+  const rows = runScenarios([
+    { name: "bar", keep_requests: true, offered: [BAR], replies: {
+      bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: { moments: [
+        moment("Two bars.", { visual_creates: [create(1, barArgs({ shown: 2 }))] }),
+        moment("The second bar grows.", { sets: [set(1, "rows.r2.value", 9)] }),
+      ] } }],
+      section_2: [{ moments: [moment("The mean.", { sets: [set(1, "show_mean", true)] })] }],
+    } },
+    { name: "solution", keep_requests: true, offered: ["math/number_line_solution@1"], replies: {
+      bootstrap: [{ outline: outline([{ feature: "number_line_solution" }]), first_section: { moments: [moment("A", { visual_creates: [create(1, { relation: "x>a", a: d(2) })] })] } }],
+      section_2: [{ moments: [moment("B", { sets: [set(1, "a", 3)] })] }],
+    } },
+  ]);
+  assert.deepEqual(rows.bar.requests[1].prompt.visuals_for_section[0].computed, [
+    "how many bars are drawn, the first ones in order, of 3: 2",
+    "the mean of the 2 bars drawn, as the chart writes it: 6",
+    "the median of the 2 bars drawn, as the chart writes it: 6",
+    "the mean of all 3 bars, which the chart writes once every bar is drawn: 4.67",
+    "the median of all 3 bars, which the chart writes once every bar is drawn: 3",
+  ]);
+  const solution = rows.solution.requests[1].prompt.visuals_for_section[0];
+  assert.equal(solution.mode, "reuse");
+  assert.equal("computed" in solution, false);
+});
+
+test("mixed offers: a new component beside the bar chart, two new ones, three in one lesson; shared names take either's values", () => {
+  for (const name of ["mixed:bar_and_dot", "mixed:line_and_scatter", "mixed:three_new", "mixed:bar_then_picture"]) {
+    assert.deepEqual(TABLE[name].rejected, [], name);
+    assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", "practice_1"], name);
+  }
+  assert.deepEqual(TABLE["mixed:bar_and_dot"].writes.map(({ component }) => component), [BAR, DOT]);
+  assert.equal(TABLE["mixed:bar_and_dot"].writes[0].args.show_table, true);
+  assert.deepEqual(TABLE["mixed:three_new"].writes.map(({ component }) => component), [DOT, LINE, PICTURE]);
+  assert.deepEqual(TABLE["mixed:bar_then_picture"].writes.map(({ args }) => args.rows.map((row) => row.value)), [[2.5, 4], [3, 5]]);
+  // The request offering both lists one `rows` whose value is any number (the bar chart's), whichever is offered first.
+  const rowsOfRequest = (row) => JSON.stringify(row.requests[0].schema).match(/"rows":\{"type":"array","items":\{[^]*?"required":\[[^\]]*\]\}\}/u)?.[0];
+  assert.match(rowsOfRequest(TABLE["mixed:bar_then_picture"]), /"value":\{"\$ref":"#\/\$defs\/modelDecimal"\}/u);
+  for (const pair of [[BAR, PICTURE], [PICTURE, BAR]]) {
+    const schema = JSON.stringify(api.buildLessonPlanBootstrapJsonSchema(2, pair));
+    assert.match(schema, /"rows":\{"type":"array","items":\{"type":"object","additionalProperties":false,"properties":\{"label":\{"type":"string"\},"value":\{"\$ref":"#\/\$defs\/modelDecimal"\}\},"required":\["label","value"\]\}\}/u, pair.join(" + "));
+  }
+  // A picture graph's count of 4.5 is refused by name, asked for once more; the lesson keeps both pictures.
+  const notWhole = TABLE["mixed:picture_count_not_whole"];
+  assert.equal(notWhole.rejected[0].capability, PICTURE);
+  assert.match(notWhole.rejected[0].path, /rows/u);
+  assert.deepEqual(notWhole.writes.map(({ component }) => component), [BAR, PICTURE]);
+  const someX = TABLE["line:x_on_some_points"];
+  assert.equal(someX.rejected[0].capability, LINE);
+  assert.deepEqual(someX.writes.map(({ args }) => args.points.map((point) => point.x)), [[undefined, undefined]]);
+});
+
+test("every two route B components that share a parameter name merge to one schema, whichever is offered first", () => {
+  const canonical = (value) => JSON.stringify(value, (_key, each) => (Array.isArray(each) && each.every((item) => typeof item === "string") ? [...each].sort() : each));
+  const shared = [];
+  for (const [index, left] of api.ROUTE_B_COMPONENTS.entries()) for (const right of api.ROUTE_B_COMPONENTS.slice(index + 1)) {
+    const a = api.routeBSchemaProperties(left), b = api.routeBSchemaProperties(right);
+    for (const name of Object.keys(a).filter((each) => each in b)) {
+      if (JSON.stringify(a[name]) === JSON.stringify(b[name])) continue;
+      shared.push(`${featureOf(left)}/${featureOf(right)} ${name}`);
+      assert.equal(canonical(api.mergeRouteBParameterSchemas(a[name], b[name])), canonical(api.mergeRouteBParameterSchemas(b[name], a[name])), `${left} ${right} ${name}`);
+    }
+  }
+  // The names two components declare differently today: the bar chart's and the picture graph's rows, the two orders of
+  // label_style's choices.
+  assert.deepEqual(shared, ["bar_chart/picture_graph rows", "number_line_solution/dot_plot label_style"]);
+});
+
+test("Jev's top 3 across families: the family of the first line decides; a new line below a legacy first is dropped and recorded", () => {
+  const scope = (scores) => {
+    const each = api.componentScopeFor(scores);
+    return { protocol: each.protocol, picked: each.picked.map(({ component }) => component), dropped: each.dropped_by_protocol.map(({ line }) => line) };
+  };
+  assert.deepEqual(scope({ dot_plot: 0.5, function_plot: 0.3, scatter_plot: 0.15, picture_graph: 0.05 }),
+    { protocol: "route_b", picked: [DOT, SCATTER, PICTURE], dropped: ["function_plot"] });
+  assert.deepEqual(scope({ function_plot: 0.6, line_graph: 0.3, number_line: 0.1 }),
+    { protocol: "legacy", picked: ["function_plot", "number_line"], dropped: ["line_graph"] });
+  assert.deepEqual(scope({ scatter_plot: 0.4, bar_chart: 0.3, number_line_solution: 0.2, dot_plot: 0.1 }),
+    { protocol: "route_b", picked: [SCATTER, BAR, "math/number_line_solution@1"], dropped: [] });
+  // A tie within route B goes to the earlier component; across families, to the legacy catalog.
+  assert.deepEqual(scope({ dot_plot: 0.5, bar_chart: 0.5 }).picked, [BAR, DOT]);
+  assert.deepEqual(scope({ line_graph: 0.5, function_plot: 0.5 }), { protocol: "legacy", picked: ["function_plot"], dropped: ["line_graph"] });
+});
+
+// The provider's schema budget (test/provider-schema-budget.test.mjs): every first request Coach can send is within it.
+// A route B lesson is offered at most COMPONENT_PICK_MAX route B components; here every such offer, in every first
+// request variant, as sent, and a later section's request drawing each component and drawing three at once.
+const BOOTSTRAPS = ["buildLessonPlanBootstrapJsonSchema", "buildLessonPlanAdmissionBootstrapJsonSchema", "buildCameraLessonPlanAdmissionBootstrapJsonSchema"];
+const OUTLINES = ["buildLessonPlanOutlineJsonSchema", "buildLessonPlanAdmissionOutlineJsonSchema", "buildCameraLessonPlanAdmissionOutlineJsonSchema"];
+const PART_COUNTS = [0, 1, 2, 3, 8, 64];
+test("every offer of up to three route B components keeps every first request within the provider's budget", () => {
+  const build = (builder, parts, offered) => BOOTSTRAPS.includes(builder) ? api[builder](parts, offered) : api[builder](parts, [], offered);
+  const offers = [];
+  const all = api.ROUTE_B_COMPONENTS;
+  for (let a = 0; a < all.length; a += 1) {
+    offers.push([all[a]]);
+    for (let b = a + 1; b < all.length; b += 1) {
+      offers.push([all[a], all[b]]);
+      for (let c = b + 1; c < all.length; c += 1) offers.push([all[a], all[b], all[c]]);
+    }
+  }
+  assert.equal(offers.length, 6 + 15 + 20);
+  assert.equal(api.COMPONENT_PICK_MAX, 3);
+  let largest = { bytes: 0 };
+  const over = [];
+  for (const offered of offers) for (const builder of [...BOOTSTRAPS, ...OUTLINES]) for (const parts of PART_COUNTS) {
+    const schema = build(builder, parts, offered);
+    const bytes = api.inlinedSchemaBytes(schema);
+    if (bytes > largest.bytes) largest = { bytes, offered, builder, parts, opened: /modelDecimalOpen/u.test(JSON.stringify(schema)) };
+    if (bytes > api.PROVIDER_SCHEMA_BUDGET_BYTES) over.push(`${offered.join(" + ")} ${builder}(${parts}): ${bytes} B`);
+  }
+  assert.deepEqual(over, []);
+  // The largest: the three largest signatures together, in the camera admission bootstrap (recorded for the report).
+  assert.ok(largest.bytes <= api.PROVIDER_SCHEMA_BUDGET_BYTES, JSON.stringify(largest));
+  assert.equal(largest.opened, false, "no first section's decimals opened");
+  // A later section: each component's own request, and the three-component lesson's first request.
+  for (const { component } of LATER) {
+    const later = TABLE[`later:${featureOf(component)}`].requests[1];
+    assert.ok(api.inlinedSchemaBytes(later.schema) <= api.PROVIDER_SCHEMA_BUDGET_BYTES, component);
+  }
+  assert.ok(api.inlinedSchemaBytes(TABLE["mixed:three_new"].requests[0].schema) <= api.PROVIDER_SCHEMA_BUDGET_BYTES);
+});

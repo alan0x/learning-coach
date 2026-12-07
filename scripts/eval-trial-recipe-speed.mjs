@@ -48,7 +48,7 @@ import { judgeSolids } from "./solids-judge.mjs";
 import { judgeFractions } from "./fraction-judge.mjs";
 import { judgeTradingMat } from "./base-ten-judge.mjs";
 import { refuseWithoutScores } from "./no-scores-guard.mjs";
-import { jevComponents } from "./eval-math-expressiveness.mjs";
+import { ROUTE_B_JEV_LINES, jevComponents } from "./eval-math-expressiveness.mjs";
 import { profileJev } from "./eval-subject-routing.mjs";
 
 // With Jev scores (Phase 2A) the lessons are offered what Jev picks, so the guard lets the run go.
@@ -759,8 +759,9 @@ async function main() {
   if (jevProfile && jevStubFile) throw new Error("--jev-profile and --jev-stub-scores cannot be used together");
   const maxJevCalls = Number(option("--max-jev-calls", "30"));
   if (!Number.isInteger(maxJevCalls) || maxJevCalls < 0) throw new Error("--max-jev-calls must be a whole number");
-  // The bar chart's Jev line joins the question until it is in eval/jev-component-lines.json (Phase 2A, decision 5).
-  const jevClient = jevProfile ? jevComponents({ ...(await profileJev(resolve(jevProfile))), trials: ["bar_chart"] })
+  // Route B's Jev lines join the question until they are in eval/jev-component-lines.json (Phase 2A, decision 5; the
+  // data-chart family's since Phase 2B-1).
+  const jevClient = jevProfile ? jevComponents({ ...(await profileJev(resolve(jevProfile))), trials: [...ROUTE_B_JEV_LINES] })
     : jevStubFile ? stubJev(JSON.parse(await readFile(resolve(jevStubFile), "utf8"))) : undefined;
   const jevCases = caseJev(jevClient, maxJevCalls);
   const jevFor = (item) => jevCases.forCase(item);
