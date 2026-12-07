@@ -86,6 +86,23 @@ const TABLE = runScenarios([
     ] } }],
     section_2: [{ moments: [moment("Next.")] }],
   } },
+  // A value set before the mark and one after it, in the drawing section: each action is stated with the card as it then stands.
+  { name: "facts_per_step", keep_requests: true, offered: [DOT], replies: {
+    bootstrap: [{ outline: { ...outline([{ feature: "dot_plot" }]), sections: [{ purpose: "Mean" }, { purpose: "Next" }] }, first_section: { moments: [
+      moment("The times.", { visual_creates: [create(1, dotArgs)] }),
+      moment("One time changes.", { sets: [set(1, "values.r12.value", 36)] }),
+      moment("The mean.", { sets: [set(1, "show_mean", true)] }),
+      moment("Another changes.", { sets: [set(1, "values.r1.value", 30)] }),
+    ] } }],
+    narration_1: [echo({ moments: [moment("The times."), moment("One time changes."), moment("The mean."), moment("Another changes.")] })],
+    section_2: [{ moments: [moment("Next.")] }],
+  } },
+  // A narration reply the plan never takes: asked again with its error until the section's attempts are spent.
+  { name: "narration_unusable_always", keep_requests: true, offered: [BAR], replies: {
+    bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: { moments: [moment("The votes.", { visual_creates: [create(1, barArgs({ show_median: true }))] }), moment("More.")] } }],
+    narration_1: Array.from({ length: 4 }, () => ({ moments: { moment_1: { narration: "The median is 3.", delivery: "neutral" } } })),
+    section_2: [{ moments: [moment("Next.")] }],
+  } },
   // An unusable narration reply (a moment missing) is asked again with its error; the next one is used.
   { name: "narration_unusable_once", keep_requests: true, offered: [BAR], replies: {
     bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: { moments: [moment("The votes.", { visual_creates: [create(1, barArgs({ show_median: true }))] }), moment("More.")] } }],
@@ -180,6 +197,26 @@ test("a set the drawing section's card refuses is left out once, never stated to
   assert.deepEqual(narrationRequest(row).prompt.section_cards.map(({ set: change }) => change?.parameter ?? "draw"), ["draw", "show_mean"]);
   assert.deepEqual(row.sets, [{ target: "show_mean", value: true }]);
   assert.equal(row.adjustments.filter((each) => each.kind === "component_set_left_out").length, 1, JSON.stringify(row.adjustments));
+});
+
+test("each card action is stated with the card as it stands after it: a value set before the mark and after it", () => {
+  const row = TABLE.facts_per_step;
+  assert.equal(row.error, undefined, JSON.stringify(row.error));
+  const cards = narrationRequest(row).prompt.section_cards;
+  assert.deepEqual(cards.map(({ moment: at, set: change }) => [at, change?.parameter ?? "draw"]), [[1, "draw"], [2, "values.r12.value"], [3, "show_mean"], [4, "values.r1.value"]]);
+  const mean = (step) => step.computed.find((fact) => fact.startsWith("the mean")).split(": ").at(-1);
+  // 368/12; 352/12 once the last time is 36 (the mark then shows it); 364/12 once the first time is 30.
+  assert.deepEqual(cards.map(mean), ["30.67", "29.33", "29.33", "30.33"]);
+  // The moments lowered as written: a moment whose only action is a set gets no program focus.
+  assert.equal(row.final_steps[0].beats.flatMap((beat) => beat.actions).some((action) => action.do === "focus"), false);
+  assert.deepEqual(row.sets.map((each) => each.target), ["values.r12.value", "show_mean", "values.r1.value"]);
+});
+
+test("a narration reply the plan never takes: asked again until the section's attempts are spent, and the lesson fails", () => {
+  const row = TABLE.narration_unusable_always;
+  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "narration_1", "narration_1", "narration_1"]);
+  assert.ok(row.error, "the lesson fails");
+  assert.equal(row.rejected.length, 3);
 });
 
 test("an unusable narration reply is asked again with its error, and the next one is used", () => {

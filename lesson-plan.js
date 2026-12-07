@@ -37030,13 +37030,16 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         const reply = pruneModelNulls(parseModelJson(raw, `lessonPlanSection${section}Narration`));
         const written = structuredClone(origin.written);
         const replyMoments = reply?.moments && typeof reply.moments === "object" && !Array.isArray(reply.moments) ? reply.moments : {};
-        written.moments = written.moments.map((_moment, index) => replyMoments[`moment_${index + 1}`]);
+        written.moments = written.moments.map((moment, index) => {
+          const reply2 = replyMoments[`moment_${index + 1}`];
+          const sets = moment && typeof moment === "object" ? moment[ROUTE_B_SETS] : void 0;
+          return sets !== void 0 && reply2 && typeof reply2 === "object" && !Array.isArray(reply2) ? { ...reply2, [ROUTE_B_SETS]: sets } : reply2;
+        });
         if (reply?.reusable_board_creates !== void 0) written.reusable_board_creates = reply.reusable_board_creates;
         else delete written.reusable_board_creates;
         const narrated = origin.lower(written);
         withNarration(candidate, narrated);
-        const kept = (draftAdjustments.get(candidate) ?? []).filter((adjustment) => adjustment.kind === "component_set_left_out" || adjustment.kind === "model_number_removed");
-        const adjustments = [...draftAdjustments.get(narrated) ?? [], ...kept];
+        const adjustments = draftAdjustments.get(narrated) ?? [];
         if (adjustments.length) draftAdjustments.set(candidate, adjustments);
         else draftAdjustments.delete(candidate);
         narratedDrafts.add(candidate);

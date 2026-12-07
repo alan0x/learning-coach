@@ -4950,15 +4950,20 @@ export async function generateLessonPlanWithModel(
         const reply = pruneModelNulls(parseModelJson(raw, `lessonPlanSection${section}Narration`)) as Record<string, unknown> | undefined;
         const written = structuredClone(origin.written) as Record<string, unknown>;
         const replyMoments = reply?.moments && typeof reply.moments === "object" && !Array.isArray(reply.moments) ? reply.moments as Record<string, unknown> : {};
-        // Each moment as the narration reply writes it; the cards' draws stay where the section wrote them, and its sets
-        // are the draft's own (`withNarration`).
-        written.moments = (written.moments as unknown[]).map((_moment, index) => replyMoments[`moment_${index + 1}`]);
+        // Each moment as the narration reply writes it, with the sets the section wrote in it, so the moment is lowered as
+        // the section's own was; the cards' draws stay where the section wrote them, and the sets played are the draft's
+        // own, past OLL's checks (`withNarration`).
+        written.moments = (written.moments as unknown[]).map((moment, index) => {
+          const reply = replyMoments[`moment_${index + 1}`];
+          const sets = moment && typeof moment === "object" ? (moment as Record<string, unknown>)[ROUTE_B_SETS] : undefined;
+          return sets !== undefined && reply && typeof reply === "object" && !Array.isArray(reply) ? { ...reply, [ROUTE_B_SETS]: sets } : reply;
+        });
         if (reply?.reusable_board_creates !== undefined) written.reusable_board_creates = reply.reusable_board_creates;
         else delete written.reusable_board_creates;
         const narrated = origin.lower(written);
         withNarration(candidate, narrated);
-        const kept = (draftAdjustments.get(candidate) ?? []).filter((adjustment) => adjustment.kind === "component_set_left_out" || adjustment.kind === "model_number_removed");
-        const adjustments = [...(draftAdjustments.get(narrated) ?? []), ...kept];
+        // What the lowering left out is the narrated section's (its sets included, lowered again as written).
+        const adjustments = draftAdjustments.get(narrated) ?? [];
         if (adjustments.length) draftAdjustments.set(candidate, adjustments);
         else draftAdjustments.delete(candidate);
         narratedDrafts.add(candidate);
