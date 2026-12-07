@@ -2,7 +2,7 @@
 // calls and sets, Coach checks them against each component's signature (OLL's own, the one source) and passes them to
 // OLL unchanged. A lesson whose Jev top scorer is a route B component uses this protocol; LEARNING_COACH_ROUTE_B=0 offers
 // none of it, and every request is as before.
-import { FIRST_PARTY_COMPONENTS, componentSignature, parameterLimits, type ComponentCardState, type ComponentDefinition, type ComponentParameter } from "octos-lesson-language";
+import { FIRST_PARTY_COMPONENTS, componentCardFacts, componentSignature, parameterLimits, type ComponentCardState, type ComponentDefinition, type ComponentParameter } from "octos-lesson-language";
 
 /**
  * The route B components Coach offers, by OLL id and major version: the two pilots, then the data-chart family (Phase
@@ -215,4 +215,15 @@ export function routeBLearnerRange(capability: RouteBComponent, card: ComponentC
       : limits.type === "integer" ? { from: limits.min, to: limits.max, step: 1 } : { choices: [...limits.choices] };
   }
   return range;
+}
+
+/**
+ * What a card's body computes and the chart writes (Phase 2B-1, owner decision 4 (a); OLL's `componentCardFacts`, the
+ * one source): the mean, the median, the line of best fit, how many are drawn, of the card as the lesson left it. Each
+ * is the fact's meaning, then its text as the chart prints it; a fact with no value (no mean: no bar drawn) is its
+ * meaning alone. A later section is told them for each card on the board as it begins; the section that draws the card
+ * is not (they do not exist before its call).
+ */
+export function routeBCardFacts(card: ComponentCardState): string[] {
+  return componentCardFacts(card).map((fact) => (fact.text ? `${fact.meaning}: ${fact.text}` : fact.meaning));
 }

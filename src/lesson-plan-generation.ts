@@ -4726,8 +4726,13 @@ export async function generateLessonPlanWithModel(
       ...(() => {
         const compiled = mode === "reuse" && isRouteBCapability(visual.capability) && prior?.compiled
           ? (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual)) : undefined;
-        // And what the learner can set each parameter to now (OLL's limits), for a practice target (Phase 2A).
-        return compiled ? { now: compiled.args, ...(Object.keys(compiled.learner_range ?? {}).length ? { learner_range: compiled.learner_range } : {}) } : {};
+        // And what the learner can set each parameter to now (OLL's limits), for a practice target (Phase 2A); and what the
+        // card computes and writes as this section begins, as the chart prints it (Phase 2B-1, owner decision 4 (a)).
+        return compiled ? {
+          now: compiled.args,
+          ...(Object.keys(compiled.learner_range ?? {}).length ? { learner_range: compiled.learner_range } : {}),
+          ...(compiled.facts?.length ? { computed: compiled.facts } : {}),
+        } : {};
       })(),
       ...(visual.related_visual === undefined ? {} : { related_visual: visual.related_visual }),
     }];
