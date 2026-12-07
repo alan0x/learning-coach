@@ -2,7 +2,7 @@
 // calls and sets, Coach checks them against each component's signature (OLL's own, the one source) and passes them to
 // OLL unchanged. A lesson whose Jev top scorer is a route B component uses this protocol; LEARNING_COACH_ROUTE_B=0 offers
 // none of it, and every request is as before.
-import { FIRST_PARTY_COMPONENTS, callComponent, componentCardFacts, componentSignature, parameterLimits, planLessonSet, type ComponentCardState, type ComponentDefinition, type ComponentParameter, type JsonObject } from "octos-lesson-language";
+import { FIRST_PARTY_COMPONENTS, componentCardFacts, componentSignature, parameterLimits, type ComponentCardState, type ComponentDefinition, type ComponentParameter } from "octos-lesson-language";
 
 /**
  * The route B components Coach offers, by OLL id and major version: the two pilots, then the data-chart family (Phase
@@ -193,48 +193,11 @@ export function routeBLearnerRange(capability: RouteBComponent, card: ComponentC
 
 /**
  * What a card's body computes and the chart writes (Phase 2B-1, owner decision 4 (a); OLL's `componentCardFacts`, the
- * one source): the mean, the median, the line of best fit, how many are drawn. Each is the fact's meaning, then its text
- * as the chart prints it; a fact with no value (no mean: no bar drawn) is its meaning alone.
+ * one source): the mean, the median, the line of best fit, how many are drawn, of the card as the lesson left it. Each
+ * is the fact's meaning, then its text as the chart prints it; a fact with no value (no mean: no bar drawn) is its
+ * meaning alone. A later section is told them for each card on the board as it begins; the section that draws the card
+ * is not (they do not exist before its call).
  */
 export function routeBCardFacts(card: ComponentCardState): string[] {
   return componentCardFacts(card).map((fact) => (fact.text ? `${fact.meaning}: ${fact.text}` : fact.meaning));
-}
-
-/**
- * The components whose card computes a value beyond how many it draws (OLL's facts: the bar chart's and the dot plot's
- * mean and median, the scatter plot's line of best fit; owner, 2026-12-07, "chart first, then words"). A section that
- * draws or uses one is written in two parts: its cards' actions, then its words with what the cards compute after each.
- * test/route-b-chart-first.test.mjs checks the list against OLL's facts.
- */
-export const ROUTE_B_COMPUTING: readonly RouteBComponent[] = Object.freeze(["shared/bar_chart@1", "shared/dot_plot@1", "shared/scatter_plot@1"]);
-
-export function isRouteBComputing(capability: unknown): capability is RouteBComponent {
-  return typeof capability === "string" && (ROUTE_B_COMPUTING as readonly string[]).includes(capability);
-}
-
-/** A component card as a call draws it (OLL's `callComponent`): the compiler's step and the words request's, one source. */
-export function routeBDraw(capability: RouteBComponent, args: unknown): ComponentCardState {
-  return callComponent({ component: capability, args: (args ?? {}) as JsonObject });
-}
-
-/**
- * One set on a card (OLL's `planLessonSet`): the value read from the field the parameter's type names, never a guess
- * from the value. `fail` is called where the card does not take it (the compiler's refusal); the words request's step
- * leaves such a set out, as the section does.
- */
-export function routeBSet(
-  capability: RouteBComponent,
-  card: ComponentCardState,
-  parameter: string,
-  written: Readonly<Record<string, unknown>>,
-  fail: (at: "parameter" | "value", field: string, message: string) => never,
-): { card: ComponentCardState; field: string; value: unknown } {
-  const type = routeBParameterType(capability, parameter);
-  if (!type) fail("parameter", "parameter", `'${parameter}' is no parameter of ${ROUTE_B_NAMES[capability]} the lesson can set`);
-  const field = ROUTE_B_VALUE_FIELDS[type!];
-  const value = written[field];
-  if (value === undefined) fail("value", field, `'${parameter}' is a ${type}: its value is written in ${field}`);
-  const change = planLessonSet(routeBDefinition(capability), card, parameter, value,
-    (at, message) => fail(at === "value" ? "value" : "parameter", at === "value" ? field : "parameter", message));
-  return { card: change.card, field, value };
 }

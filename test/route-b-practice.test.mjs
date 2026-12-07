@@ -141,10 +141,8 @@ test("a practice target becomes a component_target task on the card's node, with
   }
   assert.deepEqual(leftOut(row), []);
   assert.deepEqual(row.rejected, []);
-  // Only the route B section's words request offers the field (chart first: the section's words follow its card
-  // actions); the value fields are the sets' own.
-  const bootstrap = row.requests[0];
-  const later = row.requests.find((request) => request.part === "words" && request.section === 2);
+  // Only the route B section request offers the field; the value fields are the sets' own.
+  const [bootstrap, later] = row.requests;
   const item = later.schema.properties.component_activities.items;
   assert.deepEqual(item.properties.course_visual.enum, [1]);
   assert.deepEqual(Object.keys(item.properties).filter((key) => ["parameter", "number", "on", "choice"].includes(key)), ["parameter", "number", "on", "choice"]);
@@ -196,7 +194,7 @@ test("a one-section lesson: the practice request states the card as the lesson l
 });
 
 test("a later section is told what the learner can set each of the card's parameters to now", () => {
-  const later = TABLE.two_targets.requests.find((request) => request.part === "section" && request.section === 2);
+  const later = TABLE.two_targets.requests[1];
   const visual = later.prompt.visuals_for_section[0];
   assert.deepEqual(visual.learner_range["rows.r2.value"], { from: 0, to: 6, step: 1 });
   assert.deepEqual(visual.learner_range.shown, { from: 0, to: 3, step: 1 });
@@ -267,7 +265,7 @@ test("what a learner already has stays: every playable prefix's steps lead the f
 
 test("a card first drawn in the last section gets one practice-only request after it, its targets checked as any (A(a))", () => {
   const row = TABLE.last_section_card;
-  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "words_1", "section_2", "words_2", "practice_2"]);
+  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2", "practice_2"]);
   assert.deepEqual(targets(row), [["shown", 2]], JSON.stringify(leftOut(row)));
   assert.deepEqual(leftOut(row).map((each) => each.reason), ["component_target_range"]);
   const practice = row.requests.at(-1);
@@ -283,12 +281,12 @@ test("a card first drawn in the last section gets one practice-only request afte
   for (const name of ["last_section_card_none", "last_section_card_fails"]) {
     assert.deepEqual(TABLE[name].tasks, [], name);
     assert.equal(TABLE[name].sections, 2, name);
-    assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", "words_1", "section_2", "words_2", "practice_2"], name);
+    assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", "section_2", "practice_2"], name);
     assert.deepEqual(TABLE[name].final_steps, TABLE.last_section_card.final_steps, `${name}: the steps do not change`);
   }
   // A card a later section's request offered gets no extra request.
-  assert.deepEqual(TABLE.two_targets.calls, ["lesson-plan-bootstrap", "words_1", "section_2", "words_2"]);
-  assert.deepEqual(TABLE.later_section_sets_it_told.calls, ["lesson-plan-bootstrap", "words_1", "section_2", "words_2", "section_3", "words_3"]);
+  assert.deepEqual(TABLE.two_targets.calls, ["lesson-plan-bootstrap", "section_2"]);
+  assert.deepEqual(TABLE.later_section_sets_it_told.calls, ["lesson-plan-bootstrap", "section_2", "section_3"]);
 });
 
 test("the last section's kept target says its invitation after the section's last narration; a refused one says nothing (C(a))", () => {
@@ -303,17 +301,17 @@ test("the last section's kept target says its invitation after the section's las
   assert.ok(leftOut(TABLE.invitation_malformed).some((each) => each.reason === "invitation_left_out"));
   assert.equal(said(TABLE.invitation_malformed), "After class, try it.");
   // The request: the last section's schema and text name the field; an earlier section's do not.
-  const last = TABLE.invitation_kept.requests.find((request) => request.part === "words" && request.section === 2);
+  const last = TABLE.invitation_kept.requests.find((request) => request.section === 2);
   assert.ok(last.schema.properties.component_activities.items.properties.invitation);
   assert.match(last.system, /invitation/u);
-  const earlier = TABLE.invitation_earlier_section.requests.find((request) => request.part === "words" && request.section === 2);
+  const earlier = TABLE.invitation_earlier_section.requests.find((request) => request.section === 2);
   assert.equal(earlier.schema.properties.component_activities.items.properties.invitation, undefined);
   assert.doesNotMatch(earlier.system, /invitation/u);
   // An earlier section's target keeps the task and says nothing extra.
   const row = TABLE.invitation_earlier_section;
   assert.equal(row.tasks.length, 1);
   assert.equal(row.final_steps[1].beats.at(-1).say, "Next.");
-  assert.match(row.requests.find((request) => request.part === "words" && request.section === 3).system, /invitation/u);
+  assert.match(row.requests.find((request) => request.section === 3).system, /invitation/u);
 });
 
 test("a practice fault after the whole lesson loses only the target: no reply, nine hints, past OLL's 16 tasks (review of #247)", () => {

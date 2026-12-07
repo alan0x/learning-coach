@@ -23410,28 +23410,6 @@ function routeBLearnerRange(capability2, card) {
 function routeBCardFacts(card) {
   return componentCardFacts(card).map((fact) => fact.text ? `${fact.meaning}: ${fact.text}` : fact.meaning);
 }
-var ROUTE_B_COMPUTING = Object.freeze(["shared/bar_chart@1", "shared/dot_plot@1", "shared/scatter_plot@1"]);
-function isRouteBComputing(capability2) {
-  return typeof capability2 === "string" && ROUTE_B_COMPUTING.includes(capability2);
-}
-function routeBDraw(capability2, args) {
-  return callComponent({ component: capability2, args: args ?? {} });
-}
-function routeBSet(capability2, card, parameter, written, fail4) {
-  const type = routeBParameterType(capability2, parameter);
-  if (!type) fail4("parameter", "parameter", `'${parameter}' is no parameter of ${ROUTE_B_NAMES[capability2]} the lesson can set`);
-  const field = ROUTE_B_VALUE_FIELDS[type];
-  const value2 = written[field];
-  if (value2 === void 0) fail4("value", field, `'${parameter}' is a ${type}: its value is written in ${field}`);
-  const change = planLessonSet(
-    routeBDefinition(capability2),
-    card,
-    parameter,
-    value2,
-    (at2, message) => fail4(at2 === "value" ? "value" : "parameter", at2 === "value" ? field : "parameter", message)
-  );
-  return { card: change.card, field, value: value2 };
-}
 
 // src/plugins/index.ts
 var INSTALLED_PLUGINS = [
@@ -31351,7 +31329,6 @@ function compileLessonPlan(value2, options = {}) {
   const slotCapabilities = /* @__PURE__ */ new Map();
   const cardSteps = /* @__PURE__ */ new Map();
   const componentCards = /* @__PURE__ */ new Map();
-  const componentSteps = [];
   const cardMovesPlayed = [];
   const cardAddsKept = [];
   const cardPracticesBuilt = [];
@@ -31504,21 +31481,11 @@ function compileLessonPlan(value2, options = {}) {
               slotVisuals.set(`${sectionIndex}:${item.reusable_item}`, visual);
               slotCapabilities.set(`${sectionIndex}:${item.reusable_item}`, visualContent.capability);
               if (!existing && isRouteBCapability(visualContent.capability)) {
-                const card = routeBDraw(visualContent.capability, visualContent.parameters);
                 componentCards.set(`${sectionIndex}:${item.reusable_item}`, {
                   slot: { section: sectionIndex, item: item.reusable_item },
                   alias: visual.whole,
                   capability: visualContent.capability,
-                  card
-                });
-                componentSteps.push({
-                  section: sectionIndex,
-                  moment: momentIndex,
-                  card: { section: sectionIndex, item: item.reusable_item },
-                  component: visualContent.capability,
-                  ...item.timing !== void 0 ? { timing: String(item.timing) } : {},
-                  draw: structuredClone(card.lesson_args),
-                  facts: routeBCardFacts(card)
+                  card: callComponent({ component: visualContent.capability, args: visualContent.parameters ?? {} })
                 });
               }
             }
@@ -31631,23 +31598,19 @@ function compileLessonPlan(value2, options = {}) {
             leftOut = true;
             return;
           }
-          const { card: changed, field, value: value3 } = routeBSet(
-            entry.capability,
+          const type = routeBParameterType(entry.capability, item.parameter);
+          if (!type) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
+          const field = ROUTE_B_VALUE_FIELDS[type];
+          const value3 = item[field];
+          if (value3 === void 0) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
+          const change = planLessonSet(
+            routeBDefinition(entry.capability),
             entry.card,
             item.parameter,
-            item,
-            (_at, at2, message) => fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${at2}`, message, entry.capability)
+            value3,
+            (at2, message) => fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${at2 === "value" ? field : "parameter"}`, message, entry.capability)
           );
-          entry.card = changed;
-          componentSteps.push({
-            section: sectionIndex,
-            moment: momentIndex,
-            card: { ...item.card },
-            component: entry.capability,
-            ...item.timing !== void 0 ? { timing: String(item.timing) } : {},
-            set: { parameter: item.parameter, [field]: value3 },
-            facts: routeBCardFacts(changed)
-          });
+          entry.card = change.card;
           const PHASES2 = ["before_speech", "during_speech", "after_speech"];
           const phase = (timing) => PHASES2.indexOf(String(timing ?? "during_speech"));
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
@@ -32004,7 +31967,6 @@ function compileLessonPlan(value2, options = {}) {
     ...withoutNumbers.size ? { pictures_without_numbers: [...withoutNumbers.values()] } : {},
     ...cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {},
     ...cardAddsKept.length ? { card_adds: cardAddsKept } : {},
-    ...componentSteps.length ? { component_steps: componentSteps } : {},
     ...componentCards.size ? { component_cards: [...componentCards.values()].map((entry) => ({ card: { ...entry.slot }, component: entry.capability, args: structuredClone(entry.card.args), learner_range: routeBLearnerRange(entry.capability, entry.card), facts: routeBCardFacts(entry.card) })) } : {}
   };
 }
@@ -32666,7 +32628,7 @@ function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = defa
   }
   return withinProviderBudget(vertexCompatible(object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: bootstrapFirstSectionShape(offered)
+    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
   }, ["outline", "first_section"])));
 }
 function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer) {
@@ -32675,7 +32637,7 @@ function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offer
   }
   const course = object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: bootstrapFirstSectionShape(offered)
+    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
   }, ["outline", "first_section"]);
   course.nullable = true;
   return withinProviderBudget(vertexCompatible(object({
@@ -32690,7 +32652,7 @@ function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0,
   }
   const course = object({
     outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: bootstrapFirstSectionShape(offered)
+    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
   }, ["outline", "first_section"]);
   course.nullable = true;
   return withinProviderBudget(vertexCompatible(object({
@@ -32834,39 +32796,6 @@ function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allow
     taskNumberIndexes,
     cardPositions
   ));
-}
-function routeBChartFirst(offered) {
-  return offered.some(isRouteBComputing);
-}
-function bootstrapFirstSectionShape(offered) {
-  const shape = lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true);
-  return routeBChartFirst(offered) ? cardActionsOnly(shape, ["visual_creates", ROUTE_B_SETS], false) : shape;
-}
-function cardActionsOnly(shape, keep, courseCreates) {
-  const properties = shape.properties;
-  const moments = structuredClone(properties.moments);
-  const momentProperties = moments.items.properties;
-  moments.items = object(Object.fromEntries(keep.filter((name) => name in momentProperties).map((name) => [name, momentProperties[name]])));
-  const creates = courseCreates ? properties.course_visual_creates : void 0;
-  return object({ moments, ...creates ? { course_visual_creates: creates } : {} }, ["moments", ...creates ? ["course_visual_creates"] : []]);
-}
-function buildLessonPlanSectionActionsJsonSchema(outlineValue, sectionIndex, allowedNumberIndexes) {
-  return vertexCompatible(cardActionsOnly(lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, false, allowedNumberIndexes), [ROUTE_B_SETS], true));
-}
-function buildLessonPlanSectionWordsJsonSchema(outlineValue, sectionIndex, activities, allowedNumberIndexes, taskNumberIndexes, cardPositions) {
-  return vertexCompatible(sectionWordsShape(outlineValue, sectionIndex, activities, allowedNumberIndexes, taskNumberIndexes, cardPositions));
-}
-function sectionWordsShape(outlineValue, sectionIndex, activities, allowedNumberIndexes, taskNumberIndexes, cardPositions) {
-  const shape = lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, false, allowedNumberIndexes, taskNumberIndexes, cardPositions);
-  const properties = { ...shape.properties };
-  const moments = structuredClone(properties.moments);
-  const momentProperties = moments.items.properties;
-  delete momentProperties.visual_creates;
-  delete momentProperties[ROUTE_B_SETS];
-  properties.moments = moments;
-  delete properties.course_visual_creates;
-  const kept = activities ? properties : Object.fromEntries(Object.entries(properties).filter(([name]) => name === "moments" || name === "reusable_board_creates"));
-  return object(kept, (shape.required ?? []).filter((name) => name in kept));
 }
 function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, bootstrapPermissive = false, suppliedNumberIndexes, suppliedTaskNumberIndexes, suppliedCardPositions) {
   const outline = outlineShape(outlineValue);
@@ -33397,45 +33326,7 @@ var routeBSectionPrompt = (last) => [
   `- \u672C\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\uFF0C\u5199 1 \u9053 answer_activities \u8BA9\u5B66\u751F\u8BFE\u540E\u586B\u6570\uFF1A\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u8BFE\u4E2D\u4E0D\u8BF4\u7B54\u6848\u3002${ANSWER_ACTIVITY_RULE}`,
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].join("\n");
-var ROUTE_B_WORDS_ATTEMPTS = 2;
-var ROUTE_B_ACTIONS_MOMENTS_LINE = (fields) => `- moments \u4F9D\u6B21\u662F\u672C\u8282\u7684\u5404 moment\uFF0C\u6BCF\u4E2A moment \u53EA\u6709\u7EC4\u4EF6\u5361\u7247\u7684\u52A8\u4F5C\uFF08${fields}\uFF09\uFF0C\u6CA1\u6709\u5361\u7247\u52A8\u4F5C\u7684 moment \u662F\u7A7A\u5BF9\u8C61\u3002\u672C\u8282\u7684\u65C1\u767D\u3001\u677F\u4E66\u3001\u805A\u7126\u548C\u6307\u793A\u5728\u4E0B\u4E00\u6B21\u8BF7\u6C42\u4E2D\u6309\u8FD9\u4E9B moment \u5199\u51FA\uFF0C\u90A3\u65F6\u7684\u8BF7\u6C42\u4E2D\u6709\u5361\u7247\u6309\u8FD9\u4E9B\u52A8\u4F5C\u7B97\u51FA\u7684\u503C\u3002`;
-var ROUTE_B_SECTION_ACTIONS_PROMPT = [
-  `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\u4E2D\u7EC4\u4EF6\u5361\u7247\u7684\u52A8\u4F5C\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
-  ROUTE_B_ACTIONS_MOMENTS_LINE("sets"),
-  `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002`,
-  ROUTE_B_PARAMETER_LINE,
-  `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
-  ROUTE_B_SETS_LINE,
-  `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002`,
-  `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
-].join("\n");
-var routeBWordsPrompt = (activities, last) => [
-  `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\u7684\u65C1\u767D\u3001\u677F\u4E66\u3001\u805A\u7126\u548C\u6307\u793A${activities ? "\u4EE5\u53CA\u8BFE\u540E\u7EC3\u4E60" : ""}\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
-  `- \u672C\u8282\u7684\u7EC4\u4EF6\u5361\u7247\u5DF2\u7ECF\u5199\u597D\uFF1Asection_cards \u4F9D\u6B21\u662F\u672C\u8282\u5361\u7247\u7684\u52A8\u4F5C\uFF0Cmoment \u662F\u5B83\u5728\u54EA\u4E2A moment\uFF0Cdraw \u662F\u753B\u51FA\u5361\u7247\uFF08\u503C\u662F\u5361\u7247\u7684\u53C2\u6570\uFF09\uFF0Cset \u662F\u6539\u53D8\u5361\u7247\u7684\u4E00\u4E2A\u53C2\u6570\uFF0Ctiming \u662F\u5B83\u5728\u8BE5 moment \u65C1\u767D\u4E4B\u524D\u3001\u4E4B\u4E2D\u6216\u4E4B\u540E\uFF1Bcomputed \u662F\u8FD9\u4E2A\u52A8\u4F5C\u4E4B\u540E\u5361\u7247\u8BA1\u7B97\u51FA\u7684\u503C\uFF0C\u7531\u7A0B\u5E8F\u6309\u5361\u7247\u7B97\u51FA\u3002`,
-  `- moments \u4F9D\u6B21\u662F\u672C\u8282\u7684 moment_count \u4E2A moment\uFF0C\u5361\u7247\u7684\u6BCF\u4E2A\u52A8\u4F5C\u5728\u5B83\u7684 moment \u4E2D\u64AD\u653E\u3002`,
-  `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
-  `- \u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5199\u5165 reusable_board_creates \u5E76\u6307\u5B9A moment\uFF1B\u5176\u4F59\u516C\u5F0F\u548C\u7B14\u8BB0\u5199\u5165\u6240\u5728 moment \u7684 math_creates\u3001note_creates\u3002`,
-  `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
-  ...activities ? [
-    ROUTE_B_PRACTICE_LINE,
-    ...last ? [ROUTE_B_INVITATION_LINE] : [],
-    `- \u601D\u8003\u9898\u8BFE\u4E2D\u53EA\u95EE\u4E0D\u7B54\uFF1B\u9898\u4E0E\u53C2\u8003\u7B54\u6848\u5199\u5165 reflection_activities\uFF0C\u8BFE\u540E\u4EE5\u6536\u8D77\u7684\u7B54\u6848\u5361\u7247\u51FA\u73B0\u3002`,
-    `- \u672C\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\uFF0C\u5199 1 \u9053 answer_activities \u8BA9\u5B66\u751F\u8BFE\u540E\u586B\u6570\uFF1A\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u8BFE\u4E2D\u4E0D\u8BF4\u7B54\u6848\u3002${ANSWER_ACTIVITY_RULE}`
-  ] : [],
-  `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
-].join("\n");
 var ROUTE_B_KEYED_PARAMETER_LINE = `- visual_creates \u7684 content \u4E2D\u6BCF\u4E2A\u5B57\u6BB5\u540D\u662F\u4E00\u4E2A\u7EC4\u4EF6\u7684\u540D\u79F0\uFF0C\u4E0E outline.course_visuals \u7684 required_features \u4E2D\u7684\u540D\u79F0\u76F8\u540C\uFF1B\u753B\u9762\u7684\u53C2\u6570\u5199\u5728\u5B83\u6240\u7528\u7EC4\u4EF6\u540D\u79F0\u7684\u5B57\u6BB5\u4E2D\uFF0C\u6309\u8BE5\u7EC4\u4EF6\u7684\u8BF4\u660E\uFF08Parameters\uFF09\u5199\uFF1A\u5FC5\u9700\u7684\u90FD\u5199\uFF0C\u53EF\u9009\u7684\u9700\u8981\u65F6\u624D\u5199\uFF1B\u4E0D\u5199\u8BF4\u660E\u91CC\u6CA1\u6709\u7684\u53C2\u6570\u3002\u5217\u8868\u53C2\u6570\uFF08a list\uFF0C\u5982 rows\uFF09\u4F9D\u6B21\u662F\u5404\u884C\uFF0C\u7A0B\u5E8F\u6309\u987A\u5E8F\u628A\u5B83\u4EEC\u547D\u540D\u4E3A r1\u3001r2\u2026\u3002`;
-var routeBFirstSectionActionsPrompt = (keyed) => [
-  `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
-  `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u3002`,
-  ROUTE_B_ACTIONS_MOMENTS_LINE("visual_creates\u3001sets"),
-  `- \u7B2C\u4E00\u8282\u65B0\u753B\u9762\u5199\u5165 moment.visual_creates\uFF1Bcourse_visual \u5F15\u7528 outline.course_visuals \u7684\u4ECE1\u5F00\u59CB\u4F4D\u7F6E\uFF1B\u590D\u7528\u753B\u9762\u4E0D\u91CD\u5EFA\u3002`,
-  keyed ? ROUTE_B_KEYED_PARAMETER_LINE : ROUTE_B_PARAMETER_LINE,
-  `- first_section \u4F7F\u7528 outline \u4E2D\u753B\u9762\u7684\u5148\u540E\u987A\u5E8F\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u3001\u5BF9\u8C61\u5F15\u7528\u6216 course_visual_creates\u3002`,
-  `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
-  ROUTE_B_SETS_LINE,
-  `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002`
-].join("\n");
 var routeBFirstSectionPrompt = (keyed) => [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
@@ -33483,7 +33374,7 @@ var sectionSystemPrompt = (offered, last = false) => offered.some(isRouteBCapabi
   promptSlot("section.constructions"),
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var bootstrapFirstSectionPrompt = (offered) => offered.some(isRouteBCapability) ? (routeBChartFirst(offered) ? routeBFirstSectionActionsPrompt : routeBFirstSectionPrompt)(routeBParametersKeyed(offered)) : [
+var bootstrapFirstSectionPrompt = (offered) => offered.some(isRouteBCapability) ? routeBFirstSectionPrompt(routeBParametersKeyed(offered)) : [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
   `- first_section \u53EA\u5199 moments \u4EE5\u53CA\u53EF\u9009\u7684 card_activities\u3001number_activities\u3001scene3d_activities\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
@@ -33513,7 +33404,6 @@ var LEARNER_BACKGROUND_RULE = `course_context.learner_background \u662F\u5B66\u4
 var CURRENT_LESSON_RULE = `course_context.current_lesson \u662F\u540C\u4E00\u5757\u767D\u677F\u4E0A\u521A\u8BB2\u8FC7\u7684\u5185\u5BB9\uFF08\u5B66\u751F\u770B\u5F97\u5230\uFF09\uFF0C\u7531\u5B66\u4E60\u5E94\u7528\u6574\u7406\uFF0C\u53EF\u4EE5\u76F4\u63A5\u5F15\u7528\u3002\u5B66\u751F\u7684\u8BF7\u6C42\u6307\u5411\u5176\u4E2D\u786E\u5B9E\u5199\u5230\u7684\u5185\u5BB9\u65F6\uFF08\u5982\u201C\u53CD\u601D\u9898\u201D\u201C\u601D\u8003\u9898\u201D\u201C\u521A\u624D\u90A3\u9053\u9898\u201D\u201C\u6700\u540E\u4E00\u6B65\u201D\uFF09\uFF0C\u636E\u6B64\u786E\u5B9A\u6240\u6307\uFF1A\u8FD9\u6837\u7684\u8BF7\u6C42\u4E3B\u9898\u662F\u6E05\u695A\u7684\uFF0C\u5E94\u751F\u6210\u8BFE\u7A0B\uFF08generate_lesson\uFF09\uFF0C\u4E0D\u8981\u5224\u4E3A\u9700\u8981\u8FFD\u95EE\uFF0C\u4E5F\u4E0D\u8981\u6C42\u5B66\u751F\u518D\u63CF\u8FF0\u4E00\u904D\uFF1B\u76F4\u63A5\u9488\u5BF9\u90A3\u9053\u9898\u6216\u90A3\u4E00\u6B65\u4E0A\u8BFE\uFF0C\u4E0D\u91CD\u8BB2\u6574\u8282\u8BFE\uFF1B\u8BFE\u540E\u601D\u8003\u9898\u53EF\u4EE5\u53C2\u8003\u5176\u53C2\u8003\u7B54\u6848\uFF0C\u5148\u5E26\u5B66\u751F\u60F3\u6E05\u695A\u601D\u8DEF\uFF0C\u518D\u7ED9\u51FA\u7ED3\u8BBA\u3002current_lesson \u91CC\u627E\u4E0D\u5230\u6240\u6307\u65F6\uFF0C\u7167\u5E38\u5224\u65AD\u662F\u5426\u9700\u8981\u8FFD\u95EE\u3002\u672C\u6B21\u8BF7\u6C42\u9644\u5E26\u4E86\u56FE\u7247\u6216\u9009\u533A\u65F6\uFF0C\u201C\u8FD9\u9053\u9898\u201D\u201C\u8FD9\u91CC\u201D\u6307\u56FE\u7247\u6216\u9009\u533A\u91CC\u7684\u5185\u5BB9\uFF0C\u4E0D\u6307 current_lesson\uFF1B\u53EA\u6709\u660E\u786E\u8BF4\u201C\u521A\u624D\u201D\u201C\u4E0A\u8282\u8BFE\u201D\u201C\u53CD\u601D\u9898\u201D\u7B49\u65F6\u624D\u6307\u5B83\u3002\u8BF7\u6C42\u4E0E\u5B83\u65E0\u5173\u65F6\uFF0C\u6309\u8BF7\u6C42\u672C\u8EAB\u4E0A\u8BFE\uFF0C\u4E0D\u63D0\u5B83\uFF1B\u5B83\u4E0D\u80FD\u6539\u53D8\u5B66\u751F\u660E\u786E\u63D0\u51FA\u7684\u4E3B\u9898\u3002`;
 var TEACHER_EXPERIENCES_RULE = `course_context.teacher_experiences \u662F\u8FD9\u4F4D\u8001\u5E08\u4EBA\u7269\u8BBE\u5B9A\u91CC\u7684\u4E00\u4E9B\u65E5\u5E38\u751F\u6D3B\u7ECF\u5386\uFF0C\u7531\u5B66\u4E60\u5E94\u7528\u63D0\u4F9B\uFF0C\u8BB2\u7684\u65F6\u5019\u5C31\u5F53\u4F5C\u8001\u5E08\u81EA\u5DF1\u7684\u7ECF\u5386\u6765\u8BF4\uFF1B\u8001\u5E08\u73B0\u5728\u4ECD\u5728\u5B66\u9662\u4EFB\u6559\uFF0C\u5728\u5B66\u9662\u91CC\u7684\u4E8B\u5C31\u6309\u73B0\u5728\u7684\u751F\u6D3B\u8BF4\uFF08\u5982\u201C\u6211\u5728\u89C2\u661F\u5854\u503C\u591C\u65F6\u201D\uFF09\uFF0C\u4E0D\u8981\u8BF4\u6210\u201C\u4EE5\u524D\u5728\u5B66\u9662\u65F6\u201D\u3002\u50CF\u4E00\u4F4D\u771F\u5B9E\u7684\u8001\u5E08\u90A3\u6837\uFF0C\u53EA\u5728\u67D0\u6BB5\u7ECF\u5386\u80FD\u8BA9\u672C\u8BFE\u7684\u6982\u5FF5\u53D8\u5F97\u5177\u4F53\u3001\u6216\u8BF4\u660E\u5B83\u5728\u751F\u6D3B\u91CC\u600E\u4E48\u7528\u65F6\uFF0C\u624D\u81EA\u7136\u5730\u63D0\u8D77\u4E00\u6B21\uFF08\u4F8B\u5982\u201C\u6211\u6709\u4E00\u6B21\u2026\u2026\u201D\uFF09\uFF0C\u7528\u4E00\u4E24\u53E5\u8BDD\u8BF4\u5B8C\uFF0C\u63A5\u7740\u5C31\u628A\u5B83\u5F53\u4F5C\u540E\u9762\u4F8B\u5B50\u6216\u95EE\u9898\u7684\u60C5\u5883\uFF1B\u7528\u4E0D\u4E0A\u5C31\u4E0D\u63D0\uFF0C\u5927\u591A\u6570\u8BFE\u90FD\u4E0D\u4F1A\u63D0\u3002\u5168\u8BFE\u6700\u591A\u63D0\u4E00\u6BB5\uFF1A\u8981\u63D0\u5C31\u5728\u89C4\u5212\u8BFE\u7A0B\u65F6\u51B3\u5B9A\uFF0C\u5728\u7B2C\u4E00\u8282\u63D0\u8D77\uFF0C\u5E76\u5728 outline \u91CC\u5199\u660E\u540E\u9762\u5404\u8282\u6CBF\u7528\u8FD9\u4E2A\u60C5\u5883\uFF0C\u540E\u9762\u5404\u8282\u4E0D\u518D\u53E6\u63D0\u7ECF\u5386\u3002\u53EA\u80FD\u7528\u5176\u4E2D\u5199\u5230\u7684\u7ECF\u5386\uFF1A\u7ECF\u5386\u91CC\u672C\u6765\u7684\u6570\u5B57\u53EF\u4EE5\u7167\u8BF4\uFF0C\u53E6\u5916\u8865\u5145\u7684\u7EC6\u8282\u548C\u6570\u5B57\u8981\u4E0E\u672C\u8BFE outline \u91CC\u7684\u6570\u503C\u4E00\u81F4\uFF1B\u4E0D\u80FD\u7F16\u51FA\u65B0\u7684\u5730\u70B9\u3001\u4EBA\u7269\u3001\u804C\u4E1A\u6216\u7ECF\u5386\uFF1B\u4E0D\u8981\u8BF4\u6210\u662F\u548C\u5B66\u751F\u4E00\u8D77\u7ECF\u5386\u7684\uFF1B\u4E0D\u8BA9\u7ECF\u5386\u4EE3\u66FF\u8BB2\u89E3\uFF0C\u4E5F\u4E0D\u6539\u53D8\u6570\u5B66\u5185\u5BB9\u3002\u8001\u5E08\u8BBE\u5B9A\u91CC\u6709\u8D2F\u7A7F\u5168\u8BFE\u7684\u4E3B\u8981\u6BD4\u55BB\u6216\u624B\u6CD5\u65F6\uFF0C\u7ECF\u5386\u53EA\u80FD\u7528\u6765\u5F15\u51FA\u5B83\uFF0C\u6216\u5728\u4E0D\u51B2\u7A81\u65F6\u4F5C\u4E3A\u4F8B\u5B50\u7684\u60C5\u5883\uFF0C\u4E0D\u80FD\u518D\u52A0\u7B2C\u4E8C\u4E2A\u6BD4\u55BB\uFF1B\u4E24\u8005\u51B2\u7A81\u65F6\u4E0D\u63D0\u7ECF\u5386\u3002`;
 var VISUAL_PARAMETERS_SYSTEM_PROMPT = `\u8FD9\u8282\u8BFE\u7684\u5927\u7EB2\u548C\u7B2C\u4E00\u8282\u7684\u65C1\u767D\u5DF2\u7ECF\u5199\u597D\u3002\u7B2C\u4E00\u8282\u753B\u4E86 visual \u91CC\u7684\u8FD9\u4E2A\u753B\u9762\uFF0C\u5374\u6CA1\u6709\u5199\u5B83\u7684\u53C2\u6570\uFF08visual.missing\uFF09\u3002\u53EA\u5199\u8FD9\u4E2A\u753B\u9762\u7684 parameters\uFF1A\u6309 visual.guidance \u7684\u8BF4\u660E\uFF0C\u753B\u51FA\u5B83\u51FA\u73B0\u7684\u90A3\u4E00\u523B\uFF08visual.moment\uFF09\u65C1\u767D\uFF08visual.narration\uFF09\u8BB2\u7684\u5185\u5BB9\uFF0C\u4E0E\u5927\u7EB2\u7684\u6570\uFF08n1\u3001n2\u2026\uFF09\u548C\u65C1\u767D\u4E00\u81F4\uFF1B\u4E0D\u6539\u65C1\u767D\uFF0C\u4E0D\u5199\u522B\u7684\u753B\u9762\u3002`;
-var ROUTE_B_VISUAL_PARAMETERS_SYSTEM_PROMPT = `\u8FD9\u8282\u8BFE\u7684\u5927\u7EB2\u548C\u7B2C\u4E00\u8282\u7EC4\u4EF6\u5361\u7247\u7684\u52A8\u4F5C\u5DF2\u7ECF\u5199\u597D\uFF0C\u7B2C\u4E00\u8282\u7684\u65C1\u767D\u5728\u4E4B\u540E\u5199\u3002\u7B2C\u4E00\u8282\u753B\u4E86 visual \u91CC\u7684\u8FD9\u4E2A\u753B\u9762\uFF0C\u5374\u6CA1\u6709\u5199\u5B83\u7684\u53C2\u6570\uFF08visual.missing\uFF09\u3002\u53EA\u5199\u8FD9\u4E2A\u753B\u9762\u7684 parameters\uFF1A\u6309 visual.guidance \u7684\u8BF4\u660E\uFF0C\u753B\u51FA\u7B2C\u4E00\u8282\uFF08section.purpose\uFF09\u5728\u5B83\u51FA\u73B0\u7684\u90A3\u4E00\u523B\uFF08visual.moment\uFF09\u8981\u8BB2\u7684\u5185\u5BB9\uFF0C\u4E0E\u5927\u7EB2\u7684\u6570\uFF08n1\u3001n2\u2026\uFF09\u4E00\u81F4\uFF1B\u4E0D\u5199\u522B\u7684\u753B\u9762\u3002`;
 var PRACTICE_SYSTEM_PROMPT = `\u5B66\u751F\u521A\u5B66\u5B8C lesson.taught \u91CC\u7684\u8FD9\u4E00\u8282\u8BFE\u3002\u53EA\u4E3A\u5B83\u5199\u8BFE\u540E\u586B\u6570\u9898 answer_activities\uFF0C\u4E0D\u5199\u8BB2\u89E3\u3002
 - \u8FD9\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\u5199 1\u20132 \u9053\uFF0C\u5426\u5219\u8FD4\u56DE\u7A7A\u6570\u7EC4\u3002\u9898\u76EE\u53EA\u8003\u8FD9\u8282\u8BB2\u8FC7\u7684\u65B9\u6CD5\uFF0C\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u96BE\u5EA6\u548C\u8BFE\u4E2D\u4F8B\u5B50\u76F8\u5F53\u3002
 - ${ANSWER_ACTIVITY_RULE}
@@ -36311,16 +36201,16 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     draftAdjustments.delete(draft);
   };
   let bootstrappedFirstSection;
-  const requestMissingVisualParameters = async (written_section, outline2, error, lowered, words = true) => {
+  const requestMissingVisualParameters = async (written_section, outline2, error, lowered) => {
     if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !/\.content(?:\.|$)/u.test(error.path ?? "")) return void 0;
-    const isEntry2 = (entry2) => !!entry2 && typeof entry2 === "object" && !Array.isArray(entry2);
+    const isEntry = (entry2) => !!entry2 && typeof entry2 === "object" && !Array.isArray(entry2);
     const section = structuredClone(written_section);
     const moments = Array.isArray(section?.moments) ? section.moments : [];
     const entries = [
-      ...moments.flatMap((moment2, index) => isEntry2(moment2) && Array.isArray(moment2.visual_creates) ? moment2.visual_creates.filter(isEntry2).map((entry2) => ({ entry: entry2, moment: index + 1, keyed: void 0 })) : []),
-      ...isEntry2(section?.course_visual_creates) ? Object.entries(section.course_visual_creates).flatMap(([key, entry2]) => {
+      ...moments.flatMap((moment2, index) => isEntry(moment2) && Array.isArray(moment2.visual_creates) ? moment2.visual_creates.filter(isEntry).map((entry2) => ({ entry: entry2, moment: index + 1, keyed: void 0 })) : []),
+      ...isEntry(section?.course_visual_creates) ? Object.entries(section.course_visual_creates).flatMap(([key, entry2]) => {
         const position2 = /^visual_(\d+)$/u.exec(key)?.[1];
-        return isEntry2(entry2) && position2 ? [{
+        return isEntry(entry2) && position2 ? [{
           entry: { ...entry2, course_visual: entry2.course_visual ?? Number(position2) },
           moment: Number.isInteger(Number(entry2.moment)) && Number(entry2.moment) > 0 ? Number(entry2.moment) : void 0,
           keyed: key
@@ -36331,7 +36221,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const namedPositions = new Set(entries.flatMap(({ entry: entry2 }) => Number.isInteger(entry2.course_visual) ? [Number(entry2.course_visual)] : []));
     const positionOf = (entry2) => {
       if (Number.isInteger(entry2.course_visual)) return Number(entry2.course_visual);
-      const named2 = isEntry2(entry2.content) ? entry2.content.capability : void 0;
+      const named2 = isEntry(entry2.content) ? entry2.content.capability : void 0;
       const matches = firstVisuals.filter(({ visual, position: position2 }) => visual.capability === named2 && !namedPositions.has(position2));
       return matches.length === 1 ? matches[0].position : void 0;
     };
@@ -36348,15 +36238,15 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     }
     const keyedAt = /^\$lessonPlanModelSection\.course_visual_creates\.(visual_\d+)(?:[.[]|$)/u.exec(path)?.[1];
     const listedAt = /^\$lessonPlanModelSection\.moments\[(\d+)\]\.visual_creates\[(\d+)\](?:[.[]|$)/u.exec(path);
-    const named = keyedAt !== void 0 ? entries.find((each) => each.keyed === keyedAt)?.entry : listedAt ? isEntry2(moments[Number(listedAt[1])]) && Array.isArray(moments[Number(listedAt[1])].visual_creates) ? moments[Number(listedAt[1])].visual_creates[Number(listedAt[2])] : void 0 : void 0;
-    if ((keyedAt !== void 0 || listedAt) && !isEntry2(named)) return void 0;
+    const named = keyedAt !== void 0 ? entries.find((each) => each.keyed === keyedAt)?.entry : listedAt ? isEntry(moments[Number(listedAt[1])]) && Array.isArray(moments[Number(listedAt[1])].visual_creates) ? moments[Number(listedAt[1])].visual_creates[Number(listedAt[2])] : void 0 : void 0;
+    if ((keyedAt !== void 0 || listedAt) && !isEntry(named)) return void 0;
     const lacking = entries.flatMap(({ entry: entry2, moment: moment2, keyed: keyed2 }) => {
       const position2 = positionOf(entry2);
       const visual = position2 === void 0 ? void 0 : firstVisuals.find((each) => each.position === position2)?.visual;
       const capability3 = visual?.capability;
       const required = capability3 ? LESSON_PLAN_CAPABILITY_REGISTRY[capability3]?.required_model_schema_parameters ?? [] : [];
-      const content2 = isEntry2(entry2.content) ? entry2.content : {};
-      const written2 = isEntry2(content2.parameters) ? content2.parameters : {};
+      const content2 = isEntry(entry2.content) ? entry2.content : {};
+      const written2 = isEntry(content2.parameters) ? content2.parameters : {};
       const missing2 = required.filter((name) => written2[name] === void 0);
       return capability3 && position2 !== void 0 && missing2.length ? [{ entry: entry2, keyed: keyed2, moment: moment2, position: position2, capability: capability3, content: content2, written: written2, missing: missing2 }] : [];
     });
@@ -36365,7 +36255,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const found = atMoment.length === 1 ? atMoment[0] : void 0;
     if (!found || entries.filter(({ entry: entry2 }) => positionOf(entry2) === found.position).length !== 1) return void 0;
     const { entry, keyed, moment, position, capability: capability2, content, written, missing } = found;
-    const section_narration = moments.map((each) => isEntry2(each) ? each.narration : void 0);
+    const section_narration = moments.map((each) => isEntry(each) ? each.narration : void 0);
     const detail = `section 1, course visual ${position} (${capability2}): created without ${missing.join(", ")}`;
     try {
       modelCalls += 1;
@@ -36375,15 +36265,15 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(words ? VISUAL_PARAMETERS_SYSTEM_PROMPT : ROUTE_B_VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
+        system_prompt: withContextRules(VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
         prompt: JSON.stringify({
           course_context: compactModelContext(context),
           lesson: { title: outline2.title, goals: outline2.goals, ...outline2.numbers?.length ? { numbers: outline2.numbers } : {} },
-          section: { purpose: outline2.sections[0]?.purpose, ...words ? { narration: section_narration } : {} },
+          section: { purpose: outline2.sections[0]?.purpose, narration: section_narration },
           // The moment that draws it, with what is said there (review of #236: the same create in another moment).
           visual: {
             course_visual: position,
-            ...moment !== void 0 ? { moment, ...words ? { narration: section_narration[moment - 1] } : {} } : {},
+            ...moment !== void 0 ? { moment, narration: section_narration[moment - 1] } : {},
             written: { parameters: written, ...content.numbers !== void 0 ? { numbers: content.numbers } : {} },
             missing,
             guidance: recipeGuidance(capability2, offeredCapabilities())
@@ -36393,7 +36283,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       });
       const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability2);
       const parameters3 = parsed?.parameters;
-      if (!isEntry2(parameters3)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
+      if (!isEntry(parameters3)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
       const completed = { ...content, parameters: { ...written, ...parameters3 } };
       if (keyed !== void 0) section.course_visual_creates[keyed].content = completed;
       else entry.content = completed;
@@ -36476,40 +36366,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     }
     return { course: envelope.course };
   };
-  const lowerFirstSection = (written, plan) => {
-    const numberDrops = [];
-    const fixed = reconcileBootstrapFirstSectionPositions(
-      coerceLessonPlanBootstrapSectionModelNumbers(written, numberDrops, offered),
-      plan
-    );
-    const firstSection = lowerModelSectionDraft(
-      fixed,
-      plan,
-      1,
-      true,
-      input.language,
-      /* @__PURE__ */ new Set(),
-      [],
-      offered.some(isRouteBCapability)
-    );
-    noteModelNumberDrops(firstSection, numberDrops);
-    return specializeDraft(firstSection, plan, []);
-  };
-  const acceptBootstrapFirstSection = async (writtenFirstSection, plan) => {
-    let completed;
-    let lowered;
-    try {
-      lowered = lowerFirstSection(writtenFirstSection, plan);
-      bootstrappedFirstSection = lowered;
-      compilePrefix(plan, [lowered], options.compile);
-    } catch (refusal) {
-      completed = firstParametersAsked ? void 0 : await requestMissingVisualParameters(writtenFirstSection, plan, refusal, lowered);
-      if (completed === void 0 && lowered === void 0) throw refusal;
-    }
-    if (completed !== void 0) bootstrappedFirstSection = lowerFirstSection(completed, plan);
-  };
-  let chartFirstActions;
-  let firstParametersAsked = false;
   try {
     const observeCamera = (input.camera_input === true || input.selection_input === true) && stableCameraObservation === void 0;
     modelCalls += 1;
@@ -36555,9 +36411,36 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       throw error;
     }
     try {
+      const lowerFirstSection = (written, plan) => {
+        const numberDrops = [];
+        const firstSection = lowerModelSectionDraft(
+          reconcileBootstrapFirstSectionPositions(
+            coerceLessonPlanBootstrapSectionModelNumbers(written, numberDrops, offered),
+            plan
+          ),
+          plan,
+          1,
+          true,
+          input.language,
+          /* @__PURE__ */ new Set(),
+          [],
+          offered.some(isRouteBCapability)
+        );
+        noteModelNumberDrops(firstSection, numberDrops);
+        return specializeDraft(firstSection, plan, []);
+      };
+      let completed;
+      let lowered;
       const writtenFirstSection = readKeyedRouteBCreates(bootstrap.first_section, outline, offered);
-      if (routeBChartFirst(offered)) chartFirstActions = writtenFirstSection;
-      else await acceptBootstrapFirstSection(writtenFirstSection, outline);
+      try {
+        lowered = lowerFirstSection(writtenFirstSection, outline);
+        bootstrappedFirstSection = lowered;
+        compilePrefix(outline, [lowered], options.compile);
+      } catch (refusal) {
+        completed = await requestMissingVisualParameters(writtenFirstSection, outline, refusal, lowered);
+        if (completed === void 0 && lowered === void 0) throw refusal;
+      }
+      if (completed !== void 0) bootstrappedFirstSection = lowerFirstSection(completed, outline);
     } catch (error) {
       sectionErrors.set(1, error);
       await options.on_rejected_part?.({
@@ -36579,7 +36462,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       if (outline) excludeFaulting(outline, outlineFault);
       outline = void 0;
       bootstrappedFirstSection = void 0;
-      chartFirstActions = void 0;
       sectionErrors.delete(1);
       throw outlineFault;
     }
@@ -36833,7 +36715,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     await applyWithdrawal(section, capability2, withdrawn, reason, detail, reported2);
     if (section === 1) {
       bootstrappedFirstSection = void 0;
-      chartFirstActions = void 0;
       sectionErrors.delete(1);
       drafts.length = 0;
     }
@@ -36855,7 +36736,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       outline = withdrawn;
       if (section === 1) {
         bootstrappedFirstSection = void 0;
-        chartFirstActions = void 0;
         sectionErrors.delete(1);
         drafts.length = 0;
       }
@@ -36991,246 +36871,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     return { normalized, compiled: compiled2 };
   };
   const earlierRecord = (section, prior = priorPrefix(section)) => earlierSectionsRecord(outline, prior.normalized.drafts, (earlier) => compileDroppedActivities.get(drafts[earlier - 1]), prior.normalized.reusable_item_map, prior.compiled?.card_moves ?? [], prior.compiled?.pictures_without_numbers ?? []);
-  const sectionRequestBody = (section, allowedNumberIndexes, currentNumbers, prior) => ({
-    course_context: compactModelContext(section === 1 ? context : laterSectionContext),
-    course_and_section: sectionPromptContext(
-      outline,
-      section,
-      allowedNumberIndexes,
-      currentNumbers,
-      prior ? earlierRecord(section, prior) : void 0,
-      input.language
-    ),
-    visuals_for_section: visualsForSection(section, currentNumbers, prior),
-    ...otherCardsComputed(section, prior),
-    assigned_request_parts: assignedRequestParts(section),
-    // The note stays for later sections too: their purposes may also name the picture (review of this change).
-    ...[...withdrawnNotes.keys()].some((from) => from <= section) ? { removed_picture: [...withdrawnNotes].filter(([from]) => from <= section).flatMap(([, notes]) => [...notes.values()]).join(" ") } : {}
-  });
-  const sectionSystem = (section, prompt) => section === 1 ? withContextRules(prompt, context) : [
-    withContextRules(prompt, laterSectionContext),
-    LATER_SECTION_RECORD_RULE,
-    ...typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : []
-  ].join("\n\n");
-  const oneReplySections = /* @__PURE__ */ new Set();
-  const chartFirstSection = (section) => !oneReplySections.has(section) && (outline?.course_visuals ?? []).some((visual) => isRouteBComputing(visual.capability) && (visual.create_section === section || visual.use_sections.includes(section)));
-  const isEntry = (entry) => !!entry && typeof entry === "object" && !Array.isArray(entry);
-  const sectionCards = (fixed, section, prior) => {
-    const visuals = outline?.course_visuals ?? [];
-    const cards = /* @__PURE__ */ new Map();
-    if (prior?.compiled) visuals.forEach((visual, index) => {
-      if (!isRouteBCapability(visual.capability) || visual.create_section >= section || !visual.use_sections.includes(section)) return;
-      const compiled2 = (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual));
-      if (!compiled2) return;
-      try {
-        cards.set(index + 1, { component: visual.capability, card: routeBDraw(visual.capability, compiled2.args) });
-      } catch {
-      }
-    });
-    const creates = isEntry(fixed.course_visual_creates) ? Object.entries(fixed.course_visual_creates).flatMap(([key, entry]) => {
-      const position = Number(/^visual_(\d+)$/u.exec(key)?.[1]);
-      return position && isEntry(entry) ? [{ position, entry }] : [];
-    }).sort((left, right) => left.position - right.position) : [];
-    const steps2 = [];
-    (Array.isArray(fixed.moments) ? fixed.moments : []).forEach((moment, index) => {
-      for (const { position, entry } of creates) {
-        const visual = visuals[position - 1];
-        if (Number(entry.moment) !== index + 1 || !visual || !isRouteBCapability(visual.capability)) continue;
-        let card;
-        try {
-          card = routeBDraw(visual.capability, isEntry(entry.content) ? entry.content.parameters : void 0);
-        } catch {
-          continue;
-        }
-        cards.set(position, { component: visual.capability, card });
-        steps2.push({
-          moment: index + 1,
-          course_visual: position,
-          component: ROUTE_B_NAMES[visual.capability],
-          draw: card.lesson_args,
-          timing: entry.timing ?? "during_speech",
-          computed: routeBCardFacts(card)
-        });
-      }
-      for (const set2 of isEntry(moment) && Array.isArray(moment[ROUTE_B_SETS]) ? moment[ROUTE_B_SETS] : []) {
-        const entry = isEntry(set2) && Number.isInteger(set2.course_visual) ? cards.get(Number(set2.course_visual)) : void 0;
-        if (!entry || !isEntry(set2) || typeof set2.parameter !== "string") continue;
-        try {
-          const change = routeBSet(entry.component, entry.card, set2.parameter, set2, (_at, _field, message) => {
-            throw new Error(message);
-          });
-          entry.card = change.card;
-          steps2.push({
-            moment: index + 1,
-            course_visual: Number(set2.course_visual),
-            component: ROUTE_B_NAMES[entry.component],
-            set: { parameter: set2.parameter, [change.field]: change.value },
-            timing: set2.timing ?? "during_speech",
-            computed: routeBCardFacts(change.card)
-          });
-        } catch {
-        }
-      }
-    });
-    return steps2;
-  };
-  const cardFault = (error, section, lowered) => {
-    if (!(error instanceof LessonPlanError)) return false;
-    if (error.capability !== void 0) return true;
-    const path = error.path ?? "";
-    const at2 = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\]/u.exec(path);
-    if (at2) {
-      const action = Number(at2[1]) === section - 1 ? lowered?.moments[Number(at2[2])]?.actions[Number(at2[3])] : void 0;
-      return !!action && (action.action === "set" || (action.action === "create" || action.action === "revise") && action.kind === "visual");
-    }
-    return /(?:visual_creates|course_visual_creates|\.sets\[|\.parameters(?:\.|$))/u.test(path);
-  };
-  const mergeWords = (section, actions, words, first) => {
-    const actionMoments = actions.moments;
-    if (!isEntry(words) || !Array.isArray(words.moments) || words.moments.length !== actionMoments.length) {
-      throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanSectionWords.moments", `expected ${actionMoments.length} moments (moment_count), one for each moment of the section's card actions`);
-    }
-    const moments = words.moments.map((moment, index) => {
-      const acts = isEntry(actionMoments[index]) ? actionMoments[index] : {};
-      const kept = Object.fromEntries((first ? ["visual_creates", ROUTE_B_SETS] : [ROUTE_B_SETS]).flatMap((name) => acts[name] !== void 0 ? [[name, acts[name]]] : []));
-      if (!isEntry(moment)) return moment;
-      const { visual_creates: _creates, [ROUTE_B_SETS]: _sets, ...said } = moment;
-      return { ...said, ...kept };
-    });
-    const { moments: _written, reusable_board_creates: board, course_visual_creates: _visuals, ...rest } = words;
-    if (!first) {
-      return {
-        ...rest,
-        moments,
-        ...board !== void 0 ? { reusable_board_creates: board } : {},
-        ...actions.course_visual_creates !== void 0 ? { course_visual_creates: actions.course_visual_creates } : {}
-      };
-    }
-    const items = outline?.sections[0]?.reusable_items ?? [];
-    for (const [key, entry] of Object.entries(isEntry(board) ? board : {})) {
-      const position = Number(/^item_(\d+)$/u.exec(key)?.[1]);
-      const kind = items[position - 1]?.board_kind;
-      const at2 = isEntry(entry) ? Number(entry.moment) : NaN;
-      const target = Number.isInteger(at2) ? moments[at2 - 1] : void 0;
-      if (!isEntry(entry) || !isEntry(target) || kind !== "math" && kind !== "note") {
-        throw new LessonPlanError("LESSON_PLAN_REUSABLE", `$lessonPlanSectionWords.reusable_board_creates.${key}`, "expected the outline's board item, in a moment of the section");
-      }
-      const { moment: _moment, ...create } = entry;
-      const collection = kind === "math" ? "math_creates" : "note_creates";
-      target[collection] = [...Array.isArray(target[collection]) ? target[collection] : [], { reusable_item: position, ...create }];
-    }
-    return { moments };
-  };
-  const withoutUncheckedQuestions = (draft, section) => {
-    if (!draft.student_activities?.length) return draft;
-    const kept = draft.student_activities.filter((activity, index) => {
-      if (activity.kind !== "numeric_answer") return true;
-      try {
-        validateTypedQuestion(activity, `$lessonPlanSection${section}.student_activities[${index}]`);
-        return true;
-      } catch {
-        return false;
-      }
-    });
-    return { ...draft, ...kept.length ? { student_activities: kept } : { student_activities: void 0 } };
-  };
-  const writeWords = async (section, actions, first) => {
-    const plan = outline;
-    const allowedNumberIndexes = executableNumberIndexesForSection(plan, drafts, section);
-    const currentNumbers = currentNumbersBefore(section);
-    const prior = section > 1 ? priorPrefix(section) : void 0;
-    const fixed = first ? reconcileBootstrapFirstSectionPositions(coerceLessonPlanBootstrapSectionModelNumbers(actions, [], offered), plan) : coerceLessonPlanSectionModelNumbers(actions, plan, section, allowedNumberIndexes, []);
-    const cards = sectionCards(isEntry(fixed) ? fixed : {}, section, prior);
-    const activities = !first;
-    const schema = buildLessonPlanSectionWordsJsonSchema(
-      plan,
-      section,
-      activities,
-      allowedNumberIndexes,
-      taskNumberIndexesForSection(plan, drafts, section, allowedNumberIndexes),
-      practiceCardPositionsForSection(plan, drafts, section)
-    );
-    const earlier = drafts.slice(0, section - 1);
-    let lowered;
-    const tryCompile = (merged) => {
-      lowered = void 0;
-      lowered = first ? lowerFirstSection(merged, plan) : lowerSection(merged, section, allowedNumberIndexes);
-      compilePrefix(plan, [...earlier, withoutUncheckedQuestions(lowered, section)], options.compile);
-    };
-    let error;
-    for (let attempt = 1; attempt <= ROUTE_B_WORDS_ATTEMPTS; attempt += 1) {
-      const raw = await model({
-        label: "lesson-plan-section",
-        part: "words",
-        section,
-        attempt,
-        turn_id: input.turn_id,
-        system_prompt: sectionSystem(section, routeBWordsPrompt(activities, section === plan.sections.length)),
-        prompt: JSON.stringify({
-          ...sectionRequestBody(section, allowedNumberIndexes, currentNumbers, prior),
-          moment_count: actions.moments.length,
-          section_cards: cards,
-          ...error !== void 0 ? { previous_validation_error: errorFeedback(error) } : {}
-        }),
-        response_schema: schema
-      });
-      modelCalls += 1;
-      let merged;
-      try {
-        merged = mergeWords(section, actions, pruneModelNulls(parseModelJson(raw, `lessonPlanSection${section}Words`)), first);
-        tryCompile(merged);
-        return merged;
-      } catch (failure) {
-        if (merged !== void 0 && cardFault(failure, section, lowered)) return merged;
-        error = failure;
-        await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt, error: rejectionDetails(failure) });
-        if (unsupportedSectionResponse(failure, void 0, input.language)) break;
-      }
-    }
-    oneReplySections.add(section);
-    await options.on_program_adjustment?.({
-      kind: "narration_not_asked",
-      section,
-      reason: "narration_not_usable",
-      detail: error instanceof Error ? error.message : String(error)
-    });
-    return void 0;
-  };
-  const completeFirstActions = async (actions, plan) => {
-    const items = plan.sections[0]?.reusable_items ?? [];
-    const standIn = {
-      moments: actions.moments.map(() => ({ narration: "-", delivery: "neutral" })),
-      reusable_board_creates: Object.fromEntries(items.flatMap((item, index) => item.kind === "board_item" && (item.board_kind === "math" || item.board_kind === "note") ? [[`item_${index + 1}`, { moment: 1, content: item.board_kind === "math" ? { latex: "-" } : { title: "-", items: ["-"] } }]] : []))
-    };
-    let lowered;
-    try {
-      lowered = lowerFirstSection(mergeWords(1, actions, standIn, true), plan);
-      compilePrefix(plan, [lowered], options.compile);
-      return actions;
-    } catch (refusal) {
-      const calls2 = modelCalls;
-      const completed = await requestMissingVisualParameters(structuredClone(actions), plan, refusal, lowered, false);
-      if (modelCalls > calls2) firstParametersAsked = true;
-      return isEntry(completed) && Array.isArray(completed.moments) ? completed : actions;
-    }
-  };
-  const lowerSection = (parsed, section, allowedNumberIndexes) => {
-    const numberDrops = [];
-    const written = coerceLessonPlanSectionModelNumbers(parsed, outline, section, allowedNumberIndexes, numberDrops);
-    const candidate = lowerModelSectionDraft(
-      written,
-      outline,
-      section,
-      true,
-      input.language,
-      new Set(cardMovedNumbers(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))),
-      drafts.slice(0, section - 1),
-      offered.some(isRouteBCapability)
-    );
-    noteModelNumberDrops(candidate, numberDrops);
-    specializeDraft(candidate, outline, drafts.slice(0, section - 1));
-    return candidate;
-  };
   const generateSection = async (section) => {
     const attempt = (sectionAttempts.get(section) ?? 0) + 1;
     sectionAttempts.set(section, attempt);
@@ -37239,7 +36879,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const allowedNumberIndexes = executableNumberIndexesForSection(outline, drafts, section);
     const currentNumbers = currentNumbersBefore(section);
     const prior = section > 1 ? priorPrefix(section) : void 0;
-    const chartFirst = chartFirstSection(section);
     try {
       raw = await model({
         label: "lesson-plan-section",
@@ -37247,12 +36886,29 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section,
         attempt,
         turn_id: input.turn_id,
-        system_prompt: sectionSystem(section, chartFirst ? ROUTE_B_SECTION_ACTIONS_PROMPT : section === 1 ? sectionPrompt : section === outline.sections.length ? lastSectionPrompt : sectionPrompt),
+        system_prompt: section === 1 ? withContextRules(sectionPrompt, context) : [
+          withContextRules(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, laterSectionContext),
+          LATER_SECTION_RECORD_RULE,
+          ...typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : []
+        ].join("\n\n"),
         prompt: JSON.stringify({
-          ...sectionRequestBody(section, allowedNumberIndexes, currentNumbers, prior),
+          course_context: compactModelContext(section === 1 ? context : laterSectionContext),
+          course_and_section: sectionPromptContext(
+            outline,
+            section,
+            allowedNumberIndexes,
+            currentNumbers,
+            prior ? earlierRecord(section, prior) : void 0,
+            input.language
+          ),
+          visuals_for_section: visualsForSection(section, currentNumbers, prior),
+          ...otherCardsComputed(section, prior),
+          assigned_request_parts: assignedRequestParts(section),
+          // The note stays for later sections too: their purposes may also name the picture (review of this change).
+          ...[...withdrawnNotes.keys()].some((from) => from <= section) ? { removed_picture: [...withdrawnNotes].filter(([from]) => from <= section).flatMap(([, notes]) => [...notes.values()]).join(" ") } : {},
           ...sectionErrors.has(section) ? { previous_validation_error: errorFeedback(sectionErrors.get(section)) } : {}
         }),
-        response_schema: chartFirst ? buildLessonPlanSectionActionsJsonSchema(outline, section, allowedNumberIndexes) : buildLessonPlanSectionDraftJsonSchema(
+        response_schema: buildLessonPlanSectionDraftJsonSchema(
           outline,
           section,
           allowedNumberIndexes,
@@ -37265,7 +36921,28 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       sectionAttempts.set(section, attempt - 1);
       throw error;
     }
-    const rejected = async (error) => {
+    let candidate;
+    const numberDrops = [];
+    try {
+      candidate = lowerModelSectionDraft(
+        coerceLessonPlanSectionModelNumbers(
+          pruneModelNulls(parseModelJson(raw, `lessonPlanSection${section}`)),
+          outline,
+          section,
+          allowedNumberIndexes,
+          numberDrops
+        ),
+        outline,
+        section,
+        true,
+        input.language,
+        new Set(cardMovedNumbers(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))),
+        drafts.slice(0, section - 1),
+        offered.some(isRouteBCapability)
+      );
+      noteModelNumberDrops(candidate, numberDrops);
+      specializeDraft(candidate, outline, drafts.slice(0, section - 1));
+    } catch (error) {
       const previousError = sectionErrors.get(section);
       sectionErrors.set(section, error);
       await options.on_rejected_part?.({
@@ -37276,26 +36953,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       });
       if (unsupportedSectionResponse(error, previousError, input.language)) throw error;
       return generateSection(section);
-    };
-    let parsed;
-    try {
-      parsed = pruneModelNulls(parseModelJson(raw, `lessonPlanSection${section}`));
-      if (chartFirst && (!isEntry(parsed) || !Array.isArray(parsed.moments) || !parsed.moments.length)) {
-        throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.moments", "expected the section's moments, each with its card actions");
-      }
-    } catch (error) {
-      return rejected(error);
     }
-    if (chartFirst) {
-      const merged = await writeWords(section, parsed, false);
-      if (merged === void 0) return generateSection(section);
-      parsed = merged;
-    }
-    try {
-      return lowerSection(parsed, section, allowedNumberIndexes);
-    } catch (error) {
-      return rejected(error);
-    }
+    return candidate;
   };
   const dropUncheckedAnswerActivities = async (draft, section) => {
     if (!draft.student_activities?.length) return;
@@ -37596,7 +37255,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       outline = void 0;
       withdrawnNotes.clear();
       bootstrappedFirstSection = void 0;
-      chartFirstActions = void 0;
       sectionErrors.delete(1);
       sectionAttempts.delete(1);
       drafts.length = 0;
@@ -37608,22 +37266,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     }
   };
   try {
-    if (chartFirstActions !== void 0 && outline) {
-      const actions = chartFirstActions;
-      chartFirstActions = void 0;
-      try {
-        if (!isEntry(actions) || !Array.isArray(actions.moments) || !actions.moments.length) {
-          throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.moments", "expected the section's moments, each with its card actions");
-        }
-        const merged = await writeWords(1, await completeFirstActions(actions, outline), true);
-        if (merged !== void 0) await acceptBootstrapFirstSection(merged, outline);
-      } catch (error) {
-        if (!(error instanceof LessonPlanError)) throw error;
-        bootstrappedFirstSection = void 0;
-        sectionErrors.set(1, error);
-        await options.on_rejected_part?.({ label: "lesson-plan-section", section: 1, attempt: 1, error: rejectionDetails(error) });
-      }
-    }
     const early = await acceptFirstSection();
     if (early) return early;
   } catch (error) {
@@ -38008,7 +37650,6 @@ export {
   RECIPE_SCHEMA_PROPERTIES,
   RETIRED_RECIPES,
   ROUTE_B_COMPONENTS,
-  ROUTE_B_COMPUTING,
   ROUTE_B_NAMES,
   ROUTE_B_OFFERED,
   ROUTE_B_ON,
@@ -38024,9 +37665,7 @@ export {
   buildLessonPlanBootstrapJsonSchema,
   buildLessonPlanOutlineJsonSchema,
   buildLessonPlanPracticeJsonSchema,
-  buildLessonPlanSectionActionsJsonSchema,
   buildLessonPlanSectionDraftJsonSchema,
-  buildLessonPlanSectionWordsJsonSchema,
   buildLessonPlanVisualParametersJsonSchema,
   cardPracticeFieldFault,
   cardPracticeFields,
@@ -38084,7 +37723,6 @@ export {
   roundingPlaces,
   roundingTolerance,
   routeBCardFacts,
-  routeBChartFirst,
   routeBGuidance,
   routeBParametersKeyed,
   routeBSchemaProperties,

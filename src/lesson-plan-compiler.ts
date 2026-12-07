@@ -1,7 +1,7 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
-import { callComponent, checkComponentTarget, componentTaskStart, type ComponentCardState, type JsonObject } from "octos-lesson-language";
-import { ROUTE_B_NAMES, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBCardFacts, routeBDraw, routeBLearnerRange, routeBParameterType, routeBSet, type RouteBComponent } from "./plugins/route-b.js";
+import { callComponent, checkComponentTarget, componentTaskStart, planLessonSet, type ComponentCardState, type JsonObject } from "octos-lesson-language";
+import { ROUTE_B_NAMES, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
@@ -62,14 +62,6 @@ export interface CompiledLessonPlan {
    * (`facts`, OLL's `componentCardFacts` as the chart prints them; Phase 2B-1).
    */
   component_cards?: Array<{ card: { section: number; item: number }; component: string; args: JsonObject; learner_range: Record<string, unknown>; facts: string[] }>;
-  /**
-   * Each draw and set of a component card, as it plays (owner, 2026-12-07, after the 2B-1 confirming run): where (its
-   * section and moment), the card's slot, what it did (`draw` with the card's arguments, or `set` of one parameter) and
-   * what the card computes then (`facts`, as `component_cards`). Present only when the lesson draws a component card.
-   * The same steps (`routeBDraw`, `routeBSet`) give a section's words request its cards' facts before the words exist.
-   */
-  component_steps?: Array<{ section: number; moment: number; card: { section: number; item: number }; component: string; timing?: string;
-    draw?: JsonObject; set?: { parameter: string; number?: unknown; on?: unknown; choice?: unknown }; facts: string[] }>;
   /**
    * The practices a card built into a task (`card_practice`), by the card's slot in the compiled plan, each with the
    * card's own fields as written, in the order its recipe declares them. Present only when one did.
@@ -627,7 +619,6 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   const cardSteps = new Map<CompiledVisual, number>();
   // Component cards (route B trial), by slot: the alias the call is written under and the card as the lesson has set it.
   const componentCards = new Map<string, { slot: { section: number; item: number }; alias: string; capability: RouteBComponent; card: ComponentCardState }>();
-  const componentSteps: NonNullable<CompiledLessonPlan["component_steps"]> = [];
   // What played on each card, as it plays, and the practices that became tasks: later sections are told these.
   const cardMovesPlayed: NonNullable<CompiledLessonPlan["card_moves"]> = [];
   const cardAddsKept: NonNullable<CompiledLessonPlan["card_adds"]> = [];
@@ -825,12 +816,10 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
               slotVisuals.set(`${sectionIndex}:${item.reusable_item}`, visual);
               slotCapabilities.set(`${sectionIndex}:${item.reusable_item}`, visualContent.capability);
               if (!existing && isRouteBCapability(visualContent.capability)) {
-                const card = routeBDraw(visualContent.capability, visualContent.parameters);
                 componentCards.set(`${sectionIndex}:${item.reusable_item}`, {
-                  slot: { section: sectionIndex, item: item.reusable_item! }, alias: visual.whole, capability: visualContent.capability, card,
+                  slot: { section: sectionIndex, item: item.reusable_item! }, alias: visual.whole, capability: visualContent.capability,
+                  card: callComponent({ component: visualContent.capability, args: (visualContent.parameters ?? {}) as JsonObject }),
                 });
-                componentSteps.push({ section: sectionIndex, moment: momentIndex, card: { section: sectionIndex, item: item.reusable_item! }, component: visualContent.capability,
-                  ...(item.timing !== undefined ? { timing: String(item.timing) } : {}), draw: structuredClone(card.lesson_args), facts: routeBCardFacts(card) });
               }
             }
             if (visual.card && !existing) cardSteps.set(visual, 0);
@@ -944,12 +933,14 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
             return;
           }
           // The value is in the field the parameter's type names (the signature's type, never a guess from the value).
-          const { card: changed, field, value } = routeBSet(entry.capability, entry.card, item.parameter, item as unknown as Record<string, unknown>,
-            (_at, at, message) => fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${at}`, message, entry.capability));
-          entry.card = changed;
-          componentSteps.push({ section: sectionIndex, moment: momentIndex, card: { ...item.card }, component: entry.capability,
-            ...(item.timing !== undefined ? { timing: String(item.timing) } : {}), set: { parameter: item.parameter, [field]: value },
-            facts: routeBCardFacts(changed) });
+          const type = routeBParameterType(entry.capability, item.parameter);
+          if (!type) fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
+          const field = ROUTE_B_VALUE_FIELDS[type];
+          const value = item[field];
+          if (value === undefined) fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
+          const change = planLessonSet(routeBDefinition(entry.capability), entry.card, item.parameter, value,
+            (at, message) => fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${at === "value" ? field : "parameter"}`, message, entry.capability));
+          entry.card = change.card;
           const PHASES = ["before_speech", "during_speech", "after_speech"];
           const phase = (timing: unknown) => PHASES.indexOf(String(timing ?? "during_speech"));
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
@@ -1332,7 +1323,6 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   return { lesson: applyLessonOpeningPolicy(lesson, options.opening_policy ?? (options.construction_rules === "explicit-v1" ? { kind: "title" } : { kind: "preserve" })), resolved, plugins: lessonPlanPlugins(plan), view_adjustments: viewAdjustments, program_adjustments: programAdjustments,
     ...(cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {}), ...(withoutNumbers.size ? { pictures_without_numbers: [...withoutNumbers.values()] } : {}), ...(cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {}),
     ...(cardAddsKept.length ? { card_adds: cardAddsKept } : {}),
-    ...(componentSteps.length ? { component_steps: componentSteps } : {}),
     ...(componentCards.size ? { component_cards: [...componentCards.values()].map((entry) => ({ card: { ...entry.slot }, component: entry.capability, args: structuredClone(entry.card.args), learner_range: routeBLearnerRange(entry.capability, entry.card), facts: routeBCardFacts(entry.card) })) } : {}) };
 }
 

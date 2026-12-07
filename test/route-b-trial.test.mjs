@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execFileSync } from "node:child_process";
-import { BAR, SOLUTION, barArgs, create, d, echo, keyed, moment, outline, runScenarios, set, solutionArgs } from "./route-b-scenarios.mjs";
+import { BAR, SOLUTION, barArgs, create, d, keyed, moment, outline, runScenarios, set, solutionArgs } from "./route-b-scenarios.mjs";
 
 const api = await import(new URL("../lesson-plan.js", import.meta.url));
 
@@ -56,15 +56,14 @@ test("Jev's offer rule: a route B component's line is read as its score; a legac
 // A two-section bar chart lesson: section 1 draws it and sets it; section 2 sets it again.
 const barLesson = (first, second) => ({
   offered: [BAR],
-  // A section 1 that turns the mean or median on is asked for its narration with the chart's values: written again as it was.
-  replies: { bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: first }], narration_1: [echo(first)], section_2: Array.isArray(second) ? second : [second] },
+  replies: { bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: first }], section_2: Array.isArray(second) ? second : [second] },
 });
 const drawn = { moments: [moment("Here are the votes.", { visual_creates: [create(1, barArgs())] })] };
 const laterSet = (...sets) => ({ moments: [moment("Watch the bar.", { sets })] });
 // A one-section lesson; its one practice-only request is answered with no question.
 const PRACTICE = { answer_activities: [] };
 const oneSection = (component, feature, first) => ({
-  offered: [component], replies: { bootstrap: [{ outline: outline([{ feature }], 1), first_section: first }], narration_1: [echo(first)], section_1: [PRACTICE] },
+  offered: [component], replies: { bootstrap: [{ outline: outline([{ feature }], 1), first_section: first }], section_1: [PRACTICE] },
 });
 
 const TABLE = runScenarios([
@@ -78,7 +77,7 @@ const TABLE = runScenarios([
   }] } },
   // The call's own faults (section 1): a missing required argument is asked for once; one that stays wrong takes the
   // picture out of a new outline; an unknown argument or a wrong type is refused by name.
-  { name: "missing_then_given", keep_requests: true, offered: [BAR], replies: {
+  { name: "missing_then_given", offered: [BAR], replies: {
     bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: { moments: [moment("A", { visual_creates: [create(1, { value_label: "Votes" })] })] } }],
     visual_parameters: [{ parameters: barArgs() }], section_2: [laterSet()],
   } },
@@ -167,8 +166,7 @@ const written = (args) => JSON.parse(JSON.stringify(args, (key, value) => (value
 
 test("the call passes to OLL as the model wrote it, and sets go through as written", () => {
   const bar = TABLE.bar;
-  // Chart first: each section's words follow its card actions, with what the chart computes (route-b-chart-first.test.mjs).
-  assert.deepEqual(bar.calls, ["lesson-plan-bootstrap", "words_1", "section_2", "words_2"]);
+  assert.deepEqual(bar.calls, ["lesson-plan-bootstrap", "section_2"]);
   assert.equal(bar.sections, 2);
   assert.equal(bar.variables, 0, "no lesson numbers");
   assert.deepEqual(bar.writes, [{ component: BAR, args: written(barArgs({ shown: 1 })) }]);
@@ -177,8 +175,7 @@ test("the call passes to OLL as the model wrote it, and sets go through as writt
 });
 
 test("the requests: no outline numbers, each component named with its parameters, sets in place of animations", () => {
-  const bootstrap = TABLE.bar.requests[0];
-  const later = TABLE.bar.requests.find((request) => request.section === 2 && request.part === "section");
+  const [bootstrap, later] = TABLE.bar.requests;
   const outlineProperties = Object.keys(bootstrap.schema.properties.outline.properties);
   assert.equal(outlineProperties.includes("numbers"), false);
   assert.deepEqual(bootstrap.schema.properties.outline.properties.course_visuals.items.properties.required_features.items.enum, ["bar_chart"]);
@@ -208,16 +205,11 @@ test("both components offered: the first request carries both signatures within 
 });
 
 test("the call's faults: asked for once, refused by name, or the picture withdrawn with the lesson kept", () => {
-  // Chart first: the missing parameters are asked for before section 1's words, so its words request states the card.
-  assert.deepEqual(TABLE.missing_then_given.calls, ["lesson-plan-bootstrap", "visual_parameters", "words_1", "section_2", "words_2"]);
+  assert.deepEqual(TABLE.missing_then_given.calls, ["lesson-plan-bootstrap", "visual_parameters", "section_2"]);
   assert.equal(TABLE.missing_then_given.writes.length, 1);
-  const words = TABLE.missing_then_given.requests.find((request) => request.part === "words" && request.section === 1);
-  assert.deepEqual(words.prompt.section_cards.map(({ draw }) => draw.rows.length), [barArgs().rows.length]);
-  assert.ok(words.prompt.section_cards[0].computed.some((fact) => /mean/u.test(fact)));
   assert.match(TABLE.unknown_argument.rejected[0].message, /has no parameter 'colour'/u);
   assert.equal(TABLE.unknown_argument.rejected[0].capability, BAR);
-  // Chart first: the words are asked before the card is compiled, so a refused call costs its words request too.
-  assert.deepEqual(TABLE.unknown_argument.calls, ["lesson-plan-bootstrap", "words_1", "section_1", "words_1", "section_2", "words_2"]);
+  assert.deepEqual(TABLE.unknown_argument.calls, ["lesson-plan-bootstrap", "section_1", "section_2"]);
   assert.equal(TABLE.text_for_a_number.rejected[0].code, "LESSON_PLAN_MODEL_NUMBER");
   assert.equal(TABLE.text_for_a_number.sections, 2);
   const later = TABLE.later_create_stays_wrong;
@@ -278,9 +270,7 @@ test("the outline's first_drawn_section places the picture: no section is asked 
   for (const name of ["solve_then_draw", "drawn_section_not_listed"]) {
     const row = TABLE[name];
     // The card is first drawn in the last section, so the practice-only request follows it (owner, 2026-12-07, A(a)).
-    // The bar chart computes its mean and median, so its lesson is written chart first; the solution line's is not.
-    const chartFirst = name === "drawn_section_not_listed";
-    assert.deepEqual(row.calls, chartFirst ? ["lesson-plan-bootstrap", "words_1", "section_2", "words_2", "practice_2"] : ["lesson-plan-bootstrap", "section_2", "practice_2"], name);
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2", "practice_2"], name);
     assert.deepEqual(row.rejected, [], name);
     assert.equal(row.sections, 2, name);
     assert.equal(row.writes.length, 1, name);
