@@ -34,6 +34,7 @@
 //   the answer; --jev-stub-scores <json> gives fixed scores instead, with no Jev call ({"<case id>": scores, "*": scores}).
 //   --pair-cases-file <json> (same shape as --cases-file): the speed pairs' cases, in file order, all of the fitting kind,
 //   for a gate on questions written for it (the route B gate: --baseline-build <main> --build <2A> --pair-cases-file …).
+//   --pair-offset <n>: start at pair n (an extension of the gate: --pairs 20 --pair-offset 20 continues with case 21).
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -281,6 +282,20 @@ export const TRIAL_CASES = { constant_speed_motion: MOTION_CASES, number_line: N
  * order. They carry no expectations, so nothing is judged in the run: each row records what its arm drew and
  * the raw replies are kept, to be read afterwards. `near_miss` (or `nearMiss`) marks a near miss.
  */
+const THREE_ARM_ORDERS = [["baseline", "candidate", "previous"], ["candidate", "previous", "baseline"], ["previous", "baseline", "candidate"], ["baseline", "previous", "candidate"], ["previous", "candidate", "baseline"], ["candidate", "baseline", "previous"]];
+
+/**
+ * The case a speed pair asks and the order its arms run. Two arms alternate which goes first, and each pass over the
+ * cases flips that, so a case asked again runs with the other arm first; three arms cycle through all six orders.
+ * `pair` counts across runs (--pair-offset), so an extension picks up the next cases.
+ */
+export function pairPlan(pair, caseCount, threeArms = false) {
+  const index = pair % caseCount;
+  if (threeArms) return { index, order: THREE_ARM_ORDERS[pair % 6] };
+  const flip = (Math.floor(index / 2) + Math.floor(pair / caseCount)) % 2;
+  return { index, order: flip ? ["candidate", "baseline"] : ["baseline", "candidate"] };
+}
+
 export function casesFromFile(text) {
   const { cases } = JSON.parse(text);
   if (!Array.isArray(cases) || !cases.length) throw new Error("--cases-file has no cases");
@@ -716,6 +731,10 @@ async function main() {
   const args = process.argv.slice(2);
   const option = (name, fallback) => { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : fallback; };
   const pairs = Number(option("--pairs", "20"));
+  // --pair-offset <n>: an extension run (the gate adds 20 pairs at a time) starts at pair n, so it continues through
+  // the cases where the earlier run stopped instead of asking the first ones again.
+  const pairOffset = Number(option("--pair-offset", "0"));
+  if (!Number.isInteger(pairOffset) || pairOffset < 0) throw new Error("--pair-offset needs a whole number, 0 or more");
   const maxCalls = Number(option("--max-calls", "60"));
   // Calls one lesson may start before it is stopped (default 3, as every earlier run). Coach itself gives
   // the first section the bootstrap plus three attempts, so --lesson-calls 4 lets a lesson run as it would
@@ -853,12 +872,10 @@ async function main() {
     console.error(JSON.stringify({ pair, case: item.id, kind: item.kind, arm, outcome: row.outcome, ms: row.first_playable_ms, calls: row.calls, recipes: row.recipes ?? null, ...(row.quality ? { hard: row.quality.hard } : {}) }));
     await persist();
   };
-  for (let pair = 0; pair < pairs && budget.remaining > 0; pair += 1) {
-    const item = cases[pair % cases.length];
-    // Two arms alternate which goes first; three cycle through all six orders.
-    const order = previousBuild
-      ? [["baseline", "candidate", "previous"], ["candidate", "previous", "baseline"], ["previous", "baseline", "candidate"], ["baseline", "previous", "candidate"], ["previous", "candidate", "baseline"], ["candidate", "baseline", "previous"]][pair % 6]
-      : Math.floor(pair / 2) % 2 === 0 ? ["baseline", "candidate"] : ["candidate", "baseline"];
+  for (let step = 0; step < pairs && budget.remaining > 0; step += 1) {
+    const pair = pairOffset + step;
+    const { index, order } = pairPlan(pair, cases.length, Boolean(previousBuild));
+    const item = cases[index];
     for (const arm of order) {
       if (budget.remaining <= 0) break;
       await runOne(pair, item, arm, order);

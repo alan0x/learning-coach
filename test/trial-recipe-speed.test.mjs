@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { MOTION_CASES, NUMBER_LINE_CASES, OTHER_CASE_IDS, TRIAL_CASES, casesFromFile, numberLineInPart, numberLineLesson, lessonShownStates, recipesInPart, summarize } from "../scripts/eval-trial-recipe-speed.mjs";
+import { MOTION_CASES, NUMBER_LINE_CASES, OTHER_CASE_IDS, TRIAL_CASES, casesFromFile, numberLineInPart, numberLineLesson, lessonShownStates, pairPlan, recipesInPart, summarize } from "../scripts/eval-trial-recipe-speed.mjs";
 
 test("trial-recipe cases pair motion requests with held-out requests from other subjects", async () => {
   const heldOut = new Set(JSON.parse(await readFile(new URL("../eval/subject-routing-heldout.json", import.meta.url), "utf8")).cases.map((item) => item.id));
@@ -451,4 +451,23 @@ test("the trading mat probe runs the 33 development cases, both languages, near 
   assert.equal(unplayable.hard.length, 1);
   assert.match(unplayable.hard[0], /^the lesson plays: /);
   assert.deepEqual(unplayable.soft, ["one trading mat: 0 mats"]);
+});
+
+test("speed pairs: an extension continues through the cases, and a case asked again runs with the other arm first", () => {
+  // The route B gate: 24 questions, a first run of 20 pairs, then extensions of 20 with --pair-offset.
+  const first = Array.from({ length: 20 }, (_, pair) => pairPlan(pair, 24));
+  const extension = Array.from({ length: 20 }, (_, step) => pairPlan(20 + step, 24));
+  assert.deepEqual(first.map((plan) => plan.index), Array.from({ length: 20 }, (_, index) => index));
+  assert.deepEqual(extension.slice(0, 4).map((plan) => plan.index), [20, 21, 22, 23], "the extension asks the cases the first run left");
+  assert.deepEqual(extension.slice(4).map((plan) => plan.index), Array.from({ length: 16 }, (_, index) => index));
+  // Within a pass the two arms alternate which goes first, two pairs at a time (unchanged from earlier runs).
+  assert.deepEqual(first.slice(0, 4).map((plan) => plan.order[0]), ["baseline", "baseline", "candidate", "candidate"]);
+  // Each case's second and third asking flips its first one.
+  for (let index = 0; index < 24; index += 1) {
+    const orders = [index, index + 24, index + 48].map((pair) => pairPlan(pair, 24).order[0]);
+    assert.notEqual(orders[0], orders[1], `case ${index}`);
+    assert.equal(orders[0], orders[2], `case ${index}`);
+  }
+  // Three arms keep their six-order cycle.
+  assert.deepEqual(pairPlan(7, 24, true).order, ["candidate", "previous", "baseline"]);
 });
