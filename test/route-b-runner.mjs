@@ -27,7 +27,7 @@ async function run(scenario) {
       max_attempts_per_part: scenario.attempts ?? 2,
       on_rejected_part: (part) => { rejected.push(part.error); },
       on_program_adjustment: (adjustment) => { adjustments.push(adjustment); },
-      on_playable_prefix: (prefix) => { prefixes.push({ sections: prefix.completed_sections, writes: writesOf(prefix.compiled?.lesson), tasks: (prefix.compiled?.lesson?.lesson?.tasks ?? []).map((task) => task.as) }); },
+      on_playable_prefix: (prefix) => { prefixes.push({ sections: prefix.completed_sections, writes: writesOf(prefix.compiled?.lesson), tasks: (prefix.compiled?.lesson?.lesson?.tasks ?? []).map((task) => task.as), task_objects: prefix.compiled?.lesson?.lesson?.tasks ?? [], steps: prefix.compiled?.lesson?.steps ?? [] }); },
     });
   } catch (caught) {
     error = { code: caught.code, path: caught.path, message: caught.message };
@@ -43,6 +43,8 @@ async function run(scenario) {
     rejected,
     adjustments: adjustments.map(({ kind, reason, detail }) => ({ kind, reason, ...(detail ? { detail } : {}) })),
     prefixes,
+    final_steps: generated?.lesson.steps,
+    final_tasks: generated?.lesson.lesson.tasks ?? [],
     error,
     requests: scenario.keep_requests ? requests.map((request) => ({ label: request.label, section: request.section, system: request.system_prompt, prompt: JSON.parse(request.prompt), schema: request.response_schema })) : undefined,
   };

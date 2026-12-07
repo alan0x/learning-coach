@@ -201,3 +201,13 @@ test("a legacy lesson's outline naming a route B feature is refused as before ro
 test("no row of the practice table loses the lesson", () => {
   for (const [name, row] of Object.entries(TABLE)) assert.equal(row.error, undefined, `${name}: ${JSON.stringify(row.error)}`);
 });
+
+test("what a learner already has stays: every playable prefix's steps lead the final's, and its tasks are the final's", () => {
+  for (const [name, row] of Object.entries(TABLE)) {
+    if (!row.final_steps) continue;
+    for (const prefix of row.prefixes) {
+      assert.deepEqual(prefix.steps, row.final_steps.slice(0, prefix.steps.length), `${name}: prefix of ${prefix.sections} section(s)`);
+      for (const task of prefix.task_objects) assert.deepEqual(task, row.final_tasks.find((each) => each.as === task.as), `${name}: task ${task.as}`);
+    }
+  }
+});
