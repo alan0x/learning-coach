@@ -3,5 +3,5 @@
   "dot_plot": "A dot plot (line plot) of measurements the lesson gives: a dot for each value, stacked on a number line, with the mean or the median marked; the dots can appear one at a time, and a value can change.",
   "line_graph": "A line graph of values the lesson gives at named points in order, such as days or years, joined by straight lines; the points can appear one at a time, and a value can change.",
   "scatter_plot": "A scatter plot of x-y pairs the lesson gives, with the line of best fit and its equation, or a line fitted by eye; the points can appear one at a time, and a point's y value can change.",
-  "picture_graph": "A picture graph of counts the lesson gives: a column of icons for each category, one icon standing for 1, 2, 5 or 10; the columns can appear one at a time, and a count can change."
+  "picture_graph": "A picture graph of counts the lesson gives: a column of icons for each category, each icon standing for a stated number of items; the columns can appear one at a time, and a count can change."
 }

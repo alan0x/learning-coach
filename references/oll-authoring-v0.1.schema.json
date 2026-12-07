@@ -987,7 +987,7 @@
       "required": ["chart", "axis"],
       "properties": {
         "title": {"type": "string", "maxLength": 120},
-        "chart": {"enum": ["bar", "picture", "dot"]},
+        "chart": {"enum": ["bar", "picture", "dot", "line"]},
         "categories": {
           "type": "array", "minItems": 1, "maxItems": 12,
           "items": {
@@ -1001,6 +1001,13 @@
           "items": {
             "type": "object", "required": ["as", "value"], "additionalProperties": false,
             "properties": {"as": {"type": "string"}, "value": {"type": "number"}}
+          }
+        },
+        "points": {
+          "type": "array", "minItems": 1, "maxItems": 16,
+          "items": {
+            "type": "object", "required": ["as", "label", "value"], "additionalProperties": false,
+            "properties": {"as": {"type": "string"}, "label": {"type": "string", "minLength": 1, "maxLength": 40}, "value": {"type": "number"}, "x": {"type": "number"}}
           }
         },
         "value_label": {"type": "string", "maxLength": 64},

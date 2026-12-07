@@ -8283,7 +8283,7 @@ var v0_1_schema_default = {
       required: ["chart", "axis"],
       properties: {
         title: { type: "string", maxLength: 120 },
-        chart: { enum: ["bar", "picture", "dot"] },
+        chart: { enum: ["bar", "picture", "dot", "line"] },
         categories: {
           type: "array",
           minItems: 1,
@@ -8305,6 +8305,17 @@ var v0_1_schema_default = {
             required: ["as", "value"],
             additionalProperties: false,
             properties: { as: { type: "string" }, value: { type: "number" } }
+          }
+        },
+        points: {
+          type: "array",
+          minItems: 1,
+          maxItems: 16,
+          items: {
+            type: "object",
+            required: ["as", "label", "value"],
+            additionalProperties: false,
+            properties: { as: { type: "string" }, label: { type: "string", minLength: 1, maxLength: 40 }, value: { type: "number" }, x: { type: "number" } }
           }
         },
         value_label: { type: "string", maxLength: 64 },
@@ -8831,11 +8842,11 @@ function parseFraction(text3) {
   const match = FRACTION.exec(text3);
   if (!match)
     return void 0;
-  const [, sign, whole, top, bottom] = match;
+  const [, sign, whole2, top, bottom] = match;
   const denominator = Number(bottom);
   if (!Number.isSafeInteger(denominator) || denominator < 1 || denominator > NUMBER_LINE_LIMITS.denominator)
     return void 0;
-  const numerator = Number(whole ?? 0) * denominator + Number(top);
+  const numerator = Number(whole2 ?? 0) * denominator + Number(top);
   if (!Number.isSafeInteger(numerator))
     return void 0;
   return { numerator: sign ? -numerator : numerator, denominator };
@@ -8965,10 +8976,10 @@ function validateBaseTenTradeContent(raw, path, fail, options = {}) {
 function baseTenMat(raw) {
   const content = raw;
   const columns = content.columns === 3 ? 3 : 2;
-  const whole = (value) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+  const whole2 = (value) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
   const places = Array.isArray(content.places) ? content.places : [];
-  const counts = Array.from({ length: columns }, (_, p) => Math.min(whole(places[p]?.count), columns === 2 && p === 1 ? 9 : BASE_TEN_TRADE_LIMITS.drawn[p]));
-  const trays = Array.from({ length: columns - 1 }, (_, p) => Math.min(whole(places[p]?.tray), counts[p], BASE_TEN_TRADE_LIMITS.tray));
+  const counts = Array.from({ length: columns }, (_, p) => Math.min(whole2(places[p]?.count), columns === 2 && p === 1 ? 9 : BASE_TEN_TRADE_LIMITS.drawn[p]));
+  const trays = Array.from({ length: columns - 1 }, (_, p) => Math.min(whole2(places[p]?.tray), counts[p], BASE_TEN_TRADE_LIMITS.tray));
   return { columns, counts, trays };
 }
 var set = (values, index, value) => values.map((x, i) => i === index ? value : x);
@@ -9180,11 +9191,11 @@ function placeValueTopPlace(value) {
 function placeValueHasFraction(value) {
   return value % 1e3 !== 0;
 }
-var groupThousands = (whole) => String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+var groupThousands = (whole2) => String(whole2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 function placeValueNumeral(value, language = "en-US") {
-  const whole = Math.floor(value / 1e3);
+  const whole2 = Math.floor(value / 1e3);
   const frac = value % 1e3;
-  const wholeText = short(language) === "en" ? groupThousands(whole) : String(whole);
+  const wholeText = short(language) === "en" ? groupThousands(whole2) : String(whole2);
   if (!frac)
     return wholeText;
   return `${wholeText}.${String(frac).padStart(3, "0").replace(/0+$/u, "")}`;
@@ -9479,8 +9490,8 @@ function placeValueTradeDecimals(value) {
   return !frac ? 0 : frac % 100 === 0 ? 1 : frac % 10 === 0 ? 2 : 3;
 }
 function placeValueTradeNumeralFixed(value, dec, language = "en-US") {
-  const whole = Math.floor(value / 1e3), frac = value % 1e3;
-  const wholeText = placeValueNumeral(whole * 1e3, language);
+  const whole2 = Math.floor(value / 1e3), frac = value % 1e3;
+  const wholeText = placeValueNumeral(whole2 * 1e3, language);
   return dec ? `${wholeText}.${String(frac).padStart(3, "0").slice(0, dec)}` : wholeText;
 }
 var placeValueTradeUnitWord = (place, language = "en-US") => placeValueUnitName(place, language);
@@ -9499,8 +9510,8 @@ function placeValueTradeColumns(topPlace, lowPlace) {
   return columns;
 }
 function placeValueTradeProblemOn(operation, a, b, columns) {
-  const whole = (value) => Number.isFinite(value) ? Math.min(PLACE_VALUE_TRADE_MAX_VALUE, Math.max(0, Math.round(value / 10) * 10)) : 0;
-  const A = whole(a), B = whole(b);
+  const whole2 = (value) => Number.isFinite(value) ? Math.min(PLACE_VALUE_TRADE_MAX_VALUE, Math.max(0, Math.round(value / 10) * 10)) : 0;
+  const A = whole2(a), B = whole2(b);
   const op = OP[operation] ?? "+";
   const da = Object.fromEntries(columns.map((place) => [place, placeValueDigitAt(A, place)]));
   const db = Object.fromEntries(columns.map((place) => [place, placeValueDigitAt(B, place)]));
@@ -9686,7 +9697,7 @@ function placeValueTradeDemoSteps(problem) {
   if (cached)
     return cached;
   let state = placeValueTradeStart(problem);
-  const steps = [];
+  const steps2 = [];
   const apply = (result) => {
     if (!result.ok)
       throw new Error(`demo step refused: ${result.reason}`);
@@ -9714,9 +9725,9 @@ function placeValueTradeDemoSteps(problem) {
       }
       act({ kind: "take", place }, () => placeValueTradeTakeAway(state, place));
     }
-    steps.push({ place, actions, states: [...states, state], after: state });
+    steps2.push({ place, actions, states: [...states, state], after: state });
   }
-  const demo = { steps, final: state };
+  const demo = { steps: steps2, final: state };
   if (DEMO_CACHE.size > 64)
     DEMO_CACHE.clear();
   DEMO_CACHE.set(key, demo);
@@ -9728,23 +9739,23 @@ function placeValueTradeDemoState(problem, k) {
   return k === 0 ? placeValueTradeStart(problem) : placeValueTradeDemoSteps(problem).steps[k - 1].after;
 }
 function placeValueTradeDemoAt(problem, finished) {
-  const steps = placeValueTradeDemoSteps(problem).steps;
+  const steps2 = placeValueTradeDemoSteps(problem).steps;
   const n = problem.columns.length;
   const v = Number.isFinite(finished) ? Math.min(n, Math.max(0, finished)) : 0;
   const k = Math.min(n, Math.floor(v + 1e-9));
-  const before = steps.slice(0, k).reduce((sum, step) => sum + step.actions.length, 0);
+  const before = steps2.slice(0, k).reduce((sum, step) => sum + step.actions.length, 0);
   if (k >= n)
     return { k, j: 0, value: k, index: before };
-  const m = steps[k].actions.length;
+  const m = steps2[k].actions.length;
   const j = Math.min(m - 1, Math.max(0, Math.floor((v - k) * m + 1e-6)));
   return { k, j, value: j === 0 ? k : k + j / m, index: before + j };
 }
 function placeValueTradeDemoValues(problem, from, to) {
-  const steps = placeValueTradeDemoSteps(problem).steps;
+  const steps2 = placeValueTradeDemoSteps(problem).steps;
   const start = placeValueTradeDemoAt(problem, from), end = placeValueTradeDemoAt(problem, to);
   const values = [];
-  for (let k = start.k; k < Math.min(end.k + (end.j > 0 ? 1 : 0), steps.length); k += 1) {
-    const m = steps[k].actions.length;
+  for (let k = start.k; k < Math.min(end.k + (end.j > 0 ? 1 : 0), steps2.length); k += 1) {
+    const m = steps2[k].actions.length;
     for (let j = k === start.k ? start.j + 1 : 1; j <= m; j += 1) {
       if (k === end.k && j > end.j)
         break;
@@ -10450,11 +10461,11 @@ function placeValueTimesTenPosition(problem, countedIn) {
   return (down ? countedIn > path[0] : countedIn < path[0]) ? 0 : path.length - 1;
 }
 function placeValueTimesTenDemoState(problem, position) {
-  const steps = placeValueTimesTenPath(problem).length - 1;
-  const at = Math.min(steps, Math.max(0, Number.isFinite(position) ? position : 0));
-  const whole = Math.floor(at + 1e-9), part = at - whole;
+  const steps2 = placeValueTimesTenPath(problem).length - 1;
+  const at = Math.min(steps2, Math.max(0, Number.isFinite(position) ? position : 0));
+  const whole2 = Math.floor(at + 1e-9), part = at - whole2;
   const moved = Math.floor(part * problem.n + 1e-9);
-  return { problem, stages: Array.from({ length: problem.n }, (_, i) => Math.min(problem.g, whole + (i < moved ? 1 : 0))), demo: at };
+  return { problem, stages: Array.from({ length: problem.n }, (_, i) => Math.min(problem.g, whole2 + (i < moved ? 1 : 0))), demo: at };
 }
 function placeValueTimesTenDemoValues(problem, from, to) {
   const path = placeValueTimesTenPath(problem);
@@ -10866,21 +10877,21 @@ function applyPlaceValueCompareTap(state, tap) {
 var placeValueCompareTapColumn = (state, tap) => tap.tap === "sign" || !Number.isInteger(tap.place) || tap.place < 0 || tap.place >= PLACE_VALUE_TAP_PLACES.length ? -1 : state.pair.columns.indexOf(placeValueTapPlace(tap.place));
 function placeValueCompareDemoSteps(pair) {
   let state = placeValueCompareStart(pair);
-  const steps = [];
+  const steps2 = [];
   for (let index = 0; index <= pair.stop; index += 1) {
     const tap = index === pair.stop && !pair.equal ? "different" : "same";
     const result = placeValueCompareMove(state, { tap, index });
     if (!result.ok)
       throw new Error(`demonstration step refused: ${result.reason}`);
     state = result.state;
-    steps.push({ index, tap, anim: result.anim, after: state });
+    steps2.push({ index, tap, anim: result.anim, after: state });
   }
   const signed = placeValueCompareMove(state, { tap: "sign", sign: pair.relation });
   if (!signed.ok)
     throw new Error(`demonstration sign refused: ${signed.reason}`);
   state = signed.state;
-  steps.push({ index: pair.stop + 1, tap: "sign", anim: signed.anim, after: state });
-  return { steps, final: state };
+  steps2.push({ index: pair.stop + 1, tap: "sign", anim: signed.anim, after: state });
+  return { steps: steps2, final: state };
 }
 function placeValueCompareDemoState(pair, k) {
   const end = placeValueCompareDemoEnd(pair);
@@ -11135,28 +11146,73 @@ function placeValueCompareRefusalText(state, tap, language = "en-US") {
 var DATA_CHART_KIND = "data_chart";
 var DATA_CHART_FEATURE = "plugin:shared/data-chart@1";
 var DATA_CHART_PLUGIN_VERSION = "0.2.0";
+var DATA_CHART_LINE_FEATURE = "plugin:shared/data-chart-line@1";
+var DATA_CHART_LINE_PLUGIN_VERSION = "0.4.0";
 var DATA_CHART_BINDINGS = {
   categories: ["value"],
-  values: ["value"]
+  values: ["value"],
+  points: ["value"]
 };
+var DATA_CHART_ICON_VALUES = [1, 2, 5, 10];
 var DATA_CHART_LIMITS = {
   categories: 12,
   values: 30,
+  /** A line graph's points. */
+  points: 16,
   /** Equal parts of one unit on a dot plot's line. */
   parts: 12,
   /** Tick steps on a bar chart's value axis. */
   steps: 20,
   /** Smallest ticks on a dot plot's line. */
   ticks: 100,
-  /** Icon places in one column of a picture graph (axis.max ÷ icon_value). */
+  /**
+   * Smallest ticks on the dot plot component's line (decision 0034 §1: the body picks the ticks; 0 to 100 scores need
+   * 102): at most as many as the line holds dots of the smallest size (3 units across 452), so dots of different
+   * values never share a column. Past it (修订 1) the component's ticks get coarser and their labels thin; the dots
+   * stay at their exact values. The one place this bound is set.
+   */
+  componentTicks: 150,
+  /** The dot plot component's smallest dot (修订 1): neighbours closer than this overlap a little, never stack. */
+  componentDot: 6,
+  /** Icon places in one column of a picture graph a lesson writes (axis.max ÷ icon_value). */
   icons: 20,
+  /**
+   * Icons in one column of the picture graph component (decision 0034 §1, 修订 1: the owner, 2026-12-07): past 20
+   * they get smaller and the column may wrap within its slot (`pictureColumns`); a count needing more than 200 fills the
+   * column to the top, with the over-mark and its count written. Never refused. The one place this bound is set.
+   */
+  componentIcons: 200,
   /** Characters in a category's name. */
   label: 40,
   /** The largest size of a value or an axis end. */
   magnitude: 1e6
 };
+function formatDataChartNumber(value) {
+  const rounded = Math.round(Number(`${Number(value.toPrecision(12))}e2`)) / 100;
+  const printed = String(Object.is(rounded, -0) ? 0 : rounded);
+  return printed.startsWith("-") ? `\u2212${printed.slice(1)}` : printed;
+}
+function dataChartStats(values) {
+  const finiteValues = values.filter((value) => Number.isFinite(value));
+  if (!finiteValues.length)
+    return void 0;
+  const sorted = [...finiteValues].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return {
+    mean: finiteValues.reduce((sum, value) => sum + value, 0) / finiteValues.length,
+    median: sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+  };
+}
 
-// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/data-chart-builder.js
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/data-chart-plot.js
+var PLOT_CHART_LIMITS = { pairs: 16 };
+var PLOT_CHART_IDS = {
+  point: (index) => `p${index + 1}`,
+  piece: (index) => `piece-${index + 1}`,
+  series: "data",
+  bestFit: "best-fit",
+  tiltLine: "tilt-line"
+};
 var tidy = (value) => Number(value.toPrecision(12));
 function niceStep(raw) {
   if (!Number.isFinite(raw) || raw <= 0)
@@ -11165,23 +11221,184 @@ function niceStep(raw) {
   const normalized = raw / power;
   return tidy((normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * power);
 }
+function planChartAxis(low, high) {
+  if (!(high > low)) {
+    low -= 1;
+    high += 1;
+  }
+  const step = niceStep((high - low) / 6);
+  let min = Math.floor(low / step) * step;
+  let max = Math.ceil(high / step) * step;
+  if (low - min < step * 0.1)
+    min -= step;
+  if (max - high < step * 0.1)
+    max += step;
+  if (low >= 0 && low <= high - low)
+    min = 0;
+  if (high <= 0 && -high <= high - low)
+    max = 0;
+  return { min: tidy(min), max: tidy(max) };
+}
+function fitLine(points) {
+  if (points.length < 2)
+    return "few_points";
+  const n = points.length;
+  const mx = points.reduce((total, point) => total + point.x, 0) / n, my = points.reduce((total, point) => total + point.y, 0) / n;
+  const sxx = points.reduce((total, point) => total + (point.x - mx) ** 2, 0);
+  if (!(sxx > 1e-12 * Math.max(1, mx * mx)))
+    return "same_x";
+  const slope = points.reduce((total, point) => total + (point.x - mx) * (point.y - my), 0) / sxx;
+  return { slope: tidy(slope), height: tidy(my - slope * mx) };
+}
+function writtenEquation(slope, height) {
+  const write = (value) => String(Number(value.toPrecision(12))).replace("-", "\u2212");
+  const a = Number(slope.toPrecision(12)), b = Number(height.toPrecision(12));
+  const slopeText = a === 0 ? "" : a === 1 ? "x" : a === -1 ? "\u2212x" : `${write(a)}x`;
+  const heightText = b === 0 ? slopeText ? "" : "0" : slopeText ? b < 0 ? ` \u2212 ${write(-b)}` : ` + ${write(b)}` : write(b);
+  return `y = ${slopeText}${heightText}`;
+}
+var PLOT_LABEL_INTERVALS = 5;
+function plotLabelStep(y) {
+  return niceStep((y.max - y.min) / PLOT_LABEL_INTERVALS);
+}
+function writtenFitLine(points, axes) {
+  const fit = fitLine(points);
+  if (typeof fit !== "object")
+    return fit;
+  const n = points.length;
+  const mx = points.reduce((total, point) => total + point.x, 0) / n, my = points.reduce((total, point) => total + point.y, 0) / n;
+  const tolerance = plotLabelStep(axes.y) / 2;
+  const reach = Math.max(Math.abs(axes.x.min), Math.abs(axes.x.max), axes.x.max - axes.x.min, 1e-12);
+  const slopeDigits = Math.min(12, Math.max(0, Math.ceil(Math.log10(reach / tolerance) - 1e-9)));
+  const heightDigits = Math.min(12, Math.max(0, Math.ceil(-Math.log10(tolerance / 2) - 1e-9)));
+  const round = (value, digits) => {
+    const rounded = Number(value.toFixed(digits));
+    return Object.is(rounded, -0) ? 0 : rounded;
+  };
+  const slope = round(fit.slope, slopeDigits);
+  const height = round(my - slope * mx, heightDigits);
+  return { slope, height, equation: writtenEquation(slope, height) };
+}
+
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/data-chart-builder.js
+var tidy2 = (value) => Number(value.toPrecision(12));
+function niceStep2(raw) {
+  if (!Number.isFinite(raw) || raw <= 0)
+    return 1;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const normalized = raw / power;
+  return tidy2((normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * power);
+}
 function planBarAxis(low, high) {
   const top = Math.max(high, 1), bottom = Math.min(low, 0);
   const span = top - bottom;
-  let step = span <= 12 && span >= 2 ? 1 : niceStep(span / 8);
-  const room = (edge, value) => Math.abs(edge - value) < step * 0.25;
+  let step = span <= 12 && span >= 2 ? 1 : niceStep2(span / 8);
+  const room2 = (edge, value) => Math.abs(edge - value) < step * 0.25;
   const range = () => {
     let max2 = Math.ceil(top / step) * step, min2 = Math.floor(bottom / step) * step;
-    if (room(max2, top))
+    if (room2(max2, top))
       max2 += step;
-    if (bottom < 0 && room(min2, bottom))
+    if (bottom < 0 && room2(min2, bottom))
       min2 -= step;
     return { min: min2, max: max2 };
   };
   while ((range().max - range().min) / step > DATA_CHART_LIMITS.steps)
-    step = niceStep(step * 1.5);
+    step = niceStep2(step * 1.5);
   const { min, max } = range();
-  return { min: tidy(min), max: tidy(max), step };
+  return { min: tidy2(min), max: tidy2(max), step };
+}
+function planLineAxis(low, high) {
+  if (!(high > low)) {
+    low -= 1;
+    high += 1;
+  }
+  let step = niceStep2((high - low) / 6);
+  const range = () => {
+    let min2 = Math.floor(low / step) * step, max2 = Math.ceil(high / step) * step;
+    if (low - min2 < step * 0.1)
+      min2 -= step;
+    if (max2 - high < step * 0.1)
+      max2 += step;
+    if (low >= 0 && low <= high - low)
+      min2 = 0;
+    if (high <= 0 && -high <= high - low)
+      max2 = 0;
+    return { min: min2, max: max2 };
+  };
+  while ((range().max - range().min) / step > DATA_CHART_LIMITS.steps)
+    step = niceStep2(step * 1.5);
+  const { min, max } = range();
+  return { min: tidy2(min), max: tidy2(max), step };
+}
+function planDotAxis(values, low, high, ticks = DATA_CHART_LIMITS.ticks) {
+  const whole2 = (value) => Math.abs(value - Math.round(value)) < 1e-9;
+  const span = Math.max(high - low, 0);
+  const fits = (edge2) => span / edge2 + 2 <= ticks;
+  let step, parts = 1, decimal = false;
+  for (let candidate = 1; candidate <= DATA_CHART_LIMITS.parts && step === void 0; candidate += 1) {
+    if (values.every((value) => whole2(value * candidate))) {
+      step = 1;
+      parts = candidate;
+    }
+  }
+  if (step === void 0) {
+    for (const edge2 of [0.1, 0.01, 1e-3])
+      if (step === void 0 && values.every((value) => whole2(value / edge2))) {
+        step = edge2;
+        decimal = true;
+      }
+  }
+  if (step === void 0)
+    throw new Error("a dot plot's values are whole numbers, fractions with a denominator up to 12, or decimals to thousandths");
+  if (parts === 1 && step === 1) {
+    const steps2 = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1e3];
+    step = steps2.find((each) => values.every((value) => whole2(value / each)) && fits(each)) ?? 1;
+  }
+  const edge = step / parts;
+  if (!fits(edge))
+    throw new Error(`a dot plot shows its values on at most ${ticks} ticks: these values need ${Math.ceil(span / edge) + 1}`);
+  let min = Math.floor(low / edge + 1e-9) * edge, max = Math.ceil(high / edge - 1e-9) * edge;
+  if (low - min < edge * 0.5 && (low < 0 || min - edge >= -1e-9))
+    min -= edge;
+  if (max - high < edge * 0.5)
+    max += edge;
+  return { min: tidy2(min), max: tidy2(max), step, ...parts > 1 ? { parts } : {}, ...decimal ? { label_style: "decimal" } : {} };
+}
+
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/component-table.js
+var SHOW_TABLE_PARAMETER = {
+  name: "show_table",
+  meaning: "a table of the chart's values next to the chart",
+  type: "boolean",
+  required: false,
+  default: false,
+  access: "adjustable"
+};
+function settleTableRoom(frame, previous, lesson) {
+  const kept = previous?.table === true || frame.table === true;
+  if (kept || lesson?.show_table !== true)
+    return { frame: kept && frame.table !== true ? { ...frame, table: true } : frame, records: [] };
+  return {
+    frame: { ...frame, table: true },
+    records: previous ? [{ field: "table", from: {}, to: { table: true }, reason: "the lesson shows the table: the card keeps room for it from now on" }] : []
+  };
+}
+function tableDerived(args, frame, shape, table) {
+  return {
+    ...frame.table === true ? { table_space: { ...shape } } : {},
+    ...args.show_table === true ? { table: table() } : {}
+  };
+}
+function formatTableNumber(value) {
+  const written = (Object.is(value, -0) ? 0 : value).toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 12 });
+  return written.startsWith("-") ? `\u2212${written.slice(1)}` : written;
+}
+function tableHeading(label, unit2) {
+  const text3 = typeof label === "string" && label.trim() ? label.trim() : "";
+  const units = typeof unit2 === "string" && unit2.trim() ? unit2.trim() : "";
+  if (!text3)
+    return null;
+  return units ? `${text3} (${units})` : text3;
 }
 
 // node_modules/octos-lesson-language/dist/packages/plugin-shared/src/bar-chart-component.js
@@ -11210,11 +11427,13 @@ var SIGNATURE = [
   { name: "shown", meaning: "how many bars are drawn, the first ones in order; all when left out", type: "integer", required: false, allowed: { min: 0, max: DATA_CHART_LIMITS.categories }, access: "adjustable" },
   { name: "show_values", meaning: "the number above each bar", type: "boolean", required: false, default: false, access: "adjustable" },
   { name: "show_mean", meaning: "a line at the mean of the bars drawn", type: "boolean", required: false, default: false, access: "adjustable" },
-  { name: "show_median", meaning: "a line at the median of the bars drawn", type: "boolean", required: false, default: false, access: "adjustable" }
+  { name: "show_median", meaning: "a line at the median of the bars drawn", type: "boolean", required: false, default: false, access: "adjustable" },
+  // Decision 0034 §2: added in shared 0.4.0, so a lesson that writes or sets it needs that version.
+  { ...SHOW_TABLE_PARAMETER, since: "0.4.0" }
 ];
 var rowsOf = (args) => Array.isArray(args.rows) ? args.rows : [];
 var axisOf = (frame) => frame.axis;
-function settle(args, previous) {
+function settleAxis(args, previous) {
   const values = rowsOf(args).map((row) => row.value);
   if (!previous)
     return { frame: { axis: planBarAxis(Math.min(...values), Math.max(...values)) }, records: [] };
@@ -11223,9 +11442,14 @@ function settle(args, previous) {
     return { frame: previous, records: [] };
   const widened = planBarAxis(Math.min(axis.min, ...values), Math.max(axis.max, ...values));
   return {
-    frame: { axis: widened },
+    frame: { ...previous, axis: widened },
     records: [{ field: "axis", from: { ...axis }, to: { ...widened }, reason: "a value the lesson set lies beyond the axis" }]
   };
+}
+function settle(args, previous, lesson) {
+  const axis = settleAxis(args, previous);
+  const room2 = settleTableRoom(axis.frame, previous, lesson);
+  return { frame: room2.frame, records: [...axis.records, ...room2.records] };
 }
 function limits(args, frame, address) {
   if (address.row) {
@@ -11255,7 +11479,32 @@ function derive(args, frame) {
   };
   const shown = args.shown === void 0 ? rows.length : Number(args.shown);
   const statistics = args.show_mean === true || args.show_median === true;
-  return { chart, ...statistics && shown > 0 && shown < rows.length ? { statistics_of: shown } : {} };
+  return {
+    chart,
+    ...statistics && shown > 0 && shown < rows.length ? { statistics_of: shown } : {},
+    // The table (decision 0034 §2): the bars' names and values; bars not drawn yet are blank rows.
+    ...tableDerived(args, frame, { kind: "rows", count: rows.length }, () => ({
+      kind: "rows",
+      headings: [tableHeading(args.category_label), tableHeading(args.value_label, args.unit)],
+      rows: rows.map((row, index) => index < shown ? [row.label, formatTableNumber(row.value)] : ["", ""])
+    }))
+  };
+}
+function facts(args) {
+  const values = rowsOf(args).map((row) => row.value);
+  const drawn = args.shown === void 0 ? values.length : Math.max(0, Math.min(values.length, Number(args.shown)));
+  const fact = (name, value, meaning, none) => value === void 0 ? { name, value: null, text: "", meaning: none } : { name, value, text: formatDataChartNumber(value), meaning };
+  const shownStats = dataChartStats(values.slice(0, drawn));
+  const list2 = [
+    { name: "drawn", value: drawn, text: String(drawn), meaning: `how many bars are drawn, the first ones in order, of ${values.length}` },
+    fact("mean", shownStats?.mean, `the mean of the ${drawn} bars drawn, as the chart computes it and writes it when show_mean is on`, "no mean: no bar is drawn"),
+    fact("median", shownStats?.median, `the median of the ${drawn} bars drawn, as the chart computes it and writes it when show_median is on`, "no median: no bar is drawn")
+  ];
+  if (drawn < values.length) {
+    const all = dataChartStats(values);
+    list2.push(fact("mean_all", all.mean, `the mean of all ${values.length} bars, as the chart computes it and writes it once every bar is drawn and show_mean is on`, ""), fact("median_all", all.median, `the median of all ${values.length} bars, as the chart computes it and writes it once every bar is drawn and show_median is on`, ""));
+  }
+  return list2;
 }
 var BAR_CHART_COMPONENT = {
   id: BAR_CHART_COMPONENT_ID,
@@ -11264,6 +11513,7 @@ var BAR_CHART_COMPONENT = {
   plugin: { id: "shared", version: BAR_CHART_COMPONENT_PLUGIN_VERSION },
   meaning: "a bar chart: one bar per category; bars can be drawn one by one and the mean and median shown",
   signature: SIGNATURE,
+  labels: { shown: "\u753B\u51FA\u7684\u6761\u6570", show_values: "\u663E\u793A\u6570\u503C", show_mean: "\u5E73\u5747\u6570", show_median: "\u4E2D\u4F4D\u6570", show_table: "\u663E\u793A\u8868\u683C", rows: "\u6BCF\u6839\u6761\u7684\u6570" },
   valid(args) {
     const count = rowsOf(args).length;
     if (args.shown !== void 0 && Number(args.shown) > count)
@@ -11273,7 +11523,633 @@ var BAR_CHART_COMPONENT = {
   settle,
   unset: (args, address) => address.parameter.name === "shown" ? rowsOf(args).length : void 0,
   limits,
-  derive
+  derive,
+  facts
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/component-steps.js
+function onControlStep(value, origin, step) {
+  const count = (value - origin) / step;
+  return Math.abs(count - Math.round(count)) < 1e-6;
+}
+var CONTROL_STEP_COUNT = 1e8;
+function controlStep(values, origin, start) {
+  const finite = values.filter((value) => Number.isFinite(value));
+  if (finite.every((value) => onControlStep(value, origin, start)))
+    return start;
+  const floor = Math.max(...finite.map((value) => Math.abs(value - origin)), start) / CONTROL_STEP_COUNT;
+  const top = Math.floor(Math.log10(start) + 1e-9);
+  let finest = start;
+  for (let exponent = top; exponent >= top - 24; exponent -= 1) {
+    for (const multiple of [5, 2, 1]) {
+      const step = Number((multiple * 10 ** exponent).toPrecision(12));
+      if (step >= start - start * 1e-12)
+        continue;
+      if (step < floor)
+        return finest;
+      finest = step;
+      if (finite.every((value) => onControlStep(value, origin, step)))
+        return step;
+    }
+  }
+  return finest;
+}
+var oldSteps = (origin, step) => [origin, Number((origin + step).toPrecision(12))];
+function settleControlUnit(frame, previous, values, origin, base, was) {
+  const before = previous && typeof previous.unit === "number" ? previous.unit : void 0;
+  const unit2 = controlStep([...values, ...was ? oldSteps(was.origin, was.step) : []], origin, Math.min(base, was?.step ?? base));
+  const { unit: _old, ...rest } = frame;
+  if (unit2 === base && before === void 0)
+    return { frame: rest, records: [] };
+  return {
+    frame: { ...rest, unit: unit2 },
+    records: was && unit2 !== was.step ? [{ field: "unit", from: { unit: was.step }, to: { unit: unit2 }, reason: "a value the lesson set lies between the control's steps" }] : []
+  };
+}
+
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/line-graph-component.js
+var LINE_GRAPH_COMPONENT_ID = "shared/line_graph";
+var LINE_GRAPH_COMPONENT_FEATURE = "plugin:shared/line-graph@1";
+var LINE_GRAPH_COMPONENT_PLUGIN_VERSION = "0.4.0";
+var POINT_FIELDS = [
+  { name: "label", meaning: "the point's name, written under it (a day, a year)", type: "text", required: true, allowed: { max_length: DATA_CHART_LIMITS.label }, access: "hidden" },
+  { name: "value", meaning: "the point's value", type: "number", required: true, allowed: { min: -DATA_CHART_LIMITS.magnitude, max: DATA_CHART_LIMITS.magnitude }, access: "adjustable" },
+  { name: "x", meaning: "where the point lies along the bottom when the points are not evenly apart (the year 1990); every point has one or none does, increasing", type: "number", required: false, allowed: { min: -DATA_CHART_LIMITS.magnitude, max: DATA_CHART_LIMITS.magnitude }, access: "hidden" }
+];
+var SIGNATURE2 = [
+  {
+    name: "points",
+    meaning: "the points in order along the bottom, each with its name and value",
+    type: "rows",
+    required: true,
+    default: [{ name: "r1", label: "Mon", value: 14 }, { name: "r2", label: "Tue", value: 17 }, { name: "r3", label: "Wed", value: 16 }],
+    allowed: { min_rows: 2, max_rows: DATA_CHART_LIMITS.points },
+    access: "hidden",
+    rows: { fields: POINT_FIELDS }
+  },
+  { name: "value_label", meaning: "what the values measure", type: "text", required: true, default: "Value", allowed: { max_length: 64 }, access: "hidden" },
+  { name: "title", meaning: "the chart's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
+  { name: "category_label", meaning: "what the points along the bottom are (Day, Year)", type: "text", required: false, allowed: { max_length: 64 }, access: "hidden" },
+  { name: "unit", meaning: "the values' unit", type: "text", required: false, allowed: { max_length: 24 }, access: "hidden" },
+  { name: "shown", meaning: "how many points are drawn and joined, the first ones in order; all when left out", type: "integer", required: false, allowed: { min: 0, max: DATA_CHART_LIMITS.points }, access: "adjustable" },
+  { name: "show_values", meaning: "the number at each point", type: "boolean", required: false, default: false, access: "adjustable" },
+  SHOW_TABLE_PARAMETER
+];
+var pointsOf = (args) => Array.isArray(args.points) ? args.points : [];
+var axisOf2 = (frame) => frame.axis;
+var shownOf = (args) => args.shown === void 0 ? pointsOf(args).length : Math.max(0, Math.min(pointsOf(args).length, Number(args.shown)));
+var baseStep = (axis) => axis.step >= 1 ? 1 : axis.step / 5;
+var wasOf = (previous) => previous ? { origin: axisOf2(previous).min, step: typeof previous.unit === "number" ? previous.unit : baseStep(axisOf2(previous)) } : void 0;
+function settle2(args, previous, lesson) {
+  const values = pointsOf(lesson ?? args).map((point) => point.value);
+  let frame, records = [];
+  if (!previous)
+    frame = { axis: planLineAxis(Math.min(...values), Math.max(...values)) };
+  else {
+    const axis = axisOf2(previous);
+    if (values.every((value) => value >= axis.min - 1e-9 && value <= axis.max + 1e-9))
+      frame = previous;
+    else {
+      const widened = planLineAxis(Math.min(axis.min, ...values), Math.max(axis.max, ...values));
+      frame = { ...previous, axis: widened };
+      records = [{ field: "axis", from: { ...axis }, to: { ...widened }, reason: "a value the lesson set lies beyond the axis" }];
+    }
+  }
+  const unit2 = settleControlUnit(frame, previous, values, axisOf2(frame).min, baseStep(axisOf2(frame)), wasOf(previous));
+  const room2 = settleTableRoom(unit2.frame, previous, lesson);
+  return { frame: room2.frame, records: [...records, ...unit2.records, ...room2.records] };
+}
+function limits2(args, frame, address) {
+  if (address.row) {
+    const axis = axisOf2(frame);
+    return { type: "number", min: axis.min, max: axis.max, step: typeof frame.unit === "number" ? frame.unit : baseStep(axis) };
+  }
+  if (address.parameter.name === "shown")
+    return { type: "integer", min: 0, max: pointsOf(args).length };
+  if (address.parameter.type === "boolean")
+    return { type: "boolean" };
+  return void 0;
+}
+function derive2(args, frame) {
+  const points = pointsOf(args);
+  const shown = shownOf(args);
+  const chart = {
+    ...args.title !== void 0 ? { title: args.title } : {},
+    chart: "line",
+    points: points.map((point) => ({ as: point.name, label: point.label, value: point.value, ...point.x !== void 0 ? { x: point.x } : {} })),
+    ...args.value_label !== void 0 ? { value_label: args.value_label } : {},
+    ...args.category_label !== void 0 ? { category_label: args.category_label } : {},
+    ...args.unit !== void 0 ? { unit: args.unit } : {},
+    axis: { ...axisOf2(frame) },
+    ...args.show_values === true ? { show_values: true } : {},
+    ...args.shown !== void 0 ? { shown: Number(args.shown) } : {}
+  };
+  return {
+    chart,
+    ...tableDerived(args, frame, { kind: "rows", count: points.length }, () => ({
+      kind: "rows",
+      headings: [tableHeading(args.category_label), tableHeading(args.value_label, args.unit)],
+      rows: points.map((point, index) => index < shown ? [point.label, formatTableNumber(point.value)] : ["", ""])
+    }))
+  };
+}
+function facts2(args) {
+  const count = pointsOf(args).length, drawn = shownOf(args);
+  return [{ name: "drawn", value: drawn, text: String(drawn), meaning: `how many points are drawn and joined, the first ones in order, of ${count}` }];
+}
+var LINE_GRAPH_COMPONENT = {
+  id: LINE_GRAPH_COMPONENT_ID,
+  major: 1,
+  feature: LINE_GRAPH_COMPONENT_FEATURE,
+  plugin: { id: "shared", version: LINE_GRAPH_COMPONENT_PLUGIN_VERSION },
+  meaning: "a line graph: values at named points in order (days, years), joined by straight lines; points can be drawn one by one",
+  signature: SIGNATURE2,
+  labels: { shown: "\u753B\u51FA\u7684\u70B9\u6570", show_values: "\u663E\u793A\u6570\u503C", show_table: "\u663E\u793A\u8868\u683C", points: "\u6BCF\u4E2A\u70B9\u7684\u6570" },
+  valid(args) {
+    const points = pointsOf(args);
+    if (args.shown !== void 0 && Number(args.shown) > points.length)
+      return { reason: `shown is at most the number of points (${points.length})` };
+    const numbered = points.filter((point) => point.x !== void 0).length;
+    if (numbered && numbered < points.length)
+      return { reason: "every point has an x, or none does" };
+    for (let index = 1; numbered && index < points.length; index += 1) {
+      if (!(points[index].x > points[index - 1].x))
+        return { reason: `the points' x values increase left to right: point ${index + 1}'s is not more than point ${index}'s` };
+    }
+    return true;
+  },
+  settle: settle2,
+  unset: (args, address) => address.parameter.name === "shown" ? pointsOf(args).length : void 0,
+  limits: limits2,
+  derive: derive2,
+  facts: facts2
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/picture-graph-component.js
+var PICTURE_GRAPH_MAX_ICON_VALUE = 100;
+var PICTURE_GRAPH_COMPONENT_ID = "shared/picture_graph";
+var PICTURE_GRAPH_COMPONENT_FEATURE = "plugin:shared/picture-graph@1";
+var PICTURE_GRAPH_COMPONENT_PLUGIN_VERSION = "0.4.0";
+var ROW_FIELDS2 = [
+  { name: "label", meaning: "the category's name, written under its column", type: "text", required: true, allowed: { max_length: DATA_CHART_LIMITS.label }, access: "hidden" },
+  { name: "value", meaning: "the category's count, a whole number", type: "integer", required: true, allowed: { min: 0, max: DATA_CHART_LIMITS.magnitude }, access: "adjustable" }
+];
+var SIGNATURE3 = [
+  {
+    name: "rows",
+    meaning: "the categories in order, each with its name and count",
+    type: "rows",
+    required: true,
+    default: [{ name: "r1", label: "A", value: 4 }, { name: "r2", label: "B", value: 6 }, { name: "r3", label: "C", value: 2 }],
+    allowed: { min_rows: 1, max_rows: DATA_CHART_LIMITS.categories },
+    access: "hidden",
+    rows: { fields: ROW_FIELDS2 }
+  },
+  { name: "value_label", meaning: "what the counts count", type: "text", required: true, default: "Count", allowed: { max_length: 64 }, access: "hidden" },
+  { name: "icon_value", meaning: "what one icon stands for, a whole number from 1 to 100, as the question's key states it (each icon stands for 4 books: 4); left out, the chart chooses 1, 2, 5 or 10", type: "integer", required: false, allowed: { min: 1, max: PICTURE_GRAPH_MAX_ICON_VALUE }, access: "hidden" },
+  { name: "title", meaning: "the chart's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
+  { name: "category_label", meaning: "what the categories are", type: "text", required: false, allowed: { max_length: 64 }, access: "hidden" },
+  { name: "unit", meaning: "what is counted, written in the key (books)", type: "text", required: false, allowed: { max_length: 24 }, access: "hidden" },
+  { name: "shown", meaning: "how many columns are drawn, the first ones in order; all when left out", type: "integer", required: false, allowed: { min: 0, max: DATA_CHART_LIMITS.categories }, access: "adjustable" },
+  SHOW_TABLE_PARAMETER
+];
+var rowsOf2 = (args) => Array.isArray(args.rows) ? args.rows : [];
+var axisOf3 = (frame) => frame.axis;
+var shownOf2 = (args) => args.shown === void 0 ? rowsOf2(args).length : Math.max(0, Math.min(rowsOf2(args).length, Number(args.shown)));
+function pictureIconValue(high) {
+  const places = (value) => Math.ceil(high / value - 1e-9);
+  return DATA_CHART_ICON_VALUES.find((value) => places(value) <= 10) ?? DATA_CHART_ICON_VALUES.find((value) => places(value) <= DATA_CHART_LIMITS.icons) ?? 10;
+}
+var room = (high, iconValue) => ({ min: 0, max: Math.max(iconValue, Math.ceil(high / iconValue - 1e-9) * iconValue), step: iconValue });
+function settle3(args, previous, lesson) {
+  const high = Math.max(0, ...rowsOf2(lesson ?? args).map((row) => row.value));
+  let frame, records = [];
+  const bounded = (iconValue) => ({ axis: room(Math.min(high, DATA_CHART_LIMITS.componentIcons * iconValue), iconValue), counts: high > DATA_CHART_LIMITS.componentIcons * iconValue + 1e-9 ? high : void 0 });
+  if (!previous) {
+    const { axis, counts } = bounded(typeof (lesson ?? args).icon_value === "number" ? Number((lesson ?? args).icon_value) : pictureIconValue(high));
+    frame = { axis, ...counts !== void 0 ? { counts } : {} };
+  } else {
+    const axis = axisOf3(previous), before = countsOf(previous);
+    if (high <= Math.max(axis.max, before ?? 0) + 1e-9)
+      frame = previous;
+    else {
+      const widened = bounded(axis.step);
+      frame = { ...previous, ...widened.axis.max > axis.max ? { axis: widened.axis } : {}, ...widened.counts !== void 0 ? { counts: widened.counts } : {} };
+      if (widened.axis.max > axis.max)
+        records.push({ field: "axis", from: { ...axis }, to: { ...widened.axis }, reason: "a count the lesson set needs more icons; what one icon stands for stays" });
+      if (widened.counts !== void 0)
+        records.push({ field: "counts", from: before === void 0 ? {} : { counts: before }, to: { counts: widened.counts }, reason: "a count the lesson set is past the icons a column holds: its count is written over its column" });
+    }
+  }
+  const table = settleTableRoom(frame, previous, lesson);
+  return { frame: table.frame, records: [...records, ...table.records] };
+}
+var countsOf = (frame) => typeof frame.counts === "number" ? frame.counts : void 0;
+function limits3(args, frame, address) {
+  if (address.row)
+    return { type: "integer", min: 0, max: Math.max(axisOf3(frame).max, countsOf(frame) ?? 0) };
+  if (address.parameter.name === "shown")
+    return { type: "integer", min: 0, max: rowsOf2(args).length };
+  if (address.parameter.type === "boolean")
+    return { type: "boolean" };
+  return void 0;
+}
+function derive3(args, frame) {
+  const rows = rowsOf2(args);
+  const shown = shownOf2(args);
+  const axis = axisOf3(frame);
+  const chart = {
+    ...args.title !== void 0 ? { title: args.title } : {},
+    chart: "picture",
+    categories: rows.map((row) => ({ as: row.name, label: row.label, value: row.value })),
+    icon_value: axis.step,
+    ...args.value_label !== void 0 ? { value_label: args.value_label } : {},
+    ...args.category_label !== void 0 ? { category_label: args.category_label } : {},
+    ...args.unit !== void 0 ? { unit: args.unit } : {},
+    axis: { ...axis },
+    ...args.shown !== void 0 ? { shown: Number(args.shown) } : {},
+    ...countsOf(frame) !== void 0 ? { room: { counts: true } } : {}
+  };
+  return {
+    chart,
+    ...tableDerived(args, frame, { kind: "rows", count: rows.length }, () => ({
+      kind: "rows",
+      headings: [tableHeading(args.category_label), tableHeading(args.value_label, args.unit)],
+      rows: rows.map((row, index) => index < shown ? [row.label, formatTableNumber(row.value)] : ["", ""])
+    }))
+  };
+}
+function facts3(args) {
+  const count = rowsOf2(args).length, drawn = shownOf2(args);
+  return [{ name: "drawn", value: drawn, text: String(drawn), meaning: `how many columns are drawn, the first ones in order, of ${count}` }];
+}
+var PICTURE_GRAPH_COMPONENT = {
+  id: PICTURE_GRAPH_COMPONENT_ID,
+  major: 1,
+  feature: PICTURE_GRAPH_COMPONENT_FEATURE,
+  plugin: { id: "shared", version: PICTURE_GRAPH_COMPONENT_PLUGIN_VERSION },
+  meaning: "a picture graph: a column of icons per category, one icon standing for the key's number; columns can be drawn one by one",
+  signature: SIGNATURE3,
+  labels: { shown: "\u753B\u51FA\u7684\u5217\u6570", show_table: "\u663E\u793A\u8868\u683C", rows: "\u6BCF\u5217\u7684\u6570" },
+  valid(args) {
+    const rows = rowsOf2(args);
+    if (args.shown !== void 0 && Number(args.shown) > rows.length)
+      return { reason: `shown is at most the number of rows (${rows.length})` };
+    return true;
+  },
+  settle: settle3,
+  unset: (args, address) => address.parameter.name === "shown" ? rowsOf2(args).length : void 0,
+  limits: limits3,
+  derive: derive3,
+  facts: facts3
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/dot-plot-component.js
+var DOT_PLOT_COMPONENT_ID = "shared/dot_plot";
+var DOT_PLOT_COMPONENT_FEATURE = "plugin:shared/dot-plot@1";
+var DOT_PLOT_COMPONENT_PLUGIN_VERSION = "0.4.0";
+var VALUE_FIELDS = [
+  { name: "value", meaning: "one measured value (2 1/4 is 2.25)", type: "number", required: true, allowed: { min: -DATA_CHART_LIMITS.magnitude, max: DATA_CHART_LIMITS.magnitude }, access: "adjustable" }
+];
+var SIGNATURE4 = [
+  {
+    name: "values",
+    meaning: "the values measured, one row each, in the order they are drawn",
+    type: "rows",
+    required: true,
+    default: [{ name: "r1", value: 2 }, { name: "r2", value: 3 }, { name: "r3", value: 3 }],
+    allowed: { min_rows: 1, max_rows: DATA_CHART_LIMITS.values },
+    access: "hidden",
+    rows: { fields: VALUE_FIELDS }
+  },
+  { name: "value_label", meaning: "what the values measure, written under the line", type: "text", required: true, default: "Value", allowed: { max_length: 64 }, access: "hidden" },
+  { name: "unit", meaning: "the values' unit", type: "text", required: false, allowed: { max_length: 24 }, access: "hidden" },
+  { name: "title", meaning: "the chart's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
+  { name: "label_style", meaning: "how the line's numbers are written: as fractions (2 1/4) or decimals (2.25); left out, by the values", type: "choice", required: false, allowed: { choices: ["fraction", "decimal"] }, access: "hidden" },
+  { name: "shown", meaning: "how many values are drawn, the first ones in order; all when left out", type: "integer", required: false, allowed: { min: 0, max: DATA_CHART_LIMITS.values }, access: "adjustable" },
+  { name: "show_mean", meaning: "a mark at the mean of the values drawn, with its value", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "show_median", meaning: "a mark at the median of the values drawn, with its value", type: "boolean", required: false, default: false, access: "adjustable" },
+  SHOW_TABLE_PARAMETER
+];
+var rowsOf3 = (args) => Array.isArray(args.values) ? args.values : [];
+var valuesOf = (args) => rowsOf3(args).map((row) => row.value);
+var axisOf4 = (frame) => frame.axis;
+var unitOf = (frame) => Number(frame.unit) || edgeOf(axisOf4(frame));
+var shownOf3 = (args) => args.shown === void 0 ? rowsOf3(args).length : Math.max(0, Math.min(rowsOf3(args).length, Number(args.shown)));
+var edgeOf = (axis) => axis.step / (axis.parts ?? 1);
+var whole = (value) => Math.abs(value - Math.round(value)) < 1e-6;
+var onGrid = (value, axis, unit2) => whole((value - axis.min) / unit2);
+var tidy3 = (value) => Number(value.toPrecision(12));
+function resolution(values) {
+  for (let parts = 1; parts <= DATA_CHART_LIMITS.parts; parts += 1)
+    if (values.every((value) => whole(value * parts)))
+      return 1 / parts;
+  return [0.1, 0.01, 1e-3].find((edge) => values.every((value) => whole(value / edge))) ?? controlStep(values, 0, 1e-3);
+}
+function dotPlotLine(values, low = Math.min(...values), high = Math.max(...values), labelStyle) {
+  const style = labelStyle === "fraction" || labelStyle === "decimal" ? { label_style: labelStyle } : {};
+  try {
+    const axis = planDotAxis(values, low, high, DATA_CHART_LIMITS.componentTicks);
+    return { axis: { ...axis, ...style }, unit: edgeOf(axis) };
+  } catch {
+  }
+  const span = Math.max(high - low, 0);
+  const own = resolution(values);
+  let step = niceStep(Math.max(span / (DATA_CHART_LIMITS.componentTicks - 2), own ?? 0));
+  while (span / step + 2 > DATA_CHART_LIMITS.componentTicks + 1e-9 || own !== void 0 && !whole(step / own))
+    step = niceStep(step * 1.01);
+  let min = Math.floor(low / step + 1e-9) * step, max = Math.ceil(high / step - 1e-9) * step;
+  if (low - min < step * 0.5 && (low < 0 || min - step >= -1e-9))
+    min -= step;
+  if (max - high < step * 0.5)
+    max += step;
+  const decimal = !Number.isInteger(step) ? { label_style: "decimal" } : {};
+  return { axis: { min: tidy3(min), max: tidy3(max), step: tidy3(step), ...decimal, ...style }, unit: own ?? tidy3(step) };
+}
+function dotPlotTallestStack(values) {
+  const counts = /* @__PURE__ */ new Map();
+  for (const value of values) {
+    const at = tidy3(value);
+    counts.set(at, (counts.get(at) ?? 0) + 1);
+  }
+  return Math.max(1, ...counts.values());
+}
+function settle4(args, previous, lesson) {
+  const values = valuesOf(lesson ?? args);
+  let frame, records = [];
+  const style = (lesson ?? args).label_style;
+  if (!previous) {
+    const { axis, unit: unit2 } = dotPlotLine(values, void 0, void 0, style);
+    frame = { axis, unit: unit2, stack: dotPlotTallestStack(values) };
+  } else {
+    let axis = axisOf4(previous), unit2 = unitOf(previous);
+    const finer = resolution([...values, axis.min, axis.min + unit2]);
+    const between = (value) => !onGrid(value, axis, unit2) && finer !== void 0 && onGrid(value, axis, finer);
+    if (values.some((value) => value < axis.min - 1e-9 || value > axis.max + 1e-9 || between(value))) {
+      const from = { axis: { ...axis }, unit: unit2 };
+      ({ axis, unit: unit2 } = dotPlotLine([...values, axis.min, axis.min + unit2], Math.min(axis.min, ...values), Math.max(axis.max, ...values), style));
+      records.push({ field: "axis", from, to: { axis: { ...axis }, unit: unit2 }, reason: "a value the lesson set lies beyond the line or between its steps" });
+    }
+    const before = Number(previous.stack) || 1;
+    const stack = Math.max(before, dotPlotTallestStack(values));
+    if (stack > before)
+      records.push({ field: "stack", from: { stack: before }, to: { stack }, reason: "the lesson's values stack higher than the room kept" });
+    frame = records.length === 0 ? previous : { ...previous, axis, unit: unit2, stack };
+  }
+  const table = settleTableRoom(frame, previous, lesson);
+  return { frame: table.frame, records: [...records, ...table.records] };
+}
+function limits4(args, frame, address) {
+  if (address.row) {
+    const axis = axisOf4(frame);
+    return { type: "number", min: axis.min, max: axis.max, step: unitOf(frame) };
+  }
+  if (address.parameter.name === "shown")
+    return { type: "integer", min: 0, max: rowsOf3(args).length };
+  if (address.parameter.type === "boolean")
+    return { type: "boolean" };
+  return void 0;
+}
+var gcd = (a, b) => b === 0 ? Math.abs(a) : gcd(b, a % b);
+function dotPlotValueText(value, axis, unit2 = edgeOf(axis)) {
+  const parts = axis.parts ?? (unit2 < 1 && Math.abs(1 / unit2 - Math.round(1 / unit2)) < 1e-6 && Math.round(1 / unit2) <= DATA_CHART_LIMITS.parts ? Math.round(1 / unit2) : 1);
+  const fractions = parts > 1 && (axis.label_style ?? "fraction") === "fraction" && whole(Math.abs(value) * parts);
+  const sign = value < 0 ? "\u2212" : "";
+  if (!fractions)
+    return formatTableNumber(value);
+  const total = Math.round(Math.abs(value) * parts);
+  const units = Math.floor(total / parts), rest = total % parts;
+  if (!rest)
+    return `${sign}${units}`;
+  const common = gcd(rest, parts);
+  const fraction = `${rest / common}/${parts / common}`;
+  return `${sign}${units ? `${units} ${fraction}` : fraction}`;
+}
+function derive4(args, frame) {
+  const rows = rowsOf3(args);
+  const shown = shownOf3(args);
+  const axis = axisOf4(frame);
+  const chart = {
+    ...args.title !== void 0 ? { title: args.title } : {},
+    chart: "dot",
+    values: rows.map((row) => ({ as: row.name, value: row.value })),
+    ...args.value_label !== void 0 ? { value_label: args.value_label } : {},
+    ...args.unit !== void 0 ? { unit: args.unit } : {},
+    axis: { ...axis },
+    ...args.show_mean === true ? { show_mean: true } : {},
+    ...args.show_median === true ? { show_median: true } : {},
+    ...args.shown !== void 0 ? { shown: Number(args.shown) } : {},
+    room: { stack: Number(frame.stack) || 1, unit: unitOf(frame) }
+  };
+  return {
+    chart,
+    ...tableDerived(args, frame, { kind: "grid", count: rows.length }, () => ({
+      kind: "grid",
+      heading: tableHeading(args.value_label, args.unit),
+      values: rows.map((row, index) => index < shown ? dotPlotValueText(row.value, axis, unitOf(frame)) : "")
+    }))
+  };
+}
+function facts4(args) {
+  const values = valuesOf(args);
+  const drawn = shownOf3(args);
+  const fact = (name, value, meaning, none) => value === void 0 ? { name, value: null, text: "", meaning: none } : { name, value, text: formatDataChartNumber(value), meaning };
+  const shownStats = dataChartStats(values.slice(0, drawn));
+  const list2 = [
+    { name: "drawn", value: drawn, text: String(drawn), meaning: `how many values are drawn as dots, the first ones in order, of ${values.length}` },
+    fact("mean", shownStats?.mean, `the mean of the ${drawn} values drawn, as the chart computes it and writes it when show_mean is on`, "no mean: no value is drawn"),
+    fact("median", shownStats?.median, `the median of the ${drawn} values drawn, as the chart computes it and writes it when show_median is on`, "no median: no value is drawn")
+  ];
+  if (drawn < values.length) {
+    const all = dataChartStats(values);
+    list2.push(fact("mean_all", all.mean, `the mean of all ${values.length} values, as the chart computes it and writes it once every value is drawn and show_mean is on`, ""), fact("median_all", all.median, `the median of all ${values.length} values, as the chart computes it and writes it once every value is drawn and show_median is on`, ""));
+  }
+  return list2;
+}
+var DOT_PLOT_COMPONENT = {
+  id: DOT_PLOT_COMPONENT_ID,
+  major: 1,
+  feature: DOT_PLOT_COMPONENT_FEATURE,
+  plugin: { id: "shared", version: DOT_PLOT_COMPONENT_PLUGIN_VERSION },
+  meaning: "a dot plot: one dot per measured value over a number line, equal values stacked; values can be drawn one by one and the mean and median shown",
+  signature: SIGNATURE4,
+  labels: { shown: "\u753B\u51FA\u7684\u6570", show_mean: "\u5E73\u5747\u6570", show_median: "\u4E2D\u4F4D\u6570", show_table: "\u663E\u793A\u8868\u683C", values: "\u6BCF\u4E2A\u6570" },
+  valid(args) {
+    const values = valuesOf(args);
+    if (args.shown !== void 0 && Number(args.shown) > values.length)
+      return { reason: `shown is at most the number of values (${values.length})` };
+    return true;
+  },
+  settle: settle4,
+  unset: (args, address) => address.parameter.name === "shown" ? rowsOf3(args).length : void 0,
+  limits: limits4,
+  derive: derive4,
+  facts: facts4
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-shared/src/scatter-plot-component.js
+var SCATTER_PLOT_COMPONENT_ID = "shared/scatter_plot";
+var SCATTER_PLOT_COMPONENT_FEATURE = "plugin:shared/scatter-plot@1";
+var SCATTER_PLOT_COMPONENT_PLUGIN_VERSION = "0.4.0";
+var M = DATA_CHART_LIMITS.magnitude;
+var PAIR_FIELDS = [
+  { name: "x", meaning: "the point's x value", type: "number", required: true, allowed: { min: -M, max: M }, access: "hidden" },
+  { name: "y", meaning: "the point's y value", type: "number", required: true, allowed: { min: -M, max: M }, access: "adjustable" },
+  { name: "label", meaning: "the point's name, written beside it", type: "text", required: false, allowed: { max_length: DATA_CHART_LIMITS.label }, access: "hidden" }
+];
+var SIGNATURE5 = [
+  {
+    name: "pairs",
+    meaning: "the points, each an x and a y, in the order they are drawn",
+    type: "rows",
+    required: true,
+    default: [{ name: "r1", x: 1, y: 2 }, { name: "r2", x: 2, y: 3 }, { name: "r3", x: 3, y: 5 }],
+    allowed: { min_rows: 2, max_rows: PLOT_CHART_LIMITS.pairs },
+    access: "hidden",
+    rows: { fields: PAIR_FIELDS }
+  },
+  { name: "x_label", meaning: "what x measures", type: "text", required: true, default: "x", allowed: { max_length: 64 }, access: "hidden" },
+  { name: "y_label", meaning: "what y measures", type: "text", required: true, default: "y", allowed: { max_length: 64 }, access: "hidden" },
+  { name: "title", meaning: "the chart's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
+  { name: "shown", meaning: "how many points are drawn, the first ones in order; all when left out", type: "integer", required: false, allowed: { min: 0, max: PLOT_CHART_LIMITS.pairs }, access: "adjustable" },
+  { name: "show_best_fit", meaning: "the line of best fit through the points drawn, with its equation", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "show_own_line", meaning: "a line fitted by eye, set by its slope and height, with its equation", type: "boolean", required: false, default: false, access: "adjustable" },
+  SHOW_TABLE_PARAMETER,
+  { name: "own_slope", meaning: "the slope of the line fitted by eye", type: "number", required: false, default: 0, allowed: { min: -M, max: M }, access: "adjustable" },
+  { name: "own_height", meaning: "the height of the line fitted by eye at the middle of the data's x values; left out, the middle of the chart", type: "number", required: false, allowed: { min: -M, max: M }, access: "adjustable" }
+];
+var tidy4 = (value) => Number(value.toPrecision(12));
+var pairsOf = (args) => Array.isArray(args.pairs) ? args.pairs : [];
+var frameOf = (frame) => frame;
+var shownOf4 = (args) => args.shown === void 0 ? pairsOf(args).length : Math.max(0, Math.min(pairsOf(args).length, Number(args.shown)));
+var middleHeight = (frame) => tidy4(frame.y.min + Math.round((frame.y.max - frame.y.min) / 2 / frame.step) * frame.step);
+var heightOf = (args, frame) => typeof args.own_height === "number" ? args.own_height : middleHeight(frame);
+var slopeStepOf = (frame) => typeof frame.slope_step === "number" ? frame.slope_step : tidy4(frame.slope / 50);
+function steps(x, y) {
+  return { slope: niceStep(2 * (y.max - y.min) / (x.max - x.min)), step: niceStep((y.max - y.min) / 100) };
+}
+function controlSteps(frame, ys, slope, start, old) {
+  return {
+    step: controlStep([...ys, ...old ? oldSteps(old.y.min, old.step) : []], frame.y.min, old ? Math.min(start.step, old.step) : start.step),
+    slope_step: controlStep([0, ...slope === void 0 ? [] : [slope], ...old ? oldSteps(-old.slope, slopeStepOf(old)) : []], -frame.slope, old ? Math.min(start.slope_step, slopeStepOf(old)) : start.slope_step)
+  };
+}
+function needs(args) {
+  const pairs = pairsOf(args);
+  return {
+    xs: pairs.map((pair) => pair.x),
+    ys: [...pairs.map((pair) => pair.y), ...typeof args.own_height === "number" ? [args.own_height] : []],
+    slope: typeof args.own_slope === "number" ? Math.abs(args.own_slope) : 0,
+    ownSlope: typeof args.own_slope === "number" ? args.own_slope : void 0
+  };
+}
+function settle5(args, previous, lesson) {
+  const { xs, ys, slope, ownSlope } = needs(lesson ?? args);
+  let frame;
+  const records = [];
+  if (!previous) {
+    const x = planChartAxis(Math.min(...xs), Math.max(...xs)), y = planChartAxis(Math.min(...ys), Math.max(...ys));
+    const planned = steps(x, y);
+    const reach = Math.max(planned.slope, slope > planned.slope ? niceStep(slope) : 0);
+    const base = { x, y, pivot: tidy4((Math.min(...xs) + Math.max(...xs)) / 2), slope: reach };
+    frame = { ...base, ...controlSteps(base, ys, ownSlope, { step: planned.step, slope_step: tidy4(reach / 50) }) };
+  } else {
+    const old = frameOf(previous);
+    frame = { ...old };
+    const widen = (range, values) => values.every((value) => value >= range.min - 1e-9 && value <= range.max + 1e-9) ? range : planChartAxis(Math.min(range.min, ...values), Math.max(range.max, ...values));
+    const x = widen(old.x, xs), y = widen(old.y, ys);
+    if (x !== old.x || y !== old.y) {
+      frame = { ...frame, x, y, slope: Math.max(old.slope, steps(x, y).slope) };
+      records.push({ field: "axes", from: { x: { ...old.x }, y: { ...old.y } }, to: { x: { ...x }, y: { ...y } }, reason: "a value the lesson set lies beyond the axes" });
+    }
+    if (slope > frame.slope + 1e-9) {
+      frame = { ...frame, slope: niceStep(slope) };
+      records.push({ field: "slope", from: { slope: old.slope }, to: { slope: frame.slope }, reason: "the slope the lesson set is steeper than the control reaches" });
+    }
+    const steeper = frame.slope !== old.slope;
+    const stepped = { ...frame, ...controlSteps(frame, ys, ownSlope, { step: frame.step, slope_step: steeper ? tidy4(frame.slope / 50) : slopeStepOf(old) }, old) };
+    if (stepped.step !== old.step)
+      records.push({ field: "step", from: { step: old.step }, to: { step: stepped.step }, reason: "a value the lesson set lies between the control's steps" });
+    if (stepped.slope_step !== slopeStepOf(old))
+      records.push({ field: "slope_step", from: { slope_step: slopeStepOf(old) }, to: { slope_step: stepped.slope_step }, reason: "the slope the lesson set lies between the control's steps" });
+    frame = records.length === 0 ? old : stepped;
+  }
+  const table = settleTableRoom(frame, previous, lesson);
+  return { frame: table.frame, records: [...records, ...table.records] };
+}
+function limits5(args, raw, address) {
+  const frame = frameOf(raw);
+  if (address.row)
+    return { type: "number", min: frame.y.min, max: frame.y.max, step: frame.step };
+  switch (address.parameter.name) {
+    case "shown":
+      return { type: "integer", min: 0, max: pairsOf(args).length };
+    case "own_slope":
+      return { type: "number", min: -frame.slope, max: frame.slope, step: slopeStepOf(frame) };
+    case "own_height":
+      return { type: "number", min: frame.y.min, max: frame.y.max, step: frame.step };
+    default:
+      return address.parameter.type === "boolean" ? { type: "boolean" } : void 0;
+  }
+}
+function scatterOwnLine(args, raw) {
+  const frame = frameOf(raw);
+  const slope = typeof args.own_slope === "number" ? args.own_slope : 0;
+  const height = tidy4(heightOf(args, frame) - slope * frame.pivot);
+  return { slope, height, equation: writtenEquation(slope, height) };
+}
+function scatterBestFit(args, raw) {
+  const frame = frameOf(raw);
+  return writtenFitLine(pairsOf(args).slice(0, shownOf4(args)), { x: frame.x, y: frame.y });
+}
+function derive5(args, raw) {
+  const frame = frameOf(raw);
+  const pairs = pairsOf(args);
+  const shown = shownOf4(args);
+  const drawn = pairs.slice(0, shown);
+  const plot = {
+    ...args.title !== void 0 ? { title: args.title } : {},
+    axes: { x: { ...frame.x, label: String(args.x_label ?? "") }, y: { ...frame.y, label: String(args.y_label ?? "") } },
+    points: drawn.map((pair, index) => ({ as: PLOT_CHART_IDS.point(index), x: pair.x, y: pair.y, label: pair.label ?? "" }))
+  };
+  return {
+    plot,
+    best_fit: args.show_best_fit === true ? scatterBestFit(args, raw) : "off",
+    own_line: args.show_own_line === true ? scatterOwnLine(args, raw) : "off",
+    ...tableDerived(args, raw, { kind: "rows", count: pairs.length }, () => ({
+      kind: "rows",
+      headings: [tableHeading(args.x_label), tableHeading(args.y_label)],
+      rows: pairs.map((pair, index) => index < shown ? [formatTableNumber(pair.x), formatTableNumber(pair.y)] : ["", ""])
+    }))
+  };
+}
+function facts5(args, frame) {
+  const pairs = pairsOf(args), drawn = shownOf4(args);
+  const fit = scatterBestFit(args, frame);
+  return [
+    { name: "drawn", value: drawn, text: String(drawn), meaning: `how many points are drawn, the first ones in order, of ${pairs.length}` },
+    typeof fit === "object" ? { name: "best_fit", value: fit.equation, text: fit.equation, meaning: `the line of best fit through the ${drawn} points drawn, as its legend writes it when show_best_fit is on` } : { name: "best_fit", value: null, text: "", meaning: fit === "few_points" ? "no line of best fit: fewer than two points are drawn" : "no line of best fit: every point drawn has the same x" }
+  ];
+}
+var SCATTER_PLOT_COMPONENT = {
+  id: SCATTER_PLOT_COMPONENT_ID,
+  major: 1,
+  feature: SCATTER_PLOT_COMPONENT_FEATURE,
+  plugin: { id: "shared", version: SCATTER_PLOT_COMPONENT_PLUGIN_VERSION },
+  meaning: "a scatter plot: points at x\u2013y pairs; points can be drawn one by one, with the line of best fit and a line fitted by eye",
+  signature: SIGNATURE5,
+  labels: { shown: "\u753B\u51FA\u7684\u70B9\u6570", show_best_fit: "\u663E\u793A\u6700\u4F73\u62DF\u5408\u7EBF", show_own_line: "\u663E\u793A\u76EE\u6D4B\u62DF\u5408\u7EBF", show_table: "\u663E\u793A\u8868\u683C", own_slope: "\u659C\u7387", own_height: "\u4E2D\u95F4\u7684\u9AD8\u5EA6", pairs: "\u6BCF\u4E2A\u70B9\u7684 y" },
+  valid(args) {
+    const pairs = pairsOf(args);
+    if (args.shown !== void 0 && Number(args.shown) > pairs.length)
+      return { reason: `shown is at most the number of pairs (${pairs.length})` };
+    return true;
+  },
+  settle: settle5,
+  unset: (args, address, frame) => address.parameter.name === "shown" ? pairsOf(args).length : address.parameter.name === "own_height" ? middleHeight(frameOf(frame)) : void 0,
+  limits: limits5,
+  derive: derive5,
+  facts: facts5
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-solution-component.js
@@ -11296,7 +12172,7 @@ var SOLUTION_FORMS = Object.freeze({
 });
 var SOLUTION_FORM_NAMES = Object.keys(SOLUTION_FORMS);
 var MAGNITUDE = 1e5;
-var SIGNATURE2 = [
+var SIGNATURE6 = [
   { name: "relation", meaning: "the solution set's form, with a and b its bounds", type: "choice", required: true, default: "a<x<b", allowed: { choices: SOLUTION_FORM_NAMES }, access: "adjustable" },
   { name: "a", meaning: "the first bound", type: "number", required: true, default: 2, allowed: { min: -MAGNITUDE, max: MAGNITUDE }, access: "adjustable" },
   { name: "b", meaning: "the second bound; needed by the forms with two bounds", type: "number", required: false, default: 6, allowed: { min: -MAGNITUDE, max: MAGNITUDE }, access: "adjustable" },
@@ -11305,7 +12181,7 @@ var SIGNATURE2 = [
 ];
 var formOf = (args) => SOLUTION_FORMS[String(args.relation)];
 var bounds = (args) => (formOf(args).bounds === 2 ? [args.a, args.b] : [args.a]).map(Number);
-var onGrid = (value, parts) => Math.abs(value * parts - Math.round(value * parts)) <= 1e-9 * Math.max(1, Math.abs(value * parts));
+var onGrid2 = (value, parts) => Math.abs(value * parts - Math.round(value * parts)) <= 1e-9 * Math.max(1, Math.abs(value * parts));
 var exactDecimal = (parts) => {
   let rest = parts;
   for (const prime of [2, 5])
@@ -11322,7 +12198,7 @@ function planFrame(values, labelStyle) {
     max = 0;
   const span = max - min;
   if (span <= 60) {
-    const parts = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24].find((count) => count <= NUMBER_LINE_LIMITS.subdivisions && span * count <= NUMBER_LINE_LIMITS.ticks && values.every((value) => onGrid(value, count))) ?? 1;
+    const parts = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24].find((count) => count <= NUMBER_LINE_LIMITS.subdivisions && span * count <= NUMBER_LINE_LIMITS.ticks && values.every((value) => onGrid2(value, count))) ?? 1;
     if (parts === 1)
       return { range: { min, max }, ticks: { step: 1, subdivisions: 1, labels: "major" } };
     const format = labelStyle === "fraction" || !exactDecimal(parts) ? "fraction" : "decimal";
@@ -11333,7 +12209,7 @@ function planFrame(values, labelStyle) {
   const step = Number(([1, 2, 5, 10].map((factor) => factor * power).find((candidate) => candidate >= raw * (1 - 1e-9)) ?? 10 * power).toPrecision(12));
   return { range: { min: Math.floor(min / step) * step, max: Math.ceil(max / step) * step }, ticks: { step, subdivisions: 1, labels: "major" } };
 }
-function settle2(args, previous) {
+function settle6(args, previous) {
   const values = bounds(args);
   const style = String(args.label_style ?? "decimal");
   if (!previous)
@@ -11351,7 +12227,7 @@ function settle2(args, previous) {
     records: [{ field: "range", from: structuredClone(previous), to: widened, reason: "a bound the lesson set lies off the line or between its ticks" }]
   };
 }
-function limits2(args, frame, address) {
+function limits6(args, frame, address) {
   const name = address.parameter.name;
   if (name === "relation")
     return { type: "choice", choices: SOLUTION_FORM_NAMES.filter((form) => SOLUTION_FORMS[form].bounds === formOf(args).bounds) };
@@ -11365,7 +12241,7 @@ function limits2(args, frame, address) {
   }
   return void 0;
 }
-function derive2(args, frame) {
+function derive6(args, frame) {
   const form = formOf(args);
   const { range, ticks } = frame;
   const a = Number(args.a), b = Number(args.b);
@@ -11406,19 +12282,61 @@ var NUMBER_LINE_SOLUTION_COMPONENT = {
   feature: NUMBER_LINE_SOLUTION_COMPONENT_FEATURE,
   plugin: { id: "math", version: NUMBER_LINE_SOLUTION_COMPONENT_PLUGIN_VERSION },
   meaning: "an inequality's solution set on a number line: open or filled ends, rays or an interval, drawn from the form and its bounds",
-  signature: SIGNATURE2,
+  signature: SIGNATURE6,
+  // The learner's words for its controls (the runtime localizes them); no content or version change.
+  labels: { relation: "\u89E3\u96C6\u5F62\u5F0F", a: "\u8FB9\u754C a", b: "\u8FB9\u754C b" },
   valid(args) {
     if (formOf(args).bounds === 2 && args.b === void 0)
       return { reason: `the form ${String(args.relation)} has two bounds: give b` };
     return true;
   },
-  settle: settle2,
-  limits: limits2,
-  derive: derive2
+  settle: settle6,
+  limits: limits6,
+  derive: derive6
 };
 
 // node_modules/octos-lesson-language/dist/packages/core/src/components.js
-var FIRST_PARTY_COMPONENTS = Object.freeze([BAR_CHART_COMPONENT, NUMBER_LINE_SOLUTION_COMPONENT]);
+var FIRST_PARTY_COMPONENTS = Object.freeze([
+  BAR_CHART_COMPONENT,
+  NUMBER_LINE_SOLUTION_COMPONENT,
+  // The data-chart family (decision 0034).
+  LINE_GRAPH_COMPONENT,
+  PICTURE_GRAPH_COMPONENT,
+  DOT_PLOT_COMPONENT,
+  SCATTER_PLOT_COMPONENT
+]);
+var ComponentError = class extends Error {
+  path;
+  constructor(path, message) {
+    super(message);
+    this.path = path;
+    this.name = "ComponentError";
+  }
+};
+function componentParameterFeature(definition, parameter, field) {
+  const since = field?.since ?? parameter.since;
+  if (since === void 0)
+    return void 0;
+  const match = /^plugin:([a-z][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)@([1-9][0-9]*)$/.exec(definition.feature);
+  if (!match)
+    throw new ComponentError("feature", `A component's feature is plugin:<plugin>/<name>@<major>, not '${definition.feature}'`);
+  const name = [parameter.name, ...field?.since !== void 0 ? [field.name] : []].join("-").replace(/_/g, "-");
+  return `plugin:${match[1]}/${match[2]}-${name}@${match[3]}`;
+}
+function componentFeatures(definition) {
+  const features = { [definition.feature]: definition.plugin.version };
+  for (const parameter of definition.signature) {
+    const own = componentParameterFeature(definition, parameter);
+    if (own)
+      features[own] = parameter.since;
+    for (const field of parameter.rows?.fields ?? []) {
+      const feature = field.since !== void 0 ? componentParameterFeature(definition, parameter, field) : void 0;
+      if (feature)
+        features[feature] = field.since;
+    }
+  }
+  return features;
+}
 
 // node_modules/octos-lesson-language/dist/packages/core/src/cards.js
 function wholeForwardDemonstration(spec) {
@@ -12383,7 +13301,7 @@ var MATH_PLUGIN_MANIFEST = {
   // `math/number_line_solution@1`, run by the player (decision 0032); its lessons require player 0.26.0.
   version: "0.17.0",
   // Every subject plugin depends on the shared tools (decision 0012).
-  depends: { shared: "0.3.0" },
+  depends: { shared: "0.4.0" },
   ollCore: ">=0.10.0"
 };
 
@@ -12498,22 +13416,30 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
 });
 var calls = (content, kind, id) => kind === "component" && content.component === `${id}@1`;
 var looksLikeNumberLine = (content) => typeof content.range === "object" && content.range !== null && ["points", "jumps", "intervals", "ticks"].some((field) => field in content);
-var SHARED_PLUGIN_INSTALLED = { id: "shared", version: "0.3.0" };
-var looksLikeDataChart = (content) => (content.chart === "bar" || content.chart === "picture" || content.chart === "dot") && typeof content.axis === "object" && content.axis !== null;
+var SHARED_PLUGIN_INSTALLED = { id: "shared", version: "0.4.0" };
+var looksLikeDataChart = (content) => (content.chart === "bar" || content.chart === "picture" || content.chart === "dot" || content.chart === "line") && typeof content.axis === "object" && content.axis !== null;
+var pluginComponentFeatures = (plugin) => Object.assign({}, ...FIRST_PARTY_COMPONENTS.filter((definition) => definition.plugin.id === plugin).map(componentFeatures));
+var sharedComponentFeatures = () => pluginComponentFeatures("shared");
 var SHARED_EXTENSION = {
   plugin: { id: SHARED_PLUGIN_INSTALLED.id, version: SHARED_PLUGIN_INSTALLED.version },
-  features: { [DATA_CHART_FEATURE]: DATA_CHART_PLUGIN_VERSION, [BAR_CHART_COMPONENT_FEATURE]: BAR_CHART_COMPONENT_PLUGIN_VERSION },
+  // Each component's feature, and one per parameter it gained later (decision 0032 §6).
+  features: { [DATA_CHART_FEATURE]: DATA_CHART_PLUGIN_VERSION, [DATA_CHART_LINE_FEATURE]: DATA_CHART_LINE_PLUGIN_VERSION, [BAR_CHART_COMPONENT_FEATURE]: BAR_CHART_COMPONENT_PLUGIN_VERSION, ...sharedComponentFeatures() },
   detect(content, kind, use) {
-    if (kind === DATA_CHART_KIND || kind === void 0 && looksLikeDataChart(content))
+    if (kind === DATA_CHART_KIND || kind === void 0 && looksLikeDataChart(content)) {
       use(DATA_CHART_FEATURE);
-    if (calls(content, kind, BAR_CHART_COMPONENT_ID))
-      use(BAR_CHART_COMPONENT_FEATURE);
+      if (content.chart === "line")
+        use(DATA_CHART_LINE_FEATURE);
+    }
+    for (const definition of FIRST_PARTY_COMPONENTS) {
+      if (definition.plugin.id === "shared" && kind === "component" && content.component === `${definition.id}@${definition.major}`)
+        use(definition.feature);
+    }
   }
 };
 var FIRST_PARTY_EXTENSIONS = Object.freeze([
   {
     plugin: { id: MATH_PLUGIN_MANIFEST.id, version: MATH_PLUGIN_MANIFEST.version },
-    features: { [NUMBER_LINE_FEATURE]: NUMBER_LINE_PLUGIN_VERSION, [NUMBER_LINE_JUMP_LANES_FEATURE]: NUMBER_LINE_JUMP_LANES_VERSION, [FRACTION_MODEL_FEATURE]: FRACTION_MODEL_PLUGIN_VERSION, [BASE_TEN_TRADE_FEATURE]: BASE_TEN_TRADE_PLUGIN_VERSION, [BASE_TEN_TRADE_LANGUAGE_FEATURE]: BASE_TEN_TRADE_LANGUAGE_VERSION, [BASE_TEN_TRADE_SLIDER_FEATURE]: BASE_TEN_TRADE_SLIDER_VERSION, [PLACE_VALUE_CHART_FEATURE]: PLACE_VALUE_CHART_PLUGIN_VERSION, [PLACE_VALUE_TRADE_FEATURE]: PLACE_VALUE_TRADE_PLUGIN_VERSION, [MAKE_TEN_FEATURE]: MAKE_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_FEATURE]: PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_FEATURE]: PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_VERSION, [PLACE_VALUE_COMPARE_FEATURE]: PLACE_VALUE_COMPARE_PLUGIN_VERSION, [NUMBER_LINE_SOLUTION_COMPONENT_FEATURE]: NUMBER_LINE_SOLUTION_COMPONENT_PLUGIN_VERSION },
+    features: { [NUMBER_LINE_FEATURE]: NUMBER_LINE_PLUGIN_VERSION, [NUMBER_LINE_JUMP_LANES_FEATURE]: NUMBER_LINE_JUMP_LANES_VERSION, [FRACTION_MODEL_FEATURE]: FRACTION_MODEL_PLUGIN_VERSION, [BASE_TEN_TRADE_FEATURE]: BASE_TEN_TRADE_PLUGIN_VERSION, [BASE_TEN_TRADE_LANGUAGE_FEATURE]: BASE_TEN_TRADE_LANGUAGE_VERSION, [BASE_TEN_TRADE_SLIDER_FEATURE]: BASE_TEN_TRADE_SLIDER_VERSION, [PLACE_VALUE_CHART_FEATURE]: PLACE_VALUE_CHART_PLUGIN_VERSION, [PLACE_VALUE_TRADE_FEATURE]: PLACE_VALUE_TRADE_PLUGIN_VERSION, [MAKE_TEN_FEATURE]: MAKE_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_FEATURE]: PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_FEATURE]: PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_VERSION, [PLACE_VALUE_COMPARE_FEATURE]: PLACE_VALUE_COMPARE_PLUGIN_VERSION, [NUMBER_LINE_SOLUTION_COMPONENT_FEATURE]: NUMBER_LINE_SOLUTION_COMPONENT_PLUGIN_VERSION, ...pluginComponentFeatures("math") },
     detect(content, kind, use, lesson) {
       if (calls(content, kind, NUMBER_LINE_SOLUTION_COMPONENT_ID))
         use(NUMBER_LINE_SOLUTION_COMPONENT_FEATURE);
@@ -12580,7 +13506,7 @@ function expressionUsesVariable(expression, variable) {
   return new RegExp(`(^|[^A-Za-z0-9_])${variable}([^A-Za-z0-9_]|$)`, "u").test(expression);
 }
 function sampleImplicitSurfaceStatus(evaluate, variables, level, halfSpan, dependentVariables) {
-  const resolution = variables.length === 2 ? 18 : 10;
+  const resolution2 = variables.length === 2 ? 18 : 10;
   let minimum = Number.POSITIVE_INFINITY;
   let maximum = Number.NEGATIVE_INFINITY;
   const boundaryRanges = /* @__PURE__ */ new Map();
@@ -12603,13 +13529,13 @@ function sampleImplicitSurfaceStatus(evaluate, variables, level, halfSpan, depen
       range.maximum = Math.max(range.maximum, value);
     }
   };
-  for (let xIndex = 0; xIndex <= resolution; xIndex += 1) {
-    const x = -halfSpan + 2 * halfSpan * xIndex / resolution;
-    for (let yIndex = 0; yIndex <= resolution; yIndex += 1) {
-      const y = -halfSpan + 2 * halfSpan * yIndex / resolution;
-      const zIterations = variables.length === 3 ? resolution : 0;
+  for (let xIndex = 0; xIndex <= resolution2; xIndex += 1) {
+    const x = -halfSpan + 2 * halfSpan * xIndex / resolution2;
+    for (let yIndex = 0; yIndex <= resolution2; yIndex += 1) {
+      const y = -halfSpan + 2 * halfSpan * yIndex / resolution2;
+      const zIterations = variables.length === 3 ? resolution2 : 0;
       for (let zIndex = 0; zIndex <= zIterations; zIndex += 1) {
-        const z = variables.length === 3 ? -halfSpan + 2 * halfSpan * zIndex / resolution : 0;
+        const z = variables.length === 3 ? -halfSpan + 2 * halfSpan * zIndex / resolution2 : 0;
         const coordinates = variables.length === 3 ? { x, y, z } : { x, y };
         try {
           observe(evaluate(coordinates), coordinates);
@@ -12692,6 +13618,11 @@ function buildImplicitSurfaceObject(input) {
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-form.js
 var NUMBER_LINE_FORM_LIMITS = { span: 40, subdivisions: NUMBER_LINE_LIMITS.subdivisions, moves: 3 };
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-view.js
+var NUMBER_LINE_VIEW_WIDTH = 520;
+var SIDE = 30;
+var LINE_WIDTH = NUMBER_LINE_VIEW_WIDTH - 2 * SIDE;
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/card-how-to.js
 var HOW_TO = Object.freeze({

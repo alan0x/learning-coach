@@ -234,7 +234,7 @@ test("a later section sets every adjustable parameter, and is told each card's c
   // As the chart writes them: one dot drawn, its mean the one value; the scatter plot has no best fit with one point.
   const dot = TABLE["later:dot_plot"].requests[1].prompt.visuals_for_section[0].computed;
   assert.equal(dot[0], "how many values are drawn as dots, the first ones in order, of 3: 1");
-  assert.match(dot[1], /^the mean of the 1 values drawn, as the chart writes it: 1$/u);
+  assert.match(dot[1], /^the mean of the 1 values drawn, as the chart computes it and writes it when show_mean is on: 1$/u);
   assert.ok(dot.some((fact) => fact.startsWith("the mean of all 3 values")), JSON.stringify(dot));
   assert.match(TABLE["later:scatter_plot"].requests[1].prompt.visuals_for_section[0].computed[1], /^no line of best fit: /u);
 });
@@ -262,18 +262,18 @@ test("the bar chart's later section is told its mean and median, used or not; a 
   ]);
   assert.deepEqual(rows.bar.requests[1].prompt.visuals_for_section[0].computed, [
     "how many bars are drawn, the first ones in order, of 3: 2",
-    "the mean of the 2 bars drawn, as the chart writes it: 6",
-    "the median of the 2 bars drawn, as the chart writes it: 6",
-    "the mean of all 3 bars, which the chart writes once every bar is drawn: 4.67",
-    "the median of all 3 bars, which the chart writes once every bar is drawn: 3",
+    "the mean of the 2 bars drawn, as the chart computes it and writes it when show_mean is on: 6",
+    "the median of the 2 bars drawn, as the chart computes it and writes it when show_median is on: 6",
+    "the mean of all 3 bars, as the chart computes it and writes it once every bar is drawn and show_mean is on: 4.67",
+    "the median of all 3 bars, as the chart computes it and writes it once every bar is drawn and show_median is on: 3",
   ]);
   assert.equal("other_cards_computed" in rows.bar.requests[1].prompt, false, "a card the section uses is told in visuals_for_section");
   const notUsed = rows.bar_not_used.requests[1].prompt;
   assert.deepEqual(notUsed.visuals_for_section, []);
   assert.deepEqual(notUsed.other_cards_computed, [{ course_visual: 1, component: "bar_chart", computed: [
     "how many bars are drawn, the first ones in order, of 3: 3",
-    "the mean of the 3 bars drawn, as the chart writes it: 3.33",
-    "the median of the 3 bars drawn, as the chart writes it: 3",
+    "the mean of the 3 bars drawn, as the chart computes it and writes it when show_mean is on: 3.33",
+    "the median of the 3 bars drawn, as the chart computes it and writes it when show_median is on: 3",
   ] }]);
   assert.deepEqual(rows.bar_not_used.rejected, []);
   const solution = rows.solution.requests[1].prompt.visuals_for_section[0];
