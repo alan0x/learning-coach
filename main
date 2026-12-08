@@ -916,10 +916,10 @@ var require_codegen = __commonJS({
         return this._leafNode(new Throw(error));
       }
       // start self-balancing block
-      block(body, nodeCount) {
+      block(body2, nodeCount) {
         this._blockStarts.push(this._nodes.length);
-        if (body)
-          this.code(body).endBlock(nodeCount);
+        if (body2)
+          this.code(body2).endBlock(nodeCount);
         return this;
       }
       // end the current self-balancing block
@@ -2344,15 +2344,15 @@ var require_validate = __commonJS({
       validateFunction(it, () => (0, boolSchema_1.topBoolOrEmptySchema)(it));
     }
     exports.validateFunctionCode = validateFunctionCode;
-    function validateFunction({ gen, validateName, schema, schemaEnv, opts }, body) {
+    function validateFunction({ gen, validateName, schema, schemaEnv, opts }, body2) {
       if (opts.code.es5) {
         gen.func(validateName, (0, codegen_1._)`${names_1.default.data}, ${names_1.default.valCxt}`, schemaEnv.$async, () => {
           gen.code((0, codegen_1._)`"use strict"; ${funcSourceUrl(schema, opts)}`);
           destructureValCxtES5(gen, opts);
-          gen.code(body);
+          gen.code(body2);
         });
       } else {
-        gen.func(validateName, (0, codegen_1._)`${names_1.default.data}, ${destructureValCxt(opts)}`, schemaEnv.$async, () => gen.code(funcSourceUrl(schema, opts)).code(body));
+        gen.func(validateName, (0, codegen_1._)`${names_1.default.data}, ${destructureValCxt(opts)}`, schemaEnv.$async, () => gen.code(funcSourceUrl(schema, opts)).code(body2));
       }
     }
     function destructureValCxt(opts) {
@@ -7273,7 +7273,7 @@ function parseComponentScores(value) {
   return Object.fromEntries(Object.entries(value));
 }
 function noComponents(unavailable) {
-  return { unavailable, picked: [], ignored_not_offered: [], none_first: false, none_certain: false };
+  return { unavailable, picked: [], ignored_not_offered: [], none_first: false, none_certain: false, none_clear: false };
 }
 
 // src/main.ts
@@ -7429,7 +7429,7 @@ var v0_1_schema_default = {
     },
     studentTask: {
       type: "object",
-      required: ["as", "prompt", "availability", "allowed_operations", "completion", "hints"],
+      required: ["as", "prompt", "availability", "allowed_operations", "completion"],
       additionalProperties: false,
       properties: {
         start: { $ref: "#/$defs/phaseStart" },
@@ -7629,9 +7629,19 @@ var v0_1_schema_default = {
         hint_after_attempts: { type: "integer", minimum: 1, maximum: 20 },
         success_message: { type: "string", minLength: 1, maxLength: 480 }
       },
-      if: { properties: { completion: { properties: { kind: { enum: ["numeric_answer", "numeric_row"] } }, required: ["kind"] } }, required: ["completion"] },
-      then: { required: ["anchor"] },
-      else: { not: { required: ["anchor"] } }
+      allOf: [
+        {
+          if: { properties: { completion: { properties: { kind: { enum: ["numeric_answer", "numeric_row"] } }, required: ["kind"] } }, required: ["completion"] },
+          then: { required: ["anchor"] },
+          else: { not: { required: ["anchor"] } }
+        },
+        {
+          $comment: "Decision 0032 amendment 5: a card task (component_target) may leave out hints, and then has no hint_after_attempts; every other task has hints.",
+          if: { properties: { completion: { properties: { kind: { const: "component_target" } }, required: ["kind"] } }, required: ["completion"] },
+          then: { dependentRequired: { hint_after_attempts: ["hints"] } },
+          else: { required: ["hints"] }
+        }
+      ]
     },
     step: {
       type: "object",
@@ -8842,11 +8852,11 @@ function parseFraction(text3) {
   const match = FRACTION.exec(text3);
   if (!match)
     return void 0;
-  const [, sign, whole2, top, bottom] = match;
+  const [, sign, whole5, top, bottom] = match;
   const denominator = Number(bottom);
   if (!Number.isSafeInteger(denominator) || denominator < 1 || denominator > NUMBER_LINE_LIMITS.denominator)
     return void 0;
-  const numerator = Number(whole2 ?? 0) * denominator + Number(top);
+  const numerator = Number(whole5 ?? 0) * denominator + Number(top);
   if (!Number.isSafeInteger(numerator))
     return void 0;
   return { numerator: sign ? -numerator : numerator, denominator };
@@ -8976,19 +8986,19 @@ function validateBaseTenTradeContent(raw, path, fail, options = {}) {
 function baseTenMat(raw) {
   const content = raw;
   const columns = content.columns === 3 ? 3 : 2;
-  const whole2 = (value) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+  const whole5 = (value) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
   const places = Array.isArray(content.places) ? content.places : [];
-  const counts = Array.from({ length: columns }, (_, p) => Math.min(whole2(places[p]?.count), columns === 2 && p === 1 ? 9 : BASE_TEN_TRADE_LIMITS.drawn[p]));
-  const trays = Array.from({ length: columns - 1 }, (_, p) => Math.min(whole2(places[p]?.tray), counts[p], BASE_TEN_TRADE_LIMITS.tray));
+  const counts = Array.from({ length: columns }, (_, p) => Math.min(whole5(places[p]?.count), columns === 2 && p === 1 ? 9 : BASE_TEN_TRADE_LIMITS.drawn[p]));
+  const trays = Array.from({ length: columns - 1 }, (_, p) => Math.min(whole5(places[p]?.tray), counts[p], BASE_TEN_TRADE_LIMITS.tray));
   return { columns, counts, trays };
 }
 var set = (values, index, value) => values.map((x, i) => i === index ? value : x);
 var loose = (mat, p) => mat.counts[p] - (hasTray(mat.columns, p) ? mat.trays[p] : 0);
-function applyBaseTenTap(mat, tap) {
-  const p = tap.place;
+function applyBaseTenTap(mat, tap2) {
+  const p = tap2.place;
   if (!Number.isInteger(p) || p < 0 || p >= mat.columns)
     return { ok: false, reason: "no_tray" };
-  if (tap.kind === "gather") {
+  if (tap2.kind === "gather") {
     if (!hasTray(mat.columns, p))
       return { ok: false, reason: "no_tray" };
     if (mat.trays[p] >= BASE_TEN_TRADE_LIMITS.tray)
@@ -8997,14 +9007,14 @@ function applyBaseTenTap(mat, tap) {
       return { ok: false, reason: "none_loose" };
     return { ok: true, mat: { ...mat, trays: set(mat.trays, p, mat.trays[p] + 1) } };
   }
-  if (tap.kind === "ungather") {
+  if (tap2.kind === "ungather") {
     if (!hasTray(mat.columns, p))
       return { ok: false, reason: "no_tray" };
     if (mat.trays[p] <= 0)
       return { ok: false, reason: "tray_empty" };
     return { ok: true, mat: { ...mat, trays: set(mat.trays, p, mat.trays[p] - 1) } };
   }
-  if (tap.kind === "make") {
+  if (tap2.kind === "make") {
     if (!hasTray(mat.columns, p))
       return { ok: false, reason: "no_tray" };
     if (mat.trays[p] === 0)
@@ -9191,11 +9201,11 @@ function placeValueTopPlace(value) {
 function placeValueHasFraction(value) {
   return value % 1e3 !== 0;
 }
-var groupThousands = (whole2) => String(whole2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+var groupThousands = (whole5) => String(whole5).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 function placeValueNumeral(value, language = "en-US") {
-  const whole2 = Math.floor(value / 1e3);
+  const whole5 = Math.floor(value / 1e3);
   const frac = value % 1e3;
-  const wholeText = short(language) === "en" ? groupThousands(whole2) : String(whole2);
+  const wholeText = short(language) === "en" ? groupThousands(whole5) : String(whole5);
   if (!frac)
     return wholeText;
   return `${wholeText}.${String(frac).padStart(3, "0").replace(/0+$/u, "")}`;
@@ -9375,11 +9385,11 @@ function placeValueChartState(raw) {
   };
 }
 var disksOf = (state) => Object.fromEntries(state.columns.map((place, i) => [place, state.counts[i]]));
-function applyPlaceValueTap(state, tap) {
-  const index = state.columns.indexOf(tap.place);
+function applyPlaceValueTap(state, tap2) {
+  const index = state.columns.indexOf(tap2.place);
   if (index < 0)
     return { ok: false, reason: "no_place" };
-  if (tap.tap === "take_out") {
+  if (tap2.tap === "take_out") {
     if (state.mode !== "apart")
       return { ok: false, reason: "wrong_mode" };
     if (state.counts[index] === 0)
@@ -9389,11 +9399,11 @@ function applyPlaceValueTap(state, tap) {
       state: { ...state, counts: state.counts.map((count, i) => i === index ? 0 : count), pulled: state.pulled.map((pulled, i) => i === index ? pulled + state.counts[index] : pulled) }
     };
   }
-  if (tap.tap !== "add" && tap.tap !== "remove")
+  if (tap2.tap !== "add" && tap2.tap !== "remove")
     return { ok: false, reason: "wrong_mode" };
   if (state.mode !== "build")
     return { ok: false, reason: "wrong_mode" };
-  const result = tap.tap === "add" ? placeValueAddDisk(disksOf(state), tap.place) : placeValueRemoveDisk(disksOf(state), tap.place);
+  const result = tap2.tap === "add" ? placeValueAddDisk(disksOf(state), tap2.place) : placeValueRemoveDisk(disksOf(state), tap2.place);
   if (!result.ok)
     return { ok: false, reason: result.reason };
   return { ok: true, state: { ...state, counts: state.columns.map((place) => result.chart[place]) } };
@@ -9490,8 +9500,8 @@ function placeValueTradeDecimals(value) {
   return !frac ? 0 : frac % 100 === 0 ? 1 : frac % 10 === 0 ? 2 : 3;
 }
 function placeValueTradeNumeralFixed(value, dec, language = "en-US") {
-  const whole2 = Math.floor(value / 1e3), frac = value % 1e3;
-  const wholeText = placeValueNumeral(whole2 * 1e3, language);
+  const whole5 = Math.floor(value / 1e3), frac = value % 1e3;
+  const wholeText = placeValueNumeral(whole5 * 1e3, language);
   return dec ? `${wholeText}.${String(frac).padStart(3, "0").slice(0, dec)}` : wholeText;
 }
 var placeValueTradeUnitWord = (place, language = "en-US") => placeValueUnitName(place, language);
@@ -9510,8 +9520,8 @@ function placeValueTradeColumns(topPlace, lowPlace) {
   return columns;
 }
 function placeValueTradeProblemOn(operation, a, b, columns) {
-  const whole2 = (value) => Number.isFinite(value) ? Math.min(PLACE_VALUE_TRADE_MAX_VALUE, Math.max(0, Math.round(value / 10) * 10)) : 0;
-  const A = whole2(a), B = whole2(b);
+  const whole5 = (value) => Number.isFinite(value) ? Math.min(PLACE_VALUE_TRADE_MAX_VALUE, Math.max(0, Math.round(value / 10) * 10)) : 0;
+  const A = whole5(a), B = whole5(b);
   const op = OP[operation] ?? "+";
   const da = Object.fromEntries(columns.map((place) => [place, placeValueDigitAt(A, place)]));
   const db = Object.fromEntries(columns.map((place) => [place, placeValueDigitAt(B, place)]));
@@ -9636,17 +9646,17 @@ function placeValueTradeBreakOne(state, place) {
 function placeValueTradeDown(state, place) {
   return state.problem.op === "+" ? placeValueTradeBringDown(state, place) : placeValueTradeTakeAway(state, place);
 }
-function applyPlaceValueTradeTap(state, tap) {
+function applyPlaceValueTradeTap(state, tap2) {
   if ((state.finished ?? 0) > 0)
     return refuse("demonstrating");
-  if (tap.tap === "trade" && state.problem.op === "-")
-    return has(state, tap.place) && !isTaken(state, tap.place) ? refuse("not_down") : refuse("wrong_op");
-  if (tap.tap === "down")
-    return placeValueTradeDown(state, tap.place);
-  if (tap.tap === "trade")
-    return placeValueTradeTradeTen(state, tap.place);
-  if (tap.tap === "break")
-    return placeValueTradeBreakOne(state, tap.place);
+  if (tap2.tap === "trade" && state.problem.op === "-")
+    return has(state, tap2.place) && !isTaken(state, tap2.place) ? refuse("not_down") : refuse("wrong_op");
+  if (tap2.tap === "down")
+    return placeValueTradeDown(state, tap2.place);
+  if (tap2.tap === "trade")
+    return placeValueTradeTradeTen(state, tap2.place);
+  if (tap2.tap === "break")
+    return placeValueTradeBreakOne(state, tap2.place);
   return refuse("wrong_op");
 }
 function placeValueTradeColumnFinished(state, place) {
@@ -9989,9 +9999,9 @@ function placeValueTradeHowTo(raw) {
   const words2 = PLACE_VALUE_TRADE_WORDS[placeValueTradeLanguage(raw)];
   return raw?.operation === "subtract" ? words2.howto.sub : words2.howto.add;
 }
-function placeValueTradeRefusalText(state, tap, language = "en-US") {
+function placeValueTradeRefusalText(state, tap2, language = "en-US") {
   const words2 = PLACE_VALUE_TRADE_WORDS[language] ?? PLACE_VALUE_TRADE_WORDS["en-US"];
-  const result = applyPlaceValueTradeTap(state, tap);
+  const result = applyPlaceValueTradeTap(state, tap2);
   if (result.ok)
     return "";
   const r = words2.refusal;
@@ -9999,7 +10009,7 @@ function placeValueTradeRefusalText(state, tap, language = "en-US") {
     case "not_enough":
       return r.not_enough(result.have, result.need);
     case "none_to_break":
-      return cell(state, tap.place).top + cell(state, tap.place).answer ? r.none_to_break(placeValueTradeUnitWord(tap.place, language)) : r.empty;
+      return cell(state, tap2.place).top + cell(state, tap2.place).answer ? r.none_to_break(placeValueTradeUnitWord(tap2.place, language)) : r.empty;
     case "not_needed":
       return result.taken ? r.not_needed_taken(placeValueColumnName(result.right, language)) : r.not_needed(placeValueColumnName(result.right, language), result.have, result.need);
     case "not_down":
@@ -10066,14 +10076,14 @@ function makeTenFullFrame(state) {
 var makeTenComplete = (state) => makeTenFullFrame(state) !== -1;
 var makeTenDemonstrating = (state) => (state.filled ?? makeTenAddend(state.problem, state.problem.big)) > makeTenAddend(state.problem, state.problem.big);
 var withMoved = (state, moved) => ({ ...state, moved });
-function applyMakeTenTap(state, tap) {
-  const f = tap.place;
+function applyMakeTenTap(state, tap2) {
+  const f = tap2.place;
   if (f !== 0 && f !== 1)
     return { ok: false, reason: "none" };
   if (makeTenDemonstrating(state))
     return { ok: false, reason: "demonstrating" };
   const here = makeTenFrame(state, f), other = makeTenFrame(state, 1 - f);
-  if (tap.tap === "back") {
+  if (tap2.tap === "back") {
     if (!here.visitors)
       return { ok: false, reason: "none" };
     return { ok: true, state: withMoved(state, state.moved - 1), to: 1 - f };
@@ -10419,18 +10429,18 @@ function placeValueTimesTenMove(state, i) {
     return refuse2("at_target", { place: placeAt(p, k) });
   return { ok: true, state: withStage(state, i, k + 1), anim: { kind: p.dir < 0 ? "break" : "bundle", i, from: placeAt(p, k), to: placeAt(p, k + 1), size: sizeAt(p, k), becomes: sizeAt(p, k + 1) } };
 }
-function applyPlaceValueTimesTenTap(state, tap) {
+function applyPlaceValueTimesTenTap(state, tap2) {
   if ((state.demo ?? 0) > 0)
     return refuse2("demonstrating");
   const p = state.problem;
-  if (tap.tap === "move")
-    return placeValueTimesTenMove(state, tap.row);
-  if (tap.tap === "copy" || tap.tap === "smaller") {
+  if (tap2.tap === "move")
+    return placeValueTimesTenMove(state, tap2.row);
+  if (tap2.tap === "copy" || tap2.tap === "smaller") {
     if (p.question !== "times")
       return refuse2("not_times");
-    if (tap.tap === "smaller")
+    if (tap2.tap === "smaller")
       return refuse2("smaller", { need: p.digit });
-    if (!Number.isInteger(tap.row) || tap.row < 0 || tap.row >= PLACE_VALUE_TIMES_TEN_COPIES)
+    if (!Number.isInteger(tap2.row) || tap2.row < 0 || tap2.row >= PLACE_VALUE_TIMES_TEN_COPIES)
       return refuse2("no_thing");
     const have = placeValueTimesTenBrokenCount(state);
     return refuse2(have < p.n ? "copy_short" : "copy_full", { have, need: p.digit });
@@ -10463,9 +10473,9 @@ function placeValueTimesTenPosition(problem, countedIn) {
 function placeValueTimesTenDemoState(problem, position) {
   const steps2 = placeValueTimesTenPath(problem).length - 1;
   const at = Math.min(steps2, Math.max(0, Number.isFinite(position) ? position : 0));
-  const whole2 = Math.floor(at + 1e-9), part = at - whole2;
+  const whole5 = Math.floor(at + 1e-9), part = at - whole5;
   const moved = Math.floor(part * problem.n + 1e-9);
-  return { problem, stages: Array.from({ length: problem.n }, (_, i) => Math.min(problem.g, whole2 + (i < moved ? 1 : 0))), demo: at };
+  return { problem, stages: Array.from({ length: problem.n }, (_, i) => Math.min(problem.g, whole5 + (i < moved ? 1 : 0))), demo: at };
 }
 function placeValueTimesTenDemoValues(problem, from, to) {
   const path = placeValueTimesTenPath(problem);
@@ -10738,9 +10748,9 @@ function placeValueTimesTenDoneText(p, language = "en-US") {
   const A = placeValueNumeral(p.amount, language), B = placeValueNumeral(p.target, language), d = p.digit;
   return en ? `\u2713 ${A} = 10 \xD7 ${B}. The ${d} in ${A} is worth ten times the ${d} in ${B}; ${B} is 1/10 of ${A}.` : `\u2713 ${A} = 10 \xD7 ${B}\u3002${A} \u91CC\u7684 ${d} \u662F ${B} \u91CC\u7684 ${d} \u7684 10 \u500D\uFF1B${B} \u662F ${A} \u7684\u5341\u5206\u4E4B\u4E00\u3002`;
 }
-function placeValueTimesTenRefusalText(state, tap, language = "en-US") {
+function placeValueTimesTenRefusalText(state, tap2, language = "en-US") {
   const words2 = wordsOf(language), r = words2.refusal, p = state.problem;
-  const result = applyPlaceValueTimesTenTap(state, tap);
+  const result = applyPlaceValueTimesTenTap(state, tap2);
   if (result.ok)
     return "";
   const B = placeValueNumeral(p.target, language);
@@ -10860,31 +10870,31 @@ function placeValueCompareMove(state, move) {
   const next = { ...state, marked: k + 1 };
   return { ok: true, state: next, anim: { kind: move.tap === "different" ? "decide" : "same", index: k, place: pair.columns[k], a, b, done: placeValueCompareDecided(next) } };
 }
-function applyPlaceValueCompareTap(state, tap) {
+function applyPlaceValueCompareTap(state, tap2) {
   if (placeValueCompareDemonstrating(state))
     return { ok: false, reason: "demonstrating" };
-  if (tap.tap === "sign") {
-    const sign = placeValueCompareSignAt(tap.place);
+  if (tap2.tap === "sign") {
+    const sign = placeValueCompareSignAt(tap2.place);
     return sign ? placeValueCompareMove(state, { tap: "sign", sign }) : { ok: false, reason: "no_sign" };
   }
-  if (tap.tap !== "same" && tap.tap !== "different" && tap.tap !== "column")
+  if (tap2.tap !== "same" && tap2.tap !== "different" && tap2.tap !== "column")
     return { ok: false, reason: "no_place" };
-  if (!Number.isInteger(tap.place) || tap.place < 0 || tap.place >= PLACE_VALUE_TAP_PLACES.length)
+  if (!Number.isInteger(tap2.place) || tap2.place < 0 || tap2.place >= PLACE_VALUE_TAP_PLACES.length)
     return { ok: false, reason: "no_place" };
-  const index = state.pair.columns.indexOf(placeValueTapPlace(tap.place));
-  return index < 0 ? { ok: false, reason: "no_place" } : placeValueCompareMove(state, { tap: tap.tap, index });
+  const index = state.pair.columns.indexOf(placeValueTapPlace(tap2.place));
+  return index < 0 ? { ok: false, reason: "no_place" } : placeValueCompareMove(state, { tap: tap2.tap, index });
 }
-var placeValueCompareTapColumn = (state, tap) => tap.tap === "sign" || !Number.isInteger(tap.place) || tap.place < 0 || tap.place >= PLACE_VALUE_TAP_PLACES.length ? -1 : state.pair.columns.indexOf(placeValueTapPlace(tap.place));
+var placeValueCompareTapColumn = (state, tap2) => tap2.tap === "sign" || !Number.isInteger(tap2.place) || tap2.place < 0 || tap2.place >= PLACE_VALUE_TAP_PLACES.length ? -1 : state.pair.columns.indexOf(placeValueTapPlace(tap2.place));
 function placeValueCompareDemoSteps(pair) {
   let state = placeValueCompareStart(pair);
   const steps2 = [];
   for (let index = 0; index <= pair.stop; index += 1) {
-    const tap = index === pair.stop && !pair.equal ? "different" : "same";
-    const result = placeValueCompareMove(state, { tap, index });
+    const tap2 = index === pair.stop && !pair.equal ? "different" : "same";
+    const result = placeValueCompareMove(state, { tap: tap2, index });
     if (!result.ok)
       throw new Error(`demonstration step refused: ${result.reason}`);
     state = result.state;
-    steps2.push({ index, tap, anim: result.anim, after: state });
+    steps2.push({ index, tap: tap2, anim: result.anim, after: state });
   }
   const signed = placeValueCompareMove(state, { tap: "sign", sign: pair.relation });
   if (!signed.ok)
@@ -11105,9 +11115,9 @@ function placeValueCompareDoneText(pair, language = "en-US") {
 function placeValueCompareHowTo(raw) {
   return wordsOf2(placeValueCompareLanguage(raw)).fixedHowTo;
 }
-function placeValueCompareRefusalText(state, tap, language = "en-US") {
+function placeValueCompareRefusalText(state, tap2, language = "en-US") {
   const words2 = wordsOf2(language);
-  const result = applyPlaceValueCompareTap(state, tap);
+  const result = applyPlaceValueCompareTap(state, tap2);
   if (result.ok)
     return "";
   const { pair } = state, reason = result.reason;
@@ -11116,11 +11126,11 @@ function placeValueCompareRefusalText(state, tap, language = "en-US") {
   if (reason === "not_decided")
     return words2.lock;
   if (reason === "not_true" || reason === "already_signed") {
-    const sign = placeValueCompareSignAt(tap.place);
+    const sign = placeValueCompareSignAt(tap2.place);
     const [x, y] = placeValueCompareNumerals(pair, language);
     return reason === "not_true" ? words2.refusal.not_true(x, sign, y) : placeValueCompareDoneText(pair, language);
   }
-  const k = placeValueCompareTapColumn(state, tap);
+  const k = placeValueCompareTapColumn(state, tap2);
   if (k < 0)
     return words2.other;
   const name = nameOf(pair.columns[k], language), a = pair.da[k], b = pair.db[k];
@@ -11338,19 +11348,19 @@ function planLineAxis(low, high) {
   return { min: tidy2(min), max: tidy2(max), step };
 }
 function planDotAxis(values, low, high, ticks = DATA_CHART_LIMITS.ticks) {
-  const whole2 = (value) => Math.abs(value - Math.round(value)) < 1e-9;
+  const whole5 = (value) => Math.abs(value - Math.round(value)) < 1e-9;
   const span = Math.max(high - low, 0);
   const fits = (edge2) => span / edge2 + 2 <= ticks;
   let step, parts = 1, decimal = false;
   for (let candidate = 1; candidate <= DATA_CHART_LIMITS.parts && step === void 0; candidate += 1) {
-    if (values.every((value) => whole2(value * candidate))) {
+    if (values.every((value) => whole5(value * candidate))) {
       step = 1;
       parts = candidate;
     }
   }
   if (step === void 0) {
     for (const edge2 of [0.1, 0.01, 1e-3])
-      if (step === void 0 && values.every((value) => whole2(value / edge2))) {
+      if (step === void 0 && values.every((value) => whole5(value / edge2))) {
         step = edge2;
         decimal = true;
       }
@@ -11359,7 +11369,7 @@ function planDotAxis(values, low, high, ticks = DATA_CHART_LIMITS.ticks) {
     throw new Error("a dot plot's values are whole numbers, fractions with a denominator up to 12, or decimals to thousandths");
   if (parts === 1 && step === 1) {
     const steps2 = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1e3];
-    step = steps2.find((each) => values.every((value) => whole2(value / each)) && fits(each)) ?? 1;
+    step = steps2.find((each) => values.every((value) => whole5(value / each)) && fits(each)) ?? 1;
   }
   const edge = step / parts;
   if (!fits(edge))
@@ -12283,6 +12293,498 @@ var NUMBER_LINE_SOLUTION_COMPONENT = {
   derive: derive6
 };
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-common.js
+var COUNTERS_COMPONENTS_PLUGIN_VERSION = "0.19.0";
+function countText(value) {
+  return String(Math.round(value));
+}
+var COUNTERS_LABEL_LENGTH = 64;
+function settleBounds(frame, previous, bounds2, reason) {
+  const before = previous?.bounds ?? {};
+  const records = [];
+  for (const [name, bound] of Object.entries(bounds2)) {
+    const old = before[name];
+    if (old && old.written === bound.written && old.drawn === bound.drawn)
+      continue;
+    records.push({ field: "bounds", from: old ? { [name]: { ...old } } : {}, to: { [name]: { ...bound } }, reason: reason(name) });
+  }
+  const { bounds: _old, ...rest } = frame;
+  return { frame: Object.keys(bounds2).length ? { ...rest, bounds: structuredClone(bounds2) } : rest, records };
+}
+function settleDependent(args, records, name, settled, reason) {
+  const value = args[name];
+  if (typeof value !== "number")
+    return args;
+  const to = settled(value);
+  if (to === value)
+    return args;
+  records.push({ field: name, from: { [name]: value }, to: { [name]: to }, reason });
+  return { ...args, [name]: to };
+}
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/ten-frame-component.js
+var TEN_FRAME_COMPONENT_ID = "math/ten_frame";
+var TEN_FRAME_COMPONENT_FEATURE = "plugin:math/ten-frame@1";
+var TEN_FRAME_LIMITS = Object.freeze({ count: 20, crossed: 40 });
+var SIGNATURE7 = [
+  { name: "first", meaning: "how many counters of the first colour, placed first", type: "integer", required: true, default: 7, allowed: { min: 0, max: TEN_FRAME_LIMITS.count }, access: "adjustable" },
+  { name: "second", meaning: "how many counters of the second colour, placed after the first; 0 when there is one colour", type: "integer", required: false, default: 0, allowed: { min: 0, max: TEN_FRAME_LIMITS.count }, access: "adjustable" },
+  { name: "crossed", meaning: "how many counters are crossed out (taken away): the last ones placed", type: "integer", required: false, default: 0, allowed: { min: 0, max: TEN_FRAME_LIMITS.crossed }, access: "adjustable" },
+  { name: "frame_size", meaning: "ten frames (two rows of five) or five frames (one row of five)", type: "choice", required: false, default: "10", allowed: { choices: ["5", "10"] }, access: "hidden" },
+  { name: "show_count", meaning: "the counts written under the frames: each colour, the total, and what is left", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "label", meaning: "what the counters stand for", type: "text", required: false, allowed: { max_length: COUNTERS_LABEL_LENGTH }, access: "hidden" }
+];
+var whole2 = (value, fallback) => typeof value === "number" && Number.isFinite(value) ? value : fallback;
+var tenFrameSize = (args) => args.frame_size === "5" ? 5 : 10;
+var firstOf = (args) => whole2(args.first, 7);
+var secondOf = (args) => whole2(args.second, 0);
+var totalOf = (args) => firstOf(args) + secondOf(args);
+var crossedOf = (args) => Math.min(whole2(args.crossed, 0), totalOf(args));
+function tenFramesFor(total, size) {
+  return Math.max(1, Math.ceil(total / size));
+}
+var roomOf = (frame) => typeof frame.frames === "number" ? frame.frames : 1;
+function settle7(args, previous, lesson) {
+  const own = lesson ?? args;
+  const size = tenFrameSize(own);
+  const needed = tenFramesFor(totalOf(own), size);
+  const before = previous ? roomOf(previous) : void 0;
+  const frames = Math.max(before ?? 0, needed);
+  const records = [];
+  if (before !== void 0 && frames > before)
+    records.push({ field: "frames", from: { frames: before }, to: { frames }, reason: "a count the lesson set needs more frames" });
+  const written = whole2(own.crossed, 0);
+  const bounds2 = written > totalOf(own) ? { crossed: { written, drawn: totalOf(own) } } : {};
+  const settled = settleBounds({ ...previous ?? {}, frames }, previous, bounds2, () => "more crossed out than there are counters: every counter is crossed out");
+  return { frame: settled.frame, records: [...records, ...settled.records] };
+}
+function limits7(args, _frame, address) {
+  const name = address.parameter.name;
+  if (name === "first" || name === "second")
+    return { type: "integer", min: 0, max: TEN_FRAME_LIMITS.count };
+  if (name === "crossed")
+    return { type: "integer", min: 0, max: totalOf(args) };
+  if (name === "show_count")
+    return { type: "boolean" };
+  return void 0;
+}
+function deriveTenFrame(args, frame) {
+  const size = tenFrameSize(args);
+  const first = firstOf(args), second = secondOf(args), total = first + second, crossed = crossedOf(args);
+  const room2 = roomOf(frame);
+  const frames = Math.max(room2, tenFramesFor(total, size));
+  const cells = Array.from({ length: frames * size }, (_, index) => ({
+    fill: index < first ? "first" : index < total ? "second" : null,
+    // The last counters placed are the ones crossed out.
+    crossed: index < total && index >= total - crossed
+  }));
+  return {
+    picture: "ten_frame",
+    frame_size: size,
+    frames,
+    room: room2,
+    cells,
+    counts: { first, second, total, crossed, left: total - crossed },
+    show_count: args.show_count === true,
+    ...typeof args.label === "string" ? { label: args.label } : {}
+  };
+}
+function facts6(args) {
+  const total = totalOf(args), left = total - crossedOf(args), toTen = (10 - total % 10) % 10;
+  return [
+    { name: "total", value: total, text: countText(total), meaning: "how many counters there are, both colours together" },
+    { name: "left", value: left, text: countText(left), meaning: "how many counters are left when the crossed-out ones are taken away" },
+    { name: "to_ten", value: toTen, text: countText(toTen), meaning: "how many more counters make the next ten (0 when the total is a whole number of tens)" }
+  ];
+}
+function tap(args, _frame, piece) {
+  const crossed = crossedOf(args);
+  if (piece.kind === "empty")
+    return secondOf(args) === 0 ? { path: "first", value: firstOf(args) + 1 } : { path: "second", value: secondOf(args) + 1 };
+  if (piece.kind === "counter")
+    return { path: "crossed", value: crossed + 1 };
+  if (piece.kind === "crossed")
+    return { path: "crossed", value: crossed - 1 };
+  return void 0;
+}
+var TEN_FRAME_COMPONENT = {
+  id: TEN_FRAME_COMPONENT_ID,
+  major: 1,
+  feature: TEN_FRAME_COMPONENT_FEATURE,
+  plugin: { id: "math", version: COUNTERS_COMPONENTS_PLUGIN_VERSION },
+  meaning: "counters in ten frames (or five frames) for one or two numbers up to 20 each, in two colours, the last ones crossed out",
+  signature: SIGNATURE7,
+  labels: { first: "\u7B2C\u4E00\u79CD\u989C\u8272", second: "\u7B2C\u4E8C\u79CD\u989C\u8272", crossed: "\u5212\u6389\u7684\u4E2A\u6570", show_count: "\u5199\u51FA\u4E2A\u6570" },
+  // Everything within the signature's allowed values is drawn (§1); more crossed out than there are counters is settled.
+  valid: () => true,
+  settle: settle7,
+  // Lowering a count below what is crossed out crosses out every counter left, and no more: a counter added later is
+  // never crossed out already (review of #164).
+  dependents: (args, changed) => {
+    const records = [];
+    const next = changed === "first" || changed === "second" ? settleDependent(args, records, "crossed", (value) => Math.min(value, totalOf(args)), "the counters were fewer than those crossed out: every one left is crossed out") : args;
+    return { args: next, records };
+  },
+  limits: limits7,
+  derive: (args, frame) => deriveTenFrame(args, frame),
+  facts: facts6,
+  tap
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/part-whole-component.js
+var PART_WHOLE_COMPONENT_ID = "math/part_whole";
+var PART_WHOLE_COMPONENT_FEATURE = "plugin:math/part-whole@1";
+var PART_WHOLE_MAX = 1e4;
+var VALUE_FIELD = { name: "value", meaning: "the part, a whole number", type: "integer", required: true, allowed: { min: 0, max: PART_WHOLE_MAX }, access: "adjustable" };
+var PART_WHOLE_PARTS_PARAMETER = {
+  name: "parts",
+  meaning: "the parts, two or three, in order; the program adds up the whole",
+  type: "rows",
+  required: false,
+  default: [{ name: "r1", value: 6 }, { name: "r2", value: 4 }],
+  allowed: { min_rows: 2, max_rows: 3 },
+  access: "hidden",
+  rows: { fields: [VALUE_FIELD] },
+  required_when: { parameter: "given", equals: "parts" }
+};
+var PART_WHOLE_WHOLE_PARAMETER = {
+  name: "whole",
+  meaning: "the whole, a whole number",
+  type: "integer",
+  required: false,
+  allowed: { min: 0, max: PART_WHOLE_MAX },
+  access: "adjustable",
+  required_when: { parameter: "given", equals: "whole_and_part" }
+};
+var PART_WHOLE_PART_PARAMETER = {
+  name: "part",
+  meaning: "the part the question gives; the program works out the other part",
+  type: "integer",
+  required: false,
+  allowed: { min: 0, max: PART_WHOLE_MAX },
+  access: "adjustable",
+  required_when: { parameter: "given", equals: "whole_and_part" }
+};
+var SHARED = [
+  { name: "reveal", meaning: "the worked-out number written, instead of ?", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "show_facts", meaning: "the related addition and subtraction facts written under the diagram", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "label", meaning: "what the numbers count", type: "text", required: false, allowed: { max_length: COUNTERS_LABEL_LENGTH }, access: "hidden" }
+];
+var SIGNATURE8 = [
+  { name: "given", meaning: "which facts the question gives: the parts, or the whole and one part", type: "choice", required: true, default: "parts", allowed: { choices: ["parts", "whole_and_part"] }, access: "hidden" },
+  PART_WHOLE_PARTS_PARAMETER,
+  PART_WHOLE_WHOLE_PARAMETER,
+  PART_WHOLE_PART_PARAMETER,
+  ...SHARED
+];
+var rowsOf4 = (args) => Array.isArray(args.parts) ? args.parts : [];
+var known = (value) => ({ value, unknown: false });
+function relatedFacts(parts, whole5) {
+  if (parts.length === 2) {
+    const [a, b] = parts;
+    return [[a, "+", b, "=", whole5], [b, "+", a, "=", whole5], [whole5, "\u2212", a, "=", b], [whole5, "\u2212", b, "=", a]];
+  }
+  return [[...parts.flatMap((part, index) => index ? ["+", part] : [part]), "=", whole5]];
+}
+function partsBody(parts) {
+  const shown = parts.map(known);
+  const whole5 = { value: parts.reduce((sum, part) => sum + part, 0), unknown: true };
+  return { whole: whole5, parts: shown, too_big: false, equations: relatedFacts(shown, whole5) };
+}
+function missingPartBody(whole5, part) {
+  const tooBig = part > whole5;
+  const shown = [known(part), { value: tooBig ? null : whole5 - part, unknown: true }];
+  return { whole: known(whole5), parts: shown, too_big: tooBig, equations: tooBig ? [] : relatedFacts(shown, known(whole5)) };
+}
+var givenOf = (args) => args.given === "whole_and_part" ? "whole_and_part" : "parts";
+var numberOf2 = (value) => typeof value === "number" && Number.isFinite(value) ? value : 0;
+function body(args) {
+  return givenOf(args) === "parts" ? partsBody(rowsOf4(args).map((row) => numberOf2(row.value))) : missingPartBody(numberOf2(args.whole), numberOf2(args.part));
+}
+var lessonNumbers = (args) => givenOf(args) === "parts" ? rowsOf4(args).map((row) => numberOf2(row.value)) : [numberOf2(args.whole), numberOf2(args.part)];
+function planPartWholeFrame(numbers) {
+  const largest = Math.max(0, ...numbers);
+  const twice = 2 * largest;
+  const place = twice > 0 ? 10 ** Math.floor(Math.log10(twice) + 1e-9) : 1;
+  const max = Math.max(10, Math.min(PART_WHOLE_MAX, Math.ceil(twice / place - 1e-9) * place));
+  let step = 1;
+  const nonzero = numbers.filter((value) => value !== 0);
+  while (nonzero.length && nonzero.every((value) => value % (step * 10) === 0))
+    step *= 10;
+  return { max, step };
+}
+function settle8(args, previous, lesson) {
+  const planned = planPartWholeFrame(lessonNumbers(lesson ?? args));
+  if (!previous)
+    return { frame: planned, records: [] };
+  const before = { max: Number(previous.max), step: Number(previous.step) };
+  const frame = { max: Math.max(before.max, planned.max), step: Math.min(before.step, planned.step) };
+  if (frame.max === before.max && frame.step === before.step)
+    return { frame: previous, records: [] };
+  return { frame, records: [{ field: "reach", from: { ...before }, to: { ...frame }, reason: "a number the lesson set lies past the sliders' reach or between their steps" }] };
+}
+function limits8(args, frame, address) {
+  const name = address.parameter.name;
+  const reach = { type: "number", min: 0, max: Number(frame.max), step: Number(frame.step) };
+  if (address.row)
+    return givenOf(args) === "parts" ? reach : void 0;
+  if (name === "whole" || name === "part")
+    return givenOf(args) === "whole_and_part" ? reach : void 0;
+  if (name === "reveal" || name === "show_facts")
+    return { type: "boolean" };
+  return void 0;
+}
+function derivePartWhole(args) {
+  return {
+    picture: "part_whole",
+    given: givenOf(args),
+    ...body(args),
+    reveal: args.reveal === true,
+    show_facts: args.show_facts === true,
+    ...typeof args.label === "string" ? { label: args.label } : {}
+  };
+}
+var termText = (term) => typeof term === "string" ? term : term.value === null ? "" : countText(term.value);
+var equationText = (terms) => terms.map(termText).join(" ");
+function facts7(args) {
+  const picture = derivePartWhole(args);
+  const worked = picture.given === "parts" ? { name: "whole", value: picture.whole.value, text: countText(picture.whole.value), meaning: "the whole: the parts added together" } : picture.too_big ? { name: "missing_part", value: null, text: "", meaning: "none: the given part is larger than the whole, and the card says so" } : { name: "missing_part", value: picture.parts[1].value, text: countText(picture.parts[1].value), meaning: "the other part: the whole less the given part" };
+  const written = picture.equations.map(equationText).join("; ");
+  return [
+    worked,
+    {
+      name: "facts",
+      value: written || null,
+      text: written,
+      meaning: picture.too_big ? "none: the given part is larger than the whole" : picture.parts.length === 2 ? "the four related addition and subtraction facts, as the card writes them" : "the sum of the three parts, as the card writes it"
+    }
+  ];
+}
+var PART_WHOLE_COMPONENT = {
+  id: PART_WHOLE_COMPONENT_ID,
+  major: 1,
+  feature: PART_WHOLE_COMPONENT_FEATURE,
+  plugin: { id: "math", version: COUNTERS_COMPONENTS_PLUGIN_VERSION },
+  meaning: "a part-whole diagram (number bond): a whole joined to two or three parts, the number the question asks for worked out by the program",
+  signature: SIGNATURE8,
+  labels: { parts: "\u6BCF\u4E2A\u90E8\u5206", "parts.*": "\u7B2C {n} \u90E8\u5206", whole: "\u6574\u4F53", part: "\u5DF2\u77E5\u7684\u90E8\u5206", reveal: "\u5199\u51FA\u7B54\u6848", show_facts: "\u5199\u51FA\u76F8\u5173\u7684\u7B97\u5F0F" },
+  // Everything within the signature's allowed values is drawn; a part larger than the whole is stated, never refused.
+  valid: () => true,
+  settle: settle8,
+  limits: limits8,
+  derive: (args) => derivePartWhole(args),
+  facts: facts7
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/equal-groups-component.js
+var EQUAL_GROUPS_COMPONENT_ID = "math/equal_groups";
+var EQUAL_GROUPS_COMPONENT_FEATURE = "plugin:math/equal-groups@1";
+var EQUAL_GROUPS_LIMITS = Object.freeze({ groups: 10, size: 12 });
+var SIGNATURE9 = [
+  { name: "groups", meaning: "how many groups", type: "integer", required: true, default: 3, allowed: { min: 0, max: EQUAL_GROUPS_LIMITS.groups }, access: "adjustable" },
+  { name: "size", meaning: "how many counters in each group", type: "integer", required: true, default: 4, allowed: { min: 0, max: EQUAL_GROUPS_LIMITS.size }, access: "adjustable" },
+  { name: "layout", meaning: "the groups in rings, or as the rows of an array", type: "choice", required: false, default: "rings", allowed: { choices: ["rings", "array"] }, access: "hidden" },
+  { name: "turned", meaning: "the same counters as size groups of the groups' count: the array turned a quarter turn, or the rings regrouped", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "shown", meaning: "how many groups are drawn, the first ones, for skip counting; all when left out", type: "integer", required: false, allowed: { min: 0, max: EQUAL_GROUPS_LIMITS.groups }, access: "adjustable" },
+  { name: "show_total", meaning: "a running total under each group drawn, and the multiplication", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "label", meaning: "what the counters stand for", type: "text", required: false, allowed: { max_length: COUNTERS_LABEL_LENGTH }, access: "hidden" }
+];
+var whole3 = (value, fallback) => typeof value === "number" && Number.isFinite(value) ? value : fallback;
+var groupsOf = (args) => whole3(args.groups, 3);
+var sizeOf = (args) => whole3(args.size, 4);
+var drawnOf = (args) => Math.min(whole3(args.shown, groupsOf(args)), groupsOf(args));
+function deriveEqualGroups(args) {
+  const size = sizeOf(args), drawn = drawnOf(args), turned = args.turned === true;
+  const groups = turned ? size : drawn, per = turned ? drawn : size;
+  return {
+    picture: "equal_groups",
+    layout: args.layout === "array" ? "array" : "rings",
+    turned,
+    groups,
+    per,
+    places: turned ? { groups: size, per: groupsOf(args) } : { groups: groupsOf(args), per: size },
+    totals: Array.from({ length: groups }, (_, index) => (index + 1) * per),
+    product: { groups, per, total: groups * per },
+    show_total: args.show_total === true,
+    zero: groupsOf(args) === 0 || size === 0,
+    ...typeof args.label === "string" ? { label: args.label } : {}
+  };
+}
+function settle9(_args, previous, lesson) {
+  const own = lesson ?? _args;
+  const written = typeof own.shown === "number" ? own.shown : void 0;
+  const bounds2 = written !== void 0 && written > groupsOf(own) ? { shown: { written, drawn: groupsOf(own) } } : {};
+  return settleBounds({ ...previous ?? {} }, previous, bounds2, () => "more groups shown than there are: every group is drawn");
+}
+function limits9(args, _frame, address) {
+  const name = address.parameter.name;
+  if (name === "groups")
+    return { type: "integer", min: 0, max: EQUAL_GROUPS_LIMITS.groups };
+  if (name === "size")
+    return { type: "integer", min: 0, max: EQUAL_GROUPS_LIMITS.size };
+  if (name === "shown")
+    return { type: "integer", min: 0, max: groupsOf(args) };
+  if (name === "turned" || name === "show_total")
+    return { type: "boolean" };
+  return void 0;
+}
+function facts8(args) {
+  const total = groupsOf(args) * sizeOf(args), drawn = drawnOf(args);
+  return [
+    { name: "total", value: total, text: countText(total), meaning: "how many counters in all: the groups times the counters in each" },
+    { name: "drawn_groups", value: drawn, text: countText(drawn), meaning: `how many of the ${groupsOf(args)} groups are drawn, the first ones` }
+  ];
+}
+var EQUAL_GROUPS_COMPONENT = {
+  id: EQUAL_GROUPS_COMPONENT_ID,
+  major: 1,
+  feature: EQUAL_GROUPS_COMPONENT_FEATURE,
+  plugin: { id: "math", version: COUNTERS_COMPONENTS_PLUGIN_VERSION },
+  meaning: "equal groups of counters in rings or as an array: a number of groups of one size, drawn group by group, the array turnable",
+  signature: SIGNATURE9,
+  labels: { groups: "\u7EC4\u6570", size: "\u6BCF\u7EC4\u51E0\u4E2A", turned: "\u8F6C\u8FC7\u6765", shown: "\u753B\u51FA\u7684\u7EC4\u6570", show_total: "\u5199\u51FA\u603B\u6570" },
+  // Everything within the signature's allowed values is drawn; more groups shown than there are is settled.
+  valid: () => true,
+  settle: settle9,
+  // Fewer groups than those shown: every group is shown, and no more when groups are added again (review of #164).
+  dependents: (args, changed) => {
+    const records = [];
+    const next = changed === "groups" ? settleDependent(args, records, "shown", (value) => Math.min(value, groupsOf(args)), "fewer groups than were shown: every group is shown") : args;
+    return { args: next, records };
+  },
+  unset: (args, address) => address.parameter.name === "shown" ? groupsOf(args) : void 0,
+  limits: limits9,
+  derive: (args) => deriveEqualGroups(args),
+  facts: facts8
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/share-component.js
+var SHARE_COMPONENT_ID = "math/share";
+var SHARE_COMPONENT_FEATURE = "plugin:math/share@1";
+var SHARE_LIMITS = Object.freeze({ total: 144, count: 12 });
+var SIGNATURE10 = [
+  { name: "total", meaning: "how many counters are shared", type: "integer", required: true, default: 12, allowed: { min: 0, max: SHARE_LIMITS.total }, access: "adjustable" },
+  { name: "by", meaning: "which fact the question gives: the number of groups, or the size of a group", type: "choice", required: true, default: "groups", allowed: { choices: ["groups", "group_size"] }, access: "hidden" },
+  { name: "count", meaning: "the number of groups, or the counters in a group, as by says", type: "integer", required: true, default: 3, allowed: { min: 1, max: SHARE_LIMITS.count }, access: "adjustable" },
+  { name: "dealt", meaning: "how many counters are placed so far: one to each group in turn, or a whole group at a time; all when left out", type: "integer", required: false, allowed: { min: 0, max: SHARE_LIMITS.total }, access: "adjustable" },
+  { name: "marked", meaning: "how many groups are shaded, the first ones: a fraction of the set", type: "integer", required: false, default: 0, allowed: { min: 0, max: SHARE_LIMITS.total }, access: "adjustable" },
+  { name: "reveal", meaning: "the division written with its result (12 \xF7 3 = 4; 13 \xF7 4 = 3 remainder 1)", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "label", meaning: "what the counters stand for", type: "text", required: false, allowed: { max_length: COUNTERS_LABEL_LENGTH }, access: "hidden" }
+];
+var whole4 = (value, fallback) => typeof value === "number" && Number.isFinite(value) ? value : fallback;
+var totalOf2 = (args) => whole4(args.total, 12);
+var countOf = (args) => Math.max(1, whole4(args.count, 3));
+var byOf = (args) => args.by === "group_size" ? "group_size" : "groups";
+function shareSplit(total, by, count) {
+  if (by === "groups") {
+    const per = Math.floor(total / count);
+    return { groups: count, per, left_over: total - count * per };
+  }
+  const groups = Math.floor(total / count);
+  return { groups, per: count, left_over: total - groups * count };
+}
+var splitOf = (args) => shareSplit(totalOf2(args), byOf(args), countOf(args));
+var dealtOf = (args) => Math.min(whole4(args.dealt, totalOf2(args)), totalOf2(args));
+var markedOf = (args) => Math.min(whole4(args.marked, 0), splitOf(args).groups);
+function shareDealing(split, by, dealt) {
+  const inGroups = split.groups * split.per;
+  const placed = Math.min(dealt, inGroups);
+  const in_groups = Array.from({ length: split.groups }, (_, index) => by === "groups" ? Math.floor(placed / split.groups) + (index < placed % split.groups ? 1 : 0) : Math.max(0, Math.min(split.per, placed - index * split.per)));
+  const aside = by === "groups" ? Math.max(0, dealt - inGroups) : dealt >= inGroups ? split.left_over : 0;
+  return { in_groups, aside };
+}
+function deriveShare(args) {
+  const total = totalOf2(args), by = byOf(args), count = countOf(args);
+  const split = shareSplit(total, by, count);
+  const dealt = dealtOf(args);
+  const { in_groups, aside } = shareDealing(split, by, dealt);
+  const placed = in_groups.reduce((sum, each) => sum + each, 0);
+  return {
+    picture: "share",
+    by,
+    total,
+    count,
+    ...split,
+    dealt,
+    pile: total - placed - aside,
+    in_groups,
+    aside,
+    marked: markedOf(args),
+    division: { total, divisor: count, quotient: by === "groups" ? split.per : split.groups, remainder: split.left_over },
+    reveal: args.reveal === true,
+    ...typeof args.label === "string" ? { label: args.label } : {}
+  };
+}
+function settle10(args, previous, lesson) {
+  const own = lesson ?? args;
+  const bounds2 = {};
+  if (typeof own.dealt === "number" && own.dealt > totalOf2(own))
+    bounds2.dealt = { written: own.dealt, drawn: totalOf2(own) };
+  if (typeof own.marked === "number" && own.marked > splitOf(own).groups)
+    bounds2.marked = { written: own.marked, drawn: splitOf(own).groups };
+  return settleBounds({ ...previous ?? {} }, previous, bounds2, (name) => name === "dealt" ? "more dealt than the total: every counter is placed" : "more groups shaded than there are: every group is shaded");
+}
+function dependents(args, changed) {
+  const records = [];
+  let next = args;
+  if (changed === "total")
+    next = settleDependent(next, records, "dealt", (value) => Math.min(value, totalOf2(next)), "fewer counters than were dealt: every counter is dealt");
+  if (changed === "total" || changed === "count" || changed === "by") {
+    next = settleDependent(next, records, "marked", (value) => Math.min(value, splitOf(next).groups), "fewer groups than were shaded: every group is shaded");
+  }
+  if (byOf(next) === "group_size") {
+    const count = countOf(next), groups = splitOf(next).groups;
+    next = settleDependent(next, records, "dealt", (value) => Math.min(Math.floor(value / count), groups) * count, "dealt a whole group at a time: settled to the whole groups below");
+  }
+  return { args: next, records };
+}
+function limits10(args, _frame, address) {
+  const name = address.parameter.name;
+  if (name === "total")
+    return { type: "integer", min: 0, max: SHARE_LIMITS.total };
+  if (name === "count")
+    return { type: "integer", min: 1, max: SHARE_LIMITS.count };
+  if (name === "dealt")
+    return byOf(args) === "group_size" ? { type: "number", min: 0, max: splitOf(args).groups * countOf(args), step: countOf(args) } : { type: "integer", min: 0, max: totalOf2(args) };
+  if (name === "marked")
+    return { type: "integer", min: 0, max: splitOf(args).groups };
+  if (name === "reveal")
+    return { type: "boolean" };
+  return void 0;
+}
+function facts9(args) {
+  const split = splitOf(args), marked = markedOf(args);
+  const worked = byOf(args) === "groups" ? { name: "per_group", value: split.per, text: countText(split.per), meaning: "how many counters each group gets" } : { name: "groups", value: split.groups, text: countText(split.groups), meaning: "how many whole groups the counters make" };
+  const fraction = split.groups > 0 ? `${countText(marked)}/${countText(split.groups)}` : null;
+  return [
+    worked,
+    { name: "left_over", value: split.left_over, text: countText(split.left_over), meaning: "how many counters are left over, set apart" },
+    ...whole4(args.marked, 0) > 0 ? [{
+      name: "marked_fraction",
+      value: fraction,
+      text: fraction ?? "",
+      meaning: fraction ? "the shaded groups of all the groups, as a fraction (not simplified)" : "none: there are no groups"
+    }] : []
+  ];
+}
+var SHARE_COMPONENT = {
+  id: SHARE_COMPONENT_ID,
+  major: 1,
+  feature: SHARE_COMPONENT_FEATURE,
+  plugin: { id: "math", version: COUNTERS_COMPONENTS_PLUGIN_VERSION },
+  meaning: "a total of counters shared equally into groups, dealt one at a time or a group at a time, any left over set apart; some groups shaded",
+  signature: SIGNATURE10,
+  labels: { total: "\u603B\u6570", count: "\u7EC4\u6570\u6216\u6BCF\u7EC4\u51E0\u4E2A", dealt: "\u653E\u51FA\u53BB\u7684\u4E2A\u6570", marked: "\u6D82\u8272\u7684\u7EC4\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
+  // Everything within the signature's allowed values is drawn; more dealt or shaded than there is is settled.
+  valid: () => true,
+  settle: settle10,
+  unset: (args, address) => address.parameter.name === "dealt" ? totalOf2(args) : void 0,
+  dependents,
+  limits: limits10,
+  derive: (args) => deriveShare(args),
+  facts: facts9
+};
+
 // node_modules/octos-lesson-language/dist/packages/core/src/components.js
 var FIRST_PARTY_COMPONENTS = Object.freeze([
   BAR_CHART_COMPONENT,
@@ -12291,7 +12793,12 @@ var FIRST_PARTY_COMPONENTS = Object.freeze([
   LINE_GRAPH_COMPONENT,
   PICTURE_GRAPH_COMPONENT,
   DOT_PLOT_COMPONENT,
-  SCATTER_PLOT_COMPONENT
+  SCATTER_PLOT_COMPONENT,
+  // Counters and groups (decision 0035).
+  TEN_FRAME_COMPONENT,
+  PART_WHOLE_COMPONENT,
+  EQUAL_GROUPS_COMPONENT,
+  SHARE_COMPONENT
 ]);
 var ComponentError = class extends Error {
   path;
@@ -12369,8 +12876,8 @@ var BASE_TEN_TRADE_CARD = Object.freeze({
   places: BASE_TEN_TRADE_PLACES,
   validateContent: (raw, path, fail) => validateBaseTenTradeContent(raw, path, fail),
   state: baseTenMat,
-  apply: (mat, tap) => {
-    const result = applyBaseTenTap(mat, tap);
+  apply: (mat, tap2) => {
+    const result = applyBaseTenTap(mat, tap2);
     return result.ok ? { ok: true, state: result.mat } : result;
   },
   refusalText: (reason, place, language) => baseTenRefusalText(reason, place, language),
@@ -12567,7 +13074,7 @@ var PLACE_VALUE_CHART_CARD = Object.freeze({
   cardFields: ["target"],
   validateContent: (raw, path, fail) => validatePlaceValueChartContent(raw, path, fail),
   state: placeValueChartState,
-  apply: (state, tap) => applyPlaceValueTap(state, { tap: tap.kind, place: placeValueTapPlace(tap.place) }),
+  apply: (state, tap2) => applyPlaceValueTap(state, { tap: tap2.kind, place: placeValueTapPlace(tap2.place) }),
   refusalText: (reason, _place, language) => placeValueRefusalText(reason, language === "zh-CN" ? "zh-CN" : "en-US"),
   language: placeValueLanguage,
   changes: (before, after) => placeValueChanges(before, after).map(({ place, field, before: from, after: to }) => ({ place: placeValueTapIndex(place), field, before: from, after: to })),
@@ -12667,15 +13174,15 @@ var PLACE_VALUE_TRADE_CARD = Object.freeze({
   fieldsAtOnce: true,
   validateContent: (raw, path, fail) => validatePlaceValueTradeContent(raw, path, fail),
   state: placeValueTradeState,
-  apply: (state, tap) => {
-    const result = applyPlaceValueTradeTap(state, { tap: tap.kind, place: placeValueTapPlace(tap.place) });
+  apply: (state, tap2) => {
+    const result = applyPlaceValueTradeTap(state, { tap: tap2.kind, place: placeValueTapPlace(tap2.place) });
     return result.ok ? { ok: true, state: result.state } : { ok: false, reason: result.reason };
   },
   refusalText(reason, place, language, state) {
     const lang = language === "zh-CN" ? "zh-CN" : "en-US";
-    const tap = TRADE_TAP_OF_REASON[reason];
-    if (state && tap) {
-      const text3 = placeValueTradeRefusalText(state, { tap, place: placeValueTapPlace(place) }, lang);
+    const tap2 = TRADE_TAP_OF_REASON[reason];
+    if (state && tap2) {
+      const text3 = placeValueTradeRefusalText(state, { tap: tap2, place: placeValueTapPlace(place) }, lang);
       if (text3)
         return text3;
     }
@@ -12783,8 +13290,8 @@ var MAKE_TEN_CARD = Object.freeze({
   fieldsAtOnce: true,
   validateContent: (raw, path, fail, options) => validateMakeTenContent(raw, path, fail, options?.start ? { start: true } : {}),
   state: makeTenState,
-  apply: (state, tap) => {
-    const result = applyMakeTenTap(state, { tap: tap.kind, place: tap.place });
+  apply: (state, tap2) => {
+    const result = applyMakeTenTap(state, { tap: tap2.kind, place: tap2.place });
     return result.ok ? { ok: true, state: result.state } : { ok: false, reason: result.reason };
   },
   refusalText(reason, _place, language, state) {
@@ -12901,15 +13408,15 @@ var PLACE_VALUE_TIMES_TEN_CARD = Object.freeze({
       fail(`${path}/${rows.moved_once ? "moved_once" : "moved_twice"}`, "A card opens fresh: no row moved (moved_once and moved_twice are 0)");
   },
   state: placeValueTimesTenState,
-  apply: (state, tap) => {
-    const result = applyPlaceValueTimesTenTap(state, { tap: tap.kind, row: tap.place });
+  apply: (state, tap2) => {
+    const result = applyPlaceValueTimesTenTap(state, { tap: tap2.kind, row: tap2.place });
     return result.ok ? { ok: true, state: result.state } : { ok: false, reason: result.reason };
   },
   refusalText(reason, place, language, state) {
     const lang = language === "zh-CN" ? "zh-CN" : "en-US";
-    const tap = TIMES_TEN_TAP_OF_REASON[reason];
-    if (state && tap) {
-      const text3 = placeValueTimesTenRefusalText(state, { tap, row: place }, lang);
+    const tap2 = TIMES_TEN_TAP_OF_REASON[reason];
+    if (state && tap2) {
+      const text3 = placeValueTimesTenRefusalText(state, { tap: tap2, row: place }, lang);
       if (text3)
         return text3;
     }
@@ -13046,8 +13553,8 @@ var PLACE_VALUE_COMPARE_CARD = Object.freeze({
   fieldsAtOnce: true,
   validateContent: (raw, path, fail, options) => validatePlaceValueCompareContent(raw, path, fail, options?.start ? { start: true } : {}),
   state: placeValueCompareState,
-  apply: (state, tap) => {
-    const result = applyPlaceValueCompareTap(state, { tap: tap.kind, place: tap.place });
+  apply: (state, tap2) => {
+    const result = applyPlaceValueCompareTap(state, { tap: tap2.kind, place: tap2.place });
     return result.ok ? { ok: true, state: result.state } : { ok: false, reason: result.reason };
   },
   refusalText(reason, place, language, state) {
@@ -13057,8 +13564,8 @@ var PLACE_VALUE_COMPARE_CARD = Object.freeze({
       return words2.refusal.demonstrating;
     if (!state)
       return reason === "not_decided" ? words2.lock : words2.other;
-    const tap = place >= 10 ? "sign" : reason === "not_same" ? "same" : reason === "no_judgement" ? "column" : "different";
-    return placeValueCompareRefusalText(state, { tap, place }, lang) || words2.other;
+    const tap2 = place >= 10 ? "sign" : reason === "not_same" ? "same" : reason === "no_judgement" ? "column" : "different";
+    return placeValueCompareRefusalText(state, { tap: tap2, place }, lang) || words2.other;
   },
   language: placeValueCompareLanguage,
   // The learner's fields are card-level: a change is named by the field, at the card's first place.
@@ -13286,8 +13793,10 @@ var MATH_PLUGIN_MANIFEST = {
   // amendment 2); such lessons require the player's 0.23.0 `geometry:constructions`. 0.16.0: a point given from another
   // that lies on a line or a circle and keeps its distance or its angle (0030 amendment 3); one that moves requires the
   // player's 0.24.0 `geometry:line-circle-crossing` where a line meets a circle. 0.17.0: the solution-set component
-  // `math/number_line_solution@1`, run by the player (decision 0032); its lessons require player 0.26.0.
-  version: "0.17.0",
+  // `math/number_line_solution@1`, run by the player (decision 0032); its lessons require player 0.26.0. 0.19.0 (0.18.0
+  // is the Fourier drawing's): counters and groups, the components `math/ten_frame@1`, `math/part_whole@1`,
+  // `math/equal_groups@1` and `math/share@1` (decision 0035); their lessons require player 0.26.0.
+  version: "0.19.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.4.0" },
   ollCore: ">=0.10.0"
@@ -13320,6 +13829,9 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   "student-tasks:numeric_answer": "0.5.0",
   // Decision 0032 amendment 3: a practice target on a component card's parameter, reached with the card's own control.
   "student-tasks:component_target": "0.27.0",
+  // Decision 0032 amendment 5: a card task with no hints; the player marks the target's control while it is open and
+  // never asks the learner to look at a hint. An older player shows neither a hint nor a mark.
+  "student-tasks:component_target:no_hints": "0.28.0",
   // Decision 0023: the learner taps a card and says "done"; an older player has no taps or card facts.
   "student-tasks:card_fact": "0.14.0",
   // Decision 0023 amendment 5: a count the learner taps the card to; an older player knows only no_trade_left.
@@ -13402,7 +13914,6 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   "node:component": "0.26.0",
   "action:lesson.parameter.set": "0.26.0"
 });
-var calls = (content, kind, id) => kind === "component" && content.component === `${id}@1`;
 var looksLikeNumberLine = (content) => typeof content.range === "object" && content.range !== null && ["points", "jumps", "intervals", "ticks"].some((field) => field in content);
 var SHARED_PLUGIN_INSTALLED = { id: "shared", version: "0.4.0" };
 var looksLikeDataChart = (content) => (content.chart === "bar" || content.chart === "picture" || content.chart === "dot" || content.chart === "line") && typeof content.axis === "object" && content.axis !== null;
@@ -13429,8 +13940,10 @@ var FIRST_PARTY_EXTENSIONS = Object.freeze([
     plugin: { id: MATH_PLUGIN_MANIFEST.id, version: MATH_PLUGIN_MANIFEST.version },
     features: { [NUMBER_LINE_FEATURE]: NUMBER_LINE_PLUGIN_VERSION, [NUMBER_LINE_JUMP_LANES_FEATURE]: NUMBER_LINE_JUMP_LANES_VERSION, [FRACTION_MODEL_FEATURE]: FRACTION_MODEL_PLUGIN_VERSION, [BASE_TEN_TRADE_FEATURE]: BASE_TEN_TRADE_PLUGIN_VERSION, [BASE_TEN_TRADE_LANGUAGE_FEATURE]: BASE_TEN_TRADE_LANGUAGE_VERSION, [BASE_TEN_TRADE_SLIDER_FEATURE]: BASE_TEN_TRADE_SLIDER_VERSION, [PLACE_VALUE_CHART_FEATURE]: PLACE_VALUE_CHART_PLUGIN_VERSION, [PLACE_VALUE_TRADE_FEATURE]: PLACE_VALUE_TRADE_PLUGIN_VERSION, [MAKE_TEN_FEATURE]: MAKE_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_FEATURE]: PLACE_VALUE_TIMES_TEN_PLUGIN_VERSION, [PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_FEATURE]: PLACE_VALUE_TIMES_TEN_DIGIT_ONE_TIMES_VERSION, [PLACE_VALUE_COMPARE_FEATURE]: PLACE_VALUE_COMPARE_PLUGIN_VERSION, [NUMBER_LINE_SOLUTION_COMPONENT_FEATURE]: NUMBER_LINE_SOLUTION_COMPONENT_PLUGIN_VERSION, ...pluginComponentFeatures("math") },
     detect(content, kind, use, lesson) {
-      if (calls(content, kind, NUMBER_LINE_SOLUTION_COMPONENT_ID))
-        use(NUMBER_LINE_SOLUTION_COMPONENT_FEATURE);
+      for (const definition of FIRST_PARTY_COMPONENTS) {
+        if (definition.plugin.id === "math" && kind === "component" && content.component === `${definition.id}@${definition.major}`)
+          use(definition.feature);
+      }
       if (kind === NUMBER_LINE_KIND || kind === void 0 && looksLikeNumberLine(content)) {
         use(NUMBER_LINE_FEATURE);
         if (usesJumpLanes(content))
@@ -13606,6 +14119,37 @@ function buildImplicitSurfaceObject(input) {
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-form.js
 var NUMBER_LINE_FORM_LIMITS = { span: 40, subdivisions: NUMBER_LINE_LIMITS.subdivisions, moves: 3 };
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-plan.js
+var COUNTERS_WIDTH = 560;
+var GROUPS_BOX = { x: 8, y: 8, width: COUNTERS_WIDTH - 16, height: 300 };
+var SHARE_PILE = { x: 90, y: 8, width: COUNTERS_WIDTH - 180, height: 96 };
+var SHARE_GROUPS = { x: 8, y: 116, width: COUNTERS_WIDTH - 16 - 112, height: 228 };
+var SHARE_ASIDE = { x: COUNTERS_WIDTH - 8 - 100, y: 116, width: 100, height: 200 };
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-view.js
+var COUNTERS_WORDS = {
+  total: "\u603B\u6570 {n}",
+  crossed: "\u5212\u6389 {n}",
+  left: "\u5269\u4E0B {n}",
+  leftOver: "\u4F59\u4E0B",
+  tooBig: "\u8FD9\u4E00\u90E8\u5206\u6BD4\u6574\u4F53\u5927",
+  remainder: "{total} \xF7 {divisor} = {quotient} \u4F59 {remainder}",
+  empty: "\u7A7A\u683C",
+  counter: "\u5706\u7247",
+  crossedCounter: "\u5212\u6389\u7684\u5706\u7247",
+  tenFrame: "\u5341\u683C\u6846",
+  fiveFrame: "\u4E94\u683C\u6846",
+  partWhole: "\u90E8\u5206\u4E0E\u6574\u4F53",
+  equalGroups: "\u76F8\u7B49\u7684\u7EC4",
+  share: "\u5E73\u5747\u5206"
+};
+var NAMES = {
+  ten_frame: COUNTERS_WORDS.tenFrame,
+  part_whole: COUNTERS_WORDS.partWhole,
+  equal_groups: COUNTERS_WORDS.equalGroups,
+  share: COUNTERS_WORDS.share
+};
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-view.js
 var NUMBER_LINE_VIEW_WIDTH = 520;
@@ -13916,13 +14460,13 @@ function historyCallbackUrl(jobId, env = process.env) {
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("OCTOS_LEARN_HISTORY_URL must be http or https");
   return url.toString();
 }
-async function submitTopicAnalysis(input, body, fetcher = fetch) {
+async function submitTopicAnalysis(input, body2, fetcher = fetch) {
   const response = await fetcher(historyCallbackUrl(input.job_id), {
     method: "POST",
     redirect: "error",
     signal: AbortSignal.timeout(15e3),
     headers: { Authorization: `Bearer ${input.capability}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body2)
   });
   const payload = await response.json().catch(() => ({}));
   return { recorded: response.ok && payload.recorded === true, status: response.status, ...typeof payload.error === "string" ? { error: payload.error.slice(0, 200) } : {} };
@@ -14723,9 +15267,9 @@ async function vertexAccessToken(account, timeoutMs) {
     }),
     signal: AbortSignal.timeout(timeoutMs)
   });
-  const body = await response.text();
-  if (!response.ok) throw new Error(`Vertex OAuth failed (${response.status}): ${body.slice(0, MAX_ERROR_BODY_LENGTH)}`);
-  const payload = JSON.parse(body);
+  const body2 = await response.text();
+  if (!response.ok) throw new Error(`Vertex OAuth failed (${response.status}): ${body2.slice(0, MAX_ERROR_BODY_LENGTH)}`);
+  const payload = JSON.parse(body2);
   return requireNonEmptyString(payload.access_token, "Vertex OAuth access_token");
 }
 function vertexEndpoint(project, location, model) {
@@ -14941,9 +15485,9 @@ function routeTrace(client) {
     ...client.routeSource === "profile" && client.configRevision ? { config_revision: client.configRevision } : {}
   };
 }
-function hasInvalidGeminiApiKeyReason(body) {
+function hasInvalidGeminiApiKeyReason(body2) {
   try {
-    const payload = JSON.parse(body);
+    const payload = JSON.parse(body2);
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
     const error = payload.error;
     if (!error || typeof error !== "object" || Array.isArray(error)) return false;
@@ -14954,9 +15498,9 @@ function hasInvalidGeminiApiKeyReason(body) {
   }
 }
 var MAX_PROVIDER_MESSAGE_LENGTH = 1e3;
-function providerErrorMessage(body) {
+function providerErrorMessage(body2) {
   try {
-    const payload = JSON.parse(body);
+    const payload = JSON.parse(body2);
     const error = payload && typeof payload === "object" && !Array.isArray(payload) ? payload.error : void 0;
     const message = error && typeof error === "object" && !Array.isArray(error) ? error.message : void 0;
     return typeof message === "string" && message.trim() ? message.trim().slice(0, MAX_PROVIDER_MESSAGE_LENGTH) : void 0;
@@ -14964,9 +15508,9 @@ function providerErrorMessage(body) {
     return void 0;
   }
 }
-function requestErrorCode(provider, status, body) {
+function requestErrorCode(provider, status, body2) {
   if (provider === "gemini") {
-    if (status === 401 || status === 403 || status === 400 && hasInvalidGeminiApiKeyReason(body)) {
+    if (status === 401 || status === 403 || status === 400 && hasInvalidGeminiApiKeyReason(body2)) {
       return "GEMINI_AUTH_FAILED";
     }
     if (status === 404) return "GEMINI_MODEL_NOT_FOUND";
@@ -15251,7 +15795,7 @@ async function probeVertexSchema(client, schema) {
     }
   });
   let response;
-  let body = "";
+  let body2 = "";
   for (let attempt = 1; attempt <= client.requestAttempts; attempt += 1) {
     response = await fetch(client.endpoint, {
       method: "POST",
@@ -15259,7 +15803,7 @@ async function probeVertexSchema(client, schema) {
       body: requestBody,
       signal: AbortSignal.timeout(client.timeoutMs)
     });
-    body = await response.text();
+    body2 = await response.text();
     if (response.ok || response.status !== 429 && response.status < 500 || attempt === client.requestAttempts) break;
     await new Promise((resolveDelay) => setTimeout(resolveDelay, Math.min(1e3 * 2 ** (attempt - 1), 4e3)));
   }
@@ -15269,13 +15813,13 @@ async function probeVertexSchema(client, schema) {
     return {
       ok: false,
       status: response.status,
-      error: body.slice(0, MAX_ERROR_BODY_LENGTH),
+      error: body2.slice(0, MAX_ERROR_BODY_LENGTH),
       ...requestId ? { requestId } : {}
     };
   }
   let finishReason;
   try {
-    const payload = JSON.parse(body);
+    const payload = JSON.parse(body2);
     finishReason = payload.candidates?.[0]?.finishReason;
   } catch {
   }
@@ -15496,7 +16040,7 @@ async function callStreamingBootstrapModel(client, request) {
       status = response.status;
       requestId = response.headers.get("x-goog-request-id") ?? response.headers.get("x-request-id") ?? requestId;
       if (!response.ok) {
-        const body = await response.text();
+        const body2 = await response.text();
         const retryable = status === 429 || status >= 500;
         if (retryable && requestAttempt < client.requestAttempts) {
           const retryAfterSeconds = Number(response.headers.get("retry-after"));
@@ -15508,10 +16052,10 @@ async function callStreamingBootstrapModel(client, request) {
           continue;
         }
         throw new ToolExecutionError(
-          requestErrorCode(provider, status, body),
-          `${providerName} ${request.label} failed (${status}): ${body.slice(0, MAX_ERROR_BODY_LENGTH)}`,
+          requestErrorCode(provider, status, body2),
+          `${providerName} ${request.label} failed (${status}): ${body2.slice(0, MAX_ERROR_BODY_LENGTH)}`,
           void 0,
-          providerErrorMessage(body)
+          providerErrorMessage(body2)
         );
       }
       const result = await readGeminiStructuredStream(
@@ -15643,7 +16187,7 @@ async function callStructuredModel(client, request) {
     ...request.lessonPlanSection === void 0 ? {} : { lesson_plan_section: request.lessonPlanSection },
     ...request.lessonPlanAttempt === void 0 ? {} : { lesson_plan_attempt: request.lessonPlanAttempt }
   });
-  let body = "";
+  let body2 = "";
   let status = 0;
   let requestId;
   try {
@@ -15695,16 +16239,16 @@ async function callStructuredModel(client, request) {
       }
       status = response.status;
       requestId = response.headers.get("x-goog-request-id") ?? response.headers.get("x-request-id") ?? requestId;
-      body = await response.text();
+      body2 = await response.text();
       if (response.ok) break;
       const retryable = status === 429 || status >= 500;
       if (!retryable || requestAttempt === client.requestAttempts) {
-        const code = requestErrorCode(provider, status, body);
+        const code = requestErrorCode(provider, status, body2);
         throw new ToolExecutionError(
           code,
-          `${providerName} ${request.label} failed (${status}): ${body.slice(0, MAX_ERROR_BODY_LENGTH)}`,
+          `${providerName} ${request.label} failed (${status}): ${body2.slice(0, MAX_ERROR_BODY_LENGTH)}`,
           void 0,
-          providerErrorMessage(body)
+          providerErrorMessage(body2)
         );
       }
       const retryAfterSeconds = Number(response.headers.get("retry-after"));
@@ -15714,7 +16258,7 @@ async function callStructuredModel(client, request) {
     }
     let payload;
     try {
-      payload = JSON.parse(body);
+      payload = JSON.parse(body2);
     } catch (error) {
       throw new Error(`${providerName} returned a non-JSON API response: ${error.message}`);
     }
@@ -15749,7 +16293,7 @@ async function callStructuredModel(client, request) {
       ...metric("cachedContentTokenCount") === void 0 ? {} : { cached_content_tokens: metric("cachedContentTokenCount") },
       ...metric("totalTokenCount") === void 0 ? {} : { total_tokens: metric("totalTokenCount") },
       ...typeof usage.trafficType === "string" ? { traffic_type: usage.trafficType } : {},
-      response_bytes: Buffer.byteLength(body),
+      response_bytes: Buffer.byteLength(body2),
       elapsed_ms: Date.now() - startedAt,
       ...request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {},
       ...request.lessonPlanSection === void 0 ? {} : { lesson_plan_section: request.lessonPlanSection },

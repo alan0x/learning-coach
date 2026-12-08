@@ -535,7 +535,8 @@ export type LessonPlanStudentActivity =
     on?: boolean;
     choice?: string;
     prompt: string;
-    hints: string[];
+    /** None: a card task carries no model hint (owner, 2026-12-08, A); a plan written before may still hold some, never compiled. */
+    hints?: string[];
     hint_after_attempts?: number;
     success_message?: string;
     /**
@@ -1456,9 +1457,12 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
         fail("LESSON_PLAN_ACTIVITY", `${activityPath}.kind`, "unsupported student activity");
       }
       nonEmptyString(activity.prompt, `${activityPath}.prompt`, 480);
-      const hints = array(activity.hints, `${activityPath}.hints`);
-      if (hints.length === 0) fail("LESSON_PLAN_ACTIVITY", `${activityPath}.hints`, "activity requires hints");
-      hints.forEach((hint, hintIndex) => nonEmptyString(hint, `${activityPath}.hints[${hintIndex}]`, 480));
+      // A card task needs no hints (owner, 2026-12-08, A); a plan written before may hold some, checked as before.
+      if (!(activity.kind === "component_target" && activity.hints === undefined)) {
+        const hints = array(activity.hints, `${activityPath}.hints`);
+        if (hints.length === 0) fail("LESSON_PLAN_ACTIVITY", `${activityPath}.hints`, "activity requires hints");
+        hints.forEach((hint, hintIndex) => nonEmptyString(hint, `${activityPath}.hints[${hintIndex}]`, 480));
+      }
       if (activity.hint_after_attempts !== undefined) positiveIndex(activity.hint_after_attempts, `${activityPath}.hint_after_attempts`);
       optionalString(activity.success_message, `${activityPath}.success_message`, 480);
     });

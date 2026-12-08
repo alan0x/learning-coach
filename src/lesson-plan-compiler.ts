@@ -1098,8 +1098,12 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         as: taskAlias,
         prompt: namedNumbers(activity.prompt, plan),
         availability: { kind: "after_lesson" as const },
-        hints: activity.hints.map(hint => namedNumbers(hint, plan)),
-        ...(activity.hint_after_attempts ? { hint_after_attempts: activity.hint_after_attempts } : {}),
+        // A card task has no hints (owner, 2026-12-08, A: the program marks the control it changes), even from a plan
+        // written before that holds some.
+        ...(activity.kind === "component_target" ? {} : {
+          hints: (activity.hints ?? []).map(hint => namedNumbers(hint, plan)),
+          ...(activity.hint_after_attempts ? { hint_after_attempts: activity.hint_after_attempts } : {}),
+        }),
         ...(praise ? { success_message: praise } : {}),
       };
       if (activity.kind === "component_target") {

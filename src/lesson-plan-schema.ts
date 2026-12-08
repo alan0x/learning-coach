@@ -13,7 +13,7 @@ import {
   type LessonPlanOutline,
 } from "./lesson-plan.js";
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBParameterSets, type RouteBComponent } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
@@ -70,7 +70,12 @@ function object(properties: Record<string, unknown>, required: string[] = []): L
   };
 }
 
-function vertexCompatible(value: LessonPlanJsonSchema): LessonPlanJsonSchema {
+/**
+ * A schema as the provider takes it (array-length keywords out, decimals as { mantissa, scale }). It visits every value
+ * of every object and every entry of every list, so an `anyOf`'s branches (a route B component with `required_when`,
+ * OLL decision 0035 §2) are rewritten as any other object is. Exported for its tests.
+ */
+export function vertexCompatible(value: LessonPlanJsonSchema): LessonPlanJsonSchema {
   const result = structuredClone(value);
   let usesDecimal = false;
   const visit = (candidate: unknown): void => {
@@ -204,7 +209,8 @@ class OutOfRange {
   constructor(readonly detail: string) {}
 }
 
-function coerceModelNumbers(value: unknown, schema: unknown, path: string, drops?: ModelNumberDrop[], arrayItem = false): unknown {
+/** A reply's decimals ({ mantissa, scale }) read as numbers, by the schema it was asked with. Exported for its tests. */
+export function coerceModelNumbers(value: unknown, schema: unknown, path: string, drops?: ModelNumberDrop[], arrayItem = false): unknown {
   if (!schema || typeof schema !== "object" || Array.isArray(schema)) return value;
   const shape = schema as Record<string, unknown>;
   if (shape.type === "number") {
@@ -243,6 +249,17 @@ function coerceModelNumbers(value: unknown, schema: unknown, path: string, drops
       throw new LessonPlanError("LESSON_PLAN_MODEL_NUMBER", path, "expected a finite decimal number");
     }
     return number;
+  }
+  // One branch per value of a choice (`required_when`; part_whole's `given`): the branch whose one-value enums the value
+  // writes. None: the value as written (OLL's check, at compile, names what is wrong).
+  if (Array.isArray(shape.anyOf)) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    const written = value as Record<string, unknown>;
+    const branch = shape.anyOf.find((candidate) => {
+      const properties = (candidate as Record<string, unknown>)?.properties as Record<string, Record<string, unknown>> | undefined;
+      return Object.entries(properties ?? {}).every(([name, property]) => !(Array.isArray(property?.enum) && property.enum.length === 1) || written[name] === property.enum[0]);
+    });
+    return branch ? coerceModelNumbers(value, branch, path, drops, arrayItem) : value;
   }
   if (shape.type === "array") {
     if (!Array.isArray(value)) return value;
@@ -320,6 +337,19 @@ function visualParametersSchema(allowedCapabilities: LessonPlanCapability[]): Le
   const required = allowedCapabilities.length === 1
     ? [...LESSON_PLAN_CAPABILITY_REGISTRY[allowedCapabilities[0]].required_model_schema_parameters]
     : [];
+  // A route B component whose fields belong to one value of a choice (`required_when`, OLL decision 0035 §2): one branch
+  // per value, its choice a one-value enum, that value's own fields required, and the common fields; no other field
+  // (the shape the provider check passed, 2026-12-08). Every other component's schema is the one object, as before.
+  const parameterSets = allowedCapabilities.length === 1 && isRouteBCapability(allowedCapabilities[0]) ? routeBParameterSets(allowedCapabilities[0]) : undefined;
+  if (parameterSets) {
+    return {
+      anyOf: parameterSets.sets.map(({ value, parameters, required: branchRequired }) => object(
+        Object.fromEntries(Object.entries(properties).filter(([name]) => parameters.includes(name))
+          .map(([name, schema]) => [name, name === parameterSets.choice ? { enum: [value] } : schema])),
+        branchRequired,
+      )),
+    };
+  }
   return object(properties, required);
 }
 
@@ -561,9 +591,9 @@ function cardCollectionSchemas(
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
-        ...goalActivitySchema(),
+        ...componentTargetWordsSchema(),
         ...(last ? { invitation: { type: "string" } } : {}),
-      }, ["course_visual", "parameter", "goal", "hints"]),
+      }, ["course_visual", "parameter", "goal"]),
     };
   }
   return { moves, practice };
@@ -656,6 +686,16 @@ function activityCommonSchema(): Record<string, unknown> {
 function goalActivitySchema(): Record<string, unknown> {
   const { prompt, ...rest } = activityCommonSchema();
   return { goal: prompt, ...rest };
+}
+
+/**
+ * A practice target on a component card: its goal and praise. It has no hints (owner, 2026-12-08, A: hints on card
+ * tasks told the learner how to work the card, by the parameter's name); the program marks the control it changes.
+ */
+function componentTargetWordsSchema(): Record<string, unknown> {
+  const { hints, ...rest } = goalActivitySchema();
+  void hints;
+  return rest;
 }
 
 function numberActivitySchema(allowedNumberIndexes: number[]): LessonPlanJsonSchema {
@@ -959,8 +999,8 @@ function practiceShape(componentPositions: readonly number[], withAnswers = true
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
-        ...goalActivitySchema(),
-      }, ["course_visual", "parameter", "goal", "hints"]),
+        ...componentTargetWordsSchema(),
+      }, ["course_visual", "parameter", "goal"]),
     },
   }, [withAnswers ? "answer_activities" : ROUTE_B_PRACTICE]);
 }

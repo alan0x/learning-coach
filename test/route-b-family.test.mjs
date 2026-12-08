@@ -186,7 +186,8 @@ const TABLE = runScenarios([
 const plain = (value) => JSON.parse(JSON.stringify(value, (_key, each) => (each && typeof each === "object" && "mantissa" in each ? each.mantissa / 10 ** each.scale : each)));
 
 test("the family: four components joined to route B, each read from its Jev line, each with a guide naming no control", () => {
-  assert.deepEqual(api.ROUTE_B_COMPONENTS, [BAR, "math/number_line_solution@1", ...NEW]);
+  // Counters and groups follow (Phase 2B-2; test/route-b-counters.test.mjs).
+  assert.deepEqual(api.ROUTE_B_COMPONENTS.slice(0, 6), [BAR, "math/number_line_solution@1", ...NEW]);
   assert.deepEqual(NEW.map(featureOf), ["dot_plot", "line_graph", "scatter_plot", "picture_graph"]);
   for (const component of NEW) {
     assert.ok(definitionOf(component), component);
@@ -205,7 +206,8 @@ test("the family: four components joined to route B, each read from its Jev line
 test("Jev's lines of the four are OLL's own, kept apart as route B lines until the production lines hold them", async () => {
   const trialLines = JSON.parse(await readFile(new URL("../eval/jev-component-lines-trial.json", import.meta.url), "utf8"));
   for (const line of ["bar_chart", ...NEW.map(featureOf)]) assert.equal(trialLines[line], SHARED_COMPONENT_LINES[line], line);
-  assert.deepEqual(Object.keys(trialLines), ["bar_chart", ...NEW.map(featureOf)]);
+  // Counters and groups' lines follow (Phase 2B-2; test/route-b-counters.test.mjs).
+  assert.deepEqual(Object.keys(trialLines).slice(0, 5), ["bar_chart", ...NEW.map(featureOf)]);
   // The eval scripts ask Jev with them (eval-math-expressiveness.mjs, eval-trial-recipe-speed.mjs).
   assert.deepEqual([...ROUTE_B_JEV_LINES], Object.keys(trialLines));
 });
@@ -394,7 +396,9 @@ test("every offer of up to three route B components keeps every first request wi
       for (let c = b + 1; c < all.length; c += 1) offers.push([all[a], all[b], all[c]]);
     }
   }
-  assert.equal(offers.length, 6 + 15 + 20);
+  // Ten route B components since Phase 2B-2 (counters and groups): 10 alone, 45 pairs, 120 triples.
+  assert.equal(api.ROUTE_B_COMPONENTS.length, 10);
+  assert.equal(offers.length, 10 + 45 + 120);
   assert.equal(api.COMPONENT_PICK_MAX, 3);
   let largest = { bytes: 0 };
   const over = [];
