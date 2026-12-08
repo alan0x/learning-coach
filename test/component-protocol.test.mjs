@@ -63,6 +63,7 @@ for (const [name, scores, expected] of TABLE) {
 // The route B score floor (owner, 2026-12-07): first or second, at, just below or well below the floor, with and without a
 // legacy line, the solution line (both families), and `none`.
 const DOT = "shared/dot_plot@1", PICTURE = "shared/picture_graph@1";
+const TEN_FRAME = "math/ten_frame@1", PART_WHOLE = "math/part_whole@1", EQUAL_GROUPS = "math/equal_groups@1", SHARE = "math/share@1";
 const FLOOR_TABLE = [
   ["route B first at the floor", { dot_plot: 0.12 }, { protocol: "route_b", picked: [[DOT, 1]], below: [] }],
   ["route B first just below the floor: board only", { dot_plot: 0.1199 }, { protocol: "none", picked: [], below: [["dot_plot", 0.1199]] }],
@@ -82,6 +83,13 @@ const FLOOR_TABLE = [
     { protocol: "route_b", picked: [[SOLUTION, 1]], below: [] }],
   ["none first below 0.8, route B below the floor: board only", { none: 0.6, bar_chart: 0.05 }, { protocol: "none", picked: [], below: [["bar_chart", 0.05]] }],
   ["none certain, route B above the floor: board only", { none: 0.85, bar_chart: 0.5 }, { protocol: "none", picked: [], below: [] }],
+  // Counters and groups' lines (Phase 2B-2): the same floor.
+  ["a counters line first at the floor", { share: 0.12 }, { protocol: "route_b", picked: [[SHARE, 1]], below: [] }],
+  ["a counters line first just below the floor, make_ten below it: legacy", { ten_frame: 0.1199, make_ten: 0.05 },
+    { protocol: "legacy", picked: [["make_ten", 1]], below: [["ten_frame", 0.1199]] }],
+  ["a counters line second below the floor: left out", { part_whole: 0.8, equal_groups: 0.1 }, { protocol: "route_b", picked: [[PART_WHOLE, 1]], below: [["equal_groups", 0.1]] }],
+  ["counters lines second and third above the floor, a data chart below it", { equal_groups: 0.5, share: 0.25, ten_frame: 0.14, bar_chart: 0.11 },
+    { protocol: "route_b", picked: [[EQUAL_GROUPS, 1], [SHARE, 2], [TEN_FRAME, 3]], below: [["bar_chart", 0.11]] }],
 ];
 for (const [name, scores, expected] of FLOOR_TABLE) {
   test(`floor: ${name}`, () => {

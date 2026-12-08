@@ -3,5 +3,9 @@
   "dot_plot": "A dot plot (line plot) of measurements the lesson gives: a dot for each value, stacked on a number line, with the mean or the median marked; the dots can appear one at a time, and a value can change.",
   "line_graph": "A line graph of values the lesson gives at named points in order, such as days or years, joined by straight lines; the points can appear one at a time, and a value can change.",
   "scatter_plot": "A scatter plot of x-y pairs the lesson gives, with the line of best fit and its equation, or a line fitted by eye; the points can appear one at a time, and a point's y value can change.",
-  "picture_graph": "A picture graph of counts the lesson gives: a column of icons for each category, each icon standing for a stated number of items; the columns can appear one at a time, and a count can change."
+  "picture_graph": "A picture graph of counts the lesson gives: a column of icons for each category, each icon standing for a stated number of items; the columns can appear one at a time, and a count can change.",
+  "ten_frame": "Ten frames (or five frames) of counters for numbers up to 20, in two colours, some crossed out: counting, a number as ten and some more, the pairs that make ten, joining and taking away within 20.",
+  "part_whole": "A part-whole diagram (number bond): a whole joined to two or three parts, with one number to find: splitting a number into parts, a missing part, and the related addition and subtraction facts.",
+  "equal_groups": "Equal groups of counters, in rings or as an array of rows and columns: multiplication as groups of one size, skip counting by the group size, and an array turned to show the factors can swap.",
+  "share": "Counters shared equally into groups, one at a time or a group at a time, with any left over set apart: division as sharing or as grouping, remainders, odd and even, and a fraction of a set."
 }

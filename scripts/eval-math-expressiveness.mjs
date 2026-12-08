@@ -18,7 +18,7 @@
  *   not on yet; without it the run is the default build's, as before.
  *   Route B (OLL decision 0032) is on by default since Phase 2A (owner, 2026-12-06): each lesson uses the protocol of
  *   Jev's top-scored component, and Jev's question gains the route B lines not yet in eval/jev-component-lines.json
- *   (`ROUTE_B_JEV_LINES`: the bar chart's, and the data-chart family's since Phase 2B-1). --route-b-off sets the kill switch (LEARNING_COACH_ROUTE_B=0): legacy components only, and Jev's
+ *   (`ROUTE_B_JEV_LINES`: the bar chart's, the data-chart family's since Phase 2B-1, counters and groups' since Phase 2B-2). --route-b-off sets the kill switch (LEARNING_COACH_ROUTE_B=0): legacy components only, and Jev's
  *   question as before. (--route-b, the Phase 1 trial's switch, is the default now and changes nothing.)
  *   --jev-profile asks Jev, before each case, which component best helps teach it (the component probe's question,
  *   2026-11-28: one choice over eval/jev-component-lines.json and `none`), and passes the answer's probabilities to
@@ -56,9 +56,10 @@ export function jevComponentLines(trials = []) {
 
 /**
  * Route B's Jev lines kept apart (eval/jev-component-lines-trial.json, OLL's own words) until the production lines hold
- * them: the bar chart's (Phase 2A, decision 5), then the data-chart family's (Phase 2B-1, OLL decision 0034).
+ * them: the bar chart's (Phase 2A, decision 5), the data-chart family's (Phase 2B-1, OLL decision 0034), then counters
+ * and groups (Phase 2B-2, OLL decision 0035).
  */
-export const ROUTE_B_JEV_LINES = Object.freeze(["bar_chart", "dot_plot", "line_graph", "scatter_plot", "picture_graph"]);
+export const ROUTE_B_JEV_LINES = Object.freeze(["bar_chart", "dot_plot", "line_graph", "scatter_plot", "picture_graph", "ten_frame", "part_whole", "equal_groups", "share"]);
 
 /** The component question, exactly as the Jev component probe asked it (2026-11-28): one choice, the lines and `none`. */
 export function jevComponentQuestion(lines = jevComponentLines()) {

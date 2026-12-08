@@ -5,12 +5,14 @@
 import { FIRST_PARTY_COMPONENTS, componentCardFacts, componentSignature, parameterLimits, type ComponentCardState, type ComponentDefinition, type ComponentParameter } from "octos-lesson-language";
 
 /**
- * The route B components Coach offers, by OLL id and major version: the two pilots, then the data-chart family (Phase
- * 2B-1, OLL decision 0034), in the order of their Jev lines. A tie between two of them goes to the earlier one.
+ * The route B components Coach offers, by OLL id and major version: the two pilots, the data-chart family (Phase 2B-1,
+ * OLL decision 0034), then counters and groups (Phase 2B-2, OLL decision 0035), in the order of their Jev lines. A tie
+ * between two of them goes to the earlier one.
  */
 export const ROUTE_B_COMPONENTS = [
   "shared/bar_chart@1", "math/number_line_solution@1",
   "shared/dot_plot@1", "shared/line_graph@1", "shared/scatter_plot@1", "shared/picture_graph@1",
+  "math/ten_frame@1", "math/part_whole@1", "math/equal_groups@1", "math/share@1",
 ] as const;
 export type RouteBComponent = typeof ROUTE_B_COMPONENTS[number];
 
@@ -25,6 +27,10 @@ export const ROUTE_B_NAMES: Readonly<Record<RouteBComponent, string>> = {
   "shared/line_graph@1": "line_graph",
   "shared/scatter_plot@1": "scatter_plot",
   "shared/picture_graph@1": "picture_graph",
+  "math/ten_frame@1": "ten_frame",
+  "math/part_whole@1": "part_whole",
+  "math/equal_groups@1": "equal_groups",
+  "math/share@1": "share",
 };
 
 /**
@@ -38,6 +44,10 @@ const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "shared/line_graph@1": "折线图：课按顺序给出各点的名字和值（如每天、每年），相邻的点用线段连起来；各点等距排开，每个点都给出 x 时按 x 排开；可以先画出前几个点再画出其余，可以显示每个点的数，以及各点的值列成的表格；课中可以改变一个点的值、画出的点数，或显示哪些数和表格。",
   "shared/scatter_plot@1": "散点图：课给出一组 x–y 数对，每对画一个点；可以先画出前几个点再画出其余，可以显示穿过已画出的点的最佳拟合线和它的方程（由图算出），或一条由斜率和高度定下的目测拟合线和它的方程，以及数对列成的表格；课中可以改变一个点的 y、画出的点数、目测线的斜率和高度，或显示哪条线和表格。",
   "shared/picture_graph@1": "象形图：课给出各类别和它们的个数（整数），每类一列图标，图例写出一个图标代表几个，不满一个图标的部分画成图标的一部分；每列上不写数；可以先画出前几列再画出其余，可以显示各类的个数列成的表格；课中可以改变一类的个数、画出的列数，或是否显示表格。",
+  "math/ten_frame@1": "十格框：课给出一种或两种颜色的圆片各几个（各不超过 20），圆片按固定的放法放进十格框（或五格框）：先放满上排再放下排，第二种颜色接着第一种放；划掉的是最后放进去的几个；框的个数跟着总数；程序算出总数、划掉后剩几个和补到下一个十还差几个，可以在框下写出两种颜色各几个、总数和剩几个；课中可以改变两种颜色各几个、划掉几个，或是否写出这些数。",
+  "math/part_whole@1": "部分与整体图（数的分合）：整体在上面的圆里，两个或三个部分在下面，用线连着；given 写的是题目给出哪些数：parts 时题目给出各部分（parts 的各行），程序加出整体；whole_and_part 时题目给出整体和一个部分（whole 和 part），只有两个部分，程序算出另一部分；parts 只属于 parts，whole 和 part 只属于 whole_and_part；程序算出的数在 reveal 打开前写成「?」；可以在图下写出相关的加法和减法算式；课中可以改变题目给出的数，或是否写出算出的数和算式。",
+  "math/equal_groups@1": "相等的组：课给出组数和每组几个，圆片一组一组画在圈里，或排成阵列（每组一行）；可以先画出前几组再画出其余（跳着数）；可以把同样的圆片换成每组 groups 个、共 size 组（阵列转 90°，圈重新分组），总数不变；程序算出累计的数和总数，可以在每组下写出累计的数，最后写出乘法算式；课中可以改变组数、每组几个、画出的组数、是否换过来，或是否写出这些数。",
+  "math/share@1": "平均分：课给出总数，以及组数或每组几个（by 写的是给出哪一个，count 是那个数）；程序算出每组几个或分成几组，以及余下几个；给出组数时圆片一个一个轮流放进每组，给出每组几个时一次拿满一组，还没放的留在上面一堆，不够一组的放在旁边标为余下；可以先放出一部分再放出其余，可以涂上前几组的颜色表示一组物体的几分之几；可以写出除法算式和结果；课中可以改变总数、count、放出的个数、涂色的组数，或是否写出结果。",
 };
 
 /**
@@ -67,7 +77,7 @@ function parameterText(parameter: ComponentParameter): string {
   const allowed = parameter.allowed ?? {};
   const facts = [
     parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type,
-    parameter.required ? "required" : "optional",
+    parameter.required ? "required" : parameter.required_when ? `required when ${parameter.required_when.parameter} is ${parameter.required_when.equals}, and belongs to that value only` : "optional",
     parameter.access === "adjustable" ? "the lesson can change it" : "",
   ].filter(Boolean).join(", ");
   const fields = parameter.rows ? `; each: ${parameter.rows.fields.map((field) => `${field.name} (${parameterText(field)})`).join("; ")}` : "";
@@ -108,6 +118,34 @@ function parameterSchema(parameter: ComponentParameter): Record<string, unknown>
 /** The provider-schema properties of each route B component's arguments. */
 export function routeBSchemaProperties(capability: RouteBComponent): Record<string, Record<string, unknown>> {
   return Object.fromEntries(routeBDefinition(capability).signature.map((parameter) => [parameter.name, parameterSchema(parameter)]));
+}
+
+/**
+ * The sets of parameters a component's arguments take, one per value of a choice, when its signature has fields required
+ * only with one value of that choice (`required_when`, OLL decision 0035 §2: part_whole's `given`). Each set: the choice's
+ * value, the parameters that belong to it (the choice, that value's own fields and every field with no `required_when`,
+ * in signature order) and its required ones. Undefined for a signature without `required_when` (every component before
+ * Phase 2B-2), whose schema is one object as before. The request schema has one branch per set (`anyOf`); which set a
+ * call writes is the model's `given`, checked by OLL (a call with the other set's fields, or without its own, is refused).
+ */
+export function routeBParameterSets(capability: RouteBComponent): { choice: string; sets: Array<{ value: string; parameters: string[]; required: string[] }> } | undefined {
+  const signature = routeBDefinition(capability).signature;
+  const conditional = signature.filter((parameter) => parameter.required_when);
+  if (!conditional.length) return undefined;
+  const choices = new Set(conditional.map((parameter) => parameter.required_when!.parameter));
+  const choice = signature.find((parameter) => choices.has(parameter.name));
+  if (choices.size !== 1 || !choice || choice.type !== "choice") throw new Error(`${capability}: required_when names one choice parameter of the signature`);
+  return {
+    choice: choice.name,
+    sets: (choice.allowed?.choices ?? []).map((value) => {
+      const parameters = signature.filter((parameter) => !parameter.required_when || parameter.required_when.equals === value);
+      return {
+        value,
+        parameters: parameters.map((parameter) => parameter.name),
+        required: parameters.filter((parameter) => parameter.required || parameter.required_when).map((parameter) => parameter.name),
+      };
+    }),
+  };
 }
 
 /** A route B component as a Coach registry entry: no lesson numbers, no features but its name, no hooks. */

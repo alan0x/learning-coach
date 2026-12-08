@@ -23776,7 +23776,11 @@ var ROUTE_B_COMPONENTS = [
   "shared/dot_plot@1",
   "shared/line_graph@1",
   "shared/scatter_plot@1",
-  "shared/picture_graph@1"
+  "shared/picture_graph@1",
+  "math/ten_frame@1",
+  "math/part_whole@1",
+  "math/equal_groups@1",
+  "math/share@1"
 ];
 var ROUTE_B_NAMES = {
   "shared/bar_chart@1": "bar_chart",
@@ -23784,7 +23788,11 @@ var ROUTE_B_NAMES = {
   "shared/dot_plot@1": "dot_plot",
   "shared/line_graph@1": "line_graph",
   "shared/scatter_plot@1": "scatter_plot",
-  "shared/picture_graph@1": "picture_graph"
+  "shared/picture_graph@1": "picture_graph",
+  "math/ten_frame@1": "ten_frame",
+  "math/part_whole@1": "part_whole",
+  "math/equal_groups@1": "equal_groups",
+  "math/share@1": "share"
 };
 var GUIDES = {
   "shared/bar_chart@1": "\u6761\u5F62\u56FE\uFF1A\u8BFE\u7ED9\u51FA\u5404\u7C7B\u522B\u548C\u5B83\u4EEC\u7684\u503C\uFF0C\u6BCF\u7C7B\u4E00\u6839\u6761\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u6839\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u6BCF\u6839\u6761\u7684\u6570\u3001\u5E73\u5747\u6570\u548C\u4E2D\u4F4D\u6570\uFF0C\u4EE5\u53CA\u5404\u7C7B\u7684\u503C\u5217\u6210\u7684\u8868\u683C\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u6839\u6761\u7684\u503C\u3001\u753B\u51FA\u7684\u6761\u6570\uFF0C\u6216\u663E\u793A\u54EA\u4E9B\u6807\u8BB0\u548C\u8868\u683C\u3002",
@@ -23792,7 +23800,11 @@ var GUIDES = {
   "shared/dot_plot@1": "\u70B9\u56FE\uFF1A\u8BFE\u7ED9\u51FA\u4E00\u7EC4\u6D4B\u91CF\u503C\uFF0C\u6BCF\u4E2A\u503C\u5728\u6570\u8F74\u4E0A\u753B\u4E00\u4E2A\u70B9\uFF0C\u76F8\u540C\u7684\u503C\u53E0\u6210\u4E00\u5217\uFF1B\u6570\u8F74\u7684\u523B\u5EA6\u7531\u56FE\u6309\u8FD9\u4E9B\u503C\u5B9A\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u4E2A\u70B9\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u5E73\u5747\u6570\u3001\u4E2D\u4F4D\u6570\uFF0C\u4EE5\u53CA\u8FD9\u4E9B\u503C\u5217\u6210\u7684\u8868\u683C\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u4E2A\u503C\u3001\u753B\u51FA\u7684\u70B9\u6570\uFF0C\u6216\u663E\u793A\u54EA\u4E9B\u6807\u8BB0\u548C\u8868\u683C\u3002",
   "shared/line_graph@1": "\u6298\u7EBF\u56FE\uFF1A\u8BFE\u6309\u987A\u5E8F\u7ED9\u51FA\u5404\u70B9\u7684\u540D\u5B57\u548C\u503C\uFF08\u5982\u6BCF\u5929\u3001\u6BCF\u5E74\uFF09\uFF0C\u76F8\u90BB\u7684\u70B9\u7528\u7EBF\u6BB5\u8FDE\u8D77\u6765\uFF1B\u5404\u70B9\u7B49\u8DDD\u6392\u5F00\uFF0C\u6BCF\u4E2A\u70B9\u90FD\u7ED9\u51FA x \u65F6\u6309 x \u6392\u5F00\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u4E2A\u70B9\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u6BCF\u4E2A\u70B9\u7684\u6570\uFF0C\u4EE5\u53CA\u5404\u70B9\u7684\u503C\u5217\u6210\u7684\u8868\u683C\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u4E2A\u70B9\u7684\u503C\u3001\u753B\u51FA\u7684\u70B9\u6570\uFF0C\u6216\u663E\u793A\u54EA\u4E9B\u6570\u548C\u8868\u683C\u3002",
   "shared/scatter_plot@1": "\u6563\u70B9\u56FE\uFF1A\u8BFE\u7ED9\u51FA\u4E00\u7EC4 x\u2013y \u6570\u5BF9\uFF0C\u6BCF\u5BF9\u753B\u4E00\u4E2A\u70B9\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u4E2A\u70B9\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u7A7F\u8FC7\u5DF2\u753B\u51FA\u7684\u70B9\u7684\u6700\u4F73\u62DF\u5408\u7EBF\u548C\u5B83\u7684\u65B9\u7A0B\uFF08\u7531\u56FE\u7B97\u51FA\uFF09\uFF0C\u6216\u4E00\u6761\u7531\u659C\u7387\u548C\u9AD8\u5EA6\u5B9A\u4E0B\u7684\u76EE\u6D4B\u62DF\u5408\u7EBF\u548C\u5B83\u7684\u65B9\u7A0B\uFF0C\u4EE5\u53CA\u6570\u5BF9\u5217\u6210\u7684\u8868\u683C\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u4E2A\u70B9\u7684 y\u3001\u753B\u51FA\u7684\u70B9\u6570\u3001\u76EE\u6D4B\u7EBF\u7684\u659C\u7387\u548C\u9AD8\u5EA6\uFF0C\u6216\u663E\u793A\u54EA\u6761\u7EBF\u548C\u8868\u683C\u3002",
-  "shared/picture_graph@1": "\u8C61\u5F62\u56FE\uFF1A\u8BFE\u7ED9\u51FA\u5404\u7C7B\u522B\u548C\u5B83\u4EEC\u7684\u4E2A\u6570\uFF08\u6574\u6570\uFF09\uFF0C\u6BCF\u7C7B\u4E00\u5217\u56FE\u6807\uFF0C\u56FE\u4F8B\u5199\u51FA\u4E00\u4E2A\u56FE\u6807\u4EE3\u8868\u51E0\u4E2A\uFF0C\u4E0D\u6EE1\u4E00\u4E2A\u56FE\u6807\u7684\u90E8\u5206\u753B\u6210\u56FE\u6807\u7684\u4E00\u90E8\u5206\uFF1B\u6BCF\u5217\u4E0A\u4E0D\u5199\u6570\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u5217\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u5404\u7C7B\u7684\u4E2A\u6570\u5217\u6210\u7684\u8868\u683C\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u7C7B\u7684\u4E2A\u6570\u3001\u753B\u51FA\u7684\u5217\u6570\uFF0C\u6216\u662F\u5426\u663E\u793A\u8868\u683C\u3002"
+  "shared/picture_graph@1": "\u8C61\u5F62\u56FE\uFF1A\u8BFE\u7ED9\u51FA\u5404\u7C7B\u522B\u548C\u5B83\u4EEC\u7684\u4E2A\u6570\uFF08\u6574\u6570\uFF09\uFF0C\u6BCF\u7C7B\u4E00\u5217\u56FE\u6807\uFF0C\u56FE\u4F8B\u5199\u51FA\u4E00\u4E2A\u56FE\u6807\u4EE3\u8868\u51E0\u4E2A\uFF0C\u4E0D\u6EE1\u4E00\u4E2A\u56FE\u6807\u7684\u90E8\u5206\u753B\u6210\u56FE\u6807\u7684\u4E00\u90E8\u5206\uFF1B\u6BCF\u5217\u4E0A\u4E0D\u5199\u6570\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u5217\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u5404\u7C7B\u7684\u4E2A\u6570\u5217\u6210\u7684\u8868\u683C\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u7C7B\u7684\u4E2A\u6570\u3001\u753B\u51FA\u7684\u5217\u6570\uFF0C\u6216\u662F\u5426\u663E\u793A\u8868\u683C\u3002",
+  "math/ten_frame@1": "\u5341\u683C\u6846\uFF1A\u8BFE\u7ED9\u51FA\u4E00\u79CD\u6216\u4E24\u79CD\u989C\u8272\u7684\u5706\u7247\u5404\u51E0\u4E2A\uFF08\u5404\u4E0D\u8D85\u8FC7 20\uFF09\uFF0C\u5706\u7247\u6309\u56FA\u5B9A\u7684\u653E\u6CD5\u653E\u8FDB\u5341\u683C\u6846\uFF08\u6216\u4E94\u683C\u6846\uFF09\uFF1A\u5148\u653E\u6EE1\u4E0A\u6392\u518D\u653E\u4E0B\u6392\uFF0C\u7B2C\u4E8C\u79CD\u989C\u8272\u63A5\u7740\u7B2C\u4E00\u79CD\u653E\uFF1B\u5212\u6389\u7684\u662F\u6700\u540E\u653E\u8FDB\u53BB\u7684\u51E0\u4E2A\uFF1B\u6846\u7684\u4E2A\u6570\u8DDF\u7740\u603B\u6570\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u603B\u6570\u3001\u5212\u6389\u540E\u5269\u51E0\u4E2A\u548C\u8865\u5230\u4E0B\u4E00\u4E2A\u5341\u8FD8\u5DEE\u51E0\u4E2A\uFF0C\u53EF\u4EE5\u5728\u6846\u4E0B\u5199\u51FA\u4E24\u79CD\u989C\u8272\u5404\u51E0\u4E2A\u3001\u603B\u6570\u548C\u5269\u51E0\u4E2A\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E24\u79CD\u989C\u8272\u5404\u51E0\u4E2A\u3001\u5212\u6389\u51E0\u4E2A\uFF0C\u6216\u662F\u5426\u5199\u51FA\u8FD9\u4E9B\u6570\u3002",
+  "math/part_whole@1": "\u90E8\u5206\u4E0E\u6574\u4F53\u56FE\uFF08\u6570\u7684\u5206\u5408\uFF09\uFF1A\u6574\u4F53\u5728\u4E0A\u9762\u7684\u5706\u91CC\uFF0C\u4E24\u4E2A\u6216\u4E09\u4E2A\u90E8\u5206\u5728\u4E0B\u9762\uFF0C\u7528\u7EBF\u8FDE\u7740\uFF1Bgiven \u5199\u7684\u662F\u9898\u76EE\u7ED9\u51FA\u54EA\u4E9B\u6570\uFF1Aparts \u65F6\u9898\u76EE\u7ED9\u51FA\u5404\u90E8\u5206\uFF08parts \u7684\u5404\u884C\uFF09\uFF0C\u7A0B\u5E8F\u52A0\u51FA\u6574\u4F53\uFF1Bwhole_and_part \u65F6\u9898\u76EE\u7ED9\u51FA\u6574\u4F53\u548C\u4E00\u4E2A\u90E8\u5206\uFF08whole \u548C part\uFF09\uFF0C\u53EA\u6709\u4E24\u4E2A\u90E8\u5206\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u53E6\u4E00\u90E8\u5206\uFF1Bparts \u53EA\u5C5E\u4E8E parts\uFF0Cwhole \u548C part \u53EA\u5C5E\u4E8E whole_and_part\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u7684\u6570\u5728 reveal \u6253\u5F00\u524D\u5199\u6210\u300C?\u300D\uFF1B\u53EF\u4EE5\u5728\u56FE\u4E0B\u5199\u51FA\u76F8\u5173\u7684\u52A0\u6CD5\u548C\u51CF\u6CD5\u7B97\u5F0F\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u9898\u76EE\u7ED9\u51FA\u7684\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u6570\u548C\u7B97\u5F0F\u3002",
+  "math/equal_groups@1": "\u76F8\u7B49\u7684\u7EC4\uFF1A\u8BFE\u7ED9\u51FA\u7EC4\u6570\u548C\u6BCF\u7EC4\u51E0\u4E2A\uFF0C\u5706\u7247\u4E00\u7EC4\u4E00\u7EC4\u753B\u5728\u5708\u91CC\uFF0C\u6216\u6392\u6210\u9635\u5217\uFF08\u6BCF\u7EC4\u4E00\u884C\uFF09\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u7EC4\u518D\u753B\u51FA\u5176\u4F59\uFF08\u8DF3\u7740\u6570\uFF09\uFF1B\u53EF\u4EE5\u628A\u540C\u6837\u7684\u5706\u7247\u6362\u6210\u6BCF\u7EC4 groups \u4E2A\u3001\u5171 size \u7EC4\uFF08\u9635\u5217\u8F6C 90\xB0\uFF0C\u5708\u91CD\u65B0\u5206\u7EC4\uFF09\uFF0C\u603B\u6570\u4E0D\u53D8\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u7D2F\u8BA1\u7684\u6570\u548C\u603B\u6570\uFF0C\u53EF\u4EE5\u5728\u6BCF\u7EC4\u4E0B\u5199\u51FA\u7D2F\u8BA1\u7684\u6570\uFF0C\u6700\u540E\u5199\u51FA\u4E58\u6CD5\u7B97\u5F0F\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u7EC4\u6570\u3001\u6BCF\u7EC4\u51E0\u4E2A\u3001\u753B\u51FA\u7684\u7EC4\u6570\u3001\u662F\u5426\u6362\u8FC7\u6765\uFF0C\u6216\u662F\u5426\u5199\u51FA\u8FD9\u4E9B\u6570\u3002",
+  "math/share@1": "\u5E73\u5747\u5206\uFF1A\u8BFE\u7ED9\u51FA\u603B\u6570\uFF0C\u4EE5\u53CA\u7EC4\u6570\u6216\u6BCF\u7EC4\u51E0\u4E2A\uFF08by \u5199\u7684\u662F\u7ED9\u51FA\u54EA\u4E00\u4E2A\uFF0Ccount \u662F\u90A3\u4E2A\u6570\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u7EC4\u51E0\u4E2A\u6216\u5206\u6210\u51E0\u7EC4\uFF0C\u4EE5\u53CA\u4F59\u4E0B\u51E0\u4E2A\uFF1B\u7ED9\u51FA\u7EC4\u6570\u65F6\u5706\u7247\u4E00\u4E2A\u4E00\u4E2A\u8F6E\u6D41\u653E\u8FDB\u6BCF\u7EC4\uFF0C\u7ED9\u51FA\u6BCF\u7EC4\u51E0\u4E2A\u65F6\u4E00\u6B21\u62FF\u6EE1\u4E00\u7EC4\uFF0C\u8FD8\u6CA1\u653E\u7684\u7559\u5728\u4E0A\u9762\u4E00\u5806\uFF0C\u4E0D\u591F\u4E00\u7EC4\u7684\u653E\u5728\u65C1\u8FB9\u6807\u4E3A\u4F59\u4E0B\uFF1B\u53EF\u4EE5\u5148\u653E\u51FA\u4E00\u90E8\u5206\u518D\u653E\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u6D82\u4E0A\u524D\u51E0\u7EC4\u7684\u989C\u8272\u8868\u793A\u4E00\u7EC4\u7269\u4F53\u7684\u51E0\u5206\u4E4B\u51E0\uFF1B\u53EF\u4EE5\u5199\u51FA\u9664\u6CD5\u7B97\u5F0F\u548C\u7ED3\u679C\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u603B\u6570\u3001count\u3001\u653E\u51FA\u7684\u4E2A\u6570\u3001\u6D82\u8272\u7684\u7EC4\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7ED3\u679C\u3002"
 };
 function routeBEnabled(value2) {
   return value2?.trim() !== "0";
@@ -23812,7 +23824,7 @@ function parameterText(parameter) {
   const allowed = parameter.allowed ?? {};
   const facts10 = [
     parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type,
-    parameter.required ? "required" : "optional",
+    parameter.required ? "required" : parameter.required_when ? `required when ${parameter.required_when.parameter} is ${parameter.required_when.equals}, and belongs to that value only` : "optional",
     parameter.access === "adjustable" ? "the lesson can change it" : ""
   ].filter(Boolean).join(", ");
   const fields = parameter.rows ? `; each: ${parameter.rows.fields.map((field) => `${field.name} (${parameterText(field)})`).join("; ")}` : "";
@@ -23851,6 +23863,25 @@ function parameterSchema(parameter) {
 }
 function routeBSchemaProperties(capability2) {
   return Object.fromEntries(routeBDefinition(capability2).signature.map((parameter) => [parameter.name, parameterSchema(parameter)]));
+}
+function routeBParameterSets(capability2) {
+  const signature = routeBDefinition(capability2).signature;
+  const conditional = signature.filter((parameter) => parameter.required_when);
+  if (!conditional.length) return void 0;
+  const choices = new Set(conditional.map((parameter) => parameter.required_when.parameter));
+  const choice = signature.find((parameter) => choices.has(parameter.name));
+  if (choices.size !== 1 || !choice || choice.type !== "choice") throw new Error(`${capability2}: required_when names one choice parameter of the signature`);
+  return {
+    choice: choice.name,
+    sets: (choice.allowed?.choices ?? []).map((value2) => {
+      const parameters3 = signature.filter((parameter) => !parameter.required_when || parameter.required_when.equals === value2);
+      return {
+        value: value2,
+        parameters: parameters3.map((parameter) => parameter.name),
+        required: parameters3.filter((parameter) => parameter.required || parameter.required_when).map((parameter) => parameter.name)
+      };
+    })
+  };
 }
 function routeBRecipe(capability2) {
   const signature = routeBDefinition(capability2).signature;
@@ -32781,6 +32812,15 @@ function coerceModelNumbers(value2, schema, path, drops, arrayItem = false) {
     }
     return number;
   }
+  if (Array.isArray(shape.anyOf)) {
+    if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) return value2;
+    const written = value2;
+    const branch = shape.anyOf.find((candidate) => {
+      const properties = candidate?.properties;
+      return Object.entries(properties ?? {}).every(([name, property]) => !(Array.isArray(property?.enum) && property.enum.length === 1) || written[name] === property.enum[0]);
+    });
+    return branch ? coerceModelNumbers(value2, branch, path, drops, arrayItem) : value2;
+  }
   if (shape.type === "array") {
     if (!Array.isArray(value2)) return value2;
     return value2.flatMap((item, index) => {
@@ -32841,6 +32881,15 @@ function visualParametersSchema(allowedCapabilities) {
     ...Object.keys(declared).filter((name) => !order.includes(name))
   ].map((name) => [name, declared[name]]));
   const required = allowedCapabilities.length === 1 ? [...LESSON_PLAN_CAPABILITY_REGISTRY[allowedCapabilities[0]].required_model_schema_parameters] : [];
+  const parameterSets = allowedCapabilities.length === 1 && isRouteBCapability(allowedCapabilities[0]) ? routeBParameterSets(allowedCapabilities[0]) : void 0;
+  if (parameterSets) {
+    return {
+      anyOf: parameterSets.sets.map(({ value: value2, parameters: parameters3, required: branchRequired }) => object(
+        Object.fromEntries(Object.entries(properties).filter(([name]) => parameters3.includes(name)).map(([name, schema]) => [name, name === parameterSets.choice ? { enum: [value2] } : schema])),
+        branchRequired
+      ))
+    };
+  }
   return object(properties, required);
 }
 function buildLessonPlanVisualParametersJsonSchema(capability2) {
@@ -38188,6 +38237,7 @@ export {
   coerceLessonPlanPracticeModelNumbers,
   coerceLessonPlanSectionModelNumbers,
   coerceLessonPlanVisualParametersModelNumbers,
+  coerceModelNumbers,
   compileAndValidateLessonPlan,
   compileLessonPlan,
   componentScopeFor,
@@ -38246,5 +38296,6 @@ export {
   validateLessonPlanOutline,
   validateNumericAnswerActivity,
   validateTypedQuestion,
+  vertexCompatible,
   withdrawSectionVisual
 };
