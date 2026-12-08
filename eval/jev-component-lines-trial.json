@@ -5,7 +5,10 @@
   "scatter_plot": "A scatter plot of x-y pairs the lesson gives, with the line of best fit and its equation, or a line fitted by eye; the points can appear one at a time, and a point's y value can change.",
   "picture_graph": "A picture graph of counts the lesson gives: a column of icons for each category, each icon standing for a stated number of items; the columns can appear one at a time, and a count can change.",
   "ten_frame": "Ten frames (or five frames) of counters for numbers up to 20, in two colours, some crossed out: counting, a number as ten and some more, the pairs that make ten, joining and taking away within 20.",
-  "part_whole": "A part-whole diagram (number bond): a whole joined to two or three parts, with one number to find: splitting a number into parts, a missing part, and the related addition and subtraction facts.",
+  "part_whole": "A part-whole diagram, as a number bond or a bar: a whole and two or three parts, with one number to find: splitting a number into parts, a missing part, and the related addition and subtraction facts.",
   "equal_groups": "Equal groups of counters, in rings or as an array of rows and columns: multiplication as groups of one size, counting the counters group by group, and an array turned to show the factors can swap.",
-  "share": "Counters shared equally into groups, one at a time or a group at a time, with any left over set apart: division as sharing or as grouping, remainders, odd and even, and a fraction of a set."
+  "share": "Counters shared equally into groups, one at a time or a group at a time, with any left over set apart: division as sharing or as grouping, remainders, odd and even, and a fraction of a set.",
+  "compare_bars": "Two bars lined up at the left, with the difference between them marked: comparing two amounts, how many more or fewer, how much longer or shorter, and finding one amount from the other.",
+  "unit_bars": "Bars made of equal units, with one value known: a fraction or percent of an amount, sharing a quantity equally, dividing in a ratio, and one amount as a number of times another.",
+  "ratio_table": "A ratio table or a double number line of equivalent pairs: equivalent ratios, unit rates and unit prices, converting units, scale drawings and maps, and scaling a proportional relationship."
 }

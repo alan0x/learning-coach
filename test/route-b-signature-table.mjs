@@ -1,0 +1,103 @@
+// Argument combinations from an OLL component signature (the one source), for the free tables of the route B
+// components (test/route-b-counters.test.mjs, Phase 2B-2; test/route-b-tape.test.mjs, Phase 2B-3): required only, every
+// optional parameter written, each switch alone and all off, every choice, each whole number and each number at both
+// ends of its range, a list at its fewest and most rows and each row field at both ends, the longest text; for a
+// signature with `required_when`, each set (one per value of its choice). The combinations are plain values;
+// `providerArgs` writes them as the provider does (every number of a number type as { mantissa, scale }).
+import { d } from "./route-b-scenarios.mjs";
+
+/** The parameters of each set a component's arguments take: one per value of the `required_when` choice; else one. */
+export function parameterSets(definition) {
+  const conditional = definition.signature.filter((parameter) => parameter.required_when);
+  if (!conditional.length) return [{ name: "", parameters: definition.signature, given: {} }];
+  const choice = conditional[0].required_when.parameter;
+  const choices = definition.signature.find((parameter) => parameter.name === choice).allowed.choices;
+  return choices.map((value) => ({
+    name: `${value}:`,
+    parameters: definition.signature.filter((parameter) => !parameter.required_when || parameter.required_when.equals === value),
+    given: { [choice]: value },
+  }));
+}
+export const isRequired = (parameter) => parameter.required || !!parameter.required_when;
+
+/** The arguments as the provider writes them: every number of a number type as { mantissa, scale }. */
+export function providerArgs(definition, args) {
+  const typed = (parameter, value) => parameter?.type === "number" ? d(value)
+    : parameter?.type === "rows" ? value.map((row) => Object.fromEntries(Object.entries(row).map(([name, field]) => [name, typed(parameter.rows.fields.find((each) => each.name === name), field)])))
+      : value;
+  return Object.fromEntries(Object.entries(args).map(([name, value]) => [name, typed(definition.signature.find((parameter) => parameter.name === name), value)]));
+}
+
+/** A list's row at a place: each required field, a small whole number or number counting up from 3. */
+function rowAt(parameter, index) {
+  return Object.fromEntries(parameter.rows.fields.filter((field) => field.required).map((field) => [field.name, 3 + index]));
+}
+/** A list's default rows without their names, as the model writes them. */
+function defaultRows(parameter) {
+  return (parameter.default ?? []).map(({ name: _name, ...row }) => row);
+}
+
+/** A required parameter's value: `values[name]` when given, its default where it has one, else a mid value. */
+function requiredValue(parameter, values) {
+  if (parameter.name in values) return values[parameter.name];
+  if (parameter.type === "rows") return defaultRows(parameter);
+  if (parameter.default !== undefined) return parameter.default;
+  if (parameter.type === "integer") return Math.min(parameter.allowed?.max ?? 2, 2);
+  if (parameter.type === "choice") return parameter.allowed.choices[0];
+  throw new Error(`no value for ${parameter.name}`);
+}
+/** An optional parameter's value when it is written (a switch on, the first choice, a small whole number). */
+function optionalValue(parameter) {
+  switch (parameter.type) {
+    case "boolean": return true;
+    case "choice": return parameter.allowed.choices[0];
+    case "integer": return Math.min(parameter.allowed?.max ?? 1, 1);
+    case "text": return parameter.name;
+  }
+  throw new Error(`no value for ${parameter.name}`);
+}
+
+/**
+ * Every argument combination the table runs for one component, by name. `values` gives a required parameter's value
+ * where its default or a mid value would not do (part_whole's whole and part); `base(set)` the required arguments of a
+ * set where they need more than that (unit_bars' difference needs two bars of different lengths).
+ */
+export function combinations(definition, { values = {}, base: baseOf = () => ({}) } = {}) {
+  const out = {};
+  for (const set of parameterSets(definition)) {
+    const base = { ...Object.fromEntries(set.parameters.filter(isRequired).map((parameter) => [parameter.name, requiredValue(parameter, values)])), ...set.given, ...baseOf(set) };
+    const optional = set.parameters.filter((parameter) => !isRequired(parameter));
+    out[`${set.name}required_only`] = base;
+    out[`${set.name}every_optional`] = { ...base, ...Object.fromEntries(optional.map((parameter) => [parameter.name, optionalValue(parameter)])) };
+    const switches = optional.filter((parameter) => parameter.type === "boolean");
+    for (const parameter of switches) out[`${set.name}${parameter.name}_alone`] = { ...base, [parameter.name]: true };
+    out[`${set.name}every_switch_off`] = { ...base, ...Object.fromEntries(switches.map((parameter) => [parameter.name, false])) };
+    for (const parameter of set.parameters.filter((each) => each.type === "choice" && !(each.name in set.given))) {
+      for (const choice of parameter.allowed.choices) out[`${set.name}${parameter.name}_${choice}`] = { ...base, [parameter.name]: choice };
+    }
+    for (const parameter of set.parameters.filter((each) => each.type === "integer" || each.type === "number")) {
+      for (const end of ["min", "max"]) out[`${set.name}${parameter.name}_at_${end}`] = { ...base, [parameter.name]: parameter.allowed[end] };
+    }
+    for (const parameter of set.parameters.filter((each) => each.type === "rows")) {
+      for (const rows of [parameter.allowed.min_rows, parameter.allowed.max_rows]) {
+        out[`${set.name}${parameter.name}_${rows}_rows`] = { ...base, [parameter.name]: Array.from({ length: rows }, (_unused, index) => rowAt(parameter, index)) };
+      }
+      for (const field of parameter.rows.fields.filter((each) => each.type === "integer" || each.type === "number")) {
+        for (const end of ["min", "max"]) {
+          const rows = structuredClone(base[parameter.name]);
+          rows[0][field.name] = field.allowed[end];
+          out[`${set.name}${parameter.name}.${field.name}_at_${end}`] = { ...base, [parameter.name]: rows };
+        }
+      }
+    }
+    const texts = [...optional, ...set.parameters.filter((each) => each.type === "rows").flatMap((each) => each.rows.fields.map((field) => ({ ...field, list: each.name })))]
+      .filter((each) => each.type === "text" && each.allowed?.max_length);
+    const longest = structuredClone(base);
+    for (const text of texts) {
+      if (text.list) longest[text.list] = longest[text.list].map((row) => ({ ...row, [text.name]: "W".repeat(text.allowed.max_length) }));
+      else longest[text.name] = "W".repeat(text.allowed.max_length);
+    }
+    out[`${set.name}longest_text`] = longest;
+  }
+  return out;
+}

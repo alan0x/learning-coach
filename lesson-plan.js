@@ -1399,13 +1399,13 @@ var require_boolSchema = __commonJS({
       }
     }
     exports.topBoolOrEmptySchema = topBoolOrEmptySchema;
-    function boolOrEmptySchema(it, valid) {
+    function boolOrEmptySchema(it, valid4) {
       const { gen, schema } = it;
       if (schema === false) {
-        gen.var(valid, false);
+        gen.var(valid4, false);
         falseSchemaError(it);
       } else {
-        gen.var(valid, true);
+        gen.var(valid4, true);
       }
     }
     exports.boolOrEmptySchema = boolOrEmptySchema;
@@ -1786,15 +1786,15 @@ var require_code2 = __commonJS({
     exports.usePattern = usePattern;
     function validateArray(cxt) {
       const { gen, data, keyword, it } = cxt;
-      const valid = gen.name("valid");
+      const valid4 = gen.name("valid");
       if (it.allErrors) {
         const validArr = gen.let("valid", true);
         validateItems(() => gen.assign(validArr, false));
         return validArr;
       }
-      gen.var(valid, true);
+      gen.var(valid4, true);
       validateItems(() => gen.break());
-      return valid;
+      return valid4;
       function validateItems(notValid) {
         const len = gen.const("len", (0, codegen_1._)`${data}.length`);
         gen.forRange("i", 0, len, (i) => {
@@ -1802,8 +1802,8 @@ var require_code2 = __commonJS({
             keyword,
             dataProp: i,
             dataPropType: util_1.Type.Num
-          }, valid);
-          gen.if((0, codegen_1.not)(valid), notValid);
+          }, valid4);
+          gen.if((0, codegen_1.not)(valid4), notValid);
         });
       }
     }
@@ -1815,7 +1815,7 @@ var require_code2 = __commonJS({
       const alwaysValid = schema.some((sch) => (0, util_1.alwaysValidSchema)(it, sch));
       if (alwaysValid && !it.opts.unevaluated)
         return;
-      const valid = gen.let("valid", false);
+      const valid4 = gen.let("valid", false);
       const schValid = gen.name("_valid");
       gen.block(() => schema.forEach((_sch, i) => {
         const schCxt = cxt.subschema({
@@ -1823,12 +1823,12 @@ var require_code2 = __commonJS({
           schemaProp: i,
           compositeRule: true
         }, schValid);
-        gen.assign(valid, (0, codegen_1._)`${valid} || ${schValid}`);
+        gen.assign(valid4, (0, codegen_1._)`${valid4} || ${schValid}`);
         const merged = cxt.mergeValidEvaluated(schCxt, schValid);
         if (!merged)
-          gen.if((0, codegen_1.not)(valid));
+          gen.if((0, codegen_1.not)(valid4));
       }));
-      cxt.result(valid, () => cxt.reset(), () => cxt.error(true));
+      cxt.result(valid4, () => cxt.reset(), () => cxt.error(true));
     }
     exports.validateUnion = validateUnion;
   }
@@ -1850,15 +1850,15 @@ var require_keyword = __commonJS({
       const schemaRef = useKeyword(gen, keyword, macroSchema);
       if (it.opts.validateSchema !== false)
         it.self.validateSchema(macroSchema, true);
-      const valid = gen.name("valid");
+      const valid4 = gen.name("valid");
       cxt.subschema({
         schema: macroSchema,
         schemaPath: codegen_1.nil,
         errSchemaPath: `${it.errSchemaPath}/${keyword}`,
         topSchemaRef: schemaRef,
         compositeRule: true
-      }, valid);
-      cxt.pass(valid, () => cxt.error(true));
+      }, valid4);
+      cxt.pass(valid4, () => cxt.error(true));
     }
     exports.macroKeywordCode = macroKeywordCode;
     function funcKeywordCode(cxt, def) {
@@ -1867,9 +1867,9 @@ var require_keyword = __commonJS({
       checkAsyncKeyword(it, def);
       const validate = !$data && def.compile ? def.compile.call(it.self, schema, parentSchema, it) : def.validate;
       const validateRef = useKeyword(gen, keyword, validate);
-      const valid = gen.let("valid");
-      cxt.block$data(valid, validateKeyword);
-      cxt.ok((_a = def.valid) !== null && _a !== void 0 ? _a : valid);
+      const valid4 = gen.let("valid");
+      cxt.block$data(valid4, validateKeyword);
+      cxt.ok((_a = def.valid) !== null && _a !== void 0 ? _a : valid4);
       function validateKeyword() {
         if (def.errors === false) {
           assignValid();
@@ -1885,7 +1885,7 @@ var require_keyword = __commonJS({
       }
       function validateAsync() {
         const ruleErrs = gen.let("ruleErrs", null);
-        gen.try(() => assignValid((0, codegen_1._)`await `), (e) => gen.assign(valid, false).if((0, codegen_1._)`${e} instanceof ${it.ValidationError}`, () => gen.assign(ruleErrs, (0, codegen_1._)`${e}.errors`), () => gen.throw(e)));
+        gen.try(() => assignValid((0, codegen_1._)`await `), (e) => gen.assign(valid4, false).if((0, codegen_1._)`${e} instanceof ${it.ValidationError}`, () => gen.assign(ruleErrs, (0, codegen_1._)`${e}.errors`), () => gen.throw(e)));
         return ruleErrs;
       }
       function validateSync() {
@@ -1897,11 +1897,11 @@ var require_keyword = __commonJS({
       function assignValid(_await = def.async ? (0, codegen_1._)`await ` : codegen_1.nil) {
         const passCxt = it.opts.passContext ? names_1.default.this : names_1.default.self;
         const passSchema = !("compile" in def && !$data || def.schema === false);
-        gen.assign(valid, (0, codegen_1._)`${_await}${(0, code_1.callValidateCode)(cxt, validateRef, passCxt, passSchema)}`, def.modifying);
+        gen.assign(valid4, (0, codegen_1._)`${_await}${(0, code_1.callValidateCode)(cxt, validateRef, passCxt, passSchema)}`, def.modifying);
       }
       function reportErrs(errors) {
         var _a2;
-        gen.if((0, codegen_1.not)((_a2 = def.valid) !== null && _a2 !== void 0 ? _a2 : valid), errors);
+        gen.if((0, codegen_1.not)((_a2 = def.valid) !== null && _a2 !== void 0 ? _a2 : valid4), errors);
       }
     }
     exports.funcKeywordCode = funcKeywordCode;
@@ -1938,8 +1938,8 @@ var require_keyword = __commonJS({
         throw new Error(`parent schema must have dependencies of ${keyword}: ${deps.join(",")}`);
       }
       if (def.validateSchema) {
-        const valid = def.validateSchema(schema[keyword]);
-        if (!valid) {
+        const valid4 = def.validateSchema(schema[keyword]);
+        if (!valid4) {
           const msg = `keyword "${keyword}" value is invalid at path "${errSchemaPath}": ` + self.errorsText(def.validateSchema.errors);
           if (opts.validateSchema === "log")
             self.logger.error(msg);
@@ -2399,15 +2399,15 @@ var require_validate = __commonJS({
       const schId = typeof schema == "object" && schema[opts.schemaId];
       return schId && (opts.code.source || opts.code.process) ? (0, codegen_1._)`/*# sourceURL=${schId} */` : codegen_1.nil;
     }
-    function subschemaCode(it, valid) {
+    function subschemaCode(it, valid4) {
       if (isSchemaObj(it)) {
         checkKeywords(it);
         if (schemaCxtHasRules(it)) {
-          subSchemaObjCode(it, valid);
+          subSchemaObjCode(it, valid4);
           return;
         }
       }
-      (0, boolSchema_1.boolOrEmptySchema)(it, valid);
+      (0, boolSchema_1.boolOrEmptySchema)(it, valid4);
     }
     function schemaCxtHasRules({ schema, self }) {
       if (typeof schema == "boolean")
@@ -2420,7 +2420,7 @@ var require_validate = __commonJS({
     function isSchemaObj(it) {
       return typeof it.schema != "boolean";
     }
-    function subSchemaObjCode(it, valid) {
+    function subSchemaObjCode(it, valid4) {
       const { schema, gen, opts } = it;
       if (opts.$comment && schema.$comment)
         commentKeyword(it);
@@ -2428,7 +2428,7 @@ var require_validate = __commonJS({
       checkAsyncSchema(it);
       const errsCount = gen.const("_errs", names_1.default.errors);
       typeAndKeywords(it, errsCount);
-      gen.var(valid, (0, codegen_1._)`${errsCount} === ${names_1.default.errors}`);
+      gen.var(valid4, (0, codegen_1._)`${errsCount} === ${names_1.default.errors}`);
     }
     function checkKeywords(it) {
       (0, util_1.checkUnknownRules)(it);
@@ -2695,24 +2695,24 @@ var require_validate = __commonJS({
         else
           this.params = obj;
       }
-      block$data(valid, codeBlock, $dataValid = codegen_1.nil) {
+      block$data(valid4, codeBlock, $dataValid = codegen_1.nil) {
         this.gen.block(() => {
-          this.check$data(valid, $dataValid);
+          this.check$data(valid4, $dataValid);
           codeBlock();
         });
       }
-      check$data(valid = codegen_1.nil, $dataValid = codegen_1.nil) {
+      check$data(valid4 = codegen_1.nil, $dataValid = codegen_1.nil) {
         if (!this.$data)
           return;
         const { gen, schemaCode, schemaType, def } = this;
         gen.if((0, codegen_1.or)((0, codegen_1._)`${schemaCode} === undefined`, $dataValid));
-        if (valid !== codegen_1.nil)
-          gen.assign(valid, true);
+        if (valid4 !== codegen_1.nil)
+          gen.assign(valid4, true);
         if (schemaType.length || def.validateSchema) {
           gen.elseIf(this.invalid$data());
           this.$dataError();
-          if (valid !== codegen_1.nil)
-            gen.assign(valid, false);
+          if (valid4 !== codegen_1.nil)
+            gen.assign(valid4, false);
         }
         gen.else();
       }
@@ -2736,12 +2736,12 @@ var require_validate = __commonJS({
           return codegen_1.nil;
         }
       }
-      subschema(appl, valid) {
+      subschema(appl, valid4) {
         const subschema = (0, subschema_1.getSubschema)(this.it, appl);
         (0, subschema_1.extendSubschemaData)(subschema, this.it, appl);
         (0, subschema_1.extendSubschemaMode)(subschema, appl);
         const nextContext = { ...this.it, ...subschema, items: void 0, props: void 0 };
-        subschemaCode(nextContext, valid);
+        subschemaCode(nextContext, valid4);
         return nextContext;
       }
       mergeEvaluated(schemaCxt, toName) {
@@ -2755,10 +2755,10 @@ var require_validate = __commonJS({
           it.items = util_1.mergeEvaluated.items(gen, schemaCxt.items, it.items, toName);
         }
       }
-      mergeValidEvaluated(schemaCxt, valid) {
+      mergeValidEvaluated(schemaCxt, valid4) {
         const { it, gen } = this;
         if (it.opts.unevaluated && (it.props !== true || it.items !== true)) {
-          gen.if(valid, () => this.mergeEvaluated(schemaCxt, codegen_1.Name));
+          gen.if(valid4, () => this.mergeEvaluated(schemaCxt, codegen_1.Name));
           return true;
         }
       }
@@ -4108,10 +4108,10 @@ var require_core = __commonJS({
         } else {
           v = this.compile(schemaKeyRef);
         }
-        const valid = v(data);
+        const valid4 = v(data);
         if (!("$async" in v))
           this.errors = v.errors;
-        return valid;
+        return valid4;
       }
       compile(schema, _meta) {
         const sch = this._addSchema(schema, _meta);
@@ -4208,15 +4208,15 @@ var require_core = __commonJS({
           this.errors = null;
           return true;
         }
-        const valid = this.validate($schema, schema);
-        if (!valid && throwOrLogError) {
+        const valid4 = this.validate($schema, schema);
+        if (!valid4 && throwOrLogError) {
           const message = "schema is invalid: " + this.errorsText();
           if (this.opts.validateSchema === "log")
             this.logger.error(message);
           else
             throw new Error(message);
         }
-        return valid;
+        return valid4;
       }
       // Get compiled schema by `key` or `ref`.
       // (`key` that was passed to `addSchema` or full schema reference - `schema.$id` or resolved id)
@@ -4609,16 +4609,16 @@ var require_ref = __commonJS({
         }
         function inlineRefSchema(sch) {
           const schName = gen.scopeValue("schema", opts.code.source === true ? { ref: sch, code: (0, codegen_1.stringify)(sch) } : { ref: sch });
-          const valid = gen.name("valid");
+          const valid4 = gen.name("valid");
           const schCxt = cxt.subschema({
             schema: sch,
             dataTypes: [],
             schemaPath: codegen_1.nil,
             topSchemaRef: schName,
             errSchemaPath: $ref
-          }, valid);
+          }, valid4);
           cxt.mergeEvaluated(schCxt);
-          cxt.ok(valid);
+          cxt.ok(valid4);
         }
       }
     };
@@ -4638,19 +4638,19 @@ var require_ref = __commonJS({
       function callAsyncRef() {
         if (!env.$async)
           throw new Error("async schema referenced by sync schema");
-        const valid = gen.let("valid");
+        const valid4 = gen.let("valid");
         gen.try(() => {
           gen.code((0, codegen_1._)`await ${(0, code_1.callValidateCode)(cxt, v, passCxt)}`);
           addEvaluatedFrom(v);
           if (!allErrors)
-            gen.assign(valid, true);
+            gen.assign(valid4, true);
         }, (e) => {
           gen.if((0, codegen_1._)`!(${e} instanceof ${it.ValidationError})`, () => gen.throw(e));
           addErrorsFrom(e);
           if (!allErrors)
-            gen.assign(valid, false);
+            gen.assign(valid4, false);
         });
-        cxt.ok(valid);
+        cxt.ok(valid4);
       }
       function callSyncRef() {
         cxt.result((0, code_1.callValidateCode)(cxt, v, passCxt), () => addEvaluatedFrom(v), () => addErrorsFrom(v));
@@ -4855,9 +4855,9 @@ var require_pattern = __commonJS({
         if ($data) {
           const { regExp } = it.opts.code;
           const regExpCode = regExp.code === "new RegExp" ? (0, codegen_1._)`new RegExp` : (0, util_1.useFunc)(gen, regExp);
-          const valid = gen.let("valid");
-          gen.try(() => gen.assign(valid, (0, codegen_1._)`${regExpCode}(${schemaCode}, ${u}).test(${data})`), () => gen.assign(valid, false));
-          cxt.fail$data((0, codegen_1._)`!${valid}`);
+          const valid4 = gen.let("valid");
+          gen.try(() => gen.assign(valid4, (0, codegen_1._)`${regExpCode}(${schemaCode}, ${u}).test(${data})`), () => gen.assign(valid4, false));
+          cxt.fail$data((0, codegen_1._)`!${valid4}`);
         } else {
           const regExp = (0, code_1.usePattern)(cxt, schema);
           cxt.fail$data((0, codegen_1._)`!${regExp}.test(${data})`);
@@ -4948,9 +4948,9 @@ var require_required = __commonJS({
         function exitOnErrorMode() {
           const missing = gen.let("missing");
           if (useLoop || $data) {
-            const valid = gen.let("valid", true);
-            cxt.block$data(valid, () => loopUntilMissing(missing, valid));
-            cxt.ok(valid);
+            const valid4 = gen.let("valid", true);
+            cxt.block$data(valid4, () => loopUntilMissing(missing, valid4));
+            cxt.ok(valid4);
           } else {
             gen.if((0, code_1.checkMissingProp)(cxt, schema, missing));
             (0, code_1.reportMissingProp)(cxt, missing);
@@ -4963,11 +4963,11 @@ var require_required = __commonJS({
             gen.if((0, code_1.noPropertyInData)(gen, data, prop, opts.ownProperties), () => cxt.error());
           });
         }
-        function loopUntilMissing(missing, valid) {
+        function loopUntilMissing(missing, valid4) {
           cxt.setParams({ missingProperty: missing });
           gen.forOf(missing, schemaCode, () => {
-            gen.assign(valid, (0, code_1.propertyInData)(gen, data, missing, opts.ownProperties));
-            gen.if((0, codegen_1.not)(valid), () => {
+            gen.assign(valid4, (0, code_1.propertyInData)(gen, data, missing, opts.ownProperties));
+            gen.if((0, codegen_1.not)(valid4), () => {
               cxt.error();
               gen.break();
             });
@@ -5042,15 +5042,15 @@ var require_uniqueItems = __commonJS({
         const { gen, data, $data, schema, parentSchema, schemaCode, it } = cxt;
         if (!$data && !schema)
           return;
-        const valid = gen.let("valid");
+        const valid4 = gen.let("valid");
         const itemTypes = parentSchema.items ? (0, dataType_1.getSchemaTypes)(parentSchema.items) : [];
-        cxt.block$data(valid, validateUniqueItems, (0, codegen_1._)`${schemaCode} === false`);
-        cxt.ok(valid);
+        cxt.block$data(valid4, validateUniqueItems, (0, codegen_1._)`${schemaCode} === false`);
+        cxt.ok(valid4);
         function validateUniqueItems() {
           const i = gen.let("i", (0, codegen_1._)`${data}.length`);
           const j = gen.let("j");
           cxt.setParams({ i, j });
-          gen.assign(valid, true);
+          gen.assign(valid4, true);
           gen.if((0, codegen_1._)`${i} > 1`, () => (canOptimize() ? loopN : loopN2)(i, j));
         }
         function canOptimize() {
@@ -5068,7 +5068,7 @@ var require_uniqueItems = __commonJS({
             gen.if((0, codegen_1._)`typeof ${indices}[${item}] == "number"`, () => {
               gen.assign(j, (0, codegen_1._)`${indices}[${item}]`);
               cxt.error();
-              gen.assign(valid, false).break();
+              gen.assign(valid4, false).break();
             }).code((0, codegen_1._)`${indices}[${item}] = ${i}`);
           });
         }
@@ -5077,7 +5077,7 @@ var require_uniqueItems = __commonJS({
           const outer = gen.name("outer");
           gen.label(outer).for((0, codegen_1._)`;${i}--;`, () => gen.for((0, codegen_1._)`${j} = ${i}; ${j}--;`, () => gen.if((0, codegen_1._)`${eql}(${data}[${i}], ${data}[${j}])`, () => {
             cxt.error();
-            gen.assign(valid, false).break(outer);
+            gen.assign(valid4, false).break(outer);
           })));
         }
       }
@@ -5139,20 +5139,20 @@ var require_enum = __commonJS({
         const useLoop = schema.length >= it.opts.loopEnum;
         let eql;
         const getEql = () => eql !== null && eql !== void 0 ? eql : eql = (0, util_1.useFunc)(gen, equal_1.default);
-        let valid;
+        let valid4;
         if (useLoop || $data) {
-          valid = gen.let("valid");
-          cxt.block$data(valid, loopEnum);
+          valid4 = gen.let("valid");
+          cxt.block$data(valid4, loopEnum);
         } else {
           if (!Array.isArray(schema))
             throw new Error("ajv implementation error");
           const vSchema = gen.const("vSchema", schemaCode);
-          valid = (0, codegen_1.or)(...schema.map((_x, i) => equalCode(vSchema, i)));
+          valid4 = (0, codegen_1.or)(...schema.map((_x, i) => equalCode(vSchema, i)));
         }
-        cxt.pass(valid);
+        cxt.pass(valid4);
         function loopEnum() {
-          gen.assign(valid, false);
-          gen.forOf("v", schemaCode, (v) => gen.if((0, codegen_1._)`${getEql()}(${data}, ${v})`, () => gen.assign(valid, true).break()));
+          gen.assign(valid4, false);
+          gen.forOf("v", schemaCode, (v) => gen.if((0, codegen_1._)`${getEql()}(${data}, ${v})`, () => gen.assign(valid4, true).break()));
         }
         function equalCode(vSchema, i) {
           const sch = schema[i];
@@ -5238,15 +5238,15 @@ var require_additionalItems = __commonJS({
         cxt.setParams({ len: items.length });
         cxt.pass((0, codegen_1._)`${len} <= ${items.length}`);
       } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-        const valid = gen.var("valid", (0, codegen_1._)`${len} <= ${items.length}`);
-        gen.if((0, codegen_1.not)(valid), () => validateItems(valid));
-        cxt.ok(valid);
+        const valid4 = gen.var("valid", (0, codegen_1._)`${len} <= ${items.length}`);
+        gen.if((0, codegen_1.not)(valid4), () => validateItems(valid4));
+        cxt.ok(valid4);
       }
-      function validateItems(valid) {
+      function validateItems(valid4) {
         gen.forRange("i", items.length, len, (i) => {
-          cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid);
+          cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid4);
           if (!it.allErrors)
-            gen.if((0, codegen_1.not)(valid), () => gen.break());
+            gen.if((0, codegen_1.not)(valid4), () => gen.break());
         });
       }
     }
@@ -5285,7 +5285,7 @@ var require_items = __commonJS({
       if (it.opts.unevaluated && schArr.length && it.items !== true) {
         it.items = util_1.mergeEvaluated.items(gen, schArr.length, it.items);
       }
-      const valid = gen.name("valid");
+      const valid4 = gen.name("valid");
       const len = gen.const("len", (0, codegen_1._)`${data}.length`);
       schArr.forEach((sch, i) => {
         if ((0, util_1.alwaysValidSchema)(it, sch))
@@ -5294,8 +5294,8 @@ var require_items = __commonJS({
           keyword,
           schemaProp: i,
           dataProp: i
-        }, valid));
-        cxt.ok(valid);
+        }, valid4));
+        cxt.ok(valid4);
       });
       function checkStrictTuple(sch) {
         const { opts, errSchemaPath } = it;
@@ -5412,18 +5412,18 @@ var require_contains = __commonJS({
           return;
         }
         it.items = true;
-        const valid = gen.name("valid");
+        const valid4 = gen.name("valid");
         if (max === void 0 && min === 1) {
-          validateItems(valid, () => gen.if(valid, () => gen.break()));
+          validateItems(valid4, () => gen.if(valid4, () => gen.break()));
         } else if (min === 0) {
-          gen.let(valid, true);
+          gen.let(valid4, true);
           if (max !== void 0)
             gen.if((0, codegen_1._)`${data}.length > 0`, validateItemsWithCount);
         } else {
-          gen.let(valid, false);
+          gen.let(valid4, false);
           validateItemsWithCount();
         }
-        cxt.result(valid, () => cxt.reset());
+        cxt.result(valid4, () => cxt.reset());
         function validateItemsWithCount() {
           const schValid = gen.name("_valid");
           const count = gen.let("count", 0);
@@ -5443,13 +5443,13 @@ var require_contains = __commonJS({
         function checkLimits(count) {
           gen.code((0, codegen_1._)`${count}++`);
           if (max === void 0) {
-            gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid, true).break());
+            gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid4, true).break());
           } else {
-            gen.if((0, codegen_1._)`${count} > ${max}`, () => gen.assign(valid, false).break());
+            gen.if((0, codegen_1._)`${count} > ${max}`, () => gen.assign(valid4, false).break());
             if (min === 1)
-              gen.assign(valid, true);
+              gen.assign(valid4, true);
             else
-              gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid, true));
+              gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid4, true));
           }
         }
       }
@@ -5531,20 +5531,20 @@ var require_dependencies = __commonJS({
     exports.validatePropertyDeps = validatePropertyDeps;
     function validateSchemaDeps(cxt, schemaDeps = cxt.schema) {
       const { gen, data, keyword, it } = cxt;
-      const valid = gen.name("valid");
+      const valid4 = gen.name("valid");
       for (const prop in schemaDeps) {
         if ((0, util_1.alwaysValidSchema)(it, schemaDeps[prop]))
           continue;
         gen.if(
           (0, code_1.propertyInData)(gen, data, prop, it.opts.ownProperties),
           () => {
-            const schCxt = cxt.subschema({ keyword, schemaProp: prop }, valid);
-            cxt.mergeValidEvaluated(schCxt, valid);
+            const schCxt = cxt.subschema({ keyword, schemaProp: prop }, valid4);
+            cxt.mergeValidEvaluated(schCxt, valid4);
           },
-          () => gen.var(valid, true)
+          () => gen.var(valid4, true)
           // TODO var
         );
-        cxt.ok(valid);
+        cxt.ok(valid4);
       }
     }
     exports.validateSchemaDeps = validateSchemaDeps;
@@ -5572,7 +5572,7 @@ var require_propertyNames = __commonJS({
         const { gen, schema, data, it } = cxt;
         if ((0, util_1.alwaysValidSchema)(it, schema))
           return;
-        const valid = gen.name("valid");
+        const valid4 = gen.name("valid");
         gen.forIn("key", data, (key) => {
           cxt.setParams({ propertyName: key });
           cxt.subschema({
@@ -5581,14 +5581,14 @@ var require_propertyNames = __commonJS({
             dataTypes: ["string"],
             propertyName: key,
             compositeRule: true
-          }, valid);
-          gen.if((0, codegen_1.not)(valid), () => {
+          }, valid4);
+          gen.if((0, codegen_1.not)(valid4), () => {
             cxt.error(true);
             if (!it.allErrors)
               gen.break();
           });
         });
-        cxt.ok(valid);
+        cxt.ok(valid4);
       }
     };
     exports.default = def;
@@ -5666,21 +5666,21 @@ var require_additionalProperties = __commonJS({
             return;
           }
           if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-            const valid = gen.name("valid");
+            const valid4 = gen.name("valid");
             if (opts.removeAdditional === "failing") {
-              applyAdditionalSchema(key, valid, false);
-              gen.if((0, codegen_1.not)(valid), () => {
+              applyAdditionalSchema(key, valid4, false);
+              gen.if((0, codegen_1.not)(valid4), () => {
                 cxt.reset();
                 deleteAdditional(key);
               });
             } else {
-              applyAdditionalSchema(key, valid);
+              applyAdditionalSchema(key, valid4);
               if (!allErrors)
-                gen.if((0, codegen_1.not)(valid), () => gen.break());
+                gen.if((0, codegen_1.not)(valid4), () => gen.break());
             }
           }
         }
-        function applyAdditionalSchema(key, valid, errors) {
+        function applyAdditionalSchema(key, valid4, errors) {
           const subschema = {
             keyword: "additionalProperties",
             dataProp: key,
@@ -5693,7 +5693,7 @@ var require_additionalProperties = __commonJS({
               allErrors: false
             });
           }
-          cxt.subschema(subschema, valid);
+          cxt.subschema(subschema, valid4);
         }
       }
     };
@@ -5729,7 +5729,7 @@ var require_properties = __commonJS({
         const properties = allProps.filter((p) => !(0, util_1.alwaysValidSchema)(it, schema[p]));
         if (properties.length === 0)
           return;
-        const valid = gen.name("valid");
+        const valid4 = gen.name("valid");
         for (const prop of properties) {
           if (hasDefault(prop)) {
             applyPropertySchema(prop);
@@ -5737,11 +5737,11 @@ var require_properties = __commonJS({
             gen.if((0, code_1.propertyInData)(gen, data, prop, it.opts.ownProperties));
             applyPropertySchema(prop);
             if (!it.allErrors)
-              gen.else().var(valid, true);
+              gen.else().var(valid4, true);
             gen.endIf();
           }
           cxt.it.definedProperties.add(prop);
-          cxt.ok(valid);
+          cxt.ok(valid4);
         }
         function hasDefault(prop) {
           return it.opts.useDefaults && !it.compositeRule && schema[prop].default !== void 0;
@@ -5751,7 +5751,7 @@ var require_properties = __commonJS({
             keyword: "properties",
             schemaProp: prop,
             dataProp: prop
-          }, valid);
+          }, valid4);
         }
       }
     };
@@ -5781,7 +5781,7 @@ var require_patternProperties = __commonJS({
           return;
         }
         const checkProperties = opts.strictSchema && !opts.allowMatchingProperties && parentSchema.properties;
-        const valid = gen.name("valid");
+        const valid4 = gen.name("valid");
         if (it.props !== true && !(it.props instanceof codegen_1.Name)) {
           it.props = (0, util_2.evaluatedPropsToName)(gen, it.props);
         }
@@ -5794,9 +5794,9 @@ var require_patternProperties = __commonJS({
             if (it.allErrors) {
               validateProperties(pat);
             } else {
-              gen.var(valid, true);
+              gen.var(valid4, true);
               validateProperties(pat);
-              gen.if(valid);
+              gen.if(valid4);
             }
           }
         }
@@ -5817,12 +5817,12 @@ var require_patternProperties = __commonJS({
                   schemaProp: pat,
                   dataProp: key,
                   dataPropType: util_2.Type.Str
-                }, valid);
+                }, valid4);
               }
               if (it.opts.unevaluated && props !== true) {
                 gen.assign((0, codegen_1._)`${props}[${key}]`, true);
               } else if (!alwaysValid && !it.allErrors) {
-                gen.if((0, codegen_1.not)(valid), () => gen.break());
+                gen.if((0, codegen_1.not)(valid4), () => gen.break());
               }
             });
           });
@@ -5849,14 +5849,14 @@ var require_not = __commonJS({
           cxt.fail();
           return;
         }
-        const valid = gen.name("valid");
+        const valid4 = gen.name("valid");
         cxt.subschema({
           keyword: "not",
           compositeRule: true,
           createErrors: false,
           allErrors: false
-        }, valid);
-        cxt.failResult(valid, () => cxt.reset(), () => cxt.error());
+        }, valid4);
+        cxt.failResult(valid4, () => cxt.reset(), () => cxt.error());
       },
       error: { message: "must NOT be valid" }
     };
@@ -5904,12 +5904,12 @@ var require_oneOf = __commonJS({
         if (it.opts.discriminator && parentSchema.discriminator)
           return;
         const schArr = schema;
-        const valid = gen.let("valid", false);
+        const valid4 = gen.let("valid", false);
         const passing = gen.let("passing", null);
         const schValid = gen.name("_valid");
         cxt.setParams({ passing });
         gen.block(validateOneOf);
-        cxt.result(valid, () => cxt.reset(), () => cxt.error(true));
+        cxt.result(valid4, () => cxt.reset(), () => cxt.error(true));
         function validateOneOf() {
           schArr.forEach((sch, i) => {
             let schCxt;
@@ -5923,10 +5923,10 @@ var require_oneOf = __commonJS({
               }, schValid);
             }
             if (i > 0) {
-              gen.if((0, codegen_1._)`${schValid} && ${valid}`).assign(valid, false).assign(passing, (0, codegen_1._)`[${passing}, ${i}]`).else();
+              gen.if((0, codegen_1._)`${schValid} && ${valid4}`).assign(valid4, false).assign(passing, (0, codegen_1._)`[${passing}, ${i}]`).else();
             }
             gen.if(schValid, () => {
-              gen.assign(valid, true);
+              gen.assign(valid4, true);
               gen.assign(passing, i);
               if (schCxt)
                 cxt.mergeEvaluated(schCxt, codegen_1.Name);
@@ -5952,12 +5952,12 @@ var require_allOf = __commonJS({
         const { gen, schema, it } = cxt;
         if (!Array.isArray(schema))
           throw new Error("ajv implementation error");
-        const valid = gen.name("valid");
+        const valid4 = gen.name("valid");
         schema.forEach((sch, i) => {
           if ((0, util_1.alwaysValidSchema)(it, sch))
             return;
-          const schCxt = cxt.subschema({ keyword: "allOf", schemaProp: i }, valid);
-          cxt.ok(valid);
+          const schCxt = cxt.subschema({ keyword: "allOf", schemaProp: i }, valid4);
+          cxt.ok(valid4);
           cxt.mergeEvaluated(schCxt);
         });
       }
@@ -5991,7 +5991,7 @@ var require_if = __commonJS({
         const hasElse = hasSchema(it, "else");
         if (!hasThen && !hasElse)
           return;
-        const valid = gen.let("valid", true);
+        const valid4 = gen.let("valid", true);
         const schValid = gen.name("_valid");
         validateIf();
         cxt.reset();
@@ -6004,7 +6004,7 @@ var require_if = __commonJS({
         } else {
           gen.if((0, codegen_1.not)(schValid), validateClause("else"));
         }
-        cxt.pass(valid, () => cxt.error(true));
+        cxt.pass(valid4, () => cxt.error(true));
         function validateIf() {
           const schCxt = cxt.subschema({
             keyword: "if",
@@ -6017,8 +6017,8 @@ var require_if = __commonJS({
         function validateClause(keyword, ifClause) {
           return () => {
             const schCxt = cxt.subschema({ keyword }, schValid);
-            gen.assign(valid, schValid);
-            cxt.mergeValidEvaluated(schCxt, valid);
+            gen.assign(valid4, schValid);
+            cxt.mergeValidEvaluated(schCxt, valid4);
             if (ifClause)
               gen.assign(ifClause, (0, codegen_1._)`${keyword}`);
             else
@@ -6158,22 +6158,22 @@ var require_dynamicRef = __commonJS({
       if (it.allErrors) {
         _dynamicRef();
       } else {
-        const valid = gen.let("valid", false);
-        _dynamicRef(valid);
-        cxt.ok(valid);
+        const valid4 = gen.let("valid", false);
+        _dynamicRef(valid4);
+        cxt.ok(valid4);
       }
-      function _dynamicRef(valid) {
+      function _dynamicRef(valid4) {
         if (it.schemaEnv.root.dynamicAnchors[anchor]) {
           const v = gen.let("_v", (0, codegen_1._)`${names_1.default.dynamicAnchors}${(0, codegen_1.getProperty)(anchor)}`);
-          gen.if(v, _callRef(v, valid), _callRef(it.validateName, valid));
+          gen.if(v, _callRef(v, valid4), _callRef(it.validateName, valid4));
         } else {
-          _callRef(it.validateName, valid)();
+          _callRef(it.validateName, valid4)();
         }
       }
-      function _callRef(validate, valid) {
-        return valid ? () => gen.block(() => {
+      function _callRef(validate, valid4) {
+        return valid4 ? () => gen.block(() => {
           (0, ref_1.callRef)(cxt, validate);
-          gen.let(valid, true);
+          gen.let(valid4, true);
         }) : () => (0, ref_1.callRef)(cxt, validate);
       }
     }
@@ -6337,14 +6337,14 @@ var require_unevaluatedProperties = __commonJS({
             return;
           }
           if (!(0, util_1.alwaysValidSchema)(it, schema)) {
-            const valid = gen.name("valid");
+            const valid4 = gen.name("valid");
             cxt.subschema({
               keyword: "unevaluatedProperties",
               dataProp: key,
               dataPropType: util_1.Type.Str
-            }, valid);
+            }, valid4);
             if (!allErrors)
-              gen.if((0, codegen_1.not)(valid), () => gen.break());
+              gen.if((0, codegen_1.not)(valid4), () => gen.break());
           }
         }
         function unevaluatedDynamic(evaluatedProps, key) {
@@ -6390,16 +6390,16 @@ var require_unevaluatedItems = __commonJS({
           cxt.setParams({ len: items });
           cxt.fail((0, codegen_1._)`${len} > ${items}`);
         } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-          const valid = gen.var("valid", (0, codegen_1._)`${len} <= ${items}`);
-          gen.if((0, codegen_1.not)(valid), () => validateItems(valid, items));
-          cxt.ok(valid);
+          const valid4 = gen.var("valid", (0, codegen_1._)`${len} <= ${items}`);
+          gen.if((0, codegen_1.not)(valid4), () => validateItems(valid4, items));
+          cxt.ok(valid4);
         }
         it.items = true;
-        function validateItems(valid, from) {
+        function validateItems(valid4, from) {
           gen.forRange("i", from, len, (i) => {
-            cxt.subschema({ keyword: "unevaluatedItems", dataProp: i, dataPropType: util_1.Type.Num }, valid);
+            cxt.subschema({ keyword: "unevaluatedItems", dataProp: i, dataPropType: util_1.Type.Num }, valid4);
             if (!it.allErrors)
-              gen.if((0, codegen_1.not)(valid), () => gen.break());
+              gen.if((0, codegen_1.not)(valid4), () => gen.break());
           });
         }
       }
@@ -6618,16 +6618,16 @@ var require_discriminator = __commonJS({
           throw new Error("discriminator: mapping is not supported");
         if (!oneOf)
           throw new Error("discriminator: requires oneOf keyword");
-        const valid = gen.let("valid", false);
+        const valid4 = gen.let("valid", false);
         const tag = gen.const("tag", (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(tagName)}`);
         gen.if((0, codegen_1._)`typeof ${tag} == "string"`, () => validateMapping(), () => cxt.error(false, { discrError: types_1.DiscrError.Tag, tag, tagName }));
-        cxt.ok(valid);
+        cxt.ok(valid4);
         function validateMapping() {
           const mapping = getMapping();
           gen.if(false);
           for (const tagValue in mapping) {
             gen.elseIf((0, codegen_1._)`${tag} === ${tagValue}`);
-            gen.assign(valid, applyTagSchema(mapping[tagValue]));
+            gen.assign(valid4, applyTagSchema(mapping[tagValue]));
           }
           gen.else();
           cxt.error(false, { discrError: types_1.DiscrError.Mapping, tag, tagName });
@@ -9659,14 +9659,14 @@ var BASE_TEN_WORDS = {
   }
 };
 function baseTenHowTo(raw) {
-  const words = BASE_TEN_WORDS[baseTenLanguage(raw)];
-  return words.howTo[raw?.columns === 3 ? 1 : 0];
+  const words2 = BASE_TEN_WORDS[baseTenLanguage(raw)];
+  return words2.howTo[raw?.columns === 3 ? 1 : 0];
 }
 function baseTenRefusalText(reason, place5, language = "en-US") {
-  const words = BASE_TEN_WORDS[language] ?? BASE_TEN_WORDS["en-US"];
-  const sentences = words.refusal[reason];
+  const words2 = BASE_TEN_WORDS[language] ?? BASE_TEN_WORDS["en-US"];
+  const sentences = words2.refusal[reason];
   if (!sentences)
-    return words.other;
+    return words2.other;
   return sentences[Math.min(Math.max(0, Number.isInteger(place5) ? place5 : 0), sentences.length - 1)];
 }
 function baseTenChanges(before, after) {
@@ -10004,12 +10004,12 @@ var PLACE_VALUE_WORDS = {
   }
 };
 function placeValueHowTo(raw) {
-  const words = PLACE_VALUE_WORDS[placeValueLanguage(raw)];
-  return words.howTo[raw?.mode === "apart" ? "apart" : "build"];
+  const words2 = PLACE_VALUE_WORDS[placeValueLanguage(raw)];
+  return words2.howTo[raw?.mode === "apart" ? "apart" : "build"];
 }
 function placeValueRefusalText(reason, language = "en-US") {
-  const words = PLACE_VALUE_WORDS[language] ?? PLACE_VALUE_WORDS["en-US"];
-  return words.refusal[reason] ?? words.other;
+  const words2 = PLACE_VALUE_WORDS[language] ?? PLACE_VALUE_WORDS["en-US"];
+  return words2.refusal[reason] ?? words2.other;
 }
 var DISK = 30;
 var GAP = 4;
@@ -10567,15 +10567,15 @@ var PLACE_VALUE_TRADE_WORDS = {
   }
 };
 function placeValueTradeHowTo(raw) {
-  const words = PLACE_VALUE_TRADE_WORDS[placeValueTradeLanguage(raw)];
-  return raw?.operation === "subtract" ? words.howto.sub : words.howto.add;
+  const words2 = PLACE_VALUE_TRADE_WORDS[placeValueTradeLanguage(raw)];
+  return raw?.operation === "subtract" ? words2.howto.sub : words2.howto.add;
 }
 function placeValueTradeRefusalText(state, tap2, language = "en-US") {
-  const words = PLACE_VALUE_TRADE_WORDS[language] ?? PLACE_VALUE_TRADE_WORDS["en-US"];
+  const words2 = PLACE_VALUE_TRADE_WORDS[language] ?? PLACE_VALUE_TRADE_WORDS["en-US"];
   const result = applyPlaceValueTradeTap(state, tap2);
   if (result.ok)
     return "";
-  const r = words.refusal;
+  const r = words2.refusal;
   switch (result.reason) {
     case "not_enough":
       return r.not_enough(result.have, result.need);
@@ -10593,7 +10593,7 @@ function placeValueTradeRefusalText(state, tap2, language = "en-US") {
     case "demonstrating":
       return r[result.reason];
     default:
-      return words.other;
+      return words2.other;
   }
 }
 function placeValueTradeStepSentences(problem, k, language = "en-US") {
@@ -10726,7 +10726,7 @@ function makeTenRow(a, b, language = "en-US") {
   if (fault)
     throw new Error(makeTenFaultText(fault, a, b));
   const problem = makeTenProblemOf(a, b);
-  const words = MAKE_TEN_WORDS[language] ?? MAKE_TEN_WORDS["en-US"];
+  const words2 = MAKE_TEN_WORDS[language] ?? MAKE_TEN_WORDS["en-US"];
   const parts = [];
   let text6 = [];
   let leftSeen = 0;
@@ -10743,7 +10743,7 @@ function makeTenRow(a, b, language = "en-US") {
     }
     flush();
     const as = token.part === "left" ? leftSeen++ === 0 ? "rest" : "ones" : BLANK_NAMES[token.part];
-    parts.push({ blank: { as, answer: String(token.value), ...token.part === "moved" ? { label: words.toTen } : {} } });
+    parts.push({ blank: { as, answer: String(token.value), ...token.part === "moved" ? { label: words2.toTen } : {} } });
   }
   flush();
   return parts;
@@ -10889,14 +10889,14 @@ var MAKE_TEN_WORDS = {
   }
 };
 function makeTenRich(sentence, problem, language = "en-US") {
-  const words = MAKE_TEN_WORDS[language] ?? MAKE_TEN_WORDS["en-US"];
+  const words2 = MAKE_TEN_WORDS[language] ?? MAKE_TEN_WORDS["en-US"];
   const give = makeTenGiver(problem), keep = problem.big;
   const cap = (word) => word.charAt(0).toUpperCase() + word.slice(1);
   return sentence.split(/(\{[cK]\})/u).filter(Boolean).map((part) => {
     if (part === "{c}")
-      return { word: words.colour[give], frame: give };
+      return { word: words2.colour[give], frame: give };
     if (part === "{K}")
-      return { word: cap(words.colour[keep]), frame: keep };
+      return { word: cap(words2.colour[keep]), frame: keep };
     return part;
   });
 }
@@ -10906,8 +10906,8 @@ function makeTenHowTo(raw) {
   return makeTenPlain(makeTenRich(MAKE_TEN_WORDS[language].fixedHowTo, makeTenState(raw).problem, language));
 }
 function makeTenRefusalRich(state, reason, language = "en-US") {
-  const words = MAKE_TEN_WORDS[language] ?? MAKE_TEN_WORDS["en-US"];
-  const sentence = words.refusal[reason] ?? words.refusal.none;
+  const words2 = MAKE_TEN_WORDS[language] ?? MAKE_TEN_WORDS["en-US"];
+  const sentence = words2.refusal[reason] ?? words2.refusal.none;
   return makeTenRich(sentence, state.problem, language);
 }
 var makeTenRefusalText = (state, reason, language = "en-US") => makeTenPlain(makeTenRefusalRich(state, reason, language));
@@ -10964,8 +10964,8 @@ function placeValueTimesTenPlaceOfUnit(value2) {
   const d = placeValueTimesTenOneDigit(value2);
   return d && d.digit === 1 ? d.place : void 0;
 }
-function placeValueTimesTenProblem(amount, target, start) {
-  let A = amount, T = target;
+function placeValueTimesTenProblem(amount2, target, start) {
+  let A = amount2, T = target;
   const ok = (value2) => typeof value2 === "number" && Number.isSafeInteger(value2) && value2 >= 0;
   if (!ok(A) || !ok(T) || start !== void 0 && !ok(start))
     return { fault: "unreadable" };
@@ -11023,9 +11023,9 @@ function finish(p) {
 }
 var isFault = (p) => "fault" in p;
 var placeValueTimesTenShapeOf = (p) => ({ question: p.question, toward: p.dir < 0 ? "right" : "left", apart: p.g });
-function placeValueTimesTenStartUnit(shape, amount, target) {
+function placeValueTimesTenStartUnit(shape, amount2, target) {
   if (shape.question === "times") {
-    const large = placeValueTimesTenOneDigit(Math.max(amount, target));
+    const large = placeValueTimesTenOneDigit(Math.max(amount2, target));
     return large ? unit2(large.place) : void 0;
   }
   const t = placeValueTimesTenPlaceOfUnit(target);
@@ -11034,15 +11034,15 @@ function placeValueTimesTenStartUnit(shape, amount, target) {
   const s = shape.toward === "right" ? t + shape.apart : t - shape.apart;
   return s >= PLACE_VALUE_TIMES_TEN_MIN_PLACE && s <= PLACE_VALUE_TIMES_TEN_MAX_PLACE ? unit2(s) : void 0;
 }
-function placeValueTimesTenProblemOfShape(shape, amount, target) {
-  const start = placeValueTimesTenStartUnit(shape, amount, target);
+function placeValueTimesTenProblemOfShape(shape, amount2, target) {
+  const start = placeValueTimesTenStartUnit(shape, amount2, target);
   if (start === void 0) {
-    const other = placeValueTimesTenProblem(amount, target);
+    const other = placeValueTimesTenProblem(amount2, target);
     if (!isFault(other))
       return { fault: "not_same_shape" };
     return { fault: shape.question === "times" ? other.fault : "start_not_unit" };
   }
-  const found = placeValueTimesTenProblem(amount, target, shape.question === "times" ? void 0 : start);
+  const found = placeValueTimesTenProblem(amount2, target, shape.question === "times" ? void 0 : start);
   if (isFault(found))
     return found;
   const p = shape.question === "times" ? digitOneTimesPair(found) ?? found : found;
@@ -11051,8 +11051,8 @@ function placeValueTimesTenProblemOfShape(shape, amount, target) {
     return { fault: "not_same_shape" };
   return p;
 }
-function placeValueTimesTenDigitOnePair(amount, target) {
-  const large = placeValueTimesTenOneDigit(Math.max(amount, target)), small = placeValueTimesTenOneDigit(Math.min(amount, target));
+function placeValueTimesTenDigitOnePair(amount2, target) {
+  const large = placeValueTimesTenOneDigit(Math.max(amount2, target)), small = placeValueTimesTenOneDigit(Math.min(amount2, target));
   return !!large && !!small && large.digit === 1 && small.digit === 1 && small.place === large.place - 1 && large.place <= PLACE_VALUE_TIMES_TEN_MAX_PLACE;
 }
 function placeValueTimesTenUsesDigitOneTimes(raw, piles = []) {
@@ -11065,8 +11065,8 @@ function placeValueTimesTenUsesDigitOneTimes(raw, piles = []) {
     return pile && alias !== void 0 && typeof pile[alias] === "number" ? pile[alias] : content[field];
   };
   return [void 0, ...piles].some((pile) => {
-    const amount = at2(pile, "amount"), target = at2(pile, "target");
-    return typeof amount === "number" && typeof target === "number" && placeValueTimesTenDigitOnePair(amount, target);
+    const amount2 = at2(pile, "amount"), target = at2(pile, "target");
+    return typeof amount2 === "number" && typeof target === "number" && placeValueTimesTenDigitOnePair(amount2, target);
   });
 }
 function digitOneTimesPair(p) {
@@ -11077,8 +11077,8 @@ function digitOneTimesPair(p) {
     return void 0;
   return timesPair(p.amount, a, p.target, t.place);
 }
-function placeValueTimesTenPracticeProblem(example, amount, target) {
-  const p = placeValueTimesTenProblemOfShape(placeValueTimesTenShapeOf(example), amount, target);
+function placeValueTimesTenPracticeProblem(example, amount2, target) {
+  const p = placeValueTimesTenProblemOfShape(placeValueTimesTenShapeOf(example), amount2, target);
   if (isFault(p))
     return p;
   if (p.amount === example.amount && p.target === example.target)
@@ -11208,9 +11208,9 @@ function wholeNumber6(raw, path, low, high, fail4, what) {
   return raw;
 }
 var MAX_VALUE = 9 * unit2(PLACE_VALUE_TIMES_TEN_MAX_PLACE);
-function placeValueTimesTenFaultText(fault, amount, target) {
-  const ok = typeof amount === "number" && typeof target === "number" && Number.isSafeInteger(amount) && Number.isSafeInteger(target) && amount >= 0 && target >= 0;
-  const pair = ok ? `${placeValueNumeral(amount)} and ${placeValueNumeral(target)}` : "These numbers";
+function placeValueTimesTenFaultText(fault, amount2, target) {
+  const ok = typeof amount2 === "number" && typeof target === "number" && Number.isSafeInteger(amount2) && Number.isSafeInteger(target) && amount2 >= 0 && target >= 0;
+  const pair = ok ? `${placeValueNumeral(amount2)} and ${placeValueNumeral(target)}` : "These numbers";
   switch (fault) {
     case "not_one_digit":
       return `${pair}: the amount is one digit in one place (500 for the 5 in 5,550; 0.3 for 3 tenths), never a whole numeral (not_one_digit)`;
@@ -11243,10 +11243,10 @@ var shapeOfContent = (content) => ({
 });
 function placeValueTimesTenContentProblem(raw) {
   const content = raw ?? {};
-  const amount = content.amount, target = content.target;
-  if (typeof amount !== "number" || typeof target !== "number")
+  const amount2 = content.amount, target = content.target;
+  if (typeof amount2 !== "number" || typeof target !== "number")
     return { fault: "unreadable" };
-  return placeValueTimesTenProblemOfShape(shapeOfContent(content), amount, target);
+  return placeValueTimesTenProblemOfShape(shapeOfContent(content), amount2, target);
 }
 function validatePlaceValueTimesTenContent(raw, path, fail4, options = {}) {
   const content = record7(raw, path, fail4);
@@ -11266,7 +11266,7 @@ function validatePlaceValueTimesTenContent(raw, path, fail4, options = {}) {
   if (content.question === "times" && (content.toward !== "right" || content.apart !== 1))
     fail4(`${path}/apart`, "A times pair breaks toward the right, one place apart");
   const low = options.boundValues ? 0 : 1;
-  const amount = wholeNumber6(content.amount, `${path}/amount`, low, MAX_VALUE, fail4, "The amount (in thousandths)");
+  const amount2 = wholeNumber6(content.amount, `${path}/amount`, low, MAX_VALUE, fail4, "The amount (in thousandths)");
   const target = wholeNumber6(content.target, `${path}/target`, low, MAX_VALUE, fail4, "The target (in thousandths)");
   const countedIn = wholeNumber6(content.counted_in, `${path}/counted_in`, low, MAX_VALUE, fail4, "Counted in (in thousandths)");
   const once = wholeNumber6(content.moved_once, `${path}/moved_once`, 0, PLACE_VALUE_TIMES_TEN_MAX_ROWS, fail4, "The rows moved once");
@@ -11280,13 +11280,13 @@ function validatePlaceValueTimesTenContent(raw, path, fail4, options = {}) {
     return;
   const problem = placeValueTimesTenContentProblem(content);
   if (isFault(problem))
-    fail4(`${path}/${problem.fault === "not_same_shape" || problem.fault === "start_not_unit" ? "target" : "amount"}`, placeValueTimesTenFaultText(problem.fault, amount, target));
+    fail4(`${path}/${problem.fault === "not_same_shape" || problem.fault === "start_not_unit" ? "target" : "amount"}`, placeValueTimesTenFaultText(problem.fault, amount2, target));
   const p = problem;
-  if (p.amount !== amount)
+  if (p.amount !== amount2)
     fail4(`${path}/amount`, `A times pair is written larger first: amount ${p.amount}, target ${p.target}`);
   const rows = 2 ** p.n - 1;
   if ((once & ~rows) !== 0)
-    fail4(`${path}/moved_once`, `${placeValueNumeral(amount)} has ${p.n} rows: no bit past row ${p.n} (at most ${rows})`);
+    fail4(`${path}/moved_once`, `${placeValueNumeral(amount2)} has ${p.n} rows: no bit past row ${p.n} (at most ${rows})`);
   if ((twice & ~once) !== 0)
     fail4(`${path}/moved_twice`, "A row moves twice only after it has moved once");
   const pathValues = placeValueTimesTenPath(p);
@@ -11428,8 +11428,8 @@ var PLACE_VALUE_TIMES_TEN_WORDS = {
 };
 var wordsOf = (language) => PLACE_VALUE_TIMES_TEN_WORDS[language] ?? PLACE_VALUE_TIMES_TEN_WORDS["en-US"];
 function placeValueTimesTenHowTo(raw) {
-  const words = wordsOf(placeValueTimesTenLanguage(raw));
-  return raw?.question === "times" ? words.howto.times : words.howto.count;
+  const words2 = wordsOf(placeValueTimesTenLanguage(raw));
+  return raw?.question === "times" ? words2.howto.times : words2.howto.count;
 }
 function placeValueTimesTenAnswerParts(p, language = "en-US") {
   const en = short2(language) === "en";
@@ -11450,7 +11450,7 @@ function placeValueTimesTenDoneText(p, language = "en-US") {
   return en ? `\u2713 ${A} = 10 \xD7 ${B}. The ${d} in ${A} is worth ten times the ${d} in ${B}; ${B} is 1/10 of ${A}.` : `\u2713 ${A} = 10 \xD7 ${B}\u3002${A} \u91CC\u7684 ${d} \u662F ${B} \u91CC\u7684 ${d} \u7684 10 \u500D\uFF1B${B} \u662F ${A} \u7684\u5341\u5206\u4E4B\u4E00\u3002`;
 }
 function placeValueTimesTenRefusalText(state, tap2, language = "en-US") {
-  const words = wordsOf(language), r = words.refusal, p = state.problem;
+  const words2 = wordsOf(language), r = words2.refusal, p = state.problem;
   const result = applyPlaceValueTimesTenTap(state, tap2);
   if (result.ok)
     return "";
@@ -11467,7 +11467,7 @@ function placeValueTimesTenRefusalText(state, tap2, language = "en-US") {
     case "demonstrating":
       return r.demonstrating;
     default:
-      return words.other;
+      return words2.other;
   }
 }
 function placeValueTimesTenStepSentences(p, language = "en-US") {
@@ -11860,39 +11860,39 @@ function placeValueCompareHowTo(raw) {
   return wordsOf2(placeValueCompareLanguage(raw)).fixedHowTo;
 }
 function placeValueCompareRefusalText(state, tap2, language = "en-US") {
-  const words = wordsOf2(language);
+  const words2 = wordsOf2(language);
   const result = applyPlaceValueCompareTap(state, tap2);
   if (result.ok)
     return "";
   const { pair } = state, reason = result.reason;
   if (reason === "demonstrating")
-    return words.refusal.demonstrating;
+    return words2.refusal.demonstrating;
   if (reason === "not_decided")
-    return words.lock;
+    return words2.lock;
   if (reason === "not_true" || reason === "already_signed") {
     const sign = placeValueCompareSignAt(tap2.place);
     const [x, y] = placeValueCompareNumerals(pair, language);
-    return reason === "not_true" ? words.refusal.not_true(x, sign, y) : placeValueCompareDoneText(pair, language);
+    return reason === "not_true" ? words2.refusal.not_true(x, sign, y) : placeValueCompareDoneText(pair, language);
   }
   const k = placeValueCompareTapColumn(state, tap2);
   if (k < 0)
-    return words.other;
+    return words2.other;
   const name = nameOf(pair.columns[k], language), a = pair.da[k], b = pair.db[k];
   switch (reason) {
     case "left_unjudged":
-      return words.refusal.left_unjudged(name, a, b, nameOf(pair.columns[state.marked], language));
+      return words2.refusal.left_unjudged(name, a, b, nameOf(pair.columns[state.marked], language));
     case "not_same":
     case "not_different":
     case "no_judgement":
-      return words.refusal.not_judged(name, a, b);
+      return words2.refusal.not_judged(name, a, b);
     case "after_decided":
-      return words.refusal.after_decided(nameOf(pair.place, language), name);
+      return words2.refusal.after_decided(nameOf(pair.place, language), name);
     case "already_decides":
-      return words.refusal.already_decides(name, a, b);
+      return words2.refusal.already_decides(name, a, b);
     case "already_same":
-      return words.refusal.already_same(name, a, b);
+      return words2.refusal.already_same(name, a, b);
     default:
-      return words.other;
+      return words2.other;
   }
 }
 function placeValueCompareStepSentences(pair, from, to, language = "en-US") {
@@ -12199,12 +12199,12 @@ function writtenFitLine(points, axes) {
   const reach = Math.max(Math.abs(axes.x.min), Math.abs(axes.x.max), axes.x.max - axes.x.min, 1e-12);
   const slopeDigits = Math.min(12, Math.max(WRITTEN_FIT_DECIMALS, Math.ceil(Math.log10(reach / tolerance) - 1e-9)));
   const heightDigits = Math.min(12, Math.max(WRITTEN_FIT_DECIMALS, Math.ceil(-Math.log10(tolerance / 2) - 1e-9)));
-  const round = (value2, digits) => {
+  const round2 = (value2, digits) => {
     const rounded = Number(value2.toFixed(digits));
     return Object.is(rounded, -0) ? 0 : rounded;
   };
-  const slope = round(fit.slope, slopeDigits);
-  const height = round(my - slope * mx, heightDigits);
+  const slope = round2(fit.slope, slopeDigits);
+  const height = round2(my - slope * mx, heightDigits);
   return { slope, height, equation: writtenEquation(slope, height) };
 }
 
@@ -13047,7 +13047,7 @@ var SCATTER_PLOT_COMPONENT = {
   plugin: { id: "shared", version: SCATTER_PLOT_COMPONENT_PLUGIN_VERSION },
   meaning: "a scatter plot: points at x\u2013y pairs; points can be drawn one by one, with the line of best fit and a line fitted by eye",
   signature: SIGNATURE5,
-  labels: { shown: "\u753B\u51FA\u7684\u70B9\u6570", show_best_fit: "\u663E\u793A\u6700\u4F73\u62DF\u5408\u7EBF", show_own_line: "\u663E\u793A\u76EE\u6D4B\u62DF\u5408\u7EBF", show_table: "\u663E\u793A\u8868\u683C", own_slope: "\u659C\u7387", own_height: "\u4E2D\u95F4\u7684\u9AD8\u5EA6", pairs: "\u6BCF\u4E2A\u70B9\u7684 y" },
+  labels: { shown: "\u753B\u51FA\u7684\u70B9\u6570", show_best_fit: "\u6700\u4F73\u62DF\u5408", show_own_line: "\u76EE\u6D4B\u62DF\u5408", show_table: "\u663E\u793A\u8868\u683C", own_slope: "\u659C\u7387", own_height: "\u7EBF\u7684\u9AD8\u5EA6", pairs: "y \u503C" },
   valid(args) {
     const pairs = pairsOf(args);
     if (args.shown !== void 0 && Number(args.shown) > pairs.length)
@@ -13325,7 +13325,7 @@ var TEN_FRAME_COMPONENT = {
   plugin: { id: "math", version: COUNTERS_COMPONENTS_PLUGIN_VERSION },
   meaning: "counters in ten frames (or five frames) for one or two numbers up to 20 each, in two colours, the last ones crossed out",
   signature: SIGNATURE7,
-  labels: { first: "\u7B2C\u4E00\u79CD\u989C\u8272", second: "\u7B2C\u4E8C\u79CD\u989C\u8272", crossed: "\u5212\u6389\u7684\u4E2A\u6570", show_count: "\u5199\u51FA\u4E2A\u6570" },
+  labels: { first: "\u7EA2", second: "\u84DD", crossed: "\u5212\u6389", show_count: "\u5199\u51FA\u4E2A\u6570" },
   // Everything within the signature's allowed values is drawn (§1); more crossed out than there are counters is settled.
   valid: () => true,
   settle: settle7,
@@ -13341,6 +13341,239 @@ var TEN_FRAME_COMPONENT = {
   facts: facts6,
   tap
 };
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/tape-common.js
+var TAPE_COMPONENTS_PLUGIN_VERSION = "0.20.0";
+var TAPE_MAX = 1e4;
+var TAPE_LABEL_LENGTH = 24;
+var TAPE_UNIT_LENGTH = 12;
+var known = (value2) => ({ value: value2, unknown: false });
+var worked = (value2) => ({ value: value2, unknown: true });
+function inHundredths(value2) {
+  return Math.abs(value2 * 100 - Math.round(value2 * 100)) < 1e-6 * Math.max(1, Math.abs(value2));
+}
+var hundredths = (value2) => Math.round(value2 * 100);
+function amountText(value2) {
+  const exact = inHundredths(value2);
+  let text6 = (Math.round(value2 * 100) / 100).toFixed(2);
+  if (text6.endsWith("00"))
+    text6 = text6.slice(0, -3);
+  else if (text6.endsWith("0"))
+    text6 = text6.slice(0, -1);
+  if (text6 === "-0")
+    text6 = "0";
+  return exact ? text6 : `\u2248 ${text6}`;
+}
+var withUnit = (text6, unit5) => unit5 && text6 ? `${text6} ${unit5}` : text6;
+function decimalsRefusal(entries) {
+  for (const [name, value2] of entries) {
+    if (typeof value2 === "number" && Number.isFinite(value2) && !inHundredths(value2)) {
+      return { reason: `'${name}' is ${value2}: amounts have at most two decimal places` };
+    }
+  }
+  return void 0;
+}
+function planTapeReach(numbers) {
+  const largest = Math.max(0, ...numbers);
+  const twice = 2 * largest;
+  const place5 = twice > 0 ? 10 ** Math.floor(Math.log10(twice) + 1e-9) : 1;
+  const max = Math.max(10, Math.min(TAPE_MAX, Math.ceil(twice / place5 - 1e-9) * place5));
+  const nonzero = numbers.filter((value2) => value2 !== 0).map(hundredths);
+  if (!nonzero.length)
+    return { max, step: 1 };
+  let step = 1;
+  while (step < 1e6 && nonzero.every((value2) => value2 % (step * 10) === 0))
+    step *= 10;
+  while (step > 1 && step * 10 > max * 100)
+    step /= 10;
+  return { max, step: step / 100 };
+}
+function settleTapeReach(planned, previous) {
+  if (!previous || typeof previous.max !== "number" || typeof previous.step !== "number")
+    return { reach: planned, records: [] };
+  const before = { max: previous.max, step: previous.step };
+  const reach = { max: Math.max(before.max, planned.max), step: Math.min(before.step, planned.step) };
+  if (reach.max === before.max && reach.step === before.step)
+    return { reach: before, records: [] };
+  return { reach, records: [{ field: "reach", from: { ...before }, to: { ...reach }, reason: "a number the lesson set lies past the sliders' reach or between their steps" }] };
+}
+function heldAmount(value2, step) {
+  if (typeof value2 !== "number" || !Number.isFinite(value2))
+    return value2;
+  const each = Math.max(1, hundredths(Number(step) > 0 ? Number(step) : 0.01));
+  return Math.round(value2 * 100 / each) * each / 100;
+}
+function tapeSlider(frame, min = "zero") {
+  const step = Number(frame.step) > 0 ? Number(frame.step) : 1;
+  return { type: "number", min: min === "zero" ? 0 : step, max: Number(frame.max), step };
+}
+var finiteOr = (value2, fallback) => typeof value2 === "number" && Number.isFinite(value2) ? value2 : fallback;
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/tape-plan.js
+var TAPE_WIDTH = 560;
+var TAPE_TEXT_ROW = 34;
+function tapeTextWidth(text6, size) {
+  let width = 0;
+  for (const character of text6) {
+    width += /[⺀-鿿豈-﫿＀-￯]/u.test(character) ? size : character === " " ? size * 0.3 : /[0-9.]/u.test(character) ? size * 0.56 : size * 0.62;
+  }
+  return width;
+}
+var TAPE_MIN_FONT = 10;
+function inTwo(text6) {
+  const characters = [...text6];
+  const middle = characters.length / 2;
+  let at2 = -1;
+  characters.forEach((character, index) => {
+    if (character === " " && (at2 < 0 || Math.abs(index - middle) < Math.abs(at2 - middle)))
+      at2 = index;
+  });
+  if (at2 > 0)
+    return [characters.slice(0, at2).join(""), characters.slice(at2 + 1).join("")];
+  const cut = Math.ceil(middle);
+  return [characters.slice(0, cut).join(""), characters.slice(cut).join("")];
+}
+function fitText(text6, width, size) {
+  const fits = (lines) => Math.floor(Math.min(size, ...lines.map((line) => size * width / Math.max(1e-9, tapeTextWidth(line, size)))) * 10) / 10;
+  const one2 = fits([text6]);
+  if (one2 >= TAPE_MIN_FONT || [...text6].length < 2)
+    return { size: Math.max(TAPE_MIN_FONT, one2), lines: [text6] };
+  const two = inTwo(text6);
+  return { size: Math.max(TAPE_MIN_FONT, fits(two)), lines: two };
+}
+function labelColumn(labels, most) {
+  const named = labels.filter((label) => !!label);
+  if (!named.length)
+    return { column: 0, room: 0, size: 18 };
+  const column = Math.min(most, Math.max(...named.map((label) => tapeTextWidth(label, 18))) + 16);
+  const room2 = column - 16;
+  return { column, room: room2, size: Math.min(...named.map((label) => fitText(label, room2, 18).size)) };
+}
+var segmentFloor = (text6, size = 22) => Math.max(28, tapeTextWidth(text6, size) + 14);
+function barSegments(values, texts, track) {
+  const count = values.length;
+  const total = values.reduce((sum, value2) => sum + Math.max(0, value2), 0);
+  const natural = values.map((value2) => total > 0 ? Math.max(0, value2) / total * track : track / count);
+  const floors = texts.map((text6) => segmentFloor(text6));
+  const fixed = /* @__PURE__ */ new Set();
+  let widths = natural.slice();
+  for (; ; ) {
+    const free = values.map((_, index) => index).filter((index) => !fixed.has(index));
+    if (!free.length) {
+      const sum = floors.reduce((all2, floor) => all2 + floor, 0);
+      widths = floors.map((floor) => floor / sum * track);
+      break;
+    }
+    const room2 = track - [...fixed].reduce((sum, index) => sum + floors[index], 0);
+    const freeTotal = free.reduce((sum, index) => sum + Math.max(0, values[index]), 0);
+    widths = values.map((value2, index) => fixed.has(index) ? floors[index] : freeTotal > 0 ? Math.max(0, value2) / freeTotal * room2 : room2 / free.length);
+    const narrow = free.filter((index) => widths[index] < floors[index] - 1e-9);
+    if (!narrow.length)
+      break;
+    for (const index of narrow)
+      fixed.add(index);
+  }
+  return { widths, widened: widths.map((width, index) => width > natural[index] + 0.5 ? index : -1).filter((index) => index >= 0) };
+}
+var PART_TRACK = { x: 40, width: TAPE_WIDTH - 80 };
+var PART_BAR = 52;
+var partText = (value2) => value2 === null ? "?" : countText(value2);
+function planPartWholeBar(picture) {
+  const wholeY = 14, partsY = wholeY + PART_BAR + 18;
+  let whole6, parts, widened = [];
+  if (picture.too_big) {
+    const part = picture.parts[0].value ?? 0, wholeValue = picture.whole.value ?? 0;
+    const wholeWidth = Math.min(PART_TRACK.width, Math.max(segmentFloor(partText(wholeValue)), part > 0 ? wholeValue / part * PART_TRACK.width : PART_TRACK.width));
+    whole6 = { x: PART_TRACK.x, y: wholeY, width: wholeWidth, height: PART_BAR };
+    parts = [{ x: PART_TRACK.x, y: partsY, width: PART_TRACK.width, height: PART_BAR }, null];
+  } else {
+    const values = picture.parts.map((part) => part.value ?? 0);
+    const cut = barSegments(values, picture.parts.map((part) => partText(part.value)), PART_TRACK.width);
+    widened = cut.widened;
+    whole6 = { x: PART_TRACK.x, y: wholeY, width: PART_TRACK.width, height: PART_BAR };
+    let x = PART_TRACK.x;
+    parts = cut.widths.map((width) => {
+      const box = { x, y: partsY, width, height: PART_BAR };
+      x += width;
+      return box;
+    });
+  }
+  let y = partsY + PART_BAR + 14;
+  const note = picture.given === "whole_and_part" ? { x: 0, y, width: TAPE_WIDTH, height: TAPE_TEXT_ROW } : void 0;
+  if (note)
+    y += note.height;
+  const facts13 = Array.from({ length: picture.parts.length === 2 ? 4 : 1 }, (_, index) => ({ x: 0, y: y + index * 30, width: TAPE_WIDTH, height: 30 }));
+  return { picture: "part_whole", layout: "bar", width: TAPE_WIDTH, height: y + facts13.length * 30 + 6, whole: whole6, parts, widened, ...note ? { note } : {}, facts: facts13 };
+}
+var cellText = (value2) => value2 === null ? "?" : amountText(value2);
+var FACTOR_FONT = 16;
+function spreadLabels(labels, low, high, font, gap = 8) {
+  const needed = labels.reduce((sum, label) => sum + label.width + gap, 0);
+  const scale2 = needed > high - low ? Math.max(10 / font, (high - low) / needed) : 1;
+  const widths = labels.map((label) => label.width * scale2);
+  const order = labels.map((_, index) => index).sort((a, b) => labels[a].x - labels[b].x || a - b);
+  const at2 = labels.map((label) => label.x);
+  let previous;
+  for (const index of order) {
+    at2[index] = Math.max(at2[index], low + widths[index] / 2);
+    if (previous !== void 0)
+      at2[index] = Math.max(at2[index], at2[previous] + (widths[previous] + widths[index]) / 2 + gap * scale2);
+    previous = index;
+  }
+  let next;
+  for (const index of [...order].reverse()) {
+    at2[index] = Math.min(at2[index], high - widths[index] / 2);
+    if (next !== void 0)
+      at2[index] = Math.min(at2[index], at2[next] - (widths[next] + widths[index]) / 2 - gap * scale2);
+    next = index;
+  }
+  return { at: at2, font: font * scale2 };
+}
+var LINE_FONT = 17;
+function planRatioLine(picture) {
+  const labels = labelColumn(picture.labels, 150);
+  const left = 16 + labels.column + 10, right = TAPE_WIDTH - 30, track = right - left - 12;
+  const drawn = picture.columns.slice(0, picture.shown + 1);
+  const firsts = drawn.map((column) => column.cells[0].value ?? 0);
+  const span3 = Math.max(picture.span / 0.9, ...firsts, 1e-9);
+  const y1 = 96, y2 = 160;
+  const marks = [
+    { column: -1, x: left, texts: ["0", "0"] },
+    ...drawn.map((column, index) => ({ column: index, x: left + (column.cells[0].value ?? 0) / span3 * track, texts: column.cells.map((cell2) => cellText(cell2.value)) }))
+  ];
+  const repeat = marks.map((mark, index) => marks.slice(0, index).some((other) => Math.abs(other.x - mark.x) < 0.5 && other.texts.join("|") === mark.texts.join("|")));
+  const written = marks.map((_, index) => index).filter((index) => !repeat[index]);
+  const placed = spreadLabels(written.map((index) => ({ x: marks[index].x, width: Math.max(...marks[index].texts.map((text6) => tapeTextWidth(text6, LINE_FONT))) })), left - 12, right + 8, LINE_FONT);
+  const labelX = marks.map((mark) => mark.x);
+  written.forEach((index, place5) => {
+    labelX[index] = placed.at[place5];
+  });
+  marks.forEach((mark, index) => {
+    if (repeat[index])
+      labelX[index] = labelX[marks.findIndex((other) => Math.abs(other.x - mark.x) < 0.5 && other.texts.join("|") === mark.texts.join("|"))];
+  });
+  const ticks = marks.map((mark, index) => ({ column: mark.column, x: mark.x, labelX: labelX[index], repeat: repeat[index] }));
+  const arcs = drawn.slice(1).map((_, index) => ({ from: ticks[index + 1].x, to: ticks[index + 2].x }));
+  const factorPlaces = spreadLabels(arcs.map((arc, index) => ({ x: (arc.from + arc.to) / 2, width: tapeTextWidth(picture.factors[index] ?? "", FACTOR_FONT) })), left - 12, right + 8, FACTOR_FONT);
+  return {
+    picture: "ratio_table",
+    layout: "double_number_line",
+    width: TAPE_WIDTH,
+    height: y2 + 46,
+    labelsRight: left - 14,
+    labels,
+    lines: [{ x1: left, x2: right, y: y1 }, { x1: left, x2: right, y: y2 }],
+    ticks,
+    top: y1 - 30,
+    bottom: y2 + 30,
+    fontSize: placed.font,
+    factors: arcs.map((arc, index) => ({ ...arc, y: y1 - 48, textX: factorPlaces.at[index] })),
+    spread: ticks.some((tick) => !tick.repeat && Math.abs(tick.labelX - tick.x) > 0.5)
+  };
+}
+function planRatioLineLabels(picture) {
+  return { spread: planRatioLine(picture).spread };
+}
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/part-whole-component.js
 var PART_WHOLE_COMPONENT_ID = "math/part_whole";
@@ -13381,15 +13614,26 @@ var SHARED = [
   { name: "show_facts", meaning: "the related addition and subtraction facts written under the diagram", type: "boolean", required: false, default: false, access: "adjustable" },
   { name: "label", meaning: "what the numbers count", type: "text", required: false, allowed: { max_length: COUNTERS_LABEL_LENGTH }, access: "hidden" }
 ];
+var PART_WHOLE_LAYOUT_PARAMETER = {
+  name: "layout",
+  meaning: "how it is drawn: a number bond, or a bar cut into the parts under the whole's bar",
+  type: "choice",
+  required: false,
+  default: "bond",
+  allowed: { choices: ["bond", "bar"] },
+  access: "hidden",
+  since: TAPE_COMPONENTS_PLUGIN_VERSION
+};
 var SIGNATURE8 = [
   { name: "given", meaning: "which facts the question gives: the parts, or the whole and one part", type: "choice", required: true, default: "parts", allowed: { choices: ["parts", "whole_and_part"] }, access: "hidden" },
   PART_WHOLE_PARTS_PARAMETER,
   PART_WHOLE_WHOLE_PARAMETER,
   PART_WHOLE_PART_PARAMETER,
-  ...SHARED
+  ...SHARED,
+  PART_WHOLE_LAYOUT_PARAMETER
 ];
 var rowsOf4 = (args) => Array.isArray(args.parts) ? args.parts : [];
-var known = (value2) => ({ value: value2, unknown: false });
+var known2 = (value2) => ({ value: value2, unknown: false });
 function relatedFacts(parts, whole6) {
   if (parts.length === 2) {
     const [a, b] = parts;
@@ -13398,14 +13642,14 @@ function relatedFacts(parts, whole6) {
   return [[...parts.flatMap((part, index) => index ? ["+", part] : [part]), "=", whole6]];
 }
 function partsBody(parts) {
-  const shown = parts.map(known);
+  const shown = parts.map(known2);
   const whole6 = { value: parts.reduce((sum, part) => sum + part, 0), unknown: true };
   return { whole: whole6, parts: shown, too_big: false, equations: relatedFacts(shown, whole6) };
 }
 function missingPartBody(whole6, part) {
   const tooBig = part > whole6;
-  const shown = [known(part), { value: tooBig ? null : whole6 - part, unknown: true }];
-  return { whole: known(whole6), parts: shown, too_big: tooBig, equations: tooBig ? [] : relatedFacts(shown, known(whole6)) };
+  const shown = [known2(part), { value: tooBig ? null : whole6 - part, unknown: true }];
+  return { whole: known2(whole6), parts: shown, too_big: tooBig, equations: tooBig ? [] : relatedFacts(shown, known2(whole6)) };
 }
 var givenOf = (args) => args.given === "whole_and_part" ? "whole_and_part" : "parts";
 var numberOf2 = (value2) => typeof value2 === "number" && Number.isFinite(value2) ? value2 : 0;
@@ -13424,7 +13668,27 @@ function planPartWholeFrame(numbers) {
     step *= 10;
   return { max, step };
 }
+function settleWidened(result, previous, lesson) {
+  const already = previous?.widened === true;
+  const kept = already ? { frame: { ...result.frame, widened: true }, records: result.records } : result;
+  if (lesson.layout !== "bar")
+    return kept;
+  const picture = derivePartWhole(lesson);
+  const widened = planPartWholeBar(picture).widened;
+  if (!widened.length)
+    return kept;
+  const frame = { ...result.frame, widened: true };
+  if (already)
+    return { frame, records: result.records };
+  return {
+    frame,
+    records: [...result.records, { field: "widened", from: { widened: false }, to: { widened: true, parts: widened.map((index) => index + 1) }, reason: "a part too narrow for its number on the bar: drawn wide enough to write it" }]
+  };
+}
 function settle8(args, previous, lesson) {
+  return settleWidened(settleReach(args, previous, lesson), previous, lesson ?? args);
+}
+function settleReach(args, previous, lesson) {
   const planned = planPartWholeFrame(lessonNumbers(lesson ?? args));
   if (!previous)
     return { frame: planned, records: [] };
@@ -13452,17 +13716,18 @@ function derivePartWhole(args) {
     ...body(args),
     reveal: args.reveal === true,
     show_facts: args.show_facts === true,
-    ...typeof args.label === "string" ? { label: args.label } : {}
+    ...typeof args.label === "string" ? { label: args.label } : {},
+    ...args.layout === "bar" ? { layout: "bar" } : {}
   };
 }
 var termText = (term) => typeof term === "string" ? term : term.value === null ? "" : countText(term.value);
 var equationText = (terms) => terms.map(termText).join(" ");
 function facts7(args) {
   const picture = derivePartWhole(args);
-  const worked = picture.given === "parts" ? { name: "whole", value: picture.whole.value, text: countText(picture.whole.value), meaning: "the whole: the parts added together" } : picture.too_big ? { name: "missing_part", value: null, text: "", meaning: "none: the given part is larger than the whole, and the card says so" } : { name: "missing_part", value: picture.parts[1].value, text: countText(picture.parts[1].value), meaning: "the other part: the whole less the given part" };
+  const worked2 = picture.given === "parts" ? { name: "whole", value: picture.whole.value, text: countText(picture.whole.value), meaning: "the whole: the parts added together" } : picture.too_big ? { name: "missing_part", value: null, text: "", meaning: "none: the given part is larger than the whole, and the card says so" } : { name: "missing_part", value: picture.parts[1].value, text: countText(picture.parts[1].value), meaning: "the other part: the whole less the given part" };
   const written = picture.equations.map(equationText).join("; ");
   return [
-    worked,
+    worked2,
     {
       name: "facts",
       value: written || null,
@@ -13478,7 +13743,7 @@ var PART_WHOLE_COMPONENT = {
   plugin: { id: "math", version: COUNTERS_COMPONENTS_PLUGIN_VERSION },
   meaning: "a part-whole diagram (number bond): a whole joined to two or three parts, the number the question asks for worked out by the program",
   signature: SIGNATURE8,
-  labels: { parts: "\u6BCF\u4E2A\u90E8\u5206", "parts.*": "\u7B2C {n} \u90E8\u5206", whole: "\u6574\u4F53", part: "\u5DF2\u77E5\u7684\u90E8\u5206", reveal: "\u5199\u51FA\u7B54\u6848", show_facts: "\u5199\u51FA\u76F8\u5173\u7684\u7B97\u5F0F" },
+  labels: { parts: "\u6BCF\u4E2A\u90E8\u5206", "parts.*": "\u7B2C {n} \u90E8\u5206", whole: "\u6574\u4F53", part: "\u90E8\u5206", reveal: "\u5199\u51FA\u7B54\u6848", show_facts: "\u5199\u51FA\u7B97\u5F0F" },
   // Everything within the signature's allowed values is drawn; a part larger than the whole is stated, never refused.
   valid: () => true,
   settle: settle8,
@@ -13487,11 +13752,440 @@ var PART_WHOLE_COMPONENT = {
   facts: facts7
 };
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/compare-bars-component.js
+var COMPARE_BARS_COMPONENT_ID = "math/compare_bars";
+var COMPARE_BARS_COMPONENT_FEATURE = "plugin:math/compare-bars@1";
+var amount = (name, meaning, extra = {}) => ({
+  name,
+  meaning,
+  type: "number",
+  required: false,
+  allowed: { min: 0, max: TAPE_MAX },
+  access: "adjustable",
+  ...extra
+});
+var SIGNATURE9 = [
+  { name: "given", meaning: "which facts the question gives: both amounts, or the first amount and the difference", type: "choice", required: true, default: "amounts", allowed: { choices: ["amounts", "difference"] }, access: "hidden" },
+  amount("first", "the first amount, to two decimal places", { required: true, default: 12 }),
+  amount("second", "the second amount, to two decimal places; the program works out the difference", { required_when: { parameter: "given", equals: "amounts" } }),
+  amount("difference", "how much more or fewer the second amount is than the first, to two decimal places; the program works out the second", { required_when: { parameter: "given", equals: "difference" } }),
+  { name: "direction", meaning: "whether the second amount is more or fewer than the first", type: "choice", required: false, allowed: { choices: ["more", "fewer"] }, access: "hidden", required_when: { parameter: "given", equals: "difference" } },
+  { name: "reveal", meaning: "the worked-out number written, instead of ?", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "show_sentence", meaning: "the subtraction or addition and the comparison (12 > 7) written under the bars", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "first_label", meaning: "what the first bar stands for", type: "text", required: false, allowed: { max_length: TAPE_LABEL_LENGTH }, access: "hidden" },
+  { name: "second_label", meaning: "what the second bar stands for", type: "text", required: false, allowed: { max_length: TAPE_LABEL_LENGTH }, access: "hidden" },
+  { name: "unit", meaning: "the unit written after each amount (cm, kg)", type: "text", required: false, allowed: { max_length: TAPE_UNIT_LENGTH }, access: "hidden" }
+];
+var givenOf2 = (args) => args.given === "difference" ? "difference" : "amounts";
+var directionOf = (args) => args.direction === "fewer" ? "fewer" : "more";
+function compareBarsBody(args) {
+  const first = finiteOr(args.first, 0);
+  if (givenOf2(args) === "amounts") {
+    const second2 = finiteOr(args.second, 0);
+    const difference2 = Math.abs(hundredths(first) - hundredths(second2)) / 100;
+    const a2 = known(first), b2 = known(second2), d2 = worked(difference2);
+    const relation2 = second2 > first ? "more" : second2 < first ? "fewer" : "equal";
+    const equation = relation2 === "more" ? [b2, "\u2212", a2, "=", d2] : [a2, "\u2212", b2, "=", d2];
+    return { first: a2, second: b2, difference: d2, relation: relation2, equation, comparison: [a2, relation2 === "more" ? "<" : relation2 === "fewer" ? ">" : "=", b2] };
+  }
+  const difference = finiteOr(args.difference, 0), direction = directionOf(args);
+  const second = Math.max(0, hundredths(first) + (direction === "more" ? 1 : -1) * hundredths(difference)) / 100;
+  const a = known(first), d = known(difference), b = worked(second);
+  const relation = difference === 0 ? "equal" : direction;
+  return {
+    first: a,
+    second: b,
+    difference: d,
+    relation,
+    equation: [a, direction === "more" ? "+" : "\u2212", d, "=", b],
+    comparison: [a, relation === "more" ? "<" : relation === "fewer" ? ">" : "=", b]
+  };
+}
+function drawnAmounts(args) {
+  const body2 = compareBarsBody(args);
+  return [body2.first.value ?? 0, body2.second.value ?? 0];
+}
+var lessonNumbers2 = (args) => givenOf2(args) === "amounts" ? [finiteOr(args.first, 0), finiteOr(args.second, 0)] : [finiteOr(args.first, 0), finiteOr(args.difference, 0)];
+function settle9(args, previous, lesson) {
+  const own = lesson ?? args;
+  const { reach, records } = settleTapeReach(planTapeReach(lessonNumbers2(own)), previous);
+  const span3 = Math.max(Number(previous?.span ?? 0) || 0, ...drawnAmounts(own));
+  return { frame: { ...reach, span: span3 > 0 ? span3 : 1 }, records };
+}
+function limits9(args, frame, address) {
+  const name = address.parameter.name;
+  const fewer = givenOf2(args) === "difference" && directionOf(args) === "fewer";
+  const reach = tapeSlider(frame);
+  if (name === "first")
+    return fewer ? { ...reach, min: Math.min(reach.max, finiteOr(args.difference, 0)) } : reach;
+  if (name === "second")
+    return givenOf2(args) === "amounts" ? reach : void 0;
+  if (name === "difference")
+    return givenOf2(args) === "difference" ? fewer ? { ...reach, max: Math.max(reach.min, Math.min(reach.max, finiteOr(args.first, 0))) } : reach : void 0;
+  if (name === "reveal" || name === "show_sentence")
+    return { type: "boolean" };
+  return void 0;
+}
+function valid(args) {
+  const decimals = decimalsRefusal([["first", args.first], ["second", args.second], ["difference", args.difference]]);
+  if (decimals)
+    return decimals;
+  if (givenOf2(args) === "difference" && directionOf(args) === "fewer" && finiteOr(args.difference, 0) > finiteOr(args.first, 0)) {
+    return { reason: "'fewer' by more than the first amount would make the second amount below 0" };
+  }
+  return true;
+}
+function deriveCompareBars(written, frame = {}) {
+  const args = { ...written };
+  for (const name of ["first", "second", "difference"])
+    if (name in args)
+      args[name] = heldAmount(args[name], frame.step);
+  const text6 = (name) => typeof args[name] === "string" ? { [name]: args[name] } : {};
+  return {
+    picture: "compare_bars",
+    given: givenOf2(args),
+    ...compareBarsBody(args),
+    span: Number(frame.span) > 0 ? Number(frame.span) : Math.max(1, ...drawnAmounts(args)),
+    reveal: args.reveal === true,
+    show_sentence: args.show_sentence === true,
+    ...text6("first_label"),
+    ...text6("second_label"),
+    ...text6("unit")
+  };
+}
+function tapeTermText(term, unit5) {
+  return typeof term === "string" ? term : term.value === null ? "" : withUnit(amountText(term.value), unit5);
+}
+var tapeTermsText = (terms, unit5) => terms.map((term) => tapeTermText(term, unit5)).join(" ");
+function facts8(args) {
+  const picture = deriveCompareBars(args);
+  const unit5 = picture.unit;
+  const sentence = [picture.equation, picture.comparison].map((terms) => tapeTermsText(terms, unit5)).join("; ");
+  const workedOut = picture.given === "amounts" ? { name: "difference", value: picture.difference.value, text: tapeTermText(picture.difference, unit5), meaning: "how much more the larger amount is than the smaller" } : { name: "second", value: picture.second.value, text: tapeTermText(picture.second, unit5), meaning: `the second amount: the first ${picture.relation === "fewer" ? "less" : "and"} the difference` };
+  return [workedOut, { name: "sentence", value: sentence || null, text: sentence, meaning: "the subtraction or addition and the comparison, as the card writes them" }];
+}
+var COMPARE_BARS_COMPONENT = {
+  id: COMPARE_BARS_COMPONENT_ID,
+  major: 1,
+  feature: COMPARE_BARS_COMPONENT_FEATURE,
+  plugin: { id: "math", version: TAPE_COMPONENTS_PLUGIN_VERSION },
+  meaning: "two bars lined up at the left with the difference between them marked; the number the question asks for worked out by the program",
+  signature: SIGNATURE9,
+  labels: { first: "\u7B2C\u4E00\u4E2A\u6570", second: "\u7B2C\u4E8C\u4E2A\u6570", difference: "\u76F8\u5DEE", reveal: "\u5199\u51FA\u7B54\u6848", show_sentence: "\u5199\u51FA\u7B97\u5F0F" },
+  valid,
+  settle: settle9,
+  limits: limits9,
+  derive: (args, frame) => deriveCompareBars(args, frame),
+  facts: facts8
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/unit-bars-component.js
+var UNIT_BARS_COMPONENT_ID = "math/unit_bars";
+var UNIT_BARS_COMPONENT_FEATURE = "plugin:math/unit-bars@1";
+var UNIT_BARS_MAX_UNITS = 20;
+var GIVEN = ["total", "bar", "difference", "unit"];
+var SIGNATURE10 = [
+  {
+    name: "bars",
+    meaning: "the bars, one to three, top to bottom: how many equal units each has",
+    type: "rows",
+    required: true,
+    default: [{ name: "r1", units: 5 }],
+    allowed: { min_rows: 1, max_rows: 3 },
+    access: "hidden",
+    rows: { fields: [
+      { name: "units", meaning: "how many equal units the bar has", type: "integer", required: true, allowed: { min: 1, max: UNIT_BARS_MAX_UNITS }, access: "adjustable" },
+      { name: "label", meaning: "what the bar stands for", type: "text", required: false, allowed: { max_length: TAPE_LABEL_LENGTH }, access: "hidden" }
+    ] }
+  },
+  { name: "given", meaning: "which value the question gives: the total of all the bars, one bar, the difference between the first two bars, or one unit", type: "choice", required: true, default: "total", allowed: { choices: GIVEN }, access: "hidden" },
+  { name: "known_bar", meaning: "which bar's value is given, counted from the top", type: "integer", required: false, allowed: { min: 1, max: 3 }, access: "hidden", required_when: { parameter: "given", equals: "bar" } },
+  { name: "value", meaning: "the given value, to two decimal places; the program works out one unit and every bar", type: "number", required: true, default: 40, allowed: { min: 0, max: TAPE_MAX }, access: "adjustable" },
+  { name: "shaded", meaning: "units shaded in the first bar, from the left: a fraction or percent of it", type: "integer", required: false, default: 0, allowed: { min: 0, max: UNIT_BARS_MAX_UNITS }, access: "adjustable" },
+  { name: "reveal", meaning: "one unit's value and every bar's value written, instead of ?", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "unit_labels", meaning: "each unit labelled with its value, or as a percent of the first bar (the first bar is 100%)", type: "choice", required: false, default: "values", allowed: { choices: ["values", "percents"] }, access: "hidden" },
+  { name: "unit", meaning: "the unit written after each value (cm, kg)", type: "text", required: false, allowed: { max_length: TAPE_UNIT_LENGTH }, access: "hidden" }
+];
+var rowsOf5 = (args) => Array.isArray(args.bars) ? args.bars : [];
+var unitsOf = (args) => rowsOf5(args).map((row) => Math.max(1, Math.round(finiteOr(row.units, 1))));
+var givenOf3 = (args) => GIVEN.includes(args.given) ? args.given : "total";
+var knownBarOf = (args, bars) => Math.min(bars, Math.max(1, Math.round(finiteOr(args.known_bar, 1))));
+var shadedOf = (args, first) => Math.min(first, Math.max(0, Math.round(finiteOr(args.shaded, 0))));
+function unitBarsUnit(units, given, value2, knownBar = 1) {
+  const over = given === "total" ? units.reduce((sum, each) => sum + each, 0) : given === "bar" ? units[knownBar - 1] ?? 1 : given === "difference" ? Math.abs((units[0] ?? 0) - (units[1] ?? 0)) : 1;
+  return { unit: over > 0 ? value2 / over : null, over };
+}
+function deriveUnitBars(args, frame = {}) {
+  const units = unitsOf(args), given = givenOf3(args), value2 = finiteOr(heldAmount(args.value, frame.step), 0);
+  const knownBar = given === "bar" ? knownBarOf(args, units.length) : void 0;
+  const { unit: unit5, over } = unitBarsUnit(units, given, value2, knownBar);
+  const barValue = (count) => unit5 === null ? null : count * value2 / over;
+  const bars = rowsOf5(args).map((row, index) => {
+    const count = units[index];
+    const isKnown = given === "bar" && knownBar === index + 1;
+    return { units: count, ...typeof row.label === "string" ? { label: row.label } : {}, value: isKnown ? known(value2) : worked(barValue(count)) };
+  });
+  const sum = units.reduce((total, each) => total + each, 0);
+  const shaded = shadedOf(args, units[0] ?? 1);
+  return {
+    picture: "unit_bars",
+    given,
+    ...knownBar ? { known_bar: knownBar } : {},
+    bars,
+    unit_value: given === "unit" ? known(value2) : worked(unit5),
+    total: given === "total" ? known(value2) : worked(barValue(sum)),
+    ...given === "difference" ? { difference: known(value2) } : {},
+    shaded,
+    shaded_value: worked(barValue(shaded)),
+    unit_labels: args.unit_labels === "percents" ? "percents" : "values",
+    unit_percent: 100 / (units[0] ?? 1),
+    room: Math.max(1, Number(frame.room) || 0, ...units),
+    reveal: args.reveal === true,
+    ...typeof args.unit === "string" ? { unit: args.unit } : {}
+  };
+}
+function settle10(args, previous, lesson) {
+  const own = lesson ?? args;
+  const { reach, records } = settleTapeReach(planTapeReach([finiteOr(own.value, 0)]), previous);
+  const room2 = Math.max(Number(previous?.room ?? 0) || 0, ...unitsOf(own));
+  const bounds2 = {};
+  const first = unitsOf(own)[0] ?? 1;
+  if (typeof own.shaded === "number" && own.shaded > first)
+    bounds2.shaded = { written: own.shaded, drawn: first };
+  const settled = settleBounds({ ...previous ?? {}, ...reach, room: room2 }, previous, bounds2, () => "more units shaded than the first bar has: every unit is shaded");
+  return { frame: settled.frame, records: [...records, ...settled.records] };
+}
+function dependents(args, changed) {
+  const records = [];
+  if (changed === void 0 || !changed.startsWith("bars"))
+    return { args, records };
+  const first = unitsOf(args)[0] ?? 1;
+  return { args: settleDependent(args, records, "shaded", (value2) => Math.min(value2, first), "fewer units in the first bar than were shaded: every unit is shaded"), records };
+}
+function limits10(args, frame, address) {
+  const name = address.parameter.name;
+  if (address.row)
+    return address.row.field.name === "units" ? { type: "integer", min: 1, max: UNIT_BARS_MAX_UNITS } : void 0;
+  if (name === "value")
+    return tapeSlider(frame);
+  if (name === "shaded")
+    return { type: "integer", min: 0, max: unitsOf(args)[0] ?? 1 };
+  if (name === "reveal")
+    return { type: "boolean" };
+  return void 0;
+}
+function valid2(args) {
+  const decimals = decimalsRefusal([["value", args.value]]);
+  if (decimals)
+    return decimals;
+  const units = unitsOf(args), given = givenOf3(args);
+  if (given === "difference") {
+    if (units.length < 2)
+      return { reason: "the difference given needs two bars: the difference is between the first two" };
+    if (units[0] === units[1])
+      return { reason: "the first two bars have as many units: there is no difference to find one unit from" };
+  }
+  if (given === "bar" && finiteOr(args.known_bar, 1) > units.length)
+    return { reason: `'known_bar' is ${String(args.known_bar)}, but there ${units.length === 1 ? "is 1 bar" : `are ${units.length} bars`}` };
+  return true;
+}
+function facts9(args) {
+  const picture = deriveUnitBars(args);
+  const text6 = (number) => number.value === null ? "" : withUnit(amountText(number.value), picture.unit);
+  const fact = (name, number, meaning) => ({ name, value: number.value, text: text6(number), meaning });
+  return [
+    fact("unit_value", picture.unit_value, "one unit's value"),
+    ...picture.bars.map((bar, index) => fact(`bar_${index + 1}`, bar.value, `bar ${index + 1}${bar.label ? ` (${bar.label})` : ""}: its ${bar.units} units`)),
+    fact("total", picture.total, "all the bars together"),
+    ...picture.shaded > 0 ? [fact("shaded_value", picture.shaded_value, `the ${picture.shaded} shaded units of the first bar's ${picture.bars[0]?.units ?? 1}`)] : []
+  ];
+}
+var UNIT_BARS_COMPONENT = {
+  id: UNIT_BARS_COMPONENT_ID,
+  major: 1,
+  feature: UNIT_BARS_COMPONENT_FEATURE,
+  plugin: { id: "math", version: TAPE_COMPONENTS_PLUGIN_VERSION },
+  meaning: "one to three bars made of equal units with one value known; the program works out one unit, every bar and the total",
+  signature: SIGNATURE10,
+  labels: { bars: "\u6BCF\u6761\u7684\u4EFD\u6570", "bars.*": "\u7B2C {n} \u6761", value: "\u5DF2\u77E5\u7684\u6570", shaded: "\u6D82\u8272\u4EFD\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: valid2,
+  settle: settle10,
+  dependents,
+  limits: limits10,
+  derive: (args, frame) => deriveUnitBars(args, frame),
+  facts: facts9
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/ratio-table-component.js
+var RATIO_TABLE_COMPONENT_ID = "math/ratio_table";
+var RATIO_TABLE_COMPONENT_FEATURE = "plugin:math/ratio-table@1";
+var RATIO_TABLE_MAX_ROWS = 8;
+var SIGNATURE11 = [
+  {
+    name: "quantities",
+    meaning: "the base ratio, two or three quantities in order (3 : 5; 1 km : 1000 m)",
+    type: "rows",
+    required: true,
+    default: [{ name: "r1", base: 3 }, { name: "r2", base: 5 }],
+    allowed: { min_rows: 2, max_rows: 3 },
+    access: "hidden",
+    rows: { fields: [
+      { name: "base", meaning: "this quantity in the base ratio, above 0, to two decimal places", type: "number", required: true, allowed: { min: 0.01, max: TAPE_MAX }, access: "adjustable" },
+      { name: "label", meaning: "what the quantity is (cups of flour, km)", type: "text", required: false, allowed: { max_length: TAPE_LABEL_LENGTH }, access: "hidden" }
+    ] }
+  },
+  {
+    name: "rows",
+    meaning: "the columns after the base ratio, one to eight: each column's first quantity; the program works out the others",
+    type: "rows",
+    required: true,
+    default: [{ name: "r1", value: 6 }, { name: "r2", value: 9 }],
+    allowed: { min_rows: 1, max_rows: RATIO_TABLE_MAX_ROWS },
+    access: "hidden",
+    rows: { fields: [{ name: "value", meaning: "the column's first quantity, to two decimal places", type: "number", required: true, allowed: { min: 0, max: TAPE_MAX }, access: "adjustable" }] }
+  },
+  { name: "layout", meaning: "how it is drawn: a table, or a double number line (two quantities only)", type: "choice", required: false, default: "table", allowed: { choices: ["table", "double_number_line"] }, access: "hidden" },
+  { name: "shown", meaning: "columns written so far after the base ratio; all when left out", type: "integer", required: false, allowed: { min: 0, max: RATIO_TABLE_MAX_ROWS }, access: "adjustable" },
+  { name: "reveal", meaning: "the worked-out cells written; off: ? until revealed", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "show_factors", meaning: "the factor from each column to the next written (\xD73, \xF72)", type: "boolean", required: false, default: false, access: "adjustable" }
+];
+var quantitiesOf = (args) => Array.isArray(args.quantities) ? args.quantities : [];
+var valuesOf2 = (args) => (Array.isArray(args.rows) ? args.rows : []).map((row) => Math.max(0, finiteOr(row.value, 0)));
+var basesOf = (args) => quantitiesOf(args).map((row) => finiteOr(row.base, 1));
+var layoutOf = (args) => args.layout === "double_number_line" ? "double_number_line" : "table";
+var shownOf5 = (args) => Math.min(valuesOf2(args).length, Math.max(0, Math.round(finiteOr(args.shown, valuesOf2(args).length))));
+function ratioFactorText(from, to) {
+  if (!(from > 0))
+    return null;
+  const factor = to / from;
+  const written = (sign, value2) => inHundredths(value2) ? `${sign}${amountText(value2)}` : `\u2248 ${sign}${amountText(value2).replace(/^≈ /u, "")}`;
+  if (factor === 0)
+    return "\xD70";
+  if (factor >= 1)
+    return written("\xD7", factor);
+  const inverse = 1 / factor;
+  if (Math.abs(inverse - Math.round(inverse)) < 1e-9)
+    return `\xF7${Math.round(inverse)}`;
+  return inHundredths(factor) ? `\xD7${amountText(factor)}` : written("\xF7", inverse);
+}
+function ratioColumns(bases, values) {
+  const first = bases[0] > 0 ? bases[0] : 1;
+  return [
+    { cells: bases.map(known) },
+    ...values.map((value2) => ({ cells: bases.map((base, index) => index === 0 ? known(value2) : worked(value2 * base / first)) }))
+  ];
+}
+var quantityReach = (frame, index) => {
+  const each = Array.isArray(frame.quantity_reach) ? frame.quantity_reach[index - 1] : void 0;
+  return each && typeof each === "object" && !Array.isArray(each) ? each : void 0;
+};
+function held(args, frame) {
+  const quantities = quantitiesOf(args).map((row, index) => ({ ...row, base: heldAmount(row.base, index === 0 ? frame.step : quantityReach(frame, index)?.step) }));
+  const rows = Array.isArray(args.rows) ? args.rows : [];
+  return { ...args, quantities, rows: rows.map((row) => ({ ...row, value: heldAmount(row.value, frame.step) })) };
+}
+function deriveRatioTable(written, frame = {}) {
+  const args = held(written, frame);
+  const bases = basesOf(args), values = valuesOf2(args);
+  const columns = ratioColumns(bases, values);
+  const firsts = [bases[0] ?? 1, ...values];
+  return {
+    picture: "ratio_table",
+    layout: layoutOf(args),
+    labels: quantitiesOf(args).map((row) => typeof row.label === "string" ? row.label : void 0),
+    columns,
+    shown: shownOf5(args),
+    factors: firsts.slice(1).map((to, index) => ratioFactorText(firsts[index], to)),
+    span: Number(frame.span) > 0 ? Number(frame.span) : Math.max(1e-9, ...firsts),
+    reveal: args.reveal !== false,
+    show_factors: args.show_factors === true
+  };
+}
+function settle11(args, previous, lesson) {
+  const own = lesson ?? args;
+  const firsts = [basesOf(own)[0] ?? 1, ...valuesOf2(own)];
+  const { reach, records } = settleTapeReach(planTapeReach(firsts), previous);
+  const others = basesOf(own).slice(1).map((base, index) => {
+    const settled2 = settleTapeReach(planTapeReach([base]), previous ? quantityReach(previous, index + 1) : void 0);
+    return { reach: settled2.reach, records: settled2.records.map((record11) => ({ ...record11, field: `quantity_${index + 2}_reach` })) };
+  });
+  const span3 = Math.max(Number(previous?.span ?? 0) || 0, ...firsts);
+  const bounds2 = {};
+  if (typeof own.shown === "number" && own.shown > valuesOf2(own).length)
+    bounds2.shown = { written: own.shown, drawn: valuesOf2(own).length };
+  const settled = settleBounds({ ...previous ?? {}, ...reach, quantity_reach: others.map((each) => each.reach), span: span3 > 0 ? span3 : 1 }, previous, bounds2, () => "more columns shown than there are: every column is shown");
+  const frame = settled.frame;
+  const all2 = [...records, ...others.flatMap((each) => each.records), ...settled.records];
+  if (layoutOf(own) === "double_number_line") {
+    const spread = planRatioLineLabels(deriveRatioTable({ ...own, reveal: true, shown: valuesOf2(own).length }, frame)).spread;
+    if (spread && previous?.spread !== true)
+      all2.push({ field: "spread", from: { spread: false }, to: { spread: true }, reason: "ticks close together on the double number line: their numbers are spread apart, each joined to its tick" });
+    if (spread)
+      frame.spread = true;
+  }
+  return { frame, records: all2 };
+}
+function limits11(args, frame, address) {
+  const name = address.parameter.name;
+  if (address.row) {
+    if (address.row.field.name === "base") {
+      const index = quantitiesOf(args).findIndex((row) => row.name === address.row.name);
+      return tapeSlider(index > 0 ? quantityReach(frame, index) ?? planTapeReach([basesOf(args)[index] ?? 1]) : frame, "step");
+    }
+    if (address.row.field.name === "value")
+      return tapeSlider(frame);
+    return void 0;
+  }
+  if (name === "shown")
+    return { type: "integer", min: 0, max: valuesOf2(args).length };
+  if (name === "reveal" || name === "show_factors")
+    return { type: "boolean" };
+  return void 0;
+}
+function valid3(args) {
+  const decimals = decimalsRefusal([
+    ...quantitiesOf(args).map((row, index) => [`quantities ${index + 1} base`, row.base]),
+    ...(Array.isArray(args.rows) ? args.rows : []).map((row, index) => [`rows ${index + 1} value`, row.value])
+  ]);
+  if (decimals)
+    return decimals;
+  if (layoutOf(args) === "double_number_line" && quantitiesOf(args).length > 2) {
+    return { reason: "a double number line draws two quantities; three quantities are drawn as a table" };
+  }
+  return true;
+}
+var ratioColumnText = (column) => column.cells.map((cell2) => cell2.value === null ? "" : amountText(cell2.value)).join(" : ");
+function facts10(args) {
+  const picture = deriveRatioTable(args);
+  const pairs = picture.columns.map(ratioColumnText).join(" = ");
+  const bases = basesOf(args);
+  const rate = (bases[1] ?? 0) / (bases[0] ?? 1);
+  return [
+    { name: "pairs", value: pairs, text: pairs, meaning: "the base ratio and every column, as the card writes them" },
+    { name: "unit_rate", value: rate, text: amountText(rate), meaning: "the second quantity for one of the first" }
+  ];
+}
+var RATIO_TABLE_COMPONENT = {
+  id: RATIO_TABLE_COMPONENT_ID,
+  major: 1,
+  feature: RATIO_TABLE_COMPONENT_FEATURE,
+  plugin: { id: "math", version: TAPE_COMPONENTS_PLUGIN_VERSION },
+  meaning: "equivalent ratios as a table or a double number line: the base ratio, and each column's first quantity; the program works out the other cells",
+  signature: SIGNATURE11,
+  labels: { quantities: "\u57FA\u672C\u6BD4", "quantities.*": "\u7B2C {n} \u4E2A\u91CF", rows: "\u6BCF\u4E00\u5217", "rows.*": "\u7B2C {n} \u5217", shown: "\u753B\u51FA\u7684\u5217\u6570", reveal: "\u5199\u51FA\u7B54\u6848", show_factors: "\u5199\u51FA\u500D\u6570" },
+  valid: valid3,
+  settle: settle11,
+  unset: (args, address) => address.parameter.name === "shown" ? valuesOf2(args).length : void 0,
+  limits: limits11,
+  derive: (args, frame) => deriveRatioTable(args, frame),
+  facts: facts10
+};
+
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/equal-groups-component.js
 var EQUAL_GROUPS_COMPONENT_ID = "math/equal_groups";
 var EQUAL_GROUPS_COMPONENT_FEATURE = "plugin:math/equal-groups@1";
 var EQUAL_GROUPS_LIMITS = Object.freeze({ groups: 10, size: 12 });
-var SIGNATURE9 = [
+var SIGNATURE12 = [
   { name: "groups", meaning: "how many groups", type: "integer", required: true, default: 3, allowed: { min: 0, max: EQUAL_GROUPS_LIMITS.groups }, access: "adjustable" },
   { name: "size", meaning: "how many counters in each group", type: "integer", required: true, default: 4, allowed: { min: 0, max: EQUAL_GROUPS_LIMITS.size }, access: "adjustable" },
   { name: "layout", meaning: "the groups in rings, or as the rows of an array", type: "choice", required: false, default: "rings", allowed: { choices: ["rings", "array"] }, access: "hidden" },
@@ -13521,13 +14215,13 @@ function deriveEqualGroups(args) {
     ...typeof args.label === "string" ? { label: args.label } : {}
   };
 }
-function settle9(_args, previous, lesson) {
+function settle12(_args, previous, lesson) {
   const own = lesson ?? _args;
   const written = typeof own.shown === "number" ? own.shown : void 0;
   const bounds2 = written !== void 0 && written > groupsOf(own) ? { shown: { written, drawn: groupsOf(own) } } : {};
   return settleBounds({ ...previous ?? {} }, previous, bounds2, () => "more groups shown than there are: every group is drawn");
 }
-function limits9(args, _frame, address) {
+function limits12(args, _frame, address) {
   const name = address.parameter.name;
   if (name === "groups")
     return { type: "integer", min: 0, max: EQUAL_GROUPS_LIMITS.groups };
@@ -13539,7 +14233,7 @@ function limits9(args, _frame, address) {
     return { type: "boolean" };
   return void 0;
 }
-function facts8(args) {
+function facts11(args) {
   const total = groupsOf(args) * sizeOf(args), drawn = drawnOf(args);
   return [
     { name: "total", value: total, text: countText(total), meaning: "how many counters in all: the groups times the counters in each" },
@@ -13552,11 +14246,11 @@ var EQUAL_GROUPS_COMPONENT = {
   feature: EQUAL_GROUPS_COMPONENT_FEATURE,
   plugin: { id: "math", version: COUNTERS_COMPONENTS_PLUGIN_VERSION },
   meaning: "equal groups of counters in rings or as an array: a number of groups of one size, drawn group by group, the array turnable",
-  signature: SIGNATURE9,
+  signature: SIGNATURE12,
   labels: { groups: "\u7EC4\u6570", size: "\u6BCF\u7EC4\u51E0\u4E2A", turned: "\u8F6C\u8FC7\u6765", shown: "\u753B\u51FA\u7684\u7EC4\u6570", show_total: "\u5199\u51FA\u603B\u6570" },
   // Everything within the signature's allowed values is drawn; more groups shown than there are is settled.
   valid: () => true,
-  settle: settle9,
+  settle: settle12,
   // Fewer groups than those shown: every group is shown, and no more when groups are added again (review of #164).
   dependents: (args, changed) => {
     const records = [];
@@ -13564,16 +14258,16 @@ var EQUAL_GROUPS_COMPONENT = {
     return { args: next, records };
   },
   unset: (args, address) => address.parameter.name === "shown" ? groupsOf(args) : void 0,
-  limits: limits9,
+  limits: limits12,
   derive: (args) => deriveEqualGroups(args),
-  facts: facts8
+  facts: facts11
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/share-component.js
 var SHARE_COMPONENT_ID = "math/share";
 var SHARE_COMPONENT_FEATURE = "plugin:math/share@1";
 var SHARE_LIMITS = Object.freeze({ total: 144, count: 12 });
-var SIGNATURE10 = [
+var SIGNATURE13 = [
   { name: "total", meaning: "how many counters are shared", type: "integer", required: true, default: 12, allowed: { min: 0, max: SHARE_LIMITS.total }, access: "adjustable" },
   { name: "by", meaning: "which fact the question gives: the number of groups, or the size of a group", type: "choice", required: true, default: "groups", allowed: { choices: ["groups", "group_size"] }, access: "hidden" },
   { name: "count", meaning: "the number of groups, or the counters in a group, as by says", type: "integer", required: true, default: 3, allowed: { min: 1, max: SHARE_LIMITS.count }, access: "adjustable" },
@@ -13626,7 +14320,7 @@ function deriveShare(args) {
     ...typeof args.label === "string" ? { label: args.label } : {}
   };
 }
-function settle10(args, previous, lesson) {
+function settle13(args, previous, lesson) {
   const own = lesson ?? args;
   const bounds2 = {};
   if (typeof own.dealt === "number" && own.dealt > totalOf2(own))
@@ -13635,7 +14329,7 @@ function settle10(args, previous, lesson) {
     bounds2.marked = { written: own.marked, drawn: splitOf(own).groups };
   return settleBounds({ ...previous ?? {} }, previous, bounds2, (name) => name === "dealt" ? "more dealt than the total: every counter is placed" : "more groups shaded than there are: every group is shaded");
 }
-function dependents(args, changed) {
+function dependents2(args, changed) {
   const records = [];
   let next = args;
   if (changed === "total")
@@ -13649,7 +14343,7 @@ function dependents(args, changed) {
   }
   return { args: next, records };
 }
-function limits10(args, _frame, address) {
+function limits13(args, _frame, address) {
   const name = address.parameter.name;
   if (name === "total")
     return { type: "integer", min: 0, max: SHARE_LIMITS.total };
@@ -13663,12 +14357,12 @@ function limits10(args, _frame, address) {
     return { type: "boolean" };
   return void 0;
 }
-function facts9(args) {
+function facts12(args) {
   const split = splitOf(args), marked = markedOf(args);
-  const worked = byOf(args) === "groups" ? { name: "per_group", value: split.per, text: countText(split.per), meaning: "how many counters each group gets" } : { name: "groups", value: split.groups, text: countText(split.groups), meaning: "how many whole groups the counters make" };
+  const worked2 = byOf(args) === "groups" ? { name: "per_group", value: split.per, text: countText(split.per), meaning: "how many counters each group gets" } : { name: "groups", value: split.groups, text: countText(split.groups), meaning: "how many whole groups the counters make" };
   const fraction3 = split.groups > 0 ? `${countText(marked)}/${countText(split.groups)}` : null;
   return [
-    worked,
+    worked2,
     { name: "left_over", value: split.left_over, text: countText(split.left_over), meaning: "how many counters are left over, set apart" },
     ...whole4(args.marked, 0) > 0 ? [{
       name: "marked_fraction",
@@ -13684,16 +14378,16 @@ var SHARE_COMPONENT = {
   feature: SHARE_COMPONENT_FEATURE,
   plugin: { id: "math", version: COUNTERS_COMPONENTS_PLUGIN_VERSION },
   meaning: "a total of counters shared equally into groups, dealt one at a time or a group at a time, any left over set apart; some groups shaded",
-  signature: SIGNATURE10,
-  labels: { total: "\u603B\u6570", count: "\u7EC4\u6570\u6216\u6BCF\u7EC4\u51E0\u4E2A", dealt: "\u653E\u51FA\u53BB\u7684\u4E2A\u6570", marked: "\u6D82\u8272\u7684\u7EC4\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
+  signature: SIGNATURE13,
+  labels: { total: "\u603B\u6570", count: "\u7EC4\u6570", "count?by=group_size": "\u6BCF\u7EC4\u51E0\u4E2A", dealt: "\u5DF2\u5206\u51FA", marked: "\u6D82\u8272\u7EC4\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
   // Everything within the signature's allowed values is drawn; more dealt or shaded than there is is settled.
   valid: () => true,
-  settle: settle10,
+  settle: settle13,
   unset: (args, address) => address.parameter.name === "dealt" ? totalOf2(args) : void 0,
-  dependents,
-  limits: limits10,
+  dependents: dependents2,
+  limits: limits13,
   derive: (args) => deriveShare(args),
-  facts: facts9
+  facts: facts12
 };
 
 // node_modules/octos-lesson-language/dist/packages/core/src/components.js
@@ -13711,7 +14405,11 @@ var FIRST_PARTY_COMPONENTS = Object.freeze([
   TEN_FRAME_COMPONENT,
   PART_WHOLE_COMPONENT,
   EQUAL_GROUPS_COMPONENT,
-  SHARE_COMPONENT
+  SHARE_COMPONENT,
+  // Tape diagrams, bar models and ratio tables (decision 0036): after every earlier component.
+  COMPARE_BARS_COMPONENT,
+  UNIT_BARS_COMPONENT,
+  RATIO_TABLE_COMPONENT
 ]);
 var ROW_NAME = /^[a-z][a-z0-9_]{0,15}$/;
 var COMPONENT_REFERENCE = /^([a-z][a-z0-9_]*\/[a-z][a-z0-9_]*)@([1-9][0-9]*)$/;
@@ -13987,21 +14685,21 @@ function parameterLimits(definition, card, path) {
   const address = parameterAddress(definition.signature, card.args, path);
   return definition.limits(card.args, card.frame, address);
 }
-function withinLimits(limits11, value2, parameter) {
-  if (limits11.type === "boolean")
+function withinLimits(limits14, value2, parameter) {
+  if (limits14.type === "boolean")
     return typeof value2 === "boolean";
-  if (limits11.type === "choice")
-    return typeof value2 === "string" && limits11.choices.includes(value2);
-  if (typeof value2 !== "number" || !Number.isFinite(value2) || value2 < limits11.min - 1e-9 || value2 > limits11.max + 1e-9)
+  if (limits14.type === "choice")
+    return typeof value2 === "string" && limits14.choices.includes(value2);
+  if (typeof value2 !== "number" || !Number.isFinite(value2) || value2 < limits14.min - 1e-9 || value2 > limits14.max + 1e-9)
     return false;
-  return limits11.type !== "integer" && parameter?.type !== "integer" || Number.isInteger(value2);
+  return limits14.type !== "integer" && parameter?.type !== "integer" || Number.isInteger(value2);
 }
-function onStep(limits11, value2) {
-  if (limits11.type !== "number" || !(limits11.step > 0))
+function onStep(limits14, value2) {
+  if (limits14.type !== "number" || !(limits14.step > 0))
     return true;
-  if (Math.abs(value2 - limits11.min) < 1e-9 || Math.abs(value2 - limits11.max) < 1e-9)
+  if (Math.abs(value2 - limits14.min) < 1e-9 || Math.abs(value2 - limits14.max) < 1e-9)
     return true;
-  const steps2 = (value2 - limits11.min) / limits11.step;
+  const steps2 = (value2 - limits14.min) / limits14.step;
   return Math.abs(steps2 - Math.round(steps2)) < 1e-6;
 }
 function effectiveValue(definition, args, address, frame) {
@@ -14021,8 +14719,8 @@ function componentTargetMet(card, path, value2, components = FIRST_PARTY_COMPONE
   }
   const current = effectiveValue(definition, card.args, address, card.frame);
   if (typeof current === "number" && typeof value2 === "number") {
-    const limits11 = definition.limits(card.args, card.frame, address);
-    const half = limits11?.type === "number" ? limits11.step / 2 : 0;
+    const limits14 = definition.limits(card.args, card.frame, address);
+    const half = limits14?.type === "number" ? limits14.step / 2 : 0;
     return Math.abs(current - value2) < half - 1e-9 || current === value2;
   }
   return current === value2;
@@ -14049,15 +14747,15 @@ function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPO
   } catch (error) {
     return { code: "type", reason: error.message };
   }
-  const limits11 = definition.limits(card.args, card.frame, address);
-  if (!limits11)
+  const limits14 = definition.limits(card.args, card.frame, address);
+  if (!limits14)
     return { code: "range", reason: `The learner cannot change '${address.path}' on this card` };
-  if (!withinLimits(limits11, value2, address.row?.field ?? address.parameter)) {
-    const span3 = limits11.type === "number" || limits11.type === "integer" ? `${limits11.min} to ${limits11.max}` : limits11.type === "choice" ? limits11.choices.join(", ") : "true or false";
+  if (!withinLimits(limits14, value2, address.row?.field ?? address.parameter)) {
+    const span3 = limits14.type === "number" || limits14.type === "integer" ? `${limits14.min} to ${limits14.max}` : limits14.type === "choice" ? limits14.choices.join(", ") : "true or false";
     return { code: "range", reason: `'${address.path}' can be set to ${span3} here, not ${JSON.stringify(value2)}` };
   }
-  if (!onStep(limits11, value2)) {
-    return { code: "step", reason: `'${address.path}' moves in steps of ${limits11.step} from ${limits11.min}; ${String(value2)} is between two` };
+  if (!onStep(limits14, value2)) {
+    return { code: "step", reason: `'${address.path}' moves in steps of ${limits14.step} from ${limits14.min}; ${String(value2)} is between two` };
   }
   const verdict = definition.valid(withParameter(card.args, address, value2));
   if (verdict !== true)
@@ -14420,9 +15118,9 @@ var PLACE_VALUE_TRADE_CARD = Object.freeze({
       if (text6)
         return text6;
     }
-    const words = PLACE_VALUE_TRADE_WORDS[lang];
-    const plain2 = reason === "not_down" ? words.refusal.nothing_yet : words.refusal[reason];
-    return typeof plain2 === "string" ? plain2 : words.other;
+    const words2 = PLACE_VALUE_TRADE_WORDS[lang];
+    const plain2 = reason === "not_down" ? words2.refusal.nothing_yet : words2.refusal[reason];
+    return typeof plain2 === "string" ? plain2 : words2.other;
   },
   language: placeValueTradeLanguage,
   changes: (before, after) => placeValueTradeChanges(before, after).map(({ place: place5, field, before: from, after: to }) => ({ place: placeValueTapIndex(place5), field, before: from, after: to })),
@@ -14654,8 +15352,8 @@ var PLACE_VALUE_TIMES_TEN_CARD = Object.freeze({
       if (text6)
         return text6;
     }
-    const words = PLACE_VALUE_TIMES_TEN_WORDS[lang];
-    return reason === "demonstrating" ? words.refusal.demonstrating : words.other;
+    const words2 = PLACE_VALUE_TIMES_TEN_WORDS[lang];
+    return reason === "demonstrating" ? words2.refusal.demonstrating : words2.other;
   },
   language: placeValueTimesTenLanguage,
   // A row set is a card-level field: its change is named by the field, at the card's first place.
@@ -14793,13 +15491,13 @@ var PLACE_VALUE_COMPARE_CARD = Object.freeze({
   },
   refusalText(reason, place5, language, state) {
     const lang = language === "zh-CN" ? "zh-CN" : "en-US";
-    const words = PLACE_VALUE_COMPARE_WORDS[lang];
+    const words2 = PLACE_VALUE_COMPARE_WORDS[lang];
     if (reason === "demonstrating")
-      return words.refusal.demonstrating;
+      return words2.refusal.demonstrating;
     if (!state)
-      return reason === "not_decided" ? words.lock : words.other;
+      return reason === "not_decided" ? words2.lock : words2.other;
     const tap2 = place5 >= 10 ? "sign" : reason === "not_same" ? "same" : reason === "no_judgement" ? "column" : "different";
-    return placeValueCompareRefusalText(state, { tap: tap2, place: place5 }, lang) || words.other;
+    return placeValueCompareRefusalText(state, { tap: tap2, place: place5 }, lang) || words2.other;
   },
   language: placeValueCompareLanguage,
   // The learner's fields are card-level: a change is named by the field, at the card's first place.
@@ -15045,8 +15743,10 @@ var MATH_PLUGIN_MANIFEST = {
   // player's 0.24.0 `geometry:line-circle-crossing` where a line meets a circle. 0.17.0: the solution-set component
   // `math/number_line_solution@1`, run by the player (decision 0032); its lessons require player 0.26.0. 0.19.0 (0.18.0
   // is the Fourier drawing's): counters and groups, the components `math/ten_frame@1`, `math/part_whole@1`,
-  // `math/equal_groups@1` and `math/share@1` (decision 0035); their lessons require player 0.26.0.
-  version: "0.19.0",
+  // `math/equal_groups@1` and `math/share@1` (decision 0035); their lessons require player 0.26.0. 0.20.0: tape
+  // diagrams, bar models and ratio tables, the components `math/compare_bars@1`, `math/unit_bars@1` and
+  // `math/ratio_table@1`, and `part_whole`'s `layout` (decision 0036); their lessons require player 0.26.0.
+  version: "0.20.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.4.0" },
   ollCore: ">=0.10.0"
@@ -16239,8 +16939,8 @@ function checkPlaceValueCompareBoundValues(content, path, declarations) {
 }
 function checkEachBoundVariable(content, path, declarations, fields, validate) {
   const bindings = Array.isArray(content.bindings) ? content.bindings : [];
-  const known2 = new Set(declarations.map((declaration) => declaration.as));
-  const referenced = new Set(bindings.flatMap((binding) => referencedMathVariables(String(binding.expression), known2)));
+  const known3 = new Set(declarations.map((declaration) => declaration.as));
+  const referenced = new Set(bindings.flatMap((binding) => referencedMathVariables(String(binding.expression), known3)));
   const withIds = structuredClone(content);
   for (const field of fields)
     if (Array.isArray(withIds[field]))
@@ -16378,11 +17078,11 @@ function checkPluginBoundValues(content, path, declarations, fields, validate) {
   const bindings = Array.isArray(content.bindings) ? content.bindings : [];
   if (!bindings.length)
     return;
-  const known2 = new Map(declarations.map((declaration) => [declaration.as, declaration]));
-  const referenced = [...new Set(bindings.flatMap((binding) => referencedMathVariables(String(binding.expression), known2.keys())))].slice(0, 4);
+  const known3 = new Map(declarations.map((declaration) => [declaration.as, declaration]));
+  const referenced = [...new Set(bindings.flatMap((binding) => referencedMathVariables(String(binding.expression), known3.keys())))].slice(0, 4);
   let combinations2 = [{}];
   for (const variable of referenced) {
-    const { min, max, initial } = known2.get(variable);
+    const { min, max, initial } = known3.get(variable);
     combinations2 = combinations2.flatMap((combination) => [.../* @__PURE__ */ new Set([min, max, initial])].map((value2) => ({ ...combination, [variable]: value2 })));
   }
   const withIds = (value2) => {
@@ -17301,9 +18001,9 @@ function resolveLocal(registry, value2, path, allowedTypes = null) {
   return { alias, fragment, type: entry.type };
 }
 function validateAuthoringSchema(document2) {
-  const valid = validateAuthoringDocument(document2);
+  const valid4 = validateAuthoringDocument(document2);
   return {
-    valid: Boolean(valid),
+    valid: Boolean(valid4),
     errors: (validateAuthoringDocument.errors ?? []).map((error) => ({
       instancePath: error.instancePath,
       schemaPath: error.schemaPath,
@@ -19777,7 +20477,7 @@ function buildGeometricRearrangement(input) {
   const recipe = rearrangementRecipe(construction, legA, legB);
   if (!recipe)
     throw new Error(`Unsupported geometric construction '${String(construction)}'`);
-  const facts10 = REARRANGEMENT_CONSTRUCTIONS[construction];
+  const facts13 = REARRANGEMENT_CONSTRUCTIONS[construction];
   const progressExpression = input.progress?.expression ?? "0";
   const progressInitial = input.progress?.initial ?? 0;
   const pieces = recipe.pieces.map((piece, index) => ({ ...piece, role: `piece-${index + 1}` }));
@@ -19854,7 +20554,7 @@ function buildGeometricRearrangement(input) {
   const geometry = {
     // A fixed recipe owns its name just as it owns its shapes and proof.
     title: recipe.title,
-    caption: facts10.caption,
+    caption: facts13.caption,
     axes: {
       x: { min: Math.min(...xs) - margin, max: Math.max(...xs) + margin },
       y: { min: Math.min(...ys) - margin, max: Math.max(...ys) + margin },
@@ -20721,7 +21421,7 @@ function buildFigure(input) {
           const heldLow = heldAt(point, at2(low));
           if (heldLow === heldAt(point, at2(high)))
             continue;
-          for (let round = 0; round < 40; round += 1) {
+          for (let round2 = 0; round2 < 40; round2 += 1) {
             const middle = (low + high) / 2;
             if (heldAt(point, at2(middle)) === heldLow)
               low = middle;
@@ -21453,6 +22153,16 @@ var SHARE_PILE = { x: 90, y: 8, width: COUNTERS_WIDTH - 180, height: 96 };
 var SHARE_GROUPS = { x: 8, y: 116, width: COUNTERS_WIDTH - 16 - 112, height: 228 };
 var SHARE_ASIDE = { x: COUNTERS_WIDTH - 8 - 100, y: 116, width: 100, height: 200 };
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/tape-view.js
+var TAPE_WORDS = {
+  total: "\u603B\u6570 {n}",
+  oneUnit: "\u4E00\u4EFD {n}",
+  compareBars: "\u6BD4\u8F83\u7EBF\u6BB5\u56FE",
+  unitBars: "\u7B49\u4EFD\u7EBF\u6BB5\u56FE",
+  ratioTable: "\u6BD4\u4F8B\u8868",
+  doubleNumberLine: "\u53CC\u6570\u8F74"
+};
+
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-view.js
 var COUNTERS_WORDS = {
   total: "\u603B\u6570 {n}",
@@ -21474,7 +22184,10 @@ var NAMES = {
   ten_frame: COUNTERS_WORDS.tenFrame,
   part_whole: COUNTERS_WORDS.partWhole,
   equal_groups: COUNTERS_WORDS.equalGroups,
-  share: COUNTERS_WORDS.share
+  share: COUNTERS_WORDS.share,
+  compare_bars: TAPE_WORDS.compareBars,
+  unit_bars: TAPE_WORDS.unitBars,
+  ratio_table: TAPE_WORDS.ratioTable
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-tokens.js
@@ -22314,7 +23027,7 @@ function buildFunctionPlot(input) {
 }
 
 // src/rearrangement.ts
-var REARRANGEMENT_MODEL_GUIDANCE = "\u91CD\u6392\u8FDB\u5EA6\uFF0C\u4E0D\u6539\u8FB9\u957F\uFF1B" + Object.entries(REARRANGEMENT_CONSTRUCTIONS).map(([name, facts10]) => `${name}\uFF1A${facts10.catalog}`).join("\uFF1B") + "\u3002\u9762\u79EF\u53EA\u6BD4\u8F83\u7AEF\u70B9\u3002";
+var REARRANGEMENT_MODEL_GUIDANCE = "\u91CD\u6392\u8FDB\u5EA6\uFF0C\u4E0D\u6539\u8FB9\u957F\uFF1B" + Object.entries(REARRANGEMENT_CONSTRUCTIONS).map(([name, facts13]) => `${name}\uFF1A${facts13.catalog}`).join("\uFF1B") + "\u3002\u9762\u79EF\u53EA\u6BD4\u8F83\u7AEF\u70B9\u3002";
 
 // src/plugins/plot-mark-names.ts
 var PLOT_MARKS2 = ["intercepts", "vertex", "symmetry_axis", "slope_triangle", "domain", "range"];
@@ -22329,39 +23042,39 @@ var timesTenDecimal = (thousandths) => Number((thousandths / 1e3).toFixed(3));
 function timesTenQuestionOf(value2) {
   const question = value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : void 0;
   if (!question) return { fault: "the times-ten card states its question in times_ten_question (kind, amount, unit, asked_unit), and this create states none" };
-  const { kind, amount, unit: said, asked_unit: asked } = question;
+  const { kind, amount: amount2, unit: said, asked_unit: asked } = question;
   if (kind !== "count" && kind !== "times") return { fault: "times_ten_question.kind is count or times" };
-  if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 1) return { fault: "times_ten_question.amount is a whole number, 1 or more" };
+  if (typeof amount2 !== "number" || !Number.isInteger(amount2) || amount2 < 1) return { fault: "times_ten_question.amount is a whole number, 1 or more" };
   if (!TIMES_TEN_PLACES.includes(said) || !TIMES_TEN_PLACES.includes(asked)) {
     return { fault: `times_ten_question.unit and asked_unit are places, one of ${TIMES_TEN_PLACES.join(", ")}` };
   }
-  return { kind, amount, unit: said, asked_unit: asked };
+  return { kind, amount: amount2, unit: said, asked_unit: asked };
 }
 function timesTenShapeOf(question) {
   const from = PLACE_OF[question.unit], to = PLACE_OF[question.asked_unit];
   if (question.kind === "times") return { question: "times", toward: "right", apart: 1 };
   return { question: "count", toward: to < from ? "right" : "left", apart: Math.min(2, Math.max(1, Math.abs(from - to))) };
 }
-function limitOf(kind, amount, from, to) {
-  const said = `${amount} ${nameOf2(from)}`;
+function limitOf(kind, amount2, from, to) {
+  const said = `${amount2} ${nameOf2(from)}`;
   if (kind === "times") {
     if (Math.abs(to - from) !== 1) return `a times question compares neighbouring places: ${nameOf2(from)} and the place next to it (not ${nameOf2(to)})`;
-    const larger = placeValueTimesTenOneDigit(amount * unit4(Math.max(from, to)));
-    if (!larger || larger.place > 6) return `${amount} ${nameOf2(Math.max(from, to))} is not one digit in one place of the card's chart (millions to thousandths)`;
-    if (!placeValueTimesTenOneDigit(amount * unit4(Math.min(from, to)))) return `${amount} ${nameOf2(Math.min(from, to))} is not one digit in one place of the card's chart (millions to thousandths)`;
+    const larger = placeValueTimesTenOneDigit(amount2 * unit4(Math.max(from, to)));
+    if (!larger || larger.place > 6) return `${amount2} ${nameOf2(Math.max(from, to))} is not one digit in one place of the card's chart (millions to thousandths)`;
+    if (!placeValueTimesTenOneDigit(amount2 * unit4(Math.min(from, to)))) return `${amount2} ${nameOf2(Math.min(from, to))} is not one digit in one place of the card's chart (millions to thousandths)`;
     return void 0;
   }
   if (from === to) return `${said} asked in ${nameOf2(to)} is the same unit: the card counts an amount in another unit`;
   const apart = Math.abs(from - to);
   if (apart > 2) return `${nameOf2(from)} and ${nameOf2(to)} are ${apart} places apart: the card counts in a unit at most two places away`;
-  const value2 = placeValueTimesTenOneDigit(amount * unit4(from));
+  const value2 = placeValueTimesTenOneDigit(amount2 * unit4(from));
   if (!value2 || value2.place > 6) return `${said} is not one digit in one place of the card's chart (millions to thousandths): the card moves one digit's disks`;
   if (to < from) {
-    if (amount > 9) return `${said} broken into ${nameOf2(to)}: the card breaks 1 to 9 disks of the unit the question names`;
+    if (amount2 > 9) return `${said} broken into ${nameOf2(to)}: the card breaks 1 to 9 disks of the unit the question names`;
     return void 0;
   }
-  if (amount % 10 ** apart !== 0) return `${said} is not a whole number of ${nameOf2(to)}`;
-  if (amount / 10 ** apart > 9) return `${said} make ${amount / 10 ** apart} ${nameOf2(to)}: the card puts together 1 to 9 of the unit asked`;
+  if (amount2 % 10 ** apart !== 0) return `${said} is not a whole number of ${nameOf2(to)}`;
+  if (amount2 / 10 ** apart > 9) return `${said} make ${amount2 / 10 ** apart} ${nameOf2(to)}: the card puts together 1 to 9 of the unit asked`;
   return void 0;
 }
 function timesTenProblemOf(value2) {
@@ -22371,24 +23084,24 @@ function timesTenProblemOf(value2) {
   const limit = limitOf(question.kind, question.amount, from, to);
   if (limit) return { fault: limit };
   const shape = timesTenShapeOf(question);
-  const amount = question.amount * unit4(question.kind === "times" ? Math.max(from, to) : from);
+  const amount2 = question.amount * unit4(question.kind === "times" ? Math.max(from, to) : from);
   const target = question.kind === "times" ? question.amount * unit4(Math.min(from, to)) : unit4(to);
-  const problem = placeValueTimesTenProblemOfShape(shape, amount, target);
+  const problem = placeValueTimesTenProblemOfShape(shape, amount2, target);
   if ("fault" in problem) {
-    return { fault: placeValueTimesTenFaultText(problem.fault, amount, target) };
+    return { fault: placeValueTimesTenFaultText(problem.fault, amount2, target) };
   }
   return { question, shape, problem, offset: to - from };
 }
-function timesTenPracticeOf(card, amount, said) {
-  if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 1) return { fault: "the practice's amount is a whole number, 1 or more" };
+function timesTenPracticeOf(card, amount2, said) {
+  if (typeof amount2 !== "number" || !Number.isInteger(amount2) || amount2 < 1) return { fault: "the practice's amount is a whole number, 1 or more" };
   if (!TIMES_TEN_PLACES.includes(said)) return { fault: `the practice's unit is a place, one of ${TIMES_TEN_PLACES.join(", ")}` };
   const from = PLACE_OF[said];
   const to = from + card.offset;
-  if (to < -3 || to > 6) return { fault: `${amount} ${nameOf2(from)} has no unit ${Math.abs(card.offset) === 2 ? "two places" : "one place"} ${card.offset < 0 ? "right" : "left"} on the card's chart` };
-  const limit = limitOf(card.shape.question, amount, from, to);
+  if (to < -3 || to > 6) return { fault: `${amount2} ${nameOf2(from)} has no unit ${Math.abs(card.offset) === 2 ? "two places" : "one place"} ${card.offset < 0 ? "right" : "left"} on the card's chart` };
+  const limit = limitOf(card.shape.question, amount2, from, to);
   if (limit) return { fault: limit };
-  const value2 = amount * unit4(card.shape.question === "times" ? Math.max(from, to) : from);
-  const target = card.shape.question === "times" ? amount * unit4(Math.min(from, to)) : unit4(to);
+  const value2 = amount2 * unit4(card.shape.question === "times" ? Math.max(from, to) : from);
+  const target = card.shape.question === "times" ? amount2 * unit4(Math.min(from, to)) : unit4(to);
   const practice = placeValueTimesTenPracticeProblem(card.problem, value2, target);
   if ("fault" in practice) {
     return { fault: practice.fault === "same_as_example" ? "the practice is the card's own question: the learner's is another amount or unit" : placeValueTimesTenFaultText(practice.fault, value2, target) };
@@ -22404,11 +23117,11 @@ function timesTenStepOf(problem, at2, target) {
 }
 var FULL_WIDTH2 = /[０-９．，＝]/gu;
 var halfWidth = (text6) => text6.replace(FULL_WIDTH2, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
-function placeValueTimesTenWordsGiveAnswer(words, practice) {
+function placeValueTimesTenWordsGiveAnswer(words2, practice) {
   const count = practice.question === "times" ? practice.renamed : practice.result;
   if (count === 10) return false;
   const shown = new Set([practice.amount, practice.target].map(timesTenDecimal));
-  for (const match of halfWidth(String(words)).matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu)) {
+  for (const match of halfWidth(String(words2)).matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu)) {
     const value2 = Number(match[0].replace(/,/gu, ""));
     if (value2 === count && !shown.has(value2)) return true;
   }
@@ -22544,8 +23257,8 @@ function placeValueMoves(state, moves) {
 }
 var FULL_WIDTH3 = /[０-９．，]/gu;
 var halfWidth2 = (text6) => text6.replace(FULL_WIDTH3, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
-function placeValueWordsWrite(words, thousandths) {
-  const text6 = halfWidth2(String(words));
+function placeValueWordsWrite(words2, thousandths) {
+  const text6 = halfWidth2(String(words2));
   const numerals = text6.match(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu) ?? [];
   return numerals.some((numeral4) => placeValueThousandths(Number(numeral4.replace(/[,   ]/gu, ""))) === thousandths);
 }
@@ -22601,8 +23314,8 @@ function placeValueTradeStepOf(columns, at2, target) {
 var FULL_WIDTH4 = /[０-９．，＝]/gu;
 var halfWidth3 = (text6) => text6.replace(FULL_WIDTH4, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
 var STATES_ANSWER = /(?:=|\b(?:equals?|makes?|answer(?:\s+is)?|total(?:\s+is)?|difference(?:\s+is)?|result(?:\s+is)?|is\s+left)|等于|得数是?|答案是?|结果是?|一共是?|还剩)\s*$/iu;
-function placeValueTradeWordsGiveAnswer(words, answer, practice) {
-  const text6 = halfWidth3(String(words));
+function placeValueTradeWordsGiveAnswer(words2, answer, practice) {
+  const text6 = halfWidth3(String(words2));
   for (const match of text6.matchAll(/\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d*\.\d+|\d+/gu)) {
     if (placeValueThousandths(Number(match[0].replace(/[,   ]/gu, ""))) !== answer) continue;
     if (!practice.includes(answer)) return true;
@@ -22645,8 +23358,8 @@ function makeTenNext(a, b, filled) {
 }
 var FULL_WIDTH5 = /[０-９＝]/gu;
 var halfWidth4 = (text6) => text6.replace(FULL_WIDTH5, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
-function makeTenWordsGiveAnswer(words, sum) {
-  for (const match of halfWidth4(String(words)).matchAll(/\d+/gu)) if (Number(match[0]) === sum) return true;
+function makeTenWordsGiveAnswer(words2, sum) {
+  for (const match of halfWidth4(String(words2)).matchAll(/\d+/gu)) if (Number(match[0]) === sum) return true;
   return false;
 }
 
@@ -22710,8 +23423,8 @@ function compareStepOf(pair, at2, target) {
   return Math.min(end, at2 + 1);
 }
 var compareNumeral = (n) => `${Math.floor(n.value / 1e3)}${n.dec ? `.${String(n.value % 1e3).padStart(3, "0").slice(0, n.dec)}` : ""}`;
-function compareWordsGiveAnswer(words, practice) {
-  const text6 = halfWidth5(String(words)).replace(/(\d),(?=\d{3})/gu, "$1");
+function compareWordsGiveAnswer(words2, practice) {
+  const text6 = halfWidth5(String(words2)).replace(/(\d),(?=\d{3})/gu, "$1");
   const flip = { ">": "<", "<": ">", "=": "=" };
   const between = {
     ">": [">", "is (?:greater|bigger|larger|more) than", "greater than", "bigger than", "larger than", "\u5927\u4E8E", "\u6BD4\\s*Q\\s*(?:\u66F4|\u8FD8|\u8981)?\\s*(?:\u5927|\u591A)"],
@@ -23847,7 +24560,10 @@ var ROUTE_B_COMPONENTS = [
   "math/ten_frame@1",
   "math/part_whole@1",
   "math/equal_groups@1",
-  "math/share@1"
+  "math/share@1",
+  "math/compare_bars@1",
+  "math/unit_bars@1",
+  "math/ratio_table@1"
 ];
 var ROUTE_B_NAMES = {
   "shared/bar_chart@1": "bar_chart",
@@ -23859,7 +24575,10 @@ var ROUTE_B_NAMES = {
   "math/ten_frame@1": "ten_frame",
   "math/part_whole@1": "part_whole",
   "math/equal_groups@1": "equal_groups",
-  "math/share@1": "share"
+  "math/share@1": "share",
+  "math/compare_bars@1": "compare_bars",
+  "math/unit_bars@1": "unit_bars",
+  "math/ratio_table@1": "ratio_table"
 };
 var GUIDES = {
   "shared/bar_chart@1": "\u6761\u5F62\u56FE\uFF1A\u8BFE\u7ED9\u51FA\u5404\u7C7B\u522B\u548C\u5B83\u4EEC\u7684\u503C\uFF0C\u6BCF\u7C7B\u4E00\u6839\u6761\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u6839\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u6BCF\u6839\u6761\u7684\u6570\u3001\u5E73\u5747\u6570\u548C\u4E2D\u4F4D\u6570\uFF0C\u4EE5\u53CA\u5404\u7C7B\u7684\u503C\u5217\u6210\u7684\u8868\u683C\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u6839\u6761\u7684\u503C\u3001\u753B\u51FA\u7684\u6761\u6570\uFF0C\u6216\u663E\u793A\u54EA\u4E9B\u6807\u8BB0\u548C\u8868\u683C\u3002",
@@ -23869,9 +24588,12 @@ var GUIDES = {
   "shared/scatter_plot@1": "\u6563\u70B9\u56FE\uFF1A\u8BFE\u7ED9\u51FA\u4E00\u7EC4 x\u2013y \u6570\u5BF9\uFF0C\u6BCF\u5BF9\u753B\u4E00\u4E2A\u70B9\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u4E2A\u70B9\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u7A7F\u8FC7\u5DF2\u753B\u51FA\u7684\u70B9\u7684\u6700\u4F73\u62DF\u5408\u7EBF\u548C\u5B83\u7684\u65B9\u7A0B\uFF08\u7531\u56FE\u7B97\u51FA\uFF09\uFF0C\u6216\u4E00\u6761\u7531\u659C\u7387\u548C\u9AD8\u5EA6\u5B9A\u4E0B\u7684\u76EE\u6D4B\u62DF\u5408\u7EBF\u548C\u5B83\u7684\u65B9\u7A0B\uFF0C\u4EE5\u53CA\u6570\u5BF9\u5217\u6210\u7684\u8868\u683C\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u4E2A\u70B9\u7684 y\u3001\u753B\u51FA\u7684\u70B9\u6570\u3001\u76EE\u6D4B\u7EBF\u7684\u659C\u7387\u548C\u9AD8\u5EA6\uFF0C\u6216\u663E\u793A\u54EA\u6761\u7EBF\u548C\u8868\u683C\u3002",
   "shared/picture_graph@1": "\u8C61\u5F62\u56FE\uFF1A\u8BFE\u7ED9\u51FA\u5404\u7C7B\u522B\u548C\u5B83\u4EEC\u7684\u4E2A\u6570\uFF08\u6574\u6570\uFF09\uFF0C\u6BCF\u7C7B\u4E00\u5217\u56FE\u6807\uFF0C\u56FE\u4F8B\u5199\u51FA\u4E00\u4E2A\u56FE\u6807\u4EE3\u8868\u51E0\u4E2A\uFF0C\u4E0D\u6EE1\u4E00\u4E2A\u56FE\u6807\u7684\u90E8\u5206\u753B\u6210\u56FE\u6807\u7684\u4E00\u90E8\u5206\uFF1B\u6BCF\u5217\u4E0A\u4E0D\u5199\u6570\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u5217\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u5404\u7C7B\u7684\u4E2A\u6570\u5217\u6210\u7684\u8868\u683C\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u7C7B\u7684\u4E2A\u6570\u3001\u753B\u51FA\u7684\u5217\u6570\uFF0C\u6216\u662F\u5426\u663E\u793A\u8868\u683C\u3002",
   "math/ten_frame@1": "\u5341\u683C\u6846\uFF1A\u8BFE\u7ED9\u51FA\u4E00\u79CD\u6216\u4E24\u79CD\u989C\u8272\u7684\u5706\u7247\u5404\u51E0\u4E2A\uFF08\u5404\u4E0D\u8D85\u8FC7 20\uFF09\uFF0C\u5706\u7247\u6309\u56FA\u5B9A\u7684\u653E\u6CD5\u653E\u8FDB\u5341\u683C\u6846\uFF08\u6216\u4E94\u683C\u6846\uFF09\uFF1A\u7B2C\u4E00\u79CD\u989C\u8272\u7684\u5706\u7247\u662F\u7EA2\u8272\uFF0C\u7B2C\u4E8C\u79CD\u662F\u84DD\u8272\uFF1B\u5148\u653E\u6EE1\u4E0A\u6392\u518D\u653E\u4E0B\u6392\uFF0C\u7B2C\u4E8C\u79CD\u989C\u8272\u63A5\u7740\u7B2C\u4E00\u79CD\u653E\uFF1B\u5212\u6389\u7684\u662F\u6700\u540E\u653E\u8FDB\u53BB\u7684\u51E0\u4E2A\uFF1B\u6846\u7684\u4E2A\u6570\u8DDF\u7740\u603B\u6570\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u603B\u6570\u3001\u5212\u6389\u540E\u5269\u51E0\u4E2A\u548C\u8865\u5230\u4E0B\u4E00\u4E2A\u5341\u8FD8\u5DEE\u51E0\u4E2A\uFF0C\u53EF\u4EE5\u5728\u6846\u4E0B\u5199\u51FA\u4E24\u79CD\u989C\u8272\u5404\u51E0\u4E2A\u3001\u603B\u6570\u548C\u5269\u51E0\u4E2A\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E24\u79CD\u989C\u8272\u5404\u51E0\u4E2A\u3001\u5212\u6389\u51E0\u4E2A\uFF0C\u6216\u662F\u5426\u5199\u51FA\u8FD9\u4E9B\u6570\u3002",
-  "math/part_whole@1": "\u90E8\u5206\u4E0E\u6574\u4F53\u56FE\uFF08\u6570\u7684\u5206\u5408\uFF09\uFF1A\u6574\u4F53\u5728\u4E0A\u9762\u7684\u5706\u91CC\uFF0C\u4E24\u4E2A\u6216\u4E09\u4E2A\u90E8\u5206\u5728\u4E0B\u9762\uFF0C\u7528\u7EBF\u8FDE\u7740\uFF1Bgiven \u5199\u7684\u662F\u9898\u76EE\u7ED9\u51FA\u54EA\u4E9B\u6570\uFF1Aparts \u65F6\u9898\u76EE\u7ED9\u51FA\u5404\u90E8\u5206\uFF08parts \u7684\u5404\u884C\uFF09\uFF0C\u7A0B\u5E8F\u52A0\u51FA\u6574\u4F53\uFF1Bwhole_and_part \u65F6\u9898\u76EE\u7ED9\u51FA\u6574\u4F53\u548C\u4E00\u4E2A\u90E8\u5206\uFF08whole \u548C part\uFF09\uFF0C\u53EA\u6709\u4E24\u4E2A\u90E8\u5206\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u53E6\u4E00\u90E8\u5206\uFF1Bparts \u53EA\u5C5E\u4E8E parts\uFF0Cwhole \u548C part \u53EA\u5C5E\u4E8E whole_and_part\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u7684\u6570\u5728 reveal \u6253\u5F00\u524D\u5199\u6210\u300C?\u300D\uFF1B\u53EF\u4EE5\u5728\u56FE\u4E0B\u5199\u51FA\u76F8\u5173\u7684\u7B97\u5F0F\uFF1A\u4E24\u4E2A\u90E8\u5206\u65F6\u5199\u51FA\u56DB\u4E2A\u76F8\u5173\u7684\u52A0\u6CD5\u548C\u51CF\u6CD5\u7B97\u5F0F\uFF0C\u4E09\u4E2A\u90E8\u5206\u65F6\u53EA\u5199\u51FA\u4E00\u4E2A\u52A0\u6CD5\u7B97\u5F0F\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u9898\u76EE\u7ED9\u51FA\u7684\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u6570\u548C\u7B97\u5F0F\u3002",
+  "math/part_whole@1": "\u90E8\u5206\u4E0E\u6574\u4F53\u56FE\uFF08\u6570\u7684\u5206\u5408\uFF09\uFF1Alayout \u662F bond \u65F6\uFF08\u9ED8\u8BA4\uFF09\u6574\u4F53\u5728\u4E0A\u9762\u7684\u5706\u91CC\uFF0C\u4E24\u4E2A\u6216\u4E09\u4E2A\u90E8\u5206\u5728\u4E0B\u9762\uFF0C\u7528\u7EBF\u8FDE\u7740\uFF1Blayout \u662F bar \u65F6\u753B\u6210\u7EBF\u6BB5\u56FE\uFF0C\u6574\u4F53\u662F\u4E0A\u9762\u7684\u4E00\u6761\uFF0C\u90E8\u5206\u662F\u4E0B\u9762\u4E00\u6761\u91CC\u6309\u6BD4\u4F8B\u5206\u5F00\u7684\u51E0\u6BB5\uFF0C\u4E24\u6761\u4E00\u6837\u957F\uFF1B20 \u4EE5\u5185\u7684\u5206\u4E0E\u5408\u7528 bond\uFF0C\u5E94\u7528\u9898\u3001\u6BD4 20 \u5927\u7684\u6570\u6216\u957F\u5EA6\u3001\u94B1\u8FD9\u7C7B\u91CF\u7528 bar\uFF1Bgiven \u5199\u7684\u662F\u9898\u76EE\u7ED9\u51FA\u54EA\u4E9B\u6570\uFF1Aparts \u65F6\u9898\u76EE\u7ED9\u51FA\u5404\u90E8\u5206\uFF08parts \u7684\u5404\u884C\uFF09\uFF0C\u7A0B\u5E8F\u52A0\u51FA\u6574\u4F53\uFF1Bwhole_and_part \u65F6\u9898\u76EE\u7ED9\u51FA\u6574\u4F53\u548C\u4E00\u4E2A\u90E8\u5206\uFF08whole \u548C part\uFF09\uFF0C\u53EA\u6709\u4E24\u4E2A\u90E8\u5206\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u53E6\u4E00\u90E8\u5206\uFF1Bparts \u53EA\u5C5E\u4E8E parts\uFF0Cwhole \u548C part \u53EA\u5C5E\u4E8E whole_and_part\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u7684\u6570\u5728 reveal \u6253\u5F00\u524D\u5199\u6210\u300C?\u300D\uFF1B\u53EF\u4EE5\u5728\u56FE\u4E0B\u5199\u51FA\u76F8\u5173\u7684\u7B97\u5F0F\uFF1A\u4E24\u4E2A\u90E8\u5206\u65F6\u5199\u51FA\u56DB\u4E2A\u76F8\u5173\u7684\u52A0\u6CD5\u548C\u51CF\u6CD5\u7B97\u5F0F\uFF0C\u4E09\u4E2A\u90E8\u5206\u65F6\u53EA\u5199\u51FA\u4E00\u4E2A\u52A0\u6CD5\u7B97\u5F0F\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u9898\u76EE\u7ED9\u51FA\u7684\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u6570\u548C\u7B97\u5F0F\u3002",
   "math/equal_groups@1": "\u76F8\u7B49\u7684\u7EC4\uFF1A\u8BFE\u7ED9\u51FA\u7EC4\u6570\u548C\u6BCF\u7EC4\u51E0\u4E2A\uFF0C\u5706\u7247\u4E00\u7EC4\u4E00\u7EC4\u753B\u5728\u5708\u91CC\uFF0C\u6216\u6392\u6210\u9635\u5217\uFF08\u6BCF\u7EC4\u4E00\u884C\uFF09\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u7EC4\u518D\u753B\u51FA\u5176\u4F59\uFF08\u8DF3\u7740\u6570\uFF09\uFF1B\u53EF\u4EE5\u628A\u540C\u6837\u7684\u5706\u7247\u6362\u6210\u6BCF\u7EC4 groups \u4E2A\u3001\u5171 size \u7EC4\uFF08\u9635\u5217\u8F6C 90\xB0\uFF0C\u5708\u91CD\u65B0\u5206\u7EC4\uFF09\uFF0C\u603B\u6570\u4E0D\u53D8\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u7D2F\u8BA1\u7684\u6570\u548C\u603B\u6570\uFF0C\u53EF\u4EE5\u5728\u6BCF\u7EC4\u4E0B\u5199\u51FA\u7D2F\u8BA1\u7684\u6570\uFF0C\u6700\u540E\u5199\u51FA\u4E58\u6CD5\u7B97\u5F0F\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u7EC4\u6570\u3001\u6BCF\u7EC4\u51E0\u4E2A\u3001\u753B\u51FA\u7684\u7EC4\u6570\u3001\u662F\u5426\u6362\u8FC7\u6765\uFF0C\u6216\u662F\u5426\u5199\u51FA\u8FD9\u4E9B\u6570\u3002",
-  "math/share@1": "\u5E73\u5747\u5206\uFF1A\u8BFE\u7ED9\u51FA\u603B\u6570\uFF0C\u4EE5\u53CA\u7EC4\u6570\u6216\u6BCF\u7EC4\u51E0\u4E2A\uFF08by \u5199\u7684\u662F\u7ED9\u51FA\u54EA\u4E00\u4E2A\uFF0Ccount \u662F\u90A3\u4E2A\u6570\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u7EC4\u51E0\u4E2A\u6216\u5206\u6210\u51E0\u7EC4\uFF0C\u4EE5\u53CA\u4F59\u4E0B\u51E0\u4E2A\uFF1B\u7ED9\u51FA\u7EC4\u6570\u65F6\u5706\u7247\u4E00\u4E2A\u4E00\u4E2A\u8F6E\u6D41\u653E\u8FDB\u6BCF\u7EC4\uFF0C\u7ED9\u51FA\u6BCF\u7EC4\u51E0\u4E2A\u65F6\u4E00\u6B21\u62FF\u6EE1\u4E00\u7EC4\uFF0C\u8FD8\u6CA1\u653E\u51FA\u7684\u5706\u7247\u5728\u56FE\u4E0A\u65B9\u7684\u4E00\u5806\u91CC\uFF1B\u4F59\u4E0B\u7684\u5706\u7247\u653E\u8FDB\u53F3\u8FB9\u7684\u6846\uFF0C\u6846\u4E0B\u5199\u7740\u300C\u4F59\u4E0B\u300D\uFF08\u82F1\u6587\u7684\u8BFE\u5199 Left over\uFF09\uFF1A\u7ED9\u51FA\u7EC4\u6570\u65F6\uFF0C\u6BCF\u7EC4\u90FD\u653E\u591F\u4EE5\u540E\u518D\u653E\u51FA\u7684\u5706\u7247\u4E00\u4E2A\u4E00\u4E2A\u653E\u8FDB\u8FD9\u4E2A\u6846\uFF0C\u7ED9\u51FA\u6BCF\u7EC4\u51E0\u4E2A\u65F6\uFF0C\u653E\u6EE1\u6700\u540E\u4E00\u4E2A\u6574\u7EC4\u540E\u4F59\u4E0B\u7684\u4E00\u8D77\u653E\u8FDB\u8FD9\u4E2A\u6846\uFF0C\u5728\u8FD9\u4E4B\u524D\u5B83\u4EEC\u8FD8\u5728\u4E0A\u65B9\u7684\u4E00\u5806\u91CC\uFF1B\u53EF\u4EE5\u5148\u653E\u51FA\u4E00\u90E8\u5206\u518D\u653E\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u6D82\u4E0A\u524D\u51E0\u7EC4\u7684\u989C\u8272\u8868\u793A\u4E00\u7EC4\u7269\u4F53\u7684\u51E0\u5206\u4E4B\u51E0\uFF1Breveal \u6253\u5F00\u65F6\uFF0C\u56FE\u4E0A\u5199\u51FA\u9664\u6CD5\u7B97\u5F0F\u548C\u7ED3\u679C\uFF08\u5982 12 \xF7 3 = 4\u300113 \xF7 4 = 3 \u4F59 1\uFF09\uFF1B\u8FD9\u65F6\u677F\u4E66\u4E0D\u5FC5\u518D\u5199\u540C\u4E00\u4E2A\u7B97\u5F0F\uFF0C\u5927\u7EB2\u4E5F\u4E0D\u5FC5\u628A\u5B83\u58F0\u660E\u4E3A\u8981\u7559\u5728\u677F\u4E0A\u7684\u516C\u5F0F\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u603B\u6570\u3001count\u3001\u653E\u51FA\u7684\u4E2A\u6570\u3001\u6D82\u8272\u7684\u7EC4\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7ED3\u679C\u3002"
+  "math/share@1": "\u5E73\u5747\u5206\uFF1A\u8BFE\u7ED9\u51FA\u603B\u6570\uFF0C\u4EE5\u53CA\u7EC4\u6570\u6216\u6BCF\u7EC4\u51E0\u4E2A\uFF08by \u5199\u7684\u662F\u7ED9\u51FA\u54EA\u4E00\u4E2A\uFF0Ccount \u662F\u90A3\u4E2A\u6570\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u7EC4\u51E0\u4E2A\u6216\u5206\u6210\u51E0\u7EC4\uFF0C\u4EE5\u53CA\u4F59\u4E0B\u51E0\u4E2A\uFF1B\u7ED9\u51FA\u7EC4\u6570\u65F6\u5706\u7247\u4E00\u4E2A\u4E00\u4E2A\u8F6E\u6D41\u653E\u8FDB\u6BCF\u7EC4\uFF0C\u7ED9\u51FA\u6BCF\u7EC4\u51E0\u4E2A\u65F6\u4E00\u6B21\u62FF\u6EE1\u4E00\u7EC4\uFF0C\u8FD8\u6CA1\u653E\u51FA\u7684\u5706\u7247\u5728\u56FE\u4E0A\u65B9\u7684\u4E00\u5806\u91CC\uFF1B\u4F59\u4E0B\u7684\u5706\u7247\u653E\u8FDB\u53F3\u8FB9\u7684\u6846\uFF0C\u6846\u4E0B\u5199\u7740\u300C\u4F59\u4E0B\u300D\uFF08\u82F1\u6587\u7684\u8BFE\u5199 Left over\uFF09\uFF1A\u7ED9\u51FA\u7EC4\u6570\u65F6\uFF0C\u6BCF\u7EC4\u90FD\u653E\u591F\u4EE5\u540E\u518D\u653E\u51FA\u7684\u5706\u7247\u4E00\u4E2A\u4E00\u4E2A\u653E\u8FDB\u8FD9\u4E2A\u6846\uFF0C\u7ED9\u51FA\u6BCF\u7EC4\u51E0\u4E2A\u65F6\uFF0C\u653E\u6EE1\u6700\u540E\u4E00\u4E2A\u6574\u7EC4\u540E\u4F59\u4E0B\u7684\u4E00\u8D77\u653E\u8FDB\u8FD9\u4E2A\u6846\uFF0C\u5728\u8FD9\u4E4B\u524D\u5B83\u4EEC\u8FD8\u5728\u4E0A\u65B9\u7684\u4E00\u5806\u91CC\uFF1B\u53EF\u4EE5\u5148\u653E\u51FA\u4E00\u90E8\u5206\u518D\u653E\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u6D82\u4E0A\u524D\u51E0\u7EC4\u7684\u989C\u8272\u8868\u793A\u4E00\u7EC4\u7269\u4F53\u7684\u51E0\u5206\u4E4B\u51E0\uFF1Breveal \u6253\u5F00\u65F6\uFF0C\u56FE\u4E0A\u5199\u51FA\u9664\u6CD5\u7B97\u5F0F\u548C\u7ED3\u679C\uFF08\u5982 12 \xF7 3 = 4\u300113 \xF7 4 = 3 \u4F59 1\uFF09\uFF1B\u8FD9\u65F6\u677F\u4E66\u4E0D\u5FC5\u518D\u5199\u540C\u4E00\u4E2A\u7B97\u5F0F\uFF0C\u5927\u7EB2\u4E5F\u4E0D\u5FC5\u628A\u5B83\u58F0\u660E\u4E3A\u8981\u7559\u5728\u677F\u4E0A\u7684\u516C\u5F0F\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u603B\u6570\u3001count\u3001\u653E\u51FA\u7684\u4E2A\u6570\u3001\u6D82\u8272\u7684\u7EC4\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7ED3\u679C\u3002",
+  "math/compare_bars@1": "\u6BD4\u8F83\u7EBF\u6BB5\u56FE\uFF1A\u4E24\u6761\u7EBF\u6BB5\u4ECE\u5DE6\u8FB9\u5BF9\u9F50\uFF0C\u77ED\u7684\u4E00\u6761\u7528\u865A\u7EBF\u8865\u5230\u957F\u7684\u4E00\u6761\u7684\u672B\u7AEF\uFF0C\u8865\u51FA\u7684\u90A3\u6BB5\u6807\u7740\u76F8\u5DEE\uFF1Bfirst_label \u548C second_label \u5199\u5728\u4E24\u6761\u7684\u5DE6\u8FB9\uFF1Bgiven \u5199\u7684\u662F\u9898\u76EE\u7ED9\u51FA\u54EA\u4E9B\u6570\uFF1Aamounts \u65F6\u9898\u76EE\u7ED9\u51FA\u4E24\u4E2A\u6570\uFF08first \u548C second\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u76F8\u5DEE\uFF1Bdifference \u65F6\u9898\u76EE\u7ED9\u51FA\u7B2C\u4E00\u4E2A\u6570\u3001\u76F8\u5DEE\u548C\u7B2C\u4E8C\u4E2A\u6570\u591A\u8FD8\u662F\u5C11\uFF08first\u3001difference \u548C direction\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u7B2C\u4E8C\u4E2A\u6570\uFF1Bsecond \u53EA\u5C5E\u4E8E amounts\uFF0Cdifference \u548C direction \u53EA\u5C5E\u4E8E difference\uFF1Bdirection \u662F fewer \u65F6\u76F8\u5DEE\u4E0D\u80FD\u6BD4\u7B2C\u4E00\u4E2A\u6570\u5927\uFF1B\u6570\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u7684\u6570\u5728 reveal \u6253\u5F00\u524D\u5199\u6210\u300C?\u300D\uFF1Bshow_sentence \u65F6\u56FE\u4E0B\u5199\u51FA\u7B97\u5F0F\u548C\u6BD4\u8F83\uFF08\u5982 12 \u2212 7 = 5\u300112 > 7\uFF09\uFF0C\u6709 unit \u65F6\u6BCF\u4E2A\u6570\u540E\u9762\u5199\u5355\u4F4D\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u9898\u76EE\u7ED9\u51FA\u7684\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u6570\u548C\u7B97\u5F0F\u3002",
+  "math/unit_bars@1": "\u7B49\u4EFD\u7EBF\u6BB5\u56FE\uFF1A\u4E00\u5230\u4E09\u6761\u7EBF\u6BB5\u4ECE\u5DE6\u8FB9\u5BF9\u9F50\uFF0C\u6BCF\u6761\u7531\u4E00\u6837\u5BBD\u7684\u683C\u5B50\u7EC4\u6210\uFF08bars \u7684\u5404\u884C\uFF1Aunits \u662F\u8FD9\u6761\u7684\u4EFD\u6570\uFF0Clabel \u5199\u5728\u5B83\u7684\u5DE6\u8FB9\uFF09\uFF1Bvalue \u662F\u9898\u76EE\u7ED9\u51FA\u7684\u6570\uFF0Cgiven \u5199\u7684\u662F\u5B83\u662F\u54EA\u4E00\u4E2A\uFF1Atotal \u662F\u6240\u6709\u6761\u7684\u603B\u6570\uFF0Cbar \u662F\u7B2C known_bar \u6761\uFF08\u4ECE\u4E0A\u5F80\u4E0B\u6570\uFF09\uFF0Cdifference \u662F\u7B2C\u4E00\u3001\u4E8C\u6761\u7684\u5DEE\uFF08\u81F3\u5C11\u4E24\u6761\uFF0C\u4E14\u8FD9\u4E24\u6761\u7684\u4EFD\u6570\u4E0D\u540C\uFF09\uFF0Cunit \u662F\u4E00\u4EFD\uFF1Bknown_bar \u53EA\u5C5E\u4E8E bar\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u4E00\u4EFD\u3001\u6BCF\u4E00\u6761\u548C\u603B\u6570\uFF0C\u5DF2\u77E5\u7684\u6570\u603B\u662F\u5199\u7740\uFF0C\u5176\u4ED6\u7684\u6570\u5728 reveal \u6253\u5F00\u524D\u5199\u6210\u300C?\u300D\uFF1B\u6570\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\uFF1Bshaded \u6D82\u7B2C\u4E00\u6761\u4ECE\u5DE6\u6570\u7684\u51E0\u4EFD\uFF0C\u56FE\u4E0B\u5199\u51FA 3/5 \xD7 40 = 24\uFF1Bunit_labels \u662F percents \u65F6\u7B2C\u4E00\u6761\u662F 100%\uFF0C\u6BCF\u4EFD\u5199\u5B83\u7684\u767E\u5206\u6570\uFF0C\u56FE\u4E0B\u5199 60% \xD7 40 = 24\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u6761\u7684\u4EFD\u6570\u3001\u9898\u76EE\u7ED9\u51FA\u7684\u6570\u3001\u6D82\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u6570\u3002",
+  "math/ratio_table@1": "\u6BD4\u4F8B\u8868\uFF1Aquantities \u662F\u57FA\u672C\u6BD4\uFF0C\u4E24\u4E2A\u6216\u4E09\u4E2A\u91CF\uFF08base \u662F\u8FD9\u4E2A\u91CF\u7684\u6570\uFF0C\u4E0D\u80FD\u662F 0\uFF1Blabel \u662F\u5B83\u7684\u540D\u5B57\uFF09\uFF0C\u753B\u6210\u7B2C\u4E00\u5217\uFF1Brows \u7684\u6BCF\u4E00\u884C\u53EA\u5199\u4E00\u5217\u7684\u7B2C\u4E00\u4E2A\u91CF\uFF0C\u7A0B\u5E8F\u6309\u57FA\u672C\u6BD4\u7B97\u51FA\u8FD9\u4E00\u5217\u7684\u5176\u4ED6\u91CF\uFF0C\u7B97\u51FA\u7684\u683C\u5B50\u5728 reveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u6570\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\uFF1Blayout \u662F table \u65F6\u753B\u6210\u8868\uFF0C\u6BCF\u4E2A\u91CF\u4E00\u884C\uFF0C\u6BCF\u4E2A\u6BD4\u4E00\u5217\uFF0C\u7167\u8BFE\u7684\u987A\u5E8F\uFF1Blayout \u662F double_number_line \u65F6\u753B\u6210\u53CC\u6570\u8F74\uFF0C\u4E24\u6761\u4ECE 0 \u5F00\u59CB\u7684\u5E73\u884C\u6570\u8F74\uFF0C\u6BCF\u4E2A\u6BD4\u6309\u5B83\u7684\u503C\u653E\u5728\u4E24\u6761\u8F74\u4E0A\u540C\u4E00\u4E2A\u4F4D\u7F6E\uFF1B\u53CC\u6570\u8F74\u53EA\u80FD\u6709\u4E24\u4E2A\u91CF\uFF0C\u4E09\u4E2A\u91CF\u7528\u8868\uFF1Bshown \u662F\u57FA\u672C\u6BD4\u540E\u9762\u753B\u51FA\u7684\u5217\u6570\uFF08\u4E0D\u5199\u5C31\u5168\u90E8\u753B\u51FA\uFF09\uFF0C\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u5217\u518D\u753B\u51FA\u5176\u4F59\uFF1Bshow_factors \u65F6\u76F8\u90BB\u4E24\u5217\u4E4B\u95F4\u5199\u51FA\u500D\u6570\uFF08\u5982 \xD72\u3001\xF72\u3001\xD71.5\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u5217\u7684\u6BD4\uFF08\u5982 3 : 5 = 6 : 10\uFF09\u548C\u7B2C\u4E00\u4E2A\u91CF\u4E3A 1 \u65F6\u7B2C\u4E8C\u4E2A\u91CF\u662F\u591A\u5C11\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u57FA\u672C\u6BD4\u7684\u6570\u3001\u6BCF\u4E00\u5217\u7684\u6570\u3001\u753B\u51FA\u7684\u5217\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u683C\u5B50\u548C\u500D\u6570\u3002"
 };
 function routeBEnabled(value2) {
   return value2?.trim() !== "0";
@@ -23889,13 +24611,13 @@ function routeBComponentOfJevLine(line) {
 }
 function parameterText(parameter) {
   const allowed = parameter.allowed ?? {};
-  const facts10 = [
+  const facts13 = [
     parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type,
     parameter.required ? "required" : parameter.required_when ? `required when ${parameter.required_when.parameter} is ${parameter.required_when.equals}, and belongs to that value only` : "optional",
     parameter.access === "adjustable" ? "the lesson can change it" : ""
   ].filter(Boolean).join(", ");
   const fields = parameter.rows ? `; each: ${parameter.rows.fields.map((field) => `${field.name} (${parameterText(field)})`).join("; ")}` : "";
-  return `${parameter.meaning} [${facts10}]${fields}`;
+  return `${parameter.meaning} [${facts13}]${fields}`;
 }
 function routeBGuidance(capability2) {
   const signature = componentSignature(routeBDefinition(capability2));
@@ -23998,14 +24720,14 @@ function routeBLearnerRange(capability2, card) {
   }
   const range = {};
   for (const path of paths) {
-    let limits11;
+    let limits14;
     try {
-      limits11 = parameterLimits(definition, card, path);
+      limits14 = parameterLimits(definition, card, path);
     } catch {
       continue;
     }
-    if (!limits11 || limits11.type === "boolean") continue;
-    range[path] = limits11.type === "number" ? { from: limits11.min, to: limits11.max, step: limits11.step } : limits11.type === "integer" ? { from: limits11.min, to: limits11.max, step: 1 } : { choices: [...limits11.choices] };
+    if (!limits14 || limits14.type === "boolean") continue;
+    range[path] = limits14.type === "number" ? { from: limits14.min, to: limits14.max, step: limits14.step } : limits14.type === "integer" ? { from: limits14.min, to: limits14.max, step: 1 } : { choices: [...limits14.choices] };
   }
   return range;
 }
@@ -24867,7 +25589,7 @@ function settleFigure(figure, plan) {
     const fields = declared.get(typeof point.name === "string" ? point.name.trim() : "");
     both.set(index, fields?.size === 1 ? [...fields][0] : reads("distance") !== reads("angle") ? reads("distance") ? "distance" : "angle" : present(point.angle_from) ? "angle" : "distance");
   });
-  const settle11 = (keep, why) => {
+  const settle14 = (keep, why) => {
     const candidate2 = structuredClone(figure);
     const notes2 = [];
     candidate2.points.forEach((point, index) => {
@@ -24899,11 +25621,11 @@ function settleFigure(figure, plan) {
     });
     return { candidate: candidate2, notes: notes2 };
   };
-  let { candidate, notes } = settle11(both, /* @__PURE__ */ new Map());
+  let { candidate, notes } = settle14(both, /* @__PURE__ */ new Map());
   if (both.size && builds(candidate) !== void 0) {
     for (const [index, kept] of both) {
       const flipped = new Map(both).set(index, kept === "distance" ? "angle" : "distance");
-      const tried = settle11(flipped, /* @__PURE__ */ new Map([[index, ", the figure building only with it"]]));
+      const tried = settle14(flipped, /* @__PURE__ */ new Map([[index, ", the figure building only with it"]]));
       if (builds(tried.candidate) === void 0) {
         ({ candidate, notes } = tried);
         break;
@@ -24911,7 +25633,7 @@ function settleFigure(figure, plan) {
     }
   }
   const sides = () => candidate.points.flatMap((point, index) => isRecord(point) && wayOf(point) === "from" && present(point.side) ? [index] : []);
-  for (let round = sides().length; round > 0; round -= 1) {
+  for (let round2 = sides().length; round2 > 0; round2 -= 1) {
     const failure = builds(candidate);
     if (failure === void 0) break;
     const named = Number(/points\[(\d+)\]/u.exec(failure)?.[1] ?? -1);
@@ -25286,10 +26008,10 @@ function figureAdder(options) {
       built = build(next);
     } catch (error) {
       const failure = error;
-      const held = { ...options.plan, numbers: options.plan.numbers?.map((number) => ({ ...number, min: number.initial, max: number.initial })) };
+      const held2 = { ...options.plan, numbers: options.plan.numbers?.map((number) => ({ ...number, min: number.initial, max: number.initial })) };
       const holdsAtStart = (figure) => {
         try {
-          build(figure, held);
+          build(figure, held2);
           return true;
         } catch {
           return false;
@@ -25635,8 +26357,8 @@ function fitMoves(content, plan, sharedNumbers, numbers) {
     lowest += move.min;
     highest += move.max;
   });
-  const valid = definitions.every((definition) => definition.min < definition.max && definition.initial >= definition.min && definition.initial <= definition.max);
-  if (!valid) {
+  const valid4 = definitions.every((definition) => definition.min < definition.max && definition.initial >= definition.min && definition.initial <= definition.max);
+  if (!valid4) {
     definitions.forEach((definition, position) => {
       const before = original[position];
       definition.min = grid ? floorTo(before.min, grid) : before.min;
@@ -25676,8 +26398,8 @@ function fitComparedNumbers(content, plan, sharedNumbers) {
     definition.min = floorTo(Math.max(definition.min, Math.min(low, ...own)), grid);
     definition.max = ceilTo(Math.min(definition.max, Math.max(high, ...own)), grid);
   }
-  const valid = definitions.every((definition) => definition.min < definition.max && definition.initial >= definition.min && definition.initial <= definition.max);
-  if (!valid) {
+  const valid4 = definitions.every((definition) => definition.min < definition.max && definition.initial >= definition.min && definition.initial <= definition.max);
+  if (!valid4) {
     for (const [position, definition] of definitions.entries()) {
       definition.min = original[position].min;
       definition.max = original[position].max;
@@ -26270,8 +26992,8 @@ function validateRearrangementClaims(plan) {
     const visual = [...visuals][0];
     if (visual.capability !== "geometric_rearrangement") return;
     const construction = visual.parameters?.construction ?? "right_triangle_square";
-    const facts10 = REARRANGEMENT_FACTS[construction];
-    if (!facts10) return;
+    const facts13 = REARRANGEMENT_FACTS[construction];
+    if (!facts13) return;
     const claims = text6.replace(/\\(?:text|mathrm|operatorname)\{([^{}]+)\}/gu, "$1").split(/[。！？!?；;\n]/u).filter((claim) => !/不是|并非|不等于|没有|不能|假设|想象|另一种|另一张|其他构造|如果|not |isn't|imagine|another /iu.test(claim));
     const wrongPieces = construction === "square_area_identity" && claims.some((claim) => /(?:这(?:个|张|些|幅)|图中|图里|内部|里面|画面|包含).{0,20}(?:四|4)\s*(?:个|块|片)?(?:完全相同的|全等的|全等|完全相同|一样的)?(?:直角)?三角形/u.test(claim));
     const wrongFrame = construction === "right_triangle_square" && claims.some((claim) => /(?:外框|外侧正方形|这个大正方形|大正方形)(?:的)?边长.{0,8}(?:是|为|等于|就是).{0,4}(?:斜边\s*)?c(?![a-z])/iu.test(claim) || /(?:中间|中央|中心).{0,8}(?:正方形|留白).{0,8}(?:边长|面积).{0,8}(?:b\s*[-−]\s*a|a\s*[-−]\s*b)/iu.test(claim) || /(?:S_?\{?(?:大正方形|外框)\}?|S[（(](?:大正方形|外框)[）)])\s*=\s*c(?:²|\^\{?2\}?)/u.test(claim));
@@ -26281,7 +27003,7 @@ function validateRearrangementClaims(plan) {
       throw new LessonPlanError(
         "LESSON_PLAN_TEACHING_MISMATCH",
         path,
-        `${construction}: ${facts10.pieces}; ${facts10.container}; start: ${facts10.initial}; end: ${facts10.final}; ${facts10.proof}. The control moves pieces only, not side lengths. Correct this section without replacing the established visual.`
+        `${construction}: ${facts13.pieces}; ${facts13.container}; start: ${facts13.initial}; end: ${facts13.final}; ${facts13.proof}. The control moves pieces only, not side lengths. Correct this section without replacing the established visual.`
       );
     }
   };
@@ -26531,8 +27253,8 @@ function baseTenFacts2(start, now) {
 
 // src/plugins/math-hooks.ts
 function separateInitialSamples(visual, plan, sectionIndex) {
-  const words = plan.sections[sectionIndex].moments.map((moment) => moment.narration).join(" ");
-  if (/初始.{0,8}重合|先.{0,6}重合|开始.{0,8}重合|(?:initially|at first|start).{0,35}(?:coincid|same position)/i.test(words)) return;
+  const words2 = plan.sections[sectionIndex].moments.map((moment) => moment.narration).join(" ");
+  if (/初始.{0,8}重合|先.{0,6}重合|开始.{0,8}重合|(?:initially|at first|start).{0,35}(?:coincid|same position)/i.test(words2)) return;
   const samples = plotSampleNumbers(visual.parameters);
   if (samples.length !== 2) return;
   if (plan.sections.slice(0, sectionIndex).some((section) => section.moments.some((moment) => moment.actions.some((action) => action.action === "create" && action.kind === "visual" && action.content.numbers?.includes(samples[1]))))) return;
@@ -26935,12 +27657,12 @@ function namesToNumbers(formula, labels, visualNumbers) {
   const left = equals >= 0 ? formula.slice(0, equals + 1) : "";
   const right = equals >= 0 ? formula.slice(equals + 1) : formula;
   const symbol = (label) => /([A-Za-z\u03b1-\u03c9])$/u.exec(label.trim())?.[1];
-  const known2 = (name) => {
+  const known3 = (name) => {
     const lower = name.toLowerCase();
     return lower === "x" || lower === "pi" || lower === "e" || /^n\d+$/u.test(lower) || formulaFunctions.has(lower);
   };
   return left + right.replace(/n\d+|[A-Za-z_]+/giu, (name, offset, whole6) => {
-    if (known2(name)) return name;
+    if (known3(name)) return name;
     if (/^\s*\d/u.test(whole6.slice(offset + name.length))) return name;
     if (/[0-9.]/u.test(whole6[offset - 1] ?? "") && /^e/iu.test(name)) return name;
     const matches = visualNumbers.filter((number) => symbol(labels[number - 1] ?? "") === name);
@@ -28574,13 +29296,13 @@ function niceStep3(raw) {
 }
 function snap3(range, unit5 = 1) {
   const step = unit5 === 1 ? niceStep3(span2(range) / 20) : unit5 * Math.max(1, Math.round(span2(range) / unit5 / 8));
-  const round = (value2) => Number(value2.toPrecision(12));
-  return { min: round(Math.floor(range.min / step + 1e-9) * step), max: round(Math.ceil(range.max / step - 1e-9) * step) };
+  const round2 = (value2) => Number(value2.toPrecision(12));
+  return { min: round2(Math.floor(range.min / step + 1e-9) * step), max: round2(Math.ceil(range.max / step - 1e-9) * step) };
 }
 function pad4(range, fraction3, keep) {
   const size = span2(range) > 1e-9 ? span2(range) : Math.max(1, Math.abs(range.min) * 0.2);
-  const amount = size * fraction3 / (1 - 2 * fraction3);
-  return { min: keep?.min ? range.min : range.min - amount, max: keep?.max ? range.max : range.max + amount };
+  const amount2 = size * fraction3 / (1 - 2 * fraction3);
+  return { min: keep?.min ? range.min : range.min - amount2, max: keep?.max ? range.max : range.max + amount2 };
 }
 function affineArgument(argument, variables) {
   const names = Object.keys(variables);
@@ -28689,7 +29411,7 @@ function analyse(curve, scan) {
   const features = [];
   const magnitudes = ys.filter(finite3).map(Math.abs).sort((a, b) => a - b);
   const typical = Math.max(1, magnitudes[Math.floor(magnitudes.length / 2)] ?? 1);
-  const known2 = (x) => features.some((feature) => Math.abs(feature.x - x) < SCAN_STEP);
+  const known3 = (x) => features.some((feature) => Math.abs(feature.x - x) < SCAN_STEP);
   const poleAt = (x0) => {
     let previous = 0;
     let growing = 0;
@@ -28719,7 +29441,7 @@ function analyse(curve, scan) {
       if (before.every((v) => finite3(v) === finite3(y0)) && after.every((v) => finite3(v) === finite3(y1))) {
         const inside = finite3(y0) ? x0 : x1, outside = finite3(y0) ? x1 : x0;
         const edge = bisect((x) => finite3(curve(x)), inside, outside);
-        if (!known2(edge)) {
+        if (!known3(edge)) {
           const direction = inside > outside ? 1 : -1;
           const near3 = curve(edge + direction * 1e-9), farther = curve(edge + direction * 1e-6);
           const bounded = finite3(near3) && finite3(farther) && Math.abs(near3 - farther) <= 0.05 * Math.max(1, Math.abs(farther));
@@ -28730,7 +29452,7 @@ function analyse(curve, scan) {
     }
     if (!finite3(y0) || !finite3(y1)) continue;
     if (y0 === 0) {
-      if (!known2(x0)) features.push({ kind: "root", x: x0, y: 0 });
+      if (!known3(x0)) features.push({ kind: "root", x: x0, y: 0 });
     } else if (Math.sign(y0) * Math.sign(y1) < 0) {
       let a = x0, b = x1, fa = y0;
       for (let step = 0; step < 60; step += 1) {
@@ -28742,7 +29464,7 @@ function analyse(curve, scan) {
         } else b = mid;
       }
       const root2 = (a + b) / 2;
-      if (!known2(root2)) {
+      if (!known3(root2)) {
         if (Math.abs(curve(root2)) < 1e-6 * typical) features.push({ kind: "root", x: root2, y: 0 });
         else if (poleAt(root2)) features.push({ kind: "pole", x: root2 });
       }
@@ -28759,7 +29481,7 @@ function analyse(curve, scan) {
           else a = c;
         }
         const x = (a + b) / 2, y = curve(x);
-        if (!known2(x)) {
+        if (!known3(x)) {
           if (finite3(y) && !poleAt(x)) features.push({ kind: "extremum", x, y });
           else features.push({ kind: "pole", x });
         }
@@ -30228,8 +30950,8 @@ function modelSolid(value2, path, adjustments) {
   for (const key of SOLID_SIZES) {
     const size = record11[key];
     if (size === void 0 || size === null) continue;
-    const round = solid.shape === "cylinder" || solid.shape === "cone" || solid.shape === "sphere" || solid.shape === "hemisphere";
-    if (!used.includes(key) && (size === 0 || key === "sides" && round || key === "top_radius" && solid.shape === "cylinder" && size === record11.radius)) {
+    const round2 = solid.shape === "cylinder" || solid.shape === "cone" || solid.shape === "sphere" || solid.shape === "hemisphere";
+    if (!used.includes(key) && (size === 0 || key === "sides" && round2 || key === "top_radius" && solid.shape === "cylinder" && size === record11.radius)) {
       adjustments.push({ reason: "solid_unused_size", detail: `${path}.${key}: ${String(size)} on a ${solid.shape}, not used` });
       continue;
     }
@@ -30707,14 +31429,14 @@ function compilePlaceValueChart(base, content, role, placement, plan, path) {
       // on that number, empty to build or whole to pull apart, and the card says when it is done. The value
       // the model wrote is not read (these facts take none). A build task whose words write the practice
       // number's digits gives the answer away: that task is dropped and recorded, never the lesson.
-      task(_position, _value, _end, words = []) {
+      task(_position, _value, _end, words2 = []) {
         if (practice === void 0) {
           return { drop: "the chart has no practice number: the learner's task needs a second lesson number, different from the question's", reason: "no_practice_number" };
         }
-        if (mode === "build" && words.some((each) => placeValueWordsWrite(each, practice))) {
+        if (mode === "build" && words2.some((each) => placeValueWordsWrite(each, practice))) {
           return { drop: `the task's words write the practice number ${placeValuePlain(practice)}, which the learner is to build from the card's ${given}`, reason: "practice_number_in_words" };
         }
-        const written = mode === "apart" ? placeValueParts(practice).find((part) => part.place !== 0 && words.some((each) => placeValueWordsWrite(each, part.value))) : void 0;
+        const written = mode === "apart" ? placeValueParts(practice).find((part) => part.place !== 0 && words2.some((each) => placeValueWordsWrite(each, part.value))) : void 0;
         if (written) {
           return { drop: `the task's words write ${placeValuePlain(written.value)}, a part the learner is to write in the row`, reason: "practice_part_in_words" };
         }
@@ -30806,11 +31528,11 @@ function compilePlaceValueTrade(base, content, role, placement, plan, path) {
       // recorded, never the lesson. Writing the pair is fine, even when a number of it is the answer (1,000 − 500),
       // unless the words state it as the answer.
       ...isFirst ? {
-        practice(fields, words) {
+        practice(fields, words2) {
           const pair = placeValueTradePracticeOf(card, fields.first_number, fields.second_number);
           if ("fault" in pair) return { drop: `the practice cannot start the card: ${pair.fault}`, reason: "practice_not_drawable" };
           const result = operation === "add" ? pair.a + pair.b : pair.a - pair.b;
-          if (words.some((each) => placeValueTradeWordsGiveAnswer(each, result, [pair.a, pair.b]))) {
+          if (words2.some((each) => placeValueTradeWordsGiveAnswer(each, result, [pair.a, pair.b]))) {
             return { drop: `the task's words write ${placeValuePlain(result)}, the answer the learner is to find on the card`, reason: "practice_answer_in_words" };
           }
           const values = { [aVariable]: pair.a, [bVariable]: pair.b, [finishedVariable]: 0 };
@@ -30891,12 +31613,12 @@ function compileMakeTen(base, content, role, placement, plan, path) {
       // gives (OLL's makeTenRow, the part beside the bigger number first). Words that write the practice's sum give it
       // away: that task is dropped and recorded, never the lesson.
       ...isFirst ? {
-        practice(fields, words) {
+        practice(fields, words2) {
           const practice = makeTenPracticeOf(problem, fields.first_addend, fields.second_addend);
           if ("fault" in practice) return { drop: `the practice cannot start the card: ${practice.fault}`, reason: "practice_not_drawable" };
           const { a: pa, b: pb } = practice;
           const sum = makeTenSum(pa, pb);
-          if (words.some((each) => makeTenWordsGiveAnswer(each, sum))) {
+          if (words2.some((each) => makeTenWordsGiveAnswer(each, sum))) {
             return { drop: `the task's words write ${sum}, the sum the learner is to find on the card`, reason: "practice_answer_in_words" };
           }
           const values = { [name("a")]: pa, [name("b")]: pb, [name("filled")]: makeTenFreshCount(pa, pb), [name("moved")]: 0 };
@@ -30989,10 +31711,10 @@ function compilePlaceValueTimesTen(base, content, role, placement, plan, path) {
       // program asks the card's own answer row right after it (OLL ties that row to the card). Words that write the
       // practice's count give it away: that task is dropped and recorded, never the lesson.
       ...isFirst ? {
-        practice(fields, words) {
+        practice(fields, words2) {
           const practice = timesTenPracticeOf(found, fields.amount, fields.unit);
           if ("fault" in practice) return { drop: `the practice cannot start the card: ${practice.fault}`, reason: "practice_not_drawable" };
-          if (words.some((each) => placeValueTimesTenWordsGiveAnswer(each, practice))) {
+          if (words2.some((each) => placeValueTimesTenWordsGiveAnswer(each, practice))) {
             return { drop: "the task's words write the count the learner is to find on the card", reason: "practice_answer_in_words" };
           }
           const start = { [name("amount")]: practice.amount, [name("target")]: practice.target, [name("counted_in")]: practice.start };
@@ -31074,10 +31796,10 @@ function compilePlaceValueCompare(base, content, role, placement, plan, path) {
       // The model's practice is "the learner compares this pair": the card starts again, fresh, on it; the true sign
       // ends the task (no "done"). Words that write the practice's answer (its numbers with the true sign between them)
       // give it away: that task is dropped and recorded, never the lesson.
-      practice(fields, words) {
+      practice(fields, words2) {
         const practice = comparePracticeOf(card, fields.first, fields.second);
         if ("fault" in practice) return { drop: `the practice cannot start the card: ${practice.fault}`, reason: "practice_not_drawable" };
-        if (words.some((each) => compareWordsGiveAnswer(each, practice))) {
+        if (words2.some((each) => compareWordsGiveAnswer(each, practice))) {
           return { drop: "the task's words write the sign the learner is to find on the card", reason: "practice_answer_in_words" };
         }
         const start = {
@@ -32853,9 +33575,9 @@ function modelDecimalWithinRange(mantissa, scale2) {
   for (let places = 12; places >= 0; places -= 1) {
     const digits = Math.round(value2 * 10 ** places);
     if (Math.abs(digits) <= 1e12) {
-      let held = { mantissa: digits, scale: places };
-      while (held.scale > 0 && held.mantissa % 10 === 0) held = { mantissa: held.mantissa / 10, scale: held.scale - 1 };
-      return held;
+      let held2 = { mantissa: digits, scale: places };
+      while (held2.scale > 0 && held2.mantissa % 10 === 0) held2 = { mantissa: held2.mantissa / 10, scale: held2.scale - 1 };
+      return held2;
     }
   }
   return void 0;
@@ -33692,11 +34414,11 @@ var MATH_SECTION_FACTS = {
   // guess states a wrong pile (review of #169). The guidance's rules hold either way.
   base_ten_trade: ({ established, numbers, state }) => {
     if (!numbers) return {};
-    const lessonNumbers2 = established?.numbers ?? [];
-    const start = lessonNumbers2.map((number) => Number(numbers[number - 1]?.initial ?? 0));
-    if (!lessonNumbers2.length || baseTenStartFault(start)) return {};
-    const now = lessonNumbers2.map((number, place5) => state.get(number) ?? start[place5]);
-    return { facts: { numbers: lessonNumbers2, ...baseTenFacts2(start, now) } };
+    const lessonNumbers3 = established?.numbers ?? [];
+    const start = lessonNumbers3.map((number) => Number(numbers[number - 1]?.initial ?? 0));
+    if (!lessonNumbers3.length || baseTenStartFault(start)) return {};
+    const now = lessonNumbers3.map((number, place5) => state.get(number) ?? start[place5]);
+    return { facts: { numbers: lessonNumbers3, ...baseTenFacts2(start, now) } };
   },
   // The place-value chart in its own terms (OLL 0025), once it is drawn: the number, what the card gives, its
   // columns and the parts it pulls apart into, where the demonstration stands in the guidance's own terms (building:
@@ -33704,17 +34426,17 @@ var MATH_SECTION_FACTS = {
   // out, the places still on and the values the number can go to next), and the learner's practice number.
   place_value_chart: ({ established, numbers, state, language }) => {
     if (!numbers || !established?.numbers?.length) return {};
-    const lessonNumbers2 = established.numbers;
-    const values = lessonNumbers2.map((number2) => Number(numbers[number2 - 1]?.initial ?? 0));
+    const lessonNumbers3 = established.numbers;
+    const values = lessonNumbers3.map((number2) => Number(numbers[number2 - 1]?.initial ?? 0));
     const given = String(established.parameters?.given ?? "");
     if (placeValueStartFault(values, given)) return {};
     const chartLanguage = /^en(?:-|$)/iu.test(language ?? "") ? "en-US" : "zh-CN";
     const number = Math.round(values[0] * 1e3);
     const { top_place, decimals } = placeValueColumnsFor(values.map((value2) => Math.round(value2 * 1e3)), chartLanguage);
     const build = given !== "numeral";
-    const now = Math.round((state.get(lessonNumbers2[0]) ?? (build ? 0 : values[0])) * 1e3);
+    const now = Math.round((state.get(lessonNumbers3[0]) ?? (build ? 0 : values[0])) * 1e3);
     return { facts: {
-      numbers: lessonNumbers2,
+      numbers: lessonNumbers3,
       number: values[0],
       task: given === "numeral" ? "pull_apart" : "build",
       given,
@@ -33892,13 +34614,13 @@ var MATH_SECTION_FACTS = {
   },
   function_plot: ({ established }) => established && fixedLineSamples(established) ? { lead: { sample_slope: "constant" } } : {},
   geometric_rearrangement: ({ mode, established, numbers, state }) => {
-    let facts10 = {};
+    let facts13 = {};
     if (established) {
       const construction = established.parameters?.construction ?? "right_triangle_square";
       const definition = REARRANGEMENT_FACTS[construction];
       const number = established.numbers?.[0];
       const range = number ? numbers?.[number - 1] : void 0;
-      facts10 = definition ? {
+      facts13 = definition ? {
         construction,
         pieces: definition.pieces,
         shows: definition.shows,
@@ -33913,7 +34635,7 @@ var MATH_SECTION_FACTS = {
         } } : {}
       } : {};
     }
-    return { facts: { ...facts10, ...mode === "create" ? { construction_choices: REARRANGEMENT_MODEL_GUIDANCE } : {} } };
+    return { facts: { ...facts13, ...mode === "create" ? { construction_choices: REARRANGEMENT_MODEL_GUIDANCE } : {} } };
   },
   circle_polygon_bounds: ({ established }) => ({
     facts: {
@@ -34294,8 +35016,8 @@ function lowerModelOutline(value2, requestPartCount, offered, visualsOffered) {
       {
         const featurePath = `$lessonPlanOutline.course_visuals[${visualIndex}].required_features`;
         const requestedFeatures = visual.required_features.map((feature, featureIndex) => {
-          const known2 = offered.some(isRouteBCapability) ? ALL_VISUAL_FEATURES : LESSON_PLAN_VISUAL_FEATURES;
-          if (typeof feature !== "string" || !known2.includes(feature)) {
+          const known3 = offered.some(isRouteBCapability) ? ALL_VISUAL_FEATURES : LESSON_PLAN_VISUAL_FEATURES;
+          if (typeof feature !== "string" || !known3.includes(feature)) {
             throw new LessonPlanError(
               "LESSON_PLAN_UNSUPPORTED_REQUIREMENT",
               `${featurePath}[${featureIndex}]`,
@@ -35952,12 +36674,12 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         return;
       }
       if (kind === "number_target" && Number.isInteger(lowered.value_mantissa) && Number.isInteger(lowered.value_scale) && (Math.abs(Number(lowered.value_mantissa)) > 1e12 || Number(lowered.value_scale) < 0 || Number(lowered.value_scale) > 12)) {
-        const held = modelDecimalWithinRange(Number(lowered.value_mantissa), Number(lowered.value_scale));
-        if (!held) {
+        const held2 = modelDecimalWithinRange(Number(lowered.value_mantissa), Number(lowered.value_scale));
+        if (!held2) {
           cardRemovals.push({ kind: "number_interaction_removed", number: Number(lowered.number), reason: "number_out_of_range", detail: `${itemPath}: { value_mantissa: ${String(lowered.value_mantissa)}, value_scale: ${String(lowered.value_scale)} } is outside a lesson number (a whole part past 10^12); the task is left out` });
           return;
         }
-        lowered = { ...lowered, value_mantissa: held.mantissa, value_scale: held.scale };
+        lowered = { ...lowered, value_mantissa: held2.mantissa, value_scale: held2.scale };
       }
       if (kind === "number_target" && lowered.reference !== void 0) {
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);
@@ -36357,15 +37079,15 @@ function noteModelNumberDrops(draft, drops) {
   ]);
 }
 var LOWERING_REMOVALS = /* @__PURE__ */ new WeakMap();
-function taskWordsFault(words) {
+function taskWordsFault(words2) {
   const ok = (value2) => typeof value2 === "string" && value2.trim().length > 0 && value2.length <= 480;
   const detail = "expected a non-empty string of at most 480 characters";
-  if (!ok(words.goal)) return { task: "goal", detail };
-  if ("hints" in words) {
-    if (!Array.isArray(words.hints) || words.hints.length === 0) return { task: "hints", detail: "a task needs at least one hint" };
-    if (!words.hints.every(ok)) return { task: "hints", detail: `each hint is ${detail.replace("expected ", "")}` };
+  if (!ok(words2.goal)) return { task: "goal", detail };
+  if ("hints" in words2) {
+    if (!Array.isArray(words2.hints) || words2.hints.length === 0) return { task: "hints", detail: "a task needs at least one hint" };
+    if (!words2.hints.every(ok)) return { task: "hints", detail: `each hint is ${detail.replace("expected ", "")}` };
   }
-  if (words.success_message !== void 0 && !ok(words.success_message)) return { message: true, detail };
+  if (words2.success_message !== void 0 && !ok(words2.success_message)) return { message: true, detail };
   return {};
 }
 function inputContext(input) {
@@ -37445,7 +38167,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const card = cardFacts(visual, section, prior);
     const written = drafts.slice(0, section - 1).flatMap((draft) => draft?.moments.flatMap((moment) => moment.actions) ?? []).flatMap((action) => action.action === "card_add" && action.card.section === visual.create_section && action.card.item === visual.reusable_item ? [action.parts] : []);
     const added = prior?.compiled && written.length ? (prior.compiled.card_adds ?? []).filter((each) => compiledSlotNames(prior, each.card, visual)).map((each) => each.parts) : written;
-    const { lead = {}, facts: facts10 = {} } = SECTION_FACTS[visual.capability]?.({
+    const { lead = {}, facts: facts13 = {} } = SECTION_FACTS[visual.capability]?.({
       section,
       mode,
       established,
@@ -37464,7 +38186,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       // How the card works, as the planning request said it: a later section writes for the same card
       // (owner, 2026-11-24: request size is tracked, not capped; each request carries what its cards need).
       guidance: recipeGuidance(visual.capability, offeredCapabilities()),
-      ...facts10,
+      ...facts13,
       // A component card on the board (route B trial): its parameters now, as the compiled prefix left it after the
       // sets that played (OLL's planLessonSet, the one source; challenge 15).
       ...(() => {

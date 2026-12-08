@@ -14,6 +14,7 @@ import { FIRST_PARTY_COMPONENTS, callComponent, componentCardFacts, planLessonSe
 import { MATH_COMPONENT_LINES } from "octos-lesson-language/plugin-math";
 import { BAR, barArgs, create, d, keyed as keyedCreate, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
 import { ROUTE_B_JEV_LINES } from "../scripts/eval-math-expressiveness.mjs";
+import { combinations as generatedCombinations, parameterSets } from "./route-b-signature-table.mjs";
 import Ajv from "ajv";
 
 const api = await import(new URL("../lesson-plan.js", import.meta.url));
@@ -26,74 +27,8 @@ const featureOf = (component) => api.ROUTE_B_NAMES[component];
 const PRACTICE = { answer_activities: [] };
 const keyed = (position, component, parameters) => keyedCreate(position, featureOf(component), parameters);
 
-// --- Arguments from a signature ------------------------------------------------------------------------------------
-/** The parameters of each set a component's arguments take: part_whole's two `given` sets; one for the others. */
-function parameterSets(definition) {
-  const conditional = definition.signature.filter((parameter) => parameter.required_when);
-  if (!conditional.length) return [{ name: "", parameters: definition.signature, given: {} }];
-  const choice = conditional[0].required_when.parameter;
-  const choices = definition.signature.find((parameter) => parameter.name === choice).allowed.choices;
-  return choices.map((value) => ({
-    name: `${value}:`,
-    parameters: definition.signature.filter((parameter) => !parameter.required_when || parameter.required_when.equals === value),
-    given: { [choice]: value },
-  }));
-}
-const isRequired = (parameter) => parameter.required || !!parameter.required_when;
-/** A required parameter's value: its default where it has one (a list's rows without their names), else a mid value. */
-function requiredValue(parameter) {
-  if (parameter.type === "rows") return (parameter.default ?? []).map(({ name: _name, ...row }) => row);
-  if (parameter.default !== undefined) return parameter.default;
-  if (parameter.type === "integer") return { whole: 10, part: 6 }[parameter.name] ?? Math.min(parameter.allowed?.max ?? 2, 2);
-  throw new Error(`no value for ${parameter.name}`);
-}
-function requiredArgs(set) {
-  return { ...Object.fromEntries(set.parameters.filter(isRequired).map((parameter) => [parameter.name, requiredValue(parameter)])), ...set.given };
-}
-/** An optional parameter's value when it is written (a switch on, the first choice, a small whole number). */
-function optionalValue(parameter) {
-  switch (parameter.type) {
-    case "boolean": return true;
-    case "choice": return parameter.allowed.choices[0];
-    case "integer": return Math.min(parameter.allowed?.max ?? 1, 1);
-    case "text": return parameter.name;
-  }
-  throw new Error(`no value for ${parameter.name}`);
-}
-/** Every argument combination the table runs for one component, by name. */
-function combinations(definition) {
-  const out = {};
-  for (const set of parameterSets(definition)) {
-    const base = requiredArgs(set);
-    const optional = set.parameters.filter((parameter) => !isRequired(parameter));
-    out[`${set.name}required_only`] = base;
-    out[`${set.name}every_optional`] = { ...base, ...Object.fromEntries(optional.map((parameter) => [parameter.name, optionalValue(parameter)])) };
-    const switches = optional.filter((parameter) => parameter.type === "boolean");
-    for (const parameter of switches) out[`${set.name}${parameter.name}_alone`] = { ...base, [parameter.name]: true };
-    out[`${set.name}every_switch_off`] = { ...base, ...Object.fromEntries(switches.map((parameter) => [parameter.name, false])) };
-    for (const parameter of set.parameters.filter((each) => each.type === "choice" && !(each.name in set.given))) {
-      for (const choice of parameter.allowed.choices) out[`${set.name}${parameter.name}_${choice}`] = { ...base, [parameter.name]: choice };
-    }
-    for (const parameter of set.parameters.filter((each) => each.type === "integer")) {
-      for (const end of ["min", "max"]) out[`${set.name}${parameter.name}_at_${end}`] = { ...base, [parameter.name]: parameter.allowed[end] };
-    }
-    for (const parameter of set.parameters.filter((each) => each.type === "rows")) {
-      for (const rows of [parameter.allowed.min_rows, parameter.allowed.max_rows]) {
-        out[`${set.name}${parameter.name}_${rows}_rows`] = { ...base, [parameter.name]: Array.from({ length: rows }, (_unused, index) => ({ value: 3 + index })) };
-      }
-      for (const field of parameter.rows.fields.filter((each) => each.type === "integer")) {
-        for (const end of ["min", "max"]) {
-          const rows = structuredClone(base[parameter.name]);
-          rows[0][field.name] = field.allowed[end];
-          out[`${set.name}${parameter.name}.${field.name}_at_${end}`] = { ...base, [parameter.name]: rows };
-        }
-      }
-    }
-    const texts = optional.filter((each) => each.type === "text" && each.allowed?.max_length);
-    out[`${set.name}longest_text`] = { ...base, ...Object.fromEntries(texts.map((parameter) => [parameter.name, "W".repeat(parameter.allowed.max_length)])) };
-  }
-  return out;
-}
+// --- Arguments from a signature (test/route-b-signature-table.mjs) ----------------------------------------------------
+const combinations = (definition) => generatedCombinations(definition, { values: { whole: 10, part: 6 } });
 /** The rows the brief names (Phase 2B-2), beside the generated ones. */
 const NAMED = {
   [TEN]: {
@@ -262,7 +197,9 @@ const TABLE = runScenarios([
 
 // --- The probe's shape (handoff …/phase2b2/schema-probe, 2026-12-08): part_whole's parameters as the provider took them.
 const probeObject = (properties, required) => ({ type: "object", additionalProperties: false, properties, required });
-const COMMON = { reveal: { type: "boolean" }, show_facts: { type: "boolean" }, label: { type: "string" } };
+// Since math 0.20.0 (OLL decision 0036 §1) every branch also has the hidden `layout` choice, last, as the signature has
+// it: the probe's shape with one more common field.
+const COMMON = { reveal: { type: "boolean" }, show_facts: { type: "boolean" }, label: { type: "string" }, layout: { enum: ["bond", "bar"] } };
 const PROBE = {
   anyOf: [
     probeObject({ given: { enum: ["parts"] }, parts: { type: "array", items: probeObject({ value: { type: "integer" } }, ["value"]) }, ...COMMON }, ["given", "parts"]),
@@ -282,7 +219,8 @@ const firstCreateContent = (schema) => schema.properties.first_section.propertie
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 test("counters and groups: four components joined to route B after the six, each read from its Jev line, each with a guide naming no control", () => {
-  assert.deepEqual(api.ROUTE_B_COMPONENTS, [BAR, "math/number_line_solution@1", DOT, "shared/line_graph@1", "shared/scatter_plot@1", "shared/picture_graph@1", ...NEW]);
+  // After the six; the tape family follows them (Phase 2B-3, test/route-b-tape.test.mjs).
+  assert.deepEqual(api.ROUTE_B_COMPONENTS.slice(0, 10), [BAR, "math/number_line_solution@1", DOT, "shared/line_graph@1", "shared/scatter_plot@1", "shared/picture_graph@1", ...NEW]);
   assert.deepEqual(NEW.map(featureOf), ["ten_frame", "part_whole", "equal_groups", "share"]);
   for (const component of NEW) {
     assert.ok(definitionOf(component), component);
@@ -305,7 +243,9 @@ test("counters and groups: four components joined to route B after the six, each
 test("Jev's lines of the four are OLL's own, after every earlier line", async () => {
   const trialLines = JSON.parse(await readFile(new URL("../eval/jev-component-lines-trial.json", import.meta.url), "utf8"));
   for (const component of NEW) assert.equal(trialLines[featureOf(component)], MATH_COMPONENT_LINES[featureOf(component)], component);
-  assert.deepEqual(Object.keys(trialLines), ["bar_chart", "dot_plot", "line_graph", "scatter_plot", "picture_graph", ...NEW.map(featureOf)]);
+  // After every earlier line; the tape family's three follow them (Phase 2B-3). part_whole's line names the bar since
+  // OLL decision 0036 §10, in its place.
+  assert.deepEqual(Object.keys(trialLines), ["bar_chart", "dot_plot", "line_graph", "scatter_plot", "picture_graph", ...NEW.map(featureOf), "compare_bars", "unit_bars", "ratio_table"]);
   assert.deepEqual([...ROUTE_B_JEV_LINES], Object.keys(trialLines));
   // make_ten's production line is unchanged (0035 §8), and no production line shares a counters line's name.
   const production = JSON.parse(await readFile(new URL("../eval/jev-component-lines.json", import.meta.url), "utf8"));
@@ -378,7 +318,7 @@ test("every argument combination of each signature compiles, passed to OLL as wr
   }
   // The table's size, per component: a change to a signature changes it, and this line says so.
   assert.deepEqual(Object.fromEntries(NEW.map((component) => [featureOf(component), SINGLE.filter((row) => row.component === component).length])),
-    { ten_frame: 17, part_whole: 24, equal_groups: 20, share: 22 });
+    { ten_frame: 17, part_whole: 28, equal_groups: 20, share: 22 });
 });
 
 test("every combination of the table under Ajv, against its own request's schema (single) and the keyed one beside the bar chart", () => {
@@ -391,7 +331,7 @@ test("every combination of the table under Ajv, against its own request's schema
     if (!keyedValidate[component](keyedReply(component, args))) refused.push(`keyed ${name}: ${JSON.stringify(keyedValidate[component].errors?.slice(0, 1))}`);
   }
   assert.deepEqual(refused, []);
-  assert.equal(SINGLE.length, 83);
+  assert.equal(SINGLE.length, 87);
   for (const component of NEW) assert.deepEqual(TABLE[`keyed_schema:${featureOf(component)}`].rejected, [], component);
   // Schema-valid rows the body settles at the call (0035 §6, recorded by OLL on the card): exactly these.
   const settles = SINGLE.filter(({ component, args }) => (callComponent({ component, args }).settled ?? []).length > 0).map(({ name }) => name);
