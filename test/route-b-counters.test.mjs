@@ -197,6 +197,15 @@ const TABLE = runScenarios([
     bootstrap: [{ outline: outline([{ feature: "part_whole" }]), first_section: { moments: [moment("The bond.", { visual_creates: [create(1, PW_PARTS)] })] } }],
     section_2: [{ moments: [moment("The whole.", { sets: [set(1, "whole", 50), set(1, "reveal", true)] })] }],
   } },
+  // A set on a hidden choice (part_whole's `given`, share's `by`, the layouts): fixed once the component is called (OLL),
+  // left out and recorded; the section keeps its other set.
+  ...[[PW, PW_PARTS, "given", "whole_and_part", "reveal"], [SH, { total: 12, by: "groups", count: 3 }, "by", "group_size", "reveal"],
+    [EG, { groups: 3, size: 4 }, "layout", "array", "turned"], [TEN, { first: 7 }, "frame_size", "5", "show_count"]].map(([component, args, parameter, value, other]) => ({
+    name: `later:hidden:${parameter}`, offered: [component], replies: {
+      bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [moment("A", { visual_creates: [create(1, args)] })] } }],
+      section_2: [{ moments: [moment("B", { sets: [set(1, parameter, value), set(1, other, true)] })] }],
+    },
+  })),
   // A create with the other set's field, or without its own: refused by name (OLL), the section asked once more.
   ...[["parts_and_whole", { ...PW_PARTS, whole: 47 }], ["whole_and_part_with_parts", { ...PW_WHOLE, parts: [{ value: 6 }, { value: 4 }] }], ["parts_without_parts", { given: "parts" }]].map(([name, args]) => ({
     name: `wrong_set:${name}`, offered: [PW], replies: {
@@ -389,6 +398,27 @@ test("a later section sets every adjustable parameter, and is told each card's c
   assert.match(other.rejected[0]?.message ?? "", /'whole' is written only when given is whole_and_part/u);
   assert.deepEqual(other.adjustments.map(({ kind }) => kind), ["component_set_left_out"]);
   assert.deepEqual(other.sets.map(({ target }) => target), ["reveal"]);
+});
+
+test("a set on a hidden choice is refused by name (fixed once the component is called), left out and recorded", () => {
+  for (const [parameter, other] of [["given", "reveal"], ["by", "reveal"], ["layout", "turned"], ["frame_size", "show_count"]]) {
+    const row = TABLE[`later:hidden:${parameter}`];
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2"], parameter);
+    assert.match(row.rejected[0]?.message ?? "", new RegExp(`'${parameter}' is fixed once the component is called`, "u"), parameter);
+    assert.deepEqual(row.adjustments.map(({ kind }) => kind), ["component_set_left_out"], parameter);
+    assert.deepEqual(row.sets.map(({ target }) => target), [other], parameter);
+  }
+});
+
+test("values within `allowed` that the body settles (0035 §6) compile as written; OLL records them on the card, Coach traces none", () => {
+  const settled = ["ten_frame:crossed_at_max", "equal_groups:shown_at_max", "share:dealt_at_max", "share:marked_at_max"];
+  for (const name of settled) {
+    const { component, args } = SINGLE.find((row) => row.name === name);
+    assert.ok((callComponent({ component, args }).settled ?? []).length > 0, name);
+    assert.deepEqual(TABLE[name].rejected, [], name);
+    assert.deepEqual(TABLE[name].adjustments, [], name);
+    assert.deepEqual(TABLE[name].writes, [{ component, args }], name);
+  }
 });
 
 test("a practice target on each component, and on each part_whole set, becomes a task on its card", () => {
