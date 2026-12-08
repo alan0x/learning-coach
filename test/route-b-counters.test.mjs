@@ -131,6 +131,20 @@ for (const component of NEW) {
   for (const [name, args] of Object.entries(combinations(definitionOf(component)))) SINGLE.push({ name: `${featureOf(component)}:${name}`, component, args });
   for (const [name, args] of Object.entries(NAMED[component])) SINGLE.push({ name: `${featureOf(component)}:named:${name}`, component, args });
 }
+/** Values outside `allowed` (types only in the schema), each with a create OLL takes for the section's second answer. */
+const OUTSIDE = [
+  { name: "ten_frame:first_25", component: TEN, args: { first: 25 }, fixed: { first: 7 }, parameter: "first" },
+  { name: "part_whole:one_part", component: PW, args: { given: "parts", parts: [{ value: 6 }] }, fixed: { given: "parts", parts: [{ value: 6 }, { value: 4 }] }, parameter: "parts" },
+  { name: "part_whole:four_parts", component: PW, args: { given: "parts", parts: [{ value: 1 }, { value: 2 }, { value: 3 }, { value: 4 }] }, fixed: { given: "parts", parts: [{ value: 6 }, { value: 4 }] }, parameter: "parts" },
+  { name: "equal_groups:groups_-1", component: EG, args: { groups: -1, size: 4 }, fixed: { groups: 3, size: 4 }, parameter: "groups" },
+  { name: "share:total_200", component: SH, args: { total: 200, by: "groups", count: 3 }, fixed: { total: 12, by: "groups", count: 3 }, parameter: "total" },
+  { name: "share:count_0", component: SH, args: { total: 12, by: "groups", count: 0 }, fixed: { total: 12, by: "groups", count: 3 }, parameter: "count" },
+];
+/** A component's create beside the bar chart's, under their names (decision A). */
+const keyedReply = (component, args) => ({
+  outline: outline([{ feature: "bar_chart" }, { feature: featureOf(component), relation: "supporting", related: 1 }], 1),
+  first_section: { moments: [moment("Two pictures.", { visual_creates: [keyedCreate(1, "bar_chart", barArgs()), keyedCreate(2, featureOf(component), args)] })] },
+});
 const oneSection = (component, args) => ({
   offered: [component],
   replies: { bootstrap: [{ outline: outline([{ feature: featureOf(component) }], 1), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, args)] })] } }], section_1: [PRACTICE] },
@@ -169,7 +183,24 @@ const barAndPartWhole = (pw) => ({
 });
 
 const TABLE = runScenarios([
-  ...SINGLE.map(({ name, component, args }) => ({ name, ...oneSection(component, args) })),
+  ...SINGLE.map(({ name, component, args }) => ({ name, keep_requests: true, ...oneSection(component, args) })),
+  // Each component beside the bar chart: the keyed request's schema, as sent, for the table's rows under Ajv.
+  ...NEW.map((component) => ({ name: `keyed_schema:${featureOf(component)}`, keep_requests: true, offered: [BAR, component], replies: { section_1: [PRACTICE],
+    bootstrap: [keyedReply(component, SINGLE.find((row) => row.component === component).args)] } })),
+  // Outside `allowed` (0035 §6): the request's schema has types only, so these are inside it; OLL refuses them at
+  // compile, by name, and the section is asked once more.
+  ...OUTSIDE.map(({ name, component, args, fixed }) => ({ name: `outside:${name}`, keep_requests: true, offered: [component], replies: {
+    ...oneSection(component, args).replies,
+    section_1: [{ moments: [moment("Again.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: fixed } } } }, PRACTICE],
+  } })),
+  // The parameters asked once (`visual_parameters`) after a create wrote part_whole's fields without `given`: the reply's
+  // set alone is kept, the earlier fields of the other set dropped, the shared ones kept.
+  ...[["merge:other_set", { parts: [{ value: 6 }, { value: 4 }] }, PW_WHOLE],
+    ["merge:other_set_shared_kept", { parts: [{ value: 6 }, { value: 4 }], label: "Apples", reveal: true }, PW_WHOLE],
+    ["merge:same_set", { parts: [{ value: 6 }, { value: 4 }], label: "Apples" }, { given: "parts", parts: [{ value: 6 }, { value: 4 }] }]].map(([name, written, asked]) => ({
+    name, keep_requests: true, offered: [PW], replies: { section_1: [PRACTICE], visual_parameters: [{ parameters: asked }],
+      bootstrap: [{ outline: outline([{ feature: "part_whole" }], 1), first_section: { moments: [moment("The bond.", { visual_creates: [create(1, written)] })] } }] },
+  })),
   ...LATER.map(({ name, component, args, first, later }) => ({
     name: `later:${name}`, keep_requests: true, offered: [component],
     replies: {
@@ -259,7 +290,7 @@ test("counters and groups: four components joined to route B after the six, each
     const guidance = api.routeBGuidance(component);
     assert.match(guidance, / Parameters: /u);
     for (const parameter of definitionOf(component).signature) assert.ok(guidance.includes(`${parameter.name}: ${parameter.meaning}`), `${component} ${parameter.name}`);
-    assert.doesNotMatch(guidance.split(" Parameters: ")[0], /滑块|滑杆|按钮|拖动|点击|点按|勾选|控件|slider|button|drag|click|tap|checkbox/iu);
+    assert.doesNotMatch(guidance.split(" Parameters: ")[0], /滑块|滑杆|按钮|拖|点击|点按|轻触|勾选|开关|控件|slider|button|drag|click|tap|checkbox|toggle|switch/iu);
   }
   // part_whole: `given` names which numbers the question gives, and the fields that belong to each value (a fact, in the
   // guide and in each field's own line).
@@ -348,6 +379,46 @@ test("every argument combination of each signature compiles, passed to OLL as wr
   // The table's size, per component: a change to a signature changes it, and this line says so.
   assert.deepEqual(Object.fromEntries(NEW.map((component) => [featureOf(component), SINGLE.filter((row) => row.component === component).length])),
     { ten_frame: 17, part_whole: 24, equal_groups: 20, share: 22 });
+});
+
+test("every combination of the table under Ajv, against its own request's schema (single) and the keyed one beside the bar chart", () => {
+  const ajv = new (Ajv.default ?? Ajv)({ strict: false });
+  const keyedValidate = Object.fromEntries(NEW.map((component) => [component, ajv.compile(TABLE[`keyed_schema:${featureOf(component)}`].requests[0].schema)]));
+  const refused = [];
+  for (const { name, component, args } of SINGLE) {
+    const single = ajv.compile(TABLE[name].requests[0].schema);
+    if (!single(oneSection(component, args).replies.bootstrap[0])) refused.push(`single ${name}: ${JSON.stringify(single.errors?.slice(0, 1))}`);
+    if (!keyedValidate[component](keyedReply(component, args))) refused.push(`keyed ${name}: ${JSON.stringify(keyedValidate[component].errors?.slice(0, 1))}`);
+  }
+  assert.deepEqual(refused, []);
+  assert.equal(SINGLE.length, 83);
+  for (const component of NEW) assert.deepEqual(TABLE[`keyed_schema:${featureOf(component)}`].rejected, [], component);
+  // Schema-valid rows the body settles at the call (0035 §6, recorded by OLL on the card): exactly these.
+  const settles = SINGLE.filter(({ component, args }) => (callComponent({ component, args }).settled ?? []).length > 0).map(({ name }) => name);
+  assert.deepEqual(settles, ["ten_frame:crossed_at_max", "equal_groups:shown_at_max", "share:dealt_at_max", "share:marked_at_max"]);
+  // Values outside `allowed`: inside the schema (types only), refused by OLL at compile by name, the section asked once more.
+  for (const { name, component, args, fixed, parameter } of OUTSIDE) {
+    const row = TABLE[`outside:${name}`];
+    const validate = ajv.compile(row.requests[0].schema);
+    assert.equal(validate(oneSection(component, args).replies.bootstrap[0]), true, `${name}: ${JSON.stringify(validate.errors?.slice(0, 1))}`);
+    assert.equal(row.rejected.length, 1, name);
+    assert.match(row.rejected[0].path ?? row.rejected[0].message, new RegExp(`parameters\\.${parameter}|'${parameter}'`, "u"), `${name}: ${JSON.stringify(row.rejected[0])}`);
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_1", "practice_1"], name);
+    assert.deepEqual(row.writes, [{ component, args: fixed }], name);
+  }
+});
+
+test("the parameters asked once: the reply's `given` set alone; earlier fields of the other set dropped, shared ones kept", () => {
+  const merged = (name) => TABLE[name].writes[0]?.args;
+  for (const name of ["merge:other_set", "merge:other_set_shared_kept", "merge:same_set"]) {
+    assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", "visual_parameters", "practice_1"], name);
+    assert.deepEqual(TABLE[name].rejected, [], name);
+  }
+  assert.deepEqual(merged("merge:other_set"), PW_WHOLE);
+  assert.deepEqual(merged("merge:other_set_shared_kept"), { label: "Apples", reveal: true, ...PW_WHOLE });
+  assert.deepEqual(merged("merge:same_set"), { label: "Apples", given: "parts", parts: [{ value: 6 }, { value: 4 }] });
+  // The request states what was written, as before.
+  assert.deepEqual(TABLE["merge:other_set"].requests[1].prompt.visual.written.parameters, { parts: [{ value: 6 }, { value: 4 }] });
 });
 
 test("a create with the other set's field, or without its own, is refused by name and asked once more; Coach never picks the set", () => {

@@ -45,7 +45,7 @@ const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "shared/scatter_plot@1": "散点图：课给出一组 x–y 数对，每对画一个点；可以先画出前几个点再画出其余，可以显示穿过已画出的点的最佳拟合线和它的方程（由图算出），或一条由斜率和高度定下的目测拟合线和它的方程，以及数对列成的表格；课中可以改变一个点的 y、画出的点数、目测线的斜率和高度，或显示哪条线和表格。",
   "shared/picture_graph@1": "象形图：课给出各类别和它们的个数（整数），每类一列图标，图例写出一个图标代表几个，不满一个图标的部分画成图标的一部分；每列上不写数；可以先画出前几列再画出其余，可以显示各类的个数列成的表格；课中可以改变一类的个数、画出的列数，或是否显示表格。",
   "math/ten_frame@1": "十格框：课给出一种或两种颜色的圆片各几个（各不超过 20），圆片按固定的放法放进十格框（或五格框）：先放满上排再放下排，第二种颜色接着第一种放；划掉的是最后放进去的几个；框的个数跟着总数；程序算出总数、划掉后剩几个和补到下一个十还差几个，可以在框下写出两种颜色各几个、总数和剩几个；课中可以改变两种颜色各几个、划掉几个，或是否写出这些数。",
-  "math/part_whole@1": "部分与整体图（数的分合）：整体在上面的圆里，两个或三个部分在下面，用线连着；given 写的是题目给出哪些数：parts 时题目给出各部分（parts 的各行），程序加出整体；whole_and_part 时题目给出整体和一个部分（whole 和 part），只有两个部分，程序算出另一部分；parts 只属于 parts，whole 和 part 只属于 whole_and_part；程序算出的数在 reveal 打开前写成「?」；可以在图下写出相关的加法和减法算式；课中可以改变题目给出的数，或是否写出算出的数和算式。",
+  "math/part_whole@1": "部分与整体图（数的分合）：整体在上面的圆里，两个或三个部分在下面，用线连着；given 写的是题目给出哪些数：parts 时题目给出各部分（parts 的各行），程序加出整体；whole_and_part 时题目给出整体和一个部分（whole 和 part），只有两个部分，程序算出另一部分；parts 只属于 parts，whole 和 part 只属于 whole_and_part；程序算出的数在 reveal 打开前写成「?」；可以在图下写出相关的算式：两个部分时写出四个相关的加法和减法算式，三个部分时只写出一个加法算式；课中可以改变题目给出的数，或是否写出算出的数和算式。",
   "math/equal_groups@1": "相等的组：课给出组数和每组几个，圆片一组一组画在圈里，或排成阵列（每组一行）；可以先画出前几组再画出其余（跳着数）；可以把同样的圆片换成每组 groups 个、共 size 组（阵列转 90°，圈重新分组），总数不变；程序算出累计的数和总数，可以在每组下写出累计的数，最后写出乘法算式；课中可以改变组数、每组几个、画出的组数、是否换过来，或是否写出这些数。",
   "math/share@1": "平均分：课给出总数，以及组数或每组几个（by 写的是给出哪一个，count 是那个数）；程序算出每组几个或分成几组，以及余下几个；给出组数时圆片一个一个轮流放进每组，给出每组几个时一次拿满一组，还没放的留在上面一堆，不够一组的放在旁边标为余下；可以先放出一部分再放出其余，可以涂上前几组的颜色表示一组物体的几分之几；可以写出除法算式和结果；课中可以改变总数、count、放出的个数、涂色的组数，或是否写出结果。",
 };
@@ -238,4 +238,22 @@ export function routeBLearnerRange(capability: RouteBComponent, card: ComponentC
  */
 export function routeBCardFacts(card: ComponentCardState): string[] {
   return componentCardFacts(card).map((fact) => (fact.text ? `${fact.meaning}: ${fact.text}` : fact.meaning));
+}
+
+/**
+ * The parameters a visual's create wrote earlier, without those that belong to another value of the choice than the one
+ * the merged parameters name (`required_when`, OLL decision 0035 §2), before Coach merges the reply to its parameters
+ * request (`visual_parameters`) over them: a reply in the other set (part_whole's `whole_and_part` after `parts` were
+ * written) leaves that set alone, never both. The value is the model's own `given`, as written in the merged parameters;
+ * none written, or none of the choice's values, or a component without `required_when`: the earlier fields as they are.
+ * Fields shared by every value stay.
+ */
+export function routeBEarlierFieldsOfSet(capability: unknown, written: Record<string, unknown>, merged: Record<string, unknown>): Record<string, unknown> {
+  if (!isRouteBCapability(capability)) return written;
+  const sets = routeBParameterSets(capability);
+  const value = sets ? merged[sets.choice] : undefined;
+  if (!sets || typeof value !== "string" || !sets.sets.some((set) => set.value === value)) return written;
+  const other = new Set(routeBDefinition(capability).signature
+    .filter((parameter) => parameter.required_when && parameter.required_when.equals !== value).map((parameter) => parameter.name));
+  return Object.fromEntries(Object.entries(written).filter(([name]) => !other.has(name)));
 }
