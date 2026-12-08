@@ -13212,6 +13212,16 @@ function settleBounds(frame, previous, bounds2, reason) {
   const { bounds: _old, ...rest } = frame;
   return { frame: Object.keys(bounds2).length ? { ...rest, bounds: structuredClone(bounds2) } : rest, records };
 }
+function settleDependent(args, records, name, settled, reason) {
+  const value2 = args[name];
+  if (typeof value2 !== "number")
+    return args;
+  const to = settled(value2);
+  if (to === value2)
+    return args;
+  records.push({ field: name, from: { [name]: value2 }, to: { [name]: to }, reason });
+  return { ...args, [name]: to };
+}
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/ten-frame-component.js
 var TEN_FRAME_COMPONENT_ID = "math/ten_frame";
@@ -13309,6 +13319,13 @@ var TEN_FRAME_COMPONENT = {
   // Everything within the signature's allowed values is drawn (§1); more crossed out than there are counters is settled.
   valid: () => true,
   settle: settle7,
+  // Lowering a count below what is crossed out crosses out every counter left, and no more: a counter added later is
+  // never crossed out already (review of #164).
+  dependents: (args, changed) => {
+    const records = [];
+    const next = changed === "first" || changed === "second" ? settleDependent(args, records, "crossed", (value2) => Math.min(value2, totalOf(args)), "the counters were fewer than those crossed out: every one left is crossed out") : args;
+    return { args: next, records };
+  },
   limits: limits7,
   derive: (args, frame) => deriveTenFrame(args, frame),
   facts: facts6,
@@ -13390,7 +13407,7 @@ function planPartWholeFrame(numbers) {
   const largest = Math.max(0, ...numbers);
   const twice = 2 * largest;
   const place5 = twice > 0 ? 10 ** Math.floor(Math.log10(twice) + 1e-9) : 1;
-  const max = Math.max(10, Math.ceil(twice / place5 - 1e-9) * place5);
+  const max = Math.max(10, Math.min(PART_WHOLE_MAX, Math.ceil(twice / place5 - 1e-9) * place5));
   let step = 1;
   const nonzero = numbers.filter((value2) => value2 !== 0);
   while (nonzero.length && nonzero.every((value2) => value2 % (step * 10) === 0))
@@ -13530,6 +13547,12 @@ var EQUAL_GROUPS_COMPONENT = {
   // Everything within the signature's allowed values is drawn; more groups shown than there are is settled.
   valid: () => true,
   settle: settle9,
+  // Fewer groups than those shown: every group is shown, and no more when groups are added again (review of #164).
+  dependents: (args, changed) => {
+    const records = [];
+    const next = changed === "groups" ? settleDependent(args, records, "shown", (value2) => Math.min(value2, groupsOf(args)), "fewer groups than were shown: every group is shown") : args;
+    return { args: next, records };
+  },
   unset: (args, address) => address.parameter.name === "shown" ? groupsOf(args) : void 0,
   limits: limits9,
   derive: (args) => deriveEqualGroups(args),
@@ -13568,13 +13591,15 @@ function shareDealing(split, by, dealt) {
   const inGroups = split.groups * split.per;
   const placed = Math.min(dealt, inGroups);
   const in_groups = Array.from({ length: split.groups }, (_, index) => by === "groups" ? Math.floor(placed / split.groups) + (index < placed % split.groups ? 1 : 0) : Math.max(0, Math.min(split.per, placed - index * split.per)));
-  return { in_groups, aside: Math.max(0, dealt - inGroups) };
+  const aside = by === "groups" ? Math.max(0, dealt - inGroups) : dealt >= inGroups ? split.left_over : 0;
+  return { in_groups, aside };
 }
 function deriveShare(args) {
   const total = totalOf2(args), by = byOf(args), count = countOf(args);
   const split = shareSplit(total, by, count);
   const dealt = dealtOf(args);
   const { in_groups, aside } = shareDealing(split, by, dealt);
+  const placed = in_groups.reduce((sum, each) => sum + each, 0);
   return {
     picture: "share",
     by,
@@ -13582,7 +13607,7 @@ function deriveShare(args) {
     count,
     ...split,
     dealt,
-    pile: total - dealt,
+    pile: total - placed - aside,
     in_groups,
     aside,
     marked: markedOf(args),
@@ -13600,6 +13625,20 @@ function settle10(args, previous, lesson) {
     bounds2.marked = { written: own.marked, drawn: splitOf(own).groups };
   return settleBounds({ ...previous ?? {} }, previous, bounds2, (name) => name === "dealt" ? "more dealt than the total: every counter is placed" : "more groups shaded than there are: every group is shaded");
 }
+function dependents(args, changed) {
+  const records = [];
+  let next = args;
+  if (changed === "total")
+    next = settleDependent(next, records, "dealt", (value2) => Math.min(value2, totalOf2(next)), "fewer counters than were dealt: every counter is dealt");
+  if (changed === "total" || changed === "count" || changed === "by") {
+    next = settleDependent(next, records, "marked", (value2) => Math.min(value2, splitOf(next).groups), "fewer groups than were shaded: every group is shaded");
+  }
+  if (byOf(next) === "group_size") {
+    const count = countOf(next), groups = splitOf(next).groups;
+    next = settleDependent(next, records, "dealt", (value2) => Math.min(Math.floor(value2 / count), groups) * count, "dealt a whole group at a time: settled to the whole groups below");
+  }
+  return { args: next, records };
+}
 function limits10(args, _frame, address) {
   const name = address.parameter.name;
   if (name === "total")
@@ -13607,7 +13646,7 @@ function limits10(args, _frame, address) {
   if (name === "count")
     return { type: "integer", min: 1, max: SHARE_LIMITS.count };
   if (name === "dealt")
-    return { type: "integer", min: 0, max: totalOf2(args) };
+    return byOf(args) === "group_size" ? { type: "number", min: 0, max: splitOf(args).groups * countOf(args), step: countOf(args) } : { type: "integer", min: 0, max: totalOf2(args) };
   if (name === "marked")
     return { type: "integer", min: 0, max: splitOf(args).groups };
   if (name === "reveal")
@@ -13641,6 +13680,7 @@ var SHARE_COMPONENT = {
   valid: () => true,
   settle: settle10,
   unset: (args, address) => address.parameter.name === "dealt" ? totalOf2(args) : void 0,
+  dependents,
   limits: limits10,
   derive: (args) => deriveShare(args),
   facts: facts9
@@ -13874,10 +13914,16 @@ function parameterValue(args, address) {
     return args[address.parameter.name];
   return args[address.parameter.name].find((row) => row.name === address.row.name)?.[address.row.field.name];
 }
+function dependentsOf(definition, args, changed) {
+  return definition.dependents?.(args, changed) ?? { args, records: [] };
+}
 function callComponent(content, path = "content", fail4 = throwing, components) {
   const definition = componentDefinition(content.component, `${path}/component`, fail4, components);
-  const args = checkComponentArgs(definition, content.args, `${path}/args`, fail4);
-  const { frame, records } = definition.settle(args, void 0, args);
+  const checked = checkComponentArgs(definition, content.args, `${path}/args`, fail4);
+  const followed = dependentsOf(definition, checked, void 0);
+  const args = followed.args;
+  const settled = definition.settle(args, void 0, args);
+  const frame = settled.frame, records = [...followed.records, ...settled.records];
   return {
     component: `${definition.id}@${definition.major}`,
     args,
@@ -13898,18 +13944,20 @@ function planLessonSet(definition, card, path, value2, fail4 = throwing) {
     fail4("target", `'${address.parameter.name}' is written only when ${address.parameter.required_when.parameter} is ${address.parameter.required_when.equals}`);
   checkValue(address.row?.field ?? address.parameter, value2, "value", fail4);
   let start = card.args;
-  let end = withParameter(start, address, value2);
+  let followed = dependentsOf(definition, withParameter(start, address, value2), path);
   let reset = [];
-  if (card.moved.length && definition.valid(end) !== true) {
+  if (card.moved.length && definition.valid(followed.args) !== true) {
     reset = [...card.moved];
     start = card.lesson_args;
-    end = withParameter(start, address, value2);
+    followed = dependentsOf(definition, withParameter(start, address, value2), path);
   }
+  const end = followed.args;
   const verdict = definition.valid(end);
   if (verdict !== true)
     fail4("value", verdict.reason);
-  const lessonArgs = withParameter(card.lesson_args, address, value2);
-  const { frame, records } = definition.settle(end, card.frame, lessonArgs);
+  const lessonArgs = dependentsOf(definition, withParameter(card.lesson_args, address, value2), path).args;
+  const settled = definition.settle(end, card.frame, lessonArgs);
+  const frame = settled.frame, records = [...followed.records, ...settled.records];
   return {
     start,
     end,
