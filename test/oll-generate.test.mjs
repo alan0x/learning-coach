@@ -2694,6 +2694,7 @@ test("component scores scope the lesson's requests and are traced; without them 
   assert.deepEqual([scope.protocol, scope.dropped_by_protocol], ["legacy", []]);
   assert.equal(scope.none_first, false);
   assert.equal(scope.none_certain, false);
+  assert.equal(scope.none_clear, false);
   assert.equal(scope.first_request_inlined_schema_bytes, api.inlinedSchemaBytes(api.lessonPlanFirstRequestSchema({
     learner_request: "请解释为什么负负得正", input_modality: "text", offered_recipes: ["number_line", "place_value_chart"] })));
   assert.ok(scope.first_request_inlined_schema_bytes < api.inlinedSchemaBytes(api.lessonPlanFirstRequestSchema({

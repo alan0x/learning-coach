@@ -7273,7 +7273,7 @@ function parseComponentScores(value) {
   return Object.fromEntries(Object.entries(value));
 }
 function noComponents(unavailable) {
-  return { unavailable, picked: [], ignored_not_offered: [], none_first: false, none_certain: false };
+  return { unavailable, picked: [], ignored_not_offered: [], none_first: false, none_certain: false, none_clear: false };
 }
 
 // src/main.ts

@@ -17,13 +17,22 @@ export const COMPONENT_PICK_MAX = 3;
 /**
  * How sure Jev must be that no component fits before a lesson is board only (owner, 2026-11-29): `none` must score
  * highest and at least this. The photo probe (PROBE-2026-11-28.md, photos): a system of two linear equations scored
- * none 0.54 and function_plot 0.41, and a graph of the two lines would help; below the bar the components are offered.
- * 0.70 since Phase 2B-2 (owner, 2026-12-08; 0.80 before): each line added to Jev's question takes some of its `none`
- * score. On the primes question JC-090, `none` went 0.88-0.90 with 30 lines, 0.81-0.85 with 34 and 0.72-0.75 with 38,
- * so it was offered three legacy lines at 0.01-0.06. At 0.70, none of the 810 recorded score sets changes its offer,
- * and in the counters Jev check only JC-090 does, to board only.
+ * none 0.54 and function_plot 0.41, and a graph of the two lines would help; below the bar the components are offered,
+ * unless COMPONENT_NONE_MARGIN applies. Phase 2B-2 lowered it to 0.70 for the primes question JC-090, whose `none` score
+ * fell as lines were added (0.88-0.90 with 30 lines, 0.81-0.85 with 34, 0.72-0.75 with 38); that step is reverted
+ * (owner, 2026-12-08): 0.70 was fitted to one question, the re-check gave JC-090 `none` 0.69 with `share` 0.13-0.14, and
+ * Jev's run-to-run spread reaches 0.07. The margin rule settles JC-090 instead.
  */
-export const COMPONENT_NONE_CERTAIN = 0.7;
+export const COMPONENT_NONE_CERTAIN = 0.8;
+
+/**
+ * How far ahead `none` must be for a lesson to be board only below COMPONENT_NONE_CERTAIN (owner, 2026-12-08): `none`
+ * scores above every component and the highest component scores less than this times `none`; exactly this times
+ * `none` is offered. A ratio, not a bar, so it holds as each added Jev line takes some of `none`'s score: every run of
+ * the primes question JC-090 is board only by it (top component / none 0.06-0.20), and the photo probe's IM-03 (none
+ * 0.54, function_plot 0.41: 0.76) keeps its offer.
+ */
+export const COMPONENT_NONE_MARGIN = 0.5;
 
 /**
  * The least Jev score at which a route B line is offered (owner, 2026-12-07, after the confirming run's CB-08: a fraction
@@ -101,11 +110,14 @@ export interface ComponentScope {
   none_first: boolean;
   /** True when `none` scored highest and at least COMPONENT_NONE_CERTAIN, so no component is offered. */
   none_certain: boolean;
+  /** True when `none` scored highest and the highest component less than COMPONENT_NONE_MARGIN times it, so no component is offered. */
+  none_clear: boolean;
 }
 
 /**
  * The components a lesson is offered (the Jev probe's rule, 2026-11-28; owner, 2026-11-29). When `none` scores above
- * every component and at least COMPONENT_NONE_CERTAIN, none: the lesson uses the general board tools only (formulas and
+ * every component and at least COMPONENT_NONE_CERTAIN, or above every component with the highest component below
+ * COMPONENT_NONE_MARGIN times it (owner, 2026-12-08), none: the lesson uses the general board tools only (formulas and
  * notes). Otherwise, `none` first below the bar included, the COMPONENT_PICK_MAX recipes
  * Coach offers with the highest scores above 0, however small (rank decides among them), a tie in catalog order. A
  * recipe Jev scored 0 is never picked (the paid run on d1e16fd, 2026-11-28: PT-01 was offered function_plot and
@@ -117,7 +129,10 @@ export function pickComponents(scores: ComponentScores, offered: readonly string
   const components = Object.entries(scores).filter(([id]) => id !== NO_COMPONENT);
   const noneFirst = Object.hasOwn(scores, NO_COMPONENT) && components.every(([, score]) => scores[NO_COMPONENT]! > score);
   const noneCertain = noneFirst && scores[NO_COMPONENT]! >= COMPONENT_NONE_CERTAIN;
-  const picked = noneCertain ? [] : offered
+  // Every scored component, as for noneFirst; with none scored, 0.
+  const topComponent = Math.max(0, ...components.map(([, score]) => score));
+  const noneClear = noneFirst && topComponent < COMPONENT_NONE_MARGIN * scores[NO_COMPONENT]!;
+  const picked = noneCertain || noneClear ? [] : offered
     .flatMap((component, order) => (Object.hasOwn(scores, component) && scores[component]! > 0 ? [{ component, score: scores[component]!, order }] : []))
     .sort((left, right) => right.score - left.score || left.order - right.order)
     .slice(0, COMPONENT_PICK_MAX)
@@ -128,12 +143,13 @@ export function pickComponents(scores: ComponentScores, offered: readonly string
     ignored_not_offered: components.map(([id]) => id).filter((id) => !offered.includes(id)),
     none_first: noneFirst,
     none_certain: noneCertain,
+    none_clear: noneClear,
   };
 }
 
 /** No scores, for the reason the host gives or NO_SCORES_SENT: no component is offered, the lesson is plain board writing. */
 export function noComponents(unavailable: ComponentScoresUnavailable | typeof NO_SCORES_SENT): ComponentScope {
-  return { unavailable, picked: [], ignored_not_offered: [], none_first: false, none_certain: false };
+  return { unavailable, picked: [], ignored_not_offered: [], none_first: false, none_certain: false, none_clear: false };
 }
 
 /** A component family: its offered components, each with the Jev line that scores it. */
@@ -172,7 +188,7 @@ export interface ProtocolScope extends ComponentScope {
  * `below_route_b_floor`, and the solution line below it is ranked as the legacy line only. Up to COMPONENT_PICK_MAX
  * lines of that family are offered: legacy lines scored above 0 (today's floor for the legacy catalog, however small),
  * route B lines at the floor or above. A line of the other family that would have been in the top COMPONENT_PICK_MAX
- * is recorded as dropped by protocol, never offered. The `none` rule is pickComponents's, unchanged.
+ * is recorded as dropped by protocol, never offered. The `none` rules (certain and clear) are pickComponents's.
  */
 export function pickComponentsByProtocol(scores: ComponentScores, legacy: ComponentFamily, routeB: ComponentFamily): ProtocolScope {
   const base = pickComponents(scores, legacy.components.map(({ component }) => component));
@@ -202,7 +218,7 @@ export function pickComponentsByProtocol(scores: ComponentScores, legacy: Compon
     .map((entry, index) => ({ ...entry, rank: index + 1 }));
   const offeredIds = new Set(lines.keys());
   const ignored = Object.keys(scores).filter((id) => id !== NO_COMPONENT && !offeredIds.has(id));
-  if (base.none_certain || ranked.length === 0) {
+  if (base.none_certain || base.none_clear || ranked.length === 0) {
     return { ...base, picked: [], ignored_not_offered: ignored, protocol: "none", dropped_by_protocol: [], below_route_b_floor: belowFloor };
   }
   const first = ranked[0]!;

@@ -27,27 +27,11 @@ const TABLE = [
   // A tie across families goes to catalog order: the legacy catalog, then route B.
   ["tie across families", { bar_chart: 0.5, function_plot: 0.5 },
     { protocol: "legacy", picked: [["function_plot", 1]], dropped: [["bar_chart", 2]], ignored: [] }],
-  // The none rule is unchanged.
-  ["none first below 0.7", { none: 0.6, bar_chart: 0.3, function_plot: 0.1 },
+  // The none rules (certain at 0.80, clear at half): the full table, with the trace's flags, is NONE_TABLE below.
+  ["none first below 0.8, a component at exactly half: offered", { none: 0.6, bar_chart: 0.3, function_plot: 0.1 },
     { protocol: "route_b", picked: [[BAR, 1]], dropped: [["function_plot", 2]], ignored: [] }],
   ["none first at 0.8", { none: 0.8, bar_chart: 0.15, function_plot: 0.05 },
     { protocol: "none", picked: [], dropped: [], ignored: [] }],
-  // COMPONENT_NONE_CERTAIN is 0.70 since Phase 2B-2 (owner, 2026-12-08): just below it, at it, and between it and the old
-  // 0.80, with a route B line above its floor, a legacy line, and lines below the route B floor.
-  ["none first at 0.69, route B above the floor: offered", { none: 0.69, bar_chart: 0.2, function_plot: 0.11 },
-    { protocol: "route_b", picked: [[BAR, 1]], dropped: [["function_plot", 2]], ignored: [] }],
-  ["none first at 0.69, legacy only: offered", { none: 0.69, function_plot: 0.3, number_line: 0.01 },
-    { protocol: "legacy", picked: [["function_plot", 1], ["number_line", 2]], dropped: [], ignored: [] }],
-  ["none first at 0.69, route B below the floor, legacy below it: legacy", { none: 0.69, share: 0.1, function_plot: 0.05 },
-    { protocol: "legacy", picked: [["function_plot", 1]], dropped: [], ignored: [] }],
-  ["none first at 0.70, route B above the floor: board only", { none: 0.7, bar_chart: 0.2, function_plot: 0.1 },
-    { protocol: "none", picked: [], dropped: [], ignored: [] }],
-  ["none first at 0.70, legacy only: board only", { none: 0.7, function_plot: 0.3 },
-    { protocol: "none", picked: [], dropped: [], ignored: [] }],
-  ["JC-090 shape: none first at 0.75, three legacy lines at 0.01-0.06: board only", { none: 0.75, process_diagram: 0.04, rectangle_unit_square_array: 0.02, number_line: 0.01 },
-    { protocol: "none", picked: [], dropped: [], ignored: [] }],
-  ["none at 0.75 below a component: offered", { equal_groups: 0.76, none: 0.75 },
-    { protocol: "route_b", picked: [["math/equal_groups@1", 1]], dropped: [], ignored: [] }],
   ["nothing above 0", { function_plot: 0, bar_chart: 0, none: 0.1 },
     { protocol: "none", picked: [], dropped: [], ignored: [] }],
   // The solution line (decision 2(b)).
@@ -75,6 +59,53 @@ const TABLE = [
 for (const [name, scores, expected] of TABLE) {
   test(`offer: ${name}`, () => assert.deepEqual(offer(scores), expected));
 }
+
+// The none rules (owner, 2026-12-08): board only when `none` scores above every component and either at least
+// COMPONENT_NONE_CERTAIN (0.80, `none_certain`) or with the highest component below COMPONENT_NONE_MARGIN (0.5) times it
+// (`none_clear`); exactly half is offered, and a tie with the top component offers the components. The 0.70 bar of
+// Phase 2B-2 is reverted: it was fitted to one question (JC-090), and Jev's run-to-run spread reaches 0.07.
+const NONE_TABLE = [
+  ["IM-03 (photo probe 2026-11-28): none 0.54, function_plot 0.41 (0.76 of none): offered", { none: 0.54, function_plot: 0.41 },
+    { protocol: "legacy", picked: [["function_plot", 1]], flags: [true, false, false] }],
+  ["JC-090 re-check, repeat 0 (share 0.13 of none 0.69): board only", { rectangle_unit_square_array: 0.02, process_diagram: 0.03, number_line: 0.01, bar_chart: 0.01, equal_groups: 0.11, share: 0.13, none: 0.69 },
+    { protocol: "none", picked: [], flags: [true, false, true] }],
+  ["JC-090 re-check, repeat 1 (share 0.14 of none 0.69): board only", { rectangle_unit_square_array: 0.02, process_diagram: 0.03, number_line: 0.01, equal_groups: 0.11, share: 0.14, none: 0.69 },
+    { protocol: "none", picked: [], flags: [true, false, true] }],
+  ["JC-090 shape (counters check: none 0.72-0.75, every line 0.10 or less): board only", { none: 0.75, process_diagram: 0.04, rectangle_unit_square_array: 0.02, number_line: 0.01 },
+    { protocol: "none", picked: [], flags: [true, false, true] }],
+  ["none 0.6, equal_groups 0.3 (exactly half): offered", { none: 0.6, equal_groups: 0.3, function_plot: 0.1 },
+    { protocol: "route_b", picked: [["math/equal_groups@1", 1]], flags: [true, false, false] }],
+  ["none 0.6, equal_groups 0.29 (below half): board only", { none: 0.6, equal_groups: 0.29, function_plot: 0.1 },
+    { protocol: "none", picked: [], flags: [true, false, true] }],
+  ["none 0.79, a component at 0.2: board only by the margin", { none: 0.79, bar_chart: 0.2 },
+    { protocol: "none", picked: [], flags: [true, false, true] }],
+  ["none 0.79, a legacy component at 0.4 (above half): offered", { none: 0.79, function_plot: 0.4 },
+    { protocol: "legacy", picked: [["function_plot", 1]], flags: [true, false, false] }],
+  ["none 0.85, a component at 0.5: board only by the bar", { none: 0.85, bar_chart: 0.5 },
+    { protocol: "none", picked: [], flags: [true, true, false] }],
+  ["none 0.85, a component at 0.2: both rules", { none: 0.85, bar_chart: 0.2 },
+    { protocol: "none", picked: [], flags: [true, true, true] }],
+  ["none tied with the top component: offered", { none: 0.4, equal_groups: 0.4, share: 0.2 },
+    { protocol: "route_b", picked: [["math/equal_groups@1", 1], ["math/share@1", 2]], flags: [false, false, false] }],
+  ["none 0.75 below a component: offered", { equal_groups: 0.76, none: 0.75 },
+    { protocol: "route_b", picked: [["math/equal_groups@1", 1]], flags: [false, false, false] }],
+  ["none 0.6, route B below the floor (under half): board only", { none: 0.6, share: 0.1, function_plot: 0.05 },
+    { protocol: "none", picked: [], flags: [true, false, true] }],
+];
+for (const [name, scores, expected] of NONE_TABLE) {
+  test(`none: ${name}`, () => {
+    const scope = api.componentScopeFor(scores);
+    assert.deepEqual({ protocol: scope.protocol, picked: scope.picked.map(({ component, rank }) => [component, rank]), flags: [scope.none_first, scope.none_certain, scope.none_clear] }, expected);
+    // The legacy rule is the same rule: pickComponents over the legacy catalog gives the same flags.
+    const legacy = api.pickComponents(scores, api.OFFERED_RECIPES);
+    assert.deepEqual([legacy.none_first, legacy.none_certain, legacy.none_clear], expected.flags);
+  });
+}
+
+test("the none rules' constants: certain at 0.80 (the 0.70 step reverted), clear at half", () => {
+  assert.equal(api.COMPONENT_NONE_CERTAIN, 0.8);
+  assert.equal(api.COMPONENT_NONE_MARGIN, 0.5);
+});
 
 // The route B score floor (owner, 2026-12-07): first or second, at, just below or well below the floor, with and without a
 // legacy line, the solution line (both families), and `none`.
