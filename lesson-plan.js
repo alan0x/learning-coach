@@ -38109,7 +38109,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
 
 // src/component-scope.ts
 var COMPONENT_PICK_MAX = 3;
-var COMPONENT_NONE_CERTAIN = 0.8;
+var COMPONENT_NONE_CERTAIN = 0.7;
 var ROUTE_B_SCORE_FLOOR = 0.12;
 var NO_COMPONENT = "none";
 var ComponentScoresError = class extends Error {

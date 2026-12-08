@@ -79,18 +79,22 @@ test("selection (the Jev probe's rule): none first offers none; else the top COM
 });
 
 test("none means board only when Jev is fairly sure (owner, 2026-11-29): none first and at least COMPONENT_NONE_CERTAIN", () => {
-  assert.equal(api.COMPONENT_NONE_CERTAIN, 0.8);
+  // 0.70 since Phase 2B-2 (owner, 2026-12-08; 0.80 before): added Jev lines take some of `none`'s score.
+  assert.equal(api.COMPONENT_NONE_CERTAIN, 0.7);
   const pick = (scores) => api.pickComponents(scores, api.OFFERED_RECIPES);
   const of = (scope) => [scope.picked.map((each) => each.component), scope.none_first, scope.none_certain];
   // The photo probe's IM-03 (a system of two linear equations): none won narrowly; the card that would help is offered.
   assert.deepEqual(of(pick({ none: 0.54, function_plot: 0.41 })), [["function_plot"], true, false]);
-  // At the bar, none; just below it, the components.
+  // At the bar, none; just below it, the components; between it and the old 0.80, none.
+  assert.deepEqual(of(pick({ none: 0.7, function_plot: 0.3 })), [[], true, true]);
+  assert.deepEqual(of(pick({ none: 0.69, function_plot: 0.31 })), [["function_plot"], true, false]);
+  assert.deepEqual(of(pick({ none: 0.75, function_plot: 0.25 })), [[], true, true]);
   assert.deepEqual(of(pick({ none: 0.8, function_plot: 0.2 })), [[], true, true]);
-  assert.deepEqual(of(pick({ none: 0.79, function_plot: 0.21 })), [["function_plot"], true, false]);
   // None first below the bar, every other score 0: nothing is above 0, so none is offered.
   assert.deepEqual(of(pick({ none: 0.5, function_plot: 0, number_line: 0 })), [[], true, false]);
   // None not first, at the bar or above it: the components (a tie offers them too).
   assert.deepEqual(of(pick({ none: 0.8, function_plot: 0.8 })), [["function_plot"], false, false]);
+  assert.deepEqual(of(pick({ none: 0.7, function_plot: 0.7 })), [["function_plot"], false, false]);
   // No scores (component_scores_unavailable): still board only.
   assert.deepEqual(of(api.noComponents("jev_failed")), [[], false, false]);
 });

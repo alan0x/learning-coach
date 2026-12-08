@@ -28,10 +28,26 @@ const TABLE = [
   ["tie across families", { bar_chart: 0.5, function_plot: 0.5 },
     { protocol: "legacy", picked: [["function_plot", 1]], dropped: [["bar_chart", 2]], ignored: [] }],
   // The none rule is unchanged.
-  ["none first below 0.8", { none: 0.6, bar_chart: 0.3, function_plot: 0.1 },
+  ["none first below 0.7", { none: 0.6, bar_chart: 0.3, function_plot: 0.1 },
     { protocol: "route_b", picked: [[BAR, 1]], dropped: [["function_plot", 2]], ignored: [] }],
   ["none first at 0.8", { none: 0.8, bar_chart: 0.15, function_plot: 0.05 },
     { protocol: "none", picked: [], dropped: [], ignored: [] }],
+  // COMPONENT_NONE_CERTAIN is 0.70 since Phase 2B-2 (owner, 2026-12-08): just below it, at it, and between it and the old
+  // 0.80, with a route B line above its floor, a legacy line, and lines below the route B floor.
+  ["none first at 0.69, route B above the floor: offered", { none: 0.69, bar_chart: 0.2, function_plot: 0.11 },
+    { protocol: "route_b", picked: [[BAR, 1]], dropped: [["function_plot", 2]], ignored: [] }],
+  ["none first at 0.69, legacy only: offered", { none: 0.69, function_plot: 0.3, number_line: 0.01 },
+    { protocol: "legacy", picked: [["function_plot", 1], ["number_line", 2]], dropped: [], ignored: [] }],
+  ["none first at 0.69, route B below the floor, legacy below it: legacy", { none: 0.69, share: 0.1, function_plot: 0.05 },
+    { protocol: "legacy", picked: [["function_plot", 1]], dropped: [], ignored: [] }],
+  ["none first at 0.70, route B above the floor: board only", { none: 0.7, bar_chart: 0.2, function_plot: 0.1 },
+    { protocol: "none", picked: [], dropped: [], ignored: [] }],
+  ["none first at 0.70, legacy only: board only", { none: 0.7, function_plot: 0.3 },
+    { protocol: "none", picked: [], dropped: [], ignored: [] }],
+  ["JC-090 shape: none first at 0.75, three legacy lines at 0.01-0.06: board only", { none: 0.75, process_diagram: 0.04, rectangle_unit_square_array: 0.02, number_line: 0.01 },
+    { protocol: "none", picked: [], dropped: [], ignored: [] }],
+  ["none at 0.75 below a component: offered", { equal_groups: 0.76, none: 0.75 },
+    { protocol: "route_b", picked: [["math/equal_groups@1", 1]], dropped: [], ignored: [] }],
   ["nothing above 0", { function_plot: 0, bar_chart: 0, none: 0.1 },
     { protocol: "none", picked: [], dropped: [], ignored: [] }],
   // The solution line (decision 2(b)).

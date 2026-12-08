@@ -18,8 +18,12 @@ export const COMPONENT_PICK_MAX = 3;
  * How sure Jev must be that no component fits before a lesson is board only (owner, 2026-11-29): `none` must score
  * highest and at least this. The photo probe (PROBE-2026-11-28.md, photos): a system of two linear equations scored
  * none 0.54 and function_plot 0.41, and a graph of the two lines would help; below the bar the components are offered.
+ * 0.70 since Phase 2B-2 (owner, 2026-12-08; 0.80 before): each line added to Jev's question takes some of its `none`
+ * score. On the primes question JC-090, `none` went 0.88-0.90 with 30 lines, 0.81-0.85 with 34 and 0.72-0.75 with 38,
+ * so it was offered three legacy lines at 0.01-0.06. At 0.70, none of the 810 recorded score sets changes its offer,
+ * and in the counters Jev check only JC-090 does, to board only.
  */
-export const COMPONENT_NONE_CERTAIN = 0.8;
+export const COMPONENT_NONE_CERTAIN = 0.7;
 
 /**
  * The least Jev score at which a route B line is offered (owner, 2026-12-07, after the confirming run's CB-08: a fraction
