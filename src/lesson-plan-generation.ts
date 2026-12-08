@@ -68,7 +68,7 @@ import {
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
 import { promptSlot } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBEarlierFieldsOfSet, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBEarlierFieldsOfSet, routeBRequiredParameters, type RouteBComponent } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
 
@@ -4051,14 +4051,17 @@ export async function generateLessonPlanWithModel(
     //   where two creates are of it (only when the field agrees: the compiler may have removed a visual before it);
     // - lowering, a create of the reply (`course_visual_creates.visual_N`, `moments[i].visual_creates[j]`): that one.
     const path = error.path ?? "";
+    // The fields a create must write: a route B component's are those of its written `given` set (`required_when`).
+    const requiredOf = (capability: string, written: Record<string, unknown>): readonly string[] => (isRouteBCapability(capability)
+      ? routeBRequiredParameters(capability, written) : LESSON_PLAN_CAPABILITY_REGISTRY[capability]?.required_model_schema_parameters ?? []);
     const field = /\.content\.parameters\.([A-Za-z_]+)(?:[.[]|$)/u.exec(path)?.[1];
     const refusedAt = /^\$lessonPlan\.sections\[0\]\.moments\[(\d+)\]\.actions\[(\d+)\]\.content(?:\.|$)/u.exec(path);
     let refused: { capability: string; moment: number } | undefined;
     if (refusedAt) {
       const action = lowered?.moments[Number(refusedAt[1])]?.actions[Number(refusedAt[2])];
       const content = action && action.action === "create" && action.kind === "visual" ? action.content as LessonPlanVisualContent : undefined;
-      const lacks = content ? LESSON_PLAN_CAPABILITY_REGISTRY[content.capability]?.required_model_schema_parameters
-        .filter((name) => (content.parameters as Record<string, unknown> | undefined)?.[name] === undefined) ?? [] : [];
+      const parameters = (content?.parameters ?? {}) as Record<string, unknown>;
+      const lacks = content ? requiredOf(content.capability, parameters).filter((name) => parameters[name] === undefined) : [];
       if (content && lacks.length && (field === undefined || lacks.includes(field))) refused = { capability: content.capability, moment: Number(refusedAt[1]) + 1 };
       else if (field === undefined) return undefined;
     }
@@ -4072,9 +4075,9 @@ export async function generateLessonPlanWithModel(
       const position = positionOf(entry);
       const visual = position === undefined ? undefined : firstVisuals.find((each) => each.position === position)?.visual;
       const capability = visual?.capability;
-      const required = capability ? LESSON_PLAN_CAPABILITY_REGISTRY[capability]?.required_model_schema_parameters ?? [] : [];
       const content = isEntry(entry.content) ? entry.content : {};
       const written = isEntry(content.parameters) ? content.parameters : {};
+      const required = capability ? requiredOf(capability, written) : [];
       const missing = required.filter((name) => written[name] === undefined);
       return capability && position !== undefined && missing.length ? [{ entry, keyed, moment, position, capability, content, written, missing }] : [];
     });

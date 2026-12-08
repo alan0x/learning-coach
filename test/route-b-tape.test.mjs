@@ -146,6 +146,14 @@ const TABLE = runScenarios([
         section_2: [{ moments: [moment("B", { sets: [set(1, parameter, value), set(1, other, true)] })] }],
       },
     })),
+  // A create without its own set's field (compare_bars' `direction` with `difference`; unit_bars' `known_bar` with `bar`):
+  // its parameters asked once (`visual_parameters`), as for a missing required field; the reply's set kept.
+  ...[["missing:direction", CB, { given: "difference", first: 12, difference: 5 }, { given: "difference", first: 12, difference: 5, direction: "fewer" }],
+    ["missing:known_bar", UB, { bars: [{ units: 2 }, { units: 3 }], given: "bar", value: 12 }, { bars: [{ units: 2 }, { units: 3 }], given: "bar", known_bar: 2, value: 12 }]]
+    .map(([name, component, args, asked]) => ({ name, keep_requests: true, offered: [component], replies: {
+      bootstrap: [{ outline: outline([{ feature: featureOf(component) }], 1), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(component, args))] })] } }],
+      visual_parameters: [{ parameters: written(component, asked) }], section_1: [PRACTICE],
+    } })),
   // Mixed offers: the three together; part_whole as a bar beside compare_bars; the ratio table beside the bar chart.
   { name: "mixed:three_tape", keep_requests: true, offered: NEW, replies: { section_1: [PRACTICE], bootstrap: [{
     outline: outline([{ feature: "compare_bars" }, { feature: "unit_bars", relation: "supporting", related: 1 }, { feature: "ratio_table", relation: "supporting", related: 1 }], 1),
@@ -266,6 +274,18 @@ test("refused by name and asked once more: a double number line of three quantit
     assert.match(row.rejected[0].message, message, `${name}: ${row.rejected[0].message}`);
     assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_1", "practice_1"], name);
   }
+});
+
+test("a create without its own set's field is asked for its parameters once, as one without a required field", () => {
+  for (const [name, component, asked] of [["missing:direction", CB, { given: "difference", first: 12, difference: 5, direction: "fewer" }], ["missing:known_bar", UB, { bars: [{ units: 2 }, { units: 3 }], given: "bar", known_bar: 2, value: 12 }]]) {
+    const row = TABLE[name];
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "visual_parameters", "practice_1"], `${name}: ${JSON.stringify(row.rejected)}`);
+    assert.deepEqual(row.writes, [{ component, args: asked }], name);
+    assert.deepEqual(api.routeBRequiredParameters(component, asked), component === CB ? ["given", "first", "difference", "direction"] : ["bars", "given", "known_bar", "value"]);
+  }
+  // No `given` written, or one of no set: the signature's required fields.
+  assert.deepEqual(api.routeBRequiredParameters(CB, {}), ["given", "first"]);
+  assert.deepEqual(api.routeBRequiredParameters(RT, { layout: "table" }), ["quantities", "rows"]);
 });
 
 test("a later section sets every adjustable parameter, and is told each card's computed facts as OLL computes them", () => {

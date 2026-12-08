@@ -172,11 +172,13 @@ const TABLE = runScenarios([
       section_2: [{ moments: [moment("B", { sets: [set(1, parameter, value), set(1, other, true)] })] }],
     },
   })),
-  // A create with the other set's field, or without its own: refused by name (OLL), the section asked once more.
+  // A create with the other set's field: refused by name (OLL), the section asked once more. Without its own set's field
+  // (Coach 0.40.0): its parameters asked once, as for a missing required field.
   ...[["parts_and_whole", { ...PW_PARTS, whole: 47 }], ["whole_and_part_with_parts", { ...PW_WHOLE, parts: [{ value: 6 }, { value: 4 }] }], ["parts_without_parts", { given: "parts" }]].map(([name, args]) => ({
     name: `wrong_set:${name}`, offered: [PW], replies: {
       bootstrap: [{ outline: outline([{ feature: "part_whole" }], 1), first_section: { moments: [moment("The bond.", { visual_creates: [create(1, args)] })] } }],
       section_1: [{ moments: [moment("The bond.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: PW_PARTS } } } }, PRACTICE],
+      visual_parameters: [{ parameters: PW_PARTS }],
     },
   })),
   // Mixed offers: with the bar chart (both `given` sets), with the dot plot, the three counters components together.
@@ -361,12 +363,15 @@ test("the parameters asked once: the reply's `given` set alone; earlier fields o
   assert.deepEqual(TABLE["merge:other_set"].requests[1].prompt.visual.written.parameters, { parts: [{ value: 6 }, { value: 4 }] });
 });
 
-test("a create with the other set's field, or without its own, is refused by name and asked once more; Coach never picks the set", () => {
+test("a create with the other set's field is refused by name and asked once more; one without its own set's field is asked for its parameters; Coach never picks the set", () => {
   const expected = {
     "wrong_set:parts_and_whole": /'whole' is written only when given is whole_and_part/u,
     "wrong_set:whole_and_part_with_parts": /'parts' is written only when given is parts/u,
-    "wrong_set:parts_without_parts": /'parts' is required when given is parts/u,
   };
+  // Without its own set's field (`parts` with `given: parts`): its parameters asked once, the reply's set kept.
+  const missing = TABLE["wrong_set:parts_without_parts"];
+  assert.deepEqual(missing.calls, ["lesson-plan-bootstrap", "visual_parameters", "practice_1"], JSON.stringify(missing.rejected));
+  assert.deepEqual(missing.writes, [{ component: PW, args: PW_PARTS }]);
   for (const [name, message] of Object.entries(expected)) {
     const row = TABLE[name];
     assert.equal(row.rejected.length, 1, name);

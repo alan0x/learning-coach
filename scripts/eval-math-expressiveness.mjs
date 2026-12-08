@@ -57,8 +57,8 @@ export function jevComponentLines(trials = []) {
 
 /**
  * Route B's Jev lines kept apart (eval/jev-component-lines-trial.json, OLL's own words) until the production lines hold
- * them: the bar chart's (Phase 2A, decision 5), the data-chart family's (Phase 2B-1, OLL decision 0034), then counters
- * and groups (Phase 2B-2, OLL decision 0035).
+ * them: the bar chart's (Phase 2A, decision 5), the data-chart family's (Phase 2B-1, OLL decision 0034), counters and
+ * groups (Phase 2B-2, OLL decision 0035), then tape diagrams, bar models and ratio tables (Phase 2B-3, OLL decision 0036).
  */
 export const ROUTE_B_JEV_LINES = Object.freeze(["bar_chart", "dot_plot", "line_graph", "scatter_plot", "picture_graph", "ten_frame", "part_whole", "equal_groups", "share", "compare_bars", "unit_bars", "ratio_table"]);
 

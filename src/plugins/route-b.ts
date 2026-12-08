@@ -54,7 +54,7 @@ const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "math/equal_groups@1": "相等的组：课给出组数和每组几个，圆片一组一组画在圈里，或排成阵列（每组一行）；可以先画出前几组再画出其余（跳着数）；可以把同样的圆片换成每组 groups 个、共 size 组（阵列转 90°，圈重新分组），总数不变；程序算出累计的数和总数，可以在每组下写出累计的数，最后写出乘法算式；课中可以改变组数、每组几个、画出的组数、是否换过来，或是否写出这些数。",
   "math/share@1": "平均分：课给出总数，以及组数或每组几个（by 写的是给出哪一个，count 是那个数）；程序算出每组几个或分成几组，以及余下几个；给出组数时圆片一个一个轮流放进每组，给出每组几个时一次拿满一组，还没放出的圆片在图上方的一堆里；余下的圆片放进右边的框，框下写着「余下」（英文的课写 Left over）：给出组数时，每组都放够以后再放出的圆片一个一个放进这个框，给出每组几个时，放满最后一个整组后余下的一起放进这个框，在这之前它们还在上方的一堆里；可以先放出一部分再放出其余，可以涂上前几组的颜色表示一组物体的几分之几；reveal 打开时，图上写出除法算式和结果（如 12 ÷ 3 = 4、13 ÷ 4 = 3 余 1）；这时板书不必再写同一个算式，大纲也不必把它声明为要留在板上的公式；课中可以改变总数、count、放出的个数、涂色的组数，或是否写出结果。",
   "math/compare_bars@1": "比较线段图：两条线段从左边对齐，短的一条用虚线补到长的一条的末端，补出的那段标着相差；first_label 和 second_label 写在两条的左边；given 写的是题目给出哪些数：amounts 时题目给出两个数（first 和 second），程序算出相差；difference 时题目给出第一个数、相差和第二个数多还是少（first、difference 和 direction），程序算出第二个数；second 只属于 amounts，difference 和 direction 只属于 difference；direction 是 fewer 时相差不能比第一个数大；数最多两位小数；程序算出的数在 reveal 打开前写成「?」；show_sentence 时图下写出算式和比较（如 12 − 7 = 5、12 > 7），有 unit 时每个数后面写单位；课中可以改变题目给出的数，或是否写出算出的数和算式。",
-  "math/unit_bars@1": "等份线段图：一到三条线段从左边对齐，每条由一样宽的格子组成（bars 的各行：units 是这条的份数，label 写在它的左边）；value 是题目给出的数，given 写的是它是哪一个：total 是所有条的总数，bar 是第 known_bar 条（从上往下数），difference 是第一、二条的差（至少两条，且这两条的份数不同），unit 是一份；known_bar 只属于 bar；程序算出一份、每一条和总数，已知的数总是写着，其他的数在 reveal 打开前写成「?」；数最多两位小数；shaded 涂第一条从左数的几份，图下写出 3/5 × 40 = 24；unit_labels 是 percents 时第一条是 100%，每份写它的百分数，图下写 60% × 40 = 24；课中可以改变每条的份数、题目给出的数、涂几份，或是否写出算出的数。",
+  "math/unit_bars@1": "等份线段图：一到三条线段从左边对齐，每条由一样宽的格子组成（bars 的各行：units 是这条的份数，label 写在它的左边）；value 是题目给出的数，given 写的是它是哪一个：total 是所有条的总数，bar 是第 known_bar 条（从上往下数），difference 是第一、二条的差（至少两条，且这两条的份数不同），unit 是一份；known_bar 只属于 bar；程序算出一份、每一条和总数，已知的数总是写着，其他的数在 reveal 打开前写成「?」；数最多两位小数；reveal 打开后每一份写出它的数（unit_labels 是 percents 时写它占第一条的百分数，第一条是 100%）；shaded 涂第一条从左数的几份，shaded 大于 0 时图下写出 3/5 × 40 = 24（percents 时写 60% × 40 = 24），其中算出的数在 reveal 打开前写成「?」；课中可以改变每条的份数、题目给出的数、涂几份，或是否写出算出的数。",
   "math/ratio_table@1": "比例表：quantities 是基本比，两个或三个量（base 是这个量的数，不能是 0；label 是它的名字），画成第一列；rows 的每一行只写一列的第一个量，程序按基本比算出这一列的其他量，算出的格子在 reveal 关上时写成「?」（reveal 默认打开）；数最多两位小数；layout 是 table 时画成表，每个量一行，每个比一列，照课的顺序；layout 是 double_number_line 时画成双数轴，两条从 0 开始的平行数轴，每个比按它的值放在两条轴上同一个位置；双数轴只能有两个量，三个量用表；shown 是基本比后面画出的列数（不写就全部画出），可以先画出前几列再画出其余；show_factors 时相邻两列之间写出倍数（如 ×2、÷2、×1.5）；程序算出每列的比（如 3 : 5 = 6 : 10）和第一个量为 1 时第二个量是多少；课中可以改变基本比的数、每一列的数、画出的列数，或是否写出算出的格子和倍数。",
 };
 
@@ -154,6 +154,18 @@ export function routeBParameterSets(capability: RouteBComponent): { choice: stri
       };
     }),
   };
+}
+
+/**
+ * The fields a create of a route B component must write: those of the set its written choice names (`required_when`,
+ * OLL decision 0035 §2: compare_bars' `direction` with `difference`, unit_bars' `known_bar` with `bar`, part_whole's
+ * `parts` or `whole` and `part`); with none written, or none of its values, the signature's required fields. So a create
+ * that lacks its own set's field is asked for it once, as one that lacks a required field (Coach review of 2B-3).
+ */
+export function routeBRequiredParameters(capability: RouteBComponent, written: Record<string, unknown>): string[] {
+  const sets = routeBParameterSets(capability);
+  const set = sets?.sets.find((each) => each.value === written[sets.choice]);
+  return set ? set.required : routeBDefinition(capability).signature.filter((parameter) => parameter.required).map((parameter) => parameter.name);
 }
 
 /** A route B component as a Coach registry entry: no lesson numbers, no features but its name, no hooks. */

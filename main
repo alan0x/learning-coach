@@ -13261,7 +13261,8 @@ var RATIO_TABLE_COMPONENT = {
   plugin: { id: "math", version: TAPE_COMPONENTS_PLUGIN_VERSION },
   meaning: "equivalent ratios as a table or a double number line: the base ratio, and each column's first quantity; the program works out the other cells",
   signature: SIGNATURE11,
-  labels: { quantities: "\u57FA\u672C\u6BD4", "quantities.*": "\u7B2C {n} \u4E2A\u91CF", rows: "\u6BCF\u4E00\u5217", "rows.*": "\u7B2C {n} \u5217", shown: "\u753B\u51FA\u7684\u5217\u6570", reveal: "\u5199\u51FA\u7B54\u6848", show_factors: "\u5199\u51FA\u500D\u6570" },
+  // One rows section holds both lists (the controls view gives a card one), named by the first: the base ratio and the columns.
+  labels: { quantities: "\u57FA\u672C\u6BD4\u548C\u6BCF\u4E00\u5217", "quantities.*": "\u7B2C {n} \u4E2A\u91CF", rows: "\u6BCF\u4E00\u5217", "rows.*": "\u7B2C {n} \u5217", shown: "\u753B\u51FA\u7684\u5217\u6570", reveal: "\u5199\u51FA\u7B54\u6848", show_factors: "\u5199\u51FA\u500D\u6570" },
   valid: valid3,
   settle: settle11,
   unset: (args, address) => address.parameter.name === "shown" ? valuesOf2(args).length : void 0,
