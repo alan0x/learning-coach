@@ -38149,8 +38149,8 @@ function pickComponents(scores, offered) {
   const components = Object.entries(scores).filter(([id]) => id !== NO_COMPONENT);
   const noneFirst = Object.hasOwn(scores, NO_COMPONENT) && components.every(([, score]) => scores[NO_COMPONENT] > score);
   const noneCertain = noneFirst && scores[NO_COMPONENT] >= COMPONENT_NONE_CERTAIN;
-  const topComponent = Math.max(0, ...components.map(([, score]) => score));
-  const noneClear = noneFirst && topComponent < COMPONENT_NONE_MARGIN * scores[NO_COMPONENT];
+  const bestOffered = Math.max(0, ...offered.flatMap((component) => Object.hasOwn(scores, component) ? [scores[component]] : []));
+  const noneClear = noneFirst && bestOffered < COMPONENT_NONE_MARGIN * scores[NO_COMPONENT];
   const picked = noneCertain || noneClear ? [] : offered.flatMap((component, order) => Object.hasOwn(scores, component) && scores[component] > 0 ? [{ component, score: scores[component], order }] : []).sort((left, right) => right.score - left.score || left.order - right.order).slice(0, COMPONENT_PICK_MAX).map(({ component, score }) => ({ component, score }));
   return {
     scores,
@@ -38188,14 +38188,15 @@ function pickComponentsByProtocol(scores, legacy, routeB) {
   }).sort((left, right) => right.score - left.score || left.order - right.order).map((entry, index) => ({ ...entry, rank: index + 1 }));
   const offeredIds = new Set(lines.keys());
   const ignored = Object.keys(scores).filter((id) => id !== NO_COMPONENT && !offeredIds.has(id));
-  if (base.none_certain || base.none_clear || ranked.length === 0) {
-    return { ...base, picked: [], ignored_not_offered: ignored, protocol: "none", dropped_by_protocol: [], below_route_b_floor: belowFloor };
+  const noneClear = base.none_first && (ranked[0]?.score ?? 0) < COMPONENT_NONE_MARGIN * scores[NO_COMPONENT];
+  if (base.none_certain || noneClear || ranked.length === 0) {
+    return { ...base, picked: [], ignored_not_offered: ignored, protocol: "none", dropped_by_protocol: [], below_route_b_floor: belowFloor, none_clear: noneClear };
   }
   const first = ranked[0];
   const protocol = first.families.has("route_b") ? "route_b" : "legacy";
   const picked = ranked.filter((entry) => entry.families.has(protocol)).slice(0, COMPONENT_PICK_MAX).map((entry) => ({ component: entry.families.get(protocol), score: entry.score, rank: entry.rank }));
   const dropped = ranked.slice(0, COMPONENT_PICK_MAX).filter((entry) => !entry.families.has(protocol)).map(({ line, score, rank }) => ({ line, score, rank }));
-  return { ...base, picked, ignored_not_offered: ignored, protocol, dropped_by_protocol: dropped, below_route_b_floor: belowFloor };
+  return { ...base, picked, ignored_not_offered: ignored, protocol, dropped_by_protocol: dropped, below_route_b_floor: belowFloor, none_clear: noneClear };
 }
 
 // src/component-offer.ts

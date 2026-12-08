@@ -61,8 +61,10 @@ for (const [name, scores, expected] of TABLE) {
 }
 
 // The none rules (owner, 2026-12-08): board only when `none` scores above every component and either at least
-// COMPONENT_NONE_CERTAIN (0.80, `none_certain`) or with the highest component below COMPONENT_NONE_MARGIN (0.5) times it
-// (`none_clear`); exactly half is offered, and a tie with the top component offers the components. The 0.70 bar of
+// COMPONENT_NONE_CERTAIN (0.80, `none_certain`) or with the best line this Coach offers below COMPONENT_NONE_MARGIN (0.5)
+// times it (`none_clear`); exactly half is offered, and a tie with the top component offers the components. The best
+// offered line is ranked over both families after the route B floor: a held or unoffered line, or a route B line below
+// the floor, does not count (owner, 2026-12-08, second step); `none_first` still compares with every scored line. The 0.70 bar of
 // Phase 2B-2 is reverted: it was fitted to one question (JC-090), and Jev's run-to-run spread reaches 0.07.
 const NONE_TABLE = [
   ["IM-03 (photo probe 2026-11-28): none 0.54, function_plot 0.41 (0.76 of none): offered", { none: 0.54, function_plot: 0.41 },
@@ -91,14 +93,31 @@ const NONE_TABLE = [
     { protocol: "route_b", picked: [["math/equal_groups@1", 1]], flags: [false, false, false] }],
   ["none 0.6, route B below the floor (under half): board only", { none: 0.6, share: 0.1, function_plot: 0.05 },
     { protocol: "none", picked: [], flags: [true, false, true] }],
+  // The best offered line, not the best scored line.
+  ["none 0.6, an unoffered line at 0.35, an offered line at 0.05: board only", { none: 0.6, history_timeline: 0.35, function_plot: 0.05 },
+    { protocol: "none", picked: [], flags: [true, false, true] }],
+  ["none 0.6, a held line (a trial that is off) at 0.35, an offered line at 0.05: board only", { none: 0.6, fraction_model: 0.35, function_plot: 0.05 },
+    { protocol: "none", picked: [], flags: [true, false, true] }],
+  ["none 0.6, an unoffered line at 0.35, an offered legacy line at 0.3: offered", { none: 0.6, history_timeline: 0.35, function_plot: 0.3 },
+    { protocol: "legacy", picked: [["function_plot", 1]], flags: [true, false, false] }],
+  ["none 0.6, an offered legacy line at 0.3: offered", { none: 0.6, function_plot: 0.3 },
+    { protocol: "legacy", picked: [["function_plot", 1]], flags: [true, false, false] }],
+  ["none 0.22, a route B line below the floor at half (0.11), legacy at 0.05: board only (below the floor is not offered)", { none: 0.22, share: 0.11, function_plot: 0.05 },
+    { protocol: "none", picked: [], flags: [true, false, true] }],
+  ["none 0.22, a route B line at the floor (0.12): offered", { none: 0.22, share: 0.12, function_plot: 0.05 },
+    { protocol: "route_b", picked: [["math/share@1", 1]], flags: [true, false, false] }],
+  ["none 0.18, the solution line below the floor at 0.1: offered as the legacy line", { none: 0.18, number_line_solution: 0.1 },
+    { protocol: "legacy", picked: [["number_line_solution", 1]], flags: [true, false, false] }],
+  ["none 0.6, a route B line at 0.35 and a legacy line at 0.05: offered route B (both families count)", { none: 0.6, equal_groups: 0.35, function_plot: 0.05 },
+    { protocol: "route_b", picked: [["math/equal_groups@1", 1]], flags: [true, false, false] }],
 ];
 for (const [name, scores, expected] of NONE_TABLE) {
   test(`none: ${name}`, () => {
     const scope = api.componentScopeFor(scores);
     assert.deepEqual({ protocol: scope.protocol, picked: scope.picked.map(({ component, rank }) => [component, rank]), flags: [scope.none_first, scope.none_certain, scope.none_clear] }, expected);
-    // The legacy rule is the same rule: pickComponents over the legacy catalog gives the same flags.
+    // none_first and the certain rule are pickComponents's over every scored line (its margin is over the catalog it is given).
     const legacy = api.pickComponents(scores, api.OFFERED_RECIPES);
-    assert.deepEqual([legacy.none_first, legacy.none_certain, legacy.none_clear], expected.flags);
+    assert.deepEqual([legacy.none_first, legacy.none_certain], expected.flags.slice(0, 2));
   });
 }
 

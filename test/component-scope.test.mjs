@@ -100,8 +100,12 @@ test("none means board only when Jev is fairly sure (owner, 2026-11-29) or clear
   assert.deepEqual(of(pick({ none: 0.6, function_plot: 0.29 })), [[], true, false, true]);
   // None first, every other score 0: nothing is above 0 (and none is clear), so none is offered.
   assert.deepEqual(of(pick({ none: 0.5, function_plot: 0, number_line: 0 })), [[], true, false, true]);
-  // A component Coach does not offer counts for the margin as for none first.
-  assert.deepEqual(of(pick({ none: 0.6, history_timeline: 0.35, function_plot: 0.1 })), [["function_plot"], true, false, false]);
+  // The margin compares none with the best line offered (owner, 2026-12-08, second step): a line Coach does not offer, or
+  // holds (a trial that is off), does not count; none_first still compares with every scored line.
+  assert.deepEqual(of(pick({ none: 0.6, history_timeline: 0.35, function_plot: 0.05 })), [[], true, false, true]);
+  assert.deepEqual(of(pick({ none: 0.6, fraction_model: 0.35, function_plot: 0.05 })), [[], true, false, true]);
+  assert.deepEqual(of(pick({ none: 0.6, history_timeline: 0.35, function_plot: 0.3 })), [["function_plot"], true, false, false]);
+  assert.deepEqual(of(pick({ none: 0.3, history_timeline: 0.35, function_plot: 0.05 })), [["function_plot"], false, false, false]);
   // None not first, at the bar or above it: the components (a tie offers them too).
   assert.deepEqual(of(pick({ none: 0.8, function_plot: 0.8 })), [["function_plot"], false, false, false]);
   assert.deepEqual(of(pick({ none: 0.3, function_plot: 0.3 })), [["function_plot"], false, false, false]);
