@@ -1,7 +1,7 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
 import { callComponent, checkComponentTarget, componentTaskStart, planLessonSet, type ComponentCardState, type JsonObject } from "octos-lesson-language";
-import { ROUTE_B_NAMES, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
@@ -58,9 +58,10 @@ export interface CompiledLessonPlan {
   /**
    * Each component card (route B trial, OLL decision 0032) as the lesson leaves it, after the sets that played: its
    * slot in the compiled plan, the component and its current arguments (OLL's `planLessonSet`, the one source). Present
-   * only when the lesson draws one; a later section is told from it what each card shows.
+   * only when the lesson draws one; a later section is told from it what each card shows, and what its body computes
+   * (`facts`, OLL's `componentCardFacts` as the chart prints them; Phase 2B-1).
    */
-  component_cards?: Array<{ card: { section: number; item: number }; component: string; args: JsonObject; learner_range: Record<string, unknown> }>;
+  component_cards?: Array<{ card: { section: number; item: number }; component: string; args: JsonObject; learner_range: Record<string, unknown>; facts: string[] }>;
   /**
    * The practices a card built into a task (`card_practice`), by the card's slot in the compiled plan, each with the
    * card's own fields as written, in the order its recipe declares them. Present only when one did.
@@ -1322,7 +1323,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   return { lesson: applyLessonOpeningPolicy(lesson, options.opening_policy ?? (options.construction_rules === "explicit-v1" ? { kind: "title" } : { kind: "preserve" })), resolved, plugins: lessonPlanPlugins(plan), view_adjustments: viewAdjustments, program_adjustments: programAdjustments,
     ...(cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {}), ...(withoutNumbers.size ? { pictures_without_numbers: [...withoutNumbers.values()] } : {}), ...(cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {}),
     ...(cardAddsKept.length ? { card_adds: cardAddsKept } : {}),
-    ...(componentCards.size ? { component_cards: [...componentCards.values()].map((entry) => ({ card: { ...entry.slot }, component: entry.capability, args: structuredClone(entry.card.args), learner_range: routeBLearnerRange(entry.capability, entry.card) })) } : {}) };
+    ...(componentCards.size ? { component_cards: [...componentCards.values()].map((entry) => ({ card: { ...entry.slot }, component: entry.capability, args: structuredClone(entry.card.args), learner_range: routeBLearnerRange(entry.capability, entry.card), facts: routeBCardFacts(entry.card) })) } : {}) };
 }
 
 function expressionReferencesVariable(expression: unknown, variable: string): boolean {

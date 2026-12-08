@@ -57,6 +57,7 @@ import {
   buildLessonPlanVisualParametersJsonSchema,
   coerceLessonPlanVisualParametersModelNumbers,
   coerceLessonPlanBootstrapSectionModelNumbers,
+  routeBParametersKeyed,
   coerceLessonPlanOutlineModelNumbers,
   coerceLessonPlanSectionModelNumbers,
   LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES,
@@ -188,8 +189,8 @@ const ROUTE_B_OUTLINE_PROMPT = [
   `- 按独立教学目标和学习进程分节，不按主题数或画面数分节。每节只承担一个完成后可验证的目标；连续推导及须同步观察的画面留在同一节的多个 moment。简单问题能围绕一个目标讲清时用 1 节；若须分别建立直觉、纠错或解释原理、推导或演示、应用、检查掌握中的多个目标，拆成 2–4 节。不要为凑节数重复开场、定义或总结，也不要把本应独立的推导、应用和检查全塞进一节。每节都要带来新的东西：新的例子、新的步骤，或学生课后自己动手；后面的节不重讲前面已经展示过的内容，没有新东西的节不要规划。为什么须推导，怎么算须步骤与检验，是什么须直觉与边界。不猜年级；close 只总结。`,
   `只返回符合响应 Schema 的 JSON。`,
 ].join("\n");
-const ROUTE_B_PARAMETER_LINE = `- 组件的 content.parameters 按它的说明（Parameters）写：必需的都写，可选的需要时才写；不写说明里没有的参数。rows 依次是各行，程序按顺序把它们命名为 r1、r2…。`;
-const ROUTE_B_SETS_LINE = `- sets 改变板上一张组件卡片的一个参数：course_visual 是哪张卡片，parameter 是参数的名字（rows 中一行的值写 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中。数逐渐变到新值，其余立即切换；连续演示承接卡片此刻的参数；值已是此刻的值则不写。visuals_for_section 里卡片的 now 是它此刻的参数。`;
+const ROUTE_B_PARAMETER_LINE = `- 组件的 content.parameters 按它的说明（Parameters）写：必需的都写，可选的需要时才写；不写说明里没有的参数。列表参数（a list，如 rows）依次是各行，程序按顺序把它们命名为 r1、r2…。`;
+const ROUTE_B_SETS_LINE = `- sets 改变板上一张组件卡片的一个参数：course_visual 是哪张卡片，parameter 是参数的名字（列表中一行的一个字段写 列表名.行名.字段名，如 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中。数逐渐变到新值，其余立即切换；连续演示承接卡片此刻的参数；值已是此刻的值则不写。visuals_for_section 里卡片的 now 是它此刻的参数。`;
 // A practice on a component card (Phase 2A; owner 2026-12-06, decision 3): facts the model states, the program checks.
 const ROUTE_B_PRACTICE_LINE = `- 课中教师演示，学生不动手。课后练习不是每节都要有；要留练习时写在 component_activities：course_visual 是哪张卡片，parameter 和值的写法与 sets 相同，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。练习按顺序做，每道题打开时卡片回到课结束时的参数，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。visuals_for_section 里卡片的 learner_range 是学生此刻能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。`;
 // The lesson's last section (owner, 2026-12-07, C(a)): a target's invitation is its own field, which the program says after
@@ -209,12 +210,16 @@ const routeBSectionPrompt = (last: boolean) => [
   `- 本节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，写 1 道 answer_activities 让学生课后填数：用课中没算过的新数，课中不说答案。${ANSWER_ACTIVITY_RULE}`,
   `只返回符合响应 Schema 的 JSON。`,
 ].join("\n");
-const ROUTE_B_FIRST_SECTION_PROMPT = [
+// Two or more components offered (owner, 2026-12-07, decision A): a first-section create's content has one field per
+// offered component, named as the outline names it, each with that component's own parameters
+// (`routeBParametersKeyed`).
+const ROUTE_B_KEYED_PARAMETER_LINE = `- visual_creates 的 content 中每个字段名是一个组件的名称，与 outline.course_visuals 的 required_features 中的名称相同；画面的参数写在它所用组件名称的字段中，按该组件的说明（Parameters）写：必需的都写，可选的需要时才写；不写说明里没有的参数。列表参数（a list，如 rows）依次是各行，程序按顺序把它们命名为 r1、r2…。`;
+const routeBFirstSectionPrompt = (keyed: boolean) => [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
   `- first_section 只写 moments。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 第一节新画面写入 moment.visual_creates；course_visual 引用 outline.course_visuals 的从1开始位置；复用画面不重建。`,
-  ROUTE_B_PARAMETER_LINE,
+  keyed ? ROUTE_B_KEYED_PARAMETER_LINE : ROUTE_B_PARAMETER_LINE,
   `- 第一节公式/笔记写入 moment.math_creates/note_creates；可复用项用 reusable_item 引用目录中从1开始的位置，临时项不填。程序生成稳定引用。`,
   `- first_section 使用 outline 中画面的先后顺序，不生成 OLL、执行 ID、变量名、对象名、对象引用、course_visual_creates 或 reusable_board_creates。`,
   `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
@@ -264,7 +269,7 @@ const sectionSystemPrompt = (offered: readonly LessonPlanCapability[], last = fa
   `只返回符合响应 Schema 的 JSON。`,
 ].filter(Boolean).join("\n");
 
-const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => offered.some(isRouteBCapability) ? ROUTE_B_FIRST_SECTION_PROMPT : [
+const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => offered.some(isRouteBCapability) ? routeBFirstSectionPrompt(routeBParametersKeyed(offered)) : [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
   `- first_section 只写 moments 以及可选的 card_activities、number_activities、scene3d_activities。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
@@ -318,12 +323,12 @@ const PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这一节课
 // what the learner can set them to are in the request, as a later section's are.
 // After a longer route B lesson (owner, 2026-12-07, A(a)): targets only, on the cards no section's request offered practice on.
 const ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这节课。只写课后练习，不写讲解。
-- 可以在 component_activities 里留卡片上的练习，也可以返回空数组：course_visual 是 component_cards 里的哪张卡片，parameter 是参数的名字（rows 中一行的值写 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。component_cards 里卡片的 now 是课结束时的参数，learner_range 是学生能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。练习按顺序做，每道题打开时卡片回到 now，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。
+- 可以在 component_activities 里留卡片上的练习，也可以返回空数组：course_visual 是 component_cards 里的哪张卡片，parameter 是参数的名字（列表中一行的一个字段写 列表名.行名.字段名，如 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。component_cards 里卡片的 now 是课结束时的参数，learner_range 是学生能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。练习按顺序做，每道题打开时卡片回到 now，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。
 只返回符合响应 Schema 的 JSON。`;
 const ROUTE_B_PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这一节课。只写课后练习，不写讲解。
 - 这节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，可以写 1–2 道 answer_activities 课后填数题，否则返回空数组。题目只考这节讲过的方法，用课中没算过的新数，难度和课中例子相当。
 - ${ANSWER_ACTIVITY_RULE}
-- 也可以在 component_activities 里留卡片上的练习：course_visual 是 component_cards 里的哪张卡片，parameter 是参数的名字（rows 中一行的值写 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。component_cards 里卡片的 now 是课结束时的参数，learner_range 是学生能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。练习按顺序做，每道题打开时卡片回到 now，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。
+- 也可以在 component_activities 里留卡片上的练习：course_visual 是 component_cards 里的哪张卡片，parameter 是参数的名字（列表中一行的一个字段写 列表名.行名.字段名，如 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。component_cards 里卡片的 now 是课结束时的参数，learner_range 是学生能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。练习按顺序做，每道题打开时卡片回到 now，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。
 只返回符合响应 Schema 的 JSON。`;
 
 // Later sections see what the earlier sections actually did (`earlierSectionsRecord`), not only their purposes
@@ -1847,6 +1852,36 @@ function lowerModelActivityNumbers(
  * section so a model reply can never supply one.
  */
 const PROGRAM_VISUAL_REVISIONS = new WeakMap<object, Map<number, { moment: number; timing?: unknown; content: Record<string, unknown> }>>();
+
+/**
+ * Two or more route B components offered (owner, 2026-12-07, decision A): a first-section create writes its parameters
+ * under its component's name. Read as Coach reads every create: the outline visual it names (`course_visual`) is drawn
+ * by that visual's component, whose parameters are the ones under its name; written under no other name. A create that
+ * writes none under that name has none, and Coach asks for that visual's own (`requestMissingVisualParameters`). A create
+ * that names no route B visual of the outline keeps the one component it writes, as a create naming its capability.
+ */
+function readKeyedRouteBCreates(section: unknown, outline: LessonPlanOutline, offered: readonly LessonPlanCapability[]): unknown {
+  const isEntry = (entry: unknown): entry is Record<string, unknown> => !!entry && typeof entry === "object" && !Array.isArray(entry);
+  if (!routeBParametersKeyed(offered) || !isEntry(section) || !Array.isArray(section.moments)) return section;
+  const components = offered.filter(isRouteBCapability);
+  const root = structuredClone(section);
+  for (const moment of root.moments as unknown[]) {
+    if (!isEntry(moment) || !Array.isArray(moment.visual_creates)) continue;
+    for (const create of moment.visual_creates) {
+      if (!isEntry(create) || !isEntry(create.content)) continue;
+      const content = create.content;
+      const named = Number.isInteger(create.course_visual) ? outline.course_visuals?.[Number(create.course_visual) - 1] : undefined;
+      const written = components.filter((capability) => isEntry(content[ROUTE_B_NAMES[capability]]));
+      const capability = named && isRouteBCapability(named.capability) ? named.capability : written.length === 1 ? written[0] : undefined;
+      const parameters = capability ? content[ROUTE_B_NAMES[capability]] : undefined;
+      for (const each of components) delete content[ROUTE_B_NAMES[each]];
+      if (capability) content.capability = capability;
+      if (isEntry(parameters)) content.parameters = parameters;
+      else delete content.parameters;
+    }
+  }
+  return root;
+}
 
 function reconcileBootstrapFirstSectionPositions(
   value: unknown,
@@ -4259,12 +4294,13 @@ export async function generateLessonPlanWithModel(
       // lowered again with them (`requestMissingVisualParameters`), whether lowering or compiling refused it.
       let completed: unknown;
       let lowered: LessonPlanSectionDraft | undefined;
+      const writtenFirstSection = readKeyedRouteBCreates(bootstrap.first_section, outline, offered);
       try {
-        lowered = lowerFirstSection(bootstrap.first_section, outline);
+        lowered = lowerFirstSection(writtenFirstSection, outline);
         bootstrappedFirstSection = lowered;
         compilePrefix(outline, [lowered], options.compile);
       } catch (refusal) {
-        completed = await requestMissingVisualParameters(bootstrap.first_section, outline, refusal, lowered);
+        completed = await requestMissingVisualParameters(writtenFirstSection, outline, refusal, lowered);
         // Not asked: a lowering refusal goes on as before; a compile refusal is met where it was before.
         if (completed === undefined && lowered === undefined) throw refusal;
       }
@@ -4726,12 +4762,28 @@ export async function generateLessonPlanWithModel(
       ...(() => {
         const compiled = mode === "reuse" && isRouteBCapability(visual.capability) && prior?.compiled
           ? (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual)) : undefined;
-        // And what the learner can set each parameter to now (OLL's limits), for a practice target (Phase 2A).
-        return compiled ? { now: compiled.args, ...(Object.keys(compiled.learner_range ?? {}).length ? { learner_range: compiled.learner_range } : {}) } : {};
+        // And what the learner can set each parameter to now (OLL's limits), for a practice target (Phase 2A); and what the
+        // card computes and writes as this section begins, as the chart prints it (Phase 2B-1, owner decision 4 (a)).
+        return compiled ? {
+          now: compiled.args,
+          ...(Object.keys(compiled.learner_range ?? {}).length ? { learner_range: compiled.learner_range } : {}),
+          ...(compiled.facts?.length ? { computed: compiled.facts } : {}),
+        } : {};
       })(),
       ...(visual.related_visual === undefined ? {} : { related_visual: visual.related_visual }),
     }];
   });
+  // The component cards an earlier section drew that this section does not use: still on the board, so the section is
+  // told what each computes and writes as it begins (Phase 2B-1, owner decision 4 (a)); the cards it uses carry theirs
+  // in visuals_for_section (`computed`). None when no such card computes anything.
+  const otherCardsComputed = (section: number, prior?: ReturnType<typeof priorPrefix>) => {
+    const cards = (outline.course_visuals ?? []).flatMap((visual, index) => {
+      if (!isRouteBCapability(visual.capability) || visual.create_section >= section || visual.use_sections.includes(section) || !prior?.compiled) return [];
+      const compiled = (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual));
+      return compiled?.facts?.length ? [{ course_visual: index + 1, component: ROUTE_B_NAMES[visual.capability as RouteBComponent], computed: compiled.facts }] : [];
+    });
+    return cards.length ? { other_cards_computed: cards } : {};
+  };
   const assignedRequestParts = (section: number) => (outline.request_coverage ?? [])
     .filter((item) => item.treatment === "teach" && item.sections.includes(section))
     .map((item) => ({
@@ -4790,6 +4842,7 @@ export async function generateLessonPlanWithModel(
           course_and_section: sectionPromptContext(outline, section, allowedNumberIndexes, currentNumbers,
             prior ? earlierRecord(section, prior) : undefined, input.language),
           visuals_for_section: visualsForSection(section, currentNumbers, prior),
+          ...otherCardsComputed(section, prior),
           assigned_request_parts: assignedRequestParts(section),
           // The note stays for later sections too: their purposes may also name the picture (review of this change).
           ...([...withdrawnNotes.keys()].some((from) => from <= section)

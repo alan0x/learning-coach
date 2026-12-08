@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execFileSync } from "node:child_process";
-import { BAR, SOLUTION, barArgs, create, d, moment, outline, runScenarios, set, solutionArgs } from "./route-b-scenarios.mjs";
+import { BAR, SOLUTION, barArgs, create, d, keyed, moment, outline, runScenarios, set, solutionArgs } from "./route-b-scenarios.mjs";
 
 const api = await import(new URL("../lesson-plan.js", import.meta.url));
 
@@ -73,7 +73,7 @@ const TABLE = runScenarios([
   ] }, laterSet(set(1, "rows.r2.value", 7))) },
   { name: "both", keep_requests: true, offered: [BAR, SOLUTION], replies: { section_1: [PRACTICE], bootstrap: [{
     outline: outline([{ feature: "bar_chart" }, { feature: "number_line_solution", relation: "supporting", related: 1 }], 1),
-    first_section: { moments: [moment("Two pictures.", { visual_creates: [create(1, barArgs()), create(2, solutionArgs())] })] },
+    first_section: { moments: [moment("Two pictures.", { visual_creates: [keyed(1, "bar_chart", barArgs()), keyed(2, "number_line_solution", solutionArgs())] })] },
   }] } },
   // The call's own faults (section 1): a missing required argument is asked for once; one that stays wrong takes the
   // picture out of a new outline; an unknown argument or a wrong type is refused by name.

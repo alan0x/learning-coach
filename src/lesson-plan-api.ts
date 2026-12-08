@@ -5,9 +5,9 @@ export { praiseArithmetic, type PraiseArithmeticResult } from "./praise-arithmet
 export * from "./lesson-plan-generation.js";
 export { ROUTE_B_ON, ROUTE_B_OFFERED } from "./plugins/index.js";
 export { componentScopeFor } from "./component-offer.js";
-export { ROUTE_B_COMPONENTS, ROUTE_B_NAMES, routeBScores, routeBGuidance } from "./plugins/route-b.js";
+export { ROUTE_B_COMPONENTS, ROUTE_B_NAMES, routeBScores, routeBGuidance, routeBSchemaProperties, routeBCardFacts } from "./plugins/route-b.js";
 export { INSTALLED_PLUGINS, RECIPE_CATALOG_ORDER, TRIAL_RECIPES, TRIAL_RETIRES, RETIRED_RECIPES, OFFERED_RECIPES, offeredRecipes, enabledTrialRecipes, RECIPE_PLUGIN, RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER, promptSlot } from "./plugins/index.js";
-export { COMPONENT_NONE_CERTAIN, COMPONENT_PICK_MAX, COMPONENT_SCORES_UNAVAILABLE_REASONS, NO_COMPONENT, NO_SCORES_SENT, ComponentScoresError, noComponents, parseComponentScores, parseComponentScoresUnavailable, pickComponents, pickComponentsByProtocol, type ComponentFamily, type DroppedByProtocol, type ProtocolScope, type ComponentScope, type ComponentScores, type ComponentScoresUnavailable } from "./component-scope.js";
+export { COMPONENT_NONE_CERTAIN, COMPONENT_PICK_MAX, ROUTE_B_SCORE_FLOOR, COMPONENT_SCORES_UNAVAILABLE_REASONS, NO_COMPONENT, NO_SCORES_SENT, ComponentScoresError, noComponents, parseComponentScores, parseComponentScoresUnavailable, pickComponents, pickComponentsByProtocol, type ComponentFamily, type DroppedByProtocol, type ProtocolScope, type ComponentScope, type ComponentScores, type ComponentScoresUnavailable } from "./component-scope.js";
 export { RECIPE_HOOKS } from "./plugins/hooks.js";
 export { SECTION_FACTS } from "./plugins/section-facts.js";
 export { frameRawReply, modelTextFromRawReply, RAW_REPLY_PREFIX, type RawReplyRecord } from "./raw-reply.js";

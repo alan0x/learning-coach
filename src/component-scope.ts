@@ -21,6 +21,18 @@ export const COMPONENT_PICK_MAX = 3;
  */
 export const COMPONENT_NONE_CERTAIN = 0.8;
 
+/**
+ * The least Jev score at which a route B line is offered (owner, 2026-12-07, after the confirming run's CB-08: a fraction
+ * question offered the picture graph at 0.02 drew an awkward chart). Chosen on every recorded Jev score set (810 sets,
+ * 164 route B scores above 0): every route B line a data question needed first scored 0.59 or more, and the noise
+ * (a chart for a question about something else, or a second chart beside the right one) scored 0.10 or less; 0.12 sits in
+ * the empty gap between 0.10 and 0.14, where both repeats of every recorded question fall on the same side. A route B
+ * line below it is not a route B candidate; the solution line, which the legacy family also offers, stays a legacy
+ * candidate. Recheck it whenever new route B lines join: the bar chart's scores fell from 0.91-1 to 0.65-0.75 when the
+ * four data-chart lines were added.
+ */
+export const ROUTE_B_SCORE_FLOOR = 0.12;
+
 /** Jev's answer that no component fits: a reserved key, not a component. */
 export const NO_COMPONENT = "none";
 
@@ -132,16 +144,18 @@ export interface DroppedByProtocol {
   /** Jev's line id. */
   line: string;
   score: number;
-  /** Its place among every line scored above 0 (1 = highest). */
+  /** Its place among the ranked lines (1 = highest). */
   rank: number;
 }
 
 export interface ProtocolScope extends ComponentScope {
   /** The lesson's protocol: the family of Jev's highest-scored line; `none` when no component is offered. */
   protocol: "legacy" | "route_b" | "none";
-  /** Each picked component with its line's place among every line scored above 0, across both families. */
+  /** Each picked component with its place among the ranked lines (every line scored above 0, route B lines from ROUTE_B_SCORE_FLOOR), across both families. */
   picked: Array<{ component: string; score: number; rank?: number }>;
   dropped_by_protocol: DroppedByProtocol[];
+  /** Route B lines Jev scored above 0 but below ROUTE_B_SCORE_FLOOR: not offered as route B (owner, 2026-12-07). */
+  below_route_b_floor: Array<{ line: string; score: number }>;
 }
 
 /**
@@ -149,10 +163,12 @@ export interface ProtocolScope extends ComponentScope {
  * are never offered in one request, because their outline and section protocols differ. Every line Jev scored above 0
  * that some family offers is ranked, highest first, a tie in catalog order (the legacy catalog, then route B). The
  * family of the first is the lesson's protocol; a line both families offer (the solution number line, decision 2(b)) makes
- * the lesson route B when it is first, and is offered as the legacy component below a legacy first. Up to
- * COMPONENT_PICK_MAX lines of that family scored above 0 are offered (today's floor, however small: the owner's
- * decision keeps it). A line of the other family that would have been in the top COMPONENT_PICK_MAX is recorded as
- * dropped by protocol, never offered. The `none` rule is pickComponents's, unchanged.
+ * the lesson route B when it is first, and is offered as the legacy component below a legacy first. A route B line scored
+ * below ROUTE_B_SCORE_FLOOR (owner, 2026-12-07) is not a route B candidate: it is left out of the ranking and listed in
+ * `below_route_b_floor`, and the solution line below it is ranked as the legacy line only. Up to COMPONENT_PICK_MAX
+ * lines of that family are offered: legacy lines scored above 0 (today's floor for the legacy catalog, however small),
+ * route B lines at the floor or above. A line of the other family that would have been in the top COMPONENT_PICK_MAX
+ * is recorded as dropped by protocol, never offered. The `none` rule is pickComponents's, unchanged.
  */
 export function pickComponentsByProtocol(scores: ComponentScores, legacy: ComponentFamily, routeB: ComponentFamily): ProtocolScope {
   const base = pickComponents(scores, legacy.components.map(({ component }) => component));
@@ -168,14 +184,22 @@ export function pickComponentsByProtocol(scores: ComponentScores, legacy: Compon
       order += 1;
     }
   }
+  const belowFloor: Array<{ line: string; score: number }> = [];
   const ranked = [...lines.entries()]
-    .flatMap(([line, entry]) => (Object.hasOwn(scores, line) && scores[line]! > 0 ? [{ line, score: scores[line]!, ...entry }] : []))
+    .flatMap(([line, entry]) => {
+      if (!Object.hasOwn(scores, line) || !(scores[line]! > 0)) return [];
+      const score = scores[line]!;
+      if (score >= ROUTE_B_SCORE_FLOOR || !entry.families.has("route_b")) return [{ line, score, ...entry }];
+      belowFloor.push({ line, score });
+      const families = new Map([...entry.families].filter(([name]) => name !== "route_b"));
+      return families.size ? [{ line, score, order: entry.order, families }] : [];
+    })
     .sort((left, right) => right.score - left.score || left.order - right.order)
     .map((entry, index) => ({ ...entry, rank: index + 1 }));
   const offeredIds = new Set(lines.keys());
   const ignored = Object.keys(scores).filter((id) => id !== NO_COMPONENT && !offeredIds.has(id));
   if (base.none_certain || ranked.length === 0) {
-    return { ...base, picked: [], ignored_not_offered: ignored, protocol: "none", dropped_by_protocol: [] };
+    return { ...base, picked: [], ignored_not_offered: ignored, protocol: "none", dropped_by_protocol: [], below_route_b_floor: belowFloor };
   }
   const first = ranked[0]!;
   const protocol: "legacy" | "route_b" = first.families.has("route_b") ? "route_b" : "legacy";
@@ -183,5 +207,5 @@ export function pickComponentsByProtocol(scores: ComponentScores, legacy: Compon
     .map((entry) => ({ component: entry.families.get(protocol)!, score: entry.score, rank: entry.rank }));
   const dropped = ranked.slice(0, COMPONENT_PICK_MAX).filter((entry) => !entry.families.has(protocol))
     .map(({ line, score, rank }) => ({ line, score, rank }));
-  return { ...base, picked, ignored_not_offered: ignored, protocol, dropped_by_protocol: dropped };
+  return { ...base, picked, ignored_not_offered: ignored, protocol, dropped_by_protocol: dropped, below_route_b_floor: belowFloor };
 }
