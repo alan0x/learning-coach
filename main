@@ -14126,6 +14126,7 @@ var COUNTERS_WORDS = {
   counter: "\u5706\u7247",
   crossedCounter: "\u5212\u6389\u7684\u5706\u7247",
   tenFrame: "\u5341\u683C\u6846",
+  fiveFrame: "\u4E94\u683C\u6846",
   partWhole: "\u90E8\u5206\u4E0E\u6574\u4F53",
   equalGroups: "\u76F8\u7B49\u7684\u7EC4",
   share: "\u5E73\u5747\u5206"
