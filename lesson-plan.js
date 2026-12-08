@@ -7399,7 +7399,7 @@ var v0_1_schema_default = {
     },
     studentTask: {
       type: "object",
-      required: ["as", "prompt", "availability", "allowed_operations", "completion", "hints"],
+      required: ["as", "prompt", "availability", "allowed_operations", "completion"],
       additionalProperties: false,
       properties: {
         start: { $ref: "#/$defs/phaseStart" },
@@ -7599,9 +7599,19 @@ var v0_1_schema_default = {
         hint_after_attempts: { type: "integer", minimum: 1, maximum: 20 },
         success_message: { type: "string", minLength: 1, maxLength: 480 }
       },
-      if: { properties: { completion: { properties: { kind: { enum: ["numeric_answer", "numeric_row"] } }, required: ["kind"] } }, required: ["completion"] },
-      then: { required: ["anchor"] },
-      else: { not: { required: ["anchor"] } }
+      allOf: [
+        {
+          if: { properties: { completion: { properties: { kind: { enum: ["numeric_answer", "numeric_row"] } }, required: ["kind"] } }, required: ["completion"] },
+          then: { required: ["anchor"] },
+          else: { not: { required: ["anchor"] } }
+        },
+        {
+          $comment: "Decision 0032 amendment 5: a card task (component_target) may leave out hints, and then has no hint_after_attempts; every other task has hints.",
+          if: { properties: { completion: { properties: { kind: { const: "component_target" } }, required: ["kind"] } }, required: ["completion"] },
+          then: { dependentRequired: { hint_after_attempts: ["hints"] } },
+          else: { required: ["hints"] }
+        }
+      ]
     },
     step: {
       type: "object",
@@ -15069,6 +15079,9 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   "student-tasks:numeric_answer": "0.5.0",
   // Decision 0032 amendment 3: a practice target on a component card's parameter, reached with the card's own control.
   "student-tasks:component_target": "0.27.0",
+  // Decision 0032 amendment 5: a card task with no hints; the player marks the target's control while it is open and
+  // never asks the learner to look at a hint. An older player shows neither a hint nor a mark.
+  "student-tasks:component_target:no_hints": "0.28.0",
   // Decision 0023: the learner taps a card and says "done"; an older player has no taps or card facts.
   "student-tasks:card_fact": "0.14.0",
   // Decision 0023 amendment 5: a count the learner taps the card to; an older player knows only no_trade_left.
@@ -15694,9 +15707,10 @@ function validateRowStudentTask(task, path, registry) {
   }
   validateTaskFeedback(task, path);
 }
-function validateTaskFeedback(task, path) {
-  requireArray(task.hints, `${path}/hints`);
-  if (task.hints.some((hint) => typeof hint !== "string" || !hint.trim())) {
+function validateTaskFeedback(task, path, withoutHints = false) {
+  if (!withoutHints)
+    requireArray(task.hints, `${path}/hints`);
+  if (!withoutHints && task.hints.some((hint) => typeof hint !== "string" || !hint.trim())) {
     fail("OLL_INVALID_STUDENT_TASK", `${path}/hints`, "Task hints must not be empty");
   }
   if (task.hint_after_attempts !== void 0 && (!Number.isInteger(task.hint_after_attempts) || task.hint_after_attempts < 1 || task.hint_after_attempts > 20)) {
@@ -15839,7 +15853,10 @@ function validateComponentStudentTask(task, path, componentCards, hiddenAliases,
   if (verdict !== true)
     fail("OLL_INVALID_STUDENT_TASK", `${path}/completion`, verdict.reason);
   targets.set(node, [...earlier, { parameter, value: value2 }]);
-  validateTaskFeedback(task, path);
+  if (task.hints === void 0 && task.hint_after_attempts !== void 0) {
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/hint_after_attempts`, "hint_after_attempts needs hints; a card task without hints has neither");
+  }
+  validateTaskFeedback(task, path, task.hints === void 0);
 }
 function validateStudentTasks(document2, variables, availableControls, scene3dCameras, registry, numberLineGrids = /* @__PURE__ */ new Map(), tapCards = /* @__PURE__ */ new Map(), cardSliders = /* @__PURE__ */ new Map(), componentCards = /* @__PURE__ */ new Map(), hiddenAliases = /* @__PURE__ */ new Set()) {
   const componentTargets = /* @__PURE__ */ new Map();
@@ -18125,6 +18142,7 @@ function normalizeAuthoringLesson(document2, host) {
       componentTask.completion.node = requireRegistryId(registry, componentTask.completion.node);
       for (const operation of componentTask.allowed_operations)
         operation.node = componentTask.completion.node;
+      componentTask.hints ??= [];
       continue;
     }
     const task = candidate;
@@ -26322,7 +26340,7 @@ function validateRearrangementClaims(plan) {
       }
       check(
         activity.kind === "reflection" ? `${activity.prompt}
-${activity.answer}` : [activity.prompt, ...activity.hints, activity.success_message].filter(Boolean).join("\n"),
+${activity.answer}` : [activity.prompt, ...activity.hints ?? [], activity.success_message].filter(Boolean).join("\n"),
         selected,
         `$lessonPlan.sections[${si}].student_activities[${ai}]`
       );
@@ -27983,9 +28001,11 @@ function resolveLessonPlan(value2, options = {}) {
         fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.kind`, "unsupported student activity");
       }
       nonEmptyString(activity.prompt, `${activityPath}.prompt`, 480);
-      const hints = array(activity.hints, `${activityPath}.hints`);
-      if (hints.length === 0) fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.hints`, "activity requires hints");
-      hints.forEach((hint, hintIndex) => nonEmptyString(hint, `${activityPath}.hints[${hintIndex}]`, 480));
+      if (!(activity.kind === "component_target" && activity.hints === void 0)) {
+        const hints = array(activity.hints, `${activityPath}.hints`);
+        if (hints.length === 0) fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.hints`, "activity requires hints");
+        hints.forEach((hint, hintIndex) => nonEmptyString(hint, `${activityPath}.hints[${hintIndex}]`, 480));
+      }
       if (activity.hint_after_attempts !== void 0) positiveIndex(activity.hint_after_attempts, `${activityPath}.hint_after_attempts`);
       optionalString(activity.success_message, `${activityPath}.success_message`, 480);
     });
@@ -32334,8 +32354,12 @@ function compileLessonPlan(value2, options = {}) {
         as: taskAlias,
         prompt: namedNumbers(activity.prompt, plan),
         availability: { kind: "after_lesson" },
-        hints: activity.hints.map((hint) => namedNumbers(hint, plan)),
-        ...activity.hint_after_attempts ? { hint_after_attempts: activity.hint_after_attempts } : {},
+        // A card task has no hints (owner, 2026-12-08, A: the program marks the control it changes), even from a plan
+        // written before that holds some.
+        ...activity.kind === "component_target" ? {} : {
+          hints: (activity.hints ?? []).map((hint) => namedNumbers(hint, plan)),
+          ...activity.hint_after_attempts ? { hint_after_attempts: activity.hint_after_attempts } : {}
+        },
         ...praise ? { success_message: praise } : {}
       };
       if (activity.kind === "component_target") {
@@ -33087,9 +33111,9 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
-        ...goalActivitySchema(),
+        ...componentTargetWordsSchema(),
         ...last ? { invitation: { type: "string" } } : {}
-      }, ["course_visual", "parameter", "goal", "hints"])
+      }, ["course_visual", "parameter", "goal"])
     };
   }
   return { moves, practice };
@@ -33161,6 +33185,11 @@ function activityCommonSchema() {
 function goalActivitySchema() {
   const { prompt, ...rest } = activityCommonSchema();
   return { goal: prompt, ...rest };
+}
+function componentTargetWordsSchema() {
+  const { hints, ...rest } = goalActivitySchema();
+  void hints;
+  return rest;
 }
 function numberActivitySchema(allowedNumberIndexes) {
   return object({
@@ -33392,8 +33421,8 @@ function practiceShape(componentPositions, withAnswers = true) {
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
-        ...goalActivitySchema()
-      }, ["course_visual", "parameter", "goal", "hints"])
+        ...componentTargetWordsSchema()
+      }, ["course_visual", "parameter", "goal"])
     }
   }, [withAnswers ? "answer_activities" : ROUTE_B_PRACTICE]);
 }
@@ -33920,7 +33949,7 @@ var ROUTE_B_OUTLINE_PROMPT = [
 ].join("\n");
 var ROUTE_B_PARAMETER_LINE = `- \u7EC4\u4EF6\u7684 content.parameters \u6309\u5B83\u7684\u8BF4\u660E\uFF08Parameters\uFF09\u5199\uFF1A\u5FC5\u9700\u7684\u90FD\u5199\uFF0C\u53EF\u9009\u7684\u9700\u8981\u65F6\u624D\u5199\uFF1B\u4E0D\u5199\u8BF4\u660E\u91CC\u6CA1\u6709\u7684\u53C2\u6570\u3002\u5217\u8868\u53C2\u6570\uFF08a list\uFF0C\u5982 rows\uFF09\u4F9D\u6B21\u662F\u5404\u884C\uFF0C\u7A0B\u5E8F\u6309\u987A\u5E8F\u628A\u5B83\u4EEC\u547D\u540D\u4E3A r1\u3001r2\u2026\u3002`;
 var ROUTE_B_SETS_LINE = `- sets \u6539\u53D8\u677F\u4E0A\u4E00\u5F20\u7EC4\u4EF6\u5361\u7247\u7684\u4E00\u4E2A\u53C2\u6570\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08\u5217\u8868\u4E2D\u4E00\u884C\u7684\u4E00\u4E2A\u5B57\u6BB5\u5199 \u5217\u8868\u540D.\u884C\u540D.\u5B57\u6BB5\u540D\uFF0C\u5982 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\u3002\u6570\u9010\u6E10\u53D8\u5230\u65B0\u503C\uFF0C\u5176\u4F59\u7ACB\u5373\u5207\u6362\uFF1B\u8FDE\u7EED\u6F14\u793A\u627F\u63A5\u5361\u7247\u6B64\u523B\u7684\u53C2\u6570\uFF1B\u503C\u5DF2\u662F\u6B64\u523B\u7684\u503C\u5219\u4E0D\u5199\u3002visuals_for_section \u91CC\u5361\u7247\u7684 now \u662F\u5B83\u6B64\u523B\u7684\u53C2\u6570\u3002`;
-var ROUTE_B_PRACTICE_LINE = `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002\u8BFE\u540E\u7EC3\u4E60\u4E0D\u662F\u6BCF\u8282\u90FD\u8981\u6709\uFF1B\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u5728 component_activities\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u548C\u503C\u7684\u5199\u6CD5\u4E0E sets \u76F8\u540C\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002visuals_for_section \u91CC\u5361\u7247\u7684 learner_range \u662F\u5B66\u751F\u6B64\u523B\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002`;
+var ROUTE_B_PRACTICE_LINE = `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002\u8BFE\u540E\u7EC3\u4E60\u4E0D\u662F\u6BCF\u8282\u90FD\u8981\u6709\uFF1B\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u5728 component_activities\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u548C\u503C\u7684\u5199\u6CD5\u4E0E sets \u76F8\u540C\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF1B\u7EC3\u4E60\u6253\u5F00\u65F6\uFF0C\u7A0B\u5E8F\u5728\u5361\u7247\u7684\u63A7\u4EF6\u91CC\u6807\u51FA\u8981\u6539\u7684\u90A3\u4E00\u9879\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002visuals_for_section \u91CC\u5361\u7247\u7684 learner_range \u662F\u5B66\u751F\u6B64\u523B\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002`;
 var ROUTE_B_INVITATION_LINE = `- component_activities \u7684 invitation \u662F\u8FD9\u9053\u7EC3\u4E60\u7684\u4E00\u53E5\u8BFE\u540E\u9080\u8BF7\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u2026\u2026\u201D\uFF09\uFF0C\u53EA\u8BF4\u8981\u505A\u7684\u9898\uFF0C\u4E0D\u8BF4\u63A7\u4EF6\u6216\u600E\u4E48\u64CD\u4F5C\uFF1B\u7EC3\u4E60\u6210\u7ACB\u65F6\uFF0C\u7A0B\u5E8F\u628A\u5B83\u63A5\u5728\u672C\u8282\u6700\u540E\u4E00\u4E2A moment \u7684\u65C1\u767D\u4E4B\u540E\u3002`;
 var routeBSectionPrompt = (last) => [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
@@ -34019,12 +34048,12 @@ var PRACTICE_SYSTEM_PROMPT = `\u5B66\u751F\u521A\u5B66\u5B8C lesson.taught \u91C
 - ${ANSWER_ACTIVITY_RULE}
 \u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`;
 var ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT = `\u5B66\u751F\u521A\u5B66\u5B8C lesson.taught \u91CC\u7684\u8FD9\u8282\u8BFE\u3002\u53EA\u5199\u8BFE\u540E\u7EC3\u4E60\uFF0C\u4E0D\u5199\u8BB2\u89E3\u3002
-- \u53EF\u4EE5\u5728 component_activities \u91CC\u7559\u5361\u7247\u4E0A\u7684\u7EC3\u4E60\uFF0C\u4E5F\u53EF\u4EE5\u8FD4\u56DE\u7A7A\u6570\u7EC4\uFF1Acourse_visual \u662F component_cards \u91CC\u7684\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08\u5217\u8868\u4E2D\u4E00\u884C\u7684\u4E00\u4E2A\u5B57\u6BB5\u5199 \u5217\u8868\u540D.\u884C\u540D.\u5B57\u6BB5\u540D\uFF0C\u5982 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\u3002component_cards \u91CC\u5361\u7247\u7684 now \u662F\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0Clearner_range \u662F\u5B66\u751F\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230 now\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002
+- \u53EF\u4EE5\u5728 component_activities \u91CC\u7559\u5361\u7247\u4E0A\u7684\u7EC3\u4E60\uFF0C\u4E5F\u53EF\u4EE5\u8FD4\u56DE\u7A7A\u6570\u7EC4\uFF1Acourse_visual \u662F component_cards \u91CC\u7684\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08\u5217\u8868\u4E2D\u4E00\u884C\u7684\u4E00\u4E2A\u5B57\u6BB5\u5199 \u5217\u8868\u540D.\u884C\u540D.\u5B57\u6BB5\u540D\uFF0C\u5982 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF1B\u7EC3\u4E60\u6253\u5F00\u65F6\uFF0C\u7A0B\u5E8F\u5728\u5361\u7247\u7684\u63A7\u4EF6\u91CC\u6807\u51FA\u8981\u6539\u7684\u90A3\u4E00\u9879\u3002component_cards \u91CC\u5361\u7247\u7684 now \u662F\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0Clearner_range \u662F\u5B66\u751F\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230 now\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002
 \u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`;
 var ROUTE_B_PRACTICE_SYSTEM_PROMPT = `\u5B66\u751F\u521A\u5B66\u5B8C lesson.taught \u91CC\u7684\u8FD9\u4E00\u8282\u8BFE\u3002\u53EA\u5199\u8BFE\u540E\u7EC3\u4E60\uFF0C\u4E0D\u5199\u8BB2\u89E3\u3002
 - \u8FD9\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\uFF0C\u53EF\u4EE5\u5199 1\u20132 \u9053 answer_activities \u8BFE\u540E\u586B\u6570\u9898\uFF0C\u5426\u5219\u8FD4\u56DE\u7A7A\u6570\u7EC4\u3002\u9898\u76EE\u53EA\u8003\u8FD9\u8282\u8BB2\u8FC7\u7684\u65B9\u6CD5\uFF0C\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u96BE\u5EA6\u548C\u8BFE\u4E2D\u4F8B\u5B50\u76F8\u5F53\u3002
 - ${ANSWER_ACTIVITY_RULE}
-- \u4E5F\u53EF\u4EE5\u5728 component_activities \u91CC\u7559\u5361\u7247\u4E0A\u7684\u7EC3\u4E60\uFF1Acourse_visual \u662F component_cards \u91CC\u7684\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08\u5217\u8868\u4E2D\u4E00\u884C\u7684\u4E00\u4E2A\u5B57\u6BB5\u5199 \u5217\u8868\u540D.\u884C\u540D.\u5B57\u6BB5\u540D\uFF0C\u5982 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF0C\u63D0\u793A\u8BB2\u6570\u5B66\u3002component_cards \u91CC\u5361\u7247\u7684 now \u662F\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0Clearner_range \u662F\u5B66\u751F\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230 now\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002
+- \u4E5F\u53EF\u4EE5\u5728 component_activities \u91CC\u7559\u5361\u7247\u4E0A\u7684\u7EC3\u4E60\uFF1Acourse_visual \u662F component_cards \u91CC\u7684\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08\u5217\u8868\u4E2D\u4E00\u884C\u7684\u4E00\u4E2A\u5B57\u6BB5\u5199 \u5217\u8868\u540D.\u884C\u540D.\u5B57\u6BB5\u540D\uFF0C\u5982 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF1B\u7EC3\u4E60\u6253\u5F00\u65F6\uFF0C\u7A0B\u5E8F\u5728\u5361\u7247\u7684\u63A7\u4EF6\u91CC\u6807\u51FA\u8981\u6539\u7684\u90A3\u4E00\u9879\u3002component_cards \u91CC\u5361\u7247\u7684 now \u662F\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0Clearner_range \u662F\u5B66\u751F\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230 now\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002
 \u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`;
 var LATER_SECTION_RECORD_RULE = `course_and_section.previous_sections[].taught \u662F\u524D\u9762\u5404\u8282\u5B9E\u9645\u8BB2\u8FC7\u7684\u5185\u5BB9\uFF08\u65C1\u767D\u3001\u677F\u4E66\u3001\u753B\u9762\u53CA\u6570\u503C\u53D8\u5316\uFF09\uFF0Clearner_turn \u662F\u5DF2\u7559\u7684\u8BFE\u540E\u7EC3\u4E60\uFF0Cpictures_now \u662F\u753B\u9762\u6B64\u523B\u663E\u793A\u7684\u6570\u503C\u3002\u672C\u8282\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u4E0D\u91CD\u590D\u5DF2\u7559\u8FC7\u7684\u7EC3\u4E60\u3002`;
 var LATER_SECTION_EXPERIENCE_RULE = `\u8FD9\u8282\u8BFE\u53EF\u80FD\u6CBF\u7528\u4E86\u8001\u5E08\u5728\u7B2C\u4E00\u8282\u63D0\u8D77\u7684\u4E00\u6BB5\u81EA\u5DF1\u7684\u7ECF\u5386\u4F5C\u4E3A\u60C5\u5883\u3002\u5982\u679C outline \u5199\u660E\u6CBF\u7528\uFF0C\u5C31\u6309 outline \u7EE7\u7EED\u8FD9\u4E2A\u60C5\u5883\uFF0C\u4E0D\u518D\u63D0\u65B0\u7684\u7ECF\u5386\uFF0C\u4E0D\u8865\u5145\u65B0\u7684\u5730\u70B9\u3001\u4EBA\u7269\u6216\u7ECF\u5386\uFF0C\u4E5F\u4E0D\u8BF4\u6210\u662F\u548C\u5B66\u751F\u4E00\u8D77\u7ECF\u5386\u7684\uFF1Boutline \u6CA1\u5199\u5C31\u4E0D\u63D0\u3002`;
@@ -36270,7 +36299,6 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   return draft;
 }
 var COMPONENT_PRACTICE_MAX = 4;
-var COMPONENT_PRACTICE_HINTS_MAX = 8;
 function lowerComponentActivities(written, courseVisuals, section, removals, drawn, invitations = false) {
   if (written === void 0) return [];
   const path = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`;
@@ -36289,7 +36317,7 @@ function lowerComponentActivities(written, courseVisuals, section, removals, dra
       return [];
     }
     const entry = value2;
-    const { course_visual: position, parameter, goal, prompt, hints, success_message, invitation } = entry;
+    const { course_visual: position, parameter, goal, prompt, success_message, invitation } = entry;
     const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : void 0;
     const stated = typeof drawn === "string" ? declaration !== void 0 && declaration.use_sections.includes(section) && (drawn === "earlier" ? declaration.create_section < section : declaration.create_section <= section) : drawn.includes(Number(position));
     if (!declaration || !isRouteBCapability(declaration.capability) || !stated) {
@@ -36300,13 +36328,9 @@ function lowerComponentActivities(written, courseVisuals, section, removals, dra
       removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}.parameter: expected the parameter's address, such as shown or rows.r2.value; the task is left out` });
       return [];
     }
-    const fault = taskWordsFault({ goal: goal ?? prompt, hints, success_message });
+    const fault = taskWordsFault({ goal: goal ?? prompt, success_message });
     if (fault.task) {
       removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
-      return [];
-    }
-    if (hints.length > COMPONENT_PRACTICE_HINTS_MAX) {
-      removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.hints: more than ${COMPONENT_PRACTICE_HINTS_MAX} hints; the task is left out` });
       return [];
     }
     if (fault.message) removals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
@@ -36321,9 +36345,7 @@ function lowerComponentActivities(written, courseVisuals, section, removals, dra
       ...invitationOk ? { invitation: invitation.trim() } : {},
       ...Object.fromEntries(["number", "on", "choice"].flatMap((field) => entry[field] !== void 0 ? [[field, entry[field]]] : [])),
       prompt: goal ?? prompt,
-      hints,
-      ...success_message !== void 0 && !fault.message ? { success_message } : {},
-      hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS
+      ...success_message !== void 0 && !fault.message ? { success_message } : {}
     }];
   });
 }
@@ -36339,8 +36361,10 @@ function taskWordsFault(words) {
   const ok = (value2) => typeof value2 === "string" && value2.trim().length > 0 && value2.length <= 480;
   const detail = "expected a non-empty string of at most 480 characters";
   if (!ok(words.goal)) return { task: "goal", detail };
-  if (!Array.isArray(words.hints) || words.hints.length === 0) return { task: "hints", detail: "a task needs at least one hint" };
-  if (!words.hints.every(ok)) return { task: "hints", detail: `each hint is ${detail.replace("expected ", "")}` };
+  if ("hints" in words) {
+    if (!Array.isArray(words.hints) || words.hints.length === 0) return { task: "hints", detail: "a task needs at least one hint" };
+    if (!words.hints.every(ok)) return { task: "hints", detail: `each hint is ${detail.replace("expected ", "")}` };
+  }
   if (words.success_message !== void 0 && !ok(words.success_message)) return { message: true, detail };
   return {};
 }

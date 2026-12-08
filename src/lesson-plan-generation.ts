@@ -192,7 +192,7 @@ const ROUTE_B_OUTLINE_PROMPT = [
 const ROUTE_B_PARAMETER_LINE = `- 组件的 content.parameters 按它的说明（Parameters）写：必需的都写，可选的需要时才写；不写说明里没有的参数。列表参数（a list，如 rows）依次是各行，程序按顺序把它们命名为 r1、r2…。`;
 const ROUTE_B_SETS_LINE = `- sets 改变板上一张组件卡片的一个参数：course_visual 是哪张卡片，parameter 是参数的名字（列表中一行的一个字段写 列表名.行名.字段名，如 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中。数逐渐变到新值，其余立即切换；连续演示承接卡片此刻的参数；值已是此刻的值则不写。visuals_for_section 里卡片的 now 是它此刻的参数。`;
 // A practice on a component card (Phase 2A; owner 2026-12-06, decision 3): facts the model states, the program checks.
-const ROUTE_B_PRACTICE_LINE = `- 课中教师演示，学生不动手。课后练习不是每节都要有；要留练习时写在 component_activities：course_visual 是哪张卡片，parameter 和值的写法与 sets 相同，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。练习按顺序做，每道题打开时卡片回到课结束时的参数，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。visuals_for_section 里卡片的 learner_range 是学生此刻能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。`;
+const ROUTE_B_PRACTICE_LINE = `- 课中教师演示，学生不动手。课后练习不是每节都要有；要留练习时写在 component_activities：course_visual 是哪张卡片，parameter 和值的写法与 sets 相同，是学生课后要把卡片改成的样子；goal 写要做的题；练习打开时，程序在卡片的控件里标出要改的那一项。练习按顺序做，每道题打开时卡片回到课结束时的参数，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。visuals_for_section 里卡片的 learner_range 是学生此刻能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。`;
 // The lesson's last section (owner, 2026-12-07, C(a)): a target's invitation is its own field, which the program says after
 // the section's last narration only when the target becomes a task. An earlier section's request has no such field.
 const ROUTE_B_INVITATION_LINE = `- component_activities 的 invitation 是这道练习的一句课后邀请（如“下课后你来试试……”），只说要做的题，不说控件或怎么操作；练习成立时，程序把它接在本节最后一个 moment 的旁白之后。`;
@@ -323,12 +323,12 @@ const PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这一节课
 // what the learner can set them to are in the request, as a later section's are.
 // After a longer route B lesson (owner, 2026-12-07, A(a)): targets only, on the cards no section's request offered practice on.
 const ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这节课。只写课后练习，不写讲解。
-- 可以在 component_activities 里留卡片上的练习，也可以返回空数组：course_visual 是 component_cards 里的哪张卡片，parameter 是参数的名字（列表中一行的一个字段写 列表名.行名.字段名，如 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。component_cards 里卡片的 now 是课结束时的参数，learner_range 是学生能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。练习按顺序做，每道题打开时卡片回到 now，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。
+- 可以在 component_activities 里留卡片上的练习，也可以返回空数组：course_visual 是 component_cards 里的哪张卡片，parameter 是参数的名字（列表中一行的一个字段写 列表名.行名.字段名，如 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中，是学生课后要把卡片改成的样子；goal 写要做的题；练习打开时，程序在卡片的控件里标出要改的那一项。component_cards 里卡片的 now 是课结束时的参数，learner_range 是学生能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。练习按顺序做，每道题打开时卡片回到 now，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。
 只返回符合响应 Schema 的 JSON。`;
 const ROUTE_B_PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这一节课。只写课后练习，不写讲解。
 - 这节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，可以写 1–2 道 answer_activities 课后填数题，否则返回空数组。题目只考这节讲过的方法，用课中没算过的新数，难度和课中例子相当。
 - ${ANSWER_ACTIVITY_RULE}
-- 也可以在 component_activities 里留卡片上的练习：course_visual 是 component_cards 里的哪张卡片，parameter 是参数的名字（列表中一行的一个字段写 列表名.行名.字段名，如 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中，是学生课后要把卡片改成的样子；goal 写要做的题，提示讲数学。component_cards 里卡片的 now 是课结束时的参数，learner_range 是学生能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。练习按顺序做，每道题打开时卡片回到 now，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。
+- 也可以在 component_activities 里留卡片上的练习：course_visual 是 component_cards 里的哪张卡片，parameter 是参数的名字（列表中一行的一个字段写 列表名.行名.字段名，如 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中，是学生课后要把卡片改成的样子；goal 写要做的题；练习打开时，程序在卡片的控件里标出要改的那一项。component_cards 里卡片的 now 是课结束时的参数，learner_range 是学生能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。练习按顺序做，每道题打开时卡片回到 now，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。
 只返回符合响应 Schema 的 JSON。`;
 
 // Later sections see what the earlier sections actually did (`earlierSectionsRecord`), not only their purposes
@@ -3206,7 +3206,6 @@ function lowerModelSectionDraft(
 /** The practice targets a section keeps (the schema's own list length, which the provider's schema drops). */
 const COMPONENT_PRACTICE_MAX = 4;
 /** The hints a task holds (OLL's authoring schema). */
-const COMPONENT_PRACTICE_HINTS_MAX = 8;
 
 /**
  * Practice targets on a component card (Phase 2A; OLL decision 0032 amendment 3): its card by course visual, the
@@ -3246,7 +3245,7 @@ function lowerComponentActivities(
       return [];
     }
     const entry = value as Record<string, unknown>;
-    const { course_visual: position, parameter, goal, prompt, hints, success_message, invitation } = entry;
+    const { course_visual: position, parameter, goal, prompt, success_message, invitation } = entry;
     const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : undefined;
     // Only a card the request stated (its parameters and the learner's range): drawn before this section, or, after a
     // one-section lesson, in it, or one the after-lesson request listed. A target in the reply that draws its card is
@@ -3263,14 +3262,11 @@ function lowerComponentActivities(
       removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}.parameter: expected the parameter's address, such as shown or rows.r2.value; the task is left out` });
       return [];
     }
-    const fault = taskWordsFault({ goal: goal ?? prompt, hints, success_message });
+    // A card task carries no hint the model writes (owner, 2026-12-08, A): the program marks the control the task
+    // changes. Hints in a reply written before are not read.
+    const fault = taskWordsFault({ goal: goal ?? prompt, success_message });
     if (fault.task) {
       removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.${fault.task}: ${fault.detail}` });
-      return [];
-    }
-    // OLL takes at most 8 hints a task; the provider's schema keeps no list length (review of #247).
-    if ((hints as unknown[]).length > COMPONENT_PRACTICE_HINTS_MAX) {
-      removals.push({ kind: "card_practice_removed", reason: "words_malformed", detail: `${itemPath}.hints: more than ${COMPONENT_PRACTICE_HINTS_MAX} hints; the task is left out` });
       return [];
     }
     if (fault.message) removals.push({ kind: "success_message_removed", reason: "words_malformed", detail: `${itemPath}.success_message: ${fault.detail}` });
@@ -3283,9 +3279,8 @@ function lowerComponentActivities(
       kind: "component_target", card: { section: declaration.create_section, item: declaration.reusable_item }, parameter,
       ...(invitationOk ? { invitation: (invitation as string).trim() } : {}),
       ...Object.fromEntries((["number", "on", "choice"] as const).flatMap((field) => (entry[field] !== undefined ? [[field, entry[field]]] : []))),
-      prompt: (goal ?? prompt) as string, hints: hints as string[],
+      prompt: (goal ?? prompt) as string,
       ...(success_message !== undefined && !fault.message ? { success_message: success_message as string } : {}),
-      hint_after_attempts: PROGRAM_HINT_AFTER_ATTEMPTS,
     } as LessonPlanStudentActivity];
   });
 }
@@ -3315,12 +3310,15 @@ const LOWERING_REMOVALS = new WeakMap<LessonPlanSectionDraft, LoweringRemoval[]>
  * praise it cannot take is left out, the task kept: never a repair, which a reply that writes them again would turn into
  * a lost lesson (owner: a task that cannot be met drops only that task; review of #205, round 2).
  */
-function taskWordsFault(words: { goal: unknown; hints: unknown; success_message: unknown }): { task?: "goal" | "hints"; message?: true; detail?: string } {
+function taskWordsFault(words: { goal: unknown; hints?: unknown; success_message: unknown }): { task?: "goal" | "hints"; message?: true; detail?: string } {
   const ok = (value: unknown) => typeof value === "string" && value.trim().length > 0 && value.length <= 480;
   const detail = "expected a non-empty string of at most 480 characters";
   if (!ok(words.goal)) return { task: "goal", detail };
-  if (!Array.isArray(words.hints) || words.hints.length === 0) return { task: "hints", detail: "a task needs at least one hint" };
-  if (!words.hints.every(ok)) return { task: "hints", detail: `each hint is ${detail.replace("expected ", "")}` };
+  // A card task has no hints (owner, 2026-12-08, A); every other task needs at least one.
+  if ("hints" in words) {
+    if (!Array.isArray(words.hints) || words.hints.length === 0) return { task: "hints", detail: "a task needs at least one hint" };
+    if (!words.hints.every(ok)) return { task: "hints", detail: `each hint is ${detail.replace("expected ", "")}` };
+  }
   if (words.success_message !== undefined && !ok(words.success_message)) return { message: true, detail };
   return {};
 }

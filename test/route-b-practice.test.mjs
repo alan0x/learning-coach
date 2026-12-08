@@ -59,7 +59,7 @@ const TABLE = runScenarios([
   // The lesson's own later set is where the task opens: a target the lesson then shows is already shown.
   { name: "lesson_sets_it", ...barPractice([target(1, "shown", 2)], [set(1, "shown", 2)]) },
   { name: "card_not_drawn", ...barPractice([target(2, "shown", 1)]) },
-  { name: "words_missing", ...barPractice([target(1, "rows.r2.value", 4, { hints: [] })]) },
+  { name: "words_missing", ...barPractice([target(1, "rows.r2.value", 4, { goal: "" })]) },
   // A one-section lesson on the solution line: its practice request names the card as the lesson leaves it and what the
   // learner can set; a choice and a number on its steps.
   { name: "one_section_solution", keep_requests: true, offered: [SOLUTION], replies: {
@@ -137,7 +137,10 @@ test("a practice target becomes a component_target task on the card's node, with
   for (const task of row.tasks) {
     assert.equal(task.completion.kind, "component_target");
     assert.deepEqual(task.allowed_operations, [{ kind: "parameter_change", node: task.completion.node, parameter: task.completion.parameter }]);
-    assert.ok(task.hints.length > 0 && task.prompt.length > 0);
+    // No hints on a card task (owner, 2026-12-08, A: OLL decision 0032 amendment 5); the program marks the control.
+    assert.equal(task.hints, undefined);
+    assert.equal(task.hint_after_attempts, undefined);
+    assert.ok(task.prompt.length > 0);
   }
   assert.deepEqual(leftOut(row), []);
   assert.deepEqual(row.rejected, []);
@@ -145,6 +148,9 @@ test("a practice target becomes a component_target task on the card's node, with
   const [bootstrap, later] = row.requests;
   const item = later.schema.properties.component_activities.items;
   assert.deepEqual(item.properties.course_visual.enum, [1]);
+  assert.equal(item.properties.hints, undefined);
+  assert.deepEqual(item.required, ["course_visual", "parameter", "goal"]);
+  assert.doesNotMatch(later.system, /提示讲数学/u);
   assert.deepEqual(Object.keys(item.properties).filter((key) => ["parameter", "number", "on", "choice"].includes(key)), ["parameter", "number", "on", "choice"]);
   assert.equal(bootstrap.schema.properties.first_section.properties.component_activities, undefined);
   assert.match(later.system, /component_activities/u);
@@ -314,13 +320,15 @@ test("the last section's kept target says its invitation after the section's las
   assert.match(row.requests.find((request) => request.section === 3).system, /invitation/u);
 });
 
-test("a practice fault after the whole lesson loses only the target: no reply, nine hints, past OLL's 16 tasks (review of #247)", () => {
+test("a practice fault after the whole lesson loses only the target: no reply, past OLL's 16 tasks (review of #247); nine hints are not read", () => {
   const fails = TABLE.last_section_card_fails;
   assert.deepEqual(fails.tasks, []);
   assert.equal(fails.rejected.length, 1, "the failed reply is recorded");
+  // Hints in a reply (written before the owner's A, 2026-12-08) are not read: nine of them lose nothing.
   const nine = TABLE.last_section_card_hints;
-  assert.deepEqual(targets(nine), [["shown", 1]]);
-  assert.ok(leftOut(nine).some((each) => each.reason === "words_malformed" && /more than 8 hints/u.test(each.detail)));
+  assert.deepEqual(targets(nine), [["shown", 2], ["shown", 1]]);
+  assert.ok(nine.tasks.every((task) => task.hints === undefined));
+  assert.deepEqual(leftOut(nine).filter((each) => each.reason === "words_malformed"), []);
   const full = TABLE.last_section_card_tasks_full;
   assert.equal(full.error, undefined, JSON.stringify(full.error));
   assert.equal(full.sections, 5);

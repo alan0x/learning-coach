@@ -1,5 +1,5 @@
 {
- "note": "Digests of what every route B component before Phase 2B-2 and every legacy offer sends (test/route-b-identity.mjs), recorded from main f28c863 (Coach 0.38.0). OLL decision 0035 §2: these stay byte-identical; re-record only for an intended change to them.",
+ "note": "Digests of what every route B component before Phase 2B-2 and every legacy offer sends (test/route-b-identity.mjs), recorded from main f28c863 (Coach 0.38.0). OLL decision 0035 §2: these stay byte-identical; re-record only for an intended change to them. Re-recorded 2026-12-08 for one intended change (owner, A: card tasks carry no model-written hints, OLL decision 0032 amendment 5): only the section_2 request digests of the 8 lessons moved, by the card-practice line and the component_activities schema losing hints; first requests, visual parameters, guides, schema properties and lessons are unchanged (scratchpad A/cmpA.py: 41 requests differ only by A, 10 lessons only by card-task hints).",
  "first_requests": {
   "shared/bar_chart@1 buildLessonPlanBootstrapJsonSchema(0)": "86b497f759f703a1",
   "shared/bar_chart@1 buildLessonPlanBootstrapJsonSchema(1)": "b68818e4dc08db0f",
@@ -1738,56 +1738,56 @@
    "calls": "lesson-plan-bootstrap,section_2",
    "error": null,
    "rejected": 0,
-   "requests": "f6cd2f04327e51cb,e3ddd16dd4cac080",
+   "requests": "f6cd2f04327e51cb,e6dd2edcf062512f",
    "lesson": "95552e6c9bac5b99"
   },
   "one:number_line_solution": {
    "calls": "lesson-plan-bootstrap,section_2",
    "error": null,
    "rejected": 0,
-   "requests": "f85251624a1aaa45,2b14fb58d66cf4f6",
+   "requests": "f85251624a1aaa45,5623ffa8bac2d4c9",
    "lesson": "7b2e63f2c101329d"
   },
   "one:dot_plot": {
    "calls": "lesson-plan-bootstrap,section_2",
    "error": null,
    "rejected": 0,
-   "requests": "88550c7feead80ec,5b5cfed3464b17ab",
+   "requests": "88550c7feead80ec,319317ee7beda1dd",
    "lesson": "dbe1cf828b45c67e"
   },
   "one:line_graph": {
    "calls": "lesson-plan-bootstrap,section_2",
    "error": null,
    "rejected": 0,
-   "requests": "4a6fc5659b06f8b3,0ed42cbd2d9e5610",
+   "requests": "4a6fc5659b06f8b3,4b776c5a45ef6725",
    "lesson": "8a642438fc8c49c9"
   },
   "one:scatter_plot": {
    "calls": "lesson-plan-bootstrap,section_2",
    "error": null,
    "rejected": 0,
-   "requests": "1d714b6550b07be6,9ca6adc8e9e29b0e",
+   "requests": "1d714b6550b07be6,3cf6f582df44332a",
    "lesson": "79feb92675f1d11f"
   },
   "one:picture_graph": {
    "calls": "lesson-plan-bootstrap,section_2",
    "error": null,
    "rejected": 0,
-   "requests": "b9b781aedd6d3a9f,aff88056fa6ab057",
+   "requests": "b9b781aedd6d3a9f,aecbb37e841d3e3a",
    "lesson": "d391862fd14b3f20"
   },
   "pair:bar_chart+picture_graph": {
    "calls": "lesson-plan-bootstrap,section_2",
    "error": null,
    "rejected": 0,
-   "requests": "950ac7d3ba40d3f4,eaf2f7325cbda299",
+   "requests": "950ac7d3ba40d3f4,c3e34d29b35f7583",
    "lesson": "c8121a3cf15da50f"
   },
   "pair:dot_plot+number_line_solution": {
    "calls": "lesson-plan-bootstrap,section_2",
    "error": null,
    "rejected": 0,
-   "requests": "5002813900b16430,a7f524571b9be031",
+   "requests": "5002813900b16430,36fdf3633d0743a5",
    "lesson": "a8e43c914e4b4093"
   }
  }

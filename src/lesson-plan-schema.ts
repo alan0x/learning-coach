@@ -591,9 +591,9 @@ function cardCollectionSchemas(
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
-        ...goalActivitySchema(),
+        ...componentTargetWordsSchema(),
         ...(last ? { invitation: { type: "string" } } : {}),
-      }, ["course_visual", "parameter", "goal", "hints"]),
+      }, ["course_visual", "parameter", "goal"]),
     };
   }
   return { moves, practice };
@@ -686,6 +686,16 @@ function activityCommonSchema(): Record<string, unknown> {
 function goalActivitySchema(): Record<string, unknown> {
   const { prompt, ...rest } = activityCommonSchema();
   return { goal: prompt, ...rest };
+}
+
+/**
+ * A practice target on a component card: its goal and praise. It has no hints (owner, 2026-12-08, A: hints on card
+ * tasks told the learner how to work the card, by the parameter's name); the program marks the control it changes.
+ */
+function componentTargetWordsSchema(): Record<string, unknown> {
+  const { hints, ...rest } = goalActivitySchema();
+  void hints;
+  return rest;
 }
 
 function numberActivitySchema(allowedNumberIndexes: number[]): LessonPlanJsonSchema {
@@ -989,8 +999,8 @@ function practiceShape(componentPositions: readonly number[], withAnswers = true
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
-        ...goalActivitySchema(),
-      }, ["course_visual", "parameter", "goal", "hints"]),
+        ...componentTargetWordsSchema(),
+      }, ["course_visual", "parameter", "goal"]),
     },
   }, [withAnswers ? "answer_activities" : ROUTE_B_PRACTICE]);
 }

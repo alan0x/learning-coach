@@ -188,7 +188,7 @@ function validateRearrangementClaims(plan: LessonPlan): void {
         for (const visual of lookup(activity.reference, si + 1)) selected.add(visual);
       }
       check(activity.kind === "reflection" ? `${activity.prompt}\n${activity.answer}`
-        : [activity.prompt, ...activity.hints, activity.success_message].filter(Boolean).join("\n"),
+        : [activity.prompt, ...(activity.hints ?? []), activity.success_message].filter(Boolean).join("\n"),
         selected, `$lessonPlan.sections[${si}].student_activities[${ai}]`);
     }
   }

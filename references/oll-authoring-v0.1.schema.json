@@ -141,7 +141,7 @@
     },
     "studentTask": {
       "type": "object",
-      "required": ["as", "prompt", "availability", "allowed_operations", "completion", "hints"],
+      "required": ["as", "prompt", "availability", "allowed_operations", "completion"],
       "additionalProperties": false,
       "properties": {
         "start": {"$ref": "#/$defs/phaseStart"},
@@ -340,9 +340,19 @@
         "hint_after_attempts": {"type": "integer", "minimum": 1, "maximum": 20},
         "success_message": {"type": "string", "minLength": 1, "maxLength": 480}
       },
-      "if": {"properties": {"completion": {"properties": {"kind": {"enum": ["numeric_answer", "numeric_row"]}}, "required": ["kind"]}}, "required": ["completion"]},
-      "then": {"required": ["anchor"]},
-      "else": {"not": {"required": ["anchor"]}}
+      "allOf": [
+        {
+          "if": {"properties": {"completion": {"properties": {"kind": {"enum": ["numeric_answer", "numeric_row"]}}, "required": ["kind"]}}, "required": ["completion"]},
+          "then": {"required": ["anchor"]},
+          "else": {"not": {"required": ["anchor"]}}
+        },
+        {
+          "$comment": "Decision 0032 amendment 5: a card task (component_target) may leave out hints, and then has no hint_after_attempts; every other task has hints.",
+          "if": {"properties": {"completion": {"properties": {"kind": {"const": "component_target"}}, "required": ["kind"]}}, "required": ["completion"]},
+          "then": {"dependentRequired": {"hint_after_attempts": ["hints"]}},
+          "else": {"required": ["hints"]}
+        }
+      ]
     },
     "step": {
       "type": "object",
