@@ -130,6 +130,10 @@ const UNIT_SWITCH = [
   { name: "to_tenths_count_past_card", args: { shaded: 35 }, sets: [["unit", "tenths"], ["shaded", 25]], given: [], end: 35, kinds: ["component_set_left_out", "component_set_left_out"] },
   // A count in another phase is not written with the switch: it stays, in the unit the card has then.
   { name: "to_tenths_count_other_phase", args: { shaded: 35 }, sets: [["unit", "tenths", "after_speech"], ["shaded", 30, "before_speech"]], given: ["shaded", "unit"], end: 3, reordered: false },
+  // Another set of the section refused (all its sets come out and go back one by one): the pair still goes back together.
+  { name: "to_tenths_with_count_and_refused", args: { shaded: 35 }, sets: [["unit", "tenths"], ["shaded", 3], ["shaded", 500, "after_speech"]], given: ["shaded", "unit"], values: [30, "tenths"], end: 3, kinds: ["component_set_left_out", "component_set_reordered"], count_first: true },
+  // The count written before its switch: the switch moves ahead (unit first), then the count goes first in hundredths.
+  { name: "to_tenths_count_before_switch", args: { shaded: 35 }, sets: [["shaded", 3], ["unit", "tenths"]], given: ["shaded", "unit"], values: [30, "tenths"], end: 3, kinds: ["component_set_reordered", "component_set_reordered"] },
   { name: "to_hundredths_with_count", args: { shaded: 6, unit: "tenths" }, sets: [["unit", "hundredths"], ["shaded", 65]], given: ["unit", "shaded"], end: 65, reordered: false },
   { name: "other_switches_stay", args: { shaded: 6, unit: "tenths" }, sets: [["show_percent", true], ["unit", "hundredths"], ["shaded", 70]], given: ["show_percent", "unit", "shaded"], end: 70, reordered: false },
   { name: "only_ahead_of_shaded", args: { shaded: 6, unit: "tenths" }, sets: [["show_percent", true], ["shaded", 7], ["unit", "hundredths"]], given: ["show_percent", "unit", "shaded"], end: 7, reordered: true, before: 1 },
@@ -419,8 +423,8 @@ test("a hundred grid's unit switched by the lesson: compiled ahead of the moment
     if (row.values) assert.deepEqual(outcome.sets.map(({ value }) => value), row.values, row.name);
     const kinds = outcome.adjustments.map(({ kind }) => kind);
     assert.deepEqual(kinds, row.kinds ?? [...(row.reordered ? ["component_set_reordered"] : []), ...(row.left_out ? ["component_set_left_out"] : [])], `${row.name}: ${JSON.stringify(outcome.adjustments)}`);
-    if (row.count_first) assert.match(outcome.adjustments[0].detail, /35 shaded \(hundredths\) on the card of section 1, item 1 has no whole form in tenths, so the shaded of .* applies first as \d+ hundredths, then the set of unit/u, row.name);
-    if (row.kinds?.includes("component_set_left_out")) assert.ok(outcome.adjustments.some(({ detail }) => /set of shaded is written in the terms of a switch in this moment that is left out/u.test(detail)), `${row.name}: ${JSON.stringify(outcome.adjustments)}`);
+    if (row.count_first) assert.match(outcome.adjustments.find(({ kind }) => kind === "component_set_reordered").detail, /35 shaded \(hundredths\) on the card of section 1, item 1 has no whole form in tenths, so the shaded of .* applies first as \d+ hundredths, then the set of unit/u, row.name);
+    if (row.kinds?.includes("component_set_left_out") && !row.count_first) assert.ok(outcome.adjustments.some(({ detail }) => /set of shaded is written in the terms of a switch in this moment that is left out/u.test(detail)), `${row.name}: ${JSON.stringify(outcome.adjustments)}`);
     if (row.reordered) assert.ok(outcome.adjustments[0].detail.includes(`the set of unit on the card of section 1, item 1 applies before actions[${row.before ?? 0}]`), outcome.adjustments[0].detail);
     // What the card ends at: OLL's own lesson sets, replayed in the order Coach gave them.
     let card = callComponent({ component: HG, args: row.args });

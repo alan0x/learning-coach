@@ -38610,18 +38610,31 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const capability2 = set2 && capabilityOfSet(set2.action);
       return set2 && capability2 ? ROUTE_B_SET_FIRST[capability2]?.[String(set2.action.parameter)] : void 0;
     };
-    const timingOf = (action) => String(action.timing ?? "during_speech");
-    const withRemovedSwitch = (key) => {
-      const set2 = setAt(key);
-      return !!set2 && [...removed].some((other) => {
-        const values = other !== key ? switchValues(other) : void 0;
-        const each = values && setAt(other);
-        return !!each && each.momentAt === set2.momentAt && each.action.card.section === set2.action.card.section && each.action.card.item === set2.action.card.item && values.includes(String(set2.action.parameter)) && timingOf(each.action) === timingOf(set2.action);
-      });
+    const PHASES3 = ["before_speech", "during_speech", "after_speech"];
+    const phaseOf = (momentAt, action) => {
+      const write2 = action.card.section === section ? draft.moments[momentAt]?.actions.find((each) => each.action === "create" && each.reusable_item === action.card.item) : void 0;
+      return Math.max(PHASES3.indexOf(String(action.timing ?? "during_speech")), write2 ? PHASES3.indexOf(String(write2.timing ?? "during_speech")) : -1);
     };
+    const writtenWith = (switchKey, key) => {
+      const values = switchKey !== key ? switchValues(switchKey) : void 0;
+      const sw = values && setAt(switchKey), set2 = setAt(key);
+      return !!sw && !!set2 && sw.momentAt === set2.momentAt && sw.action.card.section === set2.action.card.section && sw.action.card.item === set2.action.card.item && values.includes(String(set2.action.parameter)) && phaseOf(sw.momentAt, sw.action) === phaseOf(set2.momentAt, set2.action);
+    };
+    const withRemovedSwitch = (key) => [...removed].some((other) => writtenWith(other, key));
     const ordered = [...[...candidates].filter((key) => switchValues(key)), ...[...candidates].filter((key) => !switchValues(key))];
     for (const key of ordered) {
-      if (withRemovedSwitch(key)) continue;
+      if (!removed.has(key) || withRemovedSwitch(key)) continue;
+      const partners = switchValues(key) ? [...candidates].filter((other) => writtenWith(key, other)) : [];
+      if (partners.length) {
+        const together = new Set(removed);
+        for (const each of [key, ...partners]) together.delete(each);
+        const kept2 = attempt(together);
+        if (kept2) {
+          compiled2 = kept2;
+          for (const each of [key, ...partners]) removed.delete(each);
+          continue;
+        }
+      }
       removed.delete(key);
       const kept = attempt(removed);
       if (kept) compiled2 = kept;

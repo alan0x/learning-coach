@@ -4572,20 +4572,32 @@ export async function generateLessonPlanWithModel(
     const setAt = (key: string) => { const [momentAt, actionAt] = key.split(":").map(Number) as [number, number]; const action = draft.moments[momentAt]?.actions[actionAt]; return action?.action === "set" ? { momentAt, action } : undefined; };
     const capabilityOfSet = (action: { card: { section: number; item: number } }) => (outline?.course_visuals ?? []).find((visual) => visual.create_section === action.card.section && visual.reusable_item === action.card.item)?.capability as RouteBComponent | undefined;
     const switchValues = (key: string) => { const set = setAt(key); const capability = set && capabilityOfSet(set.action); return set && capability ? ROUTE_B_SET_FIRST[capability]?.[String(set.action.parameter)] : undefined; };
-    const timingOf = (action: unknown) => String((action as { timing?: unknown }).timing ?? "during_speech");
-    const withRemovedSwitch = (key: string) => {
-      const set = setAt(key);
-      return !!set && [...removed].some((other) => {
-        const values = other !== key ? switchValues(other) : undefined;
-        const each = values && setAt(other);
-        return !!each && each.momentAt === set.momentAt && each.action.card.section === set.action.card.section && each.action.card.item === set.action.card.item
-          && values.includes(String(set.action.parameter)) && timingOf(each.action) === timingOf(set.action);
-      });
+    // The phase a set plays in, as the compiler times it: never before its card's write in the same moment.
+    const PHASES = ["before_speech", "during_speech", "after_speech"];
+    const phaseOf = (momentAt: number, action: { card: { section: number; item: number }; timing?: unknown }) => {
+      const write = action.card.section === section ? draft.moments[momentAt]?.actions.find((each) => each.action === "create" && each.reusable_item === action.card.item) : undefined;
+      return Math.max(PHASES.indexOf(String(action.timing ?? "during_speech")), write ? PHASES.indexOf(String((write as { timing?: unknown }).timing ?? "during_speech")) : -1);
     };
+    // The sets of the values a switch re-expresses, written with it: same moment, same card, same phase.
+    const writtenWith = (switchKey: string, key: string) => {
+      const values = switchKey !== key ? switchValues(switchKey) : undefined;
+      const sw = values && setAt(switchKey), set = setAt(key);
+      return !!sw && !!set && sw.momentAt === set.momentAt && sw.action.card.section === set.action.card.section && sw.action.card.item === set.action.card.item
+        && values.includes(String(set.action.parameter)) && phaseOf(sw.momentAt, sw.action) === phaseOf(set.momentAt, set.action);
+    };
+    const withRemovedSwitch = (key: string) => [...removed].some((other) => writtenWith(other, key));
     const ordered = [...[...candidates].filter((key) => switchValues(key)), ...[...candidates].filter((key) => !switchValues(key))];
     // Each move goes back in when the section still compiles with it: only the moves the picture refuses are left out.
+    // A switch goes back with the values written with it (Coach compiles the pair together), then alone if that fails.
     for (const key of ordered) {
-      if (withRemovedSwitch(key)) continue;
+      if (!removed.has(key) || withRemovedSwitch(key)) continue;
+      const partners = switchValues(key) ? [...candidates].filter((other) => writtenWith(key, other)) : [];
+      if (partners.length) {
+        const together = new Set(removed);
+        for (const each of [key, ...partners]) together.delete(each);
+        const kept = attempt(together);
+        if (kept) { compiled = kept; for (const each of [key, ...partners]) removed.delete(each); continue; }
+      }
       removed.delete(key);
       const kept = attempt(removed);
       if (kept) compiled = kept;

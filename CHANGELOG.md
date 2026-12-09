@@ -21,6 +21,7 @@
   - A hundred grid's unit switch with its new count in the same moment and phase always plays (owner 2026-12-09, after the final rerun's FR-06):
     - when the present count has no whole form in the new unit (35 hundredths in tenths), Coach writes the count first in the present unit (30), worked out by OLL's own switch, then the switch, recorded as `component_set_reordered`;
     - while a switch is left out, the counts written with it stay out too (`component_set_left_out`, "written in the terms of a switch in this moment that is left out"), so a count is never kept in the old unit (before: `unit tenths` and `shaded 3` from 35 hundredths left 3 hundredths, 0.03);
+    - when another set of the section is refused and the section's sets go back one by one, a switch goes back together with the counts written with it (then alone, if that fails); a count is matched to its switch by the phase it plays in, as the compiler times it;
     - the grid guide states that a switch alone keeps the amount, so 35 small squares can't switch to tenths alone, but can with the new count written in the same moment.
   - **Free checks.**
     - `npm test` 1,118/1,118.
