@@ -1939,6 +1939,10 @@ test("selection tool writes a source-linked artifact without producing a lesson"
     assert.equal(result.exitCode, 0, result.stderr);
     assert.equal(requests.length, 1);
     assert.equal(requests[0].contents[0].parts.length, 1);
+    // Every structured reply is asked to be compact JSON, after the request's own system prompt (pretty-printing cost
+    // about 1.7 s on about 60% of replies).
+    assert.deepEqual(requests.map((request) => request.systemInstruction.parts.at(-1).text), requests.map(() => "Write the JSON reply compactly on a single line: no indentation and no line breaks outside string values."));
+    assert.ok(requests.every((request) => request.systemInstruction.parts.length === 2));
     assert.equal(
       "interpretation_content" in requests[0].generationConfig.responseJsonSchema.properties,
       false,
