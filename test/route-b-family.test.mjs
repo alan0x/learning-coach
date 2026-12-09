@@ -396,9 +396,9 @@ test("every offer of up to three route B components keeps every first request wi
       for (let c = b + 1; c < all.length; c += 1) offers.push([all[a], all[b], all[c]]);
     }
   }
-  // Thirteen route B components since Phase 2B-3 (tape diagrams, bar models and ratio tables): 13 alone, 78 pairs, 286 triples.
-  assert.equal(api.ROUTE_B_COMPONENTS.length, 13);
-  assert.equal(offers.length, 13 + 78 + 286);
+  // Sixteen route B components since Phase 2B-4 (fraction models): 16 alone, 120 pairs, 560 triples.
+  assert.equal(api.ROUTE_B_COMPONENTS.length, 16);
+  assert.equal(offers.length, 16 + 120 + 560);
   assert.equal(api.COMPONENT_PICK_MAX, 3);
   let largest = { bytes: 0 };
   const over = [];
@@ -410,7 +410,8 @@ test("every offer of up to three route B components keeps every first request wi
   }
   assert.deepEqual(over, []);
   // The largest: the three largest signatures together, in the camera admission bootstrap (recorded for the report;
-  // Coach 0.40.0: 10,415 B, the scatter plot, compare_bars and unit_bars, one part; 0.39.0: 7,882 B).
+  // Coach 0.40.0 and 0.41.0: 10,415 B, the scatter plot, compare_bars and unit_bars, one part (the fraction models'
+  // signatures are smaller); 0.39.0: 7,882 B).
   assert.ok(largest.bytes <= api.PROVIDER_SCHEMA_BUDGET_BYTES, JSON.stringify(largest));
   assert.equal(largest.opened, false, "no first section's decimals opened");
   // A later section: each component's own request, and the three-component lesson's first request.

@@ -448,9 +448,9 @@ var require_codegen = __commonJS({
       }
     };
     var Label = class extends Node2 {
-      constructor(label) {
+      constructor(label2) {
         super();
-        this.label = label;
+        this.label = label2;
         this.names = {};
       }
       render({ _n }) {
@@ -458,14 +458,14 @@ var require_codegen = __commonJS({
       }
     };
     var Break = class extends Node2 {
-      constructor(label) {
+      constructor(label2) {
         super();
-        this.label = label;
+        this.label = label2;
         this.names = {};
       }
       render({ _n }) {
-        const label = this.label ? ` ${this.label}` : "";
-        return `break${label};` + _n;
+        const label2 = this.label ? ` ${this.label}` : "";
+        return `break${label2};` + _n;
       }
     };
     var Throw = class extends Node2 {
@@ -877,12 +877,12 @@ var require_codegen = __commonJS({
         return this._endBlockNode(For);
       }
       // `label` statement
-      label(label) {
-        return this._leafNode(new Label(label));
+      label(label2) {
+        return this._leafNode(new Label(label2));
       }
       // `break` statement
-      break(label) {
-        return this._leafNode(new Break(label));
+      break(label2) {
+        return this._leafNode(new Break(label2));
       }
       // `return` statement
       return(value) {
@@ -1400,13 +1400,13 @@ var require_boolSchema = __commonJS({
       }
     }
     exports.topBoolOrEmptySchema = topBoolOrEmptySchema;
-    function boolOrEmptySchema(it, valid4) {
+    function boolOrEmptySchema(it, valid7) {
       const { gen, schema } = it;
       if (schema === false) {
-        gen.var(valid4, false);
+        gen.var(valid7, false);
         falseSchemaError(it);
       } else {
-        gen.var(valid4, true);
+        gen.var(valid7, true);
       }
     }
     exports.boolOrEmptySchema = boolOrEmptySchema;
@@ -1787,15 +1787,15 @@ var require_code2 = __commonJS({
     exports.usePattern = usePattern;
     function validateArray(cxt) {
       const { gen, data, keyword, it } = cxt;
-      const valid4 = gen.name("valid");
+      const valid7 = gen.name("valid");
       if (it.allErrors) {
         const validArr = gen.let("valid", true);
         validateItems(() => gen.assign(validArr, false));
         return validArr;
       }
-      gen.var(valid4, true);
+      gen.var(valid7, true);
       validateItems(() => gen.break());
-      return valid4;
+      return valid7;
       function validateItems(notValid) {
         const len = gen.const("len", (0, codegen_1._)`${data}.length`);
         gen.forRange("i", 0, len, (i) => {
@@ -1803,8 +1803,8 @@ var require_code2 = __commonJS({
             keyword,
             dataProp: i,
             dataPropType: util_1.Type.Num
-          }, valid4);
-          gen.if((0, codegen_1.not)(valid4), notValid);
+          }, valid7);
+          gen.if((0, codegen_1.not)(valid7), notValid);
         });
       }
     }
@@ -1816,7 +1816,7 @@ var require_code2 = __commonJS({
       const alwaysValid = schema.some((sch) => (0, util_1.alwaysValidSchema)(it, sch));
       if (alwaysValid && !it.opts.unevaluated)
         return;
-      const valid4 = gen.let("valid", false);
+      const valid7 = gen.let("valid", false);
       const schValid = gen.name("_valid");
       gen.block(() => schema.forEach((_sch, i) => {
         const schCxt = cxt.subschema({
@@ -1824,12 +1824,12 @@ var require_code2 = __commonJS({
           schemaProp: i,
           compositeRule: true
         }, schValid);
-        gen.assign(valid4, (0, codegen_1._)`${valid4} || ${schValid}`);
+        gen.assign(valid7, (0, codegen_1._)`${valid7} || ${schValid}`);
         const merged = cxt.mergeValidEvaluated(schCxt, schValid);
         if (!merged)
-          gen.if((0, codegen_1.not)(valid4));
+          gen.if((0, codegen_1.not)(valid7));
       }));
-      cxt.result(valid4, () => cxt.reset(), () => cxt.error(true));
+      cxt.result(valid7, () => cxt.reset(), () => cxt.error(true));
     }
     exports.validateUnion = validateUnion;
   }
@@ -1851,15 +1851,15 @@ var require_keyword = __commonJS({
       const schemaRef = useKeyword(gen, keyword, macroSchema);
       if (it.opts.validateSchema !== false)
         it.self.validateSchema(macroSchema, true);
-      const valid4 = gen.name("valid");
+      const valid7 = gen.name("valid");
       cxt.subschema({
         schema: macroSchema,
         schemaPath: codegen_1.nil,
         errSchemaPath: `${it.errSchemaPath}/${keyword}`,
         topSchemaRef: schemaRef,
         compositeRule: true
-      }, valid4);
-      cxt.pass(valid4, () => cxt.error(true));
+      }, valid7);
+      cxt.pass(valid7, () => cxt.error(true));
     }
     exports.macroKeywordCode = macroKeywordCode;
     function funcKeywordCode(cxt, def) {
@@ -1868,9 +1868,9 @@ var require_keyword = __commonJS({
       checkAsyncKeyword(it, def);
       const validate = !$data && def.compile ? def.compile.call(it.self, schema, parentSchema, it) : def.validate;
       const validateRef = useKeyword(gen, keyword, validate);
-      const valid4 = gen.let("valid");
-      cxt.block$data(valid4, validateKeyword);
-      cxt.ok((_a = def.valid) !== null && _a !== void 0 ? _a : valid4);
+      const valid7 = gen.let("valid");
+      cxt.block$data(valid7, validateKeyword);
+      cxt.ok((_a = def.valid) !== null && _a !== void 0 ? _a : valid7);
       function validateKeyword() {
         if (def.errors === false) {
           assignValid();
@@ -1886,7 +1886,7 @@ var require_keyword = __commonJS({
       }
       function validateAsync() {
         const ruleErrs = gen.let("ruleErrs", null);
-        gen.try(() => assignValid((0, codegen_1._)`await `), (e) => gen.assign(valid4, false).if((0, codegen_1._)`${e} instanceof ${it.ValidationError}`, () => gen.assign(ruleErrs, (0, codegen_1._)`${e}.errors`), () => gen.throw(e)));
+        gen.try(() => assignValid((0, codegen_1._)`await `), (e) => gen.assign(valid7, false).if((0, codegen_1._)`${e} instanceof ${it.ValidationError}`, () => gen.assign(ruleErrs, (0, codegen_1._)`${e}.errors`), () => gen.throw(e)));
         return ruleErrs;
       }
       function validateSync() {
@@ -1898,11 +1898,11 @@ var require_keyword = __commonJS({
       function assignValid(_await = def.async ? (0, codegen_1._)`await ` : codegen_1.nil) {
         const passCxt = it.opts.passContext ? names_1.default.this : names_1.default.self;
         const passSchema = !("compile" in def && !$data || def.schema === false);
-        gen.assign(valid4, (0, codegen_1._)`${_await}${(0, code_1.callValidateCode)(cxt, validateRef, passCxt, passSchema)}`, def.modifying);
+        gen.assign(valid7, (0, codegen_1._)`${_await}${(0, code_1.callValidateCode)(cxt, validateRef, passCxt, passSchema)}`, def.modifying);
       }
       function reportErrs(errors) {
         var _a2;
-        gen.if((0, codegen_1.not)((_a2 = def.valid) !== null && _a2 !== void 0 ? _a2 : valid4), errors);
+        gen.if((0, codegen_1.not)((_a2 = def.valid) !== null && _a2 !== void 0 ? _a2 : valid7), errors);
       }
     }
     exports.funcKeywordCode = funcKeywordCode;
@@ -1939,8 +1939,8 @@ var require_keyword = __commonJS({
         throw new Error(`parent schema must have dependencies of ${keyword}: ${deps.join(",")}`);
       }
       if (def.validateSchema) {
-        const valid4 = def.validateSchema(schema[keyword]);
-        if (!valid4) {
+        const valid7 = def.validateSchema(schema[keyword]);
+        if (!valid7) {
           const msg = `keyword "${keyword}" value is invalid at path "${errSchemaPath}": ` + self.errorsText(def.validateSchema.errors);
           if (opts.validateSchema === "log")
             self.logger.error(msg);
@@ -2400,15 +2400,15 @@ var require_validate = __commonJS({
       const schId = typeof schema == "object" && schema[opts.schemaId];
       return schId && (opts.code.source || opts.code.process) ? (0, codegen_1._)`/*# sourceURL=${schId} */` : codegen_1.nil;
     }
-    function subschemaCode(it, valid4) {
+    function subschemaCode(it, valid7) {
       if (isSchemaObj(it)) {
         checkKeywords(it);
         if (schemaCxtHasRules(it)) {
-          subSchemaObjCode(it, valid4);
+          subSchemaObjCode(it, valid7);
           return;
         }
       }
-      (0, boolSchema_1.boolOrEmptySchema)(it, valid4);
+      (0, boolSchema_1.boolOrEmptySchema)(it, valid7);
     }
     function schemaCxtHasRules({ schema, self }) {
       if (typeof schema == "boolean")
@@ -2421,7 +2421,7 @@ var require_validate = __commonJS({
     function isSchemaObj(it) {
       return typeof it.schema != "boolean";
     }
-    function subSchemaObjCode(it, valid4) {
+    function subSchemaObjCode(it, valid7) {
       const { schema, gen, opts } = it;
       if (opts.$comment && schema.$comment)
         commentKeyword(it);
@@ -2429,7 +2429,7 @@ var require_validate = __commonJS({
       checkAsyncSchema(it);
       const errsCount = gen.const("_errs", names_1.default.errors);
       typeAndKeywords(it, errsCount);
-      gen.var(valid4, (0, codegen_1._)`${errsCount} === ${names_1.default.errors}`);
+      gen.var(valid7, (0, codegen_1._)`${errsCount} === ${names_1.default.errors}`);
     }
     function checkKeywords(it) {
       (0, util_1.checkUnknownRules)(it);
@@ -2696,24 +2696,24 @@ var require_validate = __commonJS({
         else
           this.params = obj;
       }
-      block$data(valid4, codeBlock, $dataValid = codegen_1.nil) {
+      block$data(valid7, codeBlock, $dataValid = codegen_1.nil) {
         this.gen.block(() => {
-          this.check$data(valid4, $dataValid);
+          this.check$data(valid7, $dataValid);
           codeBlock();
         });
       }
-      check$data(valid4 = codegen_1.nil, $dataValid = codegen_1.nil) {
+      check$data(valid7 = codegen_1.nil, $dataValid = codegen_1.nil) {
         if (!this.$data)
           return;
         const { gen, schemaCode, schemaType, def } = this;
         gen.if((0, codegen_1.or)((0, codegen_1._)`${schemaCode} === undefined`, $dataValid));
-        if (valid4 !== codegen_1.nil)
-          gen.assign(valid4, true);
+        if (valid7 !== codegen_1.nil)
+          gen.assign(valid7, true);
         if (schemaType.length || def.validateSchema) {
           gen.elseIf(this.invalid$data());
           this.$dataError();
-          if (valid4 !== codegen_1.nil)
-            gen.assign(valid4, false);
+          if (valid7 !== codegen_1.nil)
+            gen.assign(valid7, false);
         }
         gen.else();
       }
@@ -2737,12 +2737,12 @@ var require_validate = __commonJS({
           return codegen_1.nil;
         }
       }
-      subschema(appl, valid4) {
+      subschema(appl, valid7) {
         const subschema = (0, subschema_1.getSubschema)(this.it, appl);
         (0, subschema_1.extendSubschemaData)(subschema, this.it, appl);
         (0, subschema_1.extendSubschemaMode)(subschema, appl);
         const nextContext = { ...this.it, ...subschema, items: void 0, props: void 0 };
-        subschemaCode(nextContext, valid4);
+        subschemaCode(nextContext, valid7);
         return nextContext;
       }
       mergeEvaluated(schemaCxt, toName) {
@@ -2756,10 +2756,10 @@ var require_validate = __commonJS({
           it.items = util_1.mergeEvaluated.items(gen, schemaCxt.items, it.items, toName);
         }
       }
-      mergeValidEvaluated(schemaCxt, valid4) {
+      mergeValidEvaluated(schemaCxt, valid7) {
         const { it, gen } = this;
         if (it.opts.unevaluated && (it.props !== true || it.items !== true)) {
-          gen.if(valid4, () => this.mergeEvaluated(schemaCxt, codegen_1.Name));
+          gen.if(valid7, () => this.mergeEvaluated(schemaCxt, codegen_1.Name));
           return true;
         }
       }
@@ -4109,10 +4109,10 @@ var require_core = __commonJS({
         } else {
           v = this.compile(schemaKeyRef);
         }
-        const valid4 = v(data);
+        const valid7 = v(data);
         if (!("$async" in v))
           this.errors = v.errors;
-        return valid4;
+        return valid7;
       }
       compile(schema, _meta) {
         const sch = this._addSchema(schema, _meta);
@@ -4209,15 +4209,15 @@ var require_core = __commonJS({
           this.errors = null;
           return true;
         }
-        const valid4 = this.validate($schema, schema);
-        if (!valid4 && throwOrLogError) {
+        const valid7 = this.validate($schema, schema);
+        if (!valid7 && throwOrLogError) {
           const message = "schema is invalid: " + this.errorsText();
           if (this.opts.validateSchema === "log")
             this.logger.error(message);
           else
             throw new Error(message);
         }
-        return valid4;
+        return valid7;
       }
       // Get compiled schema by `key` or `ref`.
       // (`key` that was passed to `addSchema` or full schema reference - `schema.$id` or resolved id)
@@ -4610,16 +4610,16 @@ var require_ref = __commonJS({
         }
         function inlineRefSchema(sch) {
           const schName = gen.scopeValue("schema", opts.code.source === true ? { ref: sch, code: (0, codegen_1.stringify)(sch) } : { ref: sch });
-          const valid4 = gen.name("valid");
+          const valid7 = gen.name("valid");
           const schCxt = cxt.subschema({
             schema: sch,
             dataTypes: [],
             schemaPath: codegen_1.nil,
             topSchemaRef: schName,
             errSchemaPath: $ref
-          }, valid4);
+          }, valid7);
           cxt.mergeEvaluated(schCxt);
-          cxt.ok(valid4);
+          cxt.ok(valid7);
         }
       }
     };
@@ -4639,19 +4639,19 @@ var require_ref = __commonJS({
       function callAsyncRef() {
         if (!env.$async)
           throw new Error("async schema referenced by sync schema");
-        const valid4 = gen.let("valid");
+        const valid7 = gen.let("valid");
         gen.try(() => {
           gen.code((0, codegen_1._)`await ${(0, code_1.callValidateCode)(cxt, v, passCxt)}`);
           addEvaluatedFrom(v);
           if (!allErrors)
-            gen.assign(valid4, true);
+            gen.assign(valid7, true);
         }, (e) => {
           gen.if((0, codegen_1._)`!(${e} instanceof ${it.ValidationError})`, () => gen.throw(e));
           addErrorsFrom(e);
           if (!allErrors)
-            gen.assign(valid4, false);
+            gen.assign(valid7, false);
         });
-        cxt.ok(valid4);
+        cxt.ok(valid7);
       }
       function callSyncRef() {
         cxt.result((0, code_1.callValidateCode)(cxt, v, passCxt), () => addEvaluatedFrom(v), () => addErrorsFrom(v));
@@ -4856,9 +4856,9 @@ var require_pattern = __commonJS({
         if ($data) {
           const { regExp } = it.opts.code;
           const regExpCode = regExp.code === "new RegExp" ? (0, codegen_1._)`new RegExp` : (0, util_1.useFunc)(gen, regExp);
-          const valid4 = gen.let("valid");
-          gen.try(() => gen.assign(valid4, (0, codegen_1._)`${regExpCode}(${schemaCode}, ${u}).test(${data})`), () => gen.assign(valid4, false));
-          cxt.fail$data((0, codegen_1._)`!${valid4}`);
+          const valid7 = gen.let("valid");
+          gen.try(() => gen.assign(valid7, (0, codegen_1._)`${regExpCode}(${schemaCode}, ${u}).test(${data})`), () => gen.assign(valid7, false));
+          cxt.fail$data((0, codegen_1._)`!${valid7}`);
         } else {
           const regExp = (0, code_1.usePattern)(cxt, schema);
           cxt.fail$data((0, codegen_1._)`!${regExp}.test(${data})`);
@@ -4949,9 +4949,9 @@ var require_required = __commonJS({
         function exitOnErrorMode() {
           const missing = gen.let("missing");
           if (useLoop || $data) {
-            const valid4 = gen.let("valid", true);
-            cxt.block$data(valid4, () => loopUntilMissing(missing, valid4));
-            cxt.ok(valid4);
+            const valid7 = gen.let("valid", true);
+            cxt.block$data(valid7, () => loopUntilMissing(missing, valid7));
+            cxt.ok(valid7);
           } else {
             gen.if((0, code_1.checkMissingProp)(cxt, schema, missing));
             (0, code_1.reportMissingProp)(cxt, missing);
@@ -4964,11 +4964,11 @@ var require_required = __commonJS({
             gen.if((0, code_1.noPropertyInData)(gen, data, prop, opts.ownProperties), () => cxt.error());
           });
         }
-        function loopUntilMissing(missing, valid4) {
+        function loopUntilMissing(missing, valid7) {
           cxt.setParams({ missingProperty: missing });
           gen.forOf(missing, schemaCode, () => {
-            gen.assign(valid4, (0, code_1.propertyInData)(gen, data, missing, opts.ownProperties));
-            gen.if((0, codegen_1.not)(valid4), () => {
+            gen.assign(valid7, (0, code_1.propertyInData)(gen, data, missing, opts.ownProperties));
+            gen.if((0, codegen_1.not)(valid7), () => {
               cxt.error();
               gen.break();
             });
@@ -5043,15 +5043,15 @@ var require_uniqueItems = __commonJS({
         const { gen, data, $data, schema, parentSchema, schemaCode, it } = cxt;
         if (!$data && !schema)
           return;
-        const valid4 = gen.let("valid");
+        const valid7 = gen.let("valid");
         const itemTypes = parentSchema.items ? (0, dataType_1.getSchemaTypes)(parentSchema.items) : [];
-        cxt.block$data(valid4, validateUniqueItems, (0, codegen_1._)`${schemaCode} === false`);
-        cxt.ok(valid4);
+        cxt.block$data(valid7, validateUniqueItems, (0, codegen_1._)`${schemaCode} === false`);
+        cxt.ok(valid7);
         function validateUniqueItems() {
           const i = gen.let("i", (0, codegen_1._)`${data}.length`);
           const j = gen.let("j");
           cxt.setParams({ i, j });
-          gen.assign(valid4, true);
+          gen.assign(valid7, true);
           gen.if((0, codegen_1._)`${i} > 1`, () => (canOptimize() ? loopN : loopN2)(i, j));
         }
         function canOptimize() {
@@ -5069,7 +5069,7 @@ var require_uniqueItems = __commonJS({
             gen.if((0, codegen_1._)`typeof ${indices}[${item}] == "number"`, () => {
               gen.assign(j, (0, codegen_1._)`${indices}[${item}]`);
               cxt.error();
-              gen.assign(valid4, false).break();
+              gen.assign(valid7, false).break();
             }).code((0, codegen_1._)`${indices}[${item}] = ${i}`);
           });
         }
@@ -5078,7 +5078,7 @@ var require_uniqueItems = __commonJS({
           const outer = gen.name("outer");
           gen.label(outer).for((0, codegen_1._)`;${i}--;`, () => gen.for((0, codegen_1._)`${j} = ${i}; ${j}--;`, () => gen.if((0, codegen_1._)`${eql}(${data}[${i}], ${data}[${j}])`, () => {
             cxt.error();
-            gen.assign(valid4, false).break(outer);
+            gen.assign(valid7, false).break(outer);
           })));
         }
       }
@@ -5140,20 +5140,20 @@ var require_enum = __commonJS({
         const useLoop = schema.length >= it.opts.loopEnum;
         let eql;
         const getEql = () => eql !== null && eql !== void 0 ? eql : eql = (0, util_1.useFunc)(gen, equal_1.default);
-        let valid4;
+        let valid7;
         if (useLoop || $data) {
-          valid4 = gen.let("valid");
-          cxt.block$data(valid4, loopEnum);
+          valid7 = gen.let("valid");
+          cxt.block$data(valid7, loopEnum);
         } else {
           if (!Array.isArray(schema))
             throw new Error("ajv implementation error");
           const vSchema = gen.const("vSchema", schemaCode);
-          valid4 = (0, codegen_1.or)(...schema.map((_x, i) => equalCode(vSchema, i)));
+          valid7 = (0, codegen_1.or)(...schema.map((_x, i) => equalCode(vSchema, i)));
         }
-        cxt.pass(valid4);
+        cxt.pass(valid7);
         function loopEnum() {
-          gen.assign(valid4, false);
-          gen.forOf("v", schemaCode, (v) => gen.if((0, codegen_1._)`${getEql()}(${data}, ${v})`, () => gen.assign(valid4, true).break()));
+          gen.assign(valid7, false);
+          gen.forOf("v", schemaCode, (v) => gen.if((0, codegen_1._)`${getEql()}(${data}, ${v})`, () => gen.assign(valid7, true).break()));
         }
         function equalCode(vSchema, i) {
           const sch = schema[i];
@@ -5239,15 +5239,15 @@ var require_additionalItems = __commonJS({
         cxt.setParams({ len: items.length });
         cxt.pass((0, codegen_1._)`${len} <= ${items.length}`);
       } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-        const valid4 = gen.var("valid", (0, codegen_1._)`${len} <= ${items.length}`);
-        gen.if((0, codegen_1.not)(valid4), () => validateItems(valid4));
-        cxt.ok(valid4);
+        const valid7 = gen.var("valid", (0, codegen_1._)`${len} <= ${items.length}`);
+        gen.if((0, codegen_1.not)(valid7), () => validateItems(valid7));
+        cxt.ok(valid7);
       }
-      function validateItems(valid4) {
+      function validateItems(valid7) {
         gen.forRange("i", items.length, len, (i) => {
-          cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid4);
+          cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid7);
           if (!it.allErrors)
-            gen.if((0, codegen_1.not)(valid4), () => gen.break());
+            gen.if((0, codegen_1.not)(valid7), () => gen.break());
         });
       }
     }
@@ -5286,7 +5286,7 @@ var require_items = __commonJS({
       if (it.opts.unevaluated && schArr.length && it.items !== true) {
         it.items = util_1.mergeEvaluated.items(gen, schArr.length, it.items);
       }
-      const valid4 = gen.name("valid");
+      const valid7 = gen.name("valid");
       const len = gen.const("len", (0, codegen_1._)`${data}.length`);
       schArr.forEach((sch, i) => {
         if ((0, util_1.alwaysValidSchema)(it, sch))
@@ -5295,8 +5295,8 @@ var require_items = __commonJS({
           keyword,
           schemaProp: i,
           dataProp: i
-        }, valid4));
-        cxt.ok(valid4);
+        }, valid7));
+        cxt.ok(valid7);
       });
       function checkStrictTuple(sch) {
         const { opts, errSchemaPath } = it;
@@ -5413,18 +5413,18 @@ var require_contains = __commonJS({
           return;
         }
         it.items = true;
-        const valid4 = gen.name("valid");
+        const valid7 = gen.name("valid");
         if (max === void 0 && min === 1) {
-          validateItems(valid4, () => gen.if(valid4, () => gen.break()));
+          validateItems(valid7, () => gen.if(valid7, () => gen.break()));
         } else if (min === 0) {
-          gen.let(valid4, true);
+          gen.let(valid7, true);
           if (max !== void 0)
             gen.if((0, codegen_1._)`${data}.length > 0`, validateItemsWithCount);
         } else {
-          gen.let(valid4, false);
+          gen.let(valid7, false);
           validateItemsWithCount();
         }
-        cxt.result(valid4, () => cxt.reset());
+        cxt.result(valid7, () => cxt.reset());
         function validateItemsWithCount() {
           const schValid = gen.name("_valid");
           const count = gen.let("count", 0);
@@ -5444,13 +5444,13 @@ var require_contains = __commonJS({
         function checkLimits(count) {
           gen.code((0, codegen_1._)`${count}++`);
           if (max === void 0) {
-            gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid4, true).break());
+            gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid7, true).break());
           } else {
-            gen.if((0, codegen_1._)`${count} > ${max}`, () => gen.assign(valid4, false).break());
+            gen.if((0, codegen_1._)`${count} > ${max}`, () => gen.assign(valid7, false).break());
             if (min === 1)
-              gen.assign(valid4, true);
+              gen.assign(valid7, true);
             else
-              gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid4, true));
+              gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid7, true));
           }
         }
       }
@@ -5532,20 +5532,20 @@ var require_dependencies = __commonJS({
     exports.validatePropertyDeps = validatePropertyDeps;
     function validateSchemaDeps(cxt, schemaDeps = cxt.schema) {
       const { gen, data, keyword, it } = cxt;
-      const valid4 = gen.name("valid");
+      const valid7 = gen.name("valid");
       for (const prop in schemaDeps) {
         if ((0, util_1.alwaysValidSchema)(it, schemaDeps[prop]))
           continue;
         gen.if(
           (0, code_1.propertyInData)(gen, data, prop, it.opts.ownProperties),
           () => {
-            const schCxt = cxt.subschema({ keyword, schemaProp: prop }, valid4);
-            cxt.mergeValidEvaluated(schCxt, valid4);
+            const schCxt = cxt.subschema({ keyword, schemaProp: prop }, valid7);
+            cxt.mergeValidEvaluated(schCxt, valid7);
           },
-          () => gen.var(valid4, true)
+          () => gen.var(valid7, true)
           // TODO var
         );
-        cxt.ok(valid4);
+        cxt.ok(valid7);
       }
     }
     exports.validateSchemaDeps = validateSchemaDeps;
@@ -5573,7 +5573,7 @@ var require_propertyNames = __commonJS({
         const { gen, schema, data, it } = cxt;
         if ((0, util_1.alwaysValidSchema)(it, schema))
           return;
-        const valid4 = gen.name("valid");
+        const valid7 = gen.name("valid");
         gen.forIn("key", data, (key) => {
           cxt.setParams({ propertyName: key });
           cxt.subschema({
@@ -5582,14 +5582,14 @@ var require_propertyNames = __commonJS({
             dataTypes: ["string"],
             propertyName: key,
             compositeRule: true
-          }, valid4);
-          gen.if((0, codegen_1.not)(valid4), () => {
+          }, valid7);
+          gen.if((0, codegen_1.not)(valid7), () => {
             cxt.error(true);
             if (!it.allErrors)
               gen.break();
           });
         });
-        cxt.ok(valid4);
+        cxt.ok(valid7);
       }
     };
     exports.default = def;
@@ -5667,21 +5667,21 @@ var require_additionalProperties = __commonJS({
             return;
           }
           if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-            const valid4 = gen.name("valid");
+            const valid7 = gen.name("valid");
             if (opts.removeAdditional === "failing") {
-              applyAdditionalSchema(key, valid4, false);
-              gen.if((0, codegen_1.not)(valid4), () => {
+              applyAdditionalSchema(key, valid7, false);
+              gen.if((0, codegen_1.not)(valid7), () => {
                 cxt.reset();
                 deleteAdditional(key);
               });
             } else {
-              applyAdditionalSchema(key, valid4);
+              applyAdditionalSchema(key, valid7);
               if (!allErrors)
-                gen.if((0, codegen_1.not)(valid4), () => gen.break());
+                gen.if((0, codegen_1.not)(valid7), () => gen.break());
             }
           }
         }
-        function applyAdditionalSchema(key, valid4, errors) {
+        function applyAdditionalSchema(key, valid7, errors) {
           const subschema = {
             keyword: "additionalProperties",
             dataProp: key,
@@ -5694,7 +5694,7 @@ var require_additionalProperties = __commonJS({
               allErrors: false
             });
           }
-          cxt.subschema(subschema, valid4);
+          cxt.subschema(subschema, valid7);
         }
       }
     };
@@ -5730,7 +5730,7 @@ var require_properties = __commonJS({
         const properties = allProps.filter((p) => !(0, util_1.alwaysValidSchema)(it, schema[p]));
         if (properties.length === 0)
           return;
-        const valid4 = gen.name("valid");
+        const valid7 = gen.name("valid");
         for (const prop of properties) {
           if (hasDefault(prop)) {
             applyPropertySchema(prop);
@@ -5738,11 +5738,11 @@ var require_properties = __commonJS({
             gen.if((0, code_1.propertyInData)(gen, data, prop, it.opts.ownProperties));
             applyPropertySchema(prop);
             if (!it.allErrors)
-              gen.else().var(valid4, true);
+              gen.else().var(valid7, true);
             gen.endIf();
           }
           cxt.it.definedProperties.add(prop);
-          cxt.ok(valid4);
+          cxt.ok(valid7);
         }
         function hasDefault(prop) {
           return it.opts.useDefaults && !it.compositeRule && schema[prop].default !== void 0;
@@ -5752,7 +5752,7 @@ var require_properties = __commonJS({
             keyword: "properties",
             schemaProp: prop,
             dataProp: prop
-          }, valid4);
+          }, valid7);
         }
       }
     };
@@ -5782,7 +5782,7 @@ var require_patternProperties = __commonJS({
           return;
         }
         const checkProperties = opts.strictSchema && !opts.allowMatchingProperties && parentSchema.properties;
-        const valid4 = gen.name("valid");
+        const valid7 = gen.name("valid");
         if (it.props !== true && !(it.props instanceof codegen_1.Name)) {
           it.props = (0, util_2.evaluatedPropsToName)(gen, it.props);
         }
@@ -5795,9 +5795,9 @@ var require_patternProperties = __commonJS({
             if (it.allErrors) {
               validateProperties(pat);
             } else {
-              gen.var(valid4, true);
+              gen.var(valid7, true);
               validateProperties(pat);
-              gen.if(valid4);
+              gen.if(valid7);
             }
           }
         }
@@ -5818,12 +5818,12 @@ var require_patternProperties = __commonJS({
                   schemaProp: pat,
                   dataProp: key,
                   dataPropType: util_2.Type.Str
-                }, valid4);
+                }, valid7);
               }
               if (it.opts.unevaluated && props !== true) {
                 gen.assign((0, codegen_1._)`${props}[${key}]`, true);
               } else if (!alwaysValid && !it.allErrors) {
-                gen.if((0, codegen_1.not)(valid4), () => gen.break());
+                gen.if((0, codegen_1.not)(valid7), () => gen.break());
               }
             });
           });
@@ -5850,14 +5850,14 @@ var require_not = __commonJS({
           cxt.fail();
           return;
         }
-        const valid4 = gen.name("valid");
+        const valid7 = gen.name("valid");
         cxt.subschema({
           keyword: "not",
           compositeRule: true,
           createErrors: false,
           allErrors: false
-        }, valid4);
-        cxt.failResult(valid4, () => cxt.reset(), () => cxt.error());
+        }, valid7);
+        cxt.failResult(valid7, () => cxt.reset(), () => cxt.error());
       },
       error: { message: "must NOT be valid" }
     };
@@ -5905,12 +5905,12 @@ var require_oneOf = __commonJS({
         if (it.opts.discriminator && parentSchema.discriminator)
           return;
         const schArr = schema;
-        const valid4 = gen.let("valid", false);
+        const valid7 = gen.let("valid", false);
         const passing = gen.let("passing", null);
         const schValid = gen.name("_valid");
         cxt.setParams({ passing });
         gen.block(validateOneOf);
-        cxt.result(valid4, () => cxt.reset(), () => cxt.error(true));
+        cxt.result(valid7, () => cxt.reset(), () => cxt.error(true));
         function validateOneOf() {
           schArr.forEach((sch, i) => {
             let schCxt;
@@ -5924,10 +5924,10 @@ var require_oneOf = __commonJS({
               }, schValid);
             }
             if (i > 0) {
-              gen.if((0, codegen_1._)`${schValid} && ${valid4}`).assign(valid4, false).assign(passing, (0, codegen_1._)`[${passing}, ${i}]`).else();
+              gen.if((0, codegen_1._)`${schValid} && ${valid7}`).assign(valid7, false).assign(passing, (0, codegen_1._)`[${passing}, ${i}]`).else();
             }
             gen.if(schValid, () => {
-              gen.assign(valid4, true);
+              gen.assign(valid7, true);
               gen.assign(passing, i);
               if (schCxt)
                 cxt.mergeEvaluated(schCxt, codegen_1.Name);
@@ -5953,12 +5953,12 @@ var require_allOf = __commonJS({
         const { gen, schema, it } = cxt;
         if (!Array.isArray(schema))
           throw new Error("ajv implementation error");
-        const valid4 = gen.name("valid");
+        const valid7 = gen.name("valid");
         schema.forEach((sch, i) => {
           if ((0, util_1.alwaysValidSchema)(it, sch))
             return;
-          const schCxt = cxt.subschema({ keyword: "allOf", schemaProp: i }, valid4);
-          cxt.ok(valid4);
+          const schCxt = cxt.subschema({ keyword: "allOf", schemaProp: i }, valid7);
+          cxt.ok(valid7);
           cxt.mergeEvaluated(schCxt);
         });
       }
@@ -5992,7 +5992,7 @@ var require_if = __commonJS({
         const hasElse = hasSchema(it, "else");
         if (!hasThen && !hasElse)
           return;
-        const valid4 = gen.let("valid", true);
+        const valid7 = gen.let("valid", true);
         const schValid = gen.name("_valid");
         validateIf();
         cxt.reset();
@@ -6005,7 +6005,7 @@ var require_if = __commonJS({
         } else {
           gen.if((0, codegen_1.not)(schValid), validateClause("else"));
         }
-        cxt.pass(valid4, () => cxt.error(true));
+        cxt.pass(valid7, () => cxt.error(true));
         function validateIf() {
           const schCxt = cxt.subschema({
             keyword: "if",
@@ -6018,8 +6018,8 @@ var require_if = __commonJS({
         function validateClause(keyword, ifClause) {
           return () => {
             const schCxt = cxt.subschema({ keyword }, schValid);
-            gen.assign(valid4, schValid);
-            cxt.mergeValidEvaluated(schCxt, valid4);
+            gen.assign(valid7, schValid);
+            cxt.mergeValidEvaluated(schCxt, valid7);
             if (ifClause)
               gen.assign(ifClause, (0, codegen_1._)`${keyword}`);
             else
@@ -6159,22 +6159,22 @@ var require_dynamicRef = __commonJS({
       if (it.allErrors) {
         _dynamicRef();
       } else {
-        const valid4 = gen.let("valid", false);
-        _dynamicRef(valid4);
-        cxt.ok(valid4);
+        const valid7 = gen.let("valid", false);
+        _dynamicRef(valid7);
+        cxt.ok(valid7);
       }
-      function _dynamicRef(valid4) {
+      function _dynamicRef(valid7) {
         if (it.schemaEnv.root.dynamicAnchors[anchor]) {
           const v = gen.let("_v", (0, codegen_1._)`${names_1.default.dynamicAnchors}${(0, codegen_1.getProperty)(anchor)}`);
-          gen.if(v, _callRef(v, valid4), _callRef(it.validateName, valid4));
+          gen.if(v, _callRef(v, valid7), _callRef(it.validateName, valid7));
         } else {
-          _callRef(it.validateName, valid4)();
+          _callRef(it.validateName, valid7)();
         }
       }
-      function _callRef(validate, valid4) {
-        return valid4 ? () => gen.block(() => {
+      function _callRef(validate, valid7) {
+        return valid7 ? () => gen.block(() => {
           (0, ref_1.callRef)(cxt, validate);
-          gen.let(valid4, true);
+          gen.let(valid7, true);
         }) : () => (0, ref_1.callRef)(cxt, validate);
       }
     }
@@ -6338,14 +6338,14 @@ var require_unevaluatedProperties = __commonJS({
             return;
           }
           if (!(0, util_1.alwaysValidSchema)(it, schema)) {
-            const valid4 = gen.name("valid");
+            const valid7 = gen.name("valid");
             cxt.subschema({
               keyword: "unevaluatedProperties",
               dataProp: key,
               dataPropType: util_1.Type.Str
-            }, valid4);
+            }, valid7);
             if (!allErrors)
-              gen.if((0, codegen_1.not)(valid4), () => gen.break());
+              gen.if((0, codegen_1.not)(valid7), () => gen.break());
           }
         }
         function unevaluatedDynamic(evaluatedProps, key) {
@@ -6391,16 +6391,16 @@ var require_unevaluatedItems = __commonJS({
           cxt.setParams({ len: items });
           cxt.fail((0, codegen_1._)`${len} > ${items}`);
         } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-          const valid4 = gen.var("valid", (0, codegen_1._)`${len} <= ${items}`);
-          gen.if((0, codegen_1.not)(valid4), () => validateItems(valid4, items));
-          cxt.ok(valid4);
+          const valid7 = gen.var("valid", (0, codegen_1._)`${len} <= ${items}`);
+          gen.if((0, codegen_1.not)(valid7), () => validateItems(valid7, items));
+          cxt.ok(valid7);
         }
         it.items = true;
-        function validateItems(valid4, from) {
+        function validateItems(valid7, from) {
           gen.forRange("i", from, len, (i) => {
-            cxt.subschema({ keyword: "unevaluatedItems", dataProp: i, dataPropType: util_1.Type.Num }, valid4);
+            cxt.subschema({ keyword: "unevaluatedItems", dataProp: i, dataPropType: util_1.Type.Num }, valid7);
             if (!it.allErrors)
-              gen.if((0, codegen_1.not)(valid4), () => gen.break());
+              gen.if((0, codegen_1.not)(valid7), () => gen.break());
           });
         }
       }
@@ -6619,16 +6619,16 @@ var require_discriminator = __commonJS({
           throw new Error("discriminator: mapping is not supported");
         if (!oneOf)
           throw new Error("discriminator: requires oneOf keyword");
-        const valid4 = gen.let("valid", false);
+        const valid7 = gen.let("valid", false);
         const tag = gen.const("tag", (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(tagName)}`);
         gen.if((0, codegen_1._)`typeof ${tag} == "string"`, () => validateMapping(), () => cxt.error(false, { discrError: types_1.DiscrError.Tag, tag, tagName }));
-        cxt.ok(valid4);
+        cxt.ok(valid7);
         function validateMapping() {
           const mapping = getMapping();
           gen.if(false);
           for (const tagValue in mapping) {
             gen.elseIf((0, codegen_1._)`${tag} === ${tagValue}`);
-            gen.assign(valid4, applyTagSchema(mapping[tagValue]));
+            gen.assign(valid7, applyTagSchema(mapping[tagValue]));
           }
           gen.else();
           cxt.error(false, { discrError: types_1.DiscrError.Mapping, tag, tagName });
@@ -11398,8 +11398,8 @@ function formatTableNumber(value) {
   const written = (Object.is(value, -0) ? 0 : value).toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 12 });
   return written.startsWith("-") ? `\u2212${written.slice(1)}` : written;
 }
-function tableHeading(label, unit2) {
-  const text3 = typeof label === "string" && label.trim() ? label.trim() : "";
+function tableHeading(label2, unit2) {
+  const text3 = typeof label2 === "string" && label2.trim() ? label2.trim() : "";
   if (!text3)
     return null;
   return nameWithUnit(text3, typeof unit2 === "string" ? unit2 : "");
@@ -12531,12 +12531,12 @@ function fitText(text3, width, size) {
   return { size: Math.max(TAPE_MIN_FONT, fits(two)), lines: two };
 }
 function labelColumn(labels, most) {
-  const named = labels.filter((label) => !!label);
+  const named = labels.filter((label2) => !!label2);
   if (!named.length)
     return { column: 0, room: 0, size: 18 };
-  const column = Math.min(most, Math.max(...named.map((label) => tapeTextWidth(label, 18))) + 16);
+  const column = Math.min(most, Math.max(...named.map((label2) => tapeTextWidth(label2, 18))) + 16);
   const room2 = column - 16;
-  return { column, room: room2, size: Math.min(...named.map((label) => fitText(label, room2, 18).size)) };
+  return { column, room: room2, size: Math.min(...named.map((label2) => fitText(label2, room2, 18).size)) };
 }
 var segmentFloor = (text3, size = 22) => Math.max(28, tapeTextWidth(text3, size) + 14);
 function barSegments(values, texts, track) {
@@ -12591,17 +12591,17 @@ function planPartWholeBar(picture) {
   const note = picture.given === "whole_and_part" ? { x: 0, y, width: TAPE_WIDTH, height: TAPE_TEXT_ROW } : void 0;
   if (note)
     y += note.height;
-  const facts13 = Array.from({ length: picture.parts.length === 2 ? 4 : 1 }, (_, index) => ({ x: 0, y: y + index * 30, width: TAPE_WIDTH, height: 30 }));
-  return { picture: "part_whole", layout: "bar", width: TAPE_WIDTH, height: y + facts13.length * 30 + 6, whole: whole5, parts, widened, ...note ? { note } : {}, facts: facts13 };
+  const facts16 = Array.from({ length: picture.parts.length === 2 ? 4 : 1 }, (_, index) => ({ x: 0, y: y + index * 30, width: TAPE_WIDTH, height: 30 }));
+  return { picture: "part_whole", layout: "bar", width: TAPE_WIDTH, height: y + facts16.length * 30 + 6, whole: whole5, parts, widened, ...note ? { note } : {}, facts: facts16 };
 }
 var cellText = (value) => value === null ? "?" : amountText(value);
 var FACTOR_FONT = 16;
 function spreadLabels(labels, low, high, font, gap = 8) {
-  const needed = labels.reduce((sum, label) => sum + label.width + gap, 0);
+  const needed = labels.reduce((sum, label2) => sum + label2.width + gap, 0);
   const scale = needed > high - low ? Math.max(10 / font, (high - low) / needed) : 1;
-  const widths = labels.map((label) => label.width * scale);
+  const widths = labels.map((label2) => label2.width * scale);
   const order = labels.map((_, index) => index).sort((a, b) => labels[a].x - labels[b].x || a - b);
-  const at = labels.map((label) => label.x);
+  const at = labels.map((label2) => label2.x);
   let previous;
   for (const index of order) {
     at[index] = Math.max(at[index], low + widths[index] / 2);
@@ -13309,8 +13309,8 @@ var RATIO_TABLE_COMPONENT = {
     const places = rowsOf6(args).map((row) => placeOf(row, count));
     if (places.every((place) => place === 0) || places[index] === void 0)
       return void 0;
-    const label = quantitiesOf(args)[places[index]]?.label;
-    return typeof label === "string" && label.trim() ? { key: "rows.*@quantity", values: { quantity: label } } : { key: "rows.*@place", values: { q: places[index] + 1 } };
+    const label2 = quantitiesOf(args)[places[index]]?.label;
+    return typeof label2 === "string" && label2.trim() ? { key: "rows.*@quantity", values: { quantity: label2 } } : { key: "rows.*@place", values: { q: places[index] + 1 } };
   },
   valid: valid3,
   settle: settle11,
@@ -13529,6 +13529,358 @@ var SHARE_COMPONENT = {
   facts: facts12
 };
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-common.js
+var FRACTION_COMPONENTS_PLUGIN_VERSION = "0.21.0";
+var FRACTION_MAX_DENOMINATOR = 12;
+var FRACTION_MAX_WHOLES = 6;
+var FRACTION_MAX_PIECES = 24;
+var FRACTION_LABEL_LENGTH = 24;
+var gcd2 = (a, b) => {
+  let x = Math.abs(a), y = Math.abs(b);
+  while (y)
+    [x, y] = [y, x % y];
+  return x;
+};
+var lcm = (a, b) => a && b ? a / gcd2(a, b) * b : 0;
+var plainForm = (numerator, denominator) => ({ numerator, denominator });
+function mixedForm(numerator, denominator) {
+  if (numerator < denominator)
+    return { numerator, denominator };
+  const whole5 = Math.floor(numerator / denominator), rest = numerator % denominator;
+  return rest ? { whole: whole5, numerator: rest, denominator } : { whole: whole5 };
+}
+function formText(form) {
+  const fraction = form.numerator !== void 0 && form.denominator !== void 0 ? `${form.numerator}/${form.denominator}` : "";
+  return [form.whole !== void 0 ? String(form.whole) : "", fraction].filter(Boolean).join(" ");
+}
+var plainFractionText = (numerator, denominator) => formText(plainForm(numerator, denominator));
+function integerOf(value, fallback, min, max) {
+  const number = typeof value === "number" && Number.isFinite(value) ? Math.round(value) : fallback;
+  return Math.min(max, Math.max(min, number));
+}
+var textOf = (value) => typeof value === "string" && value.trim() ? value : void 0;
+function settleCount(name, needed, previous, reason) {
+  const before = Number(previous?.[name]) || 0;
+  const count = Math.max(before, needed);
+  const records = before && count !== before ? [{ field: name, from: { [name]: before }, to: { [name]: count }, reason }] : [];
+  return { frame: { ...previous ?? {}, [name]: count }, records };
+}
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-parts-component.js
+var FRACTION_PARTS_COMPONENT_ID = "math/fraction_parts";
+var FRACTION_PARTS_COMPONENT_FEATURE = "plugin:math/fraction-parts@1";
+var FRACTION_MAX_SPLIT = 4;
+var SHAPES = ["bar", "circle", "rectangle"];
+var SIGNATURE14 = [
+  { name: "numerator", meaning: "the fraction's numerator: how many parts are shaded, across the wholes (7 of quarters is 7/4, two wholes)", type: "integer", required: true, default: 3, allowed: { min: 0, max: FRACTION_MAX_WHOLES * FRACTION_MAX_DENOMINATOR }, access: "adjustable" },
+  { name: "denominator", meaning: "the fraction's denominator: how many equal parts each whole is cut into", type: "integer", required: true, default: 4, allowed: { min: 1, max: FRACTION_MAX_DENOMINATOR }, access: "adjustable" },
+  { name: "shape", meaning: "each whole drawn as a bar, a circle or a rectangle", type: "choice", required: false, default: "bar", allowed: { choices: SHAPES }, access: "hidden" },
+  { name: "split", meaning: "each part cut again into this many equal pieces, the area shaded unchanged (3/4 cut into 2 shows 6/8)", type: "integer", required: false, default: 1, allowed: { min: 1, max: FRACTION_MAX_SPLIT }, access: "adjustable" },
+  { name: "as_mixed", meaning: "the fraction written as a mixed number (7/4 as 1 3/4)", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "reveal", meaning: "the fraction written under the picture, instead of ?", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "label", meaning: "what one whole is (pizza, ribbon)", type: "text", required: false, allowed: { max_length: FRACTION_LABEL_LENGTH }, access: "hidden" }
+];
+var numeratorOf = (args) => integerOf(args.numerator, 3, 0, FRACTION_MAX_WHOLES * FRACTION_MAX_DENOMINATOR);
+var denominatorOf = (args) => integerOf(args.denominator, 4, 1, FRACTION_MAX_DENOMINATOR);
+var splitOf2 = (args) => integerOf(args.split, 1, 1, FRACTION_MAX_SPLIT);
+var wholesFor = (numerator, denominator) => Math.max(1, Math.ceil(numerator / denominator));
+function rectangleGrid(parts) {
+  let rows = 1;
+  for (let candidate = 1; candidate * candidate <= parts; candidate += 1)
+    if (parts % candidate === 0)
+      rows = candidate;
+  return { rows, columns: parts / rows };
+}
+function fractionPartsWritten(numerator, denominator, split, asMixed) {
+  const form = asMixed ? mixedForm : plainForm;
+  return split > 1 ? [form(numerator, denominator), form(numerator * split, denominator * split)] : [form(numerator, denominator)];
+}
+function deriveFractionParts(args, frame = {}) {
+  const numerator = numeratorOf(args), denominator = denominatorOf(args), split = splitOf2(args);
+  const wholes = Math.max(Number(frame.wholes) || 0, wholesFor(numerator, denominator));
+  const shape = SHAPES.includes(args.shape) ? args.shape : "bar";
+  const label2 = textOf(args.label);
+  return {
+    picture: "fraction_parts",
+    numerator,
+    denominator,
+    shape,
+    split,
+    wholes,
+    shaded: Array.from({ length: wholes }, (_, whole5) => Math.min(denominator, Math.max(0, numerator - whole5 * denominator))),
+    grid: rectangleGrid(denominator),
+    written: fractionPartsWritten(numerator, denominator, split, args.as_mixed === true),
+    reveal: args.reveal !== false,
+    ...label2 ? { whole_name: label2 } : {}
+  };
+}
+function settle14(args, previous, lesson) {
+  const own = lesson ?? args;
+  return settleCount("wholes", wholesFor(numeratorOf(own), denominatorOf(own)), previous, "the lesson set a fraction past the wholes drawn: the card draws more wholes");
+}
+function limits14(args, frame, address) {
+  const numerator = numeratorOf(args), denominator = denominatorOf(args), split = splitOf2(args);
+  const wholes = Math.max(Number(frame.wholes) || 0, wholesFor(numerator, denominator));
+  switch (address.parameter.name) {
+    case "numerator":
+      return { type: "integer", min: 0, max: wholes * denominator };
+    case "denominator":
+      return { type: "integer", min: Math.max(1, Math.ceil(numerator / wholes)), max: Math.min(FRACTION_MAX_DENOMINATOR, Math.floor(FRACTION_MAX_PIECES / split)) };
+    case "split":
+      return { type: "integer", min: 1, max: Math.min(FRACTION_MAX_SPLIT, Math.floor(FRACTION_MAX_PIECES / denominator)) };
+    case "as_mixed":
+    case "reveal":
+      return { type: "boolean" };
+    default:
+      return void 0;
+  }
+}
+function valid4(args) {
+  const numerator = numeratorOf(args), denominator = denominatorOf(args), split = splitOf2(args);
+  if (numerator > FRACTION_MAX_WHOLES * denominator)
+    return { reason: `${numerator}/${denominator} needs ${wholesFor(numerator, denominator)} wholes: the card draws at most ${FRACTION_MAX_WHOLES}` };
+  if (denominator * split > FRACTION_MAX_PIECES)
+    return { reason: `'split' ${split} cuts each whole into ${denominator * split} pieces: at most ${FRACTION_MAX_PIECES}` };
+  return true;
+}
+function facts13(args) {
+  const numerator = numeratorOf(args), denominator = denominatorOf(args), split = splitOf2(args);
+  const value = numerator / denominator;
+  return [
+    { name: "fraction", value, text: formText(plainForm(numerator, denominator)), meaning: `the fraction shaded: ${numerator} parts of wholes cut into ${denominator}` },
+    ...numerator >= denominator && denominator > 1 ? [{ name: "mixed", value, text: formText(mixedForm(numerator, denominator)), meaning: "the fraction as a mixed or whole number" }] : [],
+    ...split > 1 ? [{ name: "recut", value, text: formText(plainForm(numerator * split, denominator * split)), meaning: `the same amount with each part cut into ${split}: an equal fraction` }] : []
+  ];
+}
+var FRACTION_PARTS_COMPONENT = {
+  id: FRACTION_PARTS_COMPONENT_ID,
+  major: 1,
+  feature: FRACTION_PARTS_COMPONENT_FEATURE,
+  plugin: { id: "math", version: FRACTION_COMPONENTS_PLUGIN_VERSION },
+  meaning: "one fraction as equal parts of one to six wholes (bar, circle or rectangle) with some shaded; the program works out the wholes, the recut and the mixed number",
+  signature: SIGNATURE14,
+  labels: { numerator: "\u5206\u5B50", denominator: "\u5206\u6BCD", split: "\u6BCF\u4EFD\u518D\u5206", as_mixed: "\u5199\u6210\u5E26\u5206\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: valid4,
+  settle: settle14,
+  limits: limits14,
+  derive: (args, frame) => deriveFractionParts(args, frame),
+  facts: facts13
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-strips-component.js
+var FRACTION_STRIPS_COMPONENT_ID = "math/fraction_strips";
+var FRACTION_STRIPS_COMPONENT_FEATURE = "plugin:math/fraction-strips@1";
+var SIGNATURE15 = [
+  {
+    name: "strips",
+    meaning: "the fractions, two to four, each on a strip of the same whole, top to bottom",
+    type: "rows",
+    required: true,
+    default: [{ name: "r1", numerator: 1, denominator: 2 }, { name: "r2", numerator: 1, denominator: 3 }],
+    allowed: { min_rows: 2, max_rows: 4 },
+    access: "hidden",
+    rows: { fields: [
+      { name: "numerator", meaning: "the strip's numerator: parts shaded, at most its denominator (one whole)", type: "integer", required: true, allowed: { min: 0, max: FRACTION_MAX_DENOMINATOR }, access: "adjustable" },
+      { name: "denominator", meaning: "the strip's denominator: equal parts it is cut into", type: "integer", required: true, allowed: { min: 1, max: FRACTION_MAX_DENOMINATOR }, access: "adjustable" },
+      { name: "label", meaning: "what the strip stands for", type: "text", required: false, allowed: { max_length: FRACTION_LABEL_LENGTH }, access: "hidden" }
+    ] }
+  },
+  { name: "common_unit", meaning: "every strip recut to the least common denominator (at most 24), written beside it (2/3 = 4/6)", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "reveal", meaning: "the fractions written in order under the strips (1/5 < 1/3 < 1/2), instead of ? between them", type: "boolean", required: false, default: true, access: "adjustable" }
+];
+var rowsOf7 = (args) => Array.isArray(args.strips) ? args.strips : [];
+var stripsOf = (args) => rowsOf7(args).map((row) => {
+  const denominator = integerOf(row.denominator, 1, 1, FRACTION_MAX_DENOMINATOR);
+  const label2 = textOf(row.label);
+  return { numerator: integerOf(row.numerator, 0, 0, FRACTION_MAX_DENOMINATOR), denominator, ...label2 ? { label: label2 } : {} };
+});
+var compareStrips = (a, b) => a.numerator * b.denominator - b.numerator * a.denominator;
+function fractionOrder(strips) {
+  const sorted = strips.map((_, index) => index).sort((a, b) => compareStrips(strips[a], strips[b]) || a - b);
+  return sorted.map((strip, place) => ({ strip, equal: place > 0 && compareStrips(strips[sorted[place - 1]], strips[strip]) === 0 }));
+}
+function fractionOrderText(strips) {
+  return fractionOrder(strips).map(({ strip, equal }, place) => `${place ? equal ? " = " : " < " : ""}${plainFractionText(strips[strip].numerator, strips[strip].denominator)}`).join("");
+}
+var commonDenominator = (strips) => strips.reduce((common, strip) => lcm(common, strip.denominator), 1);
+function deriveFractionStrips(args) {
+  const strips = stripsOf(args);
+  return {
+    picture: "fraction_strips",
+    strips,
+    common: commonDenominator(strips),
+    common_unit: args.common_unit === true,
+    order: fractionOrder(strips),
+    reveal: args.reveal !== false
+  };
+}
+function settle15(_args, previous) {
+  return { frame: previous ?? {}, records: [] };
+}
+function dependents3(args, changed) {
+  const records = [];
+  const match = changed === void 0 ? null : /^strips\.([a-z0-9_]+)\.denominator$/u.exec(changed);
+  if (!match)
+    return { args, records };
+  const rows = rowsOf7(args);
+  const index = rows.findIndex((row2) => row2.name === match[1]);
+  const row = rows[index];
+  if (!row || typeof row.numerator !== "number")
+    return { args, records };
+  const denominator = integerOf(row.denominator, 1, 1, FRACTION_MAX_DENOMINATOR);
+  const settled = settleDependent(row, records, "numerator", (value) => Math.min(value, denominator), "a strip cut into fewer parts than were shaded: every part is shaded");
+  if (settled === row)
+    return { args, records };
+  for (const record7 of records)
+    record7.field = `strips.${row.name}.numerator`;
+  return { args: { ...args, strips: rows.map((each, at) => at === index ? settled : each) }, records };
+}
+function limits15(args, _frame, address) {
+  if (address.row) {
+    const row = rowsOf7(args).find((candidate) => candidate.name === address.row.name);
+    if (address.row.field.name === "numerator")
+      return { type: "integer", min: 0, max: integerOf(row?.denominator, 1, 1, FRACTION_MAX_DENOMINATOR) };
+    if (address.row.field.name === "denominator")
+      return { type: "integer", min: 1, max: FRACTION_MAX_DENOMINATOR };
+    return void 0;
+  }
+  return address.parameter.name === "common_unit" || address.parameter.name === "reveal" ? { type: "boolean" } : void 0;
+}
+function valid5(args) {
+  const strips = stripsOf(args);
+  for (const [index, strip] of strips.entries()) {
+    if (strip.numerator > strip.denominator)
+      return { reason: `strip ${index + 1} is ${strip.numerator}/${strip.denominator}: each strip is one whole, so its numerator is at most its denominator` };
+  }
+  const common = commonDenominator(strips);
+  if (args.common_unit === true && common > FRACTION_MAX_PIECES)
+    return { reason: `the common denominator is ${common}: 'common_unit' recuts a strip into at most ${FRACTION_MAX_PIECES} parts` };
+  return true;
+}
+function facts14(args) {
+  const strips = stripsOf(args), common = commonDenominator(strips);
+  return [
+    ...strips.map((strip, index) => ({ name: `strip_${index + 1}`, value: strip.numerator / strip.denominator, text: plainFractionText(strip.numerator, strip.denominator), meaning: `strip ${index + 1}${strip.label ? ` (${strip.label})` : ""}` })),
+    { name: "order", value: fractionOrderText(strips), text: fractionOrderText(strips), meaning: "the fractions from least to greatest, = where equal" },
+    { name: "common_denominator", value: common, text: String(common), meaning: "the least common denominator of the strips" },
+    {
+      name: "common_forms",
+      value: null,
+      meaning: "each fraction with the common denominator",
+      text: strips.map((strip) => `${plainFractionText(strip.numerator, strip.denominator)} = ${plainFractionText(strip.numerator * (common / strip.denominator), common)}`).join(", ")
+    }
+  ];
+}
+var FRACTION_STRIPS_COMPONENT = {
+  id: FRACTION_STRIPS_COMPONENT_ID,
+  major: 1,
+  feature: FRACTION_STRIPS_COMPONENT_FEATURE,
+  plugin: { id: "math", version: FRACTION_COMPONENTS_PLUGIN_VERSION },
+  meaning: "two to four fractions on strips of the same whole; the program works out their order, which are equal, and the common unit",
+  signature: SIGNATURE15,
+  labels: {
+    strips: "\u5206\u6570\u6761",
+    "strips.*@numerator": "\u7B2C {n} \u6761\u7684\u5206\u5B50",
+    "strips.*@denominator": "\u7B2C {n} \u6761\u7684\u5206\u6BCD",
+    "strips.*@numerator_named": "{label}\uFF1A\u5206\u5B50",
+    "strips.*@denominator_named": "{label}\uFF1A\u5206\u6BCD",
+    common_unit: "\u901A\u5206",
+    reveal: "\u5199\u51FA\u7B54\u6848"
+  },
+  // Two adjustable fields in a row (decision 0037 §9): each control names its field, and the row's name when it has one.
+  rowLabel: (args, parameter, index, field) => {
+    if (parameter !== "strips" || field !== "numerator" && field !== "denominator")
+      return void 0;
+    const label2 = textOf(rowsOf7(args)[index]?.label);
+    return label2 ? { key: `strips.*@${field}_named`, values: { label: label2 } } : { key: `strips.*@${field}` };
+  },
+  valid: valid5,
+  settle: settle15,
+  dependents: dependents3,
+  limits: limits15,
+  derive: (args) => deriveFractionStrips(args),
+  facts: facts14
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/hundred-grid-component.js
+var HUNDRED_GRID_COMPONENT_ID = "math/hundred_grid";
+var HUNDRED_GRID_COMPONENT_FEATURE = "plugin:math/hundred-grid@1";
+var HUNDRED_GRID_MAX_WHOLES = 2;
+var UNITS = ["hundredths", "tenths"];
+var SIGNATURE16 = [
+  { name: "shaded", meaning: "how many are shaded: hundredths (0 to 200; past 100 on a second square), or tenths when 'unit' is tenths (0 to 20)", type: "integer", required: true, default: 35, allowed: { min: 0, max: 100 * HUNDRED_GRID_MAX_WHOLES }, access: "adjustable" },
+  { name: "unit", meaning: "each square cut into 100 small squares (hundredths) or into 10 columns (tenths)", type: "choice", required: false, default: "hundredths", allowed: { choices: UNITS }, access: "hidden" },
+  { name: "show_fraction", meaning: "the fraction written under the squares, in lowest terms too (35/100 = 7/20)", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "show_decimal", meaning: "the decimal written under the squares (0.35)", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "show_percent", meaning: "the percent written under the squares (35%)", type: "boolean", required: false, default: false, access: "adjustable" }
+];
+var unitOf2 = (args) => args.unit === "tenths" ? "tenths" : "hundredths";
+var perWhole = (unit2) => unit2 === "tenths" ? 10 : 100;
+var shadedOf2 = (args) => integerOf(args.shaded, 35, 0, 100 * HUNDRED_GRID_MAX_WHOLES);
+var gridsFor = (shaded, per) => Math.max(1, Math.ceil(shaded / per));
+function decimalText(shaded, per) {
+  const places = per === 10 ? 1 : 2;
+  return (shaded / per).toFixed(places).replace(/\.?0+$/u, "") || "0";
+}
+var percentText = (shaded, per) => `${shaded * 100 / per}%`;
+function deriveHundredGrid(args, frame = {}) {
+  const unit2 = unitOf2(args), per = perWhole(unit2), shaded = shadedOf2(args);
+  const divisor = gcd2(shaded, per) || per;
+  return {
+    picture: "hundred_grid",
+    unit: unit2,
+    per_whole: per,
+    shaded,
+    grids: Math.max(Number(frame.grids) || 0, gridsFor(shaded, per)),
+    fraction: { numerator: shaded, denominator: per },
+    lowest: { numerator: shaded / divisor, denominator: per / divisor },
+    decimal: decimalText(shaded, per),
+    percent: percentText(shaded, per),
+    show: { fraction: args.show_fraction !== false, decimal: args.show_decimal !== false, percent: args.show_percent === true }
+  };
+}
+function settle16(args, previous, lesson) {
+  const own = lesson ?? args;
+  return settleCount("grids", gridsFor(shadedOf2(own), perWhole(unitOf2(own))), previous, "the lesson shaded past the squares drawn: the card draws a second square");
+}
+function limits16(args, frame, address) {
+  const per = perWhole(unitOf2(args));
+  const grids = Math.max(Number(frame.grids) || 0, gridsFor(shadedOf2(args), per));
+  if (address.parameter.name === "shaded")
+    return { type: "integer", min: 0, max: grids * per };
+  return ["show_fraction", "show_decimal", "show_percent"].includes(address.parameter.name) ? { type: "boolean" } : void 0;
+}
+function valid6(args) {
+  const unit2 = unitOf2(args), shaded = shadedOf2(args);
+  if (unit2 === "tenths" && shaded > 10 * HUNDRED_GRID_MAX_WHOLES)
+    return { reason: `'shaded' is ${shaded} tenths: at most ${10 * HUNDRED_GRID_MAX_WHOLES} (two wholes)` };
+  return true;
+}
+function facts15(args) {
+  const picture = deriveHundredGrid(args);
+  const value = picture.shaded / picture.per_whole;
+  return [
+    { name: "fraction", value, text: plainFractionText(picture.fraction.numerator, picture.fraction.denominator), meaning: `the ${picture.unit} shaded, as a fraction of one whole` },
+    { name: "lowest_terms", value, text: plainFractionText(picture.lowest.numerator, picture.lowest.denominator), meaning: "the same fraction in lowest terms" },
+    { name: "decimal", value, text: picture.decimal, meaning: "the same amount as a decimal" },
+    { name: "percent", value: value * 100, text: picture.percent, meaning: "the same amount as a percent of one whole" }
+  ];
+}
+var HUNDRED_GRID_COMPONENT = {
+  id: HUNDRED_GRID_COMPONENT_ID,
+  major: 1,
+  feature: HUNDRED_GRID_COMPONENT_FEATURE,
+  plugin: { id: "math", version: FRACTION_COMPONENTS_PLUGIN_VERSION },
+  meaning: "hundredths or tenths shaded on a square, column by column, a second square past one whole; the program works out the fraction, decimal and percent",
+  signature: SIGNATURE16,
+  labels: { shaded: "\u6D82\u8272\u683C\u6570", "shaded?unit=tenths": "\u6D82\u8272\u5217\u6570", show_fraction: "\u5199\u51FA\u5206\u6570", show_decimal: "\u5199\u51FA\u5C0F\u6570", show_percent: "\u5199\u51FA\u767E\u5206\u6570" },
+  valid: valid6,
+  settle: settle16,
+  limits: limits16,
+  derive: (args, frame) => deriveHundredGrid(args, frame),
+  facts: facts15
+};
+
 // node_modules/octos-lesson-language/dist/packages/core/src/components.js
 var FIRST_PARTY_COMPONENTS = Object.freeze([
   BAR_CHART_COMPONENT,
@@ -13546,7 +13898,11 @@ var FIRST_PARTY_COMPONENTS = Object.freeze([
   // Tape diagrams, bar models and ratio tables (decision 0036): after every earlier component.
   COMPARE_BARS_COMPONENT,
   UNIT_BARS_COMPONENT,
-  RATIO_TABLE_COMPONENT
+  RATIO_TABLE_COMPONENT,
+  // Fraction models (decision 0037): after every earlier component.
+  FRACTION_PARTS_COMPONENT,
+  FRACTION_STRIPS_COMPONENT,
+  HUNDRED_GRID_COMPONENT
 ]);
 var ComponentError = class extends Error {
   path;
@@ -14545,8 +14901,10 @@ var MATH_PLUGIN_MANIFEST = {
   // is the Fourier drawing's): counters and groups, the components `math/ten_frame@1`, `math/part_whole@1`,
   // `math/equal_groups@1` and `math/share@1` (decision 0035); their lessons require player 0.26.0. 0.20.0: tape
   // diagrams, bar models and ratio tables, the components `math/compare_bars@1`, `math/unit_bars@1` and
-  // `math/ratio_table@1`, and `part_whole`'s `layout` (decision 0036); their lessons require player 0.26.0.
-  version: "0.20.0",
+  // `math/ratio_table@1`, and `part_whole`'s `layout` (decision 0036); their lessons require player 0.26.0. 0.21.0:
+  // fraction models, the components `math/fraction_parts@1`, `math/fraction_strips@1` and `math/hundred_grid@1`
+  // (decision 0037); their lessons require player 0.26.0.
+  version: "0.21.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.4.0" },
   ollCore: ">=0.10.0"
@@ -14888,6 +15246,13 @@ var TAPE_WORDS = {
 };
 var ARC_HEAD_ANGLE = 28 * Math.PI / 180;
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-view.js
+var FRACTION_WORDS = {
+  fractionParts: "\u5206\u6570",
+  fractionStrips: "\u5206\u6570\u6761",
+  hundredGrid: "\u767E\u683C\u56FE"
+};
+
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-view.js
 var COUNTERS_WORDS = {
   total: "\u603B\u6570 {n}",
@@ -14912,7 +15277,10 @@ var NAMES = {
   share: COUNTERS_WORDS.share,
   compare_bars: TAPE_WORDS.compareBars,
   unit_bars: TAPE_WORDS.unitBars,
-  ratio_table: TAPE_WORDS.ratioTable
+  ratio_table: TAPE_WORDS.ratioTable,
+  fraction_parts: FRACTION_WORDS.fractionParts,
+  fraction_strips: FRACTION_WORDS.fractionStrips,
+  hundred_grid: FRACTION_WORDS.hundredGrid
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-view.js
@@ -15576,30 +15944,30 @@ var ToolExecutionError = class extends Error {
   partialResponse;
   providerMessage;
 };
-function requireNonEmptyString(value, label) {
+function requireNonEmptyString(value, label2) {
   if (typeof value !== "string" || value.trim().length === 0) {
-    throw new Error(`${label} must be a non-empty string`);
+    throw new Error(`${label2} must be a non-empty string`);
   }
   return value.trim();
 }
-function parsePositiveInteger(value, fallback, label) {
+function parsePositiveInteger(value, fallback, label2) {
   if (!value) return fallback;
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed) || parsed <= 0) {
-    throw new Error(`${label} must be a positive integer`);
+    throw new Error(`${label2} must be a positive integer`);
   }
   return parsed;
 }
-function parseThinkingLevel(value, label) {
+function parseThinkingLevel(value, label2) {
   if (!value?.trim()) return void 0;
   const level = value.trim().toUpperCase();
   if (level !== "MINIMAL" && level !== "LOW" && level !== "MEDIUM" && level !== "HIGH") {
-    throw new Error(`${label} must be MINIMAL, LOW, MEDIUM, or HIGH`);
+    throw new Error(`${label2} must be MINIMAL, LOW, MEDIUM, or HIGH`);
   }
   return level;
 }
-function configuredThinkingLevel(label) {
-  const environmentName = label === "lesson-plan-bootstrap" || label === "lesson-plan-outline" ? "OLL_TASK_THINKING_LEVEL" : label === "lesson-plan-section" ? "OLL_SECTION_THINKING_LEVEL" : label === "selection-enhancement" ? "OLL_SELECTION_THINKING_LEVEL" : label === "topic-analysis-search" || label === "topic-analysis-result" ? "OLL_TOPIC_ANALYSIS_THINKING_LEVEL" : "OLL_SELECTION_CLASSIFICATION_THINKING_LEVEL";
+function configuredThinkingLevel(label2) {
+  const environmentName = label2 === "lesson-plan-bootstrap" || label2 === "lesson-plan-outline" ? "OLL_TASK_THINKING_LEVEL" : label2 === "lesson-plan-section" ? "OLL_SECTION_THINKING_LEVEL" : label2 === "selection-enhancement" ? "OLL_SELECTION_THINKING_LEVEL" : label2 === "topic-analysis-search" || label2 === "topic-analysis-result" ? "OLL_TOPIC_ANALYSIS_THINKING_LEVEL" : "OLL_SELECTION_CLASSIFICATION_THINKING_LEVEL";
   const safeDefault = "LOW";
   return parseThinkingLevel(process.env[environmentName], environmentName) ?? parseThinkingLevel(process.env.OLL_THINKING_LEVEL, "OLL_THINKING_LEVEL") ?? safeDefault;
 }
@@ -15786,9 +16154,9 @@ function parseSelectionToolInput(raw) {
     throw new Error("source.bounds must be an object");
   }
   const bounds2 = boundsValue;
-  const finite = (value, label) => {
+  const finite = (value, label2) => {
     if (typeof value !== "number" || !Number.isFinite(value)) {
-      throw new Error(`${label} must be finite`);
+      throw new Error(`${label2} must be finite`);
     }
     return value;
   };
@@ -16057,19 +16425,19 @@ function providerErrorCode(provider, suffix) {
 function geminiResponseContent(payload, provider) {
   const root = payload;
   const candidate = root?.candidates?.[0];
-  const label = providerLabel(provider);
-  if (!candidate) throw new Error(`${label} response contains no candidates`);
+  const label2 = providerLabel(provider);
+  if (!candidate) throw new Error(`${label2} response contains no candidates`);
   if (candidate.finishReason === "MAX_TOKENS") {
     throw new ToolExecutionError(
       providerErrorCode(provider, "RESPONSE_TRUNCATED"),
-      `${label} response was truncated at maxOutputTokens`
+      `${label2} response was truncated at maxOutputTokens`
     );
   }
   const text3 = candidate.content?.parts?.map((part) => typeof part.text === "string" ? part.text : "").join("").trim();
   if (!text3) {
     throw new ToolExecutionError(
       providerErrorCode(provider, "RESPONSE_EMPTY"),
-      `${label} response contains no JSON text (finishReason=${candidate.finishReason ?? "unknown"})`
+      `${label2} response contains no JSON text (finishReason=${candidate.finishReason ?? "unknown"})`
     );
   }
   return text3;
@@ -16465,12 +16833,12 @@ function requestDeadline(client) {
     client.deadlineAt ?? Number.POSITIVE_INFINITY
   );
 }
-function timeoutUntil(deadlineAt, label) {
+function timeoutUntil(deadlineAt, label2) {
   const remaining = Math.floor(deadlineAt - Date.now());
   if (remaining <= 0) {
     throw new ToolExecutionError(
       "LESSON_GENERATION_TIMEOUT",
-      `The lesson generation time budget was exhausted during ${label}`
+      `The lesson generation time budget was exhausted during ${label2}`
     );
   }
   return remaining;
@@ -17762,8 +18130,8 @@ async function main() {
     const route = resolveLessonModelRoute();
     if (TEACH_TOOLS.includes(invokedTool)) {
       const client = await createStructuredModelClient(route);
-      const { label, metadata } = await runTeachTool(client, invokedTool, rawInput);
-      stageLog({ stage: label, turn_id: traceTurnId, status: "completed", elapsed_ms: Date.now() - startedAt });
+      const { label: label2, metadata } = await runTeachTool(client, invokedTool, rawInput);
+      stageLog({ stage: label2, turn_id: traceTurnId, status: "completed", elapsed_ms: Date.now() - startedAt });
       emit({ success: true, output: "Learner teaching help generated.", structured_metadata: metadata });
       return;
     }

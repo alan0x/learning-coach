@@ -1,0 +1,390 @@
+// Fraction models as route B components (Phase 2B-4; OLL decision 0037): fraction_parts, fraction_strips and
+// hundred_grid. Free table, as the tape family's (test/route-b-tape.test.mjs): for each new component, the argument
+// combinations its signature allows (test/route-b-signature-table.mjs, generated from OLL's signatures) and the design's
+// named rows are written by a stubbed reply and run through the real generation path to a compiled lesson, with no model
+// call. Combinations OLL refuses (`valid`: decision 0037 §7) are refused by name and asked once more. Then: the request
+// schemas, every adjustable parameter set in a later section, told each card's facts as OLL computes them and the
+// learner's range with the card's size locked to what the lesson drew (0037 §5, owner); practice targets; mixed offers;
+// Jev's lines as OLL writes them; Jev's top 3; the retired fraction model kept an off trial.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { FIRST_PARTY_COMPONENTS, callComponent, componentCardFacts, planLessonSet } from "octos-lesson-language";
+import { MATH_COMPONENT_LINES } from "octos-lesson-language/plugin-math";
+import { BAR, barArgs, create, keyed as keyedCreate, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
+import { combinations, parameterSets, providerArgs } from "./route-b-signature-table.mjs";
+import { ROUTE_B_JEV_LINES } from "../scripts/eval-math-expressiveness.mjs";
+import Ajv from "ajv";
+
+const api = await import(new URL("../lesson-plan.js", import.meta.url));
+
+const FP = "math/fraction_parts@1", FS = "math/fraction_strips@1", HG = "math/hundred_grid@1";
+const NEW = [FP, FS, HG];
+const SH = "math/share@1", UB = "math/unit_bars@1";
+const definitionOf = (component) => FIRST_PARTY_COMPONENTS.find((each) => `${each.id}@${each.major}` === component);
+const featureOf = (component) => api.ROUTE_B_NAMES[component];
+const PRACTICE = { answer_activities: [] };
+const keyed = (position, component, parameters) => keyedCreate(position, featureOf(component), parameters);
+/** As the provider writes them, and as OLL receives them (the three take whole numbers only). */
+const written = (component, args) => providerArgs(definitionOf(component), args);
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+// --- The table ---------------------------------------------------------------------------------------------------
+const BASE = { [FP]: () => ({}), [FS]: () => ({}), [HG]: () => ({}) };
+const VALUES = { [FP]: {}, [FS]: {}, [HG]: {} };
+/** The design's named rows, beside the generated ones. */
+const NAMED = {
+  [FP]: {
+    three_quarters: { numerator: 3, denominator: 4, label: "Pizza" },
+    unit_fraction_circle: { numerator: 1, denominator: 8, shape: "circle" },
+    improper_mixed: { numerator: 7, denominator: 4, shape: "circle", as_mixed: true },
+    whole_number: { numerator: 8, denominator: 4, as_mixed: true },
+    recut: { numerator: 3, denominator: 4, split: 2 },
+    rectangle_twelfths: { numerator: 5, denominator: 12, shape: "rectangle" },
+    six_wholes_recut: { numerator: 36, denominator: 6, shape: "rectangle", split: 4 },
+    hidden: { numerator: 2, denominator: 3, reveal: false },
+  },
+  [FS]: {
+    wall: { strips: [{ numerator: 1, denominator: 2 }, { numerator: 1, denominator: 3 }, { numerator: 1, denominator: 4 }, { numerator: 1, denominator: 6 }] },
+    equivalent: { strips: [{ numerator: 2, denominator: 3, label: "Ana" }, { numerator: 4, denominator: 6, label: "Ben" }], common_unit: true },
+    common_unit_twelfths: { strips: [{ numerator: 3, denominator: 4 }, { numerator: 5, denominator: 6 }], common_unit: true, reveal: false },
+    zero_and_one: { strips: [{ numerator: 0, denominator: 5 }, { numerator: 5, denominator: 5 }] },
+  },
+  [HG]: {
+    hundredths: { shaded: 35 },
+    percent: { shaded: 35, show_percent: true },
+    second_grid: { shaded: 135, show_percent: true },
+    tenths: { shaded: 7, unit: "tenths" },
+    tenths_two: { shaded: 20, unit: "tenths", show_fraction: false },
+    none: { shaded: 0 },
+  },
+};
+const SINGLE = [];
+for (const component of NEW) {
+  const definition = definitionOf(component);
+  for (const [name, args] of Object.entries(combinations(definition, { values: VALUES[component], base: BASE[component] }))) SINGLE.push({ name: `${featureOf(component)}:${name}`, component, args });
+  for (const [name, args] of Object.entries(NAMED[component])) SINGLE.push({ name: `${featureOf(component)}:named:${name}`, component, args });
+}
+/** Whether OLL takes a combination at the call (the stubbed lesson compiles it, or refuses it by name). */
+const takes = ({ component, args }) => { try { callComponent({ component, args }); return true; } catch { return false; } };
+
+/** A create OLL takes, for a section asked once more. */
+const FIXED = {
+  [FP]: { numerator: 3, denominator: 4 },
+  [FS]: { strips: [{ numerator: 1, denominator: 2 }, { numerator: 1, denominator: 3 }] },
+  [HG]: { shaded: 35 },
+};
+const oneSection = (component, args) => ({
+  offered: [component],
+  replies: { bootstrap: [{ outline: outline([{ feature: featureOf(component) }], 1), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(component, args))] })] } }], section_1: [PRACTICE] },
+});
+const refusedSection = (component, args) => ({
+  offered: [component],
+  replies: {
+    ...oneSection(component, args).replies,
+    section_1: [{ moments: [moment("Again.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: written(component, FIXED[component]) } } } }, PRACTICE],
+  },
+});
+const keyedReply = (component, args) => ({
+  outline: outline([{ feature: "bar_chart" }, { feature: featureOf(component), relation: "supporting", related: 1 }], 1),
+  first_section: { moments: [moment("Two pictures.", { visual_creates: [keyedCreate(1, "bar_chart", barArgs()), keyed(2, component, written(component, args))] })] },
+});
+
+// --- Later sections: every adjustable parameter of each component -------------------------------------------------------
+const LATER = [
+  { name: "fraction_parts", component: FP, args: { numerator: 3, denominator: 4 }, first: [["split", 2]], later: [["numerator", 2], ["denominator", 6], ["as_mixed", true], ["reveal", false]] },
+  { name: "fraction_strips", component: FS, args: { strips: [{ numerator: 1, denominator: 2 }, { numerator: 1, denominator: 3 }] }, first: [["common_unit", true]], later: [["strips.r1.numerator", 2], ["strips.r1.denominator", 4], ["strips.r2.numerator", 2], ["strips.r2.denominator", 6], ["reveal", false]] },
+  { name: "hundred_grid", component: HG, args: { shaded: 35 }, first: [["show_percent", true]], later: [["shaded", 60], ["show_fraction", false], ["show_decimal", false]] },
+];
+const adjustable = (component) => parameterSets(definitionOf(component))[0].parameters
+  .flatMap((parameter) => parameter.type === "rows"
+    ? parameter.rows.fields.filter((field) => field.access === "adjustable").map((field) => `${parameter.name}.${field.name}`)
+    : parameter.access === "adjustable" ? [parameter.name] : []);
+
+const PRACTICE_TARGETS = [
+  { name: "fraction_parts", component: FP, args: { numerator: 3, denominator: 4 }, target: ["numerator", 2] },
+  { name: "fraction_strips", component: FS, args: FIXED[FS], target: ["strips.r2.numerator", 2] },
+  { name: "hundred_grid", component: HG, args: { shaded: 35 }, target: ["shaded", 70] },
+];
+
+/** The lesson draws one whole (3/4); a later lesson set to 7/4 widens the card to two, recorded by OLL as the lesson's own. */
+const WIDENED = { component: FP, args: { numerator: 3, denominator: 4 }, set: ["numerator", 7] };
+
+const TABLE = runScenarios([
+  ...SINGLE.map(({ name, component, args }) => ({ name, keep_requests: true, ...(takes({ component, args }) ? oneSection(component, args) : refusedSection(component, args)) })),
+  ...NEW.map((component) => ({ name: `keyed_schema:${featureOf(component)}`, keep_requests: true, offered: [BAR, component], replies: { section_1: [PRACTICE],
+    bootstrap: [keyedReply(component, FIXED[component])] } })),
+  // Refused by name (decision 0037 §7), asked once more.
+  { name: "refused:seven_wholes", keep_requests: true, ...refusedSection(FP, { numerator: 13, denominator: 2 }) },
+  { name: "refused:too_many_pieces", keep_requests: true, ...refusedSection(FP, { numerator: 1, denominator: 12, split: 3 }) },
+  { name: "refused:common_unit_past_24", keep_requests: true, ...refusedSection(FS, { strips: [{ numerator: 1, denominator: 4 }, { numerator: 2, denominator: 7 }], common_unit: true }) },
+  { name: "refused:tenths_past_two", keep_requests: true, ...refusedSection(HG, { shaded: 21, unit: "tenths" }) },
+  ...LATER.map(({ name, component, args, first, later }) => ({
+    name: `later:${name}`, keep_requests: true, offered: [component],
+    replies: {
+      bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [
+        moment("The first one.", { visual_creates: [create(1, written(component, args))] }),
+        moment("A change.", { sets: first.map(([parameter, value]) => set(1, parameter, value)) }),
+      ] } }],
+      section_2: [{ moments: [moment("Now the rest.", { sets: later.map(([parameter, value]) => set(1, parameter, value)) })] }],
+    },
+  })),
+  {
+    name: "later:widened", keep_requests: true, offered: [FP],
+    replies: {
+      bootstrap: [{ outline: outline([{ feature: "fraction_parts" }]), first_section: { moments: [
+        moment("Three quarters.", { visual_creates: [create(1, written(FP, WIDENED.args))] }),
+        moment("Seven quarters.", { sets: [set(1, ...WIDENED.set)] }),
+      ] } }],
+      section_2: [{ moments: [moment("Look again.")] }],
+    },
+  },
+  ...PRACTICE_TARGETS.map(({ name, component, args, target: [parameter, value] }) => ({
+    name: `practice:${name}`, offered: [component], replies: {
+      bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(component, args))] })] } }],
+      section_2: [{ moments: [moment("Look again.")], component_activities: [{ ...set(1, parameter, value), goal: "Change it." }] }],
+    },
+  })),
+  // A practice target the learner cannot reach on the card the lesson drew: 7/4 on a card of one whole (the card's size
+  // is locked to what the lesson draws, 0037 §5), a second square on a card of one.
+  ...[["parts_past_lock", FP, { numerator: 3, denominator: 4 }, ["numerator", 7]], ["grid_past_lock", HG, { shaded: 35 }, ["shaded", 135]]]
+    .map(([name, component, args, [parameter, value]]) => ({
+      name: `practice:${name}`, offered: [component], replies: {
+        bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(component, args))] })] } }],
+        section_2: [{ moments: [moment("Look again.")], component_activities: [{ ...set(1, parameter, value), goal: "Change it." }] }],
+      },
+    })),
+  // A set on a hidden choice or name: fixed once the component is called (OLL), left out and recorded.
+  ...[[FP, FIXED[FP], "shape", "circle", "reveal"], [HG, FIXED[HG], "unit", "tenths", "show_percent"]]
+    .map(([component, args, parameter, value, other]) => ({
+      name: `later:hidden:${featureOf(component)}:${parameter}`, offered: [component], replies: {
+        bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [moment("A", { visual_creates: [create(1, written(component, args))] })] } }],
+        section_2: [{ moments: [moment("B", { sets: [set(1, parameter, value), set(1, other, true)] })] }],
+      },
+    })),
+  // Mixed offers: the three together; fraction_parts beside share (a fraction of a set) and beside unit_bars (of an amount).
+  { name: "mixed:three_fraction", keep_requests: true, offered: NEW, replies: { section_1: [PRACTICE], bootstrap: [{
+    outline: outline([{ feature: "fraction_parts" }, { feature: "fraction_strips", relation: "supporting", related: 1 }, { feature: "hundred_grid", relation: "supporting", related: 1 }], 1),
+    first_section: { moments: [moment("Three pictures.", { visual_creates: NEW.map((component, index) => keyed(index + 1, component, written(component, FIXED[component]))) })] },
+  }] } },
+  { name: "mixed:parts+share+unit_bars", keep_requests: true, offered: [FP, SH, UB], replies: { section_1: [PRACTICE], bootstrap: [{
+    outline: outline([{ feature: "fraction_parts" }, { feature: "share", relation: "supporting", related: 1 }, { feature: "unit_bars", relation: "supporting", related: 1 }], 1),
+    first_section: { moments: [moment("Three pictures.", { visual_creates: [
+      keyed(1, FP, written(FP, { numerator: 2, denominator: 3 })),
+      keyed(2, SH, { total: 12, by: "groups", count: 3 }),
+      keyed(3, UB, providerArgs(definitionOf(UB), { bars: [{ units: 3 }], given: "total", value: 12, shaded: 2 })),
+    ] })] },
+  }] } },
+]);
+
+// --- Tests ---------------------------------------------------------------------------------------------------------
+test("fraction models: three components joined to route B after the tape family, each read from its Jev line, each with a guide naming no control", () => {
+  assert.deepEqual(api.ROUTE_B_COMPONENTS.slice(13), NEW);
+  assert.equal(api.ROUTE_B_COMPONENTS.length, 16);
+  assert.deepEqual(NEW.map(featureOf), ["fraction_parts", "fraction_strips", "hundred_grid"]);
+  for (const component of NEW) {
+    assert.ok(definitionOf(component), component);
+    assert.equal(api.RECIPE_PLUGIN[component], "math");
+    const guidance = api.routeBGuidance(component);
+    for (const parameter of definitionOf(component).signature) assert.ok(guidance.includes(`${parameter.name}: ${parameter.meaning}`), `${component} ${parameter.name}`);
+    assert.doesNotMatch(guidance.split(" Parameters: ")[0], /滑块|滑杆|按钮|拖|点击|点按|轻触|勾选|开关|控件|slider|button|drag|click|tap|checkbox|toggle|switch/iu, component);
+  }
+  // What each guide must state: how many wholes; when another component fits better; the recut; the common unit's cap.
+  const guide = (component) => api.routeBGuidance(component).split(" Parameters: ")[0];
+  assert.match(guide(FP), /最多 6 个/u);
+  assert.match(guide(FP), /一个整体最多 24 份/u);
+  assert.match(guide(FP), /用 share/u);
+  assert.match(guide(FP), /用 unit_bars/u);
+  assert.match(guide(FS), /每条最多一个整体/u);
+  assert.match(guide(FS), /最小公倍数不能大于 24/u);
+  assert.match(guide(HG), /超过 100 画第二个方块/u);
+  assert.match(guide(HG), /tenths 时[^；]*0 到 20/u);
+});
+
+test("Jev's lines of the three are OLL's own, after every earlier line; the retired fraction model's line is out of the standing lines", async () => {
+  const trialLines = JSON.parse(await readFile(new URL("../eval/jev-component-lines-trial.json", import.meta.url), "utf8"));
+  for (const component of NEW) assert.equal(trialLines[featureOf(component)], MATH_COMPONENT_LINES[featureOf(component)], component);
+  assert.deepEqual(Object.keys(trialLines).slice(-3), NEW.map(featureOf));
+  assert.deepEqual([...ROUTE_B_JEV_LINES], Object.keys(trialLines));
+  for (const line of NEW.map(featureOf)) assert.ok(trialLines[line].length <= 200, line);
+  const production = JSON.parse(await readFile(new URL("../eval/jev-component-lines.json", import.meta.url), "utf8"));
+  for (const component of NEW) assert.equal(featureOf(component) in production, false, component);
+  // Decision 0037 §1 and §10: the five-view fraction model is no longer asked for; OLL's question has no line for it.
+  assert.equal("fraction_model" in production, false);
+  assert.equal("fraction_model" in MATH_COMPONENT_LINES, false);
+});
+
+test("the retired fraction model stays an off trial until the cleanup after Phase 2B-4: never offered, its saved lessons kept", () => {
+  assert.ok(api.TRIAL_RECIPES.includes("fraction_model"));
+  assert.equal(api.OFFERED_RECIPES.includes("fraction_model"), false);
+  assert.equal(api.RETIRED_RECIPES.includes("fraction_model"), false);
+});
+
+test("the request schemas: one object per component, every number a whole number (no decimals opened)", () => {
+  const parameters = (component) => api.buildLessonPlanBootstrapJsonSchema(1, [component]).properties.first_section.properties.moments.items.properties.visual_creates.items.properties.content.properties.parameters;
+  for (const component of NEW) {
+    const schema = parameters(component);
+    assert.equal(schema.type, "object", component);
+    assert.equal("anyOf" in schema, false, component);
+  }
+  assert.deepEqual(parameters(FP).required, ["numerator", "denominator"]);
+  assert.deepEqual(Object.keys(parameters(FP).properties), ["numerator", "denominator", "shape", "split", "as_mixed", "reveal", "label"]);
+  assert.deepEqual(parameters(FS).required, ["strips"]);
+  assert.deepEqual(parameters(FS).properties.strips.items.required, ["numerator", "denominator"]);
+  assert.deepEqual(parameters(HG).required, ["shaded"]);
+  // No decimal in any of the three (a set's number is always one, as for every card).
+  for (const component of NEW) assert.doesNotMatch(JSON.stringify(parameters(component)), /modelDecimal|"number"/u, component);
+});
+
+test("every argument combination of each signature compiles as written, or is refused by name and asked once more (decision 0037 §7)", () => {
+  const refused = SINGLE.filter((row) => !takes(row)).map(({ name }) => name);
+  for (const { name, component, args } of SINGLE) {
+    const row = TABLE[name];
+    assert.ok(!row.error, `${name}: ${row.error?.message}`);
+    if (refused.includes(name)) {
+      assert.equal(row.rejected.length, 1, name);
+      assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_1", "practice_1"], name);
+      assert.deepEqual(row.writes, [{ component, args: plain(FIXED[component]) }], name);
+      continue;
+    }
+    assert.deepEqual(row.rejected, [], `${name}: ${JSON.stringify(row.rejected[0])}`);
+    assert.deepEqual(row.adjustments, [], name);
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "practice_1"], name);
+    // Passed to OLL as written: nothing filled in, renamed or settled by Coach.
+    assert.deepEqual(row.writes, [{ component, args: plain(args) }], name);
+  }
+  // Exactly the generated combinations decision 0037 §7 refuses: a numerator past six wholes, a strip past one whole,
+  // more than 20 tenths.
+  assert.deepEqual(refused, ["fraction_parts:numerator_at_max", "fraction_strips:strips.numerator_at_max", "hundred_grid:unit_tenths"]);
+  assert.match(TABLE["fraction_parts:numerator_at_max"].rejected[0].message, /72\/4 needs 18 wholes: the card draws at most 6/u);
+  assert.match(TABLE["fraction_strips:strips.numerator_at_max"].rejected[0].message, /each strip is one whole/u);
+  assert.match(TABLE["hundred_grid:unit_tenths"].rejected[0].message, /at most 20 \(two wholes\)/u);
+  // The table's size, per component: a change to a signature changes it, and this line says so.
+  assert.deepEqual(Object.fromEntries(NEW.map((component) => [featureOf(component), SINGLE.filter((row) => row.component === component).length])),
+    { fraction_parts: 23, fraction_strips: 16, hundred_grid: 17 });
+});
+
+test("every combination of the table under Ajv, against its own request's schema and the keyed one beside the bar chart", () => {
+  const ajv = new (Ajv.default ?? Ajv)({ strict: false });
+  const keyedValidate = Object.fromEntries(NEW.map((component) => [component, ajv.compile(TABLE[`keyed_schema:${featureOf(component)}`].requests[0].schema)]));
+  const invalid = [];
+  for (const { name, component, args } of SINGLE) {
+    const single = ajv.compile(TABLE[name].requests[0].schema);
+    if (!single(oneSection(component, args).replies.bootstrap[0])) invalid.push(`single ${name}: ${JSON.stringify(single.errors?.slice(0, 1))}`);
+    if (!keyedValidate[component](keyedReply(component, args))) invalid.push(`keyed ${name}: ${JSON.stringify(keyedValidate[component].errors?.slice(0, 1))}`);
+  }
+  assert.deepEqual(invalid, []);
+  for (const component of NEW) assert.deepEqual(TABLE[`keyed_schema:${featureOf(component)}`].rejected, [], component);
+});
+
+test("refused by name and asked once more: seven wholes, more than 24 pieces, a common unit past 24, more than 20 tenths", () => {
+  const expected = {
+    "refused:seven_wholes": /13\/2 needs 7 wholes: the card draws at most 6/u,
+    "refused:too_many_pieces": /24/u,
+    "refused:common_unit_past_24": /28/u,
+    "refused:tenths_past_two": /'shaded' is 21 tenths: at most 20 \(two wholes\)/u,
+  };
+  for (const [name, message] of Object.entries(expected)) {
+    const row = TABLE[name];
+    assert.equal(row.rejected.length, 1, name);
+    assert.match(row.rejected[0].message, message, `${name}: ${row.rejected[0].message}`);
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_1", "practice_1"], name);
+  }
+});
+
+test("a later section sets every adjustable parameter, and is told each card's computed facts as OLL computes them", () => {
+  for (const { name, component, args, first, later } of LATER) {
+    const row = TABLE[`later:${name}`];
+    assert.deepEqual(row.rejected, [], `${name}: ${JSON.stringify(row.rejected[0])}`);
+    assert.deepEqual(row.adjustments, [], name);
+    assert.deepEqual(row.sets.map(({ target }) => target), [...first, ...later].map(([parameter]) => parameter), name);
+    const targets = new Set([...first, ...later].map(([parameter]) => parameter.replace(/\.r\d+\./u, ".")));
+    assert.deepEqual(adjustable(component).filter((parameter) => !targets.has(parameter)), [], name);
+    let card = callComponent({ component, args });
+    for (const [parameter, value] of first) card = planLessonSet(definitionOf(component), card, parameter, value).card;
+    const expected = componentCardFacts(card).map((fact) => (fact.text ? `${fact.meaning}: ${fact.text}` : fact.meaning));
+    const visual = row.requests[1].prompt.visuals_for_section[0];
+    assert.equal(visual.mode, "reuse", name);
+    assert.deepEqual(visual.computed, expected, name);
+    assert.ok(expected.length > 0, name);
+  }
+  const computed = (name) => TABLE[`later:${name}`].requests[1].prompt.visuals_for_section[0].computed;
+  assert.ok(computed("fraction_parts").some((fact) => /cut into 2: an equal fraction: 6\/8$/u.test(fact)), JSON.stringify(computed("fraction_parts")));
+  assert.ok(computed("fraction_strips").some((fact) => /1\/3 < 1\/2/u.test(fact)), JSON.stringify(computed("fraction_strips")));
+  assert.ok(computed("fraction_strips").some((fact) => /: 6$/u.test(fact)), JSON.stringify(computed("fraction_strips")));
+  assert.ok(computed("hundred_grid").some((fact) => /35%/u.test(fact)), JSON.stringify(computed("hundred_grid")));
+});
+
+test("the learner's range keeps the card the size the lesson drew (0037 §5): a lesson set widens it, a learner's never does", () => {
+  const range = (name) => TABLE[name].requests[1].prompt.visuals_for_section[0].learner_range;
+  // One whole of quarters, cut again in two: the numerator to 4, the denominator from 3 (3 shaded in one whole) to 12,
+  // each part cut again at most into 4 (24 pieces a whole at most).
+  const parts = range("later:fraction_parts");
+  assert.deepEqual(parts.numerator, { from: 0, to: 4, step: 1 });
+  assert.deepEqual(parts.denominator, { from: 3, to: 12, step: 1 });
+  assert.deepEqual(parts.split, { from: 1, to: 4, step: 1 });
+  // The lesson's own set to 7/4 drew a second whole, recorded nowhere as a fault; the learner may then reach 8/4.
+  const widened = TABLE["later:widened"];
+  assert.deepEqual(widened.rejected, [], JSON.stringify(widened.rejected[0]));
+  assert.deepEqual(widened.adjustments, []);
+  assert.deepEqual(range("later:widened").numerator, { from: 0, to: 8, step: 1 });
+  const card = planLessonSet(definitionOf(FP), callComponent({ component: FP, args: WIDENED.args }), ...WIDENED.set).card;
+  assert.deepEqual(card.frame, { wholes: 2 });
+  assert.deepEqual(widened.requests[1].prompt.visuals_for_section[0].computed, componentCardFacts(card).map((fact) => `${fact.meaning}: ${fact.text}`));
+  // One hundred square: shading stops at 100; the strips' numerators stop at their denominators.
+  assert.deepEqual(range("later:hundred_grid").shaded, { from: 0, to: 100, step: 1 });
+  assert.deepEqual(range("later:fraction_strips")["strips.r1.numerator"], { from: 0, to: 2, step: 1 });
+});
+
+test("a set on a hidden choice is refused by name (fixed once the component is called), left out and recorded", () => {
+  for (const [feature, parameter, other] of [["fraction_parts", "shape", "reveal"], ["hundred_grid", "unit", "show_percent"]]) {
+    const row = TABLE[`later:hidden:${feature}:${parameter}`];
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2"], feature);
+    assert.ok(row.rejected.some((each) => new RegExp(`'${parameter}' is fixed once the component is called`, "u").test(each.message)), `${feature}: ${JSON.stringify(row.rejected)}`);
+    assert.deepEqual(row.adjustments.map(({ kind }) => kind), ["component_set_left_out"], feature);
+    assert.deepEqual(row.sets.map(({ target }) => target), [other], feature);
+  }
+});
+
+test("a practice target on each component becomes a task on its card", () => {
+  for (const { name, target: [parameter] } of PRACTICE_TARGETS) {
+    const row = TABLE[`practice:${name}`];
+    assert.deepEqual(row.rejected, [], `${name}: ${JSON.stringify(row.rejected[0])}`);
+    assert.deepEqual(row.adjustments, [], name);
+    assert.equal(row.final_tasks.length, 1, name);
+    assert.equal(row.final_tasks[0].completion.kind, "component_target", name);
+    assert.ok(JSON.stringify(row.final_tasks[0].completion).includes(parameter), name);
+  }
+});
+
+test("a practice target past the card's locked size is no task: the learner could never reach it", () => {
+  for (const [name, detail] of [["parts_past_lock", /'numerator' can be set to 0 to 4 here, not 7/u], ["grid_past_lock", /'shaded' can be set to 0 to 100 here, not 135/u]]) {
+    const row = TABLE[`practice:${name}`];
+    assert.equal(row.final_tasks.length, 0, `${name}: ${JSON.stringify(row.final_tasks)}`);
+    assert.deepEqual(row.rejected, [], name);
+    // Left out alone and recorded, never a section repair.
+    assert.deepEqual(row.adjustments.map(({ kind, reason }) => [kind, reason]), [["activity_removed", "component_target_range"]], name);
+    assert.match(row.adjustments[0].detail, detail, name);
+  }
+});
+
+test("mixed offers: the three together; fraction_parts beside share and unit_bars", () => {
+  for (const name of ["mixed:three_fraction", "mixed:parts+share+unit_bars"]) {
+    assert.deepEqual(TABLE[name].rejected, [], `${name}: ${JSON.stringify(TABLE[name].rejected[0])}`);
+    assert.deepEqual(TABLE[name].calls, ["lesson-plan-bootstrap", "practice_1"], name);
+  }
+  assert.deepEqual(TABLE["mixed:three_fraction"].writes.map(({ component }) => component), NEW);
+  assert.deepEqual(TABLE["mixed:parts+share+unit_bars"].writes.map(({ component }) => component), [FP, SH, UB]);
+});
+
+test("Jev's top 3, by score: a fraction line first is route B; one below the floor is left out; the retired line is never picked", () => {
+  const scope = (scores) => {
+    const each = api.componentScopeFor(scores);
+    return { protocol: each.protocol, picked: each.picked.map(({ component }) => component), below: each.below_route_b_floor.map(({ line }) => line) };
+  };
+  assert.deepEqual(scope({ fraction_parts: 0.6, fraction_strips: 0.3, hundred_grid: 0.1 }), { protocol: "route_b", picked: [FP, FS], below: ["hundred_grid"] });
+  assert.deepEqual(scope({ hundred_grid: 0.5, unit_bars: 0.3, function_plot: 0.2 }).picked, [HG, UB]);
+  // A tie within route B goes to the earlier component (the tape family before the fraction models).
+  assert.deepEqual(scope({ fraction_parts: 0.5, unit_bars: 0.5 }).picked, [UB, FP]);
+  assert.equal(scope({ fraction_model: 0.9, fraction_parts: 0.1 }).picked.some((component) => /fraction_model/u.test(component)), false);
+});
