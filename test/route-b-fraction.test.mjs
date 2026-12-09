@@ -116,6 +116,8 @@ const UNIT_SWITCH = [
   { name: "shaded_first", args: { shaded: 6, unit: "tenths" }, sets: [["shaded", 60], ["unit", "hundredths"]], given: ["unit", "shaded"], end: 60, reordered: true },
   { name: "small_shaded_first", args: { shaded: 6, unit: "tenths" }, sets: [["shaded", 3], ["unit", "hundredths"]], given: ["unit", "shaded"], end: 3, reordered: true },
   { name: "timed_apart", args: { shaded: 6, unit: "tenths" }, sets: [["shaded", 3, "before_speech"], ["unit", "hundredths"]], given: ["shaded", "unit"], end: 30, reordered: false },
+  { name: "timed_unit_after", args: { shaded: 6, unit: "tenths" }, sets: [["unit", "hundredths", "after_speech"], ["shaded", 60, "before_speech"]], given: ["unit"], end: 60, reordered: false, left_out: true },
+  { name: "timed_unit_before", args: { shaded: 6, unit: "tenths" }, sets: [["shaded", 60, "after_speech"], ["unit", "hundredths", "before_speech"]], given: ["unit", "shaded"], end: 60, reordered: false },
   { name: "alone", args: { shaded: 6, unit: "tenths" }, sets: [["unit", "hundredths"]], given: ["unit"], end: 60, reordered: false },
   { name: "to_tenths", args: { shaded: 130 }, sets: [["unit", "tenths"], ["show_percent", true]], given: ["unit", "show_percent"], end: 13, reordered: false },
   { name: "to_tenths_not_whole", args: { shaded: 35 }, sets: [["unit", "tenths"], ["show_percent", true]], given: ["show_percent"], end: 35, reordered: false, left_out: true },

@@ -6,10 +6,11 @@
 
 - **OLL decision 0037 amendment 1** (owner 2026-12-08, after the confirming run; OLL pinned to 291c563, math still 0.21.0):
   - **A lesson can switch a hundred grid's `unit`.** OLL converts `shaded` to the same amount in the new unit (6 tenths to 60 hundredths), only when the unit changes. The learner cannot switch it.
-    - Coach compiles a `unit` set ahead of the same moment's `shaded` sets on that card at the same timing, recorded as `component_set_reordered` (`ROUTE_B_SET_FIRST`, `setFirstOrder`). So a `shaded` the model writes with the switch is in the new unit.
+    - Coach checks a card's sets in the order OLL applies them: by phase (before, during, after the speech), then as written. Before this, it checked them as written, so a lesson whose sets on one card had mixed timings could pass Coach and be refused by OLL as a whole. No recorded lesson changes.
+    - Within one phase, a `unit` set compiles ahead of that card's `shaded` sets, recorded as `component_set_reordered` (`ROUTE_B_SET_FIRST`, `setFirstOrder`). So a `shaded` the model writes with the switch is in the new unit.
     - FM-07's recorded replies now keep their sets: unit hundredths, then shaded 60. Before, both were left out.
   - **The guides say what each card computes:**
-    - share: the shaded groups as a fraction of all the groups, so a fraction of a set;
+    - share: the shaded groups as a fraction of all the groups, so what fraction of a set some of it is;
     - unit_bars: an amount from a fraction or percent of a known amount, not what fraction a part is;
     - fraction_parts: one continuous whole, denominator at most 12;
     - fraction_strips: a label names what the strip stands for, and a label that is only a fraction is not drawn;

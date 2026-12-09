@@ -754,12 +754,17 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
       let boardItemIndex = 0;
       let connectionIndex = 0;
       let groupIndex = 0;
-      // A set that re-expresses a card's other values compiles ahead of the moment's other sets on that card (a hundred
-      // grid's unit before its shaded: OLL decision 0037 amendment 1), recorded; every other action keeps its place.
+      // A card's sets compile in the order OLL applies them (by phase, then as written), and a set that re-expresses a
+      // card's other values goes ahead of their sets in its phase (a hundred grid's unit before its shaded: OLL decision
+      // 0037 amendment 1), recorded; every other action keeps its place.
       const createdHere = (section: number, slot: number) => section === sectionIndex
         ? (moment.actions.find((each) => each.action === "create" && each.kind === "visual" && each.reusable_item === slot)?.content as LessonPlanVisualContent | undefined)?.capability
         : undefined;
-      const compileOrder = setFirstOrder(moment.actions as never, (section, slot) => slotCapabilities.get(`${section}:${slot}`) ?? createdHere(section, slot));
+      const writtenPhase = (section: number, slot: number) => {
+        const write = section === sectionIndex ? moment.actions.find((each) => each.action === "create" && each.reusable_item === slot) : undefined;
+        return write ? ["before_speech", "during_speech", "after_speech"].indexOf(String((write as { timing?: unknown }).timing ?? "during_speech")) : -1;
+      };
+      const compileOrder = setFirstOrder(moment.actions as never, (section, slot) => slotCapabilities.get(`${section}:${slot}`) ?? createdHere(section, slot), writtenPhase);
       for (const { offset, before } of compileOrder.moved) {
         const set = moment.actions[offset] as { parameter?: string; card: { section: number; item: number } };
         viewAdjustments.push({ section: sectionIndex, reason: "set_reordered", detail: `${momentPath}.actions[${offset}]: the set of ${set.parameter} on the card of section ${set.card.section}, item ${set.card.item} applies before actions[${before}]: the card's other values written in this moment are in its new terms` });
