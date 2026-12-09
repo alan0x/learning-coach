@@ -38194,6 +38194,12 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   };
   let bootstrappedFirstSection;
   let pendingSlotDrop;
+  const withPendingSlots = (from) => {
+    if (!pendingSlotDrop) return from;
+    const next = structuredClone(from);
+    next.sections[0].reusable_items = [...next.sections[0].reusable_items ?? [], ...structuredClone(pendingSlotDrop.items)];
+    return next;
+  };
   const requestMissingVisualParameters = async (written_section, outline2, error, lowered) => {
     if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !/\.content(?:\.|$)/u.test(error.path ?? "")) return void 0;
     const isEntry = (entry2) => !!entry2 && typeof entry2 === "object" && !Array.isArray(entry2);
@@ -38751,6 +38757,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const withdrawBeforePublishing = async (section, capability2, withdrawn, reason, detail, reported2) => {
     await applyWithdrawal(section, capability2, withdrawn, reason, detail, reported2);
     if (section === 1) {
+      pendingSlotDrop = void 0;
       bootstrappedFirstSection = void 0;
       sectionErrors.delete(1);
       drafts.length = 0;
@@ -38759,7 +38766,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const dropLaterOneCards = async () => {
     for (let later = outline && laterOneCardVisual(outline); later && outline; later = laterOneCardVisual(outline)) {
       const { position, capability: capability2, section, first } = later;
-      const withdrawn = withdrawSectionVisual(outline, section, capability2, fixedRequestParts.length, section === 1, position);
+      const withdrawn = withdrawSectionVisual(section === 1 ? withPendingSlots(outline) : outline, section, capability2, fixedRequestParts.length, section === 1, position);
       if (!withdrawn) {
         await options.on_program_adjustment?.({
           kind: "plot_view_adjusted",
@@ -38772,6 +38779,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       }
       outline = withdrawn;
       if (section === 1) {
+        pendingSlotDrop = void 0;
         bootstrappedFirstSection = void 0;
         sectionErrors.delete(1);
         drafts.length = 0;
@@ -38919,6 +38927,19 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     } catch {
     }
   };
+  const recordUnfilledSlots = async (section) => {
+    if (section !== 1) return;
+    for (const position of pendingSlotDrop?.positions ?? []) {
+      await options.on_program_adjustment?.({
+        kind: "board_item_unfilled",
+        section: 1,
+        board_kind: "math",
+        reason: "math_slot_unfilled",
+        detail: `outline section 1 item ${position}: a math line the section did not write; the slot is left out of the outline, not asked for again`
+      });
+    }
+    pendingSlotDrop = void 0;
+  };
   const generateSection = async (section) => {
     if (section === 1) restoreUnfilledSlots();
     const attempt = (sectionAttempts.get(section) ?? 0) + 1;
@@ -39052,6 +39073,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     };
     const keepWithoutLeftOut = async (kept, error) => {
       await recordLeftOut(error);
+      await recordUnfilledSlots(section);
       await reportDraftAdjustments(drafts[section - 1]);
       noteCompiledDrops(kept, section);
       await options.on_playable_prefix?.({ completed_sections: section, compiled: kept });
@@ -39213,7 +39235,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         }
       }
       const cardsIn = (from) => (from?.course_visuals ?? []).filter((visual) => visual.capability === overflow?.card).length;
-      const withdrawn = overflow && unlinked && !withdrawnFrom(1, overflow.capability) ? withdrawSectionVisual(unlinked, 1, overflow.capability, fixedRequestParts.length, true) : void 0;
+      const withdrawn = overflow && unlinked && !withdrawnFrom(1, overflow.capability) ? withdrawSectionVisual(withPendingSlots(unlinked), 1, overflow.capability, fixedRequestParts.length, true) : void 0;
       if (overflow && withdrawn && cardsIn(withdrawn) === cardsIn(outline)) {
         await withdrawBeforePublishing(1, overflow.capability, withdrawn, "planned_card_budget", overflow.detail);
         candidate = void 0;
@@ -39224,6 +39246,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           await withdrawLaterSectionVisual(over.section, over.capability, "planned_card_budget", over.detail);
         }
       }
+      await recordUnfilledSlots(section);
       await reportDraftAdjustments(candidate);
       noteCompiledDrops(prefix, section);
       await options.on_playable_prefix?.({ completed_sections: section, compiled: prefix });
@@ -39241,7 +39264,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     } catch (error) {
       const cardLimit = error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability !== void 0;
       if (cardLimit && outline && !withdrawnFrom(1, error.capability)) {
-        const withdrawn = withdrawSectionVisual(outline, 1, error.capability, fixedRequestParts.length, true);
+        const withdrawn = withdrawSectionVisual(withPendingSlots(outline), 1, error.capability, fixedRequestParts.length, true);
         if (withdrawn) {
           await withdrawBeforePublishing(
             1,
@@ -39266,7 +39289,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const spentOnPicture = !rewriteNumbers && capability2 !== void 0 && !excludedCapabilities.has(capability2) && (numbersMissing || sharesTapCard || cardLimit || (sectionAttempts.get(1) ?? 0) >= maxAttempts);
       const picture = capability2 ?? faultingPicture(error, 1);
       if (outlineRestarts >= 2 && picture !== void 0 && !withdrawnFrom(1, picture) && outline && (isOutlineOwnedFault(error) || numbersMissing || sharesTapCard || cardLimit || (sectionAttempts.get(1) ?? 0) >= maxAttempts)) {
-        const withdrawn = withdrawSectionVisual(outline, 1, picture, fixedRequestParts.length, true);
+        const withdrawn = withdrawSectionVisual(withPendingSlots(outline), 1, picture, fixedRequestParts.length, true);
         if (!withdrawn) throw error;
         await withdrawBeforePublishing(
           1,
@@ -39317,16 +39340,6 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   try {
     const early = await acceptFirstSection();
     if (early) return early;
-    for (const position of pendingSlotDrop?.positions ?? []) {
-      await options.on_program_adjustment?.({
-        kind: "board_item_unfilled",
-        section: 1,
-        board_kind: "math",
-        reason: "math_slot_unfilled",
-        detail: `outline section 1 item ${position}: a math line the section did not write; the slot is left out of the outline, not asked for again`
-      });
-    }
-    pendingSlotDrop = void 0;
   } catch (error) {
     const learnerResponse = unsupportedSectionResponse(error, sectionErrors.get(1), input.language);
     if (!learnerResponse) throw error;
