@@ -139,3 +139,45 @@ test("a moment with no narration (optional in a moment) is lowered, not refused 
   const run = await boardOnly([MATH], { moments: [{ narration: "Check it.", delivery: "patient", math_creates: [mathCreate] }, { delivery: "patient" }] });
   assert.ok(!run.rejections.some((rejection) => rejection.endsWith("LESSON_PLAN_GENERATION")), JSON.stringify(run.rejections));
 });
+
+test("the card refused after the math slot went: the slot is back before the card goes, so no empty note slot is added", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { fileURLToPath } = await import("node:url");
+  const here = (path) => JSON.stringify(new URL(path, import.meta.url).href);
+  // Section 1 planned as [card, math]; the reply draws the compare card on a question it cannot show (0.7 and 0.7) and
+  // writes no math line. The math slot goes; the card is refused and withdrawn; section 1 is asked once more.
+  const log = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", `
+    const api = await import(${here("../lesson-plan.js")});
+    const sp = await import(${here("./sample-plans.mjs")});
+    const { modelResponseHelpers } = await import(${here("./model-responses.mjs")});
+    const H = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+    const plan = sp.comparePlan({ numbers: ["0.7", "0.7"], practice: ["0.40", "0.4"] });
+    plan.sections = [plan.sections[0]];
+    plan.close = { summary: "Review.", focus: [{ source: "reusable", section: 1, item: 1 }] };
+    const compatible = sp.makeSamplePlanModelCompatible(plan);
+    const drafts = compatible.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: compatible.version, moments, student_activities }, compatible));
+    const outline = H.stagedOutline(compatible, drafts);
+    outline.sections[0].reusable_items = [{ kind: "board_item", board_kind: "math" }];
+    const log = { requests: [], slots: [], adjustments: [], rejected: [] };
+    try {
+      await api.generateLessonPlanWithModel(async (request) => {
+        log.requests.push(request.label + (request.section ?? "") + (request.part === "practice" ? "-practice" : ""));
+        if (request.part === "practice") return JSON.stringify({ answer_activities: [] });
+        if (request.label === "lesson-plan-bootstrap") return H.bootstrapModelResponse(request, outline, H.bootstrapSectionFromExact(outline, drafts[0]));
+        const slots = request.response_schema.properties.reusable_board_creates?.properties ?? {};
+        log.slots.push(Object.values(slots).map((schema) => (JSON.stringify(schema).includes('"latex"') ? "math" : "note")));
+        return JSON.stringify({ moments: [{ narration: "Seven tenths and seven tenths are equal.", delivery: "patient" }],
+          reusable_board_creates: Object.fromEntries(Object.entries(slots).map(([key, schema]) => [key, { moment: 1, content: JSON.stringify(schema).includes('"latex"') ? { latex: "0.7=0.7" } : { title: "Equal", items: ["0.7 = 0.7"] } }])) });
+      }, { turn_id: "card-refused", learner_request: "Compare 0.7 and 0.7", language: "en-US" }, {
+        on_rejected_part: (part) => log.rejected.push(part.error.code),
+        on_program_adjustment: (adjustment) => log.adjustments.push([adjustment.kind, adjustment.reason]),
+      });
+    } catch (caught) { log.error = caught.message; }
+    console.log(JSON.stringify(log));
+  `], { env: { ...process.env, LEARNING_COACH_TRIAL_RECIPES: "place_value_compare" }, cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" }));
+  assert.equal(log.error, undefined, JSON.stringify(log));
+  assert.ok(log.adjustments.some(([kind, reason]) => kind === "visual_removed" && reason === "card_cannot_show_question"), JSON.stringify(log.adjustments));
+  // Section 1 asked again with its math slot, and no program note slot.
+  assert.deepEqual(log.slots, [["math"]], JSON.stringify(log));
+  assert.ok(!log.adjustments.some(([kind]) => kind === "reusable_item_added" || kind === "board_item_unfilled"), JSON.stringify(log.adjustments));
+});
