@@ -2,6 +2,7 @@ import { compileMathExpression, isSimplestFraction, parseNumericAnswer } from "o
 
 import { PLUGIN_RECIPE_REGISTRY } from "./plugins/index.js";
 import { RECIPE_HOOKS, type RecipeValidationContext } from "./plugins/hooks.js";
+import { ROUTE_B_TARGET_TERM_NAMES } from "./plugins/route-b.js";
 export const LESSON_PLAN_VERSION = "0.1" as const;
 
 export { PROCESS_DIAGRAM_CONTRACT } from "./plugins/shared.js";
@@ -534,6 +535,8 @@ export type LessonPlanStudentActivity =
     number?: number;
     on?: boolean;
     choice?: string;
+    /** The unit a hundred grid's `shaded` target counts in (option A, owner 2026-12-08); the compiler converts it. */
+    unit?: string;
     prompt: string;
     /** None: a card task carries no model hint (owner, 2026-12-08, A); a plan written before may still hold some, never compiled. */
     hints?: string[];
@@ -1419,7 +1422,7 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
       } else if (activity.kind === "component_target") {
         // The value's field, the parameter and the target are the compiler's to check by the signature and OLL's own
         // check, so a fault leaves only this task out, recorded; a slot no component card fills is left out the same way.
-        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
+        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", ...ROUTE_B_TARGET_TERM_NAMES, "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
         if (activity.invitation !== undefined) nonEmptyString(activity.invitation, `${activityPath}.invitation`, 480);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         if (typeof activity.parameter !== "string") fail("LESSON_PLAN_ACTIVITY", `${activityPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");

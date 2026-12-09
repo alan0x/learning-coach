@@ -1,7 +1,7 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
 import { callComponent, checkComponentTarget, componentTaskStart, planLessonSet, type ComponentCardState, type JsonObject } from "octos-lesson-language";
-import { ROUTE_B_NAMES, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBTargetTerm, setFirstOrder, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
@@ -42,7 +42,7 @@ export interface CompiledLessonPlan {
   /** Visual decisions the program made for this lesson, by section (1-based). */
   view_adjustments: Array<{ section: number; reason: string; detail: string }>;
   /** Other program changes to the lesson's text, by section (1-based); each names its kind. */
-  program_adjustments: Array<{ section: number; kind: "success_message_removed" | "success_message_unchecked" | "activity_removed" | "invitation_removed"; reason: string; detail: string; task: string }>;
+  program_adjustments: Array<{ section: number; kind: "success_message_removed" | "success_message_unchecked" | "activity_removed" | "invitation_removed" | "component_target_converted"; reason: string; detail: string; task: string }>;
   /**
    * Targets that played on a card moved by targets (`card_move`; the times-ten card), in the order they play (a replay
    * first in its moment), each with the step the card then shows; a target left out or already shown is not here.
@@ -754,7 +754,26 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
       let boardItemIndex = 0;
       let connectionIndex = 0;
       let groupIndex = 0;
-      moment.actions.forEach((item, actionOffset) => {
+      // A card's sets compile in the order OLL applies them (by phase, then as written), and a set that re-expresses a
+      // card's other values goes ahead of their sets in its phase (a hundred grid's unit before its shaded: OLL decision
+      // 0037 amendment 1), recorded; every other action keeps its place.
+      const createdHere = (section: number, slot: number) => section === sectionIndex
+        ? (moment.actions.find((each) => each.action === "create" && each.kind === "visual" && each.reusable_item === slot)?.content as LessonPlanVisualContent | undefined)?.capability
+        : undefined;
+      const writtenPhase = (section: number, slot: number) => {
+        const write = section === sectionIndex ? moment.actions.find((each) => each.action === "create" && each.reusable_item === slot) : undefined;
+        return write ? ["before_speech", "during_speech", "after_speech"].indexOf(String((write as { timing?: unknown }).timing ?? "during_speech")) : -1;
+      };
+      const compileOrder = setFirstOrder(moment.actions as never, (section, slot) => slotCapabilities.get(`${section}:${slot}`) ?? createdHere(section, slot), writtenPhase);
+      for (const { offset, before } of compileOrder.moved) {
+        const set = moment.actions[offset] as { parameter?: string; card: { section: number; item: number } };
+        viewAdjustments.push({ section: sectionIndex, reason: "set_reordered", detail: `${momentPath}.actions[${offset}]: the set of ${set.parameter} on the card of section ${set.card.section}, item ${set.card.item} applies before actions[${before}]: the card's other values written in this moment are in its new terms` });
+      }
+      // A set the card took together with the re-expressing set before it (count first, below): already compiled.
+      const takenWithSwitch = new Set<number>();
+      compileOrder.order.forEach((actionOffset) => {
+        if (takenWithSwitch.has(actionOffset)) return;
+        const item = moment.actions[actionOffset]!;
         const actionPath = `${momentPath}.actions[${actionOffset}]`;
         if (item.action === "create") {
           boardItemIndex += 1;
@@ -938,14 +957,53 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           const field = ROUTE_B_VALUE_FIELDS[type];
           const value = item[field];
           if (value === undefined) fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
-          const change = planLessonSet(routeBDefinition(entry.capability), entry.card, item.parameter, value,
-            (at, message) => fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${at === "value" ? field : "parameter"}`, message, entry.capability));
-          entry.card = change.card;
           const PHASES = ["before_speech", "during_speech", "after_speech"];
           const phase = (timing: unknown) => PHASES.indexOf(String(timing ?? "during_speech"));
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
           const written = visual ? writtenHere.get(visual) : undefined;
           const when = actionWhen(visual && writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
+          const definition = routeBDefinition(entry.capability);
+          // A set that re-expresses the card's other values (a hundred grid's unit) with a new value of one of them in the
+          // same phase (the lesson writes that value in the new terms): when the card's present value has no whole form in
+          // the new terms (35 hundredths in tenths), the new value goes first, written in the present terms by OLL's own
+          // switch, and then the switch (owner 2026-12-09: a switch with its new count always plays; the count is never
+          // kept in the old unit). The other order always works then: every tenth is a whole number of hundredths.
+          const reExpressed = ROUTE_B_SET_FIRST[entry.capability as RouteBComponent]?.[String(item.parameter)];
+          const phaseOf = (action: typeof item) => Math.max(phase((action as { timing?: unknown }).timing), writtenPhase(item.card.section, item.card.item));
+          const partnerOffset = reExpressed ? compileOrder.order.slice(compileOrder.order.indexOf(actionOffset) + 1).find((other) => {
+            const each = moment.actions[other]!;
+            return each.action === "set" && each.card?.section === item.card.section && each.card?.item === item.card.item
+              && reExpressed.includes(String(each.parameter)) && phaseOf(each) === phaseOf(item);
+          }) : undefined;
+          let alone: string | undefined;
+          try { planLessonSet(definition, entry.card, item.parameter, value, (_at, message) => { throw new Error(message); }); } catch (error) { alone = (error as Error).message; }
+          if (alone !== undefined && partnerOffset !== undefined) {
+            const partner = moment.actions[partnerOffset]! as typeof item;
+            const partnerType = routeBParameterType(entry.capability, partner.parameter);
+            const partnerValue = partnerType ? partner[ROUTE_B_VALUE_FIELDS[partnerType]] : undefined;
+            // The card's present value of the switch, its default when the lesson never wrote it.
+            const before = entry.card.args[item.parameter] ?? definition.signature.find((each) => each.name === item.parameter)?.default;
+            const countBefore = entry.card.args[partner.parameter];
+            let first: unknown;
+            try {
+              const inNewTerms = callComponent({ component: entry.capability, args: { ...entry.card.args, [item.parameter]: value, [partner.parameter]: partnerValue } as JsonObject });
+              first = planLessonSet(definition, inNewTerms, item.parameter, before).card.args[partner.parameter];
+              const counted = planLessonSet(definition, entry.card, partner.parameter, first);
+              const switched = planLessonSet(definition, counted.card, item.parameter, value);
+              if (switched.card.args[partner.parameter] !== partnerValue) throw new Error("the switch does not give the value written with it");
+              entry.card = switched.card;
+            } catch { first = undefined; }
+            if (first !== undefined) {
+              takenWithSwitch.add(partnerOffset);
+              viewAdjustments.push({ section: sectionIndex, reason: "set_reordered", detail: `${actionPath}: ${String(countBefore)} ${partner.parameter} (${String(before)}) on the card of section ${item.card.section}, item ${item.card.item} has no whole form in ${String(value)}, so the ${partner.parameter} of ${momentPath}.actions[${partnerOffset}] (${String(partnerValue)} ${String(value)}) applies first as ${String(first)} ${String(before)}, then the set of ${item.parameter}` });
+              actions.push({ do: "set", target: `${entry.alias}.${partner.parameter}`, value: first, ...when } as AuthoringAction);
+              actions.push({ do: "set", target: `${entry.alias}.${item.parameter}`, value, ...when } as AuthoringAction);
+              return;
+            }
+          }
+          const change = planLessonSet(definition, entry.card, item.parameter, value,
+            (at, message) => fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${at === "value" ? field : "parameter"}`, message, entry.capability));
+          entry.card = change.card;
           actions.push({ do: "set", target: `${entry.alias}.${item.parameter}`, value, ...when } as AuthoringAction);
         } else if (item.action === "card_add") {
           // Parts a moment adds to a figure on the board (decision 0030 amendment 1): the figure revised with them and
@@ -1121,16 +1179,34 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         const value = activity[field];
         if (value === undefined) { leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`); return; }
         const earlier = componentTargets.get(entry.alias) ?? [];
-        const verdict = checkComponentTarget(componentTaskStart(entry.card, earlier), activity.parameter, value);
+        const start = componentTaskStart(entry.card, earlier);
+        // A target on a value a unit re-expresses (a hundred grid's shaded; option A, owner 2026-12-08) states the unit
+        // its number counts in; the program converts it, with OLL's own switch, to the card's unit where the task opens.
+        let target = value;
+        const term = routeBTargetTerm(entry.capability, activity.parameter);
+        if (term) {
+          const stated = (activity as unknown as Record<string, unknown>)[term];
+          const definition = routeBDefinition(entry.capability);
+          const shown = start.args[term] ?? definition.signature.find((parameter) => parameter.name === term)?.default;
+          if (typeof stated !== "string") { leaveOut("component_target_term", `a target on '${activity.parameter}' of ${ROUTE_B_NAMES[entry.capability]} states in '${term}' what its number counts`); return; }
+          if (stated !== shown) {
+            try {
+              const written = callComponent({ component: entry.capability, args: { ...start.args, [term]: stated, [activity.parameter]: value } as JsonObject });
+              target = planLessonSet(definition, written, term, shown).card.args[activity.parameter] as typeof value;
+            } catch (error) { leaveOut("component_target_term", `'${activity.parameter}' ${String(value)} in ${stated}: ${(error as Error).message}`); return; }
+            programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "component_target_converted", task: taskAlias, detail: `${taskAlias} (${activityPath}): '${activity.parameter}' ${String(value)} in ${stated} is ${String(target)} in ${String(shown)}, the card's ${term} where the task opens` });
+          }
+        }
+        const verdict = checkComponentTarget(start, activity.parameter, target);
         if (verdict !== true) { leaveOut(`component_target_${verdict.code}`, verdict.reason); return; }
         const before = tasks.length;
         addTask({
           ...common,
           allowed_operations: [{ kind: "parameter_change", node: entry.alias, parameter: activity.parameter }],
-          completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value },
+          completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value: target },
         } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
         if (tasks.length > before) {
-          componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value }]);
+          componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value: target }]);
           // Its invitation joins the section's last narration only now that it is a task (owner, 2026-12-07, C(a)).
           // One that would take the line past what OLL says in one beat goes alone, recorded; the task stays.
           if (activity.invitation) {

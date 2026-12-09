@@ -6,15 +6,16 @@ import { FIRST_PARTY_COMPONENTS, componentCardFacts, componentSignature, paramet
 
 /**
  * The route B components Coach offers, by OLL id and major version: the two pilots, the data-chart family (Phase 2B-1,
- * OLL decision 0034), counters and groups (Phase 2B-2, OLL decision 0035), then tape diagrams, bar models and ratio
- * tables (Phase 2B-3, OLL decision 0036), in the order of their Jev lines. A tie between two of them goes to the earlier
- * one.
+ * OLL decision 0034), counters and groups (Phase 2B-2, OLL decision 0035), tape diagrams, bar models and ratio tables
+ * (Phase 2B-3, OLL decision 0036), then fraction models (Phase 2B-4, OLL decision 0037), in the order of their Jev lines.
+ * A tie between two of them goes to the earlier one.
  */
 export const ROUTE_B_COMPONENTS = [
   "shared/bar_chart@1", "math/number_line_solution@1",
   "shared/dot_plot@1", "shared/line_graph@1", "shared/scatter_plot@1", "shared/picture_graph@1",
   "math/ten_frame@1", "math/part_whole@1", "math/equal_groups@1", "math/share@1",
   "math/compare_bars@1", "math/unit_bars@1", "math/ratio_table@1",
+  "math/fraction_parts@1", "math/fraction_strips@1", "math/hundred_grid@1",
 ] as const;
 export type RouteBComponent = typeof ROUTE_B_COMPONENTS[number];
 
@@ -36,6 +37,9 @@ export const ROUTE_B_NAMES: Readonly<Record<RouteBComponent, string>> = {
   "math/compare_bars@1": "compare_bars",
   "math/unit_bars@1": "unit_bars",
   "math/ratio_table@1": "ratio_table",
+  "math/fraction_parts@1": "fraction_parts",
+  "math/fraction_strips@1": "fraction_strips",
+  "math/hundred_grid@1": "hundred_grid",
 };
 
 /**
@@ -52,10 +56,13 @@ const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "math/ten_frame@1": "十格框：课给出一种或两种颜色的圆片各几个（各不超过 20），圆片按固定的放法放进十格框（或五格框）：第一种颜色的圆片是红色，第二种是蓝色；先放满上排再放下排，第二种颜色接着第一种放；划掉的是最后放进去的几个；框的个数跟着总数；程序算出总数、划掉后剩几个和补到下一个十还差几个，可以在框下写出两种颜色各几个、总数和剩几个；课中可以改变两种颜色各几个、划掉几个，或是否写出这些数。",
   "math/part_whole@1": "部分与整体图（数的分合）：layout 是 bond 时（默认）整体在上面的圆里，两个或三个部分在下面，用线连着；layout 是 bar 时画成线段图，整体是上面的一条，部分是下面一条里按比例分开的几段，两条一样长；20 以内的分与合用 bond，应用题、比 20 大的数或长度、钱这类量用 bar；given 写的是题目给出哪些数：parts 时题目给出各部分（parts 的各行），程序加出整体；whole_and_part 时题目给出整体和一个部分（whole 和 part），只有两个部分，程序算出另一部分；parts 只属于 parts，whole 和 part 只属于 whole_and_part；程序算出的数在 reveal 打开前写成「?」；可以在图下写出相关的算式：两个部分时写出四个相关的加法和减法算式，三个部分时只写出一个加法算式；课中可以改变题目给出的数，或是否写出算出的数和算式。",
   "math/equal_groups@1": "相等的组：课给出组数和每组几个，圆片一组一组画在圈里，或排成阵列（每组一行）；可以先画出前几组再画出其余（跳着数）；可以把同样的圆片换成每组 groups 个、共 size 组（阵列转 90°，圈重新分组），总数不变；程序算出累计的数和总数，可以在每组下写出累计的数，最后写出乘法算式；课中可以改变组数、每组几个、画出的组数、是否换过来，或是否写出这些数。",
-  "math/share@1": "平均分：课给出总数，以及组数或每组几个（by 写的是给出哪一个，count 是那个数）；程序算出每组几个或分成几组，以及余下几个；给出组数时圆片一个一个轮流放进每组，给出每组几个时一次拿满一组，还没放出的圆片在图上方的一堆里；余下的圆片放进右边的框，框下写着「余下」（英文的课写 Left over）：给出组数时，每组都放够以后再放出的圆片一个一个放进这个框，给出每组几个时，放满最后一个整组后余下的一起放进这个框，在这之前它们还在上方的一堆里；可以先放出一部分再放出其余，可以涂上前几组的颜色表示一组物体的几分之几；reveal 打开时，图上写出除法算式和结果（如 12 ÷ 3 = 4、13 ÷ 4 = 3 余 1）；这时板书不必再写同一个算式，大纲也不必把它声明为要留在板上的公式；课中可以改变总数、count、放出的个数、涂色的组数，或是否写出结果。",
+  "math/share@1": "平均分：课给出总数，以及组数或每组几个（by 写的是给出哪一个，count 是那个数）；程序算出每组几个或分成几组，以及余下几个；给出组数时圆片一个一个轮流放进每组，给出每组几个时一次拿满一组，还没放出的圆片在图上方的一堆里；余下的圆片放进右边的框，框下写着「余下」（英文的课写 Left over）：给出组数时，每组都放够以后再放出的圆片一个一个放进这个框，给出每组几个时，放满最后一个整组后余下的一起放进这个框，在这之前它们还在上方的一堆里；可以先放出一部分再放出其余，可以涂上前几组的颜色表示一组物体的几分之几：程序算出涂色的组占全部组的几分之几（如 20 个分成 4 组、涂 3 组：3/4，不约分），所以一个集合里的几个是这个集合的几分之几由它算出；一个一个地看时，by 写 group_size、count 写 1，每组一个（最多 144 个），涂色的组数就是集合里的那几个，程序写出几分之几（24 个里涂 9 个：9/24），不用先约分；reveal 打开时，图上写出除法算式和结果（如 12 ÷ 3 = 4、13 ÷ 4 = 3 余 1）；这时板书不必再写同一个算式，大纲也不必把它声明为要留在板上的公式；课中可以改变总数、count、放出的个数、涂色的组数，或是否写出结果。",
   "math/compare_bars@1": "比较线段图：两条线段从左边对齐，短的一条用虚线补到长的一条的末端，补出的那段标着相差；first_label 和 second_label 写在两条的左边；given 写的是题目给出哪些数：amounts 时题目给出两个数（first 和 second），程序算出相差；difference 时题目给出第一个数、相差和第二个数多还是少（first、difference 和 direction），程序算出第二个数；second 只属于 amounts，difference 和 direction 只属于 difference；direction 是 fewer 时相差不能比第一个数大；数最多两位小数；程序算出的数在 reveal 打开前写成「?」；show_sentence 时图下写出算式和比较（如 12 − 7 = 5、12 > 7），有 unit 时每个数后面写单位；课中可以改变题目给出的数，或是否写出算出的数和算式。",
-  "math/unit_bars@1": "等份线段图：一到三条线段从左边对齐，每条由一样宽的格子组成（bars 的各行：units 是这条的份数，label 写在它的左边）；value 是题目给出的数，given 写的是它是哪一个：total 是所有条的总数，bar 是第 known_bar 条（从上往下数），difference 是第一、二条的差（至少两条，且这两条的份数不同），unit 是一份；known_bar 只属于 bar；程序算出一份、每一条和总数，已知的数总是写着，其他的数在 reveal 打开前写成「?」；数最多两位小数；reveal 打开后每一份写出它的数（unit_labels 是 percents 时写它占第一条的百分数，第一条是 100%）；shaded 涂第一条从左数的几份，shaded 大于 0 时图下写出 3/5 × 40 = 24（percents 时写 60% × 40 = 24），其中算出的数在 reveal 打开前写成「?」；课中可以改变每条的份数、题目给出的数、涂几份，或是否写出算出的数。",
+  "math/unit_bars@1": "等份线段图：程序从题目给出的一个数和份数算出其他的数，如 40 的 3/5 是 24、80 的 35% 是 28，它不算一个部分是整体的几分之几；一到三条线段从左边对齐，每条由一样宽的格子组成（bars 的各行：units 是这条的份数，label 写在它的左边）；value 是题目给出的数，given 写的是它是哪一个：total 是所有条的总数，bar 是第 known_bar 条（从上往下数），difference 是第一、二条的差（至少两条，且这两条的份数不同），unit 是一份；known_bar 只属于 bar；程序算出一份、每一条和总数，已知的数总是写着，其他的数在 reveal 打开前写成「?」；数最多两位小数；reveal 打开后每一份写出它的数（unit_labels 是 percents 时写它占第一条的百分数，第一条是 100%）；shaded 涂第一条从左数的几份，shaded 大于 0 时图下写出 3/5 × 40 = 24（percents 时写 60% × 40 = 24），其中算出的数在 reveal 打开前写成「?」；课中可以改变每条的份数、题目给出的数、涂几份，或是否写出算出的数。",
   "math/ratio_table@1": "比例表：quantities 是基本比，两个或三个量（base 是这个量的数，不能是 0；label 是它的名字），画成第一列；rows 的每一行是一列：value 写题目给出的那个数，of 写它是 quantities 的第几个量（1、2 或 3，必须写）——比如每 100 千米用 6 升油、问 250 千米用多少油，quantities 写 6 升和 100 千米，这一列写 value 250、of 2；程序按基本比算出这一列的其他量，算出的格子在 reveal 关上时写成「?」（reveal 默认打开）；数最多两位小数；layout 是 table 时画成表，每个量一行，每个比一列，照课的顺序；layout 是 double_number_line 时画成双数轴，两条从 0 开始的平行数轴，每个比按它的值放在两条轴上同一个位置；双数轴只能有两个量，三个量用表；shown 是基本比后面画出的列数（不写就全部画出），可以先画出前几列再画出其余；show_factors 时相邻两列之间写出倍数（如 ×2、÷2、×1.5）；程序算出每列的比（如 3 : 5 = 6 : 10）和第一个量为 1 时第二个量是多少；课中可以改变基本比的数、每一列的数、画出的列数，或是否写出算出的格子和倍数。",
+  "math/fraction_parts@1": "分数的部分：一个分数画在一到六个一样大的整体上（shape：bar 是长条，circle 是圆，rectangle 是分成几行几列的长方形），每个整体是连续的一个东西，不是一组分开的物体；每个整体平均分成 denominator 份（denominator 最大 12），从第一个整体起涂 numerator 份；numerator 比 denominator 大时程序画出几个整体（最多 6 个：numerator 最多是 denominator 的 6 倍）；label 是一个整体是什么（如比萨），写在图的上面；split 把每一份再平均分成几份，涂的面积不变，如 3/4 每份再分成 2 份是 6/8，一个整体最多 24 份；as_mixed 时写成带分数（7/4 写成 1 3/4，8/4 写成 2）；图下竖着写出分数，再分时写 3/4 = 6/8，reveal 关上时写成「?」（reveal 默认打开）；程序算出分数、带分数和再分后的分数；一个集合的几分之几（12 个苹果的 2/3）用 share，一个有数的量的几分之几（64 元的 3/8）用 unit_bars；课中可以改变分子、分母、每份再分成几份，或是否写成带分数、写出分数。",
+  "math/fraction_strips@1": "分数条：两到四个分数（strips 的各行：numerator、denominator，label 写在条的左边，写这条代表什么，如安娜的彩带；条的分数由程序写在右边，只是一个分数的 label 不画），每个画在一条一样长的条上（都是同一个整体），从上往下，照课的顺序，从左涂 numerator 份；每条最多一个整体（numerator 不大于 denominator），分母最大 12；common_unit 时每条按各分母的最小公倍数再分，条右边写出 2/3 = 4/6，最小公倍数不能大于 24；条下面从小到大写出这些分数，相等的用 =（如 1/5 < 1/3 < 1/2、2/3 = 4/6），reveal 关上时照课的顺序写，中间是「?」（reveal 默认打开）；程序算出大小顺序、哪些相等和公分母；等值的比用 ratio_table，数轴上的点用数轴；课中可以改变每条的分子和分母，或是否通分、写出比较。",
+  "math/hundred_grid@1": "百格图：一个分成 100 小格的方块，shaded 是涂的小格数（0 到 200，超过 100 画第二个方块）；unit 是 tenths 时方块分成 10 列，shaded 是涂的列数（0 到 20）；一列一列从左上往下涂；方块下面写出打开的几种形式，用 = 连起来：show_fraction 写分数和最简分数（如 35/100 = 7/20），show_decimal 写小数（0.35），show_percent 写百分数（35%）（show_fraction 和 show_decimal 默认打开）；程序算出最简分数、小数和百分数；一个有数的量的百分之几（80 的 35%）用 unit_bars；课中可以改变涂几格，或写出哪几种形式；课中也可以把 unit 换成另一种，程序把 shaded 换成新单位里的同一个量（6 列变成 60 小格），同一时刻写的 shaded 是新单位的数；只换 unit 时量不变，所以量在新单位里不是整数时不能只换 unit（35 小格是 3.5 列，不能只换成十分之一），同一时刻写出新单位里的 shaded 就能换（换成 tenths、shaded 写 3：3 列）；学生不能换 unit；练习的目标是 shaded 时，这个目标由 number 和 unit 一起写出：number 是要涂的个数，unit 是这个个数数的是十分之一（tenths）还是百分之一（hundredths），程序把它换成练习打开时卡片的单位（number 4、unit tenths 在百分之一的卡片上是 40）。",
 };
 
 /**
@@ -74,6 +81,87 @@ export function routeBDefinition(capability: RouteBComponent): ComponentDefiniti
   const found = FIRST_PARTY_COMPONENTS.find((definition) => `${definition.id}@${definition.major}` === capability);
   if (!found) throw new Error(`OLL has no component ${capability}`);
   return found;
+}
+
+/**
+ * Parameters whose lesson set re-expresses the card's other values (OLL decision 0037 amendment 1: switching a hundred
+ * grid's `unit` converts `shaded`, 6 tenths to 60 hundredths). OLL applies a moment's sets in the order written; a value
+ * the model writes for the same card in the same moment is in the new terms (FM-07: unit hundredths with shaded 60), so
+ * Coach compiles a set of one of these ahead of the sets of the values it re-expresses on that card at the same time,
+ * and records the move. Each parameter names the values it re-expresses.
+ */
+export const ROUTE_B_SET_FIRST: Partial<Record<RouteBComponent, Readonly<Record<string, readonly string[]>>>> = { "math/hundred_grid@1": { unit: ["shaded"] } };
+
+/**
+ * The term a practice target on a value that a `ROUTE_B_SET_FIRST` parameter re-expresses is written in (owner
+ * 2026-12-08, option A): a target on a hundred grid's `shaded` states its `unit`, and the program converts it to the
+ * card's unit where the task opens. The names, over every component.
+ */
+export const ROUTE_B_TARGET_TERM_NAMES: readonly string[] = [...new Set(Object.values(ROUTE_B_SET_FIRST).flatMap((each) => Object.keys(each ?? {})))];
+
+/** The terms the cards of these components take on a practice target, each with its choices (the signature's). */
+export function routeBTargetTerms(capabilities: readonly unknown[]): Record<string, string[]> {
+  const terms: Record<string, string[]> = {};
+  for (const capability of capabilities) {
+    if (!isRouteBCapability(capability)) continue;
+    for (const name of Object.keys(ROUTE_B_SET_FIRST[capability] ?? {})) {
+      const choices = (routeBDefinition(capability).signature.find((each) => each.name === name)?.allowed?.choices ?? []) as string[];
+      terms[name] = [...new Set([...(terms[name] ?? []), ...choices])];
+    }
+  }
+  return terms;
+}
+
+/** The term a practice target on `parameter` of this card states, when a `ROUTE_B_SET_FIRST` parameter re-expresses it. */
+export function routeBTargetTerm(capability: RouteBComponent, parameter: string): string | undefined {
+  return Object.entries(ROUTE_B_SET_FIRST[capability] ?? {}).find(([, values]) => values.includes(parameter))?.[0];
+}
+
+type MomentSet = { action: string; card?: { section: number; item: number }; parameter?: string; timing?: unknown };
+
+const PHASES = ["before_speech", "during_speech", "after_speech"];
+
+/**
+ * The order a moment's actions compile in, so Coach's own check of a card's sets meets them in the order OLL applies
+ * them: OLL stages a beat's actions before, during and after its speech, keeping the written order within each. So the
+ * sets on one route B card are taken by their phase (never earlier than the card's own write in this moment, as the
+ * compiler times them), then as written; within one phase, a set of a `ROUTE_B_SET_FIRST` parameter moves just ahead of
+ * the first set of a value it re-expresses on that card (recorded: `moved`, written offsets). Every other action, and
+ * the sets of other cards, keep their places.
+ */
+export function setFirstOrder(actions: readonly MomentSet[], capabilityOf: (section: number, item: number) => string | undefined, writtenPhase: (section: number, item: number) => number = () => -1): { order: number[]; moved: Array<{ offset: number; before: number }> } {
+  const order = actions.map((_action, offset) => offset);
+  const moved: Array<{ offset: number; before: number }> = [];
+  const routeB = (action: MomentSet) => action.action === "set" && !!action.card && isRouteBCapability(capabilityOf(action.card.section, action.card.item));
+  const cardOf = (action: MomentSet) => `${action.card!.section}:${action.card!.item}`;
+  const phaseOf = (action: MomentSet) => Math.max(PHASES.indexOf(String(action.timing ?? "during_speech")), writtenPhase(action.card!.section, action.card!.item));
+  // 1. Each card's sets by phase, as OLL applies them, in the places those sets hold.
+  const cards = new Map<string, number[]>();
+  actions.forEach((action, offset) => { if (routeB(action)) cards.set(cardOf(action), [...(cards.get(cardOf(action)) ?? []), offset]); });
+  for (const offsets of cards.values()) {
+    const sorted = [...offsets].sort((a, b) => phaseOf(actions[a]!) - phaseOf(actions[b]!) || a - b);
+    offsets.forEach((slot, index) => { order[slot] = sorted[index]!; });
+  }
+  // 2. Within one phase, a set that re-expresses a value goes ahead of that value's sets on the card.
+  const reExpressed = (action: MomentSet): readonly string[] | undefined => {
+    if (!routeB(action)) return undefined;
+    const capability = capabilityOf(action.card!.section, action.card!.item) as RouteBComponent;
+    return ROUTE_B_SET_FIRST[capability]?.[String(action.parameter)];
+  };
+  actions.forEach((action, offset) => {
+    const values = reExpressed(action);
+    if (!values) return;
+    const at = order.indexOf(offset);
+    const before = order.slice(0, at).find((other) => {
+      const each = actions[other]!;
+      return routeB(each) && values.includes(String(each.parameter)) && cardOf(each) === cardOf(action) && phaseOf(each) === phaseOf(action);
+    });
+    if (before === undefined) return;
+    order.splice(at, 1);
+    order.splice(order.indexOf(before), 0, offset);
+    moved.push({ offset, before });
+  });
+  return { order, moved };
 }
 
 /** The component a Jev line names, when it is a route B component's. */

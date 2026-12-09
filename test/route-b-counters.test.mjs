@@ -245,9 +245,10 @@ test("counters and groups: four components joined to route B after the six, each
 test("Jev's lines of the four are OLL's own, after every earlier line", async () => {
   const trialLines = JSON.parse(await readFile(new URL("../eval/jev-component-lines-trial.json", import.meta.url), "utf8"));
   for (const component of NEW) assert.equal(trialLines[featureOf(component)], MATH_COMPONENT_LINES[featureOf(component)], component);
-  // After every earlier line; the tape family's three follow them (Phase 2B-3). part_whole's line names the bar since
-  // OLL decision 0036 §10, in its place.
-  assert.deepEqual(Object.keys(trialLines), ["bar_chart", "dot_plot", "line_graph", "scatter_plot", "picture_graph", ...NEW.map(featureOf), "compare_bars", "unit_bars", "ratio_table"]);
+  // After every earlier line; the tape family's three follow them (Phase 2B-3), then the fraction models' (Phase 2B-4).
+  // part_whole's line names the bar since OLL decision 0036 §10, in its place.
+  assert.deepEqual(Object.keys(trialLines), ["bar_chart", "dot_plot", "line_graph", "scatter_plot", "picture_graph", ...NEW.map(featureOf), "compare_bars", "unit_bars", "ratio_table",
+    "fraction_parts", "fraction_strips", "hundred_grid"]);
   assert.deepEqual([...ROUTE_B_JEV_LINES], Object.keys(trialLines));
   // make_ten's production line is unchanged (0035 §8), and no production line shares a counters line's name.
   const production = JSON.parse(await readFile(new URL("../eval/jev-component-lines.json", import.meta.url), "utf8"));

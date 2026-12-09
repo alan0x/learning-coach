@@ -68,7 +68,7 @@ import {
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
 import { promptSlot } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBEarlierFieldsOfSet, routeBRequiredParameters, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_SET_FIRST, ROUTE_B_TARGET_TERM_NAMES, isRouteBCapability, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
 
@@ -138,7 +138,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "component_set_reordered" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -3348,11 +3348,16 @@ function lowerComponentActivities(
       kind: "component_target", card: { section: declaration.create_section, item: declaration.reusable_item }, parameter,
       ...(invitationOk ? { invitation: (invitation as string).trim() } : {}),
       ...Object.fromEntries((["number", "on", "choice"] as const).flatMap((field) => (entry[field] !== undefined ? [[field, entry[field]]] : []))),
+      // The term its number is written in (a hundred grid's unit, option A): the compiler converts it.
+      ...Object.fromEntries(ROUTE_B_TARGET_TERM_NAMES.flatMap((name) => (typeof entry[name] === "string" ? [[name, entry[name]]] : []))),
       prompt: (goal ?? prompt) as string,
       ...(success_message !== undefined && !fault.message ? { success_message: success_message as string } : {}),
     } as LessonPlanStudentActivity];
   });
 }
+
+/** The terms a practice target on the cards at these course-visual positions may state (a hundred grid's unit, option A). */
+const targetTermsOf = (outline: LessonPlanOutline, positions: readonly number[]) => routeBTargetTerms(positions.map((position) => outline.course_visuals?.[position - 1]?.capability));
 
 /** A question, card practice, number task or praise the lowering could not keep: a question's is an `answer_activity_removed`. */
 interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration"; number?: number; reason: string; detail: string }
@@ -4652,8 +4657,39 @@ export async function generateLessonPlanWithModel(
     const removed = new Set(candidates);
     let compiled = attempt(removed);
     if (!compiled) return undefined;
+    // A set that re-expresses a card's other values (a hundred grid's unit) and the sets of those values written with it
+    // in the same moment and phase, which are in its new terms (OLL decision 0037 amendment 1): the switch is tried first,
+    // and while it stays out its values stay out too, never kept in the old terms (owner 2026-12-09: 35 hundredths,
+    // `unit tenths` and `shaded 3` must never leave 3 hundredths).
+    const setAt = (key: string) => { const [momentAt, actionAt] = key.split(":").map(Number) as [number, number]; const action = draft.moments[momentAt]?.actions[actionAt]; return action?.action === "set" ? { momentAt, action } : undefined; };
+    const capabilityOfSet = (action: { card: { section: number; item: number } }) => (outline?.course_visuals ?? []).find((visual) => visual.create_section === action.card.section && visual.reusable_item === action.card.item)?.capability as RouteBComponent | undefined;
+    const switchValues = (key: string) => { const set = setAt(key); const capability = set && capabilityOfSet(set.action); return set && capability ? ROUTE_B_SET_FIRST[capability]?.[String(set.action.parameter)] : undefined; };
+    // The phase a set plays in, as the compiler times it: never before its card's write in the same moment.
+    const PHASES = ["before_speech", "during_speech", "after_speech"];
+    const phaseOf = (momentAt: number, action: { card: { section: number; item: number }; timing?: unknown }) => {
+      const write = action.card.section === section ? draft.moments[momentAt]?.actions.find((each) => each.action === "create" && each.reusable_item === action.card.item) : undefined;
+      return Math.max(PHASES.indexOf(String(action.timing ?? "during_speech")), write ? PHASES.indexOf(String((write as { timing?: unknown }).timing ?? "during_speech")) : -1);
+    };
+    // The sets of the values a switch re-expresses, written with it: same moment, same card, same phase.
+    const writtenWith = (switchKey: string, key: string) => {
+      const values = switchKey !== key ? switchValues(switchKey) : undefined;
+      const sw = values && setAt(switchKey), set = setAt(key);
+      return !!sw && !!set && sw.momentAt === set.momentAt && sw.action.card.section === set.action.card.section && sw.action.card.item === set.action.card.item
+        && values.includes(String(set.action.parameter)) && phaseOf(sw.momentAt, sw.action) === phaseOf(set.momentAt, set.action);
+    };
+    const withRemovedSwitch = (key: string) => [...removed].some((other) => writtenWith(other, key));
+    const ordered = [...[...candidates].filter((key) => switchValues(key)), ...[...candidates].filter((key) => !switchValues(key))];
     // Each move goes back in when the section still compiles with it: only the moves the picture refuses are left out.
-    for (const key of candidates) {
+    // A switch goes back with the values written with it (Coach compiles the pair together), then alone if that fails.
+    for (const key of ordered) {
+      if (!removed.has(key) || withRemovedSwitch(key)) continue;
+      const partners = switchValues(key) ? [...candidates].filter((other) => writtenWith(key, other)) : [];
+      if (partners.length) {
+        const together = new Set(removed);
+        for (const each of [key, ...partners]) together.delete(each);
+        const kept = attempt(together);
+        if (kept) { compiled = kept; for (const each of [key, ...partners]) removed.delete(each); continue; }
+      }
       removed.delete(key);
       const kept = attempt(removed);
       if (kept) compiled = kept;
@@ -4669,7 +4705,8 @@ export async function generateLessonPlanWithModel(
       // A set names the card it targets (its slot), which need not be the first fault's (review of #246, round 2).
       const setCard = action.action === "set" ? (outline?.course_visuals ?? []).find((visual) => visual.create_section === action.card.section
         && visual.reusable_item === action.card.item)?.capability ?? site.capability : undefined;
-      const fact = action.action === "set" ? `the ${setCard} card does not take this set of ${action.parameter}`
+      const fact = action.action === "set" && withRemovedSwitch(key) ? `the ${setCard} card's set of ${action.parameter} is written in the terms of a switch in this moment that is left out`
+        : action.action === "set" ? `the ${setCard} card does not take this set of ${action.parameter}`
         : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
       return {
         detail: `${at}: ${fact}; left out`,
@@ -5442,7 +5479,7 @@ export async function generateLessonPlanWithModel(
           lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
           ...(componentCards.length ? { component_cards: componentCards } : {}),
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual)),
+        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), true, targetTermsOf(outline, componentCards.map((each) => each.course_visual))),
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice")) as Record<string, unknown> | undefined;
@@ -5451,7 +5488,7 @@ export async function generateLessonPlanWithModel(
         const drops: ModelNumberDrop[] = [];
         // A fault in the targets loses only them: the questions stay.
         try {
-          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops) as Record<string, unknown>;
+          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops, true, targetTermsOf(outline, componentCards.map((each) => each.course_visual))) as Record<string, unknown>;
           componentItems = coerced[ROUTE_B_PRACTICE];
         } catch (error) { await reject(error); }
         for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: 1, reason: "number_out_of_range", detail: `${path}: ${detail}` } as never);
@@ -5532,12 +5569,12 @@ export async function generateLessonPlanWithModel(
           lesson: { title: outline.title, goals: outline.goals, taught: drafts.flatMap((draft) => taughtContent(draft)) },
           component_cards: componentCards,
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(positions, false),
+        response_schema: buildLessonPlanPracticeJsonSchema(positions, false, targetTermsOf(outline, positions)),
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice")) as Record<string, unknown> | undefined;
       const drops: ModelNumberDrop[] = [];
-      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false) as Record<string, unknown>;
+      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false, targetTermsOf(outline, positions)) as Record<string, unknown>;
       componentItems = coerced[ROUTE_B_PRACTICE];
       for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: last, reason: "number_out_of_range", detail: `${path}: ${detail}` } as never);
     } catch (error) {
@@ -5590,7 +5627,7 @@ export async function generateLessonPlanWithModel(
     await options.on_program_adjustment?.(adjustment);
   }
   for (const adjustment of compiled.view_adjustments) {
-    await options.on_program_adjustment?.({ kind: adjustment.reason === "set_left_out" ? "component_set_left_out" : "plot_view_adjusted", ...adjustment });
+    await options.on_program_adjustment?.({ kind: adjustment.reason === "set_left_out" ? "component_set_left_out" : adjustment.reason === "set_reordered" ? "component_set_reordered" : "plot_view_adjusted", ...adjustment });
   }
   for (const adjustment of compiled.program_adjustments) {
     await options.on_program_adjustment?.(adjustment);
