@@ -1400,13 +1400,13 @@ var require_boolSchema = __commonJS({
       }
     }
     exports.topBoolOrEmptySchema = topBoolOrEmptySchema;
-    function boolOrEmptySchema(it, valid) {
+    function boolOrEmptySchema(it, valid4) {
       const { gen, schema } = it;
       if (schema === false) {
-        gen.var(valid, false);
+        gen.var(valid4, false);
         falseSchemaError(it);
       } else {
-        gen.var(valid, true);
+        gen.var(valid4, true);
       }
     }
     exports.boolOrEmptySchema = boolOrEmptySchema;
@@ -1787,15 +1787,15 @@ var require_code2 = __commonJS({
     exports.usePattern = usePattern;
     function validateArray(cxt) {
       const { gen, data, keyword, it } = cxt;
-      const valid = gen.name("valid");
+      const valid4 = gen.name("valid");
       if (it.allErrors) {
         const validArr = gen.let("valid", true);
         validateItems(() => gen.assign(validArr, false));
         return validArr;
       }
-      gen.var(valid, true);
+      gen.var(valid4, true);
       validateItems(() => gen.break());
-      return valid;
+      return valid4;
       function validateItems(notValid) {
         const len = gen.const("len", (0, codegen_1._)`${data}.length`);
         gen.forRange("i", 0, len, (i) => {
@@ -1803,8 +1803,8 @@ var require_code2 = __commonJS({
             keyword,
             dataProp: i,
             dataPropType: util_1.Type.Num
-          }, valid);
-          gen.if((0, codegen_1.not)(valid), notValid);
+          }, valid4);
+          gen.if((0, codegen_1.not)(valid4), notValid);
         });
       }
     }
@@ -1816,7 +1816,7 @@ var require_code2 = __commonJS({
       const alwaysValid = schema.some((sch) => (0, util_1.alwaysValidSchema)(it, sch));
       if (alwaysValid && !it.opts.unevaluated)
         return;
-      const valid = gen.let("valid", false);
+      const valid4 = gen.let("valid", false);
       const schValid = gen.name("_valid");
       gen.block(() => schema.forEach((_sch, i) => {
         const schCxt = cxt.subschema({
@@ -1824,12 +1824,12 @@ var require_code2 = __commonJS({
           schemaProp: i,
           compositeRule: true
         }, schValid);
-        gen.assign(valid, (0, codegen_1._)`${valid} || ${schValid}`);
+        gen.assign(valid4, (0, codegen_1._)`${valid4} || ${schValid}`);
         const merged = cxt.mergeValidEvaluated(schCxt, schValid);
         if (!merged)
-          gen.if((0, codegen_1.not)(valid));
+          gen.if((0, codegen_1.not)(valid4));
       }));
-      cxt.result(valid, () => cxt.reset(), () => cxt.error(true));
+      cxt.result(valid4, () => cxt.reset(), () => cxt.error(true));
     }
     exports.validateUnion = validateUnion;
   }
@@ -1851,15 +1851,15 @@ var require_keyword = __commonJS({
       const schemaRef = useKeyword(gen, keyword, macroSchema);
       if (it.opts.validateSchema !== false)
         it.self.validateSchema(macroSchema, true);
-      const valid = gen.name("valid");
+      const valid4 = gen.name("valid");
       cxt.subschema({
         schema: macroSchema,
         schemaPath: codegen_1.nil,
         errSchemaPath: `${it.errSchemaPath}/${keyword}`,
         topSchemaRef: schemaRef,
         compositeRule: true
-      }, valid);
-      cxt.pass(valid, () => cxt.error(true));
+      }, valid4);
+      cxt.pass(valid4, () => cxt.error(true));
     }
     exports.macroKeywordCode = macroKeywordCode;
     function funcKeywordCode(cxt, def) {
@@ -1868,9 +1868,9 @@ var require_keyword = __commonJS({
       checkAsyncKeyword(it, def);
       const validate = !$data && def.compile ? def.compile.call(it.self, schema, parentSchema, it) : def.validate;
       const validateRef = useKeyword(gen, keyword, validate);
-      const valid = gen.let("valid");
-      cxt.block$data(valid, validateKeyword);
-      cxt.ok((_a = def.valid) !== null && _a !== void 0 ? _a : valid);
+      const valid4 = gen.let("valid");
+      cxt.block$data(valid4, validateKeyword);
+      cxt.ok((_a = def.valid) !== null && _a !== void 0 ? _a : valid4);
       function validateKeyword() {
         if (def.errors === false) {
           assignValid();
@@ -1886,7 +1886,7 @@ var require_keyword = __commonJS({
       }
       function validateAsync() {
         const ruleErrs = gen.let("ruleErrs", null);
-        gen.try(() => assignValid((0, codegen_1._)`await `), (e) => gen.assign(valid, false).if((0, codegen_1._)`${e} instanceof ${it.ValidationError}`, () => gen.assign(ruleErrs, (0, codegen_1._)`${e}.errors`), () => gen.throw(e)));
+        gen.try(() => assignValid((0, codegen_1._)`await `), (e) => gen.assign(valid4, false).if((0, codegen_1._)`${e} instanceof ${it.ValidationError}`, () => gen.assign(ruleErrs, (0, codegen_1._)`${e}.errors`), () => gen.throw(e)));
         return ruleErrs;
       }
       function validateSync() {
@@ -1898,11 +1898,11 @@ var require_keyword = __commonJS({
       function assignValid(_await = def.async ? (0, codegen_1._)`await ` : codegen_1.nil) {
         const passCxt = it.opts.passContext ? names_1.default.this : names_1.default.self;
         const passSchema = !("compile" in def && !$data || def.schema === false);
-        gen.assign(valid, (0, codegen_1._)`${_await}${(0, code_1.callValidateCode)(cxt, validateRef, passCxt, passSchema)}`, def.modifying);
+        gen.assign(valid4, (0, codegen_1._)`${_await}${(0, code_1.callValidateCode)(cxt, validateRef, passCxt, passSchema)}`, def.modifying);
       }
       function reportErrs(errors) {
         var _a2;
-        gen.if((0, codegen_1.not)((_a2 = def.valid) !== null && _a2 !== void 0 ? _a2 : valid), errors);
+        gen.if((0, codegen_1.not)((_a2 = def.valid) !== null && _a2 !== void 0 ? _a2 : valid4), errors);
       }
     }
     exports.funcKeywordCode = funcKeywordCode;
@@ -1939,8 +1939,8 @@ var require_keyword = __commonJS({
         throw new Error(`parent schema must have dependencies of ${keyword}: ${deps.join(",")}`);
       }
       if (def.validateSchema) {
-        const valid = def.validateSchema(schema[keyword]);
-        if (!valid) {
+        const valid4 = def.validateSchema(schema[keyword]);
+        if (!valid4) {
           const msg = `keyword "${keyword}" value is invalid at path "${errSchemaPath}": ` + self.errorsText(def.validateSchema.errors);
           if (opts.validateSchema === "log")
             self.logger.error(msg);
@@ -2400,15 +2400,15 @@ var require_validate = __commonJS({
       const schId = typeof schema == "object" && schema[opts.schemaId];
       return schId && (opts.code.source || opts.code.process) ? (0, codegen_1._)`/*# sourceURL=${schId} */` : codegen_1.nil;
     }
-    function subschemaCode(it, valid) {
+    function subschemaCode(it, valid4) {
       if (isSchemaObj(it)) {
         checkKeywords(it);
         if (schemaCxtHasRules(it)) {
-          subSchemaObjCode(it, valid);
+          subSchemaObjCode(it, valid4);
           return;
         }
       }
-      (0, boolSchema_1.boolOrEmptySchema)(it, valid);
+      (0, boolSchema_1.boolOrEmptySchema)(it, valid4);
     }
     function schemaCxtHasRules({ schema, self }) {
       if (typeof schema == "boolean")
@@ -2421,7 +2421,7 @@ var require_validate = __commonJS({
     function isSchemaObj(it) {
       return typeof it.schema != "boolean";
     }
-    function subSchemaObjCode(it, valid) {
+    function subSchemaObjCode(it, valid4) {
       const { schema, gen, opts } = it;
       if (opts.$comment && schema.$comment)
         commentKeyword(it);
@@ -2429,7 +2429,7 @@ var require_validate = __commonJS({
       checkAsyncSchema(it);
       const errsCount = gen.const("_errs", names_1.default.errors);
       typeAndKeywords(it, errsCount);
-      gen.var(valid, (0, codegen_1._)`${errsCount} === ${names_1.default.errors}`);
+      gen.var(valid4, (0, codegen_1._)`${errsCount} === ${names_1.default.errors}`);
     }
     function checkKeywords(it) {
       (0, util_1.checkUnknownRules)(it);
@@ -2696,24 +2696,24 @@ var require_validate = __commonJS({
         else
           this.params = obj;
       }
-      block$data(valid, codeBlock, $dataValid = codegen_1.nil) {
+      block$data(valid4, codeBlock, $dataValid = codegen_1.nil) {
         this.gen.block(() => {
-          this.check$data(valid, $dataValid);
+          this.check$data(valid4, $dataValid);
           codeBlock();
         });
       }
-      check$data(valid = codegen_1.nil, $dataValid = codegen_1.nil) {
+      check$data(valid4 = codegen_1.nil, $dataValid = codegen_1.nil) {
         if (!this.$data)
           return;
         const { gen, schemaCode, schemaType, def } = this;
         gen.if((0, codegen_1.or)((0, codegen_1._)`${schemaCode} === undefined`, $dataValid));
-        if (valid !== codegen_1.nil)
-          gen.assign(valid, true);
+        if (valid4 !== codegen_1.nil)
+          gen.assign(valid4, true);
         if (schemaType.length || def.validateSchema) {
           gen.elseIf(this.invalid$data());
           this.$dataError();
-          if (valid !== codegen_1.nil)
-            gen.assign(valid, false);
+          if (valid4 !== codegen_1.nil)
+            gen.assign(valid4, false);
         }
         gen.else();
       }
@@ -2737,12 +2737,12 @@ var require_validate = __commonJS({
           return codegen_1.nil;
         }
       }
-      subschema(appl, valid) {
+      subschema(appl, valid4) {
         const subschema = (0, subschema_1.getSubschema)(this.it, appl);
         (0, subschema_1.extendSubschemaData)(subschema, this.it, appl);
         (0, subschema_1.extendSubschemaMode)(subschema, appl);
         const nextContext = { ...this.it, ...subschema, items: void 0, props: void 0 };
-        subschemaCode(nextContext, valid);
+        subschemaCode(nextContext, valid4);
         return nextContext;
       }
       mergeEvaluated(schemaCxt, toName) {
@@ -2756,10 +2756,10 @@ var require_validate = __commonJS({
           it.items = util_1.mergeEvaluated.items(gen, schemaCxt.items, it.items, toName);
         }
       }
-      mergeValidEvaluated(schemaCxt, valid) {
+      mergeValidEvaluated(schemaCxt, valid4) {
         const { it, gen } = this;
         if (it.opts.unevaluated && (it.props !== true || it.items !== true)) {
-          gen.if(valid, () => this.mergeEvaluated(schemaCxt, codegen_1.Name));
+          gen.if(valid4, () => this.mergeEvaluated(schemaCxt, codegen_1.Name));
           return true;
         }
       }
@@ -4109,10 +4109,10 @@ var require_core = __commonJS({
         } else {
           v = this.compile(schemaKeyRef);
         }
-        const valid = v(data);
+        const valid4 = v(data);
         if (!("$async" in v))
           this.errors = v.errors;
-        return valid;
+        return valid4;
       }
       compile(schema, _meta) {
         const sch = this._addSchema(schema, _meta);
@@ -4209,15 +4209,15 @@ var require_core = __commonJS({
           this.errors = null;
           return true;
         }
-        const valid = this.validate($schema, schema);
-        if (!valid && throwOrLogError) {
+        const valid4 = this.validate($schema, schema);
+        if (!valid4 && throwOrLogError) {
           const message = "schema is invalid: " + this.errorsText();
           if (this.opts.validateSchema === "log")
             this.logger.error(message);
           else
             throw new Error(message);
         }
-        return valid;
+        return valid4;
       }
       // Get compiled schema by `key` or `ref`.
       // (`key` that was passed to `addSchema` or full schema reference - `schema.$id` or resolved id)
@@ -4610,16 +4610,16 @@ var require_ref = __commonJS({
         }
         function inlineRefSchema(sch) {
           const schName = gen.scopeValue("schema", opts.code.source === true ? { ref: sch, code: (0, codegen_1.stringify)(sch) } : { ref: sch });
-          const valid = gen.name("valid");
+          const valid4 = gen.name("valid");
           const schCxt = cxt.subschema({
             schema: sch,
             dataTypes: [],
             schemaPath: codegen_1.nil,
             topSchemaRef: schName,
             errSchemaPath: $ref
-          }, valid);
+          }, valid4);
           cxt.mergeEvaluated(schCxt);
-          cxt.ok(valid);
+          cxt.ok(valid4);
         }
       }
     };
@@ -4639,19 +4639,19 @@ var require_ref = __commonJS({
       function callAsyncRef() {
         if (!env.$async)
           throw new Error("async schema referenced by sync schema");
-        const valid = gen.let("valid");
+        const valid4 = gen.let("valid");
         gen.try(() => {
           gen.code((0, codegen_1._)`await ${(0, code_1.callValidateCode)(cxt, v, passCxt)}`);
           addEvaluatedFrom(v);
           if (!allErrors)
-            gen.assign(valid, true);
+            gen.assign(valid4, true);
         }, (e) => {
           gen.if((0, codegen_1._)`!(${e} instanceof ${it.ValidationError})`, () => gen.throw(e));
           addErrorsFrom(e);
           if (!allErrors)
-            gen.assign(valid, false);
+            gen.assign(valid4, false);
         });
-        cxt.ok(valid);
+        cxt.ok(valid4);
       }
       function callSyncRef() {
         cxt.result((0, code_1.callValidateCode)(cxt, v, passCxt), () => addEvaluatedFrom(v), () => addErrorsFrom(v));
@@ -4856,9 +4856,9 @@ var require_pattern = __commonJS({
         if ($data) {
           const { regExp } = it.opts.code;
           const regExpCode = regExp.code === "new RegExp" ? (0, codegen_1._)`new RegExp` : (0, util_1.useFunc)(gen, regExp);
-          const valid = gen.let("valid");
-          gen.try(() => gen.assign(valid, (0, codegen_1._)`${regExpCode}(${schemaCode}, ${u}).test(${data})`), () => gen.assign(valid, false));
-          cxt.fail$data((0, codegen_1._)`!${valid}`);
+          const valid4 = gen.let("valid");
+          gen.try(() => gen.assign(valid4, (0, codegen_1._)`${regExpCode}(${schemaCode}, ${u}).test(${data})`), () => gen.assign(valid4, false));
+          cxt.fail$data((0, codegen_1._)`!${valid4}`);
         } else {
           const regExp = (0, code_1.usePattern)(cxt, schema);
           cxt.fail$data((0, codegen_1._)`!${regExp}.test(${data})`);
@@ -4949,9 +4949,9 @@ var require_required = __commonJS({
         function exitOnErrorMode() {
           const missing = gen.let("missing");
           if (useLoop || $data) {
-            const valid = gen.let("valid", true);
-            cxt.block$data(valid, () => loopUntilMissing(missing, valid));
-            cxt.ok(valid);
+            const valid4 = gen.let("valid", true);
+            cxt.block$data(valid4, () => loopUntilMissing(missing, valid4));
+            cxt.ok(valid4);
           } else {
             gen.if((0, code_1.checkMissingProp)(cxt, schema, missing));
             (0, code_1.reportMissingProp)(cxt, missing);
@@ -4964,11 +4964,11 @@ var require_required = __commonJS({
             gen.if((0, code_1.noPropertyInData)(gen, data, prop, opts.ownProperties), () => cxt.error());
           });
         }
-        function loopUntilMissing(missing, valid) {
+        function loopUntilMissing(missing, valid4) {
           cxt.setParams({ missingProperty: missing });
           gen.forOf(missing, schemaCode, () => {
-            gen.assign(valid, (0, code_1.propertyInData)(gen, data, missing, opts.ownProperties));
-            gen.if((0, codegen_1.not)(valid), () => {
+            gen.assign(valid4, (0, code_1.propertyInData)(gen, data, missing, opts.ownProperties));
+            gen.if((0, codegen_1.not)(valid4), () => {
               cxt.error();
               gen.break();
             });
@@ -5043,15 +5043,15 @@ var require_uniqueItems = __commonJS({
         const { gen, data, $data, schema, parentSchema, schemaCode, it } = cxt;
         if (!$data && !schema)
           return;
-        const valid = gen.let("valid");
+        const valid4 = gen.let("valid");
         const itemTypes = parentSchema.items ? (0, dataType_1.getSchemaTypes)(parentSchema.items) : [];
-        cxt.block$data(valid, validateUniqueItems, (0, codegen_1._)`${schemaCode} === false`);
-        cxt.ok(valid);
+        cxt.block$data(valid4, validateUniqueItems, (0, codegen_1._)`${schemaCode} === false`);
+        cxt.ok(valid4);
         function validateUniqueItems() {
           const i = gen.let("i", (0, codegen_1._)`${data}.length`);
           const j = gen.let("j");
           cxt.setParams({ i, j });
-          gen.assign(valid, true);
+          gen.assign(valid4, true);
           gen.if((0, codegen_1._)`${i} > 1`, () => (canOptimize() ? loopN : loopN2)(i, j));
         }
         function canOptimize() {
@@ -5069,7 +5069,7 @@ var require_uniqueItems = __commonJS({
             gen.if((0, codegen_1._)`typeof ${indices}[${item}] == "number"`, () => {
               gen.assign(j, (0, codegen_1._)`${indices}[${item}]`);
               cxt.error();
-              gen.assign(valid, false).break();
+              gen.assign(valid4, false).break();
             }).code((0, codegen_1._)`${indices}[${item}] = ${i}`);
           });
         }
@@ -5078,7 +5078,7 @@ var require_uniqueItems = __commonJS({
           const outer = gen.name("outer");
           gen.label(outer).for((0, codegen_1._)`;${i}--;`, () => gen.for((0, codegen_1._)`${j} = ${i}; ${j}--;`, () => gen.if((0, codegen_1._)`${eql}(${data}[${i}], ${data}[${j}])`, () => {
             cxt.error();
-            gen.assign(valid, false).break(outer);
+            gen.assign(valid4, false).break(outer);
           })));
         }
       }
@@ -5140,20 +5140,20 @@ var require_enum = __commonJS({
         const useLoop = schema.length >= it.opts.loopEnum;
         let eql;
         const getEql = () => eql !== null && eql !== void 0 ? eql : eql = (0, util_1.useFunc)(gen, equal_1.default);
-        let valid;
+        let valid4;
         if (useLoop || $data) {
-          valid = gen.let("valid");
-          cxt.block$data(valid, loopEnum);
+          valid4 = gen.let("valid");
+          cxt.block$data(valid4, loopEnum);
         } else {
           if (!Array.isArray(schema))
             throw new Error("ajv implementation error");
           const vSchema = gen.const("vSchema", schemaCode);
-          valid = (0, codegen_1.or)(...schema.map((_x, i) => equalCode(vSchema, i)));
+          valid4 = (0, codegen_1.or)(...schema.map((_x, i) => equalCode(vSchema, i)));
         }
-        cxt.pass(valid);
+        cxt.pass(valid4);
         function loopEnum() {
-          gen.assign(valid, false);
-          gen.forOf("v", schemaCode, (v) => gen.if((0, codegen_1._)`${getEql()}(${data}, ${v})`, () => gen.assign(valid, true).break()));
+          gen.assign(valid4, false);
+          gen.forOf("v", schemaCode, (v) => gen.if((0, codegen_1._)`${getEql()}(${data}, ${v})`, () => gen.assign(valid4, true).break()));
         }
         function equalCode(vSchema, i) {
           const sch = schema[i];
@@ -5239,15 +5239,15 @@ var require_additionalItems = __commonJS({
         cxt.setParams({ len: items.length });
         cxt.pass((0, codegen_1._)`${len} <= ${items.length}`);
       } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-        const valid = gen.var("valid", (0, codegen_1._)`${len} <= ${items.length}`);
-        gen.if((0, codegen_1.not)(valid), () => validateItems(valid));
-        cxt.ok(valid);
+        const valid4 = gen.var("valid", (0, codegen_1._)`${len} <= ${items.length}`);
+        gen.if((0, codegen_1.not)(valid4), () => validateItems(valid4));
+        cxt.ok(valid4);
       }
-      function validateItems(valid) {
+      function validateItems(valid4) {
         gen.forRange("i", items.length, len, (i) => {
-          cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid);
+          cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid4);
           if (!it.allErrors)
-            gen.if((0, codegen_1.not)(valid), () => gen.break());
+            gen.if((0, codegen_1.not)(valid4), () => gen.break());
         });
       }
     }
@@ -5286,7 +5286,7 @@ var require_items = __commonJS({
       if (it.opts.unevaluated && schArr.length && it.items !== true) {
         it.items = util_1.mergeEvaluated.items(gen, schArr.length, it.items);
       }
-      const valid = gen.name("valid");
+      const valid4 = gen.name("valid");
       const len = gen.const("len", (0, codegen_1._)`${data}.length`);
       schArr.forEach((sch, i) => {
         if ((0, util_1.alwaysValidSchema)(it, sch))
@@ -5295,8 +5295,8 @@ var require_items = __commonJS({
           keyword,
           schemaProp: i,
           dataProp: i
-        }, valid));
-        cxt.ok(valid);
+        }, valid4));
+        cxt.ok(valid4);
       });
       function checkStrictTuple(sch) {
         const { opts, errSchemaPath } = it;
@@ -5413,18 +5413,18 @@ var require_contains = __commonJS({
           return;
         }
         it.items = true;
-        const valid = gen.name("valid");
+        const valid4 = gen.name("valid");
         if (max === void 0 && min === 1) {
-          validateItems(valid, () => gen.if(valid, () => gen.break()));
+          validateItems(valid4, () => gen.if(valid4, () => gen.break()));
         } else if (min === 0) {
-          gen.let(valid, true);
+          gen.let(valid4, true);
           if (max !== void 0)
             gen.if((0, codegen_1._)`${data}.length > 0`, validateItemsWithCount);
         } else {
-          gen.let(valid, false);
+          gen.let(valid4, false);
           validateItemsWithCount();
         }
-        cxt.result(valid, () => cxt.reset());
+        cxt.result(valid4, () => cxt.reset());
         function validateItemsWithCount() {
           const schValid = gen.name("_valid");
           const count = gen.let("count", 0);
@@ -5444,13 +5444,13 @@ var require_contains = __commonJS({
         function checkLimits(count) {
           gen.code((0, codegen_1._)`${count}++`);
           if (max === void 0) {
-            gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid, true).break());
+            gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid4, true).break());
           } else {
-            gen.if((0, codegen_1._)`${count} > ${max}`, () => gen.assign(valid, false).break());
+            gen.if((0, codegen_1._)`${count} > ${max}`, () => gen.assign(valid4, false).break());
             if (min === 1)
-              gen.assign(valid, true);
+              gen.assign(valid4, true);
             else
-              gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid, true));
+              gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid4, true));
           }
         }
       }
@@ -5532,20 +5532,20 @@ var require_dependencies = __commonJS({
     exports.validatePropertyDeps = validatePropertyDeps;
     function validateSchemaDeps(cxt, schemaDeps = cxt.schema) {
       const { gen, data, keyword, it } = cxt;
-      const valid = gen.name("valid");
+      const valid4 = gen.name("valid");
       for (const prop in schemaDeps) {
         if ((0, util_1.alwaysValidSchema)(it, schemaDeps[prop]))
           continue;
         gen.if(
           (0, code_1.propertyInData)(gen, data, prop, it.opts.ownProperties),
           () => {
-            const schCxt = cxt.subschema({ keyword, schemaProp: prop }, valid);
-            cxt.mergeValidEvaluated(schCxt, valid);
+            const schCxt = cxt.subschema({ keyword, schemaProp: prop }, valid4);
+            cxt.mergeValidEvaluated(schCxt, valid4);
           },
-          () => gen.var(valid, true)
+          () => gen.var(valid4, true)
           // TODO var
         );
-        cxt.ok(valid);
+        cxt.ok(valid4);
       }
     }
     exports.validateSchemaDeps = validateSchemaDeps;
@@ -5573,7 +5573,7 @@ var require_propertyNames = __commonJS({
         const { gen, schema, data, it } = cxt;
         if ((0, util_1.alwaysValidSchema)(it, schema))
           return;
-        const valid = gen.name("valid");
+        const valid4 = gen.name("valid");
         gen.forIn("key", data, (key) => {
           cxt.setParams({ propertyName: key });
           cxt.subschema({
@@ -5582,14 +5582,14 @@ var require_propertyNames = __commonJS({
             dataTypes: ["string"],
             propertyName: key,
             compositeRule: true
-          }, valid);
-          gen.if((0, codegen_1.not)(valid), () => {
+          }, valid4);
+          gen.if((0, codegen_1.not)(valid4), () => {
             cxt.error(true);
             if (!it.allErrors)
               gen.break();
           });
         });
-        cxt.ok(valid);
+        cxt.ok(valid4);
       }
     };
     exports.default = def;
@@ -5667,21 +5667,21 @@ var require_additionalProperties = __commonJS({
             return;
           }
           if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-            const valid = gen.name("valid");
+            const valid4 = gen.name("valid");
             if (opts.removeAdditional === "failing") {
-              applyAdditionalSchema(key, valid, false);
-              gen.if((0, codegen_1.not)(valid), () => {
+              applyAdditionalSchema(key, valid4, false);
+              gen.if((0, codegen_1.not)(valid4), () => {
                 cxt.reset();
                 deleteAdditional(key);
               });
             } else {
-              applyAdditionalSchema(key, valid);
+              applyAdditionalSchema(key, valid4);
               if (!allErrors)
-                gen.if((0, codegen_1.not)(valid), () => gen.break());
+                gen.if((0, codegen_1.not)(valid4), () => gen.break());
             }
           }
         }
-        function applyAdditionalSchema(key, valid, errors) {
+        function applyAdditionalSchema(key, valid4, errors) {
           const subschema = {
             keyword: "additionalProperties",
             dataProp: key,
@@ -5694,7 +5694,7 @@ var require_additionalProperties = __commonJS({
               allErrors: false
             });
           }
-          cxt.subschema(subschema, valid);
+          cxt.subschema(subschema, valid4);
         }
       }
     };
@@ -5730,7 +5730,7 @@ var require_properties = __commonJS({
         const properties = allProps.filter((p) => !(0, util_1.alwaysValidSchema)(it, schema[p]));
         if (properties.length === 0)
           return;
-        const valid = gen.name("valid");
+        const valid4 = gen.name("valid");
         for (const prop of properties) {
           if (hasDefault(prop)) {
             applyPropertySchema(prop);
@@ -5738,11 +5738,11 @@ var require_properties = __commonJS({
             gen.if((0, code_1.propertyInData)(gen, data, prop, it.opts.ownProperties));
             applyPropertySchema(prop);
             if (!it.allErrors)
-              gen.else().var(valid, true);
+              gen.else().var(valid4, true);
             gen.endIf();
           }
           cxt.it.definedProperties.add(prop);
-          cxt.ok(valid);
+          cxt.ok(valid4);
         }
         function hasDefault(prop) {
           return it.opts.useDefaults && !it.compositeRule && schema[prop].default !== void 0;
@@ -5752,7 +5752,7 @@ var require_properties = __commonJS({
             keyword: "properties",
             schemaProp: prop,
             dataProp: prop
-          }, valid);
+          }, valid4);
         }
       }
     };
@@ -5782,7 +5782,7 @@ var require_patternProperties = __commonJS({
           return;
         }
         const checkProperties = opts.strictSchema && !opts.allowMatchingProperties && parentSchema.properties;
-        const valid = gen.name("valid");
+        const valid4 = gen.name("valid");
         if (it.props !== true && !(it.props instanceof codegen_1.Name)) {
           it.props = (0, util_2.evaluatedPropsToName)(gen, it.props);
         }
@@ -5795,9 +5795,9 @@ var require_patternProperties = __commonJS({
             if (it.allErrors) {
               validateProperties(pat);
             } else {
-              gen.var(valid, true);
+              gen.var(valid4, true);
               validateProperties(pat);
-              gen.if(valid);
+              gen.if(valid4);
             }
           }
         }
@@ -5818,12 +5818,12 @@ var require_patternProperties = __commonJS({
                   schemaProp: pat,
                   dataProp: key,
                   dataPropType: util_2.Type.Str
-                }, valid);
+                }, valid4);
               }
               if (it.opts.unevaluated && props !== true) {
                 gen.assign((0, codegen_1._)`${props}[${key}]`, true);
               } else if (!alwaysValid && !it.allErrors) {
-                gen.if((0, codegen_1.not)(valid), () => gen.break());
+                gen.if((0, codegen_1.not)(valid4), () => gen.break());
               }
             });
           });
@@ -5850,14 +5850,14 @@ var require_not = __commonJS({
           cxt.fail();
           return;
         }
-        const valid = gen.name("valid");
+        const valid4 = gen.name("valid");
         cxt.subschema({
           keyword: "not",
           compositeRule: true,
           createErrors: false,
           allErrors: false
-        }, valid);
-        cxt.failResult(valid, () => cxt.reset(), () => cxt.error());
+        }, valid4);
+        cxt.failResult(valid4, () => cxt.reset(), () => cxt.error());
       },
       error: { message: "must NOT be valid" }
     };
@@ -5905,12 +5905,12 @@ var require_oneOf = __commonJS({
         if (it.opts.discriminator && parentSchema.discriminator)
           return;
         const schArr = schema;
-        const valid = gen.let("valid", false);
+        const valid4 = gen.let("valid", false);
         const passing = gen.let("passing", null);
         const schValid = gen.name("_valid");
         cxt.setParams({ passing });
         gen.block(validateOneOf);
-        cxt.result(valid, () => cxt.reset(), () => cxt.error(true));
+        cxt.result(valid4, () => cxt.reset(), () => cxt.error(true));
         function validateOneOf() {
           schArr.forEach((sch, i) => {
             let schCxt;
@@ -5924,10 +5924,10 @@ var require_oneOf = __commonJS({
               }, schValid);
             }
             if (i > 0) {
-              gen.if((0, codegen_1._)`${schValid} && ${valid}`).assign(valid, false).assign(passing, (0, codegen_1._)`[${passing}, ${i}]`).else();
+              gen.if((0, codegen_1._)`${schValid} && ${valid4}`).assign(valid4, false).assign(passing, (0, codegen_1._)`[${passing}, ${i}]`).else();
             }
             gen.if(schValid, () => {
-              gen.assign(valid, true);
+              gen.assign(valid4, true);
               gen.assign(passing, i);
               if (schCxt)
                 cxt.mergeEvaluated(schCxt, codegen_1.Name);
@@ -5953,12 +5953,12 @@ var require_allOf = __commonJS({
         const { gen, schema, it } = cxt;
         if (!Array.isArray(schema))
           throw new Error("ajv implementation error");
-        const valid = gen.name("valid");
+        const valid4 = gen.name("valid");
         schema.forEach((sch, i) => {
           if ((0, util_1.alwaysValidSchema)(it, sch))
             return;
-          const schCxt = cxt.subschema({ keyword: "allOf", schemaProp: i }, valid);
-          cxt.ok(valid);
+          const schCxt = cxt.subschema({ keyword: "allOf", schemaProp: i }, valid4);
+          cxt.ok(valid4);
           cxt.mergeEvaluated(schCxt);
         });
       }
@@ -5992,7 +5992,7 @@ var require_if = __commonJS({
         const hasElse = hasSchema(it, "else");
         if (!hasThen && !hasElse)
           return;
-        const valid = gen.let("valid", true);
+        const valid4 = gen.let("valid", true);
         const schValid = gen.name("_valid");
         validateIf();
         cxt.reset();
@@ -6005,7 +6005,7 @@ var require_if = __commonJS({
         } else {
           gen.if((0, codegen_1.not)(schValid), validateClause("else"));
         }
-        cxt.pass(valid, () => cxt.error(true));
+        cxt.pass(valid4, () => cxt.error(true));
         function validateIf() {
           const schCxt = cxt.subschema({
             keyword: "if",
@@ -6018,8 +6018,8 @@ var require_if = __commonJS({
         function validateClause(keyword, ifClause) {
           return () => {
             const schCxt = cxt.subschema({ keyword }, schValid);
-            gen.assign(valid, schValid);
-            cxt.mergeValidEvaluated(schCxt, valid);
+            gen.assign(valid4, schValid);
+            cxt.mergeValidEvaluated(schCxt, valid4);
             if (ifClause)
               gen.assign(ifClause, (0, codegen_1._)`${keyword}`);
             else
@@ -6159,22 +6159,22 @@ var require_dynamicRef = __commonJS({
       if (it.allErrors) {
         _dynamicRef();
       } else {
-        const valid = gen.let("valid", false);
-        _dynamicRef(valid);
-        cxt.ok(valid);
+        const valid4 = gen.let("valid", false);
+        _dynamicRef(valid4);
+        cxt.ok(valid4);
       }
-      function _dynamicRef(valid) {
+      function _dynamicRef(valid4) {
         if (it.schemaEnv.root.dynamicAnchors[anchor]) {
           const v = gen.let("_v", (0, codegen_1._)`${names_1.default.dynamicAnchors}${(0, codegen_1.getProperty)(anchor)}`);
-          gen.if(v, _callRef(v, valid), _callRef(it.validateName, valid));
+          gen.if(v, _callRef(v, valid4), _callRef(it.validateName, valid4));
         } else {
-          _callRef(it.validateName, valid)();
+          _callRef(it.validateName, valid4)();
         }
       }
-      function _callRef(validate, valid) {
-        return valid ? () => gen.block(() => {
+      function _callRef(validate, valid4) {
+        return valid4 ? () => gen.block(() => {
           (0, ref_1.callRef)(cxt, validate);
-          gen.let(valid, true);
+          gen.let(valid4, true);
         }) : () => (0, ref_1.callRef)(cxt, validate);
       }
     }
@@ -6338,14 +6338,14 @@ var require_unevaluatedProperties = __commonJS({
             return;
           }
           if (!(0, util_1.alwaysValidSchema)(it, schema)) {
-            const valid = gen.name("valid");
+            const valid4 = gen.name("valid");
             cxt.subschema({
               keyword: "unevaluatedProperties",
               dataProp: key,
               dataPropType: util_1.Type.Str
-            }, valid);
+            }, valid4);
             if (!allErrors)
-              gen.if((0, codegen_1.not)(valid), () => gen.break());
+              gen.if((0, codegen_1.not)(valid4), () => gen.break());
           }
         }
         function unevaluatedDynamic(evaluatedProps, key) {
@@ -6391,16 +6391,16 @@ var require_unevaluatedItems = __commonJS({
           cxt.setParams({ len: items });
           cxt.fail((0, codegen_1._)`${len} > ${items}`);
         } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-          const valid = gen.var("valid", (0, codegen_1._)`${len} <= ${items}`);
-          gen.if((0, codegen_1.not)(valid), () => validateItems(valid, items));
-          cxt.ok(valid);
+          const valid4 = gen.var("valid", (0, codegen_1._)`${len} <= ${items}`);
+          gen.if((0, codegen_1.not)(valid4), () => validateItems(valid4, items));
+          cxt.ok(valid4);
         }
         it.items = true;
-        function validateItems(valid, from) {
+        function validateItems(valid4, from) {
           gen.forRange("i", from, len, (i) => {
-            cxt.subschema({ keyword: "unevaluatedItems", dataProp: i, dataPropType: util_1.Type.Num }, valid);
+            cxt.subschema({ keyword: "unevaluatedItems", dataProp: i, dataPropType: util_1.Type.Num }, valid4);
             if (!it.allErrors)
-              gen.if((0, codegen_1.not)(valid), () => gen.break());
+              gen.if((0, codegen_1.not)(valid4), () => gen.break());
           });
         }
       }
@@ -6619,16 +6619,16 @@ var require_discriminator = __commonJS({
           throw new Error("discriminator: mapping is not supported");
         if (!oneOf)
           throw new Error("discriminator: requires oneOf keyword");
-        const valid = gen.let("valid", false);
+        const valid4 = gen.let("valid", false);
         const tag = gen.const("tag", (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(tagName)}`);
         gen.if((0, codegen_1._)`typeof ${tag} == "string"`, () => validateMapping(), () => cxt.error(false, { discrError: types_1.DiscrError.Tag, tag, tagName }));
-        cxt.ok(valid);
+        cxt.ok(valid4);
         function validateMapping() {
           const mapping = getMapping();
           gen.if(false);
           for (const tagValue in mapping) {
             gen.elseIf((0, codegen_1._)`${tag} === ${tagValue}`);
-            gen.assign(valid, applyTagSchema(mapping[tagValue]));
+            gen.assign(valid4, applyTagSchema(mapping[tagValue]));
           }
           gen.else();
           cxt.error(false, { discrError: types_1.DiscrError.Mapping, tag, tagName });
@@ -9126,14 +9126,14 @@ var BASE_TEN_WORDS = {
   }
 };
 function baseTenHowTo(raw) {
-  const words2 = BASE_TEN_WORDS[baseTenLanguage(raw)];
-  return words2.howTo[raw?.columns === 3 ? 1 : 0];
+  const words3 = BASE_TEN_WORDS[baseTenLanguage(raw)];
+  return words3.howTo[raw?.columns === 3 ? 1 : 0];
 }
 function baseTenRefusalText(reason, place, language = "en-US") {
-  const words2 = BASE_TEN_WORDS[language] ?? BASE_TEN_WORDS["en-US"];
-  const sentences = words2.refusal[reason];
+  const words3 = BASE_TEN_WORDS[language] ?? BASE_TEN_WORDS["en-US"];
+  const sentences = words3.refusal[reason];
   if (!sentences)
-    return words2.other;
+    return words3.other;
   return sentences[Math.min(Math.max(0, Number.isInteger(place) ? place : 0), sentences.length - 1)];
 }
 function baseTenChanges(before, after) {
@@ -9466,12 +9466,12 @@ var PLACE_VALUE_WORDS = {
   }
 };
 function placeValueHowTo(raw) {
-  const words2 = PLACE_VALUE_WORDS[placeValueLanguage(raw)];
-  return words2.howTo[raw?.mode === "apart" ? "apart" : "build"];
+  const words3 = PLACE_VALUE_WORDS[placeValueLanguage(raw)];
+  return words3.howTo[raw?.mode === "apart" ? "apart" : "build"];
 }
 function placeValueRefusalText(reason, language = "en-US") {
-  const words2 = PLACE_VALUE_WORDS[language] ?? PLACE_VALUE_WORDS["en-US"];
-  return words2.refusal[reason] ?? words2.other;
+  const words3 = PLACE_VALUE_WORDS[language] ?? PLACE_VALUE_WORDS["en-US"];
+  return words3.refusal[reason] ?? words3.other;
 }
 var DISK = 30;
 var GAP = 4;
@@ -9996,15 +9996,15 @@ var PLACE_VALUE_TRADE_WORDS = {
   }
 };
 function placeValueTradeHowTo(raw) {
-  const words2 = PLACE_VALUE_TRADE_WORDS[placeValueTradeLanguage(raw)];
-  return raw?.operation === "subtract" ? words2.howto.sub : words2.howto.add;
+  const words3 = PLACE_VALUE_TRADE_WORDS[placeValueTradeLanguage(raw)];
+  return raw?.operation === "subtract" ? words3.howto.sub : words3.howto.add;
 }
 function placeValueTradeRefusalText(state, tap2, language = "en-US") {
-  const words2 = PLACE_VALUE_TRADE_WORDS[language] ?? PLACE_VALUE_TRADE_WORDS["en-US"];
+  const words3 = PLACE_VALUE_TRADE_WORDS[language] ?? PLACE_VALUE_TRADE_WORDS["en-US"];
   const result = applyPlaceValueTradeTap(state, tap2);
   if (result.ok)
     return "";
-  const r = words2.refusal;
+  const r = words3.refusal;
   switch (result.reason) {
     case "not_enough":
       return r.not_enough(result.have, result.need);
@@ -10022,7 +10022,7 @@ function placeValueTradeRefusalText(state, tap2, language = "en-US") {
     case "demonstrating":
       return r[result.reason];
     default:
-      return words2.other;
+      return words3.other;
   }
 }
 
@@ -10237,14 +10237,14 @@ var MAKE_TEN_WORDS = {
   }
 };
 function makeTenRich(sentence, problem, language = "en-US") {
-  const words2 = MAKE_TEN_WORDS[language] ?? MAKE_TEN_WORDS["en-US"];
+  const words3 = MAKE_TEN_WORDS[language] ?? MAKE_TEN_WORDS["en-US"];
   const give = makeTenGiver(problem), keep = problem.big;
   const cap = (word) => word.charAt(0).toUpperCase() + word.slice(1);
   return sentence.split(/(\{[cK]\})/u).filter(Boolean).map((part) => {
     if (part === "{c}")
-      return { word: words2.colour[give], frame: give };
+      return { word: words3.colour[give], frame: give };
     if (part === "{K}")
-      return { word: cap(words2.colour[keep]), frame: keep };
+      return { word: cap(words3.colour[keep]), frame: keep };
     return part;
   });
 }
@@ -10254,8 +10254,8 @@ function makeTenHowTo(raw) {
   return makeTenPlain(makeTenRich(MAKE_TEN_WORDS[language].fixedHowTo, makeTenState(raw).problem, language));
 }
 function makeTenRefusalRich(state, reason, language = "en-US") {
-  const words2 = MAKE_TEN_WORDS[language] ?? MAKE_TEN_WORDS["en-US"];
-  const sentence = words2.refusal[reason] ?? words2.refusal.none;
+  const words3 = MAKE_TEN_WORDS[language] ?? MAKE_TEN_WORDS["en-US"];
+  const sentence = words3.refusal[reason] ?? words3.refusal.none;
   return makeTenRich(sentence, state.problem, language);
 }
 var makeTenRefusalText = (state, reason, language = "en-US") => makeTenPlain(makeTenRefusalRich(state, reason, language));
@@ -10300,8 +10300,8 @@ function placeValueTimesTenPlaceOfUnit(value) {
   const d = placeValueTimesTenOneDigit(value);
   return d && d.digit === 1 ? d.place : void 0;
 }
-function placeValueTimesTenProblem(amount, target, start) {
-  let A = amount, T = target;
+function placeValueTimesTenProblem(amount2, target, start) {
+  let A = amount2, T = target;
   const ok = (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
   if (!ok(A) || !ok(T) || start !== void 0 && !ok(start))
     return { fault: "unreadable" };
@@ -10359,9 +10359,9 @@ function finish(p) {
 }
 var isFault = (p) => "fault" in p;
 var placeValueTimesTenShapeOf = (p) => ({ question: p.question, toward: p.dir < 0 ? "right" : "left", apart: p.g });
-function placeValueTimesTenStartUnit(shape, amount, target) {
+function placeValueTimesTenStartUnit(shape, amount2, target) {
   if (shape.question === "times") {
-    const large = placeValueTimesTenOneDigit(Math.max(amount, target));
+    const large = placeValueTimesTenOneDigit(Math.max(amount2, target));
     return large ? unit(large.place) : void 0;
   }
   const t = placeValueTimesTenPlaceOfUnit(target);
@@ -10370,15 +10370,15 @@ function placeValueTimesTenStartUnit(shape, amount, target) {
   const s = shape.toward === "right" ? t + shape.apart : t - shape.apart;
   return s >= PLACE_VALUE_TIMES_TEN_MIN_PLACE && s <= PLACE_VALUE_TIMES_TEN_MAX_PLACE ? unit(s) : void 0;
 }
-function placeValueTimesTenProblemOfShape(shape, amount, target) {
-  const start = placeValueTimesTenStartUnit(shape, amount, target);
+function placeValueTimesTenProblemOfShape(shape, amount2, target) {
+  const start = placeValueTimesTenStartUnit(shape, amount2, target);
   if (start === void 0) {
-    const other = placeValueTimesTenProblem(amount, target);
+    const other = placeValueTimesTenProblem(amount2, target);
     if (!isFault(other))
       return { fault: "not_same_shape" };
     return { fault: shape.question === "times" ? other.fault : "start_not_unit" };
   }
-  const found = placeValueTimesTenProblem(amount, target, shape.question === "times" ? void 0 : start);
+  const found = placeValueTimesTenProblem(amount2, target, shape.question === "times" ? void 0 : start);
   if (isFault(found))
     return found;
   const p = shape.question === "times" ? digitOneTimesPair(found) ?? found : found;
@@ -10387,8 +10387,8 @@ function placeValueTimesTenProblemOfShape(shape, amount, target) {
     return { fault: "not_same_shape" };
   return p;
 }
-function placeValueTimesTenDigitOnePair(amount, target) {
-  const large = placeValueTimesTenOneDigit(Math.max(amount, target)), small = placeValueTimesTenOneDigit(Math.min(amount, target));
+function placeValueTimesTenDigitOnePair(amount2, target) {
+  const large = placeValueTimesTenOneDigit(Math.max(amount2, target)), small = placeValueTimesTenOneDigit(Math.min(amount2, target));
   return !!large && !!small && large.digit === 1 && small.digit === 1 && small.place === large.place - 1 && large.place <= PLACE_VALUE_TIMES_TEN_MAX_PLACE;
 }
 function placeValueTimesTenUsesDigitOneTimes(raw, piles = []) {
@@ -10401,8 +10401,8 @@ function placeValueTimesTenUsesDigitOneTimes(raw, piles = []) {
     return pile && alias !== void 0 && typeof pile[alias] === "number" ? pile[alias] : content[field];
   };
   return [void 0, ...piles].some((pile) => {
-    const amount = at(pile, "amount"), target = at(pile, "target");
-    return typeof amount === "number" && typeof target === "number" && placeValueTimesTenDigitOnePair(amount, target);
+    const amount2 = at(pile, "amount"), target = at(pile, "target");
+    return typeof amount2 === "number" && typeof target === "number" && placeValueTimesTenDigitOnePair(amount2, target);
   });
 }
 function digitOneTimesPair(p) {
@@ -10525,9 +10525,9 @@ function wholeNumber5(raw, path, low, high, fail, what) {
   return raw;
 }
 var MAX_VALUE = 9 * unit(PLACE_VALUE_TIMES_TEN_MAX_PLACE);
-function placeValueTimesTenFaultText(fault, amount, target) {
-  const ok = typeof amount === "number" && typeof target === "number" && Number.isSafeInteger(amount) && Number.isSafeInteger(target) && amount >= 0 && target >= 0;
-  const pair = ok ? `${placeValueNumeral(amount)} and ${placeValueNumeral(target)}` : "These numbers";
+function placeValueTimesTenFaultText(fault, amount2, target) {
+  const ok = typeof amount2 === "number" && typeof target === "number" && Number.isSafeInteger(amount2) && Number.isSafeInteger(target) && amount2 >= 0 && target >= 0;
+  const pair = ok ? `${placeValueNumeral(amount2)} and ${placeValueNumeral(target)}` : "These numbers";
   switch (fault) {
     case "not_one_digit":
       return `${pair}: the amount is one digit in one place (500 for the 5 in 5,550; 0.3 for 3 tenths), never a whole numeral (not_one_digit)`;
@@ -10560,10 +10560,10 @@ var shapeOfContent = (content) => ({
 });
 function placeValueTimesTenContentProblem(raw) {
   const content = raw ?? {};
-  const amount = content.amount, target = content.target;
-  if (typeof amount !== "number" || typeof target !== "number")
+  const amount2 = content.amount, target = content.target;
+  if (typeof amount2 !== "number" || typeof target !== "number")
     return { fault: "unreadable" };
-  return placeValueTimesTenProblemOfShape(shapeOfContent(content), amount, target);
+  return placeValueTimesTenProblemOfShape(shapeOfContent(content), amount2, target);
 }
 function validatePlaceValueTimesTenContent(raw, path, fail, options = {}) {
   const content = record5(raw, path, fail);
@@ -10583,7 +10583,7 @@ function validatePlaceValueTimesTenContent(raw, path, fail, options = {}) {
   if (content.question === "times" && (content.toward !== "right" || content.apart !== 1))
     fail(`${path}/apart`, "A times pair breaks toward the right, one place apart");
   const low = options.boundValues ? 0 : 1;
-  const amount = wholeNumber5(content.amount, `${path}/amount`, low, MAX_VALUE, fail, "The amount (in thousandths)");
+  const amount2 = wholeNumber5(content.amount, `${path}/amount`, low, MAX_VALUE, fail, "The amount (in thousandths)");
   const target = wholeNumber5(content.target, `${path}/target`, low, MAX_VALUE, fail, "The target (in thousandths)");
   const countedIn = wholeNumber5(content.counted_in, `${path}/counted_in`, low, MAX_VALUE, fail, "Counted in (in thousandths)");
   const once = wholeNumber5(content.moved_once, `${path}/moved_once`, 0, PLACE_VALUE_TIMES_TEN_MAX_ROWS, fail, "The rows moved once");
@@ -10597,13 +10597,13 @@ function validatePlaceValueTimesTenContent(raw, path, fail, options = {}) {
     return;
   const problem = placeValueTimesTenContentProblem(content);
   if (isFault(problem))
-    fail(`${path}/${problem.fault === "not_same_shape" || problem.fault === "start_not_unit" ? "target" : "amount"}`, placeValueTimesTenFaultText(problem.fault, amount, target));
+    fail(`${path}/${problem.fault === "not_same_shape" || problem.fault === "start_not_unit" ? "target" : "amount"}`, placeValueTimesTenFaultText(problem.fault, amount2, target));
   const p = problem;
-  if (p.amount !== amount)
+  if (p.amount !== amount2)
     fail(`${path}/amount`, `A times pair is written larger first: amount ${p.amount}, target ${p.target}`);
   const rows = 2 ** p.n - 1;
   if ((once & ~rows) !== 0)
-    fail(`${path}/moved_once`, `${placeValueNumeral(amount)} has ${p.n} rows: no bit past row ${p.n} (at most ${rows})`);
+    fail(`${path}/moved_once`, `${placeValueNumeral(amount2)} has ${p.n} rows: no bit past row ${p.n} (at most ${rows})`);
   if ((twice & ~once) !== 0)
     fail(`${path}/moved_twice`, "A row moves twice only after it has moved once");
   const pathValues = placeValueTimesTenPath(p);
@@ -10727,8 +10727,8 @@ var PLACE_VALUE_TIMES_TEN_WORDS = {
 };
 var wordsOf = (language) => PLACE_VALUE_TIMES_TEN_WORDS[language] ?? PLACE_VALUE_TIMES_TEN_WORDS["en-US"];
 function placeValueTimesTenHowTo(raw) {
-  const words2 = wordsOf(placeValueTimesTenLanguage(raw));
-  return raw?.question === "times" ? words2.howto.times : words2.howto.count;
+  const words3 = wordsOf(placeValueTimesTenLanguage(raw));
+  return raw?.question === "times" ? words3.howto.times : words3.howto.count;
 }
 function placeValueTimesTenAnswerParts(p, language = "en-US") {
   const en = short2(language) === "en";
@@ -10749,7 +10749,7 @@ function placeValueTimesTenDoneText(p, language = "en-US") {
   return en ? `\u2713 ${A} = 10 \xD7 ${B}. The ${d} in ${A} is worth ten times the ${d} in ${B}; ${B} is 1/10 of ${A}.` : `\u2713 ${A} = 10 \xD7 ${B}\u3002${A} \u91CC\u7684 ${d} \u662F ${B} \u91CC\u7684 ${d} \u7684 10 \u500D\uFF1B${B} \u662F ${A} \u7684\u5341\u5206\u4E4B\u4E00\u3002`;
 }
 function placeValueTimesTenRefusalText(state, tap2, language = "en-US") {
-  const words2 = wordsOf(language), r = words2.refusal, p = state.problem;
+  const words3 = wordsOf(language), r = words3.refusal, p = state.problem;
   const result = applyPlaceValueTimesTenTap(state, tap2);
   if (result.ok)
     return "";
@@ -10766,7 +10766,7 @@ function placeValueTimesTenRefusalText(state, tap2, language = "en-US") {
     case "demonstrating":
       return r.demonstrating;
     default:
-      return words2.other;
+      return words3.other;
   }
 }
 var PLACE_VALUE_TIMES_TEN_GEOMETRY = { D: 30, G: 3, RP: 4, CP: 12, RH: 42, SQ: 106, SG: 8, NARROW: 150, POINT: 14, GAP: 8, EDGE: 12, HEAD: 34, LABEL: 22 };
@@ -11116,39 +11116,39 @@ function placeValueCompareHowTo(raw) {
   return wordsOf2(placeValueCompareLanguage(raw)).fixedHowTo;
 }
 function placeValueCompareRefusalText(state, tap2, language = "en-US") {
-  const words2 = wordsOf2(language);
+  const words3 = wordsOf2(language);
   const result = applyPlaceValueCompareTap(state, tap2);
   if (result.ok)
     return "";
   const { pair } = state, reason = result.reason;
   if (reason === "demonstrating")
-    return words2.refusal.demonstrating;
+    return words3.refusal.demonstrating;
   if (reason === "not_decided")
-    return words2.lock;
+    return words3.lock;
   if (reason === "not_true" || reason === "already_signed") {
     const sign = placeValueCompareSignAt(tap2.place);
     const [x, y] = placeValueCompareNumerals(pair, language);
-    return reason === "not_true" ? words2.refusal.not_true(x, sign, y) : placeValueCompareDoneText(pair, language);
+    return reason === "not_true" ? words3.refusal.not_true(x, sign, y) : placeValueCompareDoneText(pair, language);
   }
   const k = placeValueCompareTapColumn(state, tap2);
   if (k < 0)
-    return words2.other;
+    return words3.other;
   const name = nameOf(pair.columns[k], language), a = pair.da[k], b = pair.db[k];
   switch (reason) {
     case "left_unjudged":
-      return words2.refusal.left_unjudged(name, a, b, nameOf(pair.columns[state.marked], language));
+      return words3.refusal.left_unjudged(name, a, b, nameOf(pair.columns[state.marked], language));
     case "not_same":
     case "not_different":
     case "no_judgement":
-      return words2.refusal.not_judged(name, a, b);
+      return words3.refusal.not_judged(name, a, b);
     case "after_decided":
-      return words2.refusal.after_decided(nameOf(pair.place, language), name);
+      return words3.refusal.after_decided(nameOf(pair.place, language), name);
     case "already_decides":
-      return words2.refusal.already_decides(name, a, b);
+      return words3.refusal.already_decides(name, a, b);
     case "already_same":
-      return words2.refusal.already_same(name, a, b);
+      return words3.refusal.already_same(name, a, b);
     default:
-      return words2.other;
+      return words3.other;
   }
 }
 
@@ -11288,12 +11288,12 @@ function writtenFitLine(points, axes) {
   const reach = Math.max(Math.abs(axes.x.min), Math.abs(axes.x.max), axes.x.max - axes.x.min, 1e-12);
   const slopeDigits = Math.min(12, Math.max(WRITTEN_FIT_DECIMALS, Math.ceil(Math.log10(reach / tolerance) - 1e-9)));
   const heightDigits = Math.min(12, Math.max(WRITTEN_FIT_DECIMALS, Math.ceil(-Math.log10(tolerance / 2) - 1e-9)));
-  const round = (value, digits) => {
+  const round2 = (value, digits) => {
     const rounded = Number(value.toFixed(digits));
     return Object.is(rounded, -0) ? 0 : rounded;
   };
-  const slope = round(fit.slope, slopeDigits);
-  const height = round(my - slope * mx, heightDigits);
+  const slope = round2(fit.slope, slopeDigits);
+  const height = round2(my - slope * mx, heightDigits);
   return { slope, height, equation: writtenEquation(slope, height) };
 }
 
@@ -12136,7 +12136,7 @@ var SCATTER_PLOT_COMPONENT = {
   plugin: { id: "shared", version: SCATTER_PLOT_COMPONENT_PLUGIN_VERSION },
   meaning: "a scatter plot: points at x\u2013y pairs; points can be drawn one by one, with the line of best fit and a line fitted by eye",
   signature: SIGNATURE5,
-  labels: { shown: "\u753B\u51FA\u7684\u70B9\u6570", show_best_fit: "\u663E\u793A\u6700\u4F73\u62DF\u5408\u7EBF", show_own_line: "\u663E\u793A\u76EE\u6D4B\u62DF\u5408\u7EBF", show_table: "\u663E\u793A\u8868\u683C", own_slope: "\u659C\u7387", own_height: "\u4E2D\u95F4\u7684\u9AD8\u5EA6", pairs: "\u6BCF\u4E2A\u70B9\u7684 y" },
+  labels: { shown: "\u753B\u51FA\u7684\u70B9\u6570", show_best_fit: "\u6700\u4F73\u62DF\u5408", show_own_line: "\u76EE\u6D4B\u62DF\u5408", show_table: "\u663E\u793A\u8868\u683C", own_slope: "\u659C\u7387", own_height: "\u7EBF\u7684\u9AD8\u5EA6", pairs: "y \u503C" },
   valid(args) {
     const pairs = pairsOf(args);
     if (args.shown !== void 0 && Number(args.shown) > pairs.length)
@@ -12414,7 +12414,7 @@ var TEN_FRAME_COMPONENT = {
   plugin: { id: "math", version: COUNTERS_COMPONENTS_PLUGIN_VERSION },
   meaning: "counters in ten frames (or five frames) for one or two numbers up to 20 each, in two colours, the last ones crossed out",
   signature: SIGNATURE7,
-  labels: { first: "\u7B2C\u4E00\u79CD\u989C\u8272", second: "\u7B2C\u4E8C\u79CD\u989C\u8272", crossed: "\u5212\u6389\u7684\u4E2A\u6570", show_count: "\u5199\u51FA\u4E2A\u6570" },
+  labels: { first: "\u7EA2", second: "\u84DD", crossed: "\u5212\u6389", show_count: "\u5199\u51FA\u4E2A\u6570" },
   // Everything within the signature's allowed values is drawn (§1); more crossed out than there are counters is settled.
   valid: () => true,
   settle: settle7,
@@ -12430,6 +12430,244 @@ var TEN_FRAME_COMPONENT = {
   facts: facts6,
   tap
 };
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/tape-common.js
+var TAPE_COMPONENTS_PLUGIN_VERSION = "0.20.0";
+var TAPE_MAX = 1e4;
+var TAPE_LABEL_LENGTH = 24;
+var TAPE_UNIT_LENGTH = 12;
+var known = (value) => ({ value, unknown: false });
+var worked = (value) => ({ value, unknown: true });
+function inHundredths(value) {
+  return Math.abs(value * 100 - Math.round(value * 100)) < 1e-6 * Math.max(1, Math.abs(value));
+}
+var hundredths = (value) => Math.round(value * 100);
+function amountText(value) {
+  const exact = inHundredths(value);
+  let text3 = (Math.round(value * 100) / 100).toFixed(2);
+  if (text3.endsWith("00"))
+    text3 = text3.slice(0, -3);
+  else if (text3.endsWith("0"))
+    text3 = text3.slice(0, -1);
+  if (text3 === "-0")
+    text3 = "0";
+  return exact ? text3 : `\u2248 ${text3}`;
+}
+var withUnit = (text3, unit2) => unit2 && text3 ? `${text3} ${unit2}` : text3;
+function decimalsRefusal(entries) {
+  for (const [name, value] of entries) {
+    if (typeof value === "number" && Number.isFinite(value) && !inHundredths(value)) {
+      return { reason: `'${name}' is ${value}: amounts have at most two decimal places` };
+    }
+  }
+  return void 0;
+}
+function planTapeReach(numbers) {
+  const largest = Math.max(0, ...numbers);
+  const twice = 2 * largest;
+  const place = twice > 0 ? 10 ** Math.floor(Math.log10(twice) + 1e-9) : 1;
+  const max = Math.max(10, Math.min(TAPE_MAX, Math.ceil(twice / place - 1e-9) * place));
+  const nonzero = numbers.filter((value) => value !== 0).map(hundredths);
+  if (!nonzero.length)
+    return { max, step: 1 };
+  let step = 1;
+  while (step < 1e6 && nonzero.every((value) => value % (step * 10) === 0))
+    step *= 10;
+  while (step > 1 && step * 10 > max * 100)
+    step /= 10;
+  return { max, step: step / 100 };
+}
+function settleTapeReach(planned, previous) {
+  if (!previous || typeof previous.max !== "number" || typeof previous.step !== "number")
+    return { reach: planned, records: [] };
+  const before = { max: previous.max, step: previous.step };
+  const reach = { max: Math.max(before.max, planned.max), step: Math.min(before.step, planned.step) };
+  if (reach.max === before.max && reach.step === before.step)
+    return { reach: before, records: [] };
+  return { reach, records: [{ field: "reach", from: { ...before }, to: { ...reach }, reason: "a number the lesson set lies past the sliders' reach or between their steps" }] };
+}
+function heldAmount(value, step) {
+  if (typeof value !== "number" || !Number.isFinite(value))
+    return value;
+  const each = Math.max(1, hundredths(Number(step) > 0 ? Number(step) : 0.01));
+  return Math.round(value * 100 / each) * each / 100;
+}
+function tapeSlider(frame, min = "zero") {
+  const step = Number(frame.step) > 0 ? Number(frame.step) : 1;
+  return { type: "number", min: min === "zero" ? 0 : step, max: Number(frame.max), step };
+}
+var finiteOr = (value, fallback) => typeof value === "number" && Number.isFinite(value) ? value : fallback;
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/tape-plan.js
+var TAPE_WIDTH = 560;
+var TAPE_TEXT_ROW = 34;
+function tapeTextWidth(text3, size) {
+  let width = 0;
+  for (const character of text3) {
+    width += /[⺀-鿿豈-﫿＀-￯]/u.test(character) ? size : character === " " ? size * 0.3 : /[0-9.]/u.test(character) ? size * 0.56 : size * 0.62;
+  }
+  return width;
+}
+var TAPE_MIN_FONT = 10;
+function inTwo(text3) {
+  const characters = [...text3];
+  const middle = characters.length / 2;
+  let at = -1;
+  characters.forEach((character, index) => {
+    if (character === " " && (at < 0 || Math.abs(index - middle) < Math.abs(at - middle)))
+      at = index;
+  });
+  if (at > 0)
+    return [characters.slice(0, at).join(""), characters.slice(at + 1).join("")];
+  const cut = Math.ceil(middle);
+  return [characters.slice(0, cut).join(""), characters.slice(cut).join("")];
+}
+function fitText(text3, width, size) {
+  const fits = (lines) => Math.floor(Math.min(size, ...lines.map((line) => size * width / Math.max(1e-9, tapeTextWidth(line, size)))) * 10) / 10;
+  const one2 = fits([text3]);
+  if (one2 >= TAPE_MIN_FONT || [...text3].length < 2)
+    return { size: Math.max(TAPE_MIN_FONT, one2), lines: [text3] };
+  const two = inTwo(text3);
+  return { size: Math.max(TAPE_MIN_FONT, fits(two)), lines: two };
+}
+function labelColumn(labels, most) {
+  const named = labels.filter((label) => !!label);
+  if (!named.length)
+    return { column: 0, room: 0, size: 18 };
+  const column = Math.min(most, Math.max(...named.map((label) => tapeTextWidth(label, 18))) + 16);
+  const room2 = column - 16;
+  return { column, room: room2, size: Math.min(...named.map((label) => fitText(label, room2, 18).size)) };
+}
+var segmentFloor = (text3, size = 22) => Math.max(28, tapeTextWidth(text3, size) + 14);
+function barSegments(values, texts, track) {
+  const count = values.length;
+  const total = values.reduce((sum, value) => sum + Math.max(0, value), 0);
+  const natural = values.map((value) => total > 0 ? Math.max(0, value) / total * track : track / count);
+  const floors = texts.map((text3) => segmentFloor(text3));
+  const fixed = /* @__PURE__ */ new Set();
+  let widths = natural.slice();
+  for (; ; ) {
+    const free = values.map((_, index) => index).filter((index) => !fixed.has(index));
+    if (!free.length) {
+      const sum = floors.reduce((all, floor) => all + floor, 0);
+      widths = floors.map((floor) => floor / sum * track);
+      break;
+    }
+    const room2 = track - [...fixed].reduce((sum, index) => sum + floors[index], 0);
+    const freeTotal = free.reduce((sum, index) => sum + Math.max(0, values[index]), 0);
+    widths = values.map((value, index) => fixed.has(index) ? floors[index] : freeTotal > 0 ? Math.max(0, value) / freeTotal * room2 : room2 / free.length);
+    const narrow = free.filter((index) => widths[index] < floors[index] - 1e-9);
+    if (!narrow.length)
+      break;
+    for (const index of narrow)
+      fixed.add(index);
+  }
+  return { widths, widened: widths.map((width, index) => width > natural[index] + 0.5 ? index : -1).filter((index) => index >= 0) };
+}
+var PART_TRACK = { x: 40, width: TAPE_WIDTH - 80 };
+var PART_BAR = 52;
+var partText = (value) => value === null ? "?" : countText(value);
+function planPartWholeBar(picture) {
+  const wholeY = 14, partsY = wholeY + PART_BAR + 18;
+  let whole5, parts, widened = [];
+  if (picture.too_big) {
+    const part = picture.parts[0].value ?? 0, wholeValue = picture.whole.value ?? 0;
+    const wholeWidth = Math.min(PART_TRACK.width, Math.max(segmentFloor(partText(wholeValue)), part > 0 ? wholeValue / part * PART_TRACK.width : PART_TRACK.width));
+    whole5 = { x: PART_TRACK.x, y: wholeY, width: wholeWidth, height: PART_BAR };
+    parts = [{ x: PART_TRACK.x, y: partsY, width: PART_TRACK.width, height: PART_BAR }, null];
+  } else {
+    const values = picture.parts.map((part) => part.value ?? 0);
+    const cut = barSegments(values, picture.parts.map((part) => partText(part.value)), PART_TRACK.width);
+    widened = cut.widened;
+    whole5 = { x: PART_TRACK.x, y: wholeY, width: PART_TRACK.width, height: PART_BAR };
+    let x = PART_TRACK.x;
+    parts = cut.widths.map((width) => {
+      const box = { x, y: partsY, width, height: PART_BAR };
+      x += width;
+      return box;
+    });
+  }
+  let y = partsY + PART_BAR + 14;
+  const note = picture.given === "whole_and_part" ? { x: 0, y, width: TAPE_WIDTH, height: TAPE_TEXT_ROW } : void 0;
+  if (note)
+    y += note.height;
+  const facts13 = Array.from({ length: picture.parts.length === 2 ? 4 : 1 }, (_, index) => ({ x: 0, y: y + index * 30, width: TAPE_WIDTH, height: 30 }));
+  return { picture: "part_whole", layout: "bar", width: TAPE_WIDTH, height: y + facts13.length * 30 + 6, whole: whole5, parts, widened, ...note ? { note } : {}, facts: facts13 };
+}
+var cellText = (value) => value === null ? "?" : amountText(value);
+var FACTOR_FONT = 16;
+function spreadLabels(labels, low, high, font, gap = 8) {
+  const needed = labels.reduce((sum, label) => sum + label.width + gap, 0);
+  const scale = needed > high - low ? Math.max(10 / font, (high - low) / needed) : 1;
+  const widths = labels.map((label) => label.width * scale);
+  const order = labels.map((_, index) => index).sort((a, b) => labels[a].x - labels[b].x || a - b);
+  const at = labels.map((label) => label.x);
+  let previous;
+  for (const index of order) {
+    at[index] = Math.max(at[index], low + widths[index] / 2);
+    if (previous !== void 0)
+      at[index] = Math.max(at[index], at[previous] + (widths[previous] + widths[index]) / 2 + gap * scale);
+    previous = index;
+  }
+  let next;
+  for (const index of [...order].reverse()) {
+    at[index] = Math.min(at[index], high - widths[index] / 2);
+    if (next !== void 0)
+      at[index] = Math.min(at[index], at[next] - (widths[next] + widths[index]) / 2 - gap * scale);
+    next = index;
+  }
+  return { at, font: font * scale };
+}
+var LINE_FONT = 17;
+function planRatioLine(picture) {
+  const labels = labelColumn(picture.labels, 150);
+  const left = 16 + labels.column + 10, right = TAPE_WIDTH - 30, track = right - left - 12;
+  const drawn = picture.columns.slice(0, picture.shown + 1);
+  const firsts = drawn.map((column) => column.cells[0].value ?? 0);
+  const span = Math.max(picture.span / 0.9, ...firsts, 1e-9);
+  const y1 = 96, y2 = 160;
+  const marks = [
+    { column: -1, x: left, texts: ["0", "0"], known: [true, true] },
+    ...drawn.map((column, index) => ({ column: index, x: left + (column.cells[0].value ?? 0) / span * track, texts: column.cells.map((cell2) => cellText(cell2.value)), known: column.cells.map((cell2) => !cell2.unknown) }))
+  ];
+  const same = (a, b) => Math.abs(a.x - b.x) < 0.5 && a.texts.join("|") === b.texts.join("|");
+  const repeat = marks.map((mark, index) => marks.slice(0, index).some((other) => same(other, mark)));
+  const written = marks.map((_, index) => index).filter((index) => !repeat[index]);
+  const placed = spreadLabels(written.map((index) => ({ x: marks[index].x, width: Math.max(...marks[index].texts.map((text3) => tapeTextWidth(text3, LINE_FONT))) })), left - 12, right + 8, LINE_FONT);
+  const labelX = marks.map((mark) => mark.x);
+  written.forEach((index, place) => {
+    labelX[index] = placed.at[place];
+  });
+  marks.forEach((mark, index) => {
+    if (repeat[index])
+      labelX[index] = labelX[marks.findIndex((other) => same(other, mark))];
+  });
+  const knownAt = (mark) => {
+    const all = marks.filter((other) => same(other, mark));
+    return [all.some((other) => other.known[0] === true), all.some((other) => other.known[1] === true)];
+  };
+  const ticks = marks.map((mark, index) => ({ column: mark.column, x: mark.x, labelX: labelX[index], repeat: repeat[index], known: knownAt(mark) }));
+  const arcs = drawn.slice(1).map((_, index) => ({ from: ticks[index + 1].x, to: ticks[index + 2].x }));
+  const factorPlaces = spreadLabels(arcs.map((arc, index) => ({ x: (arc.from + arc.to) / 2, width: tapeTextWidth(picture.factors[index] ?? "", FACTOR_FONT) })), left - 12, right + 8, FACTOR_FONT);
+  return {
+    picture: "ratio_table",
+    layout: "double_number_line",
+    width: TAPE_WIDTH,
+    height: y2 + 46,
+    labelsRight: left - 14,
+    labels,
+    lines: [{ x1: left, x2: right, y: y1 }, { x1: left, x2: right, y: y2 }],
+    ticks,
+    top: y1 - 30,
+    bottom: y2 + 30,
+    fontSize: placed.font,
+    factors: arcs.map((arc, index) => ({ ...arc, y: y1 - 48, textX: factorPlaces.at[index] })),
+    spread: ticks.some((tick) => !tick.repeat && Math.abs(tick.labelX - tick.x) > 0.5)
+  };
+}
+function planRatioLineLabels(picture) {
+  return { spread: planRatioLine(picture).spread };
+}
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/part-whole-component.js
 var PART_WHOLE_COMPONENT_ID = "math/part_whole";
@@ -12470,15 +12708,26 @@ var SHARED = [
   { name: "show_facts", meaning: "the related addition and subtraction facts written under the diagram", type: "boolean", required: false, default: false, access: "adjustable" },
   { name: "label", meaning: "what the numbers count", type: "text", required: false, allowed: { max_length: COUNTERS_LABEL_LENGTH }, access: "hidden" }
 ];
+var PART_WHOLE_LAYOUT_PARAMETER = {
+  name: "layout",
+  meaning: "how it is drawn: a number bond, or a bar cut into the parts under the whole's bar",
+  type: "choice",
+  required: false,
+  default: "bond",
+  allowed: { choices: ["bond", "bar"] },
+  access: "hidden",
+  since: TAPE_COMPONENTS_PLUGIN_VERSION
+};
 var SIGNATURE8 = [
   { name: "given", meaning: "which facts the question gives: the parts, or the whole and one part", type: "choice", required: true, default: "parts", allowed: { choices: ["parts", "whole_and_part"] }, access: "hidden" },
   PART_WHOLE_PARTS_PARAMETER,
   PART_WHOLE_WHOLE_PARAMETER,
   PART_WHOLE_PART_PARAMETER,
-  ...SHARED
+  ...SHARED,
+  PART_WHOLE_LAYOUT_PARAMETER
 ];
 var rowsOf4 = (args) => Array.isArray(args.parts) ? args.parts : [];
-var known = (value) => ({ value, unknown: false });
+var known2 = (value) => ({ value, unknown: false });
 function relatedFacts(parts, whole5) {
   if (parts.length === 2) {
     const [a, b] = parts;
@@ -12487,14 +12736,14 @@ function relatedFacts(parts, whole5) {
   return [[...parts.flatMap((part, index) => index ? ["+", part] : [part]), "=", whole5]];
 }
 function partsBody(parts) {
-  const shown = parts.map(known);
+  const shown = parts.map(known2);
   const whole5 = { value: parts.reduce((sum, part) => sum + part, 0), unknown: true };
   return { whole: whole5, parts: shown, too_big: false, equations: relatedFacts(shown, whole5) };
 }
 function missingPartBody(whole5, part) {
   const tooBig = part > whole5;
-  const shown = [known(part), { value: tooBig ? null : whole5 - part, unknown: true }];
-  return { whole: known(whole5), parts: shown, too_big: tooBig, equations: tooBig ? [] : relatedFacts(shown, known(whole5)) };
+  const shown = [known2(part), { value: tooBig ? null : whole5 - part, unknown: true }];
+  return { whole: known2(whole5), parts: shown, too_big: tooBig, equations: tooBig ? [] : relatedFacts(shown, known2(whole5)) };
 }
 var givenOf = (args) => args.given === "whole_and_part" ? "whole_and_part" : "parts";
 var numberOf2 = (value) => typeof value === "number" && Number.isFinite(value) ? value : 0;
@@ -12513,7 +12762,27 @@ function planPartWholeFrame(numbers) {
     step *= 10;
   return { max, step };
 }
+function settleWidened(result, previous, lesson) {
+  const already = previous?.widened === true;
+  const kept = already ? { frame: { ...result.frame, widened: true }, records: result.records } : result;
+  if (lesson.layout !== "bar")
+    return kept;
+  const picture = derivePartWhole(lesson);
+  const widened = planPartWholeBar(picture).widened;
+  if (!widened.length)
+    return kept;
+  const frame = { ...result.frame, widened: true };
+  if (already)
+    return { frame, records: result.records };
+  return {
+    frame,
+    records: [...result.records, { field: "widened", from: { widened: false }, to: { widened: true, parts: widened.map((index) => index + 1) }, reason: "a part too narrow for its number on the bar: drawn wide enough to write it" }]
+  };
+}
 function settle8(args, previous, lesson) {
+  return settleWidened(settleReach(args, previous, lesson), previous, lesson ?? args);
+}
+function settleReach(args, previous, lesson) {
   const planned = planPartWholeFrame(lessonNumbers(lesson ?? args));
   if (!previous)
     return { frame: planned, records: [] };
@@ -12541,17 +12810,18 @@ function derivePartWhole(args) {
     ...body(args),
     reveal: args.reveal === true,
     show_facts: args.show_facts === true,
-    ...typeof args.label === "string" ? { label: args.label } : {}
+    ...typeof args.label === "string" ? { label: args.label } : {},
+    ...args.layout === "bar" ? { layout: "bar" } : {}
   };
 }
 var termText = (term) => typeof term === "string" ? term : term.value === null ? "" : countText(term.value);
 var equationText = (terms) => terms.map(termText).join(" ");
 function facts7(args) {
   const picture = derivePartWhole(args);
-  const worked = picture.given === "parts" ? { name: "whole", value: picture.whole.value, text: countText(picture.whole.value), meaning: "the whole: the parts added together" } : picture.too_big ? { name: "missing_part", value: null, text: "", meaning: "none: the given part is larger than the whole, and the card says so" } : { name: "missing_part", value: picture.parts[1].value, text: countText(picture.parts[1].value), meaning: "the other part: the whole less the given part" };
+  const worked2 = picture.given === "parts" ? { name: "whole", value: picture.whole.value, text: countText(picture.whole.value), meaning: "the whole: the parts added together" } : picture.too_big ? { name: "missing_part", value: null, text: "", meaning: "none: the given part is larger than the whole, and the card says so" } : { name: "missing_part", value: picture.parts[1].value, text: countText(picture.parts[1].value), meaning: "the other part: the whole less the given part" };
   const written = picture.equations.map(equationText).join("; ");
   return [
-    worked,
+    worked2,
     {
       name: "facts",
       value: written || null,
@@ -12567,7 +12837,7 @@ var PART_WHOLE_COMPONENT = {
   plugin: { id: "math", version: COUNTERS_COMPONENTS_PLUGIN_VERSION },
   meaning: "a part-whole diagram (number bond): a whole joined to two or three parts, the number the question asks for worked out by the program",
   signature: SIGNATURE8,
-  labels: { parts: "\u6BCF\u4E2A\u90E8\u5206", "parts.*": "\u7B2C {n} \u90E8\u5206", whole: "\u6574\u4F53", part: "\u5DF2\u77E5\u7684\u90E8\u5206", reveal: "\u5199\u51FA\u7B54\u6848", show_facts: "\u5199\u51FA\u76F8\u5173\u7684\u7B97\u5F0F" },
+  labels: { parts: "\u6BCF\u4E2A\u90E8\u5206", "parts.*": "\u7B2C {n} \u90E8\u5206", whole: "\u6574\u4F53", part: "\u90E8\u5206", reveal: "\u5199\u51FA\u7B54\u6848", show_facts: "\u5199\u51FA\u7B97\u5F0F" },
   // Everything within the signature's allowed values is drawn; a part larger than the whole is stated, never refused.
   valid: () => true,
   settle: settle8,
@@ -12576,11 +12846,485 @@ var PART_WHOLE_COMPONENT = {
   facts: facts7
 };
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/compare-bars-component.js
+var COMPARE_BARS_COMPONENT_ID = "math/compare_bars";
+var COMPARE_BARS_COMPONENT_FEATURE = "plugin:math/compare-bars@1";
+var amount = (name, meaning, extra = {}) => ({
+  name,
+  meaning,
+  type: "number",
+  required: false,
+  allowed: { min: 0, max: TAPE_MAX },
+  access: "adjustable",
+  ...extra
+});
+var SIGNATURE9 = [
+  { name: "given", meaning: "which facts the question gives: both amounts, or the first amount and the difference", type: "choice", required: true, default: "amounts", allowed: { choices: ["amounts", "difference"] }, access: "hidden" },
+  amount("first", "the first amount, to two decimal places", { required: true, default: 12 }),
+  amount("second", "the second amount, to two decimal places; the program works out the difference", { required_when: { parameter: "given", equals: "amounts" } }),
+  amount("difference", "how much more or fewer the second amount is than the first, to two decimal places; the program works out the second", { required_when: { parameter: "given", equals: "difference" } }),
+  { name: "direction", meaning: "whether the second amount is more or fewer than the first", type: "choice", required: false, allowed: { choices: ["more", "fewer"] }, access: "hidden", required_when: { parameter: "given", equals: "difference" } },
+  { name: "reveal", meaning: "the worked-out number written, instead of ?", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "show_sentence", meaning: "the subtraction or addition and the comparison (12 > 7) written under the bars", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "first_label", meaning: "what the first bar stands for", type: "text", required: false, allowed: { max_length: TAPE_LABEL_LENGTH }, access: "hidden" },
+  { name: "second_label", meaning: "what the second bar stands for", type: "text", required: false, allowed: { max_length: TAPE_LABEL_LENGTH }, access: "hidden" },
+  { name: "unit", meaning: "the unit written after each amount (cm, kg)", type: "text", required: false, allowed: { max_length: TAPE_UNIT_LENGTH }, access: "hidden" }
+];
+var givenOf2 = (args) => args.given === "difference" ? "difference" : "amounts";
+var directionOf = (args) => args.direction === "fewer" ? "fewer" : "more";
+function compareBarsBody(args) {
+  const first = finiteOr(args.first, 0);
+  if (givenOf2(args) === "amounts") {
+    const second2 = finiteOr(args.second, 0);
+    const difference2 = Math.abs(hundredths(first) - hundredths(second2)) / 100;
+    const a2 = known(first), b2 = known(second2), d2 = worked(difference2);
+    const relation2 = second2 > first ? "more" : second2 < first ? "fewer" : "equal";
+    const equation = relation2 === "more" ? [b2, "\u2212", a2, "=", d2] : [a2, "\u2212", b2, "=", d2];
+    return { first: a2, second: b2, difference: d2, relation: relation2, equation, comparison: [a2, relation2 === "more" ? "<" : relation2 === "fewer" ? ">" : "=", b2] };
+  }
+  const difference = finiteOr(args.difference, 0), direction = directionOf(args);
+  const second = Math.max(0, hundredths(first) + (direction === "more" ? 1 : -1) * hundredths(difference)) / 100;
+  const a = known(first), d = known(difference), b = worked(second);
+  const relation = difference === 0 ? "equal" : direction;
+  return {
+    first: a,
+    second: b,
+    difference: d,
+    relation,
+    equation: [a, direction === "more" ? "+" : "\u2212", d, "=", b],
+    comparison: [a, relation === "more" ? "<" : relation === "fewer" ? ">" : "=", b]
+  };
+}
+function drawnAmounts(args) {
+  const body2 = compareBarsBody(args);
+  return [body2.first.value ?? 0, body2.second.value ?? 0];
+}
+var lessonNumbers2 = (args) => givenOf2(args) === "amounts" ? [finiteOr(args.first, 0), finiteOr(args.second, 0)] : [finiteOr(args.first, 0), finiteOr(args.difference, 0)];
+function settle9(args, previous, lesson) {
+  const own = lesson ?? args;
+  const { reach, records } = settleTapeReach(planTapeReach(lessonNumbers2(own)), previous);
+  const span = Math.max(Number(previous?.span ?? 0) || 0, ...drawnAmounts(own));
+  return { frame: { ...reach, span: span > 0 ? span : 1 }, records };
+}
+function limits9(args, frame, address) {
+  const name = address.parameter.name;
+  const fewer = givenOf2(args) === "difference" && directionOf(args) === "fewer";
+  const reach = tapeSlider(frame);
+  if (name === "first")
+    return fewer ? { ...reach, min: Math.min(reach.max, finiteOr(args.difference, 0)) } : reach;
+  if (name === "second")
+    return givenOf2(args) === "amounts" ? reach : void 0;
+  if (name === "difference")
+    return givenOf2(args) === "difference" ? fewer ? { ...reach, max: Math.max(reach.min, Math.min(reach.max, finiteOr(args.first, 0))) } : reach : void 0;
+  if (name === "reveal" || name === "show_sentence")
+    return { type: "boolean" };
+  return void 0;
+}
+function valid(args) {
+  const decimals = decimalsRefusal([["first", args.first], ["second", args.second], ["difference", args.difference]]);
+  if (decimals)
+    return decimals;
+  if (givenOf2(args) === "difference" && directionOf(args) === "fewer" && finiteOr(args.difference, 0) > finiteOr(args.first, 0)) {
+    return { reason: "'fewer' by more than the first amount would make the second amount below 0" };
+  }
+  return true;
+}
+function deriveCompareBars(written, frame = {}) {
+  const args = { ...written };
+  for (const name of ["first", "second", "difference"])
+    if (name in args)
+      args[name] = heldAmount(args[name], frame.step);
+  const text3 = (name) => typeof args[name] === "string" ? { [name]: args[name] } : {};
+  return {
+    picture: "compare_bars",
+    given: givenOf2(args),
+    ...compareBarsBody(args),
+    span: Number(frame.span) > 0 ? Number(frame.span) : Math.max(1, ...drawnAmounts(args)),
+    reveal: args.reveal === true,
+    show_sentence: args.show_sentence === true,
+    ...text3("first_label"),
+    ...text3("second_label"),
+    ...text3("unit")
+  };
+}
+function tapeTermText(term, unit2) {
+  return typeof term === "string" ? term : term.value === null ? "" : withUnit(amountText(term.value), unit2);
+}
+var tapeTermsText = (terms, unit2) => terms.map((term) => tapeTermText(term, unit2)).join(" ");
+function facts8(args) {
+  const picture = deriveCompareBars(args);
+  const unit2 = picture.unit;
+  const sentence = [picture.equation, picture.comparison].map((terms) => tapeTermsText(terms, unit2)).join("; ");
+  const workedOut = picture.given === "amounts" ? { name: "difference", value: picture.difference.value, text: tapeTermText(picture.difference, unit2), meaning: "how much more the larger amount is than the smaller" } : { name: "second", value: picture.second.value, text: tapeTermText(picture.second, unit2), meaning: `the second amount: the first ${picture.relation === "fewer" ? "less" : "and"} the difference` };
+  return [workedOut, { name: "sentence", value: sentence || null, text: sentence, meaning: "the subtraction or addition and the comparison, as the card writes them" }];
+}
+var COMPARE_BARS_COMPONENT = {
+  id: COMPARE_BARS_COMPONENT_ID,
+  major: 1,
+  feature: COMPARE_BARS_COMPONENT_FEATURE,
+  plugin: { id: "math", version: TAPE_COMPONENTS_PLUGIN_VERSION },
+  meaning: "two bars lined up at the left with the difference between them marked; the number the question asks for worked out by the program",
+  signature: SIGNATURE9,
+  labels: { first: "\u7B2C\u4E00\u4E2A\u6570", second: "\u7B2C\u4E8C\u4E2A\u6570", difference: "\u76F8\u5DEE", reveal: "\u5199\u51FA\u7B54\u6848", show_sentence: "\u5199\u51FA\u7B97\u5F0F" },
+  valid,
+  settle: settle9,
+  limits: limits9,
+  derive: (args, frame) => deriveCompareBars(args, frame),
+  facts: facts8
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/unit-bars-component.js
+var UNIT_BARS_COMPONENT_ID = "math/unit_bars";
+var UNIT_BARS_COMPONENT_FEATURE = "plugin:math/unit-bars@1";
+var UNIT_BARS_MAX_UNITS = 20;
+var GIVEN = ["total", "bar", "difference", "unit"];
+var SIGNATURE10 = [
+  {
+    name: "bars",
+    meaning: "the bars, one to three, top to bottom: how many equal units each has",
+    type: "rows",
+    required: true,
+    default: [{ name: "r1", units: 5 }],
+    allowed: { min_rows: 1, max_rows: 3 },
+    access: "hidden",
+    rows: { fields: [
+      { name: "units", meaning: "how many equal units the bar has", type: "integer", required: true, allowed: { min: 1, max: UNIT_BARS_MAX_UNITS }, access: "adjustable" },
+      { name: "label", meaning: "what the bar stands for", type: "text", required: false, allowed: { max_length: TAPE_LABEL_LENGTH }, access: "hidden" }
+    ] }
+  },
+  { name: "given", meaning: "which value the question gives: the total of all the bars, one bar, the difference between the first two bars, or one unit", type: "choice", required: true, default: "total", allowed: { choices: GIVEN }, access: "hidden" },
+  { name: "known_bar", meaning: "which bar's value is given, counted from the top", type: "integer", required: false, allowed: { min: 1, max: 3 }, access: "hidden", required_when: { parameter: "given", equals: "bar" } },
+  { name: "value", meaning: "the given value, to two decimal places; the program works out one unit and every bar", type: "number", required: true, default: 40, allowed: { min: 0, max: TAPE_MAX }, access: "adjustable" },
+  { name: "shaded", meaning: "units shaded in the first bar, from the left: a fraction or percent of it", type: "integer", required: false, default: 0, allowed: { min: 0, max: UNIT_BARS_MAX_UNITS }, access: "adjustable" },
+  { name: "reveal", meaning: "one unit's value and every bar's value written, instead of ?", type: "boolean", required: false, default: false, access: "adjustable" },
+  { name: "unit_labels", meaning: "each unit labelled with its value, or as a percent of the first bar (the first bar is 100%)", type: "choice", required: false, default: "values", allowed: { choices: ["values", "percents"] }, access: "hidden" },
+  { name: "unit", meaning: "the unit written after each value (cm, kg)", type: "text", required: false, allowed: { max_length: TAPE_UNIT_LENGTH }, access: "hidden" }
+];
+var rowsOf5 = (args) => Array.isArray(args.bars) ? args.bars : [];
+var unitsOf = (args) => rowsOf5(args).map((row) => Math.max(1, Math.round(finiteOr(row.units, 1))));
+var givenOf3 = (args) => GIVEN.includes(args.given) ? args.given : "total";
+var knownBarOf = (args, bars) => Math.min(bars, Math.max(1, Math.round(finiteOr(args.known_bar, 1))));
+var shadedOf = (args, first) => Math.min(first, Math.max(0, Math.round(finiteOr(args.shaded, 0))));
+function unitBarsUnit(units, given, value, knownBar = 1) {
+  const over = given === "total" ? units.reduce((sum, each) => sum + each, 0) : given === "bar" ? units[knownBar - 1] ?? 1 : given === "difference" ? Math.abs((units[0] ?? 0) - (units[1] ?? 0)) : 1;
+  return { unit: over > 0 ? value / over : null, over };
+}
+function deriveUnitBars(args, frame = {}) {
+  const units = unitsOf(args), given = givenOf3(args), value = finiteOr(heldAmount(args.value, frame.step), 0);
+  const knownBar = given === "bar" ? knownBarOf(args, units.length) : void 0;
+  const { unit: unit2, over } = unitBarsUnit(units, given, value, knownBar);
+  const barValue = (count) => unit2 === null ? null : count * value / over;
+  const bars = rowsOf5(args).map((row, index) => {
+    const count = units[index];
+    const isKnown = given === "bar" && knownBar === index + 1;
+    return { units: count, ...typeof row.label === "string" ? { label: row.label } : {}, value: isKnown ? known(value) : worked(barValue(count)) };
+  });
+  const sum = units.reduce((total, each) => total + each, 0);
+  const shaded = shadedOf(args, units[0] ?? 1);
+  return {
+    picture: "unit_bars",
+    given,
+    ...knownBar ? { known_bar: knownBar } : {},
+    bars,
+    unit_value: given === "unit" ? known(value) : worked(unit2),
+    total: given === "total" ? known(value) : worked(barValue(sum)),
+    ...given === "difference" ? { difference: known(value) } : {},
+    shaded,
+    shaded_value: worked(barValue(shaded)),
+    unit_labels: args.unit_labels === "percents" ? "percents" : "values",
+    unit_percent: 100 / (units[0] ?? 1),
+    room: Math.max(1, Number(frame.room) || 0, ...units),
+    reveal: args.reveal === true,
+    ...typeof args.unit === "string" ? { unit: args.unit } : {}
+  };
+}
+function settle10(args, previous, lesson) {
+  const own = lesson ?? args;
+  const { reach, records } = settleTapeReach(planTapeReach([finiteOr(own.value, 0)]), previous);
+  const room2 = Math.max(Number(previous?.room ?? 0) || 0, ...unitsOf(own));
+  const bounds2 = {};
+  const first = unitsOf(own)[0] ?? 1;
+  if (typeof own.shaded === "number" && own.shaded > first)
+    bounds2.shaded = { written: own.shaded, drawn: first };
+  const settled = settleBounds({ ...previous ?? {}, ...reach, room: room2 }, previous, bounds2, () => "more units shaded than the first bar has: every unit is shaded");
+  return { frame: settled.frame, records: [...records, ...settled.records] };
+}
+function dependents(args, changed) {
+  const records = [];
+  if (changed === void 0 || !changed.startsWith("bars"))
+    return { args, records };
+  const first = unitsOf(args)[0] ?? 1;
+  return { args: settleDependent(args, records, "shaded", (value) => Math.min(value, first), "fewer units in the first bar than were shaded: every unit is shaded"), records };
+}
+function limits10(args, frame, address) {
+  const name = address.parameter.name;
+  if (address.row)
+    return address.row.field.name === "units" ? { type: "integer", min: 1, max: UNIT_BARS_MAX_UNITS } : void 0;
+  if (name === "value")
+    return tapeSlider(frame);
+  if (name === "shaded")
+    return { type: "integer", min: 0, max: unitsOf(args)[0] ?? 1 };
+  if (name === "reveal")
+    return { type: "boolean" };
+  return void 0;
+}
+function valid2(args) {
+  const decimals = decimalsRefusal([["value", args.value]]);
+  if (decimals)
+    return decimals;
+  const units = unitsOf(args), given = givenOf3(args);
+  if (given === "difference") {
+    if (units.length < 2)
+      return { reason: "the difference given needs two bars: the difference is between the first two" };
+    if (units[0] === units[1])
+      return { reason: "the first two bars have as many units: there is no difference to find one unit from" };
+  }
+  if (given === "bar" && finiteOr(args.known_bar, 1) > units.length)
+    return { reason: `'known_bar' is ${String(args.known_bar)}, but there ${units.length === 1 ? "is 1 bar" : `are ${units.length} bars`}` };
+  return true;
+}
+function facts9(args) {
+  const picture = deriveUnitBars(args);
+  const text3 = (number) => number.value === null ? "" : withUnit(amountText(number.value), picture.unit);
+  const fact = (name, number, meaning) => ({ name, value: number.value, text: text3(number), meaning });
+  return [
+    fact("unit_value", picture.unit_value, "one unit's value"),
+    ...picture.bars.map((bar, index) => fact(`bar_${index + 1}`, bar.value, `bar ${index + 1}${bar.label ? ` (${bar.label})` : ""}: its ${bar.units} units`)),
+    fact("total", picture.total, "all the bars together"),
+    ...picture.shaded > 0 ? [fact("shaded_value", picture.shaded_value, `the ${picture.shaded} shaded units of the first bar's ${picture.bars[0]?.units ?? 1}`)] : []
+  ];
+}
+var UNIT_BARS_COMPONENT = {
+  id: UNIT_BARS_COMPONENT_ID,
+  major: 1,
+  feature: UNIT_BARS_COMPONENT_FEATURE,
+  plugin: { id: "math", version: TAPE_COMPONENTS_PLUGIN_VERSION },
+  meaning: "one to three bars made of equal units with one value known; the program works out one unit, every bar and the total",
+  signature: SIGNATURE10,
+  labels: { bars: "\u6BCF\u6761\u7684\u4EFD\u6570", "bars.*": "\u7B2C {n} \u6761", value: "\u5DF2\u77E5\u7684\u6570", shaded: "\u6D82\u8272\u4EFD\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: valid2,
+  settle: settle10,
+  dependents,
+  limits: limits10,
+  derive: (args, frame) => deriveUnitBars(args, frame),
+  facts: facts9
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/ratio-table-component.js
+var RATIO_TABLE_COMPONENT_ID = "math/ratio_table";
+var RATIO_TABLE_COMPONENT_FEATURE = "plugin:math/ratio-table@1";
+var RATIO_TABLE_MAX_ROWS = 8;
+var SIGNATURE11 = [
+  {
+    name: "quantities",
+    meaning: "the base ratio, two or three quantities in order (3 : 5; 1 km : 1000 m)",
+    type: "rows",
+    required: true,
+    default: [{ name: "r1", base: 3 }, { name: "r2", base: 5 }],
+    allowed: { min_rows: 2, max_rows: 3 },
+    access: "hidden",
+    rows: { fields: [
+      { name: "base", meaning: "this quantity in the base ratio, above 0, to two decimal places", type: "number", required: true, allowed: { min: 0.01, max: TAPE_MAX }, access: "adjustable" },
+      { name: "label", meaning: "what the quantity is (cups of flour, km)", type: "text", required: false, allowed: { max_length: TAPE_LABEL_LENGTH }, access: "hidden" }
+    ] }
+  },
+  {
+    name: "rows",
+    meaning: "the columns after the base ratio, one to eight: each column's one given number and the quantity it is in; the program works out the others",
+    type: "rows",
+    required: true,
+    default: [{ name: "r1", value: 6, of: 1 }, { name: "r2", value: 9, of: 1 }],
+    allowed: { min_rows: 1, max_rows: RATIO_TABLE_MAX_ROWS },
+    access: "hidden",
+    rows: { fields: [
+      { name: "value", meaning: "the column's given number, in the quantity `of` names, to two decimal places", type: "number", required: true, allowed: { min: 0, max: TAPE_MAX }, access: "adjustable" },
+      { name: "of", meaning: "which quantity `value` is in: 1 for the first of `quantities`, 2 for the second, 3 for the third", type: "integer", required: true, allowed: { min: 1, max: 3 }, access: "hidden" }
+    ] }
+  },
+  { name: "layout", meaning: "how it is drawn: a table, or a double number line (two quantities only)", type: "choice", required: false, default: "table", allowed: { choices: ["table", "double_number_line"] }, access: "hidden" },
+  { name: "shown", meaning: "columns written so far after the base ratio; all when left out", type: "integer", required: false, allowed: { min: 0, max: RATIO_TABLE_MAX_ROWS }, access: "adjustable" },
+  { name: "reveal", meaning: "the worked-out cells written; off: ? until revealed", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "show_factors", meaning: "the factor from each column to the next written (\xD73, \xF72)", type: "boolean", required: false, default: false, access: "adjustable" }
+];
+var quantitiesOf = (args) => Array.isArray(args.quantities) ? args.quantities : [];
+var rowsOf6 = (args) => Array.isArray(args.rows) ? args.rows : [];
+var valuesOf2 = (args) => rowsOf6(args).map((row) => Math.max(0, finiteOr(row.value, 0)));
+var placeOf = (row, count) => Math.min(Math.max(0, count - 1), Math.max(0, Math.round(finiteOr(row.of, 1)) - 1));
+var givensOf = (args) => {
+  const count = quantitiesOf(args).length;
+  return rowsOf6(args).map((row) => ({ value: Math.max(0, finiteOr(row.value, 0)), place: placeOf(row, count) }));
+};
+var basesOf = (args) => quantitiesOf(args).map((row) => finiteOr(row.base, 1));
+var layoutOf = (args) => args.layout === "double_number_line" ? "double_number_line" : "table";
+var shownOf5 = (args) => Math.min(valuesOf2(args).length, Math.max(0, Math.round(finiteOr(args.shown, valuesOf2(args).length))));
+function ratioFactorText(from, to) {
+  if (!(from > 0))
+    return null;
+  const factor = to / from;
+  const written = (sign, value) => inHundredths(value) ? `${sign}${amountText(value)}` : `\u2248 ${sign}${amountText(value).replace(/^≈ /u, "")}`;
+  if (factor === 0)
+    return "\xD70";
+  if (factor >= 1)
+    return written("\xD7", factor);
+  const inverse = 1 / factor;
+  if (Math.abs(inverse - Math.round(inverse)) < 1e-9)
+    return `\xF7${Math.round(inverse)}`;
+  return inHundredths(factor) ? `\xD7${amountText(factor)}` : written("\xF7", inverse);
+}
+var multiplierOf = (bases, given) => given.value / (bases[given.place] > 0 ? bases[given.place] : 1);
+function ratioColumns(bases, givens) {
+  return [
+    { cells: bases.map(known) },
+    ...givens.map((given) => {
+      const factor = multiplierOf(bases, given);
+      return { cells: bases.map((base, index) => index === given.place ? known(given.value) : worked(base * factor)) };
+    })
+  ];
+}
+var firstsOf = (bases, givens) => [bases[0] ?? 1, ...givens.map((given) => given.place === 0 ? given.value : (bases[0] ?? 1) * multiplierOf(bases, given))];
+var quantityReach = (frame, index) => {
+  const each = Array.isArray(frame.quantity_reach) ? frame.quantity_reach[index - 1] : void 0;
+  return each && typeof each === "object" && !Array.isArray(each) ? each : void 0;
+};
+var stepOf = (frame, place) => place === 0 ? frame.step : quantityReach(frame, place)?.step;
+function held(args, frame) {
+  const count = quantitiesOf(args).length;
+  const quantities = quantitiesOf(args).map((row, index) => ({ ...row, base: heldAmount(row.base, stepOf(frame, index)) }));
+  return { ...args, quantities, rows: rowsOf6(args).map((row) => ({ ...row, value: heldAmount(row.value, stepOf(frame, placeOf(row, count))) })) };
+}
+function deriveRatioTable(written, frame = {}) {
+  const args = held(written, frame);
+  const bases = basesOf(args), givens = givensOf(args);
+  const columns = ratioColumns(bases, givens);
+  const firsts = firstsOf(bases, givens);
+  const multipliers = [1, ...givens.map((given) => multiplierOf(bases, given))];
+  return {
+    picture: "ratio_table",
+    layout: layoutOf(args),
+    labels: quantitiesOf(args).map((row) => typeof row.label === "string" ? row.label : void 0),
+    columns,
+    shown: shownOf5(args),
+    factors: multipliers.slice(1).map((to, index) => ratioFactorText(multipliers[index], to)),
+    span: Number(frame.span) > 0 ? Number(frame.span) : Math.max(1e-9, ...firsts),
+    reveal: args.reveal !== false,
+    show_factors: args.show_factors === true
+  };
+}
+function settle11(args, previous, lesson) {
+  const own = lesson ?? args;
+  const bases = basesOf(own), givens = givensOf(own);
+  const amountsIn = (place) => [bases[place] ?? 1, ...givens.filter((given) => given.place === place).map((given) => given.value)];
+  const { reach, records } = settleTapeReach(planTapeReach(amountsIn(0)), previous);
+  const others = bases.slice(1).map((_, index) => {
+    const settled2 = settleTapeReach(planTapeReach(amountsIn(index + 1)), previous ? quantityReach(previous, index + 1) : void 0);
+    return { reach: settled2.reach, records: settled2.records.map((record7) => ({ ...record7, field: `quantity_${index + 2}_reach` })) };
+  });
+  const span = Math.max(Number(previous?.span ?? 0) || 0, ...firstsOf(bases, givens));
+  const bounds2 = {};
+  if (typeof own.shown === "number" && own.shown > valuesOf2(own).length)
+    bounds2.shown = { written: own.shown, drawn: valuesOf2(own).length };
+  const settled = settleBounds({ ...previous ?? {}, ...reach, quantity_reach: others.map((each) => each.reach), span: span > 0 ? span : 1 }, previous, bounds2, () => "more columns shown than there are: every column is shown");
+  const frame = settled.frame;
+  const all = [...records, ...others.flatMap((each) => each.records), ...settled.records];
+  if (layoutOf(own) === "double_number_line") {
+    const spread = planRatioLineLabels(deriveRatioTable({ ...own, reveal: true, shown: valuesOf2(own).length }, frame)).spread;
+    if (spread && previous?.spread !== true)
+      all.push({ field: "spread", from: { spread: false }, to: { spread: true }, reason: "ticks close together on the double number line: their numbers are spread apart, each joined to its tick" });
+    if (spread)
+      frame.spread = true;
+  }
+  return { frame, records: all };
+}
+function limits11(args, frame, address) {
+  const name = address.parameter.name;
+  if (address.row) {
+    if (address.row.field.name === "base") {
+      const index = quantitiesOf(args).findIndex((row) => row.name === address.row.name);
+      return tapeSlider(index > 0 ? quantityReach(frame, index) ?? planTapeReach([basesOf(args)[index] ?? 1]) : frame, "step");
+    }
+    if (address.row.field.name === "value") {
+      const row = rowsOf6(args).find((each) => each.name === address.row.name);
+      const place = row ? placeOf(row, quantitiesOf(args).length) : 0;
+      return tapeSlider(place > 0 ? quantityReach(frame, place) ?? planTapeReach([basesOf(args)[place] ?? 1]) : frame);
+    }
+    return void 0;
+  }
+  if (name === "shown")
+    return { type: "integer", min: 0, max: valuesOf2(args).length };
+  if (name === "reveal" || name === "show_factors")
+    return { type: "boolean" };
+  return void 0;
+}
+function valid3(args) {
+  const decimals = decimalsRefusal([
+    ...quantitiesOf(args).map((row, index) => [`quantities ${index + 1} base`, row.base]),
+    ...(Array.isArray(args.rows) ? args.rows : []).map((row, index) => [`rows ${index + 1} value`, row.value])
+  ]);
+  if (decimals)
+    return decimals;
+  const count = quantitiesOf(args).length;
+  const outside = rowsOf6(args).findIndex((row) => typeof row.of === "number" && row.of > count);
+  if (outside >= 0)
+    return { reason: `'rows ${outside + 1} of' is ${rowsOf6(args)[outside].of}, but there ${count === 1 ? "is 1 quantity" : `are ${count} quantities`}` };
+  if (layoutOf(args) === "double_number_line" && quantitiesOf(args).length > 2) {
+    return { reason: "a double number line draws two quantities; three quantities are drawn as a table" };
+  }
+  return true;
+}
+var ratioColumnText = (column) => column.cells.map((cell2) => cell2.value === null ? "" : amountText(cell2.value)).join(" : ");
+function facts10(args) {
+  const picture = deriveRatioTable(args);
+  const pairs = picture.columns.map(ratioColumnText).join(" = ");
+  const bases = basesOf(args);
+  const rate = (bases[1] ?? 0) / (bases[0] ?? 1);
+  return [
+    { name: "pairs", value: pairs, text: pairs, meaning: "the base ratio and every column, as the card writes them" },
+    { name: "unit_rate", value: rate, text: amountText(rate), meaning: "the second quantity for one of the first" }
+  ];
+}
+var RATIO_TABLE_COMPONENT = {
+  id: RATIO_TABLE_COMPONENT_ID,
+  major: 1,
+  feature: RATIO_TABLE_COMPONENT_FEATURE,
+  plugin: { id: "math", version: TAPE_COMPONENTS_PLUGIN_VERSION },
+  meaning: "equivalent ratios as a table or a double number line: the base ratio, and each column's given number and the quantity it is in; the program works out the other cells",
+  signature: SIGNATURE11,
+  // One rows section holds both lists (the controls view gives a card one), named by the first: the base ratio and the columns.
+  labels: {
+    quantities: "\u57FA\u672C\u6BD4\u548C\u6BCF\u4E00\u5217",
+    "quantities.*": "\u7B2C {n} \u4E2A\u91CF",
+    rows: "\u6BCF\u4E00\u5217",
+    "rows.*": "\u7B2C {n} \u5217",
+    // A column's slider names the quantity its number is in, once any column is given in another than the first.
+    "rows.*@quantity": "\u7B2C {n} \u5217\uFF08{quantity}\uFF09",
+    "rows.*@place": "\u7B2C {n} \u5217\uFF08\u7B2C {q} \u4E2A\u91CF\uFF09",
+    shown: "\u753B\u51FA\u7684\u5217\u6570",
+    reveal: "\u5199\u51FA\u7B54\u6848",
+    show_factors: "\u5199\u51FA\u500D\u6570"
+  },
+  rowLabel: (args, parameter, index) => {
+    if (parameter !== "rows")
+      return void 0;
+    const count = quantitiesOf(args).length;
+    const places = rowsOf6(args).map((row) => placeOf(row, count));
+    if (places.every((place) => place === 0) || places[index] === void 0)
+      return void 0;
+    const label = quantitiesOf(args)[places[index]]?.label;
+    return typeof label === "string" && label.trim() ? { key: "rows.*@quantity", values: { quantity: label } } : { key: "rows.*@place", values: { q: places[index] + 1 } };
+  },
+  valid: valid3,
+  settle: settle11,
+  unset: (args, address) => address.parameter.name === "shown" ? valuesOf2(args).length : void 0,
+  limits: limits11,
+  derive: (args, frame) => deriveRatioTable(args, frame),
+  facts: facts10
+};
+
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/equal-groups-component.js
 var EQUAL_GROUPS_COMPONENT_ID = "math/equal_groups";
 var EQUAL_GROUPS_COMPONENT_FEATURE = "plugin:math/equal-groups@1";
 var EQUAL_GROUPS_LIMITS = Object.freeze({ groups: 10, size: 12 });
-var SIGNATURE9 = [
+var SIGNATURE12 = [
   { name: "groups", meaning: "how many groups", type: "integer", required: true, default: 3, allowed: { min: 0, max: EQUAL_GROUPS_LIMITS.groups }, access: "adjustable" },
   { name: "size", meaning: "how many counters in each group", type: "integer", required: true, default: 4, allowed: { min: 0, max: EQUAL_GROUPS_LIMITS.size }, access: "adjustable" },
   { name: "layout", meaning: "the groups in rings, or as the rows of an array", type: "choice", required: false, default: "rings", allowed: { choices: ["rings", "array"] }, access: "hidden" },
@@ -12610,13 +13354,13 @@ function deriveEqualGroups(args) {
     ...typeof args.label === "string" ? { label: args.label } : {}
   };
 }
-function settle9(_args, previous, lesson) {
+function settle12(_args, previous, lesson) {
   const own = lesson ?? _args;
   const written = typeof own.shown === "number" ? own.shown : void 0;
   const bounds2 = written !== void 0 && written > groupsOf(own) ? { shown: { written, drawn: groupsOf(own) } } : {};
   return settleBounds({ ...previous ?? {} }, previous, bounds2, () => "more groups shown than there are: every group is drawn");
 }
-function limits9(args, _frame, address) {
+function limits12(args, _frame, address) {
   const name = address.parameter.name;
   if (name === "groups")
     return { type: "integer", min: 0, max: EQUAL_GROUPS_LIMITS.groups };
@@ -12628,7 +13372,7 @@ function limits9(args, _frame, address) {
     return { type: "boolean" };
   return void 0;
 }
-function facts8(args) {
+function facts11(args) {
   const total = groupsOf(args) * sizeOf(args), drawn = drawnOf(args);
   return [
     { name: "total", value: total, text: countText(total), meaning: "how many counters in all: the groups times the counters in each" },
@@ -12641,11 +13385,11 @@ var EQUAL_GROUPS_COMPONENT = {
   feature: EQUAL_GROUPS_COMPONENT_FEATURE,
   plugin: { id: "math", version: COUNTERS_COMPONENTS_PLUGIN_VERSION },
   meaning: "equal groups of counters in rings or as an array: a number of groups of one size, drawn group by group, the array turnable",
-  signature: SIGNATURE9,
+  signature: SIGNATURE12,
   labels: { groups: "\u7EC4\u6570", size: "\u6BCF\u7EC4\u51E0\u4E2A", turned: "\u8F6C\u8FC7\u6765", shown: "\u753B\u51FA\u7684\u7EC4\u6570", show_total: "\u5199\u51FA\u603B\u6570" },
   // Everything within the signature's allowed values is drawn; more groups shown than there are is settled.
   valid: () => true,
-  settle: settle9,
+  settle: settle12,
   // Fewer groups than those shown: every group is shown, and no more when groups are added again (review of #164).
   dependents: (args, changed) => {
     const records = [];
@@ -12653,16 +13397,16 @@ var EQUAL_GROUPS_COMPONENT = {
     return { args: next, records };
   },
   unset: (args, address) => address.parameter.name === "shown" ? groupsOf(args) : void 0,
-  limits: limits9,
+  limits: limits12,
   derive: (args) => deriveEqualGroups(args),
-  facts: facts8
+  facts: facts11
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/share-component.js
 var SHARE_COMPONENT_ID = "math/share";
 var SHARE_COMPONENT_FEATURE = "plugin:math/share@1";
 var SHARE_LIMITS = Object.freeze({ total: 144, count: 12 });
-var SIGNATURE10 = [
+var SIGNATURE13 = [
   { name: "total", meaning: "how many counters are shared", type: "integer", required: true, default: 12, allowed: { min: 0, max: SHARE_LIMITS.total }, access: "adjustable" },
   { name: "by", meaning: "which fact the question gives: the number of groups, or the size of a group", type: "choice", required: true, default: "groups", allowed: { choices: ["groups", "group_size"] }, access: "hidden" },
   { name: "count", meaning: "the number of groups, or the counters in a group, as by says", type: "integer", required: true, default: 3, allowed: { min: 1, max: SHARE_LIMITS.count }, access: "adjustable" },
@@ -12715,7 +13459,7 @@ function deriveShare(args) {
     ...typeof args.label === "string" ? { label: args.label } : {}
   };
 }
-function settle10(args, previous, lesson) {
+function settle13(args, previous, lesson) {
   const own = lesson ?? args;
   const bounds2 = {};
   if (typeof own.dealt === "number" && own.dealt > totalOf2(own))
@@ -12724,7 +13468,7 @@ function settle10(args, previous, lesson) {
     bounds2.marked = { written: own.marked, drawn: splitOf(own).groups };
   return settleBounds({ ...previous ?? {} }, previous, bounds2, (name) => name === "dealt" ? "more dealt than the total: every counter is placed" : "more groups shaded than there are: every group is shaded");
 }
-function dependents(args, changed) {
+function dependents2(args, changed) {
   const records = [];
   let next = args;
   if (changed === "total")
@@ -12738,7 +13482,7 @@ function dependents(args, changed) {
   }
   return { args: next, records };
 }
-function limits10(args, _frame, address) {
+function limits13(args, _frame, address) {
   const name = address.parameter.name;
   if (name === "total")
     return { type: "integer", min: 0, max: SHARE_LIMITS.total };
@@ -12752,12 +13496,12 @@ function limits10(args, _frame, address) {
     return { type: "boolean" };
   return void 0;
 }
-function facts9(args) {
+function facts12(args) {
   const split = splitOf(args), marked = markedOf(args);
-  const worked = byOf(args) === "groups" ? { name: "per_group", value: split.per, text: countText(split.per), meaning: "how many counters each group gets" } : { name: "groups", value: split.groups, text: countText(split.groups), meaning: "how many whole groups the counters make" };
+  const worked2 = byOf(args) === "groups" ? { name: "per_group", value: split.per, text: countText(split.per), meaning: "how many counters each group gets" } : { name: "groups", value: split.groups, text: countText(split.groups), meaning: "how many whole groups the counters make" };
   const fraction = split.groups > 0 ? `${countText(marked)}/${countText(split.groups)}` : null;
   return [
-    worked,
+    worked2,
     { name: "left_over", value: split.left_over, text: countText(split.left_over), meaning: "how many counters are left over, set apart" },
     ...whole4(args.marked, 0) > 0 ? [{
       name: "marked_fraction",
@@ -12773,16 +13517,16 @@ var SHARE_COMPONENT = {
   feature: SHARE_COMPONENT_FEATURE,
   plugin: { id: "math", version: COUNTERS_COMPONENTS_PLUGIN_VERSION },
   meaning: "a total of counters shared equally into groups, dealt one at a time or a group at a time, any left over set apart; some groups shaded",
-  signature: SIGNATURE10,
-  labels: { total: "\u603B\u6570", count: "\u7EC4\u6570\u6216\u6BCF\u7EC4\u51E0\u4E2A", dealt: "\u653E\u51FA\u53BB\u7684\u4E2A\u6570", marked: "\u6D82\u8272\u7684\u7EC4\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
+  signature: SIGNATURE13,
+  labels: { total: "\u603B\u6570", count: "\u7EC4\u6570", "count?by=group_size": "\u6BCF\u7EC4\u51E0\u4E2A", dealt: "\u5DF2\u5206\u51FA", marked: "\u6D82\u8272\u7EC4\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
   // Everything within the signature's allowed values is drawn; more dealt or shaded than there is is settled.
   valid: () => true,
-  settle: settle10,
+  settle: settle13,
   unset: (args, address) => address.parameter.name === "dealt" ? totalOf2(args) : void 0,
-  dependents,
-  limits: limits10,
+  dependents: dependents2,
+  limits: limits13,
   derive: (args) => deriveShare(args),
-  facts: facts9
+  facts: facts12
 };
 
 // node_modules/octos-lesson-language/dist/packages/core/src/components.js
@@ -12798,7 +13542,11 @@ var FIRST_PARTY_COMPONENTS = Object.freeze([
   TEN_FRAME_COMPONENT,
   PART_WHOLE_COMPONENT,
   EQUAL_GROUPS_COMPONENT,
-  SHARE_COMPONENT
+  SHARE_COMPONENT,
+  // Tape diagrams, bar models and ratio tables (decision 0036): after every earlier component.
+  COMPARE_BARS_COMPONENT,
+  UNIT_BARS_COMPONENT,
+  RATIO_TABLE_COMPONENT
 ]);
 var ComponentError = class extends Error {
   path;
@@ -13186,9 +13934,9 @@ var PLACE_VALUE_TRADE_CARD = Object.freeze({
       if (text3)
         return text3;
     }
-    const words2 = PLACE_VALUE_TRADE_WORDS[lang];
-    const plain = reason === "not_down" ? words2.refusal.nothing_yet : words2.refusal[reason];
-    return typeof plain === "string" ? plain : words2.other;
+    const words3 = PLACE_VALUE_TRADE_WORDS[lang];
+    const plain = reason === "not_down" ? words3.refusal.nothing_yet : words3.refusal[reason];
+    return typeof plain === "string" ? plain : words3.other;
   },
   language: placeValueTradeLanguage,
   changes: (before, after) => placeValueTradeChanges(before, after).map(({ place, field, before: from, after: to }) => ({ place: placeValueTapIndex(place), field, before: from, after: to })),
@@ -13420,8 +14168,8 @@ var PLACE_VALUE_TIMES_TEN_CARD = Object.freeze({
       if (text3)
         return text3;
     }
-    const words2 = PLACE_VALUE_TIMES_TEN_WORDS[lang];
-    return reason === "demonstrating" ? words2.refusal.demonstrating : words2.other;
+    const words3 = PLACE_VALUE_TIMES_TEN_WORDS[lang];
+    return reason === "demonstrating" ? words3.refusal.demonstrating : words3.other;
   },
   language: placeValueTimesTenLanguage,
   // A row set is a card-level field: its change is named by the field, at the card's first place.
@@ -13559,13 +14307,13 @@ var PLACE_VALUE_COMPARE_CARD = Object.freeze({
   },
   refusalText(reason, place, language, state) {
     const lang = language === "zh-CN" ? "zh-CN" : "en-US";
-    const words2 = PLACE_VALUE_COMPARE_WORDS[lang];
+    const words3 = PLACE_VALUE_COMPARE_WORDS[lang];
     if (reason === "demonstrating")
-      return words2.refusal.demonstrating;
+      return words3.refusal.demonstrating;
     if (!state)
-      return reason === "not_decided" ? words2.lock : words2.other;
+      return reason === "not_decided" ? words3.lock : words3.other;
     const tap2 = place >= 10 ? "sign" : reason === "not_same" ? "same" : reason === "no_judgement" ? "column" : "different";
-    return placeValueCompareRefusalText(state, { tap: tap2, place }, lang) || words2.other;
+    return placeValueCompareRefusalText(state, { tap: tap2, place }, lang) || words3.other;
   },
   language: placeValueCompareLanguage,
   // The learner's fields are card-level: a change is named by the field, at the card's first place.
@@ -13795,8 +14543,10 @@ var MATH_PLUGIN_MANIFEST = {
   // player's 0.24.0 `geometry:line-circle-crossing` where a line meets a circle. 0.17.0: the solution-set component
   // `math/number_line_solution@1`, run by the player (decision 0032); its lessons require player 0.26.0. 0.19.0 (0.18.0
   // is the Fourier drawing's): counters and groups, the components `math/ten_frame@1`, `math/part_whole@1`,
-  // `math/equal_groups@1` and `math/share@1` (decision 0035); their lessons require player 0.26.0.
-  version: "0.19.0",
+  // `math/equal_groups@1` and `math/share@1` (decision 0035); their lessons require player 0.26.0. 0.20.0: tape
+  // diagrams, bar models and ratio tables, the components `math/compare_bars@1`, `math/unit_bars@1` and
+  // `math/ratio_table@1`, and `part_whole`'s `layout` (decision 0036); their lessons require player 0.26.0.
+  version: "0.20.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.4.0" },
   ollCore: ">=0.10.0"
@@ -14127,6 +14877,17 @@ var SHARE_PILE = { x: 90, y: 8, width: COUNTERS_WIDTH - 180, height: 96 };
 var SHARE_GROUPS = { x: 8, y: 116, width: COUNTERS_WIDTH - 16 - 112, height: 228 };
 var SHARE_ASIDE = { x: COUNTERS_WIDTH - 8 - 100, y: 116, width: 100, height: 200 };
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/tape-view.js
+var TAPE_WORDS = {
+  total: "\u603B\u6570 {n}",
+  oneUnit: "\u4E00\u4EFD {n}",
+  compareBars: "\u6BD4\u8F83\u7EBF\u6BB5\u56FE",
+  unitBars: "\u7B49\u4EFD\u7EBF\u6BB5\u56FE",
+  ratioTable: "\u6BD4\u4F8B\u8868",
+  doubleNumberLine: "\u53CC\u6570\u8F74"
+};
+var ARC_HEAD_ANGLE = 28 * Math.PI / 180;
+
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-view.js
 var COUNTERS_WORDS = {
   total: "\u603B\u6570 {n}",
@@ -14148,7 +14909,10 @@ var NAMES = {
   ten_frame: COUNTERS_WORDS.tenFrame,
   part_whole: COUNTERS_WORDS.partWhole,
   equal_groups: COUNTERS_WORDS.equalGroups,
-  share: COUNTERS_WORDS.share
+  share: COUNTERS_WORDS.share,
+  compare_bars: TAPE_WORDS.compareBars,
+  unit_bars: TAPE_WORDS.unitBars,
+  ratio_table: TAPE_WORDS.ratioTable
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-view.js
@@ -14351,7 +15115,7 @@ function parseTopicAnalysisInput(raw) {
   }
   return { job_id: value.job_id, capability: value.capability, input };
 }
-var words = (text3) => text3.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+var words2 = (text3) => text3.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 function loadTopicCatalog(directory = resolve(dirname(fileURLToPath(import.meta.url)), "data", "topic-catalog")) {
   const bytes = readFileSync(resolve(directory, "catalog.json"));
   const metadata = JSON.parse(readFileSync(resolve(directory, "metadata.json"), "utf8"));
@@ -14362,14 +15126,14 @@ function loadTopicCatalog(directory = resolve(dirname(fileURLToPath(import.meta.
   const ids = new Set(topics.map((topic) => topic.id));
   const indexed = topics.map((topic) => ({
     topic,
-    title: words(`${topic.name} ${topic.domain} ${topic.subject}`).join(" "),
-    body: words(`${topic.description} ${topic.evidence.join(" ")}`).join(" ")
+    title: words2(`${topic.name} ${topic.domain} ${topic.subject}`).join(" "),
+    body: words2(`${topic.description} ${topic.evidence.join(" ")}`).join(" ")
   }));
   return {
     sha256,
     has: (id) => ids.has(id),
     search(query, limit = SEARCH_LIMIT) {
-      const terms = [...new Set(words(query.slice(0, 256)))];
+      const terms = [...new Set(words2(query.slice(0, 256)))];
       if (!terms.length) return [];
       return indexed.map((row) => ({ topic: row.topic, score: terms.reduce((sum, term) => sum + (row.title.includes(term) ? 6 : 0) + (row.body.includes(term) ? 1 : 0), 0) })).filter((row) => row.score > 0).sort((a, b) => b.score - a.score || a.topic.id.localeCompare(b.topic.id)).slice(0, limit).map((row) => row.topic);
     }
