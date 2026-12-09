@@ -25038,7 +25038,7 @@ var GUIDES = {
   "math/ratio_table@1": "\u6BD4\u4F8B\u8868\uFF1Aquantities \u662F\u57FA\u672C\u6BD4\uFF0C\u4E24\u4E2A\u6216\u4E09\u4E2A\u91CF\uFF08base \u662F\u8FD9\u4E2A\u91CF\u7684\u6570\uFF0C\u4E0D\u80FD\u662F 0\uFF1Blabel \u662F\u5B83\u7684\u540D\u5B57\uFF09\uFF0C\u753B\u6210\u7B2C\u4E00\u5217\uFF1Brows \u7684\u6BCF\u4E00\u884C\u662F\u4E00\u5217\uFF1Avalue \u5199\u9898\u76EE\u7ED9\u51FA\u7684\u90A3\u4E2A\u6570\uFF0Cof \u5199\u5B83\u662F quantities \u7684\u7B2C\u51E0\u4E2A\u91CF\uFF081\u30012 \u6216 3\uFF0C\u5FC5\u987B\u5199\uFF09\u2014\u2014\u6BD4\u5982\u6BCF 100 \u5343\u7C73\u7528 6 \u5347\u6CB9\u3001\u95EE 250 \u5343\u7C73\u7528\u591A\u5C11\u6CB9\uFF0Cquantities \u5199 6 \u5347\u548C 100 \u5343\u7C73\uFF0C\u8FD9\u4E00\u5217\u5199 value 250\u3001of 2\uFF1B\u7A0B\u5E8F\u6309\u57FA\u672C\u6BD4\u7B97\u51FA\u8FD9\u4E00\u5217\u7684\u5176\u4ED6\u91CF\uFF0C\u7B97\u51FA\u7684\u683C\u5B50\u5728 reveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u6570\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\uFF1Blayout \u662F table \u65F6\u753B\u6210\u8868\uFF0C\u6BCF\u4E2A\u91CF\u4E00\u884C\uFF0C\u6BCF\u4E2A\u6BD4\u4E00\u5217\uFF0C\u7167\u8BFE\u7684\u987A\u5E8F\uFF1Blayout \u662F double_number_line \u65F6\u753B\u6210\u53CC\u6570\u8F74\uFF0C\u4E24\u6761\u4ECE 0 \u5F00\u59CB\u7684\u5E73\u884C\u6570\u8F74\uFF0C\u6BCF\u4E2A\u6BD4\u6309\u5B83\u7684\u503C\u653E\u5728\u4E24\u6761\u8F74\u4E0A\u540C\u4E00\u4E2A\u4F4D\u7F6E\uFF1B\u53CC\u6570\u8F74\u53EA\u80FD\u6709\u4E24\u4E2A\u91CF\uFF0C\u4E09\u4E2A\u91CF\u7528\u8868\uFF1Bshown \u662F\u57FA\u672C\u6BD4\u540E\u9762\u753B\u51FA\u7684\u5217\u6570\uFF08\u4E0D\u5199\u5C31\u5168\u90E8\u753B\u51FA\uFF09\uFF0C\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u5217\u518D\u753B\u51FA\u5176\u4F59\uFF1Bshow_factors \u65F6\u76F8\u90BB\u4E24\u5217\u4E4B\u95F4\u5199\u51FA\u500D\u6570\uFF08\u5982 \xD72\u3001\xF72\u3001\xD71.5\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u5217\u7684\u6BD4\uFF08\u5982 3 : 5 = 6 : 10\uFF09\u548C\u7B2C\u4E00\u4E2A\u91CF\u4E3A 1 \u65F6\u7B2C\u4E8C\u4E2A\u91CF\u662F\u591A\u5C11\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u57FA\u672C\u6BD4\u7684\u6570\u3001\u6BCF\u4E00\u5217\u7684\u6570\u3001\u753B\u51FA\u7684\u5217\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u683C\u5B50\u548C\u500D\u6570\u3002",
   "math/fraction_parts@1": "\u5206\u6570\u7684\u90E8\u5206\uFF1A\u4E00\u4E2A\u5206\u6570\u753B\u5728\u4E00\u5230\u516D\u4E2A\u4E00\u6837\u5927\u7684\u6574\u4F53\u4E0A\uFF08shape\uFF1Abar \u662F\u957F\u6761\uFF0Ccircle \u662F\u5706\uFF0Crectangle \u662F\u5206\u6210\u51E0\u884C\u51E0\u5217\u7684\u957F\u65B9\u5F62\uFF09\uFF0C\u6BCF\u4E2A\u6574\u4F53\u662F\u8FDE\u7EED\u7684\u4E00\u4E2A\u4E1C\u897F\uFF0C\u4E0D\u662F\u4E00\u7EC4\u5206\u5F00\u7684\u7269\u4F53\uFF1B\u6BCF\u4E2A\u6574\u4F53\u5E73\u5747\u5206\u6210 denominator \u4EFD\uFF08denominator \u6700\u5927 12\uFF09\uFF0C\u4ECE\u7B2C\u4E00\u4E2A\u6574\u4F53\u8D77\u6D82 numerator \u4EFD\uFF1Bnumerator \u6BD4 denominator \u5927\u65F6\u7A0B\u5E8F\u753B\u51FA\u51E0\u4E2A\u6574\u4F53\uFF08\u6700\u591A 6 \u4E2A\uFF1Anumerator \u6700\u591A\u662F denominator \u7684 6 \u500D\uFF09\uFF1Blabel \u662F\u4E00\u4E2A\u6574\u4F53\u662F\u4EC0\u4E48\uFF08\u5982\u6BD4\u8428\uFF09\uFF0C\u5199\u5728\u56FE\u7684\u4E0A\u9762\uFF1Bsplit \u628A\u6BCF\u4E00\u4EFD\u518D\u5E73\u5747\u5206\u6210\u51E0\u4EFD\uFF0C\u6D82\u7684\u9762\u79EF\u4E0D\u53D8\uFF0C\u5982 3/4 \u6BCF\u4EFD\u518D\u5206\u6210 2 \u4EFD\u662F 6/8\uFF0C\u4E00\u4E2A\u6574\u4F53\u6700\u591A 24 \u4EFD\uFF1Bas_mixed \u65F6\u5199\u6210\u5E26\u5206\u6570\uFF087/4 \u5199\u6210 1 3/4\uFF0C8/4 \u5199\u6210 2\uFF09\uFF1B\u56FE\u4E0B\u7AD6\u7740\u5199\u51FA\u5206\u6570\uFF0C\u518D\u5206\u65F6\u5199 3/4 = 6/8\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u5206\u6570\u3001\u5E26\u5206\u6570\u548C\u518D\u5206\u540E\u7684\u5206\u6570\uFF1B\u4E00\u4E2A\u96C6\u5408\u7684\u51E0\u5206\u4E4B\u51E0\uFF0812 \u4E2A\u82F9\u679C\u7684 2/3\uFF09\u7528 share\uFF0C\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u51E0\u5206\u4E4B\u51E0\uFF0864 \u5143\u7684 3/8\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5206\u5B50\u3001\u5206\u6BCD\u3001\u6BCF\u4EFD\u518D\u5206\u6210\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u6210\u5E26\u5206\u6570\u3001\u5199\u51FA\u5206\u6570\u3002",
   "math/fraction_strips@1": "\u5206\u6570\u6761\uFF1A\u4E24\u5230\u56DB\u4E2A\u5206\u6570\uFF08strips \u7684\u5404\u884C\uFF1Anumerator\u3001denominator\uFF0Clabel \u5199\u5728\u6761\u7684\u5DE6\u8FB9\uFF0C\u5199\u8FD9\u6761\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u5B89\u5A1C\u7684\u5F69\u5E26\uFF1B\u6761\u7684\u5206\u6570\u7531\u7A0B\u5E8F\u5199\u5728\u53F3\u8FB9\uFF0C\u53EA\u662F\u4E00\u4E2A\u5206\u6570\u7684 label \u4E0D\u753B\uFF09\uFF0C\u6BCF\u4E2A\u753B\u5728\u4E00\u6761\u4E00\u6837\u957F\u7684\u6761\u4E0A\uFF08\u90FD\u662F\u540C\u4E00\u4E2A\u6574\u4F53\uFF09\uFF0C\u4ECE\u4E0A\u5F80\u4E0B\uFF0C\u7167\u8BFE\u7684\u987A\u5E8F\uFF0C\u4ECE\u5DE6\u6D82 numerator \u4EFD\uFF1B\u6BCF\u6761\u6700\u591A\u4E00\u4E2A\u6574\u4F53\uFF08numerator \u4E0D\u5927\u4E8E denominator\uFF09\uFF0C\u5206\u6BCD\u6700\u5927 12\uFF1Bcommon_unit \u65F6\u6BCF\u6761\u6309\u5404\u5206\u6BCD\u7684\u6700\u5C0F\u516C\u500D\u6570\u518D\u5206\uFF0C\u6761\u53F3\u8FB9\u5199\u51FA 2/3 = 4/6\uFF0C\u6700\u5C0F\u516C\u500D\u6570\u4E0D\u80FD\u5927\u4E8E 24\uFF1B\u6761\u4E0B\u9762\u4ECE\u5C0F\u5230\u5927\u5199\u51FA\u8FD9\u4E9B\u5206\u6570\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF08\u5982 1/5 < 1/3 < 1/2\u30012/3 = 4/6\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u7167\u8BFE\u7684\u987A\u5E8F\u5199\uFF0C\u4E2D\u95F4\u662F\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u5927\u5C0F\u987A\u5E8F\u3001\u54EA\u4E9B\u76F8\u7B49\u548C\u516C\u5206\u6BCD\uFF1B\u7B49\u503C\u7684\u6BD4\u7528 ratio_table\uFF0C\u6570\u8F74\u4E0A\u7684\u70B9\u7528\u6570\u8F74\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u6761\u7684\u5206\u5B50\u548C\u5206\u6BCD\uFF0C\u6216\u662F\u5426\u901A\u5206\u3001\u5199\u51FA\u6BD4\u8F83\u3002",
-  "math/hundred_grid@1": "\u767E\u683C\u56FE\uFF1A\u4E00\u4E2A\u5206\u6210 100 \u5C0F\u683C\u7684\u65B9\u5757\uFF0Cshaded \u662F\u6D82\u7684\u5C0F\u683C\u6570\uFF080 \u5230 200\uFF0C\u8D85\u8FC7 100 \u753B\u7B2C\u4E8C\u4E2A\u65B9\u5757\uFF09\uFF1Bunit \u662F tenths \u65F6\u65B9\u5757\u5206\u6210 10 \u5217\uFF0Cshaded \u662F\u6D82\u7684\u5217\u6570\uFF080 \u5230 20\uFF09\uFF1B\u4E00\u5217\u4E00\u5217\u4ECE\u5DE6\u4E0A\u5F80\u4E0B\u6D82\uFF1B\u65B9\u5757\u4E0B\u9762\u5199\u51FA\u6253\u5F00\u7684\u51E0\u79CD\u5F62\u5F0F\uFF0C\u7528 = \u8FDE\u8D77\u6765\uFF1Ashow_fraction \u5199\u5206\u6570\u548C\u6700\u7B80\u5206\u6570\uFF08\u5982 35/100 = 7/20\uFF09\uFF0Cshow_decimal \u5199\u5C0F\u6570\uFF080.35\uFF09\uFF0Cshow_percent \u5199\u767E\u5206\u6570\uFF0835%\uFF09\uFF08show_fraction \u548C show_decimal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u548C\u767E\u5206\u6570\uFF1B\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u767E\u5206\u4E4B\u51E0\uFF0880 \u7684 35%\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6D82\u51E0\u683C\uFF0C\u6216\u5199\u51FA\u54EA\u51E0\u79CD\u5F62\u5F0F\uFF1B\u8BFE\u4E2D\u4E5F\u53EF\u4EE5\u628A unit \u6362\u6210\u53E6\u4E00\u79CD\uFF0C\u7A0B\u5E8F\u628A shaded \u6362\u6210\u65B0\u5355\u4F4D\u91CC\u7684\u540C\u4E00\u4E2A\u91CF\uFF086 \u5217\u53D8\u6210 60 \u5C0F\u683C\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u7684 shaded \u662F\u65B0\u5355\u4F4D\u7684\u6570\uFF1B\u5B66\u751F\u4E0D\u80FD\u6362 unit\uFF1B\u7EC3\u4E60\u7684\u76EE\u6807\u662F shaded \u65F6\uFF0C\u8FD9\u4E2A\u76EE\u6807\u7531 number \u548C unit \u4E00\u8D77\u5199\u51FA\uFF1Anumber \u662F\u8981\u6D82\u7684\u4E2A\u6570\uFF0Cunit \u662F\u8FD9\u4E2A\u4E2A\u6570\u6570\u7684\u662F\u5341\u5206\u4E4B\u4E00\uFF08tenths\uFF09\u8FD8\u662F\u767E\u5206\u4E4B\u4E00\uFF08hundredths\uFF09\uFF0C\u7A0B\u5E8F\u628A\u5B83\u6362\u6210\u7EC3\u4E60\u6253\u5F00\u65F6\u5361\u7247\u7684\u5355\u4F4D\uFF08number 4\u3001unit tenths \u5728\u767E\u5206\u4E4B\u4E00\u7684\u5361\u7247\u4E0A\u662F 40\uFF09\u3002"
+  "math/hundred_grid@1": "\u767E\u683C\u56FE\uFF1A\u4E00\u4E2A\u5206\u6210 100 \u5C0F\u683C\u7684\u65B9\u5757\uFF0Cshaded \u662F\u6D82\u7684\u5C0F\u683C\u6570\uFF080 \u5230 200\uFF0C\u8D85\u8FC7 100 \u753B\u7B2C\u4E8C\u4E2A\u65B9\u5757\uFF09\uFF1Bunit \u662F tenths \u65F6\u65B9\u5757\u5206\u6210 10 \u5217\uFF0Cshaded \u662F\u6D82\u7684\u5217\u6570\uFF080 \u5230 20\uFF09\uFF1B\u4E00\u5217\u4E00\u5217\u4ECE\u5DE6\u4E0A\u5F80\u4E0B\u6D82\uFF1B\u65B9\u5757\u4E0B\u9762\u5199\u51FA\u6253\u5F00\u7684\u51E0\u79CD\u5F62\u5F0F\uFF0C\u7528 = \u8FDE\u8D77\u6765\uFF1Ashow_fraction \u5199\u5206\u6570\u548C\u6700\u7B80\u5206\u6570\uFF08\u5982 35/100 = 7/20\uFF09\uFF0Cshow_decimal \u5199\u5C0F\u6570\uFF080.35\uFF09\uFF0Cshow_percent \u5199\u767E\u5206\u6570\uFF0835%\uFF09\uFF08show_fraction \u548C show_decimal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u548C\u767E\u5206\u6570\uFF1B\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u767E\u5206\u4E4B\u51E0\uFF0880 \u7684 35%\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6D82\u51E0\u683C\uFF0C\u6216\u5199\u51FA\u54EA\u51E0\u79CD\u5F62\u5F0F\uFF1B\u8BFE\u4E2D\u4E5F\u53EF\u4EE5\u628A unit \u6362\u6210\u53E6\u4E00\u79CD\uFF0C\u7A0B\u5E8F\u628A shaded \u6362\u6210\u65B0\u5355\u4F4D\u91CC\u7684\u540C\u4E00\u4E2A\u91CF\uFF086 \u5217\u53D8\u6210 60 \u5C0F\u683C\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u7684 shaded \u662F\u65B0\u5355\u4F4D\u7684\u6570\uFF1B\u53EA\u6362 unit \u65F6\u91CF\u4E0D\u53D8\uFF0C\u6240\u4EE5\u91CF\u5728\u65B0\u5355\u4F4D\u91CC\u4E0D\u662F\u6574\u6570\u65F6\u4E0D\u80FD\u53EA\u6362 unit\uFF0835 \u5C0F\u683C\u662F 3.5 \u5217\uFF0C\u4E0D\u80FD\u53EA\u6362\u6210\u5341\u5206\u4E4B\u4E00\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u51FA\u65B0\u5355\u4F4D\u91CC\u7684 shaded \u5C31\u80FD\u6362\uFF08\u6362\u6210 tenths\u3001shaded \u5199 3\uFF1A3 \u5217\uFF09\uFF1B\u5B66\u751F\u4E0D\u80FD\u6362 unit\uFF1B\u7EC3\u4E60\u7684\u76EE\u6807\u662F shaded \u65F6\uFF0C\u8FD9\u4E2A\u76EE\u6807\u7531 number \u548C unit \u4E00\u8D77\u5199\u51FA\uFF1Anumber \u662F\u8981\u6D82\u7684\u4E2A\u6570\uFF0Cunit \u662F\u8FD9\u4E2A\u4E2A\u6570\u6570\u7684\u662F\u5341\u5206\u4E4B\u4E00\uFF08tenths\uFF09\u8FD8\u662F\u767E\u5206\u4E4B\u4E00\uFF08hundredths\uFF09\uFF0C\u7A0B\u5E8F\u628A\u5B83\u6362\u6210\u7EC3\u4E60\u6253\u5F00\u65F6\u5361\u7247\u7684\u5355\u4F4D\uFF08number 4\u3001unit tenths \u5728\u767E\u5206\u4E4B\u4E00\u7684\u5361\u7247\u4E0A\u662F 40\uFF09\u3002"
 };
 function routeBEnabled(value2) {
   return value2?.trim() !== "0";
@@ -33279,7 +33279,9 @@ function compileLessonPlan(value2, options = {}) {
         const set2 = moment.actions[offset];
         viewAdjustments.push({ section: sectionIndex, reason: "set_reordered", detail: `${momentPath}.actions[${offset}]: the set of ${set2.parameter} on the card of section ${set2.card.section}, item ${set2.card.item} applies before actions[${before}]: the card's other values written in this moment are in its new terms` });
       }
+      const takenWithSwitch = /* @__PURE__ */ new Set();
       compileOrder.order.forEach((actionOffset) => {
+        if (takenWithSwitch.has(actionOffset)) return;
         const item = moment.actions[actionOffset];
         const actionPath = `${momentPath}.actions[${actionOffset}]`;
         if (item.action === "create") {
@@ -33451,19 +33453,59 @@ function compileLessonPlan(value2, options = {}) {
           const field = ROUTE_B_VALUE_FIELDS[type];
           const value3 = item[field];
           if (value3 === void 0) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
+          const PHASES3 = ["before_speech", "during_speech", "after_speech"];
+          const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
+          const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
+          const written = visual ? writtenHere.get(visual) : void 0;
+          const when = actionWhen(visual && writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
+          const definition = routeBDefinition(entry.capability);
+          const reExpressed = ROUTE_B_SET_FIRST[entry.capability]?.[String(item.parameter)];
+          const phaseOf = (action) => Math.max(phase(action.timing), writtenPhase(item.card.section, item.card.item));
+          const partnerOffset = reExpressed ? compileOrder.order.slice(compileOrder.order.indexOf(actionOffset) + 1).find((other) => {
+            const each = moment.actions[other];
+            return each.action === "set" && each.card?.section === item.card.section && each.card?.item === item.card.item && reExpressed.includes(String(each.parameter)) && phaseOf(each) === phaseOf(item);
+          }) : void 0;
+          let alone;
+          try {
+            planLessonSet(definition, entry.card, item.parameter, value3, (_at, message) => {
+              throw new Error(message);
+            });
+          } catch (error) {
+            alone = error.message;
+          }
+          if (alone !== void 0 && partnerOffset !== void 0) {
+            const partner = moment.actions[partnerOffset];
+            const partnerType = routeBParameterType(entry.capability, partner.parameter);
+            const partnerValue = partnerType ? partner[ROUTE_B_VALUE_FIELDS[partnerType]] : void 0;
+            const before = entry.card.args[item.parameter] ?? definition.signature.find((each) => each.name === item.parameter)?.default;
+            const countBefore = entry.card.args[partner.parameter];
+            let first;
+            try {
+              const inNewTerms = callComponent({ component: entry.capability, args: { ...entry.card.args, [item.parameter]: value3, [partner.parameter]: partnerValue } });
+              first = planLessonSet(definition, inNewTerms, item.parameter, before).card.args[partner.parameter];
+              const counted = planLessonSet(definition, entry.card, partner.parameter, first);
+              const switched = planLessonSet(definition, counted.card, item.parameter, value3);
+              if (switched.card.args[partner.parameter] !== partnerValue) throw new Error("the switch does not give the value written with it");
+              entry.card = switched.card;
+            } catch {
+              first = void 0;
+            }
+            if (first !== void 0) {
+              takenWithSwitch.add(partnerOffset);
+              viewAdjustments.push({ section: sectionIndex, reason: "set_reordered", detail: `${actionPath}: ${String(countBefore)} ${partner.parameter} (${String(before)}) on the card of section ${item.card.section}, item ${item.card.item} has no whole form in ${String(value3)}, so the ${partner.parameter} of ${momentPath}.actions[${partnerOffset}] (${String(partnerValue)} ${String(value3)}) applies first as ${String(first)} ${String(before)}, then the set of ${item.parameter}` });
+              actions.push({ do: "set", target: `${entry.alias}.${partner.parameter}`, value: first, ...when });
+              actions.push({ do: "set", target: `${entry.alias}.${item.parameter}`, value: value3, ...when });
+              return;
+            }
+          }
           const change = planLessonSet(
-            routeBDefinition(entry.capability),
+            definition,
             entry.card,
             item.parameter,
             value3,
             (at2, message) => fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${at2 === "value" ? field : "parameter"}`, message, entry.capability)
           );
           entry.card = change.card;
-          const PHASES3 = ["before_speech", "during_speech", "after_speech"];
-          const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
-          const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
-          const written = visual ? writtenHere.get(visual) : void 0;
-          const when = actionWhen(visual && writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
           actions.push({ do: "set", target: `${entry.alias}.${item.parameter}`, value: value3, ...when });
         } else if (item.action === "card_add") {
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
@@ -38557,7 +38599,29 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const removed = new Set(candidates);
     let compiled2 = attempt(removed);
     if (!compiled2) return void 0;
-    for (const key of candidates) {
+    const setAt = (key) => {
+      const [momentAt, actionAt] = key.split(":").map(Number);
+      const action = draft.moments[momentAt]?.actions[actionAt];
+      return action?.action === "set" ? { momentAt, action } : void 0;
+    };
+    const capabilityOfSet = (action) => (outline?.course_visuals ?? []).find((visual) => visual.create_section === action.card.section && visual.reusable_item === action.card.item)?.capability;
+    const switchValues = (key) => {
+      const set2 = setAt(key);
+      const capability2 = set2 && capabilityOfSet(set2.action);
+      return set2 && capability2 ? ROUTE_B_SET_FIRST[capability2]?.[String(set2.action.parameter)] : void 0;
+    };
+    const timingOf = (action) => String(action.timing ?? "during_speech");
+    const withRemovedSwitch = (key) => {
+      const set2 = setAt(key);
+      return !!set2 && [...removed].some((other) => {
+        const values = other !== key ? switchValues(other) : void 0;
+        const each = values && setAt(other);
+        return !!each && each.momentAt === set2.momentAt && each.action.card.section === set2.action.card.section && each.action.card.item === set2.action.card.item && values.includes(String(set2.action.parameter)) && timingOf(each.action) === timingOf(set2.action);
+      });
+    };
+    const ordered = [...[...candidates].filter((key) => switchValues(key)), ...[...candidates].filter((key) => !switchValues(key))];
+    for (const key of ordered) {
+      if (withRemovedSwitch(key)) continue;
       removed.delete(key);
       const kept = attempt(removed);
       if (kept) compiled2 = kept;
@@ -38570,7 +38634,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const at2 = `$lessonPlan.sections[${section - 1}].moments[${momentAt}].actions[${actionAt}]`;
       const number = action.action === "animate" ? action.number : void 0;
       const setCard = action.action === "set" ? (outline?.course_visuals ?? []).find((visual) => visual.create_section === action.card.section && visual.reusable_item === action.card.item)?.capability ?? site.capability : void 0;
-      const fact = action.action === "set" ? `the ${setCard} card does not take this set of ${action.parameter}` : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
+      const fact = action.action === "set" && withRemovedSwitch(key) ? `the ${setCard} card's set of ${action.parameter} is written in the terms of a switch in this moment that is left out` : action.action === "set" ? `the ${setCard} card does not take this set of ${action.parameter}` : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
       return {
         detail: `${at2}: ${fact}; left out`,
         ...action.action === "set" ? { reason: "set_left_out" } : {},

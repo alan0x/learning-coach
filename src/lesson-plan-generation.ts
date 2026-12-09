@@ -68,7 +68,7 @@ import {
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
 import { promptSlot } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_TARGET_TERM_NAMES, isRouteBCapability, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_SET_FIRST, ROUTE_B_TARGET_TERM_NAMES, isRouteBCapability, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
 
@@ -4565,8 +4565,27 @@ export async function generateLessonPlanWithModel(
     const removed = new Set(candidates);
     let compiled = attempt(removed);
     if (!compiled) return undefined;
+    // A set that re-expresses a card's other values (a hundred grid's unit) and the sets of those values written with it
+    // in the same moment and phase, which are in its new terms (OLL decision 0037 amendment 1): the switch is tried first,
+    // and while it stays out its values stay out too, never kept in the old terms (owner 2026-12-09: 35 hundredths,
+    // `unit tenths` and `shaded 3` must never leave 3 hundredths).
+    const setAt = (key: string) => { const [momentAt, actionAt] = key.split(":").map(Number) as [number, number]; const action = draft.moments[momentAt]?.actions[actionAt]; return action?.action === "set" ? { momentAt, action } : undefined; };
+    const capabilityOfSet = (action: { card: { section: number; item: number } }) => (outline?.course_visuals ?? []).find((visual) => visual.create_section === action.card.section && visual.reusable_item === action.card.item)?.capability as RouteBComponent | undefined;
+    const switchValues = (key: string) => { const set = setAt(key); const capability = set && capabilityOfSet(set.action); return set && capability ? ROUTE_B_SET_FIRST[capability]?.[String(set.action.parameter)] : undefined; };
+    const timingOf = (action: unknown) => String((action as { timing?: unknown }).timing ?? "during_speech");
+    const withRemovedSwitch = (key: string) => {
+      const set = setAt(key);
+      return !!set && [...removed].some((other) => {
+        const values = other !== key ? switchValues(other) : undefined;
+        const each = values && setAt(other);
+        return !!each && each.momentAt === set.momentAt && each.action.card.section === set.action.card.section && each.action.card.item === set.action.card.item
+          && values.includes(String(set.action.parameter)) && timingOf(each.action) === timingOf(set.action);
+      });
+    };
+    const ordered = [...[...candidates].filter((key) => switchValues(key)), ...[...candidates].filter((key) => !switchValues(key))];
     // Each move goes back in when the section still compiles with it: only the moves the picture refuses are left out.
-    for (const key of candidates) {
+    for (const key of ordered) {
+      if (withRemovedSwitch(key)) continue;
       removed.delete(key);
       const kept = attempt(removed);
       if (kept) compiled = kept;
@@ -4582,7 +4601,8 @@ export async function generateLessonPlanWithModel(
       // A set names the card it targets (its slot), which need not be the first fault's (review of #246, round 2).
       const setCard = action.action === "set" ? (outline?.course_visuals ?? []).find((visual) => visual.create_section === action.card.section
         && visual.reusable_item === action.card.item)?.capability ?? site.capability : undefined;
-      const fact = action.action === "set" ? `the ${setCard} card does not take this set of ${action.parameter}`
+      const fact = action.action === "set" && withRemovedSwitch(key) ? `the ${setCard} card's set of ${action.parameter} is written in the terms of a switch in this moment that is left out`
+        : action.action === "set" ? `the ${setCard} card does not take this set of ${action.parameter}`
         : `the ${site.capability} visual cannot show lesson number ${number ?? "?"} at ${action.action === "animate" ? action.end_value : "?"}`;
       return {
         detail: `${at}: ${fact}; left out`,

@@ -121,6 +121,16 @@ const UNIT_SWITCH = [
   { name: "alone", args: { shaded: 6, unit: "tenths" }, sets: [["unit", "hundredths"]], given: ["unit"], end: 60, reordered: false },
   { name: "to_tenths", args: { shaded: 130 }, sets: [["unit", "tenths"], ["show_percent", true]], given: ["unit", "show_percent"], end: 13, reordered: false },
   { name: "to_tenths_not_whole", args: { shaded: 35 }, sets: [["unit", "tenths"], ["show_percent", true]], given: ["show_percent"], end: 35, reordered: false, left_out: true },
+  // Owner 2026-12-09 (FR-06, final rerun): a switch with its new count always plays, and a count is never kept in the old
+  // unit. 35 hundredths has no whole form in tenths, so the count goes first in hundredths (30), then the switch: 3 tenths.
+  { name: "to_tenths_with_count", args: { shaded: 35 }, sets: [["unit", "tenths"], ["shaded", 3]], given: ["shaded", "unit"], values: [30, "tenths"], end: 3, kinds: ["component_set_reordered"], count_first: true },
+  { name: "to_tenths_with_count_after_speech", args: { shaded: 35 }, sets: [["unit", "tenths", "after_speech"], ["show_percent", true], ["shaded", 4, "after_speech"]], given: ["show_percent", "shaded", "unit"], values: [true, 40, "tenths"], end: 4, kinds: ["component_set_reordered"], count_first: true },
+  // The count written first is in the new unit too (unit first): 30 tenths is past the card, so both stay out; 0.35 stays.
+  { name: "to_tenths_count_written_first", args: { shaded: 35 }, sets: [["shaded", 30], ["unit", "tenths"]], given: [], end: 35, kinds: ["component_set_left_out", "component_set_left_out"] },
+  { name: "to_tenths_count_past_card", args: { shaded: 35 }, sets: [["unit", "tenths"], ["shaded", 25]], given: [], end: 35, kinds: ["component_set_left_out", "component_set_left_out"] },
+  // A count in another phase is not written with the switch: it stays, in the unit the card has then.
+  { name: "to_tenths_count_other_phase", args: { shaded: 35 }, sets: [["unit", "tenths", "after_speech"], ["shaded", 30, "before_speech"]], given: ["shaded", "unit"], end: 3, reordered: false },
+  { name: "to_hundredths_with_count", args: { shaded: 6, unit: "tenths" }, sets: [["unit", "hundredths"], ["shaded", 65]], given: ["unit", "shaded"], end: 65, reordered: false },
   { name: "other_switches_stay", args: { shaded: 6, unit: "tenths" }, sets: [["show_percent", true], ["unit", "hundredths"], ["shaded", 70]], given: ["show_percent", "unit", "shaded"], end: 70, reordered: false },
   { name: "only_ahead_of_shaded", args: { shaded: 6, unit: "tenths" }, sets: [["show_percent", true], ["shaded", 7], ["unit", "hundredths"]], given: ["show_percent", "unit", "shaded"], end: 7, reordered: true, before: 1 },
 ];
@@ -406,8 +416,11 @@ test("a hundred grid's unit switched by the lesson: compiled ahead of the moment
     const outcome = TABLE[`unit:${row.name}`];
     assert.equal(outcome.error, undefined, `${row.name}: ${JSON.stringify(outcome.error)}`);
     assert.deepEqual(outcome.sets.map(({ target }) => target), row.given, row.name);
+    if (row.values) assert.deepEqual(outcome.sets.map(({ value }) => value), row.values, row.name);
     const kinds = outcome.adjustments.map(({ kind }) => kind);
-    assert.deepEqual(kinds, [...(row.reordered ? ["component_set_reordered"] : []), ...(row.left_out ? ["component_set_left_out"] : [])], `${row.name}: ${JSON.stringify(outcome.adjustments)}`);
+    assert.deepEqual(kinds, row.kinds ?? [...(row.reordered ? ["component_set_reordered"] : []), ...(row.left_out ? ["component_set_left_out"] : [])], `${row.name}: ${JSON.stringify(outcome.adjustments)}`);
+    if (row.count_first) assert.match(outcome.adjustments[0].detail, /35 shaded \(hundredths\) on the card of section 1, item 1 has no whole form in tenths, so the shaded of .* applies first as \d+ hundredths, then the set of unit/u, row.name);
+    if (row.kinds?.includes("component_set_left_out")) assert.ok(outcome.adjustments.some(({ detail }) => /set of shaded is written in the terms of a switch in this moment that is left out/u.test(detail)), `${row.name}: ${JSON.stringify(outcome.adjustments)}`);
     if (row.reordered) assert.ok(outcome.adjustments[0].detail.includes(`the set of unit on the card of section 1, item 1 applies before actions[${row.before ?? 0}]`), outcome.adjustments[0].detail);
     // What the card ends at: OLL's own lesson sets, replayed in the order Coach gave them.
     let card = callComponent({ component: HG, args: row.args });
@@ -426,6 +439,7 @@ test("the guides state what share, unit_bars, fraction_parts, fraction_strips an
   // Owner 2026-12-08: share's groups-of-one route (any k of n as written); a grid target names its number and unit together.
   assert.match(guide(SH), /by 写 group_size、count 写 1，每组一个（最多 144 个）/u);
   assert.match(guide(HG), /这个目标由 number 和 unit 一起写出/u);
+  assert.match(guide(HG), /只换 unit 时量不变，所以量在新单位里不是整数时不能只换 unit（35 小格是 3.5 列，不能只换成十分之一），同一时刻写出新单位里的 shaded 就能换/u);
 });
 
 test("a practice target on each component becomes a task on its card", () => {

@@ -18,6 +18,10 @@
     - fraction_parts: one continuous whole, denominator at most 12;
     - fraction_strips: a label names what the strip stands for, and a label that is only a fraction is not drawn;
     - hundred_grid: the lesson may switch the unit; a practice target on `shaded` is written as `number` and `unit` together.
+  - A hundred grid's unit switch with its new count in the same moment and phase always plays (owner 2026-12-09, after the final rerun's FR-06):
+    - when the present count has no whole form in the new unit (35 hundredths in tenths), Coach writes the count first in the present unit (30), worked out by OLL's own switch, then the switch, recorded as `component_set_reordered`;
+    - while a switch is left out, the counts written with it stay out too (`component_set_left_out`, "written in the terms of a switch in this moment that is left out"), so a count is never kept in the old unit (before: `unit tenths` and `shaded 3` from 35 hundredths left 3 hundredths, 0.03);
+    - the grid guide states that a switch alone keeps the amount, so 35 small squares can't switch to tenths alone, but can with the new count written in the same moment.
   - **Free checks.**
     - `npm test` 1,118/1,118.
     - Replays: 1,504 legacy reply sets identical; the 45 route B runs compile to the same lessons, with request text changed only where share or unit_bars is offered (CG-07, CG-08, TB-03, TB-04); of the 8 confirming-run lessons, 7 are identical and FM-07 keeps its unit switch.
