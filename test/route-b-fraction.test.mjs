@@ -209,6 +209,13 @@ const TABLE = runScenarios([
         component_activities: [{ ...set(1, "shaded", value), ...(unit ? { unit } : {}), goal: "Change it." }, { ...set(1, "show_percent", true), goal: "Show the percent." }] }],
     },
   })),
+  // A one-section lesson: its card practice comes from the practice request after the lesson, which offers the term too.
+  ...[["one_section_tenths_target", { shaded: 60 }, 4, "tenths", 40], ["one_section_no_unit", { shaded: 60 }, 40, undefined, null]].map(([name, args, value, unit]) => ({
+    name: `practice_unit:${name}`, keep_requests: true, offered: [HG], replies: {
+      bootstrap: [{ outline: outline([{ feature: "hundred_grid" }], 1), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(HG, args))] })] } }],
+      section_1: [{ answer_activities: [], component_activities: [{ ...set(1, "shaded", value), ...(unit ? { unit } : {}), goal: "Change it." }] }],
+    },
+  })),
   // Mixed offers: the three together; fraction_parts beside share (a fraction of a set) and beside unit_bars (of an amount).
   { name: "mixed:three_fraction", keep_requests: true, offered: NEW, replies: { section_1: [PRACTICE], bootstrap: [{
     outline: outline([{ feature: "fraction_parts" }, { feature: "fraction_strips", relation: "supporting", related: 1 }, { feature: "hundred_grid", relation: "supporting", related: 1 }], 1),
@@ -452,6 +459,18 @@ test("option A: a target on a hundred grid's shaded states its unit; the program
   const item = (name) => TABLE[`later:${name}`].requests[1].schema.properties.component_activities.items.properties;
   assert.deepEqual(item("hundred_grid").unit, { type: "string", enum: ["hundredths", "tenths"] });
   for (const name of ["fraction_parts", "fraction_strips"]) assert.equal(item(name).unit, undefined, name);
+});
+
+test("option A in a one-section lesson: the practice request after the lesson offers the unit, and the target converts", () => {
+  const kept = TABLE["practice_unit:one_section_tenths_target"];
+  assert.equal(kept.error, undefined, JSON.stringify(kept.error));
+  assert.deepEqual(kept.calls, ["lesson-plan-bootstrap", "practice_1"]);
+  assert.deepEqual(kept.requests[1].schema.properties.component_activities.items.properties.unit, { type: "string", enum: ["hundredths", "tenths"] });
+  assert.deepEqual(kept.final_tasks.map((task) => [task.completion.parameter, task.completion.value]), [["shaded", 40]]);
+  assert.deepEqual(kept.adjustments.map(({ kind }) => kind), ["component_target_converted"]);
+  const none = TABLE["practice_unit:one_section_no_unit"];
+  assert.deepEqual(none.final_tasks, []);
+  assert.deepEqual(none.adjustments.map(({ kind, reason }) => `${kind}:${reason}`), ["activity_removed:component_target_term"]);
 });
 
 test("a practice target past the card's locked size is no task: the learner could never reach it", () => {
