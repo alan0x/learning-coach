@@ -83,7 +83,8 @@ const sampleIntent = /割线|采样点|曲线上.{0,6}标记|标记.{0,6}沿曲�
 const interactionVerb = /调整|移动|平移|拖动|拖拽|滑块|\b(?:adjust|move|shift|translate|drag|slider|change)\b/iu;
 const negativeInstruction = /不(?:要|能|必|用|会|可)|别(?:拖|动|调整)|没有|无法|\b(?:no|not|never|cannot|can['’]t|don['’]t)\b/iu;
 const pastInstruction = /(?:刚才|之前|先前|上[一]?节|上次)|\b(?:previously|earlier|last time|we (?:moved|adjusted|shifted|translated|dragged))\b/iu;
-const clauses = (text: string) => text.split(/[。！？!?；;，,]/u);
+// A moment may have no narration (it is optional in a moment): no clause.
+const clauses = (text: string | undefined) => (text ?? "").split(/[。！？!?；;，,]/u);
 
 function sectionVisuals(draft: LessonPlanSectionDraft) {
   return draft.moments.flatMap((moment, index) => moment.actions.flatMap(action =>
