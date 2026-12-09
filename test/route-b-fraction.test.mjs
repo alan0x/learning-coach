@@ -94,7 +94,7 @@ const keyedReply = (component, args) => ({
 const LATER = [
   { name: "fraction_parts", component: FP, args: { numerator: 3, denominator: 4 }, first: [["split", 2]], later: [["numerator", 2], ["denominator", 6], ["as_mixed", true], ["reveal", false]] },
   { name: "fraction_strips", component: FS, args: { strips: [{ numerator: 1, denominator: 2 }, { numerator: 1, denominator: 3 }] }, first: [["common_unit", true]], later: [["strips.r1.numerator", 2], ["strips.r1.denominator", 4], ["strips.r2.numerator", 2], ["strips.r2.denominator", 6], ["reveal", false]] },
-  { name: "hundred_grid", component: HG, args: { shaded: 35 }, first: [["show_percent", true]], later: [["shaded", 60], ["show_fraction", false], ["show_decimal", false]] },
+  { name: "hundred_grid", component: HG, args: { shaded: 3, unit: "tenths" }, first: [["show_percent", true], ["unit", "hundredths"]], later: [["shaded", 60], ["show_fraction", false], ["show_decimal", false]] },
 ];
 const adjustable = (component) => parameterSets(definitionOf(component))[0].parameters
   .flatMap((parameter) => parameter.type === "rows"
@@ -109,6 +109,19 @@ const PRACTICE_TARGETS = [
 
 /** The lesson draws one whole (3/4); a later lesson set to 7/4 widens the card to two, recorded by OLL as the lesson's own. */
 const WIDENED = { component: FP, args: { numerator: 3, denominator: 4 }, set: ["numerator", 7] };
+
+/** The unit switch's rows: the card drawn, the sets of one moment as written, then what OLL is given and what it ends at. */
+const UNIT_SWITCH = [
+  { name: "fm07", args: { shaded: 6, unit: "tenths" }, sets: [["unit", "hundredths"], ["shaded", 60]], given: ["unit", "shaded"], end: 60, reordered: false },
+  { name: "shaded_first", args: { shaded: 6, unit: "tenths" }, sets: [["shaded", 60], ["unit", "hundredths"]], given: ["unit", "shaded"], end: 60, reordered: true },
+  { name: "small_shaded_first", args: { shaded: 6, unit: "tenths" }, sets: [["shaded", 3], ["unit", "hundredths"]], given: ["unit", "shaded"], end: 3, reordered: true },
+  { name: "timed_apart", args: { shaded: 6, unit: "tenths" }, sets: [["shaded", 3, "before_speech"], ["unit", "hundredths"]], given: ["shaded", "unit"], end: 30, reordered: false },
+  { name: "alone", args: { shaded: 6, unit: "tenths" }, sets: [["unit", "hundredths"]], given: ["unit"], end: 60, reordered: false },
+  { name: "to_tenths", args: { shaded: 130 }, sets: [["unit", "tenths"], ["show_percent", true]], given: ["unit", "show_percent"], end: 13, reordered: false },
+  { name: "to_tenths_not_whole", args: { shaded: 35 }, sets: [["unit", "tenths"], ["show_percent", true]], given: ["show_percent"], end: 35, reordered: false, left_out: true },
+  { name: "other_switches_stay", args: { shaded: 6, unit: "tenths" }, sets: [["show_percent", true], ["unit", "hundredths"], ["shaded", 70]], given: ["show_percent", "unit", "shaded"], end: 70, reordered: false },
+  { name: "only_ahead_of_shaded", args: { shaded: 6, unit: "tenths" }, sets: [["show_percent", true], ["shaded", 7], ["unit", "hundredths"]], given: ["show_percent", "unit", "shaded"], end: 7, reordered: true, before: 1 },
+];
 
 const TABLE = runScenarios([
   ...SINGLE.map(({ name, component, args }) => ({ name, keep_requests: true, ...(takes({ component, args }) ? oneSection(component, args) : refusedSection(component, args)) })),
@@ -155,13 +168,21 @@ const TABLE = runScenarios([
       },
     })),
   // A set on a hidden choice or name: fixed once the component is called (OLL), left out and recorded.
-  ...[[FP, FIXED[FP], "shape", "circle", "reveal"], [HG, FIXED[HG], "unit", "tenths", "show_percent"]]
+  ...[[FP, FIXED[FP], "shape", "circle", "reveal"]]
     .map(([component, args, parameter, value, other]) => ({
       name: `later:hidden:${featureOf(component)}:${parameter}`, offered: [component], replies: {
         bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [moment("A", { visual_creates: [create(1, written(component, args))] })] } }],
         section_2: [{ moments: [moment("B", { sets: [set(1, parameter, value), set(1, other, true)] })] }],
       },
     })),
+  // OLL decision 0037 amendment 1: the lesson switches a hundred grid's unit; Coach compiles the switch ahead of the
+  // moment's other sets on that card at the same time, so a shaded written with it is in the new unit.
+  ...UNIT_SWITCH.map(({ name, args, sets }) => ({
+    name: `unit:${name}`, offered: [HG], replies: {
+      bootstrap: [{ outline: outline([{ feature: "hundred_grid" }]), first_section: { moments: [moment("Six tenths.", { visual_creates: [create(1, written(HG, args))] })] } }],
+      section_2: [{ moments: [moment("Now in hundredths.", { sets: sets.map(([parameter, value, timing]) => ({ ...set(1, parameter, value), ...(timing ? { timing } : {}) })) })] }],
+    },
+  })),
   // Mixed offers: the three together; fraction_parts beside share (a fraction of a set) and beside unit_bars (of an amount).
   { name: "mixed:three_fraction", keep_requests: true, offered: NEW, replies: { section_1: [PRACTICE], bootstrap: [{
     outline: outline([{ feature: "fraction_parts" }, { feature: "fraction_strips", relation: "supporting", related: 1 }, { feature: "hundred_grid", relation: "supporting", related: 1 }], 1),
@@ -312,7 +333,8 @@ test("a later section sets every adjustable parameter, and is told each card's c
   assert.ok(computed("fraction_parts").some((fact) => /cut into 2: an equal fraction: 6\/8$/u.test(fact)), JSON.stringify(computed("fraction_parts")));
   assert.ok(computed("fraction_strips").some((fact) => /1\/3 < 1\/2/u.test(fact)), JSON.stringify(computed("fraction_strips")));
   assert.ok(computed("fraction_strips").some((fact) => /: 6$/u.test(fact)), JSON.stringify(computed("fraction_strips")));
-  assert.ok(computed("hundred_grid").some((fact) => /35%/u.test(fact)), JSON.stringify(computed("hundred_grid")));
+  // 3 tenths switched to hundredths by the first section (amendment 1): section 2 is told 30/100, 30%.
+  assert.ok(computed("hundred_grid").some((fact) => /: 30\/100$/u.test(fact)) && computed("hundred_grid").some((fact) => /30%/u.test(fact)), JSON.stringify(computed("hundred_grid")));
 });
 
 test("the learner's range keeps the card the size the lesson drew (0037 §5): a lesson set widens it, a learner's never does", () => {
@@ -337,13 +359,37 @@ test("the learner's range keeps the card the size the lesson drew (0037 §5): a 
 });
 
 test("a set on a hidden choice is refused by name (fixed once the component is called), left out and recorded", () => {
-  for (const [feature, parameter, other] of [["fraction_parts", "shape", "reveal"], ["hundred_grid", "unit", "show_percent"]]) {
+  for (const [feature, parameter, other] of [["fraction_parts", "shape", "reveal"]]) {
     const row = TABLE[`later:hidden:${feature}:${parameter}`];
     assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2"], feature);
     assert.ok(row.rejected.some((each) => new RegExp(`'${parameter}' is fixed once the component is called`, "u").test(each.message)), `${feature}: ${JSON.stringify(row.rejected)}`);
     assert.deepEqual(row.adjustments.map(({ kind }) => kind), ["component_set_left_out"], feature);
     assert.deepEqual(row.sets.map(({ target }) => target), [other], feature);
   }
+});
+
+test("a hundred grid's unit switched by the lesson: compiled ahead of the moment's other sets on the card at the same time, recorded; shaded converted once", () => {
+  for (const row of UNIT_SWITCH) {
+    const outcome = TABLE[`unit:${row.name}`];
+    assert.equal(outcome.error, undefined, `${row.name}: ${JSON.stringify(outcome.error)}`);
+    assert.deepEqual(outcome.sets.map(({ target }) => target), row.given, row.name);
+    const kinds = outcome.adjustments.map(({ kind }) => kind);
+    assert.deepEqual(kinds, [...(row.reordered ? ["component_set_reordered"] : []), ...(row.left_out ? ["component_set_left_out"] : [])], `${row.name}: ${JSON.stringify(outcome.adjustments)}`);
+    if (row.reordered) assert.ok(outcome.adjustments[0].detail.includes(`the set of unit on the card of section 1, item 1 applies before actions[${row.before ?? 0}]`), outcome.adjustments[0].detail);
+    // What the card ends at: OLL's own lesson sets, replayed in the order Coach gave them.
+    let card = callComponent({ component: HG, args: row.args });
+    for (const { target, value } of outcome.sets) card = planLessonSet(definitionOf(HG), card, target, value).card;
+    assert.equal(card.args.shaded, row.end, row.name);
+  }
+});
+
+test("the guides state what share, unit_bars, fraction_parts, fraction_strips and hundred_grid compute (owner 2026-12-08)", () => {
+  const guide = (component) => api.routeBGuidance(component);
+  assert.match(guide(SH), /涂色的组占全部组的几分之几/u);
+  assert.match(guide(UB), /它不算一个部分是整体的几分之几/u);
+  assert.match(guide(FP), /连续的一个东西，不是一组分开的物体；每个整体平均分成 denominator 份（denominator 最大 12）/u);
+  assert.match(guide(FS), /只是一个分数的 label 不画/u);
+  assert.match(guide(HG), /程序把 shaded 换成新单位里的同一个量/u);
 });
 
 test("a practice target on each component becomes a task on its card", () => {

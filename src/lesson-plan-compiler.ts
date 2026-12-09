@@ -1,7 +1,7 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
 import { callComponent, checkComponentTarget, componentTaskStart, planLessonSet, type ComponentCardState, type JsonObject } from "octos-lesson-language";
-import { ROUTE_B_NAMES, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_VALUE_FIELDS, isRouteBCapability, setFirstOrder, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
@@ -754,7 +754,18 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
       let boardItemIndex = 0;
       let connectionIndex = 0;
       let groupIndex = 0;
-      moment.actions.forEach((item, actionOffset) => {
+      // A set that re-expresses a card's other values compiles ahead of the moment's other sets on that card (a hundred
+      // grid's unit before its shaded: OLL decision 0037 amendment 1), recorded; every other action keeps its place.
+      const createdHere = (section: number, slot: number) => section === sectionIndex
+        ? (moment.actions.find((each) => each.action === "create" && each.kind === "visual" && each.reusable_item === slot)?.content as LessonPlanVisualContent | undefined)?.capability
+        : undefined;
+      const compileOrder = setFirstOrder(moment.actions as never, (section, slot) => slotCapabilities.get(`${section}:${slot}`) ?? createdHere(section, slot));
+      for (const { offset, before } of compileOrder.moved) {
+        const set = moment.actions[offset] as { parameter?: string; card: { section: number; item: number } };
+        viewAdjustments.push({ section: sectionIndex, reason: "set_reordered", detail: `${momentPath}.actions[${offset}]: the set of ${set.parameter} on the card of section ${set.card.section}, item ${set.card.item} applies before actions[${before}]: the card's other values written in this moment are in its new terms` });
+      }
+      compileOrder.order.forEach((actionOffset) => {
+        const item = moment.actions[actionOffset]!;
         const actionPath = `${momentPath}.actions[${actionOffset}]`;
         if (item.action === "create") {
           boardItemIndex += 1;

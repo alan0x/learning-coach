@@ -4,6 +4,22 @@
 
 ## 0.41.0 - 2026-12-09
 
+- **OLL decision 0037 amendment 1** (owner 2026-12-08, after the confirming run; OLL pinned to 291c563, math still 0.21.0):
+  - **A lesson can switch a hundred grid's `unit`.** OLL converts `shaded` to the same amount in the new unit (6 tenths to 60 hundredths), only when the unit changes. The learner cannot switch it.
+    - Coach compiles a `unit` set ahead of the same moment's `shaded` sets on that card at the same timing, recorded as `component_set_reordered` (`ROUTE_B_SET_FIRST`, `setFirstOrder`). So a `shaded` the model writes with the switch is in the new unit.
+    - FM-07's recorded replies now keep their sets: unit hundredths, then shaded 60. Before, both were left out.
+  - **The guides say what each card computes:**
+    - share: the shaded groups as a fraction of all the groups, so a fraction of a set;
+    - unit_bars: an amount from a fraction or percent of a known amount, not what fraction a part is;
+    - fraction_parts: one continuous whole, denominator at most 12;
+    - fraction_strips: a label names what the strip stands for, and a label that is only a fraction is not drawn;
+    - hundred_grid: the lesson may switch the unit.
+  - **Free checks.**
+    - `npm test` 1,116/1,116.
+    - Replays: 1,504 legacy reply sets identical; the 45 route B runs compile to the same lessons, with request text changed only where share or unit_bars is offered (CG-07, CG-08, TB-03, TB-04); of the 8 confirming-run lessons, 7 are identical and FM-07 keeps its unit switch.
+    - The 1,290 Jev score sets get the same offers.
+    - Every request schema digest is unchanged. The prompts grow by 96 to 470 B.
+
 - **Fraction models as route B components** (Phase 2B-4, owner 2026-12-09, all five decisions (a); OLL decision 0037, math plugin 0.21.0). Coach offers `math/fraction_parts@1`, `math/fraction_strips@1` and `math/hundred_grid@1` after the thirteen route B components (so a tie goes to the earlier ones): each joins `ROUTE_B_COMPONENTS`, is read from its Jev line (`fraction_parts`, `fraction_strips`, `hundred_grid`), and has a Chinese guide naming no control. The guides say how many wholes a card draws (at most 6), the recut (`split`, at most 24 pieces a whole), the strips' common unit (at most 24), the grid's second square and its tenths (0 to 20), and when another component fits better (a fraction of a set: share; of an amount: unit_bars).
   - **The card keeps the size the lesson drew** (owner, 2026-12-09; 0037 §5). OLL locks the wholes of fraction_parts and the squares of hundred_grid to what the lesson draws; a lesson set may widen them, a learner's never. Coach reads the learner's range from OLL's limits, so a later section is told it (3/4 cut in two: numerator 0 to 4, denominator 3 to 12, split 1 to 4) and a practice target past it is left out alone and recorded (`component_target_range`: "'numerator' can be set to 0 to 4 here, not 7"), never a section repair.
   - **The fraction model is no longer asked for** (0037 §1 and §10). Its line leaves `eval/jev-component-lines.json`, as it left OLL's question. It stays an off trial (never offered, as before) with its code and tests until the cleanup after Phase 2B-4 ships (design decision 2); saved lessons play.

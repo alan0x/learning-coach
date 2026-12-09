@@ -13559,6 +13559,11 @@ function integerOf(value, fallback, min, max) {
   return Math.min(max, Math.max(min, number));
 }
 var textOf = (value) => typeof value === "string" && value.trim() ? value : void 0;
+var FRACTION_ONLY = /^\s*\d+\s*[/／⁄]\s*\d+\s*$/u;
+var stripNameOf = (value) => {
+  const text3 = textOf(value);
+  return text3 && !FRACTION_ONLY.test(text3) ? text3 : void 0;
+};
 function settleCount(name, needed, previous, reason) {
   const before = Number(previous?.[name]) || 0;
   const count = Math.max(before, needed);
@@ -13682,7 +13687,7 @@ var SIGNATURE15 = [
     rows: { fields: [
       { name: "numerator", meaning: "the strip's numerator: parts shaded, at most its denominator (one whole)", type: "integer", required: true, allowed: { min: 0, max: FRACTION_MAX_DENOMINATOR }, access: "adjustable" },
       { name: "denominator", meaning: "the strip's denominator: equal parts it is cut into", type: "integer", required: true, allowed: { min: 1, max: FRACTION_MAX_DENOMINATOR }, access: "adjustable" },
-      { name: "label", meaning: "what the strip stands for", type: "text", required: false, allowed: { max_length: FRACTION_LABEL_LENGTH }, access: "hidden" }
+      { name: "label", meaning: "what the strip stands for (Ana's ribbon), written on its left; the program writes the strip's fraction on its right, so a label that is only a fraction is not drawn", type: "text", required: false, allowed: { max_length: FRACTION_LABEL_LENGTH }, access: "hidden" }
     ] }
   },
   { name: "common_unit", meaning: "every strip recut to the least common denominator (at most 24), written beside it (2/3 = 4/6)", type: "boolean", required: false, default: false, access: "adjustable" },
@@ -13691,7 +13696,7 @@ var SIGNATURE15 = [
 var rowsOf7 = (args) => Array.isArray(args.strips) ? args.strips : [];
 var stripsOf = (args) => rowsOf7(args).map((row) => {
   const denominator = integerOf(row.denominator, 1, 1, FRACTION_MAX_DENOMINATOR);
-  const label2 = textOf(row.label);
+  const label2 = stripNameOf(row.label);
   return { numerator: integerOf(row.numerator, 0, 0, FRACTION_MAX_DENOMINATOR), denominator, ...label2 ? { label: label2 } : {} };
 });
 var compareStrips = (a, b) => a.numerator * b.denominator - b.numerator * a.denominator;
@@ -13791,7 +13796,7 @@ var FRACTION_STRIPS_COMPONENT = {
   rowLabel: (args, parameter, index, field) => {
     if (parameter !== "strips" || field !== "numerator" && field !== "denominator")
       return void 0;
-    const label2 = textOf(rowsOf7(args)[index]?.label);
+    const label2 = stripNameOf(rowsOf7(args)[index]?.label);
     return label2 ? { key: `strips.*@${field}_named`, values: { label: label2 } } : { key: `strips.*@${field}` };
   },
   valid: valid5,
@@ -13809,7 +13814,7 @@ var HUNDRED_GRID_MAX_WHOLES = 2;
 var UNITS = ["hundredths", "tenths"];
 var SIGNATURE16 = [
   { name: "shaded", meaning: "how many are shaded: hundredths (0 to 200; past 100 on a second square), or tenths when 'unit' is tenths (0 to 20)", type: "integer", required: true, default: 35, allowed: { min: 0, max: 100 * HUNDRED_GRID_MAX_WHOLES }, access: "adjustable" },
-  { name: "unit", meaning: "each square cut into 100 small squares (hundredths) or into 10 columns (tenths)", type: "choice", required: false, default: "hundredths", allowed: { choices: UNITS }, access: "hidden" },
+  { name: "unit", meaning: "each square cut into 100 small squares (hundredths) or into 10 columns (tenths); the lesson may switch it, and the program converts 'shaded' with it (6 tenths become 60 hundredths), so a 'shaded' set in the same moment is in the new unit; the learner cannot switch it", type: "choice", required: false, default: "hundredths", allowed: { choices: UNITS }, access: "adjustable" },
   { name: "show_fraction", meaning: "the fraction written under the squares, in lowest terms too (35/100 = 7/20)", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "show_decimal", meaning: "the decimal written under the squares (0.35)", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "show_percent", meaning: "the percent written under the squares (35%)", type: "boolean", required: false, default: false, access: "adjustable" }
@@ -13851,10 +13856,21 @@ function limits16(args, frame, address) {
   return ["show_fraction", "show_decimal", "show_percent"].includes(address.parameter.name) ? { type: "boolean" } : void 0;
 }
 function valid6(args) {
+  if (args.shaded !== void 0 && !Number.isInteger(args.shaded))
+    return { reason: `'shaded' is ${args.shaded} ${unitOf2(args)}: the squares shade whole ${unitOf2(args) === "tenths" ? "columns" : "small squares"} only` };
   const unit2 = unitOf2(args), shaded = shadedOf2(args);
   if (unit2 === "tenths" && shaded > 10 * HUNDRED_GRID_MAX_WHOLES)
     return { reason: `'shaded' is ${shaded} tenths: at most ${10 * HUNDRED_GRID_MAX_WHOLES} (two wholes)` };
   return true;
+}
+function dependents4(args, changed, previous) {
+  if (changed !== "unit" || !previous || unitOf2(previous) === unitOf2(args))
+    return { args, records: [] };
+  const from = shadedOf2(previous), to = unitOf2(args) === "tenths" ? from / 10 : from * 10;
+  return {
+    args: { ...args, shaded: to },
+    records: [{ field: "shaded", from: { shaded: from, unit: unitOf2(previous) }, to: { shaded: to, unit: unitOf2(args) }, reason: "the lesson switched the unit: the same amount in the new unit" }]
+  };
 }
 function facts15(args) {
   const picture = deriveHundredGrid(args);
@@ -13873,9 +13889,10 @@ var HUNDRED_GRID_COMPONENT = {
   plugin: { id: "math", version: FRACTION_COMPONENTS_PLUGIN_VERSION },
   meaning: "hundredths or tenths shaded on a square, column by column, a second square past one whole; the program works out the fraction, decimal and percent",
   signature: SIGNATURE16,
-  labels: { shaded: "\u6D82\u8272\u683C\u6570", "shaded?unit=tenths": "\u6D82\u8272\u5217\u6570", show_fraction: "\u5199\u51FA\u5206\u6570", show_decimal: "\u5199\u51FA\u5C0F\u6570", show_percent: "\u5199\u51FA\u767E\u5206\u6570" },
+  labels: { shaded: "\u6D82\u8272\u683C\u6570", "shaded?unit=tenths": "\u6D82\u8272\u5217\u6570", unit: "\u683C\u5B50", show_fraction: "\u5199\u51FA\u5206\u6570", show_decimal: "\u5199\u51FA\u5C0F\u6570", show_percent: "\u5199\u51FA\u767E\u5206\u6570" },
   valid: valid6,
   settle: settle16,
+  dependents: dependents4,
   limits: limits16,
   derive: (args, frame) => deriveHundredGrid(args, frame),
   facts: facts15
