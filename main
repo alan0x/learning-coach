@@ -12627,10 +12627,11 @@ function planRatioLine(picture) {
   const span = Math.max(picture.span / 0.9, ...firsts, 1e-9);
   const y1 = 96, y2 = 160;
   const marks = [
-    { column: -1, x: left, texts: ["0", "0"] },
-    ...drawn.map((column, index) => ({ column: index, x: left + (column.cells[0].value ?? 0) / span * track, texts: column.cells.map((cell2) => cellText(cell2.value)) }))
+    { column: -1, x: left, texts: ["0", "0"], known: [true, true] },
+    ...drawn.map((column, index) => ({ column: index, x: left + (column.cells[0].value ?? 0) / span * track, texts: column.cells.map((cell2) => cellText(cell2.value)), known: column.cells.map((cell2) => !cell2.unknown) }))
   ];
-  const repeat = marks.map((mark, index) => marks.slice(0, index).some((other) => Math.abs(other.x - mark.x) < 0.5 && other.texts.join("|") === mark.texts.join("|")));
+  const same = (a, b) => Math.abs(a.x - b.x) < 0.5 && a.texts.join("|") === b.texts.join("|");
+  const repeat = marks.map((mark, index) => marks.slice(0, index).some((other) => same(other, mark)));
   const written = marks.map((_, index) => index).filter((index) => !repeat[index]);
   const placed = spreadLabels(written.map((index) => ({ x: marks[index].x, width: Math.max(...marks[index].texts.map((text3) => tapeTextWidth(text3, LINE_FONT))) })), left - 12, right + 8, LINE_FONT);
   const labelX = marks.map((mark) => mark.x);
@@ -12639,9 +12640,13 @@ function planRatioLine(picture) {
   });
   marks.forEach((mark, index) => {
     if (repeat[index])
-      labelX[index] = labelX[marks.findIndex((other) => Math.abs(other.x - mark.x) < 0.5 && other.texts.join("|") === mark.texts.join("|"))];
+      labelX[index] = labelX[marks.findIndex((other) => same(other, mark))];
   });
-  const ticks = marks.map((mark, index) => ({ column: mark.column, x: mark.x, labelX: labelX[index], repeat: repeat[index] }));
+  const knownAt = (mark) => {
+    const all = marks.filter((other) => same(other, mark));
+    return [all.some((other) => other.known[0] === true), all.some((other) => other.known[1] === true)];
+  };
+  const ticks = marks.map((mark, index) => ({ column: mark.column, x: mark.x, labelX: labelX[index], repeat: repeat[index], known: knownAt(mark) }));
   const arcs = drawn.slice(1).map((_, index) => ({ from: ticks[index + 1].x, to: ticks[index + 2].x }));
   const factorPlaces = spreadLabels(arcs.map((arc, index) => ({ x: (arc.from + arc.to) / 2, width: tapeTextWidth(picture.factors[index] ?? "", FACTOR_FONT) })), left - 12, right + 8, FACTOR_FONT);
   return {
@@ -13285,7 +13290,28 @@ var RATIO_TABLE_COMPONENT = {
   meaning: "equivalent ratios as a table or a double number line: the base ratio, and each column's given number and the quantity it is in; the program works out the other cells",
   signature: SIGNATURE11,
   // One rows section holds both lists (the controls view gives a card one), named by the first: the base ratio and the columns.
-  labels: { quantities: "\u57FA\u672C\u6BD4\u548C\u6BCF\u4E00\u5217", "quantities.*": "\u7B2C {n} \u4E2A\u91CF", rows: "\u6BCF\u4E00\u5217", "rows.*": "\u7B2C {n} \u5217", shown: "\u753B\u51FA\u7684\u5217\u6570", reveal: "\u5199\u51FA\u7B54\u6848", show_factors: "\u5199\u51FA\u500D\u6570" },
+  labels: {
+    quantities: "\u57FA\u672C\u6BD4\u548C\u6BCF\u4E00\u5217",
+    "quantities.*": "\u7B2C {n} \u4E2A\u91CF",
+    rows: "\u6BCF\u4E00\u5217",
+    "rows.*": "\u7B2C {n} \u5217",
+    // A column's slider names the quantity its number is in, once any column is given in another than the first.
+    "rows.*@quantity": "\u7B2C {n} \u5217\uFF08{quantity}\uFF09",
+    "rows.*@place": "\u7B2C {n} \u5217\uFF08\u7B2C {q} \u4E2A\u91CF\uFF09",
+    shown: "\u753B\u51FA\u7684\u5217\u6570",
+    reveal: "\u5199\u51FA\u7B54\u6848",
+    show_factors: "\u5199\u51FA\u500D\u6570"
+  },
+  rowLabel: (args, parameter, index) => {
+    if (parameter !== "rows")
+      return void 0;
+    const count = quantitiesOf(args).length;
+    const places = rowsOf6(args).map((row) => placeOf(row, count));
+    if (places.every((place) => place === 0) || places[index] === void 0)
+      return void 0;
+    const label = quantitiesOf(args)[places[index]]?.label;
+    return typeof label === "string" && label.trim() ? { key: "rows.*@quantity", values: { quantity: label } } : { key: "rows.*@place", values: { q: places[index] + 1 } };
+  },
   valid: valid3,
   settle: settle11,
   unset: (args, address) => address.parameter.name === "shown" ? valuesOf2(args).length : void 0,
