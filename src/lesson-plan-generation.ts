@@ -138,7 +138,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -1881,6 +1881,75 @@ function readKeyedRouteBCreates(section: unknown, outline: LessonPlanOutline, of
     }
   }
   return root;
+}
+
+/**
+ * The math slots of the first section the reply's first section leaves unfilled (owner 2026-12-09): the outline planned a
+ * math line there, and the section wrote no math line left to fill it, matched as `reconcileBootstrapFirstSectionPositions`
+ * matches them (a line tagged with the slot first, then the first unused line). Their positions, in order. A reply that
+ * already gives the outline-indexed root objects is matched by the strict check instead: none.
+ */
+export function unfilledFirstSectionMathSlots(value: unknown, outline: LessonPlanOutline): number[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  const candidate = value as Record<string, unknown>;
+  if (!Array.isArray(candidate.moments) || candidate.course_visual_creates !== undefined || candidate.reusable_board_creates !== undefined) return [];
+  const lines = candidate.moments.flatMap((momentValue) => {
+    const entries = momentValue && typeof momentValue === "object" && !Array.isArray(momentValue) ? (momentValue as Record<string, unknown>).math_creates : undefined;
+    return Array.isArray(entries) ? entries.filter((entry) => entry && typeof entry === "object" && !Array.isArray(entry)) as Array<Record<string, unknown>> : [];
+  });
+  const used = new Set<Record<string, unknown>>();
+  const unfilled: number[] = [];
+  (outline.sections[0]?.reusable_items ?? []).forEach((item, index) => {
+    if (item.kind !== "board_item" || item.board_kind !== "math") return;
+    const match = lines.find((line) => !used.has(line) && line.reusable_item === index + 1) ?? lines.find((line) => !used.has(line));
+    if (match) used.add(match);
+    else unfilled.push(index + 1);
+  });
+  return unfilled;
+}
+
+/**
+ * The outline without the first section's unfilled math slots (owner 2026-12-09: a math line the section did not write
+ * is not asked for again; it was on the card, in the narration, in the section's other board item, or planned for a later
+ * section in every recorded case). Only while the section keeps an item of its own: a planned card it draws (it wrote a
+ * card), or a board item it writes (a note slot it fills is checked as before). The section's items are renumbered, its course visuals and the
+ * close focus pointed at their new places (a close focus on a dropped slot falls back to the section's last kept item),
+ * as `withdrawSectionVisual` does. Undefined when the section would keep nothing, or the outline would not be valid.
+ */
+export function withoutUnfilledMathSlots(outline: LessonPlanOutline, unfilled: readonly number[], written: unknown, requestParts: number): LessonPlanOutline | undefined {
+  const items = outline.sections[0]?.reusable_items ?? [];
+  const dropped = new Set(unfilled);
+  if (!dropped.size || [...dropped].some((position) => items[position - 1]?.kind !== "board_item" || items[position - 1]?.board_kind !== "math")) return undefined;
+  const moments = written && typeof written === "object" && Array.isArray((written as Record<string, unknown>).moments) ? (written as { moments: unknown[] }).moments : [];
+  const wrote = (collection: string) => moments.some((moment) => moment && typeof moment === "object" && Array.isArray((moment as Record<string, unknown>)[collection]) && ((moment as Record<string, unknown>)[collection] as unknown[]).length > 0);
+  const firstVisuals = new Set((outline.course_visuals ?? []).filter((visual) => visual.create_section === 1).map((visual) => visual.reusable_item));
+  const keeps = items.some((item, index) => !dropped.has(index + 1) && (
+    (firstVisuals.has(index + 1) && wrote("visual_creates"))
+    || (item.kind === "board_item" && item.board_kind === "math")
+    || (item.kind === "board_item" && item.board_kind === "note" && wrote("note_creates"))));
+  if (!keeps) return undefined;
+  const next = structuredClone(outline);
+  const itemMap = new Map<number, number>();
+  const kept: LessonPlanReusableItem[] = [];
+  items.forEach((item, index) => {
+    if (dropped.has(index + 1)) return;
+    kept.push(structuredClone(item));
+    itemMap.set(index + 1, kept.length);
+  });
+  next.sections[0]!.reusable_items = kept;
+  next.course_visuals = (next.course_visuals ?? []).map((visual) => (visual.create_section === 1 ? { ...visual, reusable_item: itemMap.get(visual.reusable_item) ?? visual.reusable_item } : visual));
+  if (!next.course_visuals.length && outline.course_visuals === undefined) delete next.course_visuals;
+  next.close.focus = next.close.focus.flatMap((reference) => {
+    if (reference.source !== "reusable" || reference.section !== 1) return [reference];
+    const item = itemMap.get(reference.item);
+    return item === undefined ? [] : [{ ...reference, item }];
+  });
+  if (!next.close.focus.length) next.close.focus = [{ source: "reusable", section: 1, item: kept.length }];
+  try {
+    return validateLessonPlanOutline(next, requestParts);
+  } catch {
+    return undefined;
+  }
 }
 
 function reconcileBootstrapFirstSectionPositions(
@@ -4007,6 +4076,19 @@ export async function generateLessonPlanWithModel(
     draftAdjustments.delete(draft);
   };
   let bootstrappedFirstSection: LessonPlanSectionDraft | undefined;
+  // Section 1's math slots the bootstrap reply left unfilled, gone from the outline until section 1 is accepted from that
+  // reply (then recorded, \`board_item_unfilled\`); put back at the end of section 1's items when section 1 is asked again
+  // for any reason, and forgotten when a new outline replaces this one (owner 2026-12-09).
+  let pendingSlotDrop: { items: LessonPlanReusableItem[]; positions: number[] } | undefined;
+  // The outline with them back, for a withdrawal from section 1 (which discards the bootstrap's section 1): the section is
+  // then written with them, and a section that keeps them is given no empty note slot (\`keepSectionItem\`). Cleared when
+  // that withdrawal is adopted (\`withdrawBeforePublishing\`, \`dropLaterOneCards\`).
+  const withPendingSlots = (from: LessonPlanOutline): LessonPlanOutline => {
+    if (!pendingSlotDrop) return from;
+    const next = structuredClone(from);
+    next.sections[0]!.reusable_items = [...(next.sections[0]!.reusable_items ?? []), ...structuredClone(pendingSlotDrop.items)];
+    return next;
+  };
   // A first-section create written without a required field of its component (FIG-07, owner 2026-12-02): the program
   // knows the component from the outline's course visual, so it asks for that create's parameters only, with the
   // component's own schema, and the section is lowered again with them as if the model had written them. Only where the
@@ -4298,6 +4380,15 @@ export async function generateLessonPlanWithModel(
       let completed: unknown;
       let lowered: LessonPlanSectionDraft | undefined;
       const writtenFirstSection = readKeyedRouteBCreates(bootstrap.first_section, outline, offered);
+      // A math line the outline planned in section 1 that the section did not write: the slot goes from the outline
+      // while the section keeps an item of its own, and is not asked for again (owner 2026-12-09); recorded once
+      // section 1 is accepted from this reply, put back if section 1 is asked again.
+      const unfilled = unfilledFirstSectionMathSlots(writtenFirstSection, outline);
+      const withoutUnfilled = unfilled.length ? withoutUnfilledMathSlots(outline, unfilled, writtenFirstSection, fixedRequestParts.length) : undefined;
+      if (withoutUnfilled) {
+        pendingSlotDrop = { items: unfilled.map((position) => structuredClone(outline!.sections[0]!.reusable_items![position - 1]!)), positions: unfilled };
+        outline = withoutUnfilled;
+      }
       try {
         lowered = lowerFirstSection(writtenFirstSection, outline);
         bootstrappedFirstSection = lowered;
@@ -4433,6 +4524,7 @@ export async function generateLessonPlanWithModel(
         throw error;
       }
       outline = candidateOutline;
+      pendingSlotDrop = undefined;
       firstSlot = candidateSlot;
       await reportFirstSlot();
     } catch (error) {
@@ -4625,6 +4717,7 @@ export async function generateLessonPlanWithModel(
   const withdrawBeforePublishing = async (section: number, capability: string, withdrawn: LessonPlanOutline, reason: string, detail: string, reported?: () => Promise<void>): Promise<void> => {
     await applyWithdrawal(section, capability, withdrawn, reason, detail, reported);
     if (section === 1) {
+      pendingSlotDrop = undefined;
       bootstrappedFirstSection = undefined;
       sectionErrors.delete(1);
       drafts.length = 0;
@@ -4635,7 +4728,7 @@ export async function generateLessonPlanWithModel(
   const dropLaterOneCards = async (): Promise<void> => {
     for (let later = outline && laterOneCardVisual(outline); later && outline; later = laterOneCardVisual(outline)) {
       const { position, capability, section, first } = later;
-      const withdrawn = withdrawSectionVisual(outline, section, capability, fixedRequestParts.length, section === 1, position);
+      const withdrawn = withdrawSectionVisual(section === 1 ? withPendingSlots(outline) : outline, section, capability, fixedRequestParts.length, section === 1, position);
       if (!withdrawn) {
         // The outline cannot lose it (it would not be valid without it): the card stays planned, recorded, and the
         // compile takes it out of its section as a question this lesson cannot show again (a second card).
@@ -4649,6 +4742,7 @@ export async function generateLessonPlanWithModel(
       // The lesson keeps its card of the kind, so no section is told the picture is gone: only that a second one is.
       // Section 1, written with the outline, is already lowered to its slots: only a card it drew itself makes it go again.
       if (section === 1) {
+        pendingSlotDrop = undefined;
         bootstrappedFirstSection = undefined;
         sectionErrors.delete(1);
         drafts.length = 0;
@@ -4821,7 +4915,34 @@ export async function generateLessonPlanWithModel(
   };
   const earlierRecord = (section: number, prior = priorPrefix(section)) =>
     earlierSectionsRecord(outline, prior.normalized.drafts, (earlier) => compileDroppedActivities.get(drafts[earlier - 1]!), prior.normalized.reusable_item_map, prior.compiled?.card_moves ?? [], prior.compiled?.pictures_without_numbers ?? []);
+  // Section 1 asked again: the math slots its bootstrap reply left unfilled are put back, after its items (no item
+  // before them moves, so no reference changes), and the section writes them as before.
+  const restoreUnfilledSlots = (): void => {
+    const pending = pendingSlotDrop;
+    pendingSlotDrop = undefined;
+    if (!pending || !outline) return;
+    const next = structuredClone(outline);
+    next.sections[0]!.reusable_items = [...(next.sections[0]!.reusable_items ?? []), ...pending.items];
+    try {
+      outline = validateLessonPlanOutline(next, fixedRequestParts.length);
+    } catch {
+      // Not valid with them (it was without them): the section is written as the outline is.
+    }
+  };
+  // Section 1 accepted from its bootstrap reply (any other reply put the slots back): the math slots it left unfilled
+  // are recorded as gone, before it is published.
+  const recordUnfilledSlots = async (section: number): Promise<void> => {
+    if (section !== 1) return;
+    for (const position of pendingSlotDrop?.positions ?? []) {
+      await options.on_program_adjustment?.({
+        kind: "board_item_unfilled", section: 1, board_kind: "math", reason: "math_slot_unfilled",
+        detail: `outline section 1 item ${position}: a math line the section did not write; the slot is left out of the outline, not asked for again`,
+      });
+    }
+    pendingSlotDrop = undefined;
+  };
   const generateSection = async (section: number): Promise<LessonPlanSectionDraft> => {
+    if (section === 1) restoreUnfilledSlots();
     const attempt = (sectionAttempts.get(section) ?? 0) + 1;
     sectionAttempts.set(section, attempt);
     if (attempt > maxAttempts) throw sectionErrors.get(section);
@@ -4957,6 +5078,7 @@ export async function generateLessonPlanWithModel(
     // The section kept without them, recorded and published.
     const keepWithoutLeftOut = async (kept: CompiledLessonPlan, error: unknown) => {
       await recordLeftOut(error);
+      await recordUnfilledSlots(section);
       await reportDraftAdjustments(drafts[section - 1]!);
       noteCompiledDrops(kept, section);
       await options.on_playable_prefix?.({ completed_sections: section, compiled: kept });
@@ -5134,7 +5256,7 @@ export async function generateLessonPlanWithModel(
       }
       const cardsIn = (from: LessonPlanOutline | undefined) => (from?.course_visuals ?? []).filter((visual) => visual.capability === overflow?.card).length;
       const withdrawn = overflow && unlinked && !withdrawnFrom(1, overflow.capability)
-        ? withdrawSectionVisual(unlinked, 1, overflow.capability, fixedRequestParts.length, true) : undefined;
+        ? withdrawSectionVisual(withPendingSlots(unlinked), 1, overflow.capability, fixedRequestParts.length, true) : undefined;
       if (overflow && withdrawn && cardsIn(withdrawn) === cardsIn(outline)) {
         await withdrawBeforePublishing(1, overflow.capability, withdrawn, "planned_card_budget", overflow.detail);
         candidate = undefined;
@@ -5147,6 +5269,7 @@ export async function generateLessonPlanWithModel(
           await withdrawLaterSectionVisual(over.section, over.capability, "planned_card_budget", over.detail);
         }
       }
+      await recordUnfilledSlots(section);
       await reportDraftAdjustments(candidate);
       noteCompiledDrops(prefix, section);
       await options.on_playable_prefix?.({ completed_sections: section, compiled: prefix });
@@ -5180,7 +5303,7 @@ export async function generateLessonPlanWithModel(
       // when that outline would not be valid does the outline restart below take the card out instead.
       const cardLimit = error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability !== undefined;
       if (cardLimit && outline && !withdrawnFrom(1, (error as LessonPlanError).capability)) {
-        const withdrawn = withdrawSectionVisual(outline, 1, (error as LessonPlanError).capability!, fixedRequestParts.length, true);
+        const withdrawn = withdrawSectionVisual(withPendingSlots(outline), 1, (error as LessonPlanError).capability!, fixedRequestParts.length, true);
         if (withdrawn) {
           await withdrawBeforePublishing(1, (error as LessonPlanError).capability!, withdrawn, "card_cannot_show_question", (error as Error).message,
             async () => { await options.on_rejected_part?.({ label: "lesson-plan-section", section: 1, attempt: sectionAttempts.get(1) ?? 1, error: rejectionDetails(error) }); });
@@ -5211,7 +5334,7 @@ export async function generateLessonPlanWithModel(
         // Both restarts spent and section 1 still faults on a picture (35P-04 objective run, PF-09: the mat, then the
         // chart, then the times-ten card): section 1 is written once more without it, as a later section is, so a
         // lesson is never lost to a picture. A supporting picture goes with it, as in a later section.
-        const withdrawn = withdrawSectionVisual(outline, 1, picture, fixedRequestParts.length, true);
+        const withdrawn = withdrawSectionVisual(withPendingSlots(outline), 1, picture, fixedRequestParts.length, true);
         if (!withdrawn) throw error;
         await withdrawBeforePublishing(1, picture, withdrawn,
           numbersMissing ? outlineNumbersReason(error as LessonPlanError) : sharesTapCard ? "shares_tap_card_numbers"
