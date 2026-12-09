@@ -56,11 +56,11 @@ const NAMED = {
     third_inexact: { bars: [{ units: 3 }], given: "total", value: 10, reveal: true },
   },
   [RT]: {
-    recipe: { quantities: [{ base: 3, label: "Cups of flour" }, { base: 5, label: "Cookies" }], rows: [{ value: 6 }, { value: 9 }, { value: 1.5 }], show_factors: true },
-    three_quantities: { quantities: [{ base: 1 }, { base: 2 }, { base: 3 }], rows: [{ value: 2 }, { value: 4 }] },
-    line: { quantities: [{ base: 1, label: "km" }, { base: 1000, label: "m" }], rows: [{ value: 2 }, { value: 3.5 }, { value: 5 }], layout: "double_number_line", show_factors: true },
-    line_close: { quantities: [{ base: 1, label: "Hours" }, { base: 60, label: "Miles" }], rows: [{ value: 1.25 }, { value: 1.5 }, { value: 10 }, { value: 0.5 }], layout: "double_number_line" },
-    zero_and_shown: { quantities: [{ base: 2 }, { base: 3 }], rows: [{ value: 0 }, { value: 4 }, { value: 8 }], shown: 1, reveal: false },
+    recipe: { quantities: [{ base: 3, label: "Cups of flour" }, { base: 5, label: "Cookies" }], rows: [{ value: 6, of: 1 }, { value: 15, of: 2 }, { value: 1.5, of: 1 }], show_factors: true },
+    three_quantities: { quantities: [{ base: 1 }, { base: 2 }, { base: 3 }], rows: [{ value: 2, of: 1 }, { value: 4, of: 1 }] },
+    line: { quantities: [{ base: 1, label: "km" }, { base: 1000, label: "m" }], rows: [{ value: 2, of: 1 }, { value: 3500, of: 2 }, { value: 5, of: 1 }], layout: "double_number_line", show_factors: true },
+    line_close: { quantities: [{ base: 1, label: "Hours" }, { base: 60, label: "Miles" }], rows: [{ value: 1.25, of: 1 }, { value: 1.5, of: 1 }, { value: 10, of: 1 }, { value: 0.5, of: 1 }], layout: "double_number_line" },
+    zero_and_shown: { quantities: [{ base: 2 }, { base: 3 }], rows: [{ value: 0, of: 1 }, { value: 4, of: 1 }, { value: 8, of: 1 }], shown: 1, reveal: false },
   },
 };
 const SINGLE = [];
@@ -76,7 +76,7 @@ const takes = ({ component, args }) => { try { callComponent({ component, args }
 const FIXED = {
   [CB]: { given: "amounts", first: 12, second: 7 },
   [UB]: { bars: [{ units: 5 }], given: "total", value: 40 },
-  [RT]: { quantities: [{ base: 3 }, { base: 5 }], rows: [{ value: 6 }] },
+  [RT]: { quantities: [{ base: 3 }, { base: 5 }], rows: [{ value: 6, of: 1 }] },
 };
 const oneSection = (component, args) => ({
   offered: [component],
@@ -99,7 +99,7 @@ const LATER = [
   { name: "compare_bars:amounts", component: CB, args: { given: "amounts", first: 12, second: 7 }, first: [["show_sentence", true]], later: [["first", 14], ["second", 9], ["reveal", true]] },
   { name: "compare_bars:difference", component: CB, args: { given: "difference", first: 12, difference: 5, direction: "more" }, first: [["reveal", true]], later: [["first", 10], ["difference", 3], ["show_sentence", true]] },
   { name: "unit_bars", component: UB, args: { bars: [{ units: 2 }, { units: 3 }], given: "total", value: 40 }, first: [["shaded", 1]], later: [["bars.r1.units", 3], ["bars.r2.units", 4], ["value", 70], ["reveal", true]] },
-  { name: "ratio_table", component: RT, args: { quantities: [{ base: 3 }, { base: 5 }], rows: [{ value: 6 }, { value: 9 }], shown: 1 }, first: [["shown", 2]], later: [["quantities.r1.base", 2], ["quantities.r2.base", 7], ["rows.r1.value", 4], ["reveal", false], ["show_factors", true]] },
+  { name: "ratio_table", component: RT, args: { quantities: [{ base: 3 }, { base: 5 }], rows: [{ value: 6, of: 1 }, { value: 9, of: 1 }], shown: 1 }, first: [["shown", 2]], later: [["quantities.r1.base", 2], ["quantities.r2.base", 7], ["rows.r1.value", 4], ["reveal", false], ["show_factors", true]] },
 ];
 const adjustable = (component, given) => parameterSets(definitionOf(component)).find((each) => Object.entries(each.given).every(([name, value]) => given[name] === value)).parameters
   .flatMap((parameter) => parameter.type === "rows"
@@ -109,7 +109,7 @@ const adjustable = (component, given) => parameterSets(definitionOf(component)).
 const PRACTICE_TARGETS = [
   { name: "compare_bars", component: CB, args: { given: "amounts", first: 12, second: 7 }, target: ["second", 9] },
   { name: "unit_bars", component: UB, args: { bars: [{ units: 5 }], given: "total", value: 40 }, target: ["shaded", 3] },
-  { name: "ratio_table", component: RT, args: { quantities: [{ base: 3 }, { base: 5 }], rows: [{ value: 6 }] }, target: ["rows.r1.value", 9] },
+  { name: "ratio_table", component: RT, args: { quantities: [{ base: 3 }, { base: 5 }], rows: [{ value: 6, of: 1 }] }, target: ["rows.r1.value", 9] },
 ];
 
 const TABLE = runScenarios([
@@ -117,7 +117,7 @@ const TABLE = runScenarios([
   ...NEW.map((component) => ({ name: `keyed_schema:${featureOf(component)}`, keep_requests: true, offered: [BAR, component], replies: { section_1: [PRACTICE],
     bootstrap: [keyedReply(component, FIXED[component])] } })),
   // A double number line of three quantities (the owner's note, decision 0036 §4): refused by name, asked once more.
-  { name: "refused:line_three", keep_requests: true, ...refusedSection(RT, { quantities: [{ base: 1 }, { base: 2 }, { base: 3 }], rows: [{ value: 2 }], layout: "double_number_line" }) },
+  { name: "refused:line_three", keep_requests: true, ...refusedSection(RT, { quantities: [{ base: 1 }, { base: 2 }, { base: 3 }], rows: [{ value: 2, of: 1 }], layout: "double_number_line" }) },
   // More than two decimal places: inside the schema (a decimal), refused by OLL by name.
   { name: "refused:three_decimals", keep_requests: true, ...refusedSection(CB, { given: "amounts", first: 1.125, second: 2 }) },
   // Fewer by more than the first amount.
@@ -238,12 +238,14 @@ test("every argument combination of each signature compiles as written, or is re
   }
   // Exactly the generated combinations decision 0036 §7 refuses: a known bar past the bars (the third of one bar), and
   // the difference of one bar.
-  assert.deepEqual(refused, ["unit_bars:bar:known_bar_at_max", "unit_bars:difference:bars_1_rows"]);
+  assert.deepEqual(refused, ["unit_bars:bar:known_bar_at_max", "unit_bars:difference:bars_1_rows", "ratio_table:rows.of_at_max"]);
+  // A column's number named in a third quantity of a two-quantity table (OLL 0036 amendment 1).
+  assert.match(TABLE["ratio_table:rows.of_at_max"].rejected[0].message, /'rows 1 of' is 3, but there are 2 quantities/u);
   assert.match(TABLE["unit_bars:bar:known_bar_at_max"].rejected[0].message, /'known_bar' is 3, but there is 1 bar/u);
   assert.match(TABLE["unit_bars:difference:bars_1_rows"].rejected[0].message, /two bars/u);
   // The table's size, per component: a change to a signature changes it, and this line says so.
   assert.deepEqual(Object.fromEntries(NEW.map((component) => [featureOf(component), SINGLE.filter((row) => row.component === component).length])),
-    { compare_bars: 27, unit_bars: 69, ratio_table: 23 });
+    { compare_bars: 27, unit_bars: 69, ratio_table: 25 });
 });
 
 test("every combination of the table under Ajv, against its own request's schema and the keyed one beside the bar chart", () => {

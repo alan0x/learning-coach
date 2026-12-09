@@ -28,9 +28,12 @@ export function providerArgs(definition, args) {
   return Object.fromEntries(Object.entries(args).map(([name, value]) => [name, typed(definition.signature.find((parameter) => parameter.name === name), value)]));
 }
 
-/** A list's row at a place: each required field, a small whole number or number counting up from 3. */
+/**
+ * A list's row at a place: each required field, a small whole number or number counting up from 3; a field that names
+ * another list's row (ratio_table's `of`: which quantity, OLL 0036 amendment 1) the first, which every list has.
+ */
 function rowAt(parameter, index) {
-  return Object.fromEntries(parameter.rows.fields.filter((field) => field.required).map((field) => [field.name, 3 + index]));
+  return Object.fromEntries(parameter.rows.fields.filter((field) => field.required).map((field) => [field.name, field.name === "of" ? 1 : 3 + index]));
 }
 /** A list's default rows without their names, as the model writes them. */
 function defaultRows(parameter) {

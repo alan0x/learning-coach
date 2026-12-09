@@ -14036,13 +14036,16 @@ var SIGNATURE11 = [
   },
   {
     name: "rows",
-    meaning: "the columns after the base ratio, one to eight: each column's first quantity; the program works out the others",
+    meaning: "the columns after the base ratio, one to eight: each column's one given number and the quantity it is in; the program works out the others",
     type: "rows",
     required: true,
-    default: [{ name: "r1", value: 6 }, { name: "r2", value: 9 }],
+    default: [{ name: "r1", value: 6, of: 1 }, { name: "r2", value: 9, of: 1 }],
     allowed: { min_rows: 1, max_rows: RATIO_TABLE_MAX_ROWS },
     access: "hidden",
-    rows: { fields: [{ name: "value", meaning: "the column's first quantity, to two decimal places", type: "number", required: true, allowed: { min: 0, max: TAPE_MAX }, access: "adjustable" }] }
+    rows: { fields: [
+      { name: "value", meaning: "the column's given number, in the quantity `of` names, to two decimal places", type: "number", required: true, allowed: { min: 0, max: TAPE_MAX }, access: "adjustable" },
+      { name: "of", meaning: "which quantity `value` is in: 1 for the first of `quantities`, 2 for the second, 3 for the third", type: "integer", required: true, allowed: { min: 1, max: 3 }, access: "hidden" }
+    ] }
   },
   { name: "layout", meaning: "how it is drawn: a table, or a double number line (two quantities only)", type: "choice", required: false, default: "table", allowed: { choices: ["table", "double_number_line"] }, access: "hidden" },
   { name: "shown", meaning: "columns written so far after the base ratio; all when left out", type: "integer", required: false, allowed: { min: 0, max: RATIO_TABLE_MAX_ROWS }, access: "adjustable" },
@@ -14050,7 +14053,13 @@ var SIGNATURE11 = [
   { name: "show_factors", meaning: "the factor from each column to the next written (\xD73, \xF72)", type: "boolean", required: false, default: false, access: "adjustable" }
 ];
 var quantitiesOf = (args) => Array.isArray(args.quantities) ? args.quantities : [];
-var valuesOf2 = (args) => (Array.isArray(args.rows) ? args.rows : []).map((row) => Math.max(0, finiteOr(row.value, 0)));
+var rowsOf6 = (args) => Array.isArray(args.rows) ? args.rows : [];
+var valuesOf2 = (args) => rowsOf6(args).map((row) => Math.max(0, finiteOr(row.value, 0)));
+var placeOf = (row, count) => Math.min(Math.max(0, count - 1), Math.max(0, Math.round(finiteOr(row.of, 1)) - 1));
+var givensOf = (args) => {
+  const count = quantitiesOf(args).length;
+  return rowsOf6(args).map((row) => ({ value: Math.max(0, finiteOr(row.value, 0)), place: placeOf(row, count) }));
+};
 var basesOf = (args) => quantitiesOf(args).map((row) => finiteOr(row.base, 1));
 var layoutOf = (args) => args.layout === "double_number_line" ? "double_number_line" : "table";
 var shownOf5 = (args) => Math.min(valuesOf2(args).length, Math.max(0, Math.round(finiteOr(args.shown, valuesOf2(args).length))));
@@ -14068,34 +14077,40 @@ function ratioFactorText(from, to) {
     return `\xF7${Math.round(inverse)}`;
   return inHundredths(factor) ? `\xD7${amountText(factor)}` : written("\xF7", inverse);
 }
-function ratioColumns(bases, values) {
-  const first = bases[0] > 0 ? bases[0] : 1;
+var multiplierOf = (bases, given) => given.value / (bases[given.place] > 0 ? bases[given.place] : 1);
+function ratioColumns(bases, givens) {
   return [
     { cells: bases.map(known) },
-    ...values.map((value2) => ({ cells: bases.map((base, index) => index === 0 ? known(value2) : worked(value2 * base / first)) }))
+    ...givens.map((given) => {
+      const factor = multiplierOf(bases, given);
+      return { cells: bases.map((base, index) => index === given.place ? known(given.value) : worked(base * factor)) };
+    })
   ];
 }
+var firstsOf = (bases, givens) => [bases[0] ?? 1, ...givens.map((given) => given.place === 0 ? given.value : (bases[0] ?? 1) * multiplierOf(bases, given))];
 var quantityReach = (frame, index) => {
   const each = Array.isArray(frame.quantity_reach) ? frame.quantity_reach[index - 1] : void 0;
   return each && typeof each === "object" && !Array.isArray(each) ? each : void 0;
 };
+var stepOf = (frame, place5) => place5 === 0 ? frame.step : quantityReach(frame, place5)?.step;
 function held(args, frame) {
-  const quantities = quantitiesOf(args).map((row, index) => ({ ...row, base: heldAmount(row.base, index === 0 ? frame.step : quantityReach(frame, index)?.step) }));
-  const rows = Array.isArray(args.rows) ? args.rows : [];
-  return { ...args, quantities, rows: rows.map((row) => ({ ...row, value: heldAmount(row.value, frame.step) })) };
+  const count = quantitiesOf(args).length;
+  const quantities = quantitiesOf(args).map((row, index) => ({ ...row, base: heldAmount(row.base, stepOf(frame, index)) }));
+  return { ...args, quantities, rows: rowsOf6(args).map((row) => ({ ...row, value: heldAmount(row.value, stepOf(frame, placeOf(row, count))) })) };
 }
 function deriveRatioTable(written, frame = {}) {
   const args = held(written, frame);
-  const bases = basesOf(args), values = valuesOf2(args);
-  const columns = ratioColumns(bases, values);
-  const firsts = [bases[0] ?? 1, ...values];
+  const bases = basesOf(args), givens = givensOf(args);
+  const columns = ratioColumns(bases, givens);
+  const firsts = firstsOf(bases, givens);
+  const multipliers = [1, ...givens.map((given) => multiplierOf(bases, given))];
   return {
     picture: "ratio_table",
     layout: layoutOf(args),
     labels: quantitiesOf(args).map((row) => typeof row.label === "string" ? row.label : void 0),
     columns,
     shown: shownOf5(args),
-    factors: firsts.slice(1).map((to, index) => ratioFactorText(firsts[index], to)),
+    factors: multipliers.slice(1).map((to, index) => ratioFactorText(multipliers[index], to)),
     span: Number(frame.span) > 0 ? Number(frame.span) : Math.max(1e-9, ...firsts),
     reveal: args.reveal !== false,
     show_factors: args.show_factors === true
@@ -14103,13 +14118,14 @@ function deriveRatioTable(written, frame = {}) {
 }
 function settle11(args, previous, lesson) {
   const own = lesson ?? args;
-  const firsts = [basesOf(own)[0] ?? 1, ...valuesOf2(own)];
-  const { reach, records } = settleTapeReach(planTapeReach(firsts), previous);
-  const others = basesOf(own).slice(1).map((base, index) => {
-    const settled2 = settleTapeReach(planTapeReach([base]), previous ? quantityReach(previous, index + 1) : void 0);
+  const bases = basesOf(own), givens = givensOf(own);
+  const amountsIn = (place5) => [bases[place5] ?? 1, ...givens.filter((given) => given.place === place5).map((given) => given.value)];
+  const { reach, records } = settleTapeReach(planTapeReach(amountsIn(0)), previous);
+  const others = bases.slice(1).map((_, index) => {
+    const settled2 = settleTapeReach(planTapeReach(amountsIn(index + 1)), previous ? quantityReach(previous, index + 1) : void 0);
     return { reach: settled2.reach, records: settled2.records.map((record11) => ({ ...record11, field: `quantity_${index + 2}_reach` })) };
   });
-  const span3 = Math.max(Number(previous?.span ?? 0) || 0, ...firsts);
+  const span3 = Math.max(Number(previous?.span ?? 0) || 0, ...firstsOf(bases, givens));
   const bounds2 = {};
   if (typeof own.shown === "number" && own.shown > valuesOf2(own).length)
     bounds2.shown = { written: own.shown, drawn: valuesOf2(own).length };
@@ -14132,8 +14148,11 @@ function limits11(args, frame, address) {
       const index = quantitiesOf(args).findIndex((row) => row.name === address.row.name);
       return tapeSlider(index > 0 ? quantityReach(frame, index) ?? planTapeReach([basesOf(args)[index] ?? 1]) : frame, "step");
     }
-    if (address.row.field.name === "value")
-      return tapeSlider(frame);
+    if (address.row.field.name === "value") {
+      const row = rowsOf6(args).find((each) => each.name === address.row.name);
+      const place5 = row ? placeOf(row, quantitiesOf(args).length) : 0;
+      return tapeSlider(place5 > 0 ? quantityReach(frame, place5) ?? planTapeReach([basesOf(args)[place5] ?? 1]) : frame);
+    }
     return void 0;
   }
   if (name === "shown")
@@ -14149,6 +14168,10 @@ function valid3(args) {
   ]);
   if (decimals)
     return decimals;
+  const count = quantitiesOf(args).length;
+  const outside = rowsOf6(args).findIndex((row) => typeof row.of === "number" && row.of > count);
+  if (outside >= 0)
+    return { reason: `'rows ${outside + 1} of' is ${rowsOf6(args)[outside].of}, but there ${count === 1 ? "is 1 quantity" : `are ${count} quantities`}` };
   if (layoutOf(args) === "double_number_line" && quantitiesOf(args).length > 2) {
     return { reason: "a double number line draws two quantities; three quantities are drawn as a table" };
   }
@@ -14170,7 +14193,7 @@ var RATIO_TABLE_COMPONENT = {
   major: 1,
   feature: RATIO_TABLE_COMPONENT_FEATURE,
   plugin: { id: "math", version: TAPE_COMPONENTS_PLUGIN_VERSION },
-  meaning: "equivalent ratios as a table or a double number line: the base ratio, and each column's first quantity; the program works out the other cells",
+  meaning: "equivalent ratios as a table or a double number line: the base ratio, and each column's given number and the quantity it is in; the program works out the other cells",
   signature: SIGNATURE11,
   // One rows section holds both lists (the controls view gives a card one), named by the first: the base ratio and the columns.
   labels: { quantities: "\u57FA\u672C\u6BD4\u548C\u6BCF\u4E00\u5217", "quantities.*": "\u7B2C {n} \u4E2A\u91CF", rows: "\u6BCF\u4E00\u5217", "rows.*": "\u7B2C {n} \u5217", shown: "\u753B\u51FA\u7684\u5217\u6570", reveal: "\u5199\u51FA\u7B54\u6848", show_factors: "\u5199\u51FA\u500D\u6570" },
@@ -22163,6 +22186,7 @@ var TAPE_WORDS = {
   ratioTable: "\u6BD4\u4F8B\u8868",
   doubleNumberLine: "\u53CC\u6570\u8F74"
 };
+var ARC_HEAD_ANGLE = 28 * Math.PI / 180;
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-view.js
 var COUNTERS_WORDS = {
@@ -24594,7 +24618,7 @@ var GUIDES = {
   "math/share@1": "\u5E73\u5747\u5206\uFF1A\u8BFE\u7ED9\u51FA\u603B\u6570\uFF0C\u4EE5\u53CA\u7EC4\u6570\u6216\u6BCF\u7EC4\u51E0\u4E2A\uFF08by \u5199\u7684\u662F\u7ED9\u51FA\u54EA\u4E00\u4E2A\uFF0Ccount \u662F\u90A3\u4E2A\u6570\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u7EC4\u51E0\u4E2A\u6216\u5206\u6210\u51E0\u7EC4\uFF0C\u4EE5\u53CA\u4F59\u4E0B\u51E0\u4E2A\uFF1B\u7ED9\u51FA\u7EC4\u6570\u65F6\u5706\u7247\u4E00\u4E2A\u4E00\u4E2A\u8F6E\u6D41\u653E\u8FDB\u6BCF\u7EC4\uFF0C\u7ED9\u51FA\u6BCF\u7EC4\u51E0\u4E2A\u65F6\u4E00\u6B21\u62FF\u6EE1\u4E00\u7EC4\uFF0C\u8FD8\u6CA1\u653E\u51FA\u7684\u5706\u7247\u5728\u56FE\u4E0A\u65B9\u7684\u4E00\u5806\u91CC\uFF1B\u4F59\u4E0B\u7684\u5706\u7247\u653E\u8FDB\u53F3\u8FB9\u7684\u6846\uFF0C\u6846\u4E0B\u5199\u7740\u300C\u4F59\u4E0B\u300D\uFF08\u82F1\u6587\u7684\u8BFE\u5199 Left over\uFF09\uFF1A\u7ED9\u51FA\u7EC4\u6570\u65F6\uFF0C\u6BCF\u7EC4\u90FD\u653E\u591F\u4EE5\u540E\u518D\u653E\u51FA\u7684\u5706\u7247\u4E00\u4E2A\u4E00\u4E2A\u653E\u8FDB\u8FD9\u4E2A\u6846\uFF0C\u7ED9\u51FA\u6BCF\u7EC4\u51E0\u4E2A\u65F6\uFF0C\u653E\u6EE1\u6700\u540E\u4E00\u4E2A\u6574\u7EC4\u540E\u4F59\u4E0B\u7684\u4E00\u8D77\u653E\u8FDB\u8FD9\u4E2A\u6846\uFF0C\u5728\u8FD9\u4E4B\u524D\u5B83\u4EEC\u8FD8\u5728\u4E0A\u65B9\u7684\u4E00\u5806\u91CC\uFF1B\u53EF\u4EE5\u5148\u653E\u51FA\u4E00\u90E8\u5206\u518D\u653E\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u6D82\u4E0A\u524D\u51E0\u7EC4\u7684\u989C\u8272\u8868\u793A\u4E00\u7EC4\u7269\u4F53\u7684\u51E0\u5206\u4E4B\u51E0\uFF1Breveal \u6253\u5F00\u65F6\uFF0C\u56FE\u4E0A\u5199\u51FA\u9664\u6CD5\u7B97\u5F0F\u548C\u7ED3\u679C\uFF08\u5982 12 \xF7 3 = 4\u300113 \xF7 4 = 3 \u4F59 1\uFF09\uFF1B\u8FD9\u65F6\u677F\u4E66\u4E0D\u5FC5\u518D\u5199\u540C\u4E00\u4E2A\u7B97\u5F0F\uFF0C\u5927\u7EB2\u4E5F\u4E0D\u5FC5\u628A\u5B83\u58F0\u660E\u4E3A\u8981\u7559\u5728\u677F\u4E0A\u7684\u516C\u5F0F\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u603B\u6570\u3001count\u3001\u653E\u51FA\u7684\u4E2A\u6570\u3001\u6D82\u8272\u7684\u7EC4\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7ED3\u679C\u3002",
   "math/compare_bars@1": "\u6BD4\u8F83\u7EBF\u6BB5\u56FE\uFF1A\u4E24\u6761\u7EBF\u6BB5\u4ECE\u5DE6\u8FB9\u5BF9\u9F50\uFF0C\u77ED\u7684\u4E00\u6761\u7528\u865A\u7EBF\u8865\u5230\u957F\u7684\u4E00\u6761\u7684\u672B\u7AEF\uFF0C\u8865\u51FA\u7684\u90A3\u6BB5\u6807\u7740\u76F8\u5DEE\uFF1Bfirst_label \u548C second_label \u5199\u5728\u4E24\u6761\u7684\u5DE6\u8FB9\uFF1Bgiven \u5199\u7684\u662F\u9898\u76EE\u7ED9\u51FA\u54EA\u4E9B\u6570\uFF1Aamounts \u65F6\u9898\u76EE\u7ED9\u51FA\u4E24\u4E2A\u6570\uFF08first \u548C second\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u76F8\u5DEE\uFF1Bdifference \u65F6\u9898\u76EE\u7ED9\u51FA\u7B2C\u4E00\u4E2A\u6570\u3001\u76F8\u5DEE\u548C\u7B2C\u4E8C\u4E2A\u6570\u591A\u8FD8\u662F\u5C11\uFF08first\u3001difference \u548C direction\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u51FA\u7B2C\u4E8C\u4E2A\u6570\uFF1Bsecond \u53EA\u5C5E\u4E8E amounts\uFF0Cdifference \u548C direction \u53EA\u5C5E\u4E8E difference\uFF1Bdirection \u662F fewer \u65F6\u76F8\u5DEE\u4E0D\u80FD\u6BD4\u7B2C\u4E00\u4E2A\u6570\u5927\uFF1B\u6570\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u7684\u6570\u5728 reveal \u6253\u5F00\u524D\u5199\u6210\u300C?\u300D\uFF1Bshow_sentence \u65F6\u56FE\u4E0B\u5199\u51FA\u7B97\u5F0F\u548C\u6BD4\u8F83\uFF08\u5982 12 \u2212 7 = 5\u300112 > 7\uFF09\uFF0C\u6709 unit \u65F6\u6BCF\u4E2A\u6570\u540E\u9762\u5199\u5355\u4F4D\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u9898\u76EE\u7ED9\u51FA\u7684\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u6570\u548C\u7B97\u5F0F\u3002",
   "math/unit_bars@1": "\u7B49\u4EFD\u7EBF\u6BB5\u56FE\uFF1A\u4E00\u5230\u4E09\u6761\u7EBF\u6BB5\u4ECE\u5DE6\u8FB9\u5BF9\u9F50\uFF0C\u6BCF\u6761\u7531\u4E00\u6837\u5BBD\u7684\u683C\u5B50\u7EC4\u6210\uFF08bars \u7684\u5404\u884C\uFF1Aunits \u662F\u8FD9\u6761\u7684\u4EFD\u6570\uFF0Clabel \u5199\u5728\u5B83\u7684\u5DE6\u8FB9\uFF09\uFF1Bvalue \u662F\u9898\u76EE\u7ED9\u51FA\u7684\u6570\uFF0Cgiven \u5199\u7684\u662F\u5B83\u662F\u54EA\u4E00\u4E2A\uFF1Atotal \u662F\u6240\u6709\u6761\u7684\u603B\u6570\uFF0Cbar \u662F\u7B2C known_bar \u6761\uFF08\u4ECE\u4E0A\u5F80\u4E0B\u6570\uFF09\uFF0Cdifference \u662F\u7B2C\u4E00\u3001\u4E8C\u6761\u7684\u5DEE\uFF08\u81F3\u5C11\u4E24\u6761\uFF0C\u4E14\u8FD9\u4E24\u6761\u7684\u4EFD\u6570\u4E0D\u540C\uFF09\uFF0Cunit \u662F\u4E00\u4EFD\uFF1Bknown_bar \u53EA\u5C5E\u4E8E bar\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u4E00\u4EFD\u3001\u6BCF\u4E00\u6761\u548C\u603B\u6570\uFF0C\u5DF2\u77E5\u7684\u6570\u603B\u662F\u5199\u7740\uFF0C\u5176\u4ED6\u7684\u6570\u5728 reveal \u6253\u5F00\u524D\u5199\u6210\u300C?\u300D\uFF1B\u6570\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\uFF1Breveal \u6253\u5F00\u540E\u6BCF\u4E00\u4EFD\u5199\u51FA\u5B83\u7684\u6570\uFF08unit_labels \u662F percents \u65F6\u5199\u5B83\u5360\u7B2C\u4E00\u6761\u7684\u767E\u5206\u6570\uFF0C\u7B2C\u4E00\u6761\u662F 100%\uFF09\uFF1Bshaded \u6D82\u7B2C\u4E00\u6761\u4ECE\u5DE6\u6570\u7684\u51E0\u4EFD\uFF0Cshaded \u5927\u4E8E 0 \u65F6\u56FE\u4E0B\u5199\u51FA 3/5 \xD7 40 = 24\uFF08percents \u65F6\u5199 60% \xD7 40 = 24\uFF09\uFF0C\u5176\u4E2D\u7B97\u51FA\u7684\u6570\u5728 reveal \u6253\u5F00\u524D\u5199\u6210\u300C?\u300D\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u6761\u7684\u4EFD\u6570\u3001\u9898\u76EE\u7ED9\u51FA\u7684\u6570\u3001\u6D82\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u6570\u3002",
-  "math/ratio_table@1": "\u6BD4\u4F8B\u8868\uFF1Aquantities \u662F\u57FA\u672C\u6BD4\uFF0C\u4E24\u4E2A\u6216\u4E09\u4E2A\u91CF\uFF08base \u662F\u8FD9\u4E2A\u91CF\u7684\u6570\uFF0C\u4E0D\u80FD\u662F 0\uFF1Blabel \u662F\u5B83\u7684\u540D\u5B57\uFF09\uFF0C\u753B\u6210\u7B2C\u4E00\u5217\uFF1Brows \u7684\u6BCF\u4E00\u884C\u53EA\u5199\u4E00\u5217\u7684\u7B2C\u4E00\u4E2A\u91CF\uFF0C\u7A0B\u5E8F\u6309\u57FA\u672C\u6BD4\u7B97\u51FA\u8FD9\u4E00\u5217\u7684\u5176\u4ED6\u91CF\uFF0C\u7B97\u51FA\u7684\u683C\u5B50\u5728 reveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u6570\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\uFF1Blayout \u662F table \u65F6\u753B\u6210\u8868\uFF0C\u6BCF\u4E2A\u91CF\u4E00\u884C\uFF0C\u6BCF\u4E2A\u6BD4\u4E00\u5217\uFF0C\u7167\u8BFE\u7684\u987A\u5E8F\uFF1Blayout \u662F double_number_line \u65F6\u753B\u6210\u53CC\u6570\u8F74\uFF0C\u4E24\u6761\u4ECE 0 \u5F00\u59CB\u7684\u5E73\u884C\u6570\u8F74\uFF0C\u6BCF\u4E2A\u6BD4\u6309\u5B83\u7684\u503C\u653E\u5728\u4E24\u6761\u8F74\u4E0A\u540C\u4E00\u4E2A\u4F4D\u7F6E\uFF1B\u53CC\u6570\u8F74\u53EA\u80FD\u6709\u4E24\u4E2A\u91CF\uFF0C\u4E09\u4E2A\u91CF\u7528\u8868\uFF1Bshown \u662F\u57FA\u672C\u6BD4\u540E\u9762\u753B\u51FA\u7684\u5217\u6570\uFF08\u4E0D\u5199\u5C31\u5168\u90E8\u753B\u51FA\uFF09\uFF0C\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u5217\u518D\u753B\u51FA\u5176\u4F59\uFF1Bshow_factors \u65F6\u76F8\u90BB\u4E24\u5217\u4E4B\u95F4\u5199\u51FA\u500D\u6570\uFF08\u5982 \xD72\u3001\xF72\u3001\xD71.5\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u5217\u7684\u6BD4\uFF08\u5982 3 : 5 = 6 : 10\uFF09\u548C\u7B2C\u4E00\u4E2A\u91CF\u4E3A 1 \u65F6\u7B2C\u4E8C\u4E2A\u91CF\u662F\u591A\u5C11\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u57FA\u672C\u6BD4\u7684\u6570\u3001\u6BCF\u4E00\u5217\u7684\u6570\u3001\u753B\u51FA\u7684\u5217\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u683C\u5B50\u548C\u500D\u6570\u3002"
+  "math/ratio_table@1": "\u6BD4\u4F8B\u8868\uFF1Aquantities \u662F\u57FA\u672C\u6BD4\uFF0C\u4E24\u4E2A\u6216\u4E09\u4E2A\u91CF\uFF08base \u662F\u8FD9\u4E2A\u91CF\u7684\u6570\uFF0C\u4E0D\u80FD\u662F 0\uFF1Blabel \u662F\u5B83\u7684\u540D\u5B57\uFF09\uFF0C\u753B\u6210\u7B2C\u4E00\u5217\uFF1Brows \u7684\u6BCF\u4E00\u884C\u662F\u4E00\u5217\uFF1Avalue \u5199\u9898\u76EE\u7ED9\u51FA\u7684\u90A3\u4E2A\u6570\uFF0Cof \u5199\u5B83\u662F quantities \u7684\u7B2C\u51E0\u4E2A\u91CF\uFF081\u30012 \u6216 3\uFF0C\u5FC5\u987B\u5199\uFF09\u2014\u2014\u6BD4\u5982\u6BCF 100 \u5343\u7C73\u7528 6 \u5347\u6CB9\u3001\u95EE 250 \u5343\u7C73\u7528\u591A\u5C11\u6CB9\uFF0Cquantities \u5199 6 \u5347\u548C 100 \u5343\u7C73\uFF0C\u8FD9\u4E00\u5217\u5199 value 250\u3001of 2\uFF1B\u7A0B\u5E8F\u6309\u57FA\u672C\u6BD4\u7B97\u51FA\u8FD9\u4E00\u5217\u7684\u5176\u4ED6\u91CF\uFF0C\u7B97\u51FA\u7684\u683C\u5B50\u5728 reveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u6570\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\uFF1Blayout \u662F table \u65F6\u753B\u6210\u8868\uFF0C\u6BCF\u4E2A\u91CF\u4E00\u884C\uFF0C\u6BCF\u4E2A\u6BD4\u4E00\u5217\uFF0C\u7167\u8BFE\u7684\u987A\u5E8F\uFF1Blayout \u662F double_number_line \u65F6\u753B\u6210\u53CC\u6570\u8F74\uFF0C\u4E24\u6761\u4ECE 0 \u5F00\u59CB\u7684\u5E73\u884C\u6570\u8F74\uFF0C\u6BCF\u4E2A\u6BD4\u6309\u5B83\u7684\u503C\u653E\u5728\u4E24\u6761\u8F74\u4E0A\u540C\u4E00\u4E2A\u4F4D\u7F6E\uFF1B\u53CC\u6570\u8F74\u53EA\u80FD\u6709\u4E24\u4E2A\u91CF\uFF0C\u4E09\u4E2A\u91CF\u7528\u8868\uFF1Bshown \u662F\u57FA\u672C\u6BD4\u540E\u9762\u753B\u51FA\u7684\u5217\u6570\uFF08\u4E0D\u5199\u5C31\u5168\u90E8\u753B\u51FA\uFF09\uFF0C\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u5217\u518D\u753B\u51FA\u5176\u4F59\uFF1Bshow_factors \u65F6\u76F8\u90BB\u4E24\u5217\u4E4B\u95F4\u5199\u51FA\u500D\u6570\uFF08\u5982 \xD72\u3001\xF72\u3001\xD71.5\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u5217\u7684\u6BD4\uFF08\u5982 3 : 5 = 6 : 10\uFF09\u548C\u7B2C\u4E00\u4E2A\u91CF\u4E3A 1 \u65F6\u7B2C\u4E8C\u4E2A\u91CF\u662F\u591A\u5C11\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u57FA\u672C\u6BD4\u7684\u6570\u3001\u6BCF\u4E00\u5217\u7684\u6570\u3001\u753B\u51FA\u7684\u5217\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u683C\u5B50\u548C\u500D\u6570\u3002"
 };
 function routeBEnabled(value2) {
   return value2?.trim() !== "0";

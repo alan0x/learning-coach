@@ -13125,13 +13125,16 @@ var SIGNATURE11 = [
   },
   {
     name: "rows",
-    meaning: "the columns after the base ratio, one to eight: each column's first quantity; the program works out the others",
+    meaning: "the columns after the base ratio, one to eight: each column's one given number and the quantity it is in; the program works out the others",
     type: "rows",
     required: true,
-    default: [{ name: "r1", value: 6 }, { name: "r2", value: 9 }],
+    default: [{ name: "r1", value: 6, of: 1 }, { name: "r2", value: 9, of: 1 }],
     allowed: { min_rows: 1, max_rows: RATIO_TABLE_MAX_ROWS },
     access: "hidden",
-    rows: { fields: [{ name: "value", meaning: "the column's first quantity, to two decimal places", type: "number", required: true, allowed: { min: 0, max: TAPE_MAX }, access: "adjustable" }] }
+    rows: { fields: [
+      { name: "value", meaning: "the column's given number, in the quantity `of` names, to two decimal places", type: "number", required: true, allowed: { min: 0, max: TAPE_MAX }, access: "adjustable" },
+      { name: "of", meaning: "which quantity `value` is in: 1 for the first of `quantities`, 2 for the second, 3 for the third", type: "integer", required: true, allowed: { min: 1, max: 3 }, access: "hidden" }
+    ] }
   },
   { name: "layout", meaning: "how it is drawn: a table, or a double number line (two quantities only)", type: "choice", required: false, default: "table", allowed: { choices: ["table", "double_number_line"] }, access: "hidden" },
   { name: "shown", meaning: "columns written so far after the base ratio; all when left out", type: "integer", required: false, allowed: { min: 0, max: RATIO_TABLE_MAX_ROWS }, access: "adjustable" },
@@ -13139,7 +13142,13 @@ var SIGNATURE11 = [
   { name: "show_factors", meaning: "the factor from each column to the next written (\xD73, \xF72)", type: "boolean", required: false, default: false, access: "adjustable" }
 ];
 var quantitiesOf = (args) => Array.isArray(args.quantities) ? args.quantities : [];
-var valuesOf2 = (args) => (Array.isArray(args.rows) ? args.rows : []).map((row) => Math.max(0, finiteOr(row.value, 0)));
+var rowsOf6 = (args) => Array.isArray(args.rows) ? args.rows : [];
+var valuesOf2 = (args) => rowsOf6(args).map((row) => Math.max(0, finiteOr(row.value, 0)));
+var placeOf = (row, count) => Math.min(Math.max(0, count - 1), Math.max(0, Math.round(finiteOr(row.of, 1)) - 1));
+var givensOf = (args) => {
+  const count = quantitiesOf(args).length;
+  return rowsOf6(args).map((row) => ({ value: Math.max(0, finiteOr(row.value, 0)), place: placeOf(row, count) }));
+};
 var basesOf = (args) => quantitiesOf(args).map((row) => finiteOr(row.base, 1));
 var layoutOf = (args) => args.layout === "double_number_line" ? "double_number_line" : "table";
 var shownOf5 = (args) => Math.min(valuesOf2(args).length, Math.max(0, Math.round(finiteOr(args.shown, valuesOf2(args).length))));
@@ -13157,34 +13166,40 @@ function ratioFactorText(from, to) {
     return `\xF7${Math.round(inverse)}`;
   return inHundredths(factor) ? `\xD7${amountText(factor)}` : written("\xF7", inverse);
 }
-function ratioColumns(bases, values) {
-  const first = bases[0] > 0 ? bases[0] : 1;
+var multiplierOf = (bases, given) => given.value / (bases[given.place] > 0 ? bases[given.place] : 1);
+function ratioColumns(bases, givens) {
   return [
     { cells: bases.map(known) },
-    ...values.map((value) => ({ cells: bases.map((base, index) => index === 0 ? known(value) : worked(value * base / first)) }))
+    ...givens.map((given) => {
+      const factor = multiplierOf(bases, given);
+      return { cells: bases.map((base, index) => index === given.place ? known(given.value) : worked(base * factor)) };
+    })
   ];
 }
+var firstsOf = (bases, givens) => [bases[0] ?? 1, ...givens.map((given) => given.place === 0 ? given.value : (bases[0] ?? 1) * multiplierOf(bases, given))];
 var quantityReach = (frame, index) => {
   const each = Array.isArray(frame.quantity_reach) ? frame.quantity_reach[index - 1] : void 0;
   return each && typeof each === "object" && !Array.isArray(each) ? each : void 0;
 };
+var stepOf = (frame, place) => place === 0 ? frame.step : quantityReach(frame, place)?.step;
 function held(args, frame) {
-  const quantities = quantitiesOf(args).map((row, index) => ({ ...row, base: heldAmount(row.base, index === 0 ? frame.step : quantityReach(frame, index)?.step) }));
-  const rows = Array.isArray(args.rows) ? args.rows : [];
-  return { ...args, quantities, rows: rows.map((row) => ({ ...row, value: heldAmount(row.value, frame.step) })) };
+  const count = quantitiesOf(args).length;
+  const quantities = quantitiesOf(args).map((row, index) => ({ ...row, base: heldAmount(row.base, stepOf(frame, index)) }));
+  return { ...args, quantities, rows: rowsOf6(args).map((row) => ({ ...row, value: heldAmount(row.value, stepOf(frame, placeOf(row, count))) })) };
 }
 function deriveRatioTable(written, frame = {}) {
   const args = held(written, frame);
-  const bases = basesOf(args), values = valuesOf2(args);
-  const columns = ratioColumns(bases, values);
-  const firsts = [bases[0] ?? 1, ...values];
+  const bases = basesOf(args), givens = givensOf(args);
+  const columns = ratioColumns(bases, givens);
+  const firsts = firstsOf(bases, givens);
+  const multipliers = [1, ...givens.map((given) => multiplierOf(bases, given))];
   return {
     picture: "ratio_table",
     layout: layoutOf(args),
     labels: quantitiesOf(args).map((row) => typeof row.label === "string" ? row.label : void 0),
     columns,
     shown: shownOf5(args),
-    factors: firsts.slice(1).map((to, index) => ratioFactorText(firsts[index], to)),
+    factors: multipliers.slice(1).map((to, index) => ratioFactorText(multipliers[index], to)),
     span: Number(frame.span) > 0 ? Number(frame.span) : Math.max(1e-9, ...firsts),
     reveal: args.reveal !== false,
     show_factors: args.show_factors === true
@@ -13192,13 +13207,14 @@ function deriveRatioTable(written, frame = {}) {
 }
 function settle11(args, previous, lesson) {
   const own = lesson ?? args;
-  const firsts = [basesOf(own)[0] ?? 1, ...valuesOf2(own)];
-  const { reach, records } = settleTapeReach(planTapeReach(firsts), previous);
-  const others = basesOf(own).slice(1).map((base, index) => {
-    const settled2 = settleTapeReach(planTapeReach([base]), previous ? quantityReach(previous, index + 1) : void 0);
+  const bases = basesOf(own), givens = givensOf(own);
+  const amountsIn = (place) => [bases[place] ?? 1, ...givens.filter((given) => given.place === place).map((given) => given.value)];
+  const { reach, records } = settleTapeReach(planTapeReach(amountsIn(0)), previous);
+  const others = bases.slice(1).map((_, index) => {
+    const settled2 = settleTapeReach(planTapeReach(amountsIn(index + 1)), previous ? quantityReach(previous, index + 1) : void 0);
     return { reach: settled2.reach, records: settled2.records.map((record7) => ({ ...record7, field: `quantity_${index + 2}_reach` })) };
   });
-  const span = Math.max(Number(previous?.span ?? 0) || 0, ...firsts);
+  const span = Math.max(Number(previous?.span ?? 0) || 0, ...firstsOf(bases, givens));
   const bounds2 = {};
   if (typeof own.shown === "number" && own.shown > valuesOf2(own).length)
     bounds2.shown = { written: own.shown, drawn: valuesOf2(own).length };
@@ -13221,8 +13237,11 @@ function limits11(args, frame, address) {
       const index = quantitiesOf(args).findIndex((row) => row.name === address.row.name);
       return tapeSlider(index > 0 ? quantityReach(frame, index) ?? planTapeReach([basesOf(args)[index] ?? 1]) : frame, "step");
     }
-    if (address.row.field.name === "value")
-      return tapeSlider(frame);
+    if (address.row.field.name === "value") {
+      const row = rowsOf6(args).find((each) => each.name === address.row.name);
+      const place = row ? placeOf(row, quantitiesOf(args).length) : 0;
+      return tapeSlider(place > 0 ? quantityReach(frame, place) ?? planTapeReach([basesOf(args)[place] ?? 1]) : frame);
+    }
     return void 0;
   }
   if (name === "shown")
@@ -13238,6 +13257,10 @@ function valid3(args) {
   ]);
   if (decimals)
     return decimals;
+  const count = quantitiesOf(args).length;
+  const outside = rowsOf6(args).findIndex((row) => typeof row.of === "number" && row.of > count);
+  if (outside >= 0)
+    return { reason: `'rows ${outside + 1} of' is ${rowsOf6(args)[outside].of}, but there ${count === 1 ? "is 1 quantity" : `are ${count} quantities`}` };
   if (layoutOf(args) === "double_number_line" && quantitiesOf(args).length > 2) {
     return { reason: "a double number line draws two quantities; three quantities are drawn as a table" };
   }
@@ -13259,7 +13282,7 @@ var RATIO_TABLE_COMPONENT = {
   major: 1,
   feature: RATIO_TABLE_COMPONENT_FEATURE,
   plugin: { id: "math", version: TAPE_COMPONENTS_PLUGIN_VERSION },
-  meaning: "equivalent ratios as a table or a double number line: the base ratio, and each column's first quantity; the program works out the other cells",
+  meaning: "equivalent ratios as a table or a double number line: the base ratio, and each column's given number and the quantity it is in; the program works out the other cells",
   signature: SIGNATURE11,
   // One rows section holds both lists (the controls view gives a card one), named by the first: the base ratio and the columns.
   labels: { quantities: "\u57FA\u672C\u6BD4\u548C\u6BCF\u4E00\u5217", "quantities.*": "\u7B2C {n} \u4E2A\u91CF", rows: "\u6BCF\u4E00\u5217", "rows.*": "\u7B2C {n} \u5217", shown: "\u753B\u51FA\u7684\u5217\u6570", reveal: "\u5199\u51FA\u7B54\u6848", show_factors: "\u5199\u51FA\u500D\u6570" },
@@ -14837,6 +14860,7 @@ var TAPE_WORDS = {
   ratioTable: "\u6BD4\u4F8B\u8868",
   doubleNumberLine: "\u53CC\u6570\u8F74"
 };
+var ARC_HEAD_ANGLE = 28 * Math.PI / 180;
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-view.js
 var COUNTERS_WORDS = {
