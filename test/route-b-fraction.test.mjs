@@ -104,7 +104,7 @@ const adjustable = (component) => parameterSets(definitionOf(component))[0].para
 const PRACTICE_TARGETS = [
   { name: "fraction_parts", component: FP, args: { numerator: 3, denominator: 4 }, target: ["numerator", 2] },
   { name: "fraction_strips", component: FS, args: FIXED[FS], target: ["strips.r2.numerator", 2] },
-  { name: "hundred_grid", component: HG, args: { shaded: 35 }, target: ["shaded", 70] },
+  { name: "hundred_grid", component: HG, args: { shaded: 35 }, target: ["shaded", 70], term: { unit: "hundredths" } },
 ];
 
 /** The lesson draws one whole (3/4); a later lesson set to 7/4 widens the card to two, recorded by OLL as the lesson's own. */
@@ -123,6 +123,23 @@ const UNIT_SWITCH = [
   { name: "to_tenths_not_whole", args: { shaded: 35 }, sets: [["unit", "tenths"], ["show_percent", true]], given: ["show_percent"], end: 35, reordered: false, left_out: true },
   { name: "other_switches_stay", args: { shaded: 6, unit: "tenths" }, sets: [["show_percent", true], ["unit", "hundredths"], ["shaded", 70]], given: ["show_percent", "unit", "shaded"], end: 70, reordered: false },
   { name: "only_ahead_of_shaded", args: { shaded: 6, unit: "tenths" }, sets: [["show_percent", true], ["shaded", 7], ["unit", "hundredths"]], given: ["show_percent", "unit", "shaded"], end: 7, reordered: true, before: 1 },
+];
+
+/**
+ * Option A (owner 2026-12-08): a practice target on a hundred grid's shaded states the unit its number counts; the
+ * program converts it to the card's unit where the task opens. [name, card, section 2's sets, target, its unit, then
+ * the task's value (or the reason it is left out), converted?]
+ */
+const PRACTICE_UNIT = [
+  ["switched_tenths_target", { shaded: 6, unit: "tenths" }, [["unit", "hundredths"], ["shaded", 60]], 4, "tenths", 40, true],
+  ["switched_hundredths_target", { shaded: 6, unit: "tenths" }, [["unit", "hundredths"], ["shaded", 60]], 40, "hundredths", 40, false],
+  ["tenths_card_tenths_target", { shaded: 6, unit: "tenths" }, [], 4, "tenths", 4, false],
+  ["tenths_card_hundredths_target", { shaded: 6, unit: "tenths" }, [], 40, "hundredths", 4, true],
+  ["tenths_card_not_whole_tenths", { shaded: 6, unit: "tenths" }, [], 45, "hundredths", "component_target_term", false],
+  ["no_unit_stated", { shaded: 6, unit: "tenths" }, [], 4, undefined, "component_target_term", false],
+  ["switched_past_one_square", { shaded: 6, unit: "tenths" }, [["unit", "hundredths"]], 15, "tenths", "component_target_range", true],
+  ["hundredths_card_tenths_target", { shaded: 60 }, [], 7, "tenths", 70, true],
+  ["default_unit_card_hundredths_target", { shaded: 60 }, [], 70, "hundredths", 70, false],
 ];
 
 const TABLE = runScenarios([
@@ -154,19 +171,19 @@ const TABLE = runScenarios([
       section_2: [{ moments: [moment("Look again.")] }],
     },
   },
-  ...PRACTICE_TARGETS.map(({ name, component, args, target: [parameter, value] }) => ({
+  ...PRACTICE_TARGETS.map(({ name, component, args, target: [parameter, value], term }) => ({
     name: `practice:${name}`, offered: [component], replies: {
       bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(component, args))] })] } }],
-      section_2: [{ moments: [moment("Look again.")], component_activities: [{ ...set(1, parameter, value), goal: "Change it." }] }],
+      section_2: [{ moments: [moment("Look again.")], component_activities: [{ ...set(1, parameter, value), ...(term ?? {}), goal: "Change it." }] }],
     },
   })),
   // A practice target the learner cannot reach on the card the lesson drew: 7/4 on a card of one whole (the card's size
   // is locked to what the lesson draws, 0037 §5), a second square on a card of one.
-  ...[["parts_past_lock", FP, { numerator: 3, denominator: 4 }, ["numerator", 7]], ["grid_past_lock", HG, { shaded: 35 }, ["shaded", 135]]]
-    .map(([name, component, args, [parameter, value]]) => ({
+  ...[["parts_past_lock", FP, { numerator: 3, denominator: 4 }, ["numerator", 7]], ["grid_past_lock", HG, { shaded: 35 }, ["shaded", 135], { unit: "hundredths" }]]
+    .map(([name, component, args, [parameter, value], term]) => ({
       name: `practice:${name}`, offered: [component], replies: {
         bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(component, args))] })] } }],
-        section_2: [{ moments: [moment("Look again.")], component_activities: [{ ...set(1, parameter, value), goal: "Change it." }] }],
+        section_2: [{ moments: [moment("Look again.")], component_activities: [{ ...set(1, parameter, value), ...(term ?? {}), goal: "Change it." }] }],
       },
     })),
   // A set on a hidden choice or name: fixed once the component is called (OLL), left out and recorded.
@@ -183,6 +200,13 @@ const TABLE = runScenarios([
     name: `unit:${name}`, offered: [HG], replies: {
       bootstrap: [{ outline: outline([{ feature: "hundred_grid" }]), first_section: { moments: [moment("Six tenths.", { visual_creates: [create(1, written(HG, args))] })] } }],
       section_2: [{ moments: [moment("Now in hundredths.", { sets: sets.map(([parameter, value, timing]) => ({ ...set(1, parameter, value), ...(timing ? { timing } : {}) })) })] }],
+    },
+  })),
+  ...PRACTICE_UNIT.map(([name, args, sets, value, unit]) => ({
+    name: `practice_unit:${name}`, offered: [HG], replies: {
+      bootstrap: [{ outline: outline([{ feature: "hundred_grid" }]), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(HG, args))] })] } }],
+      section_2: [{ moments: [moment("Look again.", { sets: sets.map(([parameter, each]) => set(1, parameter, each)) })],
+        component_activities: [{ ...set(1, "shaded", value), ...(unit ? { unit } : {}), goal: "Change it." }, { ...set(1, "show_percent", true), goal: "Show the percent." }] }],
     },
   })),
   // Mixed offers: the three together; fraction_parts beside share (a fraction of a set) and beside unit_bars (of an amount).
@@ -403,6 +427,31 @@ test("a practice target on each component becomes a task on its card", () => {
     assert.equal(row.final_tasks[0].completion.kind, "component_target", name);
     assert.ok(JSON.stringify(row.final_tasks[0].completion).includes(parameter), name);
   }
+});
+
+test("option A: a target on a hundred grid's shaded states its unit; the program converts it to the card's unit where the task opens", () => {
+  for (const [name, , , value, unit, expected, converted] of PRACTICE_UNIT) {
+    const row = TABLE[`practice_unit:${name}`];
+    assert.equal(row.error, undefined, `${name}: ${JSON.stringify(row.error)}`);
+    assert.deepEqual(row.rejected, [], name);
+    const shaded = row.final_tasks.filter((task) => task.completion.parameter === "shaded");
+    // A target on another parameter states no unit and is kept.
+    assert.ok(row.final_tasks.some((task) => task.completion.parameter === "show_percent"), `${name}: ${JSON.stringify(row.final_tasks)}`);
+    const kinds = row.adjustments.map(({ kind, reason }) => `${kind}:${reason}`);
+    if (typeof expected === "number") {
+      assert.deepEqual(shaded.map((task) => task.completion.value), [expected], name);
+      assert.deepEqual(kinds, converted ? ["component_target_converted:component_target_converted"] : [], `${name}: ${JSON.stringify(row.adjustments)}`);
+      if (converted) assert.match(row.adjustments[0].detail, new RegExp(`'shaded' ${value} in ${unit} is ${expected} in (tenths|hundredths)`, "u"));
+    } else {
+      assert.deepEqual(shaded, [], name);
+      // Converted first (recorded), then left out where the card cannot take it.
+      assert.deepEqual(kinds, [...(converted ? ["component_target_converted:component_target_converted"] : []), `activity_removed:${expected}`], `${name}: ${JSON.stringify(row.adjustments)}`);
+    }
+  }
+  // The term is offered only where a hundred grid is a stated card: its own schema, never another component's.
+  const item = (name) => TABLE[`later:${name}`].requests[1].schema.properties.component_activities.items.properties;
+  assert.deepEqual(item("hundred_grid").unit, { type: "string", enum: ["hundredths", "tenths"] });
+  for (const name of ["fraction_parts", "fraction_strips"]) assert.equal(item(name).unit, undefined, name);
 });
 
 test("a practice target past the card's locked size is no task: the learner could never reach it", () => {

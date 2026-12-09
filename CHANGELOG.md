@@ -9,6 +9,9 @@
     - Coach checks a card's sets in the order OLL applies them: by phase (before, during, after the speech), then as written. Before this, it checked them as written, so a lesson whose sets on one card had mixed timings could pass Coach and be refused by OLL as a whole. No recorded lesson changes.
     - Within one phase, a `unit` set compiles ahead of that card's `shaded` sets, recorded as `component_set_reordered` (`ROUTE_B_SET_FIRST`, `setFirstOrder`). So a `shaded` the model writes with the switch is in the new unit.
     - FM-07's recorded replies now keep their sets: unit hundredths, then shaded 60. Before, both were left out.
+  - **A practice target on a hundred grid's `shaded` states its `unit`** (owner 2026-12-08, option A). The program converts it with OLL's own unit switch to the card's unit where the task opens (4 tenths on a hundredths card is 40), recorded as `component_target_converted`. A target with no unit, or one that is no whole number in the card's unit, is left out alone, recorded (`component_target_term`).
+    - The `unit` field is offered only in requests that state a hundred grid; no other component's schema changes.
+    - FM-07's recorded practice (`shaded` 4, meant as 0.4 on a card switched to hundredths) can no longer become a task worth 0.04. The recorded FM-06 and FM-07 replies, written before the field, have their `shaded` tasks left out.
   - **The guides say what each card computes:**
     - share: the shaded groups as a fraction of all the groups, so what fraction of a set some of it is;
     - unit_bars: an amount from a fraction or percent of a known amount, not what fraction a part is;
@@ -16,7 +19,7 @@
     - fraction_strips: a label names what the strip stands for, and a label that is only a fraction is not drawn;
     - hundred_grid: the lesson may switch the unit.
   - **Free checks.**
-    - `npm test` 1,116/1,116.
+    - `npm test` 1,117/1,117.
     - Replays: 1,504 legacy reply sets identical; the 45 route B runs compile to the same lessons, with request text changed only where share or unit_bars is offered (CG-07, CG-08, TB-03, TB-04); of the 8 confirming-run lessons, 7 are identical and FM-07 keeps its unit switch.
     - The 1,290 Jev score sets get the same offers.
     - Every request schema digest is unchanged. The prompts grow by 96 to 470 B.

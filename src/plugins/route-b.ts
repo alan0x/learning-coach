@@ -62,7 +62,7 @@ const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "math/ratio_table@1": "比例表：quantities 是基本比，两个或三个量（base 是这个量的数，不能是 0；label 是它的名字），画成第一列；rows 的每一行是一列：value 写题目给出的那个数，of 写它是 quantities 的第几个量（1、2 或 3，必须写）——比如每 100 千米用 6 升油、问 250 千米用多少油，quantities 写 6 升和 100 千米，这一列写 value 250、of 2；程序按基本比算出这一列的其他量，算出的格子在 reveal 关上时写成「?」（reveal 默认打开）；数最多两位小数；layout 是 table 时画成表，每个量一行，每个比一列，照课的顺序；layout 是 double_number_line 时画成双数轴，两条从 0 开始的平行数轴，每个比按它的值放在两条轴上同一个位置；双数轴只能有两个量，三个量用表；shown 是基本比后面画出的列数（不写就全部画出），可以先画出前几列再画出其余；show_factors 时相邻两列之间写出倍数（如 ×2、÷2、×1.5）；程序算出每列的比（如 3 : 5 = 6 : 10）和第一个量为 1 时第二个量是多少；课中可以改变基本比的数、每一列的数、画出的列数，或是否写出算出的格子和倍数。",
   "math/fraction_parts@1": "分数的部分：一个分数画在一到六个一样大的整体上（shape：bar 是长条，circle 是圆，rectangle 是分成几行几列的长方形），每个整体是连续的一个东西，不是一组分开的物体；每个整体平均分成 denominator 份（denominator 最大 12），从第一个整体起涂 numerator 份；numerator 比 denominator 大时程序画出几个整体（最多 6 个：numerator 最多是 denominator 的 6 倍）；label 是一个整体是什么（如比萨），写在图的上面；split 把每一份再平均分成几份，涂的面积不变，如 3/4 每份再分成 2 份是 6/8，一个整体最多 24 份；as_mixed 时写成带分数（7/4 写成 1 3/4，8/4 写成 2）；图下竖着写出分数，再分时写 3/4 = 6/8，reveal 关上时写成「?」（reveal 默认打开）；程序算出分数、带分数和再分后的分数；一个集合的几分之几（12 个苹果的 2/3）用 share，一个有数的量的几分之几（64 元的 3/8）用 unit_bars；课中可以改变分子、分母、每份再分成几份，或是否写成带分数、写出分数。",
   "math/fraction_strips@1": "分数条：两到四个分数（strips 的各行：numerator、denominator，label 写在条的左边，写这条代表什么，如安娜的彩带；条的分数由程序写在右边，只是一个分数的 label 不画），每个画在一条一样长的条上（都是同一个整体），从上往下，照课的顺序，从左涂 numerator 份；每条最多一个整体（numerator 不大于 denominator），分母最大 12；common_unit 时每条按各分母的最小公倍数再分，条右边写出 2/3 = 4/6，最小公倍数不能大于 24；条下面从小到大写出这些分数，相等的用 =（如 1/5 < 1/3 < 1/2、2/3 = 4/6），reveal 关上时照课的顺序写，中间是「?」（reveal 默认打开）；程序算出大小顺序、哪些相等和公分母；等值的比用 ratio_table，数轴上的点用数轴；课中可以改变每条的分子和分母，或是否通分、写出比较。",
-  "math/hundred_grid@1": "百格图：一个分成 100 小格的方块，shaded 是涂的小格数（0 到 200，超过 100 画第二个方块）；unit 是 tenths 时方块分成 10 列，shaded 是涂的列数（0 到 20）；一列一列从左上往下涂；方块下面写出打开的几种形式，用 = 连起来：show_fraction 写分数和最简分数（如 35/100 = 7/20），show_decimal 写小数（0.35），show_percent 写百分数（35%）（show_fraction 和 show_decimal 默认打开）；程序算出最简分数、小数和百分数；一个有数的量的百分之几（80 的 35%）用 unit_bars；课中可以改变涂几格，或写出哪几种形式；课中也可以把 unit 换成另一种，程序把 shaded 换成新单位里的同一个量（6 列变成 60 小格），同一时刻写的 shaded 是新单位的数；学生不能换 unit。",
+  "math/hundred_grid@1": "百格图：一个分成 100 小格的方块，shaded 是涂的小格数（0 到 200，超过 100 画第二个方块）；unit 是 tenths 时方块分成 10 列，shaded 是涂的列数（0 到 20）；一列一列从左上往下涂；方块下面写出打开的几种形式，用 = 连起来：show_fraction 写分数和最简分数（如 35/100 = 7/20），show_decimal 写小数（0.35），show_percent 写百分数（35%）（show_fraction 和 show_decimal 默认打开）；程序算出最简分数、小数和百分数；一个有数的量的百分之几（80 的 35%）用 unit_bars；课中可以改变涂几格，或写出哪几种形式；课中也可以把 unit 换成另一种，程序把 shaded 换成新单位里的同一个量（6 列变成 60 小格），同一时刻写的 shaded 是新单位的数；学生不能换 unit；练习的目标是 shaded 时，练习里的 unit 写这个数数的是十分之一（tenths）还是百分之一（hundredths），程序把它换成练习打开时卡片的单位（4 个 tenths 在百分之一的卡片上是 40）。",
 };
 
 /**
@@ -91,6 +91,31 @@ export function routeBDefinition(capability: RouteBComponent): ComponentDefiniti
  * and records the move. Each parameter names the values it re-expresses.
  */
 export const ROUTE_B_SET_FIRST: Partial<Record<RouteBComponent, Readonly<Record<string, readonly string[]>>>> = { "math/hundred_grid@1": { unit: ["shaded"] } };
+
+/**
+ * The term a practice target on a value that a `ROUTE_B_SET_FIRST` parameter re-expresses is written in (owner
+ * 2026-12-08, option A): a target on a hundred grid's `shaded` states its `unit`, and the program converts it to the
+ * card's unit where the task opens. The names, over every component.
+ */
+export const ROUTE_B_TARGET_TERM_NAMES: readonly string[] = [...new Set(Object.values(ROUTE_B_SET_FIRST).flatMap((each) => Object.keys(each ?? {})))];
+
+/** The terms the cards of these components take on a practice target, each with its choices (the signature's). */
+export function routeBTargetTerms(capabilities: readonly unknown[]): Record<string, string[]> {
+  const terms: Record<string, string[]> = {};
+  for (const capability of capabilities) {
+    if (!isRouteBCapability(capability)) continue;
+    for (const name of Object.keys(ROUTE_B_SET_FIRST[capability] ?? {})) {
+      const choices = (routeBDefinition(capability).signature.find((each) => each.name === name)?.allowed?.choices ?? []) as string[];
+      terms[name] = [...new Set([...(terms[name] ?? []), ...choices])];
+    }
+  }
+  return terms;
+}
+
+/** The term a practice target on `parameter` of this card states, when a `ROUTE_B_SET_FIRST` parameter re-expresses it. */
+export function routeBTargetTerm(capability: RouteBComponent, parameter: string): string | undefined {
+  return Object.entries(ROUTE_B_SET_FIRST[capability] ?? {}).find(([, values]) => values.includes(parameter))?.[0];
+}
 
 type MomentSet = { action: string; card?: { section: number; item: number }; parameter?: string; timing?: unknown };
 

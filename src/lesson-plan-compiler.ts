@@ -1,7 +1,7 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
 import { callComponent, checkComponentTarget, componentTaskStart, planLessonSet, type ComponentCardState, type JsonObject } from "octos-lesson-language";
-import { ROUTE_B_NAMES, ROUTE_B_VALUE_FIELDS, isRouteBCapability, setFirstOrder, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBTargetTerm, setFirstOrder, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
@@ -42,7 +42,7 @@ export interface CompiledLessonPlan {
   /** Visual decisions the program made for this lesson, by section (1-based). */
   view_adjustments: Array<{ section: number; reason: string; detail: string }>;
   /** Other program changes to the lesson's text, by section (1-based); each names its kind. */
-  program_adjustments: Array<{ section: number; kind: "success_message_removed" | "success_message_unchecked" | "activity_removed" | "invitation_removed"; reason: string; detail: string; task: string }>;
+  program_adjustments: Array<{ section: number; kind: "success_message_removed" | "success_message_unchecked" | "activity_removed" | "invitation_removed" | "component_target_converted"; reason: string; detail: string; task: string }>;
   /**
    * Targets that played on a card moved by targets (`card_move`; the times-ten card), in the order they play (a replay
    * first in its moment), each with the step the card then shows; a target left out or already shown is not here.
@@ -1137,16 +1137,34 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         const value = activity[field];
         if (value === undefined) { leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`); return; }
         const earlier = componentTargets.get(entry.alias) ?? [];
-        const verdict = checkComponentTarget(componentTaskStart(entry.card, earlier), activity.parameter, value);
+        const start = componentTaskStart(entry.card, earlier);
+        // A target on a value a unit re-expresses (a hundred grid's shaded; option A, owner 2026-12-08) states the unit
+        // its number counts in; the program converts it, with OLL's own switch, to the card's unit where the task opens.
+        let target = value;
+        const term = routeBTargetTerm(entry.capability, activity.parameter);
+        if (term) {
+          const stated = (activity as unknown as Record<string, unknown>)[term];
+          const definition = routeBDefinition(entry.capability);
+          const shown = start.args[term] ?? definition.signature.find((parameter) => parameter.name === term)?.default;
+          if (typeof stated !== "string") { leaveOut("component_target_term", `a target on '${activity.parameter}' of ${ROUTE_B_NAMES[entry.capability]} states in '${term}' what its number counts`); return; }
+          if (stated !== shown) {
+            try {
+              const written = callComponent({ component: entry.capability, args: { ...start.args, [term]: stated, [activity.parameter]: value } as JsonObject });
+              target = planLessonSet(definition, written, term, shown).card.args[activity.parameter] as typeof value;
+            } catch (error) { leaveOut("component_target_term", `'${activity.parameter}' ${String(value)} in ${stated}: ${(error as Error).message}`); return; }
+            programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "component_target_converted", task: taskAlias, detail: `${taskAlias} (${activityPath}): '${activity.parameter}' ${String(value)} in ${stated} is ${String(target)} in ${String(shown)}, the card's ${term} where the task opens` });
+          }
+        }
+        const verdict = checkComponentTarget(start, activity.parameter, target);
         if (verdict !== true) { leaveOut(`component_target_${verdict.code}`, verdict.reason); return; }
         const before = tasks.length;
         addTask({
           ...common,
           allowed_operations: [{ kind: "parameter_change", node: entry.alias, parameter: activity.parameter }],
-          completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value },
+          completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value: target },
         } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
         if (tasks.length > before) {
-          componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value }]);
+          componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value: target }]);
           // Its invitation joins the section's last narration only now that it is a task (owner, 2026-12-07, C(a)).
           // One that would take the line past what OLL says in one beat goes alone, recorded; the task stays.
           if (activity.invitation) {

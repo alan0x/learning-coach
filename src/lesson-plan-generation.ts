@@ -68,7 +68,7 @@ import {
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
 import { promptSlot } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBEarlierFieldsOfSet, routeBRequiredParameters, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_TARGET_TERM_NAMES, isRouteBCapability, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
 
@@ -3279,11 +3279,16 @@ function lowerComponentActivities(
       kind: "component_target", card: { section: declaration.create_section, item: declaration.reusable_item }, parameter,
       ...(invitationOk ? { invitation: (invitation as string).trim() } : {}),
       ...Object.fromEntries((["number", "on", "choice"] as const).flatMap((field) => (entry[field] !== undefined ? [[field, entry[field]]] : []))),
+      // The term its number is written in (a hundred grid's unit, option A): the compiler converts it.
+      ...Object.fromEntries(ROUTE_B_TARGET_TERM_NAMES.flatMap((name) => (typeof entry[name] === "string" ? [[name, entry[name]]] : []))),
       prompt: (goal ?? prompt) as string,
       ...(success_message !== undefined && !fault.message ? { success_message: success_message as string } : {}),
     } as LessonPlanStudentActivity];
   });
 }
+
+/** The terms a practice target on the cards at these course-visual positions may state (a hundred grid's unit, option A). */
+const targetTermsOf = (outline: LessonPlanOutline, positions: readonly number[]) => routeBTargetTerms(positions.map((position) => outline.course_visuals?.[position - 1]?.capability));
 
 /** A question, card practice, number task or praise the lowering could not keep: a question's is an `answer_activity_removed`. */
 interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration"; number?: number; reason: string; detail: string }
@@ -5319,7 +5324,7 @@ export async function generateLessonPlanWithModel(
           lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
           ...(componentCards.length ? { component_cards: componentCards } : {}),
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual)),
+        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), true, targetTermsOf(outline, componentCards.map((each) => each.course_visual))),
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice")) as Record<string, unknown> | undefined;
@@ -5328,7 +5333,7 @@ export async function generateLessonPlanWithModel(
         const drops: ModelNumberDrop[] = [];
         // A fault in the targets loses only them: the questions stay.
         try {
-          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops) as Record<string, unknown>;
+          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops, true, targetTermsOf(outline, componentCards.map((each) => each.course_visual))) as Record<string, unknown>;
           componentItems = coerced[ROUTE_B_PRACTICE];
         } catch (error) { await reject(error); }
         for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: 1, reason: "number_out_of_range", detail: `${path}: ${detail}` } as never);
@@ -5409,12 +5414,12 @@ export async function generateLessonPlanWithModel(
           lesson: { title: outline.title, goals: outline.goals, taught: drafts.flatMap((draft) => taughtContent(draft)) },
           component_cards: componentCards,
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(positions, false),
+        response_schema: buildLessonPlanPracticeJsonSchema(positions, false, targetTermsOf(outline, positions)),
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice")) as Record<string, unknown> | undefined;
       const drops: ModelNumberDrop[] = [];
-      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false) as Record<string, unknown>;
+      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false, targetTermsOf(outline, positions)) as Record<string, unknown>;
       componentItems = coerced[ROUTE_B_PRACTICE];
       for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: last, reason: "number_out_of_range", detail: `${path}: ${detail}` } as never);
     } catch (error) {

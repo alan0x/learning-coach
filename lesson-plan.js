@@ -25038,7 +25038,7 @@ var GUIDES = {
   "math/ratio_table@1": "\u6BD4\u4F8B\u8868\uFF1Aquantities \u662F\u57FA\u672C\u6BD4\uFF0C\u4E24\u4E2A\u6216\u4E09\u4E2A\u91CF\uFF08base \u662F\u8FD9\u4E2A\u91CF\u7684\u6570\uFF0C\u4E0D\u80FD\u662F 0\uFF1Blabel \u662F\u5B83\u7684\u540D\u5B57\uFF09\uFF0C\u753B\u6210\u7B2C\u4E00\u5217\uFF1Brows \u7684\u6BCF\u4E00\u884C\u662F\u4E00\u5217\uFF1Avalue \u5199\u9898\u76EE\u7ED9\u51FA\u7684\u90A3\u4E2A\u6570\uFF0Cof \u5199\u5B83\u662F quantities \u7684\u7B2C\u51E0\u4E2A\u91CF\uFF081\u30012 \u6216 3\uFF0C\u5FC5\u987B\u5199\uFF09\u2014\u2014\u6BD4\u5982\u6BCF 100 \u5343\u7C73\u7528 6 \u5347\u6CB9\u3001\u95EE 250 \u5343\u7C73\u7528\u591A\u5C11\u6CB9\uFF0Cquantities \u5199 6 \u5347\u548C 100 \u5343\u7C73\uFF0C\u8FD9\u4E00\u5217\u5199 value 250\u3001of 2\uFF1B\u7A0B\u5E8F\u6309\u57FA\u672C\u6BD4\u7B97\u51FA\u8FD9\u4E00\u5217\u7684\u5176\u4ED6\u91CF\uFF0C\u7B97\u51FA\u7684\u683C\u5B50\u5728 reveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u6570\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\uFF1Blayout \u662F table \u65F6\u753B\u6210\u8868\uFF0C\u6BCF\u4E2A\u91CF\u4E00\u884C\uFF0C\u6BCF\u4E2A\u6BD4\u4E00\u5217\uFF0C\u7167\u8BFE\u7684\u987A\u5E8F\uFF1Blayout \u662F double_number_line \u65F6\u753B\u6210\u53CC\u6570\u8F74\uFF0C\u4E24\u6761\u4ECE 0 \u5F00\u59CB\u7684\u5E73\u884C\u6570\u8F74\uFF0C\u6BCF\u4E2A\u6BD4\u6309\u5B83\u7684\u503C\u653E\u5728\u4E24\u6761\u8F74\u4E0A\u540C\u4E00\u4E2A\u4F4D\u7F6E\uFF1B\u53CC\u6570\u8F74\u53EA\u80FD\u6709\u4E24\u4E2A\u91CF\uFF0C\u4E09\u4E2A\u91CF\u7528\u8868\uFF1Bshown \u662F\u57FA\u672C\u6BD4\u540E\u9762\u753B\u51FA\u7684\u5217\u6570\uFF08\u4E0D\u5199\u5C31\u5168\u90E8\u753B\u51FA\uFF09\uFF0C\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u5217\u518D\u753B\u51FA\u5176\u4F59\uFF1Bshow_factors \u65F6\u76F8\u90BB\u4E24\u5217\u4E4B\u95F4\u5199\u51FA\u500D\u6570\uFF08\u5982 \xD72\u3001\xF72\u3001\xD71.5\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u5217\u7684\u6BD4\uFF08\u5982 3 : 5 = 6 : 10\uFF09\u548C\u7B2C\u4E00\u4E2A\u91CF\u4E3A 1 \u65F6\u7B2C\u4E8C\u4E2A\u91CF\u662F\u591A\u5C11\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u57FA\u672C\u6BD4\u7684\u6570\u3001\u6BCF\u4E00\u5217\u7684\u6570\u3001\u753B\u51FA\u7684\u5217\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u683C\u5B50\u548C\u500D\u6570\u3002",
   "math/fraction_parts@1": "\u5206\u6570\u7684\u90E8\u5206\uFF1A\u4E00\u4E2A\u5206\u6570\u753B\u5728\u4E00\u5230\u516D\u4E2A\u4E00\u6837\u5927\u7684\u6574\u4F53\u4E0A\uFF08shape\uFF1Abar \u662F\u957F\u6761\uFF0Ccircle \u662F\u5706\uFF0Crectangle \u662F\u5206\u6210\u51E0\u884C\u51E0\u5217\u7684\u957F\u65B9\u5F62\uFF09\uFF0C\u6BCF\u4E2A\u6574\u4F53\u662F\u8FDE\u7EED\u7684\u4E00\u4E2A\u4E1C\u897F\uFF0C\u4E0D\u662F\u4E00\u7EC4\u5206\u5F00\u7684\u7269\u4F53\uFF1B\u6BCF\u4E2A\u6574\u4F53\u5E73\u5747\u5206\u6210 denominator \u4EFD\uFF08denominator \u6700\u5927 12\uFF09\uFF0C\u4ECE\u7B2C\u4E00\u4E2A\u6574\u4F53\u8D77\u6D82 numerator \u4EFD\uFF1Bnumerator \u6BD4 denominator \u5927\u65F6\u7A0B\u5E8F\u753B\u51FA\u51E0\u4E2A\u6574\u4F53\uFF08\u6700\u591A 6 \u4E2A\uFF1Anumerator \u6700\u591A\u662F denominator \u7684 6 \u500D\uFF09\uFF1Blabel \u662F\u4E00\u4E2A\u6574\u4F53\u662F\u4EC0\u4E48\uFF08\u5982\u6BD4\u8428\uFF09\uFF0C\u5199\u5728\u56FE\u7684\u4E0A\u9762\uFF1Bsplit \u628A\u6BCF\u4E00\u4EFD\u518D\u5E73\u5747\u5206\u6210\u51E0\u4EFD\uFF0C\u6D82\u7684\u9762\u79EF\u4E0D\u53D8\uFF0C\u5982 3/4 \u6BCF\u4EFD\u518D\u5206\u6210 2 \u4EFD\u662F 6/8\uFF0C\u4E00\u4E2A\u6574\u4F53\u6700\u591A 24 \u4EFD\uFF1Bas_mixed \u65F6\u5199\u6210\u5E26\u5206\u6570\uFF087/4 \u5199\u6210 1 3/4\uFF0C8/4 \u5199\u6210 2\uFF09\uFF1B\u56FE\u4E0B\u7AD6\u7740\u5199\u51FA\u5206\u6570\uFF0C\u518D\u5206\u65F6\u5199 3/4 = 6/8\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u5206\u6570\u3001\u5E26\u5206\u6570\u548C\u518D\u5206\u540E\u7684\u5206\u6570\uFF1B\u4E00\u4E2A\u96C6\u5408\u7684\u51E0\u5206\u4E4B\u51E0\uFF0812 \u4E2A\u82F9\u679C\u7684 2/3\uFF09\u7528 share\uFF0C\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u51E0\u5206\u4E4B\u51E0\uFF0864 \u5143\u7684 3/8\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5206\u5B50\u3001\u5206\u6BCD\u3001\u6BCF\u4EFD\u518D\u5206\u6210\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u6210\u5E26\u5206\u6570\u3001\u5199\u51FA\u5206\u6570\u3002",
   "math/fraction_strips@1": "\u5206\u6570\u6761\uFF1A\u4E24\u5230\u56DB\u4E2A\u5206\u6570\uFF08strips \u7684\u5404\u884C\uFF1Anumerator\u3001denominator\uFF0Clabel \u5199\u5728\u6761\u7684\u5DE6\u8FB9\uFF0C\u5199\u8FD9\u6761\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u5B89\u5A1C\u7684\u5F69\u5E26\uFF1B\u6761\u7684\u5206\u6570\u7531\u7A0B\u5E8F\u5199\u5728\u53F3\u8FB9\uFF0C\u53EA\u662F\u4E00\u4E2A\u5206\u6570\u7684 label \u4E0D\u753B\uFF09\uFF0C\u6BCF\u4E2A\u753B\u5728\u4E00\u6761\u4E00\u6837\u957F\u7684\u6761\u4E0A\uFF08\u90FD\u662F\u540C\u4E00\u4E2A\u6574\u4F53\uFF09\uFF0C\u4ECE\u4E0A\u5F80\u4E0B\uFF0C\u7167\u8BFE\u7684\u987A\u5E8F\uFF0C\u4ECE\u5DE6\u6D82 numerator \u4EFD\uFF1B\u6BCF\u6761\u6700\u591A\u4E00\u4E2A\u6574\u4F53\uFF08numerator \u4E0D\u5927\u4E8E denominator\uFF09\uFF0C\u5206\u6BCD\u6700\u5927 12\uFF1Bcommon_unit \u65F6\u6BCF\u6761\u6309\u5404\u5206\u6BCD\u7684\u6700\u5C0F\u516C\u500D\u6570\u518D\u5206\uFF0C\u6761\u53F3\u8FB9\u5199\u51FA 2/3 = 4/6\uFF0C\u6700\u5C0F\u516C\u500D\u6570\u4E0D\u80FD\u5927\u4E8E 24\uFF1B\u6761\u4E0B\u9762\u4ECE\u5C0F\u5230\u5927\u5199\u51FA\u8FD9\u4E9B\u5206\u6570\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF08\u5982 1/5 < 1/3 < 1/2\u30012/3 = 4/6\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u7167\u8BFE\u7684\u987A\u5E8F\u5199\uFF0C\u4E2D\u95F4\u662F\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u5927\u5C0F\u987A\u5E8F\u3001\u54EA\u4E9B\u76F8\u7B49\u548C\u516C\u5206\u6BCD\uFF1B\u7B49\u503C\u7684\u6BD4\u7528 ratio_table\uFF0C\u6570\u8F74\u4E0A\u7684\u70B9\u7528\u6570\u8F74\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u6761\u7684\u5206\u5B50\u548C\u5206\u6BCD\uFF0C\u6216\u662F\u5426\u901A\u5206\u3001\u5199\u51FA\u6BD4\u8F83\u3002",
-  "math/hundred_grid@1": "\u767E\u683C\u56FE\uFF1A\u4E00\u4E2A\u5206\u6210 100 \u5C0F\u683C\u7684\u65B9\u5757\uFF0Cshaded \u662F\u6D82\u7684\u5C0F\u683C\u6570\uFF080 \u5230 200\uFF0C\u8D85\u8FC7 100 \u753B\u7B2C\u4E8C\u4E2A\u65B9\u5757\uFF09\uFF1Bunit \u662F tenths \u65F6\u65B9\u5757\u5206\u6210 10 \u5217\uFF0Cshaded \u662F\u6D82\u7684\u5217\u6570\uFF080 \u5230 20\uFF09\uFF1B\u4E00\u5217\u4E00\u5217\u4ECE\u5DE6\u4E0A\u5F80\u4E0B\u6D82\uFF1B\u65B9\u5757\u4E0B\u9762\u5199\u51FA\u6253\u5F00\u7684\u51E0\u79CD\u5F62\u5F0F\uFF0C\u7528 = \u8FDE\u8D77\u6765\uFF1Ashow_fraction \u5199\u5206\u6570\u548C\u6700\u7B80\u5206\u6570\uFF08\u5982 35/100 = 7/20\uFF09\uFF0Cshow_decimal \u5199\u5C0F\u6570\uFF080.35\uFF09\uFF0Cshow_percent \u5199\u767E\u5206\u6570\uFF0835%\uFF09\uFF08show_fraction \u548C show_decimal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u548C\u767E\u5206\u6570\uFF1B\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u767E\u5206\u4E4B\u51E0\uFF0880 \u7684 35%\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6D82\u51E0\u683C\uFF0C\u6216\u5199\u51FA\u54EA\u51E0\u79CD\u5F62\u5F0F\uFF1B\u8BFE\u4E2D\u4E5F\u53EF\u4EE5\u628A unit \u6362\u6210\u53E6\u4E00\u79CD\uFF0C\u7A0B\u5E8F\u628A shaded \u6362\u6210\u65B0\u5355\u4F4D\u91CC\u7684\u540C\u4E00\u4E2A\u91CF\uFF086 \u5217\u53D8\u6210 60 \u5C0F\u683C\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u7684 shaded \u662F\u65B0\u5355\u4F4D\u7684\u6570\uFF1B\u5B66\u751F\u4E0D\u80FD\u6362 unit\u3002"
+  "math/hundred_grid@1": "\u767E\u683C\u56FE\uFF1A\u4E00\u4E2A\u5206\u6210 100 \u5C0F\u683C\u7684\u65B9\u5757\uFF0Cshaded \u662F\u6D82\u7684\u5C0F\u683C\u6570\uFF080 \u5230 200\uFF0C\u8D85\u8FC7 100 \u753B\u7B2C\u4E8C\u4E2A\u65B9\u5757\uFF09\uFF1Bunit \u662F tenths \u65F6\u65B9\u5757\u5206\u6210 10 \u5217\uFF0Cshaded \u662F\u6D82\u7684\u5217\u6570\uFF080 \u5230 20\uFF09\uFF1B\u4E00\u5217\u4E00\u5217\u4ECE\u5DE6\u4E0A\u5F80\u4E0B\u6D82\uFF1B\u65B9\u5757\u4E0B\u9762\u5199\u51FA\u6253\u5F00\u7684\u51E0\u79CD\u5F62\u5F0F\uFF0C\u7528 = \u8FDE\u8D77\u6765\uFF1Ashow_fraction \u5199\u5206\u6570\u548C\u6700\u7B80\u5206\u6570\uFF08\u5982 35/100 = 7/20\uFF09\uFF0Cshow_decimal \u5199\u5C0F\u6570\uFF080.35\uFF09\uFF0Cshow_percent \u5199\u767E\u5206\u6570\uFF0835%\uFF09\uFF08show_fraction \u548C show_decimal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u548C\u767E\u5206\u6570\uFF1B\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u767E\u5206\u4E4B\u51E0\uFF0880 \u7684 35%\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6D82\u51E0\u683C\uFF0C\u6216\u5199\u51FA\u54EA\u51E0\u79CD\u5F62\u5F0F\uFF1B\u8BFE\u4E2D\u4E5F\u53EF\u4EE5\u628A unit \u6362\u6210\u53E6\u4E00\u79CD\uFF0C\u7A0B\u5E8F\u628A shaded \u6362\u6210\u65B0\u5355\u4F4D\u91CC\u7684\u540C\u4E00\u4E2A\u91CF\uFF086 \u5217\u53D8\u6210 60 \u5C0F\u683C\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u7684 shaded \u662F\u65B0\u5355\u4F4D\u7684\u6570\uFF1B\u5B66\u751F\u4E0D\u80FD\u6362 unit\uFF1B\u7EC3\u4E60\u7684\u76EE\u6807\u662F shaded \u65F6\uFF0C\u7EC3\u4E60\u91CC\u7684 unit \u5199\u8FD9\u4E2A\u6570\u6570\u7684\u662F\u5341\u5206\u4E4B\u4E00\uFF08tenths\uFF09\u8FD8\u662F\u767E\u5206\u4E4B\u4E00\uFF08hundredths\uFF09\uFF0C\u7A0B\u5E8F\u628A\u5B83\u6362\u6210\u7EC3\u4E60\u6253\u5F00\u65F6\u5361\u7247\u7684\u5355\u4F4D\uFF084 \u4E2A tenths \u5728\u767E\u5206\u4E4B\u4E00\u7684\u5361\u7247\u4E0A\u662F 40\uFF09\u3002"
 };
 function routeBEnabled(value2) {
   return value2?.trim() !== "0";
@@ -25052,6 +25052,21 @@ function routeBDefinition(capability2) {
   return found;
 }
 var ROUTE_B_SET_FIRST = { "math/hundred_grid@1": { unit: ["shaded"] } };
+var ROUTE_B_TARGET_TERM_NAMES = [...new Set(Object.values(ROUTE_B_SET_FIRST).flatMap((each) => Object.keys(each ?? {})))];
+function routeBTargetTerms(capabilities) {
+  const terms = {};
+  for (const capability2 of capabilities) {
+    if (!isRouteBCapability(capability2)) continue;
+    for (const name of Object.keys(ROUTE_B_SET_FIRST[capability2] ?? {})) {
+      const choices = routeBDefinition(capability2).signature.find((each) => each.name === name)?.allowed?.choices ?? [];
+      terms[name] = [.../* @__PURE__ */ new Set([...terms[name] ?? [], ...choices])];
+    }
+  }
+  return terms;
+}
+function routeBTargetTerm(capability2, parameter) {
+  return Object.entries(ROUTE_B_SET_FIRST[capability2] ?? {}).find(([, values]) => values.includes(parameter))?.[0];
+}
 var PHASES2 = ["before_speech", "during_speech", "after_speech"];
 function setFirstOrder(actions, capabilityOf, writtenPhase = () => -1) {
   const order = actions.map((_action, offset) => offset);
@@ -29157,7 +29172,7 @@ function resolveLessonPlan(value2, options = {}) {
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         for (const [name, property] of Object.entries(declared ?? {})) validateCardPracticeField(activity[name], property, name, `${activityPath}.${name}`);
       } else if (activity.kind === "component_target") {
-        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
+        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", ...ROUTE_B_TARGET_TERM_NAMES, "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
         if (activity.invitation !== void 0) nonEmptyString(activity.invitation, `${activityPath}.invitation`, 480);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         if (typeof activity.parameter !== "string") fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
@@ -33603,7 +33618,29 @@ function compileLessonPlan(value2, options = {}) {
           return;
         }
         const earlier = componentTargets.get(entry.alias) ?? [];
-        const verdict = checkComponentTarget(componentTaskStart(entry.card, earlier), activity.parameter, value3);
+        const start = componentTaskStart(entry.card, earlier);
+        let target = value3;
+        const term = routeBTargetTerm(entry.capability, activity.parameter);
+        if (term) {
+          const stated = activity[term];
+          const definition = routeBDefinition(entry.capability);
+          const shown = start.args[term] ?? definition.signature.find((parameter) => parameter.name === term)?.default;
+          if (typeof stated !== "string") {
+            leaveOut("component_target_term", `a target on '${activity.parameter}' of ${ROUTE_B_NAMES[entry.capability]} states in '${term}' what its number counts`);
+            return;
+          }
+          if (stated !== shown) {
+            try {
+              const written = callComponent({ component: entry.capability, args: { ...start.args, [term]: stated, [activity.parameter]: value3 } });
+              target = planLessonSet(definition, written, term, shown).card.args[activity.parameter];
+            } catch (error) {
+              leaveOut("component_target_term", `'${activity.parameter}' ${String(value3)} in ${stated}: ${error.message}`);
+              return;
+            }
+            programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "component_target_converted", task: taskAlias, detail: `${taskAlias} (${activityPath}): '${activity.parameter}' ${String(value3)} in ${stated} is ${String(target)} in ${String(shown)}, the card's ${term} where the task opens` });
+          }
+        }
+        const verdict = checkComponentTarget(start, activity.parameter, target);
         if (verdict !== true) {
           leaveOut(`component_target_${verdict.code}`, verdict.reason);
           return;
@@ -33612,10 +33649,10 @@ function compileLessonPlan(value2, options = {}) {
         addTask({
           ...common,
           allowed_operations: [{ kind: "parameter_change", node: entry.alias, parameter: activity.parameter }],
-          completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value: value3 }
+          completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value: target }
         }, droppedPraise);
         if (tasks.length > before) {
-          componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value: value3 }]);
+          componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value: target }]);
           if (activity.invitation) {
             const beat = steps2[sectionOffset]?.beats.at(-1);
             const said = beat ? joinSpoken(beat.say, namedNumbers(activity.invitation, plan)) : void 0;
@@ -34332,6 +34369,7 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
+        ...targetTermsSchema(routeBTargetTerms(drawnComponents.map((position) => outline.course_visuals[position - 1].capability))),
         ...componentTargetWordsSchema(),
         ...last ? { invitation: { type: "string" } } : {}
       }, ["course_visual", "parameter", "goal"])
@@ -34623,14 +34661,17 @@ function answerActivitiesSchema() {
     }, ["prompt", "answer", "check", "hints"])
   };
 }
-function buildLessonPlanPracticeJsonSchema(componentPositions = [], withAnswers = true) {
+function buildLessonPlanPracticeJsonSchema(componentPositions = [], withAnswers = true, terms = {}) {
   if (!componentPositions.length) return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
-  return vertexCompatible(practiceShape(componentPositions, withAnswers));
+  return vertexCompatible(practiceShape(componentPositions, withAnswers, terms));
 }
-function coerceLessonPlanPracticeModelNumbers(value2, componentPositions, drops, withAnswers = true) {
-  return coerceModelNumbers(value2, practiceShape(componentPositions, withAnswers), "$lessonPlanPractice", drops);
+function coerceLessonPlanPracticeModelNumbers(value2, componentPositions, drops, withAnswers = true, terms = {}) {
+  return coerceModelNumbers(value2, practiceShape(componentPositions, withAnswers, terms), "$lessonPlanPractice", drops);
 }
-function practiceShape(componentPositions, withAnswers = true) {
+function targetTermsSchema(terms) {
+  return Object.fromEntries(Object.entries(terms).map(([name, choices]) => [name, { type: "string", enum: choices }]));
+}
+function practiceShape(componentPositions, withAnswers = true, terms = {}) {
   return object({
     ...withAnswers ? { answer_activities: answerActivitiesSchema() } : {},
     [ROUTE_B_PRACTICE]: {
@@ -34642,6 +34683,7 @@ function practiceShape(componentPositions, withAnswers = true) {
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
+        ...targetTermsSchema(terms),
         ...componentTargetWordsSchema()
       }, ["course_visual", "parameter", "goal"])
     }
@@ -37565,11 +37607,14 @@ function lowerComponentActivities(written, courseVisuals, section, removals, dra
       parameter,
       ...invitationOk ? { invitation: invitation.trim() } : {},
       ...Object.fromEntries(["number", "on", "choice"].flatMap((field) => entry[field] !== void 0 ? [[field, entry[field]]] : [])),
+      // The term its number is written in (a hundred grid's unit, option A): the compiler converts it.
+      ...Object.fromEntries(ROUTE_B_TARGET_TERM_NAMES.flatMap((name) => typeof entry[name] === "string" ? [[name, entry[name]]] : [])),
       prompt: goal ?? prompt,
       ...success_message !== void 0 && !fault.message ? { success_message } : {}
     }];
   });
 }
+var targetTermsOf = (outline, positions) => routeBTargetTerms(positions.map((position) => outline.course_visuals?.[position - 1]?.capability));
 function noteModelNumberDrops(draft, drops) {
   if (!drops.length) return;
   LOWERING_REMOVALS.set(draft, [
@@ -39193,7 +39238,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
           ...componentCards.length ? { component_cards: componentCards } : {}
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual))
+        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)))
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice"));
@@ -39201,7 +39246,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       if (componentCards.length) {
         const drops = [];
         try {
-          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops);
+          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops, true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)));
           componentItems = coerced[ROUTE_B_PRACTICE];
         } catch (error) {
           await reject(error);
@@ -39285,12 +39330,12 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           lesson: { title: outline.title, goals: outline.goals, taught: drafts.flatMap((draft) => taughtContent(draft)) },
           component_cards: componentCards
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(positions, false)
+        response_schema: buildLessonPlanPracticeJsonSchema(positions, false, targetTermsOf(outline, positions))
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice"));
       const drops = [];
-      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false);
+      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false, targetTermsOf(outline, positions));
       componentItems = coerced[ROUTE_B_PRACTICE];
       for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: last, reason: "number_out_of_range", detail: `${path}: ${detail}` });
     } catch (error) {

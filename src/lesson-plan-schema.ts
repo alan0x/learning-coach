@@ -13,7 +13,7 @@ import {
   type LessonPlanOutline,
 } from "./lesson-plan.js";
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBParameterSets, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBParameterSets, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
@@ -591,6 +591,7 @@ function cardCollectionSchemas(
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
+        ...targetTermsSchema(routeBTargetTerms(drawnComponents.map((position) => outline.course_visuals![position - 1]!.capability))),
         ...componentTargetWordsSchema(),
         ...(last ? { invitation: { type: "string" } } : {}),
       }, ["course_visual", "parameter", "goal"]),
@@ -973,21 +974,29 @@ function answerActivitiesSchema(): LessonPlanJsonSchema {
  * The practice-only request that follows a one-section lesson; with the component cards it drew (Phase 2A), also
  * practice targets on them, the value in the field its parameter's type names.
  */
-export function buildLessonPlanPracticeJsonSchema(componentPositions: readonly number[] = [], withAnswers = true): LessonPlanJsonSchema {
+export function buildLessonPlanPracticeJsonSchema(componentPositions: readonly number[] = [], withAnswers = true, terms: Record<string, string[]> = {}): LessonPlanJsonSchema {
   if (!componentPositions.length) return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
-  return vertexCompatible(practiceShape(componentPositions, withAnswers));
+  return vertexCompatible(practiceShape(componentPositions, withAnswers, terms));
 }
 
 /** A practice reply's decimals read against the schema its request sent (`{ mantissa, scale }`, as a section's). */
-export function coerceLessonPlanPracticeModelNumbers(value: unknown, componentPositions: readonly number[], drops?: ModelNumberDrop[], withAnswers = true): unknown {
-  return coerceModelNumbers(value, practiceShape(componentPositions, withAnswers), "$lessonPlanPractice", drops);
+export function coerceLessonPlanPracticeModelNumbers(value: unknown, componentPositions: readonly number[], drops?: ModelNumberDrop[], withAnswers = true, terms: Record<string, string[]> = {}): unknown {
+  return coerceModelNumbers(value, practiceShape(componentPositions, withAnswers, terms), "$lessonPlanPractice", drops);
+}
+
+/**
+ * A practice target's term (option A, owner 2026-12-08): offered only where a card that takes one is stated, so no
+ * other component's request changes; optional in the schema, stated by the guide, checked at compile.
+ */
+function targetTermsSchema(terms: Record<string, string[]>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(terms).map(([name, choices]) => [name, { type: "string", enum: choices }]));
 }
 
 /**
  * `withAnswers`: the request after a one-section lesson also asks typed questions; the one after a longer route B lesson,
  * for the component cards no section's request offered practice on (owner, 2026-12-07, A(a)), asks only targets.
  */
-function practiceShape(componentPositions: readonly number[], withAnswers = true): LessonPlanJsonSchema {
+function practiceShape(componentPositions: readonly number[], withAnswers = true, terms: Record<string, string[]> = {}): LessonPlanJsonSchema {
   return object({
     ...(withAnswers ? { answer_activities: answerActivitiesSchema() } : {}),
     [ROUTE_B_PRACTICE]: {
@@ -999,6 +1008,7 @@ function practiceShape(componentPositions: readonly number[], withAnswers = true
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
+        ...targetTermsSchema(terms),
         ...componentTargetWordsSchema(),
       }, ["course_visual", "parameter", "goal"]),
     },
