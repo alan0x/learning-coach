@@ -899,6 +899,13 @@ function geminiResponseContent(
   return text;
 }
 
+/**
+ * Asked of every structured reply, after the request's own system prompt. Unasked, Gemini pretty-prints the JSON on
+ * about 60% of replies, at random (the 2B-1 to 2B-3 speed gates: 84 replies, a median +401 output tokens, about 40% of
+ * the reply, about 1.7 s before the first part). The request's own prompt and schema are unchanged.
+ */
+export const COMPACT_JSON_INSTRUCTION = "Write the JSON reply compactly on a single line: no indentation and no line breaks outside string values.";
+
 function structuredModelRequestBody(
   client: StructuredModelClient,
   request: StructuredModelRequest,
@@ -909,7 +916,7 @@ function structuredModelRequestBody(
     inlineData: { mimeType: request.media.mimeType, data: request.media.data },
   });
   return JSON.stringify({
-    systemInstruction: { parts: [{ text: request.systemPrompt }] },
+    systemInstruction: { parts: [{ text: request.systemPrompt }, { text: COMPACT_JSON_INSTRUCTION }] },
     contents: [{ role: "user", parts: userParts }],
     generationConfig: {
       temperature: 0,

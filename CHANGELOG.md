@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Structured replies are asked for compact JSON** (owner, 2026-12-08, after the Phase 2B-3 speed gate). After each request's own system prompt, every structured model call now adds one more system-instruction part: "Write the JSON reply compactly on a single line: no indentation and no line breaks outside string values." Without it, Gemini pretty-printed about 60% of replies at random, in both arms of every tape gate (2B-1 to 2B-3, 84 replies). That cost a median of +401 output tokens (about 40% of the reply), about 1.7 s before the first part. The request's own prompt, schema and `lesson-plan.js` are byte-identical to 0.39.0, so recorded lessons and `eval/request-hashes.json` are unchanged. `npm test` 1,088/1,088.
+
 ## 0.39.0 - 2026-12-08
 
 - **Counters and groups as route B components** (Phase 2B-2, owner 2026-12-08; OLL decision 0035, math plugin 0.19.0). Coach offers `math/ten_frame@1`, `math/part_whole@1`, `math/equal_groups@1` and `math/share@1` after the six route B components (so a tie goes to the earlier ones): each joins `ROUTE_B_COMPONENTS`, is read from its Jev line (`ten_frame`, `part_whole`, `equal_groups`, `share`), and has one Chinese guide line stating what the picture shows, what the program works out (the total and what is left; the whole or the missing part; the running totals; each group and the left-over) and what a lesson can change. Its parameters are OLL's signature, as for the others. part_whole's guide states that `given` names which numbers the question gives, and which fields belong to each value (`parts`; `whole` and `part`).

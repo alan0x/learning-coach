@@ -15310,13 +15310,14 @@ function geminiResponseContent(payload, provider) {
   }
   return text3;
 }
+var COMPACT_JSON_INSTRUCTION = "Write the JSON reply compactly on a single line: no indentation and no line breaks outside string values.";
 function structuredModelRequestBody(client, request, thinkingLevel) {
   const userParts = [{ text: request.prompt }];
   if (request.media) userParts.push({
     inlineData: { mimeType: request.media.mimeType, data: request.media.data }
   });
   return JSON.stringify({
-    systemInstruction: { parts: [{ text: request.systemPrompt }] },
+    systemInstruction: { parts: [{ text: request.systemPrompt }, { text: COMPACT_JSON_INSTRUCTION }] },
     contents: [{ role: "user", parts: userParts }],
     generationConfig: {
       temperature: 0,
@@ -17248,6 +17249,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   void main();
 }
 export {
+  COMPACT_JSON_INSTRUCTION,
   HedgedStructuredModelRouter,
   callStructuredModel,
   createGeminiApiClient,
