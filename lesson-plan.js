@@ -26772,7 +26772,7 @@ var sampleIntent = /割线|采样点|曲线上.{0,6}标记|标记.{0,6}沿曲线
 var interactionVerb = /调整|移动|平移|拖动|拖拽|滑块|\b(?:adjust|move|shift|translate|drag|slider|change)\b/iu;
 var negativeInstruction = /不(?:要|能|必|用|会|可)|别(?:拖|动|调整)|没有|无法|\b(?:no|not|never|cannot|can['’]t|don['’]t)\b/iu;
 var pastInstruction = /(?:刚才|之前|先前|上[一]?节|上次)|\b(?:previously|earlier|last time|we (?:moved|adjusted|shifted|translated|dragged))\b/iu;
-var clauses = (text6) => text6.split(/[。！？!?；;，,]/u);
+var clauses = (text6) => (text6 ?? "").split(/[。！？!?；;，,]/u);
 function sectionVisuals(draft) {
   return draft.moments.flatMap((moment, index) => moment.actions.flatMap((action) => action.action === "create" && action.kind === "visual" ? [{ visual: action.content, moment: index + 1, slot: action.reusable_item, section: draft.section }] : []));
 }
@@ -35993,6 +35993,56 @@ function readKeyedRouteBCreates(section, outline, offered) {
   }
   return root2;
 }
+function unfilledFirstSectionMathSlots(value2, outline) {
+  if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) return [];
+  const candidate = value2;
+  if (!Array.isArray(candidate.moments) || candidate.course_visual_creates !== void 0 || candidate.reusable_board_creates !== void 0) return [];
+  const lines = candidate.moments.flatMap((momentValue) => {
+    const entries = momentValue && typeof momentValue === "object" && !Array.isArray(momentValue) ? momentValue.math_creates : void 0;
+    return Array.isArray(entries) ? entries.filter((entry) => entry && typeof entry === "object" && !Array.isArray(entry)) : [];
+  });
+  const used = /* @__PURE__ */ new Set();
+  const unfilled = [];
+  (outline.sections[0]?.reusable_items ?? []).forEach((item, index) => {
+    if (item.kind !== "board_item" || item.board_kind !== "math") return;
+    const match = lines.find((line) => !used.has(line) && line.reusable_item === index + 1) ?? lines.find((line) => !used.has(line));
+    if (match) used.add(match);
+    else unfilled.push(index + 1);
+  });
+  return unfilled;
+}
+function withoutUnfilledMathSlots(outline, unfilled, written, requestParts2) {
+  const items = outline.sections[0]?.reusable_items ?? [];
+  const dropped = new Set(unfilled);
+  if (!dropped.size || [...dropped].some((position) => items[position - 1]?.kind !== "board_item" || items[position - 1]?.board_kind !== "math")) return void 0;
+  const moments = written && typeof written === "object" && Array.isArray(written.moments) ? written.moments : [];
+  const wrote = (collection) => moments.some((moment) => moment && typeof moment === "object" && Array.isArray(moment[collection]) && moment[collection].length > 0);
+  const firstVisuals = new Set((outline.course_visuals ?? []).filter((visual) => visual.create_section === 1).map((visual) => visual.reusable_item));
+  const keeps = items.some((item, index) => !dropped.has(index + 1) && (firstVisuals.has(index + 1) && wrote("visual_creates") || item.kind === "board_item" && item.board_kind === "math" || item.kind === "board_item" && item.board_kind === "note" && wrote("note_creates")));
+  if (!keeps) return void 0;
+  const next = structuredClone(outline);
+  const itemMap = /* @__PURE__ */ new Map();
+  const kept = [];
+  items.forEach((item, index) => {
+    if (dropped.has(index + 1)) return;
+    kept.push(structuredClone(item));
+    itemMap.set(index + 1, kept.length);
+  });
+  next.sections[0].reusable_items = kept;
+  next.course_visuals = (next.course_visuals ?? []).map((visual) => visual.create_section === 1 ? { ...visual, reusable_item: itemMap.get(visual.reusable_item) ?? visual.reusable_item } : visual);
+  if (!next.course_visuals.length && outline.course_visuals === void 0) delete next.course_visuals;
+  next.close.focus = next.close.focus.flatMap((reference) => {
+    if (reference.source !== "reusable" || reference.section !== 1) return [reference];
+    const item = itemMap.get(reference.item);
+    return item === void 0 ? [] : [{ ...reference, item }];
+  });
+  if (!next.close.focus.length) next.close.focus = [{ source: "reusable", section: 1, item: kept.length }];
+  try {
+    return validateLessonPlanOutline(next, requestParts2);
+  } catch {
+    return void 0;
+  }
+}
 function reconcileBootstrapFirstSectionPositions(value2, outline) {
   const root2 = structuredClone(value2);
   if (!root2 || typeof root2 !== "object" || Array.isArray(root2)) return root2;
@@ -37613,6 +37663,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     draftAdjustments.delete(draft);
   };
   let bootstrappedFirstSection;
+  let pendingSlotDrop;
   const requestMissingVisualParameters = async (written_section, outline2, error, lowered) => {
     if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !/\.content(?:\.|$)/u.test(error.path ?? "")) return void 0;
     const isEntry = (entry2) => !!entry2 && typeof entry2 === "object" && !Array.isArray(entry2);
@@ -37846,6 +37897,12 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       let completed;
       let lowered;
       const writtenFirstSection = readKeyedRouteBCreates(bootstrap.first_section, outline, offered);
+      const unfilled = unfilledFirstSectionMathSlots(writtenFirstSection, outline);
+      const withoutUnfilled = unfilled.length ? withoutUnfilledMathSlots(outline, unfilled, writtenFirstSection, fixedRequestParts.length) : void 0;
+      if (withoutUnfilled) {
+        pendingSlotDrop = { items: unfilled.map((position) => structuredClone(outline.sections[0].reusable_items[position - 1])), positions: unfilled };
+        outline = withoutUnfilled;
+      }
       try {
         lowered = lowerFirstSection(writtenFirstSection, outline);
         bootstrappedFirstSection = lowered;
@@ -37956,6 +38013,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           throw error;
         }
         outline = candidateOutline;
+        pendingSlotDrop = void 0;
         firstSlot = candidateSlot;
         await reportFirstSlot();
       } catch (error) {
@@ -38285,7 +38343,19 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     return { normalized, compiled: compiled2 };
   };
   const earlierRecord = (section, prior = priorPrefix(section)) => earlierSectionsRecord(outline, prior.normalized.drafts, (earlier) => compileDroppedActivities.get(drafts[earlier - 1]), prior.normalized.reusable_item_map, prior.compiled?.card_moves ?? [], prior.compiled?.pictures_without_numbers ?? []);
+  const restoreUnfilledSlots = () => {
+    const pending = pendingSlotDrop;
+    pendingSlotDrop = void 0;
+    if (!pending || !outline) return;
+    const next = structuredClone(outline);
+    next.sections[0].reusable_items = [...next.sections[0].reusable_items ?? [], ...pending.items];
+    try {
+      outline = validateLessonPlanOutline(next, fixedRequestParts.length);
+    } catch {
+    }
+  };
   const generateSection = async (section) => {
+    if (section === 1) restoreUnfilledSlots();
     const attempt = (sectionAttempts.get(section) ?? 0) + 1;
     sectionAttempts.set(section, attempt);
     if (attempt > maxAttempts) throw sectionErrors.get(section);
@@ -38682,6 +38752,16 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   try {
     const early = await acceptFirstSection();
     if (early) return early;
+    for (const position of pendingSlotDrop?.positions ?? []) {
+      await options.on_program_adjustment?.({
+        kind: "board_item_unfilled",
+        section: 1,
+        board_kind: "math",
+        reason: "math_slot_unfilled",
+        detail: `outline section 1 item ${position}: a math line the section did not write; the slot is left out of the outline, not asked for again`
+      });
+    }
+    pendingSlotDrop = void 0;
   } catch (error) {
     const learnerResponse = unsupportedSectionResponse(error, sectionErrors.get(1), input.language);
     if (!learnerResponse) throw error;
@@ -39159,11 +39239,13 @@ export {
   routeBRequiredParameters,
   routeBSchemaProperties,
   routeBScores,
+  unfilledFirstSectionMathSlots,
   validateLessonPlan,
   validateLessonPlanNumbers,
   validateLessonPlanOutline,
   validateNumericAnswerActivity,
   validateTypedQuestion,
   vertexCompatible,
-  withdrawSectionVisual
+  withdrawSectionVisual,
+  withoutUnfilledMathSlots
 };
