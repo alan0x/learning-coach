@@ -13,13 +13,13 @@
     - The `unit` field is offered only in requests that state a hundred grid; no other component's schema changes.
     - FM-07's recorded practice (`shaded` 4, meant as 0.4 on a card switched to hundredths) can no longer become a task worth 0.04. The recorded FM-06 and FM-07 replies, written before the field, have their `shaded` tasks left out.
   - **The guides say what each card computes:**
-    - share: the shaded groups as a fraction of all the groups, so what fraction of a set some of it is;
+    - share: the shaded groups as a fraction of all the groups, so what fraction of a set some of it is; one by one (`by: group_size`, `count: 1`, up to 144) it takes any k of n as written, with no simplifying first (owner 2026-12-08, after the rerun);
     - unit_bars: an amount from a fraction or percent of a known amount, not what fraction a part is;
     - fraction_parts: one continuous whole, denominator at most 12;
     - fraction_strips: a label names what the strip stands for, and a label that is only a fraction is not drawn;
-    - hundred_grid: the lesson may switch the unit.
+    - hundred_grid: the lesson may switch the unit; a practice target on `shaded` is written as `number` and `unit` together.
   - **Free checks.**
-    - `npm test` 1,117/1,117.
+    - `npm test` 1,118/1,118.
     - Replays: 1,504 legacy reply sets identical; the 45 route B runs compile to the same lessons, with request text changed only where share or unit_bars is offered (CG-07, CG-08, TB-03, TB-04); of the 8 confirming-run lessons, 7 are identical and FM-07 keeps its unit switch.
     - The 1,290 Jev score sets get the same offers.
     - Every request schema digest is unchanged. The prompts grow by 96 to 470 B.

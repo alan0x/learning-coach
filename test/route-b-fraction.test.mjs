@@ -423,6 +423,9 @@ test("the guides state what share, unit_bars, fraction_parts, fraction_strips an
   assert.match(guide(FP), /连续的一个东西，不是一组分开的物体；每个整体平均分成 denominator 份（denominator 最大 12）/u);
   assert.match(guide(FS), /只是一个分数的 label 不画/u);
   assert.match(guide(HG), /程序把 shaded 换成新单位里的同一个量/u);
+  // Owner 2026-12-08: share's groups-of-one route (any k of n as written); a grid target names its number and unit together.
+  assert.match(guide(SH), /by 写 group_size、count 写 1，每组一个（最多 144 个）/u);
+  assert.match(guide(HG), /这个目标由 number 和 unit 一起写出/u);
 });
 
 test("a practice target on each component becomes a task on its card", () => {
