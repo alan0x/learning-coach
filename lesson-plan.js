@@ -15078,6 +15078,15 @@ var SIGNATURE17 = [
 var rowsOf8 = (args) => Array.isArray(args.moves) ? args.moves : [];
 var unknownOf = (args) => STEP_UNKNOWNS.includes(String(args.unknown)) ? args.unknown : "end";
 var labelOf = (raw) => typeof raw === "string" && raw.trim() ? raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH) : void 0;
+function moveLabelHolds(args, lesson, index) {
+  if (!lesson)
+    return true;
+  const own = rowsOf8(args)[index], set2 = rowsOf8(lesson)[index];
+  if (!own || !set2 || own.name !== set2.name)
+    return false;
+  const unit5 = stepPath(args).unit;
+  return compare(exactOf(own.by, unit5), exactOf(set2.by, unit5)) === 0;
+}
 function boundary(from, by, size) {
   const target = add(from, by);
   const forward = by.n > 0;
@@ -15212,7 +15221,7 @@ function valid7(args) {
     return { reason: `a landing is past \xB1${NUMBER_LINE_MAGNITUDE}` };
   return true;
 }
-function deriveSteps(args, frameJson) {
+function deriveSteps(args, frameJson, lesson) {
   const frame = frameJson;
   const path = stepPath(args);
   const mixed = args.mixed === true;
@@ -15225,7 +15234,7 @@ function deriveSteps(args, frameJson) {
   ];
   const rows = rowsOf8(args);
   const jumps = path.jumps.map((jump, index) => {
-    const own = labelOf(rows[jump.move]?.label);
+    const own = moveLabelHolds(args, lesson, jump.move) ? labelOf(rows[jump.move]?.label) : void 0;
     const split = path.jumps.some((other) => other !== jump && other.move === jump.move);
     const text6 = hide === "move" ? "?" : own && !split ? own : signed(jump.by, path.unit, mixed);
     return { as: `j${index + 1}`, from: cardValue(jump.from), by: cardValue(jump.by), label: text6 };
@@ -15268,6 +15277,7 @@ var NUMBER_LINE_STEPS_COMPONENT = {
   settle: settle17,
   limits: limits17,
   derive: deriveSteps,
+  labelHolds: (args, lesson, parameter, index) => parameter !== "moves" || moveLabelHolds(args, lesson, index),
   facts: facts16
 };
 
@@ -16106,7 +16116,7 @@ function callComponent(content, path = "content", fail4 = throwing, components) 
     component: `${definition.id}@${definition.major}`,
     args,
     frame,
-    derived: definition.derive(args, frame),
+    derived: definition.derive(args, frame, args),
     lesson_args: structuredClone(args),
     moved: [],
     ...records.length ? { settled: records } : {}
@@ -16144,7 +16154,7 @@ function planLessonSet(definition, card, path, value2, fail4 = throwing) {
       ...card,
       args: end,
       frame,
-      derived: definition.derive(end, frame),
+      derived: definition.derive(end, frame, lessonArgs),
       lesson_args: lessonArgs,
       moved: reset.length ? [] : card.moved.filter((moved) => moved !== path),
       ...records.length || card.settled ? { settled: [...card.settled ?? [], ...records] } : {}
@@ -16200,7 +16210,7 @@ function componentTaskStart(card, earlierTargets, components = FIRST_PARTY_COMPO
   let args = structuredClone(card.lesson_args);
   for (const target of earlierTargets)
     args = withParameter(args, parameterAddress(definition.signature, args, target.parameter), target.value);
-  return { ...card, args, derived: definition.derive(args, card.frame), moved: [] };
+  return { ...card, args, derived: definition.derive(args, card.frame, card.lesson_args), moved: [] };
 }
 function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPONENTS) {
   const definition = componentDefinition(card.component, "component", throwing, components);

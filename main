@@ -14159,6 +14159,15 @@ var SIGNATURE17 = [
 var rowsOf8 = (args) => Array.isArray(args.moves) ? args.moves : [];
 var unknownOf = (args) => STEP_UNKNOWNS.includes(String(args.unknown)) ? args.unknown : "end";
 var labelOf = (raw) => typeof raw === "string" && raw.trim() ? raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH) : void 0;
+function moveLabelHolds(args, lesson, index) {
+  if (!lesson)
+    return true;
+  const own = rowsOf8(args)[index], set2 = rowsOf8(lesson)[index];
+  if (!own || !set2 || own.name !== set2.name)
+    return false;
+  const unit2 = stepPath(args).unit;
+  return compare(exactOf(own.by, unit2), exactOf(set2.by, unit2)) === 0;
+}
 function boundary(from, by, size) {
   const target = add(from, by);
   const forward = by.n > 0;
@@ -14293,7 +14302,7 @@ function valid7(args) {
     return { reason: `a landing is past \xB1${NUMBER_LINE_MAGNITUDE}` };
   return true;
 }
-function deriveSteps(args, frameJson) {
+function deriveSteps(args, frameJson, lesson) {
   const frame = frameJson;
   const path = stepPath(args);
   const mixed = args.mixed === true;
@@ -14306,7 +14315,7 @@ function deriveSteps(args, frameJson) {
   ];
   const rows = rowsOf8(args);
   const jumps = path.jumps.map((jump, index) => {
-    const own = labelOf(rows[jump.move]?.label);
+    const own = moveLabelHolds(args, lesson, jump.move) ? labelOf(rows[jump.move]?.label) : void 0;
     const split = path.jumps.some((other) => other !== jump && other.move === jump.move);
     const text3 = hide === "move" ? "?" : own && !split ? own : signed(jump.by, path.unit, mixed);
     return { as: `j${index + 1}`, from: cardValue(jump.from), by: cardValue(jump.by), label: text3 };
@@ -14349,6 +14358,7 @@ var NUMBER_LINE_STEPS_COMPONENT = {
   settle: settle17,
   limits: limits17,
   derive: deriveSteps,
+  labelHolds: (args, lesson, parameter, index) => parameter !== "moves" || moveLabelHolds(args, lesson, index),
   facts: facts16
 };
 
