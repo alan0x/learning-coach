@@ -38,7 +38,7 @@
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { profileRouteEnvironment } from "./eval-payload-padding.mjs";
 import { runTool, caseLanguage } from "./eval-shadow-speed.mjs";
 import { planNumberLineTicks } from "octos-lesson-language/plugin-math";
@@ -578,8 +578,12 @@ export function judgeNumberLine(item, lesson) {
   return { hard, soft };
 }
 
-/** The recipes whose builder output the first playable part contains. */
-export function recipesInPart(part) {
+/**
+ * The recipes whose builder output the first playable part contains. A start-plus-one-move line is drawn the same by
+ * the number line and by the line in steps with one move (Phase 2B-5): `oneMove` names the recipe the build offers
+ * for it, the steps line once `number_line` is retired (`oneMoveRecipe`).
+ */
+export function recipesInPart(part, { oneMove = "number_line" } = {}) {
   const actions = (part.steps ?? []).flatMap((step) => step.beats ?? []).flatMap((beat) => beat.actions ?? []);
   const writes = actions.filter((action) => action.do === "write");
   const found = [];
@@ -593,7 +597,8 @@ export function recipesInPart(part) {
     found.push((write.content?.intervals ?? []).length ? "number_line_solution"
       : points.has("first") && points.has("second") ? "number_line_compare"
         : points.has("lower") && points.has("upper") ? "number_line_rounding"
-          : (write.content?.jumps ?? []).length >= 2 ? "number_line_steps" : "number_line");
+          : (write.content?.jumps ?? []).length >= 2 ? "number_line_steps"
+            : (write.content?.jumps ?? []).length === 1 ? oneMove : "number_line");
   }
   // The function-plot options (decision 0018), by the parts the compiler names: marks are points or
   // guides named mark-*, domain and range are intervals named domain-N and range-N, pieces are curves
@@ -614,6 +619,15 @@ export function recipesInPart(part) {
   if (writes.some((action) => action.kind === "fraction_model")) found.push("fraction_model");
   if (writes.some((action) => action.kind === "base_ten_trade")) found.push("base_ten_trade");
   return found;
+}
+
+/** The recipe a build draws a one-move line with: the steps line where it retires `number_line` and route B is on. */
+export async function oneMoveRecipe(buildDir, env = process.env) {
+  if (env.LEARNING_COACH_ROUTE_B === "0") return "number_line";
+  try {
+    const api = await import(pathToFileURL(join(buildDir, "lesson-plan.js")).href);
+    return (api.ROUTE_B_RETIRES ?? []).includes("number_line") ? "number_line_steps" : "number_line";
+  } catch { return "number_line"; }
 }
 
 const median = (values) => {
@@ -825,6 +839,7 @@ async function main() {
   const { appendFileSync, readFileSync, copyFileSync, mkdirSync } = await import("node:fs");
   const keepParts = option("--keep-parts") ? resolve(option("--keep-parts")) : null;
   if (keepParts) mkdirSync(keepParts, { recursive: true });
+  const oneMove = { candidate: await oneMoveRecipe(build, env), baseline: await oneMoveRecipe(baselineBuild ?? build, env), previous: previousBuild ? await oneMoveRecipe(previousBuild, env) : "number_line" };
   const runOne = async (pair, item, arm, order) => {
     const jevAnswer = await jevFor(item);
     if (!jevAnswer) { notRun.push(`${item.id} ${arm}: no Jev answer (budget ${maxJevCalls} Jev calls)`); return; }
@@ -847,7 +862,7 @@ async function main() {
           // --keep-parts <dir>: each first part as <case>-<arm>-<run>.json, for the hand reading of narration.
           if (keepParts) copyFileSync(path, join(keepParts, `${item.id}-${arm}-${pair}.json`));
           const judged = item.expect && (arm === "candidate" || item.nearMiss || bothArms) ? { quality: judge() } : {};
-          return { recipes: recipesInPart(part), ...(line ? { number_line: line } : {}), ...judged };
+          return { recipes: recipesInPart(part, { oneMove: oneMove[arm] ?? "number_line" }), ...(line ? { number_line: line } : {}), ...judged };
         } catch { return { recipes: null }; }
       },
     });

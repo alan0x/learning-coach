@@ -302,6 +302,17 @@ test("the recipes a part used tell a comparison from a start plus a move (decisi
   assert.deepEqual(recipesInPart(withJumps(1)), ["number_line"]);
   assert.deepEqual(recipesInPart(withJumps(2)), ["number_line_steps"]);
   assert.deepEqual(recipesInPart(withJumps(3)), ["number_line_steps"]);
+  // Phase 2B-5: once `number_line` is retired, the one-move line is the line in steps with one move.
+  assert.deepEqual(recipesInPart(withJumps(1), { oneMove: "number_line_steps" }), ["number_line_steps"]);
+  assert.deepEqual(recipesInPart(part(["start"]), { oneMove: "number_line_steps" }), ["number_line"]);
+});
+
+test("this build draws a one-move line with the steps line; the kill switch brings back the number line (Phase 2B-5)", async () => {
+  const { oneMoveRecipe } = await import("../scripts/eval-trial-recipe-speed.mjs");
+  const root = new URL("..", import.meta.url).pathname;
+  assert.equal(await oneMoveRecipe(root, {}), "number_line_steps");
+  assert.equal(await oneMoveRecipe(root, { LEARNING_COACH_ROUTE_B: "0" }), "number_line");
+  assert.equal(await oneMoveRecipe("/nonexistent-build", {}), "number_line");
 });
 
 
