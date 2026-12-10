@@ -43,7 +43,8 @@ export const set = (position, parameter, value) => ({
 /** Runs scenarios in one process with the trial on; returns each one's outcome by name. */
 export function runScenarios(scenarios, env = { LEARNING_COACH_ROUTE_B: "1" }) {
   const runner = fileURLToPath(new URL("./route-b-runner.mjs", import.meta.url));
-  return JSON.parse(execFileSync(process.execPath, [runner, JSON.stringify(scenarios)], {
+  return JSON.parse(execFileSync(process.execPath, [runner], {
+    input: JSON.stringify(scenarios),
     env: { ...process.env, ...env },
     cwd: fileURLToPath(new URL("..", import.meta.url)),
     encoding: "utf8",
