@@ -14275,11 +14275,13 @@ var SIGNATURE17 = [
   { name: "via", meaning: "how a move is drawn: direct (one jump), next_ten (a move past a ten is drawn as two jumps, to that ten and the rest) or next_whole (the same at a whole number)", type: "choice", required: false, default: "direct", allowed: { choices: VIAS }, access: "hidden" },
   { name: "unit", meaning: "the unit the line is cut in: the program's, from the numbers as written (6/8 on eighths, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
   { name: "mixed", meaning: "fractions past 1 written as mixed numbers (1 1/2), else as improper fractions (3/2)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "shown", meaning: "how many moves are drawn, the first ones in order, so a lesson can draw the path one move at a time; all when left out. The line is planned for every move, so it keeps its size", type: "integer", required: false, allowed: { min: 0, max: 4 }, access: "adjustable" },
   { name: "reveal", meaning: "the unknown written; off, it is ? (the path is still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
 ];
 var rowsOf8 = (args) => Array.isArray(args.moves) ? args.moves : [];
 var unknownOf = (args) => STEP_UNKNOWNS.includes(String(args.unknown)) ? args.unknown : "end";
+var shownOf6 = (args, moves) => Math.min(moves, Math.max(0, Math.round(typeof args.shown === "number" && Number.isFinite(args.shown) ? args.shown : moves)));
 var labelOf = (raw) => typeof raw === "string" && raw.trim() ? raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH) : void 0;
 function moveLabelHolds(args, frame, index) {
   const own = rowsOf8(args)[index];
@@ -14364,9 +14366,10 @@ function settle17(args, previous, lesson) {
   const { labelled: _carried, ...line } = previous ?? {};
   const { frame, changed, why } = settleLineFrame(frameValues(path), previous ? line : void 0, plan, { room: (values) => lineRoom(values, 1 / path.unit.denominator, void 0, 0) });
   const kept = { ...frame, ...labelled ? { labelled } : {} };
+  const records = typeof own.shown === "number" && own.shown > path.moves.length ? [{ field: "shown", from: { shown: own.shown }, to: { shown: path.moves.length }, reason: "more moves shown than there are: every move is drawn" }] : [];
   if (!changed)
-    return { frame: kept, records: [] };
-  return { frame: kept, records: [{ field: "range", from: structuredClone(line), to: frame, reason: SETTLE_REASONS[why ?? "off"] }] };
+    return { frame: kept, records };
+  return { frame: kept, records: [{ field: "range", from: structuredClone(line), to: frame, reason: SETTLE_REASONS[why ?? "off"] }, ...records] };
 }
 function limits17(args, frameJson, address) {
   const frame = frameJson;
@@ -14376,6 +14379,8 @@ function limits17(args, frameJson, address) {
   const name = address.row ? address.row.field.name : address.parameter.name;
   if (name === "reveal")
     return { type: "boolean" };
+  if (name === "shown")
+    return { type: "integer", min: 0, max: path.moves.length };
   if (name === path.unknown)
     return void 0;
   if (name === "start" || name === "end") {
@@ -14441,13 +14446,16 @@ function deriveSteps(args, frameJson) {
   const mixed = args.mixed === true;
   const reveal = args.reveal !== false;
   const hide = reveal ? void 0 : path.unknown;
-  const write = (value) => writeNumber(value, path.unit, mixed);
+  const shown = shownOf6(args, path.moves.length);
+  const whole5 = shown === path.moves.length;
+  const drawnJumps = path.jumps.filter((jump) => jump.move < shown);
+  const reached = drawnJumps.length ? add(drawnJumps.at(-1).from, drawnJumps.at(-1).by) : path.start;
   const points = [
     { as: "start", value: cardValue(path.start), ...hide === "start" ? { label: "?" } : {} },
-    { as: "end", value: cardValue(path.end), ...hide === "end" ? { label: "?" } : {} }
+    ...whole5 ? [{ as: "end", value: cardValue(path.end), ...hide === "end" ? { label: "?" } : {} }] : drawnJumps.length ? [{ as: "reached", value: cardValue(reached), ...hide === "start" ? { label: "?" } : {} }] : []
   ];
   const rows = rowsOf8(args);
-  const jumps = path.jumps.map((jump, index) => {
+  const jumps = drawnJumps.map((jump, index) => {
     const own = moveLabelHolds(args, frameJson, jump.move) ? labelOf(rows[jump.move]?.label) : void 0;
     const split = path.jumps.some((other) => other !== jump && other.move === jump.move);
     const text3 = hide === "move" ? "?" : own && !split ? own : signed(jump.by, path.unit, mixed);
@@ -14464,7 +14472,17 @@ function deriveSteps(args, frameJson) {
     jumps
   };
   const view = { reserve: { lanes: turns ? most : 1, tick_rows: 2, name_rows: 1 }, ...hidden.length ? { hidden } : {} };
-  return { line, view, caption: stepSentence(path, mixed, hide) };
+  return { line, view, caption: whole5 ? stepSentence(path, mixed, hide) : partialSentence(path, shown, mixed, hide) };
+}
+function partialSentence(path, shown, mixed, hide) {
+  const write = (value) => writeNumber(value, path.unit, mixed);
+  const jumps = path.jumps.filter((jump) => jump.move < shown);
+  const start = hide === "start" ? "?" : write(path.start);
+  if (!jumps.length)
+    return start;
+  const term = (by) => by.n < 0 ? ` \u2212 ${write({ n: -by.n, d: by.d })}` : ` + ${write(by)}`;
+  const reached = add(jumps.at(-1).from, jumps.at(-1).by);
+  return `${start}${jumps.map((jump) => term(jump.by)).join("")} = ${hide === "start" ? "?" : write(reached)}`;
 }
 function facts16(args) {
   const path = stepPath(args);
@@ -14486,12 +14504,14 @@ var NUMBER_LINE_STEPS_COMPONENT = {
   plugin: { id: "math", version: NUMBER_LINE_COMPONENTS_PLUGIN_VERSION },
   meaning: "a path of one to four jumps on a number line, each its own amount; the program works out the landings, the unknown and the sum",
   signature: SIGNATURE17,
-  labels: { start: "\u8D77\u70B9", end: "\u7EC8\u70B9", moves: "\u6BCF\u4E00\u6B65", "moves.*": "\u7B2C {n} \u6B65", reveal: "\u5199\u51FA\u7B54\u6848" },
+  labels: { start: "\u8D77\u70B9", end: "\u7EC8\u70B9", moves: "\u6BCF\u4E00\u6B65", "moves.*": "\u7B2C {n} \u6B65", shown: "\u753B\u51FA\u7684\u6B65\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: valid7,
   settle: settle17,
   limits: limits17,
   derive: deriveSteps,
   labelHolds: (args, frame, parameter, index) => parameter !== "moves" || moveLabelHolds(args, frame, index),
+  // `shown` left out is every move: the control and a lesson's reveal start from there (the ratio table's precedent).
+  unset: (args, address) => address.parameter.name === "shown" ? stepPath(args).moves.length : void 0,
   written: {
     read: (args, fail, at) => readLineNumbers(args, ["start", "end", "moves.by"], fail, at),
     text: addressText
@@ -14723,7 +14743,7 @@ var SIGNATURE19 = [
       { name: "label", meaning: "what the point stands for (Ana, impossible), written over it; the program writes the number, so a label that is only a number is not drawn", type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
     ] }
   },
-  { name: "show", meaning: "what the program works out and draws: none, order (the numbers from least to greatest under the line), gaps (the difference between each two neighbours) or from_zero (each number's distance from 0)", type: "choice", required: false, default: "none", allowed: { choices: SHOWS }, access: "hidden" },
+  { name: "show", meaning: "what the program works out and draws: none, order (the numbers from least to greatest under the line), gaps (the difference between each two neighbours) or from_zero (each number's distance from 0); the lesson may switch it later (the points first, then their order or distances), and the learner cannot", type: "choice", required: false, default: "none", allowed: { choices: SHOWS }, access: "adjustable" },
   { name: "zoom", meaning: "a second line under the first: the stretch between two ticks around the first number, magnified into ten parts", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "mixed", meaning: "fractions past 1 written as mixed numbers (1 1/2), else as improper fractions (3/2)", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "reveal", meaning: "the order, gaps or distances written; off, they are ? (the points are still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
@@ -14757,7 +14777,7 @@ function planFor3(points, args) {
   });
 }
 function frameValues2(points, args) {
-  const values = points.map((point) => point.value);
+  const values = [...points.map((point) => point.value), ...args.show === "from_zero" ? [exact(0)] : []];
   const first = points[0];
   if (args.zoom !== true || !first)
     return values;
@@ -14772,8 +14792,13 @@ function settle19(args, previous, lesson) {
   const { frame, changed } = settleLineFrame(frameValues2(points, own), previous, planFor3(points, own));
   if (!changed)
     return { frame, records: [] };
-  return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason: "a number the lesson set lies off the line" }] };
+  const reason = own.show === "from_zero" && previous && !onLine(previous, 0) ? "the distances from 0 need 0 on the line" : "a number the lesson set lies off the line";
+  return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason }] };
 }
+var onLine = (frame, value) => {
+  const range = frame.range;
+  return Boolean(range) && value >= range.min && value <= range.max;
+};
 function limits19(args, frameJson, address) {
   const frame = frameJson;
   if (address.parameter.name === "reveal")
@@ -14878,7 +14903,7 @@ var NUMBER_LINE_POINTS_COMPONENT = {
   plugin: { id: "math", version: NUMBER_LINE_COMPONENTS_PLUGIN_VERSION },
   meaning: "two to eight numbers as points on one line; the program works out the ticks, the order, the gaps and each distance from 0",
   signature: SIGNATURE19,
-  labels: { values: "\u8FD9\u4E9B\u6570", "values.*": "\u7B2C {n} \u4E2A\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
+  labels: { values: "\u8FD9\u4E9B\u6570", "values.*": "\u7B2C {n} \u4E2A\u6570", show: "\u663E\u793A\u4EC0\u4E48", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: valid9,
   settle: settle19,
   limits: limits19,
@@ -14939,7 +14964,7 @@ var valuesOf3 = (args) => valueRows(args).map((row) => {
   return { value: exactOf(row.value, unit2), unit: unit2, ...label2 ? { label: label2 } : {} };
 });
 var written = (each) => writeNumber(each.value, each.unit, false);
-function onLine(value, parts) {
+function onLine2(value, parts) {
   if (parts % value.d !== 0)
     return void 0;
   return fractionText(value, false, parts);
@@ -15012,7 +15037,7 @@ function partsLine(frame, parts, values, reveal) {
     range: { ...frame.range },
     ticks: { step: 1, subdivisions: parts, labels: "all", format: parts === 1 ? "integer" : "fraction" },
     points: values.map((each, index) => {
-      const name = onLine(each.value, parts);
+      const name = onLine2(each.value, parts);
       return { as: `v${index + 1}`, value: cardValue(each.value), ...name ? { label: reveal ? name : "?" } : {} };
     })
   };
@@ -15025,7 +15050,7 @@ function deriveNames(args, frameJson) {
   const frame = lines.length ? { range: own.range, ticks: { step: 1, subdivisions: lines[0], labels: "all", format: lines[0] === 1 ? "integer" : "fraction" } } : own;
   const points = values.flatMap((each, index) => {
     const names = namesOf(each, args).map((name, place) => place === 0 || reveal ? name.card : "?");
-    const first = lines.length ? onLine(each.value, lines[0]) : void 0;
+    const first = lines.length ? onLine2(each.value, lines[0]) : void 0;
     const shown = first && first !== names[0] && !names.includes(first) ? [...names, reveal ? first : "?"] : names;
     const label2 = each.label ? [each.label] : [];
     return [...label2, ...shown].map((text3, place) => ({ as: place === 0 ? `v${index + 1}` : `v${index + 1}_${place}`, value: cardValue(each.value), label: text3 }));
@@ -15064,7 +15089,7 @@ function facts19(args) {
     return [
       { name: `value_${n}`, value: valueOf2(each.value), text: written(each), meaning: `number ${n}${each.label ? ` (${each.label})` : ""} as the lesson wrote it` },
       ...lines.map((parts, line) => {
-        const name = onLine(each.value, parts);
+        const name = onLine2(each.value, parts);
         return { name: `value_${n}_line_${line + 1}`, value: name ?? null, text: name ?? "", meaning: name ? `number ${n} on line ${line + 1}, each whole cut into ${parts}` : `number ${n} is not on a tick of line ${line + 1} (each whole cut into ${parts}): it lies between two` };
       }),
       { name: `value_${n}_lowest`, value: lowest, text: lowest, meaning: `number ${n} as a fraction in lowest terms` },
