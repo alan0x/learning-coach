@@ -70,11 +70,13 @@ test("selection (the Jev probe's rule): none first offers none; else the top COM
   const elsewhere = pick({ history_timeline: 0.7, none: 0.2, number_line: 0.1 });
   assert.deepEqual([elsewhere.none_first, elsewhere.picked.map((each) => each.component), elsewhere.ignored_not_offered], [false, ["number_line"], ["history_timeline"]]);
   // IDs Coach does not offer: an unknown component, a trial that is off, a retired recipe. Ignored and listed, not an error.
-  const scope = pick({ history_timeline: 0.5, fraction_model: 0.3, cube_with_section: 0.1, base_ten_trade: 0.1 });
-  assert.equal(offered.includes("fraction_model"), false);
+  const scope = pick({ history_timeline: 0.5, constant_speed_motion: 0.3, cube_with_section: 0.1, base_ten_trade: 0.1 });
+  assert.equal(offered.includes("constant_speed_motion"), false);
   assert.deepEqual(scope.picked, [{ component: "base_ten_trade", score: 0.1 }]);
-  assert.deepEqual(scope.ignored_not_offered, ["history_timeline", "fraction_model", "cube_with_section"]);
-  assert.deepEqual(scope.scores, { history_timeline: 0.5, fraction_model: 0.3, cube_with_section: 0.1, base_ten_trade: 0.1 });
+  assert.deepEqual(scope.ignored_not_offered, ["history_timeline", "constant_speed_motion", "cube_with_section"]);
+  assert.deepEqual(scope.scores, { history_timeline: 0.5, constant_speed_motion: 0.3, cube_with_section: 0.1, base_ten_trade: 0.1 });
+  // A recorded score for the removed fraction model (cleanup after Phase 2B-4) is an unknown ID: ignored, not an error.
+  assert.deepEqual(pick({ fraction_model: 0.9, base_ten_trade: 0.1 }).ignored_not_offered, ["fraction_model"]);
   assert.deepEqual(pick({}), { scores: {}, picked: [], ignored_not_offered: [], none_first: false, none_certain: false, none_clear: false });
 });
 
@@ -103,7 +105,7 @@ test("none means board only when Jev is fairly sure (owner, 2026-11-29) or clear
   // The margin compares none with the best line offered (owner, 2026-12-08, second step): a line Coach does not offer, or
   // holds (a trial that is off), does not count; none_first still compares with every scored line.
   assert.deepEqual(of(pick({ none: 0.6, history_timeline: 0.35, function_plot: 0.05 })), [[], true, false, true]);
-  assert.deepEqual(of(pick({ none: 0.6, fraction_model: 0.35, function_plot: 0.05 })), [[], true, false, true]);
+  assert.deepEqual(of(pick({ none: 0.6, constant_speed_motion: 0.35, function_plot: 0.05 })), [[], true, false, true]);
   assert.deepEqual(of(pick({ none: 0.6, history_timeline: 0.35, function_plot: 0.3 })), [["function_plot"], true, false, false]);
   assert.deepEqual(of(pick({ none: 0.3, history_timeline: 0.35, function_plot: 0.05 })), [["function_plot"], false, false, false]);
   // None not first, at the bar or above it: the components (a tie offers them too).

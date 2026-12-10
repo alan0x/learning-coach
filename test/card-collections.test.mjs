@@ -10,7 +10,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const here = (path) => JSON.stringify(new URL(path, import.meta.url).href);
-const TRIALS = ["constant_speed_motion", "fraction_model", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"];
+const TRIALS = ["constant_speed_motion", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare"];
 
 /** Runs a script in its own process with the given trials on. */
 function withTrials(script, trials = TRIALS) {

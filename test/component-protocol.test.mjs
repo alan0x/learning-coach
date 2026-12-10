@@ -100,7 +100,7 @@ const NONE_TABLE = [
   // The best offered line, not the best scored line.
   ["none 0.6, an unoffered line at 0.35, an offered line at 0.05: board only", { none: 0.6, history_timeline: 0.35, function_plot: 0.05 },
     { protocol: "none", picked: [], flags: [true, false, true] }],
-  ["none 0.6, a held line (a trial that is off) at 0.35, an offered line at 0.05: board only", { none: 0.6, fraction_model: 0.35, function_plot: 0.05 },
+  ["none 0.6, a held line (a trial that is off) at 0.35, an offered line at 0.05: board only", { none: 0.6, constant_speed_motion: 0.35, function_plot: 0.05 },
     { protocol: "none", picked: [], flags: [true, false, true] }],
   ["none 0.6, an unoffered line at 0.35, an offered legacy line at 0.3: offered", { none: 0.6, history_timeline: 0.35, function_plot: 0.3 },
     { protocol: "legacy", picked: [["function_plot", 1]], flags: [true, false, false] }],
