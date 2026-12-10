@@ -16098,6 +16098,13 @@ function writeTime(minutes, format, period) {
   const hour = hours % 12 === 0 ? 12 : hours % 12;
   return `${hour}:${two(mins)}${period ? hours < 12 ? " am" : " pm" : ""}`;
 }
+function markTime(minutes, format, period) {
+  const plain2 = writeTime(minutes, format, false);
+  if (!period || format === "24")
+    return plain2;
+  return `${plain2} ${clockMinutes(minutes) < 720 ? "{am}" : "{pm}"}`;
+}
+var unmarkTimes = (text6) => text6.replace(/ \{(am|pm)\}/gu, " $1");
 function writeDuration(minutes) {
   const sign = minutes < 0 ? "\u2212" : "";
   const total = Math.abs(Math.round(minutes));
@@ -16253,7 +16260,7 @@ function deriveClock(args, frame) {
     hands: handAngles(state.face),
     ...state.question === "set" && reveal ? { answer: handAngles(state.time) } : {},
     readout: { kind, minutes: state.time, format: formatOf(args), period: writesPeriod(args), hidden: state.question === "read" && !reveal },
-    ...typeof args.title === "string" ? { title: args.title } : {}
+    ...typeof args.title === "string" ? { label: args.title } : {}
   };
 }
 function facts20(args) {
@@ -16274,7 +16281,7 @@ function valueText(args, _frame, address, value2) {
     return void 0;
   if (name === "time" && questionOf(args) === "read" && args.reveal === false)
     return "?";
-  return writeTime(minutesOf(value2), formatOf(args), name === "time" && writesPeriod(args));
+  return markTime(minutesOf(value2), formatOf(args), name === "time" && writesPeriod(args));
 }
 var CLOCK_COMPONENT = {
   id: CLOCK_COMPONENT_ID,
@@ -16480,7 +16487,7 @@ function limits22(args, frameJson, address) {
 function timeText(minutes, args) {
   const day = dayOf(minutes);
   const mark = day > 0 ? " {next_day}" : day < 0 ? " {day_before}" : "";
-  return `${writeTime(minutes, formatOf2(args), args.periods === true)}${mark}`;
+  return `${markTime(minutes, formatOf2(args), args.periods === true)}${mark}`;
 }
 var withoutDayMark = (text6) => text6.replace(/ \{(next_day|day_before)\}/gu, "");
 function timeSentence(args, hide = false) {
@@ -16531,7 +16538,7 @@ function deriveTimeLine(args, frameJson) {
 }
 function facts21(args) {
   const line = timeLineOf(args);
-  const plain2 = (text6) => text6.replace(" {next_day}", " (next day)").replace(" {day_before}", " (the day before)");
+  const plain2 = (text6) => unmarkTimes(text6.replace(/ \{next_day\}/gu, " (next day)").replace(/ \{day_before\}/gu, " (the day before)"));
   const jumps = timeJumps(line.start, line.end, String(args.route ?? "next_hour"));
   const sentence = plain2(timeSentence(args));
   return [
@@ -16744,7 +16751,7 @@ function deriveCoins(args, frame) {
   const reveal = args.reveal !== false;
   const room2 = typeof frame.columns === "number" ? frame.columns : 1;
   const piece = (value2) => ({ value: value2, kind: lookOf(value2, currency), words: coinWords(value2, currency) });
-  const base = { picture: "coins", question, currency, room: room2, ...typeof args.title === "string" ? { title: args.title } : {} };
+  const base = { picture: "coins", question, currency, room: room2, ...typeof args.title === "string" ? { label: args.title } : {} };
   if (question === "exchange") {
     const coin = whole5(args.coin);
     const result = trade(coin, whole5(args.into), currency);
@@ -24602,6 +24609,10 @@ function buildPlaceValueCompare(input) {
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-form.js
 var NUMBER_LINE_FORM_LIMITS = { span: 40, subdivisions: NUMBER_LINE_LIMITS.subdivisions, moves: 3 };
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/time-coins-plan.js
+var BUTTON_R = 16;
+var COLUMN_MIN = 4 * BUTTON_R + 18;
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-plan.js
 var COUNTERS_WIDTH = 560;
