@@ -2,7 +2,7 @@
 // calls and sets, Coach checks them against each component's signature (OLL's own, the one source) and passes them to
 // OLL unchanged. A lesson whose Jev top scorer is a route B component uses this protocol; LEARNING_COACH_ROUTE_B=0 offers
 // none of it, and every request is as before.
-import { FIRST_PARTY_COMPONENTS, componentCardFacts, componentSignature, parameterLimits, requiredWhenText, requiredWhenValues, type ComponentCardState, type ComponentDefinition, type ComponentParameter } from "octos-lesson-language";
+import { FIRST_PARTY_COMPONENTS, adjustableAddresses, componentCardFacts, componentSignature, parameterLimits, requiredWhenText, requiredWhenValues, type ComponentCardState, type ComponentDefinition, type ComponentParameter } from "octos-lesson-language";
 
 /**
  * The route B components Coach offers, by OLL id and major version: the two pilots, the data-chart family (Phase 2B-1,
@@ -349,8 +349,41 @@ export function routeBTakesNumberText(capability: unknown): boolean {
  * number in \`number\` is taken too (OLL holds it on the card's unit and checks it there).
  */
 export function routeBWrittenValue(type: keyof typeof ROUTE_B_VALUE_FIELDS, item: Record<string, unknown>): unknown {
-  const value = item[ROUTE_B_VALUE_FIELDS[type]];
-  return value === undefined && type === "exact" ? item.number : value;
+  return routeBWrittenAt(type, item).value;
+}
+
+/**
+ * The value of a set or target and the field it was read from. A number written as text is read from \`number_text\`,
+ * then \`number\`, then \`choice\` (both text fields take a string, so the text can land in either; owner 2026-12-09).
+ * The parameter's type, from the signature, decides that the value is a number; OLL's own reader then reads the text
+ * or refuses it. Read from \`choice\`, the caller records it.
+ */
+export function routeBWrittenAt(type: keyof typeof ROUTE_B_VALUE_FIELDS, item: Record<string, unknown>): { value: unknown; field: string } {
+  const field = ROUTE_B_VALUE_FIELDS[type];
+  if (item[field] !== undefined || type !== "exact") return { value: item[field], field };
+  if (item.number !== undefined) return { value: item.number, field: "number" };
+  if (typeof item.choice === "string") return { value: item.choice, field: "choice" };
+  return { value: undefined, field };
+}
+
+/**
+ * Every address a lesson's set can name on these cards (owner 2026-12-09, T5 (a)): each parameter the lesson can change
+ * after the call, and each such field of a list's rows, by row name r1 to the list's row limit (OLL names rows by
+ * place). A parameter fixed at the call (a points line's \`show\`) is not one. One list for all the cards: a set names
+ * a card by its position, and the first request writes the outline that places them, so the list is their union;
+ * whether the named card has that row and takes the value stays OLL's check, at compile.
+ */
+export function routeBSetAddresses(capabilities: readonly unknown[]): string[] {
+  const addresses = new Set<string>();
+  for (const capability of ROUTE_B_COMPONENTS) {
+    if (!capabilities.includes(capability)) continue;
+    const definition = routeBDefinition(capability);
+    // OLL's own list of a card's controls, on rows r1 to each list's limit.
+    const rows = Object.fromEntries(definition.signature.filter((parameter) => parameter.type === "rows").map((parameter) => [parameter.name,
+      Array.from({ length: Number((parameter.allowed as { max_rows?: number } | undefined)?.max_rows ?? 0) }, (_unused, index) => ({ name: `r${index + 1}` }))]));
+    for (const { path } of adjustableAddresses(definition, rows as Parameters<typeof adjustableAddresses>[1])) addresses.add(path);
+  }
+  return [...addresses];
 }
 
 /**

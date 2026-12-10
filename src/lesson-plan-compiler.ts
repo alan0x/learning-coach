@@ -1,7 +1,7 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
 import { callComponent, checkComponentTarget, componentTaskStart, planLessonSet, type ComponentCardState, type JsonObject } from "octos-lesson-language";
-import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
@@ -955,8 +955,10 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           const type = routeBParameterType(entry.capability, item.parameter);
           if (!type) fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
           const field = ROUTE_B_VALUE_FIELDS[type];
-          const value = routeBWrittenValue(type, item as unknown as Record<string, unknown>);
+          const read = routeBWrittenAt(type, item as unknown as Record<string, unknown>);
+          const value = read.value;
           if (value === undefined) fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
+          if (read.field !== field && read.field === "choice") viewAdjustments.push({ section: sectionIndex, reason: "number_text_in_choice", detail: `${actionPath}: the number for '${item.parameter}' was written in choice ("${String(value)}"); read as the number written as text` });
           const PHASES = ["before_speech", "during_speech", "after_speech"];
           const phase = (timing: unknown) => PHASES.indexOf(String(timing ?? "during_speech"));
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
@@ -1176,8 +1178,10 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         const type = routeBParameterType(entry.capability, activity.parameter);
         if (!type) { leaveOut("component_target_parameter", `'${activity.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the learner can set`); return; }
         const field = ROUTE_B_VALUE_FIELDS[type];
-        const value = routeBWrittenValue(type, activity as unknown as Record<string, unknown>) as typeof activity.number;
+        const read = routeBWrittenAt(type, activity as unknown as Record<string, unknown>);
+        const value = read.value as typeof activity.number;
         if (value === undefined) { leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`); return; }
+        if (read.field !== field && read.field === "choice") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "number_text_in_choice", task: taskAlias, detail: `${taskAlias} (${activityPath}): the number for '${activity.parameter}' was written in choice ("${String(value)}"); read as the number written as text` });
         const earlier = componentTargets.get(entry.alias) ?? [];
         const start = componentTaskStart(entry.card, earlier);
         // A target on a value a unit re-expresses (a hundred grid's shaded; option A, owner 2026-12-08) states the unit

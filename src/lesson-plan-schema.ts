@@ -13,7 +13,7 @@ import {
   type LessonPlanOutline,
 } from "./lesson-plan.js";
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBParameterSets, routeBTakesNumberText, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBParameterSets, routeBSetAddresses, routeBTakesNumberText, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
@@ -560,16 +560,19 @@ function cardCollectionSchemas(
   // play: every other request is as it was.
   const numberText = (capabilities: readonly unknown[]) => (capabilities.some(routeBTakesNumberText) ? { number_text: { type: "string" } } : {});
   if (componentPositions.length) {
+    const inPlay = bootstrapPermissive ? allowedCapabilities : componentPositions.map((position) => outline.course_visuals![position - 1]!.capability);
     moves[ROUTE_B_SETS] = {
       type: "array",
       items: object({
         timing: { enum: timingNames },
         course_visual: { enum: componentPositions },
-        parameter: { type: "string" },
+        // Only what the lesson can change after the call (owner 2026-12-09, T5 (a)): the cards' addresses, never a
+        // parameter fixed at the call.
+        parameter: { enum: routeBSetAddresses(inPlay) },
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
-        ...numberText(bootstrapPermissive ? allowedCapabilities : componentPositions.map((position) => outline.course_visuals![position - 1]!.capability)),
+        ...numberText(inPlay),
       }, ["course_visual", "parameter"]),
     };
   }

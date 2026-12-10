@@ -1,0 +1,91 @@
+// A lesson's set names only what the card lets the lesson change after the call (owner 2026-12-09, T5 (a)): the sets'
+// `parameter` is a list of addresses, OLL's own controls of each card in play on rows r1 to each list's limit. And a
+// number written as text that lands in `choice` is read as that number, recorded (owner 2026-12-09).
+import assert from "node:assert/strict";
+import test from "node:test";
+import { FIRST_PARTY_COMPONENTS, adjustableAddresses } from "octos-lesson-language";
+import Ajv from "ajv";
+import { create, moment, outline, runScenarios } from "./route-b-scenarios.mjs";
+import { providerArgs } from "./route-b-signature-table.mjs";
+
+const api = await import(new URL("../lesson-plan.js", import.meta.url));
+const ST = "math/number_line_steps@1", PT = "math/number_line_points@1", HG = "math/hundred_grid@1";
+const definitionOf = (component) => FIRST_PARTY_COMPONENTS.find((each) => `${each.id}@${each.major}` === component);
+const featureOf = (component) => api.ROUTE_B_NAMES[component];
+const written = (component, args) => providerArgs(definitionOf(component), args);
+
+/** The sets' item schema in a request's schema. */
+function setItem(schema) {
+  let found;
+  const visit = (node) => {
+    if (!node || typeof node !== "object" || found) return;
+    if (node.sets?.items?.properties?.parameter) { found = node.sets.items; return; }
+    for (const value of Object.values(node)) visit(value);
+  };
+  visit(schema);
+  return found;
+}
+
+/** OLL's controls of a card on rows r1 to each list's limit. */
+function controls(component) {
+  const definition = definitionOf(component);
+  const rows = Object.fromEntries(definition.signature.filter((parameter) => parameter.type === "rows")
+    .map((parameter) => [parameter.name, Array.from({ length: parameter.allowed.max_rows }, (_unused, index) => ({ name: `r${index + 1}` }))]));
+  return adjustableAddresses(definition, rows).map(({ path }) => path);
+}
+
+test("each route B card alone: the first request's sets name exactly its controls, never a parameter fixed at the call", () => {
+  for (const component of api.ROUTE_B_COMPONENTS) {
+    const item = setItem(api.buildLessonPlanBootstrapJsonSchema(1, [component]));
+    assert.ok(item, component);
+    assert.deepEqual([...item.properties.parameter.enum].sort(), controls(component).sort(), component);
+    for (const parameter of definitionOf(component).signature) {
+      if (parameter.type !== "rows" && parameter.access !== "adjustable") assert.equal(item.properties.parameter.enum.includes(parameter.name), false, `${component} ${parameter.name}`);
+    }
+  }
+  // The points line: its values and reveal, never show (T5), unit or zoom.
+  const points = setItem(api.buildLessonPlanBootstrapJsonSchema(1, [PT])).properties.parameter.enum;
+  assert.ok(points.includes("values.r1.value") && points.includes("reveal"));
+  for (const fixed of ["show", "unit", "zoom", "mixed", "title", "values.r1.label"]) assert.equal(points.includes(fixed), false, fixed);
+});
+
+test("several cards offered: the list is their union (a set names a card by its position, which the same reply places)", () => {
+  const item = setItem(api.buildLessonPlanBootstrapJsonSchema(1, [ST, PT, HG]));
+  assert.deepEqual([...item.properties.parameter.enum].sort(), [...new Set([...controls(ST), ...controls(PT), ...controls(HG)])].sort());
+  // T5's reply: a set of show is outside the schema; its set of reveal is inside.
+  const ajv = new Ajv({ strict: false });
+  const valid = ajv.compile({ type: "object", properties: { course_visual: item.properties.course_visual, parameter: item.properties.parameter, on: { type: "boolean" }, choice: { type: "string" } }, required: item.required });
+  assert.equal(valid({ course_visual: 1, parameter: "show", choice: "order" }), false);
+  assert.equal(valid({ course_visual: 1, parameter: "reveal", on: true }), true);
+});
+
+test("a later section's sets name the controls of the cards it uses", () => {
+  const row = runScenarios([{ name: "later", keep_requests: true, offered: [PT], replies: {
+    bootstrap: [{ outline: outline([{ feature: featureOf(PT) }]), first_section: { moments: [moment("A", { visual_creates: [create(1, written(PT, { values: [{ value: "2" }, { value: "5" }] }))] })] } }],
+    section_2: [{ moments: [moment("B", { sets: [{ course_visual: 1, parameter: "reveal", on: false }] })] }],
+  } }]).later;
+  assert.ok(!row.error, row.error?.message);
+  const item = setItem(row.requests[1].schema);
+  assert.deepEqual([...item.properties.parameter.enum].sort(), controls(PT).sort());
+});
+
+test("a number written as text in choice is read as that number and recorded; a choice in choice is not recorded", () => {
+  const out = runScenarios([
+    { name: "set", offered: [ST], replies: {
+      bootstrap: [{ outline: outline([{ feature: featureOf(ST) }]), first_section: { moments: [moment("A", { visual_creates: [create(1, written(ST, { unknown: "end", start: "8", moves: [{ by: "5" }] }))] })] } }],
+      section_2: [{ moments: [moment("B", { sets: [{ course_visual: 1, parameter: "start", choice: "7" }] })] }],
+    } },
+    { name: "target", offered: [ST], replies: {
+      bootstrap: [{ outline: outline([{ feature: featureOf(ST) }]), first_section: { moments: [moment("A", { visual_creates: [create(1, written(ST, { unknown: "end", start: "8", moves: [{ by: "5" }] }))] })] } }],
+      section_2: [{ moments: [moment("B")], component_activities: [{ course_visual: 1, parameter: "start", choice: "6", goal: "Start at 6." }] }],
+    } },
+  ]);
+  assert.ok(!out.set.error, out.set.error?.message);
+  assert.deepEqual(out.set.rejected, []);
+  assert.deepEqual(out.set.adjustments.filter((each) => each.reason === "number_text_in_choice").length, 1);
+  assert.deepEqual(out.set.sets, [{ target: "start", value: "7" }]);
+  assert.ok(!out.target.error, out.target.error?.message);
+  assert.deepEqual(out.target.adjustments.filter((each) => each.reason === "number_text_in_choice").map((each) => each.kind), ["component_target_converted"]);
+  assert.equal(out.target.tasks.length, 1);
+  // The hundred grid's unit is a choice: read from choice as always, never recorded (route-b-fraction's lessons check it).
+});

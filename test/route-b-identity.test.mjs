@@ -4,14 +4,20 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { componentSignature, FIRST_PARTY_COMPONENTS } from "octos-lesson-language";
-import { BEFORE_2B2, schemaIdentityDigests } from "./route-b-identity.mjs";
+import { BEFORE_2B2, schemaIdentityDigests, withoutSetAddresses } from "./route-b-identity.mjs";
 import * as scenarios from "./route-b-scenarios.mjs";
 
 const api = await import(new URL("../lesson-plan.js", import.meta.url));
 
-test("every request of every component before Phase 2B-2, and of every legacy offer, is byte-identical to main", async () => {
+test("every request of every component before Phase 2B-2, and of every legacy offer, is byte-identical to main, but for the sets' address list", async () => {
   const recorded = JSON.parse(await readFile(new URL("../eval/route-b-schema-identity.json", import.meta.url), "utf8"));
-  const measured = schemaIdentityDigests(api, scenarios);
+  // Owner 2026-12-09, T5 (a): a set's parameter names only what the lesson can change after the call. With that list
+  // written back as a plain string every digest equals main's; a legacy offer has no sets and is byte-identical as built.
+  const measured = schemaIdentityDigests(api, scenarios, withoutSetAddresses);
+  const asBuilt = schemaIdentityDigests(api, scenarios).first_requests;
+  const legacy = Object.keys(asBuilt).filter((key) => !key.split(" ")[0].includes("@"));
+  assert.ok(legacy.length > 0);
+  assert.deepEqual(legacy.filter((key) => asBuilt[key] !== recorded.first_requests[key]), []);
   for (const kind of ["first_requests", "visual_parameters", "guides", "schema_properties", "lessons"]) {
     const changed = Object.keys({ ...recorded[kind], ...measured[kind] }).filter((key) => JSON.stringify(recorded[kind][key]) !== JSON.stringify(measured[kind][key]));
     assert.deepEqual(changed.slice(0, 20), [], `${kind}: ${changed.length} changed`);
