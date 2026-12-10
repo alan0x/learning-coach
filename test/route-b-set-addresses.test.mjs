@@ -43,19 +43,22 @@ test("each route B card alone: the first request's sets name exactly its control
       if (parameter.type !== "rows" && parameter.access !== "adjustable") assert.equal(item.properties.parameter.enum.includes(parameter.name), false, `${component} ${parameter.name}`);
     }
   }
-  // The points line: its values and reveal, never show (T5), unit or zoom.
+  // The points line: its values, reveal and show (the lesson's to switch since owner 2026-12-10, decision 0039 §18),
+  // never unit or zoom. The steps line: its moves and `shown`.
   const points = setItem(api.buildLessonPlanBootstrapJsonSchema(1, [PT])).properties.parameter.enum;
-  assert.ok(points.includes("values.r1.value") && points.includes("reveal"));
-  for (const fixed of ["show", "unit", "zoom", "mixed", "title", "values.r1.label"]) assert.equal(points.includes(fixed), false, fixed);
+  assert.ok(points.includes("values.r1.value") && points.includes("reveal") && points.includes("show"));
+  for (const fixed of ["unit", "zoom", "mixed", "title", "values.r1.label"]) assert.equal(points.includes(fixed), false, fixed);
+  assert.ok(setItem(api.buildLessonPlanBootstrapJsonSchema(1, [ST])).properties.parameter.enum.includes("shown"));
 });
 
 test("several cards offered: the list is their union (a set names a card by its position, which the same reply places)", () => {
   const item = setItem(api.buildLessonPlanBootstrapJsonSchema(1, [ST, PT, HG]));
   assert.deepEqual([...item.properties.parameter.enum].sort(), [...new Set([...controls(ST), ...controls(PT), ...controls(HG)])].sort());
-  // T5's reply: a set of show is outside the schema; its set of reveal is inside.
+  // T5's reply: its set of show and its set of reveal are both inside (show became the lesson's to switch, 2026-12-10).
   const ajv = new Ajv({ strict: false });
   const valid = ajv.compile({ type: "object", properties: { course_visual: item.properties.course_visual, parameter: item.properties.parameter, on: { type: "boolean" }, choice: { type: "string" } }, required: item.required });
-  assert.equal(valid({ course_visual: 1, parameter: "show", choice: "order" }), false);
+  assert.equal(valid({ course_visual: 1, parameter: "show", choice: "order" }), true);
+  assert.equal(valid({ course_visual: 1, parameter: "zoom", on: true }), false);
   assert.equal(valid({ course_visual: 1, parameter: "reveal", on: true }), true);
 });
 

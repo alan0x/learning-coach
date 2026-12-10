@@ -15194,11 +15194,13 @@ var SIGNATURE17 = [
   { name: "via", meaning: "how a move is drawn: direct (one jump), next_ten (a move past a ten is drawn as two jumps, to that ten and the rest) or next_whole (the same at a whole number)", type: "choice", required: false, default: "direct", allowed: { choices: VIAS }, access: "hidden" },
   { name: "unit", meaning: "the unit the line is cut in: the program's, from the numbers as written (6/8 on eighths, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
   { name: "mixed", meaning: "fractions past 1 written as mixed numbers (1 1/2), else as improper fractions (3/2)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "shown", meaning: "how many moves are drawn, the first ones in order, so a lesson can draw the path one move at a time; all when left out. The line is planned for every move, so it keeps its size", type: "integer", required: false, allowed: { min: 0, max: 4 }, access: "adjustable" },
   { name: "reveal", meaning: "the unknown written; off, it is ? (the path is still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
 ];
 var rowsOf8 = (args) => Array.isArray(args.moves) ? args.moves : [];
 var unknownOf = (args) => STEP_UNKNOWNS.includes(String(args.unknown)) ? args.unknown : "end";
+var shownOf6 = (args, moves) => Math.min(moves, Math.max(0, Math.round(typeof args.shown === "number" && Number.isFinite(args.shown) ? args.shown : moves)));
 var labelOf = (raw) => typeof raw === "string" && raw.trim() ? raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH) : void 0;
 function moveLabelHolds(args, frame, index) {
   const own = rowsOf8(args)[index];
@@ -15283,9 +15285,10 @@ function settle17(args, previous, lesson) {
   const { labelled: _carried, ...line } = previous ?? {};
   const { frame, changed, why } = settleLineFrame(frameValues(path), previous ? line : void 0, plan, { room: (values) => lineRoom(values, 1 / path.unit.denominator, void 0, 0) });
   const kept = { ...frame, ...labelled ? { labelled } : {} };
+  const records = typeof own.shown === "number" && own.shown > path.moves.length ? [{ field: "shown", from: { shown: own.shown }, to: { shown: path.moves.length }, reason: "more moves shown than there are: every move is drawn" }] : [];
   if (!changed)
-    return { frame: kept, records: [] };
-  return { frame: kept, records: [{ field: "range", from: structuredClone(line), to: frame, reason: SETTLE_REASONS[why ?? "off"] }] };
+    return { frame: kept, records };
+  return { frame: kept, records: [{ field: "range", from: structuredClone(line), to: frame, reason: SETTLE_REASONS[why ?? "off"] }, ...records] };
 }
 function limits17(args, frameJson, address) {
   const frame = frameJson;
@@ -15295,6 +15298,8 @@ function limits17(args, frameJson, address) {
   const name = address.row ? address.row.field.name : address.parameter.name;
   if (name === "reveal")
     return { type: "boolean" };
+  if (name === "shown")
+    return { type: "integer", min: 0, max: path.moves.length };
   if (name === path.unknown)
     return void 0;
   if (name === "start" || name === "end") {
@@ -15360,13 +15365,16 @@ function deriveSteps(args, frameJson) {
   const mixed = args.mixed === true;
   const reveal = args.reveal !== false;
   const hide = reveal ? void 0 : path.unknown;
-  const write2 = (value2) => writeNumber(value2, path.unit, mixed);
+  const shown = shownOf6(args, path.moves.length);
+  const whole6 = shown === path.moves.length;
+  const drawnJumps = path.jumps.filter((jump) => jump.move < shown);
+  const reached = drawnJumps.length ? add(drawnJumps.at(-1).from, drawnJumps.at(-1).by) : path.start;
   const points = [
     { as: "start", value: cardValue(path.start), ...hide === "start" ? { label: "?" } : {} },
-    { as: "end", value: cardValue(path.end), ...hide === "end" ? { label: "?" } : {} }
+    ...whole6 ? [{ as: "end", value: cardValue(path.end), ...hide === "end" ? { label: "?" } : {} }] : drawnJumps.length ? [{ as: "reached", value: cardValue(reached), ...hide === "start" ? { label: "?" } : {} }] : []
   ];
   const rows = rowsOf8(args);
-  const jumps = path.jumps.map((jump, index) => {
+  const jumps = drawnJumps.map((jump, index) => {
     const own = moveLabelHolds(args, frameJson, jump.move) ? labelOf(rows[jump.move]?.label) : void 0;
     const split = path.jumps.some((other) => other !== jump && other.move === jump.move);
     const text6 = hide === "move" ? "?" : own && !split ? own : signed(jump.by, path.unit, mixed);
@@ -15383,7 +15391,17 @@ function deriveSteps(args, frameJson) {
     jumps
   };
   const view = { reserve: { lanes: turns ? most : 1, tick_rows: 2, name_rows: 1 }, ...hidden.length ? { hidden } : {} };
-  return { line, view, caption: stepSentence(path, mixed, hide) };
+  return { line, view, caption: whole6 ? stepSentence(path, mixed, hide) : partialSentence(path, shown, mixed, hide) };
+}
+function partialSentence(path, shown, mixed, hide) {
+  const write2 = (value2) => writeNumber(value2, path.unit, mixed);
+  const jumps = path.jumps.filter((jump) => jump.move < shown);
+  const start = hide === "start" ? "?" : write2(path.start);
+  if (!jumps.length)
+    return start;
+  const term = (by) => by.n < 0 ? ` \u2212 ${write2({ n: -by.n, d: by.d })}` : ` + ${write2(by)}`;
+  const reached = add(jumps.at(-1).from, jumps.at(-1).by);
+  return `${start}${jumps.map((jump) => term(jump.by)).join("")} = ${hide === "start" ? "?" : write2(reached)}`;
 }
 function facts16(args) {
   const path = stepPath(args);
@@ -15405,12 +15423,14 @@ var NUMBER_LINE_STEPS_COMPONENT = {
   plugin: { id: "math", version: NUMBER_LINE_COMPONENTS_PLUGIN_VERSION },
   meaning: "a path of one to four jumps on a number line, each its own amount; the program works out the landings, the unknown and the sum",
   signature: SIGNATURE17,
-  labels: { start: "\u8D77\u70B9", end: "\u7EC8\u70B9", moves: "\u6BCF\u4E00\u6B65", "moves.*": "\u7B2C {n} \u6B65", reveal: "\u5199\u51FA\u7B54\u6848" },
+  labels: { start: "\u8D77\u70B9", end: "\u7EC8\u70B9", moves: "\u6BCF\u4E00\u6B65", "moves.*": "\u7B2C {n} \u6B65", shown: "\u753B\u51FA\u7684\u6B65\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: valid7,
   settle: settle17,
   limits: limits17,
   derive: deriveSteps,
   labelHolds: (args, frame, parameter, index) => parameter !== "moves" || moveLabelHolds(args, frame, index),
+  // `shown` left out is every move: the control and a lesson's reveal start from there (the ratio table's precedent).
+  unset: (args, address) => address.parameter.name === "shown" ? stepPath(args).moves.length : void 0,
   written: {
     read: (args, fail4, at2) => readLineNumbers(args, ["start", "end", "moves.by"], fail4, at2),
     text: addressText
@@ -15642,7 +15662,7 @@ var SIGNATURE19 = [
       { name: "label", meaning: "what the point stands for (Ana, impossible), written over it; the program writes the number, so a label that is only a number is not drawn", type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
     ] }
   },
-  { name: "show", meaning: "what the program works out and draws: none, order (the numbers from least to greatest under the line), gaps (the difference between each two neighbours) or from_zero (each number's distance from 0)", type: "choice", required: false, default: "none", allowed: { choices: SHOWS }, access: "hidden" },
+  { name: "show", meaning: "what the program works out and draws: none, order (the numbers from least to greatest under the line), gaps (the difference between each two neighbours) or from_zero (each number's distance from 0); the lesson may switch it later (the points first, then their order or distances), and the learner cannot", type: "choice", required: false, default: "none", allowed: { choices: SHOWS }, access: "adjustable" },
   { name: "zoom", meaning: "a second line under the first: the stretch between two ticks around the first number, magnified into ten parts", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "mixed", meaning: "fractions past 1 written as mixed numbers (1 1/2), else as improper fractions (3/2)", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "reveal", meaning: "the order, gaps or distances written; off, they are ? (the points are still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
@@ -15676,7 +15696,7 @@ function planFor3(points, args) {
   });
 }
 function frameValues2(points, args) {
-  const values = points.map((point) => point.value);
+  const values = [...points.map((point) => point.value), ...args.show === "from_zero" ? [exact(0)] : []];
   const first = points[0];
   if (args.zoom !== true || !first)
     return values;
@@ -15691,8 +15711,13 @@ function settle19(args, previous, lesson) {
   const { frame, changed } = settleLineFrame(frameValues2(points, own), previous, planFor3(points, own));
   if (!changed)
     return { frame, records: [] };
-  return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason: "a number the lesson set lies off the line" }] };
+  const reason = own.show === "from_zero" && previous && !onLine(previous, 0) ? "the distances from 0 need 0 on the line" : "a number the lesson set lies off the line";
+  return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason }] };
 }
+var onLine = (frame, value2) => {
+  const range = frame.range;
+  return Boolean(range) && value2 >= range.min && value2 <= range.max;
+};
 function limits19(args, frameJson, address) {
   const frame = frameJson;
   if (address.parameter.name === "reveal")
@@ -15797,7 +15822,7 @@ var NUMBER_LINE_POINTS_COMPONENT = {
   plugin: { id: "math", version: NUMBER_LINE_COMPONENTS_PLUGIN_VERSION },
   meaning: "two to eight numbers as points on one line; the program works out the ticks, the order, the gaps and each distance from 0",
   signature: SIGNATURE19,
-  labels: { values: "\u8FD9\u4E9B\u6570", "values.*": "\u7B2C {n} \u4E2A\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
+  labels: { values: "\u8FD9\u4E9B\u6570", "values.*": "\u7B2C {n} \u4E2A\u6570", show: "\u663E\u793A\u4EC0\u4E48", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: valid9,
   settle: settle19,
   limits: limits19,
@@ -15858,7 +15883,7 @@ var valuesOf3 = (args) => valueRows(args).map((row) => {
   return { value: exactOf(row.value, unit5), unit: unit5, ...label2 ? { label: label2 } : {} };
 });
 var written = (each) => writeNumber(each.value, each.unit, false);
-function onLine(value2, parts) {
+function onLine2(value2, parts) {
   if (parts % value2.d !== 0)
     return void 0;
   return fractionText(value2, false, parts);
@@ -15931,7 +15956,7 @@ function partsLine(frame, parts, values, reveal) {
     range: { ...frame.range },
     ticks: { step: 1, subdivisions: parts, labels: "all", format: parts === 1 ? "integer" : "fraction" },
     points: values.map((each, index) => {
-      const name = onLine(each.value, parts);
+      const name = onLine2(each.value, parts);
       return { as: `v${index + 1}`, value: cardValue(each.value), ...name ? { label: reveal ? name : "?" } : {} };
     })
   };
@@ -15944,7 +15969,7 @@ function deriveNames(args, frameJson) {
   const frame = lines.length ? { range: own.range, ticks: { step: 1, subdivisions: lines[0], labels: "all", format: lines[0] === 1 ? "integer" : "fraction" } } : own;
   const points = values.flatMap((each, index) => {
     const names = namesOf(each, args).map((name, place5) => place5 === 0 || reveal ? name.card : "?");
-    const first = lines.length ? onLine(each.value, lines[0]) : void 0;
+    const first = lines.length ? onLine2(each.value, lines[0]) : void 0;
     const shown = first && first !== names[0] && !names.includes(first) ? [...names, reveal ? first : "?"] : names;
     const label2 = each.label ? [each.label] : [];
     return [...label2, ...shown].map((text6, place5) => ({ as: place5 === 0 ? `v${index + 1}` : `v${index + 1}_${place5}`, value: cardValue(each.value), label: text6 }));
@@ -15983,7 +16008,7 @@ function facts19(args) {
     return [
       { name: `value_${n}`, value: valueOf2(each.value), text: written(each), meaning: `number ${n}${each.label ? ` (${each.label})` : ""} as the lesson wrote it` },
       ...lines.map((parts, line) => {
-        const name = onLine(each.value, parts);
+        const name = onLine2(each.value, parts);
         return { name: `value_${n}_line_${line + 1}`, value: name ?? null, text: name ?? "", meaning: name ? `number ${n} on line ${line + 1}, each whole cut into ${parts}` : `number ${n} is not on a tick of line ${line + 1} (each whole cut into ${parts}): it lies between two` };
       }),
       { name: `value_${n}_lowest`, value: lowest, text: lowest, meaning: `number ${n} as a fraction in lowest terms` },
@@ -26314,9 +26339,9 @@ var GUIDES = {
   "math/fraction_parts@1": "\u5206\u6570\u7684\u90E8\u5206\uFF1A\u4E00\u4E2A\u5206\u6570\u753B\u5728\u4E00\u5230\u516D\u4E2A\u4E00\u6837\u5927\u7684\u6574\u4F53\u4E0A\uFF08shape\uFF1Abar \u662F\u957F\u6761\uFF0Ccircle \u662F\u5706\uFF0Crectangle \u662F\u5206\u6210\u51E0\u884C\u51E0\u5217\u7684\u957F\u65B9\u5F62\uFF09\uFF0C\u6BCF\u4E2A\u6574\u4F53\u662F\u8FDE\u7EED\u7684\u4E00\u4E2A\u4E1C\u897F\uFF0C\u4E0D\u662F\u4E00\u7EC4\u5206\u5F00\u7684\u7269\u4F53\uFF1B\u6BCF\u4E2A\u6574\u4F53\u5E73\u5747\u5206\u6210 denominator \u4EFD\uFF08denominator \u6700\u5927 12\uFF09\uFF0C\u4ECE\u7B2C\u4E00\u4E2A\u6574\u4F53\u8D77\u6D82 numerator \u4EFD\uFF1Bnumerator \u6BD4 denominator \u5927\u65F6\u7A0B\u5E8F\u753B\u51FA\u51E0\u4E2A\u6574\u4F53\uFF08\u6700\u591A 6 \u4E2A\uFF1Anumerator \u6700\u591A\u662F denominator \u7684 6 \u500D\uFF09\uFF1Blabel \u662F\u4E00\u4E2A\u6574\u4F53\u662F\u4EC0\u4E48\uFF08\u5982\u6BD4\u8428\uFF09\uFF0C\u5199\u5728\u56FE\u7684\u4E0A\u9762\uFF1Bsplit \u628A\u6BCF\u4E00\u4EFD\u518D\u5E73\u5747\u5206\u6210\u51E0\u4EFD\uFF0C\u6D82\u7684\u9762\u79EF\u4E0D\u53D8\uFF0C\u5982 3/4 \u6BCF\u4EFD\u518D\u5206\u6210 2 \u4EFD\u662F 6/8\uFF0C\u4E00\u4E2A\u6574\u4F53\u6700\u591A 24 \u4EFD\uFF1Bas_mixed \u65F6\u5199\u6210\u5E26\u5206\u6570\uFF087/4 \u5199\u6210 1 3/4\uFF0C8/4 \u5199\u6210 2\uFF09\uFF1B\u56FE\u4E0B\u7AD6\u7740\u5199\u51FA\u5206\u6570\uFF0C\u518D\u5206\u65F6\u5199 3/4 = 6/8\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u5206\u6570\u3001\u5E26\u5206\u6570\u548C\u518D\u5206\u540E\u7684\u5206\u6570\uFF1B\u4E00\u4E2A\u96C6\u5408\u7684\u51E0\u5206\u4E4B\u51E0\uFF0812 \u4E2A\u82F9\u679C\u7684 2/3\uFF09\u7528 share\uFF0C\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u51E0\u5206\u4E4B\u51E0\uFF0864 \u5143\u7684 3/8\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5206\u5B50\u3001\u5206\u6BCD\u3001\u6BCF\u4EFD\u518D\u5206\u6210\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u6210\u5E26\u5206\u6570\u3001\u5199\u51FA\u5206\u6570\u3002",
   "math/fraction_strips@1": "\u5206\u6570\u6761\uFF1A\u4E24\u5230\u56DB\u4E2A\u5206\u6570\uFF08strips \u7684\u5404\u884C\uFF1Anumerator\u3001denominator\uFF0Clabel \u5199\u5728\u6761\u7684\u5DE6\u8FB9\uFF0C\u5199\u8FD9\u6761\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u5B89\u5A1C\u7684\u5F69\u5E26\uFF1B\u6761\u7684\u5206\u6570\u7531\u7A0B\u5E8F\u5199\u5728\u53F3\u8FB9\uFF0C\u53EA\u662F\u4E00\u4E2A\u5206\u6570\u7684 label \u4E0D\u753B\uFF09\uFF0C\u6BCF\u4E2A\u753B\u5728\u4E00\u6761\u4E00\u6837\u957F\u7684\u6761\u4E0A\uFF08\u90FD\u662F\u540C\u4E00\u4E2A\u6574\u4F53\uFF09\uFF0C\u4ECE\u4E0A\u5F80\u4E0B\uFF0C\u7167\u8BFE\u7684\u987A\u5E8F\uFF0C\u4ECE\u5DE6\u6D82 numerator \u4EFD\uFF1B\u6BCF\u6761\u6700\u591A\u4E00\u4E2A\u6574\u4F53\uFF08numerator \u4E0D\u5927\u4E8E denominator\uFF09\uFF0C\u5206\u6BCD\u6700\u5927 12\uFF1Bcommon_unit \u65F6\u6BCF\u6761\u6309\u5404\u5206\u6BCD\u7684\u6700\u5C0F\u516C\u500D\u6570\u518D\u5206\uFF0C\u6761\u53F3\u8FB9\u5199\u51FA 2/3 = 4/6\uFF0C\u6700\u5C0F\u516C\u500D\u6570\u4E0D\u80FD\u5927\u4E8E 24\uFF1B\u6761\u4E0B\u9762\u4ECE\u5C0F\u5230\u5927\u5199\u51FA\u8FD9\u4E9B\u5206\u6570\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF08\u5982 1/5 < 1/3 < 1/2\u30012/3 = 4/6\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u7167\u8BFE\u7684\u987A\u5E8F\u5199\uFF0C\u4E2D\u95F4\u662F\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u5927\u5C0F\u987A\u5E8F\u3001\u54EA\u4E9B\u76F8\u7B49\u548C\u516C\u5206\u6BCD\uFF1B\u7B49\u503C\u7684\u6BD4\u7528 ratio_table\uFF0C\u6570\u8F74\u4E0A\u7684\u70B9\u7528\u6570\u8F74\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u6761\u7684\u5206\u5B50\u548C\u5206\u6BCD\uFF0C\u6216\u662F\u5426\u901A\u5206\u3001\u5199\u51FA\u6BD4\u8F83\u3002",
   "math/hundred_grid@1": "\u767E\u683C\u56FE\uFF1A\u4E00\u4E2A\u5206\u6210 100 \u5C0F\u683C\u7684\u65B9\u5757\uFF0Cshaded \u662F\u6D82\u7684\u5C0F\u683C\u6570\uFF080 \u5230 200\uFF0C\u8D85\u8FC7 100 \u753B\u7B2C\u4E8C\u4E2A\u65B9\u5757\uFF09\uFF1Bunit \u662F tenths \u65F6\u65B9\u5757\u5206\u6210 10 \u5217\uFF0Cshaded \u662F\u6D82\u7684\u5217\u6570\uFF080 \u5230 20\uFF09\uFF1B\u4E00\u5217\u4E00\u5217\u4ECE\u5DE6\u4E0A\u5F80\u4E0B\u6D82\uFF1B\u65B9\u5757\u4E0B\u9762\u5199\u51FA\u6253\u5F00\u7684\u51E0\u79CD\u5F62\u5F0F\uFF0C\u7528 = \u8FDE\u8D77\u6765\uFF1Ashow_fraction \u5199\u5206\u6570\u548C\u6700\u7B80\u5206\u6570\uFF08\u5982 35/100 = 7/20\uFF09\uFF0Cshow_decimal \u5199\u5C0F\u6570\uFF080.35\uFF09\uFF0Cshow_percent \u5199\u767E\u5206\u6570\uFF0835%\uFF09\uFF08show_fraction \u548C show_decimal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u548C\u767E\u5206\u6570\uFF1B\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u767E\u5206\u4E4B\u51E0\uFF0880 \u7684 35%\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6D82\u51E0\u683C\uFF0C\u6216\u5199\u51FA\u54EA\u51E0\u79CD\u5F62\u5F0F\uFF1B\u8BFE\u4E2D\u4E5F\u53EF\u4EE5\u628A unit \u6362\u6210\u53E6\u4E00\u79CD\uFF0C\u7A0B\u5E8F\u628A shaded \u6362\u6210\u65B0\u5355\u4F4D\u91CC\u7684\u540C\u4E00\u4E2A\u91CF\uFF086 \u5217\u53D8\u6210 60 \u5C0F\u683C\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u7684 shaded \u662F\u65B0\u5355\u4F4D\u7684\u6570\uFF1B\u53EA\u6362 unit \u65F6\u91CF\u4E0D\u53D8\uFF0C\u6240\u4EE5\u91CF\u5728\u65B0\u5355\u4F4D\u91CC\u4E0D\u662F\u6574\u6570\u65F6\u4E0D\u80FD\u53EA\u6362 unit\uFF0835 \u5C0F\u683C\u662F 3.5 \u5217\uFF0C\u4E0D\u80FD\u53EA\u6362\u6210\u5341\u5206\u4E4B\u4E00\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u51FA\u65B0\u5355\u4F4D\u91CC\u7684 shaded \u5C31\u80FD\u6362\uFF08\u6362\u6210 tenths\u3001shaded \u5199 3\uFF1A3 \u5217\uFF09\uFF1B\u5B66\u751F\u4E0D\u80FD\u6362 unit\uFF1B\u7EC3\u4E60\u7684\u76EE\u6807\u662F shaded \u65F6\uFF0C\u8FD9\u4E2A\u76EE\u6807\u7531 number \u548C unit \u4E00\u8D77\u5199\u51FA\uFF1Anumber \u662F\u8981\u6D82\u7684\u4E2A\u6570\uFF0Cunit \u662F\u8FD9\u4E2A\u4E2A\u6570\u6570\u7684\u662F\u5341\u5206\u4E4B\u4E00\uFF08tenths\uFF09\u8FD8\u662F\u767E\u5206\u4E4B\u4E00\uFF08hundredths\uFF09\uFF0C\u7A0B\u5E8F\u628A\u5B83\u6362\u6210\u7EC3\u4E60\u6253\u5F00\u65F6\u5361\u7247\u7684\u5355\u4F4D\uFF08number 4\u3001unit tenths \u5728\u767E\u5206\u4E4B\u4E00\u7684\u5361\u7247\u4E0A\u662F 40\uFF09\u3002",
-  "math/number_line_steps@1": "\u6570\u8F74\u5206\u6B65\uFF1A\u4E00\u6761\u6570\u8F74\u4E0A\u4ECE\u8D77\u70B9\u8D70\u4E00\u5230\u56DB\u6B65\uFF0C\u6BCF\u6B65\u81EA\u5DF1\u7684\u6570\uFF08moves \u7684\u5404\u884C\uFF1Aby \u6B63\u6570\u662F\u52A0\u3001\u8D1F\u6570\u662F\u51CF\uFF0C\u4E0D\u4E3A 0\uFF1Blabel \u662F\u8FD9\u4E00\u6B65\u7684\u540D\u5B57\uFF0C\u5982\u300C\u6574\u5341\u300D\uFF0C\u4E0D\u5199\u65F6\u7A0B\u5E8F\u5199\u51FA +5\u3001\u22123\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\u6570\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u548C\u5404\u6B65\uFF0838 + 5\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u5404\u4E2A\u843D\u70B9\u548C\u7EC8\u70B9\uFF1Bstart \u65F6\u9898\u76EE\u7ED9\u7EC8\u70B9\u548C\u5404\u6B65\uFF08? + 3 = 8\uFF09\uFF0C\u7A0B\u5E8F\u5012\u7740\u7B97\u8D77\u70B9\uFF1Bmove \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u548C\u7EC8\u70B9\uFF08\u4ECE 5 \u6570\u5230 12\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u8FD9\u4E00\u6B65\uFF0C\u4E0D\u5199 moves\uFF1Bstart \u5C5E\u4E8E end \u548C move\uFF0Cend \u5C5E\u4E8E start \u548C move\uFF0Cmoves \u5C5E\u4E8E end \u548C start\uFF1Bvia \u662F next_ten \u65F6\u8D8A\u8FC7\u6574\u5341\u7684\u4E00\u6B65\u753B\u6210\u4E24\u8DF3\uFF0C\u5148\u5230\u8FD9\u4E2A\u6574\u5341\u518D\u8DF3\u5269\u4E0B\u7684\uFF0838 + 5 \u753B\u6210 38 \u2192 40 \u2192 43\uFF09\uFF0Cnext_whole \u65F6\u5728\u6574\u6570\u5904\u4E00\u6837\u62C6\uFF0C\u62C6\u5F00\u7684\u4E24\u8DF3\u7531\u7A0B\u5E8F\u7B97\uFF1Bstart\u3001end \u548C by \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0838\u3001-3\u30010.75\u30013/4\u30011 3/4\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\u523B\u5EA6\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1B\u56FE\u4E0B\u5199\u51FA\u7B97\u5F0F\uFF0838 + 2 + 3 = 43\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u6570\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u843D\u70B9\u3001\u7EC8\u70B9\u548C\u7B97\u5F0F\uFF1B\u7B49\u8DDD\u7684\u8DF3\uFF083 \u8DF3\u6BCF\u8DF3 4\uFF09\u7528 number_line_skips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8D77\u70B9\u3001\u7EC8\u70B9\u3001\u6BCF\u4E00\u6B65\u7684\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/number_line_steps@1": "\u6570\u8F74\u5206\u6B65\uFF1A\u4E00\u6761\u6570\u8F74\u4E0A\u4ECE\u8D77\u70B9\u8D70\u4E00\u5230\u56DB\u6B65\uFF0C\u6BCF\u6B65\u81EA\u5DF1\u7684\u6570\uFF08moves \u7684\u5404\u884C\uFF1Aby \u6B63\u6570\u662F\u52A0\u3001\u8D1F\u6570\u662F\u51CF\uFF0C\u4E0D\u4E3A 0\uFF1Blabel \u662F\u8FD9\u4E00\u6B65\u7684\u540D\u5B57\uFF0C\u5982\u300C\u6574\u5341\u300D\uFF0C\u4E0D\u5199\u65F6\u7A0B\u5E8F\u5199\u51FA +5\u3001\u22123\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\u6570\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u548C\u5404\u6B65\uFF0838 + 5\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u5404\u4E2A\u843D\u70B9\u548C\u7EC8\u70B9\uFF1Bstart \u65F6\u9898\u76EE\u7ED9\u7EC8\u70B9\u548C\u5404\u6B65\uFF08? + 3 = 8\uFF09\uFF0C\u7A0B\u5E8F\u5012\u7740\u7B97\u8D77\u70B9\uFF1Bmove \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u548C\u7EC8\u70B9\uFF08\u4ECE 5 \u6570\u5230 12\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u8FD9\u4E00\u6B65\uFF0C\u4E0D\u5199 moves\uFF1Bstart \u5C5E\u4E8E end \u548C move\uFF0Cend \u5C5E\u4E8E start \u548C move\uFF0Cmoves \u5C5E\u4E8E end \u548C start\uFF1Bvia \u662F next_ten \u65F6\u8D8A\u8FC7\u6574\u5341\u7684\u4E00\u6B65\u753B\u6210\u4E24\u8DF3\uFF0C\u5148\u5230\u8FD9\u4E2A\u6574\u5341\u518D\u8DF3\u5269\u4E0B\u7684\uFF0838 + 5 \u753B\u6210 38 \u2192 40 \u2192 43\uFF09\uFF0Cnext_whole \u65F6\u5728\u6574\u6570\u5904\u4E00\u6837\u62C6\uFF0C\u62C6\u5F00\u7684\u4E24\u8DF3\u7531\u7A0B\u5E8F\u7B97\uFF1Bstart\u3001end \u548C by \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0838\u3001-3\u30010.75\u30013/4\u30011 3/4\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\u523B\u5EA6\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1B\u56FE\u4E0B\u5199\u51FA\u7B97\u5F0F\uFF0838 + 2 + 3 = 43\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u6570\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u843D\u70B9\u3001\u7EC8\u70B9\u548C\u7B97\u5F0F\uFF1Bshown \u662F\u753B\u51FA\u524D\u51E0\u6B65\uFF080 \u5230\u6B65\u6570\uFF09\uFF0C\u4E0D\u5199\u65F6\u5168\u90E8\u753B\u51FA\uFF1B\u7EBF\u6309\u5168\u90E8\u7684\u6B65\u5B9A\u5927\u5C0F\uFF0C\u6240\u4EE5 shown \u53D8\u65F6\u5361\u7247\u5927\u5C0F\u4E0D\u53D8\uFF0C\u6CA1\u753B\u5B8C\u65F6\u53EA\u753B\u5230\u5DF2\u8DF3\u5230\u7684\u70B9\uFF0C\u4E0D\u753B\u7EC8\u70B9\uFF1B\u7B49\u8DDD\u7684\u8DF3\uFF083 \u8DF3\u6BCF\u8DF3 4\uFF09\u7528 number_line_skips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8D77\u70B9\u3001\u7EC8\u70B9\u3001\u6BCF\u4E00\u6B65\u7684\u6570\u3001\u753B\u51FA\u51E0\u6B65\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/number_line_skips@1": "\u6570\u8F74\u7B49\u8DDD\u8DF3\uFF1A\u4ECE\u8D77\u70B9\uFF08start\uFF0C\u9ED8\u8BA4 0\uFF09\u4E00\u8DF3\u4E00\u8DF3\u7B49\u8DDD\u5730\u8DF3\uFF0C\u6BCF\u8DF3 size\uFF08\u5927\u4E8E 0\uFF09\uFF0C\u8DF3 count \u6B21\uFF081 \u5230 24\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\u6570\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u6BCF\u8DF3\u591A\u5C11\u548C\u8DF3\u51E0\u6B21\uFF084 \u8DF3\u6BCF\u8DF3 3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u7EC8\u70B9\u548C\u6BCF\u4E2A\u843D\u70B9\uFF0Cdirection \u5199\u5F80\u524D\uFF08forward\uFF0C\u52A0\uFF09\u8FD8\u662F\u5F80\u56DE\uFF08back\uFF0C\u51CF\uFF09\uFF1Bcount \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u3001\u7EC8\u70B9\u548C\u6BCF\u8DF3\u591A\u5C11\uFF08\u4ECE 0 \u5230 12 \u6BCF\u8DF3 3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u8DF3\u51E0\u6B21\uFF0C\u7EC8\u70B9\u4E0D\u662F\u6574\u8DF3\u65F6\u753B\u51FA\u6574\u8DF3\u518D\u753B\u5269\u4E0B\u7684\u4E00\u6BB5\uFF0C\u5199\u51FA\u4F59\u6570\uFF0814 \xF7 3 = 4 \u4F59 2\uFF09\uFF0C\u7EC8\u70B9\u5728\u8D77\u70B9\u5DE6\u8FB9\u65F6\u5F80\u56DE\u8DF3\uFF1Bsize \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u3001\u7EC8\u70B9\u548C\u8DF3\u51E0\u6B21\uFF0812 \u5206 4 \u8DF3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u6BCF\u8DF3\u591A\u5C11\uFF0C\u4E0D\u662F\u6574\u6570\u65F6\u7167\u6837\u51C6\u786E\u5730\u7B97\uFF087 \u5206 3 \u8DF3\u6BCF\u8DF3 7/3\uFF09\uFF0C\u523B\u5EA6\u8DDF\u7740\u8FD9\u4E2A\u6570\uFF1Bsize \u5C5E\u4E8E end \u548C count\uFF0Ccount \u5C5E\u4E8E end \u548C size\uFF0Cend \u5C5E\u4E8E count \u548C size\uFF0Cdirection \u53EA\u5C5E\u4E8E end\uFF1Bstart\u3001size \u548C end \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0812\u30010.5\u30012/3\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\u523B\u5EA6\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1B\u56FE\u4E0B\u5199\u51FA\u4E58\u6CD5\u6216\u9664\u6CD5\uFF084 \xD7 3 = 12\u300112 \xF7 3 = 4\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u6570\u5199\u6210\u300C?\u300D\uFF0C\u8DF3\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u843D\u70B9\u3001\u7EC8\u70B9\u3001\u8DF3\u7684\u6B21\u6570\u3001\u6BCF\u8DF3\u591A\u5C11\u548C\u4F59\u6570\uFF1B\u6BCF\u6B65\u4E0D\u4E00\u6837\u7684\u8DEF\u7EBF\u7528 number_line_steps\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8D77\u70B9\u3001\u6BCF\u8DF3\u591A\u5C11\u3001\u8DF3\u51E0\u6B21\u3001\u7EC8\u70B9\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
-  "math/number_line_points@1": "\u6570\u8F74\u4E0A\u7684\u51E0\u4E2A\u6570\uFF1A\u4E24\u5230\u516B\u4E2A\u6570\u5404\u753B\u4E00\u4E2A\u70B9\u5728\u540C\u4E00\u6761\u6570\u8F74\u4E0A\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF08-3\u30010.37\u30011/2\u30011 3/4\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u4EBA\u540D\u6216\u300C\u4E0D\u53EF\u80FD\u300D\uFF0C\u5199\u5728\u70B9\u4E0A\uFF0C\u4E0D\u5199\u65F6\u5199\u8FD9\u4E2A\u6570\uFF09\uFF1B\u6570\u53EF\u4EE5\u662F\u6574\u6570\u3001\u5C0F\u6570\u3001\u5206\u6570\u6216\u8D1F\u6570\uFF0C\u5355\u4F4D\u53EF\u4EE5\u5404\u4E0D\u76F8\u540C\uFF1B\u523B\u5EA6\u7531\u7A0B\u5E8F\u5B9A\uFF1Bshow \u5199\u7A0B\u5E8F\u518D\u7B97\u51FA\u5E76\u753B\u51FA\u4EC0\u4E48\uFF1Anone \u53EA\u753B\u70B9\uFF0Corder \u5728\u56FE\u4E0B\u4ECE\u5C0F\u5230\u5927\u5199\u51FA\u987A\u5E8F\uFF08\u22123 < 1/2 < 2.5\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF09\uFF0Cgaps \u5728\u6BCF\u4E24\u4E2A\u76F8\u90BB\u7684\u6570\u4E4B\u95F4\u753B\u5F27\u5199\u51FA\u5B83\u4EEC\u7684\u5DEE\uFF0Cfrom_zero \u4ECE 0 \u5230\u6BCF\u4E2A\u6570\u753B\u5F27\u5199\u51FA\u5B83\u5230 0 \u7684\u8DDD\u79BB\uFF1Bzoom \u65F6\u7EBF\u4E0B\u591A\u753B\u4E00\u6761\uFF0C\u628A\u7B2C\u4E00\u4E2A\u6570\u6240\u5728\u7684\u90A3\u4E00\u683C\u653E\u5927\u6210\u5341\u4EFD\uFF080.37 \u5728 0.3 \u5230 0.4 \u4E4B\u95F4\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1Breveal \u5173\u4E0A\u65F6\u987A\u5E8F\u3001\u5DEE\u548C\u8DDD\u79BB\u5199\u6210\u300C?\u300D\uFF0C\u70B9\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u987A\u5E8F\u3001\u6700\u5927\u548C\u6700\u5C0F\u7684\u6570\u3001\u76F8\u90BB\u7684\u5DEE\u548C\u5230 0 \u7684\u8DDD\u79BB\uFF1B\u540C\u4E00\u4E2A\u6570\u7684\u51E0\u79CD\u5199\u6CD5\u7528 number_line_names\uFF0C\u5206\u6570\u6761\u4E0A\u6BD4\u8F83\u5206\u6570\u7528 fraction_strips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/number_line_points@1": "\u6570\u8F74\u4E0A\u7684\u51E0\u4E2A\u6570\uFF1A\u4E24\u5230\u516B\u4E2A\u6570\u5404\u753B\u4E00\u4E2A\u70B9\u5728\u540C\u4E00\u6761\u6570\u8F74\u4E0A\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF08-3\u30010.37\u30011/2\u30011 3/4\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u4EBA\u540D\u6216\u300C\u4E0D\u53EF\u80FD\u300D\uFF0C\u5199\u5728\u70B9\u4E0A\uFF0C\u4E0D\u5199\u65F6\u5199\u8FD9\u4E2A\u6570\uFF09\uFF1B\u6570\u53EF\u4EE5\u662F\u6574\u6570\u3001\u5C0F\u6570\u3001\u5206\u6570\u6216\u8D1F\u6570\uFF0C\u5355\u4F4D\u53EF\u4EE5\u5404\u4E0D\u76F8\u540C\uFF1B\u523B\u5EA6\u7531\u7A0B\u5E8F\u5B9A\uFF1Bshow \u5199\u7A0B\u5E8F\u518D\u7B97\u51FA\u5E76\u753B\u51FA\u4EC0\u4E48\uFF1Anone \u53EA\u753B\u70B9\uFF0Corder \u5728\u56FE\u4E0B\u4ECE\u5C0F\u5230\u5927\u5199\u51FA\u987A\u5E8F\uFF08\u22123 < 1/2 < 2.5\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF09\uFF0Cgaps \u5728\u6BCF\u4E24\u4E2A\u76F8\u90BB\u7684\u6570\u4E4B\u95F4\u753B\u5F27\u5199\u51FA\u5B83\u4EEC\u7684\u5DEE\uFF0Cfrom_zero \u4ECE 0 \u5230\u6BCF\u4E2A\u6570\u753B\u5F27\u5199\u51FA\u5B83\u5230 0 \u7684\u8DDD\u79BB\uFF1Bzoom \u65F6\u7EBF\u4E0B\u591A\u753B\u4E00\u6761\uFF0C\u628A\u7B2C\u4E00\u4E2A\u6570\u6240\u5728\u7684\u90A3\u4E00\u683C\u653E\u5927\u6210\u5341\u4EFD\uFF080.37 \u5728 0.3 \u5230 0.4 \u4E4B\u95F4\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1Breveal \u5173\u4E0A\u65F6\u987A\u5E8F\u3001\u5DEE\u548C\u8DDD\u79BB\u5199\u6210\u300C?\u300D\uFF0C\u70B9\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u987A\u5E8F\u3001\u6700\u5927\u548C\u6700\u5C0F\u7684\u6570\u3001\u76F8\u90BB\u7684\u5DEE\u548C\u5230 0 \u7684\u8DDD\u79BB\uFF1B\u540C\u4E00\u4E2A\u6570\u7684\u51E0\u79CD\u5199\u6CD5\u7528 number_line_names\uFF0C\u5206\u6570\u6761\u4E0A\u6BD4\u8F83\u5206\u6570\u7528 fraction_strips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\u3001show\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/number_line_names@1": "\u4E00\u4E2A\u6570\u7684\u51E0\u4E2A\u540D\u5B57\uFF1A\u4E00\u5230\u4E09\u4E2A\u6570\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C0 \u5230 5\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF086/8\u30010.75\u30011 1/2\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF09\uFF0C\u6BCF\u4E2A\u6570\u5728\u6570\u8F74\u4E0A\u753B\u4E00\u4E2A\u70B9\uFF1Blines \u7684\u5404\u884C\u662F\u4E00\u6761\u7EBF\uFF0C\u6BCF\u4E2A\u6574\u6570\u5206\u6210 parts \u4EFD\uFF081 \u5230 24\uFF09\uFF0C\u51E0\u6761\u7EBF\u4E00\u6837\u957F\u3001\u4E0A\u4E0B\u5BF9\u9F50\uFF0C\u6BCF\u4E2A\u6570\u5728\u6BCF\u6761\u7EBF\u4E0A\u90FD\u753B\u4E00\u4E2A\u70B9\uFF0C\u843D\u5728\u523B\u5EA6\u4E0A\u65F6\u5199\u8FD9\u6761\u7EBF\u7684\u5206\u6570\uFF081/2 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\u662F 4/8\uFF09\uFF0C\u4E0D\u5728\u523B\u5EA6\u4E0A\u65F6\uFF081/3 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\uFF09\u70B9\u753B\u5728\u4E24\u4E2A\u523B\u5EA6\u4E4B\u95F4\uFF0C\u4E0D\u5199\u5206\u6570\uFF0C\u4E00\u6761\u7AD6\u7684\u865A\u7EBF\u7A7F\u8FC7\u5404\u6761\u7EBF\u4E0A\u7684\u540C\u4E00\u4E2A\u6570\uFF1B\u4E0D\u5199 lines \u65F6\u4E00\u6761\u7EBF\uFF0C\u523B\u5EA6\u662F\u7B2C\u4E00\u4E2A\u6570\u7684\u5355\u4F4D\uFF1Bas_lowest \u5199\u51FA\u6700\u7B80\u5206\u6570\uFF086/8 = 3/4\uFF09\uFF0Cas_decimal \u5199\u51FA\u5C0F\u6570\uFF080.75\uFF0C\u9664\u4E0D\u5C3D\u65F6\u5199 \u2248 0.333\uFF09\uFF0Cas_percent \u5199\u51FA\u767E\u5206\u6570\uFF0875%\uFF09\uFF0Cmixed \u5199\u51FA\u5E26\u5206\u6570\uFF087/4 = 1 3/4\uFF09\uFF1Breveal \u5173\u4E0A\u65F6\u9664\u4E86\u8BFE\u5199\u51FA\u7684\u90A3\u4E2A\u6570\uFF0C\u5176\u4ED6\u540D\u5B57\u90FD\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u6761\u7EBF\u4E0A\u7684\u5206\u6570\u3001\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u3001\u767E\u5206\u6570\u548C\u5E26\u5206\u6570\uFF1B\u51E0\u4E2A\u4E0D\u540C\u7684\u6570\u6BD4\u5927\u5C0F\u7528 number_line_points\uFF0C\u767E\u683C\u56FE\u4E0A\u7684\u5C0F\u6570\u548C\u767E\u5206\u6570\u7528 hundred_grid\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\u3001\u6BCF\u6761\u7EBF\u5206\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002"
 };
 function routeBEnabled(value2) {

@@ -139,12 +139,12 @@ const valueOf = (value) => (value && typeof value === "object" && "text" in valu
 const tset = (position, parameter, value) => (value && typeof value === "object" && "text" in value
   ? { course_visual: position, parameter, number_text: value.text } : set(position, parameter, value));
 const LATER = [
-  { name: "number_line_steps", component: ST, args: { unknown: "end", start: "8", moves: [{ by: "2" }, { by: "3" }] }, first: [["moves.r2.by", T("4")]], later: [["start", T("7")], ["moves.r1.by", T("3")], ["reveal", false]] },
+  { name: "number_line_steps", component: ST, args: { unknown: "end", start: "8", moves: [{ by: "2" }, { by: "3" }] }, first: [["moves.r2.by", T("4")]], later: [["start", T("7")], ["moves.r1.by", T("3")], ["shown", 1], ["reveal", false]] },
   { name: "number_line_skips", component: SK, args: { unknown: "end", size: "3", count: 4, direction: "forward" }, first: [["count", 5]], later: [["start", T("1")], ["size", T("2")], ["reveal", false]] },
-  { name: "number_line_points", component: PT, args: { values: [{ value: "2" }, { value: "5" }, { value: "-1" }], show: "gaps" }, first: [["values.r1.value", T("3")]], later: [["values.r2.value", T("6")], ["values.r3.value", T("-2")], ["reveal", false]] },
+  { name: "number_line_points", component: PT, args: { values: [{ value: "2" }, { value: "5" }, { value: "-1" }], show: "gaps" }, first: [["values.r1.value", T("3")]], later: [["values.r2.value", T("6")], ["values.r3.value", T("-2")], ["show", "order"], ["reveal", false]] },
   { name: "number_line_names", component: NM, args: { values: [{ value: "3/4" }], lines: [{ parts: 4 }, { parts: 8 }] }, first: [["lines.r2.parts", 12]], later: [["values.r1.value", T("1/2")], ["lines.r1.parts", 2], ["reveal", false]] },
   // Fractions in a set: a quarter line's move set to a third (the line's unit becomes twelfths).
-  { name: "number_line_steps_fractions", component: ST, args: { unknown: "end", start: "1/2", moves: [{ by: "3/4" }] }, first: [["moves.r1.by", T("1/3")]], later: [["start", T("1 1/4")], ["reveal", false]] },
+  { name: "number_line_steps_fractions", component: ST, args: { unknown: "end", start: "1/2", moves: [{ by: "3/4" }] }, first: [["moves.r1.by", T("1/3")]], later: [["start", T("1 1/4")], ["shown", 0], ["reveal", false]] },
 ];
 /** A set of a number written as text in `number` (held on the card's unit), in both fields (the text is taken), or in neither. */
 const FIELDS = [
@@ -166,12 +166,15 @@ const PRACTICE_TARGETS = [
   { name: "number_line_steps_fraction", component: ST, args: { unknown: "end", start: "1/2", moves: [{ by: "3/4" }] }, target: ["moves.r1.by", T("2/8")] },
   { name: "number_line_points_number", component: PT, args: { values: [{ value: "2" }, { value: "5" }] }, target: ["values.r1.value", 4] },
 ];
+/** A practice target on the points line's `show`: the lesson's alone (decision 0039 §18), no task, left out and recorded. */
+const SHOW_TARGET = { name: "number_line_points_show", component: PT, args: { values: [{ value: "2" }, { value: "5" }] }, target: ["show", "order"] };
 
 /** A set on a hidden choice, then a set the card takes: [component, args, hidden parameter, its value, the other set]. */
 const HIDDEN = [
   [ST, FIXED[ST], "via", "next_ten", "reveal"],
   [SK, FIXED[SK], "unit", "1/2", "reveal"],
-  [PT, FIXED[PT], "show", "order", "reveal"],
+  // The points line's `show` is the lesson's to switch since owner 2026-12-10 (decision 0039 §18); `zoom` stays fixed.
+  [PT, FIXED[PT], "zoom", true, "reveal"],
   [NM, FIXED[NM], "as_percent", true, "reveal"],
 ];
 
@@ -220,7 +223,7 @@ const TABLE = runScenarios([
       section_2: [{ moments: [moment("B", { sets: [entry] })] }],
     },
   })),
-  ...PRACTICE_TARGETS.map(({ name, component, args, target: [parameter, value] }) => ({
+  ...[...PRACTICE_TARGETS, SHOW_TARGET].map(({ name, component, args, target: [parameter, value] }) => ({
     name: `practice:${name}`, offered: [component], replies: {
       bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(component, args))] })] } }],
       section_2: [{ moments: [moment("Look again.")], component_activities: [{ ...tset(1, parameter, value), goal: "Change it." }] }],
@@ -412,8 +415,9 @@ test("no card the signature table draws gives the learner a control of one value
   // is one unit away (four jumps to 1/4): the start cannot go below 0 or reach the end.
   assert.deepEqual(single, ["number_line_skips:size:end_as_quarter start 0..0"]);
   // The generated combinations and the design's named rows of the steps and skips lines that OLL takes.
-  // (250 with the unit as a choice of 27; 160 with numbers written as text, each in six forms: decision 0039 §2.)
-  assert.equal(cards, 160);
+  // (250 with the unit as a choice of 27; 160 with numbers written as text, each in six forms: decision 0039 §2; 166 with
+  // the steps line's `shown`, decision 0039 §18.)
+  assert.equal(cards, 166);
 });
 
 test("refused by name and asked once more: a jump of 0, a jump past the distance, more than 24 jumps, start equal to end, text that is not a number, numbers no line holds, a name below 0", () => {
@@ -587,7 +591,8 @@ const REFUSED = [
   "number_line_names:values.value_as_negative", "number_line_names:values.value_as_negative_decimal",
 ];
 // One set per value of `unknown` for the steps and skips lines; every number written as text in six forms (decision 0039 §2).
-const SIZES = { number_line_steps: 93, number_line_skips: 92, number_line_points: 32, number_line_names: 31 };
+// The steps line's `shown` (decision 0039 §18) adds 6 combinations.
+const SIZES = { number_line_steps: 99, number_line_skips: 92, number_line_points: 32, number_line_names: 31 };
 // 4 jumps of 3 (line 0..16), the count set to 5 by the lesson: 15 leaves too little room, so the line widens (recorded
 // by OLL, decision 0039 §8) and the learner can still add a jump.
 const LEARNER_COUNT = { from: 1, to: 6, step: 1 };
@@ -600,3 +605,17 @@ const REFUSED_MESSAGES = {
   "refused:no_line_holds": /need a line cut into more than 24 parts/u,
   "refused:names_below_zero": /'value' is at least 0/u,
 };
+
+test("a practice target on the points line's show is left out and recorded: the lesson switches it, the learner cannot", () => {
+  const row = TABLE[`practice:${SHOW_TARGET.name}`];
+  assert.ok(!row.error, row.error?.message);
+  assert.equal(row.final_tasks.length, 0, JSON.stringify(row.final_tasks));
+  assert.deepEqual(row.adjustments.map(({ kind, reason }) => [kind, reason]), [["activity_removed", "component_target_range"]]);
+  assert.match(row.adjustments[0].detail, /The learner cannot change 'show' on this card/u);
+});
+
+test("a later section switches the points line's show and reveals the steps line move by move: the card draws it", () => {
+  const steps = TABLE["later:number_line_steps"], points = TABLE["later:number_line_points"];
+  assert.ok(steps.sets.some(({ target }) => target === "shown"));
+  assert.ok(points.sets.some(({ target }) => target === "show"));
+});
