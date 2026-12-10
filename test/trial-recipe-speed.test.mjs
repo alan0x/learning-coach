@@ -302,6 +302,17 @@ test("the recipes a part used tell a comparison from a start plus a move (decisi
   assert.deepEqual(recipesInPart(withJumps(1)), ["number_line"]);
   assert.deepEqual(recipesInPart(withJumps(2)), ["number_line_steps"]);
   assert.deepEqual(recipesInPart(withJumps(3)), ["number_line_steps"]);
+  // Phase 2B-5: once `number_line` is retired, the one-move line is the line in steps with one move.
+  assert.deepEqual(recipesInPart(withJumps(1), { oneMove: "number_line_steps" }), ["number_line_steps"]);
+  assert.deepEqual(recipesInPart(part(["start"]), { oneMove: "number_line_steps" }), ["number_line"]);
+});
+
+test("this build draws a one-move line with the steps line; the kill switch brings back the number line (Phase 2B-5)", async () => {
+  const { oneMoveRecipe } = await import("../scripts/eval-trial-recipe-speed.mjs");
+  const root = new URL("..", import.meta.url).pathname;
+  assert.equal(await oneMoveRecipe(root, {}), "number_line_steps");
+  assert.equal(await oneMoveRecipe(root, { LEARNING_COACH_ROUTE_B: "0" }), "number_line");
+  assert.equal(await oneMoveRecipe("/nonexistent-build", {}), "number_line");
 });
 
 
@@ -470,4 +481,38 @@ test("speed pairs: an extension continues through the cases, and a case asked ag
   }
   // Three arms keep their six-order cycle.
   assert.deepEqual(pairPlan(7, 24, true).order, ["candidate", "previous", "baseline"]);
+});
+
+test("--jev-per-arm: each arm asks once per case, both arms share one Jev cap (Phase 2B-5)", async () => {
+  const { caseJev } = await import("../scripts/eval-trial-recipe-speed.mjs");
+  const asked = [];
+  const client = (arm) => ({ async ask(prompt) { asked.push(`${arm}:${prompt}`); return { scores: { [arm]: 1 } }; } });
+  const shared = { calls: 0 };
+  const candidate = caseJev(client("candidate"), 3, shared), baseline = caseJev(client("baseline"), 3, shared);
+  assert.deepEqual(await candidate.forCase({ id: "A", prompt: "a" }), { component_scores: { candidate: 1 } });
+  assert.deepEqual(await baseline.forCase({ id: "A", prompt: "a" }), { component_scores: { baseline: 1 } });
+  assert.deepEqual(await candidate.forCase({ id: "A", prompt: "a" }), { component_scores: { candidate: 1 } }, "asked once per arm and case");
+  assert.ok(await candidate.forCase({ id: "B", prompt: "b" }));
+  assert.equal(await baseline.forCase({ id: "B", prompt: "b" }), undefined, "past the shared cap: no answer, not run");
+  assert.deepEqual([shared.calls, candidate.calls, baseline.calls], [3, 2, 1]);
+  assert.deepEqual(asked, ["candidate:a", "baseline:a", "candidate:b"]);
+  // Without a shared counter each case is still asked once and capped on its own (the single-question gate).
+  const single = caseJev(client("x"), 1);
+  assert.ok(await single.forCase({ id: "C", prompt: "c" }));
+  assert.equal(await single.forCase({ id: "D", prompt: "d" }), undefined);
+});
+
+test("--jev-per-arm: the baseline's question comes from the baseline build's own lines", async () => {
+  const { mkdtemp, mkdir, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { armJevClients } = await import("../scripts/eval-trial-recipe-speed.mjs");
+  const dir = await mkdtemp(join(tmpdir(), "baseline-build-"));
+  await mkdir(join(dir, "scripts"));
+  await writeFile(join(dir, "scripts", "eval-math-expressiveness.mjs"), `export const ROUTE_B_JEV_LINES = ["old_line"];
+export function jevComponents(options) { return { model: options.model, from: "baseline", trials: options.trials, key: options.key }; }\n`);
+  const clients = await armJevClients({ key: "k", model: "m" }, dir);
+  assert.deepEqual({ ...clients.baseline }, { model: "m", from: "baseline", trials: ["old_line"], key: "k" });
+  assert.equal(clients.candidate.model, "m");
+  assert.equal(typeof clients.candidate.ask, "function");
 });

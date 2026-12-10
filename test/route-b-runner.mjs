@@ -58,7 +58,8 @@ function writesOf(lesson) {
   return lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => action.kind === "component").map((action) => action.content);
 }
 
-const scenarios = JSON.parse(process.argv[2]);
+// The scenarios on stdin (a large table is past Linux's limit for one argument, E2BIG), or as the first argument.
+const scenarios = JSON.parse(process.argv[2] ?? (await import("node:fs")).readFileSync(0, "utf8"));
 const out = {};
 for (const scenario of scenarios) out[scenario.name] = await run(scenario);
 console.log(JSON.stringify(out));

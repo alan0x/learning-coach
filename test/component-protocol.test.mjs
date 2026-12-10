@@ -17,10 +17,10 @@ const offer = (scores) => {
 
 const TABLE = [
   // Mixed top 3, both orders.
-  ["route B first, legacy below", { bar_chart: 0.7, function_plot: 0.2, number_line: 0.1 },
-    { protocol: "route_b", picked: [[BAR, 1]], dropped: [["function_plot", 2], ["number_line", 3]], ignored: [] }],
-  ["legacy first, route B below", { function_plot: 0.6, bar_chart: 0.3, number_line: 0.1 },
-    { protocol: "legacy", picked: [["function_plot", 1], ["number_line", 3]], dropped: [["bar_chart", 2]], ignored: [] }],
+  ["route B first, legacy below", { bar_chart: 0.7, function_plot: 0.2, number_line_rounding: 0.1 },
+    { protocol: "route_b", picked: [[BAR, 1]], dropped: [["function_plot", 2], ["number_line_rounding", 3]], ignored: [] }],
+  ["legacy first, route B below", { function_plot: 0.6, bar_chart: 0.3, number_line_rounding: 0.1 },
+    { protocol: "legacy", picked: [["function_plot", 1], ["number_line_rounding", 3]], dropped: [["bar_chart", 2]], ignored: [] }],
   // Both route B components above legacy ones: the family's three, here two.
   ["both route B first", { bar_chart: 0.5, number_line_solution: 0.3, figure: 0.2 },
     { protocol: "route_b", picked: [[BAR, 1], [SOLUTION, 2]], dropped: [["figure", 3]], ignored: [] }],
@@ -37,8 +37,8 @@ const TABLE = [
   // The solution line (decision 2(b)).
   ["solution line alone (JC-051 shape)", { number_line_solution: 1 },
     { protocol: "route_b", picked: [[SOLUTION, 1]], dropped: [], ignored: [] }],
-  ["solution line first, legacy below", { number_line_solution: 0.6, function_plot: 0.3, number_line: 0.1 },
-    { protocol: "route_b", picked: [[SOLUTION, 1]], dropped: [["function_plot", 2], ["number_line", 3]], ignored: [] }],
+  ["solution line first, legacy below", { number_line_solution: 0.6, function_plot: 0.3, number_line_rounding: 0.1 },
+    { protocol: "route_b", picked: [[SOLUTION, 1]], dropped: [["function_plot", 2], ["number_line_rounding", 3]], ignored: [] }],
   ["solution line second under a legacy first (JC-080 shape)", { function_plot: 0.68, number_line_solution: 0.31, none: 0.01 },
     { protocol: "legacy", picked: [["function_plot", 1], ["number_line_solution", 2]], dropped: [], ignored: [] }],
   ["solution line third under legacy, bar chart second", { function_plot: 0.5, bar_chart: 0.3, number_line_solution: 0.2 },
@@ -47,10 +47,14 @@ const TABLE = [
   ["solution line tied with a legacy first", { number_line_solution: 0.5, function_plot: 0.5 },
     { protocol: "legacy", picked: [["function_plot", 1], ["number_line_solution", 2]], dropped: [], ignored: [] }],
   // A route B line below the floor is never offered as route B (owner, 2026-12-07); the solution line stays a legacy line.
-  ["near-zero route B fill (below the floor)", { bar_chart: 0.6, function_plot: 0.25, number_line: 0.1, coordinate_circle: 0.04, number_line_solution: 0.01 },
-    { protocol: "route_b", picked: [[BAR, 1]], dropped: [["function_plot", 2], ["number_line", 3]], ignored: [] }],
-  ["near-zero legacy fill", { function_plot: 0.6, bar_chart: 0.3, number_line: 0.09, coordinate_circle: 0.01 },
-    { protocol: "legacy", picked: [["function_plot", 1], ["number_line", 3], ["coordinate_circle", 4]], dropped: [["bar_chart", 2]], ignored: [] }],
+  ["near-zero route B fill (below the floor)", { bar_chart: 0.6, function_plot: 0.25, number_line_rounding: 0.1, coordinate_circle: 0.04, number_line_solution: 0.01 },
+    { protocol: "route_b", picked: [[BAR, 1]], dropped: [["function_plot", 2], ["number_line_rounding", 3]], ignored: [] }],
+  ["near-zero legacy fill", { function_plot: 0.6, bar_chart: 0.3, number_line_rounding: 0.09, coordinate_circle: 0.01 },
+    { protocol: "legacy", picked: [["function_plot", 1], ["number_line_rounding", 3], ["coordinate_circle", 4]], dropped: [["bar_chart", 2]], ignored: [] }],
+  // The legacy lines route B retires (Phase 2B-5, OLL decision 0039 §1): Jev is no longer asked about them; a score an old
+  // score set gives one is listed with the lines no family offers, never offered.
+  ["a retired legacy line (old score set)", { number_line: 0.7, function_plot: 0.2, number_line_compare: 0.1 },
+    { protocol: "legacy", picked: [["function_plot", 1]], dropped: [], ignored: ["number_line", "number_line_compare"] }],
   // A line no family offers is listed, never an error.
   ["unknown line", { history_timeline: 0.9, function_plot: 0.1 },
     { protocol: "legacy", picked: [["function_plot", 1]], dropped: [], ignored: ["history_timeline"] }],
@@ -175,10 +179,13 @@ test("the floor leaves the legacy catalog's offer alone: every legacy-protocol r
 });
 
 test("a legacy-protocol offer is pickComponents's over the legacy catalog, component for component (request identity)", () => {
+  // The legacy catalog beside route B: the offered recipes less those route B retires (Phase 2B-5).
+  const legacy = api.OFFERED_RECIPES.filter((component) => !api.ROUTE_B_RETIRES.includes(component));
+  assert.deepEqual([...api.ROUTE_B_RETIRES], ["number_line", "number_line_compare"]);
   for (const [, scores] of TABLE) {
     const scope = api.componentScopeFor(scores);
     if (scope.protocol !== "legacy") continue;
-    assert.deepEqual(scope.picked.map(({ component, score }) => ({ component, score })), api.pickComponents(scores, api.OFFERED_RECIPES).picked);
+    assert.deepEqual(scope.picked.map(({ component, score }) => ({ component, score })), api.pickComponents(scores, legacy).picked);
   }
 });
 

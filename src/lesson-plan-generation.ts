@@ -68,7 +68,7 @@ import {
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
 import { promptSlot } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_SET_FIRST, ROUTE_B_TARGET_TERM_NAMES, isRouteBCapability, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_SET_FIRST, ROUTE_B_TARGET_TERM_NAMES, ROUTE_B_VALUE_FIELD_NAMES, isRouteBCapability, routeBArgsNow, routeBTakesNumberText, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
 
@@ -196,7 +196,12 @@ const ROUTE_B_PRACTICE_LINE = `- 课中教师演示，学生不动手。课后�
 // The lesson's last section (owner, 2026-12-07, C(a)): a target's invitation is its own field, which the program says after
 // the section's last narration only when the target becomes a task. An earlier section's request has no such field.
 const ROUTE_B_INVITATION_LINE = `- component_activities 的 invitation 是这道练习的一句课后邀请（如“下课后你来试试……”），只说要做的题，不说控件或怎么操作；练习成立时，程序把它接在本节最后一个 moment 的旁白之后。`;
-const routeBSectionPrompt = (last: boolean) => [
+// A number line's numbers are text as the question writes them (OLL decision 0039 §2, owner 2026-12-09 (a)): said only
+// when such a component is offered, so every other request is as it was.
+const ROUTE_B_NUMBER_TEXT_LINE = `- 组件说明里写成文字的数（a number written as text）照题目写出的样子写（"3/4"、"6/8"、"0.37"、"-1.5"、"1 3/4"），小数照写，不用 mantissa/scale；sets 和 component_activities 里这样的参数的值写在 number_text 中。`;
+const offersNumberText = (offered: readonly unknown[]) => offered.some(routeBTakesNumberText);
+const withNumberText = (prompt: string, numberText: boolean) => (numberText ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `\n${ROUTE_B_NUMBER_TEXT_LINE}\n只返回符合响应 Schema 的 JSON。`) : prompt);
+const routeBSectionPrompt = (last: boolean, numberText = false) => [
   `只编写课程目录指定的一节，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
   `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 目录中本节 create 的画面按顺序写入 course_visual_creates 并指定 moment；reuse 的画面不得重建。目录声明的公式和笔记分别按顺序写入 reusable_math_creates、reusable_note_creates；空清单省略。`,
@@ -204,6 +209,7 @@ const routeBSectionPrompt = (last: boolean) => [
   `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
   `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
   ROUTE_B_SETS_LINE,
+  ...(numberText ? [ROUTE_B_NUMBER_TEXT_LINE] : []),
   ROUTE_B_PRACTICE_LINE,
   ...(last ? [ROUTE_B_INVITATION_LINE] : []),
   `- 思考题课中只问不答；题与参考答案写入 reflection_activities，课后以收起的答案卡片出现。`,
@@ -214,7 +220,7 @@ const routeBSectionPrompt = (last: boolean) => [
 // offered component, named as the outline names it, each with that component's own parameters
 // (`routeBParametersKeyed`).
 const ROUTE_B_KEYED_PARAMETER_LINE = `- visual_creates 的 content 中每个字段名是一个组件的名称，与 outline.course_visuals 的 required_features 中的名称相同；画面的参数写在它所用组件名称的字段中，按该组件的说明（Parameters）写：必需的都写，可选的需要时才写；不写说明里没有的参数。列表参数（a list，如 rows）依次是各行，程序按顺序把它们命名为 r1、r2…。`;
-const routeBFirstSectionPrompt = (keyed: boolean) => [
+const routeBFirstSectionPrompt = (keyed: boolean, numberText = false) => [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
   `- first_section 只写 moments。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
@@ -225,6 +231,7 @@ const routeBFirstSectionPrompt = (keyed: boolean) => [
   `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
   `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
   ROUTE_B_SETS_LINE,
+  ...(numberText ? [ROUTE_B_NUMBER_TEXT_LINE] : []),
   `- 课中教师演示，学生不动手。`,
 ].join("\n");
 
@@ -250,7 +257,7 @@ const outlineSystemPromptLegacy = (visualsOffered: boolean) => [
 
 // The prompts that name an offered card's own practice field (`cardPracticeRule`) are built for the recipes the lesson
 // offers; for every offered recipe they are the text they always were.
-const sectionSystemPrompt = (offered: readonly LessonPlanCapability[], last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last) : [
+const sectionSystemPrompt = (offered: readonly LessonPlanCapability[], last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last, offersNumberText(offered)) : [
   `只编写课程目录指定的一节，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
   `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 目录中本节 create 的画面按顺序写入 course_visual_creates 并指定 moment；reuse 的画面不得重建。目录声明的公式和笔记分别按顺序写入 reusable_math_creates、reusable_note_creates；空清单省略。`,
@@ -269,7 +276,7 @@ const sectionSystemPrompt = (offered: readonly LessonPlanCapability[], last = fa
   `只返回符合响应 Schema 的 JSON。`,
 ].filter(Boolean).join("\n");
 
-const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => offered.some(isRouteBCapability) ? routeBFirstSectionPrompt(routeBParametersKeyed(offered)) : [
+const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => offered.some(isRouteBCapability) ? routeBFirstSectionPrompt(routeBParametersKeyed(offered), offersNumberText(offered)) : [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
   `- first_section 只写 moments 以及可选的 card_activities、number_activities、scene3d_activities。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
@@ -2306,7 +2313,7 @@ function earlierSectionsRecord(
     const kept = (draft.student_activities ?? []).filter((_activity, index) => !dropped(draftAt + 1)?.has(index));
     // A target on a component card says which parameter and value: a later target on the same card opens from it.
     if (kept.length) sections[draftAt]!.learner_turn = kept.map((activity) => ({ kind: activity.kind, prompt: activity.prompt,
-      ...(activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number ?? activity.on ?? activity.choice } : {}) }));
+      ...(activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number_text ?? activity.number ?? activity.on ?? activity.choice } : {}) }));
   });
   return {
     sections,
@@ -2715,7 +2722,7 @@ function lowerModelSectionDraft(
       });
     }
     // Sets of a component card (route B trial, OLL decision 0032): after the moment's own actions, in the order written.
-    // The value is read from the field the parameter's type names (`number`, `on`, `choice`); the program never guesses.
+    // The value is read from the field the parameter's type names (`number`, `on`, `choice`, `number_text`); the program never guesses.
     {
       const collection = moment[ROUTE_B_SETS] ?? [];
       if (!Array.isArray(collection)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", `${path}.${ROUTE_B_SETS}`, "expected an array");
@@ -2734,7 +2741,7 @@ function lowerModelSectionDraft(
         // fault names the card and the lesson keeps its picture or its section.
         ordered.push({ order: ordered.length + 1, action: {
           action: "set", card: { section: declaration.create_section, item: declaration.reusable_item }, parameter: set.parameter,
-          ...Object.fromEntries((["number", "on", "choice"] as const).flatMap((field) => (set[field] !== undefined ? [[field, set[field]]] : []))),
+          ...Object.fromEntries(ROUTE_B_VALUE_FIELD_NAMES.flatMap((field) => (set[field] !== undefined ? [[field, set[field]]] : []))),
           ...(set.timing !== undefined ? { timing: set.timing } : {}),
         } as LessonPlanAction });
       });
@@ -3347,7 +3354,7 @@ function lowerComponentActivities(
     return [{
       kind: "component_target", card: { section: declaration.create_section, item: declaration.reusable_item }, parameter,
       ...(invitationOk ? { invitation: (invitation as string).trim() } : {}),
-      ...Object.fromEntries((["number", "on", "choice"] as const).flatMap((field) => (entry[field] !== undefined ? [[field, entry[field]]] : []))),
+      ...Object.fromEntries(ROUTE_B_VALUE_FIELD_NAMES.flatMap((field) => (entry[field] !== undefined ? [[field, entry[field]]] : []))),
       // The term its number is written in (a hundred grid's unit, option A): the compiler converts it.
       ...Object.fromEntries(ROUTE_B_TARGET_TERM_NAMES.flatMap((name) => (typeof entry[name] === "string" ? [[name, entry[name]]] : []))),
       prompt: (goal ?? prompt) as string,
@@ -3358,6 +3365,8 @@ function lowerComponentActivities(
 
 /** The terms a practice target on the cards at these course-visual positions may state (a hundred grid's unit, option A). */
 const targetTermsOf = (outline: LessonPlanOutline, positions: readonly number[]) => routeBTargetTerms(positions.map((position) => outline.course_visuals?.[position - 1]?.capability));
+/** Whether a stated card has a number written as text (a number line's): its targets take `number_text`. */
+const numberTextOf = (outline: LessonPlanOutline, positions: readonly number[]) => positions.some((position) => routeBTakesNumberText(outline.course_visuals?.[position - 1]?.capability));
 
 /** A question, card practice, number task or praise the lowering could not keep: a question's is an `answer_activity_removed`. */
 interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration"; number?: number; reason: string; detail: string }
@@ -4899,7 +4908,7 @@ export async function generateLessonPlanWithModel(
         // And what the learner can set each parameter to now (OLL's limits), for a practice target (Phase 2A); and what the
         // card computes and writes as this section begins, as the chart prints it (Phase 2B-1, owner decision 4 (a)).
         return compiled ? {
-          now: compiled.args,
+          now: routeBArgsNow(visual.capability, compiled.args),
           ...(Object.keys(compiled.learner_range ?? {}).length ? { learner_range: compiled.learner_range } : {}),
           ...(compiled.facts?.length ? { computed: compiled.facts } : {}),
         } : {};
@@ -5460,7 +5469,7 @@ export async function generateLessonPlanWithModel(
       return (compiled.component_cards ?? []).flatMap((each) => {
         const position = (outline.course_visuals ?? []).findIndex((visual) => isRouteBCapability(visual.capability)
           && visual.create_section === each.card.section && visual.reusable_item === each.card.item) + 1;
-        return position ? [{ course_visual: position, component: ROUTE_B_NAMES[each.component as RouteBComponent] ?? each.component, now: each.args,
+        return position ? [{ course_visual: position, component: ROUTE_B_NAMES[each.component as RouteBComponent] ?? each.component, now: routeBArgsNow(each.component, each.args),
           ...(Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}) }] : [];
       });
     })() : [];
@@ -5473,13 +5482,13 @@ export async function generateLessonPlanWithModel(
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(componentCards.length ? ROUTE_B_PRACTICE_SYSTEM_PROMPT : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: withContextRules(componentCards.length ? withNumberText(ROUTE_B_PRACTICE_SYSTEM_PROMPT, numberTextOf(outline, componentCards.map((each) => each.course_visual))) : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
           ...(componentCards.length ? { component_cards: componentCards } : {}),
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), true, targetTermsOf(outline, componentCards.map((each) => each.course_visual))),
+        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual))),
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice")) as Record<string, unknown> | undefined;
@@ -5488,7 +5497,7 @@ export async function generateLessonPlanWithModel(
         const drops: ModelNumberDrop[] = [];
         // A fault in the targets loses only them: the questions stay.
         try {
-          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops, true, targetTermsOf(outline, componentCards.map((each) => each.course_visual))) as Record<string, unknown>;
+          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops, true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual))) as Record<string, unknown>;
           componentItems = coerced[ROUTE_B_PRACTICE];
         } catch (error) { await reject(error); }
         for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: 1, reason: "number_out_of_range", detail: `${path}: ${detail}` } as never);
@@ -5550,7 +5559,7 @@ export async function generateLessonPlanWithModel(
     const componentCards = (compiledLesson.component_cards ?? []).flatMap((each) => {
       const position = (outline.course_visuals ?? []).findIndex((visual) => isRouteBCapability(visual.capability)
         && visual.create_section === each.card.section && visual.reusable_item === each.card.item) + 1;
-      return unoffered.includes(position) ? [{ course_visual: position, component: ROUTE_B_NAMES[each.component as RouteBComponent] ?? each.component, now: each.args,
+      return unoffered.includes(position) ? [{ course_visual: position, component: ROUTE_B_NAMES[each.component as RouteBComponent] ?? each.component, now: routeBArgsNow(each.component, each.args),
         ...(Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}) }] : [];
     });
     if (!componentCards.length) return;
@@ -5563,18 +5572,18 @@ export async function generateLessonPlanWithModel(
         section: last,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: withContextRules(withNumberText(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, numberTextOf(outline, positions)), laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: drafts.flatMap((draft) => taughtContent(draft)) },
           component_cards: componentCards,
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(positions, false, targetTermsOf(outline, positions)),
+        response_schema: buildLessonPlanPracticeJsonSchema(positions, false, targetTermsOf(outline, positions), numberTextOf(outline, positions)),
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice")) as Record<string, unknown> | undefined;
       const drops: ModelNumberDrop[] = [];
-      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false, targetTermsOf(outline, positions)) as Record<string, unknown>;
+      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false, targetTermsOf(outline, positions), numberTextOf(outline, positions)) as Record<string, unknown>;
       componentItems = coerced[ROUTE_B_PRACTICE];
       for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: last, reason: "number_out_of_range", detail: `${path}: ${detail}` } as never);
     } catch (error) {

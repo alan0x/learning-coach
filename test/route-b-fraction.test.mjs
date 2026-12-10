@@ -247,8 +247,9 @@ const TABLE = runScenarios([
 
 // --- Tests ---------------------------------------------------------------------------------------------------------
 test("fraction models: three components joined to route B after the tape family, each read from its Jev line, each with a guide naming no control", () => {
-  assert.deepEqual(api.ROUTE_B_COMPONENTS.slice(13), NEW);
-  assert.equal(api.ROUTE_B_COMPONENTS.length, 16);
+  assert.deepEqual(api.ROUTE_B_COMPONENTS.slice(13, 16), NEW);
+  // The number line family follows them (Phase 2B-5; test/route-b-number-line.test.mjs).
+  assert.equal(api.ROUTE_B_COMPONENTS.length, 20);
   assert.deepEqual(NEW.map(featureOf), ["fraction_parts", "fraction_strips", "hundred_grid"]);
   for (const component of NEW) {
     assert.ok(definitionOf(component), component);
@@ -272,7 +273,7 @@ test("fraction models: three components joined to route B after the tape family,
 test("Jev's lines of the three are OLL's own, after every earlier line; the retired fraction model's line is out of the standing lines", async () => {
   const trialLines = JSON.parse(await readFile(new URL("../eval/jev-component-lines-trial.json", import.meta.url), "utf8"));
   for (const component of NEW) assert.equal(trialLines[featureOf(component)], MATH_COMPONENT_LINES[featureOf(component)], component);
-  assert.deepEqual(Object.keys(trialLines).slice(-3), NEW.map(featureOf));
+  assert.deepEqual(Object.keys(trialLines).slice(12, 15), NEW.map(featureOf));
   assert.deepEqual([...ROUTE_B_JEV_LINES], Object.keys(trialLines));
   for (const line of NEW.map(featureOf)) assert.ok(trialLines[line].length <= 200, line);
   const production = JSON.parse(await readFile(new URL("../eval/jev-component-lines.json", import.meta.url), "utf8"));

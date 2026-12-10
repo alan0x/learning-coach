@@ -35,10 +35,13 @@
 //   --pair-cases-file <json> (same shape as --cases-file): the speed pairs' cases, in file order, all of the fitting kind,
 //   for a gate on questions written for it (the route B gate: --baseline-build <main> --build <2A> --pair-cases-file …).
 //   --pair-offset <n>: start at pair n (an extension of the gate: --pairs 20 --pair-offset 20 continues with case 21).
+//   --jev-per-arm (with --baseline-build and --jev-profile; Phase 2B-5): each arm's Jev question uses its own build's
+//   lines (the baseline's eval/jev-component-lines.json and its route B lines), so a candidate that retires a line
+//   never scores the baseline on a list it does not offer. Both arms' calls count against --max-jev-calls.
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { profileRouteEnvironment } from "./eval-payload-padding.mjs";
 import { runTool, caseLanguage } from "./eval-shadow-speed.mjs";
 import { planNumberLineTicks } from "octos-lesson-language/plugin-math";
@@ -59,7 +62,7 @@ if (!process.argv.includes("--jev-profile") && !process.argv.includes("--jev-stu
  * only in the build or the trial recipes, never in the scores. A failed call is `jev_failed` for both arms, as Learn's
  * gate sends it. Past the Jev budget a case gets no answer and is not run.
  */
-export function caseJev(jev, maxCalls) {
+export function caseJev(jev, maxCalls, shared = { calls: 0 }) {
   const answers = new Map();
   let calls = 0;
   return {
@@ -67,13 +70,28 @@ export function caseJev(jev, maxCalls) {
     async forCase(item) {
       if (!jev) return {};
       if (!answers.has(item.id)) {
-        if (calls >= maxCalls) return undefined;
+        // `shared` counts calls across arms when each arm has its own Jev question (--jev-per-arm).
+        if (shared.calls >= maxCalls) return undefined;
+        shared.calls += 1;
         calls += 1;
         const answer = await jev.ask(item.prompt, item);
         answers.set(item.id, answer.scores ? { component_scores: answer.scores } : { component_scores_unavailable: "jev_failed", jev_error: answer.error });
       }
       return answers.get(item.id);
     },
+  };
+}
+
+/**
+ * Each arm's Jev client for --jev-per-arm: the candidate asks with this build's lines, the baseline with its own build's
+ * (its scripts/eval-math-expressiveness.mjs reads its own eval files and route B list). `connection` is the profile's
+ * key and model ({ key, model }, optionally `url`), shared by both.
+ */
+export async function armJevClients(connection, baselineBuild) {
+  const baseline = await import(pathToFileURL(join(baselineBuild, "scripts", "eval-math-expressiveness.mjs")).href);
+  return {
+    candidate: jevComponents({ ...connection, trials: [...ROUTE_B_JEV_LINES] }),
+    baseline: baseline.jevComponents({ ...connection, trials: [...(baseline.ROUTE_B_JEV_LINES ?? [])] }),
   };
 }
 
@@ -578,8 +596,12 @@ export function judgeNumberLine(item, lesson) {
   return { hard, soft };
 }
 
-/** The recipes whose builder output the first playable part contains. */
-export function recipesInPart(part) {
+/**
+ * The recipes whose builder output the first playable part contains. A start-plus-one-move line is drawn the same by
+ * the number line and by the line in steps with one move (Phase 2B-5): `oneMove` names the recipe the build offers
+ * for it, the steps line once `number_line` is retired (`oneMoveRecipe`).
+ */
+export function recipesInPart(part, { oneMove = "number_line" } = {}) {
   const actions = (part.steps ?? []).flatMap((step) => step.beats ?? []).flatMap((beat) => beat.actions ?? []);
   const writes = actions.filter((action) => action.do === "write");
   const found = [];
@@ -593,7 +615,8 @@ export function recipesInPart(part) {
     found.push((write.content?.intervals ?? []).length ? "number_line_solution"
       : points.has("first") && points.has("second") ? "number_line_compare"
         : points.has("lower") && points.has("upper") ? "number_line_rounding"
-          : (write.content?.jumps ?? []).length >= 2 ? "number_line_steps" : "number_line");
+          : (write.content?.jumps ?? []).length >= 2 ? "number_line_steps"
+            : (write.content?.jumps ?? []).length === 1 ? oneMove : "number_line");
   }
   // The function-plot options (decision 0018), by the parts the compiler names: marks are points or
   // guides named mark-*, domain and range are intervals named domain-N and range-N, pieces are curves
@@ -614,6 +637,15 @@ export function recipesInPart(part) {
   if (writes.some((action) => action.kind === "fraction_model")) found.push("fraction_model");
   if (writes.some((action) => action.kind === "base_ten_trade")) found.push("base_ten_trade");
   return found;
+}
+
+/** The recipe a build draws a one-move line with: the steps line where it retires `number_line` and route B is on. */
+export async function oneMoveRecipe(buildDir, env = process.env) {
+  if (env.LEARNING_COACH_ROUTE_B === "0") return "number_line";
+  try {
+    const api = await import(pathToFileURL(join(buildDir, "lesson-plan.js")).href);
+    return (api.ROUTE_B_RETIRES ?? []).includes("number_line") ? "number_line_steps" : "number_line";
+  } catch { return "number_line"; }
 }
 
 const median = (values) => {
@@ -761,10 +793,17 @@ async function main() {
   if (!Number.isInteger(maxJevCalls) || maxJevCalls < 0) throw new Error("--max-jev-calls must be a whole number");
   // Route B's Jev lines join the question until they are in eval/jev-component-lines.json (Phase 2A, decision 5; the
   // data-chart family's since Phase 2B-1).
-  const jevClient = jevProfile ? jevComponents({ ...(await profileJev(resolve(jevProfile))), trials: [...ROUTE_B_JEV_LINES] })
+  const jevPerArm = args.includes("--jev-per-arm");
+  if (jevPerArm && (!jevProfile || !baselineBuild)) throw new Error("--jev-per-arm needs --jev-profile and --baseline-build");
+  if (jevPerArm && option("--previous-build")) throw new Error("--jev-per-arm does not take --previous-build");
+  const connection = jevProfile ? await profileJev(resolve(jevProfile)) : undefined;
+  const armClients = jevPerArm ? await armJevClients(connection, baselineBuild) : undefined;
+  const jevClient = armClients ? armClients.candidate : jevProfile ? jevComponents({ ...connection, trials: [...ROUTE_B_JEV_LINES] })
     : jevStubFile ? stubJev(JSON.parse(await readFile(resolve(jevStubFile), "utf8"))) : undefined;
-  const jevCases = caseJev(jevClient, maxJevCalls);
-  const jevFor = (item) => jevCases.forCase(item);
+  const jevShared = { calls: 0 };
+  const jevCases = caseJev(jevClient, maxJevCalls, jevShared);
+  const baselineJevCases = armClients ? caseJev(armClients.baseline, maxJevCalls, jevShared) : undefined;
+  const jevFor = (item, arm) => (arm === "baseline" && baselineJevCases ? baselineJevCases : jevCases).forCase(item);
   const routeEnv = await profileRouteEnvironment(profilePath);
   const heldOut = new Map(JSON.parse(await readFile(join(root, "eval/subject-routing-heldout.json"), "utf8")).cases.map((item) => [item.id, item]));
   // Speed pairs need requests the first recipe fits; a quality-only run (--pairs 0) needs none.
@@ -819,14 +858,15 @@ async function main() {
     if (!out) return;
     await mkdir(dirname(resolve(out)), { recursive: true });
     // The compiled first parts stay in work_dir after the run, as evidence of what each lesson drew.
-    await writeFile(resolve(out), `${JSON.stringify({ measured_at: new Date().toISOString(), ...route, trial_recipes: baselineBuild ? null : recipes, ...(baselineBuild ? { baseline_build: baselineBuild, candidate_build: build } : {}), pairs, max_calls: maxCalls, ...(jevClient ? { jev_model: jevClient.model, jev_calls: jevCases.calls } : {}), work_dir: workDir, summary: { ...summarize(rows), ...(notRun.length ? { not_run: notRun } : {}) }, rows }, null, 1)}\n`);
+    await writeFile(resolve(out), `${JSON.stringify({ measured_at: new Date().toISOString(), ...route, trial_recipes: baselineBuild ? null : recipes, ...(baselineBuild ? { baseline_build: baselineBuild, candidate_build: build } : {}), pairs, max_calls: maxCalls, ...(jevClient ? { jev_model: jevClient.model, jev_calls: jevShared.calls, ...(baselineJevCases ? { jev_per_arm: true, jev_calls_by_arm: { candidate: jevCases.calls, baseline: baselineJevCases.calls } } : {}) } : {}), work_dir: workDir, summary: { ...summarize(rows), ...(notRun.length ? { not_run: notRun } : {}) }, rows }, null, 1)}\n`);
   };
   console.error(JSON.stringify({ stage: "trial-recipe-speed", ...route, trial_recipes: baselineBuild ? null : recipes, ...(baselineBuild ? { baseline_build: baselineBuild, candidate_build: build, fitting_cases: recipes } : {}), pairs, max_calls: maxCalls }));
   const { appendFileSync, readFileSync, copyFileSync, mkdirSync } = await import("node:fs");
   const keepParts = option("--keep-parts") ? resolve(option("--keep-parts")) : null;
   if (keepParts) mkdirSync(keepParts, { recursive: true });
+  const oneMove = { candidate: await oneMoveRecipe(build, env), baseline: await oneMoveRecipe(baselineBuild ?? build, env), previous: previousBuild ? await oneMoveRecipe(previousBuild, env) : "number_line" };
   const runOne = async (pair, item, arm, order) => {
-    const jevAnswer = await jevFor(item);
+    const jevAnswer = await jevFor(item, arm);
     if (!jevAnswer) { notRun.push(`${item.id} ${arm}: no Jev answer (budget ${maxJevCalls} Jev calls)`); return; }
     const { jev_error: jevError, ...scored } = jevAnswer;
     const input = { turn_id: `trial-${pair}-${arm}-${Date.now()}`, learner_request: item.prompt, request_source: "self_contained", language: caseLanguage(item), input_modality: "text", ...scored };
@@ -847,7 +887,7 @@ async function main() {
           // --keep-parts <dir>: each first part as <case>-<arm>-<run>.json, for the hand reading of narration.
           if (keepParts) copyFileSync(path, join(keepParts, `${item.id}-${arm}-${pair}.json`));
           const judged = item.expect && (arm === "candidate" || item.nearMiss || bothArms) ? { quality: judge() } : {};
-          return { recipes: recipesInPart(part), ...(line ? { number_line: line } : {}), ...judged };
+          return { recipes: recipesInPart(part, { oneMove: oneMove[arm] ?? "number_line" }), ...(line ? { number_line: line } : {}), ...judged };
         } catch { return { recipes: null }; }
       },
     });

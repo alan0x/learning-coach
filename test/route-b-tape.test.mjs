@@ -168,8 +168,8 @@ const TABLE = runScenarios([
 // --- Tests ---------------------------------------------------------------------------------------------------------
 test("tape diagrams, bar models and ratio tables: three components joined to route B after the ten, each read from its Jev line, each with a guide naming no control", () => {
   assert.deepEqual(api.ROUTE_B_COMPONENTS.slice(10, 13), NEW);
-  // The fraction models follow them (Phase 2B-4; test/route-b-fraction.test.mjs).
-  assert.equal(api.ROUTE_B_COMPONENTS.length, 16);
+  // The fraction models follow them (Phase 2B-4; test/route-b-fraction.test.mjs), then the number line family (Phase 2B-5).
+  assert.equal(api.ROUTE_B_COMPONENTS.length, 20);
   assert.deepEqual(NEW.map(featureOf), ["compare_bars", "unit_bars", "ratio_table"]);
   for (const component of [...NEW, PW]) {
     assert.ok(definitionOf(component), component);
@@ -195,7 +195,7 @@ test("Jev's lines of the three are OLL's own, after every earlier line; part_who
   for (const component of [...NEW, PW]) assert.equal(trialLines[featureOf(component)], MATH_COMPONENT_LINES[featureOf(component)], component);
   assert.deepEqual(Object.keys(trialLines).slice(9, 12), NEW.map(featureOf));
   // The fraction models' three follow them (Phase 2B-4).
-  assert.deepEqual(Object.keys(trialLines).slice(12), ["fraction_parts", "fraction_strips", "hundred_grid"]);
+  assert.deepEqual(Object.keys(trialLines).slice(12), ["fraction_parts", "fraction_strips", "hundred_grid", "number_line_skips", "number_line_points", "number_line_names"]);
   assert.deepEqual([...ROUTE_B_JEV_LINES], Object.keys(trialLines));
   assert.match(trialLines.part_whole, /as a number bond or a bar/u);
   const production = JSON.parse(await readFile(new URL("../eval/jev-component-lines.json", import.meta.url), "utf8"));

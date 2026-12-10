@@ -428,6 +428,8 @@ export interface LessonPlanSetAction {
   number?: number;
   on?: boolean;
   choice?: string;
+  /** A number as the question writes it ("3/4"), for a number line's numbers (OLL decision 0039 §2). */
+  number_text?: string;
   timing?: LessonPlanTiming;
 }
 
@@ -535,6 +537,8 @@ export type LessonPlanStudentActivity =
     number?: number;
     on?: boolean;
     choice?: string;
+    /** A number as the question writes it ("3/4"), for a number line's numbers (OLL decision 0039 §2). */
+    number_text?: string;
     /** The unit a hundred grid's `shaded` target counts in (option A, owner 2026-12-08); the compiler converts it. */
     unit?: string;
     prompt: string;
@@ -1333,7 +1337,7 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
           if (!action.parts || typeof action.parts !== "object" || Array.isArray(action.parts)) fail("LESSON_PLAN_ACTION", `${itemPath}.parts`, "the parts the moment adds to the card");
           optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "set") {
-          allowedKeys(action, ["action", "card", "parameter", "number", "on", "choice", "timing"], itemPath);
+          allowedKeys(action, ["action", "card", "parameter", "number", "on", "choice", "number_text", "timing"], itemPath);
           validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
           // Which field holds the value, whether the card has this parameter and whether it can take the value are the
           // compiler's to check, by the signature and OLL's own check (`planLessonSet`), so a fault names the card; a slot
@@ -1422,7 +1426,7 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
       } else if (activity.kind === "component_target") {
         // The value's field, the parameter and the target are the compiler's to check by the signature and OLL's own
         // check, so a fault leaves only this task out, recorded; a slot no component card fills is left out the same way.
-        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", ...ROUTE_B_TARGET_TERM_NAMES, "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
+        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "number_text", ...ROUTE_B_TARGET_TERM_NAMES, "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
         if (activity.invitation !== undefined) nonEmptyString(activity.invitation, `${activityPath}.invitation`, 480);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         if (typeof activity.parameter !== "string") fail("LESSON_PLAN_ACTIVITY", `${activityPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");

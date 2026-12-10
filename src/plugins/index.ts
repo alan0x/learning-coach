@@ -121,6 +121,15 @@ export function offeredRecipes(trials: ReadonlyArray<typeof TRIAL_RECIPES[number
  */
 export const ROUTE_B_ON = routeBEnabled(processEnvironment?.LEARNING_COACH_ROUTE_B);
 
+/**
+ * Legacy recipes route B retires while it is on (Phase 2B-5, OLL decision 0039 §1, owner 2026-12-09 decision 2(a)): their
+ * questions go to number_line_steps, number_line_skips and number_line_points. Jev is no longer asked about them (OLL's
+ * question drops their lines), and a score for one (an old recorded score set) is not offered: componentScopeFor leaves
+ * them out of the legacy family. They stay in the registry and compile, so lessons that use them keep their meaning; with
+ * the kill switch (LEARNING_COACH_ROUTE_B=0) they are offered as before.
+ */
+export const ROUTE_B_RETIRES = ["number_line", "number_line_compare"] as const satisfies readonly (keyof AllRecipes)[];
+
 type RegistryName = typeof RECIPE_CATALOG_ORDER[number] | typeof TRIAL_RECIPES[number];
 
 /**

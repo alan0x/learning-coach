@@ -153,7 +153,8 @@
           "required": ["kind"],
           "additionalProperties": false,
           "properties": {
-            "kind": {"const": "after_lesson"}
+            "kind": {"const": "after_lesson"},
+            "queue": {"$ref": "#/$defs/alias"}
           }
         },
         "allowed_operations": {

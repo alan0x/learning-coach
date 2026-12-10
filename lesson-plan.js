@@ -1399,13 +1399,13 @@ var require_boolSchema = __commonJS({
       }
     }
     exports.topBoolOrEmptySchema = topBoolOrEmptySchema;
-    function boolOrEmptySchema(it, valid7) {
+    function boolOrEmptySchema(it, valid11) {
       const { gen, schema } = it;
       if (schema === false) {
-        gen.var(valid7, false);
+        gen.var(valid11, false);
         falseSchemaError(it);
       } else {
-        gen.var(valid7, true);
+        gen.var(valid11, true);
       }
     }
     exports.boolOrEmptySchema = boolOrEmptySchema;
@@ -1786,15 +1786,15 @@ var require_code2 = __commonJS({
     exports.usePattern = usePattern;
     function validateArray(cxt) {
       const { gen, data, keyword, it } = cxt;
-      const valid7 = gen.name("valid");
+      const valid11 = gen.name("valid");
       if (it.allErrors) {
         const validArr = gen.let("valid", true);
         validateItems(() => gen.assign(validArr, false));
         return validArr;
       }
-      gen.var(valid7, true);
+      gen.var(valid11, true);
       validateItems(() => gen.break());
-      return valid7;
+      return valid11;
       function validateItems(notValid) {
         const len = gen.const("len", (0, codegen_1._)`${data}.length`);
         gen.forRange("i", 0, len, (i) => {
@@ -1802,8 +1802,8 @@ var require_code2 = __commonJS({
             keyword,
             dataProp: i,
             dataPropType: util_1.Type.Num
-          }, valid7);
-          gen.if((0, codegen_1.not)(valid7), notValid);
+          }, valid11);
+          gen.if((0, codegen_1.not)(valid11), notValid);
         });
       }
     }
@@ -1815,7 +1815,7 @@ var require_code2 = __commonJS({
       const alwaysValid = schema.some((sch) => (0, util_1.alwaysValidSchema)(it, sch));
       if (alwaysValid && !it.opts.unevaluated)
         return;
-      const valid7 = gen.let("valid", false);
+      const valid11 = gen.let("valid", false);
       const schValid = gen.name("_valid");
       gen.block(() => schema.forEach((_sch, i) => {
         const schCxt = cxt.subschema({
@@ -1823,12 +1823,12 @@ var require_code2 = __commonJS({
           schemaProp: i,
           compositeRule: true
         }, schValid);
-        gen.assign(valid7, (0, codegen_1._)`${valid7} || ${schValid}`);
+        gen.assign(valid11, (0, codegen_1._)`${valid11} || ${schValid}`);
         const merged = cxt.mergeValidEvaluated(schCxt, schValid);
         if (!merged)
-          gen.if((0, codegen_1.not)(valid7));
+          gen.if((0, codegen_1.not)(valid11));
       }));
-      cxt.result(valid7, () => cxt.reset(), () => cxt.error(true));
+      cxt.result(valid11, () => cxt.reset(), () => cxt.error(true));
     }
     exports.validateUnion = validateUnion;
   }
@@ -1850,15 +1850,15 @@ var require_keyword = __commonJS({
       const schemaRef = useKeyword(gen, keyword, macroSchema);
       if (it.opts.validateSchema !== false)
         it.self.validateSchema(macroSchema, true);
-      const valid7 = gen.name("valid");
+      const valid11 = gen.name("valid");
       cxt.subschema({
         schema: macroSchema,
         schemaPath: codegen_1.nil,
         errSchemaPath: `${it.errSchemaPath}/${keyword}`,
         topSchemaRef: schemaRef,
         compositeRule: true
-      }, valid7);
-      cxt.pass(valid7, () => cxt.error(true));
+      }, valid11);
+      cxt.pass(valid11, () => cxt.error(true));
     }
     exports.macroKeywordCode = macroKeywordCode;
     function funcKeywordCode(cxt, def) {
@@ -1867,9 +1867,9 @@ var require_keyword = __commonJS({
       checkAsyncKeyword(it, def);
       const validate = !$data && def.compile ? def.compile.call(it.self, schema, parentSchema, it) : def.validate;
       const validateRef = useKeyword(gen, keyword, validate);
-      const valid7 = gen.let("valid");
-      cxt.block$data(valid7, validateKeyword);
-      cxt.ok((_a = def.valid) !== null && _a !== void 0 ? _a : valid7);
+      const valid11 = gen.let("valid");
+      cxt.block$data(valid11, validateKeyword);
+      cxt.ok((_a = def.valid) !== null && _a !== void 0 ? _a : valid11);
       function validateKeyword() {
         if (def.errors === false) {
           assignValid();
@@ -1885,7 +1885,7 @@ var require_keyword = __commonJS({
       }
       function validateAsync() {
         const ruleErrs = gen.let("ruleErrs", null);
-        gen.try(() => assignValid((0, codegen_1._)`await `), (e) => gen.assign(valid7, false).if((0, codegen_1._)`${e} instanceof ${it.ValidationError}`, () => gen.assign(ruleErrs, (0, codegen_1._)`${e}.errors`), () => gen.throw(e)));
+        gen.try(() => assignValid((0, codegen_1._)`await `), (e) => gen.assign(valid11, false).if((0, codegen_1._)`${e} instanceof ${it.ValidationError}`, () => gen.assign(ruleErrs, (0, codegen_1._)`${e}.errors`), () => gen.throw(e)));
         return ruleErrs;
       }
       function validateSync() {
@@ -1897,11 +1897,11 @@ var require_keyword = __commonJS({
       function assignValid(_await = def.async ? (0, codegen_1._)`await ` : codegen_1.nil) {
         const passCxt = it.opts.passContext ? names_1.default.this : names_1.default.self;
         const passSchema = !("compile" in def && !$data || def.schema === false);
-        gen.assign(valid7, (0, codegen_1._)`${_await}${(0, code_1.callValidateCode)(cxt, validateRef, passCxt, passSchema)}`, def.modifying);
+        gen.assign(valid11, (0, codegen_1._)`${_await}${(0, code_1.callValidateCode)(cxt, validateRef, passCxt, passSchema)}`, def.modifying);
       }
       function reportErrs(errors) {
         var _a2;
-        gen.if((0, codegen_1.not)((_a2 = def.valid) !== null && _a2 !== void 0 ? _a2 : valid7), errors);
+        gen.if((0, codegen_1.not)((_a2 = def.valid) !== null && _a2 !== void 0 ? _a2 : valid11), errors);
       }
     }
     exports.funcKeywordCode = funcKeywordCode;
@@ -1938,8 +1938,8 @@ var require_keyword = __commonJS({
         throw new Error(`parent schema must have dependencies of ${keyword}: ${deps.join(",")}`);
       }
       if (def.validateSchema) {
-        const valid7 = def.validateSchema(schema[keyword]);
-        if (!valid7) {
+        const valid11 = def.validateSchema(schema[keyword]);
+        if (!valid11) {
           const msg = `keyword "${keyword}" value is invalid at path "${errSchemaPath}": ` + self.errorsText(def.validateSchema.errors);
           if (opts.validateSchema === "log")
             self.logger.error(msg);
@@ -2399,15 +2399,15 @@ var require_validate = __commonJS({
       const schId = typeof schema == "object" && schema[opts.schemaId];
       return schId && (opts.code.source || opts.code.process) ? (0, codegen_1._)`/*# sourceURL=${schId} */` : codegen_1.nil;
     }
-    function subschemaCode(it, valid7) {
+    function subschemaCode(it, valid11) {
       if (isSchemaObj(it)) {
         checkKeywords(it);
         if (schemaCxtHasRules(it)) {
-          subSchemaObjCode(it, valid7);
+          subSchemaObjCode(it, valid11);
           return;
         }
       }
-      (0, boolSchema_1.boolOrEmptySchema)(it, valid7);
+      (0, boolSchema_1.boolOrEmptySchema)(it, valid11);
     }
     function schemaCxtHasRules({ schema, self }) {
       if (typeof schema == "boolean")
@@ -2420,7 +2420,7 @@ var require_validate = __commonJS({
     function isSchemaObj(it) {
       return typeof it.schema != "boolean";
     }
-    function subSchemaObjCode(it, valid7) {
+    function subSchemaObjCode(it, valid11) {
       const { schema, gen, opts } = it;
       if (opts.$comment && schema.$comment)
         commentKeyword(it);
@@ -2428,7 +2428,7 @@ var require_validate = __commonJS({
       checkAsyncSchema(it);
       const errsCount = gen.const("_errs", names_1.default.errors);
       typeAndKeywords(it, errsCount);
-      gen.var(valid7, (0, codegen_1._)`${errsCount} === ${names_1.default.errors}`);
+      gen.var(valid11, (0, codegen_1._)`${errsCount} === ${names_1.default.errors}`);
     }
     function checkKeywords(it) {
       (0, util_1.checkUnknownRules)(it);
@@ -2695,24 +2695,24 @@ var require_validate = __commonJS({
         else
           this.params = obj;
       }
-      block$data(valid7, codeBlock, $dataValid = codegen_1.nil) {
+      block$data(valid11, codeBlock, $dataValid = codegen_1.nil) {
         this.gen.block(() => {
-          this.check$data(valid7, $dataValid);
+          this.check$data(valid11, $dataValid);
           codeBlock();
         });
       }
-      check$data(valid7 = codegen_1.nil, $dataValid = codegen_1.nil) {
+      check$data(valid11 = codegen_1.nil, $dataValid = codegen_1.nil) {
         if (!this.$data)
           return;
         const { gen, schemaCode, schemaType, def } = this;
         gen.if((0, codegen_1.or)((0, codegen_1._)`${schemaCode} === undefined`, $dataValid));
-        if (valid7 !== codegen_1.nil)
-          gen.assign(valid7, true);
+        if (valid11 !== codegen_1.nil)
+          gen.assign(valid11, true);
         if (schemaType.length || def.validateSchema) {
           gen.elseIf(this.invalid$data());
           this.$dataError();
-          if (valid7 !== codegen_1.nil)
-            gen.assign(valid7, false);
+          if (valid11 !== codegen_1.nil)
+            gen.assign(valid11, false);
         }
         gen.else();
       }
@@ -2736,12 +2736,12 @@ var require_validate = __commonJS({
           return codegen_1.nil;
         }
       }
-      subschema(appl, valid7) {
+      subschema(appl, valid11) {
         const subschema = (0, subschema_1.getSubschema)(this.it, appl);
         (0, subschema_1.extendSubschemaData)(subschema, this.it, appl);
         (0, subschema_1.extendSubschemaMode)(subschema, appl);
         const nextContext = { ...this.it, ...subschema, items: void 0, props: void 0 };
-        subschemaCode(nextContext, valid7);
+        subschemaCode(nextContext, valid11);
         return nextContext;
       }
       mergeEvaluated(schemaCxt, toName) {
@@ -2755,10 +2755,10 @@ var require_validate = __commonJS({
           it.items = util_1.mergeEvaluated.items(gen, schemaCxt.items, it.items, toName);
         }
       }
-      mergeValidEvaluated(schemaCxt, valid7) {
+      mergeValidEvaluated(schemaCxt, valid11) {
         const { it, gen } = this;
         if (it.opts.unevaluated && (it.props !== true || it.items !== true)) {
-          gen.if(valid7, () => this.mergeEvaluated(schemaCxt, codegen_1.Name));
+          gen.if(valid11, () => this.mergeEvaluated(schemaCxt, codegen_1.Name));
           return true;
         }
       }
@@ -4108,10 +4108,10 @@ var require_core = __commonJS({
         } else {
           v = this.compile(schemaKeyRef);
         }
-        const valid7 = v(data);
+        const valid11 = v(data);
         if (!("$async" in v))
           this.errors = v.errors;
-        return valid7;
+        return valid11;
       }
       compile(schema, _meta) {
         const sch = this._addSchema(schema, _meta);
@@ -4208,15 +4208,15 @@ var require_core = __commonJS({
           this.errors = null;
           return true;
         }
-        const valid7 = this.validate($schema, schema);
-        if (!valid7 && throwOrLogError) {
+        const valid11 = this.validate($schema, schema);
+        if (!valid11 && throwOrLogError) {
           const message = "schema is invalid: " + this.errorsText();
           if (this.opts.validateSchema === "log")
             this.logger.error(message);
           else
             throw new Error(message);
         }
-        return valid7;
+        return valid11;
       }
       // Get compiled schema by `key` or `ref`.
       // (`key` that was passed to `addSchema` or full schema reference - `schema.$id` or resolved id)
@@ -4609,16 +4609,16 @@ var require_ref = __commonJS({
         }
         function inlineRefSchema(sch) {
           const schName = gen.scopeValue("schema", opts.code.source === true ? { ref: sch, code: (0, codegen_1.stringify)(sch) } : { ref: sch });
-          const valid7 = gen.name("valid");
+          const valid11 = gen.name("valid");
           const schCxt = cxt.subschema({
             schema: sch,
             dataTypes: [],
             schemaPath: codegen_1.nil,
             topSchemaRef: schName,
             errSchemaPath: $ref
-          }, valid7);
+          }, valid11);
           cxt.mergeEvaluated(schCxt);
-          cxt.ok(valid7);
+          cxt.ok(valid11);
         }
       }
     };
@@ -4638,19 +4638,19 @@ var require_ref = __commonJS({
       function callAsyncRef() {
         if (!env.$async)
           throw new Error("async schema referenced by sync schema");
-        const valid7 = gen.let("valid");
+        const valid11 = gen.let("valid");
         gen.try(() => {
           gen.code((0, codegen_1._)`await ${(0, code_1.callValidateCode)(cxt, v, passCxt)}`);
           addEvaluatedFrom(v);
           if (!allErrors)
-            gen.assign(valid7, true);
+            gen.assign(valid11, true);
         }, (e) => {
           gen.if((0, codegen_1._)`!(${e} instanceof ${it.ValidationError})`, () => gen.throw(e));
           addErrorsFrom(e);
           if (!allErrors)
-            gen.assign(valid7, false);
+            gen.assign(valid11, false);
         });
-        cxt.ok(valid7);
+        cxt.ok(valid11);
       }
       function callSyncRef() {
         cxt.result((0, code_1.callValidateCode)(cxt, v, passCxt), () => addEvaluatedFrom(v), () => addErrorsFrom(v));
@@ -4855,9 +4855,9 @@ var require_pattern = __commonJS({
         if ($data) {
           const { regExp } = it.opts.code;
           const regExpCode = regExp.code === "new RegExp" ? (0, codegen_1._)`new RegExp` : (0, util_1.useFunc)(gen, regExp);
-          const valid7 = gen.let("valid");
-          gen.try(() => gen.assign(valid7, (0, codegen_1._)`${regExpCode}(${schemaCode}, ${u}).test(${data})`), () => gen.assign(valid7, false));
-          cxt.fail$data((0, codegen_1._)`!${valid7}`);
+          const valid11 = gen.let("valid");
+          gen.try(() => gen.assign(valid11, (0, codegen_1._)`${regExpCode}(${schemaCode}, ${u}).test(${data})`), () => gen.assign(valid11, false));
+          cxt.fail$data((0, codegen_1._)`!${valid11}`);
         } else {
           const regExp = (0, code_1.usePattern)(cxt, schema);
           cxt.fail$data((0, codegen_1._)`!${regExp}.test(${data})`);
@@ -4948,9 +4948,9 @@ var require_required = __commonJS({
         function exitOnErrorMode() {
           const missing = gen.let("missing");
           if (useLoop || $data) {
-            const valid7 = gen.let("valid", true);
-            cxt.block$data(valid7, () => loopUntilMissing(missing, valid7));
-            cxt.ok(valid7);
+            const valid11 = gen.let("valid", true);
+            cxt.block$data(valid11, () => loopUntilMissing(missing, valid11));
+            cxt.ok(valid11);
           } else {
             gen.if((0, code_1.checkMissingProp)(cxt, schema, missing));
             (0, code_1.reportMissingProp)(cxt, missing);
@@ -4963,11 +4963,11 @@ var require_required = __commonJS({
             gen.if((0, code_1.noPropertyInData)(gen, data, prop, opts.ownProperties), () => cxt.error());
           });
         }
-        function loopUntilMissing(missing, valid7) {
+        function loopUntilMissing(missing, valid11) {
           cxt.setParams({ missingProperty: missing });
           gen.forOf(missing, schemaCode, () => {
-            gen.assign(valid7, (0, code_1.propertyInData)(gen, data, missing, opts.ownProperties));
-            gen.if((0, codegen_1.not)(valid7), () => {
+            gen.assign(valid11, (0, code_1.propertyInData)(gen, data, missing, opts.ownProperties));
+            gen.if((0, codegen_1.not)(valid11), () => {
               cxt.error();
               gen.break();
             });
@@ -5042,15 +5042,15 @@ var require_uniqueItems = __commonJS({
         const { gen, data, $data, schema, parentSchema, schemaCode, it } = cxt;
         if (!$data && !schema)
           return;
-        const valid7 = gen.let("valid");
+        const valid11 = gen.let("valid");
         const itemTypes = parentSchema.items ? (0, dataType_1.getSchemaTypes)(parentSchema.items) : [];
-        cxt.block$data(valid7, validateUniqueItems, (0, codegen_1._)`${schemaCode} === false`);
-        cxt.ok(valid7);
+        cxt.block$data(valid11, validateUniqueItems, (0, codegen_1._)`${schemaCode} === false`);
+        cxt.ok(valid11);
         function validateUniqueItems() {
           const i = gen.let("i", (0, codegen_1._)`${data}.length`);
           const j = gen.let("j");
           cxt.setParams({ i, j });
-          gen.assign(valid7, true);
+          gen.assign(valid11, true);
           gen.if((0, codegen_1._)`${i} > 1`, () => (canOptimize() ? loopN : loopN2)(i, j));
         }
         function canOptimize() {
@@ -5068,7 +5068,7 @@ var require_uniqueItems = __commonJS({
             gen.if((0, codegen_1._)`typeof ${indices}[${item}] == "number"`, () => {
               gen.assign(j, (0, codegen_1._)`${indices}[${item}]`);
               cxt.error();
-              gen.assign(valid7, false).break();
+              gen.assign(valid11, false).break();
             }).code((0, codegen_1._)`${indices}[${item}] = ${i}`);
           });
         }
@@ -5077,7 +5077,7 @@ var require_uniqueItems = __commonJS({
           const outer = gen.name("outer");
           gen.label(outer).for((0, codegen_1._)`;${i}--;`, () => gen.for((0, codegen_1._)`${j} = ${i}; ${j}--;`, () => gen.if((0, codegen_1._)`${eql}(${data}[${i}], ${data}[${j}])`, () => {
             cxt.error();
-            gen.assign(valid7, false).break(outer);
+            gen.assign(valid11, false).break(outer);
           })));
         }
       }
@@ -5139,20 +5139,20 @@ var require_enum = __commonJS({
         const useLoop = schema.length >= it.opts.loopEnum;
         let eql;
         const getEql = () => eql !== null && eql !== void 0 ? eql : eql = (0, util_1.useFunc)(gen, equal_1.default);
-        let valid7;
+        let valid11;
         if (useLoop || $data) {
-          valid7 = gen.let("valid");
-          cxt.block$data(valid7, loopEnum);
+          valid11 = gen.let("valid");
+          cxt.block$data(valid11, loopEnum);
         } else {
           if (!Array.isArray(schema))
             throw new Error("ajv implementation error");
           const vSchema = gen.const("vSchema", schemaCode);
-          valid7 = (0, codegen_1.or)(...schema.map((_x, i) => equalCode(vSchema, i)));
+          valid11 = (0, codegen_1.or)(...schema.map((_x, i) => equalCode(vSchema, i)));
         }
-        cxt.pass(valid7);
+        cxt.pass(valid11);
         function loopEnum() {
-          gen.assign(valid7, false);
-          gen.forOf("v", schemaCode, (v) => gen.if((0, codegen_1._)`${getEql()}(${data}, ${v})`, () => gen.assign(valid7, true).break()));
+          gen.assign(valid11, false);
+          gen.forOf("v", schemaCode, (v) => gen.if((0, codegen_1._)`${getEql()}(${data}, ${v})`, () => gen.assign(valid11, true).break()));
         }
         function equalCode(vSchema, i) {
           const sch = schema[i];
@@ -5238,15 +5238,15 @@ var require_additionalItems = __commonJS({
         cxt.setParams({ len: items.length });
         cxt.pass((0, codegen_1._)`${len} <= ${items.length}`);
       } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-        const valid7 = gen.var("valid", (0, codegen_1._)`${len} <= ${items.length}`);
-        gen.if((0, codegen_1.not)(valid7), () => validateItems(valid7));
-        cxt.ok(valid7);
+        const valid11 = gen.var("valid", (0, codegen_1._)`${len} <= ${items.length}`);
+        gen.if((0, codegen_1.not)(valid11), () => validateItems(valid11));
+        cxt.ok(valid11);
       }
-      function validateItems(valid7) {
+      function validateItems(valid11) {
         gen.forRange("i", items.length, len, (i) => {
-          cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid7);
+          cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid11);
           if (!it.allErrors)
-            gen.if((0, codegen_1.not)(valid7), () => gen.break());
+            gen.if((0, codegen_1.not)(valid11), () => gen.break());
         });
       }
     }
@@ -5285,7 +5285,7 @@ var require_items = __commonJS({
       if (it.opts.unevaluated && schArr.length && it.items !== true) {
         it.items = util_1.mergeEvaluated.items(gen, schArr.length, it.items);
       }
-      const valid7 = gen.name("valid");
+      const valid11 = gen.name("valid");
       const len = gen.const("len", (0, codegen_1._)`${data}.length`);
       schArr.forEach((sch, i) => {
         if ((0, util_1.alwaysValidSchema)(it, sch))
@@ -5294,8 +5294,8 @@ var require_items = __commonJS({
           keyword,
           schemaProp: i,
           dataProp: i
-        }, valid7));
-        cxt.ok(valid7);
+        }, valid11));
+        cxt.ok(valid11);
       });
       function checkStrictTuple(sch) {
         const { opts, errSchemaPath } = it;
@@ -5412,18 +5412,18 @@ var require_contains = __commonJS({
           return;
         }
         it.items = true;
-        const valid7 = gen.name("valid");
+        const valid11 = gen.name("valid");
         if (max === void 0 && min === 1) {
-          validateItems(valid7, () => gen.if(valid7, () => gen.break()));
+          validateItems(valid11, () => gen.if(valid11, () => gen.break()));
         } else if (min === 0) {
-          gen.let(valid7, true);
+          gen.let(valid11, true);
           if (max !== void 0)
             gen.if((0, codegen_1._)`${data}.length > 0`, validateItemsWithCount);
         } else {
-          gen.let(valid7, false);
+          gen.let(valid11, false);
           validateItemsWithCount();
         }
-        cxt.result(valid7, () => cxt.reset());
+        cxt.result(valid11, () => cxt.reset());
         function validateItemsWithCount() {
           const schValid = gen.name("_valid");
           const count = gen.let("count", 0);
@@ -5443,13 +5443,13 @@ var require_contains = __commonJS({
         function checkLimits(count) {
           gen.code((0, codegen_1._)`${count}++`);
           if (max === void 0) {
-            gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid7, true).break());
+            gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid11, true).break());
           } else {
-            gen.if((0, codegen_1._)`${count} > ${max}`, () => gen.assign(valid7, false).break());
+            gen.if((0, codegen_1._)`${count} > ${max}`, () => gen.assign(valid11, false).break());
             if (min === 1)
-              gen.assign(valid7, true);
+              gen.assign(valid11, true);
             else
-              gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid7, true));
+              gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid11, true));
           }
         }
       }
@@ -5531,20 +5531,20 @@ var require_dependencies = __commonJS({
     exports.validatePropertyDeps = validatePropertyDeps;
     function validateSchemaDeps(cxt, schemaDeps = cxt.schema) {
       const { gen, data, keyword, it } = cxt;
-      const valid7 = gen.name("valid");
+      const valid11 = gen.name("valid");
       for (const prop in schemaDeps) {
         if ((0, util_1.alwaysValidSchema)(it, schemaDeps[prop]))
           continue;
         gen.if(
           (0, code_1.propertyInData)(gen, data, prop, it.opts.ownProperties),
           () => {
-            const schCxt = cxt.subschema({ keyword, schemaProp: prop }, valid7);
-            cxt.mergeValidEvaluated(schCxt, valid7);
+            const schCxt = cxt.subschema({ keyword, schemaProp: prop }, valid11);
+            cxt.mergeValidEvaluated(schCxt, valid11);
           },
-          () => gen.var(valid7, true)
+          () => gen.var(valid11, true)
           // TODO var
         );
-        cxt.ok(valid7);
+        cxt.ok(valid11);
       }
     }
     exports.validateSchemaDeps = validateSchemaDeps;
@@ -5572,7 +5572,7 @@ var require_propertyNames = __commonJS({
         const { gen, schema, data, it } = cxt;
         if ((0, util_1.alwaysValidSchema)(it, schema))
           return;
-        const valid7 = gen.name("valid");
+        const valid11 = gen.name("valid");
         gen.forIn("key", data, (key) => {
           cxt.setParams({ propertyName: key });
           cxt.subschema({
@@ -5581,14 +5581,14 @@ var require_propertyNames = __commonJS({
             dataTypes: ["string"],
             propertyName: key,
             compositeRule: true
-          }, valid7);
-          gen.if((0, codegen_1.not)(valid7), () => {
+          }, valid11);
+          gen.if((0, codegen_1.not)(valid11), () => {
             cxt.error(true);
             if (!it.allErrors)
               gen.break();
           });
         });
-        cxt.ok(valid7);
+        cxt.ok(valid11);
       }
     };
     exports.default = def;
@@ -5666,21 +5666,21 @@ var require_additionalProperties = __commonJS({
             return;
           }
           if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-            const valid7 = gen.name("valid");
+            const valid11 = gen.name("valid");
             if (opts.removeAdditional === "failing") {
-              applyAdditionalSchema(key, valid7, false);
-              gen.if((0, codegen_1.not)(valid7), () => {
+              applyAdditionalSchema(key, valid11, false);
+              gen.if((0, codegen_1.not)(valid11), () => {
                 cxt.reset();
                 deleteAdditional(key);
               });
             } else {
-              applyAdditionalSchema(key, valid7);
+              applyAdditionalSchema(key, valid11);
               if (!allErrors)
-                gen.if((0, codegen_1.not)(valid7), () => gen.break());
+                gen.if((0, codegen_1.not)(valid11), () => gen.break());
             }
           }
         }
-        function applyAdditionalSchema(key, valid7, errors) {
+        function applyAdditionalSchema(key, valid11, errors) {
           const subschema = {
             keyword: "additionalProperties",
             dataProp: key,
@@ -5693,7 +5693,7 @@ var require_additionalProperties = __commonJS({
               allErrors: false
             });
           }
-          cxt.subschema(subschema, valid7);
+          cxt.subschema(subschema, valid11);
         }
       }
     };
@@ -5729,7 +5729,7 @@ var require_properties = __commonJS({
         const properties = allProps.filter((p) => !(0, util_1.alwaysValidSchema)(it, schema[p]));
         if (properties.length === 0)
           return;
-        const valid7 = gen.name("valid");
+        const valid11 = gen.name("valid");
         for (const prop of properties) {
           if (hasDefault(prop)) {
             applyPropertySchema(prop);
@@ -5737,11 +5737,11 @@ var require_properties = __commonJS({
             gen.if((0, code_1.propertyInData)(gen, data, prop, it.opts.ownProperties));
             applyPropertySchema(prop);
             if (!it.allErrors)
-              gen.else().var(valid7, true);
+              gen.else().var(valid11, true);
             gen.endIf();
           }
           cxt.it.definedProperties.add(prop);
-          cxt.ok(valid7);
+          cxt.ok(valid11);
         }
         function hasDefault(prop) {
           return it.opts.useDefaults && !it.compositeRule && schema[prop].default !== void 0;
@@ -5751,7 +5751,7 @@ var require_properties = __commonJS({
             keyword: "properties",
             schemaProp: prop,
             dataProp: prop
-          }, valid7);
+          }, valid11);
         }
       }
     };
@@ -5781,7 +5781,7 @@ var require_patternProperties = __commonJS({
           return;
         }
         const checkProperties = opts.strictSchema && !opts.allowMatchingProperties && parentSchema.properties;
-        const valid7 = gen.name("valid");
+        const valid11 = gen.name("valid");
         if (it.props !== true && !(it.props instanceof codegen_1.Name)) {
           it.props = (0, util_2.evaluatedPropsToName)(gen, it.props);
         }
@@ -5794,9 +5794,9 @@ var require_patternProperties = __commonJS({
             if (it.allErrors) {
               validateProperties(pat);
             } else {
-              gen.var(valid7, true);
+              gen.var(valid11, true);
               validateProperties(pat);
-              gen.if(valid7);
+              gen.if(valid11);
             }
           }
         }
@@ -5817,12 +5817,12 @@ var require_patternProperties = __commonJS({
                   schemaProp: pat,
                   dataProp: key,
                   dataPropType: util_2.Type.Str
-                }, valid7);
+                }, valid11);
               }
               if (it.opts.unevaluated && props !== true) {
                 gen.assign((0, codegen_1._)`${props}[${key}]`, true);
               } else if (!alwaysValid && !it.allErrors) {
-                gen.if((0, codegen_1.not)(valid7), () => gen.break());
+                gen.if((0, codegen_1.not)(valid11), () => gen.break());
               }
             });
           });
@@ -5849,14 +5849,14 @@ var require_not = __commonJS({
           cxt.fail();
           return;
         }
-        const valid7 = gen.name("valid");
+        const valid11 = gen.name("valid");
         cxt.subschema({
           keyword: "not",
           compositeRule: true,
           createErrors: false,
           allErrors: false
-        }, valid7);
-        cxt.failResult(valid7, () => cxt.reset(), () => cxt.error());
+        }, valid11);
+        cxt.failResult(valid11, () => cxt.reset(), () => cxt.error());
       },
       error: { message: "must NOT be valid" }
     };
@@ -5904,12 +5904,12 @@ var require_oneOf = __commonJS({
         if (it.opts.discriminator && parentSchema.discriminator)
           return;
         const schArr = schema;
-        const valid7 = gen.let("valid", false);
+        const valid11 = gen.let("valid", false);
         const passing = gen.let("passing", null);
         const schValid = gen.name("_valid");
         cxt.setParams({ passing });
         gen.block(validateOneOf);
-        cxt.result(valid7, () => cxt.reset(), () => cxt.error(true));
+        cxt.result(valid11, () => cxt.reset(), () => cxt.error(true));
         function validateOneOf() {
           schArr.forEach((sch, i) => {
             let schCxt;
@@ -5923,10 +5923,10 @@ var require_oneOf = __commonJS({
               }, schValid);
             }
             if (i > 0) {
-              gen.if((0, codegen_1._)`${schValid} && ${valid7}`).assign(valid7, false).assign(passing, (0, codegen_1._)`[${passing}, ${i}]`).else();
+              gen.if((0, codegen_1._)`${schValid} && ${valid11}`).assign(valid11, false).assign(passing, (0, codegen_1._)`[${passing}, ${i}]`).else();
             }
             gen.if(schValid, () => {
-              gen.assign(valid7, true);
+              gen.assign(valid11, true);
               gen.assign(passing, i);
               if (schCxt)
                 cxt.mergeEvaluated(schCxt, codegen_1.Name);
@@ -5952,12 +5952,12 @@ var require_allOf = __commonJS({
         const { gen, schema, it } = cxt;
         if (!Array.isArray(schema))
           throw new Error("ajv implementation error");
-        const valid7 = gen.name("valid");
+        const valid11 = gen.name("valid");
         schema.forEach((sch, i) => {
           if ((0, util_1.alwaysValidSchema)(it, sch))
             return;
-          const schCxt = cxt.subschema({ keyword: "allOf", schemaProp: i }, valid7);
-          cxt.ok(valid7);
+          const schCxt = cxt.subschema({ keyword: "allOf", schemaProp: i }, valid11);
+          cxt.ok(valid11);
           cxt.mergeEvaluated(schCxt);
         });
       }
@@ -5991,7 +5991,7 @@ var require_if = __commonJS({
         const hasElse = hasSchema(it, "else");
         if (!hasThen && !hasElse)
           return;
-        const valid7 = gen.let("valid", true);
+        const valid11 = gen.let("valid", true);
         const schValid = gen.name("_valid");
         validateIf();
         cxt.reset();
@@ -6004,7 +6004,7 @@ var require_if = __commonJS({
         } else {
           gen.if((0, codegen_1.not)(schValid), validateClause("else"));
         }
-        cxt.pass(valid7, () => cxt.error(true));
+        cxt.pass(valid11, () => cxt.error(true));
         function validateIf() {
           const schCxt = cxt.subschema({
             keyword: "if",
@@ -6017,8 +6017,8 @@ var require_if = __commonJS({
         function validateClause(keyword, ifClause) {
           return () => {
             const schCxt = cxt.subschema({ keyword }, schValid);
-            gen.assign(valid7, schValid);
-            cxt.mergeValidEvaluated(schCxt, valid7);
+            gen.assign(valid11, schValid);
+            cxt.mergeValidEvaluated(schCxt, valid11);
             if (ifClause)
               gen.assign(ifClause, (0, codegen_1._)`${keyword}`);
             else
@@ -6158,22 +6158,22 @@ var require_dynamicRef = __commonJS({
       if (it.allErrors) {
         _dynamicRef();
       } else {
-        const valid7 = gen.let("valid", false);
-        _dynamicRef(valid7);
-        cxt.ok(valid7);
+        const valid11 = gen.let("valid", false);
+        _dynamicRef(valid11);
+        cxt.ok(valid11);
       }
-      function _dynamicRef(valid7) {
+      function _dynamicRef(valid11) {
         if (it.schemaEnv.root.dynamicAnchors[anchor]) {
           const v = gen.let("_v", (0, codegen_1._)`${names_1.default.dynamicAnchors}${(0, codegen_1.getProperty)(anchor)}`);
-          gen.if(v, _callRef(v, valid7), _callRef(it.validateName, valid7));
+          gen.if(v, _callRef(v, valid11), _callRef(it.validateName, valid11));
         } else {
-          _callRef(it.validateName, valid7)();
+          _callRef(it.validateName, valid11)();
         }
       }
-      function _callRef(validate, valid7) {
-        return valid7 ? () => gen.block(() => {
+      function _callRef(validate, valid11) {
+        return valid11 ? () => gen.block(() => {
           (0, ref_1.callRef)(cxt, validate);
-          gen.let(valid7, true);
+          gen.let(valid11, true);
         }) : () => (0, ref_1.callRef)(cxt, validate);
       }
     }
@@ -6337,14 +6337,14 @@ var require_unevaluatedProperties = __commonJS({
             return;
           }
           if (!(0, util_1.alwaysValidSchema)(it, schema)) {
-            const valid7 = gen.name("valid");
+            const valid11 = gen.name("valid");
             cxt.subschema({
               keyword: "unevaluatedProperties",
               dataProp: key,
               dataPropType: util_1.Type.Str
-            }, valid7);
+            }, valid11);
             if (!allErrors)
-              gen.if((0, codegen_1.not)(valid7), () => gen.break());
+              gen.if((0, codegen_1.not)(valid11), () => gen.break());
           }
         }
         function unevaluatedDynamic(evaluatedProps, key) {
@@ -6390,16 +6390,16 @@ var require_unevaluatedItems = __commonJS({
           cxt.setParams({ len: items });
           cxt.fail((0, codegen_1._)`${len} > ${items}`);
         } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-          const valid7 = gen.var("valid", (0, codegen_1._)`${len} <= ${items}`);
-          gen.if((0, codegen_1.not)(valid7), () => validateItems(valid7, items));
-          cxt.ok(valid7);
+          const valid11 = gen.var("valid", (0, codegen_1._)`${len} <= ${items}`);
+          gen.if((0, codegen_1.not)(valid11), () => validateItems(valid11, items));
+          cxt.ok(valid11);
         }
         it.items = true;
-        function validateItems(valid7, from) {
+        function validateItems(valid11, from) {
           gen.forRange("i", from, len, (i) => {
-            cxt.subschema({ keyword: "unevaluatedItems", dataProp: i, dataPropType: util_1.Type.Num }, valid7);
+            cxt.subschema({ keyword: "unevaluatedItems", dataProp: i, dataPropType: util_1.Type.Num }, valid11);
             if (!it.allErrors)
-              gen.if((0, codegen_1.not)(valid7), () => gen.break());
+              gen.if((0, codegen_1.not)(valid11), () => gen.break());
           });
         }
       }
@@ -6618,16 +6618,16 @@ var require_discriminator = __commonJS({
           throw new Error("discriminator: mapping is not supported");
         if (!oneOf)
           throw new Error("discriminator: requires oneOf keyword");
-        const valid7 = gen.let("valid", false);
+        const valid11 = gen.let("valid", false);
         const tag = gen.const("tag", (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(tagName)}`);
         gen.if((0, codegen_1._)`typeof ${tag} == "string"`, () => validateMapping(), () => cxt.error(false, { discrError: types_1.DiscrError.Tag, tag, tagName }));
-        cxt.ok(valid7);
+        cxt.ok(valid11);
         function validateMapping() {
           const mapping = getMapping();
           gen.if(false);
           for (const tagValue in mapping) {
             gen.elseIf((0, codegen_1._)`${tag} === ${tagValue}`);
-            gen.assign(valid7, applyTagSchema(mapping[tagValue]));
+            gen.assign(valid11, applyTagSchema(mapping[tagValue]));
           }
           gen.else();
           cxt.error(false, { discrError: types_1.DiscrError.Mapping, tag, tagName });
@@ -7193,22 +7193,22 @@ function safe(...values) {
 function parseNumericAnswer(text6) {
   if (typeof text6 !== "string" || text6.length > 64)
     return void 0;
-  const written = normalize(text6);
-  let match = INTEGER.exec(written);
+  const written2 = normalize(text6);
+  let match = INTEGER.exec(written2);
   if (match) {
     const value2 = Number(match[2].replace(/,/g, ""));
     if (!safe(value2))
       return void 0;
     return { value: match[1] && value2 !== 0 ? -value2 : value2, form: "integer" };
   }
-  match = DECIMAL.exec(written);
+  match = DECIMAL.exec(written2);
   if (match) {
     const value2 = Number(`${match[2].replace(/,/g, "") || "0"}.${match[3]}`);
     if (!Number.isFinite(value2))
       return void 0;
     return { value: match[1] && value2 !== 0 ? -value2 : value2, form: "decimal" };
   }
-  match = FRACTION.exec(written);
+  match = FRACTION.exec(written2);
   if (match) {
     const numerator = Number(match[2]), denominator = Number(match[3]);
     if (!safe(numerator, denominator) || denominator === 0)
@@ -7216,7 +7216,7 @@ function parseNumericAnswer(text6) {
     const value2 = numerator / denominator;
     return { value: match[1] && value2 !== 0 ? -value2 : value2, form: "fraction", numerator, denominator };
   }
-  match = MIXED.exec(written);
+  match = MIXED.exec(written2);
   if (match) {
     const whole6 = Number(match[2]), numerator = Number(match[3]), denominator = Number(match[4]);
     if (!safe(whole6, numerator, denominator) || denominator === 0 || numerator === 0 || numerator >= denominator || !safe(whole6 * denominator + numerator))
@@ -7411,7 +7411,8 @@ var v0_1_schema_default = {
           required: ["kind"],
           additionalProperties: false,
           properties: {
-            kind: { const: "after_lesson" }
+            kind: { const: "after_lesson" },
+            queue: { $ref: "#/$defs/alias" }
           }
         },
         allowed_operations: {
@@ -11312,8 +11313,8 @@ function placeValueTimesTenState(raw) {
     const once = bits(content.moved_once, i);
     return Math.min(problem.g, once + (once && problem.g === 2 ? bits(content.moved_twice, i) : 0));
   });
-  const written = (value2) => typeof value2 === "number" && Number.isFinite(value2) ? value2 : 0;
-  return { problem, stages, demo: 0, rows: { moved_once: written(content.moved_once), moved_twice: written(content.moved_twice) } };
+  const written2 = (value2) => typeof value2 === "number" && Number.isFinite(value2) ? value2 : 0;
+  return { problem, stages, demo: 0, rows: { moved_once: written2(content.moved_once), moved_twice: written2(content.moved_twice) } };
 }
 var placeValueTimesTenRowFields = (apart) => apart === 2 ? ["moved_once", "moved_twice"] : ["moved_once"];
 function placeValueTimesTenRowSets(state) {
@@ -11357,7 +11358,7 @@ function placeValueTimesTenCountOf(n, place5, language = "en-US") {
 var one = (place5) => placeValueEnUnitWord(place5, false);
 var an = (place5) => `${/^[aeiou]/u.test(one(place5)) && place5 !== 0 ? "an" : "a"} ${one(place5)}`;
 var plural = (place5) => placeValueEnUnitWord(place5, true);
-var aNumber = (written) => `${/^(8|11|18)(\D|$)|^8\d/u.test(written) ? "an" : "a"} ${written}`;
+var aNumber = (written2) => `${/^(8|11|18)(\D|$)|^8\d/u.test(written2) ? "an" : "a"} ${written2}`;
 var PLACE_VALUE_TIMES_TEN_WORDS = {
   "en-US": {
     chartLabel: "Counting an amount in another unit on a place-value chart",
@@ -11506,8 +11507,8 @@ var PLACE_VALUE_COMPARE_TAP_PLACES = Object.freeze([...PLACE_VALUE_TAP_PLACES, .
 var placeValueCompareSignAt = (index) => Number.isInteger(index) && index >= PLACE_VALUE_TAP_PLACES.length ? PLACE_VALUE_COMPARE_SIGNS[index - PLACE_VALUE_TAP_PLACES.length] : void 0;
 var PLACE_VALUE_COMPARE_TAPS = ["same", "different", "sign", "column"];
 function placeValueCompareParse(text6) {
-  const written = String(text6).trim().replace(/,/g, "");
-  const match = /^(\d{1,7})(?:\.(\d+))?$/.exec(written);
+  const written2 = String(text6).trim().replace(/,/g, "");
+  const match = /^(\d{1,7})(?:\.(\d+))?$/.exec(written2);
   if (!match)
     return void 0;
   const dec = (match[2] ?? "").length;
@@ -11640,11 +11641,11 @@ function placeValueCompareDemoSteps(pair) {
     state = result.state;
     steps2.push({ index, tap: tap2, anim: result.anim, after: state });
   }
-  const signed = placeValueCompareMove(state, { tap: "sign", sign: pair.relation });
-  if (!signed.ok)
-    throw new Error(`demonstration sign refused: ${signed.reason}`);
-  state = signed.state;
-  steps2.push({ index: pair.stop + 1, tap: "sign", anim: signed.anim, after: state });
+  const signed2 = placeValueCompareMove(state, { tap: "sign", sign: pair.relation });
+  if (!signed2.ok)
+    throw new Error(`demonstration sign refused: ${signed2.reason}`);
+  state = signed2.state;
+  steps2.push({ index: pair.stop + 1, tap: "sign", anim: signed2.anim, after: state });
   return { steps: steps2, final: state };
 }
 function placeValueCompareDemoState(pair, k) {
@@ -11678,8 +11679,8 @@ function wholeNumber7(raw, path, low, high, fail4, what) {
 }
 function numberOf(content, field) {
   const value2 = Number(content[field]);
-  const written = content[`${field}_decimals`];
-  return { value: value2, dec: written === void 0 ? Number.isSafeInteger(value2) && value2 >= 0 ? placeValueCompareOwnDecimals(value2) : 0 : Number(written) };
+  const written2 = content[`${field}_decimals`];
+  return { value: value2, dec: written2 === void 0 ? Number.isSafeInteger(value2) && value2 >= 0 ? placeValueCompareOwnDecimals(value2) : 0 : Number(written2) };
 }
 function placeValueCompareFaultText(fault, a, b) {
   const ok = (n) => !!n && Number.isSafeInteger(n.value) && n.value >= 0 && n.value <= PLACE_VALUE_COMPARE_MAX_VALUE && Number.isInteger(n.dec) && n.dec >= 0 && n.dec <= 3;
@@ -11721,7 +11722,7 @@ function validatePlaceValueCompareContent(raw, path, fail4, options = {}) {
   }
   const compared = wholeNumber7(content.compared, `${path}/compared`, 0, PLACE_VALUE_COMPARE_MAX_COLUMNS + 1, fail4, "Compared (the columns the demonstration judged, then the sign)");
   const marked = wholeNumber7(content.marked, `${path}/marked`, 0, PLACE_VALUE_COMPARE_MAX_COLUMNS, fail4, "Marked (the columns the learner judged)");
-  const signed = wholeNumber7(content.signed, `${path}/signed`, 0, 1, fail4, "Signed (the true sign chosen)");
+  const signed2 = wholeNumber7(content.signed, `${path}/signed`, 0, 1, fail4, "Signed (the true sign chosen)");
   if (options.boundValues)
     return;
   const a = numberOf(content, "a"), b = numberOf(content, "b");
@@ -11735,17 +11736,17 @@ function validatePlaceValueCompareContent(raw, path, fail4, options = {}) {
   if (marked > pair.stop + 1) {
     fail4(`${path}/marked`, `${placeValueCompareNumeral(a.value, a.dec)} and ${placeValueCompareNumeral(b.value, b.dec)} are decided at ${pair.stop + 1} column${pair.stop ? "s" : ""} judged; ${marked} cannot be`);
   }
-  if (signed && marked !== pair.stop + 1)
+  if (signed2 && marked !== pair.stop + 1)
     fail4(`${path}/signed`, "The sign is chosen only once the comparing is done (marked is the deciding column plus one)");
   if (compared > end)
     fail4(`${path}/compared`, `'compared' ${placeValueCompareComparedMeaning(pair)}, not ${compared}`);
-  if (compared > 0 && (marked !== 0 || signed !== 0))
+  if (compared > 0 && (marked !== 0 || signed2 !== 0))
     fail4(`${path}/compared`, "A demonstration (compared past 0) plays on an unjudged chart: marked and signed are 0");
   if (options.start && compared !== 0)
     fail4(`${path}/compared`, `A card opens fresh: nothing compared, not ${compared}`);
   if (options.start && marked !== 0)
     fail4(`${path}/marked`, `A card opens fresh: nothing judged, not ${marked}`);
-  if (options.start && signed !== 0)
+  if (options.start && signed2 !== 0)
     fail4(`${path}/signed`, "A card opens fresh: no sign chosen");
 }
 var placeValueCompareLanguage = (raw) => placeValueLanguage(raw);
@@ -12131,6 +12132,14 @@ function nameWithUnit(name, unit5) {
   return `${said} (${units})`;
 }
 
+// node_modules/octos-lesson-language/dist/packages/core/src/component-types.js
+function requiredWhenValues(when) {
+  return "in" in when ? when.in : [when.equals];
+}
+function requiredWhenText(when) {
+  return requiredWhenValues(when).join(" or ");
+}
+
 // node_modules/octos-lesson-language/dist/packages/plugin-shared/src/data-chart-plot.js
 var PLOT_CHART_LIMITS = { pairs: 16 };
 var PLOT_CHART_IDS = {
@@ -12306,8 +12315,8 @@ function tableDerived(args, table) {
   return args.show_table === true ? { table: table() } : {};
 }
 function formatTableNumber(value2) {
-  const written = (Object.is(value2, -0) ? 0 : value2).toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 12 });
-  return written.startsWith("-") ? `\u2212${written.slice(1)}` : written;
+  const written2 = (Object.is(value2, -0) ? 0 : value2).toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 12 });
+  return written2.startsWith("-") ? `\u2212${written2.slice(1)}` : written2;
 }
 function tableHeading(label2, unit5) {
   const text6 = typeof label2 === "string" && label2.trim() ? label2.trim() : "";
@@ -13264,8 +13273,8 @@ function settle7(args, previous, lesson) {
   const records = [];
   if (before !== void 0 && frames > before)
     records.push({ field: "frames", from: { frames: before }, to: { frames }, reason: "a count the lesson set needs more frames" });
-  const written = whole2(own.crossed, 0);
-  const bounds2 = written > totalOf(own) ? { crossed: { written, drawn: totalOf(own) } } : {};
+  const written2 = whole2(own.crossed, 0);
+  const bounds2 = written2 > totalOf(own) ? { crossed: { written: written2, drawn: totalOf(own) } } : {};
   const settled = settleBounds({ ...previous ?? {}, frames }, previous, bounds2, () => "more crossed out than there are counters: every counter is crossed out");
   return { frame: settled.frame, records: [...records, ...settled.records] };
 }
@@ -13354,7 +13363,7 @@ function inHundredths(value2) {
 }
 var hundredths = (value2) => Math.round(value2 * 100);
 function amountText(value2) {
-  const exact = inHundredths(value2);
+  const exact2 = inHundredths(value2);
   let text6 = (Math.round(value2 * 100) / 100).toFixed(2);
   if (text6.endsWith("00"))
     text6 = text6.slice(0, -3);
@@ -13362,7 +13371,7 @@ function amountText(value2) {
     text6 = text6.slice(0, -1);
   if (text6 === "-0")
     text6 = "0";
-  return exact ? text6 : `\u2248 ${text6}`;
+  return exact2 ? text6 : `\u2248 ${text6}`;
 }
 var withUnit = (text6, unit5) => unit5 && text6 ? `${text6} ${unit5}` : text6;
 function decimalsRefusal(entries) {
@@ -13502,8 +13511,8 @@ function planPartWholeBar(picture) {
   const note = picture.given === "whole_and_part" ? { x: 0, y, width: TAPE_WIDTH, height: TAPE_TEXT_ROW } : void 0;
   if (note)
     y += note.height;
-  const facts16 = Array.from({ length: picture.parts.length === 2 ? 4 : 1 }, (_, index) => ({ x: 0, y: y + index * 30, width: TAPE_WIDTH, height: 30 }));
-  return { picture: "part_whole", layout: "bar", width: TAPE_WIDTH, height: y + facts16.length * 30 + 6, whole: whole6, parts, widened, ...note ? { note } : {}, facts: facts16 };
+  const facts20 = Array.from({ length: picture.parts.length === 2 ? 4 : 1 }, (_, index) => ({ x: 0, y: y + index * 30, width: TAPE_WIDTH, height: 30 }));
+  return { picture: "part_whole", layout: "bar", width: TAPE_WIDTH, height: y + facts20.length * 30 + 6, whole: whole6, parts, widened, ...note ? { note } : {}, facts: facts20 };
 }
 var cellText = (value2) => value2 === null ? "?" : amountText(value2);
 var FACTOR_FONT = 16;
@@ -13543,10 +13552,10 @@ function planRatioLine(picture) {
   ];
   const same = (a, b) => Math.abs(a.x - b.x) < 0.5 && a.texts.join("|") === b.texts.join("|");
   const repeat = marks.map((mark, index) => marks.slice(0, index).some((other) => same(other, mark)));
-  const written = marks.map((_, index) => index).filter((index) => !repeat[index]);
-  const placed = spreadLabels(written.map((index) => ({ x: marks[index].x, width: Math.max(...marks[index].texts.map((text6) => tapeTextWidth(text6, LINE_FONT))) })), left - 12, right + 8, LINE_FONT);
+  const written2 = marks.map((_, index) => index).filter((index) => !repeat[index]);
+  const placed = spreadLabels(written2.map((index) => ({ x: marks[index].x, width: Math.max(...marks[index].texts.map((text6) => tapeTextWidth(text6, LINE_FONT))) })), left - 12, right + 8, LINE_FONT);
   const labelX = marks.map((mark) => mark.x);
-  written.forEach((index, place5) => {
+  written2.forEach((index, place5) => {
     labelX[index] = placed.at[place5];
   });
   marks.forEach((mark, index) => {
@@ -13730,13 +13739,13 @@ var equationText = (terms) => terms.map(termText).join(" ");
 function facts7(args) {
   const picture = derivePartWhole(args);
   const worked2 = picture.given === "parts" ? { name: "whole", value: picture.whole.value, text: countText(picture.whole.value), meaning: "the whole: the parts added together" } : picture.too_big ? { name: "missing_part", value: null, text: "", meaning: "none: the given part is larger than the whole, and the card says so" } : { name: "missing_part", value: picture.parts[1].value, text: countText(picture.parts[1].value), meaning: "the other part: the whole less the given part" };
-  const written = picture.equations.map(equationText).join("; ");
+  const written2 = picture.equations.map(equationText).join("; ");
   return [
     worked2,
     {
       name: "facts",
-      value: written || null,
-      text: written,
+      value: written2 || null,
+      text: written2,
       meaning: picture.too_big ? "none: the given part is larger than the whole" : picture.parts.length === 2 ? "the four related addition and subtraction facts, as the card writes them" : "the sum of the three parts, as the card writes it"
     }
   ];
@@ -13840,8 +13849,8 @@ function valid(args) {
   }
   return true;
 }
-function deriveCompareBars(written, frame = {}) {
-  const args = { ...written };
+function deriveCompareBars(written2, frame = {}) {
+  const args = { ...written2 };
   for (const name of ["first", "second", "difference"])
     if (name in args)
       args[name] = heldAmount(args[name], frame.step);
@@ -13917,14 +13926,14 @@ var givenOf3 = (args) => GIVEN.includes(args.given) ? args.given : "total";
 var knownBarOf = (args, bars) => Math.min(bars, Math.max(1, Math.round(finiteOr(args.known_bar, 1))));
 var shadedOf = (args, first) => Math.min(first, Math.max(0, Math.round(finiteOr(args.shaded, 0))));
 function unitBarsUnit(units, given, value2, knownBar = 1) {
-  const over = given === "total" ? units.reduce((sum, each) => sum + each, 0) : given === "bar" ? units[knownBar - 1] ?? 1 : given === "difference" ? Math.abs((units[0] ?? 0) - (units[1] ?? 0)) : 1;
-  return { unit: over > 0 ? value2 / over : null, over };
+  const over2 = given === "total" ? units.reduce((sum, each) => sum + each, 0) : given === "bar" ? units[knownBar - 1] ?? 1 : given === "difference" ? Math.abs((units[0] ?? 0) - (units[1] ?? 0)) : 1;
+  return { unit: over2 > 0 ? value2 / over2 : null, over: over2 };
 }
 function deriveUnitBars(args, frame = {}) {
   const units = unitsOf(args), given = givenOf3(args), value2 = finiteOr(heldAmount(args.value, frame.step), 0);
   const knownBar = given === "bar" ? knownBarOf(args, units.length) : void 0;
-  const { unit: unit5, over } = unitBarsUnit(units, given, value2, knownBar);
-  const barValue = (count) => unit5 === null ? null : count * value2 / over;
+  const { unit: unit5, over: over2 } = unitBarsUnit(units, given, value2, knownBar);
+  const barValue = (count) => unit5 === null ? null : count * value2 / over2;
   const bars = rowsOf5(args).map((row, index) => {
     const count = units[index];
     const isKnown = given === "bar" && knownBar === index + 1;
@@ -14072,15 +14081,15 @@ function ratioFactorText(from, to) {
   if (!(from > 0))
     return null;
   const factor = to / from;
-  const written = (sign, value2) => inHundredths(value2) ? `${sign}${amountText(value2)}` : `\u2248 ${sign}${amountText(value2).replace(/^≈ /u, "")}`;
+  const written2 = (sign, value2) => inHundredths(value2) ? `${sign}${amountText(value2)}` : `\u2248 ${sign}${amountText(value2).replace(/^≈ /u, "")}`;
   if (factor === 0)
     return "\xD70";
   if (factor >= 1)
-    return written("\xD7", factor);
+    return written2("\xD7", factor);
   const inverse = 1 / factor;
   if (Math.abs(inverse - Math.round(inverse)) < 1e-9)
     return `\xF7${Math.round(inverse)}`;
-  return inHundredths(factor) ? `\xD7${amountText(factor)}` : written("\xF7", inverse);
+  return inHundredths(factor) ? `\xD7${amountText(factor)}` : written2("\xF7", inverse);
 }
 var multiplierOf = (bases, given) => given.value / (bases[given.place] > 0 ? bases[given.place] : 1);
 function ratioColumns(bases, givens) {
@@ -14103,8 +14112,8 @@ function held(args, frame) {
   const quantities = quantitiesOf(args).map((row, index) => ({ ...row, base: heldAmount(row.base, stepOf(frame, index)) }));
   return { ...args, quantities, rows: rowsOf6(args).map((row) => ({ ...row, value: heldAmount(row.value, stepOf(frame, placeOf(row, count))) })) };
 }
-function deriveRatioTable(written, frame = {}) {
-  const args = held(written, frame);
+function deriveRatioTable(written2, frame = {}) {
+  const args = held(written2, frame);
   const bases = basesOf(args), givens = givensOf(args);
   const columns = ratioColumns(bases, givens);
   const firsts = firstsOf(bases, givens);
@@ -14267,8 +14276,8 @@ function deriveEqualGroups(args) {
 }
 function settle12(_args, previous, lesson) {
   const own = lesson ?? _args;
-  const written = typeof own.shown === "number" ? own.shown : void 0;
-  const bounds2 = written !== void 0 && written > groupsOf(own) ? { shown: { written, drawn: groupsOf(own) } } : {};
+  const written2 = typeof own.shown === "number" ? own.shown : void 0;
+  const bounds2 = written2 !== void 0 && written2 > groupsOf(own) ? { shown: { written: written2, drawn: groupsOf(own) } } : {};
   return settleBounds({ ...previous ?? {} }, previous, bounds2, () => "more groups shown than there are: every group is drawn");
 }
 function limits12(args, _frame, address) {
@@ -14809,6 +14818,1227 @@ var HUNDRED_GRID_COMPONENT = {
   facts: facts15
 };
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-common.js
+var NUMBER_LINE_COMPONENTS_PLUGIN_VERSION = "0.22.0";
+var NUMBER_LINE_UNITS = Object.freeze([
+  "1",
+  "0.1",
+  "0.01",
+  "0.001",
+  ...Array.from({ length: 23 }, (_, index) => `1/${index + 2}`)
+]);
+var NUMBER_LINE_MAGNITUDE = 1e5;
+var UNIT_TOLERANCE = 0.05;
+var NUMBER_LINE_LABEL_LENGTH = 24;
+var gcd4 = (a, b) => {
+  let x = Math.abs(a), y = Math.abs(b);
+  while (y)
+    [x, y] = [y, x % y];
+  return x || 1;
+};
+var lcm2 = (a, b) => Math.abs(a / gcd4(a, b) * b);
+function exact(n, d = 1) {
+  if (d < 0) {
+    n = -n;
+    d = -d;
+  }
+  const common = gcd4(n, d);
+  return { n: n / common, d: d / common };
+}
+var add = (a, b) => exact(a.n * b.d + b.n * a.d, a.d * b.d);
+var sub = (a, b) => exact(a.n * b.d - b.n * a.d, a.d * b.d);
+var times = (a, k) => exact(a.n * k, a.d);
+var over = (a, k) => exact(a.n, a.d * k);
+var compare = (a, b) => a.n * b.d - b.n * a.d;
+var valueOf2 = (a) => a.n / a.d;
+var absolute = (a) => ({ n: Math.abs(a.n), d: a.d });
+function unitOf3(raw) {
+  const text6 = typeof raw === "string" && NUMBER_LINE_UNITS.includes(raw) ? raw : "1";
+  if (text6 === "1")
+    return { text: text6, kind: "whole", denominator: 1, places: 0 };
+  if (text6.startsWith("0.")) {
+    const places = text6.length - 2;
+    return { text: text6, kind: "decimal", denominator: 10 ** places, places };
+  }
+  return { text: text6, kind: "fraction", denominator: Number(text6.slice(2)), places: 0 };
+}
+function onUnit(value2, unit5) {
+  if (typeof value2 !== "number" || !Number.isFinite(value2))
+    return void 0;
+  const scaled = value2 * unit5.denominator;
+  const k = Math.round(scaled);
+  return Math.abs(scaled - k) <= UNIT_TOLERANCE + 1e-9 ? exact(k, unit5.denominator) : void 0;
+}
+var exactOf = (value2, unit5) => onUnit(value2, unit5) ?? exact(Math.round((Number(value2) || 0) * unit5.denominator), unit5.denominator);
+function readWrittenNumber(raw) {
+  const how = "write the number as the question writes it, such as 3, \u22122, 0.75, 3/4 or 1 3/4";
+  if (typeof raw !== "string")
+    return { problem: how };
+  const text6 = raw.trim().replace(/[−–]/gu, "-").replace(/／/gu, "/").replace(/\s*\/\s*/gu, "/").replace(/\s+/gu, " ");
+  const sign = (mark) => mark === "-" ? -1 : 1;
+  let match = /^([+-])?(\d+)$/u.exec(text6);
+  if (match)
+    return { value: exact(sign(match[1]) * Number(match[2])), unit: unitOf3("1") };
+  match = /^([+-])?(\d*)\.(\d+)$/u.exec(text6);
+  if (match) {
+    const places = match[3].length;
+    if (places > 3)
+      return { problem: `"${raw}" has more than three decimal places: ${how} (a third is 1/3)` };
+    return { value: exact(sign(match[1]) * Number(`${match[2] || "0"}${match[3]}`), 10 ** places), unit: unitOf3(`0.${"0".repeat(places - 1)}1`) };
+  }
+  match = /^([+-])?(?:(\d+) )?(\d+)\/(\d+)$/u.exec(text6);
+  if (match) {
+    const whole6 = match[2] === void 0 ? 0 : Number(match[2]), numerator = Number(match[3]), denominator = Number(match[4]);
+    if (denominator < 1 || denominator > 24)
+      return { problem: `"${raw}" has a denominator of ${denominator}: a number line cuts a whole into 1 to 24 parts` };
+    if (match[2] !== void 0 && numerator >= denominator)
+      return { problem: `"${raw}" is not a mixed number (its fraction is not less than 1): ${how}` };
+    const value2 = exact(sign(match[1]) * (whole6 * denominator + numerator), denominator);
+    return { value: value2, unit: unitOf3(denominator === 1 ? "1" : `1/${denominator}`) };
+  }
+  return { problem: `"${raw}" is not a number as written: ${how}` };
+}
+function lineUnitOf(numbers) {
+  if (!numbers.length)
+    return unitOf3("1");
+  if (numbers.every((each) => each.unit.kind !== "fraction"))
+    return unitOf3(numbers.reduce((best, each) => each.unit.places > best.places ? each.unit : best, unitOf3("1")).text);
+  const denominator = numbers.reduce((common, each) => lcm2(common, each.unit.kind === "fraction" ? each.unit.denominator : each.value.d), 1);
+  return denominator <= 24 ? unitOf3(denominator === 1 ? "1" : `1/${denominator}`) : void 0;
+}
+var NUMBER_ONLY = /^\s*[+\-−–]?\s*(\d+(\.\d+)?|\.\d+|(\d+\s+)?\d+\s*[/／⁄]\s*\d+)\s*$/u;
+function pointNameOf(raw) {
+  if (typeof raw !== "string" || !raw.trim())
+    return void 0;
+  return NUMBER_ONLY.test(raw) ? void 0 : raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH);
+}
+function readField(raw, unit5, fail4, at2) {
+  if (raw === void 0 || raw === null)
+    return void 0;
+  if (typeof raw === "number")
+    return { value: exactOf(raw, unit5), unit: unit5, held: true };
+  const read = readWrittenNumber(raw);
+  if ("problem" in read)
+    fail4(at2, read.problem);
+  return read;
+}
+function readLineNumbers(args, fields, fail4, at2) {
+  const unit5 = unitOf3(args.unit);
+  const out = { ...args };
+  const places = [];
+  for (const field of fields) {
+    const [name, inner] = field.split(".");
+    if (inner) {
+      const rows = Array.isArray(args[name]) ? args[name].map((row) => ({ ...row })) : void 0;
+      if (!rows)
+        continue;
+      out[name] = rows;
+      rows.forEach((row, index) => {
+        const read = readField(row[inner], unit5, fail4, `${at2}/${name}/${index}/${inner}`);
+        if (read)
+          places.push({ set: (value2) => {
+            row[inner] = value2;
+          }, read });
+      });
+    } else {
+      const read = readField(args[name], unit5, fail4, `${at2}/${name}`);
+      if (read)
+        places.push({ set: (value2) => {
+          out[name] = value2;
+        }, read });
+    }
+  }
+  const line = lineUnitOf(places.map((place5) => place5.read));
+  if (!line)
+    fail4(at2, `the numbers ${places.map((place5) => writeNumber(place5.read.value, place5.read.unit)).join(", ")} need a line cut into more than 24 parts: one number line cannot show them all on its ticks`);
+  for (const place5 of places)
+    if (!place5.read.held)
+      place5.set(valueOf2(place5.read.value));
+  if (places.some((place5) => !place5.read.held))
+    out.unit = line.text;
+  return out;
+}
+function readRowNumbers(args, rowsName, field, fail4, at2) {
+  if (!Array.isArray(args[rowsName]))
+    return args;
+  return {
+    ...args,
+    [rowsName]: args[rowsName].map((row, index) => {
+      const read = readField(row[field], unitOf3(row.unit), fail4, `${at2}/${rowsName}/${index}/${field}`);
+      return read && !read.held ? { ...row, [field]: valueOf2(read.value), unit: read.unit.text } : row;
+    })
+  };
+}
+function writtenText(raw, unit5, mixed = false) {
+  return typeof raw === "number" && Number.isFinite(raw) ? writeNumber(exactOf(raw, unit5), unit5, mixed).replace(/−/gu, "-") : void 0;
+}
+function addressText(args, path) {
+  const [name, rowName, field, ...rest] = path.split(".");
+  const mixed = args.mixed === true;
+  if (rowName === void 0)
+    return writtenText(args[name], unitOf3(args.unit), mixed);
+  if (!field || rest.length || !Array.isArray(args[name]))
+    return void 0;
+  const row = args[name].find((each) => each.name === rowName);
+  if (!row)
+    return void 0;
+  return writtenText(row[field], unitOf3(row.unit ?? args.unit), mixed);
+}
+function unitProblem(value2, unit5, what) {
+  if (typeof value2 !== "number")
+    return void 0;
+  if (onUnit(value2, unit5))
+    return void 0;
+  return `${what} is ${value2}, which is not a whole number of ${unit5.text} (the unit written): write it on its unit, such as ${unit5.kind === "fraction" ? `${(2 / unit5.denominator).toFixed(4)} for 2/${unit5.denominator}` : unit5.text}`;
+}
+function exactPlaces(value2) {
+  let rest = value2.d;
+  let twos = 0, fives = 0;
+  while (rest % 2 === 0) {
+    rest /= 2;
+    twos += 1;
+  }
+  while (rest % 5 === 0) {
+    rest /= 5;
+    fives += 1;
+  }
+  if (rest !== 1)
+    return void 0;
+  const places = Math.max(twos, fives);
+  return places <= 6 ? places : void 0;
+}
+var minus = (text6) => text6.replace("-", "\u2212");
+function decimalText2(value2, most = 6) {
+  const places = Math.min(exactPlaces(value2) ?? most, most);
+  const text6 = valueOf2(value2).toFixed(places).replace(/(\.\d*?)0+$/u, "$1").replace(/\.$/u, "");
+  return text6 === "-0" ? "0" : minus(text6);
+}
+function fractionText(value2, mixed = false, denominator) {
+  if (value2.d === 1)
+    return minus(String(value2.n));
+  const d = denominator !== void 0 && denominator % value2.d === 0 ? denominator : value2.d;
+  const sign = value2.n < 0 ? "\u2212" : "";
+  const size = Math.abs(value2.n) * (d / value2.d);
+  if (mixed && size > d) {
+    const whole6 = Math.floor(size / d), rest = size % d;
+    return `${sign}${whole6} ${rest}/${d}`;
+  }
+  return `${sign}${size}/${d}`;
+}
+function writeNumber(value2, unit5, mixed = false) {
+  if (unit5.kind === "fraction")
+    return fractionText(value2, mixed, unit5.denominator);
+  if (value2.d === 1)
+    return minus(String(value2.n));
+  if (exactPlaces(value2) !== void 0)
+    return decimalText2(value2);
+  return fractionText(value2, mixed);
+}
+function decimalName(value2) {
+  const places = exactPlaces(value2);
+  if (places !== void 0) {
+    const text7 = decimalText2(value2);
+    return { card: text7, fact: text7 };
+  }
+  const text6 = minus(valueOf2(value2).toFixed(3));
+  return { card: `\u2248 ${text6}`, fact: `${text6}\u2026` };
+}
+function percentName(value2) {
+  const hundredfold = times(value2, 100);
+  const places = exactPlaces(hundredfold);
+  if (places !== void 0) {
+    const text7 = `${decimalText2(hundredfold)}%`;
+    return { card: text7, fact: text7 };
+  }
+  const text6 = minus(valueOf2(hundredfold).toFixed(1));
+  return { card: `\u2248 ${text6}%`, fact: `${valueOf2(hundredfold).toFixed(3).replace("-", "\u2212")}\u2026%` };
+}
+var NICE = [1, 2, 5];
+function niceAtLeast(raw) {
+  const power2 = 10 ** Math.floor(Math.log10(raw));
+  for (const factor of [...NICE, 10]) {
+    const candidate = Number((factor * power2).toPrecision(12));
+    if (candidate >= raw * (1 - 1e-9))
+      return candidate;
+  }
+  return Number((10 * power2).toPrecision(12));
+}
+var multipleOf = (value2, step) => Math.abs(value2 / step - Math.round(value2 / step)) <= 1e-9 * Math.max(1, Math.abs(value2 / step));
+function planLineFrame(values, options) {
+  const numbers = values.map(valueOf2);
+  let lo = Math.min(...numbers, options.from ?? Infinity), hi = Math.max(...numbers, options.to ?? -Infinity);
+  if (!Number.isFinite(lo)) {
+    lo = 0;
+    hi = 1;
+  }
+  if (options.fraction) {
+    const parts = values.reduce((common, value2) => lcm2(common, value2.d), 1);
+    let min2 = Math.floor(lo + 1e-9), max2 = Math.ceil(hi - 1e-9);
+    if (max2 <= min2)
+      max2 = min2 + 1;
+    if (min2 > 0 && min2 <= 2)
+      min2 = 0;
+    if (max2 < 0 && max2 >= -2)
+      max2 = 0;
+    const span4 = max2 - min2;
+    const subdivisions2 = parts <= NUMBER_LINE_LIMITS.subdivisions && span4 * parts <= NUMBER_LINE_LIMITS.ticks ? parts : [24, 12, 10, 8, 6, 5, 4, 3, 2].find((count) => parts % count === 0 && span4 * count <= NUMBER_LINE_LIMITS.ticks) ?? 1;
+    if (span4 <= 60) {
+      return { range: { min: min2, max: max2 }, ticks: { step: 1, subdivisions: subdivisions2, labels: "all", format: options.mixed ? "mixed" : "fraction" } };
+    }
+  }
+  const finest = values.reduce((most, value2) => Math.max(most, value2.d), 1);
+  const grid = 1 / finest;
+  const span3 = hi - lo;
+  const step = niceAtLeast(Math.max(span3 / 10, grid, 1e-6));
+  let min = Math.floor(lo / step + 1e-9) * step, max = Math.ceil(hi / step - 1e-9) * step;
+  if (max <= min)
+    max = min + step;
+  if (min > 0 && min <= 2 * step)
+    min = 0;
+  if (max < 0 && max >= -2 * step)
+    max = 0;
+  min = Number(min.toPrecision(12));
+  max = Number(max.toPrecision(12));
+  const subdivisions = [1, 2, 4, 5, 10].find((count) => numbers.every((value2) => multipleOf(value2, step / count)) && (max - min) / (step / count) <= NUMBER_LINE_LIMITS.ticks) ?? ((max - min) / (step / 10) <= NUMBER_LINE_LIMITS.ticks && step / 10 >= grid * (1 - 1e-9) ? 10 : 1);
+  const unit5 = step / subdivisions;
+  const format = options.fraction ? options.mixed ? "mixed" : "fraction" : Number.isInteger(unit5) ? "integer" : "decimal";
+  if (options.fraction && !Number.isInteger(unit5)) {
+    return { range: { min, max }, ticks: { step, subdivisions: 1, labels: "all", format: "integer" } };
+  }
+  return { range: { min, max }, ticks: { step, subdivisions, labels: "all", format } };
+}
+function lineRoom(values, unitStep, least = 2 * unitStep, share = 1 / 4) {
+  const numbers = values.map(valueOf2);
+  const lo = Math.min(...numbers), hi = Math.max(...numbers);
+  const pad6 = Math.max((hi - lo) * share, 2 * unitStep, least);
+  return { from: lo >= 0 ? Math.max(0, lo - pad6) : lo - pad6, to: hi <= 0 ? Math.min(0, hi + pad6) : hi + pad6 };
+}
+function planRoomyFrame(values, unitStep, options, least) {
+  const room2 = lineRoom(values, unitStep, least);
+  const roomy = planLineFrame(values, { ...options, from: Math.min(room2.from, options.from ?? Infinity), to: Math.max(room2.to, options.to ?? -Infinity) });
+  return frameHolds(roomy, values) ? roomy : planLineFrame(values, options);
+}
+var frameUnit = (frame) => (frame.ticks.step ?? 1) / (frame.ticks.subdivisions ?? 1);
+function frameHolds(frame, values) {
+  const unit5 = frameUnit(frame);
+  return values.every((value2) => {
+    const number = valueOf2(value2);
+    return number >= frame.range.min - 1e-9 && number <= frame.range.max + 1e-9 && multipleOf(number, unit5);
+  });
+}
+var frameReaches = (frame, values) => values.every((value2) => valueOf2(value2) >= frame.range.min - 1e-9 && valueOf2(value2) <= frame.range.max + 1e-9);
+function cardValue(value2) {
+  if (value2.d === 1)
+    return value2.n;
+  if (exactPlaces(value2) !== void 0)
+    return Number(valueOf2(value2).toPrecision(12));
+  return `${value2.n}/${value2.d}`;
+}
+function settleLineFrame(values, previous, plan, options = {}) {
+  const planned = plan(values);
+  if (!previous)
+    return { frame: planned, changed: false };
+  const frame = previous;
+  const reaches = frameReaches(frame, values);
+  const least = options.room?.(values);
+  const roomy = !least || frame.range.min <= least.from + 1e-9 && frame.range.max >= least.to - 1e-9;
+  if (reaches && roomy)
+    return { frame, changed: false };
+  const widened = plan(values, frame.range.min, frame.range.max);
+  if (JSON.stringify(widened) === JSON.stringify(frame))
+    return { frame, changed: false };
+  return { frame: widened, changed: true, why: reaches ? "room" : "off" };
+}
+var SETTLE_REASONS = {
+  off: "a number the lesson set lies off the line or between its ticks",
+  room: "a number the lesson set leaves the learner no room on the line"
+};
+function unitLimits(frame, unit5, low = frame.range.min, high = frame.range.max) {
+  const step = 1 / unit5.denominator;
+  const min = Math.ceil(low / step - 1e-9) * step, max = Math.floor(high / step + 1e-9) * step;
+  if (!(max >= min))
+    return void 0;
+  const text6 = (k) => writeNumber(exact(k, unit5.denominator), unit5).replace(/−/gu, "-");
+  return {
+    type: "number",
+    min: Number(min.toPrecision(12)),
+    max: Number(max.toPrecision(12)),
+    step: Number(step.toPrecision(12)),
+    // As text on the unit, for what Coach tells a later section (0.333… is 1/3).
+    written: { min: text6(Math.round(min / step)), max: text6(Math.round(max / step)), step: text6(1) }
+  };
+}
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-steps-component.js
+var NUMBER_LINE_STEPS_COMPONENT_ID = "math/number_line_steps";
+var NUMBER_LINE_STEPS_COMPONENT_FEATURE = "plugin:math/number-line-steps@1";
+var STEP_UNKNOWNS = ["end", "start", "move"];
+var VIAS = ["direct", "next_ten", "next_whole"];
+var SIGNATURE17 = [
+  { name: "unknown", meaning: "the number the question asks for: end (the start and moves are given), start (the end and moves are given) or move (the start and end are given; the program works out the one move)", type: "choice", required: true, allowed: { choices: STEP_UNKNOWNS }, access: "hidden" },
+  { name: "start", meaning: "where the path starts", type: "exact", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "move"] } },
+  { name: "end", meaning: "where the path ends", type: "exact", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["start", "move"] } },
+  {
+    name: "moves",
+    meaning: "the moves in order, one to four, each its own amount: + adds, - subtracts",
+    type: "rows",
+    required: false,
+    allowed: { min_rows: 1, max_rows: 4 },
+    access: "hidden",
+    required_when: { parameter: "unknown", in: ["end", "start"] },
+    rows: { fields: [
+      { name: "by", meaning: "the move: a positive amount adds, a negative one subtracts; never 0", type: "exact", required: true, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable" },
+      { name: "label", meaning: 'a word for the move written over its jump ("tens"); the program writes its amount when there is none', type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
+    ] }
+  },
+  { name: "via", meaning: "how a move is drawn: direct (one jump), next_ten (a move past a ten is drawn as two jumps, to that ten and the rest) or next_whole (the same at a whole number)", type: "choice", required: false, default: "direct", allowed: { choices: VIAS }, access: "hidden" },
+  { name: "unit", meaning: "the unit the line is cut in: the program's, from the numbers as written (6/8 on eighths, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
+  { name: "mixed", meaning: "fractions past 1 written as mixed numbers (1 1/2), else as improper fractions (3/2)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "shown", meaning: "how many moves are drawn, the first ones in order, so a lesson can draw the path one move at a time; all when left out. The line is planned for every move, so it keeps its size", type: "integer", required: false, allowed: { min: 0, max: 4 }, access: "adjustable" },
+  { name: "reveal", meaning: "the unknown written; off, it is ? (the path is still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
+];
+var rowsOf8 = (args) => Array.isArray(args.moves) ? args.moves : [];
+var unknownOf = (args) => STEP_UNKNOWNS.includes(String(args.unknown)) ? args.unknown : "end";
+var shownOf6 = (args, moves) => Math.min(moves, Math.max(0, Math.round(typeof args.shown === "number" && Number.isFinite(args.shown) ? args.shown : moves)));
+var labelOf = (raw) => typeof raw === "string" && raw.trim() ? raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH) : void 0;
+function moveLabelHolds(args, frame, index) {
+  const own = rowsOf8(args)[index];
+  const labelled = frame.labelled?.[String(own?.name)];
+  if (!own || !labelled)
+    return false;
+  return compare(exactOf(own.by, stepPath(args).unit), exact(labelled[0], labelled[1])) === 0;
+}
+function labelledOf(args, previous) {
+  if (previous)
+    return previous.labelled;
+  const unit5 = unitOf3(args.unit);
+  const entries = rowsOf8(args).filter((row) => labelOf(row.label)).map((row) => {
+    const by = exactOf(row.by, unit5);
+    return [String(row.name), [by.n, by.d]];
+  });
+  return entries.length ? Object.fromEntries(entries) : void 0;
+}
+function boundary(from, by, size) {
+  const target = add(from, by);
+  const forward = by.n > 0;
+  const f = valueOf2(from) / size;
+  const next = forward ? Math.floor(f + 1e-9) + 1 : Math.ceil(f - 1e-9) - 1;
+  const mark = exact(next * size);
+  return forward ? compare(mark, target) < 0 ? mark : void 0 : compare(mark, target) > 0 ? mark : void 0;
+}
+function stepPath(args) {
+  const unit5 = unitOf3(args.unit);
+  const unknown = unknownOf(args);
+  let start, end, moves;
+  if (unknown === "move") {
+    start = exactOf(args.start, unit5);
+    end = exactOf(args.end, unit5);
+    moves = [sub(end, start)];
+  } else {
+    moves = rowsOf8(args).map((row) => exactOf(row.by, unit5));
+    const total = moves.reduce(add, exact(0));
+    if (unknown === "end") {
+      start = exactOf(args.start, unit5);
+      end = add(start, total);
+    } else {
+      end = exactOf(args.end, unit5);
+      start = sub(end, total);
+    }
+  }
+  const via = String(args.via ?? "direct");
+  const size = via === "next_ten" ? 10 : via === "next_whole" ? 1 : 0;
+  const jumps = [];
+  const landings2 = [];
+  let at2 = start;
+  moves.forEach((by, move) => {
+    const mark = size && by.n !== 0 ? boundary(at2, by, size) : void 0;
+    if (mark) {
+      const first = sub(mark, at2);
+      jumps.push({ from: at2, by: first, move, piece: 0 });
+      landings2.push(mark);
+      jumps.push({ from: mark, by: sub(by, first), move, piece: 1 });
+    } else {
+      jumps.push({ from: at2, by, move, piece: 0 });
+    }
+    at2 = add(at2, by);
+    landings2.push(at2);
+  });
+  return { unit: unit5, unknown, start, end, moves, jumps, landings: landings2 };
+}
+var signed = (value2, unit5, mixed) => value2.n < 0 ? writeNumber(value2, unit5, mixed) : `+${writeNumber(value2, unit5, mixed)}`;
+function stepSentence(path, mixed, hide) {
+  const write2 = (value2) => writeNumber(value2, path.unit, mixed);
+  const term = (by) => by.n < 0 ? ` \u2212 ${write2({ n: -by.n, d: by.d })}` : ` + ${write2(by)}`;
+  const parts = hide === "move" ? [path.moves[0].n < 0 ? " \u2212 ?" : " + ?"] : path.jumps.map((jump) => term(jump.by));
+  return `${hide === "start" ? "?" : write2(path.start)}${parts.join("")} = ${hide === "end" ? "?" : write2(path.end)}`;
+}
+function frameValues(path) {
+  return [path.start, ...path.landings];
+}
+var planFor = (fraction3, mixed, unit5) => (values, from, to) => planRoomyFrame(values, 1 / unit5.denominator, { fraction: fraction3, mixed, ...from !== void 0 ? { from } : {}, ...to !== void 0 ? { to } : {} });
+function settle17(args, previous, lesson) {
+  const own = lesson ?? args;
+  const path = stepPath(own);
+  const plan = planFor(path.unit.kind === "fraction", own.mixed === true, path.unit);
+  const labelled = labelledOf(own, previous);
+  const { labelled: _carried, ...line } = previous ?? {};
+  const { frame, changed, why } = settleLineFrame(frameValues(path), previous ? line : void 0, plan, { room: (values) => lineRoom(values, 1 / path.unit.denominator, void 0, 0) });
+  const kept = { ...frame, ...labelled ? { labelled } : {} };
+  const records = typeof own.shown === "number" && own.shown > path.moves.length ? [{ field: "shown", from: { shown: own.shown }, to: { shown: path.moves.length }, reason: "more moves shown than there are: every move is drawn" }] : [];
+  if (!changed)
+    return { frame: kept, records };
+  return { frame: kept, records: [{ field: "range", from: structuredClone(line), to: frame, reason: SETTLE_REASONS[why ?? "off"] }, ...records] };
+}
+function limits17(args, frameJson, address) {
+  const frame = frameJson;
+  const path = stepPath(args);
+  const { min, max } = frame.range;
+  const values = frameValues(path).map(valueOf2);
+  const name = address.row ? address.row.field.name : address.parameter.name;
+  if (name === "reveal")
+    return { type: "boolean" };
+  if (name === "shown")
+    return { type: "integer", min: 0, max: path.moves.length };
+  if (name === path.unknown)
+    return void 0;
+  if (name === "start" || name === "end") {
+    if (path.unknown === "move") {
+      const other = valueOf2(name === "start" ? path.end : path.start);
+      const limitsAll = unitLimits(frame, path.unit, min, max);
+      if (!limitsAll)
+        return void 0;
+      const step = limitsAll.step;
+      const forward = name === "start" ? other > valueOf2(path.start) : valueOf2(path.end) > other;
+      return name === "start" ? forward ? unitLimits(frame, path.unit, min, other - step) : unitLimits(frame, path.unit, other + step, max) : forward ? unitLimits(frame, path.unit, other + step, max) : unitLimits(frame, path.unit, min, other - step);
+    }
+    const anchor = valueOf2(name === "start" ? path.start : path.end);
+    const low = min - (Math.min(...values) - anchor), high = max - (Math.max(...values) - anchor);
+    return unitLimits(frame, path.unit, low, high);
+  }
+  if (name === "by" && address.row) {
+    const index = rowsOf8(args).findIndex((row) => row.name === address.row.name);
+    if (index < 0)
+      return void 0;
+    const by = valueOf2(path.moves[index]);
+    const before = landingIndexBefore(path, index);
+    const later = path.unknown === "end";
+    const shifted2 = (later ? path.landings.slice(before) : [path.start, ...path.landings.slice(0, before)]).map(valueOf2);
+    const deltaLow = later ? Math.max(...shifted2.map((value2) => min - value2)) : Math.max(...shifted2.map((value2) => value2 - max));
+    const deltaHigh = later ? Math.min(...shifted2.map((value2) => max - value2)) : Math.min(...shifted2.map((value2) => value2 - min));
+    const step = 1 / path.unit.denominator;
+    const low = by > 0 ? Math.max(step, by + deltaLow) : by + deltaLow;
+    const high = by > 0 ? by + deltaHigh : Math.min(-step, by + deltaHigh);
+    return unitLimits(frame, path.unit, low, high);
+  }
+  return void 0;
+}
+function landingIndexBefore(path, index) {
+  return path.jumps.filter((jump) => jump.move < index).length;
+}
+function valid7(args) {
+  const unit5 = unitOf3(args.unit);
+  const unknown = unknownOf(args);
+  for (const name of ["start", "end"]) {
+    const problem = unitProblem(args[name], unit5, `'${name}'`);
+    if (problem)
+      return { reason: problem };
+  }
+  for (const [index, row] of rowsOf8(args).entries()) {
+    const problem = unitProblem(row.by, unit5, `move ${index + 1}`);
+    if (problem)
+      return { reason: problem };
+    if (typeof row.by === "number" && exactOf(row.by, unit5).n === 0)
+      return { reason: `move ${index + 1} is 0: every move adds or subtracts an amount` };
+  }
+  if (unknown === "move" && typeof args.start === "number" && typeof args.end === "number" && compare(exactOf(args.start, unit5), exactOf(args.end, unit5)) === 0) {
+    return { reason: "the start and the end are the same number: there is no move to find" };
+  }
+  const path = stepPath(args);
+  if ([path.start, ...path.landings].some((value2) => Math.abs(valueOf2(value2)) > NUMBER_LINE_MAGNITUDE))
+    return { reason: `a landing is past \xB1${NUMBER_LINE_MAGNITUDE}` };
+  return true;
+}
+function deriveSteps(args, frameJson) {
+  const frame = frameJson;
+  const path = stepPath(args);
+  const mixed = args.mixed === true;
+  const reveal = args.reveal !== false;
+  const hide = reveal ? void 0 : path.unknown;
+  const shown = shownOf6(args, path.moves.length);
+  const whole6 = shown === path.moves.length;
+  const drawnJumps = path.jumps.filter((jump) => jump.move < shown);
+  const reached = drawnJumps.length ? add(drawnJumps.at(-1).from, drawnJumps.at(-1).by) : path.start;
+  const points = [
+    { as: "start", value: cardValue(path.start), ...hide === "start" ? { label: "?" } : {} },
+    ...whole6 ? [{ as: "end", value: cardValue(path.end), ...hide === "end" ? { label: "?" } : {} }] : drawnJumps.length ? [{ as: "reached", value: cardValue(reached), ...hide === "start" ? { label: "?" } : {} }] : []
+  ];
+  const rows = rowsOf8(args);
+  const jumps = drawnJumps.map((jump, index) => {
+    const own = moveLabelHolds(args, frameJson, jump.move) ? labelOf(rows[jump.move]?.label) : void 0;
+    const split = path.jumps.some((other) => other !== jump && other.move === jump.move);
+    const text6 = hide === "move" ? "?" : own && !split ? own : signed(jump.by, path.unit, mixed);
+    return { as: `j${index + 1}`, from: cardValue(jump.from), by: cardValue(jump.by), label: text6 };
+  });
+  const turns = path.moves.some((move) => move.n > 0) && path.moves.some((move) => move.n < 0);
+  const most = path.moves.length * (String(args.via ?? "direct") === "direct" ? 1 : 2);
+  const hidden = hide === "start" ? [valueOf2(path.start)] : hide === "end" ? [valueOf2(path.end)] : [];
+  const line = {
+    ...typeof args.title === "string" ? { title: args.title } : {},
+    range: { ...frame.range },
+    ticks: { ...frame.ticks },
+    points,
+    jumps
+  };
+  const view = { reserve: { lanes: turns ? most : 1, tick_rows: 2, name_rows: 1 }, ...hidden.length ? { hidden } : {} };
+  return { line, view, caption: whole6 ? stepSentence(path, mixed, hide) : partialSentence(path, shown, mixed, hide) };
+}
+function partialSentence(path, shown, mixed, hide) {
+  const write2 = (value2) => writeNumber(value2, path.unit, mixed);
+  const jumps = path.jumps.filter((jump) => jump.move < shown);
+  const start = hide === "start" ? "?" : write2(path.start);
+  if (!jumps.length)
+    return start;
+  const term = (by) => by.n < 0 ? ` \u2212 ${write2({ n: -by.n, d: by.d })}` : ` + ${write2(by)}`;
+  const reached = add(jumps.at(-1).from, jumps.at(-1).by);
+  return `${start}${jumps.map((jump) => term(jump.by)).join("")} = ${hide === "start" ? "?" : write2(reached)}`;
+}
+function facts16(args) {
+  const path = stepPath(args);
+  const mixed = args.mixed === true;
+  const write2 = (value2) => writeNumber(value2, path.unit, mixed);
+  const sentence = stepSentence(path, mixed);
+  return [
+    { name: "start", value: valueOf2(path.start), text: write2(path.start), meaning: "where the path starts" },
+    { name: "end", value: valueOf2(path.end), text: write2(path.end), meaning: "where the path ends" },
+    ...path.moves.map((move, index) => ({ name: `move_${index + 1}`, value: valueOf2(move), text: signed(move, path.unit, mixed), meaning: `move ${index + 1}` })),
+    ...path.landings.map((landing, index) => ({ name: `landing_${index + 1}`, value: valueOf2(landing), text: write2(landing), meaning: `where jump ${index + 1} lands` })),
+    { name: "sentence", value: sentence, text: sentence, meaning: "the path as a sum, each jump drawn as its own term" }
+  ];
+}
+var NUMBER_LINE_STEPS_COMPONENT = {
+  id: NUMBER_LINE_STEPS_COMPONENT_ID,
+  major: 1,
+  feature: NUMBER_LINE_STEPS_COMPONENT_FEATURE,
+  plugin: { id: "math", version: NUMBER_LINE_COMPONENTS_PLUGIN_VERSION },
+  meaning: "a path of one to four jumps on a number line, each its own amount; the program works out the landings, the unknown and the sum",
+  signature: SIGNATURE17,
+  labels: { start: "\u8D77\u70B9", end: "\u7EC8\u70B9", moves: "\u6BCF\u4E00\u6B65", "moves.*": "\u7B2C {n} \u6B65", shown: "\u753B\u51FA\u7684\u6B65\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: valid7,
+  settle: settle17,
+  limits: limits17,
+  derive: deriveSteps,
+  labelHolds: (args, frame, parameter, index) => parameter !== "moves" || moveLabelHolds(args, frame, index),
+  // `shown` left out is every move: the control and a lesson's reveal start from there (the ratio table's precedent).
+  unset: (args, address) => address.parameter.name === "shown" ? stepPath(args).moves.length : void 0,
+  written: {
+    read: (args, fail4, at2) => readLineNumbers(args, ["start", "end", "moves.by"], fail4, at2),
+    text: addressText
+  },
+  facts: facts16
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-skips-component.js
+var NUMBER_LINE_SKIPS_COMPONENT_ID = "math/number_line_skips";
+var NUMBER_LINE_SKIPS_COMPONENT_FEATURE = "plugin:math/number-line-skips@1";
+var SKIPS_MAX_COUNT = 24;
+var SKIP_UNKNOWNS = ["end", "count", "size"];
+var SIGNATURE18 = [
+  { name: "unknown", meaning: "the number the question asks for: end (the jump size and count are given), count (the start, end and jump size are given: how many jumps) or size (the start, end and count are given: how big each jump is)", type: "choice", required: true, allowed: { choices: SKIP_UNKNOWNS }, access: "hidden" },
+  { name: "start", meaning: "where the jumps start", type: "exact", required: false, default: 0, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable" },
+  { name: "size", meaning: "how big each jump is, more than 0", type: "exact", required: false, allowed: { min: 0, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "count"] } },
+  { name: "count", meaning: `how many jumps, 1 to ${SKIPS_MAX_COUNT}`, type: "integer", required: false, allowed: { min: 1, max: SKIPS_MAX_COUNT }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "size"] } },
+  { name: "end", meaning: "where the jumps end", type: "exact", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["count", "size"] } },
+  { name: "direction", meaning: "which way the jumps go: forward (adding) or back (subtracting)", type: "choice", required: false, allowed: { choices: ["forward", "back"] }, access: "hidden", required_when: { parameter: "unknown", equals: "end" } },
+  { name: "unit", meaning: "the unit the line is cut in: the program's, from the numbers as written (6/8 on eighths, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
+  { name: "mixed", meaning: "fractions past 1 written as mixed numbers (1 1/2), else as improper fractions (3/2)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "reveal", meaning: "the unknown written; off, it is ? (the jumps are still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
+];
+var unknownOf2 = (args) => SKIP_UNKNOWNS.includes(String(args.unknown)) ? args.unknown : "end";
+function skipsOf(args) {
+  const unit5 = unitOf3(args.unit);
+  const unknown = unknownOf2(args);
+  const start = exactOf(args.start ?? 0, unit5);
+  if (unknown === "end") {
+    const size = absolute(exactOf(args.size, unit5));
+    const count2 = Math.max(1, Math.min(SKIPS_MAX_COUNT, Math.round(Number(args.count) || 1)));
+    const step2 = args.direction === "back" ? { n: -size.n, d: size.d } : size;
+    const end2 = add(start, times(step2, count2));
+    return { unit: unit5, unknown, start, size, step: step2, count: count2, reached: end2, remainder: exact(0), end: end2 };
+  }
+  const end = exactOf(args.end, unit5);
+  const distance = sub(end, start);
+  const sign = distance.n < 0 ? -1 : 1;
+  if (unknown === "count") {
+    const size = absolute(exactOf(args.size, unit5));
+    const step2 = sign < 0 ? { n: -size.n, d: size.d } : size;
+    const whole6 = size.n === 0 ? 0 : Math.floor(valueOf2(absolute(distance)) / valueOf2(size) + 1e-9);
+    const count2 = Math.min(SKIPS_MAX_COUNT, whole6);
+    const reached = add(start, times(step2, count2));
+    return { unit: unit5, unknown, start, size, step: step2, count: count2, reached, remainder: absolute(sub(end, reached)), end };
+  }
+  const count = Math.max(1, Math.min(SKIPS_MAX_COUNT, Math.round(Number(args.count) || 1)));
+  const step = over(distance, count);
+  return { unit: unit5, unknown, start, size: absolute(step), step, count, reached: end, remainder: exact(0), end };
+}
+function skipSentence(skips, mixed, remainder = "r", hide = false) {
+  const write2 = (value2) => writeNumber(value2, skips.unit, mixed);
+  const distance = absolute(sub(skips.end, skips.start));
+  if (skips.unknown === "end") {
+    const from = skips.start.n === 0 ? "" : `${write2(skips.start)} ${skips.step.n < 0 ? "\u2212" : "+"} `;
+    const result = skips.start.n === 0 ? write2(absolute(skips.end)) : write2(skips.end);
+    return `${from}${skips.count} \xD7 ${write2(skips.size)} = ${hide ? "?" : result}`;
+  }
+  if (skips.unknown === "count") {
+    const rest = skips.remainder.n === 0 ? "" : ` ${remainder} ${hide ? "?" : write2(skips.remainder)}`;
+    return `${write2(distance)} \xF7 ${write2(skips.size)} = ${hide ? "?" : skips.count}${rest}`;
+  }
+  return `${write2(distance)} \xF7 ${skips.count} = ${hide ? "?" : write2(skips.size)}`;
+}
+var leastRoom = (skips) => Math.max(skips.count / skips.unit.denominator, valueOf2(skips.size));
+var planFor2 = (fraction3, mixed, unit5, least) => (values, from, to) => planRoomyFrame(values, 1 / unit5.denominator, { fraction: fraction3, mixed, ...from !== void 0 ? { from } : {}, ...to !== void 0 ? { to } : {} }, least);
+var landings = (skips) => Array.from({ length: skips.count + 1 }, (_, index) => add(skips.start, times(skips.step, index)));
+function settle18(args, previous, lesson) {
+  const own = lesson ?? args;
+  const skips = skipsOf(own);
+  const values = [...landings(skips), skips.end];
+  const fraction3 = skips.unit.kind === "fraction" || exactPlaces(skips.step) === void 0;
+  const { frame, changed, why } = settleLineFrame(values, previous, planFor2(fraction3, own.mixed === true, skips.unit, leastRoom(skips)), { room: (each) => lineRoom(each, 1 / skips.unit.denominator, leastRoom(skips), 0) });
+  if (!changed)
+    return { frame, records: [] };
+  return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason: SETTLE_REASONS[why ?? "off"] }] };
+}
+function limits18(args, frameJson, address) {
+  const frame = frameJson;
+  const skips = skipsOf(args);
+  const { min, max } = frame.range;
+  const name = address.parameter.name;
+  const step = 1 / skips.unit.denominator;
+  if (name === "reveal")
+    return { type: "boolean" };
+  const start = valueOf2(skips.start);
+  const forward = skips.step.n >= 0;
+  const room2 = forward ? max - start : start - min;
+  if (skips.unknown === "end") {
+    const size = valueOf2(skips.size);
+    if (name === "start") {
+      const span3 = size * skips.count;
+      return forward ? unitLimits(frame, skips.unit, min, max - span3) : unitLimits(frame, skips.unit, min + span3, max);
+    }
+    if (name === "size")
+      return unitLimits(frame, skips.unit, step, room2 / skips.count);
+    if (name === "count")
+      return { type: "integer", min: 1, max: Math.max(1, Math.min(SKIPS_MAX_COUNT, Math.floor(room2 / size + 1e-9))) };
+    return void 0;
+  }
+  const end = valueOf2(skips.end);
+  const distance = Math.abs(end - start);
+  if (skips.unknown === "count") {
+    const size = valueOf2(skips.size);
+    if (name === "size")
+      return unitLimits(frame, skips.unit, Math.max(step, distance / SKIPS_MAX_COUNT), Math.max(step, distance));
+    if (name === "start")
+      return end > start ? unitLimits(frame, skips.unit, Math.max(min, end - size * SKIPS_MAX_COUNT), end - size) : unitLimits(frame, skips.unit, end + size, Math.min(max, end + size * SKIPS_MAX_COUNT));
+    if (name === "end")
+      return end > start ? unitLimits(frame, skips.unit, start + size, Math.min(max, start + size * SKIPS_MAX_COUNT)) : unitLimits(frame, skips.unit, Math.max(min, start - size * SKIPS_MAX_COUNT), start - size);
+    return void 0;
+  }
+  if (name === "count")
+    return { type: "integer", min: 1, max: SKIPS_MAX_COUNT };
+  if (name === "start")
+    return end > start ? unitLimits(frame, skips.unit, min, end - step) : unitLimits(frame, skips.unit, end + step, max);
+  if (name === "end")
+    return end > start ? unitLimits(frame, skips.unit, start + step, max) : unitLimits(frame, skips.unit, min, start - step);
+  return void 0;
+}
+function valid8(args) {
+  const unit5 = unitOf3(args.unit);
+  const unknown = unknownOf2(args);
+  for (const name of ["start", "size", "end"]) {
+    const problem = unitProblem(args[name], unit5, `'${name}'`);
+    if (problem)
+      return { reason: problem };
+  }
+  if (typeof args.size === "number" && exactOf(args.size, unit5).n <= 0)
+    return { reason: "'size' is more than 0: a jump moves" };
+  if (unknown !== "end" && typeof args.end === "number" && compare(exactOf(args.end, unit5), exactOf(args.start ?? 0, unit5)) === 0) {
+    return { reason: "the start and the end are the same number: there are no jumps between them" };
+  }
+  if (unknown === "count" && typeof args.size === "number" && typeof args.end === "number") {
+    const distance = Math.abs(valueOf2(exactOf(args.end, unit5)) - valueOf2(exactOf(args.start ?? 0, unit5)));
+    const size = valueOf2(exactOf(args.size, unit5));
+    if (size > distance + 1e-9)
+      return { reason: `a jump of ${args.size} is longer than the way from the start to the end: no whole jump fits` };
+    if (distance / size > SKIPS_MAX_COUNT + 1e-9)
+      return { reason: `that is more than ${SKIPS_MAX_COUNT} jumps: a card draws at most ${SKIPS_MAX_COUNT}` };
+  }
+  const skips = skipsOf(args);
+  if ([skips.start, skips.end].some((value2) => Math.abs(valueOf2(value2)) > NUMBER_LINE_MAGNITUDE))
+    return { reason: `the end is past \xB1${NUMBER_LINE_MAGNITUDE}` };
+  return true;
+}
+function deriveSkips(args, frameJson) {
+  const frame = frameJson;
+  const skips = skipsOf(args);
+  const mixed = args.mixed === true;
+  const reveal = args.reveal !== false;
+  const write2 = (value2) => writeNumber(value2, skips.unit, mixed);
+  const stops = landings(skips);
+  const hopText = !reveal && skips.unknown === "size" ? "?" : `${skips.step.n < 0 ? "\u2212" : "+"}${write2(skips.size)}`;
+  const jumps = stops.slice(0, -1).map((from, index) => ({
+    as: `h${index + 1}`,
+    from: cardValue(from),
+    by: cardValue(skips.step),
+    ...index === 0 || skips.count <= 12 ? { label: hopText } : {}
+  }));
+  if (skips.remainder.n !== 0) {
+    jumps.push({ as: "rest", from: cardValue(skips.reached), by: cardValue(sub(skips.end, skips.reached)), label: !reveal ? "?" : write2(skips.remainder) });
+  }
+  const hideEnd = !reveal && skips.unknown === "end";
+  const points = [
+    { as: "start", value: cardValue(skips.start) },
+    { as: "end", value: cardValue(skips.end), ...hideEnd ? { label: "?" } : {} }
+  ];
+  const line = {
+    ...typeof args.title === "string" ? { title: args.title } : {},
+    range: { ...frame.range },
+    ticks: { ...frame.ticks },
+    points,
+    jumps
+  };
+  const view = { reserve: { lanes: 1, tick_rows: 2, name_rows: 1 }, ...hideEnd ? { hidden: [valueOf2(skips.end)] } : {} };
+  return { line, view, caption: skipSentence(skips, mixed, "{remainder}", !reveal) };
+}
+function facts17(args) {
+  const skips = skipsOf(args);
+  const mixed = args.mixed === true;
+  const write2 = (value2) => writeNumber(value2, skips.unit, mixed);
+  const sentence = skipSentence(skips, mixed);
+  return [
+    { name: "start", value: valueOf2(skips.start), text: write2(skips.start), meaning: "where the jumps start" },
+    { name: "size", value: valueOf2(skips.size), text: write2(skips.size), meaning: "how big each jump is" },
+    { name: "count", value: skips.count, text: String(skips.count), meaning: "how many whole jumps" },
+    { name: "end", value: valueOf2(skips.end), text: write2(skips.end), meaning: "where the jumps end" },
+    ...skips.remainder.n !== 0 ? [{ name: "remainder", value: valueOf2(skips.remainder), text: write2(skips.remainder), meaning: "what is left past the last whole jump, short of the end" }] : [],
+    { name: "sentence", value: sentence, text: sentence, meaning: "the jumps as a multiplication or division (r: what is left)" }
+  ];
+}
+var NUMBER_LINE_SKIPS_COMPONENT = {
+  id: NUMBER_LINE_SKIPS_COMPONENT_ID,
+  major: 1,
+  feature: NUMBER_LINE_SKIPS_COMPONENT_FEATURE,
+  plugin: { id: "math", version: NUMBER_LINE_COMPONENTS_PLUGIN_VERSION },
+  meaning: "equal jumps from a start on a number line; given two of the jump size, the count and the end, the program works out the third and every landing",
+  signature: SIGNATURE18,
+  labels: { start: "\u8D77\u70B9", size: "\u6BCF\u6B21\u8DF3\u591A\u5C11", count: "\u8DF3\u51E0\u6B21", end: "\u7EC8\u70B9", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: valid8,
+  settle: settle18,
+  limits: limits18,
+  derive: deriveSkips,
+  written: {
+    read: (args, fail4, at2) => readLineNumbers(args, ["start", "size", "end"], fail4, at2),
+    text: addressText
+  },
+  facts: facts17
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-points-component.js
+var NUMBER_LINE_POINTS_COMPONENT_ID = "math/number_line_points";
+var NUMBER_LINE_POINTS_COMPONENT_FEATURE = "plugin:math/number-line-points@1";
+var POINTS_MAGNITUDE = 1e7;
+var SHOWS = ["none", "order", "gaps", "from_zero"];
+var SIGNATURE19 = [
+  {
+    name: "values",
+    meaning: "the numbers, two to eight, each a point on the line",
+    type: "rows",
+    required: true,
+    allowed: { min_rows: 2, max_rows: 8 },
+    access: "hidden",
+    rows: { fields: [
+      { name: "value", meaning: "the number", type: "exact", required: true, allowed: { min: -POINTS_MAGNITUDE, max: POINTS_MAGNITUDE }, access: "adjustable" },
+      { name: "unit", meaning: "the unit the number is written on: the program's, from the number as written (6/8 on eighths, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
+      { name: "label", meaning: "what the point stands for (Ana, impossible), written over it; the program writes the number, so a label that is only a number is not drawn", type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
+    ] }
+  },
+  { name: "show", meaning: "what the program works out and draws: none, order (the numbers from least to greatest under the line), gaps (the difference between each two neighbours) or from_zero (each number's distance from 0); the lesson may switch it later (the points first, then their order or distances), and the learner cannot", type: "choice", required: false, default: "none", allowed: { choices: SHOWS }, access: "adjustable" },
+  { name: "zoom", meaning: "a second line under the first: the stretch between two ticks around the first number, magnified into ten parts", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "mixed", meaning: "fractions past 1 written as mixed numbers (1 1/2), else as improper fractions (3/2)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "reveal", meaning: "the order, gaps or distances written; off, they are ? (the points are still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
+];
+var rowsOf9 = (args) => Array.isArray(args.values) ? args.values : [];
+var labelOf2 = pointNameOf;
+var pointsOf2 = (args) => rowsOf9(args).map((row) => {
+  const unit5 = unitOf3(row.unit);
+  const label2 = labelOf2(row.label);
+  return { value: exactOf(row.value, unit5), unit: unit5, ...label2 ? { label: label2 } : {} };
+});
+var writeOf = (point, mixed) => writeNumber(point.value, point.unit, mixed);
+function pointOrder(points) {
+  const sorted = points.map((_, index) => index).sort((a, b) => compare(points[a].value, points[b].value) || a - b);
+  return sorted.map((point, place5) => ({ point, equal: place5 > 0 && compare(points[sorted[place5 - 1]].value, points[point].value) === 0 }));
+}
+function orderText(points, mixed) {
+  return pointOrder(points).map(({ point, equal }, place5) => `${place5 ? equal ? " = " : " < " : ""}${writeOf(points[point], mixed)}`).join("");
+}
+function coarseOf(unit5) {
+  return unit5.kind === "fraction" ? exact(1) : exact(10, unit5.denominator);
+}
+var floorTo = (value2, grid) => exact(Math.floor(valueOf2(value2) / valueOf2(grid) + 1e-9) * grid.n, grid.d);
+function planFor3(points, args) {
+  const fraction3 = points.some((point) => point.unit.kind === "fraction");
+  return (values, from, to) => planLineFrame(values, {
+    fraction: fraction3,
+    mixed: args.mixed === true,
+    ...args.show === "from_zero" ? { from: Math.min(0, from ?? 0), to: Math.max(0, to ?? 0) } : { ...from !== void 0 ? { from } : {}, ...to !== void 0 ? { to } : {} }
+  });
+}
+function frameValues2(points, args) {
+  const values = [...points.map((point) => point.value), ...args.show === "from_zero" ? [exact(0)] : []];
+  const first = points[0];
+  if (args.zoom !== true || !first)
+    return values;
+  const grid = coarseOf(first.unit);
+  const decade = times(grid, 10);
+  const low = floorTo(first.value, decade);
+  return [low, add(low, decade), floorTo(first.value, grid), ...values.slice(1)];
+}
+function settle19(args, previous, lesson) {
+  const own = lesson ?? args;
+  const points = pointsOf2(own);
+  const { frame, changed } = settleLineFrame(frameValues2(points, own), previous, planFor3(points, own));
+  if (!changed)
+    return { frame, records: [] };
+  const reason = own.show === "from_zero" && previous && !onLine(previous, 0) ? "the distances from 0 need 0 on the line" : "a number the lesson set lies off the line";
+  return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason }] };
+}
+var onLine = (frame, value2) => {
+  const range = frame.range;
+  return Boolean(range) && value2 >= range.min && value2 <= range.max;
+};
+function limits19(args, frameJson, address) {
+  const frame = frameJson;
+  if (address.parameter.name === "reveal")
+    return { type: "boolean" };
+  if (address.row?.field.name === "value") {
+    const row = rowsOf9(args).find((candidate) => candidate.name === address.row.name);
+    return unitLimits(frame, unitOf3(row?.unit));
+  }
+  return void 0;
+}
+function valid9(args) {
+  for (const [index, row] of rowsOf9(args).entries()) {
+    const problem = unitProblem(row.value, unitOf3(row.unit), `number ${index + 1}`);
+    if (problem)
+      return { reason: problem };
+  }
+  const values = pointsOf2(args).map((point) => valueOf2(point.value));
+  if (Math.max(...values) - Math.min(...values) > 1e6)
+    return { reason: "the numbers are more than 1,000,000 apart: one line cannot hold them" };
+  return true;
+}
+function magnifier(points, mixed) {
+  const first = points[0];
+  if (!first)
+    return void 0;
+  const grid = coarseOf(first.unit);
+  const from = floorTo(first.value, grid);
+  const to = add(from, grid);
+  const fraction3 = first.unit.kind === "fraction";
+  const row = {
+    range: { min: valueOf2(from), max: valueOf2(to) },
+    ticks: { step: valueOf2(grid), subdivisions: fraction3 ? first.unit.denominator : 10, labels: "all", format: fraction3 ? mixed ? "mixed" : "fraction" : "decimal" },
+    points: [{ as: "zoomed", value: cardValue(first.value), label: first.label ?? writeOf(first, mixed) }]
+  };
+  return { row, from: valueOf2(from), to: valueOf2(to) };
+}
+function derivePoints(args, frameJson) {
+  const frame = frameJson;
+  const points = pointsOf2(args);
+  const mixed = args.mixed === true;
+  const reveal = args.reveal !== false;
+  const show = SHOWS.includes(String(args.show)) ? String(args.show) : "none";
+  const drawn = points.map((point, index) => ({ as: `p${index + 1}`, value: cardValue(point.value), label: point.label ?? writeOf(point, mixed) }));
+  const jumps = [];
+  const order = pointOrder(points);
+  if (show === "gaps") {
+    order.forEach(({ point }, place5) => {
+      if (place5 === 0)
+        return;
+      const before = points[order[place5 - 1].point], here = points[point];
+      const gap = sub(here.value, before.value);
+      if (gap.n === 0)
+        return;
+      jumps.push({ as: `g${place5}`, from: cardValue(before.value), by: cardValue(gap), label: reveal ? writeNumber(gap, here.unit.kind === "fraction" ? here.unit : before.unit, mixed) : "?" });
+    });
+  }
+  if (show === "from_zero") {
+    points.forEach((point, index) => {
+      if (point.value.n === 0)
+        return;
+      jumps.push({ as: `z${index + 1}`, from: 0, by: cardValue(point.value), label: reveal ? writeNumber(absolute(point.value), point.unit, mixed) : "?" });
+    });
+  }
+  const zoomed = args.zoom === true ? magnifier(points, mixed) : void 0;
+  const line = {
+    ...typeof args.title === "string" ? { title: args.title } : {},
+    range: { ...frame.range },
+    ticks: { ...frame.ticks },
+    points: drawn,
+    ...jumps.length ? { jumps } : {}
+  };
+  const lanes = show === "from_zero" ? points.length : show === "gaps" ? 1 : 0;
+  const view = {
+    reserve: { ...lanes ? { lanes } : {}, tick_rows: 2, name_rows: points.length },
+    ...zoomed ? { rows: [zoomed.row], magnify: { from: zoomed.from, to: zoomed.to } } : {}
+  };
+  return { line, view, caption: show === "order" ? reveal ? orderText(points, mixed) : "?" : "\xA0" };
+}
+function facts18(args) {
+  const points = pointsOf2(args);
+  const mixed = args.mixed === true;
+  const order = pointOrder(points);
+  const least = points[order[0].point], greatest = points[order[order.length - 1].point];
+  const gaps = order.slice(1).map(({ point }, place5) => {
+    const before = points[order[place5].point], here = points[point];
+    return `${writeOf(here, mixed)} \u2212 ${writeOf(before, mixed)} = ${writeNumber(sub(here.value, before.value), here.unit.kind === "fraction" ? here.unit : before.unit, mixed)}`;
+  });
+  const distances = points.map((point) => `|${writeOf(point, mixed)}| = ${writeNumber(absolute(point.value), point.unit, mixed)}`).join("; ");
+  return [
+    ...points.map((point, index) => ({ name: `value_${index + 1}`, value: valueOf2(point.value), text: writeOf(point, mixed), meaning: `number ${index + 1}${point.label ? ` (${point.label})` : ""}` })),
+    { name: "order", value: orderText(points, mixed), text: orderText(points, mixed), meaning: "the numbers from least to greatest, = where equal" },
+    { name: "least", value: valueOf2(least.value), text: writeOf(least, mixed), meaning: "the least number" },
+    { name: "greatest", value: valueOf2(greatest.value), text: writeOf(greatest, mixed), meaning: "the greatest number" },
+    { name: "gaps", value: gaps.join("; "), text: gaps.join("; "), meaning: "the difference between each two neighbours, least to greatest" },
+    { name: "from_zero", value: distances, text: distances, meaning: "each number's distance from 0 (its absolute value)" }
+  ];
+}
+var NUMBER_LINE_POINTS_COMPONENT = {
+  id: NUMBER_LINE_POINTS_COMPONENT_ID,
+  major: 1,
+  feature: NUMBER_LINE_POINTS_COMPONENT_FEATURE,
+  plugin: { id: "math", version: NUMBER_LINE_COMPONENTS_PLUGIN_VERSION },
+  meaning: "two to eight numbers as points on one line; the program works out the ticks, the order, the gaps and each distance from 0",
+  signature: SIGNATURE19,
+  labels: { values: "\u8FD9\u4E9B\u6570", "values.*": "\u7B2C {n} \u4E2A\u6570", show: "\u663E\u793A\u4EC0\u4E48", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: valid9,
+  settle: settle19,
+  limits: limits19,
+  derive: derivePoints,
+  // A label that is only a number names neither the point nor its control (owner 2026-12-09): Number {n}.
+  labelHolds: (args, _frame, parameter, index) => parameter !== "values" || pointNameOf(rowsOf9(args)[index]?.label) !== void 0,
+  written: {
+    read: (args, fail4, at2) => readRowNumbers(args, "values", "value", fail4, at2),
+    text: addressText
+  },
+  facts: facts18
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-names-component.js
+var NUMBER_LINE_NAMES_COMPONENT_ID = "math/number_line_names";
+var NUMBER_LINE_NAMES_COMPONENT_FEATURE = "plugin:math/number-line-names@1";
+var NAMES_MAX_VALUE = 5;
+var MAX_PARTS = 24;
+var SIGNATURE20 = [
+  {
+    name: "values",
+    meaning: "the numbers, one to three, each a point named several ways",
+    type: "rows",
+    required: true,
+    allowed: { min_rows: 1, max_rows: 3 },
+    access: "hidden",
+    rows: { fields: [
+      { name: "value", meaning: `the number, 0 to ${NAMES_MAX_VALUE}`, type: "exact", required: true, allowed: { min: 0, max: NAMES_MAX_VALUE }, access: "adjustable" },
+      { name: "unit", meaning: "the unit the number is written on: the program's, from the number as written (6/8 on eighths, 0.75 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
+      { name: "label", meaning: "what the point stands for, written over it; the program writes the number's names, so a label that is only a number is not drawn", type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
+    ] }
+  },
+  {
+    name: "lines",
+    meaning: "lines drawn one under another, the same length, each whole cut into its parts (halves, quarters, eighths); none: one line in the first number's unit",
+    type: "rows",
+    required: false,
+    allowed: { min_rows: 1, max_rows: 3 },
+    access: "hidden",
+    rows: { fields: [
+      { name: "parts", meaning: `how many parts each whole is cut into on this line, 1 to ${MAX_PARTS}`, type: "integer", required: true, allowed: { min: 1, max: MAX_PARTS }, access: "adjustable" }
+    ] }
+  },
+  { name: "as_lowest", meaning: "the fraction in lowest terms written too (6/8 = 3/4)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "as_decimal", meaning: "the decimal written too (0.75; one that does not end as \u2248 0.333)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "as_percent", meaning: "the percent written too (75%)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "mixed", meaning: "a fraction past 1 written as a mixed number too (7/4 = 1 3/4)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "reveal", meaning: "every name written; off, each name but the one the lesson wrote is ? (the points are still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
+];
+var valueRows = (args) => Array.isArray(args.values) ? args.values : [];
+var lineRows = (args) => Array.isArray(args.lines) ? args.lines : [];
+var labelOf3 = pointNameOf;
+var partsOf = (row) => Math.max(1, Math.min(MAX_PARTS, Math.round(Number(row.parts) || 1)));
+var valuesOf3 = (args) => valueRows(args).map((row) => {
+  const unit5 = unitOf3(row.unit);
+  const label2 = labelOf3(row.label);
+  return { value: exactOf(row.value, unit5), unit: unit5, ...label2 ? { label: label2 } : {} };
+});
+var written = (each) => writeNumber(each.value, each.unit, false);
+function onLine2(value2, parts) {
+  if (parts % value2.d !== 0)
+    return void 0;
+  return fractionText(value2, false, parts);
+}
+function namesOf(each, args) {
+  const names = [{ name: "written", card: written(each), fact: written(each) }];
+  const add6 = (name, card, fact = card) => {
+    if (!names.some((other) => other.card === card))
+      names.push({ name, card, fact });
+  };
+  if (args.as_lowest === true)
+    add6("lowest", fractionText(each.value));
+  if (args.as_decimal === true) {
+    const decimal2 = decimalName(each.value);
+    add6("decimal", decimal2.card, decimal2.fact);
+  }
+  if (args.as_percent === true) {
+    const percent = percentName(each.value);
+    add6("percent", percent.card, percent.fact);
+  }
+  if (args.mixed === true && each.value.d > 1 && Math.abs(each.value.n) > each.value.d)
+    add6("mixed", fractionText(each.value, true, each.unit.kind === "fraction" ? each.unit.denominator : void 0));
+  return names;
+}
+var nameCount = (args) => 1 + ["as_lowest", "as_decimal", "as_percent", "mixed"].filter((name) => args[name] === true).length;
+function planNamesFrame(values, atLeast = 1) {
+  const max = Math.max(atLeast, 1, ...values.map((each) => Math.ceil(valueOf2(each.value) - 1e-9)));
+  const unit5 = values[0]?.unit ?? unitOf3("1");
+  if (unit5.kind === "fraction")
+    return { range: { min: 0, max }, ticks: { step: 1, subdivisions: unit5.denominator, labels: "all", format: "fraction" } };
+  if (unit5.kind === "decimal" && unit5.places === 1)
+    return { range: { min: 0, max }, ticks: { step: 1, subdivisions: 10, labels: "all", format: "decimal" } };
+  if (unit5.kind === "decimal")
+    return { range: { min: 0, max }, ticks: max * 100 <= 240 ? { step: 0.1, subdivisions: 10, labels: "all", format: "decimal" } : { step: 1, subdivisions: 10, labels: "all", format: "decimal" } };
+  return { range: { min: 0, max }, ticks: { step: 1, subdivisions: 1, labels: "all", format: "integer" } };
+}
+function settle20(args, previous, lesson) {
+  const values = valuesOf3(lesson ?? args);
+  const planned = planNamesFrame(values);
+  if (!previous)
+    return { frame: planned, records: [] };
+  const frame = previous;
+  if (values.every((each) => valueOf2(each.value) <= frame.range.max + 1e-9))
+    return { frame: previous, records: [] };
+  const widened = planNamesFrame(values, frame.range.max);
+  return { frame: widened, records: [{ field: "range", from: structuredClone(previous), to: widened, reason: "a number the lesson set lies past the line's end" }] };
+}
+function limits20(args, frameJson, address) {
+  const frame = frameJson;
+  if (address.parameter.name === "reveal")
+    return { type: "boolean" };
+  if (address.row?.field.name === "value") {
+    const row = valueRows(args).find((candidate) => candidate.name === address.row.name);
+    return unitLimits(frame, unitOf3(row?.unit), 0, frame.range.max);
+  }
+  if (address.row?.field.name === "parts")
+    return { type: "integer", min: 1, max: MAX_PARTS };
+  return void 0;
+}
+function valid10(args) {
+  for (const [index, row] of valueRows(args).entries()) {
+    const problem = unitProblem(row.value, unitOf3(row.unit), `number ${index + 1}`);
+    if (problem)
+      return { reason: problem };
+  }
+  return true;
+}
+function partsLine(frame, parts, values, reveal) {
+  return {
+    range: { ...frame.range },
+    ticks: { step: 1, subdivisions: parts, labels: "all", format: parts === 1 ? "integer" : "fraction" },
+    points: values.map((each, index) => {
+      const name = onLine2(each.value, parts);
+      return { as: `v${index + 1}`, value: cardValue(each.value), ...name ? { label: reveal ? name : "?" } : {} };
+    })
+  };
+}
+function deriveNames(args, frameJson) {
+  const own = frameJson;
+  const values = valuesOf3(args);
+  const reveal = args.reveal !== false;
+  const lines = lineRows(args).map(partsOf);
+  const frame = lines.length ? { range: own.range, ticks: { step: 1, subdivisions: lines[0], labels: "all", format: lines[0] === 1 ? "integer" : "fraction" } } : own;
+  const points = values.flatMap((each, index) => {
+    const names = namesOf(each, args).map((name, place5) => place5 === 0 || reveal ? name.card : "?");
+    const first = lines.length ? onLine2(each.value, lines[0]) : void 0;
+    const shown = first && first !== names[0] && !names.includes(first) ? [...names, reveal ? first : "?"] : names;
+    const label2 = each.label ? [each.label] : [];
+    return [...label2, ...shown].map((text6, place5) => ({ as: place5 === 0 ? `v${index + 1}` : `v${index + 1}_${place5}`, value: cardValue(each.value), label: text6 }));
+  });
+  const line = {
+    ...typeof args.title === "string" ? { title: args.title } : {},
+    range: { ...frame.range },
+    ticks: { ...frame.ticks },
+    points
+  };
+  const perValue = nameCount(args) + (lines.length ? 1 : 0) + (values.some((each) => each.label) ? 1 : 0);
+  const rows = lines.slice(1).map((parts) => partsLine(own, parts, values, reveal));
+  const view = {
+    // A line's parts move under the learner: two tick rows as tall as fractions, whatever the parts (§8).
+    reserve: { tick_rows: 2, name_rows: perValue * values.length, ...lines.length ? { fraction_rows: true } : {} },
+    // Whether a line can zoom follows its parts, which the learner changes: a card with lines never zooms (§8).
+    ...lines.length ? { no_zoom: true } : {},
+    ...rows.length ? {
+      rows,
+      rows_follow: true,
+      guides: values.map((each) => valueOf2(each.value)),
+      row_reserve: { tick_rows: 2, name_rows: values.length, fraction_rows: true },
+      ...!reveal ? { row_hidden: values.map((each) => valueOf2(each.value)) } : {}
+    } : {}
+  };
+  return { line, view, caption: "\xA0" };
+}
+function facts19(args) {
+  const values = valuesOf3(args);
+  const lines = lineRows(args).map(partsOf);
+  return values.flatMap((each, index) => {
+    const n = index + 1;
+    const lowest = fractionText(each.value);
+    const decimal2 = decimalName(each.value).fact;
+    const percent = percentName(each.value).fact;
+    return [
+      { name: `value_${n}`, value: valueOf2(each.value), text: written(each), meaning: `number ${n}${each.label ? ` (${each.label})` : ""} as the lesson wrote it` },
+      ...lines.map((parts, line) => {
+        const name = onLine2(each.value, parts);
+        return { name: `value_${n}_line_${line + 1}`, value: name ?? null, text: name ?? "", meaning: name ? `number ${n} on line ${line + 1}, each whole cut into ${parts}` : `number ${n} is not on a tick of line ${line + 1} (each whole cut into ${parts}): it lies between two` };
+      }),
+      { name: `value_${n}_lowest`, value: lowest, text: lowest, meaning: `number ${n} as a fraction in lowest terms` },
+      { name: `value_${n}_decimal`, value: decimal2, text: decimal2, meaning: `number ${n} as a decimal (\u2026 where it does not end)` },
+      { name: `value_${n}_percent`, value: percent, text: percent, meaning: `number ${n} as a percent` },
+      ...each.value.d > 1 && Math.abs(each.value.n) > each.value.d ? [{ name: `value_${n}_mixed`, value: fractionText(each.value, true, each.unit.kind === "fraction" ? each.unit.denominator : void 0), text: fractionText(each.value, true, each.unit.kind === "fraction" ? each.unit.denominator : void 0), meaning: `number ${n} as a mixed number` }] : []
+    ];
+  });
+}
+var NUMBER_LINE_NAMES_COMPONENT = {
+  id: NUMBER_LINE_NAMES_COMPONENT_ID,
+  major: 1,
+  feature: NUMBER_LINE_NAMES_COMPONENT_FEATURE,
+  plugin: { id: "math", version: NUMBER_LINE_COMPONENTS_PLUGIN_VERSION },
+  meaning: "one to three numbers, each a point named several ways on lines cut into different parts; the program works out each fraction, lowest terms, the decimal and the percent",
+  signature: SIGNATURE20,
+  labels: { values: "\u8FD9\u4E9B\u6570", "values.*": "\u7B2C {n} \u4E2A\u6570", lines: "\u8FD9\u51E0\u6761\u7EBF", "lines.*": "\u7B2C {n} \u6761\u7EBF\uFF1A\u5206\u51E0\u4EFD", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: valid10,
+  settle: settle20,
+  limits: limits20,
+  derive: deriveNames,
+  // A label that is only a number names neither the point nor its control (owner 2026-12-09): Number {n}.
+  labelHolds: (args, _frame, parameter, index) => parameter !== "values" || pointNameOf(valueRows(args)[index]?.label) !== void 0,
+  written: {
+    read: (args, fail4, at2) => readRowNumbers(args, "values", "value", fail4, at2),
+    text: addressText
+  },
+  facts: facts19
+};
+
 // node_modules/octos-lesson-language/dist/packages/core/src/components.js
 var COMPONENT_KIND = "component";
 var SET_ACTION_OP = "lesson.parameter.set";
@@ -14832,7 +16062,12 @@ var FIRST_PARTY_COMPONENTS = Object.freeze([
   // Fraction models (decision 0037): after every earlier component.
   FRACTION_PARTS_COMPONENT,
   FRACTION_STRIPS_COMPONENT,
-  HUNDRED_GRID_COMPONENT
+  HUNDRED_GRID_COMPONENT,
+  // The number line family (decision 0039): after every earlier component.
+  NUMBER_LINE_STEPS_COMPONENT,
+  NUMBER_LINE_SKIPS_COMPONENT,
+  NUMBER_LINE_POINTS_COMPONENT,
+  NUMBER_LINE_NAMES_COMPONENT
 ]);
 var ROW_NAME = /^[a-z][a-z0-9_]{0,15}$/;
 var COMPONENT_REFERENCE = /^([a-z][a-z0-9_]*\/[a-z][a-z0-9_]*)@([1-9][0-9]*)$/;
@@ -14878,6 +16113,15 @@ function checkValue(parameter, value2, path, fail4) {
         fail4(path, `'${parameter.name}' is at most ${allowed.max}`);
       return;
     }
+    case "exact":
+      if (typeof value2 === "string" ? !value2.trim() || value2.length > 32 : typeof value2 !== "number" || !Number.isFinite(value2)) {
+        fail4(path, `'${parameter.name}' is a number written as text, as the question writes it (3, \u22122, 0.75, 3/4, 1 3/4)`);
+      }
+      if (typeof value2 === "number" && allowed.min !== void 0 && value2 < allowed.min)
+        fail4(path, `'${parameter.name}' is at least ${allowed.min}`);
+      if (typeof value2 === "number" && allowed.max !== void 0 && value2 > allowed.max)
+        fail4(path, `'${parameter.name}' is at most ${allowed.max}`);
+      return;
     case "boolean":
       if (typeof value2 !== "boolean")
         fail4(path, `'${parameter.name}' is true or false`);
@@ -14944,7 +16188,7 @@ function parameterApplies(definition, args, parameter) {
   if (!when)
     return true;
   const choice = definition.signature.find((candidate) => candidate.name === when.parameter);
-  return (args[when.parameter] ?? choice?.default) === when.equals;
+  return requiredWhenValues(when).includes(String(args[when.parameter] ?? choice?.default));
 }
 function checkComponentArgs(definition, args, path, fail4 = throwing) {
   if (!args || typeof args !== "object" || Array.isArray(args))
@@ -14962,9 +16206,9 @@ function checkComponentArgs(definition, args, path, fail4 = throwing) {
     if (when) {
       const applies = parameterApplies(definition, record11, parameter);
       if (value2 === void 0 && applies)
-        fail4(`${path}/${parameter.name}`, `'${parameter.name}' is required when ${when.parameter} is ${when.equals}: ${parameter.meaning}`);
+        fail4(`${path}/${parameter.name}`, `'${parameter.name}' is required when ${when.parameter} is ${requiredWhenText(when)}: ${parameter.meaning}`);
       if (value2 !== void 0 && !applies)
-        fail4(`${path}/${parameter.name}`, `'${parameter.name}' is written only when ${when.parameter} is ${when.equals}`);
+        fail4(`${path}/${parameter.name}`, `'${parameter.name}' is written only when ${when.parameter} is ${requiredWhenText(when)}`);
     }
     if (value2 === void 0) {
       if (parameter.required)
@@ -15045,13 +16289,29 @@ function parameterValue(args, address) {
     return args[address.parameter.name];
   return args[address.parameter.name].find((row) => row.name === address.row.name)?.[address.row.field.name];
 }
+function adjustableAddresses(definition, args) {
+  const addresses = [];
+  for (const parameter of definition.signature) {
+    if (parameter.type === "rows") {
+      for (const row of args[parameter.name] ?? []) {
+        for (const field of parameter.rows?.fields ?? []) {
+          if (field.access === "adjustable")
+            addresses.push({ path: `${parameter.name}.${row.name}.${field.name}`, parameter, row: { name: String(row.name), field } });
+        }
+      }
+    } else if (parameter.access === "adjustable")
+      addresses.push({ path: parameter.name, parameter });
+  }
+  return addresses;
+}
 function dependentsOf(definition, args, changed, previous) {
   return definition.dependents?.(args, changed, previous) ?? { args, records: [] };
 }
 function callComponent(content, path = "content", fail4 = throwing, components) {
   const definition = componentDefinition(content.component, `${path}/component`, fail4, components);
   const checked = checkComponentArgs(definition, content.args, `${path}/args`, fail4);
-  const followed = dependentsOf(definition, checked, void 0);
+  const read = definition.written ? checkComponentArgs(definition, definition.written.read(checked, fail4, `${path}/args`), `${path}/args`, fail4) : checked;
+  const followed = dependentsOf(definition, read, void 0);
   const args = followed.args;
   const settled = definition.settle(args, void 0, args);
   const frame = settled.frame, records = [...followed.records, ...settled.records];
@@ -15069,24 +16329,38 @@ function componentCardFacts(card, components = FIRST_PARTY_COMPONENTS) {
   const definition = componentDefinition(card.component, "component", throwing, components);
   return definition.facts?.(card.lesson_args, card.frame) ?? [];
 }
+function withWritten(definition, args, address, value2, fail4 = throwing, at2 = "value") {
+  const placed = withParameter(args, address, value2);
+  const exact2 = (address.row?.field ?? address.parameter).type === "exact";
+  if (!exact2 || typeof value2 !== "string" || !definition.written)
+    return placed;
+  return checkComponentArgs(definition, definition.written.read(placed, fail4, at2), at2, fail4);
+}
+function heldValue(definition, args, address, value2) {
+  try {
+    return parameterValue(withWritten(definition, args, address, value2), address);
+  } catch {
+    return void 0;
+  }
+}
 function planLessonSet(definition, card, path, value2, fail4 = throwing) {
   const address = parameterAddress(definition.signature, card.args, path, "target", fail4);
   if (!parameterApplies(definition, card.args, address.parameter))
-    fail4("target", `'${address.parameter.name}' is written only when ${address.parameter.required_when.parameter} is ${address.parameter.required_when.equals}`);
+    fail4("target", `'${address.parameter.name}' is written only when ${address.parameter.required_when.parameter} is ${requiredWhenText(address.parameter.required_when)}`);
   checkValue(address.row?.field ?? address.parameter, value2, "value", fail4);
   let start = card.args;
-  let followed = dependentsOf(definition, withParameter(start, address, value2), path, start);
+  let followed = dependentsOf(definition, withWritten(definition, start, address, value2, fail4), path, start);
   let reset = [];
   if (card.moved.length && definition.valid(followed.args) !== true) {
     reset = [...card.moved];
     start = card.lesson_args;
-    followed = dependentsOf(definition, withParameter(start, address, value2), path, start);
+    followed = dependentsOf(definition, withWritten(definition, start, address, value2, fail4), path, start);
   }
   const end = followed.args;
   const verdict = definition.valid(end);
   if (verdict !== true)
     fail4("value", verdict.reason);
-  const lessonArgs = dependentsOf(definition, withParameter(card.lesson_args, address, value2), path, card.lesson_args).args;
+  const lessonArgs = dependentsOf(definition, withWritten(definition, card.lesson_args, address, value2, fail4), path, card.lesson_args).args;
   const settled = definition.settle(end, card.frame, lessonArgs);
   const frame = settled.frame, records = [...followed.records, ...settled.records];
   return {
@@ -15108,21 +16382,21 @@ function parameterLimits(definition, card, path) {
   const address = parameterAddress(definition.signature, card.args, path);
   return definition.limits(card.args, card.frame, address);
 }
-function withinLimits(limits17, value2, parameter) {
-  if (limits17.type === "boolean")
+function withinLimits(limits21, value2, parameter) {
+  if (limits21.type === "boolean")
     return typeof value2 === "boolean";
-  if (limits17.type === "choice")
-    return typeof value2 === "string" && limits17.choices.includes(value2);
-  if (typeof value2 !== "number" || !Number.isFinite(value2) || value2 < limits17.min - 1e-9 || value2 > limits17.max + 1e-9)
+  if (limits21.type === "choice")
+    return typeof value2 === "string" && limits21.choices.includes(value2);
+  if (typeof value2 !== "number" || !Number.isFinite(value2) || value2 < limits21.min - 1e-9 || value2 > limits21.max + 1e-9)
     return false;
-  return limits17.type !== "integer" && parameter?.type !== "integer" || Number.isInteger(value2);
+  return limits21.type !== "integer" && parameter?.type !== "integer" || Number.isInteger(value2);
 }
-function onStep(limits17, value2) {
-  if (limits17.type !== "number" || !(limits17.step > 0))
+function onStep(limits21, value2) {
+  if (limits21.type !== "number" || !(limits21.step > 0))
     return true;
-  if (Math.abs(value2 - limits17.min) < 1e-9 || Math.abs(value2 - limits17.max) < 1e-9)
+  if (Math.abs(value2 - limits21.min) < 1e-9 || Math.abs(value2 - limits21.max) < 1e-9)
     return true;
-  const steps2 = (value2 - limits17.min) / limits17.step;
+  const steps2 = (value2 - limits21.min) / limits21.step;
   return Math.abs(steps2 - Math.round(steps2)) < 1e-6;
 }
 function effectiveValue(definition, args, address, frame) {
@@ -15140,10 +16414,12 @@ function componentTargetMet(card, path, value2, components = FIRST_PARTY_COMPONE
   } catch {
     return false;
   }
+  if (typeof value2 === "string" && (address.row?.field ?? address.parameter).type === "exact")
+    value2 = heldValue(definition, card.args, address, value2);
   const current = effectiveValue(definition, card.args, address, card.frame);
   if (typeof current === "number" && typeof value2 === "number") {
-    const limits17 = definition.limits(card.args, card.frame, address);
-    const half = limits17?.type === "number" ? limits17.step / 2 : 0;
+    const limits21 = definition.limits(card.args, card.frame, address);
+    const half = limits21?.type === "number" ? limits21.step / 2 : 0;
     return Math.abs(current - value2) < half - 1e-9 || current === value2;
   }
   return current === value2;
@@ -15152,7 +16428,7 @@ function componentTaskStart(card, earlierTargets, components = FIRST_PARTY_COMPO
   const definition = componentDefinition(card.component, "component", throwing, components);
   let args = structuredClone(card.lesson_args);
   for (const target of earlierTargets)
-    args = withParameter(args, parameterAddress(definition.signature, args, target.parameter), target.value);
+    args = withWritten(definition, args, parameterAddress(definition.signature, args, target.parameter), target.value);
   return { ...card, args, derived: definition.derive(args, card.frame), moved: [] };
 }
 function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPONENTS) {
@@ -15164,27 +16440,35 @@ function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPO
     return { code: "parameter", reason: error.message };
   }
   if (!parameterApplies(definition, card.args, address.parameter))
-    return { code: "parameter", reason: `'${address.parameter.name}' is written only when ${address.parameter.required_when.parameter} is ${address.parameter.required_when.equals}` };
+    return { code: "parameter", reason: `'${address.parameter.name}' is written only when ${address.parameter.required_when.parameter} is ${requiredWhenText(address.parameter.required_when)}` };
   try {
     checkValue(address.row?.field ?? address.parameter, value2, "value", throwing);
   } catch (error) {
     return { code: "type", reason: error.message };
   }
-  const limits17 = definition.limits(card.args, card.frame, address);
-  if (!limits17)
+  const written2 = value2;
+  if (typeof value2 === "string" && (address.row?.field ?? address.parameter).type === "exact") {
+    try {
+      value2 = parameterValue(withWritten(definition, card.args, address, value2, throwing), address);
+    } catch (error) {
+      return { code: "type", reason: error.message };
+    }
+  }
+  const limits21 = definition.limits(card.args, card.frame, address);
+  if (!limits21)
     return { code: "range", reason: `The learner cannot change '${address.path}' on this card` };
-  if (!withinLimits(limits17, value2, address.row?.field ?? address.parameter)) {
-    const span3 = limits17.type === "number" || limits17.type === "integer" ? `${limits17.min} to ${limits17.max}` : limits17.type === "choice" ? limits17.choices.join(", ") : "true or false";
+  if (!withinLimits(limits21, value2, address.row?.field ?? address.parameter)) {
+    const span3 = limits21.type === "number" || limits21.type === "integer" ? `${limits21.min} to ${limits21.max}` : limits21.type === "choice" ? limits21.choices.join(", ") : "true or false";
     return { code: "range", reason: `'${address.path}' can be set to ${span3} here, not ${JSON.stringify(value2)}` };
   }
-  if (!onStep(limits17, value2)) {
-    return { code: "step", reason: `'${address.path}' moves in steps of ${limits17.step} from ${limits17.min}; ${String(value2)} is between two` };
+  if (!onStep(limits21, value2)) {
+    return { code: "step", reason: `'${address.path}' moves in steps of ${limits21.step} from ${limits21.min}; ${String(value2)} is between two` };
   }
   const verdict = definition.valid(withParameter(card.args, address, value2));
   if (verdict !== true)
     return { code: "invalid", reason: verdict.reason };
   if (componentTargetMet(card, address.path, value2, components))
-    return { code: "already", reason: `The card already shows ${JSON.stringify(value2)} for '${address.path}' where the task opens` };
+    return { code: "already", reason: `The card already shows ${JSON.stringify(written2)} for '${address.path}' where the task opens` };
   return true;
 }
 
@@ -16170,8 +17454,10 @@ var MATH_PLUGIN_MANIFEST = {
   // diagrams, bar models and ratio tables, the components `math/compare_bars@1`, `math/unit_bars@1` and
   // `math/ratio_table@1`, and `part_whole`'s `layout` (decision 0036); their lessons require player 0.26.0. 0.21.0:
   // fraction models, the components `math/fraction_parts@1`, `math/fraction_strips@1` and `math/hundred_grid@1`
-  // (decision 0037); their lessons require player 0.26.0.
-  version: "0.21.0",
+  // (decision 0037); their lessons require player 0.26.0. 0.22.0: the number line family, the components
+  // `math/number_line_steps@1`, `math/number_line_skips@1`, `math/number_line_points@1` and `math/number_line_names@1`
+  // (decision 0039); their lessons require player 0.26.0.
+  version: "0.22.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.4.0" },
   ollCore: ">=0.10.0"
@@ -16207,6 +17493,8 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   // Decision 0032 amendment 5: a card task with no hints; the player marks the target's control while it is open and
   // never asks the learner to look at a hint. An older player shows neither a hint nor a mark.
   "student-tasks:component_target:no_hints": "0.28.0",
+  // Decision 0038: practice queues; an older player would open one task at a time across the whole board.
+  "student-tasks:queue": "0.29.0",
   // Decision 0023: the learner taps a card and says "done"; an older player has no taps or card facts.
   "student-tasks:card_fact": "0.14.0",
   // Decision 0023 amendment 5: a count the learner taps the card to; an older player knows only no_trade_left.
@@ -17002,6 +18290,8 @@ function validateStudentTasks(document2, variables, availableControls, scene3dCa
     if (task.availability.kind !== "after_lesson") {
       fail("OLL_INVALID_STUDENT_TASK", `${path}/availability/kind`, `Unsupported task availability '${String(task.availability.kind)}'`);
     }
+    if (task.availability.queue !== void 0)
+      requireAlias(task.availability.queue, `${path}/availability/queue`);
     requireObject(task.completion, `${path}/completion`);
     if (task.start && (task.start.kind !== "practice" || task.completion.kind !== "expression_target" && task.completion.kind !== "card_fact")) {
       fail("OLL_INVALID_PHASE_START", `${path}/start`, "Practice starts currently require an expression or card task");
@@ -17167,14 +18457,14 @@ function splitBindingTarget(value2, path) {
 }
 function bindableTargets(action) {
   const targets = /* @__PURE__ */ new Map();
-  const add5 = (field, properties) => {
+  const add6 = (field, properties) => {
     for (const item of Array.isArray(action.content[field]) ? action.content[field] : []) {
       if (typeof item?.as === "string")
         targets.set(item.as, new Set(properties));
     }
   };
   for (const [field, properties] of Object.entries(bindingCapabilitiesForNodeKind(action.kind))) {
-    add5(field, properties);
+    add6(field, properties);
   }
   return targets;
 }
@@ -18426,9 +19716,9 @@ function resolveLocal(registry, value2, path, allowedTypes = null) {
   return { alias, fragment, type: entry.type };
 }
 function validateAuthoringSchema(document2) {
-  const valid7 = validateAuthoringDocument(document2);
+  const valid11 = validateAuthoringDocument(document2);
   return {
-    valid: Boolean(valid7),
+    valid: Boolean(valid11),
     errors: (validateAuthoringDocument.errors ?? []).map((error) => ({
       instancePath: error.instancePath,
       schemaPath: error.schemaPath,
@@ -18538,16 +19828,16 @@ function validateAuthoringLesson(document2, resourceContext = null) {
   }
   const stepKeys = /* @__PURE__ */ new Set();
   document2.steps.forEach((step, stepIndex) => {
-    const stepPath = `/steps/${stepIndex}`;
-    requireObject(step, stepPath);
-    requireAlias(step.key, `${stepPath}/key`);
+    const stepPath2 = `/steps/${stepIndex}`;
+    requireObject(step, stepPath2);
+    requireAlias(step.key, `${stepPath2}/key`);
     if (stepKeys.has(step.key))
-      fail("OLL_DUPLICATE_ALIAS", `${stepPath}/key`, `Step '${step.key}' is duplicated`);
+      fail("OLL_DUPLICATE_ALIAS", `${stepPath2}/key`, `Step '${step.key}' is duplicated`);
     stepKeys.add(step.key);
-    requireArray(step.beats, `${stepPath}/beats`);
+    requireArray(step.beats, `${stepPath2}/beats`);
     const beatKeys = /* @__PURE__ */ new Set();
     step.beats.forEach((beat, beatIndex) => {
-      const beatPath = `${stepPath}/beats/${beatIndex}`;
+      const beatPath = `${stepPath2}/beats/${beatIndex}`;
       requireObject(beat, beatPath);
       requireAlias(beat.key, `${beatPath}/key`);
       if (beatKeys.has(beat.key))
@@ -19696,8 +20986,8 @@ var DEMONSTRATION_SLOT_MS = DEMONSTRATION_STEP_MS + DEMONSTRATION_HOLD_MS;
 var ROUND = 40;
 var BANDS = 16;
 var TUBE = 18;
-var add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
-var sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+var add2 = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+var sub2 = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 var scale = (a, k) => ({ x: a.x * k, y: a.y * k, z: a.z * k });
 var dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 var cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
@@ -19706,13 +20996,13 @@ var unit3 = (a) => {
   const l = length(a) || 1;
   return scale(a, 1 / l);
 };
-var average = (points) => scale(points.reduce(add, { x: 0, y: 0, z: 0 }), 1 / points.length);
+var average = (points) => scale(points.reduce(add2, { x: 0, y: 0, z: 0 }), 1 / points.length);
 var UP = { x: 0, y: 0, z: 1 };
 function turn(vector, axis, angle) {
   const cos = Math.cos(angle), sin = Math.sin(angle);
-  return add(add(scale(vector, cos), scale(cross(axis, vector), sin)), scale(axis, dot(axis, vector) * (1 - cos)));
+  return add2(add2(scale(vector, cos), scale(cross(axis, vector), sin)), scale(axis, dot(axis, vector) * (1 - cos)));
 }
-var turnPoint = (point, hinge) => add(hinge.at, turn(sub(point, hinge.at), hinge.axis, hinge.angle));
+var turnPoint = (point, hinge) => add2(hinge.at, turn(sub2(point, hinge.at), hinge.axis, hinge.angle));
 function hinged(facet, hinges) {
   if (!hinges.length)
     return facet;
@@ -19726,10 +21016,10 @@ function flatFace(points, centre) {
   let normal = { x: 0, y: 0, z: 0 };
   points.forEach((point, index) => {
     const next = points[(index + 1) % points.length];
-    normal = add(normal, { x: (point.y - next.y) * (point.z + next.z), y: (point.z - next.z) * (point.x + next.x), z: (point.x - next.x) * (point.y + next.y) });
+    normal = add2(normal, { x: (point.y - next.y) * (point.z + next.z), y: (point.z - next.z) * (point.x + next.x), z: (point.x - next.x) * (point.y + next.y) });
   });
   normal = unit3(normal);
-  if (dot(normal, sub(average(points), centre)) < 0)
+  if (dot(normal, sub2(average(points), centre)) < 0)
     normal = scale(normal, -1);
   return { points, normal, part: "face" };
 }
@@ -19781,9 +21071,9 @@ function polyhedronVertices(kind) {
   return raw.map(([x, y, z]) => unit3({ x, y, z }));
 }
 function triangleFaces(vertices) {
-  const distances = vertices.flatMap((a, i) => vertices.slice(i + 1).map((b) => length(sub(a, b))));
+  const distances = vertices.flatMap((a, i) => vertices.slice(i + 1).map((b) => length(sub2(a, b))));
   const edge = Math.min(...distances);
-  const near3 = (a, b) => Math.abs(length(sub(a, b)) - edge) < edge * 1e-6;
+  const near3 = (a, b) => Math.abs(length(sub2(a, b)) - edge) < edge * 1e-6;
   const faces = [];
   for (let i = 0; i < vertices.length; i += 1)
     for (let j = i + 1; j < vertices.length; j += 1)
@@ -19796,9 +21086,9 @@ function triangleFaces(vertices) {
 }
 function aroundCentre(points, normal) {
   const centre = average(points);
-  const u = unit3(sub(points[0], centre));
+  const u = unit3(sub2(points[0], centre));
   const v = cross(normal, u);
-  return [...points].sort((a, b) => Math.atan2(dot(sub(a, centre), v), dot(sub(a, centre), u)) - Math.atan2(dot(sub(b, centre), v), dot(sub(b, centre), u)));
+  return [...points].sort((a, b) => Math.atan2(dot(sub2(a, centre), v), dot(sub2(a, centre), u)) - Math.atan2(dot(sub2(b, centre), v), dot(sub2(b, centre), u)));
 }
 function polyhedronFacets(kind, c, radius) {
   let faces;
@@ -19809,7 +21099,7 @@ function polyhedronFacets(kind, c, radius) {
     faces = icosahedron.map((vertex) => aroundCentre(triangles.flatMap((triangle, index) => triangle.includes(vertex) ? [centres[index]] : []), vertex));
   } else
     faces = triangleFaces(polyhedronVertices(kind));
-  return faces.map((face) => flatFace(face.map((point) => add(c, scale(point, radius))), c));
+  return faces.map((face) => flatFace(face.map((point) => add2(c, scale(point, radius))), c));
 }
 function prismLike(c, base, height, topScale, unfold) {
   const area = signedArea(base);
@@ -19833,14 +21123,14 @@ function prismLike(c, base, height, topScale, unfold) {
   bottom.forEach((point, index) => {
     const next = (index + 1) % bottom.length;
     const face = flatFace(topScale > 0 ? [point, bottom[next], top[next], top[index]] : [point, bottom[next], top[0]], inside);
-    const axis = unit3(sub(bottom[next], point));
+    const axis = unit3(sub2(bottom[next], point));
     const outward = cross(axis, UP);
-    const toward = unit3(sub(average(face.points.slice(2)), average([point, bottom[next]])));
+    const toward = unit3(sub2(average(face.points.slice(2)), average([point, bottom[next]])));
     const angle = Math.atan2(dot(toward, UP), -dot(toward, outward));
     const hinge = { at: point, axis, angle: unfold * (Math.PI - angle) };
     facets.push(hinged({ ...face, surface: `side-${index + 1}` }, [hinge]));
     if (index === front && topScale > 0) {
-      const topHinge = { at: top[index], axis: unit3(sub(top[next], top[index])), angle: unfold * angle };
+      const topHinge = { at: top[index], axis: unit3(sub2(top[next], top[index])), angle: unfold * angle };
       facets.push(hinged({ ...flatFace(top, inside), surface: "top" }, [topHinge, hinge]));
     }
   });
@@ -19871,22 +21161,22 @@ function unrolledRound(c, radius, height, cone, unfold) {
   const slant = Math.hypot(radius, height);
   const apex = { x: c.x, y: c.y, z: c.z + half };
   const contact = { x: c.x, y: c.y - radius, z: c.z - half };
-  const g = unit3(sub(contact, apex));
+  const g = unit3(sub2(contact, apex));
   const e1 = { x: 1, y: 0, z: 0 };
   const inward = cross(e1, g);
   const reach = radius + unfold * (slant - radius);
   const beta = Math.asin(Math.min(1, reach / slant));
-  const axis = add(scale(g, Math.cos(beta)), scale(inward, Math.sin(beta)));
-  const towardG = Math.sin(beta) > 1e-9 ? unit3(sub(g, scale(axis, Math.cos(beta)))) : g;
-  const direction = (psi) => add(scale(axis, Math.cos(beta)), scale(add(scale(towardG, Math.cos(psi)), scale(e1, Math.sin(psi))), Math.sin(beta)));
+  const axis = add2(scale(g, Math.cos(beta)), scale(inward, Math.sin(beta)));
+  const towardG = Math.sin(beta) > 1e-9 ? unit3(sub2(g, scale(axis, Math.cos(beta)))) : g;
+  const direction = (psi) => add2(scale(axis, Math.cos(beta)), scale(add2(scale(towardG, Math.cos(psi)), scale(e1, Math.sin(psi))), Math.sin(beta)));
   const tilt = { at: contact, axis: e1, angle: unfold * Math.atan2(radius, height) };
   const strips = [];
   for (let index = 0; index < ROUND; index += 1) {
     const [s0, s1] = [arc(index), arc(index + 1)];
     const [p0, p1] = [s0 / reach, s1 / reach];
     const middle = direction((p0 + p1) / 2);
-    const normal = unit3(cross(sub(direction(p1), direction(p0)), middle));
-    strips.push({ points: [add(apex, scale(direction(p0), slant)), add(apex, scale(direction(p1), slant)), apex], normal: dot(normal, sub(middle, axis)) < 0 ? scale(normal, -1) : normal, part: "side", surface: "side" });
+    const normal = unit3(cross(sub2(direction(p1), direction(p0)), middle));
+    strips.push({ points: [add2(apex, scale(direction(p0), slant)), add2(apex, scale(direction(p1), slant)), apex], normal: dot(normal, sub2(middle, axis)) < 0 ? scale(normal, -1) : normal, part: "side", surface: "side" });
   }
   if (unfold >= 1 - 1e-9) {
     facets.push(hinged({ points: [apex, ...strips.map((strip) => strip.points[0]), strips.at(-1).points[1]], normal: strips[0].normal, part: "face", surface: "side" }, [tilt]));
@@ -19942,7 +21232,7 @@ function solidFacets(object2) {
     if (!(tube > 0 && tube < radius))
       return [];
     const facets = [];
-    const at2 = (u, v) => add(c, { x: (radius + tube * Math.cos(v)) * Math.cos(u), y: (radius + tube * Math.cos(v)) * Math.sin(u), z: tube * Math.sin(v) });
+    const at2 = (u, v) => add2(c, { x: (radius + tube * Math.cos(v)) * Math.cos(u), y: (radius + tube * Math.cos(v)) * Math.sin(u), z: tube * Math.sin(v) });
     for (let i = 0; i < ROUND; i += 1)
       for (let j = 0; j < TUBE; j += 1) {
         const [u0, u1] = [i, i + 1].map((step) => 2 * Math.PI * step / ROUND);
@@ -19978,7 +21268,7 @@ function sphereBands(c, radii, upperHalf) {
     const [low, high] = [band, band + 1].map((step) => -Math.PI / 2 + Math.PI * step / BANDS);
     for (let index = 0; index < ROUND; index += 1) {
       const [a, b] = [index, index + 1].map((step) => 2 * Math.PI * step / ROUND);
-      const at2 = (lat2, lon2) => add(c, { x: radii.x * Math.cos(lat2) * Math.cos(lon2), y: radii.y * Math.cos(lat2) * Math.sin(lon2), z: radii.z * Math.sin(lat2) });
+      const at2 = (lat2, lon2) => add2(c, { x: radii.x * Math.cos(lat2) * Math.cos(lon2), y: radii.y * Math.cos(lat2) * Math.sin(lon2), z: radii.z * Math.sin(lat2) });
       const lat = (low + high) / 2, lon = (a + b) / 2;
       const normal = unit3({ x: Math.cos(lat) * Math.cos(lon) / radii.x, y: Math.cos(lat) * Math.sin(lon) / radii.y, z: Math.sin(lat) / radii.z });
       facets.push({ points: [at2(low, a), at2(low, b), at2(high, b), at2(high, a)], normal, part: "side", surface: "side" });
@@ -19988,7 +21278,7 @@ function sphereBands(c, radii, upperHalf) {
 }
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/solid-measures.js
-var gcd4 = (a, b) => {
+var gcd5 = (a, b) => {
   a = a < 0n ? -a : a;
   b = b < 0n ? -b : b;
   while (b)
@@ -19998,11 +21288,11 @@ var gcd4 = (a, b) => {
 var fraction = (n, d = 1n) => {
   if (d < 0n)
     [n, d] = [-n, -d];
-  const g = gcd4(n, d) || 1n;
+  const g = gcd5(n, d) || 1n;
   return { n: n / g, d: d / g };
 };
-var add2 = (a, b) => fraction(a.n * b.d + b.n * a.d, a.d * b.d);
-var sub2 = (a, b) => fraction(a.n * b.d - b.n * a.d, a.d * b.d);
+var add3 = (a, b) => fraction(a.n * b.d + b.n * a.d, a.d * b.d);
+var sub3 = (a, b) => fraction(a.n * b.d - b.n * a.d, a.d * b.d);
 var mul = (...factors) => factors.reduce((a, b) => fraction(a.n * b.n, a.d * b.d), fraction(1n));
 var ratio = (n, d) => fraction(BigInt(n), BigInt(d));
 function exactNumber(value2) {
@@ -20035,8 +21325,8 @@ var root = (value2) => {
   return n * n === value2.n && d * d === value2.d ? fraction(n, d) : void 0;
 };
 var all = (values) => values.some((value2) => value2 === void 0) ? void 0 : values;
-var plain = (value2, exact) => ({ value: value2, ...exact ? { exact } : {} });
-var ofPi = (coefficient2, exact) => ({ value: coefficient2 * Math.PI, pi: coefficient2, ...exact ? { exact } : {} });
+var plain = (value2, exact2) => ({ value: value2, ...exact2 ? { exact: exact2 } : {} });
+var ofPi = (coefficient2, exact2) => ({ value: coefficient2 * Math.PI, pi: coefficient2, ...exact2 ? { exact: exact2 } : {} });
 function polygonAreaPerimeter(corners) {
   let twice = 0, perimeter = 0;
   corners.forEach((point, index) => {
@@ -20064,14 +21354,14 @@ function exactBase(solid) {
       if (!l || !w)
         return {};
       const half = (value2) => mul(value2, ratio(1, 2));
-      return { area: mul(l, w), perimeter: mul(ratio(2, 1), add2(l, w)), edges: [{ length: l, distance: half(w) }, { length: w, distance: half(l) }, { length: l, distance: half(w) }, { length: w, distance: half(l) }] };
+      return { area: mul(l, w), perimeter: mul(ratio(2, 1), add3(l, w)), edges: [{ length: l, distance: half(w) }, { length: w, distance: half(l) }, { length: l, distance: half(w) }, { length: w, distance: half(l) }] };
     }
     if (base.kind === "right_triangle") {
       const [a, b] = all([exactNumber(base.a), exactNumber(base.b)]) ?? [];
       if (!a || !b)
         return {};
-      const hypotenuse = root(add2(mul(a, a), mul(b, b)));
-      return { area: mul(a, b, ratio(1, 2)), ...hypotenuse ? { perimeter: add2(add2(a, b), hypotenuse) } : {} };
+      const hypotenuse = root(add3(mul(a, a), mul(b, b)));
+      return { area: mul(a, b, ratio(1, 2)), ...hypotenuse ? { perimeter: add3(add3(a, b), hypotenuse) } : {} };
     }
     return {};
   }
@@ -20089,24 +21379,24 @@ function compositeVolume(solid) {
   switch (solid.parts) {
     case "cylinder_cone": {
       const [r, h, t] = all([exactNumber(solid.radius), exactNumber(solid.height), exactNumber(solid.topHeight)]) ?? [];
-      return ofPi(solid.radius ** 2 * (solid.height + solid.topHeight / 3), r && h && t ? mul(r, r, add2(h, mul(t, third))) : void 0);
+      return ofPi(solid.radius ** 2 * (solid.height + solid.topHeight / 3), r && h && t ? mul(r, r, add3(h, mul(t, third))) : void 0);
     }
     case "cylinder_hemisphere": {
       const [r, h] = all([exactNumber(solid.radius), exactNumber(solid.height)]) ?? [];
-      return ofPi(solid.radius ** 2 * solid.height + 2 / 3 * solid.radius ** 3, r && h ? add2(mul(r, r, h), mul(ratio(2, 3), r, r, r)) : void 0);
+      return ofPi(solid.radius ** 2 * solid.height + 2 / 3 * solid.radius ** 3, r && h ? add3(mul(r, r, h), mul(ratio(2, 3), r, r, r)) : void 0);
     }
     case "two_cylinders": {
       const [r, h, R, H] = all([exactNumber(solid.radius), exactNumber(solid.height), exactNumber(solid.topRadius), exactNumber(solid.topHeight)]) ?? [];
-      return ofPi(solid.radius ** 2 * solid.height + solid.topRadius ** 2 * solid.topHeight, r && h && R && H ? add2(mul(r, r, h), mul(R, R, H)) : void 0);
+      return ofPi(solid.radius ** 2 * solid.height + solid.topRadius ** 2 * solid.topHeight, r && h && R && H ? add3(mul(r, r, h), mul(R, R, H)) : void 0);
     }
     case "box_pyramid": {
       const [w, h, t] = all([exactNumber(solid.width), exactNumber(solid.height), exactNumber(solid.topHeight)]) ?? [];
-      return plain(solid.width ** 2 * (solid.height + solid.topHeight / 3), w && h && t ? mul(w, w, add2(h, mul(t, third))) : void 0);
+      return plain(solid.width ** 2 * (solid.height + solid.topHeight / 3), w && h && t ? mul(w, w, add3(h, mul(t, third))) : void 0);
     }
     case "two_boxes": {
       const sizes = all([solid.size.x, solid.size.y, solid.size.z, solid.sideSize.x, solid.sideSize.y, solid.sideSize.z].map(exactNumber));
       const value2 = solid.size.x * solid.size.y * solid.size.z + solid.sideSize.x * solid.sideSize.y * solid.sideSize.z;
-      return plain(value2, sizes ? add2(mul(sizes[0], sizes[1], sizes[2]), mul(sizes[3], sizes[4], sizes[5])) : void 0);
+      return plain(value2, sizes ? add3(mul(sizes[0], sizes[1], sizes[2]), mul(sizes[3], sizes[4], sizes[5])) : void 0);
     }
   }
 }
@@ -20117,20 +21407,20 @@ function solidMeasures(solid) {
       const [a, b, c] = all([exactNumber(x), exactNumber(y), exactNumber(z)]) ?? [];
       return {
         volume: plain(x * y * z, a && b && c ? mul(a, b, c) : void 0),
-        surfaceArea: plain(2 * (x * y + y * z + x * z), a && b && c ? mul(ratio(2, 1), add2(add2(mul(a, b), mul(b, c)), mul(a, c))) : void 0),
+        surfaceArea: plain(2 * (x * y + y * z + x * z), a && b && c ? mul(ratio(2, 1), add3(add3(mul(a, b), mul(b, c)), mul(a, c))) : void 0),
         counts: { faces: 6, edges: 12, vertices: 8 }
       };
     }
     case "cylinder": {
       const [r, h] = all([exactNumber(solid.radius), exactNumber(solid.height)]) ?? [];
-      return { volume: ofPi(solid.radius ** 2 * solid.height, r && h ? mul(r, r, h) : void 0), surfaceArea: ofPi(2 * solid.radius * (solid.radius + solid.height), r && h ? mul(ratio(2, 1), r, add2(r, h)) : void 0) };
+      return { volume: ofPi(solid.radius ** 2 * solid.height, r && h ? mul(r, r, h) : void 0), surfaceArea: ofPi(2 * solid.radius * (solid.radius + solid.height), r && h ? mul(ratio(2, 1), r, add3(r, h)) : void 0) };
     }
     case "cone": {
       const [r, h] = all([exactNumber(solid.radius), exactNumber(solid.height)]) ?? [];
-      const slant = r && h ? root(add2(mul(r, r), mul(h, h))) : void 0;
+      const slant = r && h ? root(add3(mul(r, r), mul(h, h))) : void 0;
       return {
         volume: ofPi(solid.radius ** 2 * solid.height / 3, r && h ? mul(r, r, h, ratio(1, 3)) : void 0),
-        surfaceArea: ofPi(solid.radius * (solid.radius + Math.hypot(solid.radius, solid.height)), r && slant ? mul(r, add2(r, slant)) : void 0)
+        surfaceArea: ofPi(solid.radius * (solid.radius + Math.hypot(solid.radius, solid.height)), r && slant ? mul(r, add3(r, slant)) : void 0)
       };
     }
     case "sphere": {
@@ -20145,10 +21435,10 @@ function solidMeasures(solid) {
     case "frustum": {
       const { radius: r1, topRadius: r2, height: h } = solid;
       const [a, b, c] = all([exactNumber(r1), exactNumber(r2), exactNumber(h)]) ?? [];
-      const slant = a && b && c ? root(add2(mul(c, c), mul(sub2(a, b), sub2(a, b)))) : void 0;
+      const slant = a && b && c ? root(add3(mul(c, c), mul(sub3(a, b), sub3(a, b)))) : void 0;
       return {
-        volume: ofPi(h * (r1 * r1 + r1 * r2 + r2 * r2) / 3, a && b && c ? mul(c, add2(add2(mul(a, a), mul(a, b)), mul(b, b)), ratio(1, 3)) : void 0),
-        surfaceArea: ofPi(r1 * r1 + r2 * r2 + (r1 + r2) * Math.hypot(h, r1 - r2), a && b && slant ? add2(add2(mul(a, a), mul(b, b)), mul(add2(a, b), slant)) : void 0)
+        volume: ofPi(h * (r1 * r1 + r1 * r2 + r2 * r2) / 3, a && b && c ? mul(c, add3(add3(mul(a, a), mul(a, b)), mul(b, b)), ratio(1, 3)) : void 0),
+        surfaceArea: ofPi(r1 * r1 + r2 * r2 + (r1 + r2) * Math.hypot(h, r1 - r2), a && b && slant ? add3(add3(mul(a, a), mul(b, b)), mul(add3(a, b), slant)) : void 0)
       };
     }
     case "prism":
@@ -20156,26 +21446,26 @@ function solidMeasures(solid) {
       const corners = centredBaseCorners(solid);
       const { area, perimeter } = polygonAreaPerimeter(corners);
       const n = corners.length;
-      const exact = exactBase(solid);
+      const exact2 = exactBase(solid);
       const h = exactNumber(solid.height);
       if (solid.shape === "prism") {
         return {
-          volume: plain(area * solid.height, exact.area && h ? mul(exact.area, h) : void 0),
-          surfaceArea: plain(2 * area + perimeter * solid.height, exact.area && exact.perimeter && h ? add2(mul(ratio(2, 1), exact.area), mul(exact.perimeter, h)) : void 0),
+          volume: plain(area * solid.height, exact2.area && h ? mul(exact2.area, h) : void 0),
+          surfaceArea: plain(2 * area + perimeter * solid.height, exact2.area && exact2.perimeter && h ? add3(mul(ratio(2, 1), exact2.area), mul(exact2.perimeter, h)) : void 0),
           counts: { faces: n + 2, edges: 3 * n, vertices: 2 * n }
         };
       }
       const k = solid.topScale ?? 0;
       const sides = slantedSides(corners, solid.height, k);
       const scale2 = exactNumber(k);
-      const faces = exact.edges && h && scale2 ? all(exact.edges.map(({ length: length2, distance }) => {
-        const inward = mul(sub2(fraction(1n), scale2), distance);
-        const slant = root(add2(mul(h, h), mul(inward, inward)));
-        return slant ? mul(ratio(1, 2), length2, add2(fraction(1n), scale2), slant) : void 0;
+      const faces = exact2.edges && h && scale2 ? all(exact2.edges.map(({ length: length2, distance }) => {
+        const inward = mul(sub3(fraction(1n), scale2), distance);
+        const slant = root(add3(mul(h, h), mul(inward, inward)));
+        return slant ? mul(ratio(1, 2), length2, add3(fraction(1n), scale2), slant) : void 0;
       })) : void 0;
       return {
-        volume: plain(solid.height * area * (1 + k + k * k) / 3, exact.area && h && scale2 ? mul(h, exact.area, add2(add2(fraction(1n), scale2), mul(scale2, scale2)), ratio(1, 3)) : void 0),
-        surfaceArea: plain(area * (1 + k * k) + sides, exact.area && scale2 && faces ? faces.reduce(add2, mul(exact.area, add2(fraction(1n), mul(scale2, scale2)))) : void 0),
+        volume: plain(solid.height * area * (1 + k + k * k) / 3, exact2.area && h && scale2 ? mul(h, exact2.area, add3(add3(fraction(1n), scale2), mul(scale2, scale2)), ratio(1, 3)) : void 0),
+        surfaceArea: plain(area * (1 + k * k) + sides, exact2.area && scale2 && faces ? faces.reduce(add3, mul(exact2.area, add3(fraction(1n), mul(scale2, scale2)))) : void 0),
         counts: k > 0 ? { faces: n + 2, edges: 3 * n, vertices: 2 * n } : { faces: n + 1, edges: 2 * n, vertices: n + 1 }
       };
     }
@@ -20189,7 +21479,7 @@ function solidHasMeasure(solid, kind) {
   const measures = solidMeasures(solid);
   return kind === "volume" ? measures.volume !== void 0 : kind === "surface_area" ? measures.surfaceArea !== void 0 : measures.counts !== void 0;
 }
-function decimalText2(value2) {
+function decimalText3(value2) {
   for (let places = 0; places <= 3; places += 1) {
     const scale2 = 10n ** BigInt(places);
     if (value2.n * scale2 % value2.d !== 0n)
@@ -20205,7 +21495,7 @@ var approximate = (value2) => value2 !== 0 && Math.abs(value2) < 5e-3 ? value2.t
 function piText(coefficient2) {
   if (coefficient2.n === 0n)
     return void 0;
-  const decimal2 = decimalText2(coefficient2);
+  const decimal2 = decimalText3(coefficient2);
   if (decimal2 !== void 0)
     return decimal2 === "1" ? "\u03C0" : `${decimal2}\u03C0`;
   if (coefficient2.d <= 12n)
@@ -20214,11 +21504,11 @@ function piText(coefficient2) {
 }
 function quantityText(quantity) {
   if (quantity.pi !== void 0) {
-    const exact2 = quantity.exact ? piText(quantity.exact) : void 0;
-    return exact2 !== void 0 ? `= ${exact2} \u2248 ${approximate(quantity.value)}` : `\u2248 ${approximate(quantity.value)}`;
+    const exact3 = quantity.exact ? piText(quantity.exact) : void 0;
+    return exact3 !== void 0 ? `= ${exact3} \u2248 ${approximate(quantity.value)}` : `\u2248 ${approximate(quantity.value)}`;
   }
-  const exact = quantity.exact && quantity.exact.n !== 0n ? decimalText2(quantity.exact) : void 0;
-  return exact !== void 0 ? `= ${exact}` : `\u2248 ${approximate(quantity.value)}`;
+  const exact2 = quantity.exact && quantity.exact.n !== 0n ? decimalText3(quantity.exact) : void 0;
+  return exact2 !== void 0 ? `= ${exact2}` : `\u2248 ${approximate(quantity.value)}`;
 }
 function solidMeasuresText(solid, show, language) {
   const zh = language.toLowerCase().startsWith("zh");
@@ -20902,7 +22192,7 @@ function buildGeometricRearrangement(input) {
   const recipe = rearrangementRecipe(construction, legA, legB);
   if (!recipe)
     throw new Error(`Unsupported geometric construction '${String(construction)}'`);
-  const facts16 = REARRANGEMENT_CONSTRUCTIONS[construction];
+  const facts20 = REARRANGEMENT_CONSTRUCTIONS[construction];
   const progressExpression = input.progress?.expression ?? "0";
   const progressInitial = input.progress?.initial ?? 0;
   const pieces = recipe.pieces.map((piece, index) => ({ ...piece, role: `piece-${index + 1}` }));
@@ -20979,7 +22269,7 @@ function buildGeometricRearrangement(input) {
   const geometry = {
     // A fixed recipe owns its name just as it owns its shapes and proof.
     title: recipe.title,
-    caption: facts16.caption,
+    caption: facts20.caption,
     axes: {
       x: { min: Math.min(...xs) - margin, max: Math.max(...xs) + margin },
       y: { min: Math.min(...ys) - margin, max: Math.max(...ys) + margin },
@@ -21510,16 +22800,16 @@ function buildFigure(input) {
     const entry = { alias, source, x, y, constant: !construction && isConstant(x) && isConstant(y), ...construction ? { construction } : {} };
     resolved.set(point.name, entry);
     if (helper) {
-      const written2 = { as: helper.alias, x: 0, y: 0, visible: false };
-      geometryPoints.push(written2);
-      placed.push({ entry: helper, written: written2, path: `${path}.angle`, whole: true });
+      const written3 = { as: helper.alias, x: 0, y: 0, visible: false };
+      geometryPoints.push(written3);
+      placed.push({ entry: helper, written: written3, path: `${path}.angle`, whole: true });
     }
     if (lineHelper) {
-      const written2 = { as: lineHelper.alias, x: 0, y: 0, visible: false };
-      geometryPoints.push(written2);
-      placed.push({ entry: lineHelper, written: written2, path: `${path}.line_angle`, whole: true });
+      const written3 = { as: lineHelper.alias, x: 0, y: 0, visible: false };
+      geometryPoints.push(written3);
+      placed.push({ entry: lineHelper, written: written3, path: `${path}.line_angle`, whole: true });
     }
-    const written = {
+    const written2 = {
       as: alias,
       x: 0,
       y: 0,
@@ -21531,8 +22821,8 @@ function buildFigure(input) {
       // Amendment 2: the player computes this point from the points it names, as they move.
       ...construction ? { crossing: "lines" in construction ? { lines: construction.lines.map((end) => end.alias) } : "line" in construction ? { line: construction.line.map((end) => end.alias), circle: construction.center.alias, side: construction.side, ...construction.ray ? { ray: true } : {} } : { circles: construction.circles.map((center) => center.alias), side: construction.side } } : {}
     };
-    geometryPoints.push(written);
-    placed.push({ entry, written, path });
+    geometryPoints.push(written2);
+    placed.push({ entry, written: written2, path });
   });
   function sideAppears(angle, end) {
     const of = (name) => points.find((point) => point.name === name)?.appears;
@@ -21559,22 +22849,22 @@ function buildFigure(input) {
       bindings.push({ target, expression });
     return start;
   };
-  for (const { entry, written, path, whole: whole6 } of placed) {
+  for (const { entry, written: written2, path, whole: whole6 } of placed) {
     if (entry.construction) {
       const [startX, startY] = placeAt2(entry, initial);
-      written.x = round12(startX);
-      written.y = round12(startY);
+      written2.x = round12(startX);
+      written2.y = round12(startY);
       if ("circles" in entry.construction) {
         const [first, second] = entry.construction.radiusPaths ?? [`${path}.crossing.circles[0].radius`, `${path}.crossing.circles[1].radius`];
-        written.first_radius = round12(bind(`${entry.alias}.first_radius`, entry.construction.radii[0], first));
-        written.second_radius = round12(bind(`${entry.alias}.second_radius`, entry.construction.radii[1], second));
+        written2.first_radius = round12(bind(`${entry.alias}.first_radius`, entry.construction.radii[0], first));
+        written2.second_radius = round12(bind(`${entry.alias}.second_radius`, entry.construction.radii[1], second));
       } else if ("line" in entry.construction) {
-        written.first_radius = round12(bind(`${entry.alias}.first_radius`, entry.construction.radius, entry.construction.radiusPath ?? `${path}.radius`));
+        written2.first_radius = round12(bind(`${entry.alias}.first_radius`, entry.construction.radius, entry.construction.radiusPath ?? `${path}.radius`));
       }
       continue;
     }
-    written.x = round12(bind(`${entry.alias}.x`, entry.x, whole6 ? path : `${path}.x`));
-    written.y = round12(bind(`${entry.alias}.y`, entry.y, whole6 ? path : `${path}.y`));
+    written2.x = round12(bind(`${entry.alias}.x`, entry.x, whole6 ? path : `${path}.x`));
+    written2.y = round12(bind(`${entry.alias}.y`, entry.y, whole6 ? path : `${path}.y`));
   }
   const geometrySegments = segments.map((segment, index) => {
     const path = `segments[${index}]`;
@@ -21919,8 +23209,8 @@ function buildFigure(input) {
   };
 }
 function numeral(value2) {
-  const written = Number(value2.toPrecision(10));
-  return String(Object.is(written, -0) ? 0 : written);
+  const written2 = Number(value2.toPrecision(10));
+  return String(Object.is(written2, -0) ? 0 : written2);
 }
 function round12(value2) {
   const rounded = Number(value2.toFixed(12));
@@ -22678,7 +23968,7 @@ var constant = (value2) => ({ text: formatNumber(value2), value: value2 });
 var formatNumber = (value2) => Object.is(value2, -0) ? "0" : String(Number(value2.toPrecision(12)));
 var isZero = (scalar) => scalar.value === 0;
 var wrap = (scalar) => /^[A-Za-z_][A-Za-z0-9_]*$|^\d+(\.\d+)?$/u.test(scalar.text) ? scalar.text : `(${scalar.text})`;
-function add3(a, b) {
+function add4(a, b) {
   if (a.value !== void 0 && b.value !== void 0)
     return constant(a.value + b.value);
   if (isZero(a))
@@ -22748,9 +24038,9 @@ function polynomialOf(tokens, maxDegree = 2) {
         return void 0;
       let result;
       if (token.operator === "add" || token.operator === "subtract") {
-        result = powers.map((power2) => add3(coefficient(left, power2), token.operator === "add" ? coefficient(right, power2) : negate(coefficient(right, power2))));
+        result = powers.map((power2) => add4(coefficient(left, power2), token.operator === "add" ? coefficient(right, power2) : negate(coefficient(right, power2))));
       } else if (token.operator === "multiply") {
-        result = times(left, right, maxDegree);
+        result = times2(left, right, maxDegree);
       } else if (token.operator === "divide") {
         if (degree(right) > 0)
           return void 0;
@@ -22769,7 +24059,7 @@ function polynomialOf(tokens, maxDegree = 2) {
         else if (exponent.value !== void 0 && Number.isInteger(exponent.value) && exponent.value >= 2 && exponent.value <= maxDegree) {
           let product = left;
           for (let step = 1; step < exponent.value && product; step += 1)
-            product = times(product, left, maxDegree);
+            product = times2(product, left, maxDegree);
           result = product;
         } else
           return void 0;
@@ -22781,7 +24071,7 @@ function polynomialOf(tokens, maxDegree = 2) {
   }
   return stack.length === 1 ? stack[0] : void 0;
 }
-function times(left, right, maxDegree = 2) {
+function times2(left, right, maxDegree = 2) {
   const result = Array.from({ length: maxDegree + 1 }, () => constant(0));
   for (const [i, a] of left.entries())
     for (const [j, b] of right.entries()) {
@@ -22789,7 +24079,7 @@ function times(left, right, maxDegree = 2) {
         continue;
       if (i + j > maxDegree)
         return void 0;
-      result[i + j] = add3(result[i + j], multiply(a, b));
+      result[i + j] = add4(result[i + j], multiply(a, b));
     }
   return result;
 }
@@ -22811,7 +24101,7 @@ function markParts(tokens, requested, labels, check, path) {
   const linear = isZero(a);
   const parts = [];
   const owners = /* @__PURE__ */ new Map();
-  const written = (snappedPart, plainPart) => [snappedPart.x, snappedPart.y, snappedPart.value].every((text6) => text6 === void 0 || text6.length <= 240) ? snappedPart : plainPart;
+  const written2 = (snappedPart, plainPart) => [snappedPart.x, snappedPart.y, snappedPart.value].every((text6) => text6 === void 0 || text6.length <= 240) ? snappedPart : plainPart;
   for (const mark of marks) {
     const before = parts.length;
     if (mark === "intercepts") {
@@ -22819,7 +24109,7 @@ function markParts(tokens, requested, labels, check, path) {
       if (linear) {
         if (!isZero(b)) {
           const part = (divisor) => ({ kind: "point", as: "mark-x-intercept", label: labels("x \u622A\u8DDD"), x: negate(divide(c, divisor)).text, y: "0" });
-          parts.push(written(part(snap(b)), part(b)));
+          parts.push(written2(part(snap(b)), part(b)));
         }
       } else {
         const discriminant = `${wrap(b)}^2-4*${wrap(a)}*${wrap(c)}`;
@@ -22827,7 +24117,7 @@ function markParts(tokens, requested, labels, check, path) {
         const relative = zeroBelow(discriminant, scale2);
         for (const [index, sign] of ["-", "+"].entries()) {
           const part = (root2, divisor) => ({ kind: "point", as: `mark-x-intercept-${index + 1}`, label: labels("x \u622A\u8DDD"), x: `(${negate(b).text}${sign}${root2})/(2*${wrap(divisor)})`, y: "0" });
-          parts.push(written(part(`sqrt(${relative})`, snap(a)), part(`sqrt(${discriminant})`, a)));
+          parts.push(written2(part(`sqrt(${relative})`, snap(a)), part(`sqrt(${discriminant})`, a)));
         }
       }
     } else {
@@ -22835,7 +24125,7 @@ function markParts(tokens, requested, labels, check, path) {
         refuse3(mark, "needs a quadratic");
       const axis = (divisor) => `${negate(b).text === "0" ? "0" : `(${negate(b).text})`}/(2*${wrap(divisor)})`;
       const part = (divisor) => mark === "vertex" ? { kind: "point", as: "mark-vertex", label: labels("\u9876\u70B9"), x: axis(divisor), y: `${wrap(c)}-${wrap(b)}^2/(4*${wrap(divisor)})` } : { kind: "guide", as: "mark-axis", label: labels("\u5BF9\u79F0\u8F74"), value: axis(divisor) };
-      parts.push(written(part(snap(a)), part(a)));
+      parts.push(written2(part(snap(a)), part(a)));
     }
     for (const part of parts.slice(before))
       owners.set(part, mark);
@@ -23140,7 +24430,7 @@ function pieceBars(pieces, want, path) {
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/interval.js
 var ALL = [-Infinity, Infinity];
 var finite2 = ([lo, hi]) => Number.isFinite(lo) && Number.isFinite(hi);
-function times2(a, b) {
+function times3(a, b) {
   if (!finite2(a) || !finite2(b))
     return ALL;
   const products = [a[0] * b[0], a[0] * b[1], a[1] * b[0], a[1] * b[1]];
@@ -23211,7 +24501,7 @@ function intervalOf(text6, bounds2) {
     while (peek() === "*" || peek() === "/") {
       const operator = tokens[position++];
       const right = unary();
-      value2 = operator === "*" ? times2(value2, right) : times2(value2, reciprocal(right));
+      value2 = operator === "*" ? times3(value2, right) : times3(value2, reciprocal(right));
     }
     return value2;
   };
@@ -23463,7 +24753,7 @@ function buildFunctionPlot(input) {
 }
 
 // src/rearrangement.ts
-var REARRANGEMENT_MODEL_GUIDANCE = "\u91CD\u6392\u8FDB\u5EA6\uFF0C\u4E0D\u6539\u8FB9\u957F\uFF1B" + Object.entries(REARRANGEMENT_CONSTRUCTIONS).map(([name, facts16]) => `${name}\uFF1A${facts16.catalog}`).join("\uFF1B") + "\u3002\u9762\u79EF\u53EA\u6BD4\u8F83\u7AEF\u70B9\u3002";
+var REARRANGEMENT_MODEL_GUIDANCE = "\u91CD\u6392\u8FDB\u5EA6\uFF0C\u4E0D\u6539\u8FB9\u957F\uFF1B" + Object.entries(REARRANGEMENT_CONSTRUCTIONS).map(([name, facts20]) => `${name}\uFF1A${facts20.catalog}`).join("\uFF1B") + "\u3002\u9762\u79EF\u53EA\u6BD4\u8F83\u7AEF\u70B9\u3002";
 
 // src/plugins/plot-mark-names.ts
 var PLOT_MARKS2 = ["intercepts", "vertex", "symmetry_axis", "slope_triangle", "domain", "range"];
@@ -23806,11 +25096,11 @@ var FULL_WIDTH6 = /[０-９．，＜＞＝]/gu;
 var halfWidth5 = (text6) => text6.replace(FULL_WIDTH6, (char) => String.fromCharCode(char.charCodeAt(0) - 65248));
 function compareNumeralOf(text6) {
   if (typeof text6 !== "string" || !text6.trim()) return { fault: 'a number is written as text, as the question writes it ("0.70", "7284")' };
-  const written = halfWidth5(text6).replace(/。/gu, ".").trim();
-  if (written.includes(",") && !/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/u.test(written)) {
+  const written2 = halfWidth5(text6).replace(/。/gu, ".").trim();
+  if (written2.includes(",") && !/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/u.test(written2)) {
     return { fault: `"${text6}" is not a number the card writes: a comma only groups thousands before the point (7,284; 0.7, never 0,7)` };
   }
-  const read = placeValueCompareParse(written);
+  const read = placeValueCompareParse(written2);
   if (!read) return { fault: `"${text6}" is not a number the card writes: digits, at most seven before the point (0 to 9,999,999.999)` };
   if (read.value === void 0) return { fault: `"${text6}" has ${read.dec} decimals: the card writes at most three (thousandths)` };
   return { value: read.value, dec: read.dec };
@@ -23867,12 +25157,12 @@ function compareWordsGiveAnswer(words2, practice) {
     "<": ["<", "is (?:less|smaller|fewer) than", "less than", "smaller than", "\u5C0F\u4E8E", "\u6BD4\\s*Q\\s*(?:\u66F4|\u8FD8|\u8981)?\\s*(?:\u5C0F|\u5C11)"],
     "=": ["=", "equals", "is equal to", "is the same as", "\u7B49\u4E8E", "(?:\u548C|\u4E0E|\u8DDF|\u540C)\\s*Q\\s*(?:\u662F)?\\s*(?:\u4E00\u6837\u5927|\u4E00\u6837|\u76F8\u7B49|\u76F8\u540C)", "and\\s*Q\\s*are\\s*(?:equal|the same)"]
   };
-  const valueOf2 = (value2) => {
+  const valueOf3 = (value2) => {
     const whole6 = Math.floor(value2 / 1e3), frac = String(value2 % 1e3).padStart(3, "0").replace(/0+$/u, "");
     return `${whole6}${frac ? `\\.${frac}0*` : "(?:\\.0+)?"}`;
   };
   const x = practice.a, y = practice.b;
-  const num = (value2) => `(?<!\\d)(?<!\\d\\.)${valueOf2(value2)}(?!\\d)(?!\\.\\d)`;
+  const num = (value2) => `(?<!\\d)(?<!\\d\\.)${valueOf3(value2)}(?!\\d)(?!\\.\\d)`;
   const said = (p, sign, q) => between[sign].some((part) => (part.includes("Q") ? new RegExp(`${num(p)}\\s*${part.replace("Q", num(q))}`, "iu") : new RegExp(`${num(p)}\\s*(?:${part})\\s*${num(q)}`, "iu")).test(text6));
   return said(x, practice.relation, y) || said(y, flip[practice.relation], x);
 }
@@ -24448,10 +25738,10 @@ var MATH_RECIPES = {
     output_kinds: ["number_line"],
     student_controls: ["slider"],
     required_features: ["number_line", "number_steps"],
-    model_guidance: "\u6570\u8F74\u5206\u6B65\uFF1A\u4E24\u5230\u4E09\u6B65\u7684\u52A0\u51CF\uFF08\u6570\u8F74\u52A0\u51CF\u662F\u4E00\u6B65\uFF09\uFF0C\u5982\u51D1\u5341\u3001\u5148\u6574\u5341\u518D\u4E2A\u4F4D\u3001\u4E0A\u4E0B\u79FB\u52A8\uFF1B\u6570\u503C\u4F9D\u6B21\u662F\u8D77\u70B9\u548C\u5404\u6B65\u79FB\u52A8\u91CF\uFF08\u4E24\u6B65\u5199\u4E24\u4E2A\uFF09\uFF0C\u843D\u70B9\u548C\u7EC8\u70B9\u7531\u7A0B\u5E8F\u7B97\uFF1B\u5F80\u56DE\u8D70\u7684\u4E00\u6B65\u4E0D\u8BB2\u4E00\u683C\u4E00\u683C",
+    model_guidance: "\u6570\u8F74\u5206\u6B65\uFF1A\u4E00\u5230\u4E09\u6B65\u7684\u52A0\u51CF\uFF0C\u5982\u4E00\u6B65\u7684\u52A0\u51CF\u3001\u51D1\u5341\u3001\u5148\u6574\u5341\u518D\u4E2A\u4F4D\u3001\u4E0A\u4E0B\u79FB\u52A8\uFF1B\u6570\u503C\u4F9D\u6B21\u662F\u8D77\u70B9\u548C\u5404\u6B65\u79FB\u52A8\u91CF\uFF08\u4E24\u6B65\u5199\u4E24\u4E2A\uFF09\uFF0C\u843D\u70B9\u548C\u7EC8\u70B9\u7531\u7A0B\u5E8F\u7B97\uFF1B\u5F80\u56DE\u8D70\u7684\u4E00\u6B65\u4E0D\u8BB2\u4E00\u683C\u4E00\u683C",
     // Beside the make-ten card (OLL 0027) the line does not claim making ten with two one-digit numbers (MT-07: "4 + 9,
     // which number should I split?" drew the line in 2 of 2 runs). In a lesson not offered that card its text is unchanged.
-    model_guidance_with: { make_ten: "\u6570\u8F74\u5206\u6B65\uFF1A\u4E24\u5230\u4E09\u6B65\u7684\u52A0\u51CF\uFF08\u6570\u8F74\u52A0\u51CF\u662F\u4E00\u6B65\uFF09\uFF0C\u5982\u5148\u6574\u5341\u518D\u4E2A\u4F4D\u3001\u4E0A\u4E0B\u79FB\u52A8\u3001\u4E24\u4F4D\u6570\u52A0\u4E00\u4F4D\u6570\u5148\u51D1\u6574\u5341\uFF0838+5\uFF09\uFF1B\u4E24\u4E2A\u4E00\u4F4D\u6570\u76F8\u52A0\u7684\u51D1\u5341\uFF084+9\u30018+6\uFF0C\u4E5F\u5305\u62EC\u95EE\u62C6\u54EA\u4E2A\u6570\uFF09\uFF0C\u9898\u76EE\u7684\u753B\u9762\u662F\u51D1\u5341\u5361\u7247\uFF0C\u6570\u8F74\u5206\u6B65\u53EA\u5728\u5361\u7247\u4E4B\u540E\u7684\u8282\u91CC\u4F5C\u7B2C\u4E8C\u79CD\u770B\u6CD5\uFF0C\u6570\u503C\u5199\u7A0B\u5E8F\u5728 numbers \u91CC\u7ED9\u51FA\u7684\u4E09\u4E2A\u6570\uFF1A\u6570\u8F74\u7684\u8D77\u70B9\uFF08\u5927\u6570\uFF09\u3001\u8865\u6210\u5341\u7684\u4E00\u6B65\u3001\u5269\u4E0B\u7684\u4E00\u6B65\uFF088+5\uFF1A8\uFF0C+2\uFF0C+3\uFF09\uFF0C\u8FD9\u4E09\u4E2A\u6570\u53EA\u6709\u7A0B\u5E8F\u52A8\uFF0C\u8FD9\u6761\u6570\u8F74\u4E0D\u7559\u8BFE\u540E\u7EC3\u4E60\uFF08\u8981\u7559\u7EC3\u4E60\u65F6\u5728\u51D1\u5341\u5361\u7247\u4E0A\uFF09\uFF1B\u6570\u503C\u4F9D\u6B21\u662F\u8D77\u70B9\u548C\u5404\u6B65\u79FB\u52A8\u91CF\uFF08\u4E24\u6B65\u5199\u4E24\u4E2A\uFF09\uFF0C\u843D\u70B9\u548C\u7EC8\u70B9\u7531\u7A0B\u5E8F\u7B97\uFF1B\u5F80\u56DE\u8D70\u7684\u4E00\u6B65\u4E0D\u8BB2\u4E00\u683C\u4E00\u683C" }
+    model_guidance_with: { make_ten: "\u6570\u8F74\u5206\u6B65\uFF1A\u4E00\u5230\u4E09\u6B65\u7684\u52A0\u51CF\uFF0C\u5982\u4E00\u6B65\u7684\u52A0\u51CF\u3001\u5148\u6574\u5341\u518D\u4E2A\u4F4D\u3001\u4E0A\u4E0B\u79FB\u52A8\u3001\u4E24\u4F4D\u6570\u52A0\u4E00\u4F4D\u6570\u5148\u51D1\u6574\u5341\uFF0838+5\uFF09\uFF1B\u4E24\u4E2A\u4E00\u4F4D\u6570\u76F8\u52A0\u7684\u51D1\u5341\uFF084+9\u30018+6\uFF0C\u4E5F\u5305\u62EC\u95EE\u62C6\u54EA\u4E2A\u6570\uFF09\uFF0C\u9898\u76EE\u7684\u753B\u9762\u662F\u51D1\u5341\u5361\u7247\uFF0C\u6570\u8F74\u5206\u6B65\u53EA\u5728\u5361\u7247\u4E4B\u540E\u7684\u8282\u91CC\u4F5C\u7B2C\u4E8C\u79CD\u770B\u6CD5\uFF0C\u6570\u503C\u5199\u7A0B\u5E8F\u5728 numbers \u91CC\u7ED9\u51FA\u7684\u4E09\u4E2A\u6570\uFF1A\u6570\u8F74\u7684\u8D77\u70B9\uFF08\u5927\u6570\uFF09\u3001\u8865\u6210\u5341\u7684\u4E00\u6B65\u3001\u5269\u4E0B\u7684\u4E00\u6B65\uFF088+5\uFF1A8\uFF0C+2\uFF0C+3\uFF09\uFF0C\u8FD9\u4E09\u4E2A\u6570\u53EA\u6709\u7A0B\u5E8F\u52A8\uFF0C\u8FD9\u6761\u6570\u8F74\u4E0D\u7559\u8BFE\u540E\u7EC3\u4E60\uFF08\u8981\u7559\u7EC3\u4E60\u65F6\u5728\u51D1\u5341\u5361\u7247\u4E0A\uFF09\uFF1B\u6570\u503C\u4F9D\u6B21\u662F\u8D77\u70B9\u548C\u5404\u6B65\u79FB\u52A8\u91CF\uFF08\u4E24\u6B65\u5199\u4E24\u4E2A\uFF09\uFF0C\u843D\u70B9\u548C\u7EC8\u70B9\u7531\u7A0B\u5E8F\u7B97\uFF1B\u5F80\u56DE\u8D70\u7684\u4E00\u6B65\u4E0D\u8BB2\u4E00\u683C\u4E00\u683C" }
   },
   // The figure (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1): points, segments, rays, lines, polygons,
   // circles, arcs and angle marks from typed values, on a numbered plane, a plain grid or a plain page. The model writes
@@ -25002,7 +26292,13 @@ var ROUTE_B_COMPONENTS = [
   "math/ratio_table@1",
   "math/fraction_parts@1",
   "math/fraction_strips@1",
-  "math/hundred_grid@1"
+  "math/hundred_grid@1",
+  // The number line family (Phase 2B-5, OLL decision 0039): steps shares its Jev line with the legacy recipe
+  // number_line_steps (the solution line's precedent), so a make-ten lesson keeps the legacy pair (decision 2(a)).
+  "math/number_line_steps@1",
+  "math/number_line_skips@1",
+  "math/number_line_points@1",
+  "math/number_line_names@1"
 ];
 var ROUTE_B_NAMES = {
   "shared/bar_chart@1": "bar_chart",
@@ -25020,7 +26316,11 @@ var ROUTE_B_NAMES = {
   "math/ratio_table@1": "ratio_table",
   "math/fraction_parts@1": "fraction_parts",
   "math/fraction_strips@1": "fraction_strips",
-  "math/hundred_grid@1": "hundred_grid"
+  "math/hundred_grid@1": "hundred_grid",
+  "math/number_line_steps@1": "number_line_steps",
+  "math/number_line_skips@1": "number_line_skips",
+  "math/number_line_points@1": "number_line_points",
+  "math/number_line_names@1": "number_line_names"
 };
 var GUIDES = {
   "shared/bar_chart@1": "\u6761\u5F62\u56FE\uFF1A\u8BFE\u7ED9\u51FA\u5404\u7C7B\u522B\u548C\u5B83\u4EEC\u7684\u503C\uFF0C\u6BCF\u7C7B\u4E00\u6839\u6761\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u6839\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u6BCF\u6839\u6761\u7684\u6570\u3001\u5E73\u5747\u6570\u548C\u4E2D\u4F4D\u6570\uFF0C\u4EE5\u53CA\u5404\u7C7B\u7684\u503C\u5217\u6210\u7684\u8868\u683C\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u6839\u6761\u7684\u503C\u3001\u753B\u51FA\u7684\u6761\u6570\uFF0C\u6216\u663E\u793A\u54EA\u4E9B\u6807\u8BB0\u548C\u8868\u683C\u3002",
@@ -25038,7 +26338,11 @@ var GUIDES = {
   "math/ratio_table@1": "\u6BD4\u4F8B\u8868\uFF1Aquantities \u662F\u57FA\u672C\u6BD4\uFF0C\u4E24\u4E2A\u6216\u4E09\u4E2A\u91CF\uFF08base \u662F\u8FD9\u4E2A\u91CF\u7684\u6570\uFF0C\u4E0D\u80FD\u662F 0\uFF1Blabel \u662F\u5B83\u7684\u540D\u5B57\uFF09\uFF0C\u753B\u6210\u7B2C\u4E00\u5217\uFF1Brows \u7684\u6BCF\u4E00\u884C\u662F\u4E00\u5217\uFF1Avalue \u5199\u9898\u76EE\u7ED9\u51FA\u7684\u90A3\u4E2A\u6570\uFF0Cof \u5199\u5B83\u662F quantities \u7684\u7B2C\u51E0\u4E2A\u91CF\uFF081\u30012 \u6216 3\uFF0C\u5FC5\u987B\u5199\uFF09\u2014\u2014\u6BD4\u5982\u6BCF 100 \u5343\u7C73\u7528 6 \u5347\u6CB9\u3001\u95EE 250 \u5343\u7C73\u7528\u591A\u5C11\u6CB9\uFF0Cquantities \u5199 6 \u5347\u548C 100 \u5343\u7C73\uFF0C\u8FD9\u4E00\u5217\u5199 value 250\u3001of 2\uFF1B\u7A0B\u5E8F\u6309\u57FA\u672C\u6BD4\u7B97\u51FA\u8FD9\u4E00\u5217\u7684\u5176\u4ED6\u91CF\uFF0C\u7B97\u51FA\u7684\u683C\u5B50\u5728 reveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u6570\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\uFF1Blayout \u662F table \u65F6\u753B\u6210\u8868\uFF0C\u6BCF\u4E2A\u91CF\u4E00\u884C\uFF0C\u6BCF\u4E2A\u6BD4\u4E00\u5217\uFF0C\u7167\u8BFE\u7684\u987A\u5E8F\uFF1Blayout \u662F double_number_line \u65F6\u753B\u6210\u53CC\u6570\u8F74\uFF0C\u4E24\u6761\u4ECE 0 \u5F00\u59CB\u7684\u5E73\u884C\u6570\u8F74\uFF0C\u6BCF\u4E2A\u6BD4\u6309\u5B83\u7684\u503C\u653E\u5728\u4E24\u6761\u8F74\u4E0A\u540C\u4E00\u4E2A\u4F4D\u7F6E\uFF1B\u53CC\u6570\u8F74\u53EA\u80FD\u6709\u4E24\u4E2A\u91CF\uFF0C\u4E09\u4E2A\u91CF\u7528\u8868\uFF1Bshown \u662F\u57FA\u672C\u6BD4\u540E\u9762\u753B\u51FA\u7684\u5217\u6570\uFF08\u4E0D\u5199\u5C31\u5168\u90E8\u753B\u51FA\uFF09\uFF0C\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u5217\u518D\u753B\u51FA\u5176\u4F59\uFF1Bshow_factors \u65F6\u76F8\u90BB\u4E24\u5217\u4E4B\u95F4\u5199\u51FA\u500D\u6570\uFF08\u5982 \xD72\u3001\xF72\u3001\xD71.5\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u5217\u7684\u6BD4\uFF08\u5982 3 : 5 = 6 : 10\uFF09\u548C\u7B2C\u4E00\u4E2A\u91CF\u4E3A 1 \u65F6\u7B2C\u4E8C\u4E2A\u91CF\u662F\u591A\u5C11\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u57FA\u672C\u6BD4\u7684\u6570\u3001\u6BCF\u4E00\u5217\u7684\u6570\u3001\u753B\u51FA\u7684\u5217\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u683C\u5B50\u548C\u500D\u6570\u3002",
   "math/fraction_parts@1": "\u5206\u6570\u7684\u90E8\u5206\uFF1A\u4E00\u4E2A\u5206\u6570\u753B\u5728\u4E00\u5230\u516D\u4E2A\u4E00\u6837\u5927\u7684\u6574\u4F53\u4E0A\uFF08shape\uFF1Abar \u662F\u957F\u6761\uFF0Ccircle \u662F\u5706\uFF0Crectangle \u662F\u5206\u6210\u51E0\u884C\u51E0\u5217\u7684\u957F\u65B9\u5F62\uFF09\uFF0C\u6BCF\u4E2A\u6574\u4F53\u662F\u8FDE\u7EED\u7684\u4E00\u4E2A\u4E1C\u897F\uFF0C\u4E0D\u662F\u4E00\u7EC4\u5206\u5F00\u7684\u7269\u4F53\uFF1B\u6BCF\u4E2A\u6574\u4F53\u5E73\u5747\u5206\u6210 denominator \u4EFD\uFF08denominator \u6700\u5927 12\uFF09\uFF0C\u4ECE\u7B2C\u4E00\u4E2A\u6574\u4F53\u8D77\u6D82 numerator \u4EFD\uFF1Bnumerator \u6BD4 denominator \u5927\u65F6\u7A0B\u5E8F\u753B\u51FA\u51E0\u4E2A\u6574\u4F53\uFF08\u6700\u591A 6 \u4E2A\uFF1Anumerator \u6700\u591A\u662F denominator \u7684 6 \u500D\uFF09\uFF1Blabel \u662F\u4E00\u4E2A\u6574\u4F53\u662F\u4EC0\u4E48\uFF08\u5982\u6BD4\u8428\uFF09\uFF0C\u5199\u5728\u56FE\u7684\u4E0A\u9762\uFF1Bsplit \u628A\u6BCF\u4E00\u4EFD\u518D\u5E73\u5747\u5206\u6210\u51E0\u4EFD\uFF0C\u6D82\u7684\u9762\u79EF\u4E0D\u53D8\uFF0C\u5982 3/4 \u6BCF\u4EFD\u518D\u5206\u6210 2 \u4EFD\u662F 6/8\uFF0C\u4E00\u4E2A\u6574\u4F53\u6700\u591A 24 \u4EFD\uFF1Bas_mixed \u65F6\u5199\u6210\u5E26\u5206\u6570\uFF087/4 \u5199\u6210 1 3/4\uFF0C8/4 \u5199\u6210 2\uFF09\uFF1B\u56FE\u4E0B\u7AD6\u7740\u5199\u51FA\u5206\u6570\uFF0C\u518D\u5206\u65F6\u5199 3/4 = 6/8\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u5206\u6570\u3001\u5E26\u5206\u6570\u548C\u518D\u5206\u540E\u7684\u5206\u6570\uFF1B\u4E00\u4E2A\u96C6\u5408\u7684\u51E0\u5206\u4E4B\u51E0\uFF0812 \u4E2A\u82F9\u679C\u7684 2/3\uFF09\u7528 share\uFF0C\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u51E0\u5206\u4E4B\u51E0\uFF0864 \u5143\u7684 3/8\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5206\u5B50\u3001\u5206\u6BCD\u3001\u6BCF\u4EFD\u518D\u5206\u6210\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u6210\u5E26\u5206\u6570\u3001\u5199\u51FA\u5206\u6570\u3002",
   "math/fraction_strips@1": "\u5206\u6570\u6761\uFF1A\u4E24\u5230\u56DB\u4E2A\u5206\u6570\uFF08strips \u7684\u5404\u884C\uFF1Anumerator\u3001denominator\uFF0Clabel \u5199\u5728\u6761\u7684\u5DE6\u8FB9\uFF0C\u5199\u8FD9\u6761\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u5B89\u5A1C\u7684\u5F69\u5E26\uFF1B\u6761\u7684\u5206\u6570\u7531\u7A0B\u5E8F\u5199\u5728\u53F3\u8FB9\uFF0C\u53EA\u662F\u4E00\u4E2A\u5206\u6570\u7684 label \u4E0D\u753B\uFF09\uFF0C\u6BCF\u4E2A\u753B\u5728\u4E00\u6761\u4E00\u6837\u957F\u7684\u6761\u4E0A\uFF08\u90FD\u662F\u540C\u4E00\u4E2A\u6574\u4F53\uFF09\uFF0C\u4ECE\u4E0A\u5F80\u4E0B\uFF0C\u7167\u8BFE\u7684\u987A\u5E8F\uFF0C\u4ECE\u5DE6\u6D82 numerator \u4EFD\uFF1B\u6BCF\u6761\u6700\u591A\u4E00\u4E2A\u6574\u4F53\uFF08numerator \u4E0D\u5927\u4E8E denominator\uFF09\uFF0C\u5206\u6BCD\u6700\u5927 12\uFF1Bcommon_unit \u65F6\u6BCF\u6761\u6309\u5404\u5206\u6BCD\u7684\u6700\u5C0F\u516C\u500D\u6570\u518D\u5206\uFF0C\u6761\u53F3\u8FB9\u5199\u51FA 2/3 = 4/6\uFF0C\u6700\u5C0F\u516C\u500D\u6570\u4E0D\u80FD\u5927\u4E8E 24\uFF1B\u6761\u4E0B\u9762\u4ECE\u5C0F\u5230\u5927\u5199\u51FA\u8FD9\u4E9B\u5206\u6570\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF08\u5982 1/5 < 1/3 < 1/2\u30012/3 = 4/6\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u7167\u8BFE\u7684\u987A\u5E8F\u5199\uFF0C\u4E2D\u95F4\u662F\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u5927\u5C0F\u987A\u5E8F\u3001\u54EA\u4E9B\u76F8\u7B49\u548C\u516C\u5206\u6BCD\uFF1B\u7B49\u503C\u7684\u6BD4\u7528 ratio_table\uFF0C\u6570\u8F74\u4E0A\u7684\u70B9\u7528\u6570\u8F74\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u6761\u7684\u5206\u5B50\u548C\u5206\u6BCD\uFF0C\u6216\u662F\u5426\u901A\u5206\u3001\u5199\u51FA\u6BD4\u8F83\u3002",
-  "math/hundred_grid@1": "\u767E\u683C\u56FE\uFF1A\u4E00\u4E2A\u5206\u6210 100 \u5C0F\u683C\u7684\u65B9\u5757\uFF0Cshaded \u662F\u6D82\u7684\u5C0F\u683C\u6570\uFF080 \u5230 200\uFF0C\u8D85\u8FC7 100 \u753B\u7B2C\u4E8C\u4E2A\u65B9\u5757\uFF09\uFF1Bunit \u662F tenths \u65F6\u65B9\u5757\u5206\u6210 10 \u5217\uFF0Cshaded \u662F\u6D82\u7684\u5217\u6570\uFF080 \u5230 20\uFF09\uFF1B\u4E00\u5217\u4E00\u5217\u4ECE\u5DE6\u4E0A\u5F80\u4E0B\u6D82\uFF1B\u65B9\u5757\u4E0B\u9762\u5199\u51FA\u6253\u5F00\u7684\u51E0\u79CD\u5F62\u5F0F\uFF0C\u7528 = \u8FDE\u8D77\u6765\uFF1Ashow_fraction \u5199\u5206\u6570\u548C\u6700\u7B80\u5206\u6570\uFF08\u5982 35/100 = 7/20\uFF09\uFF0Cshow_decimal \u5199\u5C0F\u6570\uFF080.35\uFF09\uFF0Cshow_percent \u5199\u767E\u5206\u6570\uFF0835%\uFF09\uFF08show_fraction \u548C show_decimal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u548C\u767E\u5206\u6570\uFF1B\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u767E\u5206\u4E4B\u51E0\uFF0880 \u7684 35%\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6D82\u51E0\u683C\uFF0C\u6216\u5199\u51FA\u54EA\u51E0\u79CD\u5F62\u5F0F\uFF1B\u8BFE\u4E2D\u4E5F\u53EF\u4EE5\u628A unit \u6362\u6210\u53E6\u4E00\u79CD\uFF0C\u7A0B\u5E8F\u628A shaded \u6362\u6210\u65B0\u5355\u4F4D\u91CC\u7684\u540C\u4E00\u4E2A\u91CF\uFF086 \u5217\u53D8\u6210 60 \u5C0F\u683C\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u7684 shaded \u662F\u65B0\u5355\u4F4D\u7684\u6570\uFF1B\u53EA\u6362 unit \u65F6\u91CF\u4E0D\u53D8\uFF0C\u6240\u4EE5\u91CF\u5728\u65B0\u5355\u4F4D\u91CC\u4E0D\u662F\u6574\u6570\u65F6\u4E0D\u80FD\u53EA\u6362 unit\uFF0835 \u5C0F\u683C\u662F 3.5 \u5217\uFF0C\u4E0D\u80FD\u53EA\u6362\u6210\u5341\u5206\u4E4B\u4E00\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u51FA\u65B0\u5355\u4F4D\u91CC\u7684 shaded \u5C31\u80FD\u6362\uFF08\u6362\u6210 tenths\u3001shaded \u5199 3\uFF1A3 \u5217\uFF09\uFF1B\u5B66\u751F\u4E0D\u80FD\u6362 unit\uFF1B\u7EC3\u4E60\u7684\u76EE\u6807\u662F shaded \u65F6\uFF0C\u8FD9\u4E2A\u76EE\u6807\u7531 number \u548C unit \u4E00\u8D77\u5199\u51FA\uFF1Anumber \u662F\u8981\u6D82\u7684\u4E2A\u6570\uFF0Cunit \u662F\u8FD9\u4E2A\u4E2A\u6570\u6570\u7684\u662F\u5341\u5206\u4E4B\u4E00\uFF08tenths\uFF09\u8FD8\u662F\u767E\u5206\u4E4B\u4E00\uFF08hundredths\uFF09\uFF0C\u7A0B\u5E8F\u628A\u5B83\u6362\u6210\u7EC3\u4E60\u6253\u5F00\u65F6\u5361\u7247\u7684\u5355\u4F4D\uFF08number 4\u3001unit tenths \u5728\u767E\u5206\u4E4B\u4E00\u7684\u5361\u7247\u4E0A\u662F 40\uFF09\u3002"
+  "math/hundred_grid@1": "\u767E\u683C\u56FE\uFF1A\u4E00\u4E2A\u5206\u6210 100 \u5C0F\u683C\u7684\u65B9\u5757\uFF0Cshaded \u662F\u6D82\u7684\u5C0F\u683C\u6570\uFF080 \u5230 200\uFF0C\u8D85\u8FC7 100 \u753B\u7B2C\u4E8C\u4E2A\u65B9\u5757\uFF09\uFF1Bunit \u662F tenths \u65F6\u65B9\u5757\u5206\u6210 10 \u5217\uFF0Cshaded \u662F\u6D82\u7684\u5217\u6570\uFF080 \u5230 20\uFF09\uFF1B\u4E00\u5217\u4E00\u5217\u4ECE\u5DE6\u4E0A\u5F80\u4E0B\u6D82\uFF1B\u65B9\u5757\u4E0B\u9762\u5199\u51FA\u6253\u5F00\u7684\u51E0\u79CD\u5F62\u5F0F\uFF0C\u7528 = \u8FDE\u8D77\u6765\uFF1Ashow_fraction \u5199\u5206\u6570\u548C\u6700\u7B80\u5206\u6570\uFF08\u5982 35/100 = 7/20\uFF09\uFF0Cshow_decimal \u5199\u5C0F\u6570\uFF080.35\uFF09\uFF0Cshow_percent \u5199\u767E\u5206\u6570\uFF0835%\uFF09\uFF08show_fraction \u548C show_decimal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u548C\u767E\u5206\u6570\uFF1B\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u767E\u5206\u4E4B\u51E0\uFF0880 \u7684 35%\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6D82\u51E0\u683C\uFF0C\u6216\u5199\u51FA\u54EA\u51E0\u79CD\u5F62\u5F0F\uFF1B\u8BFE\u4E2D\u4E5F\u53EF\u4EE5\u628A unit \u6362\u6210\u53E6\u4E00\u79CD\uFF0C\u7A0B\u5E8F\u628A shaded \u6362\u6210\u65B0\u5355\u4F4D\u91CC\u7684\u540C\u4E00\u4E2A\u91CF\uFF086 \u5217\u53D8\u6210 60 \u5C0F\u683C\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u7684 shaded \u662F\u65B0\u5355\u4F4D\u7684\u6570\uFF1B\u53EA\u6362 unit \u65F6\u91CF\u4E0D\u53D8\uFF0C\u6240\u4EE5\u91CF\u5728\u65B0\u5355\u4F4D\u91CC\u4E0D\u662F\u6574\u6570\u65F6\u4E0D\u80FD\u53EA\u6362 unit\uFF0835 \u5C0F\u683C\u662F 3.5 \u5217\uFF0C\u4E0D\u80FD\u53EA\u6362\u6210\u5341\u5206\u4E4B\u4E00\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u51FA\u65B0\u5355\u4F4D\u91CC\u7684 shaded \u5C31\u80FD\u6362\uFF08\u6362\u6210 tenths\u3001shaded \u5199 3\uFF1A3 \u5217\uFF09\uFF1B\u5B66\u751F\u4E0D\u80FD\u6362 unit\uFF1B\u7EC3\u4E60\u7684\u76EE\u6807\u662F shaded \u65F6\uFF0C\u8FD9\u4E2A\u76EE\u6807\u7531 number \u548C unit \u4E00\u8D77\u5199\u51FA\uFF1Anumber \u662F\u8981\u6D82\u7684\u4E2A\u6570\uFF0Cunit \u662F\u8FD9\u4E2A\u4E2A\u6570\u6570\u7684\u662F\u5341\u5206\u4E4B\u4E00\uFF08tenths\uFF09\u8FD8\u662F\u767E\u5206\u4E4B\u4E00\uFF08hundredths\uFF09\uFF0C\u7A0B\u5E8F\u628A\u5B83\u6362\u6210\u7EC3\u4E60\u6253\u5F00\u65F6\u5361\u7247\u7684\u5355\u4F4D\uFF08number 4\u3001unit tenths \u5728\u767E\u5206\u4E4B\u4E00\u7684\u5361\u7247\u4E0A\u662F 40\uFF09\u3002",
+  "math/number_line_steps@1": "\u6570\u8F74\u5206\u6B65\uFF1A\u4E00\u6761\u6570\u8F74\u4E0A\u4ECE\u8D77\u70B9\u8D70\u4E00\u5230\u56DB\u6B65\uFF0C\u6BCF\u6B65\u81EA\u5DF1\u7684\u6570\uFF08moves \u7684\u5404\u884C\uFF1Aby \u6B63\u6570\u662F\u52A0\u3001\u8D1F\u6570\u662F\u51CF\uFF0C\u4E0D\u4E3A 0\uFF1Blabel \u662F\u8FD9\u4E00\u6B65\u7684\u540D\u5B57\uFF0C\u5982\u300C\u6574\u5341\u300D\uFF0C\u4E0D\u5199\u65F6\u7A0B\u5E8F\u5199\u51FA +5\u3001\u22123\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\u6570\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u548C\u5404\u6B65\uFF0838 + 5\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u5404\u4E2A\u843D\u70B9\u548C\u7EC8\u70B9\uFF1Bstart \u65F6\u9898\u76EE\u7ED9\u7EC8\u70B9\u548C\u5404\u6B65\uFF08? + 3 = 8\uFF09\uFF0C\u7A0B\u5E8F\u5012\u7740\u7B97\u8D77\u70B9\uFF1Bmove \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u548C\u7EC8\u70B9\uFF08\u4ECE 5 \u6570\u5230 12\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u8FD9\u4E00\u6B65\uFF0C\u4E0D\u5199 moves\uFF1Bstart \u5C5E\u4E8E end \u548C move\uFF0Cend \u5C5E\u4E8E start \u548C move\uFF0Cmoves \u5C5E\u4E8E end \u548C start\uFF1Bvia \u662F next_ten \u65F6\u8D8A\u8FC7\u6574\u5341\u7684\u4E00\u6B65\u753B\u6210\u4E24\u8DF3\uFF0C\u5148\u5230\u8FD9\u4E2A\u6574\u5341\u518D\u8DF3\u5269\u4E0B\u7684\uFF0838 + 5 \u753B\u6210 38 \u2192 40 \u2192 43\uFF09\uFF0Cnext_whole \u65F6\u5728\u6574\u6570\u5904\u4E00\u6837\u62C6\uFF0C\u62C6\u5F00\u7684\u4E24\u8DF3\u7531\u7A0B\u5E8F\u7B97\uFF1Bstart\u3001end \u548C by \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0838\u3001-3\u30010.75\u30013/4\u30011 3/4\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\u523B\u5EA6\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1B\u56FE\u4E0B\u5199\u51FA\u7B97\u5F0F\uFF0838 + 2 + 3 = 43\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u6570\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u843D\u70B9\u3001\u7EC8\u70B9\u548C\u7B97\u5F0F\uFF1Bshown \u662F\u753B\u51FA\u524D\u51E0\u6B65\uFF080 \u5230\u6B65\u6570\uFF09\uFF0C\u4E0D\u5199\u65F6\u5168\u90E8\u753B\u51FA\uFF1B\u7EBF\u6309\u5168\u90E8\u7684\u6B65\u5B9A\u5927\u5C0F\uFF0C\u6240\u4EE5 shown \u53D8\u65F6\u5361\u7247\u5927\u5C0F\u4E0D\u53D8\uFF0C\u6CA1\u753B\u5B8C\u65F6\u53EA\u753B\u5230\u5DF2\u8DF3\u5230\u7684\u70B9\uFF0C\u4E0D\u753B\u7EC8\u70B9\uFF1B\u7B49\u8DDD\u7684\u8DF3\uFF083 \u8DF3\u6BCF\u8DF3 4\uFF09\u7528 number_line_skips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8D77\u70B9\u3001\u7EC8\u70B9\u3001\u6BCF\u4E00\u6B65\u7684\u6570\u3001\u753B\u51FA\u51E0\u6B65\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/number_line_skips@1": "\u6570\u8F74\u7B49\u8DDD\u8DF3\uFF1A\u4ECE\u8D77\u70B9\uFF08start\uFF0C\u9ED8\u8BA4 0\uFF09\u4E00\u8DF3\u4E00\u8DF3\u7B49\u8DDD\u5730\u8DF3\uFF0C\u6BCF\u8DF3 size\uFF08\u5927\u4E8E 0\uFF09\uFF0C\u8DF3 count \u6B21\uFF081 \u5230 24\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\u6570\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u6BCF\u8DF3\u591A\u5C11\u548C\u8DF3\u51E0\u6B21\uFF084 \u8DF3\u6BCF\u8DF3 3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u7EC8\u70B9\u548C\u6BCF\u4E2A\u843D\u70B9\uFF0Cdirection \u5199\u5F80\u524D\uFF08forward\uFF0C\u52A0\uFF09\u8FD8\u662F\u5F80\u56DE\uFF08back\uFF0C\u51CF\uFF09\uFF1Bcount \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u3001\u7EC8\u70B9\u548C\u6BCF\u8DF3\u591A\u5C11\uFF08\u4ECE 0 \u5230 12 \u6BCF\u8DF3 3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u8DF3\u51E0\u6B21\uFF0C\u7EC8\u70B9\u4E0D\u662F\u6574\u8DF3\u65F6\u753B\u51FA\u6574\u8DF3\u518D\u753B\u5269\u4E0B\u7684\u4E00\u6BB5\uFF0C\u5199\u51FA\u4F59\u6570\uFF0814 \xF7 3 = 4 \u4F59 2\uFF09\uFF0C\u7EC8\u70B9\u5728\u8D77\u70B9\u5DE6\u8FB9\u65F6\u5F80\u56DE\u8DF3\uFF1Bsize \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u3001\u7EC8\u70B9\u548C\u8DF3\u51E0\u6B21\uFF0812 \u5206 4 \u8DF3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u6BCF\u8DF3\u591A\u5C11\uFF0C\u4E0D\u662F\u6574\u6570\u65F6\u7167\u6837\u51C6\u786E\u5730\u7B97\uFF087 \u5206 3 \u8DF3\u6BCF\u8DF3 7/3\uFF09\uFF0C\u523B\u5EA6\u8DDF\u7740\u8FD9\u4E2A\u6570\uFF1Bsize \u5C5E\u4E8E end \u548C count\uFF0Ccount \u5C5E\u4E8E end \u548C size\uFF0Cend \u5C5E\u4E8E count \u548C size\uFF0Cdirection \u53EA\u5C5E\u4E8E end\uFF1Bstart\u3001size \u548C end \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0812\u30010.5\u30012/3\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\u523B\u5EA6\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1B\u56FE\u4E0B\u5199\u51FA\u4E58\u6CD5\u6216\u9664\u6CD5\uFF084 \xD7 3 = 12\u300112 \xF7 3 = 4\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u6570\u5199\u6210\u300C?\u300D\uFF0C\u8DF3\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u843D\u70B9\u3001\u7EC8\u70B9\u3001\u8DF3\u7684\u6B21\u6570\u3001\u6BCF\u8DF3\u591A\u5C11\u548C\u4F59\u6570\uFF1B\u6BCF\u6B65\u4E0D\u4E00\u6837\u7684\u8DEF\u7EBF\u7528 number_line_steps\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8D77\u70B9\u3001\u6BCF\u8DF3\u591A\u5C11\u3001\u8DF3\u51E0\u6B21\u3001\u7EC8\u70B9\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/number_line_points@1": "\u6570\u8F74\u4E0A\u7684\u51E0\u4E2A\u6570\uFF1A\u4E24\u5230\u516B\u4E2A\u6570\u5404\u753B\u4E00\u4E2A\u70B9\u5728\u540C\u4E00\u6761\u6570\u8F74\u4E0A\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF08-3\u30010.37\u30011/2\u30011 3/4\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u4EBA\u540D\u6216\u300C\u4E0D\u53EF\u80FD\u300D\uFF0C\u5199\u5728\u70B9\u4E0A\uFF0C\u4E0D\u5199\u65F6\u5199\u8FD9\u4E2A\u6570\uFF09\uFF1B\u6570\u53EF\u4EE5\u662F\u6574\u6570\u3001\u5C0F\u6570\u3001\u5206\u6570\u6216\u8D1F\u6570\uFF0C\u5355\u4F4D\u53EF\u4EE5\u5404\u4E0D\u76F8\u540C\uFF1B\u523B\u5EA6\u7531\u7A0B\u5E8F\u5B9A\uFF1Bshow \u5199\u7A0B\u5E8F\u518D\u7B97\u51FA\u5E76\u753B\u51FA\u4EC0\u4E48\uFF1Anone \u53EA\u753B\u70B9\uFF0Corder \u5728\u56FE\u4E0B\u4ECE\u5C0F\u5230\u5927\u5199\u51FA\u987A\u5E8F\uFF08\u22123 < 1/2 < 2.5\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF09\uFF0Cgaps \u5728\u6BCF\u4E24\u4E2A\u76F8\u90BB\u7684\u6570\u4E4B\u95F4\u753B\u5F27\u5199\u51FA\u5B83\u4EEC\u7684\u5DEE\uFF0Cfrom_zero \u4ECE 0 \u5230\u6BCF\u4E2A\u6570\u753B\u5F27\u5199\u51FA\u5B83\u5230 0 \u7684\u8DDD\u79BB\uFF1Bzoom \u65F6\u7EBF\u4E0B\u591A\u753B\u4E00\u6761\uFF0C\u628A\u7B2C\u4E00\u4E2A\u6570\u6240\u5728\u7684\u90A3\u4E00\u683C\u653E\u5927\u6210\u5341\u4EFD\uFF080.37 \u5728 0.3 \u5230 0.4 \u4E4B\u95F4\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1Breveal \u5173\u4E0A\u65F6\u987A\u5E8F\u3001\u5DEE\u548C\u8DDD\u79BB\u5199\u6210\u300C?\u300D\uFF0C\u70B9\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u987A\u5E8F\u3001\u6700\u5927\u548C\u6700\u5C0F\u7684\u6570\u3001\u76F8\u90BB\u7684\u5DEE\u548C\u5230 0 \u7684\u8DDD\u79BB\uFF1B\u540C\u4E00\u4E2A\u6570\u7684\u51E0\u79CD\u5199\u6CD5\u7528 number_line_names\uFF0C\u5206\u6570\u6761\u4E0A\u6BD4\u8F83\u5206\u6570\u7528 fraction_strips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\u3001show\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/number_line_names@1": "\u4E00\u4E2A\u6570\u7684\u51E0\u4E2A\u540D\u5B57\uFF1A\u4E00\u5230\u4E09\u4E2A\u6570\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C0 \u5230 5\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF086/8\u30010.75\u30011 1/2\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF09\uFF0C\u6BCF\u4E2A\u6570\u5728\u6570\u8F74\u4E0A\u753B\u4E00\u4E2A\u70B9\uFF1Blines \u7684\u5404\u884C\u662F\u4E00\u6761\u7EBF\uFF0C\u6BCF\u4E2A\u6574\u6570\u5206\u6210 parts \u4EFD\uFF081 \u5230 24\uFF09\uFF0C\u51E0\u6761\u7EBF\u4E00\u6837\u957F\u3001\u4E0A\u4E0B\u5BF9\u9F50\uFF0C\u6BCF\u4E2A\u6570\u5728\u6BCF\u6761\u7EBF\u4E0A\u90FD\u753B\u4E00\u4E2A\u70B9\uFF0C\u843D\u5728\u523B\u5EA6\u4E0A\u65F6\u5199\u8FD9\u6761\u7EBF\u7684\u5206\u6570\uFF081/2 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\u662F 4/8\uFF09\uFF0C\u4E0D\u5728\u523B\u5EA6\u4E0A\u65F6\uFF081/3 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\uFF09\u70B9\u753B\u5728\u4E24\u4E2A\u523B\u5EA6\u4E4B\u95F4\uFF0C\u4E0D\u5199\u5206\u6570\uFF0C\u4E00\u6761\u7AD6\u7684\u865A\u7EBF\u7A7F\u8FC7\u5404\u6761\u7EBF\u4E0A\u7684\u540C\u4E00\u4E2A\u6570\uFF1B\u4E0D\u5199 lines \u65F6\u4E00\u6761\u7EBF\uFF0C\u523B\u5EA6\u662F\u7B2C\u4E00\u4E2A\u6570\u7684\u5355\u4F4D\uFF1Bas_lowest \u5199\u51FA\u6700\u7B80\u5206\u6570\uFF086/8 = 3/4\uFF09\uFF0Cas_decimal \u5199\u51FA\u5C0F\u6570\uFF080.75\uFF0C\u9664\u4E0D\u5C3D\u65F6\u5199 \u2248 0.333\uFF09\uFF0Cas_percent \u5199\u51FA\u767E\u5206\u6570\uFF0875%\uFF09\uFF0Cmixed \u5199\u51FA\u5E26\u5206\u6570\uFF087/4 = 1 3/4\uFF09\uFF1Breveal \u5173\u4E0A\u65F6\u9664\u4E86\u8BFE\u5199\u51FA\u7684\u90A3\u4E2A\u6570\uFF0C\u5176\u4ED6\u540D\u5B57\u90FD\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u6761\u7EBF\u4E0A\u7684\u5206\u6570\u3001\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u3001\u767E\u5206\u6570\u548C\u5E26\u5206\u6570\uFF1B\u51E0\u4E2A\u4E0D\u540C\u7684\u6570\u6BD4\u5927\u5C0F\u7528 number_line_points\uFF0C\u767E\u683C\u56FE\u4E0A\u7684\u5C0F\u6570\u548C\u767E\u5206\u6570\u7528 hundred_grid\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\u3001\u6BCF\u6761\u7EBF\u5206\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002"
 };
 function routeBEnabled(value2) {
   return value2?.trim() !== "0";
@@ -25107,25 +26411,32 @@ function setFirstOrder(actions, capabilityOf, writtenPhase = () => -1) {
 function routeBComponentOfJevLine(line) {
   return ROUTE_B_COMPONENTS.find((component) => ROUTE_B_NAMES[component] === line);
 }
+var EXACT_TEXT = "a number written as text, as the question writes it: 3, -2, 0.75, 3/4, 1 3/4 (a decimal as written, never mantissa/scale)";
+function modelSignature(capability2) {
+  return routeBDefinition(capability2).signature.filter((parameter) => !parameter.program);
+}
 function parameterText(parameter) {
   const allowed = parameter.allowed ?? {};
-  const facts16 = [
-    parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type,
-    parameter.required ? "required" : parameter.required_when ? `required when ${parameter.required_when.parameter} is ${parameter.required_when.equals}, and belongs to that value only` : "optional",
+  const facts20 = [
+    parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type === "exact" ? EXACT_TEXT : parameter.type,
+    parameter.required ? "required" : parameter.required_when ? `required when ${parameter.required_when.parameter} is ${requiredWhenText(parameter.required_when)}, and belongs to ${requiredWhenValues(parameter.required_when).length > 1 ? "those values" : "that value"} only` : "optional",
     parameter.access === "adjustable" ? "the lesson can change it" : ""
   ].filter(Boolean).join(", ");
-  const fields = parameter.rows ? `; each: ${parameter.rows.fields.map((field) => `${field.name} (${parameterText(field)})`).join("; ")}` : "";
-  return `${parameter.meaning} [${facts16}]${fields}`;
+  const fields = parameter.rows ? `; each: ${parameter.rows.fields.filter((field) => !field.program).map((field) => `${field.name} (${parameterText(field)})`).join("; ")}` : "";
+  return `${parameter.meaning} [${facts20}]${fields}`;
 }
 function routeBGuidance(capability2) {
   const signature = componentSignature(routeBDefinition(capability2));
-  const parameters3 = signature.parameters.map((parameter) => `${parameter.name}: ${parameterText(parameter)}`).join(" | ");
+  const parameters3 = signature.parameters.filter((parameter) => !parameter.program).map((parameter) => `${parameter.name}: ${parameterText(parameter)}`).join(" | ");
   return `${GUIDES[capability2]} Parameters: ${parameters3}`;
 }
 function parameterSchema(parameter) {
   switch (parameter.type) {
     case "number":
       return { type: "number" };
+    // A number as the question writes it ("3/4", "0.37"), read by OLL (decision 0039 §2).
+    case "exact":
+      return { type: "string" };
     case "integer":
       return { type: "integer" };
     case "boolean":
@@ -25135,7 +26446,7 @@ function parameterSchema(parameter) {
     case "text":
       return { type: "string" };
     case "rows": {
-      const fields = parameter.rows?.fields ?? [];
+      const fields = (parameter.rows?.fields ?? []).filter((field) => !field.program);
       return {
         type: "array",
         items: {
@@ -25149,10 +26460,10 @@ function parameterSchema(parameter) {
   }
 }
 function routeBSchemaProperties(capability2) {
-  return Object.fromEntries(routeBDefinition(capability2).signature.map((parameter) => [parameter.name, parameterSchema(parameter)]));
+  return Object.fromEntries(modelSignature(capability2).map((parameter) => [parameter.name, parameterSchema(parameter)]));
 }
 function routeBParameterSets(capability2) {
-  const signature = routeBDefinition(capability2).signature;
+  const signature = modelSignature(capability2);
   const conditional = signature.filter((parameter) => parameter.required_when);
   if (!conditional.length) return void 0;
   const choices = new Set(conditional.map((parameter) => parameter.required_when.parameter));
@@ -25161,7 +26472,7 @@ function routeBParameterSets(capability2) {
   return {
     choice: choice.name,
     sets: (choice.allowed?.choices ?? []).map((value2) => {
-      const parameters3 = signature.filter((parameter) => !parameter.required_when || parameter.required_when.equals === value2);
+      const parameters3 = signature.filter((parameter) => !parameter.required_when || requiredWhenValues(parameter.required_when).includes(value2));
       return {
         value: value2,
         parameters: parameters3.map((parameter) => parameter.name),
@@ -25170,13 +26481,13 @@ function routeBParameterSets(capability2) {
     })
   };
 }
-function routeBRequiredParameters(capability2, written) {
+function routeBRequiredParameters(capability2, written2) {
   const sets = routeBParameterSets(capability2);
-  const set2 = sets?.sets.find((each) => each.value === written[sets.choice]);
-  return set2 ? set2.required : routeBDefinition(capability2).signature.filter((parameter) => parameter.required).map((parameter) => parameter.name);
+  const set2 = sets?.sets.find((each) => each.value === written2[sets.choice]);
+  return set2 ? set2.required : modelSignature(capability2).filter((parameter) => parameter.required).map((parameter) => parameter.name);
 }
 function routeBRecipe(capability2) {
-  const signature = routeBDefinition(capability2).signature;
+  const signature = modelSignature(capability2);
   const names = signature.map((parameter) => parameter.name);
   return {
     parts: [],
@@ -25199,7 +26510,60 @@ function routeBPlugin(capability2) {
 }
 var ROUTE_B_SETS = "sets";
 var ROUTE_B_PRACTICE = "component_activities";
-var ROUTE_B_VALUE_FIELDS = { number: "number", integer: "number", boolean: "on", choice: "choice" };
+var ROUTE_B_VALUE_FIELDS = { number: "number", integer: "number", exact: "number_text", boolean: "on", choice: "choice" };
+var ROUTE_B_VALUE_FIELD_NAMES = ["number", "on", "choice", "number_text"];
+function routeBArgsNow(capability2, args) {
+  if (!isRouteBCapability(capability2) || !routeBTakesNumberText(capability2)) return args;
+  const definition = routeBDefinition(capability2);
+  const text6 = (path, value2) => definition.written?.text(args, path) ?? value2;
+  const out = {};
+  for (const parameter of definition.signature) {
+    if (parameter.program || !(parameter.name in args)) continue;
+    const value2 = args[parameter.name];
+    if (parameter.type === "exact") out[parameter.name] = text6(parameter.name, value2);
+    else if (parameter.type === "rows" && Array.isArray(value2)) {
+      out[parameter.name] = value2.map((row) => Object.fromEntries(Object.entries(row).flatMap(([field, each]) => {
+        const declared = parameter.rows?.fields.find((candidate) => candidate.name === field);
+        if (declared?.program) return [];
+        return [[field, declared?.type === "exact" ? text6(`${parameter.name}.${String(row.name)}.${field}`, each) : each]];
+      })));
+    } else out[parameter.name] = value2;
+  }
+  return out;
+}
+function routeBTakesNumberText(capability2) {
+  if (!isRouteBCapability(capability2)) return false;
+  return routeBDefinition(capability2).signature.some((parameter) => parameter.type === "exact" || parameter.rows?.fields.some((field) => field.type === "exact"));
+}
+function routeBWrittenValue(type, item) {
+  return routeBWrittenAt(type, item).value;
+}
+function routeBWrittenAt(type, item) {
+  const field = ROUTE_B_VALUE_FIELDS[type];
+  if (type === "integer" && item.number === void 0) {
+    for (const other of ["number_text", "choice"]) {
+      const text6 = typeof item[other] === "string" ? item[other].trim().replace(/^−/u, "-") : void 0;
+      if (text6 !== void 0 && /^-?\d{1,9}$/u.test(text6)) return { value: Number(text6), field: other };
+    }
+  }
+  if (item[field] !== void 0 || type !== "exact") return { value: item[field], field };
+  if (item.number !== void 0) return { value: item.number, field: "number" };
+  if (typeof item.choice === "string") return { value: item.choice, field: "choice" };
+  return { value: void 0, field };
+}
+function routeBSetAddresses(capabilities) {
+  const addresses = /* @__PURE__ */ new Set();
+  for (const capability2 of ROUTE_B_COMPONENTS) {
+    if (!capabilities.includes(capability2)) continue;
+    const definition = routeBDefinition(capability2);
+    const rows = Object.fromEntries(definition.signature.filter((parameter) => parameter.type === "rows").map((parameter) => [
+      parameter.name,
+      Array.from({ length: Number(parameter.allowed?.max_rows ?? 0) }, (_unused, index) => ({ name: `r${index + 1}` }))
+    ]));
+    for (const { path } of adjustableAddresses(definition, rows)) addresses.add(path);
+  }
+  return [...addresses];
+}
 function routeBParameterType(capability2, address) {
   const [name, row, field, ...rest] = address.split(".");
   const parameter = routeBDefinition(capability2).signature.find((each) => each.name === name);
@@ -25223,27 +26587,27 @@ function routeBLearnerRange(capability2, card) {
   }
   const range = {};
   for (const path of paths) {
-    let limits17;
+    let limits21;
     try {
-      limits17 = parameterLimits(definition, card, path);
+      limits21 = parameterLimits(definition, card, path);
     } catch {
       continue;
     }
-    if (!limits17 || limits17.type === "boolean") continue;
-    range[path] = limits17.type === "number" ? { from: limits17.min, to: limits17.max, step: limits17.step } : limits17.type === "integer" ? { from: limits17.min, to: limits17.max, step: 1 } : { choices: [...limits17.choices] };
+    if (!limits21 || limits21.type === "boolean") continue;
+    range[path] = limits21.type === "number" ? limits21.written ? { from: limits21.written.min, to: limits21.written.max, step: limits21.written.step } : { from: limits21.min, to: limits21.max, step: limits21.step } : limits21.type === "integer" ? { from: limits21.min, to: limits21.max, step: 1 } : { choices: [...limits21.choices] };
   }
   return range;
 }
 function routeBCardFacts(card) {
   return componentCardFacts(card).map((fact) => fact.text ? `${fact.meaning}: ${fact.text}` : fact.meaning);
 }
-function routeBEarlierFieldsOfSet(capability2, written, merged) {
-  if (!isRouteBCapability(capability2)) return written;
+function routeBEarlierFieldsOfSet(capability2, written2, merged) {
+  if (!isRouteBCapability(capability2)) return written2;
   const sets = routeBParameterSets(capability2);
   const value2 = sets ? merged[sets.choice] : void 0;
-  if (!sets || typeof value2 !== "string" || !sets.sets.some((set2) => set2.value === value2)) return written;
-  const other = new Set(routeBDefinition(capability2).signature.filter((parameter) => parameter.required_when && parameter.required_when.equals !== value2).map((parameter) => parameter.name));
-  return Object.fromEntries(Object.entries(written).filter(([name]) => !other.has(name)));
+  if (!sets || typeof value2 !== "string" || !sets.sets.some((set2) => set2.value === value2)) return written2;
+  const other = new Set(routeBDefinition(capability2).signature.filter((parameter) => parameter.required_when && !requiredWhenValues(parameter.required_when).includes(value2)).map((parameter) => parameter.name));
+  return Object.fromEntries(Object.entries(written2).filter(([name]) => !other.has(name)));
 }
 
 // src/plugins/index.ts
@@ -25322,6 +26686,7 @@ function offeredRecipes(trials) {
   return [...RECIPE_CATALOG_ORDER.filter((name) => !retired.has(name)), ...trials];
 }
 var ROUTE_B_ON = routeBEnabled(processEnvironment?.LEARNING_COACH_ROUTE_B);
+var ROUTE_B_RETIRES = ["number_line", "number_line_compare"];
 var OFFERED_RECIPES = offeredRecipes(enabledTrialRecipes(processEnvironment?.LEARNING_COACH_TRIAL_RECIPES));
 var ROUTE_B_OFFERED = ROUTE_B_ON ? [...ROUTE_B_COMPONENTS] : [];
 var PLUGIN_RECIPE_REGISTRY = Object.fromEntries(
@@ -25955,10 +27320,10 @@ function wireFigureNumbers(figure, numbers = [], leaveOut = /* @__PURE__ */ new 
         continue;
       }
       const before = meaning.index === void 0 ? point[meaning.field] : Array.isArray(point.by) ? point.by[meaning.index] : void 0;
-      const written = typeof before === "string" ? before.trim() : before;
-      if (typeof written === "string" && written !== name && referencedNumbers(written).includes(number)) {
+      const written2 = typeof before === "string" ? before.trim() : before;
+      if (typeof written2 === "string" && written2 !== name && referencedNumbers(written2).includes(number)) {
         seen.add(key);
-        writes.push({ record: { number, outcome: "already", detail: `${at2}: ${pointName}'s ${String(entry.is)} keeps its formula ${JSON.stringify(written)}, which uses ${name}` } });
+        writes.push({ record: { number, outcome: "already", detail: `${at2}: ${pointName}'s ${String(entry.is)} keeps its formula ${JSON.stringify(written2)}, which uses ${name}` } });
         continue;
       }
       if (writes.some((each) => each.key === key)) continue;
@@ -25977,7 +27342,7 @@ function wireFigureNumbers(figure, numbers = [], leaveOut = /* @__PURE__ */ new 
         } else if (hadField) point[meaning.field] = before;
         else delete point[meaning.field];
       });
-      const outcome = written === name ? "already" : !present(written) || numeral2(written) !== void 0 ? "rescued" : "overridden";
+      const outcome = written2 === name ? "already" : !present(written2) || numeral2(written2) !== void 0 ? "rescued" : "overridden";
       writes.push({ key, record: { number, outcome, detail: `${at2}: ${pointName}'s ${String(entry.is)} is ${name}${outcome === "already" ? "" : `, was ${JSON.stringify(before ?? null)}`}` } });
     }
     if (undo.length && figureNumbers({ figure: wired }).length > FIGURE_LIMITS.numbers) {
@@ -26092,7 +27457,7 @@ function settleFigure(figure, plan) {
     const fields = declared.get(typeof point.name === "string" ? point.name.trim() : "");
     both.set(index, fields?.size === 1 ? [...fields][0] : reads("distance") !== reads("angle") ? reads("distance") ? "distance" : "angle" : present(point.angle_from) ? "angle" : "distance");
   });
-  const settle17 = (keep, why) => {
+  const settle21 = (keep, why) => {
     const candidate2 = structuredClone(figure);
     const notes2 = [];
     candidate2.points.forEach((point, index) => {
@@ -26124,11 +27489,11 @@ function settleFigure(figure, plan) {
     });
     return { candidate: candidate2, notes: notes2 };
   };
-  let { candidate, notes } = settle17(both, /* @__PURE__ */ new Map());
+  let { candidate, notes } = settle21(both, /* @__PURE__ */ new Map());
   if (both.size && builds(candidate) !== void 0) {
     for (const [index, kept] of both) {
       const flipped = new Map(both).set(index, kept === "distance" ? "angle" : "distance");
-      const tried = settle17(flipped, /* @__PURE__ */ new Map([[index, ", the figure building only with it"]]));
+      const tried = settle21(flipped, /* @__PURE__ */ new Map([[index, ", the figure building only with it"]]));
       if (builds(tried.candidate) === void 0) {
         ({ candidate, notes } = tried);
         break;
@@ -26472,10 +27837,10 @@ function figureAdder(options) {
     if (unknown !== void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${unknown}`, `a figure takes added ${FIGURE_PART_FIELDS.join(", ")}`);
     let next = structuredClone(current);
     for (const field of FIGURE_PART_FIELDS) {
-      const written = parts[field];
-      if (written === void 0 || written === null) continue;
-      if (!Array.isArray(written)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}`, "a list of parts");
-      written.forEach((part, index) => {
+      const written2 = parts[field];
+      if (written2 === void 0 || written2 === null) continue;
+      if (!Array.isArray(written2)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}`, "a list of parts");
+      written2.forEach((part, index) => {
         if (part && typeof part === "object" && present(part.appears)) {
           fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.${field}[${index}].appears`, "an added part appears at the moment that adds it: it takes no appears");
         }
@@ -26588,9 +27953,9 @@ function figureAdder(options) {
       }
       if (unused.length) {
         const out = new Set(unused.map(({ point }) => point));
-        const written = Array.isArray(parts.points) ? parts.points : [];
+        const written2 = Array.isArray(parts.points) ? parts.points : [];
         for (const { point, with: other2 } of unused) {
-          const index = written.findIndex((part) => isRecord(part) && typeof part.name === "string" && part.name.trim() === named(points[point]));
+          const index = written2.findIndex((part) => isRecord(part) && typeof part.name === "string" && part.name.trim() === named(points[point]));
           leftOut.push(`${path}.points[${index >= 0 ? index : point - drawn.points}]: left out, ${JSON.stringify(named(points[point]))} stays where ${JSON.stringify(named(points[other2]))} is and nothing added uses it: its name would sit on the other's (kept hidden, for a later moment that names it)`);
         }
         next = { ...next, points: points.map((part, index) => out.has(index) ? { ...part, hidden: true } : part) };
@@ -26668,8 +28033,8 @@ function keepsShownRange(definition, hypotenuse) {
 }
 var LATER_TRIANGLE = /* @__PURE__ */ new WeakMap();
 function pointMirrorFigure(input) {
-  const written = (coordinate) => "number" in coordinate ? `n${coordinate.number}` : numeral3(coordinate.value);
-  const minus = (coordinate) => "number" in coordinate ? `-n${coordinate.number}` : numeral3(-sixDecimals(coordinate.value));
+  const written2 = (coordinate) => "number" in coordinate ? `n${coordinate.number}` : numeral3(coordinate.value);
+  const minus2 = (coordinate) => "number" in coordinate ? `-n${coordinate.number}` : numeral3(-sixDecimals(coordinate.value));
   const reach = (coordinate) => "number" in coordinate ? { min: coordinate.min, max: coordinate.max } : { min: coordinate.value, max: coordinate.value };
   const both = (range) => {
     const far = Math.ceil(Math.max(Math.abs(range.min), Math.abs(range.max))) + 1;
@@ -26681,8 +28046,8 @@ function pointMirrorFigure(input) {
   return {
     frame: "coordinates",
     points: [
-      { name: "point", x: written(input.x), y: written(input.y), label: input.labels.point, show_coordinates: true },
-      { name: "image", x: input.axis === "y" ? minus(input.x) : written(input.x), y: input.axis === "x" ? minus(input.y) : written(input.y), label: input.labels.image, show_coordinates: true }
+      { name: "point", x: written2(input.x), y: written2(input.y), label: input.labels.point, show_coordinates: true },
+      { name: "image", x: input.axis === "y" ? minus2(input.x) : written2(input.x), y: input.axis === "x" ? minus2(input.y) : written2(input.y), label: input.labels.image, show_coordinates: true }
     ],
     segments: [{ from: "point", to: "image" }],
     x: { min: numeral3(xs.min), max: numeral3(xs.max), label: "x" },
@@ -26702,11 +28067,11 @@ var MAX_WINDOW = 58;
 var COARSE_UNITS = [2, 5, 10, 20, 25, 50, 100, 250, 500, 1e3];
 var near2 = (value2, grid) => Math.abs(value2 - Math.round(value2 / grid) * grid) <= fractionTolerance(Math.round(1 / grid));
 var snap2 = (value2, grid) => Number((Math.round(value2 / grid) * grid).toPrecision(12));
-var floorTo = (value2, grid) => Number((Math.ceil(value2 / grid - 1e-9) * grid).toPrecision(12));
+var floorTo2 = (value2, grid) => Number((Math.ceil(value2 / grid - 1e-9) * grid).toPrecision(12));
 var ceilTo = (value2, grid) => Number((Math.floor(value2 / grid + 1e-9) * grid).toPrecision(12));
-var gcd5 = (a, b) => b === 0 ? a : gcd5(b, a % b);
+var gcd6 = (a, b) => b === 0 ? a : gcd6(b, a % b);
 var repeats = (numerator, denominator) => {
-  let rest = denominator / gcd5(Math.abs(numerator), denominator);
+  let rest = denominator / gcd6(Math.abs(numerator), denominator);
   for (const prime of [2, 5]) while (rest % prime === 0) rest /= prime;
   return rest !== 1;
 };
@@ -26721,11 +28086,11 @@ var roundedFrom = (value2, denominator) => {
   if (places < 2 || places > 12) return false;
   const numerator = Math.round(value2 * denominator);
   if (!repeats(numerator, denominator)) return false;
-  const lowest = denominator / gcd5(Math.abs(numerator), denominator);
+  const lowest = denominator / gcd6(Math.abs(numerator), denominator);
   if (places === 2 && lowest !== 3 && lowest !== 6) return false;
-  const exact = numerator / denominator;
+  const exact2 = numerator / denominator;
   const scale2 = 10 ** places;
-  return Math.abs(value2 - Number(exact.toFixed(places))) < 0.5 / scale2 / 1e3 || Math.abs(value2 - Math.trunc(exact * scale2) / scale2) < 0.5 / scale2 / 1e3;
+  return Math.abs(value2 - Number(exact2.toFixed(places))) < 0.5 / scale2 / 1e3 || Math.abs(value2 - Math.trunc(exact2 * scale2) / scale2) < 0.5 / scale2 / 1e3;
 };
 function valuesGrid(values, content) {
   const literal = content.parameters?.label_style === "decimal";
@@ -26734,9 +28099,9 @@ function valuesGrid(values, content) {
   const grid = 1 / denominator;
   const snapped2 = values.map((value2) => snap2(value2, grid));
   for (let i = 0; i < values.length; i += 1) for (let j = i + 1; j < values.length; j += 1) {
-    const written = Math.sign(Number((values[i] - values[j]).toPrecision(12)));
+    const written2 = Math.sign(Number((values[i] - values[j]).toPrecision(12)));
     const drawn = Math.sign(Number((snapped2[i] - snapped2[j]).toPrecision(12)));
-    if (written !== drawn) return void 0;
+    if (written2 !== drawn) return void 0;
   }
   return denominator;
 }
@@ -26772,15 +28137,15 @@ function valueAtEnd(plan, number) {
 function moveLandings(plan, numbers) {
   const [startIndex, ...moves] = numbers;
   if (!startIndex || !plan.numbers?.[startIndex - 1]) return [];
-  const landings = [];
+  const landings2 = [];
   let from = plan.numbers[startIndex - 1].initial;
   for (const move of moves) {
     const definition = plan.numbers[move - 1];
     if (!definition) break;
-    for (const value2 of [definition.initial, ...lessonValues(plan, move)]) landings.push(Number((from + value2).toPrecision(12)));
+    for (const value2 of [definition.initial, ...lessonValues(plan, move)]) landings2.push(Number((from + value2).toPrecision(12)));
     from += valueAtEnd(plan, move);
   }
-  return landings;
+  return landings2;
 }
 function fitNumberLineNumbers(content, plan, sharedNumbers) {
   return fitMoves(content, plan, sharedNumbers, (content.numbers ?? []).slice(0, 2));
@@ -26841,7 +28206,7 @@ function fitMoves(content, plan, sharedNumbers, numbers) {
       definition.max = Math.min(definition.max, Math.max(range[1], highest2));
     }
     if (grid) {
-      definition.min = floorTo(definition.min, grid);
+      definition.min = floorTo2(definition.min, grid);
       definition.max = ceilTo(definition.max, grid);
     }
   };
@@ -26860,11 +28225,11 @@ function fitMoves(content, plan, sharedNumbers, numbers) {
     lowest += move.min;
     highest += move.max;
   });
-  const valid7 = definitions.every((definition) => definition.min < definition.max && definition.initial >= definition.min && definition.initial <= definition.max);
-  if (!valid7) {
+  const valid11 = definitions.every((definition) => definition.min < definition.max && definition.initial >= definition.min && definition.initial <= definition.max);
+  if (!valid11) {
     definitions.forEach((definition, position) => {
       const before = original[position];
-      definition.min = grid ? floorTo(before.min, grid) : before.min;
+      definition.min = grid ? floorTo2(before.min, grid) : before.min;
       definition.max = grid ? ceilTo(before.max, grid) : before.max;
       if (!(definition.min < definition.max)) {
         definition.min = before.min;
@@ -26898,11 +28263,11 @@ function fitComparedNumbers(content, plan, sharedNumbers) {
     const own = [definition.initial, ...lessonValues(plan, indexes[position])].map((value2) => snap2(value2, grid));
     definition.initial = snap2(definition.initial, grid);
     if (definition.student_control) definition.student_control.step = grid;
-    definition.min = floorTo(Math.max(definition.min, Math.min(low, ...own)), grid);
+    definition.min = floorTo2(Math.max(definition.min, Math.min(low, ...own)), grid);
     definition.max = ceilTo(Math.min(definition.max, Math.max(high, ...own)), grid);
   }
-  const valid7 = definitions.every((definition) => definition.min < definition.max && definition.initial >= definition.min && definition.initial <= definition.max);
-  if (!valid7) {
+  const valid11 = definitions.every((definition) => definition.min < definition.max && definition.initial >= definition.min && definition.initial <= definition.max);
+  if (!valid11) {
     for (const [position, definition] of definitions.entries()) {
       definition.min = original[position].min;
       definition.max = original[position].max;
@@ -27495,8 +28860,8 @@ function validateRearrangementClaims(plan) {
     const visual = [...visuals][0];
     if (visual.capability !== "geometric_rearrangement") return;
     const construction = visual.parameters?.construction ?? "right_triangle_square";
-    const facts16 = REARRANGEMENT_FACTS[construction];
-    if (!facts16) return;
+    const facts20 = REARRANGEMENT_FACTS[construction];
+    if (!facts20) return;
     const claims = text6.replace(/\\(?:text|mathrm|operatorname)\{([^{}]+)\}/gu, "$1").split(/[。！？!?；;\n]/u).filter((claim) => !/不是|并非|不等于|没有|不能|假设|想象|另一种|另一张|其他构造|如果|not |isn't|imagine|another /iu.test(claim));
     const wrongPieces = construction === "square_area_identity" && claims.some((claim) => /(?:这(?:个|张|些|幅)|图中|图里|内部|里面|画面|包含).{0,20}(?:四|4)\s*(?:个|块|片)?(?:完全相同的|全等的|全等|完全相同|一样的)?(?:直角)?三角形/u.test(claim));
     const wrongFrame = construction === "right_triangle_square" && claims.some((claim) => /(?:外框|外侧正方形|这个大正方形|大正方形)(?:的)?边长.{0,8}(?:是|为|等于|就是).{0,4}(?:斜边\s*)?c(?![a-z])/iu.test(claim) || /(?:中间|中央|中心).{0,8}(?:正方形|留白).{0,8}(?:边长|面积).{0,8}(?:b\s*[-−]\s*a|a\s*[-−]\s*b)/iu.test(claim) || /(?:S_?\{?(?:大正方形|外框)\}?|S[（(](?:大正方形|外框)[）)])\s*=\s*c(?:²|\^\{?2\}?)/u.test(claim));
@@ -27506,7 +28871,7 @@ function validateRearrangementClaims(plan) {
       throw new LessonPlanError(
         "LESSON_PLAN_TEACHING_MISMATCH",
         path,
-        `${construction}: ${facts16.pieces}; ${facts16.container}; start: ${facts16.initial}; end: ${facts16.final}; ${facts16.proof}. The control moves pieces only, not side lengths. Correct this section without replacing the established visual.`
+        `${construction}: ${facts20.pieces}; ${facts20.container}; start: ${facts20.initial}; end: ${facts20.final}; ${facts20.proof}. The control moves pieces only, not side lengths. Correct this section without replacing the established visual.`
       );
     }
   };
@@ -28092,9 +29457,9 @@ var MATH_HOOKS = {
     fit_numbers(content, plan) {
       const leg = content.numbers?.[0];
       const definition = leg ? plan.numbers?.[leg - 1] : void 0;
-      const written = inputValue(content.parameters?.hypotenuse);
-      if (!leg || !definition || written === void 0) return /* @__PURE__ */ new Map();
-      const hypotenuse = sixDecimals(written);
+      const written2 = inputValue(content.parameters?.hypotenuse);
+      if (!leg || !definition || written2 === void 0) return /* @__PURE__ */ new Map();
+      const hypotenuse = sixDecimals(written2);
       const range = rightTriangleLegRange(definition, hypotenuse);
       if (!rangeSetBefore(plan, content, leg)) {
         if (range) {
@@ -29088,7 +30453,7 @@ function resolveLessonPlan(value2, options = {}) {
           if (!action.parts || typeof action.parts !== "object" || Array.isArray(action.parts)) fail3("LESSON_PLAN_ACTION", `${itemPath}.parts`, "the parts the moment adds to the card");
           optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "set") {
-          allowedKeys(action, ["action", "card", "parameter", "number", "on", "choice", "timing"], itemPath);
+          allowedKeys(action, ["action", "card", "parameter", "number", "on", "choice", "number_text", "timing"], itemPath);
           validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
           if (typeof action.parameter !== "string") fail3("LESSON_PLAN_ACTION", `${itemPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
           optionalTiming(action.timing, `${itemPath}.timing`);
@@ -29172,7 +30537,7 @@ function resolveLessonPlan(value2, options = {}) {
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         for (const [name, property] of Object.entries(declared ?? {})) validateCardPracticeField(activity[name], property, name, `${activityPath}.${name}`);
       } else if (activity.kind === "component_target") {
-        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", ...ROUTE_B_TARGET_TERM_NAMES, "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
+        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "number_text", ...ROUTE_B_TARGET_TERM_NAMES, "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
         if (activity.invitation !== void 0) nonEmptyString(activity.invitation, `${activityPath}.invitation`, 480);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         if (typeof activity.parameter !== "string") fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
@@ -29271,8 +30636,8 @@ function numericAnswerTolerance(answer, checked) {
   if (expected.form !== "decimal") {
     return difference <= 1e-9 * Math.max(1, Math.abs(expected.value)) ? 0 : void 0;
   }
-  const written = answer.trim().replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 65248)).replace(/[．。]/g, ".");
-  const places = /\.(\d+)$/.exec(written)?.[1]?.length;
+  const written2 = answer.trim().replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 65248)).replace(/[．。]/g, ".");
+  const places = /\.(\d+)$/.exec(written2)?.[1]?.length;
   if (!places) return void 0;
   const halfUnit = 0.5 * 10 ** -places;
   const gradingSlack = halfUnit * 1e-6;
@@ -29333,8 +30698,8 @@ function roundingPlaces(prompt, answer) {
   const englishUnit = /\bnearest\s+0?\.(0*)1(?![0-9])/iu.exec(text6);
   if (englishUnit) return englishUnit[1].length + 1;
   if (/四舍五入|\bround(?:ed|ing)?\b/iu.test(text6)) {
-    const written = answer.trim().replace(/[０-９]/gu, (digit) => String.fromCharCode(digit.charCodeAt(0) - 65248)).replace(/[．。]/gu, ".");
-    return /\.(\d+)$/u.exec(written)?.[1]?.length ?? 0;
+    const written2 = answer.trim().replace(/[０-９]/gu, (digit) => String.fromCharCode(digit.charCodeAt(0) - 65248)).replace(/[．。]/gu, ".");
+    return /\.(\d+)$/u.exec(written2)?.[1]?.length ?? 0;
   }
   return void 0;
 }
@@ -30727,14 +32092,14 @@ function plotPieces(value2, expressionCount, path) {
     return { from: end("from"), to: end("to"), from_closed: piece.from_closed !== false, to_closed: piece.to_closed !== false };
   });
 }
-function pointYMatches(curve, written) {
+function pointYMatches(curve, written2) {
   if (!Number.isFinite(curve)) return false;
-  const text6 = String(written);
+  const text6 = String(written2);
   const exponent = /e-(\d+)$/iu.exec(text6);
   const mantissaDigits = text6.replace(/e.*$/iu, "").split(".")[1]?.length ?? 0;
   const digits = exponent ? mantissaDigits + Number(exponent[1]) : mantissaDigits;
   const tolerance = digits > 0 ? 0.5 * 10 ** -digits : 0;
-  return Math.abs(curve - written) <= tolerance + 1e-9 * Math.max(1, Math.abs(written));
+  return Math.abs(curve - written2) <= tolerance + 1e-9 * Math.max(1, Math.abs(written2));
 }
 function validFixedPoints(value2, path) {
   const ok = Array.isArray(value2) && value2.length >= 1 && value2.length <= 2 && value2.every((point) => point && typeof point === "object" && Number.isFinite(point.x) && Number.isFinite(point.y) && point.slider === void 0);
@@ -31378,11 +32743,11 @@ function compileNumberLine(base, content, role, placement, plan, path) {
 function compileNumberLineSteps(base, content, role, placement, plan, path) {
   const { title, labelStyle } = numberLineLabelStyle(content, path);
   const [startNumber, ...moveNumbers] = content.numbers ?? [];
-  if (!startNumber || moveNumbers.length < 2 || moveNumbers.length > 3) {
+  if (!startNumber || moveNumbers.length < 1 || moveNumbers.length > 3) {
     throw new LessonPlanError(
       "LESSON_PLAN_OUTLINE_VISUAL",
       `${path}.numbers`,
-      "a number line in steps needs a start and two or three moves; one move is drawn by number_line",
+      "a number line in steps needs a start and one to three moves",
       "number_line_steps"
     );
   }
@@ -31566,9 +32931,9 @@ function compileSolid3d(base, content, role, placement, plan, path) {
   allowParameterKeys(input, ["title", "solids", "join", "show", "interaction"], path);
   if ((content.numbers?.length ?? 0) > 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, "a solid's sizes are written in solids; its slider is the program's");
   const adjustments = [];
-  const written = input.solids;
-  if (!Array.isArray(written) || written.length < 1 || written.length > 2) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.solids`, "expected one solid, or two side by side");
-  const solids = written.map((item, index) => builderSolid(modelSolid(item, `${path}.solids[${index}]`, adjustments), `${path}.solids[${index}]`, adjustments));
+  const written2 = input.solids;
+  if (!Array.isArray(written2) || written2.length < 1 || written2.length > 2) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.solids`, "expected one solid, or two side by side");
+  const solids = written2.map((item, index) => builderSolid(modelSolid(item, `${path}.solids[${index}]`, adjustments), `${path}.solids[${index}]`, adjustments));
   const join = input.join;
   if (join !== void 0 && join !== "stack" && join !== "l_shape") fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.join`, "expected stack or l_shape; two separate solids side by side need no join");
   if (join !== void 0 && solids.length !== 2) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.join`, "join needs two solids");
@@ -31627,11 +32992,11 @@ function compileFractionModel(base, content, role, placement, plan, path) {
   if ((content.numbers?.length ?? 0) > 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, "a fraction card's values are written in fractions; it uses no lesson numbers");
   const view = input.fraction_view;
   if (!FRACTION_VIEWS.includes(view)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fraction_view`, `expected one of ${FRACTION_VIEWS.join(", ")}`);
-  const written = input.fractions;
-  if (written === void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions`, view === "split" ? "write the fraction as values, {numerator, denominator}; split_each_part splits its shaded parts, so shade at least one" : view === "share" ? "write the share as values, {numerator, denominator}: numerator wholes shared equally among denominator" : "write the fractions as values, each {numerator, denominator}; a numerator of 0 shows a whole divided with none shaded");
+  const written2 = input.fractions;
+  if (written2 === void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions`, view === "split" ? "write the fraction as values, {numerator, denominator}; split_each_part splits its shaded parts, so shade at least one" : view === "share" ? "write the share as values, {numerator, denominator}: numerator wholes shared equally among denominator" : "write the fractions as values, each {numerator, denominator}; a numerator of 0 shows a whole divided with none shaded");
   const count = view === "compare" || view === "equivalent" ? 2 : 1;
-  if (!Array.isArray(written) || written.length !== count) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions`, `${view} shows ${count === 2 ? "two fractions" : "one fraction"}`);
-  const fractions = written.map((item, index) => {
+  if (!Array.isArray(written2) || written2.length !== count) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions`, `${view} shows ${count === 2 ? "two fractions" : "one fraction"}`);
+  const fractions = written2.map((item, index) => {
     const at2 = `${path}.fractions[${index}]`;
     const record11 = item && typeof item === "object" && !Array.isArray(item) ? item : fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "expected {numerator, denominator}");
     const numerator = record11.numerator, denominator = record11.denominator;
@@ -31939,9 +33304,9 @@ function compilePlaceValueChart(base, content, role, placement, plan, path) {
         if (mode === "build" && words2.some((each) => placeValueWordsWrite(each, practice))) {
           return { drop: `the task's words write the practice number ${placeValuePlain(practice)}, which the learner is to build from the card's ${given}`, reason: "practice_number_in_words" };
         }
-        const written = mode === "apart" ? placeValueParts(practice).find((part) => part.place !== 0 && words2.some((each) => placeValueWordsWrite(each, part.value))) : void 0;
-        if (written) {
-          return { drop: `the task's words write ${placeValuePlain(written.value)}, a part the learner is to write in the row`, reason: "practice_part_in_words" };
+        const written2 = mode === "apart" ? placeValueParts(practice).find((part) => part.place !== 0 && words2.some((each) => placeValueWordsWrite(each, part.value))) : void 0;
+        if (written2) {
+          return { drop: `the task's words write ${placeValuePlain(written2.value)}, a part the learner is to write in the row`, reason: "practice_part_in_words" };
         }
         const values2 = { [numberVariable]: practice };
         for (const column of columns) {
@@ -32179,9 +33544,9 @@ function compilePlaceValueTimesTen(base, content, role, placement, plan, path) {
     moved_once: bound("moved_once", 0),
     ...problem.g === 2 ? { moved_twice: bound("moved_twice", 0) } : {}
   });
-  const written = built.actions[0];
-  if (written.content?.question !== shape.question || written.content?.toward !== shape.toward || written.content?.apart !== shape.apart) {
-    fail2(LESSON_PLAN_CARD_LIMIT, `${path}.times_ten_question`, `the times-ten card cannot show this question: it reads as ${written.content?.question}, ${written.content?.toward}, ${written.content?.apart} places`, "place_value_times_ten");
+  const written2 = built.actions[0];
+  if (written2.content?.question !== shape.question || written2.content?.toward !== shape.toward || written2.content?.apart !== shape.apart) {
+    fail2(LESSON_PLAN_CARD_LIMIT, `${path}.times_ten_question`, `the times-ten card cannot show this question: it reads as ${written2.content?.question}, ${written2.content?.toward}, ${written2.content?.apart} places`, "place_value_times_ten");
   }
   const variables = [
     ...isFirst ? [
@@ -32502,17 +33867,17 @@ var VISUAL_COMPILERS = {
 
 // src/praise-arithmetic.ts
 var abs = (x) => x < 0n ? -x : x;
-var gcd6 = (a, b) => b === 0n ? abs(a) : gcd6(b, a % b);
+var gcd7 = (a, b) => b === 0n ? abs(a) : gcd7(b, a % b);
 function fraction2(n, d) {
   if (d < 0n) {
     n = -n;
     d = -d;
   }
-  const g = gcd6(n, d) || 1n;
+  const g = gcd7(n, d) || 1n;
   return { n: n / g, d: d / g };
 }
-var add4 = (a, b) => fraction2(a.n * b.d + b.n * a.d, a.d * b.d);
-var sub3 = (a, b) => fraction2(a.n * b.d - b.n * a.d, a.d * b.d);
+var add5 = (a, b) => fraction2(a.n * b.d + b.n * a.d, a.d * b.d);
+var sub4 = (a, b) => fraction2(a.n * b.d - b.n * a.d, a.d * b.d);
 var mul2 = (a, b) => fraction2(a.n * b.n, a.d * b.d);
 var div = (a, b) => b.n === 0n ? void 0 : fraction2(a.n * b.d, a.d * b.n);
 function decimal(text6, negative) {
@@ -32587,15 +33952,15 @@ function tokenize2(text6) {
       continue;
     }
     const ahead = text6.slice(i, i + LOOKAHEAD);
-    const signed = /^[-−–‒－]\d/u.test(ahead) && previous()?.kind !== "num" && previous()?.text !== ")";
-    const unsigned = signed ? ahead.slice(1) : ahead;
+    const signed2 = /^[-−–‒－]\d/u.test(ahead) && previous()?.kind !== "num" && previous()?.text !== ")";
+    const unsigned = signed2 ? ahead.slice(1) : ahead;
     const fractionNumber = /^(\d+)\/(\d+)(?![\d.,]?\d)/u.exec(unsigned);
     const number = fractionNumber ?? NUMBER.exec(unsigned);
     if (number) {
-      const length2 = number[0].length + (signed ? 1 : 0);
+      const length2 = number[0].length + (signed2 ? 1 : 0);
       const before = text6[i - 1] ?? "";
       const after = text6[i + length2] ?? "";
-      const value2 = fractionNumber ? div(decimal(fractionNumber[1], signed), decimal(fractionNumber[2], false)) : decimal(number[0], signed);
+      const value2 = fractionNumber ? div(decimal(fractionNumber[1], signed2), decimal(fractionNumber[2], false)) : decimal(number[0], signed2);
       if (!value2) {
         push({ kind: "other", text: number[0] }, length2);
         continue;
@@ -32656,7 +34021,7 @@ function evaluate2(values, ops) {
   }
   let total = terms[0];
   signs.forEach((sign, k) => {
-    total = sign === "+" ? add4(total, terms[k + 1]) : sub3(total, terms[k + 1]);
+    total = sign === "+" ? add5(total, terms[k + 1]) : sub4(total, terms[k + 1]);
   });
   return total;
 }
@@ -32666,15 +34031,15 @@ function nonTerminating(value2) {
   while (d % 5n === 0n) d /= 5n;
   return d !== 1n;
 }
-function holds2(exact, resultText, result, taskPlaces) {
-  const difference = sub3(exact, result);
+function holds2(exact2, resultText, result, taskPlaces) {
+  const difference = sub4(exact2, result);
   if (difference.n === 0n) return true;
   const places = (/\.(\d+)/u.exec(resultText)?.[1] ?? "").length;
   const scale2 = 10n ** BigInt(places);
   if (taskPlaces === places && abs(difference.n) * 2n * scale2 <= difference.d) return true;
-  if (places === 0 || !nonTerminating(exact)) return false;
+  if (places === 0 || !nonTerminating(exact2)) return false;
   const rounded = abs(difference.n) * 2n * scale2 <= difference.d;
-  const towardZero = exact.n > 0n === difference.n > 0n && (result.n === 0n || result.n > 0n === exact.n > 0n);
+  const towardZero = exact2.n > 0n === difference.n > 0n && (result.n === 0n || result.n > 0n === exact2.n > 0n);
   const cutOff = places >= 2 && towardZero && abs(difference.n) * scale2 < difference.d;
   return rounded || cutOff;
 }
@@ -32726,14 +34091,14 @@ function praiseArithmetic(text6, options = {}) {
     if (spacedEquals && opTokens.some((op) => op.kind === "op" && op.op === "-" && op.text !== "\u2212" && betweenDigits(op))) return;
     const spoken = opTokens.some((op) => !(op.text in SYMBOL_OPS));
     if (spoken && ops.some((op) => op === "+" || op === "-") && ops.some((op) => op === "*" || op === "/")) return;
-    const exact = evaluate2(values, ops);
-    if (!exact) return;
+    const exact2 = evaluate2(values, ops);
+    if (!exact2) return;
     const start = tokens[k].at;
     const end = result.end;
     const clause = span3(clauseEnds, start, end);
     const sentence = span3(sentenceEnds, start, end);
     if (NEGATED.test(clause) || ASKED_CLAUSE.test(clause) || ASKED_SENTENCE.test(sentence) || ROUNDED.test(sentence) || ops.includes("/") && REMAINDER.test(sentence)) return;
-    claims.push({ text: text6.slice(start, end).trim(), holds: holds2(exact, result.text, result.value, options.places) });
+    claims.push({ text: text6.slice(start, end).trim(), holds: holds2(exact2, result.text, result.value, options.places) });
   });
   return {
     verdict: claims.length === 0 ? "none" : claims.every((claim) => claim.holds) ? "true" : "false",
@@ -32794,14 +34159,14 @@ function mergeEquivalentVisualInputs(plan, withoutNumbers) {
 function lessonPlanPlugins(plan) {
   const installed = new Map(INSTALLED_PLUGINS.map((plugin) => [plugin.manifest.id, plugin.manifest]));
   const used = /* @__PURE__ */ new Set();
-  const add5 = (id) => {
+  const add6 = (id) => {
     if (used.has(id)) return;
     used.add(id);
-    for (const dependency of Object.keys(installed.get(id)?.depends ?? {})) add5(dependency);
+    for (const dependency of Object.keys(installed.get(id)?.depends ?? {})) add6(dependency);
   };
   for (const section of plan.sections) for (const moment of section.moments) for (const action of moment.actions) {
     if (action.action !== "create" || action.kind !== "visual") continue;
-    add5(RECIPE_PLUGIN[action.content.capability]);
+    add6(RECIPE_PLUGIN[action.content.capability]);
   }
   return Object.fromEntries([...used].sort().map((id) => [id, installed.get(id).version]));
 }
@@ -32860,7 +34225,7 @@ function normalizeProgramOwnedNumberRanges(plan) {
     for (const number of new Set(numbers)) visualsUsing.set(number, (visualsUsing.get(number) ?? 0) + 1);
   }
   const counts = /* @__PURE__ */ new Map();
-  const written = new Map((plan.numbers ?? []).map((definition, index) => [index + 1, definition.initial]));
+  const written2 = new Map((plan.numbers ?? []).map((definition, index) => [index + 1, definition.initial]));
   const fits = /* @__PURE__ */ new Map();
   const publishedFixedRangeNumbers = /* @__PURE__ */ new Set();
   for (const [sectionIndex, section] of plan.sections.entries()) {
@@ -32974,7 +34339,7 @@ function normalizeProgramOwnedNumberRanges(plan) {
     fail2("LESSON_PLAN_NUMBER_NOT_DRAWABLE", path, `number ${number} would reach ${drawn}, outside its range ${definition.min} to ${definition.max}; use a value in that range`);
   };
   for (const number of counts.keys()) {
-    const value2 = written.get(number);
+    const value2 = written2.get(number);
     if (value2 !== void 0) check(number, value2, `$lessonPlan.numbers[${number - 1}].initial`, "start");
   }
   const roundToProgramGrid = (number, value2) => {
@@ -33259,8 +34624,8 @@ function compileLessonPlan(value2, options = {}) {
         state.now = result.steps.at(-1)?.to ?? state.now;
         const PHASES3 = ["before_speech", "during_speech", "after_speech"];
         const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
-        const written = writtenHere.has(visual) ? writtenHere.get(visual) : void 0;
-        const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(timed.timing) ? written ?? "during_speech" : timed.timing);
+        const written2 = writtenHere.has(visual) ? writtenHere.get(visual) : void 0;
+        const when = actionWhen(writtenHere.has(visual) && phase(written2) > phase(timed.timing) ? written2 ?? "during_speech" : timed.timing);
         const first = animations[0].offset;
         const room2 = 24 - actions.length - moment.actions.slice(first + 1).filter((item) => !(item.action === "animate" && movers.get(item.number)?.visual === visual)).length;
         const played = visual.mover.play(result.steps, room2).map((action) => ({ ...action, ...when }));
@@ -33425,8 +34790,8 @@ function compileLessonPlan(value2, options = {}) {
           }
           const PHASES3 = ["before_speech", "during_speech", "after_speech"];
           const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
-          const written = writtenHere.get(visual);
-          const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
+          const written2 = writtenHere.get(visual);
+          const when = actionWhen(writtenHere.has(visual) && phase(written2) > phase(item.timing) ? written2 ?? "during_speech" : item.timing);
           if (item.to === recipeCardMoves(slotCapabilities.get(`${item.card.section}:${item.card.item}`))?.restart) {
             actions.push({ do: "focus", targets: [visual.whole], intent: compileText(plan, "\u7EE7\u7EED\u89C2\u5BDF\u5DF2\u6709\u7684\u540C\u4E00\u753B\u9762"), ...when });
             return;
@@ -33451,13 +34816,16 @@ function compileLessonPlan(value2, options = {}) {
           const type = routeBParameterType(entry.capability, item.parameter);
           if (!type) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
           const field = ROUTE_B_VALUE_FIELDS[type];
-          const value3 = item[field];
+          const read = routeBWrittenAt(type, item);
+          const value3 = read.value;
           if (value3 === void 0) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
+          if (read.field !== field && read.field === "choice" && type === "exact") viewAdjustments.push({ section: sectionIndex, reason: "number_text_in_choice", detail: `${actionPath}: the number for '${item.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
+          if (read.field !== field && type === "integer") viewAdjustments.push({ section: sectionIndex, reason: "whole_number_as_text", detail: `${actionPath}: the whole number for '${item.parameter}' was written as text in ${read.field} ("${String(value3)}"); read as ${String(value3)}` });
           const PHASES3 = ["before_speech", "during_speech", "after_speech"];
           const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
-          const written = visual ? writtenHere.get(visual) : void 0;
-          const when = actionWhen(visual && writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
+          const written2 = visual ? writtenHere.get(visual) : void 0;
+          const when = actionWhen(visual && writtenHere.has(visual) && phase(written2) > phase(item.timing) ? written2 ?? "during_speech" : item.timing);
           const definition = routeBDefinition(entry.capability);
           const reExpressed = ROUTE_B_SET_FIRST[entry.capability]?.[String(item.parameter)];
           const phaseOf = (action) => Math.max(phase(action.timing), writtenPhase(item.card.section, item.card.item));
@@ -33476,7 +34844,7 @@ function compileLessonPlan(value2, options = {}) {
           if (alone !== void 0 && partnerOffset !== void 0) {
             const partner = moment.actions[partnerOffset];
             const partnerType = routeBParameterType(entry.capability, partner.parameter);
-            const partnerValue = partnerType ? partner[ROUTE_B_VALUE_FIELDS[partnerType]] : void 0;
+            const partnerValue = partnerType ? routeBWrittenValue(partnerType, partner) : void 0;
             const before = entry.card.args[item.parameter] ?? definition.signature.find((each) => each.name === item.parameter)?.default;
             const countBefore = entry.card.args[partner.parameter];
             let first;
@@ -33516,8 +34884,8 @@ function compileLessonPlan(value2, options = {}) {
           }
           const PHASES3 = ["before_speech", "during_speech", "after_speech"];
           const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
-          const written = writtenHere.get(visual);
-          const when = actionWhen(writtenHere.has(visual) && phase(written) > phase(item.timing) ? written ?? "during_speech" : item.timing);
+          const written2 = writtenHere.get(visual);
+          const when = actionWhen(writtenHere.has(visual) && phase(written2) > phase(item.timing) ? written2 ?? "during_speech" : item.timing);
           const added = visual.adder(item.parts, `${actionPath}.parts`);
           for (const detail of added.left_out) viewAdjustments.push({ section: sectionIndex, reason: "card_add_left_out", detail });
           for (const detail of added.settled ?? []) viewAdjustments.push({ section: sectionIndex, reason: "figure_point_settled", detail });
@@ -33654,11 +35022,14 @@ function compileLessonPlan(value2, options = {}) {
           return;
         }
         const field = ROUTE_B_VALUE_FIELDS[type];
-        const value3 = activity[field];
+        const read = routeBWrittenAt(type, activity);
+        const value3 = read.value;
         if (value3 === void 0) {
           leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`);
           return;
         }
+        if (read.field !== field && type === "integer") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "whole_number_as_text", task: taskAlias, detail: `${taskAlias} (${activityPath}): the whole number for '${activity.parameter}' was written as text in ${read.field} ("${String(value3)}"); read as ${String(value3)}` });
+        if (read.field !== field && read.field === "choice" && type === "exact") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "number_text_in_choice", task: taskAlias, detail: `${taskAlias} (${activityPath}): the number for '${activity.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
         const earlier = componentTargets.get(entry.alias) ?? [];
         const start = componentTaskStart(entry.card, earlier);
         let target = value3;
@@ -33673,8 +35044,8 @@ function compileLessonPlan(value2, options = {}) {
           }
           if (stated !== shown) {
             try {
-              const written = callComponent({ component: entry.capability, args: { ...start.args, [term]: stated, [activity.parameter]: value3 } });
-              target = planLessonSet(definition, written, term, shown).card.args[activity.parameter];
+              const written2 = callComponent({ component: entry.capability, args: { ...start.args, [term]: stated, [activity.parameter]: value3 } });
+              target = planLessonSet(definition, written2, term, shown).card.args[activity.parameter];
             } catch (error) {
               leaveOut("component_target_term", `'${activity.parameter}' ${String(value3)} in ${stated}: ${error.message}`);
               return;
@@ -34195,10 +35566,10 @@ function coerceModelNumbers(value2, schema, path, drops, arrayItem = false) {
   }
   if (Array.isArray(shape.anyOf)) {
     if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) return value2;
-    const written = value2;
+    const written2 = value2;
     const branch = shape.anyOf.find((candidate) => {
       const properties = candidate?.properties;
-      return Object.entries(properties ?? {}).every(([name, property]) => !(Array.isArray(property?.enum) && property.enum.length === 1) || written[name] === property.enum[0]);
+      return Object.entries(properties ?? {}).every(([name, property]) => !(Array.isArray(property?.enum) && property.enum.length === 1) || written2[name] === property.enum[0]);
     });
     return branch ? coerceModelNumbers(value2, branch, path, drops, arrayItem) : value2;
   }
@@ -34386,16 +35757,21 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
     }
   }
   const componentPositions = bootstrapPermissive ? allowedCapabilities.some(isRouteBCapability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [] : (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex && visual.use_sections.includes(sectionIndex) ? [index + 1] : []);
+  const numberText = (capabilities) => capabilities.some(routeBTakesNumberText) ? { number_text: { type: "string" } } : {};
   if (componentPositions.length) {
+    const inPlay = bootstrapPermissive ? allowedCapabilities : componentPositions.map((position) => outline.course_visuals[position - 1].capability);
     moves[ROUTE_B_SETS] = {
       type: "array",
       items: object({
         timing: { enum: timingNames },
         course_visual: { enum: componentPositions },
-        parameter: { type: "string" },
+        // Only what the lesson can change after the call (owner 2026-12-09, T5 (a)): the cards' addresses, never a
+        // parameter fixed at the call.
+        parameter: { enum: routeBSetAddresses(inPlay) },
         number: { type: "number" },
         on: { type: "boolean" },
-        choice: { type: "string" }
+        choice: { type: "string" },
+        ...numberText(inPlay)
       }, ["course_visual", "parameter"])
     };
   }
@@ -34411,6 +35787,7 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
+        ...numberText(drawnComponents.map((position) => outline.course_visuals[position - 1].capability)),
         ...targetTermsSchema(routeBTargetTerms(drawnComponents.map((position) => outline.course_visuals[position - 1].capability))),
         ...componentTargetWordsSchema(),
         ...last ? { invitation: { type: "string" } } : {}
@@ -34703,17 +36080,17 @@ function answerActivitiesSchema() {
     }, ["prompt", "answer", "check", "hints"])
   };
 }
-function buildLessonPlanPracticeJsonSchema(componentPositions = [], withAnswers = true, terms = {}) {
+function buildLessonPlanPracticeJsonSchema(componentPositions = [], withAnswers = true, terms = {}, numberText = false) {
   if (!componentPositions.length) return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
-  return vertexCompatible(practiceShape(componentPositions, withAnswers, terms));
+  return vertexCompatible(practiceShape(componentPositions, withAnswers, terms, numberText));
 }
-function coerceLessonPlanPracticeModelNumbers(value2, componentPositions, drops, withAnswers = true, terms = {}) {
-  return coerceModelNumbers(value2, practiceShape(componentPositions, withAnswers, terms), "$lessonPlanPractice", drops);
+function coerceLessonPlanPracticeModelNumbers(value2, componentPositions, drops, withAnswers = true, terms = {}, numberText = false) {
+  return coerceModelNumbers(value2, practiceShape(componentPositions, withAnswers, terms, numberText), "$lessonPlanPractice", drops);
 }
 function targetTermsSchema(terms) {
   return Object.fromEntries(Object.entries(terms).map(([name, choices]) => [name, { type: "string", enum: choices }]));
 }
-function practiceShape(componentPositions, withAnswers = true, terms = {}) {
+function practiceShape(componentPositions, withAnswers = true, terms = {}, numberText = false) {
   return object({
     ...withAnswers ? { answer_activities: answerActivitiesSchema() } : {},
     [ROUTE_B_PRACTICE]: {
@@ -34725,6 +36102,8 @@ function practiceShape(componentPositions, withAnswers = true, terms = {}) {
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
+        // A number line's number written as text (OLL decision 0039 §2), only where such a card is stated.
+        ...numberText ? { number_text: { type: "string" } } : {},
         ...targetTermsSchema(terms),
         ...componentTargetWordsSchema()
       }, ["course_visual", "parameter", "goal"])
@@ -35197,13 +36576,13 @@ var MATH_SECTION_FACTS = {
   },
   function_plot: ({ established }) => established && fixedLineSamples(established) ? { lead: { sample_slope: "constant" } } : {},
   geometric_rearrangement: ({ mode, established, numbers, state }) => {
-    let facts16 = {};
+    let facts20 = {};
     if (established) {
       const construction = established.parameters?.construction ?? "right_triangle_square";
       const definition = REARRANGEMENT_FACTS[construction];
       const number = established.numbers?.[0];
       const range = number ? numbers?.[number - 1] : void 0;
-      facts16 = definition ? {
+      facts20 = definition ? {
         construction,
         pieces: definition.pieces,
         shows: definition.shows,
@@ -35218,7 +36597,7 @@ var MATH_SECTION_FACTS = {
         } } : {}
       } : {};
     }
-    return { facts: { ...facts16, ...mode === "create" ? { construction_choices: REARRANGEMENT_MODEL_GUIDANCE } : {} } };
+    return { facts: { ...facts20, ...mode === "create" ? { construction_choices: REARRANGEMENT_MODEL_GUIDANCE } : {} } };
   },
   circle_polygon_bounds: ({ established }) => ({
     facts: {
@@ -35256,7 +36635,12 @@ var ROUTE_B_PARAMETER_LINE = `- \u7EC4\u4EF6\u7684 content.parameters \u6309\u5B
 var ROUTE_B_SETS_LINE = `- sets \u6539\u53D8\u677F\u4E0A\u4E00\u5F20\u7EC4\u4EF6\u5361\u7247\u7684\u4E00\u4E2A\u53C2\u6570\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08\u5217\u8868\u4E2D\u4E00\u884C\u7684\u4E00\u4E2A\u5B57\u6BB5\u5199 \u5217\u8868\u540D.\u884C\u540D.\u5B57\u6BB5\u540D\uFF0C\u5982 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\u3002\u6570\u9010\u6E10\u53D8\u5230\u65B0\u503C\uFF0C\u5176\u4F59\u7ACB\u5373\u5207\u6362\uFF1B\u8FDE\u7EED\u6F14\u793A\u627F\u63A5\u5361\u7247\u6B64\u523B\u7684\u53C2\u6570\uFF1B\u503C\u5DF2\u662F\u6B64\u523B\u7684\u503C\u5219\u4E0D\u5199\u3002visuals_for_section \u91CC\u5361\u7247\u7684 now \u662F\u5B83\u6B64\u523B\u7684\u53C2\u6570\u3002`;
 var ROUTE_B_PRACTICE_LINE = `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002\u8BFE\u540E\u7EC3\u4E60\u4E0D\u662F\u6BCF\u8282\u90FD\u8981\u6709\uFF1B\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u5728 component_activities\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u548C\u503C\u7684\u5199\u6CD5\u4E0E sets \u76F8\u540C\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF1B\u7EC3\u4E60\u6253\u5F00\u65F6\uFF0C\u7A0B\u5E8F\u5728\u5361\u7247\u7684\u63A7\u4EF6\u91CC\u6807\u51FA\u8981\u6539\u7684\u90A3\u4E00\u9879\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002visuals_for_section \u91CC\u5361\u7247\u7684 learner_range \u662F\u5B66\u751F\u6B64\u523B\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002`;
 var ROUTE_B_INVITATION_LINE = `- component_activities \u7684 invitation \u662F\u8FD9\u9053\u7EC3\u4E60\u7684\u4E00\u53E5\u8BFE\u540E\u9080\u8BF7\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u2026\u2026\u201D\uFF09\uFF0C\u53EA\u8BF4\u8981\u505A\u7684\u9898\uFF0C\u4E0D\u8BF4\u63A7\u4EF6\u6216\u600E\u4E48\u64CD\u4F5C\uFF1B\u7EC3\u4E60\u6210\u7ACB\u65F6\uFF0C\u7A0B\u5E8F\u628A\u5B83\u63A5\u5728\u672C\u8282\u6700\u540E\u4E00\u4E2A moment \u7684\u65C1\u767D\u4E4B\u540E\u3002`;
-var routeBSectionPrompt = (last) => [
+var ROUTE_B_NUMBER_TEXT_LINE = `- \u7EC4\u4EF6\u8BF4\u660E\u91CC\u5199\u6210\u6587\u5B57\u7684\u6570\uFF08a number written as text\uFF09\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\uFF08"3/4"\u3001"6/8"\u3001"0.37"\u3001"-1.5"\u3001"1 3/4"\uFF09\uFF0C\u5C0F\u6570\u7167\u5199\uFF0C\u4E0D\u7528 mantissa/scale\uFF1Bsets \u548C component_activities \u91CC\u8FD9\u6837\u7684\u53C2\u6570\u7684\u503C\u5199\u5728 number_text \u4E2D\u3002`;
+var offersNumberText = (offered) => offered.some(routeBTakesNumberText);
+var withNumberText = (prompt, numberText) => numberText ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `
+${ROUTE_B_NUMBER_TEXT_LINE}
+\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`) : prompt;
+var routeBSectionPrompt = (last, numberText = false) => [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
@@ -35264,6 +36648,7 @@ var routeBSectionPrompt = (last) => [
   `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
   `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
   ROUTE_B_SETS_LINE,
+  ...numberText ? [ROUTE_B_NUMBER_TEXT_LINE] : [],
   ROUTE_B_PRACTICE_LINE,
   ...last ? [ROUTE_B_INVITATION_LINE] : [],
   `- \u601D\u8003\u9898\u8BFE\u4E2D\u53EA\u95EE\u4E0D\u7B54\uFF1B\u9898\u4E0E\u53C2\u8003\u7B54\u6848\u5199\u5165 reflection_activities\uFF0C\u8BFE\u540E\u4EE5\u6536\u8D77\u7684\u7B54\u6848\u5361\u7247\u51FA\u73B0\u3002`,
@@ -35271,7 +36656,7 @@ var routeBSectionPrompt = (last) => [
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].join("\n");
 var ROUTE_B_KEYED_PARAMETER_LINE = `- visual_creates \u7684 content \u4E2D\u6BCF\u4E2A\u5B57\u6BB5\u540D\u662F\u4E00\u4E2A\u7EC4\u4EF6\u7684\u540D\u79F0\uFF0C\u4E0E outline.course_visuals \u7684 required_features \u4E2D\u7684\u540D\u79F0\u76F8\u540C\uFF1B\u753B\u9762\u7684\u53C2\u6570\u5199\u5728\u5B83\u6240\u7528\u7EC4\u4EF6\u540D\u79F0\u7684\u5B57\u6BB5\u4E2D\uFF0C\u6309\u8BE5\u7EC4\u4EF6\u7684\u8BF4\u660E\uFF08Parameters\uFF09\u5199\uFF1A\u5FC5\u9700\u7684\u90FD\u5199\uFF0C\u53EF\u9009\u7684\u9700\u8981\u65F6\u624D\u5199\uFF1B\u4E0D\u5199\u8BF4\u660E\u91CC\u6CA1\u6709\u7684\u53C2\u6570\u3002\u5217\u8868\u53C2\u6570\uFF08a list\uFF0C\u5982 rows\uFF09\u4F9D\u6B21\u662F\u5404\u884C\uFF0C\u7A0B\u5E8F\u6309\u987A\u5E8F\u628A\u5B83\u4EEC\u547D\u540D\u4E3A r1\u3001r2\u2026\u3002`;
-var routeBFirstSectionPrompt = (keyed) => [
+var routeBFirstSectionPrompt = (keyed, numberText = false) => [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
   `- first_section \u53EA\u5199 moments\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
@@ -35282,6 +36667,7 @@ var routeBFirstSectionPrompt = (keyed) => [
   `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
   `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
   ROUTE_B_SETS_LINE,
+  ...numberText ? [ROUTE_B_NUMBER_TEXT_LINE] : [],
   `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002`
 ].join("\n");
 var outlineSystemPrompt = (offered) => offered.some(isRouteBCapability) ? ROUTE_B_OUTLINE_PROMPT : outlineSystemPromptLegacy(offered.length > 0);
@@ -35300,7 +36686,7 @@ var outlineSystemPromptLegacy = (visualsOffered) => [
   `- \u6309\u72EC\u7ACB\u6559\u5B66\u76EE\u6807\u548C\u5B66\u4E60\u8FDB\u7A0B\u5206\u8282\uFF0C\u4E0D\u6309\u4E3B\u9898\u6570\u6216\u753B\u9762\u6570\u5206\u8282\u3002\u6BCF\u8282\u53EA\u627F\u62C5\u4E00\u4E2A\u5B8C\u6210\u540E\u53EF\u9A8C\u8BC1\u7684\u76EE\u6807\uFF1B\u8FDE\u7EED\u63A8\u5BFC\u53CA\u987B\u540C\u6B65\u89C2\u5BDF\u7684\u753B\u9762\u7559\u5728\u540C\u4E00\u8282\u7684\u591A\u4E2A moment\u3002\u7B80\u5355\u95EE\u9898\u80FD\u56F4\u7ED5\u4E00\u4E2A\u76EE\u6807\u8BB2\u6E05\u65F6\u7528 1 \u8282\uFF1B\u82E5\u987B\u5206\u522B\u5EFA\u7ACB\u76F4\u89C9\u3001\u7EA0\u9519\u6216\u89E3\u91CA\u539F\u7406\u3001\u63A8\u5BFC\u6216\u6F14\u793A\u3001\u5E94\u7528\u3001\u68C0\u67E5\u638C\u63E1\u4E2D\u7684\u591A\u4E2A\u76EE\u6807\uFF0C\u62C6\u6210 2\u20134 \u8282\u3002\u4E0D\u8981\u4E3A\u51D1\u8282\u6570\u91CD\u590D\u5F00\u573A\u3001\u5B9A\u4E49\u6216\u603B\u7ED3\uFF0C\u4E5F\u4E0D\u8981\u628A\u672C\u5E94\u72EC\u7ACB\u7684\u63A8\u5BFC\u3001\u5E94\u7528\u548C\u68C0\u67E5\u5168\u585E\u8FDB\u4E00\u8282\u3002\u6BCF\u8282\u90FD\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u540E\u9762\u7684\u8282\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u7ECF\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u6CA1\u6709\u65B0\u4E1C\u897F\u7684\u8282\u4E0D\u8981\u89C4\u5212\u3002\u4E3A\u4EC0\u4E48\u987B\u63A8\u5BFC\uFF0C\u600E\u4E48\u7B97\u987B\u6B65\u9AA4\u4E0E\u68C0\u9A8C\uFF0C\u662F\u4EC0\u4E48\u987B\u76F4\u89C9\u4E0E\u8FB9\u754C\u3002\u4E0D\u731C\u5E74\u7EA7\uFF1Bclose \u53EA\u603B\u7ED3\u3002`,
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var sectionSystemPrompt = (offered, last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last) : [
+var sectionSystemPrompt = (offered, last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last, offersNumberText(offered)) : [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
@@ -35318,7 +36704,7 @@ var sectionSystemPrompt = (offered, last = false) => offered.some(isRouteBCapabi
   promptSlot("section.constructions"),
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var bootstrapFirstSectionPrompt = (offered) => offered.some(isRouteBCapability) ? routeBFirstSectionPrompt(routeBParametersKeyed(offered)) : [
+var bootstrapFirstSectionPrompt = (offered) => offered.some(isRouteBCapability) ? routeBFirstSectionPrompt(routeBParametersKeyed(offered), offersNumberText(offered)) : [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
   `- first_section \u53EA\u5199 moments \u4EE5\u53CA\u53EF\u9009\u7684 card_activities\u3001number_activities\u3001scene3d_activities\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
@@ -35520,13 +36906,13 @@ function lowerModelOutlineNumber(entry, index) {
   delete number.student_control;
   if (typeof number.unit === "string" && !number.unit.trim()) delete number.unit;
   if (typeof number.label === "string" && !number.label.trim()) delete number.label;
-  const written = { initial: number.initial, min: number.min, max: number.max };
+  const written2 = { initial: number.initial, min: number.min, max: number.max };
   normalizeModelNumberRange(number);
-  if (typeof number.min === "number" && typeof number.max === "number" && number.max - number.min > 1e6 && typeof written.min === "number" && typeof written.max === "number" && Math.abs(written.max - written.min) <= 1e6) {
+  if (typeof number.min === "number" && typeof number.max === "number" && number.max - number.min > 1e6 && typeof written2.min === "number" && typeof written2.max === "number" && Math.abs(written2.max - written2.min) <= 1e6) {
     throw new LessonPlanError(
       "LESSON_PLAN_NUMBER_RANGE",
       `$lessonPlanOutline.numbers[${index}].initial`,
-      `the starting value ${String(written.initial)} lies far outside its range ${String(written.min)} to ${String(written.max)}; check the mantissa and scale (2/3 is mantissa 666666666667 with scale 12)`
+      `the starting value ${String(written2.initial)} lies far outside its range ${String(written2.min)} to ${String(written2.max)}; check the mantissa and scale (2/3 is mantissa 666666666667 with scale 12)`
     );
   }
   if (typeof number.min === "number" && Number.isFinite(number.min) && typeof number.max === "number" && Number.isFinite(number.max) && number.max > number.min) {
@@ -36509,8 +37895,8 @@ function readKeyedRouteBCreates(section, outline, offered) {
       if (!isEntry(create) || !isEntry(create.content)) continue;
       const content = create.content;
       const named = Number.isInteger(create.course_visual) ? outline.course_visuals?.[Number(create.course_visual) - 1] : void 0;
-      const written = components.filter((capability3) => isEntry(content[ROUTE_B_NAMES[capability3]]));
-      const capability2 = named && isRouteBCapability(named.capability) ? named.capability : written.length === 1 ? written[0] : void 0;
+      const written2 = components.filter((capability3) => isEntry(content[ROUTE_B_NAMES[capability3]]));
+      const capability2 = named && isRouteBCapability(named.capability) ? named.capability : written2.length === 1 ? written2[0] : void 0;
       const parameters3 = capability2 ? content[ROUTE_B_NAMES[capability2]] : void 0;
       for (const each of components) delete content[ROUTE_B_NAMES[each]];
       if (capability2) content.capability = capability2;
@@ -36538,11 +37924,11 @@ function unfilledFirstSectionMathSlots(value2, outline) {
   });
   return unfilled;
 }
-function withoutUnfilledMathSlots(outline, unfilled, written, requestParts2) {
+function withoutUnfilledMathSlots(outline, unfilled, written2, requestParts2) {
   const items = outline.sections[0]?.reusable_items ?? [];
   const dropped = new Set(unfilled);
   if (!dropped.size || [...dropped].some((position) => items[position - 1]?.kind !== "board_item" || items[position - 1]?.board_kind !== "math")) return void 0;
-  const moments = written && typeof written === "object" && Array.isArray(written.moments) ? written.moments : [];
+  const moments = written2 && typeof written2 === "object" && Array.isArray(written2.moments) ? written2.moments : [];
   const wrote = (collection) => moments.some((moment) => moment && typeof moment === "object" && Array.isArray(moment[collection]) && moment[collection].length > 0);
   const firstVisuals = new Set((outline.course_visuals ?? []).filter((visual) => visual.create_section === 1).map((visual) => visual.reusable_item));
   const keeps = items.some((item, index) => !dropped.has(index + 1) && (firstVisuals.has(index + 1) && wrote("visual_creates") || item.kind === "board_item" && item.board_kind === "math" || item.kind === "board_item" && item.board_kind === "note" && wrote("note_creates")));
@@ -36815,7 +38201,7 @@ function earlierSectionsRecord(outline, drafts, dropped, slots, playedCardMoves 
     if (kept.length) sections[draftAt].learner_turn = kept.map((activity) => ({
       kind: activity.kind,
       prompt: activity.prompt,
-      ...activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number ?? activity.on ?? activity.choice } : {}
+      ...activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number_text ?? activity.number ?? activity.on ?? activity.choice } : {}
     }));
   });
   return {
@@ -37189,7 +38575,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
           action: "set",
           card: { section: declaration.create_section, item: declaration.reusable_item },
           parameter: set2.parameter,
-          ...Object.fromEntries(["number", "on", "choice"].flatMap((field) => set2[field] !== void 0 ? [[field, set2[field]]] : [])),
+          ...Object.fromEntries(ROUTE_B_VALUE_FIELD_NAMES.flatMap((field) => set2[field] !== void 0 ? [[field, set2[field]]] : [])),
           ...set2.timing !== void 0 ? { timing: set2.timing } : {}
         } });
       });
@@ -37299,8 +38685,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
       if (!activity || typeof activity !== "object" || Array.isArray(activity)) {
         throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
       }
-      const { goal, ...written } = activity;
-      let lowered = kind === "number_target" && goal !== void 0 && written.prompt === void 0 ? { prompt: goal, ...written } : { ...written };
+      const { goal, ...written2 } = activity;
+      let lowered = kind === "number_target" && goal !== void 0 && written2.prompt === void 0 ? { prompt: goal, ...written2 } : { ...written2 };
       const order = activities.length + 1;
       if (kind === "number_target" && !(Number.isInteger(lowered.number) && Number(lowered.number) >= 1 && Number(lowered.number) <= (outline.numbers?.length ?? 0))) {
         cardRemovals.push({ kind: "number_interaction_removed", reason: "activity_number_not_declared", detail: `${itemPath}: number ${String(lowered.number)} is not declared in the outline; the task is left out` });
@@ -37337,10 +38723,10 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   collectActivities(candidate.scene3d_activities ?? [], "scene3d_view", "$lessonPlanModelSection.scene3d_activities");
   for (const { capability: capability2, practice } of CARD_COLLECTIONS) {
     if (!practice || candidate[practice.collection] === void 0) continue;
-    const written = candidate[practice.collection];
-    const values = Array.isArray(written) ? written : [written];
+    const written2 = candidate[practice.collection];
+    const values = Array.isArray(written2) ? written2 : [written2];
     values.forEach((value3, index) => {
-      const itemPath = `$lessonPlanModelSection.${practice.collection}${Array.isArray(written) ? `[${index}]` : ""}`;
+      const itemPath = `$lessonPlanModelSection.${practice.collection}${Array.isArray(written2) ? `[${index}]` : ""}`;
       if (!value3 || typeof value3 !== "object" || Array.isArray(value3)) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
       const { course_visual: position, ...rest } = value3;
       const card = cardSlot(position, capability2);
@@ -37654,14 +39040,14 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   return draft;
 }
 var COMPONENT_PRACTICE_MAX = 4;
-function lowerComponentActivities(written, courseVisuals, section, removals, drawn, invitations = false) {
-  if (written === void 0) return [];
+function lowerComponentActivities(written2, courseVisuals, section, removals, drawn, invitations = false) {
+  if (written2 === void 0) return [];
   const path = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`;
-  if (!Array.isArray(written)) {
+  if (!Array.isArray(written2)) {
     removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${path}: expected an array; left out` });
     return [];
   }
-  return written.flatMap((value2, index) => {
+  return written2.flatMap((value2, index) => {
     const itemPath = `${path}[${index}]`;
     if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) {
       removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: expected an object; left out` });
@@ -37698,7 +39084,7 @@ function lowerComponentActivities(written, courseVisuals, section, removals, dra
       card: { section: declaration.create_section, item: declaration.reusable_item },
       parameter,
       ...invitationOk ? { invitation: invitation.trim() } : {},
-      ...Object.fromEntries(["number", "on", "choice"].flatMap((field) => entry[field] !== void 0 ? [[field, entry[field]]] : [])),
+      ...Object.fromEntries(ROUTE_B_VALUE_FIELD_NAMES.flatMap((field) => entry[field] !== void 0 ? [[field, entry[field]]] : [])),
       // The term its number is written in (a hundred grid's unit, option A): the compiler converts it.
       ...Object.fromEntries(ROUTE_B_TARGET_TERM_NAMES.flatMap((name) => typeof entry[name] === "string" ? [[name, entry[name]]] : [])),
       prompt: goal ?? prompt,
@@ -37707,6 +39093,7 @@ function lowerComponentActivities(written, courseVisuals, section, removals, dra
   });
 }
 var targetTermsOf = (outline, positions) => routeBTargetTerms(positions.map((position) => outline.course_visuals?.[position - 1]?.capability));
+var numberTextOf = (outline, positions) => positions.some((position) => routeBTakesNumberText(outline.course_visuals?.[position - 1]?.capability));
 function noteModelNumberDrops(draft, drops) {
   if (!drops.length) return;
   LOWERING_REMOVALS.set(draft, [
@@ -38225,7 +39612,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       return matches.length === 1 ? matches[0].position : void 0;
     };
     const path = error.path ?? "";
-    const requiredOf = (capability3, written2) => isRouteBCapability(capability3) ? routeBRequiredParameters(capability3, written2) : LESSON_PLAN_CAPABILITY_REGISTRY[capability3]?.required_model_schema_parameters ?? [];
+    const requiredOf = (capability3, written3) => isRouteBCapability(capability3) ? routeBRequiredParameters(capability3, written3) : LESSON_PLAN_CAPABILITY_REGISTRY[capability3]?.required_model_schema_parameters ?? [];
     const field = /\.content\.parameters\.([A-Za-z_]+)(?:[.[]|$)/u.exec(path)?.[1];
     const refusedAt = /^\$lessonPlan\.sections\[0\]\.moments\[(\d+)\]\.actions\[(\d+)\]\.content(?:\.|$)/u.exec(path);
     let refused;
@@ -38246,16 +39633,16 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const visual = position2 === void 0 ? void 0 : firstVisuals.find((each) => each.position === position2)?.visual;
       const capability3 = visual?.capability;
       const content2 = isEntry(entry2.content) ? entry2.content : {};
-      const written2 = isEntry(content2.parameters) ? content2.parameters : {};
-      const required = capability3 ? requiredOf(capability3, written2) : [];
-      const missing2 = required.filter((name) => written2[name] === void 0);
-      return capability3 && position2 !== void 0 && missing2.length ? [{ entry: entry2, keyed: keyed2, moment: moment2, position: position2, capability: capability3, content: content2, written: written2, missing: missing2 }] : [];
+      const written3 = isEntry(content2.parameters) ? content2.parameters : {};
+      const required = capability3 ? requiredOf(capability3, written3) : [];
+      const missing2 = required.filter((name) => written3[name] === void 0);
+      return capability3 && position2 !== void 0 && missing2.length ? [{ entry: entry2, keyed: keyed2, moment: moment2, position: position2, capability: capability3, content: content2, written: written3, missing: missing2 }] : [];
     });
     const ofComponent = lacking.filter((each) => (named === void 0 || each.entry === named || each.keyed !== void 0 && each.keyed === keyedAt) && (field === void 0 || each.missing.includes(field)) && (refused === void 0 || each.capability === refused.capability));
     const atMoment = refused && ofComponent.length > 1 ? ofComponent.filter((each) => each.moment === refused.moment) : ofComponent;
     const found = atMoment.length === 1 ? atMoment[0] : void 0;
     if (!found || entries.filter(({ entry: entry2 }) => positionOf(entry2) === found.position).length !== 1) return void 0;
-    const { entry, keyed, moment, position, capability: capability2, content, written, missing } = found;
+    const { entry, keyed, moment, position, capability: capability2, content, written: written2, missing } = found;
     const section_narration = moments.map((each) => isEntry(each) ? each.narration : void 0);
     const detail = `section 1, course visual ${position} (${capability2}): created without ${missing.join(", ")}`;
     try {
@@ -38275,7 +39662,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           visual: {
             course_visual: position,
             ...moment !== void 0 ? { moment, narration: section_narration[moment - 1] } : {},
-            written: { parameters: written, ...content.numbers !== void 0 ? { numbers: content.numbers } : {} },
+            written: { parameters: written2, ...content.numbers !== void 0 ? { numbers: content.numbers } : {} },
             missing,
             guidance: recipeGuidance(capability2, offeredCapabilities())
           }
@@ -38285,7 +39672,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability2);
       const parameters3 = parsed?.parameters;
       if (!isEntry(parameters3)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
-      const completed = { ...content, parameters: { ...routeBEarlierFieldsOfSet(capability2, written, { ...written, ...parameters3 }), ...parameters3 } };
+      const completed = { ...content, parameters: { ...routeBEarlierFieldsOfSet(capability2, written2, { ...written2, ...parameters3 }), ...parameters3 } };
       if (keyed !== void 0) section.course_visual_creates[keyed].content = completed;
       else entry.content = completed;
       await options.on_program_adjustment?.({ kind: "visual_parameters_requested", section: 1, capability: capability2, reason: "visual_created_without_parameters", detail });
@@ -38412,11 +39799,11 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       throw error;
     }
     try {
-      const lowerFirstSection = (written, plan) => {
+      const lowerFirstSection = (written2, plan) => {
         const numberDrops = [];
         const firstSection = lowerModelSectionDraft(
           reconcileBootstrapFirstSectionPositions(
-            coerceLessonPlanBootstrapSectionModelNumbers(written, numberDrops, offered),
+            coerceLessonPlanBootstrapSectionModelNumbers(written2, numberDrops, offered),
             plan
           ),
           plan,
@@ -38854,9 +40241,9 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const established = source?.action === "create" && source.kind === "visual" ? source.content : void 0;
     const mode = visual.create_section === section ? "create" : "reuse";
     const card = cardFacts(visual, section, prior);
-    const written = drafts.slice(0, section - 1).flatMap((draft) => draft?.moments.flatMap((moment) => moment.actions) ?? []).flatMap((action) => action.action === "card_add" && action.card.section === visual.create_section && action.card.item === visual.reusable_item ? [action.parts] : []);
-    const added = prior?.compiled && written.length ? (prior.compiled.card_adds ?? []).filter((each) => compiledSlotNames(prior, each.card, visual)).map((each) => each.parts) : written;
-    const { lead = {}, facts: facts16 = {} } = SECTION_FACTS[visual.capability]?.({
+    const written2 = drafts.slice(0, section - 1).flatMap((draft) => draft?.moments.flatMap((moment) => moment.actions) ?? []).flatMap((action) => action.action === "card_add" && action.card.section === visual.create_section && action.card.item === visual.reusable_item ? [action.parts] : []);
+    const added = prior?.compiled && written2.length ? (prior.compiled.card_adds ?? []).filter((each) => compiledSlotNames(prior, each.card, visual)).map((each) => each.parts) : written2;
+    const { lead = {}, facts: facts20 = {} } = SECTION_FACTS[visual.capability]?.({
       section,
       mode,
       established,
@@ -38875,13 +40262,13 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       // How the card works, as the planning request said it: a later section writes for the same card
       // (owner, 2026-11-24: request size is tracked, not capped; each request carries what its cards need).
       guidance: recipeGuidance(visual.capability, offeredCapabilities()),
-      ...facts16,
+      ...facts20,
       // A component card on the board (route B trial): its parameters now, as the compiled prefix left it after the
       // sets that played (OLL's planLessonSet, the one source; challenge 15).
       ...(() => {
         const compiled2 = mode === "reuse" && isRouteBCapability(visual.capability) && prior?.compiled ? (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual)) : void 0;
         return compiled2 ? {
-          now: compiled2.args,
+          now: routeBArgsNow(visual.capability, compiled2.args),
           ...Object.keys(compiled2.learner_range ?? {}).length ? { learner_range: compiled2.learner_range } : {},
           ...compiled2.facts?.length ? { computed: compiled2.facts } : {}
         } : {};
@@ -39242,8 +40629,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         continue;
       }
       if (section === 1 && outline) {
-        for (const over of plannedSecondCardOverflow(outline, prefix.lesson.lesson.variables?.length ?? 0)) {
-          await withdrawLaterSectionVisual(over.section, over.capability, "planned_card_budget", over.detail);
+        for (const over2 of plannedSecondCardOverflow(outline, prefix.lesson.lesson.variables?.length ?? 0)) {
+          await withdrawLaterSectionVisual(over2.section, over2.capability, "planned_card_budget", over2.detail);
         }
       }
       await recordUnfilledSlots(section);
@@ -39388,7 +40775,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         return position ? [{
           course_visual: position,
           component: ROUTE_B_NAMES[each.component] ?? each.component,
-          now: each.args,
+          now: routeBArgsNow(each.component, each.args),
           ...Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}
         }] : [];
       });
@@ -39402,13 +40789,13 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(componentCards.length ? ROUTE_B_PRACTICE_SYSTEM_PROMPT : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: withContextRules(componentCards.length ? withNumberText(ROUTE_B_PRACTICE_SYSTEM_PROMPT, numberTextOf(outline, componentCards.map((each) => each.course_visual))) : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
           ...componentCards.length ? { component_cards: componentCards } : {}
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)))
+        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual)))
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice"));
@@ -39416,7 +40803,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       if (componentCards.length) {
         const drops = [];
         try {
-          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops, true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)));
+          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops, true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual)));
           componentItems = coerced[ROUTE_B_PRACTICE];
         } catch (error) {
           await reject(error);
@@ -39480,7 +40867,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       return unoffered.includes(position) ? [{
         course_visual: position,
         component: ROUTE_B_NAMES[each.component] ?? each.component,
-        now: each.args,
+        now: routeBArgsNow(each.component, each.args),
         ...Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}
       }] : [];
     });
@@ -39494,18 +40881,18 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section: last,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: withContextRules(withNumberText(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, numberTextOf(outline, positions)), laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: drafts.flatMap((draft) => taughtContent(draft)) },
           component_cards: componentCards
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(positions, false, targetTermsOf(outline, positions))
+        response_schema: buildLessonPlanPracticeJsonSchema(positions, false, targetTermsOf(outline, positions), numberTextOf(outline, positions))
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice"));
       const drops = [];
-      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false, targetTermsOf(outline, positions));
+      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false, targetTermsOf(outline, positions), numberTextOf(outline, positions));
       componentItems = coerced[ROUTE_B_PRACTICE];
       for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: last, reason: "number_out_of_range", detail: `${path}: ${detail}` });
     } catch (error) {
@@ -39666,7 +41053,8 @@ function componentScopeFor(scores) {
   if (!ROUTE_B_OFFERED.length) return pickComponents(scores, OFFERED_RECIPES);
   return pickComponentsByProtocol(
     scores,
-    { name: "legacy", components: OFFERED_RECIPES.map((component) => ({ component, line: component })) },
+    // The recipes route B retires (Phase 2B-5) are not offered beside it, even for a score an old score set gives them.
+    { name: "legacy", components: OFFERED_RECIPES.filter((component) => !ROUTE_B_RETIRES.includes(component)).map((component) => ({ component, line: component })) },
     { name: "route_b", components: ROUTE_B_OFFERED.map((component) => ({ component, line: ROUTE_B_NAMES[component] })) }
   );
 }
@@ -39740,6 +41128,7 @@ export {
   ROUTE_B_NAMES,
   ROUTE_B_OFFERED,
   ROUTE_B_ON,
+  ROUTE_B_RETIRES,
   ROUTE_B_SCORE_FLOOR,
   SCHEMA_PROPERTY_ORDER,
   SECTION_FACTS,

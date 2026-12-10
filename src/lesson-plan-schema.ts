@@ -13,7 +13,7 @@ import {
   type LessonPlanOutline,
 } from "./lesson-plan.js";
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBParameterSets, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBParameterSets, routeBSetAddresses, routeBTakesNumberText, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
@@ -556,16 +556,23 @@ function cardCollectionSchemas(
     ? (allowedCapabilities.some(isRouteBCapability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [])
     : (outline.course_visuals ?? []).flatMap((visual, index) => (isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex
       && visual.use_sections.includes(sectionIndex) ? [index + 1] : []));
+  // A number written as text (a number line's, OLL decision 0039 §2) has its own field, only where such a card is in
+  // play: every other request is as it was.
+  const numberText = (capabilities: readonly unknown[]) => (capabilities.some(routeBTakesNumberText) ? { number_text: { type: "string" } } : {});
   if (componentPositions.length) {
+    const inPlay = bootstrapPermissive ? allowedCapabilities : componentPositions.map((position) => outline.course_visuals![position - 1]!.capability);
     moves[ROUTE_B_SETS] = {
       type: "array",
       items: object({
         timing: { enum: timingNames },
         course_visual: { enum: componentPositions },
-        parameter: { type: "string" },
+        // Only what the lesson can change after the call (owner 2026-12-09, T5 (a)): the cards' addresses, never a
+        // parameter fixed at the call.
+        parameter: { enum: routeBSetAddresses(inPlay) },
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
+        ...numberText(inPlay),
       }, ["course_visual", "parameter"]),
     };
   }
@@ -591,6 +598,7 @@ function cardCollectionSchemas(
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
+        ...numberText(drawnComponents.map((position) => outline.course_visuals![position - 1]!.capability)),
         ...targetTermsSchema(routeBTargetTerms(drawnComponents.map((position) => outline.course_visuals![position - 1]!.capability))),
         ...componentTargetWordsSchema(),
         ...(last ? { invitation: { type: "string" } } : {}),
@@ -974,14 +982,14 @@ function answerActivitiesSchema(): LessonPlanJsonSchema {
  * The practice-only request that follows a one-section lesson; with the component cards it drew (Phase 2A), also
  * practice targets on them, the value in the field its parameter's type names.
  */
-export function buildLessonPlanPracticeJsonSchema(componentPositions: readonly number[] = [], withAnswers = true, terms: Record<string, string[]> = {}): LessonPlanJsonSchema {
+export function buildLessonPlanPracticeJsonSchema(componentPositions: readonly number[] = [], withAnswers = true, terms: Record<string, string[]> = {}, numberText = false): LessonPlanJsonSchema {
   if (!componentPositions.length) return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
-  return vertexCompatible(practiceShape(componentPositions, withAnswers, terms));
+  return vertexCompatible(practiceShape(componentPositions, withAnswers, terms, numberText));
 }
 
 /** A practice reply's decimals read against the schema its request sent (`{ mantissa, scale }`, as a section's). */
-export function coerceLessonPlanPracticeModelNumbers(value: unknown, componentPositions: readonly number[], drops?: ModelNumberDrop[], withAnswers = true, terms: Record<string, string[]> = {}): unknown {
-  return coerceModelNumbers(value, practiceShape(componentPositions, withAnswers, terms), "$lessonPlanPractice", drops);
+export function coerceLessonPlanPracticeModelNumbers(value: unknown, componentPositions: readonly number[], drops?: ModelNumberDrop[], withAnswers = true, terms: Record<string, string[]> = {}, numberText = false): unknown {
+  return coerceModelNumbers(value, practiceShape(componentPositions, withAnswers, terms, numberText), "$lessonPlanPractice", drops);
 }
 
 /**
@@ -996,7 +1004,7 @@ function targetTermsSchema(terms: Record<string, string[]>): Record<string, unkn
  * `withAnswers`: the request after a one-section lesson also asks typed questions; the one after a longer route B lesson,
  * for the component cards no section's request offered practice on (owner, 2026-12-07, A(a)), asks only targets.
  */
-function practiceShape(componentPositions: readonly number[], withAnswers = true, terms: Record<string, string[]> = {}): LessonPlanJsonSchema {
+function practiceShape(componentPositions: readonly number[], withAnswers = true, terms: Record<string, string[]> = {}, numberText = false): LessonPlanJsonSchema {
   return object({
     ...(withAnswers ? { answer_activities: answerActivitiesSchema() } : {}),
     [ROUTE_B_PRACTICE]: {
@@ -1008,6 +1016,8 @@ function practiceShape(componentPositions: readonly number[], withAnswers = true
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
+        // A number line's number written as text (OLL decision 0039 §2), only where such a card is stated.
+        ...(numberText ? { number_text: { type: "string" } } : {}),
         ...targetTermsSchema(terms),
         ...componentTargetWordsSchema(),
       }, ["course_visual", "parameter", "goal"]),

@@ -82,12 +82,24 @@ export function identityLessons({ outline, moment }) {
   return [...BEFORE_2B2.map(one), pair("shared/bar_chart@1", "shared/picture_graph@1"), pair("shared/dot_plot@1", "math/number_line_solution@1")];
 }
 
+/**
+ * A schema with each lesson set's \`parameter\` written as a plain string, as it was before the sets named only what the
+ * lesson can change after the call (owner 2026-12-09, T5 (a)): with it, every digest still equals main's, so that list is
+ * the only change to these requests. Only a \`sets\` collection's items are touched.
+ */
+export function withoutSetAddresses(value, inSets = false) {
+  if (Array.isArray(value)) return value.map((item) => withoutSetAddresses(item, inSets));
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key,
+    inSets && key === "parameter" && Array.isArray(item?.enum) ? { type: "string" } : withoutSetAddresses(item, inSets || key === "sets")]));
+}
+
 /** The digests, from one build's API and its scenario runner (test/route-b-scenarios.mjs of the same build). */
-export function schemaIdentityDigests(api, scenarios) {
+export function schemaIdentityDigests(api, scenarios, normalize = (schema) => schema) {
   const firstRequests = {};
   for (const offered of offers(api)) for (const builder of BUILDERS) for (const parts of PART_COUNTS) {
     const schema = builder.includes("Bootstrap") ? api[builder](parts, offered) : api[builder](parts, [], offered);
-    firstRequests[`${offered.join("+") || "-"} ${builder}(${parts})`] = sha(schema);
+    firstRequests[`${offered.join("+") || "-"} ${builder}(${parts})`] = sha(normalize(schema));
   }
   const capabilities = [...api.OFFERED_RECIPES, ...BEFORE_2B2];
   const visualParameters = Object.fromEntries(capabilities.map((capability) => [capability, sha(api.buildLessonPlanVisualParametersJsonSchema(capability))]));
@@ -96,7 +108,7 @@ export function schemaIdentityDigests(api, scenarios) {
   const ran = scenarios.runScenarios(identityLessons(scenarios));
   const lessons = Object.fromEntries(Object.entries(ran).map(([name, row]) => [name, {
     calls: row.calls.join(","), error: row.error?.message ?? null, rejected: row.rejected.length,
-    requests: row.requests.map((request) => sha([request.system, request.prompt, request.schema])).join(","),
+    requests: row.requests.map((request) => sha([request.system, request.prompt, normalize(request.schema)])).join(","),
     lesson: sha(row.final_steps ?? null),
   }]));
   return { first_requests: firstRequests, visual_parameters: visualParameters, guides, schema_properties: properties, lessons };

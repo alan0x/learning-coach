@@ -1400,13 +1400,13 @@ var require_boolSchema = __commonJS({
       }
     }
     exports.topBoolOrEmptySchema = topBoolOrEmptySchema;
-    function boolOrEmptySchema(it, valid7) {
+    function boolOrEmptySchema(it, valid11) {
       const { gen, schema } = it;
       if (schema === false) {
-        gen.var(valid7, false);
+        gen.var(valid11, false);
         falseSchemaError(it);
       } else {
-        gen.var(valid7, true);
+        gen.var(valid11, true);
       }
     }
     exports.boolOrEmptySchema = boolOrEmptySchema;
@@ -1787,15 +1787,15 @@ var require_code2 = __commonJS({
     exports.usePattern = usePattern;
     function validateArray(cxt) {
       const { gen, data, keyword, it } = cxt;
-      const valid7 = gen.name("valid");
+      const valid11 = gen.name("valid");
       if (it.allErrors) {
         const validArr = gen.let("valid", true);
         validateItems(() => gen.assign(validArr, false));
         return validArr;
       }
-      gen.var(valid7, true);
+      gen.var(valid11, true);
       validateItems(() => gen.break());
-      return valid7;
+      return valid11;
       function validateItems(notValid) {
         const len = gen.const("len", (0, codegen_1._)`${data}.length`);
         gen.forRange("i", 0, len, (i) => {
@@ -1803,8 +1803,8 @@ var require_code2 = __commonJS({
             keyword,
             dataProp: i,
             dataPropType: util_1.Type.Num
-          }, valid7);
-          gen.if((0, codegen_1.not)(valid7), notValid);
+          }, valid11);
+          gen.if((0, codegen_1.not)(valid11), notValid);
         });
       }
     }
@@ -1816,7 +1816,7 @@ var require_code2 = __commonJS({
       const alwaysValid = schema.some((sch) => (0, util_1.alwaysValidSchema)(it, sch));
       if (alwaysValid && !it.opts.unevaluated)
         return;
-      const valid7 = gen.let("valid", false);
+      const valid11 = gen.let("valid", false);
       const schValid = gen.name("_valid");
       gen.block(() => schema.forEach((_sch, i) => {
         const schCxt = cxt.subschema({
@@ -1824,12 +1824,12 @@ var require_code2 = __commonJS({
           schemaProp: i,
           compositeRule: true
         }, schValid);
-        gen.assign(valid7, (0, codegen_1._)`${valid7} || ${schValid}`);
+        gen.assign(valid11, (0, codegen_1._)`${valid11} || ${schValid}`);
         const merged = cxt.mergeValidEvaluated(schCxt, schValid);
         if (!merged)
-          gen.if((0, codegen_1.not)(valid7));
+          gen.if((0, codegen_1.not)(valid11));
       }));
-      cxt.result(valid7, () => cxt.reset(), () => cxt.error(true));
+      cxt.result(valid11, () => cxt.reset(), () => cxt.error(true));
     }
     exports.validateUnion = validateUnion;
   }
@@ -1851,15 +1851,15 @@ var require_keyword = __commonJS({
       const schemaRef = useKeyword(gen, keyword, macroSchema);
       if (it.opts.validateSchema !== false)
         it.self.validateSchema(macroSchema, true);
-      const valid7 = gen.name("valid");
+      const valid11 = gen.name("valid");
       cxt.subschema({
         schema: macroSchema,
         schemaPath: codegen_1.nil,
         errSchemaPath: `${it.errSchemaPath}/${keyword}`,
         topSchemaRef: schemaRef,
         compositeRule: true
-      }, valid7);
-      cxt.pass(valid7, () => cxt.error(true));
+      }, valid11);
+      cxt.pass(valid11, () => cxt.error(true));
     }
     exports.macroKeywordCode = macroKeywordCode;
     function funcKeywordCode(cxt, def) {
@@ -1868,9 +1868,9 @@ var require_keyword = __commonJS({
       checkAsyncKeyword(it, def);
       const validate = !$data && def.compile ? def.compile.call(it.self, schema, parentSchema, it) : def.validate;
       const validateRef = useKeyword(gen, keyword, validate);
-      const valid7 = gen.let("valid");
-      cxt.block$data(valid7, validateKeyword);
-      cxt.ok((_a = def.valid) !== null && _a !== void 0 ? _a : valid7);
+      const valid11 = gen.let("valid");
+      cxt.block$data(valid11, validateKeyword);
+      cxt.ok((_a = def.valid) !== null && _a !== void 0 ? _a : valid11);
       function validateKeyword() {
         if (def.errors === false) {
           assignValid();
@@ -1886,7 +1886,7 @@ var require_keyword = __commonJS({
       }
       function validateAsync() {
         const ruleErrs = gen.let("ruleErrs", null);
-        gen.try(() => assignValid((0, codegen_1._)`await `), (e) => gen.assign(valid7, false).if((0, codegen_1._)`${e} instanceof ${it.ValidationError}`, () => gen.assign(ruleErrs, (0, codegen_1._)`${e}.errors`), () => gen.throw(e)));
+        gen.try(() => assignValid((0, codegen_1._)`await `), (e) => gen.assign(valid11, false).if((0, codegen_1._)`${e} instanceof ${it.ValidationError}`, () => gen.assign(ruleErrs, (0, codegen_1._)`${e}.errors`), () => gen.throw(e)));
         return ruleErrs;
       }
       function validateSync() {
@@ -1898,11 +1898,11 @@ var require_keyword = __commonJS({
       function assignValid(_await = def.async ? (0, codegen_1._)`await ` : codegen_1.nil) {
         const passCxt = it.opts.passContext ? names_1.default.this : names_1.default.self;
         const passSchema = !("compile" in def && !$data || def.schema === false);
-        gen.assign(valid7, (0, codegen_1._)`${_await}${(0, code_1.callValidateCode)(cxt, validateRef, passCxt, passSchema)}`, def.modifying);
+        gen.assign(valid11, (0, codegen_1._)`${_await}${(0, code_1.callValidateCode)(cxt, validateRef, passCxt, passSchema)}`, def.modifying);
       }
       function reportErrs(errors) {
         var _a2;
-        gen.if((0, codegen_1.not)((_a2 = def.valid) !== null && _a2 !== void 0 ? _a2 : valid7), errors);
+        gen.if((0, codegen_1.not)((_a2 = def.valid) !== null && _a2 !== void 0 ? _a2 : valid11), errors);
       }
     }
     exports.funcKeywordCode = funcKeywordCode;
@@ -1939,8 +1939,8 @@ var require_keyword = __commonJS({
         throw new Error(`parent schema must have dependencies of ${keyword}: ${deps.join(",")}`);
       }
       if (def.validateSchema) {
-        const valid7 = def.validateSchema(schema[keyword]);
-        if (!valid7) {
+        const valid11 = def.validateSchema(schema[keyword]);
+        if (!valid11) {
           const msg = `keyword "${keyword}" value is invalid at path "${errSchemaPath}": ` + self.errorsText(def.validateSchema.errors);
           if (opts.validateSchema === "log")
             self.logger.error(msg);
@@ -2400,15 +2400,15 @@ var require_validate = __commonJS({
       const schId = typeof schema == "object" && schema[opts.schemaId];
       return schId && (opts.code.source || opts.code.process) ? (0, codegen_1._)`/*# sourceURL=${schId} */` : codegen_1.nil;
     }
-    function subschemaCode(it, valid7) {
+    function subschemaCode(it, valid11) {
       if (isSchemaObj(it)) {
         checkKeywords(it);
         if (schemaCxtHasRules(it)) {
-          subSchemaObjCode(it, valid7);
+          subSchemaObjCode(it, valid11);
           return;
         }
       }
-      (0, boolSchema_1.boolOrEmptySchema)(it, valid7);
+      (0, boolSchema_1.boolOrEmptySchema)(it, valid11);
     }
     function schemaCxtHasRules({ schema, self }) {
       if (typeof schema == "boolean")
@@ -2421,7 +2421,7 @@ var require_validate = __commonJS({
     function isSchemaObj(it) {
       return typeof it.schema != "boolean";
     }
-    function subSchemaObjCode(it, valid7) {
+    function subSchemaObjCode(it, valid11) {
       const { schema, gen, opts } = it;
       if (opts.$comment && schema.$comment)
         commentKeyword(it);
@@ -2429,7 +2429,7 @@ var require_validate = __commonJS({
       checkAsyncSchema(it);
       const errsCount = gen.const("_errs", names_1.default.errors);
       typeAndKeywords(it, errsCount);
-      gen.var(valid7, (0, codegen_1._)`${errsCount} === ${names_1.default.errors}`);
+      gen.var(valid11, (0, codegen_1._)`${errsCount} === ${names_1.default.errors}`);
     }
     function checkKeywords(it) {
       (0, util_1.checkUnknownRules)(it);
@@ -2696,24 +2696,24 @@ var require_validate = __commonJS({
         else
           this.params = obj;
       }
-      block$data(valid7, codeBlock, $dataValid = codegen_1.nil) {
+      block$data(valid11, codeBlock, $dataValid = codegen_1.nil) {
         this.gen.block(() => {
-          this.check$data(valid7, $dataValid);
+          this.check$data(valid11, $dataValid);
           codeBlock();
         });
       }
-      check$data(valid7 = codegen_1.nil, $dataValid = codegen_1.nil) {
+      check$data(valid11 = codegen_1.nil, $dataValid = codegen_1.nil) {
         if (!this.$data)
           return;
         const { gen, schemaCode, schemaType, def } = this;
         gen.if((0, codegen_1.or)((0, codegen_1._)`${schemaCode} === undefined`, $dataValid));
-        if (valid7 !== codegen_1.nil)
-          gen.assign(valid7, true);
+        if (valid11 !== codegen_1.nil)
+          gen.assign(valid11, true);
         if (schemaType.length || def.validateSchema) {
           gen.elseIf(this.invalid$data());
           this.$dataError();
-          if (valid7 !== codegen_1.nil)
-            gen.assign(valid7, false);
+          if (valid11 !== codegen_1.nil)
+            gen.assign(valid11, false);
         }
         gen.else();
       }
@@ -2737,12 +2737,12 @@ var require_validate = __commonJS({
           return codegen_1.nil;
         }
       }
-      subschema(appl, valid7) {
+      subschema(appl, valid11) {
         const subschema = (0, subschema_1.getSubschema)(this.it, appl);
         (0, subschema_1.extendSubschemaData)(subschema, this.it, appl);
         (0, subschema_1.extendSubschemaMode)(subschema, appl);
         const nextContext = { ...this.it, ...subschema, items: void 0, props: void 0 };
-        subschemaCode(nextContext, valid7);
+        subschemaCode(nextContext, valid11);
         return nextContext;
       }
       mergeEvaluated(schemaCxt, toName) {
@@ -2756,10 +2756,10 @@ var require_validate = __commonJS({
           it.items = util_1.mergeEvaluated.items(gen, schemaCxt.items, it.items, toName);
         }
       }
-      mergeValidEvaluated(schemaCxt, valid7) {
+      mergeValidEvaluated(schemaCxt, valid11) {
         const { it, gen } = this;
         if (it.opts.unevaluated && (it.props !== true || it.items !== true)) {
-          gen.if(valid7, () => this.mergeEvaluated(schemaCxt, codegen_1.Name));
+          gen.if(valid11, () => this.mergeEvaluated(schemaCxt, codegen_1.Name));
           return true;
         }
       }
@@ -4109,10 +4109,10 @@ var require_core = __commonJS({
         } else {
           v = this.compile(schemaKeyRef);
         }
-        const valid7 = v(data);
+        const valid11 = v(data);
         if (!("$async" in v))
           this.errors = v.errors;
-        return valid7;
+        return valid11;
       }
       compile(schema, _meta) {
         const sch = this._addSchema(schema, _meta);
@@ -4209,15 +4209,15 @@ var require_core = __commonJS({
           this.errors = null;
           return true;
         }
-        const valid7 = this.validate($schema, schema);
-        if (!valid7 && throwOrLogError) {
+        const valid11 = this.validate($schema, schema);
+        if (!valid11 && throwOrLogError) {
           const message = "schema is invalid: " + this.errorsText();
           if (this.opts.validateSchema === "log")
             this.logger.error(message);
           else
             throw new Error(message);
         }
-        return valid7;
+        return valid11;
       }
       // Get compiled schema by `key` or `ref`.
       // (`key` that was passed to `addSchema` or full schema reference - `schema.$id` or resolved id)
@@ -4610,16 +4610,16 @@ var require_ref = __commonJS({
         }
         function inlineRefSchema(sch) {
           const schName = gen.scopeValue("schema", opts.code.source === true ? { ref: sch, code: (0, codegen_1.stringify)(sch) } : { ref: sch });
-          const valid7 = gen.name("valid");
+          const valid11 = gen.name("valid");
           const schCxt = cxt.subschema({
             schema: sch,
             dataTypes: [],
             schemaPath: codegen_1.nil,
             topSchemaRef: schName,
             errSchemaPath: $ref
-          }, valid7);
+          }, valid11);
           cxt.mergeEvaluated(schCxt);
-          cxt.ok(valid7);
+          cxt.ok(valid11);
         }
       }
     };
@@ -4639,19 +4639,19 @@ var require_ref = __commonJS({
       function callAsyncRef() {
         if (!env.$async)
           throw new Error("async schema referenced by sync schema");
-        const valid7 = gen.let("valid");
+        const valid11 = gen.let("valid");
         gen.try(() => {
           gen.code((0, codegen_1._)`await ${(0, code_1.callValidateCode)(cxt, v, passCxt)}`);
           addEvaluatedFrom(v);
           if (!allErrors)
-            gen.assign(valid7, true);
+            gen.assign(valid11, true);
         }, (e) => {
           gen.if((0, codegen_1._)`!(${e} instanceof ${it.ValidationError})`, () => gen.throw(e));
           addErrorsFrom(e);
           if (!allErrors)
-            gen.assign(valid7, false);
+            gen.assign(valid11, false);
         });
-        cxt.ok(valid7);
+        cxt.ok(valid11);
       }
       function callSyncRef() {
         cxt.result((0, code_1.callValidateCode)(cxt, v, passCxt), () => addEvaluatedFrom(v), () => addErrorsFrom(v));
@@ -4856,9 +4856,9 @@ var require_pattern = __commonJS({
         if ($data) {
           const { regExp } = it.opts.code;
           const regExpCode = regExp.code === "new RegExp" ? (0, codegen_1._)`new RegExp` : (0, util_1.useFunc)(gen, regExp);
-          const valid7 = gen.let("valid");
-          gen.try(() => gen.assign(valid7, (0, codegen_1._)`${regExpCode}(${schemaCode}, ${u}).test(${data})`), () => gen.assign(valid7, false));
-          cxt.fail$data((0, codegen_1._)`!${valid7}`);
+          const valid11 = gen.let("valid");
+          gen.try(() => gen.assign(valid11, (0, codegen_1._)`${regExpCode}(${schemaCode}, ${u}).test(${data})`), () => gen.assign(valid11, false));
+          cxt.fail$data((0, codegen_1._)`!${valid11}`);
         } else {
           const regExp = (0, code_1.usePattern)(cxt, schema);
           cxt.fail$data((0, codegen_1._)`!${regExp}.test(${data})`);
@@ -4949,9 +4949,9 @@ var require_required = __commonJS({
         function exitOnErrorMode() {
           const missing = gen.let("missing");
           if (useLoop || $data) {
-            const valid7 = gen.let("valid", true);
-            cxt.block$data(valid7, () => loopUntilMissing(missing, valid7));
-            cxt.ok(valid7);
+            const valid11 = gen.let("valid", true);
+            cxt.block$data(valid11, () => loopUntilMissing(missing, valid11));
+            cxt.ok(valid11);
           } else {
             gen.if((0, code_1.checkMissingProp)(cxt, schema, missing));
             (0, code_1.reportMissingProp)(cxt, missing);
@@ -4964,11 +4964,11 @@ var require_required = __commonJS({
             gen.if((0, code_1.noPropertyInData)(gen, data, prop, opts.ownProperties), () => cxt.error());
           });
         }
-        function loopUntilMissing(missing, valid7) {
+        function loopUntilMissing(missing, valid11) {
           cxt.setParams({ missingProperty: missing });
           gen.forOf(missing, schemaCode, () => {
-            gen.assign(valid7, (0, code_1.propertyInData)(gen, data, missing, opts.ownProperties));
-            gen.if((0, codegen_1.not)(valid7), () => {
+            gen.assign(valid11, (0, code_1.propertyInData)(gen, data, missing, opts.ownProperties));
+            gen.if((0, codegen_1.not)(valid11), () => {
               cxt.error();
               gen.break();
             });
@@ -5043,15 +5043,15 @@ var require_uniqueItems = __commonJS({
         const { gen, data, $data, schema, parentSchema, schemaCode, it } = cxt;
         if (!$data && !schema)
           return;
-        const valid7 = gen.let("valid");
+        const valid11 = gen.let("valid");
         const itemTypes = parentSchema.items ? (0, dataType_1.getSchemaTypes)(parentSchema.items) : [];
-        cxt.block$data(valid7, validateUniqueItems, (0, codegen_1._)`${schemaCode} === false`);
-        cxt.ok(valid7);
+        cxt.block$data(valid11, validateUniqueItems, (0, codegen_1._)`${schemaCode} === false`);
+        cxt.ok(valid11);
         function validateUniqueItems() {
           const i = gen.let("i", (0, codegen_1._)`${data}.length`);
           const j = gen.let("j");
           cxt.setParams({ i, j });
-          gen.assign(valid7, true);
+          gen.assign(valid11, true);
           gen.if((0, codegen_1._)`${i} > 1`, () => (canOptimize() ? loopN : loopN2)(i, j));
         }
         function canOptimize() {
@@ -5069,7 +5069,7 @@ var require_uniqueItems = __commonJS({
             gen.if((0, codegen_1._)`typeof ${indices}[${item}] == "number"`, () => {
               gen.assign(j, (0, codegen_1._)`${indices}[${item}]`);
               cxt.error();
-              gen.assign(valid7, false).break();
+              gen.assign(valid11, false).break();
             }).code((0, codegen_1._)`${indices}[${item}] = ${i}`);
           });
         }
@@ -5078,7 +5078,7 @@ var require_uniqueItems = __commonJS({
           const outer = gen.name("outer");
           gen.label(outer).for((0, codegen_1._)`;${i}--;`, () => gen.for((0, codegen_1._)`${j} = ${i}; ${j}--;`, () => gen.if((0, codegen_1._)`${eql}(${data}[${i}], ${data}[${j}])`, () => {
             cxt.error();
-            gen.assign(valid7, false).break(outer);
+            gen.assign(valid11, false).break(outer);
           })));
         }
       }
@@ -5140,20 +5140,20 @@ var require_enum = __commonJS({
         const useLoop = schema.length >= it.opts.loopEnum;
         let eql;
         const getEql = () => eql !== null && eql !== void 0 ? eql : eql = (0, util_1.useFunc)(gen, equal_1.default);
-        let valid7;
+        let valid11;
         if (useLoop || $data) {
-          valid7 = gen.let("valid");
-          cxt.block$data(valid7, loopEnum);
+          valid11 = gen.let("valid");
+          cxt.block$data(valid11, loopEnum);
         } else {
           if (!Array.isArray(schema))
             throw new Error("ajv implementation error");
           const vSchema = gen.const("vSchema", schemaCode);
-          valid7 = (0, codegen_1.or)(...schema.map((_x, i) => equalCode(vSchema, i)));
+          valid11 = (0, codegen_1.or)(...schema.map((_x, i) => equalCode(vSchema, i)));
         }
-        cxt.pass(valid7);
+        cxt.pass(valid11);
         function loopEnum() {
-          gen.assign(valid7, false);
-          gen.forOf("v", schemaCode, (v) => gen.if((0, codegen_1._)`${getEql()}(${data}, ${v})`, () => gen.assign(valid7, true).break()));
+          gen.assign(valid11, false);
+          gen.forOf("v", schemaCode, (v) => gen.if((0, codegen_1._)`${getEql()}(${data}, ${v})`, () => gen.assign(valid11, true).break()));
         }
         function equalCode(vSchema, i) {
           const sch = schema[i];
@@ -5239,15 +5239,15 @@ var require_additionalItems = __commonJS({
         cxt.setParams({ len: items.length });
         cxt.pass((0, codegen_1._)`${len} <= ${items.length}`);
       } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-        const valid7 = gen.var("valid", (0, codegen_1._)`${len} <= ${items.length}`);
-        gen.if((0, codegen_1.not)(valid7), () => validateItems(valid7));
-        cxt.ok(valid7);
+        const valid11 = gen.var("valid", (0, codegen_1._)`${len} <= ${items.length}`);
+        gen.if((0, codegen_1.not)(valid11), () => validateItems(valid11));
+        cxt.ok(valid11);
       }
-      function validateItems(valid7) {
+      function validateItems(valid11) {
         gen.forRange("i", items.length, len, (i) => {
-          cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid7);
+          cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid11);
           if (!it.allErrors)
-            gen.if((0, codegen_1.not)(valid7), () => gen.break());
+            gen.if((0, codegen_1.not)(valid11), () => gen.break());
         });
       }
     }
@@ -5286,7 +5286,7 @@ var require_items = __commonJS({
       if (it.opts.unevaluated && schArr.length && it.items !== true) {
         it.items = util_1.mergeEvaluated.items(gen, schArr.length, it.items);
       }
-      const valid7 = gen.name("valid");
+      const valid11 = gen.name("valid");
       const len = gen.const("len", (0, codegen_1._)`${data}.length`);
       schArr.forEach((sch, i) => {
         if ((0, util_1.alwaysValidSchema)(it, sch))
@@ -5295,8 +5295,8 @@ var require_items = __commonJS({
           keyword,
           schemaProp: i,
           dataProp: i
-        }, valid7));
-        cxt.ok(valid7);
+        }, valid11));
+        cxt.ok(valid11);
       });
       function checkStrictTuple(sch) {
         const { opts, errSchemaPath } = it;
@@ -5413,18 +5413,18 @@ var require_contains = __commonJS({
           return;
         }
         it.items = true;
-        const valid7 = gen.name("valid");
+        const valid11 = gen.name("valid");
         if (max === void 0 && min === 1) {
-          validateItems(valid7, () => gen.if(valid7, () => gen.break()));
+          validateItems(valid11, () => gen.if(valid11, () => gen.break()));
         } else if (min === 0) {
-          gen.let(valid7, true);
+          gen.let(valid11, true);
           if (max !== void 0)
             gen.if((0, codegen_1._)`${data}.length > 0`, validateItemsWithCount);
         } else {
-          gen.let(valid7, false);
+          gen.let(valid11, false);
           validateItemsWithCount();
         }
-        cxt.result(valid7, () => cxt.reset());
+        cxt.result(valid11, () => cxt.reset());
         function validateItemsWithCount() {
           const schValid = gen.name("_valid");
           const count = gen.let("count", 0);
@@ -5444,13 +5444,13 @@ var require_contains = __commonJS({
         function checkLimits(count) {
           gen.code((0, codegen_1._)`${count}++`);
           if (max === void 0) {
-            gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid7, true).break());
+            gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid11, true).break());
           } else {
-            gen.if((0, codegen_1._)`${count} > ${max}`, () => gen.assign(valid7, false).break());
+            gen.if((0, codegen_1._)`${count} > ${max}`, () => gen.assign(valid11, false).break());
             if (min === 1)
-              gen.assign(valid7, true);
+              gen.assign(valid11, true);
             else
-              gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid7, true));
+              gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid11, true));
           }
         }
       }
@@ -5532,20 +5532,20 @@ var require_dependencies = __commonJS({
     exports.validatePropertyDeps = validatePropertyDeps;
     function validateSchemaDeps(cxt, schemaDeps = cxt.schema) {
       const { gen, data, keyword, it } = cxt;
-      const valid7 = gen.name("valid");
+      const valid11 = gen.name("valid");
       for (const prop in schemaDeps) {
         if ((0, util_1.alwaysValidSchema)(it, schemaDeps[prop]))
           continue;
         gen.if(
           (0, code_1.propertyInData)(gen, data, prop, it.opts.ownProperties),
           () => {
-            const schCxt = cxt.subschema({ keyword, schemaProp: prop }, valid7);
-            cxt.mergeValidEvaluated(schCxt, valid7);
+            const schCxt = cxt.subschema({ keyword, schemaProp: prop }, valid11);
+            cxt.mergeValidEvaluated(schCxt, valid11);
           },
-          () => gen.var(valid7, true)
+          () => gen.var(valid11, true)
           // TODO var
         );
-        cxt.ok(valid7);
+        cxt.ok(valid11);
       }
     }
     exports.validateSchemaDeps = validateSchemaDeps;
@@ -5573,7 +5573,7 @@ var require_propertyNames = __commonJS({
         const { gen, schema, data, it } = cxt;
         if ((0, util_1.alwaysValidSchema)(it, schema))
           return;
-        const valid7 = gen.name("valid");
+        const valid11 = gen.name("valid");
         gen.forIn("key", data, (key) => {
           cxt.setParams({ propertyName: key });
           cxt.subschema({
@@ -5582,14 +5582,14 @@ var require_propertyNames = __commonJS({
             dataTypes: ["string"],
             propertyName: key,
             compositeRule: true
-          }, valid7);
-          gen.if((0, codegen_1.not)(valid7), () => {
+          }, valid11);
+          gen.if((0, codegen_1.not)(valid11), () => {
             cxt.error(true);
             if (!it.allErrors)
               gen.break();
           });
         });
-        cxt.ok(valid7);
+        cxt.ok(valid11);
       }
     };
     exports.default = def;
@@ -5667,21 +5667,21 @@ var require_additionalProperties = __commonJS({
             return;
           }
           if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-            const valid7 = gen.name("valid");
+            const valid11 = gen.name("valid");
             if (opts.removeAdditional === "failing") {
-              applyAdditionalSchema(key, valid7, false);
-              gen.if((0, codegen_1.not)(valid7), () => {
+              applyAdditionalSchema(key, valid11, false);
+              gen.if((0, codegen_1.not)(valid11), () => {
                 cxt.reset();
                 deleteAdditional(key);
               });
             } else {
-              applyAdditionalSchema(key, valid7);
+              applyAdditionalSchema(key, valid11);
               if (!allErrors)
-                gen.if((0, codegen_1.not)(valid7), () => gen.break());
+                gen.if((0, codegen_1.not)(valid11), () => gen.break());
             }
           }
         }
-        function applyAdditionalSchema(key, valid7, errors) {
+        function applyAdditionalSchema(key, valid11, errors) {
           const subschema = {
             keyword: "additionalProperties",
             dataProp: key,
@@ -5694,7 +5694,7 @@ var require_additionalProperties = __commonJS({
               allErrors: false
             });
           }
-          cxt.subschema(subschema, valid7);
+          cxt.subschema(subschema, valid11);
         }
       }
     };
@@ -5730,7 +5730,7 @@ var require_properties = __commonJS({
         const properties = allProps.filter((p) => !(0, util_1.alwaysValidSchema)(it, schema[p]));
         if (properties.length === 0)
           return;
-        const valid7 = gen.name("valid");
+        const valid11 = gen.name("valid");
         for (const prop of properties) {
           if (hasDefault(prop)) {
             applyPropertySchema(prop);
@@ -5738,11 +5738,11 @@ var require_properties = __commonJS({
             gen.if((0, code_1.propertyInData)(gen, data, prop, it.opts.ownProperties));
             applyPropertySchema(prop);
             if (!it.allErrors)
-              gen.else().var(valid7, true);
+              gen.else().var(valid11, true);
             gen.endIf();
           }
           cxt.it.definedProperties.add(prop);
-          cxt.ok(valid7);
+          cxt.ok(valid11);
         }
         function hasDefault(prop) {
           return it.opts.useDefaults && !it.compositeRule && schema[prop].default !== void 0;
@@ -5752,7 +5752,7 @@ var require_properties = __commonJS({
             keyword: "properties",
             schemaProp: prop,
             dataProp: prop
-          }, valid7);
+          }, valid11);
         }
       }
     };
@@ -5782,7 +5782,7 @@ var require_patternProperties = __commonJS({
           return;
         }
         const checkProperties = opts.strictSchema && !opts.allowMatchingProperties && parentSchema.properties;
-        const valid7 = gen.name("valid");
+        const valid11 = gen.name("valid");
         if (it.props !== true && !(it.props instanceof codegen_1.Name)) {
           it.props = (0, util_2.evaluatedPropsToName)(gen, it.props);
         }
@@ -5795,9 +5795,9 @@ var require_patternProperties = __commonJS({
             if (it.allErrors) {
               validateProperties(pat);
             } else {
-              gen.var(valid7, true);
+              gen.var(valid11, true);
               validateProperties(pat);
-              gen.if(valid7);
+              gen.if(valid11);
             }
           }
         }
@@ -5818,12 +5818,12 @@ var require_patternProperties = __commonJS({
                   schemaProp: pat,
                   dataProp: key,
                   dataPropType: util_2.Type.Str
-                }, valid7);
+                }, valid11);
               }
               if (it.opts.unevaluated && props !== true) {
                 gen.assign((0, codegen_1._)`${props}[${key}]`, true);
               } else if (!alwaysValid && !it.allErrors) {
-                gen.if((0, codegen_1.not)(valid7), () => gen.break());
+                gen.if((0, codegen_1.not)(valid11), () => gen.break());
               }
             });
           });
@@ -5850,14 +5850,14 @@ var require_not = __commonJS({
           cxt.fail();
           return;
         }
-        const valid7 = gen.name("valid");
+        const valid11 = gen.name("valid");
         cxt.subschema({
           keyword: "not",
           compositeRule: true,
           createErrors: false,
           allErrors: false
-        }, valid7);
-        cxt.failResult(valid7, () => cxt.reset(), () => cxt.error());
+        }, valid11);
+        cxt.failResult(valid11, () => cxt.reset(), () => cxt.error());
       },
       error: { message: "must NOT be valid" }
     };
@@ -5905,12 +5905,12 @@ var require_oneOf = __commonJS({
         if (it.opts.discriminator && parentSchema.discriminator)
           return;
         const schArr = schema;
-        const valid7 = gen.let("valid", false);
+        const valid11 = gen.let("valid", false);
         const passing = gen.let("passing", null);
         const schValid = gen.name("_valid");
         cxt.setParams({ passing });
         gen.block(validateOneOf);
-        cxt.result(valid7, () => cxt.reset(), () => cxt.error(true));
+        cxt.result(valid11, () => cxt.reset(), () => cxt.error(true));
         function validateOneOf() {
           schArr.forEach((sch, i) => {
             let schCxt;
@@ -5924,10 +5924,10 @@ var require_oneOf = __commonJS({
               }, schValid);
             }
             if (i > 0) {
-              gen.if((0, codegen_1._)`${schValid} && ${valid7}`).assign(valid7, false).assign(passing, (0, codegen_1._)`[${passing}, ${i}]`).else();
+              gen.if((0, codegen_1._)`${schValid} && ${valid11}`).assign(valid11, false).assign(passing, (0, codegen_1._)`[${passing}, ${i}]`).else();
             }
             gen.if(schValid, () => {
-              gen.assign(valid7, true);
+              gen.assign(valid11, true);
               gen.assign(passing, i);
               if (schCxt)
                 cxt.mergeEvaluated(schCxt, codegen_1.Name);
@@ -5953,12 +5953,12 @@ var require_allOf = __commonJS({
         const { gen, schema, it } = cxt;
         if (!Array.isArray(schema))
           throw new Error("ajv implementation error");
-        const valid7 = gen.name("valid");
+        const valid11 = gen.name("valid");
         schema.forEach((sch, i) => {
           if ((0, util_1.alwaysValidSchema)(it, sch))
             return;
-          const schCxt = cxt.subschema({ keyword: "allOf", schemaProp: i }, valid7);
-          cxt.ok(valid7);
+          const schCxt = cxt.subschema({ keyword: "allOf", schemaProp: i }, valid11);
+          cxt.ok(valid11);
           cxt.mergeEvaluated(schCxt);
         });
       }
@@ -5992,7 +5992,7 @@ var require_if = __commonJS({
         const hasElse = hasSchema(it, "else");
         if (!hasThen && !hasElse)
           return;
-        const valid7 = gen.let("valid", true);
+        const valid11 = gen.let("valid", true);
         const schValid = gen.name("_valid");
         validateIf();
         cxt.reset();
@@ -6005,7 +6005,7 @@ var require_if = __commonJS({
         } else {
           gen.if((0, codegen_1.not)(schValid), validateClause("else"));
         }
-        cxt.pass(valid7, () => cxt.error(true));
+        cxt.pass(valid11, () => cxt.error(true));
         function validateIf() {
           const schCxt = cxt.subschema({
             keyword: "if",
@@ -6018,8 +6018,8 @@ var require_if = __commonJS({
         function validateClause(keyword, ifClause) {
           return () => {
             const schCxt = cxt.subschema({ keyword }, schValid);
-            gen.assign(valid7, schValid);
-            cxt.mergeValidEvaluated(schCxt, valid7);
+            gen.assign(valid11, schValid);
+            cxt.mergeValidEvaluated(schCxt, valid11);
             if (ifClause)
               gen.assign(ifClause, (0, codegen_1._)`${keyword}`);
             else
@@ -6159,22 +6159,22 @@ var require_dynamicRef = __commonJS({
       if (it.allErrors) {
         _dynamicRef();
       } else {
-        const valid7 = gen.let("valid", false);
-        _dynamicRef(valid7);
-        cxt.ok(valid7);
+        const valid11 = gen.let("valid", false);
+        _dynamicRef(valid11);
+        cxt.ok(valid11);
       }
-      function _dynamicRef(valid7) {
+      function _dynamicRef(valid11) {
         if (it.schemaEnv.root.dynamicAnchors[anchor]) {
           const v = gen.let("_v", (0, codegen_1._)`${names_1.default.dynamicAnchors}${(0, codegen_1.getProperty)(anchor)}`);
-          gen.if(v, _callRef(v, valid7), _callRef(it.validateName, valid7));
+          gen.if(v, _callRef(v, valid11), _callRef(it.validateName, valid11));
         } else {
-          _callRef(it.validateName, valid7)();
+          _callRef(it.validateName, valid11)();
         }
       }
-      function _callRef(validate, valid7) {
-        return valid7 ? () => gen.block(() => {
+      function _callRef(validate, valid11) {
+        return valid11 ? () => gen.block(() => {
           (0, ref_1.callRef)(cxt, validate);
-          gen.let(valid7, true);
+          gen.let(valid11, true);
         }) : () => (0, ref_1.callRef)(cxt, validate);
       }
     }
@@ -6338,14 +6338,14 @@ var require_unevaluatedProperties = __commonJS({
             return;
           }
           if (!(0, util_1.alwaysValidSchema)(it, schema)) {
-            const valid7 = gen.name("valid");
+            const valid11 = gen.name("valid");
             cxt.subschema({
               keyword: "unevaluatedProperties",
               dataProp: key,
               dataPropType: util_1.Type.Str
-            }, valid7);
+            }, valid11);
             if (!allErrors)
-              gen.if((0, codegen_1.not)(valid7), () => gen.break());
+              gen.if((0, codegen_1.not)(valid11), () => gen.break());
           }
         }
         function unevaluatedDynamic(evaluatedProps, key) {
@@ -6391,16 +6391,16 @@ var require_unevaluatedItems = __commonJS({
           cxt.setParams({ len: items });
           cxt.fail((0, codegen_1._)`${len} > ${items}`);
         } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-          const valid7 = gen.var("valid", (0, codegen_1._)`${len} <= ${items}`);
-          gen.if((0, codegen_1.not)(valid7), () => validateItems(valid7, items));
-          cxt.ok(valid7);
+          const valid11 = gen.var("valid", (0, codegen_1._)`${len} <= ${items}`);
+          gen.if((0, codegen_1.not)(valid11), () => validateItems(valid11, items));
+          cxt.ok(valid11);
         }
         it.items = true;
-        function validateItems(valid7, from) {
+        function validateItems(valid11, from) {
           gen.forRange("i", from, len, (i) => {
-            cxt.subschema({ keyword: "unevaluatedItems", dataProp: i, dataPropType: util_1.Type.Num }, valid7);
+            cxt.subschema({ keyword: "unevaluatedItems", dataProp: i, dataPropType: util_1.Type.Num }, valid11);
             if (!it.allErrors)
-              gen.if((0, codegen_1.not)(valid7), () => gen.break());
+              gen.if((0, codegen_1.not)(valid11), () => gen.break());
           });
         }
       }
@@ -6619,16 +6619,16 @@ var require_discriminator = __commonJS({
           throw new Error("discriminator: mapping is not supported");
         if (!oneOf)
           throw new Error("discriminator: requires oneOf keyword");
-        const valid7 = gen.let("valid", false);
+        const valid11 = gen.let("valid", false);
         const tag = gen.const("tag", (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(tagName)}`);
         gen.if((0, codegen_1._)`typeof ${tag} == "string"`, () => validateMapping(), () => cxt.error(false, { discrError: types_1.DiscrError.Tag, tag, tagName }));
-        cxt.ok(valid7);
+        cxt.ok(valid11);
         function validateMapping() {
           const mapping = getMapping();
           gen.if(false);
           for (const tagValue in mapping) {
             gen.elseIf((0, codegen_1._)`${tag} === ${tagValue}`);
-            gen.assign(valid7, applyTagSchema(mapping[tagValue]));
+            gen.assign(valid11, applyTagSchema(mapping[tagValue]));
           }
           gen.else();
           cxt.error(false, { discrError: types_1.DiscrError.Mapping, tag, tagName });
@@ -7441,7 +7441,8 @@ var v0_1_schema_default = {
           required: ["kind"],
           additionalProperties: false,
           properties: {
-            kind: { const: "after_lesson" }
+            kind: { const: "after_lesson" },
+            queue: { $ref: "#/$defs/alias" }
           }
         },
         allowed_operations: {
@@ -10629,8 +10630,8 @@ function placeValueTimesTenState(raw) {
     const once = bits(content.moved_once, i);
     return Math.min(problem.g, once + (once && problem.g === 2 ? bits(content.moved_twice, i) : 0));
   });
-  const written = (value) => typeof value === "number" && Number.isFinite(value) ? value : 0;
-  return { problem, stages, demo: 0, rows: { moved_once: written(content.moved_once), moved_twice: written(content.moved_twice) } };
+  const written2 = (value) => typeof value === "number" && Number.isFinite(value) ? value : 0;
+  return { problem, stages, demo: 0, rows: { moved_once: written2(content.moved_once), moved_twice: written2(content.moved_twice) } };
 }
 var placeValueTimesTenRowFields = (apart) => apart === 2 ? ["moved_once", "moved_twice"] : ["moved_once"];
 function placeValueTimesTenRowSets(state) {
@@ -10656,7 +10657,7 @@ function placeValueTimesTenCountOf(n, place, language = "en-US") {
 var one = (place) => placeValueEnUnitWord(place, false);
 var an = (place) => `${/^[aeiou]/u.test(one(place)) && place !== 0 ? "an" : "a"} ${one(place)}`;
 var plural = (place) => placeValueEnUnitWord(place, true);
-var aNumber = (written) => `${/^(8|11|18)(\D|$)|^8\d/u.test(written) ? "an" : "a"} ${written}`;
+var aNumber = (written2) => `${/^(8|11|18)(\D|$)|^8\d/u.test(written2) ? "an" : "a"} ${written2}`;
 var PLACE_VALUE_TIMES_TEN_WORDS = {
   "en-US": {
     chartLabel: "Counting an amount in another unit on a place-value chart",
@@ -10896,11 +10897,11 @@ function placeValueCompareDemoSteps(pair) {
     state = result.state;
     steps2.push({ index, tap: tap2, anim: result.anim, after: state });
   }
-  const signed = placeValueCompareMove(state, { tap: "sign", sign: pair.relation });
-  if (!signed.ok)
-    throw new Error(`demonstration sign refused: ${signed.reason}`);
-  state = signed.state;
-  steps2.push({ index: pair.stop + 1, tap: "sign", anim: signed.anim, after: state });
+  const signed2 = placeValueCompareMove(state, { tap: "sign", sign: pair.relation });
+  if (!signed2.ok)
+    throw new Error(`demonstration sign refused: ${signed2.reason}`);
+  state = signed2.state;
+  steps2.push({ index: pair.stop + 1, tap: "sign", anim: signed2.anim, after: state });
   return { steps: steps2, final: state };
 }
 function placeValueCompareDemoState(pair, k) {
@@ -10934,8 +10935,8 @@ function wholeNumber6(raw, path, low, high, fail, what) {
 }
 function numberOf(content, field) {
   const value = Number(content[field]);
-  const written = content[`${field}_decimals`];
-  return { value, dec: written === void 0 ? Number.isSafeInteger(value) && value >= 0 ? placeValueCompareOwnDecimals(value) : 0 : Number(written) };
+  const written2 = content[`${field}_decimals`];
+  return { value, dec: written2 === void 0 ? Number.isSafeInteger(value) && value >= 0 ? placeValueCompareOwnDecimals(value) : 0 : Number(written2) };
 }
 function placeValueCompareFaultText(fault, a, b) {
   const ok = (n) => !!n && Number.isSafeInteger(n.value) && n.value >= 0 && n.value <= PLACE_VALUE_COMPARE_MAX_VALUE && Number.isInteger(n.dec) && n.dec >= 0 && n.dec <= 3;
@@ -10977,7 +10978,7 @@ function validatePlaceValueCompareContent(raw, path, fail, options = {}) {
   }
   const compared = wholeNumber6(content.compared, `${path}/compared`, 0, PLACE_VALUE_COMPARE_MAX_COLUMNS + 1, fail, "Compared (the columns the demonstration judged, then the sign)");
   const marked = wholeNumber6(content.marked, `${path}/marked`, 0, PLACE_VALUE_COMPARE_MAX_COLUMNS, fail, "Marked (the columns the learner judged)");
-  const signed = wholeNumber6(content.signed, `${path}/signed`, 0, 1, fail, "Signed (the true sign chosen)");
+  const signed2 = wholeNumber6(content.signed, `${path}/signed`, 0, 1, fail, "Signed (the true sign chosen)");
   if (options.boundValues)
     return;
   const a = numberOf(content, "a"), b = numberOf(content, "b");
@@ -10991,17 +10992,17 @@ function validatePlaceValueCompareContent(raw, path, fail, options = {}) {
   if (marked > pair.stop + 1) {
     fail(`${path}/marked`, `${placeValueCompareNumeral(a.value, a.dec)} and ${placeValueCompareNumeral(b.value, b.dec)} are decided at ${pair.stop + 1} column${pair.stop ? "s" : ""} judged; ${marked} cannot be`);
   }
-  if (signed && marked !== pair.stop + 1)
+  if (signed2 && marked !== pair.stop + 1)
     fail(`${path}/signed`, "The sign is chosen only once the comparing is done (marked is the deciding column plus one)");
   if (compared > end)
     fail(`${path}/compared`, `'compared' ${placeValueCompareComparedMeaning(pair)}, not ${compared}`);
-  if (compared > 0 && (marked !== 0 || signed !== 0))
+  if (compared > 0 && (marked !== 0 || signed2 !== 0))
     fail(`${path}/compared`, "A demonstration (compared past 0) plays on an unjudged chart: marked and signed are 0");
   if (options.start && compared !== 0)
     fail(`${path}/compared`, `A card opens fresh: nothing compared, not ${compared}`);
   if (options.start && marked !== 0)
     fail(`${path}/marked`, `A card opens fresh: nothing judged, not ${marked}`);
-  if (options.start && signed !== 0)
+  if (options.start && signed2 !== 0)
     fail(`${path}/signed`, "A card opens fresh: no sign chosen");
 }
 var placeValueCompareLanguage = (raw) => placeValueLanguage(raw);
@@ -11395,8 +11396,8 @@ function tableDerived(args, table) {
   return args.show_table === true ? { table: table() } : {};
 }
 function formatTableNumber(value) {
-  const written = (Object.is(value, -0) ? 0 : value).toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 12 });
-  return written.startsWith("-") ? `\u2212${written.slice(1)}` : written;
+  const written2 = (Object.is(value, -0) ? 0 : value).toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 12 });
+  return written2.startsWith("-") ? `\u2212${written2.slice(1)}` : written2;
 }
 function tableHeading(label2, unit2) {
   const text3 = typeof label2 === "string" && label2.trim() ? label2.trim() : "";
@@ -12353,8 +12354,8 @@ function settle7(args, previous, lesson) {
   const records = [];
   if (before !== void 0 && frames > before)
     records.push({ field: "frames", from: { frames: before }, to: { frames }, reason: "a count the lesson set needs more frames" });
-  const written = whole2(own.crossed, 0);
-  const bounds2 = written > totalOf(own) ? { crossed: { written, drawn: totalOf(own) } } : {};
+  const written2 = whole2(own.crossed, 0);
+  const bounds2 = written2 > totalOf(own) ? { crossed: { written: written2, drawn: totalOf(own) } } : {};
   const settled = settleBounds({ ...previous ?? {}, frames }, previous, bounds2, () => "more crossed out than there are counters: every counter is crossed out");
   return { frame: settled.frame, records: [...records, ...settled.records] };
 }
@@ -12443,7 +12444,7 @@ function inHundredths(value) {
 }
 var hundredths = (value) => Math.round(value * 100);
 function amountText(value) {
-  const exact = inHundredths(value);
+  const exact2 = inHundredths(value);
   let text3 = (Math.round(value * 100) / 100).toFixed(2);
   if (text3.endsWith("00"))
     text3 = text3.slice(0, -3);
@@ -12451,7 +12452,7 @@ function amountText(value) {
     text3 = text3.slice(0, -1);
   if (text3 === "-0")
     text3 = "0";
-  return exact ? text3 : `\u2248 ${text3}`;
+  return exact2 ? text3 : `\u2248 ${text3}`;
 }
 var withUnit = (text3, unit2) => unit2 && text3 ? `${text3} ${unit2}` : text3;
 function decimalsRefusal(entries) {
@@ -12591,8 +12592,8 @@ function planPartWholeBar(picture) {
   const note = picture.given === "whole_and_part" ? { x: 0, y, width: TAPE_WIDTH, height: TAPE_TEXT_ROW } : void 0;
   if (note)
     y += note.height;
-  const facts16 = Array.from({ length: picture.parts.length === 2 ? 4 : 1 }, (_, index) => ({ x: 0, y: y + index * 30, width: TAPE_WIDTH, height: 30 }));
-  return { picture: "part_whole", layout: "bar", width: TAPE_WIDTH, height: y + facts16.length * 30 + 6, whole: whole5, parts, widened, ...note ? { note } : {}, facts: facts16 };
+  const facts20 = Array.from({ length: picture.parts.length === 2 ? 4 : 1 }, (_, index) => ({ x: 0, y: y + index * 30, width: TAPE_WIDTH, height: 30 }));
+  return { picture: "part_whole", layout: "bar", width: TAPE_WIDTH, height: y + facts20.length * 30 + 6, whole: whole5, parts, widened, ...note ? { note } : {}, facts: facts20 };
 }
 var cellText = (value) => value === null ? "?" : amountText(value);
 var FACTOR_FONT = 16;
@@ -12632,10 +12633,10 @@ function planRatioLine(picture) {
   ];
   const same = (a, b) => Math.abs(a.x - b.x) < 0.5 && a.texts.join("|") === b.texts.join("|");
   const repeat = marks.map((mark, index) => marks.slice(0, index).some((other) => same(other, mark)));
-  const written = marks.map((_, index) => index).filter((index) => !repeat[index]);
-  const placed = spreadLabels(written.map((index) => ({ x: marks[index].x, width: Math.max(...marks[index].texts.map((text3) => tapeTextWidth(text3, LINE_FONT))) })), left - 12, right + 8, LINE_FONT);
+  const written2 = marks.map((_, index) => index).filter((index) => !repeat[index]);
+  const placed = spreadLabels(written2.map((index) => ({ x: marks[index].x, width: Math.max(...marks[index].texts.map((text3) => tapeTextWidth(text3, LINE_FONT))) })), left - 12, right + 8, LINE_FONT);
   const labelX = marks.map((mark) => mark.x);
-  written.forEach((index, place) => {
+  written2.forEach((index, place) => {
     labelX[index] = placed.at[place];
   });
   marks.forEach((mark, index) => {
@@ -12819,13 +12820,13 @@ var equationText = (terms) => terms.map(termText).join(" ");
 function facts7(args) {
   const picture = derivePartWhole(args);
   const worked2 = picture.given === "parts" ? { name: "whole", value: picture.whole.value, text: countText(picture.whole.value), meaning: "the whole: the parts added together" } : picture.too_big ? { name: "missing_part", value: null, text: "", meaning: "none: the given part is larger than the whole, and the card says so" } : { name: "missing_part", value: picture.parts[1].value, text: countText(picture.parts[1].value), meaning: "the other part: the whole less the given part" };
-  const written = picture.equations.map(equationText).join("; ");
+  const written2 = picture.equations.map(equationText).join("; ");
   return [
     worked2,
     {
       name: "facts",
-      value: written || null,
-      text: written,
+      value: written2 || null,
+      text: written2,
       meaning: picture.too_big ? "none: the given part is larger than the whole" : picture.parts.length === 2 ? "the four related addition and subtraction facts, as the card writes them" : "the sum of the three parts, as the card writes it"
     }
   ];
@@ -12929,8 +12930,8 @@ function valid(args) {
   }
   return true;
 }
-function deriveCompareBars(written, frame = {}) {
-  const args = { ...written };
+function deriveCompareBars(written2, frame = {}) {
+  const args = { ...written2 };
   for (const name of ["first", "second", "difference"])
     if (name in args)
       args[name] = heldAmount(args[name], frame.step);
@@ -13006,14 +13007,14 @@ var givenOf3 = (args) => GIVEN.includes(args.given) ? args.given : "total";
 var knownBarOf = (args, bars) => Math.min(bars, Math.max(1, Math.round(finiteOr(args.known_bar, 1))));
 var shadedOf = (args, first) => Math.min(first, Math.max(0, Math.round(finiteOr(args.shaded, 0))));
 function unitBarsUnit(units, given, value, knownBar = 1) {
-  const over = given === "total" ? units.reduce((sum, each) => sum + each, 0) : given === "bar" ? units[knownBar - 1] ?? 1 : given === "difference" ? Math.abs((units[0] ?? 0) - (units[1] ?? 0)) : 1;
-  return { unit: over > 0 ? value / over : null, over };
+  const over2 = given === "total" ? units.reduce((sum, each) => sum + each, 0) : given === "bar" ? units[knownBar - 1] ?? 1 : given === "difference" ? Math.abs((units[0] ?? 0) - (units[1] ?? 0)) : 1;
+  return { unit: over2 > 0 ? value / over2 : null, over: over2 };
 }
 function deriveUnitBars(args, frame = {}) {
   const units = unitsOf(args), given = givenOf3(args), value = finiteOr(heldAmount(args.value, frame.step), 0);
   const knownBar = given === "bar" ? knownBarOf(args, units.length) : void 0;
-  const { unit: unit2, over } = unitBarsUnit(units, given, value, knownBar);
-  const barValue = (count) => unit2 === null ? null : count * value / over;
+  const { unit: unit2, over: over2 } = unitBarsUnit(units, given, value, knownBar);
+  const barValue = (count) => unit2 === null ? null : count * value / over2;
   const bars = rowsOf5(args).map((row, index) => {
     const count = units[index];
     const isKnown = given === "bar" && knownBar === index + 1;
@@ -13161,15 +13162,15 @@ function ratioFactorText(from, to) {
   if (!(from > 0))
     return null;
   const factor = to / from;
-  const written = (sign, value) => inHundredths(value) ? `${sign}${amountText(value)}` : `\u2248 ${sign}${amountText(value).replace(/^≈ /u, "")}`;
+  const written2 = (sign, value) => inHundredths(value) ? `${sign}${amountText(value)}` : `\u2248 ${sign}${amountText(value).replace(/^≈ /u, "")}`;
   if (factor === 0)
     return "\xD70";
   if (factor >= 1)
-    return written("\xD7", factor);
+    return written2("\xD7", factor);
   const inverse = 1 / factor;
   if (Math.abs(inverse - Math.round(inverse)) < 1e-9)
     return `\xF7${Math.round(inverse)}`;
-  return inHundredths(factor) ? `\xD7${amountText(factor)}` : written("\xF7", inverse);
+  return inHundredths(factor) ? `\xD7${amountText(factor)}` : written2("\xF7", inverse);
 }
 var multiplierOf = (bases, given) => given.value / (bases[given.place] > 0 ? bases[given.place] : 1);
 function ratioColumns(bases, givens) {
@@ -13192,8 +13193,8 @@ function held(args, frame) {
   const quantities = quantitiesOf(args).map((row, index) => ({ ...row, base: heldAmount(row.base, stepOf(frame, index)) }));
   return { ...args, quantities, rows: rowsOf6(args).map((row) => ({ ...row, value: heldAmount(row.value, stepOf(frame, placeOf(row, count))) })) };
 }
-function deriveRatioTable(written, frame = {}) {
-  const args = held(written, frame);
+function deriveRatioTable(written2, frame = {}) {
+  const args = held(written2, frame);
   const bases = basesOf(args), givens = givensOf(args);
   const columns = ratioColumns(bases, givens);
   const firsts = firstsOf(bases, givens);
@@ -13356,8 +13357,8 @@ function deriveEqualGroups(args) {
 }
 function settle12(_args, previous, lesson) {
   const own = lesson ?? _args;
-  const written = typeof own.shown === "number" ? own.shown : void 0;
-  const bounds2 = written !== void 0 && written > groupsOf(own) ? { shown: { written, drawn: groupsOf(own) } } : {};
+  const written2 = typeof own.shown === "number" ? own.shown : void 0;
+  const bounds2 = written2 !== void 0 && written2 > groupsOf(own) ? { shown: { written: written2, drawn: groupsOf(own) } } : {};
   return settleBounds({ ...previous ?? {} }, previous, bounds2, () => "more groups shown than there are: every group is drawn");
 }
 function limits12(args, _frame, address) {
@@ -13898,6 +13899,1227 @@ var HUNDRED_GRID_COMPONENT = {
   facts: facts15
 };
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-common.js
+var NUMBER_LINE_COMPONENTS_PLUGIN_VERSION = "0.22.0";
+var NUMBER_LINE_UNITS = Object.freeze([
+  "1",
+  "0.1",
+  "0.01",
+  "0.001",
+  ...Array.from({ length: 23 }, (_, index) => `1/${index + 2}`)
+]);
+var NUMBER_LINE_MAGNITUDE = 1e5;
+var UNIT_TOLERANCE = 0.05;
+var NUMBER_LINE_LABEL_LENGTH = 24;
+var gcd3 = (a, b) => {
+  let x = Math.abs(a), y = Math.abs(b);
+  while (y)
+    [x, y] = [y, x % y];
+  return x || 1;
+};
+var lcm2 = (a, b) => Math.abs(a / gcd3(a, b) * b);
+function exact(n, d = 1) {
+  if (d < 0) {
+    n = -n;
+    d = -d;
+  }
+  const common = gcd3(n, d);
+  return { n: n / common, d: d / common };
+}
+var add = (a, b) => exact(a.n * b.d + b.n * a.d, a.d * b.d);
+var sub = (a, b) => exact(a.n * b.d - b.n * a.d, a.d * b.d);
+var times = (a, k) => exact(a.n * k, a.d);
+var over = (a, k) => exact(a.n, a.d * k);
+var compare = (a, b) => a.n * b.d - b.n * a.d;
+var valueOf2 = (a) => a.n / a.d;
+var absolute = (a) => ({ n: Math.abs(a.n), d: a.d });
+function unitOf3(raw) {
+  const text3 = typeof raw === "string" && NUMBER_LINE_UNITS.includes(raw) ? raw : "1";
+  if (text3 === "1")
+    return { text: text3, kind: "whole", denominator: 1, places: 0 };
+  if (text3.startsWith("0.")) {
+    const places = text3.length - 2;
+    return { text: text3, kind: "decimal", denominator: 10 ** places, places };
+  }
+  return { text: text3, kind: "fraction", denominator: Number(text3.slice(2)), places: 0 };
+}
+function onUnit(value, unit2) {
+  if (typeof value !== "number" || !Number.isFinite(value))
+    return void 0;
+  const scaled = value * unit2.denominator;
+  const k = Math.round(scaled);
+  return Math.abs(scaled - k) <= UNIT_TOLERANCE + 1e-9 ? exact(k, unit2.denominator) : void 0;
+}
+var exactOf = (value, unit2) => onUnit(value, unit2) ?? exact(Math.round((Number(value) || 0) * unit2.denominator), unit2.denominator);
+function readWrittenNumber(raw) {
+  const how = "write the number as the question writes it, such as 3, \u22122, 0.75, 3/4 or 1 3/4";
+  if (typeof raw !== "string")
+    return { problem: how };
+  const text3 = raw.trim().replace(/[−–]/gu, "-").replace(/／/gu, "/").replace(/\s*\/\s*/gu, "/").replace(/\s+/gu, " ");
+  const sign = (mark) => mark === "-" ? -1 : 1;
+  let match = /^([+-])?(\d+)$/u.exec(text3);
+  if (match)
+    return { value: exact(sign(match[1]) * Number(match[2])), unit: unitOf3("1") };
+  match = /^([+-])?(\d*)\.(\d+)$/u.exec(text3);
+  if (match) {
+    const places = match[3].length;
+    if (places > 3)
+      return { problem: `"${raw}" has more than three decimal places: ${how} (a third is 1/3)` };
+    return { value: exact(sign(match[1]) * Number(`${match[2] || "0"}${match[3]}`), 10 ** places), unit: unitOf3(`0.${"0".repeat(places - 1)}1`) };
+  }
+  match = /^([+-])?(?:(\d+) )?(\d+)\/(\d+)$/u.exec(text3);
+  if (match) {
+    const whole5 = match[2] === void 0 ? 0 : Number(match[2]), numerator = Number(match[3]), denominator = Number(match[4]);
+    if (denominator < 1 || denominator > 24)
+      return { problem: `"${raw}" has a denominator of ${denominator}: a number line cuts a whole into 1 to 24 parts` };
+    if (match[2] !== void 0 && numerator >= denominator)
+      return { problem: `"${raw}" is not a mixed number (its fraction is not less than 1): ${how}` };
+    const value = exact(sign(match[1]) * (whole5 * denominator + numerator), denominator);
+    return { value, unit: unitOf3(denominator === 1 ? "1" : `1/${denominator}`) };
+  }
+  return { problem: `"${raw}" is not a number as written: ${how}` };
+}
+function lineUnitOf(numbers) {
+  if (!numbers.length)
+    return unitOf3("1");
+  if (numbers.every((each) => each.unit.kind !== "fraction"))
+    return unitOf3(numbers.reduce((best, each) => each.unit.places > best.places ? each.unit : best, unitOf3("1")).text);
+  const denominator = numbers.reduce((common, each) => lcm2(common, each.unit.kind === "fraction" ? each.unit.denominator : each.value.d), 1);
+  return denominator <= 24 ? unitOf3(denominator === 1 ? "1" : `1/${denominator}`) : void 0;
+}
+var NUMBER_ONLY = /^\s*[+\-−–]?\s*(\d+(\.\d+)?|\.\d+|(\d+\s+)?\d+\s*[/／⁄]\s*\d+)\s*$/u;
+function pointNameOf(raw) {
+  if (typeof raw !== "string" || !raw.trim())
+    return void 0;
+  return NUMBER_ONLY.test(raw) ? void 0 : raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH);
+}
+function readField(raw, unit2, fail, at) {
+  if (raw === void 0 || raw === null)
+    return void 0;
+  if (typeof raw === "number")
+    return { value: exactOf(raw, unit2), unit: unit2, held: true };
+  const read = readWrittenNumber(raw);
+  if ("problem" in read)
+    fail(at, read.problem);
+  return read;
+}
+function readLineNumbers(args, fields, fail, at) {
+  const unit2 = unitOf3(args.unit);
+  const out = { ...args };
+  const places = [];
+  for (const field of fields) {
+    const [name, inner] = field.split(".");
+    if (inner) {
+      const rows = Array.isArray(args[name]) ? args[name].map((row) => ({ ...row })) : void 0;
+      if (!rows)
+        continue;
+      out[name] = rows;
+      rows.forEach((row, index) => {
+        const read = readField(row[inner], unit2, fail, `${at}/${name}/${index}/${inner}`);
+        if (read)
+          places.push({ set: (value) => {
+            row[inner] = value;
+          }, read });
+      });
+    } else {
+      const read = readField(args[name], unit2, fail, `${at}/${name}`);
+      if (read)
+        places.push({ set: (value) => {
+          out[name] = value;
+        }, read });
+    }
+  }
+  const line = lineUnitOf(places.map((place) => place.read));
+  if (!line)
+    fail(at, `the numbers ${places.map((place) => writeNumber(place.read.value, place.read.unit)).join(", ")} need a line cut into more than 24 parts: one number line cannot show them all on its ticks`);
+  for (const place of places)
+    if (!place.read.held)
+      place.set(valueOf2(place.read.value));
+  if (places.some((place) => !place.read.held))
+    out.unit = line.text;
+  return out;
+}
+function readRowNumbers(args, rowsName, field, fail, at) {
+  if (!Array.isArray(args[rowsName]))
+    return args;
+  return {
+    ...args,
+    [rowsName]: args[rowsName].map((row, index) => {
+      const read = readField(row[field], unitOf3(row.unit), fail, `${at}/${rowsName}/${index}/${field}`);
+      return read && !read.held ? { ...row, [field]: valueOf2(read.value), unit: read.unit.text } : row;
+    })
+  };
+}
+function writtenText(raw, unit2, mixed = false) {
+  return typeof raw === "number" && Number.isFinite(raw) ? writeNumber(exactOf(raw, unit2), unit2, mixed).replace(/−/gu, "-") : void 0;
+}
+function addressText(args, path) {
+  const [name, rowName, field, ...rest] = path.split(".");
+  const mixed = args.mixed === true;
+  if (rowName === void 0)
+    return writtenText(args[name], unitOf3(args.unit), mixed);
+  if (!field || rest.length || !Array.isArray(args[name]))
+    return void 0;
+  const row = args[name].find((each) => each.name === rowName);
+  if (!row)
+    return void 0;
+  return writtenText(row[field], unitOf3(row.unit ?? args.unit), mixed);
+}
+function unitProblem(value, unit2, what) {
+  if (typeof value !== "number")
+    return void 0;
+  if (onUnit(value, unit2))
+    return void 0;
+  return `${what} is ${value}, which is not a whole number of ${unit2.text} (the unit written): write it on its unit, such as ${unit2.kind === "fraction" ? `${(2 / unit2.denominator).toFixed(4)} for 2/${unit2.denominator}` : unit2.text}`;
+}
+function exactPlaces(value) {
+  let rest = value.d;
+  let twos = 0, fives = 0;
+  while (rest % 2 === 0) {
+    rest /= 2;
+    twos += 1;
+  }
+  while (rest % 5 === 0) {
+    rest /= 5;
+    fives += 1;
+  }
+  if (rest !== 1)
+    return void 0;
+  const places = Math.max(twos, fives);
+  return places <= 6 ? places : void 0;
+}
+var minus = (text3) => text3.replace("-", "\u2212");
+function decimalText2(value, most = 6) {
+  const places = Math.min(exactPlaces(value) ?? most, most);
+  const text3 = valueOf2(value).toFixed(places).replace(/(\.\d*?)0+$/u, "$1").replace(/\.$/u, "");
+  return text3 === "-0" ? "0" : minus(text3);
+}
+function fractionText(value, mixed = false, denominator) {
+  if (value.d === 1)
+    return minus(String(value.n));
+  const d = denominator !== void 0 && denominator % value.d === 0 ? denominator : value.d;
+  const sign = value.n < 0 ? "\u2212" : "";
+  const size = Math.abs(value.n) * (d / value.d);
+  if (mixed && size > d) {
+    const whole5 = Math.floor(size / d), rest = size % d;
+    return `${sign}${whole5} ${rest}/${d}`;
+  }
+  return `${sign}${size}/${d}`;
+}
+function writeNumber(value, unit2, mixed = false) {
+  if (unit2.kind === "fraction")
+    return fractionText(value, mixed, unit2.denominator);
+  if (value.d === 1)
+    return minus(String(value.n));
+  if (exactPlaces(value) !== void 0)
+    return decimalText2(value);
+  return fractionText(value, mixed);
+}
+function decimalName(value) {
+  const places = exactPlaces(value);
+  if (places !== void 0) {
+    const text4 = decimalText2(value);
+    return { card: text4, fact: text4 };
+  }
+  const text3 = minus(valueOf2(value).toFixed(3));
+  return { card: `\u2248 ${text3}`, fact: `${text3}\u2026` };
+}
+function percentName(value) {
+  const hundredfold = times(value, 100);
+  const places = exactPlaces(hundredfold);
+  if (places !== void 0) {
+    const text4 = `${decimalText2(hundredfold)}%`;
+    return { card: text4, fact: text4 };
+  }
+  const text3 = minus(valueOf2(hundredfold).toFixed(1));
+  return { card: `\u2248 ${text3}%`, fact: `${valueOf2(hundredfold).toFixed(3).replace("-", "\u2212")}\u2026%` };
+}
+var NICE = [1, 2, 5];
+function niceAtLeast(raw) {
+  const power = 10 ** Math.floor(Math.log10(raw));
+  for (const factor of [...NICE, 10]) {
+    const candidate = Number((factor * power).toPrecision(12));
+    if (candidate >= raw * (1 - 1e-9))
+      return candidate;
+  }
+  return Number((10 * power).toPrecision(12));
+}
+var multipleOf = (value, step) => Math.abs(value / step - Math.round(value / step)) <= 1e-9 * Math.max(1, Math.abs(value / step));
+function planLineFrame(values, options) {
+  const numbers = values.map(valueOf2);
+  let lo = Math.min(...numbers, options.from ?? Infinity), hi = Math.max(...numbers, options.to ?? -Infinity);
+  if (!Number.isFinite(lo)) {
+    lo = 0;
+    hi = 1;
+  }
+  if (options.fraction) {
+    const parts = values.reduce((common, value) => lcm2(common, value.d), 1);
+    let min2 = Math.floor(lo + 1e-9), max2 = Math.ceil(hi - 1e-9);
+    if (max2 <= min2)
+      max2 = min2 + 1;
+    if (min2 > 0 && min2 <= 2)
+      min2 = 0;
+    if (max2 < 0 && max2 >= -2)
+      max2 = 0;
+    const span2 = max2 - min2;
+    const subdivisions2 = parts <= NUMBER_LINE_LIMITS.subdivisions && span2 * parts <= NUMBER_LINE_LIMITS.ticks ? parts : [24, 12, 10, 8, 6, 5, 4, 3, 2].find((count) => parts % count === 0 && span2 * count <= NUMBER_LINE_LIMITS.ticks) ?? 1;
+    if (span2 <= 60) {
+      return { range: { min: min2, max: max2 }, ticks: { step: 1, subdivisions: subdivisions2, labels: "all", format: options.mixed ? "mixed" : "fraction" } };
+    }
+  }
+  const finest = values.reduce((most, value) => Math.max(most, value.d), 1);
+  const grid = 1 / finest;
+  const span = hi - lo;
+  const step = niceAtLeast(Math.max(span / 10, grid, 1e-6));
+  let min = Math.floor(lo / step + 1e-9) * step, max = Math.ceil(hi / step - 1e-9) * step;
+  if (max <= min)
+    max = min + step;
+  if (min > 0 && min <= 2 * step)
+    min = 0;
+  if (max < 0 && max >= -2 * step)
+    max = 0;
+  min = Number(min.toPrecision(12));
+  max = Number(max.toPrecision(12));
+  const subdivisions = [1, 2, 4, 5, 10].find((count) => numbers.every((value) => multipleOf(value, step / count)) && (max - min) / (step / count) <= NUMBER_LINE_LIMITS.ticks) ?? ((max - min) / (step / 10) <= NUMBER_LINE_LIMITS.ticks && step / 10 >= grid * (1 - 1e-9) ? 10 : 1);
+  const unit2 = step / subdivisions;
+  const format = options.fraction ? options.mixed ? "mixed" : "fraction" : Number.isInteger(unit2) ? "integer" : "decimal";
+  if (options.fraction && !Number.isInteger(unit2)) {
+    return { range: { min, max }, ticks: { step, subdivisions: 1, labels: "all", format: "integer" } };
+  }
+  return { range: { min, max }, ticks: { step, subdivisions, labels: "all", format } };
+}
+function lineRoom(values, unitStep, least = 2 * unitStep, share = 1 / 4) {
+  const numbers = values.map(valueOf2);
+  const lo = Math.min(...numbers), hi = Math.max(...numbers);
+  const pad = Math.max((hi - lo) * share, 2 * unitStep, least);
+  return { from: lo >= 0 ? Math.max(0, lo - pad) : lo - pad, to: hi <= 0 ? Math.min(0, hi + pad) : hi + pad };
+}
+function planRoomyFrame(values, unitStep, options, least) {
+  const room2 = lineRoom(values, unitStep, least);
+  const roomy = planLineFrame(values, { ...options, from: Math.min(room2.from, options.from ?? Infinity), to: Math.max(room2.to, options.to ?? -Infinity) });
+  return frameHolds(roomy, values) ? roomy : planLineFrame(values, options);
+}
+var frameUnit = (frame) => (frame.ticks.step ?? 1) / (frame.ticks.subdivisions ?? 1);
+function frameHolds(frame, values) {
+  const unit2 = frameUnit(frame);
+  return values.every((value) => {
+    const number = valueOf2(value);
+    return number >= frame.range.min - 1e-9 && number <= frame.range.max + 1e-9 && multipleOf(number, unit2);
+  });
+}
+var frameReaches = (frame, values) => values.every((value) => valueOf2(value) >= frame.range.min - 1e-9 && valueOf2(value) <= frame.range.max + 1e-9);
+function cardValue(value) {
+  if (value.d === 1)
+    return value.n;
+  if (exactPlaces(value) !== void 0)
+    return Number(valueOf2(value).toPrecision(12));
+  return `${value.n}/${value.d}`;
+}
+function settleLineFrame(values, previous, plan, options = {}) {
+  const planned = plan(values);
+  if (!previous)
+    return { frame: planned, changed: false };
+  const frame = previous;
+  const reaches = frameReaches(frame, values);
+  const least = options.room?.(values);
+  const roomy = !least || frame.range.min <= least.from + 1e-9 && frame.range.max >= least.to - 1e-9;
+  if (reaches && roomy)
+    return { frame, changed: false };
+  const widened = plan(values, frame.range.min, frame.range.max);
+  if (JSON.stringify(widened) === JSON.stringify(frame))
+    return { frame, changed: false };
+  return { frame: widened, changed: true, why: reaches ? "room" : "off" };
+}
+var SETTLE_REASONS = {
+  off: "a number the lesson set lies off the line or between its ticks",
+  room: "a number the lesson set leaves the learner no room on the line"
+};
+function unitLimits(frame, unit2, low = frame.range.min, high = frame.range.max) {
+  const step = 1 / unit2.denominator;
+  const min = Math.ceil(low / step - 1e-9) * step, max = Math.floor(high / step + 1e-9) * step;
+  if (!(max >= min))
+    return void 0;
+  const text3 = (k) => writeNumber(exact(k, unit2.denominator), unit2).replace(/−/gu, "-");
+  return {
+    type: "number",
+    min: Number(min.toPrecision(12)),
+    max: Number(max.toPrecision(12)),
+    step: Number(step.toPrecision(12)),
+    // As text on the unit, for what Coach tells a later section (0.333… is 1/3).
+    written: { min: text3(Math.round(min / step)), max: text3(Math.round(max / step)), step: text3(1) }
+  };
+}
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-steps-component.js
+var NUMBER_LINE_STEPS_COMPONENT_ID = "math/number_line_steps";
+var NUMBER_LINE_STEPS_COMPONENT_FEATURE = "plugin:math/number-line-steps@1";
+var STEP_UNKNOWNS = ["end", "start", "move"];
+var VIAS = ["direct", "next_ten", "next_whole"];
+var SIGNATURE17 = [
+  { name: "unknown", meaning: "the number the question asks for: end (the start and moves are given), start (the end and moves are given) or move (the start and end are given; the program works out the one move)", type: "choice", required: true, allowed: { choices: STEP_UNKNOWNS }, access: "hidden" },
+  { name: "start", meaning: "where the path starts", type: "exact", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "move"] } },
+  { name: "end", meaning: "where the path ends", type: "exact", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["start", "move"] } },
+  {
+    name: "moves",
+    meaning: "the moves in order, one to four, each its own amount: + adds, - subtracts",
+    type: "rows",
+    required: false,
+    allowed: { min_rows: 1, max_rows: 4 },
+    access: "hidden",
+    required_when: { parameter: "unknown", in: ["end", "start"] },
+    rows: { fields: [
+      { name: "by", meaning: "the move: a positive amount adds, a negative one subtracts; never 0", type: "exact", required: true, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable" },
+      { name: "label", meaning: 'a word for the move written over its jump ("tens"); the program writes its amount when there is none', type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
+    ] }
+  },
+  { name: "via", meaning: "how a move is drawn: direct (one jump), next_ten (a move past a ten is drawn as two jumps, to that ten and the rest) or next_whole (the same at a whole number)", type: "choice", required: false, default: "direct", allowed: { choices: VIAS }, access: "hidden" },
+  { name: "unit", meaning: "the unit the line is cut in: the program's, from the numbers as written (6/8 on eighths, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
+  { name: "mixed", meaning: "fractions past 1 written as mixed numbers (1 1/2), else as improper fractions (3/2)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "shown", meaning: "how many moves are drawn, the first ones in order, so a lesson can draw the path one move at a time; all when left out. The line is planned for every move, so it keeps its size", type: "integer", required: false, allowed: { min: 0, max: 4 }, access: "adjustable" },
+  { name: "reveal", meaning: "the unknown written; off, it is ? (the path is still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
+];
+var rowsOf8 = (args) => Array.isArray(args.moves) ? args.moves : [];
+var unknownOf = (args) => STEP_UNKNOWNS.includes(String(args.unknown)) ? args.unknown : "end";
+var shownOf6 = (args, moves) => Math.min(moves, Math.max(0, Math.round(typeof args.shown === "number" && Number.isFinite(args.shown) ? args.shown : moves)));
+var labelOf = (raw) => typeof raw === "string" && raw.trim() ? raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH) : void 0;
+function moveLabelHolds(args, frame, index) {
+  const own = rowsOf8(args)[index];
+  const labelled = frame.labelled?.[String(own?.name)];
+  if (!own || !labelled)
+    return false;
+  return compare(exactOf(own.by, stepPath(args).unit), exact(labelled[0], labelled[1])) === 0;
+}
+function labelledOf(args, previous) {
+  if (previous)
+    return previous.labelled;
+  const unit2 = unitOf3(args.unit);
+  const entries = rowsOf8(args).filter((row) => labelOf(row.label)).map((row) => {
+    const by = exactOf(row.by, unit2);
+    return [String(row.name), [by.n, by.d]];
+  });
+  return entries.length ? Object.fromEntries(entries) : void 0;
+}
+function boundary(from, by, size) {
+  const target = add(from, by);
+  const forward = by.n > 0;
+  const f = valueOf2(from) / size;
+  const next = forward ? Math.floor(f + 1e-9) + 1 : Math.ceil(f - 1e-9) - 1;
+  const mark = exact(next * size);
+  return forward ? compare(mark, target) < 0 ? mark : void 0 : compare(mark, target) > 0 ? mark : void 0;
+}
+function stepPath(args) {
+  const unit2 = unitOf3(args.unit);
+  const unknown = unknownOf(args);
+  let start, end, moves;
+  if (unknown === "move") {
+    start = exactOf(args.start, unit2);
+    end = exactOf(args.end, unit2);
+    moves = [sub(end, start)];
+  } else {
+    moves = rowsOf8(args).map((row) => exactOf(row.by, unit2));
+    const total = moves.reduce(add, exact(0));
+    if (unknown === "end") {
+      start = exactOf(args.start, unit2);
+      end = add(start, total);
+    } else {
+      end = exactOf(args.end, unit2);
+      start = sub(end, total);
+    }
+  }
+  const via = String(args.via ?? "direct");
+  const size = via === "next_ten" ? 10 : via === "next_whole" ? 1 : 0;
+  const jumps = [];
+  const landings2 = [];
+  let at = start;
+  moves.forEach((by, move) => {
+    const mark = size && by.n !== 0 ? boundary(at, by, size) : void 0;
+    if (mark) {
+      const first = sub(mark, at);
+      jumps.push({ from: at, by: first, move, piece: 0 });
+      landings2.push(mark);
+      jumps.push({ from: mark, by: sub(by, first), move, piece: 1 });
+    } else {
+      jumps.push({ from: at, by, move, piece: 0 });
+    }
+    at = add(at, by);
+    landings2.push(at);
+  });
+  return { unit: unit2, unknown, start, end, moves, jumps, landings: landings2 };
+}
+var signed = (value, unit2, mixed) => value.n < 0 ? writeNumber(value, unit2, mixed) : `+${writeNumber(value, unit2, mixed)}`;
+function stepSentence(path, mixed, hide) {
+  const write = (value) => writeNumber(value, path.unit, mixed);
+  const term = (by) => by.n < 0 ? ` \u2212 ${write({ n: -by.n, d: by.d })}` : ` + ${write(by)}`;
+  const parts = hide === "move" ? [path.moves[0].n < 0 ? " \u2212 ?" : " + ?"] : path.jumps.map((jump) => term(jump.by));
+  return `${hide === "start" ? "?" : write(path.start)}${parts.join("")} = ${hide === "end" ? "?" : write(path.end)}`;
+}
+function frameValues(path) {
+  return [path.start, ...path.landings];
+}
+var planFor = (fraction, mixed, unit2) => (values, from, to) => planRoomyFrame(values, 1 / unit2.denominator, { fraction, mixed, ...from !== void 0 ? { from } : {}, ...to !== void 0 ? { to } : {} });
+function settle17(args, previous, lesson) {
+  const own = lesson ?? args;
+  const path = stepPath(own);
+  const plan = planFor(path.unit.kind === "fraction", own.mixed === true, path.unit);
+  const labelled = labelledOf(own, previous);
+  const { labelled: _carried, ...line } = previous ?? {};
+  const { frame, changed, why } = settleLineFrame(frameValues(path), previous ? line : void 0, plan, { room: (values) => lineRoom(values, 1 / path.unit.denominator, void 0, 0) });
+  const kept = { ...frame, ...labelled ? { labelled } : {} };
+  const records = typeof own.shown === "number" && own.shown > path.moves.length ? [{ field: "shown", from: { shown: own.shown }, to: { shown: path.moves.length }, reason: "more moves shown than there are: every move is drawn" }] : [];
+  if (!changed)
+    return { frame: kept, records };
+  return { frame: kept, records: [{ field: "range", from: structuredClone(line), to: frame, reason: SETTLE_REASONS[why ?? "off"] }, ...records] };
+}
+function limits17(args, frameJson, address) {
+  const frame = frameJson;
+  const path = stepPath(args);
+  const { min, max } = frame.range;
+  const values = frameValues(path).map(valueOf2);
+  const name = address.row ? address.row.field.name : address.parameter.name;
+  if (name === "reveal")
+    return { type: "boolean" };
+  if (name === "shown")
+    return { type: "integer", min: 0, max: path.moves.length };
+  if (name === path.unknown)
+    return void 0;
+  if (name === "start" || name === "end") {
+    if (path.unknown === "move") {
+      const other = valueOf2(name === "start" ? path.end : path.start);
+      const limitsAll = unitLimits(frame, path.unit, min, max);
+      if (!limitsAll)
+        return void 0;
+      const step = limitsAll.step;
+      const forward = name === "start" ? other > valueOf2(path.start) : valueOf2(path.end) > other;
+      return name === "start" ? forward ? unitLimits(frame, path.unit, min, other - step) : unitLimits(frame, path.unit, other + step, max) : forward ? unitLimits(frame, path.unit, other + step, max) : unitLimits(frame, path.unit, min, other - step);
+    }
+    const anchor = valueOf2(name === "start" ? path.start : path.end);
+    const low = min - (Math.min(...values) - anchor), high = max - (Math.max(...values) - anchor);
+    return unitLimits(frame, path.unit, low, high);
+  }
+  if (name === "by" && address.row) {
+    const index = rowsOf8(args).findIndex((row) => row.name === address.row.name);
+    if (index < 0)
+      return void 0;
+    const by = valueOf2(path.moves[index]);
+    const before = landingIndexBefore(path, index);
+    const later = path.unknown === "end";
+    const shifted = (later ? path.landings.slice(before) : [path.start, ...path.landings.slice(0, before)]).map(valueOf2);
+    const deltaLow = later ? Math.max(...shifted.map((value) => min - value)) : Math.max(...shifted.map((value) => value - max));
+    const deltaHigh = later ? Math.min(...shifted.map((value) => max - value)) : Math.min(...shifted.map((value) => value - min));
+    const step = 1 / path.unit.denominator;
+    const low = by > 0 ? Math.max(step, by + deltaLow) : by + deltaLow;
+    const high = by > 0 ? by + deltaHigh : Math.min(-step, by + deltaHigh);
+    return unitLimits(frame, path.unit, low, high);
+  }
+  return void 0;
+}
+function landingIndexBefore(path, index) {
+  return path.jumps.filter((jump) => jump.move < index).length;
+}
+function valid7(args) {
+  const unit2 = unitOf3(args.unit);
+  const unknown = unknownOf(args);
+  for (const name of ["start", "end"]) {
+    const problem = unitProblem(args[name], unit2, `'${name}'`);
+    if (problem)
+      return { reason: problem };
+  }
+  for (const [index, row] of rowsOf8(args).entries()) {
+    const problem = unitProblem(row.by, unit2, `move ${index + 1}`);
+    if (problem)
+      return { reason: problem };
+    if (typeof row.by === "number" && exactOf(row.by, unit2).n === 0)
+      return { reason: `move ${index + 1} is 0: every move adds or subtracts an amount` };
+  }
+  if (unknown === "move" && typeof args.start === "number" && typeof args.end === "number" && compare(exactOf(args.start, unit2), exactOf(args.end, unit2)) === 0) {
+    return { reason: "the start and the end are the same number: there is no move to find" };
+  }
+  const path = stepPath(args);
+  if ([path.start, ...path.landings].some((value) => Math.abs(valueOf2(value)) > NUMBER_LINE_MAGNITUDE))
+    return { reason: `a landing is past \xB1${NUMBER_LINE_MAGNITUDE}` };
+  return true;
+}
+function deriveSteps(args, frameJson) {
+  const frame = frameJson;
+  const path = stepPath(args);
+  const mixed = args.mixed === true;
+  const reveal = args.reveal !== false;
+  const hide = reveal ? void 0 : path.unknown;
+  const shown = shownOf6(args, path.moves.length);
+  const whole5 = shown === path.moves.length;
+  const drawnJumps = path.jumps.filter((jump) => jump.move < shown);
+  const reached = drawnJumps.length ? add(drawnJumps.at(-1).from, drawnJumps.at(-1).by) : path.start;
+  const points = [
+    { as: "start", value: cardValue(path.start), ...hide === "start" ? { label: "?" } : {} },
+    ...whole5 ? [{ as: "end", value: cardValue(path.end), ...hide === "end" ? { label: "?" } : {} }] : drawnJumps.length ? [{ as: "reached", value: cardValue(reached), ...hide === "start" ? { label: "?" } : {} }] : []
+  ];
+  const rows = rowsOf8(args);
+  const jumps = drawnJumps.map((jump, index) => {
+    const own = moveLabelHolds(args, frameJson, jump.move) ? labelOf(rows[jump.move]?.label) : void 0;
+    const split = path.jumps.some((other) => other !== jump && other.move === jump.move);
+    const text3 = hide === "move" ? "?" : own && !split ? own : signed(jump.by, path.unit, mixed);
+    return { as: `j${index + 1}`, from: cardValue(jump.from), by: cardValue(jump.by), label: text3 };
+  });
+  const turns = path.moves.some((move) => move.n > 0) && path.moves.some((move) => move.n < 0);
+  const most = path.moves.length * (String(args.via ?? "direct") === "direct" ? 1 : 2);
+  const hidden = hide === "start" ? [valueOf2(path.start)] : hide === "end" ? [valueOf2(path.end)] : [];
+  const line = {
+    ...typeof args.title === "string" ? { title: args.title } : {},
+    range: { ...frame.range },
+    ticks: { ...frame.ticks },
+    points,
+    jumps
+  };
+  const view = { reserve: { lanes: turns ? most : 1, tick_rows: 2, name_rows: 1 }, ...hidden.length ? { hidden } : {} };
+  return { line, view, caption: whole5 ? stepSentence(path, mixed, hide) : partialSentence(path, shown, mixed, hide) };
+}
+function partialSentence(path, shown, mixed, hide) {
+  const write = (value) => writeNumber(value, path.unit, mixed);
+  const jumps = path.jumps.filter((jump) => jump.move < shown);
+  const start = hide === "start" ? "?" : write(path.start);
+  if (!jumps.length)
+    return start;
+  const term = (by) => by.n < 0 ? ` \u2212 ${write({ n: -by.n, d: by.d })}` : ` + ${write(by)}`;
+  const reached = add(jumps.at(-1).from, jumps.at(-1).by);
+  return `${start}${jumps.map((jump) => term(jump.by)).join("")} = ${hide === "start" ? "?" : write(reached)}`;
+}
+function facts16(args) {
+  const path = stepPath(args);
+  const mixed = args.mixed === true;
+  const write = (value) => writeNumber(value, path.unit, mixed);
+  const sentence = stepSentence(path, mixed);
+  return [
+    { name: "start", value: valueOf2(path.start), text: write(path.start), meaning: "where the path starts" },
+    { name: "end", value: valueOf2(path.end), text: write(path.end), meaning: "where the path ends" },
+    ...path.moves.map((move, index) => ({ name: `move_${index + 1}`, value: valueOf2(move), text: signed(move, path.unit, mixed), meaning: `move ${index + 1}` })),
+    ...path.landings.map((landing, index) => ({ name: `landing_${index + 1}`, value: valueOf2(landing), text: write(landing), meaning: `where jump ${index + 1} lands` })),
+    { name: "sentence", value: sentence, text: sentence, meaning: "the path as a sum, each jump drawn as its own term" }
+  ];
+}
+var NUMBER_LINE_STEPS_COMPONENT = {
+  id: NUMBER_LINE_STEPS_COMPONENT_ID,
+  major: 1,
+  feature: NUMBER_LINE_STEPS_COMPONENT_FEATURE,
+  plugin: { id: "math", version: NUMBER_LINE_COMPONENTS_PLUGIN_VERSION },
+  meaning: "a path of one to four jumps on a number line, each its own amount; the program works out the landings, the unknown and the sum",
+  signature: SIGNATURE17,
+  labels: { start: "\u8D77\u70B9", end: "\u7EC8\u70B9", moves: "\u6BCF\u4E00\u6B65", "moves.*": "\u7B2C {n} \u6B65", shown: "\u753B\u51FA\u7684\u6B65\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: valid7,
+  settle: settle17,
+  limits: limits17,
+  derive: deriveSteps,
+  labelHolds: (args, frame, parameter, index) => parameter !== "moves" || moveLabelHolds(args, frame, index),
+  // `shown` left out is every move: the control and a lesson's reveal start from there (the ratio table's precedent).
+  unset: (args, address) => address.parameter.name === "shown" ? stepPath(args).moves.length : void 0,
+  written: {
+    read: (args, fail, at) => readLineNumbers(args, ["start", "end", "moves.by"], fail, at),
+    text: addressText
+  },
+  facts: facts16
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-skips-component.js
+var NUMBER_LINE_SKIPS_COMPONENT_ID = "math/number_line_skips";
+var NUMBER_LINE_SKIPS_COMPONENT_FEATURE = "plugin:math/number-line-skips@1";
+var SKIPS_MAX_COUNT = 24;
+var SKIP_UNKNOWNS = ["end", "count", "size"];
+var SIGNATURE18 = [
+  { name: "unknown", meaning: "the number the question asks for: end (the jump size and count are given), count (the start, end and jump size are given: how many jumps) or size (the start, end and count are given: how big each jump is)", type: "choice", required: true, allowed: { choices: SKIP_UNKNOWNS }, access: "hidden" },
+  { name: "start", meaning: "where the jumps start", type: "exact", required: false, default: 0, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable" },
+  { name: "size", meaning: "how big each jump is, more than 0", type: "exact", required: false, allowed: { min: 0, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "count"] } },
+  { name: "count", meaning: `how many jumps, 1 to ${SKIPS_MAX_COUNT}`, type: "integer", required: false, allowed: { min: 1, max: SKIPS_MAX_COUNT }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "size"] } },
+  { name: "end", meaning: "where the jumps end", type: "exact", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["count", "size"] } },
+  { name: "direction", meaning: "which way the jumps go: forward (adding) or back (subtracting)", type: "choice", required: false, allowed: { choices: ["forward", "back"] }, access: "hidden", required_when: { parameter: "unknown", equals: "end" } },
+  { name: "unit", meaning: "the unit the line is cut in: the program's, from the numbers as written (6/8 on eighths, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
+  { name: "mixed", meaning: "fractions past 1 written as mixed numbers (1 1/2), else as improper fractions (3/2)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "reveal", meaning: "the unknown written; off, it is ? (the jumps are still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
+];
+var unknownOf2 = (args) => SKIP_UNKNOWNS.includes(String(args.unknown)) ? args.unknown : "end";
+function skipsOf(args) {
+  const unit2 = unitOf3(args.unit);
+  const unknown = unknownOf2(args);
+  const start = exactOf(args.start ?? 0, unit2);
+  if (unknown === "end") {
+    const size = absolute(exactOf(args.size, unit2));
+    const count2 = Math.max(1, Math.min(SKIPS_MAX_COUNT, Math.round(Number(args.count) || 1)));
+    const step2 = args.direction === "back" ? { n: -size.n, d: size.d } : size;
+    const end2 = add(start, times(step2, count2));
+    return { unit: unit2, unknown, start, size, step: step2, count: count2, reached: end2, remainder: exact(0), end: end2 };
+  }
+  const end = exactOf(args.end, unit2);
+  const distance = sub(end, start);
+  const sign = distance.n < 0 ? -1 : 1;
+  if (unknown === "count") {
+    const size = absolute(exactOf(args.size, unit2));
+    const step2 = sign < 0 ? { n: -size.n, d: size.d } : size;
+    const whole5 = size.n === 0 ? 0 : Math.floor(valueOf2(absolute(distance)) / valueOf2(size) + 1e-9);
+    const count2 = Math.min(SKIPS_MAX_COUNT, whole5);
+    const reached = add(start, times(step2, count2));
+    return { unit: unit2, unknown, start, size, step: step2, count: count2, reached, remainder: absolute(sub(end, reached)), end };
+  }
+  const count = Math.max(1, Math.min(SKIPS_MAX_COUNT, Math.round(Number(args.count) || 1)));
+  const step = over(distance, count);
+  return { unit: unit2, unknown, start, size: absolute(step), step, count, reached: end, remainder: exact(0), end };
+}
+function skipSentence(skips, mixed, remainder = "r", hide = false) {
+  const write = (value) => writeNumber(value, skips.unit, mixed);
+  const distance = absolute(sub(skips.end, skips.start));
+  if (skips.unknown === "end") {
+    const from = skips.start.n === 0 ? "" : `${write(skips.start)} ${skips.step.n < 0 ? "\u2212" : "+"} `;
+    const result = skips.start.n === 0 ? write(absolute(skips.end)) : write(skips.end);
+    return `${from}${skips.count} \xD7 ${write(skips.size)} = ${hide ? "?" : result}`;
+  }
+  if (skips.unknown === "count") {
+    const rest = skips.remainder.n === 0 ? "" : ` ${remainder} ${hide ? "?" : write(skips.remainder)}`;
+    return `${write(distance)} \xF7 ${write(skips.size)} = ${hide ? "?" : skips.count}${rest}`;
+  }
+  return `${write(distance)} \xF7 ${skips.count} = ${hide ? "?" : write(skips.size)}`;
+}
+var leastRoom = (skips) => Math.max(skips.count / skips.unit.denominator, valueOf2(skips.size));
+var planFor2 = (fraction, mixed, unit2, least) => (values, from, to) => planRoomyFrame(values, 1 / unit2.denominator, { fraction, mixed, ...from !== void 0 ? { from } : {}, ...to !== void 0 ? { to } : {} }, least);
+var landings = (skips) => Array.from({ length: skips.count + 1 }, (_, index) => add(skips.start, times(skips.step, index)));
+function settle18(args, previous, lesson) {
+  const own = lesson ?? args;
+  const skips = skipsOf(own);
+  const values = [...landings(skips), skips.end];
+  const fraction = skips.unit.kind === "fraction" || exactPlaces(skips.step) === void 0;
+  const { frame, changed, why } = settleLineFrame(values, previous, planFor2(fraction, own.mixed === true, skips.unit, leastRoom(skips)), { room: (each) => lineRoom(each, 1 / skips.unit.denominator, leastRoom(skips), 0) });
+  if (!changed)
+    return { frame, records: [] };
+  return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason: SETTLE_REASONS[why ?? "off"] }] };
+}
+function limits18(args, frameJson, address) {
+  const frame = frameJson;
+  const skips = skipsOf(args);
+  const { min, max } = frame.range;
+  const name = address.parameter.name;
+  const step = 1 / skips.unit.denominator;
+  if (name === "reveal")
+    return { type: "boolean" };
+  const start = valueOf2(skips.start);
+  const forward = skips.step.n >= 0;
+  const room2 = forward ? max - start : start - min;
+  if (skips.unknown === "end") {
+    const size = valueOf2(skips.size);
+    if (name === "start") {
+      const span = size * skips.count;
+      return forward ? unitLimits(frame, skips.unit, min, max - span) : unitLimits(frame, skips.unit, min + span, max);
+    }
+    if (name === "size")
+      return unitLimits(frame, skips.unit, step, room2 / skips.count);
+    if (name === "count")
+      return { type: "integer", min: 1, max: Math.max(1, Math.min(SKIPS_MAX_COUNT, Math.floor(room2 / size + 1e-9))) };
+    return void 0;
+  }
+  const end = valueOf2(skips.end);
+  const distance = Math.abs(end - start);
+  if (skips.unknown === "count") {
+    const size = valueOf2(skips.size);
+    if (name === "size")
+      return unitLimits(frame, skips.unit, Math.max(step, distance / SKIPS_MAX_COUNT), Math.max(step, distance));
+    if (name === "start")
+      return end > start ? unitLimits(frame, skips.unit, Math.max(min, end - size * SKIPS_MAX_COUNT), end - size) : unitLimits(frame, skips.unit, end + size, Math.min(max, end + size * SKIPS_MAX_COUNT));
+    if (name === "end")
+      return end > start ? unitLimits(frame, skips.unit, start + size, Math.min(max, start + size * SKIPS_MAX_COUNT)) : unitLimits(frame, skips.unit, Math.max(min, start - size * SKIPS_MAX_COUNT), start - size);
+    return void 0;
+  }
+  if (name === "count")
+    return { type: "integer", min: 1, max: SKIPS_MAX_COUNT };
+  if (name === "start")
+    return end > start ? unitLimits(frame, skips.unit, min, end - step) : unitLimits(frame, skips.unit, end + step, max);
+  if (name === "end")
+    return end > start ? unitLimits(frame, skips.unit, start + step, max) : unitLimits(frame, skips.unit, min, start - step);
+  return void 0;
+}
+function valid8(args) {
+  const unit2 = unitOf3(args.unit);
+  const unknown = unknownOf2(args);
+  for (const name of ["start", "size", "end"]) {
+    const problem = unitProblem(args[name], unit2, `'${name}'`);
+    if (problem)
+      return { reason: problem };
+  }
+  if (typeof args.size === "number" && exactOf(args.size, unit2).n <= 0)
+    return { reason: "'size' is more than 0: a jump moves" };
+  if (unknown !== "end" && typeof args.end === "number" && compare(exactOf(args.end, unit2), exactOf(args.start ?? 0, unit2)) === 0) {
+    return { reason: "the start and the end are the same number: there are no jumps between them" };
+  }
+  if (unknown === "count" && typeof args.size === "number" && typeof args.end === "number") {
+    const distance = Math.abs(valueOf2(exactOf(args.end, unit2)) - valueOf2(exactOf(args.start ?? 0, unit2)));
+    const size = valueOf2(exactOf(args.size, unit2));
+    if (size > distance + 1e-9)
+      return { reason: `a jump of ${args.size} is longer than the way from the start to the end: no whole jump fits` };
+    if (distance / size > SKIPS_MAX_COUNT + 1e-9)
+      return { reason: `that is more than ${SKIPS_MAX_COUNT} jumps: a card draws at most ${SKIPS_MAX_COUNT}` };
+  }
+  const skips = skipsOf(args);
+  if ([skips.start, skips.end].some((value) => Math.abs(valueOf2(value)) > NUMBER_LINE_MAGNITUDE))
+    return { reason: `the end is past \xB1${NUMBER_LINE_MAGNITUDE}` };
+  return true;
+}
+function deriveSkips(args, frameJson) {
+  const frame = frameJson;
+  const skips = skipsOf(args);
+  const mixed = args.mixed === true;
+  const reveal = args.reveal !== false;
+  const write = (value) => writeNumber(value, skips.unit, mixed);
+  const stops = landings(skips);
+  const hopText = !reveal && skips.unknown === "size" ? "?" : `${skips.step.n < 0 ? "\u2212" : "+"}${write(skips.size)}`;
+  const jumps = stops.slice(0, -1).map((from, index) => ({
+    as: `h${index + 1}`,
+    from: cardValue(from),
+    by: cardValue(skips.step),
+    ...index === 0 || skips.count <= 12 ? { label: hopText } : {}
+  }));
+  if (skips.remainder.n !== 0) {
+    jumps.push({ as: "rest", from: cardValue(skips.reached), by: cardValue(sub(skips.end, skips.reached)), label: !reveal ? "?" : write(skips.remainder) });
+  }
+  const hideEnd = !reveal && skips.unknown === "end";
+  const points = [
+    { as: "start", value: cardValue(skips.start) },
+    { as: "end", value: cardValue(skips.end), ...hideEnd ? { label: "?" } : {} }
+  ];
+  const line = {
+    ...typeof args.title === "string" ? { title: args.title } : {},
+    range: { ...frame.range },
+    ticks: { ...frame.ticks },
+    points,
+    jumps
+  };
+  const view = { reserve: { lanes: 1, tick_rows: 2, name_rows: 1 }, ...hideEnd ? { hidden: [valueOf2(skips.end)] } : {} };
+  return { line, view, caption: skipSentence(skips, mixed, "{remainder}", !reveal) };
+}
+function facts17(args) {
+  const skips = skipsOf(args);
+  const mixed = args.mixed === true;
+  const write = (value) => writeNumber(value, skips.unit, mixed);
+  const sentence = skipSentence(skips, mixed);
+  return [
+    { name: "start", value: valueOf2(skips.start), text: write(skips.start), meaning: "where the jumps start" },
+    { name: "size", value: valueOf2(skips.size), text: write(skips.size), meaning: "how big each jump is" },
+    { name: "count", value: skips.count, text: String(skips.count), meaning: "how many whole jumps" },
+    { name: "end", value: valueOf2(skips.end), text: write(skips.end), meaning: "where the jumps end" },
+    ...skips.remainder.n !== 0 ? [{ name: "remainder", value: valueOf2(skips.remainder), text: write(skips.remainder), meaning: "what is left past the last whole jump, short of the end" }] : [],
+    { name: "sentence", value: sentence, text: sentence, meaning: "the jumps as a multiplication or division (r: what is left)" }
+  ];
+}
+var NUMBER_LINE_SKIPS_COMPONENT = {
+  id: NUMBER_LINE_SKIPS_COMPONENT_ID,
+  major: 1,
+  feature: NUMBER_LINE_SKIPS_COMPONENT_FEATURE,
+  plugin: { id: "math", version: NUMBER_LINE_COMPONENTS_PLUGIN_VERSION },
+  meaning: "equal jumps from a start on a number line; given two of the jump size, the count and the end, the program works out the third and every landing",
+  signature: SIGNATURE18,
+  labels: { start: "\u8D77\u70B9", size: "\u6BCF\u6B21\u8DF3\u591A\u5C11", count: "\u8DF3\u51E0\u6B21", end: "\u7EC8\u70B9", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: valid8,
+  settle: settle18,
+  limits: limits18,
+  derive: deriveSkips,
+  written: {
+    read: (args, fail, at) => readLineNumbers(args, ["start", "size", "end"], fail, at),
+    text: addressText
+  },
+  facts: facts17
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-points-component.js
+var NUMBER_LINE_POINTS_COMPONENT_ID = "math/number_line_points";
+var NUMBER_LINE_POINTS_COMPONENT_FEATURE = "plugin:math/number-line-points@1";
+var POINTS_MAGNITUDE = 1e7;
+var SHOWS = ["none", "order", "gaps", "from_zero"];
+var SIGNATURE19 = [
+  {
+    name: "values",
+    meaning: "the numbers, two to eight, each a point on the line",
+    type: "rows",
+    required: true,
+    allowed: { min_rows: 2, max_rows: 8 },
+    access: "hidden",
+    rows: { fields: [
+      { name: "value", meaning: "the number", type: "exact", required: true, allowed: { min: -POINTS_MAGNITUDE, max: POINTS_MAGNITUDE }, access: "adjustable" },
+      { name: "unit", meaning: "the unit the number is written on: the program's, from the number as written (6/8 on eighths, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
+      { name: "label", meaning: "what the point stands for (Ana, impossible), written over it; the program writes the number, so a label that is only a number is not drawn", type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
+    ] }
+  },
+  { name: "show", meaning: "what the program works out and draws: none, order (the numbers from least to greatest under the line), gaps (the difference between each two neighbours) or from_zero (each number's distance from 0); the lesson may switch it later (the points first, then their order or distances), and the learner cannot", type: "choice", required: false, default: "none", allowed: { choices: SHOWS }, access: "adjustable" },
+  { name: "zoom", meaning: "a second line under the first: the stretch between two ticks around the first number, magnified into ten parts", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "mixed", meaning: "fractions past 1 written as mixed numbers (1 1/2), else as improper fractions (3/2)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "reveal", meaning: "the order, gaps or distances written; off, they are ? (the points are still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
+];
+var rowsOf9 = (args) => Array.isArray(args.values) ? args.values : [];
+var labelOf2 = pointNameOf;
+var pointsOf2 = (args) => rowsOf9(args).map((row) => {
+  const unit2 = unitOf3(row.unit);
+  const label2 = labelOf2(row.label);
+  return { value: exactOf(row.value, unit2), unit: unit2, ...label2 ? { label: label2 } : {} };
+});
+var writeOf = (point, mixed) => writeNumber(point.value, point.unit, mixed);
+function pointOrder(points) {
+  const sorted = points.map((_, index) => index).sort((a, b) => compare(points[a].value, points[b].value) || a - b);
+  return sorted.map((point, place) => ({ point, equal: place > 0 && compare(points[sorted[place - 1]].value, points[point].value) === 0 }));
+}
+function orderText(points, mixed) {
+  return pointOrder(points).map(({ point, equal }, place) => `${place ? equal ? " = " : " < " : ""}${writeOf(points[point], mixed)}`).join("");
+}
+function coarseOf(unit2) {
+  return unit2.kind === "fraction" ? exact(1) : exact(10, unit2.denominator);
+}
+var floorTo = (value, grid) => exact(Math.floor(valueOf2(value) / valueOf2(grid) + 1e-9) * grid.n, grid.d);
+function planFor3(points, args) {
+  const fraction = points.some((point) => point.unit.kind === "fraction");
+  return (values, from, to) => planLineFrame(values, {
+    fraction,
+    mixed: args.mixed === true,
+    ...args.show === "from_zero" ? { from: Math.min(0, from ?? 0), to: Math.max(0, to ?? 0) } : { ...from !== void 0 ? { from } : {}, ...to !== void 0 ? { to } : {} }
+  });
+}
+function frameValues2(points, args) {
+  const values = [...points.map((point) => point.value), ...args.show === "from_zero" ? [exact(0)] : []];
+  const first = points[0];
+  if (args.zoom !== true || !first)
+    return values;
+  const grid = coarseOf(first.unit);
+  const decade = times(grid, 10);
+  const low = floorTo(first.value, decade);
+  return [low, add(low, decade), floorTo(first.value, grid), ...values.slice(1)];
+}
+function settle19(args, previous, lesson) {
+  const own = lesson ?? args;
+  const points = pointsOf2(own);
+  const { frame, changed } = settleLineFrame(frameValues2(points, own), previous, planFor3(points, own));
+  if (!changed)
+    return { frame, records: [] };
+  const reason = own.show === "from_zero" && previous && !onLine(previous, 0) ? "the distances from 0 need 0 on the line" : "a number the lesson set lies off the line";
+  return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason }] };
+}
+var onLine = (frame, value) => {
+  const range = frame.range;
+  return Boolean(range) && value >= range.min && value <= range.max;
+};
+function limits19(args, frameJson, address) {
+  const frame = frameJson;
+  if (address.parameter.name === "reveal")
+    return { type: "boolean" };
+  if (address.row?.field.name === "value") {
+    const row = rowsOf9(args).find((candidate) => candidate.name === address.row.name);
+    return unitLimits(frame, unitOf3(row?.unit));
+  }
+  return void 0;
+}
+function valid9(args) {
+  for (const [index, row] of rowsOf9(args).entries()) {
+    const problem = unitProblem(row.value, unitOf3(row.unit), `number ${index + 1}`);
+    if (problem)
+      return { reason: problem };
+  }
+  const values = pointsOf2(args).map((point) => valueOf2(point.value));
+  if (Math.max(...values) - Math.min(...values) > 1e6)
+    return { reason: "the numbers are more than 1,000,000 apart: one line cannot hold them" };
+  return true;
+}
+function magnifier(points, mixed) {
+  const first = points[0];
+  if (!first)
+    return void 0;
+  const grid = coarseOf(first.unit);
+  const from = floorTo(first.value, grid);
+  const to = add(from, grid);
+  const fraction = first.unit.kind === "fraction";
+  const row = {
+    range: { min: valueOf2(from), max: valueOf2(to) },
+    ticks: { step: valueOf2(grid), subdivisions: fraction ? first.unit.denominator : 10, labels: "all", format: fraction ? mixed ? "mixed" : "fraction" : "decimal" },
+    points: [{ as: "zoomed", value: cardValue(first.value), label: first.label ?? writeOf(first, mixed) }]
+  };
+  return { row, from: valueOf2(from), to: valueOf2(to) };
+}
+function derivePoints(args, frameJson) {
+  const frame = frameJson;
+  const points = pointsOf2(args);
+  const mixed = args.mixed === true;
+  const reveal = args.reveal !== false;
+  const show = SHOWS.includes(String(args.show)) ? String(args.show) : "none";
+  const drawn = points.map((point, index) => ({ as: `p${index + 1}`, value: cardValue(point.value), label: point.label ?? writeOf(point, mixed) }));
+  const jumps = [];
+  const order = pointOrder(points);
+  if (show === "gaps") {
+    order.forEach(({ point }, place) => {
+      if (place === 0)
+        return;
+      const before = points[order[place - 1].point], here = points[point];
+      const gap = sub(here.value, before.value);
+      if (gap.n === 0)
+        return;
+      jumps.push({ as: `g${place}`, from: cardValue(before.value), by: cardValue(gap), label: reveal ? writeNumber(gap, here.unit.kind === "fraction" ? here.unit : before.unit, mixed) : "?" });
+    });
+  }
+  if (show === "from_zero") {
+    points.forEach((point, index) => {
+      if (point.value.n === 0)
+        return;
+      jumps.push({ as: `z${index + 1}`, from: 0, by: cardValue(point.value), label: reveal ? writeNumber(absolute(point.value), point.unit, mixed) : "?" });
+    });
+  }
+  const zoomed = args.zoom === true ? magnifier(points, mixed) : void 0;
+  const line = {
+    ...typeof args.title === "string" ? { title: args.title } : {},
+    range: { ...frame.range },
+    ticks: { ...frame.ticks },
+    points: drawn,
+    ...jumps.length ? { jumps } : {}
+  };
+  const lanes = show === "from_zero" ? points.length : show === "gaps" ? 1 : 0;
+  const view = {
+    reserve: { ...lanes ? { lanes } : {}, tick_rows: 2, name_rows: points.length },
+    ...zoomed ? { rows: [zoomed.row], magnify: { from: zoomed.from, to: zoomed.to } } : {}
+  };
+  return { line, view, caption: show === "order" ? reveal ? orderText(points, mixed) : "?" : "\xA0" };
+}
+function facts18(args) {
+  const points = pointsOf2(args);
+  const mixed = args.mixed === true;
+  const order = pointOrder(points);
+  const least = points[order[0].point], greatest = points[order[order.length - 1].point];
+  const gaps = order.slice(1).map(({ point }, place) => {
+    const before = points[order[place].point], here = points[point];
+    return `${writeOf(here, mixed)} \u2212 ${writeOf(before, mixed)} = ${writeNumber(sub(here.value, before.value), here.unit.kind === "fraction" ? here.unit : before.unit, mixed)}`;
+  });
+  const distances = points.map((point) => `|${writeOf(point, mixed)}| = ${writeNumber(absolute(point.value), point.unit, mixed)}`).join("; ");
+  return [
+    ...points.map((point, index) => ({ name: `value_${index + 1}`, value: valueOf2(point.value), text: writeOf(point, mixed), meaning: `number ${index + 1}${point.label ? ` (${point.label})` : ""}` })),
+    { name: "order", value: orderText(points, mixed), text: orderText(points, mixed), meaning: "the numbers from least to greatest, = where equal" },
+    { name: "least", value: valueOf2(least.value), text: writeOf(least, mixed), meaning: "the least number" },
+    { name: "greatest", value: valueOf2(greatest.value), text: writeOf(greatest, mixed), meaning: "the greatest number" },
+    { name: "gaps", value: gaps.join("; "), text: gaps.join("; "), meaning: "the difference between each two neighbours, least to greatest" },
+    { name: "from_zero", value: distances, text: distances, meaning: "each number's distance from 0 (its absolute value)" }
+  ];
+}
+var NUMBER_LINE_POINTS_COMPONENT = {
+  id: NUMBER_LINE_POINTS_COMPONENT_ID,
+  major: 1,
+  feature: NUMBER_LINE_POINTS_COMPONENT_FEATURE,
+  plugin: { id: "math", version: NUMBER_LINE_COMPONENTS_PLUGIN_VERSION },
+  meaning: "two to eight numbers as points on one line; the program works out the ticks, the order, the gaps and each distance from 0",
+  signature: SIGNATURE19,
+  labels: { values: "\u8FD9\u4E9B\u6570", "values.*": "\u7B2C {n} \u4E2A\u6570", show: "\u663E\u793A\u4EC0\u4E48", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: valid9,
+  settle: settle19,
+  limits: limits19,
+  derive: derivePoints,
+  // A label that is only a number names neither the point nor its control (owner 2026-12-09): Number {n}.
+  labelHolds: (args, _frame, parameter, index) => parameter !== "values" || pointNameOf(rowsOf9(args)[index]?.label) !== void 0,
+  written: {
+    read: (args, fail, at) => readRowNumbers(args, "values", "value", fail, at),
+    text: addressText
+  },
+  facts: facts18
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-names-component.js
+var NUMBER_LINE_NAMES_COMPONENT_ID = "math/number_line_names";
+var NUMBER_LINE_NAMES_COMPONENT_FEATURE = "plugin:math/number-line-names@1";
+var NAMES_MAX_VALUE = 5;
+var MAX_PARTS = 24;
+var SIGNATURE20 = [
+  {
+    name: "values",
+    meaning: "the numbers, one to three, each a point named several ways",
+    type: "rows",
+    required: true,
+    allowed: { min_rows: 1, max_rows: 3 },
+    access: "hidden",
+    rows: { fields: [
+      { name: "value", meaning: `the number, 0 to ${NAMES_MAX_VALUE}`, type: "exact", required: true, allowed: { min: 0, max: NAMES_MAX_VALUE }, access: "adjustable" },
+      { name: "unit", meaning: "the unit the number is written on: the program's, from the number as written (6/8 on eighths, 0.75 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
+      { name: "label", meaning: "what the point stands for, written over it; the program writes the number's names, so a label that is only a number is not drawn", type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
+    ] }
+  },
+  {
+    name: "lines",
+    meaning: "lines drawn one under another, the same length, each whole cut into its parts (halves, quarters, eighths); none: one line in the first number's unit",
+    type: "rows",
+    required: false,
+    allowed: { min_rows: 1, max_rows: 3 },
+    access: "hidden",
+    rows: { fields: [
+      { name: "parts", meaning: `how many parts each whole is cut into on this line, 1 to ${MAX_PARTS}`, type: "integer", required: true, allowed: { min: 1, max: MAX_PARTS }, access: "adjustable" }
+    ] }
+  },
+  { name: "as_lowest", meaning: "the fraction in lowest terms written too (6/8 = 3/4)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "as_decimal", meaning: "the decimal written too (0.75; one that does not end as \u2248 0.333)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "as_percent", meaning: "the percent written too (75%)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "mixed", meaning: "a fraction past 1 written as a mixed number too (7/4 = 1 3/4)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "reveal", meaning: "every name written; off, each name but the one the lesson wrote is ? (the points are still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
+];
+var valueRows = (args) => Array.isArray(args.values) ? args.values : [];
+var lineRows = (args) => Array.isArray(args.lines) ? args.lines : [];
+var labelOf3 = pointNameOf;
+var partsOf = (row) => Math.max(1, Math.min(MAX_PARTS, Math.round(Number(row.parts) || 1)));
+var valuesOf3 = (args) => valueRows(args).map((row) => {
+  const unit2 = unitOf3(row.unit);
+  const label2 = labelOf3(row.label);
+  return { value: exactOf(row.value, unit2), unit: unit2, ...label2 ? { label: label2 } : {} };
+});
+var written = (each) => writeNumber(each.value, each.unit, false);
+function onLine2(value, parts) {
+  if (parts % value.d !== 0)
+    return void 0;
+  return fractionText(value, false, parts);
+}
+function namesOf(each, args) {
+  const names = [{ name: "written", card: written(each), fact: written(each) }];
+  const add2 = (name, card, fact = card) => {
+    if (!names.some((other) => other.card === card))
+      names.push({ name, card, fact });
+  };
+  if (args.as_lowest === true)
+    add2("lowest", fractionText(each.value));
+  if (args.as_decimal === true) {
+    const decimal = decimalName(each.value);
+    add2("decimal", decimal.card, decimal.fact);
+  }
+  if (args.as_percent === true) {
+    const percent = percentName(each.value);
+    add2("percent", percent.card, percent.fact);
+  }
+  if (args.mixed === true && each.value.d > 1 && Math.abs(each.value.n) > each.value.d)
+    add2("mixed", fractionText(each.value, true, each.unit.kind === "fraction" ? each.unit.denominator : void 0));
+  return names;
+}
+var nameCount = (args) => 1 + ["as_lowest", "as_decimal", "as_percent", "mixed"].filter((name) => args[name] === true).length;
+function planNamesFrame(values, atLeast = 1) {
+  const max = Math.max(atLeast, 1, ...values.map((each) => Math.ceil(valueOf2(each.value) - 1e-9)));
+  const unit2 = values[0]?.unit ?? unitOf3("1");
+  if (unit2.kind === "fraction")
+    return { range: { min: 0, max }, ticks: { step: 1, subdivisions: unit2.denominator, labels: "all", format: "fraction" } };
+  if (unit2.kind === "decimal" && unit2.places === 1)
+    return { range: { min: 0, max }, ticks: { step: 1, subdivisions: 10, labels: "all", format: "decimal" } };
+  if (unit2.kind === "decimal")
+    return { range: { min: 0, max }, ticks: max * 100 <= 240 ? { step: 0.1, subdivisions: 10, labels: "all", format: "decimal" } : { step: 1, subdivisions: 10, labels: "all", format: "decimal" } };
+  return { range: { min: 0, max }, ticks: { step: 1, subdivisions: 1, labels: "all", format: "integer" } };
+}
+function settle20(args, previous, lesson) {
+  const values = valuesOf3(lesson ?? args);
+  const planned = planNamesFrame(values);
+  if (!previous)
+    return { frame: planned, records: [] };
+  const frame = previous;
+  if (values.every((each) => valueOf2(each.value) <= frame.range.max + 1e-9))
+    return { frame: previous, records: [] };
+  const widened = planNamesFrame(values, frame.range.max);
+  return { frame: widened, records: [{ field: "range", from: structuredClone(previous), to: widened, reason: "a number the lesson set lies past the line's end" }] };
+}
+function limits20(args, frameJson, address) {
+  const frame = frameJson;
+  if (address.parameter.name === "reveal")
+    return { type: "boolean" };
+  if (address.row?.field.name === "value") {
+    const row = valueRows(args).find((candidate) => candidate.name === address.row.name);
+    return unitLimits(frame, unitOf3(row?.unit), 0, frame.range.max);
+  }
+  if (address.row?.field.name === "parts")
+    return { type: "integer", min: 1, max: MAX_PARTS };
+  return void 0;
+}
+function valid10(args) {
+  for (const [index, row] of valueRows(args).entries()) {
+    const problem = unitProblem(row.value, unitOf3(row.unit), `number ${index + 1}`);
+    if (problem)
+      return { reason: problem };
+  }
+  return true;
+}
+function partsLine(frame, parts, values, reveal) {
+  return {
+    range: { ...frame.range },
+    ticks: { step: 1, subdivisions: parts, labels: "all", format: parts === 1 ? "integer" : "fraction" },
+    points: values.map((each, index) => {
+      const name = onLine2(each.value, parts);
+      return { as: `v${index + 1}`, value: cardValue(each.value), ...name ? { label: reveal ? name : "?" } : {} };
+    })
+  };
+}
+function deriveNames(args, frameJson) {
+  const own = frameJson;
+  const values = valuesOf3(args);
+  const reveal = args.reveal !== false;
+  const lines = lineRows(args).map(partsOf);
+  const frame = lines.length ? { range: own.range, ticks: { step: 1, subdivisions: lines[0], labels: "all", format: lines[0] === 1 ? "integer" : "fraction" } } : own;
+  const points = values.flatMap((each, index) => {
+    const names = namesOf(each, args).map((name, place) => place === 0 || reveal ? name.card : "?");
+    const first = lines.length ? onLine2(each.value, lines[0]) : void 0;
+    const shown = first && first !== names[0] && !names.includes(first) ? [...names, reveal ? first : "?"] : names;
+    const label2 = each.label ? [each.label] : [];
+    return [...label2, ...shown].map((text3, place) => ({ as: place === 0 ? `v${index + 1}` : `v${index + 1}_${place}`, value: cardValue(each.value), label: text3 }));
+  });
+  const line = {
+    ...typeof args.title === "string" ? { title: args.title } : {},
+    range: { ...frame.range },
+    ticks: { ...frame.ticks },
+    points
+  };
+  const perValue = nameCount(args) + (lines.length ? 1 : 0) + (values.some((each) => each.label) ? 1 : 0);
+  const rows = lines.slice(1).map((parts) => partsLine(own, parts, values, reveal));
+  const view = {
+    // A line's parts move under the learner: two tick rows as tall as fractions, whatever the parts (§8).
+    reserve: { tick_rows: 2, name_rows: perValue * values.length, ...lines.length ? { fraction_rows: true } : {} },
+    // Whether a line can zoom follows its parts, which the learner changes: a card with lines never zooms (§8).
+    ...lines.length ? { no_zoom: true } : {},
+    ...rows.length ? {
+      rows,
+      rows_follow: true,
+      guides: values.map((each) => valueOf2(each.value)),
+      row_reserve: { tick_rows: 2, name_rows: values.length, fraction_rows: true },
+      ...!reveal ? { row_hidden: values.map((each) => valueOf2(each.value)) } : {}
+    } : {}
+  };
+  return { line, view, caption: "\xA0" };
+}
+function facts19(args) {
+  const values = valuesOf3(args);
+  const lines = lineRows(args).map(partsOf);
+  return values.flatMap((each, index) => {
+    const n = index + 1;
+    const lowest = fractionText(each.value);
+    const decimal = decimalName(each.value).fact;
+    const percent = percentName(each.value).fact;
+    return [
+      { name: `value_${n}`, value: valueOf2(each.value), text: written(each), meaning: `number ${n}${each.label ? ` (${each.label})` : ""} as the lesson wrote it` },
+      ...lines.map((parts, line) => {
+        const name = onLine2(each.value, parts);
+        return { name: `value_${n}_line_${line + 1}`, value: name ?? null, text: name ?? "", meaning: name ? `number ${n} on line ${line + 1}, each whole cut into ${parts}` : `number ${n} is not on a tick of line ${line + 1} (each whole cut into ${parts}): it lies between two` };
+      }),
+      { name: `value_${n}_lowest`, value: lowest, text: lowest, meaning: `number ${n} as a fraction in lowest terms` },
+      { name: `value_${n}_decimal`, value: decimal, text: decimal, meaning: `number ${n} as a decimal (\u2026 where it does not end)` },
+      { name: `value_${n}_percent`, value: percent, text: percent, meaning: `number ${n} as a percent` },
+      ...each.value.d > 1 && Math.abs(each.value.n) > each.value.d ? [{ name: `value_${n}_mixed`, value: fractionText(each.value, true, each.unit.kind === "fraction" ? each.unit.denominator : void 0), text: fractionText(each.value, true, each.unit.kind === "fraction" ? each.unit.denominator : void 0), meaning: `number ${n} as a mixed number` }] : []
+    ];
+  });
+}
+var NUMBER_LINE_NAMES_COMPONENT = {
+  id: NUMBER_LINE_NAMES_COMPONENT_ID,
+  major: 1,
+  feature: NUMBER_LINE_NAMES_COMPONENT_FEATURE,
+  plugin: { id: "math", version: NUMBER_LINE_COMPONENTS_PLUGIN_VERSION },
+  meaning: "one to three numbers, each a point named several ways on lines cut into different parts; the program works out each fraction, lowest terms, the decimal and the percent",
+  signature: SIGNATURE20,
+  labels: { values: "\u8FD9\u4E9B\u6570", "values.*": "\u7B2C {n} \u4E2A\u6570", lines: "\u8FD9\u51E0\u6761\u7EBF", "lines.*": "\u7B2C {n} \u6761\u7EBF\uFF1A\u5206\u51E0\u4EFD", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: valid10,
+  settle: settle20,
+  limits: limits20,
+  derive: deriveNames,
+  // A label that is only a number names neither the point nor its control (owner 2026-12-09): Number {n}.
+  labelHolds: (args, _frame, parameter, index) => parameter !== "values" || pointNameOf(valueRows(args)[index]?.label) !== void 0,
+  written: {
+    read: (args, fail, at) => readRowNumbers(args, "values", "value", fail, at),
+    text: addressText
+  },
+  facts: facts19
+};
+
 // node_modules/octos-lesson-language/dist/packages/core/src/components.js
 var FIRST_PARTY_COMPONENTS = Object.freeze([
   BAR_CHART_COMPONENT,
@@ -13919,7 +15141,12 @@ var FIRST_PARTY_COMPONENTS = Object.freeze([
   // Fraction models (decision 0037): after every earlier component.
   FRACTION_PARTS_COMPONENT,
   FRACTION_STRIPS_COMPONENT,
-  HUNDRED_GRID_COMPONENT
+  HUNDRED_GRID_COMPONENT,
+  // The number line family (decision 0039): after every earlier component.
+  NUMBER_LINE_STEPS_COMPONENT,
+  NUMBER_LINE_SKIPS_COMPONENT,
+  NUMBER_LINE_POINTS_COMPONENT,
+  NUMBER_LINE_NAMES_COMPONENT
 ]);
 var ComponentError = class extends Error {
   path;
@@ -14920,8 +16147,10 @@ var MATH_PLUGIN_MANIFEST = {
   // diagrams, bar models and ratio tables, the components `math/compare_bars@1`, `math/unit_bars@1` and
   // `math/ratio_table@1`, and `part_whole`'s `layout` (decision 0036); their lessons require player 0.26.0. 0.21.0:
   // fraction models, the components `math/fraction_parts@1`, `math/fraction_strips@1` and `math/hundred_grid@1`
-  // (decision 0037); their lessons require player 0.26.0.
-  version: "0.21.0",
+  // (decision 0037); their lessons require player 0.26.0. 0.22.0: the number line family, the components
+  // `math/number_line_steps@1`, `math/number_line_skips@1`, `math/number_line_points@1` and `math/number_line_names@1`
+  // (decision 0039); their lessons require player 0.26.0.
+  version: "0.22.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.4.0" },
   ollCore: ">=0.10.0"
@@ -14957,6 +16186,8 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   // Decision 0032 amendment 5: a card task with no hints; the player marks the target's control while it is open and
   // never asks the learner to look at a hint. An older player shows neither a hint nor a mark.
   "student-tasks:component_target:no_hints": "0.28.0",
+  // Decision 0038: practice queues; an older player would open one task at a time across the whole board.
+  "student-tasks:queue": "0.29.0",
   // Decision 0023: the learner taps a card and says "done"; an older player has no taps or card facts.
   "student-tasks:card_fact": "0.14.0",
   // Decision 0023 amendment 5: a count the learner taps the card to; an older player knows only no_trade_left.
@@ -17076,11 +18307,11 @@ async function readGeminiStructuredStream(response, startedAt, provider, onMiles
     for await (const chunk of response.body) {
       responseBytes += chunk.byteLength;
       eventBuffer += decoder.decode(chunk, { stream: true });
-      let boundary;
-      while ((boundary = eventBuffer.search(/\r?\n\r?\n/u)) >= 0) {
-        const event = eventBuffer.slice(0, boundary);
-        const delimiter = eventBuffer.slice(boundary).match(/^\r?\n\r?\n/u)?.[0] ?? "\n\n";
-        eventBuffer = eventBuffer.slice(boundary + delimiter.length);
+      let boundary2;
+      while ((boundary2 = eventBuffer.search(/\r?\n\r?\n/u)) >= 0) {
+        const event = eventBuffer.slice(0, boundary2);
+        const delimiter = eventBuffer.slice(boundary2).match(/^\r?\n\r?\n/u)?.[0] ?? "\n\n";
+        eventBuffer = eventBuffer.slice(boundary2 + delimiter.length);
         handleEvent(event);
       }
     }
