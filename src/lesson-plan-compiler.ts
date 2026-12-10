@@ -1,7 +1,7 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
 import { callComponent, checkComponentTarget, componentTaskStart, planLessonSet, type ComponentCardState, type JsonObject } from "octos-lesson-language";
-import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBTargetTerm, setFirstOrder, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
@@ -955,7 +955,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           const type = routeBParameterType(entry.capability, item.parameter);
           if (!type) fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
           const field = ROUTE_B_VALUE_FIELDS[type];
-          const value = item[field];
+          const value = routeBWrittenValue(type, item as unknown as Record<string, unknown>);
           if (value === undefined) fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
           const PHASES = ["before_speech", "during_speech", "after_speech"];
           const phase = (timing: unknown) => PHASES.indexOf(String(timing ?? "during_speech"));
@@ -980,7 +980,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           if (alone !== undefined && partnerOffset !== undefined) {
             const partner = moment.actions[partnerOffset]! as typeof item;
             const partnerType = routeBParameterType(entry.capability, partner.parameter);
-            const partnerValue = partnerType ? partner[ROUTE_B_VALUE_FIELDS[partnerType]] : undefined;
+            const partnerValue = partnerType ? routeBWrittenValue(partnerType, partner as unknown as Record<string, unknown>) : undefined;
             // The card's present value of the switch, its default when the lesson never wrote it.
             const before = entry.card.args[item.parameter] ?? definition.signature.find((each) => each.name === item.parameter)?.default;
             const countBefore = entry.card.args[partner.parameter];
@@ -1176,7 +1176,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         const type = routeBParameterType(entry.capability, activity.parameter);
         if (!type) { leaveOut("component_target_parameter", `'${activity.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the learner can set`); return; }
         const field = ROUTE_B_VALUE_FIELDS[type];
-        const value = activity[field];
+        const value = routeBWrittenValue(type, activity as unknown as Record<string, unknown>) as typeof activity.number;
         if (value === undefined) { leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`); return; }
         const earlier = componentTargets.get(entry.alias) ?? [];
         const start = componentTaskStart(entry.card, earlier);

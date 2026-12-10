@@ -7,15 +7,21 @@
 import { requiredWhenValues } from "octos-lesson-language";
 import { d } from "./route-b-scenarios.mjs";
 
+/** The forms a number written as text takes in the table: a fraction, eighths kept, a mixed number, a negative, decimals. */
+export const EXACT_FORMS = [["quarter", "1/4"], ["eighths", "6/8"], ["mixed", "1 3/4"], ["negative", "-2"], ["decimal", "0.37"], ["negative_decimal", "-1.5"]];
+
 /** The parameters of each set a component's arguments take: one per value of the `required_when` choice; else one. */
 export function parameterSets(definition) {
-  const conditional = definition.signature.filter((parameter) => parameter.required_when);
-  if (!conditional.length) return [{ name: "", parameters: definition.signature, given: {} }];
+  // The program's own parameters (a number line's unit, OLL decision 0039 §2) are never the model's to write.
+  const signature = definition.signature.filter((parameter) => !parameter.program)
+    .map((parameter) => (parameter.rows ? { ...parameter, rows: { ...parameter.rows, fields: parameter.rows.fields.filter((field) => !field.program) } } : parameter));
+  const conditional = signature.filter((parameter) => parameter.required_when);
+  if (!conditional.length) return [{ name: "", parameters: signature, given: {} }];
   const choice = conditional[0].required_when.parameter;
-  const choices = definition.signature.find((parameter) => parameter.name === choice).allowed.choices;
+  const choices = signature.find((parameter) => parameter.name === choice).allowed.choices;
   return choices.map((value) => ({
     name: `${value}:`,
-    parameters: definition.signature.filter((parameter) => !parameter.required_when || requiredWhenValues(parameter.required_when).includes(value)),
+    parameters: signature.filter((parameter) => !parameter.required_when || requiredWhenValues(parameter.required_when).includes(value)),
     given: { [choice]: value },
   }));
 }
@@ -23,6 +29,7 @@ export const isRequired = (parameter) => parameter.required || !!parameter.requi
 
 /** The arguments as the provider writes them: every number of a number type as { mantissa, scale }. */
 export function providerArgs(definition, args) {
+  // A number written as text (\`exact\`) is a string, as written.
   const typed = (parameter, value) => parameter?.type === "number" ? d(value)
     : parameter?.type === "rows" ? value.map((row) => Object.fromEntries(Object.entries(row).map(([name, field]) => [name, typed(parameter.rows.fields.find((each) => each.name === name), field)])))
       : value;
@@ -34,7 +41,7 @@ export function providerArgs(definition, args) {
  * another list's row (ratio_table's `of`: which quantity, OLL 0036 amendment 1) the first, which every list has.
  */
 function rowAt(parameter, index) {
-  return Object.fromEntries(parameter.rows.fields.filter((field) => field.required).map((field) => [field.name, field.name === "of" ? 1 : 3 + index]));
+  return Object.fromEntries(parameter.rows.fields.filter((field) => field.required).map((field) => [field.name, field.name === "of" ? 1 : field.type === "exact" ? String(3 + index) : 3 + index]));
 }
 /** A list's default rows without their names, as the model writes them. */
 function defaultRows(parameter) {
@@ -47,6 +54,7 @@ function requiredValue(parameter, values) {
   if (parameter.type === "rows") return defaultRows(parameter);
   if (parameter.default !== undefined) return parameter.default;
   if (parameter.type === "integer" || parameter.type === "number") return Math.min(parameter.allowed?.max ?? 2, 2);
+  if (parameter.type === "exact") return String(Math.min(parameter.allowed?.max ?? 2, 2));
   if (parameter.type === "choice") return parameter.allowed.choices[0];
   throw new Error(`no value for ${parameter.name}`);
 }
@@ -56,6 +64,7 @@ function optionalValue(parameter) {
     case "boolean": return true;
     case "choice": return parameter.allowed.choices[0];
     case "integer": case "number": return Math.min(parameter.allowed?.max ?? 1, 1);
+    case "exact": return String(Math.min(parameter.allowed?.max ?? 1, 1));
     case "text": return parameter.name;
     case "rows": return Array.from({ length: parameter.allowed.min_rows }, (_unused, index) => rowAt(parameter, index));
   }
@@ -81,20 +90,24 @@ export function combinations(definition, { values = {}, base: baseOf = () => ({}
     for (const parameter of set.parameters.filter((each) => each.type === "choice" && !(each.name in set.given))) {
       for (const choice of parameter.allowed.choices) out[`${set.name}${parameter.name}_${choice}`] = { ...base, [parameter.name]: choice };
     }
-    for (const parameter of set.parameters.filter((each) => each.type === "integer" || each.type === "number")) {
-      for (const end of ["min", "max"]) out[`${set.name}${parameter.name}_at_${end}`] = { ...base, [parameter.name]: parameter.allowed[end] };
+    for (const parameter of set.parameters.filter((each) => each.type === "integer" || each.type === "number" || each.type === "exact")) {
+      for (const end of ["min", "max"]) out[`${set.name}${parameter.name}_at_${end}`] = { ...base, [parameter.name]: parameter.type === "exact" ? String(parameter.allowed[end]) : parameter.allowed[end] };
+      // A number written as text, in each form the question may write it (OLL decision 0039 §2).
+      if (parameter.type === "exact") for (const [form, text] of EXACT_FORMS) out[`${set.name}${parameter.name}_as_${form}`] = { ...base, [parameter.name]: text };
     }
     for (const parameter of set.parameters.filter((each) => each.type === "rows")) {
       for (const rows of [parameter.allowed.min_rows, parameter.allowed.max_rows]) {
         out[`${set.name}${parameter.name}_${rows}_rows`] = { ...base, [parameter.name]: Array.from({ length: rows }, (_unused, index) => rowAt(parameter, index)) };
       }
-      for (const field of parameter.rows.fields.filter((each) => each.type === "integer" || each.type === "number")) {
-        for (const end of ["min", "max"]) {
-          // An optional list not in the base: its fewest rows.
+      for (const field of parameter.rows.fields.filter((each) => each.type === "integer" || each.type === "number" || each.type === "exact")) {
+        // An optional list not in the base: its fewest rows.
+        const rowsWith = (value) => {
           const rows = structuredClone(base[parameter.name] ?? Array.from({ length: parameter.allowed.min_rows }, (_unused, index) => rowAt(parameter, index)));
-          rows[0][field.name] = field.allowed[end];
-          out[`${set.name}${parameter.name}.${field.name}_at_${end}`] = { ...base, [parameter.name]: rows };
-        }
+          rows[0][field.name] = value;
+          return rows;
+        };
+        for (const end of ["min", "max"]) out[`${set.name}${parameter.name}.${field.name}_at_${end}`] = { ...base, [parameter.name]: rowsWith(field.type === "exact" ? String(field.allowed[end]) : field.allowed[end]) };
+        if (field.type === "exact") for (const [form, text] of EXACT_FORMS) out[`${set.name}${parameter.name}.${field.name}_as_${form}`] = { ...base, [parameter.name]: rowsWith(text) };
       }
     }
     const texts = [...optional, ...set.parameters.filter((each) => each.type === "rows").flatMap((each) => each.rows.fields.map((field) => ({ ...field, list: each.name })))]

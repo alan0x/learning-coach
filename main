@@ -13951,6 +13951,120 @@ function onUnit(value, unit2) {
   return Math.abs(scaled - k) <= UNIT_TOLERANCE + 1e-9 ? exact(k, unit2.denominator) : void 0;
 }
 var exactOf = (value, unit2) => onUnit(value, unit2) ?? exact(Math.round((Number(value) || 0) * unit2.denominator), unit2.denominator);
+function readWrittenNumber(raw) {
+  const how = "write the number as the question writes it, such as 3, \u22122, 0.75, 3/4 or 1 3/4";
+  if (typeof raw !== "string")
+    return { problem: how };
+  const text3 = raw.trim().replace(/[−–]/gu, "-").replace(/／/gu, "/").replace(/\s*\/\s*/gu, "/").replace(/\s+/gu, " ");
+  const sign = (mark) => mark === "-" ? -1 : 1;
+  let match = /^([+-])?(\d+)$/u.exec(text3);
+  if (match)
+    return { value: exact(sign(match[1]) * Number(match[2])), unit: unitOf3("1") };
+  match = /^([+-])?(\d*)\.(\d+)$/u.exec(text3);
+  if (match) {
+    const places = match[3].length;
+    if (places > 3)
+      return { problem: `"${raw}" has more than three decimal places: ${how} (a third is 1/3)` };
+    return { value: exact(sign(match[1]) * Number(`${match[2] || "0"}${match[3]}`), 10 ** places), unit: unitOf3(`0.${"0".repeat(places - 1)}1`) };
+  }
+  match = /^([+-])?(?:(\d+) )?(\d+)\/(\d+)$/u.exec(text3);
+  if (match) {
+    const whole5 = match[2] === void 0 ? 0 : Number(match[2]), numerator = Number(match[3]), denominator = Number(match[4]);
+    if (denominator < 1 || denominator > 24)
+      return { problem: `"${raw}" has a denominator of ${denominator}: a number line cuts a whole into 1 to 24 parts` };
+    if (match[2] !== void 0 && numerator >= denominator)
+      return { problem: `"${raw}" is not a mixed number (its fraction is not less than 1): ${how}` };
+    const value = exact(sign(match[1]) * (whole5 * denominator + numerator), denominator);
+    return { value, unit: unitOf3(denominator === 1 ? "1" : `1/${denominator}`) };
+  }
+  return { problem: `"${raw}" is not a number as written: ${how}` };
+}
+function lineUnitOf(numbers) {
+  if (!numbers.length)
+    return unitOf3("1");
+  if (numbers.every((each) => each.unit.kind !== "fraction"))
+    return unitOf3(numbers.reduce((best, each) => each.unit.places > best.places ? each.unit : best, unitOf3("1")).text);
+  const denominator = numbers.reduce((common, each) => lcm2(common, each.unit.kind === "fraction" ? each.unit.denominator : each.value.d), 1);
+  return denominator <= 24 ? unitOf3(denominator === 1 ? "1" : `1/${denominator}`) : void 0;
+}
+var NUMBER_ONLY = /^\s*[+\-−–]?\s*(\d+(\.\d+)?|\.\d+|(\d+\s+)?\d+\s*[/／⁄]\s*\d+)\s*$/u;
+function pointNameOf(raw) {
+  if (typeof raw !== "string" || !raw.trim())
+    return void 0;
+  return NUMBER_ONLY.test(raw) ? void 0 : raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH);
+}
+function readField(raw, unit2, fail, at) {
+  if (raw === void 0 || raw === null)
+    return void 0;
+  if (typeof raw === "number")
+    return { value: exactOf(raw, unit2), unit: unit2, held: true };
+  const read = readWrittenNumber(raw);
+  if ("problem" in read)
+    fail(at, read.problem);
+  return read;
+}
+function readLineNumbers(args, fields, fail, at) {
+  const unit2 = unitOf3(args.unit);
+  const out = { ...args };
+  const places = [];
+  for (const field of fields) {
+    const [name, inner] = field.split(".");
+    if (inner) {
+      const rows = Array.isArray(args[name]) ? args[name].map((row) => ({ ...row })) : void 0;
+      if (!rows)
+        continue;
+      out[name] = rows;
+      rows.forEach((row, index) => {
+        const read = readField(row[inner], unit2, fail, `${at}/${name}/${index}/${inner}`);
+        if (read)
+          places.push({ set: (value) => {
+            row[inner] = value;
+          }, read });
+      });
+    } else {
+      const read = readField(args[name], unit2, fail, `${at}/${name}`);
+      if (read)
+        places.push({ set: (value) => {
+          out[name] = value;
+        }, read });
+    }
+  }
+  const line = lineUnitOf(places.map((place) => place.read));
+  if (!line)
+    fail(at, `the numbers ${places.map((place) => writeNumber(place.read.value, place.read.unit)).join(", ")} need a line cut into more than 24 parts: one number line cannot show them all on its ticks`);
+  for (const place of places)
+    if (!place.read.held)
+      place.set(valueOf2(place.read.value));
+  if (places.some((place) => !place.read.held))
+    out.unit = line.text;
+  return out;
+}
+function readRowNumbers(args, rowsName, field, fail, at) {
+  if (!Array.isArray(args[rowsName]))
+    return args;
+  return {
+    ...args,
+    [rowsName]: args[rowsName].map((row, index) => {
+      const read = readField(row[field], unitOf3(row.unit), fail, `${at}/${rowsName}/${index}/${field}`);
+      return read && !read.held ? { ...row, [field]: valueOf2(read.value), unit: read.unit.text } : row;
+    })
+  };
+}
+function writtenText(raw, unit2, mixed = false) {
+  return typeof raw === "number" && Number.isFinite(raw) ? writeNumber(exactOf(raw, unit2), unit2, mixed).replace(/−/gu, "-") : void 0;
+}
+function addressText(args, path) {
+  const [name, rowName, field, ...rest] = path.split(".");
+  const mixed = args.mixed === true;
+  if (rowName === void 0)
+    return writtenText(args[name], unitOf3(args.unit), mixed);
+  if (!field || rest.length || !Array.isArray(args[name]))
+    return void 0;
+  const row = args[name].find((each) => each.name === rowName);
+  if (!row)
+    return void 0;
+  return writtenText(row[field], unitOf3(row.unit ?? args.unit), mixed);
+}
 function unitProblem(value, unit2, what) {
   if (typeof value !== "number")
     return void 0;
@@ -14125,7 +14239,15 @@ function unitLimits(frame, unit2, low = frame.range.min, high = frame.range.max)
   const min = Math.ceil(low / step - 1e-9) * step, max = Math.floor(high / step + 1e-9) * step;
   if (!(max >= min))
     return void 0;
-  return { type: "number", min: Number(min.toPrecision(12)), max: Number(max.toPrecision(12)), step: Number(step.toPrecision(12)) };
+  const text3 = (k) => writeNumber(exact(k, unit2.denominator), unit2).replace(/−/gu, "-");
+  return {
+    type: "number",
+    min: Number(min.toPrecision(12)),
+    max: Number(max.toPrecision(12)),
+    step: Number(step.toPrecision(12)),
+    // As text on the unit, for what Coach tells a later section (0.333… is 1/3).
+    written: { min: text3(Math.round(min / step)), max: text3(Math.round(max / step)), step: text3(1) }
+  };
 }
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-steps-component.js
@@ -14135,8 +14257,8 @@ var STEP_UNKNOWNS = ["end", "start", "move"];
 var VIAS = ["direct", "next_ten", "next_whole"];
 var SIGNATURE17 = [
   { name: "unknown", meaning: "the number the question asks for: end (the start and moves are given), start (the end and moves are given) or move (the start and end are given; the program works out the one move)", type: "choice", required: true, allowed: { choices: STEP_UNKNOWNS }, access: "hidden" },
-  { name: "start", meaning: "where the path starts", type: "number", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "move"] } },
-  { name: "end", meaning: "where the path ends", type: "number", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["start", "move"] } },
+  { name: "start", meaning: "where the path starts", type: "exact", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "move"] } },
+  { name: "end", meaning: "where the path ends", type: "exact", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["start", "move"] } },
   {
     name: "moves",
     meaning: "the moves in order, one to four, each its own amount: + adds, - subtracts",
@@ -14146,12 +14268,12 @@ var SIGNATURE17 = [
     access: "hidden",
     required_when: { parameter: "unknown", in: ["end", "start"] },
     rows: { fields: [
-      { name: "by", meaning: "the move: a positive amount adds, a negative one subtracts; never 0", type: "number", required: true, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable" },
+      { name: "by", meaning: "the move: a positive amount adds, a negative one subtracts; never 0", type: "exact", required: true, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable" },
       { name: "label", meaning: 'a word for the move written over its jump ("tens"); the program writes its amount when there is none', type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
     ] }
   },
   { name: "via", meaning: "how a move is drawn: direct (one jump), next_ten (a move past a ten is drawn as two jumps, to that ten and the rest) or next_whole (the same at a whole number)", type: "choice", required: false, default: "direct", allowed: { choices: VIAS }, access: "hidden" },
-  { name: "unit", meaning: "the unit every number is written on: 1 (whole numbers), 0.1, 0.01 or 0.001 (decimals), or 1/2 to 1/24 (fractions with that denominator); each number is a whole number of it", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden" },
+  { name: "unit", meaning: "the unit the line is cut in: the program's, from the numbers as written (6/8 on eighths, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
   { name: "mixed", meaning: "fractions past 1 written as mixed numbers (1 1/2), else as improper fractions (3/2)", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "reveal", meaning: "the unknown written; off, it is ? (the path is still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
@@ -14159,14 +14281,22 @@ var SIGNATURE17 = [
 var rowsOf8 = (args) => Array.isArray(args.moves) ? args.moves : [];
 var unknownOf = (args) => STEP_UNKNOWNS.includes(String(args.unknown)) ? args.unknown : "end";
 var labelOf = (raw) => typeof raw === "string" && raw.trim() ? raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH) : void 0;
-function moveLabelHolds(args, lesson, index) {
-  if (!lesson)
-    return true;
-  const own = rowsOf8(args)[index], set2 = rowsOf8(lesson)[index];
-  if (!own || !set2 || own.name !== set2.name)
+function moveLabelHolds(args, frame, index) {
+  const own = rowsOf8(args)[index];
+  const labelled = frame.labelled?.[String(own?.name)];
+  if (!own || !labelled)
     return false;
-  const unit2 = stepPath(args).unit;
-  return compare(exactOf(own.by, unit2), exactOf(set2.by, unit2)) === 0;
+  return compare(exactOf(own.by, stepPath(args).unit), exact(labelled[0], labelled[1])) === 0;
+}
+function labelledOf(args, previous) {
+  if (previous)
+    return previous.labelled;
+  const unit2 = unitOf3(args.unit);
+  const entries = rowsOf8(args).filter((row) => labelOf(row.label)).map((row) => {
+    const by = exactOf(row.by, unit2);
+    return [String(row.name), [by.n, by.d]];
+  });
+  return entries.length ? Object.fromEntries(entries) : void 0;
 }
 function boundary(from, by, size) {
   const target = add(from, by);
@@ -14230,10 +14360,13 @@ function settle17(args, previous, lesson) {
   const own = lesson ?? args;
   const path = stepPath(own);
   const plan = planFor(path.unit.kind === "fraction", own.mixed === true, path.unit);
-  const { frame, changed, why } = settleLineFrame(frameValues(path), previous, plan, { room: (values) => lineRoom(values, 1 / path.unit.denominator, void 0, 0) });
+  const labelled = labelledOf(own, previous);
+  const { labelled: _carried, ...line } = previous ?? {};
+  const { frame, changed, why } = settleLineFrame(frameValues(path), previous ? line : void 0, plan, { room: (values) => lineRoom(values, 1 / path.unit.denominator, void 0, 0) });
+  const kept = { ...frame, ...labelled ? { labelled } : {} };
   if (!changed)
-    return { frame, records: [] };
-  return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason: SETTLE_REASONS[why ?? "off"] }] };
+    return { frame: kept, records: [] };
+  return { frame: kept, records: [{ field: "range", from: structuredClone(line), to: frame, reason: SETTLE_REASONS[why ?? "off"] }] };
 }
 function limits17(args, frameJson, address) {
   const frame = frameJson;
@@ -14302,7 +14435,7 @@ function valid7(args) {
     return { reason: `a landing is past \xB1${NUMBER_LINE_MAGNITUDE}` };
   return true;
 }
-function deriveSteps(args, frameJson, lesson) {
+function deriveSteps(args, frameJson) {
   const frame = frameJson;
   const path = stepPath(args);
   const mixed = args.mixed === true;
@@ -14315,7 +14448,7 @@ function deriveSteps(args, frameJson, lesson) {
   ];
   const rows = rowsOf8(args);
   const jumps = path.jumps.map((jump, index) => {
-    const own = moveLabelHolds(args, lesson, jump.move) ? labelOf(rows[jump.move]?.label) : void 0;
+    const own = moveLabelHolds(args, frameJson, jump.move) ? labelOf(rows[jump.move]?.label) : void 0;
     const split = path.jumps.some((other) => other !== jump && other.move === jump.move);
     const text3 = hide === "move" ? "?" : own && !split ? own : signed(jump.by, path.unit, mixed);
     return { as: `j${index + 1}`, from: cardValue(jump.from), by: cardValue(jump.by), label: text3 };
@@ -14358,7 +14491,11 @@ var NUMBER_LINE_STEPS_COMPONENT = {
   settle: settle17,
   limits: limits17,
   derive: deriveSteps,
-  labelHolds: (args, lesson, parameter, index) => parameter !== "moves" || moveLabelHolds(args, lesson, index),
+  labelHolds: (args, frame, parameter, index) => parameter !== "moves" || moveLabelHolds(args, frame, index),
+  written: {
+    read: (args, fail, at) => readLineNumbers(args, ["start", "end", "moves.by"], fail, at),
+    text: addressText
+  },
   facts: facts16
 };
 
@@ -14369,12 +14506,12 @@ var SKIPS_MAX_COUNT = 24;
 var SKIP_UNKNOWNS = ["end", "count", "size"];
 var SIGNATURE18 = [
   { name: "unknown", meaning: "the number the question asks for: end (the jump size and count are given), count (the start, end and jump size are given: how many jumps) or size (the start, end and count are given: how big each jump is)", type: "choice", required: true, allowed: { choices: SKIP_UNKNOWNS }, access: "hidden" },
-  { name: "start", meaning: "where the jumps start", type: "number", required: false, default: 0, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable" },
-  { name: "size", meaning: "how big each jump is, more than 0", type: "number", required: false, allowed: { min: 0, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "count"] } },
+  { name: "start", meaning: "where the jumps start", type: "exact", required: false, default: 0, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable" },
+  { name: "size", meaning: "how big each jump is, more than 0", type: "exact", required: false, allowed: { min: 0, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "count"] } },
   { name: "count", meaning: `how many jumps, 1 to ${SKIPS_MAX_COUNT}`, type: "integer", required: false, allowed: { min: 1, max: SKIPS_MAX_COUNT }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "size"] } },
-  { name: "end", meaning: "where the jumps end", type: "number", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["count", "size"] } },
+  { name: "end", meaning: "where the jumps end", type: "exact", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["count", "size"] } },
   { name: "direction", meaning: "which way the jumps go: forward (adding) or back (subtracting)", type: "choice", required: false, allowed: { choices: ["forward", "back"] }, access: "hidden", required_when: { parameter: "unknown", equals: "end" } },
-  { name: "unit", meaning: "the unit every number is written on: 1 (whole numbers), 0.1, 0.01 or 0.001 (decimals), or 1/2 to 1/24 (fractions with that denominator); each number is a whole number of it", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden" },
+  { name: "unit", meaning: "the unit the line is cut in: the program's, from the numbers as written (6/8 on eighths, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
   { name: "mixed", meaning: "fractions past 1 written as mixed numbers (1 1/2), else as improper fractions (3/2)", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "reveal", meaning: "the unknown written; off, it is ? (the jumps are still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
@@ -14560,6 +14697,10 @@ var NUMBER_LINE_SKIPS_COMPONENT = {
   settle: settle18,
   limits: limits18,
   derive: deriveSkips,
+  written: {
+    read: (args, fail, at) => readLineNumbers(args, ["start", "size", "end"], fail, at),
+    text: addressText
+  },
   facts: facts17
 };
 
@@ -14577,9 +14718,9 @@ var SIGNATURE19 = [
     allowed: { min_rows: 2, max_rows: 8 },
     access: "hidden",
     rows: { fields: [
-      { name: "value", meaning: "the number, a whole number of its unit", type: "number", required: true, allowed: { min: -POINTS_MAGNITUDE, max: POINTS_MAGNITUDE }, access: "adjustable" },
-      { name: "unit", meaning: "the unit the number is written on: 1 (a whole number), 0.1, 0.01 or 0.001 (a decimal), or 1/2 to 1/24 (a fraction with that denominator)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden" },
-      { name: "label", meaning: "what the point stands for (Ana, impossible), written over it; the program writes the number when there is none", type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
+      { name: "value", meaning: "the number", type: "exact", required: true, allowed: { min: -POINTS_MAGNITUDE, max: POINTS_MAGNITUDE }, access: "adjustable" },
+      { name: "unit", meaning: "the unit the number is written on: the program's, from the number as written (6/8 on eighths, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
+      { name: "label", meaning: "what the point stands for (Ana, impossible), written over it; the program writes the number, so a label that is only a number is not drawn", type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
     ] }
   },
   { name: "show", meaning: "what the program works out and draws: none, order (the numbers from least to greatest under the line), gaps (the difference between each two neighbours) or from_zero (each number's distance from 0)", type: "choice", required: false, default: "none", allowed: { choices: SHOWS }, access: "hidden" },
@@ -14589,7 +14730,7 @@ var SIGNATURE19 = [
   { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
 ];
 var rowsOf9 = (args) => Array.isArray(args.values) ? args.values : [];
-var labelOf2 = (raw) => typeof raw === "string" && raw.trim() ? raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH) : void 0;
+var labelOf2 = pointNameOf;
 var pointsOf2 = (args) => rowsOf9(args).map((row) => {
   const unit2 = unitOf3(row.unit);
   const label2 = labelOf2(row.label);
@@ -14742,6 +14883,12 @@ var NUMBER_LINE_POINTS_COMPONENT = {
   settle: settle19,
   limits: limits19,
   derive: derivePoints,
+  // A label that is only a number names neither the point nor its control (owner 2026-12-09): Number {n}.
+  labelHolds: (args, _frame, parameter, index) => parameter !== "values" || pointNameOf(rowsOf9(args)[index]?.label) !== void 0,
+  written: {
+    read: (args, fail, at) => readRowNumbers(args, "values", "value", fail, at),
+    text: addressText
+  },
   facts: facts18
 };
 
@@ -14759,9 +14906,9 @@ var SIGNATURE20 = [
     allowed: { min_rows: 1, max_rows: 3 },
     access: "hidden",
     rows: { fields: [
-      { name: "value", meaning: `the number, 0 to ${NAMES_MAX_VALUE}, a whole number of its unit`, type: "number", required: true, allowed: { min: 0, max: NAMES_MAX_VALUE }, access: "adjustable" },
-      { name: "unit", meaning: "the unit the number is written on: 1 (a whole number), 0.1, 0.01 or 0.001 (a decimal), or 1/2 to 1/24 (a fraction with that denominator, as the lesson writes it: 6/8 is 0.75 on 1/8)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden" },
-      { name: "label", meaning: "what the point stands for, written over it", type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
+      { name: "value", meaning: `the number, 0 to ${NAMES_MAX_VALUE}`, type: "exact", required: true, allowed: { min: 0, max: NAMES_MAX_VALUE }, access: "adjustable" },
+      { name: "unit", meaning: "the unit the number is written on: the program's, from the number as written (6/8 on eighths, 0.75 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
+      { name: "label", meaning: "what the point stands for, written over it; the program writes the number's names, so a label that is only a number is not drawn", type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
     ] }
   },
   {
@@ -14784,7 +14931,7 @@ var SIGNATURE20 = [
 ];
 var valueRows = (args) => Array.isArray(args.values) ? args.values : [];
 var lineRows = (args) => Array.isArray(args.lines) ? args.lines : [];
-var labelOf3 = (raw) => typeof raw === "string" && raw.trim() ? raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH) : void 0;
+var labelOf3 = pointNameOf;
 var partsOf = (row) => Math.max(1, Math.min(MAX_PARTS, Math.round(Number(row.parts) || 1)));
 var valuesOf3 = (args) => valueRows(args).map((row) => {
   const unit2 = unitOf3(row.unit);
@@ -14939,6 +15086,12 @@ var NUMBER_LINE_NAMES_COMPONENT = {
   settle: settle20,
   limits: limits20,
   derive: deriveNames,
+  // A label that is only a number names neither the point nor its control (owner 2026-12-09): Number {n}.
+  labelHolds: (args, _frame, parameter, index) => parameter !== "values" || pointNameOf(valueRows(args)[index]?.label) !== void 0,
+  written: {
+    read: (args, fail, at) => readRowNumbers(args, "values", "value", fail, at),
+    text: addressText
+  },
   facts: facts19
 };
 

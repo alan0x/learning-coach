@@ -14870,6 +14870,120 @@ function onUnit(value2, unit5) {
   return Math.abs(scaled - k) <= UNIT_TOLERANCE + 1e-9 ? exact(k, unit5.denominator) : void 0;
 }
 var exactOf = (value2, unit5) => onUnit(value2, unit5) ?? exact(Math.round((Number(value2) || 0) * unit5.denominator), unit5.denominator);
+function readWrittenNumber(raw) {
+  const how = "write the number as the question writes it, such as 3, \u22122, 0.75, 3/4 or 1 3/4";
+  if (typeof raw !== "string")
+    return { problem: how };
+  const text6 = raw.trim().replace(/[−–]/gu, "-").replace(/／/gu, "/").replace(/\s*\/\s*/gu, "/").replace(/\s+/gu, " ");
+  const sign = (mark) => mark === "-" ? -1 : 1;
+  let match = /^([+-])?(\d+)$/u.exec(text6);
+  if (match)
+    return { value: exact(sign(match[1]) * Number(match[2])), unit: unitOf3("1") };
+  match = /^([+-])?(\d*)\.(\d+)$/u.exec(text6);
+  if (match) {
+    const places = match[3].length;
+    if (places > 3)
+      return { problem: `"${raw}" has more than three decimal places: ${how} (a third is 1/3)` };
+    return { value: exact(sign(match[1]) * Number(`${match[2] || "0"}${match[3]}`), 10 ** places), unit: unitOf3(`0.${"0".repeat(places - 1)}1`) };
+  }
+  match = /^([+-])?(?:(\d+) )?(\d+)\/(\d+)$/u.exec(text6);
+  if (match) {
+    const whole6 = match[2] === void 0 ? 0 : Number(match[2]), numerator = Number(match[3]), denominator = Number(match[4]);
+    if (denominator < 1 || denominator > 24)
+      return { problem: `"${raw}" has a denominator of ${denominator}: a number line cuts a whole into 1 to 24 parts` };
+    if (match[2] !== void 0 && numerator >= denominator)
+      return { problem: `"${raw}" is not a mixed number (its fraction is not less than 1): ${how}` };
+    const value2 = exact(sign(match[1]) * (whole6 * denominator + numerator), denominator);
+    return { value: value2, unit: unitOf3(denominator === 1 ? "1" : `1/${denominator}`) };
+  }
+  return { problem: `"${raw}" is not a number as written: ${how}` };
+}
+function lineUnitOf(numbers) {
+  if (!numbers.length)
+    return unitOf3("1");
+  if (numbers.every((each) => each.unit.kind !== "fraction"))
+    return unitOf3(numbers.reduce((best, each) => each.unit.places > best.places ? each.unit : best, unitOf3("1")).text);
+  const denominator = numbers.reduce((common, each) => lcm2(common, each.unit.kind === "fraction" ? each.unit.denominator : each.value.d), 1);
+  return denominator <= 24 ? unitOf3(denominator === 1 ? "1" : `1/${denominator}`) : void 0;
+}
+var NUMBER_ONLY = /^\s*[+\-−–]?\s*(\d+(\.\d+)?|\.\d+|(\d+\s+)?\d+\s*[/／⁄]\s*\d+)\s*$/u;
+function pointNameOf(raw) {
+  if (typeof raw !== "string" || !raw.trim())
+    return void 0;
+  return NUMBER_ONLY.test(raw) ? void 0 : raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH);
+}
+function readField(raw, unit5, fail4, at2) {
+  if (raw === void 0 || raw === null)
+    return void 0;
+  if (typeof raw === "number")
+    return { value: exactOf(raw, unit5), unit: unit5, held: true };
+  const read = readWrittenNumber(raw);
+  if ("problem" in read)
+    fail4(at2, read.problem);
+  return read;
+}
+function readLineNumbers(args, fields, fail4, at2) {
+  const unit5 = unitOf3(args.unit);
+  const out = { ...args };
+  const places = [];
+  for (const field of fields) {
+    const [name, inner] = field.split(".");
+    if (inner) {
+      const rows = Array.isArray(args[name]) ? args[name].map((row) => ({ ...row })) : void 0;
+      if (!rows)
+        continue;
+      out[name] = rows;
+      rows.forEach((row, index) => {
+        const read = readField(row[inner], unit5, fail4, `${at2}/${name}/${index}/${inner}`);
+        if (read)
+          places.push({ set: (value2) => {
+            row[inner] = value2;
+          }, read });
+      });
+    } else {
+      const read = readField(args[name], unit5, fail4, `${at2}/${name}`);
+      if (read)
+        places.push({ set: (value2) => {
+          out[name] = value2;
+        }, read });
+    }
+  }
+  const line = lineUnitOf(places.map((place5) => place5.read));
+  if (!line)
+    fail4(at2, `the numbers ${places.map((place5) => writeNumber(place5.read.value, place5.read.unit)).join(", ")} need a line cut into more than 24 parts: one number line cannot show them all on its ticks`);
+  for (const place5 of places)
+    if (!place5.read.held)
+      place5.set(valueOf2(place5.read.value));
+  if (places.some((place5) => !place5.read.held))
+    out.unit = line.text;
+  return out;
+}
+function readRowNumbers(args, rowsName, field, fail4, at2) {
+  if (!Array.isArray(args[rowsName]))
+    return args;
+  return {
+    ...args,
+    [rowsName]: args[rowsName].map((row, index) => {
+      const read = readField(row[field], unitOf3(row.unit), fail4, `${at2}/${rowsName}/${index}/${field}`);
+      return read && !read.held ? { ...row, [field]: valueOf2(read.value), unit: read.unit.text } : row;
+    })
+  };
+}
+function writtenText(raw, unit5, mixed = false) {
+  return typeof raw === "number" && Number.isFinite(raw) ? writeNumber(exactOf(raw, unit5), unit5, mixed).replace(/−/gu, "-") : void 0;
+}
+function addressText(args, path) {
+  const [name, rowName, field, ...rest] = path.split(".");
+  const mixed = args.mixed === true;
+  if (rowName === void 0)
+    return writtenText(args[name], unitOf3(args.unit), mixed);
+  if (!field || rest.length || !Array.isArray(args[name]))
+    return void 0;
+  const row = args[name].find((each) => each.name === rowName);
+  if (!row)
+    return void 0;
+  return writtenText(row[field], unitOf3(row.unit ?? args.unit), mixed);
+}
 function unitProblem(value2, unit5, what) {
   if (typeof value2 !== "number")
     return void 0;
@@ -15044,7 +15158,15 @@ function unitLimits(frame, unit5, low = frame.range.min, high = frame.range.max)
   const min = Math.ceil(low / step - 1e-9) * step, max = Math.floor(high / step + 1e-9) * step;
   if (!(max >= min))
     return void 0;
-  return { type: "number", min: Number(min.toPrecision(12)), max: Number(max.toPrecision(12)), step: Number(step.toPrecision(12)) };
+  const text6 = (k) => writeNumber(exact(k, unit5.denominator), unit5).replace(/−/gu, "-");
+  return {
+    type: "number",
+    min: Number(min.toPrecision(12)),
+    max: Number(max.toPrecision(12)),
+    step: Number(step.toPrecision(12)),
+    // As text on the unit, for what Coach tells a later section (0.333… is 1/3).
+    written: { min: text6(Math.round(min / step)), max: text6(Math.round(max / step)), step: text6(1) }
+  };
 }
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-steps-component.js
@@ -15054,8 +15176,8 @@ var STEP_UNKNOWNS = ["end", "start", "move"];
 var VIAS = ["direct", "next_ten", "next_whole"];
 var SIGNATURE17 = [
   { name: "unknown", meaning: "the number the question asks for: end (the start and moves are given), start (the end and moves are given) or move (the start and end are given; the program works out the one move)", type: "choice", required: true, allowed: { choices: STEP_UNKNOWNS }, access: "hidden" },
-  { name: "start", meaning: "where the path starts", type: "number", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "move"] } },
-  { name: "end", meaning: "where the path ends", type: "number", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["start", "move"] } },
+  { name: "start", meaning: "where the path starts", type: "exact", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "move"] } },
+  { name: "end", meaning: "where the path ends", type: "exact", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["start", "move"] } },
   {
     name: "moves",
     meaning: "the moves in order, one to four, each its own amount: + adds, - subtracts",
@@ -15065,12 +15187,12 @@ var SIGNATURE17 = [
     access: "hidden",
     required_when: { parameter: "unknown", in: ["end", "start"] },
     rows: { fields: [
-      { name: "by", meaning: "the move: a positive amount adds, a negative one subtracts; never 0", type: "number", required: true, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable" },
+      { name: "by", meaning: "the move: a positive amount adds, a negative one subtracts; never 0", type: "exact", required: true, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable" },
       { name: "label", meaning: 'a word for the move written over its jump ("tens"); the program writes its amount when there is none', type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
     ] }
   },
   { name: "via", meaning: "how a move is drawn: direct (one jump), next_ten (a move past a ten is drawn as two jumps, to that ten and the rest) or next_whole (the same at a whole number)", type: "choice", required: false, default: "direct", allowed: { choices: VIAS }, access: "hidden" },
-  { name: "unit", meaning: "the unit every number is written on: 1 (whole numbers), 0.1, 0.01 or 0.001 (decimals), or 1/2 to 1/24 (fractions with that denominator); each number is a whole number of it", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden" },
+  { name: "unit", meaning: "the unit the line is cut in: the program's, from the numbers as written (6/8 on eighths, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
   { name: "mixed", meaning: "fractions past 1 written as mixed numbers (1 1/2), else as improper fractions (3/2)", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "reveal", meaning: "the unknown written; off, it is ? (the path is still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
@@ -15078,14 +15200,22 @@ var SIGNATURE17 = [
 var rowsOf8 = (args) => Array.isArray(args.moves) ? args.moves : [];
 var unknownOf = (args) => STEP_UNKNOWNS.includes(String(args.unknown)) ? args.unknown : "end";
 var labelOf = (raw) => typeof raw === "string" && raw.trim() ? raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH) : void 0;
-function moveLabelHolds(args, lesson, index) {
-  if (!lesson)
-    return true;
-  const own = rowsOf8(args)[index], set2 = rowsOf8(lesson)[index];
-  if (!own || !set2 || own.name !== set2.name)
+function moveLabelHolds(args, frame, index) {
+  const own = rowsOf8(args)[index];
+  const labelled = frame.labelled?.[String(own?.name)];
+  if (!own || !labelled)
     return false;
-  const unit5 = stepPath(args).unit;
-  return compare(exactOf(own.by, unit5), exactOf(set2.by, unit5)) === 0;
+  return compare(exactOf(own.by, stepPath(args).unit), exact(labelled[0], labelled[1])) === 0;
+}
+function labelledOf(args, previous) {
+  if (previous)
+    return previous.labelled;
+  const unit5 = unitOf3(args.unit);
+  const entries = rowsOf8(args).filter((row) => labelOf(row.label)).map((row) => {
+    const by = exactOf(row.by, unit5);
+    return [String(row.name), [by.n, by.d]];
+  });
+  return entries.length ? Object.fromEntries(entries) : void 0;
 }
 function boundary(from, by, size) {
   const target = add(from, by);
@@ -15149,10 +15279,13 @@ function settle17(args, previous, lesson) {
   const own = lesson ?? args;
   const path = stepPath(own);
   const plan = planFor(path.unit.kind === "fraction", own.mixed === true, path.unit);
-  const { frame, changed, why } = settleLineFrame(frameValues(path), previous, plan, { room: (values) => lineRoom(values, 1 / path.unit.denominator, void 0, 0) });
+  const labelled = labelledOf(own, previous);
+  const { labelled: _carried, ...line } = previous ?? {};
+  const { frame, changed, why } = settleLineFrame(frameValues(path), previous ? line : void 0, plan, { room: (values) => lineRoom(values, 1 / path.unit.denominator, void 0, 0) });
+  const kept = { ...frame, ...labelled ? { labelled } : {} };
   if (!changed)
-    return { frame, records: [] };
-  return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason: SETTLE_REASONS[why ?? "off"] }] };
+    return { frame: kept, records: [] };
+  return { frame: kept, records: [{ field: "range", from: structuredClone(line), to: frame, reason: SETTLE_REASONS[why ?? "off"] }] };
 }
 function limits17(args, frameJson, address) {
   const frame = frameJson;
@@ -15221,7 +15354,7 @@ function valid7(args) {
     return { reason: `a landing is past \xB1${NUMBER_LINE_MAGNITUDE}` };
   return true;
 }
-function deriveSteps(args, frameJson, lesson) {
+function deriveSteps(args, frameJson) {
   const frame = frameJson;
   const path = stepPath(args);
   const mixed = args.mixed === true;
@@ -15234,7 +15367,7 @@ function deriveSteps(args, frameJson, lesson) {
   ];
   const rows = rowsOf8(args);
   const jumps = path.jumps.map((jump, index) => {
-    const own = moveLabelHolds(args, lesson, jump.move) ? labelOf(rows[jump.move]?.label) : void 0;
+    const own = moveLabelHolds(args, frameJson, jump.move) ? labelOf(rows[jump.move]?.label) : void 0;
     const split = path.jumps.some((other) => other !== jump && other.move === jump.move);
     const text6 = hide === "move" ? "?" : own && !split ? own : signed(jump.by, path.unit, mixed);
     return { as: `j${index + 1}`, from: cardValue(jump.from), by: cardValue(jump.by), label: text6 };
@@ -15277,7 +15410,11 @@ var NUMBER_LINE_STEPS_COMPONENT = {
   settle: settle17,
   limits: limits17,
   derive: deriveSteps,
-  labelHolds: (args, lesson, parameter, index) => parameter !== "moves" || moveLabelHolds(args, lesson, index),
+  labelHolds: (args, frame, parameter, index) => parameter !== "moves" || moveLabelHolds(args, frame, index),
+  written: {
+    read: (args, fail4, at2) => readLineNumbers(args, ["start", "end", "moves.by"], fail4, at2),
+    text: addressText
+  },
   facts: facts16
 };
 
@@ -15288,12 +15425,12 @@ var SKIPS_MAX_COUNT = 24;
 var SKIP_UNKNOWNS = ["end", "count", "size"];
 var SIGNATURE18 = [
   { name: "unknown", meaning: "the number the question asks for: end (the jump size and count are given), count (the start, end and jump size are given: how many jumps) or size (the start, end and count are given: how big each jump is)", type: "choice", required: true, allowed: { choices: SKIP_UNKNOWNS }, access: "hidden" },
-  { name: "start", meaning: "where the jumps start", type: "number", required: false, default: 0, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable" },
-  { name: "size", meaning: "how big each jump is, more than 0", type: "number", required: false, allowed: { min: 0, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "count"] } },
+  { name: "start", meaning: "where the jumps start", type: "exact", required: false, default: 0, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable" },
+  { name: "size", meaning: "how big each jump is, more than 0", type: "exact", required: false, allowed: { min: 0, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "count"] } },
   { name: "count", meaning: `how many jumps, 1 to ${SKIPS_MAX_COUNT}`, type: "integer", required: false, allowed: { min: 1, max: SKIPS_MAX_COUNT }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "size"] } },
-  { name: "end", meaning: "where the jumps end", type: "number", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["count", "size"] } },
+  { name: "end", meaning: "where the jumps end", type: "exact", required: false, allowed: { min: -NUMBER_LINE_MAGNITUDE, max: NUMBER_LINE_MAGNITUDE }, access: "adjustable", required_when: { parameter: "unknown", in: ["count", "size"] } },
   { name: "direction", meaning: "which way the jumps go: forward (adding) or back (subtracting)", type: "choice", required: false, allowed: { choices: ["forward", "back"] }, access: "hidden", required_when: { parameter: "unknown", equals: "end" } },
-  { name: "unit", meaning: "the unit every number is written on: 1 (whole numbers), 0.1, 0.01 or 0.001 (decimals), or 1/2 to 1/24 (fractions with that denominator); each number is a whole number of it", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden" },
+  { name: "unit", meaning: "the unit the line is cut in: the program's, from the numbers as written (6/8 on eighths, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
   { name: "mixed", meaning: "fractions past 1 written as mixed numbers (1 1/2), else as improper fractions (3/2)", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "reveal", meaning: "the unknown written; off, it is ? (the jumps are still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
@@ -15479,6 +15616,10 @@ var NUMBER_LINE_SKIPS_COMPONENT = {
   settle: settle18,
   limits: limits18,
   derive: deriveSkips,
+  written: {
+    read: (args, fail4, at2) => readLineNumbers(args, ["start", "size", "end"], fail4, at2),
+    text: addressText
+  },
   facts: facts17
 };
 
@@ -15496,9 +15637,9 @@ var SIGNATURE19 = [
     allowed: { min_rows: 2, max_rows: 8 },
     access: "hidden",
     rows: { fields: [
-      { name: "value", meaning: "the number, a whole number of its unit", type: "number", required: true, allowed: { min: -POINTS_MAGNITUDE, max: POINTS_MAGNITUDE }, access: "adjustable" },
-      { name: "unit", meaning: "the unit the number is written on: 1 (a whole number), 0.1, 0.01 or 0.001 (a decimal), or 1/2 to 1/24 (a fraction with that denominator)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden" },
-      { name: "label", meaning: "what the point stands for (Ana, impossible), written over it; the program writes the number when there is none", type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
+      { name: "value", meaning: "the number", type: "exact", required: true, allowed: { min: -POINTS_MAGNITUDE, max: POINTS_MAGNITUDE }, access: "adjustable" },
+      { name: "unit", meaning: "the unit the number is written on: the program's, from the number as written (6/8 on eighths, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
+      { name: "label", meaning: "what the point stands for (Ana, impossible), written over it; the program writes the number, so a label that is only a number is not drawn", type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
     ] }
   },
   { name: "show", meaning: "what the program works out and draws: none, order (the numbers from least to greatest under the line), gaps (the difference between each two neighbours) or from_zero (each number's distance from 0)", type: "choice", required: false, default: "none", allowed: { choices: SHOWS }, access: "hidden" },
@@ -15508,7 +15649,7 @@ var SIGNATURE19 = [
   { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
 ];
 var rowsOf9 = (args) => Array.isArray(args.values) ? args.values : [];
-var labelOf2 = (raw) => typeof raw === "string" && raw.trim() ? raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH) : void 0;
+var labelOf2 = pointNameOf;
 var pointsOf2 = (args) => rowsOf9(args).map((row) => {
   const unit5 = unitOf3(row.unit);
   const label2 = labelOf2(row.label);
@@ -15661,6 +15802,12 @@ var NUMBER_LINE_POINTS_COMPONENT = {
   settle: settle19,
   limits: limits19,
   derive: derivePoints,
+  // A label that is only a number names neither the point nor its control (owner 2026-12-09): Number {n}.
+  labelHolds: (args, _frame, parameter, index) => parameter !== "values" || pointNameOf(rowsOf9(args)[index]?.label) !== void 0,
+  written: {
+    read: (args, fail4, at2) => readRowNumbers(args, "values", "value", fail4, at2),
+    text: addressText
+  },
   facts: facts18
 };
 
@@ -15678,9 +15825,9 @@ var SIGNATURE20 = [
     allowed: { min_rows: 1, max_rows: 3 },
     access: "hidden",
     rows: { fields: [
-      { name: "value", meaning: `the number, 0 to ${NAMES_MAX_VALUE}, a whole number of its unit`, type: "number", required: true, allowed: { min: 0, max: NAMES_MAX_VALUE }, access: "adjustable" },
-      { name: "unit", meaning: "the unit the number is written on: 1 (a whole number), 0.1, 0.01 or 0.001 (a decimal), or 1/2 to 1/24 (a fraction with that denominator, as the lesson writes it: 6/8 is 0.75 on 1/8)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden" },
-      { name: "label", meaning: "what the point stands for, written over it", type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
+      { name: "value", meaning: `the number, 0 to ${NAMES_MAX_VALUE}`, type: "exact", required: true, allowed: { min: 0, max: NAMES_MAX_VALUE }, access: "adjustable" },
+      { name: "unit", meaning: "the unit the number is written on: the program's, from the number as written (6/8 on eighths, 0.75 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true },
+      { name: "label", meaning: "what the point stands for, written over it; the program writes the number's names, so a label that is only a number is not drawn", type: "text", required: false, allowed: { max_length: NUMBER_LINE_LABEL_LENGTH }, access: "hidden" }
     ] }
   },
   {
@@ -15703,7 +15850,7 @@ var SIGNATURE20 = [
 ];
 var valueRows = (args) => Array.isArray(args.values) ? args.values : [];
 var lineRows = (args) => Array.isArray(args.lines) ? args.lines : [];
-var labelOf3 = (raw) => typeof raw === "string" && raw.trim() ? raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH) : void 0;
+var labelOf3 = pointNameOf;
 var partsOf = (row) => Math.max(1, Math.min(MAX_PARTS, Math.round(Number(row.parts) || 1)));
 var valuesOf3 = (args) => valueRows(args).map((row) => {
   const unit5 = unitOf3(row.unit);
@@ -15858,6 +16005,12 @@ var NUMBER_LINE_NAMES_COMPONENT = {
   settle: settle20,
   limits: limits20,
   derive: deriveNames,
+  // A label that is only a number names neither the point nor its control (owner 2026-12-09): Number {n}.
+  labelHolds: (args, _frame, parameter, index) => parameter !== "values" || pointNameOf(valueRows(args)[index]?.label) !== void 0,
+  written: {
+    read: (args, fail4, at2) => readRowNumbers(args, "values", "value", fail4, at2),
+    text: addressText
+  },
   facts: facts19
 };
 
@@ -15935,6 +16088,15 @@ function checkValue(parameter, value2, path, fail4) {
         fail4(path, `'${parameter.name}' is at most ${allowed.max}`);
       return;
     }
+    case "exact":
+      if (typeof value2 === "string" ? !value2.trim() || value2.length > 32 : typeof value2 !== "number" || !Number.isFinite(value2)) {
+        fail4(path, `'${parameter.name}' is a number written as text, as the question writes it (3, \u22122, 0.75, 3/4, 1 3/4)`);
+      }
+      if (typeof value2 === "number" && allowed.min !== void 0 && value2 < allowed.min)
+        fail4(path, `'${parameter.name}' is at least ${allowed.min}`);
+      if (typeof value2 === "number" && allowed.max !== void 0 && value2 > allowed.max)
+        fail4(path, `'${parameter.name}' is at most ${allowed.max}`);
+      return;
     case "boolean":
       if (typeof value2 !== "boolean")
         fail4(path, `'${parameter.name}' is true or false`);
@@ -16108,7 +16270,8 @@ function dependentsOf(definition, args, changed, previous) {
 function callComponent(content, path = "content", fail4 = throwing, components) {
   const definition = componentDefinition(content.component, `${path}/component`, fail4, components);
   const checked = checkComponentArgs(definition, content.args, `${path}/args`, fail4);
-  const followed = dependentsOf(definition, checked, void 0);
+  const read = definition.written ? checkComponentArgs(definition, definition.written.read(checked, fail4, `${path}/args`), `${path}/args`, fail4) : checked;
+  const followed = dependentsOf(definition, read, void 0);
   const args = followed.args;
   const settled = definition.settle(args, void 0, args);
   const frame = settled.frame, records = [...followed.records, ...settled.records];
@@ -16116,7 +16279,7 @@ function callComponent(content, path = "content", fail4 = throwing, components) 
     component: `${definition.id}@${definition.major}`,
     args,
     frame,
-    derived: definition.derive(args, frame, args),
+    derived: definition.derive(args, frame),
     lesson_args: structuredClone(args),
     moved: [],
     ...records.length ? { settled: records } : {}
@@ -16126,24 +16289,38 @@ function componentCardFacts(card, components = FIRST_PARTY_COMPONENTS) {
   const definition = componentDefinition(card.component, "component", throwing, components);
   return definition.facts?.(card.lesson_args, card.frame) ?? [];
 }
+function withWritten(definition, args, address, value2, fail4 = throwing, at2 = "value") {
+  const placed = withParameter(args, address, value2);
+  const exact2 = (address.row?.field ?? address.parameter).type === "exact";
+  if (!exact2 || typeof value2 !== "string" || !definition.written)
+    return placed;
+  return checkComponentArgs(definition, definition.written.read(placed, fail4, at2), at2, fail4);
+}
+function heldValue(definition, args, address, value2) {
+  try {
+    return parameterValue(withWritten(definition, args, address, value2), address);
+  } catch {
+    return void 0;
+  }
+}
 function planLessonSet(definition, card, path, value2, fail4 = throwing) {
   const address = parameterAddress(definition.signature, card.args, path, "target", fail4);
   if (!parameterApplies(definition, card.args, address.parameter))
     fail4("target", `'${address.parameter.name}' is written only when ${address.parameter.required_when.parameter} is ${requiredWhenText(address.parameter.required_when)}`);
   checkValue(address.row?.field ?? address.parameter, value2, "value", fail4);
   let start = card.args;
-  let followed = dependentsOf(definition, withParameter(start, address, value2), path, start);
+  let followed = dependentsOf(definition, withWritten(definition, start, address, value2, fail4), path, start);
   let reset = [];
   if (card.moved.length && definition.valid(followed.args) !== true) {
     reset = [...card.moved];
     start = card.lesson_args;
-    followed = dependentsOf(definition, withParameter(start, address, value2), path, start);
+    followed = dependentsOf(definition, withWritten(definition, start, address, value2, fail4), path, start);
   }
   const end = followed.args;
   const verdict = definition.valid(end);
   if (verdict !== true)
     fail4("value", verdict.reason);
-  const lessonArgs = dependentsOf(definition, withParameter(card.lesson_args, address, value2), path, card.lesson_args).args;
+  const lessonArgs = dependentsOf(definition, withWritten(definition, card.lesson_args, address, value2, fail4), path, card.lesson_args).args;
   const settled = definition.settle(end, card.frame, lessonArgs);
   const frame = settled.frame, records = [...followed.records, ...settled.records];
   return {
@@ -16154,7 +16331,7 @@ function planLessonSet(definition, card, path, value2, fail4 = throwing) {
       ...card,
       args: end,
       frame,
-      derived: definition.derive(end, frame, lessonArgs),
+      derived: definition.derive(end, frame),
       lesson_args: lessonArgs,
       moved: reset.length ? [] : card.moved.filter((moved) => moved !== path),
       ...records.length || card.settled ? { settled: [...card.settled ?? [], ...records] } : {}
@@ -16197,6 +16374,8 @@ function componentTargetMet(card, path, value2, components = FIRST_PARTY_COMPONE
   } catch {
     return false;
   }
+  if (typeof value2 === "string" && (address.row?.field ?? address.parameter).type === "exact")
+    value2 = heldValue(definition, card.args, address, value2);
   const current = effectiveValue(definition, card.args, address, card.frame);
   if (typeof current === "number" && typeof value2 === "number") {
     const limits21 = definition.limits(card.args, card.frame, address);
@@ -16209,8 +16388,8 @@ function componentTaskStart(card, earlierTargets, components = FIRST_PARTY_COMPO
   const definition = componentDefinition(card.component, "component", throwing, components);
   let args = structuredClone(card.lesson_args);
   for (const target of earlierTargets)
-    args = withParameter(args, parameterAddress(definition.signature, args, target.parameter), target.value);
-  return { ...card, args, derived: definition.derive(args, card.frame, card.lesson_args), moved: [] };
+    args = withWritten(definition, args, parameterAddress(definition.signature, args, target.parameter), target.value);
+  return { ...card, args, derived: definition.derive(args, card.frame), moved: [] };
 }
 function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPONENTS) {
   const definition = componentDefinition(card.component, "component", throwing, components);
@@ -16227,6 +16406,14 @@ function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPO
   } catch (error) {
     return { code: "type", reason: error.message };
   }
+  const written2 = value2;
+  if (typeof value2 === "string" && (address.row?.field ?? address.parameter).type === "exact") {
+    try {
+      value2 = parameterValue(withWritten(definition, card.args, address, value2, throwing), address);
+    } catch (error) {
+      return { code: "type", reason: error.message };
+    }
+  }
   const limits21 = definition.limits(card.args, card.frame, address);
   if (!limits21)
     return { code: "range", reason: `The learner cannot change '${address.path}' on this card` };
@@ -16241,7 +16428,7 @@ function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPO
   if (verdict !== true)
     return { code: "invalid", reason: verdict.reason };
   if (componentTargetMet(card, address.path, value2, components))
-    return { code: "already", reason: `The card already shows ${JSON.stringify(value2)} for '${address.path}' where the task opens` };
+    return { code: "already", reason: `The card already shows ${JSON.stringify(written2)} for '${address.path}' where the task opens` };
   return true;
 }
 
@@ -26112,10 +26299,10 @@ var GUIDES = {
   "math/fraction_parts@1": "\u5206\u6570\u7684\u90E8\u5206\uFF1A\u4E00\u4E2A\u5206\u6570\u753B\u5728\u4E00\u5230\u516D\u4E2A\u4E00\u6837\u5927\u7684\u6574\u4F53\u4E0A\uFF08shape\uFF1Abar \u662F\u957F\u6761\uFF0Ccircle \u662F\u5706\uFF0Crectangle \u662F\u5206\u6210\u51E0\u884C\u51E0\u5217\u7684\u957F\u65B9\u5F62\uFF09\uFF0C\u6BCF\u4E2A\u6574\u4F53\u662F\u8FDE\u7EED\u7684\u4E00\u4E2A\u4E1C\u897F\uFF0C\u4E0D\u662F\u4E00\u7EC4\u5206\u5F00\u7684\u7269\u4F53\uFF1B\u6BCF\u4E2A\u6574\u4F53\u5E73\u5747\u5206\u6210 denominator \u4EFD\uFF08denominator \u6700\u5927 12\uFF09\uFF0C\u4ECE\u7B2C\u4E00\u4E2A\u6574\u4F53\u8D77\u6D82 numerator \u4EFD\uFF1Bnumerator \u6BD4 denominator \u5927\u65F6\u7A0B\u5E8F\u753B\u51FA\u51E0\u4E2A\u6574\u4F53\uFF08\u6700\u591A 6 \u4E2A\uFF1Anumerator \u6700\u591A\u662F denominator \u7684 6 \u500D\uFF09\uFF1Blabel \u662F\u4E00\u4E2A\u6574\u4F53\u662F\u4EC0\u4E48\uFF08\u5982\u6BD4\u8428\uFF09\uFF0C\u5199\u5728\u56FE\u7684\u4E0A\u9762\uFF1Bsplit \u628A\u6BCF\u4E00\u4EFD\u518D\u5E73\u5747\u5206\u6210\u51E0\u4EFD\uFF0C\u6D82\u7684\u9762\u79EF\u4E0D\u53D8\uFF0C\u5982 3/4 \u6BCF\u4EFD\u518D\u5206\u6210 2 \u4EFD\u662F 6/8\uFF0C\u4E00\u4E2A\u6574\u4F53\u6700\u591A 24 \u4EFD\uFF1Bas_mixed \u65F6\u5199\u6210\u5E26\u5206\u6570\uFF087/4 \u5199\u6210 1 3/4\uFF0C8/4 \u5199\u6210 2\uFF09\uFF1B\u56FE\u4E0B\u7AD6\u7740\u5199\u51FA\u5206\u6570\uFF0C\u518D\u5206\u65F6\u5199 3/4 = 6/8\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u5206\u6570\u3001\u5E26\u5206\u6570\u548C\u518D\u5206\u540E\u7684\u5206\u6570\uFF1B\u4E00\u4E2A\u96C6\u5408\u7684\u51E0\u5206\u4E4B\u51E0\uFF0812 \u4E2A\u82F9\u679C\u7684 2/3\uFF09\u7528 share\uFF0C\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u51E0\u5206\u4E4B\u51E0\uFF0864 \u5143\u7684 3/8\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5206\u5B50\u3001\u5206\u6BCD\u3001\u6BCF\u4EFD\u518D\u5206\u6210\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u6210\u5E26\u5206\u6570\u3001\u5199\u51FA\u5206\u6570\u3002",
   "math/fraction_strips@1": "\u5206\u6570\u6761\uFF1A\u4E24\u5230\u56DB\u4E2A\u5206\u6570\uFF08strips \u7684\u5404\u884C\uFF1Anumerator\u3001denominator\uFF0Clabel \u5199\u5728\u6761\u7684\u5DE6\u8FB9\uFF0C\u5199\u8FD9\u6761\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u5B89\u5A1C\u7684\u5F69\u5E26\uFF1B\u6761\u7684\u5206\u6570\u7531\u7A0B\u5E8F\u5199\u5728\u53F3\u8FB9\uFF0C\u53EA\u662F\u4E00\u4E2A\u5206\u6570\u7684 label \u4E0D\u753B\uFF09\uFF0C\u6BCF\u4E2A\u753B\u5728\u4E00\u6761\u4E00\u6837\u957F\u7684\u6761\u4E0A\uFF08\u90FD\u662F\u540C\u4E00\u4E2A\u6574\u4F53\uFF09\uFF0C\u4ECE\u4E0A\u5F80\u4E0B\uFF0C\u7167\u8BFE\u7684\u987A\u5E8F\uFF0C\u4ECE\u5DE6\u6D82 numerator \u4EFD\uFF1B\u6BCF\u6761\u6700\u591A\u4E00\u4E2A\u6574\u4F53\uFF08numerator \u4E0D\u5927\u4E8E denominator\uFF09\uFF0C\u5206\u6BCD\u6700\u5927 12\uFF1Bcommon_unit \u65F6\u6BCF\u6761\u6309\u5404\u5206\u6BCD\u7684\u6700\u5C0F\u516C\u500D\u6570\u518D\u5206\uFF0C\u6761\u53F3\u8FB9\u5199\u51FA 2/3 = 4/6\uFF0C\u6700\u5C0F\u516C\u500D\u6570\u4E0D\u80FD\u5927\u4E8E 24\uFF1B\u6761\u4E0B\u9762\u4ECE\u5C0F\u5230\u5927\u5199\u51FA\u8FD9\u4E9B\u5206\u6570\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF08\u5982 1/5 < 1/3 < 1/2\u30012/3 = 4/6\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u7167\u8BFE\u7684\u987A\u5E8F\u5199\uFF0C\u4E2D\u95F4\u662F\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u5927\u5C0F\u987A\u5E8F\u3001\u54EA\u4E9B\u76F8\u7B49\u548C\u516C\u5206\u6BCD\uFF1B\u7B49\u503C\u7684\u6BD4\u7528 ratio_table\uFF0C\u6570\u8F74\u4E0A\u7684\u70B9\u7528\u6570\u8F74\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u6761\u7684\u5206\u5B50\u548C\u5206\u6BCD\uFF0C\u6216\u662F\u5426\u901A\u5206\u3001\u5199\u51FA\u6BD4\u8F83\u3002",
   "math/hundred_grid@1": "\u767E\u683C\u56FE\uFF1A\u4E00\u4E2A\u5206\u6210 100 \u5C0F\u683C\u7684\u65B9\u5757\uFF0Cshaded \u662F\u6D82\u7684\u5C0F\u683C\u6570\uFF080 \u5230 200\uFF0C\u8D85\u8FC7 100 \u753B\u7B2C\u4E8C\u4E2A\u65B9\u5757\uFF09\uFF1Bunit \u662F tenths \u65F6\u65B9\u5757\u5206\u6210 10 \u5217\uFF0Cshaded \u662F\u6D82\u7684\u5217\u6570\uFF080 \u5230 20\uFF09\uFF1B\u4E00\u5217\u4E00\u5217\u4ECE\u5DE6\u4E0A\u5F80\u4E0B\u6D82\uFF1B\u65B9\u5757\u4E0B\u9762\u5199\u51FA\u6253\u5F00\u7684\u51E0\u79CD\u5F62\u5F0F\uFF0C\u7528 = \u8FDE\u8D77\u6765\uFF1Ashow_fraction \u5199\u5206\u6570\u548C\u6700\u7B80\u5206\u6570\uFF08\u5982 35/100 = 7/20\uFF09\uFF0Cshow_decimal \u5199\u5C0F\u6570\uFF080.35\uFF09\uFF0Cshow_percent \u5199\u767E\u5206\u6570\uFF0835%\uFF09\uFF08show_fraction \u548C show_decimal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u548C\u767E\u5206\u6570\uFF1B\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u767E\u5206\u4E4B\u51E0\uFF0880 \u7684 35%\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6D82\u51E0\u683C\uFF0C\u6216\u5199\u51FA\u54EA\u51E0\u79CD\u5F62\u5F0F\uFF1B\u8BFE\u4E2D\u4E5F\u53EF\u4EE5\u628A unit \u6362\u6210\u53E6\u4E00\u79CD\uFF0C\u7A0B\u5E8F\u628A shaded \u6362\u6210\u65B0\u5355\u4F4D\u91CC\u7684\u540C\u4E00\u4E2A\u91CF\uFF086 \u5217\u53D8\u6210 60 \u5C0F\u683C\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u7684 shaded \u662F\u65B0\u5355\u4F4D\u7684\u6570\uFF1B\u53EA\u6362 unit \u65F6\u91CF\u4E0D\u53D8\uFF0C\u6240\u4EE5\u91CF\u5728\u65B0\u5355\u4F4D\u91CC\u4E0D\u662F\u6574\u6570\u65F6\u4E0D\u80FD\u53EA\u6362 unit\uFF0835 \u5C0F\u683C\u662F 3.5 \u5217\uFF0C\u4E0D\u80FD\u53EA\u6362\u6210\u5341\u5206\u4E4B\u4E00\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u51FA\u65B0\u5355\u4F4D\u91CC\u7684 shaded \u5C31\u80FD\u6362\uFF08\u6362\u6210 tenths\u3001shaded \u5199 3\uFF1A3 \u5217\uFF09\uFF1B\u5B66\u751F\u4E0D\u80FD\u6362 unit\uFF1B\u7EC3\u4E60\u7684\u76EE\u6807\u662F shaded \u65F6\uFF0C\u8FD9\u4E2A\u76EE\u6807\u7531 number \u548C unit \u4E00\u8D77\u5199\u51FA\uFF1Anumber \u662F\u8981\u6D82\u7684\u4E2A\u6570\uFF0Cunit \u662F\u8FD9\u4E2A\u4E2A\u6570\u6570\u7684\u662F\u5341\u5206\u4E4B\u4E00\uFF08tenths\uFF09\u8FD8\u662F\u767E\u5206\u4E4B\u4E00\uFF08hundredths\uFF09\uFF0C\u7A0B\u5E8F\u628A\u5B83\u6362\u6210\u7EC3\u4E60\u6253\u5F00\u65F6\u5361\u7247\u7684\u5355\u4F4D\uFF08number 4\u3001unit tenths \u5728\u767E\u5206\u4E4B\u4E00\u7684\u5361\u7247\u4E0A\u662F 40\uFF09\u3002",
-  "math/number_line_steps@1": "\u6570\u8F74\u5206\u6B65\uFF1A\u4E00\u6761\u6570\u8F74\u4E0A\u4ECE\u8D77\u70B9\u8D70\u4E00\u5230\u56DB\u6B65\uFF0C\u6BCF\u6B65\u81EA\u5DF1\u7684\u6570\uFF08moves \u7684\u5404\u884C\uFF1Aby \u6B63\u6570\u662F\u52A0\u3001\u8D1F\u6570\u662F\u51CF\uFF0C\u4E0D\u4E3A 0\uFF1Blabel \u662F\u8FD9\u4E00\u6B65\u7684\u540D\u5B57\uFF0C\u5982\u300C\u6574\u5341\u300D\uFF0C\u4E0D\u5199\u65F6\u7A0B\u5E8F\u5199\u51FA +5\u3001\u22123\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\u6570\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u548C\u5404\u6B65\uFF0838 + 5\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u5404\u4E2A\u843D\u70B9\u548C\u7EC8\u70B9\uFF1Bstart \u65F6\u9898\u76EE\u7ED9\u7EC8\u70B9\u548C\u5404\u6B65\uFF08? + 3 = 8\uFF09\uFF0C\u7A0B\u5E8F\u5012\u7740\u7B97\u8D77\u70B9\uFF1Bmove \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u548C\u7EC8\u70B9\uFF08\u4ECE 5 \u6570\u5230 12\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u8FD9\u4E00\u6B65\uFF0C\u4E0D\u5199 moves\uFF1Bstart \u5C5E\u4E8E end \u548C move\uFF0Cend \u5C5E\u4E8E start \u548C move\uFF0Cmoves \u5C5E\u4E8E end \u548C start\uFF1Bvia \u662F next_ten \u65F6\u8D8A\u8FC7\u6574\u5341\u7684\u4E00\u6B65\u753B\u6210\u4E24\u8DF3\uFF0C\u5148\u5230\u8FD9\u4E2A\u6574\u5341\u518D\u8DF3\u5269\u4E0B\u7684\uFF0838 + 5 \u753B\u6210 38 \u2192 40 \u2192 43\uFF09\uFF0Cnext_whole \u65F6\u5728\u6574\u6570\u5904\u4E00\u6837\u62C6\uFF0C\u62C6\u5F00\u7684\u4E24\u8DF3\u7531\u7A0B\u5E8F\u7B97\uFF1Bunit \u662F\u6BCF\u4E2A\u6570\u5199\u5728\u4EC0\u4E48\u5355\u4F4D\u4E0A\uFF1A1 \u662F\u6574\u6570\uFF0C0.1\u30010.01\u30010.001 \u662F\u5C0F\u6570\uFF0C1/2 \u5230 1/24 \u662F\u8FD9\u4E2A\u5206\u6BCD\u7684\u5206\u6570\uFF0C\u6BCF\u4E2A\u6570\u662F\u5B83\u7684\u6574\u6570\u500D\uFF08\u4E09\u5206\u4E4B\u4E00\u5199 0.3333\u3001unit 1/3\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1B\u56FE\u4E0B\u5199\u51FA\u7B97\u5F0F\uFF0838 + 2 + 3 = 43\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u6570\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u843D\u70B9\u3001\u7EC8\u70B9\u548C\u7B97\u5F0F\uFF1B\u7B49\u8DDD\u7684\u8DF3\uFF083 \u8DF3\u6BCF\u8DF3 4\uFF09\u7528 number_line_skips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8D77\u70B9\u3001\u7EC8\u70B9\u3001\u6BCF\u4E00\u6B65\u7684\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
-  "math/number_line_skips@1": "\u6570\u8F74\u7B49\u8DDD\u8DF3\uFF1A\u4ECE\u8D77\u70B9\uFF08start\uFF0C\u9ED8\u8BA4 0\uFF09\u4E00\u8DF3\u4E00\u8DF3\u7B49\u8DDD\u5730\u8DF3\uFF0C\u6BCF\u8DF3 size\uFF08\u5927\u4E8E 0\uFF09\uFF0C\u8DF3 count \u6B21\uFF081 \u5230 24\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\u6570\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u6BCF\u8DF3\u591A\u5C11\u548C\u8DF3\u51E0\u6B21\uFF084 \u8DF3\u6BCF\u8DF3 3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u7EC8\u70B9\u548C\u6BCF\u4E2A\u843D\u70B9\uFF0Cdirection \u5199\u5F80\u524D\uFF08forward\uFF0C\u52A0\uFF09\u8FD8\u662F\u5F80\u56DE\uFF08back\uFF0C\u51CF\uFF09\uFF1Bcount \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u3001\u7EC8\u70B9\u548C\u6BCF\u8DF3\u591A\u5C11\uFF08\u4ECE 0 \u5230 12 \u6BCF\u8DF3 3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u8DF3\u51E0\u6B21\uFF0C\u7EC8\u70B9\u4E0D\u662F\u6574\u8DF3\u65F6\u753B\u51FA\u6574\u8DF3\u518D\u753B\u5269\u4E0B\u7684\u4E00\u6BB5\uFF0C\u5199\u51FA\u4F59\u6570\uFF0814 \xF7 3 = 4 \u4F59 2\uFF09\uFF0C\u7EC8\u70B9\u5728\u8D77\u70B9\u5DE6\u8FB9\u65F6\u5F80\u56DE\u8DF3\uFF1Bsize \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u3001\u7EC8\u70B9\u548C\u8DF3\u51E0\u6B21\uFF0812 \u5206 4 \u8DF3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u6BCF\u8DF3\u591A\u5C11\uFF0C\u4E0D\u662F\u6574\u6570\u65F6\u7167\u6837\u51C6\u786E\u5730\u7B97\uFF087 \u5206 3 \u8DF3\u6BCF\u8DF3 7/3\uFF09\uFF0C\u523B\u5EA6\u8DDF\u7740\u8FD9\u4E2A\u6570\uFF1Bsize \u5C5E\u4E8E end \u548C count\uFF0Ccount \u5C5E\u4E8E end \u548C size\uFF0Cend \u5C5E\u4E8E count \u548C size\uFF0Cdirection \u53EA\u5C5E\u4E8E end\uFF1Bunit \u662F\u6BCF\u4E2A\u6570\u5199\u5728\u4EC0\u4E48\u5355\u4F4D\u4E0A\uFF081\u30010.1\u30010.01\u30010.001\uFF0C\u6216 1/2 \u5230 1/24 \u7684\u5206\u6570\uFF09\uFF0C\u6BCF\u4E2A\u6570\u662F\u5B83\u7684\u6574\u6570\u500D\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1B\u56FE\u4E0B\u5199\u51FA\u4E58\u6CD5\u6216\u9664\u6CD5\uFF084 \xD7 3 = 12\u300112 \xF7 3 = 4\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u6570\u5199\u6210\u300C?\u300D\uFF0C\u8DF3\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u843D\u70B9\u3001\u7EC8\u70B9\u3001\u8DF3\u7684\u6B21\u6570\u3001\u6BCF\u8DF3\u591A\u5C11\u548C\u4F59\u6570\uFF1B\u6BCF\u6B65\u4E0D\u4E00\u6837\u7684\u8DEF\u7EBF\u7528 number_line_steps\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8D77\u70B9\u3001\u6BCF\u8DF3\u591A\u5C11\u3001\u8DF3\u51E0\u6B21\u3001\u7EC8\u70B9\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
-  "math/number_line_points@1": "\u6570\u8F74\u4E0A\u7684\u51E0\u4E2A\u6570\uFF1A\u4E24\u5230\u516B\u4E2A\u6570\u5404\u753B\u4E00\u4E2A\u70B9\u5728\u540C\u4E00\u6761\u6570\u8F74\u4E0A\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0Cunit \u662F\u5B83\u5199\u5728\u4EC0\u4E48\u5355\u4F4D\u4E0A\u2014\u20141\u30010.1\u30010.01\u30010.001\uFF0C\u6216 1/2 \u5230 1/24 \u7684\u5206\u6570\uFF0Cvalue \u662F\u5B83\u7684\u6574\u6570\u500D\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u4EBA\u540D\u6216\u300C\u4E0D\u53EF\u80FD\u300D\uFF0C\u5199\u5728\u70B9\u4E0A\uFF0C\u4E0D\u5199\u65F6\u5199\u8FD9\u4E2A\u6570\uFF09\uFF1B\u6570\u53EF\u4EE5\u662F\u6574\u6570\u3001\u5C0F\u6570\u3001\u5206\u6570\u6216\u8D1F\u6570\uFF0C\u5355\u4F4D\u53EF\u4EE5\u5404\u4E0D\u76F8\u540C\uFF1B\u523B\u5EA6\u7531\u7A0B\u5E8F\u5B9A\uFF1Bshow \u5199\u7A0B\u5E8F\u518D\u7B97\u51FA\u5E76\u753B\u51FA\u4EC0\u4E48\uFF1Anone \u53EA\u753B\u70B9\uFF0Corder \u5728\u56FE\u4E0B\u4ECE\u5C0F\u5230\u5927\u5199\u51FA\u987A\u5E8F\uFF08\u22123 < 1/2 < 2.5\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF09\uFF0Cgaps \u5728\u6BCF\u4E24\u4E2A\u76F8\u90BB\u7684\u6570\u4E4B\u95F4\u753B\u5F27\u5199\u51FA\u5B83\u4EEC\u7684\u5DEE\uFF0Cfrom_zero \u4ECE 0 \u5230\u6BCF\u4E2A\u6570\u753B\u5F27\u5199\u51FA\u5B83\u5230 0 \u7684\u8DDD\u79BB\uFF1Bzoom \u65F6\u7EBF\u4E0B\u591A\u753B\u4E00\u6761\uFF0C\u628A\u7B2C\u4E00\u4E2A\u6570\u6240\u5728\u7684\u90A3\u4E00\u683C\u653E\u5927\u6210\u5341\u4EFD\uFF080.37 \u5728 0.3 \u5230 0.4 \u4E4B\u95F4\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1Breveal \u5173\u4E0A\u65F6\u987A\u5E8F\u3001\u5DEE\u548C\u8DDD\u79BB\u5199\u6210\u300C?\u300D\uFF0C\u70B9\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u987A\u5E8F\u3001\u6700\u5927\u548C\u6700\u5C0F\u7684\u6570\u3001\u76F8\u90BB\u7684\u5DEE\u548C\u5230 0 \u7684\u8DDD\u79BB\uFF1B\u540C\u4E00\u4E2A\u6570\u7684\u51E0\u79CD\u5199\u6CD5\u7528 number_line_names\uFF0C\u5206\u6570\u6761\u4E0A\u6BD4\u8F83\u5206\u6570\u7528 fraction_strips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
-  "math/number_line_names@1": "\u4E00\u4E2A\u6570\u7684\u51E0\u4E2A\u540D\u5B57\uFF1A\u4E00\u5230\u4E09\u4E2A\u6570\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C0 \u5230 5\uFF1Bunit \u662F\u5B83\u5199\u5728\u4EC0\u4E48\u5355\u4F4D\u4E0A\uFF0C\u5982 6/8 \u5199 0.75\u3001unit 1/8\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF09\uFF0C\u6BCF\u4E2A\u6570\u5728\u6570\u8F74\u4E0A\u753B\u4E00\u4E2A\u70B9\uFF1Blines \u7684\u5404\u884C\u662F\u4E00\u6761\u7EBF\uFF0C\u6BCF\u4E2A\u6574\u6570\u5206\u6210 parts \u4EFD\uFF081 \u5230 24\uFF09\uFF0C\u51E0\u6761\u7EBF\u4E00\u6837\u957F\u3001\u4E0A\u4E0B\u5BF9\u9F50\uFF0C\u6BCF\u4E2A\u6570\u5728\u6BCF\u6761\u7EBF\u4E0A\u90FD\u753B\u4E00\u4E2A\u70B9\uFF0C\u843D\u5728\u523B\u5EA6\u4E0A\u65F6\u5199\u8FD9\u6761\u7EBF\u7684\u5206\u6570\uFF081/2 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\u662F 4/8\uFF09\uFF0C\u4E0D\u5728\u523B\u5EA6\u4E0A\u65F6\uFF081/3 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\uFF09\u70B9\u753B\u5728\u4E24\u4E2A\u523B\u5EA6\u4E4B\u95F4\uFF0C\u4E0D\u5199\u5206\u6570\uFF0C\u4E00\u6761\u7AD6\u7684\u865A\u7EBF\u7A7F\u8FC7\u5404\u6761\u7EBF\u4E0A\u7684\u540C\u4E00\u4E2A\u6570\uFF1B\u4E0D\u5199 lines \u65F6\u4E00\u6761\u7EBF\uFF0C\u523B\u5EA6\u662F\u7B2C\u4E00\u4E2A\u6570\u7684\u5355\u4F4D\uFF1Bas_lowest \u5199\u51FA\u6700\u7B80\u5206\u6570\uFF086/8 = 3/4\uFF09\uFF0Cas_decimal \u5199\u51FA\u5C0F\u6570\uFF080.75\uFF0C\u9664\u4E0D\u5C3D\u65F6\u5199 \u2248 0.333\uFF09\uFF0Cas_percent \u5199\u51FA\u767E\u5206\u6570\uFF0875%\uFF09\uFF0Cmixed \u5199\u51FA\u5E26\u5206\u6570\uFF087/4 = 1 3/4\uFF09\uFF1Breveal \u5173\u4E0A\u65F6\u9664\u4E86\u8BFE\u5199\u51FA\u7684\u90A3\u4E2A\u6570\uFF0C\u5176\u4ED6\u540D\u5B57\u90FD\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u6761\u7EBF\u4E0A\u7684\u5206\u6570\u3001\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u3001\u767E\u5206\u6570\u548C\u5E26\u5206\u6570\uFF1B\u51E0\u4E2A\u4E0D\u540C\u7684\u6570\u6BD4\u5927\u5C0F\u7528 number_line_points\uFF0C\u767E\u683C\u56FE\u4E0A\u7684\u5C0F\u6570\u548C\u767E\u5206\u6570\u7528 hundred_grid\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\u3001\u6BCF\u6761\u7EBF\u5206\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002"
+  "math/number_line_steps@1": "\u6570\u8F74\u5206\u6B65\uFF1A\u4E00\u6761\u6570\u8F74\u4E0A\u4ECE\u8D77\u70B9\u8D70\u4E00\u5230\u56DB\u6B65\uFF0C\u6BCF\u6B65\u81EA\u5DF1\u7684\u6570\uFF08moves \u7684\u5404\u884C\uFF1Aby \u6B63\u6570\u662F\u52A0\u3001\u8D1F\u6570\u662F\u51CF\uFF0C\u4E0D\u4E3A 0\uFF1Blabel \u662F\u8FD9\u4E00\u6B65\u7684\u540D\u5B57\uFF0C\u5982\u300C\u6574\u5341\u300D\uFF0C\u4E0D\u5199\u65F6\u7A0B\u5E8F\u5199\u51FA +5\u3001\u22123\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\u6570\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u548C\u5404\u6B65\uFF0838 + 5\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u5404\u4E2A\u843D\u70B9\u548C\u7EC8\u70B9\uFF1Bstart \u65F6\u9898\u76EE\u7ED9\u7EC8\u70B9\u548C\u5404\u6B65\uFF08? + 3 = 8\uFF09\uFF0C\u7A0B\u5E8F\u5012\u7740\u7B97\u8D77\u70B9\uFF1Bmove \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u548C\u7EC8\u70B9\uFF08\u4ECE 5 \u6570\u5230 12\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u8FD9\u4E00\u6B65\uFF0C\u4E0D\u5199 moves\uFF1Bstart \u5C5E\u4E8E end \u548C move\uFF0Cend \u5C5E\u4E8E start \u548C move\uFF0Cmoves \u5C5E\u4E8E end \u548C start\uFF1Bvia \u662F next_ten \u65F6\u8D8A\u8FC7\u6574\u5341\u7684\u4E00\u6B65\u753B\u6210\u4E24\u8DF3\uFF0C\u5148\u5230\u8FD9\u4E2A\u6574\u5341\u518D\u8DF3\u5269\u4E0B\u7684\uFF0838 + 5 \u753B\u6210 38 \u2192 40 \u2192 43\uFF09\uFF0Cnext_whole \u65F6\u5728\u6574\u6570\u5904\u4E00\u6837\u62C6\uFF0C\u62C6\u5F00\u7684\u4E24\u8DF3\u7531\u7A0B\u5E8F\u7B97\uFF1Bstart\u3001end \u548C by \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0838\u3001-3\u30010.75\u30013/4\u30011 3/4\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\u523B\u5EA6\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1B\u56FE\u4E0B\u5199\u51FA\u7B97\u5F0F\uFF0838 + 2 + 3 = 43\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u6570\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u843D\u70B9\u3001\u7EC8\u70B9\u548C\u7B97\u5F0F\uFF1B\u7B49\u8DDD\u7684\u8DF3\uFF083 \u8DF3\u6BCF\u8DF3 4\uFF09\u7528 number_line_skips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8D77\u70B9\u3001\u7EC8\u70B9\u3001\u6BCF\u4E00\u6B65\u7684\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/number_line_skips@1": "\u6570\u8F74\u7B49\u8DDD\u8DF3\uFF1A\u4ECE\u8D77\u70B9\uFF08start\uFF0C\u9ED8\u8BA4 0\uFF09\u4E00\u8DF3\u4E00\u8DF3\u7B49\u8DDD\u5730\u8DF3\uFF0C\u6BCF\u8DF3 size\uFF08\u5927\u4E8E 0\uFF09\uFF0C\u8DF3 count \u6B21\uFF081 \u5230 24\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\u6570\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u6BCF\u8DF3\u591A\u5C11\u548C\u8DF3\u51E0\u6B21\uFF084 \u8DF3\u6BCF\u8DF3 3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u7EC8\u70B9\u548C\u6BCF\u4E2A\u843D\u70B9\uFF0Cdirection \u5199\u5F80\u524D\uFF08forward\uFF0C\u52A0\uFF09\u8FD8\u662F\u5F80\u56DE\uFF08back\uFF0C\u51CF\uFF09\uFF1Bcount \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u3001\u7EC8\u70B9\u548C\u6BCF\u8DF3\u591A\u5C11\uFF08\u4ECE 0 \u5230 12 \u6BCF\u8DF3 3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u8DF3\u51E0\u6B21\uFF0C\u7EC8\u70B9\u4E0D\u662F\u6574\u8DF3\u65F6\u753B\u51FA\u6574\u8DF3\u518D\u753B\u5269\u4E0B\u7684\u4E00\u6BB5\uFF0C\u5199\u51FA\u4F59\u6570\uFF0814 \xF7 3 = 4 \u4F59 2\uFF09\uFF0C\u7EC8\u70B9\u5728\u8D77\u70B9\u5DE6\u8FB9\u65F6\u5F80\u56DE\u8DF3\uFF1Bsize \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u3001\u7EC8\u70B9\u548C\u8DF3\u51E0\u6B21\uFF0812 \u5206 4 \u8DF3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u6BCF\u8DF3\u591A\u5C11\uFF0C\u4E0D\u662F\u6574\u6570\u65F6\u7167\u6837\u51C6\u786E\u5730\u7B97\uFF087 \u5206 3 \u8DF3\u6BCF\u8DF3 7/3\uFF09\uFF0C\u523B\u5EA6\u8DDF\u7740\u8FD9\u4E2A\u6570\uFF1Bsize \u5C5E\u4E8E end \u548C count\uFF0Ccount \u5C5E\u4E8E end \u548C size\uFF0Cend \u5C5E\u4E8E count \u548C size\uFF0Cdirection \u53EA\u5C5E\u4E8E end\uFF1Bstart\u3001size \u548C end \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0812\u30010.5\u30012/3\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\u523B\u5EA6\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1B\u56FE\u4E0B\u5199\u51FA\u4E58\u6CD5\u6216\u9664\u6CD5\uFF084 \xD7 3 = 12\u300112 \xF7 3 = 4\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u6570\u5199\u6210\u300C?\u300D\uFF0C\u8DF3\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u843D\u70B9\u3001\u7EC8\u70B9\u3001\u8DF3\u7684\u6B21\u6570\u3001\u6BCF\u8DF3\u591A\u5C11\u548C\u4F59\u6570\uFF1B\u6BCF\u6B65\u4E0D\u4E00\u6837\u7684\u8DEF\u7EBF\u7528 number_line_steps\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8D77\u70B9\u3001\u6BCF\u8DF3\u591A\u5C11\u3001\u8DF3\u51E0\u6B21\u3001\u7EC8\u70B9\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/number_line_points@1": "\u6570\u8F74\u4E0A\u7684\u51E0\u4E2A\u6570\uFF1A\u4E24\u5230\u516B\u4E2A\u6570\u5404\u753B\u4E00\u4E2A\u70B9\u5728\u540C\u4E00\u6761\u6570\u8F74\u4E0A\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF08-3\u30010.37\u30011/2\u30011 3/4\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u4EBA\u540D\u6216\u300C\u4E0D\u53EF\u80FD\u300D\uFF0C\u5199\u5728\u70B9\u4E0A\uFF0C\u4E0D\u5199\u65F6\u5199\u8FD9\u4E2A\u6570\uFF09\uFF1B\u6570\u53EF\u4EE5\u662F\u6574\u6570\u3001\u5C0F\u6570\u3001\u5206\u6570\u6216\u8D1F\u6570\uFF0C\u5355\u4F4D\u53EF\u4EE5\u5404\u4E0D\u76F8\u540C\uFF1B\u523B\u5EA6\u7531\u7A0B\u5E8F\u5B9A\uFF1Bshow \u5199\u7A0B\u5E8F\u518D\u7B97\u51FA\u5E76\u753B\u51FA\u4EC0\u4E48\uFF1Anone \u53EA\u753B\u70B9\uFF0Corder \u5728\u56FE\u4E0B\u4ECE\u5C0F\u5230\u5927\u5199\u51FA\u987A\u5E8F\uFF08\u22123 < 1/2 < 2.5\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF09\uFF0Cgaps \u5728\u6BCF\u4E24\u4E2A\u76F8\u90BB\u7684\u6570\u4E4B\u95F4\u753B\u5F27\u5199\u51FA\u5B83\u4EEC\u7684\u5DEE\uFF0Cfrom_zero \u4ECE 0 \u5230\u6BCF\u4E2A\u6570\u753B\u5F27\u5199\u51FA\u5B83\u5230 0 \u7684\u8DDD\u79BB\uFF1Bzoom \u65F6\u7EBF\u4E0B\u591A\u753B\u4E00\u6761\uFF0C\u628A\u7B2C\u4E00\u4E2A\u6570\u6240\u5728\u7684\u90A3\u4E00\u683C\u653E\u5927\u6210\u5341\u4EFD\uFF080.37 \u5728 0.3 \u5230 0.4 \u4E4B\u95F4\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1Breveal \u5173\u4E0A\u65F6\u987A\u5E8F\u3001\u5DEE\u548C\u8DDD\u79BB\u5199\u6210\u300C?\u300D\uFF0C\u70B9\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u987A\u5E8F\u3001\u6700\u5927\u548C\u6700\u5C0F\u7684\u6570\u3001\u76F8\u90BB\u7684\u5DEE\u548C\u5230 0 \u7684\u8DDD\u79BB\uFF1B\u540C\u4E00\u4E2A\u6570\u7684\u51E0\u79CD\u5199\u6CD5\u7528 number_line_names\uFF0C\u5206\u6570\u6761\u4E0A\u6BD4\u8F83\u5206\u6570\u7528 fraction_strips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/number_line_names@1": "\u4E00\u4E2A\u6570\u7684\u51E0\u4E2A\u540D\u5B57\uFF1A\u4E00\u5230\u4E09\u4E2A\u6570\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C0 \u5230 5\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF086/8\u30010.75\u30011 1/2\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF09\uFF0C\u6BCF\u4E2A\u6570\u5728\u6570\u8F74\u4E0A\u753B\u4E00\u4E2A\u70B9\uFF1Blines \u7684\u5404\u884C\u662F\u4E00\u6761\u7EBF\uFF0C\u6BCF\u4E2A\u6574\u6570\u5206\u6210 parts \u4EFD\uFF081 \u5230 24\uFF09\uFF0C\u51E0\u6761\u7EBF\u4E00\u6837\u957F\u3001\u4E0A\u4E0B\u5BF9\u9F50\uFF0C\u6BCF\u4E2A\u6570\u5728\u6BCF\u6761\u7EBF\u4E0A\u90FD\u753B\u4E00\u4E2A\u70B9\uFF0C\u843D\u5728\u523B\u5EA6\u4E0A\u65F6\u5199\u8FD9\u6761\u7EBF\u7684\u5206\u6570\uFF081/2 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\u662F 4/8\uFF09\uFF0C\u4E0D\u5728\u523B\u5EA6\u4E0A\u65F6\uFF081/3 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\uFF09\u70B9\u753B\u5728\u4E24\u4E2A\u523B\u5EA6\u4E4B\u95F4\uFF0C\u4E0D\u5199\u5206\u6570\uFF0C\u4E00\u6761\u7AD6\u7684\u865A\u7EBF\u7A7F\u8FC7\u5404\u6761\u7EBF\u4E0A\u7684\u540C\u4E00\u4E2A\u6570\uFF1B\u4E0D\u5199 lines \u65F6\u4E00\u6761\u7EBF\uFF0C\u523B\u5EA6\u662F\u7B2C\u4E00\u4E2A\u6570\u7684\u5355\u4F4D\uFF1Bas_lowest \u5199\u51FA\u6700\u7B80\u5206\u6570\uFF086/8 = 3/4\uFF09\uFF0Cas_decimal \u5199\u51FA\u5C0F\u6570\uFF080.75\uFF0C\u9664\u4E0D\u5C3D\u65F6\u5199 \u2248 0.333\uFF09\uFF0Cas_percent \u5199\u51FA\u767E\u5206\u6570\uFF0875%\uFF09\uFF0Cmixed \u5199\u51FA\u5E26\u5206\u6570\uFF087/4 = 1 3/4\uFF09\uFF1Breveal \u5173\u4E0A\u65F6\u9664\u4E86\u8BFE\u5199\u51FA\u7684\u90A3\u4E2A\u6570\uFF0C\u5176\u4ED6\u540D\u5B57\u90FD\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u6761\u7EBF\u4E0A\u7684\u5206\u6570\u3001\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u3001\u767E\u5206\u6570\u548C\u5E26\u5206\u6570\uFF1B\u51E0\u4E2A\u4E0D\u540C\u7684\u6570\u6BD4\u5927\u5C0F\u7528 number_line_points\uFF0C\u767E\u683C\u56FE\u4E0A\u7684\u5C0F\u6570\u548C\u767E\u5206\u6570\u7528 hundred_grid\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\u3001\u6BCF\u6761\u7EBF\u5206\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002"
 };
 function routeBEnabled(value2) {
   return value2?.trim() !== "0";
@@ -26184,25 +26371,32 @@ function setFirstOrder(actions, capabilityOf, writtenPhase = () => -1) {
 function routeBComponentOfJevLine(line) {
   return ROUTE_B_COMPONENTS.find((component) => ROUTE_B_NAMES[component] === line);
 }
+var EXACT_TEXT = "a number written as text, as the question writes it: 3, -2, 0.75, 3/4, 1 3/4 (a decimal as written, never mantissa/scale)";
+function modelSignature(capability2) {
+  return routeBDefinition(capability2).signature.filter((parameter) => !parameter.program);
+}
 function parameterText(parameter) {
   const allowed = parameter.allowed ?? {};
   const facts20 = [
-    parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type,
+    parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type === "exact" ? EXACT_TEXT : parameter.type,
     parameter.required ? "required" : parameter.required_when ? `required when ${parameter.required_when.parameter} is ${requiredWhenText(parameter.required_when)}, and belongs to ${requiredWhenValues(parameter.required_when).length > 1 ? "those values" : "that value"} only` : "optional",
     parameter.access === "adjustable" ? "the lesson can change it" : ""
   ].filter(Boolean).join(", ");
-  const fields = parameter.rows ? `; each: ${parameter.rows.fields.map((field) => `${field.name} (${parameterText(field)})`).join("; ")}` : "";
+  const fields = parameter.rows ? `; each: ${parameter.rows.fields.filter((field) => !field.program).map((field) => `${field.name} (${parameterText(field)})`).join("; ")}` : "";
   return `${parameter.meaning} [${facts20}]${fields}`;
 }
 function routeBGuidance(capability2) {
   const signature = componentSignature(routeBDefinition(capability2));
-  const parameters3 = signature.parameters.map((parameter) => `${parameter.name}: ${parameterText(parameter)}`).join(" | ");
+  const parameters3 = signature.parameters.filter((parameter) => !parameter.program).map((parameter) => `${parameter.name}: ${parameterText(parameter)}`).join(" | ");
   return `${GUIDES[capability2]} Parameters: ${parameters3}`;
 }
 function parameterSchema(parameter) {
   switch (parameter.type) {
     case "number":
       return { type: "number" };
+    // A number as the question writes it ("3/4", "0.37"), read by OLL (decision 0039 §2).
+    case "exact":
+      return { type: "string" };
     case "integer":
       return { type: "integer" };
     case "boolean":
@@ -26212,7 +26406,7 @@ function parameterSchema(parameter) {
     case "text":
       return { type: "string" };
     case "rows": {
-      const fields = parameter.rows?.fields ?? [];
+      const fields = (parameter.rows?.fields ?? []).filter((field) => !field.program);
       return {
         type: "array",
         items: {
@@ -26226,10 +26420,10 @@ function parameterSchema(parameter) {
   }
 }
 function routeBSchemaProperties(capability2) {
-  return Object.fromEntries(routeBDefinition(capability2).signature.map((parameter) => [parameter.name, parameterSchema(parameter)]));
+  return Object.fromEntries(modelSignature(capability2).map((parameter) => [parameter.name, parameterSchema(parameter)]));
 }
 function routeBParameterSets(capability2) {
-  const signature = routeBDefinition(capability2).signature;
+  const signature = modelSignature(capability2);
   const conditional = signature.filter((parameter) => parameter.required_when);
   if (!conditional.length) return void 0;
   const choices = new Set(conditional.map((parameter) => parameter.required_when.parameter));
@@ -26250,10 +26444,10 @@ function routeBParameterSets(capability2) {
 function routeBRequiredParameters(capability2, written2) {
   const sets = routeBParameterSets(capability2);
   const set2 = sets?.sets.find((each) => each.value === written2[sets.choice]);
-  return set2 ? set2.required : routeBDefinition(capability2).signature.filter((parameter) => parameter.required).map((parameter) => parameter.name);
+  return set2 ? set2.required : modelSignature(capability2).filter((parameter) => parameter.required).map((parameter) => parameter.name);
 }
 function routeBRecipe(capability2) {
-  const signature = routeBDefinition(capability2).signature;
+  const signature = modelSignature(capability2);
   const names = signature.map((parameter) => parameter.name);
   return {
     parts: [],
@@ -26276,7 +26470,35 @@ function routeBPlugin(capability2) {
 }
 var ROUTE_B_SETS = "sets";
 var ROUTE_B_PRACTICE = "component_activities";
-var ROUTE_B_VALUE_FIELDS = { number: "number", integer: "number", boolean: "on", choice: "choice" };
+var ROUTE_B_VALUE_FIELDS = { number: "number", integer: "number", exact: "number_text", boolean: "on", choice: "choice" };
+var ROUTE_B_VALUE_FIELD_NAMES = ["number", "on", "choice", "number_text"];
+function routeBArgsNow(capability2, args) {
+  if (!isRouteBCapability(capability2) || !routeBTakesNumberText(capability2)) return args;
+  const definition = routeBDefinition(capability2);
+  const text6 = (path, value2) => definition.written?.text(args, path) ?? value2;
+  const out = {};
+  for (const parameter of definition.signature) {
+    if (parameter.program || !(parameter.name in args)) continue;
+    const value2 = args[parameter.name];
+    if (parameter.type === "exact") out[parameter.name] = text6(parameter.name, value2);
+    else if (parameter.type === "rows" && Array.isArray(value2)) {
+      out[parameter.name] = value2.map((row) => Object.fromEntries(Object.entries(row).flatMap(([field, each]) => {
+        const declared = parameter.rows?.fields.find((candidate) => candidate.name === field);
+        if (declared?.program) return [];
+        return [[field, declared?.type === "exact" ? text6(`${parameter.name}.${String(row.name)}.${field}`, each) : each]];
+      })));
+    } else out[parameter.name] = value2;
+  }
+  return out;
+}
+function routeBTakesNumberText(capability2) {
+  if (!isRouteBCapability(capability2)) return false;
+  return routeBDefinition(capability2).signature.some((parameter) => parameter.type === "exact" || parameter.rows?.fields.some((field) => field.type === "exact"));
+}
+function routeBWrittenValue(type, item) {
+  const value2 = item[ROUTE_B_VALUE_FIELDS[type]];
+  return value2 === void 0 && type === "exact" ? item.number : value2;
+}
 function routeBParameterType(capability2, address) {
   const [name, row, field, ...rest] = address.split(".");
   const parameter = routeBDefinition(capability2).signature.find((each) => each.name === name);
@@ -26307,7 +26529,7 @@ function routeBLearnerRange(capability2, card) {
       continue;
     }
     if (!limits21 || limits21.type === "boolean") continue;
-    range[path] = limits21.type === "number" ? { from: limits21.min, to: limits21.max, step: limits21.step } : limits21.type === "integer" ? { from: limits21.min, to: limits21.max, step: 1 } : { choices: [...limits21.choices] };
+    range[path] = limits21.type === "number" ? limits21.written ? { from: limits21.written.min, to: limits21.written.max, step: limits21.written.step } : { from: limits21.min, to: limits21.max, step: limits21.step } : limits21.type === "integer" ? { from: limits21.min, to: limits21.max, step: 1 } : { choices: [...limits21.choices] };
   }
   return range;
 }
@@ -30166,7 +30388,7 @@ function resolveLessonPlan(value2, options = {}) {
           if (!action.parts || typeof action.parts !== "object" || Array.isArray(action.parts)) fail3("LESSON_PLAN_ACTION", `${itemPath}.parts`, "the parts the moment adds to the card");
           optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "set") {
-          allowedKeys(action, ["action", "card", "parameter", "number", "on", "choice", "timing"], itemPath);
+          allowedKeys(action, ["action", "card", "parameter", "number", "on", "choice", "number_text", "timing"], itemPath);
           validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
           if (typeof action.parameter !== "string") fail3("LESSON_PLAN_ACTION", `${itemPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
           optionalTiming(action.timing, `${itemPath}.timing`);
@@ -30250,7 +30472,7 @@ function resolveLessonPlan(value2, options = {}) {
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         for (const [name, property] of Object.entries(declared ?? {})) validateCardPracticeField(activity[name], property, name, `${activityPath}.${name}`);
       } else if (activity.kind === "component_target") {
-        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", ...ROUTE_B_TARGET_TERM_NAMES, "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
+        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "number_text", ...ROUTE_B_TARGET_TERM_NAMES, "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
         if (activity.invitation !== void 0) nonEmptyString(activity.invitation, `${activityPath}.invitation`, 480);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         if (typeof activity.parameter !== "string") fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
@@ -34529,7 +34751,7 @@ function compileLessonPlan(value2, options = {}) {
           const type = routeBParameterType(entry.capability, item.parameter);
           if (!type) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
           const field = ROUTE_B_VALUE_FIELDS[type];
-          const value3 = item[field];
+          const value3 = routeBWrittenValue(type, item);
           if (value3 === void 0) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
           const PHASES3 = ["before_speech", "during_speech", "after_speech"];
           const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
@@ -34554,7 +34776,7 @@ function compileLessonPlan(value2, options = {}) {
           if (alone !== void 0 && partnerOffset !== void 0) {
             const partner = moment.actions[partnerOffset];
             const partnerType = routeBParameterType(entry.capability, partner.parameter);
-            const partnerValue = partnerType ? partner[ROUTE_B_VALUE_FIELDS[partnerType]] : void 0;
+            const partnerValue = partnerType ? routeBWrittenValue(partnerType, partner) : void 0;
             const before = entry.card.args[item.parameter] ?? definition.signature.find((each) => each.name === item.parameter)?.default;
             const countBefore = entry.card.args[partner.parameter];
             let first;
@@ -34732,7 +34954,7 @@ function compileLessonPlan(value2, options = {}) {
           return;
         }
         const field = ROUTE_B_VALUE_FIELDS[type];
-        const value3 = activity[field];
+        const value3 = routeBWrittenValue(type, activity);
         if (value3 === void 0) {
           leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`);
           return;
@@ -35464,6 +35686,7 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
     }
   }
   const componentPositions = bootstrapPermissive ? allowedCapabilities.some(isRouteBCapability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [] : (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex && visual.use_sections.includes(sectionIndex) ? [index + 1] : []);
+  const numberText = (capabilities) => capabilities.some(routeBTakesNumberText) ? { number_text: { type: "string" } } : {};
   if (componentPositions.length) {
     moves[ROUTE_B_SETS] = {
       type: "array",
@@ -35473,7 +35696,8 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
         parameter: { type: "string" },
         number: { type: "number" },
         on: { type: "boolean" },
-        choice: { type: "string" }
+        choice: { type: "string" },
+        ...numberText(bootstrapPermissive ? allowedCapabilities : componentPositions.map((position) => outline.course_visuals[position - 1].capability))
       }, ["course_visual", "parameter"])
     };
   }
@@ -35489,6 +35713,7 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
+        ...numberText(drawnComponents.map((position) => outline.course_visuals[position - 1].capability)),
         ...targetTermsSchema(routeBTargetTerms(drawnComponents.map((position) => outline.course_visuals[position - 1].capability))),
         ...componentTargetWordsSchema(),
         ...last ? { invitation: { type: "string" } } : {}
@@ -35781,17 +36006,17 @@ function answerActivitiesSchema() {
     }, ["prompt", "answer", "check", "hints"])
   };
 }
-function buildLessonPlanPracticeJsonSchema(componentPositions = [], withAnswers = true, terms = {}) {
+function buildLessonPlanPracticeJsonSchema(componentPositions = [], withAnswers = true, terms = {}, numberText = false) {
   if (!componentPositions.length) return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
-  return vertexCompatible(practiceShape(componentPositions, withAnswers, terms));
+  return vertexCompatible(practiceShape(componentPositions, withAnswers, terms, numberText));
 }
-function coerceLessonPlanPracticeModelNumbers(value2, componentPositions, drops, withAnswers = true, terms = {}) {
-  return coerceModelNumbers(value2, practiceShape(componentPositions, withAnswers, terms), "$lessonPlanPractice", drops);
+function coerceLessonPlanPracticeModelNumbers(value2, componentPositions, drops, withAnswers = true, terms = {}, numberText = false) {
+  return coerceModelNumbers(value2, practiceShape(componentPositions, withAnswers, terms, numberText), "$lessonPlanPractice", drops);
 }
 function targetTermsSchema(terms) {
   return Object.fromEntries(Object.entries(terms).map(([name, choices]) => [name, { type: "string", enum: choices }]));
 }
-function practiceShape(componentPositions, withAnswers = true, terms = {}) {
+function practiceShape(componentPositions, withAnswers = true, terms = {}, numberText = false) {
   return object({
     ...withAnswers ? { answer_activities: answerActivitiesSchema() } : {},
     [ROUTE_B_PRACTICE]: {
@@ -35803,6 +36028,8 @@ function practiceShape(componentPositions, withAnswers = true, terms = {}) {
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
+        // A number line's number written as text (OLL decision 0039 §2), only where such a card is stated.
+        ...numberText ? { number_text: { type: "string" } } : {},
         ...targetTermsSchema(terms),
         ...componentTargetWordsSchema()
       }, ["course_visual", "parameter", "goal"])
@@ -36334,7 +36561,12 @@ var ROUTE_B_PARAMETER_LINE = `- \u7EC4\u4EF6\u7684 content.parameters \u6309\u5B
 var ROUTE_B_SETS_LINE = `- sets \u6539\u53D8\u677F\u4E0A\u4E00\u5F20\u7EC4\u4EF6\u5361\u7247\u7684\u4E00\u4E2A\u53C2\u6570\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u662F\u53C2\u6570\u7684\u540D\u5B57\uFF08\u5217\u8868\u4E2D\u4E00\u884C\u7684\u4E00\u4E2A\u5B57\u6BB5\u5199 \u5217\u8868\u540D.\u884C\u540D.\u5B57\u6BB5\u540D\uFF0C\u5982 rows.r2.value\uFF09\uFF0C\u503C\u6309\u53C2\u6570\u7684\u7C7B\u578B\u5199\u5728 number\uFF08\u6570\uFF09\u3001on\uFF08true/false\uFF09\u6216 choice\uFF08\u9009\u9879\uFF09\u4E2D\u3002\u6570\u9010\u6E10\u53D8\u5230\u65B0\u503C\uFF0C\u5176\u4F59\u7ACB\u5373\u5207\u6362\uFF1B\u8FDE\u7EED\u6F14\u793A\u627F\u63A5\u5361\u7247\u6B64\u523B\u7684\u53C2\u6570\uFF1B\u503C\u5DF2\u662F\u6B64\u523B\u7684\u503C\u5219\u4E0D\u5199\u3002visuals_for_section \u91CC\u5361\u7247\u7684 now \u662F\u5B83\u6B64\u523B\u7684\u53C2\u6570\u3002`;
 var ROUTE_B_PRACTICE_LINE = `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002\u8BFE\u540E\u7EC3\u4E60\u4E0D\u662F\u6BCF\u8282\u90FD\u8981\u6709\uFF1B\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u5728 component_activities\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u548C\u503C\u7684\u5199\u6CD5\u4E0E sets \u76F8\u540C\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF1B\u7EC3\u4E60\u6253\u5F00\u65F6\uFF0C\u7A0B\u5E8F\u5728\u5361\u7247\u7684\u63A7\u4EF6\u91CC\u6807\u51FA\u8981\u6539\u7684\u90A3\u4E00\u9879\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002visuals_for_section \u91CC\u5361\u7247\u7684 learner_range \u662F\u5B66\u751F\u6B64\u523B\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002`;
 var ROUTE_B_INVITATION_LINE = `- component_activities \u7684 invitation \u662F\u8FD9\u9053\u7EC3\u4E60\u7684\u4E00\u53E5\u8BFE\u540E\u9080\u8BF7\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u2026\u2026\u201D\uFF09\uFF0C\u53EA\u8BF4\u8981\u505A\u7684\u9898\uFF0C\u4E0D\u8BF4\u63A7\u4EF6\u6216\u600E\u4E48\u64CD\u4F5C\uFF1B\u7EC3\u4E60\u6210\u7ACB\u65F6\uFF0C\u7A0B\u5E8F\u628A\u5B83\u63A5\u5728\u672C\u8282\u6700\u540E\u4E00\u4E2A moment \u7684\u65C1\u767D\u4E4B\u540E\u3002`;
-var routeBSectionPrompt = (last) => [
+var ROUTE_B_NUMBER_TEXT_LINE = `- \u7EC4\u4EF6\u8BF4\u660E\u91CC\u5199\u6210\u6587\u5B57\u7684\u6570\uFF08a number written as text\uFF09\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\uFF08"3/4"\u3001"6/8"\u3001"0.37"\u3001"-1.5"\u3001"1 3/4"\uFF09\uFF0C\u5C0F\u6570\u7167\u5199\uFF0C\u4E0D\u7528 mantissa/scale\uFF1Bsets \u548C component_activities \u91CC\u8FD9\u6837\u7684\u53C2\u6570\u7684\u503C\u5199\u5728 number_text \u4E2D\u3002`;
+var offersNumberText = (offered) => offered.some(routeBTakesNumberText);
+var withNumberText = (prompt, numberText) => numberText ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `
+${ROUTE_B_NUMBER_TEXT_LINE}
+\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`) : prompt;
+var routeBSectionPrompt = (last, numberText = false) => [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
@@ -36342,6 +36574,7 @@ var routeBSectionPrompt = (last) => [
   `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
   `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
   ROUTE_B_SETS_LINE,
+  ...numberText ? [ROUTE_B_NUMBER_TEXT_LINE] : [],
   ROUTE_B_PRACTICE_LINE,
   ...last ? [ROUTE_B_INVITATION_LINE] : [],
   `- \u601D\u8003\u9898\u8BFE\u4E2D\u53EA\u95EE\u4E0D\u7B54\uFF1B\u9898\u4E0E\u53C2\u8003\u7B54\u6848\u5199\u5165 reflection_activities\uFF0C\u8BFE\u540E\u4EE5\u6536\u8D77\u7684\u7B54\u6848\u5361\u7247\u51FA\u73B0\u3002`,
@@ -36349,7 +36582,7 @@ var routeBSectionPrompt = (last) => [
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].join("\n");
 var ROUTE_B_KEYED_PARAMETER_LINE = `- visual_creates \u7684 content \u4E2D\u6BCF\u4E2A\u5B57\u6BB5\u540D\u662F\u4E00\u4E2A\u7EC4\u4EF6\u7684\u540D\u79F0\uFF0C\u4E0E outline.course_visuals \u7684 required_features \u4E2D\u7684\u540D\u79F0\u76F8\u540C\uFF1B\u753B\u9762\u7684\u53C2\u6570\u5199\u5728\u5B83\u6240\u7528\u7EC4\u4EF6\u540D\u79F0\u7684\u5B57\u6BB5\u4E2D\uFF0C\u6309\u8BE5\u7EC4\u4EF6\u7684\u8BF4\u660E\uFF08Parameters\uFF09\u5199\uFF1A\u5FC5\u9700\u7684\u90FD\u5199\uFF0C\u53EF\u9009\u7684\u9700\u8981\u65F6\u624D\u5199\uFF1B\u4E0D\u5199\u8BF4\u660E\u91CC\u6CA1\u6709\u7684\u53C2\u6570\u3002\u5217\u8868\u53C2\u6570\uFF08a list\uFF0C\u5982 rows\uFF09\u4F9D\u6B21\u662F\u5404\u884C\uFF0C\u7A0B\u5E8F\u6309\u987A\u5E8F\u628A\u5B83\u4EEC\u547D\u540D\u4E3A r1\u3001r2\u2026\u3002`;
-var routeBFirstSectionPrompt = (keyed) => [
+var routeBFirstSectionPrompt = (keyed, numberText = false) => [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
   `- first_section \u53EA\u5199 moments\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
@@ -36360,6 +36593,7 @@ var routeBFirstSectionPrompt = (keyed) => [
   `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
   `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
   ROUTE_B_SETS_LINE,
+  ...numberText ? [ROUTE_B_NUMBER_TEXT_LINE] : [],
   `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002`
 ].join("\n");
 var outlineSystemPrompt = (offered) => offered.some(isRouteBCapability) ? ROUTE_B_OUTLINE_PROMPT : outlineSystemPromptLegacy(offered.length > 0);
@@ -36378,7 +36612,7 @@ var outlineSystemPromptLegacy = (visualsOffered) => [
   `- \u6309\u72EC\u7ACB\u6559\u5B66\u76EE\u6807\u548C\u5B66\u4E60\u8FDB\u7A0B\u5206\u8282\uFF0C\u4E0D\u6309\u4E3B\u9898\u6570\u6216\u753B\u9762\u6570\u5206\u8282\u3002\u6BCF\u8282\u53EA\u627F\u62C5\u4E00\u4E2A\u5B8C\u6210\u540E\u53EF\u9A8C\u8BC1\u7684\u76EE\u6807\uFF1B\u8FDE\u7EED\u63A8\u5BFC\u53CA\u987B\u540C\u6B65\u89C2\u5BDF\u7684\u753B\u9762\u7559\u5728\u540C\u4E00\u8282\u7684\u591A\u4E2A moment\u3002\u7B80\u5355\u95EE\u9898\u80FD\u56F4\u7ED5\u4E00\u4E2A\u76EE\u6807\u8BB2\u6E05\u65F6\u7528 1 \u8282\uFF1B\u82E5\u987B\u5206\u522B\u5EFA\u7ACB\u76F4\u89C9\u3001\u7EA0\u9519\u6216\u89E3\u91CA\u539F\u7406\u3001\u63A8\u5BFC\u6216\u6F14\u793A\u3001\u5E94\u7528\u3001\u68C0\u67E5\u638C\u63E1\u4E2D\u7684\u591A\u4E2A\u76EE\u6807\uFF0C\u62C6\u6210 2\u20134 \u8282\u3002\u4E0D\u8981\u4E3A\u51D1\u8282\u6570\u91CD\u590D\u5F00\u573A\u3001\u5B9A\u4E49\u6216\u603B\u7ED3\uFF0C\u4E5F\u4E0D\u8981\u628A\u672C\u5E94\u72EC\u7ACB\u7684\u63A8\u5BFC\u3001\u5E94\u7528\u548C\u68C0\u67E5\u5168\u585E\u8FDB\u4E00\u8282\u3002\u6BCF\u8282\u90FD\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u540E\u9762\u7684\u8282\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u7ECF\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u6CA1\u6709\u65B0\u4E1C\u897F\u7684\u8282\u4E0D\u8981\u89C4\u5212\u3002\u4E3A\u4EC0\u4E48\u987B\u63A8\u5BFC\uFF0C\u600E\u4E48\u7B97\u987B\u6B65\u9AA4\u4E0E\u68C0\u9A8C\uFF0C\u662F\u4EC0\u4E48\u987B\u76F4\u89C9\u4E0E\u8FB9\u754C\u3002\u4E0D\u731C\u5E74\u7EA7\uFF1Bclose \u53EA\u603B\u7ED3\u3002`,
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var sectionSystemPrompt = (offered, last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last) : [
+var sectionSystemPrompt = (offered, last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last, offersNumberText(offered)) : [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
@@ -36396,7 +36630,7 @@ var sectionSystemPrompt = (offered, last = false) => offered.some(isRouteBCapabi
   promptSlot("section.constructions"),
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var bootstrapFirstSectionPrompt = (offered) => offered.some(isRouteBCapability) ? routeBFirstSectionPrompt(routeBParametersKeyed(offered)) : [
+var bootstrapFirstSectionPrompt = (offered) => offered.some(isRouteBCapability) ? routeBFirstSectionPrompt(routeBParametersKeyed(offered), offersNumberText(offered)) : [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
   `- first_section \u53EA\u5199 moments \u4EE5\u53CA\u53EF\u9009\u7684 card_activities\u3001number_activities\u3001scene3d_activities\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
@@ -37893,7 +38127,7 @@ function earlierSectionsRecord(outline, drafts, dropped, slots, playedCardMoves 
     if (kept.length) sections[draftAt].learner_turn = kept.map((activity) => ({
       kind: activity.kind,
       prompt: activity.prompt,
-      ...activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number ?? activity.on ?? activity.choice } : {}
+      ...activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number_text ?? activity.number ?? activity.on ?? activity.choice } : {}
     }));
   });
   return {
@@ -38267,7 +38501,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
           action: "set",
           card: { section: declaration.create_section, item: declaration.reusable_item },
           parameter: set2.parameter,
-          ...Object.fromEntries(["number", "on", "choice"].flatMap((field) => set2[field] !== void 0 ? [[field, set2[field]]] : [])),
+          ...Object.fromEntries(ROUTE_B_VALUE_FIELD_NAMES.flatMap((field) => set2[field] !== void 0 ? [[field, set2[field]]] : [])),
           ...set2.timing !== void 0 ? { timing: set2.timing } : {}
         } });
       });
@@ -38776,7 +39010,7 @@ function lowerComponentActivities(written2, courseVisuals, section, removals, dr
       card: { section: declaration.create_section, item: declaration.reusable_item },
       parameter,
       ...invitationOk ? { invitation: invitation.trim() } : {},
-      ...Object.fromEntries(["number", "on", "choice"].flatMap((field) => entry[field] !== void 0 ? [[field, entry[field]]] : [])),
+      ...Object.fromEntries(ROUTE_B_VALUE_FIELD_NAMES.flatMap((field) => entry[field] !== void 0 ? [[field, entry[field]]] : [])),
       // The term its number is written in (a hundred grid's unit, option A): the compiler converts it.
       ...Object.fromEntries(ROUTE_B_TARGET_TERM_NAMES.flatMap((name) => typeof entry[name] === "string" ? [[name, entry[name]]] : [])),
       prompt: goal ?? prompt,
@@ -38785,6 +39019,7 @@ function lowerComponentActivities(written2, courseVisuals, section, removals, dr
   });
 }
 var targetTermsOf = (outline, positions) => routeBTargetTerms(positions.map((position) => outline.course_visuals?.[position - 1]?.capability));
+var numberTextOf = (outline, positions) => positions.some((position) => routeBTakesNumberText(outline.course_visuals?.[position - 1]?.capability));
 function noteModelNumberDrops(draft, drops) {
   if (!drops.length) return;
   LOWERING_REMOVALS.set(draft, [
@@ -39959,7 +40194,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       ...(() => {
         const compiled2 = mode === "reuse" && isRouteBCapability(visual.capability) && prior?.compiled ? (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual)) : void 0;
         return compiled2 ? {
-          now: compiled2.args,
+          now: routeBArgsNow(visual.capability, compiled2.args),
           ...Object.keys(compiled2.learner_range ?? {}).length ? { learner_range: compiled2.learner_range } : {},
           ...compiled2.facts?.length ? { computed: compiled2.facts } : {}
         } : {};
@@ -40466,7 +40701,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         return position ? [{
           course_visual: position,
           component: ROUTE_B_NAMES[each.component] ?? each.component,
-          now: each.args,
+          now: routeBArgsNow(each.component, each.args),
           ...Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}
         }] : [];
       });
@@ -40480,13 +40715,13 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(componentCards.length ? ROUTE_B_PRACTICE_SYSTEM_PROMPT : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: withContextRules(componentCards.length ? withNumberText(ROUTE_B_PRACTICE_SYSTEM_PROMPT, numberTextOf(outline, componentCards.map((each) => each.course_visual))) : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
           ...componentCards.length ? { component_cards: componentCards } : {}
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)))
+        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual)))
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice"));
@@ -40494,7 +40729,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       if (componentCards.length) {
         const drops = [];
         try {
-          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops, true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)));
+          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops, true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual)));
           componentItems = coerced[ROUTE_B_PRACTICE];
         } catch (error) {
           await reject(error);
@@ -40558,7 +40793,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       return unoffered.includes(position) ? [{
         course_visual: position,
         component: ROUTE_B_NAMES[each.component] ?? each.component,
-        now: each.args,
+        now: routeBArgsNow(each.component, each.args),
         ...Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}
       }] : [];
     });
@@ -40572,18 +40807,18 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section: last,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: withContextRules(withNumberText(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, numberTextOf(outline, positions)), laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: drafts.flatMap((draft) => taughtContent(draft)) },
           component_cards: componentCards
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(positions, false, targetTermsOf(outline, positions))
+        response_schema: buildLessonPlanPracticeJsonSchema(positions, false, targetTermsOf(outline, positions), numberTextOf(outline, positions))
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice"));
       const drops = [];
-      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false, targetTermsOf(outline, positions));
+      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false, targetTermsOf(outline, positions), numberTextOf(outline, positions));
       componentItems = coerced[ROUTE_B_PRACTICE];
       for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: last, reason: "number_out_of_range", detail: `${path}: ${detail}` });
     } catch (error) {

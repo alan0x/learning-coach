@@ -14,7 +14,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { FIRST_PARTY_COMPONENTS, adjustableAddresses, callComponent, componentCardFacts, parameterLimits, planLessonSet } from "octos-lesson-language";
 import { MATH_COMPONENT_LINES } from "octos-lesson-language/plugin-math";
-import { BAR, barArgs, create, keyed as keyedCreate, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
+import { BAR, barArgs, create, d, keyed as keyedCreate, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
 import { combinations, parameterSets, providerArgs } from "./route-b-signature-table.mjs";
 import { ROUTE_B_JEV_LINES } from "../scripts/eval-math-expressiveness.mjs";
 import Ajv from "ajv";
@@ -33,60 +33,71 @@ const written = (component, args) => providerArgs(definitionOf(component), args)
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // --- The table ---------------------------------------------------------------------------------------------------
+// Every number of the four cards is text as the question writes it (OLL decision 0039 §2, owner 2026-12-09 (a)); the
+// model writes no unit.
 // The required numbers of a set where a mid value would not do: a skips line asked for its count or size needs an end
 // it can reach from the start.
 const BASE = {
-  [ST]: (set) => (set.given.unknown === "move" ? { start: 5, end: 12 } : set.given.unknown === "start" ? { end: 12, moves: [{ by: 3 }] } : { start: 8, moves: [{ by: 5 }] }),
-  [SK]: (set) => (set.given.unknown === "end" ? { size: 3, count: 4, direction: "forward" } : set.given.unknown === "count" ? { size: 3, end: 12 } : { count: 4, end: 12 }),
-  [PT]: () => ({ values: [{ value: 2 }, { value: 5 }] }),
-  [NM]: () => ({ values: [{ value: 0.75, unit: "1/4" }] }),
+  [ST]: (set) => (set.given.unknown === "move" ? { start: "5", end: "12" } : set.given.unknown === "start" ? { end: "12", moves: [{ by: "3" }] } : { start: "8", moves: [{ by: "5" }] }),
+  [SK]: (set) => (set.given.unknown === "end" ? { size: "3", count: 4, direction: "forward" } : set.given.unknown === "count" ? { size: "3", end: "12" } : { count: 4, end: "12" }),
+  [PT]: () => ({ values: [{ value: "2" }, { value: "5" }] }),
+  [NM]: () => ({ values: [{ value: "3/4" }] }),
 };
 const VALUES = { [ST]: {}, [SK]: {}, [PT]: {}, [NM]: {} };
 /** The design's named rows (decision 0039 §3–§6), beside the generated ones. */
 const NAMED = {
   [ST]: {
-    make_ten: { unknown: "end", start: 8, moves: [{ by: 2, label: "凑十" }, { by: 3 }] },
-    next_ten: { unknown: "end", start: 38, moves: [{ by: 5 }], via: "next_ten" },
-    three_moves: { unknown: "end", start: 27, moves: [{ by: 10 }, { by: 10 }, { by: 5 }] },
-    take_away: { unknown: "end", start: 13, moves: [{ by: -5 }], via: "next_ten" },
-    unknown_start: { unknown: "start", end: 8, moves: [{ by: 3 }] },
-    unknown_move: { unknown: "move", start: 5, end: 12 },
-    below_zero: { unknown: "end", start: 3, moves: [{ by: -5 }] },
-    decimals: { unknown: "end", start: 0.8, moves: [{ by: 0.5 }], unit: "0.1", via: "next_whole" },
-    quarters: { unknown: "end", start: 0.75, moves: [{ by: 0.5 }], unit: "1/4", mixed: true },
-    hidden: { unknown: "end", start: 8, moves: [{ by: 5 }], reveal: false },
+    make_ten: { unknown: "end", start: "8", moves: [{ by: "2", label: "凑十" }, { by: "3" }] },
+    next_ten: { unknown: "end", start: "38", moves: [{ by: "5" }], via: "next_ten" },
+    three_moves: { unknown: "end", start: "27", moves: [{ by: "10" }, { by: "10" }, { by: "5" }] },
+    take_away: { unknown: "end", start: "13", moves: [{ by: "-5" }], via: "next_ten" },
+    unknown_start: { unknown: "start", end: "8", moves: [{ by: "3" }] },
+    unknown_move: { unknown: "move", start: "5", end: "12" },
+    below_zero: { unknown: "end", start: "3", moves: [{ by: "-5" }] },
+    decimals: { unknown: "end", start: "0.8", moves: [{ by: "0.5" }], via: "next_whole" },
+    quarters: { unknown: "end", start: "3/4", moves: [{ by: "1/2" }], mixed: true },
+    mixed_number: { unknown: "end", start: "1 3/4", moves: [{ by: "-1/2" }], mixed: true },
+    eighths: { unknown: "end", start: "6/8", moves: [{ by: "1/8" }] },
+    halves_and_thirds: { unknown: "end", start: "1/2", moves: [{ by: "1/3" }] },
+    negative_decimal: { unknown: "end", start: "-1.5", moves: [{ by: "0.25" }] },
+    hidden: { unknown: "end", start: "8", moves: [{ by: "5" }], reveal: false },
   },
   [SK]: {
-    four_threes: { unknown: "end", size: 3, count: 4, direction: "forward" },
-    count_of: { unknown: "count", start: 0, size: 3, end: 12 },
-    remainder: { unknown: "count", start: 0, size: 3, end: 14 },
-    size_of: { unknown: "size", start: 0, count: 4, end: 12 },
-    size_not_whole: { unknown: "size", start: 0, count: 3, end: 7 },
-    back: { unknown: "end", start: 12, size: 3, count: 4, direction: "back" },
-    count_back: { unknown: "count", start: 12, size: 4, end: 0 },
-    quarters: { unknown: "end", size: 0.25, count: 6, unit: "1/4", mixed: true, direction: "forward" },
-    twenty_ones: { unknown: "end", size: 1, count: 20, direction: "forward" },
-    hidden: { unknown: "end", size: 3, count: 4, reveal: false, direction: "forward" },
+    four_threes: { unknown: "end", size: "3", count: 4, direction: "forward" },
+    count_of: { unknown: "count", start: "0", size: "3", end: "12" },
+    remainder: { unknown: "count", start: "0", size: "3", end: "14" },
+    size_of: { unknown: "size", start: "0", count: 4, end: "12" },
+    size_not_whole: { unknown: "size", start: "0", count: 3, end: "7" },
+    back: { unknown: "end", start: "12", size: "3", count: 4, direction: "back" },
+    count_back: { unknown: "count", start: "12", size: "4", end: "0" },
+    quarters: { unknown: "end", size: "1/4", count: 6, mixed: true, direction: "forward" },
+    thirds: { unknown: "end", size: "2/3", count: 4, direction: "forward" },
+    halves_from_below: { unknown: "end", start: "-1", size: "0.5", count: 5, direction: "forward" },
+    twenty_ones: { unknown: "end", size: "1", count: 20, direction: "forward" },
+    hidden: { unknown: "end", size: "3", count: 4, reveal: false, direction: "forward" },
   },
   [PT]: {
-    integers_order: { values: [{ value: -3 }, { value: 2 }, { value: 5 }], show: "order" },
-    mixed_units: { values: [{ value: -3 }, { value: 0.5, unit: "1/2" }, { value: 2.5, unit: "0.1" }], show: "order" },
-    gaps: { values: [{ value: 2 }, { value: 5 }, { value: 9 }], show: "gaps" },
-    from_zero: { values: [{ value: -4 }, { value: 3 }], show: "from_zero" },
-    zoom: { values: [{ value: 0.37, unit: "0.01" }, { value: 0.4, unit: "0.1" }], zoom: true },
-    thirds: { values: [{ value: 0.3333, unit: "1/3" }, { value: 0.5, unit: "1/2" }], show: "order" },
-    far_apart: { values: [{ value: 250 }, { value: 1750 }], show: "gaps" },
-    labelled: { values: [{ value: 0, label: "不可能" }, { value: 0.5, unit: "1/2", label: "一半" }, { value: 1, label: "一定" }] },
-    hidden: { values: [{ value: 2 }, { value: 5 }], show: "gaps", reveal: false },
+    integers_order: { values: [{ value: "-3" }, { value: "2" }, { value: "5" }], show: "order" },
+    mixed_units: { values: [{ value: "-3" }, { value: "1/2" }, { value: "2.5" }], show: "order" },
+    gaps: { values: [{ value: "2" }, { value: "5" }, { value: "9" }], show: "gaps" },
+    from_zero: { values: [{ value: "-4" }, { value: "3" }], show: "from_zero" },
+    zoom: { values: [{ value: "0.37" }, { value: "0.4" }], zoom: true },
+    thirds: { values: [{ value: "1/3" }, { value: "1/2" }], show: "order" },
+    eighths: { values: [{ value: "6/8" }, { value: "3/4" }], show: "order" },
+    far_apart: { values: [{ value: "250" }, { value: "1750" }], show: "gaps" },
+    labelled: { values: [{ value: "0", label: "不可能" }, { value: "1/2", label: "一半" }, { value: "1", label: "一定" }] },
+    number_labels: { values: [{ value: "0.37", label: "0.37" }, { value: "1 3/4", label: "Ana" }] },
+    hidden: { values: [{ value: "2" }, { value: "5" }], show: "gaps", reveal: false },
   },
   [NM]: {
-    three_quarters_all: { values: [{ value: 0.75, unit: "1/4" }], as_lowest: true, as_decimal: true, as_percent: true },
-    equivalent_lines: { values: [{ value: 0.5, unit: "1/2" }], lines: [{ parts: 2 }, { parts: 4 }, { parts: 8 }] },
-    six_eighths: { values: [{ value: 0.75, unit: "1/8" }], as_lowest: true },
-    off_tick: { values: [{ value: 0.3333, unit: "1/3" }], lines: [{ parts: 3 }, { parts: 8 }] },
-    mixed: { values: [{ value: 1.75, unit: "1/4" }], mixed: true },
-    two_values: { values: [{ value: 0.25, unit: "1/4" }, { value: 0.5, unit: "1/2" }], lines: [{ parts: 4 }] },
-    hidden: { values: [{ value: 0.75, unit: "1/4" }], as_decimal: true, reveal: false },
+    three_quarters_all: { values: [{ value: "3/4" }], as_lowest: true, as_decimal: true, as_percent: true },
+    equivalent_lines: { values: [{ value: "1/2" }], lines: [{ parts: 2 }, { parts: 4 }, { parts: 8 }] },
+    six_eighths: { values: [{ value: "6/8" }], as_lowest: true },
+    decimal: { values: [{ value: "0.75" }], as_lowest: true },
+    off_tick: { values: [{ value: "1/3" }], lines: [{ parts: 3 }, { parts: 8 }] },
+    mixed: { values: [{ value: "1 3/4" }], mixed: true },
+    two_values: { values: [{ value: "1/4" }, { value: "1/2" }], lines: [{ parts: 4 }] },
+    hidden: { values: [{ value: "3/4" }], as_decimal: true, reveal: false },
   },
 };
 const SINGLE = [];
@@ -100,10 +111,10 @@ const takes = ({ component, args }) => { try { callComponent({ component, args }
 
 /** A create OLL takes, for a section asked once more. */
 const FIXED = {
-  [ST]: { unknown: "end", start: 8, moves: [{ by: 5 }] },
-  [SK]: { unknown: "end", size: 3, count: 4, direction: "forward" },
-  [PT]: { values: [{ value: 2 }, { value: 5 }] },
-  [NM]: { values: [{ value: 0.75, unit: "1/4" }] },
+  [ST]: { unknown: "end", start: "8", moves: [{ by: "5" }] },
+  [SK]: { unknown: "end", size: "3", count: 4, direction: "forward" },
+  [PT]: { values: [{ value: "2" }, { value: "5" }] },
+  [NM]: { values: [{ value: "3/4" }] },
 };
 const oneSection = (component, args) => ({
   offered: [component],
@@ -122,11 +133,23 @@ const keyedReply = (component, args) => ({
 });
 
 // --- Later sections: every adjustable parameter of each component -------------------------------------------------------
+/** A number written as text, in a set or a target: the model writes it in `number_text`. */
+const T = (text) => ({ text });
+const valueOf = (value) => (value && typeof value === "object" && "text" in value ? value.text : value);
+const tset = (position, parameter, value) => (value && typeof value === "object" && "text" in value
+  ? { course_visual: position, parameter, number_text: value.text } : set(position, parameter, value));
 const LATER = [
-  { name: "number_line_steps", component: ST, args: { unknown: "end", start: 8, moves: [{ by: 2 }, { by: 3 }] }, first: [["moves.r2.by", 4]], later: [["start", 7], ["moves.r1.by", 3], ["reveal", false]] },
-  { name: "number_line_skips", component: SK, args: { unknown: "end", size: 3, count: 4, direction: "forward" }, first: [["count", 5]], later: [["start", 1], ["size", 2], ["reveal", false]] },
-  { name: "number_line_points", component: PT, args: { values: [{ value: 2 }, { value: 5 }, { value: -1 }], show: "gaps" }, first: [["values.r1.value", 3]], later: [["values.r2.value", 6], ["values.r3.value", -2], ["reveal", false]] },
-  { name: "number_line_names", component: NM, args: { values: [{ value: 0.75, unit: "1/4" }], lines: [{ parts: 4 }, { parts: 8 }] }, first: [["lines.r2.parts", 12]], later: [["values.r1.value", 0.5], ["lines.r1.parts", 2], ["reveal", false]] },
+  { name: "number_line_steps", component: ST, args: { unknown: "end", start: "8", moves: [{ by: "2" }, { by: "3" }] }, first: [["moves.r2.by", T("4")]], later: [["start", T("7")], ["moves.r1.by", T("3")], ["reveal", false]] },
+  { name: "number_line_skips", component: SK, args: { unknown: "end", size: "3", count: 4, direction: "forward" }, first: [["count", 5]], later: [["start", T("1")], ["size", T("2")], ["reveal", false]] },
+  { name: "number_line_points", component: PT, args: { values: [{ value: "2" }, { value: "5" }, { value: "-1" }], show: "gaps" }, first: [["values.r1.value", T("3")]], later: [["values.r2.value", T("6")], ["values.r3.value", T("-2")], ["reveal", false]] },
+  { name: "number_line_names", component: NM, args: { values: [{ value: "3/4" }], lines: [{ parts: 4 }, { parts: 8 }] }, first: [["lines.r2.parts", 12]], later: [["values.r1.value", T("1/2")], ["lines.r1.parts", 2], ["reveal", false]] },
+  // Fractions in a set: a quarter line's move set to a third (the line's unit becomes twelfths).
+  { name: "number_line_steps_fractions", component: ST, args: { unknown: "end", start: "1/2", moves: [{ by: "3/4" }] }, first: [["moves.r1.by", T("1/3")]], later: [["start", T("1 1/4")], ["reveal", false]] },
+];
+/** A set of a number written as text in `number` (held on the card's unit), in both fields (the text is taken), or in neither. */
+const FIELDS = [
+  ["number_only", { course_visual: 1, parameter: "start", number: d(7) }, 7],
+  ["both", { course_visual: 1, parameter: "start", number: d(9), number_text: "7" }, "7"],
 ];
 /** The adjustable parameters of a component's first set (unknown end for the steps and skips lines). */
 const adjustable = (component) => parameterSets(definitionOf(component))[0].parameters
@@ -135,10 +158,13 @@ const adjustable = (component) => parameterSets(definitionOf(component))[0].para
     : parameter.access === "adjustable" ? [parameter.name] : []);
 
 const PRACTICE_TARGETS = [
-  { name: "number_line_steps", component: ST, args: { unknown: "end", start: 8, moves: [{ by: 2 }, { by: 3 }] }, target: ["moves.r2.by", 5] },
-  { name: "number_line_skips", component: SK, args: { unknown: "end", size: 3, count: 4, direction: "forward" }, target: ["count", 5] },
-  { name: "number_line_points", component: PT, args: { values: [{ value: 2 }, { value: 5 }] }, target: ["values.r1.value", 4] },
-  { name: "number_line_names", component: NM, args: { values: [{ value: 0.75, unit: "1/4" }], lines: [{ parts: 4 }, { parts: 8 }] }, target: ["lines.r1.parts", 2] },
+  { name: "number_line_steps", component: ST, args: { unknown: "end", start: "8", moves: [{ by: "2" }, { by: "3" }] }, target: ["moves.r2.by", T("5")] },
+  { name: "number_line_skips", component: SK, args: { unknown: "end", size: "3", count: 4, direction: "forward" }, target: ["count", 5] },
+  { name: "number_line_points", component: PT, args: { values: [{ value: "2" }, { value: "5" }] }, target: ["values.r1.value", T("4")] },
+  { name: "number_line_names", component: NM, args: { values: [{ value: "3/4" }], lines: [{ parts: 4 }, { parts: 8 }] }, target: ["lines.r1.parts", 2] },
+  // A fraction target, written over another denominator than the card's (2/8 on a quarter line), and a number in `number`.
+  { name: "number_line_steps_fraction", component: ST, args: { unknown: "end", start: "1/2", moves: [{ by: "3/4" }] }, target: ["moves.r1.by", T("2/8")] },
+  { name: "number_line_points_number", component: PT, args: { values: [{ value: "2" }, { value: "5" }] }, target: ["values.r1.value", 4] },
 ];
 
 /** A set on a hidden choice, then a set the card takes: [component, args, hidden parameter, its value, the other set]. */
@@ -151,18 +177,18 @@ const HIDDEN = [
 
 /** [name, component, a create without its set's field, the parameters the reply writes]. */
 const MISSING = [
-  ["missing:moves", ST, { unknown: "start", end: 8 }, { unknown: "start", end: 8, moves: [{ by: 3 }] }],
-  ["missing:direction", SK, { unknown: "end", size: 3, count: 4 }, { unknown: "end", size: 3, count: 4, direction: "back", start: 12 }],
+  ["missing:moves", ST, { unknown: "start", end: "8" }, { unknown: "start", end: "8", moves: [{ by: "3" }] }],
+  ["missing:direction", SK, { unknown: "end", size: "3", count: 4 }, { unknown: "end", size: "3", count: 4, direction: "back", start: "12" }],
 ];
 /** [name, component, the create's fields (no unknown), the reply's parameters, the parameters OLL is given]. */
 const MERGE = [
-  ["merge:steps_to_move", ST, { start: 5, moves: [{ by: 3 }] }, { unknown: "move", end: 12 }, { start: 5, unknown: "move", end: 12 }],
-  ["merge:skips_to_count", SK, { size: 3, count: 4, direction: "forward" }, { unknown: "count", end: 12 }, { size: 3, unknown: "count", end: 12 }],
-  ["merge:skips_same_set", SK, { size: 3, count: 4 }, { unknown: "end", direction: "forward" }, { size: 3, count: 4, unknown: "end", direction: "forward" }],
+  ["merge:steps_to_move", ST, { start: "5", moves: [{ by: "3" }] }, { unknown: "move", end: "12" }, { start: "5", unknown: "move", end: "12" }],
+  ["merge:skips_to_count", SK, { size: "3", count: 4, direction: "forward" }, { unknown: "count", end: "12" }, { size: "3", unknown: "count", end: "12" }],
+  ["merge:skips_same_set", SK, { size: "3", count: 4 }, { unknown: "end", direction: "forward" }, { size: "3", count: 4, unknown: "end", direction: "forward" }],
 ].map(([name, component, earlier, asked, given]) => [name, component, plain(earlier), asked, given]);
 const LATER_CREATES = [
-  ...["end", "start", "move"].map((unknown) => [`steps_${unknown}`, ST, unknown === "end" ? { unknown, start: 8, moves: [{ by: 5 }] } : unknown === "start" ? { unknown, end: 12, moves: [{ by: 5 }] } : { unknown, start: 8, end: 13 }]),
-  ...["end", "count", "size"].map((unknown) => [`skips_${unknown}`, SK, unknown === "end" ? { unknown, size: 3, count: 4, direction: "forward" } : unknown === "count" ? { unknown, size: 3, end: 12 } : { unknown, count: 4, end: 12 }]),
+  ...["end", "start", "move"].map((unknown) => [`steps_${unknown}`, ST, unknown === "end" ? { unknown, start: "8", moves: [{ by: "5" }] } : unknown === "start" ? { unknown, end: "12", moves: [{ by: "5" }] } : { unknown, start: "8", end: "13" }]),
+  ...["end", "count", "size"].map((unknown) => [`skips_${unknown}`, SK, unknown === "end" ? { unknown, size: "3", count: 4, direction: "forward" } : unknown === "count" ? { unknown, size: "3", end: "12" } : { unknown, count: 4, end: "12" }]),
 ];
 
 const TABLE = runScenarios([
@@ -170,25 +196,34 @@ const TABLE = runScenarios([
   ...NEW.map((component) => ({ name: `keyed_schema:${featureOf(component)}`, keep_requests: true, offered: [BAR, component], replies: { section_1: [PRACTICE],
     bootstrap: [keyedReply(component, FIXED[component])] } })),
   // Refused by name (decision 0039 §9), asked once more.
-  { name: "refused:size_zero", keep_requests: true, ...refusedSection(SK, { unknown: "end", size: 0, count: 3, direction: "forward" }) },
-  { name: "refused:size_past_distance", keep_requests: true, ...refusedSection(SK, { unknown: "count", start: 0, size: 3, end: 2 }) },
-  { name: "refused:more_than_24_jumps", keep_requests: true, ...refusedSection(SK, { unknown: "count", start: 0, size: 1, end: 30 }) },
-  { name: "refused:start_is_end", keep_requests: true, ...refusedSection(SK, { unknown: "size", start: 5, count: 2, end: 5 }) },
-  { name: "refused:off_unit", keep_requests: true, ...refusedSection(NM, { values: [{ value: 0.3, unit: "1/4" }] }) },
+  { name: "refused:size_zero", keep_requests: true, ...refusedSection(SK, { unknown: "end", size: "0", count: 3, direction: "forward" }) },
+  { name: "refused:size_past_distance", keep_requests: true, ...refusedSection(SK, { unknown: "count", start: "0", size: "3", end: "2" }) },
+  { name: "refused:more_than_24_jumps", keep_requests: true, ...refusedSection(SK, { unknown: "count", start: "0", size: "1", end: "30" }) },
+  { name: "refused:start_is_end", keep_requests: true, ...refusedSection(SK, { unknown: "size", start: "5", count: 2, end: "5" }) },
+  { name: "refused:not_a_number", keep_requests: true, ...refusedSection(NM, { values: [{ value: "three quarters" }] }) },
+  { name: "refused:no_line_holds", keep_requests: true, ...refusedSection(ST, { unknown: "end", start: "1/5", moves: [{ by: "1/7" }] }) },
+  { name: "refused:names_below_zero", keep_requests: true, ...refusedSection(NM, { values: [{ value: "-1/2" }] }) },
   ...LATER.map(({ name, component, args, first, later }) => ({
     name: `later:${name}`, keep_requests: true, offered: [component],
     replies: {
       bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [
         moment("The first one.", { visual_creates: [create(1, written(component, args))] }),
-        moment("A change.", { sets: first.map(([parameter, value]) => set(1, parameter, value)) }),
+        moment("A change.", { sets: first.map(([parameter, value]) => tset(1, parameter, value)) }),
       ] } }],
-      section_2: [{ moments: [moment("Now the rest.", { sets: later.map(([parameter, value]) => set(1, parameter, value)) })] }],
+      section_2: [{ moments: [moment("Now the rest.", { sets: later.map(([parameter, value]) => tset(1, parameter, value)) })] }],
+    },
+  })),
+  // The steps line's start set in \`number\` alone, or in both fields.
+  ...FIELDS.map(([name, entry]) => ({
+    name: `fields:${name}`, offered: [ST], replies: {
+      bootstrap: [{ outline: outline([{ feature: featureOf(ST) }]), first_section: { moments: [moment("A", { visual_creates: [create(1, written(ST, FIXED[ST]))] })] } }],
+      section_2: [{ moments: [moment("B", { sets: [entry] })] }],
     },
   })),
   ...PRACTICE_TARGETS.map(({ name, component, args, target: [parameter, value] }) => ({
     name: `practice:${name}`, offered: [component], replies: {
       bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(component, args))] })] } }],
-      section_2: [{ moments: [moment("Look again.")], component_activities: [{ ...set(1, parameter, value), goal: "Change it." }] }],
+      section_2: [{ moments: [moment("Look again.")], component_activities: [{ ...tset(1, parameter, value), goal: "Change it." }] }],
     },
   })),
   // A set on a hidden choice: fixed once the component is called (OLL), left out and recorded.
@@ -240,7 +275,10 @@ test("the number line family: four components joined to route B after the fracti
     assert.ok(definitionOf(component), component);
     assert.equal(api.RECIPE_PLUGIN[component], "math");
     const guidance = api.routeBGuidance(component);
-    for (const parameter of definitionOf(component).signature) assert.ok(guidance.includes(`${parameter.name}: ${parameter.meaning}`), `${component} ${parameter.name}`);
+    for (const parameter of definitionOf(component).signature.filter((each) => !each.program)) assert.ok(guidance.includes(`${parameter.name}: ${parameter.meaning}`), `${component} ${parameter.name}`);
+    // The unit is the program's (decision 0039 §2): never asked of the model.
+    assert.doesNotMatch(guidance, /\bunit: /u, component);
+    assert.match(guidance, /a number written as text, as the question writes it: 3, -2, 0\.75, 3\/4, 1 3\/4/u, component);
     assert.doesNotMatch(guidance.split(" Parameters: ")[0], /滑块|滑杆|按钮|拖|点击|点按|轻触|勾选|开关|控件|slider|button|drag|click|tap|checkbox|toggle|switch/iu, component);
   }
   // What each guide must state: which numbers each `unknown` gives; when another component fits better.
@@ -295,6 +333,31 @@ test("the request schemas: one branch per `unknown` for the steps and skips line
   assert.deepEqual(parameters(NM).required, ["values"]);
   // Every number of a number type as the provider writes it; no first section's decimals opened.
   for (const component of NEW) assert.doesNotMatch(JSON.stringify(parameters(component)), /modelDecimalOpen/u, component);
+  // A number written as text is a string; the program's unit is in no schema (decision 0039 §2).
+  assert.deepEqual(steps.anyOf[0].properties.start, { type: "string" });
+  assert.deepEqual(steps.anyOf[0].properties.moves.items.properties.by, { type: "string" });
+  assert.deepEqual(parameters(PT).properties.values.items.properties.value, { type: "string" });
+  for (const component of NEW) assert.doesNotMatch(JSON.stringify(parameters(component)), /"unit"/u, component);
+});
+
+test("sets and practice targets take a number written as text in number_text, and the request says so, only where a number line card is in play", () => {
+  // A later section of the steps line: number_text in its sets and its targets; the prompt line about text numbers.
+  const later = TABLE["later:number_line_steps"].requests[1];
+  const items = (schema, key) => JSON.stringify(schema).includes(`"${key}"`);
+  assert.ok(items(later.schema, "number_text"), "sets take number_text");
+  assert.match(later.system, /照题目写出的样子写.*number_text/u);
+  // Told the card's numbers and the learner's range as text on the card's unit, without the program's unit.
+  const visual = TABLE["later:number_line_steps_fractions"].requests[1].prompt.visuals_for_section[0];
+  assert.deepEqual(visual.now.moves.map(({ by }) => by), ["4/12"]);
+  assert.equal(visual.now.start, "6/12");
+  assert.equal("unit" in visual.now, false);
+  assert.equal(visual.learner_range.start.step, "1/12");
+  // A bar chart lesson's requests are as they were: no number_text, no line about it.
+  const bar = runScenarios([{ name: "bar", keep_requests: true, offered: [BAR], replies: {
+    bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: { moments: [moment("A", { visual_creates: [create(1, barArgs())] })] } }],
+    section_2: [{ moments: [moment("B")] }],
+  } }]).bar;
+  for (const request of bar.requests) assert.doesNotMatch(JSON.stringify(request), /number_text/u);
 });
 
 test("every argument combination of each signature compiles as written, or is refused by name and asked once more (decision 0039 §9)", () => {
@@ -316,7 +379,7 @@ test("every argument combination of each signature compiles as written, or is re
   }
   // Every named row of the design compiles.
   assert.deepEqual(refused.filter((name) => name.includes(":named:")), []);
-  assert.deepEqual(refused, REFUSED);
+  assert.deepEqual([...refused].sort(), [...REFUSED].sort());
   // The table's size, per component: a change to a signature changes it, and this line says so.
   assert.deepEqual(Object.fromEntries(NEW.map((component) => [featureOf(component), SINGLE.filter((row) => row.component === component).length])), SIZES);
 });
@@ -345,12 +408,15 @@ test("no card the signature table draws gives the learner a control of one value
       if (limits && (limits.type === "number" || limits.type === "integer") && !(limits.max > limits.min)) single.push(`${row.name} ${address.path} ${limits.min}..${limits.max}`);
     }
   }
-  assert.deepEqual(single, []);
+  // The one exception is the question's own edge (the OLL battery's "floored", decision 0039 §8): a line from 0 whose end
+  // is one unit away (four jumps to 1/4): the start cannot go below 0 or reach the end.
+  assert.deepEqual(single, ["number_line_skips:size:end_as_quarter start 0..0"]);
   // The generated combinations and the design's named rows of the steps and skips lines that OLL takes.
-  assert.equal(cards, 250);
+  // (250 with the unit as a choice of 27; 160 with numbers written as text, each in six forms: decision 0039 §2.)
+  assert.equal(cards, 160);
 });
 
-test("refused by name and asked once more: a jump of 0, a jump past the distance, more than 24 jumps, start equal to end, a value off its unit", () => {
+test("refused by name and asked once more: a jump of 0, a jump past the distance, more than 24 jumps, start equal to end, text that is not a number, numbers no line holds, a name below 0", () => {
   for (const [name, message] of Object.entries(REFUSED_MESSAGES)) {
     const row = TABLE[name];
     assert.equal(row.rejected.length, 1, name);
@@ -368,7 +434,7 @@ test("a later section sets every adjustable parameter, and is told each card's c
     const targets = new Set([...first, ...later].map(([parameter]) => parameter.replace(/\.r\d+\./u, ".")));
     assert.deepEqual(adjustable(component).filter((parameter) => !targets.has(parameter)), [], name);
     let card = callComponent({ component, args });
-    for (const [parameter, value] of first) card = planLessonSet(definitionOf(component), card, parameter, value).card;
+    for (const [parameter, value] of first) card = planLessonSet(definitionOf(component), card, parameter, valueOf(value)).card;
     const expected = componentCardFacts(card).map((fact) => (fact.text ? `${fact.meaning}: ${fact.text}` : fact.meaning));
     const visual = row.requests[1].prompt.visuals_for_section[0];
     assert.equal(visual.mode, "reuse", name);
@@ -392,7 +458,9 @@ test("the learner's range: each adjustable number of the card, within the frame 
     const range = TABLE[`later:${name}`].requests[1].prompt.visuals_for_section[0].learner_range;
     assert.ok(range && Object.keys(range).length > 0, `${name}: ${JSON.stringify(range)}`);
     for (const [parameter, each] of Object.entries(range)) {
-      assert.ok(each.from < each.to && each.step > 0, `${name} ${parameter}: ${JSON.stringify(each)}`);
+      // A number written as text is told as text on its unit (decision 0039 §2); a count as a number.
+      const read = (value) => (typeof value === "number" ? value : value.includes("/") ? Number(value.split("/")[0]) / Number(value.split("/")[1]) : Number(value));
+      assert.ok(read(each.from) < read(each.to) && read(each.step) > 0, `${name} ${parameter}: ${JSON.stringify(each)}`);
     }
   }
   assert.deepEqual(Object.keys(TABLE["later:number_line_skips"].requests[1].prompt.visuals_for_section[0].learner_range).sort(), ["count", "size", "start"]);
@@ -407,6 +475,15 @@ test("a set on a hidden choice is refused by name (fixed once the component is c
     assert.ok(row.rejected.some((each) => new RegExp(`'${parameter}' is fixed once the component is called`, "u").test(each.message)), `${feature}: ${JSON.stringify(row.rejected)}`);
     assert.deepEqual(row.adjustments.map(({ kind }) => kind), ["component_set_left_out"], feature);
     assert.deepEqual(row.sets.map(({ target }) => target), [other], feature);
+  }
+});
+
+test("a set of a number written as text in number alone is held on the card's unit; with both fields the text is taken", () => {
+  for (const [name, , value] of FIELDS) {
+    const row = TABLE[`fields:${name}`];
+    assert.deepEqual(row.rejected, [], `${name}: ${JSON.stringify(row.rejected[0])}`);
+    assert.deepEqual(row.adjustments, [], name);
+    assert.deepEqual(row.sets.map(({ target, value: each }) => [target, each]), [["start", value]], name);
   }
 });
 
@@ -501,9 +578,16 @@ const REFUSED = [
   "number_line_skips:count:start_at_min", "number_line_skips:count:start_at_max", "number_line_skips:count:size_at_min", "number_line_skips:count:size_at_max",
   "number_line_skips:count:end_at_min", "number_line_skips:count:end_at_max",
   "number_line_points:values.value_at_min", "number_line_points:values.value_at_max",
+  // Numbers written as text (decision 0039 §2): a jump less than 0; 1/4 or 0.37 a jump to 12 (more than 24 jumps); an
+  // end nearer than one jump of 3 (1/4, 6/8, 1 3/4, −2, 0.37, −1.5); a name below 0.
+  "number_line_skips:end:size_as_negative", "number_line_skips:end:size_as_negative_decimal",
+  "number_line_skips:count:size_as_quarter", "number_line_skips:count:size_as_negative", "number_line_skips:count:size_as_decimal", "number_line_skips:count:size_as_negative_decimal",
+  "number_line_skips:count:end_as_quarter", "number_line_skips:count:end_as_eighths", "number_line_skips:count:end_as_mixed", "number_line_skips:count:end_as_negative",
+  "number_line_skips:count:end_as_decimal", "number_line_skips:count:end_as_negative_decimal",
+  "number_line_names:values.value_as_negative", "number_line_names:values.value_as_negative_decimal",
 ];
-// One set per value of `unknown` for the steps and skips lines, each with every one of the 27 units.
-const SIZES = { number_line_steps: 134, number_line_skips: 129, number_line_points: 24, number_line_names: 24 };
+// One set per value of `unknown` for the steps and skips lines; every number written as text in six forms (decision 0039 §2).
+const SIZES = { number_line_steps: 93, number_line_skips: 92, number_line_points: 32, number_line_names: 31 };
 // 4 jumps of 3 (line 0..16), the count set to 5 by the lesson: 15 leaves too little room, so the line widens (recorded
 // by OLL, decision 0039 §8) and the learner can still add a jump.
 const LEARNER_COUNT = { from: 1, to: 6, step: 1 };
@@ -512,5 +596,7 @@ const REFUSED_MESSAGES = {
   "refused:size_past_distance": /a jump of 3 is longer than the way from the start to the end: no whole jump fits/u,
   "refused:more_than_24_jumps": /that is more than 24 jumps: a card draws at most 24/u,
   "refused:start_is_end": /the start and the end are the same number: there are no jumps between them/u,
-  "refused:off_unit": /number 1 is 0\.3, which is not a whole number of 1\/4 \(the unit written\)/u,
+  "refused:not_a_number": /"three quarters" is not a number as written: write the number as the question writes it/u,
+  "refused:no_line_holds": /need a line cut into more than 24 parts/u,
+  "refused:names_below_zero": /'value' is at least 0/u,
 };
