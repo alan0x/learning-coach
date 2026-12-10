@@ -19,7 +19,7 @@
  *   Route B (OLL decision 0032) is on by default since Phase 2A (owner, 2026-12-06): each lesson uses the protocol of
  *   Jev's top-scored component, and Jev's question gains the route B lines not yet in eval/jev-component-lines.json
  *   (`ROUTE_B_JEV_LINES`: the bar chart's, the data-chart family's since Phase 2B-1, counters and groups' since Phase 2B-2,
- *   tape diagrams, bar models and ratio tables' since Phase 2B-3, fraction models' since Phase 2B-4, the number line family's since Phase 2B-5). --route-b-off sets the kill switch (LEARNING_COACH_ROUTE_B=0): legacy components only, and Jev's
+ *   tape diagrams, bar models and ratio tables' since Phase 2B-3, fraction models' since Phase 2B-4, the number line family's since Phase 2B-5, the clocks, time lines and coins' since Phase 2B-6a). --route-b-off sets the kill switch (LEARNING_COACH_ROUTE_B=0): legacy components only, and Jev's
  *   question as before. (--route-b, the Phase 1 trial's switch, is the default now and changes nothing.)
  *   --jev-profile asks Jev, before each case, which component best helps teach it (the component probe's question,
  *   2026-11-28: one choice over eval/jev-component-lines.json and `none`), and passes the answer's probabilities to
@@ -64,7 +64,7 @@ export function jevComponentLines(trials = []) {
  * number_line_compare's since Phase 2B-5, as they are out of OLL's question (decisions 0037 §10, 0039 §12); the
  * number_line_steps line there is OLL's widened one (0039 §12), shared by the legacy recipe and route B.
  */
-export const ROUTE_B_JEV_LINES = Object.freeze(["bar_chart", "dot_plot", "line_graph", "scatter_plot", "picture_graph", "ten_frame", "part_whole", "equal_groups", "share", "compare_bars", "unit_bars", "ratio_table", "fraction_parts", "fraction_strips", "hundred_grid", "number_line_skips", "number_line_points", "number_line_names"]);
+export const ROUTE_B_JEV_LINES = Object.freeze(["bar_chart", "dot_plot", "line_graph", "scatter_plot", "picture_graph", "ten_frame", "part_whole", "equal_groups", "share", "compare_bars", "unit_bars", "ratio_table", "fraction_parts", "fraction_strips", "hundred_grid", "number_line_skips", "number_line_points", "number_line_names", "clock", "time_line", "coins"]);
 
 /** The component question, exactly as the Jev component probe asked it (2026-11-28): one choice, the lines and `none`. */
 export function jevComponentQuestion(lines = jevComponentLines()) {

@@ -68,7 +68,7 @@ import {
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
 import { promptSlot } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_SET_FIRST, ROUTE_B_TARGET_TERM_NAMES, ROUTE_B_VALUE_FIELD_NAMES, isRouteBCapability, routeBArgsNow, routeBTakesNumberText, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_SET_FIRST, ROUTE_B_TARGET_TERM_NAMES, ROUTE_B_VALUE_FIELD_NAMES, isRouteBCapability, routeBArgsNow, routeBTakesNumberText, routeBTakesNumberWords, routeBTakesTimeText, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
 
@@ -199,9 +199,14 @@ const ROUTE_B_INVITATION_LINE = `- component_activities 的 invitation 是这道
 // A number line's numbers are text as the question writes them (OLL decision 0039 §2, owner 2026-12-09 (a)): said only
 // when such a component is offered, so every other request is as it was.
 const ROUTE_B_NUMBER_TEXT_LINE = `- 组件说明里写成文字的数（a number written as text）照题目写出的样子写（"3/4"、"6/8"、"0.37"、"-1.5"、"1 3/4"），小数照写，不用 mantissa/scale；sets 和 component_activities 里这样的参数的值写在 number_text 中。`;
-const offersNumberText = (offered: readonly unknown[]) => offered.some(routeBTakesNumberText);
-const withNumberText = (prompt: string, numberText: boolean) => (numberText ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `\n${ROUTE_B_NUMBER_TEXT_LINE}\n只返回符合响应 Schema 的 JSON。`) : prompt);
-const routeBSectionPrompt = (last: boolean, numberText = false) => [
+// A clock's and a time line's times are text as the question writes them (OLL decision 0040 §2): said only when such a
+// component is offered, so every other request is as it was.
+const ROUTE_B_TIME_TEXT_LINE = `- 组件说明里写成文字的时间（a time written as text）照题目写出的样子写（"3:45"、"3:45 pm"、"15:45"），经过的时间写成 "35 min"、"1 h 45 min"；sets 和 component_activities 里这样的参数的值也写在 number_text 中。`;
+const offersNumberText = (offered: readonly unknown[]) => offered.some(routeBTakesNumberWords);
+const offersTimeText = (offered: readonly unknown[]) => offered.some(routeBTakesTimeText);
+const textLines = (numberText: boolean, timeText: boolean) => [...(numberText ? [ROUTE_B_NUMBER_TEXT_LINE] : []), ...(timeText ? [ROUTE_B_TIME_TEXT_LINE] : [])];
+const withNumberText = (prompt: string, numberText: boolean, timeText = false) => (numberText || timeText ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `\n${textLines(numberText, timeText).join("\n")}\n只返回符合响应 Schema 的 JSON。`) : prompt);
+const routeBSectionPrompt = (last: boolean, numberText = false, timeText = false) => [
   `只编写课程目录指定的一节，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
   `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 目录中本节 create 的画面按顺序写入 course_visual_creates 并指定 moment；reuse 的画面不得重建。目录声明的公式和笔记分别按顺序写入 reusable_math_creates、reusable_note_creates；空清单省略。`,
@@ -209,7 +214,7 @@ const routeBSectionPrompt = (last: boolean, numberText = false) => [
   `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
   `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
   ROUTE_B_SETS_LINE,
-  ...(numberText ? [ROUTE_B_NUMBER_TEXT_LINE] : []),
+  ...textLines(numberText, timeText),
   ROUTE_B_PRACTICE_LINE,
   ...(last ? [ROUTE_B_INVITATION_LINE] : []),
   `- 思考题课中只问不答；题与参考答案写入 reflection_activities，课后以收起的答案卡片出现。`,
@@ -220,7 +225,7 @@ const routeBSectionPrompt = (last: boolean, numberText = false) => [
 // offered component, named as the outline names it, each with that component's own parameters
 // (`routeBParametersKeyed`).
 const ROUTE_B_KEYED_PARAMETER_LINE = `- visual_creates 的 content 中每个字段名是一个组件的名称，与 outline.course_visuals 的 required_features 中的名称相同；画面的参数写在它所用组件名称的字段中，按该组件的说明（Parameters）写：必需的都写，可选的需要时才写；不写说明里没有的参数。列表参数（a list，如 rows）依次是各行，程序按顺序把它们命名为 r1、r2…。`;
-const routeBFirstSectionPrompt = (keyed: boolean, numberText = false) => [
+const routeBFirstSectionPrompt = (keyed: boolean, numberText = false, timeText = false) => [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
   `- first_section 只写 moments。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
@@ -231,7 +236,7 @@ const routeBFirstSectionPrompt = (keyed: boolean, numberText = false) => [
   `- focuses 只写聚焦意图，points 只表示需要指示；程序选择真实对象，补齐卡片用途、位置、默认时机和动作顺序。`,
   `- 小数用 mantissa/scale，如 -1.5→-15/1。`,
   ROUTE_B_SETS_LINE,
-  ...(numberText ? [ROUTE_B_NUMBER_TEXT_LINE] : []),
+  ...textLines(numberText, timeText),
   `- 课中教师演示，学生不动手。`,
 ].join("\n");
 
@@ -257,7 +262,7 @@ const outlineSystemPromptLegacy = (visualsOffered: boolean) => [
 
 // The prompts that name an offered card's own practice field (`cardPracticeRule`) are built for the recipes the lesson
 // offers; for every offered recipe they are the text they always were.
-const sectionSystemPrompt = (offered: readonly LessonPlanCapability[], last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last, offersNumberText(offered)) : [
+const sectionSystemPrompt = (offered: readonly LessonPlanCapability[], last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last, offersNumberText(offered), offersTimeText(offered)) : [
   `只编写课程目录指定的一节，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
   `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 目录中本节 create 的画面按顺序写入 course_visual_creates 并指定 moment；reuse 的画面不得重建。目录声明的公式和笔记分别按顺序写入 reusable_math_creates、reusable_note_creates；空清单省略。`,
@@ -276,7 +281,7 @@ const sectionSystemPrompt = (offered: readonly LessonPlanCapability[], last = fa
   `只返回符合响应 Schema 的 JSON。`,
 ].filter(Boolean).join("\n");
 
-const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => offered.some(isRouteBCapability) ? routeBFirstSectionPrompt(routeBParametersKeyed(offered), offersNumberText(offered)) : [
+const bootstrapFirstSectionPrompt = (offered: readonly LessonPlanCapability[]) => offered.some(isRouteBCapability) ? routeBFirstSectionPrompt(routeBParametersKeyed(offered), offersNumberText(offered), offersTimeText(offered)) : [
   `在同一次回答中，必须先完成 outline，再依据这个 outline 编写 first_section。first_section 只能落实 outline.sections[0]：`,
   `- outline 是唯一课程安排；不得在 first_section 增加 outline 没有声明的主要画面，也不得遗漏第一节声明的主要画面和可复用板书。`,
   `- first_section 只写 moments 以及可选的 card_activities、number_activities、scene3d_activities。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
@@ -3367,6 +3372,9 @@ function lowerComponentActivities(
 const targetTermsOf = (outline: LessonPlanOutline, positions: readonly number[]) => routeBTargetTerms(positions.map((position) => outline.course_visuals?.[position - 1]?.capability));
 /** Whether a stated card has a number written as text (a number line's): its targets take `number_text`. */
 const numberTextOf = (outline: LessonPlanOutline, positions: readonly number[]) => positions.some((position) => routeBTakesNumberText(outline.course_visuals?.[position - 1]?.capability));
+/** The request's lines for these cards: how a number, and how a time, is written as text (each only when a card takes it). */
+const numberWordsOf = (outline: LessonPlanOutline, positions: readonly number[]) => positions.some((position) => routeBTakesNumberWords(outline.course_visuals?.[position - 1]?.capability));
+const timeTextOf = (outline: LessonPlanOutline, positions: readonly number[]) => positions.some((position) => routeBTakesTimeText(outline.course_visuals?.[position - 1]?.capability));
 
 /** A question, card practice, number task or praise the lowering could not keep: a question's is an `answer_activity_removed`. */
 interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration"; number?: number; reason: string; detail: string }
@@ -5482,7 +5490,7 @@ export async function generateLessonPlanWithModel(
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(componentCards.length ? withNumberText(ROUTE_B_PRACTICE_SYSTEM_PROMPT, numberTextOf(outline, componentCards.map((each) => each.course_visual))) : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: withContextRules(componentCards.length ? withNumberText(ROUTE_B_PRACTICE_SYSTEM_PROMPT, numberWordsOf(outline, componentCards.map((each) => each.course_visual)), timeTextOf(outline, componentCards.map((each) => each.course_visual))) : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
@@ -5572,7 +5580,7 @@ export async function generateLessonPlanWithModel(
         section: last,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(withNumberText(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, numberTextOf(outline, positions)), laterSectionContext),
+        system_prompt: withContextRules(withNumberText(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, numberWordsOf(outline, positions), timeTextOf(outline, positions)), laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: drafts.flatMap((draft) => taughtContent(draft)) },

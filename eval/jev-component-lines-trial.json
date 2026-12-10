@@ -16,5 +16,8 @@
   "hundred_grid": "A ten-by-ten grid of hundredths with some squares shaded: hundredths and tenths as fractions and decimals, decimals and percents of one whole, and amounts over one whole on a second grid.",
   "number_line_skips": "A number line with equal jumps from a start: skip counting, repeated addition and multiplication, division as how many jumps fit, and counting on in equal fraction or decimal steps.",
   "number_line_points": "Several numbers as points on a line: placing, comparing and ordering whole numbers, fractions, decimals or negatives, the gaps between them or distance from zero, and a closer look between two ticks.",
-  "number_line_names": "One point on a number line with several names: equivalent fractions on lines cut into different parts, a fraction as a decimal or percent, and improper fractions as mixed numbers."
+  "number_line_names": "One point on a number line with several names: equivalent fractions on lines cut into different parts, a fraction as a decimal or percent, and improper fractions as mixed numbers.",
+  "clock": "An analogue clock with hour and minute hands, and the time as digits or words: reading and setting times to the hour, half hour, five minutes or minute, a.m. and p.m., and 12- or 24-hour time.",
+  "time_line": "A time line from a start time to an end time, jumping to the next hour and then the minutes: elapsed time, finding a start or end time, and times that cross noon or midnight.",
+  "coins": "Coins and notes of one currency (US, Chinese or British money): counting a set, making an amount, trading a coin for smaller ones, and writing an amount both in cents and in dollars."
 }

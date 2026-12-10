@@ -19,6 +19,8 @@ export const ROUTE_B_COMPONENTS = [
   // The number line family (Phase 2B-5, OLL decision 0039): steps shares its Jev line with the legacy recipe
   // number_line_steps (the solution line's precedent), so a make-ten lesson keeps the legacy pair (decision 2(a)).
   "math/number_line_steps@1", "math/number_line_skips@1", "math/number_line_points@1", "math/number_line_names@1",
+  // Clocks, time lines and coins (Phase 2B-6a, OLL decision 0040).
+  "math/clock@1", "math/time_line@1", "math/coins@1",
 ] as const;
 export type RouteBComponent = typeof ROUTE_B_COMPONENTS[number];
 
@@ -47,6 +49,9 @@ export const ROUTE_B_NAMES: Readonly<Record<RouteBComponent, string>> = {
   "math/number_line_skips@1": "number_line_skips",
   "math/number_line_points@1": "number_line_points",
   "math/number_line_names@1": "number_line_names",
+  "math/clock@1": "clock",
+  "math/time_line@1": "time_line",
+  "math/coins@1": "coins",
 };
 
 /**
@@ -74,6 +79,9 @@ const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "math/number_line_skips@1": "数轴等距跳：从起点（start，默认 0）一跳一跳等距地跳，每跳 size（大于 0），跳 count 次（1 到 24）；unknown 写题目问的是哪个数：end 时题目给每跳多少和跳几次（4 跳每跳 3），程序算终点和每个落点，direction 写往前（forward，加）还是往回（back，减）；count 时题目给起点、终点和每跳多少（从 0 到 12 每跳 3），程序算跳几次，终点不是整跳时画出整跳再画剩下的一段，写出余数（14 ÷ 3 = 4 余 2），终点在起点左边时往回跳；size 时题目给起点、终点和跳几次（12 分 4 跳），程序算每跳多少，不是整数时照样准确地算（7 分 3 跳每跳 7/3），刻度跟着这个数；size 属于 end 和 count，count 属于 end 和 size，end 属于 count 和 size，direction 只属于 end；start、size 和 end 照题目写出的样子写成文字（12、0.5、2/3），程序按写出的单位画刻度；mixed 时大于 1 的分数写成带分数；图下写出乘法或除法（4 × 3 = 12、12 ÷ 3 = 4），reveal 关上时题目问的数写成「?」，跳照画（reveal 默认打开）；程序算出每个落点、终点、跳的次数、每跳多少和余数；每步不一样的路线用 number_line_steps；课中可以改变起点、每跳多少、跳几次、终点，或是否写出答案。",
   "math/number_line_points@1": "数轴上的几个数：两到八个数各画一个点在同一条数轴上（values 的各行：value 是这个数，照题目写出的样子写成文字（-3、0.37、1/2、1 3/4），程序按写出的单位画（6/8 是八分之一）；label 是这个点代表什么，如人名或「不可能」，写在点上，不写时写这个数）；数可以是整数、小数、分数或负数，单位可以各不相同；刻度由程序定；show 写程序再算出并画出什么：none 只画点，order 在图下从小到大写出顺序（−3 < 1/2 < 2.5，相等的用 =），gaps 在每两个相邻的数之间画弧写出它们的差，from_zero 从 0 到每个数画弧写出它到 0 的距离；zoom 时线下多画一条，把第一个数所在的那一格放大成十份（0.37 在 0.3 到 0.4 之间）；mixed 时大于 1 的分数写成带分数；reveal 关上时顺序、差和距离写成「?」，点照画（reveal 默认打开）；程序算出顺序、最大和最小的数、相邻的差和到 0 的距离；同一个数的几种写法用 number_line_names，分数条上比较分数用 fraction_strips；课中可以改变每个数、show，或是否写出答案。",
   "math/number_line_names@1": "一个数的几个名字：一到三个数（values 的各行：value 是这个数，0 到 5，照题目写出的样子写成文字（6/8、0.75、1 1/2），程序按写出的单位画（6/8 是八分之一）；label 是这个点代表什么），每个数在数轴上画一个点；lines 的各行是一条线，每个整数分成 parts 份（1 到 24），几条线一样长、上下对齐，每个数在每条线上都画一个点，落在刻度上时写这条线的分数（1/2 在八分之一的线上是 4/8），不在刻度上时（1/3 在八分之一的线上）点画在两个刻度之间，不写分数，一条竖的虚线穿过各条线上的同一个数；不写 lines 时一条线，刻度是第一个数的单位；as_lowest 写出最简分数（6/8 = 3/4），as_decimal 写出小数（0.75，除不尽时写 ≈ 0.333），as_percent 写出百分数（75%），mixed 写出带分数（7/4 = 1 3/4）；reveal 关上时除了课写出的那个数，其他名字都写成「?」（reveal 默认打开）；程序算出每条线上的分数、最简分数、小数、百分数和带分数；几个不同的数比大小用 number_line_points，百格图上的小数和百分数用 hundred_grid；课中可以改变每个数、每条线分几份，或是否写出答案。",
+  "math/clock@1": "钟面：一个时间画在有时针和分针的钟面上，时针随着分钟走到两个数之间；question 写题目问的是什么：read 时钟面画出时间，读出它是题目问的，set 时题目给出时间（数字或文字），把指针从 hands 拨到这个时间，hands 只属于 set；time 和 hands 照题目写出的样子写成时间（3:45、3:45 pm、15:45）；format 是 12 小时制还是 24 小时制；钟面下按 display 写出时间：digital 写成数字（3:45），words 写成文字（差一刻四点），none 不写；reveal 关上时 read 的时间写成「?」，set 只画出拨的指针（reveal 默认打开）；程序算出两根指针的位置和时间的写法；课中可以改变时间、指针，或是否写出答案。",
+  "math/time_line@1": "时间线：从开始时间到结束时间的一条线，先跳到下一个整点，再跳整小时，再跳剩下的分钟（route 是 direct 时一跳）；unknown 写题目问的是哪个：end 时题目给开始时间和经过时间，start 时题目给结束时间和经过时间，duration 时题目给开始和结束时间；start 属于 end 和 duration，end 属于 start 和 duration，duration 属于 end 和 start，end_day 只属于 duration，写结束是同一天还是第二天（晚上 11:30 到凌晨 1:15 是第二天）；时间照题目写出的样子写（2:45、2:45 pm、14:45），经过时间写成 35 min、1 h 45 min；span 是 day 时画出一整天；图下写出算式（2:45 + 35 min = 3:20），reveal 关上时题目问的写成「?」（reveal 默认打开）；程序算出第三个时间、每一跳和刻度；课中可以改变开始时间、结束时间、经过时间，或是否写出答案。",
+  "math/coins@1": "钱币：一种货币（currency：USD 美元、CNY 人民币、GBP 英镑）的硬币和纸币，每种一列；question 写题目问的是什么：total 时数出 coins 一共多少钱，make 时用给出的几种钱币凑出 amount，exchange 时把一枚 coin 换成 into 这种更小的钱币；coins 属于 total 和 make，amount 只属于 make，coin 和 into 只属于 exchange；面值都用最小单位的整数写（25 是 25¢，50 是 5 角，100 是 1 元或 £1，125 是 $1.25）；make 的 coins 写给出的几种钱币，个数从 0 开始；一列超过 10 个时叠起来写「× 几」；reveal 关上时总数写成「?」，exchange 还没换开（reveal 默认打开）；程序算出总数（两种写法：125¢ = $1.25）、凑出的数、最少用几枚和换开的结果；课中可以改变每种钱币的个数，或是否写出答案。",
 };
 
 /**
@@ -182,17 +190,37 @@ export function routeBComponentOfJevLine(line: string): RouteBComponent | undefi
 
 /** A number written as text, as the request names the type (OLL decision 0039 §2). */
 const EXACT_TEXT = "a number written as text, as the question writes it: 3, -2, 0.75, 3/4, 1 3/4 (a decimal as written, never mantissa/scale)";
+/** A time and a time taken written as text (OLL decision 0040 §2): the same type, read by the component as times. */
+const TIME_TEXT = "a time written as text, as the question writes it: 3:45, 3:45 pm, 15:45";
+const DURATION_TEXT = "a time taken written as text, as the question writes it: 35 min, 1 h 45 min";
+
+/** The parameters written as text that are times, not numbers (OLL decision 0040 §2): their type is named as a time. */
+export const ROUTE_B_TIME_TEXT: Readonly<Partial<Record<RouteBComponent, Readonly<Record<string, "time" | "duration">>>>> = {
+  "math/clock@1": { time: "time", hands: "time" },
+  "math/time_line@1": { start: "time", end: "time", duration: "duration" },
+};
+/** Whether a component writes a time as text (its request says how a time is written). */
+export function routeBTakesTimeText(capability: unknown): boolean {
+  return isRouteBCapability(capability) && ROUTE_B_TIME_TEXT[capability] !== undefined;
+}
+/** Whether a component writes a number as text that is not a time (its request says how such a number is written). */
+export function routeBTakesNumberWords(capability: unknown): boolean {
+  if (!isRouteBCapability(capability)) return false;
+  const times = ROUTE_B_TIME_TEXT[capability] ?? {};
+  return routeBDefinition(capability).signature.some((parameter) => (parameter.type === "exact" && !times[parameter.name]) || parameter.rows?.fields.some((field) => field.type === "exact"));
+}
 
 /** The parameters the model writes: the program's own (`program`, a number line's unit) are left out. */
 function modelSignature(capability: RouteBComponent): readonly ComponentParameter[] {
   return routeBDefinition(capability).signature.filter((parameter) => !parameter.program);
 }
 
-function parameterText(parameter: ComponentParameter): string {
+function parameterText(parameter: ComponentParameter, times: Readonly<Record<string, "time" | "duration">> = {}): string {
   const allowed = parameter.allowed ?? {};
+  const exact = times[parameter.name] === "time" ? TIME_TEXT : times[parameter.name] === "duration" ? DURATION_TEXT : EXACT_TEXT;
   const facts = [
     parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number"
-      : parameter.type === "boolean" ? "true or false" : parameter.type === "exact" ? EXACT_TEXT : parameter.type,
+      : parameter.type === "boolean" ? "true or false" : parameter.type === "exact" ? exact : parameter.type,
     parameter.required ? "required" : parameter.required_when ? `required when ${parameter.required_when.parameter} is ${requiredWhenText(parameter.required_when)}, and belongs to ${requiredWhenValues(parameter.required_when).length > 1 ? "those values" : "that value"} only` : "optional",
     parameter.access === "adjustable" ? "the lesson can change it" : "",
   ].filter(Boolean).join(", ");
@@ -203,7 +231,7 @@ function parameterText(parameter: ComponentParameter): string {
 /** The component's guide, then each parameter with its meaning, from OLL's signature (question 10: option 16(a)). */
 export function routeBGuidance(capability: RouteBComponent): string {
   const signature = componentSignature(routeBDefinition(capability)) as { meaning: string; parameters: ComponentParameter[] };
-  const parameters = signature.parameters.filter((parameter) => !parameter.program).map((parameter) => `${parameter.name}: ${parameterText(parameter)}`).join(" | ");
+  const parameters = signature.parameters.filter((parameter) => !parameter.program).map((parameter) => `${parameter.name}: ${parameterText(parameter, ROUTE_B_TIME_TEXT[capability])}`).join(" | ");
   return `${GUIDES[capability]} Parameters: ${parameters}`;
 }
 
