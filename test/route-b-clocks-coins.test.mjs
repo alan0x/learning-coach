@@ -43,6 +43,13 @@ const NAMED = {
     set_five_minutes: { question: "set", time: "8:20", hands: "12:00", marks: "five_minutes", halves: true },
     set_hands_at_time: { question: "set", time: "4:15", hands: "4:15" },
     chinese_time: { question: "read", time: "下午3:45", display: "words" },
+    // The forms a question writes (the forms check, 2026-12-10): each read, none refused into a retry.
+    chinese_hour_form: { question: "read", time: "下午3点45分" },
+    chinese_half: { question: "set", time: "3点半", hands: "12:00" },
+    english_words: { question: "set", time: "quarter to four", hands: "12:00" },
+    english_hour: { question: "read", time: "3 pm", display: "digital" },
+    british_dot: { question: "read", time: "3.45 pm" },
+    noon: { question: "read", time: "noon" },
   },
   [TL]: {
     overnight: { unknown: "duration", start: "11:30 pm", end: "1:15 am", end_day: "next" },
@@ -51,6 +58,9 @@ const NAMED = {
     start_of: { unknown: "start", end: "4:10 pm", duration: "1 h 45 min" },
     direct: { unknown: "end", start: "9:50", duration: "25 min", route: "direct" },
     day_span: { unknown: "duration", start: "6:00", end: "18:30", end_day: "same", span: "day", format: "24" },
+    half_hour: { unknown: "end", start: "2点45分", duration: "半小时" },
+    quarter_hour: { unknown: "start", end: "4:10 pm", duration: "一刻钟" },
+    decimal_hours: { unknown: "end", start: "9:15 am", duration: "1.5 h" },
   },
   [CO]: {
     usd_total: { question: "total", currency: "USD", coins: [{ value: 25, count: 3 }, { value: 10, count: 23 }, { value: 100, count: 1 }] },
@@ -97,6 +107,8 @@ const LATER = [
   { name: "clock", component: CL, args: { question: "set", time: "8:20", hands: "12:00" }, first: [["hands", T("8:00")]], later: [["time", T("4:15")], ["hands", T("4:10")], ["reveal", false]] },
   { name: "time_line", component: TL, args: { unknown: "duration", start: "2:45", end: "3:20", end_day: "same" }, first: [["end", T("3:35")]], later: [["start", T("2:30")], ["reveal", false]] },
   { name: "coins", component: CO, args: { question: "total", currency: "USD", coins: [{ value: 25, count: 3 }, { value: 10, count: 2 }] }, first: [["coins.r1.count", 4]], later: [["coins.r2.count", 5], ["reveal", false]] },
+  // Times with a period across midnight: the card's marks ({am}, {pm}, {next_day}) are the board's, never in a request.
+  { name: "time_line_overnight", component: TL, args: { unknown: "duration", start: "11:30 pm", end: "1:15 am", end_day: "next" }, first: [["start", T("11:00 pm")]], later: [["end", T("1:45 am")], ["reveal", false]] },
 ];
 const PRACTICE_TARGETS = [
   { name: "clock", component: CL, args: { question: "set", time: "8:20", hands: "12:00" }, target: ["hands", T("8:20")] },
@@ -244,8 +256,10 @@ test("every argument combination of each signature compiles as written, or is re
   // generated forms are a number's; the forms a question writes a time in are the named rows), and the generated coin
   // rows whose values are no coin of the currency.
   for (const name of REFUSED) assert.match(name, /^(clock|time_line):\w+:(time|hands|start|end|duration)_(at_min|at_max|as_\w+)$|^coins:(total|make):coins_(1|8)_rows$/u, name);
-  assert.equal(REFUSED.size, 76);
-  assert.equal(SINGLE.length, 197);
+  // (0.37 written for a time reads as 0:37, the British dot form, and compiles; as a duration it is refused.)
+  for (const name of REFUSED) assert.doesNotMatch(name, /^(clock|time_line):\w+:(time|hands|start|end)_as_decimal$/u, name);
+  assert.equal(REFUSED.size, 69);
+  assert.equal(SINGLE.length, 206);
   assert.ok(SINGLE.length - REFUSED.size >= 100, `${SINGLE.length - REFUSED.size} combinations compile`);
 });
 
@@ -274,6 +288,12 @@ test("later sections set every adjustable parameter: times as text in number_tex
   const clock = TABLE["later:clock"].requests[1].prompt.visuals_for_section[0];
   assert.equal(clock.now.time, "8:20");
   assert.equal(clock.now.hands, "8:00");
+  // The overnight line's later section is told its times as plain text (am, pm, next day), no board marks.
+  const overnight = TABLE["later:time_line_overnight"];
+  for (const request of overnight.requests) assert.doesNotMatch(JSON.stringify(request), /\{(am|pm|next_day|day_before)\}/u);
+  const told = overnight.requests[1].prompt.visuals_for_section[0].now;
+  assert.equal(told.start, "11:00 pm");
+  assert.match(told.end, /^1:15 am/u);
   for (const { name } of PRACTICE_TARGETS) {
     const row = TABLE[`practice:${name}`];
     assert.ok(!row.error, `${name}: ${row.error?.message}`);

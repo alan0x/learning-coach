@@ -16061,7 +16061,11 @@ function readTime(text6) {
     period = /^p/iu.test(suffix[1]) ? "pm" : "am";
     rest = rest.slice(0, suffix.index).trim();
   }
-  const match = /^(\d{1,2}):(\d{2})$/u.exec(rest);
+  if (/^(12\s*)?(noon|midday)$/iu.test(rest) && period !== "am")
+    return { minutes: 720, period: "pm" };
+  if (/^(12\s*)?midnight$/iu.test(rest) && period !== "pm")
+    return { minutes: 0, period: "am" };
+  const match = /^(\d{1,2})[:.](\d{2})$/u.exec(rest) ?? hourForm(rest, period !== void 0) ?? wordForm(rest);
   if (!match)
     return void 0;
   const hours = Number(match[1]), minutes = Number(match[2]);
@@ -16074,8 +16078,51 @@ function readTime(text6) {
   const hour = hours % 12 + (period === "pm" ? 12 : 0);
   return { minutes: hour * 60 + minutes, period };
 }
+function hourForm(text6, withPeriod) {
+  const chinese = /^(\d{1,2})\s*[点點时]\s*(?:(\d{1,2})\s*分?|(半)|(一刻)|(三刻)|整)?\s*钟?$/u.exec(text6);
+  if (chinese)
+    return [text6, chinese[1], chinese[2] ?? (chinese[3] ? "30" : chinese[4] ? "15" : chinese[5] ? "45" : "0")];
+  const english = /^(\d{1,2})(\s*o'?\s?clock)?$/iu.exec(text6);
+  if (english && (english[2] || withPeriod))
+    return [text6, english[1], "0"];
+  return void 0;
+}
+var HOUR_WORDS = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+var MINUTE_WORDS = { five: 5, ten: 10, quarter: 15, "a quarter": 15, twenty: 20, "twenty-five": 25, "twenty five": 25, half: 30 };
+var hourOf = (word) => /^\d{1,2}$/u.test(word) ? Number(word) : HOUR_WORDS.indexOf(word.toLowerCase());
+function wordForm(text6) {
+  const words2 = text6.toLowerCase().replace(/\s+/gu, " ").trim();
+  const clock = /^([a-z]+|\d{1,2}) o'?\s?clock$/u.exec(words2);
+  if (clock) {
+    const hour2 = hourOf(clock[1]);
+    return hour2 >= 1 && hour2 <= 12 ? [text6, String(hour2), "0"] : void 0;
+  }
+  const relative = /^(a quarter|quarter|half|twenty[- ]five|twenty|ten|five|\d{1,2})(?: minutes?)? (past|after|to) ([a-z]+|\d{1,2})$/u.exec(words2);
+  if (!relative)
+    return void 0;
+  const by = /^\d/u.test(relative[1]) ? Number(relative[1]) : MINUTE_WORDS[relative[1].replace(/-/gu, "-")];
+  const hour = hourOf(relative[3]);
+  if (by === void 0 || by < 1 || by > 59 || hour < 1 || hour > 12 || relative[1] === "half" && relative[2] === "to")
+    return void 0;
+  if (relative[2] === "to") {
+    const before = hour === 1 ? 12 : hour - 1;
+    return [text6, String(before), String(60 - by)];
+  }
+  return [text6, String(hour), String(by)];
+}
 function readDuration(text6) {
   const rest = text6.trim().replace(/\s+/gu, " ");
+  const named = { "\u534A\u5C0F\u65F6": 30, "\u534A\u4E2A\u5C0F\u65F6": 30, "\u4E00\u523B\u949F": 15, "\u4E09\u523B\u949F": 45, "\u4E00\u4E2A\u534A\u5C0F\u65F6": 90 };
+  if (named[rest] !== void 0)
+    return named[rest];
+  const andHalf = /^(\d+)\s*个?半\s*小时$/u.exec(rest);
+  if (andHalf)
+    return Number(andHalf[1]) * 60 + 30;
+  const decimal2 = /^(\d+\.\d+)\s*(?:h|hr|hrs|hour|hours|小时|个小时)$/iu.exec(rest);
+  if (decimal2) {
+    const minutes2 = Number(decimal2[1]) * 60;
+    return Number.isInteger(Math.round(minutes2 * 1e6) / 1e6) ? Math.round(minutes2) : void 0;
+  }
   const whole7 = /^(?:(\d+)\s*(?:h|hr|hrs|hour|hours|小时|个小时))?\s*(?:(\d+)\s*(?:m|min|mins|minute|minutes|分钟|分))?$/iu.exec(rest);
   if (!whole7 || whole7[1] === void 0 && whole7[2] === void 0)
     return void 0;
@@ -24611,8 +24658,11 @@ function buildPlaceValueCompare(input) {
 var NUMBER_LINE_FORM_LIMITS = { span: 40, subdivisions: NUMBER_LINE_LIMITS.subdivisions, moves: 3 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/time-coins-plan.js
+var COINS_DRAWN = 10;
+var PIECE_STEP = 12;
 var BUTTON_R = 16;
 var COLUMN_MIN = 4 * BUTTON_R + 18;
+var PILE_HEIGHT = (COINS_DRAWN - 1) * PIECE_STEP + 56;
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-plan.js
 var COUNTERS_WIDTH = 560;
