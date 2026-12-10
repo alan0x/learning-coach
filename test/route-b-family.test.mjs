@@ -370,8 +370,8 @@ test("Jev's top 3 across families: the family of the first line decides; a new l
   };
   assert.deepEqual(scope({ dot_plot: 0.5, function_plot: 0.3, scatter_plot: 0.15, picture_graph: 0.13 }),
     { protocol: "route_b", picked: [DOT, SCATTER, PICTURE], dropped: ["function_plot"] });
-  assert.deepEqual(scope({ function_plot: 0.6, line_graph: 0.3, number_line: 0.1 }),
-    { protocol: "legacy", picked: ["function_plot", "number_line"], dropped: ["line_graph"] });
+  assert.deepEqual(scope({ function_plot: 0.6, line_graph: 0.3, number_line_rounding: 0.1 }),
+    { protocol: "legacy", picked: ["function_plot", "number_line_rounding"], dropped: ["line_graph"] });
   assert.deepEqual(scope({ scatter_plot: 0.4, bar_chart: 0.3, number_line_solution: 0.2, dot_plot: 0.1 }),
     { protocol: "route_b", picked: [SCATTER, BAR, "math/number_line_solution@1"], dropped: [] });
   // A tie within route B goes to the earlier component; across families, to the legacy catalog.
@@ -396,9 +396,9 @@ test("every offer of up to three route B components keeps every first request wi
       for (let c = b + 1; c < all.length; c += 1) offers.push([all[a], all[b], all[c]]);
     }
   }
-  // Sixteen route B components since Phase 2B-4 (fraction models): 16 alone, 120 pairs, 560 triples.
-  assert.equal(api.ROUTE_B_COMPONENTS.length, 16);
-  assert.equal(offers.length, 16 + 120 + 560);
+  // Twenty route B components since Phase 2B-5 (the number line family): 20 alone, 190 pairs, 1,140 triples.
+  assert.equal(api.ROUTE_B_COMPONENTS.length, 20);
+  assert.equal(offers.length, 20 + 190 + 1140);
   assert.equal(api.COMPONENT_PICK_MAX, 3);
   let largest = { bytes: 0 };
   const over = [];

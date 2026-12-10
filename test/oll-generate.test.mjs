@@ -2572,7 +2572,7 @@ test("a subject signal is logged in shadow mode and leaves every model request u
     };
     // The same component scores in both runs, naming recipes of two plugins: since Coach 0.30.0 a lesson without scores
     // offers no component, and a subject signal that narrowed the offered recipes must show here (review of #224).
-    const scores = { component_scores: { spring_and_mass: 0.6, number_line: 0.3, none: 0.1 } };
+    const scores = { component_scores: { spring_and_mass: 0.6, number_line_rounding: 0.3, none: 0.1 } };
     for (const signal of [{}, { plugins: ["math"], plugin_confidence: 0.91, plugin_source: "jev" }]) {
       const workDirectory = await mkdtemp(join(tmpdir(), "learning-coach-plugin-signal-"));
       const before = bodies.length;
@@ -2590,7 +2590,7 @@ test("a subject signal is logged in shadow mode and leaves every model request u
   assert.deepEqual(signalled.requests, plain.requests, "shadow mode sends the same broad requests");
   const api = await import(new URL("../lesson-plan.js", import.meta.url));
   const offered = JSON.parse(JSON.parse(plain.requests[0]).contents[0].parts.find((part) => part.text).text).visual_recipes.map(([features]) => features);
-  assert.deepEqual(offered, ["spring_and_mass", "number_line"].map((name) => api.LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features),
+  assert.deepEqual(offered, ["spring_and_mass", "number_line_rounding"].map((name) => api.LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features),
     "both plugins' picked recipes are offered, physics beside math");
   const started = (run) => run.trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "started");
   const completed = (run) => run.trace.find((event) => event.stage === "lesson-plan-generation" && event.status === "completed");
@@ -2647,7 +2647,7 @@ test("component scores scope the lesson's requests and are traced; without them 
     response.end(JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(content) }] } }] }));
   });
   // Jev's choice answer: a probability per component line and `none`.
-  const scores = { place_value_chart: 0.71, number_line: 0.12, history_timeline: 0.08, none: 0.05, fraction_model: 0.04 };
+  const scores = { place_value_chart: 0.71, number_line_rounding: 0.12, history_timeline: 0.08, none: 0.05, fraction_model: 0.04 };
   const runs = [];
   try {
     await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -2693,21 +2693,21 @@ test("component scores scope the lesson's requests and are traced; without them 
   const scope = started(scored).component_scope;
   assert.deepEqual(scope.scores, scores);
   // One protocol per lesson (Phase 2A): the legacy family here, each picked line with its place among every line scored.
-  assert.deepEqual(scope.picked, [{ component: "place_value_chart", score: 0.71, rank: 1 }, { component: "number_line", score: 0.12, rank: 2 }]);
+  assert.deepEqual(scope.picked, [{ component: "place_value_chart", score: 0.71, rank: 1 }, { component: "number_line_rounding", score: 0.12, rank: 2 }]);
   assert.deepEqual(scope.ignored_not_offered, ["history_timeline", "fraction_model"]);
   assert.deepEqual([scope.protocol, scope.dropped_by_protocol], ["legacy", []]);
   assert.equal(scope.none_first, false);
   assert.equal(scope.none_certain, false);
   assert.equal(scope.none_clear, false);
   assert.equal(scope.first_request_inlined_schema_bytes, api.inlinedSchemaBytes(api.lessonPlanFirstRequestSchema({
-    learner_request: "请解释为什么负负得正", input_modality: "text", offered_recipes: ["number_line", "place_value_chart"] })));
+    learner_request: "请解释为什么负负得正", input_modality: "text", offered_recipes: ["number_line_rounding", "place_value_chart"] })));
   assert.ok(scope.first_request_inlined_schema_bytes < api.inlinedSchemaBytes(api.lessonPlanFirstRequestSchema({
     learner_request: "请解释为什么负负得正", input_modality: "text" })) - 4000);
   // The first request offers the two picked recipes, in catalog order.
   const prompt = (run) => JSON.parse(run.requests[0].contents[0].parts.find((part) => part.text).text);
   assert.equal(prompt(scored).visual_recipes.length, 2);
   assert.deepEqual(prompt(scored).visual_recipes.map(([features]) => features),
-    ["number_line", "place_value_chart"].map((name) => api.LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features));
+    ["number_line_rounding", "place_value_chart"].map((name) => api.LESSON_PLAN_CAPABILITY_REGISTRY[name].required_features));
   assert.equal(scored.requests.length, unavailable.requests.length);
 });
 

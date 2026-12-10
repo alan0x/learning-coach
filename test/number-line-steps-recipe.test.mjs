@@ -97,9 +97,10 @@ test("ST-04, ST-07: counting back in two jumps, and adding a ten too many then t
   passes("ST-07", compile([model(46, 0, 100, "起点"), model(40, 0, 50, "加四十"), model(-2, -10, 10, "减二")]));
 });
 
-test("one move, or more than three, is refused as a fault the outline owns", () => {
+test("one move compiles as one jump (Phase 2B-5: number_line is retired beside route B); more than three is refused", () => {
   const one = compile([model(8, 0, 20, "起点"), model(5, 0, 10, "加上")]);
-  assert.match(one.error ?? "", /two or three moves/u);
+  assert.equal(one.error, undefined);
+  assert.equal(one.content.jumps.length, 1);
   // Four moves is past the recipe's four numbers: refused before it compiles.
   assert.ok(compile([model(6, 0, 40), model(7, 0, 10), model(8, 0, 10), model(9, 0, 10), model(10, 0, 10)]).error);
 });

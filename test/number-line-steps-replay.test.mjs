@@ -80,17 +80,16 @@ test("tens then ones with three moves animated from 0, and practice on the last 
   assert.equal(line.animations.filter(([variable]) => variable === line.variables[3].as).at(-1)[1], 0);
 });
 
-test("one move under the line in steps: the outline is asked again without it, and the one-move line is still offered", async () => {
-  const { lesson, requests } = await generate([stepsReply({
+test("one move under the line in steps is drawn as one jump, with no second outline (Phase 2B-5, OLL decision 0039)", async () => {
+  const { lesson, requests, error } = await generate([stepsReply({
     numbers: [[8, 0, 20], [5, 0, 10]], labels: ["起点", "加上"],
     moments: [{ say: "从 8 出发，加 5。" }],
   })], "用数轴演示 8 加 5。");
-  assert.equal(lesson, undefined);
-  const next = requests[1];
-  assert.ok(next, "a second request is made");
-  assert.match(next.label, /outline/u);
-  // The next outline's recipes: the one-move line stays, the line in steps is gone.
-  const recipes = JSON.parse(next.prompt).visual_recipes.map(([features]) => features.join("+"));
-  assert.ok(recipes.includes("number_line"), recipes.join(" "));
-  assert.ok(!recipes.some((features) => features.includes("number_steps")), recipes.join(" "));
+  assert.ok(lesson, error);
+  // The card's shape is the one-move line's (recipesInPart reads one jump as number_line); its parts are the steps line's.
+  const writes = lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => action.do === "write" && action.kind === "number_line");
+  assert.equal(writes.length, 1);
+  assert.deepEqual(writes[0].content.jumps.map((jump) => jump.as), ["move"]);
+  assert.deepEqual(writes[0].content.points.map((point) => point.label), ["起点", "终点"]);
+  assert.ok(requests.every((request) => !/outline/u.test(request.label) || request === requests[0]), "no outline is asked again");
 });

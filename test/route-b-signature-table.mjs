@@ -4,6 +4,7 @@
 // ends of its range, a list at its fewest and most rows and each row field at both ends, the longest text; for a
 // signature with `required_when`, each set (one per value of its choice). The combinations are plain values;
 // `providerArgs` writes them as the provider does (every number of a number type as { mantissa, scale }).
+import { requiredWhenValues } from "octos-lesson-language";
 import { d } from "./route-b-scenarios.mjs";
 
 /** The parameters of each set a component's arguments take: one per value of the `required_when` choice; else one. */
@@ -14,7 +15,7 @@ export function parameterSets(definition) {
   const choices = definition.signature.find((parameter) => parameter.name === choice).allowed.choices;
   return choices.map((value) => ({
     name: `${value}:`,
-    parameters: definition.signature.filter((parameter) => !parameter.required_when || parameter.required_when.equals === value),
+    parameters: definition.signature.filter((parameter) => !parameter.required_when || requiredWhenValues(parameter.required_when).includes(value)),
     given: { [choice]: value },
   }));
 }
@@ -45,7 +46,7 @@ function requiredValue(parameter, values) {
   if (parameter.name in values) return values[parameter.name];
   if (parameter.type === "rows") return defaultRows(parameter);
   if (parameter.default !== undefined) return parameter.default;
-  if (parameter.type === "integer") return Math.min(parameter.allowed?.max ?? 2, 2);
+  if (parameter.type === "integer" || parameter.type === "number") return Math.min(parameter.allowed?.max ?? 2, 2);
   if (parameter.type === "choice") return parameter.allowed.choices[0];
   throw new Error(`no value for ${parameter.name}`);
 }
@@ -54,8 +55,9 @@ function optionalValue(parameter) {
   switch (parameter.type) {
     case "boolean": return true;
     case "choice": return parameter.allowed.choices[0];
-    case "integer": return Math.min(parameter.allowed?.max ?? 1, 1);
+    case "integer": case "number": return Math.min(parameter.allowed?.max ?? 1, 1);
     case "text": return parameter.name;
+    case "rows": return Array.from({ length: parameter.allowed.min_rows }, (_unused, index) => rowAt(parameter, index));
   }
   throw new Error(`no value for ${parameter.name}`);
 }
@@ -69,7 +71,8 @@ export function combinations(definition, { values = {}, base: baseOf = () => ({}
   const out = {};
   for (const set of parameterSets(definition)) {
     const base = { ...Object.fromEntries(set.parameters.filter(isRequired).map((parameter) => [parameter.name, requiredValue(parameter, values)])), ...set.given, ...baseOf(set) };
-    const optional = set.parameters.filter((parameter) => !isRequired(parameter));
+    // The set's own choice is written as the set names it (a choice with a default, as the number line's `unknown`, too).
+    const optional = set.parameters.filter((parameter) => !isRequired(parameter) && !(parameter.name in set.given));
     out[`${set.name}required_only`] = base;
     out[`${set.name}every_optional`] = { ...base, ...Object.fromEntries(optional.map((parameter) => [parameter.name, optionalValue(parameter)])) };
     const switches = optional.filter((parameter) => parameter.type === "boolean");
@@ -87,7 +90,8 @@ export function combinations(definition, { values = {}, base: baseOf = () => ({}
       }
       for (const field of parameter.rows.fields.filter((each) => each.type === "integer" || each.type === "number")) {
         for (const end of ["min", "max"]) {
-          const rows = structuredClone(base[parameter.name]);
+          // An optional list not in the base: its fewest rows.
+          const rows = structuredClone(base[parameter.name] ?? Array.from({ length: parameter.allowed.min_rows }, (_unused, index) => rowAt(parameter, index)));
           rows[0][field.name] = field.allowed[end];
           out[`${set.name}${parameter.name}.${field.name}_at_${end}`] = { ...base, [parameter.name]: rows };
         }
@@ -97,7 +101,7 @@ export function combinations(definition, { values = {}, base: baseOf = () => ({}
       .filter((each) => each.type === "text" && each.allowed?.max_length);
     const longest = structuredClone(base);
     for (const text of texts) {
-      if (text.list) longest[text.list] = longest[text.list].map((row) => ({ ...row, [text.name]: "W".repeat(text.allowed.max_length) }));
+      if (text.list) longest[text.list] = (longest[text.list] ?? []).map((row) => ({ ...row, [text.name]: "W".repeat(text.allowed.max_length) }));
       else longest[text.name] = "W".repeat(text.allowed.max_length);
     }
     out[`${set.name}longest_text`] = longest;

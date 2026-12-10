@@ -1349,12 +1349,11 @@ function compileNumberLine(
 }
 
 /**
- * A number line in steps (decision 0017): a start and two or three moves, each its own jump from where
+ * A number line in steps (decision 0017): a start and one to three moves, each its own jump from where
  * the one before landed, and the end. The landings are jump ends, so the player keeps their tick labels.
- * - One move is the number line's (`number_line`), and more than three is out of scope: both are refused
- *   as a fault the outline owns, naming this recipe, so the outline is asked again without it and may
- *   still choose the one-move line. One jump under narration of two steps is the defect the probe found
- *   (Coach #79).
+ * - One move is taken too since Phase 2B-5 (OLL decision 0039, owner 2026-12-09): `number_line`, which drew it,
+ *   is retired while route B is on, and this line is the legacy one beside the make-ten card. More than three is
+ *   out of scope: refused as a fault the outline owns, naming this recipe, so the outline is asked again without it.
  * - Hops only when every move goes the same way. A move with a slider is judged on its whole range (the
  *   learner can turn it back); a fixed one on the values the lesson gives it, since the model writes wide
  *   ranges it never uses (5 in 0 to 10). A move that turns back over an earlier one is drawn raised, as
@@ -1371,9 +1370,9 @@ function compileNumberLineSteps(
 ): CompiledVisual {
   const { title, labelStyle } = numberLineLabelStyle(content, path);
   const [startNumber, ...moveNumbers] = content.numbers ?? [];
-  if (!startNumber || moveNumbers.length < 2 || moveNumbers.length > 3) {
+  if (!startNumber || moveNumbers.length < 1 || moveNumbers.length > 3) {
     throw new LessonPlanError("LESSON_PLAN_OUTLINE_VISUAL", `${path}.numbers`,
-      "a number line in steps needs a start and two or three moves; one move is drawn by number_line", "number_line_steps");
+      "a number line in steps needs a start and one to three moves", "number_line_steps");
   }
   const start = numberDefinition(plan, startNumber, `${path}.numbers[0]`);
   const moves = moveNumbers.map((number, position) => numberDefinition(plan, number, `${path}.numbers[${position + 1}]`));

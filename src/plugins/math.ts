@@ -567,10 +567,10 @@ export const MATH_RECIPES = {
     output_kinds: ["number_line"],
     student_controls: ["slider"],
     required_features: ["number_line", "number_steps"],
-    model_guidance: "数轴分步：两到三步的加减（数轴加减是一步），如凑十、先整十再个位、上下移动；数值依次是起点和各步移动量（两步写两个），落点和终点由程序算；往回走的一步不讲一格一格",
+    model_guidance: "数轴分步：一到三步的加减，如一步的加减、凑十、先整十再个位、上下移动；数值依次是起点和各步移动量（两步写两个），落点和终点由程序算；往回走的一步不讲一格一格",
     // Beside the make-ten card (OLL 0027) the line does not claim making ten with two one-digit numbers (MT-07: "4 + 9,
     // which number should I split?" drew the line in 2 of 2 runs). In a lesson not offered that card its text is unchanged.
-    model_guidance_with: { make_ten: "数轴分步：两到三步的加减（数轴加减是一步），如先整十再个位、上下移动、两位数加一位数先凑整十（38+5）；两个一位数相加的凑十（4+9、8+6，也包括问拆哪个数），题目的画面是凑十卡片，数轴分步只在卡片之后的节里作第二种看法，数值写程序在 numbers 里给出的三个数：数轴的起点（大数）、补成十的一步、剩下的一步（8+5：8，+2，+3），这三个数只有程序动，这条数轴不留课后练习（要留练习时在凑十卡片上）；数值依次是起点和各步移动量（两步写两个），落点和终点由程序算；往回走的一步不讲一格一格" },
+    model_guidance_with: { make_ten: "数轴分步：一到三步的加减，如一步的加减、先整十再个位、上下移动、两位数加一位数先凑整十（38+5）；两个一位数相加的凑十（4+9、8+6，也包括问拆哪个数），题目的画面是凑十卡片，数轴分步只在卡片之后的节里作第二种看法，数值写程序在 numbers 里给出的三个数：数轴的起点（大数）、补成十的一步、剩下的一步（8+5：8，+2，+3），这三个数只有程序动，这条数轴不留课后练习（要留练习时在凑十卡片上）；数值依次是起点和各步移动量（两步写两个），落点和终点由程序算；往回走的一步不讲一格一格" },
   },
   // The figure (OLL decision 0030; Learn docs/INSTRUMENT_PLAN.md phase 1): points, segments, rays, lines, polygons,
   // circles, arcs and angle marks from typed values, on a numbered plane, a plain grid or a plain page. The model writes
