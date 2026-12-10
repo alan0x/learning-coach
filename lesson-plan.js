@@ -16264,6 +16264,21 @@ function parameterValue(args, address) {
     return args[address.parameter.name];
   return args[address.parameter.name].find((row) => row.name === address.row.name)?.[address.row.field.name];
 }
+function adjustableAddresses(definition, args) {
+  const addresses = [];
+  for (const parameter of definition.signature) {
+    if (parameter.type === "rows") {
+      for (const row of args[parameter.name] ?? []) {
+        for (const field of parameter.rows?.fields ?? []) {
+          if (field.access === "adjustable")
+            addresses.push({ path: `${parameter.name}.${row.name}.${field.name}`, parameter, row: { name: String(row.name), field } });
+        }
+      }
+    } else if (parameter.access === "adjustable")
+      addresses.push({ path: parameter.name, parameter });
+  }
+  return addresses;
+}
 function dependentsOf(definition, args, changed, previous) {
   return definition.dependents?.(args, changed, previous) ?? { args, records: [] };
 }
@@ -26496,8 +26511,27 @@ function routeBTakesNumberText(capability2) {
   return routeBDefinition(capability2).signature.some((parameter) => parameter.type === "exact" || parameter.rows?.fields.some((field) => field.type === "exact"));
 }
 function routeBWrittenValue(type, item) {
-  const value2 = item[ROUTE_B_VALUE_FIELDS[type]];
-  return value2 === void 0 && type === "exact" ? item.number : value2;
+  return routeBWrittenAt(type, item).value;
+}
+function routeBWrittenAt(type, item) {
+  const field = ROUTE_B_VALUE_FIELDS[type];
+  if (item[field] !== void 0 || type !== "exact") return { value: item[field], field };
+  if (item.number !== void 0) return { value: item.number, field: "number" };
+  if (typeof item.choice === "string") return { value: item.choice, field: "choice" };
+  return { value: void 0, field };
+}
+function routeBSetAddresses(capabilities) {
+  const addresses = /* @__PURE__ */ new Set();
+  for (const capability2 of ROUTE_B_COMPONENTS) {
+    if (!capabilities.includes(capability2)) continue;
+    const definition = routeBDefinition(capability2);
+    const rows = Object.fromEntries(definition.signature.filter((parameter) => parameter.type === "rows").map((parameter) => [
+      parameter.name,
+      Array.from({ length: Number(parameter.allowed?.max_rows ?? 0) }, (_unused, index) => ({ name: `r${index + 1}` }))
+    ]));
+    for (const { path } of adjustableAddresses(definition, rows)) addresses.add(path);
+  }
+  return [...addresses];
 }
 function routeBParameterType(capability2, address) {
   const [name, row, field, ...rest] = address.split(".");
@@ -34751,8 +34785,10 @@ function compileLessonPlan(value2, options = {}) {
           const type = routeBParameterType(entry.capability, item.parameter);
           if (!type) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
           const field = ROUTE_B_VALUE_FIELDS[type];
-          const value3 = routeBWrittenValue(type, item);
+          const read = routeBWrittenAt(type, item);
+          const value3 = read.value;
           if (value3 === void 0) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
+          if (read.field !== field && read.field === "choice") viewAdjustments.push({ section: sectionIndex, reason: "number_text_in_choice", detail: `${actionPath}: the number for '${item.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
           const PHASES3 = ["before_speech", "during_speech", "after_speech"];
           const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
@@ -34954,11 +34990,13 @@ function compileLessonPlan(value2, options = {}) {
           return;
         }
         const field = ROUTE_B_VALUE_FIELDS[type];
-        const value3 = routeBWrittenValue(type, activity);
+        const read = routeBWrittenAt(type, activity);
+        const value3 = read.value;
         if (value3 === void 0) {
           leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`);
           return;
         }
+        if (read.field !== field && read.field === "choice") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "number_text_in_choice", task: taskAlias, detail: `${taskAlias} (${activityPath}): the number for '${activity.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
         const earlier = componentTargets.get(entry.alias) ?? [];
         const start = componentTaskStart(entry.card, earlier);
         let target = value3;
@@ -35688,16 +35726,19 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
   const componentPositions = bootstrapPermissive ? allowedCapabilities.some(isRouteBCapability) ? Array.from({ length: 16 }, (_unused, index) => index + 1) : [] : (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability) && visual.create_section <= sectionIndex && visual.use_sections.includes(sectionIndex) ? [index + 1] : []);
   const numberText = (capabilities) => capabilities.some(routeBTakesNumberText) ? { number_text: { type: "string" } } : {};
   if (componentPositions.length) {
+    const inPlay = bootstrapPermissive ? allowedCapabilities : componentPositions.map((position) => outline.course_visuals[position - 1].capability);
     moves[ROUTE_B_SETS] = {
       type: "array",
       items: object({
         timing: { enum: timingNames },
         course_visual: { enum: componentPositions },
-        parameter: { type: "string" },
+        // Only what the lesson can change after the call (owner 2026-12-09, T5 (a)): the cards' addresses, never a
+        // parameter fixed at the call.
+        parameter: { enum: routeBSetAddresses(inPlay) },
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
-        ...numberText(bootstrapPermissive ? allowedCapabilities : componentPositions.map((position) => outline.course_visuals[position - 1].capability))
+        ...numberText(inPlay)
       }, ["course_visual", "parameter"])
     };
   }
