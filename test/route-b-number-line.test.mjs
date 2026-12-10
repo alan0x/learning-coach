@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { FIRST_PARTY_COMPONENTS, callComponent, componentCardFacts, planLessonSet } from "octos-lesson-language";
+import { FIRST_PARTY_COMPONENTS, adjustableAddresses, callComponent, componentCardFacts, parameterLimits, planLessonSet } from "octos-lesson-language";
 import { MATH_COMPONENT_LINES } from "octos-lesson-language/plugin-math";
 import { BAR, barArgs, create, keyed as keyedCreate, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
 import { combinations, parameterSets, providerArgs } from "./route-b-signature-table.mjs";
@@ -334,6 +334,22 @@ test("every combination of the table under Ajv, against its own request's schema
   for (const component of NEW) assert.deepEqual(TABLE[`keyed_schema:${featureOf(component)}`].rejected, [], component);
 });
 
+test("no card the signature table draws gives the learner a control of one value (decision 0039 §8, the room)", () => {
+  let cards = 0;
+  const single = [];
+  for (const row of SINGLE.filter((each) => [ST, SK].includes(each.component) && takes(each))) {
+    const card = callComponent({ component: row.component, args: row.args });
+    cards += 1;
+    for (const address of adjustableAddresses(definitionOf(row.component), card.args)) {
+      const limits = parameterLimits(definitionOf(row.component), card, address.path);
+      if (limits && (limits.type === "number" || limits.type === "integer") && !(limits.max > limits.min)) single.push(`${row.name} ${address.path} ${limits.min}..${limits.max}`);
+    }
+  }
+  assert.deepEqual(single, []);
+  // The generated combinations and the design's named rows of the steps and skips lines that OLL takes.
+  assert.equal(cards, 250);
+});
+
 test("refused by name and asked once more: a jump of 0, a jump past the distance, more than 24 jumps, start equal to end, a value off its unit", () => {
   for (const [name, message] of Object.entries(REFUSED_MESSAGES)) {
     const row = TABLE[name];
@@ -488,8 +504,9 @@ const REFUSED = [
 ];
 // One set per value of `unknown` for the steps and skips lines, each with every one of the 27 units.
 const SIZES = { number_line_steps: 134, number_line_skips: 129, number_line_points: 24, number_line_names: 24 };
-// 4 jumps of 3, the count set to 5 by the lesson: the frame planned with room for the create (0..16) holds 5.
-const LEARNER_COUNT = { from: 1, to: 5, step: 1 };
+// 4 jumps of 3 (line 0..16), the count set to 5 by the lesson: 15 leaves too little room, so the line widens (recorded
+// by OLL, decision 0039 §8) and the learner can still add a jump.
+const LEARNER_COUNT = { from: 1, to: 6, step: 1 };
 const REFUSED_MESSAGES = {
   "refused:size_zero": /'size' is more than 0: a jump moves/u,
   "refused:size_past_distance": /a jump of 3 is longer than the way from the start to the end: no whole jump fits/u,

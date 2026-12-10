@@ -14993,10 +14993,10 @@ function planLineFrame(values, options) {
   }
   return { range: { min, max }, ticks: { step, subdivisions, labels: "all", format } };
 }
-function lineRoom(values, unitStep, least = 2 * unitStep) {
+function lineRoom(values, unitStep, least = 2 * unitStep, share = 1 / 4) {
   const numbers = values.map(valueOf2);
   const lo = Math.min(...numbers), hi = Math.max(...numbers);
-  const pad6 = Math.max((hi - lo) / 4, 2 * unitStep, least);
+  const pad6 = Math.max((hi - lo) * share, 2 * unitStep, least);
   return { from: lo >= 0 ? Math.max(0, lo - pad6) : lo - pad6, to: hi <= 0 ? Math.min(0, hi + pad6) : hi + pad6 };
 }
 function planRoomyFrame(values, unitStep, options, least) {
@@ -15020,18 +15020,25 @@ function cardValue(value2) {
     return Number(valueOf2(value2).toPrecision(12));
   return `${value2.n}/${value2.d}`;
 }
-function settleLineFrame(values, previous, plan) {
+function settleLineFrame(values, previous, plan, options = {}) {
   const planned = plan(values);
   if (!previous)
     return { frame: planned, changed: false };
   const frame = previous;
-  if (frameReaches(frame, values))
+  const reaches = frameReaches(frame, values);
+  const least = options.room?.(values);
+  const roomy = !least || frame.range.min <= least.from + 1e-9 && frame.range.max >= least.to - 1e-9;
+  if (reaches && roomy)
     return { frame, changed: false };
   const widened = plan(values, frame.range.min, frame.range.max);
   if (JSON.stringify(widened) === JSON.stringify(frame))
     return { frame, changed: false };
-  return { frame: widened, changed: true };
+  return { frame: widened, changed: true, why: reaches ? "room" : "off" };
 }
+var SETTLE_REASONS = {
+  off: "a number the lesson set lies off the line or between its ticks",
+  room: "a number the lesson set leaves the learner no room on the line"
+};
 function unitLimits(frame, unit5, low = frame.range.min, high = frame.range.max) {
   const step = 1 / unit5.denominator;
   const min = Math.ceil(low / step - 1e-9) * step, max = Math.floor(high / step + 1e-9) * step;
@@ -15133,10 +15140,10 @@ function settle17(args, previous, lesson) {
   const own = lesson ?? args;
   const path = stepPath(own);
   const plan = planFor(path.unit.kind === "fraction", own.mixed === true, path.unit);
-  const { frame, changed } = settleLineFrame(frameValues(path), previous, plan);
+  const { frame, changed, why } = settleLineFrame(frameValues(path), previous, plan, { room: (values) => lineRoom(values, 1 / path.unit.denominator, void 0, 0) });
   if (!changed)
     return { frame, records: [] };
-  return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason: "a number the lesson set lies off the line or between its ticks" }] };
+  return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason: SETTLE_REASONS[why ?? "off"] }] };
 }
 function limits17(args, frameJson, address) {
   const frame = frameJson;
@@ -15322,17 +15329,18 @@ function skipSentence(skips, mixed, remainder = "r", hide = false) {
   }
   return `${write2(distance)} \xF7 ${skips.count} = ${hide ? "?" : write2(skips.size)}`;
 }
-var planFor2 = (fraction3, mixed, unit5, count) => (values, from, to) => planRoomyFrame(values, 1 / unit5.denominator, { fraction: fraction3, mixed, ...from !== void 0 ? { from } : {}, ...to !== void 0 ? { to } : {} }, count / unit5.denominator);
+var leastRoom = (skips) => Math.max(skips.count / skips.unit.denominator, valueOf2(skips.size));
+var planFor2 = (fraction3, mixed, unit5, least) => (values, from, to) => planRoomyFrame(values, 1 / unit5.denominator, { fraction: fraction3, mixed, ...from !== void 0 ? { from } : {}, ...to !== void 0 ? { to } : {} }, least);
 var landings = (skips) => Array.from({ length: skips.count + 1 }, (_, index) => add(skips.start, times(skips.step, index)));
 function settle18(args, previous, lesson) {
   const own = lesson ?? args;
   const skips = skipsOf(own);
   const values = [...landings(skips), skips.end];
   const fraction3 = skips.unit.kind === "fraction" || exactPlaces(skips.step) === void 0;
-  const { frame, changed } = settleLineFrame(values, previous, planFor2(fraction3, own.mixed === true, skips.unit, skips.count));
+  const { frame, changed, why } = settleLineFrame(values, previous, planFor2(fraction3, own.mixed === true, skips.unit, leastRoom(skips)), { room: (each) => lineRoom(each, 1 / skips.unit.denominator, leastRoom(skips), 0) });
   if (!changed)
     return { frame, records: [] };
-  return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason: "a number the lesson set lies off the line or between its ticks" }] };
+  return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason: SETTLE_REASONS[why ?? "off"] }] };
 }
 function limits18(args, frameJson, address) {
   const frame = frameJson;
