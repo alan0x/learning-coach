@@ -283,10 +283,12 @@ test("Jev's lines of the three are OLL's own, after every earlier line; the reti
   assert.equal("fraction_model" in MATH_COMPONENT_LINES, false);
 });
 
-test("the retired fraction model stays an off trial until the cleanup after Phase 2B-4: never offered, its saved lessons kept", () => {
-  assert.ok(api.TRIAL_RECIPES.includes("fraction_model"));
+test("the retired fraction model is gone from Coach since the cleanup after Phase 2B-4 (0037 §1): no trial, no recipe", () => {
+  // Its OLL card and player stay, so saved lessons play; Coach no longer offers, compiles or names it.
+  assert.equal(api.TRIAL_RECIPES.includes("fraction_model"), false);
   assert.equal(api.OFFERED_RECIPES.includes("fraction_model"), false);
   assert.equal(api.RETIRED_RECIPES.includes("fraction_model"), false);
+  assert.equal("fraction_model" in api.RECIPE_PLUGIN, false);
 });
 
 test("the request schemas: one object per component, every number a whole number (no decimals opened)", () => {

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **The retired fraction model is removed from Coach** (OLL decision 0037 §1, "its code, tests and trial switch go together in the cleanup after Phase 2B-4 ships"; owner 2026-12-10). It was an off trial since 2B-4, never offered; `fraction_parts`, `fraction_strips` and `hundred_grid` draw its questions on route B.
+  - Removed: the `fraction_model` trial entry, its recipe definition, request schema and schema property order, its two recipe hooks, its compiler, and the trial-only fraction judge (`scripts/fraction-judge.mjs`, `testsuite/fraction-judge-cases.json`) with its tests. The speed harness loses its fraction quality cases and judge.
+  - Kept: OLL's `fraction_model` card and player, so saved lessons play as before; the docs and this changelog's history; the generic hook points (`choose_first_create`, `then_create`, `revised_by_program`), which no recipe now uses.
+  - A recorded Jev score for `fraction_model` is an unknown ID: ignored and listed, not an error (tested).
+  - **Checks (free).** `npm test` 1,131/1,131 (the 24 removed tests were the trial's own). `eval/request-hashes.json` and `eval/route-b-schema-identity.json` unchanged, so no provider request changes. Replays against main 81b691e, every recorded run: legacy 1,504/1,504, route B 45/45, and the 10 other runs of the 1,540-run list 10/10 identical (lessons, first parts and requests).
+
 ## 0.42.0 - 2026-12-09
 
 - **Phase 2B-5: the number line family as route B components** (OLL decision 0039, owner approved (a) on all six decisions 2026-12-09; OLL pinned to 770439c (OLL #176, merged as 180cba2), math 0.22.0). `number_line_steps`, `number_line_skips`, `number_line_points` and `number_line_names` join route B after the fraction models (20 components), each read from its Jev line and with a guide that names no control.

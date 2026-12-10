@@ -208,23 +208,6 @@ export const MATH_RECIPES = {
     required_features: ["solids", "section_plane"],
     model_guidance: "立体都选solids（含截面展开），尺寸固定不建数；2个并排，join叠放或拼L；问到的体积/表面积/面棱顶点都写show，无盖不写表面积",
   },
-  // Decision 0021 (amended): the model writes the fractions as values and what the card shows; the program
-  // draws the parts, decides the wholes, the grid and the marked share. A trial until its probe and gate.
-  fraction_model: {
-    parts: ["whole", "a", "b"],
-    number_inputs: [],
-    number_input_policies: [],
-    parameter_names: ["title", "fractions", "fraction_shape", "fraction_view", "split_each_part"],
-    model_parameter_names: ["title", "fractions", "fraction_shape", "fraction_view", "split_each_part"],
-    required_model_schema_parameters: ["fractions", "fraction_view"],
-    semantic_parameters: ["fractions", "fraction_shape", "fraction_view", "split_each_part"],
-    output_kinds: ["fraction_model"],
-    student_controls: [],
-    required_features: ["fraction_parts"],
-    // The program may draw the card's next step as a revision (0021 amendment 2: a fraction, then its cut).
-    revised_by_program: true,
-    model_guidance: "分数等分图：fractions写分子分母的值；view：one、compare两个、equivalent等值、split把每份再分split_each_part份求每份、share把a个整体平分给b份写a/b；shape：bar/circle/grid（百分之几用grid）；不用于不等分、一组物体的几分之几、比；大于1写一个假分数",
-  },
   // OLL decision 0023 (a trial), rebuilt 2026-11-23: the trading mat on lesson numbers.
   base_ten_trade: {
     parts: ["whole", "ones", "tens", "hundreds"],
@@ -678,18 +661,6 @@ const MATH_SCHEMA_PROPERTIES = {
   },
   number_line_rounding: { place: { enum: ["hundreds", "tens", "ones", "tenths", "hundredths"] } },
   number_line_steps: { label_style: { enum: ["decimal", "fraction"] } },
-  fraction_model: {
-    // First, as the solids' array is: the provider writes properties in schema order, and with the shape
-    // first the model wrote the shape and view and left the values out (fraction probe 2: 16 of 19 lessons).
-    fractions: { type: "array", minItems: 1, maxItems: 2, items: { type: "object", properties: { numerator: { type: "integer" }, denominator: { type: "integer" } }, required: ["numerator", "denominator"] } },
-    fraction_shape: { enum: ["bar", "circle", "grid"] },
-    fraction_view: { enum: ["one", "compare", "equivalent", "split", "share"] },
-    // A choice, not a free integer: as an integer the model filled it with thousands of digits when the view
-    // had no use for it (fraction probe 1, 2026-11-19: 13 times in 11 of 23 lessons). Named for what it does:
-    // as "split" the model wrote the number of parts there ("split": "6" for sixths) and left out the fractions
-    // (probe 2).
-    split_each_part: { enum: ["2", "3", "4", "5", "6"] },
-  },
   // What the place-value chart gives (OLL 0025): a build form, or the numeral to pull apart. The program writes the text.
   place_value_chart: { given: { enum: ["name", "expanded", "expanded_factors", "place_counts", "numeral"] } },
   // The place-value trade card's question, stated once (OLL 0026; owner, 2026-11-28): the operation and the two numbers

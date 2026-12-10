@@ -23578,57 +23578,12 @@ function buildNumberLine(input) {
   };
 }
 
-// node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-model-builder.js
-var driven2 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
-function buildFractionModel(input) {
-  const bindings = [];
-  const names = ["a", "b"];
-  const fractions = input.fractions.map((fraction3, index) => {
-    const as = fraction3.as ?? names[index];
-    let numerator;
-    if (driven2(fraction3.numerator)) {
-      bindings.push({ target: `${as}.numerator`, expression: fraction3.numerator.expression });
-      numerator = fraction3.numerator.initial;
-    } else {
-      numerator = fraction3.numerator;
-    }
-    return {
-      as,
-      numerator,
-      denominator: fraction3.denominator,
-      ...fraction3.wholes !== void 0 ? { wholes: fraction3.wholes } : {},
-      ...fraction3.split !== void 0 ? { split: fraction3.split } : {},
-      ...fraction3.highlight !== void 0 ? { highlight: fraction3.highlight } : {}
-    };
-  });
-  const content = {
-    ...input.title !== void 0 ? { title: input.title } : {},
-    ...input.caption !== void 0 ? { caption: input.caption } : {},
-    model: input.model,
-    ...input.grid ? { grid: { ...input.grid } } : {},
-    fractions,
-    ...input.relation ? { relation: input.relation } : {},
-    ...bindings.length ? { bindings } : {}
-  };
-  const parts = { whole: input.as };
-  for (const fraction3 of fractions)
-    parts[fraction3.as] = `${input.as}#${fraction3.as}`;
-  const bound = fractions.find((fraction3) => bindings.some((binding) => binding.target === `${fraction3.as}.numerator`));
-  if (bound)
-    parts.primary_control = `${input.as}#${bound.as}`;
-  return {
-    actions: [{ do: "write", as: input.as, kind: "fraction_model", role: input.role, content, place: input.place }],
-    whole: input.as,
-    parts
-  };
-}
-
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/base-ten-trade-builder.js
-var driven3 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
+var driven2 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildBaseTenTrade(input) {
   const bindings = [];
   const value2 = (raw, target) => {
-    if (!driven3(raw))
+    if (!driven2(raw))
       return raw;
     bindings.push({ target, expression: raw.expression });
     return raw.initial;
@@ -23660,11 +23615,11 @@ function buildBaseTenTrade(input) {
 }
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-chart-builder.js
-var driven4 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
+var driven3 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueChart(input) {
   const bindings = [];
   const value2 = (raw, target2) => {
-    if (!driven4(raw))
+    if (!driven3(raw))
       return raw;
     bindings.push({ target: target2, expression: raw.expression });
     return raw.initial;
@@ -23701,11 +23656,11 @@ function buildPlaceValueChart(input) {
 }
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-trade-builder.js
-var driven5 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
+var driven4 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueTrade(input) {
   const bindings = [];
   const value2 = (raw, target) => {
-    if (!driven5(raw))
+    if (!driven4(raw))
       return raw;
     bindings.push({ target, expression: raw.expression });
     return raw.initial;
@@ -23741,11 +23696,11 @@ function buildPlaceValueTrade(input) {
 }
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/make-ten-builder.js
-var driven6 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
+var driven5 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildMakeTen(input) {
   const bindings = [];
   const value2 = (raw, target) => {
-    if (!driven6(raw))
+    if (!driven5(raw))
       return raw;
     bindings.push({ target, expression: raw.expression });
     return raw.initial;
@@ -23770,11 +23725,11 @@ function buildMakeTen(input) {
 }
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-times-ten-builder.js
-var driven7 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
+var driven6 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueTimesTen(input) {
   const bindings = [];
   const value2 = (raw, target) => {
-    if (!driven7(raw))
+    if (!driven6(raw))
       return raw;
     bindings.push({ target, expression: raw.expression });
     return raw.initial;
@@ -23822,11 +23777,11 @@ function buildPlaceValueTimesTen(input) {
 }
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/place-value-compare-builder.js
-var driven8 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
+var driven7 = (value2) => typeof value2 === "object" && value2 !== null && typeof value2.expression === "string";
 function buildPlaceValueCompare(input) {
   const bindings = [];
   const value2 = (raw, target) => {
-    if (!driven8(raw))
+    if (!driven7(raw))
       return raw;
     bindings.push({ target, expression: raw.expression });
     return raw.initial;
@@ -24670,9 +24625,9 @@ function buildUnitCircle(input) {
 }
 function buildCirclePolygons(input) {
   const { radius } = input;
-  const driven9 = typeof input.sides === "number" ? void 0 : input.sides;
+  const driven8 = typeof input.sides === "number" ? void 0 : input.sides;
   const sides = typeof input.sides === "number" ? input.sides : input.sides.initial;
-  const extent = input.circumscribed ? radius / Math.cos(Math.PI / (driven9?.min ?? sides)) * 1.18 : radius * 1.3;
+  const extent = input.circumscribed ? radius / Math.cos(Math.PI / (driven8?.min ?? sides)) * 1.18 : radius * 1.3;
   const polygon = (as, label2) => ({
     as,
     center: "center",
@@ -24693,9 +24648,9 @@ function buildCirclePolygons(input) {
       ...input.circumscribed ? [polygon("circumscribed", input.text.circumscribed_label)] : []
     ],
     ...input.text.caption !== void 0 ? { caption: input.text.caption } : {},
-    ...driven9 ? { bindings: [
-      { target: "inscribed.sides", expression: driven9.expression },
-      ...input.circumscribed ? [{ target: "circumscribed.sides", expression: driven9.expression }] : []
+    ...driven8 ? { bindings: [
+      { target: "inscribed.sides", expression: driven8.expression },
+      ...input.circumscribed ? [{ target: "circumscribed.sides", expression: driven8.expression }] : []
     ] } : {}
   };
   return {
@@ -25379,23 +25334,6 @@ var MATH_RECIPES = {
     required_features: ["solids", "section_plane"],
     model_guidance: "\u7ACB\u4F53\u90FD\u9009solids\uFF08\u542B\u622A\u9762\u5C55\u5F00\uFF09\uFF0C\u5C3A\u5BF8\u56FA\u5B9A\u4E0D\u5EFA\u6570\uFF1B2\u4E2A\u5E76\u6392\uFF0Cjoin\u53E0\u653E\u6216\u62FCL\uFF1B\u95EE\u5230\u7684\u4F53\u79EF/\u8868\u9762\u79EF/\u9762\u68F1\u9876\u70B9\u90FD\u5199show\uFF0C\u65E0\u76D6\u4E0D\u5199\u8868\u9762\u79EF"
   },
-  // Decision 0021 (amended): the model writes the fractions as values and what the card shows; the program
-  // draws the parts, decides the wholes, the grid and the marked share. A trial until its probe and gate.
-  fraction_model: {
-    parts: ["whole", "a", "b"],
-    number_inputs: [],
-    number_input_policies: [],
-    parameter_names: ["title", "fractions", "fraction_shape", "fraction_view", "split_each_part"],
-    model_parameter_names: ["title", "fractions", "fraction_shape", "fraction_view", "split_each_part"],
-    required_model_schema_parameters: ["fractions", "fraction_view"],
-    semantic_parameters: ["fractions", "fraction_shape", "fraction_view", "split_each_part"],
-    output_kinds: ["fraction_model"],
-    student_controls: [],
-    required_features: ["fraction_parts"],
-    // The program may draw the card's next step as a revision (0021 amendment 2: a fraction, then its cut).
-    revised_by_program: true,
-    model_guidance: "\u5206\u6570\u7B49\u5206\u56FE\uFF1Afractions\u5199\u5206\u5B50\u5206\u6BCD\u7684\u503C\uFF1Bview\uFF1Aone\u3001compare\u4E24\u4E2A\u3001equivalent\u7B49\u503C\u3001split\u628A\u6BCF\u4EFD\u518D\u5206split_each_part\u4EFD\u6C42\u6BCF\u4EFD\u3001share\u628Aa\u4E2A\u6574\u4F53\u5E73\u5206\u7ED9b\u4EFD\u5199a/b\uFF1Bshape\uFF1Abar/circle/grid\uFF08\u767E\u5206\u4E4B\u51E0\u7528grid\uFF09\uFF1B\u4E0D\u7528\u4E8E\u4E0D\u7B49\u5206\u3001\u4E00\u7EC4\u7269\u4F53\u7684\u51E0\u5206\u4E4B\u51E0\u3001\u6BD4\uFF1B\u5927\u4E8E1\u5199\u4E00\u4E2A\u5047\u5206\u6570"
-  },
   // OLL decision 0023 (a trial), rebuilt 2026-11-23: the trading mat on lesson numbers.
   base_ten_trade: {
     parts: ["whole", "ones", "tens", "hundreds"],
@@ -25845,18 +25783,6 @@ var MATH_SCHEMA_PROPERTIES = {
   },
   number_line_rounding: { place: { enum: ["hundreds", "tens", "ones", "tenths", "hundredths"] } },
   number_line_steps: { label_style: { enum: ["decimal", "fraction"] } },
-  fraction_model: {
-    // First, as the solids' array is: the provider writes properties in schema order, and with the shape
-    // first the model wrote the shape and view and left the values out (fraction probe 2: 16 of 19 lessons).
-    fractions: { type: "array", minItems: 1, maxItems: 2, items: { type: "object", properties: { numerator: { type: "integer" }, denominator: { type: "integer" } }, required: ["numerator", "denominator"] } },
-    fraction_shape: { enum: ["bar", "circle", "grid"] },
-    fraction_view: { enum: ["one", "compare", "equivalent", "split", "share"] },
-    // A choice, not a free integer: as an integer the model filled it with thousands of digits when the view
-    // had no use for it (fraction probe 1, 2026-11-19: 13 times in 11 of 23 lessons). Named for what it does:
-    // as "split" the model wrote the number of parts there ("split": "6" for sixths) and left out the fractions
-    // (probe 2).
-    split_each_part: { enum: ["2", "3", "4", "5", "6"] }
-  },
   // What the place-value chart gives (OLL 0025): a build form, or the numeral to pull apart. The program writes the text.
   place_value_chart: { given: { enum: ["name", "expanded", "expanded_factors", "place_counts", "numeral"] } },
   // The place-value trade card's question, stated once (OLL 0026; owner, 2026-11-28): the operation and the two numbers
@@ -26034,7 +25960,7 @@ function buildConstantSpeedMotion(input) {
   const distance = time.initial * speed.initial;
   const t = quantityValue(time);
   const v = quantityValue(speed);
-  const driven9 = Boolean(time.expression || speed.expression);
+  const driven8 = Boolean(time.expression || speed.expression);
   const lane = Number((0.08 * length2).toPrecision(12));
   const trackContent = {
     title: text6.title,
@@ -26042,13 +25968,13 @@ function buildConstantSpeedMotion(input) {
     points: [
       { as: "start", x: 0, y: lane, label: text6.start },
       { as: "finish", x: length2, y: lane, visible: false },
-      { as: "object", x: distance, y: lane, label: driven9 ? `${text6.distance_readout}${distance}${text6.distance_unit ? ` ${text6.distance_unit}` : ""}` : text6.object }
+      { as: "object", x: distance, y: lane, label: driven8 ? `${text6.distance_readout}${distance}${text6.distance_unit ? ` ${text6.distance_unit}` : ""}` : text6.object }
     ],
     segments: [
       { as: "track", from: "start", to: "finish", style: "dashed" },
       { as: "travelled", from: "start", to: "object", style: "solid" }
     ],
-    ...driven9 ? {
+    ...driven8 ? {
       bindings: [{
         target: "object.x",
         expression: `${v}*${t}`,
@@ -26061,7 +25987,7 @@ function buildConstantSpeedMotion(input) {
     axes: { x: { min: 0, max: time.max, label: text6.time_axis }, y: { min: 0, max: length2, label: text6.distance_axis } },
     curves: [{ as: "primary-curve", expression: `${v}*x`, label: text6.curve_label }],
     points: [{ as: "moving-point", x: time.initial, y: distance, label: text6.current_state }],
-    ...driven9 ? {
+    ...driven8 ? {
       bindings: [
         { target: "moving-point.x", expression: t },
         { target: "moving-point.y", expression: `${v}*${t}` }
@@ -26674,7 +26600,7 @@ var RECIPE_CATALOG_ORDER = [
   "point_mirror_in_axis"
 ];
 var RETIRED_RECIPES = ["cube_with_section"];
-var TRIAL_RECIPES = ["constant_speed_motion", "fraction_model"];
+var TRIAL_RECIPES = ["constant_speed_motion"];
 function enabledTrialRecipes(list4) {
   const named = new Set((list4 ?? "").split(",").map((name) => name.trim()).filter(Boolean));
   return TRIAL_RECIPES.filter((name) => named.has(name));
@@ -26733,11 +26659,6 @@ var SCHEMA_PROPERTY_ORDER = [
   "join",
   "show",
   "interaction",
-  // The fraction model trial recipe (decision 0021); last, so requests without it keep their order.
-  "fractions",
-  "fraction_shape",
-  "fraction_view",
-  "split_each_part",
   // The place-value chart trial recipe (decision 0025); last, so requests without it keep their order.
   "given",
   // The place-value trade card's question (decision 0026; owner, 2026-11-28); last, so requests without it keep their order.
@@ -29187,10 +29108,6 @@ function surfaceSectionRange(content, path) {
   }
   return { min: Math.min(...values), max: Math.max(...values) };
 }
-function hasFractionValues(content) {
-  const parameters3 = content?.parameters;
-  return Array.isArray(parameters3?.fractions) && parameters3.fractions.length > 0;
-}
 var BASE_TEN_COUNT_NAMES = {
   "en-US": ["ones", "tens", "hundreds"],
   "zh-CN": ["\u4E00\u7684\u4E2A\u6570", "\u5341\u7684\u4E2A\u6570", "\u767E\u7684\u4E2A\u6570"]
@@ -29214,34 +29131,6 @@ function rangeSetBefore(plan, content, number) {
   return false;
 }
 var MATH_HOOKS = {
-  // OLL 0021 amendment 2, rule 2: a card first written without its values takes them from the first later
-  // create that has them. The model often writes the shape and view first and the values in a later moment;
-  // the later create used to be dropped and the values with it (fraction diagnostic, 2026-11-19: FD-08; probe
-  // 2: FM-11's right 160/100). Anything else keeps the first, as Coach does without the hook.
-  fraction_model: {
-    choose_first_create(contents) {
-      if (hasFractionValues(contents[0])) return 0;
-      const later = contents.findIndex((content, index) => index > 0 && hasFractionValues(content));
-      return later > 0 ? later : 0;
-    },
-    // OLL 0021 amendment 2, rule 1: the teacher's two steps on one card, by a typed table. Exactly two
-    // creates, the same shape, the first one fraction shown plainly, and the second either cuts each of its
-    // parts (split, the same a/b) or shares its wholes (share a/b after a/1). Anything else keeps the first:
-    // the diagnostic's FD-20 (3/1, then 12/4 split 4) would draw sixteenths, FD-05 (1/2, then an
-    // "equivalent" of 2/4 alone) would be refused.
-    then_create(contents, chosen) {
-      if (contents.length !== 2 || chosen !== 0) return void 0;
-      const [first, second] = contents.map((content) => content?.parameters ?? {});
-      if (!hasFractionValues(contents[0]) || !hasFractionValues(contents[1])) return void 0;
-      if (first.fraction_view !== "one" || first.fractions.length !== 1 || second.fractions.length !== 1) return void 0;
-      const shape = (parameters3) => parameters3.fraction_shape ?? (parameters3.fractions.every((fraction3) => fraction3.denominator === 100) ? "grid" : "bar");
-      if (shape(first) !== shape(second) || shape(first) === "grid") return void 0;
-      const a = first.fractions[0], b = second.fractions[0];
-      if (second.fraction_view === "split" && a.numerator === b.numerator && a.denominator === b.denominator) return 1;
-      if (second.fraction_view === "share" && a.denominator === 1 && a.numerator === b.numerator) return 1;
-      return void 0;
-    }
-  },
   base_ten_trade: {
     // The mat's counts run from 0 to the most it draws (OLL 0023's tap rule). They have no control: the
     // learner works the mat by its own taps (0023 amendment 5; owner, 2026-11-24: the model never names a
@@ -32973,142 +32862,6 @@ function compileSolid3d(base, content, role, placement, plan, path) {
   if (interaction === "unfold") variables.push({ as: variable, initial: 0, min: 0, max: 1, label: compileText(plan, "\u5C55\u5F00"), control: { kind: "slider", step: 0.01 } });
   return { ...builtVisual(built), primaryScene: base, ...variables.length ? { variables } : {}, ...adjustments.length ? { adjustments } : {} };
 }
-var FRACTION_VIEWS = ["one", "compare", "equivalent", "split", "share"];
-var FRACTION_SHAPES = ["bar", "circle", "grid"];
-function fractionGrid(denominator) {
-  let best;
-  for (let rows = 1; rows <= FRACTION_MODEL_LIMITS.gridSide; rows += 1) {
-    if (denominator % rows) continue;
-    const columns = denominator / rows;
-    if (columns < rows || columns > FRACTION_MODEL_LIMITS.gridSide) continue;
-    best = { rows, columns };
-  }
-  return best;
-}
-var gcdOf = (a, b) => b === 0 ? a : gcdOf(b, a % b);
-function compileFractionModel(base, content, role, placement, plan, path) {
-  const input = parameters(content);
-  allowParameterKeys(input, ["title", "fractions", "fraction_shape", "fraction_view", "split_each_part"], path);
-  if ((content.numbers?.length ?? 0) > 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, "a fraction card's values are written in fractions; it uses no lesson numbers");
-  const view = input.fraction_view;
-  if (!FRACTION_VIEWS.includes(view)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fraction_view`, `expected one of ${FRACTION_VIEWS.join(", ")}`);
-  const written2 = input.fractions;
-  if (written2 === void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions`, view === "split" ? "write the fraction as values, {numerator, denominator}; split_each_part splits its shaded parts, so shade at least one" : view === "share" ? "write the share as values, {numerator, denominator}: numerator wholes shared equally among denominator" : "write the fractions as values, each {numerator, denominator}; a numerator of 0 shows a whole divided with none shaded");
-  const count = view === "compare" || view === "equivalent" ? 2 : 1;
-  if (!Array.isArray(written2) || written2.length !== count) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions`, `${view} shows ${count === 2 ? "two fractions" : "one fraction"}`);
-  const fractions = written2.map((item, index) => {
-    const at2 = `${path}.fractions[${index}]`;
-    const record11 = item && typeof item === "object" && !Array.isArray(item) ? item : fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at2, "expected {numerator, denominator}");
-    const numerator = record11.numerator, denominator = record11.denominator;
-    if (typeof numerator !== "number" || !Number.isInteger(numerator) || numerator < 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.numerator`, "the numerator is a whole number of parts, 0 or more");
-    if (typeof denominator !== "number" || !Number.isInteger(denominator) || denominator < 1) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at2}.denominator`, "the denominator is a whole number of equal parts, 1 or more");
-    return { numerator, denominator };
-  });
-  if (view === "share") {
-    const { numerator: wholes, denominator: shares } = fractions[0];
-    if (input.fraction_shape !== void 0 && !FRACTION_SHAPES.includes(input.fraction_shape)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fraction_shape`, `expected one of ${FRACTION_SHAPES.join(", ")}`);
-    if (wholes < 1 || wholes > FRACTION_MODEL_LIMITS.wholes) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions[0].numerator`, `share 1 to ${FRACTION_MODEL_LIMITS.wholes} wholes`);
-    if (shares < FRACTION_MODEL_LIMITS.splitMin || shares > FRACTION_MODEL_LIMITS.splitMax) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions[0].denominator`, `share among ${FRACTION_MODEL_LIMITS.splitMin} to ${FRACTION_MODEL_LIMITS.splitMax}`);
-    if (input.fraction_shape === "grid") fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fraction_shape`, "shared wholes are bars or circles");
-    if (input.split_each_part !== void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.split_each_part`, "split_each_part goes with fraction_view split");
-    const divisor = gcdOf(wholes, shares);
-    const simplest = shares / divisor === 1 ? `${wholes / divisor}` : `${wholes / divisor}/${shares / divisor}`;
-    const built2 = buildFractionModel({
-      as: base,
-      role,
-      place: placement,
-      title: optionalText(input.title, compileText(plan, "\u5206\u6570"), `${path}.title`),
-      caption: compileText(plan, "\u6BCF\u4EFD\u662F {{v0}}", { v0: divisor > 1 ? `${wholes}/${shares} = ${simplest}` : `${wholes}/${shares}` }),
-      model: input.fraction_shape === "circle" ? "circle" : "bar",
-      fractions: [{ numerator: wholes, denominator: 1, split: shares, highlight: wholes }]
-    });
-    return { actions: built2.actions, whole: built2.whole, parts: new Map(Object.entries(built2.parts)) };
-  }
-  fractions.forEach((fraction3, index) => {
-    if (fraction3.denominator > FRACTION_MODEL_LIMITS.denominator && !fractionGrid(fraction3.denominator)) {
-      fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions[${index}].denominator`, `no fraction card draws ${fraction3.denominator} equal parts (bars and circles up to ${FRACTION_MODEL_LIMITS.denominator}, grids up to 10 by 10); choose another visual, or none`);
-    }
-  });
-  const shapeWritten = input.fraction_shape;
-  if (shapeWritten !== void 0 && !FRACTION_SHAPES.includes(shapeWritten)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fraction_shape`, `expected one of ${FRACTION_SHAPES.join(", ")}`);
-  const shape = shapeWritten ?? (fractions.every((fraction3) => fraction3.denominator === 100) ? "grid" : "bar");
-  let grid;
-  if (shape === "grid") {
-    const cells = fractions[0].denominator;
-    if (fractions.some((fraction3) => fraction3.denominator !== cells)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions`, "two fractions on grids share one denominator (one grid of cells); use bars or circles");
-    grid = fractionGrid(cells) ?? fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions`, `no grid of at most 10 by 10 has ${cells} cells; use a bar or a circle`);
-  } else {
-    fractions.forEach((fraction3, index) => {
-      if (fraction3.denominator > FRACTION_MODEL_LIMITS.denominator) {
-        fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions[${index}].denominator`, `a ${shape} has at most ${FRACTION_MODEL_LIMITS.denominator} parts; ${fraction3.denominator} parts fit a grid (fraction_shape grid)`);
-      }
-    });
-  }
-  const maxWholes = shape === "grid" ? FRACTION_MODEL_LIMITS.gridWholes : FRACTION_MODEL_LIMITS.wholes;
-  fractions.forEach((fraction3, index) => {
-    if (Math.ceil(fraction3.numerator / fraction3.denominator) > maxWholes) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions[${index}]`, `at most ${maxWholes} wholes can be drawn`);
-  });
-  if (view === "equivalent") {
-    const [a, b] = fractions;
-    if (a.numerator * b.denominator !== b.numerator * a.denominator) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fraction_view`, `${a.numerator}/${a.denominator} and ${b.numerator}/${b.denominator} are not equal; compare them instead`);
-  }
-  let split;
-  let splitIndex = 0;
-  if (view === "split") {
-    const k = typeof input.split_each_part === "string" && /^[0-9]{1,2}$/u.test(input.split_each_part) ? Number(input.split_each_part) : input.split_each_part;
-    if (shape === "grid") fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fraction_shape`, "a grid's cells are not split again; use a bar or a circle");
-    if (typeof k !== "number" || !Number.isInteger(k) || k < FRACTION_MODEL_LIMITS.splitMin || k > FRACTION_MODEL_LIMITS.splitMax) {
-      fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.split_each_part`, `split each part into ${FRACTION_MODEL_LIMITS.splitMin} to ${FRACTION_MODEL_LIMITS.splitMax}`);
-    }
-    if (fractions[0].denominator * k > FRACTION_MODEL_LIMITS.splitParts) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.split_each_part`, `after splitting, a whole has at most ${FRACTION_MODEL_LIMITS.splitParts} parts`);
-    if (fractions[0].numerator < 1) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fractions[0].numerator`, "splitting shares the shaded parts: shade at least one");
-    split = k;
-  } else if (view === "equivalent" && input.split_each_part !== void 0) {
-    const k = typeof input.split_each_part === "string" && /^[0-9]{1,2}$/u.test(input.split_each_part) ? Number(input.split_each_part) : input.split_each_part;
-    if (shape === "grid") fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.fraction_shape`, "a grid's cells are not split again; use a bar or a circle");
-    if (typeof k !== "number" || !Number.isInteger(k) || k < FRACTION_MODEL_LIMITS.splitMin || k > FRACTION_MODEL_LIMITS.splitMax) {
-      fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.split_each_part`, `split each part into ${FRACTION_MODEL_LIMITS.splitMin} to ${FRACTION_MODEL_LIMITS.splitMax}`);
-    }
-    const [a, b] = fractions;
-    const cuts = (coarse, fine) => fine.numerator === coarse.numerator * k && fine.denominator === coarse.denominator * k;
-    if (cuts(a, b)) splitIndex = 0;
-    else if (cuts(b, a)) splitIndex = 1;
-    else {
-      const [coarse, fine] = a.denominator <= b.denominator ? [a, b] : [b, a];
-      const ratio2 = fine.denominator / coarse.denominator;
-      const works = Number.isInteger(ratio2) && ratio2 >= FRACTION_MODEL_LIMITS.splitMin && ratio2 <= FRACTION_MODEL_LIMITS.splitMax && fine.numerator === coarse.numerator * ratio2;
-      fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.split_each_part`, works ? `cutting each part of ${coarse.numerator}/${coarse.denominator} ${ratio2} ways gives ${fine.numerator}/${fine.denominator}: use split_each_part ${ratio2}` : `neither fraction is the other with its parts cut ${FRACTION_MODEL_LIMITS.splitMin} to ${FRACTION_MODEL_LIMITS.splitMax} ways; leave split_each_part out`);
-    }
-    split = k;
-  } else if (input.split_each_part !== void 0) {
-    fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.split_each_part`, "split_each_part goes with fraction_view split or equivalent");
-  }
-  const sharing = view === "split" && fractions[0].denominator !== 1;
-  let caption;
-  if (split !== void 0 && sharing) {
-    const { numerator, denominator } = fractions[0];
-    const parts = denominator * split, divisor = gcdOf(numerator, parts);
-    const simplest = parts / divisor === 1 ? `${numerator / divisor}` : `${numerator / divisor}/${parts / divisor}`;
-    const share = divisor > 1 ? `${numerator}/${parts} = ${simplest}` : `${numerator}/${parts}`;
-    caption = compileText(plan, "\u6BCF\u4EFD\u662F {{v0}}", { v0: share });
-  }
-  const built = buildFractionModel({
-    as: base,
-    role,
-    place: placement,
-    title: optionalText(input.title, compileText(plan, "\u5206\u6570"), `${path}.title`),
-    ...caption ? { caption } : {},
-    model: shape,
-    ...grid ? { grid } : {},
-    fractions: fractions.map((fraction3, index) => ({
-      numerator: fraction3.numerator,
-      denominator: fraction3.denominator,
-      ...split !== void 0 && index === splitIndex ? { split, ...sharing ? { highlight: fraction3.numerator } : {} } : {}
-    })),
-    ...count === 2 ? { relation: view } : {}
-  });
-  return { actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)) };
-}
 var BASE_TEN_PLACE_NAMES = ["ones", "tens", "hundreds"];
 var BASE_TEN_TEXT = {
   "en-US": { title: ["Tens and ones", "Hundreds, tens and ones"], tray: ["ones in the tray", "tens in the tray"], hundreds: "hundreds" },
@@ -33714,7 +33467,6 @@ var MATH_COMPILERS = {
   geometric_rearrangement: compileGeometricRearrangement,
   circle_area_rearrangement: compileCircleArea,
   solid_3d: compileSolid3d,
-  fraction_model: compileFractionModel,
   base_ten_trade: compileBaseTenTrade,
   place_value_chart: compilePlaceValueChart,
   place_value_trade: compilePlaceValueTrade,

@@ -24,7 +24,7 @@
 //   A quality run: --pairs 0 --recipes number_line_steps,function_plot_extensions --quality-repeats 2 [--lesson-calls 4]
 //   (every case of the named recipes on the candidate arm; near misses on both arms; --both-arms: every case).
 //   --keep-parts <dir>: keep each lesson's first playable part there, for reading narration by hand.
-//   A diagnostic: --pairs 0 --recipes fraction_model --cases-file <cases.json> --both-arms (the file's cases in
+//   A diagnostic: --pairs 0 --recipes constant_speed_motion --cases-file <cases.json> --both-arms (the file's cases in
 //   file order instead of the recipes' quality cases; --recipes still names the trial recipes offered).
 //   Two builds: --baseline-build <dir> --build <dir> --recipes number_line (both arms the same environment;
 //   --recipes picks the fitting requests only).
@@ -48,7 +48,6 @@ import { planNumberLineTicks } from "octos-lesson-language/plugin-math";
 import { judgePlot } from "./plot-judge.mjs";
 import { generatedTokens, tokenSpeedVerdict } from "./speed-gate.mjs";
 import { judgeSolids } from "./solids-judge.mjs";
-import { judgeFractions } from "./fraction-judge.mjs";
 import { judgeTradingMat } from "./base-ten-judge.mjs";
 import { refuseWithoutScores } from "./no-scores-guard.mjs";
 import { ROUTE_B_JEV_LINES, jevComponents } from "./eval-math-expressiveness.mjs";
@@ -253,15 +252,6 @@ export const POINTS_PROBE_CASES = [
 export const SOLID_CASES = JSON.parse(await readFile(join(root, "testsuite/solids-judge-cases.json"), "utf8")).cases
   .map(({ id, language, prompt, nearMiss, expect }) => ({ id, language, prompt, judge: "solids", ...(nearMiss ? { nearMiss } : {}), expect: expect ?? {} }));
 /**
- * The fraction model recipe (decision 0021 §5 step 4): the fraction judge's cases FM-01–18 and near misses
- * FM-N1–N6 (testsuite/fraction-judge-cases.json), judged with scripts/fraction-judge.mjs. FM-16 (a slider to
- * practise on) is left out until the owner decides how a fraction's slider is made.
- */
-export const FRACTION_CASES = JSON.parse(await readFile(join(root, "testsuite/fraction-judge-cases.json"), "utf8")).cases
-  .filter(({ id }) => id !== "FM-16")
-  .map(({ id, language, prompt, nearMiss, expect, forbid }) => ({ id, language, prompt, judge: "fractions", ...(nearMiss ? { nearMiss } : {}), ...(forbid ? { forbid } : {}), expect: expect ?? {} }));
-
-/**
  * The trading mat recipe (OLL decision 0023, step 4): the development cases BT-01–33 (testsuite/base-ten-dev-cases.json),
  * English and Chinese, judged with scripts/base-ten-judge.mjs on the first playable part. A case with
  * `expect.forbid` is a near miss.
@@ -279,7 +269,7 @@ export function judgeBaseTen(item, part) {
 
 /** Its speed pairs, fixed before any run: the first ten in-scope cases, SD-01–10. */
 export const SOLID_SPEED_CASES = SOLID_CASES.filter((item) => /^SD-(0[1-9]|10)$/u.test(item.id));
-export const TRIAL_QUALITY_CASES = { base_ten_trade: BASE_TEN_CASES, fraction_model: FRACTION_CASES, solid_3d: SOLID_CASES, function_plot_extensions: PLOT_CASES, retry_narrowing: RETRY_NARROWING_CASES, plot_points: POINTS_PROBE_CASES, number_line: NUMBER_LINE_QUALITY_CASES, number_line_compare: NUMBER_LINE_COMPARE_CASES, number_line_solution: NUMBER_LINE_SOLUTION_CASES, number_line_rounding: NUMBER_LINE_ROUNDING_CASES, number_line_steps: NUMBER_LINE_STEPS_CASES };
+export const TRIAL_QUALITY_CASES = { base_ten_trade: BASE_TEN_CASES, solid_3d: SOLID_CASES, function_plot_extensions: PLOT_CASES, retry_narrowing: RETRY_NARROWING_CASES, plot_points: POINTS_PROBE_CASES, number_line: NUMBER_LINE_QUALITY_CASES, number_line_compare: NUMBER_LINE_COMPARE_CASES, number_line_solution: NUMBER_LINE_SOLUTION_CASES, number_line_rounding: NUMBER_LINE_ROUNDING_CASES, number_line_steps: NUMBER_LINE_STEPS_CASES };
 
 /**
  * The speed gate for the two switch-ons of 2026-11-15 (plan §7 step 3.2: number-line steps, Coach #99, and
@@ -882,7 +872,7 @@ async function main() {
           // Near misses are judged on both arms, so "no worse than without the option" can be read
           // from the report; only the candidate's judgement counts toward the verdict.
           const judge = item.judge === "plot" ? () => judgePlot(item, part) : item.judge === "solids" ? () => judgeSolids(item, part)
-            : item.judge === "fractions" ? () => judgeFractions(item, part) : item.judge === "base_ten" ? () => judgeBaseTen(item, part)
+            : item.judge === "base_ten" ? () => judgeBaseTen(item, part)
             : () => judgeNumberLine(item, numberLineLesson(part));
           // --keep-parts <dir>: each first part as <case>-<arm>-<run>.json, for the hand reading of narration.
           if (keepParts) copyFileSync(path, join(keepParts, `${item.id}-${arm}-${pair}.json`));
