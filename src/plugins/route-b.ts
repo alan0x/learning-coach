@@ -360,6 +360,15 @@ export function routeBWrittenValue(type: keyof typeof ROUTE_B_VALUE_FIELDS, item
  */
 export function routeBWrittenAt(type: keyof typeof ROUTE_B_VALUE_FIELDS, item: Record<string, unknown>): { value: unknown; field: string } {
   const field = ROUTE_B_VALUE_FIELDS[type];
+  // A whole number written as text ("2") in \`number_text\` or \`choice\` for a whole-number parameter (a steps line's
+  // \`shown\`, a skips line's \`count\`): read as that number; the caller records it (owner 2026-12-10, (a)). Only plain
+  // whole-number text is read; anything else stays unread, and the set is refused as before.
+  if (type === "integer" && item.number === undefined) {
+    for (const other of ["number_text", "choice"] as const) {
+      const text = typeof item[other] === "string" ? (item[other] as string).trim().replace(/^−/u, "-") : undefined;
+      if (text !== undefined && /^-?\d{1,9}$/u.test(text)) return { value: Number(text), field: other };
+    }
+  }
   if (item[field] !== undefined || type !== "exact") return { value: item[field], field };
   if (item.number !== undefined) return { value: item.number, field: "number" };
   if (typeof item.choice === "string") return { value: item.choice, field: "choice" };

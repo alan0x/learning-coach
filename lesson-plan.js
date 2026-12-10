@@ -26540,6 +26540,12 @@ function routeBWrittenValue(type, item) {
 }
 function routeBWrittenAt(type, item) {
   const field = ROUTE_B_VALUE_FIELDS[type];
+  if (type === "integer" && item.number === void 0) {
+    for (const other of ["number_text", "choice"]) {
+      const text6 = typeof item[other] === "string" ? item[other].trim().replace(/^−/u, "-") : void 0;
+      if (text6 !== void 0 && /^-?\d{1,9}$/u.test(text6)) return { value: Number(text6), field: other };
+    }
+  }
   if (item[field] !== void 0 || type !== "exact") return { value: item[field], field };
   if (item.number !== void 0) return { value: item.number, field: "number" };
   if (typeof item.choice === "string") return { value: item.choice, field: "choice" };
@@ -34813,7 +34819,8 @@ function compileLessonPlan(value2, options = {}) {
           const read = routeBWrittenAt(type, item);
           const value3 = read.value;
           if (value3 === void 0) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
-          if (read.field !== field && read.field === "choice") viewAdjustments.push({ section: sectionIndex, reason: "number_text_in_choice", detail: `${actionPath}: the number for '${item.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
+          if (read.field !== field && read.field === "choice" && type === "exact") viewAdjustments.push({ section: sectionIndex, reason: "number_text_in_choice", detail: `${actionPath}: the number for '${item.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
+          if (read.field !== field && type === "integer") viewAdjustments.push({ section: sectionIndex, reason: "whole_number_as_text", detail: `${actionPath}: the whole number for '${item.parameter}' was written as text in ${read.field} ("${String(value3)}"); read as ${String(value3)}` });
           const PHASES3 = ["before_speech", "during_speech", "after_speech"];
           const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
@@ -35021,7 +35028,8 @@ function compileLessonPlan(value2, options = {}) {
           leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`);
           return;
         }
-        if (read.field !== field && read.field === "choice") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "number_text_in_choice", task: taskAlias, detail: `${taskAlias} (${activityPath}): the number for '${activity.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
+        if (read.field !== field && type === "integer") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "whole_number_as_text", task: taskAlias, detail: `${taskAlias} (${activityPath}): the whole number for '${activity.parameter}' was written as text in ${read.field} ("${String(value3)}"); read as ${String(value3)}` });
+        if (read.field !== field && read.field === "choice" && type === "exact") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "number_text_in_choice", task: taskAlias, detail: `${taskAlias} (${activityPath}): the number for '${activity.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
         const earlier = componentTargets.get(entry.alias) ?? [];
         const start = componentTaskStart(entry.card, earlier);
         let target = value3;

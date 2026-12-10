@@ -958,7 +958,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           const read = routeBWrittenAt(type, item as unknown as Record<string, unknown>);
           const value = read.value;
           if (value === undefined) fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
-          if (read.field !== field && read.field === "choice") viewAdjustments.push({ section: sectionIndex, reason: "number_text_in_choice", detail: `${actionPath}: the number for '${item.parameter}' was written in choice ("${String(value)}"); read as the number written as text` });
+          if (read.field !== field && read.field === "choice" && type === "exact") viewAdjustments.push({ section: sectionIndex, reason: "number_text_in_choice", detail: `${actionPath}: the number for '${item.parameter}' was written in choice ("${String(value)}"); read as the number written as text` });
+          if (read.field !== field && type === "integer") viewAdjustments.push({ section: sectionIndex, reason: "whole_number_as_text", detail: `${actionPath}: the whole number for '${item.parameter}' was written as text in ${read.field} ("${String(value)}"); read as ${String(value)}` });
           const PHASES = ["before_speech", "during_speech", "after_speech"];
           const phase = (timing: unknown) => PHASES.indexOf(String(timing ?? "during_speech"));
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
@@ -1181,7 +1182,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         const read = routeBWrittenAt(type, activity as unknown as Record<string, unknown>);
         const value = read.value as typeof activity.number;
         if (value === undefined) { leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`); return; }
-        if (read.field !== field && read.field === "choice") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "number_text_in_choice", task: taskAlias, detail: `${taskAlias} (${activityPath}): the number for '${activity.parameter}' was written in choice ("${String(value)}"); read as the number written as text` });
+        if (read.field !== field && type === "integer") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "whole_number_as_text", task: taskAlias, detail: `${taskAlias} (${activityPath}): the whole number for '${activity.parameter}' was written as text in ${read.field} ("${String(value)}"); read as ${String(value)}` });
+        if (read.field !== field && read.field === "choice" && type === "exact") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "number_text_in_choice", task: taskAlias, detail: `${taskAlias} (${activityPath}): the number for '${activity.parameter}' was written in choice ("${String(value)}"); read as the number written as text` });
         const earlier = componentTargets.get(entry.alias) ?? [];
         const start = componentTaskStart(entry.card, earlier);
         // A target on a value a unit re-expresses (a hundred grid's shaded; option A, owner 2026-12-08) states the unit

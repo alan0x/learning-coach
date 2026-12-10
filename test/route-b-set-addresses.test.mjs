@@ -92,3 +92,38 @@ test("a number written as text in choice is read as that number and recorded; a 
   assert.equal(out.target.tasks.length, 1);
   // The hundred grid's unit is a choice: read from choice as always, never recorded (route-b-fraction's lessons check it).
 });
+
+test("a whole number written as text (\"2\") for a whole-number parameter is read as that number and recorded; other text is refused as before", () => {
+  const steps = written(ST, { unknown: "end", start: "8", moves: [{ by: "5" }, { by: "-2" }], shown: 1 });
+  const grid = written(HG, { shaded: 30 });
+  const lesson = (name, component, args, later, target) => ({ name, offered: [component], replies: {
+    bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [moment("A", { visual_creates: [create(1, args)] })] } }],
+    section_2: [{ moments: [moment("B", later ? { sets: [later] } : {})], ...(target ? { component_activities: [{ ...target, goal: "Change it." }] } : {}) }],
+  } });
+  const out = runScenarios([
+    lesson("number", ST, steps, { course_visual: 1, parameter: "shown", number: 2 }),
+    lesson("number_text", ST, steps, { course_visual: 1, parameter: "shown", number_text: "2" }),
+    lesson("choice", ST, steps, { course_visual: 1, parameter: "shown", choice: " 2 " }),
+    lesson("grid_choice", HG, grid, { course_visual: 1, parameter: "shaded", choice: "40" }),
+    lesson("not_whole", ST, steps, { course_visual: 1, parameter: "shown", number_text: "2.5" }),
+    lesson("target_text", ST, steps, undefined, { course_visual: 1, parameter: "shown", number_text: "2" }),
+  ]);
+  const record = (row) => row.adjustments.filter((each) => each.reason === "whole_number_as_text");
+  assert.deepEqual(out.number.sets, [{ target: "shown", value: 2 }]);
+  assert.deepEqual(record(out.number), []);
+  for (const name of ["number_text", "choice"]) {
+    assert.deepEqual(out[name].rejected, [], name);
+    assert.deepEqual(out[name].sets, [{ target: "shown", value: 2 }], name);
+    assert.equal(record(out[name]).length, 1, name);
+    assert.match(record(out[name])[0].detail, new RegExp(`written as text in ${name}`, "u"), name);
+    assert.deepEqual(out[name].adjustments.filter((each) => each.reason === "number_text_in_choice"), [], name);
+  }
+  assert.deepEqual(out.grid_choice.sets.map(({ target, value }) => [target, value]), [["shaded", 40]]);
+  assert.equal(record(out.grid_choice).length, 1);
+  // Not a whole number: refused, left out and recorded, as before.
+  assert.ok(out.not_whole.rejected.some((each) => /'shown' is a integer: its value is written in number/u.test(each.message)), JSON.stringify(out.not_whole.rejected));
+  assert.deepEqual(out.not_whole.sets, []);
+  // A practice target: a task, the reading recorded.
+  assert.equal(out.target_text.final_tasks.length, 1, JSON.stringify(out.target_text.adjustments));
+  assert.deepEqual(out.target_text.adjustments.filter((each) => each.reason === "whole_number_as_text").map((each) => each.kind), ["component_target_converted"]);
+});
