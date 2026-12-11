@@ -323,7 +323,7 @@ test("mixed offers: a new component beside the bar chart, two new ones, three in
     assert.deepEqual(TABLE[name].writes.map(({ args }) => args.rows.map((row) => row.value)), [[2.5, 4], [3, 5]], name);
   }
   const asked = TABLE["mixed:other_name"].requests[1].schema;
-  assert.match(JSON.stringify(asked), /"rows":\{"type":"array","items":\{"type":"object","additionalProperties":false,"properties":\{"label":\{"type":"string"\},"value":\{"type":"integer"[^}]*\}/u);
+  assert.match(JSON.stringify(asked), /"rows":\{"type":"array","items":\{"type":"object","additionalProperties":false,"properties":\{"label":\{"type":"string","maxLength":40\},"value":\{"type":"integer"[^}]*\}/u);
   const someX = TABLE["line:x_on_some_points"];
   assert.equal(someX.rejected[0].capability, LINE);
   assert.deepEqual(someX.writes.map(({ args }) => args.points.map((point) => point.x)), [[undefined, undefined]]);

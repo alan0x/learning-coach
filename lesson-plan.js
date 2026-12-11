@@ -27401,7 +27401,7 @@ function parameterText(parameter, times4 = {}) {
   const allowed = parameter.allowed ?? {};
   const exact2 = times4[parameter.name] === "time" ? TIME_TEXT : times4[parameter.name] === "duration" ? DURATION_TEXT : EXACT_TEXT;
   const facts23 = [
-    parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type === "exact" ? exact2 : parameter.type,
+    parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type === "exact" ? exact2 : parameter.type === "text" && allowed.max_length ? `text of at most ${allowed.max_length} characters` : parameter.type,
     parameter.required ? "required" : parameter.required_when ? `required when ${parameter.required_when.parameter} is ${requiredWhenText(parameter.required_when)}, and belongs to ${requiredWhenValues(parameter.required_when).length > 1 ? "those values" : "that value"} only` : "optional",
     parameter.access === "adjustable" ? "the lesson can change it" : ""
   ].filter(Boolean).join(", ");
@@ -27428,7 +27428,7 @@ function parameterSchema(parameter) {
     case "choice":
       return { enum: [...parameter.allowed?.choices ?? []] };
     case "text":
-      return { type: "string" };
+      return { type: "string", ...parameter.allowed?.max_length ? { maxLength: parameter.allowed.max_length } : {} };
     case "rows": {
       const fields = (parameter.rows?.fields ?? []).filter((field) => !field.program);
       return {
@@ -36882,7 +36882,8 @@ function answerActivitiesSchema() {
     maxItems: 2,
     items: object({
       prompt: string(480),
-      answer: string(64),
+      // What the field reads, beside it (owner, 2026-12-11): a time or words written here were refused and the activity left out.
+      answer: { ...string(64), description: "\u4E00\u4E2A\u6570\uFF1A\u6574\u6570\u3001\u5C0F\u6570\u3001\u5206\u6570 3/4 \u6216\u5E26\u5206\u6570 2 3/4\uFF1B\u65F6\u95F4\uFF08\u5982 7:25\uFF09\u3001\u5355\u4F4D\u548C\u6587\u5B57\u90FD\u4E0D\u662F\u6570" },
       check: string(256),
       unit: string(16),
       simplest_fraction: { type: "boolean" },

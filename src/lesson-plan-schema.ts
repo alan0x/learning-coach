@@ -969,7 +969,8 @@ function answerActivitiesSchema(): LessonPlanJsonSchema {
     maxItems: 2,
     items: object({
       prompt: string(480),
-      answer: string(64),
+      // What the field reads, beside it (owner, 2026-12-11): a time or words written here were refused and the activity left out.
+      answer: { ...string(64), description: "一个数：整数、小数、分数 3/4 或带分数 2 3/4；时间（如 7:25）、单位和文字都不是数" },
       check: string(256),
       unit: string(16),
       simplest_fraction: { type: "boolean" },

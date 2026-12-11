@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **OLL's text lengths are stated to the model** (owner, 2026-12-11).
+  - Each route B text input with a length in its OLL signature carries it in its provider schema (`maxLength`) and in its guide ("text of at most N characters"). That covers labels, units, axis names and titles: 45 inputs in 22 components (every one on the free list, handoff `text-limits-2026-12-11/LIST.md`).
+  - Before this, a longer label was written, refused by name and asked for once more. The history-year probe, for example, wrote "Declaration of Independence" (27 characters) on the points line, whose limit is 24.
+  - The typed answer's schema field now says what it reads: "一个数：整数、小数、分数 3/4 或带分数 2 3/4；时间（如 7:25）、单位和文字都不是数". This is proposal 1 from the 2B-6a confirming run, where two answers written as times were refused and their activities left out. The request's rule text already said this (`ANSWER_ACTIVITY_RULE`); the field now says it too. The check is unchanged.
+  - **Checks (free).**
+    - `npm test` 1,142/1,142, with three new tests in `test/route-b-text-limits.test.mjs`.
+    - `eval/request-hashes.json` re-recorded: 2,160 of 2,160 runs' requests move, and none of the 2,160 lessons does. `eval/route-b-schema-identity.json` re-recorded: 492 of 1,680 first requests (route B only, no legacy first request), 6 visual-parameter schemas, 6 guides and 6 schema properties move; the 8 lessons move only in their requests.
+    - Replays of every recorded run against 0.43.0: legacy 1,504/1,504 and route B 57/57 are identical outside their request digests (lessons, first parts, calls, repairs). The largest request grows from 11,069 B to 11,317 B; none is over 14,000 B.
+    - Not yet checked: whether the provider takes `maxLength` (a 1–2 call probe, owner's go-ahead first).
+
 ## 0.43.0 - 2026-12-11
 
 - **Phase 2B-6a: clocks, clock durations and coins as route B components** (OLL decision 0040, OLL 47b800d).

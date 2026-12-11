@@ -200,8 +200,9 @@ const TABLE = runScenarios([
 // --- The probe's shape (handoff …/phase2b2/schema-probe, 2026-12-08): part_whole's parameters as the provider took them.
 const probeObject = (properties, required) => ({ type: "object", additionalProperties: false, properties, required });
 // Since math 0.20.0 (OLL decision 0036 §1) every branch also has the hidden `layout` choice, last, as the signature has
-// it: the probe's shape with one more common field.
-const COMMON = { reveal: { type: "boolean" }, show_facts: { type: "boolean" }, label: { type: "string" }, layout: { enum: ["bond", "bar"] } };
+// it: the probe's shape with one more common field. Since 2026-12-11 (owner: OLL's text lengths stated) the label carries
+// OLL's length as maxLength.
+const COMMON = { reveal: { type: "boolean" }, show_facts: { type: "boolean" }, label: { type: "string", maxLength: 64 }, layout: { enum: ["bond", "bar"] } };
 const PROBE = {
   anyOf: [
     probeObject({ given: { enum: ["parts"] }, parts: { type: "array", items: probeObject({ value: { type: "integer" } }, ["value"]) }, ...COMMON }, ["given", "parts"]),
