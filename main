@@ -15154,6 +15154,8 @@ function readTime(text3) {
     return void 0;
   if (!period)
     return { minutes: hours * 60 + minutes };
+  if (hours === 0 && period === "am" && minutes > 0)
+    return { minutes, period };
   if (hours === 0 || hours > 12)
     return { minutes: hours * 60 + minutes, period, note: "period_unused" };
   const hour = hours % 12 + (period === "pm" ? 12 : 0);
@@ -15270,8 +15272,8 @@ function timeWords(minutes, language, period) {
   const hours = Math.floor(clock / 60), mins = clock % 60;
   const twelve = (hour) => hour % 12 === 0 ? 12 : hour % 12;
   if (language === "zh") {
-    const prefix = !period ? "" : clock === 720 ? "\u4E2D\u5348" : clock === 0 ? "\u5348\u591C" : hours < 12 ? "\u4E0A\u5348" : "\u4E0B\u5348";
-    return `${prefix}${twelve(hours)}\u65F6${mins ? `${mins}\u5206` : ""}`;
+    const prefix = !period ? "" : clock === 720 ? "\u4E2D\u5348" : clock === 0 ? "\u5348\u591C" : hours === 0 ? "\u51CC\u6668" : hours === 12 ? "\u4E2D\u5348" : hours < 12 ? "\u4E0A\u5348" : "\u4E0B\u5348";
+    return `${prefix}${period && hours === 0 && mins ? 0 : twelve(hours)}\u65F6${mins ? `${mins}\u5206` : ""}`;
   }
   const suffix = period ? hours < 12 ? " am" : " pm" : "";
   const name = (hour) => englishNumber(twelve(hour));
@@ -15293,10 +15295,10 @@ function timeWords(minutes, language, period) {
 var CLOCK_COMPONENT_ID = "math/clock";
 var CLOCK_COMPONENT_FEATURE = "plugin:math/clock@1";
 var CLOCKS_COINS_PLUGIN_VERSION = "0.23.0";
-var QUESTIONS = ["read", "set"];
+var QUESTIONS = ["read", "set", "angle"];
 var DISPLAYS = ["none", "digital", "words"];
 var SIGNATURE21 = [
-  { name: "question", meaning: "what the question asks: read (the face shows the time; reading it is the question) or set (the time is given; the hands are turned to it)", type: "choice", required: true, allowed: { choices: QUESTIONS }, access: "hidden" },
+  { name: "question", meaning: "what the question asks: read (the face shows the time; reading it is the question), set (the time is given; the hands are turned to it) or angle (the time is given; the angle between the hands is the question)", type: "choice", required: true, allowed: { choices: QUESTIONS }, access: "hidden" },
   { name: "time", meaning: "the time, as the question writes it (3:45, 3:45 pm, 15:45)", type: "exact", required: true, allowed: { min: 0, max: DAY_MINUTES - 1 }, access: "adjustable" },
   { name: "hands", meaning: "where the hands start before the learner turns them to the time, as a time (12:00)", type: "exact", required: false, allowed: { min: 0, max: DAY_MINUTES - 1 }, access: "adjustable", required_when: { parameter: "question", equals: "set" } },
   { name: "format", meaning: "12-hour or 24-hour time", type: "choice", required: false, default: "12", allowed: { choices: ["12", "24"] }, access: "hidden" },
@@ -15304,13 +15306,13 @@ var SIGNATURE21 = [
   { name: "marks", meaning: "five_minutes writes 5, 10 \u2026 55 around the face; none writes no minute numbers", type: "choice", required: false, default: "none", allowed: { choices: ["none", "five_minutes"] }, access: "hidden" },
   { name: "halves", meaning: "the right half marked past and the left half to", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "display", meaning: "the time written under the face: digital (3:45), words (quarter to four) or none", type: "choice", required: false, default: "digital", allowed: { choices: DISPLAYS }, access: "hidden" },
-  { name: "reveal", meaning: "the answer shown: read writes the time; set adds the right hands as dashed lines. Off, the time read is ? and set shows only the learner's hands", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "reveal", meaning: "the answer shown: read writes the time; set adds the right hands as dashed lines; angle writes the angle's degrees. Off, the time read is ?, set shows only the learner's hands, and the angle is drawn with its degrees ?", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the clock's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
   // The program's (§2, §8): whether the time was written with a.m. or p.m., and what reading it noted.
   { name: "period", meaning: "the program's: am or pm when the time was written with one", type: "choice", required: false, default: "", allowed: { choices: ["", "am", "pm"] }, access: "hidden", program: true },
   { name: "time_note", meaning: "the program's: period_unused when an a.m. or p.m. was written on a 24-hour time", type: "choice", required: false, default: "", allowed: { choices: ["", "period_unused"] }, access: "hidden", program: true }
 ];
-var questionOf = (args) => args.question === "set" ? "set" : "read";
+var questionOf = (args) => args.question === "set" || args.question === "angle" ? args.question : "read";
 var displayOf = (args) => DISPLAYS.includes(String(args.display)) ? args.display : "digital";
 var formatOf = (args) => args.format === "24" ? "24" : "12";
 var minutesOf = (value) => typeof value === "number" && Number.isFinite(value) ? clockMinutes(value) : 0;
@@ -15335,7 +15337,7 @@ function read(args, fail, at) {
 function clockState(args) {
   const question = questionOf(args);
   const time = minutesOf(args.time);
-  return { question, time, face: question === "read" ? time : minutesOf(args.hands) };
+  return { question, time, face: question === "set" ? minutesOf(args.hands) : time };
 }
 function dependents5(args, changed) {
   if (changed !== void 0 || questionOf(args) !== "set" || typeof args.hands !== "number" || typeof args.time !== "number")
@@ -15348,8 +15350,16 @@ function dependents5(args, changed) {
 }
 function handAngles(minutes) {
   const clock = clockMinutes(minutes);
-  return { hour: clock % 720 / 720 * 360, minute: clock % 60 / 60 * 360 };
+  return { hour: clock % 720 / 2, minute: clock % 60 * 6 };
 }
+function handsAngle(minutes) {
+  const hands = handAngles(minutes);
+  const clockwise = ((hands.minute - hands.hour) % 360 + 360) % 360;
+  if (clockwise <= 180)
+    return { degrees: clockwise, larger: 360 - clockwise, from: hands.hour, to: hands.minute };
+  return { degrees: 360 - clockwise, larger: clockwise, from: hands.minute, to: hands.hour };
+}
+var degreesText = (degrees) => `${Math.round(degrees * 2) / 2}\xB0`;
 function settle21(args, previous, lesson) {
   const own = lesson ?? args;
   const records = [];
@@ -15369,11 +15379,12 @@ function limits21(args, _frame, address) {
   if (name === "reveal")
     return { type: "boolean" };
   const question = questionOf(args);
-  if (name === "time" && question === "read" || name === "hands" && question === "set") {
+  if (name === "time" && question !== "set" || name === "hands" && question === "set") {
     return { type: "number", min: 0, max: DAY_MINUTES - 1, step: 1 };
   }
   return void 0;
 }
+var pick = ({ from, to, degrees }) => ({ from, to, degrees });
 function deriveClock(args, frame) {
   const state = clockState(args);
   const reveal = args.reveal !== false;
@@ -15388,6 +15399,7 @@ function deriveClock(args, frame) {
     hands: handAngles(state.face),
     ...state.question === "set" && reveal ? { answer: handAngles(state.time) } : {},
     readout: { kind, minutes: state.time, format: formatOf(args), period: writesPeriod(args), hidden: state.question === "read" && !reveal },
+    ...state.question === "angle" ? { angle: { ...pick(handsAngle(state.time)), hidden: !reveal } } : {},
     ...typeof args.title === "string" ? { label: args.title } : {}
   };
 }
@@ -15400,7 +15412,16 @@ function facts20(args) {
     { name: "time", value: state.time, text: formatOf(args) === "24" ? twentyFour : twelve, meaning: `the time, as the card writes it (12-hour ${twelve}; 24-hour ${twentyFour})` },
     { name: "words", value: timeWords(state.time, "en", period !== void 0), text: timeWords(state.time, "en", period !== void 0), meaning: `the time in words (Chinese: ${timeWords(state.time, "zh", period !== void 0)})` },
     { name: "period", value: period ?? null, text: period ?? "", meaning: "a.m. or p.m. as the time was written; none when it was written without one" },
-    ...state.question === "set" ? [{ name: "hands", value: state.face, text: writeTime(state.face, "12", false), meaning: "where the hands point now" }] : []
+    ...state.question === "set" ? [{ name: "hands", value: state.face, text: writeTime(state.face, "12", false), meaning: "where the hands point now" }] : [],
+    ...state.question === "angle" ? angleFacts(state.time) : []
+  ];
+}
+function angleFacts(time) {
+  const angle = handsAngle(time), hands = handAngles(time);
+  return [
+    { name: "angle", value: angle.degrees, text: degreesText(angle.degrees), meaning: `the angle between the hands, the smaller one (the larger is ${degreesText(angle.larger)})` },
+    { name: "hour_hand", value: hands.hour, text: degreesText(hands.hour), meaning: "where the hour hand points, in degrees clockwise from 12 (it turns 30\xB0 an hour, half a degree a minute)" },
+    { name: "minute_hand", value: hands.minute, text: degreesText(hands.minute), meaning: "where the minute hand points, in degrees clockwise from 12 (it turns 6\xB0 a minute)" }
   ];
 }
 function valueText(args, _frame, address, value) {
@@ -15416,7 +15437,7 @@ var CLOCK_COMPONENT = {
   major: 1,
   feature: CLOCK_COMPONENT_FEATURE,
   plugin: { id: "math", version: CLOCKS_COINS_PLUGIN_VERSION },
-  meaning: "one time on an analogue clock face with hour and minute hands, the time written as digits or words; the question reads the face or sets the hands",
+  meaning: "one time on an analogue clock face with hour and minute hands, the time written as digits or words; the question reads the face, sets the hands, or finds the angle between the hands",
   signature: SIGNATURE21,
   labels: { time: "\u65F6\u95F4", hands: "\u6307\u9488", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: () => true,
@@ -15715,8 +15736,8 @@ var TIME_LINE_COMPONENT = {
 var COINS_COMPONENT_ID = "math/coins";
 var COINS_COMPONENT_FEATURE = "plugin:math/coins@1";
 var CURRENCIES = ["USD", "CNY", "GBP"];
-var QUESTIONS2 = ["total", "make", "exchange"];
-var COINS_LIMITS = Object.freeze({ count: 50, rows: 8, amount: 1e5 });
+var QUESTIONS2 = ["total", "make", "exchange", "change"];
+var COINS_LIMITS = Object.freeze({ count: 50, rows: 8, amount: 1e5, paid: 1e4 });
 var pieces = (coins, notes) => [...coins.map((value) => ({ value, kind: "coin" })), ...notes.map((value) => ({ value, kind: "note" }))];
 var DENOMINATIONS = Object.freeze({
   USD: pieces([1, 5, 10, 25, 50], [100, 200, 500, 1e3, 2e3, 5e3, 1e4]),
@@ -15726,7 +15747,7 @@ var DENOMINATIONS = Object.freeze({
 var valuesOf4 = (currency) => DENOMINATIONS[currency].map((each) => each.value);
 var COIN_VALUES = Object.freeze([...new Set(Object.values(DENOMINATIONS).flatMap((list2) => list2.map((each) => each.value)))].sort((a, b) => a - b));
 var SIGNATURE23 = [
-  { name: "question", meaning: "what the question asks: total (how much the coins make), make (an amount made from the coins given) or exchange (one coin or note traded for smaller ones)", type: "choice", required: true, allowed: { choices: QUESTIONS2 }, access: "hidden" },
+  { name: "question", meaning: "what the question asks: total (how much the coins make), make (an amount made from the coins given), exchange (one coin or note traded for smaller ones) or change (the change when an amount is paid for a price)", type: "choice", required: true, allowed: { choices: QUESTIONS2 }, access: "hidden" },
   { name: "currency", meaning: "the money: USD (cents and dollars), CNY (\u5206, \u89D2 and \u5143) or GBP (pence and pounds)", type: "choice", required: true, allowed: { choices: CURRENCIES }, access: "hidden" },
   {
     name: "coins",
@@ -15744,7 +15765,9 @@ var SIGNATURE23 = [
   { name: "amount", meaning: "the amount to make, in the smallest unit (65 for 65\xA2, 125 for $1.25)", type: "integer", required: false, allowed: { min: 1, max: COINS_LIMITS.amount }, access: "hidden", required_when: { parameter: "question", equals: "make" } },
   { name: "coin", meaning: "the coin or note traded, its value in the smallest unit", type: "integer", required: false, allowed: { min: 1, max: 1e4, values: COIN_VALUES }, access: "hidden", required_when: { parameter: "question", equals: "exchange" } },
   { name: "into", meaning: "the smaller coin it is traded into, its value in the smallest unit (1\u5143 into 1\u89D2: coin 100, into 10)", type: "integer", required: false, allowed: { min: 1, max: 1e4, values: COIN_VALUES }, access: "hidden", required_when: { parameter: "question", equals: "exchange" } },
-  { name: "reveal", meaning: "the answer shown: the total (total), or the coins after the trade (exchange); off, the total is ? and the coin is not yet traded. For make, the amount the learner has put out is always written", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "price", meaning: "the price, in the smallest unit (72 for 72\xA2, 325 for $3.25)", type: "integer", required: false, allowed: { min: 1, max: COINS_LIMITS.paid }, access: "hidden", required_when: { parameter: "question", equals: "change" } },
+  { name: "paid", meaning: "the amount paid, in the smallest unit (100 for $1, 500 for a $5 note)", type: "integer", required: false, allowed: { min: 1, max: COINS_LIMITS.paid }, access: "hidden", required_when: { parameter: "question", equals: "change" } },
+  { name: "reveal", meaning: "the answer shown: the total (total), the coins after the trade (exchange), or the change and its coins (change); off, the total is ?, the coin is not yet traded, and the change is ? with its coins not yet given. For make, the amount the learner has put out is always written", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the picture's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
 ];
 var questionOf2 = (args) => QUESTIONS2.includes(String(args.question)) ? args.question : "total";
@@ -15810,6 +15833,18 @@ function fewest(amount2, values) {
     out.push(last[total]);
   return out.sort((a, b) => b - a);
 }
+function change(price, paid, currency) {
+  if (paid < price)
+    return { amount: 0, pieces: [], short: price - paid };
+  const amount2 = paid - price;
+  return { amount: amount2, pieces: amount2 ? fewest(amount2, valuesOf4(currency)) ?? [] : [], short: 0 };
+}
+function countUp(price, pieces2) {
+  const steps2 = [price];
+  for (const value of [...pieces2].sort((a, b) => a - b))
+    steps2.push(steps2[steps2.length - 1] + value);
+  return steps2;
+}
 function trade(coin, into, currency) {
   const smaller = valuesOf4(currency).filter((value) => value < coin);
   if (!smaller.length)
@@ -15856,13 +15891,22 @@ function settle23(args, previous, lesson) {
   const own = lesson ?? args;
   const records = [];
   const before = previous ?? {};
-  const columns = Math.max(questionOf2(own) === "exchange" ? 1 : rowsOf10(own).length, typeof before.columns === "number" ? before.columns : 0);
-  if (questionOf2(own) === "exchange") {
-    const result = trade(whole5(own.coin), whole5(own.into), currencyOf(own));
-    if (result.settled && before.settled !== result.settled) {
-      records.push({ field: "into", from: { into: whole5(own.into) }, to: { pieces: result.pieces }, reason: result.settled === "smallest" ? "there is no smaller coin or note" : "the coin it is traded into is not smaller: traded into the fewest smaller coins" });
+  const question = questionOf2(own);
+  const result = question === "change" ? change(whole5(own.price), whole5(own.paid), currencyOf(own)) : void 0;
+  const kinds = question === "exchange" ? 1 : result ? Math.max(1, new Set(result.pieces).size) : rowsOf10(own).length;
+  const columns = Math.max(kinds, typeof before.columns === "number" ? before.columns : 0);
+  if (result) {
+    if (result.short && before.short !== result.short) {
+      records.push({ field: "paid", from: { paid: whole5(own.paid) }, to: { change: 0 }, reason: `the amount paid is less than the price, by ${moneyText(result.short, currencyOf(own))}: there is no change` });
     }
-    return { frame: { columns, ...result.settled ? { settled: result.settled } : {} }, records };
+    return { frame: { columns, ...result.short ? { short: result.short } : {} }, records };
+  }
+  if (questionOf2(own) === "exchange") {
+    const result2 = trade(whole5(own.coin), whole5(own.into), currencyOf(own));
+    if (result2.settled && before.settled !== result2.settled) {
+      records.push({ field: "into", from: { into: whole5(own.into) }, to: { pieces: result2.pieces }, reason: result2.settled === "smallest" ? "there is no smaller coin or note" : "the coin it is traded into is not smaller: traded into the fewest smaller coins" });
+    }
+    return { frame: { columns, ...result2.settled ? { settled: result2.settled } : {} }, records };
   }
   return { frame: { columns }, records };
 }
@@ -15887,6 +15931,15 @@ function deriveCoins(args, frame) {
     const kinds = [...new Set(result.pieces)].map((value) => ({ ...piece(value), count: result.pieces.filter((each) => each === value).length }));
     return { ...base, columns: [], exchange: { coin: piece(coin), pieces: kinds, traded: reveal } };
   }
+  if (question === "change") {
+    const price = whole5(args.price), paid = whole5(args.paid);
+    const result = change(price, paid, currency);
+    const columns2 = [...new Set(result.pieces)].map((value, index) => {
+      const count = result.pieces.filter((each) => each === value).length;
+      return { row: index, ...piece(value), count, amount: moneyWords(value * count, currency) };
+    });
+    return { ...base, columns: reveal ? columns2 : [], change: { paid: moneyWords(paid, currency), price: moneyWords(price, currency), amount: moneyWords(result.amount, currency), short: result.short > 0, given: reveal } };
+  }
   const rows = rowsOf10(args);
   const columns = rows.map((row, index) => ({ row: index, ...piece(row.value), count: row.count, ...question === "total" && !reveal ? {} : { amount: moneyWords(row.value * row.count, currency) } })).sort((a, b) => b.value - a.value);
   const sum = rows.reduce((total, row) => total + row.value * row.count, 0);
@@ -15909,6 +15962,8 @@ function facts22(args) {
       ...rest.length ? [{ name: "rest", value: rest.map((value) => denominationText(value, currency)).join(" + "), text: rest.map((value) => denominationText(value, currency)).join(" + "), meaning: "what makes up the rest, in the fewest smaller coins" }] : []
     ];
   }
+  if (question === "change")
+    return changeFacts(whole5(args.price), whole5(args.paid), currency);
   const rows = rowsOf10(args);
   const sum = rows.reduce((total, row) => total + row.value * row.count, 0);
   const each = rows.map((row) => ({ name: `amount_${row.value}`, value: row.value * row.count, text: moneyText(row.value * row.count, currency), meaning: `what the ${row.count} \xD7 ${denominationText(row.value, currency)} make` }));
@@ -15924,9 +15979,25 @@ function facts22(args) {
     { name: "reachable", value: given !== void 0 ? "yes" : "no", text: given ? given.map((value) => denominationText(value, currency)).join(" + ") : `these coins cannot make ${moneyText(target, currency)}`, meaning: "the fewest of the coins given that make it, or that they cannot" }
   ];
 }
+function changeFacts(price, paid, currency) {
+  const result = change(price, paid, currency);
+  const pieces2 = result.pieces.map((value) => denominationText(value, currency)).join(" + ");
+  const steps2 = countUp(price, result.pieces).map((value) => moneyText(value, currency)).join(" \u2192 ");
+  return [
+    { name: "price", value: price, text: moneyText(price, currency, "long"), meaning: "the price" },
+    { name: "paid", value: paid, text: moneyText(paid, currency, "long"), meaning: "the amount paid" },
+    result.short ? { name: "change", value: 0, text: `no change: the amount paid is ${moneyText(result.short, currency)} less than the price`, meaning: "the change" } : { name: "change", value: result.amount, text: moneyText(result.amount, currency, "long"), meaning: "the change: the amount paid take away the price" },
+    ...result.pieces.length ? [
+      { name: "change_coins", value: result.pieces.length, text: pieces2, meaning: `the change in the fewest coins and notes (${result.pieces.length})` },
+      { name: "count_up", value: steps2, text: steps2, meaning: "counting up from the price to the amount paid with the change's coins, smallest first" }
+    ] : []
+  ];
+}
 function tap2(args, _frame, piece) {
   if (questionOf2(args) === "exchange")
     return piece.kind === "trade" ? { path: "reveal", value: args.reveal === false } : void 0;
+  if (questionOf2(args) === "change")
+    return void 0;
   const row = rowsOf10(args)[piece.place];
   if (!row)
     return void 0;
@@ -15942,7 +16013,7 @@ var COINS_COMPONENT = {
   major: 1,
   feature: COINS_COMPONENT_FEATURE,
   plugin: { id: "math", version: CLOCKS_COINS_PLUGIN_VERSION },
-  meaning: "coins and notes of one currency in columns: counting a set, making an amount, or trading a coin for smaller ones, with the totals written",
+  meaning: "coins and notes of one currency in columns: counting a set, making an amount, trading a coin for smaller ones, or giving change, with the totals written",
   signature: SIGNATURE23,
   labels: { reveal: "\u5199\u51FA\u7B54\u6848", "reveal?question=exchange": "\u6362\u5F00", coins: "\u94B1", "coins.*@coin": "{label}", "coins.*@yuan": "{label}\u5143", "coins.*@jiao": "{label}\u89D2", "coins.*@fen": "{label}\u5206" },
   // A row is named by its coin, never with a measure word (§14): 25¢, $1, 50p and £2 as written in every language;
@@ -17360,6 +17431,10 @@ var TIME_COINS_WORDS = {
   pm: "\u4E0B\u5348{time}",
   noonTime: "\u4E2D\u5348{time}",
   midnightTime: "\u5348\u591C{time}",
+  // The hour after midnight in Chinese is 凌晨0:30, 凌晨0时30分 (English 12:30 am, half past twelve am); the hour after
+  // noon is 中午12:30, with noonTime's text (owner, 2026-12-11).
+  earlyTime: "\u51CC\u66680:{mm}",
+  earlyWords: "\u51CC\u6668{time}",
   // The Chinese forms are the school form 几时几分 (owner, 2026-12-10), as the facts write it; each has its own source
   // text so the English one is its own (quarter past three, twenty to four). {mm} is the minutes as {m} is.
   oclock: "{h}\u65F6",
@@ -17368,11 +17443,15 @@ var TIME_COINS_WORDS = {
   quarterTo: "{h}\u65F645\u5206",
   minutesPast: "{h}\u65F6{m}\u5206",
   minutesTo: "{h}\u65F6{mm}\u5206",
+  // The angle between the hands (owner, 2026-12-11): its degrees under the time, ? while they are the hidden answer.
+  angle: "\u5939\u89D2 {degrees}",
   total: "\u4E00\u5171 {amount}",
   made: "\u51D1\u51FA {built}\uFF0C\u8981\u51D1 {target}",
   add: "\u52A0\u4E00\u4E2A {coin}",
   remove: "\u62FF\u8D70\u4E00\u4E2A {coin}",
   trade: "\u6362\u5F00 {coin}",
+  // The change (owner, 2026-12-11): the amount paid take away the price; ? while it is the hidden answer.
+  change: "\u627E\u56DE {paid} \u2212 {price} = {change}",
   times: "\xD7 {n}",
   yuan: "{y}\u5143",
   jiao: "{j}\u89D2",

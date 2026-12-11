@@ -32,7 +32,7 @@ const BASE = {
   [CL]: (set) => ({ time: "3:45", ...(set.given.question === "set" ? { hands: "12:00" } : {}) }),
   [TL]: (set) => (set.given.unknown === "end" ? { start: "2:45", duration: "35 min" } : set.given.unknown === "start" ? { end: "3:20", duration: "35 min" } : { start: "2:45", end: "3:20", end_day: "same" }),
   // Coins every currency has (10¢, 1角, 10p; $1, 1元, £1), so each currency of the table takes them.
-  [CO]: (set) => (set.given.question === "exchange" ? { currency: "USD", coin: 100, into: 10 } : { currency: "USD", coins: [{ value: 100, count: 1 }, { value: 10, count: 2 }], ...(set.given.question === "make" ? { amount: 120 } : {}) }),
+  [CO]: (set) => (set.given.question === "exchange" ? { currency: "USD", coin: 100, into: 10 } : set.given.question === "change" ? { currency: "USD", price: 72, paid: 100 } : { currency: "USD", coins: [{ value: 100, count: 1 }, { value: 10, count: 2 }], ...(set.given.question === "make" ? { amount: 120 } : {}) }),
 };
 /** The design's named rows (decision 0040 §3–§6), beside the generated ones. */
 const NAMED = {
@@ -50,6 +50,13 @@ const NAMED = {
     english_hour: { question: "read", time: "3 pm", display: "digital" },
     british_dot: { question: "read", time: "3.45 pm" },
     noon: { question: "read", time: "noon" },
+    // The angle between the hands (owner, 2026-12-11).
+    angle_three: { question: "angle", time: "3:00" },
+    angle_hidden_words: { question: "angle", time: "3:15", display: "words", reveal: false },
+    angle_chinese: { question: "angle", time: "下午4:20" },
+    // 凌晨0:30 and 中午12:30 as a Chinese card writes them, read back (owner, 2026-12-11).
+    early_chinese: { question: "read", time: "凌晨0:30" },
+    noon_hour_chinese: { question: "read", time: "中午12:30" },
   },
   [TL]: {
     overnight: { unknown: "duration", start: "11:30 pm", end: "1:15 am", end_day: "next" },
@@ -69,6 +76,12 @@ const NAMED = {
     eight_columns: { question: "total", currency: "USD", coins: [1, 5, 10, 25, 50, 100, 500, 10000].map((value) => ({ value, count: 0 })) },
     make_unreachable: { question: "make", currency: "USD", amount: 7, coins: [{ value: 5, count: 0 }] },
     one_column: { question: "total", currency: "GBP", coins: [{ value: 200, count: 3 }] },
+    // The change (owner, 2026-12-11): the price and the amount paid; a short payment is settled, not refused.
+    usd_change: { question: "change", currency: "USD", price: 72, paid: 100, reveal: false },
+    cny_change: { question: "change", currency: "CNY", price: 365, paid: 1000 },
+    gbp_change_most: { question: "change", currency: "GBP", price: 1112, paid: 10000 },
+    change_exact: { question: "change", currency: "USD", price: 100, paid: 100 },
+    change_short: { question: "change", currency: "USD", price: 72, paid: 50 },
   },
 };
 const SINGLE = [];
@@ -190,17 +203,21 @@ test("Jev's lines are OLL's own, after every earlier line, and no longer than 20
 test("the request schemas: one branch per question (clock, coins) or unknown (time line); times as strings, coin values as integers", () => {
   const parameters = (component) => api.buildLessonPlanBootstrapJsonSchema(1, [component]).properties.first_section.properties.moments.items.properties.visual_creates.items.properties.content.properties.parameters;
   const clock = parameters(CL);
-  assert.deepEqual(clock.anyOf.map((branch) => branch.properties.question.enum), [["read"], ["set"]]);
-  assert.deepEqual(clock.anyOf.map((branch) => branch.required), [["question", "time"], ["question", "time", "hands"]]);
+  assert.deepEqual(clock.anyOf.map((branch) => branch.properties.question.enum), [["read"], ["set"], ["angle"]]);
+  assert.deepEqual(clock.anyOf.map((branch) => branch.required), [["question", "time"], ["question", "time", "hands"], ["question", "time"]]);
   assert.equal("hands" in clock.anyOf[0].properties, false);
+  assert.equal("hands" in clock.anyOf[2].properties, false);
   assert.deepEqual(clock.anyOf[0].properties.time, { type: "string" });
   const line = parameters(TL);
   assert.deepEqual(line.anyOf.map((branch) => branch.properties.unknown.enum), [["end"], ["start"], ["duration"]]);
   assert.deepEqual(line.anyOf.map((branch) => branch.required), [["unknown", "start", "duration"], ["unknown", "end", "duration"], ["unknown", "start", "end", "end_day"]]);
   assert.equal("end_day" in line.anyOf[0].properties, false);
   const coins = parameters(CO);
-  assert.deepEqual(coins.anyOf.map((branch) => branch.properties.question.enum), [["total"], ["make"], ["exchange"]]);
-  assert.deepEqual(coins.anyOf.map((branch) => branch.required), [["question", "currency", "coins"], ["question", "currency", "coins", "amount"], ["question", "currency", "coin", "into"]]);
+  assert.deepEqual(coins.anyOf.map((branch) => branch.properties.question.enum), [["total"], ["make"], ["exchange"], ["change"]]);
+  assert.deepEqual(coins.anyOf.map((branch) => branch.required), [["question", "currency", "coins"], ["question", "currency", "coins", "amount"], ["question", "currency", "coin", "into"], ["question", "currency", "price", "paid"]]);
+  // The change's price and amount paid are amounts, not coins: integers with no list (owner, 2026-12-11).
+  assert.deepEqual([coins.anyOf[3].properties.price, coins.anyOf[3].properties.paid], [{ type: "integer" }, { type: "integer" }]);
+  assert.equal("coins" in coins.anyOf[3].properties, false);
   // One branch per question, not per currency (owner note, decision 0040): an amount is one integer of the smallest unit.
   assert.deepEqual(coins.anyOf[0].properties.currency.enum, ["USD", "CNY", "GBP"]);
   assert.deepEqual(coins.anyOf[1].properties.amount, { type: "integer" });
@@ -263,8 +280,10 @@ test("every argument combination of each signature compiles as written, or is re
   for (const name of REFUSED) assert.match(name, /^(clock|time_line):\w+:(time|hands|start|end|duration)_(at_min|at_max|as_\w+)$|^coins:(total|make):coins_8_rows$/u, name);
   // (0.37 written for a time reads as 0:37, the British dot form, and compiles; as a duration it is refused.)
   for (const name of REFUSED) assert.doesNotMatch(name, /^(clock|time_line):\w+:(time|hands|start|end)_as_decimal$/u, name);
-  assert.equal(REFUSED.size, 67);
-  assert.equal(SINGLE.length, 206);
+  // The clock's angle (owner, 2026-12-11) adds a set whose time is refused in a number's form as read's is (7), and the
+  // coins' change a set that compiles throughout.
+  assert.equal(REFUSED.size, 74);
+  assert.equal(SINGLE.length, 251);
   assert.ok(SINGLE.length - REFUSED.size >= 100, `${SINGLE.length - REFUSED.size} combinations compile`);
 });
 
