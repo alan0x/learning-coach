@@ -22,5 +22,9 @@
   "coins": "Coins and notes of one currency (US, Chinese or British money): counting a set, making an amount, trading a coin for smaller ones, and writing an amount both in cents and in dollars.",
   "ruler": "A ruler in cm or inches with one or two objects laid along it at given marks: a length from any starting mark, the difference of two measured lengths, two lengths joined, and reading between marks.",
   "scale_reading": "A measuring jug, a dial with a pointer, a thermometer or a straight strip of numbered marks: reading the number shown between marks, and the change between two readings, in metric or US units.",
-  "protractor": "A protractor with inner and outer scales laid on an angle's two arms: measuring an angle with it or drawing one of given degrees, reading the scale that starts on the first arm, and reflex angles."
+  "protractor": "A protractor with inner and outer scales laid on an angle's two arms: measuring an angle with it or drawing one of given degrees, reading the scale that starts on the first arm, and reflex angles.",
+  "area_model": "A rectangle split by the parts of two factors (numbers, or terms in x and y): partial products and their total, a missing side found strip by strip, or factorising.",
+  "fraction_product": "A fraction times a fraction on a unit square cut both ways (the overlap is the product), or a fraction of a fraction on a bar; a fraction shared into equal parts.",
+  "algebra_tiles": "Algebra tiles for one or two expressions: x², x and unit tiles, negatives in a second colour; like tiles collected, zero pairs removed, expressions added or subtracted.",
+  "balance": "A pan balance with unknown boxes, unit weights and numbered blocks on each pan: level or tipped, the box's value that levels it, and the same step on both pans to solve."
 }

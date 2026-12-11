@@ -1,0 +1,311 @@
+// The area model, the fraction product, algebra tiles and the balance as route B components (Phase 2B-7a; OLL decision
+// 0042). Free table, as the measuring tools' (test/route-b-measuring.test.mjs): for each new component, the argument
+// combinations its signature allows (test/route-b-signature-table.mjs) and the decision's named rows (0042 §9) are
+// written by a stubbed reply and run through the real generation path to a compiled lesson, with no model call.
+// Combinations OLL refuses (a term no algebra tile draws) are refused by name and asked once more. Then: the request
+// schemas (one branch per question where a field belongs to one; terms as rows; coefficients as text on the area model;
+// names with their length); the "number written as text" line where they are offered; Jev's lines as OLL writes them;
+// Ajv; the program's fields (cells, step, the balance's value and takes) never asked of the model.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { FIRST_PARTY_COMPONENTS, callComponent } from "octos-lesson-language";
+import { MATH_COMPONENT_LINES } from "octos-lesson-language/plugin-math";
+import { BAR, barArgs, create, keyed as keyedCreate, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
+import { combinations, providerArgs } from "./route-b-signature-table.mjs";
+import { ROUTE_B_JEV_LINES } from "../scripts/eval-math-expressiveness.mjs";
+import Ajv from "ajv";
+
+const api = await import(new URL("../lesson-plan.js", import.meta.url));
+
+const AM = "math/area_model@1", FP = "math/fraction_product@1", AT = "math/algebra_tiles@1", BA = "math/balance@1";
+const NEW = [AM, FP, AT, BA];
+const definitionOf = (component) => FIRST_PARTY_COMPONENTS.find((each) => `${each.id}@${each.major}` === component);
+const featureOf = (component) => api.ROUTE_B_NAMES[component];
+const PRACTICE = { answer_activities: [] };
+const keyed = (position, component, parameters) => keyedCreate(position, featureOf(component), parameters);
+const written = (component, args) => providerArgs(definitionOf(component), args);
+const plain = (value) => JSON.parse(JSON.stringify(value));
+const rowFieldNames = (component) => new Set(definitionOf(component).signature.flatMap((each) => each.rows?.fields.filter((field) => !field.program).map((field) => field.name) ?? []));
+const n = (coefficient, x, y) => ({ coefficient: String(coefficient), ...(x ? { x } : {}), ...(y ? { y } : {}) });
+const t = (coefficient, x, y) => ({ coefficient, ...(x ? { x } : {}), ...(y ? { y } : {}) });
+
+// --- The table ---------------------------------------------------------------------------------------------------
+// The required arguments of a set where a mid value would not do: factors, a sum, fractions, expressions, two pans.
+const BASE = {
+  [AM]: (set) => ({
+    product: { first: [n(40), n(7)], second: [n(20), n(3)] },
+    side: { area: [n(1717)], first: [n(13)] },
+    factor: { area: [n(6, 2), n(9, 1)] },
+  })[set.given.question],
+  [FP]: (set) => (set.given.question === "share" ? { first_numerator: 1, first_denominator: 3, parts: 4 } : { first_numerator: 2, first_denominator: 3, second_numerator: 3, second_denominator: 4 }),
+  [AT]: (set) => ({ first: [t(3, 1), t(2)], ...(set.given.question === "collect" ? {} : { second: [t(1, 1), t(-5)] }) }),
+  [BA]: () => ({ question: "solve", left_boxes: 2, left_units: 3, right_units: 11 }),
+};
+/** The decision's named rows (0042 §3–§6, §9), beside the generated ones. */
+const NAMED = {
+  [AM]: {
+    place_value: { question: "product", split: "place_value", first: [n(47)], second: [n(23)] },
+    decimal_place_value: { question: "product", split: "place_value", first: [n("2.65")], second: [n(4)] },
+    mixed: { question: "product", first: [n(1), n("1/2")], second: [n(4)] },
+    binomials_tiles: { question: "product", view: "tiles", first: [n(1, 1), n(2)], second: [n(1, 1), n(3)] },
+    negative_part: { question: "product", first: [n(2, 1), n(-1)], second: [n(1, 1), n(4)], reveal: false },
+    common_factor: { question: "factor", area: [n(6, 2), n(9, 1)] },
+    trinomial: { question: "factor", area: [n(1, 2), n(5, 1), n(6)] },
+    no_factor: { question: "factor", area: [n(1, 2), n(1, 1), n(1)] },
+    two_letters: { question: "factor", area: [n(1, 2), n(3, 1, 1), n(2, 0, 2)] },
+    number_gcf: { question: "factor", area: [n(24), n(36)] },
+    division_remainder: { question: "side", area: [n("1,717")], first: [n(13)] },
+    polynomial_division: { question: "side", area: [n(1, 2), n(5, 1), n(6)], first: [n(1, 1), n(2)] },
+    five_places: { question: "product", split: "place_value", first: [n(12345)], second: [n(6)] },
+    divide_by_zero: { question: "side", area: [n(12)], first: [n(0)] },
+    split_slider: { question: "product", first: [n(5), n(2)], second: [n(6)], title: "7 × 6 split two ways" },
+  },
+  [FP]: {
+    product: { question: "product", first_numerator: 2, first_denominator: 3, second_numerator: 3, second_denominator: 4 },
+    mixed: { question: "product", first_whole: 1, first_numerator: 1, first_denominator: 2, second_whole: 2, second_numerator: 1, second_denominator: 3 },
+    whole_number: { question: "product", first_numerator: 3, first_denominator: 1, second_numerator: 2, second_denominator: 5 },
+    zero: { question: "product", first_numerator: 0, first_denominator: 3, second_numerator: 3, second_denominator: 4, reveal: false },
+    improper: { question: "product", first_numerator: 7, first_denominator: 2, second_numerator: 1, second_denominator: 2 },
+    share_unit: { question: "share", first_numerator: 1, first_denominator: 3, parts: 4 },
+    share_other: { question: "share", first_numerator: 2, first_denominator: 3, parts: 2, view: "bar" },
+    bar_product: { question: "product", view: "bar", first_numerator: 3, first_denominator: 4, second_numerator: 2, second_denominator: 3 },
+    bar_past_one: { question: "product", view: "bar", first_numerator: 3, first_denominator: 4, second_whole: 1, second_numerator: 1, second_denominator: 2 },
+  },
+  [AT]: {
+    collect: { question: "collect", first: [t(3, 1), t(2), t(-1, 1), t(-5)] },
+    add: { question: "add", first: [t(1, 2), t(3, 1), t(-2)], second: [t(2, 2), t(-1, 1), t(4)] },
+    subtract_pairs: { question: "subtract", first: [t(2, 1), t(1)], second: [t(3, 1), t(4)], reveal: false },
+    result_zero: { question: "subtract", first: [t(2, 1), t(3)], second: [t(2, 1), t(3)] },
+    zero_term: { question: "collect", first: [t(0, 1), t(4)] },
+    two_letters: { question: "collect", first: [t(1, 1, 1), t(2, 0, 1), t(-1, 1, 1), t(1, 0, 2)] },
+    largest: { question: "add", first: [t(20, 2), t(20, 1), t(20)], second: [t(-20, 2), t(-20, 1), t(-20)] },
+  },
+  [BA]: {
+    equals_true: { question: "compare", left_blocks: [{ value: "3" }, { value: "4" }], right_blocks: [{ value: "5" }, { value: "2" }] },
+    equals_false: { question: "compare", left_units: 7, right_units: 8, reveal: false },
+    missing: { question: "missing", left_blocks: [{ value: "3" }, { value: "4" }], right_boxes: 1, right_blocks: [{ value: "2" }] },
+    solve: { question: "solve", left_boxes: 2, left_units: 3, right_units: 11 },
+    groups: { question: "solve", left_groups: 3, left_boxes: 1, left_units: 2, right_units: 21 },
+    no_solution: { question: "solve", left_boxes: 2, left_units: 3, right_boxes: 2, right_units: 5 },
+    every_value: { question: "solve", left_boxes: 2, left_units: 3, right_boxes: 2, right_units: 3 },
+    below_zero: { question: "solve", left_boxes: 1, left_units: 7, right_units: 3 },
+    fraction: { question: "solve", left_boxes: 2, left_units: 3, right_units: 8 },
+    minus_units: { question: "solve", left_boxes: 1, left_units: -3, right_units: 5 },
+    heavier_only: { question: "compare", left_blocks: [{ label: "apple" }], right_blocks: [{ label: "plum" }], heavier: "left" },
+    heavier_contradicted: { question: "compare", left_blocks: [{ value: "150", label: "apple" }], right_blocks: [{ value: "200", label: "pear" }], heavier: "left", unit: "g" },
+    masses: { question: "missing", left_boxes: 1, box_label: "pineapple", right_blocks: [{ value: "500 g" }, { value: "200 g" }], unit: "g", letter: "?" },
+    letter_y: { question: "solve", letter: "y", left_boxes: 3, right_boxes: 1, right_units: 10 },
+  },
+};
+const SINGLE = [];
+for (const component of NEW) {
+  for (const [name, args] of Object.entries(combinations(definitionOf(component), { base: BASE[component] }))) SINGLE.push({ name: `${featureOf(component)}:${name}`, component, args });
+  for (const [name, args] of Object.entries(NAMED[component])) SINGLE.push({ name: `${featureOf(component)}:named:${name}`, component, args });
+}
+const refusal = ({ component, args }) => { try { callComponent({ component, args }); return undefined; } catch (error) { return error.message; } };
+
+const FIXED = {
+  [AM]: { question: "product", first: [n(40), n(7)], second: [n(20), n(3)] },
+  [FP]: { question: "product", first_numerator: 2, first_denominator: 3, second_numerator: 3, second_denominator: 4 },
+  [AT]: { question: "collect", first: [t(3, 1), t(2)] },
+  [BA]: { question: "solve", left_boxes: 2, left_units: 3, right_units: 11 },
+};
+const oneSection = (component, args) => ({
+  offered: [component],
+  replies: { bootstrap: [{ outline: outline([{ feature: featureOf(component) }], 1), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(component, args))] })] } }], section_1: [PRACTICE] },
+});
+const refusedSection = (component, args) => ({
+  offered: [component],
+  replies: {
+    ...oneSection(component, args).replies,
+    section_1: [{ moments: [moment("Again.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: written(component, FIXED[component]) } } } }, PRACTICE],
+  },
+});
+const keyedReply = (component, args) => ({
+  outline: outline([{ feature: "bar_chart" }, { feature: featureOf(component), relation: "supporting", related: 1 }], 1),
+  first_section: { moments: [moment("Two pictures.", { visual_creates: [keyedCreate(1, "bar_chart", barArgs()), keyed(2, component, written(component, args))] })] },
+});
+
+// The lesson writes reveal on every card and the numerators on the fraction product; the rest is the program's.
+const LATER = [
+  { name: "area_model", component: AM, args: { ...FIXED[AM], reveal: false }, first: [["reveal", true]], later: [["reveal", false]] },
+  { name: "fraction_product", component: FP, args: FIXED[FP], first: [["first_numerator", 1]], later: [["second_numerator", 2], ["reveal", false]] },
+  { name: "algebra_tiles", component: AT, args: { ...FIXED[AT], reveal: false }, first: [["reveal", true]], later: [["reveal", false]] },
+  { name: "balance", component: BA, args: { ...FIXED[BA], reveal: false }, first: [["reveal", true]], later: [["reveal", false]] },
+];
+const PRACTICE_TARGETS = [
+  { name: "fraction_product", component: FP, args: FIXED[FP], target: ["first_numerator", 1] },
+];
+
+const TABLE = runScenarios([
+  ...SINGLE.map(({ name, component, args }) => ({ name, keep_requests: true, ...(refusal({ component, args }) === undefined ? oneSection(component, args) : refusedSection(component, args)) })),
+  ...NEW.map((component) => ({ name: `keyed_schema:${featureOf(component)}`, keep_requests: true, offered: [BAR, component], replies: { section_1: [PRACTICE],
+    bootstrap: [keyedReply(component, FIXED[component])] } })),
+  ...LATER.map(({ name, component, args, first, later }) => ({
+    name: `later:${name}`, keep_requests: true, offered: [component],
+    replies: {
+      bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [
+        moment("The first one.", { visual_creates: [create(1, written(component, args))] }),
+        moment("A change.", { sets: first.map(([parameter, value]) => set(1, parameter, value)) }),
+      ] } }],
+      section_2: [{ moments: [moment("Now the rest.", { sets: later.map(([parameter, value]) => set(1, parameter, value)) })] }],
+    },
+  })),
+  ...PRACTICE_TARGETS.map(({ name, component, args, target: [parameter, value] }) => ({
+    name: `practice:${name}`, keep_requests: true, offered: [component], replies: {
+      bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(component, args))] })] } }],
+      section_2: [{ moments: [moment("Look again.")], component_activities: [{ ...set(1, parameter, value), goal: "Change it." }] }],
+    },
+  })),
+  // Mixed offers: three of the four together (Coach offers at most three).
+  { name: "mixed:area_model+algebra_tiles+balance", keep_requests: true, offered: [AM, AT, BA], replies: { section_1: [PRACTICE], bootstrap: [{
+    outline: outline([{ feature: "area_model" }, { feature: "algebra_tiles", relation: "supporting", related: 1 }, { feature: "balance", relation: "supporting", related: 1 }], 1),
+    first_section: { moments: [moment("Three pictures.", { visual_creates: [AM, AT, BA].map((component, index) => keyed(index + 1, component, written(component, FIXED[component]))) })] },
+  }] } },
+]);
+
+// Combinations OLL refuses by name, asked once more: a term no algebra tile draws (x²y, x²y², xy²: more than two
+// letters' powers together, 0042 §9), the one refusal of the table.
+const REFUSED = new Map(SINGLE.map((row) => [row.name, refusal(row)]).filter(([, message]) => message !== undefined));
+
+// --- Tests ---------------------------------------------------------------------------------------------------------
+test("algebra and area: four components joined to route B after the measuring tools, each with a guide naming no control", () => {
+  assert.deepEqual(api.ROUTE_B_COMPONENTS.slice(26, 30), NEW);
+  assert.equal(api.ROUTE_B_COMPONENTS.length, 30);
+  assert.deepEqual(NEW.map(featureOf), ["area_model", "fraction_product", "algebra_tiles", "balance"]);
+  for (const component of NEW) {
+    assert.ok(definitionOf(component), component);
+    assert.equal(api.RECIPE_PLUGIN[component], "math");
+    const guidance = api.routeBGuidance(component);
+    for (const parameter of definitionOf(component).signature.filter((each) => !each.program)) assert.ok(guidance.includes(`${parameter.name}: ${parameter.meaning}`), `${component} ${parameter.name}`);
+    // The program's fields (cells, first_split, step, x, value, the takes, divided) are never asked of the model. Algebra
+    // tiles' x (the tile's length) shares its name with a term's x (its power), which the model writes, so it is checked
+    // in the schema below, by place.
+    for (const parameter of definitionOf(component).signature.filter((each) => each.program && !rowFieldNames(component).has(each.name))) assert.doesNotMatch(guidance, new RegExp(`(^|[^_a-z])${parameter.name}: `, "u"), `${component} ${parameter.name}`);
+    assert.doesNotMatch(guidance.split(" Parameters: ")[0], /滑块|滑杆|按钮|拖|点击|点按|轻触|勾选|开关|控件|slider|button|drag|click|tap|checkbox|toggle|switch/iu, component);
+  }
+  const guide = (component) => api.routeBGuidance(component).split(" Parameters: ")[0];
+  assert.match(guide(AM), /first 属于 product 和 side，second 只属于 product，area 属于 side 和 factor/u);
+  assert.match(guide(FP), /parts 只属于 share/u);
+  assert.match(guide(AT), /second 只属于 add 和 subtract/u);
+  assert.match(guide(BA), /每一组里/u);
+  // The area model's coefficients and the balance's block values are numbers written as text.
+  assert.match(api.routeBGuidance(AM), /coefficient \([^|]*a number written as text/u);
+  assert.match(api.routeBGuidance(BA), /value \([^|]*a number written as text/u);
+});
+
+test("Jev's lines are OLL's own, after every earlier line, and no longer than 200 characters", async () => {
+  const trialLines = JSON.parse(await readFile(new URL("../eval/jev-component-lines-trial.json", import.meta.url), "utf8"));
+  const production = JSON.parse(await readFile(new URL("../eval/jev-component-lines.json", import.meta.url), "utf8"));
+  for (const component of NEW) {
+    assert.equal(trialLines[featureOf(component)], MATH_COMPONENT_LINES[featureOf(component)], component);
+    assert.ok(trialLines[featureOf(component)].length <= 200, component);
+    assert.doesNotMatch(trialLines[featureOf(component)], /\d/u, component);
+    assert.equal(featureOf(component) in production, false, component);
+  }
+  assert.deepEqual(Object.keys(trialLines).slice(-4), NEW.map(featureOf));
+  assert.deepEqual([...ROUTE_B_JEV_LINES], Object.keys(trialLines));
+});
+
+test("the request schemas: a branch per question where a field belongs to one; terms as rows; names with their length; the program's fields in none", () => {
+  const parameters = (component) => api.buildLessonPlanBootstrapJsonSchema(1, [component]).properties.first_section.properties.moments.items.properties.visual_creates.items.properties.content.properties.parameters;
+  const area = parameters(AM);
+  assert.deepEqual(area.anyOf.map((branch) => branch.properties.question.enum), [["product"], ["side"], ["factor"]]);
+  assert.deepEqual(area.anyOf.map((branch) => branch.required), [["question", "first", "second"], ["question", "first", "area"], ["question", "area"]]);
+  const term = area.anyOf[0].properties.first.items;
+  assert.deepEqual(term.properties.coefficient, { type: "string" });
+  assert.deepEqual([term.properties.x, term.properties.y], [{ type: "integer", enum: [0, 1, 2] }, { type: "integer", enum: [0, 1, 2] }]);
+  assert.deepEqual(term.required, ["coefficient"]);
+  const fraction = parameters(FP);
+  assert.deepEqual(fraction.anyOf.map((branch) => branch.properties.question.enum), [["product"], ["share"]]);
+  assert.deepEqual(fraction.anyOf[0].properties.first_denominator, { type: "integer", enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] });
+  assert.equal("parts" in fraction.anyOf[0].properties, false);
+  const tiles = parameters(AT);
+  assert.deepEqual(tiles.anyOf.map((branch) => branch.properties.question.enum), [["collect"], ["add"], ["subtract"]]);
+  assert.deepEqual(tiles.anyOf[0].properties.first.items.properties.coefficient, { type: "integer" });
+  const balance = parameters(BA);
+  // No field belongs to one question only (0042 §0.7): one object, no branches.
+  assert.equal("anyOf" in balance, false);
+  assert.deepEqual(balance.required, ["question"]);
+  assert.deepEqual([balance.properties.box_label, balance.properties.unit], [{ type: "string", maxLength: 24 }, { type: "string", maxLength: 12 }]);
+  assert.deepEqual(balance.properties.left_blocks.items.properties.label, { type: "string", maxLength: 24 });
+  // No program field is a property of any branch (by place: a term's x is a row field, not the tiles' length).
+  for (const component of NEW) for (const parameter of definitionOf(component).signature.filter((each) => each.program)) {
+    const schema = parameters(component);
+    for (const branch of schema.anyOf ?? [schema]) assert.equal(parameter.name in branch.properties, false, `${component} ${parameter.name}`);
+  }
+});
+
+test("a number written as text: the number line's line is said where the area model or the balance is offered", () => {
+  const NUMBER = /（a number written as text）/u;
+  const systems = (name) => TABLE[name].requests.map((request) => request.system ?? "").join("\n");
+  for (const name of ["later:area_model", "later:balance"]) assert.match(systems(name), NUMBER, name);
+});
+
+test("every argument combination of each signature compiles as written, or is refused by name and asked once more", () => {
+  for (const { name, component, args } of SINGLE) {
+    const row = TABLE[name];
+    assert.ok(!row.error, `${name}: ${row.error?.message}`);
+    if (REFUSED.has(name)) {
+      assert.equal(row.rejected.length, 1, name);
+      assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_1", "practice_1"], name);
+      assert.deepEqual(row.writes, [{ component, args: plain(FIXED[component]) }], name);
+      continue;
+    }
+    assert.deepEqual(row.rejected, [], `${name}: ${JSON.stringify(row.rejected[0])}`);
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "practice_1"], name);
+    assert.deepEqual(row.writes, [{ component, args: plain(args) }], name);
+  }
+  // Every named row of the decision compiles: settled with a record, never refused (0042 §9).
+  assert.deepEqual([...REFUSED.keys()].filter((name) => name.includes(":named:")), []);
+  // The only refusals: algebra tiles' terms that no tile draws, refused with words naming the six tiles.
+  for (const [name, message] of REFUSED) {
+    assert.match(name, /^algebra_tiles:/u, name);
+    assert.match(message, /x²/u, `${name}: ${message}`);
+  }
+  assert.equal(SINGLE.length, SINGLE_COUNT);
+  assert.equal(REFUSED.size, REFUSED_COUNT);
+});
+const SINGLE_COUNT = 282;
+const REFUSED_COUNT = 5;
+
+test("every combination of the table under Ajv, against its own request's schema and the keyed one beside the bar chart", () => {
+  const ajv = new (Ajv.default ?? Ajv)({ strict: false });
+  const keyedValidate = Object.fromEntries(NEW.map((component) => [component, ajv.compile(TABLE[`keyed_schema:${featureOf(component)}`].requests[0].schema)]));
+  const invalid = [];
+  for (const { name, component, args } of SINGLE) {
+    const single = ajv.compile(TABLE[name].requests[0].schema);
+    if (!single(oneSection(component, args).replies.bootstrap[0])) invalid.push(`single ${name}: ${JSON.stringify(single.errors?.slice(0, 1))}`);
+    if (!keyedValidate[component](keyedReply(component, args))) invalid.push(`keyed ${name}: ${JSON.stringify(keyedValidate[component].errors?.slice(0, 1))}`);
+  }
+  assert.deepEqual(invalid, []);
+  for (const component of NEW) assert.deepEqual(TABLE[`keyed_schema:${featureOf(component)}`].rejected, [], component);
+});
+
+test("later sections set every adjustable parameter the lesson writes; practice targets a numerator", () => {
+  for (const { name, component } of LATER) {
+    const row = TABLE[`later:${name}`];
+    assert.ok(!row.error, `${name}: ${row.error?.message}`);
+    assert.deepEqual(row.rejected, [], name);
+    assert.equal(row.writes[0].component, component, name);
+  }
+  const fraction = TABLE["later:fraction_product"].requests[1].prompt.visuals_for_section[0];
+  assert.equal(fraction.now.first_numerator, 1);
+  // The program's fields are never told to a later section.
+  const balance = TABLE["later:balance"].requests[1].prompt.visuals_for_section[0];
+  for (const name of ["value", "taken_boxes", "taken_units", "divided"]) assert.equal(name in (balance.now ?? {}), false, name);
+  for (const { name } of PRACTICE_TARGETS) {
+    const row = TABLE[`practice:${name}`];
+    assert.ok(!row.error, `${name}: ${row.error?.message}`);
+    assert.deepEqual(row.rejected, [], name);
+  }
+});
+
+test("mixed offers compile: three of the four together", () => {
+  const row = TABLE["mixed:area_model+algebra_tiles+balance"];
+  assert.ok(!row.error, row.error?.message);
+  assert.deepEqual(row.rejected, []);
+  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "practice_1"]);
+  assert.deepEqual(row.writes.map(({ component }) => component), [AM, AT, BA]);
+});
