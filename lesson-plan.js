@@ -16114,9 +16114,35 @@ function wordForm(text6) {
 }
 function readDuration(text6) {
   const rest = text6.trim().replace(/\s+/gu, " ");
-  const named = { "\u534A\u5C0F\u65F6": 30, "\u534A\u4E2A\u5C0F\u65F6": 30, "\u4E00\u523B\u949F": 15, "\u4E09\u523B\u949F": 45, "\u4E00\u4E2A\u534A\u5C0F\u65F6": 90 };
-  if (named[rest] !== void 0)
-    return named[rest];
+  const named = {
+    "\u534A\u5C0F\u65F6": 30,
+    "\u534A\u4E2A\u5C0F\u65F6": 30,
+    "\u4E00\u523B\u949F": 15,
+    "1\u523B\u949F": 15,
+    "\u4E24\u523B\u949F": 30,
+    "2\u523B\u949F": 30,
+    "\u4E09\u523B\u949F": 45,
+    "3\u523B\u949F": 45,
+    "\u4E00\u4E2A\u534A\u5C0F\u65F6": 90,
+    "half an hour": 30,
+    "half hour": 30,
+    "a half hour": 30,
+    "a quarter of an hour": 15,
+    "quarter of an hour": 15,
+    "a quarter hour": 15,
+    "quarter hour": 15,
+    "three quarters of an hour": 45,
+    "an hour": 60,
+    "one hour": 60,
+    "an hour and a half": 90,
+    "one and a half hours": 90
+  };
+  const lower = rest.toLowerCase();
+  if (named[lower] !== void 0)
+    return named[lower];
+  const chineseHours = /^(一|两|二|三|四|五|六|七|八|九|十|十一|十二)\s*个?\s*小时$/u.exec(rest);
+  if (chineseHours)
+    return { \u4E00: 1, \u4E24: 2, \u4E8C: 2, \u4E09: 3, \u56DB: 4, \u4E94: 5, \u516D: 6, \u4E03: 7, \u516B: 8, \u4E5D: 9, \u5341: 10, \u5341\u4E00: 11, \u5341\u4E8C: 12 }[chineseHours[1]] * 60;
   const andHalf = /^(\d+)\s*个?半\s*小时$/u.exec(rest);
   if (andHalf)
     return Number(andHalf[1]) * 60 + 30;

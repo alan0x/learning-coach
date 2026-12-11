@@ -128,11 +128,14 @@ const LATER = [
   { name: "time_line", component: TL, args: { unknown: "duration", start: "2:45", end: "3:20", end_day: "same" }, first: [["end", T("3:35")]], later: [["start", T("2:30")], ["reveal", false]] },
   { name: "coins", component: CO, args: { question: "total", currency: "USD", coins: [{ value: 25, count: 3 }, { value: 10, count: 2 }] }, first: [["coins.r1.count", 4]], later: [["coins.r2.count", 5], ["reveal", false]] },
   // Times with a period across midnight: the card's marks ({am}, {pm}, {next_day}) are the board's, never in a request.
+  // The clock's turn (owner, 2026-12-11): a later section sets the time taken as text and the start.
+  { name: "clock_turn", component: CL, args: { question: "turn", time: "12:00", duration: "20 min", hand: "minute" }, first: [["duration", T("15 min")]], later: [["duration", T("half an hour")], ["time", T("3:00")], ["reveal", false]] },
   { name: "time_line_overnight", component: TL, args: { unknown: "duration", start: "11:30 pm", end: "1:15 am", end_day: "next" }, first: [["start", T("11:00 pm")]], later: [["end", T("1:45 am")], ["reveal", false]] },
 ];
 const PRACTICE_TARGETS = [
   { name: "clock", component: CL, args: { question: "set", time: "8:20", hands: "12:00" }, target: ["hands", T("8:20")] },
   { name: "time_line", component: TL, args: { unknown: "end", start: "2:45", duration: "35 min" }, target: ["duration", T("50 min")] },
+  { name: "clock_turn", component: CL, args: { question: "turn", time: "12:00", duration: "20 min", hand: "minute" }, target: ["duration", T("45 min")] },
   { name: "coins", component: CO, args: { question: "make", currency: "CNY", amount: 125, coins: [{ value: 100, count: 0 }, { value: 10, count: 0 }, { value: 5, count: 0 }] }, target: ["coins.r2.count", 2] },
 ];
 
@@ -318,6 +321,9 @@ test("later sections set every adjustable parameter: times as text in number_tex
     assert.equal(row.writes[0].component, component, name);
   }
   // The clock's set lesson: the hands moved twice, the time once; a later section is told the card's times as text.
+  // The turn's later section is told its time taken as text.
+  const turn = TABLE["later:clock_turn"].requests[1].prompt.visuals_for_section[0];
+  assert.deepEqual([turn.now.duration, turn.now.time], ["15 min", "12:00"]);
   const clock = TABLE["later:clock"].requests[1].prompt.visuals_for_section[0];
   assert.equal(clock.now.time, "8:20");
   assert.equal(clock.now.hands, "8:00");
