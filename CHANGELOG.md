@@ -7,8 +7,8 @@
 - **Phase 2B-6b: the ruler, scale and protractor as route B components** (OLL decision 0041; OLL #178, merged as 90a4200), with OLL's text lengths stated to the model (#258). Both entries follow.
   - **Paid checks on dev-probes:**
     - text-limits probe 2/2;
-    - first Jev check 214 calls, with the three Jev lines then reworded (0041 §19);
-    - confirming Jev check: rules 4 and 5 missed and were closed by the owner's rulings (2026-12-11);
+    - first Jev check 230 calls, with the three Jev lines then reworded (0041 §19);
+    - confirming Jev check 214 calls: rules 4 and 5 missed and were closed by the owner's rulings (2026-12-11);
     - schema probe 8/9 as locked, with S8 ruled correct by the owner;
     - confirming run: 9 lessons, 6/7 rules, SC-02 ruled a conversion question by the owner; dial lesson DL-01 7/7;
     - speed gate pass, judged on L alone (18 L pairs): L −589 ms [−2,235, +139]; 20/20 expected cards, 0 errors.
