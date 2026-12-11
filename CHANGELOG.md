@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Algebra and area as route B components** (Phase 2B-7a; OLL decision 0042, OLL #179 unmerged, math 0.25.0). Pinned to OLL ec21ff8.
+  - `math/area_model@1` (`area_model`), `math/fraction_product@1` (`fraction_product`), `math/algebra_tiles@1` (`algebra_tiles`) and `math/balance@1` (`balance`) join `ROUTE_B_COMPONENTS` after the protractor, each with a guide naming no control and with Jev's trial line as OLL writes it.
+  - Terms are rows `{coefficient, x, y}`; the area model's coefficients and the balance's block values are numbers written as text, so the "number written as text" line is said where they are offered. Every other request is byte-identical (`eval/request-hashes.json` unchanged).
+  - The program's fields (the area model's cells and split, the tiles' step and x length, the balance's value, takes and division) are never in a schema or a guide, never told to a later section.
+  - Free table `test/route-b-algebra-area.test.mjs`: 282 rows, 277 compile as written, 5 refused by name (an `xy²` term, no algebra tile). Largest three-card schema 11,574 B.
+  - Paid checks not run yet (each asked separately).
+
 ## 0.44.0 - 2026-12-11
 
 - **Phase 2B-6b: the ruler, scale and protractor as route B components** (OLL decision 0041; OLL #178, merged as 90a4200), with OLL's text lengths stated to the model (#258). Both entries follow.
