@@ -1,0 +1,12 @@
+{
+  "provider": "openai-compatible",
+  "model": "qwen3.8-flash",
+  "started_at": "2026-12-11T17:25:14.112Z",
+  "tier": "full",
+  "coach_version": "0.44.0",
+  "settings": {
+    "OLL_OPENAI_REQUEST_OPTIONS": "{\"enable_thinking\":false}",
+    "OLL_TIMEOUT_MS": "600000",
+    "OLL_TOTAL_TIMEOUT_MS": "1200000"
+  }
+}

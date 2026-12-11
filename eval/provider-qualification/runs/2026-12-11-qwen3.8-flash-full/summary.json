@@ -1,0 +1,103 @@
+{
+  "cases": 91,
+  "invalid_cases": [],
+  "pass": 90,
+  "pass_rate": 0.989010989010989,
+  "clean_pass": 87,
+  "lessons_with_cut_narration": [
+    "M09-derivative-tangent-question",
+    "BI-zh-02",
+    "IM-10"
+  ],
+  "median_pass_ms": 11936.5,
+  "max_pass_ms": 27631,
+  "groups": {
+    "legacy-component": {
+      "cases": 29,
+      "pass": 28,
+      "cut_lessons": 1,
+      "median_ms": 12900.5
+    },
+    "route-b-component": {
+      "cases": 26,
+      "pass": 26,
+      "cut_lessons": 0,
+      "median_ms": 11376
+    },
+    "board-writing": {
+      "cases": 12,
+      "pass": 12,
+      "cut_lessons": 1,
+      "median_ms": 14634
+    },
+    "image-lesson": {
+      "cases": 10,
+      "pass": 10,
+      "cut_lessons": 1,
+      "median_ms": 14620
+    },
+    "selection": {
+      "cases": 7,
+      "pass": 7,
+      "cut_lessons": 0,
+      "median_ms": 2356
+    },
+    "teaching": {
+      "cases": 7,
+      "pass": 7,
+      "cut_lessons": 0,
+      "median_ms": 1957
+    }
+  },
+  "error_codes": [],
+  "expectation_failures": [
+    "M01-linear-system-question: lesson_disposition unsupported (expected lesson)"
+  ],
+  "rejections": [
+    [
+      "LESSON_PLAN_REUSABLE",
+      7
+    ],
+    [
+      "LESSON_PLAN_ACTIVITY",
+      5
+    ],
+    [
+      "LESSON_PLAN_EXPRESSION",
+      4
+    ],
+    [
+      "LESSON_PLAN_COMPONENT_ARGS",
+      4
+    ],
+    [
+      "LESSON_PLAN_COMPONENT_SET",
+      2
+    ],
+    [
+      "LESSON_PLAN_INTERACTION_MISMATCH",
+      1
+    ],
+    [
+      "LESSON_PLAN_OLL_SEMANTIC",
+      1
+    ],
+    [
+      "LESSON_PLAN_OUTLINE_VISUAL",
+      1
+    ],
+    [
+      "LESSON_PLAN_STRING",
+      1
+    ]
+  ],
+  "truncated_calls": 0,
+  "tokens": {
+    "prompt": 500523,
+    "output": 89627,
+    "thought": 0
+  },
+  "failed": [
+    "M01-linear-system-question (lesson_disposition unsupported (expected lesson))"
+  ]
+}
