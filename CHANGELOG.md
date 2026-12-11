@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.43.0 - 2026-12-11
+
+- **Phase 2B-6a: clocks, clock durations and coins as route B components** (OLL decision 0040, OLL 47b800d).
+  - `math/clock@1` asks read, set, angle or turn. `math/time_line@1` asks an end, a start or a duration across noon or midnight; its feature name is `clock_duration` to Jev and in the lesson requests (owner, 2026-12-11; the id and the TIME LINE corner tag are unchanged). `math/coins@1` asks total, make, exchange or change, in USD, CNY or GBP.
+  - Their Jev lines join the route B lines. The Jev-line check allows a bracket of duration formats only, such as "(55 min, 1 h 10 min)" (owner ruling).
+  - **Checks.** `npm test` 1,139/1,139.
+    - Replays are identical: legacy 1,504/1,504 and route B 57/57. Offers changed on 0 of 1,254 recorded score sets. The largest request is 11,069 B.
+    - Paid on dev-probes:
+      - schema probes 9/9 and 8/8, rename probe 3/3;
+      - Jev confirm 158 calls, all six rules pass;
+      - confirming run 10 lessons, all seven rules pass;
+      - speed gate: the locked rule's verdict went to the owner (L pass −5,262 ms over 13 pairs; G +1,298 ms over 6 pairs, over about +1 s), and the owner ruled it a pass as-is (2026-12-11).
+
 - **The retired fraction model is removed from Coach** (OLL decision 0037 §1, "its code, tests and trial switch go together in the cleanup after Phase 2B-4 ships"; owner 2026-12-10). It was an off trial since 2B-4, never offered; `fraction_parts`, `fraction_strips` and `hundred_grid` draw its questions on route B.
   - Removed: the `fraction_model` trial entry, its recipe definition, request schema and schema property order, its two recipe hooks, its compiler, and the trial-only fraction judge (`scripts/fraction-judge.mjs`, `testsuite/fraction-judge-cases.json`) with its tests. The speed harness loses its fraction quality cases and judge.
   - Kept: OLL's `fraction_model` card and player, so saved lessons play as before; the docs and this changelog's history; the generic hook points (`choose_first_create`, `then_create`, `revised_by_program`), which no recipe now uses.
