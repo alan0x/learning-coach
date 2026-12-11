@@ -271,8 +271,8 @@ const TABLE = runScenarios([
 
 // --- Tests ---------------------------------------------------------------------------------------------------------
 test("the number line family: four components joined to route B after the fraction models, each read from its Jev line, each with a guide naming no control", () => {
-  assert.deepEqual(api.ROUTE_B_COMPONENTS.slice(16), NEW);
-  assert.equal(api.ROUTE_B_COMPONENTS.length, 20);
+  assert.deepEqual(api.ROUTE_B_COMPONENTS.slice(16, 20), NEW);
+  assert.equal(api.ROUTE_B_COMPONENTS.length, 23);
   assert.deepEqual(NEW.map(featureOf), ["number_line_steps", "number_line_skips", "number_line_points", "number_line_names"]);
   for (const component of NEW) {
     assert.ok(definitionOf(component), component);
@@ -307,7 +307,7 @@ test("Jev's lines are OLL's own: the three new lines after every earlier line; t
     assert.ok(trialLines[featureOf(component)].length <= 200, component);
     assert.equal(featureOf(component) in production, false, component);
   }
-  assert.deepEqual(Object.keys(trialLines).slice(-3), [SK, PT, NM].map(featureOf));
+  assert.deepEqual(Object.keys(trialLines).slice(-6, -3), [SK, PT, NM].map(featureOf));
   assert.deepEqual([...ROUTE_B_JEV_LINES], Object.keys(trialLines));
   // The steps line serves both families (as the solution line does): one line, in the standing lines, OLL's widened text.
   assert.equal(production.number_line_steps, MATH_COMPONENT_LINES.number_line_steps);

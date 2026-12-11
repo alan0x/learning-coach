@@ -69,8 +69,11 @@ test("a trial's line is kept apart; the two components built on the figure are s
   // Naming an adopted component, as a trial run once did, changes nothing.
   assert.deepEqual(jevComponentLines(["figure"]), lines);
   assert.deepEqual(jevComponentLines(["figure", "right_triangle_leg", "point_mirror_in_axis"]), lines);
-  // Described by the object, never by a test question's story, and naming no control (owner, 2026-11-24).
-  for (const line of [...Object.values(ADOPTED_LINES), ...Object.values(trialLines)]) assert.doesNotMatch(line, /ladder|wall|slider|\(\s*-?\d/u);
+  // Described by the object, never by a test question's story, and naming no control (owner, 2026-11-24). A bracket of
+  // duration formats only, such as "(55 min, 1 h 10 min)", is how a wait is written, not a story's numbers (owner,
+  // 2026-12-11, for clock_duration's line); any other bracket opening with a number is still refused.
+  for (const line of [...Object.values(ADOPTED_LINES), ...Object.values(trialLines)]) assert.doesNotMatch(line, /ladder|wall|slider|\((?!(?:\s*\d+\s*(?:h|min)(?:\s+\d+\s*min)?\s*,?)+\))\s*-?\d/u);
+  for (const story of ["(6, 8)", "(3:45)", "(-2)", "(55 min, 6)", "(3 apples)"]) assert.match(story, /\((?!(?:\s*\d+\s*(?:h|min)(?:\s+\d+\s*min)?\s*,?)+\))\s*-?\d/u, story);
 });
 
 test("the request asked carries every standing line, the two adopted components' included, whether or not they are named", async () => {

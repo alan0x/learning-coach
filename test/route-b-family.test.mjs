@@ -396,9 +396,11 @@ test("every offer of up to three route B components keeps every first request wi
       for (let c = b + 1; c < all.length; c += 1) offers.push([all[a], all[b], all[c]]);
     }
   }
-  // Twenty route B components since Phase 2B-5 (the number line family): 20 alone, 190 pairs, 1,140 triples.
-  assert.equal(api.ROUTE_B_COMPONENTS.length, 20);
-  assert.equal(offers.length, 20 + 190 + 1140);
+  // Twenty-three route B components since Phase 2B-6a (the clock, the time line and the coins): 23 alone, 253 pairs,
+  // 1,771 triples. The largest with one of them, 10,494 B (the coins with unit_bars and the scatter plot), stays under
+  // the largest without (owner's note on the coins' schema, 2026-12-10).
+  assert.equal(api.ROUTE_B_COMPONENTS.length, 23);
+  assert.equal(offers.length, 23 + 253 + 1771);
   assert.equal(api.COMPONENT_PICK_MAX, 3);
   let largest = { bytes: 0 };
   const over = [];

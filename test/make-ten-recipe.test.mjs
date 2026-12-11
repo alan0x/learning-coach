@@ -563,7 +563,7 @@ test("a stubbed generation run: no outline numbers, the card filled to ten by a 
   assert.deepEqual(result.moved.map(([, variable, value]) => [short(variable), value]), [["filled", 10]]);
   assert.deepEqual([result.cards[0].content.a, result.cards[0].content.b, result.cards[0].content.filled, result.cards[0].content.moved], [3, 8, 8, 0]);
   assert.deepEqual(result.tasks.map(([kind]) => kind), ["card_fact", "numeric_row"]);
-  assert.deepEqual(result.plugins, { math: "0.22.0", shared: "0.4.0" });
+  assert.deepEqual(result.plugins, { math: "0.23.0", shared: "0.4.0" });
   assert.deepEqual([result.verdict.checks.filter((check) => !check.pass), result.verdict.notes.filter((note) => !note.pass), result.verdict.pair_order], [[], [], "as asked"]);
   const told = JSON.parse(result.prompts[1]);
   const card = told.visuals_for_section.find((visual) => visual.capability === "make_ten");

@@ -1399,13 +1399,13 @@ var require_boolSchema = __commonJS({
       }
     }
     exports.topBoolOrEmptySchema = topBoolOrEmptySchema;
-    function boolOrEmptySchema(it, valid11) {
+    function boolOrEmptySchema(it, valid12) {
       const { gen, schema } = it;
       if (schema === false) {
-        gen.var(valid11, false);
+        gen.var(valid12, false);
         falseSchemaError(it);
       } else {
-        gen.var(valid11, true);
+        gen.var(valid12, true);
       }
     }
     exports.boolOrEmptySchema = boolOrEmptySchema;
@@ -1786,15 +1786,15 @@ var require_code2 = __commonJS({
     exports.usePattern = usePattern;
     function validateArray(cxt) {
       const { gen, data, keyword, it } = cxt;
-      const valid11 = gen.name("valid");
+      const valid12 = gen.name("valid");
       if (it.allErrors) {
         const validArr = gen.let("valid", true);
         validateItems(() => gen.assign(validArr, false));
         return validArr;
       }
-      gen.var(valid11, true);
+      gen.var(valid12, true);
       validateItems(() => gen.break());
-      return valid11;
+      return valid12;
       function validateItems(notValid) {
         const len = gen.const("len", (0, codegen_1._)`${data}.length`);
         gen.forRange("i", 0, len, (i) => {
@@ -1802,8 +1802,8 @@ var require_code2 = __commonJS({
             keyword,
             dataProp: i,
             dataPropType: util_1.Type.Num
-          }, valid11);
-          gen.if((0, codegen_1.not)(valid11), notValid);
+          }, valid12);
+          gen.if((0, codegen_1.not)(valid12), notValid);
         });
       }
     }
@@ -1815,7 +1815,7 @@ var require_code2 = __commonJS({
       const alwaysValid = schema.some((sch) => (0, util_1.alwaysValidSchema)(it, sch));
       if (alwaysValid && !it.opts.unevaluated)
         return;
-      const valid11 = gen.let("valid", false);
+      const valid12 = gen.let("valid", false);
       const schValid = gen.name("_valid");
       gen.block(() => schema.forEach((_sch, i) => {
         const schCxt = cxt.subschema({
@@ -1823,12 +1823,12 @@ var require_code2 = __commonJS({
           schemaProp: i,
           compositeRule: true
         }, schValid);
-        gen.assign(valid11, (0, codegen_1._)`${valid11} || ${schValid}`);
+        gen.assign(valid12, (0, codegen_1._)`${valid12} || ${schValid}`);
         const merged = cxt.mergeValidEvaluated(schCxt, schValid);
         if (!merged)
-          gen.if((0, codegen_1.not)(valid11));
+          gen.if((0, codegen_1.not)(valid12));
       }));
-      cxt.result(valid11, () => cxt.reset(), () => cxt.error(true));
+      cxt.result(valid12, () => cxt.reset(), () => cxt.error(true));
     }
     exports.validateUnion = validateUnion;
   }
@@ -1850,15 +1850,15 @@ var require_keyword = __commonJS({
       const schemaRef = useKeyword(gen, keyword, macroSchema);
       if (it.opts.validateSchema !== false)
         it.self.validateSchema(macroSchema, true);
-      const valid11 = gen.name("valid");
+      const valid12 = gen.name("valid");
       cxt.subschema({
         schema: macroSchema,
         schemaPath: codegen_1.nil,
         errSchemaPath: `${it.errSchemaPath}/${keyword}`,
         topSchemaRef: schemaRef,
         compositeRule: true
-      }, valid11);
-      cxt.pass(valid11, () => cxt.error(true));
+      }, valid12);
+      cxt.pass(valid12, () => cxt.error(true));
     }
     exports.macroKeywordCode = macroKeywordCode;
     function funcKeywordCode(cxt, def) {
@@ -1867,9 +1867,9 @@ var require_keyword = __commonJS({
       checkAsyncKeyword(it, def);
       const validate = !$data && def.compile ? def.compile.call(it.self, schema, parentSchema, it) : def.validate;
       const validateRef = useKeyword(gen, keyword, validate);
-      const valid11 = gen.let("valid");
-      cxt.block$data(valid11, validateKeyword);
-      cxt.ok((_a = def.valid) !== null && _a !== void 0 ? _a : valid11);
+      const valid12 = gen.let("valid");
+      cxt.block$data(valid12, validateKeyword);
+      cxt.ok((_a = def.valid) !== null && _a !== void 0 ? _a : valid12);
       function validateKeyword() {
         if (def.errors === false) {
           assignValid();
@@ -1885,7 +1885,7 @@ var require_keyword = __commonJS({
       }
       function validateAsync() {
         const ruleErrs = gen.let("ruleErrs", null);
-        gen.try(() => assignValid((0, codegen_1._)`await `), (e) => gen.assign(valid11, false).if((0, codegen_1._)`${e} instanceof ${it.ValidationError}`, () => gen.assign(ruleErrs, (0, codegen_1._)`${e}.errors`), () => gen.throw(e)));
+        gen.try(() => assignValid((0, codegen_1._)`await `), (e) => gen.assign(valid12, false).if((0, codegen_1._)`${e} instanceof ${it.ValidationError}`, () => gen.assign(ruleErrs, (0, codegen_1._)`${e}.errors`), () => gen.throw(e)));
         return ruleErrs;
       }
       function validateSync() {
@@ -1897,11 +1897,11 @@ var require_keyword = __commonJS({
       function assignValid(_await = def.async ? (0, codegen_1._)`await ` : codegen_1.nil) {
         const passCxt = it.opts.passContext ? names_1.default.this : names_1.default.self;
         const passSchema = !("compile" in def && !$data || def.schema === false);
-        gen.assign(valid11, (0, codegen_1._)`${_await}${(0, code_1.callValidateCode)(cxt, validateRef, passCxt, passSchema)}`, def.modifying);
+        gen.assign(valid12, (0, codegen_1._)`${_await}${(0, code_1.callValidateCode)(cxt, validateRef, passCxt, passSchema)}`, def.modifying);
       }
       function reportErrs(errors) {
         var _a2;
-        gen.if((0, codegen_1.not)((_a2 = def.valid) !== null && _a2 !== void 0 ? _a2 : valid11), errors);
+        gen.if((0, codegen_1.not)((_a2 = def.valid) !== null && _a2 !== void 0 ? _a2 : valid12), errors);
       }
     }
     exports.funcKeywordCode = funcKeywordCode;
@@ -1938,8 +1938,8 @@ var require_keyword = __commonJS({
         throw new Error(`parent schema must have dependencies of ${keyword}: ${deps.join(",")}`);
       }
       if (def.validateSchema) {
-        const valid11 = def.validateSchema(schema[keyword]);
-        if (!valid11) {
+        const valid12 = def.validateSchema(schema[keyword]);
+        if (!valid12) {
           const msg = `keyword "${keyword}" value is invalid at path "${errSchemaPath}": ` + self.errorsText(def.validateSchema.errors);
           if (opts.validateSchema === "log")
             self.logger.error(msg);
@@ -2399,15 +2399,15 @@ var require_validate = __commonJS({
       const schId = typeof schema == "object" && schema[opts.schemaId];
       return schId && (opts.code.source || opts.code.process) ? (0, codegen_1._)`/*# sourceURL=${schId} */` : codegen_1.nil;
     }
-    function subschemaCode(it, valid11) {
+    function subschemaCode(it, valid12) {
       if (isSchemaObj(it)) {
         checkKeywords(it);
         if (schemaCxtHasRules(it)) {
-          subSchemaObjCode(it, valid11);
+          subSchemaObjCode(it, valid12);
           return;
         }
       }
-      (0, boolSchema_1.boolOrEmptySchema)(it, valid11);
+      (0, boolSchema_1.boolOrEmptySchema)(it, valid12);
     }
     function schemaCxtHasRules({ schema, self }) {
       if (typeof schema == "boolean")
@@ -2420,7 +2420,7 @@ var require_validate = __commonJS({
     function isSchemaObj(it) {
       return typeof it.schema != "boolean";
     }
-    function subSchemaObjCode(it, valid11) {
+    function subSchemaObjCode(it, valid12) {
       const { schema, gen, opts } = it;
       if (opts.$comment && schema.$comment)
         commentKeyword(it);
@@ -2428,7 +2428,7 @@ var require_validate = __commonJS({
       checkAsyncSchema(it);
       const errsCount = gen.const("_errs", names_1.default.errors);
       typeAndKeywords(it, errsCount);
-      gen.var(valid11, (0, codegen_1._)`${errsCount} === ${names_1.default.errors}`);
+      gen.var(valid12, (0, codegen_1._)`${errsCount} === ${names_1.default.errors}`);
     }
     function checkKeywords(it) {
       (0, util_1.checkUnknownRules)(it);
@@ -2695,24 +2695,24 @@ var require_validate = __commonJS({
         else
           this.params = obj;
       }
-      block$data(valid11, codeBlock, $dataValid = codegen_1.nil) {
+      block$data(valid12, codeBlock, $dataValid = codegen_1.nil) {
         this.gen.block(() => {
-          this.check$data(valid11, $dataValid);
+          this.check$data(valid12, $dataValid);
           codeBlock();
         });
       }
-      check$data(valid11 = codegen_1.nil, $dataValid = codegen_1.nil) {
+      check$data(valid12 = codegen_1.nil, $dataValid = codegen_1.nil) {
         if (!this.$data)
           return;
         const { gen, schemaCode, schemaType, def } = this;
         gen.if((0, codegen_1.or)((0, codegen_1._)`${schemaCode} === undefined`, $dataValid));
-        if (valid11 !== codegen_1.nil)
-          gen.assign(valid11, true);
+        if (valid12 !== codegen_1.nil)
+          gen.assign(valid12, true);
         if (schemaType.length || def.validateSchema) {
           gen.elseIf(this.invalid$data());
           this.$dataError();
-          if (valid11 !== codegen_1.nil)
-            gen.assign(valid11, false);
+          if (valid12 !== codegen_1.nil)
+            gen.assign(valid12, false);
         }
         gen.else();
       }
@@ -2736,12 +2736,12 @@ var require_validate = __commonJS({
           return codegen_1.nil;
         }
       }
-      subschema(appl, valid11) {
+      subschema(appl, valid12) {
         const subschema = (0, subschema_1.getSubschema)(this.it, appl);
         (0, subschema_1.extendSubschemaData)(subschema, this.it, appl);
         (0, subschema_1.extendSubschemaMode)(subschema, appl);
         const nextContext = { ...this.it, ...subschema, items: void 0, props: void 0 };
-        subschemaCode(nextContext, valid11);
+        subschemaCode(nextContext, valid12);
         return nextContext;
       }
       mergeEvaluated(schemaCxt, toName) {
@@ -2755,10 +2755,10 @@ var require_validate = __commonJS({
           it.items = util_1.mergeEvaluated.items(gen, schemaCxt.items, it.items, toName);
         }
       }
-      mergeValidEvaluated(schemaCxt, valid11) {
+      mergeValidEvaluated(schemaCxt, valid12) {
         const { it, gen } = this;
         if (it.opts.unevaluated && (it.props !== true || it.items !== true)) {
-          gen.if(valid11, () => this.mergeEvaluated(schemaCxt, codegen_1.Name));
+          gen.if(valid12, () => this.mergeEvaluated(schemaCxt, codegen_1.Name));
           return true;
         }
       }
@@ -4108,10 +4108,10 @@ var require_core = __commonJS({
         } else {
           v = this.compile(schemaKeyRef);
         }
-        const valid11 = v(data);
+        const valid12 = v(data);
         if (!("$async" in v))
           this.errors = v.errors;
-        return valid11;
+        return valid12;
       }
       compile(schema, _meta) {
         const sch = this._addSchema(schema, _meta);
@@ -4208,15 +4208,15 @@ var require_core = __commonJS({
           this.errors = null;
           return true;
         }
-        const valid11 = this.validate($schema, schema);
-        if (!valid11 && throwOrLogError) {
+        const valid12 = this.validate($schema, schema);
+        if (!valid12 && throwOrLogError) {
           const message = "schema is invalid: " + this.errorsText();
           if (this.opts.validateSchema === "log")
             this.logger.error(message);
           else
             throw new Error(message);
         }
-        return valid11;
+        return valid12;
       }
       // Get compiled schema by `key` or `ref`.
       // (`key` that was passed to `addSchema` or full schema reference - `schema.$id` or resolved id)
@@ -4609,16 +4609,16 @@ var require_ref = __commonJS({
         }
         function inlineRefSchema(sch) {
           const schName = gen.scopeValue("schema", opts.code.source === true ? { ref: sch, code: (0, codegen_1.stringify)(sch) } : { ref: sch });
-          const valid11 = gen.name("valid");
+          const valid12 = gen.name("valid");
           const schCxt = cxt.subschema({
             schema: sch,
             dataTypes: [],
             schemaPath: codegen_1.nil,
             topSchemaRef: schName,
             errSchemaPath: $ref
-          }, valid11);
+          }, valid12);
           cxt.mergeEvaluated(schCxt);
-          cxt.ok(valid11);
+          cxt.ok(valid12);
         }
       }
     };
@@ -4638,19 +4638,19 @@ var require_ref = __commonJS({
       function callAsyncRef() {
         if (!env.$async)
           throw new Error("async schema referenced by sync schema");
-        const valid11 = gen.let("valid");
+        const valid12 = gen.let("valid");
         gen.try(() => {
           gen.code((0, codegen_1._)`await ${(0, code_1.callValidateCode)(cxt, v, passCxt)}`);
           addEvaluatedFrom(v);
           if (!allErrors)
-            gen.assign(valid11, true);
+            gen.assign(valid12, true);
         }, (e) => {
           gen.if((0, codegen_1._)`!(${e} instanceof ${it.ValidationError})`, () => gen.throw(e));
           addErrorsFrom(e);
           if (!allErrors)
-            gen.assign(valid11, false);
+            gen.assign(valid12, false);
         });
-        cxt.ok(valid11);
+        cxt.ok(valid12);
       }
       function callSyncRef() {
         cxt.result((0, code_1.callValidateCode)(cxt, v, passCxt), () => addEvaluatedFrom(v), () => addErrorsFrom(v));
@@ -4855,9 +4855,9 @@ var require_pattern = __commonJS({
         if ($data) {
           const { regExp } = it.opts.code;
           const regExpCode = regExp.code === "new RegExp" ? (0, codegen_1._)`new RegExp` : (0, util_1.useFunc)(gen, regExp);
-          const valid11 = gen.let("valid");
-          gen.try(() => gen.assign(valid11, (0, codegen_1._)`${regExpCode}(${schemaCode}, ${u}).test(${data})`), () => gen.assign(valid11, false));
-          cxt.fail$data((0, codegen_1._)`!${valid11}`);
+          const valid12 = gen.let("valid");
+          gen.try(() => gen.assign(valid12, (0, codegen_1._)`${regExpCode}(${schemaCode}, ${u}).test(${data})`), () => gen.assign(valid12, false));
+          cxt.fail$data((0, codegen_1._)`!${valid12}`);
         } else {
           const regExp = (0, code_1.usePattern)(cxt, schema);
           cxt.fail$data((0, codegen_1._)`!${regExp}.test(${data})`);
@@ -4948,9 +4948,9 @@ var require_required = __commonJS({
         function exitOnErrorMode() {
           const missing = gen.let("missing");
           if (useLoop || $data) {
-            const valid11 = gen.let("valid", true);
-            cxt.block$data(valid11, () => loopUntilMissing(missing, valid11));
-            cxt.ok(valid11);
+            const valid12 = gen.let("valid", true);
+            cxt.block$data(valid12, () => loopUntilMissing(missing, valid12));
+            cxt.ok(valid12);
           } else {
             gen.if((0, code_1.checkMissingProp)(cxt, schema, missing));
             (0, code_1.reportMissingProp)(cxt, missing);
@@ -4963,11 +4963,11 @@ var require_required = __commonJS({
             gen.if((0, code_1.noPropertyInData)(gen, data, prop, opts.ownProperties), () => cxt.error());
           });
         }
-        function loopUntilMissing(missing, valid11) {
+        function loopUntilMissing(missing, valid12) {
           cxt.setParams({ missingProperty: missing });
           gen.forOf(missing, schemaCode, () => {
-            gen.assign(valid11, (0, code_1.propertyInData)(gen, data, missing, opts.ownProperties));
-            gen.if((0, codegen_1.not)(valid11), () => {
+            gen.assign(valid12, (0, code_1.propertyInData)(gen, data, missing, opts.ownProperties));
+            gen.if((0, codegen_1.not)(valid12), () => {
               cxt.error();
               gen.break();
             });
@@ -5042,15 +5042,15 @@ var require_uniqueItems = __commonJS({
         const { gen, data, $data, schema, parentSchema, schemaCode, it } = cxt;
         if (!$data && !schema)
           return;
-        const valid11 = gen.let("valid");
+        const valid12 = gen.let("valid");
         const itemTypes = parentSchema.items ? (0, dataType_1.getSchemaTypes)(parentSchema.items) : [];
-        cxt.block$data(valid11, validateUniqueItems, (0, codegen_1._)`${schemaCode} === false`);
-        cxt.ok(valid11);
+        cxt.block$data(valid12, validateUniqueItems, (0, codegen_1._)`${schemaCode} === false`);
+        cxt.ok(valid12);
         function validateUniqueItems() {
           const i = gen.let("i", (0, codegen_1._)`${data}.length`);
           const j = gen.let("j");
           cxt.setParams({ i, j });
-          gen.assign(valid11, true);
+          gen.assign(valid12, true);
           gen.if((0, codegen_1._)`${i} > 1`, () => (canOptimize() ? loopN : loopN2)(i, j));
         }
         function canOptimize() {
@@ -5068,7 +5068,7 @@ var require_uniqueItems = __commonJS({
             gen.if((0, codegen_1._)`typeof ${indices}[${item}] == "number"`, () => {
               gen.assign(j, (0, codegen_1._)`${indices}[${item}]`);
               cxt.error();
-              gen.assign(valid11, false).break();
+              gen.assign(valid12, false).break();
             }).code((0, codegen_1._)`${indices}[${item}] = ${i}`);
           });
         }
@@ -5077,7 +5077,7 @@ var require_uniqueItems = __commonJS({
           const outer = gen.name("outer");
           gen.label(outer).for((0, codegen_1._)`;${i}--;`, () => gen.for((0, codegen_1._)`${j} = ${i}; ${j}--;`, () => gen.if((0, codegen_1._)`${eql}(${data}[${i}], ${data}[${j}])`, () => {
             cxt.error();
-            gen.assign(valid11, false).break(outer);
+            gen.assign(valid12, false).break(outer);
           })));
         }
       }
@@ -5139,20 +5139,20 @@ var require_enum = __commonJS({
         const useLoop = schema.length >= it.opts.loopEnum;
         let eql;
         const getEql = () => eql !== null && eql !== void 0 ? eql : eql = (0, util_1.useFunc)(gen, equal_1.default);
-        let valid11;
+        let valid12;
         if (useLoop || $data) {
-          valid11 = gen.let("valid");
-          cxt.block$data(valid11, loopEnum);
+          valid12 = gen.let("valid");
+          cxt.block$data(valid12, loopEnum);
         } else {
           if (!Array.isArray(schema))
             throw new Error("ajv implementation error");
           const vSchema = gen.const("vSchema", schemaCode);
-          valid11 = (0, codegen_1.or)(...schema.map((_x, i) => equalCode(vSchema, i)));
+          valid12 = (0, codegen_1.or)(...schema.map((_x, i) => equalCode(vSchema, i)));
         }
-        cxt.pass(valid11);
+        cxt.pass(valid12);
         function loopEnum() {
-          gen.assign(valid11, false);
-          gen.forOf("v", schemaCode, (v) => gen.if((0, codegen_1._)`${getEql()}(${data}, ${v})`, () => gen.assign(valid11, true).break()));
+          gen.assign(valid12, false);
+          gen.forOf("v", schemaCode, (v) => gen.if((0, codegen_1._)`${getEql()}(${data}, ${v})`, () => gen.assign(valid12, true).break()));
         }
         function equalCode(vSchema, i) {
           const sch = schema[i];
@@ -5238,15 +5238,15 @@ var require_additionalItems = __commonJS({
         cxt.setParams({ len: items.length });
         cxt.pass((0, codegen_1._)`${len} <= ${items.length}`);
       } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-        const valid11 = gen.var("valid", (0, codegen_1._)`${len} <= ${items.length}`);
-        gen.if((0, codegen_1.not)(valid11), () => validateItems(valid11));
-        cxt.ok(valid11);
+        const valid12 = gen.var("valid", (0, codegen_1._)`${len} <= ${items.length}`);
+        gen.if((0, codegen_1.not)(valid12), () => validateItems(valid12));
+        cxt.ok(valid12);
       }
-      function validateItems(valid11) {
+      function validateItems(valid12) {
         gen.forRange("i", items.length, len, (i) => {
-          cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid11);
+          cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid12);
           if (!it.allErrors)
-            gen.if((0, codegen_1.not)(valid11), () => gen.break());
+            gen.if((0, codegen_1.not)(valid12), () => gen.break());
         });
       }
     }
@@ -5285,7 +5285,7 @@ var require_items = __commonJS({
       if (it.opts.unevaluated && schArr.length && it.items !== true) {
         it.items = util_1.mergeEvaluated.items(gen, schArr.length, it.items);
       }
-      const valid11 = gen.name("valid");
+      const valid12 = gen.name("valid");
       const len = gen.const("len", (0, codegen_1._)`${data}.length`);
       schArr.forEach((sch, i) => {
         if ((0, util_1.alwaysValidSchema)(it, sch))
@@ -5294,8 +5294,8 @@ var require_items = __commonJS({
           keyword,
           schemaProp: i,
           dataProp: i
-        }, valid11));
-        cxt.ok(valid11);
+        }, valid12));
+        cxt.ok(valid12);
       });
       function checkStrictTuple(sch) {
         const { opts, errSchemaPath } = it;
@@ -5412,18 +5412,18 @@ var require_contains = __commonJS({
           return;
         }
         it.items = true;
-        const valid11 = gen.name("valid");
+        const valid12 = gen.name("valid");
         if (max === void 0 && min === 1) {
-          validateItems(valid11, () => gen.if(valid11, () => gen.break()));
+          validateItems(valid12, () => gen.if(valid12, () => gen.break()));
         } else if (min === 0) {
-          gen.let(valid11, true);
+          gen.let(valid12, true);
           if (max !== void 0)
             gen.if((0, codegen_1._)`${data}.length > 0`, validateItemsWithCount);
         } else {
-          gen.let(valid11, false);
+          gen.let(valid12, false);
           validateItemsWithCount();
         }
-        cxt.result(valid11, () => cxt.reset());
+        cxt.result(valid12, () => cxt.reset());
         function validateItemsWithCount() {
           const schValid = gen.name("_valid");
           const count = gen.let("count", 0);
@@ -5443,13 +5443,13 @@ var require_contains = __commonJS({
         function checkLimits(count) {
           gen.code((0, codegen_1._)`${count}++`);
           if (max === void 0) {
-            gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid11, true).break());
+            gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid12, true).break());
           } else {
-            gen.if((0, codegen_1._)`${count} > ${max}`, () => gen.assign(valid11, false).break());
+            gen.if((0, codegen_1._)`${count} > ${max}`, () => gen.assign(valid12, false).break());
             if (min === 1)
-              gen.assign(valid11, true);
+              gen.assign(valid12, true);
             else
-              gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid11, true));
+              gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid12, true));
           }
         }
       }
@@ -5531,20 +5531,20 @@ var require_dependencies = __commonJS({
     exports.validatePropertyDeps = validatePropertyDeps;
     function validateSchemaDeps(cxt, schemaDeps = cxt.schema) {
       const { gen, data, keyword, it } = cxt;
-      const valid11 = gen.name("valid");
+      const valid12 = gen.name("valid");
       for (const prop in schemaDeps) {
         if ((0, util_1.alwaysValidSchema)(it, schemaDeps[prop]))
           continue;
         gen.if(
           (0, code_1.propertyInData)(gen, data, prop, it.opts.ownProperties),
           () => {
-            const schCxt = cxt.subschema({ keyword, schemaProp: prop }, valid11);
-            cxt.mergeValidEvaluated(schCxt, valid11);
+            const schCxt = cxt.subschema({ keyword, schemaProp: prop }, valid12);
+            cxt.mergeValidEvaluated(schCxt, valid12);
           },
-          () => gen.var(valid11, true)
+          () => gen.var(valid12, true)
           // TODO var
         );
-        cxt.ok(valid11);
+        cxt.ok(valid12);
       }
     }
     exports.validateSchemaDeps = validateSchemaDeps;
@@ -5572,7 +5572,7 @@ var require_propertyNames = __commonJS({
         const { gen, schema, data, it } = cxt;
         if ((0, util_1.alwaysValidSchema)(it, schema))
           return;
-        const valid11 = gen.name("valid");
+        const valid12 = gen.name("valid");
         gen.forIn("key", data, (key) => {
           cxt.setParams({ propertyName: key });
           cxt.subschema({
@@ -5581,14 +5581,14 @@ var require_propertyNames = __commonJS({
             dataTypes: ["string"],
             propertyName: key,
             compositeRule: true
-          }, valid11);
-          gen.if((0, codegen_1.not)(valid11), () => {
+          }, valid12);
+          gen.if((0, codegen_1.not)(valid12), () => {
             cxt.error(true);
             if (!it.allErrors)
               gen.break();
           });
         });
-        cxt.ok(valid11);
+        cxt.ok(valid12);
       }
     };
     exports.default = def;
@@ -5666,21 +5666,21 @@ var require_additionalProperties = __commonJS({
             return;
           }
           if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-            const valid11 = gen.name("valid");
+            const valid12 = gen.name("valid");
             if (opts.removeAdditional === "failing") {
-              applyAdditionalSchema(key, valid11, false);
-              gen.if((0, codegen_1.not)(valid11), () => {
+              applyAdditionalSchema(key, valid12, false);
+              gen.if((0, codegen_1.not)(valid12), () => {
                 cxt.reset();
                 deleteAdditional(key);
               });
             } else {
-              applyAdditionalSchema(key, valid11);
+              applyAdditionalSchema(key, valid12);
               if (!allErrors)
-                gen.if((0, codegen_1.not)(valid11), () => gen.break());
+                gen.if((0, codegen_1.not)(valid12), () => gen.break());
             }
           }
         }
-        function applyAdditionalSchema(key, valid11, errors) {
+        function applyAdditionalSchema(key, valid12, errors) {
           const subschema = {
             keyword: "additionalProperties",
             dataProp: key,
@@ -5693,7 +5693,7 @@ var require_additionalProperties = __commonJS({
               allErrors: false
             });
           }
-          cxt.subschema(subschema, valid11);
+          cxt.subschema(subschema, valid12);
         }
       }
     };
@@ -5729,7 +5729,7 @@ var require_properties = __commonJS({
         const properties = allProps.filter((p) => !(0, util_1.alwaysValidSchema)(it, schema[p]));
         if (properties.length === 0)
           return;
-        const valid11 = gen.name("valid");
+        const valid12 = gen.name("valid");
         for (const prop of properties) {
           if (hasDefault(prop)) {
             applyPropertySchema(prop);
@@ -5737,11 +5737,11 @@ var require_properties = __commonJS({
             gen.if((0, code_1.propertyInData)(gen, data, prop, it.opts.ownProperties));
             applyPropertySchema(prop);
             if (!it.allErrors)
-              gen.else().var(valid11, true);
+              gen.else().var(valid12, true);
             gen.endIf();
           }
           cxt.it.definedProperties.add(prop);
-          cxt.ok(valid11);
+          cxt.ok(valid12);
         }
         function hasDefault(prop) {
           return it.opts.useDefaults && !it.compositeRule && schema[prop].default !== void 0;
@@ -5751,7 +5751,7 @@ var require_properties = __commonJS({
             keyword: "properties",
             schemaProp: prop,
             dataProp: prop
-          }, valid11);
+          }, valid12);
         }
       }
     };
@@ -5781,7 +5781,7 @@ var require_patternProperties = __commonJS({
           return;
         }
         const checkProperties = opts.strictSchema && !opts.allowMatchingProperties && parentSchema.properties;
-        const valid11 = gen.name("valid");
+        const valid12 = gen.name("valid");
         if (it.props !== true && !(it.props instanceof codegen_1.Name)) {
           it.props = (0, util_2.evaluatedPropsToName)(gen, it.props);
         }
@@ -5794,9 +5794,9 @@ var require_patternProperties = __commonJS({
             if (it.allErrors) {
               validateProperties(pat);
             } else {
-              gen.var(valid11, true);
+              gen.var(valid12, true);
               validateProperties(pat);
-              gen.if(valid11);
+              gen.if(valid12);
             }
           }
         }
@@ -5817,12 +5817,12 @@ var require_patternProperties = __commonJS({
                   schemaProp: pat,
                   dataProp: key,
                   dataPropType: util_2.Type.Str
-                }, valid11);
+                }, valid12);
               }
               if (it.opts.unevaluated && props !== true) {
                 gen.assign((0, codegen_1._)`${props}[${key}]`, true);
               } else if (!alwaysValid && !it.allErrors) {
-                gen.if((0, codegen_1.not)(valid11), () => gen.break());
+                gen.if((0, codegen_1.not)(valid12), () => gen.break());
               }
             });
           });
@@ -5849,14 +5849,14 @@ var require_not = __commonJS({
           cxt.fail();
           return;
         }
-        const valid11 = gen.name("valid");
+        const valid12 = gen.name("valid");
         cxt.subschema({
           keyword: "not",
           compositeRule: true,
           createErrors: false,
           allErrors: false
-        }, valid11);
-        cxt.failResult(valid11, () => cxt.reset(), () => cxt.error());
+        }, valid12);
+        cxt.failResult(valid12, () => cxt.reset(), () => cxt.error());
       },
       error: { message: "must NOT be valid" }
     };
@@ -5904,12 +5904,12 @@ var require_oneOf = __commonJS({
         if (it.opts.discriminator && parentSchema.discriminator)
           return;
         const schArr = schema;
-        const valid11 = gen.let("valid", false);
+        const valid12 = gen.let("valid", false);
         const passing = gen.let("passing", null);
         const schValid = gen.name("_valid");
         cxt.setParams({ passing });
         gen.block(validateOneOf);
-        cxt.result(valid11, () => cxt.reset(), () => cxt.error(true));
+        cxt.result(valid12, () => cxt.reset(), () => cxt.error(true));
         function validateOneOf() {
           schArr.forEach((sch, i) => {
             let schCxt;
@@ -5923,10 +5923,10 @@ var require_oneOf = __commonJS({
               }, schValid);
             }
             if (i > 0) {
-              gen.if((0, codegen_1._)`${schValid} && ${valid11}`).assign(valid11, false).assign(passing, (0, codegen_1._)`[${passing}, ${i}]`).else();
+              gen.if((0, codegen_1._)`${schValid} && ${valid12}`).assign(valid12, false).assign(passing, (0, codegen_1._)`[${passing}, ${i}]`).else();
             }
             gen.if(schValid, () => {
-              gen.assign(valid11, true);
+              gen.assign(valid12, true);
               gen.assign(passing, i);
               if (schCxt)
                 cxt.mergeEvaluated(schCxt, codegen_1.Name);
@@ -5952,12 +5952,12 @@ var require_allOf = __commonJS({
         const { gen, schema, it } = cxt;
         if (!Array.isArray(schema))
           throw new Error("ajv implementation error");
-        const valid11 = gen.name("valid");
+        const valid12 = gen.name("valid");
         schema.forEach((sch, i) => {
           if ((0, util_1.alwaysValidSchema)(it, sch))
             return;
-          const schCxt = cxt.subschema({ keyword: "allOf", schemaProp: i }, valid11);
-          cxt.ok(valid11);
+          const schCxt = cxt.subschema({ keyword: "allOf", schemaProp: i }, valid12);
+          cxt.ok(valid12);
           cxt.mergeEvaluated(schCxt);
         });
       }
@@ -5991,7 +5991,7 @@ var require_if = __commonJS({
         const hasElse = hasSchema(it, "else");
         if (!hasThen && !hasElse)
           return;
-        const valid11 = gen.let("valid", true);
+        const valid12 = gen.let("valid", true);
         const schValid = gen.name("_valid");
         validateIf();
         cxt.reset();
@@ -6004,7 +6004,7 @@ var require_if = __commonJS({
         } else {
           gen.if((0, codegen_1.not)(schValid), validateClause("else"));
         }
-        cxt.pass(valid11, () => cxt.error(true));
+        cxt.pass(valid12, () => cxt.error(true));
         function validateIf() {
           const schCxt = cxt.subschema({
             keyword: "if",
@@ -6017,8 +6017,8 @@ var require_if = __commonJS({
         function validateClause(keyword, ifClause) {
           return () => {
             const schCxt = cxt.subschema({ keyword }, schValid);
-            gen.assign(valid11, schValid);
-            cxt.mergeValidEvaluated(schCxt, valid11);
+            gen.assign(valid12, schValid);
+            cxt.mergeValidEvaluated(schCxt, valid12);
             if (ifClause)
               gen.assign(ifClause, (0, codegen_1._)`${keyword}`);
             else
@@ -6158,22 +6158,22 @@ var require_dynamicRef = __commonJS({
       if (it.allErrors) {
         _dynamicRef();
       } else {
-        const valid11 = gen.let("valid", false);
-        _dynamicRef(valid11);
-        cxt.ok(valid11);
+        const valid12 = gen.let("valid", false);
+        _dynamicRef(valid12);
+        cxt.ok(valid12);
       }
-      function _dynamicRef(valid11) {
+      function _dynamicRef(valid12) {
         if (it.schemaEnv.root.dynamicAnchors[anchor]) {
           const v = gen.let("_v", (0, codegen_1._)`${names_1.default.dynamicAnchors}${(0, codegen_1.getProperty)(anchor)}`);
-          gen.if(v, _callRef(v, valid11), _callRef(it.validateName, valid11));
+          gen.if(v, _callRef(v, valid12), _callRef(it.validateName, valid12));
         } else {
-          _callRef(it.validateName, valid11)();
+          _callRef(it.validateName, valid12)();
         }
       }
-      function _callRef(validate, valid11) {
-        return valid11 ? () => gen.block(() => {
+      function _callRef(validate, valid12) {
+        return valid12 ? () => gen.block(() => {
           (0, ref_1.callRef)(cxt, validate);
-          gen.let(valid11, true);
+          gen.let(valid12, true);
         }) : () => (0, ref_1.callRef)(cxt, validate);
       }
     }
@@ -6337,14 +6337,14 @@ var require_unevaluatedProperties = __commonJS({
             return;
           }
           if (!(0, util_1.alwaysValidSchema)(it, schema)) {
-            const valid11 = gen.name("valid");
+            const valid12 = gen.name("valid");
             cxt.subschema({
               keyword: "unevaluatedProperties",
               dataProp: key,
               dataPropType: util_1.Type.Str
-            }, valid11);
+            }, valid12);
             if (!allErrors)
-              gen.if((0, codegen_1.not)(valid11), () => gen.break());
+              gen.if((0, codegen_1.not)(valid12), () => gen.break());
           }
         }
         function unevaluatedDynamic(evaluatedProps, key) {
@@ -6390,16 +6390,16 @@ var require_unevaluatedItems = __commonJS({
           cxt.setParams({ len: items });
           cxt.fail((0, codegen_1._)`${len} > ${items}`);
         } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-          const valid11 = gen.var("valid", (0, codegen_1._)`${len} <= ${items}`);
-          gen.if((0, codegen_1.not)(valid11), () => validateItems(valid11, items));
-          cxt.ok(valid11);
+          const valid12 = gen.var("valid", (0, codegen_1._)`${len} <= ${items}`);
+          gen.if((0, codegen_1.not)(valid12), () => validateItems(valid12, items));
+          cxt.ok(valid12);
         }
         it.items = true;
-        function validateItems(valid11, from) {
+        function validateItems(valid12, from) {
           gen.forRange("i", from, len, (i) => {
-            cxt.subschema({ keyword: "unevaluatedItems", dataProp: i, dataPropType: util_1.Type.Num }, valid11);
+            cxt.subschema({ keyword: "unevaluatedItems", dataProp: i, dataPropType: util_1.Type.Num }, valid12);
             if (!it.allErrors)
-              gen.if((0, codegen_1.not)(valid11), () => gen.break());
+              gen.if((0, codegen_1.not)(valid12), () => gen.break());
           });
         }
       }
@@ -6618,16 +6618,16 @@ var require_discriminator = __commonJS({
           throw new Error("discriminator: mapping is not supported");
         if (!oneOf)
           throw new Error("discriminator: requires oneOf keyword");
-        const valid11 = gen.let("valid", false);
+        const valid12 = gen.let("valid", false);
         const tag = gen.const("tag", (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(tagName)}`);
         gen.if((0, codegen_1._)`typeof ${tag} == "string"`, () => validateMapping(), () => cxt.error(false, { discrError: types_1.DiscrError.Tag, tag, tagName }));
-        cxt.ok(valid11);
+        cxt.ok(valid12);
         function validateMapping() {
           const mapping = getMapping();
           gen.if(false);
           for (const tagValue in mapping) {
             gen.elseIf((0, codegen_1._)`${tag} === ${tagValue}`);
-            gen.assign(valid11, applyTagSchema(mapping[tagValue]));
+            gen.assign(valid12, applyTagSchema(mapping[tagValue]));
           }
           gen.else();
           cxt.error(false, { discrError: types_1.DiscrError.Mapping, tag, tagName });
@@ -7218,10 +7218,10 @@ function parseNumericAnswer(text6) {
   }
   match = MIXED.exec(written2);
   if (match) {
-    const whole6 = Number(match[2]), numerator = Number(match[3]), denominator = Number(match[4]);
-    if (!safe(whole6, numerator, denominator) || denominator === 0 || numerator === 0 || numerator >= denominator || !safe(whole6 * denominator + numerator))
+    const whole7 = Number(match[2]), numerator = Number(match[3]), denominator = Number(match[4]);
+    if (!safe(whole7, numerator, denominator) || denominator === 0 || numerator === 0 || numerator >= denominator || !safe(whole7 * denominator + numerator))
       return void 0;
-    const value2 = (whole6 * denominator + numerator) / denominator;
+    const value2 = (whole7 * denominator + numerator) / denominator;
     return { value: match[1] ? -value2 : value2, form: "mixed", numerator, denominator };
   }
   return void 0;
@@ -9020,11 +9020,11 @@ function parseFraction(text6) {
   const match = FRACTION2.exec(text6);
   if (!match)
     return void 0;
-  const [, sign, whole6, top, bottom] = match;
+  const [, sign, whole7, top, bottom] = match;
   const denominator = Number(bottom);
   if (!Number.isSafeInteger(denominator) || denominator < 1 || denominator > NUMBER_LINE_LIMITS.denominator)
     return void 0;
-  const numerator = Number(whole6 ?? 0) * denominator + Number(top);
+  const numerator = Number(whole7 ?? 0) * denominator + Number(top);
   if (!Number.isSafeInteger(numerator))
     return void 0;
   return { numerator: sign ? -numerator : numerator, denominator };
@@ -9159,8 +9159,8 @@ function validateNumberLineContent(raw, path, fail4, options = {}) {
       fail4(`${jumpPath}/hops`, "hops is true or false");
     if (jump.hops) {
       const count = Math.abs(by) / unit5;
-      const whole6 = near(count, Math.round(count), count);
-      if (!whole6 && !loose2 || Math.ceil(count - 1e-9) > NUMBER_LINE_LIMITS.hops) {
+      const whole7 = near(count, Math.round(count), count);
+      if (!whole7 && !loose2 || Math.ceil(count - 1e-9) > NUMBER_LINE_LIMITS.hops) {
         fail4(`${jumpPath}/hops`, `A jump drawn hop by hop moves a whole number of the smallest ticks, at most ${NUMBER_LINE_LIMITS.hops}`);
       }
     }
@@ -9473,19 +9473,19 @@ function validateBaseTenTradeContent(raw, path, fail4, options = {}) {
 function baseTenMat(raw) {
   const content = raw;
   const columns = content.columns === 3 ? 3 : 2;
-  const whole6 = (value2) => typeof value2 === "number" && Number.isFinite(value2) ? Math.max(0, Math.round(value2)) : 0;
+  const whole7 = (value2) => typeof value2 === "number" && Number.isFinite(value2) ? Math.max(0, Math.round(value2)) : 0;
   const places = Array.isArray(content.places) ? content.places : [];
-  const counts = Array.from({ length: columns }, (_, p) => Math.min(whole6(places[p]?.count), columns === 2 && p === 1 ? 9 : BASE_TEN_TRADE_LIMITS.drawn[p]));
-  const trays = Array.from({ length: columns - 1 }, (_, p) => Math.min(whole6(places[p]?.tray), counts[p], BASE_TEN_TRADE_LIMITS.tray));
+  const counts = Array.from({ length: columns }, (_, p) => Math.min(whole7(places[p]?.count), columns === 2 && p === 1 ? 9 : BASE_TEN_TRADE_LIMITS.drawn[p]));
+  const trays = Array.from({ length: columns - 1 }, (_, p) => Math.min(whole7(places[p]?.tray), counts[p], BASE_TEN_TRADE_LIMITS.tray));
   return { columns, counts, trays };
 }
 var set = (values, index, value2) => values.map((x, i) => i === index ? value2 : x);
 var loose = (mat, p) => mat.counts[p] - (hasTray(mat.columns, p) ? mat.trays[p] : 0);
-function applyBaseTenTap(mat, tap2) {
-  const p = tap2.place;
+function applyBaseTenTap(mat, tap3) {
+  const p = tap3.place;
   if (!Number.isInteger(p) || p < 0 || p >= mat.columns)
     return { ok: false, reason: "no_tray" };
-  if (tap2.kind === "gather") {
+  if (tap3.kind === "gather") {
     if (!hasTray(mat.columns, p))
       return { ok: false, reason: "no_tray" };
     if (mat.trays[p] >= BASE_TEN_TRADE_LIMITS.tray)
@@ -9494,14 +9494,14 @@ function applyBaseTenTap(mat, tap2) {
       return { ok: false, reason: "none_loose" };
     return { ok: true, mat: { ...mat, trays: set(mat.trays, p, mat.trays[p] + 1) } };
   }
-  if (tap2.kind === "ungather") {
+  if (tap3.kind === "ungather") {
     if (!hasTray(mat.columns, p))
       return { ok: false, reason: "no_tray" };
     if (mat.trays[p] <= 0)
       return { ok: false, reason: "tray_empty" };
     return { ok: true, mat: { ...mat, trays: set(mat.trays, p, mat.trays[p] - 1) } };
   }
-  if (tap2.kind === "make") {
+  if (tap3.kind === "make") {
     if (!hasTray(mat.columns, p))
       return { ok: false, reason: "no_tray" };
     if (mat.trays[p] === 0)
@@ -9566,7 +9566,7 @@ function baseTenSliderStop(mat, place5, direction) {
     return { ok: false, reason: "no_tray" };
   const steps2 = [];
   let current = mat;
-  const tap2 = (kind, at2) => {
+  const tap3 = (kind, at2) => {
     const result = applyBaseTenTap(current, { kind, place: at2 });
     if (!result.ok)
       return result.reason;
@@ -9577,16 +9577,16 @@ function baseTenSliderStop(mat, place5, direction) {
   let refused;
   if (direction < 0) {
     while (!refused && current.trays[place5] < BASE_TEN_TRADE_LIMITS.tray)
-      refused = tap2("gather", place5);
-    refused ??= tap2("make", place5);
+      refused = tap3("gather", place5);
+    refused ??= tap3("make", place5);
     if (!refused && current.counts[place5 + 1] > drawnMost(mat.columns, place5 + 1))
       refused = "no_room";
   } else {
     while (!refused && current.trays[place5] > 0)
-      refused = tap2("ungather", place5);
-    refused ??= tap2("break", place5 + 1);
+      refused = tap3("ungather", place5);
+    refused ??= tap3("break", place5 + 1);
     while (!refused && current.trays[place5] > 0)
-      refused = tap2("ungather", place5);
+      refused = tap3("ungather", place5);
   }
   return refused ? { ok: false, reason: refused } : { ok: true, steps: steps2, mat: current };
 }
@@ -9736,11 +9736,11 @@ function placeValueTopPlace(value2) {
 function placeValueHasFraction(value2) {
   return value2 % 1e3 !== 0;
 }
-var groupThousands = (whole6) => String(whole6).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+var groupThousands = (whole7) => String(whole7).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 function placeValueNumeral(value2, language = "en-US") {
-  const whole6 = Math.floor(value2 / 1e3);
+  const whole7 = Math.floor(value2 / 1e3);
   const frac = value2 % 1e3;
-  const wholeText = short(language) === "en" ? groupThousands(whole6) : String(whole6);
+  const wholeText = short(language) === "en" ? groupThousands(whole7) : String(whole7);
   if (!frac)
     return wholeText;
   return `${wholeText}.${String(frac).padStart(3, "0").replace(/0+$/u, "")}`;
@@ -9924,11 +9924,11 @@ function placeValueChartState(raw) {
   };
 }
 var disksOf = (state) => Object.fromEntries(state.columns.map((place5, i) => [place5, state.counts[i]]));
-function applyPlaceValueTap(state, tap2) {
-  const index = state.columns.indexOf(tap2.place);
+function applyPlaceValueTap(state, tap3) {
+  const index = state.columns.indexOf(tap3.place);
   if (index < 0)
     return { ok: false, reason: "no_place" };
-  if (tap2.tap === "take_out") {
+  if (tap3.tap === "take_out") {
     if (state.mode !== "apart")
       return { ok: false, reason: "wrong_mode" };
     if (state.counts[index] === 0)
@@ -9938,11 +9938,11 @@ function applyPlaceValueTap(state, tap2) {
       state: { ...state, counts: state.counts.map((count, i) => i === index ? 0 : count), pulled: state.pulled.map((pulled, i) => i === index ? pulled + state.counts[index] : pulled) }
     };
   }
-  if (tap2.tap !== "add" && tap2.tap !== "remove")
+  if (tap3.tap !== "add" && tap3.tap !== "remove")
     return { ok: false, reason: "wrong_mode" };
   if (state.mode !== "build")
     return { ok: false, reason: "wrong_mode" };
-  const result = tap2.tap === "add" ? placeValueAddDisk(disksOf(state), tap2.place) : placeValueRemoveDisk(disksOf(state), tap2.place);
+  const result = tap3.tap === "add" ? placeValueAddDisk(disksOf(state), tap3.place) : placeValueRemoveDisk(disksOf(state), tap3.place);
   if (!result.ok)
     return { ok: false, reason: result.reason };
   return { ok: true, state: { ...state, counts: state.columns.map((place5) => result.chart[place5]) } };
@@ -10041,8 +10041,8 @@ function placeValueTradeDecimals(value2) {
   return !frac ? 0 : frac % 100 === 0 ? 1 : frac % 10 === 0 ? 2 : 3;
 }
 function placeValueTradeNumeralFixed(value2, dec, language = "en-US") {
-  const whole6 = Math.floor(value2 / 1e3), frac = value2 % 1e3;
-  const wholeText = placeValueNumeral(whole6 * 1e3, language);
+  const whole7 = Math.floor(value2 / 1e3), frac = value2 % 1e3;
+  const wholeText = placeValueNumeral(whole7 * 1e3, language);
   return dec ? `${wholeText}.${String(frac).padStart(3, "0").slice(0, dec)}` : wholeText;
 }
 var placeValueTradeUnitWord = (place5, language = "en-US") => placeValueUnitName(place5, language);
@@ -10061,8 +10061,8 @@ function placeValueTradeColumns(topPlace, lowPlace) {
   return columns;
 }
 function placeValueTradeProblemOn(operation, a, b, columns) {
-  const whole6 = (value2) => Number.isFinite(value2) ? Math.min(PLACE_VALUE_TRADE_MAX_VALUE, Math.max(0, Math.round(value2 / 10) * 10)) : 0;
-  const A = whole6(a), B = whole6(b);
+  const whole7 = (value2) => Number.isFinite(value2) ? Math.min(PLACE_VALUE_TRADE_MAX_VALUE, Math.max(0, Math.round(value2 / 10) * 10)) : 0;
+  const A = whole7(a), B = whole7(b);
   const op = OP[operation] ?? "+";
   const da = Object.fromEntries(columns.map((place5) => [place5, placeValueDigitAt(A, place5)]));
   const db = Object.fromEntries(columns.map((place5) => [place5, placeValueDigitAt(B, place5)]));
@@ -10196,17 +10196,17 @@ function placeValueTradeBreakOne(state, place5) {
 function placeValueTradeDown(state, place5) {
   return state.problem.op === "+" ? placeValueTradeBringDown(state, place5) : placeValueTradeTakeAway(state, place5);
 }
-function applyPlaceValueTradeTap(state, tap2) {
+function applyPlaceValueTradeTap(state, tap3) {
   if ((state.finished ?? 0) > 0)
     return refuse("demonstrating");
-  if (tap2.tap === "trade" && state.problem.op === "-")
-    return has(state, tap2.place) && !isTaken(state, tap2.place) ? refuse("not_down") : refuse("wrong_op");
-  if (tap2.tap === "down")
-    return placeValueTradeDown(state, tap2.place);
-  if (tap2.tap === "trade")
-    return placeValueTradeTradeTen(state, tap2.place);
-  if (tap2.tap === "break")
-    return placeValueTradeBreakOne(state, tap2.place);
+  if (tap3.tap === "trade" && state.problem.op === "-")
+    return has(state, tap3.place) && !isTaken(state, tap3.place) ? refuse("not_down") : refuse("wrong_op");
+  if (tap3.tap === "down")
+    return placeValueTradeDown(state, tap3.place);
+  if (tap3.tap === "trade")
+    return placeValueTradeTradeTen(state, tap3.place);
+  if (tap3.tap === "break")
+    return placeValueTradeBreakOne(state, tap3.place);
   return refuse("wrong_op");
 }
 function placeValueTradeColumnFinished(state, place5) {
@@ -10571,9 +10571,9 @@ function placeValueTradeHowTo(raw) {
   const words2 = PLACE_VALUE_TRADE_WORDS[placeValueTradeLanguage(raw)];
   return raw?.operation === "subtract" ? words2.howto.sub : words2.howto.add;
 }
-function placeValueTradeRefusalText(state, tap2, language = "en-US") {
+function placeValueTradeRefusalText(state, tap3, language = "en-US") {
   const words2 = PLACE_VALUE_TRADE_WORDS[language] ?? PLACE_VALUE_TRADE_WORDS["en-US"];
-  const result = applyPlaceValueTradeTap(state, tap2);
+  const result = applyPlaceValueTradeTap(state, tap3);
   if (result.ok)
     return "";
   const r = words2.refusal;
@@ -10581,7 +10581,7 @@ function placeValueTradeRefusalText(state, tap2, language = "en-US") {
     case "not_enough":
       return r.not_enough(result.have, result.need);
     case "none_to_break":
-      return cell(state, tap2.place).top + cell(state, tap2.place).answer ? r.none_to_break(placeValueTradeUnitWord(tap2.place, language)) : r.empty;
+      return cell(state, tap3.place).top + cell(state, tap3.place).answer ? r.none_to_break(placeValueTradeUnitWord(tap3.place, language)) : r.empty;
     case "not_needed":
       return result.taken ? r.not_needed_taken(placeValueColumnName(result.right, language)) : r.not_needed(placeValueColumnName(result.right, language), result.have, result.need);
     case "not_down":
@@ -10688,14 +10688,14 @@ function makeTenFullFrame(state) {
 var makeTenComplete = (state) => makeTenFullFrame(state) !== -1;
 var makeTenDemonstrating = (state) => (state.filled ?? makeTenAddend(state.problem, state.problem.big)) > makeTenAddend(state.problem, state.problem.big);
 var withMoved = (state, moved) => ({ ...state, moved });
-function applyMakeTenTap(state, tap2) {
-  const f = tap2.place;
+function applyMakeTenTap(state, tap3) {
+  const f = tap3.place;
   if (f !== 0 && f !== 1)
     return { ok: false, reason: "none" };
   if (makeTenDemonstrating(state))
     return { ok: false, reason: "demonstrating" };
   const here = makeTenFrame(state, f), other = makeTenFrame(state, 1 - f);
-  if (tap2.tap === "back") {
+  if (tap3.tap === "back") {
     if (!here.visitors)
       return { ok: false, reason: "none" };
     return { ok: true, state: withMoved(state, state.moved - 1), to: 1 - f };
@@ -11113,18 +11113,18 @@ function placeValueTimesTenMove(state, i) {
     return refuse2("at_target", { place: placeAt(p, k) });
   return { ok: true, state: withStage(state, i, k + 1), anim: { kind: p.dir < 0 ? "break" : "bundle", i, from: placeAt(p, k), to: placeAt(p, k + 1), size: sizeAt(p, k), becomes: sizeAt(p, k + 1) } };
 }
-function applyPlaceValueTimesTenTap(state, tap2) {
+function applyPlaceValueTimesTenTap(state, tap3) {
   if ((state.demo ?? 0) > 0)
     return refuse2("demonstrating");
   const p = state.problem;
-  if (tap2.tap === "move")
-    return placeValueTimesTenMove(state, tap2.row);
-  if (tap2.tap === "copy" || tap2.tap === "smaller") {
+  if (tap3.tap === "move")
+    return placeValueTimesTenMove(state, tap3.row);
+  if (tap3.tap === "copy" || tap3.tap === "smaller") {
     if (p.question !== "times")
       return refuse2("not_times");
-    if (tap2.tap === "smaller")
+    if (tap3.tap === "smaller")
       return refuse2("smaller", { need: p.digit });
-    if (!Number.isInteger(tap2.row) || tap2.row < 0 || tap2.row >= PLACE_VALUE_TIMES_TEN_COPIES)
+    if (!Number.isInteger(tap3.row) || tap3.row < 0 || tap3.row >= PLACE_VALUE_TIMES_TEN_COPIES)
       return refuse2("no_thing");
     const have = placeValueTimesTenBrokenCount(state);
     return refuse2(have < p.n ? "copy_short" : "copy_full", { have, need: p.digit });
@@ -11157,9 +11157,9 @@ function placeValueTimesTenPosition(problem, countedIn) {
 function placeValueTimesTenDemoState(problem, position) {
   const steps2 = placeValueTimesTenPath(problem).length - 1;
   const at2 = Math.min(steps2, Math.max(0, Number.isFinite(position) ? position : 0));
-  const whole6 = Math.floor(at2 + 1e-9), part = at2 - whole6;
+  const whole7 = Math.floor(at2 + 1e-9), part = at2 - whole7;
   const moved = Math.floor(part * problem.n + 1e-9);
-  return { problem, stages: Array.from({ length: problem.n }, (_, i) => Math.min(problem.g, whole6 + (i < moved ? 1 : 0))), demo: at2 };
+  return { problem, stages: Array.from({ length: problem.n }, (_, i) => Math.min(problem.g, whole7 + (i < moved ? 1 : 0))), demo: at2 };
 }
 function placeValueTimesTenDemoValues(problem, from, to) {
   const path = placeValueTimesTenPath(problem);
@@ -11450,9 +11450,9 @@ function placeValueTimesTenDoneText(p, language = "en-US") {
   const A = placeValueNumeral(p.amount, language), B = placeValueNumeral(p.target, language), d = p.digit;
   return en ? `\u2713 ${A} = 10 \xD7 ${B}. The ${d} in ${A} is worth ten times the ${d} in ${B}; ${B} is 1/10 of ${A}.` : `\u2713 ${A} = 10 \xD7 ${B}\u3002${A} \u91CC\u7684 ${d} \u662F ${B} \u91CC\u7684 ${d} \u7684 10 \u500D\uFF1B${B} \u662F ${A} \u7684\u5341\u5206\u4E4B\u4E00\u3002`;
 }
-function placeValueTimesTenRefusalText(state, tap2, language = "en-US") {
+function placeValueTimesTenRefusalText(state, tap3, language = "en-US") {
   const words2 = wordsOf(language), r = words2.refusal, p = state.problem;
-  const result = applyPlaceValueTimesTenTap(state, tap2);
+  const result = applyPlaceValueTimesTenTap(state, tap3);
   if (result.ok)
     return "";
   const B = placeValueNumeral(p.target, language);
@@ -11615,31 +11615,31 @@ function placeValueCompareMove(state, move) {
   const next = { ...state, marked: k + 1 };
   return { ok: true, state: next, anim: { kind: move.tap === "different" ? "decide" : "same", index: k, place: pair.columns[k], a, b, done: placeValueCompareDecided(next) } };
 }
-function applyPlaceValueCompareTap(state, tap2) {
+function applyPlaceValueCompareTap(state, tap3) {
   if (placeValueCompareDemonstrating(state))
     return { ok: false, reason: "demonstrating" };
-  if (tap2.tap === "sign") {
-    const sign = placeValueCompareSignAt(tap2.place);
+  if (tap3.tap === "sign") {
+    const sign = placeValueCompareSignAt(tap3.place);
     return sign ? placeValueCompareMove(state, { tap: "sign", sign }) : { ok: false, reason: "no_sign" };
   }
-  if (tap2.tap !== "same" && tap2.tap !== "different" && tap2.tap !== "column")
+  if (tap3.tap !== "same" && tap3.tap !== "different" && tap3.tap !== "column")
     return { ok: false, reason: "no_place" };
-  if (!Number.isInteger(tap2.place) || tap2.place < 0 || tap2.place >= PLACE_VALUE_TAP_PLACES.length)
+  if (!Number.isInteger(tap3.place) || tap3.place < 0 || tap3.place >= PLACE_VALUE_TAP_PLACES.length)
     return { ok: false, reason: "no_place" };
-  const index = state.pair.columns.indexOf(placeValueTapPlace(tap2.place));
-  return index < 0 ? { ok: false, reason: "no_place" } : placeValueCompareMove(state, { tap: tap2.tap, index });
+  const index = state.pair.columns.indexOf(placeValueTapPlace(tap3.place));
+  return index < 0 ? { ok: false, reason: "no_place" } : placeValueCompareMove(state, { tap: tap3.tap, index });
 }
-var placeValueCompareTapColumn = (state, tap2) => tap2.tap === "sign" || !Number.isInteger(tap2.place) || tap2.place < 0 || tap2.place >= PLACE_VALUE_TAP_PLACES.length ? -1 : state.pair.columns.indexOf(placeValueTapPlace(tap2.place));
+var placeValueCompareTapColumn = (state, tap3) => tap3.tap === "sign" || !Number.isInteger(tap3.place) || tap3.place < 0 || tap3.place >= PLACE_VALUE_TAP_PLACES.length ? -1 : state.pair.columns.indexOf(placeValueTapPlace(tap3.place));
 function placeValueCompareDemoSteps(pair) {
   let state = placeValueCompareStart(pair);
   const steps2 = [];
   for (let index = 0; index <= pair.stop; index += 1) {
-    const tap2 = index === pair.stop && !pair.equal ? "different" : "same";
-    const result = placeValueCompareMove(state, { tap: tap2, index });
+    const tap3 = index === pair.stop && !pair.equal ? "different" : "same";
+    const result = placeValueCompareMove(state, { tap: tap3, index });
     if (!result.ok)
       throw new Error(`demonstration step refused: ${result.reason}`);
     state = result.state;
-    steps2.push({ index, tap: tap2, anim: result.anim, after: state });
+    steps2.push({ index, tap: tap3, anim: result.anim, after: state });
   }
   const signed2 = placeValueCompareMove(state, { tap: "sign", sign: pair.relation });
   if (!signed2.ok)
@@ -11860,9 +11860,9 @@ function placeValueCompareDoneText(pair, language = "en-US") {
 function placeValueCompareHowTo(raw) {
   return wordsOf2(placeValueCompareLanguage(raw)).fixedHowTo;
 }
-function placeValueCompareRefusalText(state, tap2, language = "en-US") {
+function placeValueCompareRefusalText(state, tap3, language = "en-US") {
   const words2 = wordsOf2(language);
-  const result = applyPlaceValueCompareTap(state, tap2);
+  const result = applyPlaceValueCompareTap(state, tap3);
   if (result.ok)
     return "";
   const { pair } = state, reason = result.reason;
@@ -11871,11 +11871,11 @@ function placeValueCompareRefusalText(state, tap2, language = "en-US") {
   if (reason === "not_decided")
     return words2.lock;
   if (reason === "not_true" || reason === "already_signed") {
-    const sign = placeValueCompareSignAt(tap2.place);
+    const sign = placeValueCompareSignAt(tap3.place);
     const [x, y] = placeValueCompareNumerals(pair, language);
     return reason === "not_true" ? words2.refusal.not_true(x, sign, y) : placeValueCompareDoneText(pair, language);
   }
-  const k = placeValueCompareTapColumn(state, tap2);
+  const k = placeValueCompareTapColumn(state, tap3);
   if (k < 0)
     return words2.other;
   const name = nameOf(pair.columns[k], language), a = pair.da[k], b = pair.db[k];
@@ -12268,19 +12268,19 @@ function planLineAxis(low, high) {
   return { min: tidy2(min), max: tidy2(max), step };
 }
 function planDotAxis(values, low, high, ticks = DATA_CHART_LIMITS.ticks) {
-  const whole6 = (value2) => Math.abs(value2 - Math.round(value2)) < 1e-9;
+  const whole7 = (value2) => Math.abs(value2 - Math.round(value2)) < 1e-9;
   const span3 = Math.max(high - low, 0);
   const fits = (edge2) => span3 / edge2 + 2 <= ticks;
   let step, parts = 1, decimal2 = false;
   for (let candidate = 1; candidate <= DATA_CHART_LIMITS.parts && step === void 0; candidate += 1) {
-    if (values.every((value2) => whole6(value2 * candidate))) {
+    if (values.every((value2) => whole7(value2 * candidate))) {
       step = 1;
       parts = candidate;
     }
   }
   if (step === void 0) {
     for (const edge2 of [0.1, 0.01, 1e-3])
-      if (step === void 0 && values.every((value2) => whole6(value2 / edge2))) {
+      if (step === void 0 && values.every((value2) => whole7(value2 / edge2))) {
         step = edge2;
         decimal2 = true;
       }
@@ -12289,7 +12289,7 @@ function planDotAxis(values, low, high, ticks = DATA_CHART_LIMITS.ticks) {
     throw new Error("a dot plot's values are whole numbers, fractions with a denominator up to 12, or decimals to thousandths");
   if (parts === 1 && step === 1) {
     const steps2 = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1e3];
-    step = steps2.find((each) => values.every((value2) => whole6(value2 / each)) && fits(each)) ?? 1;
+    step = steps2.find((each) => values.every((value2) => whole7(value2 / each)) && fits(each)) ?? 1;
   }
   const edge = step / parts;
   if (!fits(edge))
@@ -13447,8 +13447,8 @@ function fitText(text6, width, size) {
   const one2 = fits([text6]);
   if (one2 >= TAPE_MIN_FONT || [...text6].length < 2)
     return { size: Math.max(TAPE_MIN_FONT, one2), lines: [text6] };
-  const two = inTwo(text6);
-  return { size: Math.max(TAPE_MIN_FONT, fits(two)), lines: two };
+  const two2 = inTwo(text6);
+  return { size: Math.max(TAPE_MIN_FONT, fits(two2)), lines: two2 };
 }
 function labelColumn(labels, most) {
   const named = labels.filter((label2) => !!label2);
@@ -13489,17 +13489,17 @@ var PART_BAR = 52;
 var partText = (value2) => value2 === null ? "?" : countText(value2);
 function planPartWholeBar(picture) {
   const wholeY = 14, partsY = wholeY + PART_BAR + 18;
-  let whole6, parts, widened = [];
+  let whole7, parts, widened = [];
   if (picture.too_big) {
     const part = picture.parts[0].value ?? 0, wholeValue = picture.whole.value ?? 0;
     const wholeWidth = Math.min(PART_TRACK.width, Math.max(segmentFloor(partText(wholeValue)), part > 0 ? wholeValue / part * PART_TRACK.width : PART_TRACK.width));
-    whole6 = { x: PART_TRACK.x, y: wholeY, width: wholeWidth, height: PART_BAR };
+    whole7 = { x: PART_TRACK.x, y: wholeY, width: wholeWidth, height: PART_BAR };
     parts = [{ x: PART_TRACK.x, y: partsY, width: PART_TRACK.width, height: PART_BAR }, null];
   } else {
     const values = picture.parts.map((part) => part.value ?? 0);
     const cut = barSegments(values, picture.parts.map((part) => partText(part.value)), PART_TRACK.width);
     widened = cut.widened;
-    whole6 = { x: PART_TRACK.x, y: wholeY, width: PART_TRACK.width, height: PART_BAR };
+    whole7 = { x: PART_TRACK.x, y: wholeY, width: PART_TRACK.width, height: PART_BAR };
     let x = PART_TRACK.x;
     parts = cut.widths.map((width) => {
       const box = { x, y: partsY, width, height: PART_BAR };
@@ -13511,8 +13511,8 @@ function planPartWholeBar(picture) {
   const note = picture.given === "whole_and_part" ? { x: 0, y, width: TAPE_WIDTH, height: TAPE_TEXT_ROW } : void 0;
   if (note)
     y += note.height;
-  const facts20 = Array.from({ length: picture.parts.length === 2 ? 4 : 1 }, (_, index) => ({ x: 0, y: y + index * 30, width: TAPE_WIDTH, height: 30 }));
-  return { picture: "part_whole", layout: "bar", width: TAPE_WIDTH, height: y + facts20.length * 30 + 6, whole: whole6, parts, widened, ...note ? { note } : {}, facts: facts20 };
+  const facts23 = Array.from({ length: picture.parts.length === 2 ? 4 : 1 }, (_, index) => ({ x: 0, y: y + index * 30, width: TAPE_WIDTH, height: 30 }));
+  return { picture: "part_whole", layout: "bar", width: TAPE_WIDTH, height: y + facts23.length * 30 + 6, whole: whole7, parts, widened, ...note ? { note } : {}, facts: facts23 };
 }
 var cellText = (value2) => value2 === null ? "?" : amountText(value2);
 var FACTOR_FONT = 16;
@@ -13648,22 +13648,22 @@ var SIGNATURE8 = [
 ];
 var rowsOf4 = (args) => Array.isArray(args.parts) ? args.parts : [];
 var known2 = (value2) => ({ value: value2, unknown: false });
-function relatedFacts(parts, whole6) {
+function relatedFacts(parts, whole7) {
   if (parts.length === 2) {
     const [a, b] = parts;
-    return [[a, "+", b, "=", whole6], [b, "+", a, "=", whole6], [whole6, "\u2212", a, "=", b], [whole6, "\u2212", b, "=", a]];
+    return [[a, "+", b, "=", whole7], [b, "+", a, "=", whole7], [whole7, "\u2212", a, "=", b], [whole7, "\u2212", b, "=", a]];
   }
-  return [[...parts.flatMap((part, index) => index ? ["+", part] : [part]), "=", whole6]];
+  return [[...parts.flatMap((part, index) => index ? ["+", part] : [part]), "=", whole7]];
 }
 function partsBody(parts) {
   const shown = parts.map(known2);
-  const whole6 = { value: parts.reduce((sum, part) => sum + part, 0), unknown: true };
-  return { whole: whole6, parts: shown, too_big: false, equations: relatedFacts(shown, whole6) };
+  const whole7 = { value: parts.reduce((sum, part) => sum + part, 0), unknown: true };
+  return { whole: whole7, parts: shown, too_big: false, equations: relatedFacts(shown, whole7) };
 }
-function missingPartBody(whole6, part) {
-  const tooBig = part > whole6;
-  const shown = [known2(part), { value: tooBig ? null : whole6 - part, unknown: true }];
-  return { whole: known2(whole6), parts: shown, too_big: tooBig, equations: tooBig ? [] : relatedFacts(shown, known2(whole6)) };
+function missingPartBody(whole7, part) {
+  const tooBig = part > whole7;
+  const shown = [known2(part), { value: tooBig ? null : whole7 - part, unknown: true }];
+  return { whole: known2(whole7), parts: shown, too_big: tooBig, equations: tooBig ? [] : relatedFacts(shown, known2(whole7)) };
 }
 var givenOf = (args) => args.given === "whole_and_part" ? "whole_and_part" : "parts";
 var numberOf2 = (value2) => typeof value2 === "number" && Number.isFinite(value2) ? value2 : 0;
@@ -14466,8 +14466,8 @@ var plainForm = (numerator, denominator) => ({ numerator, denominator });
 function mixedForm(numerator, denominator) {
   if (numerator < denominator)
     return { numerator, denominator };
-  const whole6 = Math.floor(numerator / denominator), rest = numerator % denominator;
-  return rest ? { whole: whole6, numerator: rest, denominator } : { whole: whole6 };
+  const whole7 = Math.floor(numerator / denominator), rest = numerator % denominator;
+  return rest ? { whole: whole7, numerator: rest, denominator } : { whole: whole7 };
 }
 function formText(form) {
   const fraction3 = form.numerator !== void 0 && form.denominator !== void 0 ? `${form.numerator}/${form.denominator}` : "";
@@ -14532,7 +14532,7 @@ function deriveFractionParts(args, frame = {}) {
     shape,
     split,
     wholes,
-    shaded: Array.from({ length: wholes }, (_, whole6) => Math.min(denominator, Math.max(0, numerator - whole6 * denominator))),
+    shaded: Array.from({ length: wholes }, (_, whole7) => Math.min(denominator, Math.max(0, numerator - whole7 * denominator))),
     grid: rectangleGrid(denominator),
     written: fractionPartsWritten(numerator, denominator, split, args.as_mixed === true),
     reveal: args.reveal !== false,
@@ -14888,12 +14888,12 @@ function readWrittenNumber(raw) {
   }
   match = /^([+-])?(?:(\d+) )?(\d+)\/(\d+)$/u.exec(text6);
   if (match) {
-    const whole6 = match[2] === void 0 ? 0 : Number(match[2]), numerator = Number(match[3]), denominator = Number(match[4]);
+    const whole7 = match[2] === void 0 ? 0 : Number(match[2]), numerator = Number(match[3]), denominator = Number(match[4]);
     if (denominator < 1 || denominator > 24)
       return { problem: `"${raw}" has a denominator of ${denominator}: a number line cuts a whole into 1 to 24 parts` };
     if (match[2] !== void 0 && numerator >= denominator)
       return { problem: `"${raw}" is not a mixed number (its fraction is not less than 1): ${how}` };
-    const value2 = exact(sign(match[1]) * (whole6 * denominator + numerator), denominator);
+    const value2 = exact(sign(match[1]) * (whole7 * denominator + numerator), denominator);
     return { value: value2, unit: unitOf3(denominator === 1 ? "1" : `1/${denominator}`) };
   }
   return { problem: `"${raw}" is not a number as written: ${how}` };
@@ -14917,10 +14917,10 @@ function readField(raw, unit5, fail4, at2) {
     return void 0;
   if (typeof raw === "number")
     return { value: exactOf(raw, unit5), unit: unit5, held: true };
-  const read = readWrittenNumber(raw);
-  if ("problem" in read)
-    fail4(at2, read.problem);
-  return read;
+  const read3 = readWrittenNumber(raw);
+  if ("problem" in read3)
+    fail4(at2, read3.problem);
+  return read3;
 }
 function readLineNumbers(args, fields, fail4, at2) {
   const unit5 = unitOf3(args.unit);
@@ -14934,18 +14934,18 @@ function readLineNumbers(args, fields, fail4, at2) {
         continue;
       out[name] = rows;
       rows.forEach((row, index) => {
-        const read = readField(row[inner], unit5, fail4, `${at2}/${name}/${index}/${inner}`);
-        if (read)
+        const read3 = readField(row[inner], unit5, fail4, `${at2}/${name}/${index}/${inner}`);
+        if (read3)
           places.push({ set: (value2) => {
             row[inner] = value2;
-          }, read });
+          }, read: read3 });
       });
     } else {
-      const read = readField(args[name], unit5, fail4, `${at2}/${name}`);
-      if (read)
+      const read3 = readField(args[name], unit5, fail4, `${at2}/${name}`);
+      if (read3)
         places.push({ set: (value2) => {
           out[name] = value2;
-        }, read });
+        }, read: read3 });
     }
   }
   const line = lineUnitOf(places.map((place5) => place5.read));
@@ -14964,8 +14964,8 @@ function readRowNumbers(args, rowsName, field, fail4, at2) {
   return {
     ...args,
     [rowsName]: args[rowsName].map((row, index) => {
-      const read = readField(row[field], unitOf3(row.unit), fail4, `${at2}/${rowsName}/${index}/${field}`);
-      return read && !read.held ? { ...row, [field]: valueOf2(read.value), unit: read.unit.text } : row;
+      const read3 = readField(row[field], unitOf3(row.unit), fail4, `${at2}/${rowsName}/${index}/${field}`);
+      return read3 && !read3.held ? { ...row, [field]: valueOf2(read3.value), unit: read3.unit.text } : row;
     })
   };
 }
@@ -15020,8 +15020,8 @@ function fractionText(value2, mixed = false, denominator) {
   const sign = value2.n < 0 ? "\u2212" : "";
   const size = Math.abs(value2.n) * (d / value2.d);
   if (mixed && size > d) {
-    const whole6 = Math.floor(size / d), rest = size % d;
-    return `${sign}${whole6} ${rest}/${d}`;
+    const whole7 = Math.floor(size / d), rest = size % d;
+    return `${sign}${whole7} ${rest}/${d}`;
   }
   return `${sign}${size}/${d}`;
 }
@@ -15366,12 +15366,12 @@ function deriveSteps(args, frameJson) {
   const reveal = args.reveal !== false;
   const hide = reveal ? void 0 : path.unknown;
   const shown = shownOf6(args, path.moves.length);
-  const whole6 = shown === path.moves.length;
+  const whole7 = shown === path.moves.length;
   const drawnJumps = path.jumps.filter((jump) => jump.move < shown);
   const reached = drawnJumps.length ? add(drawnJumps.at(-1).from, drawnJumps.at(-1).by) : path.start;
   const points = [
     { as: "start", value: cardValue(path.start), ...hide === "start" ? { label: "?" } : {} },
-    ...whole6 ? [{ as: "end", value: cardValue(path.end), ...hide === "end" ? { label: "?" } : {} }] : drawnJumps.length ? [{ as: "reached", value: cardValue(reached), ...hide === "start" ? { label: "?" } : {} }] : []
+    ...whole7 ? [{ as: "end", value: cardValue(path.end), ...hide === "end" ? { label: "?" } : {} }] : drawnJumps.length ? [{ as: "reached", value: cardValue(reached), ...hide === "start" ? { label: "?" } : {} }] : []
   ];
   const rows = rowsOf8(args);
   const jumps = drawnJumps.map((jump, index) => {
@@ -15391,7 +15391,7 @@ function deriveSteps(args, frameJson) {
     jumps
   };
   const view = { reserve: { lanes: turns ? most : 1, tick_rows: 2, name_rows: 1 }, ...hidden.length ? { hidden } : {} };
-  return { line, view, caption: whole6 ? stepSentence(path, mixed, hide) : partialSentence(path, shown, mixed, hide) };
+  return { line, view, caption: whole7 ? stepSentence(path, mixed, hide) : partialSentence(path, shown, mixed, hide) };
 }
 function partialSentence(path, shown, mixed, hide) {
   const write2 = (value2) => writeNumber(value2, path.unit, mixed);
@@ -15473,8 +15473,8 @@ function skipsOf(args) {
   if (unknown === "count") {
     const size = absolute(exactOf(args.size, unit5));
     const step2 = sign < 0 ? { n: -size.n, d: size.d } : size;
-    const whole6 = size.n === 0 ? 0 : Math.floor(valueOf2(absolute(distance)) / valueOf2(size) + 1e-9);
-    const count2 = Math.min(SKIPS_MAX_COUNT, whole6);
+    const whole7 = size.n === 0 ? 0 : Math.floor(valueOf2(absolute(distance)) / valueOf2(size) + 1e-9);
+    const count2 = Math.min(SKIPS_MAX_COUNT, whole7);
     const reached = add(start, times(step2, count2));
     return { unit: unit5, unknown, start, size, step: step2, count: count2, reached, remainder: absolute(sub(end, reached)), end };
   }
@@ -16039,6 +16039,975 @@ var NUMBER_LINE_NAMES_COMPONENT = {
   facts: facts19
 };
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/time-common.js
+var DAY_MINUTES = 1440;
+var TIME_HOW_TO = "write the time as the question writes it, such as 3:45, 3:45 pm or 15:45";
+var DURATION_HOW_TO = "write the time taken as the question writes it, such as 35 min, 1 h 45 min or 1\u5C0F\u65F645\u5206";
+var PREFIXES = [[/^(上午|凌晨|早上)/u, "am"], [/^(下午|晚上|中午|傍晚)/u, "pm"]];
+var SUFFIX = /\s*(a\.?\s?m\.?|p\.?\s?m\.?)$/iu;
+function readTime(text6) {
+  let rest = text6.trim().replace(/：/gu, ":");
+  let period;
+  for (const [pattern, which] of PREFIXES) {
+    if (pattern.test(rest)) {
+      period = which;
+      rest = rest.replace(pattern, "").trim();
+    }
+  }
+  const suffix = SUFFIX.exec(rest);
+  if (suffix) {
+    if (period)
+      return void 0;
+    period = /^p/iu.test(suffix[1]) ? "pm" : "am";
+    rest = rest.slice(0, suffix.index).trim();
+  }
+  if (/^(12\s*)?(noon|midday)$/iu.test(rest) && period !== "am")
+    return { minutes: 720, period: "pm" };
+  if (/^(12\s*)?midnight$/iu.test(rest) && period !== "pm")
+    return { minutes: 0, period: "am" };
+  const match = /^(\d{1,2})[:.](\d{2})$/u.exec(rest) ?? hourForm(rest, period !== void 0) ?? wordForm(rest);
+  if (!match)
+    return void 0;
+  const hours = Number(match[1]), minutes = Number(match[2]);
+  if (minutes > 59 || hours > 24 || hours === 24 && minutes !== 0)
+    return void 0;
+  if (!period)
+    return { minutes: hours * 60 + minutes };
+  if (hours === 0 && period === "am" && minutes > 0)
+    return { minutes, period };
+  if (hours === 0 || hours > 12)
+    return { minutes: hours * 60 + minutes, period, note: "period_unused" };
+  const hour = hours % 12 + (period === "pm" ? 12 : 0);
+  return { minutes: hour * 60 + minutes, period };
+}
+function hourForm(text6, withPeriod) {
+  const chinese = /^(\d{1,2})\s*[点點时]\s*(?:(\d{1,2})\s*分?|(半)|(一刻)|(三刻)|整)?\s*钟?$/u.exec(text6);
+  if (chinese)
+    return [text6, chinese[1], chinese[2] ?? (chinese[3] ? "30" : chinese[4] ? "15" : chinese[5] ? "45" : "0")];
+  const english = /^(\d{1,2})(\s*o'?\s?clock)?$/iu.exec(text6);
+  if (english && (english[2] || withPeriod))
+    return [text6, english[1], "0"];
+  return void 0;
+}
+var HOUR_WORDS = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+var MINUTE_WORDS = { five: 5, ten: 10, quarter: 15, "a quarter": 15, twenty: 20, "twenty-five": 25, "twenty five": 25, half: 30 };
+var hourOf = (word) => /^\d{1,2}$/u.test(word) ? Number(word) : HOUR_WORDS.indexOf(word.toLowerCase());
+function wordForm(text6) {
+  const words2 = text6.toLowerCase().replace(/\s+/gu, " ").trim();
+  const clock = /^([a-z]+|\d{1,2}) o'?\s?clock$/u.exec(words2);
+  if (clock) {
+    const hour2 = hourOf(clock[1]);
+    return hour2 >= 1 && hour2 <= 12 ? [text6, String(hour2), "0"] : void 0;
+  }
+  const relative = /^(a quarter|quarter|half|twenty[- ]five|twenty|ten|five|\d{1,2})(?: minutes?)? (past|after|to) ([a-z]+|\d{1,2})$/u.exec(words2);
+  if (!relative)
+    return void 0;
+  const by = /^\d/u.test(relative[1]) ? Number(relative[1]) : MINUTE_WORDS[relative[1].replace(/-/gu, "-")];
+  const hour = hourOf(relative[3]);
+  if (by === void 0 || by < 1 || by > 59 || hour < 1 || hour > 12 || relative[1] === "half" && relative[2] === "to")
+    return void 0;
+  if (relative[2] === "to") {
+    const before = hour === 1 ? 12 : hour - 1;
+    return [text6, String(before), String(60 - by)];
+  }
+  return [text6, String(hour), String(by)];
+}
+function readDuration(text6) {
+  const rest = text6.trim().replace(/\s+/gu, " ");
+  const named = {
+    "\u534A\u5C0F\u65F6": 30,
+    "\u534A\u4E2A\u5C0F\u65F6": 30,
+    "\u4E00\u523B\u949F": 15,
+    "1\u523B\u949F": 15,
+    "\u4E24\u523B\u949F": 30,
+    "2\u523B\u949F": 30,
+    "\u4E09\u523B\u949F": 45,
+    "3\u523B\u949F": 45,
+    "\u4E00\u4E2A\u534A\u5C0F\u65F6": 90,
+    "half an hour": 30,
+    "half hour": 30,
+    "a half hour": 30,
+    "a quarter of an hour": 15,
+    "quarter of an hour": 15,
+    "a quarter hour": 15,
+    "quarter hour": 15,
+    "three quarters of an hour": 45,
+    "an hour": 60,
+    "one hour": 60,
+    "an hour and a half": 90,
+    "one and a half hours": 90
+  };
+  const lower = rest.toLowerCase();
+  if (named[lower] !== void 0)
+    return named[lower];
+  const chineseHours = /^(一|两|二|三|四|五|六|七|八|九|十|十一|十二)\s*个?\s*小时$/u.exec(rest);
+  if (chineseHours)
+    return { \u4E00: 1, \u4E24: 2, \u4E8C: 2, \u4E09: 3, \u56DB: 4, \u4E94: 5, \u516D: 6, \u4E03: 7, \u516B: 8, \u4E5D: 9, \u5341: 10, \u5341\u4E00: 11, \u5341\u4E8C: 12 }[chineseHours[1]] * 60;
+  const andHalf = /^(\d+)\s*个?半\s*小时$/u.exec(rest);
+  if (andHalf)
+    return Number(andHalf[1]) * 60 + 30;
+  const decimal2 = /^(\d+\.\d+)\s*(?:h|hr|hrs|hour|hours|小时|个小时)$/iu.exec(rest);
+  if (decimal2) {
+    const minutes2 = Number(decimal2[1]) * 60;
+    return Number.isInteger(Math.round(minutes2 * 1e6) / 1e6) ? Math.round(minutes2) : void 0;
+  }
+  const whole7 = /^(?:(\d+)\s*(?:h|hr|hrs|hour|hours|小时|个小时))?\s*(?:(\d+)\s*(?:m|min|mins|minute|minutes|分钟|分))?$/iu.exec(rest);
+  if (!whole7 || whole7[1] === void 0 && whole7[2] === void 0)
+    return void 0;
+  const hours = whole7[1] === void 0 ? 0 : Number(whole7[1]);
+  const minutes = whole7[2] === void 0 ? 0 : Number(whole7[2]);
+  if (whole7[1] !== void 0 && whole7[2] !== void 0 && minutes > 59)
+    return void 0;
+  return hours * 60 + minutes;
+}
+var clockMinutes = (minutes) => (Math.round(minutes) % DAY_MINUTES + DAY_MINUTES) % DAY_MINUTES;
+var dayOf = (minutes) => minutes === DAY_MINUTES ? 0 : Math.floor(minutes / DAY_MINUTES);
+var two = (value2) => String(value2).padStart(2, "0");
+function writeTime(minutes, format, period) {
+  if (format === "24" && minutes === DAY_MINUTES)
+    return "24:00";
+  const clock = clockMinutes(minutes);
+  const hours = Math.floor(clock / 60), mins = clock % 60;
+  if (format === "24")
+    return `${two(hours)}:${two(mins)}`;
+  const hour = hours % 12 === 0 ? 12 : hours % 12;
+  return `${hour}:${two(mins)}${period ? hours < 12 ? " am" : " pm" : ""}`;
+}
+function markTime(minutes, format, period) {
+  const plain2 = writeTime(minutes, format, false);
+  if (!period || format === "24")
+    return plain2;
+  return `${plain2} ${clockMinutes(minutes) < 720 ? "{am}" : "{pm}"}`;
+}
+var unmarkTimes = (text6) => text6.replace(/ \{(am|pm)\}/gu, " $1");
+function writeDuration(minutes) {
+  const sign = minutes < 0 ? "\u2212" : "";
+  const total = Math.abs(Math.round(minutes));
+  const hours = Math.floor(total / 60), mins = total % 60;
+  if (hours === 0)
+    return `${sign}${mins} min`;
+  return `${sign}${hours} h${mins ? ` ${mins} min` : ""}`;
+}
+var ONES = [
+  "",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+  "sixteen",
+  "seventeen",
+  "eighteen",
+  "nineteen"
+];
+var TENS = ["", "", "twenty"];
+var englishNumber = (value2) => value2 < 20 ? ONES[value2] : `${TENS[Math.floor(value2 / 10)]}${value2 % 10 ? `-${ONES[value2 % 10]}` : ""}`;
+function timeWords(minutes, language, period) {
+  const clock = clockMinutes(minutes);
+  const hours = Math.floor(clock / 60), mins = clock % 60;
+  const twelve = (hour) => hour % 12 === 0 ? 12 : hour % 12;
+  if (language === "zh") {
+    const prefix = !period ? "" : clock === 720 ? "\u4E2D\u5348" : clock === 0 ? "\u5348\u591C" : hours === 0 ? "\u51CC\u6668" : hours === 12 ? "\u4E2D\u5348" : hours < 12 ? "\u4E0A\u5348" : "\u4E0B\u5348";
+    return `${prefix}${period && hours === 0 && mins ? 0 : twelve(hours)}\u65F6${mins ? `${mins}\u5206` : ""}`;
+  }
+  const suffix = period ? hours < 12 ? " am" : " pm" : "";
+  const name = (hour) => englishNumber(twelve(hour));
+  if (mins === 0)
+    return `${name(hours)} o'clock${suffix}`;
+  if (mins === 30)
+    return `half past ${name(hours)}${suffix}`;
+  if (mins === 15)
+    return `quarter past ${name(hours)}${suffix}`;
+  if (mins === 45)
+    return `quarter to ${name(hours + 1)}${suffix}`;
+  const unit5 = (count) => count % 5 === 0 ? "" : count === 1 ? " minute" : " minutes";
+  if (mins < 30)
+    return `${englishNumber(mins)}${unit5(mins)} past ${name(hours)}${suffix}`;
+  return `${englishNumber(60 - mins)}${unit5(60 - mins)} to ${name(hours + 1)}${suffix}`;
+}
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/clock-component.js
+var CLOCK_COMPONENT_ID = "math/clock";
+var CLOCK_COMPONENT_FEATURE = "plugin:math/clock@1";
+var CLOCKS_COINS_PLUGIN_VERSION = "0.23.0";
+var QUESTIONS = ["read", "set", "angle", "turn"];
+var DISPLAYS = ["none", "digital", "words"];
+var SIGNATURE21 = [
+  { name: "question", meaning: "what the question asks: read (the face shows the time; reading it is the question), set (the time is given; the hands are turned to it), angle (the time is given; the angle between the hands is the question) or turn (how far a hand turns from the time in the time taken is the question)", type: "choice", required: true, allowed: { choices: QUESTIONS }, access: "hidden" },
+  { name: "time", meaning: "the time, as the question writes it (3:45, 3:45 pm, 15:45); for turn, the time the turn starts from", type: "exact", required: true, allowed: { min: 0, max: DAY_MINUTES - 1 }, access: "adjustable" },
+  { name: "hands", meaning: "where the hands start before the learner turns them to the time, as a time (12:00)", type: "exact", required: false, allowed: { min: 0, max: DAY_MINUTES - 1 }, access: "adjustable", required_when: { parameter: "question", equals: "set" } },
+  { name: "duration", meaning: "for turn, the time taken, as the question writes it (20 min, 2 h, 15\u5206\u949F); from 12 to 3 on the minute hand is 15 min", type: "exact", required: false, allowed: { min: 0, max: DAY_MINUTES }, access: "adjustable", required_when: { parameter: "question", equals: "turn" } },
+  { name: "hand", meaning: "for turn, the hand whose turn the question asks about: minute or hour", type: "choice", required: false, allowed: { choices: ["minute", "hour"] }, access: "hidden", required_when: { parameter: "question", equals: "turn" } },
+  { name: "format", meaning: "12-hour or 24-hour time", type: "choice", required: false, default: "12", allowed: { choices: ["12", "24"] }, access: "hidden" },
+  { name: "numerals", meaning: "the numbers on the face: arabic (1 to 12) or roman (I to XII)", type: "choice", required: false, default: "arabic", allowed: { choices: ["arabic", "roman"] }, access: "hidden" },
+  { name: "marks", meaning: "five_minutes writes 5, 10 \u2026 55 around the face; none writes no minute numbers", type: "choice", required: false, default: "none", allowed: { choices: ["none", "five_minutes"] }, access: "hidden" },
+  { name: "halves", meaning: "the right half marked past and the left half to", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "display", meaning: "the time written under the face: digital (3:45), words (quarter to four) or none", type: "choice", required: false, default: "digital", allowed: { choices: DISPLAYS }, access: "hidden" },
+  { name: "reveal", meaning: "the answer shown: read writes the time; set adds the right hands as dashed lines; angle writes the angle's degrees; turn writes the degrees turned. Off, the time read is ?, set shows only the learner's hands, and the angle or the turn is drawn with its degrees ?", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "title", meaning: "the clock's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
+  // The program's (§2, §8): whether the time was written with a.m. or p.m., and what reading it noted.
+  { name: "period", meaning: "the program's: am or pm when the time was written with one", type: "choice", required: false, default: "", allowed: { choices: ["", "am", "pm"] }, access: "hidden", program: true },
+  { name: "time_note", meaning: "the program's: period_unused when an a.m. or p.m. was written on a 24-hour time", type: "choice", required: false, default: "", allowed: { choices: ["", "period_unused"] }, access: "hidden", program: true }
+];
+var questionOf = (args) => args.question === "set" || args.question === "angle" || args.question === "turn" ? args.question : "read";
+var durationOf = (args) => typeof args.duration === "number" && Number.isFinite(args.duration) ? Math.max(0, Math.min(DAY_MINUTES, Math.round(args.duration))) : 0;
+var handOf = (args) => args.hand === "hour" ? "hour" : "minute";
+var displayOf = (args) => DISPLAYS.includes(String(args.display)) ? args.display : "digital";
+var formatOf = (args) => args.format === "24" ? "24" : "12";
+var minutesOf = (value2) => typeof value2 === "number" && Number.isFinite(value2) ? clockMinutes(value2) : 0;
+var writesPeriod = (args) => formatOf(args) === "12" && (args.period === "am" || args.period === "pm");
+function read(args, fail4, at2) {
+  const out = { ...args };
+  for (const name of ["time", "hands"]) {
+    const value2 = args[name];
+    if (typeof value2 !== "string")
+      continue;
+    const time = readTime(value2);
+    if (!time)
+      fail4(`${at2}/${name}`, `'${name}' is "${value2}": ${TIME_HOW_TO}`);
+    out[name] = clockMinutes(time.minutes);
+    if (name === "time") {
+      out.period = time.period ?? "";
+      out.time_note = time.note ?? "";
+    }
+  }
+  if (typeof args.duration === "string") {
+    const minutes = readDuration(args.duration);
+    if (minutes === void 0)
+      fail4(`${at2}/duration`, `'duration' is "${args.duration}": ${DURATION_HOW_TO}`);
+    if (minutes > DAY_MINUTES)
+      fail4(`${at2}/duration`, `'duration' is ${writeDuration(minutes)}: a turn is at most one day (24 h)`);
+    out.duration = minutes;
+  }
+  return out;
+}
+function clockState(args) {
+  const question = questionOf(args);
+  const time = minutesOf(args.time);
+  return { question, time, face: question === "set" ? minutesOf(args.hands) : question === "turn" ? clockMinutes(time + durationOf(args)) : time };
+}
+function handTurn(time, minutes, hand) {
+  const start = handAngles(time);
+  return hand === "hour" ? { from: start.hour, degrees: minutes / 2 } : { from: start.minute, degrees: minutes * 6 };
+}
+function dependents5(args, changed) {
+  if (changed !== void 0 || questionOf(args) !== "set" || typeof args.hands !== "number" || typeof args.time !== "number")
+    return { args, records: [] };
+  const time = minutesOf(args.time), hands = minutesOf(args.hands);
+  if (hands % 720 !== time % 720)
+    return { args, records: [] };
+  const start = time % 720 === 0 ? 360 : 0;
+  return { args: { ...args, hands: start }, records: [{ field: "hands", from: { hands }, to: { hands: start }, reason: "the hands started at the answer" }] };
+}
+function handAngles(minutes) {
+  const clock = clockMinutes(minutes);
+  return { hour: clock % 720 / 2, minute: clock % 60 * 6 };
+}
+function handsAngle(minutes) {
+  const hands = handAngles(minutes);
+  const clockwise = ((hands.minute - hands.hour) % 360 + 360) % 360;
+  if (clockwise <= 180)
+    return { degrees: clockwise, larger: 360 - clockwise, from: hands.hour, to: hands.minute };
+  return { degrees: 360 - clockwise, larger: clockwise, from: hands.minute, to: hands.hour };
+}
+var degreesText = (degrees) => `${Math.round(degrees * 2) / 2}\xB0`;
+function settle21(args, previous, lesson) {
+  const own = lesson ?? args;
+  const records = [];
+  const state = clockState(own);
+  const before = previous ?? {};
+  if (own.time_note === "period_unused" && before.period_unused !== true) {
+    records.push({ field: "time", from: { time: minutesOf(own.time) }, to: { time: minutesOf(own.time) }, reason: "p.m. not used: the time is written on the 24-hour clock" });
+  }
+  const shown = state.question === "set" && displayOf(own) === "none" ? "digital" : displayOf(own);
+  if (shown !== displayOf(own) && before.display !== shown) {
+    records.push({ field: "display", from: { display: "none" }, to: { display: shown }, reason: "a set question writes the given time: as digits" });
+  }
+  return { frame: { display: shown, ...own.time_note === "period_unused" ? { period_unused: true } : {} }, records };
+}
+function limits21(args, _frame, address) {
+  const name = address.parameter.name;
+  if (name === "reveal")
+    return { type: "boolean" };
+  const question = questionOf(args);
+  if (name === "duration" && question === "turn")
+    return { type: "number", min: 0, max: DAY_MINUTES, step: 1 };
+  if (name === "time" && question !== "set" || name === "hands" && question === "set") {
+    return { type: "number", min: 0, max: DAY_MINUTES - 1, step: 1 };
+  }
+  return void 0;
+}
+var pick = ({ from, to, degrees }) => ({ from, to, degrees });
+function deriveClock(args, frame) {
+  const state = clockState(args);
+  const reveal = args.reveal !== false;
+  const kind = DISPLAYS.includes(String(frame.display)) ? frame.display : displayOf(args);
+  return {
+    picture: "clock",
+    question: state.question,
+    numerals: args.numerals === "roman" ? "roman" : "arabic",
+    five_minutes: args.marks === "five_minutes",
+    halves: args.halves === true,
+    face: state.face,
+    hands: handAngles(state.face),
+    ...state.question === "set" && reveal ? { answer: handAngles(state.time) } : {},
+    // A turn's line writes the time taken (20 min), not a time.
+    readout: { kind, minutes: state.time, format: formatOf(args), period: writesPeriod(args), hidden: state.question === "read" && !reveal, ...state.question === "turn" ? { duration: durationOf(args) } : {} },
+    ...state.question === "angle" ? { angle: { ...pick(handsAngle(state.time)), hidden: !reveal } } : {},
+    ...state.question === "turn" ? { turn: { hand: handOf(args), ...handTurn(state.time, durationOf(args), handOf(args)), hidden: !reveal } } : {},
+    ...typeof args.title === "string" ? { label: args.title } : {}
+  };
+}
+function facts20(args) {
+  const state = clockState(args);
+  const period = args.period === "am" || args.period === "pm" ? args.period : void 0;
+  const twelve = writeTime(state.time, "12", period !== void 0);
+  const twentyFour = writeTime(state.time, "24", false);
+  return [
+    { name: "time", value: state.time, text: formatOf(args) === "24" ? twentyFour : twelve, meaning: `the time, as the card writes it (12-hour ${twelve}; 24-hour ${twentyFour})` },
+    { name: "words", value: timeWords(state.time, "en", period !== void 0), text: timeWords(state.time, "en", period !== void 0), meaning: `the time in words (Chinese: ${timeWords(state.time, "zh", period !== void 0)})` },
+    { name: "period", value: period ?? null, text: period ?? "", meaning: "a.m. or p.m. as the time was written; none when it was written without one" },
+    ...state.question === "set" ? [{ name: "hands", value: state.face, text: writeTime(state.face, "12", false), meaning: "where the hands point now" }] : [],
+    ...state.question === "angle" ? angleFacts(state.time) : [],
+    ...state.question === "turn" ? turnFacts(state.time, durationOf(args), handOf(args)) : []
+  ];
+}
+function angleFacts(time) {
+  const angle = handsAngle(time), hands = handAngles(time);
+  return [
+    { name: "angle", value: angle.degrees, text: degreesText(angle.degrees), meaning: `the angle between the hands, the smaller one (the larger is ${degreesText(angle.larger)})` },
+    { name: "hour_hand", value: hands.hour, text: degreesText(hands.hour), meaning: "where the hour hand points, in degrees clockwise from 12 (it turns 30\xB0 an hour, half a degree a minute)" },
+    { name: "minute_hand", value: hands.minute, text: degreesText(hands.minute), meaning: "where the minute hand points, in degrees clockwise from 12 (it turns 6\xB0 a minute)" }
+  ];
+}
+function turnFacts(time, minutes, hand) {
+  const turned = handTurn(time, minutes, hand);
+  const full = Math.floor(turned.degrees / 360);
+  return [
+    { name: "turn", value: turned.degrees, text: degreesText(turned.degrees), meaning: `how far the ${hand} hand turns in ${writeDuration(minutes)}${full ? ` (${full} full turn${full > 1 ? "s" : ""} and ${degreesText(turned.degrees - full * 360)})` : ""}` },
+    { name: "minute_turn", value: minutes * 6, text: degreesText(minutes * 6), meaning: "how far the minute hand turns (6\xB0 a minute, 360\xB0 an hour)" },
+    { name: "hour_turn", value: minutes / 2, text: degreesText(minutes / 2), meaning: "how far the hour hand turns (half a degree a minute, 30\xB0 an hour)" },
+    { name: "duration", value: minutes, text: writeDuration(minutes), meaning: "the time taken" },
+    { name: "end", value: clockMinutes(time + minutes), text: writeTime(clockMinutes(time + minutes), "12", false), meaning: "where the hands are at the end" }
+  ];
+}
+function valueText(args, _frame, address, value2) {
+  const name = address.parameter.name;
+  if (name === "duration")
+    return writeDuration(durationOf({ duration: value2 }));
+  if (name !== "time" && name !== "hands")
+    return void 0;
+  if (name === "time" && questionOf(args) === "read" && args.reveal === false)
+    return "?";
+  return markTime(minutesOf(value2), formatOf(args), name === "time" && writesPeriod(args));
+}
+var CLOCK_COMPONENT = {
+  id: CLOCK_COMPONENT_ID,
+  major: 1,
+  feature: CLOCK_COMPONENT_FEATURE,
+  plugin: { id: "math", version: CLOCKS_COINS_PLUGIN_VERSION },
+  meaning: "one time on an analogue clock face with hour and minute hands, the time written as digits or words; the question reads the face, sets the hands, finds the angle between the hands, or how far a hand turns",
+  signature: SIGNATURE21,
+  labels: { time: "\u65F6\u95F4", hands: "\u6307\u9488", duration: "\u7ECF\u8FC7\u65F6\u95F4", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: () => true,
+  dependents: dependents5,
+  settle: settle21,
+  limits: limits21,
+  derive: (args, frame) => deriveClock(args, frame),
+  written: {
+    read,
+    text: (args, path) => path === "time" || path === "hands" ? writeTime(minutesOf(args[path]), formatOf(args), path === "time" && writesPeriod(args)) : path === "duration" ? writeDuration(durationOf(args)) : void 0
+  },
+  facts: facts20,
+  valueText
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/time-line-component.js
+var TIME_LINE_COMPONENT_ID = "math/time_line";
+var TIME_LINE_COMPONENT_FEATURE = "plugin:math/time-line@1";
+var UNKNOWNS = ["end", "start", "duration"];
+var TIME_LINE_MAX_DURATION = DAY_MINUTES;
+var SIGNATURE22 = [
+  { name: "unknown", meaning: "what the question asks for: end (the start and the time taken are given), start (the end and the time taken are given) or duration (the start and the end are given: how long)", type: "choice", required: true, allowed: { choices: UNKNOWNS }, access: "hidden" },
+  { name: "start", meaning: "the start time, as the question writes it (2:45, 2:45 pm, 14:45)", type: "exact", required: false, allowed: { min: -DAY_MINUTES, max: 2 * DAY_MINUTES }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "duration"] } },
+  { name: "end", meaning: "the end time, as the question writes it", type: "exact", required: false, allowed: { min: -DAY_MINUTES, max: 2 * DAY_MINUTES }, access: "adjustable", required_when: { parameter: "unknown", in: ["start", "duration"] } },
+  { name: "duration", meaning: "the time taken, as the question writes it (35 min, 1 h 45 min, 1\u5C0F\u65F645\u5206)", type: "exact", required: false, allowed: { min: 0, max: TIME_LINE_MAX_DURATION }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "start"] } },
+  { name: "end_day", meaning: "whether the end is on the same day as the start or the next day (11:30 pm to 1:15 am is next)", type: "choice", required: false, allowed: { choices: ["same", "next"] }, access: "hidden", required_when: { parameter: "unknown", equals: "duration" } },
+  { name: "route", meaning: "next_hour jumps to the next whole hour first, then whole hours, then the minutes left; direct is one jump", type: "choice", required: false, default: "next_hour", allowed: { choices: ["next_hour", "direct"] }, access: "hidden" },
+  { name: "span", meaning: "times draws the line around the times; day draws the whole day, with noon and midnight", type: "choice", required: false, default: "times", allowed: { choices: ["times", "day"] }, access: "hidden" },
+  { name: "format", meaning: "12-hour or 24-hour time", type: "choice", required: false, default: "12", allowed: { choices: ["12", "24"] }, access: "hidden" },
+  { name: "reveal", meaning: "the unknown written; off, it is ? (the jumps are still drawn)", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "title", meaning: "the line's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
+  // The program's (§2, §8).
+  { name: "periods", meaning: "the program's: whether a time was written with a.m. or p.m. (the labels then write them)", type: "boolean", required: false, default: false, access: "hidden", program: true },
+  { name: "time_note", meaning: "the program's: what reading the times noted", type: "choice", required: false, default: "", allowed: { choices: ["", "period_unused", "end_after_start"] }, access: "hidden", program: true }
+];
+var unknownOf3 = (args) => UNKNOWNS.includes(String(args.unknown)) ? args.unknown : "end";
+var formatOf2 = (args) => args.format === "24" ? "24" : "12";
+var num = (value2, fallback = 0) => typeof value2 === "number" && Number.isFinite(value2) ? Math.round(value2) : fallback;
+function read2(args, fail4, at2) {
+  const out = { ...args };
+  const times4 = {};
+  for (const name of ["start", "end"]) {
+    const value2 = args[name];
+    if (typeof value2 !== "string")
+      continue;
+    const time = readTime(value2);
+    if (!time)
+      fail4(`${at2}/${name}`, `'${name}' is "${value2}": ${TIME_HOW_TO}`);
+    times4[name] = time;
+    out[name] = time.minutes;
+    if (time.period)
+      out.periods = true;
+    if (time.note)
+      out.time_note = time.note;
+  }
+  if (typeof args.duration === "string") {
+    const minutes = readDuration(args.duration);
+    if (minutes === void 0)
+      fail4(`${at2}/duration`, `'duration' is "${args.duration}": ${DURATION_HOW_TO}`);
+    if (minutes > TIME_LINE_MAX_DURATION)
+      fail4(`${at2}/duration`, `'duration' is ${writeDuration(minutes)}: a time line covers at most one day (24 h)`);
+    out.duration = minutes;
+  }
+  if (times4.end && unknownOf3(args) === "duration") {
+    if (args.end_day === "next")
+      out.end = num(out.end) + DAY_MINUTES;
+    else if (formatOf2(args) === "12" && !out.periods && typeof out.start === "number" && num(out.end) < num(out.start) && num(out.end) + 720 > num(out.start)) {
+      out.end = num(out.end) + 720;
+      out.time_note = "end_after_start";
+    }
+  }
+  return out;
+}
+function timeLineOf(args) {
+  const unknown = unknownOf3(args);
+  if (unknown === "end") {
+    const start2 = num(args.start), duration = num(args.duration);
+    return { unknown, start: start2, end: start2 + duration, duration };
+  }
+  if (unknown === "start") {
+    const end2 = num(args.end), duration = num(args.duration);
+    return { unknown, start: end2 - duration, end: end2, duration };
+  }
+  const start = num(args.start), end = num(args.end);
+  return { unknown, start, end, duration: end - start };
+}
+function timeJumps(start, end, route) {
+  if (end === start)
+    return [];
+  if (route === "direct" || end < start)
+    return [{ from: start, by: end - start }];
+  const jumps = [];
+  let at2 = start;
+  const nextHour = Math.ceil(at2 / 60) * 60;
+  if (nextHour > at2 && nextHour < end) {
+    jumps.push({ from: at2, by: nextHour - at2 });
+    at2 = nextHour;
+  }
+  const hours = Math.floor((end - at2) / 60) * 60;
+  if (hours > 0 && at2 % 60 === 0) {
+    jumps.push({ from: at2, by: hours });
+    at2 += hours;
+  }
+  if (end > at2)
+    jumps.push({ from: at2, by: end - at2 });
+  return jumps;
+}
+var TICK_UNITS = [60, 30, 15, 10, 5, 1];
+function timeTicks(values, from, to) {
+  const span3 = to - from;
+  const step = span3 <= 6 * 60 ? 60 : span3 <= 12 * 60 ? 120 : span3 <= 18 * 60 ? 180 : 360;
+  const fits = (unit6) => values.every((value2) => (value2 % unit6 + unit6) % unit6 === 0);
+  let unit5 = TICK_UNITS.find(fits) ?? 1;
+  while (span3 / unit5 > 120)
+    unit5 = TICK_UNITS[TICK_UNITS.indexOf(unit5) - 1] ?? 60;
+  if (unit5 > step)
+    unit5 = step;
+  return { step, subdivisions: Math.max(1, Math.round(step / unit5)) };
+}
+function planTimeFrame(values, span3, widen) {
+  const low = Math.min(...values), high = Math.max(...values);
+  const dayFrom = Math.floor(low / DAY_MINUTES) * DAY_MINUTES;
+  const dayTo = Math.max(dayFrom + DAY_MINUTES, Math.ceil(high / DAY_MINUTES) * DAY_MINUTES);
+  let min, max;
+  if (span3 === "day") {
+    min = dayFrom;
+    max = dayTo;
+  } else {
+    const room2 = Math.max(30, Math.round((high - low) / 4));
+    min = Math.max(dayFrom, Math.floor((low - room2) / 15) * 15);
+    max = Math.min(dayTo, Math.ceil((high + room2) / 15) * 15);
+  }
+  if (widen) {
+    min = Math.min(min, widen.min);
+    max = Math.max(max, widen.max);
+  }
+  const ticks = timeTicks(values, min, max);
+  return { range: { min, max }, ticks: { ...ticks, labels: "all" } };
+}
+var lessonValues = (args) => {
+  const line = timeLineOf(args);
+  return [line.start, line.end];
+};
+var spanOf = (args) => args.span === "day" ? "day" : "times";
+function settle22(args, previous, lesson) {
+  const own = lesson ?? args;
+  const values = lessonValues(own);
+  const records = [];
+  const before = previous;
+  const line = timeLineOf(own);
+  let frame;
+  if (!before)
+    frame = planTimeFrame(values, spanOf(own));
+  else if (values.every((value2) => value2 >= before.range.min && value2 <= before.range.max))
+    frame = { range: before.range, ticks: before.ticks };
+  else {
+    frame = planTimeFrame(values, spanOf(own), before.range);
+    records.push({ field: "range", from: structuredClone(before.range), to: structuredClone(frame.range), reason: "a time the lesson set lies off the line" });
+  }
+  const note = typeof own.time_note === "string" ? own.time_note : "";
+  if (note && before?.note !== note) {
+    records.push({ field: "time", from: { note: "" }, to: { note }, reason: note === "period_unused" ? "p.m. not used: the time is written on the 24-hour clock" : "no a.m. or p.m. written: the end is read as the time after the start" });
+  }
+  const swapped = line.duration < 0;
+  if (swapped && before?.swapped !== true) {
+    records.push({ field: "duration", from: { start: line.start, end: line.end }, to: { duration: line.duration }, reason: "the end is before the start on the same day: drawn as written, the time taken negative" });
+  }
+  return { frame: { ...frame, ...note ? { note } : {}, ...swapped ? { swapped: true } : {} }, records };
+}
+function limits22(args, frameJson, address) {
+  const frame = frameJson;
+  const { min, max } = frame.range;
+  const name = address.parameter.name;
+  if (name === "reveal")
+    return { type: "boolean" };
+  const line = timeLineOf(args);
+  const slider = (low, high) => high >= low ? { type: "number", min: low, max: high, step: 1 } : void 0;
+  if (line.unknown === "end") {
+    if (name === "start")
+      return slider(min, max - line.duration);
+    if (name === "duration")
+      return slider(1, Math.min(TIME_LINE_MAX_DURATION, max - line.start));
+  }
+  if (line.unknown === "start") {
+    if (name === "end")
+      return slider(min + line.duration, max);
+    if (name === "duration")
+      return slider(1, Math.min(TIME_LINE_MAX_DURATION, line.end - min));
+  }
+  if (line.unknown === "duration" && name === "start")
+    return line.end > line.start ? slider(min, line.end - 1) : slider(min, max);
+  if (line.unknown === "duration" && name === "end")
+    return line.end > line.start ? slider(line.start + 1, max) : slider(min, max);
+  return void 0;
+}
+function timeText(minutes, args) {
+  const day = dayOf(minutes);
+  const mark = day > 0 ? " {next_day}" : day < 0 ? " {day_before}" : "";
+  return `${markTime(minutes, formatOf2(args), args.periods === true)}${mark}`;
+}
+var withoutDayMark = (text6) => text6.replace(/ \{(next_day|day_before)\}/gu, "");
+function timeSentence(args, hide = false) {
+  const line = timeLineOf(args);
+  const time = (value2) => timeText(value2, args);
+  const unknown = (text6, which) => hide && line.unknown === which ? "?" : text6;
+  if (line.unknown === "start")
+    return `${time(line.end)} \u2212 ${writeDuration(line.duration)} = ${unknown(time(line.start), "start")}`;
+  if (line.unknown === "duration")
+    return `${time(line.end)} \u2212 ${time(line.start)} = ${unknown(writeDuration(line.duration), "duration")}`;
+  return `${time(line.start)} + ${writeDuration(line.duration)} = ${unknown(time(line.end), "end")}`;
+}
+function deriveTimeLine(args, frameJson) {
+  const frame = frameJson;
+  const line = timeLineOf(args);
+  const reveal = args.reveal !== false;
+  const jumps = timeJumps(line.start, line.end, String(args.route ?? "next_hour"));
+  const hideDuration = !reveal && line.unknown === "duration";
+  const numberJumps = jumps.map((jump, index) => ({
+    as: `j${index + 1}`,
+    from: jump.from,
+    by: jump.by,
+    label: hideDuration ? "?" : `${jump.by < 0 ? "" : "+"}${writeDuration(jump.by)}`
+  }));
+  const hidden = !reveal && line.unknown !== "duration" ? [line.unknown === "end" ? line.end : line.start] : [];
+  const unit5 = frame.ticks.step / frame.ticks.subdivisions;
+  const wide = frame.range.max - frame.range.min > 6 * 60;
+  const named = (value2, which) => (value2 % unit5 + unit5) % unit5 === 0 ? {} : { label: hidden.includes(value2) && line.unknown === which ? "?" : withoutDayMark(timeText(value2, args)) };
+  const points = [{ as: "start", value: line.start, ...named(line.start, "start") }, { as: "end", value: line.end, ...named(line.end, "end") }];
+  return {
+    line: {
+      ...typeof args.title === "string" ? { title: args.title } : {},
+      range: { ...frame.range },
+      ticks: { ...frame.ticks },
+      points,
+      jumps: numberJumps
+    },
+    view: {
+      // Room for every time the learner's sliders can make (§6): a line past six hours crowds its labels onto up to four
+      // rows; a line whose ticks are coarser than a minute can name two times between them (the sliders move a minute at
+      // a time). Read from the frame, which the learner never changes.
+      reserve: { lanes: 1, tick_rows: wide ? 4 : 2, name_rows: unit5 > 1 ? 2 : 1 },
+      time: { format: formatOf2(args), periods: args.periods === true, first: 0, ...spanOf(args) === "day" ? { day: true } : {} },
+      ...hidden.length ? { hidden } : {}
+    },
+    caption: timeSentence(args, !reveal)
+  };
+}
+function facts21(args) {
+  const line = timeLineOf(args);
+  const plain2 = (text6) => unmarkTimes(text6.replace(/ \{next_day\}/gu, " (next day)").replace(/ \{day_before\}/gu, " (the day before)"));
+  const jumps = timeJumps(line.start, line.end, String(args.route ?? "next_hour"));
+  const sentence = plain2(timeSentence(args));
+  return [
+    { name: "start", value: line.start, text: plain2(timeText(line.start, args)), meaning: "the start time" },
+    { name: "end", value: line.end, text: plain2(timeText(line.end, args)), meaning: "the end time" },
+    { name: "duration", value: line.duration, text: writeDuration(line.duration), meaning: "the time taken from the start to the end" },
+    ...jumps.map((jump, index) => ({ name: `landing_${index + 1}`, value: jump.from + jump.by, text: plain2(timeText(jump.from + jump.by, args)), meaning: `where jump ${index + 1} (${writeDuration(jump.by)}) lands` })),
+    { name: "sentence", value: sentence, text: sentence, meaning: "the times as an addition or subtraction" }
+  ];
+}
+function valueText2(args, _frame, address, value2) {
+  const name = address.parameter.name;
+  if (name === "duration")
+    return writeDuration(num(value2));
+  if (name !== "start" && name !== "end")
+    return void 0;
+  return timeText(num(value2), args);
+}
+var TIME_LINE_COMPONENT = {
+  id: TIME_LINE_COMPONENT_ID,
+  major: 1,
+  feature: TIME_LINE_COMPONENT_FEATURE,
+  plugin: { id: "math", version: CLOCKS_COINS_PLUGIN_VERSION },
+  meaning: "a time line from a start time to an end time with jumps to the next hour and then the minutes; given two of the start, the end and the time taken, the program works out the third",
+  signature: SIGNATURE22,
+  labels: { start: "\u5F00\u59CB", end: "\u7ED3\u675F", duration: "\u7ECF\u8FC7\u65F6\u95F4", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: () => true,
+  settle: settle22,
+  limits: limits22,
+  derive: deriveTimeLine,
+  written: {
+    read: read2,
+    text: (args, path) => {
+      if (path === "duration")
+        return writeDuration(num(args.duration));
+      if (path === "start" || path === "end")
+        return writeTime(num(args[path]), formatOf2(args), args.periods === true);
+      return void 0;
+    }
+  },
+  facts: facts21,
+  valueText: valueText2
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/coins-component.js
+var COINS_COMPONENT_ID = "math/coins";
+var COINS_COMPONENT_FEATURE = "plugin:math/coins@1";
+var CURRENCIES = ["USD", "CNY", "GBP"];
+var QUESTIONS2 = ["total", "make", "exchange", "change"];
+var COINS_LIMITS = Object.freeze({ count: 50, rows: 8, amount: 1e5, paid: 1e5 });
+var pieces = (coins, notes) => [...coins.map((value2) => ({ value: value2, kind: "coin" })), ...notes.map((value2) => ({ value: value2, kind: "note" }))];
+var DENOMINATIONS = Object.freeze({
+  USD: pieces([1, 5, 10, 25, 50], [100, 200, 500, 1e3, 2e3, 5e3, 1e4]),
+  CNY: pieces([1, 2, 5, 10, 50, 100], [500, 1e3, 2e3, 5e3, 1e4]),
+  GBP: pieces([1, 2, 5, 10, 20, 50, 100, 200], [500, 1e3, 2e3, 5e3])
+});
+var valuesOf4 = (currency) => DENOMINATIONS[currency].map((each) => each.value);
+var changeValues = (currency) => valuesOf4(currency).filter((value2) => currency !== "USD" || value2 !== 50 && value2 !== 200);
+var COIN_VALUES = Object.freeze([...new Set(Object.values(DENOMINATIONS).flatMap((list4) => list4.map((each) => each.value)))].sort((a, b) => a - b));
+var SIGNATURE23 = [
+  { name: "question", meaning: "what the question asks: total (how much the coins make), make (an amount made from the coins given), exchange (one coin or note traded for smaller ones) or change (the change when an amount is paid for a price)", type: "choice", required: true, allowed: { choices: QUESTIONS2 }, access: "hidden" },
+  { name: "currency", meaning: "the money: USD (cents and dollars), CNY (\u5206, \u89D2 and \u5143) or GBP (pence and pounds)", type: "choice", required: true, allowed: { choices: CURRENCIES }, access: "hidden" },
+  {
+    name: "coins",
+    meaning: "the coins and notes, one row for each kind: its value in the smallest unit (25 for 25\xA2, 50 for 5\u89D2, 100 for \xA31) and how many. For make, the kinds the learner makes the amount from (count 0 to start)",
+    type: "rows",
+    required: false,
+    allowed: { min_rows: 1, max_rows: COINS_LIMITS.rows },
+    access: "hidden",
+    required_when: { parameter: "question", in: ["total", "make"] },
+    rows: { fields: [
+      { name: "value", meaning: "the coin's or note's value in the smallest unit", type: "integer", required: true, allowed: { min: 1, max: 1e4, values: COIN_VALUES }, access: "hidden" },
+      { name: "count", meaning: "how many", type: "integer", required: true, allowed: { min: 0, max: COINS_LIMITS.count }, access: "adjustable" }
+    ] }
+  },
+  { name: "amount", meaning: "the amount to make, in the smallest unit (65 for 65\xA2, 125 for $1.25)", type: "integer", required: false, allowed: { min: 1, max: COINS_LIMITS.amount }, access: "hidden", required_when: { parameter: "question", equals: "make" } },
+  { name: "coin", meaning: "the coin or note traded, its value in the smallest unit", type: "integer", required: false, allowed: { min: 1, max: 1e4, values: COIN_VALUES }, access: "hidden", required_when: { parameter: "question", equals: "exchange" } },
+  { name: "into", meaning: "the smaller coin it is traded into, its value in the smallest unit (1\u5143 into 1\u89D2: coin 100, into 10)", type: "integer", required: false, allowed: { min: 1, max: 1e4, values: COIN_VALUES }, access: "hidden", required_when: { parameter: "question", equals: "exchange" } },
+  { name: "price", meaning: "the price, in the smallest unit (72 for 72\xA2, 325 for $3.25)", type: "integer", required: false, allowed: { min: 1, max: COINS_LIMITS.paid }, access: "hidden", required_when: { parameter: "question", equals: "change" } },
+  { name: "paid", meaning: "the amount paid, in the smallest unit (100 for $1, 500 for a $5 note)", type: "integer", required: false, allowed: { min: 1, max: COINS_LIMITS.paid }, access: "hidden", required_when: { parameter: "question", equals: "change" } },
+  { name: "reveal", meaning: "the answer shown: the total (total), the coins after the trade (exchange), or the change and its coins (change); off, the total is ?, the coin is not yet traded, and the change is ? with its coins not yet given. For make, the amount the learner has put out is always written", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "title", meaning: "the picture's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
+];
+var questionOf2 = (args) => QUESTIONS2.includes(String(args.question)) ? args.question : "total";
+var currencyOf = (args) => CURRENCIES.includes(String(args.currency)) ? args.currency : "USD";
+var whole5 = (value2, fallback = 0) => typeof value2 === "number" && Number.isFinite(value2) ? Math.round(value2) : fallback;
+var rowsOf10 = (args) => (Array.isArray(args.coins) ? args.coins : []).map((row) => ({ value: whole5(row.value), count: Math.max(0, whole5(row.count)) }));
+function denominationText(value2, currency) {
+  if (currency === "USD")
+    return value2 < 100 ? `${value2}\xA2` : `$${value2 / 100}`;
+  if (currency === "GBP")
+    return value2 < 100 ? `${value2}p` : `\xA3${value2 / 100}`;
+  if (value2 >= 100)
+    return `${value2 / 100}\u5143`;
+  return value2 >= 10 ? `${value2 / 10}\u89D2` : `${value2}\u5206`;
+}
+function coinRowLabel(value2, currency) {
+  if (currency !== "CNY")
+    return { key: "coins.*@coin", values: { label: denominationText(value2, currency) } };
+  if (value2 >= 100)
+    return { key: "coins.*@yuan", values: { label: String(value2 / 100) } };
+  return value2 >= 10 ? { key: "coins.*@jiao", values: { label: String(value2 / 10) } } : { key: "coins.*@fen", values: { label: String(value2) } };
+}
+function moneyWords(amount2, currency) {
+  if (currency !== "CNY")
+    return { source: moneyText(amount2, currency) };
+  const y = Math.floor(amount2 / 100), j = Math.floor(amount2 % 100 / 10), f = amount2 % 10;
+  const source = `${y ? "{y}\u5143" : ""}${j ? "{j}\u89D2" : ""}${f ? "{f}\u5206" : ""}` || "{y}\u5143";
+  return { source, values: { y, j, f } };
+}
+function coinWords(value2, currency) {
+  const row = coinRowLabel(value2, currency);
+  return row.key === "coins.*@coin" ? { source: row.values.label } : { source: `{label}${row.key.endsWith("yuan") ? "\u5143" : row.key.endsWith("jiao") ? "\u89D2" : "\u5206"}`, values: row.values };
+}
+function moneyText(amount2, currency, form = "short") {
+  const decimal2 = (value2) => value2 % 100 === 0 ? String(value2 / 100) : (value2 / 100).toFixed(2);
+  if (currency === "CNY") {
+    const yuan = Math.floor(amount2 / 100), jiao = Math.floor(amount2 % 100 / 10), fen = amount2 % 10;
+    const parts = `${yuan ? `${yuan}\u5143` : ""}${jiao ? `${jiao}\u89D2` : ""}${fen ? `${fen}\u5206` : ""}` || "0\u5143";
+    return form === "long" ? `${parts} = ${decimal2(amount2)}\u5143` : parts;
+  }
+  const small = currency === "USD" ? `${amount2}\xA2` : `${amount2}p`;
+  const big = `${currency === "USD" ? "$" : "\xA3"}${decimal2(amount2)}`;
+  if (form === "long")
+    return `${small} = ${big}`;
+  return amount2 < 100 ? small : big;
+}
+function fewest(amount2, values) {
+  const best = new Array(amount2 + 1).fill(Infinity);
+  const last = new Array(amount2 + 1).fill(0);
+  best[0] = 0;
+  for (let total = 1; total <= amount2; total += 1) {
+    for (const value2 of values) {
+      if (value2 <= total && best[total - value2] + 1 < best[total]) {
+        best[total] = best[total - value2] + 1;
+        last[total] = value2;
+      }
+    }
+  }
+  if (!Number.isFinite(best[amount2]))
+    return void 0;
+  const out = [];
+  for (let total = amount2; total > 0; total -= last[total])
+    out.push(last[total]);
+  return out.sort((a, b) => b - a);
+}
+function change(price, paid, currency) {
+  if (paid < price)
+    return { amount: 0, pieces: [], short: price - paid };
+  const amount2 = paid - price;
+  return { amount: amount2, pieces: amount2 ? fewest(amount2, changeValues(currency)) ?? [] : [], short: 0 };
+}
+function countUp(price, pieces2) {
+  const steps2 = [price];
+  for (const value2 of [...pieces2].sort((a, b) => a - b))
+    steps2.push(steps2[steps2.length - 1] + value2);
+  return steps2;
+}
+function trade(coin, into, currency) {
+  const smaller = valuesOf4(currency).filter((value2) => value2 < coin);
+  if (!smaller.length)
+    return { pieces: [coin], intoCount: 0, settled: "smallest" };
+  if (into >= coin)
+    return { pieces: fewest(coin, smaller) ?? [coin], intoCount: 0, settled: "into_not_smaller" };
+  const intoCount = Math.floor(coin / into);
+  const rest = coin - intoCount * into;
+  return { pieces: [...new Array(intoCount).fill(into), ...rest ? fewest(rest, smaller) ?? [] : []], intoCount };
+}
+function valid11(args) {
+  const currency = currencyOf(args);
+  const known3 = valuesOf4(currency);
+  const list4 = known3.map((value2) => denominationText(value2, currency)).join(", ");
+  const wrong = (value2) => `${value2} is not a ${currency} coin or note: its values in the smallest unit are ${known3.join(", ")} (${list4})`;
+  for (const row of rowsOf10(args))
+    if (!known3.includes(row.value))
+      return { reason: wrong(row.value) };
+  for (const name of ["coin", "into"]) {
+    if (typeof args[name] === "number" && !known3.includes(whole5(args[name])))
+      return { reason: `'${name}': ${wrong(whole5(args[name]))}` };
+  }
+  const values = rowsOf10(args).map((row) => row.value);
+  if (new Set(values).size !== values.length)
+    return { reason: "each kind of coin has one row: write its count once" };
+  return true;
+}
+function dependents6(args, changed) {
+  if (changed !== void 0 || questionOf2(args) !== "make" || typeof args.amount !== "number")
+    return { args, records: [] };
+  const currency = currencyOf(args);
+  const rows = rowsOf10(args);
+  const amount2 = whole5(args.amount);
+  const have = rows.map((row) => row.value);
+  if (fewest(amount2, have) || rows.length >= COINS_LIMITS.rows)
+    return { args, records: [] };
+  const added = valuesOf4(currency).filter((value2) => value2 <= amount2 && !have.includes(value2)).sort((a, b) => b - a).find((value2) => fewest(amount2, [...have, value2]));
+  if (added === void 0)
+    return { args, records: [] };
+  const coins = [...args.coins, { name: `r${rows.length + 1}`, value: added, count: 0 }];
+  return { args: { ...args, coins }, records: [{ field: "coins", from: { values: have }, to: { values: [...have, added] }, reason: `the coins given could not make ${moneyText(amount2, currency)}: ${denominationText(added, currency)} added` }] };
+}
+function settle23(args, previous, lesson) {
+  const own = lesson ?? args;
+  const records = [];
+  const before = previous ?? {};
+  const question = questionOf2(own);
+  const result = question === "change" ? change(whole5(own.price), whole5(own.paid), currencyOf(own)) : void 0;
+  const kinds = question === "exchange" ? 1 : result ? Math.max(1, new Set(result.pieces).size) : rowsOf10(own).length;
+  const columns = Math.max(kinds, typeof before.columns === "number" ? before.columns : 0);
+  if (result) {
+    if (result.short && before.short !== result.short) {
+      records.push({ field: "paid", from: { paid: whole5(own.paid) }, to: { change: 0 }, reason: `the amount paid is less than the price, by ${moneyText(result.short, currencyOf(own))}: there is no change` });
+    }
+    return { frame: { columns, ...result.short ? { short: result.short } : {} }, records };
+  }
+  if (questionOf2(own) === "exchange") {
+    const result2 = trade(whole5(own.coin), whole5(own.into), currencyOf(own));
+    if (result2.settled && before.settled !== result2.settled) {
+      records.push({ field: "into", from: { into: whole5(own.into) }, to: { pieces: result2.pieces }, reason: result2.settled === "smallest" ? "there is no smaller coin or note" : "the coin it is traded into is not smaller: traded into the fewest smaller coins" });
+    }
+    return { frame: { columns, ...result2.settled ? { settled: result2.settled } : {} }, records };
+  }
+  return { frame: { columns }, records };
+}
+function limits23(_args, _frame, address) {
+  if (address.parameter.name === "reveal")
+    return { type: "boolean" };
+  if (address.row?.field.name === "count")
+    return { type: "integer", min: 0, max: COINS_LIMITS.count };
+  return void 0;
+}
+var lookOf = (value2, currency) => DENOMINATIONS[currency].find((each) => each.value === value2)?.kind ?? "coin";
+function deriveCoins(args, frame) {
+  const currency = currencyOf(args);
+  const question = questionOf2(args);
+  const reveal = args.reveal !== false;
+  const room2 = typeof frame.columns === "number" ? frame.columns : 1;
+  const piece = (value2) => ({ value: value2, kind: lookOf(value2, currency), words: coinWords(value2, currency) });
+  const base = { picture: "coins", question, currency, room: room2, ...typeof args.title === "string" ? { label: args.title } : {} };
+  if (question === "exchange") {
+    const coin = whole5(args.coin);
+    const result = trade(coin, whole5(args.into), currency);
+    const kinds = [...new Set(result.pieces)].map((value2) => ({ ...piece(value2), count: result.pieces.filter((each) => each === value2).length }));
+    return { ...base, columns: [], exchange: { coin: piece(coin), pieces: kinds, traded: reveal } };
+  }
+  if (question === "change") {
+    const price = whole5(args.price), paid = whole5(args.paid);
+    const result = change(price, paid, currency);
+    const columns2 = [...new Set(result.pieces)].map((value2, index) => {
+      const count = result.pieces.filter((each) => each === value2).length;
+      return { row: index, ...piece(value2), count, amount: moneyWords(value2 * count, currency) };
+    });
+    return { ...base, columns: reveal ? columns2 : [], change: { paid: moneyWords(paid, currency), price: moneyWords(price, currency), amount: moneyWords(result.amount, currency), short: result.short > 0, given: reveal } };
+  }
+  const rows = rowsOf10(args);
+  const columns = rows.map((row, index) => ({ row: index, ...piece(row.value), count: row.count, ...question === "total" && !reveal ? {} : { amount: moneyWords(row.value * row.count, currency) } })).sort((a, b) => b.value - a.value);
+  const sum = rows.reduce((total, row) => total + row.value * row.count, 0);
+  if (question === "make") {
+    const target = whole5(args.amount);
+    return { ...base, columns, make: { built: moneyWords(sum, currency), target: moneyWords(target, currency), done: sum === target } };
+  }
+  return { ...base, columns, total: { ...reveal ? { words: moneyWords(sum, currency) } : {}, hidden: !reveal } };
+}
+function facts22(args) {
+  const currency = currencyOf(args);
+  const question = questionOf2(args);
+  if (question === "exchange") {
+    const coin = whole5(args.coin), into = whole5(args.into);
+    const result = trade(coin, into, currency);
+    const rest = result.settled ? [] : result.pieces.slice(result.intoCount);
+    return [
+      { name: "into_count", value: result.intoCount, text: String(result.intoCount), meaning: `how many ${denominationText(into, currency)} one ${denominationText(coin, currency)} is traded into` },
+      { name: "pieces", value: result.pieces.map((value2) => denominationText(value2, currency)).join(" + "), text: result.pieces.map((value2) => denominationText(value2, currency)).join(" + "), meaning: result.settled === "smallest" ? "there is no smaller coin or note" : "the coins and notes after the trade" },
+      ...rest.length ? [{ name: "rest", value: rest.map((value2) => denominationText(value2, currency)).join(" + "), text: rest.map((value2) => denominationText(value2, currency)).join(" + "), meaning: "what makes up the rest, in the fewest smaller coins" }] : []
+    ];
+  }
+  if (question === "change")
+    return changeFacts(whole5(args.price), whole5(args.paid), currency);
+  const rows = rowsOf10(args);
+  const sum = rows.reduce((total, row) => total + row.value * row.count, 0);
+  const each = rows.map((row) => ({ name: `amount_${row.value}`, value: row.value * row.count, text: moneyText(row.value * row.count, currency), meaning: `what the ${row.count} \xD7 ${denominationText(row.value, currency)} make` }));
+  if (question === "total")
+    return [{ name: "total", value: sum, text: moneyText(sum, currency, "long"), meaning: "how much the coins and notes make together" }, ...each];
+  const target = whole5(args.amount);
+  const best = fewest(target, valuesOf4(currency)) ?? [];
+  const given = fewest(target, rows.map((row) => row.value));
+  return [
+    { name: "target", value: target, text: moneyText(target, currency, "long"), meaning: "the amount to make" },
+    { name: "fewest", value: best.length, text: best.map((value2) => denominationText(value2, currency)).join(" + "), meaning: `the fewest coins and notes of the currency that make it (${best.length})` },
+    { name: "built", value: sum, text: moneyText(sum, currency, "long"), meaning: "the amount put out now" },
+    { name: "reachable", value: given !== void 0 ? "yes" : "no", text: given ? given.map((value2) => denominationText(value2, currency)).join(" + ") : `these coins cannot make ${moneyText(target, currency)}`, meaning: "the fewest of the coins given that make it, or that they cannot" }
+  ];
+}
+function changeFacts(price, paid, currency) {
+  const result = change(price, paid, currency);
+  const pieces2 = result.pieces.map((value2) => denominationText(value2, currency)).join(" + ");
+  const steps2 = countUp(price, result.pieces).map((value2) => moneyText(value2, currency)).join(" \u2192 ");
+  return [
+    { name: "price", value: price, text: moneyText(price, currency, "long"), meaning: "the price" },
+    { name: "paid", value: paid, text: moneyText(paid, currency, "long"), meaning: "the amount paid" },
+    result.short ? { name: "change", value: 0, text: `no change: the amount paid is ${moneyText(result.short, currency)} less than the price`, meaning: "the change" } : { name: "change", value: result.amount, text: moneyText(result.amount, currency, "long"), meaning: "the change: the amount paid take away the price" },
+    ...result.pieces.length ? [
+      { name: "change_coins", value: result.pieces.length, text: pieces2, meaning: `the change in the fewest coins and notes (${result.pieces.length})` },
+      { name: "count_up", value: steps2, text: steps2, meaning: "counting up from the price to the amount paid with the change's coins, smallest first" }
+    ] : []
+  ];
+}
+function tap2(args, _frame, piece) {
+  if (questionOf2(args) === "exchange")
+    return piece.kind === "trade" ? { path: "reveal", value: args.reveal === false } : void 0;
+  if (questionOf2(args) === "change")
+    return void 0;
+  const row = rowsOf10(args)[piece.place];
+  if (!row)
+    return void 0;
+  const path = `coins.r${piece.place + 1}.count`;
+  if (piece.kind === "add")
+    return row.count < COINS_LIMITS.count ? { path, value: row.count + 1 } : void 0;
+  if (piece.kind === "remove")
+    return row.count > 0 ? { path, value: row.count - 1 } : void 0;
+  return void 0;
+}
+var COINS_COMPONENT = {
+  id: COINS_COMPONENT_ID,
+  major: 1,
+  feature: COINS_COMPONENT_FEATURE,
+  plugin: { id: "math", version: CLOCKS_COINS_PLUGIN_VERSION },
+  meaning: "coins and notes of one currency in columns: counting a set, making an amount, trading a coin for smaller ones, or giving change, with the totals written",
+  signature: SIGNATURE23,
+  labels: { reveal: "\u5199\u51FA\u7B54\u6848", "reveal?question=exchange": "\u6362\u5F00", coins: "\u94B1", "coins.*@coin": "{label}", "coins.*@yuan": "{label}\u5143", "coins.*@jiao": "{label}\u89D2", "coins.*@fen": "{label}\u5206" },
+  // A row is named by its coin, never with a measure word (§14): 25¢, $1, 50p and £2 as written in every language;
+  // 1元, 5角 and 2分 in the host's words (1 yuan, 5 jiao, 2 fen).
+  rowLabel: (args, parameter, index) => parameter === "coins" ? coinRowLabel(rowsOf10(args)[index]?.value ?? 0, currencyOf(args)) : void 0,
+  valid: valid11,
+  dependents: dependents6,
+  settle: settle23,
+  limits: limits23,
+  derive: (args, frame) => deriveCoins(args, frame),
+  facts: facts22,
+  tap: tap2
+};
+
 // node_modules/octos-lesson-language/dist/packages/core/src/components.js
 var COMPONENT_KIND = "component";
 var SET_ACTION_OP = "lesson.parameter.set";
@@ -16067,7 +17036,11 @@ var FIRST_PARTY_COMPONENTS = Object.freeze([
   NUMBER_LINE_STEPS_COMPONENT,
   NUMBER_LINE_SKIPS_COMPONENT,
   NUMBER_LINE_POINTS_COMPONENT,
-  NUMBER_LINE_NAMES_COMPONENT
+  NUMBER_LINE_NAMES_COMPONENT,
+  // Clocks, time lines and coins (decision 0040): after every earlier component.
+  CLOCK_COMPONENT,
+  TIME_LINE_COMPONENT,
+  COINS_COMPONENT
 ]);
 var ROW_NAME = /^[a-z][a-z0-9_]{0,15}$/;
 var COMPONENT_REFERENCE = /^([a-z][a-z0-9_]*\/[a-z][a-z0-9_]*)@([1-9][0-9]*)$/;
@@ -16111,6 +17084,8 @@ function checkValue(parameter, value2, path, fail4) {
         fail4(path, `'${parameter.name}' is at least ${allowed.min}`);
       if (allowed.max !== void 0 && value2 > allowed.max)
         fail4(path, `'${parameter.name}' is at most ${allowed.max}`);
+      if (allowed.values !== void 0 && !allowed.values.includes(value2))
+        fail4(path, `'${parameter.name}' is one of ${allowed.values.join(", ")}`);
       return;
     }
     case "exact":
@@ -16310,8 +17285,8 @@ function dependentsOf(definition, args, changed, previous) {
 function callComponent(content, path = "content", fail4 = throwing, components) {
   const definition = componentDefinition(content.component, `${path}/component`, fail4, components);
   const checked = checkComponentArgs(definition, content.args, `${path}/args`, fail4);
-  const read = definition.written ? checkComponentArgs(definition, definition.written.read(checked, fail4, `${path}/args`), `${path}/args`, fail4) : checked;
-  const followed = dependentsOf(definition, read, void 0);
+  const read3 = definition.written ? checkComponentArgs(definition, definition.written.read(checked, fail4, `${path}/args`), `${path}/args`, fail4) : checked;
+  const followed = dependentsOf(definition, read3, void 0);
   const args = followed.args;
   const settled = definition.settle(args, void 0, args);
   const frame = settled.frame, records = [...followed.records, ...settled.records];
@@ -16382,21 +17357,21 @@ function parameterLimits(definition, card, path) {
   const address = parameterAddress(definition.signature, card.args, path);
   return definition.limits(card.args, card.frame, address);
 }
-function withinLimits(limits21, value2, parameter) {
-  if (limits21.type === "boolean")
+function withinLimits(limits24, value2, parameter) {
+  if (limits24.type === "boolean")
     return typeof value2 === "boolean";
-  if (limits21.type === "choice")
-    return typeof value2 === "string" && limits21.choices.includes(value2);
-  if (typeof value2 !== "number" || !Number.isFinite(value2) || value2 < limits21.min - 1e-9 || value2 > limits21.max + 1e-9)
+  if (limits24.type === "choice")
+    return typeof value2 === "string" && limits24.choices.includes(value2);
+  if (typeof value2 !== "number" || !Number.isFinite(value2) || value2 < limits24.min - 1e-9 || value2 > limits24.max + 1e-9)
     return false;
-  return limits21.type !== "integer" && parameter?.type !== "integer" || Number.isInteger(value2);
+  return limits24.type !== "integer" && parameter?.type !== "integer" || Number.isInteger(value2);
 }
-function onStep(limits21, value2) {
-  if (limits21.type !== "number" || !(limits21.step > 0))
+function onStep(limits24, value2) {
+  if (limits24.type !== "number" || !(limits24.step > 0))
     return true;
-  if (Math.abs(value2 - limits21.min) < 1e-9 || Math.abs(value2 - limits21.max) < 1e-9)
+  if (Math.abs(value2 - limits24.min) < 1e-9 || Math.abs(value2 - limits24.max) < 1e-9)
     return true;
-  const steps2 = (value2 - limits21.min) / limits21.step;
+  const steps2 = (value2 - limits24.min) / limits24.step;
   return Math.abs(steps2 - Math.round(steps2)) < 1e-6;
 }
 function effectiveValue(definition, args, address, frame) {
@@ -16418,8 +17393,8 @@ function componentTargetMet(card, path, value2, components = FIRST_PARTY_COMPONE
     value2 = heldValue(definition, card.args, address, value2);
   const current = effectiveValue(definition, card.args, address, card.frame);
   if (typeof current === "number" && typeof value2 === "number") {
-    const limits21 = definition.limits(card.args, card.frame, address);
-    const half = limits21?.type === "number" ? limits21.step / 2 : 0;
+    const limits24 = definition.limits(card.args, card.frame, address);
+    const half = limits24?.type === "number" ? limits24.step / 2 : 0;
     return Math.abs(current - value2) < half - 1e-9 || current === value2;
   }
   return current === value2;
@@ -16454,15 +17429,15 @@ function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPO
       return { code: "type", reason: error.message };
     }
   }
-  const limits21 = definition.limits(card.args, card.frame, address);
-  if (!limits21)
+  const limits24 = definition.limits(card.args, card.frame, address);
+  if (!limits24)
     return { code: "range", reason: `The learner cannot change '${address.path}' on this card` };
-  if (!withinLimits(limits21, value2, address.row?.field ?? address.parameter)) {
-    const span3 = limits21.type === "number" || limits21.type === "integer" ? `${limits21.min} to ${limits21.max}` : limits21.type === "choice" ? limits21.choices.join(", ") : "true or false";
+  if (!withinLimits(limits24, value2, address.row?.field ?? address.parameter)) {
+    const span3 = limits24.type === "number" || limits24.type === "integer" ? `${limits24.min} to ${limits24.max}` : limits24.type === "choice" ? limits24.choices.join(", ") : "true or false";
     return { code: "range", reason: `'${address.path}' can be set to ${span3} here, not ${JSON.stringify(value2)}` };
   }
-  if (!onStep(limits21, value2)) {
-    return { code: "step", reason: `'${address.path}' moves in steps of ${limits21.step} from ${limits21.min}; ${String(value2)} is between two` };
+  if (!onStep(limits24, value2)) {
+    return { code: "step", reason: `'${address.path}' moves in steps of ${limits24.step} from ${limits24.min}; ${String(value2)} is between two` };
   }
   const verdict = definition.valid(withParameter(card.args, address, value2));
   if (verdict !== true)
@@ -16515,8 +17490,8 @@ var BASE_TEN_TRADE_CARD = Object.freeze({
   places: BASE_TEN_TRADE_PLACES,
   validateContent: (raw, path, fail4) => validateBaseTenTradeContent(raw, path, fail4),
   state: baseTenMat,
-  apply: (mat, tap2) => {
-    const result = applyBaseTenTap(mat, tap2);
+  apply: (mat, tap3) => {
+    const result = applyBaseTenTap(mat, tap3);
     return result.ok ? { ok: true, state: result.mat } : result;
   },
   refusalText: (reason, place5, language) => baseTenRefusalText(reason, place5, language),
@@ -16713,7 +17688,7 @@ var PLACE_VALUE_CHART_CARD = Object.freeze({
   cardFields: ["target"],
   validateContent: (raw, path, fail4) => validatePlaceValueChartContent(raw, path, fail4),
   state: placeValueChartState,
-  apply: (state, tap2) => applyPlaceValueTap(state, { tap: tap2.kind, place: placeValueTapPlace(tap2.place) }),
+  apply: (state, tap3) => applyPlaceValueTap(state, { tap: tap3.kind, place: placeValueTapPlace(tap3.place) }),
   refusalText: (reason, _place, language) => placeValueRefusalText(reason, language === "zh-CN" ? "zh-CN" : "en-US"),
   language: placeValueLanguage,
   changes: (before, after) => placeValueChanges(before, after).map(({ place: place5, field, before: from, after: to }) => ({ place: placeValueTapIndex(place5), field, before: from, after: to })),
@@ -16813,15 +17788,15 @@ var PLACE_VALUE_TRADE_CARD = Object.freeze({
   fieldsAtOnce: true,
   validateContent: (raw, path, fail4) => validatePlaceValueTradeContent(raw, path, fail4),
   state: placeValueTradeState,
-  apply: (state, tap2) => {
-    const result = applyPlaceValueTradeTap(state, { tap: tap2.kind, place: placeValueTapPlace(tap2.place) });
+  apply: (state, tap3) => {
+    const result = applyPlaceValueTradeTap(state, { tap: tap3.kind, place: placeValueTapPlace(tap3.place) });
     return result.ok ? { ok: true, state: result.state } : { ok: false, reason: result.reason };
   },
   refusalText(reason, place5, language, state) {
     const lang = language === "zh-CN" ? "zh-CN" : "en-US";
-    const tap2 = TRADE_TAP_OF_REASON[reason];
-    if (state && tap2) {
-      const text6 = placeValueTradeRefusalText(state, { tap: tap2, place: placeValueTapPlace(place5) }, lang);
+    const tap3 = TRADE_TAP_OF_REASON[reason];
+    if (state && tap3) {
+      const text6 = placeValueTradeRefusalText(state, { tap: tap3, place: placeValueTapPlace(place5) }, lang);
       if (text6)
         return text6;
     }
@@ -16929,8 +17904,8 @@ var MAKE_TEN_CARD = Object.freeze({
   fieldsAtOnce: true,
   validateContent: (raw, path, fail4, options) => validateMakeTenContent(raw, path, fail4, options?.start ? { start: true } : {}),
   state: makeTenState,
-  apply: (state, tap2) => {
-    const result = applyMakeTenTap(state, { tap: tap2.kind, place: tap2.place });
+  apply: (state, tap3) => {
+    const result = applyMakeTenTap(state, { tap: tap3.kind, place: tap3.place });
     return result.ok ? { ok: true, state: result.state } : { ok: false, reason: result.reason };
   },
   refusalText(reason, _place, language, state) {
@@ -17047,15 +18022,15 @@ var PLACE_VALUE_TIMES_TEN_CARD = Object.freeze({
       fail4(`${path}/${rows.moved_once ? "moved_once" : "moved_twice"}`, "A card opens fresh: no row moved (moved_once and moved_twice are 0)");
   },
   state: placeValueTimesTenState,
-  apply: (state, tap2) => {
-    const result = applyPlaceValueTimesTenTap(state, { tap: tap2.kind, row: tap2.place });
+  apply: (state, tap3) => {
+    const result = applyPlaceValueTimesTenTap(state, { tap: tap3.kind, row: tap3.place });
     return result.ok ? { ok: true, state: result.state } : { ok: false, reason: result.reason };
   },
   refusalText(reason, place5, language, state) {
     const lang = language === "zh-CN" ? "zh-CN" : "en-US";
-    const tap2 = TIMES_TEN_TAP_OF_REASON[reason];
-    if (state && tap2) {
-      const text6 = placeValueTimesTenRefusalText(state, { tap: tap2, row: place5 }, lang);
+    const tap3 = TIMES_TEN_TAP_OF_REASON[reason];
+    if (state && tap3) {
+      const text6 = placeValueTimesTenRefusalText(state, { tap: tap3, row: place5 }, lang);
       if (text6)
         return text6;
     }
@@ -17192,8 +18167,8 @@ var PLACE_VALUE_COMPARE_CARD = Object.freeze({
   fieldsAtOnce: true,
   validateContent: (raw, path, fail4, options) => validatePlaceValueCompareContent(raw, path, fail4, options?.start ? { start: true } : {}),
   state: placeValueCompareState,
-  apply: (state, tap2) => {
-    const result = applyPlaceValueCompareTap(state, { tap: tap2.kind, place: tap2.place });
+  apply: (state, tap3) => {
+    const result = applyPlaceValueCompareTap(state, { tap: tap3.kind, place: tap3.place });
     return result.ok ? { ok: true, state: result.state } : { ok: false, reason: result.reason };
   },
   refusalText(reason, place5, language, state) {
@@ -17203,8 +18178,8 @@ var PLACE_VALUE_COMPARE_CARD = Object.freeze({
       return words2.refusal.demonstrating;
     if (!state)
       return reason === "not_decided" ? words2.lock : words2.other;
-    const tap2 = place5 >= 10 ? "sign" : reason === "not_same" ? "same" : reason === "no_judgement" ? "column" : "different";
-    return placeValueCompareRefusalText(state, { tap: tap2, place: place5 }, lang) || words2.other;
+    const tap3 = place5 >= 10 ? "sign" : reason === "not_same" ? "same" : reason === "no_judgement" ? "column" : "different";
+    return placeValueCompareRefusalText(state, { tap: tap3, place: place5 }, lang) || words2.other;
   },
   language: placeValueCompareLanguage,
   // The learner's fields are card-level: a change is named by the field, at the card's first place.
@@ -17456,8 +18431,9 @@ var MATH_PLUGIN_MANIFEST = {
   // fraction models, the components `math/fraction_parts@1`, `math/fraction_strips@1` and `math/hundred_grid@1`
   // (decision 0037); their lessons require player 0.26.0. 0.22.0: the number line family, the components
   // `math/number_line_steps@1`, `math/number_line_skips@1`, `math/number_line_points@1` and `math/number_line_names@1`
-  // (decision 0039); their lessons require player 0.26.0.
-  version: "0.22.0",
+  // (decision 0039); their lessons require player 0.26.0. 0.23.0: clocks, time lines and coins, the components
+  // `math/clock@1`, `math/time_line@1` and `math/coins@1` (decision 0040); their lessons require player 0.26.0.
+  version: "0.23.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.4.0" },
   ollCore: ">=0.10.0"
@@ -18061,15 +19037,15 @@ function requireCardAnswers(task, previous, path) {
   const own = previous.kind.answers?.(previous.state, previous.language);
   if (!own)
     return;
-  const read = (answer) => typeof answer === "string" ? parseNumericAnswer(answer)?.value : void 0;
+  const read3 = (answer) => typeof answer === "string" ? parseNumericAnswer(answer)?.value : void 0;
   if (task.completion.kind === "numeric_answer") {
-    const value2 = read(task.completion.answer);
+    const value2 = read3(task.completion.answer);
     if (value2 === void 0 || !own.values.includes(value2)) {
       fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/answer`, `The answer after this card's task is the card's own (${own.text}): ${own.values.join(" or ")}`);
     }
     return;
   }
-  const blanks = (task.completion.parts ?? []).flatMap((part) => "blank" in part && part.blank ? [read(part.blank.answer)] : []);
+  const blanks = (task.completion.parts ?? []).flatMap((part) => "blank" in part && part.blank ? [read3(part.blank.answer)] : []);
   if (blanks.length !== own.values.length || blanks.some((value2, i) => value2 !== own.values[i])) {
     fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/parts`, `The row after this card's task asks the card's own answers (${own.text}): ${own.values.length} blank${own.values.length === 1 ? "" : "s"}, ${own.values.join(" and ")}`);
   }
@@ -19409,14 +20385,14 @@ function validateSeriesPieces(curves, path) {
     const from = curve.from === void 0 ? -Infinity : curve.from, to = curve.to === void 0 ? Infinity : curve.to;
     if (typeof from !== "number" || typeof to !== "number")
       return;
-    const pieces = bySeries.get(curve.series) ?? [];
-    pieces.push({ index, from, to, fromClosed: curve.from_closed !== false, toClosed: curve.to_closed !== false });
-    bySeries.set(curve.series, pieces);
+    const pieces2 = bySeries.get(curve.series) ?? [];
+    pieces2.push({ index, from, to, fromClosed: curve.from_closed !== false, toClosed: curve.to_closed !== false });
+    bySeries.set(curve.series, pieces2);
   });
-  for (const pieces of bySeries.values()) {
-    pieces.sort((a, b) => a.from - b.from);
-    for (let i = 1; i < pieces.length; i += 1) {
-      const before = pieces[i - 1], piece = pieces[i];
+  for (const pieces2 of bySeries.values()) {
+    pieces2.sort((a, b) => a.from - b.from);
+    for (let i = 1; i < pieces2.length; i += 1) {
+      const before = pieces2[i - 1], piece = pieces2[i];
       if (piece.from < before.to || piece.from === before.to && piece.fromClosed && before.toClosed && Number.isFinite(piece.from)) {
         fail("OLL_INVALID_OPERATION_PAYLOAD", `${path}/content/curves/${piece.index}`, `Pieces of one function overlap: curves ${before.index} and ${piece.index} both cover x = ${Number.isFinite(piece.from) ? piece.from : before.to}`);
       }
@@ -19716,9 +20692,9 @@ function resolveLocal(registry, value2, path, allowedTypes = null) {
   return { alias, fragment, type: entry.type };
 }
 function validateAuthoringSchema(document2) {
-  const valid11 = validateAuthoringDocument(document2);
+  const valid12 = validateAuthoringDocument(document2);
   return {
-    valid: Boolean(valid11),
+    valid: Boolean(valid12),
     errors: (validateAuthoringDocument.errors ?? []).map((error) => ({
       instancePath: error.instancePath,
       schemaPath: error.schemaPath,
@@ -20182,13 +21158,13 @@ function validateAuthoringLesson(document2, resourceContext = null) {
           if (!result.ok) {
             fail("OLL_INVALID_OPERATION_PAYLOAD", `${beatPath}/actions/${actionIndex}`, `The card refuses this tap here: ${kind.refusalText(result.reason, place5)}`);
           }
-          for (const change of kind.changes(state, result.state)) {
-            const alias = variables.get(kind.fieldTarget(content, change.place, change.field));
+          for (const change2 of kind.changes(state, result.state)) {
+            const alias = variables.get(kind.fieldTarget(content, change2.place, change2.field));
             const declaration = (document2.lesson.variables ?? []).find((variable) => variable.as === alias);
-            if (change.after < declaration.min || change.after > declaration.max) {
-              fail("OLL_INVALID_OPERATION_PAYLOAD", `${beatPath}/actions/${actionIndex}`, `This tap would make ${alias} ${change.after}, outside ${declaration.min} to ${declaration.max}`);
+            if (change2.after < declaration.min || change2.after > declaration.max) {
+              fail("OLL_INVALID_OPERATION_PAYLOAD", `${beatPath}/actions/${actionIndex}`, `This tap would make ${alias} ${change2.after}, outside ${declaration.min} to ${declaration.max}`);
             }
-            playedValues[alias] = change.after;
+            playedValues[alias] = change2.after;
           }
         });
       }
@@ -20877,11 +21853,11 @@ function applyCanonicalAction(state, action) {
     if (!result.ok)
       fail("OLL_INVALID_EVENT", "action.tap", `The card refuses this tap: ${card.refusalText(result.reason, action.tap.place)}`);
     const bound = new Map((node.content.bindings ?? []).map((binding) => [binding.target, String(binding.expression).trim()]));
-    const values = Object.fromEntries(card.changes(before, result.state).map((change) => {
-      const alias = bound.get(card.fieldTarget(node.content, change.place, change.field));
+    const values = Object.fromEntries(card.changes(before, result.state).map((change2) => {
+      const alias = bound.get(card.fieldTarget(node.content, change2.place, change2.field));
       if (!alias)
-        fail("OLL_INVALID_EVENT", "action.target", `The card has no variable for ${change.field} of place ${change.place}`);
-      return [alias, change.after];
+        fail("OLL_INVALID_EVENT", "action.target", `The card has no variable for ${change2.field} of place ${change2.place}`);
+      return [alias, change2.after];
     }));
     Object.assign(state, setLessonVariables(state, values));
   } else if (action.op === SET_ACTION_OP) {
@@ -22192,14 +23168,14 @@ function buildGeometricRearrangement(input) {
   const recipe = rearrangementRecipe(construction, legA, legB);
   if (!recipe)
     throw new Error(`Unsupported geometric construction '${String(construction)}'`);
-  const facts20 = REARRANGEMENT_CONSTRUCTIONS[construction];
+  const facts23 = REARRANGEMENT_CONSTRUCTIONS[construction];
   const progressExpression = input.progress?.expression ?? "0";
   const progressInitial = input.progress?.initial ?? 0;
-  const pieces = recipe.pieces.map((piece, index) => ({ ...piece, role: `piece-${index + 1}` }));
+  const pieces2 = recipe.pieces.map((piece, index) => ({ ...piece, role: `piece-${index + 1}` }));
   const targetPoints = recipe.target.map(([x, y], index) => ({ as: `target-point-${index + 1}`, x, y, visible: false }));
   const points = [
     ...targetPoints,
-    ...pieces.flatMap((piece) => {
+    ...pieces2.flatMap((piece) => {
       const pose = {
         x: piece.start.x + (piece.end.x - piece.start.x) * progressInitial,
         y: piece.start.y + (piece.end.y - piece.start.y) * progressInitial,
@@ -22213,7 +23189,7 @@ function buildGeometricRearrangement(input) {
   ];
   const polygons = [
     { as: "target-shape", points: targetPoints.map((point) => point.as), tone: "neutral" },
-    ...pieces.map((piece) => ({
+    ...pieces2.map((piece) => ({
       as: piece.role,
       points: piece.points.map((_point, index) => `${piece.role}-point-${index + 1}`),
       label: piece.label,
@@ -22233,7 +23209,7 @@ function buildGeometricRearrangement(input) {
     segments.push({ as: "leg-a", from: "piece-1-point-1", to: "piece-1-point-2", style: "solid", label: "a" }, { as: "leg-b", from: "piece-1-point-1", to: "piece-1-point-3", style: "solid", label: "b" }, { as: "hypotenuse", from: "piece-1-point-2", to: "piece-1-point-3", style: "solid", label: "c" });
     if (construction === "right_triangle_square") {
       const marker = Math.min(legA, legB) * 0.12;
-      const pose = pieces[0].start;
+      const pose = pieces2[0].start;
       for (const [index, point] of [[marker, 0], [marker, marker], [0, marker]].entries()) {
         const [x, y] = transformedPoint(point, pose);
         points.push({ as: `right-angle-point-${index + 1}`, x, y, visible: false });
@@ -22241,7 +23217,7 @@ function buildGeometricRearrangement(input) {
       segments.push({ as: "right-angle-1", from: "right-angle-point-1", to: "right-angle-point-2", style: "solid" }, { as: "right-angle-2", from: "right-angle-point-2", to: "right-angle-point-3", style: "solid" });
     }
   }
-  const bindings = input.progress ? pieces.flatMap((piece) => piece.points.flatMap(([localX, localY], pointIndex) => {
+  const bindings = input.progress ? pieces2.flatMap((piece) => piece.points.flatMap(([localX, localY], pointIndex) => {
     const translateX = linearExpression(piece.start.x, piece.end.x, progressExpression);
     const translateY = linearExpression(piece.start.y, piece.end.y, progressExpression);
     const angle = linearExpression(piece.start.angle ?? 0, piece.end.angle ?? 0, progressExpression);
@@ -22260,7 +23236,7 @@ function buildGeometricRearrangement(input) {
   }
   const endpointPoints = [
     ...recipe.target,
-    ...pieces.flatMap((piece) => [piece.start, piece.end].flatMap((pose) => piece.points.map((point) => transformedPoint(point, pose))))
+    ...pieces2.flatMap((piece) => [piece.start, piece.end].flatMap((pose) => piece.points.map((point) => transformedPoint(point, pose))))
   ];
   const xs = endpointPoints.map((point) => point[0]);
   const ys = endpointPoints.map((point) => point[1]);
@@ -22269,7 +23245,7 @@ function buildGeometricRearrangement(input) {
   const geometry = {
     // A fixed recipe owns its name just as it owns its shapes and proof.
     title: recipe.title,
-    caption: facts20.caption,
+    caption: facts23.caption,
     axes: {
       x: { min: Math.min(...xs) - margin, max: Math.max(...xs) + margin },
       y: { min: Math.min(...ys) - margin, max: Math.max(...ys) + margin },
@@ -22287,7 +23263,7 @@ function buildGeometricRearrangement(input) {
       whole: base,
       target_shape: `${base}#target-shape`,
       outer_square: `${base}#target-shape`,
-      ...Object.fromEntries(pieces.map((piece, index) => [`piece_${index + 1}`, `${base}#${piece.role}`])),
+      ...Object.fromEntries(pieces2.map((piece, index) => [`piece_${index + 1}`, `${base}#${piece.role}`])),
       central_area: `${base}#${construction === "right_triangle_square" ? "central-area" : "target-shape"}`,
       ...construction !== "square_area_identity" ? { leg_a: `${base}#leg-a`, leg_b: `${base}#leg-b`, hypotenuse: `${base}#hypotenuse` } : {},
       ...input.progress ? { primary_control: base } : {}
@@ -22849,7 +23825,7 @@ function buildFigure(input) {
       bindings.push({ target, expression });
     return start;
   };
-  for (const { entry, written: written2, path, whole: whole6 } of placed) {
+  for (const { entry, written: written2, path, whole: whole7 } of placed) {
     if (entry.construction) {
       const [startX, startY] = placeAt2(entry, initial);
       written2.x = round12(startX);
@@ -22863,8 +23839,8 @@ function buildFigure(input) {
       }
       continue;
     }
-    written2.x = round12(bind(`${entry.alias}.x`, entry.x, whole6 ? path : `${path}.x`));
-    written2.y = round12(bind(`${entry.alias}.y`, entry.y, whole6 ? path : `${path}.y`));
+    written2.x = round12(bind(`${entry.alias}.x`, entry.x, whole7 ? path : `${path}.x`));
+    written2.y = round12(bind(`${entry.alias}.y`, entry.y, whole7 ? path : `${path}.y`));
   }
   const geometrySegments = segments.map((segment, index) => {
     const path = `segments[${index}]`;
@@ -23740,10 +24716,10 @@ function buildPlaceValueTimesTen(input) {
   if ("fault" in found)
     throw new Error(placeValueTimesTenFaultText(found.fault, amountIn, targetIn));
   if (input.shape && input.start !== void 0) {
-    const read = placeValueTimesTenProblem(amountIn, targetIn, input.start);
-    if ("fault" in read)
-      throw new Error(placeValueTimesTenFaultText(read.fault, amountIn, targetIn));
-    if (read.start !== found.start)
+    const read3 = placeValueTimesTenProblem(amountIn, targetIn, input.start);
+    if ("fault" in read3)
+      throw new Error(placeValueTimesTenFaultText(read3.fault, amountIn, targetIn));
+    if (read3.start !== found.start)
       throw new Error(placeValueTimesTenFaultText("not_same_shape", amountIn, targetIn));
   }
   const problem = found;
@@ -23816,6 +24792,14 @@ function buildPlaceValueCompare(input) {
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-form.js
 var NUMBER_LINE_FORM_LIMITS = { span: 40, subdivisions: NUMBER_LINE_LIMITS.subdivisions, moves: 3 };
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/time-coins-plan.js
+var COINS_DRAWN = 10;
+var PIECE_STEP = 12;
+var BUTTON_R = 16;
+var COLUMN_MIN = 4 * BUTTON_R + 18;
+var PILE_HEIGHT = (COINS_DRAWN - 1) * PIECE_STEP + 56;
+var CHANGE_HEIGHT = 2 * (56 + 6);
+
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-plan.js
 var COUNTERS_WIDTH = 560;
 var GROUPS_BOX = { x: 8, y: 8, width: COUNTERS_WIDTH - 16, height: 300 };
@@ -23839,6 +24823,52 @@ var FRACTION_WORDS = {
   fractionParts: "\u5206\u6570",
   fractionStrips: "\u5206\u6570\u6761",
   hundredGrid: "\u767E\u683C\u56FE"
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/time-coins-view.js
+var TIME_COINS_WORDS = {
+  clock: "\u949F\u9762",
+  coins: "\u94B1\u5E01",
+  past: "\u8FC7",
+  to: "\u5DEE",
+  am: "\u4E0A\u5348{time}",
+  pm: "\u4E0B\u5348{time}",
+  noonTime: "\u4E2D\u5348{time}",
+  midnightTime: "\u5348\u591C{time}",
+  // The hour after midnight in Chinese is 凌晨0:30, 凌晨0时30分 (English 12:30 am, half past twelve am); the hour after
+  // noon is 中午12:30, with noonTime's text (owner, 2026-12-11).
+  earlyTime: "\u51CC\u66680:{mm}",
+  earlyWords: "\u51CC\u6668{time}",
+  // The Chinese forms are the school form 几时几分 (owner, 2026-12-10), as the facts write it; each has its own source
+  // text so the English one is its own (quarter past three, twenty to four). {mm} is the minutes as {m} is.
+  oclock: "{h}\u65F6",
+  quarterPast: "{h}\u65F615\u5206",
+  halfPast: "{h}\u65F630\u5206",
+  quarterTo: "{h}\u65F645\u5206",
+  minutesPast: "{h}\u65F6{m}\u5206",
+  minutesTo: "{h}\u65F6{mm}\u5206",
+  // The angle between the hands (owner, 2026-12-11): its degrees under the time, ? while they are the hidden answer.
+  angle: "\u5939\u89D2 {degrees}",
+  // How far a hand turns (owner, 2026-12-11): its degrees, and the time taken on the line above.
+  turned: "\u8F6C\u4E86 {degrees}",
+  hoursMinutes: "{h}\u5C0F\u65F6{m}\u5206\u949F",
+  hours: "{h}\u5C0F\u65F6",
+  minutes: "{m}\u5206\u949F",
+  total: "\u4E00\u5171 {amount}",
+  made: "\u51D1\u51FA {built}\uFF0C\u8981\u51D1 {target}",
+  add: "\u52A0\u4E00\u4E2A {coin}",
+  remove: "\u62FF\u8D70\u4E00\u4E2A {coin}",
+  trade: "\u6362\u5F00 {coin}",
+  // The change (owner, 2026-12-11): the amount paid take away the price; ? while it is the hidden answer.
+  change: "\u627E\u56DE {paid} \u2212 {price} = {change}",
+  times: "\xD7 {n}",
+  yuan: "{y}\u5143",
+  jiao: "{j}\u89D2",
+  fen: "{f}\u5206",
+  yuanJiao: "{y}\u5143{j}\u89D2",
+  yuanFen: "{y}\u5143{f}\u5206",
+  jiaoFen: "{j}\u89D2{f}\u5206",
+  yuanJiaoFen: "{y}\u5143{j}\u89D2{f}\u5206"
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-view.js
@@ -23868,7 +24898,9 @@ var NAMES = {
   ratio_table: TAPE_WORDS.ratioTable,
   fraction_parts: FRACTION_WORDS.fractionParts,
   fraction_strips: FRACTION_WORDS.fractionStrips,
-  hundred_grid: FRACTION_WORDS.hundredGrid
+  hundred_grid: FRACTION_WORDS.hundredGrid,
+  clock: TIME_COINS_WORDS.clock,
+  coins: TIME_COINS_WORDS.coins
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-tokens.js
@@ -24327,12 +25359,12 @@ function guarded(bars, first, refuse3) {
     }
   return bars;
 }
-function pieceBars(pieces, want, path) {
-  for (const piece of pieces)
+function pieceBars(pieces2, want, path) {
+  for (const piece of pieces2)
     checkPlotFormula(piece.tokens, `${path}.marks`);
   const bars = [];
   if (want.domain) {
-    for (const piece of pieces) {
+    for (const piece of pieces2) {
       const tree = treeOf(piece.tokens);
       const shape = tree === void 0 ? void 0 : shapeOf(piece.tokens, tree);
       const definedEverywhere = polynomialOf(piece.tokens, 9) !== void 0 || shape?.family === "sinusoid" || shape?.family === "exponential" && (shape.base === void 0 || shape.base.value !== void 0 && shape.base.value > 0);
@@ -24340,10 +25372,10 @@ function pieceBars(pieces, want, path) {
         throw new PlotDerivationRefusal(`${path}.marks`, "the domain mark of a piecewise function is derived only when every piece is a polynomial, a sine or cosine, or an exponential with a base above 0; leave it out of marks and do not narrate it");
       }
     }
-    bars.push(...join(pieces).map((span3) => toBar("x", span3)));
+    bars.push(...join(pieces2).map((span3) => toBar("x", span3)));
   }
   if (want.range) {
-    const images = pieces.map((piece) => {
+    const images = pieces2.map((piece) => {
       const p = polynomialOf(piece.tokens);
       if (!p || degreeOf(p) > 1 || p.some((scalar) => scalar.value === void 0)) {
         throw new PlotDerivationRefusal(`${path}.marks`, "the range mark of a piecewise function is derived only when every piece is a line or a constant; leave it out of marks and do not narrate it");
@@ -24708,7 +25740,7 @@ function buildFunctionPlot(input) {
 }
 
 // src/rearrangement.ts
-var REARRANGEMENT_MODEL_GUIDANCE = "\u91CD\u6392\u8FDB\u5EA6\uFF0C\u4E0D\u6539\u8FB9\u957F\uFF1B" + Object.entries(REARRANGEMENT_CONSTRUCTIONS).map(([name, facts20]) => `${name}\uFF1A${facts20.catalog}`).join("\uFF1B") + "\u3002\u9762\u79EF\u53EA\u6BD4\u8F83\u7AEF\u70B9\u3002";
+var REARRANGEMENT_MODEL_GUIDANCE = "\u91CD\u6392\u8FDB\u5EA6\uFF0C\u4E0D\u6539\u8FB9\u957F\uFF1B" + Object.entries(REARRANGEMENT_CONSTRUCTIONS).map(([name, facts23]) => `${name}\uFF1A${facts23.catalog}`).join("\uFF1B") + "\u3002\u9762\u79EF\u53EA\u6BD4\u8F83\u7AEF\u70B9\u3002";
 
 // src/plugins/plot-mark-names.ts
 var PLOT_MARKS2 = ["intercepts", "vertex", "symmetry_axis", "slope_triangle", "domain", "range"];
@@ -25055,10 +26087,10 @@ function compareNumeralOf(text6) {
   if (written2.includes(",") && !/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/u.test(written2)) {
     return { fault: `"${text6}" is not a number the card writes: a comma only groups thousands before the point (7,284; 0.7, never 0,7)` };
   }
-  const read = placeValueCompareParse(written2);
-  if (!read) return { fault: `"${text6}" is not a number the card writes: digits, at most seven before the point (0 to 9,999,999.999)` };
-  if (read.value === void 0) return { fault: `"${text6}" has ${read.dec} decimals: the card writes at most three (thousandths)` };
-  return { value: read.value, dec: read.dec };
+  const read3 = placeValueCompareParse(written2);
+  if (!read3) return { fault: `"${text6}" is not a number the card writes: digits, at most seven before the point (0 to 9,999,999.999)` };
+  if (read3.value === void 0) return { fault: `"${text6}" has ${read3.dec} decimals: the card writes at most three (thousandths)` };
+  return { value: read3.value, dec: read3.dec };
 }
 function compareQuestionOf(value2) {
   const question = value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : void 0;
@@ -25113,12 +26145,12 @@ function compareWordsGiveAnswer(words2, practice) {
     "=": ["=", "equals", "is equal to", "is the same as", "\u7B49\u4E8E", "(?:\u548C|\u4E0E|\u8DDF|\u540C)\\s*Q\\s*(?:\u662F)?\\s*(?:\u4E00\u6837\u5927|\u4E00\u6837|\u76F8\u7B49|\u76F8\u540C)", "and\\s*Q\\s*are\\s*(?:equal|the same)"]
   };
   const valueOf3 = (value2) => {
-    const whole6 = Math.floor(value2 / 1e3), frac = String(value2 % 1e3).padStart(3, "0").replace(/0+$/u, "");
-    return `${whole6}${frac ? `\\.${frac}0*` : "(?:\\.0+)?"}`;
+    const whole7 = Math.floor(value2 / 1e3), frac = String(value2 % 1e3).padStart(3, "0").replace(/0+$/u, "");
+    return `${whole7}${frac ? `\\.${frac}0*` : "(?:\\.0+)?"}`;
   };
   const x = practice.a, y = practice.b;
-  const num = (value2) => `(?<!\\d)(?<!\\d\\.)${valueOf3(value2)}(?!\\d)(?!\\.\\d)`;
-  const said = (p, sign, q) => between[sign].some((part) => (part.includes("Q") ? new RegExp(`${num(p)}\\s*${part.replace("Q", num(q))}`, "iu") : new RegExp(`${num(p)}\\s*(?:${part})\\s*${num(q)}`, "iu")).test(text6));
+  const num2 = (value2) => `(?<!\\d)(?<!\\d\\.)${valueOf3(value2)}(?!\\d)(?!\\.\\d)`;
+  const said = (p, sign, q) => between[sign].some((part) => (part.includes("Q") ? new RegExp(`${num2(p)}\\s*${part.replace("Q", num2(q))}`, "iu") : new RegExp(`${num2(p)}\\s*(?:${part})\\s*${num2(q)}`, "iu")).test(text6));
   return said(x, practice.relation, y) || said(y, flip[practice.relation], x);
 }
 
@@ -26224,7 +27256,11 @@ var ROUTE_B_COMPONENTS = [
   "math/number_line_steps@1",
   "math/number_line_skips@1",
   "math/number_line_points@1",
-  "math/number_line_names@1"
+  "math/number_line_names@1",
+  // Clocks, time lines and coins (Phase 2B-6a, OLL decision 0040).
+  "math/clock@1",
+  "math/time_line@1",
+  "math/coins@1"
 ];
 var ROUTE_B_NAMES = {
   "shared/bar_chart@1": "bar_chart",
@@ -26246,7 +27282,10 @@ var ROUTE_B_NAMES = {
   "math/number_line_steps@1": "number_line_steps",
   "math/number_line_skips@1": "number_line_skips",
   "math/number_line_points@1": "number_line_points",
-  "math/number_line_names@1": "number_line_names"
+  "math/number_line_names@1": "number_line_names",
+  "math/clock@1": "clock",
+  "math/time_line@1": "clock_duration",
+  "math/coins@1": "coins"
 };
 var GUIDES = {
   "shared/bar_chart@1": "\u6761\u5F62\u56FE\uFF1A\u8BFE\u7ED9\u51FA\u5404\u7C7B\u522B\u548C\u5B83\u4EEC\u7684\u503C\uFF0C\u6BCF\u7C7B\u4E00\u6839\u6761\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u6839\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u6BCF\u6839\u6761\u7684\u6570\u3001\u5E73\u5747\u6570\u548C\u4E2D\u4F4D\u6570\uFF0C\u4EE5\u53CA\u5404\u7C7B\u7684\u503C\u5217\u6210\u7684\u8868\u683C\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u6839\u6761\u7684\u503C\u3001\u753B\u51FA\u7684\u6761\u6570\uFF0C\u6216\u663E\u793A\u54EA\u4E9B\u6807\u8BB0\u548C\u8868\u683C\u3002",
@@ -26268,7 +27307,10 @@ var GUIDES = {
   "math/number_line_steps@1": "\u6570\u8F74\u5206\u6B65\uFF1A\u4E00\u6761\u6570\u8F74\u4E0A\u4ECE\u8D77\u70B9\u8D70\u4E00\u5230\u56DB\u6B65\uFF0C\u6BCF\u6B65\u81EA\u5DF1\u7684\u6570\uFF08moves \u7684\u5404\u884C\uFF1Aby \u6B63\u6570\u662F\u52A0\u3001\u8D1F\u6570\u662F\u51CF\uFF0C\u4E0D\u4E3A 0\uFF1Blabel \u662F\u8FD9\u4E00\u6B65\u7684\u540D\u5B57\uFF0C\u5982\u300C\u6574\u5341\u300D\uFF0C\u4E0D\u5199\u65F6\u7A0B\u5E8F\u5199\u51FA +5\u3001\u22123\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\u6570\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u548C\u5404\u6B65\uFF0838 + 5\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u5404\u4E2A\u843D\u70B9\u548C\u7EC8\u70B9\uFF1Bstart \u65F6\u9898\u76EE\u7ED9\u7EC8\u70B9\u548C\u5404\u6B65\uFF08? + 3 = 8\uFF09\uFF0C\u7A0B\u5E8F\u5012\u7740\u7B97\u8D77\u70B9\uFF1Bmove \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u548C\u7EC8\u70B9\uFF08\u4ECE 5 \u6570\u5230 12\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u8FD9\u4E00\u6B65\uFF0C\u4E0D\u5199 moves\uFF1Bstart \u5C5E\u4E8E end \u548C move\uFF0Cend \u5C5E\u4E8E start \u548C move\uFF0Cmoves \u5C5E\u4E8E end \u548C start\uFF1Bvia \u662F next_ten \u65F6\u8D8A\u8FC7\u6574\u5341\u7684\u4E00\u6B65\u753B\u6210\u4E24\u8DF3\uFF0C\u5148\u5230\u8FD9\u4E2A\u6574\u5341\u518D\u8DF3\u5269\u4E0B\u7684\uFF0838 + 5 \u753B\u6210 38 \u2192 40 \u2192 43\uFF09\uFF0Cnext_whole \u65F6\u5728\u6574\u6570\u5904\u4E00\u6837\u62C6\uFF0C\u62C6\u5F00\u7684\u4E24\u8DF3\u7531\u7A0B\u5E8F\u7B97\uFF1Bstart\u3001end \u548C by \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0838\u3001-3\u30010.75\u30013/4\u30011 3/4\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\u523B\u5EA6\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1B\u56FE\u4E0B\u5199\u51FA\u7B97\u5F0F\uFF0838 + 2 + 3 = 43\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u6570\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u843D\u70B9\u3001\u7EC8\u70B9\u548C\u7B97\u5F0F\uFF1Bshown \u662F\u753B\u51FA\u524D\u51E0\u6B65\uFF080 \u5230\u6B65\u6570\uFF09\uFF0C\u4E0D\u5199\u65F6\u5168\u90E8\u753B\u51FA\uFF1B\u7EBF\u6309\u5168\u90E8\u7684\u6B65\u5B9A\u5927\u5C0F\uFF0C\u6240\u4EE5 shown \u53D8\u65F6\u5361\u7247\u5927\u5C0F\u4E0D\u53D8\uFF0C\u6CA1\u753B\u5B8C\u65F6\u53EA\u753B\u5230\u5DF2\u8DF3\u5230\u7684\u70B9\uFF0C\u4E0D\u753B\u7EC8\u70B9\uFF1B\u7B49\u8DDD\u7684\u8DF3\uFF083 \u8DF3\u6BCF\u8DF3 4\uFF09\u7528 number_line_skips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8D77\u70B9\u3001\u7EC8\u70B9\u3001\u6BCF\u4E00\u6B65\u7684\u6570\u3001\u753B\u51FA\u51E0\u6B65\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/number_line_skips@1": "\u6570\u8F74\u7B49\u8DDD\u8DF3\uFF1A\u4ECE\u8D77\u70B9\uFF08start\uFF0C\u9ED8\u8BA4 0\uFF09\u4E00\u8DF3\u4E00\u8DF3\u7B49\u8DDD\u5730\u8DF3\uFF0C\u6BCF\u8DF3 size\uFF08\u5927\u4E8E 0\uFF09\uFF0C\u8DF3 count \u6B21\uFF081 \u5230 24\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\u6570\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u6BCF\u8DF3\u591A\u5C11\u548C\u8DF3\u51E0\u6B21\uFF084 \u8DF3\u6BCF\u8DF3 3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u7EC8\u70B9\u548C\u6BCF\u4E2A\u843D\u70B9\uFF0Cdirection \u5199\u5F80\u524D\uFF08forward\uFF0C\u52A0\uFF09\u8FD8\u662F\u5F80\u56DE\uFF08back\uFF0C\u51CF\uFF09\uFF1Bcount \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u3001\u7EC8\u70B9\u548C\u6BCF\u8DF3\u591A\u5C11\uFF08\u4ECE 0 \u5230 12 \u6BCF\u8DF3 3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u8DF3\u51E0\u6B21\uFF0C\u7EC8\u70B9\u4E0D\u662F\u6574\u8DF3\u65F6\u753B\u51FA\u6574\u8DF3\u518D\u753B\u5269\u4E0B\u7684\u4E00\u6BB5\uFF0C\u5199\u51FA\u4F59\u6570\uFF0814 \xF7 3 = 4 \u4F59 2\uFF09\uFF0C\u7EC8\u70B9\u5728\u8D77\u70B9\u5DE6\u8FB9\u65F6\u5F80\u56DE\u8DF3\uFF1Bsize \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u3001\u7EC8\u70B9\u548C\u8DF3\u51E0\u6B21\uFF0812 \u5206 4 \u8DF3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u6BCF\u8DF3\u591A\u5C11\uFF0C\u4E0D\u662F\u6574\u6570\u65F6\u7167\u6837\u51C6\u786E\u5730\u7B97\uFF087 \u5206 3 \u8DF3\u6BCF\u8DF3 7/3\uFF09\uFF0C\u523B\u5EA6\u8DDF\u7740\u8FD9\u4E2A\u6570\uFF1Bsize \u5C5E\u4E8E end \u548C count\uFF0Ccount \u5C5E\u4E8E end \u548C size\uFF0Cend \u5C5E\u4E8E count \u548C size\uFF0Cdirection \u53EA\u5C5E\u4E8E end\uFF1Bstart\u3001size \u548C end \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0812\u30010.5\u30012/3\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\u523B\u5EA6\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1B\u56FE\u4E0B\u5199\u51FA\u4E58\u6CD5\u6216\u9664\u6CD5\uFF084 \xD7 3 = 12\u300112 \xF7 3 = 4\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u6570\u5199\u6210\u300C?\u300D\uFF0C\u8DF3\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u843D\u70B9\u3001\u7EC8\u70B9\u3001\u8DF3\u7684\u6B21\u6570\u3001\u6BCF\u8DF3\u591A\u5C11\u548C\u4F59\u6570\uFF1B\u6BCF\u6B65\u4E0D\u4E00\u6837\u7684\u8DEF\u7EBF\u7528 number_line_steps\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8D77\u70B9\u3001\u6BCF\u8DF3\u591A\u5C11\u3001\u8DF3\u51E0\u6B21\u3001\u7EC8\u70B9\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/number_line_points@1": "\u6570\u8F74\u4E0A\u7684\u51E0\u4E2A\u6570\uFF1A\u4E24\u5230\u516B\u4E2A\u6570\u5404\u753B\u4E00\u4E2A\u70B9\u5728\u540C\u4E00\u6761\u6570\u8F74\u4E0A\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF08-3\u30010.37\u30011/2\u30011 3/4\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u4EBA\u540D\u6216\u300C\u4E0D\u53EF\u80FD\u300D\uFF0C\u5199\u5728\u70B9\u4E0A\uFF0C\u4E0D\u5199\u65F6\u5199\u8FD9\u4E2A\u6570\uFF09\uFF1B\u6570\u53EF\u4EE5\u662F\u6574\u6570\u3001\u5C0F\u6570\u3001\u5206\u6570\u6216\u8D1F\u6570\uFF0C\u5355\u4F4D\u53EF\u4EE5\u5404\u4E0D\u76F8\u540C\uFF1B\u523B\u5EA6\u7531\u7A0B\u5E8F\u5B9A\uFF1Bshow \u5199\u7A0B\u5E8F\u518D\u7B97\u51FA\u5E76\u753B\u51FA\u4EC0\u4E48\uFF1Anone \u53EA\u753B\u70B9\uFF0Corder \u5728\u56FE\u4E0B\u4ECE\u5C0F\u5230\u5927\u5199\u51FA\u987A\u5E8F\uFF08\u22123 < 1/2 < 2.5\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF09\uFF0Cgaps \u5728\u6BCF\u4E24\u4E2A\u76F8\u90BB\u7684\u6570\u4E4B\u95F4\u753B\u5F27\u5199\u51FA\u5B83\u4EEC\u7684\u5DEE\uFF0Cfrom_zero \u4ECE 0 \u5230\u6BCF\u4E2A\u6570\u753B\u5F27\u5199\u51FA\u5B83\u5230 0 \u7684\u8DDD\u79BB\uFF1Bzoom \u65F6\u7EBF\u4E0B\u591A\u753B\u4E00\u6761\uFF0C\u628A\u7B2C\u4E00\u4E2A\u6570\u6240\u5728\u7684\u90A3\u4E00\u683C\u653E\u5927\u6210\u5341\u4EFD\uFF080.37 \u5728 0.3 \u5230 0.4 \u4E4B\u95F4\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1Breveal \u5173\u4E0A\u65F6\u987A\u5E8F\u3001\u5DEE\u548C\u8DDD\u79BB\u5199\u6210\u300C?\u300D\uFF0C\u70B9\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u987A\u5E8F\u3001\u6700\u5927\u548C\u6700\u5C0F\u7684\u6570\u3001\u76F8\u90BB\u7684\u5DEE\u548C\u5230 0 \u7684\u8DDD\u79BB\uFF1B\u540C\u4E00\u4E2A\u6570\u7684\u51E0\u79CD\u5199\u6CD5\u7528 number_line_names\uFF0C\u5206\u6570\u6761\u4E0A\u6BD4\u8F83\u5206\u6570\u7528 fraction_strips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\u3001show\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
-  "math/number_line_names@1": "\u4E00\u4E2A\u6570\u7684\u51E0\u4E2A\u540D\u5B57\uFF1A\u4E00\u5230\u4E09\u4E2A\u6570\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C0 \u5230 5\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF086/8\u30010.75\u30011 1/2\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF09\uFF0C\u6BCF\u4E2A\u6570\u5728\u6570\u8F74\u4E0A\u753B\u4E00\u4E2A\u70B9\uFF1Blines \u7684\u5404\u884C\u662F\u4E00\u6761\u7EBF\uFF0C\u6BCF\u4E2A\u6574\u6570\u5206\u6210 parts \u4EFD\uFF081 \u5230 24\uFF09\uFF0C\u51E0\u6761\u7EBF\u4E00\u6837\u957F\u3001\u4E0A\u4E0B\u5BF9\u9F50\uFF0C\u6BCF\u4E2A\u6570\u5728\u6BCF\u6761\u7EBF\u4E0A\u90FD\u753B\u4E00\u4E2A\u70B9\uFF0C\u843D\u5728\u523B\u5EA6\u4E0A\u65F6\u5199\u8FD9\u6761\u7EBF\u7684\u5206\u6570\uFF081/2 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\u662F 4/8\uFF09\uFF0C\u4E0D\u5728\u523B\u5EA6\u4E0A\u65F6\uFF081/3 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\uFF09\u70B9\u753B\u5728\u4E24\u4E2A\u523B\u5EA6\u4E4B\u95F4\uFF0C\u4E0D\u5199\u5206\u6570\uFF0C\u4E00\u6761\u7AD6\u7684\u865A\u7EBF\u7A7F\u8FC7\u5404\u6761\u7EBF\u4E0A\u7684\u540C\u4E00\u4E2A\u6570\uFF1B\u4E0D\u5199 lines \u65F6\u4E00\u6761\u7EBF\uFF0C\u523B\u5EA6\u662F\u7B2C\u4E00\u4E2A\u6570\u7684\u5355\u4F4D\uFF1Bas_lowest \u5199\u51FA\u6700\u7B80\u5206\u6570\uFF086/8 = 3/4\uFF09\uFF0Cas_decimal \u5199\u51FA\u5C0F\u6570\uFF080.75\uFF0C\u9664\u4E0D\u5C3D\u65F6\u5199 \u2248 0.333\uFF09\uFF0Cas_percent \u5199\u51FA\u767E\u5206\u6570\uFF0875%\uFF09\uFF0Cmixed \u5199\u51FA\u5E26\u5206\u6570\uFF087/4 = 1 3/4\uFF09\uFF1Breveal \u5173\u4E0A\u65F6\u9664\u4E86\u8BFE\u5199\u51FA\u7684\u90A3\u4E2A\u6570\uFF0C\u5176\u4ED6\u540D\u5B57\u90FD\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u6761\u7EBF\u4E0A\u7684\u5206\u6570\u3001\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u3001\u767E\u5206\u6570\u548C\u5E26\u5206\u6570\uFF1B\u51E0\u4E2A\u4E0D\u540C\u7684\u6570\u6BD4\u5927\u5C0F\u7528 number_line_points\uFF0C\u767E\u683C\u56FE\u4E0A\u7684\u5C0F\u6570\u548C\u767E\u5206\u6570\u7528 hundred_grid\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\u3001\u6BCF\u6761\u7EBF\u5206\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002"
+  "math/number_line_names@1": "\u4E00\u4E2A\u6570\u7684\u51E0\u4E2A\u540D\u5B57\uFF1A\u4E00\u5230\u4E09\u4E2A\u6570\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C0 \u5230 5\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF086/8\u30010.75\u30011 1/2\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF09\uFF0C\u6BCF\u4E2A\u6570\u5728\u6570\u8F74\u4E0A\u753B\u4E00\u4E2A\u70B9\uFF1Blines \u7684\u5404\u884C\u662F\u4E00\u6761\u7EBF\uFF0C\u6BCF\u4E2A\u6574\u6570\u5206\u6210 parts \u4EFD\uFF081 \u5230 24\uFF09\uFF0C\u51E0\u6761\u7EBF\u4E00\u6837\u957F\u3001\u4E0A\u4E0B\u5BF9\u9F50\uFF0C\u6BCF\u4E2A\u6570\u5728\u6BCF\u6761\u7EBF\u4E0A\u90FD\u753B\u4E00\u4E2A\u70B9\uFF0C\u843D\u5728\u523B\u5EA6\u4E0A\u65F6\u5199\u8FD9\u6761\u7EBF\u7684\u5206\u6570\uFF081/2 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\u662F 4/8\uFF09\uFF0C\u4E0D\u5728\u523B\u5EA6\u4E0A\u65F6\uFF081/3 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\uFF09\u70B9\u753B\u5728\u4E24\u4E2A\u523B\u5EA6\u4E4B\u95F4\uFF0C\u4E0D\u5199\u5206\u6570\uFF0C\u4E00\u6761\u7AD6\u7684\u865A\u7EBF\u7A7F\u8FC7\u5404\u6761\u7EBF\u4E0A\u7684\u540C\u4E00\u4E2A\u6570\uFF1B\u4E0D\u5199 lines \u65F6\u4E00\u6761\u7EBF\uFF0C\u523B\u5EA6\u662F\u7B2C\u4E00\u4E2A\u6570\u7684\u5355\u4F4D\uFF1Bas_lowest \u5199\u51FA\u6700\u7B80\u5206\u6570\uFF086/8 = 3/4\uFF09\uFF0Cas_decimal \u5199\u51FA\u5C0F\u6570\uFF080.75\uFF0C\u9664\u4E0D\u5C3D\u65F6\u5199 \u2248 0.333\uFF09\uFF0Cas_percent \u5199\u51FA\u767E\u5206\u6570\uFF0875%\uFF09\uFF0Cmixed \u5199\u51FA\u5E26\u5206\u6570\uFF087/4 = 1 3/4\uFF09\uFF1Breveal \u5173\u4E0A\u65F6\u9664\u4E86\u8BFE\u5199\u51FA\u7684\u90A3\u4E2A\u6570\uFF0C\u5176\u4ED6\u540D\u5B57\u90FD\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u6761\u7EBF\u4E0A\u7684\u5206\u6570\u3001\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u3001\u767E\u5206\u6570\u548C\u5E26\u5206\u6570\uFF1B\u51E0\u4E2A\u4E0D\u540C\u7684\u6570\u6BD4\u5927\u5C0F\u7528 number_line_points\uFF0C\u767E\u683C\u56FE\u4E0A\u7684\u5C0F\u6570\u548C\u767E\u5206\u6570\u7528 hundred_grid\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\u3001\u6BCF\u6761\u7EBF\u5206\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/clock@1": "\u949F\u9762\uFF1A\u4E00\u4E2A\u65F6\u95F4\u753B\u5728\u6709\u65F6\u9488\u548C\u5206\u9488\u7684\u949F\u9762\u4E0A\uFF0C\u65F6\u9488\u968F\u7740\u5206\u949F\u8D70\u5230\u4E24\u4E2A\u6570\u4E4B\u95F4\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Aread \u65F6\u949F\u9762\u753B\u51FA\u65F6\u95F4\uFF0C\u8BFB\u51FA\u5B83\u662F\u9898\u76EE\u95EE\u7684\uFF0Cset \u65F6\u9898\u76EE\u7ED9\u51FA\u65F6\u95F4\uFF08\u6570\u5B57\u6216\u6587\u5B57\uFF09\uFF0C\u628A\u6307\u9488\u4ECE hands \u62E8\u5230\u8FD9\u4E2A\u65F6\u95F4\uFF0Cangle \u65F6\u9898\u76EE\u7ED9\u51FA\u65F6\u95F4\uFF0C\u95EE\u4E24\u6839\u6307\u9488\u4E4B\u95F4\u7684\u89D2\u662F\u591A\u5C11\u5EA6\uFF0Cturn \u65F6\u9898\u76EE\u7ED9\u51FA\u5F00\u59CB\u7684\u65F6\u95F4 time\u3001\u7ECF\u8FC7\u7684\u65F6\u95F4 duration \u548C\u54EA\u6839\u9488\uFF08hand\uFF1Aminute \u5206\u9488\uFF0Chour \u65F6\u9488\uFF09\uFF0C\u95EE\u8FD9\u6839\u9488\u8F6C\u4E86\u591A\u5C11\u5EA6\uFF08\u5206\u9488\u4ECE 12 \u8F6C\u5230 3 \u662F 15 \u5206\u949F\uFF09\uFF1Bhands \u53EA\u5C5E\u4E8E set\uFF0Cduration \u548C hand \u53EA\u5C5E\u4E8E turn\uFF1Btime \u548C hands \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u65F6\u95F4\uFF083:45\u30013:45 pm\u300115:45\uFF09\uFF0Cduration \u5199\u6210\u7ECF\u8FC7\u7684\u65F6\u95F4\uFF0820 min\u30012 h\uFF09\uFF1Bformat \u662F 12 \u5C0F\u65F6\u5236\u8FD8\u662F 24 \u5C0F\u65F6\u5236\uFF1B\u949F\u9762\u4E0B\u6309 display \u5199\u51FA\u65F6\u95F4\uFF1Adigital \u5199\u6210\u6570\u5B57\uFF083:45\uFF09\uFF0Cwords \u5199\u6210\u6587\u5B57\uFF083\u65F645\u5206\uFF09\uFF0Cnone \u4E0D\u5199\uFF1Bangle \u65F6\u4E24\u6839\u6307\u9488\u4E4B\u95F4\u753B\u51FA\u8F83\u5C0F\u7684\u90A3\u4E2A\u89D2\uFF0C\u949F\u9762\u4E0B\u591A\u5199\u4E00\u884C\u5EA6\u6570\uFF08\u5939\u89D2 90\xB0\uFF09\uFF1Bturn \u65F6\u949F\u9762\u753B\u5728\u7ED3\u675F\u7684\u65F6\u95F4\uFF0C\u90A3\u6839\u9488\u5F00\u59CB\u7684\u4F4D\u7F6E\u753B\u6210\u865A\u7EBF\uFF0C\u753B\u51FA\u5B83\u626B\u8FC7\u7684\u89D2\uFF0C\u949F\u9762\u4E0B\u5199\u7ECF\u8FC7\u7684\u65F6\u95F4\u548C\u8F6C\u8FC7\u7684\u5EA6\u6570\uFF08\u8F6C\u4E86 120\xB0\uFF09\uFF1Breveal \u5173\u4E0A\u65F6 read \u7684\u65F6\u95F4\u5199\u6210\u300C?\u300D\uFF0Cset \u53EA\u753B\u51FA\u62E8\u7684\u6307\u9488\uFF0Cangle \u548C turn \u7684\u5EA6\u6570\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u4E24\u6839\u6307\u9488\u7684\u4F4D\u7F6E\u3001\u5B83\u4EEC\u4E4B\u95F4\u7684\u89D2\u3001\u9488\u8F6C\u8FC7\u7684\u5EA6\u6570\uFF08\u65F6\u9488\u6BCF\u5206\u949F\u8D70\u534A\u5EA6\uFF0C\u5206\u9488\u6BCF\u5206\u949F\u8D70 6 \u5EA6\uFF09\u548C\u65F6\u95F4\u7684\u5199\u6CD5\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u65F6\u95F4\u3001\u6307\u9488\u3001\u7ECF\u8FC7\u7684\u65F6\u95F4\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/time_line@1": "\u65F6\u95F4\u7EBF\uFF1A\u4ECE\u5F00\u59CB\u65F6\u95F4\u5230\u7ED3\u675F\u65F6\u95F4\u7684\u4E00\u6761\u7EBF\uFF0C\u5148\u8DF3\u5230\u4E0B\u4E00\u4E2A\u6574\u70B9\uFF0C\u518D\u8DF3\u6574\u5C0F\u65F6\uFF0C\u518D\u8DF3\u5269\u4E0B\u7684\u5206\u949F\uFF08route \u662F direct \u65F6\u4E00\u8DF3\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u5F00\u59CB\u65F6\u95F4\u548C\u7ECF\u8FC7\u65F6\u95F4\uFF0Cstart \u65F6\u9898\u76EE\u7ED9\u7ED3\u675F\u65F6\u95F4\u548C\u7ECF\u8FC7\u65F6\u95F4\uFF0Cduration \u65F6\u9898\u76EE\u7ED9\u5F00\u59CB\u548C\u7ED3\u675F\u65F6\u95F4\uFF1Bstart \u5C5E\u4E8E end \u548C duration\uFF0Cend \u5C5E\u4E8E start \u548C duration\uFF0Cduration \u5C5E\u4E8E end \u548C start\uFF0Cend_day \u53EA\u5C5E\u4E8E duration\uFF0C\u5199\u7ED3\u675F\u662F\u540C\u4E00\u5929\u8FD8\u662F\u7B2C\u4E8C\u5929\uFF08\u665A\u4E0A 11:30 \u5230\u51CC\u6668 1:15 \u662F\u7B2C\u4E8C\u5929\uFF09\uFF1B\u65F6\u95F4\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\uFF082:45\u30012:45 pm\u300114:45\uFF09\uFF0C\u7ECF\u8FC7\u65F6\u95F4\u5199\u6210 35 min\u30011 h 45 min\uFF1Bspan \u662F day \u65F6\u753B\u51FA\u4E00\u6574\u5929\uFF1B\u56FE\u4E0B\u5199\u51FA\u7B97\u5F0F\uFF082:45 + 35 min = 3:20\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u7B2C\u4E09\u4E2A\u65F6\u95F4\u3001\u6BCF\u4E00\u8DF3\u548C\u523B\u5EA6\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5F00\u59CB\u65F6\u95F4\u3001\u7ED3\u675F\u65F6\u95F4\u3001\u7ECF\u8FC7\u65F6\u95F4\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/coins@1": "\u94B1\u5E01\uFF1A\u4E00\u79CD\u8D27\u5E01\uFF08currency\uFF1AUSD \u7F8E\u5143\u3001CNY \u4EBA\u6C11\u5E01\u3001GBP \u82F1\u9551\uFF09\u7684\u786C\u5E01\u548C\u7EB8\u5E01\uFF0C\u6BCF\u79CD\u4E00\u5217\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Atotal \u65F6\u6570\u51FA coins \u4E00\u5171\u591A\u5C11\u94B1\uFF0Cmake \u65F6\u7528\u7ED9\u51FA\u7684\u51E0\u79CD\u94B1\u5E01\u51D1\u51FA amount\uFF0Cexchange \u65F6\u628A\u4E00\u679A coin \u6362\u6210 into \u8FD9\u79CD\u66F4\u5C0F\u7684\u94B1\u5E01\uFF0Cchange \u65F6\u7528 paid \u4ED8 price \u7684\u4EF7\u94B1\uFF0C\u627E\u56DE\u7684\u94B1\u662F\u9898\u76EE\u95EE\u7684\uFF1Bcoins \u5C5E\u4E8E total \u548C make\uFF0Camount \u53EA\u5C5E\u4E8E make\uFF0Ccoin \u548C into \u53EA\u5C5E\u4E8E exchange\uFF0Cprice \u548C paid \u53EA\u5C5E\u4E8E change\uFF1B\u9762\u503C\u90FD\u7528\u6700\u5C0F\u5355\u4F4D\u7684\u6574\u6570\u5199\uFF0825 \u662F 25\xA2\uFF0C50 \u662F 5 \u89D2\uFF0C100 \u662F 1 \u5143\u6216 \xA31\uFF0C125 \u662F $1.25\uFF09\uFF1Bmake \u7684 coins \u5199\u7ED9\u51FA\u7684\u51E0\u79CD\u94B1\u5E01\uFF0C\u4E2A\u6570\u4ECE 0 \u5F00\u59CB\uFF1B\u4E00\u5217\u8D85\u8FC7 10 \u4E2A\u65F6\u53E0\u8D77\u6765\u5199\u300C\xD7 \u51E0\u300D\uFF1Breveal \u5173\u4E0A\u65F6\u603B\u6570\u5199\u6210\u300C?\u300D\uFF0Cexchange \u8FD8\u6CA1\u6362\u5F00\uFF0Cchange \u627E\u56DE\u7684\u94B1\u5199\u6210\u300C?\u300D\u3001\u8FD8\u6CA1\u7ED9\u51FA\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u603B\u6570\uFF08\u4E24\u79CD\u5199\u6CD5\uFF1A125\xA2 = $1.25\uFF09\u3001\u51D1\u51FA\u7684\u6570\u3001\u6700\u5C11\u7528\u51E0\u679A\u3001\u6362\u5F00\u7684\u7ED3\u679C\uFF0C\u4EE5\u53CA\u627E\u56DE\u591A\u5C11\u3001\u6700\u5C11\u7528\u54EA\u51E0\u679A\u627E\u548C\u4ECE\u4EF7\u94B1\u5F80\u4E0A\u6570\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u79CD\u94B1\u5E01\u7684\u4E2A\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002"
 };
 function routeBEnabled(value2) {
   return value2?.trim() !== "0";
@@ -26338,22 +27380,37 @@ function routeBComponentOfJevLine(line) {
   return ROUTE_B_COMPONENTS.find((component) => ROUTE_B_NAMES[component] === line);
 }
 var EXACT_TEXT = "a number written as text, as the question writes it: 3, -2, 0.75, 3/4, 1 3/4 (a decimal as written, never mantissa/scale)";
+var TIME_TEXT = "a time written as text, as the question writes it: 3:45, 3:45 pm, 15:45";
+var DURATION_TEXT = "a time taken written as text, as the question writes it: 35 min, 1 h 45 min";
+var ROUTE_B_TIME_TEXT = {
+  "math/clock@1": { time: "time", hands: "time", duration: "duration" },
+  "math/time_line@1": { start: "time", end: "time", duration: "duration" }
+};
+function routeBTakesTimeText(capability2) {
+  return isRouteBCapability(capability2) && ROUTE_B_TIME_TEXT[capability2] !== void 0;
+}
+function routeBTakesNumberWords(capability2) {
+  if (!isRouteBCapability(capability2)) return false;
+  const times4 = ROUTE_B_TIME_TEXT[capability2] ?? {};
+  return routeBDefinition(capability2).signature.some((parameter) => parameter.type === "exact" && !times4[parameter.name] || parameter.rows?.fields.some((field) => field.type === "exact"));
+}
 function modelSignature(capability2) {
   return routeBDefinition(capability2).signature.filter((parameter) => !parameter.program);
 }
-function parameterText(parameter) {
+function parameterText(parameter, times4 = {}) {
   const allowed = parameter.allowed ?? {};
-  const facts20 = [
-    parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type === "exact" ? EXACT_TEXT : parameter.type,
+  const exact2 = times4[parameter.name] === "time" ? TIME_TEXT : times4[parameter.name] === "duration" ? DURATION_TEXT : EXACT_TEXT;
+  const facts23 = [
+    parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type === "exact" ? exact2 : parameter.type,
     parameter.required ? "required" : parameter.required_when ? `required when ${parameter.required_when.parameter} is ${requiredWhenText(parameter.required_when)}, and belongs to ${requiredWhenValues(parameter.required_when).length > 1 ? "those values" : "that value"} only` : "optional",
     parameter.access === "adjustable" ? "the lesson can change it" : ""
   ].filter(Boolean).join(", ");
   const fields = parameter.rows ? `; each: ${parameter.rows.fields.filter((field) => !field.program).map((field) => `${field.name} (${parameterText(field)})`).join("; ")}` : "";
-  return `${parameter.meaning} [${facts20}]${fields}`;
+  return `${parameter.meaning} [${facts23}]${fields}`;
 }
 function routeBGuidance(capability2) {
   const signature = componentSignature(routeBDefinition(capability2));
-  const parameters3 = signature.parameters.filter((parameter) => !parameter.program).map((parameter) => `${parameter.name}: ${parameterText(parameter)}`).join(" | ");
+  const parameters3 = signature.parameters.filter((parameter) => !parameter.program).map((parameter) => `${parameter.name}: ${parameterText(parameter, ROUTE_B_TIME_TEXT[capability2])}`).join(" | ");
   return `${GUIDES[capability2]} Parameters: ${parameters3}`;
 }
 function parameterSchema(parameter) {
@@ -26363,8 +27420,9 @@ function parameterSchema(parameter) {
     // A number as the question writes it ("3/4", "0.37"), read by OLL (decision 0039 §2).
     case "exact":
       return { type: "string" };
+    // A whole number with only some values (coins' value, coin and into, decision 0040 §17.20): those values.
     case "integer":
-      return { type: "integer" };
+      return parameter.allowed?.values ? { type: "integer", enum: [...parameter.allowed.values] } : { type: "integer" };
     case "boolean":
       return { type: "boolean" };
     case "choice":
@@ -26513,14 +27571,14 @@ function routeBLearnerRange(capability2, card) {
   }
   const range = {};
   for (const path of paths) {
-    let limits21;
+    let limits24;
     try {
-      limits21 = parameterLimits(definition, card, path);
+      limits24 = parameterLimits(definition, card, path);
     } catch {
       continue;
     }
-    if (!limits21 || limits21.type === "boolean") continue;
-    range[path] = limits21.type === "number" ? limits21.written ? { from: limits21.written.min, to: limits21.written.max, step: limits21.written.step } : { from: limits21.min, to: limits21.max, step: limits21.step } : limits21.type === "integer" ? { from: limits21.min, to: limits21.max, step: 1 } : { choices: [...limits21.choices] };
+    if (!limits24 || limits24.type === "boolean") continue;
+    range[path] = limits24.type === "number" ? limits24.written ? { from: limits24.written.min, to: limits24.written.max, step: limits24.written.step } : { from: limits24.min, to: limits24.max, step: limits24.step } : limits24.type === "integer" ? { from: limits24.min, to: limits24.max, step: 1 } : { choices: [...limits24.choices] };
   }
   return range;
 }
@@ -27378,7 +28436,7 @@ function settleFigure(figure, plan) {
     const fields = declared.get(typeof point.name === "string" ? point.name.trim() : "");
     both.set(index, fields?.size === 1 ? [...fields][0] : reads("distance") !== reads("angle") ? reads("distance") ? "distance" : "angle" : present(point.angle_from) ? "angle" : "distance");
   });
-  const settle21 = (keep, why) => {
+  const settle24 = (keep, why) => {
     const candidate2 = structuredClone(figure);
     const notes2 = [];
     candidate2.points.forEach((point, index) => {
@@ -27410,11 +28468,11 @@ function settleFigure(figure, plan) {
     });
     return { candidate: candidate2, notes: notes2 };
   };
-  let { candidate, notes } = settle21(both, /* @__PURE__ */ new Map());
+  let { candidate, notes } = settle24(both, /* @__PURE__ */ new Map());
   if (both.size && builds(candidate) !== void 0) {
     for (const [index, kept] of both) {
       const flipped = new Map(both).set(index, kept === "distance" ? "angle" : "distance");
-      const tried = settle21(flipped, /* @__PURE__ */ new Map([[index, ", the figure building only with it"]]));
+      const tried = settle24(flipped, /* @__PURE__ */ new Map([[index, ", the figure building only with it"]]));
       if (builds(tried.candidate) === void 0) {
         ({ candidate, notes } = tried);
         break;
@@ -28036,7 +29094,7 @@ function inferDenominator(values, { approximate: approximate2 = true } = {}) {
   }
   return void 0;
 }
-function lessonValues(plan, number) {
+function lessonValues2(plan, number) {
   const values = [];
   for (const section of plan.sections) {
     for (const moment of section.moments) for (const action of moment.actions) {
@@ -28063,7 +29121,7 @@ function moveLandings(plan, numbers) {
   for (const move of moves) {
     const definition = plan.numbers[move - 1];
     if (!definition) break;
-    for (const value2 of [definition.initial, ...lessonValues(plan, move)]) landings2.push(Number((from + value2).toPrecision(12)));
+    for (const value2 of [definition.initial, ...lessonValues2(plan, move)]) landings2.push(Number((from + value2).toPrecision(12)));
     from += valueAtEnd(plan, move);
   }
   return landings2;
@@ -28094,8 +29152,8 @@ function fitMoves(content, plan, sharedNumbers, numbers) {
   }
   const definitions = [start, ...moves];
   const original = definitions.map((definition) => structuredClone(definition));
-  const startValues = [start.initial, ...lessonValues(plan, startIndex)];
-  const moveValues = moves.map((move, position) => [move.initial, ...lessonValues(plan, moveIndexes[position])]);
+  const startValues = [start.initial, ...lessonValues2(plan, startIndex)];
+  const moveValues = moves.map((move, position) => [move.initial, ...lessonValues2(plan, moveIndexes[position])]);
   const shown = [...startValues, ...moveLandings(plan, [startIndex, ...moveIndexes.slice(0, moves.length)])];
   const values = [...startValues, ...moveValues.flat()];
   const denominator = valuesGrid(values, content);
@@ -28146,8 +29204,8 @@ function fitMoves(content, plan, sharedNumbers, numbers) {
     lowest += move.min;
     highest += move.max;
   });
-  const valid11 = definitions.every((definition) => definition.min < definition.max && definition.initial >= definition.min && definition.initial <= definition.max);
-  if (!valid11) {
+  const valid12 = definitions.every((definition) => definition.min < definition.max && definition.initial >= definition.min && definition.initial <= definition.max);
+  if (!valid12) {
     definitions.forEach((definition, position) => {
       const before = original[position];
       definition.min = grid ? floorTo2(before.min, grid) : before.min;
@@ -28173,7 +29231,7 @@ function fitComparedNumbers(content, plan, sharedNumbers) {
   if (expressionTask) return fitted;
   const definitions = indexes.map((index) => plan.numbers[index - 1]);
   if (definitions.some((definition) => !definition)) return fitted;
-  const values = indexes.flatMap((index, position) => [definitions[position].initial, ...lessonValues(plan, index)]);
+  const values = indexes.flatMap((index, position) => [definitions[position].initial, ...lessonValues2(plan, index)]);
   const denominator = valuesGrid(values, content);
   if (!denominator) return fitted;
   const grid = 1 / denominator;
@@ -28181,14 +29239,14 @@ function fitComparedNumbers(content, plan, sharedNumbers) {
   const high = Math.max(low + 1, Math.ceil(Math.max(...values) - 1e-9));
   const original = definitions.map((definition) => structuredClone(definition));
   for (const [position, definition] of definitions.entries()) {
-    const own = [definition.initial, ...lessonValues(plan, indexes[position])].map((value2) => snap2(value2, grid));
+    const own = [definition.initial, ...lessonValues2(plan, indexes[position])].map((value2) => snap2(value2, grid));
     definition.initial = snap2(definition.initial, grid);
     if (definition.student_control) definition.student_control.step = grid;
     definition.min = floorTo2(Math.max(definition.min, Math.min(low, ...own)), grid);
     definition.max = ceilTo(Math.min(definition.max, Math.max(high, ...own)), grid);
   }
-  const valid11 = definitions.every((definition) => definition.min < definition.max && definition.initial >= definition.min && definition.initial <= definition.max);
-  if (!valid11) {
+  const valid12 = definitions.every((definition) => definition.min < definition.max && definition.initial >= definition.min && definition.initial <= definition.max);
+  if (!valid12) {
     for (const [position, definition] of definitions.entries()) {
       definition.min = original[position].min;
       definition.max = original[position].max;
@@ -28206,8 +29264,8 @@ function fitSolutionNumbers(content, plan, sharedNumbers) {
   const high = highIndex ? plan.numbers?.[highIndex - 1] : void 0;
   if (!low || !high || sharedNumbers.has(lowIndex) || sharedNumbers.has(highIndex)) return fitted;
   const grid = fitted.get(lowIndex) || void 0;
-  const lowTop = Math.max(low.initial, ...lessonValues(plan, lowIndex).map((value2) => grid ? snap2(value2, grid) : value2));
-  const highBottom = Math.min(high.initial, ...lessonValues(plan, highIndex).map((value2) => grid ? snap2(value2, grid) : value2));
+  const lowTop = Math.max(low.initial, ...lessonValues2(plan, lowIndex).map((value2) => grid ? snap2(value2, grid) : value2));
+  const highBottom = Math.min(high.initial, ...lessonValues2(plan, highIndex).map((value2) => grid ? snap2(value2, grid) : value2));
   if (!(lowTop < highBottom)) return fitted;
   const middle = (lowTop + highBottom) / 2;
   const lowMax = grid ? Number((Math.ceil(middle / grid - 1e-9) * grid - grid).toPrecision(12)) : lowTop + (highBottom - lowTop) / 3;
@@ -28232,7 +29290,7 @@ function fitRoundingNumbers(content, plan, sharedNumbers) {
   const unit5 = ROUNDING_UNITS[String(content.parameters?.place)];
   const definition = index ? plan.numbers?.[index - 1] : void 0;
   if (!index || !unit5 || !definition || sharedNumbers.has(index)) return fitted;
-  const values = [definition.initial, ...lessonValues(plan, index)];
+  const values = [definition.initial, ...lessonValues2(plan, index)];
   const on = (value2, step) => {
     const count = value2 / step;
     return Math.abs(count - Math.round(count)) <= 1e-9 * Math.max(1, Math.abs(count));
@@ -28781,8 +29839,8 @@ function validateRearrangementClaims(plan) {
     const visual = [...visuals][0];
     if (visual.capability !== "geometric_rearrangement") return;
     const construction = visual.parameters?.construction ?? "right_triangle_square";
-    const facts20 = REARRANGEMENT_FACTS[construction];
-    if (!facts20) return;
+    const facts23 = REARRANGEMENT_FACTS[construction];
+    if (!facts23) return;
     const claims = text6.replace(/\\(?:text|mathrm|operatorname)\{([^{}]+)\}/gu, "$1").split(/[。！？!?；;\n]/u).filter((claim) => !/不是|并非|不等于|没有|不能|假设|想象|另一种|另一张|其他构造|如果|not |isn't|imagine|another /iu.test(claim));
     const wrongPieces = construction === "square_area_identity" && claims.some((claim) => /(?:这(?:个|张|些|幅)|图中|图里|内部|里面|画面|包含).{0,20}(?:四|4)\s*(?:个|块|片)?(?:完全相同的|全等的|全等|完全相同|一样的)?(?:直角)?三角形/u.test(claim));
     const wrongFrame = construction === "right_triangle_square" && claims.some((claim) => /(?:外框|外侧正方形|这个大正方形|大正方形)(?:的)?边长.{0,8}(?:是|为|等于|就是).{0,4}(?:斜边\s*)?c(?![a-z])/iu.test(claim) || /(?:中间|中央|中心).{0,8}(?:正方形|留白).{0,8}(?:边长|面积).{0,8}(?:b\s*[-−]\s*a|a\s*[-−]\s*b)/iu.test(claim) || /(?:S_?\{?(?:大正方形|外框)\}?|S[（(](?:大正方形|外框)[）)])\s*=\s*c(?:²|\^\{?2\}?)/u.test(claim));
@@ -28792,7 +29850,7 @@ function validateRearrangementClaims(plan) {
       throw new LessonPlanError(
         "LESSON_PLAN_TEACHING_MISMATCH",
         path,
-        `${construction}: ${facts20.pieces}; ${facts20.container}; start: ${facts20.initial}; end: ${facts20.final}; ${facts20.proof}. The control moves pieces only, not side lengths. Correct this section without replacing the established visual.`
+        `${construction}: ${facts23.pieces}; ${facts23.container}; start: ${facts23.initial}; end: ${facts23.final}; ${facts23.proof}. The control moves pieces only, not side lengths. Correct this section without replacing the established visual.`
       );
     }
   };
@@ -28922,7 +29980,7 @@ function validateTeachingClaims(plan) {
 // src/plugins/base-ten-moves.ts
 var BASE_TEN_DRAWN = [59, 34, 9];
 var BASE_TEN_START = [59, 19, 9];
-var whole5 = (value2) => Number.isInteger(value2) && value2 >= 0;
+var whole6 = (value2) => Number.isInteger(value2) && value2 >= 0;
 function baseTenValue(values) {
   return (values[0] ?? 0) + 10 * (values[1] ?? 0) + 100 * (values[2] ?? 0);
 }
@@ -28933,7 +29991,7 @@ function baseTenStartFault(values) {
   if (values.length < 2 || values.length > 3) return "the mat takes two or three lesson numbers: the loose ones, the tens, and the hundreds when the question has them";
   const names = ["loose ones", "tens", "hundreds"];
   for (const [p, value3] of values.entries()) {
-    if (!whole5(value3)) return `the ${names[p]} are a whole number (0 when the question has none)`;
+    if (!whole6(value3)) return `the ${names[p]} are a whole number (0 when the question has none)`;
     if (value3 > BASE_TEN_START[p]) return `a pile starts with at most ${BASE_TEN_START[p]} ${names[p]}`;
   }
   const value2 = baseTenValue(values);
@@ -28949,7 +30007,7 @@ function baseTenMove(state, position, to) {
   const from = state[position];
   if (from === void 0) return to === 0 ? next : "this pile has tens and ones only: its hundreds stay 0";
   if (to === from) return next;
-  if (!whole5(to)) return "blocks are counted in whole numbers";
+  if (!whole6(to)) return "blocks are counted in whole numbers";
   const reachable = Array.from({ length: Math.floor(from / 10) }, (_, k) => from - 10 * (k + 1));
   if (position === 0) {
     if (to > from) return `the loose ones only go down, ten at a time, as they are traded for tens: they are ${from} now`;
@@ -28993,10 +30051,10 @@ function baseTenTraded(state) {
 }
 function baseTenTapTask(state, position, value2, end, reach) {
   const names = ["loose ones", "tens", "hundreds"];
-  if (!whole5(value2)) return { drop: "blocks are counted in whole numbers", reason: "target_not_reachable_on_card" };
+  if (!whole6(value2)) return { drop: "blocks are counted in whole numbers", reason: "target_not_reachable_on_card" };
   if (position >= state.length) return value2 === 0 ? { drop: "this pile has no hundreds column" } : { drop: "this pile has tens and ones only: its hundreds stay 0", reason: "target_not_reachable_on_card" };
   const columns = state.length;
-  const fits = (pile) => pile.every((count, place5) => whole5(count) && count <= (columns === 2 && place5 === 1 ? 9 : BASE_TEN_START[place5]));
+  const fits = (pile) => pile.every((count, place5) => whole6(count) && count <= (columns === 2 && place5 === 1 ? 9 : BASE_TEN_START[place5]));
   const counts = (pile) => [...new Set(reach(pile).map((each) => each[position]))].sort((a, b) => a - b);
   const from = (pile) => fits(pile) && pile[position] !== value2 && counts(pile).includes(value2);
   if (state[position] !== value2) {
@@ -29418,10 +30476,10 @@ function namesToNumbers(formula, labels, visualNumbers) {
     const lower = name.toLowerCase();
     return lower === "x" || lower === "pi" || lower === "e" || /^n\d+$/u.test(lower) || formulaFunctions.has(lower);
   };
-  return left + right.replace(/n\d+|[A-Za-z_]+/giu, (name, offset, whole6) => {
+  return left + right.replace(/n\d+|[A-Za-z_]+/giu, (name, offset, whole7) => {
     if (known3(name)) return name;
-    if (/^\s*\d/u.test(whole6.slice(offset + name.length))) return name;
-    if (/[0-9.]/u.test(whole6[offset - 1] ?? "") && /^e/iu.test(name)) return name;
+    if (/^\s*\d/u.test(whole7.slice(offset + name.length))) return name;
+    if (/[0-9.]/u.test(whole7[offset - 1] ?? "") && /^e/iu.test(name)) return name;
     const matches = visualNumbers.filter((number) => symbol(labels[number - 1] ?? "") === name);
     return matches.length === 1 ? `n${matches[0]}` : name;
   });
@@ -29481,7 +30539,7 @@ function lowerPieces(parameters3, numberCount) {
     if (!Number.isFinite(number)) formulaError(where, "a piece's end is a finite number, or left out when that side is unbounded");
     return number;
   };
-  const pieces = raw.map((entry, index) => {
+  const pieces2 = raw.map((entry, index) => {
     const where = `${path}[${index}]`;
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) formulaError(where, "each piece is an object with formula, x_from, x_to and ends");
     const piece = entry;
@@ -29493,7 +30551,7 @@ function lowerPieces(parameters3, numberCount) {
     if (from !== null && to !== null && !(from < to)) formulaError(where, "a piece's x_from is below its x_to");
     return { expression: mathExpressionToOll(tokens), from, to, from_closed: ends[0], to_closed: ends[1] };
   });
-  const ordered = [...pieces].sort((a, b) => (a.from ?? -Infinity) - (b.from ?? -Infinity));
+  const ordered = [...pieces2].sort((a, b) => (a.from ?? -Infinity) - (b.from ?? -Infinity));
   for (let index = 1; index < ordered.length; index += 1) {
     const before = ordered[index - 1], piece = ordered[index];
     const meets = before.to !== null && piece.from !== null && before.to === piece.from;
@@ -31544,8 +32602,8 @@ function markParts2(tokens, marks, labels, check, path) {
 function formulaBars2(tokens, want, check, path) {
   return reported(() => formulaBars(pluginTokens(tokens), want, check, path));
 }
-function pieceBars2(pieces, want, path) {
-  return reported(() => pieceBars(pieces.map((piece) => ({ ...piece, tokens: pluginTokens(piece.tokens) })), want, path));
+function pieceBars2(pieces2, want, path) {
+  return reported(() => pieceBars(pieces2.map((piece) => ({ ...piece, tokens: pluginTokens(piece.tokens) })), want, path));
 }
 
 // src/plugins/math-compilers.ts
@@ -31634,20 +32692,20 @@ function compileFunctionPlot(base, content, role, placement, plan, path) {
       return `y = ${item}`;
     }
   };
-  const pieces = plotPieces(input.pieces, expressions.length, path);
+  const pieces2 = plotPieces(input.pieces, expressions.length, path);
   const teachingPointsFromPieces = [];
   const curves = expressions.map((item, index) => ({
     expression: item,
     label: curveLabels[index] ?? (index === 0 && input.curve_label !== void 0 ? namedNumbers(optionalText(input.curve_label, "", `${path}.curve_label`), plan) : defaultCurveLabel(rawExpressions[index] ?? item)),
     // A piece of one function (decision 0018 §2): drawn only on its interval, its ends open or closed;
     // the pieces share a series, so the legend, colour and line style treat them as one function.
-    ...pieces ? {
-      ...pieces[index].from !== null ? { from: pieces[index].from, from_closed: pieces[index].from_closed } : {},
-      ...pieces[index].to !== null ? { to: pieces[index].to, to_closed: pieces[index].to_closed } : {},
+    ...pieces2 ? {
+      ...pieces2[index].from !== null ? { from: pieces2[index].from, from_closed: pieces2[index].from_closed } : {},
+      ...pieces2[index].to !== null ? { to: pieces2[index].to, to_closed: pieces2[index].to_closed } : {},
       series: "f"
     } : {}
   }));
-  for (const [index, piece] of (pieces ?? []).entries()) {
+  for (const [index, piece] of (pieces2 ?? []).entries()) {
     for (const x of [piece.from, piece.to]) {
       if (x === null) continue;
       const y = compileMathExpression(expressions[index], ["x"])({ x });
@@ -31852,7 +32910,7 @@ function compileFunctionPlot(base, content, role, placement, plan, path) {
       }
       return proved;
     };
-    const barsFor = (one2) => pieces ? pieceBars2(pieces.map((piece, index) => ({ ...piece, tokens: parseModelFormula(expressions[index], 0, `${path}.pieces[${index}]`, { allowConstant: true }) })), one2, path) : formulaBars2(dynamicTokens ?? parseModelFormula(rawExpressions[0], 0, `${path}.expression`), one2, { sign }, path);
+    const barsFor = (one2) => pieces2 ? pieceBars2(pieces2.map((piece, index) => ({ ...piece, tokens: parseModelFormula(expressions[index], 0, `${path}.pieces[${index}]`, { allowConstant: true }) })), one2, path) : formulaBars2(dynamicTokens ?? parseModelFormula(rawExpressions[0], 0, `${path}.expression`), one2, { sign }, path);
     for (const axis of ["domain", "range"]) {
       if (want[axis]) leftOutWhenRefused(() => bars.push(...barsFor({ domain: axis === "domain", range: axis === "range" })));
     }
@@ -32407,8 +33465,8 @@ function numberLineFrame(values, grid, shown, labelStyle, path, fit = "margin") 
   const span3 = max - min;
   const holdAll = (count, of) => of.every((value2) => onGrid3(value2 / count, 1));
   const ticksFor = (of) => {
-    const whole6 = [1, ...COARSE_UNITS].find((count) => span3 / count <= 60 && holdAll(count, of));
-    if (whole6) return { step: whole6, subdivisions: 1 };
+    const whole7 = [1, ...COARSE_UNITS].find((count) => span3 / count <= 60 && holdAll(count, of));
+    if (whole7) return { step: whole7, subdivisions: 1 };
     const parts = NUMBER_LINE_SPLITS.find((count) => of.every((value2) => onGrid3(value2, count)) && span3 * count <= NUMBER_LINE_LIMITS.ticks);
     return parts ? { step: 1, subdivisions: parts } : void 0;
   };
@@ -32441,7 +33499,7 @@ function compileNumberLineCompare(base, content, role, placement, plan, path) {
   const second = numberDefinition(plan, secondNumber, `${path}.numbers[1]`);
   const values = [first.min, first.max, first.initial, second.min, second.max, second.initial];
   const steps2 = [first.student_control?.step, second.student_control?.step].filter((step) => typeof step === "number" && step > 0);
-  const shown = [first.initial, ...lessonValues(plan, firstNumber), second.initial, ...lessonValues(plan, secondNumber)];
+  const shown = [first.initial, ...lessonValues2(plan, firstNumber), second.initial, ...lessonValues2(plan, secondNumber)];
   const frame = numberLineFrame(values, [...values, ...steps2], shown, labelStyle, path, "tight");
   const point = (as, number, definition) => ({
     as,
@@ -32487,14 +33545,14 @@ function compileNumberLineSolution(base, content, role, placement, plan, path) {
     fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, "the first boundary (a) must be smaller than the second (b)");
   }
   if (bounds2.length === 2) {
-    const [first, second] = bounds2.map(({ number, definition }) => [definition.initial, ...lessonValues(plan, number)]);
+    const [first, second] = bounds2.map(({ number, definition }) => [definition.initial, ...lessonValues2(plan, number)]);
     if (!(Math.max(...first) < Math.min(...second))) {
       fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.numbers`, "every value the lesson gives the first boundary (a) must stay smaller than every value it gives the second (b)");
     }
   }
   const values = bounds2.flatMap(({ definition }) => [definition.min, definition.max, definition.initial]);
   const steps2 = bounds2.map(({ definition }) => definition.student_control?.step).filter((step) => typeof step === "number" && step > 0);
-  const shown = bounds2.flatMap(({ number, definition }) => [definition.initial, ...lessonValues(plan, number)]);
+  const shown = bounds2.flatMap(({ number, definition }) => [definition.initial, ...lessonValues2(plan, number)]);
   const frame = numberLineFrame([...values, Math.min(...values) - 2, Math.max(...values) + 2], [...values, ...steps2], shown, labelStyle, path, "tight");
   const at2 = (name) => {
     if (name === null) return null;
@@ -32539,7 +33597,7 @@ function compileNumberLineRounding(base, content, role, placement, plan, path) {
   const [numberIndex] = content.numbers ?? [];
   if (!numberIndex) fail2("LESSON_PLAN_OUTLINE_VISUAL", `${path}.numbers`, "rounding on a number line needs the lesson number it rounds");
   const definition = numberDefinition(plan, numberIndex, `${path}.numbers[0]`);
-  const reached = [definition.min, definition.max, definition.initial, ...lessonValues(plan, numberIndex)];
+  const reached = [definition.min, definition.max, definition.initial, ...lessonValues2(plan, numberIndex)];
   const ticks = reached.map((value2) => roundingTicks(value2, unit5));
   if (ticks.some((tick) => !tick)) {
     fail2("LESSON_PLAN_OUTLINE_VISUAL", `${path}.numbers`, "a rounding line marks every hundredth of the place at most; this number needs finer ticks, so choose another visual");
@@ -32589,28 +33647,28 @@ function compileNumberLine(base, content, role, placement, plan, path) {
   const [startNumber, changeNumber] = content.numbers ?? [];
   if (!startNumber) fail2("LESSON_PLAN_OUTLINE_VISUAL", `${path}.numbers`, "a number line needs at least one lesson number for its start");
   const start = startNumber ? numberDefinition(plan, startNumber, `${path}.numbers[0]`) : void 0;
-  const change = changeNumber ? numberDefinition(plan, changeNumber, `${path}.numbers[1]`) : void 0;
+  const change2 = changeNumber ? numberDefinition(plan, changeNumber, `${path}.numbers[1]`) : void 0;
   const values = [
     ...start ? [start.min, start.max, start.initial] : [0],
-    ...start && change ? [start.min + change.min, start.max + change.max, start.initial + change.initial] : []
+    ...start && change2 ? [start.min + change2.min, start.max + change2.max, start.initial + change2.initial] : []
   ];
   const grid = [
     ...values,
-    ...change ? [change.min, change.max, change.initial] : [],
-    ...[start?.student_control?.step, change?.student_control?.step].filter((step2) => typeof step2 === "number" && step2 > 0)
+    ...change2 ? [change2.min, change2.max, change2.initial] : [],
+    ...[start?.student_control?.step, change2?.student_control?.step].filter((step2) => typeof step2 === "number" && step2 > 0)
   ];
   const shown = [
-    ...start && startNumber ? [start.initial, ...lessonValues(plan, startNumber)] : [],
-    ...change && changeNumber ? [change.initial, ...lessonValues(plan, changeNumber)] : [],
-    ...start && change && changeNumber ? [change.initial, ...lessonValues(plan, changeNumber)].map((value2) => start.initial + value2) : []
+    ...start && startNumber ? [start.initial, ...lessonValues2(plan, startNumber)] : [],
+    ...change2 && changeNumber ? [change2.initial, ...lessonValues2(plan, changeNumber)] : [],
+    ...start && change2 && changeNumber ? [change2.initial, ...lessonValues2(plan, changeNumber)].map((value2) => start.initial + value2) : []
   ];
   const frame = numberLineFrame(values, grid, shown, labelStyle, path);
   const { step, subdivisions } = frame;
   const unit5 = step / subdivisions;
-  const whole6 = (value2) => onGrid3(value2 / unit5, 1);
-  const reach = change ? Math.max(Math.abs(change.min), Math.abs(change.max)) : 0;
-  const sliderStep = change?.student_control?.step;
-  const hopsFit = change !== void 0 && [change.min, change.max, change.initial].every(whole6) && (sliderStep === void 0 || whole6(sliderStep)) && Math.ceil(reach / unit5 - 1e-9) <= NUMBER_LINE_LIMITS.hops;
+  const whole7 = (value2) => onGrid3(value2 / unit5, 1);
+  const reach = change2 ? Math.max(Math.abs(change2.min), Math.abs(change2.max)) : 0;
+  const sliderStep = change2?.student_control?.step;
+  const hopsFit = change2 !== void 0 && [change2.min, change2.max, change2.initial].every(whole7) && (sliderStep === void 0 || whole7(sliderStep)) && Math.ceil(reach / unit5 - 1e-9) <= NUMBER_LINE_LIMITS.hops;
   const hops = hopsFit;
   const startVariable = startNumber ? variableAlias(startNumber) : void 0;
   const changeVariable = changeNumber ? variableAlias(changeNumber) : void 0;
@@ -32623,9 +33681,9 @@ function compileNumberLine(base, content, role, placement, plan, path) {
     ticks: frame.ticks,
     ...start && startVariable ? { points: [
       { as: "start", value: { expression: startVariable, initial: start.initial }, label: compileText(plan, "\u8D77\u70B9") },
-      ...change && changeVariable ? [{ as: "end", value: { expression: `(${startVariable})+(${changeVariable})`, initial: start.initial + change.initial }, label: compileText(plan, "\u7EC8\u70B9") }] : []
+      ...change2 && changeVariable ? [{ as: "end", value: { expression: `(${startVariable})+(${changeVariable})`, initial: start.initial + change2.initial }, label: compileText(plan, "\u7EC8\u70B9") }] : []
     ] } : {},
-    ...change && changeVariable && start ? { jumps: [{ as: "move", from: "start", by: { expression: changeVariable, initial: change.initial }, hops }] } : {}
+    ...change2 && changeVariable && start ? { jumps: [{ as: "move", from: "start", by: { expression: changeVariable, initial: change2.initial }, hops }] } : {}
   });
   return { ...builtVisual(built), parts: new Map(Object.entries({ ...built.parts, ...built.parts.move ? { primary_control: built.parts.move } : {} })) };
 }
@@ -32657,16 +33715,16 @@ function compileNumberLineSteps(base, content, role, placement, plan, path) {
   ];
   const shown = [
     start.initial,
-    ...lessonValues(plan, startNumber),
-    ...moves.flatMap((move, position) => [move.initial, ...lessonValues(plan, moveNumbers[position])]),
+    ...lessonValues2(plan, startNumber),
+    ...moves.flatMap((move, position) => [move.initial, ...lessonValues2(plan, moveNumbers[position])]),
     ...moveLandings(plan, [startNumber, ...moveNumbers])
   ];
   const frame = numberLineFrame(values, grid, shown, labelStyle, path);
   const unit5 = frame.step / frame.subdivisions;
-  const whole6 = (value2) => onGrid3(value2 / unit5, 1);
-  const takes = moves.map((move, position) => move.student_control ? [move.min, move.max, move.initial] : [move.initial, ...lessonValues(plan, moveNumbers[position])]);
+  const whole7 = (value2) => onGrid3(value2 / unit5, 1);
+  const takes = moves.map((move, position) => move.student_control ? [move.min, move.max, move.initial] : [move.initial, ...lessonValues2(plan, moveNumbers[position])]);
   const oneWay = takes.every((values2) => values2.every((value2) => value2 >= 0)) || takes.every((values2) => values2.every((value2) => value2 <= 0));
-  const hops = oneWay && moves.every((move, position) => takes[position].every(whole6) && (move.student_control?.step === void 0 || whole6(move.student_control.step)) && Math.ceil(Math.max(...takes[position].map(Math.abs)) / unit5 - 1e-9) <= NUMBER_LINE_LIMITS.hops);
+  const hops = oneWay && moves.every((move, position) => takes[position].every(whole7) && (move.student_control?.step === void 0 || whole7(move.student_control.step)) && Math.ceil(Math.max(...takes[position].map(Math.abs)) / unit5 - 1e-9) <= NUMBER_LINE_LIMITS.hops);
   const startVariable = variableAlias(startNumber);
   const moveVariables = moveNumbers.map((number) => variableAlias(number));
   const sum = (count) => [startVariable, ...moveVariables.slice(0, count)].map((name) => `(${name})`).join("+");
@@ -32926,7 +33984,7 @@ function compileBaseTenTrade(base, content, role, placement, plan, path) {
           if (trades > 0 && !shown.has(place5) && actions.length + 9 + quick(index) <= room2) {
             shown.add(place5);
             trades -= 1;
-            for (let tap2 = 0; tap2 < 10; tap2 += 1) actions.push({ do: "tap", target: base, tap: "gather", at: at2 });
+            for (let tap3 = 0; tap3 < 10; tap3 += 1) actions.push({ do: "tap", target: base, tap: "gather", at: at2 });
             actions.push({ do: "tap", target: base, tap: "make", at: at2 });
           }
           for (; trades > 0; trades -= 1) {
@@ -33634,8 +34692,8 @@ var mul2 = (a, b) => fraction2(a.n * b.n, a.d * b.d);
 var div = (a, b) => b.n === 0n ? void 0 : fraction2(a.n * b.d, a.d * b.n);
 function decimal(text6, negative) {
   const plain2 = text6.replace(/,/g, "");
-  const [whole6, part = ""] = plain2.split(".");
-  const n = BigInt(`${whole6}${part}`) * (negative ? -1n : 1n);
+  const [whole7, part = ""] = plain2.split(".");
+  const n = BigInt(`${whole7}${part}`) * (negative ? -1n : 1n);
   return fraction2(n, 10n ** BigInt(part.length));
 }
 var WORD_OPS = [
@@ -34568,11 +35626,11 @@ function compileLessonPlan(value2, options = {}) {
           const type = routeBParameterType(entry.capability, item.parameter);
           if (!type) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
           const field = ROUTE_B_VALUE_FIELDS[type];
-          const read = routeBWrittenAt(type, item);
-          const value3 = read.value;
+          const read3 = routeBWrittenAt(type, item);
+          const value3 = read3.value;
           if (value3 === void 0) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
-          if (read.field !== field && read.field === "choice" && type === "exact") viewAdjustments.push({ section: sectionIndex, reason: "number_text_in_choice", detail: `${actionPath}: the number for '${item.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
-          if (read.field !== field && type === "integer") viewAdjustments.push({ section: sectionIndex, reason: "whole_number_as_text", detail: `${actionPath}: the whole number for '${item.parameter}' was written as text in ${read.field} ("${String(value3)}"); read as ${String(value3)}` });
+          if (read3.field !== field && read3.field === "choice" && type === "exact") viewAdjustments.push({ section: sectionIndex, reason: "number_text_in_choice", detail: `${actionPath}: the number for '${item.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
+          if (read3.field !== field && type === "integer") viewAdjustments.push({ section: sectionIndex, reason: "whole_number_as_text", detail: `${actionPath}: the whole number for '${item.parameter}' was written as text in ${read3.field} ("${String(value3)}"); read as ${String(value3)}` });
           const PHASES3 = ["before_speech", "during_speech", "after_speech"];
           const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
@@ -34618,14 +35676,14 @@ function compileLessonPlan(value2, options = {}) {
               return;
             }
           }
-          const change = planLessonSet(
+          const change2 = planLessonSet(
             definition,
             entry.card,
             item.parameter,
             value3,
             (at2, message) => fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${at2 === "value" ? field : "parameter"}`, message, entry.capability)
           );
-          entry.card = change.card;
+          entry.card = change2.card;
           actions.push({ do: "set", target: `${entry.alias}.${item.parameter}`, value: value3, ...when });
         } else if (item.action === "card_add") {
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
@@ -34774,14 +35832,14 @@ function compileLessonPlan(value2, options = {}) {
           return;
         }
         const field = ROUTE_B_VALUE_FIELDS[type];
-        const read = routeBWrittenAt(type, activity);
-        const value3 = read.value;
+        const read3 = routeBWrittenAt(type, activity);
+        const value3 = read3.value;
         if (value3 === void 0) {
           leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`);
           return;
         }
-        if (read.field !== field && type === "integer") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "whole_number_as_text", task: taskAlias, detail: `${taskAlias} (${activityPath}): the whole number for '${activity.parameter}' was written as text in ${read.field} ("${String(value3)}"); read as ${String(value3)}` });
-        if (read.field !== field && read.field === "choice" && type === "exact") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "number_text_in_choice", task: taskAlias, detail: `${taskAlias} (${activityPath}): the number for '${activity.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
+        if (read3.field !== field && type === "integer") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "whole_number_as_text", task: taskAlias, detail: `${taskAlias} (${activityPath}): the whole number for '${activity.parameter}' was written as text in ${read3.field} ("${String(value3)}"); read as ${String(value3)}` });
+        if (read3.field !== field && read3.field === "choice" && type === "exact") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "number_text_in_choice", task: taskAlias, detail: `${taskAlias} (${activityPath}): the number for '${activity.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
         const earlier = componentTargets.get(entry.alias) ?? [];
         const start = componentTaskStart(entry.card, earlier);
         let target = value3;
@@ -34841,10 +35899,10 @@ function compileLessonPlan(value2, options = {}) {
           droppedPraise = { section: sectionOffset + 1, kind: "success_message_removed", reason: "praise_states_false", task: taskAlias, detail: `${taskAlias} (${activityPath}.success_message): ${falseClaim}` };
           praise = void 0;
         }
-        const { success_message: _onTheTap, ...tap2 } = common;
+        const { success_message: _onTheTap, ...tap3 } = common;
         const rows = own.then ?? [];
         const ended = (step) => praise ? { ...step, success_message: praise } : step;
-        addTask(rows.length ? { ...tap2, ...own.task } : ended({ ...tap2, ...own.task }), droppedPraise);
+        addTask(rows.length ? { ...tap3, ...own.task } : ended({ ...tap3, ...own.task }), droppedPraise);
         rows.forEach((extra, index) => {
           const row = {
             as: `${taskAlias}-${index + 2}`,
@@ -36328,13 +37386,13 @@ var MATH_SECTION_FACTS = {
   },
   function_plot: ({ established }) => established && fixedLineSamples(established) ? { lead: { sample_slope: "constant" } } : {},
   geometric_rearrangement: ({ mode, established, numbers, state }) => {
-    let facts20 = {};
+    let facts23 = {};
     if (established) {
       const construction = established.parameters?.construction ?? "right_triangle_square";
       const definition = REARRANGEMENT_FACTS[construction];
       const number = established.numbers?.[0];
       const range = number ? numbers?.[number - 1] : void 0;
-      facts20 = definition ? {
+      facts23 = definition ? {
         construction,
         pieces: definition.pieces,
         shows: definition.shows,
@@ -36349,7 +37407,7 @@ var MATH_SECTION_FACTS = {
         } } : {}
       } : {};
     }
-    return { facts: { ...facts20, ...mode === "create" ? { construction_choices: REARRANGEMENT_MODEL_GUIDANCE } : {} } };
+    return { facts: { ...facts23, ...mode === "create" ? { construction_choices: REARRANGEMENT_MODEL_GUIDANCE } : {} } };
   },
   circle_polygon_bounds: ({ established }) => ({
     facts: {
@@ -36388,11 +37446,14 @@ var ROUTE_B_SETS_LINE = `- sets \u6539\u53D8\u677F\u4E0A\u4E00\u5F20\u7EC4\u4EF6
 var ROUTE_B_PRACTICE_LINE = `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002\u8BFE\u540E\u7EC3\u4E60\u4E0D\u662F\u6BCF\u8282\u90FD\u8981\u6709\uFF1B\u8981\u7559\u7EC3\u4E60\u65F6\u5199\u5728 component_activities\uFF1Acourse_visual \u662F\u54EA\u5F20\u5361\u7247\uFF0Cparameter \u548C\u503C\u7684\u5199\u6CD5\u4E0E sets \u76F8\u540C\uFF0C\u662F\u5B66\u751F\u8BFE\u540E\u8981\u628A\u5361\u7247\u6539\u6210\u7684\u6837\u5B50\uFF1Bgoal \u5199\u8981\u505A\u7684\u9898\uFF1B\u7EC3\u4E60\u6253\u5F00\u65F6\uFF0C\u7A0B\u5E8F\u5728\u5361\u7247\u7684\u63A7\u4EF6\u91CC\u6807\u51FA\u8981\u6539\u7684\u90A3\u4E00\u9879\u3002\u7EC3\u4E60\u6309\u987A\u5E8F\u505A\uFF0C\u6BCF\u9053\u9898\u6253\u5F00\u65F6\u5361\u7247\u56DE\u5230\u8BFE\u7ED3\u675F\u65F6\u7684\u53C2\u6570\uFF0C\u518D\u52A0\u4E0A\u8FD9\u5F20\u5361\u7247\u4E0A\u524D\u9762\u5404\u9898\u7684\u76EE\u6807\uFF1B\u90A3\u65F6\u5361\u7247\u5DF2\u663E\u793A\u7684\u503C\u4E0D\u7B97\u7EC3\u4E60\u3002visuals_for_section \u91CC\u5361\u7247\u7684 learner_range \u662F\u5B66\u751F\u6B64\u523B\u80FD\u628A\u5404\u53C2\u6570\u8BBE\u6210\u7684\u503C\uFF08from \u5230 to\uFF0C\u6BCF\u6B21 step\uFF1B\u6216 choices \u4E4B\u4E00\uFF09\u3002`;
 var ROUTE_B_INVITATION_LINE = `- component_activities \u7684 invitation \u662F\u8FD9\u9053\u7EC3\u4E60\u7684\u4E00\u53E5\u8BFE\u540E\u9080\u8BF7\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u2026\u2026\u201D\uFF09\uFF0C\u53EA\u8BF4\u8981\u505A\u7684\u9898\uFF0C\u4E0D\u8BF4\u63A7\u4EF6\u6216\u600E\u4E48\u64CD\u4F5C\uFF1B\u7EC3\u4E60\u6210\u7ACB\u65F6\uFF0C\u7A0B\u5E8F\u628A\u5B83\u63A5\u5728\u672C\u8282\u6700\u540E\u4E00\u4E2A moment \u7684\u65C1\u767D\u4E4B\u540E\u3002`;
 var ROUTE_B_NUMBER_TEXT_LINE = `- \u7EC4\u4EF6\u8BF4\u660E\u91CC\u5199\u6210\u6587\u5B57\u7684\u6570\uFF08a number written as text\uFF09\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\uFF08"3/4"\u3001"6/8"\u3001"0.37"\u3001"-1.5"\u3001"1 3/4"\uFF09\uFF0C\u5C0F\u6570\u7167\u5199\uFF0C\u4E0D\u7528 mantissa/scale\uFF1Bsets \u548C component_activities \u91CC\u8FD9\u6837\u7684\u53C2\u6570\u7684\u503C\u5199\u5728 number_text \u4E2D\u3002`;
-var offersNumberText = (offered) => offered.some(routeBTakesNumberText);
-var withNumberText = (prompt, numberText) => numberText ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `
-${ROUTE_B_NUMBER_TEXT_LINE}
+var ROUTE_B_TIME_TEXT_LINE = `- \u7EC4\u4EF6\u8BF4\u660E\u91CC\u5199\u6210\u6587\u5B57\u7684\u65F6\u95F4\uFF08a time written as text\uFF09\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\uFF08"3:45"\u3001"3:45 pm"\u3001"15:45"\uFF09\uFF0C\u7ECF\u8FC7\u7684\u65F6\u95F4\u5199\u6210 "35 min"\u3001"1 h 45 min"\uFF1Bsets \u548C component_activities \u91CC\u8FD9\u6837\u7684\u53C2\u6570\u7684\u503C\u4E5F\u5199\u5728 number_text \u4E2D\u3002`;
+var offersNumberText = (offered) => offered.some(routeBTakesNumberWords);
+var offersTimeText = (offered) => offered.some(routeBTakesTimeText);
+var textLines = (numberText, timeText2) => [...numberText ? [ROUTE_B_NUMBER_TEXT_LINE] : [], ...timeText2 ? [ROUTE_B_TIME_TEXT_LINE] : []];
+var withNumberText = (prompt, numberText, timeText2 = false) => numberText || timeText2 ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `
+${textLines(numberText, timeText2).join("\n")}
 \u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`) : prompt;
-var routeBSectionPrompt = (last, numberText = false) => [
+var routeBSectionPrompt = (last, numberText = false, timeText2 = false) => [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
@@ -36400,7 +37461,7 @@ var routeBSectionPrompt = (last, numberText = false) => [
   `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
   `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
   ROUTE_B_SETS_LINE,
-  ...numberText ? [ROUTE_B_NUMBER_TEXT_LINE] : [],
+  ...textLines(numberText, timeText2),
   ROUTE_B_PRACTICE_LINE,
   ...last ? [ROUTE_B_INVITATION_LINE] : [],
   `- \u601D\u8003\u9898\u8BFE\u4E2D\u53EA\u95EE\u4E0D\u7B54\uFF1B\u9898\u4E0E\u53C2\u8003\u7B54\u6848\u5199\u5165 reflection_activities\uFF0C\u8BFE\u540E\u4EE5\u6536\u8D77\u7684\u7B54\u6848\u5361\u7247\u51FA\u73B0\u3002`,
@@ -36408,7 +37469,7 @@ var routeBSectionPrompt = (last, numberText = false) => [
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].join("\n");
 var ROUTE_B_KEYED_PARAMETER_LINE = `- visual_creates \u7684 content \u4E2D\u6BCF\u4E2A\u5B57\u6BB5\u540D\u662F\u4E00\u4E2A\u7EC4\u4EF6\u7684\u540D\u79F0\uFF0C\u4E0E outline.course_visuals \u7684 required_features \u4E2D\u7684\u540D\u79F0\u76F8\u540C\uFF1B\u753B\u9762\u7684\u53C2\u6570\u5199\u5728\u5B83\u6240\u7528\u7EC4\u4EF6\u540D\u79F0\u7684\u5B57\u6BB5\u4E2D\uFF0C\u6309\u8BE5\u7EC4\u4EF6\u7684\u8BF4\u660E\uFF08Parameters\uFF09\u5199\uFF1A\u5FC5\u9700\u7684\u90FD\u5199\uFF0C\u53EF\u9009\u7684\u9700\u8981\u65F6\u624D\u5199\uFF1B\u4E0D\u5199\u8BF4\u660E\u91CC\u6CA1\u6709\u7684\u53C2\u6570\u3002\u5217\u8868\u53C2\u6570\uFF08a list\uFF0C\u5982 rows\uFF09\u4F9D\u6B21\u662F\u5404\u884C\uFF0C\u7A0B\u5E8F\u6309\u987A\u5E8F\u628A\u5B83\u4EEC\u547D\u540D\u4E3A r1\u3001r2\u2026\u3002`;
-var routeBFirstSectionPrompt = (keyed, numberText = false) => [
+var routeBFirstSectionPrompt = (keyed, numberText = false, timeText2 = false) => [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
   `- first_section \u53EA\u5199 moments\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
@@ -36419,7 +37480,7 @@ var routeBFirstSectionPrompt = (keyed, numberText = false) => [
   `- focuses \u53EA\u5199\u805A\u7126\u610F\u56FE\uFF0Cpoints \u53EA\u8868\u793A\u9700\u8981\u6307\u793A\uFF1B\u7A0B\u5E8F\u9009\u62E9\u771F\u5B9E\u5BF9\u8C61\uFF0C\u8865\u9F50\u5361\u7247\u7528\u9014\u3001\u4F4D\u7F6E\u3001\u9ED8\u8BA4\u65F6\u673A\u548C\u52A8\u4F5C\u987A\u5E8F\u3002`,
   `- \u5C0F\u6570\u7528 mantissa/scale\uFF0C\u5982 -1.5\u2192-15/1\u3002`,
   ROUTE_B_SETS_LINE,
-  ...numberText ? [ROUTE_B_NUMBER_TEXT_LINE] : [],
+  ...textLines(numberText, timeText2),
   `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\u751F\u4E0D\u52A8\u624B\u3002`
 ].join("\n");
 var outlineSystemPrompt = (offered) => offered.some(isRouteBCapability) ? ROUTE_B_OUTLINE_PROMPT : outlineSystemPromptLegacy(offered.length > 0);
@@ -36438,7 +37499,7 @@ var outlineSystemPromptLegacy = (visualsOffered) => [
   `- \u6309\u72EC\u7ACB\u6559\u5B66\u76EE\u6807\u548C\u5B66\u4E60\u8FDB\u7A0B\u5206\u8282\uFF0C\u4E0D\u6309\u4E3B\u9898\u6570\u6216\u753B\u9762\u6570\u5206\u8282\u3002\u6BCF\u8282\u53EA\u627F\u62C5\u4E00\u4E2A\u5B8C\u6210\u540E\u53EF\u9A8C\u8BC1\u7684\u76EE\u6807\uFF1B\u8FDE\u7EED\u63A8\u5BFC\u53CA\u987B\u540C\u6B65\u89C2\u5BDF\u7684\u753B\u9762\u7559\u5728\u540C\u4E00\u8282\u7684\u591A\u4E2A moment\u3002\u7B80\u5355\u95EE\u9898\u80FD\u56F4\u7ED5\u4E00\u4E2A\u76EE\u6807\u8BB2\u6E05\u65F6\u7528 1 \u8282\uFF1B\u82E5\u987B\u5206\u522B\u5EFA\u7ACB\u76F4\u89C9\u3001\u7EA0\u9519\u6216\u89E3\u91CA\u539F\u7406\u3001\u63A8\u5BFC\u6216\u6F14\u793A\u3001\u5E94\u7528\u3001\u68C0\u67E5\u638C\u63E1\u4E2D\u7684\u591A\u4E2A\u76EE\u6807\uFF0C\u62C6\u6210 2\u20134 \u8282\u3002\u4E0D\u8981\u4E3A\u51D1\u8282\u6570\u91CD\u590D\u5F00\u573A\u3001\u5B9A\u4E49\u6216\u603B\u7ED3\uFF0C\u4E5F\u4E0D\u8981\u628A\u672C\u5E94\u72EC\u7ACB\u7684\u63A8\u5BFC\u3001\u5E94\u7528\u548C\u68C0\u67E5\u5168\u585E\u8FDB\u4E00\u8282\u3002\u6BCF\u8282\u90FD\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u540E\u9762\u7684\u8282\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u7ECF\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u6CA1\u6709\u65B0\u4E1C\u897F\u7684\u8282\u4E0D\u8981\u89C4\u5212\u3002\u4E3A\u4EC0\u4E48\u987B\u63A8\u5BFC\uFF0C\u600E\u4E48\u7B97\u987B\u6B65\u9AA4\u4E0E\u68C0\u9A8C\uFF0C\u662F\u4EC0\u4E48\u987B\u76F4\u89C9\u4E0E\u8FB9\u754C\u3002\u4E0D\u731C\u5E74\u7EA7\uFF1Bclose \u53EA\u603B\u7ED3\u3002`,
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var sectionSystemPrompt = (offered, last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last, offersNumberText(offered)) : [
+var sectionSystemPrompt = (offered, last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last, offersNumberText(offered), offersTimeText(offered)) : [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
@@ -36456,7 +37517,7 @@ var sectionSystemPrompt = (offered, last = false) => offered.some(isRouteBCapabi
   promptSlot("section.constructions"),
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var bootstrapFirstSectionPrompt = (offered) => offered.some(isRouteBCapability) ? routeBFirstSectionPrompt(routeBParametersKeyed(offered), offersNumberText(offered)) : [
+var bootstrapFirstSectionPrompt = (offered) => offered.some(isRouteBCapability) ? routeBFirstSectionPrompt(routeBParametersKeyed(offered), offersNumberText(offered), offersTimeText(offered)) : [
   `\u5728\u540C\u4E00\u6B21\u56DE\u7B54\u4E2D\uFF0C\u5FC5\u987B\u5148\u5B8C\u6210 outline\uFF0C\u518D\u4F9D\u636E\u8FD9\u4E2A outline \u7F16\u5199 first_section\u3002first_section \u53EA\u80FD\u843D\u5B9E outline.sections[0]\uFF1A`,
   `- outline \u662F\u552F\u4E00\u8BFE\u7A0B\u5B89\u6392\uFF1B\u4E0D\u5F97\u5728 first_section \u589E\u52A0 outline \u6CA1\u6709\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\uFF0C\u4E5F\u4E0D\u5F97\u9057\u6F0F\u7B2C\u4E00\u8282\u58F0\u660E\u7684\u4E3B\u8981\u753B\u9762\u548C\u53EF\u590D\u7528\u677F\u4E66\u3002`,
   `- first_section \u53EA\u5199 moments \u4EE5\u53CA\u53EF\u9009\u7684 card_activities\u3001number_activities\u3001scene3d_activities\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
@@ -37748,8 +38809,8 @@ function reconcileBootstrapFirstSectionPositions(value2, outline) {
     const later = visualCreates.filter((candidateEntry) => unmatchedVisuals.has(candidateEntry) && candidateEntry.entry.course_visual === position && visualCreates.indexOf(candidateEntry) > visualCreates.indexOf(match));
     const choose = later.length ? RECIPE_HOOKS[visual.capability]?.choose_first_create : void 0;
     const contents = [match, ...later].map((candidateEntry) => candidateEntry.entry.content);
-    const pick = choose?.(contents);
-    const chosen = pick !== void 0 && Number.isInteger(pick) && pick > 0 && pick <= later.length ? later[pick - 1] : void 0;
+    const pick2 = choose?.(contents);
+    const chosen = pick2 !== void 0 && Number.isInteger(pick2) && pick2 > 0 && pick2 <= later.length ? later[pick2 - 1] : void 0;
     if (chosen) unmatchedVisuals.delete(chosen);
     matchedVisuals.set(chosen ? { ...match, entry: chosen.entry } : match, position);
     const then = later.length && recipeDeclares(visual.capability, "revised_by_program") ? RECIPE_HOOKS[visual.capability]?.then_create?.(contents, chosen ? later.indexOf(chosen) + 1 : 0) : void 0;
@@ -38846,6 +39907,8 @@ function lowerComponentActivities(written2, courseVisuals, section, removals, dr
 }
 var targetTermsOf = (outline, positions) => routeBTargetTerms(positions.map((position) => outline.course_visuals?.[position - 1]?.capability));
 var numberTextOf = (outline, positions) => positions.some((position) => routeBTakesNumberText(outline.course_visuals?.[position - 1]?.capability));
+var numberWordsOf = (outline, positions) => positions.some((position) => routeBTakesNumberWords(outline.course_visuals?.[position - 1]?.capability));
+var timeTextOf = (outline, positions) => positions.some((position) => routeBTakesTimeText(outline.course_visuals?.[position - 1]?.capability));
 function noteModelNumberDrops(draft, drops) {
   if (!drops.length) return;
   LOWERING_REMOVALS.set(draft, [
@@ -39995,7 +41058,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const card = cardFacts(visual, section, prior);
     const written2 = drafts.slice(0, section - 1).flatMap((draft) => draft?.moments.flatMap((moment) => moment.actions) ?? []).flatMap((action) => action.action === "card_add" && action.card.section === visual.create_section && action.card.item === visual.reusable_item ? [action.parts] : []);
     const added = prior?.compiled && written2.length ? (prior.compiled.card_adds ?? []).filter((each) => compiledSlotNames(prior, each.card, visual)).map((each) => each.parts) : written2;
-    const { lead = {}, facts: facts20 = {} } = SECTION_FACTS[visual.capability]?.({
+    const { lead = {}, facts: facts23 = {} } = SECTION_FACTS[visual.capability]?.({
       section,
       mode,
       established,
@@ -40014,7 +41077,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       // How the card works, as the planning request said it: a later section writes for the same card
       // (owner, 2026-11-24: request size is tracked, not capped; each request carries what its cards need).
       guidance: recipeGuidance(visual.capability, offeredCapabilities()),
-      ...facts20,
+      ...facts23,
       // A component card on the board (route B trial): its parameters now, as the compiled prefix left it after the
       // sets that played (OLL's planLessonSet, the one source; challenge 15).
       ...(() => {
@@ -40541,7 +41604,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(componentCards.length ? withNumberText(ROUTE_B_PRACTICE_SYSTEM_PROMPT, numberTextOf(outline, componentCards.map((each) => each.course_visual))) : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: withContextRules(componentCards.length ? withNumberText(ROUTE_B_PRACTICE_SYSTEM_PROMPT, numberWordsOf(outline, componentCards.map((each) => each.course_visual)), timeTextOf(outline, componentCards.map((each) => each.course_visual))) : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
@@ -40633,7 +41696,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section: last,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(withNumberText(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, numberTextOf(outline, positions)), laterSectionContext),
+        system_prompt: withContextRules(withNumberText(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, numberWordsOf(outline, positions), timeTextOf(outline, positions)), laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: drafts.flatMap((draft) => taughtContent(draft)) },
