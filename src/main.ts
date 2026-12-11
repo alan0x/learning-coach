@@ -5,7 +5,7 @@ import { ComponentScoresError, NO_SCORES_SENT, noComponents, parseComponentScore
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { OpenAiCompatibleStreamError, openAiCompatibleRequestBody, openAiStrictReplyText, parseOpenAiCompatibleRequestOptions, readOpenAiCompatibleResponse } from "./openai-compatible.js";
+import { OpenAiCompatibleStreamError, openAiCompatibleRequestBody, openAiStrictReplyText, parseOpenAiCompatibleRequestOptions, profileModelPreset, readOpenAiCompatibleResponse } from "./openai-compatible.js";
 import { createHash, createSign } from "node:crypto";
 
 import {
@@ -20,7 +20,7 @@ import { routeSelectionPlot } from "./selection-plot-routing.js";
 import { TOPIC_ANALYSIS_TOOL_NAME, TopicAnalysisError, analyzeTopics, loadTopicCatalog, parseTopicAnalysisInput, submitTopicAnalysis } from "./topic-analysis.js";
 
 export { routeSelectionPlot } from "./selection-plot-routing.js";
-export { openAiStrictSchema, standardJsonSchema, withoutAddedNulls } from "./openai-compatible.js";
+export { openAiStrictSchema, profileModelPreset, standardJsonSchema, withoutAddedNulls } from "./openai-compatible.js";
 export type { SelectionPlotRoute } from "./selection-plot-routing.js";
 import {
   completedJsonObjectProperty,
@@ -981,7 +981,8 @@ function structuredModelHeaders(client: StructuredModelClient): Record<string, s
     };
   }
   if (client.provider === "openai-compatible") {
-    return { authorization: `Bearer ${client.apiKey}`, "content-type": "application/json", accept: "text/event-stream" };
+    // A local server (Ollama, vLLM) may run without a key: send none rather than an empty bearer token.
+    return { ...(client.apiKey ? { authorization: `Bearer ${client.apiKey}` } : {}), "content-type": "application/json", accept: "text/event-stream" };
   }
   return { "x-goog-api-key": client.apiKey, "content-type": "application/json" };
 }
@@ -1080,20 +1081,31 @@ function apiKeyClientLimits(): Pick<
 export interface LessonModelRoute {
   readonly source: "profile" | "env";
   readonly provider: StructuredModelProvider;
+  /** The profile's provider family as Octos names it (`dashscope`, `openai`, …); for a profile route only. */
+  readonly family?: string;
   readonly model: string;
   readonly configRevision?: string;
 }
+
+/**
+ * Profile families whose API is not OpenAI Chat Completions, Gemini or Vertex. Every other family reaches the lesson
+ * model through the OpenAI-compatible route, with the profile's own base URL and key (as chat uses them).
+ */
+const PROFILE_FAMILIES_WITHOUT_LESSON_ROUTE = new Set(["anthropic"]);
 
 export function resolveLessonModelRoute(env: NodeJS.ProcessEnv = process.env): LessonModelRoute {
   const profileFamily = env.OCTOS_PROFILE_LLM_PROVIDER?.trim();
   const source = profileFamily ? "profile" : "env";
   const family = profileFamily || env.OLL_PROVIDER?.trim() || "vertex";
   const normalized = family.toLowerCase();
+  const apiType = env.OCTOS_PROFILE_LLM_API_TYPE?.trim().toLowerCase();
   const provider: StructuredModelProvider | undefined = normalized === "google" || normalized === "gemini" ? "gemini"
     : ["vertex", "vertex-ai", "vertexai"].includes(normalized) ? "vertex"
-    // Operator route only: a profile (BYOK) family reaches it after the model has passed the provider qualification
-    // suite (eval/provider-qualification-cases.json).
-    : normalized === "openai-compatible" && source === "env" ? "openai-compatible" : undefined;
+    : source === "env" ? (normalized === "openai-compatible" ? "openai-compatible" : undefined)
+    // A profile (BYOK) family: the user's own model and key, through the OpenAI-compatible route. Models that passed
+    // the provider qualification suite get their tested settings (`profileModelPreset`); others run untuned.
+    : PROFILE_FAMILIES_WITHOUT_LESSON_ROUTE.has(normalized) || apiType === "anthropic" ? undefined
+    : "openai-compatible";
   if (!provider) {
     throw new ToolExecutionError("LESSON_MODEL_UNSUPPORTED", `Unsupported lesson model family: ${family}`);
   }
@@ -1111,6 +1123,7 @@ export function resolveLessonModelRoute(env: NodeJS.ProcessEnv = process.env): L
     if (ignored.length) stageLog({ stage: "model-route", status: "ignored_server_override", variables: ignored });
   }
   return Object.freeze({ source, provider, model,
+    ...(source === "profile" && provider === "openai-compatible" ? { family: normalized } : {}),
     ...(source === "profile" && env.OCTOS_PROFILE_LLM_CONFIG_REVISION?.trim()
       ? { configRevision: env.OCTOS_PROFILE_LLM_CONFIG_REVISION.trim() } : {}),
   });
@@ -1135,6 +1148,7 @@ export async function createGeminiApiClient(route = resolveLessonModelRoute()): 
 }
 
 export async function createOpenAiCompatibleClient(route = resolveLessonModelRoute()): Promise<OpenAiCompatibleClient> {
+  if (route.source === "profile") return createProfileOpenAiCompatibleClient(route);
   const base = process.env.OPENAI_BASE_URL?.trim().replace(/\/+$/u, "");
   if (!base) {
     throw new ToolExecutionError("LESSON_MODEL_NOT_CONFIGURED", "OPENAI_BASE_URL must name the OpenAI-compatible endpoint");
@@ -1160,6 +1174,43 @@ export async function createOpenAiCompatibleClient(route = resolveLessonModelRou
     requestOptions: parseOpenAiCompatibleRequestOptions(process.env.OLL_OPENAI_REQUEST_OPTIONS),
     strictSchema: strictSchema === "1",
     maxTokensField,
+    ...apiKeyClientLimits(),
+  };
+}
+
+/** Local servers that run without a key. */
+const KEYLESS_PROFILE_FAMILIES = new Set(["ollama", "vllm", "local"]);
+
+/**
+ * The user's own model: Octos's resolved route for the profile (`OCTOS_PROFILE_LLM_BASE_URL`, the profile's base URL
+ * or the provider's default; `OCTOS_PROFILE_LLM_API_KEY`, the key chat uses). The server's `OLL_OPENAI_*` settings do
+ * not apply; the model's settings come from `profileModelPreset`.
+ */
+function createProfileOpenAiCompatibleClient(route: LessonModelRoute): OpenAiCompatibleClient {
+  const family = route.family ?? "";
+  const base = process.env.OCTOS_PROFILE_LLM_BASE_URL?.trim().replace(/\/+$/u, "");
+  if (!base) {
+    throw new ToolExecutionError("LESSON_MODEL_NOT_CONFIGURED", `The ${family} profile has no API base URL`);
+  }
+  const apiKey = process.env.OCTOS_PROFILE_LLM_API_KEY?.trim() ?? "";
+  if (!apiKey && !KEYLESS_PROFILE_FAMILIES.has(family)) {
+    throw new ToolExecutionError("LESSON_CREDENTIAL_MISSING", `The ${family} API key is not configured`);
+  }
+  const ignored = ["OPENAI_BASE_URL", "OLL_OPENAI_REQUEST_OPTIONS", "OLL_OPENAI_STRICT_SCHEMA", "OLL_OPENAI_MAX_TOKENS_FIELD"]
+    .filter((name) => process.env[name]?.trim());
+  if (ignored.length) stageLog({ stage: "model-route", status: "ignored_server_override", variables: ignored });
+  const preset = profileModelPreset(family, route.model);
+  return {
+    provider: "openai-compatible",
+    routeSource: route.source,
+    configRevision: route.configRevision,
+    endpoint: `${base}/chat/completions`,
+    model: route.model,
+    apiKey,
+    schemaInPrompt: true,
+    requestOptions: preset.requestOptions,
+    strictSchema: preset.strictSchema,
+    maxTokensField: preset.maxTokensField,
     ...apiKeyClientLimits(),
   };
 }

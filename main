@@ -7388,6 +7388,21 @@ function openAiStrictReplyText(text3, responseSchema) {
   }
   return JSON.stringify(withoutAddedNulls(value, standardJsonSchema(responseSchema)));
 }
+function profileModelPreset(family, model) {
+  const preset = { requestOptions: {}, strictSchema: false, maxTokensField: "max_tokens" };
+  const id = model.toLowerCase();
+  if (family === "dashscope") preset.requestOptions = { enable_thinking: false };
+  if (family === "openai") {
+    preset.strictSchema = true;
+    preset.maxTokensField = "max_completion_tokens";
+    if (/^(?:gpt-5|o\d)/u.test(id)) preset.requestOptions = { temperature: null };
+  }
+  if (family === "openrouter") {
+    preset.requestOptions = { provider: { require_parameters: true } };
+    preset.strictSchema = id.startsWith("openai/");
+  }
+  return preset;
+}
 function openAiCompatibleRequestBody(input) {
   const standard = input.responseSchema ? standardJsonSchema(input.responseSchema) : void 0;
   const schema = standard && input.strictSchema ? openAiStrictSchema(standard) : standard;
@@ -20032,7 +20047,7 @@ function structuredModelHeaders(client) {
     };
   }
   if (client.provider === "openai-compatible") {
-    return { authorization: `Bearer ${client.apiKey}`, "content-type": "application/json", accept: "text/event-stream" };
+    return { ...client.apiKey ? { authorization: `Bearer ${client.apiKey}` } : {}, "content-type": "application/json", accept: "text/event-stream" };
   }
   return { "x-goog-api-key": client.apiKey, "content-type": "application/json" };
 }
@@ -20118,12 +20133,14 @@ function apiKeyClientLimits() {
     deadlineAt: Date.now() + totalTimeoutMs
   };
 }
+var PROFILE_FAMILIES_WITHOUT_LESSON_ROUTE = /* @__PURE__ */ new Set(["anthropic"]);
 function resolveLessonModelRoute(env = process.env) {
   const profileFamily = env.OCTOS_PROFILE_LLM_PROVIDER?.trim();
   const source = profileFamily ? "profile" : "env";
   const family = profileFamily || env.OLL_PROVIDER?.trim() || "vertex";
   const normalized = family.toLowerCase();
-  const provider = normalized === "google" || normalized === "gemini" ? "gemini" : ["vertex", "vertex-ai", "vertexai"].includes(normalized) ? "vertex" : normalized === "openai-compatible" && source === "env" ? "openai-compatible" : void 0;
+  const apiType = env.OCTOS_PROFILE_LLM_API_TYPE?.trim().toLowerCase();
+  const provider = normalized === "google" || normalized === "gemini" ? "gemini" : ["vertex", "vertex-ai", "vertexai"].includes(normalized) ? "vertex" : source === "env" ? normalized === "openai-compatible" ? "openai-compatible" : void 0 : PROFILE_FAMILIES_WITHOUT_LESSON_ROUTE.has(normalized) || apiType === "anthropic" ? void 0 : "openai-compatible";
   if (!provider) {
     throw new ToolExecutionError("LESSON_MODEL_UNSUPPORTED", `Unsupported lesson model family: ${family}`);
   }
@@ -20142,6 +20159,7 @@ function resolveLessonModelRoute(env = process.env) {
     source,
     provider,
     model,
+    ...source === "profile" && provider === "openai-compatible" ? { family: normalized } : {},
     ...source === "profile" && env.OCTOS_PROFILE_LLM_CONFIG_REVISION?.trim() ? { configRevision: env.OCTOS_PROFILE_LLM_CONFIG_REVISION.trim() } : {}
   });
 }
@@ -20163,6 +20181,7 @@ async function createGeminiApiClient(route = resolveLessonModelRoute()) {
   };
 }
 async function createOpenAiCompatibleClient(route = resolveLessonModelRoute()) {
+  if (route.source === "profile") return createProfileOpenAiCompatibleClient(route);
   const base = process.env.OPENAI_BASE_URL?.trim().replace(/\/+$/u, "");
   if (!base) {
     throw new ToolExecutionError("LESSON_MODEL_NOT_CONFIGURED", "OPENAI_BASE_URL must name the OpenAI-compatible endpoint");
@@ -20188,6 +20207,34 @@ async function createOpenAiCompatibleClient(route = resolveLessonModelRoute()) {
     requestOptions: parseOpenAiCompatibleRequestOptions(process.env.OLL_OPENAI_REQUEST_OPTIONS),
     strictSchema: strictSchema === "1",
     maxTokensField,
+    ...apiKeyClientLimits()
+  };
+}
+var KEYLESS_PROFILE_FAMILIES = /* @__PURE__ */ new Set(["ollama", "vllm", "local"]);
+function createProfileOpenAiCompatibleClient(route) {
+  const family = route.family ?? "";
+  const base = process.env.OCTOS_PROFILE_LLM_BASE_URL?.trim().replace(/\/+$/u, "");
+  if (!base) {
+    throw new ToolExecutionError("LESSON_MODEL_NOT_CONFIGURED", `The ${family} profile has no API base URL`);
+  }
+  const apiKey = process.env.OCTOS_PROFILE_LLM_API_KEY?.trim() ?? "";
+  if (!apiKey && !KEYLESS_PROFILE_FAMILIES.has(family)) {
+    throw new ToolExecutionError("LESSON_CREDENTIAL_MISSING", `The ${family} API key is not configured`);
+  }
+  const ignored = ["OPENAI_BASE_URL", "OLL_OPENAI_REQUEST_OPTIONS", "OLL_OPENAI_STRICT_SCHEMA", "OLL_OPENAI_MAX_TOKENS_FIELD"].filter((name) => process.env[name]?.trim());
+  if (ignored.length) stageLog({ stage: "model-route", status: "ignored_server_override", variables: ignored });
+  const preset = profileModelPreset(family, route.model);
+  return {
+    provider: "openai-compatible",
+    routeSource: route.source,
+    configRevision: route.configRevision,
+    endpoint: `${base}/chat/completions`,
+    model: route.model,
+    apiKey,
+    schemaInPrompt: true,
+    requestOptions: preset.requestOptions,
+    strictSchema: preset.strictSchema,
+    maxTokensField: preset.maxTokensField,
     ...apiKeyClientLimits()
   };
 }
@@ -22005,6 +22052,7 @@ export {
   parseSelectionToolInput,
   probeStructuredModelSchema,
   probeVertexSchema,
+  profileModelPreset,
   resolveLessonModelRoute,
   routeSelectionPlot,
   selectionRequestSystemPrompt,

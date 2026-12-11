@@ -44,10 +44,28 @@ OpenAI's strict mode, checked offline on 2026-12-11:
 Each row comes from the 2026-12-10/11 test of a self-hosted Qwen4-35B-A3B. That test's harness and results are kept
 outside the repos, in `OctosLearn/qwen-eval-2026-12-10/`.
 
+## The user's own model (profile route)
+
+Since 2026-12-11 the lesson model is the profile's primary model with the profile's key: the model and key chosen in
+Learn's settings, as chat uses them. There is no separate lesson setting (owner, 2026-12-11).
+
+- **Octos resolves the route.** It exports `OCTOS_PROFILE_LLM_BASE_URL` (the profile's base URL, else the provider's
+  registry default) and `OCTOS_PROFILE_LLM_API_KEY` (the key chat uses, registered as a secret). Coach's manifest
+  lists both.
+- **Coach picks the protocol by family.**
+  - Google and Vertex are native.
+  - Anthropic, or any family whose API type is `anthropic`, is refused with `LESSON_MODEL_UNSUPPORTED`.
+  - Every other family takes the OpenAI-compatible route.
+  - Ollama, vLLM and `local` may run without a key; any other family without one gets `LESSON_CREDENTIAL_MISSING`.
+- **Settings come from `profileModelPreset` in `src/openai-compatible.ts`.** The server's `OLL_OPENAI_*` and
+  `OPENAI_*` settings do not apply, and the route log names any that were set.
+  - DashScope: thinking off (from the runs above).
+  - OpenAI: strict schema, `max_completion_tokens`, and no `temperature` for GPT-5 and o-series. Not run yet.
+  - OpenRouter: `require_parameters`, and the strict schema for `openai/` models. Not run yet.
+- **Learn** allows lessons for every family but Anthropic (and Vertex on public Linux). It says when the chosen model is
+  not on its tested list, which holds `gemini-3.6-flash` and DashScope `qwen3.8-flash`.
+
 Not done yet:
-- A profile (BYOK) family cannot select the route. It opens per model, after that model qualifies. That also needs
-  Learn's lesson-capable families (`octos-learn/src/settings/llm-providers.ts`) and its error messages for
-  `OPENAI_COMPATIBLE_*`.
 - OpenRouter is prepared but not run (no key yet). Per its docs (2026-12-11):
   - Its stream shape works with the route unchanged: `: OPENROUTER PROCESSING` comment lines, reasoning in
     `delta.reasoning_details`, a final usage chunk, and a mid-stream `error` chunk with `finish_reason: "error"`.
