@@ -15626,7 +15626,7 @@ var SIGNATURE22 = [
   { name: "second", meaning: "for change, the second (after) reading, as the question writes it", type: "exact", required: false, allowed: LIMIT, access: "adjustable", required_when: { parameter: "question", equals: "change" } },
   { name: "from", meaning: "where the scale starts, only when the question says so", type: "exact", required: false, allowed: LIMIT, access: "hidden" },
   { name: "to", meaning: "where the scale ends, only when the question says so", type: "exact", required: false, allowed: LIMIT, access: "hidden" },
-  { name: "interval", meaning: "how much one mark is, only when the question says so (each mark is 20 ml)", type: "exact", required: false, allowed: { min: 0, max: LIMIT.max }, access: "hidden" },
+  { name: "interval", meaning: "how much one mark is, only when the question says so (each mark is 20 ml)", type: "exact", required: false, allowed: { min: -LIMIT.max, max: LIMIT.max }, access: "hidden" },
   { name: "second_scale", meaning: "a second unit beside the first (ml beside fl oz, kg beside lb, \xB0C beside \xB0F)", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "reveal", meaning: "the answer shown: reading writes the reading; change writes how much it went up or down. Off, it is ?", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the instrument's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
@@ -18549,7 +18549,7 @@ var RULER_WORDS = {
   cm: "\u5398\u7C73",
   in: "\u82F1\u5BF8",
   length: "\u957F\u5EA6 {length}",
-  difference: "\u957F {difference}",
+  difference: "\u957F\u51FA {difference}",
   joined: "\u5408\u8D77\u6765 {joined}",
   measure: "{n}{unit}"
 };
@@ -18586,7 +18586,7 @@ var SCALE_WORDS = {
   jug: "\u91CF\u676F",
   dial: "\u76D8\u79E4",
   thermometer: "\u6E29\u5EA6\u8BA1",
-  straight: "\u76F4\u7684\u523B\u5EA6",
+  straight: "\u523B\u5EA6\u6761",
   reading: "\u8BFB\u6570 {amount}",
   change: "{before} \u2192 {after}\uFF1A{change}",
   up: "\u591A\u4E86 {amount}",

@@ -235,14 +235,13 @@ test("every argument combination of each signature compiles as written, or is re
   }
   // Every named row of the decision compiles: settled with a record, never refused (0041 §8).
   assert.deepEqual([...REFUSED].filter((name) => name.includes(":named:")), []);
-  // Refused, and only these: the scale's interval written below 0 (its allowed span starts at 0, decision 0041 §8: past
-  // the allowed values). An interval of 0 or past the range is settled; a negative one is refused by name.
-  for (const name of REFUSED) assert.match(name, REFUSED_FORM, name);
-  assert.equal(REFUSED.size, REFUSED_COUNT);
+  // None refused: a negative scale interval is settled as an interval of 0 is (owner, 2026-12-11; 0041 §18.5), with a
+  // record, so every generated combination compiles as written.
+  assert.deepEqual([...REFUSED], []);
+  const negative = TABLE["scale_reading:reading:interval_as_negative"];
+  assert.ok(negative && negative.writes.length === 1 && negative.rejected.length === 0);
   assert.equal(SINGLE.length, SINGLE_COUNT);
 });
-const REFUSED_FORM = /^scale_reading:(reading|change):interval_as_negative(_decimal)?$/u;
-const REFUSED_COUNT = 4;
 const SINGLE_COUNT = 298;
 
 test("every combination of the table under Ajv, against its own request's schema and the keyed one beside the bar chart", () => {
