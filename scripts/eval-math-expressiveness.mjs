@@ -64,7 +64,7 @@ export function jevComponentLines(trials = []) {
  * number_line_compare's since Phase 2B-5, as they are out of OLL's question (decisions 0037 §10, 0039 §12); the
  * number_line_steps line there is OLL's widened one (0039 §12), shared by the legacy recipe and route B.
  */
-export const ROUTE_B_JEV_LINES = Object.freeze(["bar_chart", "dot_plot", "line_graph", "scatter_plot", "picture_graph", "ten_frame", "part_whole", "equal_groups", "share", "compare_bars", "unit_bars", "ratio_table", "fraction_parts", "fraction_strips", "hundred_grid", "number_line_skips", "number_line_points", "number_line_names", "clock", "time_line", "coins"]);
+export const ROUTE_B_JEV_LINES = Object.freeze(["bar_chart", "dot_plot", "line_graph", "scatter_plot", "picture_graph", "ten_frame", "part_whole", "equal_groups", "share", "compare_bars", "unit_bars", "ratio_table", "fraction_parts", "fraction_strips", "hundred_grid", "number_line_skips", "number_line_points", "number_line_names", "clock", "clock_duration", "coins"]);
 
 /** The component question, exactly as the Jev component probe asked it (2026-11-28): one choice, the lines and `none`. */
 export function jevComponentQuestion(lines = jevComponentLines()) {

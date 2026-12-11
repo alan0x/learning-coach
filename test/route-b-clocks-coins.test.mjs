@@ -161,11 +161,11 @@ const TABLE = runScenarios([
   })),
   // Mixed offers: the three together; the time line beside the number line steps (both text lines said).
   { name: "mixed:clock+time_line+coins", keep_requests: true, offered: NEW, replies: { section_1: [PRACTICE], bootstrap: [{
-    outline: outline([{ feature: "clock" }, { feature: "time_line", relation: "supporting", related: 1 }, { feature: "coins", relation: "supporting", related: 1 }], 1),
+    outline: outline([{ feature: "clock" }, { feature: "clock_duration", relation: "supporting", related: 1 }, { feature: "coins", relation: "supporting", related: 1 }], 1),
     first_section: { moments: [moment("Three pictures.", { visual_creates: NEW.map((component, index) => keyed(index + 1, component, written(component, FIXED[component]))) })] },
   }] } },
   { name: "mixed:time_line+steps", keep_requests: true, offered: [TL, ST], replies: { section_1: [PRACTICE], bootstrap: [{
-    outline: outline([{ feature: "time_line" }, { feature: "number_line_steps", relation: "supporting", related: 1 }], 1),
+    outline: outline([{ feature: "clock_duration" }, { feature: "number_line_steps", relation: "supporting", related: 1 }], 1),
     first_section: { moments: [moment("Two lines.", { visual_creates: [keyed(1, TL, written(TL, FIXED[TL])), keyed(2, ST, written(ST, { unknown: "end", start: "8", moves: [{ by: "5" }] }))] })] },
   }] } },
 ]);
@@ -177,7 +177,7 @@ const REFUSED = new Set(SINGLE.filter((row) => !takes(row)).map(({ name }) => na
 test("clocks, time lines and coins: three components joined to route B after the number line family, each with a guide naming no control", () => {
   assert.deepEqual(api.ROUTE_B_COMPONENTS.slice(20, 23), NEW);
   assert.equal(api.ROUTE_B_COMPONENTS.length, 23);
-  assert.deepEqual(NEW.map(featureOf), ["clock", "time_line", "coins"]);
+  assert.deepEqual(NEW.map(featureOf), ["clock", "clock_duration", "coins"]);
   for (const component of NEW) {
     assert.ok(definitionOf(component), component);
     assert.equal(api.RECIPE_PLUGIN[component], "math");
@@ -288,9 +288,9 @@ test("every argument combination of each signature compiles as written, or is re
   // generated forms are a number's; the forms a question writes a time in are the named rows), and the generated coin
   // rows with a value that is a coin of another currency (2 and 20 are no US coins; the schema allows only the 14 real
   // values, so a value that is no coin at all is never written).
-  for (const name of REFUSED) assert.match(name, /^(clock|time_line):\w+:(time|hands|start|end|duration)_(at_min|at_max|as_\w+)$|^coins:(total|make):coins_8_rows$/u, name);
+  for (const name of REFUSED) assert.match(name, /^(clock|clock_duration):\w+:(time|hands|start|end|duration)_(at_min|at_max|as_\w+)$|^coins:(total|make):coins_8_rows$/u, name);
   // (0.37 written for a time reads as 0:37, the British dot form, and compiles; as a duration it is refused.)
-  for (const name of REFUSED) assert.doesNotMatch(name, /^(clock|time_line):\w+:(time|hands|start|end)_as_decimal$/u, name);
+  for (const name of REFUSED) assert.doesNotMatch(name, /^(clock|clock_duration):\w+:(time|hands|start|end)_as_decimal$/u, name);
   // The clock's angle (owner, 2026-12-11) adds a set whose time is refused in a number's form as read's is (7), and the
   // coins' change a set that compiles throughout. The clock's turn (owner, 2026-12-11, second set) adds one whose time
   // and time taken are refused in a number's form as a time line's are (15).

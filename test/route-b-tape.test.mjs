@@ -195,7 +195,7 @@ test("Jev's lines of the three are OLL's own, after every earlier line; part_who
   for (const component of [...NEW, PW]) assert.equal(trialLines[featureOf(component)], MATH_COMPONENT_LINES[featureOf(component)], component);
   assert.deepEqual(Object.keys(trialLines).slice(9, 12), NEW.map(featureOf));
   // The fraction models' three follow them (Phase 2B-4).
-  assert.deepEqual(Object.keys(trialLines).slice(12), ["fraction_parts", "fraction_strips", "hundred_grid", "number_line_skips", "number_line_points", "number_line_names", "clock", "time_line", "coins"]);
+  assert.deepEqual(Object.keys(trialLines).slice(12), ["fraction_parts", "fraction_strips", "hundred_grid", "number_line_skips", "number_line_points", "number_line_names", "clock", "clock_duration", "coins"]);
   assert.deepEqual([...ROUTE_B_JEV_LINES], Object.keys(trialLines));
   assert.match(trialLines.part_whole, /as a number bond or a bar/u);
   const production = JSON.parse(await readFile(new URL("../eval/jev-component-lines.json", import.meta.url), "utf8"));

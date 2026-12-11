@@ -50,7 +50,7 @@ export const ROUTE_B_NAMES: Readonly<Record<RouteBComponent, string>> = {
   "math/number_line_points@1": "number_line_points",
   "math/number_line_names@1": "number_line_names",
   "math/clock@1": "clock",
-  "math/time_line@1": "time_line",
+  "math/time_line@1": "clock_duration",
   "math/coins@1": "coins",
 };
 
