@@ -17395,6 +17395,7 @@ var PIECE_STEP = 12;
 var BUTTON_R = 16;
 var COLUMN_MIN = 4 * BUTTON_R + 18;
 var PILE_HEIGHT = (COINS_DRAWN - 1) * PIECE_STEP + 56;
+var CHANGE_HEIGHT = 2 * (56 + 6);
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-plan.js
 var COUNTERS_WIDTH = 560;
