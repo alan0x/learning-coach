@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "node:http";
-import { resolveLessonModelRoute, createStructuredModelClient, createStructuredModelRouter, callStructuredModel } from "../main";
+import { resolveLessonModelRoute, createStructuredModelClient, createStructuredModelRouter, callStructuredModel, openAiStrictSchema, standardJsonSchema, withoutAddedNulls } from "../main";
 
-const names = ["OLL_PROVIDER", "OLL_MODEL", "OLL_FALLBACK_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OLL_OPENAI_SCHEMA_IN_PROMPT", "OLL_OPENAI_REQUEST_OPTIONS", "OLL_MODEL_REQUEST_ATTEMPTS", "OCTOS_PROFILE_LLM_PROVIDER", "OCTOS_PROFILE_LLM_MODEL", "OCTOS_PROFILE_LLM_API_TYPE", "OCTOS_PROFILE_LLM_BASE_URL"];
+const names = ["OLL_PROVIDER", "OLL_MODEL", "OLL_FALLBACK_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OLL_OPENAI_SCHEMA_IN_PROMPT", "OLL_OPENAI_REQUEST_OPTIONS", "OLL_OPENAI_STRICT_SCHEMA", "OLL_OPENAI_MAX_TOKENS_FIELD", "OLL_MODEL_REQUEST_ATTEMPTS", "OCTOS_PROFILE_LLM_PROVIDER", "OCTOS_PROFILE_LLM_MODEL", "OCTOS_PROFILE_LLM_API_TYPE", "OCTOS_PROFILE_LLM_BASE_URL"];
 async function withEnv(values, run) {
   const saved = Object.fromEntries(names.map((k) => [k, process.env[k]]));
   try {
@@ -201,4 +201,106 @@ test("OpenRouter's documented mid-stream error ends the reply as one that stoppe
   await fixture([{ body: failed }], (base) => withEnv(route(base), async () => {
     assert.equal(await callStructuredModel(await createStructuredModelClient(), request()), '{"course":');
   }));
+});
+
+// OpenAI's strict-mode rules (Structured Outputs guide, read 2026-12-11), as far as a schema can be checked offline.
+const STRICT_KEYWORDS = new Set(["type", "properties", "required", "additionalProperties", "items", "enum", "const", "anyOf", "$ref", "$defs", "description",
+  "minLength", "maxLength", "pattern", "format", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minItems", "maxItems"]);
+function strictViolations(schema) {
+  const found = [];
+  let objects = 0;
+  const walk = (node, path, depth) => {
+    if (!node || typeof node !== "object" || Array.isArray(node)) return;
+    for (const key of Object.keys(node)) if (!STRICT_KEYWORDS.has(key)) found.push(`${path}: keyword ${key}`);
+    const isObject = node.type === "object" || node.properties;
+    if (isObject) {
+      objects += Object.keys(node.properties ?? {}).length;
+      if (depth + 1 > 10) found.push(`${path}: more than 10 levels of objects`);
+      if (node.additionalProperties !== false) found.push(`${path}: additionalProperties is not false`);
+      const required = new Set(node.required ?? []);
+      for (const name of Object.keys(node.properties ?? {})) if (!required.has(name)) found.push(`${path}.${name}: not required`);
+      for (const [name, value] of Object.entries(node.properties ?? {})) walk(value, `${path}.${name}`, depth + 1);
+    }
+    if (node.items) walk(node.items, `${path}[]`, isObject ? depth + 1 : depth);
+    for (const branch of node.anyOf ?? []) walk(branch, path, depth);
+    for (const [name, value] of Object.entries(node.$defs ?? {})) walk(value, `#/$defs/${name}`, 1);
+  };
+  if (schema.type !== "object" || schema.anyOf) found.push("$: the root is not an object");
+  walk(schema, "$", 0);
+  if (objects > 5000) found.push(`${objects} properties, more than 5000`);
+  return found;
+}
+
+const optionalSchema = {
+  type: "object",
+  propertyOrdering: ["title", "note", "hint", "parts", "size"],
+  required: ["title", "parts"],
+  properties: {
+    title: { type: "string" },
+    note: { type: "string" },
+    hint: { type: "string", nullable: true },
+    parts: { type: "array", items: { type: "object", required: ["label"], properties: { label: { type: "string" }, weight: { type: "number" } } } },
+    size: { $ref: "#/$defs/decimal" },
+  },
+  $defs: { decimal: { type: "object", required: ["mantissa"], properties: { mantissa: { type: "integer" }, scale: { type: "integer" } } } },
+};
+
+test("OpenAI strict schema: every property required, an optional one nullable, every object closed", () => {
+  const strict = openAiStrictSchema(standardJsonSchema(optionalSchema));
+  assert.deepEqual(strictViolations(strict), []);
+  assert.deepEqual(strict.required, ["title", "note", "hint", "parts", "size"]);
+  assert.deepEqual(strict.properties.note, { anyOf: [{ type: "string" }, { type: "null" }] });
+  // Already nullable: not wrapped twice.
+  assert.deepEqual(strict.properties.hint, { anyOf: [{ type: "string" }, { type: "null" }] });
+  assert.deepEqual(strict.properties.parts.items.properties.weight, { anyOf: [{ type: "number" }, { type: "null" }] });
+  assert.deepEqual(strict.properties.size, { anyOf: [{ $ref: "#/$defs/decimal" }, { type: "null" }] });
+  assert.deepEqual(strict.$defs.decimal.required, ["mantissa", "scale"]);
+  assert.equal(strict.$defs.decimal.additionalProperties, false);
+  // The standard schema, which other servers get, is unchanged.
+  assert.deepEqual(strictViolations(standardJsonSchema(optionalSchema)).filter((x) => x.includes("not required")).length, 5);
+});
+
+test("OpenAI strict schema: the nulls it allows are taken back, a null the schema allowed is kept", () => {
+  const standard = standardJsonSchema(optionalSchema);
+  const reply = { title: "Fractions", note: null, hint: null, parts: [{ label: "a", weight: null }, { label: "b", weight: 2 }], size: { mantissa: 5, scale: null } };
+  assert.deepEqual(withoutAddedNulls(reply, standard),
+    { title: "Fractions", hint: null, parts: [{ label: "a" }, { label: "b", weight: 2 }], size: { mantissa: 5 } });
+  assert.deepEqual(withoutAddedNulls({ title: "x", parts: [], size: null }, standard), { title: "x", parts: [] });
+});
+
+test("Coach's lesson schema meets OpenAI's strict rules once translated", async () => {
+  const api = await import(new URL("../lesson-plan.js", import.meta.url));
+  const schema = api.lessonPlanFirstRequestSchema({ learner_request: "Plot y = x^2 and compare it with y = 2x", request_parts: ["Plot y = x^2"], input_modality: "text", offered_recipes: ["number_line", "function_plot"] });
+  assert.ok(strictViolations(standardJsonSchema(schema)).some((x) => x.endsWith("not required")), "the untranslated schema has optional properties");
+  assert.deepEqual(strictViolations(openAiStrictSchema(standardJsonSchema(schema))), []);
+});
+
+test("OpenAI's own API: strict schema, max_completion_tokens, no temperature; the reply reaches Coach without added nulls", async () => {
+  const reply = '{"course":{"title":"Fractions","subtitle":null},"nullable":null}';
+  const strictRequestSchema = { type: "object", required: ["course"], properties: { course: { type: "object", required: ["title"], properties: { title: { type: "string" }, subtitle: { type: "string" } } }, nullable: { type: "string", nullable: true } } };
+  const env = { OLL_OPENAI_STRICT_SCHEMA: "1", OLL_OPENAI_MAX_TOKENS_FIELD: "max_completion_tokens", OLL_OPENAI_REQUEST_OPTIONS: '{"temperature":null,"reasoning_effort":"low"}' };
+  await fixture([{ body: streamOf(reply) }], (base, received) => withEnv(route(base, env), async () => {
+    const text = await callStructuredModel(await createStructuredModelClient(), request({ responseSchema: strictRequestSchema }));
+    assert.deepEqual(JSON.parse(text), { course: { title: "Fractions" }, nullable: null });
+    const body = received[0].body;
+    assert.equal(body.temperature, undefined);
+    assert.equal(body.max_tokens, undefined);
+    assert.equal(typeof body.max_completion_tokens, "number");
+    assert.equal(body.reasoning_effort, "low");
+    assert.deepEqual(body.response_format.json_schema.schema.required, ["course", "nullable"]);
+    assert.deepEqual(strictViolations(body.response_format.json_schema.schema), []);
+    assert.match(body.messages[0].content, /"required":\["title","subtitle"\]/u);
+  }));
+});
+
+test("the strict schema is off by default, and its settings are checked", async () => {
+  await fixture([{ body: streamOf('{"course":{"title":"x"}}') }], (base, received) => withEnv(route(base), async () => {
+    await callStructuredModel(await createStructuredModelClient(), request());
+    assert.equal(received[0].body.temperature, 0);
+    assert.equal(typeof received[0].body.max_tokens, "number");
+    assert.ok(strictViolations(received[0].body.response_format.json_schema.schema).length > 0);
+  }));
+  await withEnv(route("http://127.0.0.1:9", { OLL_OPENAI_STRICT_SCHEMA: "yes" }), () => assert.rejects(createStructuredModelClient(), /OLL_OPENAI_STRICT_SCHEMA must be 0 or 1/u));
+  await withEnv(route("http://127.0.0.1:9", { OLL_OPENAI_MAX_TOKENS_FIELD: "max_output_tokens" }), () => assert.rejects(createStructuredModelClient(), /OLL_OPENAI_MAX_TOKENS_FIELD/u));
+  await withEnv(route("http://127.0.0.1:9", { OLL_OPENAI_REQUEST_OPTIONS: '{"max_completion_tokens":5}' }), () => assert.rejects(createStructuredModelClient(), /may not set max_completion_tokens/u));
 });

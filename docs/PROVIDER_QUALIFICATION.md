@@ -24,7 +24,22 @@ What `src/openai-compatible.ts` does, and why:
 | Long replies | n/a | the HTTP client gives up after 300 s without response headers | the reply is streamed and folded back into one reply |
 | Reply shape | `candidates`, `finishReason`, `usageMetadata` | `choices`, `finish_reason`, `usage` | mapped: `length` is `MAX_TOKENS`, reasoning tokens are thought tokens |
 | A reply the server aborts | n/a | Alibaba Model Studio ends the stream with an error event when it judges JSON output abnormal | the text so far, finish reason `OTHER`, as Gemini's reply that stops for another reason; the server's message is logged as `provider_abort` |
+| OpenAI's strict mode (`OLL_OPENAI_STRICT_SCHEMA=1`, off by default) | optional properties; any depth | every property in `required`, every object closed | an optional property becomes required and may be null; the nulls the model writes for them are removed from the reply before Coach reads it |
+| Token limit field (`OLL_OPENAI_MAX_TOKENS_FIELD`) | `maxOutputTokens` | `max_tokens`; OpenAI's own API wants `max_completion_tokens` | `max_tokens` by default |
 | Thinking | `thinkingConfig.thinkingLevel` | model-specific (`chat_template_kwargs`, `reasoning_effort`, …) | not translated; set with `OLL_OPENAI_REQUEST_OPTIONS` |
+
+In `OLL_OPENAI_REQUEST_OPTIONS`, a field set to `null` is removed from the request. OpenAI's reasoning models refuse
+`temperature`, so they need `{"temperature":null}`.
+
+OpenAI's strict mode, checked offline on 2026-12-11:
+- **The rules:** from OpenAI's Structured Outputs guide. Some were read from a summary of the page, not word for word.
+- **The schemas checked:** the 14 that Coach sent in 9 cases covering every tool, before and after translation.
+- **Before:** all 8 lesson schemas had optional properties.
+- **After:** all 14 meet the rules, and the test suite checks Coach's first lesson schema the same way.
+- **Live check:** with the translation on, qwen3.8-flash passed those 10 cases. The model wrote null in optional fields
+  (`sets`, `points`, `choice`, …), and Coach's validator rejected nothing.
+- **Open:** the deepest path is 9 nested objects, or 12 levels if array levels count. OpenAI allows 10, and its guide does not say
+  which it counts. The first real OpenAI call will show it.
 
 Each row comes from the 2026-12-10/11 test of a self-hosted Qwen4-35B-A3B. That test's harness and results are kept
 outside the repos, in `OctosLearn/qwen-eval-2026-12-10/`.
@@ -33,23 +48,15 @@ Not done yet:
 - A profile (BYOK) family cannot select the route. It opens per model, after that model qualifies. That also needs
   Learn's lesson-capable families (`octos-learn/src/settings/llm-providers.ts`) and its error messages for
   `OPENAI_COMPATIBLE_*`.
-- OpenAI's strict mode will likely reject the lesson schemas. Checked on 2026-12-11 against the 14 schemas Coach sent
-  in 9 cases covering every tool, using OpenAI's published rules (some taken from a summary of its guide, not
-  verified word for word):
-  - Every object sets `additionalProperties: false`, and no unsupported keyword is used.
-  - All 8 lesson-generation schemas have optional properties (OpenAI requires every property in `required`).
-  - Two of them nest 12 levels deep (OpenAI allows 10).
-  - The selection and teaching schemas meet the rules.
-  - Through OpenRouter, this applies whenever it routes to OpenAI. Enforcement of `strict` varies by provider.
 - OpenRouter is prepared but not run (no key yet). Per its docs (2026-12-11):
   - Its stream shape works with the route unchanged: `: OPENROUTER PROCESSING` comment lines, reasoning in
     `delta.reasoning_details`, a final usage chunk, and a mid-stream `error` chunk with `finish_reason: "error"`.
     `test/openai-compatible.test.mjs` covers each.
+  - For OpenAI models, add `OLL_OPENAI_STRICT_SCHEMA=1`.
   - Settings: `OPENAI_BASE_URL=https://openrouter.ai/api/v1` and
     `OLL_OPENAI_REQUEST_OPTIONS='{"reasoning":{"effort":"none"},"provider":{"require_parameters":true}}'`.
     The second option routes only to providers that accept `response_format`.
   - Image input in Chat Completions is not shown in its docs, so the image group is where it may fail.
-- `max_tokens` is sent. Some newer OpenAI models want `max_completion_tokens`.
 
 ## The suite
 
