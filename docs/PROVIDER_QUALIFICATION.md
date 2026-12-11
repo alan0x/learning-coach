@@ -33,8 +33,22 @@ Not done yet:
 - A profile (BYOK) family cannot select the route. It opens per model, after that model qualifies. That also needs
   Learn's lesson-capable families (`octos-learn/src/settings/llm-providers.ts`) and its error messages for
   `OPENAI_COMPATIBLE_*`.
-- OpenAI's own API in strict mode requires every property to be listed in `required`; Coach's schema has optional
-  properties. That would show up as `OPENAI_COMPATIBLE_SCHEMA_REJECTED` on the first case.
+- OpenAI's strict mode will likely reject the lesson schemas. Checked on 2026-12-11 against the 14 schemas Coach sent
+  in 9 cases covering every tool, using OpenAI's published rules (some taken from a summary of its guide, not
+  verified word for word):
+  - Every object sets `additionalProperties: false`, and no unsupported keyword is used.
+  - All 8 lesson-generation schemas have optional properties (OpenAI requires every property in `required`).
+  - Two of them nest 12 levels deep (OpenAI allows 10).
+  - The selection and teaching schemas meet the rules.
+  - Through OpenRouter, this applies whenever it routes to OpenAI. Enforcement of `strict` varies by provider.
+- OpenRouter is prepared but not run (no key yet). Per its docs (2026-12-11):
+  - Its stream shape works with the route unchanged: `: OPENROUTER PROCESSING` comment lines, reasoning in
+    `delta.reasoning_details`, a final usage chunk, and a mid-stream `error` chunk with `finish_reason: "error"`.
+    `test/openai-compatible.test.mjs` covers each.
+  - Settings: `OPENAI_BASE_URL=https://openrouter.ai/api/v1` and
+    `OLL_OPENAI_REQUEST_OPTIONS='{"reasoning":{"effort":"none"},"provider":{"require_parameters":true}}'`.
+    The second option routes only to providers that accept `response_format`.
+  - Image input in Chat Completions is not shown in its docs, so the image group is where it may fail.
 - `max_tokens` is sent. Some newer OpenAI models want `max_completion_tokens`.
 
 ## The suite
