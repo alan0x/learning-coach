@@ -102,9 +102,9 @@ export function combinations(definition, { values = {}, base: baseOf = () => ({}
         out[`${set.name}${parameter.name}_${rows}_rows`] = { ...base, [parameter.name]: Array.from({ length: rows }, (_unused, index) => rowAt(parameter, index)) };
       }
       for (const field of parameter.rows.fields.filter((each) => each.type === "integer" || each.type === "number" || each.type === "exact")) {
-        // An optional list not in the base: its fewest rows.
+        // An optional list not in the base: its fewest rows, at least one (the balance's blocks may be none, OLL 0042 §6).
         const rowsWith = (value) => {
-          const rows = structuredClone(base[parameter.name] ?? Array.from({ length: parameter.allowed.min_rows }, (_unused, index) => rowAt(parameter, index)));
+          const rows = structuredClone(base[parameter.name] ?? Array.from({ length: Math.max(1, parameter.allowed.min_rows) }, (_unused, index) => rowAt(parameter, index)));
           rows[0][field.name] = value;
           return rows;
         };

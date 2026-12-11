@@ -153,7 +153,7 @@ const REFUSED = new Set(SINGLE.filter((row) => !takes(row)).map(({ name }) => na
 // --- Tests ---------------------------------------------------------------------------------------------------------
 test("the ruler, the scale and the protractor: three components joined to route B after the clocks and coins, each with a guide naming no control", () => {
   assert.deepEqual(api.ROUTE_B_COMPONENTS.slice(23, 26), NEW);
-  assert.equal(api.ROUTE_B_COMPONENTS.length, 26);
+  assert.equal(api.ROUTE_B_COMPONENTS.length, 30);
   assert.deepEqual(NEW.map(featureOf), ["ruler", "scale_reading", "protractor"]);
   for (const component of NEW) {
     assert.ok(definitionOf(component), component);
@@ -183,7 +183,7 @@ test("Jev's lines are OLL's own, after every earlier line, and no longer than 20
     assert.doesNotMatch(trialLines[featureOf(component)], /\d/u, component);
     assert.equal(featureOf(component) in production, false, component);
   }
-  assert.deepEqual(Object.keys(trialLines).slice(-3), NEW.map(featureOf));
+  assert.deepEqual(Object.keys(trialLines).slice(21, 24), NEW.map(featureOf));
   assert.deepEqual([...ROUTE_B_JEV_LINES], Object.keys(trialLines));
 });
 

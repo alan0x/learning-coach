@@ -249,7 +249,7 @@ test("Jev's lines of the four are OLL's own, after every earlier line", async ()
   // After every earlier line; the tape family's three follow them (Phase 2B-3), then the fraction models' (Phase 2B-4).
   // part_whole's line names the bar since OLL decision 0036 §10, in its place.
   assert.deepEqual(Object.keys(trialLines), ["bar_chart", "dot_plot", "line_graph", "scatter_plot", "picture_graph", ...NEW.map(featureOf), "compare_bars", "unit_bars", "ratio_table",
-    "fraction_parts", "fraction_strips", "hundred_grid", "number_line_skips", "number_line_points", "number_line_names", "clock", "clock_duration", "coins", "ruler", "scale_reading", "protractor"]);
+    "fraction_parts", "fraction_strips", "hundred_grid", "number_line_skips", "number_line_points", "number_line_names", "clock", "clock_duration", "coins", "ruler", "scale_reading", "protractor", "area_model", "fraction_product", "algebra_tiles", "balance"]);
   assert.deepEqual([...ROUTE_B_JEV_LINES], Object.keys(trialLines));
   // make_ten's production line is unchanged (0035 §8), and no production line shares a counters line's name.
   const production = JSON.parse(await readFile(new URL("../eval/jev-component-lines.json", import.meta.url), "utf8"));
