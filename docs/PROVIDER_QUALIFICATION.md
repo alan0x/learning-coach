@@ -68,6 +68,36 @@ valid. The report adds two checks the validator cannot make:
 **The bar** is the owner's decision. A proposal: in the full tier, a pass rate within 5 points of Gemini's on the same
 cases; no lesson with cut narration; and a median time a learner can wait for.
 
-## Live check
+## Results
 
-The Qwen and Gemini runs of the new suite are recorded under "Results" when they are done.
+### Qwen4-35B-A3B-UD-Q6_K_XL, core tier, 2026-12-11
+
+Run through Coach's own `openai-compatible` route, with no proxy: vLLM, schema in prompt, `temperature 0.7, top_p 0.8,
+top_k 20`, thinking off, concurrency 2. Full output is in
+`eval/provider-qualification/runs/2026-12-11-qwen4-35b-a3b-core/`.
+
+| | |
+|---|---|
+| passed | 35/40 (88%) |
+| passed with no cut narration | 30/40 (75%) |
+| median time of a passing case | 37 s (lessons 25–288 s) |
+
+- **Lessons with cut narration (5):** M02, M09, M11, RB-share, CH-zh-02. Each one checked by hand is a real cut. For
+  example, RB-share's "写成算式就是：13 ÷ 4 = 3 余 1。读作" stops where the quoted reading should begin.
+- **Replies cut at the token limit (5 calls):**
+  - RB-clock, PH-zh-04 and AM-zh-01 failed on them. This is the bare-quote loop of the earlier test.
+  - IM-08's first call was cut the same way. Coach then answered with its own clarify ("没能稳定读清这次手写选区"), so
+    the learner got no lesson. The harness now counts that as a failure: a lesson request expects a lesson unless its case
+    says otherwise.
+- **LC-figure** failed on content rules: a second course visual for `figure`, and more than 4 numbers on one figure.
+  This is a model capability, not a translation problem.
+- **Translation checks:**
+  - IM-05 (an unreadable page) was answered with clarify. This is the case that is impossible without the `nullable`
+    translation.
+  - All selection and teaching cases passed, including the review that catches a real slip.
+  - Route B components, which were new to this model, passed 10 of 11.
+
+On the bar proposed above, this configuration does not qualify, because lessons ship with cut narration. The earlier
+test found that thinking mode removes the cut narration, at 4–25 minutes per lesson.
+
+A Gemini run of the same cases is the baseline. It has not been run yet: it is a paid run.
