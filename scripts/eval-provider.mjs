@@ -5,6 +5,7 @@
 //
 //   node scripts/eval-provider.mjs run    --out DIR [--tier core|full] [--only ID_OR_GROUP,...] [--concurrency N]
 //   node scripts/eval-provider.mjs report DIR [--baseline DIR]
+//   node scripts/eval-provider.mjs rescore DIR     (recompute rows from the saved outputs after a change to the checks)
 //
 // A run is resumable: cases already in DIR/results.jsonl are skipped. Each case keeps its tool output, Coach's trace and
 // the lesson in DIR/cases/<id>/. A case passes when the tool succeeds and its expectations (a disposition, a
@@ -19,6 +20,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+// Coach names a route B component by its OLL id (shared/bar_chart@1); a case names the line Jev scores (bar_chart).
+const { ROUTE_B_NAMES } = await import(new URL("../lesson-plan.js", import.meta.url));
+const lineOf = (component) => ROUTE_B_NAMES[component] ?? component;
 const CASES = join(ROOT, "eval", "provider-qualification-cases.json");
 const IMAGES = join(ROOT, "eval", "provider-qualification", "images");
 
@@ -65,7 +69,7 @@ export function checkExpectations(expect, result) {
   if (!expect) return [];
   const meta = result?.structured_metadata ?? {};
   const failures = [];
-  if (expect.lesson_disposition && meta.lesson_disposition !== expect.lesson_disposition) {
+  if (expect.lesson_disposition && (meta.lesson_disposition ?? "lesson") !== expect.lesson_disposition) {
     failures.push(`lesson_disposition ${meta.lesson_disposition ?? "lesson"} (expected ${expect.lesson_disposition})`);
   }
   if (expect.selection_kind && meta.selection_classification?.kind !== expect.selection_kind) {
@@ -98,13 +102,16 @@ export async function caseRow(testCase, dir, elapsedMs, exitCode) {
   const calls = events.filter((each) => each.stage === "model-call" && each.status !== "started");
   const sum = (name) => calls.reduce((total, each) => total + (typeof each[name] === "number" ? each[name] : 0), 0);
   const scope = events.find((each) => each.stage === "lesson-plan-generation" && each.status === "started")?.component_scope;
-  const offered = testCase.component ? scope?.picked?.some((each) => each.component === testCase.component) ?? false : undefined;
+  const offered = testCase.component ? scope?.picked?.some((each) => lineOf(each.component) === testCase.component) ?? false : undefined;
   const lesson = await lessonFile(dir);
   const cut = [
     ...(lesson ? cutNarration(JSON.parse(await readFile(lesson, "utf8"))) : []),
     ...(typeof result?.structured_metadata?.learner_response === "string" ? cutNarration({ learner_response: result.structured_metadata.learner_response }) : []),
   ];
-  const expectationFailures = result?.success ? checkExpectations(testCase.expect, result) : [];
+  // A lesson request expects a lesson unless its case says otherwise: Coach may answer a failed reading with its own
+  // clarify (IM-08 in the first Qwen run), which is a success of the tool but no lesson for the learner.
+  const expect = testCase.tool === "oll_generate_lesson" ? { lesson_disposition: "lesson", ...testCase.expect } : testCase.expect;
+  const expectationFailures = result?.success ? checkExpectations(expect, result) : [];
   return {
     id: testCase.id,
     group: testCase.group,
@@ -221,7 +228,8 @@ export function summarize(rows) {
     error_codes: count(valid.filter((each) => !each.pass && each.error_code).map((each) => each.error_code)),
     expectation_failures: valid.filter((each) => each.expectation_failures.length).map((each) => `${each.id}: ${each.expectation_failures.join("; ")}`),
     rejections: count(valid.flatMap((each) => each.rejections.map((text) => text.split(":")[0]))),
-    truncated_calls: valid.filter((each) => each.finish_reasons.includes("MAX_TOKENS")).length,
+    // A reply cut at the token limit is refused before its finish reason is logged: count it from the failed calls.
+    truncated_calls: valid.filter((each) => each.finish_reasons.includes("MAX_TOKENS") || each.failed_calls.some((call) => call.endsWith("RESPONSE_TRUNCATED"))).length,
     tokens: { prompt: valid.reduce((t, e) => t + e.prompt_tokens, 0), output: valid.reduce((t, e) => t + e.output_tokens, 0), thought: valid.reduce((t, e) => t + e.thought_tokens, 0) },
     failed: valid.filter((each) => !each.pass).map((each) => `${each.id} (${each.error_code ?? each.expectation_failures.join("; ")})`),
   };
@@ -268,10 +276,25 @@ export function report(dir, baselineDir) {
   return lines.join("\n");
 }
 
+/** Recomputes every row of a run from its saved case outputs (after a change to these checks); keeps each case's time. */
+async function rescore(dir) {
+  const out = resolve(dir);
+  const byId = new Map(loadCases().map((each) => [each.id, each]));
+  const rows = [];
+  for (const old of readRows(out)) {
+    const testCase = byId.get(old.id);
+    if (!testCase) throw new Error(`${old.id} is no longer in the case file`);
+    rows.push(await caseRow(testCase, join(out, "cases", old.id), old.elapsed_ms, 0));
+  }
+  await writeFile(join(out, "results.jsonl"), rows.map((row) => `${JSON.stringify(row)}\n`).join(""));
+  console.log(`rescored ${rows.length} cases`);
+}
+
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
   const opts = options(rest);
   if (command === "run") return run(opts);
+  if (command === "rescore") return rescore(opts._[0]);
   if (command === "report") {
     const dir = opts._[0];
     if (!dir) throw new Error("report needs a run directory");

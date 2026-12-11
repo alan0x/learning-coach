@@ -66,6 +66,8 @@ test("expectations: disposition, classification, review statuses and LaTeX", () 
   const ok = { success: true, structured_metadata: { lesson_disposition: "clarify" } };
   assert.deepEqual(checkExpectations({ lesson_disposition: "clarify" }, ok), []);
   assert.equal(checkExpectations({ lesson_disposition: "clarify" }, { success: true, structured_metadata: {} }).length, 1);
+  assert.deepEqual(checkExpectations({ lesson_disposition: "lesson" }, { success: true, structured_metadata: {} }), []);
+  assert.deepEqual(checkExpectations({ lesson_disposition: "lesson" }, ok), ["lesson_disposition clarify (expected lesson)"]);
   const review = { structured_metadata: { teach_review: { cards: [{ key: "card-1", status: "good" }, { key: "card-2", status: "good" }] } } };
   assert.deepEqual(checkExpectations({ review_statuses: { "card-1": "good", "card-2": "check" } }, review), ["review card-2 good (expected check)"]);
   const ink = { structured_metadata: { teach_ink_to_math: { latex: "\\dfrac{3}{4} + \\dfrac{1}{6}" } } };
@@ -74,11 +76,11 @@ test("expectations: disposition, classification, review statuses and LaTeX", () 
 });
 
 test("summary: a case whose component was not offered is the case's fault, not the model's", () => {
-  const row = (id, extra) => ({ id, group: "g", pass: true, success: true, error_code: null, expectation_failures: [], elapsed_ms: 1000, model_calls: 1, finish_reasons: ["STOP"], prompt_tokens: 1, output_tokens: 1, thought_tokens: 0, rejections: [], cut_narration: [], ...extra });
+  const row = (id, extra) => ({ id, group: "g", pass: true, success: true, error_code: null, expectation_failures: [], elapsed_ms: 1000, model_calls: 1, failed_calls: [], finish_reasons: ["STOP"], prompt_tokens: 1, output_tokens: 1, thought_tokens: 0, rejections: [], cut_narration: [], ...extra });
   const summary = summarize([
     row("a"),
     row("b", { cut_narration: [{ path: "say", tail: "它是" }] }),
-    row("c", { pass: false, success: false, error_code: "X_FAILED" }),
+    row("c", { pass: false, success: false, error_code: "X_FAILED", failed_calls: ["lesson-plan-section:X_RESPONSE_TRUNCATED"] }),
     row("d", { component: "clock", component_offered: false, pass: false }),
   ]);
   assert.equal(summary.pass, 2);
@@ -86,4 +88,6 @@ test("summary: a case whose component was not offered is the case's fault, not t
   assert.deepEqual(summary.invalid_cases, ["d"]);
   assert.equal(summary.pass_rate, 2 / 3);
   assert.deepEqual(summary.error_codes, [["X_FAILED", 1]]);
+  // A truncated reply is refused before its finish reason is logged; it is counted from the failed call.
+  assert.equal(summary.truncated_calls, 1);
 });
