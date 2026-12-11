@@ -62,7 +62,9 @@ node scripts/eval-provider.mjs report runs/<model>-core --baseline runs/gemini-c
 A case passes when the tool succeeds and the case's expectations hold. Coach's validator decides whether a lesson is
 valid. The report adds two checks the validator cannot make:
 - **Cut narration:** a spoken line that stops mid-sentence. This is the failure that let Qwen's lessons pass with broken
-  sentences. Checked on recorded lessons: 0 of 109 Gemini baseline lessons, 6 of 30 Qwen lessons.
+  sentences. Checked on recorded lessons: 0 of 109 Gemini baseline lessons, 6 of 30 Qwen lessons. It is a heuristic: a
+  summary written as a phrase without a full stop is flagged too (qwen3.8-flash, three times). Read each flagged line
+  before counting it.
 - **Component offered:** when Coach did not offer the case's component, the case is wrong, not the model.
 
 **The bar** is the owner's decision. A proposal: in the full tier, a pass rate within 5 points of Gemini's on the same
@@ -81,6 +83,29 @@ The profile (BYOK) route: `google`, `gemini-3.6-flash`, Coach's default timeouts
 - **A fix to the case file, not the model:** the first scoring of this run expected `ink-to-math-fraction` in
   `\frac` form. Gemini wrote the ink as it is (`3/4 + 1/6 = ?`). The check now accepts either form and the question's
   trailing `= ?`.
+
+### qwen3.8-flash on Alibaba Cloud Model Studio, full tier, 2026-12-11
+
+This run used Coach's `openai-compatible` route against a Model Studio workspace endpoint (`/compatible-mode/v1`),
+model `qwen3.8-flash`, thinking off (`{"enable_thinking":false}`; the endpoint thinks by default), temperature 0,
+concurrency 4. The endpoint took the route's requests unchanged. Output is in
+`eval/provider-qualification/runs/2026-12-11-qwen3.8-flash-full/`.
+
+| | qwen3.8-flash | Gemini, same 91 cases |
+|---|---|---|
+| passed | 90/91 (99%) | 90/91 (99%) |
+| core tier | 42/42 | 41/42 |
+| lessons with cut narration, read by hand | 0 | 0 |
+| median time of a passing case | 12 s | 8 s |
+| cases with a reply cut at the token limit | 0 | 0 |
+
+- **Every group passed completely except legacy components (28/29).** M09 passed; Gemini failed it.
+- **M01** got no lesson. Coach refused its plot twice ("a multi-curve comparison currently supports static formulas
+  only"). The model then answered `unsupported` ("目前还不能在同一张函数图中同时展示静态曲线和随数值变化的另一条曲线") instead
+  of teaching with one changing curve. That is the model's own choice, and the suite counts it as a failure.
+- **Three flagged summaries are not cut.** The check flagged three closing summaries (M09, BI-zh-02, IM-10). Read by
+  hand, each is a whole phrase written without a full stop ("导数是极限下的割线斜率，即切线斜率"). The check cannot tell that
+  style from a cut sentence, so the report now calls such lines "flagged" and asks for each to be read.
 
 ### DeepSeek V4.1 Flash on Volcengine Ark, full tier, 2026-12-11
 

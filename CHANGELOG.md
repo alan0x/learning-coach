@@ -24,6 +24,7 @@
     - `npm test` 1,171/1,171, including `test/openai-compatible.test.mjs` (15 tests) and `test/provider-qualification.test.mjs` (6 tests).
     - A live core-tier run of Qwen4-35B-A3B through the route: 37/42 passed, and 5 of the passing lessons have cut narration. Details in `docs/PROVIDER_QUALIFICATION.md`.
     - The Gemini 3.6 Flash baseline (full tier, profile route): 90/91 passed, with no cut narration and a median of 8 s. M09 fails for both models. On the same 42 core cases, Gemini passes 41 and Qwen 37, of which only 32 have no cut narration.
+    - qwen3.8-flash on Alibaba Cloud Model Studio (full tier, this route, thinking off): 90/91 passed (core 42/42), as Gemini did, with a median of 12 s and no cut narration. Three summaries written as phrases without a full stop were flagged; read by hand, none is cut, and the report now marks such lines as flagged, to be read. M01 failed: the model answered `unsupported` after two refusals of its plot.
     - DeepSeek V4.1 Flash on Volcengine Ark (full tier, this route, thinking off): 87/91 passed, with no cut narration and a median of 16 s. Ark took the route's requests unchanged. One failure, PI-06, is a Coach mismatch that any model can hit: the outline allows a section purpose of 480 characters, and OLL's step purpose allows 240.
 
 ## 0.44.0 - 2026-12-11
