@@ -72,6 +72,8 @@ test("expectations: disposition, classification, review statuses and LaTeX", () 
   assert.deepEqual(checkExpectations({ review_statuses: { "card-1": "good", "card-2": "check" } }, review), ["review card-2 good (expected check)"]);
   const ink = { structured_metadata: { teach_ink_to_math: { latex: "\\dfrac{3}{4} + \\dfrac{1}{6}" } } };
   assert.deepEqual(checkExpectations({ ink_latex: "\\frac{3}{4}+\\frac{1}{6}" }, ink), []);
+  assert.deepEqual(checkExpectations({ ink_latex: "\\frac{3}{4}+\\frac{1}{6}" }, { structured_metadata: { teach_ink_to_math: { latex: "3/4 + 1/6 = ?" } } }), []);
+  assert.equal(checkExpectations({ ink_latex: "\\frac{3}{4}+\\frac{1}{6}" }, { structured_metadata: { teach_ink_to_math: { latex: "3/4 + 1/5" } } }).length, 1);
   assert.deepEqual(checkExpectations({ selection_kind: "math" }, { structured_metadata: { selection_classification: { kind: "text" } } }), ["selection kind text (expected math)"]);
 });
 

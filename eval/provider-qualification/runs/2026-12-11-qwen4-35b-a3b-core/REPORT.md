@@ -4,10 +4,10 @@ Coach 0.43.0, tier core, started 2026-12-11T15:27:27.287Z. Settings: {"OLL_OPENA
 
 | | this run | baseline |
 |---|---|---|
-| passed | 35/40 (88%) | - |
-| passed with no cut narration | 30 | - |
-| median time of a passing case | 37 s | - |
-| calls cut at the token limit (cases) | 5 | - |
+| passed | 35/40 (88%) | 39/40 (98%) |
+| passed with no cut narration | 30 | 39 |
+| median time of a passing case | 37 s | 9 s |
+| calls cut at the token limit (cases) | 5 | 0 |
 
 | group | cases | passed | cut narration | median time |
 |---|---|---|---|---|

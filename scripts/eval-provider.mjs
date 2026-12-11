@@ -62,7 +62,14 @@ export function cutNarration(value, path = "") {
   return [{ path, tail: text.slice(-60) }];
 }
 
-const normalizeLatex = (text) => String(text ?? "").replace(/\\left|\\right|\s+/gu, "").replace(/\\dfrac|\\tfrac/gu, "\\frac");
+/**
+ * The same written math in either form: a/b or \frac{a}{b}, with or without the question's trailing "= ?" (the ink
+ * says "3/4 + 1/6 = ?"; Gemini's faithful "3/4 + 1/6 = ?" and a converted "\frac{3}{4}+\frac{1}{6}" are both right).
+ */
+const normalizeLatex = (text) => String(text ?? "")
+  .replace(/\\left|\\right|\s+/gu, "")
+  .replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/gu, "$1/$2")
+  .replace(/=\?$/u, "");
 
 /** Each expectation the case states, checked against the tool's structured output. */
 export function checkExpectations(expect, result) {

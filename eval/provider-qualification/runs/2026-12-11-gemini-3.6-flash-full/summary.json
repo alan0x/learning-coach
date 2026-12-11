@@ -1,0 +1,90 @@
+{
+  "cases": 88,
+  "invalid_cases": [],
+  "pass": 87,
+  "pass_rate": 0.9886363636363636,
+  "clean_pass": 87,
+  "lessons_with_cut_narration": [],
+  "median_pass_ms": 7820,
+  "max_pass_ms": 28710,
+  "groups": {
+    "legacy-component": {
+      "cases": 29,
+      "pass": 28,
+      "cut_lessons": 0,
+      "median_ms": 8668
+    },
+    "route-b-component": {
+      "cases": 23,
+      "pass": 23,
+      "cut_lessons": 0,
+      "median_ms": 9122
+    },
+    "board-writing": {
+      "cases": 12,
+      "pass": 12,
+      "cut_lessons": 0,
+      "median_ms": 9828.5
+    },
+    "image-lesson": {
+      "cases": 10,
+      "pass": 10,
+      "cut_lessons": 0,
+      "median_ms": 7112.5
+    },
+    "selection": {
+      "cases": 7,
+      "pass": 7,
+      "cut_lessons": 0,
+      "median_ms": 2329
+    },
+    "teaching": {
+      "cases": 7,
+      "pass": 7,
+      "cut_lessons": 0,
+      "median_ms": 1318
+    }
+  },
+  "error_codes": [
+    [
+      "LESSON_GENERATION_FAILED",
+      1
+    ]
+  ],
+  "expectation_failures": [],
+  "rejections": [
+    [
+      "LESSON_PLAN_POINT",
+      3
+    ],
+    [
+      "LESSON_PLAN_TEACHING_MISMATCH",
+      2
+    ],
+    [
+      "LESSON_PLAN_INTERACTION_MISMATCH",
+      1
+    ],
+    [
+      "LESSON_PLAN_OUTLINE_NUMBERS_REFUSED",
+      1
+    ],
+    [
+      "LESSON_PLAN_COURSE_VISUAL",
+      1
+    ],
+    [
+      "LESSON_PLAN_REUSABLE",
+      1
+    ]
+  ],
+  "truncated_calls": 0,
+  "tokens": {
+    "prompt": 310536,
+    "output": 77730,
+    "thought": 11081
+  },
+  "failed": [
+    "M09-derivative-tangent-question (LESSON_GENERATION_FAILED)"
+  ]
+}

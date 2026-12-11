@@ -23,7 +23,7 @@
   - **Checks.**
     - `npm test` 1,163/1,163, including `test/openai-compatible.test.mjs` (15 tests) and `test/provider-qualification.test.mjs` (6 tests).
     - A live core-tier run of Qwen4-35B-A3B through the route: 35/40 passed, and 5 of the passing lessons have cut narration. Details in `docs/PROVIDER_QUALIFICATION.md`.
-    - The Gemini baseline of the new cases is not run yet: it is a paid run.
+    - The Gemini 3.6 Flash baseline (full tier, profile route): 87/88 passed, with no cut narration and a median of 8 s. M09 fails for both models. On the same 40 core cases, Gemini passes 39 and Qwen 35, of which only 30 have no cut narration.
 
 ## 0.44.0 - 2026-12-11
 
