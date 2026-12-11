@@ -19771,17 +19771,32 @@ function limits30(args, frame, address) {
     const max = typeof frame.value_max === "number" ? frame.value_max : 12;
     return { type: "number", min: 0, max, step: 1 / den };
   }
-  if (drawnQuestion(args) !== "solve" || anyUnknown(args))
-    return void 0;
+  const lesson = lessonReach(args);
   if (name === "taken_boxes" || name === "taken_units") {
-    const most = reach(args, name);
-    return most > 0 ? { type: "integer", min: 0, max: most } : void 0;
+    const most = name === "taken_boxes" ? lesson.boxes : lesson.units;
+    return most > 0 ? { type: "integer", min: 0, max: most, disabled: !(reach(args, name) > 0) } : void 0;
   }
   if (name === "divided") {
+    if (!lesson.divides)
+      return void 0;
     const state = balanceState(args);
-    return state.divided || divisor({ ...args, taken_boxes: state.taken_boxes, taken_units: state.taken_units, divided: true }) ? { type: "boolean" } : void 0;
+    const now = state.divided || divisor({ ...args, taken_boxes: state.taken_boxes, taken_units: state.taken_units, divided: true }) !== void 0;
+    return { type: "boolean", disabled: !now };
   }
   return void 0;
+}
+function lessonReach(args) {
+  if (drawnQuestion(args) !== "solve" || anyUnknown(args))
+    return { boxes: 0, units: 0, divides: false };
+  let walk = { ...args, taken_boxes: 0, taken_units: 0, divided: false };
+  const groups = groupsDivide(walk);
+  if (groups)
+    walk = { ...walk, divided: true };
+  const boxes = reach(walk, "taken_boxes");
+  walk = { ...walk, taken_boxes: boxes };
+  const units = reach(walk, "taken_units");
+  walk = { ...walk, taken_units: units };
+  return { boxes, units, divides: groups !== void 0 || divisor({ ...walk, divided: true }) !== void 0 };
 }
 function tap3(args, _frame, piece) {
   const taps = balanceTaps(args);
