@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Measuring tools as route B components** (Phase 2B-6b; OLL decision 0041, draft PR alan0x/octos-lesson-language#178, math 0.24.0). Pinned to OLL 9c486ac.
+- **Measuring tools as route B components** (Phase 2B-6b; OLL decision 0041, draft PR alan0x/octos-lesson-language#178, math 0.24.0). Pinned to OLL 9e9d233: the three trial Jev lines are OLL's reworded ones (decision 0041 §19, after the first Jev check), re-measured by the confirming Jev check before switch-on.
   - `math/ruler@1` (`ruler`), `math/scale_reading@1` (`scale_reading`) and `math/protractor@1` (`protractor`) join `ROUTE_B_COMPONENTS` after the coins, each with a guide naming no control and with Jev's line as OLL writes it (`eval/jev-component-lines-trial.json`).
   - Measures are numbers written as text (`exact`), so the number line's "number written as text" line is said where they are offered. Every other request is byte-identical (`eval/request-hashes.json` and `eval/route-b-schema-identity.json` unchanged).
   - The ruler's learner offset `shift` is a program parameter: never in a schema or a guide, never told to a later section.
