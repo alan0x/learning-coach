@@ -41,7 +41,9 @@ export function providerArgs(definition, args) {
  * another list's row (ratio_table's `of`: which quantity, OLL 0036 amendment 1) the first, which every list has.
  */
 function rowAt(parameter, index) {
-  return Object.fromEntries(parameter.rows.fields.filter((field) => field.required).map((field) => [field.name, field.name === "of" ? 1 : field.type === "exact" ? String(3 + index) : 3 + index]));
+  // A whole number with only some values (coins' value, OLL 0040 §17.20) takes them in order; others 3, 4, 5 …
+  const at = (field) => (field.allowed?.values ? field.allowed.values[index % field.allowed.values.length] : 3 + index);
+  return Object.fromEntries(parameter.rows.fields.filter((field) => field.required).map((field) => [field.name, field.name === "of" ? 1 : field.type === "exact" ? String(3 + index) : at(field)]));
 }
 /** A list's default rows without their names, as the model writes them. */
 function defaultRows(parameter) {

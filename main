@@ -15270,7 +15270,7 @@ function timeWords(minutes, language, period) {
   const hours = Math.floor(clock / 60), mins = clock % 60;
   const twelve = (hour) => hour % 12 === 0 ? 12 : hour % 12;
   if (language === "zh") {
-    const prefix = period ? hours < 12 ? "\u4E0A\u5348" : "\u4E0B\u5348" : "";
+    const prefix = !period ? "" : clock === 720 ? "\u4E2D\u5348" : clock === 0 ? "\u5348\u591C" : hours < 12 ? "\u4E0A\u5348" : "\u4E0B\u5348";
     return `${prefix}${twelve(hours)}\u65F6${mins ? `${mins}\u5206` : ""}`;
   }
   const suffix = period ? hours < 12 ? " am" : " pm" : "";
@@ -15724,6 +15724,7 @@ var DENOMINATIONS = Object.freeze({
   GBP: pieces([1, 2, 5, 10, 20, 50, 100, 200], [500, 1e3, 2e3, 5e3])
 });
 var valuesOf4 = (currency) => DENOMINATIONS[currency].map((each) => each.value);
+var COIN_VALUES = Object.freeze([...new Set(Object.values(DENOMINATIONS).flatMap((list2) => list2.map((each) => each.value)))].sort((a, b) => a - b));
 var SIGNATURE23 = [
   { name: "question", meaning: "what the question asks: total (how much the coins make), make (an amount made from the coins given) or exchange (one coin or note traded for smaller ones)", type: "choice", required: true, allowed: { choices: QUESTIONS2 }, access: "hidden" },
   { name: "currency", meaning: "the money: USD (cents and dollars), CNY (\u5206, \u89D2 and \u5143) or GBP (pence and pounds)", type: "choice", required: true, allowed: { choices: CURRENCIES }, access: "hidden" },
@@ -15736,13 +15737,13 @@ var SIGNATURE23 = [
     access: "hidden",
     required_when: { parameter: "question", in: ["total", "make"] },
     rows: { fields: [
-      { name: "value", meaning: "the coin's or note's value in the smallest unit", type: "integer", required: true, allowed: { min: 1, max: 1e4 }, access: "hidden" },
+      { name: "value", meaning: "the coin's or note's value in the smallest unit", type: "integer", required: true, allowed: { min: 1, max: 1e4, values: COIN_VALUES }, access: "hidden" },
       { name: "count", meaning: "how many", type: "integer", required: true, allowed: { min: 0, max: COINS_LIMITS.count }, access: "adjustable" }
     ] }
   },
   { name: "amount", meaning: "the amount to make, in the smallest unit (65 for 65\xA2, 125 for $1.25)", type: "integer", required: false, allowed: { min: 1, max: COINS_LIMITS.amount }, access: "hidden", required_when: { parameter: "question", equals: "make" } },
-  { name: "coin", meaning: "the coin or note traded, its value in the smallest unit", type: "integer", required: false, allowed: { min: 1, max: 1e4 }, access: "hidden", required_when: { parameter: "question", equals: "exchange" } },
-  { name: "into", meaning: "the smaller coin it is traded into, its value in the smallest unit (1\u5143 into 1\u89D2: coin 100, into 10)", type: "integer", required: false, allowed: { min: 1, max: 1e4 }, access: "hidden", required_when: { parameter: "question", equals: "exchange" } },
+  { name: "coin", meaning: "the coin or note traded, its value in the smallest unit", type: "integer", required: false, allowed: { min: 1, max: 1e4, values: COIN_VALUES }, access: "hidden", required_when: { parameter: "question", equals: "exchange" } },
+  { name: "into", meaning: "the smaller coin it is traded into, its value in the smallest unit (1\u5143 into 1\u89D2: coin 100, into 10)", type: "integer", required: false, allowed: { min: 1, max: 1e4, values: COIN_VALUES }, access: "hidden", required_when: { parameter: "question", equals: "exchange" } },
   { name: "reveal", meaning: "the answer shown: the total (total), or the coins after the trade (exchange); off, the total is ? and the coin is not yet traded. For make, the amount the learner has put out is always written", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the picture's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
 ];
@@ -17357,12 +17358,16 @@ var TIME_COINS_WORDS = {
   to: "\u5DEE",
   am: "\u4E0A\u5348{time}",
   pm: "\u4E0B\u5348{time}",
-  oclock: "{h}\u70B9\u6574",
-  quarterPast: "{h}\u70B9\u4E00\u523B",
-  halfPast: "{h}\u70B9\u534A",
-  quarterTo: "\u5DEE\u4E00\u523B{n}\u70B9",
-  minutesPast: "{h}\u70B9{m}\u5206",
-  minutesTo: "\u5DEE{r}\u5206{n}\u70B9",
+  noonTime: "\u4E2D\u5348{time}",
+  midnightTime: "\u5348\u591C{time}",
+  // The Chinese forms are the school form 几时几分 (owner, 2026-12-10), as the facts write it; each has its own source
+  // text so the English one is its own (quarter past three, twenty to four). {mm} is the minutes as {m} is.
+  oclock: "{h}\u65F6",
+  quarterPast: "{h}\u65F615\u5206",
+  halfPast: "{h}\u65F630\u5206",
+  quarterTo: "{h}\u65F645\u5206",
+  minutesPast: "{h}\u65F6{m}\u5206",
+  minutesTo: "{h}\u65F6{mm}\u5206",
   total: "\u4E00\u5171 {amount}",
   made: "\u51D1\u51FA {built}\uFF0C\u8981\u51D1 {target}",
   add: "\u52A0\u4E00\u4E2A {coin}",

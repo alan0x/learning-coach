@@ -204,7 +204,11 @@ test("the request schemas: one branch per question (clock, coins) or unknown (ti
   // One branch per question, not per currency (owner note, decision 0040): an amount is one integer of the smallest unit.
   assert.deepEqual(coins.anyOf[0].properties.currency.enum, ["USD", "CNY", "GBP"]);
   assert.deepEqual(coins.anyOf[1].properties.amount, { type: "integer" });
-  assert.deepEqual(coins.anyOf[0].properties.coins.items.properties.value, { type: "integer" });
+  // A coin's value is one of the 14 the three currencies have (owner 2026-12-10, option (a)): value, coin and into.
+  const COIN_VALUES = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+  for (const branch of [0, 1]) assert.deepEqual(coins.anyOf[branch].properties.coins.items.properties.value, { type: "integer", enum: COIN_VALUES });
+  assert.deepEqual([coins.anyOf[2].properties.coin, coins.anyOf[2].properties.into], [{ type: "integer", enum: COIN_VALUES }, { type: "integer", enum: COIN_VALUES }]);
+  assert.deepEqual(coins.anyOf[0].properties.coins.items.properties.count, { type: "integer" });
   // The program's fields are in no schema.
   for (const component of NEW) for (const parameter of definitionOf(component).signature.filter((each) => each.program)) {
     assert.doesNotMatch(JSON.stringify(parameters(component)), new RegExp(`"${parameter.name}"`, "u"), `${component} ${parameter.name}`);
@@ -254,11 +258,12 @@ test("every argument combination of each signature compiles as written, or is re
   assert.deepEqual([...REFUSED].filter((name) => name.includes(":named:")), []);
   // Refused, and only these: a time written in a number's form (3/4, -1.5, or a bare number at the signature's ends: the
   // generated forms are a number's; the forms a question writes a time in are the named rows), and the generated coin
-  // rows whose values are no coin of the currency.
-  for (const name of REFUSED) assert.match(name, /^(clock|time_line):\w+:(time|hands|start|end|duration)_(at_min|at_max|as_\w+)$|^coins:(total|make):coins_(1|8)_rows$/u, name);
+  // rows with a value that is a coin of another currency (2 and 20 are no US coins; the schema allows only the 14 real
+  // values, so a value that is no coin at all is never written).
+  for (const name of REFUSED) assert.match(name, /^(clock|time_line):\w+:(time|hands|start|end|duration)_(at_min|at_max|as_\w+)$|^coins:(total|make):coins_8_rows$/u, name);
   // (0.37 written for a time reads as 0:37, the British dot form, and compiles; as a duration it is refused.)
   for (const name of REFUSED) assert.doesNotMatch(name, /^(clock|time_line):\w+:(time|hands|start|end)_as_decimal$/u, name);
-  assert.equal(REFUSED.size, 69);
+  assert.equal(REFUSED.size, 67);
   assert.equal(SINGLE.length, 206);
   assert.ok(SINGLE.length - REFUSED.size >= 100, `${SINGLE.length - REFUSED.size} combinations compile`);
 });
