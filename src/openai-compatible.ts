@@ -103,7 +103,7 @@ interface ChatUsage {
   completion_tokens_details?: { reasoning_tokens?: number };
 }
 
-const FINISH_REASONS: Record<string, string> = { stop: "STOP", length: "MAX_TOKENS", content_filter: "SAFETY" };
+const FINISH_REASONS: Record<string, string> = { stop: "STOP", length: "MAX_TOKENS", content_filter: "SAFETY", aborted: "OTHER" };
 
 /** One Chat Completions reply (text, finish reason, usage) in the shape Coach reads from Gemini. */
 export function geminiShapedPayload(text: string, finishReason: string | undefined, usage: ChatUsage | undefined): Record<string, unknown> {
@@ -134,6 +134,12 @@ export class OpenAiCompatibleStreamError extends Error {
 /**
  * Reads a successful response: a server-sent event stream, or one JSON completion from a server that ignored
  * `stream`. Reasoning deltas (`reasoning_content`, `reasoning`) are not part of the reply and are only counted.
+ *
+ * A server may end the stream with an error event after the reply has begun (Alibaba Model Studio: "Model output became
+ * abnormal while generating a JSON response for response_format", qwen4-35b-a3b, 2026-12-11). That is Gemini's reply
+ * that stops for another reason: the text so far with finish reason OTHER, which Coach treats as it treats Gemini's (an
+ * empty reply, or text that does not parse, is a fault of the reply and is asked for again). `abortMessage` keeps the
+ * server's words for the trace.
  */
 export async function readOpenAiCompatibleResponse(response: Response): Promise<Record<string, unknown>> {
   const contentType = response.headers.get("content-type") ?? "";
@@ -152,6 +158,7 @@ export async function readOpenAiCompatibleResponse(response: Response): Promise<
   let text = "";
   let finishReason: string | undefined;
   let usage: ChatUsage | undefined;
+  let abortMessage: string | undefined;
   const takeEvent = (event: string): void => {
     const data = event.split(/\r?\n/u)
       .filter((line) => line.startsWith("data:"))
@@ -164,8 +171,8 @@ export async function readOpenAiCompatibleResponse(response: Response): Promise<
       choices?: Array<{ finish_reason?: string | null; delta?: { content?: string | null } }>;
     };
     if (chunk.error) {
-      const message = typeof chunk.error === "string" ? chunk.error : chunk.error.message ?? JSON.stringify(chunk.error);
-      throw new OpenAiCompatibleStreamError(`stream reported an error: ${message}`);
+      abortMessage = typeof chunk.error === "string" ? chunk.error : chunk.error.message ?? JSON.stringify(chunk.error);
+      return;
     }
     if (chunk.usage) usage = chunk.usage;
     const choice = chunk.choices?.[0];
@@ -173,15 +180,21 @@ export async function readOpenAiCompatibleResponse(response: Response): Promise<
     if (choice.finish_reason) finishReason = choice.finish_reason;
     if (typeof choice.delta?.content === "string") text += choice.delta.content;
   };
-  for await (const part of response.body as unknown as AsyncIterable<Uint8Array>) {
+  reading: for await (const part of response.body as unknown as AsyncIterable<Uint8Array>) {
     buffer += decoder.decode(part, { stream: true });
     let boundary: RegExpExecArray | null;
     while ((boundary = /\r?\n\r?\n/u.exec(buffer))) {
       takeEvent(buffer.slice(0, boundary.index));
       buffer = buffer.slice(boundary.index + boundary[0].length);
+      if (abortMessage !== undefined) break reading;
     }
   }
-  buffer += decoder.decode();
-  if (buffer.trim()) takeEvent(buffer);
+  if (abortMessage === undefined) {
+    buffer += decoder.decode();
+    if (buffer.trim()) takeEvent(buffer);
+  }
+  if (abortMessage !== undefined) {
+    return { ...geminiShapedPayload(text, "aborted", usage), abortMessage: abortMessage.slice(0, 500) };
+  }
   return geminiShapedPayload(text, finishReason, usage);
 }

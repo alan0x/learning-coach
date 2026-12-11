@@ -138,7 +138,7 @@ test("a server that ignores stream may answer with one JSON completion", async (
 for (const [name, reply, code, attempts] of [
   ["a reply cut at max_tokens", { body: streamOf('{"course":', "length") }, "OPENAI_COMPATIBLE_RESPONSE_TRUNCATED", 1],
   ["a reply with no text", { body: streamOf("") }, "OPENAI_COMPATIBLE_RESPONSE_EMPTY", 1],
-  ["an error inside the stream", { body: sse([delta('{"co'), { error: { message: "engine died" } }]) }, "OPENAI_COMPATIBLE_REQUEST_FAILED", 1],
+  ["a stream the server aborts before any text", { body: sse([{ error: { message: "Model output became abnormal" } }]) }, "OPENAI_COMPATIBLE_RESPONSE_EMPTY", 1],
   ["HTTP 401", { status: 401, type: "application/json", body: '{"error":{"message":"bad key"}}' }, "OPENAI_COMPATIBLE_AUTH_FAILED", 1],
   ["HTTP 404", { status: 404, type: "application/json", body: '{"error":{"message":"no model"}}' }, "OPENAI_COMPATIBLE_MODEL_NOT_FOUND", 1],
   ["HTTP 400", { status: 400, type: "application/json", body: '{"error":{"message":"bad schema"}}' }, "OPENAI_COMPATIBLE_SCHEMA_REJECTED", 1],
@@ -158,4 +158,19 @@ test("a server at capacity is retried like Gemini's 429, then answers", async ()
     assert.equal(await callStructuredModel(await createStructuredModelClient(), request()), '{"course":null,"nullable":true}');
     assert.equal(received.length, 2);
   }));
+});
+
+test("a stream the server aborts mid-reply ends as Gemini's reply that stops for another reason", async (t) => {
+  // Alibaba Model Studio aborts a JSON reply it judges abnormal; Coach treats the partial text as it treats Gemini's
+  // (text that does not parse is a fault of the reply, asked for again), not as a failed request.
+  const logs = []; t.mock.method(process.stderr, "write", (chunk) => { logs.push(String(chunk)); return true; });
+  const body = sse([delta('{"course":'), { error: { message: "Model output became abnormal while generating a JSON response" } }, delta("never read")]);
+  await fixture([{ body }], (base, received) => withEnv(route(base), async () => {
+    assert.equal(await callStructuredModel(await createStructuredModelClient(), request()), '{"course":');
+    assert.equal(received.length, 1);
+  }));
+  const done = logs.filter((x) => x.startsWith("learning-coach: ")).map((x) => JSON.parse(x.slice(16)))
+    .find((e) => e.stage === "model-call" && e.status === "completed");
+  assert.equal(done.finish_reason, "OTHER");
+  assert.match(done.provider_abort, /abnormal/u);
 });
