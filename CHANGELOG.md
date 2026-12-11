@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Measuring tools as route B components** (Phase 2B-6b; OLL decision 0041, draft PR alan0x/octos-lesson-language#178, math 0.24.0). Pinned to OLL 8eb7637.
+  - `math/ruler@1` (`ruler`), `math/scale_reading@1` (`scale_reading`) and `math/protractor@1` (`protractor`) join `ROUTE_B_COMPONENTS` after the coins, each with a guide naming no control and with Jev's line as OLL writes it (`eval/jev-component-lines-trial.json`).
+  - Measures are numbers written as text (`exact`), so the number line's "number written as text" line is said where they are offered. Every other request is byte-identical (`eval/request-hashes.json` and `eval/route-b-schema-identity.json` unchanged).
+  - The ruler's learner offset `shift` is a program parameter: never in a schema or a guide, never told to a later section.
+  - #258's text limits cover the six new text inputs (51 in all).
+  - **Checks (free).**
+    - `npm test` 1,150/1,150; new `test/route-b-measuring.test.mjs`: 298 argument combinations and named rows through the real generation path, under Ajv. Only a negative scale `interval` is refused by name (4 generated rows).
+    - Schema size: the largest first request with a measuring card is 11,211 B (ruler + unit_bars + coins), under today's largest, 11,317 B. None of 106,236 request variants over 2,951 offers is over 14,000 B.
+
 - **OLL's text lengths are stated to the model** (owner, 2026-12-11).
   - Each route B text input with a length in its OLL signature carries it in its provider schema (`maxLength`) and in its guide ("text of at most N characters"). That covers labels, units, axis names and titles: 45 inputs in 22 components (every one on the free list, handoff `text-limits-2026-12-11/LIST.md`).
   - Before this, a longer label was written, refused by name and asked for once more. The history-year probe, for example, wrote "Declaration of Independence" (27 characters) on the points line, whose limit is 24.

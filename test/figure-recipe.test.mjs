@@ -285,7 +285,7 @@ test("a stubbed generation run: the model's figure is lowered, reads its lesson 
   assert.deepEqual(result.content.angle_marks.map((mark) => mark.show), ["size", "size"]);
   const angle = result.variables.find((variable) => variable.as === "number_01");
   assert.deepEqual([angle.initial, angle.min, angle.max, angle.unit], [65, 10, 170, "°"]);
-  assert.deepEqual(result.plugins, { math: "0.23.0", shared: "0.4.0" });
+  assert.deepEqual(result.plugins, { math: "0.24.0", shared: "0.4.0" });
 });
 
 test("review of #226: the model's own formula length, empty fields left out, its own words in a refusal, the right section", () => {
