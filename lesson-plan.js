@@ -16214,24 +16214,28 @@ function timeWords(minutes, language, period) {
 var CLOCK_COMPONENT_ID = "math/clock";
 var CLOCK_COMPONENT_FEATURE = "plugin:math/clock@1";
 var CLOCKS_COINS_PLUGIN_VERSION = "0.23.0";
-var QUESTIONS = ["read", "set", "angle"];
+var QUESTIONS = ["read", "set", "angle", "turn"];
 var DISPLAYS = ["none", "digital", "words"];
 var SIGNATURE21 = [
-  { name: "question", meaning: "what the question asks: read (the face shows the time; reading it is the question), set (the time is given; the hands are turned to it) or angle (the time is given; the angle between the hands is the question)", type: "choice", required: true, allowed: { choices: QUESTIONS }, access: "hidden" },
-  { name: "time", meaning: "the time, as the question writes it (3:45, 3:45 pm, 15:45)", type: "exact", required: true, allowed: { min: 0, max: DAY_MINUTES - 1 }, access: "adjustable" },
+  { name: "question", meaning: "what the question asks: read (the face shows the time; reading it is the question), set (the time is given; the hands are turned to it), angle (the time is given; the angle between the hands is the question) or turn (how far a hand turns from the time in the time taken is the question)", type: "choice", required: true, allowed: { choices: QUESTIONS }, access: "hidden" },
+  { name: "time", meaning: "the time, as the question writes it (3:45, 3:45 pm, 15:45); for turn, the time the turn starts from", type: "exact", required: true, allowed: { min: 0, max: DAY_MINUTES - 1 }, access: "adjustable" },
   { name: "hands", meaning: "where the hands start before the learner turns them to the time, as a time (12:00)", type: "exact", required: false, allowed: { min: 0, max: DAY_MINUTES - 1 }, access: "adjustable", required_when: { parameter: "question", equals: "set" } },
+  { name: "duration", meaning: "for turn, the time taken, as the question writes it (20 min, 2 h, 15\u5206\u949F); from 12 to 3 on the minute hand is 15 min", type: "exact", required: false, allowed: { min: 0, max: DAY_MINUTES }, access: "adjustable", required_when: { parameter: "question", equals: "turn" } },
+  { name: "hand", meaning: "for turn, the hand whose turn the question asks about: minute or hour", type: "choice", required: false, allowed: { choices: ["minute", "hour"] }, access: "hidden", required_when: { parameter: "question", equals: "turn" } },
   { name: "format", meaning: "12-hour or 24-hour time", type: "choice", required: false, default: "12", allowed: { choices: ["12", "24"] }, access: "hidden" },
   { name: "numerals", meaning: "the numbers on the face: arabic (1 to 12) or roman (I to XII)", type: "choice", required: false, default: "arabic", allowed: { choices: ["arabic", "roman"] }, access: "hidden" },
   { name: "marks", meaning: "five_minutes writes 5, 10 \u2026 55 around the face; none writes no minute numbers", type: "choice", required: false, default: "none", allowed: { choices: ["none", "five_minutes"] }, access: "hidden" },
   { name: "halves", meaning: "the right half marked past and the left half to", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "display", meaning: "the time written under the face: digital (3:45), words (quarter to four) or none", type: "choice", required: false, default: "digital", allowed: { choices: DISPLAYS }, access: "hidden" },
-  { name: "reveal", meaning: "the answer shown: read writes the time; set adds the right hands as dashed lines; angle writes the angle's degrees. Off, the time read is ?, set shows only the learner's hands, and the angle is drawn with its degrees ?", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "reveal", meaning: "the answer shown: read writes the time; set adds the right hands as dashed lines; angle writes the angle's degrees; turn writes the degrees turned. Off, the time read is ?, set shows only the learner's hands, and the angle or the turn is drawn with its degrees ?", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the clock's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
   // The program's (§2, §8): whether the time was written with a.m. or p.m., and what reading it noted.
   { name: "period", meaning: "the program's: am or pm when the time was written with one", type: "choice", required: false, default: "", allowed: { choices: ["", "am", "pm"] }, access: "hidden", program: true },
   { name: "time_note", meaning: "the program's: period_unused when an a.m. or p.m. was written on a 24-hour time", type: "choice", required: false, default: "", allowed: { choices: ["", "period_unused"] }, access: "hidden", program: true }
 ];
-var questionOf = (args) => args.question === "set" || args.question === "angle" ? args.question : "read";
+var questionOf = (args) => args.question === "set" || args.question === "angle" || args.question === "turn" ? args.question : "read";
+var durationOf = (args) => typeof args.duration === "number" && Number.isFinite(args.duration) ? Math.max(0, Math.min(DAY_MINUTES, Math.round(args.duration))) : 0;
+var handOf = (args) => args.hand === "hour" ? "hour" : "minute";
 var displayOf = (args) => DISPLAYS.includes(String(args.display)) ? args.display : "digital";
 var formatOf = (args) => args.format === "24" ? "24" : "12";
 var minutesOf = (value2) => typeof value2 === "number" && Number.isFinite(value2) ? clockMinutes(value2) : 0;
@@ -16251,12 +16255,24 @@ function read(args, fail4, at2) {
       out.time_note = time.note ?? "";
     }
   }
+  if (typeof args.duration === "string") {
+    const minutes = readDuration(args.duration);
+    if (minutes === void 0)
+      fail4(`${at2}/duration`, `'duration' is "${args.duration}": ${DURATION_HOW_TO}`);
+    if (minutes > DAY_MINUTES)
+      fail4(`${at2}/duration`, `'duration' is ${writeDuration(minutes)}: a turn is at most one day (24 h)`);
+    out.duration = minutes;
+  }
   return out;
 }
 function clockState(args) {
   const question = questionOf(args);
   const time = minutesOf(args.time);
-  return { question, time, face: question === "set" ? minutesOf(args.hands) : time };
+  return { question, time, face: question === "set" ? minutesOf(args.hands) : question === "turn" ? clockMinutes(time + durationOf(args)) : time };
+}
+function handTurn(time, minutes, hand) {
+  const start = handAngles(time);
+  return hand === "hour" ? { from: start.hour, degrees: minutes / 2 } : { from: start.minute, degrees: minutes * 6 };
 }
 function dependents5(args, changed) {
   if (changed !== void 0 || questionOf(args) !== "set" || typeof args.hands !== "number" || typeof args.time !== "number")
@@ -16298,6 +16314,8 @@ function limits21(args, _frame, address) {
   if (name === "reveal")
     return { type: "boolean" };
   const question = questionOf(args);
+  if (name === "duration" && question === "turn")
+    return { type: "number", min: 0, max: DAY_MINUTES, step: 1 };
   if (name === "time" && question !== "set" || name === "hands" && question === "set") {
     return { type: "number", min: 0, max: DAY_MINUTES - 1, step: 1 };
   }
@@ -16317,8 +16335,10 @@ function deriveClock(args, frame) {
     face: state.face,
     hands: handAngles(state.face),
     ...state.question === "set" && reveal ? { answer: handAngles(state.time) } : {},
-    readout: { kind, minutes: state.time, format: formatOf(args), period: writesPeriod(args), hidden: state.question === "read" && !reveal },
+    // A turn's line writes the time taken (20 min), not a time.
+    readout: { kind, minutes: state.time, format: formatOf(args), period: writesPeriod(args), hidden: state.question === "read" && !reveal, ...state.question === "turn" ? { duration: durationOf(args) } : {} },
     ...state.question === "angle" ? { angle: { ...pick(handsAngle(state.time)), hidden: !reveal } } : {},
+    ...state.question === "turn" ? { turn: { hand: handOf(args), ...handTurn(state.time, durationOf(args), handOf(args)), hidden: !reveal } } : {},
     ...typeof args.title === "string" ? { label: args.title } : {}
   };
 }
@@ -16332,7 +16352,8 @@ function facts20(args) {
     { name: "words", value: timeWords(state.time, "en", period !== void 0), text: timeWords(state.time, "en", period !== void 0), meaning: `the time in words (Chinese: ${timeWords(state.time, "zh", period !== void 0)})` },
     { name: "period", value: period ?? null, text: period ?? "", meaning: "a.m. or p.m. as the time was written; none when it was written without one" },
     ...state.question === "set" ? [{ name: "hands", value: state.face, text: writeTime(state.face, "12", false), meaning: "where the hands point now" }] : [],
-    ...state.question === "angle" ? angleFacts(state.time) : []
+    ...state.question === "angle" ? angleFacts(state.time) : [],
+    ...state.question === "turn" ? turnFacts(state.time, durationOf(args), handOf(args)) : []
   ];
 }
 function angleFacts(time) {
@@ -16343,8 +16364,21 @@ function angleFacts(time) {
     { name: "minute_hand", value: hands.minute, text: degreesText(hands.minute), meaning: "where the minute hand points, in degrees clockwise from 12 (it turns 6\xB0 a minute)" }
   ];
 }
+function turnFacts(time, minutes, hand) {
+  const turned = handTurn(time, minutes, hand);
+  const full = Math.floor(turned.degrees / 360);
+  return [
+    { name: "turn", value: turned.degrees, text: degreesText(turned.degrees), meaning: `how far the ${hand} hand turns in ${writeDuration(minutes)}${full ? ` (${full} full turn${full > 1 ? "s" : ""} and ${degreesText(turned.degrees - full * 360)})` : ""}` },
+    { name: "minute_turn", value: minutes * 6, text: degreesText(minutes * 6), meaning: "how far the minute hand turns (6\xB0 a minute, 360\xB0 an hour)" },
+    { name: "hour_turn", value: minutes / 2, text: degreesText(minutes / 2), meaning: "how far the hour hand turns (half a degree a minute, 30\xB0 an hour)" },
+    { name: "duration", value: minutes, text: writeDuration(minutes), meaning: "the time taken" },
+    { name: "end", value: clockMinutes(time + minutes), text: writeTime(clockMinutes(time + minutes), "12", false), meaning: "where the hands are at the end" }
+  ];
+}
 function valueText(args, _frame, address, value2) {
   const name = address.parameter.name;
+  if (name === "duration")
+    return writeDuration(durationOf({ duration: value2 }));
   if (name !== "time" && name !== "hands")
     return void 0;
   if (name === "time" && questionOf(args) === "read" && args.reveal === false)
@@ -16356,9 +16390,9 @@ var CLOCK_COMPONENT = {
   major: 1,
   feature: CLOCK_COMPONENT_FEATURE,
   plugin: { id: "math", version: CLOCKS_COINS_PLUGIN_VERSION },
-  meaning: "one time on an analogue clock face with hour and minute hands, the time written as digits or words; the question reads the face, sets the hands, or finds the angle between the hands",
+  meaning: "one time on an analogue clock face with hour and minute hands, the time written as digits or words; the question reads the face, sets the hands, finds the angle between the hands, or how far a hand turns",
   signature: SIGNATURE21,
-  labels: { time: "\u65F6\u95F4", hands: "\u6307\u9488", reveal: "\u5199\u51FA\u7B54\u6848" },
+  labels: { time: "\u65F6\u95F4", hands: "\u6307\u9488", duration: "\u7ECF\u8FC7\u65F6\u95F4", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: () => true,
   dependents: dependents5,
   settle: settle21,
@@ -16366,7 +16400,7 @@ var CLOCK_COMPONENT = {
   derive: (args, frame) => deriveClock(args, frame),
   written: {
     read,
-    text: (args, path) => path === "time" || path === "hands" ? writeTime(minutesOf(args[path]), formatOf(args), path === "time" && writesPeriod(args)) : void 0
+    text: (args, path) => path === "time" || path === "hands" ? writeTime(minutesOf(args[path]), formatOf(args), path === "time" && writesPeriod(args)) : path === "duration" ? writeDuration(durationOf(args)) : void 0
   },
   facts: facts20,
   valueText
@@ -16656,7 +16690,7 @@ var COINS_COMPONENT_ID = "math/coins";
 var COINS_COMPONENT_FEATURE = "plugin:math/coins@1";
 var CURRENCIES = ["USD", "CNY", "GBP"];
 var QUESTIONS2 = ["total", "make", "exchange", "change"];
-var COINS_LIMITS = Object.freeze({ count: 50, rows: 8, amount: 1e5, paid: 1e4 });
+var COINS_LIMITS = Object.freeze({ count: 50, rows: 8, amount: 1e5, paid: 1e5 });
 var pieces = (coins, notes) => [...coins.map((value2) => ({ value: value2, kind: "coin" })), ...notes.map((value2) => ({ value: value2, kind: "note" }))];
 var DENOMINATIONS = Object.freeze({
   USD: pieces([1, 5, 10, 25, 50], [100, 200, 500, 1e3, 2e3, 5e3, 1e4]),
@@ -16664,6 +16698,7 @@ var DENOMINATIONS = Object.freeze({
   GBP: pieces([1, 2, 5, 10, 20, 50, 100, 200], [500, 1e3, 2e3, 5e3])
 });
 var valuesOf4 = (currency) => DENOMINATIONS[currency].map((each) => each.value);
+var changeValues = (currency) => valuesOf4(currency).filter((value2) => currency !== "USD" || value2 !== 50 && value2 !== 200);
 var COIN_VALUES = Object.freeze([...new Set(Object.values(DENOMINATIONS).flatMap((list4) => list4.map((each) => each.value)))].sort((a, b) => a - b));
 var SIGNATURE23 = [
   { name: "question", meaning: "what the question asks: total (how much the coins make), make (an amount made from the coins given), exchange (one coin or note traded for smaller ones) or change (the change when an amount is paid for a price)", type: "choice", required: true, allowed: { choices: QUESTIONS2 }, access: "hidden" },
@@ -16756,7 +16791,7 @@ function change(price, paid, currency) {
   if (paid < price)
     return { amount: 0, pieces: [], short: price - paid };
   const amount2 = paid - price;
-  return { amount: amount2, pieces: amount2 ? fewest(amount2, valuesOf4(currency)) ?? [] : [], short: 0 };
+  return { amount: amount2, pieces: amount2 ? fewest(amount2, changeValues(currency)) ?? [] : [], short: 0 };
 }
 function countUp(price, pieces2) {
   const steps2 = [price];
@@ -24788,6 +24823,11 @@ var TIME_COINS_WORDS = {
   minutesTo: "{h}\u65F6{mm}\u5206",
   // The angle between the hands (owner, 2026-12-11): its degrees under the time, ? while they are the hidden answer.
   angle: "\u5939\u89D2 {degrees}",
+  // How far a hand turns (owner, 2026-12-11): its degrees, and the time taken on the line above.
+  turned: "\u8F6C\u4E86 {degrees}",
+  hoursMinutes: "{h}\u5C0F\u65F6{m}\u5206\u949F",
+  hours: "{h}\u5C0F\u65F6",
+  minutes: "{m}\u5206\u949F",
   total: "\u4E00\u5171 {amount}",
   made: "\u51D1\u51FA {built}\uFF0C\u8981\u51D1 {target}",
   add: "\u52A0\u4E00\u4E2A {coin}",
@@ -27242,7 +27282,7 @@ var GUIDES = {
   "math/number_line_skips@1": "\u6570\u8F74\u7B49\u8DDD\u8DF3\uFF1A\u4ECE\u8D77\u70B9\uFF08start\uFF0C\u9ED8\u8BA4 0\uFF09\u4E00\u8DF3\u4E00\u8DF3\u7B49\u8DDD\u5730\u8DF3\uFF0C\u6BCF\u8DF3 size\uFF08\u5927\u4E8E 0\uFF09\uFF0C\u8DF3 count \u6B21\uFF081 \u5230 24\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\u6570\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u6BCF\u8DF3\u591A\u5C11\u548C\u8DF3\u51E0\u6B21\uFF084 \u8DF3\u6BCF\u8DF3 3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u7EC8\u70B9\u548C\u6BCF\u4E2A\u843D\u70B9\uFF0Cdirection \u5199\u5F80\u524D\uFF08forward\uFF0C\u52A0\uFF09\u8FD8\u662F\u5F80\u56DE\uFF08back\uFF0C\u51CF\uFF09\uFF1Bcount \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u3001\u7EC8\u70B9\u548C\u6BCF\u8DF3\u591A\u5C11\uFF08\u4ECE 0 \u5230 12 \u6BCF\u8DF3 3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u8DF3\u51E0\u6B21\uFF0C\u7EC8\u70B9\u4E0D\u662F\u6574\u8DF3\u65F6\u753B\u51FA\u6574\u8DF3\u518D\u753B\u5269\u4E0B\u7684\u4E00\u6BB5\uFF0C\u5199\u51FA\u4F59\u6570\uFF0814 \xF7 3 = 4 \u4F59 2\uFF09\uFF0C\u7EC8\u70B9\u5728\u8D77\u70B9\u5DE6\u8FB9\u65F6\u5F80\u56DE\u8DF3\uFF1Bsize \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u3001\u7EC8\u70B9\u548C\u8DF3\u51E0\u6B21\uFF0812 \u5206 4 \u8DF3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u6BCF\u8DF3\u591A\u5C11\uFF0C\u4E0D\u662F\u6574\u6570\u65F6\u7167\u6837\u51C6\u786E\u5730\u7B97\uFF087 \u5206 3 \u8DF3\u6BCF\u8DF3 7/3\uFF09\uFF0C\u523B\u5EA6\u8DDF\u7740\u8FD9\u4E2A\u6570\uFF1Bsize \u5C5E\u4E8E end \u548C count\uFF0Ccount \u5C5E\u4E8E end \u548C size\uFF0Cend \u5C5E\u4E8E count \u548C size\uFF0Cdirection \u53EA\u5C5E\u4E8E end\uFF1Bstart\u3001size \u548C end \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0812\u30010.5\u30012/3\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\u523B\u5EA6\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1B\u56FE\u4E0B\u5199\u51FA\u4E58\u6CD5\u6216\u9664\u6CD5\uFF084 \xD7 3 = 12\u300112 \xF7 3 = 4\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u6570\u5199\u6210\u300C?\u300D\uFF0C\u8DF3\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u843D\u70B9\u3001\u7EC8\u70B9\u3001\u8DF3\u7684\u6B21\u6570\u3001\u6BCF\u8DF3\u591A\u5C11\u548C\u4F59\u6570\uFF1B\u6BCF\u6B65\u4E0D\u4E00\u6837\u7684\u8DEF\u7EBF\u7528 number_line_steps\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8D77\u70B9\u3001\u6BCF\u8DF3\u591A\u5C11\u3001\u8DF3\u51E0\u6B21\u3001\u7EC8\u70B9\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/number_line_points@1": "\u6570\u8F74\u4E0A\u7684\u51E0\u4E2A\u6570\uFF1A\u4E24\u5230\u516B\u4E2A\u6570\u5404\u753B\u4E00\u4E2A\u70B9\u5728\u540C\u4E00\u6761\u6570\u8F74\u4E0A\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF08-3\u30010.37\u30011/2\u30011 3/4\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u4EBA\u540D\u6216\u300C\u4E0D\u53EF\u80FD\u300D\uFF0C\u5199\u5728\u70B9\u4E0A\uFF0C\u4E0D\u5199\u65F6\u5199\u8FD9\u4E2A\u6570\uFF09\uFF1B\u6570\u53EF\u4EE5\u662F\u6574\u6570\u3001\u5C0F\u6570\u3001\u5206\u6570\u6216\u8D1F\u6570\uFF0C\u5355\u4F4D\u53EF\u4EE5\u5404\u4E0D\u76F8\u540C\uFF1B\u523B\u5EA6\u7531\u7A0B\u5E8F\u5B9A\uFF1Bshow \u5199\u7A0B\u5E8F\u518D\u7B97\u51FA\u5E76\u753B\u51FA\u4EC0\u4E48\uFF1Anone \u53EA\u753B\u70B9\uFF0Corder \u5728\u56FE\u4E0B\u4ECE\u5C0F\u5230\u5927\u5199\u51FA\u987A\u5E8F\uFF08\u22123 < 1/2 < 2.5\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF09\uFF0Cgaps \u5728\u6BCF\u4E24\u4E2A\u76F8\u90BB\u7684\u6570\u4E4B\u95F4\u753B\u5F27\u5199\u51FA\u5B83\u4EEC\u7684\u5DEE\uFF0Cfrom_zero \u4ECE 0 \u5230\u6BCF\u4E2A\u6570\u753B\u5F27\u5199\u51FA\u5B83\u5230 0 \u7684\u8DDD\u79BB\uFF1Bzoom \u65F6\u7EBF\u4E0B\u591A\u753B\u4E00\u6761\uFF0C\u628A\u7B2C\u4E00\u4E2A\u6570\u6240\u5728\u7684\u90A3\u4E00\u683C\u653E\u5927\u6210\u5341\u4EFD\uFF080.37 \u5728 0.3 \u5230 0.4 \u4E4B\u95F4\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1Breveal \u5173\u4E0A\u65F6\u987A\u5E8F\u3001\u5DEE\u548C\u8DDD\u79BB\u5199\u6210\u300C?\u300D\uFF0C\u70B9\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u987A\u5E8F\u3001\u6700\u5927\u548C\u6700\u5C0F\u7684\u6570\u3001\u76F8\u90BB\u7684\u5DEE\u548C\u5230 0 \u7684\u8DDD\u79BB\uFF1B\u540C\u4E00\u4E2A\u6570\u7684\u51E0\u79CD\u5199\u6CD5\u7528 number_line_names\uFF0C\u5206\u6570\u6761\u4E0A\u6BD4\u8F83\u5206\u6570\u7528 fraction_strips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\u3001show\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/number_line_names@1": "\u4E00\u4E2A\u6570\u7684\u51E0\u4E2A\u540D\u5B57\uFF1A\u4E00\u5230\u4E09\u4E2A\u6570\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C0 \u5230 5\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF086/8\u30010.75\u30011 1/2\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF09\uFF0C\u6BCF\u4E2A\u6570\u5728\u6570\u8F74\u4E0A\u753B\u4E00\u4E2A\u70B9\uFF1Blines \u7684\u5404\u884C\u662F\u4E00\u6761\u7EBF\uFF0C\u6BCF\u4E2A\u6574\u6570\u5206\u6210 parts \u4EFD\uFF081 \u5230 24\uFF09\uFF0C\u51E0\u6761\u7EBF\u4E00\u6837\u957F\u3001\u4E0A\u4E0B\u5BF9\u9F50\uFF0C\u6BCF\u4E2A\u6570\u5728\u6BCF\u6761\u7EBF\u4E0A\u90FD\u753B\u4E00\u4E2A\u70B9\uFF0C\u843D\u5728\u523B\u5EA6\u4E0A\u65F6\u5199\u8FD9\u6761\u7EBF\u7684\u5206\u6570\uFF081/2 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\u662F 4/8\uFF09\uFF0C\u4E0D\u5728\u523B\u5EA6\u4E0A\u65F6\uFF081/3 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\uFF09\u70B9\u753B\u5728\u4E24\u4E2A\u523B\u5EA6\u4E4B\u95F4\uFF0C\u4E0D\u5199\u5206\u6570\uFF0C\u4E00\u6761\u7AD6\u7684\u865A\u7EBF\u7A7F\u8FC7\u5404\u6761\u7EBF\u4E0A\u7684\u540C\u4E00\u4E2A\u6570\uFF1B\u4E0D\u5199 lines \u65F6\u4E00\u6761\u7EBF\uFF0C\u523B\u5EA6\u662F\u7B2C\u4E00\u4E2A\u6570\u7684\u5355\u4F4D\uFF1Bas_lowest \u5199\u51FA\u6700\u7B80\u5206\u6570\uFF086/8 = 3/4\uFF09\uFF0Cas_decimal \u5199\u51FA\u5C0F\u6570\uFF080.75\uFF0C\u9664\u4E0D\u5C3D\u65F6\u5199 \u2248 0.333\uFF09\uFF0Cas_percent \u5199\u51FA\u767E\u5206\u6570\uFF0875%\uFF09\uFF0Cmixed \u5199\u51FA\u5E26\u5206\u6570\uFF087/4 = 1 3/4\uFF09\uFF1Breveal \u5173\u4E0A\u65F6\u9664\u4E86\u8BFE\u5199\u51FA\u7684\u90A3\u4E2A\u6570\uFF0C\u5176\u4ED6\u540D\u5B57\u90FD\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u6761\u7EBF\u4E0A\u7684\u5206\u6570\u3001\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u3001\u767E\u5206\u6570\u548C\u5E26\u5206\u6570\uFF1B\u51E0\u4E2A\u4E0D\u540C\u7684\u6570\u6BD4\u5927\u5C0F\u7528 number_line_points\uFF0C\u767E\u683C\u56FE\u4E0A\u7684\u5C0F\u6570\u548C\u767E\u5206\u6570\u7528 hundred_grid\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\u3001\u6BCF\u6761\u7EBF\u5206\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
-  "math/clock@1": "\u949F\u9762\uFF1A\u4E00\u4E2A\u65F6\u95F4\u753B\u5728\u6709\u65F6\u9488\u548C\u5206\u9488\u7684\u949F\u9762\u4E0A\uFF0C\u65F6\u9488\u968F\u7740\u5206\u949F\u8D70\u5230\u4E24\u4E2A\u6570\u4E4B\u95F4\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Aread \u65F6\u949F\u9762\u753B\u51FA\u65F6\u95F4\uFF0C\u8BFB\u51FA\u5B83\u662F\u9898\u76EE\u95EE\u7684\uFF0Cset \u65F6\u9898\u76EE\u7ED9\u51FA\u65F6\u95F4\uFF08\u6570\u5B57\u6216\u6587\u5B57\uFF09\uFF0C\u628A\u6307\u9488\u4ECE hands \u62E8\u5230\u8FD9\u4E2A\u65F6\u95F4\uFF0Cangle \u65F6\u9898\u76EE\u7ED9\u51FA\u65F6\u95F4\uFF0C\u95EE\u4E24\u6839\u6307\u9488\u4E4B\u95F4\u7684\u89D2\u662F\u591A\u5C11\u5EA6\uFF1Bhands \u53EA\u5C5E\u4E8E set\uFF1Btime \u548C hands \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u65F6\u95F4\uFF083:45\u30013:45 pm\u300115:45\uFF09\uFF1Bformat \u662F 12 \u5C0F\u65F6\u5236\u8FD8\u662F 24 \u5C0F\u65F6\u5236\uFF1B\u949F\u9762\u4E0B\u6309 display \u5199\u51FA\u65F6\u95F4\uFF1Adigital \u5199\u6210\u6570\u5B57\uFF083:45\uFF09\uFF0Cwords \u5199\u6210\u6587\u5B57\uFF083\u65F645\u5206\uFF09\uFF0Cnone \u4E0D\u5199\uFF1Bangle \u65F6\u4E24\u6839\u6307\u9488\u4E4B\u95F4\u753B\u51FA\u8F83\u5C0F\u7684\u90A3\u4E2A\u89D2\uFF0C\u949F\u9762\u4E0B\u591A\u5199\u4E00\u884C\u5EA6\u6570\uFF08\u5939\u89D2 90\xB0\uFF09\uFF1Breveal \u5173\u4E0A\u65F6 read \u7684\u65F6\u95F4\u5199\u6210\u300C?\u300D\uFF0Cset \u53EA\u753B\u51FA\u62E8\u7684\u6307\u9488\uFF0Cangle \u7684\u5EA6\u6570\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u4E24\u6839\u6307\u9488\u7684\u4F4D\u7F6E\u3001\u5B83\u4EEC\u4E4B\u95F4\u7684\u89D2\uFF08\u65F6\u9488\u6BCF\u5206\u949F\u8D70\u534A\u5EA6\uFF0C\u5206\u9488\u6BCF\u5206\u949F\u8D70 6 \u5EA6\uFF09\u548C\u65F6\u95F4\u7684\u5199\u6CD5\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u65F6\u95F4\u3001\u6307\u9488\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/clock@1": "\u949F\u9762\uFF1A\u4E00\u4E2A\u65F6\u95F4\u753B\u5728\u6709\u65F6\u9488\u548C\u5206\u9488\u7684\u949F\u9762\u4E0A\uFF0C\u65F6\u9488\u968F\u7740\u5206\u949F\u8D70\u5230\u4E24\u4E2A\u6570\u4E4B\u95F4\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Aread \u65F6\u949F\u9762\u753B\u51FA\u65F6\u95F4\uFF0C\u8BFB\u51FA\u5B83\u662F\u9898\u76EE\u95EE\u7684\uFF0Cset \u65F6\u9898\u76EE\u7ED9\u51FA\u65F6\u95F4\uFF08\u6570\u5B57\u6216\u6587\u5B57\uFF09\uFF0C\u628A\u6307\u9488\u4ECE hands \u62E8\u5230\u8FD9\u4E2A\u65F6\u95F4\uFF0Cangle \u65F6\u9898\u76EE\u7ED9\u51FA\u65F6\u95F4\uFF0C\u95EE\u4E24\u6839\u6307\u9488\u4E4B\u95F4\u7684\u89D2\u662F\u591A\u5C11\u5EA6\uFF0Cturn \u65F6\u9898\u76EE\u7ED9\u51FA\u5F00\u59CB\u7684\u65F6\u95F4 time\u3001\u7ECF\u8FC7\u7684\u65F6\u95F4 duration \u548C\u54EA\u6839\u9488\uFF08hand\uFF1Aminute \u5206\u9488\uFF0Chour \u65F6\u9488\uFF09\uFF0C\u95EE\u8FD9\u6839\u9488\u8F6C\u4E86\u591A\u5C11\u5EA6\uFF08\u5206\u9488\u4ECE 12 \u8F6C\u5230 3 \u662F 15 \u5206\u949F\uFF09\uFF1Bhands \u53EA\u5C5E\u4E8E set\uFF0Cduration \u548C hand \u53EA\u5C5E\u4E8E turn\uFF1Btime \u548C hands \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u65F6\u95F4\uFF083:45\u30013:45 pm\u300115:45\uFF09\uFF0Cduration \u5199\u6210\u7ECF\u8FC7\u7684\u65F6\u95F4\uFF0820 min\u30012 h\uFF09\uFF1Bformat \u662F 12 \u5C0F\u65F6\u5236\u8FD8\u662F 24 \u5C0F\u65F6\u5236\uFF1B\u949F\u9762\u4E0B\u6309 display \u5199\u51FA\u65F6\u95F4\uFF1Adigital \u5199\u6210\u6570\u5B57\uFF083:45\uFF09\uFF0Cwords \u5199\u6210\u6587\u5B57\uFF083\u65F645\u5206\uFF09\uFF0Cnone \u4E0D\u5199\uFF1Bangle \u65F6\u4E24\u6839\u6307\u9488\u4E4B\u95F4\u753B\u51FA\u8F83\u5C0F\u7684\u90A3\u4E2A\u89D2\uFF0C\u949F\u9762\u4E0B\u591A\u5199\u4E00\u884C\u5EA6\u6570\uFF08\u5939\u89D2 90\xB0\uFF09\uFF1Bturn \u65F6\u949F\u9762\u753B\u5728\u7ED3\u675F\u7684\u65F6\u95F4\uFF0C\u90A3\u6839\u9488\u5F00\u59CB\u7684\u4F4D\u7F6E\u753B\u6210\u865A\u7EBF\uFF0C\u753B\u51FA\u5B83\u626B\u8FC7\u7684\u89D2\uFF0C\u949F\u9762\u4E0B\u5199\u7ECF\u8FC7\u7684\u65F6\u95F4\u548C\u8F6C\u8FC7\u7684\u5EA6\u6570\uFF08\u8F6C\u4E86 120\xB0\uFF09\uFF1Breveal \u5173\u4E0A\u65F6 read \u7684\u65F6\u95F4\u5199\u6210\u300C?\u300D\uFF0Cset \u53EA\u753B\u51FA\u62E8\u7684\u6307\u9488\uFF0Cangle \u548C turn \u7684\u5EA6\u6570\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u4E24\u6839\u6307\u9488\u7684\u4F4D\u7F6E\u3001\u5B83\u4EEC\u4E4B\u95F4\u7684\u89D2\u3001\u9488\u8F6C\u8FC7\u7684\u5EA6\u6570\uFF08\u65F6\u9488\u6BCF\u5206\u949F\u8D70\u534A\u5EA6\uFF0C\u5206\u9488\u6BCF\u5206\u949F\u8D70 6 \u5EA6\uFF09\u548C\u65F6\u95F4\u7684\u5199\u6CD5\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u65F6\u95F4\u3001\u6307\u9488\u3001\u7ECF\u8FC7\u7684\u65F6\u95F4\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/time_line@1": "\u65F6\u95F4\u7EBF\uFF1A\u4ECE\u5F00\u59CB\u65F6\u95F4\u5230\u7ED3\u675F\u65F6\u95F4\u7684\u4E00\u6761\u7EBF\uFF0C\u5148\u8DF3\u5230\u4E0B\u4E00\u4E2A\u6574\u70B9\uFF0C\u518D\u8DF3\u6574\u5C0F\u65F6\uFF0C\u518D\u8DF3\u5269\u4E0B\u7684\u5206\u949F\uFF08route \u662F direct \u65F6\u4E00\u8DF3\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u5F00\u59CB\u65F6\u95F4\u548C\u7ECF\u8FC7\u65F6\u95F4\uFF0Cstart \u65F6\u9898\u76EE\u7ED9\u7ED3\u675F\u65F6\u95F4\u548C\u7ECF\u8FC7\u65F6\u95F4\uFF0Cduration \u65F6\u9898\u76EE\u7ED9\u5F00\u59CB\u548C\u7ED3\u675F\u65F6\u95F4\uFF1Bstart \u5C5E\u4E8E end \u548C duration\uFF0Cend \u5C5E\u4E8E start \u548C duration\uFF0Cduration \u5C5E\u4E8E end \u548C start\uFF0Cend_day \u53EA\u5C5E\u4E8E duration\uFF0C\u5199\u7ED3\u675F\u662F\u540C\u4E00\u5929\u8FD8\u662F\u7B2C\u4E8C\u5929\uFF08\u665A\u4E0A 11:30 \u5230\u51CC\u6668 1:15 \u662F\u7B2C\u4E8C\u5929\uFF09\uFF1B\u65F6\u95F4\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\uFF082:45\u30012:45 pm\u300114:45\uFF09\uFF0C\u7ECF\u8FC7\u65F6\u95F4\u5199\u6210 35 min\u30011 h 45 min\uFF1Bspan \u662F day \u65F6\u753B\u51FA\u4E00\u6574\u5929\uFF1B\u56FE\u4E0B\u5199\u51FA\u7B97\u5F0F\uFF082:45 + 35 min = 3:20\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u7B2C\u4E09\u4E2A\u65F6\u95F4\u3001\u6BCF\u4E00\u8DF3\u548C\u523B\u5EA6\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5F00\u59CB\u65F6\u95F4\u3001\u7ED3\u675F\u65F6\u95F4\u3001\u7ECF\u8FC7\u65F6\u95F4\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/coins@1": "\u94B1\u5E01\uFF1A\u4E00\u79CD\u8D27\u5E01\uFF08currency\uFF1AUSD \u7F8E\u5143\u3001CNY \u4EBA\u6C11\u5E01\u3001GBP \u82F1\u9551\uFF09\u7684\u786C\u5E01\u548C\u7EB8\u5E01\uFF0C\u6BCF\u79CD\u4E00\u5217\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Atotal \u65F6\u6570\u51FA coins \u4E00\u5171\u591A\u5C11\u94B1\uFF0Cmake \u65F6\u7528\u7ED9\u51FA\u7684\u51E0\u79CD\u94B1\u5E01\u51D1\u51FA amount\uFF0Cexchange \u65F6\u628A\u4E00\u679A coin \u6362\u6210 into \u8FD9\u79CD\u66F4\u5C0F\u7684\u94B1\u5E01\uFF0Cchange \u65F6\u7528 paid \u4ED8 price \u7684\u4EF7\u94B1\uFF0C\u627E\u56DE\u7684\u94B1\u662F\u9898\u76EE\u95EE\u7684\uFF1Bcoins \u5C5E\u4E8E total \u548C make\uFF0Camount \u53EA\u5C5E\u4E8E make\uFF0Ccoin \u548C into \u53EA\u5C5E\u4E8E exchange\uFF0Cprice \u548C paid \u53EA\u5C5E\u4E8E change\uFF1B\u9762\u503C\u90FD\u7528\u6700\u5C0F\u5355\u4F4D\u7684\u6574\u6570\u5199\uFF0825 \u662F 25\xA2\uFF0C50 \u662F 5 \u89D2\uFF0C100 \u662F 1 \u5143\u6216 \xA31\uFF0C125 \u662F $1.25\uFF09\uFF1Bmake \u7684 coins \u5199\u7ED9\u51FA\u7684\u51E0\u79CD\u94B1\u5E01\uFF0C\u4E2A\u6570\u4ECE 0 \u5F00\u59CB\uFF1B\u4E00\u5217\u8D85\u8FC7 10 \u4E2A\u65F6\u53E0\u8D77\u6765\u5199\u300C\xD7 \u51E0\u300D\uFF1Breveal \u5173\u4E0A\u65F6\u603B\u6570\u5199\u6210\u300C?\u300D\uFF0Cexchange \u8FD8\u6CA1\u6362\u5F00\uFF0Cchange \u627E\u56DE\u7684\u94B1\u5199\u6210\u300C?\u300D\u3001\u8FD8\u6CA1\u7ED9\u51FA\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u603B\u6570\uFF08\u4E24\u79CD\u5199\u6CD5\uFF1A125\xA2 = $1.25\uFF09\u3001\u51D1\u51FA\u7684\u6570\u3001\u6700\u5C11\u7528\u51E0\u679A\u3001\u6362\u5F00\u7684\u7ED3\u679C\uFF0C\u4EE5\u53CA\u627E\u56DE\u591A\u5C11\u3001\u6700\u5C11\u7528\u54EA\u51E0\u679A\u627E\u548C\u4ECE\u4EF7\u94B1\u5F80\u4E0A\u6570\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u79CD\u94B1\u5E01\u7684\u4E2A\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002"
 };
@@ -27317,7 +27357,7 @@ var EXACT_TEXT = "a number written as text, as the question writes it: 3, -2, 0.
 var TIME_TEXT = "a time written as text, as the question writes it: 3:45, 3:45 pm, 15:45";
 var DURATION_TEXT = "a time taken written as text, as the question writes it: 35 min, 1 h 45 min";
 var ROUTE_B_TIME_TEXT = {
-  "math/clock@1": { time: "time", hands: "time" },
+  "math/clock@1": { time: "time", hands: "time", duration: "duration" },
   "math/time_line@1": { start: "time", end: "time", duration: "duration" }
 };
 function routeBTakesTimeText(capability2) {

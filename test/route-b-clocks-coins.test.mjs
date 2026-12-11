@@ -29,7 +29,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 // --- The table ---------------------------------------------------------------------------------------------------
 // The required arguments of a set where a mid value would not do: a time the clock can read; coins of the currency.
 const BASE = {
-  [CL]: (set) => ({ time: "3:45", ...(set.given.question === "set" ? { hands: "12:00" } : {}) }),
+  [CL]: (set) => ({ time: "3:45", ...(set.given.question === "set" ? { hands: "12:00" } : set.given.question === "turn" ? { duration: "20 min", hand: "minute" } : {}) }),
   [TL]: (set) => (set.given.unknown === "end" ? { start: "2:45", duration: "35 min" } : set.given.unknown === "start" ? { end: "3:20", duration: "35 min" } : { start: "2:45", end: "3:20", end_day: "same" }),
   // Coins every currency has (10¢, 1角, 10p; $1, 1元, £1), so each currency of the table takes them.
   [CO]: (set) => (set.given.question === "exchange" ? { currency: "USD", coin: 100, into: 10 } : set.given.question === "change" ? { currency: "USD", price: 72, paid: 100 } : { currency: "USD", coins: [{ value: 100, count: 1 }, { value: 10, count: 2 }], ...(set.given.question === "make" ? { amount: 120 } : {}) }),
@@ -54,6 +54,12 @@ const NAMED = {
     angle_three: { question: "angle", time: "3:00" },
     angle_hidden_words: { question: "angle", time: "3:15", display: "words", reveal: false },
     angle_chinese: { question: "angle", time: "下午4:20" },
+    // How far a hand turns (owner, 2026-12-11): the Jev check's AN-03 and AN-04, the hour hand, past a full turn, Chinese.
+    turn_twenty_minutes: { question: "turn", time: "12:00", duration: "20 min", hand: "minute" },
+    turn_twelve_to_three: { question: "turn", time: "12:00", duration: "15 min", hand: "minute", reveal: false },
+    turn_hour_hand: { question: "turn", time: "3:00", duration: "2 h", hand: "hour" },
+    turn_past_a_turn: { question: "turn", time: "9:00", duration: "1 h 30 min", hand: "minute" },
+    turn_chinese: { question: "turn", time: "下午2:10", duration: "25分钟", hand: "minute", display: "words" },
     // 凌晨0:30 and 中午12:30 as a Chinese card writes them, read back (owner, 2026-12-11).
     early_chinese: { question: "read", time: "凌晨0:30" },
     noon_hour_chinese: { question: "read", time: "中午12:30" },
@@ -77,6 +83,7 @@ const NAMED = {
     make_unreachable: { question: "make", currency: "USD", amount: 7, coins: [{ value: 5, count: 0 }] },
     one_column: { question: "total", currency: "GBP", coins: [{ value: 200, count: 3 }] },
     // The change (owner, 2026-12-11): the price and the amount paid; a short payment is settled, not refused.
+    big_change: { question: "change", currency: "CNY", price: 3650, paid: 100000 },
     usd_change: { question: "change", currency: "USD", price: 72, paid: 100, reveal: false },
     cny_change: { question: "change", currency: "CNY", price: 365, paid: 1000 },
     gbp_change_most: { question: "change", currency: "GBP", price: 1112, paid: 10000 },
@@ -203,8 +210,9 @@ test("Jev's lines are OLL's own, after every earlier line, and no longer than 20
 test("the request schemas: one branch per question (clock, coins) or unknown (time line); times as strings, coin values as integers", () => {
   const parameters = (component) => api.buildLessonPlanBootstrapJsonSchema(1, [component]).properties.first_section.properties.moments.items.properties.visual_creates.items.properties.content.properties.parameters;
   const clock = parameters(CL);
-  assert.deepEqual(clock.anyOf.map((branch) => branch.properties.question.enum), [["read"], ["set"], ["angle"]]);
-  assert.deepEqual(clock.anyOf.map((branch) => branch.required), [["question", "time"], ["question", "time", "hands"], ["question", "time"]]);
+  assert.deepEqual(clock.anyOf.map((branch) => branch.properties.question.enum), [["read"], ["set"], ["angle"], ["turn"]]);
+  assert.deepEqual(clock.anyOf.map((branch) => branch.required), [["question", "time"], ["question", "time", "hands"], ["question", "time"], ["question", "time", "duration", "hand"]]);
+  assert.deepEqual([clock.anyOf[3].properties.duration, clock.anyOf[3].properties.hand.enum, "duration" in clock.anyOf[0].properties], [{ type: "string" }, ["minute", "hour"], false]);
   assert.equal("hands" in clock.anyOf[0].properties, false);
   assert.equal("hands" in clock.anyOf[2].properties, false);
   assert.deepEqual(clock.anyOf[0].properties.time, { type: "string" });
@@ -281,9 +289,10 @@ test("every argument combination of each signature compiles as written, or is re
   // (0.37 written for a time reads as 0:37, the British dot form, and compiles; as a duration it is refused.)
   for (const name of REFUSED) assert.doesNotMatch(name, /^(clock|time_line):\w+:(time|hands|start|end)_as_decimal$/u, name);
   // The clock's angle (owner, 2026-12-11) adds a set whose time is refused in a number's form as read's is (7), and the
-  // coins' change a set that compiles throughout.
-  assert.equal(REFUSED.size, 74);
-  assert.equal(SINGLE.length, 251);
+  // coins' change a set that compiles throughout. The clock's turn (owner, 2026-12-11, second set) adds one whose time
+  // and time taken are refused in a number's form as a time line's are (15).
+  assert.equal(REFUSED.size, 89);
+  assert.equal(SINGLE.length, 290);
   assert.ok(SINGLE.length - REFUSED.size >= 100, `${SINGLE.length - REFUSED.size} combinations compile`);
 });
 

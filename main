@@ -15295,24 +15295,28 @@ function timeWords(minutes, language, period) {
 var CLOCK_COMPONENT_ID = "math/clock";
 var CLOCK_COMPONENT_FEATURE = "plugin:math/clock@1";
 var CLOCKS_COINS_PLUGIN_VERSION = "0.23.0";
-var QUESTIONS = ["read", "set", "angle"];
+var QUESTIONS = ["read", "set", "angle", "turn"];
 var DISPLAYS = ["none", "digital", "words"];
 var SIGNATURE21 = [
-  { name: "question", meaning: "what the question asks: read (the face shows the time; reading it is the question), set (the time is given; the hands are turned to it) or angle (the time is given; the angle between the hands is the question)", type: "choice", required: true, allowed: { choices: QUESTIONS }, access: "hidden" },
-  { name: "time", meaning: "the time, as the question writes it (3:45, 3:45 pm, 15:45)", type: "exact", required: true, allowed: { min: 0, max: DAY_MINUTES - 1 }, access: "adjustable" },
+  { name: "question", meaning: "what the question asks: read (the face shows the time; reading it is the question), set (the time is given; the hands are turned to it), angle (the time is given; the angle between the hands is the question) or turn (how far a hand turns from the time in the time taken is the question)", type: "choice", required: true, allowed: { choices: QUESTIONS }, access: "hidden" },
+  { name: "time", meaning: "the time, as the question writes it (3:45, 3:45 pm, 15:45); for turn, the time the turn starts from", type: "exact", required: true, allowed: { min: 0, max: DAY_MINUTES - 1 }, access: "adjustable" },
   { name: "hands", meaning: "where the hands start before the learner turns them to the time, as a time (12:00)", type: "exact", required: false, allowed: { min: 0, max: DAY_MINUTES - 1 }, access: "adjustable", required_when: { parameter: "question", equals: "set" } },
+  { name: "duration", meaning: "for turn, the time taken, as the question writes it (20 min, 2 h, 15\u5206\u949F); from 12 to 3 on the minute hand is 15 min", type: "exact", required: false, allowed: { min: 0, max: DAY_MINUTES }, access: "adjustable", required_when: { parameter: "question", equals: "turn" } },
+  { name: "hand", meaning: "for turn, the hand whose turn the question asks about: minute or hour", type: "choice", required: false, allowed: { choices: ["minute", "hour"] }, access: "hidden", required_when: { parameter: "question", equals: "turn" } },
   { name: "format", meaning: "12-hour or 24-hour time", type: "choice", required: false, default: "12", allowed: { choices: ["12", "24"] }, access: "hidden" },
   { name: "numerals", meaning: "the numbers on the face: arabic (1 to 12) or roman (I to XII)", type: "choice", required: false, default: "arabic", allowed: { choices: ["arabic", "roman"] }, access: "hidden" },
   { name: "marks", meaning: "five_minutes writes 5, 10 \u2026 55 around the face; none writes no minute numbers", type: "choice", required: false, default: "none", allowed: { choices: ["none", "five_minutes"] }, access: "hidden" },
   { name: "halves", meaning: "the right half marked past and the left half to", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "display", meaning: "the time written under the face: digital (3:45), words (quarter to four) or none", type: "choice", required: false, default: "digital", allowed: { choices: DISPLAYS }, access: "hidden" },
-  { name: "reveal", meaning: "the answer shown: read writes the time; set adds the right hands as dashed lines; angle writes the angle's degrees. Off, the time read is ?, set shows only the learner's hands, and the angle is drawn with its degrees ?", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "reveal", meaning: "the answer shown: read writes the time; set adds the right hands as dashed lines; angle writes the angle's degrees; turn writes the degrees turned. Off, the time read is ?, set shows only the learner's hands, and the angle or the turn is drawn with its degrees ?", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the clock's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
   // The program's (§2, §8): whether the time was written with a.m. or p.m., and what reading it noted.
   { name: "period", meaning: "the program's: am or pm when the time was written with one", type: "choice", required: false, default: "", allowed: { choices: ["", "am", "pm"] }, access: "hidden", program: true },
   { name: "time_note", meaning: "the program's: period_unused when an a.m. or p.m. was written on a 24-hour time", type: "choice", required: false, default: "", allowed: { choices: ["", "period_unused"] }, access: "hidden", program: true }
 ];
-var questionOf = (args) => args.question === "set" || args.question === "angle" ? args.question : "read";
+var questionOf = (args) => args.question === "set" || args.question === "angle" || args.question === "turn" ? args.question : "read";
+var durationOf = (args) => typeof args.duration === "number" && Number.isFinite(args.duration) ? Math.max(0, Math.min(DAY_MINUTES, Math.round(args.duration))) : 0;
+var handOf = (args) => args.hand === "hour" ? "hour" : "minute";
 var displayOf = (args) => DISPLAYS.includes(String(args.display)) ? args.display : "digital";
 var formatOf = (args) => args.format === "24" ? "24" : "12";
 var minutesOf = (value) => typeof value === "number" && Number.isFinite(value) ? clockMinutes(value) : 0;
@@ -15332,12 +15336,24 @@ function read(args, fail, at) {
       out.time_note = time.note ?? "";
     }
   }
+  if (typeof args.duration === "string") {
+    const minutes = readDuration(args.duration);
+    if (minutes === void 0)
+      fail(`${at}/duration`, `'duration' is "${args.duration}": ${DURATION_HOW_TO}`);
+    if (minutes > DAY_MINUTES)
+      fail(`${at}/duration`, `'duration' is ${writeDuration(minutes)}: a turn is at most one day (24 h)`);
+    out.duration = minutes;
+  }
   return out;
 }
 function clockState(args) {
   const question = questionOf(args);
   const time = minutesOf(args.time);
-  return { question, time, face: question === "set" ? minutesOf(args.hands) : time };
+  return { question, time, face: question === "set" ? minutesOf(args.hands) : question === "turn" ? clockMinutes(time + durationOf(args)) : time };
+}
+function handTurn(time, minutes, hand) {
+  const start = handAngles(time);
+  return hand === "hour" ? { from: start.hour, degrees: minutes / 2 } : { from: start.minute, degrees: minutes * 6 };
 }
 function dependents5(args, changed) {
   if (changed !== void 0 || questionOf(args) !== "set" || typeof args.hands !== "number" || typeof args.time !== "number")
@@ -15379,6 +15395,8 @@ function limits21(args, _frame, address) {
   if (name === "reveal")
     return { type: "boolean" };
   const question = questionOf(args);
+  if (name === "duration" && question === "turn")
+    return { type: "number", min: 0, max: DAY_MINUTES, step: 1 };
   if (name === "time" && question !== "set" || name === "hands" && question === "set") {
     return { type: "number", min: 0, max: DAY_MINUTES - 1, step: 1 };
   }
@@ -15398,8 +15416,10 @@ function deriveClock(args, frame) {
     face: state.face,
     hands: handAngles(state.face),
     ...state.question === "set" && reveal ? { answer: handAngles(state.time) } : {},
-    readout: { kind, minutes: state.time, format: formatOf(args), period: writesPeriod(args), hidden: state.question === "read" && !reveal },
+    // A turn's line writes the time taken (20 min), not a time.
+    readout: { kind, minutes: state.time, format: formatOf(args), period: writesPeriod(args), hidden: state.question === "read" && !reveal, ...state.question === "turn" ? { duration: durationOf(args) } : {} },
     ...state.question === "angle" ? { angle: { ...pick(handsAngle(state.time)), hidden: !reveal } } : {},
+    ...state.question === "turn" ? { turn: { hand: handOf(args), ...handTurn(state.time, durationOf(args), handOf(args)), hidden: !reveal } } : {},
     ...typeof args.title === "string" ? { label: args.title } : {}
   };
 }
@@ -15413,7 +15433,8 @@ function facts20(args) {
     { name: "words", value: timeWords(state.time, "en", period !== void 0), text: timeWords(state.time, "en", period !== void 0), meaning: `the time in words (Chinese: ${timeWords(state.time, "zh", period !== void 0)})` },
     { name: "period", value: period ?? null, text: period ?? "", meaning: "a.m. or p.m. as the time was written; none when it was written without one" },
     ...state.question === "set" ? [{ name: "hands", value: state.face, text: writeTime(state.face, "12", false), meaning: "where the hands point now" }] : [],
-    ...state.question === "angle" ? angleFacts(state.time) : []
+    ...state.question === "angle" ? angleFacts(state.time) : [],
+    ...state.question === "turn" ? turnFacts(state.time, durationOf(args), handOf(args)) : []
   ];
 }
 function angleFacts(time) {
@@ -15424,8 +15445,21 @@ function angleFacts(time) {
     { name: "minute_hand", value: hands.minute, text: degreesText(hands.minute), meaning: "where the minute hand points, in degrees clockwise from 12 (it turns 6\xB0 a minute)" }
   ];
 }
+function turnFacts(time, minutes, hand) {
+  const turned = handTurn(time, minutes, hand);
+  const full = Math.floor(turned.degrees / 360);
+  return [
+    { name: "turn", value: turned.degrees, text: degreesText(turned.degrees), meaning: `how far the ${hand} hand turns in ${writeDuration(minutes)}${full ? ` (${full} full turn${full > 1 ? "s" : ""} and ${degreesText(turned.degrees - full * 360)})` : ""}` },
+    { name: "minute_turn", value: minutes * 6, text: degreesText(minutes * 6), meaning: "how far the minute hand turns (6\xB0 a minute, 360\xB0 an hour)" },
+    { name: "hour_turn", value: minutes / 2, text: degreesText(minutes / 2), meaning: "how far the hour hand turns (half a degree a minute, 30\xB0 an hour)" },
+    { name: "duration", value: minutes, text: writeDuration(minutes), meaning: "the time taken" },
+    { name: "end", value: clockMinutes(time + minutes), text: writeTime(clockMinutes(time + minutes), "12", false), meaning: "where the hands are at the end" }
+  ];
+}
 function valueText(args, _frame, address, value) {
   const name = address.parameter.name;
+  if (name === "duration")
+    return writeDuration(durationOf({ duration: value }));
   if (name !== "time" && name !== "hands")
     return void 0;
   if (name === "time" && questionOf(args) === "read" && args.reveal === false)
@@ -15437,9 +15471,9 @@ var CLOCK_COMPONENT = {
   major: 1,
   feature: CLOCK_COMPONENT_FEATURE,
   plugin: { id: "math", version: CLOCKS_COINS_PLUGIN_VERSION },
-  meaning: "one time on an analogue clock face with hour and minute hands, the time written as digits or words; the question reads the face, sets the hands, or finds the angle between the hands",
+  meaning: "one time on an analogue clock face with hour and minute hands, the time written as digits or words; the question reads the face, sets the hands, finds the angle between the hands, or how far a hand turns",
   signature: SIGNATURE21,
-  labels: { time: "\u65F6\u95F4", hands: "\u6307\u9488", reveal: "\u5199\u51FA\u7B54\u6848" },
+  labels: { time: "\u65F6\u95F4", hands: "\u6307\u9488", duration: "\u7ECF\u8FC7\u65F6\u95F4", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: () => true,
   dependents: dependents5,
   settle: settle21,
@@ -15447,7 +15481,7 @@ var CLOCK_COMPONENT = {
   derive: (args, frame) => deriveClock(args, frame),
   written: {
     read,
-    text: (args, path) => path === "time" || path === "hands" ? writeTime(minutesOf(args[path]), formatOf(args), path === "time" && writesPeriod(args)) : void 0
+    text: (args, path) => path === "time" || path === "hands" ? writeTime(minutesOf(args[path]), formatOf(args), path === "time" && writesPeriod(args)) : path === "duration" ? writeDuration(durationOf(args)) : void 0
   },
   facts: facts20,
   valueText
@@ -15737,7 +15771,7 @@ var COINS_COMPONENT_ID = "math/coins";
 var COINS_COMPONENT_FEATURE = "plugin:math/coins@1";
 var CURRENCIES = ["USD", "CNY", "GBP"];
 var QUESTIONS2 = ["total", "make", "exchange", "change"];
-var COINS_LIMITS = Object.freeze({ count: 50, rows: 8, amount: 1e5, paid: 1e4 });
+var COINS_LIMITS = Object.freeze({ count: 50, rows: 8, amount: 1e5, paid: 1e5 });
 var pieces = (coins, notes) => [...coins.map((value) => ({ value, kind: "coin" })), ...notes.map((value) => ({ value, kind: "note" }))];
 var DENOMINATIONS = Object.freeze({
   USD: pieces([1, 5, 10, 25, 50], [100, 200, 500, 1e3, 2e3, 5e3, 1e4]),
@@ -15745,6 +15779,7 @@ var DENOMINATIONS = Object.freeze({
   GBP: pieces([1, 2, 5, 10, 20, 50, 100, 200], [500, 1e3, 2e3, 5e3])
 });
 var valuesOf4 = (currency) => DENOMINATIONS[currency].map((each) => each.value);
+var changeValues = (currency) => valuesOf4(currency).filter((value) => currency !== "USD" || value !== 50 && value !== 200);
 var COIN_VALUES = Object.freeze([...new Set(Object.values(DENOMINATIONS).flatMap((list2) => list2.map((each) => each.value)))].sort((a, b) => a - b));
 var SIGNATURE23 = [
   { name: "question", meaning: "what the question asks: total (how much the coins make), make (an amount made from the coins given), exchange (one coin or note traded for smaller ones) or change (the change when an amount is paid for a price)", type: "choice", required: true, allowed: { choices: QUESTIONS2 }, access: "hidden" },
@@ -15837,7 +15872,7 @@ function change(price, paid, currency) {
   if (paid < price)
     return { amount: 0, pieces: [], short: price - paid };
   const amount2 = paid - price;
-  return { amount: amount2, pieces: amount2 ? fewest(amount2, valuesOf4(currency)) ?? [] : [], short: 0 };
+  return { amount: amount2, pieces: amount2 ? fewest(amount2, changeValues(currency)) ?? [] : [], short: 0 };
 }
 function countUp(price, pieces2) {
   const steps2 = [price];
@@ -17446,6 +17481,11 @@ var TIME_COINS_WORDS = {
   minutesTo: "{h}\u65F6{mm}\u5206",
   // The angle between the hands (owner, 2026-12-11): its degrees under the time, ? while they are the hidden answer.
   angle: "\u5939\u89D2 {degrees}",
+  // How far a hand turns (owner, 2026-12-11): its degrees, and the time taken on the line above.
+  turned: "\u8F6C\u4E86 {degrees}",
+  hoursMinutes: "{h}\u5C0F\u65F6{m}\u5206\u949F",
+  hours: "{h}\u5C0F\u65F6",
+  minutes: "{m}\u5206\u949F",
   total: "\u4E00\u5171 {amount}",
   made: "\u51D1\u51FA {built}\uFF0C\u8981\u51D1 {target}",
   add: "\u52A0\u4E00\u4E2A {coin}",
