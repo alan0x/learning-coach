@@ -17406,6 +17406,7 @@ var TILE_Y = 1.75;
 var AREA_TILE_X = 2.5;
 var TILE_X = Object.freeze({ min: 1.5, max: 5, step: 0.5, default: 2.5 });
 var TILE_X_VALUES = Object.freeze(Array.from({ length: Math.round((TILE_X.max - TILE_X.min) / TILE_X.step) + 1 }, (_, at) => TILE_X.min + at * TILE_X.step));
+var TILES_DRAWN = 12;
 function tileKindOf(x, y) {
   if (x === 2 && y === 0)
     return "x2";
@@ -17422,7 +17423,8 @@ function tileKindOf(x, y) {
   return void 0;
 }
 var TILE_POWERS = { x2: { x: 2, y: 0 }, xy: { x: 1, y: 1 }, y2: { x: 0, y: 2 }, x: { x: 1, y: 0 }, y: { x: 0, y: 1 }, "1": { x: 0, y: 0 } };
-var TRAY_UNITS = Object.freeze([30, 26, 22, 20, 18, 16, 14, 12]);
+var TRAY_UNITS = Object.freeze([30, 26, 22, 20]);
+var TRAY_DRAWN = Object.freeze([TILES_DRAWN, 10, 8, 6, 4, 2, 1]);
 function rectangleUnit(across, down, width, height) {
   return Math.min(40, width / Math.max(1e-9, across), height / Math.max(1e-9, down));
 }
