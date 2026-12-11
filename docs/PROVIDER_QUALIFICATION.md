@@ -70,17 +70,30 @@ cases; no lesson with cut narration; and a median time a learner can wait for.
 
 ## Results
 
+### Gemini 3.6 Flash, full tier, 2026-12-11 (the baseline)
+
+The profile (BYOK) route: `google`, `gemini-3.6-flash`, Coach's default timeouts, concurrency 3. Output is in
+`eval/provider-qualification/runs/2026-12-11-gemini-3.6-flash-full/`.
+
+- **87/88 passed (99%).** None of the 87 lessons has cut narration. The median time of a passing case is 8 s.
+- **The one failure:** M09 (derivative and tangent), after four rejections on the plot-point rules (`LESSON_PLAN_POINT`
+  ×3). Qwen fails or struggles on the same case, so M09 is hard for both models, not a Qwen problem.
+- **A fix to the case file, not the model:** the first scoring of this run expected `ink-to-math-fraction` in
+  `\frac` form. Gemini wrote the ink as it is (`3/4 + 1/6 = ?`). The check now accepts either form and the question's
+  trailing `= ?`.
+
 ### Qwen4-35B-A3B-UD-Q6_K_XL, core tier, 2026-12-11
 
 Run through Coach's own `openai-compatible` route, with no proxy: vLLM, schema in prompt, `temperature 0.7, top_p 0.8,
 top_k 20`, thinking off, concurrency 2. Full output is in
 `eval/provider-qualification/runs/2026-12-11-qwen4-35b-a3b-core/`.
 
-| | |
-|---|---|
-| passed | 35/40 (88%) |
-| passed with no cut narration | 30/40 (75%) |
-| median time of a passing case | 37 s (lessons 25–288 s) |
+| | Qwen | Gemini, same 40 cases |
+|---|---|---|
+| passed | 35/40 (88%) | 39/40 (98%) |
+| passed with no cut narration | 30/40 (75%) | 39/40 (98%) |
+| median time of a passing case | 37 s (lessons 25–288 s) | 9 s |
+| cases with a reply cut at the token limit | 5 | 0 |
 
 - **Lessons with cut narration (5):** M02, M09, M11, RB-share, CH-zh-02. Each one checked by hand is a real cut. For
   example, RB-share's "写成算式就是：13 ÷ 4 = 3 余 1。读作" stops where the quoted reading should begin.
@@ -100,4 +113,3 @@ top_k 20`, thinking off, concurrency 2. Full output is in
 On the bar proposed above, this configuration does not qualify, because lessons ship with cut narration. The earlier
 test found that thinking mode removes the cut narration, at 4–25 minutes per lesson.
 
-A Gemini run of the same cases is the baseline. It has not been run yet: it is a paid run.
