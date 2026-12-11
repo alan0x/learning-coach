@@ -1,0 +1,165 @@
+{
+  "cases": 91,
+  "invalid_cases": [],
+  "pass": 77,
+  "pass_rate": 0.8461538461538461,
+  "clean_pass": 59,
+  "lessons_with_cut_narration": [
+    "M04-unit-circle-sine-question",
+    "M06-arc-length-question",
+    "M03-exp-log-inverse-question",
+    "M07-euclidean-algorithm-question",
+    "M08-arithmetic-series-question",
+    "M10-binomial-probability-question",
+    "M11-paraboloid-section-question",
+    "BT-01-base_ten_trade",
+    "RB-unit_bars",
+    "RB-fraction_strips",
+    "RB-number_line_steps",
+    "PH-zh-04",
+    "CH-zh-02",
+    "BI-zh-02",
+    "AM-zh-01",
+    "IM-03",
+    "IM-08",
+    "IM-10"
+  ],
+  "median_pass_ms": 18532,
+  "max_pass_ms": 49808,
+  "groups": {
+    "legacy-component": {
+      "cases": 29,
+      "pass": 22,
+      "cut_lessons": 8,
+      "median_ms": 24984
+    },
+    "route-b-component": {
+      "cases": 26,
+      "pass": 22,
+      "cut_lessons": 3,
+      "median_ms": 17363
+    },
+    "board-writing": {
+      "cases": 12,
+      "pass": 10,
+      "cut_lessons": 4,
+      "median_ms": 23272
+    },
+    "image-lesson": {
+      "cases": 10,
+      "pass": 10,
+      "cut_lessons": 3,
+      "median_ms": 15877
+    },
+    "selection": {
+      "cases": 7,
+      "pass": 7,
+      "cut_lessons": 0,
+      "median_ms": 2500
+    },
+    "teaching": {
+      "cases": 7,
+      "pass": 6,
+      "cut_lessons": 0,
+      "median_ms": 1626
+    }
+  },
+  "error_codes": [
+    [
+      "LESSON_GENERATION_FAILED",
+      11
+    ],
+    [
+      "OPENAI_COMPATIBLE_REQUEST_FAILED",
+      1
+    ]
+  ],
+  "expectation_failures": [
+    "M01-linear-system-question: lesson_disposition unsupported (expected lesson)",
+    "PT-01-place_value_trade: lesson_disposition unsupported (expected lesson)"
+  ],
+  "rejections": [
+    [
+      "LESSON_PLAN_OLL_SCHEMA",
+      16
+    ],
+    [
+      "LESSON_PLAN_REUSABLE",
+      14
+    ],
+    [
+      "LESSON_PLAN_CAPABILITY_PARAMETER",
+      7
+    ],
+    [
+      "LESSON_PLAN_EXPRESSION",
+      6
+    ],
+    [
+      "LESSON_PLAN_COURSE_VISUAL",
+      6
+    ],
+    [
+      "LESSON_PLAN_COMPONENT_SET",
+      5
+    ],
+    [
+      "LESSON_PLAN_OLL_SEMANTIC",
+      3
+    ],
+    [
+      "LESSON_PLAN_POINT",
+      2
+    ],
+    [
+      "LESSON_PLAN_INTERACTION_MISMATCH",
+      2
+    ],
+    [
+      "LESSON_PLAN_COMPONENT_ARGS",
+      2
+    ],
+    [
+      "LESSON_PLAN_MOMENTS",
+      2
+    ],
+    [
+      "LESSON_PLAN_NUMBER_NOT_DRAWABLE",
+      1
+    ],
+    [
+      "LESSON_PLAN_TEACHING_MISMATCH",
+      1
+    ],
+    [
+      "LESSON_PLAN_OUTLINE_VISUAL",
+      1
+    ],
+    [
+      "LESSON_PLAN_MODEL_JSON",
+      1
+    ]
+  ],
+  "truncated_calls": 0,
+  "tokens": {
+    "prompt": 1065904,
+    "output": 203833,
+    "thought": 0
+  },
+  "failed": [
+    "M01-linear-system-question (lesson_disposition unsupported (expected lesson))",
+    "PT-01-place_value_trade (lesson_disposition unsupported (expected lesson))",
+    "MT-01-make_ten (LESSON_GENERATION_FAILED)",
+    "PI-06-circle_polygon_bounds (LESSON_GENERATION_FAILED)",
+    "LC-number_line_rounding (LESSON_GENERATION_FAILED)",
+    "LC-point_mirror_in_axis (LESSON_GENERATION_FAILED)",
+    "RB-ten_frame (OPENAI_COMPATIBLE_REQUEST_FAILED)",
+    "LC-spring_and_mass (LESSON_GENERATION_FAILED)",
+    "RB-part_whole (LESSON_GENERATION_FAILED)",
+    "RB-share (LESSON_GENERATION_FAILED)",
+    "RB-coins (LESSON_GENERATION_FAILED)",
+    "PH-en-04 (LESSON_GENERATION_FAILED)",
+    "BI-en-01 (LESSON_GENERATION_FAILED)",
+    "review-zh (LESSON_GENERATION_FAILED)"
+  ]
+}

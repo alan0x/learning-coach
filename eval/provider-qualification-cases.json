@@ -1,0 +1,2016 @@
+{
+ "suite": "provider-qualification",
+ "version": 1,
+ "created": "2026-12-11",
+ "purpose": "Qualifies a lesson model (BYOK or operator route) on every path Coach generates through: every component line Coach offers, board writing in every subject and both languages, camera and ink images, the selection tools and the in-lesson teaching tools. Coach's own validator decides whether a lesson passes; scripts/eval-provider.mjs also reports cut narration, the offered component, time and tokens.",
+ "tiers": {
+  "core": "one case per family and both languages; a first look",
+  "full": "every case"
+ },
+ "components_offered_at_creation": "Coach 0.43.0: 25 legacy recipe lines (OFFERED_RECIPES less ROUTE_B_RETIRES) and 23 route B components on 21 lines (number_line_solution and number_line_steps are lines of both families). tests check this file names each of them. Coach 0.44.0 added ruler, scale_reading and protractor (route B, 24 lines); their cases were added then.",
+ "cases": [
+  {
+   "id": "M01-linear-system-question",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/math-natural-course-cases.json#M01-linear-system-question",
+   "component": "function_plot",
+   "input": {
+    "learner_request": "为什么两条直线的交点是方程组的解？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "function_plot": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "M02-quadratic-translation-question",
+   "group": "legacy-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/math-natural-course-cases.json#M02-quadratic-translation-question",
+   "component": "function_plot",
+   "input": {
+    "learner_request": "抛物线怎么平移？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "function_plot": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "M03-exp-log-inverse-question",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/math-natural-course-cases.json#M03-exp-log-inverse-question",
+   "component": "function_plot",
+   "input": {
+    "learner_request": "指数和对数有什么关系？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "function_plot": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "M04-unit-circle-sine-question",
+   "group": "legacy-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/math-natural-course-cases.json#M04-unit-circle-sine-question",
+   "component": "unit_circle_projection",
+   "input": {
+    "learner_request": "转圈怎么变成正弦波？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "unit_circle_projection": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "M05-pythagorean-rearrangement-question",
+   "group": "legacy-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/math-natural-course-cases.json#M05-pythagorean-rearrangement-question",
+   "component": "geometric_rearrangement",
+   "input": {
+    "learner_request": "勾股定理为什么成立？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "geometric_rearrangement": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "M06-arc-length-question",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/math-natural-course-cases.json#M06-arc-length-question",
+   "component": "circle_and_arc",
+   "input": {
+    "learner_request": "弧长怎么算？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "circle_and_arc": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "M07-euclidean-algorithm-question",
+   "group": "legacy-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/math-natural-course-cases.json#M07-euclidean-algorithm-question",
+   "input": {
+    "learner_request": "最大公约数怎么求？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "none": 0.9
+    }
+   }
+  },
+  {
+   "id": "M08-arithmetic-series-question",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/math-natural-course-cases.json#M08-arithmetic-series-question",
+   "input": {
+    "learner_request": "等差数列求和公式为什么成立？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "none": 0.9
+    }
+   }
+  },
+  {
+   "id": "M09-derivative-tangent-question",
+   "group": "legacy-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/math-natural-course-cases.json#M09-derivative-tangent-question",
+   "component": "function_plot",
+   "input": {
+    "learner_request": "导数为什么是切线斜率？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "function_plot": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "M10-binomial-probability-question",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/math-natural-course-cases.json#M10-binomial-probability-question",
+   "input": {
+    "learner_request": "抛五次硬币两次正面的概率是多少？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "none": 0.9
+    }
+   }
+  },
+  {
+   "id": "M11-paraboloid-section-question",
+   "group": "legacy-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/math-natural-course-cases.json#M11-paraboloid-section-question",
+   "component": "function_surface_with_section",
+   "input": {
+    "learner_request": "二元函数的图像是什么样？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "function_surface_with_section": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "M12-sphere-section-question",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/math-natural-course-cases.json#M12-sphere-section-question",
+   "component": "implicit_surface_with_section",
+   "input": {
+    "learner_request": "球切一刀是什么形状？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "implicit_surface_with_section": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "MT-01-make_ten",
+   "group": "legacy-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/make-ten-dev-cases.json#MT-01",
+   "component": "make_ten",
+   "input": {
+    "learner_request": "How do I explain 8 + 6 by making a ten? My son still counts it all on his fingers.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "make_ten": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "PC-01-place_value_compare",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/place-value-compare-dev-cases.json#PC-01",
+   "component": "place_value_compare",
+   "input": {
+    "learner_request": "Homework has 7,284 against 7,248 and they look nearly identical to me. Where should my eyes go first?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "place_value_compare": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "PT-01-place_value_trade",
+   "group": "legacy-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/place-value-trade-dev-cases.json#PT-01",
+   "component": "place_value_trade",
+   "input": {
+    "learner_request": "How do I add 3,486 + 2,739? I keep forgetting to carry.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "place_value_trade": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "BT-01-base_ten_trade",
+   "group": "legacy-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/base-ten-dev-cases.json#BT-01",
+   "component": "base_ten_trade",
+   "input": {
+    "learner_request": "I have 13 cubes. How many tens can I make, and how many are left over?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "base_ten_trade": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "PV-01-place_value_chart",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/place-value-dev-cases.json#PV-01",
+   "component": "place_value_chart",
+   "input": {
+    "learner_request": "My teacher said sixty thousand four hundred eight and I wrote 6408 but she marked it wrong. What did I mess up?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "place_value_chart": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "PF-01-place_value_times_ten",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/place-value-times-ten-dev-cases.json#PF-01",
+   "component": "place_value_times_ten",
+   "input": {
+    "learner_request": "How many tens are in one thousand? My kid insists it's ten.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "place_value_times_ten": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "PA-07-rectangle_unit_square_array",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/m3-step2a-probe-cases.json#PA-07",
+   "component": "rectangle_unit_square_array",
+   "input": {
+    "learner_request": "A rug is 5 feet by 7 feet. How many square feet does it cover?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "rectangle_unit_square_array": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "PI-06-circle_polygon_bounds",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/practice-invitation-probe-cases.json#PI-06",
+   "component": "circle_polygon_bounds",
+   "input": {
+    "learner_request": "How does adding more sides to a regular polygon inside a circle get closer to pi?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "circle_polygon_bounds": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "PI-07-coordinate_circle",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/practice-invitation-probe-cases.json#PI-07",
+   "component": "coordinate_circle",
+   "input": {
+    "learner_request": "If a circle's radius doubles, what happens to its circumference?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "coordinate_circle": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "LC-circle_area_rearrangement",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "circle_area_rearrangement",
+   "input": {
+    "learner_request": "Why is the area of a circle π times r squared? Show me by cutting the circle up.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "circle_area_rearrangement": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "LC-solid_3d",
+   "group": "legacy-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "solid_3d",
+   "input": {
+    "learner_request": "一个圆柱底面半径 3 厘米、高 5 厘米，它的体积和表面积分别是多少？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "solid_3d": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "LC-number_line_rounding",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "number_line_rounding",
+   "input": {
+    "learner_request": "Round 347 to the nearest ten and show why on a number line.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "number_line_rounding": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "LC-figure",
+   "group": "legacy-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "figure",
+   "input": {
+    "learner_request": "把三角形 ABC（A(1,1)、B(4,1)、C(1,3)）绕原点逆时针旋转 90°，画出旋转后的三角形，说说各点坐标怎样变化。",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "figure": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "LC-right_triangle_leg",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "right_triangle_leg",
+   "input": {
+    "learner_request": "A ladder 10 m long leans against a wall with its foot 6 m from the wall. How high up the wall does it reach?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "right_triangle_leg": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "LC-point_mirror_in_axis",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "point_mirror_in_axis",
+   "input": {
+    "learner_request": "点 P(3, -2) 关于 x 轴的对称点是哪个点？关于 y 轴呢？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "point_mirror_in_axis": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "LC-spring_and_mass",
+   "group": "legacy-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "spring_and_mass",
+   "input": {
+    "learner_request": "弹簧振子的位移随时间怎样变化？换一个更硬的弹簧，振动周期会怎样？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "physics"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "spring_and_mass": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "LC-process_diagram",
+   "group": "legacy-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "process_diagram",
+   "input": {
+    "learner_request": "What are the stages of the water cycle? Walk me through them in order.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "biology"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "process_diagram": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-bar_chart",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "bar_chart",
+   "input": {
+    "learner_request": "Our class voted for favourite fruit: apples 8, bananas 5, grapes 7, oranges 4. Make a bar chart. Which is the most popular, and by how much does it beat the least popular?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "bar_chart": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-dot_plot",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/m3-step2a-probe-cases.json#PA-06",
+   "component": "dot_plot",
+   "input": {
+    "learner_request": "用点状图表示数据 2, 3, 3, 5, 5, 5 并找出众数。",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "dot_plot": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-line_graph",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "line_graph",
+   "input": {
+    "learner_request": "The noon temperature this week was 18, 21, 19, 24, 26, 23 and 20 °C from Monday to Sunday. Show it on a line graph. Between which two days did it rise the most?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "line_graph": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-scatter_plot",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "scatter_plot",
+   "input": {
+    "learner_request": "Hours studied and test scores: (1, 55), (2, 62), (3, 66), (4, 74), (5, 80), (6, 83). Is there a trend? Draw a line of best fit.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "scatter_plot": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-picture_graph",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "picture_graph",
+   "input": {
+    "learner_request": "二年级同学最喜欢的动物：小猫 12 人，小狗 9 人，兔子 6 人。用每个图标代表 3 人的象形图表示出来。",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "picture_graph": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-ten_frame",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "ten_frame",
+   "input": {
+    "learner_request": "小明有 7 颗糖，又得到 5 颗，一共有几颗？用十格框表示出来。",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "ten_frame": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-part_whole",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "part_whole",
+   "input": {
+    "learner_request": "10 is 6 and how many more? Show me with a number bond.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "part_whole": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-equal_groups",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "equal_groups",
+   "input": {
+    "learner_request": "There are 4 bags with 6 apples in each. How many apples are there altogether? Show it as equal groups.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "equal_groups": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-share",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "share",
+   "input": {
+    "learner_request": "13 个苹果平均分给 4 个小朋友，每人分几个？还剩几个？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "share": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-compare_bars",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "compare_bars",
+   "input": {
+    "learner_request": "Tom has 12 stickers and Ana has 7. How many more stickers does Tom have than Ana?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "compare_bars": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-unit_bars",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "unit_bars",
+   "input": {
+    "learner_request": "一本书有 40 页，小红已经读了全书的 3/5，她读了多少页？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "unit_bars": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-ratio_table",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "testsuite/m3-step2a-probe-cases.json#PA-02",
+   "component": "ratio_table",
+   "input": {
+    "learner_request": "The ratio of cats to dogs at a shelter is 4:3. If there are 12 cats, how many dogs are there?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "ratio_table": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-fraction_parts",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "fraction_parts",
+   "input": {
+    "learner_request": "Show 3/4 of a pizza, and explain why 3/4 is the same amount as 6/8.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "fraction_parts": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-fraction_strips",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "fraction_strips",
+   "input": {
+    "learner_request": "2/3 和 3/5 哪个大？用分数条比较一下。",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "fraction_strips": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-hundred_grid",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "hundred_grid",
+   "input": {
+    "learner_request": "If I shade 35 squares of a hundred grid, what is that as a fraction, a decimal and a percent?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "hundred_grid": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-number_line_steps",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "number_line_steps",
+   "input": {
+    "learner_request": "用数轴演示 38 + 5：先凑到整十，再加剩下的。",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "number_line_steps": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-number_line_skips",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "number_line_skips",
+   "input": {
+    "learner_request": "Skip count by 3 from 0 to 18 on a number line. How many jumps does it take?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "number_line_skips": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-number_line_points",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "number_line_points",
+   "input": {
+    "learner_request": "在数轴上标出 -2、0.5、3/4 和 1.2，并把它们从小到大排列。",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "number_line_points": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-number_line_names",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "number_line_names",
+   "input": {
+    "learner_request": "Why are 3/4, 6/8 and 0.75 all the same number? Show it on a number line.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "number_line_names": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-clock",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "clock",
+   "input": {
+    "learner_request": "钟面上 3:40 时，时针和分针的夹角是多少度？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "clock": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-clock_duration",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "clock_duration",
+   "input": {
+    "learner_request": "A movie starts at 2:45 pm and lasts 1 h 50 min. When does it end?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "clock_duration": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-coins",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11",
+   "component": "coins",
+   "input": {
+    "learner_request": "I paid $5 for a toy that costs $3.65. How much change should I get, with the fewest coins?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "coins": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "MA-en-01-number_line_solution",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#MA-en-01",
+   "component": "number_line_solution",
+   "input": {
+    "learner_request": "Solve -2x + 3 > 7 and show the solution set on a number line.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "number_line_solution": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-ruler",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11 (Phase 2B-6b, Coach 0.44.0)",
+   "component": "ruler",
+   "input": {
+    "learner_request": "A pencil lies on a ruler from the 3 cm mark to the 10.5 cm mark. How long is the pencil?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "ruler": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-scale_reading",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11 (Phase 2B-6b, Coach 0.44.0)",
+   "component": "scale_reading",
+   "input": {
+    "learner_request": "量杯里原来有 250 毫升水，倒出一些以后剩下 180 毫升，倒出了多少毫升？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "scale_reading": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-protractor",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11 (Phase 2B-6b, Coach 0.44.0)",
+   "component": "protractor",
+   "input": {
+    "learner_request": "用量角器量一个 125° 的角，应该读内圈还是外圈？它是什么角？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "protractor": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "MA-en-02",
+   "group": "board-writing",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#MA-en-02",
+   "input": {
+    "learner_request": "How do I find the slope of a line from two points?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "MA-en-05",
+   "group": "board-writing",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#MA-en-05",
+   "input": {
+    "learner_request": "Explain why a negative times a negative is positive.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "PH-en-02",
+   "group": "board-writing",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#PH-en-02",
+   "input": {
+    "learner_request": "Why does a heavier box need a bigger push to speed up the same amount?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "PH-en-04",
+   "group": "board-writing",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#PH-en-04",
+   "input": {
+    "learner_request": "Why does a spring bounce back and forth?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "PH-zh-04",
+   "group": "board-writing",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#PH-zh-04",
+   "input": {
+    "learner_request": "单摆的周期跟什么有关？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "PH-zh-05",
+   "group": "board-writing",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#PH-zh-05",
+   "input": {
+    "learner_request": "为什么船能浮在水面上？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "CH-en-02",
+   "group": "board-writing",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#CH-en-02",
+   "input": {
+    "learner_request": "How do I balance the equation H2 + O2 → H2O?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "CH-zh-02",
+   "group": "board-writing",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#CH-zh-02",
+   "input": {
+    "learner_request": "溶液的浓度怎么计算？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "BI-en-01",
+   "group": "board-writing",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#BI-en-01",
+   "input": {
+    "learner_request": "How do plants make their own food?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "BI-zh-02",
+   "group": "board-writing",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#BI-zh-02",
+   "input": {
+    "learner_request": "人体的消化过程",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "MX-en-03",
+   "group": "board-writing",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#MX-en-03",
+   "input": {
+    "learner_request": "Population growth of bacteria — why is it exponential?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "AM-zh-01",
+   "group": "board-writing",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#AM-zh-01",
+   "input": {
+    "learner_request": "比例",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "IM-01",
+   "group": "image-lesson",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#IM-01",
+   "image": "IM-01.png",
+   "media_field": "camera_media",
+   "input": {
+    "learner_request": "Can you help me with this problem?",
+    "request_source": "current_image",
+    "language": "en-US",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "IM-02",
+   "group": "image-lesson",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#IM-02",
+   "image": "IM-02.png",
+   "media_field": "camera_media",
+   "input": {
+    "learner_request": "What does this mean?",
+    "request_source": "current_image",
+    "language": "en-US",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "IM-03",
+   "group": "image-lesson",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#IM-03",
+   "image": "IM-03.png",
+   "media_field": "camera_media",
+   "input": {
+    "learner_request": "这道题怎么做？",
+    "request_source": "current_image",
+    "language": "zh-CN",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "IM-04",
+   "group": "image-lesson",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#IM-04",
+   "image": "IM-04.png",
+   "media_field": "camera_media",
+   "input": {
+    "learner_request": "Explain this diagram.",
+    "request_source": "current_image",
+    "language": "en-US",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "IM-05",
+   "group": "image-lesson",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#IM-05",
+   "image": "IM-05.png",
+   "media_field": "camera_media",
+   "input": {
+    "learner_request": "Help",
+    "request_source": "current_image",
+    "language": "en-US",
+    "component_scores_unavailable": "jev_not_configured"
+   },
+   "expect": {
+    "lesson_disposition": "clarify"
+   }
+  },
+  {
+   "id": "IM-06",
+   "group": "image-lesson",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#IM-06",
+   "image": "IM-06.png",
+   "media_field": "selection_media",
+   "input": {
+    "learner_request": "Why is this true?",
+    "request_source": "ink_selection",
+    "language": "en-US",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "IM-07",
+   "group": "image-lesson",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#IM-07",
+   "image": "IM-07.png",
+   "media_field": "selection_media",
+   "input": {
+    "learner_request": "Explain this",
+    "request_source": "ink_selection",
+    "language": "en-US",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "IM-08",
+   "group": "image-lesson",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#IM-08",
+   "image": "IM-08.png",
+   "media_field": "selection_media",
+   "input": {
+    "learner_request": "这个是什么意思",
+    "request_source": "ink_selection",
+    "language": "zh-CN",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "IM-09",
+   "group": "image-lesson",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#IM-09",
+   "image": "IM-09.png",
+   "media_field": "selection_media",
+   "input": {
+    "learner_request": "How do I simplify this?",
+    "request_source": "ink_selection",
+    "language": "en-US",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "IM-10",
+   "group": "image-lesson",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "eval/subject-routing-cases.json#IM-10",
+   "image": "IM-10.png",
+   "media_field": "camera_media",
+   "input": {
+    "learner_request": "讲讲这个",
+    "request_source": "current_image",
+    "language": "zh-CN",
+    "component_scores_unavailable": "jev_not_configured"
+   }
+  },
+  {
+   "id": "classify-INK-quadratic",
+   "group": "selection",
+   "tier": "core",
+   "tool": "oll_classify_selection",
+   "source": "new 2026-12-10 (Qwen test)",
+   "image": "INK-quadratic.png",
+   "media_field": "selection_media",
+   "input": {
+    "source": {
+     "source_id": "INK-quadratic",
+     "document_id": "d",
+     "document_version": 1,
+     "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 960,
+      "height": 540
+     },
+     "checksum": {
+      "algorithm": "sha-256",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    },
+    "board": {
+     "board_id": "b",
+     "revision": 1,
+     "targets": []
+    }
+   },
+   "expect": {
+    "selection_kind": "math"
+   }
+  },
+  {
+   "id": "classify-IM-06",
+   "group": "selection",
+   "tier": "full",
+   "tool": "oll_classify_selection",
+   "source": "new 2026-12-10 (Qwen test)",
+   "image": "IM-06.png",
+   "media_field": "selection_media",
+   "input": {
+    "source": {
+     "source_id": "IM-06",
+     "document_id": "d",
+     "document_version": 1,
+     "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 960,
+      "height": 540
+     },
+     "checksum": {
+      "algorithm": "sha-256",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    },
+    "board": {
+     "board_id": "b",
+     "revision": 1,
+     "targets": []
+    }
+   },
+   "expect": {
+    "selection_kind": "math"
+   }
+  },
+  {
+   "id": "classify-INK-fraction",
+   "group": "selection",
+   "tier": "full",
+   "tool": "oll_classify_selection",
+   "source": "new 2026-12-10 (Qwen test)",
+   "image": "INK-fraction.png",
+   "media_field": "selection_media",
+   "input": {
+    "source": {
+     "source_id": "INK-fraction",
+     "document_id": "d",
+     "document_version": 1,
+     "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 960,
+      "height": 540
+     },
+     "checksum": {
+      "algorithm": "sha-256",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    },
+    "board": {
+     "board_id": "b",
+     "revision": 1,
+     "targets": []
+    }
+   },
+   "expect": {
+    "selection_kind": "math"
+   }
+  },
+  {
+   "id": "enhance-INK-quadratic-explain",
+   "group": "selection",
+   "tier": "core",
+   "tool": "oll_enhance_selection",
+   "source": "new 2026-12-10 (Qwen test)",
+   "image": "INK-quadratic.png",
+   "media_field": "selection_media",
+   "input": {
+    "learner_request": "这一步是什么意思？",
+    "language": "zh-CN",
+    "source": {
+     "source_id": "INK-quadratic",
+     "document_id": "d",
+     "document_version": 1,
+     "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 960,
+      "height": 540
+     },
+     "checksum": {
+      "algorithm": "sha-256",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    },
+    "content_hint": "math",
+    "tool_id": "explain",
+    "board": {
+     "board_id": "b",
+     "revision": 1,
+     "targets": []
+    },
+    "recognized_content": "x^2-5x+6=0",
+    "recognition_confidence": "high"
+   }
+  },
+  {
+   "id": "enhance-INK-quadratic-check-and-suggest",
+   "group": "selection",
+   "tier": "full",
+   "tool": "oll_enhance_selection",
+   "source": "new 2026-12-10 (Qwen test)",
+   "image": "INK-quadratic.png",
+   "media_field": "selection_media",
+   "input": {
+    "learner_request": "Check my work",
+    "language": "en-US",
+    "source": {
+     "source_id": "INK-quadratic",
+     "document_id": "d",
+     "document_version": 1,
+     "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 960,
+      "height": 540
+     },
+     "checksum": {
+      "algorithm": "sha-256",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    },
+    "content_hint": "math",
+    "tool_id": "check-and-suggest",
+    "board": {
+     "board_id": "b",
+     "revision": 1,
+     "targets": []
+    },
+    "recognized_content": "x^2-5x+6=0",
+    "recognition_confidence": "high"
+   }
+  },
+  {
+   "id": "enhance-INK-quadratic-generate-plot",
+   "group": "selection",
+   "tier": "core",
+   "tool": "oll_enhance_selection",
+   "source": "new 2026-12-10 (Qwen test)",
+   "image": "INK-quadratic.png",
+   "media_field": "selection_media",
+   "input": {
+    "learner_request": "画出这个函数的图像",
+    "language": "zh-CN",
+    "source": {
+     "source_id": "INK-quadratic",
+     "document_id": "d",
+     "document_version": 1,
+     "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 960,
+      "height": 540
+     },
+     "checksum": {
+      "algorithm": "sha-256",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    },
+    "content_hint": "math",
+    "tool_id": "generate-plot",
+    "board": {
+     "board_id": "b",
+     "revision": 1,
+     "targets": []
+    },
+    "recognized_content": "x^2-5x+6=0",
+    "recognition_confidence": "high"
+   }
+  },
+  {
+   "id": "enhance-INK-fraction-custom-question",
+   "group": "selection",
+   "tier": "full",
+   "tool": "oll_enhance_selection",
+   "source": "new 2026-12-10 (Qwen test)",
+   "image": "INK-fraction.png",
+   "media_field": "selection_media",
+   "input": {
+    "learner_request": "Why can't I just add the tops and bottoms?",
+    "language": "en-US",
+    "source": {
+     "source_id": "INK-fraction",
+     "document_id": "d",
+     "document_version": 1,
+     "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 960,
+      "height": 540
+     },
+     "checksum": {
+      "algorithm": "sha-256",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    },
+    "content_hint": "math",
+    "tool_id": "custom-question",
+    "board": {
+     "board_id": "b",
+     "revision": 1,
+     "targets": []
+    },
+    "recognized_content": "3/4 + 1/6 = ?",
+    "recognition_confidence": "high"
+   }
+  },
+  {
+   "id": "octo-question-en",
+   "group": "teaching",
+   "tier": "core",
+   "tool": "oll_teach_octo_question",
+   "source": "new 2026-12-10 (Qwen test)",
+   "input": {
+    "lesson": {
+     "language": "en-US",
+     "topic": "Finding slope",
+     "topic_type": "on_map_lit",
+     "goals": [
+      "Find the slope from two points"
+     ]
+    },
+    "cards": [
+     {
+      "key": "card-1",
+      "title": "Pick two points",
+      "said": "Point A is at 1, 2 and B is at 4, 8.",
+      "board": [
+       "coordinate grid",
+       "point A (1, 2)",
+       "point B (4, 8)"
+      ]
+     },
+     {
+      "key": "card-2",
+      "title": "Rise over run",
+      "said": "Rise is 8 minus 2, which is 6; run is 4 minus 1, which is 3; so the slope is 6 over 3, which is 2.",
+      "board": [
+       "math: m=\\dfrac{8-2}{4-1}=\\dfrac{6}{3}=2"
+      ]
+     }
+    ],
+    "card_key": "card-2"
+   }
+  },
+  {
+   "id": "octo-question-zh",
+   "group": "teaching",
+   "tier": "full",
+   "tool": "oll_teach_octo_question",
+   "source": "new 2026-12-10 (Qwen test)",
+   "input": {
+    "lesson": {
+     "language": "zh-CN",
+     "topic": "一元二次方程因式分解",
+     "topic_type": "on_map_lit",
+     "goals": [
+      "用十字相乘法解 x²-5x+6=0"
+     ]
+    },
+    "cards": [
+     {
+      "key": "card-1",
+      "title": "找两个数",
+      "said": "找两个数，乘积是 6，和是 -5，就是 -2 和 -3。",
+      "board": [
+       "math: x^2-5x+6=(x-2)(x-3)"
+      ]
+     },
+     {
+      "key": "card-2",
+      "title": "得到解",
+      "said": "所以 x 等于 2 或 3。",
+      "board": [
+       "math: x=2\\ \\text{或}\\ x=3"
+      ]
+     }
+    ],
+    "card_key": "card-1"
+   }
+  },
+  {
+   "id": "review-en",
+   "group": "teaching",
+   "tier": "full",
+   "tool": "oll_teach_review",
+   "source": "new 2026-12-10 (Qwen test)",
+   "input": {
+    "lesson": {
+     "language": "en-US",
+     "topic": "Finding slope",
+     "topic_type": "on_map_lit",
+     "goals": [
+      "Find the slope from two points"
+     ]
+    },
+    "cards": [
+     {
+      "key": "card-1",
+      "title": "Pick two points",
+      "said": "Point A is at 1, 2 and B is at 4, 8.",
+      "board": [
+       "coordinate grid",
+       "point A (1, 2)",
+       "point B (4, 8)"
+      ]
+     },
+     {
+      "key": "card-2",
+      "title": "Rise over run",
+      "said": "Rise is 8 minus 2, which is 6; run is 4 minus 1, which is 3; so the slope is 6 over 3, which is 2.",
+      "board": [
+       "math: m=\\dfrac{8-2}{4-1}=\\dfrac{6}{3}=2"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "review_statuses": {
+     "card-1": "good",
+     "card-2": "good"
+    }
+   }
+  },
+  {
+   "id": "review-zh",
+   "group": "teaching",
+   "tier": "core",
+   "tool": "oll_teach_review",
+   "source": "new 2026-12-10 (Qwen test)",
+   "input": {
+    "lesson": {
+     "language": "zh-CN",
+     "topic": "一元二次方程因式分解",
+     "topic_type": "on_map_lit",
+     "goals": [
+      "用十字相乘法解 x²-5x+6=0"
+     ]
+    },
+    "cards": [
+     {
+      "key": "card-1",
+      "title": "找两个数",
+      "said": "找两个数，乘积是 6，和是 -5，就是 -2 和 -3。",
+      "board": [
+       "math: x^2-5x+6=(x-2)(x-3)"
+      ]
+     },
+     {
+      "key": "card-2",
+      "title": "得到解",
+      "said": "所以 x 等于 2 或 3。",
+      "board": [
+       "math: x=2\\ \\text{或}\\ x=3"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "review_statuses": {
+     "card-1": "good",
+     "card-2": "good"
+    }
+   }
+  },
+  {
+   "id": "review-en-slip",
+   "group": "teaching",
+   "tier": "core",
+   "tool": "oll_teach_review",
+   "source": "new 2026-12-11",
+   "input": {
+    "lesson": {
+     "language": "en-US",
+     "topic": "Finding slope",
+     "topic_type": "on_map_lit",
+     "goals": [
+      "Find the slope from two points"
+     ]
+    },
+    "cards": [
+     {
+      "key": "card-1",
+      "title": "Pick two points",
+      "said": "Point A is at 1, 2 and B is at 4, 8.",
+      "board": [
+       "coordinate grid",
+       "point A (1, 2)",
+       "point B (4, 8)"
+      ]
+     },
+     {
+      "key": "card-2",
+      "title": "Rise over run",
+      "said": "Rise is 8 minus 2, which is 6; run is 4 minus 1, which is 4; so the slope is 6 over 4.",
+      "board": [
+       "math: m=\\dfrac{6}{4}"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "review_statuses": {
+     "card-1": "good",
+     "card-2": "check"
+    }
+   }
+  },
+  {
+   "id": "ink-to-math-quadratic",
+   "group": "teaching",
+   "tier": "core",
+   "tool": "oll_teach_ink_to_math",
+   "source": "new 2026-12-10 (Qwen test)",
+   "image": "INK-quadratic.png",
+   "media_field": "ink_media",
+   "input": {
+    "lesson": {
+     "language": "zh-CN",
+     "topic": "一元二次方程因式分解",
+     "topic_type": "on_map_lit",
+     "goals": [
+      "用十字相乘法解 x²-5x+6=0"
+     ]
+    }
+   },
+   "expect": {
+    "ink_latex": "x^2-5x+6=0"
+   }
+  },
+  {
+   "id": "ink-to-math-fraction",
+   "group": "teaching",
+   "tier": "full",
+   "tool": "oll_teach_ink_to_math",
+   "source": "new 2026-12-10 (Qwen test)",
+   "image": "INK-fraction.png",
+   "media_field": "ink_media",
+   "input": {
+    "lesson": {
+     "language": "en-US"
+    }
+   },
+   "expect": {
+    "ink_latex": "\\frac{3}{4}+\\frac{1}{6}"
+   }
+  }
+ ]
+}

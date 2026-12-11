@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- **An operator route for OpenAI Chat Completions-compatible endpoints, and a provider qualification suite** (owner, 2026-12-11: BYOK means lessons must come from many models; the Gemini-tuned schema is not changed for any one of them).
+  - `OLL_PROVIDER=openai-compatible` with `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `OLL_MODEL` sends every structured request to `<base>/chat/completions` (`src/openai-compatible.ts`). The prompt, schema and checks are Coach's own; the layer only translates:
+    - Gemini's schema dialect into standard JSON Schema with the same meaning: `nullable: true` becomes `anyOf [.., {type: null}]`, and `propertyOrdering` is left out. A standard decoder ignores `nullable`, so without this a clarify reply (`course: null`) could not be written.
+    - The response schema is also stated in the system prompt (`OLL_OPENAI_SCHEMA_IN_PROMPT`, default 1). Gemini shows the schema to the model; vLLM only masks tokens with it. In the 2026-12-10 Qwen test, structural rejections fell from 42–56 to 1 when the same schema was shown.
+    - The reply is streamed, so a long generation is not cut by the HTTP client's 300 s wait for headers, and folded back into Gemini's reply shape: finish reasons (`length` is `MAX_TOKENS`), and prompt, output and reasoning tokens in the trace.
+    - `OLL_OPENAI_REQUEST_OPTIONS` (a JSON object) carries a model's own request fields: sampling, a chat template's thinking switch. Gemini's thinking levels are not translated. Coach's fields (`model`, `messages`, `response_format`, `stream`, `max_tokens`) cannot be overridden.
+    - Errors are `OPENAI_COMPATIBLE_*` with Gemini's retry policy: 429 and 5xx are retried, a 400 is not.
+  - A profile (BYOK) family cannot select the route yet: it opens per model after the model qualifies. `openai` stays unsupported, as before.
+  - Gemini and Vertex requests are unchanged: `eval/request-hashes.json` still matches.
+  - **The suite.** `eval/provider-qualification-cases.json` has 91 cases, 42 of them in the `core` tier:
+    - one per component line Coach offers (25 legacy recipe lines and 24 route B lines, the measuring tools included; a test fails when Coach offers a line with no case);
+    - board writing in four subjects and both languages;
+    - camera and ink images (`eval/provider-qualification/images/`);
+    - the selection tools and the teaching tools.
+    Where a result can be checked, the case states it: IM-05's clarify, a classification, review statuses including one real slip, recognized LaTeX.
+  - `scripts/eval-provider.mjs run|report` runs Coach's built `main` on the cases against whatever route the environment names, and can resume. It reports pass rates by group, error codes, validator rejections, time and tokens, compared with a baseline run when given. It also reports two things the validator cannot see:
+    - narration that stops mid-sentence: 0 of 109 Gemini baseline lessons, 6 of 30 Qwen lessons;
+    - whether each case's component was offered at all.
+  - **Checks.**
+    - `npm test` 1,179/1,179, including `test/openai-compatible.test.mjs` (23 tests) and `test/provider-qualification.test.mjs` (6 tests).
+    - A live core-tier run of Qwen4-35B-A3B through the route: 37/42 passed, and 5 of the passing lessons have cut narration. Details in `docs/PROVIDER_QUALIFICATION.md`.
+    - The Gemini 3.6 Flash baseline (full tier, profile route): 90/91 passed, with no cut narration and a median of 8 s. M09 fails for both models. On the same 42 core cases, Gemini passes 41 and Qwen 37, of which only 32 have no cut narration.
+    - Qwen4-35B-A3B hosted on Model Studio, with the self-hosted run's settings: 77/91 passed, 62 with no cut narration; core 36/42, 24 clean (self-hosted: 37, 32 clean). The cut sentences come from the model, not the server. 7 of its 14 failures are the 480/240 purpose mismatch.
+    - OpenAI's strict mode: with `OLL_OPENAI_STRICT_SCHEMA=1` (off by default), each optional property is sent as required and nullable, and every object is closed. The nulls the model writes for those properties are removed before Coach reads the reply; Coach's own schema is unchanged. After translation, the 14 schemas Coach sends in 9 cases covering every tool meet OpenAI's rules, and qwen3.8-flash passed those 10 cases with it on. `OLL_OPENAI_MAX_TOKENS_FIELD=max_completion_tokens` is for OpenAI's own API. In `OLL_OPENAI_REQUEST_OPTIONS`, `null` removes a field, for example `temperature` for OpenAI's reasoning models. Both new variables are passed to the skill.
+    - OpenRouter is prepared, not run: its documented stream shape (comment lines, a final usage chunk, a mid-stream error chunk) passes through the route unchanged, with tests. The lesson schemas do not meet OpenAI's strict-mode rules (optional properties; 12 levels of nesting against 10), so OpenAI models will likely reject them untranslated.
+    - A stream that the server aborts mid-reply (Model Studio's "Model output became abnormal") now ends as a reply with finish reason `OTHER`, as Gemini's does, so Coach asks again; the server's message is logged as `provider_abort`. Before, the lesson failed with `OPENAI_COMPATIBLE_REQUEST_FAILED`.
+    - qwen3.8-flash on Alibaba Cloud Model Studio (full tier, this route, thinking off): 90/91 passed (core 42/42), as Gemini did, with a median of 12 s and no cut narration. Three summaries written as phrases without a full stop were flagged; read by hand, none is cut, and the report now marks such lines as flagged, to be read. M01 failed: the model answered `unsupported` after two refusals of its plot.
+    - DeepSeek V4.1 Flash on Volcengine Ark (full tier, this route, thinking off): 87/91 passed, with no cut narration and a median of 16 s. Ark took the route's requests unchanged. One failure, PI-06, is a Coach mismatch that any model can hit: the outline allows a section purpose of 480 characters, and OLL's step purpose allows 240.
+
 ## 0.44.0 - 2026-12-11
 
 - **Phase 2B-6b: the ruler, scale and protractor as route B components** (OLL decision 0041; OLL #178, merged as 90a4200), with OLL's text lengths stated to the model (#258). Both entries follow.

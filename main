@@ -2974,7 +2974,7 @@ var require_compile = __commonJS({
       }
     }
     exports.compileSchema = compileSchema;
-    function resolveRef(root, baseId, ref) {
+    function resolveRef2(root, baseId, ref) {
       var _a;
       ref = (0, resolve_1.resolveUrl)(this.opts.uriResolver, baseId, ref);
       const schOrFunc = root.refs[ref];
@@ -2991,7 +2991,7 @@ var require_compile = __commonJS({
         return;
       return root.refs[ref] = inlineOrCompile.call(this, _sch);
     }
-    exports.resolveRef = resolveRef;
+    exports.resolveRef = resolveRef2;
     function inlineOrCompile(sch) {
       if ((0, resolve_1.inlineRef)(sch.schema, this.opts.inlineRefs))
         return sch.schema;
@@ -7280,6 +7280,209 @@ function noComponents(unavailable) {
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname as dirname2, isAbsolute, resolve as resolve2, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+
+// src/openai-compatible.ts
+var OPENAI_COMPATIBLE_SCHEMA_LEAD = "The reply is one JSON value that conforms to this JSON Schema (field order as listed):";
+function standardJsonSchema(node) {
+  if (Array.isArray(node)) return node.map(standardJsonSchema);
+  if (!node || typeof node !== "object") return node;
+  const source = node;
+  const out = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (key === "propertyOrdering" || key === "nullable") continue;
+    out[key] = key === "properties" || key === "$defs" || key === "definitions" ? mapValues(value, standardJsonSchema) : standardJsonSchema(value);
+  }
+  return source.nullable === true ? { anyOf: [out, { type: "null" }] } : out;
+}
+function mapValues(value, map) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return map(value);
+  return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, map(child)]));
+}
+var RESERVED_REQUEST_FIELDS = /* @__PURE__ */ new Set(["model", "messages", "response_format", "stream", "stream_options", "max_tokens", "max_completion_tokens"]);
+function parseOpenAiCompatibleRequestOptions(raw, label2 = "OLL_OPENAI_REQUEST_OPTIONS") {
+  if (!raw?.trim()) return {};
+  let value;
+  try {
+    value = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`${label2} must be a JSON object: ${error.message}`);
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${label2} must be a JSON object`);
+  const reserved = Object.keys(value).filter((key) => RESERVED_REQUEST_FIELDS.has(key));
+  if (reserved.length) throw new Error(`${label2} may not set ${reserved.join(", ")}: Coach writes them`);
+  return value;
+}
+function openAiStrictSchema(node) {
+  if (Array.isArray(node)) return node.map(openAiStrictSchema);
+  if (!node || typeof node !== "object") return node;
+  const source = node;
+  const out = {};
+  for (const [key, value] of Object.entries(source)) {
+    out[key] = key === "properties" || key === "$defs" || key === "definitions" ? mapValues(value, openAiStrictSchema) : openAiStrictSchema(value);
+  }
+  if (source.properties && typeof source.properties === "object") {
+    const required = new Set(Array.isArray(source.required) ? source.required : []);
+    const properties = out.properties;
+    for (const [name, property] of Object.entries(properties)) {
+      if (!required.has(name) && !admitsNull(property)) properties[name] = { anyOf: [property, { type: "null" }] };
+    }
+    out.required = Object.keys(properties);
+    if (out.additionalProperties === void 0) out.additionalProperties = false;
+  }
+  return out;
+}
+function admitsNull(schema) {
+  if (!schema || typeof schema !== "object" || Array.isArray(schema)) return false;
+  const node = schema;
+  if (node.type === "null" || Array.isArray(node.type) && node.type.includes("null")) return true;
+  if (Array.isArray(node.enum) && node.enum.includes(null)) return true;
+  if ("const" in node && node.const === null) return true;
+  return Array.isArray(node.anyOf) && node.anyOf.some((branch) => admitsNull(branch));
+}
+function withoutAddedNulls(value, schema, defs) {
+  if (!schema || typeof schema !== "object" || Array.isArray(schema)) return value;
+  const node = schema;
+  const localDefs = node.$defs ?? node.definitions;
+  const scope = localDefs ? { ...defs, ...localDefs } : defs;
+  if (typeof node.$ref === "string") {
+    const target = scope?.[node.$ref.replace(/^#\/(?:\$defs|definitions)\//u, "")];
+    return target === void 0 ? value : withoutAddedNulls(value, target, scope);
+  }
+  if (Array.isArray(node.anyOf)) {
+    if (value === null) return value;
+    const branch = node.anyOf.find((candidate) => shapeMatches(value, candidate, scope));
+    return branch === void 0 ? value : withoutAddedNulls(value, branch, scope);
+  }
+  if (Array.isArray(value)) return node.items === void 0 ? value : value.map((item) => withoutAddedNulls(item, node.items, scope));
+  if (!value || typeof value !== "object" || !node.properties || typeof node.properties !== "object") return value;
+  const properties = node.properties;
+  const required = new Set(Array.isArray(node.required) ? node.required : []);
+  const out = {};
+  for (const [key, item] of Object.entries(value)) {
+    const property = properties[key];
+    if (item === null && property !== void 0 && !required.has(key) && !admitsNull(resolveRef(property, scope))) continue;
+    out[key] = property === void 0 ? item : withoutAddedNulls(item, property, scope);
+  }
+  return out;
+}
+function resolveRef(schema, defs) {
+  if (!schema || typeof schema !== "object" || Array.isArray(schema)) return schema;
+  const ref = schema.$ref;
+  return typeof ref === "string" ? defs?.[ref.replace(/^#\/(?:\$defs|definitions)\//u, "")] ?? schema : schema;
+}
+function shapeMatches(value, schema, defs) {
+  const node = resolveRef(schema, defs);
+  if (!node || typeof node !== "object" || Array.isArray(node)) return true;
+  const { type, properties, items, enum: choices } = node;
+  if (Array.isArray(choices)) return choices.some((choice) => choice === value);
+  const kind = value === null ? "null" : Array.isArray(value) ? "array" : Number.isInteger(value) ? "integer" : typeof value;
+  const types = Array.isArray(type) ? type : typeof type === "string" ? [type] : properties ? ["object"] : items ? ["array"] : [];
+  return !types.length || types.includes(kind) || kind === "integer" && types.includes("number");
+}
+function openAiStrictReplyText(text3, responseSchema) {
+  let value;
+  try {
+    value = JSON.parse(text3);
+  } catch {
+    return text3;
+  }
+  return JSON.stringify(withoutAddedNulls(value, standardJsonSchema(responseSchema)));
+}
+function openAiCompatibleRequestBody(input) {
+  const standard = input.responseSchema ? standardJsonSchema(input.responseSchema) : void 0;
+  const schema = standard && input.strictSchema ? openAiStrictSchema(standard) : standard;
+  const system = [
+    ...input.systemTexts,
+    ...schema && input.schemaInPrompt ? [`${OPENAI_COMPATIBLE_SCHEMA_LEAD}
+${JSON.stringify(schema)}`] : []
+  ].join("\n\n");
+  const user = input.media ? [
+    { type: "text", text: input.prompt },
+    { type: "image_url", image_url: { url: `data:${input.media.mimeType};base64,${input.media.data}` } }
+  ] : input.prompt;
+  const options = Object.entries({ temperature: 0, ...input.requestOptions });
+  return JSON.stringify({
+    model: input.model,
+    messages: [{ role: "system", content: system }, { role: "user", content: user }],
+    ...Object.fromEntries(options.filter(([, value]) => value !== null)),
+    [input.maxTokensField ?? "max_tokens"]: input.maxTokens,
+    response_format: schema ? { type: "json_schema", json_schema: { name: "reply", strict: true, schema } } : { type: "json_object" },
+    stream: true,
+    stream_options: { include_usage: true }
+  });
+}
+var FINISH_REASONS = { stop: "STOP", length: "MAX_TOKENS", content_filter: "SAFETY", aborted: "OTHER" };
+function geminiShapedPayload(text3, finishReason, usage) {
+  const reasoning = usage?.completion_tokens_details?.reasoning_tokens;
+  const number = (value) => typeof value === "number" && Number.isFinite(value);
+  return {
+    candidates: [{
+      ...finishReason ? { finishReason: FINISH_REASONS[finishReason] ?? finishReason.toUpperCase() } : {},
+      content: { role: "model", parts: [{ text: text3 }] }
+    }],
+    usageMetadata: {
+      ...number(usage?.prompt_tokens) ? { promptTokenCount: usage.prompt_tokens } : {},
+      ...number(usage?.completion_tokens) ? { candidatesTokenCount: usage.completion_tokens - (number(reasoning) ? reasoning : 0) } : {},
+      ...number(reasoning) && reasoning > 0 ? { thoughtsTokenCount: reasoning } : {},
+      ...number(usage?.total_tokens) ? { totalTokenCount: usage.total_tokens } : {}
+    }
+  };
+}
+var OpenAiCompatibleStreamError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "OpenAiCompatibleStreamError";
+  }
+};
+async function readOpenAiCompatibleResponse(response) {
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.includes("text/event-stream")) {
+    const payload = JSON.parse(await response.text());
+    const choice = payload.choices?.[0];
+    const content = typeof choice?.message?.content === "string" ? choice.message.content : "";
+    return geminiShapedPayload(content, choice?.finish_reason ?? void 0, payload.usage);
+  }
+  if (!response.body) throw new OpenAiCompatibleStreamError("stream response has no body");
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let text3 = "";
+  let finishReason;
+  let usage;
+  let abortMessage;
+  const takeEvent = (event) => {
+    const data = event.split(/\r?\n/u).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
+    if (!data || data === "[DONE]") return;
+    const chunk = JSON.parse(data);
+    if (chunk.error) {
+      abortMessage = typeof chunk.error === "string" ? chunk.error : chunk.error.message ?? JSON.stringify(chunk.error);
+      return;
+    }
+    if (chunk.usage) usage = chunk.usage;
+    const choice = chunk.choices?.[0];
+    if (!choice) return;
+    if (choice.finish_reason) finishReason = choice.finish_reason;
+    if (typeof choice.delta?.content === "string") text3 += choice.delta.content;
+  };
+  reading: for await (const part of response.body) {
+    buffer += decoder.decode(part, { stream: true });
+    let boundary2;
+    while (boundary2 = /\r?\n\r?\n/u.exec(buffer)) {
+      takeEvent(buffer.slice(0, boundary2.index));
+      buffer = buffer.slice(boundary2.index + boundary2[0].length);
+      if (abortMessage !== void 0) break reading;
+    }
+  }
+  if (abortMessage === void 0) {
+    buffer += decoder.decode();
+    if (buffer.trim()) takeEvent(buffer);
+  }
+  if (abortMessage !== void 0) {
+    return { ...geminiShapedPayload(text3, "aborted", usage), abortMessage: abortMessage.slice(0, 500) };
+  }
+  return geminiShapedPayload(text3, finishReason, usage);
+}
+
+// src/main.ts
 import { createHash as createHash2, createSign } from "node:crypto";
 
 // node_modules/octos-lesson-language/dist/packages/core/src/index.js
@@ -19762,10 +19965,10 @@ function modelProvider(client) {
   return client.provider ?? "vertex";
 }
 function providerLabel(provider) {
-  return provider === "vertex" ? "Vertex" : "Gemini API";
+  return provider === "vertex" ? "Vertex" : provider === "gemini" ? "Gemini API" : "OpenAI-compatible API";
 }
 function providerErrorCode(provider, suffix) {
-  return `${provider.toUpperCase()}_${suffix}`;
+  return `${provider.toUpperCase().replace(/-/gu, "_")}_${suffix}`;
 }
 function geminiResponseContent(payload, provider) {
   const root = payload;
@@ -19789,6 +19992,18 @@ function geminiResponseContent(payload, provider) {
 }
 var COMPACT_JSON_INSTRUCTION = "Write the JSON reply compactly on a single line: no indentation and no line breaks outside string values.";
 function structuredModelRequestBody(client, request, thinkingLevel) {
+  if (client.provider === "openai-compatible") return openAiCompatibleRequestBody({
+    model: client.model,
+    systemTexts: [request.systemPrompt, COMPACT_JSON_INSTRUCTION],
+    prompt: request.prompt,
+    ...request.media ? { media: request.media } : {},
+    ...request.responseSchema ? { responseSchema: request.responseSchema } : {},
+    maxTokens: request.maxTokens ?? client.maxTokens,
+    schemaInPrompt: client.schemaInPrompt,
+    requestOptions: client.requestOptions,
+    strictSchema: client.strictSchema,
+    maxTokensField: client.maxTokensField
+  });
   const userParts = [{ text: request.prompt }];
   if (request.media) userParts.push({
     inlineData: { mimeType: request.media.mimeType, data: request.media.data }
@@ -19815,6 +20030,9 @@ function structuredModelHeaders(client) {
         "X-Vertex-AI-LLM-Shared-Request-Type": "priority"
       } : {}
     };
+  }
+  if (client.provider === "openai-compatible") {
+    return { authorization: `Bearer ${client.apiKey}`, "content-type": "application/json", accept: "text/event-stream" };
   }
   return { "x-goog-api-key": client.apiKey, "content-type": "application/json" };
 }
@@ -19905,7 +20123,7 @@ function resolveLessonModelRoute(env = process.env) {
   const source = profileFamily ? "profile" : "env";
   const family = profileFamily || env.OLL_PROVIDER?.trim() || "vertex";
   const normalized = family.toLowerCase();
-  const provider = normalized === "google" || normalized === "gemini" ? "gemini" : ["vertex", "vertex-ai", "vertexai"].includes(normalized) ? "vertex" : void 0;
+  const provider = normalized === "google" || normalized === "gemini" ? "gemini" : ["vertex", "vertex-ai", "vertexai"].includes(normalized) ? "vertex" : normalized === "openai-compatible" && source === "env" ? "openai-compatible" : void 0;
   if (!provider) {
     throw new ToolExecutionError("LESSON_MODEL_UNSUPPORTED", `Unsupported lesson model family: ${family}`);
   }
@@ -19944,8 +20162,37 @@ async function createGeminiApiClient(route = resolveLessonModelRoute()) {
     ...apiKeyClientLimits()
   };
 }
+async function createOpenAiCompatibleClient(route = resolveLessonModelRoute()) {
+  const base = process.env.OPENAI_BASE_URL?.trim().replace(/\/+$/u, "");
+  if (!base) {
+    throw new ToolExecutionError("LESSON_MODEL_NOT_CONFIGURED", "OPENAI_BASE_URL must name the OpenAI-compatible endpoint");
+  }
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  if (!apiKey) throw new ToolExecutionError("LESSON_CREDENTIAL_MISSING", "OpenAI-compatible API key is not configured");
+  const schemaInPrompt = process.env.OLL_OPENAI_SCHEMA_IN_PROMPT?.trim() || "1";
+  if (schemaInPrompt !== "0" && schemaInPrompt !== "1") throw new Error("OLL_OPENAI_SCHEMA_IN_PROMPT must be 0 or 1");
+  const strictSchema = process.env.OLL_OPENAI_STRICT_SCHEMA?.trim() || "0";
+  if (strictSchema !== "0" && strictSchema !== "1") throw new Error("OLL_OPENAI_STRICT_SCHEMA must be 0 or 1");
+  const maxTokensField = process.env.OLL_OPENAI_MAX_TOKENS_FIELD?.trim() || "max_tokens";
+  if (maxTokensField !== "max_tokens" && maxTokensField !== "max_completion_tokens") {
+    throw new Error("OLL_OPENAI_MAX_TOKENS_FIELD must be max_tokens or max_completion_tokens");
+  }
+  return {
+    provider: "openai-compatible",
+    routeSource: route.source,
+    configRevision: route.configRevision,
+    endpoint: `${base}/chat/completions`,
+    model: route.model,
+    apiKey,
+    schemaInPrompt: schemaInPrompt === "1",
+    requestOptions: parseOpenAiCompatibleRequestOptions(process.env.OLL_OPENAI_REQUEST_OPTIONS),
+    strictSchema: strictSchema === "1",
+    maxTokensField,
+    ...apiKeyClientLimits()
+  };
+}
 async function createStructuredModelClient(route = resolveLessonModelRoute()) {
-  return route.provider === "vertex" ? createVertexClient(route) : createGeminiApiClient(route);
+  return route.provider === "vertex" ? createVertexClient(route) : route.provider === "openai-compatible" ? createOpenAiCompatibleClient(route) : createGeminiApiClient(route);
 }
 function configuredFallbackProvider(route) {
   if (route.source === "profile") return void 0;
@@ -19955,6 +20202,7 @@ function configuredFallbackProvider(route) {
     throw new Error(`OLL_FALLBACK_PROVIDER must be vertex or gemini; received ${value}`);
   }
   if (value === route.provider) throw new Error("OLL_FALLBACK_PROVIDER must differ from OLL_PROVIDER");
+  if (route.provider === "openai-compatible") throw new Error("OLL_FALLBACK_PROVIDER is not supported with openai-compatible");
   return value;
 }
 function routeTrace(client) {
@@ -19993,6 +20241,11 @@ function requestErrorCode(provider, status, body2) {
     }
     if (status === 404) return "GEMINI_MODEL_NOT_FOUND";
     if (status === 429) return "GEMINI_RATE_LIMITED";
+  }
+  if (provider === "openai-compatible") {
+    if (status === 401 || status === 403) return "OPENAI_COMPATIBLE_AUTH_FAILED";
+    if (status === 404) return "OPENAI_COMPATIBLE_MODEL_NOT_FOUND";
+    if (status === 429) return "OPENAI_COMPATIBLE_RATE_LIMITED";
   }
   return providerErrorCode(provider, status === 400 ? "SCHEMA_REJECTED" : "REQUEST_FAILED");
 }
@@ -20634,6 +20887,17 @@ async function callStreamingBootstrapModel(client, request) {
     throw surfacedError;
   }
 }
+async function readOpenAiCompatibleReply(response, providerName, label2) {
+  try {
+    return await readOpenAiCompatibleResponse(response);
+  } catch (error) {
+    if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) throw error;
+    throw new ToolExecutionError(
+      providerErrorCode("openai-compatible", error instanceof OpenAiCompatibleStreamError ? "REQUEST_FAILED" : "TRANSPORT_FAILED"),
+      `${providerName} ${label2} reply could not be read: ${safeError(error)}`
+    );
+  }
+}
 async function callStructuredModel(client, request) {
   if (request.label === "lesson-plan-bootstrap" && modelProvider(client) === "vertex") {
     return callStreamingBootstrapModel(client, request);
@@ -20717,7 +20981,7 @@ async function callStructuredModel(client, request) {
       }
       status = response.status;
       requestId = response.headers.get("x-goog-request-id") ?? response.headers.get("x-request-id") ?? requestId;
-      body2 = await response.text();
+      body2 = response.ok && provider === "openai-compatible" ? JSON.stringify(await readOpenAiCompatibleReply(response, providerName, request.label)) : await response.text();
       if (response.ok) break;
       const retryable = status === 429 || status >= 500;
       if (!retryable || requestAttempt === client.requestAttempts) {
@@ -20743,7 +21007,8 @@ async function callStructuredModel(client, request) {
     if (process.env.OLL_DEBUG_GENERATION === "1") {
       process.stderr.write(frameRawReply({ provider: providerName, label: request.label, kind: "payload", body: payload }));
     }
-    const content = geminiResponseContent(payload, provider);
+    const replyText = geminiResponseContent(payload, provider);
+    const content = client.provider === "openai-compatible" && client.strictSchema && request.responseSchema ? openAiStrictReplyText(replyText, request.responseSchema) : replyText;
     const root = isRecord2(payload) ? payload : {};
     const candidates = Array.isArray(root.candidates) ? root.candidates : [];
     const firstCandidate = isRecord2(candidates[0]) ? candidates[0] : {};
@@ -20771,6 +21036,7 @@ async function callStructuredModel(client, request) {
       ...metric("cachedContentTokenCount") === void 0 ? {} : { cached_content_tokens: metric("cachedContentTokenCount") },
       ...metric("totalTokenCount") === void 0 ? {} : { total_tokens: metric("totalTokenCount") },
       ...typeof usage.trafficType === "string" ? { traffic_type: usage.trafficType } : {},
+      ...typeof root.abortMessage === "string" ? { provider_abort: root.abortMessage } : {},
       response_bytes: Buffer.byteLength(body2),
       elapsed_ms: Date.now() - startedAt,
       ...request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {},
@@ -21730,9 +21996,11 @@ export {
   HedgedStructuredModelRouter,
   callStructuredModel,
   createGeminiApiClient,
+  createOpenAiCompatibleClient,
   createStructuredModelClient,
   createStructuredModelRouter,
   createVertexClient,
+  openAiStrictSchema,
   parseSelectionModelResponse,
   parseSelectionToolInput,
   probeStructuredModelSchema,
@@ -21742,5 +22010,7 @@ export {
   selectionRequestSystemPrompt,
   selectionResponseSchema,
   selectionSystemPrompt,
-  selectionThinkingOverride
+  selectionThinkingOverride,
+  standardJsonSchema,
+  withoutAddedNulls
 };

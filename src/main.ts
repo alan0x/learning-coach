@@ -5,6 +5,7 @@ import { ComponentScoresError, NO_SCORES_SENT, noComponents, parseComponentScore
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { OpenAiCompatibleStreamError, openAiCompatibleRequestBody, openAiStrictReplyText, parseOpenAiCompatibleRequestOptions, readOpenAiCompatibleResponse } from "./openai-compatible.js";
 import { createHash, createSign } from "node:crypto";
 
 import {
@@ -19,6 +20,7 @@ import { routeSelectionPlot } from "./selection-plot-routing.js";
 import { TOPIC_ANALYSIS_TOOL_NAME, TopicAnalysisError, analyzeTopics, loadTopicCatalog, parseTopicAnalysisInput, submitTopicAnalysis } from "./topic-analysis.js";
 
 export { routeSelectionPlot } from "./selection-plot-routing.js";
+export { openAiStrictSchema, standardJsonSchema, withoutAddedNulls } from "./openai-compatible.js";
 export type { SelectionPlotRoute } from "./selection-plot-routing.js";
 import {
   completedJsonObjectProperty,
@@ -245,9 +247,32 @@ export interface ApiKeyModelClient extends RouteTrace {
   deadlineAt?: number;
 }
 
-export type StructuredModelClient = VertexClient | ApiKeyModelClient;
+/**
+ * An OpenAI Chat Completions-compatible endpoint (operator route only: `OLL_PROVIDER=openai-compatible`). Requests are
+ * translated by `openai-compatible.ts`; see there for what the translation does and why.
+ */
+export interface OpenAiCompatibleClient extends RouteTrace {
+  provider: "openai-compatible";
+  endpoint: string;
+  model: string;
+  apiKey: string;
+  /** State the response schema in the system prompt too (a server may only use it to mask tokens). */
+  schemaInPrompt: boolean;
+  /** Operator-set request fields for this model (sampling, a chat template's thinking switch, …). */
+  requestOptions: Record<string, unknown>;
+  /** OpenAI's strict-mode schema form (`OLL_OPENAI_STRICT_SCHEMA=1`), for OpenAI models directly or through a router. */
+  strictSchema: boolean;
+  /** `OLL_OPENAI_MAX_TOKENS_FIELD`: OpenAI's own API wants `max_completion_tokens`. */
+  maxTokensField: "max_tokens" | "max_completion_tokens";
+  timeoutMs: number;
+  maxTokens: number;
+  requestAttempts: number;
+  deadlineAt?: number;
+}
 
-type StructuredModelProvider = "vertex" | "gemini";
+export type StructuredModelClient = VertexClient | ApiKeyModelClient | OpenAiCompatibleClient;
+
+type StructuredModelProvider = "vertex" | "gemini" | "openai-compatible";
 
 export interface StructuredModelRouter {
   readonly primaryClient: StructuredModelClient;
@@ -855,21 +880,21 @@ function modelProvider(client: StructuredModelClient): StructuredModelProvider {
   return client.provider ?? "vertex";
 }
 
-function providerLabel(provider: "vertex" | "gemini"): string {
-  return provider === "vertex" ? "Vertex" : "Gemini API";
+function providerLabel(provider: StructuredModelProvider): string {
+  return provider === "vertex" ? "Vertex" : provider === "gemini" ? "Gemini API" : "OpenAI-compatible API";
 }
 
 function providerErrorCode(
-  provider: "vertex" | "gemini",
+  provider: StructuredModelProvider,
   suffix: "TRANSPORT_FAILED" | "SCHEMA_REJECTED" | "REQUEST_FAILED" | "REQUEST_TIMEOUT"
     | "RESPONSE_TRUNCATED" | "RESPONSE_EMPTY",
 ): string {
-  return `${provider.toUpperCase()}_${suffix}`;
+  return `${provider.toUpperCase().replace(/-/gu, "_")}_${suffix}`;
 }
 
 function geminiResponseContent(
   payload: unknown,
-  provider: "vertex" | "gemini",
+  provider: StructuredModelProvider,
 ): string {
   const root = payload as {
     candidates?: Array<{
@@ -911,6 +936,20 @@ function structuredModelRequestBody(
   request: StructuredModelRequest,
   thinkingLevel: ThinkingLevel | undefined,
 ): string {
+  // Gemini's thinking levels have no common Chat Completions form; an OpenAI-compatible model's reasoning switch is
+  // one of its operator-set request options.
+  if (client.provider === "openai-compatible") return openAiCompatibleRequestBody({
+    model: client.model,
+    systemTexts: [request.systemPrompt, COMPACT_JSON_INSTRUCTION],
+    prompt: request.prompt,
+    ...(request.media ? { media: request.media } : {}),
+    ...(request.responseSchema ? { responseSchema: request.responseSchema } : {}),
+    maxTokens: request.maxTokens ?? client.maxTokens,
+    schemaInPrompt: client.schemaInPrompt,
+    requestOptions: client.requestOptions,
+    strictSchema: client.strictSchema,
+    maxTokensField: client.maxTokensField,
+  });
   const userParts: Array<Record<string, unknown>> = [{ text: request.prompt }];
   if (request.media) userParts.push({
     inlineData: { mimeType: request.media.mimeType, data: request.media.data },
@@ -940,6 +979,9 @@ function structuredModelHeaders(client: StructuredModelClient): Record<string, s
           }
         : {}),
     };
+  }
+  if (client.provider === "openai-compatible") {
+    return { authorization: `Bearer ${client.apiKey}`, "content-type": "application/json", accept: "text/event-stream" };
   }
   return { "x-goog-api-key": client.apiKey, "content-type": "application/json" };
 }
@@ -1047,8 +1089,11 @@ export function resolveLessonModelRoute(env: NodeJS.ProcessEnv = process.env): L
   const source = profileFamily ? "profile" : "env";
   const family = profileFamily || env.OLL_PROVIDER?.trim() || "vertex";
   const normalized = family.toLowerCase();
-  const provider = normalized === "google" || normalized === "gemini" ? "gemini"
-    : ["vertex", "vertex-ai", "vertexai"].includes(normalized) ? "vertex" : undefined;
+  const provider: StructuredModelProvider | undefined = normalized === "google" || normalized === "gemini" ? "gemini"
+    : ["vertex", "vertex-ai", "vertexai"].includes(normalized) ? "vertex"
+    // Operator route only: a profile (BYOK) family reaches it after the model has passed the provider qualification
+    // suite (eval/provider-qualification-cases.json).
+    : normalized === "openai-compatible" && source === "env" ? "openai-compatible" : undefined;
   if (!provider) {
     throw new ToolExecutionError("LESSON_MODEL_UNSUPPORTED", `Unsupported lesson model family: ${family}`);
   }
@@ -1089,8 +1134,40 @@ export async function createGeminiApiClient(route = resolveLessonModelRoute()): 
   };
 }
 
+export async function createOpenAiCompatibleClient(route = resolveLessonModelRoute()): Promise<OpenAiCompatibleClient> {
+  const base = process.env.OPENAI_BASE_URL?.trim().replace(/\/+$/u, "");
+  if (!base) {
+    throw new ToolExecutionError("LESSON_MODEL_NOT_CONFIGURED", "OPENAI_BASE_URL must name the OpenAI-compatible endpoint");
+  }
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  if (!apiKey) throw new ToolExecutionError("LESSON_CREDENTIAL_MISSING", "OpenAI-compatible API key is not configured");
+  const schemaInPrompt = process.env.OLL_OPENAI_SCHEMA_IN_PROMPT?.trim() || "1";
+  if (schemaInPrompt !== "0" && schemaInPrompt !== "1") throw new Error("OLL_OPENAI_SCHEMA_IN_PROMPT must be 0 or 1");
+  const strictSchema = process.env.OLL_OPENAI_STRICT_SCHEMA?.trim() || "0";
+  if (strictSchema !== "0" && strictSchema !== "1") throw new Error("OLL_OPENAI_STRICT_SCHEMA must be 0 or 1");
+  const maxTokensField = process.env.OLL_OPENAI_MAX_TOKENS_FIELD?.trim() || "max_tokens";
+  if (maxTokensField !== "max_tokens" && maxTokensField !== "max_completion_tokens") {
+    throw new Error("OLL_OPENAI_MAX_TOKENS_FIELD must be max_tokens or max_completion_tokens");
+  }
+  return {
+    provider: "openai-compatible",
+    routeSource: route.source,
+    configRevision: route.configRevision,
+    endpoint: `${base}/chat/completions`,
+    model: route.model,
+    apiKey,
+    schemaInPrompt: schemaInPrompt === "1",
+    requestOptions: parseOpenAiCompatibleRequestOptions(process.env.OLL_OPENAI_REQUEST_OPTIONS),
+    strictSchema: strictSchema === "1",
+    maxTokensField,
+    ...apiKeyClientLimits(),
+  };
+}
+
 export async function createStructuredModelClient(route = resolveLessonModelRoute()): Promise<StructuredModelClient> {
-  return route.provider === "vertex" ? createVertexClient(route) : createGeminiApiClient(route);
+  return route.provider === "vertex" ? createVertexClient(route)
+    : route.provider === "openai-compatible" ? createOpenAiCompatibleClient(route)
+    : createGeminiApiClient(route);
 }
 
 function configuredFallbackProvider(route: LessonModelRoute): StructuredModelProvider | undefined {
@@ -1101,6 +1178,7 @@ function configuredFallbackProvider(route: LessonModelRoute): StructuredModelPro
     throw new Error(`OLL_FALLBACK_PROVIDER must be vertex or gemini; received ${value}`);
   }
   if (value === route.provider) throw new Error("OLL_FALLBACK_PROVIDER must differ from OLL_PROVIDER");
+  if (route.provider === "openai-compatible") throw new Error("OLL_FALLBACK_PROVIDER is not supported with openai-compatible");
   return value;
 }
 
@@ -1150,6 +1228,11 @@ function requestErrorCode(provider: StructuredModelProvider, status: number, bod
     }
     if (status === 404) return "GEMINI_MODEL_NOT_FOUND";
     if (status === 429) return "GEMINI_RATE_LIMITED";
+  }
+  if (provider === "openai-compatible") {
+    if (status === 401 || status === 403) return "OPENAI_COMPATIBLE_AUTH_FAILED";
+    if (status === 404) return "OPENAI_COMPATIBLE_MODEL_NOT_FOUND";
+    if (status === 429) return "OPENAI_COMPATIBLE_RATE_LIMITED";
   }
   return providerErrorCode(provider, status === 400 ? "SCHEMA_REJECTED" : "REQUEST_FAILED");
 }
@@ -1938,6 +2021,23 @@ async function callStreamingBootstrapModel(
   }
 }
 
+/** The OpenAI-compatible stream, folded into the payload shape Coach reads from Gemini. */
+async function readOpenAiCompatibleReply(
+  response: Response,
+  providerName: string,
+  label: StructuredModelRequest["label"],
+): Promise<Record<string, unknown>> {
+  try {
+    return await readOpenAiCompatibleResponse(response);
+  } catch (error) {
+    if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) throw error;
+    throw new ToolExecutionError(
+      providerErrorCode("openai-compatible", error instanceof OpenAiCompatibleStreamError ? "REQUEST_FAILED" : "TRANSPORT_FAILED"),
+      `${providerName} ${label} reply could not be read: ${safeError(error)}`,
+    );
+  }
+}
+
 export async function callStructuredModel(
   client: StructuredModelClient,
   request: StructuredModelRequest,
@@ -2034,7 +2134,9 @@ export async function callStructuredModel(
       requestId = response.headers.get("x-goog-request-id")
         ?? response.headers.get("x-request-id")
         ?? requestId;
-      body = await response.text();
+      body = response.ok && provider === "openai-compatible"
+        ? JSON.stringify(await readOpenAiCompatibleReply(response, providerName, request.label))
+        : await response.text();
       if (response.ok) break;
       const retryable = status === 429 || status >= 500;
       if (!retryable || requestAttempt === client.requestAttempts) {
@@ -2062,7 +2164,11 @@ export async function callStructuredModel(
     if (process.env.OLL_DEBUG_GENERATION === "1") {
       process.stderr.write(frameRawReply({ provider: providerName, label: request.label, kind: "payload", body: payload }));
     }
-    const content = geminiResponseContent(payload, provider);
+    const replyText = geminiResponseContent(payload, provider);
+    // OpenAI's strict mode lets the model write null for an optional field; Coach reads absent fields, as from Gemini.
+    const content = client.provider === "openai-compatible" && client.strictSchema && request.responseSchema
+      ? openAiStrictReplyText(replyText, request.responseSchema as Record<string, unknown>)
+      : replyText;
     const root = isRecord(payload) ? payload : {};
     const candidates = Array.isArray(root.candidates) ? root.candidates : [];
     const firstCandidate = isRecord(candidates[0]) ? candidates[0] : {};
@@ -2094,6 +2200,7 @@ export async function callStructuredModel(
         ? {}
         : { total_tokens: metric("totalTokenCount") }),
       ...(typeof usage.trafficType === "string" ? { traffic_type: usage.trafficType } : {}),
+      ...(typeof root.abortMessage === "string" ? { provider_abort: root.abortMessage } : {}),
       response_bytes: Buffer.byteLength(body),
       elapsed_ms: Date.now() - startedAt,
       ...(request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {}),
