@@ -1,0 +1,12 @@
+{
+  "provider": "openai-compatible",
+  "model": "qwen4-35b-a3b",
+  "started_at": "2026-12-11T17:36:22.587Z",
+  "tier": "full",
+  "coach_version": "0.44.0",
+  "settings": {
+    "OLL_OPENAI_REQUEST_OPTIONS": "{\"enable_thinking\":false,\"temperature\":0.7,\"top_p\":0.8,\"top_k\":20}",
+    "OLL_TIMEOUT_MS": "600000",
+    "OLL_TOTAL_TIMEOUT_MS": "1200000"
+  }
+}
