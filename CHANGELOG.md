@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **An operator route for OpenAI Chat Completions-compatible endpoints, and a provider qualification suite** (owner, 2026-12-11: BYOK means lessons must come from many models; the Gemini-tuned schema is not changed for any one of them).
+  - `OLL_PROVIDER=openai-compatible` with `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `OLL_MODEL` sends every structured request to `<base>/chat/completions` (`src/openai-compatible.ts`). The prompt, schema and checks are Coach's own; the layer only translates:
+    - Gemini's schema dialect into standard JSON Schema with the same meaning: `nullable: true` becomes `anyOf [.., {type: null}]`, and `propertyOrdering` is left out. A standard decoder ignores `nullable`, so without this a clarify reply (`course: null`) could not be written.
+    - The response schema is also stated in the system prompt (`OLL_OPENAI_SCHEMA_IN_PROMPT`, default 1). Gemini shows the schema to the model; vLLM only masks tokens with it. In the 2026-12-10 Qwen test, structural rejections fell from 42–56 to 1 when the same schema was shown.
+    - The reply is streamed, so a long generation is not cut by the HTTP client's 300 s wait for headers, and folded back into Gemini's reply shape: finish reasons (`length` is `MAX_TOKENS`), and prompt, output and reasoning tokens in the trace.
+    - `OLL_OPENAI_REQUEST_OPTIONS` (a JSON object) carries a model's own request fields: sampling, a chat template's thinking switch. Gemini's thinking levels are not translated. Coach's fields (`model`, `messages`, `response_format`, `stream`, `max_tokens`) cannot be overridden.
+    - Errors are `OPENAI_COMPATIBLE_*` with Gemini's retry policy: 429 and 5xx are retried, a 400 is not.
+  - A profile (BYOK) family cannot select the route yet: it opens per model after the model qualifies. `openai` stays unsupported, as before.
+  - Gemini and Vertex requests are unchanged: `eval/request-hashes.json` still matches.
+  - **The suite.** `eval/provider-qualification-cases.json` has 88 cases, 40 of them in the `core` tier:
+    - one per component line Coach offers (25 legacy recipe lines and 21 route B lines; a test fails when Coach offers a line with no case);
+    - board writing in four subjects and both languages;
+    - camera and ink images (`eval/provider-qualification/images/`);
+    - the selection tools and the teaching tools.
+    Where a result can be checked, the case states it: IM-05's clarify, a classification, review statuses including one real slip, recognized LaTeX.
+  - `scripts/eval-provider.mjs run|report` runs Coach's built `main` on the cases against whatever route the environment names, and can resume. It reports pass rates by group, error codes, validator rejections, time and tokens, compared with a baseline run when given. It also reports two things the validator cannot see:
+    - narration that stops mid-sentence: 0 of 109 Gemini baseline lessons, 6 of 30 Qwen lessons;
+    - whether each case's component was offered at all.
+  - **Checks.** `npm test` passes, including `test/openai-compatible.test.mjs` (15 tests) and `test/provider-qualification.test.mjs` (6 tests). The live check is in `docs/PROVIDER_QUALIFICATION.md`.
+
 ## 0.44.0 - 2026-12-11
 
 - **Phase 2B-6b: the ruler, scale and protractor as route B components** (OLL decision 0041; OLL #178, merged as 90a4200), with OLL's text lengths stated to the model (#258). Both entries follow.

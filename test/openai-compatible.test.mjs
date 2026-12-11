@@ -1,0 +1,161 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createServer } from "node:http";
+import { resolveLessonModelRoute, createStructuredModelClient, createStructuredModelRouter, callStructuredModel } from "../main";
+
+const names = ["OLL_PROVIDER", "OLL_MODEL", "OLL_FALLBACK_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OLL_OPENAI_SCHEMA_IN_PROMPT", "OLL_OPENAI_REQUEST_OPTIONS", "OLL_MODEL_REQUEST_ATTEMPTS", "OCTOS_PROFILE_LLM_PROVIDER", "OCTOS_PROFILE_LLM_MODEL", "OCTOS_PROFILE_LLM_API_TYPE", "OCTOS_PROFILE_LLM_BASE_URL"];
+async function withEnv(values, run) {
+  const saved = Object.fromEntries(names.map((k) => [k, process.env[k]]));
+  try {
+    for (const k of names) delete process.env[k];
+    Object.assign(process.env, values);
+    return await run();
+  } finally { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
+}
+const route = (base, extra = {}) => ({ OLL_PROVIDER: "openai-compatible", OLL_MODEL: "local-model", OPENAI_API_KEY: "fixture-key", OPENAI_BASE_URL: `${base}/v1/`, OLL_MODEL_REQUEST_ATTEMPTS: "2", ...extra });
+
+// Coach's Gemini dialect: `nullable` and `propertyOrdering`; a property may itself be called "nullable".
+const schema = {
+  type: "object",
+  propertyOrdering: ["course", "nullable"],
+  properties: {
+    course: { type: "object", nullable: true, properties: { title: { type: "string", maxLength: 40 } }, required: ["title"] },
+    nullable: { type: "boolean" },
+  },
+  required: ["course", "nullable"],
+};
+const request = (extra = {}) => ({ label: "lesson-plan-section", turnId: "openai-test", systemPrompt: "Write the lesson.", prompt: "Teach fractions", responseSchema: schema, ...extra });
+
+const sse = (events) => events.map((e) => `data: ${typeof e === "string" ? e : JSON.stringify(e)}\n\n`).join("");
+const delta = (content, extra = {}) => ({ choices: [{ index: 0, delta: { content }, finish_reason: null, ...extra }] });
+const streamOf = (text, finish = "stop") => sse([
+  { choices: [{ index: 0, delta: { reasoning_content: "thinking about it" }, finish_reason: null }] },
+  delta(text.slice(0, 5)), delta(text.slice(5)),
+  { choices: [{ index: 0, delta: {}, finish_reason: finish }] },
+  { choices: [], usage: { prompt_tokens: 100, completion_tokens: 40, total_tokens: 140, completion_tokens_details: { reasoning_tokens: 10 } } },
+  "[DONE]",
+]);
+
+async function fixture(responses, run) {
+  const received = [];
+  const server = createServer(async (req, res) => {
+    let body = ""; for await (const chunk of req) body += chunk;
+    received.push({ url: req.url, body: JSON.parse(body), auth: req.headers.authorization });
+    const reply = responses[Math.min(received.length - 1, responses.length - 1)];
+    res.writeHead(reply.status ?? 200, { "content-type": reply.type ?? "text/event-stream", "retry-after": "0.001" });
+    res.end(reply.body);
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  try { await run(`http://127.0.0.1:${server.address().port}`, received); }
+  finally { await new Promise((r) => server.close(r)); }
+}
+
+test("openai-compatible is an operator route; a profile family cannot select it", () => {
+  assert.equal(resolveLessonModelRoute({ OLL_PROVIDER: "openai-compatible", OLL_MODEL: "m" }).provider, "openai-compatible");
+  assert.throws(() => resolveLessonModelRoute({ OCTOS_PROFILE_LLM_PROVIDER: "openai-compatible", OCTOS_PROFILE_LLM_MODEL: "m" }), { code: "LESSON_MODEL_UNSUPPORTED" });
+  assert.throws(() => resolveLessonModelRoute({ OLL_PROVIDER: "openai" }), { code: "LESSON_MODEL_UNSUPPORTED" });
+});
+
+test("missing endpoint, key and malformed options have specific errors", async () => {
+  await withEnv({ OLL_PROVIDER: "openai-compatible", OPENAI_API_KEY: "k" }, () => assert.rejects(createStructuredModelClient(), { code: "LESSON_MODEL_NOT_CONFIGURED" }));
+  await withEnv({ OLL_PROVIDER: "openai-compatible", OPENAI_BASE_URL: "http://x" }, () => assert.rejects(createStructuredModelClient(), { code: "LESSON_CREDENTIAL_MISSING" }));
+  await withEnv(route("http://x", { OLL_OPENAI_REQUEST_OPTIONS: "[1]" }), () => assert.rejects(createStructuredModelClient(), /JSON object/u));
+  await withEnv(route("http://x", { OLL_OPENAI_REQUEST_OPTIONS: '{"messages":[]}' }), () => assert.rejects(createStructuredModelClient(), /may not set messages/u));
+  await withEnv(route("http://x", { OLL_OPENAI_SCHEMA_IN_PROMPT: "yes" }), () => assert.rejects(createStructuredModelClient(), /0 or 1/u));
+  await withEnv(route("http://x", { OLL_FALLBACK_PROVIDER: "gemini" }), () => assert.rejects(createStructuredModelRouter(), /not supported with openai-compatible/u));
+});
+
+test("the request carries Coach's prompt and schema in standard JSON Schema, shown and enforced", async () => {
+  await fixture([{ body: streamOf('{"course":null,"nullable":true}') }], (base, received) => withEnv(route(base, {
+    OLL_OPENAI_REQUEST_OPTIONS: JSON.stringify({ temperature: 0.7, top_p: 0.8, chat_template_kwargs: { enable_thinking: false } }),
+  }), async () => {
+    const text = await callStructuredModel(await createStructuredModelClient(), request());
+    assert.equal(text, '{"course":null,"nullable":true}');
+    const [{ url, body, auth }] = received;
+    assert.equal(url, "/v1/chat/completions");
+    assert.equal(auth, "Bearer fixture-key");
+    assert.equal(body.model, "local-model");
+    assert.equal(body.stream, true);
+    assert.deepEqual(body.stream_options, { include_usage: true });
+    assert.equal(body.temperature, 0.7);
+    assert.equal(body.top_p, 0.8);
+    assert.deepEqual(body.chat_template_kwargs, { enable_thinking: false });
+    const standard = {
+      type: "object",
+      properties: {
+        course: { anyOf: [{ type: "object", properties: { title: { type: "string", maxLength: 40 } }, required: ["title"] }, { type: "null" }] },
+        nullable: { type: "boolean" },
+      },
+      required: ["course", "nullable"],
+    };
+    assert.deepEqual(body.response_format, { type: "json_schema", json_schema: { name: "reply", strict: true, schema: standard } });
+    const [system, user] = body.messages;
+    assert.equal(system.role, "system");
+    assert.ok(system.content.startsWith("Write the lesson.\n\nWrite the JSON reply compactly"));
+    assert.ok(system.content.endsWith(`(field order as listed):\n${JSON.stringify(standard)}`));
+    assert.deepEqual(user, { role: "user", content: "Teach fractions" });
+  }));
+});
+
+test("the schema can be left out of the prompt; an image goes as a data URL; no schema asks for a JSON object", async () => {
+  await fixture([{ body: streamOf('{"course":null,"nullable":false}') }], (base, received) => withEnv(route(base, { OLL_OPENAI_SCHEMA_IN_PROMPT: "0" }), async () => {
+    const client = await createStructuredModelClient();
+    await callStructuredModel(client, request({ media: { mimeType: "image/png", data: "aW1hZ2U=" } }));
+    await callStructuredModel(client, request({ responseSchema: undefined }));
+    assert.ok(!received[0].body.messages[0].content.includes("JSON Schema"));
+    assert.deepEqual(received[0].body.messages[1].content, [
+      { type: "text", text: "Teach fractions" },
+      { type: "image_url", image_url: { url: "data:image/png;base64,aW1hZ2U=" } },
+    ]);
+    assert.deepEqual(received[1].body.response_format, { type: "json_object" });
+    assert.equal(received[1].body.temperature, 0);
+  }));
+});
+
+test("usage and reasoning tokens reach the trace; reasoning text is not part of the reply", async (t) => {
+  const logs = []; t.mock.method(process.stderr, "write", (chunk) => { logs.push(String(chunk)); return true; });
+  await fixture([{ body: streamOf('{"course":null,"nullable":true}') }], (base) => withEnv(route(base), async () => {
+    const text = await callStructuredModel(await createStructuredModelClient(), request());
+    assert.ok(!text.includes("thinking"));
+  }));
+  const done = logs.filter((x) => x.startsWith("learning-coach: ")).map((x) => JSON.parse(x.slice(16)))
+    .find((e) => e.stage === "model-call" && e.status === "completed");
+  assert.equal(done.provider, "openai-compatible");
+  assert.equal(done.finish_reason, "STOP");
+  assert.equal(done.prompt_tokens, 100);
+  assert.equal(done.candidate_tokens, 30);
+  assert.equal(done.thought_tokens, 10);
+  assert.ok(!logs.join("").includes("fixture-key"));
+});
+
+test("a server that ignores stream may answer with one JSON completion", async () => {
+  const body = JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: '{"course":null,"nullable":true}' } }], usage: { prompt_tokens: 5, completion_tokens: 3, total_tokens: 8 } });
+  await fixture([{ body, type: "application/json" }], (base) => withEnv(route(base), async () => {
+    assert.equal(await callStructuredModel(await createStructuredModelClient(), request()), '{"course":null,"nullable":true}');
+  }));
+});
+
+for (const [name, reply, code, attempts] of [
+  ["a reply cut at max_tokens", { body: streamOf('{"course":', "length") }, "OPENAI_COMPATIBLE_RESPONSE_TRUNCATED", 1],
+  ["a reply with no text", { body: streamOf("") }, "OPENAI_COMPATIBLE_RESPONSE_EMPTY", 1],
+  ["an error inside the stream", { body: sse([delta('{"co'), { error: { message: "engine died" } }]) }, "OPENAI_COMPATIBLE_REQUEST_FAILED", 1],
+  ["HTTP 401", { status: 401, type: "application/json", body: '{"error":{"message":"bad key"}}' }, "OPENAI_COMPATIBLE_AUTH_FAILED", 1],
+  ["HTTP 404", { status: 404, type: "application/json", body: '{"error":{"message":"no model"}}' }, "OPENAI_COMPATIBLE_MODEL_NOT_FOUND", 1],
+  ["HTTP 400", { status: 400, type: "application/json", body: '{"error":{"message":"bad schema"}}' }, "OPENAI_COMPATIBLE_SCHEMA_REJECTED", 1],
+  ["HTTP 429 twice", { status: 429, type: "application/json", body: '{"error":{"message":"Server is currently at capacity"}}' }, "OPENAI_COMPATIBLE_RATE_LIMITED", 2],
+  ["HTTP 502 twice", { status: 502, type: "text/html", body: "<html>Bad Gateway</html>" }, "OPENAI_COMPATIBLE_REQUEST_FAILED", 2],
+]) {
+  test(`${name}: ${code} after ${attempts} request(s)`, async () => {
+    await fixture([reply], (base, received) => withEnv(route(base), async () => {
+      await assert.rejects(callStructuredModel(await createStructuredModelClient(), request()), { code });
+      assert.equal(received.length, attempts);
+    }));
+  });
+}
+
+test("a server at capacity is retried like Gemini's 429, then answers", async () => {
+  await fixture([{ status: 429, type: "application/json", body: "{}" }, { body: streamOf('{"course":null,"nullable":true}') }], (base, received) => withEnv(route(base), async () => {
+    assert.equal(await callStructuredModel(await createStructuredModelClient(), request()), '{"course":null,"nullable":true}');
+    assert.equal(received.length, 2);
+  }));
+});
