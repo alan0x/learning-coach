@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "node:http";
-import { resolveLessonModelRoute, createStructuredModelClient, createStructuredModelRouter, callStructuredModel, openAiStrictSchema, standardJsonSchema, withoutAddedNulls } from "../main";
+import { resolveLessonModelRoute, createStructuredModelClient, createStructuredModelRouter, callStructuredModel, openAiStrictSchema, profileModelPreset, standardJsonSchema, withoutAddedNulls } from "../main";
 
-const names = ["OLL_PROVIDER", "OLL_MODEL", "OLL_FALLBACK_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OLL_OPENAI_SCHEMA_IN_PROMPT", "OLL_OPENAI_REQUEST_OPTIONS", "OLL_OPENAI_STRICT_SCHEMA", "OLL_OPENAI_MAX_TOKENS_FIELD", "OLL_MODEL_REQUEST_ATTEMPTS", "OCTOS_PROFILE_LLM_PROVIDER", "OCTOS_PROFILE_LLM_MODEL", "OCTOS_PROFILE_LLM_API_TYPE", "OCTOS_PROFILE_LLM_BASE_URL"];
+const names = ["OLL_PROVIDER", "OLL_MODEL", "OLL_FALLBACK_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OLL_OPENAI_SCHEMA_IN_PROMPT", "OLL_OPENAI_REQUEST_OPTIONS", "OLL_OPENAI_STRICT_SCHEMA", "OLL_OPENAI_MAX_TOKENS_FIELD", "OLL_MODEL_REQUEST_ATTEMPTS", "OCTOS_PROFILE_LLM_PROVIDER", "OCTOS_PROFILE_LLM_MODEL", "OCTOS_PROFILE_LLM_API_TYPE", "OCTOS_PROFILE_LLM_BASE_URL", "OCTOS_PROFILE_LLM_API_KEY"];
 async function withEnv(values, run) {
   const saved = Object.fromEntries(names.map((k) => [k, process.env[k]]));
   try {
@@ -50,10 +50,15 @@ async function fixture(responses, run) {
   finally { await new Promise((r) => server.close(r)); }
 }
 
-test("openai-compatible is an operator route; a profile family cannot select it", () => {
+test("the server names the route openai-compatible; a profile reaches it with its own family", () => {
   assert.equal(resolveLessonModelRoute({ OLL_PROVIDER: "openai-compatible", OLL_MODEL: "m" }).provider, "openai-compatible");
-  assert.throws(() => resolveLessonModelRoute({ OCTOS_PROFILE_LLM_PROVIDER: "openai-compatible", OCTOS_PROFILE_LLM_MODEL: "m" }), { code: "LESSON_MODEL_UNSUPPORTED" });
   assert.throws(() => resolveLessonModelRoute({ OLL_PROVIDER: "openai" }), { code: "LESSON_MODEL_UNSUPPORTED" });
+  for (const family of ["dashscope", "deepseek", "openai", "openrouter", "ollama", "moonshot", "my-gateway"]) {
+    const route = resolveLessonModelRoute({ OCTOS_PROFILE_LLM_PROVIDER: family, OCTOS_PROFILE_LLM_MODEL: "m" });
+    assert.equal(route.provider, "openai-compatible"); assert.equal(route.source, "profile"); assert.equal(route.family, family);
+  }
+  assert.throws(() => resolveLessonModelRoute({ OCTOS_PROFILE_LLM_PROVIDER: "anthropic", OCTOS_PROFILE_LLM_MODEL: "claude" }), { code: "LESSON_MODEL_UNSUPPORTED" });
+  assert.throws(() => resolveLessonModelRoute({ OCTOS_PROFILE_LLM_PROVIDER: "my-gateway", OCTOS_PROFILE_LLM_API_TYPE: "anthropic", OCTOS_PROFILE_LLM_MODEL: "c" }), { code: "LESSON_MODEL_UNSUPPORTED" });
 });
 
 test("missing endpoint, key and malformed options have specific errors", async () => {
@@ -303,4 +308,43 @@ test("the strict schema is off by default, and its settings are checked", async 
   await withEnv(route("http://127.0.0.1:9", { OLL_OPENAI_STRICT_SCHEMA: "yes" }), () => assert.rejects(createStructuredModelClient(), /OLL_OPENAI_STRICT_SCHEMA must be 0 or 1/u));
   await withEnv(route("http://127.0.0.1:9", { OLL_OPENAI_MAX_TOKENS_FIELD: "max_output_tokens" }), () => assert.rejects(createStructuredModelClient(), /OLL_OPENAI_MAX_TOKENS_FIELD/u));
   await withEnv(route("http://127.0.0.1:9", { OLL_OPENAI_REQUEST_OPTIONS: '{"max_completion_tokens":5}' }), () => assert.rejects(createStructuredModelClient(), /may not set max_completion_tokens/u));
+});
+
+// The user's own model: the profile's family, model, base URL and key, as Octos resolves them for chat.
+const profileRoute = (base, family, model, extra = {}) => ({ OCTOS_PROFILE_LLM_PROVIDER: family, OCTOS_PROFILE_LLM_MODEL: model,
+  OCTOS_PROFILE_LLM_BASE_URL: `${base}/compatible-mode/v1/`, OCTOS_PROFILE_LLM_API_KEY: "profile-key", ...extra });
+
+test("a profile's own model: its base URL and key, its tested settings; the server's settings do not apply", async (t) => {
+  const logs = []; t.mock.method(process.stderr, "write", (chunk) => { logs.push(String(chunk)); return true; });
+  const server = { OPENAI_BASE_URL: "http://server.invalid/v1", OPENAI_API_KEY: "server-key", OLL_OPENAI_REQUEST_OPTIONS: '{"top_k":20}' };
+  await fixture([{ body: streamOf('{"course":{"title":"x"},"nullable":null}') }], (base, received) => withEnv({ ...server, ...profileRoute(base, "dashscope", "qwen3.8-flash") }, async () => {
+    await callStructuredModel(await createStructuredModelClient(), request());
+    assert.equal(received[0].url, "/compatible-mode/v1/chat/completions");
+    assert.equal(received[0].auth, "Bearer profile-key");
+    assert.equal(received[0].body.model, "qwen3.8-flash");
+    assert.equal(received[0].body.enable_thinking, false);
+    assert.equal(received[0].body.top_k, undefined);
+  }));
+  const event = logs.map((x) => x.replace("learning-coach: ", "")).filter((x) => x.startsWith("{")).map((x) => JSON.parse(x))
+    .find((e) => e.status === "ignored_server_override");
+  assert.deepEqual(event.variables, ["OPENAI_BASE_URL", "OLL_OPENAI_REQUEST_OPTIONS"]);
+  assert.ok(!logs.join("").includes("profile-key") && !logs.join("").includes("server-key"));
+});
+
+test("a profile's own model: a missing key or base URL has a specific error; a local server needs no key", async () => {
+  await withEnv(profileRoute("http://x", "deepseek", "deepseek-chat", { OCTOS_PROFILE_LLM_API_KEY: "" }), () => assert.rejects(createStructuredModelClient(), { code: "LESSON_CREDENTIAL_MISSING" }));
+  await withEnv(profileRoute("http://x", "deepseek", "deepseek-chat", { OCTOS_PROFILE_LLM_BASE_URL: "" }), () => assert.rejects(createStructuredModelClient(), { code: "LESSON_MODEL_NOT_CONFIGURED" }));
+  await fixture([{ body: streamOf('{"course":{"title":"x"},"nullable":null}') }], (base, received) => withEnv(profileRoute(base, "ollama", "qwen3:8b", { OCTOS_PROFILE_LLM_API_KEY: "" }), async () => {
+    await callStructuredModel(await createStructuredModelClient(), request());
+    assert.equal(received[0].auth, undefined);
+  }));
+});
+
+test("profile presets: Qwen on DashScope without thinking; OpenAI strict, with its token field; OpenRouter pinned", () => {
+  assert.deepEqual(profileModelPreset("dashscope", "qwen3.8-flash"), { requestOptions: { enable_thinking: false }, strictSchema: false, maxTokensField: "max_tokens" });
+  assert.deepEqual(profileModelPreset("openai", "gpt-4o"), { requestOptions: {}, strictSchema: true, maxTokensField: "max_completion_tokens" });
+  assert.deepEqual(profileModelPreset("openai", "gpt-5").requestOptions, { temperature: null });
+  assert.deepEqual(profileModelPreset("openrouter", "openai/gpt-5"), { requestOptions: { provider: { require_parameters: true } }, strictSchema: true, maxTokensField: "max_tokens" });
+  assert.equal(profileModelPreset("openrouter", "qwen/qwen3.8-flash").strictSchema, false);
+  assert.deepEqual(profileModelPreset("deepseek", "deepseek-chat"), { requestOptions: {}, strictSchema: false, maxTokensField: "max_tokens" });
 });

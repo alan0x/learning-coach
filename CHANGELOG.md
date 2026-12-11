@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Lessons use the user's own model** (owner, 2026-12-11): the profile's primary model and key, as chosen in Learn's settings, with no separate lesson setting.
+  - Every profile family except Anthropic (and Google and Vertex, which stay native) now takes the OpenAI-compatible route. The base URL and key come from Octos as `OCTOS_PROFILE_LLM_BASE_URL` and `OCTOS_PROFILE_LLM_API_KEY`, both added to the manifest. The server's `OLL_OPENAI_*` and `OPENAI_*` settings do not apply to a profile, and are logged by name if set.
+  - Settings per family and model come from `profileModelPreset`:
+    - DashScope: thinking off, as qualified.
+    - OpenAI: strict schema, `max_completion_tokens`, and no `temperature` for reasoning models.
+    - OpenRouter: `require_parameters`, and the strict schema for `openai/` models.
+  - A local Ollama or vLLM server needs no key; with none, no `authorization` header is sent.
+  - Needs Octos's resolved key export and Learn's lesson-capable families (separate PRs).
+
 - **An operator route for OpenAI Chat Completions-compatible endpoints, and a provider qualification suite** (owner, 2026-12-11: BYOK means lessons must come from many models; the Gemini-tuned schema is not changed for any one of them).
   - `OLL_PROVIDER=openai-compatible` with `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `OLL_MODEL` sends every structured request to `<base>/chat/completions` (`src/openai-compatible.ts`). The prompt, schema and checks are Coach's own; the layer only translates:
     - Gemini's schema dialect into standard JSON Schema with the same meaning: `nullable: true` becomes `anyOf [.., {type: null}]`, and `propertyOrdering` is left out. A standard decoder ignores `nullable`, so without this a clarify reply (`course: null`) could not be written.

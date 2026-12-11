@@ -155,6 +155,37 @@ export function openAiStrictReplyText(text: string, responseSchema: Record<strin
   return JSON.stringify(withoutAddedNulls(value, standardJsonSchema(responseSchema)));
 }
 
+export interface OpenAiCompatiblePreset {
+  requestOptions: Record<string, unknown>;
+  strictSchema: boolean;
+  maxTokensField: "max_tokens" | "max_completion_tokens";
+}
+
+/**
+ * Request settings for a user's own model (the profile route), by provider family and model. A family's own rule comes
+ * from the provider qualification runs (docs/PROVIDER_QUALIFICATION.md) or the provider's documentation; a model with
+ * no rule is asked with the route's defaults.
+ * - dashscope: Qwen thinks by default; `enable_thinking: false` (qwen3.8-flash 90/91, Qwen4-35B-A3B 77/91, 2026-12-11).
+ * - openai: strict mode needs the strict schema; the API wants `max_completion_tokens`; its reasoning models (GPT-5,
+ *   o-series) refuse `temperature`. Not run yet.
+ * - openrouter: only providers that accept `response_format`; OpenAI models get the strict schema. Not run yet.
+ */
+export function profileModelPreset(family: string, model: string): OpenAiCompatiblePreset {
+  const preset: OpenAiCompatiblePreset = { requestOptions: {}, strictSchema: false, maxTokensField: "max_tokens" };
+  const id = model.toLowerCase();
+  if (family === "dashscope") preset.requestOptions = { enable_thinking: false };
+  if (family === "openai") {
+    preset.strictSchema = true;
+    preset.maxTokensField = "max_completion_tokens";
+    if (/^(?:gpt-5|o\d)/u.test(id)) preset.requestOptions = { temperature: null };
+  }
+  if (family === "openrouter") {
+    preset.requestOptions = { provider: { require_parameters: true } };
+    preset.strictSchema = id.startsWith("openai/");
+  }
+  return preset;
+}
+
 export interface OpenAiCompatibleRequestInput {
   model: string;
   systemTexts: readonly string[];
