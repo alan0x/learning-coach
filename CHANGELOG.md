@@ -20,7 +20,10 @@
   - `scripts/eval-provider.mjs run|report` runs Coach's built `main` on the cases against whatever route the environment names, and can resume. It reports pass rates by group, error codes, validator rejections, time and tokens, compared with a baseline run when given. It also reports two things the validator cannot see:
     - narration that stops mid-sentence: 0 of 109 Gemini baseline lessons, 6 of 30 Qwen lessons;
     - whether each case's component was offered at all.
-  - **Checks.** `npm test` passes, including `test/openai-compatible.test.mjs` (15 tests) and `test/provider-qualification.test.mjs` (6 tests). The live check is in `docs/PROVIDER_QUALIFICATION.md`.
+  - **Checks.**
+    - `npm test` 1,163/1,163, including `test/openai-compatible.test.mjs` (15 tests) and `test/provider-qualification.test.mjs` (6 tests).
+    - A live core-tier run of Qwen4-35B-A3B through the route: 35/40 passed, and 5 of the passing lessons have cut narration. Details in `docs/PROVIDER_QUALIFICATION.md`.
+    - The Gemini baseline of the new cases is not run yet: it is a paid run.
 
 ## 0.44.0 - 2026-12-11
 
