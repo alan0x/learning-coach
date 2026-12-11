@@ -82,6 +82,34 @@ The profile (BYOK) route: `google`, `gemini-3.6-flash`, Coach's default timeouts
   `\frac` form. Gemini wrote the ink as it is (`3/4 + 1/6 = ?`). The check now accepts either form and the question's
   trailing `= ?`.
 
+### DeepSeek V4.1 Flash on Volcengine Ark, full tier, 2026-12-11
+
+This run used Coach's `openai-compatible` route against Ark's `https://ark.cn-beijing.volces.com/api/v3`
+(`chat/completions`), model `deepseek-v4-1-flash-261017`, thinking off (`{"thinking":{"type":"disabled"}}`),
+temperature 0, concurrency 4. Ark took every field the route sends with no change: `json_schema`, streaming, usage
+with reasoning tokens. Output is in `eval/provider-qualification/runs/2026-12-11-deepseek-v4.1-flash-full/`.
+
+| | DeepSeek | Gemini, same 91 cases |
+|---|---|---|
+| passed | 87/91 (96%) | 90/91 (99%) |
+| passed with no cut narration | 87/91 | 90/91 |
+| median time of a passing case | 16 s | 8 s |
+| cases with a reply cut at the token limit | 3 (1 recovered) | 0 |
+
+- **Every group but one passed completely:** route B 26/26, board writing 12/12, images 10/10 (each image read
+  correctly), selection 7/7, teaching 7/7. M09 passed, which Gemini failed.
+- **PI-06** failed three times on OLL's step-purpose limit (`/steps/0/purpose: must NOT have more than 240
+  characters`). This is a Coach mismatch that every model can hit: the outline allows a section purpose of 480
+  characters (`src/lesson-plan-schema.ts`, `string(480)`), and the compiler copies it into OLL's step purpose, whose
+  limit is 240. Gemini's purposes happen to be short.
+- **LC-figure** failed on the figure's own rules (a second course visual, more than 4 numbers), as Qwen did.
+- **M06 and LC-right_triangle_leg** each failed on one section reply that ran to the 32,768-token limit (145–165 s).
+  PC-01 recovered from the same failure on a retry. That is 3 of 251 calls. Both cases passed on 4 reruns each, with
+  raw replies logged (8 lessons, 16 calls, no runaway), so the loop's text was not captured.
+
+No narration stops mid-sentence: DeepSeek escapes quotation marks in Chinese text. Qwen's main failure does not occur
+here.
+
 ### Qwen4-35B-A3B-UD-Q6_K_XL, core tier, 2026-12-11
 
 Run through Coach's own `openai-compatible` route, with no proxy: vLLM, schema in prompt, `temperature 0.7, top_p 0.8,
