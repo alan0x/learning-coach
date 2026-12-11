@@ -220,7 +220,8 @@ function parameterText(parameter: ComponentParameter, times: Readonly<Record<str
   const exact = times[parameter.name] === "time" ? TIME_TEXT : times[parameter.name] === "duration" ? DURATION_TEXT : EXACT_TEXT;
   const facts = [
     parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number"
-      : parameter.type === "boolean" ? "true or false" : parameter.type === "exact" ? exact : parameter.type,
+      : parameter.type === "boolean" ? "true or false" : parameter.type === "exact" ? exact
+        : parameter.type === "text" && allowed.max_length ? `text of at most ${allowed.max_length} characters` : parameter.type,
     parameter.required ? "required" : parameter.required_when ? `required when ${parameter.required_when.parameter} is ${requiredWhenText(parameter.required_when)}, and belongs to ${requiredWhenValues(parameter.required_when).length > 1 ? "those values" : "that value"} only` : "optional",
     parameter.access === "adjustable" ? "the lesson can change it" : "",
   ].filter(Boolean).join(", ");
@@ -235,7 +236,8 @@ export function routeBGuidance(capability: RouteBComponent): string {
   return `${GUIDES[capability]} Parameters: ${parameters}`;
 }
 
-/** A parameter's provider schema, from its signature: types only; ranges and lengths are OLL's to check. */
+/** A parameter's provider schema, from its signature: types, and a text's length (OLL refuses a longer label, unit or
+ * axis name; owner, 2026-12-11); ranges are OLL's to check. */
 function parameterSchema(parameter: ComponentParameter): Record<string, unknown> {
   switch (parameter.type) {
     case "number": return { type: "number" };
@@ -245,7 +247,7 @@ function parameterSchema(parameter: ComponentParameter): Record<string, unknown>
     case "integer": return parameter.allowed?.values ? { type: "integer", enum: [...parameter.allowed.values] } : { type: "integer" };
     case "boolean": return { type: "boolean" };
     case "choice": return { enum: [...(parameter.allowed?.choices ?? [])] };
-    case "text": return { type: "string" };
+    case "text": return { type: "string", ...(parameter.allowed?.max_length ? { maxLength: parameter.allowed.max_length } : {}) };
     case "rows": {
       // A row's name is OLL's to give by place (r1, r2 …): the model writes the fields only.
       const fields = (parameter.rows?.fields ?? []).filter((field) => !field.program);
