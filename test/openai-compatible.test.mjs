@@ -174,3 +174,31 @@ test("a stream the server aborts mid-reply ends as Gemini's reply that stops for
   assert.equal(done.finish_reason, "OTHER");
   assert.match(done.provider_abort, /abnormal/u);
 });
+
+test("OpenRouter's documented stream shape: keep-alive comments, a usage chunk that repeats finish_reason, routing options", async () => {
+  // From OpenRouter's streaming and reasoning docs (2026-12-11): `: OPENROUTER PROCESSING` comment lines, reasoning in
+  // `delta.reasoning_details`, and a last chunk with an empty delta, the finish reason again, and the usage.
+  const body = ": OPENROUTER PROCESSING\n\n" + sse([
+    { choices: [{ index: 0, delta: { reasoning_details: [{ type: "reasoning.text", text: "hmm", id: "r1", index: 0 }] }, finish_reason: null }] },
+    delta('{"course":{"title":"Fractions"},'),
+  ]) + ": OPENROUTER PROCESSING\n\n" + sse([
+    delta('"nullable":null}'),
+    { choices: [{ index: 0, delta: {}, finish_reason: "stop", native_finish_reason: "stop" }] },
+    { choices: [{ index: 0, delta: {}, finish_reason: "stop", native_finish_reason: "stop" }], usage: { prompt_tokens: 50, completion_tokens: 20, total_tokens: 70, completion_tokens_details: { reasoning_tokens: 0 } } },
+    "[DONE]",
+  ]);
+  const options = '{"reasoning":{"effort":"none"},"provider":{"require_parameters":true}}';
+  await fixture([{ body }], (base, received) => withEnv(route(base, { OLL_OPENAI_REQUEST_OPTIONS: options }), async () => {
+    assert.equal(await callStructuredModel(await createStructuredModelClient(), request()), '{"course":{"title":"Fractions"},"nullable":null}');
+    assert.deepEqual(received[0].body.reasoning, { effort: "none" });
+    assert.deepEqual(received[0].body.provider, { require_parameters: true });
+    assert.equal(received[0].body.response_format.type, "json_schema");
+  }));
+});
+
+test("OpenRouter's documented mid-stream error ends the reply as one that stopped, not as a failed request", async () => {
+  const failed = sse([delta('{"course":'), { error: { code: 502, message: "Provider disconnected", metadata: { error_type: "provider_unavailable" } }, choices: [{ index: 0, delta: { content: "" }, finish_reason: "error" }] }]);
+  await fixture([{ body: failed }], (base) => withEnv(route(base), async () => {
+    assert.equal(await callStructuredModel(await createStructuredModelClient(), request()), '{"course":');
+  }));
+});
