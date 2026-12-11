@@ -5,7 +5,7 @@ import { ComponentScoresError, NO_SCORES_SENT, noComponents, parseComponentScore
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { OpenAiCompatibleStreamError, openAiCompatibleRequestBody, parseOpenAiCompatibleRequestOptions, readOpenAiCompatibleResponse } from "./openai-compatible.js";
+import { OpenAiCompatibleStreamError, openAiCompatibleRequestBody, openAiStrictReplyText, parseOpenAiCompatibleRequestOptions, readOpenAiCompatibleResponse } from "./openai-compatible.js";
 import { createHash, createSign } from "node:crypto";
 
 import {
@@ -20,6 +20,7 @@ import { routeSelectionPlot } from "./selection-plot-routing.js";
 import { TOPIC_ANALYSIS_TOOL_NAME, TopicAnalysisError, analyzeTopics, loadTopicCatalog, parseTopicAnalysisInput, submitTopicAnalysis } from "./topic-analysis.js";
 
 export { routeSelectionPlot } from "./selection-plot-routing.js";
+export { openAiStrictSchema, standardJsonSchema, withoutAddedNulls } from "./openai-compatible.js";
 export type { SelectionPlotRoute } from "./selection-plot-routing.js";
 import {
   completedJsonObjectProperty,
@@ -259,6 +260,10 @@ export interface OpenAiCompatibleClient extends RouteTrace {
   schemaInPrompt: boolean;
   /** Operator-set request fields for this model (sampling, a chat template's thinking switch, …). */
   requestOptions: Record<string, unknown>;
+  /** OpenAI's strict-mode schema form (`OLL_OPENAI_STRICT_SCHEMA=1`), for OpenAI models directly or through a router. */
+  strictSchema: boolean;
+  /** `OLL_OPENAI_MAX_TOKENS_FIELD`: OpenAI's own API wants `max_completion_tokens`. */
+  maxTokensField: "max_tokens" | "max_completion_tokens";
   timeoutMs: number;
   maxTokens: number;
   requestAttempts: number;
@@ -942,6 +947,8 @@ function structuredModelRequestBody(
     maxTokens: request.maxTokens ?? client.maxTokens,
     schemaInPrompt: client.schemaInPrompt,
     requestOptions: client.requestOptions,
+    strictSchema: client.strictSchema,
+    maxTokensField: client.maxTokensField,
   });
   const userParts: Array<Record<string, unknown>> = [{ text: request.prompt }];
   if (request.media) userParts.push({
@@ -1136,6 +1143,12 @@ export async function createOpenAiCompatibleClient(route = resolveLessonModelRou
   if (!apiKey) throw new ToolExecutionError("LESSON_CREDENTIAL_MISSING", "OpenAI-compatible API key is not configured");
   const schemaInPrompt = process.env.OLL_OPENAI_SCHEMA_IN_PROMPT?.trim() || "1";
   if (schemaInPrompt !== "0" && schemaInPrompt !== "1") throw new Error("OLL_OPENAI_SCHEMA_IN_PROMPT must be 0 or 1");
+  const strictSchema = process.env.OLL_OPENAI_STRICT_SCHEMA?.trim() || "0";
+  if (strictSchema !== "0" && strictSchema !== "1") throw new Error("OLL_OPENAI_STRICT_SCHEMA must be 0 or 1");
+  const maxTokensField = process.env.OLL_OPENAI_MAX_TOKENS_FIELD?.trim() || "max_tokens";
+  if (maxTokensField !== "max_tokens" && maxTokensField !== "max_completion_tokens") {
+    throw new Error("OLL_OPENAI_MAX_TOKENS_FIELD must be max_tokens or max_completion_tokens");
+  }
   return {
     provider: "openai-compatible",
     routeSource: route.source,
@@ -1145,6 +1158,8 @@ export async function createOpenAiCompatibleClient(route = resolveLessonModelRou
     apiKey,
     schemaInPrompt: schemaInPrompt === "1",
     requestOptions: parseOpenAiCompatibleRequestOptions(process.env.OLL_OPENAI_REQUEST_OPTIONS),
+    strictSchema: strictSchema === "1",
+    maxTokensField,
     ...apiKeyClientLimits(),
   };
 }
@@ -2149,7 +2164,11 @@ export async function callStructuredModel(
     if (process.env.OLL_DEBUG_GENERATION === "1") {
       process.stderr.write(frameRawReply({ provider: providerName, label: request.label, kind: "payload", body: payload }));
     }
-    const content = geminiResponseContent(payload, provider);
+    const replyText = geminiResponseContent(payload, provider);
+    // OpenAI's strict mode lets the model write null for an optional field; Coach reads absent fields, as from Gemini.
+    const content = client.provider === "openai-compatible" && client.strictSchema && request.responseSchema
+      ? openAiStrictReplyText(replyText, request.responseSchema as Record<string, unknown>)
+      : replyText;
     const root = isRecord(payload) ? payload : {};
     const candidates = Array.isArray(root.candidates) ? root.candidates : [];
     const firstCandidate = isRecord(candidates[0]) ? candidates[0] : {};
