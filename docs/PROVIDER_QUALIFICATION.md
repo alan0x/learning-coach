@@ -23,6 +23,7 @@ What `src/openai-compatible.ts` does, and why:
 | Schema visibility | the schema is input to the model | the schema only masks tokens | the same schema is also stated in the system prompt |
 | Long replies | n/a | the HTTP client gives up after 300 s without response headers | the reply is streamed and folded back into one reply |
 | Reply shape | `candidates`, `finishReason`, `usageMetadata` | `choices`, `finish_reason`, `usage` | mapped: `length` is `MAX_TOKENS`, reasoning tokens are thought tokens |
+| A reply the server aborts | n/a | Alibaba Model Studio ends the stream with an error event when it judges JSON output abnormal | the text so far, finish reason `OTHER`, as Gemini's reply that stops for another reason; the server's message is logged as `provider_abort` |
 | Thinking | `thinkingConfig.thinkingLevel` | model-specific (`chat_template_kwargs`, `reasoning_effort`, …) | not translated; set with `OLL_OPENAI_REQUEST_OPTIONS` |
 
 Each row comes from the 2026-12-10/11 test of a self-hosted Qwen4-35B-A3B. That test's harness and results are kept
@@ -134,6 +135,31 @@ with reasoning tokens. Output is in `eval/provider-qualification/runs/2026-12-11
 
 No narration stops mid-sentence: DeepSeek escapes quotation marks in Chinese text. Qwen's main failure does not occur
 here.
+
+### Qwen4-35B-A3B hosted on Alibaba Cloud Model Studio, full tier, 2026-12-11
+
+The same model as the self-hosted run below, at full precision on the same Model Studio endpoint as qwen3.8-flash, with
+the self-hosted run's settings (`{"enable_thinking":false,"temperature":0.7,"top_p":0.8,"top_k":20}`). The question was
+whether the self-hosted run's faults come from the model or from the server. Output is in
+`eval/provider-qualification/runs/2026-12-11-qwen4-35b-a3b-hosted-full/`.
+
+| | hosted | self-hosted (core only) | Gemini |
+|---|---|---|---|
+| passed, full tier | 77/91 (85%) | not run | 90/91 |
+| passed with no cut narration, full tier (flagged lines read by hand) | 62/91 | not run | 90/91 |
+| passed, core tier | 36/42 | 37/42 | 41/42 |
+| passed with no cut narration, core tier | 24/42 | 32/42 | 41/42 |
+| median time of a passing case | 19 s | 37 s | 8 s |
+
+- **The cuts come from the model.** 15 passing lessons have spoken lines that stop where a quoted term should begin
+  ("这个方法叫", "这就是", "有人会说", "它回答的是"), as on the self-hosted server. The check flagged 18; three (M03, M06, BT-01)
+  are whole sentences.
+- **7 of the 14 failures are Coach's purpose mismatch** (`/steps/N/purpose: must NOT have more than 240 characters`;
+  MT-01, PI-06, LC-number_line_rounding, RB-part_whole, RB-coins, PH-en-04, BI-en-01). The outline allows 480.
+- **The rest:** M01 and PT-01 answered `unsupported`; review-zh skipped a card ("the review must cover every card in
+  order"); RB-share, LC-point_mirror_in_axis and LC-spring_and_mass broke component rules; RB-ten_frame's request
+  was aborted by the server ("Model output became abnormal while generating a JSON response"). That abort is now read as
+  a reply that stopped (see the route's table), so Coach asks again instead of failing the lesson.
 
 ### Qwen4-35B-A3B-UD-Q6_K_XL, core tier, 2026-12-11
 

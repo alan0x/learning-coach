@@ -21,9 +21,11 @@
     - narration that stops mid-sentence: 0 of 109 Gemini baseline lessons, 6 of 30 Qwen lessons;
     - whether each case's component was offered at all.
   - **Checks.**
-    - `npm test` 1,171/1,171, including `test/openai-compatible.test.mjs` (15 tests) and `test/provider-qualification.test.mjs` (6 tests).
+    - `npm test` 1,172/1,172, including `test/openai-compatible.test.mjs` (16 tests) and `test/provider-qualification.test.mjs` (6 tests).
     - A live core-tier run of Qwen4-35B-A3B through the route: 37/42 passed, and 5 of the passing lessons have cut narration. Details in `docs/PROVIDER_QUALIFICATION.md`.
     - The Gemini 3.6 Flash baseline (full tier, profile route): 90/91 passed, with no cut narration and a median of 8 s. M09 fails for both models. On the same 42 core cases, Gemini passes 41 and Qwen 37, of which only 32 have no cut narration.
+    - Qwen4-35B-A3B hosted on Model Studio, with the self-hosted run's settings: 77/91 passed, 62 with no cut narration; core 36/42, 24 clean (self-hosted: 37, 32 clean). The cut sentences come from the model, not the server. 7 of its 14 failures are the 480/240 purpose mismatch.
+    - A stream that the server aborts mid-reply (Model Studio's "Model output became abnormal") now ends as a reply with finish reason `OTHER`, as Gemini's does, so Coach asks again; the server's message is logged as `provider_abort`. Before, the lesson failed with `OPENAI_COMPATIBLE_REQUEST_FAILED`.
     - qwen3.8-flash on Alibaba Cloud Model Studio (full tier, this route, thinking off): 90/91 passed (core 42/42), as Gemini did, with a median of 12 s and no cut narration. Three summaries written as phrases without a full stop were flagged; read by hand, none is cut, and the report now marks such lines as flagged, to be read. M01 failed: the model answered `unsupported` after two refusals of its plot.
     - DeepSeek V4.1 Flash on Volcengine Ark (full tier, this route, thinking off): 87/91 passed, with no cut narration and a median of 16 s. Ark took the route's requests unchanged. One failure, PI-06, is a Coach mismatch that any model can hit: the outline allows a section purpose of 480 characters, and OLL's step purpose allows 240.
 

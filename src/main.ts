@@ -2181,6 +2181,7 @@ export async function callStructuredModel(
         ? {}
         : { total_tokens: metric("totalTokenCount") }),
       ...(typeof usage.trafficType === "string" ? { traffic_type: usage.trafficType } : {}),
+      ...(typeof root.abortMessage === "string" ? { provider_abort: root.abortMessage } : {}),
       response_bytes: Buffer.byteLength(body),
       elapsed_ms: Date.now() - startedAt,
       ...(request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {}),

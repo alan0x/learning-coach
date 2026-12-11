@@ -7334,7 +7334,7 @@ ${JSON.stringify(schema)}`] : []
     stream_options: { include_usage: true }
   });
 }
-var FINISH_REASONS = { stop: "STOP", length: "MAX_TOKENS", content_filter: "SAFETY" };
+var FINISH_REASONS = { stop: "STOP", length: "MAX_TOKENS", content_filter: "SAFETY", aborted: "OTHER" };
 function geminiShapedPayload(text3, finishReason, usage) {
   const reasoning = usage?.completion_tokens_details?.reasoning_tokens;
   const number = (value) => typeof value === "number" && Number.isFinite(value);
@@ -7371,13 +7371,14 @@ async function readOpenAiCompatibleResponse(response) {
   let text3 = "";
   let finishReason;
   let usage;
+  let abortMessage;
   const takeEvent = (event) => {
     const data = event.split(/\r?\n/u).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
     if (!data || data === "[DONE]") return;
     const chunk = JSON.parse(data);
     if (chunk.error) {
-      const message = typeof chunk.error === "string" ? chunk.error : chunk.error.message ?? JSON.stringify(chunk.error);
-      throw new OpenAiCompatibleStreamError(`stream reported an error: ${message}`);
+      abortMessage = typeof chunk.error === "string" ? chunk.error : chunk.error.message ?? JSON.stringify(chunk.error);
+      return;
     }
     if (chunk.usage) usage = chunk.usage;
     const choice = chunk.choices?.[0];
@@ -7385,16 +7386,22 @@ async function readOpenAiCompatibleResponse(response) {
     if (choice.finish_reason) finishReason = choice.finish_reason;
     if (typeof choice.delta?.content === "string") text3 += choice.delta.content;
   };
-  for await (const part of response.body) {
+  reading: for await (const part of response.body) {
     buffer += decoder.decode(part, { stream: true });
     let boundary2;
     while (boundary2 = /\r?\n\r?\n/u.exec(buffer)) {
       takeEvent(buffer.slice(0, boundary2.index));
       buffer = buffer.slice(boundary2.index + boundary2[0].length);
+      if (abortMessage !== void 0) break reading;
     }
   }
-  buffer += decoder.decode();
-  if (buffer.trim()) takeEvent(buffer);
+  if (abortMessage === void 0) {
+    buffer += decoder.decode();
+    if (buffer.trim()) takeEvent(buffer);
+  }
+  if (abortMessage !== void 0) {
+    return { ...geminiShapedPayload(text3, "aborted", usage), abortMessage: abortMessage.slice(0, 500) };
+  }
   return geminiShapedPayload(text3, finishReason, usage);
 }
 
@@ -20941,6 +20948,7 @@ async function callStructuredModel(client, request) {
       ...metric("cachedContentTokenCount") === void 0 ? {} : { cached_content_tokens: metric("cachedContentTokenCount") },
       ...metric("totalTokenCount") === void 0 ? {} : { total_tokens: metric("totalTokenCount") },
       ...typeof usage.trafficType === "string" ? { traffic_type: usage.trafficType } : {},
+      ...typeof root.abortMessage === "string" ? { provider_abort: root.abortMessage } : {},
       response_bytes: Buffer.byteLength(body2),
       elapsed_ms: Date.now() - startedAt,
       ...request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {},
