@@ -11,8 +11,8 @@
     - Errors are `OPENAI_COMPATIBLE_*` with Gemini's retry policy: 429 and 5xx are retried, a 400 is not.
   - A profile (BYOK) family cannot select the route yet: it opens per model after the model qualifies. `openai` stays unsupported, as before.
   - Gemini and Vertex requests are unchanged: `eval/request-hashes.json` still matches.
-  - **The suite.** `eval/provider-qualification-cases.json` has 88 cases, 40 of them in the `core` tier:
-    - one per component line Coach offers (25 legacy recipe lines and 21 route B lines; a test fails when Coach offers a line with no case);
+  - **The suite.** `eval/provider-qualification-cases.json` has 91 cases, 42 of them in the `core` tier:
+    - one per component line Coach offers (25 legacy recipe lines and 24 route B lines, the measuring tools included; a test fails when Coach offers a line with no case);
     - board writing in four subjects and both languages;
     - camera and ink images (`eval/provider-qualification/images/`);
     - the selection tools and the teaching tools.
@@ -21,9 +21,9 @@
     - narration that stops mid-sentence: 0 of 109 Gemini baseline lessons, 6 of 30 Qwen lessons;
     - whether each case's component was offered at all.
   - **Checks.**
-    - `npm test` 1,163/1,163, including `test/openai-compatible.test.mjs` (15 tests) and `test/provider-qualification.test.mjs` (6 tests).
-    - A live core-tier run of Qwen4-35B-A3B through the route: 35/40 passed, and 5 of the passing lessons have cut narration. Details in `docs/PROVIDER_QUALIFICATION.md`.
-    - The Gemini 3.6 Flash baseline (full tier, profile route): 87/88 passed, with no cut narration and a median of 8 s. M09 fails for both models. On the same 40 core cases, Gemini passes 39 and Qwen 35, of which only 30 have no cut narration.
+    - `npm test` 1,171/1,171, including `test/openai-compatible.test.mjs` (15 tests) and `test/provider-qualification.test.mjs` (6 tests).
+    - A live core-tier run of Qwen4-35B-A3B through the route: 37/42 passed, and 5 of the passing lessons have cut narration. Details in `docs/PROVIDER_QUALIFICATION.md`.
+    - The Gemini 3.6 Flash baseline (full tier, profile route): 90/91 passed, with no cut narration and a median of 8 s. M09 fails for both models. On the same 42 core cases, Gemini passes 41 and Qwen 37, of which only 32 have no cut narration.
 
 ## 0.44.0 - 2026-12-11
 

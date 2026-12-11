@@ -38,12 +38,12 @@ Not done yet:
 
 ## The suite
 
-`eval/provider-qualification-cases.json` (88 cases; `core` is 40 of them):
+`eval/provider-qualification-cases.json` (91 cases; `core` is 42 of them):
 
 | group | what | cases |
 |---|---|---|
 | legacy-component | every legacy recipe line Coach offers (function plot, unit circle, rearrangements, surfaces, place-value cards, figure, …), with the Jev score an ideal selector gives | 29 |
-| route-b-component | every route B line (data charts, counters, tape and ratio, fractions, number lines, clocks, coins) | 23 |
+| route-b-component | every route B line (data charts, counters, tape and ratio, fractions, number lines, clocks, coins, measuring tools) | 26 |
 | board-writing | four subjects, both languages, no component | 12 |
 | image-lesson | camera frames and ink selections, including an unreadable page that must be answered with clarify | 10 |
 | selection | classify and enhance a board selection | 7 |
@@ -72,10 +72,10 @@ cases; no lesson with cut narration; and a median time a learner can wait for.
 
 ### Gemini 3.6 Flash, full tier, 2026-12-11 (the baseline)
 
-The profile (BYOK) route: `google`, `gemini-3.6-flash`, Coach's default timeouts, concurrency 3. Output is in
+The profile (BYOK) route: `google`, `gemini-3.6-flash`, Coach's default timeouts, concurrency 3. 88 cases ran on Coach 0.43.0. The three measuring-tool cases ran on 0.44.0, after the rebase that brought those components in. Qwen ran the two core ones then too. Output is in
 `eval/provider-qualification/runs/2026-12-11-gemini-3.6-flash-full/`.
 
-- **87/88 passed (99%).** None of the 87 lessons has cut narration. The median time of a passing case is 8 s.
+- **90/91 passed (99%).** None of the 90 lessons has cut narration. The median time of a passing case is 8 s.
 - **The one failure:** M09 (derivative and tangent), after four rejections on the plot-point rules (`LESSON_PLAN_POINT`
   ×3). Qwen fails or struggles on the same case, so M09 is hard for both models, not a Qwen problem.
 - **A fix to the case file, not the model:** the first scoring of this run expected `ink-to-math-fraction` in
@@ -90,9 +90,9 @@ top_k 20`, thinking off, concurrency 2. Full output is in
 
 | | Qwen | Gemini, same 40 cases |
 |---|---|---|
-| passed | 35/40 (88%) | 39/40 (98%) |
-| passed with no cut narration | 30/40 (75%) | 39/40 (98%) |
-| median time of a passing case | 37 s (lessons 25–288 s) | 9 s |
+| passed | 37/42 (88%) | 41/42 (98%) |
+| passed with no cut narration | 32/42 (76%) | 41/42 (98%) |
+| median time of a passing case | 37 s (lessons 21–288 s) | 8 s |
 | cases with a reply cut at the token limit | 5 | 0 |
 
 - **Lessons with cut narration (5):** M02, M09, M11, RB-share, CH-zh-02. Each one checked by hand is a real cut. For
@@ -108,7 +108,7 @@ top_k 20`, thinking off, concurrency 2. Full output is in
   - IM-05 (an unreadable page) was answered with clarify. This is the case that is impossible without the `nullable`
     translation.
   - All selection and teaching cases passed, including the review that catches a real slip.
-  - Route B components, which were new to this model, passed 10 of 11.
+  - Route B components, which were new to this model, passed 12 of 13.
 
 On the bar proposed above, this configuration does not qualify, because lessons ship with cut narration. The earlier
 test found that thinking mode removes the cut narration, at 4–25 minutes per lesson.

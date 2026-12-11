@@ -4,15 +4,15 @@ Coach 0.43.0, tier full, started 2026-12-11T16:38:01.375Z.
 
 | | this run | baseline |
 |---|---|---|
-| passed | 87/88 (99%) | - |
-| passed with no cut narration | 87 | - |
+| passed | 90/91 (99%) | - |
+| passed with no cut narration | 90 | - |
 | median time of a passing case | 8 s | - |
 | calls cut at the token limit (cases) | 0 | - |
 
 | group | cases | passed | cut narration | median time |
 |---|---|---|---|---|
 | legacy-component | 29 | 28 | 0 | 9 s |
-| route-b-component | 23 | 23 | 0 | 9 s |
+| route-b-component | 26 | 26 | 0 | 9 s |
 | board-writing | 12 | 12 | 0 | 10 s |
 | image-lesson | 10 | 10 | 0 | 7 s |
 | selection | 7 | 7 | 0 | 2 s |
