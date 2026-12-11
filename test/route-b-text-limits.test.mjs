@@ -28,8 +28,9 @@ test("every route B text input with an OLL length states it in its schema and it
       stated += 1;
     }
   }
-  // The free list (handoff text-limits-2026-12-11/LIST.md) counted 45 such inputs in 22 components; each is stated.
-  assert.equal(stated, 45);
+  // The free list (handoff text-limits-2026-12-11/LIST.md) counted 45 such inputs in 22 components; Phase 2B-6b's
+  // measuring tools add 6 (the ruler's label, second_label and title, the scale's title, the protractor's name and title).
+  assert.equal(stated, 51);
 });
 
 test("a component's other parameters keep their schema: no length on a number, choice or written number", () => {

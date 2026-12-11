@@ -8939,21 +8939,21 @@ function geometryLineCircleCrossing(ends, center, radius, side, ray = false) {
   if (!(length2 > 1e-12))
     return void 0;
   const [ux, uy] = [dx / length2, dy / length2];
-  const along = (center[0] - ax) * ux + (center[1] - ay) * uy;
-  const [fx, fy] = [ax + along * ux - center[0], ay + along * uy - center[1]];
+  const along2 = (center[0] - ax) * ux + (center[1] - ay) * uy;
+  const [fx, fy] = [ax + along2 * ux - center[0], ay + along2 * uy - center[1]];
   const h2 = radius * radius - (fx * fx + fy * fy);
   if (h2 < -1e-9 * Math.max(radius * radius, fx * fx + fy * fy))
     return void 0;
   const half = Math.sqrt(Math.max(0, h2));
   let t;
   if (ray) {
-    const ahead = 1e-6 * Math.max(1, radius, Math.abs(along));
-    const found = [along - half, along + half].find((each) => each > ahead);
+    const ahead = 1e-6 * Math.max(1, radius, Math.abs(along2));
+    const found = [along2 - half, along2 + half].find((each) => each > ahead);
     if (found === void 0)
       return void 0;
     t = found;
   } else {
-    t = along + (side === "back" ? -1 : 1) * half;
+    t = along2 + (side === "back" ? -1 : 1) * half;
   }
   return [ax + t * ux, ay + t * uy];
 }
@@ -13511,8 +13511,8 @@ function planPartWholeBar(picture) {
   const note = picture.given === "whole_and_part" ? { x: 0, y, width: TAPE_WIDTH, height: TAPE_TEXT_ROW } : void 0;
   if (note)
     y += note.height;
-  const facts23 = Array.from({ length: picture.parts.length === 2 ? 4 : 1 }, (_, index) => ({ x: 0, y: y + index * 30, width: TAPE_WIDTH, height: 30 }));
-  return { picture: "part_whole", layout: "bar", width: TAPE_WIDTH, height: y + facts23.length * 30 + 6, whole: whole7, parts, widened, ...note ? { note } : {}, facts: facts23 };
+  const facts26 = Array.from({ length: picture.parts.length === 2 ? 4 : 1 }, (_, index) => ({ x: 0, y: y + index * 30, width: TAPE_WIDTH, height: 30 }));
+  return { picture: "part_whole", layout: "bar", width: TAPE_WIDTH, height: y + facts26.length * 30 + 6, whole: whole7, parts, widened, ...note ? { note } : {}, facts: facts26 };
 }
 var cellText = (value2) => value2 === null ? "?" : amountText(value2);
 var FACTOR_FONT = 16;
@@ -14917,10 +14917,10 @@ function readField(raw, unit5, fail4, at2) {
     return void 0;
   if (typeof raw === "number")
     return { value: exactOf(raw, unit5), unit: unit5, held: true };
-  const read3 = readWrittenNumber(raw);
-  if ("problem" in read3)
-    fail4(at2, read3.problem);
-  return read3;
+  const read6 = readWrittenNumber(raw);
+  if ("problem" in read6)
+    fail4(at2, read6.problem);
+  return read6;
 }
 function readLineNumbers(args, fields, fail4, at2) {
   const unit5 = unitOf3(args.unit);
@@ -14934,18 +14934,18 @@ function readLineNumbers(args, fields, fail4, at2) {
         continue;
       out[name] = rows;
       rows.forEach((row, index) => {
-        const read3 = readField(row[inner], unit5, fail4, `${at2}/${name}/${index}/${inner}`);
-        if (read3)
+        const read6 = readField(row[inner], unit5, fail4, `${at2}/${name}/${index}/${inner}`);
+        if (read6)
           places.push({ set: (value2) => {
             row[inner] = value2;
-          }, read: read3 });
+          }, read: read6 });
       });
     } else {
-      const read3 = readField(args[name], unit5, fail4, `${at2}/${name}`);
-      if (read3)
+      const read6 = readField(args[name], unit5, fail4, `${at2}/${name}`);
+      if (read6)
         places.push({ set: (value2) => {
           out[name] = value2;
-        }, read: read3 });
+        }, read: read6 });
     }
   }
   const line = lineUnitOf(places.map((place5) => place5.read));
@@ -14964,8 +14964,8 @@ function readRowNumbers(args, rowsName, field, fail4, at2) {
   return {
     ...args,
     [rowsName]: args[rowsName].map((row, index) => {
-      const read3 = readField(row[field], unitOf3(row.unit), fail4, `${at2}/${rowsName}/${index}/${field}`);
-      return read3 && !read3.held ? { ...row, [field]: valueOf2(read3.value), unit: read3.unit.text } : row;
+      const read6 = readField(row[field], unitOf3(row.unit), fail4, `${at2}/${rowsName}/${index}/${field}`);
+      return read6 && !read6.held ? { ...row, [field]: valueOf2(read6.value), unit: read6.unit.text } : row;
     })
   };
 }
@@ -16432,12 +16432,489 @@ var CLOCK_COMPONENT = {
   valueText
 };
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/measure-common.js
+var MEASURE_PLUGIN_VERSION = "0.24.0";
+var MARKS = [
+  ["fl oz", ["fl oz", "fl. oz.", "fl. oz", "fluid ounces", "fluid ounce", "\u6DB2\u91CF\u76CE\u53F8"]],
+  ["cm", ["cm", "centimeters", "centimetres", "centimeter", "centimetre", "\u5398\u7C73", "\u516C\u5206"]],
+  ["mm", ["mm", "millimeters", "millimetres", "millimeter", "millimetre", "\u6BEB\u7C73"]],
+  ["in", ["in", "in.", "inches", "inch", '"', "\u2033", "\u82F1\u5BF8"]],
+  ["ml", ["ml", "mL", "milliliters", "millilitres", "milliliter", "millilitre", "\u6BEB\u5347"]],
+  ["L", ["l", "L", "liters", "litres", "liter", "litre", "\u5347"]],
+  ["cup", ["cups", "cup", "\u676F"]],
+  ["kg", ["kg", "kilograms", "kilogram", "\u5343\u514B", "\u516C\u65A4"]],
+  ["g", ["g", "grams", "gram", "\u514B"]],
+  ["lb", ["lb", "lbs", "pounds", "pound", "\u78C5"]],
+  ["oz", ["oz", "ounces", "ounce", "\u76CE\u53F8"]],
+  ["\xB0C", ["\xB0C", "\xB0 C", "\u2103", "degrees Celsius", "\u6444\u6C0F\u5EA6"]],
+  ["\xB0F", ["\xB0F", "\xB0 F", "\u2109", "degrees Fahrenheit", "\u534E\u6C0F\u5EA6"]],
+  ["N", ["N", "newtons", "newton", "\u725B\u987F", "\u725B"]],
+  ["\xB0", ["\xB0", "degrees", "degree", "\u5EA6"]]
+];
+var SPELLINGS = MARKS.flatMap(([mark, spellings]) => spellings.map((spelling) => [mark, spelling])).sort((a, b) => b[1].length - a[1].length);
+function readMeasure(raw, marks) {
+  const how = "write the number as the question writes it, such as 3, 10.5 or 2 3/8";
+  if (typeof raw === "number")
+    return Number.isFinite(raw) ? { value: raw } : { problem: how };
+  if (typeof raw !== "string" || !raw.trim())
+    return { problem: how };
+  let text6 = raw.trim();
+  let mark;
+  for (const [name, spelling] of SPELLINGS) {
+    const caseless = spelling.length > 1 && /^[a-z]/iu.test(spelling) && spelling !== "mL";
+    const ends = caseless ? text6.toLowerCase().endsWith(spelling.toLowerCase()) : text6.endsWith(spelling);
+    if (!ends)
+      continue;
+    const rest = text6.slice(0, text6.length - spelling.length);
+    if (/[a-z]$/iu.test(spelling) && /[a-z]$/iu.test(rest.trimEnd()))
+      continue;
+    text6 = rest.trim();
+    mark = name;
+    break;
+  }
+  const read6 = readWrittenNumber(text6);
+  if ("problem" in read6)
+    return { problem: `"${raw}" is not a number as written: ${how}` };
+  const value2 = valueOf2(read6.value);
+  return mark === void 0 ? { value: value2 } : { value: value2, mark, foreign: !marks.includes(mark) };
+}
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/scale-plan.js
+var STRAIGHT_LENGTH = 420;
+var numberWidth = (text6, size) => text6.length * size * 0.62;
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/scale-reading-component.js
+var SCALE_READING_COMPONENT_ID = "math/scale_reading";
+var SCALE_READING_COMPONENT_FEATURE = "plugin:math/scale-reading@1";
+var SCALES = {
+  jug_ml: { instrument: "jug", unit: "ml" },
+  jug_l: { instrument: "jug", unit: "L" },
+  jug_cup: { instrument: "jug", unit: "cup" },
+  jug_fl_oz: { instrument: "jug", unit: "fl oz" },
+  dial_g: { instrument: "dial", unit: "g" },
+  dial_kg: { instrument: "dial", unit: "kg" },
+  dial_lb: { instrument: "dial", unit: "lb" },
+  dial_oz: { instrument: "dial", unit: "oz" },
+  thermometer_c: { instrument: "thermometer", unit: "\xB0C" },
+  thermometer_f: { instrument: "thermometer", unit: "\xB0F" },
+  straight_g: { instrument: "straight", unit: "g" },
+  straight_kg: { instrument: "straight", unit: "kg" },
+  straight_lb: { instrument: "straight", unit: "lb" },
+  straight_oz: { instrument: "straight", unit: "oz" },
+  straight_n: { instrument: "straight", unit: "N" }
+};
+var SCALE_CHOICES = Object.keys(SCALES);
+var SECOND_UNIT = {
+  ml: "fl oz",
+  "fl oz": "ml",
+  L: "cup",
+  cup: "L",
+  g: "oz",
+  oz: "g",
+  kg: "lb",
+  lb: "kg",
+  "\xB0C": "\xB0F",
+  "\xB0F": "\xB0C",
+  N: void 0
+};
+var BASE = {
+  ml: 1,
+  L: 1e3,
+  cup: 236.5882365,
+  "fl oz": 29.5735295625,
+  g: 1,
+  kg: 1e3,
+  lb: 453.59237,
+  oz: 28.349523125
+};
+function convertMeasure(value2, from, to) {
+  if (from === to)
+    return value2;
+  if (from === "\xB0C" && to === "\xB0F")
+    return value2 * 9 / 5 + 32;
+  if (from === "\xB0F" && to === "\xB0C")
+    return (value2 - 32) * 5 / 9;
+  return value2 * BASE[from] / BASE[to];
+}
+var QUESTIONS2 = ["reading", "change"];
+var LIMIT = { min: -1e3, max: 1e5 };
+var SIGNATURE22 = [
+  { name: "question", meaning: "what the question asks: reading (one level or pointer; reading it is the question) or change (two readings, before and after; the change between them is the question)", type: "choice", required: true, allowed: { choices: QUESTIONS2 }, access: "hidden" },
+  { name: "scale", meaning: "the instrument and its unit, as the question has them: a measuring jug (jug_ml, jug_l, jug_cup, jug_fl_oz), a dial scale (dial_g, dial_kg, dial_lb, dial_oz), a thermometer (thermometer_c, thermometer_f) or a straight scale such as a spring balance or forcemeter (straight_g, straight_kg, straight_lb, straight_oz, straight_n)", type: "choice", required: true, allowed: { choices: SCALE_CHOICES }, access: "hidden" },
+  { name: "reading", meaning: "the reading, as the question writes it (250, 1.5, \u22125); for change, the first (before) reading", type: "exact", required: true, allowed: LIMIT, access: "adjustable" },
+  { name: "second", meaning: "for change, the second (after) reading, as the question writes it", type: "exact", required: false, allowed: LIMIT, access: "adjustable", required_when: { parameter: "question", equals: "change" } },
+  { name: "from", meaning: "where the scale starts, only when the question says so", type: "exact", required: false, allowed: LIMIT, access: "hidden" },
+  { name: "to", meaning: "where the scale ends, only when the question says so", type: "exact", required: false, allowed: LIMIT, access: "hidden" },
+  { name: "interval", meaning: "how much one mark is, only when the question says so (each mark is 20 ml)", type: "exact", required: false, allowed: { min: -LIMIT.max, max: LIMIT.max }, access: "hidden" },
+  { name: "second_scale", meaning: "a second unit beside the first (ml beside fl oz, kg beside lb, \xB0C beside \xB0F)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "reveal", meaning: "the answer shown: reading writes the reading; change writes how much it went up or down. Off, it is ?", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "title", meaning: "the instrument's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
+  // The program's (§2, §8): whether a reading was written with a unit mark the card does not write.
+  { name: "mark_note", meaning: "the program's: foreign_mark when a number was written with a unit mark the card does not write", type: "choice", required: false, default: "", allowed: { choices: ["", "foreign_mark"] }, access: "hidden", program: true }
+];
+var NUMBERS = ["reading", "second", "from", "to", "interval"];
+var scaleOf = (args) => SCALES[String(args.scale)] ?? SCALES.jug_ml;
+var questionOf2 = (args) => args.question === "change" ? "change" : "reading";
+var numberOf3 = (value2) => typeof value2 === "number" && Number.isFinite(value2) ? value2 : void 0;
+var marksOf = (args) => {
+  const { instrument, unit: unit5 } = scaleOf(args);
+  return instrument === "thermometer" ? [unit5, "\xB0"] : [unit5];
+};
+function measureText(value2) {
+  const rounded = Math.round(value2 * 1e3) / 1e3;
+  const text6 = String(Object.is(rounded, -0) ? 0 : rounded);
+  return text6.startsWith("-") ? `\u2212${text6.slice(1)}` : text6;
+}
+function scaleAmountText(value2, unit5) {
+  const unitText = unit5 === "cup" ? Math.abs(value2) === 1 ? "cup" : "cups" : unit5;
+  return `${measureText(value2)} ${unitText}`;
+}
+function read2(args, fail4, at2) {
+  const out = { ...args };
+  const marks = marksOf(args);
+  let foreign = false;
+  for (const name of NUMBERS) {
+    const value2 = args[name];
+    if (typeof value2 !== "string")
+      continue;
+    const measure = readMeasure(value2, marks);
+    if ("problem" in measure)
+      fail4(`${at2}/${name}`, `'${name}' is ${measure.problem}`);
+    out[name] = measure.value;
+    if (measure.foreign)
+      foreign = true;
+  }
+  if (foreign)
+    out.mark_note = "foreign_mark";
+  return out;
+}
+var tidy5 = (value2) => Number(value2.toPrecision(12));
+function niceAtLeast2(value2) {
+  if (!(value2 > 0))
+    return 1;
+  const power2 = Math.floor(Math.log10(value2));
+  for (const exponent of [power2 - 1, power2, power2 + 1]) {
+    for (const leading of [1, 2, 5]) {
+      const nice = tidy5(leading * 10 ** exponent);
+      if (nice >= value2 - 1e-12)
+        return nice;
+    }
+  }
+  return tidy5(10 ** (power2 + 2));
+}
+var isNice = (value2) => {
+  const power2 = Math.floor(Math.log10(value2) + 1e-9);
+  return [1, 2, 5].includes(tidy5(value2 / 10 ** power2));
+};
+var MULTIPLES = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5];
+var coarser = (step, span3, count) => tidy5(step * (MULTIPLES.find((k) => span3 / (step * k) <= count + 1e-9) ?? MULTIPLES[MULTIPLES.length - 1]));
+var finestMark = (label2, span3) => [label2 / 10, label2 / 5, label2 / 2, label2].map(tidy5).filter((each) => each > 0 && isNice(each)).find((each) => span3 / each <= PROGRAM_MARKS + 1e-9) ?? label2;
+var FINEST = 1e-3;
+var SCALE_MOST_MARKS = 50;
+var PROGRAM_MARKS = 20;
+var LABELS = 10;
+var NOTE_RECORDS = {
+  from_after_to: { field: "range", reason: "the scale's start was after its end: the two are swapped" },
+  range_extended: { field: "range", reason: "a reading is past the range the question gives: the scale is longer" },
+  interval_unused: { field: "interval", reason: "the interval does not fit the scale: the program's marks are drawn" },
+  interval_thinned: { field: "interval", reason: `the interval makes more than ${SCALE_MOST_MARKS} marks: only its multiples are drawn` },
+  below_zero: { field: "range", reason: "a reading below 0: the scale runs below 0, the reading as written" },
+  no_second_scale: { field: "second_scale", reason: "newtons have no second unit: none is drawn" },
+  foreign_mark: { field: "reading", reason: "a unit mark the card does not write: the number is read alone" },
+  lesson_extended: { field: "range", reason: "the lesson set a reading past the scale: the scale is longer" }
+};
+function planScaleRange(input) {
+  const notes = [];
+  const readings = input.readings.length ? input.readings : [0];
+  let from = input.from, to = input.to;
+  if (from !== void 0 && to !== void 0 && from > to) {
+    [from, to] = [to, from];
+    notes.push("from_after_to");
+  }
+  const low = Math.min(...readings), high = Math.max(...readings);
+  if (!input.thermometer && low < 0)
+    notes.push("below_zero");
+  const extendLow = from !== void 0 && low < from, extendHigh = to !== void 0 && high > to;
+  if (extendLow || extendHigh)
+    notes.push("range_extended");
+  let lo = Math.min(from ?? Math.min(0, low), low);
+  let hi = Math.max(to ?? Math.max(high, 0, input.thermometer && low < 0 ? -low : 0), high);
+  if (hi - lo <= 1e-12)
+    hi = lo + (input.interval && input.interval > 0 ? input.interval : niceAtLeast2(Math.max(Math.abs(lo), 1)));
+  let interval = input.interval;
+  if (interval !== void 0 && (!(interval > 0) || interval > hi - lo + 1e-9)) {
+    interval = void 0;
+    notes.push("interval_unused");
+  }
+  const ends = (step) => {
+    let a = lo, b = hi;
+    if (from === void 0 || extendLow) {
+      const rounded = tidy5(Math.floor(lo / step + 1e-9) * step);
+      a = rounded === tidy5(lo) && from === void 0 && Math.abs(lo - low) < 1e-9 && low < 0 ? tidy5(rounded - step) : rounded;
+    }
+    if (to === void 0 || extendHigh) {
+      const rounded = tidy5(Math.ceil(hi / step - 1e-9) * step);
+      b = rounded === tidy5(hi) && to === void 0 && Math.abs(hi - high) < 1e-9 && high > 0 ? tidy5(rounded + step) : rounded;
+    }
+    return { a, b };
+  };
+  const span0 = hi - lo;
+  const choices = [];
+  const steps2 = interval !== void 0 ? MULTIPLES.map((k) => tidy5(interval * k)) : (() => {
+    const out = [];
+    for (let step = Math.max(FINEST, niceAtLeast2(span0 / 12)); step <= niceAtLeast2(span0 / 2.5) + 1e-12; step = niceAtLeast2(step * 1.01))
+      out.push(step);
+    return out;
+  })();
+  for (const step of steps2) {
+    const { a, b } = ends(step);
+    const numbers = (b - a) / step + 1;
+    if (numbers < 4 - 1e-9 || numbers > 11 + 1e-9)
+      continue;
+    const marks = interval !== void 0 ? [interval] : [step / 10, step / 5, step / 2, step].map(tidy5).filter((each) => each >= FINEST - 1e-12 && isNice(each));
+    const mark2 = marks.find((each) => (b - a) / each <= 25 + 1e-9 || interval !== void 0);
+    if (mark2 !== void 0)
+      choices.push({ label: step, mark: mark2, a, b });
+  }
+  const best = choices.reduce((kept, each) => !kept || each.mark < kept.mark - 1e-12 || Math.abs(each.mark - kept.mark) < 1e-12 && each.b - each.a < kept.b - kept.a - 1e-12 ? each : kept, void 0) ?? (() => {
+    const step = interval !== void 0 ? coarser(interval, span0, LABELS) : Math.max(FINEST, niceAtLeast2(span0 / 8));
+    const { a, b } = ends(step);
+    return { label: step, mark: interval ?? step, a, b };
+  })();
+  let label2 = best.label, mark = best.mark;
+  lo = best.a;
+  hi = best.b;
+  const span3 = hi - lo;
+  let given;
+  if (interval !== void 0 && span3 / mark > SCALE_MOST_MARKS + 1e-9) {
+    mark = coarser(interval, span3, SCALE_MOST_MARKS);
+    label2 = coarser(mark, span3, LABELS);
+    notes.push("interval_thinned");
+    given = interval;
+  }
+  return { from: tidy5(lo), to: tidy5(hi), mark: tidy5(mark), label: tidy5(label2), ...given !== void 0 ? { given } : {}, notes };
+}
+function scaleMarks(range) {
+  const marks = [];
+  const count = Math.floor((range.to - range.from) / range.mark + 1e-9);
+  for (let at2 = 0; at2 <= count; at2 += 1)
+    marks.push(tidy5(range.from + at2 * range.mark));
+  if (Math.abs(marks[marks.length - 1] - range.to) > 1e-9)
+    marks.push(range.to);
+  return marks;
+}
+function scaleLabels(range) {
+  const labels = scaleMarks(range).filter((value2) => {
+    const steps2 = (value2 - range.from) / range.label;
+    return Math.abs(steps2 - Math.round(steps2)) < 1e-6;
+  });
+  if (!labels.some((value2) => Math.abs(value2 - range.to) < range.label / 2 - 1e-9))
+    labels.push(range.to);
+  return labels;
+}
+function marksAround(range, value2) {
+  const steps2 = (value2 - range.from) / range.mark;
+  if (Math.abs(steps2 - Math.round(steps2)) < 1e-6)
+    return void 0;
+  const below = tidy5(range.from + Math.floor(steps2) * range.mark);
+  return { below, above: tidy5(Math.min(range.to, below + range.mark)) };
+}
+var readingsOf = (args) => [numberOf3(args.reading), questionOf2(args) === "change" ? numberOf3(args.second) : void 0].filter((each) => each !== void 0);
+var rangeInputOf = (args) => ({
+  readings: readingsOf(args),
+  from: numberOf3(args.from),
+  to: numberOf3(args.to),
+  interval: numberOf3(args.interval),
+  thermometer: scaleOf(args).instrument === "thermometer"
+});
+var rangeOf = (frame) => typeof frame.from === "number" && typeof frame.to === "number" && typeof frame.mark === "number" ? { from: frame.from, to: frame.to, mark: frame.mark, label: typeof frame.label === "number" ? frame.label : frame.mark, ...typeof frame.given === "number" ? { given: frame.given } : {}, notes: Array.isArray(frame.notes) ? frame.notes : [] } : void 0;
+var drawsSecond = (args) => args.second_scale === true && SECOND_UNIT[scaleOf(args).unit] !== void 0;
+function settle22(args, previous, lesson) {
+  const own = lesson ?? args;
+  const input = rangeInputOf(own);
+  const kept = previous ? rangeOf(previous) : void 0;
+  let range = planScaleRange(input);
+  const notes = new Set(range.notes);
+  if (kept) {
+    const readings = input.readings;
+    if (readings.every((value2) => value2 >= kept.from - 1e-9 && value2 <= kept.to + 1e-9))
+      range = { ...kept, notes: [] };
+    else {
+      range = planScaleRange({ ...input, from: kept.from, to: kept.to, interval: input.interval });
+      notes.delete("range_extended");
+      notes.add("lesson_extended");
+    }
+  }
+  if (own.mark_note === "foreign_mark")
+    notes.add("foreign_mark");
+  if (own.second_scale === true && SECOND_UNIT[scaleOf(own).unit] === void 0)
+    notes.add("no_second_scale");
+  const before = new Set(kept?.notes ?? []);
+  const records = [];
+  for (const note of notes) {
+    if (before.has(note) || note === "range_extended" && before.has("lesson_extended"))
+      continue;
+    records.push({ field: NOTE_RECORDS[note].field, from: {}, to: { note }, reason: NOTE_RECORDS[note].reason });
+  }
+  const all2 = [.../* @__PURE__ */ new Set([...before, ...notes])];
+  return {
+    frame: { from: range.from, to: range.to, mark: range.mark, label: range.label, ...range.given !== void 0 ? { given: range.given } : {}, notes: all2 },
+    records
+  };
+}
+function limits22(args, frame, address) {
+  const name = address.parameter.name;
+  if (name === "reveal")
+    return { type: "boolean" };
+  if (name !== "reading" && !(name === "second" && questionOf2(args) === "change"))
+    return void 0;
+  const range = rangeOf(frame) ?? planScaleRange(rangeInputOf(args));
+  return { type: "number", min: range.from, max: range.to, step: tidy5(range.mark / 2) };
+}
+function secondScaleMarks(range, unit5, other) {
+  const lo = convertMeasure(range.from, unit5, other), hi = convertMeasure(range.to, unit5, other);
+  const span3 = hi - lo;
+  const label2 = niceAtLeast2(span3 / 8);
+  const mark = finestMark(label2, span3);
+  const marks = [];
+  for (let value2 = tidy5(Math.ceil(lo / mark - 1e-9) * mark); value2 <= hi + 1e-9; value2 = tidy5(value2 + mark)) {
+    marks.push({ at: convertMeasure(value2, other, unit5), value: value2, numbered: Math.abs(value2 / label2 - Math.round(value2 / label2)) < 1e-6 });
+  }
+  return marks;
+}
+function roomyLabels(values, range, size) {
+  const kept = /* @__PURE__ */ new Set();
+  if (values.length < 2) {
+    values.forEach((value2) => kept.add(value2));
+    return kept;
+  }
+  const scale2 = STRAIGHT_LENGTH / (range.to - range.from);
+  const width = Math.max(...values.map((value2) => numberWidth(measureText(value2), size))) + 10;
+  const spacing = Math.min(...values.slice(1).map((value2, at2) => (value2 - values[at2]) * scale2));
+  const every = [1, 2, 5, 10, 20, 50].find((k) => spacing * k >= width) ?? 100;
+  let last = -Infinity;
+  values.forEach((value2, at2) => {
+    if (at2 % every === 0) {
+      kept.add(value2);
+      last = value2;
+    }
+  });
+  const end = values[values.length - 1];
+  if (!kept.has(end) && (end - last) * scale2 >= width)
+    kept.add(end);
+  return kept;
+}
+function deriveScale(args, frame) {
+  const { instrument, unit: unit5 } = scaleOf(args);
+  const question = questionOf2(args);
+  const range = rangeOf(frame) ?? planScaleRange(rangeInputOf(args));
+  const reading = numberOf3(args.reading) ?? 0;
+  const second = numberOf3(args.second) ?? reading;
+  const other = SECOND_UNIT[unit5];
+  const hidden = args.reveal === false;
+  let labels = scaleLabels(range);
+  let secondMarks = drawsSecond(args) && other ? secondScaleMarks(range, unit5, other) : void 0;
+  if (instrument === "straight") {
+    const kept = roomyLabels(labels, range, 15);
+    labels = labels.filter((value2) => kept.has(value2));
+    if (secondMarks) {
+      const keptSecond = roomyLabels(secondMarks.filter((mark) => mark.numbered).map((mark) => mark.value), { from: convertMeasure(range.from, unit5, other), to: convertMeasure(range.to, unit5, other) }, 12);
+      secondMarks = secondMarks.map((mark) => ({ ...mark, numbered: mark.numbered && keptSecond.has(mark.value) }));
+    }
+  }
+  return {
+    picture: "scale",
+    instrument,
+    question,
+    unit: unit5,
+    from: range.from,
+    to: range.to,
+    marks: scaleMarks(range),
+    labels,
+    level: question === "change" ? second : reading,
+    ...question === "change" ? { before: reading } : {},
+    ...secondMarks && other ? { second: { unit: other, marks: secondMarks } } : {},
+    readout: question === "change" ? { hidden, change: { before: reading, after: second, difference: tidy5(second - reading) } } : { hidden, reading },
+    ...typeof args.title === "string" ? { label: args.title } : {}
+  };
+}
+function changeText(difference, unit5) {
+  if (Math.abs(difference) < 1e-9)
+    return scaleAmountText(0, unit5);
+  return `${difference > 0 ? "up" : "down"} ${scaleAmountText(Math.abs(difference), unit5)}`;
+}
+function otherUnitText(value2, unit5, other) {
+  const converted = convertMeasure(value2, unit5, other);
+  const places = Math.abs(converted) >= 100 ? 0 : Math.abs(converted) >= 10 ? 1 : 2;
+  return `\u2248 ${scaleAmountText(Number(converted.toFixed(places)), other)}`;
+}
+function facts21(args, frame) {
+  const { unit: unit5 } = scaleOf(args);
+  const range = rangeOf(frame) ?? planScaleRange(rangeInputOf(args));
+  const question = questionOf2(args);
+  const reading = numberOf3(args.reading) ?? 0;
+  const second = numberOf3(args.second);
+  const other = drawsSecond(args) ? SECOND_UNIT[unit5] : void 0;
+  const between = (name, value2, what) => {
+    const around = marksAround(range, value2);
+    return around ? [{ name, value: `${around.below}\u2013${around.above}`, text: `${scaleAmountText(around.below, unit5)} and ${scaleAmountText(around.above, unit5)}`, meaning: `the two marks ${what} lies between` }] : [];
+  };
+  const out = [
+    { name: "reading", value: reading, text: scaleAmountText(reading, unit5), meaning: question === "change" ? "the first (before) reading" : "the reading" }
+  ];
+  if (question === "change" && second !== void 0)
+    out.push({ name: "second", value: second, text: scaleAmountText(second, unit5), meaning: "the second (after) reading" });
+  const interval = range.given ?? range.mark;
+  out.push({ name: "interval", value: interval, text: scaleAmountText(interval, unit5), meaning: range.given !== void 0 ? `how much one mark is, as the question gives it (the card draws every ${scaleAmountText(range.mark, unit5)})` : "how much one mark is" });
+  out.push(...between("between", reading, question === "change" ? "the first reading" : "the reading"));
+  if (question === "change" && second !== void 0)
+    out.push(...between("between_second", second, "the second reading"));
+  out.push({ name: "range", value: `${range.from}\u2013${range.to}`, text: `${scaleAmountText(range.from, unit5)} to ${scaleAmountText(range.to, unit5)}`, meaning: "where the scale starts and ends" });
+  if (question === "change" && second !== void 0) {
+    const difference = tidy5(second - reading);
+    out.push({ name: "change", value: difference, text: changeText(difference, unit5), meaning: "the second reading take away the first: how much it went up or down" });
+  }
+  if (other) {
+    out.push({ name: "other_unit", value: tidy5(convertMeasure(reading, unit5, other)), text: otherUnitText(reading, unit5, other), meaning: `the ${question === "change" ? "first " : ""}reading in ${other}` });
+    if (question === "change" && second !== void 0)
+      out.push({ name: "other_unit_second", value: tidy5(convertMeasure(second, unit5, other)), text: otherUnitText(second, unit5, other), meaning: `the second reading in ${other}` });
+  }
+  return out;
+}
+function valueText2(args, _frame, address, value2) {
+  const name = address.parameter.name;
+  if (name !== "reading" && name !== "second")
+    return void 0;
+  if (name === "reading" && questionOf2(args) === "reading" && args.reveal === false)
+    return "?";
+  return scaleAmountText(numberOf3(value2) ?? 0, scaleOf(args).unit);
+}
+var SCALE_READING_COMPONENT = {
+  id: SCALE_READING_COMPONENT_ID,
+  major: 1,
+  feature: SCALE_READING_COMPONENT_FEATURE,
+  plugin: { id: "math", version: MEASURE_PLUGIN_VERSION },
+  meaning: "a measuring jug, dial scale, thermometer or straight scale with marked intervals, at one reading or two; the question reads it or finds the change between two readings",
+  signature: SIGNATURE22,
+  labels: { reading: "\u8BFB\u6570", "reading?question=change": "\u4E4B\u524D", second: "\u4E4B\u540E", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: () => true,
+  settle: settle22,
+  limits: limits22,
+  derive: (args, frame) => deriveScale(args, frame),
+  written: {
+    read: read2,
+    text: (args, path) => NUMBERS.includes(path) && numberOf3(args[path]) !== void 0 ? scaleAmountText(numberOf3(args[path]), scaleOf(args).unit) : void 0
+  },
+  facts: facts21,
+  valueText: valueText2
+};
+
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/time-line-component.js
 var TIME_LINE_COMPONENT_ID = "math/time_line";
 var TIME_LINE_COMPONENT_FEATURE = "plugin:math/time-line@1";
 var UNKNOWNS = ["end", "start", "duration"];
 var TIME_LINE_MAX_DURATION = DAY_MINUTES;
-var SIGNATURE22 = [
+var SIGNATURE23 = [
   { name: "unknown", meaning: "what the question asks for: end (the start and the time taken are given), start (the end and the time taken are given) or duration (the start and the end are given: how long)", type: "choice", required: true, allowed: { choices: UNKNOWNS }, access: "hidden" },
   { name: "start", meaning: "the start time, as the question writes it (2:45, 2:45 pm, 14:45)", type: "exact", required: false, allowed: { min: -DAY_MINUTES, max: 2 * DAY_MINUTES }, access: "adjustable", required_when: { parameter: "unknown", in: ["end", "duration"] } },
   { name: "end", meaning: "the end time, as the question writes it", type: "exact", required: false, allowed: { min: -DAY_MINUTES, max: 2 * DAY_MINUTES }, access: "adjustable", required_when: { parameter: "unknown", in: ["start", "duration"] } },
@@ -16455,7 +16932,7 @@ var SIGNATURE22 = [
 var unknownOf3 = (args) => UNKNOWNS.includes(String(args.unknown)) ? args.unknown : "end";
 var formatOf2 = (args) => args.format === "24" ? "24" : "12";
 var num = (value2, fallback = 0) => typeof value2 === "number" && Number.isFinite(value2) ? Math.round(value2) : fallback;
-function read2(args, fail4, at2) {
+function read3(args, fail4, at2) {
   const out = { ...args };
   const times4 = {};
   for (const name of ["start", "end"]) {
@@ -16561,7 +17038,7 @@ var lessonValues = (args) => {
   return [line.start, line.end];
 };
 var spanOf = (args) => args.span === "day" ? "day" : "times";
-function settle22(args, previous, lesson) {
+function settle23(args, previous, lesson) {
   const own = lesson ?? args;
   const values = lessonValues(own);
   const records = [];
@@ -16586,7 +17063,7 @@ function settle22(args, previous, lesson) {
   }
   return { frame: { ...frame, ...note ? { note } : {}, ...swapped ? { swapped: true } : {} }, records };
 }
-function limits22(args, frameJson, address) {
+function limits23(args, frameJson, address) {
   const frame = frameJson;
   const { min, max } = frame.range;
   const name = address.parameter.name;
@@ -16664,7 +17141,7 @@ function deriveTimeLine(args, frameJson) {
     caption: timeSentence(args, !reveal)
   };
 }
-function facts21(args) {
+function facts22(args) {
   const line = timeLineOf(args);
   const plain2 = (text6) => unmarkTimes(text6.replace(/ \{next_day\}/gu, " (next day)").replace(/ \{day_before\}/gu, " (the day before)"));
   const jumps = timeJumps(line.start, line.end, String(args.route ?? "next_hour"));
@@ -16677,7 +17154,7 @@ function facts21(args) {
     { name: "sentence", value: sentence, text: sentence, meaning: "the times as an addition or subtraction" }
   ];
 }
-function valueText2(args, _frame, address, value2) {
+function valueText3(args, _frame, address, value2) {
   const name = address.parameter.name;
   if (name === "duration")
     return writeDuration(num(value2));
@@ -16691,14 +17168,14 @@ var TIME_LINE_COMPONENT = {
   feature: TIME_LINE_COMPONENT_FEATURE,
   plugin: { id: "math", version: CLOCKS_COINS_PLUGIN_VERSION },
   meaning: "a time line from a start time to an end time with jumps to the next hour and then the minutes; given two of the start, the end and the time taken, the program works out the third",
-  signature: SIGNATURE22,
+  signature: SIGNATURE23,
   labels: { start: "\u5F00\u59CB", end: "\u7ED3\u675F", duration: "\u7ECF\u8FC7\u65F6\u95F4", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: () => true,
-  settle: settle22,
-  limits: limits22,
+  settle: settle23,
+  limits: limits23,
   derive: deriveTimeLine,
   written: {
-    read: read2,
+    read: read3,
     text: (args, path) => {
       if (path === "duration")
         return writeDuration(num(args.duration));
@@ -16707,15 +17184,15 @@ var TIME_LINE_COMPONENT = {
       return void 0;
     }
   },
-  facts: facts21,
-  valueText: valueText2
+  facts: facts22,
+  valueText: valueText3
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/coins-component.js
 var COINS_COMPONENT_ID = "math/coins";
 var COINS_COMPONENT_FEATURE = "plugin:math/coins@1";
 var CURRENCIES = ["USD", "CNY", "GBP"];
-var QUESTIONS2 = ["total", "make", "exchange", "change"];
+var QUESTIONS3 = ["total", "make", "exchange", "change"];
 var COINS_LIMITS = Object.freeze({ count: 50, rows: 8, amount: 1e5, paid: 1e5 });
 var pieces = (coins, notes) => [...coins.map((value2) => ({ value: value2, kind: "coin" })), ...notes.map((value2) => ({ value: value2, kind: "note" }))];
 var DENOMINATIONS = Object.freeze({
@@ -16726,8 +17203,8 @@ var DENOMINATIONS = Object.freeze({
 var valuesOf4 = (currency) => DENOMINATIONS[currency].map((each) => each.value);
 var changeValues = (currency) => valuesOf4(currency).filter((value2) => currency !== "USD" || value2 !== 50 && value2 !== 200);
 var COIN_VALUES = Object.freeze([...new Set(Object.values(DENOMINATIONS).flatMap((list4) => list4.map((each) => each.value)))].sort((a, b) => a - b));
-var SIGNATURE23 = [
-  { name: "question", meaning: "what the question asks: total (how much the coins make), make (an amount made from the coins given), exchange (one coin or note traded for smaller ones) or change (the change when an amount is paid for a price)", type: "choice", required: true, allowed: { choices: QUESTIONS2 }, access: "hidden" },
+var SIGNATURE24 = [
+  { name: "question", meaning: "what the question asks: total (how much the coins make), make (an amount made from the coins given), exchange (one coin or note traded for smaller ones) or change (the change when an amount is paid for a price)", type: "choice", required: true, allowed: { choices: QUESTIONS3 }, access: "hidden" },
   { name: "currency", meaning: "the money: USD (cents and dollars), CNY (\u5206, \u89D2 and \u5143) or GBP (pence and pounds)", type: "choice", required: true, allowed: { choices: CURRENCIES }, access: "hidden" },
   {
     name: "coins",
@@ -16750,7 +17227,7 @@ var SIGNATURE23 = [
   { name: "reveal", meaning: "the answer shown: the total (total), the coins after the trade (exchange), or the change and its coins (change); off, the total is ?, the coin is not yet traded, and the change is ? with its coins not yet given. For make, the amount the learner has put out is always written", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the picture's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
 ];
-var questionOf2 = (args) => QUESTIONS2.includes(String(args.question)) ? args.question : "total";
+var questionOf3 = (args) => QUESTIONS3.includes(String(args.question)) ? args.question : "total";
 var currencyOf = (args) => CURRENCIES.includes(String(args.currency)) ? args.currency : "USD";
 var whole5 = (value2, fallback = 0) => typeof value2 === "number" && Number.isFinite(value2) ? Math.round(value2) : fallback;
 var rowsOf10 = (args) => (Array.isArray(args.coins) ? args.coins : []).map((row) => ({ value: whole5(row.value), count: Math.max(0, whole5(row.count)) }));
@@ -16853,7 +17330,7 @@ function valid11(args) {
   return true;
 }
 function dependents6(args, changed) {
-  if (changed !== void 0 || questionOf2(args) !== "make" || typeof args.amount !== "number")
+  if (changed !== void 0 || questionOf3(args) !== "make" || typeof args.amount !== "number")
     return { args, records: [] };
   const currency = currencyOf(args);
   const rows = rowsOf10(args);
@@ -16867,11 +17344,11 @@ function dependents6(args, changed) {
   const coins = [...args.coins, { name: `r${rows.length + 1}`, value: added, count: 0 }];
   return { args: { ...args, coins }, records: [{ field: "coins", from: { values: have }, to: { values: [...have, added] }, reason: `the coins given could not make ${moneyText(amount2, currency)}: ${denominationText(added, currency)} added` }] };
 }
-function settle23(args, previous, lesson) {
+function settle24(args, previous, lesson) {
   const own = lesson ?? args;
   const records = [];
   const before = previous ?? {};
-  const question = questionOf2(own);
+  const question = questionOf3(own);
   const result = question === "change" ? change(whole5(own.price), whole5(own.paid), currencyOf(own)) : void 0;
   const kinds = question === "exchange" ? 1 : result ? Math.max(1, new Set(result.pieces).size) : rowsOf10(own).length;
   const columns = Math.max(kinds, typeof before.columns === "number" ? before.columns : 0);
@@ -16881,7 +17358,7 @@ function settle23(args, previous, lesson) {
     }
     return { frame: { columns, ...result.short ? { short: result.short } : {} }, records };
   }
-  if (questionOf2(own) === "exchange") {
+  if (questionOf3(own) === "exchange") {
     const result2 = trade(whole5(own.coin), whole5(own.into), currencyOf(own));
     if (result2.settled && before.settled !== result2.settled) {
       records.push({ field: "into", from: { into: whole5(own.into) }, to: { pieces: result2.pieces }, reason: result2.settled === "smallest" ? "there is no smaller coin or note" : "the coin it is traded into is not smaller: traded into the fewest smaller coins" });
@@ -16890,7 +17367,7 @@ function settle23(args, previous, lesson) {
   }
   return { frame: { columns }, records };
 }
-function limits23(_args, _frame, address) {
+function limits24(_args, _frame, address) {
   if (address.parameter.name === "reveal")
     return { type: "boolean" };
   if (address.row?.field.name === "count")
@@ -16900,7 +17377,7 @@ function limits23(_args, _frame, address) {
 var lookOf = (value2, currency) => DENOMINATIONS[currency].find((each) => each.value === value2)?.kind ?? "coin";
 function deriveCoins(args, frame) {
   const currency = currencyOf(args);
-  const question = questionOf2(args);
+  const question = questionOf3(args);
   const reveal = args.reveal !== false;
   const room2 = typeof frame.columns === "number" ? frame.columns : 1;
   const piece = (value2) => ({ value: value2, kind: lookOf(value2, currency), words: coinWords(value2, currency) });
@@ -16929,9 +17406,9 @@ function deriveCoins(args, frame) {
   }
   return { ...base, columns, total: { ...reveal ? { words: moneyWords(sum, currency) } : {}, hidden: !reveal } };
 }
-function facts22(args) {
+function facts23(args) {
   const currency = currencyOf(args);
-  const question = questionOf2(args);
+  const question = questionOf3(args);
   if (question === "exchange") {
     const coin = whole5(args.coin), into = whole5(args.into);
     const result = trade(coin, into, currency);
@@ -16974,9 +17451,9 @@ function changeFacts(price, paid, currency) {
   ];
 }
 function tap2(args, _frame, piece) {
-  if (questionOf2(args) === "exchange")
+  if (questionOf3(args) === "exchange")
     return piece.kind === "trade" ? { path: "reveal", value: args.reveal === false } : void 0;
-  if (questionOf2(args) === "change")
+  if (questionOf3(args) === "change")
     return void 0;
   const row = rowsOf10(args)[piece.place];
   if (!row)
@@ -16994,18 +17471,549 @@ var COINS_COMPONENT = {
   feature: COINS_COMPONENT_FEATURE,
   plugin: { id: "math", version: CLOCKS_COINS_PLUGIN_VERSION },
   meaning: "coins and notes of one currency in columns: counting a set, making an amount, trading a coin for smaller ones, or giving change, with the totals written",
-  signature: SIGNATURE23,
+  signature: SIGNATURE24,
   labels: { reveal: "\u5199\u51FA\u7B54\u6848", "reveal?question=exchange": "\u6362\u5F00", coins: "\u94B1", "coins.*@coin": "{label}", "coins.*@yuan": "{label}\u5143", "coins.*@jiao": "{label}\u89D2", "coins.*@fen": "{label}\u5206" },
   // A row is named by its coin, never with a measure word (§14): 25¢, $1, 50p and £2 as written in every language;
   // 1元, 5角 and 2分 in the host's words (1 yuan, 5 jiao, 2 fen).
   rowLabel: (args, parameter, index) => parameter === "coins" ? coinRowLabel(rowsOf10(args)[index]?.value ?? 0, currencyOf(args)) : void 0,
   valid: valid11,
   dependents: dependents6,
-  settle: settle23,
-  limits: limits23,
+  settle: settle24,
+  limits: limits24,
   derive: (args, frame) => deriveCoins(args, frame),
-  facts: facts22,
+  facts: facts23,
   tap: tap2
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/ruler-component.js
+var RULER_COMPONENT_ID = "math/ruler";
+var RULER_COMPONENT_FEATURE = "plugin:math/ruler@1";
+var QUESTIONS4 = ["length", "difference", "joined"];
+var RULERS = ["cm", "cm_mm", "in", "in_2", "in_4", "in_8", "in_16"];
+var TWO = ["difference", "joined"];
+var FAR = 1e4;
+var RULER_MARKS = {
+  cm: { unit: "cm", finest: 1 },
+  cm_mm: { unit: "cm", finest: 0.1 },
+  in: { unit: "in", finest: 1 },
+  in_2: { unit: "in", finest: 1 / 2 },
+  in_4: { unit: "in", finest: 1 / 4 },
+  in_8: { unit: "in", finest: 1 / 8 },
+  in_16: { unit: "in", finest: 1 / 16 }
+};
+var OWN_MARKS = { cm: ["cm"], in: ["in"] };
+var CM_PER_INCH = 2.54;
+var SIGNATURE25 = [
+  { name: "question", meaning: "what the question asks: length (one object: how long it is), difference (two objects: how much longer one is) or joined (two objects: how long they are laid end to end)", type: "choice", required: true, allowed: { choices: QUESTIONS4 }, access: "hidden" },
+  { name: "ruler", meaning: "the ruler: cm (centimetre marks), cm_mm (centimetres and millimetres), in (inch marks), in_2, in_4, in_8 or in_16 (inches in halves, quarters, eighths or sixteenths)", type: "choice", required: true, allowed: { choices: RULERS }, access: "hidden" },
+  { name: "start", meaning: "the mark the object starts at, as the question writes it (3, 0, 2 1/4); a ruler need not be read from 0", type: "exact", required: true, allowed: { min: -FAR, max: FAR }, access: "hidden" },
+  { name: "end", meaning: "the mark the object ends at, as the question writes it (10.5, 4 3/8)", type: "exact", required: true, allowed: { min: -FAR, max: FAR }, access: "hidden" },
+  { name: "label", meaning: "the object's name (pencil, ribbon)", type: "text", required: false, allowed: { max_length: 24 }, access: "hidden" },
+  { name: "second_start", meaning: "the mark the second object starts at", type: "exact", required: false, allowed: { min: -FAR, max: FAR }, access: "hidden", required_when: { parameter: "question", in: TWO } },
+  { name: "second_end", meaning: "the mark the second object ends at", type: "exact", required: false, allowed: { min: -FAR, max: FAR }, access: "hidden", required_when: { parameter: "question", in: TWO } },
+  { name: "second_label", meaning: "the second object's name", type: "text", required: false, allowed: { max_length: 24 }, access: "hidden" },
+  // The program's (§0.3): how far each object is moved along the ruler, the learner's Position sliders; before reveal,
+  // so the controls read Position, then Show answer.
+  { name: "shift", meaning: "the program's: how far the object is moved along the ruler from where the question puts it", type: "number", required: false, default: 0, allowed: { min: -2 * FAR, max: 2 * FAR }, access: "adjustable", program: true },
+  { name: "second_shift", meaning: "the program's: how far the second object is moved along the ruler", type: "number", required: false, default: 0, allowed: { min: -2 * FAR, max: 2 * FAR }, access: "adjustable", program: true },
+  { name: "broken", meaning: "a broken ruler: its left end broken off a whole unit before the object, so no 0 is seen", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "second_scale", meaning: "the other unit's marks along the ruler's other edge (inches beside centimetres, centimetres beside inches)", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "reveal", meaning: "the answer written under the ruler (and, for joined, the two objects laid end to end); off, the answer is ?", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "title", meaning: "the ruler's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
+  // The program's (§8): what reading the numbers noted.
+  { name: "mark_note", meaning: "the program's: foreign when a number was written with another unit's mark", type: "choice", required: false, default: "", allowed: { choices: ["", "foreign"] }, access: "hidden", program: true }
+];
+var questionOf4 = (args) => args.question === "difference" || args.question === "joined" ? args.question : "length";
+var kindOf = (args) => RULERS.includes(String(args.ruler)) ? args.ruler : "cm";
+var unitOfRuler = (args) => RULER_MARKS[kindOf(args)].unit;
+var num2 = (value2) => typeof value2 === "number" && Number.isFinite(value2) ? value2 : 0;
+var twoObjects = (args) => questionOf4(args) !== "length";
+function spanOf2(start, end) {
+  const a = num2(start), b = num2(end);
+  return { lo: Math.min(a, b), hi: Math.max(a, b), length: Math.abs(b - a), swapped: b < a };
+}
+function rulerObjects(args) {
+  const first = { ...spanOf2(args.start, args.end), shift: num2(args.shift), ...typeof args.label === "string" ? { label: args.label } : {} };
+  if (!twoObjects(args))
+    return [first];
+  return [first, { ...spanOf2(args.second_start, args.second_end), shift: num2(args.second_shift), ...typeof args.second_label === "string" ? { label: args.second_label } : {} }];
+}
+function rulerAnswer(args) {
+  const [first, second] = rulerObjects(args);
+  const question = questionOf4(args);
+  if (question === "difference")
+    return clean(Math.abs(first.length - second.length));
+  if (question === "joined")
+    return clean(first.length + second.length);
+  return clean(first.length);
+}
+var clean = (value2) => Math.round(value2 * 1e6) / 1e6;
+var gcd5 = (a, b) => b ? gcd5(b, a % b) : a;
+function measureNumber(value2, unit5) {
+  const v = clean(value2);
+  if (unit5 === "in") {
+    const sixteenths = v * 16;
+    if (Math.abs(sixteenths - Math.round(sixteenths)) < 1e-6) {
+      const total = Math.round(sixteenths), sign = total < 0 ? "\u2212" : "", abs2 = Math.abs(total);
+      const whole7 = Math.floor(abs2 / 16), rest = abs2 % 16;
+      if (!rest)
+        return `${sign}${whole7}`;
+      const d = gcd5(rest, 16);
+      return `${sign}${whole7 ? `${whole7} ` : ""}${rest / d}/${16 / d}`;
+    }
+  }
+  const text6 = String(Math.round(v * 1e3) / 1e3);
+  return text6.startsWith("-") ? `\u2212${text6.slice(1)}` : text6;
+}
+var rulerMeasureText = (value2, unit5) => `${measureNumber(value2, unit5)} ${unit5}`;
+function read4(args, fail4, at2) {
+  const out = { ...args };
+  const own = OWN_MARKS[unitOfRuler(args)];
+  let foreign = false;
+  for (const name of ["start", "end", "second_start", "second_end"]) {
+    const value2 = args[name];
+    if (typeof value2 !== "string")
+      continue;
+    const measure = readMeasure(value2, unitOfRuler(args) === "cm" ? [...own, "mm"] : own);
+    if ("problem" in measure)
+      fail4(`${at2}/${name}`, `'${name}' is ${measure.problem}`);
+    const read6 = measure;
+    out[name] = read6.mark === "mm" && unitOfRuler(args) === "cm" ? clean(read6.value / 10) : read6.value;
+    if (read6.foreign)
+      foreign = true;
+  }
+  if (foreign)
+    out.mark_note = "foreign";
+  return out;
+}
+function dependents7(args, changed) {
+  if (changed !== void 0)
+    return { args, records: [] };
+  const out = { ...args };
+  const records = [];
+  rulerObjects(args).forEach((object2, index) => {
+    const name = index ? "second_shift" : "shift";
+    if (object2.lo + object2.shift >= 0)
+      return;
+    const shift = clean(-object2.lo);
+    out[name] = shift;
+    records.push({ field: name, from: { [name]: object2.shift }, to: { [name]: shift }, reason: "the object started before 0: it is drawn from 0" });
+  });
+  return { args: out, records };
+}
+var STANDARD = { cm: [10, 15, 20, 30], in: [6, 12] };
+var RULER_DRAWN = 462;
+var MARK_GAP = 3;
+var LABEL_GAP = 30;
+var NICE2 = [1, 2, 5];
+function rulerTicks(kind, from, to) {
+  const { finest } = RULER_MARKS[kind];
+  const per = RULER_DRAWN / Math.max(1e-9, to - from);
+  const fine = [];
+  if (finest < 1)
+    for (let step = finest; step < 1 - 1e-9; step *= 2)
+      fine.push(step);
+  if (kind === "cm_mm")
+    fine.splice(0, fine.length, 0.1, 0.5);
+  let minor = 1;
+  const candidates = [...fine, ...wholeSteps()];
+  for (const step of candidates) {
+    if (step * per >= MARK_GAP - 1e-9) {
+      minor = step;
+      break;
+    }
+  }
+  let labels = 1;
+  for (const step of wholeSteps()) {
+    if (step * per >= LABEL_GAP - 1e-9 && step >= minor - 1e-9) {
+      labels = step;
+      break;
+    }
+  }
+  const medium = minor < 0.5 - 1e-9 && 0.5 * per >= MARK_GAP ? 0.5 : void 0;
+  return { minor, ...medium ? { medium } : {}, labels, thinned: minor > finest + 1e-9 };
+}
+function wholeSteps() {
+  const out = [];
+  for (let power2 = 1; power2 <= 1e5; power2 *= 10)
+    for (const n of NICE2)
+      out.push(n * power2);
+  return out;
+}
+function longEnd(kind, from, need) {
+  let to = Math.ceil(need - 1e-9);
+  for (let round2 = 0; round2 < 6; round2 += 1) {
+    const ticks = rulerTicks(kind, from, to);
+    const next = Math.ceil((need - 1e-9) / ticks.labels) * ticks.labels;
+    const end = next - need < ticks.minor - 1e-9 ? next + ticks.labels : next;
+    if (end === to)
+      break;
+    to = end;
+  }
+  return to;
+}
+function settle25(args, previous, lesson) {
+  const own = lesson ?? args;
+  const before = previous ?? {};
+  const records = [];
+  const unit5 = unitOfRuler(own);
+  const objects = rulerObjects(own);
+  const left = Math.min(...objects.map((object2) => object2.lo + object2.shift));
+  const right = Math.max(...objects.map((object2) => object2.hi + object2.shift));
+  const breakAt = Math.floor(left - 1 + 1e-9);
+  const brokenWanted = own.broken === true;
+  let from = brokenWanted && breakAt >= 1 ? breakAt : 0;
+  if (typeof before.from === "number")
+    from = Math.min(before.from, from);
+  const joined = questionOf4(own) === "joined" ? objects.reduce((sum, object2) => sum + object2.length, 0) : 0;
+  const need = Math.max(right + 1, from + joined);
+  const standard = STANDARD[unit5].find((length2) => length2 >= need - 1e-9);
+  let to = standard ?? longEnd(kindOf(own), from, need);
+  if (typeof before.to === "number")
+    to = Math.max(before.to, to);
+  const broken = brokenWanted && from >= 1;
+  const ticks = rulerTicks(kindOf(own), from, to);
+  const frame = { from, to, broken, minor: ticks.minor, labels: ticks.labels, ...ticks.medium ? { medium: ticks.medium } : {}, anchors: objects.map((object2) => object2.shift) };
+  const note = (flag2, record11) => {
+    frame[flag2] = true;
+    if (before[flag2] !== true)
+      records.push(record11);
+  };
+  objects.forEach((object2, index) => {
+    if (object2.swapped)
+      note(`swapped_${index}`, { field: index ? "second_end" : "end", from: { end: object2.lo }, to: { end: object2.hi }, reason: `the end was written before the start: drawn from ${rulerMeasureText(object2.lo, unit5)} to ${rulerMeasureText(object2.hi, unit5)}` });
+    if (object2.length === 0)
+      note(`point_${index}`, { field: index ? "second_end" : "end", from: { length: 0 }, to: { length: 0 }, reason: "the start and the end are the same mark: drawn as a line, length 0" });
+  });
+  if (own.mark_note === "foreign")
+    note("foreign", { field: "ruler", from: { ruler: kindOf(own) }, to: { ruler: kindOf(own) }, reason: `a number was written with another unit's mark: read as ${unit5}` });
+  if (brokenWanted && !broken)
+    note("whole", { field: "broken", from: { broken: true }, to: { broken: false }, reason: "the object starts within a unit of 0: the ruler is drawn whole, from 0" });
+  if (to > STANDARD[unit5][STANDARD[unit5].length - 1])
+    note("long", { field: "to", from: { to: STANDARD[unit5][STANDARD[unit5].length - 1] }, to: { to }, reason: "longer than a standard ruler: the ruler is lengthened" });
+  if (ticks.thinned)
+    note("thinned", { field: "minor", from: { minor: RULER_MARKS[kindOf(own)].finest }, to: { minor: ticks.minor }, reason: "the finest marks would be closer than 3 px: fewer are drawn; the lengths are exact" });
+  if (typeof before.to === "number" && (before.to !== to || before.from !== from))
+    records.push({ field: "to", from: { from: before.from, to: before.to }, to: { from, to }, reason: "the lesson moved an object past the ruler: the ruler is lengthened" });
+  return { frame, records };
+}
+function shiftLimits(args, frame, index) {
+  const objects = rulerObjects(args);
+  const object2 = objects[index];
+  if (!object2)
+    return void 0;
+  const from = num2(frame.from), to = num2(frame.to), step = num2(frame.minor) || RULER_MARKS[kindOf(args)].finest;
+  const anchor = Array.isArray(frame.anchors) && typeof frame.anchors[index] === "number" ? frame.anchors[index] : 0;
+  const below = Math.floor((anchor - (from - object2.lo)) / step + 1e-9);
+  const above = Math.floor((to - object2.hi - anchor) / step + 1e-9);
+  const min = clean(anchor - Math.max(0, below) * step), max = clean(anchor + Math.max(0, above) * step);
+  return max > min ? { min, max, step } : void 0;
+}
+function limits25(args, frame, address) {
+  const name = address.parameter.name;
+  if (name === "reveal")
+    return { type: "boolean" };
+  if (name === "shift") {
+    const range = shiftLimits(args, frame, 0);
+    return range ? { type: "number", ...range } : void 0;
+  }
+  if (name === "second_shift" && twoObjects(args)) {
+    const range = shiftLimits(args, frame, 1);
+    return range ? { type: "number", ...range } : void 0;
+  }
+  return void 0;
+}
+function secondScale(unit5, from, to) {
+  const other = unit5 === "cm" ? "in" : "cm";
+  const factor = unit5 === "cm" ? 1 / CM_PER_INCH : CM_PER_INCH;
+  const a = from * factor, b = to * factor;
+  const ticks = rulerTicks(other === "in" ? "in_8" : "cm_mm", a, b);
+  return { unit: other, from: a, to: b, minor: ticks.minor, ...ticks.medium ? { medium: ticks.medium } : {}, labels: ticks.labels };
+}
+function deriveRuler(args, frame) {
+  const question = questionOf4(args);
+  const unit5 = unitOfRuler(args);
+  const from = num2(frame.from), to = num2(frame.to) || 10;
+  const objects = rulerObjects(args);
+  const reveal = args.reveal !== false;
+  return {
+    picture: "ruler",
+    question,
+    unit: unit5,
+    from,
+    to,
+    broken: frame.broken === true,
+    minor: num2(frame.minor) || 1,
+    ...typeof frame.medium === "number" ? { medium: frame.medium } : {},
+    labels: num2(frame.labels) || 1,
+    ...args.second_scale === true ? { second: secondScale(unit5, from, to) } : {},
+    objects: objects.map((object2) => ({ from: clean(object2.lo + object2.shift), to: clean(object2.hi + object2.shift), ...object2.label ? { label: object2.label } : {} })),
+    ...question === "joined" ? { joined: { first: objects[0].length, second: objects[1].length, shown: reveal } } : {},
+    answer: { value: rulerAnswer(args), hidden: !reveal },
+    ...typeof args.title === "string" ? { label: args.title } : {}
+  };
+}
+function otherUnit(value2, unit5) {
+  const other = unit5 === "cm" ? "in" : "cm";
+  const converted = unit5 === "cm" ? value2 / CM_PER_INCH : value2 * CM_PER_INCH;
+  return `${String(Math.round(converted * 100) / 100)} ${other}`;
+}
+function facts24(args, frame) {
+  const unit5 = unitOfRuler(args);
+  const objects = rulerObjects(args);
+  const second = args.second_scale === true;
+  const out = [];
+  const minor = num2(frame.minor) || RULER_MARKS[kindOf(args)].finest;
+  objects.forEach((object2, index) => {
+    const prefix = index ? "second_" : "";
+    const name = object2.label ?? (index ? "the second object" : "the object");
+    const start = clean(object2.lo + object2.shift), end = clean(object2.hi + object2.shift);
+    out.push({ name: `${prefix}length`, value: clean(object2.length), text: rulerMeasureText(object2.length, unit5), meaning: `how long ${name} is (end \u2212 start)${second ? `; in the other unit ${otherUnit(object2.length, unit5)}` : ""}` }, { name: `${prefix}start`, value: start, text: rulerMeasureText(start, unit5), meaning: `the mark ${name} starts at` }, { name: `${prefix}end`, value: end, text: rulerMeasureText(end, unit5), meaning: `the mark ${name} ends at` }, { name: `${prefix}sentence`, value: `${measureNumber(end, unit5)} \u2212 ${measureNumber(start, unit5)} = ${rulerMeasureText(object2.length, unit5)}`, text: `${measureNumber(end, unit5)} \u2212 ${measureNumber(start, unit5)} = ${rulerMeasureText(object2.length, unit5)}`, meaning: `${name}'s length as end \u2212 start` });
+    const off = (mark) => Math.abs(mark / minor - Math.round(mark / minor)) > 1e-6;
+    if (off(start) || off(end)) {
+      const nearest = clean(Math.round(end / minor) * minor - Math.round(start / minor) * minor);
+      out.push({ name: `${prefix}nearest`, value: nearest, text: rulerMeasureText(nearest, unit5), meaning: `${name}'s length to the nearest mark (an end lies between two marks)` });
+    }
+  });
+  const question = questionOf4(args);
+  if (question === "difference")
+    out.push({ name: "difference", value: rulerAnswer(args), text: rulerMeasureText(rulerAnswer(args), unit5), meaning: "how much longer the longer object is" });
+  if (question === "joined")
+    out.push({ name: "joined", value: rulerAnswer(args), text: rulerMeasureText(rulerAnswer(args), unit5), meaning: "how long the two objects are laid end to end" });
+  return out;
+}
+function valueText4(args, _frame, address, value2) {
+  const name = address.parameter.name;
+  if (name !== "shift" && name !== "second_shift")
+    return void 0;
+  const object2 = rulerObjects(args)[name === "shift" ? 0 : 1];
+  if (!object2)
+    return void 0;
+  return rulerMeasureText(clean(object2.lo + num2(value2)), unitOfRuler(args));
+}
+var RULER_COMPONENT = {
+  id: RULER_COMPONENT_ID,
+  major: 1,
+  feature: RULER_COMPONENT_FEATURE,
+  plugin: { id: "math", version: MEASURE_PLUGIN_VERSION },
+  meaning: "a ruler in centimetres or inches with one or two objects laid along it; the question asks an object's length (from any starting mark), how much longer one is, or the two laid end to end",
+  signature: SIGNATURE25,
+  labels: { shift: "\u4F4D\u7F6E", second_shift: "\u4F4D\u7F6E 2", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: () => true,
+  dependents: dependents7,
+  settle: settle25,
+  limits: limits25,
+  derive: (args, frame) => deriveRuler(args, frame),
+  written: {
+    read: read4,
+    text: (args, path) => ["start", "end", "second_start", "second_end"].includes(path) && typeof args[path] === "number" ? rulerMeasureText(args[path], unitOfRuler(args)) : void 0
+  },
+  facts: facts24,
+  valueText: valueText4
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/protractor-component.js
+var PROTRACTOR_COMPONENT_ID = "math/protractor";
+var PROTRACTOR_COMPONENT_FEATURE = "plugin:math/protractor@1";
+var QUESTIONS5 = ["measure", "draw"];
+var SCALES2 = ["both", "one", "none"];
+var DEGREES = { min: 0, max: 360 };
+var HOW_TO = "write the angle in degrees as the question writes it, such as 35, 35\xB0 or 127.5";
+var SIGNATURE26 = [
+  { name: "question", meaning: "what the question asks: measure (the angle is drawn; reading the protractor is the question) or draw (the angle is given; the learner turns the second arm to it)", type: "choice", required: true, allowed: { choices: QUESTIONS5 }, access: "hidden" },
+  { name: "angle", meaning: "the angle in degrees, as the question writes it (35, 35\xB0, 250)", type: "exact", required: true, allowed: DEGREES, access: "adjustable" },
+  { name: "first_arm", meaning: "the arm the angle opens from: right (pointing right) or left (pointing left); the angle opens upward from it", type: "choice", required: false, default: "right", allowed: { choices: ["right", "left"] }, access: "hidden" },
+  { name: "scale", meaning: "the protractor's numbers: both (inner and outer), one (only the one that reads the angle) or none (marks only)", type: "choice", required: false, default: "both", allowed: { choices: SCALES2 }, access: "hidden" },
+  { name: "full_circle", meaning: "a full-circle protractor (an angle past 180\xB0 read directly) instead of a half one", type: "boolean", required: false, default: false, access: "hidden" },
+  { name: "arm", meaning: "for draw, where the second arm starts before the learner turns it, in degrees from the first arm (0: lying on it)", type: "exact", required: false, default: 0, allowed: DEGREES, access: "adjustable" },
+  { name: "name", meaning: "the angle's name (\u2220ABC)", type: "text", required: false, allowed: { max_length: 24 }, access: "hidden" },
+  { name: "reveal", meaning: "the answer shown: measure writes the degrees; draw adds the right arm as a dashed line. Off, the degrees are ? and draw shows only the learner's arm", type: "boolean", required: false, default: true, access: "adjustable" },
+  { name: "title", meaning: "the protractor's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" },
+  // The program's (§8): the degrees as written when reading them changed them (400 → 40, −30 → 30), and whether a unit
+  // mark other than ° was written after a number.
+  { name: "angle_written", meaning: "the program's: the angle as written, when reading it took away whole turns or a minus sign", type: "number", required: false, access: "hidden", program: true },
+  { name: "arm_written", meaning: "the program's: the arm as written, when reading it took away whole turns or a minus sign", type: "number", required: false, access: "hidden", program: true },
+  { name: "mark_note", meaning: "the program's: foreign when a unit mark other than \xB0 was written after a number", type: "choice", required: false, default: "", allowed: { choices: ["", "foreign"] }, access: "hidden", program: true }
+];
+var questionOf5 = (args) => args.question === "draw" ? "draw" : "measure";
+var scaleOf2 = (args) => SCALES2.includes(String(args.scale)) ? args.scale : "both";
+var firstArmOf = (args) => args.first_arm === "left" ? "left" : "right";
+var degreesOf = (value2) => typeof value2 === "number" && Number.isFinite(value2) ? Math.max(0, Math.min(360, value2)) : 0;
+function inTurn(value2) {
+  const positive = Math.abs(value2);
+  if (positive <= 360)
+    return positive;
+  const rest = positive % 360;
+  return rest === 0 ? 360 : rest;
+}
+var degreeText = (degrees) => `${Number((Math.round(degrees * 1e3) / 1e3).toFixed(3))}\xB0`;
+function angleKind(degrees) {
+  if (degrees === 0)
+    return "zero";
+  if (degrees < 90)
+    return "acute";
+  if (degrees === 90)
+    return "right";
+  if (degrees < 180)
+    return "obtuse";
+  if (degrees === 180)
+    return "straight";
+  if (degrees < 360)
+    return "reflex";
+  return "full";
+}
+var ringOf = (firstArm) => firstArm === "right" ? "inner" : "outer";
+function read5(args, fail4, at2) {
+  const out = { ...args };
+  for (const name of ["angle", "arm"]) {
+    const value2 = args[name];
+    if (typeof value2 !== "string")
+      continue;
+    const measure = readMeasure(value2, ["\xB0"]);
+    if ("problem" in measure)
+      fail4(`${at2}/${name}`, `'${name}' is "${value2}": ${HOW_TO}`);
+    const written2 = measure.value;
+    const degrees = inTurn(written2);
+    out[name] = degrees;
+    if (degrees !== written2)
+      out[`${name}_written`] = written2;
+    else
+      delete out[`${name}_written`];
+    if (measure.foreign)
+      out.mark_note = "foreign";
+  }
+  return out;
+}
+function dependents8(args, changed) {
+  if (changed === "angle" || changed === "arm") {
+    const written2 = args[`${changed}_written`];
+    if (typeof written2 === "number" && inTurn(written2) !== args[changed]) {
+      const { [`${changed}_written`]: _gone, ...rest } = args;
+      return { args: rest, records: [] };
+    }
+    return { args, records: [] };
+  }
+  if (changed !== void 0 || questionOf5(args) !== "draw")
+    return { args, records: [] };
+  const angle = degreesOf(args.angle), arm = degreesOf(args.arm ?? 0);
+  if (arm !== angle)
+    return { args, records: [] };
+  const start = angle === 0 ? 90 : 0;
+  return { args: { ...args, arm: start }, records: [{ field: "arm", from: { arm }, to: { arm: start }, reason: "the arm started at the answer" }] };
+}
+var spanFor = (own) => own.full_circle === true || degreesOf(own.angle) > 180 || degreesOf(own.arm ?? 0) > 180 ? 360 : 180;
+function settle26(args, previous, lesson) {
+  const own = lesson ?? args;
+  const before = previous ?? {};
+  const records = [];
+  const span3 = Math.max(spanFor(own), typeof before.span === "number" ? before.span : 0);
+  if (typeof before.span === "number" && span3 > before.span) {
+    records.push({ field: "span", from: { span: before.span }, to: { span: span3 }, reason: "the lesson's angle is past a half turn: the slider turns to 360 and the lower half is kept" });
+  }
+  const notes = {};
+  for (const name of ["angle", "arm"]) {
+    const written2 = own[`${name}_written`];
+    if (typeof written2 !== "number")
+      continue;
+    notes[`${name}_written`] = written2;
+    if (before[`${name}_written`] !== written2) {
+      records.push({ field: name, from: { [name]: written2 }, to: { [name]: degreesOf(own[name]) }, reason: written2 < 0 ? "the minus sign and any whole turns were taken away: a protractor turns from 0 to 360" : "whole turns were taken away: a protractor turns from 0 to 360" });
+    }
+  }
+  if (own.mark_note === "foreign") {
+    notes.mark_note = "foreign";
+    if (before.mark_note !== "foreign")
+      records.push({ field: "angle", from: { mark: "foreign" }, to: { mark: "\xB0" }, reason: "a unit mark other than \xB0 was written: the number was read alone" });
+  }
+  return { frame: { span: span3, ...notes }, records };
+}
+function limits26(args, frame, address) {
+  const name = address.parameter.name;
+  if (name === "reveal")
+    return { type: "boolean" };
+  const question = questionOf5(args);
+  if (name === "angle" && question === "measure" || name === "arm" && question === "draw") {
+    return { type: "number", min: 0, max: frame.span === 360 ? 360 : 180, step: 1 };
+  }
+  return void 0;
+}
+function deriveProtractor(args, frame) {
+  const question = questionOf5(args);
+  const reveal = args.reveal !== false;
+  const angle = degreesOf(args.angle);
+  const degrees = question === "draw" ? degreesOf(args.arm ?? 0) : angle;
+  const full = args.full_circle === true;
+  const span3 = frame.span === 360 ? 360 : 180;
+  const written2 = question === "draw" ? angle : degrees;
+  const hidden = question === "measure" && !reveal;
+  return {
+    picture: "protractor",
+    question,
+    first_arm: firstArmOf(args),
+    scale: scaleOf2(args),
+    full_circle: full,
+    ring: ringOf(firstArmOf(args)),
+    span: span3,
+    degrees,
+    flipped: !full && degrees > 180,
+    ...question === "draw" && reveal ? { answer: angle } : {},
+    readout: { degrees: written2, kind: angleKind(written2), hidden },
+    ...!full && span3 === 360 ? { reflex: { smaller: 360 - written2, degrees: written2, hidden, shown: written2 > 180 } } : {},
+    ...typeof args.name === "string" ? { name: args.name } : {},
+    ...typeof args.title === "string" ? { label: args.title } : {}
+  };
+}
+var KIND_MEANING = {
+  zero: "zero angle (\u96F6\u89D2)",
+  acute: "acute (\u9510\u89D2)",
+  right: "right angle (\u76F4\u89D2)",
+  obtuse: "obtuse (\u949D\u89D2)",
+  straight: "straight angle (\u5E73\u89D2)",
+  reflex: "reflex (\u4F18\u89D2)",
+  full: "full turn (\u5468\u89D2)"
+};
+var reflexSentence = (degrees) => `360\xB0 \u2212 ${degreeText(360 - degrees)} = ${degreeText(degrees)}`;
+function facts25(args) {
+  const angle = degreesOf(args.angle);
+  const kind = angleKind(angle);
+  const ring = ringOf(firstArmOf(args));
+  const full = args.full_circle === true;
+  return [
+    { name: "angle", value: angle, text: degreeText(angle), meaning: "the angle between the arms" },
+    { name: "kind", value: kind, text: KIND_MEANING[kind].split(" (")[0], meaning: `the angle's kind: ${KIND_MEANING[kind]}` },
+    { name: "scale_read", value: ring, text: ring, meaning: `the ring of numbers that reads the angle: the ${ring} one, whose 0 lies on the first arm (pointing ${firstArmOf(args)})` },
+    { name: "other", value: 360 - angle, text: degreeText(360 - angle), meaning: "the other angle round the vertex (360\xB0 take away the angle)" },
+    ...!full && angle > 180 ? [{ name: "reflex_sentence", value: angle, text: reflexSentence(angle), meaning: "on a half protractor, the smaller angle is measured and taken from 360\xB0" }] : [],
+    ...questionOf5(args) === "draw" ? [{ name: "arm", value: degreesOf(args.arm ?? 0), text: degreeText(degreesOf(args.arm ?? 0)), meaning: "where the arm to turn points now, in degrees from the first arm" }] : []
+  ];
+}
+function valueText5(args, _frame, address, value2) {
+  const name = address.parameter.name;
+  if (name !== "angle" && name !== "arm")
+    return void 0;
+  if (name === "angle" && questionOf5(args) === "measure" && args.reveal === false)
+    return "?";
+  return degreeText(degreesOf(value2));
+}
+var PROTRACTOR_COMPONENT = {
+  id: PROTRACTOR_COMPONENT_ID,
+  major: 1,
+  feature: PROTRACTOR_COMPONENT_FEATURE,
+  plugin: { id: "math", version: MEASURE_PLUGIN_VERSION },
+  meaning: "one angle with a protractor laid on its first arm, inner and outer scales; the question measures the angle or draws it, and a reflex angle is read as 360\xB0 take away the smaller one",
+  signature: SIGNATURE26,
+  labels: { angle: "\u89D2\u5EA6", arm: "\u753B\u7684\u89D2", reveal: "\u5199\u51FA\u7B54\u6848" },
+  valid: () => true,
+  dependents: dependents8,
+  settle: settle26,
+  limits: limits26,
+  derive: (args, frame) => deriveProtractor(args, frame),
+  written: {
+    read: read5,
+    text: (args, path) => path === "angle" || path === "arm" ? degreeText(degreesOf(args[path] ?? 0)) : void 0
+  },
+  facts: facts25,
+  valueText: valueText5
 };
 
 // node_modules/octos-lesson-language/dist/packages/core/src/components.js
@@ -17040,7 +18048,11 @@ var FIRST_PARTY_COMPONENTS = Object.freeze([
   // Clocks, time lines and coins (decision 0040): after every earlier component.
   CLOCK_COMPONENT,
   TIME_LINE_COMPONENT,
-  COINS_COMPONENT
+  COINS_COMPONENT,
+  // Measuring tools (decision 0041): after every earlier component.
+  RULER_COMPONENT,
+  SCALE_READING_COMPONENT,
+  PROTRACTOR_COMPONENT
 ]);
 var ROW_NAME = /^[a-z][a-z0-9_]{0,15}$/;
 var COMPONENT_REFERENCE = /^([a-z][a-z0-9_]*\/[a-z][a-z0-9_]*)@([1-9][0-9]*)$/;
@@ -17285,8 +18297,8 @@ function dependentsOf(definition, args, changed, previous) {
 function callComponent(content, path = "content", fail4 = throwing, components) {
   const definition = componentDefinition(content.component, `${path}/component`, fail4, components);
   const checked = checkComponentArgs(definition, content.args, `${path}/args`, fail4);
-  const read3 = definition.written ? checkComponentArgs(definition, definition.written.read(checked, fail4, `${path}/args`), `${path}/args`, fail4) : checked;
-  const followed = dependentsOf(definition, read3, void 0);
+  const read6 = definition.written ? checkComponentArgs(definition, definition.written.read(checked, fail4, `${path}/args`), `${path}/args`, fail4) : checked;
+  const followed = dependentsOf(definition, read6, void 0);
   const args = followed.args;
   const settled = definition.settle(args, void 0, args);
   const frame = settled.frame, records = [...followed.records, ...settled.records];
@@ -17357,21 +18369,21 @@ function parameterLimits(definition, card, path) {
   const address = parameterAddress(definition.signature, card.args, path);
   return definition.limits(card.args, card.frame, address);
 }
-function withinLimits(limits24, value2, parameter) {
-  if (limits24.type === "boolean")
+function withinLimits(limits27, value2, parameter) {
+  if (limits27.type === "boolean")
     return typeof value2 === "boolean";
-  if (limits24.type === "choice")
-    return typeof value2 === "string" && limits24.choices.includes(value2);
-  if (typeof value2 !== "number" || !Number.isFinite(value2) || value2 < limits24.min - 1e-9 || value2 > limits24.max + 1e-9)
+  if (limits27.type === "choice")
+    return typeof value2 === "string" && limits27.choices.includes(value2);
+  if (typeof value2 !== "number" || !Number.isFinite(value2) || value2 < limits27.min - 1e-9 || value2 > limits27.max + 1e-9)
     return false;
-  return limits24.type !== "integer" && parameter?.type !== "integer" || Number.isInteger(value2);
+  return limits27.type !== "integer" && parameter?.type !== "integer" || Number.isInteger(value2);
 }
-function onStep(limits24, value2) {
-  if (limits24.type !== "number" || !(limits24.step > 0))
+function onStep(limits27, value2) {
+  if (limits27.type !== "number" || !(limits27.step > 0))
     return true;
-  if (Math.abs(value2 - limits24.min) < 1e-9 || Math.abs(value2 - limits24.max) < 1e-9)
+  if (Math.abs(value2 - limits27.min) < 1e-9 || Math.abs(value2 - limits27.max) < 1e-9)
     return true;
-  const steps2 = (value2 - limits24.min) / limits24.step;
+  const steps2 = (value2 - limits27.min) / limits27.step;
   return Math.abs(steps2 - Math.round(steps2)) < 1e-6;
 }
 function effectiveValue(definition, args, address, frame) {
@@ -17393,8 +18405,8 @@ function componentTargetMet(card, path, value2, components = FIRST_PARTY_COMPONE
     value2 = heldValue(definition, card.args, address, value2);
   const current = effectiveValue(definition, card.args, address, card.frame);
   if (typeof current === "number" && typeof value2 === "number") {
-    const limits24 = definition.limits(card.args, card.frame, address);
-    const half = limits24?.type === "number" ? limits24.step / 2 : 0;
+    const limits27 = definition.limits(card.args, card.frame, address);
+    const half = limits27?.type === "number" ? limits27.step / 2 : 0;
     return Math.abs(current - value2) < half - 1e-9 || current === value2;
   }
   return current === value2;
@@ -17429,15 +18441,15 @@ function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPO
       return { code: "type", reason: error.message };
     }
   }
-  const limits24 = definition.limits(card.args, card.frame, address);
-  if (!limits24)
+  const limits27 = definition.limits(card.args, card.frame, address);
+  if (!limits27)
     return { code: "range", reason: `The learner cannot change '${address.path}' on this card` };
-  if (!withinLimits(limits24, value2, address.row?.field ?? address.parameter)) {
-    const span3 = limits24.type === "number" || limits24.type === "integer" ? `${limits24.min} to ${limits24.max}` : limits24.type === "choice" ? limits24.choices.join(", ") : "true or false";
+  if (!withinLimits(limits27, value2, address.row?.field ?? address.parameter)) {
+    const span3 = limits27.type === "number" || limits27.type === "integer" ? `${limits27.min} to ${limits27.max}` : limits27.type === "choice" ? limits27.choices.join(", ") : "true or false";
     return { code: "range", reason: `'${address.path}' can be set to ${span3} here, not ${JSON.stringify(value2)}` };
   }
-  if (!onStep(limits24, value2)) {
-    return { code: "step", reason: `'${address.path}' moves in steps of ${limits24.step} from ${limits24.min}; ${String(value2)} is between two` };
+  if (!onStep(limits27, value2)) {
+    return { code: "step", reason: `'${address.path}' moves in steps of ${limits27.step} from ${limits27.min}; ${String(value2)} is between two` };
   }
   const verdict = definition.valid(withParameter(card.args, address, value2));
   if (verdict !== true)
@@ -18433,7 +19445,9 @@ var MATH_PLUGIN_MANIFEST = {
   // `math/number_line_steps@1`, `math/number_line_skips@1`, `math/number_line_points@1` and `math/number_line_names@1`
   // (decision 0039); their lessons require player 0.26.0. 0.23.0: clocks, time lines and coins, the components
   // `math/clock@1`, `math/time_line@1` and `math/coins@1` (decision 0040); their lessons require player 0.26.0.
-  version: "0.23.0",
+  // 0.24.0: measuring tools, the components `math/ruler@1`, `math/scale_reading@1` and `math/protractor@1` (decision
+  // 0041); their lessons require player 0.26.0.
+  version: "0.24.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.4.0" },
   ollCore: ">=0.10.0"
@@ -19037,15 +20051,15 @@ function requireCardAnswers(task, previous, path) {
   const own = previous.kind.answers?.(previous.state, previous.language);
   if (!own)
     return;
-  const read3 = (answer) => typeof answer === "string" ? parseNumericAnswer(answer)?.value : void 0;
+  const read6 = (answer) => typeof answer === "string" ? parseNumericAnswer(answer)?.value : void 0;
   if (task.completion.kind === "numeric_answer") {
-    const value2 = read3(task.completion.answer);
+    const value2 = read6(task.completion.answer);
     if (value2 === void 0 || !own.values.includes(value2)) {
       fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/answer`, `The answer after this card's task is the card's own (${own.text}): ${own.values.join(" or ")}`);
     }
     return;
   }
-  const blanks = (task.completion.parts ?? []).flatMap((part) => "blank" in part && part.blank ? [read3(part.blank.answer)] : []);
+  const blanks = (task.completion.parts ?? []).flatMap((part) => "blank" in part && part.blank ? [read6(part.blank.answer)] : []);
   if (blanks.length !== own.values.length || blanks.some((value2, i) => value2 !== own.values[i])) {
     fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/parts`, `The row after this card's task asks the card's own answers (${own.text}): ${own.values.length} blank${own.values.length === 1 ? "" : "s"}, ${own.values.join(" and ")}`);
   }
@@ -22254,7 +23268,7 @@ function sphereBands(c, radii, upperHalf) {
 }
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/solid-measures.js
-var gcd5 = (a, b) => {
+var gcd6 = (a, b) => {
   a = a < 0n ? -a : a;
   b = b < 0n ? -b : b;
   while (b)
@@ -22264,7 +23278,7 @@ var gcd5 = (a, b) => {
 var fraction = (n, d = 1n) => {
   if (d < 0n)
     [n, d] = [-n, -d];
-  const g = gcd5(n, d) || 1n;
+  const g = gcd6(n, d) || 1n;
   return { n: n / g, d: d / g };
 };
 var add3 = (a, b) => fraction(a.n * b.d + b.n * a.d, a.d * b.d);
@@ -23168,7 +24182,7 @@ function buildGeometricRearrangement(input) {
   const recipe = rearrangementRecipe(construction, legA, legB);
   if (!recipe)
     throw new Error(`Unsupported geometric construction '${String(construction)}'`);
-  const facts23 = REARRANGEMENT_CONSTRUCTIONS[construction];
+  const facts26 = REARRANGEMENT_CONSTRUCTIONS[construction];
   const progressExpression = input.progress?.expression ?? "0";
   const progressInitial = input.progress?.initial ?? 0;
   const pieces2 = recipe.pieces.map((piece, index) => ({ ...piece, role: `piece-${index + 1}` }));
@@ -23245,7 +24259,7 @@ function buildGeometricRearrangement(input) {
   const geometry = {
     // A fixed recipe owns its name just as it owns its shapes and proof.
     title: recipe.title,
-    caption: facts23.caption,
+    caption: facts26.caption,
     axes: {
       x: { min: Math.min(...xs) - margin, max: Math.max(...xs) + margin },
       y: { min: Math.min(...ys) - margin, max: Math.max(...ys) + margin },
@@ -23524,11 +24538,11 @@ function buildFigure(input) {
     const length2 = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (!(length2 > 1e-12) || Math.hypot(forward[0] - back[0], forward[1] - back[1]) <= 1e-9 * Math.max(1, length2, Math.abs(r)))
       return void 0;
-    const along = (place5) => ((place5[0] - a[0]) * (b[0] - a[0]) + (place5[1] - a[1]) * (b[1] - a[1])) / length2;
-    const within = (place5) => along(place5) >= -1e-9 * Math.max(1, length2) && along(place5) <= length2 * (1 + 1e-9);
+    const along2 = (place5) => ((place5[0] - a[0]) * (b[0] - a[0]) + (place5[1] - a[1]) * (b[1] - a[1])) / length2;
+    const within = (place5) => along2(place5) >= -1e-9 * Math.max(1, length2) && along2(place5) <= length2 * (1 + 1e-9);
     if (within(forward) !== within(back))
       return within(forward) ? "forward" : "back";
-    const [toForward, toBack] = [Math.abs(along(forward) - length2 / 2), Math.abs(along(back) - length2 / 2)];
+    const [toForward, toBack] = [Math.abs(along2(forward) - length2 / 2), Math.abs(along2(back) - length2 / 2)];
     const scale2 = 1e-9 * Math.max(1, length2, Math.abs(r));
     if (Math.abs(toForward - toBack) > scale2)
       return toForward < toBack ? "forward" : "back";
@@ -23753,9 +24767,9 @@ function buildFigure(input) {
         if (!(length2 > 0))
           throw new FigureError(`${path}.move.reflect`, "the two points must differ");
         const ux = numeral((bx - ax) / length2), uy = numeral((by - ay) / length2);
-        const along = `((${of.x}-(${a.x}))*(${ux})+(${of.y}-(${a.y}))*(${uy}))`;
-        x = `2*((${a.x})+${along}*(${ux}))-${of.x}`;
-        y = `2*((${a.y})+${along}*(${uy}))-${of.y}`;
+        const along2 = `((${of.x}-(${a.x}))*(${ux})+(${of.y}-(${a.y}))*(${uy}))`;
+        x = `2*((${a.x})+${along2}*(${ux}))-${of.x}`;
+        y = `2*((${a.y})+${along2}*(${uy}))-${of.y}`;
       } else if ("scale" in move) {
         const c = fixed(String(move.about), `${path}.move.about`);
         const k = value2(move.scale, `${path}.move.scale`);
@@ -24044,10 +25058,10 @@ function buildFigure(input) {
       return false;
     if (kind === "line")
       return true;
-    const along = (p) => ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (length2 * length2);
+    const along2 = (p) => ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (length2 * length2);
     const slack = tolerance / length2;
     const onInk = (t2) => t2 >= -slack && (kind === "ray" || t2 <= 1 + slack);
-    const [v, t] = [along(vertex), along(toward)];
+    const [v, t] = [along2(vertex), along2(toward)];
     return onInk(v) && onInk(v + Math.sign(t - v) * 1e3 * slack);
   };
   const angleSides = [];
@@ -24716,10 +25730,10 @@ function buildPlaceValueTimesTen(input) {
   if ("fault" in found)
     throw new Error(placeValueTimesTenFaultText(found.fault, amountIn, targetIn));
   if (input.shape && input.start !== void 0) {
-    const read3 = placeValueTimesTenProblem(amountIn, targetIn, input.start);
-    if ("fault" in read3)
-      throw new Error(placeValueTimesTenFaultText(read3.fault, amountIn, targetIn));
-    if (read3.start !== found.start)
+    const read6 = placeValueTimesTenProblem(amountIn, targetIn, input.start);
+    if ("fault" in read6)
+      throw new Error(placeValueTimesTenFaultText(read6.fault, amountIn, targetIn));
+    if (read6.start !== found.start)
       throw new Error(placeValueTimesTenFaultText("not_same_shape", amountIn, targetIn));
   }
   const problem = found;
@@ -24871,6 +25885,56 @@ var TIME_COINS_WORDS = {
   yuanJiaoFen: "{y}\u5143{j}\u89D2{f}\u5206"
 };
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/ruler-view.js
+var RULER_WORDS = {
+  ruler: "\u5C3A\u5B50",
+  cm: "\u5398\u7C73",
+  in: "\u82F1\u5BF8",
+  length: "\u957F\u5EA6 {length}",
+  difference: "\u957F\u51FA {difference}",
+  joined: "\u5408\u8D77\u6765 {joined}",
+  measure: "{n}{unit}"
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/protractor-view.js
+var PROTRACTOR_WORDS = {
+  protractor: "\u91CF\u89D2\u5668",
+  measured: "{degrees}\uFF08{kind}\uFF09",
+  measuredNamed: "{name} = {degrees}\uFF08{kind}\uFF09",
+  namedHidden: "{name} = ?",
+  draw: "\u753B\u4E00\u4E2A {degrees} \u7684\u89D2",
+  drawNamed: "\u753B {name} = {degrees}",
+  reflex: "360\xB0 \u2212 {smaller} = {degrees}",
+  zero: "\u96F6\u89D2",
+  acute: "\u9510\u89D2",
+  right: "\u76F4\u89D2",
+  obtuse: "\u949D\u89D2",
+  straight: "\u5E73\u89D2",
+  reflexKind: "\u4F18\u89D2",
+  full: "\u5468\u89D2"
+};
+var KIND_WORDS = {
+  zero: PROTRACTOR_WORDS.zero,
+  acute: PROTRACTOR_WORDS.acute,
+  right: PROTRACTOR_WORDS.right,
+  obtuse: PROTRACTOR_WORDS.obtuse,
+  straight: PROTRACTOR_WORDS.straight,
+  reflex: PROTRACTOR_WORDS.reflexKind,
+  full: PROTRACTOR_WORDS.full
+};
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/scale-view.js
+var SCALE_WORDS = {
+  jug: "\u91CF\u676F",
+  dial: "\u76D8\u79E4",
+  thermometer: "\u6E29\u5EA6\u8BA1",
+  straight: "\u523B\u5EA6\u6761",
+  reading: "\u8BFB\u6570 {amount}",
+  change: "{before} \u2192 {after}\uFF1A{change}",
+  up: "\u591A\u4E86 {amount}",
+  down: "\u5C11\u4E86 {amount}"
+};
+
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-view.js
 var COUNTERS_WORDS = {
   total: "\u603B\u6570 {n}",
@@ -24900,7 +25964,10 @@ var NAMES = {
   fraction_strips: FRACTION_WORDS.fractionStrips,
   hundred_grid: FRACTION_WORDS.hundredGrid,
   clock: TIME_COINS_WORDS.clock,
-  coins: TIME_COINS_WORDS.coins
+  coins: TIME_COINS_WORDS.coins,
+  ruler: RULER_WORDS.ruler,
+  scale: SCALE_WORDS.jug,
+  protractor: PROTRACTOR_WORDS.protractor
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/plot-tokens.js
@@ -25557,7 +26624,7 @@ var SIDE = 30;
 var LINE_WIDTH = NUMBER_LINE_VIEW_WIDTH - 2 * SIDE;
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/card-how-to.js
-var HOW_TO = Object.freeze({
+var HOW_TO2 = Object.freeze({
   [BASE_TEN_TRADE_KIND]: baseTenHowTo,
   [PLACE_VALUE_CHART_KIND]: placeValueHowTo,
   [PLACE_VALUE_TRADE_KIND]: placeValueTradeHowTo,
@@ -25740,7 +26807,7 @@ function buildFunctionPlot(input) {
 }
 
 // src/rearrangement.ts
-var REARRANGEMENT_MODEL_GUIDANCE = "\u91CD\u6392\u8FDB\u5EA6\uFF0C\u4E0D\u6539\u8FB9\u957F\uFF1B" + Object.entries(REARRANGEMENT_CONSTRUCTIONS).map(([name, facts23]) => `${name}\uFF1A${facts23.catalog}`).join("\uFF1B") + "\u3002\u9762\u79EF\u53EA\u6BD4\u8F83\u7AEF\u70B9\u3002";
+var REARRANGEMENT_MODEL_GUIDANCE = "\u91CD\u6392\u8FDB\u5EA6\uFF0C\u4E0D\u6539\u8FB9\u957F\uFF1B" + Object.entries(REARRANGEMENT_CONSTRUCTIONS).map(([name, facts26]) => `${name}\uFF1A${facts26.catalog}`).join("\uFF1B") + "\u3002\u9762\u79EF\u53EA\u6BD4\u8F83\u7AEF\u70B9\u3002";
 
 // src/plugins/plot-mark-names.ts
 var PLOT_MARKS2 = ["intercepts", "vertex", "symmetry_axis", "slope_triangle", "domain", "range"];
@@ -26087,10 +27154,10 @@ function compareNumeralOf(text6) {
   if (written2.includes(",") && !/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/u.test(written2)) {
     return { fault: `"${text6}" is not a number the card writes: a comma only groups thousands before the point (7,284; 0.7, never 0,7)` };
   }
-  const read3 = placeValueCompareParse(written2);
-  if (!read3) return { fault: `"${text6}" is not a number the card writes: digits, at most seven before the point (0 to 9,999,999.999)` };
-  if (read3.value === void 0) return { fault: `"${text6}" has ${read3.dec} decimals: the card writes at most three (thousandths)` };
-  return { value: read3.value, dec: read3.dec };
+  const read6 = placeValueCompareParse(written2);
+  if (!read6) return { fault: `"${text6}" is not a number the card writes: digits, at most seven before the point (0 to 9,999,999.999)` };
+  if (read6.value === void 0) return { fault: `"${text6}" has ${read6.dec} decimals: the card writes at most three (thousandths)` };
+  return { value: read6.value, dec: read6.dec };
 }
 function compareQuestionOf(value2) {
   const question = value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : void 0;
@@ -26149,8 +27216,8 @@ function compareWordsGiveAnswer(words2, practice) {
     return `${whole7}${frac ? `\\.${frac}0*` : "(?:\\.0+)?"}`;
   };
   const x = practice.a, y = practice.b;
-  const num2 = (value2) => `(?<!\\d)(?<!\\d\\.)${valueOf3(value2)}(?!\\d)(?!\\.\\d)`;
-  const said = (p, sign, q) => between[sign].some((part) => (part.includes("Q") ? new RegExp(`${num2(p)}\\s*${part.replace("Q", num2(q))}`, "iu") : new RegExp(`${num2(p)}\\s*(?:${part})\\s*${num2(q)}`, "iu")).test(text6));
+  const num3 = (value2) => `(?<!\\d)(?<!\\d\\.)${valueOf3(value2)}(?!\\d)(?!\\.\\d)`;
+  const said = (p, sign, q) => between[sign].some((part) => (part.includes("Q") ? new RegExp(`${num3(p)}\\s*${part.replace("Q", num3(q))}`, "iu") : new RegExp(`${num3(p)}\\s*(?:${part})\\s*${num3(q)}`, "iu")).test(text6));
   return said(x, practice.relation, y) || said(y, flip[practice.relation], x);
 }
 
@@ -27260,7 +28327,11 @@ var ROUTE_B_COMPONENTS = [
   // Clocks, time lines and coins (Phase 2B-6a, OLL decision 0040).
   "math/clock@1",
   "math/time_line@1",
-  "math/coins@1"
+  "math/coins@1",
+  // Measuring tools (Phase 2B-6b, OLL decision 0041).
+  "math/ruler@1",
+  "math/scale_reading@1",
+  "math/protractor@1"
 ];
 var ROUTE_B_NAMES = {
   "shared/bar_chart@1": "bar_chart",
@@ -27285,7 +28356,10 @@ var ROUTE_B_NAMES = {
   "math/number_line_names@1": "number_line_names",
   "math/clock@1": "clock",
   "math/time_line@1": "clock_duration",
-  "math/coins@1": "coins"
+  "math/coins@1": "coins",
+  "math/ruler@1": "ruler",
+  "math/scale_reading@1": "scale_reading",
+  "math/protractor@1": "protractor"
 };
 var GUIDES = {
   "shared/bar_chart@1": "\u6761\u5F62\u56FE\uFF1A\u8BFE\u7ED9\u51FA\u5404\u7C7B\u522B\u548C\u5B83\u4EEC\u7684\u503C\uFF0C\u6BCF\u7C7B\u4E00\u6839\u6761\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u6839\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u6BCF\u6839\u6761\u7684\u6570\u3001\u5E73\u5747\u6570\u548C\u4E2D\u4F4D\u6570\uFF0C\u4EE5\u53CA\u5404\u7C7B\u7684\u503C\u5217\u6210\u7684\u8868\u683C\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u6839\u6761\u7684\u503C\u3001\u753B\u51FA\u7684\u6761\u6570\uFF0C\u6216\u663E\u793A\u54EA\u4E9B\u6807\u8BB0\u548C\u8868\u683C\u3002",
@@ -27310,7 +28384,10 @@ var GUIDES = {
   "math/number_line_names@1": "\u4E00\u4E2A\u6570\u7684\u51E0\u4E2A\u540D\u5B57\uFF1A\u4E00\u5230\u4E09\u4E2A\u6570\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C0 \u5230 5\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF086/8\u30010.75\u30011 1/2\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF09\uFF0C\u6BCF\u4E2A\u6570\u5728\u6570\u8F74\u4E0A\u753B\u4E00\u4E2A\u70B9\uFF1Blines \u7684\u5404\u884C\u662F\u4E00\u6761\u7EBF\uFF0C\u6BCF\u4E2A\u6574\u6570\u5206\u6210 parts \u4EFD\uFF081 \u5230 24\uFF09\uFF0C\u51E0\u6761\u7EBF\u4E00\u6837\u957F\u3001\u4E0A\u4E0B\u5BF9\u9F50\uFF0C\u6BCF\u4E2A\u6570\u5728\u6BCF\u6761\u7EBF\u4E0A\u90FD\u753B\u4E00\u4E2A\u70B9\uFF0C\u843D\u5728\u523B\u5EA6\u4E0A\u65F6\u5199\u8FD9\u6761\u7EBF\u7684\u5206\u6570\uFF081/2 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\u662F 4/8\uFF09\uFF0C\u4E0D\u5728\u523B\u5EA6\u4E0A\u65F6\uFF081/3 \u5728\u516B\u5206\u4E4B\u4E00\u7684\u7EBF\u4E0A\uFF09\u70B9\u753B\u5728\u4E24\u4E2A\u523B\u5EA6\u4E4B\u95F4\uFF0C\u4E0D\u5199\u5206\u6570\uFF0C\u4E00\u6761\u7AD6\u7684\u865A\u7EBF\u7A7F\u8FC7\u5404\u6761\u7EBF\u4E0A\u7684\u540C\u4E00\u4E2A\u6570\uFF1B\u4E0D\u5199 lines \u65F6\u4E00\u6761\u7EBF\uFF0C\u523B\u5EA6\u662F\u7B2C\u4E00\u4E2A\u6570\u7684\u5355\u4F4D\uFF1Bas_lowest \u5199\u51FA\u6700\u7B80\u5206\u6570\uFF086/8 = 3/4\uFF09\uFF0Cas_decimal \u5199\u51FA\u5C0F\u6570\uFF080.75\uFF0C\u9664\u4E0D\u5C3D\u65F6\u5199 \u2248 0.333\uFF09\uFF0Cas_percent \u5199\u51FA\u767E\u5206\u6570\uFF0875%\uFF09\uFF0Cmixed \u5199\u51FA\u5E26\u5206\u6570\uFF087/4 = 1 3/4\uFF09\uFF1Breveal \u5173\u4E0A\u65F6\u9664\u4E86\u8BFE\u5199\u51FA\u7684\u90A3\u4E2A\u6570\uFF0C\u5176\u4ED6\u540D\u5B57\u90FD\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u6761\u7EBF\u4E0A\u7684\u5206\u6570\u3001\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u3001\u767E\u5206\u6570\u548C\u5E26\u5206\u6570\uFF1B\u51E0\u4E2A\u4E0D\u540C\u7684\u6570\u6BD4\u5927\u5C0F\u7528 number_line_points\uFF0C\u767E\u683C\u56FE\u4E0A\u7684\u5C0F\u6570\u548C\u767E\u5206\u6570\u7528 hundred_grid\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\u3001\u6BCF\u6761\u7EBF\u5206\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/clock@1": "\u949F\u9762\uFF1A\u4E00\u4E2A\u65F6\u95F4\u753B\u5728\u6709\u65F6\u9488\u548C\u5206\u9488\u7684\u949F\u9762\u4E0A\uFF0C\u65F6\u9488\u968F\u7740\u5206\u949F\u8D70\u5230\u4E24\u4E2A\u6570\u4E4B\u95F4\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Aread \u65F6\u949F\u9762\u753B\u51FA\u65F6\u95F4\uFF0C\u8BFB\u51FA\u5B83\u662F\u9898\u76EE\u95EE\u7684\uFF0Cset \u65F6\u9898\u76EE\u7ED9\u51FA\u65F6\u95F4\uFF08\u6570\u5B57\u6216\u6587\u5B57\uFF09\uFF0C\u628A\u6307\u9488\u4ECE hands \u62E8\u5230\u8FD9\u4E2A\u65F6\u95F4\uFF0Cangle \u65F6\u9898\u76EE\u7ED9\u51FA\u65F6\u95F4\uFF0C\u95EE\u4E24\u6839\u6307\u9488\u4E4B\u95F4\u7684\u89D2\u662F\u591A\u5C11\u5EA6\uFF0Cturn \u65F6\u9898\u76EE\u7ED9\u51FA\u5F00\u59CB\u7684\u65F6\u95F4 time\u3001\u7ECF\u8FC7\u7684\u65F6\u95F4 duration \u548C\u54EA\u6839\u9488\uFF08hand\uFF1Aminute \u5206\u9488\uFF0Chour \u65F6\u9488\uFF09\uFF0C\u95EE\u8FD9\u6839\u9488\u8F6C\u4E86\u591A\u5C11\u5EA6\uFF08\u5206\u9488\u4ECE 12 \u8F6C\u5230 3 \u662F 15 \u5206\u949F\uFF09\uFF1Bhands \u53EA\u5C5E\u4E8E set\uFF0Cduration \u548C hand \u53EA\u5C5E\u4E8E turn\uFF1Btime \u548C hands \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u65F6\u95F4\uFF083:45\u30013:45 pm\u300115:45\uFF09\uFF0Cduration \u5199\u6210\u7ECF\u8FC7\u7684\u65F6\u95F4\uFF0820 min\u30012 h\uFF09\uFF1Bformat \u662F 12 \u5C0F\u65F6\u5236\u8FD8\u662F 24 \u5C0F\u65F6\u5236\uFF1B\u949F\u9762\u4E0B\u6309 display \u5199\u51FA\u65F6\u95F4\uFF1Adigital \u5199\u6210\u6570\u5B57\uFF083:45\uFF09\uFF0Cwords \u5199\u6210\u6587\u5B57\uFF083\u65F645\u5206\uFF09\uFF0Cnone \u4E0D\u5199\uFF1Bangle \u65F6\u4E24\u6839\u6307\u9488\u4E4B\u95F4\u753B\u51FA\u8F83\u5C0F\u7684\u90A3\u4E2A\u89D2\uFF0C\u949F\u9762\u4E0B\u591A\u5199\u4E00\u884C\u5EA6\u6570\uFF08\u5939\u89D2 90\xB0\uFF09\uFF1Bturn \u65F6\u949F\u9762\u753B\u5728\u7ED3\u675F\u7684\u65F6\u95F4\uFF0C\u90A3\u6839\u9488\u5F00\u59CB\u7684\u4F4D\u7F6E\u753B\u6210\u865A\u7EBF\uFF0C\u753B\u51FA\u5B83\u626B\u8FC7\u7684\u89D2\uFF0C\u949F\u9762\u4E0B\u5199\u7ECF\u8FC7\u7684\u65F6\u95F4\u548C\u8F6C\u8FC7\u7684\u5EA6\u6570\uFF08\u8F6C\u4E86 120\xB0\uFF09\uFF1Breveal \u5173\u4E0A\u65F6 read \u7684\u65F6\u95F4\u5199\u6210\u300C?\u300D\uFF0Cset \u53EA\u753B\u51FA\u62E8\u7684\u6307\u9488\uFF0Cangle \u548C turn \u7684\u5EA6\u6570\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u4E24\u6839\u6307\u9488\u7684\u4F4D\u7F6E\u3001\u5B83\u4EEC\u4E4B\u95F4\u7684\u89D2\u3001\u9488\u8F6C\u8FC7\u7684\u5EA6\u6570\uFF08\u65F6\u9488\u6BCF\u5206\u949F\u8D70\u534A\u5EA6\uFF0C\u5206\u9488\u6BCF\u5206\u949F\u8D70 6 \u5EA6\uFF09\u548C\u65F6\u95F4\u7684\u5199\u6CD5\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u65F6\u95F4\u3001\u6307\u9488\u3001\u7ECF\u8FC7\u7684\u65F6\u95F4\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/time_line@1": "\u65F6\u95F4\u7EBF\uFF1A\u4ECE\u5F00\u59CB\u65F6\u95F4\u5230\u7ED3\u675F\u65F6\u95F4\u7684\u4E00\u6761\u7EBF\uFF0C\u5148\u8DF3\u5230\u4E0B\u4E00\u4E2A\u6574\u70B9\uFF0C\u518D\u8DF3\u6574\u5C0F\u65F6\uFF0C\u518D\u8DF3\u5269\u4E0B\u7684\u5206\u949F\uFF08route \u662F direct \u65F6\u4E00\u8DF3\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u5F00\u59CB\u65F6\u95F4\u548C\u7ECF\u8FC7\u65F6\u95F4\uFF0Cstart \u65F6\u9898\u76EE\u7ED9\u7ED3\u675F\u65F6\u95F4\u548C\u7ECF\u8FC7\u65F6\u95F4\uFF0Cduration \u65F6\u9898\u76EE\u7ED9\u5F00\u59CB\u548C\u7ED3\u675F\u65F6\u95F4\uFF1Bstart \u5C5E\u4E8E end \u548C duration\uFF0Cend \u5C5E\u4E8E start \u548C duration\uFF0Cduration \u5C5E\u4E8E end \u548C start\uFF0Cend_day \u53EA\u5C5E\u4E8E duration\uFF0C\u5199\u7ED3\u675F\u662F\u540C\u4E00\u5929\u8FD8\u662F\u7B2C\u4E8C\u5929\uFF08\u665A\u4E0A 11:30 \u5230\u51CC\u6668 1:15 \u662F\u7B2C\u4E8C\u5929\uFF09\uFF1B\u65F6\u95F4\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\uFF082:45\u30012:45 pm\u300114:45\uFF09\uFF0C\u7ECF\u8FC7\u65F6\u95F4\u5199\u6210 35 min\u30011 h 45 min\uFF1Bspan \u662F day \u65F6\u753B\u51FA\u4E00\u6574\u5929\uFF1B\u56FE\u4E0B\u5199\u51FA\u7B97\u5F0F\uFF082:45 + 35 min = 3:20\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u7B2C\u4E09\u4E2A\u65F6\u95F4\u3001\u6BCF\u4E00\u8DF3\u548C\u523B\u5EA6\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5F00\u59CB\u65F6\u95F4\u3001\u7ED3\u675F\u65F6\u95F4\u3001\u7ECF\u8FC7\u65F6\u95F4\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
-  "math/coins@1": "\u94B1\u5E01\uFF1A\u4E00\u79CD\u8D27\u5E01\uFF08currency\uFF1AUSD \u7F8E\u5143\u3001CNY \u4EBA\u6C11\u5E01\u3001GBP \u82F1\u9551\uFF09\u7684\u786C\u5E01\u548C\u7EB8\u5E01\uFF0C\u6BCF\u79CD\u4E00\u5217\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Atotal \u65F6\u6570\u51FA coins \u4E00\u5171\u591A\u5C11\u94B1\uFF0Cmake \u65F6\u7528\u7ED9\u51FA\u7684\u51E0\u79CD\u94B1\u5E01\u51D1\u51FA amount\uFF0Cexchange \u65F6\u628A\u4E00\u679A coin \u6362\u6210 into \u8FD9\u79CD\u66F4\u5C0F\u7684\u94B1\u5E01\uFF0Cchange \u65F6\u7528 paid \u4ED8 price \u7684\u4EF7\u94B1\uFF0C\u627E\u56DE\u7684\u94B1\u662F\u9898\u76EE\u95EE\u7684\uFF1Bcoins \u5C5E\u4E8E total \u548C make\uFF0Camount \u53EA\u5C5E\u4E8E make\uFF0Ccoin \u548C into \u53EA\u5C5E\u4E8E exchange\uFF0Cprice \u548C paid \u53EA\u5C5E\u4E8E change\uFF1B\u9762\u503C\u90FD\u7528\u6700\u5C0F\u5355\u4F4D\u7684\u6574\u6570\u5199\uFF0825 \u662F 25\xA2\uFF0C50 \u662F 5 \u89D2\uFF0C100 \u662F 1 \u5143\u6216 \xA31\uFF0C125 \u662F $1.25\uFF09\uFF1Bmake \u7684 coins \u5199\u7ED9\u51FA\u7684\u51E0\u79CD\u94B1\u5E01\uFF0C\u4E2A\u6570\u4ECE 0 \u5F00\u59CB\uFF1B\u4E00\u5217\u8D85\u8FC7 10 \u4E2A\u65F6\u53E0\u8D77\u6765\u5199\u300C\xD7 \u51E0\u300D\uFF1Breveal \u5173\u4E0A\u65F6\u603B\u6570\u5199\u6210\u300C?\u300D\uFF0Cexchange \u8FD8\u6CA1\u6362\u5F00\uFF0Cchange \u627E\u56DE\u7684\u94B1\u5199\u6210\u300C?\u300D\u3001\u8FD8\u6CA1\u7ED9\u51FA\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u603B\u6570\uFF08\u4E24\u79CD\u5199\u6CD5\uFF1A125\xA2 = $1.25\uFF09\u3001\u51D1\u51FA\u7684\u6570\u3001\u6700\u5C11\u7528\u51E0\u679A\u3001\u6362\u5F00\u7684\u7ED3\u679C\uFF0C\u4EE5\u53CA\u627E\u56DE\u591A\u5C11\u3001\u6700\u5C11\u7528\u54EA\u51E0\u679A\u627E\u548C\u4ECE\u4EF7\u94B1\u5F80\u4E0A\u6570\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u79CD\u94B1\u5E01\u7684\u4E2A\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002"
+  "math/coins@1": "\u94B1\u5E01\uFF1A\u4E00\u79CD\u8D27\u5E01\uFF08currency\uFF1AUSD \u7F8E\u5143\u3001CNY \u4EBA\u6C11\u5E01\u3001GBP \u82F1\u9551\uFF09\u7684\u786C\u5E01\u548C\u7EB8\u5E01\uFF0C\u6BCF\u79CD\u4E00\u5217\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Atotal \u65F6\u6570\u51FA coins \u4E00\u5171\u591A\u5C11\u94B1\uFF0Cmake \u65F6\u7528\u7ED9\u51FA\u7684\u51E0\u79CD\u94B1\u5E01\u51D1\u51FA amount\uFF0Cexchange \u65F6\u628A\u4E00\u679A coin \u6362\u6210 into \u8FD9\u79CD\u66F4\u5C0F\u7684\u94B1\u5E01\uFF0Cchange \u65F6\u7528 paid \u4ED8 price \u7684\u4EF7\u94B1\uFF0C\u627E\u56DE\u7684\u94B1\u662F\u9898\u76EE\u95EE\u7684\uFF1Bcoins \u5C5E\u4E8E total \u548C make\uFF0Camount \u53EA\u5C5E\u4E8E make\uFF0Ccoin \u548C into \u53EA\u5C5E\u4E8E exchange\uFF0Cprice \u548C paid \u53EA\u5C5E\u4E8E change\uFF1B\u9762\u503C\u90FD\u7528\u6700\u5C0F\u5355\u4F4D\u7684\u6574\u6570\u5199\uFF0825 \u662F 25\xA2\uFF0C50 \u662F 5 \u89D2\uFF0C100 \u662F 1 \u5143\u6216 \xA31\uFF0C125 \u662F $1.25\uFF09\uFF1Bmake \u7684 coins \u5199\u7ED9\u51FA\u7684\u51E0\u79CD\u94B1\u5E01\uFF0C\u4E2A\u6570\u4ECE 0 \u5F00\u59CB\uFF1B\u4E00\u5217\u8D85\u8FC7 10 \u4E2A\u65F6\u53E0\u8D77\u6765\u5199\u300C\xD7 \u51E0\u300D\uFF1Breveal \u5173\u4E0A\u65F6\u603B\u6570\u5199\u6210\u300C?\u300D\uFF0Cexchange \u8FD8\u6CA1\u6362\u5F00\uFF0Cchange \u627E\u56DE\u7684\u94B1\u5199\u6210\u300C?\u300D\u3001\u8FD8\u6CA1\u7ED9\u51FA\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u603B\u6570\uFF08\u4E24\u79CD\u5199\u6CD5\uFF1A125\xA2 = $1.25\uFF09\u3001\u51D1\u51FA\u7684\u6570\u3001\u6700\u5C11\u7528\u51E0\u679A\u3001\u6362\u5F00\u7684\u7ED3\u679C\uFF0C\u4EE5\u53CA\u627E\u56DE\u591A\u5C11\u3001\u6700\u5C11\u7528\u54EA\u51E0\u679A\u627E\u548C\u4ECE\u4EF7\u94B1\u5F80\u4E0A\u6570\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u79CD\u94B1\u5E01\u7684\u4E2A\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/ruler@1": "\u5C3A\u5B50\uFF1A\u4E00\u628A\u5398\u7C73\u6216\u82F1\u5BF8\u7684\u5C3A\u5B50\uFF0C\u4E0A\u9762\u653E\u4E00\u4EF6\u6216\u4E24\u4EF6\u4E1C\u897F\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Alength \u65F6\u4E00\u4EF6\u4E1C\u897F\uFF0C\u95EE\u5B83\u591A\u957F\uFF0Cdifference \u65F6\u4E24\u4EF6\u4E1C\u897F\uFF0C\u95EE\u4E00\u4EF6\u6BD4\u53E6\u4E00\u4EF6\u957F\u591A\u5C11\uFF0Cjoined \u65F6\u4E24\u4EF6\u4E1C\u897F\uFF0C\u95EE\u9996\u5C3E\u76F8\u63A5\u5408\u8D77\u6765\u591A\u957F\uFF1Bruler \u662F\u5C3A\u5B50\u7684\u5355\u4F4D\u548C\u6700\u5C0F\u523B\u5EA6\uFF1Acm\uFF08\u53EA\u6709\u5398\u7C73\uFF09\u3001cm_mm\uFF08\u5398\u7C73\u548C\u6BEB\u7C73\uFF09\u3001in\uFF08\u82F1\u5BF8\uFF09\u3001in_2\u3001in_4\u3001in_8\u3001in_16\uFF08\u82F1\u5BF8\u5206\u5230\u4E8C\u5206\u4E4B\u4E00\u5230\u5341\u516D\u5206\u4E4B\u4E00\uFF09\uFF1Bstart \u548C end \u662F\u4E1C\u897F\u4E24\u7AEF\u5BF9\u7740\u7684\u523B\u5EA6\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF083\u300110.5\u30012 3/8\uFF09\uFF0C\u4E1C\u897F\u53EF\u4EE5\u4E0D\u4ECE 0 \u5F00\u59CB\uFF08\u4ECE 3 \u91CF\u5230 10.5\uFF09\uFF1Bsecond_start \u548C second_end \u53EA\u5C5E\u4E8E difference \u548C joined\uFF1Blabel\u3001second_label \u662F\u4E1C\u897F\u7684\u540D\u5B57\uFF1Bbroken \u65F6\u5C3A\u5B50\u5DE6\u7AEF\u662F\u65AD\u7684\uFF0C\u770B\u4E0D\u5230 0\uFF1Bsecond_scale \u65F6\u5C3A\u5B50\u53E6\u4E00\u8FB9\u591A\u4E00\u79CD\u5355\u4F4D\u7684\u523B\u5EA6\uFF1B\u5C3A\u5B50\u4E0B\u9762\u5199\u51FA\u7B54\u6848\uFF08\u957F\u5EA6 7.5 cm\uFF09\uFF0Cjoined \u65F6\u628A\u4E24\u4EF6\u4E1C\u897F\u9996\u5C3E\u76F8\u63A5\u753B\u51FA\u6765\uFF0Creveal \u5173\u4E0A\u65F6\u7B54\u6848\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u957F\u5EA6\uFF08end - start\uFF09\u3001\u957F\u591A\u5C11\u3001\u5408\u8D77\u6765\u591A\u957F\u3001\u5230\u6700\u8FD1\u523B\u5EA6\u7684\u957F\u5EA6\u548C\u6362\u7B97\uFF1B\u5B66\u751F\u53EF\u4EE5\u6CBF\u5C3A\u5B50\u79FB\u52A8\u4E1C\u897F\uFF0C\u957F\u5EA6\u4E0D\u53D8\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/scale_reading@1": "\u523B\u5EA6\uFF1A\u91CF\u676F\u3001\u76D8\u79E4\u3001\u6E29\u5EA6\u8BA1\u6216\u523B\u5EA6\u6761\uFF08\u5F39\u7C27\u79E4\u3001\u6D4B\u529B\u8BA1\uFF09\uFF0C\u6709\u4E00\u683C\u4E00\u683C\u7684\u523B\u5EA6\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Areading \u65F6\u8BFB\u4E00\u4E2A\u8BFB\u6570\uFF0Cchange \u65F6\u4E24\u4E2A\u8BFB\u6570\uFF08\u4E4B\u524D\u548C\u4E4B\u540E\uFF09\uFF0C\u95EE\u53D8\u4E86\u591A\u5C11\uFF1Bscale \u662F\u4EEA\u5668\u548C\u5355\u4F4D\uFF1A\u91CF\u676F jug_ml\u3001jug_l\u3001jug_cup\u3001jug_fl_oz\uFF0C\u76D8\u79E4 dial_g\u3001dial_kg\u3001dial_lb\u3001dial_oz\uFF0C\u6E29\u5EA6\u8BA1 thermometer_c\u3001thermometer_f\uFF0C\u523B\u5EA6\u6761 straight_g\u3001straight_kg\u3001straight_lb\u3001straight_oz\u3001straight_n\uFF1Breading \u662F\u8BFB\u6570\uFF0Cchange \u65F6\u662F\u4E4B\u524D\u7684\u8BFB\u6570\uFF0Csecond \u53EA\u5C5E\u4E8E change\uFF0C\u662F\u4E4B\u540E\u7684\u8BFB\u6570\uFF0C\u90FD\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF08250\u30011.5\u3001-5\uFF09\uFF1Bfrom\u3001to \u662F\u523B\u5EA6\u4ECE\u51E0\u5230\u51E0\uFF0Cinterval \u662F\u4E00\u683C\u591A\u5C11\uFF08\u6BCF\u683C 20 ml\uFF09\uFF0C\u53EA\u5728\u9898\u76EE\u8BF4\u4E86\u65F6\u5199\uFF1Bsecond_scale \u65F6\u65C1\u8FB9\u591A\u4E00\u79CD\u5355\u4F4D\uFF1B\u6DB2\u9762\u6216\u6307\u9488\u843D\u5728\u4E24\u6761\u523B\u5EA6\u4E4B\u95F4\u65F6\u7167\u5B83\u7684\u4F4D\u7F6E\u753B\uFF1Breveal \u5173\u4E0A\u65F6\u8BFB\u6570\u6216\u53D8\u5316\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u523B\u5EA6\u7684\u8303\u56F4\u548C\u4E00\u683C\u591A\u5C11\u3001\u8BFB\u6570\u5728\u54EA\u4E24\u6761\u523B\u5EA6\u4E4B\u95F4\u3001\u53D8\u4E86\u591A\u5C11\u548C\u6362\u7B97\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8BFB\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
+  "math/protractor@1": "\u91CF\u89D2\u5668\uFF1A\u4E00\u4E2A\u89D2\u548C\u653E\u5728\u5B83\u7684\u7B2C\u4E00\u6761\u8FB9\u4E0A\u7684\u91CF\u89D2\u5668\uFF0C\u6709\u5185\u5708\u548C\u5916\u5708\u4E24\u5708\u6570\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Ameasure \u65F6\u89D2\u5DF2\u753B\u597D\uFF0C\u8BFB\u51FA\u5B83\u662F\u591A\u5C11\u5EA6\u662F\u9898\u76EE\u95EE\u7684\uFF0Cdraw \u65F6\u9898\u76EE\u7ED9\u51FA\u5EA6\u6570\uFF0C\u4ECE arm\uFF08\u9ED8\u8BA4 0\uFF0C\u8EBA\u5728\u7B2C\u4E00\u6761\u8FB9\u4E0A\uFF09\u8F6C\u7B2C\u4E8C\u6761\u8FB9\u753B\u51FA\u8FD9\u4E2A\u89D2\uFF1Bangle \u662F\u5EA6\u6570\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0835\u300135\xB0\u3001250\uFF09\uFF1Bfirst_arm \u662F\u7B2C\u4E00\u6761\u8FB9\u671D\u53F3\uFF08right\uFF09\u8FD8\u662F\u671D\u5DE6\uFF08left\uFF09\uFF0C\u89D2\u5411\u4E0A\u5F20\u5F00\uFF1Bscale \u5199\u753B\u54EA\u51E0\u5708\u6570\uFF1Aboth \u4E24\u5708\uFF0Cone \u53EA\u753B\u8BFB\u7684\u90A3\u4E00\u5708\uFF0Cnone \u53EA\u753B\u523B\u5EA6\uFF1Bfull_circle \u65F6\u7528\u6574\u5706\u7684\u91CF\u89D2\u5668\uFF0C\u5927\u4E8E 180 \u5EA6\u7684\u89D2\u76F4\u63A5\u8BFB\uFF1B\u534A\u5706\u7684\u91CF\u89D2\u5668\u4E0A\u5927\u4E8E 180 \u5EA6\u7684\u89D2\u5199\u51FA 360\xB0 - 110\xB0 = 250\xB0\uFF1Bname \u662F\u89D2\u7684\u540D\u5B57\uFF08\u2220ABC\uFF09\uFF1Breveal \u5173\u4E0A\u65F6 measure \u7684\u5EA6\u6570\u5199\u6210\u300C?\u300D\uFF0Cdraw \u53EA\u753B\u5B66\u751F\u7684\u8FB9\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u8BFB\u5185\u5708\u8FD8\u662F\u5916\u5708\u3001\u89D2\u7684\u79CD\u7C7B\uFF08\u9510\u89D2\u3001\u76F4\u89D2\u3001\u949D\u89D2\u3001\u5E73\u89D2\u3001\u4F18\u89D2\uFF09\u548C 360\xB0 \u51CF\u53BB\u5B83\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u89D2\u7684\u5EA6\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002"
 };
 function routeBEnabled(value2) {
   return value2?.trim() !== "0";
@@ -27400,13 +28477,13 @@ function modelSignature(capability2) {
 function parameterText(parameter, times4 = {}) {
   const allowed = parameter.allowed ?? {};
   const exact2 = times4[parameter.name] === "time" ? TIME_TEXT : times4[parameter.name] === "duration" ? DURATION_TEXT : EXACT_TEXT;
-  const facts23 = [
+  const facts26 = [
     parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type === "exact" ? exact2 : parameter.type === "text" && allowed.max_length ? `text of at most ${allowed.max_length} characters` : parameter.type,
     parameter.required ? "required" : parameter.required_when ? `required when ${parameter.required_when.parameter} is ${requiredWhenText(parameter.required_when)}, and belongs to ${requiredWhenValues(parameter.required_when).length > 1 ? "those values" : "that value"} only` : "optional",
     parameter.access === "adjustable" ? "the lesson can change it" : ""
   ].filter(Boolean).join(", ");
   const fields = parameter.rows ? `; each: ${parameter.rows.fields.filter((field) => !field.program).map((field) => `${field.name} (${parameterText(field)})`).join("; ")}` : "";
-  return `${parameter.meaning} [${facts23}]${fields}`;
+  return `${parameter.meaning} [${facts26}]${fields}`;
 }
 function routeBGuidance(capability2) {
   const signature = componentSignature(routeBDefinition(capability2));
@@ -27571,14 +28648,14 @@ function routeBLearnerRange(capability2, card) {
   }
   const range = {};
   for (const path of paths) {
-    let limits24;
+    let limits27;
     try {
-      limits24 = parameterLimits(definition, card, path);
+      limits27 = parameterLimits(definition, card, path);
     } catch {
       continue;
     }
-    if (!limits24 || limits24.type === "boolean") continue;
-    range[path] = limits24.type === "number" ? limits24.written ? { from: limits24.written.min, to: limits24.written.max, step: limits24.written.step } : { from: limits24.min, to: limits24.max, step: limits24.step } : limits24.type === "integer" ? { from: limits24.min, to: limits24.max, step: 1 } : { choices: [...limits24.choices] };
+    if (!limits27 || limits27.type === "boolean") continue;
+    range[path] = limits27.type === "number" ? limits27.written ? { from: limits27.written.min, to: limits27.written.max, step: limits27.written.step } : { from: limits27.min, to: limits27.max, step: limits27.step } : limits27.type === "integer" ? { from: limits27.min, to: limits27.max, step: 1 } : { choices: [...limits27.choices] };
   }
   return range;
 }
@@ -28268,7 +29345,7 @@ function wireFigureNumbers(figure, numbers = [], leaveOut = /* @__PURE__ */ new 
     if (!meaning) return skip(`is '${String(entry.is)}' is not one of ${FIGURE_NUMBER_MEANINGS.join(", ")}`, number);
     if (entry.is === "direction" || entry.is === "angle" || entry.is === "turn") {
       const unit5 = definition.unit?.trim().toLowerCase() ?? "";
-      if (unit5 && (RADIANS.test(unit5) || !DEGREES.test(unit5))) return skip(`${name} is an angle of the figure, in degrees; its unit is '${definition.unit}'`, number);
+      if (unit5 && (RADIANS.test(unit5) || !DEGREES2.test(unit5))) return skip(`${name} is an angle of the figure, in degrees; its unit is '${definition.unit}'`, number);
     }
     const names = Array.isArray(entry.points) ? entry.points.filter((each) => typeof each === "string" && each.trim() !== "") : [];
     if (names.length === 0) return skip(`${name} names no point`, number);
@@ -28352,7 +29429,7 @@ function wireFigureParameters(parameters3, numbers) {
   };
   if (fails(first.figure) === void 0 || fails(figure) !== void 0) return { parameters: { ...parameters3, figure: first.figure }, wiring: first.wiring };
   const entries = Array.isArray(figure.lesson_numbers) ? figure.lesson_numbers : [];
-  const numberOf3 = (entry) => {
+  const numberOf4 = (entry) => {
     const name = isRecord(entry) && typeof entry.number === "string" ? /^n([1-9]\d?)$/u.exec(entry.number.trim()) : null;
     return name ? { number: Number(name[1]) } : {};
   };
@@ -28360,7 +29437,7 @@ function wireFigureParameters(parameters3, numbers) {
   for (const index of entries.keys()) {
     const kept = wireFigureNumbers(figure, numbers ?? [], /* @__PURE__ */ new Set([index]));
     if (fails(kept.figure) !== void 0) continue;
-    return { parameters: { ...parameters3, figure: kept.figure }, wiring: [...kept.wiring, { ...numberOf3(entries[index]), outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${wiredFailure}` }] };
+    return { parameters: { ...parameters3, figure: kept.figure }, wiring: [...kept.wiring, { ...numberOf4(entries[index]), outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${wiredFailure}` }] };
   }
   const leaveOut = /* @__PURE__ */ new Set();
   const dropped = [];
@@ -28369,7 +29446,7 @@ function wireFigureParameters(parameters3, numbers) {
     const failure = fails(wireFigureNumbers(figure, numbers ?? [], later).figure);
     if (failure === void 0) return;
     leaveOut.add(index);
-    dropped.push({ ...numberOf3(entry), outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${failure}` });
+    dropped.push({ ...numberOf4(entry), outcome: "skipped", detail: `lesson_numbers[${index}]: left out, the figure does not build with it: ${failure}` });
   });
   const final = wireFigureNumbers(figure, numbers ?? [], leaveOut);
   return { parameters: { ...parameters3, figure: final.figure }, wiring: [...final.wiring, ...dropped] };
@@ -28382,7 +29459,7 @@ function figureDeclaredNumbers(parameters3) {
     return match ? [Number(match[1])] : [];
   }))].sort((a, b) => a - b);
 }
-var DEGREES = /角度|度|°|degree|deg/u;
+var DEGREES2 = /角度|度|°|degree|deg/u;
 var RADIANS = /弧度|radian|rad/u;
 function figureDegreeUnits(content, plan, path) {
   const figure = content.parameters?.figure;
@@ -28395,7 +29472,7 @@ function figureDegreeUnits(content, plan, path) {
     if (!definition) continue;
     const unit5 = definition.unit?.trim() ?? "";
     if (!unit5) definition.unit = "\xB0";
-    else if (RADIANS.test(unit5.toLowerCase()) || !DEGREES.test(unit5.toLowerCase())) {
+    else if (RADIANS.test(unit5.toLowerCase()) || !DEGREES2.test(unit5.toLowerCase())) {
       fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.parameters.figure`, `n${match[1]} is an angle of the figure, in degrees; its unit is '${unit5}'`);
     }
   }
@@ -28411,7 +29488,7 @@ function settleFigure(figure, plan) {
     const definition = number ? plan.numbers?.[Number(number[1]) - 1] : void 0;
     if (!field || !number || !definition || !Array.isArray(entry.points)) continue;
     const unit5 = definition.unit?.trim().toLowerCase() ?? "";
-    if (field === "angle" && unit5 && (RADIANS.test(unit5) || !DEGREES.test(unit5))) continue;
+    if (field === "angle" && unit5 && (RADIANS.test(unit5) || !DEGREES2.test(unit5))) continue;
     for (const each of entry.points) {
       const target = typeof each === "string" ? byName.get(each.trim()) : void 0;
       if (!(target && typeof target[field] === "string" && referencedNumbers(target[field]).includes(Number(number[1])))) continue;
@@ -28436,7 +29513,7 @@ function settleFigure(figure, plan) {
     const fields = declared.get(typeof point.name === "string" ? point.name.trim() : "");
     both.set(index, fields?.size === 1 ? [...fields][0] : reads("distance") !== reads("angle") ? reads("distance") ? "distance" : "angle" : present(point.angle_from) ? "angle" : "distance");
   });
-  const settle24 = (keep, why) => {
+  const settle27 = (keep, why) => {
     const candidate2 = structuredClone(figure);
     const notes2 = [];
     candidate2.points.forEach((point, index) => {
@@ -28468,11 +29545,11 @@ function settleFigure(figure, plan) {
     });
     return { candidate: candidate2, notes: notes2 };
   };
-  let { candidate, notes } = settle24(both, /* @__PURE__ */ new Map());
+  let { candidate, notes } = settle27(both, /* @__PURE__ */ new Map());
   if (both.size && builds(candidate) !== void 0) {
     for (const [index, kept] of both) {
       const flipped = new Map(both).set(index, kept === "distance" ? "angle" : "distance");
-      const tried = settle24(flipped, /* @__PURE__ */ new Map([[index, ", the figure building only with it"]]));
+      const tried = settle27(flipped, /* @__PURE__ */ new Map([[index, ", the figure building only with it"]]));
       if (builds(tried.candidate) === void 0) {
         ({ candidate, notes } = tried);
         break;
@@ -29048,9 +30125,9 @@ var near2 = (value2, grid) => Math.abs(value2 - Math.round(value2 / grid) * grid
 var snap2 = (value2, grid) => Number((Math.round(value2 / grid) * grid).toPrecision(12));
 var floorTo2 = (value2, grid) => Number((Math.ceil(value2 / grid - 1e-9) * grid).toPrecision(12));
 var ceilTo = (value2, grid) => Number((Math.floor(value2 / grid + 1e-9) * grid).toPrecision(12));
-var gcd6 = (a, b) => b === 0 ? a : gcd6(b, a % b);
+var gcd7 = (a, b) => b === 0 ? a : gcd7(b, a % b);
 var repeats = (numerator, denominator) => {
-  let rest = denominator / gcd6(Math.abs(numerator), denominator);
+  let rest = denominator / gcd7(Math.abs(numerator), denominator);
   for (const prime of [2, 5]) while (rest % prime === 0) rest /= prime;
   return rest !== 1;
 };
@@ -29065,7 +30142,7 @@ var roundedFrom = (value2, denominator) => {
   if (places < 2 || places > 12) return false;
   const numerator = Math.round(value2 * denominator);
   if (!repeats(numerator, denominator)) return false;
-  const lowest = denominator / gcd6(Math.abs(numerator), denominator);
+  const lowest = denominator / gcd7(Math.abs(numerator), denominator);
   if (places === 2 && lowest !== 3 && lowest !== 6) return false;
   const exact2 = numerator / denominator;
   const scale2 = 10 ** places;
@@ -29839,8 +30916,8 @@ function validateRearrangementClaims(plan) {
     const visual = [...visuals][0];
     if (visual.capability !== "geometric_rearrangement") return;
     const construction = visual.parameters?.construction ?? "right_triangle_square";
-    const facts23 = REARRANGEMENT_FACTS[construction];
-    if (!facts23) return;
+    const facts26 = REARRANGEMENT_FACTS[construction];
+    if (!facts26) return;
     const claims = text6.replace(/\\(?:text|mathrm|operatorname)\{([^{}]+)\}/gu, "$1").split(/[。！？!?；;\n]/u).filter((claim) => !/不是|并非|不等于|没有|不能|假设|想象|另一种|另一张|其他构造|如果|not |isn't|imagine|another /iu.test(claim));
     const wrongPieces = construction === "square_area_identity" && claims.some((claim) => /(?:这(?:个|张|些|幅)|图中|图里|内部|里面|画面|包含).{0,20}(?:四|4)\s*(?:个|块|片)?(?:完全相同的|全等的|全等|完全相同|一样的)?(?:直角)?三角形/u.test(claim));
     const wrongFrame = construction === "right_triangle_square" && claims.some((claim) => /(?:外框|外侧正方形|这个大正方形|大正方形)(?:的)?边长.{0,8}(?:是|为|等于|就是).{0,4}(?:斜边\s*)?c(?![a-z])/iu.test(claim) || /(?:中间|中央|中心).{0,8}(?:正方形|留白).{0,8}(?:边长|面积).{0,8}(?:b\s*[-−]\s*a|a\s*[-−]\s*b)/iu.test(claim) || /(?:S_?\{?(?:大正方形|外框)\}?|S[（(](?:大正方形|外框)[）)])\s*=\s*c(?:²|\^\{?2\}?)/u.test(claim));
@@ -29850,7 +30927,7 @@ function validateRearrangementClaims(plan) {
       throw new LessonPlanError(
         "LESSON_PLAN_TEACHING_MISMATCH",
         path,
-        `${construction}: ${facts23.pieces}; ${facts23.container}; start: ${facts23.initial}; end: ${facts23.final}; ${facts23.proof}. The control moves pieces only, not side lengths. Correct this section without replacing the established visual.`
+        `${construction}: ${facts26.pieces}; ${facts26.container}; start: ${facts26.initial}; end: ${facts26.final}; ${facts26.proof}. The control moves pieces only, not side lengths. Correct this section without replacing the established visual.`
       );
     }
   };
@@ -34677,13 +35754,13 @@ var VISUAL_COMPILERS = {
 
 // src/praise-arithmetic.ts
 var abs = (x) => x < 0n ? -x : x;
-var gcd7 = (a, b) => b === 0n ? abs(a) : gcd7(b, a % b);
+var gcd8 = (a, b) => b === 0n ? abs(a) : gcd8(b, a % b);
 function fraction2(n, d) {
   if (d < 0n) {
     n = -n;
     d = -d;
   }
-  const g = gcd7(n, d) || 1n;
+  const g = gcd8(n, d) || 1n;
   return { n: n / g, d: d / g };
 }
 var add5 = (a, b) => fraction2(a.n * b.d + b.n * a.d, a.d * b.d);
@@ -35626,11 +36703,11 @@ function compileLessonPlan(value2, options = {}) {
           const type = routeBParameterType(entry.capability, item.parameter);
           if (!type) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
           const field = ROUTE_B_VALUE_FIELDS[type];
-          const read3 = routeBWrittenAt(type, item);
-          const value3 = read3.value;
+          const read6 = routeBWrittenAt(type, item);
+          const value3 = read6.value;
           if (value3 === void 0) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
-          if (read3.field !== field && read3.field === "choice" && type === "exact") viewAdjustments.push({ section: sectionIndex, reason: "number_text_in_choice", detail: `${actionPath}: the number for '${item.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
-          if (read3.field !== field && type === "integer") viewAdjustments.push({ section: sectionIndex, reason: "whole_number_as_text", detail: `${actionPath}: the whole number for '${item.parameter}' was written as text in ${read3.field} ("${String(value3)}"); read as ${String(value3)}` });
+          if (read6.field !== field && read6.field === "choice" && type === "exact") viewAdjustments.push({ section: sectionIndex, reason: "number_text_in_choice", detail: `${actionPath}: the number for '${item.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
+          if (read6.field !== field && type === "integer") viewAdjustments.push({ section: sectionIndex, reason: "whole_number_as_text", detail: `${actionPath}: the whole number for '${item.parameter}' was written as text in ${read6.field} ("${String(value3)}"); read as ${String(value3)}` });
           const PHASES3 = ["before_speech", "during_speech", "after_speech"];
           const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
@@ -35832,14 +36909,14 @@ function compileLessonPlan(value2, options = {}) {
           return;
         }
         const field = ROUTE_B_VALUE_FIELDS[type];
-        const read3 = routeBWrittenAt(type, activity);
-        const value3 = read3.value;
+        const read6 = routeBWrittenAt(type, activity);
+        const value3 = read6.value;
         if (value3 === void 0) {
           leaveOut("component_target_value", `'${activity.parameter}' is a ${type}: its value is written in ${field}`);
           return;
         }
-        if (read3.field !== field && type === "integer") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "whole_number_as_text", task: taskAlias, detail: `${taskAlias} (${activityPath}): the whole number for '${activity.parameter}' was written as text in ${read3.field} ("${String(value3)}"); read as ${String(value3)}` });
-        if (read3.field !== field && read3.field === "choice" && type === "exact") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "number_text_in_choice", task: taskAlias, detail: `${taskAlias} (${activityPath}): the number for '${activity.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
+        if (read6.field !== field && type === "integer") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "whole_number_as_text", task: taskAlias, detail: `${taskAlias} (${activityPath}): the whole number for '${activity.parameter}' was written as text in ${read6.field} ("${String(value3)}"); read as ${String(value3)}` });
+        if (read6.field !== field && read6.field === "choice" && type === "exact") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "number_text_in_choice", task: taskAlias, detail: `${taskAlias} (${activityPath}): the number for '${activity.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
         const earlier = componentTargets.get(entry.alias) ?? [];
         const start = componentTaskStart(entry.card, earlier);
         let target = value3;
@@ -37387,13 +38464,13 @@ var MATH_SECTION_FACTS = {
   },
   function_plot: ({ established }) => established && fixedLineSamples(established) ? { lead: { sample_slope: "constant" } } : {},
   geometric_rearrangement: ({ mode, established, numbers, state }) => {
-    let facts23 = {};
+    let facts26 = {};
     if (established) {
       const construction = established.parameters?.construction ?? "right_triangle_square";
       const definition = REARRANGEMENT_FACTS[construction];
       const number = established.numbers?.[0];
       const range = number ? numbers?.[number - 1] : void 0;
-      facts23 = definition ? {
+      facts26 = definition ? {
         construction,
         pieces: definition.pieces,
         shows: definition.shows,
@@ -37408,7 +38485,7 @@ var MATH_SECTION_FACTS = {
         } } : {}
       } : {};
     }
-    return { facts: { ...facts23, ...mode === "create" ? { construction_choices: REARRANGEMENT_MODEL_GUIDANCE } : {} } };
+    return { facts: { ...facts26, ...mode === "create" ? { construction_choices: REARRANGEMENT_MODEL_GUIDANCE } : {} } };
   },
   circle_polygon_bounds: ({ established }) => ({
     facts: {
@@ -41059,7 +42136,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const card = cardFacts(visual, section, prior);
     const written2 = drafts.slice(0, section - 1).flatMap((draft) => draft?.moments.flatMap((moment) => moment.actions) ?? []).flatMap((action) => action.action === "card_add" && action.card.section === visual.create_section && action.card.item === visual.reusable_item ? [action.parts] : []);
     const added = prior?.compiled && written2.length ? (prior.compiled.card_adds ?? []).filter((each) => compiledSlotNames(prior, each.card, visual)).map((each) => each.parts) : written2;
-    const { lead = {}, facts: facts23 = {} } = SECTION_FACTS[visual.capability]?.({
+    const { lead = {}, facts: facts26 = {} } = SECTION_FACTS[visual.capability]?.({
       section,
       mode,
       established,
@@ -41078,7 +42155,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       // How the card works, as the planning request said it: a later section writes for the same card
       // (owner, 2026-11-24: request size is tracked, not capped; each request carries what its cards need).
       guidance: recipeGuidance(visual.capability, offeredCapabilities()),
-      ...facts23,
+      ...facts26,
       // A component card on the board (route B trial): its parameters now, as the compiled prefix left it after the
       // sets that played (OLL's planLessonSet, the one source; challenge 15).
       ...(() => {

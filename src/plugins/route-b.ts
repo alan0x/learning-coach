@@ -21,6 +21,8 @@ export const ROUTE_B_COMPONENTS = [
   "math/number_line_steps@1", "math/number_line_skips@1", "math/number_line_points@1", "math/number_line_names@1",
   // Clocks, time lines and coins (Phase 2B-6a, OLL decision 0040).
   "math/clock@1", "math/time_line@1", "math/coins@1",
+  // Measuring tools (Phase 2B-6b, OLL decision 0041).
+  "math/ruler@1", "math/scale_reading@1", "math/protractor@1",
 ] as const;
 export type RouteBComponent = typeof ROUTE_B_COMPONENTS[number];
 
@@ -52,6 +54,9 @@ export const ROUTE_B_NAMES: Readonly<Record<RouteBComponent, string>> = {
   "math/clock@1": "clock",
   "math/time_line@1": "clock_duration",
   "math/coins@1": "coins",
+  "math/ruler@1": "ruler",
+  "math/scale_reading@1": "scale_reading",
+  "math/protractor@1": "protractor",
 };
 
 /**
@@ -82,6 +87,9 @@ const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "math/clock@1": "钟面：一个时间画在有时针和分针的钟面上，时针随着分钟走到两个数之间；question 写题目问的是什么：read 时钟面画出时间，读出它是题目问的，set 时题目给出时间（数字或文字），把指针从 hands 拨到这个时间，angle 时题目给出时间，问两根指针之间的角是多少度，turn 时题目给出开始的时间 time、经过的时间 duration 和哪根针（hand：minute 分针，hour 时针），问这根针转了多少度（分针从 12 转到 3 是 15 分钟）；hands 只属于 set，duration 和 hand 只属于 turn；time 和 hands 照题目写出的样子写成时间（3:45、3:45 pm、15:45），duration 写成经过的时间（20 min、2 h）；format 是 12 小时制还是 24 小时制；钟面下按 display 写出时间：digital 写成数字（3:45），words 写成文字（3时45分），none 不写；angle 时两根指针之间画出较小的那个角，钟面下多写一行度数（夹角 90°）；turn 时钟面画在结束的时间，那根针开始的位置画成虚线，画出它扫过的角，钟面下写经过的时间和转过的度数（转了 120°）；reveal 关上时 read 的时间写成「?」，set 只画出拨的指针，angle 和 turn 的度数写成「?」（reveal 默认打开）；程序算出两根指针的位置、它们之间的角、针转过的度数（时针每分钟走半度，分针每分钟走 6 度）和时间的写法；课中可以改变时间、指针、经过的时间，或是否写出答案。",
   "math/time_line@1": "时间线：从开始时间到结束时间的一条线，先跳到下一个整点，再跳整小时，再跳剩下的分钟（route 是 direct 时一跳）；unknown 写题目问的是哪个：end 时题目给开始时间和经过时间，start 时题目给结束时间和经过时间，duration 时题目给开始和结束时间；start 属于 end 和 duration，end 属于 start 和 duration，duration 属于 end 和 start，end_day 只属于 duration，写结束是同一天还是第二天（晚上 11:30 到凌晨 1:15 是第二天）；时间照题目写出的样子写（2:45、2:45 pm、14:45），经过时间写成 35 min、1 h 45 min；span 是 day 时画出一整天；图下写出算式（2:45 + 35 min = 3:20），reveal 关上时题目问的写成「?」（reveal 默认打开）；程序算出第三个时间、每一跳和刻度；课中可以改变开始时间、结束时间、经过时间，或是否写出答案。",
   "math/coins@1": "钱币：一种货币（currency：USD 美元、CNY 人民币、GBP 英镑）的硬币和纸币，每种一列；question 写题目问的是什么：total 时数出 coins 一共多少钱，make 时用给出的几种钱币凑出 amount，exchange 时把一枚 coin 换成 into 这种更小的钱币，change 时用 paid 付 price 的价钱，找回的钱是题目问的；coins 属于 total 和 make，amount 只属于 make，coin 和 into 只属于 exchange，price 和 paid 只属于 change；面值都用最小单位的整数写（25 是 25¢，50 是 5 角，100 是 1 元或 £1，125 是 $1.25）；make 的 coins 写给出的几种钱币，个数从 0 开始；一列超过 10 个时叠起来写「× 几」；reveal 关上时总数写成「?」，exchange 还没换开，change 找回的钱写成「?」、还没给出（reveal 默认打开）；程序算出总数（两种写法：125¢ = $1.25）、凑出的数、最少用几枚、换开的结果，以及找回多少、最少用哪几枚找和从价钱往上数；课中可以改变每种钱币的个数，或是否写出答案。",
+  "math/ruler@1": "尺子：一把厘米或英寸的尺子，上面放一件或两件东西；question 写题目问的是什么：length 时一件东西，问它多长，difference 时两件东西，问一件比另一件长多少，joined 时两件东西，问首尾相接合起来多长；ruler 是尺子的单位和最小刻度：cm（只有厘米）、cm_mm（厘米和毫米）、in（英寸）、in_2、in_4、in_8、in_16（英寸分到二分之一到十六分之一）；start 和 end 是东西两端对着的刻度，照题目写出的样子写成文字（3、10.5、2 3/8），东西可以不从 0 开始（从 3 量到 10.5）；second_start 和 second_end 只属于 difference 和 joined；label、second_label 是东西的名字；broken 时尺子左端是断的，看不到 0；second_scale 时尺子另一边多一种单位的刻度；尺子下面写出答案（长度 7.5 cm），joined 时把两件东西首尾相接画出来，reveal 关上时答案写成「?」（reveal 默认打开）；程序算出长度（end - start）、长多少、合起来多长、到最近刻度的长度和换算；学生可以沿尺子移动东西，长度不变；课中可以改变是否写出答案。",
+  "math/scale_reading@1": "刻度：量杯、盘秤、温度计或刻度条（弹簧秤、测力计），有一格一格的刻度；question 写题目问的是什么：reading 时读一个读数，change 时两个读数（之前和之后），问变了多少；scale 是仪器和单位：量杯 jug_ml、jug_l、jug_cup、jug_fl_oz，盘秤 dial_g、dial_kg、dial_lb、dial_oz，温度计 thermometer_c、thermometer_f，刻度条 straight_g、straight_kg、straight_lb、straight_oz、straight_n；reading 是读数，change 时是之前的读数，second 只属于 change，是之后的读数，都照题目写出的样子写成文字（250、1.5、-5）；from、to 是刻度从几到几，interval 是一格多少（每格 20 ml），只在题目说了时写；second_scale 时旁边多一种单位；液面或指针落在两条刻度之间时照它的位置画；reveal 关上时读数或变化写成「?」（reveal 默认打开）；程序算出刻度的范围和一格多少、读数在哪两条刻度之间、变了多少和换算；课中可以改变读数，或是否写出答案。",
+  "math/protractor@1": "量角器：一个角和放在它的第一条边上的量角器，有内圈和外圈两圈数；question 写题目问的是什么：measure 时角已画好，读出它是多少度是题目问的，draw 时题目给出度数，从 arm（默认 0，躺在第一条边上）转第二条边画出这个角；angle 是度数，照题目写出的样子写成文字（35、35°、250）；first_arm 是第一条边朝右（right）还是朝左（left），角向上张开；scale 写画哪几圈数：both 两圈，one 只画读的那一圈，none 只画刻度；full_circle 时用整圆的量角器，大于 180 度的角直接读；半圆的量角器上大于 180 度的角写出 360° - 110° = 250°；name 是角的名字（∠ABC）；reveal 关上时 measure 的度数写成「?」，draw 只画学生的边（reveal 默认打开）；程序算出读内圈还是外圈、角的种类（锐角、直角、钝角、平角、优角）和 360° 减去它；课中可以改变角的度数，或是否写出答案。",
 };
 
 /**

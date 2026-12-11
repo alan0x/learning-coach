@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+## 0.44.0 - 2026-12-11
+
+- **Phase 2B-6b: the ruler, scale and protractor as route B components** (OLL decision 0041; OLL #178, merged as 90a4200), with OLL's text lengths stated to the model (#258). Both entries follow.
+  - **Paid checks on dev-probes:**
+    - text-limits probe 2/2;
+    - first Jev check 230 calls, with the three Jev lines then reworded (0041 §19);
+    - confirming Jev check 214 calls: rules 4 and 5 missed and were closed by the owner's rulings (2026-12-11);
+    - schema probe 8/9 as locked, with S8 ruled correct by the owner;
+    - confirming run: 9 lessons, 6/7 rules, SC-02 ruled a conversion question by the owner; dial lesson DL-01 7/7;
+    - speed gate pass, judged on L alone (18 L pairs): L −589 ms [−2,235, +139]; 20/20 expected cards, 0 errors.
+
+- **Measuring tools as route B components** (Phase 2B-6b; OLL decision 0041, OLL #178 merged as 90a4200, math 0.24.0). Pinned to OLL 9e9d233: the three trial Jev lines are OLL's reworded ones (decision 0041 §19, after the first Jev check), re-measured by the confirming Jev check before switch-on.
+  - `math/ruler@1` (`ruler`), `math/scale_reading@1` (`scale_reading`) and `math/protractor@1` (`protractor`) join `ROUTE_B_COMPONENTS` after the coins, each with a guide naming no control and with Jev's line as OLL writes it (`eval/jev-component-lines-trial.json`).
+  - Measures are numbers written as text (`exact`), so the number line's "number written as text" line is said where they are offered. Every other request is byte-identical (`eval/request-hashes.json` and `eval/route-b-schema-identity.json` unchanged).
+  - The ruler's learner offset `shift` is a program parameter: never in a schema or a guide, never told to a later section.
+  - #258's text limits cover the six new text inputs (51 in all).
+  - **Checks (free).**
+    - `npm test` 1,150/1,150; new `test/route-b-measuring.test.mjs`: 298 argument combinations and named rows through the real generation path, under Ajv. None is refused: a negative scale `interval` is settled as 0 is, with a record (owner, 2026-12-11).
+    - Schema size: the largest first request with a measuring card is 11,211 B (ruler + unit_bars + coins), under today's largest, 11,317 B. None of 106,236 request variants over 2,951 offers is over 14,000 B.
+
 - **OLL's text lengths are stated to the model** (owner, 2026-12-11).
   - Each route B text input with a length in its OLL signature carries it in its provider schema (`maxLength`) and in its guide ("text of at most N characters"). That covers labels, units, axis names and titles: 45 inputs in 22 components (every one on the free list, handoff `text-limits-2026-12-11/LIST.md`).
   - Before this, a longer label was written, refused by name and asked for once more. The history-year probe, for example, wrote "Declaration of Independence" (27 characters) on the points line, whose limit is 24.
@@ -10,7 +30,7 @@
     - `npm test` 1,142/1,142, with three new tests in `test/route-b-text-limits.test.mjs`.
     - `eval/request-hashes.json` re-recorded: 2,160 of 2,160 runs' requests move, and none of the 2,160 lessons does. `eval/route-b-schema-identity.json` re-recorded: 492 of 1,680 first requests (route B only, no legacy first request), 6 visual-parameter schemas, 6 guides and 6 schema properties move; the 8 lessons move only in their requests.
     - Replays of every recorded run against 0.43.0: legacy 1,504/1,504 and route B 57/57 are identical outside their request digests (lessons, first parts, calls, repairs). The largest request grows from 11,069 B to 11,317 B; none is over 14,000 B.
-    - Not yet checked: whether the provider takes `maxLength` (a 1–2 call probe, owner's go-ahead first).
+    - The provider takes `maxLength`: the 2-call probe passed 2/2 (handoff `text-limits-2026-12-11/probe`).
 
 ## 0.43.0 - 2026-12-11
 
