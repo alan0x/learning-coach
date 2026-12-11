@@ -42,10 +42,13 @@ test("profile selection wins atomically and logs only ignored variable names", a
 
 test("missing model, unsupported families and credentials have specific errors", async () => {
   assert.throws(() => resolveLessonModelRoute(profile({ OCTOS_PROFILE_LLM_MODEL: " " })), { code: "LESSON_MODEL_NOT_CONFIGURED" });
+  // A profile family other than Google, Vertex and Anthropic is the user's own model on the OpenAI-compatible route
+  // (test/openai-compatible.test.mjs); the server's own variables still name only Gemini, Vertex and openai-compatible.
   for (const family of ["ark", "volcengine", "bytedance", "openai", "unknown"]) {
-    assert.throws(() => resolveLessonModelRoute(profile({ OCTOS_PROFILE_LLM_PROVIDER: family })), e => e.code === "LESSON_MODEL_UNSUPPORTED" && e.message.includes(family));
+    assert.equal(resolveLessonModelRoute(profile({ OCTOS_PROFILE_LLM_PROVIDER: family })).provider, "openai-compatible");
     assert.throws(() => resolveLessonModelRoute({ OLL_PROVIDER: family }), { code: "LESSON_MODEL_UNSUPPORTED" });
   }
+  assert.throws(() => resolveLessonModelRoute(profile({ OCTOS_PROFILE_LLM_PROVIDER: "anthropic" })), e => e.code === "LESSON_MODEL_UNSUPPORTED" && e.message.includes("anthropic"));
   for (const family of ["google", "gemini", "vertex", "vertex-ai", "vertexai"]) assert.ok(resolveLessonModelRoute(profile({ OCTOS_PROFILE_LLM_PROVIDER: family })));
   await withEnv(profile(), async () => assert.rejects(createStructuredModelClient(), { code: "LESSON_CREDENTIAL_MISSING" }));
   await withEnv(profile({ GEMINI_API_KEY: "fixture-key", OCTOS_PROFILE_LLM_API_TYPE: "responses" }), async () => assert.rejects(createStructuredModelClient(), { code: "LESSON_MODEL_UNSUPPORTED" }));

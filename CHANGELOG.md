@@ -9,6 +9,15 @@
   - **OpenAI strict-mode limits on 0.48.0, measured offline:** 178 distinct schemas (first requests for every line, text and camera, and the first two requests of 235 recorded replies). The deepest is 10 objects (the figure's point labels), at OpenAI's limit; 13 levels when arrays count, which 48 schemas exceed and OpenAI's guide does not settle. At most 163 properties, 326 enum values, 2,204 characters of names and values; every keyword used is one OpenAI lists. Script and output: the handoff's `runs/byok-stage1/`.
   - **The suite** has cases for the eight 2B-7 lines (area model, fraction product, algebra tiles, balance, chance, sample space, Venn, two-way table) and two Track C cases that expect a practice task asking for the card's own answer (`component_answer_task`). 101 cases. The new ten ran once on Gemini 3.6 Flash (BYOK Stage 2, 2026-12-15): 9/10. TC-fraction_parts-ask failed because it asked for practice on the lesson's own fraction, which Coach leaves out (`component_opening`); its prompt now asks for different numbers (not rerun). The cut-narration check counts a closing ASCII `'` as a sentence end.
 
+- **Lessons use the user's own model** (owner, 2026-12-11): the profile's primary model and key, as chosen in Learn's settings, with no separate lesson setting.
+  - Every profile family except Anthropic (and Google and Vertex, which stay native) now takes the OpenAI-compatible route. The base URL and key come from Octos as `OCTOS_PROFILE_LLM_BASE_URL` and `OCTOS_PROFILE_LLM_API_KEY`, both added to the manifest. The server's `OLL_OPENAI_*` and `OPENAI_*` settings do not apply to a profile, and are logged by name if set.
+  - Settings per family and model come from `profileModelPreset`:
+    - DashScope: thinking off, as qualified.
+    - OpenAI: strict schema, `max_completion_tokens`, and no `temperature` for reasoning models.
+    - OpenRouter: `require_parameters`, and the strict schema for `openai/` models.
+  - A local Ollama or vLLM server needs no key; with none, no `authorization` header is sent.
+  - Needs Octos's resolved key export and Learn's lesson-capable families (separate PRs).
+
 - **An operator route for OpenAI Chat Completions-compatible endpoints, and a provider qualification suite** (owner, 2026-12-11: BYOK means lessons must come from many models; the Gemini-tuned schema is not changed for any one of them).
   - `OLL_PROVIDER=openai-compatible` with `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `OLL_MODEL` sends every structured request to `<base>/chat/completions` (`src/openai-compatible.ts`). The prompt, schema and checks are Coach's own; the layer only translates:
     - Gemini's schema dialect into standard JSON Schema with the same meaning: `nullable: true` becomes `anyOf [.., {type: null}]`, and `propertyOrdering` is left out. A standard decoder ignores `nullable`, so without this a clarify reply (`course: null`) could not be written.
