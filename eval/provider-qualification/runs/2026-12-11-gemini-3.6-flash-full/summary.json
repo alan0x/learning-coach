@@ -1,11 +1,11 @@
 {
-  "cases": 88,
+  "cases": 91,
   "invalid_cases": [],
-  "pass": 87,
-  "pass_rate": 0.9886363636363636,
-  "clean_pass": 87,
+  "pass": 90,
+  "pass_rate": 0.989010989010989,
+  "clean_pass": 90,
   "lessons_with_cut_narration": [],
-  "median_pass_ms": 7820,
+  "median_pass_ms": 7828.5,
   "max_pass_ms": 28710,
   "groups": {
     "legacy-component": {
@@ -15,10 +15,10 @@
       "median_ms": 8668
     },
     "route-b-component": {
-      "cases": 23,
-      "pass": 23,
+      "cases": 26,
+      "pass": 26,
       "cut_lessons": 0,
-      "median_ms": 9122
+      "median_ms": 8898.5
     },
     "board-writing": {
       "cases": 12,
@@ -80,8 +80,8 @@
   ],
   "truncated_calls": 0,
   "tokens": {
-    "prompt": 310536,
-    "output": 77730,
+    "prompt": 321851,
+    "output": 79985,
     "thought": 11081
   },
   "failed": [

@@ -7,7 +7,7 @@
   "core": "one case per family and both languages; a first look",
   "full": "every case"
  },
- "components_offered_at_creation": "Coach 0.43.0: 25 legacy recipe lines (OFFERED_RECIPES less ROUTE_B_RETIRES) and 23 route B components on 21 lines (number_line_solution and number_line_steps are lines of both families). tests check this file names each of them.",
+ "components_offered_at_creation": "Coach 0.43.0: 25 legacy recipe lines (OFFERED_RECIPES less ROUTE_B_RETIRES) and 23 route B components on 21 lines (number_line_solution and number_line_steps are lines of both families). tests check this file names each of them. Coach 0.44.0 added ruler, scale_reading and protractor (route B, 24 lines); their cases were added then.",
  "cases": [
   {
    "id": "M01-linear-system-question",
@@ -1143,6 +1143,72 @@
     "plugin_confidence": 0.9,
     "component_scores": {
      "number_line_solution": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-ruler",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11 (Phase 2B-6b, Coach 0.44.0)",
+   "component": "ruler",
+   "input": {
+    "learner_request": "A pencil lies on a ruler from the 3 cm mark to the 10.5 cm mark. How long is the pencil?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "ruler": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-scale_reading",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11 (Phase 2B-6b, Coach 0.44.0)",
+   "component": "scale_reading",
+   "input": {
+    "learner_request": "量杯里原来有 250 毫升水，倒出一些以后剩下 180 毫升，倒出了多少毫升？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "scale_reading": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-protractor",
+   "group": "route-b-component",
+   "tier": "core",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-11 (Phase 2B-6b, Coach 0.44.0)",
+   "component": "protractor",
+   "input": {
+    "learner_request": "用量角器量一个 125° 的角，应该读内圈还是外圈？它是什么角？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "protractor": 0.9,
      "none": 0.05
     }
    }
