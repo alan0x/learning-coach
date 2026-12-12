@@ -147,9 +147,10 @@ const LATER = [
   { name: "number_line_steps_fractions", component: ST, args: { unknown: "end", start: "1/2", moves: [{ by: "3/4" }] }, first: [["moves.r1.by", T("1/3")]], later: [["start", T("1 1/4")], ["shown", 0], ["reveal", false]] },
 ];
 /** A set of a number written as text in `number` (held on the card's unit), in both fields (the text is taken), or in neither. */
+// A number written as text is set in number_text (owner 2026-12-12, sets (B): the request's branch for it has no other
+// value field, so number alone or both cannot be written; test/route-b-set-addresses.test.mjs checks the schema).
 const FIELDS = [
-  ["number_only", { course_visual: 1, parameter: "start", number: d(7) }, 7],
-  ["both", { course_visual: 1, parameter: "start", number: d(9), number_text: "7" }, "7"],
+  ["number_text", { course_visual: 1, parameter: "start", number_text: "7" }, "7"],
 ];
 /** The adjustable parameters of a component's first set (unknown end for the steps and skips lines). */
 const adjustable = (component) => parameterSets(definitionOf(component))[0].parameters
@@ -482,7 +483,7 @@ test("a set on a hidden choice is refused by name (fixed once the component is c
   }
 });
 
-test("a set of a number written as text in number alone is held on the card's unit; with both fields the text is taken", () => {
+test("a set of a number written as text in number_text is taken as written", () => {
   for (const [name, , value] of FIELDS) {
     const row = TABLE[`fields:${name}`];
     assert.deepEqual(row.rejected, [], `${name}: ${JSON.stringify(row.rejected[0])}`);

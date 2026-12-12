@@ -14,16 +14,39 @@ const definitionOf = (component) => FIRST_PARTY_COMPONENTS.find((each) => `${eac
 const featureOf = (component) => api.ROUTE_B_NAMES[component];
 const written = (component, args) => providerArgs(definitionOf(component), args);
 
-/** The sets' item schema in a request's schema. */
-function setItem(schema) {
+/** The sets' item schema in a request's schema: one branch per value field (owner 2026-12-12, sets (B)). */
+function setSchema(schema) {
   let found;
   const visit = (node) => {
     if (!node || typeof node !== "object" || found) return;
-    if (node.sets?.items?.properties?.parameter) { found = node.sets.items; return; }
+    if (node.sets?.type === "array" && (node.sets.items?.anyOf || node.sets.items?.properties?.parameter)) { found = node.sets.items; return; }
     for (const value of Object.values(node)) visit(value);
   };
   visit(schema);
   return found;
+}
+const FIELDS = ["number", "on", "choice", "number_text"];
+/** Ajv over the sets' item, with the request's $defs (a number is a decimal: mantissa and scale). */
+const compileSets = (schema) => new Ajv({ strict: false }).compile({ $defs: schema.$defs, ...setSchema(schema) });
+const D = (n) => ({ mantissa: n, scale: 0 });
+const branchesOf = (items) => (items ? (items.anyOf ?? [items]) : undefined);
+const fieldOf = (branch) => FIELDS.find((field) => branch.properties[field]);
+/** The sets' item as before: the union of the branches' addresses, so the address tests read as they did. */
+function setItem(schema) {
+  const branches = branchesOf(setSchema(schema));
+  if (!branches) return undefined;
+  return { properties: { course_visual: branches[0].properties.course_visual, parameter: { enum: [...new Set(branches.flatMap((branch) => branch.properties.parameter.enum))] } } };
+}
+/** The field each address of a card is written in, from OLL's own signature (the parameter's type). */
+const KIND = { number: "number", integer: "number", exact: "number_text", boolean: "on", choice: "choice" };
+function fieldsOf(component) {
+  const definition = definitionOf(component);
+  return Object.fromEntries(controls(component).map((path) => {
+    const [name, , field] = path.split(".");
+    const parameter = definition.signature.find((each) => each.name === name);
+    const target = parameter.type === "rows" ? parameter.rows.fields.find((each) => each.name === field) : parameter;
+    return [path, KIND[target.type]];
+  }));
 }
 
 /** OLL's controls of a card on rows r1 to each list's limit. */
@@ -55,11 +78,64 @@ test("several cards offered: the list is their union (a set names a card by its 
   const item = setItem(api.buildLessonPlanBootstrapJsonSchema(1, [ST, PT, HG]));
   assert.deepEqual([...item.properties.parameter.enum].sort(), [...new Set([...controls(ST), ...controls(PT), ...controls(HG)])].sort());
   // T5's reply: its set of show and its set of reveal are both inside (show became the lesson's to switch, 2026-12-10).
-  const ajv = new Ajv({ strict: false });
-  const valid = ajv.compile({ type: "object", properties: { course_visual: item.properties.course_visual, parameter: item.properties.parameter, on: { type: "boolean" }, choice: { type: "string" } }, required: item.required });
+  const valid = compileSets(api.buildLessonPlanBootstrapJsonSchema(1, [ST, PT, HG]));
   assert.equal(valid({ course_visual: 1, parameter: "show", choice: "order" }), true);
   assert.equal(valid({ course_visual: 1, parameter: "zoom", on: true }), false);
   assert.equal(valid({ course_visual: 1, parameter: "reveal", on: true }), true);
+});
+
+// Owner 2026-12-12, sets (B): each branch names the addresses whose type writes one field and requires that field; no
+// other value field can be written beside it. Each card alone: every address is in the branch of its own type.
+test("typed sets: each card alone, every address in the branch of its own field, which is required; no other field", () => {
+  for (const component of api.ROUTE_B_COMPONENTS) {
+    const branches = branchesOf(setSchema(api.buildLessonPlanBootstrapJsonSchema(1, [component])));
+    const expected = fieldsOf(component);
+    for (const branch of branches) {
+      const field = fieldOf(branch);
+      assert.deepEqual(branch.required, ["course_visual", "parameter", field], component);
+      assert.deepEqual(FIELDS.filter((each) => branch.properties[each]), [field], `${component}: one value field a branch`);
+      assert.equal(branch.additionalProperties, false, component);
+      for (const path of branch.properties.parameter.enum) assert.equal(expected[path], field, `${component} ${path}`);
+    }
+    const valid = compileSets(api.buildLessonPlanBootstrapJsonSchema(1, [component]));
+    for (const [path, field] of Object.entries(expected)) {
+      const value = { number: D(1), on: true, choice: "x", number_text: "1" };
+      assert.equal(valid({ course_visual: 1, parameter: path, [field]: value[field] }), true, `${component} ${path} in ${field}`);
+      assert.equal(valid({ course_visual: 1, parameter: path }), false, `${component} ${path}: no value`);
+      for (const other of FIELDS.filter((each) => each !== field)) {
+        assert.equal(valid({ course_visual: 1, parameter: path, [other]: value[other] }), false, `${component} ${path}: not in ${other}`);
+        assert.equal(valid({ course_visual: 1, parameter: path, [field]: value[field], [other]: value[other] }), false, `${component} ${path}: not with ${other}`);
+      }
+    }
+  }
+  // The step-1 replies' two sets cannot be written: the balance's value with no value, divided with a number.
+  const balance = compileSets(api.buildLessonPlanBootstrapJsonSchema(1, ["math/balance@1"]));
+  assert.equal(balance({ course_visual: 1, parameter: "value" }), false);
+  assert.equal(balance({ course_visual: 1, parameter: "divided", number: { mantissa: 3, scale: 0 } }), false);
+  assert.equal(balance({ course_visual: 1, parameter: "divided", on: true }), true);
+});
+
+// An address two components give different types: in each type's branch when both are offered, so each card's own
+// set stays writable (the owner's three: second, size, values.rN.value). Which card takes which stays OLL's check.
+test("typed sets: an address of two types across offered cards is in both branches; each card's legitimate set is valid", () => {
+  const PAIRS = [
+    ["second", ["math/ten_frame@1", "math/compare_bars@1"], "math/scale_reading@1", 2, "1.5"],
+    ["size", ["math/equal_groups@1"], "math/number_line_skips@1", 3, "3/4"],
+    ["values.r1.value", ["shared/dot_plot@1"], "math/number_line_points@1", 4, "2.5"],
+  ];
+  for (const [path, numbered, texted, number, text] of PAIRS) {
+    for (const first of numbered) {
+      const offered = [first, texted];
+      const schema = api.buildLessonPlanBootstrapJsonSchema(1, offered);
+      const branches = branchesOf(setSchema(schema));
+      assert.ok(branches.find((branch) => fieldOf(branch) === "number").properties.parameter.enum.includes(path), `${path} number`);
+      assert.ok(branches.find((branch) => fieldOf(branch) === "number_text").properties.parameter.enum.includes(path), `${path} number_text`);
+      const valid = compileSets(schema);
+      assert.equal(valid({ course_visual: 1, parameter: path, number: D(number) }), true, `${first} ${path}`);
+      assert.equal(valid({ course_visual: 2, parameter: path, number_text: text }), true, `${texted} ${path}`);
+      assert.equal(valid({ course_visual: 1, parameter: path, number: D(number), number_text: text }), false, `${path}: never both`);
+    }
+  }
 });
 
 test("a later section's sets name the controls of the cards it uses", () => {

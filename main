@@ -17457,9 +17457,9 @@ var rowsParameter = (name, meaning, when) => ({
 });
 var SIGNATURE27 = [
   { name: "question", meaning: "what the question asks: product (two factors given: the partial products and the total), side (the area and one side given: the other side) or factor (a sum given: its factors)", type: "choice", required: true, allowed: { choices: QUESTIONS6 }, access: "hidden" },
-  rowsParameter("first", "for product the first factor, for side the side that is given: one row per part, in the question's order (47 as 40 and 7, or one row 47 with split place_value; x + 2 as x and 2)", { parameter: "question", in: ["product", "side"] }),
-  rowsParameter("second", "the second factor, one row per part", { parameter: "question", equals: "product" }),
-  rowsParameter("area", "for side the area that is given; for factor the sum to factorise; one row per term, in the question's order (24 + 36; x\xB2 + 5x + 6)", { parameter: "question", in: ["side", "factor"] }),
+  rowsParameter("first", "for product the first factor, drawn across the top (one column per part); for side the side that is given, drawn down the left (one row of the rectangle per part): one list row per part, in the question's order (47 as 40 and 7, or one list row 47 with split place_value; x + 2 as x and 2)", { parameter: "question", in: ["product", "side"] }),
+  rowsParameter("second", "the second factor, drawn down the left (one row of the rectangle per part): one list row per part", { parameter: "question", equals: "product" }),
+  rowsParameter("area", "for side the area that is given (the other side is drawn across the top); for factor the sum to factorise, drawn with the first bracketed factor across the top and the rest down the left (a common factor alone: down the left); one list row per term, in the question's order (24 + 36; x\xB2 + 5x + 6)", { parameter: "question", in: ["side", "factor"] }),
   { name: "split", meaning: "given (each row is a part) or place_value (a factor written as one number is split by place value: 47 into 40 + 7, 2.65 into 2 + 0.6 + 0.05)", type: "choice", required: false, default: "given", allowed: { choices: ["given", "place_value"] }, access: "hidden" },
   { name: "view", meaning: "grid (each cell its partial product written in it) or tiles (the rectangle laid with tiles: unit squares for whole numbers to 12; algebra tiles, the x\xB2, x, y and unit tiles, for terms in x and y)", type: "choice", required: false, default: "grid", allowed: { choices: ["grid", "tiles"] }, access: "hidden" },
   // The program's (§3): the learner's Split and Cells sliders; before reveal, so the controls read Split, Cells, Show answer.
@@ -18389,7 +18389,7 @@ function panParameters(pan) {
     { name: `${pan}_units`, meaning: `how many unit weights (each weighs 1) on the ${pan} pan, in each group; a subtraction in the equation is a minus number (x \u2212 3: \u22123); 0 when it holds none`, type: "integer", required: true, default: 0, allowed: { min: -BALANCE_LIMITS.units, max: BALANCE_LIMITS.units }, access: "hidden" },
     {
       name: `${pan}_blocks`,
-      meaning: `weights or things on the ${pan} pan with their own number, outside the groups: each its number as the question writes it (50, 2.5, 1/2) and, for a thing, its name; a thing whose weight the question does not give has no value`,
+      meaning: `weights or things on the ${pan} pan with their own number, outside the groups: each its number as the question writes it (50, 2.5, 1/2); each thing the question puts on this pan is one block with its name in label (a bag of rice), and its value only when the question gives its weight`,
       type: "rows",
       required: false,
       allowed: { min_rows: 0, max_rows: BALANCE_LIMITS.blocks },
@@ -18422,12 +18422,12 @@ var SIGNATURE30 = [
   { name: "letter", meaning: "the letter written on every box: x, y, n, a, \u25A1 or ?; when left out, \u25A1 for missing and x otherwise", type: "choice", required: false, allowed: { choices: BALANCE_LETTERS }, access: "hidden" },
   { name: "box_label", meaning: "what one box stands for, when the question names it (a pineapple)", type: "text", required: false, allowed: { max_length: 24 }, access: "hidden" },
   { name: "unit", meaning: "the unit after every number (g, kg)", type: "text", required: false, allowed: { max_length: 12 }, access: "hidden" },
-  { name: "heavier", meaning: "which pan the question says is heavier (left, right or level), when things have no number", type: "choice", required: false, allowed: { choices: HEAVIER }, access: "hidden" },
+  { name: "heavier", meaning: "which pan the question says is heavier (left, right or level), when things have no number; it states how the pans compare, and the things themselves are still written in each pan's blocks", type: "choice", required: false, allowed: { choices: HEAVIER }, access: "hidden" },
   // The program's (§6, §0.3): the learner's controls and the buttons under the pans; never written by the model.
-  { name: "value", meaning: "the program's: the weight of one box the learner tries", type: "number", required: false, default: 0, allowed: { min: 0, max: 1e6 }, access: "adjustable", program: true },
-  { name: "taken_boxes", meaning: "the program's: how many boxes are taken off both pans", type: "integer", required: false, default: 0, allowed: { min: 0, max: BALANCE_LIMITS.boxes * BALANCE_LIMITS.groups }, access: "adjustable", program: true },
-  { name: "taken_units", meaning: "the program's: how many unit weights are taken off both pans", type: "integer", required: false, default: 0, allowed: { min: 0, max: 2 * BALANCE_LIMITS.units * BALANCE_LIMITS.groups }, access: "adjustable", program: true },
-  { name: "divided", meaning: "the program's: both pans divided by the same number", type: "boolean", required: false, default: false, access: "adjustable", program: true },
+  { name: "value", meaning: "the program's: the weight the learner tries for one box, a guess at the unknown: every box on both pans weighs it and the beam tips or levels by the weights; it puts nothing on or off a pan and is not a step of the solution (a minus number is already settled by the program)", type: "number", required: false, default: 0, allowed: { min: 0, max: 1e6 }, access: "adjustable", program: true },
+  { name: "taken_boxes", meaning: "the program's: how many boxes are taken off both pans, the same number off each, counted from the start (solve only; when a pan holds equal groups, only after divided)", type: "integer", required: false, default: 0, allowed: { min: 0, max: BALANCE_LIMITS.boxes * BALANCE_LIMITS.groups }, access: "adjustable", program: true },
+  { name: "taken_units", meaning: "the program's: how many unit weights are taken off both pans, the same number off each, counted from the start (solve only; when a pan holds equal groups, only after divided)", type: "integer", required: false, default: 0, allowed: { min: 0, max: 2 * BALANCE_LIMITS.units * BALANCE_LIMITS.groups }, access: "adjustable", program: true },
+  { name: "divided", meaning: "the program's: when on, both pans are divided by the same number, which the program chooses: by the number of equal groups first when a pan holds them (3(x + 2) = 21 becomes x + 2 = 7), otherwise, after the takes, by the number of boxes left alone on one pan (2x = 6 becomes x = 3); a division that does not hold is not made", type: "boolean", required: false, default: false, access: "adjustable", program: true },
   { name: "reveal", meaning: "the answer written under the balance (which pan is heavier, or the box's value); off, it is ?", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the balance's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
 ];

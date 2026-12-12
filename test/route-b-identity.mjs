@@ -91,11 +91,40 @@ export function withoutSetAddresses(value, inSets = false) {
   if (Array.isArray(value)) return value.map((item) => withoutSetAddresses(item, inSets));
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key,
-    inSets && key === "parameter" && Array.isArray(item?.enum) ? { type: "string" } : withoutSetAddresses(item, inSets || key === "sets")]));
+    key === "sets" && item?.type === "array" ? { ...item, items: untypedSet(item.items) }
+      : inSets && key === "parameter" && Array.isArray(item?.enum) ? { type: "string" } : withoutSetAddresses(item, inSets || key === "sets")]));
 }
 
+/**
+ * A set's item as main wrote it (owner 2026-12-12, sets (B), undone for the comparison): one object with every value
+ * field optional, its parameter a plain string. The typed branches (one per value field, each requiring its field) are
+ * checked by their own tests; here only what else changed is compared.
+ */
+function untypedSet(items) {
+  const branches = Array.isArray(items?.anyOf) ? items.anyOf : [items];
+  const first = branches[0];
+  const fields = ["number", "on", "choice"].map((field) => [field, { number: { type: "number" }, on: { type: "boolean" }, choice: { type: "string" } }[field]]);
+  const numberText = branches.some((branch) => branch.properties?.number_text) ? [["number_text", { type: "string" }]] : [];
+  // The number's provider form (a decimal's $ref) as the branch wrote it.
+  const numberForm = branches.find((branch) => branch.properties?.number)?.properties.number;
+  return {
+    type: "object", additionalProperties: false, required: ["course_visual", "parameter"],
+    properties: Object.fromEntries([
+      ...(first.properties.timing ? [["timing", first.properties.timing]] : []),
+      ["course_visual", first.properties.course_visual],
+      ["parameter", { type: "string" }],
+      ...fields.map(([field, schema]) => [field, field === "number" && numberForm ? numberForm : schema]),
+      ...numberText,
+    ]),
+  };
+}
+
+/** A guide or a request's prompt without the line of what a lesson's sets can change (owner 2026-12-12, sets (A)). */
+export const withoutSetsLine = (text) => typeof text !== "string" ? JSON.parse(withoutSetsLine(JSON.stringify(text))) : text.replace(/ What a lesson's sets can change: (?:[^"\\]|\\.)*/gu, "");
+
 /** The digests, from one build's API and its scenario runner (test/route-b-scenarios.mjs of the same build). */
-export function schemaIdentityDigests(api, scenarios, normalize = (schema) => schema) {
+const identity = (schema) => schema;
+export function schemaIdentityDigests(api, scenarios, normalize = identity) {
   const firstRequests = {};
   for (const offered of offers(api)) for (const builder of BUILDERS) for (const parts of PART_COUNTS) {
     const schema = builder.includes("Bootstrap") ? api[builder](parts, offered) : api[builder](parts, [], offered);
@@ -103,12 +132,12 @@ export function schemaIdentityDigests(api, scenarios, normalize = (schema) => sc
   }
   const capabilities = [...api.OFFERED_RECIPES, ...BEFORE_2B2];
   const visualParameters = Object.fromEntries(capabilities.map((capability) => [capability, sha(api.buildLessonPlanVisualParametersJsonSchema(capability))]));
-  const guides = Object.fromEntries(BEFORE_2B2.map((component) => [component, sha(api.routeBGuidance(component))]));
+  const guides = Object.fromEntries(BEFORE_2B2.map((component) => [component, sha(normalize === identity ? api.routeBGuidance(component) : withoutSetsLine(api.routeBGuidance(component)))]));
   const properties = Object.fromEntries(BEFORE_2B2.map((component) => [component, sha(api.routeBSchemaProperties(component))]));
   const ran = scenarios.runScenarios(identityLessons(scenarios));
   const lessons = Object.fromEntries(Object.entries(ran).map(([name, row]) => [name, {
     calls: row.calls.join(","), error: row.error?.message ?? null, rejected: row.rejected.length,
-    requests: row.requests.map((request) => sha([request.system, request.prompt, normalize(request.schema)])).join(","),
+    requests: row.requests.map((request) => sha([request.system, normalize === identity ? request.prompt : withoutSetsLine(request.prompt), normalize(request.schema)])).join(","),
     lesson: sha(row.final_steps ?? null),
   }]));
   return { first_requests: firstRequests, visual_parameters: visualParameters, guides, schema_properties: properties, lessons };

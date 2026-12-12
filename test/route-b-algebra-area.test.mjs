@@ -227,7 +227,14 @@ test("algebra and area: four components joined to route B after the measuring to
     // The program's fields (cells, first_split, step, x, value, the takes, divided) are never asked of the model. Algebra
     // tiles' x (the tile's length) shares its name with a term's x (its power), which the model writes, so it is checked
     // in the schema below, by place.
-    for (const parameter of definitionOf(component).signature.filter((each) => each.program && !rowFieldNames(component).has(each.name))) assert.doesNotMatch(guidance, new RegExp(`(^|[^_a-z])${parameter.name}: `, "u"), `${component} ${parameter.name}`);
+    // Owner 2026-12-12, sets (A): a program's field is never in Parameters (the call never writes it); one the lesson
+    // can change is in the sets line with its meaning, kind and field, and nothing else of the program's is.
+    const [inParameters, setsLine = ""] = guidance.split(" What a lesson's sets can change: ");
+    for (const parameter of definitionOf(component).signature.filter((each) => each.program && !rowFieldNames(component).has(each.name))) {
+      assert.doesNotMatch(inParameters, new RegExp(`(^|[^_a-z])${parameter.name}: `, "u"), `${component} ${parameter.name}`);
+      if (parameter.access === "adjustable") assert.ok(setsLine.includes(`${parameter.name}: ${parameter.meaning.replace(/^the program's: /u, "")} [`), `${component} ${parameter.name} in the sets line`);
+      else assert.doesNotMatch(setsLine, new RegExp(`(^|[^_a-z.])${parameter.name}: `, "u"), `${component} ${parameter.name} not settable`);
+    }
     assert.doesNotMatch(guidance.split(" Parameters: ")[0], /滑块|滑杆|按钮|拖|点击|点按|轻触|勾选|开关|控件|slider|button|drag|click|tap|checkbox|toggle|switch/iu, component);
   }
   const guide = (component) => api.routeBGuidance(component).split(" Parameters: ")[0];

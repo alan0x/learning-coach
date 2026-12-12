@@ -13,7 +13,7 @@ import {
   type LessonPlanOutline,
 } from "./lesson-plan.js";
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBParameterSets, routeBSetAddresses, routeBTakesNumberText, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBParameterSets, routeBSetAddresses, routeBSetAddressesByField, ROUTE_B_VALUE_FIELD_NAMES, routeBTakesNumberText, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
@@ -566,20 +566,18 @@ function cardCollectionSchemas(
   const numberText = (capabilities: readonly unknown[]) => (capabilities.some(routeBTakesNumberText) ? { number_text: { type: "string" } } : {});
   if (componentPositions.length) {
     const inPlay = bootstrapPermissive ? allowedCapabilities : componentPositions.map((position) => outline.course_visuals![position - 1]!.capability);
-    moves[ROUTE_B_SETS] = {
-      type: "array",
-      items: object({
-        timing: { enum: timingNames },
-        course_visual: { enum: componentPositions },
-        // Only what the lesson can change after the call (owner 2026-12-09, T5 (a)): the cards' addresses, never a
-        // parameter fixed at the call.
-        parameter: { enum: routeBSetAddresses(inPlay) },
-        number: { type: "number" },
-        on: { type: "boolean" },
-        choice: { type: "string" },
-        ...numberText(inPlay),
-      }, ["course_visual", "parameter"]),
-    };
+    // Only what the lesson can change after the call (owner 2026-12-09, T5 (a)): the cards' addresses, never a
+    // parameter fixed at the call. One branch per value field (owner 2026-12-12, sets (B)): each names only the
+    // addresses whose type writes that field, and requires it; no other value field can be written beside it.
+    const byField = routeBSetAddressesByField(inPlay);
+    const valueSchema = { number: { type: "number" }, on: { type: "boolean" }, choice: { type: "string" }, number_text: { type: "string" } } as const;
+    const branches = ROUTE_B_VALUE_FIELD_NAMES.filter((field) => byField[field]?.length).map((field) => object({
+      timing: { enum: timingNames },
+      course_visual: { enum: componentPositions },
+      parameter: { enum: byField[field]! },
+      [field]: valueSchema[field],
+    }, ["course_visual", "parameter", field]));
+    if (branches.length) moves[ROUTE_B_SETS] = { type: "array", items: branches.length === 1 ? branches[0]! : { anyOf: branches } };
   }
   // Practice on a component card's parameter (Phase 2A; OLL decision 0032 amendment 3): a section's targets on the
   // component cards drawn before it, the parameter written as a set writes it, the value in its type's field, and the

@@ -99,7 +99,7 @@ const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "math/area_model@1": "面积模型：一个长方形，按两个因数的各部分切成几行几列，每一格是一个部分积；question 写题目问的是什么：product 时两个因数都给了，问乘积，side 时面积 area 和一边 first 给了，问另一边（数：一条一条的部分商，有余数时写出；式子：多项式除法），factor 时给了一个和 area，问它的因数（提公因数，二次三项式分解成两个一次式）；first 属于 product 和 side，second 只属于 product，area 属于 side 和 factor；每个因数或和写成几行，一行一项：coefficient 是系数，照题目写出的样子写成文字（40、7、0.6、1/2、-3），x 和 y 是这一项里 x、y 的次数（0 到 2，没有就不写）：3x 写 {coefficient: 3, x: 1}，xy 写 {coefficient: 1, x: 1, y: 1}，5 写 {coefficient: 5}；一个因数的几部分就是几行（40 + 7 写两行），split 是 place_value 时一个数写一行，按位拆开（47 拆成 40 + 7）；view 是 tiles 时画成单位正方形或代数块；每一格写部分积，长方形下面写总数，reveal 关上时写成「?」（reveal 默认打开）；程序算出每个部分积、合并同类项、总数、另一边和因数；学生可以一格一格填出部分积，两部分的整数因数可以换一种拆法；课中可以改变是否写出答案。",
   "math/fraction_product@1": "分数乘分数：单位正方形竖着切、横着切，重叠的格子是两个分数的积；question 写题目问的是什么：product 时两个分数相乘，问积，share 时一个分数平分成 parts 份，问一份是整体的几分之几（1/3 ÷ 4 = 1/12）；分数写成整数：first_numerator 分子，first_denominator 分母（1 到 12），first_whole 带分数的整数部分（0 到 2），第二个分数是 second_numerator、second_denominator、second_whole，只属于 product；parts 只属于 share（2 到 12）；view 是 square（单位正方形）或 bar（一条，一个分数的几分之几）；带分数用几个单位正方形；正方形下面写出算式，reveal 关上时积或一份的大小写成「?」（reveal 默认打开）；程序算出重叠几格、每格多大、积和最简分数；学生可以改两个分子；课中可以改变分子，或是否写出答案。",
   "math/algebra_tiles@1": "代数块：x²、x 和 1 的块（有 y 时还有 y、y² 和 xy），负的是第二种颜色；question 写题目问的是什么：collect 时一个式子，合并同类项，add 时两个式子相加，subtract 时第一个式子减去第二个；first 是第一个式子，second 只属于 add 和 subtract；式子写成几行，一行一项：coefficient 是整数系数（-20 到 20），x 和 y 是这一项里 x、y 的次数（0 到 2，没有就不写）：3x 写 {coefficient: 3, x: 1}，-5 写 {coefficient: -5}；同类项可以照题目分几行写（3x + 2 - x - 5 写四行）；块下面写化简的式子，reveal 关上时写成「?」（reveal 默认打开）；程序把块一步一步放好：同类的放在一起、去掉零对（一正一负），减法缺块时先加零对；学生可以一步一步看，也可以改 x 的长度，看 x² 和 2x 不一样；课中可以改变是否写出答案。",
-  "math/balance@1": "天平：两个秤盘，上面放未知数的盒子、单位砝码和带数的砝码，两边一样重时横梁是平的；question 写题目问的是什么：compare 时两边是不是一样重（等号对不对），不一样时哪边重，missing 时一边有一个盒子，问它是几（3 + 4 = □ + 2），solve 时一个字母的方程，问它的解；left_boxes、right_boxes 是两边（每一组里）几个盒子，left_units、right_units 是（每一组里）几个单位砝码，left_blocks、right_blocks 是带数的砝码或东西（value 是它的数或质量，照题目写成文字，label 是名字），left_groups、right_groups 是这一边有几个相同的组（3(x + 2) 写成 3 组，每组 1 个盒子、2 个砝码）；letter 是盒子上写的字母（x、y、n、a、□、?），box_label 是未知的东西的名字，unit 是数后面的单位（g、kg）；题目只说哪个重、没有数时，带数的砝码不写 value，heavier 写哪边重（left、right、level）；答案写在天平下面（x = 5/2，□ = 5，一样重），reveal 关上时写成「?」（reveal 默认打开）；程序算出两边是不是一样重、盒子的值、方程的解（整数、分数、没有解、任何数都对）和每一步；学生可以改盒子的重量，看天平什么时候平，solve 时两边同时拿走一样的东西、同时除以一个数；课中可以改变是否写出答案。",
+  "math/balance@1": "天平：两个秤盘，上面放未知数的盒子、单位砝码和带数的砝码，两边一样重时横梁是平的；question 写题目问的是什么：compare 时两边是不是一样重（等号对不对），不一样时哪边重，missing 时一边有一个盒子，问它是几（3 + 4 = □ + 2），solve 时一个字母的方程，问它的解；left_boxes、right_boxes 是两边（每一组里）几个盒子，left_units、right_units 是（每一组里）几个单位砝码，left_blocks、right_blocks 是带数的砝码或东西（value 是它的数或质量，照题目写成文字，label 是名字），left_groups、right_groups 是这一边有几个相同的组（3(x + 2) 写成 3 组，每组 1 个盒子、2 个砝码）；letter 是盒子上写的字母（x、y、n、a、□、?），box_label 是未知的东西的名字，unit 是数后面的单位（g、kg）；题目里放在秤盘上的每样东西，都是它那边 blocks 里的一个，label 写它的名字；题目只说哪个重、没有数时，value 不写，heavier 写哪边重（left、right、level），heavier 只说两边的关系，东西照样写在两边的 blocks 里；答案写在天平下面（x = 5/2，□ = 5，一样重），reveal 关上时写成「?」（reveal 默认打开）；程序算出两边是不是一样重、盒子的值、方程的解（整数、分数、没有解、任何数都对）和每一步；学生可以改盒子的重量，看天平什么时候平，solve 时两边同时拿走一样的东西、同时除以一个数；课中可以改变是否写出答案。",
 };
 
 /**
@@ -251,7 +251,38 @@ function parameterText(parameter: ComponentParameter, times: Readonly<Record<str
 export function routeBGuidance(capability: RouteBComponent): string {
   const signature = componentSignature(routeBDefinition(capability)) as { meaning: string; parameters: ComponentParameter[] };
   const parameters = signature.parameters.filter((parameter) => !parameter.program).map((parameter) => `${parameter.name}: ${parameterText(parameter, ROUTE_B_TIME_TEXT[capability])}`).join(" | ");
-  return `${GUIDES[capability]} Parameters: ${parameters}`;
+  const controls = routeBControlsText(capability);
+  return `${GUIDES[capability]} Parameters: ${parameters}${controls ? ` What a lesson's sets can change: ${controls}` : ""}`;
+}
+
+/** How a control's value is written in a set: its kind and its field (owner 2026-12-12, sets (A)). */
+function controlKind(parameter: ComponentParameter, times: Readonly<Record<string, "time" | "duration">> = {}): string {
+  const field = ROUTE_B_VALUE_FIELDS[parameter.type as keyof typeof ROUTE_B_VALUE_FIELDS];
+  const kind = parameter.type === "integer" ? "a whole number" : parameter.type === "number" ? "a number"
+    : parameter.type === "boolean" ? "true or false" : parameter.type === "choice" ? `one of ${(parameter.allowed?.choices ?? []).join(", ")}`
+      : times[parameter.name] ? "a time written as text" : "a number written as text";
+  return `${kind}, in ${field}`;
+}
+
+/**
+ * Every control a lesson's set can change on this card (owner 2026-12-12, sets (A)), from OLL's signature, the one
+ * source: its address, what it does, its kind and the field its value is written in. A program's control (one the
+ * call never writes: the balance's divided, the area model's cells) has its meaning here, the only place the request
+ * gives it; a parameter the call writes has its meaning in Parameters, so only its kind and field are added. A list's
+ * field is named with its row (bars.rN.units: N the row's place).
+ */
+export function routeBControlsText(capability: RouteBComponent): string {
+  const times = ROUTE_B_TIME_TEXT[capability] ?? {};
+  const meaningOf = (parameter: ComponentParameter) => (parameter.program ? `${parameter.meaning.replace(/^the program's: /u, "")} ` : "");
+  const entries: string[] = [];
+  for (const parameter of routeBDefinition(capability).signature) {
+    if (parameter.type === "rows") {
+      for (const field of parameter.rows?.fields ?? []) {
+        if (field.access === "adjustable") entries.push(`${parameter.name}.rN.${field.name}: ${meaningOf(field)}[${controlKind(field)}]`);
+      }
+    } else if (parameter.access === "adjustable") entries.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times)}]`);
+  }
+  return entries.join(" | ");
 }
 
 /** A parameter's provider schema, from its signature: types, and a text's length (OLL refuses a longer label, unit or
@@ -487,6 +518,31 @@ export function routeBSetAddresses(capabilities: readonly unknown[]): string[] {
     for (const { path } of adjustableAddresses(definition, rows as Parameters<typeof adjustableAddresses>[1])) addresses.add(path);
   }
   return [...addresses];
+}
+
+/**
+ * Each address a lesson's set can name on these cards, by the field its value is written in (owner 2026-12-12, sets
+ * (B)): `number` for a number or a whole number, `on` for a switch, `choice` for a choice, `number_text` for a number
+ * or a time written as text. The type is read per component from its own signature, so an address two components
+ * give different types (`second`, `size`, `values.r1.value`) is in each type's list and every legitimate set stays
+ * writable. Whether the card the set names has that address and takes the value stays OLL's check, at compile.
+ */
+export function routeBSetAddressesByField(capabilities: readonly unknown[]): Partial<Record<(typeof ROUTE_B_VALUE_FIELD_NAMES)[number], string[]>> {
+  const byField = new Map<(typeof ROUTE_B_VALUE_FIELD_NAMES)[number], Set<string>>();
+  for (const capability of ROUTE_B_COMPONENTS) {
+    if (!capabilities.includes(capability)) continue;
+    const definition = routeBDefinition(capability);
+    const rows = Object.fromEntries(definition.signature.filter((parameter) => parameter.type === "rows").map((parameter) => [parameter.name,
+      Array.from({ length: Number((parameter.allowed as { max_rows?: number } | undefined)?.max_rows ?? 0) }, (_unused, index) => ({ name: `r${index + 1}` }))]));
+    for (const { path } of adjustableAddresses(definition, rows as Parameters<typeof adjustableAddresses>[1])) {
+      const type = routeBParameterType(capability, path);
+      if (!type) continue;
+      const field = ROUTE_B_VALUE_FIELDS[type];
+      if (!byField.has(field)) byField.set(field, new Set());
+      byField.get(field)!.add(path);
+    }
+  }
+  return Object.fromEntries(ROUTE_B_VALUE_FIELD_NAMES.filter((field) => byField.has(field)).map((field) => [field, [...byField.get(field)!]]));
 }
 
 /**

@@ -216,7 +216,8 @@ function assertProbeShape(schema, where) {
   assert.deepEqual(schema.anyOf.map((branch) => branch.required), PROBE.anyOf.map((branch) => branch.required), where);
 }
 /** Every schema in a schema that has an `anyOf`. */
-const anyOfs = (value) => (!value || typeof value !== "object" ? [] : [...(Array.isArray(value.anyOf) ? [value] : []), ...Object.values(value).flatMap(anyOfs)]);
+// The parameters' branches only: the sets' item has its own branches, one per value field (owner 2026-12-12, sets (B)).
+const anyOfs = (value, key) => (!value || typeof value !== "object" || key === "sets" ? [] : [...(Array.isArray(value.anyOf) ? [value] : []), ...Object.entries(value).flatMap(([each, child]) => anyOfs(child, each))]);
 const firstCreateContent = (schema) => schema.properties.first_section.properties.moments.items.properties.visual_creates.items.properties.content;
 
 const plain = (value) => JSON.parse(JSON.stringify(value));

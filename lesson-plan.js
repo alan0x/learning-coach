@@ -18376,9 +18376,9 @@ var rowsParameter = (name, meaning, when) => ({
 });
 var SIGNATURE27 = [
   { name: "question", meaning: "what the question asks: product (two factors given: the partial products and the total), side (the area and one side given: the other side) or factor (a sum given: its factors)", type: "choice", required: true, allowed: { choices: QUESTIONS6 }, access: "hidden" },
-  rowsParameter("first", "for product the first factor, for side the side that is given: one row per part, in the question's order (47 as 40 and 7, or one row 47 with split place_value; x + 2 as x and 2)", { parameter: "question", in: ["product", "side"] }),
-  rowsParameter("second", "the second factor, one row per part", { parameter: "question", equals: "product" }),
-  rowsParameter("area", "for side the area that is given; for factor the sum to factorise; one row per term, in the question's order (24 + 36; x\xB2 + 5x + 6)", { parameter: "question", in: ["side", "factor"] }),
+  rowsParameter("first", "for product the first factor, drawn across the top (one column per part); for side the side that is given, drawn down the left (one row of the rectangle per part): one list row per part, in the question's order (47 as 40 and 7, or one list row 47 with split place_value; x + 2 as x and 2)", { parameter: "question", in: ["product", "side"] }),
+  rowsParameter("second", "the second factor, drawn down the left (one row of the rectangle per part): one list row per part", { parameter: "question", equals: "product" }),
+  rowsParameter("area", "for side the area that is given (the other side is drawn across the top); for factor the sum to factorise, drawn with the first bracketed factor across the top and the rest down the left (a common factor alone: down the left); one list row per term, in the question's order (24 + 36; x\xB2 + 5x + 6)", { parameter: "question", in: ["side", "factor"] }),
   { name: "split", meaning: "given (each row is a part) or place_value (a factor written as one number is split by place value: 47 into 40 + 7, 2.65 into 2 + 0.6 + 0.05)", type: "choice", required: false, default: "given", allowed: { choices: ["given", "place_value"] }, access: "hidden" },
   { name: "view", meaning: "grid (each cell its partial product written in it) or tiles (the rectangle laid with tiles: unit squares for whole numbers to 12; algebra tiles, the x\xB2, x, y and unit tiles, for terms in x and y)", type: "choice", required: false, default: "grid", allowed: { choices: ["grid", "tiles"] }, access: "hidden" },
   // The program's (§3): the learner's Split and Cells sliders; before reveal, so the controls read Split, Cells, Show answer.
@@ -19308,7 +19308,7 @@ function panParameters(pan) {
     { name: `${pan}_units`, meaning: `how many unit weights (each weighs 1) on the ${pan} pan, in each group; a subtraction in the equation is a minus number (x \u2212 3: \u22123); 0 when it holds none`, type: "integer", required: true, default: 0, allowed: { min: -BALANCE_LIMITS.units, max: BALANCE_LIMITS.units }, access: "hidden" },
     {
       name: `${pan}_blocks`,
-      meaning: `weights or things on the ${pan} pan with their own number, outside the groups: each its number as the question writes it (50, 2.5, 1/2) and, for a thing, its name; a thing whose weight the question does not give has no value`,
+      meaning: `weights or things on the ${pan} pan with their own number, outside the groups: each its number as the question writes it (50, 2.5, 1/2); each thing the question puts on this pan is one block with its name in label (a bag of rice), and its value only when the question gives its weight`,
       type: "rows",
       required: false,
       allowed: { min_rows: 0, max_rows: BALANCE_LIMITS.blocks },
@@ -19341,12 +19341,12 @@ var SIGNATURE30 = [
   { name: "letter", meaning: "the letter written on every box: x, y, n, a, \u25A1 or ?; when left out, \u25A1 for missing and x otherwise", type: "choice", required: false, allowed: { choices: BALANCE_LETTERS }, access: "hidden" },
   { name: "box_label", meaning: "what one box stands for, when the question names it (a pineapple)", type: "text", required: false, allowed: { max_length: 24 }, access: "hidden" },
   { name: "unit", meaning: "the unit after every number (g, kg)", type: "text", required: false, allowed: { max_length: 12 }, access: "hidden" },
-  { name: "heavier", meaning: "which pan the question says is heavier (left, right or level), when things have no number", type: "choice", required: false, allowed: { choices: HEAVIER }, access: "hidden" },
+  { name: "heavier", meaning: "which pan the question says is heavier (left, right or level), when things have no number; it states how the pans compare, and the things themselves are still written in each pan's blocks", type: "choice", required: false, allowed: { choices: HEAVIER }, access: "hidden" },
   // The program's (§6, §0.3): the learner's controls and the buttons under the pans; never written by the model.
-  { name: "value", meaning: "the program's: the weight of one box the learner tries", type: "number", required: false, default: 0, allowed: { min: 0, max: 1e6 }, access: "adjustable", program: true },
-  { name: "taken_boxes", meaning: "the program's: how many boxes are taken off both pans", type: "integer", required: false, default: 0, allowed: { min: 0, max: BALANCE_LIMITS.boxes * BALANCE_LIMITS.groups }, access: "adjustable", program: true },
-  { name: "taken_units", meaning: "the program's: how many unit weights are taken off both pans", type: "integer", required: false, default: 0, allowed: { min: 0, max: 2 * BALANCE_LIMITS.units * BALANCE_LIMITS.groups }, access: "adjustable", program: true },
-  { name: "divided", meaning: "the program's: both pans divided by the same number", type: "boolean", required: false, default: false, access: "adjustable", program: true },
+  { name: "value", meaning: "the program's: the weight the learner tries for one box, a guess at the unknown: every box on both pans weighs it and the beam tips or levels by the weights; it puts nothing on or off a pan and is not a step of the solution (a minus number is already settled by the program)", type: "number", required: false, default: 0, allowed: { min: 0, max: 1e6 }, access: "adjustable", program: true },
+  { name: "taken_boxes", meaning: "the program's: how many boxes are taken off both pans, the same number off each, counted from the start (solve only; when a pan holds equal groups, only after divided)", type: "integer", required: false, default: 0, allowed: { min: 0, max: BALANCE_LIMITS.boxes * BALANCE_LIMITS.groups }, access: "adjustable", program: true },
+  { name: "taken_units", meaning: "the program's: how many unit weights are taken off both pans, the same number off each, counted from the start (solve only; when a pan holds equal groups, only after divided)", type: "integer", required: false, default: 0, allowed: { min: 0, max: 2 * BALANCE_LIMITS.units * BALANCE_LIMITS.groups }, access: "adjustable", program: true },
+  { name: "divided", meaning: "the program's: when on, both pans are divided by the same number, which the program chooses: by the number of equal groups first when a pan holds them (3(x + 2) = 21 becomes x + 2 = 7), otherwise, after the takes, by the number of boxes left alone on one pan (2x = 6 becomes x = 3); a division that does not hold is not made", type: "boolean", required: false, default: false, access: "adjustable", program: true },
   { name: "reveal", meaning: "the answer written under the balance (which pan is heavier, or the box's value); off, it is ?", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the balance's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
 ];
@@ -30492,7 +30492,7 @@ var GUIDES = {
   "math/area_model@1": "\u9762\u79EF\u6A21\u578B\uFF1A\u4E00\u4E2A\u957F\u65B9\u5F62\uFF0C\u6309\u4E24\u4E2A\u56E0\u6570\u7684\u5404\u90E8\u5206\u5207\u6210\u51E0\u884C\u51E0\u5217\uFF0C\u6BCF\u4E00\u683C\u662F\u4E00\u4E2A\u90E8\u5206\u79EF\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Aproduct \u65F6\u4E24\u4E2A\u56E0\u6570\u90FD\u7ED9\u4E86\uFF0C\u95EE\u4E58\u79EF\uFF0Cside \u65F6\u9762\u79EF area \u548C\u4E00\u8FB9 first \u7ED9\u4E86\uFF0C\u95EE\u53E6\u4E00\u8FB9\uFF08\u6570\uFF1A\u4E00\u6761\u4E00\u6761\u7684\u90E8\u5206\u5546\uFF0C\u6709\u4F59\u6570\u65F6\u5199\u51FA\uFF1B\u5F0F\u5B50\uFF1A\u591A\u9879\u5F0F\u9664\u6CD5\uFF09\uFF0Cfactor \u65F6\u7ED9\u4E86\u4E00\u4E2A\u548C area\uFF0C\u95EE\u5B83\u7684\u56E0\u6570\uFF08\u63D0\u516C\u56E0\u6570\uFF0C\u4E8C\u6B21\u4E09\u9879\u5F0F\u5206\u89E3\u6210\u4E24\u4E2A\u4E00\u6B21\u5F0F\uFF09\uFF1Bfirst \u5C5E\u4E8E product \u548C side\uFF0Csecond \u53EA\u5C5E\u4E8E product\uFF0Carea \u5C5E\u4E8E side \u548C factor\uFF1B\u6BCF\u4E2A\u56E0\u6570\u6216\u548C\u5199\u6210\u51E0\u884C\uFF0C\u4E00\u884C\u4E00\u9879\uFF1Acoefficient \u662F\u7CFB\u6570\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0840\u30017\u30010.6\u30011/2\u3001-3\uFF09\uFF0Cx \u548C y \u662F\u8FD9\u4E00\u9879\u91CC x\u3001y \u7684\u6B21\u6570\uFF080 \u5230 2\uFF0C\u6CA1\u6709\u5C31\u4E0D\u5199\uFF09\uFF1A3x \u5199 {coefficient: 3, x: 1}\uFF0Cxy \u5199 {coefficient: 1, x: 1, y: 1}\uFF0C5 \u5199 {coefficient: 5}\uFF1B\u4E00\u4E2A\u56E0\u6570\u7684\u51E0\u90E8\u5206\u5C31\u662F\u51E0\u884C\uFF0840 + 7 \u5199\u4E24\u884C\uFF09\uFF0Csplit \u662F place_value \u65F6\u4E00\u4E2A\u6570\u5199\u4E00\u884C\uFF0C\u6309\u4F4D\u62C6\u5F00\uFF0847 \u62C6\u6210 40 + 7\uFF09\uFF1Bview \u662F tiles \u65F6\u753B\u6210\u5355\u4F4D\u6B63\u65B9\u5F62\u6216\u4EE3\u6570\u5757\uFF1B\u6BCF\u4E00\u683C\u5199\u90E8\u5206\u79EF\uFF0C\u957F\u65B9\u5F62\u4E0B\u9762\u5199\u603B\u6570\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u90E8\u5206\u79EF\u3001\u5408\u5E76\u540C\u7C7B\u9879\u3001\u603B\u6570\u3001\u53E6\u4E00\u8FB9\u548C\u56E0\u6570\uFF1B\u5B66\u751F\u53EF\u4EE5\u4E00\u683C\u4E00\u683C\u586B\u51FA\u90E8\u5206\u79EF\uFF0C\u4E24\u90E8\u5206\u7684\u6574\u6570\u56E0\u6570\u53EF\u4EE5\u6362\u4E00\u79CD\u62C6\u6CD5\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/fraction_product@1": "\u5206\u6570\u4E58\u5206\u6570\uFF1A\u5355\u4F4D\u6B63\u65B9\u5F62\u7AD6\u7740\u5207\u3001\u6A2A\u7740\u5207\uFF0C\u91CD\u53E0\u7684\u683C\u5B50\u662F\u4E24\u4E2A\u5206\u6570\u7684\u79EF\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Aproduct \u65F6\u4E24\u4E2A\u5206\u6570\u76F8\u4E58\uFF0C\u95EE\u79EF\uFF0Cshare \u65F6\u4E00\u4E2A\u5206\u6570\u5E73\u5206\u6210 parts \u4EFD\uFF0C\u95EE\u4E00\u4EFD\u662F\u6574\u4F53\u7684\u51E0\u5206\u4E4B\u51E0\uFF081/3 \xF7 4 = 1/12\uFF09\uFF1B\u5206\u6570\u5199\u6210\u6574\u6570\uFF1Afirst_numerator \u5206\u5B50\uFF0Cfirst_denominator \u5206\u6BCD\uFF081 \u5230 12\uFF09\uFF0Cfirst_whole \u5E26\u5206\u6570\u7684\u6574\u6570\u90E8\u5206\uFF080 \u5230 2\uFF09\uFF0C\u7B2C\u4E8C\u4E2A\u5206\u6570\u662F second_numerator\u3001second_denominator\u3001second_whole\uFF0C\u53EA\u5C5E\u4E8E product\uFF1Bparts \u53EA\u5C5E\u4E8E share\uFF082 \u5230 12\uFF09\uFF1Bview \u662F square\uFF08\u5355\u4F4D\u6B63\u65B9\u5F62\uFF09\u6216 bar\uFF08\u4E00\u6761\uFF0C\u4E00\u4E2A\u5206\u6570\u7684\u51E0\u5206\u4E4B\u51E0\uFF09\uFF1B\u5E26\u5206\u6570\u7528\u51E0\u4E2A\u5355\u4F4D\u6B63\u65B9\u5F62\uFF1B\u6B63\u65B9\u5F62\u4E0B\u9762\u5199\u51FA\u7B97\u5F0F\uFF0Creveal \u5173\u4E0A\u65F6\u79EF\u6216\u4E00\u4EFD\u7684\u5927\u5C0F\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u91CD\u53E0\u51E0\u683C\u3001\u6BCF\u683C\u591A\u5927\u3001\u79EF\u548C\u6700\u7B80\u5206\u6570\uFF1B\u5B66\u751F\u53EF\u4EE5\u6539\u4E24\u4E2A\u5206\u5B50\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5206\u5B50\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/algebra_tiles@1": "\u4EE3\u6570\u5757\uFF1Ax\xB2\u3001x \u548C 1 \u7684\u5757\uFF08\u6709 y \u65F6\u8FD8\u6709 y\u3001y\xB2 \u548C xy\uFF09\uFF0C\u8D1F\u7684\u662F\u7B2C\u4E8C\u79CD\u989C\u8272\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Acollect \u65F6\u4E00\u4E2A\u5F0F\u5B50\uFF0C\u5408\u5E76\u540C\u7C7B\u9879\uFF0Cadd \u65F6\u4E24\u4E2A\u5F0F\u5B50\u76F8\u52A0\uFF0Csubtract \u65F6\u7B2C\u4E00\u4E2A\u5F0F\u5B50\u51CF\u53BB\u7B2C\u4E8C\u4E2A\uFF1Bfirst \u662F\u7B2C\u4E00\u4E2A\u5F0F\u5B50\uFF0Csecond \u53EA\u5C5E\u4E8E add \u548C subtract\uFF1B\u5F0F\u5B50\u5199\u6210\u51E0\u884C\uFF0C\u4E00\u884C\u4E00\u9879\uFF1Acoefficient \u662F\u6574\u6570\u7CFB\u6570\uFF08-20 \u5230 20\uFF09\uFF0Cx \u548C y \u662F\u8FD9\u4E00\u9879\u91CC x\u3001y \u7684\u6B21\u6570\uFF080 \u5230 2\uFF0C\u6CA1\u6709\u5C31\u4E0D\u5199\uFF09\uFF1A3x \u5199 {coefficient: 3, x: 1}\uFF0C-5 \u5199 {coefficient: -5}\uFF1B\u540C\u7C7B\u9879\u53EF\u4EE5\u7167\u9898\u76EE\u5206\u51E0\u884C\u5199\uFF083x + 2 - x - 5 \u5199\u56DB\u884C\uFF09\uFF1B\u5757\u4E0B\u9762\u5199\u5316\u7B80\u7684\u5F0F\u5B50\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u628A\u5757\u4E00\u6B65\u4E00\u6B65\u653E\u597D\uFF1A\u540C\u7C7B\u7684\u653E\u5728\u4E00\u8D77\u3001\u53BB\u6389\u96F6\u5BF9\uFF08\u4E00\u6B63\u4E00\u8D1F\uFF09\uFF0C\u51CF\u6CD5\u7F3A\u5757\u65F6\u5148\u52A0\u96F6\u5BF9\uFF1B\u5B66\u751F\u53EF\u4EE5\u4E00\u6B65\u4E00\u6B65\u770B\uFF0C\u4E5F\u53EF\u4EE5\u6539 x \u7684\u957F\u5EA6\uFF0C\u770B x\xB2 \u548C 2x \u4E0D\u4E00\u6837\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
-  "math/balance@1": "\u5929\u5E73\uFF1A\u4E24\u4E2A\u79E4\u76D8\uFF0C\u4E0A\u9762\u653E\u672A\u77E5\u6570\u7684\u76D2\u5B50\u3001\u5355\u4F4D\u781D\u7801\u548C\u5E26\u6570\u7684\u781D\u7801\uFF0C\u4E24\u8FB9\u4E00\u6837\u91CD\u65F6\u6A2A\u6881\u662F\u5E73\u7684\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Acompare \u65F6\u4E24\u8FB9\u662F\u4E0D\u662F\u4E00\u6837\u91CD\uFF08\u7B49\u53F7\u5BF9\u4E0D\u5BF9\uFF09\uFF0C\u4E0D\u4E00\u6837\u65F6\u54EA\u8FB9\u91CD\uFF0Cmissing \u65F6\u4E00\u8FB9\u6709\u4E00\u4E2A\u76D2\u5B50\uFF0C\u95EE\u5B83\u662F\u51E0\uFF083 + 4 = \u25A1 + 2\uFF09\uFF0Csolve \u65F6\u4E00\u4E2A\u5B57\u6BCD\u7684\u65B9\u7A0B\uFF0C\u95EE\u5B83\u7684\u89E3\uFF1Bleft_boxes\u3001right_boxes \u662F\u4E24\u8FB9\uFF08\u6BCF\u4E00\u7EC4\u91CC\uFF09\u51E0\u4E2A\u76D2\u5B50\uFF0Cleft_units\u3001right_units \u662F\uFF08\u6BCF\u4E00\u7EC4\u91CC\uFF09\u51E0\u4E2A\u5355\u4F4D\u781D\u7801\uFF0Cleft_blocks\u3001right_blocks \u662F\u5E26\u6570\u7684\u781D\u7801\u6216\u4E1C\u897F\uFF08value \u662F\u5B83\u7684\u6570\u6216\u8D28\u91CF\uFF0C\u7167\u9898\u76EE\u5199\u6210\u6587\u5B57\uFF0Clabel \u662F\u540D\u5B57\uFF09\uFF0Cleft_groups\u3001right_groups \u662F\u8FD9\u4E00\u8FB9\u6709\u51E0\u4E2A\u76F8\u540C\u7684\u7EC4\uFF083(x + 2) \u5199\u6210 3 \u7EC4\uFF0C\u6BCF\u7EC4 1 \u4E2A\u76D2\u5B50\u30012 \u4E2A\u781D\u7801\uFF09\uFF1Bletter \u662F\u76D2\u5B50\u4E0A\u5199\u7684\u5B57\u6BCD\uFF08x\u3001y\u3001n\u3001a\u3001\u25A1\u3001?\uFF09\uFF0Cbox_label \u662F\u672A\u77E5\u7684\u4E1C\u897F\u7684\u540D\u5B57\uFF0Cunit \u662F\u6570\u540E\u9762\u7684\u5355\u4F4D\uFF08g\u3001kg\uFF09\uFF1B\u9898\u76EE\u53EA\u8BF4\u54EA\u4E2A\u91CD\u3001\u6CA1\u6709\u6570\u65F6\uFF0C\u5E26\u6570\u7684\u781D\u7801\u4E0D\u5199 value\uFF0Cheavier \u5199\u54EA\u8FB9\u91CD\uFF08left\u3001right\u3001level\uFF09\uFF1B\u7B54\u6848\u5199\u5728\u5929\u5E73\u4E0B\u9762\uFF08x = 5/2\uFF0C\u25A1 = 5\uFF0C\u4E00\u6837\u91CD\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u4E24\u8FB9\u662F\u4E0D\u662F\u4E00\u6837\u91CD\u3001\u76D2\u5B50\u7684\u503C\u3001\u65B9\u7A0B\u7684\u89E3\uFF08\u6574\u6570\u3001\u5206\u6570\u3001\u6CA1\u6709\u89E3\u3001\u4EFB\u4F55\u6570\u90FD\u5BF9\uFF09\u548C\u6BCF\u4E00\u6B65\uFF1B\u5B66\u751F\u53EF\u4EE5\u6539\u76D2\u5B50\u7684\u91CD\u91CF\uFF0C\u770B\u5929\u5E73\u4EC0\u4E48\u65F6\u5019\u5E73\uFF0Csolve \u65F6\u4E24\u8FB9\u540C\u65F6\u62FF\u8D70\u4E00\u6837\u7684\u4E1C\u897F\u3001\u540C\u65F6\u9664\u4EE5\u4E00\u4E2A\u6570\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002"
+  "math/balance@1": "\u5929\u5E73\uFF1A\u4E24\u4E2A\u79E4\u76D8\uFF0C\u4E0A\u9762\u653E\u672A\u77E5\u6570\u7684\u76D2\u5B50\u3001\u5355\u4F4D\u781D\u7801\u548C\u5E26\u6570\u7684\u781D\u7801\uFF0C\u4E24\u8FB9\u4E00\u6837\u91CD\u65F6\u6A2A\u6881\u662F\u5E73\u7684\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Acompare \u65F6\u4E24\u8FB9\u662F\u4E0D\u662F\u4E00\u6837\u91CD\uFF08\u7B49\u53F7\u5BF9\u4E0D\u5BF9\uFF09\uFF0C\u4E0D\u4E00\u6837\u65F6\u54EA\u8FB9\u91CD\uFF0Cmissing \u65F6\u4E00\u8FB9\u6709\u4E00\u4E2A\u76D2\u5B50\uFF0C\u95EE\u5B83\u662F\u51E0\uFF083 + 4 = \u25A1 + 2\uFF09\uFF0Csolve \u65F6\u4E00\u4E2A\u5B57\u6BCD\u7684\u65B9\u7A0B\uFF0C\u95EE\u5B83\u7684\u89E3\uFF1Bleft_boxes\u3001right_boxes \u662F\u4E24\u8FB9\uFF08\u6BCF\u4E00\u7EC4\u91CC\uFF09\u51E0\u4E2A\u76D2\u5B50\uFF0Cleft_units\u3001right_units \u662F\uFF08\u6BCF\u4E00\u7EC4\u91CC\uFF09\u51E0\u4E2A\u5355\u4F4D\u781D\u7801\uFF0Cleft_blocks\u3001right_blocks \u662F\u5E26\u6570\u7684\u781D\u7801\u6216\u4E1C\u897F\uFF08value \u662F\u5B83\u7684\u6570\u6216\u8D28\u91CF\uFF0C\u7167\u9898\u76EE\u5199\u6210\u6587\u5B57\uFF0Clabel \u662F\u540D\u5B57\uFF09\uFF0Cleft_groups\u3001right_groups \u662F\u8FD9\u4E00\u8FB9\u6709\u51E0\u4E2A\u76F8\u540C\u7684\u7EC4\uFF083(x + 2) \u5199\u6210 3 \u7EC4\uFF0C\u6BCF\u7EC4 1 \u4E2A\u76D2\u5B50\u30012 \u4E2A\u781D\u7801\uFF09\uFF1Bletter \u662F\u76D2\u5B50\u4E0A\u5199\u7684\u5B57\u6BCD\uFF08x\u3001y\u3001n\u3001a\u3001\u25A1\u3001?\uFF09\uFF0Cbox_label \u662F\u672A\u77E5\u7684\u4E1C\u897F\u7684\u540D\u5B57\uFF0Cunit \u662F\u6570\u540E\u9762\u7684\u5355\u4F4D\uFF08g\u3001kg\uFF09\uFF1B\u9898\u76EE\u91CC\u653E\u5728\u79E4\u76D8\u4E0A\u7684\u6BCF\u6837\u4E1C\u897F\uFF0C\u90FD\u662F\u5B83\u90A3\u8FB9 blocks \u91CC\u7684\u4E00\u4E2A\uFF0Clabel \u5199\u5B83\u7684\u540D\u5B57\uFF1B\u9898\u76EE\u53EA\u8BF4\u54EA\u4E2A\u91CD\u3001\u6CA1\u6709\u6570\u65F6\uFF0Cvalue \u4E0D\u5199\uFF0Cheavier \u5199\u54EA\u8FB9\u91CD\uFF08left\u3001right\u3001level\uFF09\uFF0Cheavier \u53EA\u8BF4\u4E24\u8FB9\u7684\u5173\u7CFB\uFF0C\u4E1C\u897F\u7167\u6837\u5199\u5728\u4E24\u8FB9\u7684 blocks \u91CC\uFF1B\u7B54\u6848\u5199\u5728\u5929\u5E73\u4E0B\u9762\uFF08x = 5/2\uFF0C\u25A1 = 5\uFF0C\u4E00\u6837\u91CD\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u4E24\u8FB9\u662F\u4E0D\u662F\u4E00\u6837\u91CD\u3001\u76D2\u5B50\u7684\u503C\u3001\u65B9\u7A0B\u7684\u89E3\uFF08\u6574\u6570\u3001\u5206\u6570\u3001\u6CA1\u6709\u89E3\u3001\u4EFB\u4F55\u6570\u90FD\u5BF9\uFF09\u548C\u6BCF\u4E00\u6B65\uFF1B\u5B66\u751F\u53EF\u4EE5\u6539\u76D2\u5B50\u7684\u91CD\u91CF\uFF0C\u770B\u5929\u5E73\u4EC0\u4E48\u65F6\u5019\u5E73\uFF0Csolve \u65F6\u4E24\u8FB9\u540C\u65F6\u62FF\u8D70\u4E00\u6837\u7684\u4E1C\u897F\u3001\u540C\u65F6\u9664\u4EE5\u4E00\u4E2A\u6570\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002"
 };
 function routeBEnabled(value2) {
   return value2?.trim() !== "0";
@@ -30593,7 +30593,26 @@ function parameterText(parameter, times4 = {}) {
 function routeBGuidance(capability2) {
   const signature = componentSignature(routeBDefinition(capability2));
   const parameters3 = signature.parameters.filter((parameter) => !parameter.program).map((parameter) => `${parameter.name}: ${parameterText(parameter, ROUTE_B_TIME_TEXT[capability2])}`).join(" | ");
-  return `${GUIDES[capability2]} Parameters: ${parameters3}`;
+  const controls = routeBControlsText(capability2);
+  return `${GUIDES[capability2]} Parameters: ${parameters3}${controls ? ` What a lesson's sets can change: ${controls}` : ""}`;
+}
+function controlKind(parameter, times4 = {}) {
+  const field = ROUTE_B_VALUE_FIELDS[parameter.type];
+  const kind = parameter.type === "integer" ? "a whole number" : parameter.type === "number" ? "a number" : parameter.type === "boolean" ? "true or false" : parameter.type === "choice" ? `one of ${(parameter.allowed?.choices ?? []).join(", ")}` : times4[parameter.name] ? "a time written as text" : "a number written as text";
+  return `${kind}, in ${field}`;
+}
+function routeBControlsText(capability2) {
+  const times4 = ROUTE_B_TIME_TEXT[capability2] ?? {};
+  const meaningOf = (parameter) => parameter.program ? `${parameter.meaning.replace(/^the program's: /u, "")} ` : "";
+  const entries = [];
+  for (const parameter of routeBDefinition(capability2).signature) {
+    if (parameter.type === "rows") {
+      for (const field of parameter.rows?.fields ?? []) {
+        if (field.access === "adjustable") entries.push(`${parameter.name}.rN.${field.name}: ${meaningOf(field)}[${controlKind(field)}]`);
+      }
+    } else if (parameter.access === "adjustable") entries.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times4)}]`);
+  }
+  return entries.join(" | ");
 }
 function parameterSchema(parameter) {
   switch (parameter.type) {
@@ -30746,8 +30765,8 @@ function routeBWrittenAt(type, item) {
   if (typeof item.choice === "string") return { value: item.choice, field: "choice" };
   return { value: void 0, field };
 }
-function routeBSetAddresses(capabilities) {
-  const addresses = /* @__PURE__ */ new Set();
+function routeBSetAddressesByField(capabilities) {
+  const byField = /* @__PURE__ */ new Map();
   for (const capability2 of ROUTE_B_COMPONENTS) {
     if (!capabilities.includes(capability2)) continue;
     const definition = routeBDefinition(capability2);
@@ -30755,9 +30774,15 @@ function routeBSetAddresses(capabilities) {
       parameter.name,
       Array.from({ length: Number(parameter.allowed?.max_rows ?? 0) }, (_unused, index) => ({ name: `r${index + 1}` }))
     ]));
-    for (const { path } of adjustableAddresses(definition, rows)) addresses.add(path);
+    for (const { path } of adjustableAddresses(definition, rows)) {
+      const type = routeBParameterType(capability2, path);
+      if (!type) continue;
+      const field = ROUTE_B_VALUE_FIELDS[type];
+      if (!byField.has(field)) byField.set(field, /* @__PURE__ */ new Set());
+      byField.get(field).add(path);
+    }
   }
-  return [...addresses];
+  return Object.fromEntries(ROUTE_B_VALUE_FIELD_NAMES.filter((field) => byField.has(field)).map((field) => [field, [...byField.get(field)]]));
 }
 function routeBParameterType(capability2, address) {
   const [name, row, field, ...rest] = address.split(".");
@@ -39780,20 +39805,15 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
   const numberText2 = (capabilities) => capabilities.some(routeBTakesNumberText) ? { number_text: { type: "string" } } : {};
   if (componentPositions.length) {
     const inPlay = bootstrapPermissive ? allowedCapabilities : componentPositions.map((position) => outline.course_visuals[position - 1].capability);
-    moves[ROUTE_B_SETS] = {
-      type: "array",
-      items: object({
-        timing: { enum: timingNames },
-        course_visual: { enum: componentPositions },
-        // Only what the lesson can change after the call (owner 2026-12-09, T5 (a)): the cards' addresses, never a
-        // parameter fixed at the call.
-        parameter: { enum: routeBSetAddresses(inPlay) },
-        number: { type: "number" },
-        on: { type: "boolean" },
-        choice: { type: "string" },
-        ...numberText2(inPlay)
-      }, ["course_visual", "parameter"])
-    };
+    const byField = routeBSetAddressesByField(inPlay);
+    const valueSchema = { number: { type: "number" }, on: { type: "boolean" }, choice: { type: "string" }, number_text: { type: "string" } };
+    const branches = ROUTE_B_VALUE_FIELD_NAMES.filter((field) => byField[field]?.length).map((field) => object({
+      timing: { enum: timingNames },
+      course_visual: { enum: componentPositions },
+      parameter: { enum: byField[field] },
+      [field]: valueSchema[field]
+    }, ["course_visual", "parameter", field]));
+    if (branches.length) moves[ROUTE_B_SETS] = { type: "array", items: branches.length === 1 ? branches[0] : { anyOf: branches } };
   }
   const drawnComponents = bootstrapPermissive ? [] : (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability) && visual.create_section < sectionIndex && visual.use_sections.includes(sectionIndex) ? [index + 1] : []);
   if (drawnComponents.length) {
@@ -45227,11 +45247,13 @@ export {
   roundingPlaces,
   roundingTolerance,
   routeBCardFacts,
+  routeBControlsText,
   routeBGuidance,
   routeBParametersKeyed,
   routeBRequiredParameters,
   routeBSchemaProperties,
   routeBScores,
+  routeBSetAddressesByField,
   unfilledFirstSectionMathSlots,
   validateLessonPlan,
   validateLessonPlanNumbers,
