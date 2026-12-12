@@ -2,12 +2,14 @@
 
 ## Unreleased
 
-- **Typed sets, and what each set does** (owner 2026-12-12, after the 2B-7a step-1 probe: sets (A) + (B)). Pinned to OLL 07feb17 (decision 0042 §19).
+- **Typed sets, and what each set does** (owner 2026-12-12, after the 2B-7a step-1 probe: sets (A) + (B)). Pinned to OLL 9d959b5 (decision 0042 §19).
   - **(B) The sets' item is one branch per value field**: `number` (a number or a whole number), `on` (a switch), `choice`, `number_text` (a number or time written as text). Each branch names only the addresses whose type writes that field, requires it, and has no other value field. Types are read per component from OLL's signature: an address that two offered components type differently (`second`, `size`, `values.rN.value`) is in each branch, so every legitimate set stays writable; which card takes which stays OLL's check at compile.
   - **(A) Every route B guide ends with what a lesson's sets can change**: each address with its kind and field, and, for a program's control (never written in a call), its meaning from OLL. The balance says what `value`, `taken_*` and `divided` do; the area model `first_split` and `cells`; algebra tiles `step` and `x`; the ruler `shift`. A program's field is still never in Parameters or in a create's schema.
   - Balance guide: each thing on a pan is one of its blocks with its name; `heavier` states the relation only.
   - Schema budget: all 4,525 offers at their largest of 36 request variants: largest 13,407 B (balance, unit_bars, clock; camera, one part), 0 over 14,000 B (was 13,133 B).
   - Every route B request changes (its sets' item and guide). With both written back as main's, the identity table still matches main byte for byte; `eval/request-hashes.json` (no route B) is unchanged.
+  - A reply outside the schema is read as before the branches: a field the chosen branch lacks is converted as the branch that has it (a `number` beside a number-written-as-text address), so the program's reading (`routeBWrittenAt`: a whole number written as text read and recorded, a number held on a text card's unit) and OLL's check on the actual card are unchanged.
+  - Generation-path tests: the three two-type addresses, each card's own set changing its card, and the other card's field read as before or left out with a record (the lesson kept); K2's sets (x + 2 = 7, then x = 5), an early take that changes nothing, B8's `value`.
   - Practice targets have the same gap, looser (a free-text `parameter`, every value field optional): reported, not changed.
 - **Algebra and area as route B components** (Phase 2B-7a; OLL decision 0042, OLL #179 unmerged, math 0.25.0). Pinned to OLL 81aaaa3.
   - `math/area_model@1` (`area_model`), `math/fraction_product@1` (`fraction_product`), `math/algebra_tiles@1` (`algebra_tiles`) and `math/balance@1` (`balance`) join `ROUTE_B_COMPONENTS` after the protractor, each with a guide naming no control and with Jev's trial line as OLL writes it.

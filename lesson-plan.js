@@ -19344,9 +19344,9 @@ var SIGNATURE30 = [
   { name: "heavier", meaning: "which pan the question says is heavier (left, right or level), when things have no number; it states how the pans compare, and the things themselves are still written in each pan's blocks", type: "choice", required: false, allowed: { choices: HEAVIER }, access: "hidden" },
   // The program's (§6, §0.3): the learner's controls and the buttons under the pans; never written by the model.
   { name: "value", meaning: "the program's: the weight the learner tries for one box, a guess at the unknown: every box on both pans weighs it and the beam tips or levels by the weights; it puts nothing on or off a pan and is not a step of the solution (a minus number is already settled by the program)", type: "number", required: false, default: 0, allowed: { min: 0, max: 1e6 }, access: "adjustable", program: true },
-  { name: "taken_boxes", meaning: "the program's: how many boxes are taken off both pans, the same number off each, counted from the start (solve only; when a pan holds equal groups, only after divided)", type: "integer", required: false, default: 0, allowed: { min: 0, max: BALANCE_LIMITS.boxes * BALANCE_LIMITS.groups }, access: "adjustable", program: true },
-  { name: "taken_units", meaning: "the program's: how many unit weights are taken off both pans, the same number off each, counted from the start (solve only; when a pan holds equal groups, only after divided)", type: "integer", required: false, default: 0, allowed: { min: 0, max: 2 * BALANCE_LIMITS.units * BALANCE_LIMITS.groups }, access: "adjustable", program: true },
-  { name: "divided", meaning: "the program's: when on, both pans are divided by the same number, which the program chooses: by the number of equal groups first when a pan holds them (3(x + 2) = 21 becomes x + 2 = 7), otherwise, after the takes, by the number of boxes left alone on one pan (2x = 6 becomes x = 3); a division that does not hold is not made", type: "boolean", required: false, default: false, access: "adjustable", program: true },
+  { name: "taken_boxes", meaning: "the program's: how many boxes are taken off both pans, the same number off each, counted from the start (solve only; when the program divides equal groups first, see divided, nothing is taken until divided is on)", type: "integer", required: false, default: 0, allowed: { min: 0, max: BALANCE_LIMITS.boxes * BALANCE_LIMITS.groups }, access: "adjustable", program: true },
+  { name: "taken_units", meaning: "the program's: how many unit weights are taken off both pans, the same number off each, counted from the start (solve only; when the program divides equal groups first, see divided, nothing is taken until divided is on)", type: "integer", required: false, default: 0, allowed: { min: 0, max: 2 * BALANCE_LIMITS.units * BALANCE_LIMITS.groups }, access: "adjustable", program: true },
+  { name: "divided", meaning: "the program's: when on, both pans are divided by the same number, which the program chooses. Equal groups are divided first, by their number, when both pans divide by it (4(x + 1) = 12 becomes x + 1 = 3), and nothing is taken before that. Otherwise the takes come first and the division last, by the number of boxes left alone on one pan (3(x + 2) = 20: 6 unit weights off each, then 3x = 14 becomes x = 14/3). A division that does not hold yet is not made", type: "boolean", required: false, default: false, access: "adjustable", program: true },
   { name: "reveal", meaning: "the answer written under the balance (which pan is heavier, or the box's value); off, it is ?", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the balance's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
 ];
@@ -39616,7 +39616,11 @@ function coerceModelNumbers(value2, schema, path, drops, arrayItem = false) {
     const enumsOf = (candidate) => Object.entries(candidate?.properties ?? {}).filter(([, property]) => Array.isArray(property?.enum));
     const requiredOf = (candidate) => candidate?.required ?? [];
     const branch = shape.anyOf.find((candidate) => enumsOf(candidate).every(([name, property]) => written2[name] === void 0 ? !requiredOf(candidate).includes(name) : property.enum.includes(written2[name]))) ?? shape.anyOf.find((candidate) => enumsOf(candidate).every(([name, property]) => property.enum.length !== 1 || written2[name] === property.enum[0]));
-    return branch ? coerceModelNumbers(value2, branch, path, drops, arrayItem) : value2;
+    if (!branch) return value2;
+    const own = branch.properties ?? {};
+    const elsewhere = Object.keys(written2).filter((name) => !(name in own)).map((name) => [name, shape.anyOf.map((candidate) => candidate.properties?.[name]).find(Boolean)]).filter(([, schema2]) => schema2);
+    const widened = elsewhere.length ? { ...branch, properties: { ...own, ...Object.fromEntries(elsewhere) } } : branch;
+    return coerceModelNumbers(value2, widened, path, drops, arrayItem);
   }
   if (shape.type === "array") {
     if (!Array.isArray(value2)) return value2;

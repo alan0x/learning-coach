@@ -263,7 +263,16 @@ export function coerceModelNumbers(value: unknown, schema: unknown, path: string
     // A required enum field must be written and one of its values; an optional one, when written.
     const branch = shape.anyOf.find((candidate) => enumsOf(candidate).every(([name, property]) => (written[name] === undefined ? !requiredOf(candidate).includes(name) : property.enum.includes(written[name]))))
       ?? shape.anyOf.find((candidate) => enumsOf(candidate).every(([name, property]) => property.enum.length !== 1 || written[name] === property.enum[0]));
-    return branch ? coerceModelNumbers(value, branch, path, drops, arrayItem) : value;
+    if (!branch) return value;
+    // A field the branch does not have but another branch does (a set's `number` beside an address of a number written
+    // as text: typed sets, owner 2026-12-12) is read as that branch reads it, so the program's reading of the set
+    // (route-b.ts, routeBWrittenAt) is as before the branches; OLL then checks the value on the card.
+    const own = (branch as Record<string, unknown>).properties as Record<string, unknown> | undefined ?? {};
+    const elsewhere = Object.keys(written).filter((name) => !(name in own))
+      .map((name) => [name, shape.anyOf!.map((candidate) => ((candidate as Record<string, unknown>).properties as Record<string, unknown> | undefined)?.[name]).find(Boolean)] as const)
+      .filter(([, schema]) => schema);
+    const widened = elsewhere.length ? { ...branch, properties: { ...own, ...Object.fromEntries(elsewhere) } } : branch;
+    return coerceModelNumbers(value, widened, path, drops, arrayItem);
   }
   if (shape.type === "array") {
     if (!Array.isArray(value)) return value;
