@@ -251,14 +251,18 @@ export function coerceModelNumbers(value: unknown, schema: unknown, path: string
     return number;
   }
   // One branch per value of a choice (`required_when`; part_whole's `given`): the branch whose one-value enums the value
-  // writes. None: the value as written (OLL's check, at compile, names what is wrong).
+  // writes. A choice with `at_least_one` (the balance, OLL decision 0042 §18) has branches that share the choice's values
+  // and differ in a count's values: first the branch every enum of which holds what is written, then the one-value rule.
+  // None: the value as written (OLL's check, at compile, names what is wrong).
   if (Array.isArray(shape.anyOf)) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return value;
     const written = value as Record<string, unknown>;
-    const branch = shape.anyOf.find((candidate) => {
-      const properties = (candidate as Record<string, unknown>)?.properties as Record<string, Record<string, unknown>> | undefined;
-      return Object.entries(properties ?? {}).every(([name, property]) => !(Array.isArray(property?.enum) && property.enum.length === 1) || written[name] === property.enum[0]);
-    });
+    const enumsOf = (candidate: unknown) => Object.entries(((candidate as Record<string, unknown>)?.properties ?? {}) as Record<string, Record<string, unknown>>)
+      .filter(([, property]) => Array.isArray(property?.enum)) as Array<[string, { enum: unknown[] }]>;
+    const requiredOf = (candidate: unknown) => ((candidate as Record<string, unknown>)?.required ?? []) as string[];
+    // A required enum field must be written and one of its values; an optional one, when written.
+    const branch = shape.anyOf.find((candidate) => enumsOf(candidate).every(([name, property]) => (written[name] === undefined ? !requiredOf(candidate).includes(name) : property.enum.includes(written[name]))))
+      ?? shape.anyOf.find((candidate) => enumsOf(candidate).every(([name, property]) => property.enum.length !== 1 || written[name] === property.enum[0]));
     return branch ? coerceModelNumbers(value, branch, path, drops, arrayItem) : value;
   }
   if (shape.type === "array") {
@@ -343,9 +347,10 @@ function visualParametersSchema(allowedCapabilities: LessonPlanCapability[]): Le
   const parameterSets = allowedCapabilities.length === 1 && isRouteBCapability(allowedCapabilities[0]) ? routeBParameterSets(allowedCapabilities[0]) : undefined;
   if (parameterSets) {
     return {
-      anyOf: parameterSets.sets.map(({ value, parameters, required: branchRequired }) => object(
+      anyOf: parameterSets.sets.map(({ values, parameters, required: branchRequired, counts }) => object(
         Object.fromEntries(Object.entries(properties).filter(([name]) => parameters.includes(name))
-          .map(([name, schema]) => [name, name === parameterSets.choice ? { enum: [value] } : schema])),
+          .map(([name, schema]) => [name, name === parameterSets.choice ? { enum: values }
+            : counts?.[name] ? { ...(schema as Record<string, unknown>), enum: counts[name] } : schema])),
         branchRequired,
       )),
     };

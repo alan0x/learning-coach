@@ -93,7 +93,11 @@ export function combinations(definition, { values = {}, base: baseOf = () => ({}
       for (const choice of parameter.allowed.choices) out[`${set.name}${parameter.name}_${choice}`] = { ...base, [parameter.name]: choice };
     }
     for (const parameter of set.parameters.filter((each) => each.type === "integer" || each.type === "number" || each.type === "exact")) {
-      for (const end of ["min", "max"]) out[`${set.name}${parameter.name}_at_${end}`] = { ...base, [parameter.name]: parameter.type === "exact" ? String(parameter.allowed[end]) : parameter.allowed[end] };
+      // A required whole number with only some values (the balance's counts, OLL 0042 §18) takes its lowest and highest;
+      // an optional one is left out there, as before (its default).
+      const endOf = (end) => (parameter.allowed[end] === undefined && isRequired(parameter) && parameter.allowed.values
+        ? Math[end](...parameter.allowed.values) : parameter.allowed[end]);
+      for (const end of ["min", "max"]) out[`${set.name}${parameter.name}_at_${end}`] = { ...base, [parameter.name]: parameter.type === "exact" ? String(endOf(end)) : endOf(end) };
       // A number written as text, in each form the question may write it (OLL decision 0039 §2).
       if (parameter.type === "exact") for (const [form, text] of EXACT_FORMS) out[`${set.name}${parameter.name}_as_${form}`] = { ...base, [parameter.name]: text };
     }

@@ -295,9 +295,14 @@ export function routeBSchemaProperties(capability: RouteBComponent): Record<stri
  * Phase 2B-2), whose schema is one object as before. The request schema has one branch per set (`anyOf`); which set a
  * call writes is the model's `given`, checked by OLL (a call with the other set's fields, or without its own, is refused).
  */
-export function routeBParameterSets(capability: RouteBComponent): { choice: string; sets: Array<{ value: string; parameters: string[]; required: string[] }> } | undefined {
+export function routeBParameterSets(capability: RouteBComponent): { choice: string; sets: RouteBParameterSet[] } | undefined {
   const signature = modelSignature(capability);
   const conditional = signature.filter((parameter) => parameter.required_when);
+  const boxRule = signature.find((parameter) => parameter.at_least_one);
+  if (boxRule) {
+    if (conditional.length) throw new Error(`${capability}: at_least_one and required_when in one signature`);
+    return { choice: boxRule.name, sets: atLeastOneSets(signature, boxRule) };
+  }
   if (!conditional.length) return undefined;
   const choices = new Set(conditional.map((parameter) => parameter.required_when!.parameter));
   const choice = signature.find((parameter) => choices.has(parameter.name));
@@ -308,12 +313,52 @@ export function routeBParameterSets(capability: RouteBComponent): { choice: stri
       // A field may belong to several values of the choice (OLL decision 0039 §3: steps' start with end or move).
       const parameters = signature.filter((parameter) => !parameter.required_when || requiredWhenValues(parameter.required_when).includes(value));
       return {
-        value,
+        values: [value],
         parameters: parameters.map((parameter) => parameter.name),
         required: parameters.filter((parameter) => parameter.required || parameter.required_when).map((parameter) => parameter.name),
       };
     }),
   };
+}
+
+/**
+ * One branch of a route B component's request schema: the choice's values it takes, its parameters, its required ones,
+ * and (`at_least_one`) the integer values a count takes in this branch instead of its signature's.
+ */
+export interface RouteBParameterSet {
+  values: string[];
+  parameters: string[];
+  required: string[];
+  counts?: Record<string, number[]>;
+}
+
+/**
+ * The branches of a choice with `at_least_one` (OLL decision 0042 §18, owner 2026-12-12: the balance's missing and solve
+ * have a box on a pan), from the signature alone and never overlapping: the choice's other values with every count as
+ * the signature allows it; then, for the rule's values, one branch per named count: the counts before it exactly 0, it 1
+ * or more, the rest as allowed (the balance: compare; left 1–10; left 0 and right 1–10). Every parameter in each.
+ */
+function atLeastOneSets(signature: readonly ComponentParameter[], choice: ComponentParameter): RouteBParameterSet[] {
+  const rule = choice.at_least_one!;
+  const parameters = signature.map((parameter) => parameter.name);
+  const required = signature.filter((parameter) => parameter.required).map((parameter) => parameter.name);
+  const allowedOf = (name: string): number[] => {
+    const parameter = signature.find((each) => each.name === name);
+    const values = parameter?.allowed?.values;
+    if (parameter?.type !== "integer" || !values) throw new Error(`${name}: at_least_one names an integer parameter with values`);
+    return [...values];
+  };
+  const others = (choice.allowed?.choices ?? []).filter((value) => !rule.values.includes(value));
+  return [
+    ...(others.length ? [{ values: others, parameters, required }] : []),
+    ...rule.parameters.map((name, index) => ({
+      values: [...rule.values], parameters, required,
+      counts: Object.fromEntries([
+        ...rule.parameters.slice(0, index).map((before) => [before, [0]] as const),
+        [name, allowedOf(name).filter((value) => value >= 1)] as const,
+      ]),
+    })),
+  ];
 }
 
 /**
@@ -324,7 +369,7 @@ export function routeBParameterSets(capability: RouteBComponent): { choice: stri
  */
 export function routeBRequiredParameters(capability: RouteBComponent, written: Record<string, unknown>): string[] {
   const sets = routeBParameterSets(capability);
-  const set = sets?.sets.find((each) => each.value === written[sets.choice]);
+  const set = sets?.sets.find((each) => each.values.includes(String(written[sets.choice])));
   return set ? set.required : modelSignature(capability).filter((parameter) => parameter.required).map((parameter) => parameter.name);
 }
 
@@ -517,7 +562,7 @@ export function routeBEarlierFieldsOfSet(capability: unknown, written: Record<st
   if (!isRouteBCapability(capability)) return written;
   const sets = routeBParameterSets(capability);
   const value = sets ? merged[sets.choice] : undefined;
-  if (!sets || typeof value !== "string" || !sets.sets.some((set) => set.value === value)) return written;
+  if (!sets || typeof value !== "string" || !sets.sets.some((set) => set.values.includes(value))) return written;
   const other = new Set(routeBDefinition(capability).signature
     .filter((parameter) => parameter.required_when && !requiredWhenValues(parameter.required_when).includes(value)).map((parameter) => parameter.name));
   return Object.fromEntries(Object.entries(written).filter(([name]) => !other.has(name)));

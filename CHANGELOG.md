@@ -8,6 +8,13 @@
   - The program's fields (the area model's cells and split, the tiles' step and x length, the balance's value, takes and division) are never in a schema or a guide, never told to a later section.
   - Free table `test/route-b-algebra-area.test.mjs`: 282 rows, 277 compile as written, 5 refused by name (an `xy²` term, no algebra tile). Largest three-card schema 11,574 B.
   - Paid checks not run yet (each asked separately).
+- **After the two paid checks (owner 2026-12-12; OLL 0042 §18).** Pinned to OLL 47468ae.
+  - An empty or spaces-only optional text, top-level or in a row (50 inputs in 29 components), is read as left out by OLL, with a record. `test/route-b-empty-text.test.mjs` runs each through the generation path (first section, beside another card, created in a later section): no rejection, no extra call, the same card and facts as the reply that leaves it out.
+  - The balance's six counts are required, and OLL's new `at_least_one` (missing and solve: a box on a pan) becomes three request branches that never overlap: compare; missing/solve with 1–10 boxes on the left; missing/solve with none on the left and 1–10 on the right. `routeBParameterSets` builds them from the signature (sets now carry `values`); a signature with both `required_when` and `at_least_one` is refused at build.
+  - `coerceModelNumbers` picks a branch by a strict match first (each required one-of field written and inside its values), then by the earlier one-value rule.
+  - Free table 288 rows (237 generated + 51 named), 283 compile as written, 5 refused (unchanged). Regressions for the probe's S10: as written (no counts) the counts are asked for once and the card draws 3(x + 2) = 21; with complete counts and empty texts it draws with no extra call (expanded 3(x + 2) = 3x + 6, x = 5); all-zero counts on solve or missing are refused by name and the section asked once more.
+  - Jev's area_model and algebra_tiles trial lines are OLL's reworded ones.
+  - Largest three-card schema 13,133 B (balance, unit bars, area model; budget 14,000 B).
 
 ## 0.44.0 - 2026-12-11
 

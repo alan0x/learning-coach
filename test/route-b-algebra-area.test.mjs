@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { FIRST_PARTY_COMPONENTS, callComponent } from "octos-lesson-language";
+import { FIRST_PARTY_COMPONENTS, callComponent, componentCardFacts } from "octos-lesson-language";
 import { MATH_COMPONENT_LINES } from "octos-lesson-language/plugin-math";
 import { BAR, barArgs, create, keyed as keyedCreate, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
 import { combinations, providerArgs } from "./route-b-signature-table.mjs";
@@ -40,8 +40,13 @@ const BASE = {
   })[set.given.question],
   [FP]: (set) => (set.given.question === "share" ? { first_numerator: 1, first_denominator: 3, parts: 4 } : { first_numerator: 2, first_denominator: 3, second_numerator: 3, second_denominator: 4 }),
   [AT]: (set) => ({ first: [t(3, 1), t(2)], ...(set.given.question === "collect" ? {} : { second: [t(1, 1), t(-5)] }) }),
-  [BA]: () => ({ question: "solve", left_boxes: 2, left_units: 3, right_units: 11 }),
+  // A box on each pan (2x + 3 = x + 11), so taking either pan's boxes to 0 keeps a box (owner 2026-12-12: missing and
+  // solve have a box on a pan; the six counts are required).
+  [BA]: () => ({ question: "solve", left_boxes: 2, left_units: 3, left_groups: 1, right_boxes: 1, right_units: 11, right_groups: 1 }),
 };
+/** The balance's six counts, required (owner 2026-12-12): a row that writes one keeps its own. */
+const COUNTS = { left_boxes: 0, left_units: 0, left_groups: 1, right_boxes: 0, right_units: 0, right_groups: 1 };
+const counted = (rows) => Object.fromEntries(Object.entries(rows).map(([name, args]) => [name, { ...COUNTS, ...args }]));
 /** The decision's named rows (0042 §3–§6, §9), beside the generated ones. */
 const NAMED = {
   [AM]: {
@@ -81,7 +86,7 @@ const NAMED = {
     two_letters: { question: "collect", first: [t(1, 1, 1), t(2, 0, 1), t(-1, 1, 1), t(1, 0, 2)] },
     largest: { question: "add", first: [t(20, 2), t(20, 1), t(20)], second: [t(-20, 2), t(-20, 1), t(-20)] },
   },
-  [BA]: {
+  [BA]: counted({
     equals_true: { question: "compare", left_blocks: [{ value: "3" }, { value: "4" }], right_blocks: [{ value: "5" }, { value: "2" }] },
     equals_false: { question: "compare", left_units: 7, right_units: 8, reveal: false },
     missing: { question: "missing", left_blocks: [{ value: "3" }, { value: "4" }], right_boxes: 1, right_blocks: [{ value: "2" }] },
@@ -96,7 +101,14 @@ const NAMED = {
     heavier_contradicted: { question: "compare", left_blocks: [{ value: "150", label: "apple" }], right_blocks: [{ value: "200", label: "pear" }], heavier: "left", unit: "g" },
     masses: { question: "missing", left_boxes: 1, box_label: "pineapple", right_blocks: [{ value: "500 g" }, { value: "200 g" }], unit: "g", letter: "?" },
     letter_y: { question: "solve", letter: "y", left_boxes: 3, right_boxes: 1, right_units: 10 },
-  },
+    // Owner 2026-12-12: every legal equation stays drawable under the box rule.
+    right_only: { question: "solve", left_units: 11, right_boxes: 2, right_units: 3 },
+    zero_solution: { question: "solve", left_boxes: 1, left_units: 3, right_units: 3 },
+    both_sides_groups: { question: "solve", left_groups: 2, left_boxes: 1, left_units: 3, right_boxes: 4, right_units: 2 },
+    every_value_groups: { question: "solve", left_groups: 2, left_boxes: 1, left_units: 1, right_boxes: 2, right_units: 2 },
+    missing_left: { question: "missing", left_boxes: 1, left_units: 2, right_units: 9 },
+    compare_boxes: { question: "compare", left_boxes: 2, left_units: 1, right_units: 7 },
+  }),
 };
 const SINGLE = [];
 for (const component of NEW) {
@@ -109,7 +121,7 @@ const FIXED = {
   [AM]: { question: "product", first: [n(40), n(7)], second: [n(20), n(3)] },
   [FP]: { question: "product", first_numerator: 2, first_denominator: 3, second_numerator: 3, second_denominator: 4 },
   [AT]: { question: "collect", first: [t(3, 1), t(2)] },
-  [BA]: { question: "solve", left_boxes: 2, left_units: 3, right_units: 11 },
+  [BA]: { question: "solve", left_boxes: 2, left_units: 3, left_groups: 1, right_boxes: 0, right_units: 11, right_groups: 1 },
 };
 const oneSection = (component, args) => ({
   offered: [component],
@@ -134,6 +146,23 @@ const LATER = [
   { name: "algebra_tiles", component: AT, args: { ...FIXED[AT], reveal: false }, first: [["reveal", true]], later: [["reveal", false]] },
   { name: "balance", component: BA, args: { ...FIXED[BA], reveal: false }, first: [["reveal", true]], later: [["reveal", false]] },
 ];
+// Regressions (owner 2026-12-12, after the 2B-7a schema probe's S10, 用天平解方程 3(x + 2) = 21), through the real
+// generation path. Expected outcomes, proposed: a reply that leaves the counts out (S10 as written) is asked for its
+// parameters once, as any create without a required field is (nothing invented), and draws what the answer writes; one
+// that writes every count but no box for missing or solve is refused by name and its section asked once more. The
+// schema rejects both.
+const S10_ORIGINAL = { question: "solve", left_groups: 3, box_label: "", unit: "", heavier: "level", reveal: true };
+const S10_GROUPS = { question: "solve", left_groups: 3, left_boxes: 1, left_units: 2, right_groups: 1, right_boxes: 0, right_units: 21, heavier: "level", reveal: true };
+const REGRESSIONS = {
+  s10_original: S10_ORIGINAL,
+  s10_texts_removed: { question: "solve", left_groups: 3, heavier: "level", reveal: true },
+  s10_complete_empty_texts: { ...S10_GROUPS, box_label: "", unit: "" },
+  s10_complete: S10_GROUPS,
+  zero_counts_solve: { ...COUNTS, question: "solve" },
+  zero_counts_missing: { ...COUNTS, question: "missing", left_units: 5, right_units: 5 },
+  zero_counts_compare: { ...COUNTS, question: "compare" },
+};
+
 const PRACTICE_TARGETS = [
   { name: "fraction_product", component: FP, args: FIXED[FP], target: ["first_numerator", 1] },
 ];
@@ -158,6 +187,14 @@ const TABLE = runScenarios([
       section_2: [{ moments: [moment("Look again.")], component_activities: [{ ...set(1, parameter, value), goal: "Change it." }] }],
     },
   })),
+  ...Object.entries(REGRESSIONS).map(([name, args]) => {
+    // S10 as written: the parameters request answered with the counts as the question writes them.
+    if (name.startsWith("s10_original") || name.startsWith("s10_texts_removed")) {
+      const { box_label: _b, unit: _u, ...counts } = S10_GROUPS;
+      return { name: `regression:${name}`, keep_requests: true, offered: [BA], replies: { ...oneSection(BA, args).replies, visual_parameters: [{ parameters: written(BA, counts) }] } };
+    }
+    return { name: `regression:${name}`, keep_requests: true, ...(refusal({ component: BA, args }) === undefined ? oneSection(BA, args) : refusedSection(BA, args)) };
+  }),
   // Mixed offers: three of the four together (Coach offers at most three).
   { name: "mixed:area_model+algebra_tiles+balance", keep_requests: true, offered: [AM, AT, BA], replies: { section_1: [PRACTICE], bootstrap: [{
     outline: outline([{ feature: "area_model" }, { feature: "algebra_tiles", relation: "supporting", related: 1 }, { feature: "balance", relation: "supporting", related: 1 }], 1),
@@ -224,12 +261,30 @@ test("the request schemas: a branch per question where a field belongs to one; t
   const tiles = parameters(AT);
   assert.deepEqual(tiles.anyOf.map((branch) => branch.properties.question.enum), [["collect"], ["add"], ["subtract"]]);
   assert.deepEqual(tiles.anyOf[0].properties.first.items.properties.coefficient, { type: "integer" });
+  // The balance (0042 §18, owner 2026-12-12): three branches from the signature's at_least_one, never overlapping:
+  // compare; missing/solve with a box on the left; missing/solve with none on the left and a box on the right. The six
+  // counts are required in each, every parameter in each.
   const balance = parameters(BA);
-  // No field belongs to one question only (0042 §0.7): one object, no branches.
-  assert.equal("anyOf" in balance, false);
-  assert.deepEqual(balance.required, ["question"]);
-  assert.deepEqual([balance.properties.box_label, balance.properties.unit], [{ type: "string", maxLength: 24 }, { type: "string", maxLength: 12 }]);
-  assert.deepEqual(balance.properties.left_blocks.items.properties.label, { type: "string", maxLength: 24 });
+  const ten = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  assert.deepEqual(balance.anyOf.map((branch) => [branch.properties.question.enum, branch.properties.left_boxes.enum, branch.properties.right_boxes.enum]),
+    [[["compare"], ten, ten], [["missing", "solve"], ten.slice(1), ten], [["missing", "solve"], [0], ten.slice(1)]]);
+  for (const branch of balance.anyOf) {
+    assert.deepEqual(branch.required, ["question", "left_boxes", "left_units", "left_groups", "right_boxes", "right_units", "right_groups"]);
+    assert.deepEqual(Object.keys(branch.properties), Object.keys(balance.anyOf[0].properties));
+    assert.deepEqual([branch.properties.box_label, branch.properties.unit], [{ type: "string", maxLength: 24 }, { type: "string", maxLength: 12 }]);
+    assert.deepEqual(branch.properties.left_blocks.items.properties.label, { type: "string", maxLength: 24 });
+  }
+  // Every question and both box counts (363): only missing and solve with no box match no branch; none matches two.
+  const ajv = new (Ajv.default ?? Ajv)({ strict: false });
+  const checks = balance.anyOf.map((branch) => ajv.compile(branch));
+  const unmatched = [], overlapping = [];
+  for (const question of ["compare", "missing", "solve"]) for (const left of ten) for (const right of ten) {
+    const hits = checks.filter((check) => check({ ...COUNTS, question, left_boxes: left, right_boxes: right })).length;
+    if (!hits) unmatched.push(`${question} ${left} ${right}`);
+    if (hits > 1) overlapping.push(`${question} ${left} ${right}`);
+  }
+  assert.deepEqual(unmatched, ["missing 0 0", "solve 0 0"]);
+  assert.deepEqual(overlapping, []);
   // No program field is a property of any branch (by place: a term's x is a row field, not the tiles' length).
   for (const component of NEW) for (const parameter of definitionOf(component).signature.filter((each) => each.program)) {
     const schema = parameters(component);
@@ -267,7 +322,7 @@ test("every argument combination of each signature compiles as written, or is re
   assert.equal(SINGLE.length, SINGLE_COUNT);
   assert.equal(REFUSED.size, REFUSED_COUNT);
 });
-const SINGLE_COUNT = 282;
+const SINGLE_COUNT = 288;
 const REFUSED_COUNT = 5;
 
 test("every combination of the table under Ajv, against its own request's schema and the keyed one beside the bar chart", () => {
@@ -309,3 +364,49 @@ test("mixed offers compile: three of the four together", () => {
   assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "practice_1"]);
   assert.deepEqual(row.writes.map(({ component }) => component), [AM, AT, BA]);
 });
+
+test("the balance's regressions through the generation path: S10 as written asked for its counts once; no box refused and asked once; S10 complete draws 3(x + 2) = 21", () => {
+  const factsOf = (args) => Object.fromEntries(componentCardFacts(callComponent({ component: BA, args })).map((fact) => [fact.name, fact.text]));
+  const ajv = new (Ajv.default ?? Ajv)({ strict: false });
+  const validate = ajv.compile(TABLE["regression:s10_complete"].requests[0].schema);
+  // S10 as written (and without its empty texts): the counts asked for once, then the card of 3(x + 2) = 21; never 0 = 0.
+  for (const name of ["s10_original", "s10_texts_removed"]) {
+    const row = TABLE[`regression:${name}`];
+    assert.ok(!row.error, `${name}: ${row.error?.message}`);
+    assert.deepEqual(row.rejected, [], name);
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "visual_parameters", "practice_1"], name);
+    // The parameters request asks with the balance's own three branches: the counts required, a box on a pan.
+    assert.deepEqual(row.requests[1].schema.properties.parameters.anyOf.map((branch) => [branch.properties.question.enum, branch.properties.left_boxes.enum.length, branch.properties.right_boxes.enum.length]),
+      [[["compare"], 11, 11], [["missing", "solve"], 10, 11], [["missing", "solve"], 1, 10]], name);
+    const facts = factsOf(row.writes[0].args);
+    assert.deepEqual([facts.left, facts.right, facts.expanded, facts.solution], ["3(x + 2)", "21", "3(x + 2) = 3x + 6", "x = 5"], name);
+    assert.equal(validate(oneSection(BA, REGRESSIONS[name]).replies.bootstrap[0]), false, `${name}: its schema rejects it`);
+  }
+  for (const [name, message] of [["zero_counts_solve", /'question' is solve: left_boxes or right_boxes is 1 or more/u], ["zero_counts_missing", /'question' is missing: left_boxes or right_boxes is 1 or more/u]]) {
+    const row = TABLE[`regression:${name}`];
+    assert.equal(row.rejected.length, 1, name);
+    assert.match(row.rejected[0].message, message, name);
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_1", "practice_1"], name);
+    assert.deepEqual(row.writes, [{ component: BA, args: plain(FIXED[BA]) }], `${name}: the section asked once more draws its own card, never 0 = 0`);
+    assert.equal(validate(oneSection(BA, REGRESSIONS[name]).replies.bootstrap[0]), false, `${name}: its schema rejects it`);
+  }
+  // S10 complete, its optional texts empty: no rejection, no call more than its twin without them, the same card and facts.
+  const empty = TABLE["regression:s10_complete_empty_texts"], twin = TABLE["regression:s10_complete"];
+  assert.deepEqual([empty.rejected, empty.adjustments], [[], twin.adjustments]);
+  assert.deepEqual(empty.calls, twin.calls);
+  assert.deepEqual(empty.calls, ["lesson-plan-bootstrap", "practice_1"]);
+  const card = (row) => callComponent(row.writes[0]);
+  const { settled: emptySettled, ...emptyCard } = card(empty), { settled: twinSettled, ...twinCard } = card(twin);
+  assert.deepEqual(emptyCard, twinCard);
+  assert.deepEqual(emptySettled.slice(0, 2).map((record) => record.field), ["box_label", "unit"]);
+  assert.deepEqual(emptySettled.slice(2), twinSettled ?? []);
+  assert.deepEqual(factsOf(empty.writes[0].args), factsOf(twin.writes[0].args));
+  const facts = factsOf(empty.writes[0].args);
+  assert.deepEqual([facts.left, facts.right, facts.expanded, facts.solution], ["3(x + 2)", "21", "3(x + 2) = 3x + 6", "x = 5"]);
+  assert.equal(validate(oneSection(BA, REGRESSIONS.s10_complete_empty_texts).replies.bootstrap[0]), true);
+  // Compare with every count 0 and nothing on the pans: what the model wrote, both pans empty, level (listed in the report).
+  const compare = TABLE["regression:zero_counts_compare"];
+  assert.deepEqual(compare.rejected, []);
+  assert.equal(factsOf(compare.writes[0].args).relation, "0 = 0");
+});
+

@@ -18380,7 +18380,7 @@ var SIGNATURE27 = [
   rowsParameter("second", "the second factor, one row per part", { parameter: "question", equals: "product" }),
   rowsParameter("area", "for side the area that is given; for factor the sum to factorise; one row per term, in the question's order (24 + 36; x\xB2 + 5x + 6)", { parameter: "question", in: ["side", "factor"] }),
   { name: "split", meaning: "given (each row is a part) or place_value (a factor written as one number is split by place value: 47 into 40 + 7, 2.65 into 2 + 0.6 + 0.05)", type: "choice", required: false, default: "given", allowed: { choices: ["given", "place_value"] }, access: "hidden" },
-  { name: "view", meaning: "grid (each cell its partial product) or tiles (unit squares for whole numbers to 12; algebra tiles for x, y and numbers)", type: "choice", required: false, default: "grid", allowed: { choices: ["grid", "tiles"] }, access: "hidden" },
+  { name: "view", meaning: "grid (each cell its partial product written in it) or tiles (the rectangle laid with tiles: unit squares for whole numbers to 12; algebra tiles, the x\xB2, x, y and unit tiles, for terms in x and y)", type: "choice", required: false, default: "grid", allowed: { choices: ["grid", "tiles"] }, access: "hidden" },
   // The program's (§3): the learner's Split and Cells sliders; before reveal, so the controls read Split, Cells, Show answer.
   { name: "first_split", meaning: "the program's: the first part of a first factor written as two whole numbers (7 = 5 + 2 \u2192 4 + 3)", type: "integer", required: false, allowed: { min: 1, max: 2 * AREA_COEFFICIENT_MAGNITUDE }, access: "adjustable", program: true },
   { name: "cells", meaning: "the program's: how many cells have their partial product filled in, one at a time", type: "integer", required: false, allowed: { min: 0, max: AREA_LIMITS.parts * AREA_LIMITS.parts + 1 }, access: "adjustable", program: true },
@@ -19304,8 +19304,8 @@ var BOX_VALUES = Object.freeze(range(0, BALANCE_LIMITS.boxes));
 var GROUP_VALUES = Object.freeze(range(1, BALANCE_LIMITS.groups));
 function panParameters(pan) {
   return [
-    { name: `${pan}_boxes`, meaning: `how many boxes (the unknown, all the same weight) on the ${pan} pan, in each group`, type: "integer", required: false, default: 0, allowed: { values: BOX_VALUES }, access: "hidden" },
-    { name: `${pan}_units`, meaning: `how many unit weights (each weighs 1) on the ${pan} pan, in each group; a subtraction in the equation is a minus number (x \u2212 3: \u22123)`, type: "integer", required: false, default: 0, allowed: { min: -BALANCE_LIMITS.units, max: BALANCE_LIMITS.units }, access: "hidden" },
+    { name: `${pan}_boxes`, meaning: `how many boxes (the unknown, all the same weight) on the ${pan} pan, in each group; 0 when it holds none`, type: "integer", required: true, default: 0, allowed: { values: BOX_VALUES }, access: "hidden" },
+    { name: `${pan}_units`, meaning: `how many unit weights (each weighs 1) on the ${pan} pan, in each group; a subtraction in the equation is a minus number (x \u2212 3: \u22123); 0 when it holds none`, type: "integer", required: true, default: 0, allowed: { min: -BALANCE_LIMITS.units, max: BALANCE_LIMITS.units }, access: "hidden" },
     {
       name: `${pan}_blocks`,
       meaning: `weights or things on the ${pan} pan with their own number, outside the groups: each its number as the question writes it (50, 2.5, 1/2) and, for a thing, its name; a thing whose weight the question does not give has no value`,
@@ -19321,11 +19321,21 @@ function panParameters(pan) {
         { name: "written_unit", meaning: "the program's: the unit the number is written on (1/2 on halves, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true }
       ] }
     },
-    { name: `${pan}_groups`, meaning: `how many equal groups the ${pan} pan holds (3 for 3(x + 2)); the boxes and unit weights are those in each group`, type: "integer", required: false, default: 1, allowed: { values: GROUP_VALUES }, access: "hidden" }
+    { name: `${pan}_groups`, meaning: `how many equal groups the ${pan} pan holds (3 for 3(x + 2)); the boxes and unit weights are those in each group; 1 when it holds no equal groups`, type: "integer", required: true, default: 1, allowed: { values: GROUP_VALUES }, access: "hidden" }
   ];
 }
 var SIGNATURE30 = [
-  { name: "question", meaning: "what the question asks: compare (whether the pans are level, or which is heavier: is the equation true), missing (one box on a pan, its value asked: 3 + 4 = \u25A1 + 2) or solve (an equation in one letter: its solution, by the same step on both pans)", type: "choice", required: true, allowed: { choices: QUESTIONS9 }, access: "hidden" },
+  {
+    name: "question",
+    meaning: "what the question asks: compare (whether the pans are level, or which is heavier: is the equation true), missing (one box on a pan, its value asked: 3 + 4 = \u25A1 + 2) or solve (an equation in one letter: its solution, by the same step on both pans)",
+    type: "choice",
+    required: true,
+    allowed: { choices: QUESTIONS9 },
+    access: "hidden",
+    // Owner 2026-12-12 (after the 2B-7a schema probe): missing and solve have a box on at least one pan. Coach writes it
+    // as three schema branches that never overlap; core refuses a call that breaks it (never drawn as compare).
+    at_least_one: { values: ["missing", "solve"], parameters: ["left_boxes", "right_boxes"] }
+  },
   ...panParameters("left"),
   ...panParameters("right"),
   { name: "letter", meaning: "the letter written on every box: x, y, n, a, \u25A1 or ?; when left out, \u25A1 for missing and x otherwise", type: "choice", required: false, allowed: { choices: BALANCE_LETTERS }, access: "hidden" },
@@ -19405,8 +19415,7 @@ function balanceSolution(args) {
 var totalBoxes = (args) => panArgs(args, "left").groups * panArgs(args, "left").boxes + panArgs(args, "right").groups * panArgs(args, "right").boxes;
 var anyUnknown = (args) => SIDES.some((pan) => panArgs(args, pan).blocks.some((block) => !block.value));
 function drawnQuestion(args) {
-  const question = questionOf9(args);
-  return question !== "compare" && totalBoxes(args) === 0 ? "compare" : question;
+  return questionOf9(args);
 }
 function boxTerm(k, letter) {
   if (k === 1)
@@ -19728,8 +19737,6 @@ function settle30(args, previous, lesson) {
     const added = (pan) => valueOf2(settled.blocks[pan].reduce((sum, block) => plus(sum, block.value), whole9(settled.units[pan])));
     note("negative", { field, from: { left_units: left.units, right_units: right.units, minus_blocks: [...left.blocks, ...right.blocks].filter(isMinus).length }, to: { left_added: added("left"), right_added: added("right") }, reason: `a pan holds no minus weight: ${settled.text} added to both pans (${settledText(own)})` });
   }
-  if (question !== "compare" && totalBoxes(own) === 0)
-    note("no_box", { field: "question", from: { question }, to: { question: "compare" }, reason: "no box on either pan: drawn as compare" });
   if (question === "missing" && totalBoxes(own) > 1)
     note("several", { field: "question", from: { boxes: totalBoxes(own) }, to: { boxes: totalBoxes(own) }, reason: "more than one box: the answer is one box's value" });
   const unknown = anyUnknown(own);
@@ -20111,7 +20118,7 @@ function checkValue(parameter, value2, path, fail4) {
       fail4(path, `'${parameter.name}' is a list of rows`);
   }
 }
-function checkRows(parameter, value2, path, fail4) {
+function checkRows(parameter, value2, path, fail4, omitted) {
   const allowed = parameter.allowed ?? {};
   if (!Array.isArray(value2))
     fail4(path, `'${parameter.name}' is a list of rows`);
@@ -20129,8 +20136,9 @@ function checkRows(parameter, value2, path, fail4) {
       given.add(row.name);
     }
   });
-  return value2.map((row, index) => {
+  return value2.map((written2, index) => {
     const rowPath = `${path}/${index}`;
+    let row = written2;
     if (!row || typeof row !== "object" || Array.isArray(row))
       fail4(rowPath, "A row is an object");
     for (const key of Object.keys(row)) {
@@ -20138,6 +20146,10 @@ function checkRows(parameter, value2, path, fail4) {
         fail4(`${rowPath}/${key}`, `A row of '${parameter.name}' has no '${key}'`);
     }
     for (const field of fields) {
+      if (!field.required && isEmptyText(field, row[field.name])) {
+        omitted?.push(omission(`${parameter.name}[${index}].${field.name}`, row[field.name]));
+        row = withoutKey(row, field.name);
+      }
       if (row[field.name] === void 0) {
         if (field.required)
           fail4(`${rowPath}/${field.name}`, `Each row of '${parameter.name}' has '${field.name}'`);
@@ -20151,8 +20163,19 @@ function checkRows(parameter, value2, path, fail4) {
       if (given.has(name))
         fail4(`${rowPath}/name`, `Row ${index + 1} has no name, and 'r${index + 1}' is another row's: name every row`);
     }
-    return { name, ...Object.fromEntries(fields.filter((field) => row[field.name] !== void 0).map((field) => [field.name, structuredClone(row[field.name])])) };
+    const kept = row;
+    return { name, ...Object.fromEntries(fields.filter((field) => kept[field.name] !== void 0).map((field) => [field.name, structuredClone(kept[field.name])])) };
   });
+}
+function isEmptyText(parameter, value2) {
+  return parameter.type === "text" && typeof value2 === "string" && !value2.trim();
+}
+function omission(field, written2) {
+  return { field, from: { value: written2 }, to: {}, reason: "an empty optional text is read as left out" };
+}
+function withoutKey(row, key) {
+  const { [key]: _dropped, ...rest } = row;
+  return rest;
 }
 function parameterApplies(definition, args, parameter) {
   const when = parameter.required_when;
@@ -20161,10 +20184,18 @@ function parameterApplies(definition, args, parameter) {
   const choice = definition.signature.find((candidate) => candidate.name === when.parameter);
   return requiredWhenValues(when).includes(String(args[when.parameter] ?? choice?.default));
 }
-function checkComponentArgs(definition, args, path, fail4 = throwing) {
+function checkComponentArgs(definition, args, path, fail4 = throwing, omitted) {
   if (!args || typeof args !== "object" || Array.isArray(args))
     fail4(path, "The arguments are an object");
-  const record11 = args;
+  let record11 = args;
+  for (const parameter of definition.signature) {
+    if (parameter.required || !isEmptyText(parameter, record11[parameter.name]))
+      continue;
+    if (parameter.required_when && parameterApplies(definition, record11, parameter))
+      continue;
+    omitted?.push(omission(parameter.name, record11[parameter.name]));
+    record11 = withoutKey(record11, parameter.name);
+  }
   for (const key of Object.keys(record11)) {
     if (!definition.signature.some((parameter) => parameter.name === key)) {
       fail4(`${path}/${key}`, `${definition.id}@${definition.major} has no parameter '${key}'; its parameters: ${definition.signature.map((parameter) => parameter.name).join(", ")}`);
@@ -20187,11 +20218,19 @@ function checkComponentArgs(definition, args, path, fail4 = throwing) {
       continue;
     }
     if (parameter.type === "rows")
-      checked[parameter.name] = checkRows(parameter, value2, `${path}/${parameter.name}`, fail4);
+      checked[parameter.name] = checkRows(parameter, value2, `${path}/${parameter.name}`, fail4, omitted);
     else {
       checkValue(parameter, value2, `${path}/${parameter.name}`, fail4);
       checked[parameter.name] = structuredClone(value2);
     }
+  }
+  for (const parameter of definition.signature) {
+    const rule = parameter.at_least_one;
+    if (!rule || !rule.values.includes(String(checked[parameter.name])))
+      continue;
+    const counts = rule.parameters.map((name) => Number(checked[name] ?? definition.signature.find((each) => each.name === name)?.default ?? 0));
+    if (counts.every((count2) => !(count2 >= 1)))
+      fail4(path, `'${parameter.name}' is ${String(checked[parameter.name])}: ${rule.parameters.join(" or ")} is 1 or more`);
   }
   const verdict = definition.valid(checked);
   if (verdict !== true)
@@ -20280,12 +20319,13 @@ function dependentsOf(definition, args, changed, previous) {
 }
 function callComponent(content, path = "content", fail4 = throwing, components) {
   const definition = componentDefinition(content.component, `${path}/component`, fail4, components);
-  const checked = checkComponentArgs(definition, content.args, `${path}/args`, fail4);
+  const omitted = [];
+  const checked = checkComponentArgs(definition, content.args, `${path}/args`, fail4, omitted);
   const read8 = definition.written ? checkComponentArgs(definition, definition.written.read(checked, fail4, `${path}/args`), `${path}/args`, fail4) : checked;
   const followed = dependentsOf(definition, read8, void 0);
   const args = followed.args;
   const settled = definition.settle(args, void 0, args);
-  const frame = settled.frame, records = [...followed.records, ...settled.records];
+  const frame = settled.frame, records = [...omitted, ...followed.records, ...settled.records];
   return {
     component: `${definition.id}@${definition.major}`,
     args,
@@ -30577,6 +30617,11 @@ function routeBSchemaProperties(capability2) {
 function routeBParameterSets(capability2) {
   const signature = modelSignature(capability2);
   const conditional = signature.filter((parameter) => parameter.required_when);
+  const boxRule = signature.find((parameter) => parameter.at_least_one);
+  if (boxRule) {
+    if (conditional.length) throw new Error(`${capability2}: at_least_one and required_when in one signature`);
+    return { choice: boxRule.name, sets: atLeastOneSets(signature, boxRule) };
+  }
   if (!conditional.length) return void 0;
   const choices = new Set(conditional.map((parameter) => parameter.required_when.parameter));
   const choice = signature.find((parameter) => choices.has(parameter.name));
@@ -30586,16 +30631,40 @@ function routeBParameterSets(capability2) {
     sets: (choice.allowed?.choices ?? []).map((value2) => {
       const parameters3 = signature.filter((parameter) => !parameter.required_when || requiredWhenValues(parameter.required_when).includes(value2));
       return {
-        value: value2,
+        values: [value2],
         parameters: parameters3.map((parameter) => parameter.name),
         required: parameters3.filter((parameter) => parameter.required || parameter.required_when).map((parameter) => parameter.name)
       };
     })
   };
 }
+function atLeastOneSets(signature, choice) {
+  const rule = choice.at_least_one;
+  const parameters3 = signature.map((parameter) => parameter.name);
+  const required = signature.filter((parameter) => parameter.required).map((parameter) => parameter.name);
+  const allowedOf = (name) => {
+    const parameter = signature.find((each) => each.name === name);
+    const values = parameter?.allowed?.values;
+    if (parameter?.type !== "integer" || !values) throw new Error(`${name}: at_least_one names an integer parameter with values`);
+    return [...values];
+  };
+  const others = (choice.allowed?.choices ?? []).filter((value2) => !rule.values.includes(value2));
+  return [
+    ...others.length ? [{ values: others, parameters: parameters3, required }] : [],
+    ...rule.parameters.map((name, index) => ({
+      values: [...rule.values],
+      parameters: parameters3,
+      required,
+      counts: Object.fromEntries([
+        ...rule.parameters.slice(0, index).map((before) => [before, [0]]),
+        [name, allowedOf(name).filter((value2) => value2 >= 1)]
+      ])
+    }))
+  ];
+}
 function routeBRequiredParameters(capability2, written2) {
   const sets = routeBParameterSets(capability2);
-  const set2 = sets?.sets.find((each) => each.value === written2[sets.choice]);
+  const set2 = sets?.sets.find((each) => each.values.includes(String(written2[sets.choice])));
   return set2 ? set2.required : modelSignature(capability2).filter((parameter) => parameter.required).map((parameter) => parameter.name);
 }
 function routeBRecipe(capability2) {
@@ -30717,7 +30786,7 @@ function routeBEarlierFieldsOfSet(capability2, written2, merged) {
   if (!isRouteBCapability(capability2)) return written2;
   const sets = routeBParameterSets(capability2);
   const value2 = sets ? merged[sets.choice] : void 0;
-  if (!sets || typeof value2 !== "string" || !sets.sets.some((set2) => set2.value === value2)) return written2;
+  if (!sets || typeof value2 !== "string" || !sets.sets.some((set2) => set2.values.includes(value2))) return written2;
   const other = new Set(routeBDefinition(capability2).signature.filter((parameter) => parameter.required_when && !requiredWhenValues(parameter.required_when).includes(value2)).map((parameter) => parameter.name));
   return Object.fromEntries(Object.entries(written2).filter(([name]) => !other.has(name)));
 }
@@ -39505,10 +39574,9 @@ function coerceModelNumbers(value2, schema, path, drops, arrayItem = false) {
   if (Array.isArray(shape.anyOf)) {
     if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) return value2;
     const written2 = value2;
-    const branch = shape.anyOf.find((candidate) => {
-      const properties = candidate?.properties;
-      return Object.entries(properties ?? {}).every(([name, property]) => !(Array.isArray(property?.enum) && property.enum.length === 1) || written2[name] === property.enum[0]);
-    });
+    const enumsOf = (candidate) => Object.entries(candidate?.properties ?? {}).filter(([, property]) => Array.isArray(property?.enum));
+    const requiredOf = (candidate) => candidate?.required ?? [];
+    const branch = shape.anyOf.find((candidate) => enumsOf(candidate).every(([name, property]) => written2[name] === void 0 ? !requiredOf(candidate).includes(name) : property.enum.includes(written2[name]))) ?? shape.anyOf.find((candidate) => enumsOf(candidate).every(([name, property]) => property.enum.length !== 1 || written2[name] === property.enum[0]));
     return branch ? coerceModelNumbers(value2, branch, path, drops, arrayItem) : value2;
   }
   if (shape.type === "array") {
@@ -39574,8 +39642,8 @@ function visualParametersSchema(allowedCapabilities) {
   const parameterSets = allowedCapabilities.length === 1 && isRouteBCapability(allowedCapabilities[0]) ? routeBParameterSets(allowedCapabilities[0]) : void 0;
   if (parameterSets) {
     return {
-      anyOf: parameterSets.sets.map(({ value: value2, parameters: parameters3, required: branchRequired }) => object(
-        Object.fromEntries(Object.entries(properties).filter(([name]) => parameters3.includes(name)).map(([name, schema]) => [name, name === parameterSets.choice ? { enum: [value2] } : schema])),
+      anyOf: parameterSets.sets.map(({ values, parameters: parameters3, required: branchRequired, counts }) => object(
+        Object.fromEntries(Object.entries(properties).filter(([name]) => parameters3.includes(name)).map(([name, schema]) => [name, name === parameterSets.choice ? { enum: values } : counts?.[name] ? { ...schema, enum: counts[name] } : schema])),
         branchRequired
       ))
     };

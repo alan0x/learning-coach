@@ -17461,7 +17461,7 @@ var SIGNATURE27 = [
   rowsParameter("second", "the second factor, one row per part", { parameter: "question", equals: "product" }),
   rowsParameter("area", "for side the area that is given; for factor the sum to factorise; one row per term, in the question's order (24 + 36; x\xB2 + 5x + 6)", { parameter: "question", in: ["side", "factor"] }),
   { name: "split", meaning: "given (each row is a part) or place_value (a factor written as one number is split by place value: 47 into 40 + 7, 2.65 into 2 + 0.6 + 0.05)", type: "choice", required: false, default: "given", allowed: { choices: ["given", "place_value"] }, access: "hidden" },
-  { name: "view", meaning: "grid (each cell its partial product) or tiles (unit squares for whole numbers to 12; algebra tiles for x, y and numbers)", type: "choice", required: false, default: "grid", allowed: { choices: ["grid", "tiles"] }, access: "hidden" },
+  { name: "view", meaning: "grid (each cell its partial product written in it) or tiles (the rectangle laid with tiles: unit squares for whole numbers to 12; algebra tiles, the x\xB2, x, y and unit tiles, for terms in x and y)", type: "choice", required: false, default: "grid", allowed: { choices: ["grid", "tiles"] }, access: "hidden" },
   // The program's (§3): the learner's Split and Cells sliders; before reveal, so the controls read Split, Cells, Show answer.
   { name: "first_split", meaning: "the program's: the first part of a first factor written as two whole numbers (7 = 5 + 2 \u2192 4 + 3)", type: "integer", required: false, allowed: { min: 1, max: 2 * AREA_COEFFICIENT_MAGNITUDE }, access: "adjustable", program: true },
   { name: "cells", meaning: "the program's: how many cells have their partial product filled in, one at a time", type: "integer", required: false, allowed: { min: 0, max: AREA_LIMITS.parts * AREA_LIMITS.parts + 1 }, access: "adjustable", program: true },
@@ -18385,8 +18385,8 @@ var BOX_VALUES = Object.freeze(range(0, BALANCE_LIMITS.boxes));
 var GROUP_VALUES = Object.freeze(range(1, BALANCE_LIMITS.groups));
 function panParameters(pan) {
   return [
-    { name: `${pan}_boxes`, meaning: `how many boxes (the unknown, all the same weight) on the ${pan} pan, in each group`, type: "integer", required: false, default: 0, allowed: { values: BOX_VALUES }, access: "hidden" },
-    { name: `${pan}_units`, meaning: `how many unit weights (each weighs 1) on the ${pan} pan, in each group; a subtraction in the equation is a minus number (x \u2212 3: \u22123)`, type: "integer", required: false, default: 0, allowed: { min: -BALANCE_LIMITS.units, max: BALANCE_LIMITS.units }, access: "hidden" },
+    { name: `${pan}_boxes`, meaning: `how many boxes (the unknown, all the same weight) on the ${pan} pan, in each group; 0 when it holds none`, type: "integer", required: true, default: 0, allowed: { values: BOX_VALUES }, access: "hidden" },
+    { name: `${pan}_units`, meaning: `how many unit weights (each weighs 1) on the ${pan} pan, in each group; a subtraction in the equation is a minus number (x \u2212 3: \u22123); 0 when it holds none`, type: "integer", required: true, default: 0, allowed: { min: -BALANCE_LIMITS.units, max: BALANCE_LIMITS.units }, access: "hidden" },
     {
       name: `${pan}_blocks`,
       meaning: `weights or things on the ${pan} pan with their own number, outside the groups: each its number as the question writes it (50, 2.5, 1/2) and, for a thing, its name; a thing whose weight the question does not give has no value`,
@@ -18402,11 +18402,21 @@ function panParameters(pan) {
         { name: "written_unit", meaning: "the program's: the unit the number is written on (1/2 on halves, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true }
       ] }
     },
-    { name: `${pan}_groups`, meaning: `how many equal groups the ${pan} pan holds (3 for 3(x + 2)); the boxes and unit weights are those in each group`, type: "integer", required: false, default: 1, allowed: { values: GROUP_VALUES }, access: "hidden" }
+    { name: `${pan}_groups`, meaning: `how many equal groups the ${pan} pan holds (3 for 3(x + 2)); the boxes and unit weights are those in each group; 1 when it holds no equal groups`, type: "integer", required: true, default: 1, allowed: { values: GROUP_VALUES }, access: "hidden" }
   ];
 }
 var SIGNATURE30 = [
-  { name: "question", meaning: "what the question asks: compare (whether the pans are level, or which is heavier: is the equation true), missing (one box on a pan, its value asked: 3 + 4 = \u25A1 + 2) or solve (an equation in one letter: its solution, by the same step on both pans)", type: "choice", required: true, allowed: { choices: QUESTIONS9 }, access: "hidden" },
+  {
+    name: "question",
+    meaning: "what the question asks: compare (whether the pans are level, or which is heavier: is the equation true), missing (one box on a pan, its value asked: 3 + 4 = \u25A1 + 2) or solve (an equation in one letter: its solution, by the same step on both pans)",
+    type: "choice",
+    required: true,
+    allowed: { choices: QUESTIONS9 },
+    access: "hidden",
+    // Owner 2026-12-12 (after the 2B-7a schema probe): missing and solve have a box on at least one pan. Coach writes it
+    // as three schema branches that never overlap; core refuses a call that breaks it (never drawn as compare).
+    at_least_one: { values: ["missing", "solve"], parameters: ["left_boxes", "right_boxes"] }
+  },
   ...panParameters("left"),
   ...panParameters("right"),
   { name: "letter", meaning: "the letter written on every box: x, y, n, a, \u25A1 or ?; when left out, \u25A1 for missing and x otherwise", type: "choice", required: false, allowed: { choices: BALANCE_LETTERS }, access: "hidden" },
@@ -18486,8 +18496,7 @@ function balanceSolution(args) {
 var totalBoxes = (args) => panArgs(args, "left").groups * panArgs(args, "left").boxes + panArgs(args, "right").groups * panArgs(args, "right").boxes;
 var anyUnknown = (args) => SIDES.some((pan) => panArgs(args, pan).blocks.some((block) => !block.value));
 function drawnQuestion(args) {
-  const question = questionOf9(args);
-  return question !== "compare" && totalBoxes(args) === 0 ? "compare" : question;
+  return questionOf9(args);
 }
 function boxTerm(k, letter) {
   if (k === 1)
@@ -18809,8 +18818,6 @@ function settle30(args, previous, lesson) {
     const added = (pan) => valueOf2(settled.blocks[pan].reduce((sum, block) => plus(sum, block.value), whole9(settled.units[pan])));
     note("negative", { field, from: { left_units: left.units, right_units: right.units, minus_blocks: [...left.blocks, ...right.blocks].filter(isMinus).length }, to: { left_added: added("left"), right_added: added("right") }, reason: `a pan holds no minus weight: ${settled.text} added to both pans (${settledText(own)})` });
   }
-  if (question !== "compare" && totalBoxes(own) === 0)
-    note("no_box", { field: "question", from: { question }, to: { question: "compare" }, reason: "no box on either pan: drawn as compare" });
   if (question === "missing" && totalBoxes(own) > 1)
     note("several", { field: "question", from: { boxes: totalBoxes(own) }, to: { boxes: totalBoxes(own) }, reason: "more than one box: the answer is one box's value" });
   const unknown = anyUnknown(own);
