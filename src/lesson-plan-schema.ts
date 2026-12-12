@@ -264,11 +264,13 @@ export function coerceModelNumbers(value: unknown, schema: unknown, path: string
     const branch = shape.anyOf.find((candidate) => enumsOf(candidate).every(([name, property]) => (written[name] === undefined ? !requiredOf(candidate).includes(name) : property.enum.includes(written[name]))))
       ?? shape.anyOf.find((candidate) => enumsOf(candidate).every(([name, property]) => property.enum.length !== 1 || written[name] === property.enum[0]));
     if (!branch) return value;
-    // A field the branch does not have but another branch does (a set's `number` beside an address of a number written
-    // as text: typed sets, owner 2026-12-12) is read as that branch reads it, so the program's reading of the set
-    // (route-b.ts, routeBWrittenAt) is as before the branches; OLL then checks the value on the card.
+    // Only a set (its branches each have a `parameter`; typed sets, owner 2026-12-12): a value field the branch does
+    // not have but another branch does (a `number` beside an address of a number written as text) is read as that
+    // branch reads it, so the program's reading of the set (route-b.ts, routeBWrittenAt) is as before the branches;
+    // OLL then checks the value on the card. Every other anyOf (a create's branches) is coerced as before.
     const own = (branch as Record<string, unknown>).properties as Record<string, unknown> | undefined ?? {};
-    const elsewhere = Object.keys(written).filter((name) => !(name in own))
+    const isSet = shape.anyOf.every((candidate) => "parameter" in (((candidate as Record<string, unknown>).properties as Record<string, unknown> | undefined) ?? {}));
+    const elsewhere = !isSet ? [] : Object.keys(written).filter((name) => !(name in own))
       .map((name) => [name, shape.anyOf!.map((candidate) => ((candidate as Record<string, unknown>).properties as Record<string, unknown> | undefined)?.[name]).find(Boolean)] as const)
       .filter(([, schema]) => schema);
     const widened = elsewhere.length ? { ...branch, properties: { ...own, ...Object.fromEntries(elsewhere) } } : branch;
