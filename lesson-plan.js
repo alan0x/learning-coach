@@ -19688,7 +19688,16 @@ function readBlock(raw) {
     return { problem: `"${raw}" is not a number as written: ${HOW_TO2}` };
   return { value: read8.value, unit: read8.unit.text };
 }
+function panHolds(args, pan) {
+  if (Number(args[`${pan}_boxes`] ?? 0) >= 1 || Number(args[`${pan}_units`] ?? 0) !== 0)
+    return true;
+  const blocks = Array.isArray(args[`${pan}_blocks`]) ? args[`${pan}_blocks`] : [];
+  return blocks.some((row) => typeof row.value === "string" && row.value.trim() !== "" || typeof row.value === "number" || typeof row.label === "string" && row.label.trim() !== "");
+}
 function read7(args, fail4, at2) {
+  if (args.question === "compare" && !SIDES.some((pan) => panHolds(args, pan))) {
+    fail4(at2, "'question' is compare: the left or right pan holds a box, a unit weight, or a block with its number or name");
+  }
   const out = { ...args };
   for (const pan of SIDES) {
     const key = `${pan}_blocks`;
@@ -20109,10 +20118,12 @@ function checkValue(parameter, value2, path, fail4) {
         fail4(path, `'${parameter.name}' is one of ${(allowed.choices ?? []).join(", ")}`);
       return;
     case "text":
-      if (typeof value2 !== "string" || !value2.trim())
+      if (typeof value2 !== "string")
         fail4(path, `'${parameter.name}' is text`);
       if (allowed.max_length !== void 0 && value2.length > allowed.max_length)
         fail4(path, `'${parameter.name}' is at most ${allowed.max_length} characters`);
+      if (!value2.trim())
+        fail4(path, `'${parameter.name}' is text`);
       return;
     case "rows":
       fail4(path, `'${parameter.name}' is a list of rows`);
@@ -20168,7 +20179,10 @@ function checkRows(parameter, value2, path, fail4, omitted) {
   });
 }
 function isEmptyText(parameter, value2) {
-  return parameter.type === "text" && typeof value2 === "string" && !value2.trim();
+  if (parameter.type !== "text" || typeof value2 !== "string" || value2.trim())
+    return false;
+  const limit = parameter.allowed?.max_length;
+  return limit === void 0 || value2.length <= limit;
 }
 function omission(field, written2) {
   return { field, from: { value: written2 }, to: {}, reason: "an empty optional text is read as left out" };

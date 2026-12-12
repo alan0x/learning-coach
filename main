@@ -18769,7 +18769,16 @@ function readBlock(raw) {
     return { problem: `"${raw}" is not a number as written: ${HOW_TO2}` };
   return { value: read8.value, unit: read8.unit.text };
 }
+function panHolds(args, pan) {
+  if (Number(args[`${pan}_boxes`] ?? 0) >= 1 || Number(args[`${pan}_units`] ?? 0) !== 0)
+    return true;
+  const blocks = Array.isArray(args[`${pan}_blocks`]) ? args[`${pan}_blocks`] : [];
+  return blocks.some((row) => typeof row.value === "string" && row.value.trim() !== "" || typeof row.value === "number" || typeof row.label === "string" && row.label.trim() !== "");
+}
 function read7(args, fail, at) {
+  if (args.question === "compare" && !SIDES.some((pan) => panHolds(args, pan))) {
+    fail(at, "'question' is compare: the left or right pan holds a box, a unit weight, or a block with its number or name");
+  }
   const out = { ...args };
   for (const pan of SIDES) {
     const key = `${pan}_blocks`;

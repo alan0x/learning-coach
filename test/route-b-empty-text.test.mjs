@@ -92,7 +92,23 @@ const later = (component, args) => {
   };
 };
 
+// Spaces past the text's declared length (owner 2026-12-12): refused by name, and the section asked once more draws
+// the card without the text.
+const limitOf = (component, path) => {
+  const [list, field] = path.split(".");
+  const parameter = definitionOf(component).signature.find((each) => each.name === list);
+  return (field ? parameter.rows.fields.find((each) => each.name === field) : parameter).allowed?.max_length;
+};
+const tooLong = (component, found, blank) => ({
+  offered: [component],
+  replies: {
+    ...single(component, found.empty(blank)).replies,
+    section_1: [{ moments: [moment("Again.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: providerArgs(definitionOf(component), found.without) } } } }, PRACTICE],
+  },
+});
+
 const TABLE = runScenarios(CASES.filter((each) => each.found).flatMap(({ component, path, found }) => [
+  { name: `${component} ${path} too long`, ...tooLong(component, found, " ".repeat(limitOf(component, path) + 1)) },
   { name: `${component} ${path} without`, ...single(component, found.without) },
   { name: `${component} ${path} empty`, ...single(component, found.empty("")) },
   { name: `${component} ${path} spaces`, ...single(component, found.empty("  ")) },
@@ -123,3 +139,16 @@ test("an empty optional text through the generation path: no rejection, no extra
     }
   }
 });
+
+test("spaces past a text's declared length through the generation path: refused by name, asked once more, the card without it", () => {
+  for (const { component, path } of CASES) {
+    const row = TABLE[`${component} ${path} too long`], twin = TABLE[`${component} ${path} without`];
+    const at = `${component} ${path}`;
+    assert.ok(!row.error, `${at}: ${row.error?.message}`);
+    assert.equal(row.rejected.length, 1, at);
+    assert.match(row.rejected[0].message, new RegExp(`at most ${limitOf(component, path)} characters`, "u"), at);
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_1", "practice_1"], at);
+    assert.deepEqual(row.writes.at(-1), twin.writes.at(-1), at);
+  }
+});
+

@@ -161,6 +161,14 @@ const REGRESSIONS = {
   zero_counts_solve: { ...COUNTS, question: "solve" },
   zero_counts_missing: { ...COUNTS, question: "missing", left_units: 5, right_units: 5 },
   zero_counts_compare: { ...COUNTS, question: "compare" },
+  // A compare with two empty pans (owner 2026-12-12, (a)): refused however the blocks are written empty.
+  compare_empty_lists: { ...COUNTS, question: "compare", left_blocks: [], right_blocks: [] },
+  compare_empty_blocks: { ...COUNTS, question: "compare", left_blocks: [{}], right_blocks: [{}] },
+  compare_empty_labels: { ...COUNTS, question: "compare", left_blocks: [{ label: "" }], right_blocks: [{ label: "   " }] },
+  // Legitimate comparisons still draw as written: things with no numbers, a block of 0, one pan only.
+  compare_things: { ...COUNTS, question: "compare", left_blocks: [{ label: "rice" }], right_blocks: [{ label: "flour" }], heavier: "right" },
+  compare_zero_block: { ...COUNTS, question: "compare", left_blocks: [{ value: "0" }] },
+  compare_one_pan: { ...COUNTS, question: "compare", left_units: 5 },
 };
 
 const PRACTICE_TARGETS = [
@@ -404,9 +412,22 @@ test("the balance's regressions through the generation path: S10 as written aske
   const facts = factsOf(empty.writes[0].args);
   assert.deepEqual([facts.left, facts.right, facts.expanded, facts.solution], ["3(x + 2)", "21", "3(x + 2) = 3x + 6", "x = 5"]);
   assert.equal(validate(oneSection(BA, REGRESSIONS.s10_complete_empty_texts).replies.bootstrap[0]), true);
-  // Compare with every count 0 and nothing on the pans: what the model wrote, both pans empty, level (listed in the report).
-  const compare = TABLE["regression:zero_counts_compare"];
-  assert.deepEqual(compare.rejected, []);
-  assert.equal(factsOf(compare.writes[0].args).relation, "0 = 0");
+  // Compare with nothing on either pan (owner 2026-12-12, (a)): refused by name, the section asked once more, which
+  // draws its own card; never 0 = 0. Legitimate comparisons draw as written with no extra call.
+  for (const name of ["zero_counts_compare", "compare_empty_lists", "compare_empty_blocks", "compare_empty_labels"]) {
+    const row = TABLE[`regression:${name}`];
+    assert.ok(!row.error, `${name}: ${row.error?.message}`);
+    assert.equal(row.rejected.length, 1, name);
+    assert.match(row.rejected[0].message, /'question' is compare: the left or right pan holds a box, a unit weight, or a block with its number or name/u, name);
+    assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_1", "practice_1"], name);
+    assert.deepEqual(row.writes, [{ component: BA, args: plain(FIXED[BA]) }], name);
+  }
+  for (const name of ["compare_things", "compare_zero_block", "compare_one_pan"]) {
+    const row = TABLE[`regression:${name}`];
+    assert.ok(!row.error, `${name}: ${row.error?.message}`);
+    assert.deepEqual([row.rejected, row.calls], [[], ["lesson-plan-bootstrap", "practice_1"]], name);
+    assert.deepEqual(row.writes, [{ component: BA, args: plain(REGRESSIONS[name]) }], name);
+  }
+  assert.equal(factsOf(TABLE["regression:compare_things"].writes[0].args).relation, "the right pan is heavier");
 });
 

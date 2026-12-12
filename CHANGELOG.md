@@ -15,6 +15,7 @@
   - Free table 288 rows (237 generated + 51 named), 283 compile as written, 5 refused (unchanged). Regressions for the probe's S10: as written (no counts) the counts are asked for once and the card draws 3(x + 2) = 21; with complete counts and empty texts it draws with no extra call (expanded 3(x + 2) = 3x + 6, x = 5); all-zero counts on solve or missing are refused by name and the section asked once more.
   - Jev's area_model and algebra_tiles trial lines are OLL's reworded ones.
   - Largest three-card schema 13,133 B (balance, unit bars, area model; budget 14,000 B).
+- **Owner 2026-12-12, second round.** Pinned to OLL 6d3a614: spaces past a text's declared length are refused for their length (all 50 inputs through the generation path: refused by name, asked once more, the card without the text); a balance `compare` with nothing on either pan is refused (the counts all 0, `[]`, `[{}]`, an empty or blank name), its section asked once more; things with no numbers, a block of 0 and one pan only draw as written. Schemas unchanged.
 
 ## 0.44.0 - 2026-12-11
 
