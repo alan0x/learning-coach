@@ -25,6 +25,8 @@ export const ROUTE_B_COMPONENTS = [
   "math/ruler@1", "math/scale_reading@1", "math/protractor@1",
   // Algebra and area (Phase 2B-7a, OLL decision 0042).
   "math/area_model@1", "math/fraction_product@1", "math/algebra_tiles@1", "math/balance@1",
+  // Probability and sets (Phase 2B-7b, OLL decision 0043).
+  "math/chance@1", "math/sample_space@1", "math/venn@1", "math/two_way@1",
 ] as const;
 export type RouteBComponent = typeof ROUTE_B_COMPONENTS[number];
 
@@ -63,6 +65,10 @@ export const ROUTE_B_NAMES: Readonly<Record<RouteBComponent, string>> = {
   "math/fraction_product@1": "fraction_product",
   "math/algebra_tiles@1": "algebra_tiles",
   "math/balance@1": "balance",
+  "math/chance@1": "chance",
+  "math/sample_space@1": "sample_space",
+  "math/venn@1": "venn",
+  "math/two_way@1": "two_way",
 };
 
 /**
@@ -100,6 +106,11 @@ const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "math/fraction_product@1": "分数乘分数：单位正方形竖着切、横着切，重叠的格子是两个分数的积；question 写题目问的是什么：product 时两个分数相乘，问积，share 时一个分数平分成 parts 份，问一份是整体的几分之几（1/3 ÷ 4 = 1/12）；分数写成整数：first_numerator 分子，first_denominator 分母（1 到 12），first_whole 带分数的整数部分（0 到 2），第二个分数是 second_numerator、second_denominator、second_whole，只属于 product；parts 只属于 share（2 到 12）；view 是 square（单位正方形）或 bar（一条，一个分数的几分之几）；带分数用几个单位正方形；正方形下面写出算式，reveal 关上时积或一份的大小写成「?」（reveal 默认打开）；程序算出重叠几格、每格多大、积和最简分数；学生可以改两个分子；课中可以改变分子，或是否写出答案。",
   "math/algebra_tiles@1": "代数块：x²、x 和 1 的块（有 y 时还有 y、y² 和 xy），负的是第二种颜色；question 写题目问的是什么：collect 时一个式子，合并同类项，add 时两个式子相加，subtract 时第一个式子减去第二个；first 是第一个式子，second 只属于 add 和 subtract；式子写成几行，一行一项：coefficient 是整数系数（-20 到 20），x 和 y 是这一项里 x、y 的次数（0 到 2，没有就不写）：3x 写 {coefficient: 3, x: 1}，-5 写 {coefficient: -5}；同类项可以照题目分几行写（3x + 2 - x - 5 写四行）；块下面写化简的式子，reveal 关上时写成「?」（reveal 默认打开）；程序把块一步一步放好：同类的放在一起、去掉零对（一正一负），减法缺块时先加零对；学生可以一步一步看，也可以改 x 的长度，看 x² 和 2x 不一样；课中可以改变是否写出答案。",
   "math/balance@1": "天平：两个秤盘，上面放未知数的盒子、单位砝码和带数的砝码，两边一样重时横梁是平的；question 写题目问的是什么：compare 时两边是不是一样重（等号对不对），不一样时哪边重，compare_named 时题目比较两样有名字、题目没有给重量的东西（一个苹果和一个梨；给了重量的用 compare），left_thing、right_thing 是两边的东西，heavier 写题目说哪边重（left、right、level），missing 时一边有一个盒子，问它是几（3 + 4 = □ + 2），solve 时一个字母的方程，问它的解；left_boxes、right_boxes 是两边（每一组里）几个盒子，left_units、right_units 是（每一组里）几个单位砝码，减号写成负数（x − 3 写 −3），left_blocks、right_blocks 是带数的砝码或东西（value 是它的数或质量，照题目写成文字，label 是名字），left_groups、right_groups 是这一边有几个相同的组（3(x + 2) 写成 3 组，每组 1 个盒子、2 个砝码）；letter 是盒子上写的字母（x、y、n、a、□、?），box_label 是未知的东西的名字，unit 是数后面的单位（g、kg）；负数照写，画成往上提的砝码；答案写在天平下面（x = 5/2，□ = 5，一样重），reveal 关上时写成「?」（reveal 默认打开）；程序算出两边是不是一样重、盒子的值、方程的解（整数、分数、没有解、任何数都对）和解方程的每一步，step 画出前几步（0 是照写的秤盘，每一步两边做一样的事，卡片上写出这一步），facts 写出每一步；学生可以改盒子的重量，看天平什么时候平，也可以自己一步一步做；课中可以改变 step 和是否写出答案。",
+  // Probability and sets (Phase 2B-7b, OLL decision 0043): facts of each card's inputs, no control named.
+  "math/chance@1": "机会：一个转盘、一袋球、一个骰子或一枚硬币；question 写题目问的是什么：probability 时问一个事件的概率，compare 时两个装置、同一个事件，问哪个更容易发生，draw 时从袋子里拿出几个不放回，问拿出以后的概率，trials 时同一个装置做很多次，问事件出现的比例和它的概率；device 是装置；outcomes 写装置的每一种结果，一行一种：label 是题目里的名字，count 是有几个（袋子里这种颜色的个数，转盘上这样的格子数，默认 1），colour 是题目给出的颜色，number 是这个结果的数（骰子的点数、格子上的数）；骰子写六行，硬币写两行；事件取的结果 event 写 true；事件按数来定时（偶数、至少几、几的倍数），condition 写这条规则，number 写规则里的数；compare 时第二个装置的结果也写在 outcomes 里，那几行 device 写 2，second_device 是第二个装置（和第一个不同时写）；draw 时题目拿出的个数写在那一行的 drawn；程序算出概率（最简分数、小数、百分数）和可能性的说法；reveal 关上时答案写成「?」（reveal 默认打开）；title 是图的标题。",
+  "math/sample_space@1": "所有结果：两步或三步（first、second、third），每一步的每种结果写一行，用格子图（两步）或树状图列出所有结果；question 写题目问的是什么：count 时问一共有几种结果，probability 时问事件的概率，given 时在给定的结果里问事件的概率；每一行：label 是名字，number 是它的数（骰子的点数），count 是有几个（袋子里这种颜色的个数，默认 1），event 是事件取这个结果，given 是给定的结果取它；join 是 and 时事件要每个标了 event 的步都取到标出的结果（没有标的步取哪个都行），是 or 时取到任何一个标出的结果就算；not 时事件是标出的以外的所有结果；事件按前两步的数来定时，combine 写 sum、product 或 difference，condition 写规则，number 写规则里的数；replace 是 false 时每一步都从第一步的袋子里拿，拿了不放回；view 是 grid 或 tree；程序算出每种结果、个数、每条路的概率和答案；reveal 关上时答案写成「?」（reveal 默认打开）；title 是图的标题。",
+  "math/venn@1": "韦恩图：一到三个集合（sets），物品（items，最多 20 个）放进它所在的集合，重叠的部分在两个集合里都有；question 写题目问的是什么：sort 时把每个物品放好，place 时问标了 asked 的物品在哪里，rule 时集合的名字先不写，猜规则；每个集合：label 是名字，rule 是什么样的物品在集合里：factor_of（number 的因数）、multiple_of（number 的倍数）、prime、even、odd、square（平方数）按物品的 number 定，four_sides、right_angle、parallel_sides、equal_sides、symmetry、regular 按物品的 shape 定，stated 时由每个物品的 in_first、in_second、in_third 说它在第一、二、三个集合里；每个物品：label 是名字，number 是数物品的数，shape 是图形物品的图形；view 是 loops（圈）或 carroll（两个集合的表）；程序算出每个物品在哪个区域，一个集合总在另一个里面时画在里面；reveal 关上时答案写成「?」（reveal 默认打开）；title 是图的标题。",
+  "math/two_way@1": "双向表：两个分类，rows 是第一个分类的每一类（2 到 3 行），columns 是第二个分类的每一类（2 到 3 个），表里是个数；question 写题目问的是什么：missing 时问没有给出的个数，probability 时问事件在整个表里的概率，given 时问事件在作为整体的一行或一列里的概率；每一行：label 是类名，first、second、third 是这一行在第一、二、三列的个数，total 是这一行的合计，题目给出的才写；每一列：label 是类名，total 是这一列的合计；total 是整个表的合计；event 写在事件所在的行或列上：join 是 and 时事件是标出的行和标出的列交叉的格子（没有标的一边都算），是 or 时是标出的行或列里所有的格子；not 时事件是标出的以外的；given 写在作为整体的行或列上；view 是 table，或 venn（两个是或不是的分类，画成两个圈）；程序算出所有个数、合计和概率；reveal 关上时答案写成「?」（reveal 默认打开）；title 是图的标题。",
 };
 
 /**
@@ -291,7 +302,8 @@ export function routeBControlsText(capability: RouteBComponent): string {
   for (const parameter of routeBDefinition(capability).signature) {
     if (parameter.type === "rows") {
       for (const field of parameter.rows?.fields ?? []) {
-        if (field.access === "adjustable") entries.push(`${parameter.name}.rN.${field.name}: ${meaningOf(field)}[${controlKind(field)}]`);
+        // A row's field the learner alone changes (OLL decision 0043 §8: chance's outcomes.rN.taken) is never told.
+        if (field.access === "adjustable" && !field.model) entries.push(`${parameter.name}.rN.${field.name}: ${meaningOf(field)}[${controlKind(field)}]`);
       }
     } else if (parameter.access === "adjustable" && !parameter.model) entries.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times)}]`);
     // A practice target only (OLL decision 0042 §20: the balance's value): told apart; the learner's alone: never told.
@@ -300,9 +312,15 @@ export function routeBControlsText(capability: RouteBComponent): string {
   return entries.join(" | ") + (targets.length ? ` Practice targets only, never a set: ${targets.join(" | ")}` : "");
 }
 
-/** Whether a lesson's set may name this address (`model` absent, OLL decision 0042 §20): its top parameter decides. */
+/**
+ * Whether a lesson's set may name this address (`model` absent, OLL decision 0042 §20): its top parameter decides, and
+ * for a row's field (`outcomes.r1.taken`, OLL decision 0043 §8) the field's own `model` too.
+ */
 function modelSets(definition: ComponentDefinition, path: string): boolean {
-  return !definition.signature.find((parameter) => parameter.name === path.split(".")[0])?.model;
+  const [name, , field] = path.split(".");
+  const parameter = definition.signature.find((each) => each.name === name);
+  if (parameter?.model) return false;
+  return !(field && parameter?.rows?.fields.find((each) => each.name === field)?.model);
 }
 
 /** A parameter's provider schema, from its signature: types, and a text's length (OLL refuses a longer label, unit or

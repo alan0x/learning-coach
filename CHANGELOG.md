@@ -2,12 +2,20 @@
 
 ## Unreleased
 
+- **Phase 2B-7b: chance, sample spaces, Venn diagrams and two-way tables as route B components** (OLL decision 0043; OLL #180, draft; pinned to OLL 794a126; math 0.26.0). Draft, unmerged; no paid check run.
+  - `math/chance@1`, `math/sample_space@1`, `math/venn@1`, `math/two_way@1` join route B after algebra and area, each with its own Chinese guide (facts of its inputs, no control named) and its Jev line, OLL's own (`eval/jev-component-lines-trial.json`, `ROUTE_B_JEV_LINES`).
+  - **The learner's controls in no request** (owner 2026-12-13, "teacher: false" = OLL's `program` + `model: "none"`): Coach now reads `model` on a row's field too (chance's `outcomes.rN.taken`), in the sets' addresses and the sets line. No earlier signature has a field with `model`, so no other request changes.
+  - Schema budget: the largest offer with a new card 13,031 B (sample_space, the balance and unit_bars; camera, one part), under the largest without, 13,744 B, as before; 0 over 14,000 B (handoff `phase2b7/2b7b-checks/schema-bytes-final-794a126.txt`).
+  - Saved replies: 86 first-request replies replayed against main, 86 identical (`2b7b-checks/replay/`).
+  - Tests: the free table's generator writes a required row text or choice as the schema does (a name, a choice in turn); no earlier component's table changes. New `test/route-b-probability-sets.test.mjs` (184 calls through the generation path; the learner's controls in no schema, guide, sets line or set address, alone or offered with others). Tests 1,178/1,178.
+- **0.45.0 entry wording** (owner 2026-12-13): which entries the release covers, and how the owner closed Jev for 2B-7a.
+
 ## 0.45.0 - 2026-12-13
 
-- **Phase 2B-7a: the area model, fraction product, algebra tiles and balance as route B components** (OLL decision 0042; OLL #179, merged as 5afc608; pinned to OLL ef9269e). The entries below, from "Algebra and area as route B components" up, are this release.
+- **Phase 2B-7a: the area model, fraction product, algebra tiles and balance as route B components** (OLL decision 0042; OLL #179, merged as 5afc608; pinned to OLL ef9269e). Every entry below, down to "Owner 2026-12-12, second round", is this release.
   - **Paid checks on dev-probes:**
     - schema probe 11/12 (2026-12-11), then the revised 17-case probe 14/17 (2026-12-12), which led to the balance's simpler interface (0042 §20);
-    - Jev checks of 202 and 222 calls: the misses on product questions worded with algebra tiles were noted by the owner;
+    - Jev checks of 202 and 222 calls: the owner closed Jev for 2B-7a with the recorded misses kept (2026-12-12);
     - balance paid check, 19 requests: 9/11 gating, with N1 and N3 then reworded (owner 2026-12-13);
     - confirming run, 10 lessons routed by Jev: all 8 rules pass;
     - speed gate, 20 pairs with `--jev-per-arm`: to the owner by the locked rule (13 L, 7 G; L extend −125 ms [−2,101, +2,939], G pass +185 ms), ruled PASS by the owner on the full picture (2026-12-13). 20/20 expected cards, 0 errors.
