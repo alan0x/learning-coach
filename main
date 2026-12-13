@@ -19168,7 +19168,7 @@ function valueText9(args, frame, address, value) {
   const letter = letterOf(args);
   const name = address.parameter.name;
   if (name === "value")
-    return typeof value !== "number" && drawnQuestion(args) !== "compare" ? `${letter} = ?` : `${letter} = ${exactText(valueExact({ ...args, value: typeof value === "number" ? value : 0 }, frame))}`;
+    return !valueSet(args) && drawnQuestion(args) !== "compare" ? `${letter} = ?` : `${letter} = ${exactText(valueExact({ ...args, value: typeof value === "number" ? value : 0 }, frame))}`;
   if (name === "step") {
     const k = int(value);
     return `${k} / ${balanceStepList(args).length - 1}`;

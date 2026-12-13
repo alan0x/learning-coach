@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **The balance's model-facing interface, simplified** (owner 2026-12-12, BYOK; OLL decision 0042 §20). Pinned to OLL eac9d59.
+- **The balance's model-facing interface, simplified** (owner 2026-12-12, BYOK; OLL decision 0042 §20). Pinned to OLL 64eaf42.
   - **Sets name `step` and `reveal` only** on the balance: OLL marks `value` a practice target only and `taken_boxes`, `taken_units`, `divided` the learner's alone (`model`). Coach leaves them out of every set's address list and the sets line, tells `value` apart as "Practice targets only, never a set", and leaves the takes and the division out of `learner_range`. A later section is told the program's numbered steps and the step drawn in its facts (`computed`).
   - **A fourth branch, `compare_named`**: `left_thing`, `right_thing` (≤ 24 characters) and `heavier`, required; none of the counts. The pans' fields belong to compare, missing and solve (OLL's `required_when`/`optional_when`); the guide says which values each parameter is written with. The old compare route stays.
   - **Compile**: a set naming a parameter the request never offers (only from a provider that does not hold to the schema, or an old saved reply) is refused as "the learner's alone" or "a practice target only", and left out as before; a practice target on the learner's alone is left out, recorded.
