@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.45.0 - 2026-12-13
+
+- **Phase 2B-7a: the area model, fraction product, algebra tiles and balance as route B components** (OLL decision 0042; OLL #179, merged as 5afc608; pinned to OLL ef9269e). The entries below, from "Algebra and area as route B components" up, are this release.
+  - **Paid checks on dev-probes:**
+    - schema probe 11/12 (2026-12-11), then the revised 17-case probe 14/17 (2026-12-12), which led to the balance's simpler interface (0042 §20);
+    - Jev checks of 202 and 222 calls: the misses on product questions worded with algebra tiles were noted by the owner;
+    - balance paid check, 19 requests: 9/11 gating, with N1 and N3 then reworded (owner 2026-12-13);
+    - confirming run, 10 lessons routed by Jev: all 8 rules pass;
+    - speed gate, 20 pairs with `--jev-per-arm`: to the owner by the locked rule (13 L, 7 G; L extend −125 ms [−2,101, +2,939], G pass +185 ms), ruled PASS by the owner on the full picture (2026-12-13). 20/20 expected cards, 0 errors.
+
 - **The balance's model-facing interface, simplified** (owner 2026-12-12, BYOK; OLL decision 0042 §20). Pinned to OLL ef9269e. After the paid check (owner 2026-12-13, N3 (a)), Coach's own Chinese balance line says, as OLL's meaning does, that `compare_named` is for two named things whose weights the question does not give (with a weight given, `compare`).
   - **Sets name `step` and `reveal` only** on the balance: OLL marks `value` a practice target only and `taken_boxes`, `taken_units`, `divided` the learner's alone (`model`). Coach leaves them out of every set's address list and the sets line, tells `value` apart as "Practice targets only, never a set", and leaves the takes and the division out of `learner_range`. A later section is told the program's numbered steps and the step drawn in its facts (`computed`).
   - **A fourth branch, `compare_named`**: `left_thing`, `right_thing` (≤ 24 characters) and `heavier`, required; none of the counts. The pans' fields belong to compare, missing and solve (OLL's `required_when`/`optional_when`); the guide says which values each parameter is written with. The old compare route stays.
