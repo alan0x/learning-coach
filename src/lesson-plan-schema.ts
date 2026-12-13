@@ -13,7 +13,7 @@ import {
   type LessonPlanOutline,
 } from "./lesson-plan.js";
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBParameterSets, routeBSetAddresses, routeBTakesNumberText, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBParameterSets, routeBSetAddresses, routeBSetAddressesByField, ROUTE_B_VALUE_FIELD_NAMES, routeBTakesNumberText, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
@@ -251,15 +251,30 @@ export function coerceModelNumbers(value: unknown, schema: unknown, path: string
     return number;
   }
   // One branch per value of a choice (`required_when`; part_whole's `given`): the branch whose one-value enums the value
-  // writes. None: the value as written (OLL's check, at compile, names what is wrong).
+  // writes. A choice with `at_least_one` (the balance, OLL decision 0042 §18) has branches that share the choice's values
+  // and differ in a count's values: first the branch every enum of which holds what is written, then the one-value rule.
+  // None: the value as written (OLL's check, at compile, names what is wrong).
   if (Array.isArray(shape.anyOf)) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return value;
     const written = value as Record<string, unknown>;
-    const branch = shape.anyOf.find((candidate) => {
-      const properties = (candidate as Record<string, unknown>)?.properties as Record<string, Record<string, unknown>> | undefined;
-      return Object.entries(properties ?? {}).every(([name, property]) => !(Array.isArray(property?.enum) && property.enum.length === 1) || written[name] === property.enum[0]);
-    });
-    return branch ? coerceModelNumbers(value, branch, path, drops, arrayItem) : value;
+    const enumsOf = (candidate: unknown) => Object.entries(((candidate as Record<string, unknown>)?.properties ?? {}) as Record<string, Record<string, unknown>>)
+      .filter(([, property]) => Array.isArray(property?.enum)) as Array<[string, { enum: unknown[] }]>;
+    const requiredOf = (candidate: unknown) => ((candidate as Record<string, unknown>)?.required ?? []) as string[];
+    // A required enum field must be written and one of its values; an optional one, when written.
+    const branch = shape.anyOf.find((candidate) => enumsOf(candidate).every(([name, property]) => (written[name] === undefined ? !requiredOf(candidate).includes(name) : property.enum.includes(written[name]))))
+      ?? shape.anyOf.find((candidate) => enumsOf(candidate).every(([name, property]) => property.enum.length !== 1 || written[name] === property.enum[0]));
+    if (!branch) return value;
+    // Only a set (its branches each have a `parameter`; typed sets, owner 2026-12-12): a value field the branch does
+    // not have but another branch does (a `number` beside an address of a number written as text) is read as that
+    // branch reads it, so the program's reading of the set (route-b.ts, routeBWrittenAt) is as before the branches;
+    // OLL then checks the value on the card. Every other anyOf (a create's branches) is coerced as before.
+    const own = (branch as Record<string, unknown>).properties as Record<string, unknown> | undefined ?? {};
+    const isSet = shape.anyOf.every((candidate) => "parameter" in (((candidate as Record<string, unknown>).properties as Record<string, unknown> | undefined) ?? {}));
+    const elsewhere = !isSet ? [] : Object.keys(written).filter((name) => !(name in own))
+      .map((name) => [name, shape.anyOf!.map((candidate) => ((candidate as Record<string, unknown>).properties as Record<string, unknown> | undefined)?.[name]).find(Boolean)] as const)
+      .filter(([, schema]) => schema);
+    const widened = elsewhere.length ? { ...branch, properties: { ...own, ...Object.fromEntries(elsewhere) } } : branch;
+    return coerceModelNumbers(value, widened, path, drops, arrayItem);
   }
   if (shape.type === "array") {
     if (!Array.isArray(value)) return value;
@@ -343,9 +358,10 @@ function visualParametersSchema(allowedCapabilities: LessonPlanCapability[]): Le
   const parameterSets = allowedCapabilities.length === 1 && isRouteBCapability(allowedCapabilities[0]) ? routeBParameterSets(allowedCapabilities[0]) : undefined;
   if (parameterSets) {
     return {
-      anyOf: parameterSets.sets.map(({ value, parameters, required: branchRequired }) => object(
+      anyOf: parameterSets.sets.map(({ values, parameters, required: branchRequired, counts }) => object(
         Object.fromEntries(Object.entries(properties).filter(([name]) => parameters.includes(name))
-          .map(([name, schema]) => [name, name === parameterSets.choice ? { enum: [value] } : schema])),
+          .map(([name, schema]) => [name, name === parameterSets.choice ? { enum: values }
+            : counts?.[name] ? { ...(schema as Record<string, unknown>), enum: counts[name] } : schema])),
         branchRequired,
       )),
     };
@@ -561,20 +577,18 @@ function cardCollectionSchemas(
   const numberText = (capabilities: readonly unknown[]) => (capabilities.some(routeBTakesNumberText) ? { number_text: { type: "string" } } : {});
   if (componentPositions.length) {
     const inPlay = bootstrapPermissive ? allowedCapabilities : componentPositions.map((position) => outline.course_visuals![position - 1]!.capability);
-    moves[ROUTE_B_SETS] = {
-      type: "array",
-      items: object({
-        timing: { enum: timingNames },
-        course_visual: { enum: componentPositions },
-        // Only what the lesson can change after the call (owner 2026-12-09, T5 (a)): the cards' addresses, never a
-        // parameter fixed at the call.
-        parameter: { enum: routeBSetAddresses(inPlay) },
-        number: { type: "number" },
-        on: { type: "boolean" },
-        choice: { type: "string" },
-        ...numberText(inPlay),
-      }, ["course_visual", "parameter"]),
-    };
+    // Only what the lesson can change after the call (owner 2026-12-09, T5 (a)): the cards' addresses, never a
+    // parameter fixed at the call. One branch per value field (owner 2026-12-12, sets (B)): each names only the
+    // addresses whose type writes that field, and requires it; no other value field can be written beside it.
+    const byField = routeBSetAddressesByField(inPlay);
+    const valueSchema = { number: { type: "number" }, on: { type: "boolean" }, choice: { type: "string" }, number_text: { type: "string" } } as const;
+    const branches = ROUTE_B_VALUE_FIELD_NAMES.filter((field) => byField[field]?.length).map((field) => object({
+      timing: { enum: timingNames },
+      course_visual: { enum: componentPositions },
+      parameter: { enum: byField[field]! },
+      [field]: valueSchema[field],
+    }, ["course_visual", "parameter", field]));
+    if (branches.length) moves[ROUTE_B_SETS] = { type: "array", items: branches.length === 1 ? branches[0]! : { anyOf: branches } };
   }
   // Practice on a component card's parameter (Phase 2A; OLL decision 0032 amendment 3): a section's targets on the
   // component cards drawn before it, the parameter written as a set writes it, the value in its type's field, and the

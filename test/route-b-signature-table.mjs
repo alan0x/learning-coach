@@ -4,7 +4,7 @@
 // ends of its range, a list at its fewest and most rows and each row field at both ends, the longest text; for a
 // signature with `required_when`, each set (one per value of its choice). The combinations are plain values;
 // `providerArgs` writes them as the provider does (every number of a number type as { mantissa, scale }).
-import { requiredWhenValues } from "octos-lesson-language";
+import { belongsToChoice, belongsToValues, requiredWhenValues } from "octos-lesson-language";
 import { d } from "./route-b-scenarios.mjs";
 
 /** The forms a number written as text takes in the table: a fraction, eighths kept, a mixed number, a negative, decimals. */
@@ -15,17 +15,21 @@ export function parameterSets(definition) {
   // The program's own parameters (a number line's unit, OLL decision 0039 §2) are never the model's to write.
   const signature = definition.signature.filter((parameter) => !parameter.program)
     .map((parameter) => (parameter.rows ? { ...parameter, rows: { ...parameter.rows, fields: parameter.rows.fields.filter((field) => !field.program) } } : parameter));
-  const conditional = signature.filter((parameter) => parameter.required_when);
+  // A field written only with some values of a choice: `required_when`, or `optional_when` (OLL decision 0042 §20: the
+  // balance's pans' fields with compare, missing and solve; compare_named's own).
+  const conditional = signature.filter((parameter) => belongsToChoice(parameter));
   if (!conditional.length) return [{ name: "", parameters: signature, given: {} }];
-  const choice = conditional[0].required_when.parameter;
+  const choice = belongsToChoice(conditional[0]);
   const choices = signature.find((parameter) => parameter.name === choice).allowed.choices;
   return choices.map((value) => ({
     name: `${value}:`,
-    parameters: signature.filter((parameter) => !parameter.required_when || requiredWhenValues(parameter.required_when).includes(value)),
+    parameters: signature.filter((parameter) => !belongsToValues(parameter) || belongsToValues(parameter).includes(value)),
     given: { [choice]: value },
   }));
 }
-export const isRequired = (parameter) => parameter.required || !!parameter.required_when;
+/** Whether a parameter is required in a set (its choice's value): `required`, or `required_when` that value. */
+export const isRequired = (parameter, value) => parameter.required
+  || (!!parameter.required_when && (value === undefined || requiredWhenValues(parameter.required_when).includes(value)));
 
 /** The arguments as the provider writes them: every number of a number type as { mantissa, scale }. */
 export function providerArgs(definition, args) {
@@ -58,6 +62,8 @@ function requiredValue(parameter, values) {
   if (parameter.type === "integer" || parameter.type === "number") return Math.min(parameter.allowed?.max ?? 2, 2);
   if (parameter.type === "exact") return String(Math.min(parameter.allowed?.max ?? 2, 2));
   if (parameter.type === "choice") return parameter.allowed.choices[0];
+  // A required text (the balance's compare_named things, OLL decision 0042 §20): its name.
+  if (parameter.type === "text") return parameter.name;
   throw new Error(`no value for ${parameter.name}`);
 }
 /** An optional parameter's value when it is written (a switch on, the first choice, a small whole number). */
@@ -81,9 +87,11 @@ function optionalValue(parameter) {
 export function combinations(definition, { values = {}, base: baseOf = () => ({}) } = {}) {
   const out = {};
   for (const set of parameterSets(definition)) {
-    const base = { ...Object.fromEntries(set.parameters.filter(isRequired).map((parameter) => [parameter.name, requiredValue(parameter, values)])), ...set.given, ...baseOf(set) };
+    const value = Object.values(set.given)[0];
+    const required = (parameter) => isRequired(parameter, value);
+    const base = { ...Object.fromEntries(set.parameters.filter(required).map((parameter) => [parameter.name, requiredValue(parameter, values)])), ...set.given, ...baseOf(set) };
     // The set's own choice is written as the set names it (a choice with a default, as the number line's `unknown`, too).
-    const optional = set.parameters.filter((parameter) => !isRequired(parameter) && !(parameter.name in set.given));
+    const optional = set.parameters.filter((parameter) => !required(parameter) && !(parameter.name in set.given));
     out[`${set.name}required_only`] = base;
     out[`${set.name}every_optional`] = { ...base, ...Object.fromEntries(optional.map((parameter) => [parameter.name, optionalValue(parameter)])) };
     const switches = optional.filter((parameter) => parameter.type === "boolean");
@@ -93,7 +101,11 @@ export function combinations(definition, { values = {}, base: baseOf = () => ({}
       for (const choice of parameter.allowed.choices) out[`${set.name}${parameter.name}_${choice}`] = { ...base, [parameter.name]: choice };
     }
     for (const parameter of set.parameters.filter((each) => each.type === "integer" || each.type === "number" || each.type === "exact")) {
-      for (const end of ["min", "max"]) out[`${set.name}${parameter.name}_at_${end}`] = { ...base, [parameter.name]: parameter.type === "exact" ? String(parameter.allowed[end]) : parameter.allowed[end] };
+      // A required whole number with only some values (the balance's counts, OLL 0042 §18) takes its lowest and highest;
+      // an optional one is left out there, as before (its default).
+      const endOf = (end) => (parameter.allowed[end] === undefined && required(parameter) && parameter.allowed.values
+        ? Math[end](...parameter.allowed.values) : parameter.allowed[end]);
+      for (const end of ["min", "max"]) out[`${set.name}${parameter.name}_at_${end}`] = { ...base, [parameter.name]: parameter.type === "exact" ? String(endOf(end)) : endOf(end) };
       // A number written as text, in each form the question may write it (OLL decision 0039 §2).
       if (parameter.type === "exact") for (const [form, text] of EXACT_FORMS) out[`${set.name}${parameter.name}_as_${form}`] = { ...base, [parameter.name]: text };
     }
@@ -102,9 +114,9 @@ export function combinations(definition, { values = {}, base: baseOf = () => ({}
         out[`${set.name}${parameter.name}_${rows}_rows`] = { ...base, [parameter.name]: Array.from({ length: rows }, (_unused, index) => rowAt(parameter, index)) };
       }
       for (const field of parameter.rows.fields.filter((each) => each.type === "integer" || each.type === "number" || each.type === "exact")) {
-        // An optional list not in the base: its fewest rows.
+        // An optional list not in the base: its fewest rows, at least one (the balance's blocks may be none, OLL 0042 §6).
         const rowsWith = (value) => {
-          const rows = structuredClone(base[parameter.name] ?? Array.from({ length: parameter.allowed.min_rows }, (_unused, index) => rowAt(parameter, index)));
+          const rows = structuredClone(base[parameter.name] ?? Array.from({ length: Math.max(1, parameter.allowed.min_rows) }, (_unused, index) => rowAt(parameter, index)));
           rows[0][field.name] = value;
           return rows;
         };

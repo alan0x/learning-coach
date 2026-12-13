@@ -2,6 +2,49 @@
 
 ## Unreleased
 
+## 0.45.0 - 2026-12-13
+
+- **Phase 2B-7a: the area model, fraction product, algebra tiles and balance as route B components** (OLL decision 0042; OLL #179, merged as 5afc608; pinned to OLL ef9269e). The entries below, from "Algebra and area as route B components" up, are this release.
+  - **Paid checks on dev-probes:**
+    - schema probe 11/12 (2026-12-11), then the revised 17-case probe 14/17 (2026-12-12), which led to the balance's simpler interface (0042 §20);
+    - Jev checks of 202 and 222 calls: the misses on product questions worded with algebra tiles were noted by the owner;
+    - balance paid check, 19 requests: 9/11 gating, with N1 and N3 then reworded (owner 2026-12-13);
+    - confirming run, 10 lessons routed by Jev: all 8 rules pass;
+    - speed gate, 20 pairs with `--jev-per-arm`: to the owner by the locked rule (13 L, 7 G; L extend −125 ms [−2,101, +2,939], G pass +185 ms), ruled PASS by the owner on the full picture (2026-12-13). 20/20 expected cards, 0 errors.
+
+- **The balance's model-facing interface, simplified** (owner 2026-12-12, BYOK; OLL decision 0042 §20). Pinned to OLL ef9269e. After the paid check (owner 2026-12-13, N3 (a)), Coach's own Chinese balance line says, as OLL's meaning does, that `compare_named` is for two named things whose weights the question does not give (with a weight given, `compare`).
+  - **Sets name `step` and `reveal` only** on the balance: OLL marks `value` a practice target only and `taken_boxes`, `taken_units`, `divided` the learner's alone (`model`). Coach leaves them out of every set's address list and the sets line, tells `value` apart as "Practice targets only, never a set", and leaves the takes and the division out of `learner_range`. A later section is told the program's numbered steps and the step drawn in its facts (`computed`).
+  - **A fourth branch, `compare_named`**: `left_thing`, `right_thing` (≤ 24 characters) and `heavier`, required; none of the counts. The pans' fields belong to compare, missing and solve (OLL's `required_when`/`optional_when`); the guide says which values each parameter is written with. The old compare route stays.
+  - **Compile**: a set naming a parameter the request never offers (only from a provider that does not hold to the schema, or an old saved reply) is refused as "the learner's alone" or "a practice target only", and left out as before; a practice target on the learner's alone is left out, recorded.
+  - **Balance guide**: compare_named, minus numbers written as minus and drawn as lifting weights, `step` and the steps in the facts.
+  - Schema budget: all 4,525 offers at their largest of 36 request variants: largest 13,744 B (balance, unit_bars, clock; camera, one part), 0 over 14,000 B (was 13,407 B).
+  - Saved replies: 73 replayed, 67 identical; 6 balance replies differ as expected (S11's count refusal reworded; B2, B4, B5, B7's take sets and B8's value set named and left out, the card kept).
+  - Checks: tests 1,171/1,171, with every request kind with the balance offered (first request, later section, parameters, practice, the section asked once more) free of the takes and the division.
+- **Typed sets, and what each set does** (owner 2026-12-12, after the 2B-7a step-1 probe: sets (A) + (B)). Pinned to OLL 6f6c3cb (decision 0042 §19).
+  - **(B) The sets' item is one branch per value field**: `number` (a number or a whole number), `on` (a switch), `choice`, `number_text` (a number or time written as text). Each branch names only the addresses whose type writes that field, requires it, and has no other value field. Types are read per component from OLL's signature: an address that two offered components type differently (`second`, `size`, `values.rN.value`) is in each branch, so every legitimate set stays writable; which card takes which stays OLL's check at compile.
+  - **(A) Every route B guide ends with what a lesson's sets can change**: each address with its kind and field, and, for a program's control (never written in a call), its meaning from OLL. The balance says what `value`, `taken_*` and `divided` do; the area model `first_split` and `cells`; algebra tiles `step` and `x`; the ruler `shift`. A program's field is still never in Parameters or in a create's schema.
+  - Balance guide: each thing on a pan is one of its blocks with its name; `heavier` states the relation only.
+  - Schema budget: all 4,525 offers at their largest of 36 request variants: largest 13,407 B (balance, unit_bars, clock; camera, one part), 0 over 14,000 B (was 13,133 B).
+  - Every route B request changes (its sets' item and guide). With both written back as main's, the identity table still matches main byte for byte; `eval/request-hashes.json` (no route B) is unchanged.
+  - A set outside the schema is read as before the branches (only the sets item, which has at least two branches for every component offered alone or together; every create's anyOf is coerced as before): a value field the chosen branch lacks is converted as the branch that has it (a `number` beside a number-written-as-text address), so the program's reading (`routeBWrittenAt`: a whole number written as text read and recorded, a number held on a text card's unit) and OLL's check on the actual card are unchanged.
+  - When both cards of a two-type address are offered, the schema takes either field for it (the address is in both branches); the program and OLL settle it on the card. Generation-path tests: each card's own set changes its card; in the other card's field, `second` and `size` are read as whole numbers written as text (recorded, owner 2026-12-10 (a)), a number for the points line is held on its unit, and the dot plot's text value is left out with a record (the lesson kept); K2's sets (x + 2 = 7, then x = 5), an early take that changes nothing, B8's `value`.
+  - Practice targets have the same gap, looser (a free-text `parameter`, every value field optional): reported, not changed.
+  - Checks: `npm test` 1,168/1,168; `eval/request-hashes.json` unchanged; the 73 saved replies of earlier probes replay with the same outcome as before the typed sets.
+- **Algebra and area as route B components** (Phase 2B-7a; OLL decision 0042, OLL #179 unmerged, math 0.25.0). Pinned to OLL 81aaaa3.
+  - `math/area_model@1` (`area_model`), `math/fraction_product@1` (`fraction_product`), `math/algebra_tiles@1` (`algebra_tiles`) and `math/balance@1` (`balance`) join `ROUTE_B_COMPONENTS` after the protractor, each with a guide naming no control and with Jev's trial line as OLL writes it.
+  - Terms are rows `{coefficient, x, y}`; the area model's coefficients and the balance's block values are numbers written as text, so the "number written as text" line is said where they are offered. Every other request is byte-identical (`eval/request-hashes.json` unchanged).
+  - The program's fields (the area model's cells and split, the tiles' step and x length, the balance's value, takes and division) are never in a schema or a guide, never told to a later section.
+  - Free table `test/route-b-algebra-area.test.mjs`: 282 rows, 277 compile as written, 5 refused by name (an `xy²` term, no algebra tile). Largest three-card schema 11,574 B.
+  - Paid checks not run yet (each asked separately).
+- **After the two paid checks (owner 2026-12-12; OLL 0042 §18).** Pinned to OLL 47468ae.
+  - An empty or spaces-only optional text, top-level or in a row (50 inputs in 29 components), is read as left out by OLL, with a record. `test/route-b-empty-text.test.mjs` runs each through the generation path (first section, beside another card, created in a later section): no rejection, no extra call, the same card and facts as the reply that leaves it out.
+  - The balance's six counts are required, and OLL's new `at_least_one` (missing and solve: a box on a pan) becomes three request branches that never overlap: compare; missing/solve with 1–10 boxes on the left; missing/solve with none on the left and 1–10 on the right. `routeBParameterSets` builds them from the signature (sets now carry `values`); a signature with both `required_when` and `at_least_one` is refused at build.
+  - `coerceModelNumbers` picks a branch by a strict match first (each required one-of field written and inside its values), then by the earlier one-value rule.
+  - Free table 288 rows (237 generated + 51 named), 283 compile as written, 5 refused (unchanged). Regressions for the probe's S10: as written (no counts) the counts are asked for once and the card draws 3(x + 2) = 21; with complete counts and empty texts it draws with no extra call (expanded 3(x + 2) = 3x + 6, x = 5); all-zero counts on solve or missing are refused by name and the section asked once more.
+  - Jev's area_model and algebra_tiles trial lines are OLL's reworded ones.
+  - Largest three-card schema 13,133 B (balance, unit bars, area model; budget 14,000 B).
+- **Owner 2026-12-12, second round.** Pinned to OLL 6d3a614: spaces past a text's declared length are refused for their length (all 50 inputs through the generation path: refused by name, asked once more, the card without the text); a balance `compare` with nothing on either pan is refused (the counts all 0, `[]`, `[{}]`, an empty or blank name), its section asked once more; things with no numbers, a block of 0 and one pan only draw as written. Schemas unchanged.
+
 ## 0.44.0 - 2026-12-11
 
 - **Phase 2B-6b: the ruler, scale and protractor as route B components** (OLL decision 0041; OLL #178, merged as 90a4200), with OLL's text lengths stated to the model (#258). Both entries follow.

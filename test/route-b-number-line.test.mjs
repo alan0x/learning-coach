@@ -147,7 +147,11 @@ const LATER = [
   { name: "number_line_steps_fractions", component: ST, args: { unknown: "end", start: "1/2", moves: [{ by: "3/4" }] }, first: [["moves.r1.by", T("1/3")]], later: [["start", T("1 1/4")], ["shown", 0], ["reveal", false]] },
 ];
 /** A set of a number written as text in `number` (held on the card's unit), in both fields (the text is taken), or in neither. */
+// A number written as text is set in number_text. Since the typed sets (owner 2026-12-12, sets (B)) the request's
+// branch for it has no other value field, so the provider cannot write number alone or both
+// (test/route-b-set-addresses.test.mjs); if a reply still does, the program reads it as before the branches.
 const FIELDS = [
+  ["number_text", { course_visual: 1, parameter: "start", number_text: "7" }, "7"],
   ["number_only", { course_visual: 1, parameter: "start", number: d(7) }, 7],
   ["both", { course_visual: 1, parameter: "start", number: d(9), number_text: "7" }, "7"],
 ];
@@ -272,7 +276,7 @@ const TABLE = runScenarios([
 // --- Tests ---------------------------------------------------------------------------------------------------------
 test("the number line family: four components joined to route B after the fraction models, each read from its Jev line, each with a guide naming no control", () => {
   assert.deepEqual(api.ROUTE_B_COMPONENTS.slice(16, 20), NEW);
-  assert.equal(api.ROUTE_B_COMPONENTS.length, 26);
+  assert.equal(api.ROUTE_B_COMPONENTS.length, 30);
   assert.deepEqual(NEW.map(featureOf), ["number_line_steps", "number_line_skips", "number_line_points", "number_line_names"]);
   for (const component of NEW) {
     assert.ok(definitionOf(component), component);
@@ -307,7 +311,7 @@ test("Jev's lines are OLL's own: the three new lines after every earlier line; t
     assert.ok(trialLines[featureOf(component)].length <= 200, component);
     assert.equal(featureOf(component) in production, false, component);
   }
-  assert.deepEqual(Object.keys(trialLines).slice(-9, -6), [SK, PT, NM].map(featureOf));
+  assert.deepEqual(Object.keys(trialLines).slice(15, 18), [SK, PT, NM].map(featureOf));
   assert.deepEqual([...ROUTE_B_JEV_LINES], Object.keys(trialLines));
   // The steps line serves both families (as the solution line does): one line, in the standing lines, OLL's widened text.
   assert.equal(production.number_line_steps, MATH_COMPONENT_LINES.number_line_steps);
@@ -482,7 +486,7 @@ test("a set on a hidden choice is refused by name (fixed once the component is c
   }
 });
 
-test("a set of a number written as text in number alone is held on the card's unit; with both fields the text is taken", () => {
+test("a set of a number written as text: number_text taken as written; number alone held on the card's unit; with both fields the text is taken", () => {
   for (const [name, , value] of FIELDS) {
     const row = TABLE[`fields:${name}`];
     assert.deepEqual(row.rejected, [], `${name}: ${JSON.stringify(row.rejected[0])}`);

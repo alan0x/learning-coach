@@ -954,6 +954,10 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           // The value is in the field the parameter's type names (the signature's type, never a guess from the value).
           const type = routeBParameterType(entry.capability, item.parameter);
           if (!type) fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
+          // A control the request never offers a set (OLL decision 0042 §20: the balance's value, takes and division): it
+          // reaches here only from a provider that does not hold to the schema; named as what it is.
+          const model = routeBDefinition(entry.capability).signature.find((parameter) => parameter.name === String(item.parameter).split(".")[0])?.model;
+          if (model) fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' of ${ROUTE_B_NAMES[entry.capability]} is ${model === "target" ? "a practice target only" : "the learner's alone"}, never a lesson's set`, entry.capability);
           const field = ROUTE_B_VALUE_FIELDS[type];
           const read = routeBWrittenAt(type, item as unknown as Record<string, unknown>);
           const value = read.value;
@@ -1178,6 +1182,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         if (!entry) { leaveOut("component_target_not_on_card", `no component card drawn in section ${activity.card.section}, item ${activity.card.item}`); return; }
         const type = routeBParameterType(entry.capability, activity.parameter);
         if (!type) { leaveOut("component_target_parameter", `'${activity.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the learner can set`); return; }
+        // The learner's alone (OLL decision 0042 §20: the balance's takes and division): never a target the request names.
+        if (routeBDefinition(entry.capability).signature.find((parameter) => parameter.name === activity.parameter.split(".")[0])?.model === "none") { leaveOut("component_target_parameter", `'${activity.parameter}' of ${ROUTE_B_NAMES[entry.capability]} is the learner's alone, not a practice target`); return; }
         const field = ROUTE_B_VALUE_FIELDS[type];
         const read = routeBWrittenAt(type, activity as unknown as Record<string, unknown>);
         const value = read.value as typeof activity.number;
