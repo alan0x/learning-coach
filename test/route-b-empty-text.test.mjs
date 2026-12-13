@@ -12,7 +12,9 @@ const api = await import("../lesson-plan.js");
 const PRACTICE = { answer_activities: [] };
 const definitionOf = (component) => FIRST_PARTY_COMPONENTS.find((each) => `${each.id}@${each.major}` === component);
 const featureOf = (component) => api.ROUTE_B_NAMES[component];
-const optionalText = (parameter) => parameter.type === "text" && !parameter.required && !parameter.program;
+// A text its set requires (the balance's compare_named things, OLL decision 0042 §20) is required there and refused
+// elsewhere: not an optional text.
+const optionalText = (parameter) => parameter.type === "text" && !parameter.required && !parameter.required_when && !parameter.program;
 const draws = (component, args) => { try { callComponent({ component, args }); return true; } catch { return false; } };
 
 /** A call that writes the field (top-level `name`, or `list.field` in the first row), and its twin without it. */

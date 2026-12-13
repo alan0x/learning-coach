@@ -1,7 +1,7 @@
-// The balance's lesson sets through the generation path (owner 2026-12-12, after the step-1 probe's K2 and B8): the
-// typed sets let a lesson write divided as a switch and a take as a whole number; the compiled lesson keeps them in
-// order, and what they do to the card is OLL's (the card as the board holds it after each set, checked here). A set
-// that does nothing is caught by the card, not by its being accepted.
+// The balance's lesson sets through the generation path (OLL decision 0042 §20, owner 2026-12-12: the model sets only
+// step and reveal). A set of step draws the program's steps; the compiled lesson keeps the sets in order, and what they
+// do to the card is OLL's (the card as the board holds it after each set, checked here). The value, the takes and the
+// division are never offered a set: one written anyway (a provider that does not hold to the schema) is named as such.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { FIRST_PARTY_COMPONENTS, callComponent, planLessonSet } from "octos-lesson-language";
@@ -26,9 +26,10 @@ const lesson = (args, sets) => ({
   },
 });
 const ROWS = runScenarios([
-  { name: "k2", ...lesson(K2, [["divided", true], ["taken_units", 2]]) },
-  { name: "early_take", ...lesson(K2, [["taken_units", 2]]) },
-  { name: "b8_value", ...lesson(B8, [["value", 8]]) },
+  { name: "k2", ...lesson(K2, [["step", 1], ["step", 2]]) },
+  { name: "b8", ...lesson(B8, [["step", 1]]) },
+  { name: "take", ...lesson(K2, [["taken_units", 2]]) },
+  { name: "value", ...lesson(B8, [["value", 8]]) },
 ]);
 /** Boxes and unit weights on each pan, as the card draws them. */
 const present = (card) => card.derived.pans.map((pan) => [pan.boxes.filter((each) => each.present).length, pan.cubes.filter((each) => each.present).length]);
@@ -40,27 +41,33 @@ function cardsOf(row) {
   return cards;
 }
 
-test("K2 with the sets written as switch and number: compiled in order, no rejection; the card shows x + 2 = 7, then x = 5", () => {
+test("K2 by step: compiled in order, no rejection; the card shows 3(x + 2) = 21, then x + 2 = 7, then x = 5", () => {
   const row = ROWS.k2;
   assert.ok(!row.error, row.error?.message);
   assert.deepEqual(row.rejected, []);
   assert.deepEqual(row.adjustments, []);
-  assert.deepEqual(row.sets.map(({ target, value }) => [target, value]), [["divided", true], ["taken_units", 2]]);
+  assert.deepEqual(row.sets.map(({ target, value }) => [target, value]), [["step", 1], ["step", 2]]);
   assert.deepEqual(cardsOf(row).map(present), [[[3, 6], [0, 21]], [[1, 2], [0, 7]], [[1, 0], [0, 5]]]);
+  assert.deepEqual(cardsOf(row).map((card) => card.derived.step.equation), ["3(x + 2) = 21", "x + 2 = 7", "x = 5"]);
 });
 
-test("a take before the groups' division compiles, but the card does not change: the demonstrated step does not happen", () => {
-  const row = ROWS.early_take;
-  assert.ok(!row.error, row.error?.message);
-  const [before, after] = cardsOf(row).map(present);
-  assert.deepEqual(after, before);
-});
-
-test("B8's value set: the box's trial weight, the pans as they were (x − 3 = 5 is drawn as x = 5 + 3 from the start)", () => {
-  const row = ROWS.b8_value;
+test("B8 by step: x − 3 = 5 drawn as written, then step 1 adds 3 to both pans: x = 5 + 3", () => {
+  const row = ROWS.b8;
   assert.ok(!row.error, row.error?.message);
   assert.deepEqual(row.rejected, []);
   const [before, after] = cardsOf(row);
-  assert.deepEqual(present(before), [[1, 0], [0, 8]]);
-  assert.deepEqual(present(after), present(before));
+  assert.deepEqual(present(before), [[1, 0], [0, 5]]);
+  assert.deepEqual(before.derived.pans[0].lifts.map((lift) => [lift.text, lift.present]), [["3", true]]);
+  assert.deepEqual(present(after), [[1, 0], [0, 8]]);
+});
+
+test("a set of a take or the trial weight is never offered; written anyway, it is named as the learner's or a target's", () => {
+  const sets = api.buildLessonPlanBootstrapJsonSchema(1, [BA]);
+  const text = JSON.stringify(sets);
+  for (const name of ["taken_boxes", "taken_units", "divided"]) assert.equal(text.includes(`"${name}"`), false, name);
+  for (const [name, said] of [["take", "the learner's alone"], ["value", "a practice target only"]]) {
+    const row = ROWS[name];
+    const messages = [row.error?.message ?? "", ...row.rejected.map((each) => each.message)].join(" ");
+    assert.match(messages, new RegExp(said.replace("'", "."), "u"), name);
+  }
 });

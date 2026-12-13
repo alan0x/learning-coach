@@ -42,7 +42,8 @@ const BASE = {
   [AT]: (set) => ({ first: [t(3, 1), t(2)], ...(set.given.question === "collect" ? {} : { second: [t(1, 1), t(-5)] }) }),
   // A box on each pan (2x + 3 = x + 11), so taking either pan's boxes to 0 keeps a box (owner 2026-12-12: missing and
   // solve have a box on a pan; the six counts are required).
-  [BA]: () => ({ question: "solve", left_boxes: 2, left_units: 3, left_groups: 1, right_boxes: 1, right_units: 11, right_groups: 1 }),
+  // compare_named (OLL decision 0042 §20) has its own three fields and none of the counts.
+  [BA]: (set) => (set.given.question === "compare_named" ? {} : { left_boxes: 2, left_units: 3, left_groups: 1, right_boxes: 1, right_units: 11, right_groups: 1 }),
 };
 /** The balance's six counts, required (owner 2026-12-12): a row that writes one keeps its own. */
 const COUNTS = { left_boxes: 0, left_units: 0, left_groups: 1, right_boxes: 0, right_units: 0, right_groups: 1 };
@@ -232,7 +233,9 @@ test("algebra and area: four components joined to route B after the measuring to
     const [inParameters, setsLine = ""] = guidance.split(" What a lesson's sets can change: ");
     for (const parameter of definitionOf(component).signature.filter((each) => each.program && !rowFieldNames(component).has(each.name))) {
       assert.doesNotMatch(inParameters, new RegExp(`(^|[^_a-z])${parameter.name}: `, "u"), `${component} ${parameter.name}`);
-      if (parameter.access === "adjustable") assert.ok(setsLine.includes(`${parameter.name}: ${parameter.meaning.replace(/^the program's: /u, "")} [`), `${component} ${parameter.name} in the sets line`);
+      // The learner's alone (OLL decision 0042 §20: the balance's takes and division) is in no line of the request.
+      if (parameter.access === "adjustable" && parameter.model === "none") assert.doesNotMatch(guidance, new RegExp(`(^|[^_a-z.])${parameter.name}: `, "u"), `${component} ${parameter.name} never told`);
+      else if (parameter.access === "adjustable") assert.ok(setsLine.includes(`${parameter.name}: ${parameter.meaning.replace(/^the program's: /u, "")} [`), `${component} ${parameter.name} in the sets line`);
       else assert.doesNotMatch(setsLine, new RegExp(`(^|[^_a-z.])${parameter.name}: `, "u"), `${component} ${parameter.name} not settable`);
     }
     assert.doesNotMatch(guidance.split(" Parameters: ")[0], /滑块|滑杆|按钮|拖|点击|点按|轻触|勾选|开关|控件|slider|button|drag|click|tap|checkbox|toggle|switch/iu, component);
@@ -276,14 +279,18 @@ test("the request schemas: a branch per question where a field belongs to one; t
   const tiles = parameters(AT);
   assert.deepEqual(tiles.anyOf.map((branch) => branch.properties.question.enum), [["collect"], ["add"], ["subtract"]]);
   assert.deepEqual(tiles.anyOf[0].properties.first.items.properties.coefficient, { type: "integer" });
-  // The balance (0042 §18, owner 2026-12-12): three branches from the signature's at_least_one, never overlapping:
-  // compare; missing/solve with a box on the left; missing/solve with none on the left and a box on the right. The six
-  // counts are required in each, every parameter in each.
+  // The balance (0042 §18, §20, owner 2026-12-12): four branches from the signature, never overlapping: compare;
+  // compare_named (its two things and heavier, no count); missing/solve with a box on the left; missing/solve with none
+  // on the left and a box on the right. The six counts are required in each but compare_named's, the pans' parameters in each.
   const balance = parameters(BA);
   const ten = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-  assert.deepEqual(balance.anyOf.map((branch) => [branch.properties.question.enum, branch.properties.left_boxes.enum, branch.properties.right_boxes.enum]),
-    [[["compare"], ten, ten], [["missing", "solve"], ten.slice(1), ten], [["missing", "solve"], [0], ten.slice(1)]]);
-  for (const branch of balance.anyOf) {
+  assert.deepEqual(balance.anyOf.map((branch) => [branch.properties.question.enum, branch.properties.left_boxes?.enum, branch.properties.right_boxes?.enum]),
+    [[["compare"], ten, ten], [["compare_named"], undefined, undefined], [["missing", "solve"], ten.slice(1), ten], [["missing", "solve"], [0], ten.slice(1)]]);
+  const named = balance.anyOf[1];
+  assert.deepEqual(Object.keys(named.properties), ["title", "question", "left_thing", "right_thing", "heavier", "reveal"]);
+  assert.deepEqual(named.required, ["question", "left_thing", "right_thing", "heavier"]);
+  assert.deepEqual([named.properties.left_thing, named.properties.right_thing], [{ type: "string", maxLength: 24 }, { type: "string", maxLength: 24 }]);
+  for (const branch of balance.anyOf.filter((each) => each !== named)) {
     assert.deepEqual(branch.required, ["question", "left_boxes", "left_units", "left_groups", "right_boxes", "right_units", "right_groups"]);
     assert.deepEqual(Object.keys(branch.properties), Object.keys(balance.anyOf[0].properties));
     assert.deepEqual([branch.properties.box_label, branch.properties.unit], [{ type: "string", maxLength: 24 }, { type: "string", maxLength: 12 }]);
@@ -337,7 +344,8 @@ test("every argument combination of each signature compiles as written, or is re
   assert.equal(SINGLE.length, SINGLE_COUNT);
   assert.equal(REFUSED.size, REFUSED_COUNT);
 });
-const SINGLE_COUNT = 288;
+// The balance's four sets (compare, compare_named, missing, solve; OLL decision 0042 §20) since 288.
+const SINGLE_COUNT = 385;
 const REFUSED_COUNT = 5;
 
 test("every combination of the table under Ajv, against its own request's schema and the keyed one beside the bar chart", () => {
@@ -391,8 +399,8 @@ test("the balance's regressions through the generation path: S10 as written aske
     assert.deepEqual(row.rejected, [], name);
     assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "visual_parameters", "practice_1"], name);
     // The parameters request asks with the balance's own three branches: the counts required, a box on a pan.
-    assert.deepEqual(row.requests[1].schema.properties.parameters.anyOf.map((branch) => [branch.properties.question.enum, branch.properties.left_boxes.enum.length, branch.properties.right_boxes.enum.length]),
-      [[["compare"], 11, 11], [["missing", "solve"], 10, 11], [["missing", "solve"], 1, 10]], name);
+    assert.deepEqual(row.requests[1].schema.properties.parameters.anyOf.map((branch) => [branch.properties.question.enum, branch.properties.left_boxes?.enum.length, branch.properties.right_boxes?.enum.length]),
+      [[["compare"], 11, 11], [["compare_named"], undefined, undefined], [["missing", "solve"], 10, 11], [["missing", "solve"], 1, 10]], name);
     const facts = factsOf(row.writes[0].args);
     assert.deepEqual([facts.left, facts.right, facts.expanded, facts.solution], ["3(x + 2)", "21", "3(x + 2) = 3x + 6", "x = 5"], name);
     assert.equal(validate(oneSection(BA, REGRESSIONS[name]).replies.bootstrap[0]), false, `${name}: its schema rejects it`);

@@ -12133,6 +12133,14 @@ function nameWithUnit(name, unit5) {
 }
 
 // node_modules/octos-lesson-language/dist/packages/core/src/component-types.js
+function belongsToChoice(parameter) {
+  return parameter.required_when?.parameter ?? parameter.optional_when?.parameter;
+}
+function belongsToValues(parameter) {
+  if (!parameter.required_when && !parameter.optional_when)
+    return void 0;
+  return [...parameter.required_when ? requiredWhenValues(parameter.required_when) : [], ...parameter.optional_when?.in ?? []];
+}
 function requiredWhenValues(when) {
   return "in" in when ? when.in : [when.equals];
 }
@@ -19294,23 +19302,27 @@ var FRACTION_PRODUCT_COMPONENT = {
 var BALANCE_PLUGIN_VERSION = "0.25.0";
 var BALANCE_COMPONENT_ID = "math/balance";
 var BALANCE_COMPONENT_FEATURE = "plugin:math/balance@1";
-var QUESTIONS9 = ["compare", "missing", "solve"];
+var QUESTIONS9 = ["compare", "compare_named", "missing", "solve"];
+var PAN_QUESTIONS = ["compare", "missing", "solve"];
+var onPans = { parameter: "question", in: PAN_QUESTIONS };
 var BALANCE_LETTERS = ["x", "y", "n", "a", "\u25A1", "?"];
 var SIDES = ["left", "right"];
 var HEAVIER = ["left", "right", "level"];
 var BALANCE_LIMITS = Object.freeze({ boxes: 10, groups: 10, units: 100, blocks: 6, block: 1e5 });
+var BALANCE_MAX_STEPS = 4;
 var range = (from, to) => Array.from({ length: to - from + 1 }, (_unused, index) => from + index);
 var BOX_VALUES = Object.freeze(range(0, BALANCE_LIMITS.boxes));
 var GROUP_VALUES = Object.freeze(range(1, BALANCE_LIMITS.groups));
 function panParameters(pan) {
   return [
-    { name: `${pan}_boxes`, meaning: `how many boxes (the unknown, all the same weight) on the ${pan} pan, in each group; 0 when it holds none`, type: "integer", required: true, default: 0, allowed: { values: BOX_VALUES }, access: "hidden" },
-    { name: `${pan}_units`, meaning: `how many unit weights (each weighs 1) on the ${pan} pan, in each group; a subtraction in the equation is a minus number (x \u2212 3: \u22123); 0 when it holds none`, type: "integer", required: true, default: 0, allowed: { min: -BALANCE_LIMITS.units, max: BALANCE_LIMITS.units }, access: "hidden" },
+    { name: `${pan}_boxes`, meaning: `how many boxes (the unknown, all the same weight) on the ${pan} pan, in each group; 0 when it holds none`, type: "integer", required: false, required_when: onPans, default: 0, allowed: { values: BOX_VALUES }, access: "hidden" },
+    { name: `${pan}_units`, meaning: `how many unit weights (each weighs 1) on the ${pan} pan, in each group; a subtraction in the equation is a minus number (x \u2212 3: \u22123); 0 when it holds none`, type: "integer", required: false, required_when: onPans, default: 0, allowed: { min: -BALANCE_LIMITS.units, max: BALANCE_LIMITS.units }, access: "hidden" },
     {
       name: `${pan}_blocks`,
       meaning: `weights or things on the ${pan} pan with their own number, outside the groups: each its number as the question writes it (50, 2.5, 1/2); each thing the question puts on this pan is one block with its name in label (a bag of rice), and its value only when the question gives its weight`,
       type: "rows",
       required: false,
+      optional_when: onPans,
       allowed: { min_rows: 0, max_rows: BALANCE_LIMITS.blocks },
       access: "hidden",
       rows: { fields: [
@@ -19321,13 +19333,13 @@ function panParameters(pan) {
         { name: "written_unit", meaning: "the program's: the unit the number is written on (1/2 on halves, 2.50 on hundredths)", type: "choice", required: false, default: "1", allowed: { choices: NUMBER_LINE_UNITS }, access: "hidden", program: true }
       ] }
     },
-    { name: `${pan}_groups`, meaning: `how many equal groups the ${pan} pan holds (3 for 3(x + 2)); the boxes and unit weights are those in each group; 1 when it holds no equal groups`, type: "integer", required: true, default: 1, allowed: { values: GROUP_VALUES }, access: "hidden" }
+    { name: `${pan}_groups`, meaning: `how many equal groups the ${pan} pan holds (3 for 3(x + 2)); the boxes and unit weights are those in each group; 1 when it holds no equal groups`, type: "integer", required: false, required_when: onPans, default: 1, allowed: { values: GROUP_VALUES }, access: "hidden" }
   ];
 }
 var SIGNATURE30 = [
   {
     name: "question",
-    meaning: "what the question asks: compare (whether the pans are level, or which is heavier: is the equation true), missing (one box on a pan, its value asked: 3 + 4 = \u25A1 + 2) or solve (an equation in one letter: its solution, by the same step on both pans)",
+    meaning: "what the question asks: compare (whether the pans are level, or which is heavier: is the equation true), compare_named (two named things, one on each pan, and which the question says is heavier), missing (one box on a pan, its value asked: 3 + 4 = \u25A1 + 2) or solve (an equation in one letter: its solution, by the same step on both pans)",
     type: "choice",
     required: true,
     allowed: { choices: QUESTIONS9 },
@@ -19338,15 +19350,20 @@ var SIGNATURE30 = [
   },
   ...panParameters("left"),
   ...panParameters("right"),
-  { name: "letter", meaning: "the letter written on every box: x, y, n, a, \u25A1 or ?; when left out, \u25A1 for missing and x otherwise", type: "choice", required: false, allowed: { choices: BALANCE_LETTERS }, access: "hidden" },
-  { name: "box_label", meaning: "what one box stands for, when the question names it (a pineapple)", type: "text", required: false, allowed: { max_length: 24 }, access: "hidden" },
-  { name: "unit", meaning: "the unit after every number (g, kg)", type: "text", required: false, allowed: { max_length: 12 }, access: "hidden" },
-  { name: "heavier", meaning: "which pan the question says is heavier (left, right or level), when things have no number; it states how the pans compare, and the things themselves are still written in each pan's blocks", type: "choice", required: false, allowed: { choices: HEAVIER }, access: "hidden" },
-  // The program's (§6, §0.3): the learner's controls and the buttons under the pans; never written by the model.
-  { name: "value", meaning: "the program's: the weight the learner tries for one box, a guess at the unknown: every box on both pans weighs it and the beam tips or levels by the weights; it puts nothing on or off a pan and is not a step of the solution (a minus number is already settled by the program)", type: "number", required: false, default: 0, allowed: { min: 0, max: 1e6 }, access: "adjustable", program: true },
-  { name: "taken_boxes", meaning: "the program's: how many boxes are taken off both pans, the same number off each, counted from the start (solve only; when the program divides equal groups first, see divided, nothing is taken until divided is on)", type: "integer", required: false, default: 0, allowed: { min: 0, max: BALANCE_LIMITS.boxes * BALANCE_LIMITS.groups }, access: "adjustable", program: true },
-  { name: "taken_units", meaning: "the program's: how many unit weights are taken off both pans, the same number off each, counted from the start (solve only; when the program divides equal groups first, see divided, nothing is taken until divided is on)", type: "integer", required: false, default: 0, allowed: { min: 0, max: 2 * BALANCE_LIMITS.units * BALANCE_LIMITS.groups }, access: "adjustable", program: true },
-  { name: "divided", meaning: "the program's: when on, both pans are divided by the same number, which the program chooses. Equal groups are divided first, by their number, when the other pan's boxes divide by it, each pan's unit weights divide by it (a pan with a numbered weight always counts as dividing), and the pans then differ by at most one box (4(x + 1) = 12 becomes x + 1 = 3); nothing is taken before that. Otherwise the takes come first and the division last, by the number of boxes left alone on one pan (3(x + 2) = 20: 6 unit weights off each, then 3x = 14 becomes x = 14/3). A division that does not hold yet is not made", type: "boolean", required: false, default: false, access: "adjustable", program: true },
+  { name: "left_thing", meaning: "compare_named: the thing on the left pan, as the question names it (an apple)", type: "text", required: false, required_when: { parameter: "question", equals: "compare_named" }, allowed: { max_length: 24 }, access: "hidden" },
+  { name: "right_thing", meaning: "compare_named: the thing on the right pan, as the question names it (a pear)", type: "text", required: false, required_when: { parameter: "question", equals: "compare_named" }, allowed: { max_length: 24 }, access: "hidden" },
+  { name: "letter", meaning: "the letter written on every box: x, y, n, a, \u25A1 or ?; when left out, \u25A1 for missing and x otherwise", type: "choice", required: false, optional_when: onPans, allowed: { choices: BALANCE_LETTERS }, access: "hidden" },
+  { name: "box_label", meaning: "what one box stands for, when the question names it (a pineapple)", type: "text", required: false, optional_when: onPans, allowed: { max_length: 24 }, access: "hidden" },
+  { name: "unit", meaning: "the unit after every number (g, kg)", type: "text", required: false, optional_when: onPans, allowed: { max_length: 12 }, access: "hidden" },
+  { name: "heavier", meaning: "which pan the question says is heavier (left, right or level), when things have no number; it states how the pans compare, and the things themselves are still written in each pan's blocks (compare_named: in left_thing and right_thing)", type: "choice", required: false, required_when: { parameter: "question", equals: "compare_named" }, optional_when: onPans, allowed: { choices: HEAVIER }, access: "hidden" },
+  // The program's (§6, §0.3): the learner's controls and the buttons under the pans; never written by the model. Since
+  // §20 (owner 2026-12-12) the teaching model sets only `step` and `reveal`: `value` is a practice target only, the takes
+  // and the division are the learner's alone (`model`); a lesson's set of them still plays.
+  { name: "value", meaning: "the program's: the weight the learner tries for one box, a guess at the unknown: every box on both pans weighs it and the beam tips or levels by the weights; it puts nothing on or off a pan and is not a step of the solution. Until it is set the box shows ? and the beam shows what holds for every weight", type: "number", required: false, allowed: { min: 0, max: 1e6 }, access: "adjustable", program: true, model: "target" },
+  { name: "taken_boxes", meaning: "the program's: how many boxes are taken off both pans, the same number off each, counted from the start (solve only; when the program divides equal groups first, see divided, nothing is taken until divided is on)", type: "integer", required: false, default: 0, allowed: { min: 0, max: BALANCE_LIMITS.boxes * BALANCE_LIMITS.groups }, access: "adjustable", program: true, model: "none" },
+  { name: "taken_units", meaning: "the program's: how many unit weights are taken off both pans, the same number off each, counted from the start (solve only; when the program divides equal groups first, see divided, nothing is taken until divided is on)", type: "integer", required: false, default: 0, allowed: { min: 0, max: 2 * BALANCE_LIMITS.units * BALANCE_LIMITS.groups }, access: "adjustable", program: true, model: "none" },
+  { name: "divided", meaning: "the program's: when on, both pans are divided by the same number, which the program chooses. Equal groups are divided first, by their number, when the other pan's boxes divide by it, each pan's unit weights divide by it (a pan with a numbered weight always counts as dividing), and the pans then differ by at most one box (4(x + 1) = 12 becomes x + 1 = 3); nothing is taken before that. Otherwise the takes come first and the division last, by the number of boxes left alone on one pan (3(x + 2) = 20: 6 unit weights off each, then 3x = 14 becomes x = 14/3). A division that does not hold yet is not made", type: "boolean", required: false, default: false, access: "adjustable", program: true, model: "none" },
+  { name: "step", meaning: "the program's: how many of the program's steps are drawn, 0 for the pans as written; each step is the same on both pans, and the card writes it", type: "integer", required: false, default: 0, allowed: { min: 0, max: BALANCE_MAX_STEPS }, access: "adjustable", program: true },
   { name: "reveal", meaning: "the answer written under the balance (which pan is heavier, or the box's value); off, it is ?", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the balance's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
 ];
@@ -19369,7 +19386,11 @@ function recoverExact(value2) {
 }
 var exactText = (value2) => fractionText(value2);
 var int = (value2, fallback = 0) => typeof value2 === "number" && Number.isFinite(value2) ? Math.round(value2) : fallback;
-var questionOf9 = (args) => QUESTIONS9.includes(String(args.question)) ? args.question : "compare";
+var questionOf9 = (args) => args.question === "compare_named" ? "compare" : QUESTIONS9.includes(String(args.question)) ? args.question : "compare";
+var namedThing = (args, pan) => {
+  const thing = args[`${pan}_thing`];
+  return args.question === "compare_named" && typeof thing === "string" && thing.trim() ? thing.trim() : void 0;
+};
 var letterOf = (args) => BALANCE_LETTERS.includes(String(args.letter)) ? args.letter : questionOf9(args) === "missing" ? "\u25A1" : "x";
 var unitTextOf = (args) => typeof args.unit === "string" && args.unit.trim() ? args.unit.trim() : void 0;
 function blockOf(row) {
@@ -19382,6 +19403,10 @@ function blockOf(row) {
   return { value: value2, text: text6, ...label2 ? { label: label2 } : {} };
 }
 function panArgs(args, pan) {
+  if (args.question === "compare_named") {
+    const thing = namedThing(args, pan);
+    return { boxes: 0, units: 0, groups: 1, blocks: thing ? [{ label: thing }] : [] };
+  }
   const rows = Array.isArray(args[`${pan}_blocks`]) ? args[`${pan}_blocks`] : [];
   return {
     boxes: Math.max(0, Math.min(BALANCE_LIMITS.boxes, int(args[`${pan}_boxes`]))),
@@ -19488,7 +19513,13 @@ function balancePlaces(args) {
     }
     for (let k = 0; k < adds[pan]; k += 1)
       cubes.push(-1);
-    return { groups: lesson.groups, boxes, cubes, blocks: [...lesson.blocks.filter((block) => !isMinus(block)), ...moved[pan]] };
+    const lifts = [];
+    if (lesson.units < 0)
+      for (let group = 0; group < lesson.groups; group += 1)
+        lifts.push({ group, value: whole9(-lesson.units), text: exactText(whole9(-lesson.units)) });
+    for (const block of lesson.blocks.filter(isMinus))
+      lifts.push({ group: -1, value: exact(-block.value.n, block.value.d), text: block.text.replace(/^−/u, ""), ...block.label ? { label: block.label } : {} });
+    return { groups: lesson.groups, boxes, cubes, blocks: [...lesson.blocks.filter((block) => !isMinus(block)), ...moved[pan]], lifts };
   };
   return { left: places("left"), right: places("right") };
 }
@@ -19499,9 +19530,13 @@ var weightOf = (places, now) => {
     if (now.block[index] && block.value)
       w = plus(w, block.value);
   });
+  places.lifts.forEach((lift, index) => {
+    if (now.lift[index])
+      w = minus2(w, lift.value);
+  });
   return now.result ? plus(w, now.result) : w;
 };
-var loose2 = (places, now) => !isZero2(weightOf(places, now)) || places.blocks.some((_block, index) => now.block[index]);
+var loose2 = (places, now) => !isZero2(weightOf(places, now)) || places.blocks.some((_block, index) => now.block[index]) || now.lift.some(Boolean);
 function takeLast(flags, k) {
   const out = [...flags];
   for (let index = out.length - 1; index >= 0 && k > 0; index -= 1)
@@ -19529,12 +19564,19 @@ function dividePan(places, now, d) {
     const added = now.cube.map((present2, index) => present2 && places.cubes[index] < 0);
     if (count(grouped) % d === 0 && count(added) % d === 0) {
       const a = keepFirst(grouped, count(grouped) / d), b = keepFirst(added, count(added) / d);
-      return { box, cube: a.map((kept, index) => kept || b[index]), block: now.block };
+      return { box, cube: a.map((kept, index) => kept || b[index]), block: now.block, lift: now.lift };
     }
-    return { box, cube: keepFirst(now.cube, cubes / d), block: now.block };
+    return { box, cube: keepFirst(now.cube, cubes / d), block: now.block, lift: now.lift };
   }
   const w = weightOf(places, now);
-  return { box, cube: now.cube.map(() => false), block: now.block.map(() => false), ...isZero2(w) ? {} : { result: over2(w, d) } };
+  return { box, cube: now.cube.map(() => false), block: now.block.map(() => false), lift: now.lift.map(() => false), ...isZero2(w) ? {} : { result: over2(w, d) } };
+}
+function takeWeight(places, now, w) {
+  const cubes = count(now.cube);
+  if (!now.block.some(Boolean) && !now.result && !now.lift.some(Boolean) && w.d === 1 && cubes >= w.n)
+    return { ...now, cube: takeLast(now.cube, w.n) };
+  const left = minus2(weightOf(places, now), w);
+  return { box: now.box, cube: now.cube.map(() => false), block: now.block.map(() => false), lift: now.lift.map(() => false), ...isZero2(left) ? {} : { result: left } };
 }
 function groupedPan(places) {
   if (places.left.groups >= 2)
@@ -19543,7 +19585,12 @@ function groupedPan(places) {
     return { pan: "right", p: places.right.groups };
   return void 0;
 }
-var fresh = (places) => ({ box: places.boxes.map(() => true), cube: places.cubes.map(() => true), block: places.blocks.map(() => true) });
+var fresh = (places) => ({
+  box: places.boxes.map(() => true),
+  cube: places.cubes.map((group) => group >= 0),
+  block: places.blocks.map((block) => !block.added),
+  lift: places.lifts.map(() => true)
+});
 function groupsDivide(args) {
   if (drawnQuestion(args) !== "solve" || anyUnknown(args))
     return void 0;
@@ -19566,30 +19613,111 @@ function boxDivision(places, now) {
   }
   return void 0;
 }
+function balanceStepList(args) {
+  const letter = letterOf(args);
+  const leftArgs = panArgs(args, "left"), rightArgs = panArgs(args, "right");
+  const l = totals(leftArgs), r = totals(rightArgs);
+  let L = { a: l.a, c: l.c }, R = { a: r.a, c: r.c };
+  const entries = [{ left: { ...L }, right: { ...R }, equation: `${panText(leftArgs, letter)} = ${panText(rightArgs, letter)}` }];
+  if (drawnQuestion(args) !== "solve" || anyUnknown(args))
+    return entries;
+  const eq = () => `${linearText(L.a, L.c, letter)} = ${linearText(R.a, R.c, letter)}`;
+  const push = (op) => entries.push({ op, left: { ...L }, right: { ...R }, equation: eq() });
+  const settled = settlement(args);
+  if (settled.any) {
+    L = { a: L.a, c: plus(L.c, settled.total) };
+    R = { a: R.a, c: plus(R.c, settled.total) };
+    push({ kind: "add", amount: settled.total, text: settled.text });
+  }
+  const groups = groupsDivide(args);
+  if (groups) {
+    L = { a: L.a / groups, c: over2(L.c, groups) };
+    R = { a: R.a / groups, c: over2(R.c, groups) };
+    push({ kind: "divide", by: groups, groups: true });
+  }
+  const boxes = Math.min(L.a, R.a);
+  if (boxes > 0) {
+    L = { ...L, a: L.a - boxes };
+    R = { ...R, a: R.a - boxes };
+    push({ kind: "take_boxes", k: boxes });
+  }
+  const weights = cmp(L.c, R.c) <= 0 ? L.c : R.c;
+  if (cmp(weights, ZERO2) > 0) {
+    L = { ...L, c: minus2(L.c, weights) };
+    R = { ...R, c: minus2(R.c, weights) };
+    push({ kind: "take_weight", w: weights });
+  }
+  for (const side of ["left", "right"]) {
+    const mine = side === "left" ? L : R, theirs = side === "left" ? R : L;
+    if (mine.a >= 2 && isZero2(mine.c) && theirs.a === 0) {
+      const n = mine.a;
+      if (side === "left") {
+        L = { a: 1, c: L.c };
+        R = { a: R.a, c: over2(R.c, n) };
+      } else {
+        R = { a: 1, c: R.c };
+        L = { a: L.a, c: over2(L.c, n) };
+      }
+      push({ kind: "divide", by: n, groups: false });
+      break;
+    }
+  }
+  return entries;
+}
+function stepOpText(op, letter) {
+  if (op.kind === "add")
+    return `add ${op.text} to both pans`;
+  if (op.kind === "divide")
+    return `divide both pans by ${op.by}`;
+  if (op.kind === "take_boxes")
+    return `take ${boxTerm(op.k, letter)} off both pans`;
+  return `take ${exactText(op.w)} off both pans`;
+}
+function applyStep(places, now, op) {
+  const each = (f) => ({ left: f("left"), right: f("right") });
+  if (op.kind === "add")
+    return each((side) => ({ ...now[side], cube: now[side].cube.map((on, index) => on || places[side].cubes[index] < 0), block: now[side].block.map((on, index) => on || places[side].blocks[index].added === true), lift: now[side].lift.map(() => false) }));
+  if (op.kind === "divide")
+    return each((side) => dividePan(places[side], now[side], op.by));
+  if (op.kind === "take_boxes")
+    return each((side) => ({ ...now[side], box: takeLast(now[side].box, op.k) }));
+  return each((side) => takeWeight(places[side], now[side], op.w));
+}
 function balanceState(args) {
   const places = balancePlaces(args);
   let now = { left: fresh(places.left), right: fresh(places.right) };
   const solving = drawnQuestion(args) === "solve" && !anyUnknown(args);
+  const steps2 = balanceStepList(args);
+  const step = solving ? Math.max(0, Math.min(steps2.length - 1, int(args.step))) : 0;
+  let added = !places.left.lifts.length && !places.right.lifts.length, groupsDone = false;
+  for (const entry of steps2.slice(1, step + 1)) {
+    now = applyStep(places, now, entry.op);
+    if (entry.op.kind === "add")
+      added = true;
+    if (entry.op.kind === "divide" && entry.op.groups)
+      groupsDone = true;
+  }
   const groups = groupsDivide(args);
   const wantDivided = solving && args.divided === true;
   let divided = false;
-  if (groups && wantDivided) {
+  if (groups && wantDivided && added && !groupsDone) {
     now = { left: dividePan(places.left, now.left, groups), right: dividePan(places.right, now.right, groups) };
     divided = true;
+    groupsDone = true;
   }
-  const takes = solving && (!groups || divided);
+  const takes = solving && added && (!groups || groupsDone);
   const boxes = takes ? Math.min(Math.max(0, int(args.taken_boxes)), count(now.left.box), count(now.right.box)) : 0;
   now = { left: { ...now.left, box: takeLast(now.left.box, boxes) }, right: { ...now.right, box: takeLast(now.right.box, boxes) } };
-  const units = takes ? Math.min(Math.max(0, int(args.taken_units)), count(now.left.cube), count(now.right.cube)) : 0;
+  const units = takes && !now.left.result && !now.right.result ? Math.min(Math.max(0, int(args.taken_units)), count(now.left.cube), count(now.right.cube)) : 0;
   now = { left: { ...now.left, cube: takeLast(now.left.cube, units) }, right: { ...now.right, cube: takeLast(now.right.cube, units) } };
-  if (!groups && wantDivided) {
+  if (!groups && wantDivided && added) {
     const n = boxDivision(places, now);
     if (n) {
       now = { left: dividePan(places.left, now.left, n), right: dividePan(places.right, now.right, n) };
       divided = true;
     }
   }
-  return { places, now, taken_boxes: boxes, taken_units: units, divided, takes, ...groups ? { groups } : {} };
+  return { places, now, taken_boxes: boxes, taken_units: units, divided, takes, ...groups ? { groups } : {}, step, steps: steps2, added };
 }
 function reach(args, name) {
   const state = balanceState(args);
@@ -19623,11 +19751,20 @@ function valueExact(args, frame) {
   const den = Math.max(1, int(frame.value_den, 1));
   return exact(Math.round(value2 * den), den);
 }
+var valueSet = (args) => typeof args.value === "number" && Number.isFinite(args.value);
 function relationOf(args, state, x) {
   if (anyUnknown(args)) {
     const said = args.heavier;
     return said === "left" || said === "right" ? { relation: said, diff: said === "left" ? 1 : -1 } : { relation: said === "level" ? "level" : "unknown", diff: 0 };
   }
+  const boxesOn = count(state.now.left.box) + count(state.now.right.box) > 0;
+  if (x === void 0 && boxesOn && drawnQuestion(args) !== "compare") {
+    const solution = balanceSolution(args);
+    if (solution.kind === "value" || solution.kind === "all")
+      return { relation: "level", diff: 0 };
+    x = ZERO2;
+  }
+  x ??= ZERO2;
   const left = massAt(state, "left", x), right = massAt(state, "right", x);
   const sign = cmp(left, right);
   return { relation: sign > 0 ? "left" : sign < 0 ? "right" : "level", diff: valueOf2(minus2(left, right)) / Math.max(1, (valueOf2(left) + valueOf2(right)) / 2) };
@@ -19648,7 +19785,7 @@ function deriveBalance(args, frame) {
   const letter = letterOf(args);
   const unit5 = unitTextOf(args);
   const state = balanceState(args);
-  const x = valueExact(args, frame);
+  const x = valueSet(args) ? valueExact(args, frame) : void 0;
   const { relation, diff } = relationOf(args, state, x);
   const reveal = args.reveal !== false;
   const pan = (name) => {
@@ -19656,8 +19793,10 @@ function deriveBalance(args, frame) {
     return {
       groups: places.groups,
       boxes: places.boxes.map((group, index) => ({ group, present: now.box[index] })),
-      cubes: places.cubes.map((group, index) => ({ group, present: now.cube[index] })),
-      blocks: places.blocks.map((block, index) => ({ ...block.text ? { text: block.text } : {}, ...block.label ? { label: block.label } : {}, ...block.added ? { added: true } : {}, present: now.block[index] })),
+      // A weight the settling adds is not drawn before its step (§20): its place is kept, so the card never moves.
+      cubes: places.cubes.map((group, index) => ({ group, present: now.cube[index], ...group < 0 && !state.added ? { pending: true } : {} })),
+      blocks: places.blocks.map((block, index) => ({ ...block.text ? { text: block.text } : {}, ...block.label ? { label: block.label } : {}, ...block.added ? { added: true } : {}, present: now.block[index], ...block.added && !state.added ? { pending: true } : {} })),
+      ...places.lifts.length ? { lifts: places.lifts.map((lift, index) => ({ group: lift.group, text: lift.text, ...lift.label ? { label: lift.label } : {}, present: now.lift[index] })) } : {},
       room: question === "solve",
       ...now.result ? { result: exactText(now.result) } : {}
     };
@@ -19673,7 +19812,18 @@ function deriveBalance(args, frame) {
     tilt: tiltOf(relation, diff, anyUnknown(args)),
     answer: question === "compare" ? { relation, hidden: !reveal } : { solution: solutionTextOf(balanceSolution(args), letter, unit5), hidden: !reveal },
     ...taps ? { taps } : {},
+    ...question === "solve" ? { step: stepPicture(state, letter) } : {},
     ...typeof args.title === "string" ? { label: args.title } : {}
+  };
+}
+function stepPicture(state, letter) {
+  const entry = state.steps[state.step];
+  const op = entry.op;
+  return {
+    index: state.step,
+    count: state.steps.length - 1,
+    equation: entry.equation,
+    ...op ? { op: op.kind === "add" ? { kind: "add", text: op.text } : op.kind === "divide" ? { kind: "divide", n: op.by } : op.kind === "take_boxes" ? { kind: "take", text: boxTerm(op.k, letter) } : { kind: "take", text: exactText(op.w) } } : {}
   };
 }
 var HOW_TO2 = "write the number as the question writes it, such as 50, 2.5, 1/2 or 1 3/4 (its unit goes in 'unit')";
@@ -19740,12 +19890,6 @@ function settle30(args, previous, lesson) {
   };
   const question = questionOf9(own);
   const left = panArgs(own, "left"), right = panArgs(own, "right");
-  const settled = settlement(own);
-  if (settled.any) {
-    const field = left.units < 0 ? "left_units" : right.units < 0 ? "right_units" : left.blocks.some(isMinus) ? "left_blocks" : "right_blocks";
-    const added = (pan) => valueOf2(settled.blocks[pan].reduce((sum, block) => plus(sum, block.value), whole9(settled.units[pan])));
-    note("negative", { field, from: { left_units: left.units, right_units: right.units, minus_blocks: [...left.blocks, ...right.blocks].filter(isMinus).length }, to: { left_added: added("left"), right_added: added("right") }, reason: `a pan holds no minus weight: ${settled.text} added to both pans (${settledText(own)})` });
-  }
   if (question === "missing" && totalBoxes(own) > 1)
     note("several", { field: "question", from: { boxes: totalBoxes(own) }, to: { boxes: totalBoxes(own) }, reason: "more than one box: the answer is one box's value" });
   const unknown = anyUnknown(own);
@@ -19769,19 +19913,14 @@ function settle30(args, previous, lesson) {
 }
 var gcdOf = (a, b) => b ? gcdOf(b, a % b) : Math.abs(a) || 1;
 var lcmOf = (a, b) => a / gcdOf(a, b) * b;
-function settledText(args) {
-  const letter = letterOf(args);
-  const left = panArgs(args, "left"), right = panArgs(args, "right");
-  const { units, blocks } = settlement(args);
-  const written2 = `${panText(left, letter)} = ${panText(right, letter)}`;
-  const drawnPan = (pan, side) => panText({ ...pan, blocks: pan.blocks.filter((block) => !isMinus(block)) }, letter, [...units[side] ? [String(units[side])] : [], ...blocks[side].map((block) => block.text ?? "?")], Math.max(0, pan.units));
-  const drawn = `${drawnPan(left, "left")} = ${drawnPan(right, "right")}`;
-  return `${written2} drawn as ${drawn}`;
-}
 function limits30(args, frame, address) {
   const name = address.parameter.name;
   if (name === "reveal")
     return { type: "boolean" };
+  if (name === "step") {
+    const last = balanceStepList(args).length - 1;
+    return drawnQuestion(args) === "solve" && last > 0 ? { type: "integer", min: 0, max: last } : void 0;
+  }
   if (name === "value") {
     if (totalBoxes(args) === 0)
       return void 0;
@@ -19806,15 +19945,23 @@ function limits30(args, frame, address) {
 function lessonReach(args) {
   if (drawnQuestion(args) !== "solve" || anyUnknown(args))
     return { boxes: 0, units: 0, divides: false };
-  let walk = { ...args, taken_boxes: 0, taken_units: 0, divided: false };
-  const groups = groupsDivide(walk);
-  if (groups)
-    walk = { ...walk, divided: true };
-  const boxes = reach(walk, "taken_boxes");
-  walk = { ...walk, taken_boxes: boxes };
-  const units = reach(walk, "taken_units");
-  walk = { ...walk, taken_units: units };
-  return { boxes, units, divides: groups !== void 0 || divisor({ ...walk, divided: true }) !== void 0 };
+  const out = { boxes: 0, units: 0, divides: false };
+  const last = balanceStepList(args).length - 1;
+  for (let step = 0; step <= last; step += 1) {
+    let walk = { ...args, step, taken_boxes: 0, taken_units: 0, divided: false };
+    const state = balanceState(walk);
+    const groupsLeft = state.groups !== void 0 && !state.steps.slice(1, step + 1).some((entry) => entry.op?.kind === "divide" && entry.op.groups);
+    if (groupsLeft && state.added)
+      walk = { ...walk, divided: true };
+    const boxes = reach(walk, "taken_boxes");
+    walk = { ...walk, taken_boxes: boxes };
+    const units = reach(walk, "taken_units");
+    walk = { ...walk, taken_units: units };
+    out.boxes = Math.max(out.boxes, boxes);
+    out.units = Math.max(out.units, units);
+    out.divides ||= groupsLeft && state.added || divisor({ ...walk, divided: true }) !== void 0;
+  }
+  return out;
 }
 function tap3(args, _frame, piece) {
   const taps = balanceTaps(args);
@@ -19830,10 +19977,30 @@ function tap3(args, _frame, piece) {
   return void 0;
 }
 function dependents12(args, changed) {
-  const state = balanceState(args);
   const out = { ...args };
   const records = [];
-  const held2 = { taken_boxes: int(args.taken_boxes), taken_units: int(args.taken_units), divided: args.divided === true };
+  const last = balanceStepList(args).length - 1;
+  if (int(args.step) > last) {
+    out.step = last;
+    records.push({ field: "step", from: { step: int(args.step) }, to: { step: last }, reason: `this solve has ${last} step${last === 1 ? "" : "s"}: the last is drawn` });
+  }
+  if (changed === "step") {
+    if (valueSet(out)) {
+      records.push({ field: "value", from: { value: out.value }, to: { value: null }, reason: "a step shows the demonstration: the box's trial weight is cleared" });
+      delete out.value;
+    }
+    for (const name of ["taken_boxes", "taken_units"])
+      if (int(out[name])) {
+        records.push({ field: name, from: { [name]: int(out[name]) }, to: { [name]: 0 }, reason: "a step shows the demonstration: the learner's takes are cleared" });
+        out[name] = 0;
+      }
+    if (out.divided === true) {
+      records.push({ field: "divided", from: { divided: true }, to: { divided: false }, reason: "a step shows the demonstration: the learner's division is cleared" });
+      out.divided = false;
+    }
+  }
+  const state = balanceState(out);
+  const held2 = { taken_boxes: int(out.taken_boxes), taken_units: int(out.taken_units), divided: out.divided === true };
   for (const name of ["taken_boxes", "taken_units"]) {
     if (held2[name] === state[name])
       continue;
@@ -19876,45 +20043,7 @@ function solutionFactText(solution, letter, unit5) {
 }
 function balanceSteps(args) {
   const letter = letterOf(args);
-  const leftArgs = panArgs(args, "left"), rightArgs = panArgs(args, "right");
-  const settled = settlement(args);
-  const steps2 = [`${panText(leftArgs, letter)} = ${panText(rightArgs, letter)}`];
-  const l = totals(leftArgs), r = totals(rightArgs);
-  let L = { a: l.a, c: l.c }, R = { a: r.a, c: r.c };
-  const eq = () => `${linearText(L.a, L.c, letter)} = ${linearText(R.a, R.c, letter)}`;
-  if (settled.any) {
-    L = { a: L.a, c: plus(L.c, settled.total) };
-    R = { a: R.a, c: plus(R.c, settled.total) };
-    steps2.push(`add ${settled.text} to both pans: ${eq()}`);
-  }
-  const groups = groupsDivide(args);
-  if (groups) {
-    L = { a: L.a / groups, c: over2(L.c, groups) };
-    R = { a: R.a / groups, c: over2(R.c, groups) };
-    steps2.push(`divide both pans by ${groups}: ${eq()}`);
-  }
-  const boxes = Math.min(L.a, R.a);
-  if (boxes > 0) {
-    L = { ...L, a: L.a - boxes };
-    R = { ...R, a: R.a - boxes };
-    steps2.push(`take ${boxTerm(boxes, letter)} off both pans: ${eq()}`);
-  }
-  const weights = cmp(L.c, R.c) <= 0 ? L.c : R.c;
-  if (cmp(weights, ZERO2) > 0) {
-    L = { ...L, c: minus2(L.c, weights) };
-    R = { ...R, c: minus2(R.c, weights) };
-    steps2.push(`take ${exactText(weights)} off both pans: ${eq()}`);
-  }
-  for (const [mine, theirs] of [[L, R], [R, L]]) {
-    if (mine.a >= 2 && isZero2(mine.c) && theirs.a === 0) {
-      const n = mine.a;
-      mine.a = 1;
-      theirs.c = over2(theirs.c, n);
-      steps2.push(`divide both pans by ${n}: ${eq()}`);
-      break;
-    }
-  }
-  return steps2;
+  return balanceStepList(args).map((entry) => entry.op ? `${stepOpText(entry.op, letter)}: ${entry.equation}` : entry.equation);
 }
 function facts29(args, _frame) {
   const letter = letterOf(args);
@@ -19932,10 +20061,6 @@ function facts29(args, _frame) {
   });
   if (expanded.length)
     out.push({ name: "expanded", value: expanded.join("; "), text: expanded.join("; "), meaning: "a pan of equal groups written out: the boxes and unit weights are in each group" });
-  if (settlement(args).any) {
-    const text6 = `${settlement(args).text} added to both pans: ${settledText(args)}`;
-    out.push({ name: "settled", value: text6, text: text6, meaning: "a pan holds no minus weight: the same weight was added to both pans, a legal step that keeps the equation's solution" });
-  }
   if (question === "compare") {
     if (anyUnknown(args)) {
       const said = args.heavier;
@@ -19958,8 +20083,11 @@ function facts29(args, _frame) {
   const solution = balanceSolution(args);
   out.push({ name: "solution", value: solution.kind === "value" || solution.kind === "below" ? exactText(solution.value) : solution.kind, text: solutionFactText(solution, letter, unit5), meaning: question === "missing" ? `the value of one box (${letter}) that levels the pans` : `the solution: the value of ${letter} that levels the pans` });
   if (question === "solve" && solution.kind !== "unknown") {
-    const steps2 = balanceSteps(args);
-    out.push({ name: "steps", value: steps2.join("; "), text: steps2.join("; "), meaning: "the legal steps, each the same on both pans, from the equation as written" });
+    const state = balanceState(args);
+    const text6 = balanceSteps(args).map((step, k) => `step ${k}: ${step}`).join("; ");
+    out.push({ name: "steps", value: text6, text: text6, meaning: "the program's steps, each the same on both pans, from the equation as written: step draws the first ones (0: the pans as written), and the card writes the step it draws" });
+    const now = `step ${state.step} of ${state.steps.length - 1}`;
+    out.push({ name: "step", value: state.step, text: now, meaning: "the step the card draws now" });
   }
   return out;
 }
@@ -19967,7 +20095,11 @@ function valueText9(args, frame, address, value2) {
   const letter = letterOf(args);
   const name = address.parameter.name;
   if (name === "value")
-    return `${letter} = ${exactText(valueExact({ ...args, value: typeof value2 === "number" ? value2 : 0 }, frame))}`;
+    return typeof value2 !== "number" && drawnQuestion(args) !== "compare" ? `${letter} = ?` : `${letter} = ${exactText(valueExact({ ...args, value: typeof value2 === "number" ? value2 : 0 }, frame))}`;
+  if (name === "step") {
+    const k = int(value2);
+    return `${k} / ${balanceStepList(args).length - 1}`;
+  }
   if (name === "taken_units") {
     const k = int(value2);
     return k ? `\u2212${k}` : "0";
@@ -19998,6 +20130,7 @@ var BALANCE_COMPONENT = {
     taken_boxes: "\u4E24\u8FB9\u51CF\u53BB x",
     taken_units: "\u4E24\u8FB9\u51CF\u53BB",
     divided: "\u4E24\u8FB9\u540C\u9664",
+    step: "\u6B65\u9AA4",
     reveal: "\u5199\u51FA\u7B54\u6848"
   },
   valid: () => true,
@@ -20192,11 +20325,23 @@ function withoutKey(row, key) {
   return rest;
 }
 function parameterApplies(definition, args, parameter) {
+  const name = belongsToChoice(parameter);
+  if (!name)
+    return true;
+  const choice = definition.signature.find((candidate) => candidate.name === name);
+  return belongsToValues(parameter).includes(String(args[name] ?? choice?.default));
+}
+function parameterRequiredNow(definition, args, parameter) {
+  if (parameter.required)
+    return true;
   const when = parameter.required_when;
   if (!when)
-    return true;
+    return false;
   const choice = definition.signature.find((candidate) => candidate.name === when.parameter);
   return requiredWhenValues(when).includes(String(args[when.parameter] ?? choice?.default));
+}
+function writtenOnlyWhenText(parameter) {
+  return `'${parameter.name}' is written only when ${belongsToChoice(parameter)} is ${belongsToValues(parameter).join(" or ")}`;
 }
 function checkComponentArgs(definition, args, path, fail4 = throwing, omitted) {
   if (!args || typeof args !== "object" || Array.isArray(args))
@@ -20205,7 +20350,7 @@ function checkComponentArgs(definition, args, path, fail4 = throwing, omitted) {
   for (const parameter of definition.signature) {
     if (parameter.required || !isEmptyText(parameter, record11[parameter.name]))
       continue;
-    if (parameter.required_when && parameterApplies(definition, record11, parameter))
+    if (parameterRequiredNow(definition, record11, parameter))
       continue;
     omitted?.push(omission(parameter.name, record11[parameter.name]));
     record11 = withoutKey(record11, parameter.name);
@@ -20219,12 +20364,11 @@ function checkComponentArgs(definition, args, path, fail4 = throwing, omitted) {
   for (const parameter of definition.signature) {
     const value2 = record11[parameter.name];
     const when = parameter.required_when;
-    if (when) {
-      const applies = parameterApplies(definition, record11, parameter);
-      if (value2 === void 0 && applies)
+    if (when || parameter.optional_when) {
+      if (value2 === void 0 && when && parameterRequiredNow(definition, record11, parameter))
         fail4(`${path}/${parameter.name}`, `'${parameter.name}' is required when ${when.parameter} is ${requiredWhenText(when)}: ${parameter.meaning}`);
-      if (value2 !== void 0 && !applies)
-        fail4(`${path}/${parameter.name}`, `'${parameter.name}' is written only when ${when.parameter} is ${requiredWhenText(when)}`);
+      if (value2 !== void 0 && !parameterApplies(definition, record11, parameter))
+        fail4(`${path}/${parameter.name}`, writtenOnlyWhenText(parameter));
     }
     if (value2 === void 0) {
       if (parameter.required)
@@ -20371,7 +20515,7 @@ function heldValue(definition, args, address, value2) {
 function planLessonSet(definition, card, path, value2, fail4 = throwing) {
   const address = parameterAddress(definition.signature, card.args, path, "target", fail4);
   if (!parameterApplies(definition, card.args, address.parameter))
-    fail4("target", `'${address.parameter.name}' is written only when ${address.parameter.required_when.parameter} is ${requiredWhenText(address.parameter.required_when)}`);
+    fail4("target", writtenOnlyWhenText(address.parameter));
   checkValue(address.row?.field ?? address.parameter, value2, "value", fail4);
   let start = card.args;
   let followed = dependentsOf(definition, withWritten(definition, start, address, value2, fail4), path, start);
@@ -20465,7 +20609,7 @@ function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPO
     return { code: "parameter", reason: error.message };
   }
   if (!parameterApplies(definition, card.args, address.parameter))
-    return { code: "parameter", reason: `'${address.parameter.name}' is written only when ${address.parameter.required_when.parameter} is ${requiredWhenText(address.parameter.required_when)}` };
+    return { code: "parameter", reason: writtenOnlyWhenText(address.parameter) };
   try {
     checkValue(address.row?.field ?? address.parameter, value2, "value", throwing);
   } catch (error) {
@@ -28020,7 +28164,12 @@ var BALANCE_WORDS = {
   legend: "{letter}\uFF1A{label}",
   units: "\u4E24\u8FB9\u51CF1",
   boxes: "\u4E24\u8FB9\u51CF{letter}",
-  divide: "\u4E24\u8FB9\xF7{n}"
+  divide: "\u4E24\u8FB9\xF7{n}",
+  // The step's row (§20): which of the program's steps is drawn, its change and the pans after it.
+  stepStart: "\u6B65\u9AA4 0/{count}\uFF1A{equation}",
+  stepAdd: "\u6B65\u9AA4 {index}/{count}\uFF1A\u4E24\u8FB9\u52A0 {text}\uFF0C{equation}",
+  stepTake: "\u6B65\u9AA4 {index}/{count}\uFF1A\u4E24\u8FB9\u51CF\u53BB {text}\uFF0C{equation}",
+  stepDivide: "\u6B65\u9AA4 {index}/{count}\uFF1A\u4E24\u8FB9\xF7{n}\uFF0C{equation}"
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-view.js
@@ -30492,7 +30641,7 @@ var GUIDES = {
   "math/area_model@1": "\u9762\u79EF\u6A21\u578B\uFF1A\u4E00\u4E2A\u957F\u65B9\u5F62\uFF0C\u6309\u4E24\u4E2A\u56E0\u6570\u7684\u5404\u90E8\u5206\u5207\u6210\u51E0\u884C\u51E0\u5217\uFF0C\u6BCF\u4E00\u683C\u662F\u4E00\u4E2A\u90E8\u5206\u79EF\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Aproduct \u65F6\u4E24\u4E2A\u56E0\u6570\u90FD\u7ED9\u4E86\uFF0C\u95EE\u4E58\u79EF\uFF0Cside \u65F6\u9762\u79EF area \u548C\u4E00\u8FB9 first \u7ED9\u4E86\uFF0C\u95EE\u53E6\u4E00\u8FB9\uFF08\u6570\uFF1A\u4E00\u6761\u4E00\u6761\u7684\u90E8\u5206\u5546\uFF0C\u6709\u4F59\u6570\u65F6\u5199\u51FA\uFF1B\u5F0F\u5B50\uFF1A\u591A\u9879\u5F0F\u9664\u6CD5\uFF09\uFF0Cfactor \u65F6\u7ED9\u4E86\u4E00\u4E2A\u548C area\uFF0C\u95EE\u5B83\u7684\u56E0\u6570\uFF08\u63D0\u516C\u56E0\u6570\uFF0C\u4E8C\u6B21\u4E09\u9879\u5F0F\u5206\u89E3\u6210\u4E24\u4E2A\u4E00\u6B21\u5F0F\uFF09\uFF1Bfirst \u5C5E\u4E8E product \u548C side\uFF0Csecond \u53EA\u5C5E\u4E8E product\uFF0Carea \u5C5E\u4E8E side \u548C factor\uFF1B\u6BCF\u4E2A\u56E0\u6570\u6216\u548C\u5199\u6210\u51E0\u884C\uFF0C\u4E00\u884C\u4E00\u9879\uFF1Acoefficient \u662F\u7CFB\u6570\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0840\u30017\u30010.6\u30011/2\u3001-3\uFF09\uFF0Cx \u548C y \u662F\u8FD9\u4E00\u9879\u91CC x\u3001y \u7684\u6B21\u6570\uFF080 \u5230 2\uFF0C\u6CA1\u6709\u5C31\u4E0D\u5199\uFF09\uFF1A3x \u5199 {coefficient: 3, x: 1}\uFF0Cxy \u5199 {coefficient: 1, x: 1, y: 1}\uFF0C5 \u5199 {coefficient: 5}\uFF1B\u4E00\u4E2A\u56E0\u6570\u7684\u51E0\u90E8\u5206\u5C31\u662F\u51E0\u884C\uFF0840 + 7 \u5199\u4E24\u884C\uFF09\uFF0Csplit \u662F place_value \u65F6\u4E00\u4E2A\u6570\u5199\u4E00\u884C\uFF0C\u6309\u4F4D\u62C6\u5F00\uFF0847 \u62C6\u6210 40 + 7\uFF09\uFF1Bview \u662F tiles \u65F6\u753B\u6210\u5355\u4F4D\u6B63\u65B9\u5F62\u6216\u4EE3\u6570\u5757\uFF1B\u6BCF\u4E00\u683C\u5199\u90E8\u5206\u79EF\uFF0C\u957F\u65B9\u5F62\u4E0B\u9762\u5199\u603B\u6570\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u90E8\u5206\u79EF\u3001\u5408\u5E76\u540C\u7C7B\u9879\u3001\u603B\u6570\u3001\u53E6\u4E00\u8FB9\u548C\u56E0\u6570\uFF1B\u5B66\u751F\u53EF\u4EE5\u4E00\u683C\u4E00\u683C\u586B\u51FA\u90E8\u5206\u79EF\uFF0C\u4E24\u90E8\u5206\u7684\u6574\u6570\u56E0\u6570\u53EF\u4EE5\u6362\u4E00\u79CD\u62C6\u6CD5\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/fraction_product@1": "\u5206\u6570\u4E58\u5206\u6570\uFF1A\u5355\u4F4D\u6B63\u65B9\u5F62\u7AD6\u7740\u5207\u3001\u6A2A\u7740\u5207\uFF0C\u91CD\u53E0\u7684\u683C\u5B50\u662F\u4E24\u4E2A\u5206\u6570\u7684\u79EF\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Aproduct \u65F6\u4E24\u4E2A\u5206\u6570\u76F8\u4E58\uFF0C\u95EE\u79EF\uFF0Cshare \u65F6\u4E00\u4E2A\u5206\u6570\u5E73\u5206\u6210 parts \u4EFD\uFF0C\u95EE\u4E00\u4EFD\u662F\u6574\u4F53\u7684\u51E0\u5206\u4E4B\u51E0\uFF081/3 \xF7 4 = 1/12\uFF09\uFF1B\u5206\u6570\u5199\u6210\u6574\u6570\uFF1Afirst_numerator \u5206\u5B50\uFF0Cfirst_denominator \u5206\u6BCD\uFF081 \u5230 12\uFF09\uFF0Cfirst_whole \u5E26\u5206\u6570\u7684\u6574\u6570\u90E8\u5206\uFF080 \u5230 2\uFF09\uFF0C\u7B2C\u4E8C\u4E2A\u5206\u6570\u662F second_numerator\u3001second_denominator\u3001second_whole\uFF0C\u53EA\u5C5E\u4E8E product\uFF1Bparts \u53EA\u5C5E\u4E8E share\uFF082 \u5230 12\uFF09\uFF1Bview \u662F square\uFF08\u5355\u4F4D\u6B63\u65B9\u5F62\uFF09\u6216 bar\uFF08\u4E00\u6761\uFF0C\u4E00\u4E2A\u5206\u6570\u7684\u51E0\u5206\u4E4B\u51E0\uFF09\uFF1B\u5E26\u5206\u6570\u7528\u51E0\u4E2A\u5355\u4F4D\u6B63\u65B9\u5F62\uFF1B\u6B63\u65B9\u5F62\u4E0B\u9762\u5199\u51FA\u7B97\u5F0F\uFF0Creveal \u5173\u4E0A\u65F6\u79EF\u6216\u4E00\u4EFD\u7684\u5927\u5C0F\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u91CD\u53E0\u51E0\u683C\u3001\u6BCF\u683C\u591A\u5927\u3001\u79EF\u548C\u6700\u7B80\u5206\u6570\uFF1B\u5B66\u751F\u53EF\u4EE5\u6539\u4E24\u4E2A\u5206\u5B50\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5206\u5B50\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/algebra_tiles@1": "\u4EE3\u6570\u5757\uFF1Ax\xB2\u3001x \u548C 1 \u7684\u5757\uFF08\u6709 y \u65F6\u8FD8\u6709 y\u3001y\xB2 \u548C xy\uFF09\uFF0C\u8D1F\u7684\u662F\u7B2C\u4E8C\u79CD\u989C\u8272\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Acollect \u65F6\u4E00\u4E2A\u5F0F\u5B50\uFF0C\u5408\u5E76\u540C\u7C7B\u9879\uFF0Cadd \u65F6\u4E24\u4E2A\u5F0F\u5B50\u76F8\u52A0\uFF0Csubtract \u65F6\u7B2C\u4E00\u4E2A\u5F0F\u5B50\u51CF\u53BB\u7B2C\u4E8C\u4E2A\uFF1Bfirst \u662F\u7B2C\u4E00\u4E2A\u5F0F\u5B50\uFF0Csecond \u53EA\u5C5E\u4E8E add \u548C subtract\uFF1B\u5F0F\u5B50\u5199\u6210\u51E0\u884C\uFF0C\u4E00\u884C\u4E00\u9879\uFF1Acoefficient \u662F\u6574\u6570\u7CFB\u6570\uFF08-20 \u5230 20\uFF09\uFF0Cx \u548C y \u662F\u8FD9\u4E00\u9879\u91CC x\u3001y \u7684\u6B21\u6570\uFF080 \u5230 2\uFF0C\u6CA1\u6709\u5C31\u4E0D\u5199\uFF09\uFF1A3x \u5199 {coefficient: 3, x: 1}\uFF0C-5 \u5199 {coefficient: -5}\uFF1B\u540C\u7C7B\u9879\u53EF\u4EE5\u7167\u9898\u76EE\u5206\u51E0\u884C\u5199\uFF083x + 2 - x - 5 \u5199\u56DB\u884C\uFF09\uFF1B\u5757\u4E0B\u9762\u5199\u5316\u7B80\u7684\u5F0F\u5B50\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u628A\u5757\u4E00\u6B65\u4E00\u6B65\u653E\u597D\uFF1A\u540C\u7C7B\u7684\u653E\u5728\u4E00\u8D77\u3001\u53BB\u6389\u96F6\u5BF9\uFF08\u4E00\u6B63\u4E00\u8D1F\uFF09\uFF0C\u51CF\u6CD5\u7F3A\u5757\u65F6\u5148\u52A0\u96F6\u5BF9\uFF1B\u5B66\u751F\u53EF\u4EE5\u4E00\u6B65\u4E00\u6B65\u770B\uFF0C\u4E5F\u53EF\u4EE5\u6539 x \u7684\u957F\u5EA6\uFF0C\u770B x\xB2 \u548C 2x \u4E0D\u4E00\u6837\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
-  "math/balance@1": "\u5929\u5E73\uFF1A\u4E24\u4E2A\u79E4\u76D8\uFF0C\u4E0A\u9762\u653E\u672A\u77E5\u6570\u7684\u76D2\u5B50\u3001\u5355\u4F4D\u781D\u7801\u548C\u5E26\u6570\u7684\u781D\u7801\uFF0C\u4E24\u8FB9\u4E00\u6837\u91CD\u65F6\u6A2A\u6881\u662F\u5E73\u7684\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Acompare \u65F6\u4E24\u8FB9\u662F\u4E0D\u662F\u4E00\u6837\u91CD\uFF08\u7B49\u53F7\u5BF9\u4E0D\u5BF9\uFF09\uFF0C\u4E0D\u4E00\u6837\u65F6\u54EA\u8FB9\u91CD\uFF0Cmissing \u65F6\u4E00\u8FB9\u6709\u4E00\u4E2A\u76D2\u5B50\uFF0C\u95EE\u5B83\u662F\u51E0\uFF083 + 4 = \u25A1 + 2\uFF09\uFF0Csolve \u65F6\u4E00\u4E2A\u5B57\u6BCD\u7684\u65B9\u7A0B\uFF0C\u95EE\u5B83\u7684\u89E3\uFF1Bleft_boxes\u3001right_boxes \u662F\u4E24\u8FB9\uFF08\u6BCF\u4E00\u7EC4\u91CC\uFF09\u51E0\u4E2A\u76D2\u5B50\uFF0Cleft_units\u3001right_units \u662F\uFF08\u6BCF\u4E00\u7EC4\u91CC\uFF09\u51E0\u4E2A\u5355\u4F4D\u781D\u7801\uFF0Cleft_blocks\u3001right_blocks \u662F\u5E26\u6570\u7684\u781D\u7801\u6216\u4E1C\u897F\uFF08value \u662F\u5B83\u7684\u6570\u6216\u8D28\u91CF\uFF0C\u7167\u9898\u76EE\u5199\u6210\u6587\u5B57\uFF0Clabel \u662F\u540D\u5B57\uFF09\uFF0Cleft_groups\u3001right_groups \u662F\u8FD9\u4E00\u8FB9\u6709\u51E0\u4E2A\u76F8\u540C\u7684\u7EC4\uFF083(x + 2) \u5199\u6210 3 \u7EC4\uFF0C\u6BCF\u7EC4 1 \u4E2A\u76D2\u5B50\u30012 \u4E2A\u781D\u7801\uFF09\uFF1Bletter \u662F\u76D2\u5B50\u4E0A\u5199\u7684\u5B57\u6BCD\uFF08x\u3001y\u3001n\u3001a\u3001\u25A1\u3001?\uFF09\uFF0Cbox_label \u662F\u672A\u77E5\u7684\u4E1C\u897F\u7684\u540D\u5B57\uFF0Cunit \u662F\u6570\u540E\u9762\u7684\u5355\u4F4D\uFF08g\u3001kg\uFF09\uFF1B\u9898\u76EE\u91CC\u653E\u5728\u79E4\u76D8\u4E0A\u7684\u6BCF\u6837\u4E1C\u897F\uFF0C\u90FD\u662F\u5B83\u90A3\u8FB9 blocks \u91CC\u7684\u4E00\u4E2A\uFF0Clabel \u5199\u5B83\u7684\u540D\u5B57\uFF1B\u9898\u76EE\u53EA\u8BF4\u54EA\u4E2A\u91CD\u3001\u6CA1\u6709\u6570\u65F6\uFF0Cvalue \u4E0D\u5199\uFF0Cheavier \u5199\u54EA\u8FB9\u91CD\uFF08left\u3001right\u3001level\uFF09\uFF0Cheavier \u53EA\u8BF4\u4E24\u8FB9\u7684\u5173\u7CFB\uFF0C\u4E1C\u897F\u7167\u6837\u5199\u5728\u4E24\u8FB9\u7684 blocks \u91CC\uFF1B\u7B54\u6848\u5199\u5728\u5929\u5E73\u4E0B\u9762\uFF08x = 5/2\uFF0C\u25A1 = 5\uFF0C\u4E00\u6837\u91CD\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u4E24\u8FB9\u662F\u4E0D\u662F\u4E00\u6837\u91CD\u3001\u76D2\u5B50\u7684\u503C\u3001\u65B9\u7A0B\u7684\u89E3\uFF08\u6574\u6570\u3001\u5206\u6570\u3001\u6CA1\u6709\u89E3\u3001\u4EFB\u4F55\u6570\u90FD\u5BF9\uFF09\u548C\u6BCF\u4E00\u6B65\uFF1B\u5B66\u751F\u53EF\u4EE5\u6539\u76D2\u5B50\u7684\u91CD\u91CF\uFF0C\u770B\u5929\u5E73\u4EC0\u4E48\u65F6\u5019\u5E73\uFF0Csolve \u65F6\u4E24\u8FB9\u540C\u65F6\u62FF\u8D70\u4E00\u6837\u7684\u4E1C\u897F\u3001\u540C\u65F6\u9664\u4EE5\u4E00\u4E2A\u6570\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002"
+  "math/balance@1": "\u5929\u5E73\uFF1A\u4E24\u4E2A\u79E4\u76D8\uFF0C\u4E0A\u9762\u653E\u672A\u77E5\u6570\u7684\u76D2\u5B50\u3001\u5355\u4F4D\u781D\u7801\u548C\u5E26\u6570\u7684\u781D\u7801\uFF0C\u4E24\u8FB9\u4E00\u6837\u91CD\u65F6\u6A2A\u6881\u662F\u5E73\u7684\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Acompare \u65F6\u4E24\u8FB9\u662F\u4E0D\u662F\u4E00\u6837\u91CD\uFF08\u7B49\u53F7\u5BF9\u4E0D\u5BF9\uFF09\uFF0C\u4E0D\u4E00\u6837\u65F6\u54EA\u8FB9\u91CD\uFF0Ccompare_named \u65F6\u9898\u76EE\u6BD4\u8F83\u4E24\u6837\u6709\u540D\u5B57\u7684\u4E1C\u897F\uFF08\u4E00\u4E2A\u82F9\u679C\u548C\u4E00\u4E2A\u68A8\uFF09\uFF0Cleft_thing\u3001right_thing \u662F\u4E24\u8FB9\u7684\u4E1C\u897F\uFF0Cheavier \u5199\u9898\u76EE\u8BF4\u54EA\u8FB9\u91CD\uFF08left\u3001right\u3001level\uFF09\uFF0Cmissing \u65F6\u4E00\u8FB9\u6709\u4E00\u4E2A\u76D2\u5B50\uFF0C\u95EE\u5B83\u662F\u51E0\uFF083 + 4 = \u25A1 + 2\uFF09\uFF0Csolve \u65F6\u4E00\u4E2A\u5B57\u6BCD\u7684\u65B9\u7A0B\uFF0C\u95EE\u5B83\u7684\u89E3\uFF1Bleft_boxes\u3001right_boxes \u662F\u4E24\u8FB9\uFF08\u6BCF\u4E00\u7EC4\u91CC\uFF09\u51E0\u4E2A\u76D2\u5B50\uFF0Cleft_units\u3001right_units \u662F\uFF08\u6BCF\u4E00\u7EC4\u91CC\uFF09\u51E0\u4E2A\u5355\u4F4D\u781D\u7801\uFF0C\u51CF\u53F7\u5199\u6210\u8D1F\u6570\uFF08x \u2212 3 \u5199 \u22123\uFF09\uFF0Cleft_blocks\u3001right_blocks \u662F\u5E26\u6570\u7684\u781D\u7801\u6216\u4E1C\u897F\uFF08value \u662F\u5B83\u7684\u6570\u6216\u8D28\u91CF\uFF0C\u7167\u9898\u76EE\u5199\u6210\u6587\u5B57\uFF0Clabel \u662F\u540D\u5B57\uFF09\uFF0Cleft_groups\u3001right_groups \u662F\u8FD9\u4E00\u8FB9\u6709\u51E0\u4E2A\u76F8\u540C\u7684\u7EC4\uFF083(x + 2) \u5199\u6210 3 \u7EC4\uFF0C\u6BCF\u7EC4 1 \u4E2A\u76D2\u5B50\u30012 \u4E2A\u781D\u7801\uFF09\uFF1Bletter \u662F\u76D2\u5B50\u4E0A\u5199\u7684\u5B57\u6BCD\uFF08x\u3001y\u3001n\u3001a\u3001\u25A1\u3001?\uFF09\uFF0Cbox_label \u662F\u672A\u77E5\u7684\u4E1C\u897F\u7684\u540D\u5B57\uFF0Cunit \u662F\u6570\u540E\u9762\u7684\u5355\u4F4D\uFF08g\u3001kg\uFF09\uFF1B\u8D1F\u6570\u7167\u5199\uFF0C\u753B\u6210\u5F80\u4E0A\u63D0\u7684\u781D\u7801\uFF1B\u7B54\u6848\u5199\u5728\u5929\u5E73\u4E0B\u9762\uFF08x = 5/2\uFF0C\u25A1 = 5\uFF0C\u4E00\u6837\u91CD\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u4E24\u8FB9\u662F\u4E0D\u662F\u4E00\u6837\u91CD\u3001\u76D2\u5B50\u7684\u503C\u3001\u65B9\u7A0B\u7684\u89E3\uFF08\u6574\u6570\u3001\u5206\u6570\u3001\u6CA1\u6709\u89E3\u3001\u4EFB\u4F55\u6570\u90FD\u5BF9\uFF09\u548C\u89E3\u65B9\u7A0B\u7684\u6BCF\u4E00\u6B65\uFF0Cstep \u753B\u51FA\u524D\u51E0\u6B65\uFF080 \u662F\u7167\u5199\u7684\u79E4\u76D8\uFF0C\u6BCF\u4E00\u6B65\u4E24\u8FB9\u505A\u4E00\u6837\u7684\u4E8B\uFF0C\u5361\u7247\u4E0A\u5199\u51FA\u8FD9\u4E00\u6B65\uFF09\uFF0Cfacts \u5199\u51FA\u6BCF\u4E00\u6B65\uFF1B\u5B66\u751F\u53EF\u4EE5\u6539\u76D2\u5B50\u7684\u91CD\u91CF\uFF0C\u770B\u5929\u5E73\u4EC0\u4E48\u65F6\u5019\u5E73\uFF0C\u4E5F\u53EF\u4EE5\u81EA\u5DF1\u4E00\u6B65\u4E00\u6B65\u505A\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8 step \u548C\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002"
 };
 function routeBEnabled(value2) {
   return value2?.trim() !== "0";
@@ -30584,11 +30733,19 @@ function parameterText(parameter, times4 = {}) {
   const exact2 = times4[parameter.name] === "time" ? TIME_TEXT : times4[parameter.name] === "duration" ? DURATION_TEXT : EXACT_TEXT;
   const facts30 = [
     parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type === "exact" ? exact2 : parameter.type === "text" && allowed.max_length ? `text of at most ${allowed.max_length} characters` : parameter.type,
-    parameter.required ? "required" : parameter.required_when ? `required when ${parameter.required_when.parameter} is ${requiredWhenText(parameter.required_when)}, and belongs to ${requiredWhenValues(parameter.required_when).length > 1 ? "those values" : "that value"} only` : "optional",
+    belongsText(parameter),
     parameter.access === "adjustable" ? "the lesson can change it" : ""
   ].filter(Boolean).join(", ");
   const fields = parameter.rows ? `; each: ${parameter.rows.fields.filter((field) => !field.program).map((field) => `${field.name} (${parameterText(field)})`).join("; ")}` : "";
   return `${parameter.meaning} [${facts30}]${fields}`;
+}
+function belongsText(parameter) {
+  if (parameter.required) return "required";
+  const when = parameter.required_when, also = parameter.optional_when;
+  if (when && !also) return `required when ${when.parameter} is ${requiredWhenText(when)}, and belongs to ${requiredWhenValues(when).length > 1 ? "those values" : "that value"} only`;
+  if (when && also) return `required when ${when.parameter} is ${requiredWhenText(when)}; optional when it is ${also.in.join(" or ")}`;
+  if (also) return `optional, only when ${also.parameter} is ${also.in.join(" or ")}`;
+  return "optional";
 }
 function routeBGuidance(capability2) {
   const signature = componentSignature(routeBDefinition(capability2));
@@ -30604,15 +30761,19 @@ function controlKind(parameter, times4 = {}) {
 function routeBControlsText(capability2) {
   const times4 = ROUTE_B_TIME_TEXT[capability2] ?? {};
   const meaningOf = (parameter) => parameter.program ? `${parameter.meaning.replace(/^the program's: /u, "")} ` : "";
-  const entries = [];
+  const entries = [], targets = [];
   for (const parameter of routeBDefinition(capability2).signature) {
     if (parameter.type === "rows") {
       for (const field of parameter.rows?.fields ?? []) {
         if (field.access === "adjustable") entries.push(`${parameter.name}.rN.${field.name}: ${meaningOf(field)}[${controlKind(field)}]`);
       }
-    } else if (parameter.access === "adjustable") entries.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times4)}]`);
+    } else if (parameter.access === "adjustable" && !parameter.model) entries.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times4)}]`);
+    else if (parameter.access === "adjustable" && parameter.model === "target") targets.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times4)}]`);
   }
-  return entries.join(" | ");
+  return entries.join(" | ") + (targets.length ? ` Practice targets only, never a set: ${targets.join(" | ")}` : "");
+}
+function modelSets(definition, path) {
+  return !definition.signature.find((parameter) => parameter.name === path.split(".")[0])?.model;
 }
 function parameterSchema(parameter) {
   switch (parameter.type) {
@@ -30651,10 +30812,7 @@ function routeBParameterSets(capability2) {
   const signature = modelSignature(capability2);
   const conditional = signature.filter((parameter) => parameter.required_when);
   const boxRule = signature.find((parameter) => parameter.at_least_one);
-  if (boxRule) {
-    if (conditional.length) throw new Error(`${capability2}: at_least_one and required_when in one signature`);
-    return { choice: boxRule.name, sets: atLeastOneSets(signature, boxRule) };
-  }
+  if (boxRule) return { choice: boxRule.name, sets: atLeastOneSets(signature, boxRule) };
   if (!conditional.length) return void 0;
   const choices = new Set(conditional.map((parameter) => parameter.required_when.parameter));
   const choice = signature.find((parameter) => choices.has(parameter.name));
@@ -30673,17 +30831,28 @@ function routeBParameterSets(capability2) {
 }
 function atLeastOneSets(signature, choice) {
   const rule = choice.at_least_one;
-  const parameters3 = signature.map((parameter) => parameter.name);
-  const required = signature.filter((parameter) => parameter.required).map((parameter) => parameter.name);
+  const belongs = (values) => signature.filter((parameter) => {
+    const all2 = belongsToValues(parameter);
+    return !all2 || values.every((value2) => all2.includes(value2));
+  });
+  const requiredOf = (values) => belongs(values).filter((parameter) => parameter.required || parameter.required_when && values.every((value2) => requiredWhenValues(parameter.required_when).includes(value2))).map((parameter) => parameter.name);
+  const parameters3 = belongs(rule.values).map((parameter) => parameter.name);
+  const required = requiredOf(rule.values);
   const allowedOf = (name) => {
     const parameter = signature.find((each) => each.name === name);
     const values = parameter?.allowed?.values;
     if (parameter?.type !== "integer" || !values) throw new Error(`${name}: at_least_one names an integer parameter with values`);
     return [...values];
   };
-  const others = (choice.allowed?.choices ?? []).filter((value2) => !rule.values.includes(value2));
+  const others = [];
+  for (const value2 of (choice.allowed?.choices ?? []).filter((each) => !rule.values.includes(each))) {
+    const names = belongs([value2]).map((parameter) => parameter.name), needed = requiredOf([value2]);
+    const same = others.find((set2) => JSON.stringify(set2.parameters) === JSON.stringify(names) && JSON.stringify(set2.required) === JSON.stringify(needed));
+    if (same) same.values.push(value2);
+    else others.push({ values: [value2], parameters: names, required: needed });
+  }
   return [
-    ...others.length ? [{ values: others, parameters: parameters3, required }] : [],
+    ...others,
     ...rule.parameters.map((name, index) => ({
       values: [...rule.values],
       parameters: parameters3,
@@ -30775,6 +30944,7 @@ function routeBSetAddressesByField(capabilities) {
       Array.from({ length: Number(parameter.allowed?.max_rows ?? 0) }, (_unused, index) => ({ name: `r${index + 1}` }))
     ]));
     for (const { path } of adjustableAddresses(definition, rows)) {
+      if (!modelSets(definition, path)) continue;
       const type = routeBParameterType(capability2, path);
       if (!type) continue;
       const field = ROUTE_B_VALUE_FIELDS[type];
@@ -30803,7 +30973,7 @@ function routeBLearnerRange(capability2, card) {
       for (const row of rows) for (const field of parameter.rows?.fields ?? []) {
         if (field.access === "adjustable" && row.name) paths.push(`${parameter.name}.${row.name}.${field.name}`);
       }
-    } else if (parameter.access === "adjustable") paths.push(parameter.name);
+    } else if (parameter.access === "adjustable" && parameter.model !== "none") paths.push(parameter.name);
   }
   const range2 = {};
   for (const path of paths) {
@@ -30826,7 +30996,7 @@ function routeBEarlierFieldsOfSet(capability2, written2, merged) {
   const sets = routeBParameterSets(capability2);
   const value2 = sets ? merged[sets.choice] : void 0;
   if (!sets || typeof value2 !== "string" || !sets.sets.some((set2) => set2.values.includes(value2))) return written2;
-  const other = new Set(routeBDefinition(capability2).signature.filter((parameter) => parameter.required_when && !requiredWhenValues(parameter.required_when).includes(value2)).map((parameter) => parameter.name));
+  const other = new Set(routeBDefinition(capability2).signature.filter((parameter) => belongsToValues(parameter) && !belongsToValues(parameter).includes(value2)).map((parameter) => parameter.name));
   return Object.fromEntries(Object.entries(written2).filter(([name]) => !other.has(name)));
 }
 
@@ -38861,6 +39031,8 @@ function compileLessonPlan(value2, options = {}) {
           }
           const type = routeBParameterType(entry.capability, item.parameter);
           if (!type) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
+          const model = routeBDefinition(entry.capability).signature.find((parameter) => parameter.name === String(item.parameter).split(".")[0])?.model;
+          if (model) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' of ${ROUTE_B_NAMES[entry.capability]} is ${model === "target" ? "a practice target only" : "the learner's alone"}, never a lesson's set`, entry.capability);
           const field = ROUTE_B_VALUE_FIELDS[type];
           const read8 = routeBWrittenAt(type, item);
           const value3 = read8.value;
@@ -39065,6 +39237,10 @@ function compileLessonPlan(value2, options = {}) {
         const type = routeBParameterType(entry.capability, activity.parameter);
         if (!type) {
           leaveOut("component_target_parameter", `'${activity.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the learner can set`);
+          return;
+        }
+        if (routeBDefinition(entry.capability).signature.find((parameter) => parameter.name === activity.parameter.split(".")[0])?.model === "none") {
+          leaveOut("component_target_parameter", `'${activity.parameter}' of ${ROUTE_B_NAMES[entry.capability]} is the learner's alone, not a practice target`);
           return;
         }
         const field = ROUTE_B_VALUE_FIELDS[type];

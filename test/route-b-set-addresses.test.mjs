@@ -49,12 +49,16 @@ function fieldsOf(component) {
   }));
 }
 
-/** OLL's controls of a card on rows r1 to each list's limit. */
+/**
+ * OLL's controls of a card a lesson's set may name, on rows r1 to each list's limit: every adjustable address but those
+ * OLL keeps from the model (`model`, decision 0042 §20: the balance's value, takes and division).
+ */
 function controls(component) {
   const definition = definitionOf(component);
   const rows = Object.fromEntries(definition.signature.filter((parameter) => parameter.type === "rows")
     .map((parameter) => [parameter.name, Array.from({ length: parameter.allowed.max_rows }, (_unused, index) => ({ name: `r${index + 1}` }))]));
-  return adjustableAddresses(definition, rows).map(({ path }) => path);
+  return adjustableAddresses(definition, rows).map(({ path }) => path)
+    .filter((path) => !definition.signature.find((parameter) => parameter.name === path.split(".")[0])?.model);
 }
 
 test("each route B card alone: the first request's sets name exactly its controls, never a parameter fixed at the call", () => {
@@ -108,11 +112,13 @@ test("typed sets: each card alone, every address in the branch of its own field,
       }
     }
   }
-  // The step-1 replies' two sets cannot be written: the balance's value with no value, divided with a number.
+  // The balance (OLL decision 0042 §20): a set names step or reveal only; the value, the takes and the division none.
   const balance = compileSets(api.buildLessonPlanBootstrapJsonSchema(1, ["math/balance@1"]));
-  assert.equal(balance({ course_visual: 1, parameter: "value" }), false);
-  assert.equal(balance({ course_visual: 1, parameter: "divided", number: { mantissa: 3, scale: 0 } }), false);
-  assert.equal(balance({ course_visual: 1, parameter: "divided", on: true }), true);
+  assert.equal(balance({ course_visual: 1, parameter: "step", number: { mantissa: 2, scale: 0 } }), true);
+  assert.equal(balance({ course_visual: 1, parameter: "reveal", on: false }), true);
+  for (const [parameter, field] of [["value", "number"], ["taken_units", "number"], ["taken_boxes", "number"], ["divided", "on"]]) {
+    assert.equal(balance({ course_visual: 1, parameter, [field]: field === "on" ? true : { mantissa: 3, scale: 0 } }), false, parameter);
+  }
 });
 
 // An address two components give different types: in each type's branch when both are offered, so each card's own

@@ -2,7 +2,7 @@
 // calls and sets, Coach checks them against each component's signature (OLL's own, the one source) and passes them to
 // OLL unchanged. A lesson whose Jev top scorer is a route B component uses this protocol; LEARNING_COACH_ROUTE_B=0 offers
 // none of it, and every request is as before.
-import { FIRST_PARTY_COMPONENTS, adjustableAddresses, componentCardFacts, componentSignature, parameterLimits, requiredWhenText, requiredWhenValues, type ComponentCardState, type ComponentDefinition, type ComponentParameter } from "octos-lesson-language";
+import { FIRST_PARTY_COMPONENTS, adjustableAddresses, belongsToValues, componentCardFacts, componentSignature, parameterLimits, requiredWhenText, requiredWhenValues, type ComponentCardState, type ComponentDefinition, type ComponentParameter } from "octos-lesson-language";
 
 /**
  * The route B components Coach offers, by OLL id and major version: the two pilots, the data-chart family (Phase 2B-1,
@@ -99,7 +99,7 @@ const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "math/area_model@1": "面积模型：一个长方形，按两个因数的各部分切成几行几列，每一格是一个部分积；question 写题目问的是什么：product 时两个因数都给了，问乘积，side 时面积 area 和一边 first 给了，问另一边（数：一条一条的部分商，有余数时写出；式子：多项式除法），factor 时给了一个和 area，问它的因数（提公因数，二次三项式分解成两个一次式）；first 属于 product 和 side，second 只属于 product，area 属于 side 和 factor；每个因数或和写成几行，一行一项：coefficient 是系数，照题目写出的样子写成文字（40、7、0.6、1/2、-3），x 和 y 是这一项里 x、y 的次数（0 到 2，没有就不写）：3x 写 {coefficient: 3, x: 1}，xy 写 {coefficient: 1, x: 1, y: 1}，5 写 {coefficient: 5}；一个因数的几部分就是几行（40 + 7 写两行），split 是 place_value 时一个数写一行，按位拆开（47 拆成 40 + 7）；view 是 tiles 时画成单位正方形或代数块；每一格写部分积，长方形下面写总数，reveal 关上时写成「?」（reveal 默认打开）；程序算出每个部分积、合并同类项、总数、另一边和因数；学生可以一格一格填出部分积，两部分的整数因数可以换一种拆法；课中可以改变是否写出答案。",
   "math/fraction_product@1": "分数乘分数：单位正方形竖着切、横着切，重叠的格子是两个分数的积；question 写题目问的是什么：product 时两个分数相乘，问积，share 时一个分数平分成 parts 份，问一份是整体的几分之几（1/3 ÷ 4 = 1/12）；分数写成整数：first_numerator 分子，first_denominator 分母（1 到 12），first_whole 带分数的整数部分（0 到 2），第二个分数是 second_numerator、second_denominator、second_whole，只属于 product；parts 只属于 share（2 到 12）；view 是 square（单位正方形）或 bar（一条，一个分数的几分之几）；带分数用几个单位正方形；正方形下面写出算式，reveal 关上时积或一份的大小写成「?」（reveal 默认打开）；程序算出重叠几格、每格多大、积和最简分数；学生可以改两个分子；课中可以改变分子，或是否写出答案。",
   "math/algebra_tiles@1": "代数块：x²、x 和 1 的块（有 y 时还有 y、y² 和 xy），负的是第二种颜色；question 写题目问的是什么：collect 时一个式子，合并同类项，add 时两个式子相加，subtract 时第一个式子减去第二个；first 是第一个式子，second 只属于 add 和 subtract；式子写成几行，一行一项：coefficient 是整数系数（-20 到 20），x 和 y 是这一项里 x、y 的次数（0 到 2，没有就不写）：3x 写 {coefficient: 3, x: 1}，-5 写 {coefficient: -5}；同类项可以照题目分几行写（3x + 2 - x - 5 写四行）；块下面写化简的式子，reveal 关上时写成「?」（reveal 默认打开）；程序把块一步一步放好：同类的放在一起、去掉零对（一正一负），减法缺块时先加零对；学生可以一步一步看，也可以改 x 的长度，看 x² 和 2x 不一样；课中可以改变是否写出答案。",
-  "math/balance@1": "天平：两个秤盘，上面放未知数的盒子、单位砝码和带数的砝码，两边一样重时横梁是平的；question 写题目问的是什么：compare 时两边是不是一样重（等号对不对），不一样时哪边重，missing 时一边有一个盒子，问它是几（3 + 4 = □ + 2），solve 时一个字母的方程，问它的解；left_boxes、right_boxes 是两边（每一组里）几个盒子，left_units、right_units 是（每一组里）几个单位砝码，left_blocks、right_blocks 是带数的砝码或东西（value 是它的数或质量，照题目写成文字，label 是名字），left_groups、right_groups 是这一边有几个相同的组（3(x + 2) 写成 3 组，每组 1 个盒子、2 个砝码）；letter 是盒子上写的字母（x、y、n、a、□、?），box_label 是未知的东西的名字，unit 是数后面的单位（g、kg）；题目里放在秤盘上的每样东西，都是它那边 blocks 里的一个，label 写它的名字；题目只说哪个重、没有数时，value 不写，heavier 写哪边重（left、right、level），heavier 只说两边的关系，东西照样写在两边的 blocks 里；答案写在天平下面（x = 5/2，□ = 5，一样重），reveal 关上时写成「?」（reveal 默认打开）；程序算出两边是不是一样重、盒子的值、方程的解（整数、分数、没有解、任何数都对）和每一步；学生可以改盒子的重量，看天平什么时候平，solve 时两边同时拿走一样的东西、同时除以一个数；课中可以改变是否写出答案。",
+  "math/balance@1": "天平：两个秤盘，上面放未知数的盒子、单位砝码和带数的砝码，两边一样重时横梁是平的；question 写题目问的是什么：compare 时两边是不是一样重（等号对不对），不一样时哪边重，compare_named 时题目比较两样有名字的东西（一个苹果和一个梨），left_thing、right_thing 是两边的东西，heavier 写题目说哪边重（left、right、level），missing 时一边有一个盒子，问它是几（3 + 4 = □ + 2），solve 时一个字母的方程，问它的解；left_boxes、right_boxes 是两边（每一组里）几个盒子，left_units、right_units 是（每一组里）几个单位砝码，减号写成负数（x − 3 写 −3），left_blocks、right_blocks 是带数的砝码或东西（value 是它的数或质量，照题目写成文字，label 是名字），left_groups、right_groups 是这一边有几个相同的组（3(x + 2) 写成 3 组，每组 1 个盒子、2 个砝码）；letter 是盒子上写的字母（x、y、n、a、□、?），box_label 是未知的东西的名字，unit 是数后面的单位（g、kg）；负数照写，画成往上提的砝码；答案写在天平下面（x = 5/2，□ = 5，一样重），reveal 关上时写成「?」（reveal 默认打开）；程序算出两边是不是一样重、盒子的值、方程的解（整数、分数、没有解、任何数都对）和解方程的每一步，step 画出前几步（0 是照写的秤盘，每一步两边做一样的事，卡片上写出这一步），facts 写出每一步；学生可以改盒子的重量，看天平什么时候平，也可以自己一步一步做；课中可以改变 step 和是否写出答案。",
 };
 
 /**
@@ -240,11 +240,24 @@ function parameterText(parameter: ComponentParameter, times: Readonly<Record<str
     parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number"
       : parameter.type === "boolean" ? "true or false" : parameter.type === "exact" ? exact
         : parameter.type === "text" && allowed.max_length ? `text of at most ${allowed.max_length} characters` : parameter.type,
-    parameter.required ? "required" : parameter.required_when ? `required when ${parameter.required_when.parameter} is ${requiredWhenText(parameter.required_when)}, and belongs to ${requiredWhenValues(parameter.required_when).length > 1 ? "those values" : "that value"} only` : "optional",
+    belongsText(parameter),
     parameter.access === "adjustable" ? "the lesson can change it" : "",
   ].filter(Boolean).join(", ");
   const fields = parameter.rows ? `; each: ${parameter.rows.fields.filter((field) => !field.program).map((field) => `${field.name} (${parameterText(field)})`).join("; ")}` : "";
   return `${parameter.meaning} [${facts}]${fields}`;
+}
+
+/**
+ * Whether a parameter is required, and with which values of its choice it is written (`required_when`; `optional_when`,
+ * OLL decision 0042 §20: the balance's pans' fields belong to compare, missing and solve, compare_named has its own).
+ */
+function belongsText(parameter: ComponentParameter): string {
+  if (parameter.required) return "required";
+  const when = parameter.required_when, also = parameter.optional_when;
+  if (when && !also) return `required when ${when.parameter} is ${requiredWhenText(when)}, and belongs to ${requiredWhenValues(when).length > 1 ? "those values" : "that value"} only`;
+  if (when && also) return `required when ${when.parameter} is ${requiredWhenText(when)}; optional when it is ${also.in.join(" or ")}`;
+  if (also) return `optional, only when ${also.parameter} is ${also.in.join(" or ")}`;
+  return "optional";
 }
 
 /** The component's guide, then each parameter with its meaning, from OLL's signature (question 10: option 16(a)). */
@@ -274,15 +287,22 @@ function controlKind(parameter: ComponentParameter, times: Readonly<Record<strin
 export function routeBControlsText(capability: RouteBComponent): string {
   const times = ROUTE_B_TIME_TEXT[capability] ?? {};
   const meaningOf = (parameter: ComponentParameter) => (parameter.program ? `${parameter.meaning.replace(/^the program's: /u, "")} ` : "");
-  const entries: string[] = [];
+  const entries: string[] = [], targets: string[] = [];
   for (const parameter of routeBDefinition(capability).signature) {
     if (parameter.type === "rows") {
       for (const field of parameter.rows?.fields ?? []) {
         if (field.access === "adjustable") entries.push(`${parameter.name}.rN.${field.name}: ${meaningOf(field)}[${controlKind(field)}]`);
       }
-    } else if (parameter.access === "adjustable") entries.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times)}]`);
+    } else if (parameter.access === "adjustable" && !parameter.model) entries.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times)}]`);
+    // A practice target only (OLL decision 0042 §20: the balance's value): told apart; the learner's alone: never told.
+    else if (parameter.access === "adjustable" && parameter.model === "target") targets.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times)}]`);
   }
-  return entries.join(" | ");
+  return entries.join(" | ") + (targets.length ? ` Practice targets only, never a set: ${targets.join(" | ")}` : "");
+}
+
+/** Whether a lesson's set may name this address (`model` absent, OLL decision 0042 §20): its top parameter decides. */
+function modelSets(definition: ComponentDefinition, path: string): boolean {
+  return !definition.signature.find((parameter) => parameter.name === path.split(".")[0])?.model;
 }
 
 /** A parameter's provider schema, from its signature: types, and a text's length (OLL refuses a longer label, unit or
@@ -330,10 +350,7 @@ export function routeBParameterSets(capability: RouteBComponent): { choice: stri
   const signature = modelSignature(capability);
   const conditional = signature.filter((parameter) => parameter.required_when);
   const boxRule = signature.find((parameter) => parameter.at_least_one);
-  if (boxRule) {
-    if (conditional.length) throw new Error(`${capability}: at_least_one and required_when in one signature`);
-    return { choice: boxRule.name, sets: atLeastOneSets(signature, boxRule) };
-  }
+  if (boxRule) return { choice: boxRule.name, sets: atLeastOneSets(signature, boxRule) };
   if (!conditional.length) return undefined;
   const choices = new Set(conditional.map((parameter) => parameter.required_when!.parameter));
   const choice = signature.find((parameter) => choices.has(parameter.name));
@@ -371,17 +388,33 @@ export interface RouteBParameterSet {
  */
 function atLeastOneSets(signature: readonly ComponentParameter[], choice: ComponentParameter): RouteBParameterSet[] {
   const rule = choice.at_least_one!;
-  const parameters = signature.map((parameter) => parameter.name);
-  const required = signature.filter((parameter) => parameter.required).map((parameter) => parameter.name);
+  // The parameters written with these values of the choice, and the required ones (OLL decision 0042 §20: the balance's
+  // pans' fields with compare, missing and solve; compare_named's own three with it). A parameter with no
+  // `required_when` or `optional_when` belongs to every value, as before.
+  const belongs = (values: readonly string[]) => signature.filter((parameter) => {
+    const all = belongsToValues(parameter);
+    return !all || values.every((value) => all.includes(value));
+  });
+  const requiredOf = (values: readonly string[]) => belongs(values).filter((parameter) => parameter.required
+    || (parameter.required_when && values.every((value) => requiredWhenValues(parameter.required_when!).includes(value)))).map((parameter) => parameter.name);
+  const parameters = belongs(rule.values).map((parameter) => parameter.name);
+  const required = requiredOf(rule.values);
   const allowedOf = (name: string): number[] => {
     const parameter = signature.find((each) => each.name === name);
     const values = parameter?.allowed?.values;
     if (parameter?.type !== "integer" || !values) throw new Error(`${name}: at_least_one names an integer parameter with values`);
     return [...values];
   };
-  const others = (choice.allowed?.choices ?? []).filter((value) => !rule.values.includes(value));
+  // The choice's other values, one branch for each run of values that take the same parameters (the balance: compare;
+  // compare_named), so no branch offers a field its values refuse.
+  const others: RouteBParameterSet[] = [];
+  for (const value of (choice.allowed?.choices ?? []).filter((each) => !rule.values.includes(each))) {
+    const names = belongs([value]).map((parameter) => parameter.name), needed = requiredOf([value]);
+    const same = others.find((set) => JSON.stringify(set.parameters) === JSON.stringify(names) && JSON.stringify(set.required) === JSON.stringify(needed));
+    if (same) same.values.push(value); else others.push({ values: [value], parameters: names, required: needed });
+  }
   return [
-    ...(others.length ? [{ values: others, parameters, required }] : []),
+    ...others,
     ...rule.parameters.map((name, index) => ({
       values: [...rule.values], parameters, required,
       counts: Object.fromEntries([
@@ -515,7 +548,7 @@ export function routeBSetAddresses(capabilities: readonly unknown[]): string[] {
     // OLL's own list of a card's controls, on rows r1 to each list's limit.
     const rows = Object.fromEntries(definition.signature.filter((parameter) => parameter.type === "rows").map((parameter) => [parameter.name,
       Array.from({ length: Number((parameter.allowed as { max_rows?: number } | undefined)?.max_rows ?? 0) }, (_unused, index) => ({ name: `r${index + 1}` }))]));
-    for (const { path } of adjustableAddresses(definition, rows as Parameters<typeof adjustableAddresses>[1])) addresses.add(path);
+    for (const { path } of adjustableAddresses(definition, rows as Parameters<typeof adjustableAddresses>[1])) if (modelSets(definition, path)) addresses.add(path);
   }
   return [...addresses];
 }
@@ -535,6 +568,7 @@ export function routeBSetAddressesByField(capabilities: readonly unknown[]): Par
     const rows = Object.fromEntries(definition.signature.filter((parameter) => parameter.type === "rows").map((parameter) => [parameter.name,
       Array.from({ length: Number((parameter.allowed as { max_rows?: number } | undefined)?.max_rows ?? 0) }, (_unused, index) => ({ name: `r${index + 1}` }))]));
     for (const { path } of adjustableAddresses(definition, rows as Parameters<typeof adjustableAddresses>[1])) {
+      if (!modelSets(definition, path)) continue;
       const type = routeBParameterType(capability, path);
       if (!type) continue;
       const field = ROUTE_B_VALUE_FIELDS[type];
@@ -581,7 +615,7 @@ export function routeBLearnerRange(capability: RouteBComponent, card: ComponentC
       for (const row of rows) for (const field of parameter.rows?.fields ?? []) {
         if (field.access === "adjustable" && row.name) paths.push(`${parameter.name}.${row.name}.${field.name}`);
       }
-    } else if (parameter.access === "adjustable") paths.push(parameter.name);
+    } else if (parameter.access === "adjustable" && parameter.model !== "none") paths.push(parameter.name);
   }
   const range: Record<string, unknown> = {};
   for (const path of paths) {
@@ -620,6 +654,6 @@ export function routeBEarlierFieldsOfSet(capability: unknown, written: Record<st
   const value = sets ? merged[sets.choice] : undefined;
   if (!sets || typeof value !== "string" || !sets.sets.some((set) => set.values.includes(value))) return written;
   const other = new Set(routeBDefinition(capability).signature
-    .filter((parameter) => parameter.required_when && !requiredWhenValues(parameter.required_when).includes(value)).map((parameter) => parameter.name));
+    .filter((parameter) => belongsToValues(parameter) && !belongsToValues(parameter)!.includes(value)).map((parameter) => parameter.name));
   return Object.fromEntries(Object.entries(written).filter(([name]) => !other.has(name)));
 }
