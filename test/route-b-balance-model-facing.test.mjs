@@ -99,3 +99,10 @@ test("practice: a target on the box's weight is kept; one on a take is left out 
   const tasks = row.prefixes?.at(-1)?.task_objects ?? [];
   assert.ok(tasks.some((task) => task.completion?.parameter === "value" && task.completion.value === 5), "the value target is a task");
 });
+
+test("Coach's own balance line says compare_named is for named things with no weight given, as OLL's meaning does (owner 2026-12-13, N3 (a))", () => {
+  const text = api.routeBGuidance(BA);
+  assert.match(text, /compare_named 时题目比较两样有名字、题目没有给重量的东西（一个苹果和一个梨；给了重量的用 compare）/u);
+  const meaning = definition.signature.find((each) => each.name === "question").meaning;
+  assert.match(meaning, /compare_named \(two named things whose weights the question does not give, one on each pan, and which the question says is heavier; when a weight is given, compare\)/u);
+});
