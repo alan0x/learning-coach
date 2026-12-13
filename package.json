@@ -19,7 +19,7 @@
     "postinstall": "node scripts/apply-oll-runtime-patch.mjs"
   },
   "dependencies": {
-    "octos-lesson-language": "git+https://github.com/alan0x/octos-lesson-language.git#794a126a130495f4a80cd000bf08f6e24566ed67"
+    "octos-lesson-language": "git+https://github.com/alan0x/octos-lesson-language.git#261e63cda1d02bdc8883444fca2432f9df959adf"
   },
   "devDependencies": {
     "ajv": "^8.20.0",

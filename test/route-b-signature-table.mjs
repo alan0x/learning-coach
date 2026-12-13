@@ -132,7 +132,8 @@ export function combinations(definition, { values = {}, base: baseOf = () => ({}
       .filter((each) => each.type === "text" && each.allowed?.max_length);
     const longest = structuredClone(base);
     for (const text of texts) {
-      if (text.list) longest[text.list] = (longest[text.list] ?? []).map((row) => ({ ...row, [text.name]: "W".repeat(text.allowed.max_length) }));
+      // A list the base leaves out stays out (sample_space's third stage, OLL 0043: an empty list is under its fewest rows).
+      if (text.list) { if (longest[text.list]) longest[text.list] = longest[text.list].map((row) => ({ ...row, [text.name]: "W".repeat(text.allowed.max_length) })); }
       else longest[text.name] = "W".repeat(text.allowed.max_length);
     }
     out[`${set.name}longest_text`] = longest;

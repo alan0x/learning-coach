@@ -278,6 +278,8 @@ test("Jev's lines are OLL's own, after every earlier line, no longer than 200 ch
 test("every free-table row and generated combination reaches a compiled lesson; only empty required content is refused, by name, and asked once more", () => {
   const refused = [...REFUSED.keys()];
   console.log(JSON.stringify({ rows: SINGLE.length, refused: REFUSED.size, names: refused }));
+  // The only refusal (decision 0043 §6): empty required content, chance's compare with no rows of device 2.
+  assert.deepEqual(refused.map((name) => name.replace(/^.*?:/u, "")), ["question_compare"]);
   for (const { name, component } of SINGLE) {
     const row = TABLE[name];
     assert.ok(!row.error, `${name}: ${row.error?.message}`);

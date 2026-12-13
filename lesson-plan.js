@@ -21783,7 +21783,7 @@ function limits33(args, _frame, address) {
   if (name === "placed")
     return { type: "integer", min: 0, max: itemCount(args), disabled: sortHidden(args) };
   if (name === "labels")
-    return { type: "boolean", disabled: questionOf12(args) !== "rule" };
+    return { type: "boolean", disabled: questionOf12(args) !== "rule" || args.reveal !== false };
   return void 0;
 }
 function dependents14(args) {
