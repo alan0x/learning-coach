@@ -18399,7 +18399,7 @@ function panParameters(pan) {
       allowed: { min_rows: 0, max_rows: BALANCE_LIMITS.blocks },
       access: "hidden",
       rows: { fields: [
-        { name: "value", meaning: "its weight, as the question writes it (50, 2.5, 1/2, 1 3/4); a subtraction in the equation is a minus number (2x \u2212 1.5: \u22121.5); left out when the question does not give it", type: "exact", required: false, allowed: { min: -BALANCE_LIMITS.block, max: BALANCE_LIMITS.block }, access: "hidden" },
+        { name: "value", meaning: "its weight, as the question writes it (50, 2.5, 1/2); a subtraction in the equation is a minus number (2x \u2212 1.5: \u22121.5); left out when the question does not give it", type: "exact", required: false, allowed: { min: -BALANCE_LIMITS.block, max: BALANCE_LIMITS.block }, access: "hidden" },
         { name: "label", meaning: "what it is (apple, a bag of rice)", type: "text", required: false, allowed: { max_length: 24 }, access: "hidden" },
         // The program's (a §17 item, as the number line's points): the unit the number was written on, so 0.5 stays 0.5
         // and 1/2 stays 1/2 on the card.
@@ -18412,7 +18412,7 @@ function panParameters(pan) {
 var SIGNATURE30 = [
   {
     name: "question",
-    meaning: "what the question asks: compare (whether the pans are level, or which is heavier: is the equation true), compare_named (two named things, one on each pan, and which the question says is heavier), missing (one box on a pan, its value asked: 3 + 4 = \u25A1 + 2) or solve (an equation in one letter: its solution, by the same step on both pans)",
+    meaning: "what the question asks: compare (whether the pans are level, or which is heavier: is the equation true), compare_named (two named things whose weights the question does not give, one on each pan, and which the question says is heavier; when a weight is given, compare), missing (one box on a pan, its value asked: 3 + 4 = \u25A1 + 2) or solve (an equation in one letter: its solution, by the same step on both pans)",
     type: "choice",
     required: true,
     allowed: { choices: QUESTIONS9 },
@@ -18899,7 +18899,7 @@ function stepPicture(state, letter) {
     ...op ? { op: op.kind === "add" ? { kind: "add", text: op.text } : op.kind === "divide" ? { kind: "divide", n: op.by } : op.kind === "take_boxes" ? { kind: "take", text: boxTerm(op.k, letter) } : { kind: "take", text: exactText(op.w) } } : {}
   };
 }
-var HOW_TO2 = "write the number as the question writes it, such as 50, 2.5, 1/2 or 1 3/4 (its unit goes in 'unit')";
+var HOW_TO2 = "write the number as the question writes it, such as 50, 2.5 or 1/2 (its unit goes in 'unit')";
 function readBlock(raw) {
   let read8 = readWrittenNumber(raw);
   if ("problem" in read8) {
