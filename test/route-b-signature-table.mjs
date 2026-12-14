@@ -49,7 +49,9 @@ function rowAt(parameter, index) {
   const at = (field) => (field.allowed?.values ? field.allowed.values[index % field.allowed.values.length] : 3 + index);
   // A required text or choice as the schema writes it (OLL decision 0043: outcome, item, set and category labels, a
   // set's rule): a text its name and place, a choice its options in turn. Before 0043 no required row field was either.
+  // A required true-or-false (chance's event, OLL 0043 §19, owner 2026-12-14): the first row true, the rest false.
   const value = (field) => (field.name === "of" ? 1 : field.type === "exact" ? String(3 + index)
+    : field.type === "boolean" ? index === 0
     : field.type === "text" ? `${field.name} ${index + 1}` : field.type === "choice" ? field.allowed.choices[index % field.allowed.choices.length] : at(field));
   return Object.fromEntries(parameter.rows.fields.filter((field) => field.required).map((field) => [field.name, value(field)]));
 }

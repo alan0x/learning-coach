@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { FIRST_PARTY_COMPONENTS, callComponent, componentCardFacts } from "octos-lesson-language";
-import { MATH_COMPONENT_LINES } from "octos-lesson-language/plugin-math";
+import { MATH_COMPONENT_LINES, chanceInEvent } from "octos-lesson-language/plugin-math";
 import { BAR, barArgs, create, keyed as keyedCreate, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
 import { combinations, providerArgs } from "./route-b-signature-table.mjs";
 import { ROUTE_B_JEV_LINES } from "../scripts/eval-math-expressiveness.mjs";
@@ -22,7 +22,14 @@ const definitionOf = (component) => FIRST_PARTY_COMPONENTS.find((each) => `${eac
 const featureOf = (component) => api.ROUTE_B_NAMES[component];
 const PRACTICE = { answer_activities: [] };
 const keyed = (position, component, parameters) => keyedCreate(position, featureOf(component), parameters);
-const written = (component, args) => providerArgs(definitionOf(component), args);
+// Every chance outcome states event (OLL 0043 §19, owner 2026-12-14). The table's rows written before leave it out where it
+// is false (marked) or where the rule decides; this writes it as the model now must.
+const stated = (args) => {
+  if (!Array.isArray(args?.outcomes)) return args;
+  const marked = args.condition === undefined || args.condition === "marked";
+  return { ...args, outcomes: args.outcomes.map((row) => ("event" in row ? row : { ...row, event: marked ? false : chanceInEvent(args, { number: row.number }) })) };
+};
+const written = (component, args) => providerArgs(definitionOf(component), component === CH ? stated(args) : args);
 const die = (marked = []) => [1, 2, 3, 4, 5, 6].map((number) => ({ label: String(number), number, ...(marked.includes(number) ? { event: true } : {}) }));
 const coin = (marked) => [{ label: "H", ...(marked === "H" ? { event: true } : {}) }, { label: "T", ...(marked === "T" ? { event: true } : {}) }];
 
@@ -111,7 +118,7 @@ for (const component of NEW) {
   for (const [name, args] of Object.entries(combinations(definitionOf(component), { base: BASE[component] }))) SINGLE.push({ name: `${featureOf(component)}:${name}`, component, args });
   for (const [name, args] of Object.entries(NAMED[component])) SINGLE.push({ name: `${featureOf(component)}:named:${name}`, component, args });
 }
-const refusal = ({ component, args }) => { try { callComponent({ component, args }); return undefined; } catch (error) { return error.message; } };
+const refusal = ({ component, args }) => { try { callComponent({ component, args: component === CH ? stated(args) : args }); return undefined; } catch (error) { return error.message; } };
 
 const FIXED = {
   [CH]: NAMED[CH].die_even,
@@ -253,6 +260,8 @@ test("the request schemas: one object each (no branch), references as per-row ma
   assert.deepEqual(chance.required, ["question", "device", "outcomes"]);
   const outcome = chance.properties.outcomes.items;
   assert.deepEqual(Object.keys(outcome.properties), ["label", "colour", "number", "count", "event", "device", "drawn"]);
+  // Every outcome states event (OLL 0043 §19, owner 2026-12-14): the schema requires it beside the label.
+  assert.deepEqual(outcome.required, ["label", "event"]);
   assert.deepEqual(outcome.properties.label, { type: "string", maxLength: 24 });
   assert.deepEqual([outcome.properties.number, outcome.properties.event, outcome.properties.device], [{ type: "integer" }, { type: "boolean" }, { type: "integer", enum: [1, 2] }]);
   assert.deepEqual(chance.properties.condition.enum, ["marked", "even", "odd", "prime", "at_least", "at_most", "more_than", "less_than", "equal", "multiple_of"]);

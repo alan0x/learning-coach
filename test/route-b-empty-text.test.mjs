@@ -51,7 +51,7 @@ const EXTRA = {
   "math/area_model@1": [{ question: "product", first: [{ coefficient: "40" }, { coefficient: "7" }], second: [{ coefficient: "20" }, { coefficient: "3" }] }],
   "math/algebra_tiles@1": [{ question: "collect", first: [{ coefficient: 3, x: 1 }, { coefficient: 2 }] }],
   // Probability and sets (OLL decision 0043): a device, two stages, two sets, a table.
-  "math/chance@1": [{ question: "probability", device: "coin", outcomes: [{ label: "H", event: true }, { label: "T" }], title: "A coin" }],
+  "math/chance@1": [{ question: "probability", device: "coin", outcomes: [{ label: "H", event: true }, { label: "T", event: false }], title: "A coin" }],
   "math/sample_space@1": [{ question: "count", first: [{ label: "H" }, { label: "T" }], second: [{ label: "H" }, { label: "T" }], title: "Two coins" }],
   "math/venn@1": [{ question: "sort", sets: [{ label: "Even", rule: "even" }], items: [{ label: "2", number: 2 }, { label: "3", number: 3 }], title: "Even numbers" }],
   "math/two_way@1": [{ question: "missing", rows: [{ label: "A", first: 1, second: 2 }, { label: "B", first: 3, second: 4 }], columns: [{ label: "x" }, { label: "y" }], title: "A table" }],
