@@ -4653,11 +4653,13 @@ export async function generateLessonPlanWithModel(
     }
     return undefined;
   };
-  // A section's route B create refused for a field OLL requires that it left out (owner 2026-12-14, 1(B): a provider that
-  // does not hold to the schema; any section, section 1 asked again included, and after another refusal was repaired):
-  // the fields it lacks are asked for alone (`askVisualParameters`), at most once per create, and only those fields are
-  // merged into it, so a field it wrote is never overwritten. The section is then compiled again. Not a repair attempt;
-  // false when nothing was asked or the reply did not give the field, and the section goes on to its repairs as before.
+  // A section's route B create refused for a field OLL requires beyond the schema it was written to, which it left out
+  // (owner 2026-12-14, 1(B): a sample space's or two-way table's join, from a provider that does not hold to the schema;
+  // any section, section 1 asked again included, and after another refusal was repaired): those fields are asked for
+  // alone (`askVisualParameters`), at most once per create, and only they are merged into it, so a field it wrote is never
+  // overwritten. The section is then compiled again. Not a repair attempt; false when nothing was asked or the reply did
+  // not give the field, and the section goes on to its repairs as before. A schema field left out is not asked here: it
+  // may be written where Coach does not read it (a component's name as the key), or belong to another question's set.
   const requestMissingCreateFields = async (error: unknown, section: number): Promise<boolean> => {
     if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !outline) return false;
     const field = /\.content\.parameters\.([A-Za-z_]+)(?:[.[]|$)/u.exec(error.path ?? "")?.[1];
@@ -4677,7 +4679,7 @@ export async function generateLessonPlanWithModel(
     }));
     const atMoment = lacking.length > 1 ? lacking.filter((each) => each.moment === site.moment) : lacking;
     const found = atMoment.length === 1 ? atMoment[0]! : undefined;
-    if (!found || askedCreates.has(found.action)) return false;
+    if (!found || askedCreates.has(found.action) || !onlyBeyondSchema(capability, found.written, found.missing)) return false;
     askedCreates.add(found.action);
     const { action, content, written, missing, moment } = found;
     const visuals = (outline.course_visuals ?? []).flatMap((visual, index) => (visual.create_section === section && visual.capability === capability ? [index + 1] : []));

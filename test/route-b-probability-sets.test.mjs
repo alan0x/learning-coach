@@ -178,6 +178,9 @@ const TABLE = runScenarios([
       // The parameters request answered without join: the section is asked once more, as before.
       { name: `join_omitted_later_unanswered:${featureOf(component)}`, keep_requests: true, offered: [BAR, component],
         replies: { bootstrap: laterBootstrap, section_2: [laterSection(args), laterSection({ ...args, join: "or" })], visual_parameters: [{ parameters: written(component, args) }] } },
+      // A schema field left out (columns, with join written): not asked for alone; the section is asked once more, as before.
+      ...(component === TW ? [{ name: "schema_field_omitted_later:two_way", keep_requests: true, offered: [BAR, component],
+        replies: { bootstrap: laterBootstrap, section_2: [laterSection((({ columns: _c, ...rest }) => ({ ...rest, join: "or" }))(args)), laterSection({ ...args, join: "or" })], visual_parameters: [{ parameters: written(component, { ...args, join: "or" }) }] } }] : []),
       // Never answered: one parameters request per create, every section reply a repair attempt; the card goes after them.
       { name: `join_omitted_later_never:${featureOf(component)}`, keep_requests: true, offered: [BAR, component], attempts: 3,
         replies: { bootstrap: laterBootstrap, section_2: [laterSection(args), laterSection(args), laterSection(args), { moments: [moment("Without the picture.")] }], visual_parameters: [{ parameters: written(component, args) }] } },
@@ -448,6 +451,11 @@ test("join left out where it decides the event: section 1 asks for join alone, o
     assert.ok(never.adjustments.some((each) => each.kind === "visual_removed" && each.reason === "visual_limits_after_retries"), component);
   }
   assert.equal(TABLE["join_omitted:sample_space"].writes.at(-1).args.join, "or");
+  // Only fields OLL requires beyond the schema are asked for alone: a schema field left out costs a section re-ask.
+  const schemaField = TABLE["schema_field_omitted_later:two_way"];
+  assert.ok(!schemaField.error, schemaField.error?.message);
+  assert.deepEqual(schemaField.calls.filter((call) => call !== "practice_2"), ["lesson-plan-bootstrap", "section_2", "section_2"]);
+  assert.equal(schemaField.writes.at(-1).args.join, "or");
   // TW04's shape: rows refused first (join not asked then), section 1 asked again without join: join alone, once.
   const rows = TABLE["join_omitted_after_rows:two_way"];
   assert.ok(!rows.error, rows.error?.message);

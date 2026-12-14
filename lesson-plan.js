@@ -46866,7 +46866,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     }));
     const atMoment = lacking.length > 1 ? lacking.filter((each) => each.moment === site.moment) : lacking;
     const found = atMoment.length === 1 ? atMoment[0] : void 0;
-    if (!found || askedCreates.has(found.action)) return false;
+    if (!found || askedCreates.has(found.action) || !onlyBeyondSchema(capability2, found.written, found.missing)) return false;
     askedCreates.add(found.action);
     const { action, content, written: written2, missing, moment } = found;
     const visuals = (outline.course_visuals ?? []).flatMap((visual, index) => visual.create_section === section && visual.capability === capability2 ? [index + 1] : []);
