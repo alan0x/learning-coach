@@ -19831,7 +19831,7 @@ function required(args) {
   if (!sampleSpaceJoinDecides(args))
     return [];
   const stages = sampleSpaceMarkedStages(args).map((stage2) => STAGES[stage2 - 1]).join(", ");
-  return [{ parameter: "join", reason: `the ${stages} stages carry event marks, so the event is and (each of them marked) or or (any one of them marked)` }];
+  return [{ parameter: "join", recorded: "and", reason: `the ${stages} stages carry event marks, so the event is and (each of them marked) or or (any one of them marked)` }];
 }
 var gcd6 = (a, b) => {
   a = Math.abs(a);
@@ -21399,7 +21399,7 @@ function twoWayJoinDecides(args) {
   return questionOf13(args) !== "missing" && marked(rowsOf13(args), "event").some(Boolean) && marked(columnsOf(args), "event").some(Boolean);
 }
 function required2(args) {
-  return twoWayJoinDecides(args) ? [{ parameter: "join", reason: "a row and a column both carry event marks, so the event is and (the cells in both) or or (the cells in either)" }] : [];
+  return twoWayJoinDecides(args) ? [{ parameter: "join", recorded: "and", reason: "a row and a column both carry event marks, so the event is and (the cells in both) or or (the cells in either)" }] : [];
 }
 function twoWayEventWords(args) {
   const not = args.not === true;

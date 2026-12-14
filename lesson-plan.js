@@ -20758,7 +20758,7 @@ function required(args) {
   if (!sampleSpaceJoinDecides(args))
     return [];
   const stages = sampleSpaceMarkedStages(args).map((stage2) => STAGES[stage2 - 1]).join(", ");
-  return [{ parameter: "join", reason: `the ${stages} stages carry event marks, so the event is and (each of them marked) or or (any one of them marked)` }];
+  return [{ parameter: "join", recorded: "and", reason: `the ${stages} stages carry event marks, so the event is and (each of them marked) or or (any one of them marked)` }];
 }
 var gcd7 = (a, b) => {
   a = Math.abs(a);
@@ -22326,7 +22326,7 @@ function twoWayJoinDecides(args) {
   return questionOf13(args) !== "missing" && marked(rowsOf13(args), "event").some(Boolean) && marked(columnsOf(args), "event").some(Boolean);
 }
 function required2(args) {
-  return twoWayJoinDecides(args) ? [{ parameter: "join", reason: "a row and a column both carry event marks, so the event is and (the cells in both) or or (the cells in either)" }] : [];
+  return twoWayJoinDecides(args) ? [{ parameter: "join", recorded: "and", reason: "a row and a column both carry event marks, so the event is and (the cells in both) or or (the cells in either)" }] : [];
 }
 function twoWayEventWords(args) {
   const not = args.not === true;
@@ -22763,7 +22763,7 @@ function parameterRequiredNow(definition, args, parameter) {
 function writtenOnlyWhenText(parameter) {
   return `'${parameter.name}' is written only when ${belongsToChoice(parameter)} is ${belongsToValues(parameter).join(" or ")}`;
 }
-function checkComponentArgs(definition, args, path, fail4 = throwing, omitted) {
+function checkComponentArgs(definition, args, path, fail4 = throwing, omitted, options = {}) {
   if (!args || typeof args !== "object" || Array.isArray(args))
     fail4(path, "The arguments are an object");
   let record11 = args;
@@ -22813,6 +22813,10 @@ function checkComponentArgs(definition, args, path, fail4 = throwing, omitted) {
   for (const need of definition.required?.(checked) ?? []) {
     if (checked[need.parameter] !== void 0)
       continue;
+    if (options.recorded && need.recorded !== void 0) {
+      checked[need.parameter] = structuredClone(need.recorded);
+      continue;
+    }
     const parameter = definition.signature.find((each) => each.name === need.parameter);
     fail4(`${path}/${need.parameter}`, `'${need.parameter}' is required here: ${need.reason}${parameter ? `; ${parameter.meaning}` : ""}`);
   }
@@ -22901,11 +22905,11 @@ function adjustableAddresses(definition, args) {
 function dependentsOf(definition, args, changed, previous) {
   return definition.dependents?.(args, changed, previous) ?? { args, records: [] };
 }
-function callComponent(content, path = "content", fail4 = throwing, components) {
+function callComponent(content, path = "content", fail4 = throwing, components, options = {}) {
   const definition = componentDefinition(content.component, `${path}/component`, fail4, components);
   const omitted = [];
-  const checked = checkComponentArgs(definition, content.args, `${path}/args`, fail4, omitted);
-  const read8 = definition.written ? checkComponentArgs(definition, definition.written.read(checked, fail4, `${path}/args`), `${path}/args`, fail4) : checked;
+  const checked = checkComponentArgs(definition, content.args, `${path}/args`, fail4, omitted, options);
+  const read8 = definition.written ? checkComponentArgs(definition, definition.written.read(checked, fail4, `${path}/args`), `${path}/args`, fail4, void 0, options) : checked;
   const followed = dependentsOf(definition, read8, void 0);
   const args = followed.args;
   const settled = definition.settle(args, void 0, args);
@@ -27391,7 +27395,7 @@ function applyCanonicalAction(state, action) {
     if (anchor && !state.nodes[anchor] && !state.groups[anchor])
       fail("OLL_REFERENCE_NOT_FOUND", "action.node.placement.anchor", `Anchor '${anchor}' not found`);
     const node = structuredClone(action.node);
-    node.content = node.kind === COMPONENT_KIND ? callComponent(node.content, "action.node.content", (path, message) => fail("OLL_INVALID_EVENT", path, message)) : evaluateContentBindings(node.content, bindingValues(state));
+    node.content = node.kind === COMPONENT_KIND ? callComponent(node.content, "action.node.content", (path, message) => fail("OLL_INVALID_EVENT", path, message), void 0, { recorded: true }) : evaluateContentBindings(node.content, bindingValues(state));
     state.nodes[action.node.id] = node;
     if (action.node.placement?.relation === "replaces") {
       const replaced = state.nodes[anchor];

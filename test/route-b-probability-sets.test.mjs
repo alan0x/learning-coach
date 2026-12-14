@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { FIRST_PARTY_COMPONENTS, callComponent, componentCardFacts } from "octos-lesson-language";
+import { FIRST_PARTY_COMPONENTS, callComponent, componentCardFacts, normalizeAuthoringLesson, reduceCanonicalEvents } from "octos-lesson-language";
 import { MATH_COMPONENT_LINES, chanceInEvent } from "octos-lesson-language/plugin-math";
 import { BAR, barArgs, create, keyed as keyedCreate, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
 import { combinations, providerArgs } from "./route-b-signature-table.mjs";
@@ -400,6 +400,27 @@ test("join left out where it decides the event: section 1 asks for join alone, o
     assert.equal(factsOf(later.writes.at(-1).args).event_in_words, component === SS ? "first: H or second: H" : "Piano or Violin", component);
   }
   assert.equal(TABLE["join_omitted:sample_space"].writes.at(-1).args.join, "or");
+});
+
+test("join stays required for every new card: Coach's compile of a saved reply refuses it; only OLL's playback of recorded events reads it as and", () => {
+  for (const component of [SS, TW]) {
+    // A saved first reply run again (the join_omitted row): its compile is refused, so the parameters request is asked.
+    const first = TABLE[`join_omitted:${featureOf(component)}`];
+    assert.ok(first.calls.includes("visual_parameters"), `${component}: the saved reply is refused at compile`);
+    // The same plan compiled without the repair: refused by name (validate and normalize, before any playback).
+    const lesson = { dsl: "octos.lesson", version: "0.1", profile: "authoring", lesson: { mode: "explain", language: "en-US", title: "J", goals: ["L"] },
+      steps: [{ key: "s", purpose: "L", beats: [{ key: "b", say: "x", actions: [{ do: "write", as: "card", kind: "component", role: "main_visual", content: { component, args: JOIN_OMITTED[component] }, place: { relation: "new_region" } }] }] }],
+      close: { summary: "d", focus: ["card"] } };
+    const host = { lessonId: "recorded", boardId: "b", baseRevision: 0, regionIntent: "new_topic" };
+    assert.throws(() => normalizeAuthoringLesson(lesson, host), /'join' is required here/u, `${component}: a new lesson`);
+    // Recorded events of the same card drawn with and, join taken out (a lesson recorded before it was required): played back as and.
+    const withJoin = structuredClone(lesson);
+    withJoin.steps[0].beats[0].actions[0].content.args = { ...JOIN_OMITTED[component], join: "and" };
+    const events = JSON.parse(JSON.stringify(normalizeAuthoringLesson(withJoin, host)), (key, value) => (key === "args" && value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).filter(([name]) => name !== "join")) : value));
+    assert.ok(!JSON.stringify(events).includes('"join":'), component);
+    const card = Object.values(reduceCanonicalEvents(events).nodes).find((node) => node.kind === "component");
+    assert.equal(card.content.args.join, "and", `${component}: played back as and`);
+  }
 });
 
 test("the parameters request answered without join again: refused by name, the section asked once more, then the card as written", () => {
