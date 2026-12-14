@@ -400,8 +400,12 @@ test("every offer of up to three route B components keeps every first request wi
   // 30 alone, 435 pairs, 4,060 triples. The largest with one of them is 11,574 B (the area model with unit_bars and the
   // coins), 257 B over the largest without, 11,317 B (unit_bars, the coins and the clock), and under the budget
   // (handoff phase2b7/2b7a-checks/schema-bytes.txt; Phase 2B-6b's largest with a new card was 11,211 B).
-  assert.equal(api.ROUTE_B_COMPONENTS.length, 30);
-  assert.equal(offers.length, 30 + 435 + 4060);
+  assert.equal(api.ROUTE_B_COMPONENTS.length, 34);
+  // Thirty-four since Phase 2B-7b (chance, sample_space, venn and two_way, OLL decision 0043): 34 alone, 561 pairs, 5,984
+  // triples. The largest with one of them is 13,031 B (sample_space with the balance and unit_bars), under the largest without,
+  // 13,744 B (unit_bars, the clock and the balance), which is the largest here (handoff phase2b7/2b7b-checks/
+  // schema-bytes-v6.txt, every request variant).
+  assert.equal(offers.length, 34 + 561 + 5984);
   assert.equal(api.COMPONENT_PICK_MAX, 3);
   let largest = { bytes: 0 };
   const over = [];

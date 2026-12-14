@@ -276,7 +276,7 @@ const TABLE = runScenarios([
 // --- Tests ---------------------------------------------------------------------------------------------------------
 test("the number line family: four components joined to route B after the fraction models, each read from its Jev line, each with a guide naming no control", () => {
   assert.deepEqual(api.ROUTE_B_COMPONENTS.slice(16, 20), NEW);
-  assert.equal(api.ROUTE_B_COMPONENTS.length, 30);
+  assert.equal(api.ROUTE_B_COMPONENTS.length, 34);
   assert.deepEqual(NEW.map(featureOf), ["number_line_steps", "number_line_skips", "number_line_points", "number_line_names"]);
   for (const component of NEW) {
     assert.ok(definitionOf(component), component);

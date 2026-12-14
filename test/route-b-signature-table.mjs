@@ -47,7 +47,13 @@ export function providerArgs(definition, args) {
 function rowAt(parameter, index) {
   // A whole number with only some values (coins' value, OLL 0040 §17.20) takes them in order; others 3, 4, 5 …
   const at = (field) => (field.allowed?.values ? field.allowed.values[index % field.allowed.values.length] : 3 + index);
-  return Object.fromEntries(parameter.rows.fields.filter((field) => field.required).map((field) => [field.name, field.name === "of" ? 1 : field.type === "exact" ? String(3 + index) : at(field)]));
+  // A required text or choice as the schema writes it (OLL decision 0043: outcome, item, set and category labels, a
+  // set's rule): a text its name and place, a choice its options in turn. Before 0043 no required row field was either.
+  // A required true-or-false (chance's event, OLL 0043 §19, owner 2026-12-14): the first row true, the rest false.
+  const value = (field) => (field.name === "of" ? 1 : field.type === "exact" ? String(3 + index)
+    : field.type === "boolean" ? index === 0
+    : field.type === "text" ? `${field.name} ${index + 1}` : field.type === "choice" ? field.allowed.choices[index % field.allowed.choices.length] : at(field));
+  return Object.fromEntries(parameter.rows.fields.filter((field) => field.required).map((field) => [field.name, value(field)]));
 }
 /** A list's default rows without their names, as the model writes them. */
 function defaultRows(parameter) {
@@ -128,7 +134,8 @@ export function combinations(definition, { values = {}, base: baseOf = () => ({}
       .filter((each) => each.type === "text" && each.allowed?.max_length);
     const longest = structuredClone(base);
     for (const text of texts) {
-      if (text.list) longest[text.list] = (longest[text.list] ?? []).map((row) => ({ ...row, [text.name]: "W".repeat(text.allowed.max_length) }));
+      // A list the base leaves out stays out (sample_space's third stage, OLL 0043: an empty list is under its fewest rows).
+      if (text.list) { if (longest[text.list]) longest[text.list] = longest[text.list].map((row) => ({ ...row, [text.name]: "W".repeat(text.allowed.max_length) })); }
       else longest[text.name] = "W".repeat(text.allowed.max_length);
     }
     out[`${set.name}longest_text`] = longest;

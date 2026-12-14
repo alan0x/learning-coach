@@ -31,7 +31,9 @@ test("every route B text input with an OLL length states it in its schema and it
   // The free list (handoff text-limits-2026-12-11/LIST.md) counted 45 such inputs in 22 components; Phase 2B-6b's
   // measuring tools add 6 (the ruler's label, second_label and title, the scale's title, the protractor's name and title).
   // The balance's compare_named adds 2 (left_thing, right_thing; OLL decision 0042 §20).
-  assert.equal(stated, 61);
+  // Probability and sets add 12 (OLL decision 0043): chance's outcome label and title; sample_space's three stages'
+  // labels and title; venn's set label, item label and title; two_way's row label, column label and title.
+  assert.equal(stated, 73);
 });
 
 test("a component's other parameters keep their schema: no length on a number, choice or written number", () => {

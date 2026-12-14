@@ -57,8 +57,14 @@ function controls(component) {
   const definition = definitionOf(component);
   const rows = Object.fromEntries(definition.signature.filter((parameter) => parameter.type === "rows")
     .map((parameter) => [parameter.name, Array.from({ length: parameter.allowed.max_rows }, (_unused, index) => ({ name: `r${index + 1}` }))]));
-  return adjustableAddresses(definition, rows).map(({ path }) => path)
-    .filter((path) => !definition.signature.find((parameter) => parameter.name === path.split(".")[0])?.model);
+  // A row's field the learner alone changes (`model` on the field, decision 0043 §8: chance's outcomes.rN.taken) too.
+  return adjustableAddresses(definition, rows).map(({ path }) => path).filter((path) => {
+    const [name, , field] = path.split(".");
+    const parameter = definition.signature.find((each) => each.name === name);
+    // `sets` (decision 0043 §8, owner 2026-12-13: chance's trials, sample_space's steps, venn's placed) is a lesson's set.
+    const sets = (model) => !model || model === "sets";
+    return sets(parameter?.model) && !(field && !sets(parameter?.rows?.fields.find((each) => each.name === field)?.model));
+  });
 }
 
 test("each route B card alone: the first request's sets name exactly its controls, never a parameter fixed at the call", () => {
