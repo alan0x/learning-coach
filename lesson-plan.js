@@ -20150,6 +20150,7 @@ var CHANCE_COMPONENT_FEATURE = "plugin:math/chance@1";
 var PROBABILITY_SETS_PLUGIN_VERSION = "0.26.0";
 var EVENT_CONDITIONS = Object.freeze(["marked", "even", "odd", "prime", "at_least", "at_most", "more_than", "less_than", "equal", "multiple_of"]);
 var QUESTIONS10 = ["probability", "compare", "draw", "trials"];
+var SETTLED_ABOVE = 1e6;
 var DEVICES = ["spinner", "bag", "die", "coin"];
 var OUTCOME_COLOURS = Object.freeze(["red", "blue", "green", "yellow", "orange", "purple", "pink", "brown", "black", "white", "grey"]);
 var CHANCE_LIMITS = Object.freeze({ outcomes: 12, count: 40, run: 200 });
@@ -20172,7 +20173,7 @@ var SIGNATURE31 = [
   { name: "condition", meaning: "the event: marked (the outcomes with event), or a rule on the outcomes' numbers", type: "choice", required: false, default: "marked", allowed: { choices: EVENT_CONDITIONS }, access: "hidden" },
   { name: "number", meaning: "the rule's number (at least 5: 5)", type: "integer", required: false, allowed: { min: -1e3, max: 1e3 }, access: "hidden" },
   { name: "take", meaning: "the learner's: on a draw, the colour (a row's name) of one more counter taken out of the bag, or none", type: "choice", required: false, default: CHANCE_TAKE_NONE, allowed: { choices: TAKE_CHOICES }, access: "adjustable", program: true, model: "none" },
-  { name: "trials", meaning: "the program's: how many results of the fixed run are shown", type: "integer", required: false, default: 0, allowed: { min: 0, max: CHANCE_LIMITS.run }, access: "adjustable", program: true, model: "sets" },
+  { name: "trials", meaning: "the program's: how many results of the fixed run are shown", type: "integer", required: false, default: 0, allowed: { min: 0, max: SETTLED_ABOVE }, access: "adjustable", program: true, model: "sets" },
   { name: "reveal", meaning: "the answer written under the picture; off, it is ?", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the picture's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
 ];
@@ -20499,6 +20500,14 @@ function tap4(args, _frame, piece) {
   return { path: "take", value: row.name };
 }
 function dependents13(args) {
+  const trials = typeof args.trials === "number" ? Math.round(args.trials) : void 0;
+  if (trials !== void 0 && trials > CHANCE_LIMITS.run) {
+    const settled = takeDependents({ ...args, trials: CHANCE_LIMITS.run });
+    return { args: settled.args, records: [{ field: "trials", from: { trials }, to: { trials: CHANCE_LIMITS.run }, reason: `the fixed run has ${CHANCE_LIMITS.run} results: all are shown` }, ...settled.records] };
+  }
+  return takeDependents(args);
+}
+function takeDependents(args) {
   const take = chanceTakeOf(args);
   if (take === CHANCE_TAKE_NONE)
     return { args, records: [] };
@@ -20697,7 +20706,7 @@ var SIGNATURE32 = [
   { name: "condition", meaning: "with combine: the rule on that number", type: "choice", required: false, default: "equal", allowed: { choices: EVENT_CONDITIONS.filter((each) => each !== "marked") }, access: "hidden" },
   { name: "number", meaning: "the rule's number", type: "integer", required: false, allowed: { min: -1e3, max: 1e3 }, access: "hidden" },
   { name: "view", meaning: "grid (two stages) or tree", type: "choice", required: false, default: "grid", allowed: { choices: ["grid", "tree"] }, access: "hidden" },
-  { name: "steps", meaning: "the program's: how many outcomes are listed so far", type: "integer", required: false, allowed: { min: 0, max: 1728 }, access: "adjustable", program: true, model: "sets" },
+  { name: "steps", meaning: "the program's: how many outcomes are listed so far", type: "integer", required: false, allowed: { min: 0, max: SETTLED_ABOVE }, access: "adjustable", program: true, model: "sets" },
   { name: "whole", meaning: "the learner's: given: every outcome, or the given ones, as the whole", type: "choice", required: false, default: "all", allowed: { choices: ["all", "given"] }, access: "adjustable", program: true, model: "none" },
   { name: "reveal", meaning: "the answer written under the picture; off, it is ?", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the picture's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
@@ -20980,6 +20989,15 @@ function limits32(args, frame, address) {
     return { type: "choice", choices: ["all", "given"], disabled: !wholeUsable(sampleSpaceModel(args)) };
   return void 0;
 }
+function dependents14(args) {
+  const steps2 = typeof args.steps === "number" ? Math.round(args.steps) : void 0;
+  if (steps2 === void 0)
+    return { args, records: [] };
+  const total = sampleSpaceModel(args).total;
+  if (steps2 <= total)
+    return { args, records: [] };
+  return { args: { ...args, steps: total }, records: [{ field: "steps", from: { steps: steps2 }, to: { steps: total }, reason: `the card has ${total} outcome${total === 1 ? "" : "s"}: all are listed` }] };
+}
 function unset2(args, address, frame) {
   return address.parameter.name === "steps" ? outcomesOf(args, frame) : void 0;
 }
@@ -21126,6 +21144,7 @@ var SAMPLE_SPACE_COMPONENT = {
   settle: settle32,
   limits: limits32,
   unset: unset2,
+  dependents: dependents14,
   derive: (args, frame) => deriveSampleSpace(args, frame),
   facts: facts31,
   valueText: valueText11
@@ -21579,7 +21598,7 @@ var SIGNATURE33 = [
     ] }
   },
   { name: "view", meaning: "loops, or carroll (two sets, a table)", type: "choice", required: false, default: "loops", allowed: { choices: ["loops", "carroll"] }, access: "hidden" },
-  { name: "placed", meaning: "the program's: how many items are placed so far", type: "integer", required: false, allowed: { min: 0, max: VENN_LIMITS.items }, access: "adjustable", program: true, model: "sets" },
+  { name: "placed", meaning: "the program's: how many items are placed so far", type: "integer", required: false, allowed: { min: 0, max: SETTLED_ABOVE }, access: "adjustable", program: true, model: "sets" },
   { name: "labels", meaning: "the learner's: rule: the sets' labels shown", type: "boolean", required: false, default: false, access: "adjustable", program: true, model: "none" },
   { name: "reveal", meaning: "the answer written: each item's region, the asked items' regions, or the sets' labels", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the picture's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
@@ -21841,7 +21860,7 @@ function limits33(args, _frame, address) {
     return { type: "boolean", disabled: questionOf12(args) !== "rule" || args.reveal !== false };
   return void 0;
 }
-function dependents14(args) {
+function dependents15(args) {
   const placed = int4(args.placed);
   const count3 = itemCount(args);
   if (placed === void 0 || placed <= count3)
@@ -21985,7 +22004,7 @@ var VENN_COMPONENT = {
   signature: SIGNATURE33,
   labels: { placed: "\u653E\u5165", labels: "\u6807\u7B7E", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: () => true,
-  dependents: dependents14,
+  dependents: dependents15,
   settle: settle33,
   limits: limits33,
   unset: unset3,

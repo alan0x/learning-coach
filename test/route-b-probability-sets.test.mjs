@@ -321,3 +321,30 @@ test("beside a bar chart, in a later section, and three together: no rejection, 
     assert.ok(api.inlinedSchemaBytes(row.requests[0].schema) <= api.PROVIDER_SCHEMA_BUDGET_BYTES, name);
   }
 });
+
+// Owner 2026-12-13 (OLL decision 0043 §8, §17.2): trials, steps and placed are a lesson's sets only. A set of each
+// compiles (past the card's count, OLL draws all and records it); a practice target on one is left out, recorded.
+test("a lesson's set of trials, steps and placed compiles, past the card's count too; a practice target on one is left out", () => {
+  const lesson = (component, args, sets, targets) => ({
+    offered: [component],
+    replies: {
+      bootstrap: [{ outline: outline([{ feature: featureOf(component) }]), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(component, args))] })] } }],
+      section_2: [{ moments: [moment("Watch.", { sets })], component_activities: targets }],
+    },
+  });
+  const target = (parameter, value) => ({ ...set(1, parameter, value), goal: `Move ${parameter}.`, hints: ["Look."] });
+  const rows = runScenarios([
+    { name: "trials", ...lesson(CH, { question: "trials", device: "coin", outcomes: coin("H") }, [set(1, "trials", 60), set(1, "trials", 500)], [target("trials", 100)]) },
+    { name: "steps", ...lesson(SS, { question: "count", first: coin(), second: die() }, [set(1, "steps", 5), set(1, "steps", 5000)], [target("steps", 3)]) },
+    { name: "placed", ...lesson(VN, { question: "sort", sets: [{ label: "even", rule: "even" }], items: [1, 2, 3, 4].map((number) => ({ label: String(number), number })) }, [set(1, "placed", 2), set(1, "placed", 50)], [target("placed", 1)]) },
+  ]);
+  for (const [name, row] of Object.entries(rows)) {
+    assert.ok(!row.error, `${name}: ${row.error?.message}`);
+    assert.deepEqual(row.rejected, [], name);
+    assert.equal(row.sets.length, 2, `${name}: both sets kept`);
+    const removed = row.adjustments.filter((each) => each.kind === "activity_removed");
+    assert.equal(removed.length, 1, name);
+    assert.equal(removed[0].reason, "component_target_parameter", name);
+    assert.match(removed[0].detail, new RegExp(`'${name}' of .* is a lesson's set only, not a practice target`, "u"), name);
+  }
+});
