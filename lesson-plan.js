@@ -33417,17 +33417,18 @@ function atLeastOneSets(signature, choice) {
     }))
   ];
 }
+function routeBRequiredBeyondSchema(capability2, written2) {
+  try {
+    return (routeBDefinition(capability2).required?.(written2) ?? []).map((need) => need.parameter);
+  } catch {
+    return [];
+  }
+}
 function routeBRequiredParameters(capability2, written2) {
   const sets = routeBParameterSets(capability2);
   const set2 = sets?.sets.find((each) => each.values.includes(String(written2[sets.choice])));
   const base = set2 ? set2.required : modelSignature(capability2).filter((parameter) => parameter.required).map((parameter) => parameter.name);
-  let needs2 = [];
-  try {
-    needs2 = routeBDefinition(capability2).required?.(written2) ?? [];
-  } catch {
-    needs2 = [];
-  }
-  const more = needs2.map((need) => need.parameter).filter((name) => !base.includes(name));
+  const more = routeBRequiredBeyondSchema(capability2, written2).filter((name) => !base.includes(name));
   return [...base, ...more];
 }
 function routeBRecipe(capability2) {
@@ -42432,8 +42433,17 @@ function visualParametersSchema(allowedCapabilities) {
   }
   return object(properties, required3);
 }
-function buildLessonPlanVisualParametersJsonSchema(capability2) {
-  return vertexCompatible(object({ parameters: visualParametersSchema([capability2]) }, ["parameters"]));
+function buildLessonPlanVisualParametersJsonSchema(capability2, missing = []) {
+  const schema = vertexCompatible(object({ parameters: visualParametersSchema([capability2]) }, ["parameters"]));
+  if (!missing.length) return schema;
+  const parameters3 = schema.properties.parameters;
+  const requireIn = (branch) => {
+    const properties = branch.properties ?? {};
+    const required3 = /* @__PURE__ */ new Set([...branch.required ?? [], ...missing.filter((name) => name in properties)]);
+    branch.required = [...required3];
+  };
+  for (const branch of parameters3.anyOf ?? [parameters3]) requireIn(branch);
+  return schema;
 }
 function coerceLessonPlanVisualParametersModelNumbers(value2, capability2) {
   return coerceModelNumbers(value2, object({ parameters: visualParametersSchema([capability2]) }, ["parameters"]), "$lessonPlanVisualParameters");
@@ -46456,7 +46466,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
             guidance: recipeGuidance(capability2, offeredCapabilities())
           }
         }),
-        response_schema: buildLessonPlanVisualParametersJsonSchema(capability2)
+        response_schema: buildLessonPlanVisualParametersJsonSchema(capability2, isRouteBCapability(capability2) ? routeBRequiredBeyondSchema(capability2, written2).filter((name) => missing.includes(name)) : [])
       });
       const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability2);
       const parameters3 = parsed?.parameters;

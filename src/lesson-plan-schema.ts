@@ -373,9 +373,20 @@ function visualParametersSchema(allowedCapabilities: LessonPlanCapability[]): Le
  * One visual's parameters, as its component takes them, its own fields required: what Coach asks for when the first
  * section created the visual without them (owner, 2026-12-02, after paid run 4's FIG-07).
  */
-export function buildLessonPlanVisualParametersJsonSchema(capability: LessonPlanCapability): LessonPlanJsonSchema {
+export function buildLessonPlanVisualParametersJsonSchema(capability: LessonPlanCapability, missing: readonly string[] = []): LessonPlanJsonSchema {
   // As every request schema: provider-compatible (no array-length keywords, decimals as mantissa and scale; review of #236).
-  return vertexCompatible(object({ parameters: visualParametersSchema([capability]) }, ["parameters"]));
+  const schema = vertexCompatible(object({ parameters: visualParametersSchema([capability]) }, ["parameters"]));
+  // The fields the create was asked for are required in the answer too (OLL decision 0043 §20: a sample space's or a
+  // two-way table's join where it decides the event, which its own schema leaves optional). Only this request changes.
+  if (!missing.length) return schema;
+  const parameters = (schema.properties as Record<string, LessonPlanJsonSchema>).parameters as LessonPlanJsonSchema & { anyOf?: LessonPlanJsonSchema[] };
+  const requireIn = (branch: LessonPlanJsonSchema) => {
+    const properties = (branch.properties ?? {}) as Record<string, unknown>;
+    const required = new Set([...((branch.required as string[] | undefined) ?? []), ...missing.filter((name) => name in properties)]);
+    branch.required = [...required];
+  };
+  for (const branch of parameters.anyOf ?? [parameters]) requireIn(branch);
+  return schema;
 }
 
 /** The parameters-only reply with its decimals ({ mantissa, scale }) read as numbers (Codex review of #236, round 2). */

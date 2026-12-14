@@ -389,6 +389,8 @@ test("join left out where it decides the event: section 1 asks for join alone, o
     assert.deepEqual(first.calls, ["lesson-plan-bootstrap", "visual_parameters", "practice_1"], component);
     { const asked = first.requests[1].prompt; assert.deepEqual((typeof asked === "string" ? JSON.parse(asked) : asked).visual.missing, ["join"], `${component}: asked for join alone`); }
     assert.equal(first.writes.at(-1).args.join, "or", component);
+    // The parameters request requires what it asks for: join (its own schema leaves join optional).
+    assert.ok(first.requests[1].schema.properties.parameters.required.includes("join"), `${component}: join required in the parameters request`);
     const later = TABLE[`join_omitted_later:${featureOf(component)}`];
     assert.ok(!later.error, `${component}: ${later.error?.message}`);
     assert.equal(later.rejected.length, 1, component);

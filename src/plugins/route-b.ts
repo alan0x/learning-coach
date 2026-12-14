@@ -452,16 +452,21 @@ function atLeastOneSets(signature: readonly ComponentParameter[], choice: Compon
  * `parts` or `whole` and `part`); with none written, or none of its values, the signature's required fields. So a create
  * that lacks its own set's field is asked for it once, as one that lacks a required field (Coach review of 2B-3).
  */
+/**
+ * What OLL requires of these arguments beyond the schema (decision 0043 §20: the sample space's and the two-way table's
+ * join where it decides the event). It reads the model's raw values (not yet checked); values it cannot read add nothing,
+ * and the compile check names them.
+ */
+export function routeBRequiredBeyondSchema(capability: RouteBComponent, written: Record<string, unknown>): string[] {
+  try { return (routeBDefinition(capability).required?.(written as never) ?? []).map((need) => need.parameter); } catch { return []; }
+}
 export function routeBRequiredParameters(capability: RouteBComponent, written: Record<string, unknown>): string[] {
   const sets = routeBParameterSets(capability);
   const set = sets?.sets.find((each) => each.values.includes(String(written[sets.choice])));
   const base = set ? set.required : modelSignature(capability).filter((parameter) => parameter.required).map((parameter) => parameter.name);
   // What these arguments need beyond the schema, as OLL says (decision 0043 §20: the sample space's and the two-way
   // table's join, where it decides the event); a create without it is asked for it alone, as a missing required field is.
-  // It reads the model's raw values here (not yet checked); arguments it cannot read add nothing, and the compile check names them.
-  let needs: ReadonlyArray<{ parameter: string }> = [];
-  try { needs = routeBDefinition(capability).required?.(written as never) ?? []; } catch { needs = []; }
-  const more = needs.map((need) => need.parameter).filter((name) => !base.includes(name));
+  const more = routeBRequiredBeyondSchema(capability, written).filter((name) => !base.includes(name));
   return [...base, ...more];
 }
 
