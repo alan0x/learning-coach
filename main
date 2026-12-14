@@ -19774,7 +19774,7 @@ var SIGNATURE32 = [
   stage("second", "the second stage's outcomes", true),
   stage("third", "a third stage's outcomes, when there is one", false),
   { name: "replace", meaning: "false: the stages are draws from one bag, not put back", type: "boolean", required: false, default: true, access: "hidden" },
-  { name: "join", meaning: "how two or more stages with event marks make the event: and (every marked stage gives a marked outcome: first red and second red) or or (any one does: at least one red); written when two or more stages carry event marks and combine is none; it decides the event there", type: "choice", required: false, allowed: { choices: ["and", "or"] }, access: "hidden" },
+  { name: "join", meaning: "how the stages' marked outcomes make the event: and (each marked stage's), or (any one)", type: "choice", required: false, allowed: { choices: ["and", "or"] }, access: "hidden" },
   { name: "not", meaning: "the event is every outcome the marks (or the number rule) do not make", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "combine", meaning: "the event by a number: none (the marks), or the first two stages' sum, product or difference (the larger less the smaller)", type: "choice", required: false, default: "none", allowed: { choices: ["none", "sum", "product", "difference"] }, access: "hidden" },
   { name: "condition", meaning: "with combine: the rule on that number", type: "choice", required: false, default: "equal", allowed: { choices: EVENT_CONDITIONS.filter((each) => each !== "marked") }, access: "hidden" },
@@ -19832,6 +19832,12 @@ function required(args) {
     return [];
   const stages = sampleSpaceMarkedStages(args).map((stage2) => STAGES[stage2 - 1]).join(", ");
   return [{ parameter: "join", recorded: "and", reason: `the ${stages} stages carry event marks, so the event is and (each of them marked) or or (any one of them marked)` }];
+}
+function validNew(args) {
+  const question = questionOf11(args);
+  if (question === "count" || combineOf(args) !== "none" || sampleSpaceMarkedStages(args).length > 0)
+    return true;
+  return { reason: `question is ${question} and no outcome carries event: true (combine is none): the event's outcomes are marked event: true when the card is created, as a later set cannot mark them; reveal: false writes the answer as ? until a later section turns it on` };
 }
 var gcd6 = (a, b) => {
   a = Math.abs(a);
@@ -20011,8 +20017,6 @@ function notesOf2(args, model = sampleSpaceModel(args)) {
   if (combine !== "none") {
     if (anyEvent)
       note("marks_unused", "event", { combine }, { event: null }, `the event is the ${combine}'s rule: the event marks are not used`);
-    if (args.join !== void 0)
-      note("join_unused", "join", { join: String(args.join) }, { join: null }, "the event is a rule on a number: join is not used");
     const lacking = model.stages.slice(0, 2).flatMap((rows, s) => rows.filter((row) => row.number === void 0).map((row) => `${STAGES[s]}: ${row.label}`));
     if (lacking.length)
       note("no_number_rows", "number", { rows: lacking.join("; ") }, { outside: true }, `a row with no number is outside the event${args.not === true ? ", with not as well" : ""} (${lacking.join("; ")})`);
@@ -20273,6 +20277,7 @@ var SAMPLE_SPACE_COMPONENT = {
   labels: { steps: "\u6B65\u9AA4", whole: "\u6574\u4F53", "whole:all": "\u5168\u90E8\u7ED3\u679C", "whole:given": "\u5DF2\u77E5\u7684\u7ED3\u679C", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: () => true,
   required,
+  validNew,
   settle: settle32,
   limits: limits32,
   unset: unset2,
@@ -21186,7 +21191,7 @@ var SIGNATURE34 = [
     ] }
   },
   count2("total", "the whole table's total, when given"),
-  { name: "join", meaning: "how marked rows and marked columns make the event: and (the cells in both: girls who play piano) or or (the cells in either: piano or violin); written when both a row and a column carry event marks; it decides the event there", type: "choice", required: false, allowed: { choices: ["and", "or"] }, access: "hidden" },
+  { name: "join", meaning: "probability: and (the marked row's and column's cell) or or (either)", type: "choice", required: false, allowed: { choices: ["and", "or"] }, access: "hidden" },
   { name: "not", meaning: "the event is every count the marks do not take", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "view", meaning: "table, or venn (two yes-or-no variables: two circles of counts)", type: "choice", required: false, default: "table", allowed: { choices: ["table", "venn"] }, access: "hidden" },
   { name: "whole", meaning: "the learner's: the table, or the given row or column, as the whole; unset, the question's own (given: the given row or column; else the table)", type: "choice", required: false, allowed: { choices: ["table", "given"] }, access: "adjustable", program: true, model: "none" },
@@ -21400,6 +21405,12 @@ function twoWayJoinDecides(args) {
 }
 function required2(args) {
   return twoWayJoinDecides(args) ? [{ parameter: "join", recorded: "and", reason: "a row and a column both carry event marks, so the event is and (the cells in both) or or (the cells in either)" }] : [];
+}
+function validNew2(args) {
+  const question = questionOf13(args);
+  if (question === "missing" || hasEvent(args))
+    return true;
+  return { reason: `question is ${question} and no row or column carries event: true: the event's row or column is marked event: true when the card is created, as a later set cannot mark it; reveal: false writes the answer as ? until a later section turns it on` };
 }
 function twoWayEventWords(args) {
   const not = args.not === true;
@@ -21626,6 +21637,7 @@ var TWO_WAY_COMPONENT = {
   labels: { whole: "\u6574\u4F53", "whole:table": "\u6574\u4E2A\u8868", "whole:given": "\u5DF2\u77E5\u7684\u4E00\u884C\u6216\u4E00\u5217", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: () => true,
   required: required2,
+  validNew: validNew2,
   settle: settle34,
   limits: limits34,
   unset: (args, address) => address.parameter.name === "whole" ? twoWayWholeChoice(args) : void 0,
