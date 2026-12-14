@@ -2,14 +2,20 @@
 
 ## Unreleased
 
+- **`join` written where it decides the event; the event named in words** (owner 2026-12-14, follow-up (c) to the speed gate's SS03 and TW04; OLL decision 0043 §20; pinned to OLL d02f341, OLL #181, draft).
+  - OLL's sample_space and two_way `join` has no default and is required only where it decides the event (two or more stages with event marks and `combine` none; a marked row and a marked column; never for count or missing, never because of given marks). `routeBRequiredParameters` adds what OLL's new `required(args)` lists, so a first-section create without it is asked for `join` alone (the one-create parameters request), as a missing required field is; a later section's create is refused by name and the section asked once more.
+  - The Chinese guides of both cards state when `join` decides the event and what `and` and `or` mean there, with an example of each (两次都是红 / 至少一次是红; 弹钢琴的女生 / 弹钢琴或拉小提琴); no default named. sample_space +291 B, two_way +260 B of guide text; the schema unchanged (no branch): the largest offer with a new card 13,039 B, 13,744 B overall, 0 over 14,000 B (handoff `phase2b7/join-followup/checks/schema-bytes-join.txt`).
+  - Saved replies: 113 first-request replies from every phase replayed against 0.46.0: 111 identical; the 2 that differ (2B-7b probe S4, T2) wrote no `join` where it decides, and are now asked for it alone. Of the 2B-7b replies writing these cards (probes, verification, confirming run, speed gate), 6 cards have `join` deciding, all 6 without it; each is asked for `join` alone (`join-followup/checks/replay-join.out`).
+  - Tests: the free table's generator writes what OLL requires beyond the schema (`join` where it decides); `test/route-b-probability-sets.test.mjs` adds SS03's and TW04's questions written without `join`, in the first section (asked for it alone, once) and in a later one (refused by name, asked once more), each card then drawn with the event in words.
+
 ## 0.46.0 - 2026-12-14
 
-- **Phase 2B-7b: chance, sample spaces, Venn diagrams and two-way tables as route B components** (OLL decision 0043; OLL #180, merged as fc37c6a; pinned to OLL 9874566). Every entry below, down to "0.45.0 entry wording", is this release.
+- **Release 0.46.0** (OLL decision 0043; OLL #180, merged as fc37c6a; pinned to OLL 9874566). Every entry below, down to "0.45.0 entry wording", is this release.
   - **Paid checks on dev-probes:**
     - schema probe 14/18 (2026-12-14), then the verification after the owner's fixes, 8/9 (K1's count-first card left as it is by the owner);
     - Jev checks of 214 and 18 calls: the owner closed Jev for 2B-7b with JC-090 kept as measured (the 0.5 margin and venn's line unchanged);
     - confirming run, 10 lessons routed by Jev: rules 1–3 and 5–8 pass; rule 4 9/10 (VN-02 wrote a regular pentagon as `hexagon`), accepted by the owner as a one-off slip;
-    - speed gate, 20 pairs with `--jev-per-arm`: to the owner by the locked rule (12 L, 7 G; L pass −1,336 ms [−6,041, +268], G +1,142 ms [−389, +1,993]), ruled PASS by the owner on the full picture (2026-12-14). 20/20 expected cards, 0 candidate repairs.
+    - speed gate, 20 pairs with `--jev-per-arm`, 19 complete (CH02 incomplete: main over the per-lesson limit): to the owner by the locked rule (12 L, 7 G; L pass −1,336 ms [−6,041, +268], G +1,142 ms [−389, +1,993]), ruled PASS by the owner on the full picture (2026-12-14). 20/20 expected cards, 0 candidate repairs.
   - **Known, fixed next:** "at least one" questions where `join` is left at its default `and` (the gate's SS03 and TW04, information only); a dedicated follow-up after List H. Public deploy held until then.
 
 - **Phase 2B-7b: chance, sample spaces, Venn diagrams and two-way tables as route B components** (OLL decision 0043; OLL #180, merged as fc37c6a; pinned to OLL 9874566; math 0.26.0). The schema probe and Jev check ran 2026-12-14 (14/18; Jev rules 1–4 pass, 5–6 decided by the owner).

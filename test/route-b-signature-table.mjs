@@ -140,5 +140,14 @@ export function combinations(definition, { values = {}, base: baseOf = () => ({}
     }
     out[`${set.name}longest_text`] = longest;
   }
+  // What OLL requires of these arguments beyond the schema (decision 0043 §20: join where it decides the event) is
+  // written, as a required one is, with its first choice; the free tables name the rows that leave it out.
+  for (const [name, args] of Object.entries(out)) {
+    for (const need of definition.required?.(args) ?? []) {
+      if (args[need.parameter] !== undefined) continue;
+      const parameter = definition.signature.find((each) => each.name === need.parameter);
+      out[name] = { ...out[name], [need.parameter]: parameter.allowed.choices[0] };
+    }
+  }
   return out;
 }

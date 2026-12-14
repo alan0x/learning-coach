@@ -6665,8 +6665,8 @@ var require_discriminator = __commonJS({
           if (!tagRequired)
             throw new Error(`discriminator: "${tagName}" must be required`);
           return oneOfMapping;
-          function hasRequired({ required }) {
-            return Array.isArray(required) && required.includes(tagName);
+          function hasRequired({ required: required3 }) {
+            return Array.isArray(required3) && required3.includes(tagName);
           }
           function addMappings(sch, i) {
             if (sch.const) {
@@ -19753,11 +19753,11 @@ var SAMPLE_SPACE_COMPONENT_FEATURE = "plugin:math/sample-space@1";
 var QUESTIONS11 = ["count", "probability", "given"];
 var SAMPLE_SPACE_LIMITS = Object.freeze({ outcomes: 12, count: 20 });
 var SAMPLE_SPACE_TREE_LEAVES = 36;
-var stage = (name, meaning, required) => ({
+var stage = (name, meaning, required3) => ({
   name,
   meaning,
   type: "rows",
-  required,
+  required: required3,
   allowed: { min_rows: 2, max_rows: SAMPLE_SPACE_LIMITS.outcomes },
   access: "hidden",
   rows: { fields: [
@@ -19774,7 +19774,7 @@ var SIGNATURE32 = [
   stage("second", "the second stage's outcomes", true),
   stage("third", "a third stage's outcomes, when there is one", false),
   { name: "replace", meaning: "false: the stages are draws from one bag, not put back", type: "boolean", required: false, default: true, access: "hidden" },
-  { name: "join", meaning: "how the stages' marked outcomes make the event: and (each marked stage's), or (any one)", type: "choice", required: false, default: "and", allowed: { choices: ["and", "or"] }, access: "hidden" },
+  { name: "join", meaning: "how two or more stages with event marks make the event: and (every marked stage gives a marked outcome: first red and second red) or or (any one does: at least one red); written when two or more stages carry event marks and combine is none; it decides the event there", type: "choice", required: false, allowed: { choices: ["and", "or"] }, access: "hidden" },
   { name: "not", meaning: "the event is every outcome the marks (or the number rule) do not make", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "combine", meaning: "the event by a number: none (the marks), or the first two stages' sum, product or difference (the larger less the smaller)", type: "choice", required: false, default: "none", allowed: { choices: ["none", "sum", "product", "difference"] }, access: "hidden" },
   { name: "condition", meaning: "with combine: the rule on that number", type: "choice", required: false, default: "equal", allowed: { choices: EVENT_CONDITIONS.filter((each) => each !== "marked") }, access: "hidden" },
@@ -19820,6 +19820,18 @@ function stagesOf(args) {
     return written2;
   const bag = written2[0];
   return written2.map((rows, s) => s === 0 ? bag : bag.map((row, index) => ({ ...row, event: rows[index]?.event === true, given: rows[index]?.given === true })));
+}
+function sampleSpaceMarkedStages(args) {
+  return stagesOf(args).flatMap((rows, s) => rows.some((row) => row.event) ? [s + 1] : []);
+}
+function sampleSpaceJoinDecides(args) {
+  return questionOf11(args) !== "count" && combineOf(args) === "none" && sampleSpaceMarkedStages(args).length >= 2;
+}
+function required(args) {
+  if (!sampleSpaceJoinDecides(args))
+    return [];
+  const stages = sampleSpaceMarkedStages(args).map((stage2) => STAGES[stage2 - 1]).join(", ");
+  return [{ parameter: "join", reason: `the ${stages} stages carry event marks, so the event is and (each of them marked) or or (any one of them marked)` }];
 }
 var gcd6 = (a, b) => {
   a = Math.abs(a);
@@ -20083,6 +20095,48 @@ function valueText11(args, frame, address, value) {
   const total = outcomesOf(args, frame);
   return `${Math.max(0, Math.min(total, int3(value, total)))} / ${total}`;
 }
+function sampleSpaceEventWords(args, model = sampleSpaceModel(args)) {
+  const not = args.not === true;
+  if (model.combine !== "none") {
+    const number = numberOf4(args);
+    return { kind: "rule", not, combine: model.combine, condition: conditionOf(args), ...number !== void 0 && NUMBER_CONDITIONS.includes(conditionOf(args)) ? { number } : {} };
+  }
+  const groups = model.stages.flatMap((rows, s) => {
+    const labels = rows.filter((row) => row.event).map((row) => row.label);
+    return labels.length ? [{ stage: s + 1, labels }] : [];
+  });
+  if (!groups.length)
+    return { kind: "none", not };
+  return { kind: "marks", not, join: groups.length > 1 ? args.join === "or" ? "or" : "and" : null, groups };
+}
+var STAGE_WORDS = ["first", "second", "third"];
+var CONDITION_WORDS = {
+  equal: "is {n}",
+  at_least: "is at least {n}",
+  at_most: "is at most {n}",
+  more_than: "is more than {n}",
+  less_than: "is less than {n}",
+  multiple_of: "is a multiple of {n}",
+  even: "is even",
+  odd: "is odd",
+  prime: "is prime"
+};
+function sampleSpaceEventText(words3) {
+  let body2;
+  if (words3.kind === "none")
+    body2 = "no outcome is marked";
+  else if (words3.kind === "rule") {
+    const name = words3.combine === "difference" ? "difference (the larger less the smaller)" : words3.combine;
+    body2 = `the first two stages' ${name} ${(CONDITION_WORDS[words3.condition] ?? CONDITION_WORDS.equal).replace("{n}", String(words3.number ?? "?"))}`;
+  } else {
+    const parts = words3.groups.map((group) => {
+      const part = `${STAGE_WORDS[(group.stage ?? 1) - 1]}: ${group.labels.join(" or ")}`;
+      return words3.groups.length > 1 && group.labels.length > 1 ? `(${part})` : part;
+    });
+    body2 = parts.join(words3.join === "or" ? " or " : " and ");
+  }
+  return words3.not ? `not (${body2})` : body2;
+}
 function deriveSampleSpace(args, frame) {
   const model = sampleSpaceModel(args);
   const view = frame.view === "grid" || frame.view === "tree" || frame.view === "collapsed" ? frame.view : viewOf(args, model);
@@ -20114,6 +20168,7 @@ function deriveSampleSpace(args, frame) {
     total,
     answer: { question: model.question, total, event: model.eventCount, given: model.givenCount, both: model.bothCount, p: sampleSpaceProbability(model), hidden: !reveal, uniform: model.uniform },
     reveal,
+    ...model.question !== "count" ? { event_words: sampleSpaceEventWords(args, model) } : {},
     ...typeof args.title === "string" && args.title.trim() ? { label: args.title } : {}
   };
   const head = (row) => ({ label: row.label, count: row.count });
@@ -20187,6 +20242,8 @@ function facts31(args, _frame) {
     return out;
   }
   out.push({ name: "event", value: model.eventCount, text: String(model.eventCount), meaning: "how many outcomes the event takes" });
+  const named = sampleSpaceEventText(sampleSpaceEventWords(args, model));
+  out.push({ name: "event_in_words", value: named, text: named, meaning: "the event as the card names it in words" });
   out.push({ name: "probability", value: model.pEvent[0] / model.pEvent[1], text: sampleSpaceProbabilityText(model.pEvent), meaning: model.uniform ? "the event's probability: its outcomes over every outcome (all equally likely)" : "the event's probability: each outcome's probability (multiplied along its path) added up" });
   if (model.question === "given") {
     out.push({ name: "given", value: model.givenCount, text: String(model.givenCount), meaning: model.givenMarked ? "how many outcomes the given whole takes" : "no given mark: the whole is every outcome" });
@@ -20215,6 +20272,7 @@ var SAMPLE_SPACE_COMPONENT = {
   signature: SIGNATURE32,
   labels: { steps: "\u6B65\u9AA4", whole: "\u6574\u4F53", "whole:all": "\u5168\u90E8\u7ED3\u679C", "whole:given": "\u5DF2\u77E5\u7684\u7ED3\u679C", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: () => true,
+  required,
   settle: settle32,
   limits: limits32,
   unset: unset2,
@@ -21128,7 +21186,7 @@ var SIGNATURE34 = [
     ] }
   },
   count2("total", "the whole table's total, when given"),
-  { name: "join", meaning: "probability: and (the marked row's and column's cell) or or (either)", type: "choice", required: false, default: "and", allowed: { choices: ["and", "or"] }, access: "hidden" },
+  { name: "join", meaning: "how marked rows and marked columns make the event: and (the cells in both: girls who play piano) or or (the cells in either: piano or violin); written when both a row and a column carry event marks; it decides the event there", type: "choice", required: false, allowed: { choices: ["and", "or"] }, access: "hidden" },
   { name: "not", meaning: "the event is every count the marks do not take", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "view", meaning: "table, or venn (two yes-or-no variables: two circles of counts)", type: "choice", required: false, default: "table", allowed: { choices: ["table", "venn"] }, access: "hidden" },
   { name: "whole", meaning: "the learner's: the table, or the given row or column, as the whole; unset, the question's own (given: the given row or column; else the table)", type: "choice", required: false, allowed: { choices: ["table", "given"] }, access: "adjustable", program: true, model: "none" },
@@ -21337,6 +21395,22 @@ var marked = (rows, field) => rows.map((row) => row[field] === true);
 var twoWayJoin = (args) => args.join === "or" ? "or" : "and";
 var hasGiven = (args) => [...marked(rowsOf13(args), "given"), ...marked(columnsOf(args), "given")].some(Boolean);
 var hasEvent = (args) => [...marked(rowsOf13(args), "event"), ...marked(columnsOf(args), "event")].some(Boolean);
+function twoWayJoinDecides(args) {
+  return questionOf13(args) !== "missing" && marked(rowsOf13(args), "event").some(Boolean) && marked(columnsOf(args), "event").some(Boolean);
+}
+function required2(args) {
+  return twoWayJoinDecides(args) ? [{ parameter: "join", reason: "a row and a column both carry event marks, so the event is and (the cells in both) or or (the cells in either)" }] : [];
+}
+function twoWayEventWords(args) {
+  const not = args.not === true;
+  const groups = [["rows", rowsOf13(args)], ["columns", columnsOf(args)]].flatMap(([axis, list2]) => {
+    const labels = list2.filter((row) => row.event === true).map(labelOf4);
+    return labels.length ? [{ axis, labels }] : [];
+  });
+  if (!groups.length)
+    return { kind: "none", not };
+  return { kind: "marks", not, join: groups.length > 1 ? twoWayJoin(args) : null, groups };
+}
 function twoWayEventCells(args) {
   const rows = marked(rowsOf13(args), "event"), columns = marked(columnsOf(args), "event");
   const anyRow = rows.some(Boolean), anyColumn = columns.some(Boolean);
@@ -21472,6 +21546,7 @@ function deriveTwoWay(args, frame) {
     grey: given && twoWayWholeChoice(args) === "given",
     answer: { ...answer, hidden: !reveal },
     reveal,
+    ...question !== "missing" ? { event_words: twoWayEventWords(args) } : {},
     ...typeof args.title === "string" ? { label: args.title } : {}
   };
 }
@@ -21524,6 +21599,8 @@ function facts33(args) {
   const event = twoWayEventCells(args);
   const eventCount = twoWayCellsCount(table, event);
   out.push({ name: "event", value: eventCount ?? null, text: eventCount === void 0 ? "" : twoWayCountText(eventCount), meaning: `the event's count: ${eventText2(args)}${hasEvent(args) ? "" : " (no category is marked: the event is the whole table)"}` });
+  const named = eventText2(args);
+  out.push({ name: "event_in_words", value: named, text: named, meaning: "the event as the card names it in words" });
   if (question === "given") {
     const whole10 = twoWayWholeCells(args);
     const wholeCount = twoWayCellsCount(table, whole10);
@@ -21548,6 +21625,7 @@ var TWO_WAY_COMPONENT = {
   signature: SIGNATURE34,
   labels: { whole: "\u6574\u4F53", "whole:table": "\u6574\u4E2A\u8868", "whole:given": "\u5DF2\u77E5\u7684\u4E00\u884C\u6216\u4E00\u5217", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: () => true,
+  required: required2,
   settle: settle34,
   limits: limits34,
   unset: (args, address) => address.parameter.name === "whole" ? twoWayWholeChoice(args) : void 0,
@@ -22956,6 +23034,9 @@ var ROOM = { width: FRACTION_PRODUCT_WIDTH - 2 * FRACTION_PRODUCT_SIDE, height: 
 var BALANCE_BEAM_HALF = 140;
 var BALANCE_MAX_ANGLE = 12;
 var LIFT = Math.ceil(BALANCE_BEAM_HALF * Math.sin(BALANCE_MAX_ANGLE * Math.PI / 180)) + 1;
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/event-words.js
+var EVENT_ROW = Object.freeze({ height: 42, size: 16, least: 15, lines: 2 });
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-plan.js
 var COUNTERS_WIDTH = 560;

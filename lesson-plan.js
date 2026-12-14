@@ -6664,8 +6664,8 @@ var require_discriminator = __commonJS({
           if (!tagRequired)
             throw new Error(`discriminator: "${tagName}" must be required`);
           return oneOfMapping;
-          function hasRequired({ required }) {
-            return Array.isArray(required) && required.includes(tagName);
+          function hasRequired({ required: required3 }) {
+            return Array.isArray(required3) && required3.includes(tagName);
           }
           function addMappings(sch, i) {
             if (sch.const) {
@@ -20680,11 +20680,11 @@ var SAMPLE_SPACE_COMPONENT_FEATURE = "plugin:math/sample-space@1";
 var QUESTIONS11 = ["count", "probability", "given"];
 var SAMPLE_SPACE_LIMITS = Object.freeze({ outcomes: 12, count: 20 });
 var SAMPLE_SPACE_TREE_LEAVES = 36;
-var stage = (name, meaning, required) => ({
+var stage = (name, meaning, required3) => ({
   name,
   meaning,
   type: "rows",
-  required,
+  required: required3,
   allowed: { min_rows: 2, max_rows: SAMPLE_SPACE_LIMITS.outcomes },
   access: "hidden",
   rows: { fields: [
@@ -20701,7 +20701,7 @@ var SIGNATURE32 = [
   stage("second", "the second stage's outcomes", true),
   stage("third", "a third stage's outcomes, when there is one", false),
   { name: "replace", meaning: "false: the stages are draws from one bag, not put back", type: "boolean", required: false, default: true, access: "hidden" },
-  { name: "join", meaning: "how the stages' marked outcomes make the event: and (each marked stage's), or (any one)", type: "choice", required: false, default: "and", allowed: { choices: ["and", "or"] }, access: "hidden" },
+  { name: "join", meaning: "how two or more stages with event marks make the event: and (every marked stage gives a marked outcome: first red and second red) or or (any one does: at least one red); written when two or more stages carry event marks and combine is none; it decides the event there", type: "choice", required: false, allowed: { choices: ["and", "or"] }, access: "hidden" },
   { name: "not", meaning: "the event is every outcome the marks (or the number rule) do not make", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "combine", meaning: "the event by a number: none (the marks), or the first two stages' sum, product or difference (the larger less the smaller)", type: "choice", required: false, default: "none", allowed: { choices: ["none", "sum", "product", "difference"] }, access: "hidden" },
   { name: "condition", meaning: "with combine: the rule on that number", type: "choice", required: false, default: "equal", allowed: { choices: EVENT_CONDITIONS.filter((each) => each !== "marked") }, access: "hidden" },
@@ -20747,6 +20747,18 @@ function stagesOf(args) {
     return written2;
   const bag = written2[0];
   return written2.map((rows, s) => s === 0 ? bag : bag.map((row, index) => ({ ...row, event: rows[index]?.event === true, given: rows[index]?.given === true })));
+}
+function sampleSpaceMarkedStages(args) {
+  return stagesOf(args).flatMap((rows, s) => rows.some((row) => row.event) ? [s + 1] : []);
+}
+function sampleSpaceJoinDecides(args) {
+  return questionOf11(args) !== "count" && combineOf(args) === "none" && sampleSpaceMarkedStages(args).length >= 2;
+}
+function required(args) {
+  if (!sampleSpaceJoinDecides(args))
+    return [];
+  const stages = sampleSpaceMarkedStages(args).map((stage2) => STAGES[stage2 - 1]).join(", ");
+  return [{ parameter: "join", reason: `the ${stages} stages carry event marks, so the event is and (each of them marked) or or (any one of them marked)` }];
 }
 var gcd7 = (a, b) => {
   a = Math.abs(a);
@@ -21010,6 +21022,48 @@ function valueText11(args, frame, address, value2) {
   const total = outcomesOf(args, frame);
   return `${Math.max(0, Math.min(total, int3(value2, total)))} / ${total}`;
 }
+function sampleSpaceEventWords(args, model = sampleSpaceModel(args)) {
+  const not = args.not === true;
+  if (model.combine !== "none") {
+    const number = numberOf4(args);
+    return { kind: "rule", not, combine: model.combine, condition: conditionOf(args), ...number !== void 0 && NUMBER_CONDITIONS.includes(conditionOf(args)) ? { number } : {} };
+  }
+  const groups = model.stages.flatMap((rows, s) => {
+    const labels = rows.filter((row) => row.event).map((row) => row.label);
+    return labels.length ? [{ stage: s + 1, labels }] : [];
+  });
+  if (!groups.length)
+    return { kind: "none", not };
+  return { kind: "marks", not, join: groups.length > 1 ? args.join === "or" ? "or" : "and" : null, groups };
+}
+var STAGE_WORDS = ["first", "second", "third"];
+var CONDITION_WORDS = {
+  equal: "is {n}",
+  at_least: "is at least {n}",
+  at_most: "is at most {n}",
+  more_than: "is more than {n}",
+  less_than: "is less than {n}",
+  multiple_of: "is a multiple of {n}",
+  even: "is even",
+  odd: "is odd",
+  prime: "is prime"
+};
+function sampleSpaceEventText(words2) {
+  let body2;
+  if (words2.kind === "none")
+    body2 = "no outcome is marked";
+  else if (words2.kind === "rule") {
+    const name = words2.combine === "difference" ? "difference (the larger less the smaller)" : words2.combine;
+    body2 = `the first two stages' ${name} ${(CONDITION_WORDS[words2.condition] ?? CONDITION_WORDS.equal).replace("{n}", String(words2.number ?? "?"))}`;
+  } else {
+    const parts = words2.groups.map((group) => {
+      const part = `${STAGE_WORDS[(group.stage ?? 1) - 1]}: ${group.labels.join(" or ")}`;
+      return words2.groups.length > 1 && group.labels.length > 1 ? `(${part})` : part;
+    });
+    body2 = parts.join(words2.join === "or" ? " or " : " and ");
+  }
+  return words2.not ? `not (${body2})` : body2;
+}
 function deriveSampleSpace(args, frame) {
   const model = sampleSpaceModel(args);
   const view = frame.view === "grid" || frame.view === "tree" || frame.view === "collapsed" ? frame.view : viewOf(args, model);
@@ -21041,6 +21095,7 @@ function deriveSampleSpace(args, frame) {
     total,
     answer: { question: model.question, total, event: model.eventCount, given: model.givenCount, both: model.bothCount, p: sampleSpaceProbability(model), hidden: !reveal, uniform: model.uniform },
     reveal,
+    ...model.question !== "count" ? { event_words: sampleSpaceEventWords(args, model) } : {},
     ...typeof args.title === "string" && args.title.trim() ? { label: args.title } : {}
   };
   const head = (row) => ({ label: row.label, count: row.count });
@@ -21114,6 +21169,8 @@ function facts31(args, _frame) {
     return out;
   }
   out.push({ name: "event", value: model.eventCount, text: String(model.eventCount), meaning: "how many outcomes the event takes" });
+  const named = sampleSpaceEventText(sampleSpaceEventWords(args, model));
+  out.push({ name: "event_in_words", value: named, text: named, meaning: "the event as the card names it in words" });
   out.push({ name: "probability", value: model.pEvent[0] / model.pEvent[1], text: sampleSpaceProbabilityText(model.pEvent), meaning: model.uniform ? "the event's probability: its outcomes over every outcome (all equally likely)" : "the event's probability: each outcome's probability (multiplied along its path) added up" });
   if (model.question === "given") {
     out.push({ name: "given", value: model.givenCount, text: String(model.givenCount), meaning: model.givenMarked ? "how many outcomes the given whole takes" : "no given mark: the whole is every outcome" });
@@ -21142,6 +21199,7 @@ var SAMPLE_SPACE_COMPONENT = {
   signature: SIGNATURE32,
   labels: { steps: "\u6B65\u9AA4", whole: "\u6574\u4F53", "whole:all": "\u5168\u90E8\u7ED3\u679C", "whole:given": "\u5DF2\u77E5\u7684\u7ED3\u679C", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: () => true,
+  required,
   settle: settle32,
   limits: limits32,
   unset: unset2,
@@ -22055,7 +22113,7 @@ var SIGNATURE34 = [
     ] }
   },
   count2("total", "the whole table's total, when given"),
-  { name: "join", meaning: "probability: and (the marked row's and column's cell) or or (either)", type: "choice", required: false, default: "and", allowed: { choices: ["and", "or"] }, access: "hidden" },
+  { name: "join", meaning: "how marked rows and marked columns make the event: and (the cells in both: girls who play piano) or or (the cells in either: piano or violin); written when both a row and a column carry event marks; it decides the event there", type: "choice", required: false, allowed: { choices: ["and", "or"] }, access: "hidden" },
   { name: "not", meaning: "the event is every count the marks do not take", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "view", meaning: "table, or venn (two yes-or-no variables: two circles of counts)", type: "choice", required: false, default: "table", allowed: { choices: ["table", "venn"] }, access: "hidden" },
   { name: "whole", meaning: "the learner's: the table, or the given row or column, as the whole; unset, the question's own (given: the given row or column; else the table)", type: "choice", required: false, allowed: { choices: ["table", "given"] }, access: "adjustable", program: true, model: "none" },
@@ -22264,6 +22322,22 @@ var marked = (rows, field) => rows.map((row) => row[field] === true);
 var twoWayJoin = (args) => args.join === "or" ? "or" : "and";
 var hasGiven = (args) => [...marked(rowsOf13(args), "given"), ...marked(columnsOf(args), "given")].some(Boolean);
 var hasEvent = (args) => [...marked(rowsOf13(args), "event"), ...marked(columnsOf(args), "event")].some(Boolean);
+function twoWayJoinDecides(args) {
+  return questionOf13(args) !== "missing" && marked(rowsOf13(args), "event").some(Boolean) && marked(columnsOf(args), "event").some(Boolean);
+}
+function required2(args) {
+  return twoWayJoinDecides(args) ? [{ parameter: "join", reason: "a row and a column both carry event marks, so the event is and (the cells in both) or or (the cells in either)" }] : [];
+}
+function twoWayEventWords(args) {
+  const not = args.not === true;
+  const groups = [["rows", rowsOf13(args)], ["columns", columnsOf(args)]].flatMap(([axis, list4]) => {
+    const labels = list4.filter((row) => row.event === true).map(labelOf4);
+    return labels.length ? [{ axis, labels }] : [];
+  });
+  if (!groups.length)
+    return { kind: "none", not };
+  return { kind: "marks", not, join: groups.length > 1 ? twoWayJoin(args) : null, groups };
+}
 function twoWayEventCells(args) {
   const rows = marked(rowsOf13(args), "event"), columns = marked(columnsOf(args), "event");
   const anyRow = rows.some(Boolean), anyColumn = columns.some(Boolean);
@@ -22399,6 +22473,7 @@ function deriveTwoWay(args, frame) {
     grey: given && twoWayWholeChoice(args) === "given",
     answer: { ...answer, hidden: !reveal },
     reveal,
+    ...question !== "missing" ? { event_words: twoWayEventWords(args) } : {},
     ...typeof args.title === "string" ? { label: args.title } : {}
   };
 }
@@ -22451,6 +22526,8 @@ function facts33(args) {
   const event = twoWayEventCells(args);
   const eventCount = twoWayCellsCount(table, event);
   out.push({ name: "event", value: eventCount ?? null, text: eventCount === void 0 ? "" : twoWayCountText(eventCount), meaning: `the event's count: ${eventText2(args)}${hasEvent(args) ? "" : " (no category is marked: the event is the whole table)"}` });
+  const named = eventText2(args);
+  out.push({ name: "event_in_words", value: named, text: named, meaning: "the event as the card names it in words" });
   if (question === "given") {
     const whole11 = twoWayWholeCells(args);
     const wholeCount = twoWayCellsCount(table, whole11);
@@ -22475,6 +22552,7 @@ var TWO_WAY_COMPONENT = {
   signature: SIGNATURE34,
   labels: { whole: "\u6574\u4F53", "whole:table": "\u6574\u4E2A\u8868", "whole:given": "\u5DF2\u77E5\u7684\u4E00\u884C\u6216\u4E00\u5217", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: () => true,
+  required: required2,
   settle: settle34,
   limits: limits34,
   unset: (args, address) => address.parameter.name === "whole" ? twoWayWholeChoice(args) : void 0,
@@ -22731,6 +22809,12 @@ function checkComponentArgs(definition, args, path, fail4 = throwing, omitted) {
     const counts = rule.parameters.map((name) => Number(checked[name] ?? definition.signature.find((each) => each.name === name)?.default ?? 0));
     if (counts.every((count3) => !(count3 >= 1)))
       fail4(path, `'${parameter.name}' is ${String(checked[parameter.name])}: ${rule.parameters.join(" or ")} is 1 or more`);
+  }
+  for (const need of definition.required?.(checked) ?? []) {
+    if (checked[need.parameter] !== void 0)
+      continue;
+    const parameter = definition.signature.find((each) => each.name === need.parameter);
+    fail4(`${path}/${need.parameter}`, `'${need.parameter}' is required here: ${need.reason}${parameter ? `; ${parameter.meaning}` : ""}`);
   }
   const verdict = definition.valid(checked);
   if (verdict !== true)
@@ -30356,6 +30440,9 @@ var BALANCE_BEAM_HALF = 140;
 var BALANCE_MAX_ANGLE = 12;
 var LIFT = Math.ceil(BALANCE_BEAM_HALF * Math.sin(BALANCE_MAX_ANGLE * Math.PI / 180)) + 1;
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/event-words.js
+var EVENT_ROW = Object.freeze({ height: 42, size: 16, least: 15, lines: 2 });
+
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-plan.js
 var COUNTERS_WIDTH = 560;
 var GROUPS_BOX = { x: 8, y: 8, width: COUNTERS_WIDTH - 16, height: 300 };
@@ -33101,9 +33188,9 @@ var GUIDES = {
   "math/balance@1": "\u5929\u5E73\uFF1A\u4E24\u4E2A\u79E4\u76D8\uFF0C\u4E0A\u9762\u653E\u672A\u77E5\u6570\u7684\u76D2\u5B50\u3001\u5355\u4F4D\u781D\u7801\u548C\u5E26\u6570\u7684\u781D\u7801\uFF0C\u4E24\u8FB9\u4E00\u6837\u91CD\u65F6\u6A2A\u6881\u662F\u5E73\u7684\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Acompare \u65F6\u4E24\u8FB9\u662F\u4E0D\u662F\u4E00\u6837\u91CD\uFF08\u7B49\u53F7\u5BF9\u4E0D\u5BF9\uFF09\uFF0C\u4E0D\u4E00\u6837\u65F6\u54EA\u8FB9\u91CD\uFF0Ccompare_named \u65F6\u9898\u76EE\u6BD4\u8F83\u4E24\u6837\u6709\u540D\u5B57\u3001\u9898\u76EE\u6CA1\u6709\u7ED9\u91CD\u91CF\u7684\u4E1C\u897F\uFF08\u4E00\u4E2A\u82F9\u679C\u548C\u4E00\u4E2A\u68A8\uFF1B\u7ED9\u4E86\u91CD\u91CF\u7684\u7528 compare\uFF09\uFF0Cleft_thing\u3001right_thing \u662F\u4E24\u8FB9\u7684\u4E1C\u897F\uFF0Cheavier \u5199\u9898\u76EE\u8BF4\u54EA\u8FB9\u91CD\uFF08left\u3001right\u3001level\uFF09\uFF0Cmissing \u65F6\u4E00\u8FB9\u6709\u4E00\u4E2A\u76D2\u5B50\uFF0C\u95EE\u5B83\u662F\u51E0\uFF083 + 4 = \u25A1 + 2\uFF09\uFF0Csolve \u65F6\u4E00\u4E2A\u5B57\u6BCD\u7684\u65B9\u7A0B\uFF0C\u95EE\u5B83\u7684\u89E3\uFF1Bleft_boxes\u3001right_boxes \u662F\u4E24\u8FB9\uFF08\u6BCF\u4E00\u7EC4\u91CC\uFF09\u51E0\u4E2A\u76D2\u5B50\uFF0Cleft_units\u3001right_units \u662F\uFF08\u6BCF\u4E00\u7EC4\u91CC\uFF09\u51E0\u4E2A\u5355\u4F4D\u781D\u7801\uFF0C\u51CF\u53F7\u5199\u6210\u8D1F\u6570\uFF08x \u2212 3 \u5199 \u22123\uFF09\uFF0Cleft_blocks\u3001right_blocks \u662F\u5E26\u6570\u7684\u781D\u7801\u6216\u4E1C\u897F\uFF08value \u662F\u5B83\u7684\u6570\u6216\u8D28\u91CF\uFF0C\u7167\u9898\u76EE\u5199\u6210\u6587\u5B57\uFF0Clabel \u662F\u540D\u5B57\uFF09\uFF0Cleft_groups\u3001right_groups \u662F\u8FD9\u4E00\u8FB9\u6709\u51E0\u4E2A\u76F8\u540C\u7684\u7EC4\uFF083(x + 2) \u5199\u6210 3 \u7EC4\uFF0C\u6BCF\u7EC4 1 \u4E2A\u76D2\u5B50\u30012 \u4E2A\u781D\u7801\uFF09\uFF1Bletter \u662F\u76D2\u5B50\u4E0A\u5199\u7684\u5B57\u6BCD\uFF08x\u3001y\u3001n\u3001a\u3001\u25A1\u3001?\uFF09\uFF0Cbox_label \u662F\u672A\u77E5\u7684\u4E1C\u897F\u7684\u540D\u5B57\uFF0Cunit \u662F\u6570\u540E\u9762\u7684\u5355\u4F4D\uFF08g\u3001kg\uFF09\uFF1B\u8D1F\u6570\u7167\u5199\uFF0C\u753B\u6210\u5F80\u4E0A\u63D0\u7684\u781D\u7801\uFF1B\u7B54\u6848\u5199\u5728\u5929\u5E73\u4E0B\u9762\uFF08x = 5/2\uFF0C\u25A1 = 5\uFF0C\u4E00\u6837\u91CD\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u4E24\u8FB9\u662F\u4E0D\u662F\u4E00\u6837\u91CD\u3001\u76D2\u5B50\u7684\u503C\u3001\u65B9\u7A0B\u7684\u89E3\uFF08\u6574\u6570\u3001\u5206\u6570\u3001\u6CA1\u6709\u89E3\u3001\u4EFB\u4F55\u6570\u90FD\u5BF9\uFF09\u548C\u89E3\u65B9\u7A0B\u7684\u6BCF\u4E00\u6B65\uFF0Cstep \u753B\u51FA\u524D\u51E0\u6B65\uFF080 \u662F\u7167\u5199\u7684\u79E4\u76D8\uFF0C\u6BCF\u4E00\u6B65\u4E24\u8FB9\u505A\u4E00\u6837\u7684\u4E8B\uFF0C\u5361\u7247\u4E0A\u5199\u51FA\u8FD9\u4E00\u6B65\uFF09\uFF0Cfacts \u5199\u51FA\u6BCF\u4E00\u6B65\uFF1B\u5B66\u751F\u53EF\u4EE5\u6539\u76D2\u5B50\u7684\u91CD\u91CF\uFF0C\u770B\u5929\u5E73\u4EC0\u4E48\u65F6\u5019\u5E73\uFF0C\u4E5F\u53EF\u4EE5\u81EA\u5DF1\u4E00\u6B65\u4E00\u6B65\u505A\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8 step \u548C\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   // Probability and sets (Phase 2B-7b, OLL decision 0043): facts of each card's inputs, no control named.
   "math/chance@1": "\u673A\u4F1A\uFF1A\u4E00\u4E2A\u8F6C\u76D8\u3001\u4E00\u888B\u7403\u3001\u4E00\u4E2A\u9AB0\u5B50\u6216\u4E00\u679A\u786C\u5E01\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Aprobability \u65F6\u95EE\u4E00\u4E2A\u4E8B\u4EF6\u7684\u6982\u7387\uFF0Ccompare \u65F6\u4E24\u4E2A\u88C5\u7F6E\u3001\u540C\u4E00\u4E2A\u4E8B\u4EF6\uFF0C\u95EE\u54EA\u4E2A\u66F4\u5BB9\u6613\u53D1\u751F\uFF0Cdraw \u65F6\u4ECE\u888B\u5B50\u91CC\u62FF\u51FA\u51E0\u4E2A\u4E0D\u653E\u56DE\uFF0C\u95EE\u62FF\u51FA\u4EE5\u540E\u7684\u6982\u7387\uFF0Ctrials \u65F6\u540C\u4E00\u4E2A\u88C5\u7F6E\u505A\u5F88\u591A\u6B21\uFF0C\u95EE\u4E8B\u4EF6\u51FA\u73B0\u7684\u6BD4\u4F8B\u548C\u5B83\u7684\u6982\u7387\uFF1Bdevice \u662F\u88C5\u7F6E\uFF1Boutcomes \u5199\u88C5\u7F6E\u7684\u6BCF\u4E00\u79CD\u7ED3\u679C\uFF0C\u4E00\u884C\u4E00\u79CD\uFF1Alabel \u662F\u9898\u76EE\u91CC\u7684\u540D\u5B57\uFF0Ccount \u662F\u6709\u51E0\u4E2A\uFF08\u888B\u5B50\u91CC\u8FD9\u79CD\u989C\u8272\u7684\u4E2A\u6570\uFF0C\u8F6C\u76D8\u4E0A\u8FD9\u6837\u7684\u683C\u5B50\u6570\uFF0C\u9ED8\u8BA4 1\uFF09\uFF0Ccolour \u662F\u9898\u76EE\u7ED9\u51FA\u7684\u989C\u8272\uFF0Cnumber \u662F\u8FD9\u4E2A\u7ED3\u679C\u7684\u6570\uFF08\u9AB0\u5B50\u7684\u70B9\u6570\u3001\u683C\u5B50\u4E0A\u7684\u6570\uFF09\uFF1B\u9AB0\u5B50\u5199\u516D\u884C\uFF0C\u786C\u5E01\u5199\u4E24\u884C\uFF1B\u4E8B\u4EF6\u53D6\u7684\u7ED3\u679C event \u5199 true\uFF1B\u4E8B\u4EF6\u6309\u6570\u6765\u5B9A\u65F6\uFF08\u5076\u6570\u3001\u81F3\u5C11\u51E0\u3001\u51E0\u7684\u500D\u6570\uFF09\uFF0Ccondition \u5199\u8FD9\u6761\u89C4\u5219\uFF0Cnumber \u5199\u89C4\u5219\u91CC\u7684\u6570\uFF1Bcompare \u65F6\u7B2C\u4E8C\u4E2A\u88C5\u7F6E\u7684\u7ED3\u679C\u4E5F\u5199\u5728 outcomes \u91CC\uFF0C\u90A3\u51E0\u884C device \u5199 2\uFF0Csecond_device \u662F\u7B2C\u4E8C\u4E2A\u88C5\u7F6E\uFF08\u548C\u7B2C\u4E00\u4E2A\u4E0D\u540C\u65F6\u5199\uFF09\uFF1Bdraw \u65F6\u9898\u76EE\u62FF\u51FA\u7684\u4E2A\u6570\u5199\u5728\u90A3\u4E00\u884C\u7684 drawn\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6982\u7387\uFF08\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u3001\u767E\u5206\u6570\uFF09\u548C\u53EF\u80FD\u6027\u7684\u8BF4\u6CD5\uFF1Breveal \u5173\u4E0A\u65F6\u7B54\u6848\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1Btitle \u662F\u56FE\u7684\u6807\u9898\u3002",
-  "math/sample_space@1": "\u6240\u6709\u7ED3\u679C\uFF1A\u4E24\u6B65\u6216\u4E09\u6B65\uFF08first\u3001second\u3001third\uFF09\uFF0C\u6BCF\u4E00\u6B65\u7684\u6BCF\u79CD\u7ED3\u679C\u5199\u4E00\u884C\uFF0C\u7528\u683C\u5B50\u56FE\uFF08\u4E24\u6B65\uFF09\u6216\u6811\u72B6\u56FE\u5217\u51FA\u6240\u6709\u7ED3\u679C\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Acount \u65F6\u95EE\u4E00\u5171\u6709\u51E0\u79CD\u7ED3\u679C\uFF0Cprobability \u65F6\u95EE\u4E8B\u4EF6\u7684\u6982\u7387\uFF0Cgiven \u65F6\u5728\u7ED9\u5B9A\u7684\u7ED3\u679C\u91CC\u95EE\u4E8B\u4EF6\u7684\u6982\u7387\uFF1B\u6BCF\u4E00\u884C\uFF1Alabel \u662F\u540D\u5B57\uFF0Cnumber \u662F\u5B83\u7684\u6570\uFF08\u9AB0\u5B50\u7684\u70B9\u6570\uFF09\uFF0Ccount \u662F\u6709\u51E0\u4E2A\uFF08\u888B\u5B50\u91CC\u8FD9\u79CD\u989C\u8272\u7684\u4E2A\u6570\uFF0C\u9ED8\u8BA4 1\uFF09\uFF0Cevent \u662F\u4E8B\u4EF6\u53D6\u8FD9\u4E2A\u7ED3\u679C\uFF0Cgiven \u662F\u7ED9\u5B9A\u7684\u7ED3\u679C\u53D6\u5B83\uFF1Bjoin \u662F and \u65F6\u4E8B\u4EF6\u8981\u6BCF\u4E2A\u6807\u4E86 event \u7684\u6B65\u90FD\u53D6\u5230\u6807\u51FA\u7684\u7ED3\u679C\uFF08\u6CA1\u6709\u6807\u7684\u6B65\u53D6\u54EA\u4E2A\u90FD\u884C\uFF09\uFF0C\u662F or \u65F6\u53D6\u5230\u4EFB\u4F55\u4E00\u4E2A\u6807\u51FA\u7684\u7ED3\u679C\u5C31\u7B97\uFF1Bnot \u65F6\u4E8B\u4EF6\u662F\u6807\u51FA\u7684\u4EE5\u5916\u7684\u6240\u6709\u7ED3\u679C\uFF1B\u4E8B\u4EF6\u6309\u524D\u4E24\u6B65\u7684\u6570\u6765\u5B9A\u65F6\uFF0Ccombine \u5199 sum\u3001product \u6216 difference\uFF0Ccondition \u5199\u89C4\u5219\uFF0Cnumber \u5199\u89C4\u5219\u91CC\u7684\u6570\uFF1Breplace \u662F false \u65F6\u6BCF\u4E00\u6B65\u90FD\u4ECE\u7B2C\u4E00\u6B65\u7684\u888B\u5B50\u91CC\u62FF\uFF0C\u62FF\u4E86\u4E0D\u653E\u56DE\uFF1Bview \u662F grid \u6216 tree\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u79CD\u7ED3\u679C\u3001\u4E2A\u6570\u3001\u6BCF\u6761\u8DEF\u7684\u6982\u7387\u548C\u7B54\u6848\uFF1Breveal \u5173\u4E0A\u65F6\u7B54\u6848\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1Btitle \u662F\u56FE\u7684\u6807\u9898\u3002",
+  "math/sample_space@1": "\u6240\u6709\u7ED3\u679C\uFF1A\u4E24\u6B65\u6216\u4E09\u6B65\uFF08first\u3001second\u3001third\uFF09\uFF0C\u6BCF\u4E00\u6B65\u7684\u6BCF\u79CD\u7ED3\u679C\u5199\u4E00\u884C\uFF0C\u7528\u683C\u5B50\u56FE\uFF08\u4E24\u6B65\uFF09\u6216\u6811\u72B6\u56FE\u5217\u51FA\u6240\u6709\u7ED3\u679C\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Acount \u65F6\u95EE\u4E00\u5171\u6709\u51E0\u79CD\u7ED3\u679C\uFF0Cprobability \u65F6\u95EE\u4E8B\u4EF6\u7684\u6982\u7387\uFF0Cgiven \u65F6\u5728\u7ED9\u5B9A\u7684\u7ED3\u679C\u91CC\u95EE\u4E8B\u4EF6\u7684\u6982\u7387\uFF1B\u6BCF\u4E00\u884C\uFF1Alabel \u662F\u540D\u5B57\uFF0Cnumber \u662F\u5B83\u7684\u6570\uFF08\u9AB0\u5B50\u7684\u70B9\u6570\uFF09\uFF0Ccount \u662F\u6709\u51E0\u4E2A\uFF08\u888B\u5B50\u91CC\u8FD9\u79CD\u989C\u8272\u7684\u4E2A\u6570\uFF0C\u9ED8\u8BA4 1\uFF09\uFF0Cevent \u662F\u4E8B\u4EF6\u53D6\u8FD9\u4E2A\u7ED3\u679C\uFF0Cgiven \u662F\u7ED9\u5B9A\u7684\u7ED3\u679C\u53D6\u5B83\uFF1B\u4E24\u6B65\u6216\u66F4\u591A\u6B65\u6807\u4E86 event\u3001combine \u662F none \u65F6\uFF0Cjoin \u51B3\u5B9A\u4E8B\u4EF6\uFF0C\u8981\u5199\uFF1Aand \u662F\u6BCF\u4E2A\u6807\u4E86\u7684\u6B65\u90FD\u53D6\u5230\u6807\u51FA\u7684\u7ED3\u679C\uFF08\u4E24\u6B21\u90FD\u662F\u7EA2\uFF09\uFF0Cor \u662F\u4EFB\u4F55\u4E00\u4E2A\u6807\u4E86\u7684\u6B65\u53D6\u5230\u5C31\u7B97\uFF08\u81F3\u5C11\u4E00\u6B21\u662F\u7EA2\uFF09\uFF1B\u53EA\u6709\u4E00\u6B65\u6807\u4E86 event \u65F6 and \u548C or \u4E00\u6837\uFF1Bnot \u65F6\u4E8B\u4EF6\u662F\u6807\u51FA\u7684\u4EE5\u5916\u7684\u6240\u6709\u7ED3\u679C\uFF1B\u4E8B\u4EF6\u6309\u524D\u4E24\u6B65\u7684\u6570\u6765\u5B9A\u65F6\uFF0Ccombine \u5199 sum\u3001product \u6216 difference\uFF0Ccondition \u5199\u89C4\u5219\uFF0Cnumber \u5199\u89C4\u5219\u91CC\u7684\u6570\uFF1Breplace \u662F false \u65F6\u6BCF\u4E00\u6B65\u90FD\u4ECE\u7B2C\u4E00\u6B65\u7684\u888B\u5B50\u91CC\u62FF\uFF0C\u62FF\u4E86\u4E0D\u653E\u56DE\uFF1Bview \u662F grid \u6216 tree\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u79CD\u7ED3\u679C\u3001\u4E2A\u6570\u3001\u6BCF\u6761\u8DEF\u7684\u6982\u7387\u548C\u7B54\u6848\uFF1Breveal \u5173\u4E0A\u65F6\u7B54\u6848\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1Btitle \u662F\u56FE\u7684\u6807\u9898\u3002",
   "math/venn@1": "\u97E6\u6069\u56FE\uFF1A\u4E00\u5230\u4E09\u4E2A\u96C6\u5408\uFF08sets\uFF09\uFF0C\u7269\u54C1\uFF08items\uFF0C\u6700\u591A 20 \u4E2A\uFF09\u653E\u8FDB\u5B83\u6240\u5728\u7684\u96C6\u5408\uFF0C\u91CD\u53E0\u7684\u90E8\u5206\u5728\u4E24\u4E2A\u96C6\u5408\u91CC\u90FD\u6709\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Asort \u65F6\u628A\u6BCF\u4E2A\u7269\u54C1\u653E\u597D\uFF0Cplace \u65F6\u95EE\u6807\u4E86 asked \u7684\u7269\u54C1\u5728\u54EA\u91CC\uFF0Crule \u65F6\u96C6\u5408\u7684\u540D\u5B57\u5148\u4E0D\u5199\uFF0C\u731C\u89C4\u5219\uFF1B\u6BCF\u4E2A\u96C6\u5408\uFF1Alabel \u662F\u540D\u5B57\uFF0Crule \u662F\u4EC0\u4E48\u6837\u7684\u7269\u54C1\u5728\u96C6\u5408\u91CC\uFF1Afactor_of\uFF08number \u7684\u56E0\u6570\uFF09\u3001multiple_of\uFF08number \u7684\u500D\u6570\uFF09\u3001prime\u3001even\u3001odd\u3001square\uFF08\u5E73\u65B9\u6570\uFF09\u6309\u7269\u54C1\u7684 number \u5B9A\uFF0Cfour_sides\u3001right_angle\u3001parallel_sides\u3001equal_sides\u3001symmetry\u3001regular \u6309\u7269\u54C1\u7684 shape \u5B9A\uFF0Cstated \u65F6\u7531\u6BCF\u4E2A\u7269\u54C1\u7684 in_first\u3001in_second\u3001in_third \u8BF4\u5B83\u5728\u7B2C\u4E00\u3001\u4E8C\u3001\u4E09\u4E2A\u96C6\u5408\u91CC\uFF1B\u6BCF\u4E2A\u7269\u54C1\uFF1Alabel \u662F\u540D\u5B57\uFF0Cnumber \u662F\u6570\u7269\u54C1\u7684\u6570\uFF0Cshape \u662F\u56FE\u5F62\u7269\u54C1\u7684\u56FE\u5F62\uFF1Bview \u662F loops\uFF08\u5708\uFF09\u6216 carroll\uFF08\u4E24\u4E2A\u96C6\u5408\u7684\u8868\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u7269\u54C1\u5728\u54EA\u4E2A\u533A\u57DF\uFF0C\u4E00\u4E2A\u96C6\u5408\u603B\u5728\u53E6\u4E00\u4E2A\u91CC\u9762\u65F6\u753B\u5728\u91CC\u9762\uFF1Breveal \u5173\u4E0A\u65F6\u7B54\u6848\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1Btitle \u662F\u56FE\u7684\u6807\u9898\u3002",
-  "math/two_way@1": "\u53CC\u5411\u8868\uFF1A\u4E24\u4E2A\u5206\u7C7B\uFF0Crows \u662F\u7B2C\u4E00\u4E2A\u5206\u7C7B\u7684\u6BCF\u4E00\u7C7B\uFF082 \u5230 3 \u884C\uFF09\uFF0Ccolumns \u662F\u7B2C\u4E8C\u4E2A\u5206\u7C7B\u7684\u6BCF\u4E00\u7C7B\uFF082 \u5230 3 \u4E2A\uFF09\uFF0C\u8868\u91CC\u662F\u4E2A\u6570\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Amissing \u65F6\u95EE\u6CA1\u6709\u7ED9\u51FA\u7684\u4E2A\u6570\uFF0Cprobability \u65F6\u95EE\u4E8B\u4EF6\u5728\u6574\u4E2A\u8868\u91CC\u7684\u6982\u7387\uFF0Cgiven \u65F6\u95EE\u4E8B\u4EF6\u5728\u4F5C\u4E3A\u6574\u4F53\u7684\u4E00\u884C\u6216\u4E00\u5217\u91CC\u7684\u6982\u7387\uFF1B\u6BCF\u4E00\u884C\uFF1Alabel \u662F\u7C7B\u540D\uFF0Cfirst\u3001second\u3001third \u662F\u8FD9\u4E00\u884C\u5728\u7B2C\u4E00\u3001\u4E8C\u3001\u4E09\u5217\u7684\u4E2A\u6570\uFF0Ctotal \u662F\u8FD9\u4E00\u884C\u7684\u5408\u8BA1\uFF0C\u9898\u76EE\u7ED9\u51FA\u7684\u624D\u5199\uFF1B\u6BCF\u4E00\u5217\uFF1Alabel \u662F\u7C7B\u540D\uFF0Ctotal \u662F\u8FD9\u4E00\u5217\u7684\u5408\u8BA1\uFF1Btotal \u662F\u6574\u4E2A\u8868\u7684\u5408\u8BA1\uFF1Bevent \u5199\u5728\u4E8B\u4EF6\u6240\u5728\u7684\u884C\u6216\u5217\u4E0A\uFF1Ajoin \u662F and \u65F6\u4E8B\u4EF6\u662F\u6807\u51FA\u7684\u884C\u548C\u6807\u51FA\u7684\u5217\u4EA4\u53C9\u7684\u683C\u5B50\uFF08\u6CA1\u6709\u6807\u7684\u4E00\u8FB9\u90FD\u7B97\uFF09\uFF0C\u662F or \u65F6\u662F\u6807\u51FA\u7684\u884C\u6216\u5217\u91CC\u6240\u6709\u7684\u683C\u5B50\uFF1Bnot \u65F6\u4E8B\u4EF6\u662F\u6807\u51FA\u7684\u4EE5\u5916\u7684\uFF1Bgiven \u5199\u5728\u4F5C\u4E3A\u6574\u4F53\u7684\u884C\u6216\u5217\u4E0A\uFF1Bview \u662F table\uFF0C\u6216 venn\uFF08\u4E24\u4E2A\u662F\u6216\u4E0D\u662F\u7684\u5206\u7C7B\uFF0C\u753B\u6210\u4E24\u4E2A\u5708\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6240\u6709\u4E2A\u6570\u3001\u5408\u8BA1\u548C\u6982\u7387\uFF1Breveal \u5173\u4E0A\u65F6\u7B54\u6848\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1Btitle \u662F\u56FE\u7684\u6807\u9898\u3002"
+  "math/two_way@1": "\u53CC\u5411\u8868\uFF1A\u4E24\u4E2A\u5206\u7C7B\uFF0Crows \u662F\u7B2C\u4E00\u4E2A\u5206\u7C7B\u7684\u6BCF\u4E00\u7C7B\uFF082 \u5230 3 \u884C\uFF09\uFF0Ccolumns \u662F\u7B2C\u4E8C\u4E2A\u5206\u7C7B\u7684\u6BCF\u4E00\u7C7B\uFF082 \u5230 3 \u4E2A\uFF09\uFF0C\u8868\u91CC\u662F\u4E2A\u6570\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Amissing \u65F6\u95EE\u6CA1\u6709\u7ED9\u51FA\u7684\u4E2A\u6570\uFF0Cprobability \u65F6\u95EE\u4E8B\u4EF6\u5728\u6574\u4E2A\u8868\u91CC\u7684\u6982\u7387\uFF0Cgiven \u65F6\u95EE\u4E8B\u4EF6\u5728\u4F5C\u4E3A\u6574\u4F53\u7684\u4E00\u884C\u6216\u4E00\u5217\u91CC\u7684\u6982\u7387\uFF1B\u6BCF\u4E00\u884C\uFF1Alabel \u662F\u7C7B\u540D\uFF0Cfirst\u3001second\u3001third \u662F\u8FD9\u4E00\u884C\u5728\u7B2C\u4E00\u3001\u4E8C\u3001\u4E09\u5217\u7684\u4E2A\u6570\uFF0Ctotal \u662F\u8FD9\u4E00\u884C\u7684\u5408\u8BA1\uFF0C\u9898\u76EE\u7ED9\u51FA\u7684\u624D\u5199\uFF1B\u6BCF\u4E00\u5217\uFF1Alabel \u662F\u7C7B\u540D\uFF0Ctotal \u662F\u8FD9\u4E00\u5217\u7684\u5408\u8BA1\uFF1Btotal \u662F\u6574\u4E2A\u8868\u7684\u5408\u8BA1\uFF1Bevent \u5199\u5728\u4E8B\u4EF6\u6240\u5728\u7684\u884C\u6216\u5217\u4E0A\uFF1A\u884C\u548C\u5217\u90FD\u6807\u4E86 event \u65F6\uFF0Cjoin \u51B3\u5B9A\u4E8B\u4EF6\uFF0C\u8981\u5199\uFF1Aand \u662F\u6807\u51FA\u7684\u884C\u548C\u6807\u51FA\u7684\u5217\u4EA4\u53C9\u7684\u683C\u5B50\uFF08\u5F39\u94A2\u7434\u7684\u5973\u751F\uFF09\uFF0Cor \u662F\u6807\u51FA\u7684\u884C\u6216\u5217\u91CC\u6240\u6709\u7684\u683C\u5B50\uFF08\u5F39\u94A2\u7434\u6216\u62C9\u5C0F\u63D0\u7434\uFF09\uFF1B\u53EA\u6709\u884C\u6216\u53EA\u6709\u5217\u6807\u4E86\u65F6\u4E0D\u7528 join\uFF1Bnot \u65F6\u4E8B\u4EF6\u662F\u6807\u51FA\u7684\u4EE5\u5916\u7684\uFF1Bgiven \u5199\u5728\u4F5C\u4E3A\u6574\u4F53\u7684\u884C\u6216\u5217\u4E0A\uFF1Bview \u662F table\uFF0C\u6216 venn\uFF08\u4E24\u4E2A\u662F\u6216\u4E0D\u662F\u7684\u5206\u7C7B\uFF0C\u753B\u6210\u4E24\u4E2A\u5708\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6240\u6709\u4E2A\u6570\u3001\u5408\u8BA1\u548C\u6982\u7387\uFF1Breveal \u5173\u4E0A\u65F6\u7B54\u6848\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1Btitle \u662F\u56FE\u7684\u6807\u9898\u3002"
 };
 function routeBEnabled(value2) {
   return value2?.trim() !== "0";
@@ -33303,7 +33390,7 @@ function atLeastOneSets(signature, choice) {
   });
   const requiredOf = (values) => belongs(values).filter((parameter) => parameter.required || parameter.required_when && values.every((value2) => requiredWhenValues(parameter.required_when).includes(value2))).map((parameter) => parameter.name);
   const parameters3 = belongs(rule.values).map((parameter) => parameter.name);
-  const required = requiredOf(rule.values);
+  const required3 = requiredOf(rule.values);
   const allowedOf = (name) => {
     const parameter = signature.find((each) => each.name === name);
     const values = parameter?.allowed?.values;
@@ -33322,7 +33409,7 @@ function atLeastOneSets(signature, choice) {
     ...rule.parameters.map((name, index) => ({
       values: [...rule.values],
       parameters: parameters3,
-      required,
+      required: required3,
       counts: Object.fromEntries([
         ...rule.parameters.slice(0, index).map((before) => [before, [0]]),
         [name, allowedOf(name).filter((value2) => value2 >= 1)]
@@ -33333,7 +33420,9 @@ function atLeastOneSets(signature, choice) {
 function routeBRequiredParameters(capability2, written2) {
   const sets = routeBParameterSets(capability2);
   const set2 = sets?.sets.find((each) => each.values.includes(String(written2[sets.choice])));
-  return set2 ? set2.required : modelSignature(capability2).filter((parameter) => parameter.required).map((parameter) => parameter.name);
+  const base = set2 ? set2.required : modelSignature(capability2).filter((parameter) => parameter.required).map((parameter) => parameter.name);
+  const more = (routeBDefinition(capability2).required?.(written2) ?? []).map((need) => need.parameter).filter((name) => !base.includes(name));
+  return [...base, ...more];
 }
 function routeBRecipe(capability2) {
   const signature = modelSignature(capability2);
@@ -41952,25 +42041,25 @@ function expressionReferencesVariable(expression, variable) {
   return new RegExp(`(^|[^A-Za-z0-9_])${escaped}([^A-Za-z0-9_]|$)`, "u").test(expression);
 }
 function validateCompiledVisualEffects(lesson) {
-  const required = /* @__PURE__ */ new Map();
+  const required3 = /* @__PURE__ */ new Map();
   (lesson.lesson.variables ?? []).forEach((variable, index) => {
-    if (variable.control) required.set(variable.as, `$lesson.lesson.variables[${index}]`);
+    if (variable.control) required3.set(variable.as, `$lesson.lesson.variables[${index}]`);
   });
   lesson.steps.forEach((step, stepIndex) => step.beats.forEach((beat, beatIndex) => {
     beat.actions.forEach((action, actionIndex) => {
       if (action.do === "animate") {
-        required.set(action.variable, `$lesson.steps[${stepIndex}].beats[${beatIndex}].actions[${actionIndex}].variable`);
+        required3.set(action.variable, `$lesson.steps[${stepIndex}].beats[${beatIndex}].actions[${actionIndex}].variable`);
       }
     });
   }));
   (lesson.lesson.tasks ?? []).forEach((task, taskIndex) => {
     task.allowed_operations.forEach((operation, operationIndex) => {
       if (operation.kind === "variable_change") {
-        required.set(operation.variable, `$lesson.lesson.tasks[${taskIndex}].allowed_operations[${operationIndex}].variable`);
+        required3.set(operation.variable, `$lesson.lesson.tasks[${taskIndex}].allowed_operations[${operationIndex}].variable`);
       }
     });
   });
-  if (required.size === 0) return;
+  if (required3.size === 0) return;
   const visualExpressions = [];
   const stepThresholds = [];
   lesson.steps.forEach((step) => step.beats.forEach((beat) => beat.actions.forEach((action) => {
@@ -42001,7 +42090,7 @@ function validateCompiledVisualEffects(lesson) {
       });
     }
   })));
-  for (const [variable, path] of required) {
+  for (const [variable, path] of required3) {
     const steps2 = stepThresholds.filter((threshold) => threshold.variable === variable);
     if (steps2.length) {
       const stepped = (lesson.lesson.variables ?? []).find((candidate) => candidate.as === variable);
@@ -42120,11 +42209,11 @@ var LESSON_PLAN_VISUAL_PARAMETER_NAMES = Object.fromEntries(
 var LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES = Object.fromEntries(
   capabilityNames.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].model_parameter_names])
 );
-function object(properties, required = []) {
+function object(properties, required3 = []) {
   return {
     type: "object",
     additionalProperties: false,
-    ...required.length ? { required } : {},
+    ...required3.length ? { required: required3 } : {},
     properties
   };
 }
@@ -42325,7 +42414,7 @@ function visualParametersSchema(allowedCapabilities) {
     ...order.filter((name) => name in declared),
     ...Object.keys(declared).filter((name) => !order.includes(name))
   ].map((name) => [name, declared[name]]));
-  const required = allowedCapabilities.length === 1 ? [...LESSON_PLAN_CAPABILITY_REGISTRY[allowedCapabilities[0]].required_model_schema_parameters] : [];
+  const required3 = allowedCapabilities.length === 1 ? [...LESSON_PLAN_CAPABILITY_REGISTRY[allowedCapabilities[0]].required_model_schema_parameters] : [];
   const parameterSets = allowedCapabilities.length === 1 && isRouteBCapability(allowedCapabilities[0]) ? routeBParameterSets(allowedCapabilities[0]) : void 0;
   if (parameterSets) {
     return {
@@ -42335,7 +42424,7 @@ function visualParametersSchema(allowedCapabilities) {
       ))
     };
   }
-  return object(properties, required);
+  return object(properties, required3);
 }
 function buildLessonPlanVisualParametersJsonSchema(capability2) {
   return vertexCompatible(object({ parameters: visualParametersSchema([capability2]) }, ["parameters"]));
@@ -42349,8 +42438,8 @@ function routeBParametersKeyed(offered) {
 function routeBKeyedParameters(offered) {
   return Object.fromEntries(offered.map((capability2) => [ROUTE_B_NAMES[capability2], visualParametersSchema([capability2])]));
 }
-function modelAction(properties, required) {
-  return object(properties, required);
+function modelAction(properties, required3) {
+  return object(properties, required3);
 }
 function actionCollectionSchemas(allowedCapabilities, reusableCount, numberCount, allowedNumberIndexes = Array.from({ length: numberCount }, (_unused, index) => index + 1), courseVisualPositions = [], includeVisualCreates = true, includeVisualCapability = true) {
   const timing = { enum: timingNames };
@@ -46328,8 +46417,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const capability3 = visual?.capability;
       const content2 = isEntry(entry2.content) ? entry2.content : {};
       const written3 = isEntry(content2.parameters) ? content2.parameters : {};
-      const required = capability3 ? requiredOf(capability3, written3) : [];
-      const missing2 = required.filter((name) => written3[name] === void 0);
+      const required3 = capability3 ? requiredOf(capability3, written3) : [];
+      const missing2 = required3.filter((name) => written3[name] === void 0);
       return capability3 && position2 !== void 0 && missing2.length ? [{ entry: entry2, keyed: keyed2, moment: moment2, position: position2, capability: capability3, content: content2, written: written3, missing: missing2 }] : [];
     });
     const ofComponent = lacking.filter((each) => (named === void 0 || each.entry === named || each.keyed !== void 0 && each.keyed === keyedAt) && (field === void 0 || each.missing.includes(field)) && (refused === void 0 || each.capability === refused.capability));

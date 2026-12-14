@@ -73,15 +73,15 @@ const NAMED = {
   },
   [SS]: {
     count: { question: "count", first: coin(), second: die() },
-    and: { question: "probability", first: coin("H"), second: die([6]) },
+    and: { question: "probability", first: coin("H"), second: die([6]), join: "and" },
     or: { question: "probability", first: coin("H"), second: die([6]), join: "or" },
-    not: { question: "probability", first: coin("H"), second: die([6]), not: true },
+    not: { question: "probability", first: coin("H"), second: die([6]), join: "and", not: true },
     sum: { question: "probability", first: die(), second: die(), combine: "sum", condition: "equal", number: 7 },
     sum_without_number: { question: "probability", first: die(), second: die(), combine: "sum", condition: "at_least" },
     nothing_marked: { question: "probability", first: coin(), second: die() },
     given: { question: "given", first: die().map((row) => ({ ...row, ...(row.number % 2 === 0 ? { given: true } : {}) })), second: coin("H") },
     given_unmarked: { question: "given", first: coin("H"), second: die() },
-    without_replacement: { question: "probability", replace: false, first: [{ label: "red", count: 3, event: true }, { label: "blue", count: 2 }], second: [{ label: "red", count: 3, event: true }, { label: "blue", count: 2 }] },
+    without_replacement: { question: "probability", join: "and", replace: false, first: [{ label: "red", count: 3, event: true }, { label: "blue", count: 2 }], second: [{ label: "red", count: 3, event: true }, { label: "blue", count: 2 }] },
     three_stages: { question: "count", first: coin(), second: coin(), third: coin("H"), view: "grid" },
     three_dice: { question: "count", first: die(), second: die(), third: die(), view: "tree" },
   },
@@ -102,14 +102,14 @@ const NAMED = {
     missing: { question: "missing", rows: [{ label: "Boys", first: 8, total: 15 }, { label: "Girls", second: 6 }], columns: [{ label: "Cats" }, { label: "Dogs" }], total: 30 },
     not_enough: { question: "missing", rows: [{ label: "Boys", first: 8 }, { label: "Girls" }], columns: [{ label: "Cats" }, { label: "Dogs" }] },
     disagree: { question: "missing", rows: [{ label: "Boys", first: 8, second: 7, total: 20 }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats" }, { label: "Dogs" }] },
-    probability_and: { question: "probability", rows: [{ label: "Boys", first: 8, second: 7, event: true }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats", event: true }, { label: "Dogs" }] },
+    probability_and: { question: "probability", join: "and", rows: [{ label: "Boys", first: 8, second: 7, event: true }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats", event: true }, { label: "Dogs" }] },
     probability_or: { question: "probability", join: "or", rows: [{ label: "Boys", first: 8, second: 7, event: true }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats", event: true }, { label: "Dogs" }] },
     probability_not: { question: "probability", not: true, rows: [{ label: "Boys", first: 8, second: 7, event: true }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats" }, { label: "Dogs" }] },
     nothing_marked: { question: "probability", rows: [{ label: "Boys", first: 8, second: 7 }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats" }, { label: "Dogs" }] },
     given: { question: "given", rows: [{ label: "Boys", first: 8, second: 7, given: true }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats", event: true }, { label: "Dogs" }] },
     given_zero: { question: "given", rows: [{ label: "Boys", first: 0, second: 0, given: true }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats", event: true }, { label: "Dogs" }] },
     three_by_three: { question: "missing", rows: [{ label: "A", first: 1, second: 2, third: 3 }, { label: "B", first: 4, second: 5, third: 6 }, { label: "C", first: 7, second: 8 }], columns: [{ label: "x" }, { label: "y" }, { label: "z", total: 18 }] },
-    venn: { question: "probability", view: "venn", rows: [{ label: "Plays", first: 6, second: 9, event: true }, { label: "Does not", first: 4, second: 11 }], columns: [{ label: "Sings", event: true }, { label: "Does not" }] },
+    venn: { question: "probability", join: "and", view: "venn", rows: [{ label: "Plays", first: 6, second: 9, event: true }, { label: "Does not", first: 4, second: 11 }], columns: [{ label: "Sings", event: true }, { label: "Does not" }] },
     venn_not_two_by_two: { question: "missing", view: "venn", rows: [{ label: "A", first: 1, second: 2, third: 3 }, { label: "B", first: 4, second: 5, third: 6 }], columns: [{ label: "x" }, { label: "y" }, { label: "z" }] },
   },
 };
@@ -120,6 +120,11 @@ for (const component of NEW) {
 }
 const refusal = ({ component, args }) => { try { callComponent({ component, args: component === CH ? stated(args) : args }); return undefined; } catch (error) { return error.message; } };
 
+/** SS03's "at least one head" and TW04's "piano or violin", written without join (OLL 0043 §20). */
+const JOIN_OMITTED = {
+  [SS]: { question: "probability", first: coin("H"), second: coin("H") },
+  [TW]: { question: "probability", rows: [{ label: "Piano", first: 8, second: 12, event: true }, { label: "No piano", first: 13, second: 12 }], columns: [{ label: "Violin", event: true }, { label: "No violin" }] },
+};
 const FIXED = {
   [CH]: NAMED[CH].die_even,
   [SS]: NAMED[SS].and,
@@ -157,6 +162,18 @@ const TABLE = runScenarios([
       section_2: [{ moments: [moment("Now hide it.", { sets: [set(1, "reveal", false)] })] }],
     },
   })),
+  // join left out where it decides the event (OLL 0043 §20): section 1 asks for join alone, once; a later section's create
+  // is refused by name and the section asked once more.
+  ...[[SS, JOIN_OMITTED[SS]], [TW, JOIN_OMITTED[TW]]].flatMap(([component, args]) => [
+    { name: `join_omitted:${featureOf(component)}`, keep_requests: true, offered: [component],
+      replies: { ...oneSection(component, args).replies, visual_parameters: [{ parameters: written(component, { ...args, join: "or" }) }] } },
+    { name: `join_omitted_later:${featureOf(component)}`, keep_requests: true, offered: [BAR, component],
+      replies: {
+        bootstrap: [{ outline: outline([{ feature: "bar_chart" }, { feature: featureOf(component), create: 2, relation: "supporting", related: 1 }]),
+          first_section: { moments: [moment("The votes.", { visual_creates: [keyedCreate(1, "bar_chart", barArgs())] })] } }],
+        section_2: [args, { ...args, join: "or" }].map((each) => ({ moments: [moment("Here it is.")], course_visual_creates: { visual_2: { moment: 1, content: { parameters: written(component, each) } } } })),
+      } },
+  ]),
   // Mixed offers: three of the four together (Coach offers at most three), and the fourth with two of them.
   { name: "mixed:chance+sample_space+two_way", keep_requests: true, offered: [CH, SS, TW], replies: { section_1: [PRACTICE], bootstrap: [{
     outline: outline([{ feature: "chance" }, { feature: "sample_space", relation: "supporting", related: 1 }, { feature: "two_way", relation: "supporting", related: 1 }], 1),
@@ -357,3 +374,25 @@ test("a lesson's set of trials, steps and placed compiles, past the card's count
     assert.match(removed[0].detail, new RegExp(`'${name}' of .* is a lesson's set only, not a practice target`, "u"), name);
   }
 });
+
+test("join left out where it decides the event: section 1 asks for join alone, once; a later section is asked once more; each card then as written", () => {
+  for (const component of [SS, TW]) {
+    const factsOf = (args) => Object.fromEntries(componentCardFacts(callComponent({ component, args })).map((fact) => [fact.name, fact.text]));
+    assert.match(refusal({ component, args: JOIN_OMITTED[component] }), /'join' is required here/u, component);
+    const first = TABLE[`join_omitted:${featureOf(component)}`];
+    assert.ok(!first.error, `${component}: ${first.error?.message}`);
+    assert.deepEqual(first.rejected, [], component);
+    assert.deepEqual(first.calls, ["lesson-plan-bootstrap", "visual_parameters", "practice_1"], component);
+    { const asked = first.requests[1].prompt; assert.deepEqual((typeof asked === "string" ? JSON.parse(asked) : asked).visual.missing, ["join"], `${component}: asked for join alone`); }
+    assert.equal(first.writes.at(-1).args.join, "or", component);
+    const later = TABLE[`join_omitted_later:${featureOf(component)}`];
+    assert.ok(!later.error, `${component}: ${later.error?.message}`);
+    assert.equal(later.rejected.length, 1, component);
+    assert.match(later.rejected[0].message, /join: 'join' is required here/u, component);
+    assert.equal(later.calls.filter((call) => call === "section_2").length, 2, `${component}: section 2 asked once more`);
+    assert.equal(later.writes.at(-1).args.join, "or", component);
+    assert.equal(factsOf(later.writes.at(-1).args).event_in_words, component === SS ? "first: H or second: H" : "Piano or Violin", component);
+  }
+  assert.equal(TABLE["join_omitted:sample_space"].writes.at(-1).args.join, "or");
+});
+
