@@ -33421,7 +33421,13 @@ function routeBRequiredParameters(capability2, written2) {
   const sets = routeBParameterSets(capability2);
   const set2 = sets?.sets.find((each) => each.values.includes(String(written2[sets.choice])));
   const base = set2 ? set2.required : modelSignature(capability2).filter((parameter) => parameter.required).map((parameter) => parameter.name);
-  const more = (routeBDefinition(capability2).required?.(written2) ?? []).map((need) => need.parameter).filter((name) => !base.includes(name));
+  let needs2 = [];
+  try {
+    needs2 = routeBDefinition(capability2).required?.(written2) ?? [];
+  } catch {
+    needs2 = [];
+  }
+  const more = needs2.map((need) => need.parameter).filter((name) => !base.includes(name));
   return [...base, ...more];
 }
 function routeBRecipe(capability2) {

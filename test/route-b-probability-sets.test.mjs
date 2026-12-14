@@ -174,6 +174,10 @@ const TABLE = runScenarios([
         section_2: [args, { ...args, join: "or" }].map((each) => ({ moments: [moment("Here it is.")], course_visual_creates: { visual_2: { moment: 1, content: { parameters: written(component, each) } } } })),
       } },
   ]),
+  // The parameters request answered without join again: refused by name, the section asked once more.
+  { name: "join_omitted_twice:sample_space", keep_requests: true, offered: [SS],
+    replies: { ...oneSection(SS, JOIN_OMITTED[SS]).replies, visual_parameters: [{ parameters: {} }],
+      section_1: [{ moments: [moment("Again.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: written(SS, { ...JOIN_OMITTED[SS], join: "or" }) } } } }, PRACTICE] } },
   // Mixed offers: three of the four together (Coach offers at most three), and the fourth with two of them.
   { name: "mixed:chance+sample_space+two_way", keep_requests: true, offered: [CH, SS, TW], replies: { section_1: [PRACTICE], bootstrap: [{
     outline: outline([{ feature: "chance" }, { feature: "sample_space", relation: "supporting", related: 1 }, { feature: "two_way", relation: "supporting", related: 1 }], 1),
@@ -394,5 +398,27 @@ test("join left out where it decides the event: section 1 asks for join alone, o
     assert.equal(factsOf(later.writes.at(-1).args).event_in_words, component === SS ? "first: H or second: H" : "Piano or Violin", component);
   }
   assert.equal(TABLE["join_omitted:sample_space"].writes.at(-1).args.join, "or");
+});
+
+test("the parameters request answered without join again: refused by name, the section asked once more, then the card as written", () => {
+  const row = TABLE["join_omitted_twice:sample_space"];
+  assert.ok(!row.error, row.error?.message);
+  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "visual_parameters", "section_1", "practice_1"]);
+  assert.equal(row.rejected.length, 1);
+  assert.match(row.rejected[0].message, /join: 'join' is required here/u);
+  assert.equal(row.writes.at(-1).args.join, "or");
+});
+
+test("what OLL requires is read from the model's raw values without throwing; values it cannot read add nothing", () => {
+  for (const [component, args] of [
+    [SS, { question: "probability", first: "x", second: 5 }],
+    [SS, { question: "probability", first: [1, 2], second: [null] }],
+    [SS, { question: "probability", replace: "no", first: [{ label: "r", event: true, count: "3" }], second: [null, { event: true }] }],
+    [TW, { question: "probability", rows: 5, columns: "x" }],
+    [TW, { question: "probability", rows: [null, 3], columns: [{ event: true }] }],
+  ]) assert.doesNotThrow(() => api.routeBRequiredParameters(component, args), `${component} ${JSON.stringify(args)}`);
+  assert.deepEqual(api.routeBRequiredParameters(SS, JOIN_OMITTED[SS]), ["question", "first", "second", "join"]);
+  assert.deepEqual(api.routeBRequiredParameters(TW, JOIN_OMITTED[TW]), ["question", "rows", "columns", "join"]);
+  assert.deepEqual(api.routeBRequiredParameters(SS, { ...JOIN_OMITTED[SS], question: "count" }), ["question", "first", "second"]);
 });
 

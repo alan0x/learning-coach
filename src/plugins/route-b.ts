@@ -458,7 +458,10 @@ export function routeBRequiredParameters(capability: RouteBComponent, written: R
   const base = set ? set.required : modelSignature(capability).filter((parameter) => parameter.required).map((parameter) => parameter.name);
   // What these arguments need beyond the schema, as OLL says (decision 0043 §20: the sample space's and the two-way
   // table's join, where it decides the event); a create without it is asked for it alone, as a missing required field is.
-  const more = (routeBDefinition(capability).required?.(written as never) ?? []).map((need) => need.parameter).filter((name) => !base.includes(name));
+  // It reads the model's raw values here (not yet checked); arguments it cannot read add nothing, and the compile check names them.
+  let needs: ReadonlyArray<{ parameter: string }> = [];
+  try { needs = routeBDefinition(capability).required?.(written as never) ?? []; } catch { needs = []; }
+  const more = needs.map((need) => need.parameter).filter((name) => !base.includes(name));
   return [...base, ...more];
 }
 
