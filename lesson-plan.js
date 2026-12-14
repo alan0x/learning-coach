@@ -6664,8 +6664,8 @@ var require_discriminator = __commonJS({
           if (!tagRequired)
             throw new Error(`discriminator: "${tagName}" must be required`);
           return oneOfMapping;
-          function hasRequired({ required }) {
-            return Array.isArray(required) && required.includes(tagName);
+          function hasRequired({ required: required3 }) {
+            return Array.isArray(required3) && required3.includes(tagName);
           }
           function addMappings(sch, i) {
             if (sch.const) {
@@ -20680,11 +20680,11 @@ var SAMPLE_SPACE_COMPONENT_FEATURE = "plugin:math/sample-space@1";
 var QUESTIONS11 = ["count", "probability", "given"];
 var SAMPLE_SPACE_LIMITS = Object.freeze({ outcomes: 12, count: 20 });
 var SAMPLE_SPACE_TREE_LEAVES = 36;
-var stage = (name, meaning, required) => ({
+var stage = (name, meaning, required3) => ({
   name,
   meaning,
   type: "rows",
-  required,
+  required: required3,
   allowed: { min_rows: 2, max_rows: SAMPLE_SPACE_LIMITS.outcomes },
   access: "hidden",
   rows: { fields: [
@@ -20701,7 +20701,7 @@ var SIGNATURE32 = [
   stage("second", "the second stage's outcomes", true),
   stage("third", "a third stage's outcomes, when there is one", false),
   { name: "replace", meaning: "false: the stages are draws from one bag, not put back", type: "boolean", required: false, default: true, access: "hidden" },
-  { name: "join", meaning: "how the stages' marked outcomes make the event: and (each marked stage's), or (any one)", type: "choice", required: false, default: "and", allowed: { choices: ["and", "or"] }, access: "hidden" },
+  { name: "join", meaning: "how the stages' marked outcomes make the event: and (each marked stage's), or (any one)", type: "choice", required: false, allowed: { choices: ["and", "or"] }, access: "hidden" },
   { name: "not", meaning: "the event is every outcome the marks (or the number rule) do not make", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "combine", meaning: "the event by a number: none (the marks), or the first two stages' sum, product or difference (the larger less the smaller)", type: "choice", required: false, default: "none", allowed: { choices: ["none", "sum", "product", "difference"] }, access: "hidden" },
   { name: "condition", meaning: "with combine: the rule on that number", type: "choice", required: false, default: "equal", allowed: { choices: EVENT_CONDITIONS.filter((each) => each !== "marked") }, access: "hidden" },
@@ -20747,6 +20747,24 @@ function stagesOf(args) {
     return written2;
   const bag = written2[0];
   return written2.map((rows, s) => s === 0 ? bag : bag.map((row, index) => ({ ...row, event: rows[index]?.event === true, given: rows[index]?.given === true })));
+}
+function sampleSpaceMarkedStages(args) {
+  return stagesOf(args).flatMap((rows, s) => rows.some((row) => row.event) ? [s + 1] : []);
+}
+function sampleSpaceJoinDecides(args) {
+  return questionOf11(args) !== "count" && combineOf(args) === "none" && sampleSpaceMarkedStages(args).length >= 2;
+}
+function required(args) {
+  if (!sampleSpaceJoinDecides(args))
+    return [];
+  const stages = sampleSpaceMarkedStages(args).map((stage2) => STAGES[stage2 - 1]).join(", ");
+  return [{ parameter: "join", recorded: "and", reason: `the ${stages} stages carry event marks, so the event is and (each of them marked) or or (any one of them marked)` }];
+}
+function validNew(args) {
+  const question = questionOf11(args);
+  if (question === "count" || combineOf(args) !== "none" || sampleSpaceMarkedStages(args).length > 0)
+    return true;
+  return { reason: `question is ${question} and no outcome carries event: true (combine is none): the event's outcomes are marked event: true when the card is created, as a later set cannot mark them; reveal: false writes the answer as ? until a later section turns it on` };
 }
 var gcd7 = (a, b) => {
   a = Math.abs(a);
@@ -20926,8 +20944,6 @@ function notesOf2(args, model = sampleSpaceModel(args)) {
   if (combine !== "none") {
     if (anyEvent)
       note("marks_unused", "event", { combine }, { event: null }, `the event is the ${combine}'s rule: the event marks are not used`);
-    if (args.join !== void 0)
-      note("join_unused", "join", { join: String(args.join) }, { join: null }, "the event is a rule on a number: join is not used");
     const lacking = model.stages.slice(0, 2).flatMap((rows, s) => rows.filter((row) => row.number === void 0).map((row) => `${STAGES[s]}: ${row.label}`));
     if (lacking.length)
       note("no_number_rows", "number", { rows: lacking.join("; ") }, { outside: true }, `a row with no number is outside the event${args.not === true ? ", with not as well" : ""} (${lacking.join("; ")})`);
@@ -21010,6 +21026,48 @@ function valueText11(args, frame, address, value2) {
   const total = outcomesOf(args, frame);
   return `${Math.max(0, Math.min(total, int3(value2, total)))} / ${total}`;
 }
+function sampleSpaceEventWords(args, model = sampleSpaceModel(args)) {
+  const not = args.not === true;
+  if (model.combine !== "none") {
+    const number = numberOf4(args);
+    return { kind: "rule", not, combine: model.combine, condition: conditionOf(args), ...number !== void 0 && NUMBER_CONDITIONS.includes(conditionOf(args)) ? { number } : {} };
+  }
+  const groups = model.stages.flatMap((rows, s) => {
+    const labels = rows.filter((row) => row.event).map((row) => row.label);
+    return labels.length ? [{ stage: s + 1, labels }] : [];
+  });
+  if (!groups.length)
+    return { kind: "none", not };
+  return { kind: "marks", not, join: groups.length > 1 ? args.join === "or" ? "or" : "and" : null, groups };
+}
+var STAGE_WORDS = ["first", "second", "third"];
+var CONDITION_WORDS = {
+  equal: "is {n}",
+  at_least: "is at least {n}",
+  at_most: "is at most {n}",
+  more_than: "is more than {n}",
+  less_than: "is less than {n}",
+  multiple_of: "is a multiple of {n}",
+  even: "is even",
+  odd: "is odd",
+  prime: "is prime"
+};
+function sampleSpaceEventText(words2) {
+  let body2;
+  if (words2.kind === "none")
+    body2 = "no outcome is marked";
+  else if (words2.kind === "rule") {
+    const name = words2.combine === "difference" ? "difference (the larger less the smaller)" : words2.combine;
+    body2 = `the first two stages' ${name} ${(CONDITION_WORDS[words2.condition] ?? CONDITION_WORDS.equal).replace("{n}", String(words2.number ?? "?"))}`;
+  } else {
+    const parts = words2.groups.map((group) => {
+      const part = `${STAGE_WORDS[(group.stage ?? 1) - 1]}: ${group.labels.join(" or ")}`;
+      return words2.groups.length > 1 && group.labels.length > 1 ? `(${part})` : part;
+    });
+    body2 = parts.join(words2.join === "or" ? " or " : " and ");
+  }
+  return words2.not ? `not (${body2})` : body2;
+}
 function deriveSampleSpace(args, frame) {
   const model = sampleSpaceModel(args);
   const view = frame.view === "grid" || frame.view === "tree" || frame.view === "collapsed" ? frame.view : viewOf(args, model);
@@ -21041,6 +21099,7 @@ function deriveSampleSpace(args, frame) {
     total,
     answer: { question: model.question, total, event: model.eventCount, given: model.givenCount, both: model.bothCount, p: sampleSpaceProbability(model), hidden: !reveal, uniform: model.uniform },
     reveal,
+    ...model.question !== "count" ? { event_words: sampleSpaceEventWords(args, model) } : {},
     ...typeof args.title === "string" && args.title.trim() ? { label: args.title } : {}
   };
   const head = (row) => ({ label: row.label, count: row.count });
@@ -21114,6 +21173,8 @@ function facts31(args, _frame) {
     return out;
   }
   out.push({ name: "event", value: model.eventCount, text: String(model.eventCount), meaning: "how many outcomes the event takes" });
+  const named = sampleSpaceEventText(sampleSpaceEventWords(args, model));
+  out.push({ name: "event_in_words", value: named, text: named, meaning: "the event as the card names it in words" });
   out.push({ name: "probability", value: model.pEvent[0] / model.pEvent[1], text: sampleSpaceProbabilityText(model.pEvent), meaning: model.uniform ? "the event's probability: its outcomes over every outcome (all equally likely)" : "the event's probability: each outcome's probability (multiplied along its path) added up" });
   if (model.question === "given") {
     out.push({ name: "given", value: model.givenCount, text: String(model.givenCount), meaning: model.givenMarked ? "how many outcomes the given whole takes" : "no given mark: the whole is every outcome" });
@@ -21142,6 +21203,8 @@ var SAMPLE_SPACE_COMPONENT = {
   signature: SIGNATURE32,
   labels: { steps: "\u6B65\u9AA4", whole: "\u6574\u4F53", "whole:all": "\u5168\u90E8\u7ED3\u679C", "whole:given": "\u5DF2\u77E5\u7684\u7ED3\u679C", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: () => true,
+  required,
+  validNew,
   settle: settle32,
   limits: limits32,
   unset: unset2,
@@ -22055,7 +22118,7 @@ var SIGNATURE34 = [
     ] }
   },
   count2("total", "the whole table's total, when given"),
-  { name: "join", meaning: "probability: and (the marked row's and column's cell) or or (either)", type: "choice", required: false, default: "and", allowed: { choices: ["and", "or"] }, access: "hidden" },
+  { name: "join", meaning: "probability: and (the marked row's and column's cell) or or (either)", type: "choice", required: false, allowed: { choices: ["and", "or"] }, access: "hidden" },
   { name: "not", meaning: "the event is every count the marks do not take", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "view", meaning: "table, or venn (two yes-or-no variables: two circles of counts)", type: "choice", required: false, default: "table", allowed: { choices: ["table", "venn"] }, access: "hidden" },
   { name: "whole", meaning: "the learner's: the table, or the given row or column, as the whole; unset, the question's own (given: the given row or column; else the table)", type: "choice", required: false, allowed: { choices: ["table", "given"] }, access: "adjustable", program: true, model: "none" },
@@ -22264,6 +22327,32 @@ var marked = (rows, field) => rows.map((row) => row[field] === true);
 var twoWayJoin = (args) => args.join === "or" ? "or" : "and";
 var hasGiven = (args) => [...marked(rowsOf13(args), "given"), ...marked(columnsOf(args), "given")].some(Boolean);
 var hasEvent = (args) => [...marked(rowsOf13(args), "event"), ...marked(columnsOf(args), "event")].some(Boolean);
+function twoWayJoinDecides(args) {
+  return questionOf13(args) !== "missing" && marked(rowsOf13(args), "event").some(Boolean) && marked(columnsOf(args), "event").some(Boolean);
+}
+function required2(args) {
+  return twoWayJoinDecides(args) ? [{ parameter: "join", recorded: "and", reason: "a row and a column both carry event marks, so the event is and (the cells in both) or or (the cells in either)" }] : [];
+}
+function validNew2(args) {
+  const question = questionOf13(args);
+  if (question === "missing")
+    return true;
+  if (!hasEvent(args))
+    return { reason: `question is ${question} and no row or column carries event: true: the event's row or column is marked event: true when the card is created, as a later set cannot mark it; reveal: false writes the answer as ? until a later section turns it on` };
+  if (twoWayAnswer(args).kind !== "unknown")
+    return true;
+  return { reason: `question is ${question} and the counts given do not work out the answer (unknown: ${unknownNames(solveTwoWay(args)).join("; ")}): the counts are written in rows and columns when the table is created, as a later set cannot add them; reveal: false writes the answer as ? until a later section turns it on` };
+}
+function twoWayEventWords(args) {
+  const not = args.not === true;
+  const groups = [["rows", rowsOf13(args)], ["columns", columnsOf(args)]].flatMap(([axis, list4]) => {
+    const labels = list4.filter((row) => row.event === true).map(labelOf4);
+    return labels.length ? [{ axis, labels }] : [];
+  });
+  if (!groups.length)
+    return { kind: "none", not };
+  return { kind: "marks", not, join: groups.length > 1 ? twoWayJoin(args) : null, groups };
+}
 function twoWayEventCells(args) {
   const rows = marked(rowsOf13(args), "event"), columns = marked(columnsOf(args), "event");
   const anyRow = rows.some(Boolean), anyColumn = columns.some(Boolean);
@@ -22399,6 +22488,7 @@ function deriveTwoWay(args, frame) {
     grey: given && twoWayWholeChoice(args) === "given",
     answer: { ...answer, hidden: !reveal },
     reveal,
+    ...question !== "missing" ? { event_words: twoWayEventWords(args) } : {},
     ...typeof args.title === "string" ? { label: args.title } : {}
   };
 }
@@ -22451,6 +22541,8 @@ function facts33(args) {
   const event = twoWayEventCells(args);
   const eventCount = twoWayCellsCount(table, event);
   out.push({ name: "event", value: eventCount ?? null, text: eventCount === void 0 ? "" : twoWayCountText(eventCount), meaning: `the event's count: ${eventText2(args)}${hasEvent(args) ? "" : " (no category is marked: the event is the whole table)"}` });
+  const named = eventText2(args);
+  out.push({ name: "event_in_words", value: named, text: named, meaning: "the event as the card names it in words" });
   if (question === "given") {
     const whole11 = twoWayWholeCells(args);
     const wholeCount = twoWayCellsCount(table, whole11);
@@ -22475,6 +22567,8 @@ var TWO_WAY_COMPONENT = {
   signature: SIGNATURE34,
   labels: { whole: "\u6574\u4F53", "whole:table": "\u6574\u4E2A\u8868", "whole:given": "\u5DF2\u77E5\u7684\u4E00\u884C\u6216\u4E00\u5217", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: () => true,
+  required: required2,
+  validNew: validNew2,
   settle: settle34,
   limits: limits34,
   unset: (args, address) => address.parameter.name === "whole" ? twoWayWholeChoice(args) : void 0,
@@ -22685,7 +22779,7 @@ function parameterRequiredNow(definition, args, parameter) {
 function writtenOnlyWhenText(parameter) {
   return `'${parameter.name}' is written only when ${belongsToChoice(parameter)} is ${belongsToValues(parameter).join(" or ")}`;
 }
-function checkComponentArgs(definition, args, path, fail4 = throwing, omitted) {
+function checkComponentArgs(definition, args, path, fail4 = throwing, omitted, options = {}) {
   if (!args || typeof args !== "object" || Array.isArray(args))
     fail4(path, "The arguments are an object");
   let record11 = args;
@@ -22731,6 +22825,16 @@ function checkComponentArgs(definition, args, path, fail4 = throwing, omitted) {
     const counts = rule.parameters.map((name) => Number(checked[name] ?? definition.signature.find((each) => each.name === name)?.default ?? 0));
     if (counts.every((count3) => !(count3 >= 1)))
       fail4(path, `'${parameter.name}' is ${String(checked[parameter.name])}: ${rule.parameters.join(" or ")} is 1 or more`);
+  }
+  for (const need of definition.required?.(checked) ?? []) {
+    if (checked[need.parameter] !== void 0)
+      continue;
+    if (options.recorded && need.recorded !== void 0) {
+      checked[need.parameter] = structuredClone(need.recorded);
+      continue;
+    }
+    const parameter = definition.signature.find((each) => each.name === need.parameter);
+    fail4(`${path}/${need.parameter}`, `'${need.parameter}' is required here: ${need.reason}${parameter ? `; ${parameter.meaning}` : ""}`);
   }
   const verdict = definition.valid(checked);
   if (verdict !== true)
@@ -22817,11 +22921,16 @@ function adjustableAddresses(definition, args) {
 function dependentsOf(definition, args, changed, previous) {
   return definition.dependents?.(args, changed, previous) ?? { args, records: [] };
 }
-function callComponent(content, path = "content", fail4 = throwing, components) {
+function callComponent(content, path = "content", fail4 = throwing, components, options = {}) {
   const definition = componentDefinition(content.component, `${path}/component`, fail4, components);
   const omitted = [];
-  const checked = checkComponentArgs(definition, content.args, `${path}/args`, fail4, omitted);
-  const read8 = definition.written ? checkComponentArgs(definition, definition.written.read(checked, fail4, `${path}/args`), `${path}/args`, fail4) : checked;
+  const checked = checkComponentArgs(definition, content.args, `${path}/args`, fail4, omitted, options);
+  const read8 = definition.written ? checkComponentArgs(definition, definition.written.read(checked, fail4, `${path}/args`), `${path}/args`, fail4, void 0, options) : checked;
+  if (!options.recorded) {
+    const verdict = definition.validNew?.(read8) ?? true;
+    if (verdict !== true)
+      fail4(`${path}/args`, verdict.reason);
+  }
   const followed = dependentsOf(definition, read8, void 0);
   const args = followed.args;
   const settled = definition.settle(args, void 0, args);
@@ -27307,7 +27416,7 @@ function applyCanonicalAction(state, action) {
     if (anchor && !state.nodes[anchor] && !state.groups[anchor])
       fail("OLL_REFERENCE_NOT_FOUND", "action.node.placement.anchor", `Anchor '${anchor}' not found`);
     const node = structuredClone(action.node);
-    node.content = node.kind === COMPONENT_KIND ? callComponent(node.content, "action.node.content", (path, message) => fail("OLL_INVALID_EVENT", path, message)) : evaluateContentBindings(node.content, bindingValues(state));
+    node.content = node.kind === COMPONENT_KIND ? callComponent(node.content, "action.node.content", (path, message) => fail("OLL_INVALID_EVENT", path, message), void 0, { recorded: true }) : evaluateContentBindings(node.content, bindingValues(state));
     state.nodes[action.node.id] = node;
     if (action.node.placement?.relation === "replaces") {
       const replaced = state.nodes[anchor];
@@ -30356,6 +30465,9 @@ var BALANCE_BEAM_HALF = 140;
 var BALANCE_MAX_ANGLE = 12;
 var LIFT = Math.ceil(BALANCE_BEAM_HALF * Math.sin(BALANCE_MAX_ANGLE * Math.PI / 180)) + 1;
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/event-words.js
+var EVENT_ROW = Object.freeze({ height: 42, size: 16, least: 15, lines: 2 });
+
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/counters-plan.js
 var COUNTERS_WIDTH = 560;
 var GROUPS_BOX = { x: 8, y: 8, width: COUNTERS_WIDTH - 16, height: 300 };
@@ -33101,9 +33213,9 @@ var GUIDES = {
   "math/balance@1": "\u5929\u5E73\uFF1A\u4E24\u4E2A\u79E4\u76D8\uFF0C\u4E0A\u9762\u653E\u672A\u77E5\u6570\u7684\u76D2\u5B50\u3001\u5355\u4F4D\u781D\u7801\u548C\u5E26\u6570\u7684\u781D\u7801\uFF0C\u4E24\u8FB9\u4E00\u6837\u91CD\u65F6\u6A2A\u6881\u662F\u5E73\u7684\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Acompare \u65F6\u4E24\u8FB9\u662F\u4E0D\u662F\u4E00\u6837\u91CD\uFF08\u7B49\u53F7\u5BF9\u4E0D\u5BF9\uFF09\uFF0C\u4E0D\u4E00\u6837\u65F6\u54EA\u8FB9\u91CD\uFF0Ccompare_named \u65F6\u9898\u76EE\u6BD4\u8F83\u4E24\u6837\u6709\u540D\u5B57\u3001\u9898\u76EE\u6CA1\u6709\u7ED9\u91CD\u91CF\u7684\u4E1C\u897F\uFF08\u4E00\u4E2A\u82F9\u679C\u548C\u4E00\u4E2A\u68A8\uFF1B\u7ED9\u4E86\u91CD\u91CF\u7684\u7528 compare\uFF09\uFF0Cleft_thing\u3001right_thing \u662F\u4E24\u8FB9\u7684\u4E1C\u897F\uFF0Cheavier \u5199\u9898\u76EE\u8BF4\u54EA\u8FB9\u91CD\uFF08left\u3001right\u3001level\uFF09\uFF0Cmissing \u65F6\u4E00\u8FB9\u6709\u4E00\u4E2A\u76D2\u5B50\uFF0C\u95EE\u5B83\u662F\u51E0\uFF083 + 4 = \u25A1 + 2\uFF09\uFF0Csolve \u65F6\u4E00\u4E2A\u5B57\u6BCD\u7684\u65B9\u7A0B\uFF0C\u95EE\u5B83\u7684\u89E3\uFF1Bleft_boxes\u3001right_boxes \u662F\u4E24\u8FB9\uFF08\u6BCF\u4E00\u7EC4\u91CC\uFF09\u51E0\u4E2A\u76D2\u5B50\uFF0Cleft_units\u3001right_units \u662F\uFF08\u6BCF\u4E00\u7EC4\u91CC\uFF09\u51E0\u4E2A\u5355\u4F4D\u781D\u7801\uFF0C\u51CF\u53F7\u5199\u6210\u8D1F\u6570\uFF08x \u2212 3 \u5199 \u22123\uFF09\uFF0Cleft_blocks\u3001right_blocks \u662F\u5E26\u6570\u7684\u781D\u7801\u6216\u4E1C\u897F\uFF08value \u662F\u5B83\u7684\u6570\u6216\u8D28\u91CF\uFF0C\u7167\u9898\u76EE\u5199\u6210\u6587\u5B57\uFF0Clabel \u662F\u540D\u5B57\uFF09\uFF0Cleft_groups\u3001right_groups \u662F\u8FD9\u4E00\u8FB9\u6709\u51E0\u4E2A\u76F8\u540C\u7684\u7EC4\uFF083(x + 2) \u5199\u6210 3 \u7EC4\uFF0C\u6BCF\u7EC4 1 \u4E2A\u76D2\u5B50\u30012 \u4E2A\u781D\u7801\uFF09\uFF1Bletter \u662F\u76D2\u5B50\u4E0A\u5199\u7684\u5B57\u6BCD\uFF08x\u3001y\u3001n\u3001a\u3001\u25A1\u3001?\uFF09\uFF0Cbox_label \u662F\u672A\u77E5\u7684\u4E1C\u897F\u7684\u540D\u5B57\uFF0Cunit \u662F\u6570\u540E\u9762\u7684\u5355\u4F4D\uFF08g\u3001kg\uFF09\uFF1B\u8D1F\u6570\u7167\u5199\uFF0C\u753B\u6210\u5F80\u4E0A\u63D0\u7684\u781D\u7801\uFF1B\u7B54\u6848\u5199\u5728\u5929\u5E73\u4E0B\u9762\uFF08x = 5/2\uFF0C\u25A1 = 5\uFF0C\u4E00\u6837\u91CD\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u4E24\u8FB9\u662F\u4E0D\u662F\u4E00\u6837\u91CD\u3001\u76D2\u5B50\u7684\u503C\u3001\u65B9\u7A0B\u7684\u89E3\uFF08\u6574\u6570\u3001\u5206\u6570\u3001\u6CA1\u6709\u89E3\u3001\u4EFB\u4F55\u6570\u90FD\u5BF9\uFF09\u548C\u89E3\u65B9\u7A0B\u7684\u6BCF\u4E00\u6B65\uFF0Cstep \u753B\u51FA\u524D\u51E0\u6B65\uFF080 \u662F\u7167\u5199\u7684\u79E4\u76D8\uFF0C\u6BCF\u4E00\u6B65\u4E24\u8FB9\u505A\u4E00\u6837\u7684\u4E8B\uFF0C\u5361\u7247\u4E0A\u5199\u51FA\u8FD9\u4E00\u6B65\uFF09\uFF0Cfacts \u5199\u51FA\u6BCF\u4E00\u6B65\uFF1B\u5B66\u751F\u53EF\u4EE5\u6539\u76D2\u5B50\u7684\u91CD\u91CF\uFF0C\u770B\u5929\u5E73\u4EC0\u4E48\u65F6\u5019\u5E73\uFF0C\u4E5F\u53EF\u4EE5\u81EA\u5DF1\u4E00\u6B65\u4E00\u6B65\u505A\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8 step \u548C\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   // Probability and sets (Phase 2B-7b, OLL decision 0043): facts of each card's inputs, no control named.
   "math/chance@1": "\u673A\u4F1A\uFF1A\u4E00\u4E2A\u8F6C\u76D8\u3001\u4E00\u888B\u7403\u3001\u4E00\u4E2A\u9AB0\u5B50\u6216\u4E00\u679A\u786C\u5E01\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Aprobability \u65F6\u95EE\u4E00\u4E2A\u4E8B\u4EF6\u7684\u6982\u7387\uFF0Ccompare \u65F6\u4E24\u4E2A\u88C5\u7F6E\u3001\u540C\u4E00\u4E2A\u4E8B\u4EF6\uFF0C\u95EE\u54EA\u4E2A\u66F4\u5BB9\u6613\u53D1\u751F\uFF0Cdraw \u65F6\u4ECE\u888B\u5B50\u91CC\u62FF\u51FA\u51E0\u4E2A\u4E0D\u653E\u56DE\uFF0C\u95EE\u62FF\u51FA\u4EE5\u540E\u7684\u6982\u7387\uFF0Ctrials \u65F6\u540C\u4E00\u4E2A\u88C5\u7F6E\u505A\u5F88\u591A\u6B21\uFF0C\u95EE\u4E8B\u4EF6\u51FA\u73B0\u7684\u6BD4\u4F8B\u548C\u5B83\u7684\u6982\u7387\uFF1Bdevice \u662F\u88C5\u7F6E\uFF1Boutcomes \u5199\u88C5\u7F6E\u7684\u6BCF\u4E00\u79CD\u7ED3\u679C\uFF0C\u4E00\u884C\u4E00\u79CD\uFF1Alabel \u662F\u9898\u76EE\u91CC\u7684\u540D\u5B57\uFF0Ccount \u662F\u6709\u51E0\u4E2A\uFF08\u888B\u5B50\u91CC\u8FD9\u79CD\u989C\u8272\u7684\u4E2A\u6570\uFF0C\u8F6C\u76D8\u4E0A\u8FD9\u6837\u7684\u683C\u5B50\u6570\uFF0C\u9ED8\u8BA4 1\uFF09\uFF0Ccolour \u662F\u9898\u76EE\u7ED9\u51FA\u7684\u989C\u8272\uFF0Cnumber \u662F\u8FD9\u4E2A\u7ED3\u679C\u7684\u6570\uFF08\u9AB0\u5B50\u7684\u70B9\u6570\u3001\u683C\u5B50\u4E0A\u7684\u6570\uFF09\uFF1B\u9AB0\u5B50\u5199\u516D\u884C\uFF0C\u786C\u5E01\u5199\u4E24\u884C\uFF1B\u4E8B\u4EF6\u53D6\u7684\u7ED3\u679C event \u5199 true\uFF1B\u4E8B\u4EF6\u6309\u6570\u6765\u5B9A\u65F6\uFF08\u5076\u6570\u3001\u81F3\u5C11\u51E0\u3001\u51E0\u7684\u500D\u6570\uFF09\uFF0Ccondition \u5199\u8FD9\u6761\u89C4\u5219\uFF0Cnumber \u5199\u89C4\u5219\u91CC\u7684\u6570\uFF1Bcompare \u65F6\u7B2C\u4E8C\u4E2A\u88C5\u7F6E\u7684\u7ED3\u679C\u4E5F\u5199\u5728 outcomes \u91CC\uFF0C\u90A3\u51E0\u884C device \u5199 2\uFF0Csecond_device \u662F\u7B2C\u4E8C\u4E2A\u88C5\u7F6E\uFF08\u548C\u7B2C\u4E00\u4E2A\u4E0D\u540C\u65F6\u5199\uFF09\uFF1Bdraw \u65F6\u9898\u76EE\u62FF\u51FA\u7684\u4E2A\u6570\u5199\u5728\u90A3\u4E00\u884C\u7684 drawn\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6982\u7387\uFF08\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u3001\u767E\u5206\u6570\uFF09\u548C\u53EF\u80FD\u6027\u7684\u8BF4\u6CD5\uFF1Breveal \u5173\u4E0A\u65F6\u7B54\u6848\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1Btitle \u662F\u56FE\u7684\u6807\u9898\u3002",
-  "math/sample_space@1": "\u6240\u6709\u7ED3\u679C\uFF1A\u4E24\u6B65\u6216\u4E09\u6B65\uFF08first\u3001second\u3001third\uFF09\uFF0C\u6BCF\u4E00\u6B65\u7684\u6BCF\u79CD\u7ED3\u679C\u5199\u4E00\u884C\uFF0C\u7528\u683C\u5B50\u56FE\uFF08\u4E24\u6B65\uFF09\u6216\u6811\u72B6\u56FE\u5217\u51FA\u6240\u6709\u7ED3\u679C\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Acount \u65F6\u95EE\u4E00\u5171\u6709\u51E0\u79CD\u7ED3\u679C\uFF0Cprobability \u65F6\u95EE\u4E8B\u4EF6\u7684\u6982\u7387\uFF0Cgiven \u65F6\u5728\u7ED9\u5B9A\u7684\u7ED3\u679C\u91CC\u95EE\u4E8B\u4EF6\u7684\u6982\u7387\uFF1B\u6BCF\u4E00\u884C\uFF1Alabel \u662F\u540D\u5B57\uFF0Cnumber \u662F\u5B83\u7684\u6570\uFF08\u9AB0\u5B50\u7684\u70B9\u6570\uFF09\uFF0Ccount \u662F\u6709\u51E0\u4E2A\uFF08\u888B\u5B50\u91CC\u8FD9\u79CD\u989C\u8272\u7684\u4E2A\u6570\uFF0C\u9ED8\u8BA4 1\uFF09\uFF0Cevent \u662F\u4E8B\u4EF6\u53D6\u8FD9\u4E2A\u7ED3\u679C\uFF0Cgiven \u662F\u7ED9\u5B9A\u7684\u7ED3\u679C\u53D6\u5B83\uFF1Bjoin \u662F and \u65F6\u4E8B\u4EF6\u8981\u6BCF\u4E2A\u6807\u4E86 event \u7684\u6B65\u90FD\u53D6\u5230\u6807\u51FA\u7684\u7ED3\u679C\uFF08\u6CA1\u6709\u6807\u7684\u6B65\u53D6\u54EA\u4E2A\u90FD\u884C\uFF09\uFF0C\u662F or \u65F6\u53D6\u5230\u4EFB\u4F55\u4E00\u4E2A\u6807\u51FA\u7684\u7ED3\u679C\u5C31\u7B97\uFF1Bnot \u65F6\u4E8B\u4EF6\u662F\u6807\u51FA\u7684\u4EE5\u5916\u7684\u6240\u6709\u7ED3\u679C\uFF1B\u4E8B\u4EF6\u6309\u524D\u4E24\u6B65\u7684\u6570\u6765\u5B9A\u65F6\uFF0Ccombine \u5199 sum\u3001product \u6216 difference\uFF0Ccondition \u5199\u89C4\u5219\uFF0Cnumber \u5199\u89C4\u5219\u91CC\u7684\u6570\uFF1Breplace \u662F false \u65F6\u6BCF\u4E00\u6B65\u90FD\u4ECE\u7B2C\u4E00\u6B65\u7684\u888B\u5B50\u91CC\u62FF\uFF0C\u62FF\u4E86\u4E0D\u653E\u56DE\uFF1Bview \u662F grid \u6216 tree\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u79CD\u7ED3\u679C\u3001\u4E2A\u6570\u3001\u6BCF\u6761\u8DEF\u7684\u6982\u7387\u548C\u7B54\u6848\uFF1Breveal \u5173\u4E0A\u65F6\u7B54\u6848\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1Btitle \u662F\u56FE\u7684\u6807\u9898\u3002",
+  "math/sample_space@1": "\u6240\u6709\u7ED3\u679C\uFF1A\u4E24\u6B65\u6216\u4E09\u6B65\uFF08first\u3001second\u3001third\uFF09\uFF0C\u6BCF\u4E00\u6B65\u7684\u6BCF\u79CD\u7ED3\u679C\u5199\u4E00\u884C\uFF0C\u7528\u683C\u5B50\u56FE\uFF08\u4E24\u6B65\uFF09\u6216\u6811\u72B6\u56FE\u5217\u51FA\u6240\u6709\u7ED3\u679C\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Acount \u65F6\u95EE\u4E00\u5171\u6709\u51E0\u79CD\u7ED3\u679C\uFF0Cprobability \u65F6\u95EE\u4E8B\u4EF6\u7684\u6982\u7387\uFF0Cgiven \u65F6\u5728\u7ED9\u5B9A\u7684\u7ED3\u679C\u91CC\u95EE\u4E8B\u4EF6\u7684\u6982\u7387\uFF1B\u6BCF\u4E00\u884C\uFF1Alabel \u662F\u540D\u5B57\uFF0Cnumber \u662F\u5B83\u7684\u6570\uFF08\u9AB0\u5B50\u7684\u70B9\u6570\uFF09\uFF0Ccount \u662F\u6709\u51E0\u4E2A\uFF08\u888B\u5B50\u91CC\u8FD9\u79CD\u989C\u8272\u7684\u4E2A\u6570\uFF0C\u9ED8\u8BA4 1\uFF09\uFF0Cevent \u662F\u4E8B\u4EF6\u53D6\u8FD9\u4E2A\u7ED3\u679C\uFF0Cgiven \u662F\u7ED9\u5B9A\u7684\u7ED3\u679C\u53D6\u5B83\uFF1Bjoin \u662F and \u65F6\u4E8B\u4EF6\u8981\u6BCF\u4E2A\u6807\u4E86 event \u7684\u6B65\u90FD\u53D6\u5230\u6807\u51FA\u7684\u7ED3\u679C\uFF08\u6CA1\u6709\u6807\u7684\u6B65\u53D6\u54EA\u4E2A\u90FD\u884C\uFF09\uFF0C\u662F or \u65F6\u53D6\u5230\u4EFB\u4F55\u4E00\u4E2A\u6807\u51FA\u7684\u7ED3\u679C\u5C31\u7B97\uFF1Bevent \u5728\u5EFA\u8FD9\u5F20\u56FE\u65F6\u6807\u4E0A\uFF0C\u4EE5\u540E\u4E0D\u80FD\u518D\u52A0\uFF0C\u7B54\u6848\u8981\u665A\u4E9B\u7ED9\u65F6\u628A reveal \u5173\u4E0A\uFF1Bnot \u65F6\u4E8B\u4EF6\u662F\u6807\u51FA\u7684\u4EE5\u5916\u7684\u6240\u6709\u7ED3\u679C\uFF1B\u4E8B\u4EF6\u6309\u524D\u4E24\u6B65\u7684\u6570\u6765\u5B9A\u65F6\uFF0Ccombine \u5199 sum\u3001product \u6216 difference\uFF0Ccondition \u5199\u89C4\u5219\uFF0Cnumber \u5199\u89C4\u5219\u91CC\u7684\u6570\uFF1Breplace \u662F false \u65F6\u6BCF\u4E00\u6B65\u90FD\u4ECE\u7B2C\u4E00\u6B65\u7684\u888B\u5B50\u91CC\u62FF\uFF0C\u62FF\u4E86\u4E0D\u653E\u56DE\uFF1Bview \u662F grid \u6216 tree\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u79CD\u7ED3\u679C\u3001\u4E2A\u6570\u3001\u6BCF\u6761\u8DEF\u7684\u6982\u7387\u548C\u7B54\u6848\uFF1Breveal \u5173\u4E0A\u65F6\u7B54\u6848\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1Btitle \u662F\u56FE\u7684\u6807\u9898\u3002",
   "math/venn@1": "\u97E6\u6069\u56FE\uFF1A\u4E00\u5230\u4E09\u4E2A\u96C6\u5408\uFF08sets\uFF09\uFF0C\u7269\u54C1\uFF08items\uFF0C\u6700\u591A 20 \u4E2A\uFF09\u653E\u8FDB\u5B83\u6240\u5728\u7684\u96C6\u5408\uFF0C\u91CD\u53E0\u7684\u90E8\u5206\u5728\u4E24\u4E2A\u96C6\u5408\u91CC\u90FD\u6709\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Asort \u65F6\u628A\u6BCF\u4E2A\u7269\u54C1\u653E\u597D\uFF0Cplace \u65F6\u95EE\u6807\u4E86 asked \u7684\u7269\u54C1\u5728\u54EA\u91CC\uFF0Crule \u65F6\u96C6\u5408\u7684\u540D\u5B57\u5148\u4E0D\u5199\uFF0C\u731C\u89C4\u5219\uFF1B\u6BCF\u4E2A\u96C6\u5408\uFF1Alabel \u662F\u540D\u5B57\uFF0Crule \u662F\u4EC0\u4E48\u6837\u7684\u7269\u54C1\u5728\u96C6\u5408\u91CC\uFF1Afactor_of\uFF08number \u7684\u56E0\u6570\uFF09\u3001multiple_of\uFF08number \u7684\u500D\u6570\uFF09\u3001prime\u3001even\u3001odd\u3001square\uFF08\u5E73\u65B9\u6570\uFF09\u6309\u7269\u54C1\u7684 number \u5B9A\uFF0Cfour_sides\u3001right_angle\u3001parallel_sides\u3001equal_sides\u3001symmetry\u3001regular \u6309\u7269\u54C1\u7684 shape \u5B9A\uFF0Cstated \u65F6\u7531\u6BCF\u4E2A\u7269\u54C1\u7684 in_first\u3001in_second\u3001in_third \u8BF4\u5B83\u5728\u7B2C\u4E00\u3001\u4E8C\u3001\u4E09\u4E2A\u96C6\u5408\u91CC\uFF1B\u6BCF\u4E2A\u7269\u54C1\uFF1Alabel \u662F\u540D\u5B57\uFF0Cnumber \u662F\u6570\u7269\u54C1\u7684\u6570\uFF0Cshape \u662F\u56FE\u5F62\u7269\u54C1\u7684\u56FE\u5F62\uFF1Bview \u662F loops\uFF08\u5708\uFF09\u6216 carroll\uFF08\u4E24\u4E2A\u96C6\u5408\u7684\u8868\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u7269\u54C1\u5728\u54EA\u4E2A\u533A\u57DF\uFF0C\u4E00\u4E2A\u96C6\u5408\u603B\u5728\u53E6\u4E00\u4E2A\u91CC\u9762\u65F6\u753B\u5728\u91CC\u9762\uFF1Breveal \u5173\u4E0A\u65F6\u7B54\u6848\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1Btitle \u662F\u56FE\u7684\u6807\u9898\u3002",
-  "math/two_way@1": "\u53CC\u5411\u8868\uFF1A\u4E24\u4E2A\u5206\u7C7B\uFF0Crows \u662F\u7B2C\u4E00\u4E2A\u5206\u7C7B\u7684\u6BCF\u4E00\u7C7B\uFF082 \u5230 3 \u884C\uFF09\uFF0Ccolumns \u662F\u7B2C\u4E8C\u4E2A\u5206\u7C7B\u7684\u6BCF\u4E00\u7C7B\uFF082 \u5230 3 \u4E2A\uFF09\uFF0C\u8868\u91CC\u662F\u4E2A\u6570\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Amissing \u65F6\u95EE\u6CA1\u6709\u7ED9\u51FA\u7684\u4E2A\u6570\uFF0Cprobability \u65F6\u95EE\u4E8B\u4EF6\u5728\u6574\u4E2A\u8868\u91CC\u7684\u6982\u7387\uFF0Cgiven \u65F6\u95EE\u4E8B\u4EF6\u5728\u4F5C\u4E3A\u6574\u4F53\u7684\u4E00\u884C\u6216\u4E00\u5217\u91CC\u7684\u6982\u7387\uFF1B\u6BCF\u4E00\u884C\uFF1Alabel \u662F\u7C7B\u540D\uFF0Cfirst\u3001second\u3001third \u662F\u8FD9\u4E00\u884C\u5728\u7B2C\u4E00\u3001\u4E8C\u3001\u4E09\u5217\u7684\u4E2A\u6570\uFF0Ctotal \u662F\u8FD9\u4E00\u884C\u7684\u5408\u8BA1\uFF0C\u9898\u76EE\u7ED9\u51FA\u7684\u624D\u5199\uFF1B\u6BCF\u4E00\u5217\uFF1Alabel \u662F\u7C7B\u540D\uFF0Ctotal \u662F\u8FD9\u4E00\u5217\u7684\u5408\u8BA1\uFF1Btotal \u662F\u6574\u4E2A\u8868\u7684\u5408\u8BA1\uFF1Bevent \u5199\u5728\u4E8B\u4EF6\u6240\u5728\u7684\u884C\u6216\u5217\u4E0A\uFF1Ajoin \u662F and \u65F6\u4E8B\u4EF6\u662F\u6807\u51FA\u7684\u884C\u548C\u6807\u51FA\u7684\u5217\u4EA4\u53C9\u7684\u683C\u5B50\uFF08\u6CA1\u6709\u6807\u7684\u4E00\u8FB9\u90FD\u7B97\uFF09\uFF0C\u662F or \u65F6\u662F\u6807\u51FA\u7684\u884C\u6216\u5217\u91CC\u6240\u6709\u7684\u683C\u5B50\uFF1Bnot \u65F6\u4E8B\u4EF6\u662F\u6807\u51FA\u7684\u4EE5\u5916\u7684\uFF1Bgiven \u5199\u5728\u4F5C\u4E3A\u6574\u4F53\u7684\u884C\u6216\u5217\u4E0A\uFF1Bview \u662F table\uFF0C\u6216 venn\uFF08\u4E24\u4E2A\u662F\u6216\u4E0D\u662F\u7684\u5206\u7C7B\uFF0C\u753B\u6210\u4E24\u4E2A\u5708\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6240\u6709\u4E2A\u6570\u3001\u5408\u8BA1\u548C\u6982\u7387\uFF1Breveal \u5173\u4E0A\u65F6\u7B54\u6848\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1Btitle \u662F\u56FE\u7684\u6807\u9898\u3002"
+  "math/two_way@1": "\u53CC\u5411\u8868\uFF1A\u4E24\u4E2A\u5206\u7C7B\uFF0Crows \u662F\u7B2C\u4E00\u4E2A\u5206\u7C7B\u7684\u6BCF\u4E00\u7C7B\uFF082 \u5230 3 \u884C\uFF09\uFF0Ccolumns \u662F\u7B2C\u4E8C\u4E2A\u5206\u7C7B\u7684\u6BCF\u4E00\u7C7B\uFF082 \u5230 3 \u4E2A\uFF09\uFF0C\u8868\u91CC\u662F\u4E2A\u6570\uFF1Bquestion \u5199\u9898\u76EE\u95EE\u7684\u662F\u4EC0\u4E48\uFF1Amissing \u65F6\u95EE\u6CA1\u6709\u7ED9\u51FA\u7684\u4E2A\u6570\uFF0Cprobability \u65F6\u95EE\u4E8B\u4EF6\u5728\u6574\u4E2A\u8868\u91CC\u7684\u6982\u7387\uFF0Cgiven \u65F6\u95EE\u4E8B\u4EF6\u5728\u4F5C\u4E3A\u6574\u4F53\u7684\u4E00\u884C\u6216\u4E00\u5217\u91CC\u7684\u6982\u7387\uFF1B\u6BCF\u4E00\u884C\uFF1Alabel \u662F\u7C7B\u540D\uFF0Cfirst\u3001second\u3001third \u662F\u8FD9\u4E00\u884C\u5728\u7B2C\u4E00\u3001\u4E8C\u3001\u4E09\u5217\u7684\u4E2A\u6570\uFF0Ctotal \u662F\u8FD9\u4E00\u884C\u7684\u5408\u8BA1\uFF0C\u9898\u76EE\u7ED9\u51FA\u7684\u624D\u5199\uFF1B\u6BCF\u4E00\u5217\uFF1Alabel \u662F\u7C7B\u540D\uFF0Ctotal \u662F\u8FD9\u4E00\u5217\u7684\u5408\u8BA1\uFF1Btotal \u662F\u6574\u4E2A\u8868\u7684\u5408\u8BA1\uFF1Bevent \u5199\u5728\u4E8B\u4EF6\u6240\u5728\u7684\u884C\u6216\u5217\u4E0A\uFF1Ajoin \u662F and \u65F6\u4E8B\u4EF6\u662F\u6807\u51FA\u7684\u884C\u548C\u6807\u51FA\u7684\u5217\u4EA4\u53C9\u7684\u683C\u5B50\uFF08\u6CA1\u6709\u6807\u7684\u4E00\u8FB9\u90FD\u7B97\uFF09\uFF0C\u662F or \u65F6\u662F\u6807\u51FA\u7684\u884C\u6216\u5217\u91CC\u6240\u6709\u7684\u683C\u5B50\uFF1Bevent \u5728\u5EFA\u8FD9\u5F20\u8868\u65F6\u6807\u4E0A\uFF0C\u4EE5\u540E\u4E0D\u80FD\u518D\u52A0\uFF0C\u7B54\u6848\u8981\u665A\u4E9B\u7ED9\u65F6\u628A reveal \u5173\u4E0A\uFF1Bnot \u65F6\u4E8B\u4EF6\u662F\u6807\u51FA\u7684\u4EE5\u5916\u7684\uFF1Bgiven \u5199\u5728\u4F5C\u4E3A\u6574\u4F53\u7684\u884C\u6216\u5217\u4E0A\uFF1Bview \u662F table\uFF0C\u6216 venn\uFF08\u4E24\u4E2A\u662F\u6216\u4E0D\u662F\u7684\u5206\u7C7B\uFF0C\u753B\u6210\u4E24\u4E2A\u5708\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6240\u6709\u4E2A\u6570\u3001\u5408\u8BA1\u548C\u6982\u7387\uFF1Breveal \u5173\u4E0A\u65F6\u7B54\u6848\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1Btitle \u662F\u56FE\u7684\u6807\u9898\u3002"
 };
 function routeBEnabled(value2) {
   return value2?.trim() !== "0";
@@ -33190,12 +33302,20 @@ function routeBTakesNumberWords(capability2) {
 function modelSignature(capability2) {
   return routeBDefinition(capability2).signature.filter((parameter) => !parameter.program);
 }
-function parameterText(parameter, times4 = {}) {
+var ROUTE_B_MODEL_REQUIRED = {
+  "math/sample_space@1": ["join"],
+  "math/two_way@1": ["join"]
+};
+var modelRequired = (capability2, parameter) => (ROUTE_B_MODEL_REQUIRED[capability2] ?? []).includes(parameter.name);
+function routeBSchemaRequired(capability2) {
+  return modelSignature(capability2).filter((parameter) => parameter.required || modelRequired(capability2, parameter)).map((parameter) => parameter.name);
+}
+function parameterText(parameter, times4 = {}, required3 = false) {
   const allowed = parameter.allowed ?? {};
   const exact2 = times4[parameter.name] === "time" ? TIME_TEXT : times4[parameter.name] === "duration" ? DURATION_TEXT : EXACT_TEXT;
   const facts34 = [
     parameter.type === "choice" ? `one of ${(allowed.choices ?? []).join(", ")}` : parameter.type === "rows" ? "a list" : parameter.type === "integer" ? "a whole number" : parameter.type === "boolean" ? "true or false" : parameter.type === "exact" ? exact2 : parameter.type === "text" && allowed.max_length ? `text of at most ${allowed.max_length} characters` : parameter.type,
-    belongsText(parameter),
+    required3 ? "required" : belongsText(parameter),
     parameter.access === "adjustable" ? "the lesson can change it" : ""
   ].filter(Boolean).join(", ");
   const fields = parameter.rows ? `; each: ${parameter.rows.fields.filter((field) => !field.program).map((field) => `${field.name} (${parameterText(field)})`).join("; ")}` : "";
@@ -33211,7 +33331,7 @@ function belongsText(parameter) {
 }
 function routeBGuidance(capability2) {
   const signature = componentSignature(routeBDefinition(capability2));
-  const parameters3 = signature.parameters.filter((parameter) => !parameter.program).map((parameter) => `${parameter.name}: ${parameterText(parameter, ROUTE_B_TIME_TEXT[capability2])}`).join(" | ");
+  const parameters3 = signature.parameters.filter((parameter) => !parameter.program).map((parameter) => `${parameter.name}: ${parameterText(parameter, ROUTE_B_TIME_TEXT[capability2], modelRequired(capability2, parameter))}`).join(" | ");
   const controls = routeBControlsText(capability2);
   return `${GUIDES[capability2]} Parameters: ${parameters3}${controls ? ` What a lesson's sets can change: ${controls}` : ""}`;
 }
@@ -33303,7 +33423,7 @@ function atLeastOneSets(signature, choice) {
   });
   const requiredOf = (values) => belongs(values).filter((parameter) => parameter.required || parameter.required_when && values.every((value2) => requiredWhenValues(parameter.required_when).includes(value2))).map((parameter) => parameter.name);
   const parameters3 = belongs(rule.values).map((parameter) => parameter.name);
-  const required = requiredOf(rule.values);
+  const required3 = requiredOf(rule.values);
   const allowedOf = (name) => {
     const parameter = signature.find((each) => each.name === name);
     const values = parameter?.allowed?.values;
@@ -33322,7 +33442,7 @@ function atLeastOneSets(signature, choice) {
     ...rule.parameters.map((name, index) => ({
       values: [...rule.values],
       parameters: parameters3,
-      required,
+      required: required3,
       counts: Object.fromEntries([
         ...rule.parameters.slice(0, index).map((before) => [before, [0]]),
         [name, allowedOf(name).filter((value2) => value2 >= 1)]
@@ -33330,10 +33450,19 @@ function atLeastOneSets(signature, choice) {
     }))
   ];
 }
+function routeBRequiredBeyondSchema(capability2, written2) {
+  try {
+    return (routeBDefinition(capability2).required?.(written2) ?? []).map((need) => need.parameter);
+  } catch {
+    return [];
+  }
+}
 function routeBRequiredParameters(capability2, written2) {
   const sets = routeBParameterSets(capability2);
   const set2 = sets?.sets.find((each) => each.values.includes(String(written2[sets.choice])));
-  return set2 ? set2.required : modelSignature(capability2).filter((parameter) => parameter.required).map((parameter) => parameter.name);
+  const base = set2 ? set2.required : modelSignature(capability2).filter((parameter) => parameter.required).map((parameter) => parameter.name);
+  const more = routeBRequiredBeyondSchema(capability2, written2).filter((name) => !base.includes(name));
+  return [...base, ...more];
 }
 function routeBRecipe(capability2) {
   const signature = modelSignature(capability2);
@@ -33344,7 +33473,7 @@ function routeBRecipe(capability2) {
     number_input_policies: [],
     parameter_names: names,
     model_parameter_names: names,
-    required_model_schema_parameters: signature.filter((parameter) => parameter.required).map((parameter) => parameter.name),
+    required_model_schema_parameters: routeBSchemaRequired(capability2),
     // Every argument is the picture's content: two calls with different rows are two charts.
     semantic_parameters: names,
     output_kinds: ["component"],
@@ -41952,25 +42081,25 @@ function expressionReferencesVariable(expression, variable) {
   return new RegExp(`(^|[^A-Za-z0-9_])${escaped}([^A-Za-z0-9_]|$)`, "u").test(expression);
 }
 function validateCompiledVisualEffects(lesson) {
-  const required = /* @__PURE__ */ new Map();
+  const required3 = /* @__PURE__ */ new Map();
   (lesson.lesson.variables ?? []).forEach((variable, index) => {
-    if (variable.control) required.set(variable.as, `$lesson.lesson.variables[${index}]`);
+    if (variable.control) required3.set(variable.as, `$lesson.lesson.variables[${index}]`);
   });
   lesson.steps.forEach((step, stepIndex) => step.beats.forEach((beat, beatIndex) => {
     beat.actions.forEach((action, actionIndex) => {
       if (action.do === "animate") {
-        required.set(action.variable, `$lesson.steps[${stepIndex}].beats[${beatIndex}].actions[${actionIndex}].variable`);
+        required3.set(action.variable, `$lesson.steps[${stepIndex}].beats[${beatIndex}].actions[${actionIndex}].variable`);
       }
     });
   }));
   (lesson.lesson.tasks ?? []).forEach((task, taskIndex) => {
     task.allowed_operations.forEach((operation, operationIndex) => {
       if (operation.kind === "variable_change") {
-        required.set(operation.variable, `$lesson.lesson.tasks[${taskIndex}].allowed_operations[${operationIndex}].variable`);
+        required3.set(operation.variable, `$lesson.lesson.tasks[${taskIndex}].allowed_operations[${operationIndex}].variable`);
       }
     });
   });
-  if (required.size === 0) return;
+  if (required3.size === 0) return;
   const visualExpressions = [];
   const stepThresholds = [];
   lesson.steps.forEach((step) => step.beats.forEach((beat) => beat.actions.forEach((action) => {
@@ -42001,7 +42130,7 @@ function validateCompiledVisualEffects(lesson) {
       });
     }
   })));
-  for (const [variable, path] of required) {
+  for (const [variable, path] of required3) {
     const steps2 = stepThresholds.filter((threshold) => threshold.variable === variable);
     if (steps2.length) {
       const stepped = (lesson.lesson.variables ?? []).find((candidate) => candidate.as === variable);
@@ -42120,11 +42249,11 @@ var LESSON_PLAN_VISUAL_PARAMETER_NAMES = Object.fromEntries(
 var LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES = Object.fromEntries(
   capabilityNames.map((name) => [name, LESSON_PLAN_CAPABILITY_REGISTRY[name].model_parameter_names])
 );
-function object(properties, required = []) {
+function object(properties, required3 = []) {
   return {
     type: "object",
     additionalProperties: false,
-    ...required.length ? { required } : {},
+    ...required3.length ? { required: required3 } : {},
     properties
   };
 }
@@ -42325,7 +42454,7 @@ function visualParametersSchema(allowedCapabilities) {
     ...order.filter((name) => name in declared),
     ...Object.keys(declared).filter((name) => !order.includes(name))
   ].map((name) => [name, declared[name]]));
-  const required = allowedCapabilities.length === 1 ? [...LESSON_PLAN_CAPABILITY_REGISTRY[allowedCapabilities[0]].required_model_schema_parameters] : [];
+  const required3 = allowedCapabilities.length === 1 ? [...LESSON_PLAN_CAPABILITY_REGISTRY[allowedCapabilities[0]].required_model_schema_parameters] : [];
   const parameterSets = allowedCapabilities.length === 1 && isRouteBCapability(allowedCapabilities[0]) ? routeBParameterSets(allowedCapabilities[0]) : void 0;
   if (parameterSets) {
     return {
@@ -42335,10 +42464,19 @@ function visualParametersSchema(allowedCapabilities) {
       ))
     };
   }
-  return object(properties, required);
+  return object(properties, required3);
 }
-function buildLessonPlanVisualParametersJsonSchema(capability2) {
-  return vertexCompatible(object({ parameters: visualParametersSchema([capability2]) }, ["parameters"]));
+function buildLessonPlanVisualParametersJsonSchema(capability2, missing = []) {
+  const schema = vertexCompatible(object({ parameters: visualParametersSchema([capability2]) }, ["parameters"]));
+  if (!missing.length) return schema;
+  const parameters3 = schema.properties.parameters;
+  const requireIn = (branch) => {
+    const properties = branch.properties ?? {};
+    const required3 = /* @__PURE__ */ new Set([...branch.required ?? [], ...missing.filter((name) => name in properties)]);
+    branch.required = [...required3];
+  };
+  for (const branch of parameters3.anyOf ?? [parameters3]) requireIn(branch);
+  return schema;
 }
 function coerceLessonPlanVisualParametersModelNumbers(value2, capability2) {
   return coerceModelNumbers(value2, object({ parameters: visualParametersSchema([capability2]) }, ["parameters"]), "$lessonPlanVisualParameters");
@@ -42349,8 +42487,8 @@ function routeBParametersKeyed(offered) {
 function routeBKeyedParameters(offered) {
   return Object.fromEntries(offered.map((capability2) => [ROUTE_B_NAMES[capability2], visualParametersSchema([capability2])]));
 }
-function modelAction(properties, required) {
-  return object(properties, required);
+function modelAction(properties, required3) {
+  return object(properties, required3);
 }
 function actionCollectionSchemas(allowedCapabilities, reusableCount, numberCount, allowedNumberIndexes = Array.from({ length: numberCount }, (_unused, index) => index + 1), courseVisualPositions = [], includeVisualCreates = true, includeVisualCapability = true) {
   const timing = { enum: timingNames };
@@ -43425,7 +43563,7 @@ var TEACHER_PROFILE_RULE = `course_context.teacher_profile \u662F\u672C\u6B21\u6
 var LEARNER_BACKGROUND_RULE = `course_context.learner_background \u662F\u5B66\u4E60\u5E94\u7528\u63D0\u4F9B\u7684\u5B66\u751F\u80CC\u666F\u4E0E\u4EE5\u5F80\u5B66\u4E60\u8BB0\u5F55\uFF0C\u6CE8\u660E\u4E86\u6765\u6E90\u3002\u53EA\u5F15\u7528\u5176\u4E2D\u660E\u786E\u5199\u51FA\u7684\u4E8B\u5B9E\uFF0C\u53EF\u7528\u6765\u8854\u63A5\u65E7\u77E5\u8BC6\u6216\u91C7\u7528\u5B66\u751F\u8BF4\u8FC7\u7684\u504F\u597D\uFF1B\u4E0D\u5F97\u7F16\u9020\u672A\u63D0\u4F9B\u7684\u7ECF\u5386\uFF0C\u4E0D\u5F97\u63A8\u65AD\u638C\u63E1\u7A0B\u5EA6\u3001\u60C5\u7EEA\u6216\u504F\u597D\uFF1B\u4E0E\u672C\u6B21\u8BF7\u6C42\u65E0\u5173\u65F6\u4E0D\u63D0\u3002\u5B83\u4E0D\u662F\u672C\u6B21\u8BF7\u6C42\uFF0C\u4E0D\u80FD\u636E\u6B64\u6539\u53D8\u8BFE\u7A0B\u4E3B\u9898\u3002\u5982\u679C\u5176\u4E2D\u6709\u4E0E\u672C\u6B21\u95EE\u9898\u76F4\u63A5\u76F8\u5173\u7684\u4E8B\u5B9E\uFF08\u5B66\u751F\u8BF4\u8FC7\u7684\u8BB2\u89E3\u504F\u597D\u3001\u505A\u8FC7\u7684\u76F8\u5173\u9898\u76EE\u6216\u51FA\u8FC7\u7684\u9519\u3001\u548C\u67D0\u4F4D\u8001\u5E08\u4E00\u8D77\u7528\u8FC7\u7684\u8BB2\u6CD5\uFF09\uFF0C\u5728\u7B2C\u4E00\u8282\u5F00\u5934\u7528\u5BF9\u5B66\u751F\u8BF4\u8BDD\u7684\u65B9\u5F0F\u660E\u786E\u63D0\u8D77\u6700\u76F8\u5173\u7684\u4E00\u5230\u4E24\u6761\uFF08\u4E0D\u8D85\u8FC7\u4E24\u6761\uFF09\uFF0C\u5E76\u5728\u672C\u8282\u8BB2\u89E3\u4E2D\u771F\u6B63\u7528\u4E0A\uFF1B\u7528\u4E0D\u4E0A\u7684\u4E0D\u63D0\u3002\u7528\u81EA\u5DF1\u7684\u8BDD\u8BF4\uFF0C\u4E0D\u5957\u7528\u56FA\u5B9A\u53E5\u5F0F\uFF0C\u4F8B\u5982\u7167\u5B66\u751F\u8BF4\u8FC7\u7684\u8BB2\u89E3\u504F\u597D\u6765\u5B89\u6392\u987A\u5E8F\u5E76\u70B9\u660E\u8FD9\u662F\u5B66\u751F\u7684\u8981\u6C42\uFF0C\u6216\u70B9\u51FA\u5B66\u751F\u5728\u76F8\u5173\u9898\u76EE\u4E0A\u51FA\u8FC7\u7684\u9519\u5E76\u5728\u672C\u8282\u4E13\u95E8\u68C0\u67E5\u90A3\u4E00\u6B65\u3002\u63D0\u5230\u8FC7\u53BB\u7684\u9519\u8BEF\u65F6\u8BED\u6C14\u4E2D\u6027\uFF0C\u4E0D\u8D23\u5907\uFF0C\u4E5F\u4E0D\u636E\u6B64\u5224\u65AD\u73B0\u5728\u4ECD\u4E0D\u4F1A\uFF1B\u5176\u4ED6\u8001\u5E08\u53C2\u4E0E\u7684\u7ECF\u5386\u8981\u8BF4\u660E\u662F\u90A3\u4F4D\u8001\u5E08\uFF0C\u4F8B\u5982\u201C\u4F60\u548C\u8C46\u8C46\u8001\u5E08\u7528\u5C71\u8DEF\u6BD4\u55BB\u5B66\u8FC7\u659C\u7387\u201D\uFF0C\u4E0D\u8981\u8BF4\u6210\u81EA\u5DF1\u7684\u3002\u53EA\u8BF4\u4E8B\u5B9E\u5199\u5230\u7684\u7A0B\u5EA6\uFF1A\u53EA\u6709\u65E5\u671F\u3001\u6B21\u6570\u7B49\u7EDF\u8BA1\u65F6\u4E0D\u8BF4\u6210\u5B66\u4F1A\u6216\u7406\u89E3\u3002\u7B2C\u4E8C\u8282\u53CA\u4EE5\u540E\u4E0D\u518D\u590D\u8FF0\u8FD9\u4E9B\u80CC\u666F\uFF0C\u53EA\u6309\u5B83\u8C03\u6574\u8BB2\u6CD5\u3002\u5B66\u751F\u7684\u5174\u8DA3\u4E0E\u8001\u5E08\u8BBE\u5B9A\u4E2D\u611F\u5174\u8DA3\u7684\u8BDD\u9898\u91CD\u5408\u65F6\uFF08\u4F8B\u5982\u90FD\u4E0E\u8FD0\u52A8\u6709\u5173\uFF09\uFF0C\u81F3\u5C11\u7528\u5B83\u4E3E\u4E00\u4E2A\u4E0E\u6570\u5B66\u5185\u5BB9\u76F8\u7B26\u7684\u4F8B\u5B50\uFF1B\u4E0D\u91CD\u5408\u65F6\u4E0D\u5FC5\u786C\u63D0\u3002`;
 var CURRENT_LESSON_RULE = `course_context.current_lesson \u662F\u540C\u4E00\u5757\u767D\u677F\u4E0A\u521A\u8BB2\u8FC7\u7684\u5185\u5BB9\uFF08\u5B66\u751F\u770B\u5F97\u5230\uFF09\uFF0C\u7531\u5B66\u4E60\u5E94\u7528\u6574\u7406\uFF0C\u53EF\u4EE5\u76F4\u63A5\u5F15\u7528\u3002\u5B66\u751F\u7684\u8BF7\u6C42\u6307\u5411\u5176\u4E2D\u786E\u5B9E\u5199\u5230\u7684\u5185\u5BB9\u65F6\uFF08\u5982\u201C\u53CD\u601D\u9898\u201D\u201C\u601D\u8003\u9898\u201D\u201C\u521A\u624D\u90A3\u9053\u9898\u201D\u201C\u6700\u540E\u4E00\u6B65\u201D\uFF09\uFF0C\u636E\u6B64\u786E\u5B9A\u6240\u6307\uFF1A\u8FD9\u6837\u7684\u8BF7\u6C42\u4E3B\u9898\u662F\u6E05\u695A\u7684\uFF0C\u5E94\u751F\u6210\u8BFE\u7A0B\uFF08generate_lesson\uFF09\uFF0C\u4E0D\u8981\u5224\u4E3A\u9700\u8981\u8FFD\u95EE\uFF0C\u4E5F\u4E0D\u8981\u6C42\u5B66\u751F\u518D\u63CF\u8FF0\u4E00\u904D\uFF1B\u76F4\u63A5\u9488\u5BF9\u90A3\u9053\u9898\u6216\u90A3\u4E00\u6B65\u4E0A\u8BFE\uFF0C\u4E0D\u91CD\u8BB2\u6574\u8282\u8BFE\uFF1B\u8BFE\u540E\u601D\u8003\u9898\u53EF\u4EE5\u53C2\u8003\u5176\u53C2\u8003\u7B54\u6848\uFF0C\u5148\u5E26\u5B66\u751F\u60F3\u6E05\u695A\u601D\u8DEF\uFF0C\u518D\u7ED9\u51FA\u7ED3\u8BBA\u3002current_lesson \u91CC\u627E\u4E0D\u5230\u6240\u6307\u65F6\uFF0C\u7167\u5E38\u5224\u65AD\u662F\u5426\u9700\u8981\u8FFD\u95EE\u3002\u672C\u6B21\u8BF7\u6C42\u9644\u5E26\u4E86\u56FE\u7247\u6216\u9009\u533A\u65F6\uFF0C\u201C\u8FD9\u9053\u9898\u201D\u201C\u8FD9\u91CC\u201D\u6307\u56FE\u7247\u6216\u9009\u533A\u91CC\u7684\u5185\u5BB9\uFF0C\u4E0D\u6307 current_lesson\uFF1B\u53EA\u6709\u660E\u786E\u8BF4\u201C\u521A\u624D\u201D\u201C\u4E0A\u8282\u8BFE\u201D\u201C\u53CD\u601D\u9898\u201D\u7B49\u65F6\u624D\u6307\u5B83\u3002\u8BF7\u6C42\u4E0E\u5B83\u65E0\u5173\u65F6\uFF0C\u6309\u8BF7\u6C42\u672C\u8EAB\u4E0A\u8BFE\uFF0C\u4E0D\u63D0\u5B83\uFF1B\u5B83\u4E0D\u80FD\u6539\u53D8\u5B66\u751F\u660E\u786E\u63D0\u51FA\u7684\u4E3B\u9898\u3002`;
 var TEACHER_EXPERIENCES_RULE = `course_context.teacher_experiences \u662F\u8FD9\u4F4D\u8001\u5E08\u4EBA\u7269\u8BBE\u5B9A\u91CC\u7684\u4E00\u4E9B\u65E5\u5E38\u751F\u6D3B\u7ECF\u5386\uFF0C\u7531\u5B66\u4E60\u5E94\u7528\u63D0\u4F9B\uFF0C\u8BB2\u7684\u65F6\u5019\u5C31\u5F53\u4F5C\u8001\u5E08\u81EA\u5DF1\u7684\u7ECF\u5386\u6765\u8BF4\uFF1B\u8001\u5E08\u73B0\u5728\u4ECD\u5728\u5B66\u9662\u4EFB\u6559\uFF0C\u5728\u5B66\u9662\u91CC\u7684\u4E8B\u5C31\u6309\u73B0\u5728\u7684\u751F\u6D3B\u8BF4\uFF08\u5982\u201C\u6211\u5728\u89C2\u661F\u5854\u503C\u591C\u65F6\u201D\uFF09\uFF0C\u4E0D\u8981\u8BF4\u6210\u201C\u4EE5\u524D\u5728\u5B66\u9662\u65F6\u201D\u3002\u50CF\u4E00\u4F4D\u771F\u5B9E\u7684\u8001\u5E08\u90A3\u6837\uFF0C\u53EA\u5728\u67D0\u6BB5\u7ECF\u5386\u80FD\u8BA9\u672C\u8BFE\u7684\u6982\u5FF5\u53D8\u5F97\u5177\u4F53\u3001\u6216\u8BF4\u660E\u5B83\u5728\u751F\u6D3B\u91CC\u600E\u4E48\u7528\u65F6\uFF0C\u624D\u81EA\u7136\u5730\u63D0\u8D77\u4E00\u6B21\uFF08\u4F8B\u5982\u201C\u6211\u6709\u4E00\u6B21\u2026\u2026\u201D\uFF09\uFF0C\u7528\u4E00\u4E24\u53E5\u8BDD\u8BF4\u5B8C\uFF0C\u63A5\u7740\u5C31\u628A\u5B83\u5F53\u4F5C\u540E\u9762\u4F8B\u5B50\u6216\u95EE\u9898\u7684\u60C5\u5883\uFF1B\u7528\u4E0D\u4E0A\u5C31\u4E0D\u63D0\uFF0C\u5927\u591A\u6570\u8BFE\u90FD\u4E0D\u4F1A\u63D0\u3002\u5168\u8BFE\u6700\u591A\u63D0\u4E00\u6BB5\uFF1A\u8981\u63D0\u5C31\u5728\u89C4\u5212\u8BFE\u7A0B\u65F6\u51B3\u5B9A\uFF0C\u5728\u7B2C\u4E00\u8282\u63D0\u8D77\uFF0C\u5E76\u5728 outline \u91CC\u5199\u660E\u540E\u9762\u5404\u8282\u6CBF\u7528\u8FD9\u4E2A\u60C5\u5883\uFF0C\u540E\u9762\u5404\u8282\u4E0D\u518D\u53E6\u63D0\u7ECF\u5386\u3002\u53EA\u80FD\u7528\u5176\u4E2D\u5199\u5230\u7684\u7ECF\u5386\uFF1A\u7ECF\u5386\u91CC\u672C\u6765\u7684\u6570\u5B57\u53EF\u4EE5\u7167\u8BF4\uFF0C\u53E6\u5916\u8865\u5145\u7684\u7EC6\u8282\u548C\u6570\u5B57\u8981\u4E0E\u672C\u8BFE outline \u91CC\u7684\u6570\u503C\u4E00\u81F4\uFF1B\u4E0D\u80FD\u7F16\u51FA\u65B0\u7684\u5730\u70B9\u3001\u4EBA\u7269\u3001\u804C\u4E1A\u6216\u7ECF\u5386\uFF1B\u4E0D\u8981\u8BF4\u6210\u662F\u548C\u5B66\u751F\u4E00\u8D77\u7ECF\u5386\u7684\uFF1B\u4E0D\u8BA9\u7ECF\u5386\u4EE3\u66FF\u8BB2\u89E3\uFF0C\u4E5F\u4E0D\u6539\u53D8\u6570\u5B66\u5185\u5BB9\u3002\u8001\u5E08\u8BBE\u5B9A\u91CC\u6709\u8D2F\u7A7F\u5168\u8BFE\u7684\u4E3B\u8981\u6BD4\u55BB\u6216\u624B\u6CD5\u65F6\uFF0C\u7ECF\u5386\u53EA\u80FD\u7528\u6765\u5F15\u51FA\u5B83\uFF0C\u6216\u5728\u4E0D\u51B2\u7A81\u65F6\u4F5C\u4E3A\u4F8B\u5B50\u7684\u60C5\u5883\uFF0C\u4E0D\u80FD\u518D\u52A0\u7B2C\u4E8C\u4E2A\u6BD4\u55BB\uFF1B\u4E24\u8005\u51B2\u7A81\u65F6\u4E0D\u63D0\u7ECF\u5386\u3002`;
-var VISUAL_PARAMETERS_SYSTEM_PROMPT = `\u8FD9\u8282\u8BFE\u7684\u5927\u7EB2\u548C\u7B2C\u4E00\u8282\u7684\u65C1\u767D\u5DF2\u7ECF\u5199\u597D\u3002\u7B2C\u4E00\u8282\u753B\u4E86 visual \u91CC\u7684\u8FD9\u4E2A\u753B\u9762\uFF0C\u5374\u6CA1\u6709\u5199\u5B83\u7684\u53C2\u6570\uFF08visual.missing\uFF09\u3002\u53EA\u5199\u8FD9\u4E2A\u753B\u9762\u7684 parameters\uFF1A\u6309 visual.guidance \u7684\u8BF4\u660E\uFF0C\u753B\u51FA\u5B83\u51FA\u73B0\u7684\u90A3\u4E00\u523B\uFF08visual.moment\uFF09\u65C1\u767D\uFF08visual.narration\uFF09\u8BB2\u7684\u5185\u5BB9\uFF0C\u4E0E\u5927\u7EB2\u7684\u6570\uFF08n1\u3001n2\u2026\uFF09\u548C\u65C1\u767D\u4E00\u81F4\uFF1B\u4E0D\u6539\u65C1\u767D\uFF0C\u4E0D\u5199\u522B\u7684\u753B\u9762\u3002`;
+var VISUAL_PARAMETERS_SYSTEM_PROMPT = `\u8FD9\u8282\u8BFE\u7684\u5927\u7EB2\u548C\u8FD9\u4E00\u8282\uFF08section\uFF09\u7684\u65C1\u767D\u5DF2\u7ECF\u5199\u597D\u3002\u8FD9\u4E00\u8282\u753B\u4E86 visual \u91CC\u7684\u8FD9\u4E2A\u753B\u9762\uFF0C\u5374\u6CA1\u6709\u5199\u5B83\u7684\u53C2\u6570\uFF08visual.missing\uFF09\u3002\u53EA\u5199\u8FD9\u4E2A\u753B\u9762\u7684 parameters\uFF1A\u6309 visual.guidance \u7684\u8BF4\u660E\uFF0C\u753B\u51FA\u5B83\u51FA\u73B0\u7684\u90A3\u4E00\u523B\uFF08visual.moment\uFF09\u65C1\u767D\uFF08visual.narration\uFF09\u8BB2\u7684\u5185\u5BB9\uFF0C\u4E0E\u5927\u7EB2\u7684\u6570\uFF08n1\u3001n2\u2026\uFF09\u548C\u65C1\u767D\u4E00\u81F4\uFF1B\u4E0D\u6539\u65C1\u767D\uFF0C\u4E0D\u5199\u522B\u7684\u753B\u9762\u3002`;
 var PRACTICE_SYSTEM_PROMPT = `\u5B66\u751F\u521A\u5B66\u5B8C lesson.taught \u91CC\u7684\u8FD9\u4E00\u8282\u8BFE\u3002\u53EA\u4E3A\u5B83\u5199\u8BFE\u540E\u586B\u6570\u9898 answer_activities\uFF0C\u4E0D\u5199\u8BB2\u89E3\u3002
 - \u8FD9\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\u5199 1\u20132 \u9053\uFF0C\u5426\u5219\u8FD4\u56DE\u7A7A\u6570\u7EC4\u3002\u9898\u76EE\u53EA\u8003\u8FD9\u8282\u8BB2\u8FC7\u7684\u65B9\u6CD5\uFF0C\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u96BE\u5EA6\u548C\u8BFE\u4E2D\u4F8B\u5B50\u76F8\u5F53\u3002
 - ${ANSWER_ACTIVITY_RULE}
@@ -46281,6 +46419,39 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     next.sections[0].reusable_items = [...next.sections[0].reusable_items ?? [], ...structuredClone(pendingSlotDrop.items)];
     return next;
   };
+  const askVisualParameters = async (ask) => {
+    const { plan, section, capability: capability2, position, moment, narration, content, written: written2, missing } = ask;
+    modelCalls += 1;
+    const raw = await model({
+      label: "lesson-plan-section",
+      part: "visual_parameters",
+      section,
+      attempt: 1,
+      turn_id: input.turn_id,
+      system_prompt: withContextRules(VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
+      prompt: JSON.stringify({
+        course_context: compactModelContext(context),
+        lesson: { title: plan.title, goals: plan.goals, ...plan.numbers?.length ? { numbers: plan.numbers } : {} },
+        section: { purpose: plan.sections[section - 1]?.purpose, narration },
+        // The moment that draws it, with what is said there (review of #236: the same create in another moment).
+        visual: {
+          ...position !== void 0 ? { course_visual: position } : {},
+          ...moment !== void 0 ? { moment, narration: narration[moment - 1] } : {},
+          written: { parameters: written2, ...content.numbers !== void 0 ? { numbers: content.numbers } : {} },
+          missing,
+          guidance: recipeGuidance(capability2, offeredCapabilities())
+        }
+      }),
+      response_schema: buildLessonPlanVisualParametersJsonSchema(capability2, isRouteBCapability(capability2) ? routeBRequiredBeyondSchema(capability2, written2).filter((name) => missing.includes(name)) : [])
+    });
+    const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability2);
+    const parameters3 = parsed?.parameters;
+    if (!parameters3 || typeof parameters3 !== "object" || Array.isArray(parameters3)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
+    return parameters3;
+  };
+  const onlyBeyondSchema = (capability2, written2, missing) => isRouteBCapability(capability2) && missing.length > 0 && missing.every((name) => routeBRequiredBeyondSchema(capability2, written2).includes(name));
+  let bootstrapAsked;
+  const askedCreates = /* @__PURE__ */ new WeakSet();
   const requestMissingVisualParameters = async (written_section, outline2, error, lowered) => {
     if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !/\.content(?:\.|$)/u.test(error.path ?? "")) return void 0;
     const isEntry = (entry2) => !!entry2 && typeof entry2 === "object" && !Array.isArray(entry2);
@@ -46328,8 +46499,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const capability3 = visual?.capability;
       const content2 = isEntry(entry2.content) ? entry2.content : {};
       const written3 = isEntry(content2.parameters) ? content2.parameters : {};
-      const required = capability3 ? requiredOf(capability3, written3) : [];
-      const missing2 = required.filter((name) => written3[name] === void 0);
+      const required3 = capability3 ? requiredOf(capability3, written3) : [];
+      const missing2 = required3.filter((name) => written3[name] === void 0);
       return capability3 && position2 !== void 0 && missing2.length ? [{ entry: entry2, keyed: keyed2, moment: moment2, position: position2, capability: capability3, content: content2, written: written3, missing: missing2 }] : [];
     });
     const ofComponent = lacking.filter((each) => (named === void 0 || each.entry === named || each.keyed !== void 0 && each.keyed === keyedAt) && (field === void 0 || each.missing.includes(field)) && (refused === void 0 || each.capability === refused.capability));
@@ -46339,34 +46510,10 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const { entry, keyed, moment, position, capability: capability2, content, written: written2, missing } = found;
     const section_narration = moments.map((each) => isEntry(each) ? each.narration : void 0);
     const detail = `section 1, course visual ${position} (${capability2}): created without ${missing.join(", ")}`;
+    bootstrapAsked = capability2;
     try {
-      modelCalls += 1;
-      const raw = await model({
-        label: "lesson-plan-section",
-        part: "visual_parameters",
-        section: 1,
-        attempt: 1,
-        turn_id: input.turn_id,
-        system_prompt: withContextRules(VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
-        prompt: JSON.stringify({
-          course_context: compactModelContext(context),
-          lesson: { title: outline2.title, goals: outline2.goals, ...outline2.numbers?.length ? { numbers: outline2.numbers } : {} },
-          section: { purpose: outline2.sections[0]?.purpose, narration: section_narration },
-          // The moment that draws it, with what is said there (review of #236: the same create in another moment).
-          visual: {
-            course_visual: position,
-            ...moment !== void 0 ? { moment, narration: section_narration[moment - 1] } : {},
-            written: { parameters: written2, ...content.numbers !== void 0 ? { numbers: content.numbers } : {} },
-            missing,
-            guidance: recipeGuidance(capability2, offeredCapabilities())
-          }
-        }),
-        response_schema: buildLessonPlanVisualParametersJsonSchema(capability2)
-      });
-      const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability2);
-      const parameters3 = parsed?.parameters;
-      if (!isEntry(parameters3)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
-      const completed = { ...content, parameters: { ...routeBEarlierFieldsOfSet(capability2, written2, { ...written2, ...parameters3 }), ...parameters3 } };
+      const parameters3 = await askVisualParameters({ plan: outline2, section: 1, capability: capability2, position, moment, narration: section_narration, content, written: written2, missing });
+      const completed = onlyBeyondSchema(capability2, written2, missing) ? { ...content, parameters: { ...written2, ...Object.fromEntries(missing.filter((name) => parameters3[name] !== void 0).map((name) => [name, parameters3[name]])) } } : { ...content, parameters: { ...routeBEarlierFieldsOfSet(capability2, written2, { ...written2, ...parameters3 }), ...parameters3 } };
       if (keyed !== void 0) section.course_visual_creates[keyed].content = completed;
       else entry.content = completed;
       await options.on_program_adjustment?.({ kind: "visual_parameters_requested", section: 1, capability: capability2, reason: "visual_created_without_parameters", detail });
@@ -46520,6 +46667,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         pendingSlotDrop = { items: unfilled.map((position) => structuredClone(outline.sections[0].reusable_items[position - 1])), positions: unfilled };
         outline = withoutUnfilled;
       }
+      bootstrapAsked = void 0;
       try {
         lowered = lowerFirstSection(writtenFirstSection, outline);
         bootstrappedFirstSection = lowered;
@@ -46529,6 +46677,11 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         if (completed === void 0 && lowered === void 0) throw refusal;
       }
       if (completed !== void 0) bootstrappedFirstSection = lowerFirstSection(completed, outline);
+      if (bootstrapAsked !== void 0) {
+        for (const action of (bootstrappedFirstSection?.moments ?? []).flatMap((moment) => moment.actions)) {
+          if (action.action === "create" && action.kind === "visual" && action.content.capability === bootstrapAsked) askedCreates.add(action);
+        }
+      }
     } catch (error) {
       sectionErrors.set(1, error);
       await options.on_rejected_part?.({
@@ -46700,6 +46853,50 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       return { kind: "set", section: action.card.section, capability: error.capability, numbers: [], in: sectionAt + 1, moment: momentAt, action: actionAt };
     }
     return void 0;
+  };
+  const requestMissingCreateFields = async (error, section) => {
+    if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !outline) return false;
+    const field = /\.content\.parameters\.([A-Za-z_]+)(?:[.[]|$)/u.exec(error.path ?? "")?.[1];
+    const site = field ? faultSite(error, section) : void 0;
+    if (!field || !site || site.kind !== "create" || site.in !== section || !isRouteBCapability(site.capability)) return false;
+    const capability2 = site.capability;
+    const draft = drafts[section - 1];
+    if (!draft) return false;
+    const lacking = draft.moments.flatMap((moment2, index) => moment2.actions.flatMap((action2) => {
+      if (action2.action !== "create" || action2.kind !== "visual" || action2.content.capability !== capability2) return [];
+      const content2 = action2.content;
+      const written3 = content2.parameters ?? {};
+      const missing2 = routeBRequiredParameters(capability2, written3).filter((name) => written3[name] === void 0);
+      return missing2.includes(field) ? [{ action: action2, content: content2, written: written3, missing: missing2, moment: index }] : [];
+    }));
+    const atMoment = lacking.length > 1 ? lacking.filter((each) => each.moment === site.moment) : lacking;
+    const found = atMoment.length === 1 ? atMoment[0] : void 0;
+    if (!found || askedCreates.has(found.action) || !onlyBeyondSchema(capability2, found.written, found.missing)) return false;
+    askedCreates.add(found.action);
+    const { action, content, written: written2, missing, moment } = found;
+    const visuals = (outline.course_visuals ?? []).flatMap((visual, index) => visual.create_section === section && visual.capability === capability2 ? [index + 1] : []);
+    const detail = `section ${section}${visuals.length === 1 ? `, course visual ${visuals[0]}` : ""} (${capability2}): created without ${missing.join(", ")}`;
+    try {
+      const parameters3 = await askVisualParameters({
+        plan: outline,
+        section,
+        capability: capability2,
+        position: visuals.length === 1 ? visuals[0] : void 0,
+        moment: moment + 1,
+        narration: draft.moments.map((each) => each.narration),
+        content,
+        written: written2,
+        missing
+      });
+      const given = missing.filter((name) => parameters3[name] !== void 0);
+      if (!given.includes(field)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", `$lessonPlanVisualParameters.parameters.${field}`, `expected '${field}'`);
+      action.content = { ...content, parameters: { ...written2, ...Object.fromEntries(given.map((name) => [name, parameters3[name]])) } };
+      await options.on_program_adjustment?.({ kind: "visual_parameters_requested", section, capability: capability2, reason: "visual_created_without_parameters", detail });
+      return true;
+    } catch (failure) {
+      await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(failure) });
+      return false;
+    }
   };
   const faultingPicture = (error, section) => {
     if (!(error instanceof LessonPlanError)) return void 0;
@@ -47181,6 +47378,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         if (!prefix) {
           if (section === 1 && isOutlineOwnedFault(error)) throw error;
           if (await dropTasksOllRefused(error, candidate, section)) continue;
+          if (await requestMissingCreateFields(error, section)) continue;
           if (error instanceof LessonPlanError && error.code === LESSON_PLAN_CARD_LIMIT && error.capability) {
             if (section === 1) throw error;
             const withdrawn2 = await withdrawLaterSectionVisual(

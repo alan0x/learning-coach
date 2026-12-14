@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { FIRST_PARTY_COMPONENTS, callComponent, componentCardFacts } from "octos-lesson-language";
+import { FIRST_PARTY_COMPONENTS, callComponent, componentCardFacts, normalizeAuthoringLesson, reduceCanonicalEvents } from "octos-lesson-language";
 import { MATH_COMPONENT_LINES, chanceInEvent } from "octos-lesson-language/plugin-math";
 import { BAR, barArgs, create, keyed as keyedCreate, moment, outline, runScenarios, set } from "./route-b-scenarios.mjs";
 import { combinations, providerArgs } from "./route-b-signature-table.mjs";
@@ -73,15 +73,15 @@ const NAMED = {
   },
   [SS]: {
     count: { question: "count", first: coin(), second: die() },
-    and: { question: "probability", first: coin("H"), second: die([6]) },
+    and: { question: "probability", first: coin("H"), second: die([6]), join: "and" },
     or: { question: "probability", first: coin("H"), second: die([6]), join: "or" },
-    not: { question: "probability", first: coin("H"), second: die([6]), not: true },
+    not: { question: "probability", first: coin("H"), second: die([6]), join: "and", not: true },
     sum: { question: "probability", first: die(), second: die(), combine: "sum", condition: "equal", number: 7 },
     sum_without_number: { question: "probability", first: die(), second: die(), combine: "sum", condition: "at_least" },
     nothing_marked: { question: "probability", first: coin(), second: die() },
     given: { question: "given", first: die().map((row) => ({ ...row, ...(row.number % 2 === 0 ? { given: true } : {}) })), second: coin("H") },
     given_unmarked: { question: "given", first: coin("H"), second: die() },
-    without_replacement: { question: "probability", replace: false, first: [{ label: "red", count: 3, event: true }, { label: "blue", count: 2 }], second: [{ label: "red", count: 3, event: true }, { label: "blue", count: 2 }] },
+    without_replacement: { question: "probability", join: "and", replace: false, first: [{ label: "red", count: 3, event: true }, { label: "blue", count: 2 }], second: [{ label: "red", count: 3, event: true }, { label: "blue", count: 2 }] },
     three_stages: { question: "count", first: coin(), second: coin(), third: coin("H"), view: "grid" },
     three_dice: { question: "count", first: die(), second: die(), third: die(), view: "tree" },
   },
@@ -102,14 +102,14 @@ const NAMED = {
     missing: { question: "missing", rows: [{ label: "Boys", first: 8, total: 15 }, { label: "Girls", second: 6 }], columns: [{ label: "Cats" }, { label: "Dogs" }], total: 30 },
     not_enough: { question: "missing", rows: [{ label: "Boys", first: 8 }, { label: "Girls" }], columns: [{ label: "Cats" }, { label: "Dogs" }] },
     disagree: { question: "missing", rows: [{ label: "Boys", first: 8, second: 7, total: 20 }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats" }, { label: "Dogs" }] },
-    probability_and: { question: "probability", rows: [{ label: "Boys", first: 8, second: 7, event: true }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats", event: true }, { label: "Dogs" }] },
+    probability_and: { question: "probability", join: "and", rows: [{ label: "Boys", first: 8, second: 7, event: true }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats", event: true }, { label: "Dogs" }] },
     probability_or: { question: "probability", join: "or", rows: [{ label: "Boys", first: 8, second: 7, event: true }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats", event: true }, { label: "Dogs" }] },
     probability_not: { question: "probability", not: true, rows: [{ label: "Boys", first: 8, second: 7, event: true }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats" }, { label: "Dogs" }] },
     nothing_marked: { question: "probability", rows: [{ label: "Boys", first: 8, second: 7 }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats" }, { label: "Dogs" }] },
     given: { question: "given", rows: [{ label: "Boys", first: 8, second: 7, given: true }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats", event: true }, { label: "Dogs" }] },
     given_zero: { question: "given", rows: [{ label: "Boys", first: 0, second: 0, given: true }, { label: "Girls", first: 5, second: 10 }], columns: [{ label: "Cats", event: true }, { label: "Dogs" }] },
     three_by_three: { question: "missing", rows: [{ label: "A", first: 1, second: 2, third: 3 }, { label: "B", first: 4, second: 5, third: 6 }, { label: "C", first: 7, second: 8 }], columns: [{ label: "x" }, { label: "y" }, { label: "z", total: 18 }] },
-    venn: { question: "probability", view: "venn", rows: [{ label: "Plays", first: 6, second: 9, event: true }, { label: "Does not", first: 4, second: 11 }], columns: [{ label: "Sings", event: true }, { label: "Does not" }] },
+    venn: { question: "probability", join: "and", view: "venn", rows: [{ label: "Plays", first: 6, second: 9, event: true }, { label: "Does not", first: 4, second: 11 }], columns: [{ label: "Sings", event: true }, { label: "Does not" }] },
     venn_not_two_by_two: { question: "missing", view: "venn", rows: [{ label: "A", first: 1, second: 2, third: 3 }, { label: "B", first: 4, second: 5, third: 6 }], columns: [{ label: "x" }, { label: "y" }, { label: "z" }] },
   },
 };
@@ -120,6 +120,11 @@ for (const component of NEW) {
 }
 const refusal = ({ component, args }) => { try { callComponent({ component, args: component === CH ? stated(args) : args }); return undefined; } catch (error) { return error.message; } };
 
+/** SS03's "at least one head" and TW04's "piano or violin", written without join (OLL 0043 §20). */
+const JOIN_OMITTED = {
+  [SS]: { question: "probability", first: coin("H"), second: coin("H") },
+  [TW]: { question: "probability", rows: [{ label: "Piano", first: 8, second: 12, event: true }, { label: "No piano", first: 13, second: 12 }], columns: [{ label: "Violin", event: true }, { label: "No violin" }] },
+};
 const FIXED = {
   [CH]: NAMED[CH].die_even,
   [SS]: NAMED[SS].and,
@@ -157,6 +162,47 @@ const TABLE = runScenarios([
       section_2: [{ moments: [moment("Now hide it.", { sets: [set(1, "reveal", false)] })] }],
     },
   })),
+  // join left out where it decides the event (OLL 0043 §20): section 1 asks for join alone, once; a later section's create
+  // is refused by name and the section asked once more.
+  // The parameters request's reply also rewrites question (to given): only join is taken (owner 2026-12-14, 1(B)).
+  ...[[SS, JOIN_OMITTED[SS]], [TW, JOIN_OMITTED[TW]]].flatMap(([component, args]) => {
+    const laterOutline = outline([{ feature: "bar_chart" }, { feature: featureOf(component), create: 2, relation: "supporting", related: 1 }]);
+    const laterBootstrap = [{ outline: laterOutline, first_section: { moments: [moment("The votes.", { visual_creates: [keyedCreate(1, "bar_chart", barArgs())] })] } }];
+    const laterSection = (each) => ({ moments: [moment("Here it is.")], course_visual_creates: { visual_2: { moment: 1, content: { parameters: written(component, each) } } } });
+    return [
+      { name: `join_omitted:${featureOf(component)}`, keep_requests: true, offered: [component],
+        replies: { ...oneSection(component, args).replies, visual_parameters: [{ parameters: written(component, { ...args, join: "or", question: "given" }) }] } },
+      // A later section's create without join: join alone is asked for, once, and the section kept as written with it.
+      { name: `join_omitted_later:${featureOf(component)}`, keep_requests: true, offered: [BAR, component],
+        replies: { bootstrap: laterBootstrap, section_2: [laterSection(args)], visual_parameters: [{ parameters: written(component, { ...args, join: "or", question: "given" }) }] } },
+      // The parameters request answered without join: the section is asked once more, as before.
+      { name: `join_omitted_later_unanswered:${featureOf(component)}`, keep_requests: true, offered: [BAR, component],
+        replies: { bootstrap: laterBootstrap, section_2: [laterSection(args), laterSection({ ...args, join: "or" })], visual_parameters: [{ parameters: written(component, args) }] } },
+      // A schema field left out (columns, with join written): not asked for alone; the section is asked once more, as before.
+      ...(component === TW ? [{ name: "schema_field_omitted_later:two_way", keep_requests: true, offered: [BAR, component],
+        replies: { bootstrap: laterBootstrap, section_2: [laterSection((({ columns: _c, ...rest }) => ({ ...rest, join: "or" }))(args)), laterSection({ ...args, join: "or" })], visual_parameters: [{ parameters: written(component, { ...args, join: "or" }) }] } }] : []),
+      // Never answered: one parameters request per create, every section reply a repair attempt; the card goes after them.
+      { name: `join_omitted_later_never:${featureOf(component)}`, keep_requests: true, offered: [BAR, component], attempts: 3,
+        replies: { bootstrap: laterBootstrap, section_2: [laterSection(args), laterSection(args), laterSection(args), { moments: [moment("Without the picture.")] }], visual_parameters: [{ parameters: written(component, args) }] } },
+    ];
+  }),
+  // TW04's shape: section 1 refused for one row per side (no join either), so join is not asked then; section 1 asked again
+  // fixes the rows and still leaves join out: join alone is asked for, once, and the card is as written with it.
+  { name: "join_omitted_after_rows:two_way", keep_requests: true, offered: [TW],
+    replies: {
+      bootstrap: [{ outline: outline([{ feature: "two_way" }], 1), first_section: { moments: [moment("Here it is.", { visual_creates: [create(1, written(TW, { ...JOIN_OMITTED[TW], rows: [JOIN_OMITTED[TW].rows[0]] }))] })] } }],
+      section_1: [{ moments: [moment("Again.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: written(TW, JOIN_OMITTED[TW]) } } } }, PRACTICE],
+      visual_parameters: [{ parameters: written(TW, { ...JOIN_OMITTED[TW], join: "or" }) }],
+    } },
+  // The parameters request answered without join again: refused by name, the section asked once more.
+  { name: "join_omitted_twice:sample_space", keep_requests: true, offered: [SS],
+    replies: { ...oneSection(SS, JOIN_OMITTED[SS]).replies, visual_parameters: [{ parameters: {} }],
+      section_1: [{ moments: [moment("Again.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: written(SS, { ...JOIN_OMITTED[SS], join: "or" }) } } } }, PRACTICE] } },
+  // The parameters request's reply is no JSON (owner 2026-12-14): the create counts as asked; section 1 is asked again,
+  // never a second parameters request for the same create.
+  { name: "join_omitted_malformed:sample_space", keep_requests: true, offered: [SS],
+    replies: { ...oneSection(SS, JOIN_OMITTED[SS]).replies, visual_parameters: [{ raw: "{\"parameters\": " }],
+      section_1: [{ moments: [moment("Again.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: written(SS, { ...JOIN_OMITTED[SS], join: "or" }) } } } }, PRACTICE] } },
   // Mixed offers: three of the four together (Coach offers at most three), and the fourth with two of them.
   { name: "mixed:chance+sample_space+two_way", keep_requests: true, offered: [CH, SS, TW], replies: { section_1: [PRACTICE], bootstrap: [{
     outline: outline([{ feature: "chance" }, { feature: "sample_space", relation: "supporting", related: 1 }, { feature: "two_way", relation: "supporting", related: 1 }], 1),
@@ -266,7 +312,9 @@ test("the request schemas: one object each (no branch), references as per-row ma
   assert.deepEqual([outcome.properties.number, outcome.properties.event, outcome.properties.device], [{ type: "integer" }, { type: "boolean" }, { type: "integer", enum: [1, 2] }]);
   assert.deepEqual(chance.properties.condition.enum, ["marked", "even", "odd", "prime", "at_least", "at_most", "more_than", "less_than", "equal", "multiple_of"]);
   const sample = createParameters(api.buildLessonPlanBootstrapJsonSchema(1, [SS]));
-  assert.deepEqual(sample.required, ["question", "first", "second"]);
+  // join required on every create (owner 2026-12-14, 1(A)): the model-facing schema only; OLL asks for it only where it decides.
+  assert.deepEqual(sample.required, ["question", "first", "second", "join"]);
+  assert.deepEqual(sample.properties.join, { enum: ["and", "or"] });
   assert.deepEqual(Object.keys(sample.properties.first.items.properties), ["label", "number", "count", "event", "given"]);
   assert.equal(sample.properties.condition.enum.includes("marked"), false);
   const venn = createParameters(api.buildLessonPlanBootstrapJsonSchema(1, [VN]));
@@ -274,7 +322,8 @@ test("the request schemas: one object each (no branch), references as per-row ma
   assert.deepEqual(venn.properties.sets.items.properties.label, { type: "string", maxLength: 40 });
   assert.deepEqual(Object.keys(venn.properties.items.items.properties), ["label", "number", "shape", "in_first", "in_second", "in_third", "asked"]);
   const table = createParameters(api.buildLessonPlanBootstrapJsonSchema(1, [TW]));
-  assert.deepEqual(table.required, ["question", "rows", "columns"]);
+  assert.deepEqual(table.required, ["question", "rows", "columns", "join"]);
+  assert.deepEqual(table.properties.join, { enum: ["and", "or"] });
   assert.deepEqual(Object.keys(table.properties.rows.items.properties), ["label", "first", "second", "third", "total", "event", "given"]);
   assert.deepEqual(Object.keys(table.properties.columns.items.properties), ["label", "total", "event", "given"]);
 });
@@ -295,8 +344,10 @@ test("Jev's lines are OLL's own, after every earlier line, no longer than 200 ch
 test("every free-table row and generated combination reaches a compiled lesson; only empty required content is refused, by name, and asked once more", () => {
   const refused = [...REFUSED.keys()];
   console.log(JSON.stringify({ rows: SINGLE.length, refused: REFUSED.size, names: refused }));
-  // The only refusal (decision 0043 §6): empty required content, chance's compare with no rows of device 2.
-  assert.deepEqual(refused.map((name) => name.replace(/^.*?:/u, "")), ["question_compare"]);
+  // The refusals: empty required content, chance's compare with no rows of device 2 (decision 0043 §6), and a new
+  // probability or given card with no event marked (§20, owner 2026-12-14), each by name.
+  assert.deepEqual(refused, ["chance:question_compare", "sample_space:named:nothing_marked", "two_way:question_probability", "two_way:question_given", "two_way:named:nothing_marked"]);
+  for (const name of refused.slice(1)) assert.match(REFUSED.get(name), /carries event: true.*when the card is created.*reveal: false/u, name);
   for (const { name, component } of SINGLE) {
     const row = TABLE[name];
     assert.ok(!row.error, `${name}: ${row.error?.message}`);
@@ -311,8 +362,13 @@ test("every free-table row and generated combination reaches a compiled lesson; 
     assert.equal(card.component, `${definitionOf(component).id}@1`, name);
     assert.ok(componentCardFacts(card).length > 0, `${name}: facts`);
   }
-  // The free table's named rows draw, but compare with no second device (the BA05 class).
-  for (const component of NEW) for (const name of Object.keys(NAMED[component])) assert.equal(REFUSED.has(`${featureOf(component)}:named:${name}`), false, `${featureOf(component)}:named:${name}: ${REFUSED.get(`${featureOf(component)}:named:${name}`)}`);
+  // The free table's named rows draw, but compare with no second device (the BA05 class) and nothing marked (§20).
+  for (const component of NEW) for (const name of Object.keys(NAMED[component])) if (name !== "nothing_marked") assert.equal(REFUSED.has(`${featureOf(component)}:named:${name}`), false, `${featureOf(component)}:named:${name}: ${REFUSED.get(`${featureOf(component)}:named:${name}`)}`);
+  // join left out where it decides nothing (count, missing, one marked stage or side, a number rule): no extra call.
+  for (const { name, component, args } of SINGLE) {
+    if ((component !== SS && component !== TW) || REFUSED.has(name) || args.join !== undefined) continue;
+    assert.equal(TABLE[name].calls.includes("visual_parameters"), false, `${name}: no parameters request`);
+  }
 });
 
 test("beside a bar chart, in a later section, and three together: no rejection, the cards as written", () => {
@@ -357,3 +413,124 @@ test("a lesson's set of trials, steps and placed compiles, past the card's count
     assert.match(removed[0].detail, new RegExp(`'${name}' of .* is a lesson's set only, not a practice target`, "u"), name);
   }
 });
+
+test("join left out where it decides the event: section 1 asks for join alone, once; a later section is asked once more; each card then as written", () => {
+  for (const component of [SS, TW]) {
+    const factsOf = (args) => Object.fromEntries(componentCardFacts(callComponent({ component, args })).map((fact) => [fact.name, fact.text]));
+    assert.match(refusal({ component, args: JOIN_OMITTED[component] }), /'join' is required here/u, component);
+    const first = TABLE[`join_omitted:${featureOf(component)}`];
+    assert.ok(!first.error, `${component}: ${first.error?.message}`);
+    assert.deepEqual(first.rejected, [], component);
+    assert.deepEqual(first.calls, ["lesson-plan-bootstrap", "visual_parameters", "practice_1"], component);
+    { const asked = first.requests[1].prompt; assert.deepEqual((typeof asked === "string" ? JSON.parse(asked) : asked).visual.missing, ["join"], `${component}: asked for join alone`); }
+    assert.equal(first.writes.at(-1).args.join, "or", component);
+    // The parameters request requires what it asks for: join (its own schema leaves join optional).
+    assert.ok(first.requests[1].schema.properties.parameters.required.includes("join"), `${component}: join required in the parameters request`);
+    // Only join is taken from the reply: the question it rewrote stays as the create wrote it.
+    assert.equal(first.writes.at(-1).args.question, "probability", `${component}: only join taken`);
+    // A later section (owner 2026-12-14, 1(B)): join alone, once, in that section's request; the section is not asked again.
+    const later = TABLE[`join_omitted_later:${featureOf(component)}`];
+    assert.ok(!later.error, `${component}: ${later.error?.message}`);
+    assert.deepEqual(later.rejected, [], component);
+    assert.deepEqual(later.calls.filter((call) => call !== "practice_2"), ["lesson-plan-bootstrap", "section_2", "visual_parameters"], component);
+    const asked = later.requests[2];
+    assert.equal(asked.section, 2, component);
+    assert.deepEqual(asked.prompt.visual.missing, ["join"], `${component}: asked for join alone`);
+    assert.equal(asked.prompt.section.purpose, "Section 2", component);
+    assert.ok(asked.schema.properties.parameters.required.includes("join"), component);
+    assert.equal(later.writes.at(-1).args.join, "or", component);
+    assert.equal(later.writes.at(-1).args.question, "probability", `${component}: only join taken`);
+    assert.ok(later.adjustments.some((each) => each.kind === "visual_parameters_requested" && /^section 2, course visual 2 /u.test(each.detail)), component);
+    assert.equal(factsOf(later.writes.at(-1).args).event_in_words, component === SS ? "first: H or second: H" : "Piano or Violin", component);
+    // Answered without join: one parameters request, then the section asked once more (a repair attempt), as before.
+    const unanswered = TABLE[`join_omitted_later_unanswered:${featureOf(component)}`];
+    assert.ok(!unanswered.error, `${component}: ${unanswered.error?.message}`);
+    assert.deepEqual(unanswered.calls.filter((call) => call !== "practice_2"), ["lesson-plan-bootstrap", "section_2", "visual_parameters", "section_2"], component);
+    assert.match(unanswered.rejected.at(-1).message, /join: 'join' is required here/u, component);
+    assert.equal(unanswered.writes.at(-1).args.join, "or", component);
+    // Never answered: one parameters request per section reply, never more; the attempts are spent and the card goes.
+    const never = TABLE[`join_omitted_later_never:${featureOf(component)}`];
+    assert.ok(!never.error, `${component}: ${never.error?.message}`);
+    // Three attempts with the card, each one parameters request, then section 2 once more without the card (as before).
+    assert.deepEqual(never.calls.filter((call) => call !== "practice_2"), ["lesson-plan-bootstrap", "section_2", "visual_parameters", "section_2", "visual_parameters", "section_2", "visual_parameters", "section_2"], component);
+    assert.ok(never.adjustments.some((each) => each.kind === "visual_removed" && each.reason === "visual_limits_after_retries"), component);
+  }
+  assert.equal(TABLE["join_omitted:sample_space"].writes.at(-1).args.join, "or");
+  // Only fields OLL requires beyond the schema are asked for alone: a schema field left out costs a section re-ask.
+  const schemaField = TABLE["schema_field_omitted_later:two_way"];
+  assert.ok(!schemaField.error, schemaField.error?.message);
+  assert.deepEqual(schemaField.calls.filter((call) => call !== "practice_2"), ["lesson-plan-bootstrap", "section_2", "section_2"]);
+  assert.equal(schemaField.writes.at(-1).args.join, "or");
+  // A parameters reply that fails: one request for that create, never two; section 1 asked again.
+  const malformed = TABLE["join_omitted_malformed:sample_space"];
+  assert.ok(!malformed.error, malformed.error?.message);
+  assert.deepEqual(malformed.calls, ["lesson-plan-bootstrap", "visual_parameters", "section_1", "practice_1"]);
+  assert.equal(malformed.writes.at(-1).args.join, "or");
+  // TW04's shape: rows refused first (join not asked then), section 1 asked again without join: join alone, once.
+  const rows = TABLE["join_omitted_after_rows:two_way"];
+  assert.ok(!rows.error, rows.error?.message);
+  assert.deepEqual(rows.calls, ["lesson-plan-bootstrap", "section_1", "visual_parameters", "practice_1"]);
+  assert.match(rows.rejected[0].message, /'rows' has 2 to 3 rows/u);
+  assert.equal(rows.writes.at(-1).args.join, "or");
+  assert.equal(rows.writes.at(-1).args.rows.length, 2);
+});
+
+test("every schema-required parameter of every route B component is told as required in its guide, never as optional", () => {
+  for (const capability of api.ROUTE_B_COMPONENTS) {
+    const name = api.ROUTE_B_NAMES[capability];
+    const schema = createParameters(api.buildLessonPlanBootstrapJsonSchema(1, [capability]));
+    // Required in every branch (a field required with one value of a choice says so in its guide, as balance's heavier).
+    const required = schema.anyOf ? schema.anyOf[0].required.filter((name) => schema.anyOf.every((branch) => branch.required.includes(name))) : schema.required;
+    const guide = api.routeBGuidance(capability);
+    const told = Object.fromEntries(guide.replace(/^.*? Parameters: /su, "").split(" | ").map((entry) => [entry.split(":")[0], entry]));
+    for (const parameter of new Set(required)) {
+      if (!told[parameter]) continue;
+      assert.doesNotMatch(told[parameter].replace(/; each: .*$/su, ""), /\[[^\]]*\boptional\b[^\]]*\]$|\[optional[,\]]/u, `${name}: ${parameter}`);
+    }
+  }
+  for (const capability of [SS, TW]) assert.match(api.routeBGuidance(capability), /join: [^|]*\[one of and, or, required\]/u, capability);
+});
+
+test("join stays required for every new card: Coach's compile of a saved reply refuses it; only OLL's playback of recorded events reads it as and", () => {
+  for (const component of [SS, TW]) {
+    // A saved first reply run again (the join_omitted row): its compile is refused, so the parameters request is asked.
+    const first = TABLE[`join_omitted:${featureOf(component)}`];
+    assert.ok(first.calls.includes("visual_parameters"), `${component}: the saved reply is refused at compile`);
+    // The same plan compiled without the repair: refused by name (validate and normalize, before any playback).
+    const lesson = { dsl: "octos.lesson", version: "0.1", profile: "authoring", lesson: { mode: "explain", language: "en-US", title: "J", goals: ["L"] },
+      steps: [{ key: "s", purpose: "L", beats: [{ key: "b", say: "x", actions: [{ do: "write", as: "card", kind: "component", role: "main_visual", content: { component, args: JOIN_OMITTED[component] }, place: { relation: "new_region" } }] }] }],
+      close: { summary: "d", focus: ["card"] } };
+    const host = { lessonId: "recorded", boardId: "b", baseRevision: 0, regionIntent: "new_topic" };
+    assert.throws(() => normalizeAuthoringLesson(lesson, host), /'join' is required here/u, `${component}: a new lesson`);
+    // Recorded events of the same card drawn with and, join taken out (a lesson recorded before it was required): played back as and.
+    const withJoin = structuredClone(lesson);
+    withJoin.steps[0].beats[0].actions[0].content.args = { ...JOIN_OMITTED[component], join: "and" };
+    const events = JSON.parse(JSON.stringify(normalizeAuthoringLesson(withJoin, host)), (key, value) => (key === "args" && value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).filter(([name]) => name !== "join")) : value));
+    assert.ok(!JSON.stringify(events).includes('"join":'), component);
+    const card = Object.values(reduceCanonicalEvents(events).nodes).find((node) => node.kind === "component");
+    assert.equal(card.content.args.join, "and", `${component}: played back as and`);
+  }
+});
+
+test("the parameters request answered without join again: refused by name, the section asked once more, then the card as written", () => {
+  const row = TABLE["join_omitted_twice:sample_space"];
+  assert.ok(!row.error, row.error?.message);
+  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "visual_parameters", "section_1", "practice_1"]);
+  assert.equal(row.rejected.length, 1);
+  assert.match(row.rejected[0].message, /join: 'join' is required here/u);
+  assert.equal(row.writes.at(-1).args.join, "or");
+});
+
+test("what OLL requires is read from the model's raw values without throwing; values it cannot read add nothing", () => {
+  for (const [component, args] of [
+    [SS, { question: "probability", first: "x", second: 5 }],
+    [SS, { question: "probability", first: [1, 2], second: [null] }],
+    [SS, { question: "probability", replace: "no", first: [{ label: "r", event: true, count: "3" }], second: [null, { event: true }] }],
+    [TW, { question: "probability", rows: 5, columns: "x" }],
+    [TW, { question: "probability", rows: [null, 3], columns: [{ event: true }] }],
+  ]) assert.doesNotThrow(() => api.routeBRequiredParameters(component, args), `${component} ${JSON.stringify(args)}`);
+  assert.deepEqual(api.routeBRequiredParameters(SS, JOIN_OMITTED[SS]), ["question", "first", "second", "join"]);
+  assert.deepEqual(api.routeBRequiredParameters(TW, JOIN_OMITTED[TW]), ["question", "rows", "columns", "join"]);
+  assert.deepEqual(api.routeBRequiredParameters(SS, { ...JOIN_OMITTED[SS], question: "count" }), ["question", "first", "second"]);
+});
+

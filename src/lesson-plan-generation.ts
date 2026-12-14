@@ -68,7 +68,7 @@ import {
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
 import { promptSlot } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_SET_FIRST, ROUTE_B_TARGET_TERM_NAMES, ROUTE_B_VALUE_FIELD_NAMES, isRouteBCapability, routeBArgsNow, routeBTakesNumberText, routeBTakesNumberWords, routeBTakesTimeText, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_SET_FIRST, ROUTE_B_TARGET_TERM_NAMES, ROUTE_B_VALUE_FIELD_NAMES, isRouteBCapability, routeBArgsNow, routeBRequiredBeyondSchema, routeBTakesNumberText, routeBTakesNumberWords, routeBTakesTimeText, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
 
@@ -324,7 +324,7 @@ const TEACHER_EXPERIENCES_RULE = `course_context.teacher_experiences 是这位�
 // A one-section lesson has no later section to carry practice, so after its
 // section is playable one small request asks only for typed questions.
 // The first section created a visual without its component's parameters: only those are written now (owner, 2026-12-02).
-const VISUAL_PARAMETERS_SYSTEM_PROMPT = `这节课的大纲和第一节的旁白已经写好。第一节画了 visual 里的这个画面，却没有写它的参数（visual.missing）。只写这个画面的 parameters：按 visual.guidance 的说明，画出它出现的那一刻（visual.moment）旁白（visual.narration）讲的内容，与大纲的数（n1、n2…）和旁白一致；不改旁白，不写别的画面。`;
+const VISUAL_PARAMETERS_SYSTEM_PROMPT = `这节课的大纲和这一节（section）的旁白已经写好。这一节画了 visual 里的这个画面，却没有写它的参数（visual.missing）。只写这个画面的 parameters：按 visual.guidance 的说明，画出它出现的那一刻（visual.moment）旁白（visual.narration）讲的内容，与大纲的数（n1、n2…）和旁白一致；不改旁白，不写别的画面。`;
 
 const PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这一节课。只为它写课后填数题 answer_activities，不写讲解。
 - 这节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时写 1–2 道，否则返回空数组。题目只考这节讲过的方法，用课中没算过的新数，难度和课中例子相当。
@@ -4111,6 +4111,47 @@ export async function generateLessonPlanWithModel(
     next.sections[0]!.reusable_items = [...(next.sections[0]!.reusable_items ?? []), ...structuredClone(pendingSlotDrop.items)];
     return next;
   };
+  // The one create's parameters, asked for alone (`visual_parameters`): the outline, the section's narration, the create
+  // as written and the fields it lacks, with its component's own schema, those fields required. Returns the reply's
+  // parameters; throws when the reply has none.
+  const askVisualParameters = async (ask: {
+    plan: LessonPlanOutline; section: number; capability: string; position?: number; moment?: number; narration: unknown[];
+    content: Record<string, unknown>; written: Record<string, unknown>; missing: string[];
+  }): Promise<Record<string, unknown>> => {
+    const { plan, section, capability, position, moment, narration, content, written, missing } = ask;
+    modelCalls += 1;
+    const raw = await model({
+      label: "lesson-plan-section",
+      part: "visual_parameters",
+      section,
+      attempt: 1,
+      turn_id: input.turn_id,
+      system_prompt: withContextRules(VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
+      prompt: JSON.stringify({
+        course_context: compactModelContext(context),
+        lesson: { title: plan.title, goals: plan.goals, ...(plan.numbers?.length ? { numbers: plan.numbers } : {}) },
+        section: { purpose: plan.sections[section - 1]?.purpose, narration },
+        // The moment that draws it, with what is said there (review of #236: the same create in another moment).
+        visual: { ...(position !== undefined ? { course_visual: position } : {}), ...(moment !== undefined ? { moment, narration: narration[moment - 1] } : {}),
+          written: { parameters: written, ...(content.numbers !== undefined ? { numbers: content.numbers } : {}) }, missing,
+          guidance: recipeGuidance(capability, offeredCapabilities()) },
+      }),
+      response_schema: buildLessonPlanVisualParametersJsonSchema(capability, isRouteBCapability(capability) ? routeBRequiredBeyondSchema(capability, written).filter((name) => missing.includes(name)) : []),
+    });
+    const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability as LessonPlanCapability) as Record<string, unknown> | undefined;
+    const parameters = parsed?.parameters;
+    if (!parameters || typeof parameters !== "object" || Array.isArray(parameters)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
+    return parameters as Record<string, unknown>;
+  };
+  // Where the fields asked for are only those OLL requires beyond the schema it was written to (owner 2026-12-14, 1(B):
+  // a sample space's or two-way table's join, from a provider that does not hold to the schema), only those fields are
+  // taken from the reply, so a field the create wrote can never be overwritten.
+  const onlyBeyondSchema = (capability: string, written: Record<string, unknown>, missing: readonly string[]) => isRouteBCapability(capability)
+    && missing.length > 0 && missing.every((name) => routeBRequiredBeyondSchema(capability, written).includes(name));
+  // The capability of the create section 1's bootstrap asked for alone, so section 1's acceptance does not ask for it again.
+  let bootstrapAsked: string | undefined;
+  // The creates already asked for alone (at most once each, `requestMissingCreateFields`).
+  const askedCreates = new WeakSet<object>();
   // A first-section create written without a required field of its component (FIG-07, owner 2026-12-02): the program
   // knows the component from the outline's course visual, so it asks for that create's parameters only, with the
   // component's own schema, and the section is lowered again with them as if the model had written them. Only where the
@@ -4196,32 +4237,17 @@ export async function generateLessonPlanWithModel(
     const { entry, keyed, moment, position, capability, content, written, missing } = found;
     const section_narration = moments.map((each) => (isEntry(each) ? each.narration : undefined));
     const detail = `section 1, course visual ${position} (${capability}): created without ${missing.join(", ")}`;
+    // Recorded before the call (owner 2026-12-14): a reply that fails still leaves this create asked for, so section 1's
+    // acceptance never asks for it a second time.
+    bootstrapAsked = capability;
     try {
-      modelCalls += 1;
-      const raw = await model({
-        label: "lesson-plan-section",
-        part: "visual_parameters",
-        section: 1,
-        attempt: 1,
-        turn_id: input.turn_id,
-        system_prompt: withContextRules(VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
-        prompt: JSON.stringify({
-          course_context: compactModelContext(context),
-          lesson: { title: outline.title, goals: outline.goals, ...(outline.numbers?.length ? { numbers: outline.numbers } : {}) },
-          section: { purpose: outline.sections[0]?.purpose, narration: section_narration },
-          // The moment that draws it, with what is said there (review of #236: the same create in another moment).
-          visual: { course_visual: position, ...(moment !== undefined ? { moment, narration: section_narration[moment - 1] } : {}),
-            written: { parameters: written, ...(content.numbers !== undefined ? { numbers: content.numbers } : {}) }, missing,
-            guidance: recipeGuidance(capability, offeredCapabilities()) },
-        }),
-        response_schema: buildLessonPlanVisualParametersJsonSchema(capability),
-      });
-      const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability as LessonPlanCapability) as Record<string, unknown> | undefined;
-      const parameters = parsed?.parameters;
-      if (!isEntry(parameters)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanVisualParameters.parameters", "expected the visual's parameters");
+      const parameters = await askVisualParameters({ plan: outline, section: 1, capability, position, moment, narration: section_narration, content, written, missing });
       // A component whose fields belong to one value of a choice (part_whole's `given`): the earlier fields of the other
-      // value go, so the merged parameters are one set (the reply's `given`, as the model wrote it).
-      const completed = { ...content, parameters: { ...routeBEarlierFieldsOfSet(capability, written, { ...written, ...parameters }), ...parameters } };
+      // value go, so the merged parameters are one set (the reply's `given`, as the model wrote it). Only the fields OLL
+      // requires beyond the schema were asked for (join): only they are taken.
+      const completed = onlyBeyondSchema(capability, written, missing)
+        ? { ...content, parameters: { ...written, ...Object.fromEntries(missing.filter((name) => parameters[name] !== undefined).map((name) => [name, parameters[name]])) } }
+        : { ...content, parameters: { ...routeBEarlierFieldsOfSet(capability, written, { ...written, ...parameters }), ...parameters } };
       if (keyed !== undefined) (section.course_visual_creates as Record<string, Record<string, unknown>>)[keyed]!.content = completed;
       else entry.content = completed;
       await options.on_program_adjustment?.({ kind: "visual_parameters_requested", section: 1, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES, reason: "visual_created_without_parameters", detail });
@@ -4411,6 +4437,7 @@ export async function generateLessonPlanWithModel(
         pendingSlotDrop = { items: unfilled.map((position) => structuredClone(outline!.sections[0]!.reusable_items![position - 1]!)), positions: unfilled };
         outline = withoutUnfilled;
       }
+      bootstrapAsked = undefined;
       try {
         lowered = lowerFirstSection(writtenFirstSection, outline);
         bootstrappedFirstSection = lowered;
@@ -4421,6 +4448,13 @@ export async function generateLessonPlanWithModel(
         if (completed === undefined && lowered === undefined) throw refusal;
       }
       if (completed !== undefined) bootstrappedFirstSection = lowerFirstSection(completed, outline);
+      // Its creates of the component asked for were asked once, whether the reply was taken or failed: section 1's
+      // acceptance does not ask for them again.
+      if (bootstrapAsked !== undefined) {
+        for (const action of (bootstrappedFirstSection?.moments ?? []).flatMap((moment) => moment.actions)) {
+          if (action.action === "create" && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability === bootstrapAsked) askedCreates.add(action);
+        }
+      }
     } catch (error) {
       sectionErrors.set(1, error);
       await options.on_rejected_part?.({
@@ -4622,6 +4656,52 @@ export async function generateLessonPlanWithModel(
       return { kind: "set", section: action.card.section, capability: error.capability, numbers: [], in: sectionAt + 1, moment: momentAt, action: actionAt };
     }
     return undefined;
+  };
+  // A section's route B create refused for a field OLL requires beyond the schema it was written to, which it left out
+  // (owner 2026-12-14, 1(B): a sample space's or two-way table's join, from a provider that does not hold to the schema;
+  // any section, section 1 asked again included, and after another refusal was repaired): those fields are asked for
+  // alone (`askVisualParameters`), at most once per create, and only they are merged into it, so a field it wrote is never
+  // overwritten. The section is then compiled again. Not a repair attempt; false when nothing was asked or the reply did
+  // not give the field, and the section goes on to its repairs as before. A schema field left out is not asked here: it
+  // may be written where Coach does not read it (a component's name as the key), or belong to another question's set.
+  const requestMissingCreateFields = async (error: unknown, section: number): Promise<boolean> => {
+    if (!(error instanceof LessonPlanError) || error.code === LESSON_PLAN_CARD_LIMIT || !outline) return false;
+    const field = /\.content\.parameters\.([A-Za-z_]+)(?:[.[]|$)/u.exec(error.path ?? "")?.[1];
+    const site = field ? faultSite(error, section) : undefined;
+    if (!field || !site || site.kind !== "create" || site.in !== section || !isRouteBCapability(site.capability)) return false;
+    const capability = site.capability;
+    const draft = drafts[section - 1];
+    if (!draft) return false;
+    // The section's creates of that component that lack the refused field (the plan compile saw may number actions
+    // differently, so the create is found by what it lacks; by its moment where two do).
+    const lacking = draft.moments.flatMap((moment, index) => moment.actions.flatMap((action) => {
+      if (action.action !== "create" || action.kind !== "visual" || (action.content as LessonPlanVisualContent).capability !== capability) return [];
+      const content = action.content as LessonPlanVisualContent;
+      const written = (content.parameters ?? {}) as Record<string, unknown>;
+      const missing = routeBRequiredParameters(capability, written).filter((name) => written[name] === undefined);
+      return missing.includes(field) ? [{ action, content, written, missing, moment: index }] : [];
+    }));
+    const atMoment = lacking.length > 1 ? lacking.filter((each) => each.moment === site.moment) : lacking;
+    const found = atMoment.length === 1 ? atMoment[0]! : undefined;
+    if (!found || askedCreates.has(found.action) || !onlyBeyondSchema(capability, found.written, found.missing)) return false;
+    askedCreates.add(found.action);
+    const { action, content, written, missing, moment } = found;
+    const visuals = (outline.course_visuals ?? []).flatMap((visual, index) => (visual.create_section === section && visual.capability === capability ? [index + 1] : []));
+    const detail = `section ${section}${visuals.length === 1 ? `, course visual ${visuals[0]}` : ""} (${capability}): created without ${missing.join(", ")}`;
+    try {
+      const parameters = await askVisualParameters({
+        plan: outline, section, capability, position: visuals.length === 1 ? visuals[0] : undefined, moment: moment + 1,
+        narration: draft.moments.map((each) => each.narration), content: content as unknown as Record<string, unknown>, written, missing,
+      });
+      const given = missing.filter((name) => parameters[name] !== undefined);
+      if (!given.includes(field)) throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", `$lessonPlanVisualParameters.parameters.${field}`, `expected '${field}'`);
+      action.content = { ...content, parameters: { ...written, ...Object.fromEntries(given.map((name) => [name, parameters[name]])) } as LessonPlanVisualContent["parameters"] };
+      await options.on_program_adjustment?.({ kind: "visual_parameters_requested", section, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES, reason: "visual_created_without_parameters", detail });
+      return true;
+    } catch (failure) {
+      await options.on_rejected_part?.({ label: "lesson-plan-section", section, attempt: sectionAttempts.get(section) ?? 1, error: rejectionDetails(failure) });
+      return false;
+    }
   };
   // The picture a fault is about: the recipe it names, or, for a fault the outline owns that names none (a number
   // line's tick limits: "choose another visual"), the course visual whose create the fault's path points at. 35P-04
@@ -5166,6 +5246,8 @@ export async function generateLessonPlanWithModel(
           // A fault only the outline can fix is not retried as a section: the caller asks for a new outline.
           if (section === 1 && isOutlineOwnedFault(error)) throw error;
           if (await dropTasksOllRefused(error, candidate, section)) continue;
+          // A route B create that left out a field OLL requires: that field alone, once per create (owner 2026-12-14).
+          if (await requestMissingCreateFields(error, section)) continue;
           // A question a card cannot show as stated (`LESSON_PLAN_CARD_LIMIT`; the times-ten card, owner 2026-11-28): the
           // card goes at once and the section is written without it, never asked to write the question again. Section 1's
           // goes in place, in acceptFirstSection; a later section's here. The attempt that drew it is not a repair.
