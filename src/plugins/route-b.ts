@@ -302,10 +302,12 @@ export function routeBControlsText(capability: RouteBComponent): string {
   for (const parameter of routeBDefinition(capability).signature) {
     if (parameter.type === "rows") {
       for (const field of parameter.rows?.fields ?? []) {
-        // A row's field the learner alone changes (OLL decision 0043 §8: chance's outcomes.rN.taken) is never told.
-        if (field.access === "adjustable" && !field.model) entries.push(`${parameter.name}.rN.${field.name}: ${meaningOf(field)}[${controlKind(field)}]`);
+        // A row's field the learner alone changes (OLL decision 0043 §8) is never told.
+        if (field.access === "adjustable" && (!field.model || field.model === "sets")) entries.push(`${parameter.name}.rN.${field.name}: ${meaningOf(field)}[${controlKind(field)}]`);
       }
-    } else if (parameter.access === "adjustable" && !parameter.model) entries.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times)}]`);
+    // A lesson's set only (OLL decision 0043 §8, owner 2026-12-13: chance's trials, sample_space's steps, venn's placed)
+    // is told as any set is; it is never a practice target.
+    } else if (parameter.access === "adjustable" && (!parameter.model || parameter.model === "sets")) entries.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times)}]`);
     // A practice target only (OLL decision 0042 §20: the balance's value): told apart; the learner's alone: never told.
     else if (parameter.access === "adjustable" && parameter.model === "target") targets.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times)}]`);
   }
@@ -313,14 +315,15 @@ export function routeBControlsText(capability: RouteBComponent): string {
 }
 
 /**
- * Whether a lesson's set may name this address (`model` absent, OLL decision 0042 §20): its top parameter decides, and
+ * Whether a lesson's set may name this address (`model` absent or `sets`, OLL decisions 0042 §20 and 0043 §8): its top parameter decides, and
  * for a row's field (`outcomes.r1.taken`, OLL decision 0043 §8) the field's own `model` too.
  */
 function modelSets(definition: ComponentDefinition, path: string): boolean {
   const [name, , field] = path.split(".");
   const parameter = definition.signature.find((each) => each.name === name);
-  if (parameter?.model) return false;
-  return !(field && parameter?.rows?.fields.find((each) => each.name === field)?.model);
+  const sets = (model: ComponentParameter["model"]) => !model || model === "sets";
+  if (!sets(parameter?.model)) return false;
+  return !field || sets(parameter?.rows?.fields.find((each) => each.name === field)?.model);
 }
 
 /** A parameter's provider schema, from its signature: types, and a text's length (OLL refuses a longer label, unit or

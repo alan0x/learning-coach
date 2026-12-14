@@ -28,11 +28,13 @@ const coin = (marked) => [{ label: "H", ...(marked === "H" ? { event: true } : {
 
 /** The learner's controls (OLL decision 0043 §8): the program's, never a lesson's, never in a request. */
 const LEARNER = {
-  [CH]: { top: ["trials"], fields: ["taken"] },
-  [SS]: { top: ["steps", "whole"], fields: [] },
-  [VN]: { top: ["placed", "labels"], fields: [] },
+  [CH]: { top: ["take"], fields: [] },
+  [SS]: { top: ["whole"], fields: [] },
+  [VN]: { top: ["labels"], fields: [] },
   [TW]: { top: ["whole"], fields: [] },
 };
+// A lesson's set only (OLL decision 0043 §8, owner 2026-12-13: a demonstration), never a practice target.
+const LESSON_SETS = { [CH]: ["trials"], [SS]: ["steps"], [VN]: ["placed"], [TW]: [] };
 
 // --- The table ---------------------------------------------------------------------------------------------------
 // The required arguments where a mid value would not do: a device's outcomes, stages, sets and items, a table.
@@ -208,13 +210,19 @@ test("the learner's controls are in no request: no schema, no Parameters, no set
       const field = definition.signature.flatMap((each) => each.rows?.fields ?? []).find((each) => each.name === name);
       assert.deepEqual(pick(field), { access: "adjustable", program: true, model: "none" }, `${component} ${name}`);
     }
-    // Every adjustable address the signature has but reveal is the learner's.
+    // A lesson's set only: the program's, model sets.
+    for (const name of LESSON_SETS[component]) assert.deepEqual(pick(definition.signature.find((each) => each.name === name)), { access: "adjustable", program: true, model: "sets" }, `${component} ${name}`);
+    // Every adjustable address the signature has but reveal is the learner's or a lesson's set only.
     const adjustable = [...definition.signature.filter((each) => each.access === "adjustable").map((each) => each.name),
       ...definition.signature.flatMap((each) => each.rows?.fields.filter((field) => field.access === "adjustable").map((field) => field.name) ?? [])];
-    assert.deepEqual(adjustable.filter((name) => name !== "reveal").sort(), [...top, ...fields].sort(), component);
+    assert.deepEqual(adjustable.filter((name) => name !== "reveal").sort(), [...top, ...fields, ...LESSON_SETS[component]].sort(), component);
     const guidance = api.routeBGuidance(component);
     for (const name of [...top, ...fields]) assert.doesNotMatch(guidance, new RegExp(`(^|[^_a-z])${name}: `, "u"), `${component} ${name} never told`);
-    assert.match(guidance, /What a lesson's sets can change: reveal: /u, `${component}: reveal is the lesson's`);
+    assert.match(guidance, /What a lesson's sets can change: /u, component);
+    for (const name of ["reveal", ...LESSON_SETS[component]]) assert.match(guidance.split("What a lesson's sets can change: ")[1], new RegExp(`(^|\\| )${name}: `, "u"), `${component}: ${name} is a lesson's set`);
+    // Never told as a parameter the call writes, nor as a practice target.
+    for (const name of LESSON_SETS[component]) assert.doesNotMatch(guidance.split(" What a lesson's sets can change: ")[0], new RegExp(`(^|[^_a-z])${name}: `, "u"), `${component} ${name} not a call parameter`);
+    assert.doesNotMatch(guidance, /Practice targets only/u, component);
     const offers = [[component], [component, BAR], [component, ...NEW.filter((each) => each !== component).slice(0, 2)]];
     for (const offered of offers) {
       for (const builder of ["buildLessonPlanBootstrapJsonSchema", "buildCameraLessonPlanAdmissionBootstrapJsonSchema", "buildLessonPlanOutlineJsonSchema"].filter((each) => typeof api[each] === "function")) {
@@ -229,7 +237,7 @@ test("the learner's controls are in no request: no schema, no Parameters, no set
         assert.deepEqual(setAddresses(schema).filter((address) => learner(address) && !others.has(address)), [], `${builder} ${offered.join("+")}: set addresses`);
       }
     }
-    assert.deepEqual(setAddresses(api.buildLessonPlanBootstrapJsonSchema(1, [component])).filter((each, index, all) => all.indexOf(each) === index), ["reveal"], component);
+    assert.deepEqual(setAddresses(api.buildLessonPlanBootstrapJsonSchema(1, [component])).filter((each, index, all) => all.indexOf(each) === index).sort(), [...LESSON_SETS[component], "reveal"].sort(), component);
   }
 });
 const pick = (parameter) => ({ access: parameter?.access, program: parameter?.program, model: parameter?.model });

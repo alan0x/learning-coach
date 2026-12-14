@@ -20160,9 +20160,10 @@ var OUTCOME_FIELDS = [
   { name: "count", meaning: "how many of it: a bag's counters of this colour, a spinner's equal sections", type: "integer", required: false, default: 1, allowed: { min: 1, max: CHANCE_LIMITS.count }, access: "hidden" },
   { name: "event", meaning: "the event takes this outcome", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "device", meaning: "compare: 2 for the second device's outcomes", type: "integer", required: false, default: 1, allowed: { min: 1, max: 2, values: [1, 2] }, access: "hidden" },
-  { name: "drawn", meaning: "draw: how many of it the question takes out", type: "integer", required: false, default: 0, allowed: { min: 0, max: CHANCE_LIMITS.count }, access: "hidden" },
-  { name: "taken", meaning: "the learner's: how many of it are drawn out by tapping", type: "integer", required: false, default: 0, allowed: { min: 0, max: CHANCE_LIMITS.count }, access: "adjustable", program: true, model: "none" }
+  { name: "drawn", meaning: "draw: how many of it the question takes out", type: "integer", required: false, default: 0, allowed: { min: 0, max: CHANCE_LIMITS.count }, access: "hidden" }
 ];
+var CHANCE_TAKE_NONE = "none";
+var TAKE_CHOICES = Object.freeze([CHANCE_TAKE_NONE, ...Array.from({ length: 2 * CHANCE_LIMITS.outcomes }, (_, k) => `r${k + 1}`)]);
 var SIGNATURE31 = [
   { name: "question", meaning: "what the question asks: probability, compare (two devices, one event), draw (counters taken out and not put back) or trials (the device used many times)", type: "choice", required: true, allowed: { choices: QUESTIONS10 }, access: "hidden" },
   { name: "device", meaning: "spinner, bag (of counters), die or coin", type: "choice", required: true, allowed: { choices: DEVICES }, access: "hidden" },
@@ -20170,7 +20171,8 @@ var SIGNATURE31 = [
   { name: "second_device", meaning: "compare: the second device, when it is another kind", type: "choice", required: false, allowed: { choices: DEVICES }, access: "hidden" },
   { name: "condition", meaning: "the event: marked (the outcomes with event), or a rule on the outcomes' numbers", type: "choice", required: false, default: "marked", allowed: { choices: EVENT_CONDITIONS }, access: "hidden" },
   { name: "number", meaning: "the rule's number (at least 5: 5)", type: "integer", required: false, allowed: { min: -1e3, max: 1e3 }, access: "hidden" },
-  { name: "trials", meaning: "the learner's: how many results of the fixed run are shown", type: "integer", required: false, default: 0, allowed: { min: 0, max: CHANCE_LIMITS.run }, access: "adjustable", program: true, model: "none" },
+  { name: "take", meaning: "the learner's: on a draw, the colour (a row's name) of one more counter taken out of the bag, or none", type: "choice", required: false, default: CHANCE_TAKE_NONE, allowed: { choices: TAKE_CHOICES }, access: "adjustable", program: true, model: "none" },
+  { name: "trials", meaning: "the program's: how many results of the fixed run are shown", type: "integer", required: false, default: 0, allowed: { min: 0, max: CHANCE_LIMITS.run }, access: "adjustable", program: true, model: "sets" },
   { name: "reveal", meaning: "the answer written under the picture; off, it is ?", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the picture's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
 ];
@@ -20181,7 +20183,9 @@ var kindOf3 = (value2, fallback = "spinner") => DEVICES.includes(String(value2))
 var chanceConditionOf = (args) => EVENT_CONDITIONS.includes(String(args.condition)) ? args.condition : "marked";
 var ruleNumber = (args) => typeof args.number === "number" && Number.isFinite(args.number) ? Math.round(args.number) : void 0;
 var NUMBER_RULES = ["at_least", "at_most", "more_than", "less_than", "equal", "multiple_of"];
+var chanceTakeOf = (args) => typeof args.take === "string" ? args.take : CHANCE_TAKE_NONE;
 function chanceRows(args) {
+  const take = chanceTakeOf(args);
   const written2 = Array.isArray(args.outcomes) ? args.outcomes : [];
   const stated = new Set(written2.map((row) => row.colour).filter((colour) => typeof colour === "string"));
   const free = CHANCE_PALETTE.filter((colour) => !stated.has(colour));
@@ -20191,8 +20195,9 @@ function chanceRows(args) {
     const given = OUTCOME_COLOURS.includes(String(row.colour)) ? row.colour : void 0;
     const colour = given ?? palette[unnamed++ % palette.length];
     const count3 = Math.max(1, Math.min(CHANCE_LIMITS.count, int2(row.count, 1)));
+    const name = typeof row.name === "string" ? row.name : `r${place5 + 1}`;
     return {
-      name: typeof row.name === "string" ? row.name : `r${place5 + 1}`,
+      name,
       place: place5,
       label: typeof row.label === "string" ? row.label.trim() : "",
       colour,
@@ -20201,7 +20206,7 @@ function chanceRows(args) {
       event: row.event === true,
       device: int2(row.device, 1) === 2 ? 2 : 1,
       drawn: Math.max(0, int2(row.drawn)),
-      taken: Math.max(0, int2(row.taken))
+      taken: take !== CHANCE_TAKE_NONE && take === name ? 1 : 0
     };
   });
 }
@@ -20463,46 +20468,45 @@ function valid13(args) {
     return { reason: "'question' is compare: the first device's outcomes are rows with device 1" };
   return true;
 }
+function takeRows(args) {
+  if (!isDraw(args))
+    return [];
+  return chanceRows(args).filter((row) => row.name !== CHANCE_TAKE_NONE && row.count - Math.min(row.drawn, row.count) > 0);
+}
 function limits31(args, _frame, address) {
   const name = address.row?.field.name ?? address.parameter.name;
   if (name === "reveal")
     return { type: "boolean" };
   if (name === "trials")
     return { type: "integer", min: 0, max: CHANCE_LIMITS.run, ...chanceQuestion(args) === "trials" ? {} : { disabled: true } };
-  if (name === "taken" && address.row) {
-    const row = chanceRows(args).find((each) => each.name === address.row.name);
-    if (!row)
-      return void 0;
-    if (!isDraw(args))
-      return { type: "integer", min: 0, max: row.count, disabled: true };
-    const most = row.count - Math.min(row.drawn, row.count);
-    return { type: "integer", min: 0, max: most, ...most > 0 ? {} : { disabled: true } };
+  if (name === "take") {
+    const rows = takeRows(args);
+    return {
+      type: "choice",
+      choices: [CHANCE_TAKE_NONE, ...rows.map((row) => row.name)],
+      ...rows.length ? { texts: Object.fromEntries(rows.map((row) => [row.name, row.label || row.name])) } : {},
+      ...isDraw(args) ? {} : { disabled: true }
+    };
   }
   return void 0;
 }
 function tap4(args, _frame, piece) {
-  if (piece.kind !== "take" || !isDraw(args))
+  if (piece.kind !== "take")
     return void 0;
   const row = chanceRows(args)[piece.place];
-  if (!row)
+  if (!row || !takeRows(args).some((each) => each.name === row.name) || chanceTakeOf(args) === row.name)
     return void 0;
-  const out = chanceOut(row);
-  return out.left > 0 ? { path: `outcomes.${row.name}.taken`, value: out.taken + 1 } : void 0;
+  return { path: "take", value: row.name };
 }
 function dependents13(args) {
-  if (!isDraw(args) || !Array.isArray(args.outcomes))
+  const take = chanceTakeOf(args);
+  if (take === CHANCE_TAKE_NONE)
     return { args, records: [] };
-  const records = [];
-  const rows = chanceRows(args);
-  const outcomes = args.outcomes.map((written2, index) => {
-    const row = rows[index];
-    const most = row.count - Math.min(row.drawn, row.count);
-    if (typeof written2.taken !== "number" || written2.taken <= most)
-      return written2;
-    records.push({ field: `outcomes.${row.name}.taken`, from: { taken: written2.taken }, to: { taken: most }, reason: `only ${most} of ${row.label} ${most === 1 ? "is" : "are"} left in the bag to take` });
-    return { ...written2, taken: most };
-  });
-  return records.length ? { args: { ...args, outcomes }, records } : { args, records };
+  const row = chanceRows(args).find((each) => each.name === take);
+  if (row && takeRows(args).some((each) => each.name === row.name))
+    return { args, records: [] };
+  const reason = !isDraw(args) ? "only a draw from a bag takes a counter out" : !row || row.name === CHANCE_TAKE_NONE ? `no outcome is named ${take}` : `no ${row.label || row.name} is left in the bag to take`;
+  return { args: { ...args, take: CHANCE_TAKE_NONE }, records: [{ field: "take", from: { take }, to: { take: CHANCE_TAKE_NONE }, reason }] };
 }
 function deriveChance(args, frame) {
   const question = chanceQuestion(args);
@@ -20529,7 +20533,7 @@ function deriveChance(args, frame) {
         ...out,
         ...own ? { probability: own.fraction } : {},
         ...question === "trials" && which === 0 ? { tally: run.filter((result) => result === index).length } : {},
-        ...draw ? { tap: out.left > 0 } : {}
+        ...draw ? { tap: out.left > 0 && out.taken === 0 } : {}
       };
     });
     return {
@@ -20616,7 +20620,7 @@ function facts30(args, _frame) {
       out.push({ name: "probabilities_after", value: each || null, text: each, meaning: counts.total ? "each colour's probability after the counters are taken out" : "the bag is empty: no probability is written" });
       const takenText = outText((each2) => each2.taken);
       if (takenText !== "none")
-        out.push({ name: "taken", value: takenText, text: takenText, meaning: "the counters the learner takes out by tapping, not put back" });
+        out.push({ name: "taken", value: takenText, text: takenText, meaning: "the counter the learner takes out of the bag, not put back" });
     } else {
       out.push({ name: "device", value: deviceText(args, device), text: deviceText(args, device), meaning: "the device and its outcomes, each with how many" });
       out.push({ name: "event", value: eventText(args, device), text: eventText(args, device), meaning: "the outcomes in the event" });
@@ -20641,9 +20645,6 @@ function valueText10(_args, _frame, address, value2) {
     return `${Math.max(0, int2(value2))} / ${CHANCE_LIMITS.run}`;
   return void 0;
 }
-function rowLabel(_args, parameter, _index, field) {
-  return parameter === "outcomes" && field === "taken" ? { key: "outcomes.*@taken" } : void 0;
-}
 var CHANCE_COMPONENT = {
   id: CHANCE_COMPONENT_ID,
   major: 1,
@@ -20651,8 +20652,8 @@ var CHANCE_COMPONENT = {
   plugin: { id: "math", version: PROBABILITY_SETS_PLUGIN_VERSION },
   meaning: "a spinner, bag of counters, die or coin: an event's probability, two devices compared, a draw without replacement, or repeated trials",
   signature: SIGNATURE31,
-  labels: { trials: "\u6B21\u6570", outcomes: "\u6478\u51FA", "outcomes.*@taken": "\u6478\u51FA {label}", taken: "\u6478\u51FA", reveal: "\u5199\u51FA\u7B54\u6848" },
-  rowLabel,
+  // Draw's options: none (不摸 / None); each colour by its label as the lesson wrote it (the limits' texts).
+  labels: { take: "\u6478\u51FA", "take:none": "\u4E0D\u6478", trials: "\u6B21\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
   valid: valid13,
   dependents: (args) => dependents13(args),
   settle: settle31,
@@ -20696,7 +20697,7 @@ var SIGNATURE32 = [
   { name: "condition", meaning: "with combine: the rule on that number", type: "choice", required: false, default: "equal", allowed: { choices: EVENT_CONDITIONS.filter((each) => each !== "marked") }, access: "hidden" },
   { name: "number", meaning: "the rule's number", type: "integer", required: false, allowed: { min: -1e3, max: 1e3 }, access: "hidden" },
   { name: "view", meaning: "grid (two stages) or tree", type: "choice", required: false, default: "grid", allowed: { choices: ["grid", "tree"] }, access: "hidden" },
-  { name: "steps", meaning: "the learner's: how many outcomes are listed so far", type: "integer", required: false, allowed: { min: 0, max: 1728 }, access: "adjustable", program: true, model: "none" },
+  { name: "steps", meaning: "the program's: how many outcomes are listed so far", type: "integer", required: false, allowed: { min: 0, max: 1728 }, access: "adjustable", program: true, model: "sets" },
   { name: "whole", meaning: "the learner's: given: every outcome, or the given ones, as the whole", type: "choice", required: false, default: "all", allowed: { choices: ["all", "given"] }, access: "adjustable", program: true, model: "none" },
   { name: "reveal", meaning: "the answer written under the picture; off, it is ?", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the picture's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
@@ -21019,7 +21020,7 @@ function deriveSampleSpace(args, frame) {
     outcomes: view === "collapsed" ? [] : outcomes,
     listed,
     total,
-    answer: { question: model.question, total, event: model.eventCount, given: model.givenCount, both: model.bothCount, p: sampleSpaceProbability(model), hidden: !reveal },
+    answer: { question: model.question, total, event: model.eventCount, given: model.givenCount, both: model.bothCount, p: sampleSpaceProbability(model), hidden: !reveal, uniform: model.uniform },
     reveal,
     ...typeof args.title === "string" && args.title.trim() ? { label: args.title } : {}
   };
@@ -21163,8 +21164,9 @@ function fitText2(text6, width, size, min) {
   return fitted >= min ? { size: fitted, squeeze: false } : { size: min, squeeze: true };
 }
 var VENN_TEXT_SIZE = 15;
-var VENN_MIN_TEXT_SIZE = 7;
-var VENN_SIZES = [VENN_TEXT_SIZE, 14, 13, 12, 11, 10, 9, 8, VENN_MIN_TEXT_SIZE];
+var VENN_MIN_TEXT_SIZE = 14;
+var VENN_SIZES = [VENN_TEXT_SIZE, VENN_MIN_TEXT_SIZE];
+var FLOOR = VENN_MIN_TEXT_SIZE;
 var CHIP_SHARE = 11.2;
 var PAD2 = 7;
 var chipHeight = (size) => Math.round(size * 1.75);
@@ -21184,12 +21186,12 @@ function chipOf(item, size, wrap3 = false) {
   const room2 = most - 2 * PAD2 - icon;
   const lines = wrap3 ? splitLabel(item.label) : void 0;
   if (lines) {
-    const fitted = lines.map((line) => fitText2(line, room2, size, Math.min(10, size)));
+    const fitted = lines.map((line) => fitText2(line, room2, size, Math.min(FLOOR, size)));
     const text7 = { size: Math.min(fitted[0].size, fitted[1].size), squeeze: fitted.some((each) => each.squeeze) };
     const widest = Math.max(...lines.map((line) => vennTextWidth(line, text7.size)));
     return { width: Math.min(most, Math.ceil(2 * PAD2 + icon + Math.min(room2, widest))), height: Math.round(size * 2.9), ...text7, lines };
   }
-  const text6 = fitText2(item.label, room2, size, Math.min(10, size));
+  const text6 = fitText2(item.label, room2, size, Math.min(FLOOR, size));
   const width = Math.min(most, Math.ceil(2 * PAD2 + icon + Math.min(room2, vennTextWidth(item.label, text6.size))));
   return { width, height: chipHeight(size), ...text6 };
 }
@@ -21197,16 +21199,22 @@ var T3 = Math.sqrt(3);
 var above = (dx, room2) => ({ at: "above", dx, room: room2 });
 var GEOMETRY = {
   one: { height: 262, circles: [{ cx: 220, cy: 140, r: 108 }], labels: [above(0, 200)] },
-  two: { height: 296, circles: [{ cx: 200, cy: 158, r: 125 }, { cx: 340, cy: 158, r: 125 }], labels: [above(-45, 210), above(45, 210)] },
+  // The overlap 130 wide: a shape item's chip ("rectangle" with its figure) fits it at 15.
+  two: { height: 296, circles: [{ cx: 210, cy: 158, r: 125 }, { cx: 330, cy: 158, r: 125 }], labels: [above(-55, 210), above(55, 210)] },
   two_nested: { height: 340, circles: [{ cx: 215, cy: 178, r: 150 }, { cx: 265, cy: 190, r: 85 }], labels: [above(0, 240), above(0, 150)] },
+  // 380 wide and 355 high (0043 §17.5), the waiting row at its right: the centres a little nearer than the radius, so a
+  // pair's own region holds three or four numbers at 15 (1 to 20 in even, multiples of 3 and of 5 all at 15); the lower
+  // loop's label at its lower right, clear of its line.
   three: {
-    height: 422,
-    circles: [{ cx: 202, cy: 150, r: 120 }, { cx: 338, cy: 150, r: 120 }, { cx: 270, cy: 150 + 136 * T3 / 2, r: 120 }],
-    labels: [above(-50, 200), above(50, 200), { at: "below", dx: 0, room: 220 }]
+    height: 355,
+    width: 380,
+    circles: [{ cx: 138, cy: 145, r: 113 }, { cx: 242, cy: 145, r: 113 }, { cx: 190, cy: 145 + 52 * T3, r: 113 }],
+    labels: [above(-50, 170), above(50, 170), { at: "at", x: 317, y: 341, room: 112 }]
   },
   three_pair: { height: 340, circles: [{ cx: 195, cy: 178, r: 150 }, { cx: 225, cy: 188, r: 75 }, { cx: 385, cy: 188, r: 125 }], labels: [above(-20, 220), above(0, 120), above(30, 190)] },
-  three_chain: { height: 418, circles: [{ cx: 250, cy: 218, r: 190 }, { cx: 280, cy: 230, r: 135 }, { cx: 306, cy: 240, r: 82 }], labels: [above(0, 280), above(0, 200), above(0, 130)] },
-  three_two_in_one: { height: 418, circles: [{ cx: 270, cy: 218, r: 190 }, { cx: 210, cy: 236, r: 100 }, { cx: 330, cy: 236, r: 100 }], labels: [above(0, 280), above(-22, 110), above(22, 110)] },
+  // The big loop 380 across: 392 wide, the waiting row at the right when it fits (0043 §17.5).
+  three_chain: { height: 418, width: 392, circles: [{ cx: 196, cy: 218, r: 190 }, { cx: 226, cy: 230, r: 135 }, { cx: 252, cy: 240, r: 82 }], labels: [above(0, 280), above(0, 200), above(0, 130)] },
+  three_two_in_one: { height: 418, width: 392, circles: [{ cx: 196, cy: 218, r: 190 }, { cx: 136, cy: 236, r: 100 }, { cx: 256, cy: 236, r: 100 }], labels: [above(0, 280), above(-22, 110), above(22, 110)] },
   three_one_in_two: { height: 340, circles: [{ cx: 190, cy: 178, r: 150 }, { cx: 350, cy: 178, r: 150 }, { cx: 270, cy: 188, r: 60 }], labels: [above(-50, 210), above(50, 210), above(0, 110)] }
 };
 var LABEL_SIZE = 16;
@@ -21244,6 +21252,10 @@ function boxIn(loops, universe, box, code, edge = EDGE - 1) {
 }
 var boxAt = (point, chip) => ({ x: point.x - chip.width / 2, y: point.y - chip.height / 2, width: chip.width, height: chip.height });
 var spotOf = (box, chip) => ({ ...box, size: chip.size, squeeze: chip.squeeze, ...chip.lines ? { lines: chip.lines } : {} });
+function countChip(count3, size) {
+  const text6 = Math.max(vennTextWidth(`${count3} items`, size), vennTextWidth(`${count3} \u4E2A`, size));
+  return { width: Math.ceil(2 * PAD2 + text6), height: chipHeight(size), size, squeeze: false };
+}
 function packLoops(picture, loops, universe, obstacles) {
   const regions = /* @__PURE__ */ new Map();
   for (let y = universe.y + STEP; y < universe.y + universe.height; y += STEP) {
@@ -21268,10 +21280,11 @@ function packLoops(picture, loops, universe, obstacles) {
   const failing = [];
   for (const code of codes) {
     const indices = members(code);
-    const list4 = regions.get(code) ?? [];
+    const deepest = regions.get(code) ?? [];
+    const orders = [deepest, [...deepest].sort((a, b) => b.y - a.y || b.depth - a.depth || a.x - b.x), [...deepest].sort((a, b) => a.y - b.y || b.depth - a.depth || a.x - b.x)];
     let fitted = false;
     for (const size of VENN_SIZES) {
-      for (const wrap3 of [false, true]) {
+      for (const [wrap3, list4] of [false, true].flatMap((wrap4) => orders.map((list5) => [wrap4, list5]))) {
         if (wrap3 && !indices.some((index) => wrappable(picture.items[index])))
           continue;
         const chips = new Map(indices.map((index) => [index, chipOf(picture.items[index], size, wrap3)]));
@@ -21302,54 +21315,41 @@ function packLoops(picture, loops, universe, obstacles) {
     if (!fitted)
       failing.push(code);
   }
-  const crowded = [];
+  const counts = [];
   const placed = [...obstacles, ...spots.filter(Boolean)];
   for (const code of failing) {
     const indices = members(code);
     const list4 = regions.get(code) ?? [];
-    const points = list4.length ? list4 : [{ x: universe.x + universe.width / 2, y: universe.y + universe.height / 2, depth: 0 }];
-    const chips = new Map(indices.map((index) => [index, chipOf(picture.items[index], VENN_MIN_TEXT_SIZE, wrappable(picture.items[index]))]));
-    const own = [];
-    for (const index of widestFirst(indices, chips)) {
-      const chip = chips.get(index);
-      const free = list4.find((each) => {
-        const box2 = boxAt(each, chip);
-        return !placed.some((other) => overlaps(box2, other, 3)) && boxIn(loops, universe, box2, code);
+    let chip;
+    for (const size of VENN_SIZES) {
+      const shape = countChip(indices.length, size);
+      const point = list4.find((each) => {
+        const box = boxAt(each, shape);
+        return !placed.some((other) => overlaps(box, other, 3)) && boxIn(loops, universe, box, code);
       });
-      let box;
-      if (free)
-        box = boxAt(free, chip);
-      else {
-        let best;
-        for (const point of points) {
-          const candidate = boxAt(point, chip);
-          const cost = placed.reduce((sum, other) => sum + overlapArea(candidate, other), 0) - point.depth;
-          if (!best || cost < best.cost)
-            best = { box: candidate, cost };
-        }
-        box = best.box;
+      if (point) {
+        chip = spotOf(boxAt(point, shape), shape);
+        break;
       }
-      placed.push(box);
-      spots[index] = spotOf(box, chip);
-      own.push(index);
     }
-    const overlapping = own.filter((index) => {
-      const box = spots[index];
-      return !boxIn(loops, universe, box, code, 1) || spots.some((other, k) => k !== index && other && overlaps(box, other, 0)) || obstacles.some((other) => overlaps(box, other, 0));
-    }).length;
-    if (overlapping > 0)
-      crowded.push({ region: code, items: indices.length, overlapping });
+    if (!chip) {
+      const shape = countChip(indices.length, FLOOR);
+      chip = spotOf(boxAt(list4[0] ?? { x: universe.x + universe.width / 2, y: universe.y + universe.height / 2 }, shape), shape);
+    }
+    placed.push(chip);
+    counts.push({ region: code, chip });
+    for (const index of indices)
+      spots[index] = chip;
   }
-  return { spots, crowded };
+  return { spots, counts };
 }
-var overlapArea = (a, b) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
-function flow(chips, box, gap = 6) {
+function flow(chips, box, gap = 6, rowGap = gap) {
   const boxes = [];
   let x = box.x, y = box.y, row = 0;
   for (const chip of chips) {
     if (x > box.x && x + chip.width > box.x + box.width) {
       x = box.x;
-      y += row + gap;
+      y += row + rowGap;
       row = 0;
     }
     boxes.push({ x, y, width: chip.width, height: chip.height });
@@ -21381,10 +21381,24 @@ function planVenn(picture) {
   return plan;
 }
 var TOP = 8;
+var SIDE_GAP = 10;
+function sideTray(picture, boxWidth, height) {
+  const width = INNER - boxWidth - SIDE_GAP;
+  if (width <= 0)
+    return void 0;
+  const chips = picture.items.map((item) => chipOf(item, VENN_TEXT_SIZE));
+  if (chips.some((chip) => chip.width > width - 16))
+    return void 0;
+  const used = CAPTION + 4 + flow(chips, { x: 0, y: 0, width: width - 16, height: 0 }).height + 8;
+  return used <= height ? { x: MARGIN + boxWidth + SIDE_GAP, y: TOP, width, height } : void 0;
+}
 function planLoops(picture) {
   const geometry = GEOMETRY[picture.layout] ?? GEOMETRY.one;
-  const universe = { x: MARGIN, y: TOP, width: INNER, height: geometry.height };
-  const loops = geometry.circles.map((circle, role) => ({ set: picture.roles[role] ?? role, cx: universe.x + circle.cx, cy: universe.y + circle.cy, r: circle.r }));
+  const boxWidth = Math.min(INNER, geometry.width ?? INNER);
+  const side = boxWidth < INNER ? sideTray(picture, boxWidth, geometry.height) : void 0;
+  const shift = side ? 0 : (INNER - boxWidth) / 2;
+  const universe = { x: MARGIN, y: TOP, width: side ? boxWidth : INNER, height: geometry.height };
+  const loops = geometry.circles.map((circle, role) => ({ set: picture.roles[role] ?? role, cx: universe.x + shift + circle.cx, cy: universe.y + circle.cy, r: circle.r }));
   const setLabels = new Array(picture.sets.length);
   const obstacles = [];
   loops.forEach((loop, role) => {
@@ -21392,16 +21406,18 @@ function planLoops(picture) {
     if (!set2)
       return;
     const place5 = geometry.labels[role] ?? above(0, 1.6 * loop.r);
-    const y = place5.at === "below" ? Math.min(universe.y + universe.height - LABEL_ROW / 2 - 2, loop.cy + loop.r + LABEL_ROW / 2 + 2) : loop.cy - loop.r - LABEL_ROW / 2 - 1;
-    const room2 = Math.min(place5.room, INNER - 12);
-    const fitted = fitText2(set2.label, room2, LABEL_SIZE, 11);
+    const y = place5.at === "at" ? universe.y + place5.y : place5.at === "below" ? Math.min(universe.y + universe.height - LABEL_ROW / 2 - 2, loop.cy + loop.r + LABEL_ROW / 2 + 2) : loop.cy - loop.r - LABEL_ROW / 2 - 1;
+    const room2 = Math.min(place5.room, universe.width - 12);
+    const fitted = fitText2(set2.label, room2, LABEL_SIZE, FLOOR);
     const width = Math.min(room2, vennTextWidth(set2.label, fitted.size));
-    const x = Math.min(universe.x + universe.width - width / 2 - 6, Math.max(universe.x + width / 2 + 6, loop.cx + place5.dx));
+    const want = place5.at === "at" ? universe.x + shift + place5.x : loop.cx + place5.dx;
+    const x = Math.min(universe.x + universe.width - width / 2 - 6, Math.max(universe.x + width / 2 + 6, want));
     setLabels[loop.set] = { x, y, size: fitted.size, width, squeeze: fitted.squeeze };
     obstacles.push({ x: x - width / 2 - 2, y: y - LABEL_ROW / 2, width: width + 4, height: LABEL_ROW });
   });
-  const { spots, crowded } = packLoops(picture, loops, universe, obstacles);
-  const rest = afterBody(picture, universe.y + universe.height);
+  const { spots, counts } = packLoops(picture, loops, universe, obstacles);
+  const crowded = counts.map(({ region }) => ({ region, items: picture.items.filter((item) => item.region === region).length }));
+  const rest = afterBody(picture, universe.y + universe.height, counts, side);
   return { picture: "venn", width: VENN_WIDTH, universe, loops, setLabels, crowded, spots, ...rest };
 }
 var HEAD = 34;
@@ -21450,7 +21466,7 @@ function planCarroll(picture) {
   const head = (set2, inside, box) => {
     const label2 = picture.sets[set2]?.label ?? "";
     const room2 = box.width - 12;
-    const fitted = fitText2(inside ? label2 : `${label2}    `, room2, LABEL_SIZE, 11);
+    const fitted = fitText2(inside ? label2 : `${label2}    `, room2, LABEL_SIZE, FLOOR);
     heads.push({ set: set2, inside, box, text: { x: box.x + box.width / 2, y: box.y + box.height / 2, size: fitted.size, width: Math.min(room2, vennTextWidth(inside ? label2 : `${label2}    `, fitted.size)), squeeze: fitted.squeeze } });
   };
   head(0, true, { x: left, y: universe.y, width: column, height: HEAD });
@@ -21460,26 +21476,64 @@ function planCarroll(picture) {
     head(1, false, { x: MARGIN, y: universe.y + HEAD + heights[0], width: ROW_HEAD, height: heights[1] });
   }
   const setLabels = picture.sets.map((_set, k) => heads.find((each) => each.set === k && each.inside).text);
-  const rest = afterBody(picture, universe.y + universe.height);
+  const rest = afterBody(picture, universe.y + universe.height, []);
   return { picture: "venn", width: VENN_WIDTH, universe, loops: [], setLabels, cells, heads, crowded: [], spots, ...rest };
 }
 var CAPTION = 18;
 var ANSWER_ROW = 24;
-function afterBody(picture, bottom) {
+var HEADING_SIZE = FLOOR;
+var LIST_SIZE = VENN_TEXT_SIZE;
+var LIST_ROW = 20;
+var LIST_GAP = 14;
+var LIST_ICON = 16;
+function afterBody(picture, bottom, counts, side) {
+  const left = MARGIN + 8, width = INNER - 16;
+  let y = bottom + (counts.length ? 6 : 0);
+  const listTop = y;
+  const lists = counts.map(({ region, chip }) => {
+    const heading = { x: left, y: y + LIST_ROW / 2, size: HEADING_SIZE, width, squeeze: false };
+    y += LIST_ROW;
+    const most = Math.round(CHIP_SHARE * LIST_SIZE) - 2 * PAD2;
+    const members = picture.items.flatMap((item, index) => item.region === region ? [index] : []);
+    const icon = (index) => picture.items[index].shape ? LIST_ICON + 4 : 0;
+    const text6 = (index) => Math.min(most, vennTextWidth(picture.items[index].label, LIST_SIZE));
+    const placed2 = flow(members.map((index) => ({ width: icon(index) + text6(index), height: LIST_ROW })), { x: left, y, width, height: 0 }, LIST_GAP, 0);
+    const entries = members.map((item, at2) => {
+      const box = placed2.boxes[at2];
+      const shift = icon(item);
+      return {
+        item,
+        x: box.x + shift + text6(item) / 2,
+        y: box.y + LIST_ROW / 2,
+        size: LIST_SIZE,
+        width: text6(item),
+        squeeze: text6(item) < vennTextWidth(picture.items[item].label, LIST_SIZE),
+        ...shift ? { icon: { x: box.x, y: box.y + (LIST_ROW - LIST_ICON) / 2, width: LIST_ICON, height: LIST_ICON } } : {}
+      };
+    });
+    y += placed2.height + 4;
+    return { region, count: chip, heading, entries };
+  });
+  const list4 = { x: MARGIN, y: listTop, width: INNER, height: y - listTop };
   const chips = picture.items.map((item) => chipOf(item, VENN_TEXT_SIZE));
-  const top = bottom + 10;
-  const inner = { x: MARGIN + 8, y: top + CAPTION + 4, width: INNER - 16, height: 0 };
+  const top = side ? side.y : y + 10;
+  const tray = side ?? { x: MARGIN, y: top, width: INNER, height: 0 };
+  const inner = { x: tray.x + 8, y: top + CAPTION + 4, width: tray.width - 16, height: 0 };
   const placed = flow(chips, inner);
-  const tray = { x: MARGIN, y: top, width: INNER, height: CAPTION + 4 + placed.height + 8 };
+  if (!side)
+    tray.height = CAPTION + 4 + placed.height + 8;
   const slots = placed.boxes.map((box, index) => ({ ...box, size: chips[index].size, squeeze: chips[index].squeeze }));
-  const caption = { x: MARGIN + 8, y: top + CAPTION / 2 + 2, size: 12, width: INNER - 16, squeeze: false };
-  let y = tray.y + tray.height + 6;
+  const caption = { x: tray.x + 8, y: top + CAPTION / 2 + 2, size: FLOOR, width: tray.width - 16, squeeze: false };
+  if (!side)
+    y = tray.y + tray.height;
+  if (picture.answers.length)
+    y += 6;
   const answers = picture.answers.map(() => {
     const line = { x: VENN_WIDTH / 2, y: y + ANSWER_ROW / 2, size: 16, width: INNER, squeeze: false };
     y += ANSWER_ROW;
     return line;
   });
-  return { height: y + 6, slots, tray, caption, answers };
+  return { height: y + (side ? 8 : 6 + (picture.answers.length ? 0 : 6)), lists, list: list4, slots, tray, caption, answers };
 }
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/venn-component.js
@@ -21525,7 +21579,7 @@ var SIGNATURE33 = [
     ] }
   },
   { name: "view", meaning: "loops, or carroll (two sets, a table)", type: "choice", required: false, default: "loops", allowed: { choices: ["loops", "carroll"] }, access: "hidden" },
-  { name: "placed", meaning: "the learner's: how many items are placed so far", type: "integer", required: false, allowed: { min: 0, max: VENN_LIMITS.items }, access: "adjustable", program: true, model: "none" },
+  { name: "placed", meaning: "the program's: how many items are placed so far", type: "integer", required: false, allowed: { min: 0, max: VENN_LIMITS.items }, access: "adjustable", program: true, model: "sets" },
   { name: "labels", meaning: "the learner's: rule: the sets' labels shown", type: "boolean", required: false, default: false, access: "adjustable", program: true, model: "none" },
   { name: "reveal", meaning: "the answer written: each item's region, the asked items' regions, or the sets' labels", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the picture's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
@@ -21712,6 +21766,7 @@ function possibleRegions(count3, inside) {
   return out;
 }
 var drawnView = (args) => args.view === "carroll" && vennSets(args).length <= 2 ? "carroll" : "loops";
+var CROWDED_MEANING = `more items in a region than fit at the readable text size (${VENN_MIN_TEXT_SIZE}): the region shows a chip with the count of its items placed, and they are written in a list under the picture`;
 function settle33(args, previous, lesson) {
   const own = lesson ?? args;
   const before = previous ?? {};
@@ -21745,8 +21800,8 @@ function settle33(args, previous, lesson) {
     note("carroll_three", { field: "view", from: { view: "carroll", sets: 3 }, to: { view: "loops" }, reason: "a Carroll diagram is a table of two sets: three sets are drawn as loops" });
   const crowded = planVenn(deriveVenn(own, { view: frame.view })).crowded;
   if (crowded.length) {
-    frame.crowded = crowded.map((each) => ({ region: each.region, items: each.items, overlapping: each.overlapping }));
-    note("crowded_noted", { field: "items", from: { regions: crowded.map((each) => regionText(sets.map((set2) => set2.label), each.region)) }, to: { overlapping: crowded.reduce((sum, each) => sum + each.overlapping, 0) }, reason: `more items in a region than fit at the smallest text size (${VENN_MIN_TEXT_SIZE}): drawn overlapping, every item still in its region` });
+    frame.crowded = crowded.map((each) => ({ region: each.region, items: each.items }));
+    note("crowded_noted", { field: "items", from: { regions: crowded.map((each) => regionText(sets.map((set2) => set2.label), each.region)) }, to: { listed: crowded.reduce((sum, each) => sum + each.items, 0) }, reason: CROWDED_MEANING });
   }
   if (structure.same.length)
     note("same", { field: "sets", from: { same: structure.same.map(([a, b]) => `${sets[a].label} = ${sets[b].label}`) }, to: { nested: structure.same.map(([a, b]) => `${sets[b].label} inside ${sets[a].label}`) }, reason: "two rules hold the same items for every number or shape: the later set is drawn inside the earlier" });
@@ -21900,8 +21955,8 @@ function facts32(args, frame) {
   }
   const crowded = Array.isArray(frame.crowded) ? frame.crowded : [];
   if (crowded.length) {
-    const text6 = crowded.map((each) => `${regionText(labels, each.region)}: ${each.items} items, ${each.overlapping} overlapping`).join("; ");
-    out.push({ name: "crowded", value: text6, text: text6, meaning: `regions holding more items than fit even at the smallest text size (${VENN_MIN_TEXT_SIZE}): drawn overlapping, every item still in its region` });
+    const text6 = crowded.map((each) => `${regionText(labels, each.region)}: ${each.items} items, listed under the picture`).join("; ");
+    out.push({ name: "crowded", value: text6, text: text6, meaning: CROWDED_MEANING });
   }
   const odd = oddInputs(args);
   const note = (name, list4, meaning) => {
@@ -21983,7 +22038,7 @@ var SIGNATURE34 = [
   { name: "join", meaning: "probability: and (the marked row's and column's cell) or or (either)", type: "choice", required: false, default: "and", allowed: { choices: ["and", "or"] }, access: "hidden" },
   { name: "not", meaning: "the event is every count the marks do not take", type: "boolean", required: false, default: false, access: "hidden" },
   { name: "view", meaning: "table, or venn (two yes-or-no variables: two circles of counts)", type: "choice", required: false, default: "table", allowed: { choices: ["table", "venn"] }, access: "hidden" },
-  { name: "whole", meaning: "the learner's: the table, or the given row or column, as the whole", type: "choice", required: false, default: "table", allowed: { choices: ["table", "given"] }, access: "adjustable", program: true, model: "none" },
+  { name: "whole", meaning: "the learner's: the table, or the given row or column, as the whole; unset, the question's own (given: the given row or column; else the table)", type: "choice", required: false, allowed: { choices: ["table", "given"] }, access: "adjustable", program: true, model: "none" },
   { name: "reveal", meaning: "the answer written; off, it is ?", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "title", meaning: "the picture's title", type: "text", required: false, allowed: { max_length: 120 }, access: "hidden" }
 ];
@@ -22230,6 +22285,27 @@ function twoWayAnswer(args, table = solveTwoWay(args)) {
     return { kind: "unknown" };
   return { kind: "share", numerator, denominator, text: twoWayShareText(numerator, denominator) };
 }
+function twoWayWholeChoice(args) {
+  if (!hasGiven(args))
+    return "table";
+  if (args.whole === "given" || args.whole === "table")
+    return args.whole;
+  return questionOf13(args) === "given" ? "given" : "table";
+}
+function twoWayShownAnswer(args, table = solveTwoWay(args)) {
+  const question = questionOf13(args);
+  if (question === "missing")
+    return twoWayAnswer(args, table);
+  const event = twoWayEventCells(args);
+  const whole11 = twoWayWholeChoice(args) === "given" ? twoWayWholeCells(args) : event.map((line) => line.map(() => true));
+  const numerator = twoWayCellsCount(table, event.map((line, r) => line.map((inside, c) => inside && whole11[r][c])));
+  const denominator = twoWayCellsCount(table, whole11);
+  if (denominator === 0)
+    return { kind: "zero" };
+  if (numerator === void 0 || denominator === void 0)
+    return { kind: "unknown" };
+  return { kind: "share", numerator, denominator, text: twoWayShareText(numerator, denominator) };
+}
 function settle34(args, previous, lesson) {
   const own = lesson ?? args;
   const before = previous ?? {};
@@ -22287,7 +22363,7 @@ function deriveTwoWay(args, frame) {
     return { text: slot.value === void 0 || hidden ? "?" : twoWayCountText(slot.value), state: slot.state, hidden };
   };
   const given = hasGiven(args);
-  const answer = twoWayAnswer(args, table);
+  const answer = twoWayShownAnswer(args, table);
   return {
     picture: "two_way",
     question,
@@ -22300,7 +22376,7 @@ function deriveTwoWay(args, frame) {
     total: drawn(table.total),
     ...question !== "missing" ? { event: twoWayEventCells(args) } : {},
     ...given ? { given_rows: marked(rowsOf13(args), "given"), given_columns: marked(columnsOf(args), "given") } : {},
-    grey: given && args.whole === "given",
+    grey: given && twoWayWholeChoice(args) === "given",
     answer: { ...answer, hidden: !reveal },
     reveal,
     ...typeof args.title === "string" ? { label: args.title } : {}
@@ -22381,6 +22457,7 @@ var TWO_WAY_COMPONENT = {
   valid: () => true,
   settle: settle34,
   limits: limits34,
+  unset: (args, address) => address.parameter.name === "whole" ? twoWayWholeChoice(args) : void 0,
   derive: (args, frame) => deriveTwoWay(args, frame),
   facts: facts33
 };
@@ -30472,6 +30549,9 @@ var SAMPLE_SPACE_WORDS = {
   count: "\u5171 {count} \u79CD\u7ED3\u679C",
   probability: "\u4E8B\u4EF6 {event} \u79CD / \u5171 {total} \u79CD\uFF0CP = {p}",
   given: "\u5DF2\u77E5 {given} \u79CD\u4E2D\uFF0C\u4E8B\u4EF6 {both} \u79CD\uFF0CP = {p}",
+  /** Outcomes not equally likely (a bag without replacement, weighted rows): no "how many of how many", only P (0043 §17.6, owner 2026-12-13). */
+  probabilityUnequal: "\u4E8B\u4EF6\u7684\u6982\u7387 P = {p}",
+  givenUnequal: "\u5DF2\u77E5\u65F6\u4E8B\u4EF6\u7684\u6982\u7387 P = {p}",
   givenNone: "\u5DF2\u77E5\u7684\u7ED3\u679C\u90FD\u4E0D\u4F1A\u53D1\u751F"
 };
 
@@ -30492,7 +30572,12 @@ var VENN_WORDS = {
   both: "\u5728{a}\u548C{b}\u91CC",
   onlyTwo: "\u53EA\u5728{a}\u548C{b}\u91CC",
   all: "\u5728{a}\u3001{b}\u548C{c}\u91CC",
-  none: "\u4E0D\u5728\u4EFB\u4F55\u4E00\u7EC4\u91CC"
+  none: "\u4E0D\u5728\u4EFB\u4F55\u4E00\u7EC4\u91CC",
+  /** A crowded region's count chip: how many of its items are placed (one: its own words, for the English singular). */
+  count: "{n} \u4E2A",
+  countOne: "1 \u4E2A",
+  /** A crowded region's row of the list under the picture, before its items. */
+  listed: "{region}\uFF1A"
 };
 var pentagon = Array.from({ length: 5 }, (_, k) => [0.5 + 0.5 * Math.cos((-90 + 72 * k) * Math.PI / 180), 0.55 + 0.5 * Math.sin((-90 + 72 * k) * Math.PI / 180)]);
 var hexagon = Array.from({ length: 6 }, (_, k) => [0.5 + 0.5 * Math.cos(60 * k * Math.PI / 180), 0.5 + 0.5 * Math.sin(60 * k * Math.PI / 180)]);
@@ -33122,9 +33207,9 @@ function routeBControlsText(capability2) {
   for (const parameter of routeBDefinition(capability2).signature) {
     if (parameter.type === "rows") {
       for (const field of parameter.rows?.fields ?? []) {
-        if (field.access === "adjustable" && !field.model) entries.push(`${parameter.name}.rN.${field.name}: ${meaningOf(field)}[${controlKind(field)}]`);
+        if (field.access === "adjustable" && (!field.model || field.model === "sets")) entries.push(`${parameter.name}.rN.${field.name}: ${meaningOf(field)}[${controlKind(field)}]`);
       }
-    } else if (parameter.access === "adjustable" && !parameter.model) entries.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times4)}]`);
+    } else if (parameter.access === "adjustable" && (!parameter.model || parameter.model === "sets")) entries.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times4)}]`);
     else if (parameter.access === "adjustable" && parameter.model === "target") targets.push(`${parameter.name}: ${meaningOf(parameter)}[${controlKind(parameter, times4)}]`);
   }
   return entries.join(" | ") + (targets.length ? ` Practice targets only, never a set: ${targets.join(" | ")}` : "");
@@ -33132,8 +33217,9 @@ function routeBControlsText(capability2) {
 function modelSets(definition, path) {
   const [name, , field] = path.split(".");
   const parameter = definition.signature.find((each) => each.name === name);
-  if (parameter?.model) return false;
-  return !(field && parameter?.rows?.fields.find((each) => each.name === field)?.model);
+  const sets = (model) => !model || model === "sets";
+  if (!sets(parameter?.model)) return false;
+  return !field || sets(parameter?.rows?.fields.find((each) => each.name === field)?.model);
 }
 function parameterSchema(parameter) {
   switch (parameter.type) {
@@ -41392,7 +41478,7 @@ function compileLessonPlan(value2, options = {}) {
           const type = routeBParameterType(entry.capability, item.parameter);
           if (!type) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the lesson can set`, entry.capability);
           const model = routeBDefinition(entry.capability).signature.find((parameter) => parameter.name === String(item.parameter).split(".")[0])?.model;
-          if (model) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' of ${ROUTE_B_NAMES[entry.capability]} is ${model === "target" ? "a practice target only" : "the learner's alone"}, never a lesson's set`, entry.capability);
+          if (model && model !== "sets") fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.parameter`, `'${item.parameter}' of ${ROUTE_B_NAMES[entry.capability]} is ${model === "target" ? "a practice target only" : "the learner's alone"}, never a lesson's set`, entry.capability);
           const field = ROUTE_B_VALUE_FIELDS[type];
           const read8 = routeBWrittenAt(type, item);
           const value3 = read8.value;
@@ -41599,8 +41685,9 @@ function compileLessonPlan(value2, options = {}) {
           leaveOut("component_target_parameter", `'${activity.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the learner can set`);
           return;
         }
-        if (routeBDefinition(entry.capability).signature.find((parameter) => parameter.name === activity.parameter.split(".")[0])?.model === "none") {
-          leaveOut("component_target_parameter", `'${activity.parameter}' of ${ROUTE_B_NAMES[entry.capability]} is the learner's alone, not a practice target`);
+        const targetModel = routeBDefinition(entry.capability).signature.find((parameter) => parameter.name === activity.parameter.split(".")[0])?.model;
+        if (targetModel === "none" || targetModel === "sets") {
+          leaveOut("component_target_parameter", `'${activity.parameter}' of ${ROUTE_B_NAMES[entry.capability]} is ${targetModel === "sets" ? "a lesson's set only" : "the learner's alone"}, not a practice target`);
           return;
         }
         const field = ROUTE_B_VALUE_FIELDS[type];

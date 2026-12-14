@@ -61,7 +61,9 @@ function controls(component) {
   return adjustableAddresses(definition, rows).map(({ path }) => path).filter((path) => {
     const [name, , field] = path.split(".");
     const parameter = definition.signature.find((each) => each.name === name);
-    return !parameter?.model && !(field && parameter?.rows?.fields.find((each) => each.name === field)?.model);
+    // `sets` (decision 0043 §8, owner 2026-12-13: chance's trials, sample_space's steps, venn's placed) is a lesson's set.
+    const sets = (model) => !model || model === "sets";
+    return sets(parameter?.model) && !(field && !sets(parameter?.rows?.fields.find((each) => each.name === field)?.model));
   });
 }
 
