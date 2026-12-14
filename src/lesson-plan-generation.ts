@@ -4237,6 +4237,9 @@ export async function generateLessonPlanWithModel(
     const { entry, keyed, moment, position, capability, content, written, missing } = found;
     const section_narration = moments.map((each) => (isEntry(each) ? each.narration : undefined));
     const detail = `section 1, course visual ${position} (${capability}): created without ${missing.join(", ")}`;
+    // Recorded before the call (owner 2026-12-14): a reply that fails still leaves this create asked for, so section 1's
+    // acceptance never asks for it a second time.
+    bootstrapAsked = capability;
     try {
       const parameters = await askVisualParameters({ plan: outline, section: 1, capability, position, moment, narration: section_narration, content, written, missing });
       // A component whose fields belong to one value of a choice (part_whole's `given`): the earlier fields of the other
@@ -4247,7 +4250,6 @@ export async function generateLessonPlanWithModel(
         : { ...content, parameters: { ...routeBEarlierFieldsOfSet(capability, written, { ...written, ...parameters }), ...parameters } };
       if (keyed !== undefined) (section.course_visual_creates as Record<string, Record<string, unknown>>)[keyed]!.content = completed;
       else entry.content = completed;
-      bootstrapAsked = capability;
       await options.on_program_adjustment?.({ kind: "visual_parameters_requested", section: 1, capability: capability as keyof typeof LESSON_PLAN_CAPABILITIES, reason: "visual_created_without_parameters", detail });
       return section;
     } catch (failure) {
@@ -4435,6 +4437,7 @@ export async function generateLessonPlanWithModel(
         pendingSlotDrop = { items: unfilled.map((position) => structuredClone(outline!.sections[0]!.reusable_items![position - 1]!)), positions: unfilled };
         outline = withoutUnfilled;
       }
+      bootstrapAsked = undefined;
       try {
         lowered = lowerFirstSection(writtenFirstSection, outline);
         bootstrappedFirstSection = lowered;
@@ -4444,10 +4447,11 @@ export async function generateLessonPlanWithModel(
         // Not asked: a lowering refusal goes on as before; a compile refusal is met where it was before.
         if (completed === undefined && lowered === undefined) throw refusal;
       }
-      if (completed !== undefined) {
-        bootstrappedFirstSection = lowerFirstSection(completed, outline);
-        // Its creates of the component asked for were asked once: section 1's acceptance does not ask for them again.
-        for (const action of bootstrappedFirstSection.moments.flatMap((moment) => moment.actions)) {
+      if (completed !== undefined) bootstrappedFirstSection = lowerFirstSection(completed, outline);
+      // Its creates of the component asked for were asked once, whether the reply was taken or failed: section 1's
+      // acceptance does not ask for them again.
+      if (bootstrapAsked !== undefined) {
+        for (const action of (bootstrappedFirstSection?.moments ?? []).flatMap((moment) => moment.actions)) {
           if (action.action === "create" && action.kind === "visual" && (action.content as LessonPlanVisualContent).capability === bootstrapAsked) askedCreates.add(action);
         }
       }

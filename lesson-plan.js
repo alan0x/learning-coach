@@ -22335,9 +22335,13 @@ function required2(args) {
 }
 function validNew2(args) {
   const question = questionOf13(args);
-  if (question === "missing" || hasEvent(args))
+  if (question === "missing")
     return true;
-  return { reason: `question is ${question} and no row or column carries event: true: the event's row or column is marked event: true when the card is created, as a later set cannot mark it; reveal: false writes the answer as ? until a later section turns it on` };
+  if (!hasEvent(args))
+    return { reason: `question is ${question} and no row or column carries event: true: the event's row or column is marked event: true when the card is created, as a later set cannot mark it; reveal: false writes the answer as ? until a later section turns it on` };
+  if (twoWayAnswer(args).kind !== "unknown")
+    return true;
+  return { reason: `question is ${question} and the counts given do not work out the answer (unknown: ${unknownNames(solveTwoWay(args)).join("; ")}): the counts are written in rows and columns when the table is created, as a later set cannot add them; reveal: false writes the answer as ? until a later section turns it on` };
 }
 function twoWayEventWords(args) {
   const not = args.not === true;
@@ -46506,12 +46510,12 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const { entry, keyed, moment, position, capability: capability2, content, written: written2, missing } = found;
     const section_narration = moments.map((each) => isEntry(each) ? each.narration : void 0);
     const detail = `section 1, course visual ${position} (${capability2}): created without ${missing.join(", ")}`;
+    bootstrapAsked = capability2;
     try {
       const parameters3 = await askVisualParameters({ plan: outline2, section: 1, capability: capability2, position, moment, narration: section_narration, content, written: written2, missing });
       const completed = onlyBeyondSchema(capability2, written2, missing) ? { ...content, parameters: { ...written2, ...Object.fromEntries(missing.filter((name) => parameters3[name] !== void 0).map((name) => [name, parameters3[name]])) } } : { ...content, parameters: { ...routeBEarlierFieldsOfSet(capability2, written2, { ...written2, ...parameters3 }), ...parameters3 } };
       if (keyed !== void 0) section.course_visual_creates[keyed].content = completed;
       else entry.content = completed;
-      bootstrapAsked = capability2;
       await options.on_program_adjustment?.({ kind: "visual_parameters_requested", section: 1, capability: capability2, reason: "visual_created_without_parameters", detail });
       return section;
     } catch (failure) {
@@ -46663,6 +46667,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         pendingSlotDrop = { items: unfilled.map((position) => structuredClone(outline.sections[0].reusable_items[position - 1])), positions: unfilled };
         outline = withoutUnfilled;
       }
+      bootstrapAsked = void 0;
       try {
         lowered = lowerFirstSection(writtenFirstSection, outline);
         bootstrappedFirstSection = lowered;
@@ -46671,9 +46676,9 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         completed = await requestMissingVisualParameters(writtenFirstSection, outline, refusal, lowered);
         if (completed === void 0 && lowered === void 0) throw refusal;
       }
-      if (completed !== void 0) {
-        bootstrappedFirstSection = lowerFirstSection(completed, outline);
-        for (const action of bootstrappedFirstSection.moments.flatMap((moment) => moment.actions)) {
+      if (completed !== void 0) bootstrappedFirstSection = lowerFirstSection(completed, outline);
+      if (bootstrapAsked !== void 0) {
+        for (const action of (bootstrappedFirstSection?.moments ?? []).flatMap((moment) => moment.actions)) {
           if (action.action === "create" && action.kind === "visual" && action.content.capability === bootstrapAsked) askedCreates.add(action);
         }
       }

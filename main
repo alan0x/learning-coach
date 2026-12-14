@@ -21408,9 +21408,13 @@ function required2(args) {
 }
 function validNew2(args) {
   const question = questionOf13(args);
-  if (question === "missing" || hasEvent(args))
+  if (question === "missing")
     return true;
-  return { reason: `question is ${question} and no row or column carries event: true: the event's row or column is marked event: true when the card is created, as a later set cannot mark it; reveal: false writes the answer as ? until a later section turns it on` };
+  if (!hasEvent(args))
+    return { reason: `question is ${question} and no row or column carries event: true: the event's row or column is marked event: true when the card is created, as a later set cannot mark it; reveal: false writes the answer as ? until a later section turns it on` };
+  if (twoWayAnswer(args).kind !== "unknown")
+    return true;
+  return { reason: `question is ${question} and the counts given do not work out the answer (unknown: ${unknownNames(solveTwoWay(args)).join("; ")}): the counts are written in rows and columns when the table is created, as a later set cannot add them; reveal: false writes the answer as ? until a later section turns it on` };
 }
 function twoWayEventWords(args) {
   const not = args.not === true;

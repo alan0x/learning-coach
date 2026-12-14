@@ -198,6 +198,11 @@ const TABLE = runScenarios([
   { name: "join_omitted_twice:sample_space", keep_requests: true, offered: [SS],
     replies: { ...oneSection(SS, JOIN_OMITTED[SS]).replies, visual_parameters: [{ parameters: {} }],
       section_1: [{ moments: [moment("Again.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: written(SS, { ...JOIN_OMITTED[SS], join: "or" }) } } } }, PRACTICE] } },
+  // The parameters request's reply is no JSON (owner 2026-12-14): the create counts as asked; section 1 is asked again,
+  // never a second parameters request for the same create.
+  { name: "join_omitted_malformed:sample_space", keep_requests: true, offered: [SS],
+    replies: { ...oneSection(SS, JOIN_OMITTED[SS]).replies, visual_parameters: [{ raw: "{\"parameters\": " }],
+      section_1: [{ moments: [moment("Again.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: written(SS, { ...JOIN_OMITTED[SS], join: "or" }) } } } }, PRACTICE] } },
   // Mixed offers: three of the four together (Coach offers at most three), and the fourth with two of them.
   { name: "mixed:chance+sample_space+two_way", keep_requests: true, offered: [CH, SS, TW], replies: { section_1: [PRACTICE], bootstrap: [{
     outline: outline([{ feature: "chance" }, { feature: "sample_space", relation: "supporting", related: 1 }, { feature: "two_way", relation: "supporting", related: 1 }], 1),
@@ -456,6 +461,11 @@ test("join left out where it decides the event: section 1 asks for join alone, o
   assert.ok(!schemaField.error, schemaField.error?.message);
   assert.deepEqual(schemaField.calls.filter((call) => call !== "practice_2"), ["lesson-plan-bootstrap", "section_2", "section_2"]);
   assert.equal(schemaField.writes.at(-1).args.join, "or");
+  // A parameters reply that fails: one request for that create, never two; section 1 asked again.
+  const malformed = TABLE["join_omitted_malformed:sample_space"];
+  assert.ok(!malformed.error, malformed.error?.message);
+  assert.deepEqual(malformed.calls, ["lesson-plan-bootstrap", "visual_parameters", "section_1", "practice_1"]);
+  assert.equal(malformed.writes.at(-1).args.join, "or");
   // TW04's shape: rows refused first (join not asked then), section 1 asked again without join: join alone, once.
   const rows = TABLE["join_omitted_after_rows:two_way"];
   assert.ok(!rows.error, rows.error?.message);
