@@ -2,7 +2,17 @@
 
 ## Unreleased
 
-- **Phase 2B-7b: chance, sample spaces, Venn diagrams and two-way tables as route B components** (OLL decision 0043; OLL #180, draft; pinned to OLL 9874566; math 0.26.0). Draft, unmerged; the schema probe and Jev check ran 2026-12-14 (14/18; Jev rules 1–4 pass, 5–6 decided by the owner).
+## 0.46.0 - 2026-12-14
+
+- **Phase 2B-7b: chance, sample spaces, Venn diagrams and two-way tables as route B components** (OLL decision 0043; OLL #180, merged as fc37c6a; pinned to OLL 9874566). Every entry below, down to "0.45.0 entry wording", is this release.
+  - **Paid checks on dev-probes:**
+    - schema probe 14/18 (2026-12-14), then the verification after the owner's fixes, 8/9 (K1's count-first card left as it is by the owner);
+    - Jev checks of 214 and 18 calls: the owner closed Jev for 2B-7b with JC-090 kept as measured (the 0.5 margin and venn's line unchanged);
+    - confirming run, 10 lessons routed by Jev: rules 1–3 and 5–8 pass; rule 4 9/10 (VN-02 wrote a regular pentagon as `hexagon`), accepted by the owner as a one-off slip;
+    - speed gate, 20 pairs with `--jev-per-arm`: to the owner by the locked rule (12 L, 7 G; L pass −1,336 ms [−6,041, +268], G +1,142 ms [−389, +1,993]), ruled PASS by the owner on the full picture (2026-12-14). 20/20 expected cards, 0 candidate repairs.
+  - **Known, fixed next:** "at least one" questions where `join` is left at its default `and` (the gate's SS03 and TW04, information only); a dedicated follow-up after List H. Public deploy held until then.
+
+- **Phase 2B-7b: chance, sample spaces, Venn diagrams and two-way tables as route B components** (OLL decision 0043; OLL #180, merged as fc37c6a; pinned to OLL 9874566; math 0.26.0). The schema probe and Jev check ran 2026-12-14 (14/18; Jev rules 1–4 pass, 5–6 decided by the owner).
   - `math/chance@1`, `math/sample_space@1`, `math/venn@1`, `math/two_way@1` join route B after algebra and area, each with its own Chinese guide (facts of its inputs, no control named) and its Jev line, OLL's own (`eval/jev-component-lines-trial.json`, `ROUTE_B_JEV_LINES`).
   - **The learner's controls in no request** (owner 2026-12-13, "teacher: false" = OLL's `program` + `model: "none"`: chance's Draw, sample_space's and two_way's Whole, venn's Labels): Coach also reads `model` on a row's field, in the sets' addresses and the sets line. No earlier signature has a field with `model`, so no other request changes.
   - **After the paid checks (OLL 0043 §18–§19, owner 2026-12-14):** every chance outcome states `event` (the schema requires it beside the label; chance alone +8 B, the largest sets unchanged: 13,039 B with a new card, 13,744 B overall, 0 over 14,000 B; handoff `phase2b7/2b7b-checks/schema-bytes-final-9874566.txt`); the meanings of chance's `event`, `condition` and `trials` and sample_space's `question` say more (measured on the probe's requests: chance +109 B a request including the +8 B of schema, sample_space +69 B, venn and two_way unchanged); venn's Jev line (trial lines) up to twenty given items, no primes. The signature table writes a required true-or-false row field (first row true). No change to the unwritten-board-item repair.
