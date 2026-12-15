@@ -1032,6 +1032,7 @@ export async function createVertexClient(route = resolveLessonModelRoute()): Pro
       source: hostAccessToken ? "host_token" : "service_account_exchange",
     });
   } catch (error) {
+    if (error instanceof EndpointRefusedError) throw new ToolExecutionError(error.code, error.message);
     const timeoutError = error instanceof Error
       && (error.name === "TimeoutError" || error.name === "AbortError");
     stageLog({
@@ -1105,7 +1106,10 @@ export function resolveLessonModelRoute(env: NodeJS.ProcessEnv = process.env): L
   const profileFamily = env.OCTOS_PROFILE_LLM_PROVIDER?.trim();
   // Octos names the profile's model without a family when it cannot tell the family from the model id. That is
   // still the profile's route: the server's own OLL_PROVIDER would send the lesson somewhere the user did not choose.
-  const profileRoute = Object.entries(env).filter(([name, value]) => name.startsWith("OCTOS_PROFILE_LLM_") && value?.trim()).map(([name]) => name);
+  // The config revision alone names no route: Octos exports it for every profile, one with no model too.
+  const profileRoute = Object.entries(env)
+    .filter(([name, value]) => name.startsWith("OCTOS_PROFILE_LLM_") && name !== "OCTOS_PROFILE_LLM_CONFIG_REVISION" && value?.trim())
+    .map(([name]) => name);
   if (!profileFamily && profileRoute.length) {
     throw new ToolExecutionError("LESSON_MODEL_NOT_CONFIGURED",
       `The profile's model has no provider family (${profileRoute.sort().join(", ")} set, OCTOS_PROFILE_LLM_PROVIDER not)`);
@@ -2187,7 +2191,9 @@ export async function callStructuredModel(
         const cause = error instanceof Error && error.cause && typeof error.cause === "object"
           ? error.cause as Record<string, unknown>
           : undefined;
-        const transportCode = typeof cause?.code === "string" ? cause.code : undefined;
+        // fetch puts the socket's code on `cause`; Node's http client (modelFetch) on the error itself.
+        const ownCode = (error as { code?: unknown } | undefined)?.code;
+        const transportCode = typeof cause?.code === "string" ? cause.code : typeof ownCode === "string" ? ownCode : undefined;
         const canRetry = !cancelled && !timeoutError
           && requestAttempt < client.requestAttempts;
         stageLog({

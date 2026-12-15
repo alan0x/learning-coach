@@ -5,6 +5,7 @@
 // redirect is not followed. A local install (Ollama, vLLM, a fixture server) turns this off with
 // OLL_ALLOW_LOCAL_LESSON_ENDPOINTS=1 in the service's own environment; Octos does not let a profile set it.
 import { lookup as dnsLookup, type LookupAddress, type LookupOptions } from "node:dns";
+import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { BlockList, isIP } from "node:net";
 import { Readable } from "node:stream";
@@ -95,13 +96,24 @@ export interface ModelRequestInit {
 export function publicOnlyRequest(url: string, init: ModelRequestInit, options: { resolve?: Resolve; lookup?: unknown; ca?: string } = {}): Promise<Response> {
   const refusal = endpointRefusal(url);
   if (refusal) return Promise.reject(new EndpointRefusedError(`The model endpoint is refused: ${refusal}`));
+  return nodeRequest(url, init, { ...options, lookup: options.lookup ?? publicOnlyLookup(options.resolve) });
+}
+
+/**
+ * One request over Node's http or https, returned as a fetch `Response`; no redirect is followed. An abort ends the
+ * request, or the reply's body mid-stream, with the signal's own reason (a `TimeoutError` for a timeout, an
+ * `AbortError` for a cancel), as `fetch` does, so the callers' timeout and retry rules read it the same way.
+ */
+export function nodeRequest(url: string, init: ModelRequestInit, options: { lookup?: unknown; ca?: string } = {}): Promise<Response> {
   const body = init.body === undefined ? undefined : String(init.body);
+  const send = new URL(url).protocol === "http:" ? httpRequest : httpsRequest;
+  const signal = init.signal;
+  if (signal?.aborted) return Promise.reject(signal.reason);
   return new Promise((resolveResponse, reject) => {
-    const request = httpsRequest(url, {
+    const request = send(url, {
       method: init.method,
       headers: { ...init.headers, ...(body === undefined ? {} : { "content-length": String(Buffer.byteLength(body)) }) },
-      signal: init.signal,
-      lookup: (options.lookup ?? publicOnlyLookup(options.resolve)) as never,
+      ...(options.lookup ? { lookup: options.lookup as never } : {}),
       ...(options.ca ? { ca: options.ca } : {}),
     }, (response) => {
       const headers = new Headers();
@@ -111,14 +123,23 @@ export function publicOnlyRequest(url: string, init: ModelRequestInit, options: 
       const status = response.statusCode ?? 502;
       const noBody = status === 204 || status === 205 || status === 304;
       if (noBody) response.resume();
+      const stop = () => response.destroy(signal?.reason);
+      signal?.addEventListener("abort", stop, { once: true });
+      response.once("close", () => signal?.removeEventListener("abort", stop));
       resolveResponse(new Response(noBody ? null : Readable.toWeb(response) as ReadableStream, { status, statusText: response.statusMessage, headers }));
     });
+    const abort = () => request.destroy(signal?.reason);
+    signal?.addEventListener("abort", abort, { once: true });
+    request.once("close", () => signal?.removeEventListener("abort", abort));
     request.on("error", reject);
     request.end(body);
   });
 }
 
-/** Every model request (and Vertex's token request) goes through here. */
+/**
+ * Every model request (and Vertex's token request) goes through here, over one transport: with local endpoints
+ * allowed only the address check is left out.
+ */
 export function modelFetch(url: string, init: ModelRequestInit): Promise<Response> {
-  return localEndpointsAllowed() ? fetch(url, init) : publicOnlyRequest(url, init);
+  return localEndpointsAllowed() ? nodeRequest(url, init) : publicOnlyRequest(url, init);
 }

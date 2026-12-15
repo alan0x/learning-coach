@@ -119,6 +119,11 @@ test("a lesson route to a private or local endpoint is refused by name before an
       return true;
     }));
   }
+  // Vertex's token request goes to the service account's token_uri, which is checked when connecting.
+  const { generateKeyPairSync } = await import("node:crypto");
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
+  const account = { type: "service_account", project_id: "p", client_email: "sa@p.iam.gserviceaccount.com", private_key: privateKey, token_uri: "https://169.254.169.254/token" };
+  await withEnv({ OLL_PROVIDER: "vertex", VERTEX_SA_JSON: JSON.stringify(account) }, () => assert.rejects(createStructuredModelClient(), { code: "LESSON_ENDPOINT_NOT_ALLOWED" }));
   // The same local endpoints work where the service enables them.
   await withEnv({ OLL_ALLOW_LOCAL_LESSON_ENDPOINTS: "1", OCTOS_PROFILE_LLM_PROVIDER: "ollama", OCTOS_PROFILE_LLM_MODEL: "llama", OCTOS_PROFILE_LLM_BASE_URL: "http://localhost:11434/v1" }, async () => {
     assert.equal((await createStructuredModelClient()).endpoint, "http://localhost:11434/v1/chat/completions");
@@ -143,8 +148,9 @@ test("a profile route never falls back to the server's provider, and speaks only
     return true;
   });
   assert.throws(() => route({ OCTOS_PROFILE_LLM_CONFIG_REVISION: "r1", OCTOS_PROFILE_LLM_BASE_URL: "https://x.example/v1" }), { code: "LESSON_MODEL_NOT_CONFIGURED" });
-  // No profile route at all: the server's own.
+  // No profile route at all: the server's own. Octos exports the revision for every profile, one without a model too.
   assert.equal(route({ OLL_PROVIDER: "gemini" }).source, "env");
+  assert.equal(route({ OLL_PROVIDER: "gemini", OCTOS_PROFILE_LLM_CONFIG_REVISION: "r1" }).source, "env");
   for (const apiType of ["responses", "responses_ws", "oasp", "anthropic", "something-new"]) {
     assert.throws(() => route({ OCTOS_PROFILE_LLM_PROVIDER: "openai", OCTOS_PROFILE_LLM_MODEL: "gpt-x", OCTOS_PROFILE_LLM_API_TYPE: apiType }), (error) => {
       assert.equal(error.code, "LESSON_MODEL_UNSUPPORTED");
@@ -166,3 +172,45 @@ function withEnvSync(values, run) {
     for (const [name, value] of Object.entries(saved)) { if (value === undefined) delete process.env[name]; else process.env[name] = value; }
   }
 }
+
+// Every model request goes through Node's http client (modelFetch), with or without the address check. A timeout or a
+// cancel must read as fetch's did: before the reply's headers and in the middle of its stream.
+test("over the model transport a timeout is a request timeout and a cancel is a cancel, before headers and mid-stream", async () => {
+  const { createServer: createHttpServer } = await import("node:http");
+  const received = [];
+  const server = createHttpServer((request, response) => {
+    received.push(request.url);
+    request.resume();
+    if (request.url.includes("no-headers") || request.url.includes("models/no-headers")) return;
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.write(request.url.includes("chat/completions")
+      ? 'data: {"choices":[{"delta":{"content":"{\\"ok\\""}}]}\n\n'
+      : 'data: {"candidates":[{"content":{"parts":[{"text":"{\\"ok\\""}]}}]}\n\n');
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const request = (extra = {}) => ({ label: "transport-test", turnId: "transport-test", prompt: "ok", systemPrompt: "JSON", responseSchema: { type: "object", properties: { ok: { type: "boolean" } } }, ...extra });
+  const local = { OLL_ALLOW_LOCAL_LESSON_ENDPOINTS: "1", OLL_TIMEOUT_MS: "300", OLL_MODEL_REQUEST_ATTEMPTS: "2" };
+  const openAi = (path) => ({ ...local, OCTOS_PROFILE_LLM_PROVIDER: "dashscope", OCTOS_PROFILE_LLM_MODEL: "qwen3.8-flash", OCTOS_PROFILE_LLM_BASE_URL: `${base}/${path}`, OCTOS_PROFILE_LLM_API_KEY: "sk-profile-0123456789" });
+  const gemini = (model) => ({ ...local, OLL_PROVIDER: "gemini", OLL_MODEL: model, GEMINI_BASE_URL: base, GEMINI_API_KEY: "gm-env-0123456789" });
+  try {
+    for (const [env, code] of [
+      [openAi("no-headers/v1"), "OPENAI_COMPATIBLE_REQUEST_TIMEOUT"],
+      [openAi("stalls/v1"), "OPENAI_COMPATIBLE_REQUEST_TIMEOUT"],
+      [gemini("no-headers"), "GEMINI_REQUEST_TIMEOUT"],
+      [gemini("stalls"), "GEMINI_REQUEST_TIMEOUT"],
+    ]) {
+      received.length = 0;
+      await withEnv(env, async () => assert.rejects(callStructuredModel(await createStructuredModelClient(), request()), { code }));
+      assert.equal(received.length, 1, `${code} after ${received.join(", ")}: a timeout is not retried`);
+    }
+    await withEnv({ ...openAi("stalls/v1"), OLL_TIMEOUT_MS: "5000" }, async () => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), 150);
+      await assert.rejects(callStructuredModel(await createStructuredModelClient(), request({ signal: controller.signal })), { code: "MODEL_REQUEST_CANCELLED" });
+    });
+  } finally {
+    server.closeAllConnections();
+    await new Promise((done) => server.close(done));
+  }
+});

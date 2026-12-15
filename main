@@ -7545,6 +7545,7 @@ import { createHash as createHash2, createSign } from "node:crypto";
 
 // src/model-endpoint.ts
 import { lookup as dnsLookup } from "node:dns";
+import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { BlockList, isIP } from "node:net";
 import { Readable } from "node:stream";
@@ -7624,13 +7625,18 @@ async function checkEndpoint(url, resolve3 = resolveAll) {
 function publicOnlyRequest(url, init, options = {}) {
   const refusal = endpointRefusal(url);
   if (refusal) return Promise.reject(new EndpointRefusedError(`The model endpoint is refused: ${refusal}`));
+  return nodeRequest(url, init, { ...options, lookup: options.lookup ?? publicOnlyLookup(options.resolve) });
+}
+function nodeRequest(url, init, options = {}) {
   const body2 = init.body === void 0 ? void 0 : String(init.body);
+  const send = new URL(url).protocol === "http:" ? httpRequest : httpsRequest;
+  const signal = init.signal;
+  if (signal?.aborted) return Promise.reject(signal.reason);
   return new Promise((resolveResponse, reject) => {
-    const request = httpsRequest(url, {
+    const request = send(url, {
       method: init.method,
       headers: { ...init.headers, ...body2 === void 0 ? {} : { "content-length": String(Buffer.byteLength(body2)) } },
-      signal: init.signal,
-      lookup: options.lookup ?? publicOnlyLookup(options.resolve),
+      ...options.lookup ? { lookup: options.lookup } : {},
       ...options.ca ? { ca: options.ca } : {}
     }, (response) => {
       const headers = new Headers();
@@ -7640,14 +7646,20 @@ function publicOnlyRequest(url, init, options = {}) {
       const status = response.statusCode ?? 502;
       const noBody = status === 204 || status === 205 || status === 304;
       if (noBody) response.resume();
+      const stop = () => response.destroy(signal?.reason);
+      signal?.addEventListener("abort", stop, { once: true });
+      response.once("close", () => signal?.removeEventListener("abort", stop));
       resolveResponse(new Response(noBody ? null : Readable.toWeb(response), { status, statusText: response.statusMessage, headers }));
     });
+    const abort = () => request.destroy(signal?.reason);
+    signal?.addEventListener("abort", abort, { once: true });
+    request.once("close", () => signal?.removeEventListener("abort", abort));
     request.on("error", reject);
     request.end(body2);
   });
 }
 function modelFetch(url, init) {
-  return localEndpointsAllowed() ? fetch(url, init) : publicOnlyRequest(url, init);
+  return localEndpointsAllowed() ? nodeRequest(url, init) : publicOnlyRequest(url, init);
 }
 
 // node_modules/octos-lesson-language/dist/packages/core/src/index.js
@@ -25033,6 +25045,7 @@ async function createVertexClient(route = resolveLessonModelRoute()) {
       source: hostAccessToken ? "host_token" : "service_account_exchange"
     });
   } catch (error) {
+    if (error instanceof EndpointRefusedError) throw new ToolExecutionError(error.code, error.message);
     const timeoutError = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
     stageLog({
       stage: "vertex-auth",
@@ -25084,7 +25097,7 @@ function apiKeyClientLimits() {
 var PROFILE_FAMILIES_WITHOUT_LESSON_ROUTE = /* @__PURE__ */ new Set(["anthropic"]);
 function resolveLessonModelRoute(env = process.env) {
   const profileFamily = env.OCTOS_PROFILE_LLM_PROVIDER?.trim();
-  const profileRoute = Object.entries(env).filter(([name, value]) => name.startsWith("OCTOS_PROFILE_LLM_") && value?.trim()).map(([name]) => name);
+  const profileRoute = Object.entries(env).filter(([name, value]) => name.startsWith("OCTOS_PROFILE_LLM_") && name !== "OCTOS_PROFILE_LLM_CONFIG_REVISION" && value?.trim()).map(([name]) => name);
   if (!profileFamily && profileRoute.length) {
     throw new ToolExecutionError(
       "LESSON_MODEL_NOT_CONFIGURED",
@@ -25978,7 +25991,8 @@ async function callStructuredModel(client, request) {
         const cancelled = request.signal?.aborted === true;
         const timeoutError = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
         const cause = error instanceof Error && error.cause && typeof error.cause === "object" ? error.cause : void 0;
-        const transportCode = typeof cause?.code === "string" ? cause.code : void 0;
+        const ownCode = error?.code;
+        const transportCode = typeof cause?.code === "string" ? cause.code : typeof ownCode === "string" ? ownCode : void 0;
         const canRetry = !cancelled && !timeoutError && requestAttempt < client.requestAttempts;
         stageLog({
           stage: "model-transport",
