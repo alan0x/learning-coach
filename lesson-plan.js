@@ -42025,8 +42025,8 @@ function compileLessonPlan(value2, options = {}) {
   const tasks = [];
   const reflections = [];
   const seenTaskSemantics = /* @__PURE__ */ new Set();
-  const addTask = (task, dropped) => {
-    const semanticKey = JSON.stringify({
+  const addTask = (task, dropped, resolvedKey) => {
+    const semanticKey = resolvedKey !== void 0 ? JSON.stringify({ component_answer: resolvedKey }) : JSON.stringify({
       allowed_operations: task.allowed_operations,
       completion: task.completion,
       // The numbers a card task opens on make it another question (OLL decision 0044); absent, the key is as before.
@@ -42232,7 +42232,15 @@ function compileLessonPlan(value2, options = {}) {
         }
         const answerKey = JSON.stringify([entry.alias, activity.ask, openedState(opened.card)]);
         if (keptAnswers.has(answerKey)) {
-          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)` });
+          const hidden = new Set(routeBAnswerSwitches(entry.capability));
+          const numbers = (card) => JSON.stringify(openedState(card).filter(([name]) => !hidden.has(name)));
+          let moves = true;
+          try {
+            moves = numbers(componentPracticeStart(entry.card, earlier)) !== numbers(opened.card);
+          } catch {
+          }
+          if (moves) cardsWithDroppedPractice.add(entry.alias);
+          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)${moves ? "; its opening would have moved the card, so later tasks on it are left out" : ""}` });
           return;
         }
         const before = tasks.length;
@@ -42242,7 +42250,7 @@ function compileLessonPlan(value2, options = {}) {
           ...opening ? { opens_with: opening } : {},
           allowed_operations: [{ kind: "answer_entry" }],
           completion: { kind: "component_answer", node: entry.alias, fact: activity.ask }
-        }, droppedPraise);
+        }, droppedPraise, answerKey);
         if (tasks.length === before && opening) cardsWithDroppedPractice.add(entry.alias);
         if (tasks.length > before) keptAnswers.add(answerKey);
         if (tasks.length > before && opening) componentTargets.set(entry.alias, [...earlier, { opens_with: opening }]);

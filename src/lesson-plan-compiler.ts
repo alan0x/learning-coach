@@ -1,7 +1,7 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
 import { callComponent, checkComponentTarget, componentAnswerStart, componentPracticeStart, componentSignature, planLessonSet, type ComponentCardState, type JsonObject, type PracticeOpening, type PracticeStep } from "octos-lesson-language";
-import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBAnswerSwitches, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
@@ -1099,8 +1099,10 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
    * duplicate is left out, and recorded as `duplicate_task`). A duplicate's message never moves to the kept task: it
    * was written for another prompt.
    */
-  const addTask = (task: NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], dropped?: CompiledLessonPlan["program_adjustments"][number]): void => {
-    const semanticKey = JSON.stringify({
+  const addTask = (task: NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], dropped?: CompiledLessonPlan["program_adjustments"][number], resolvedKey?: string): void => {
+    // A held-back answer is the same question only where its card opens the same (owner 2026-12-15): its key is that
+    // resolved state, never its written opening, so two answers after two targets, each with no opening, stay two.
+    const semanticKey = resolvedKey !== undefined ? JSON.stringify({ component_answer: resolvedKey }) : JSON.stringify({
       allowed_operations: task.allowed_operations,
       completion: task.completion,
       // The numbers a card task opens on make it another question (OLL decision 0044); absent, the key is as before.
@@ -1306,11 +1308,18 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           leaveOut(typeof path === "string" && path.startsWith("fact") ? "component_answer_fact" : "component_opening", (error as Error).message);
           return;
         }
-        // A question already asked on this card where it opens the same: left out, recorded. The card is where it was, so
-        // nothing after it changes (its card is not marked).
+        // A question already asked on this card where it opens the same: left out, recorded. If its opening would have
+        // moved the card (owner 2026-12-15: 1/2, 1/3, 1/2 again, then a recut), the card is marked, so a later task on it
+        // is not read on a state its words did not assume; one opening where the card already is leaves it unmarked.
         const answerKey = JSON.stringify([entry.alias, activity.ask, openedState(opened.card)]);
         if (keptAnswers.has(answerKey)) {
-          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)` });
+          // Compared on the card's numbers: the switches its answers hide are off in any box, not where the card stands.
+          const hidden = new Set(routeBAnswerSwitches(entry.capability));
+          const numbers = (card: ComponentCardState) => JSON.stringify(openedState(card).filter(([name]) => !hidden.has(name)));
+          let moves = true;
+          try { moves = numbers(componentPracticeStart(entry.card, earlier)) !== numbers(opened.card); } catch { /* unreadable: marked */ }
+          if (moves) cardsWithDroppedPractice.add(entry.alias);
+          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)${moves ? "; its opening would have moved the card, so later tasks on it are left out" : ""}` });
           return;
         }
         const before = tasks.length;
@@ -1320,7 +1329,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           ...(opening ? { opens_with: opening } : {}),
           allowed_operations: [{ kind: "answer_entry" }],
           completion: { kind: "component_answer", node: entry.alias, fact: activity.ask },
-        } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
+        } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise, answerKey);
         if (tasks.length === before && opening) cardsWithDroppedPractice.add(entry.alias);
         if (tasks.length > before) keptAnswers.add(answerKey);
         if (tasks.length > before && opening) componentTargets.set(entry.alias, [...earlier, { opens_with: opening }]);
