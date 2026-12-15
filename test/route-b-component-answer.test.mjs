@@ -37,7 +37,8 @@ const TABLE = runScenarios([
   { name: "fixed_parameter", ...ten([ask("left", [{ parameter: "frame_size", choice: "5" }])]) },
   { name: "past_the_count", ...ten([{ course_visual: 1, parameter: "crossed", number: d(4), goal: "Cross out 4." }, ask("left", [{ parameter: "first", number: d(3) }])]) },
   // A task left out mid-chain on the card: the answer after it would be read where its words did not assume (待定 4).
-  // Open item 3 (owner): no "how many more to make ten" where the answer is 0. Left out alone, recorded.
+  // Open item 3 (owner): no "how many more to make ten" where the answer is 0. Left out, recorded; it had an opening,
+  // so the next ask on the card goes too.
   { name: "to_ten_whole_ten", ...ten([ask("to_ten", [{ parameter: "first", number: d(10) }]), ask("to_ten", [{ parameter: "first", number: d(13) }])]) },
   // An answer without an opening, left out, leaves the card where it was: the chain after it is kept.
   { name: "unopened_ask_dropped", ...ten([ask("total"), crossFour, ask("left")]) },
@@ -161,7 +162,7 @@ test("a one-section lesson: the practice request offers the pilot's branches and
   assert.deepEqual(kinds(row), []);
 });
 
-test("open item 3: a to_ten question whose answer is 0 is left out alone; an answer left out without an opening keeps the chain after it", () => {
+test("open item 3: a to_ten question whose answer is 0 is left out, and the ask after it on the card with it; an answer left out without an opening keeps the chain after it", () => {
   const whole = TABLE.to_ten_whole_ten;
   assert.equal(whole.error, undefined, JSON.stringify(whole.error));
   const removed = whole.adjustments.filter((each) => each.kind === "activity_removed");
