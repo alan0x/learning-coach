@@ -13366,7 +13366,7 @@ function tap(args, _frame, piece) {
 }
 var TEN_FRAME_ANSWERS = [
   { fact: "left", meaning: "how many counters are left when the crossed-out ones are taken away", label: "\u5269\u4E0B\u51E0\u4E2A", form: "number", hides: ["show_count"] },
-  { fact: "to_ten", meaning: "how many more counters make the next ten", label: "\u518D\u653E\u51E0\u4E2A\u51D1\u6EE1\u5341", form: "number", hides: ["show_count"] },
+  { fact: "to_ten", meaning: "how many more counters make the next ten; a whole number of tens (10, 20) has none to make", label: "\u518D\u653E\u51E0\u4E2A\u51D1\u6EE1\u5341", form: "number", hides: ["show_count"], nonzero: true },
   { fact: "total", meaning: "how many counters there are, both colours together", label: "\u4E00\u5171\u51E0\u4E2A", form: "number", hides: ["show_count"] }
 ];
 var TEN_FRAME_COMPONENT = {
@@ -23160,6 +23160,8 @@ function componentAnswerStart(card, steps2, opening, fact, components = FIRST_PA
     fail4("fact", `The card gives '${fact}' no value where the task opens`);
   if (!parseNumericAnswer(value2.text))
     fail4("fact", `'${fact}' is written '${value2.text}', which a learner cannot type as a number`);
+  if (answer.nonzero && value2.value === 0)
+    fail4("fact", `'${fact}' is 0 where the task opens, and the question has no answer there (${answer.meaning})`);
   let args = start.args;
   for (const name of answer.hides)
     args = { ...args, [name]: false };
@@ -42163,8 +42165,9 @@ function compileLessonPlan(value2, options = {}) {
       if (activity.kind === "component_answer") {
         if (options.hold_component_targets) return;
         const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
+        const opensCard = Boolean(activity.opens_with?.length);
         const leaveOut = (reason, detail) => {
-          if (entry) cardsWithDroppedPractice.add(entry.alias);
+          if (entry && opensCard) cardsWithDroppedPractice.add(entry.alias);
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
         };
         if (!entry) {
@@ -42196,7 +42199,7 @@ function compileLessonPlan(value2, options = {}) {
           allowed_operations: [{ kind: "answer_entry" }],
           completion: { kind: "component_answer", node: entry.alias, fact: activity.ask }
         }, droppedPraise);
-        if (tasks.length === before) cardsWithDroppedPractice.add(entry.alias);
+        if (tasks.length === before && opening) cardsWithDroppedPractice.add(entry.alias);
         if (tasks.length > before && opening) componentTargets.set(entry.alias, [...earlier, { opens_with: opening }]);
         return;
       }

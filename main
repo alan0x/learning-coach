@@ -12439,7 +12439,7 @@ function tap(args, _frame, piece) {
 }
 var TEN_FRAME_ANSWERS = [
   { fact: "left", meaning: "how many counters are left when the crossed-out ones are taken away", label: "\u5269\u4E0B\u51E0\u4E2A", form: "number", hides: ["show_count"] },
-  { fact: "to_ten", meaning: "how many more counters make the next ten", label: "\u518D\u653E\u51E0\u4E2A\u51D1\u6EE1\u5341", form: "number", hides: ["show_count"] },
+  { fact: "to_ten", meaning: "how many more counters make the next ten; a whole number of tens (10, 20) has none to make", label: "\u518D\u653E\u51E0\u4E2A\u51D1\u6EE1\u5341", form: "number", hides: ["show_count"], nonzero: true },
   { fact: "total", meaning: "how many counters there are, both colours together", label: "\u4E00\u5171\u51E0\u4E2A", form: "number", hides: ["show_count"] }
 ];
 var TEN_FRAME_COMPONENT = {

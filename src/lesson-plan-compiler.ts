@@ -1272,8 +1272,11 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         // the task opens (the lesson's last values, the earlier tasks' openings and targets on it, then its own opening)
         // and decides whether it becomes a task. One it cannot take goes alone, recorded.
         const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
+        // An answer left out changes where later tasks on the card open only if it had an opening: one without leaves
+        // the card where it was, so a later question on it is read as its words assume (review of the to_ten guard).
+        const opensCard = Boolean((activity.opens_with as unknown[] | undefined)?.length);
         const leaveOut = (reason: string, detail: string) => {
-          if (entry) cardsWithDroppedPractice.add(entry.alias);
+          if (entry && opensCard) cardsWithDroppedPractice.add(entry.alias);
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
         };
         if (!entry) { leaveOut("component_answer_not_on_card", `no component card drawn in section ${activity.card.section}, item ${activity.card.item}`); return; }
@@ -1298,7 +1301,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           allowed_operations: [{ kind: "answer_entry" }],
           completion: { kind: "component_answer", node: entry.alias, fact: activity.ask },
         } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
-        if (tasks.length === before) cardsWithDroppedPractice.add(entry.alias);
+        if (tasks.length === before && opening) cardsWithDroppedPractice.add(entry.alias);
         if (tasks.length > before && opening) componentTargets.set(entry.alias, [...earlier, { opens_with: opening }]);
         return;
       }

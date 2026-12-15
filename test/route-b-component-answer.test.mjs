@@ -37,6 +37,10 @@ const TABLE = runScenarios([
   { name: "fixed_parameter", ...ten([ask("left", [{ parameter: "frame_size", choice: "5" }])]) },
   { name: "past_the_count", ...ten([{ course_visual: 1, parameter: "crossed", number: d(4), goal: "Cross out 4." }, ask("left", [{ parameter: "first", number: d(3) }])]) },
   // A task left out mid-chain on the card: the answer after it would be read where its words did not assume (待定 4).
+  // Open item 3 (owner): no "how many more to make ten" where the answer is 0. Left out alone, recorded.
+  { name: "to_ten_whole_ten", ...ten([ask("to_ten", [{ parameter: "first", number: d(10) }]), ask("to_ten", [{ parameter: "first", number: d(13) }])]) },
+  // An answer without an opening, left out, leaves the card where it was: the chain after it is kept.
+  { name: "unopened_ask_dropped", ...ten([ask("total"), crossFour, ask("left")]) },
   { name: "dropped_mid_chain", ...ten([crossFour, { course_visual: 1, parameter: "crossed", number: d(15), goal: "Cross out 15." }, ask("left")]) },
   // Two targets alike but for their openings are two questions: both kept.
   { name: "same_target_two_openings", ...ten([crossFour, { ...crossFour, opens_with: [{ parameter: "first", number: d(10) }, { parameter: "crossed", number: d(0) }] }]) },
@@ -155,4 +159,18 @@ test("a one-section lesson: the practice request offers the pilot's branches and
   assert.deepEqual(request.prompt.component_cards[0].answers.map((each) => each.ask), ["left", "to_ten", "total"]);
   assert.deepEqual(row.final_tasks.map((task) => task.completion.kind), ["component_target", "component_answer"]);
   assert.deepEqual(kinds(row), []);
+});
+
+test("open item 3: a to_ten question whose answer is 0 is left out alone; an answer left out without an opening keeps the chain after it", () => {
+  const whole = TABLE.to_ten_whole_ten;
+  assert.equal(whole.error, undefined, JSON.stringify(whole.error));
+  const removed = whole.adjustments.filter((each) => each.kind === "activity_removed");
+  assert.equal(removed[0].reason, "component_answer_fact");
+  assert.match(removed[0].detail, /'to_ten' is 0 where the task opens/u);
+  // The second question had an opening of its own, but the first one's opening was dropped with it: left out, recorded.
+  assert.deepEqual(removed.map((each) => each.reason), ["component_answer_fact", "component_answer_after_dropped"]);
+  const unopened = TABLE.unopened_ask_dropped;
+  assert.equal(unopened.error, undefined, JSON.stringify(unopened.error));
+  assert.deepEqual(unopened.adjustments.filter((each) => each.kind === "activity_removed").map((each) => each.reason), ["component_opening"]);
+  assert.deepEqual(unopened.final_tasks.map((task) => task.completion.kind), ["component_target", "component_answer"]);
 });
