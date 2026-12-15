@@ -5,7 +5,7 @@
 - **Held-back answers and practice openings on the Track C pilots** (OLL decision 0044, owner rulings 2026-12-14; pinned to OLL 9dc2d94, OLL #183 draft). Draft, unmerged; no paid call yet.
   - **Per-card practice branches:** a card whose component declares answers (`ten_frame`, `fraction_parts`) has its own target branch and `ask` branch in `component_activities`, each with `opens_with`: the question's numbers, that card's own number addresses as `sets` writes them (no switch or choice: they change no fact), one flat branch, so no anyOf sits inside another (none does on main either). `ask` lists only that card's answers. A card that holds nothing back keeps the single target object, so every other request is byte-identical (32 of 32 non-pilot cards, later section and practice requests).
   - **Compile:** `opens_with` becomes OLL's opening (`componentPracticeStart`, one state); `ask` becomes a `component_answer` task anchored on its card, checked by OLL's `componentAnswerStart` where it opens. One OLL cannot take is left out alone, recorded (`component_opening`, `component_answer_fact`, `component_answer_not_on_card`). No model hint on either.
-  - **A task left out mid-chain** leaves out a later `ask` on the same card (`component_answer_after_dropped`, OLL 0044 item 4): it would be read on a state its words did not assume. Only a dropped target, or a dropped `ask` with an opening, counts: an `ask` without one leaves the card where it was.
+  - **A task left out mid-chain** leaves out the later practice tasks on the same card, asks and targets (`component_answer_after_dropped`, `component_target_after_dropped`; OLL 0044 item 4, owner ruling 2026-12-15): they would open on a state their words did not assume. It applies only on a card that holds answers back, and only to a dropped task that would have moved the card (see the marking rule below).
   - **Two fixes in held-back answer dedup** (owner review 2026-12-15; Coach only, no schema or prompt change):
     - **A duplicate that would have moved the card now marks it.** Example: 1/2, 1/3, 1/2 again (left out), then a
       recut with split 3. The recut used to compile as 3/9 on a card still at 1/3; now it is left out
@@ -14,6 +14,21 @@
     - **An answer's task identity is the card state it opens on.** Two target → ask([]) pairs on one card used to read
       as one task (both had no opening), so the second was left out as `duplicate_task`. Now both are kept (left 6,
       then left 5).
+  - **Targets follow the same rules, and one rule decides when a dropped task marks its card** (owner review of #266,
+    2026-12-15; Coach only, no schema or prompt change):
+    - **A target honours the mark** (`component_target_after_dropped`). Example: 1/2, 1/3, 1/2 again (left out), then a
+      target with split 3. It used to open on 1/3; now it is left out.
+    - **On a card that holds answers back, a target's task identity is the card state it opens on:** card, parameter,
+      value, and the card's numbers without hidden switches. Target-only cards keep their written key. Example: split 2, then an ask that reopens the card on 1/3 with split 1, then split 2
+      again. The second target used to be dropped as `duplicate_task`, with the ask after it; now both are kept. A
+      second target on the same start and value is one task.
+    - **One marking rule at every drop site** (refused or duplicate targets, duplicate or refused answers). The card is
+      marked only if it holds answers back, and only if the task's opening and target together would have moved its
+      numbers, or it cannot be shown that they would not. Target-only cards (hundred grid, bar chart and the rest) keep
+      "one it cannot take goes alone".
+      - A target the card already shows marks it only through its own opening.
+      - A duplicate target that leaves the card where it stands keeps the recut after it.
+      - A refused answer whose opening is where the card already stands keeps the target after it.
   - **An ask always writes its opening** (owner 2026-12-15, 1a, after run 2's FR-05 wrote its numbers in prose and no
     `opens_with`).
     - **The schema:** the `component_activities` ask branch requires `opens_with`. It stays flat, with no `minItems`

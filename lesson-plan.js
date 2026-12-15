@@ -42026,7 +42026,7 @@ function compileLessonPlan(value2, options = {}) {
   const reflections = [];
   const seenTaskSemantics = /* @__PURE__ */ new Set();
   const addTask = (task, dropped, resolvedKey) => {
-    const semanticKey = resolvedKey !== void 0 ? JSON.stringify({ component_answer: resolvedKey }) : JSON.stringify({
+    const semanticKey = resolvedKey !== void 0 ? resolvedKey : JSON.stringify({
       allowed_operations: task.allowed_operations,
       completion: task.completion,
       // The numbers a card task opens on make it another question (OLL decision 0044); absent, the key is as before.
@@ -42051,6 +42051,22 @@ function compileLessonPlan(value2, options = {}) {
     const args = card.args;
     const { parameters: parameters3 } = componentSignature(definition);
     return parameters3.map((parameter) => [parameter.name, args[parameter.name] ?? parameter.default ?? null]).sort(([left], [right]) => left.localeCompare(right));
+  };
+  const standingNumbers = (capability2, card) => {
+    const hidden = new Set(routeBAnswerSwitches(capability2));
+    return JSON.stringify(openedState(card).filter(([name]) => !hidden.has(name)));
+  };
+  const markIfMoved = (entry, earlier, after) => {
+    if (routeBAnswerFacts(entry.capability).length === 0) return false;
+    let moved = true;
+    if (after) {
+      try {
+        moved = standingNumbers(entry.capability, componentPracticeStart(entry.card, earlier)) !== standingNumbers(entry.capability, after());
+      } catch {
+      }
+    }
+    if (moved) cardsWithDroppedPractice.add(entry.alias);
+    return moved;
   };
   const keptAnswers = /* @__PURE__ */ new Set();
   const openingOf = (capability2, written2) => {
@@ -42115,12 +42131,16 @@ function compileLessonPlan(value2, options = {}) {
       if (activity.kind === "component_target") {
         if (options.hold_component_targets) return;
         const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
-        const leaveOut = (reason, detail) => {
-          if (entry) cardsWithDroppedPractice.add(entry.alias);
+        const leaveOut = (reason, detail, after) => {
+          if (entry) markIfMoved(entry, componentTargets.get(entry.alias) ?? [], after);
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
         };
         if (!entry) {
           leaveOut("component_target_not_on_card", `no component card drawn in section ${activity.card.section}, item ${activity.card.item}`);
+          return;
+        }
+        if (cardsWithDroppedPractice.has(entry.alias)) {
+          leaveOut("component_target_after_dropped", `an earlier practice task on this card was left out, so the card would not open where this target's words assume`);
           return;
         }
         const type = routeBParameterType(entry.capability, activity.parameter);
@@ -42178,19 +42198,26 @@ function compileLessonPlan(value2, options = {}) {
         }
         const verdict = checkComponentTarget(start, activity.parameter, target);
         if (verdict !== true) {
-          leaveOut(`component_target_${verdict.code}`, verdict.reason);
+          leaveOut(`component_target_${verdict.code}`, verdict.reason, verdict.code === "already" ? () => start : void 0);
           return;
         }
         const before = tasks.length;
-        addTask({
-          ...common,
-          allowed_operations: [{ kind: "parameter_change", node: entry.alias, parameter: activity.parameter }],
-          ...opening ? { opens_with: opening } : {},
-          completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value: target }
-        }, droppedPraise);
-        if (tasks.length === before) cardsWithDroppedPractice.add(entry.alias);
+        addTask(
+          {
+            ...common,
+            allowed_operations: [{ kind: "parameter_change", node: entry.alias, parameter: activity.parameter }],
+            ...opening ? { opens_with: opening } : {},
+            completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value: target }
+          },
+          droppedPraise,
+          // On a card that holds answers back its key is the state it opens on; a target-only card keeps its written key, as
+          // before (owner 2026-12-15: no change on those cards).
+          routeBAnswerFacts(entry.capability).length > 0 ? JSON.stringify({ component_target: [entry.alias, activity.parameter, target, standingNumbers(entry.capability, start)] }) : void 0
+        );
+        const step = { ...opening ? { opens_with: opening } : {}, target: { parameter: activity.parameter, value: target } };
+        if (tasks.length === before) markIfMoved(entry, earlier, () => componentPracticeStart(entry.card, [...earlier, step]));
         if (tasks.length > before) {
-          componentTargets.set(entry.alias, [...earlier, { ...opening ? { opens_with: opening } : {}, target: { parameter: activity.parameter, value: target } }]);
+          componentTargets.set(entry.alias, [...earlier, step]);
           if (activity.invitation) {
             const beat = steps2[sectionOffset]?.beats.at(-1);
             const said = beat ? joinSpoken(beat.say, namedNumbers(activity.invitation, plan)) : void 0;
@@ -42204,8 +42231,9 @@ function compileLessonPlan(value2, options = {}) {
         if (options.hold_component_targets) return;
         const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
         const opensCard = Boolean(activity.opens_with?.length);
+        let opensAt;
         const leaveOut = (reason, detail) => {
-          if (entry && opensCard) cardsWithDroppedPractice.add(entry.alias);
+          if (entry && opensCard) markIfMoved(entry, componentTargets.get(entry.alias) ?? [], opensAt);
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
         };
         if (!entry) {
@@ -42222,6 +42250,7 @@ function compileLessonPlan(value2, options = {}) {
           return;
         }
         const earlier = componentTargets.get(entry.alias) ?? [];
+        if (opening) opensAt = () => componentPracticeStart(entry.card, [...earlier, { opens_with: opening }]);
         let opened;
         try {
           opened = componentAnswerStart(entry.card, earlier, opening, activity.ask);
@@ -42232,15 +42261,8 @@ function compileLessonPlan(value2, options = {}) {
         }
         const answerKey = JSON.stringify([entry.alias, activity.ask, openedState(opened.card)]);
         if (keptAnswers.has(answerKey)) {
-          const hidden = new Set(routeBAnswerSwitches(entry.capability));
-          const numbers = (card) => JSON.stringify(openedState(card).filter(([name]) => !hidden.has(name)));
-          let moves = true;
-          try {
-            moves = numbers(componentPracticeStart(entry.card, earlier)) !== numbers(opened.card);
-          } catch {
-          }
-          if (moves) cardsWithDroppedPractice.add(entry.alias);
-          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)${moves ? "; its opening would have moved the card, so later questions on it are left out" : ""}` });
+          const moves = markIfMoved(entry, earlier, () => opened.card);
+          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)${moves ? "; its opening would have moved the card, so later practice tasks on it are left out" : ""}` });
           return;
         }
         const before = tasks.length;
@@ -42250,8 +42272,8 @@ function compileLessonPlan(value2, options = {}) {
           ...opening ? { opens_with: opening } : {},
           allowed_operations: [{ kind: "answer_entry" }],
           completion: { kind: "component_answer", node: entry.alias, fact: activity.ask }
-        }, droppedPraise, answerKey);
-        if (tasks.length === before && opening) cardsWithDroppedPractice.add(entry.alias);
+        }, droppedPraise, JSON.stringify({ component_answer: answerKey }));
+        if (tasks.length === before && opening) markIfMoved(entry, earlier, () => opened.card);
         if (tasks.length > before) keptAnswers.add(answerKey);
         if (tasks.length > before && opening) componentTargets.set(entry.alias, [...earlier, { opens_with: opening }]);
         return;
