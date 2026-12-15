@@ -13,7 +13,7 @@ import {
   type LessonPlanOutline,
 } from "./lesson-plan.js";
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBParameterSets, routeBSetAddresses, routeBSetAddressesByField, ROUTE_B_VALUE_FIELD_NAMES, routeBTakesNumberText, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_NO_CARD_ANSWER, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBAnswerFacts, routeBAnswerOpeningAddresses, routeBAnswerSwitches, routeBCardAnswerValue, routeBParameterSets, routeBSetAddresses, routeBSetAddressesByField, ROUTE_B_VALUE_FIELD_NAMES, routeBTakesNumberText, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
@@ -606,31 +606,40 @@ function cardCollectionSchemas(
   // task's words. Whether the card takes the target where the task opens is OLL's own check, at compile.
   // Only where the request states each card's parameters now and what the learner can set them to: a later section,
   // never the first request (the card is drawn in the same reply), and only the cards the section uses.
-  const drawnComponents = bootstrapPermissive ? []
-    : (outline.course_visuals ?? []).flatMap((visual, index) => (isRouteBCapability(visual.capability) && visual.create_section < sectionIndex
-      && visual.use_sections.includes(sectionIndex) ? [index + 1] : []));
+  const drawnComponents = statedComponentCards(outline, sectionIndex, bootstrapPermissive);
   if (drawnComponents.length) {
     // The lesson's last section: its targets are settled when it is first delivered, so a kept one's spoken invitation
     // (`invitation`) can join the section's last narration. An earlier section's targets are settled only with the
     // whole lesson, after the section is delivered, and a delivered section never changes: no invitation there.
     const last = sectionIndex === (outline.sections?.length ?? 0);
+    const capabilities = drawnComponents.map((position) => outline.course_visuals![position - 1]!.capability);
     practice[ROUTE_B_PRACTICE] = {
       type: "array",
       maxItems: 4,
-      items: object({
-        course_visual: { enum: drawnComponents },
+      items: componentPracticeItems(drawnComponents, capabilities, {
         parameter: { type: "string" },
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
-        ...numberText(drawnComponents.map((position) => outline.course_visuals![position - 1]!.capability)),
-        ...targetTermsSchema(routeBTargetTerms(drawnComponents.map((position) => outline.course_visuals![position - 1]!.capability))),
+        ...numberText(capabilities),
+        ...targetTermsSchema(routeBTargetTerms(capabilities)),
         ...componentTargetWordsSchema(),
         ...(last ? { invitation: { type: "string" } } : {}),
-      }, ["course_visual", "parameter", "goal"]),
+      }),
     };
   }
   return { moves, practice };
+}
+
+/**
+ * The component cards a later section's request states (their parameters now and the learner's range): drawn before this
+ * section and used in it; none in the first request (the card is drawn in the same reply). Its practice and its typed
+ * questions (owner 2026-12-15, A) name only these.
+ */
+function statedComponentCards(outline: LessonPlanOutline, sectionIndex: number, bootstrapPermissive: boolean): number[] {
+  return bootstrapPermissive ? []
+    : (outline.course_visuals ?? []).flatMap((visual, index) => (isRouteBCapability(visual.capability) && visual.create_section < sectionIndex
+      && visual.use_sections.includes(sectionIndex) ? [index + 1] : []));
 }
 
 function courseVisualCreatesSchema(
@@ -988,11 +997,27 @@ export function coerceLessonPlanOutlineModelNumbers(value: unknown, requestPartC
   return coerceModelNumbers(value, lessonPlanOutlineShapeJsonSchema(requestPartCount), "$lessonPlanOutline");
 }
 
-function answerActivitiesSchema(): LessonPlanJsonSchema {
+/**
+ * A request's typed questions. Where it states a card that holds answers back (owner 2026-12-15, A), each question also
+ * says which of those answers it asks, or none (`card_answer`: one flat list of that request's own "<course
+ * visual>:<answer>" values and "none", so no question names another card's answer), and may write the numbers the card
+ * opens on (`opens_with`, one flat entry over those cards' opening numbers; whose card each number is on is checked when
+ * the question is read). Without such a card the schema is as before, so every other request keeps its bytes.
+ */
+function answerActivitiesSchema(cards: ReadonlyArray<{ position: number; capability: unknown }> = []): LessonPlanJsonSchema {
+  const answerCards = cards.filter((card) => routeBAnswerFacts(card.capability).length);
+  const selector = answerCards.length ? {
+    card_answer: { enum: [...answerCards.flatMap((card) => routeBAnswerFacts(card.capability).map((fact) => routeBCardAnswerValue(card.position, fact))), ROUTE_B_NO_CARD_ANSWER] },
+  } : {};
+  const openingNumbers = [...new Set(answerCards.flatMap((card) => routeBAnswerOpeningAddresses(card.capability)))];
+  const opening = openingNumbers.length ? {
+    opens_with: { type: "array", maxItems: 8, items: object({ parameter: { enum: openingNumbers }, number: { type: "number" } }, ["parameter", "number"]) },
+  } : {};
   return {
     type: "array",
     maxItems: 2,
     items: object({
+      ...selector,
       prompt: string(480),
       // What the field reads, beside it (owner, 2026-12-11): a time or words written here were refused and the activity left out.
       answer: { ...string(64), description: "一个数：整数、小数、分数 3/4 或带分数 2 3/4；时间（如 7:25）、单位和文字都不是数" },
@@ -1000,7 +1025,8 @@ function answerActivitiesSchema(): LessonPlanJsonSchema {
       unit: string(16),
       simplest_fraction: { type: "boolean" },
       hints: { type: "array", minItems: 1, maxItems: 3, items: string(480) },
-    }, ["prompt", "answer", "check", "hints"]),
+      ...opening,
+    }, [...(answerCards.length ? ["card_answer"] : []), "prompt", "answer", "check", "hints"]),
   };
 }
 
@@ -1008,14 +1034,14 @@ function answerActivitiesSchema(): LessonPlanJsonSchema {
  * The practice-only request that follows a one-section lesson; with the component cards it drew (Phase 2A), also
  * practice targets on them, the value in the field its parameter's type names.
  */
-export function buildLessonPlanPracticeJsonSchema(componentPositions: readonly number[] = [], withAnswers = true, terms: Record<string, string[]> = {}, numberText = false): LessonPlanJsonSchema {
+export function buildLessonPlanPracticeJsonSchema(componentPositions: readonly number[] = [], withAnswers = true, terms: Record<string, string[]> = {}, numberText = false, capabilities: readonly unknown[] = []): LessonPlanJsonSchema {
   if (!componentPositions.length) return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
-  return vertexCompatible(practiceShape(componentPositions, withAnswers, terms, numberText));
+  return vertexCompatible(practiceShape(componentPositions, withAnswers, terms, numberText, capabilities));
 }
 
 /** A practice reply's decimals read against the schema its request sent (`{ mantissa, scale }`, as a section's). */
-export function coerceLessonPlanPracticeModelNumbers(value: unknown, componentPositions: readonly number[], drops?: ModelNumberDrop[], withAnswers = true, terms: Record<string, string[]> = {}, numberText = false): unknown {
-  return coerceModelNumbers(value, practiceShape(componentPositions, withAnswers, terms, numberText), "$lessonPlanPractice", drops);
+export function coerceLessonPlanPracticeModelNumbers(value: unknown, componentPositions: readonly number[], drops?: ModelNumberDrop[], withAnswers = true, terms: Record<string, string[]> = {}, numberText = false, capabilities: readonly unknown[] = []): unknown {
+  return coerceModelNumbers(value, practiceShape(componentPositions, withAnswers, terms, numberText, capabilities), "$lessonPlanPractice", drops);
 }
 
 /**
@@ -1030,14 +1056,13 @@ function targetTermsSchema(terms: Record<string, string[]>): Record<string, unkn
  * `withAnswers`: the request after a one-section lesson also asks typed questions; the one after a longer route B lesson,
  * for the component cards no section's request offered practice on (owner, 2026-12-07, A(a)), asks only targets.
  */
-function practiceShape(componentPositions: readonly number[], withAnswers = true, terms: Record<string, string[]> = {}, numberText = false): LessonPlanJsonSchema {
+function practiceShape(componentPositions: readonly number[], withAnswers = true, terms: Record<string, string[]> = {}, numberText = false, capabilities: readonly unknown[] = []): LessonPlanJsonSchema {
   return object({
-    ...(withAnswers ? { answer_activities: answerActivitiesSchema() } : {}),
+    ...(withAnswers ? { answer_activities: answerActivitiesSchema(componentPositions.map((position, index) => ({ position, capability: capabilities[index] }))) } : {}),
     [ROUTE_B_PRACTICE]: {
       type: "array",
       maxItems: 4,
-      items: object({
-        course_visual: { enum: [...componentPositions] },
+      items: componentPracticeItems(componentPositions, capabilities, {
         parameter: { type: "string" },
         number: { type: "number" },
         on: { type: "boolean" },
@@ -1046,9 +1071,53 @@ function practiceShape(componentPositions: readonly number[], withAnswers = true
         ...(numberText ? { number_text: { type: "string" } } : {}),
         ...targetTermsSchema(terms),
         ...componentTargetWordsSchema(),
-      }, ["course_visual", "parameter", "goal"]),
+      }),
     },
   }, [withAnswers ? "answer_activities" : ROUTE_B_PRACTICE]);
+}
+
+/**
+ * A card practice's shape (Phase 2A; OLL decision 0044). A card whose component holds no answer back takes targets as
+ * before, in one object, so every request without such a card is unchanged. A card that holds answers back (the Track C
+ * pilots: ten_frame, fraction_parts) has its own two branches: a target, and a held-back answer (`ask`, one of that
+ * card's own answers), each with the question's numbers it opens on (`opens_with`, that card's own set addresses, each
+ * value in its type's field, as a set writes them). The model never names an answer or an address another card has.
+ */
+function componentPracticeItems(positions: readonly number[], capabilities: readonly unknown[], target: Record<string, unknown>): LessonPlanJsonSchema {
+  const answersAt = (index: number) => routeBAnswerFacts(capabilities[index]);
+  const plain = positions.filter((_position, index) => !answersAt(index).length);
+  const targetOf = (enumerated: readonly number[], opening?: LessonPlanJsonSchema) =>
+    object({ course_visual: { enum: [...enumerated] }, ...target, ...(opening ? { opens_with: opening } : {}) }, ["course_visual", "parameter", "goal"]);
+  if (plain.length === positions.length) return targetOf(positions);
+  const { parameter: _parameter, number: _number, on: _on, choice: _choice, number_text: _numberText, invitation: _invitation, ...words } = target;
+  void _parameter; void _number; void _on; void _choice; void _numberText; void _invitation;
+  for (const term of Object.keys(words)) if (!["goal", "success_message"].includes(term)) delete words[term];
+  const branches: LessonPlanJsonSchema[] = plain.length ? [targetOf(plain)] : [];
+  positions.forEach((position, index) => {
+    const facts = answersAt(index);
+    if (!facts.length) return;
+    branches.push(targetOf([position], componentOpeningSchema(capabilities[index])));
+    // An answer's opening leaves out the switches the box turns off (writing one changes no number). It is always written
+    // (owner 2026-12-15, 1a): [] continues on the card where the target before it left it; a lone [] opens on the lesson's
+    // own numbers, and OLL's check at compile leaves it out. No minItems (the provider transform drops it).
+    branches.push(object({ course_visual: { enum: [position] }, ask: { enum: facts }, opens_with: componentOpeningSchema(capabilities[index], routeBAnswerSwitches(capabilities[index])), ...words }, ["course_visual", "ask", "opens_with", "goal"]));
+  });
+  return branches.length === 1 ? branches[0]! : { anyOf: branches } as LessonPlanJsonSchema;
+}
+
+/**
+ * A card's opening (OLL decision 0044): the question's numbers, its own number addresses as `sets` writes them. A
+ * switch or a choice is no number of the question (an opening that changes no fact is refused), so none is offered:
+ * each pilot's opening is then one flat branch, never an anyOf inside the practice branch.
+ */
+function componentOpeningSchema(capability: unknown, without: readonly string[] = []): LessonPlanJsonSchema {
+  const all = routeBSetAddressesByField([capability]);
+  const byField = Object.fromEntries(Object.entries(all).filter(([field]) => field === "number" || field === "number_text")
+    .map(([field, addresses]) => [field, addresses!.filter((address) => !without.includes(address))])) as typeof all;
+  const valueSchema = { number: { type: "number" }, on: { type: "boolean" }, choice: { type: "string" }, number_text: { type: "string" } } as const;
+  const branches = ROUTE_B_VALUE_FIELD_NAMES.filter((field) => byField[field]?.length).map((field) =>
+    object({ parameter: { enum: byField[field]! }, [field]: valueSchema[field] }, ["parameter", field]));
+  return { type: "array", maxItems: 8, items: branches.length === 1 ? branches[0]! : { anyOf: branches } } as LessonPlanJsonSchema;
 }
 
 export function buildLessonPlanSectionDraftJsonSchema(
@@ -1147,7 +1216,8 @@ function lessonPlanSectionDraftShapeJsonSchema(
         maxItems: 2,
         items: object({ prompt: string(), answer: string() }, ["prompt", "answer"]),
       },
-      answer_activities: answerActivitiesSchema(),
+      answer_activities: answerActivitiesSchema(statedComponentCards(outline, sectionIndex, bootstrapPermissive)
+        .map((position) => ({ position, capability: outline.course_visuals![position - 1]!.capability }))),
     }),
     ...(supportsCardActivity ? {
       card_activities: {

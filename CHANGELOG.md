@@ -1,6 +1,76 @@
 # Changelog
 
-## Unreleased
+## 0.48.0 - 2026-12-15
+
+- **Release 0.48.0: Track C, held-back answers on the pilot cards** (OLL decision 0044; OLL #183, merged as 9aa5979; pinned to OLL 9aa5979; Learn #317). Shipped locally; no public deploy.
+  - **Paid checks on dev-probes:**
+    - Run 2 passed 2/4: K2N-08 and K2N-20.
+    - Run 3, after the owner's 1a ruling, passed 2/2: FR-05 and FR-06. Each kept a prompt-consistent `fraction_parts` answer that rendered cleanly at 1366 and 1920.
+    - Each pass is one sample; it does not show that every card binds.
+  - **Deferred by the owner:** the FR-05 target wording, the two generic feedback strings, FR-06's extra `none` (4/12), part answers (2a), and a typed question's optional `opens_with`.
+
+- **Held-back answers and practice openings on the Track C pilots** (OLL decision 0044, owner rulings 2026-12-14 and 2026-12-15).
+  - **Per-card practice branches:** a card whose component declares answers (`ten_frame`, `fraction_parts`) has its own target branch and `ask` branch in `component_activities`, each with `opens_with`: the question's numbers, that card's own number addresses as `sets` writes them (no switch or choice: they change no fact), one flat branch, so no anyOf sits inside another (none does on main either). `ask` lists only that card's answers. A card that holds nothing back keeps the single target object, so every other request is byte-identical (32 of 32 non-pilot cards, later section and practice requests).
+  - **Compile:** `opens_with` becomes OLL's opening (`componentPracticeStart`, one state); `ask` becomes a `component_answer` task anchored on its card, checked by OLL's `componentAnswerStart` where it opens. One OLL cannot take is left out alone, recorded (`component_opening`, `component_answer_fact`, `component_answer_not_on_card`). No model hint on either.
+  - **A task left out mid-chain** leaves out the later practice tasks on the same card, asks and targets (`component_answer_after_dropped`, `component_target_after_dropped`; OLL 0044 item 4, owner ruling 2026-12-15): they would open on a state their words did not assume. It applies only on a card that holds answers back, and only to a dropped task that would have moved the card (see the marking rule below).
+  - **Two fixes in held-back answer dedup** (owner review 2026-12-15; Coach only, no schema or prompt change):
+    - **A duplicate that would have moved the card now marks it.** Example: 1/2, 1/3, 1/2 again (left out), then a
+      recut with split 3. The recut used to compile as 3/9 on a card still at 1/3; now it is left out
+      (`component_answer_after_dropped`). The check compares the card's numbers before and at the duplicate, without the
+      switches its answers hide. A duplicate opening where the card already is leaves the card unmarked.
+    - **An answer's task identity is the card state it opens on.** Two target → ask([]) pairs on one card used to read
+      as one task (both had no opening), so the second was left out as `duplicate_task`. Now both are kept (left 6,
+      then left 5).
+  - **Targets follow the same rules, and one rule decides when a dropped task marks its card** (owner review of #266,
+    2026-12-15; Coach only, no schema or prompt change):
+    - **A target honours the mark** (`component_target_after_dropped`). Example: 1/2, 1/3, 1/2 again (left out), then a
+      target with split 3. It used to open on 1/3; now it is left out.
+    - **On a card that holds answers back, a target's task identity is the card state it opens on:** card, parameter,
+      value, and the card's numbers without hidden switches. Target-only cards keep their written key. Example: split 2, then an ask that reopens the card on 1/3 with split 1, then split 2
+      again. The second target used to be dropped as `duplicate_task`, with the ask after it; now both are kept. A
+      second target on the same start and value is one task.
+    - **One marking rule at every drop site** (refused or duplicate targets, duplicate or refused answers). The card is
+      marked only if it holds answers back, and only if the task's opening and target together would have moved its
+      numbers, or it cannot be shown that they would not. Target-only cards (hundred grid, bar chart and the rest) keep
+      "one it cannot take goes alone".
+      - A target the card already shows marks it only through its own opening.
+      - A duplicate target that leaves the card where it stands keeps the recut after it.
+      - A refused answer whose opening is where the card already stands keeps the target after it.
+  - **An ask always writes its opening** (owner 2026-12-15, 1a, after run 2's FR-05 wrote its numbers in prose and no
+    `opens_with`).
+    - **The schema:** the `component_activities` ask branch requires `opens_with`. It stays flat, with no `minItems`
+      (the provider transform drops it).
+    - **What each value does:**
+      - `[]` continues on the card where the target just before it left it. It inherits, and the task carries no
+        opening, as before.
+      - Numbers open the card on them.
+      - A lone `[]` opens on the lesson's own numbers: OLL's check at compile leaves it out, recorded, and an opened ask
+        after it on the card is kept.
+    - **The line about `ask`** says this as fact.
+    - **Unchanged:** a typed question's `opens_with` stays optional.
+  - **A typed question can name a card's held-back answer** (owner 2026-12-15, A, after the paid run's FR-05 and FR-06
+    wrote their typed fraction in `answer_activities`, off the card).
+    - **The selector:** where a request states a card that holds answers back, each `answer_activities` item says which
+      answer it asks: one flat, required `card_answer` enum of that request's own `"<course visual>:<answer>"` values
+      plus `none`. It may also write `opens_with`, one flat entry over those cards' opening numbers.
+    - **Routing:** an item naming a card answer is that card's `ask`, after the card's practice. It is read before any
+      typed-question check, so the model's `answer`, `check`, `hints` and `simplest_fraction` are never read for it.
+    - **Left out, recorded:** an opening number of another card, a value not offered, or an answer OLL refuses. None of
+      these falls back to a typed question.
+    - **Kept generic, recorded:** `none` stays a typed question as before; with an opening, the opening is not read.
+      An item without the selector is read as `none`.
+    - **Dedup:** the same question on a card, where it opens the same (card, answer, opened card state), is kept once
+      (`component_answer_duplicate`).
+    - **Unchanged elsewhere:** requests without such a card are byte-identical. With a pilot, the later-section schema
+      is about 6.7 kB and the practice schema about 4.3 kB, flat (no nested anyOf).
+  - **What an opening can write** (owner 2026-12-15, B): each card that holds answers back states `opening_range` (each
+    opening number's span, from OLL's signature) and `opening_limits` (how the numbers limit each other, probed against
+    OLL in a test) beside `learner_range`.
+  - **No question whose answer is 0** (owner ruling, OLL 0044 item 3): OLL refuses a `to_ten` at a whole number of tens; the task is left out, recorded (`component_answer_fact`). If it had an opening, a later `ask` on the same card goes too (`component_answer_after_dropped`). Its answer line tells the model the fact.
+  - **Duplicate tasks:** the opening is part of a task's identity, so two targets alike but for their openings are both kept (an absent opening keeps every earlier task's key).
+  - **Request text:** each pilot card lists its `answers` (name and meaning) beside `now` and `learner_range`; one line says what `ask` and `opens_with` are, only where a pilot is offered or stated.
+  - **Sizes:** first requests unchanged (guard). Later section with a pilot and the two largest others 4,479 → 6,126 B; both pilots and the largest other 4,115 → 7,342 B; the largest triple with a pilot 7,515 B; practice request with both pilots 1,133 → 3,789 B. All under 14,000 B (handoff `track-c-practice/build-checks/built-sizes.json`). The section system prompt gains the answer line wherever a pilot is offered, even if the outline does not draw it; schemas without a pilot card are byte-identical.
+  - Test `route-b-component-answer.test.mjs`: K2N-08, K2N-20, FR-05, FR-06 compile; five refusal rows leave only their task out; a task dropped mid-chain; two openings, two targets; a one-section lesson's practice request; the request branches (no nested anyOf) and listings; a bar chart's request unchanged.
 
 ## 0.47.0 - 2026-12-14
 

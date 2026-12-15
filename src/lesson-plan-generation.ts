@@ -68,7 +68,7 @@ import {
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
 import { promptSlot } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_SET_FIRST, ROUTE_B_TARGET_TERM_NAMES, ROUTE_B_VALUE_FIELD_NAMES, isRouteBCapability, routeBArgsNow, routeBRequiredBeyondSchema, routeBTakesNumberText, routeBTakesNumberWords, routeBTakesTimeText, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_NO_CARD_ANSWER, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_SET_FIRST, routeBAnswerFacts, routeBAnswerOpeningAddresses, routeBAnswers, routeBCardAnswerValue, routeBOpeningRange, ROUTE_B_TARGET_TERM_NAMES, ROUTE_B_VALUE_FIELD_NAMES, isRouteBCapability, routeBArgsNow, routeBRequiredBeyondSchema, routeBTakesNumberText, routeBTakesNumberWords, routeBTakesTimeText, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
 
@@ -138,7 +138,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "component_set_reordered" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "component_set_reordered" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | "card_answer_noted" | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -202,11 +202,19 @@ const ROUTE_B_NUMBER_TEXT_LINE = `- 组件说明里写成文字的数（a number
 // A clock's and a time line's times are text as the question writes them (OLL decision 0040 §2): said only when such a
 // component is offered, so every other request is as it was.
 const ROUTE_B_TIME_TEXT_LINE = `- 组件说明里写成文字的时间（a time written as text）照题目写出的样子写（"3:45"、"3:45 pm"、"15:45"），经过的时间写成 "35 min"、"1 h 45 min"；sets 和 component_activities 里这样的参数的值也写在 number_text 中。`;
+// A card that holds values back for the learner to type (OLL decision 0044; the Track C pilots): only where a component
+// that declares answers is offered or stated, so every other request is unchanged.
+const ROUTE_B_ANSWER_LINE = `- 带 answers 的卡片，component_activities 的一项也可以写 ask（这张卡片 answers 里的一个），不写 parameter：学生在卡片旁边的框里写出这个值，框旁边写着要写的是什么；框打开时，卡片写出这个值的地方关着，控件不能动，答对以后才写出。答案由程序从卡片读出。opens_with 是这道题开始时卡片上的数（写法和 sets 相同，几个数一起写），这道题和这张卡片上后面的题都从这里开始；ask 总是写 opens_with，写 [] 是接着同一张卡片上紧挨着的目标，从目标做完时卡片上的数开始；卡片停在课结束时的数上时，ask 的题不成立。这样的卡片的 opening_range 是 opens_with 能写的数（from 到 to），opening_limits 是这些数之间的关系；开局的数可以超出 learner_range，卡片像课里的 sets 一样把框变宽。`;
+// Typed questions on a card that holds answers back (owner 2026-12-15, A): only where the request's answer_activities
+// can name a card's answer (a later section's request, the practice request after a one-section lesson).
+const ROUTE_B_CARD_ANSWER_LINE = `- 有带 answers 的卡片时，answer_activities 的每一道写 card_answer：问的是哪张卡片的哪个答案（answers 里那一项的 card_answer 值），或 none（问的不是卡片上的值）。写了卡片答案的题就是那张卡片的 ask，排在这张卡片的练习最后：答案、写法和框旁边的字由程序从卡片读出，这道题的 answer、check、hints 不读；opens_with 是这道题开始时那张卡片上的数（那张卡片的数，写法同上）。none 的题照常按 answer 和 check 判断，不写 opens_with。`;
+const offersAnswers = (offered: readonly unknown[]) => offered.some((capability) => routeBAnswers(capability).length > 0);
+const withAnswerLine = (prompt: string, answers: boolean, typed = false) => (answers ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `\n${[ROUTE_B_ANSWER_LINE, ...(typed ? [ROUTE_B_CARD_ANSWER_LINE] : [])].join("\n")}\n只返回符合响应 Schema 的 JSON。`) : prompt);
 const offersNumberText = (offered: readonly unknown[]) => offered.some(routeBTakesNumberWords);
 const offersTimeText = (offered: readonly unknown[]) => offered.some(routeBTakesTimeText);
 const textLines = (numberText: boolean, timeText: boolean) => [...(numberText ? [ROUTE_B_NUMBER_TEXT_LINE] : []), ...(timeText ? [ROUTE_B_TIME_TEXT_LINE] : [])];
 const withNumberText = (prompt: string, numberText: boolean, timeText = false) => (numberText || timeText ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `\n${textLines(numberText, timeText).join("\n")}\n只返回符合响应 Schema 的 JSON。`) : prompt);
-const routeBSectionPrompt = (last: boolean, numberText = false, timeText = false) => [
+const routeBSectionPrompt = (last: boolean, numberText = false, timeText = false, answers = false) => [
   `只编写课程目录指定的一节，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
   `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 目录中本节 create 的画面按顺序写入 course_visual_creates 并指定 moment；reuse 的画面不得重建。目录声明的公式和笔记分别按顺序写入 reusable_math_creates、reusable_note_creates；空清单省略。`,
@@ -216,9 +224,11 @@ const routeBSectionPrompt = (last: boolean, numberText = false, timeText = false
   ROUTE_B_SETS_LINE,
   ...textLines(numberText, timeText),
   ROUTE_B_PRACTICE_LINE,
+  ...(answers ? [ROUTE_B_ANSWER_LINE] : []),
   ...(last ? [ROUTE_B_INVITATION_LINE] : []),
   `- 思考题课中只问不答；题与参考答案写入 reflection_activities，课后以收起的答案卡片出现。`,
   `- 本节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，写 1 道 answer_activities 让学生课后填数：用课中没算过的新数，课中不说答案。${ANSWER_ACTIVITY_RULE}`,
+  ...(answers ? [ROUTE_B_CARD_ANSWER_LINE] : []),
   `只返回符合响应 Schema 的 JSON。`,
 ].join("\n");
 // Two or more components offered (owner, 2026-12-07, decision A): a first-section create's content has one field per
@@ -262,7 +272,7 @@ const outlineSystemPromptLegacy = (visualsOffered: boolean) => [
 
 // The prompts that name an offered card's own practice field (`cardPracticeRule`) are built for the recipes the lesson
 // offers; for every offered recipe they are the text they always were.
-const sectionSystemPrompt = (offered: readonly LessonPlanCapability[], last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last, offersNumberText(offered), offersTimeText(offered)) : [
+const sectionSystemPrompt = (offered: readonly LessonPlanCapability[], last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last, offersNumberText(offered), offersTimeText(offered), offersAnswers(offered)) : [
   `只编写课程目录指定的一节，不生成 OLL、执行 ID、变量名、对象名或对象引用。`,
   `- 必须落实目录分配的 request_parts。旁白与对应板书和动作放在同一 moment；可见文字直接对学习者说话，不能写“让学生……”。`,
   `- 目录中本节 create 的画面按顺序写入 course_visual_creates 并指定 moment；reuse 的画面不得重建。目录声明的公式和笔记分别按顺序写入 reusable_math_creates、reusable_note_creates；空清单省略。`,
@@ -1362,10 +1372,10 @@ function sanitizeNonessentialVisuals(
           adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_practice" });
           return [];
         }
-        if (activity.kind === "component_target") {
+        if (activity.kind === "component_target" || activity.kind === "component_answer") {
           const card = normalizeCardSlot(activity.card);
           if (card) return [{ ...activity, card }];
-          adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:component_target" });
+          adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: `card_removed:${activity.kind}` });
           return [];
         }
         const reference = normalizeReference(activity.reference, sectionNumber);
@@ -2318,7 +2328,10 @@ function earlierSectionsRecord(
     const kept = (draft.student_activities ?? []).filter((_activity, index) => !dropped(draftAt + 1)?.has(index));
     // A target on a component card says which parameter and value: a later target on the same card opens from it.
     if (kept.length) sections[draftAt]!.learner_turn = kept.map((activity) => ({ kind: activity.kind, prompt: activity.prompt,
-      ...(activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number_text ?? activity.number ?? activity.on ?? activity.choice } : {}) }));
+      ...(activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number_text ?? activity.number ?? activity.on ?? activity.choice } : {}),
+      // A held-back answer says which value it asks; with an opening, the numbers it opened on (OLL decision 0044).
+      ...(activity.kind === "component_answer" ? { ask: activity.ask } : {}),
+      ...((activity.kind === "component_target" || activity.kind === "component_answer") && activity.opens_with ? { opens_with: activity.opens_with } : {}) }));
   });
   return {
     sections,
@@ -2999,7 +3012,14 @@ function lowerModelSectionDraft(
     }
     activities.push({ order: activities.length + 1, activity: { kind: "reflection", prompt, answer, reference: structuredClone(card) } });
   });
-  (candidate.answer_activities as unknown[] | undefined ?? []).forEach((value, index) => {
+  // A typed question naming a card's held-back answer (owner 2026-12-15, A) is that card's ask, after its practice.
+  const routed = routeCardAnswers(candidate.answer_activities as unknown[] | undefined ?? [], courseVisuals, "$lessonPlanModelSection.answer_activities", cardRemovals,
+    cardAnswerValues(courseVisuals, courseVisuals.flatMap((visual, index) => (isRouteBCapability(visual.capability) && visual.create_section < expectedSection
+      && visual.use_sections.includes(expectedSection) ? [index + 1] : []))));
+  for (const activity of lowerComponentActivities(routed.onCard, courseVisuals, expectedSection, cardRemovals, "earlier", false, "$lessonPlanModelSection.answer_activities(card_answer)")) {
+    activities.push({ order: activities.length + 1, activity });
+  }
+  routed.generic.forEach(({ value, index }) => {
     const itemPath = `$lessonPlanModelSection.answer_activities[${index}]`;
     if (!value || typeof value !== "object" || Array.isArray(value)) {
       throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
@@ -3306,9 +3326,10 @@ function lowerComponentActivities(
   drawn: "earlier" | "this" | readonly number[],
   /** The lesson's last section's request: a target may carry its spoken invitation (owner, 2026-12-07, C(a)). */
   invitations = false,
+  /** Where the entries were written: component_activities, or the typed questions routed to a card (owner 2026-12-15, A). */
+  path = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`,
 ): LessonPlanStudentActivity[] {
   if (written === undefined) return [];
-  const path = `$lessonPlanModelSection.${ROUTE_B_PRACTICE}`;
   // A practice is optional: a malformed list or entry loses only itself, recorded, never the section (review of #247).
   if (!Array.isArray(written)) {
     removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${path}: expected an array; left out` });
@@ -3326,7 +3347,7 @@ function lowerComponentActivities(
       return [];
     }
     const entry = value as Record<string, unknown>;
-    const { course_visual: position, parameter, goal, prompt, success_message, invitation } = entry;
+    const { course_visual: position, parameter, goal, prompt, success_message, invitation, ask, opens_with } = entry;
     const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : undefined;
     // Only a card the request stated (its parameters and the learner's range): drawn before this section, or, after a
     // one-section lesson, in it, or one the after-lesson request listed. A target in the reply that draws its card is
@@ -3339,9 +3360,25 @@ function lowerComponentActivities(
       removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: course visual ${String(position)} is no component card this request states; the task is left out` });
       return [];
     }
-    if (typeof parameter !== "string" || !parameter.trim()) {
+    // A held-back answer names the value the card keeps back (OLL decision 0044); a target names the parameter.
+    const asking = typeof ask === "string" && ask.trim().length > 0;
+    if (!asking && (typeof parameter !== "string" || !parameter.trim())) {
       removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}.parameter: expected the parameter's address, such as shown or rows.r2.value; the task is left out` });
       return [];
+    }
+    // The question's numbers the card opens on (OLL decision 0044): each its parameter and its value in its type's field.
+    // A malformed opening loses only its task, recorded.
+    let opening: Array<Record<string, unknown>> | undefined;
+    if (opens_with !== undefined && !(Array.isArray(opens_with) && opens_with.length === 0)) {
+      const items = Array.isArray(opens_with) ? opens_with : [];
+      const malformed = !Array.isArray(opens_with) || items.length > 8
+        || items.some((item) => !item || typeof item !== "object" || typeof (item as Record<string, unknown>).parameter !== "string");
+      if (malformed) {
+        removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}.opens_with: expected up to 8 entries, each a parameter and its value; the task is left out` });
+        return [];
+      }
+      opening = items.map((item) => Object.fromEntries(Object.entries(item as Record<string, unknown>)
+        .filter(([key, field]) => key === "parameter" || ((ROUTE_B_VALUE_FIELD_NAMES as readonly string[]).includes(key) && field !== undefined))));
     }
     // A card task carries no hint the model writes (owner, 2026-12-08, A): the program marks the control the task
     // changes. Hints in a reply written before are not read.
@@ -3356,8 +3393,17 @@ function lowerComponentActivities(
     if (invitations && invitation !== undefined && !invitationOk) {
       removals.push({ kind: "card_practice_removed", reason: "invitation_left_out", detail: `${itemPath}.invitation: expected a non-empty string of at most 480 characters; the task is kept without it` });
     }
+    if (asking) {
+      return [{
+        kind: "component_answer", card: { section: declaration.create_section, item: declaration.reusable_item }, ask: (ask as string).trim(),
+        ...(opening ? { opens_with: opening } : {}),
+        prompt: (goal ?? prompt) as string,
+        ...(success_message !== undefined && !fault.message ? { success_message: success_message as string } : {}),
+      } as LessonPlanStudentActivity];
+    }
     return [{
       kind: "component_target", card: { section: declaration.create_section, item: declaration.reusable_item }, parameter,
+      ...(opening ? { opens_with: opening } : {}),
       ...(invitationOk ? { invitation: (invitation as string).trim() } : {}),
       ...Object.fromEntries(ROUTE_B_VALUE_FIELD_NAMES.flatMap((field) => (entry[field] !== undefined ? [[field, entry[field]]] : []))),
       // The term its number is written in (a hundred grid's unit, option A): the compiler converts it.
@@ -3370,6 +3416,8 @@ function lowerComponentActivities(
 
 /** The terms a practice target on the cards at these course-visual positions may state (a hundred grid's unit, option A). */
 const targetTermsOf = (outline: LessonPlanOutline, positions: readonly number[]) => routeBTargetTerms(positions.map((position) => outline.course_visuals?.[position - 1]?.capability));
+/** The components of the cards at these course-visual positions: a card that holds answers back has its own practice branches (OLL decision 0044). */
+const capabilitiesAt = (outline: LessonPlanOutline | undefined, positions: readonly number[]) => positions.map((position) => outline?.course_visuals?.[position - 1]?.capability);
 /** Whether a stated card has a number written as text (a number line's): its targets take `number_text`. */
 const numberTextOf = (outline: LessonPlanOutline, positions: readonly number[]) => positions.some((position) => routeBTakesNumberText(outline.course_visuals?.[position - 1]?.capability));
 /** The request's lines for these cards: how a number, and how a time, is written as text (each only when a card takes it). */
@@ -3377,7 +3425,60 @@ const numberWordsOf = (outline: LessonPlanOutline, positions: readonly number[])
 const timeTextOf = (outline: LessonPlanOutline, positions: readonly number[]) => positions.some((position) => routeBTakesTimeText(outline.course_visuals?.[position - 1]?.capability));
 
 /** A question, card practice, number task or praise the lowering could not keep: a question's is an `answer_activity_removed`. */
-interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration"; number?: number; reason: string; detail: string }
+interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration" | "card_answer_noted"; number?: number; reason: string; detail: string }
+
+/**
+ * The selector values a request's typed questions can name a card's held-back answer by (owner 2026-12-15, A): one per
+ * answer of each card it states that holds answers back. Empty when it states none: then no question is routed.
+ */
+function cardAnswerValues(courseVisuals: NonNullable<LessonPlanOutline["course_visuals"]>, positions: readonly number[]): Set<string> {
+  return new Set(positions.flatMap((position) => routeBAnswerFacts(courseVisuals[position - 1]?.capability).map((fact) => routeBCardAnswerValue(position, fact))));
+}
+
+/**
+ * Typed questions that name a card's held-back answer (owner 2026-12-15, A), read before any check of a typed question:
+ * each becomes that card's `ask`, as component_activities writes one (its prompt the goal, its opening the card's
+ * numbers), for `lowerComponentActivities` and OLL's own check at compile, so the model's own answer, check, hints and
+ * simplest_fraction are never read for it and never discard it. Whose card each opening number is on is checked here:
+ * a number of another card leaves the question out, recorded. A question naming no card answer (`none`) stays a typed
+ * question, judged as before; one with no selector where the request offered it is read as `none`, recorded; `none`
+ * with an opening keeps the question and drops the opening, recorded. A value the request did not offer leaves the
+ * question out, recorded: it was written as a card question, so it is never judged by the model's own answer.
+ */
+function routeCardAnswers(written: readonly unknown[], courseVisuals: NonNullable<LessonPlanOutline["course_visuals"]>, path: string,
+  removals: LoweringRemoval[], offered: ReadonlySet<string>): { generic: Array<{ value: unknown; index: number }>; onCard: Array<Record<string, unknown>> } {
+  const generic: Array<{ value: unknown; index: number }> = [];
+  const onCard: Array<Record<string, unknown>> = [];
+  written.forEach((value, index) => {
+    if (!offered.size || !value || typeof value !== "object" || Array.isArray(value)) { generic.push({ value, index }); return; }
+    const itemPath = `${path}[${index}]`;
+    const { card_answer: selector, opens_with: opening, ...rest } = value as Record<string, unknown>;
+    const opens = Array.isArray(opening) && opening.length > 0;
+    if (selector === undefined || selector === ROUTE_B_NO_CARD_ANSWER) {
+      if (selector === undefined) removals.push({ kind: "card_answer_noted", reason: "card_answer_missing", detail: `${itemPath}: no card_answer; read as none, a typed question judged by its own answer` });
+      if (opens) removals.push({ kind: "card_answer_noted", reason: "card_answer_opening_ignored", detail: `${itemPath}.opens_with: a question naming no card answer opens no card; the opening is not read` });
+      generic.push({ value: rest, index });
+      return;
+    }
+    if (typeof selector !== "string" || !offered.has(selector)) {
+      removals.push({ kind: "card_practice_removed", reason: "card_answer_unknown", detail: `${itemPath}.card_answer: ${JSON.stringify(selector)} is no card answer this request offered; the question is left out` });
+      return;
+    }
+    const split = selector.indexOf(":");
+    const position = Number(selector.slice(0, split)), fact = selector.slice(split + 1);
+    const numbers = routeBAnswerOpeningAddresses(courseVisuals[position - 1]?.capability);
+    const foreign = opens ? (opening as unknown[]).flatMap((item) => {
+      const parameter = item && typeof item === "object" ? (item as Record<string, unknown>).parameter : undefined;
+      return typeof parameter === "string" && numbers.includes(parameter) ? [] : [String(parameter)];
+    }) : [];
+    if (foreign.length) {
+      removals.push({ kind: "card_practice_removed", reason: "card_answer_opening_not_on_card", detail: `${itemPath}.opens_with: ${foreign.map((each) => `'${each}'`).join(", ")} is no number of course visual ${position}'s card (${numbers.join(", ")}); the question is left out` });
+      return;
+    }
+    onCard.push({ course_visual: position, ask: fact, ...(opens ? { opens_with: opening } : {}), goal: rest.prompt });
+  });
+  return { generic, onCard };
+}
 
 /**
  * The decimals a section's reply wrote outside what a lesson number holds, each left out with the number or the entry
@@ -4995,10 +5096,16 @@ export async function generateLessonPlanWithModel(
           ? (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual)) : undefined;
         // And what the learner can set each parameter to now (OLL's limits), for a practice target (Phase 2A); and what the
         // card computes and writes as this section begins, as the chart prints it (Phase 2B-1, owner decision 4 (a)).
+        // The values the card can hold back for the learner to type (OLL decision 0044): only a component that declares them.
+        // Each answer with the value a typed question names it by (`card_answer`), and what an opening can write on the card
+        // beside the learner's range (owner 2026-12-15, A and B).
+        const answers = routeBAnswers(visual.capability, index + 1);
         return compiled ? {
           now: routeBArgsNow(visual.capability, compiled.args),
           ...(Object.keys(compiled.learner_range ?? {}).length ? { learner_range: compiled.learner_range } : {}),
+          ...(routeBOpeningRange(visual.capability) ?? {}),
           ...(compiled.facts?.length ? { computed: compiled.facts } : {}),
+          ...(answers.length ? { answers } : {}),
         } : {};
       })(),
       ...(visual.related_visual === undefined ? {} : { related_visual: visual.related_visual }),
@@ -5560,11 +5667,15 @@ export async function generateLessonPlanWithModel(
         const position = (outline.course_visuals ?? []).findIndex((visual) => isRouteBCapability(visual.capability)
           && visual.create_section === each.card.section && visual.reusable_item === each.card.item) + 1;
         return position ? [{ course_visual: position, component: ROUTE_B_NAMES[each.component as RouteBComponent] ?? each.component, now: routeBArgsNow(each.component, each.args),
-          ...(Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}) }] : [];
+          ...(Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}),
+          ...(routeBOpeningRange(each.component) ?? {}),
+          // This request's typed questions can name a card's answer (owner 2026-12-15, A): each answer with that value.
+          ...(routeBAnswers(each.component).length ? { answers: routeBAnswers(each.component, position) } : {}) }] : [];
       });
     })() : [];
     let items: unknown[];
     let componentItems: unknown;
+    const routingRemovals: LoweringRemoval[] = [];
     try {
       const raw = await model({
         label: "lesson-plan-section",
@@ -5572,22 +5683,31 @@ export async function generateLessonPlanWithModel(
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(componentCards.length ? withNumberText(ROUTE_B_PRACTICE_SYSTEM_PROMPT, numberWordsOf(outline, componentCards.map((each) => each.course_visual)), timeTextOf(outline, componentCards.map((each) => each.course_visual))) : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: withContextRules(componentCards.length ? withAnswerLine(withNumberText(ROUTE_B_PRACTICE_SYSTEM_PROMPT, numberWordsOf(outline, componentCards.map((each) => each.course_visual)), timeTextOf(outline, componentCards.map((each) => each.course_visual))), offersAnswers(capabilitiesAt(outline, componentCards.map((each) => each.course_visual))), true) : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
           ...(componentCards.length ? { component_cards: componentCards } : {}),
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual))),
+        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual)), capabilitiesAt(outline, componentCards.map((each) => each.course_visual))),
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice")) as Record<string, unknown> | undefined;
       items = Array.isArray(parsed?.answer_activities) ? parsed.answer_activities.slice(0, 2) : [];
       if (componentCards.length) {
+        // A typed question naming a card's held-back answer (owner 2026-12-15, A) is that card's ask: read before any
+        // check of a typed question, its numbers read with the card's practice, after it.
+        const visuals = outline?.course_visuals ?? [];
+        const routed = routeCardAnswers(items, visuals, "$lessonPlanPractice.answer_activities", routingRemovals,
+          cardAnswerValues(visuals, componentCards.map((each) => each.course_visual)));
+        items = routed.generic.map(({ value }) => value);
         const drops: ModelNumberDrop[] = [];
         // A fault in the targets loses only them: the questions stay.
         try {
-          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops, true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual))) as Record<string, unknown>;
+          // A malformed list is read as before (its fault rejected); the routed questions join a list, after it.
+          const practice = parsed?.[ROUTE_B_PRACTICE];
+          const written = Array.isArray(practice) ? [...practice, ...routed.onCard] : practice === undefined ? routed.onCard : practice;
+          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: written, answer_activities: [] }, componentCards.map((each) => each.course_visual), drops, true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual)), capabilitiesAt(outline, componentCards.map((each) => each.course_visual))) as Record<string, unknown>;
           componentItems = coerced[ROUTE_B_PRACTICE];
         } catch (error) { await reject(error); }
         for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: 1, reason: "number_out_of_range", detail: `${path}: ${detail}` } as never);
@@ -5597,7 +5717,7 @@ export async function generateLessonPlanWithModel(
       return;
     }
     // Practice targets: each left out alone, recorded, when the lowering or OLL's check at compile cannot take it.
-    const removals: LoweringRemoval[] = [];
+    const removals: LoweringRemoval[] = [...routingRemovals];
     let targets: LessonPlanStudentActivity[] = [];
     targets = lowerComponentActivities(componentItems, outline.course_visuals ?? [], 1, removals, "this");
     for (const removal of removals) await options.on_program_adjustment?.({ ...removal, kind: removal.kind ?? "card_practice_removed", section: 1 } as never);
@@ -5650,7 +5770,9 @@ export async function generateLessonPlanWithModel(
       const position = (outline.course_visuals ?? []).findIndex((visual) => isRouteBCapability(visual.capability)
         && visual.create_section === each.card.section && visual.reusable_item === each.card.item) + 1;
       return unoffered.includes(position) ? [{ course_visual: position, component: ROUTE_B_NAMES[each.component as RouteBComponent] ?? each.component, now: routeBArgsNow(each.component, each.args),
-        ...(Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}) }] : [];
+        ...(Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}),
+        ...(routeBOpeningRange(each.component) ?? {}),
+          ...(routeBAnswers(each.component).length ? { answers: routeBAnswers(each.component) } : {}) }] : [];
     });
     if (!componentCards.length) return;
     const positions = componentCards.map((each) => each.course_visual);
@@ -5662,18 +5784,18 @@ export async function generateLessonPlanWithModel(
         section: last,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(withNumberText(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, numberWordsOf(outline, positions), timeTextOf(outline, positions)), laterSectionContext),
+        system_prompt: withContextRules(withAnswerLine(withNumberText(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, numberWordsOf(outline, positions), timeTextOf(outline, positions)), offersAnswers(capabilitiesAt(outline, positions))), laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: drafts.flatMap((draft) => taughtContent(draft)) },
           component_cards: componentCards,
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(positions, false, targetTermsOf(outline, positions), numberTextOf(outline, positions)),
+        response_schema: buildLessonPlanPracticeJsonSchema(positions, false, targetTermsOf(outline, positions), numberTextOf(outline, positions), capabilitiesAt(outline, positions)),
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice")) as Record<string, unknown> | undefined;
       const drops: ModelNumberDrop[] = [];
-      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false, targetTermsOf(outline, positions), numberTextOf(outline, positions)) as Record<string, unknown>;
+      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false, targetTermsOf(outline, positions), numberTextOf(outline, positions), capabilitiesAt(outline, positions)) as Record<string, unknown>;
       componentItems = coerced[ROUTE_B_PRACTICE];
       for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: last, reason: "number_out_of_range", detail: `${path}: ${detail}` } as never);
     } catch (error) {

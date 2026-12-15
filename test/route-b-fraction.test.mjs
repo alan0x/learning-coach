@@ -480,9 +480,10 @@ test("option A: a target on a hundred grid's shaded states its unit; the program
     }
   }
   // The term is offered only where a hundred grid is a stated card: its own schema, never another component's.
-  const item = (name) => TABLE[`later:${name}`].requests[1].schema.properties.component_activities.items.properties;
-  assert.deepEqual(item("hundred_grid").unit, { type: "string", enum: ["hundredths", "tenths"] });
-  for (const name of ["fraction_parts", "fraction_strips"]) assert.equal(item(name).unit, undefined, name);
+  // A card that holds answers back (OLL decision 0044: fraction_parts) has its own branches: none offers the unit.
+  const branches = (name) => { const items = TABLE[`later:${name}`].requests[1].schema.properties.component_activities.items; return items.anyOf ?? [items]; };
+  assert.deepEqual(branches("hundred_grid").map((branch) => branch.properties.unit), [{ type: "string", enum: ["hundredths", "tenths"] }]);
+  for (const name of ["fraction_parts", "fraction_strips"]) for (const branch of branches(name)) assert.equal(branch.properties.unit, undefined, name);
 });
 
 test("option A in a one-section lesson: the practice request after the lesson offers the unit, and the target converts", () => {

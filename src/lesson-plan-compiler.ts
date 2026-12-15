@@ -1,7 +1,7 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
-import { callComponent, checkComponentTarget, componentTaskStart, planLessonSet, type ComponentCardState, type JsonObject } from "octos-lesson-language";
-import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
+import { callComponent, checkComponentTarget, componentAnswerStart, componentPracticeStart, componentSignature, planLessonSet, type ComponentCardState, type JsonObject, type PracticeOpening, type PracticeStep } from "octos-lesson-language";
+import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBAnswerFacts, routeBAnswerSwitches, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
@@ -1099,10 +1099,15 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
    * duplicate is left out, and recorded as `duplicate_task`). A duplicate's message never moves to the kept task: it
    * was written for another prompt.
    */
-  const addTask = (task: NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], dropped?: CompiledLessonPlan["program_adjustments"][number]): void => {
-    const semanticKey = JSON.stringify({
+  const addTask = (task: NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], dropped?: CompiledLessonPlan["program_adjustments"][number], resolvedKey?: string): void => {
+    // A card task (a held-back answer or a target) is the same task only where its card opens the same (owner
+    // 2026-12-15): its key is that resolved state, never its written opening, so two answers after two targets, each with
+    // no opening, stay two, and a target after the card was moved back is not read as the first.
+    const semanticKey = resolvedKey !== undefined ? resolvedKey : JSON.stringify({
       allowed_operations: task.allowed_operations,
       completion: task.completion,
+      // The numbers a card task opens on make it another question (OLL decision 0044); absent, the key is as before.
+      opens_with: (task as { opens_with?: unknown }).opens_with,
     });
     if (seenTaskSemantics.has(semanticKey)) {
       // A task that does what an earlier one does is left out, and recorded (review of #205: a card's practice written
@@ -1120,8 +1125,66 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     }
     tasks.push(task);
   };
-  // The targets of the practice tasks kept on each component card, in order: where the next task on it opens.
-  const componentTargets = new Map<string, Array<{ parameter: string; value: unknown }>>();
+  // The openings and targets of the practice tasks kept on each component card, in order: where the next task on it
+  // opens (OLL decision 0032 amendment 3; decision 0044).
+  const componentTargets = new Map<string, PracticeStep[]>();
+  /**
+   * The component cards a practice task left out at compile would have moved (OLL decision 0044 item 4, owner
+   * 2026-12-15; only cards that hold answers back, see markIfMoved): a later practice task on such a card, a held-back
+   * answer or a target, would open on a state its words did not assume, so it is left out too, recorded.
+   */
+  const cardsWithDroppedPractice = new Set<string>();
+  // A card's state where a question opens, each signature number at its value or its default, by name: the same state
+  // however the opening was written (in another order, a default written out, reached by a target or by an opening).
+  const openedState = (card: ComponentCardState): Array<[string, unknown]> => {
+    const definition = routeBDefinition(card.component as RouteBComponent);
+    const args = card.args as Record<string, unknown>;
+    const { parameters } = componentSignature(definition) as { parameters: Array<{ name: string; default?: unknown }> };
+    return parameters.map((parameter): [string, unknown] => [parameter.name, args[parameter.name] ?? parameter.default ?? null])
+      .sort(([left], [right]) => left.localeCompare(right));
+  };
+  // Where a card stands, on its numbers: the switches its answers hide (show_count, reveal) are off in any box, so they
+  // say nothing about where the card is.
+  const standingNumbers = (capability: RouteBComponent, card: ComponentCardState): string => {
+    const hidden = new Set(routeBAnswerSwitches(capability));
+    return JSON.stringify(openedState(card).filter(([name]) => !hidden.has(name)));
+  };
+  /**
+   * One rule for every practice task left out (OLL decision 0044 item 4, owner 2026-12-15): it marks its card only on a
+   * card that holds answers back, and only if it would have moved the card, its opening and target together, on the
+   * card's numbers. `after` is where the card would stand with it; none (or one that cannot be read) cannot show the card
+   * stayed, so it marks. A card with no answers keeps "one it cannot take goes alone": a target left out drops nothing
+   * after it.
+   */
+  const markIfMoved = (entry: { alias: string; capability: RouteBComponent; card: ComponentCardState }, earlier: PracticeStep[], after?: () => ComponentCardState): boolean => {
+    if (routeBAnswerFacts(entry.capability).length === 0) return false;
+    let moved = true;
+    if (after) {
+      try { moved = standingNumbers(entry.capability, componentPracticeStart(entry.card, earlier)) !== standingNumbers(entry.capability, after()); } catch { /* unreadable: marked */ }
+    }
+    if (moved) cardsWithDroppedPractice.add(entry.alias);
+    return moved;
+  };
+  // Each held-back answer kept, by its card, its answer and the card's state where it opens (owner 2026-12-15, A): the same
+  // question written twice (an ask and a typed question naming the card's answer) is kept once.
+  const keptAnswers = new Set<string>();
+  /**
+   * A card practice's opening as OLL takes it (decision 0044): each number in the field its parameter's type names, read
+   * as a set's value is. One the card's component does not take leaves the task out, recorded, with the reason.
+   */
+  const openingOf = (capability: RouteBComponent, written: readonly Record<string, unknown>[] | undefined): PracticeOpening[] | string | undefined => {
+    if (!written?.length) return undefined;
+    const opening: PracticeOpening[] = [];
+    for (const item of written) {
+      const parameter = String(item.parameter);
+      const type = routeBParameterType(capability, parameter);
+      if (!type) return `'${parameter}' is no parameter of ${ROUTE_B_NAMES[capability]} a lesson sets`;
+      const value = routeBWrittenAt(type, item).value;
+      if (value === undefined) return `'${parameter}' is a ${type}: its value is written in ${ROUTE_B_VALUE_FIELDS[type]}`;
+      opening.push({ parameter, value: value as PracticeOpening["value"] });
+    }
+    return opening;
+  };
   plan.sections.forEach((section, sectionOffset) => {
     const sectionPath = `$lessonPlan.sections[${sectionOffset}]`;
     section.student_activities?.forEach((activity, activityOffset) => {
@@ -1164,8 +1227,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         prompt: namedNumbers(activity.prompt, plan),
         availability: { kind: "after_lesson" as const },
         // A card task has no hints (owner, 2026-12-08, A: the program marks the control it changes), even from a plan
-        // written before that holds some.
-        ...(activity.kind === "component_target" ? {} : {
+        // written before that holds some; nor a held-back answer (OLL decision 0044: the words beside the box say what).
+        ...(activity.kind === "component_target" || activity.kind === "component_answer" ? {} : {
           hints: (activity.hints ?? []).map(hint => namedNumbers(hint, plan)),
           ...(activity.hint_after_attempts ? { hint_after_attempts: activity.hint_after_attempts } : {}),
         }),
@@ -1177,9 +1240,17 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         // parameter's type names, and OLL's own check, on the card where the task opens (the lesson's last values with
         // the earlier targets on it), decides whether it becomes a task. One it cannot take goes alone, recorded.
         const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
-        const leaveOut = (reason: string, detail: string) =>
+        const leaveOut = (reason: string, detail: string, after?: () => ComponentCardState) => {
+          if (entry) markIfMoved(entry, componentTargets.get(entry.alias) ?? [], after);
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
+        };
         if (!entry) { leaveOut("component_target_not_on_card", `no component card drawn in section ${activity.card.section}, item ${activity.card.item}`); return; }
+        // A card an earlier left-out task would have moved (OLL decision 0044 item 4, owner 2026-12-15): a target on it
+        // would open where its words did not assume, so it goes too, recorded, as a held-back answer does.
+        if (cardsWithDroppedPractice.has(entry.alias)) {
+          leaveOut("component_target_after_dropped", `an earlier practice task on this card was left out, so the card would not open where this target's words assume`);
+          return;
+        }
         const type = routeBParameterType(entry.capability, activity.parameter);
         if (!type) { leaveOut("component_target_parameter", `'${activity.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the learner can set`); return; }
         // The learner's alone (OLL decision 0042 §20: the balance's takes and division): never a target the request names.
@@ -1193,7 +1264,12 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         if (read.field !== field && type === "integer") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "whole_number_as_text", task: taskAlias, detail: `${taskAlias} (${activityPath}): the whole number for '${activity.parameter}' was written as text in ${read.field} ("${String(value)}"); read as ${String(value)}` });
         if (read.field !== field && read.field === "choice" && type === "exact") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "number_text_in_choice", task: taskAlias, detail: `${taskAlias} (${activityPath}): the number for '${activity.parameter}' was written in choice ("${String(value)}"); read as the number written as text` });
         const earlier = componentTargets.get(entry.alias) ?? [];
-        const start = componentTaskStart(entry.card, earlier);
+        // The question's numbers the card opens on (OLL decision 0044), checked by OLL as one state.
+        const opening = openingOf(entry.capability, activity.opens_with as unknown as Record<string, unknown>[] | undefined);
+        if (typeof opening === "string") { leaveOut("component_opening", opening); return; }
+        let start: ComponentCardState;
+        try { start = componentPracticeStart(entry.card, opening ? [...earlier, { opens_with: opening }] : earlier); }
+        catch (error) { leaveOut("component_opening", (error as Error).message); return; }
         // A target on a value a unit re-expresses (a hundred grid's shaded; option A, owner 2026-12-08) states the unit
         // its number counts in; the program converts it, with OLL's own switch, to the card's unit where the task opens.
         let target = value;
@@ -1212,15 +1288,29 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           }
         }
         const verdict = checkComponentTarget(start, activity.parameter, target);
-        if (verdict !== true) { leaveOut(`component_target_${verdict.code}`, verdict.reason); return; }
+        if (verdict !== true) {
+          // A target the card already shows would leave it where it opens: it moved the card only by its own opening. Any
+          // other the card cannot take cannot show the card stayed.
+          leaveOut(`component_target_${verdict.code}`, verdict.reason, verdict.code === "already" ? () => start : undefined);
+          return;
+        }
         const before = tasks.length;
         addTask({
           ...common,
           allowed_operations: [{ kind: "parameter_change", node: entry.alias, parameter: activity.parameter }],
+          ...(opening ? { opens_with: opening } : {}),
           completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value: target },
-        } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
+        } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise,
+        // On a card that holds answers back its key is the state it opens on; a target-only card keeps its written key, as
+        // before (owner 2026-12-15: no change on those cards).
+        routeBAnswerFacts(entry.capability).length > 0
+          ? JSON.stringify({ component_target: [entry.alias, activity.parameter, target, standingNumbers(entry.capability, start)] }) : undefined);
+        // The same target where the card opens the same, left out: its opening and target together are where it would
+        // have left the card (split 2, then split 2 again opening on split 1: the card stays on split 2, unmarked).
+        const step: PracticeStep = { ...(opening ? { opens_with: opening } : {}), target: { parameter: activity.parameter, value: target } } as PracticeStep;
+        if (tasks.length === before) markIfMoved(entry, earlier, () => componentPracticeStart(entry.card, [...earlier, step]));
         if (tasks.length > before) {
-          componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value: target }]);
+          componentTargets.set(entry.alias, [...earlier, step]);
           // Its invitation joins the section's last narration only now that it is a task (owner, 2026-12-07, C(a)).
           // One that would take the line past what OLL says in one beat goes alone, recorded; the task stays.
           if (activity.invitation) {
@@ -1230,6 +1320,61 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
             else programAdjustments.push({ section: sectionOffset + 1, kind: "invitation_removed", reason: "invitation_too_long", task: taskAlias, detail: `${taskAlias} (${activityPath}.invitation): the section's last line with it would pass ${SAY_MAX} characters; the task is kept without it` });
           }
         }
+        return;
+      }
+      if (activity.kind === "component_answer") {
+        if (options.hold_component_targets) return;
+        // A value the card holds back, typed by the learner (OLL decision 0044): OLL reads the answer from the card where
+        // the task opens (the lesson's last values, the earlier tasks' openings and targets on it, then its own opening)
+        // and decides whether it becomes a task. One it cannot take goes alone, recorded.
+        const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
+        // An answer left out changes where later tasks on the card open only by its opening: one without leaves the card
+        // where it was (review of the to_ten guard), and one whose opening is where the card already stands leaves it
+        // there too (owner 2026-12-15); one whose opening cannot be read cannot show the card stayed.
+        const opensCard = Boolean((activity.opens_with as unknown[] | undefined)?.length);
+        let opensAt: (() => ComponentCardState) | undefined;
+        const leaveOut = (reason: string, detail: string) => {
+          if (entry && opensCard) markIfMoved(entry, componentTargets.get(entry.alias) ?? [], opensAt);
+          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
+        };
+        if (!entry) { leaveOut("component_answer_not_on_card", `no component card drawn in section ${activity.card.section}, item ${activity.card.item}`); return; }
+        if (cardsWithDroppedPractice.has(entry.alias)) {
+          leaveOut("component_answer_after_dropped", `an earlier practice task on this card was left out, so the card would not open where this question's words assume`);
+          return;
+        }
+        const opening = openingOf(entry.capability, activity.opens_with as unknown as Record<string, unknown>[] | undefined);
+        if (typeof opening === "string") { leaveOut("component_opening", opening); return; }
+        const earlier = componentTargets.get(entry.alias) ?? [];
+        if (opening) opensAt = () => componentPracticeStart(entry.card, [...earlier, { opens_with: opening }]);
+        let opened: ReturnType<typeof componentAnswerStart>;
+        try { opened = componentAnswerStart(entry.card, earlier, opening, activity.ask); }
+        catch (error) {
+          const path = (error as { path?: unknown }).path;
+          leaveOut(typeof path === "string" && path.startsWith("fact") ? "component_answer_fact" : "component_opening", (error as Error).message);
+          return;
+        }
+        // A question already asked on this card where it opens the same: left out, recorded. If its opening would have
+        // moved the card (owner 2026-12-15: 1/2, 1/3, 1/2 again, then a recut), the card is marked, so a later question on
+        // it is not read on a state its words did not assume (a target reads the mark too);
+        // one opening where the card already is leaves it unmarked.
+        const answerKey = JSON.stringify([entry.alias, activity.ask, openedState(opened.card)]);
+        if (keptAnswers.has(answerKey)) {
+          // Compared on the card's numbers: the switches its answers hide are off in any box, not where the card stands.
+          const moves = markIfMoved(entry, earlier, () => opened.card);
+          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)${moves ? "; its opening would have moved the card, so later practice tasks on it are left out" : ""}` });
+          return;
+        }
+        const before = tasks.length;
+        addTask({
+          ...common,
+          anchor: entry.alias,
+          ...(opening ? { opens_with: opening } : {}),
+          allowed_operations: [{ kind: "answer_entry" }],
+          completion: { kind: "component_answer", node: entry.alias, fact: activity.ask },
+        } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise, JSON.stringify({ component_answer: answerKey }));
+        if (tasks.length === before && opening) markIfMoved(entry, earlier, () => opened.card);
+        if (tasks.length > before) keptAnswers.add(answerKey);
+        if (tasks.length > before && opening) componentTargets.set(entry.alias, [...earlier, { opens_with: opening }]);
         return;
       }
       if (activity.kind === "card_practice") {

@@ -49,6 +49,8 @@ async function run(scenario) {
     final_steps: generated?.lesson.steps,
     final_tasks: generated?.lesson.lesson.tasks ?? [],
     error,
+    // The whole compiled lesson, for a test that normalizes it with OLL (the expected answers it writes).
+    lesson: scenario.keep_lesson ? generated?.lesson : undefined,
     requests: scenario.keep_requests ? requests.map((request) => ({ label: request.label, section: request.section, system: request.system_prompt, prompt: JSON.parse(request.prompt), schema: request.response_schema })) : undefined,
   };
 }

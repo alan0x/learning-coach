@@ -1,6 +1,6 @@
 {
   "name": "learning-coach-skill",
-  "version": "0.47.0",
+  "version": "0.48.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -19,7 +19,7 @@
     "postinstall": "node scripts/apply-oll-runtime-patch.mjs"
   },
   "dependencies": {
-    "octos-lesson-language": "git+https://github.com/alan0x/octos-lesson-language.git#b6d8a26a500f17524397fe693b5a4bb05b9e4ac7"
+    "octos-lesson-language": "git+https://github.com/alan0x/octos-lesson-language.git#9aa5979590422669edc3b9de8e0d326fc26eac38"
   },
   "devDependencies": {
     "ajv": "^8.20.0",
