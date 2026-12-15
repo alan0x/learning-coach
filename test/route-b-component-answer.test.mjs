@@ -110,7 +110,7 @@ test("the request: a pilot card has its own target and ask branches, each with i
   const [target, answer] = items.anyOf;
   assert.deepEqual(target.properties.course_visual, { enum: [1] });
   assert.deepEqual(answer.properties.ask, { enum: ["left", "to_ten", "total"] });
-  assert.deepEqual(answer.required, ["course_visual", "ask", "goal"]);
+  assert.deepEqual(answer.required, ["course_visual", "ask", "opens_with", "goal"]);
   // The opening names only this card's own numbers, as sets writes them: one flat branch, no switch, no anyOf inside.
   assert.deepEqual(target.properties.opens_with, answer.properties.opens_with);
   assert.deepEqual(answer.properties.opens_with.items.properties.parameter, { enum: ["first", "second", "crossed"] });

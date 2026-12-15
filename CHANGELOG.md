@@ -6,6 +6,18 @@
   - **Per-card practice branches:** a card whose component declares answers (`ten_frame`, `fraction_parts`) has its own target branch and `ask` branch in `component_activities`, each with `opens_with`: the question's numbers, that card's own number addresses as `sets` writes them (no switch or choice: they change no fact), one flat branch, so no anyOf sits inside another (none does on main either). `ask` lists only that card's answers. A card that holds nothing back keeps the single target object, so every other request is byte-identical (32 of 32 non-pilot cards, later section and practice requests).
   - **Compile:** `opens_with` becomes OLL's opening (`componentPracticeStart`, one state); `ask` becomes a `component_answer` task anchored on its card, checked by OLL's `componentAnswerStart` where it opens. One OLL cannot take is left out alone, recorded (`component_opening`, `component_answer_fact`, `component_answer_not_on_card`). No model hint on either.
   - **A task left out mid-chain** leaves out a later `ask` on the same card (`component_answer_after_dropped`, OLL 0044 item 4): it would be read on a state its words did not assume. Only a dropped target, or a dropped `ask` with an opening, counts: an `ask` without one leaves the card where it was.
+  - **An ask always writes its opening** (owner 2026-12-15, 1a, after run 2's FR-05 wrote its numbers in prose and no
+    `opens_with`).
+    - **The schema:** the `component_activities` ask branch requires `opens_with`. It stays flat, with no `minItems`
+      (the provider transform drops it).
+    - **What each value does:**
+      - `[]` continues on the card where the target just before it left it. It inherits, and the task carries no
+        opening, as before.
+      - Numbers open the card on them.
+      - A lone `[]` opens on the lesson's own numbers: OLL's check at compile leaves it out, recorded, and an opened ask
+        after it on the card is kept.
+    - **The line about `ask`** says this as fact.
+    - **Unchanged:** a typed question's `opens_with` stays optional.
   - **A typed question can name a card's held-back answer** (owner 2026-12-15, A, after the paid run's FR-05 and FR-06
     wrote their typed fraction in `answer_activities`, off the card).
     - **The selector:** where a request states a card that holds answers back, each `answer_activities` item says which

@@ -1097,8 +1097,10 @@ function componentPracticeItems(positions: readonly number[], capabilities: read
     const facts = answersAt(index);
     if (!facts.length) return;
     branches.push(targetOf([position], componentOpeningSchema(capabilities[index])));
-    // An answer's opening leaves out the switches the box turns off (writing one changes no number).
-    branches.push(object({ course_visual: { enum: [position] }, ask: { enum: facts }, opens_with: componentOpeningSchema(capabilities[index], routeBAnswerSwitches(capabilities[index])), ...words }, ["course_visual", "ask", "goal"]));
+    // An answer's opening leaves out the switches the box turns off (writing one changes no number). It is always written
+    // (owner 2026-12-15, 1a): [] continues on the card where the target before it left it; a lone [] opens on the lesson's
+    // own numbers, and OLL's check at compile leaves it out. No minItems (the provider transform drops it).
+    branches.push(object({ course_visual: { enum: [position] }, ask: { enum: facts }, opens_with: componentOpeningSchema(capabilities[index], routeBAnswerSwitches(capabilities[index])), ...words }, ["course_visual", "ask", "opens_with", "goal"]));
   });
   return branches.length === 1 ? branches[0]! : { anyOf: branches } as LessonPlanJsonSchema;
 }
