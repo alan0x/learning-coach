@@ -22,6 +22,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { callStructuredModel, createStructuredModelClient, createVertexClient } from "../main";
+// Fixture servers listen on 127.0.0.1, which Coach refuses unless the service enables local endpoints.
+process.env.OLL_ALLOW_LOCAL_LESSON_ENDPOINTS = "1";
 
 const here = (path) => JSON.stringify(new URL(path, import.meta.url).href);
 const api = await import(new URL("../lesson-plan.js", import.meta.url));

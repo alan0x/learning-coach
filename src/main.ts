@@ -8,6 +8,7 @@ import { dirname, isAbsolute, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { OpenAiCompatibleStreamError, openAiCompatibleRequestBody, openAiStrictReplyText, parseOpenAiCompatibleRequestOptions, profileModelPreset, readOpenAiCompatibleResponse } from "./openai-compatible.js";
 import { createHash, createSign } from "node:crypto";
+import { checkEndpoint, EndpointRefusedError, LOCAL_ENDPOINTS_SWITCH, localEndpointsAllowed, modelFetch } from "./model-endpoint.js";
 
 import {
   compileMathExpression,
@@ -22,6 +23,7 @@ import { TOPIC_ANALYSIS_TOOL_NAME, TopicAnalysisError, analyzeTopics, loadTopicC
 
 export { routeSelectionPlot } from "./selection-plot-routing.js";
 export { openAiStrictSchema, profileModelPreset, standardJsonSchema, withoutAddedNulls } from "./openai-compatible.js";
+export { checkEndpoint, endpointRefusal, EndpointRefusedError, isNotPublicAddress, publicOnlyLookup, publicOnlyRequest } from "./model-endpoint.js";
 export type { SelectionPlotRoute } from "./selection-plot-routing.js";
 import {
   completedJsonObjectProperty,
@@ -849,7 +851,7 @@ async function vertexAccessToken(account: VertexServiceAccount, timeoutMs: numbe
   signer.update(unsigned);
   signer.end();
   const assertion = `${unsigned}.${signer.sign(account.private_key, "base64url")}`;
-  const response = await fetch(tokenUri, {
+  const response = await modelFetch(tokenUri, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -1101,6 +1103,13 @@ const PROFILE_FAMILIES_WITHOUT_LESSON_ROUTE = new Set(["anthropic"]);
 
 export function resolveLessonModelRoute(env: NodeJS.ProcessEnv = process.env): LessonModelRoute {
   const profileFamily = env.OCTOS_PROFILE_LLM_PROVIDER?.trim();
+  // Octos names the profile's model without a family when it cannot tell the family from the model id. That is
+  // still the profile's route: the server's own OLL_PROVIDER would send the lesson somewhere the user did not choose.
+  const profileRoute = Object.entries(env).filter(([name, value]) => name.startsWith("OCTOS_PROFILE_LLM_") && value?.trim()).map(([name]) => name);
+  if (!profileFamily && profileRoute.length) {
+    throw new ToolExecutionError("LESSON_MODEL_NOT_CONFIGURED",
+      `The profile's model has no provider family (${profileRoute.sort().join(", ")} set, OCTOS_PROFILE_LLM_PROVIDER not)`);
+  }
   const source = profileFamily ? "profile" : "env";
   const family = profileFamily || env.OLL_PROVIDER?.trim() || "vertex";
   const normalized = family.toLowerCase();
@@ -1110,10 +1119,11 @@ export function resolveLessonModelRoute(env: NodeJS.ProcessEnv = process.env): L
     : source === "env" ? (normalized === "openai-compatible" ? "openai-compatible" : undefined)
     // A profile (BYOK) family: the user's own model and key, through the OpenAI-compatible route. Models that passed
     // the provider qualification suite get their tested settings (`profileModelPreset`); others run untuned.
-    : PROFILE_FAMILIES_WITHOUT_LESSON_ROUTE.has(normalized) || apiType === "anthropic" ? undefined
+    // Only Chat Completions: Anthropic's Messages API, OpenAI's Responses API and any other protocol are not spoken.
+    : PROFILE_FAMILIES_WITHOUT_LESSON_ROUTE.has(normalized) || (apiType && apiType !== "openai") ? undefined
     : "openai-compatible";
   if (!provider) {
-    throw new ToolExecutionError("LESSON_MODEL_UNSUPPORTED", `Unsupported lesson model family: ${family}`);
+    throw new ToolExecutionError("LESSON_MODEL_UNSUPPORTED", `Unsupported lesson model family: ${family}${apiType && source === "profile" ? ` (API type ${apiType})` : ""}`);
   }
   const model = source === "profile"
     ? env.OCTOS_PROFILE_LLM_MODEL?.trim()
@@ -1198,6 +1208,10 @@ function createProfileOpenAiCompatibleClient(route: LessonModelRoute): OpenAiCom
   if (!base) {
     throw new ToolExecutionError("LESSON_MODEL_NOT_CONFIGURED", `The ${family} profile has no API base URL`);
   }
+  if (KEYLESS_PROFILE_FAMILIES.has(family) && !localEndpointsAllowed()) {
+    throw new ToolExecutionError("LESSON_ENDPOINT_NOT_ALLOWED",
+      `This server does not send lessons to a local ${family} server (a local install sets ${LOCAL_ENDPOINTS_SWITCH}=1)`);
+  }
   const apiKey = process.env.OCTOS_PROFILE_LLM_API_KEY?.trim() ?? "";
   if (!apiKey && !KEYLESS_PROFILE_FAMILIES.has(family)) {
     throw new ToolExecutionError("LESSON_CREDENTIAL_MISSING", `The ${family} API key is not configured`);
@@ -1222,9 +1236,22 @@ function createProfileOpenAiCompatibleClient(route: LessonModelRoute): OpenAiCom
 }
 
 export async function createStructuredModelClient(route = resolveLessonModelRoute()): Promise<StructuredModelClient> {
-  return route.provider === "vertex" ? createVertexClient(route)
-    : route.provider === "openai-compatible" ? createOpenAiCompatibleClient(route)
-    : createGeminiApiClient(route);
+  const client = route.provider === "vertex" ? await createVertexClient(route)
+    : route.provider === "openai-compatible" ? await createOpenAiCompatibleClient(route)
+    : await createGeminiApiClient(route);
+  // A mistaken endpoint is named before the first request; the connection itself is checked again (modelFetch).
+  if (!localEndpointsAllowed() && "endpoint" in client) {
+    const refusal = await checkEndpoint(client.endpoint);
+    if (refusal) {
+      throw new ToolExecutionError("LESSON_ENDPOINT_NOT_ALLOWED",
+        `This server does not send lessons to ${endpointHost(client.endpoint)}: ${refusal} (a local install sets ${LOCAL_ENDPOINTS_SWITCH}=1)`);
+    }
+  }
+  return client;
+}
+
+function endpointHost(url: string): string {
+  try { return new URL(url).host; } catch { return "that endpoint"; }
 }
 
 function configuredFallbackProvider(route: LessonModelRoute): StructuredModelProvider | undefined {
@@ -1634,7 +1661,7 @@ export async function probeVertexSchema(
   let response: Response | undefined;
   let body = "";
   for (let attempt = 1; attempt <= client.requestAttempts; attempt += 1) {
-    response = await fetch(client.endpoint, {
+    response = await modelFetch(client.endpoint, {
       method: "POST",
       headers: structuredModelHeaders(client),
       body: requestBody,
@@ -1913,7 +1940,7 @@ async function callStreamingBootstrapModel(
       usedAttempts = requestAttempt;
       let response: Response;
       try {
-        response = await fetch(geminiStreamingEndpoint(client.endpoint), {
+        response = await modelFetch(geminiStreamingEndpoint(client.endpoint), {
           method: "POST",
           headers: structuredModelHeaders(client),
           body: requestBody,
@@ -1922,6 +1949,7 @@ async function callStreamingBootstrapModel(
             : AbortSignal.timeout(timeoutUntil(deadlineAt, request.label)),
         });
       } catch (error) {
+        if (error instanceof EndpointRefusedError) throw new ToolExecutionError(error.code, error.message);
         const cancelled = request.signal?.aborted === true;
         const timeoutError = error instanceof Error
           && (error.name === "TimeoutError" || error.name === "AbortError");
@@ -2140,7 +2168,7 @@ export async function callStructuredModel(
       usedAttempts = requestAttempt;
       let response: Response;
       try {
-        response = await fetch(client.endpoint, {
+        response = await modelFetch(client.endpoint, {
           method: "POST",
           headers: structuredModelHeaders(client),
           body: requestBody,
@@ -2152,6 +2180,7 @@ export async function callStructuredModel(
             : AbortSignal.timeout(timeoutUntil(deadlineAt, request.label)),
         });
       } catch (error) {
+        if (error instanceof EndpointRefusedError) throw new ToolExecutionError(error.code, error.message);
         const cancelled = request.signal?.aborted === true;
         const timeoutError = error instanceof Error
           && (error.name === "TimeoutError" || error.name === "AbortError");

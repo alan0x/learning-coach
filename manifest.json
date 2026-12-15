@@ -12,6 +12,7 @@
       "concurrency_class": "exclusive",
       "env": [
         "OLL_PROVIDER",
+        "OLL_ALLOW_LOCAL_LESSON_ENDPOINTS",
         "OCTOS_PROFILE_LLM_PROVIDER",
         "OCTOS_PROFILE_LLM_MODEL",
         "OCTOS_PROFILE_LLM_BASE_URL",
@@ -142,6 +143,7 @@
       "concurrency_class": "exclusive",
       "env": [
         "OLL_PROVIDER",
+        "OLL_ALLOW_LOCAL_LESSON_ENDPOINTS",
         "OCTOS_PROFILE_LLM_PROVIDER",
         "OCTOS_PROFILE_LLM_MODEL",
         "OCTOS_PROFILE_LLM_BASE_URL",
@@ -192,6 +194,7 @@
       "concurrency_class": "exclusive",
       "env": [
         "OLL_PROVIDER",
+        "OLL_ALLOW_LOCAL_LESSON_ENDPOINTS",
         "OCTOS_PROFILE_LLM_PROVIDER",
         "OCTOS_PROFILE_LLM_MODEL",
         "OCTOS_PROFILE_LLM_BASE_URL",
@@ -357,6 +360,7 @@
       "concurrency_class": "safe",
       "env": [
         "OLL_PROVIDER",
+        "OLL_ALLOW_LOCAL_LESSON_ENDPOINTS",
         "OCTOS_PROFILE_LLM_PROVIDER",
         "OCTOS_PROFILE_LLM_MODEL",
         "OCTOS_PROFILE_LLM_BASE_URL",
@@ -404,6 +408,7 @@
       "concurrency_class": "exclusive",
       "env": [
         "OLL_PROVIDER",
+        "OLL_ALLOW_LOCAL_LESSON_ENDPOINTS",
         "OCTOS_PROFILE_LLM_PROVIDER",
         "OCTOS_PROFILE_LLM_MODEL",
         "OCTOS_PROFILE_LLM_BASE_URL",
@@ -469,6 +474,7 @@
       "concurrency_class": "exclusive",
       "env": [
         "OLL_PROVIDER",
+        "OLL_ALLOW_LOCAL_LESSON_ENDPOINTS",
         "OCTOS_PROFILE_LLM_PROVIDER",
         "OCTOS_PROFILE_LLM_MODEL",
         "OCTOS_PROFILE_LLM_BASE_URL",
@@ -526,6 +532,7 @@
       "concurrency_class": "exclusive",
       "env": [
         "OLL_PROVIDER",
+        "OLL_ALLOW_LOCAL_LESSON_ENDPOINTS",
         "OCTOS_PROFILE_LLM_PROVIDER",
         "OCTOS_PROFILE_LLM_MODEL",
         "OCTOS_PROFILE_LLM_BASE_URL",

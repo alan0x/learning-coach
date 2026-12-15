@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "node:http";
 import { resolveLessonModelRoute, createStructuredModelClient, createStructuredModelRouter, callStructuredModel, openAiStrictSchema, profileModelPreset, standardJsonSchema, withoutAddedNulls } from "../main";
+// Fixture servers listen on 127.0.0.1, which Coach refuses unless the service enables local endpoints.
+process.env.OLL_ALLOW_LOCAL_LESSON_ENDPOINTS = "1";
 
 const names = ["OLL_PROVIDER", "OLL_MODEL", "OLL_FALLBACK_PROVIDER", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OLL_OPENAI_SCHEMA_IN_PROMPT", "OLL_OPENAI_REQUEST_OPTIONS", "OLL_OPENAI_STRICT_SCHEMA", "OLL_OPENAI_MAX_TOKENS_FIELD", "OLL_MODEL_REQUEST_ATTEMPTS", "OCTOS_PROFILE_LLM_PROVIDER", "OCTOS_PROFILE_LLM_MODEL", "OCTOS_PROFILE_LLM_API_TYPE", "OCTOS_PROFILE_LLM_BASE_URL", "OCTOS_PROFILE_LLM_API_KEY"];
 async function withEnv(values, run) {

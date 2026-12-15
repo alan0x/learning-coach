@@ -60,9 +60,17 @@ Learn's settings, as chat uses them. There is no separate lesson setting (owner,
   lists both.
 - **Coach picks the protocol by family.**
   - Google and Vertex are native.
-  - Anthropic, or any family whose API type is `anthropic`, is refused with `LESSON_MODEL_UNSUPPORTED`.
+  - Anthropic, or a profile whose API type is anything but `openai` (Anthropic's Messages, OpenAI's Responses,
+    `responses_ws`, `oasp`), is refused with `LESSON_MODEL_UNSUPPORTED`.
   - Every other family takes the OpenAI-compatible route.
-  - Ollama, vLLM and `local` may run without a key; any other family without one gets `LESSON_CREDENTIAL_MISSING`.
+  - Ollama, vLLM and `local` may run without a key, where local endpoints are allowed (below); any other family without
+    one gets `LESSON_CREDENTIAL_MISSING`.
+  - A profile model with no family (Octos could not place its id) is `LESSON_MODEL_NOT_CONFIGURED`; the server's
+    `OLL_PROVIDER` never stands in for the profile's route.
+- **Endpoints (2026-12-15).** Every model request goes over https to a public address, checked when connecting; no
+  redirect is followed; Ollama, vLLM and `local` profiles are refused. All are `LESSON_ENDPOINT_NOT_ALLOWED`. A local
+  install sets `OLL_ALLOW_LOCAL_LESSON_ENDPOINTS=1` in the service's environment; Octos (#4194) does not let a profile
+  set it. See `src/model-endpoint.ts`.
 - **Settings come from `profileModelPreset` in `src/openai-compatible.ts`.** The server's `OLL_OPENAI_*` and
   `OPENAI_*` settings do not apply, and the route log names any that were set.
   - DashScope: thinking off (from the runs above).

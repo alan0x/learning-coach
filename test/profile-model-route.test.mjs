@@ -6,6 +6,8 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { resolveLessonModelRoute, createStructuredModelClient, createStructuredModelRouter, callStructuredModel } from "../main";
+// Fixture servers listen on 127.0.0.1, which Coach refuses unless the service enables local endpoints.
+process.env.OLL_ALLOW_LOCAL_LESSON_ENDPOINTS = "1";
 
 const names = ["OLL_PROVIDER", "OLL_MODEL", "OLL_FALLBACK_PROVIDER", "OLL_HEDGE_DELAY_MS", "GEMINI_API_KEY", "GEMINI_BASE_URL", "OCTOS_PROFILE_LLM_PROVIDER", "OCTOS_PROFILE_LLM_MODEL", "OCTOS_PROFILE_LLM_BASE_URL", "OCTOS_PROFILE_LLM_API_TYPE", "OCTOS_PROFILE_LLM_CONFIG_REVISION", "OLL_MODEL_REQUEST_ATTEMPTS"];
 async function withEnv(values, run) {
