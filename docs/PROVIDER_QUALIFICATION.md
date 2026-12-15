@@ -65,9 +65,9 @@ Learn's settings, as chat uses them. There is no separate lesson setting (owner,
   - Every other family takes the OpenAI-compatible route.
   - Ollama, vLLM and `local` may run without a key, where local endpoints are allowed (below); any other family without
     one gets `LESSON_CREDENTIAL_MISSING`.
-  - A profile model with no family (Octos could not place its id) is `LESSON_MODEL_NOT_CONFIGURED`; the server's
-    `OLL_PROVIDER` never stands in for the profile's route. A profile with no model (Octos then exports only
-    `OCTOS_PROFILE_LLM_CONFIG_REVISION`) takes the server's route.
+  - A profile with no family (no model, or a model id Octos could not place) is `LESSON_MODEL_NOT_CONFIGURED`; the
+    server's `OLL_PROVIDER` never stands in for a profile's route (it serves runs outside a profile).
+  - A profile's Vertex model (`vertex`, `vertex-ai`, `vertexai`) runs only where local endpoints are allowed.
 - **Endpoints (2026-12-15).** Every model request goes over https to a public address, checked when connecting; no
   redirect is followed; Ollama, vLLM and `local` profiles are refused. All are `LESSON_ENDPOINT_NOT_ALLOWED`. A local
   install sets `OLL_ALLOW_LOCAL_LESSON_ENDPOINTS=1` in the service's environment; Octos (#4194) does not let a profile

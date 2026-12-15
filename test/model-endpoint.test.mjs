@@ -148,9 +148,21 @@ test("a profile route never falls back to the server's provider, and speaks only
     return true;
   });
   assert.throws(() => route({ OCTOS_PROFILE_LLM_CONFIG_REVISION: "r1", OCTOS_PROFILE_LLM_BASE_URL: "https://x.example/v1" }), { code: "LESSON_MODEL_NOT_CONFIGURED" });
-  // No profile route at all: the server's own. Octos exports the revision for every profile, one without a model too.
+  // Outside a profile (the CLI, evaluations): the server's own. A profile with no model (Octos exports only its
+  // revision) is refused, not sent on the server's route (owner ruling 2026-12-15).
   assert.equal(route({ OLL_PROVIDER: "gemini" }).source, "env");
-  assert.equal(route({ OLL_PROVIDER: "gemini", OCTOS_PROFILE_LLM_CONFIG_REVISION: "r1" }).source, "env");
+  assert.throws(() => route({ OLL_PROVIDER: "gemini", OCTOS_PROFILE_LLM_CONFIG_REVISION: "r1" }), { code: "LESSON_MODEL_NOT_CONFIGURED" });
+  // A profile's Vertex model, under any of its names, only where local endpoints are allowed; the server's own
+  // Vertex route (the default outside a profile) is unchanged.
+  for (const family of ["vertex", "Vertex-AI", "vertexai"]) {
+    assert.throws(() => route({ OCTOS_PROFILE_LLM_PROVIDER: family, OCTOS_PROFILE_LLM_MODEL: "gemini-x" }), (error) => {
+      assert.equal(error.code, "LESSON_MODEL_UNSUPPORTED");
+      assert.match(error.message, /OLL_ALLOW_LOCAL_LESSON_ENDPOINTS=1/u);
+      return true;
+    });
+    assert.equal(route({ OCTOS_PROFILE_LLM_PROVIDER: family, OCTOS_PROFILE_LLM_MODEL: "gemini-x", OLL_ALLOW_LOCAL_LESSON_ENDPOINTS: "1" }).provider, "vertex");
+  }
+  assert.equal(route({}).provider, "vertex");
   for (const apiType of ["responses", "responses_ws", "oasp", "anthropic", "something-new"]) {
     assert.throws(() => route({ OCTOS_PROFILE_LLM_PROVIDER: "openai", OCTOS_PROFILE_LLM_MODEL: "gpt-x", OCTOS_PROFILE_LLM_API_TYPE: apiType }), (error) => {
       assert.equal(error.code, "LESSON_MODEL_UNSUPPORTED");

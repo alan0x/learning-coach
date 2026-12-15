@@ -51,7 +51,10 @@ test("missing model, unsupported families and credentials have specific errors",
     assert.throws(() => resolveLessonModelRoute({ OLL_PROVIDER: family }), { code: "LESSON_MODEL_UNSUPPORTED" });
   }
   assert.throws(() => resolveLessonModelRoute(profile({ OCTOS_PROFILE_LLM_PROVIDER: "anthropic" })), e => e.code === "LESSON_MODEL_UNSUPPORTED" && e.message.includes("anthropic"));
-  for (const family of ["google", "gemini", "vertex", "vertex-ai", "vertexai"]) assert.ok(resolveLessonModelRoute(profile({ OCTOS_PROFILE_LLM_PROVIDER: family })));
+  // A profile's Vertex model needs the local switch (refused without it: test/model-endpoint.test.mjs).
+  for (const family of ["google", "gemini", "vertex", "vertex-ai", "vertexai"]) {
+    assert.ok(resolveLessonModelRoute(profile({ OCTOS_PROFILE_LLM_PROVIDER: family, OLL_ALLOW_LOCAL_LESSON_ENDPOINTS: "1" })));
+  }
   await withEnv(profile(), async () => assert.rejects(createStructuredModelClient(), { code: "LESSON_CREDENTIAL_MISSING" }));
   await withEnv(profile({ GEMINI_API_KEY: "fixture-key", OCTOS_PROFILE_LLM_API_TYPE: "responses" }), async () => assert.rejects(createStructuredModelClient(), { code: "LESSON_MODEL_UNSUPPORTED" }));
   assert.equal(resolveLessonModelRoute({}).provider, "vertex");

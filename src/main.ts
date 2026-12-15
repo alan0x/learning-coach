@@ -1104,11 +1104,12 @@ const PROFILE_FAMILIES_WITHOUT_LESSON_ROUTE = new Set(["anthropic"]);
 
 export function resolveLessonModelRoute(env: NodeJS.ProcessEnv = process.env): LessonModelRoute {
   const profileFamily = env.OCTOS_PROFILE_LLM_PROVIDER?.trim();
-  // Octos names the profile's model without a family when it cannot tell the family from the model id. That is
-  // still the profile's route: the server's own OLL_PROVIDER would send the lesson somewhere the user did not choose.
-  // The config revision alone names no route: Octos exports it for every profile, one with no model too.
+  // A lesson that runs for a profile follows the profile's route: Octos exports the profile's config revision for
+  // every profile, and the model and family when it can tell them. A profile with no model, or one whose family Octos
+  // cannot tell from the model id, has no route; the server's own OLL_PROVIDER would send the lesson somewhere the user
+  // did not choose (owner ruling 2026-12-15). OLL_PROVIDER is for runs outside a profile (the CLI, evaluations).
   const profileRoute = Object.entries(env)
-    .filter(([name, value]) => name.startsWith("OCTOS_PROFILE_LLM_") && name !== "OCTOS_PROFILE_LLM_CONFIG_REVISION" && value?.trim())
+    .filter(([name, value]) => name.startsWith("OCTOS_PROFILE_LLM_") && value?.trim())
     .map(([name]) => name);
   if (!profileFamily && profileRoute.length) {
     throw new ToolExecutionError("LESSON_MODEL_NOT_CONFIGURED",
@@ -1128,6 +1129,12 @@ export function resolveLessonModelRoute(env: NodeJS.ProcessEnv = process.env): L
     : "openai-compatible";
   if (!provider) {
     throw new ToolExecutionError("LESSON_MODEL_UNSUPPORTED", `Unsupported lesson model family: ${family}${apiType && source === "profile" ? ` (API type ${apiType})` : ""}`);
+  }
+  // A profile's Vertex route (vertex, vertex-ai, vertexai) needs a service account on the host, which a public server
+  // does not lend to its users' profiles; a local install allows it with the local switch.
+  if (source === "profile" && provider === "vertex" && !localEndpointsAllowed(env)) {
+    throw new ToolExecutionError("LESSON_MODEL_UNSUPPORTED",
+      `This server does not run lessons on a profile's Vertex model (${family}); a local install sets ${LOCAL_ENDPOINTS_SWITCH}=1`);
   }
   const model = source === "profile"
     ? env.OCTOS_PROFILE_LLM_MODEL?.trim()

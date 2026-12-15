@@ -25097,7 +25097,7 @@ function apiKeyClientLimits() {
 var PROFILE_FAMILIES_WITHOUT_LESSON_ROUTE = /* @__PURE__ */ new Set(["anthropic"]);
 function resolveLessonModelRoute(env = process.env) {
   const profileFamily = env.OCTOS_PROFILE_LLM_PROVIDER?.trim();
-  const profileRoute = Object.entries(env).filter(([name, value]) => name.startsWith("OCTOS_PROFILE_LLM_") && name !== "OCTOS_PROFILE_LLM_CONFIG_REVISION" && value?.trim()).map(([name]) => name);
+  const profileRoute = Object.entries(env).filter(([name, value]) => name.startsWith("OCTOS_PROFILE_LLM_") && value?.trim()).map(([name]) => name);
   if (!profileFamily && profileRoute.length) {
     throw new ToolExecutionError(
       "LESSON_MODEL_NOT_CONFIGURED",
@@ -25111,6 +25111,12 @@ function resolveLessonModelRoute(env = process.env) {
   const provider = normalized === "google" || normalized === "gemini" ? "gemini" : ["vertex", "vertex-ai", "vertexai"].includes(normalized) ? "vertex" : source === "env" ? normalized === "openai-compatible" ? "openai-compatible" : void 0 : PROFILE_FAMILIES_WITHOUT_LESSON_ROUTE.has(normalized) || apiType && apiType !== "openai" ? void 0 : "openai-compatible";
   if (!provider) {
     throw new ToolExecutionError("LESSON_MODEL_UNSUPPORTED", `Unsupported lesson model family: ${family}${apiType && source === "profile" ? ` (API type ${apiType})` : ""}`);
+  }
+  if (source === "profile" && provider === "vertex" && !localEndpointsAllowed(env)) {
+    throw new ToolExecutionError(
+      "LESSON_MODEL_UNSUPPORTED",
+      `This server does not run lessons on a profile's Vertex model (${family}); a local install sets ${LOCAL_ENDPOINTS_SWITCH}=1`
+    );
   }
   const model = source === "profile" ? env.OCTOS_PROFILE_LLM_MODEL?.trim() : env.OLL_MODEL?.trim() || DEFAULT_MODEL;
   if (!model) {
