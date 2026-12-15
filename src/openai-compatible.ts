@@ -64,7 +64,8 @@ export function parseOpenAiCompatibleRequestOptions(raw: string | undefined, lab
  * property is listed in `required`, and every object sets `additionalProperties: false`. An optional field is written as
  * a required one that may be null. This turns a standard schema (from `standardJsonSchema`) into that form; Coach's
  * schema itself is unchanged. `withoutAddedNulls` removes the nulls this lets the model write, so Coach reads the reply
- * as it would read Gemini's. Nesting is not changed: Coach's deepest path is 9 objects, inside OpenAI's limit of 10.
+ * as it would read Gemini's. Nesting is not changed: Coach's deepest path is 10 objects (0.48.0, the figure's point labels), at OpenAI's limit of 10;
+ * 13 levels when arrays count, which OpenAI's guide does not settle.
  */
 export function openAiStrictSchema(node: Json): Json {
   if (Array.isArray(node)) return node.map(openAiStrictSchema);
@@ -112,8 +113,14 @@ export function withoutAddedNulls(value: unknown, schema: Json, defs?: Record<st
   }
   if (Array.isArray(node.anyOf)) {
     if (value === null) return value;
-    const branch = (node.anyOf as Json[]).find((candidate) => shapeMatches(value, candidate, scope));
-    return branch === undefined ? value : withoutAddedNulls(value, branch, scope);
+    // The branch the value was written to: one that admits it (`branchAdmits`). When none does, or several do and
+    // would take back different nulls, the value is left as written for Coach's validator to judge.
+    const results = (node.anyOf as Json[])
+      .filter((candidate) => branchAdmits(value, candidate, scope))
+      .map((candidate) => withoutAddedNulls(value, candidate, scope));
+    if (!results.length) return value;
+    const first = JSON.stringify(results[0]);
+    return results.every((result) => JSON.stringify(result) === first) ? results[0] : value;
   }
   if (Array.isArray(value)) return node.items === undefined ? value : value.map((item) => withoutAddedNulls(item, node.items as Json, scope));
   if (!value || typeof value !== "object" || !node.properties || typeof node.properties !== "object") return value;
@@ -134,14 +141,46 @@ function resolveRef(schema: Json, defs?: Record<string, Json>): Json {
   return typeof ref === "string" ? defs?.[ref.replace(/^#\/(?:\$defs|definitions)\//u, "")] ?? schema : schema;
 }
 
-function shapeMatches(value: unknown, schema: Json, defs?: Record<string, Json>): boolean {
+/** Whether `value` has the schema's kind, and its enum or const value when it names one (not looking inside). */
+function kindMatches(value: unknown, schema: Json, defs?: Record<string, Json>): boolean {
   const node = resolveRef(schema, defs);
   if (!node || typeof node !== "object" || Array.isArray(node)) return true;
-  const { type, properties, items, enum: choices } = node as Record<string, unknown>;
+  const { type, properties, items, enum: choices, anyOf } = node as Record<string, unknown>;
+  if (Array.isArray(anyOf)) return (anyOf as Json[]).some((branch) => kindMatches(value, branch, defs));
   if (Array.isArray(choices)) return choices.some((choice) => choice === value);
+  if ("const" in node) return (node as Record<string, unknown>).const === value;
   const kind = value === null ? "null" : Array.isArray(value) ? "array" : Number.isInteger(value) ? "integer" : typeof value;
   const types = Array.isArray(type) ? type as string[] : typeof type === "string" ? [type] : properties ? ["object"] : items ? ["array"] : [];
   return !types.length || types.includes(kind) || (kind === "integer" && types.includes("number"));
+}
+
+/**
+ * Whether `value` can have been written to this branch of an `anyOf`: its kind; and for an object, every property the
+ * branch requires (present, and not null unless the branch allows it), no property a closed branch does not list, and
+ * each present value's kind, enum and const. A null in an optional property is what the strict schema added, so it
+ * decides nothing. Object branches told apart only by deeper content are not separated here: `withoutAddedNulls` then
+ * keeps the value as written unless every such branch takes back the same nulls.
+ */
+function branchAdmits(value: unknown, schema: Json, defs?: Record<string, Json>): boolean {
+  const node = resolveRef(schema, defs);
+  if (!node || typeof node !== "object" || Array.isArray(node)) return true;
+  if (!kindMatches(value, node, defs)) return false;
+  const { properties, required, additionalProperties } = node as Record<string, unknown>;
+  if (!value || typeof value !== "object" || Array.isArray(value) || !properties || typeof properties !== "object") return true;
+  const fields = value as Record<string, unknown>;
+  const listed = properties as Record<string, Json>;
+  for (const name of Array.isArray(required) ? required as string[] : []) {
+    if (!(name in fields)) return false;
+    if (fields[name] === null && !admitsNull(resolveRef(listed[name], defs))) return false;
+  }
+  for (const [key, item] of Object.entries(fields)) {
+    if (listed[key] === undefined) {
+      if (additionalProperties === false) return false;
+      continue;
+    }
+    if (item !== null && !kindMatches(item, listed[key], defs)) return false;
+  }
+  return true;
 }
 
 /** A reply's text with `withoutAddedNulls` applied; text that does not parse is returned as it is, for Coach to judge. */
@@ -190,8 +229,9 @@ export function openAiCompatibleRequestBody(input: OpenAiCompatibleRequestInput)
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
     ...Object.fromEntries(options.filter(([, value]) => value !== null)),
     [input.maxTokensField ?? "max_tokens"]: input.maxTokens,
+    // `strict: true` is OpenAI's promise that the schema is in its strict form: sent only when it is.
     response_format: schema
-      ? { type: "json_schema", json_schema: { name: "reply", strict: true, schema } }
+      ? { type: "json_schema", json_schema: { name: "reply", ...(input.strictSchema ? { strict: true } : {}), schema } }
       : { type: "json_object" },
     stream: true,
     stream_options: { include_usage: true },

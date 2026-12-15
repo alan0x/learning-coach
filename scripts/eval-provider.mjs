@@ -72,7 +72,8 @@ const normalizeLatex = (text) => String(text ?? "")
   .replace(/=\?$/u, "");
 
 /** Each expectation the case states, checked against the tool's structured output. */
-export function checkExpectations(expect, result) {
+/** A case's checkable results; `lesson` is the compiled lesson, when the case asks about its tasks. */
+export function checkExpectations(expect, result, lesson) {
   if (!expect) return [];
   const meta = result?.structured_metadata ?? {};
   const failures = [];
@@ -88,6 +89,10 @@ export function checkExpectations(expect, result) {
   }
   if (expect.ink_latex && normalizeLatex(meta.teach_ink_to_math?.latex) !== normalizeLatex(expect.ink_latex)) {
     failures.push(`ink latex ${meta.teach_ink_to_math?.latex} (expected ${expect.ink_latex})`);
+  }
+  // Track C (OLL decision 0044): a practice task that asks for the card's own answer, typed after the card opens.
+  if (expect.component_answer_task && !lesson?.lesson?.tasks?.some((task) => task.completion?.kind === "component_answer")) {
+    failures.push("no practice task asks for the card's own answer (component_answer)");
   }
   return failures;
 }
@@ -111,14 +116,15 @@ export async function caseRow(testCase, dir, elapsedMs, exitCode) {
   const scope = events.find((each) => each.stage === "lesson-plan-generation" && each.status === "started")?.component_scope;
   const offered = testCase.component ? scope?.picked?.some((each) => lineOf(each.component) === testCase.component) ?? false : undefined;
   const lesson = await lessonFile(dir);
+  const lessonValue = lesson ? JSON.parse(await readFile(lesson, "utf8")) : undefined;
   const cut = [
-    ...(lesson ? cutNarration(JSON.parse(await readFile(lesson, "utf8"))) : []),
+    ...(lessonValue ? cutNarration(lessonValue) : []),
     ...(typeof result?.structured_metadata?.learner_response === "string" ? cutNarration({ learner_response: result.structured_metadata.learner_response }) : []),
   ];
   // A lesson request expects a lesson unless its case says otherwise: Coach may answer a failed reading with its own
   // clarify (IM-08 in the first Qwen run), which is a success of the tool but no lesson for the learner.
   const expect = testCase.tool === "oll_generate_lesson" ? { lesson_disposition: "lesson", ...testCase.expect } : testCase.expect;
-  const expectationFailures = result?.success ? checkExpectations(expect, result) : [];
+  const expectationFailures = result?.success ? checkExpectations(expect, result, lessonValue) : [];
   return {
     id: testCase.id,
     group: testCase.group,

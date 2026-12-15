@@ -967,7 +967,35 @@ function structuredModelRequestBody(
   });
 }
 
+/**
+ * The credentials this invocation sends to a model. A provider may echo one back (an error body naming the key it
+ * refused, a stream's abort message), and nothing Coach writes may carry it: stderr, the generation trace and the tool
+ * result are each passed through `withoutSecrets` as they are written. A value shorter than 8 characters is not held
+ * (a local server's placeholder such as vLLM's `EMPTY`), so ordinary words are never replaced.
+ */
+const heldSecrets = new Set<string>();
+
+function holdSecret(value: string | undefined): void {
+  const secret = value?.trim();
+  if (!secret || secret.length < 8) return;
+  heldSecrets.add(secret);
+  // The same value inside a JSON string, where a quote or backslash in it is escaped.
+  heldSecrets.add(JSON.stringify(secret).slice(1, -1));
+}
+
+/** `text` with every credential this invocation holds replaced by `[redacted]`. */
+export function withoutSecrets(text: string): string {
+  let out = text;
+  for (const secret of heldSecrets) if (out.includes(secret)) out = out.split(secret).join("[redacted]");
+  return out;
+}
+
+function writeStderr(text: string): void {
+  process.stderr.write(withoutSecrets(text));
+}
+
 function structuredModelHeaders(client: StructuredModelClient): Record<string, string> {
+  holdSecret("accessToken" in client ? client.accessToken : client.apiKey);
   if ("accessToken" in client) {
     return {
       authorization: `Bearer ${client.accessToken}`,
@@ -1531,13 +1559,13 @@ function stageLog(payload: Record<string, unknown>): void {
     recorded_at: new Date(recordedAtEpochMs).toISOString(),
     recorded_at_epoch_ms: recordedAtEpochMs,
   };
-  process.stderr.write(`learning-coach: ${JSON.stringify(entry)}\n`);
+  writeStderr(`learning-coach: ${JSON.stringify(entry)}\n`);
   if (!trace) return;
   try {
-    appendFileSync(trace.path, `${JSON.stringify(entry)}\n`, "utf8");
+    appendFileSync(trace.path, withoutSecrets(`${JSON.stringify(entry)}\n`), "utf8");
   } catch (error) {
     const failureRecordedAtEpochMs = Date.now();
-    process.stderr.write(`learning-coach: ${JSON.stringify({
+    writeStderr(`learning-coach: ${JSON.stringify({
       schema: LEARN_TRACE_SCHEMA,
       source: "learning-coach",
       trace_id: trace.turnId,
@@ -1955,7 +1983,7 @@ async function callStreamingBootstrapModel(
       });
       if (process.env.OLL_DEBUG_GENERATION === "1") {
         // The streamed reply, as the non-streaming path logs its payload (evaluation harnesses keep these).
-        process.stderr.write(frameRawReply({ provider, label: request.label, kind: "content", body: result.content }));
+        writeStderr(frameRawReply({ provider, label: request.label, kind: "content", body: result.content }));
       }
       return result.content;
     }
@@ -2162,7 +2190,7 @@ export async function callStructuredModel(
       throw new Error(`${providerName} returned a non-JSON API response: ${(error as Error).message}`);
     }
     if (process.env.OLL_DEBUG_GENERATION === "1") {
-      process.stderr.write(frameRawReply({ provider: providerName, label: request.label, kind: "payload", body: payload }));
+      writeStderr(frameRawReply({ provider: providerName, label: request.label, kind: "payload", body: payload }));
     }
     const replyText = geminiResponseContent(payload, provider);
     // OpenAI's strict mode lets the model write null for an optional field; Coach reads absent fields, as from Gemini.
@@ -2953,11 +2981,11 @@ function safeError(error: unknown): string {
 }
 
 function emit(payload: Record<string, unknown>): void {
-  process.stdout.write(`${JSON.stringify(payload)}\n`);
+  process.stdout.write(withoutSecrets(`${JSON.stringify(payload)}\n`));
 }
 
 function emitArtifactProgress(path: string, kind: string, message: string): void {
-  process.stderr.write(`${JSON.stringify({ type: "artifact", path, kind, message })}\n`);
+  writeStderr(`${JSON.stringify({ type: "artifact", path, kind, message })}\n`);
 }
 
 /** Background topic analysis: the result (or why there is none) goes straight
@@ -3294,7 +3322,7 @@ async function main(): Promise<void> {
             ? "SELECTION_ENHANCEMENT_FAILED"
             : "LESSON_GENERATION_FAILED",
     });
-    process.stderr.write(`learning-coach: ${message}\n`);
+    writeStderr(`learning-coach: ${message}\n`);
     const terminalForTurn = invokedTool === TOOL_NAME;
     const errorCode = error instanceof ToolExecutionError
       ? error.code

@@ -88,7 +88,8 @@ test("the request carries Coach's prompt and schema in standard JSON Schema, sho
       },
       required: ["course", "nullable"],
     };
-    assert.deepEqual(body.response_format, { type: "json_schema", json_schema: { name: "reply", strict: true, schema: standard } });
+    // Not OpenAI's strict form, so not marked strict.
+    assert.deepEqual(body.response_format, { type: "json_schema", json_schema: { name: "reply", schema: standard } });
     const [system, user] = body.messages;
     assert.equal(system.role, "system");
     assert.ok(system.content.startsWith("Write the lesson.\n\nWrite the JSON reply compactly"));
@@ -287,6 +288,7 @@ test("OpenAI's own API: strict schema, max_completion_tokens, no temperature; th
     assert.equal(body.max_tokens, undefined);
     assert.equal(typeof body.max_completion_tokens, "number");
     assert.equal(body.reasoning_effort, "low");
+    assert.equal(body.response_format.json_schema.strict, true);
     assert.deepEqual(body.response_format.json_schema.schema.required, ["course", "nullable"]);
     assert.deepEqual(strictViolations(body.response_format.json_schema.schema), []);
     assert.match(body.messages[0].content, /"required":\["title","subtitle"\]/u);

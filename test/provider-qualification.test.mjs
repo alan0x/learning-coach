@@ -75,6 +75,10 @@ test("expectations: disposition, classification, review statuses and LaTeX", () 
   assert.deepEqual(checkExpectations({ ink_latex: "\\frac{3}{4}+\\frac{1}{6}" }, { structured_metadata: { teach_ink_to_math: { latex: "3/4 + 1/6 = ?" } } }), []);
   assert.equal(checkExpectations({ ink_latex: "\\frac{3}{4}+\\frac{1}{6}" }, { structured_metadata: { teach_ink_to_math: { latex: "3/4 + 1/5" } } }).length, 1);
   assert.deepEqual(checkExpectations({ selection_kind: "math" }, { structured_metadata: { selection_classification: { kind: "text" } } }), ["selection kind text (expected math)"]);
+  const task = (kind) => ({ lesson: { tasks: [{ completion: { kind } }] } });
+  assert.deepEqual(checkExpectations({ component_answer_task: true }, ok, task("component_answer")), []);
+  assert.equal(checkExpectations({ component_answer_task: true }, ok, task("numeric_answer")).length, 1);
+  assert.equal(checkExpectations({ component_answer_task: true }, ok, undefined).length, 1);
 });
 
 test("summary: a case whose component was not offered is the case's fault, not the model's", () => {

@@ -38,8 +38,14 @@ OpenAI's strict mode, checked offline on 2026-12-11:
 - **After:** all 14 meet the rules, and the test suite checks Coach's first lesson schema the same way.
 - **Live check:** with the translation on, qwen3.8-flash passed those 10 cases. The model wrote null in optional fields
   (`sets`, `points`, `choice`, …), and Coach's validator rejected nothing.
-- **Open:** the deepest path is 9 nested objects, or 12 levels if array levels count. OpenAI allows 10, and its guide does not say
-  which it counts. The first real OpenAI call will show it.
+- **Open:** on 0.48.0 (measured 2026-12-15 over 178 distinct schemas) the deepest path is 10 nested objects (the
+  figure's point labels), at OpenAI's limit of 10, or 13 levels if array levels count (48 schemas exceed 10 that way).
+  OpenAI's guide does not say which it counts. The first real OpenAI call will show it.
+- **Strict marking:** `strict: true` goes with the strict schema only. Without `OLL_OPENAI_STRICT_SCHEMA=1` the schema is
+  sent unmarked (until 2026-12-15 every schema request was marked strict; the runs below were made that way).
+- **Taking the nulls back:** inside an `anyOf`, against the branch that admits the value (required properties, a closed
+  branch's property list, each present value's kind, enum and const); a value no branch or several conflicting branches
+  admit is left as written.
 
 Each row comes from the 2026-12-10/11 test of a self-hosted Qwen4-35B-A3B. That test's harness and results are kept
 outside the repos, in `OctosLearn/qwen-eval-2026-12-10/`.
@@ -60,12 +66,12 @@ Not done yet:
 
 ## The suite
 
-`eval/provider-qualification-cases.json` (91 cases; `core` is 42 of them):
+`eval/provider-qualification-cases.json` (101 cases; `core` is 42 of them):
 
 | group | what | cases |
 |---|---|---|
 | legacy-component | every legacy recipe line Coach offers (function plot, unit circle, rearrangements, surfaces, place-value cards, figure, …), with the Jev score an ideal selector gives | 29 |
-| route-b-component | every route B line (data charts, counters, tape and ratio, fractions, number lines, clocks, coins, measuring tools) | 26 |
+| route-b-component | every route B line (data charts, counters, tape and ratio, fractions, number lines, clocks, coins, measuring tools, area and algebra, probability and sets), and two Track C cases that expect a practice task asking for the card's own answer | 36 |
 | board-writing | four subjects, both languages, no component | 12 |
 | image-lesson | camera frames and ink selections, including an unreadable page that must be answered with clarify | 10 |
 | selection | classify and enhance a board selection | 7 |

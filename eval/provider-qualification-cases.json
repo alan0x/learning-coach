@@ -2011,6 +2011,232 @@
    "expect": {
     "ink_latex": "\\frac{3}{4}+\\frac{1}{6}"
    }
+  },
+  {
+   "id": "RB-area_model",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-15",
+   "component": "area_model",
+   "input": {
+    "learner_request": "Use an area model to multiply 23 × 14.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "area_model": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-fraction_product",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-15",
+   "component": "fraction_product",
+   "input": {
+    "learner_request": "用面积图解释 2/3 × 3/4 等于多少。",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "fraction_product": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-algebra_tiles",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-15",
+   "component": "algebra_tiles",
+   "input": {
+    "learner_request": "Use algebra tiles to simplify (2x + 3) + (x − 1).",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "algebra_tiles": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-balance",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-15",
+   "component": "balance",
+   "input": {
+    "learner_request": "用天平解方程 3x + 2 = 11。",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "balance": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-chance",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-15",
+   "component": "chance",
+   "input": {
+    "learner_request": "What is the probability of rolling a number greater than 4 on a fair six-sided die?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "chance": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-sample_space",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-15",
+   "component": "sample_space",
+   "input": {
+    "learner_request": "列出同时抛两枚硬币的所有可能结果，两枚都是正面的概率是多少？",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "sample_space": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-venn",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-15",
+   "component": "venn",
+   "input": {
+    "learner_request": "In a class of 30, 18 play soccer, 12 play basketball and 5 play both. How many play neither?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "venn": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "RB-two_way",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-15",
+   "component": "two_way",
+   "input": {
+    "learner_request": "In a survey of 50 students, 28 have a pet and 15 of those are girls; 12 of the 22 without a pet are girls. What is the probability that a pet owner is a girl?",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "two_way": 0.9,
+     "none": 0.05
+    }
+   }
+  },
+  {
+   "id": "TC-ten_frame-ask",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-15",
+   "component": "ten_frame",
+   "input": {
+    "learner_request": "Teach 8 take away 3 on a ten frame, then give me practice where I work out myself how many are left.",
+    "request_source": "self_contained",
+    "language": "en-US",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "ten_frame": 0.9,
+     "none": 0.05
+    }
+   },
+   "expect": {
+    "component_answer_task": true
+   }
+  },
+  {
+   "id": "TC-fraction_parts-ask",
+   "group": "route-b-component",
+   "tier": "full",
+   "tool": "oll_generate_lesson",
+   "source": "new 2026-12-15",
+   "component": "fraction_parts",
+   "input": {
+    "learner_request": "用分数图讲 3 个披萨每个切成 4 份一共是几个四分之一，课后给我练习，让我自己写出这个分数。",
+    "request_source": "self_contained",
+    "language": "zh-CN",
+    "plugins": [
+     "math"
+    ],
+    "plugin_source": "jev",
+    "plugin_confidence": 0.9,
+    "component_scores": {
+     "fraction_parts": 0.9,
+     "none": 0.05
+    }
+   },
+   "expect": {
+    "component_answer_task": true
+   }
   }
  ]
 }
