@@ -1,8 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.48.0 - 2026-12-15
 
-- **Held-back answers and practice openings on the Track C pilots** (OLL decision 0044, owner rulings 2026-12-14; pinned to OLL 9dc2d94, OLL #183 draft). Draft, unmerged; no paid call yet.
+- **Release 0.48.0: Track C, held-back answers on the pilot cards** (OLL decision 0044; OLL #183, merged as 9aa5979; pinned to OLL 9aa5979; Learn #317). Shipped locally; no public deploy.
+  - **Paid checks on dev-probes:**
+    - Run 2 passed 2/4: K2N-08 and K2N-20.
+    - Run 3, after the owner's 1a ruling, passed 2/2: FR-05 and FR-06. Each kept a prompt-consistent `fraction_parts` answer that rendered cleanly at 1366 and 1920.
+    - Each pass is one sample; it does not show that every card binds.
+  - **Deferred by the owner:** the FR-05 target wording, the two generic feedback strings, FR-06's extra `none` (4/12), part answers (2a), and a typed question's optional `opens_with`.
+
+- **Held-back answers and practice openings on the Track C pilots** (OLL decision 0044, owner rulings 2026-12-14 and 2026-12-15).
   - **Per-card practice branches:** a card whose component declares answers (`ten_frame`, `fraction_parts`) has its own target branch and `ask` branch in `component_activities`, each with `opens_with`: the question's numbers, that card's own number addresses as `sets` writes them (no switch or choice: they change no fact), one flat branch, so no anyOf sits inside another (none does on main either). `ask` lists only that card's answers. A card that holds nothing back keeps the single target object, so every other request is byte-identical (32 of 32 non-pilot cards, later section and practice requests).
   - **Compile:** `opens_with` becomes OLL's opening (`componentPracticeStart`, one state); `ask` becomes a `component_answer` task anchored on its card, checked by OLL's `componentAnswerStart` where it opens. One OLL cannot take is left out alone, recorded (`component_opening`, `component_answer_fact`, `component_answer_not_on_card`). No model hint on either.
   - **A task left out mid-chain** leaves out the later practice tasks on the same card, asks and targets (`component_answer_after_dropped`, `component_target_after_dropped`; OLL 0044 item 4, owner ruling 2026-12-15): they would open on a state their words did not assume. It applies only on a card that holds answers back, and only to a dropped task that would have moved the card (see the marking rule below).
