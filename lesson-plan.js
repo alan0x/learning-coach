@@ -42240,7 +42240,7 @@ function compileLessonPlan(value2, options = {}) {
           } catch {
           }
           if (moves) cardsWithDroppedPractice.add(entry.alias);
-          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)${moves ? "; its opening would have moved the card, so later tasks on it are left out" : ""}` });
+          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)${moves ? "; its opening would have moved the card, so later questions on it are left out" : ""}` });
           return;
         }
         const before = tasks.length;

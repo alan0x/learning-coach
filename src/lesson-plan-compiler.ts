@@ -1309,8 +1309,9 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           return;
         }
         // A question already asked on this card where it opens the same: left out, recorded. If its opening would have
-        // moved the card (owner 2026-12-15: 1/2, 1/3, 1/2 again, then a recut), the card is marked, so a later task on it
-        // is not read on a state its words did not assume; one opening where the card already is leaves it unmarked.
+        // moved the card (owner 2026-12-15: 1/2, 1/3, 1/2 again, then a recut), the card is marked, so a later question on
+        // it is not read on a state its words did not assume (a target's own check reads the mark as before: not at all);
+        // one opening where the card already is leaves it unmarked.
         const answerKey = JSON.stringify([entry.alias, activity.ask, openedState(opened.card)]);
         if (keptAnswers.has(answerKey)) {
           // Compared on the card's numbers: the switches its answers hide are off in any box, not where the card stands.
@@ -1319,7 +1320,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           let moves = true;
           try { moves = numbers(componentPracticeStart(entry.card, earlier)) !== numbers(opened.card); } catch { /* unreadable: marked */ }
           if (moves) cardsWithDroppedPractice.add(entry.alias);
-          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)${moves ? "; its opening would have moved the card, so later tasks on it are left out" : ""}` });
+          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)${moves ? "; its opening would have moved the card, so later questions on it are left out" : ""}` });
           return;
         }
         const before = tasks.length;
