@@ -1130,6 +1130,9 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
    * answer on such a card would be read on a state its words did not assume, so it is left out too, recorded.
    */
   const cardsWithDroppedPractice = new Set<string>();
+  // Each held-back answer kept, by its card, its answer and the card's state where it opens (owner 2026-12-15, A): the same
+  // question written twice (an ask and a typed question naming the card's answer) is kept once.
+  const keptAnswers = new Set<string>();
   /**
    * A card practice's opening as OLL takes it (decision 0044): each number in the field its parameter's type names, read
    * as a set's value is. One the card's component does not take leaves the task out, recorded, with the reason.
@@ -1287,10 +1290,18 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         const opening = openingOf(entry.capability, activity.opens_with as unknown as Record<string, unknown>[] | undefined);
         if (typeof opening === "string") { leaveOut("component_opening", opening); return; }
         const earlier = componentTargets.get(entry.alias) ?? [];
-        try { componentAnswerStart(entry.card, earlier, opening, activity.ask); }
+        let opened: ReturnType<typeof componentAnswerStart>;
+        try { opened = componentAnswerStart(entry.card, earlier, opening, activity.ask); }
         catch (error) {
           const path = (error as { path?: unknown }).path;
           leaveOut(typeof path === "string" && path.startsWith("fact") ? "component_answer_fact" : "component_opening", (error as Error).message);
+          return;
+        }
+        // A question already asked on this card where it opens the same: left out, recorded. The card is where it was, so
+        // nothing after it changes (its card is not marked).
+        const answerKey = JSON.stringify([entry.alias, activity.ask, opened.card.args]);
+        if (keptAnswers.has(answerKey)) {
+          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)` });
           return;
         }
         const before = tasks.length;
@@ -1302,6 +1313,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           completion: { kind: "component_answer", node: entry.alias, fact: activity.ask },
         } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
         if (tasks.length === before && opening) cardsWithDroppedPractice.add(entry.alias);
+        if (tasks.length > before) keptAnswers.add(answerKey);
         if (tasks.length > before && opening) componentTargets.set(entry.alias, [...earlier, { opens_with: opening }]);
         return;
       }

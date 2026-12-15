@@ -6,6 +6,24 @@
   - **Per-card practice branches:** a card whose component declares answers (`ten_frame`, `fraction_parts`) has its own target branch and `ask` branch in `component_activities`, each with `opens_with`: the question's numbers, that card's own number addresses as `sets` writes them (no switch or choice: they change no fact), one flat branch, so no anyOf sits inside another (none does on main either). `ask` lists only that card's answers. A card that holds nothing back keeps the single target object, so every other request is byte-identical (32 of 32 non-pilot cards, later section and practice requests).
   - **Compile:** `opens_with` becomes OLL's opening (`componentPracticeStart`, one state); `ask` becomes a `component_answer` task anchored on its card, checked by OLL's `componentAnswerStart` where it opens. One OLL cannot take is left out alone, recorded (`component_opening`, `component_answer_fact`, `component_answer_not_on_card`). No model hint on either.
   - **A task left out mid-chain** leaves out a later `ask` on the same card (`component_answer_after_dropped`, OLL 0044 item 4): it would be read on a state its words did not assume. Only a dropped target, or a dropped `ask` with an opening, counts: an `ask` without one leaves the card where it was.
+  - **A typed question can name a card's held-back answer** (owner 2026-12-15, A, after the paid run's FR-05 and FR-06
+    wrote their typed fraction in `answer_activities`, off the card).
+    - **The selector:** where a request states a card that holds answers back, each `answer_activities` item says which
+      answer it asks: one flat, required `card_answer` enum of that request's own `"<course visual>:<answer>"` values
+      plus `none`. It may also write `opens_with`, one flat entry over those cards' opening numbers.
+    - **Routing:** an item naming a card answer is that card's `ask`, after the card's practice. It is read before any
+      typed-question check, so the model's `answer`, `check`, `hints` and `simplest_fraction` are never read for it.
+    - **Left out, recorded:** an opening number of another card, a value not offered, or an answer OLL refuses. None of
+      these falls back to a typed question.
+    - **Kept generic, recorded:** `none` stays a typed question as before; with an opening, the opening is not read.
+      An item without the selector is read as `none`.
+    - **Dedup:** the same question on a card, where it opens the same (card, answer, opened card state), is kept once
+      (`component_answer_duplicate`).
+    - **Unchanged elsewhere:** requests without such a card are byte-identical. With a pilot, the later-section schema
+      is about 6.7 kB and the practice schema about 4.3 kB, flat (no nested anyOf).
+  - **What an opening can write** (owner 2026-12-15, B): each card that holds answers back states `opening_range` (each
+    opening number's span, from OLL's signature) and `opening_limits` (how the numbers limit each other, probed against
+    OLL in a test) beside `learner_range`.
   - **No question whose answer is 0** (owner ruling, OLL 0044 item 3): OLL refuses a `to_ten` at a whole number of tens; the task is left out, recorded (`component_answer_fact`). If it had an opening, a later `ask` on the same card goes too (`component_answer_after_dropped`). Its answer line tells the model the fact.
   - **Duplicate tasks:** the opening is part of a task's identity, so two targets alike but for their openings are both kept (an absent opening keeps every earlier task's key).
   - **Request text:** each pilot card lists its `answers` (name and meaning) beside `now` and `learner_range`; one line says what `ask` and `opens_with` are, only where a pilot is offered or stated.

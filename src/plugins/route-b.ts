@@ -628,10 +628,64 @@ export function routeBAnswerSwitches(capability: unknown): string[] {
   return [...new Set((routeBDefinition(capability).answers ?? []).flatMap((answer) => answer.hides))];
 }
 
-/** What a card practice's request states of each held-back answer (OLL decision 0044): its name and its one line. */
-export function routeBAnswers(capability: unknown): Array<{ ask: string; meaning: string }> {
+/**
+ * What a card practice's request states of each held-back answer (OLL decision 0044): its name and its one line. Where
+ * the request's typed questions (`answer_activities`) can name it (owner 2026-12-15, A), also the exact value that names
+ * it there (`card_answer`, "<course visual>:<answer>"), so the model copies it.
+ */
+export function routeBAnswers(capability: unknown, position?: number): Array<{ ask: string; meaning: string; card_answer?: string }> {
   if (!isRouteBCapability(capability)) return [];
-  return (routeBDefinition(capability).answers ?? []).map((answer) => ({ ask: answer.fact, meaning: answer.meaning }));
+  return (routeBDefinition(capability).answers ?? []).map((answer) => ({ ask: answer.fact, meaning: answer.meaning,
+    ...(position === undefined ? {} : { card_answer: routeBCardAnswerValue(position, answer.fact) }) }));
+}
+
+/** A typed question's selector value naming a card's held-back answer (owner 2026-12-15, A): "<course visual>:<answer>". */
+export function routeBCardAnswerValue(position: number, fact: string): string {
+  return `${position}:${fact}`;
+}
+
+/** The selector value of a typed question that names no card answer. */
+export const ROUTE_B_NO_CARD_ANSWER = "none";
+
+/**
+ * The numbers a held-back answer's opening may write on a card (OLL decision 0044): its number addresses, without the
+ * switches its answers turn off. One list per card: a typed question naming the card's answer opens only on these.
+ */
+export function routeBAnswerOpeningAddresses(capability: unknown): string[] {
+  if (!isRouteBCapability(capability) || !routeBAnswerFacts(capability).length) return [];
+  const switches = routeBAnswerSwitches(capability);
+  return (routeBSetAddressesByField([capability]).number ?? []).filter((address) => !switches.includes(address));
+}
+
+/**
+ * How two of an opening's numbers limit each other on a card that holds answers back (owner 2026-12-15, B), as OLL's
+ * own check refuses past them. A test probes OLL at each limit, so a change in OLL fails it instead of drifting.
+ */
+const ROUTE_B_OPENING_LIMITS: Partial<Record<RouteBComponent, string[]>> = {
+  "math/ten_frame@1": ["crossed is at most first + second"],
+  "math/fraction_parts@1": ["numerator is at most 6 × denominator (the card draws at most 6 wholes)", "denominator × split is at most 24"],
+};
+
+/**
+ * What an opening can write on a card that holds answers back (owner 2026-12-15, B): each opening number's span, from
+ * the component's own signature (OLL), and how numbers limit each other. Beside `learner_range` (what the learner can set
+ * now), so a question's numbers can go past it: an opening widens the frame as the lesson's own set does. None for a
+ * card that holds no answer back.
+ */
+export function routeBOpeningRange(capability: unknown): { opening_range: Record<string, { from: number; to: number; step: number }>; opening_limits?: string[] } | undefined {
+  const addresses = routeBAnswerOpeningAddresses(capability);
+  if (!addresses.length) return undefined;
+  const signature = routeBDefinition(capability as RouteBComponent).signature;
+  const range: Record<string, { from: number; to: number; step: number }> = {};
+  for (const address of addresses) {
+    const parameter = signature.find((each) => each.name === address);
+    const allowed = parameter?.allowed as { min?: number; max?: number } | undefined;
+    // A whole number's span (every pilot's opening numbers are whole); any other type is not stated here.
+    if (!parameter || parameter.type !== "integer" || allowed?.min === undefined || allowed.max === undefined) continue;
+    range[address] = { from: allowed.min, to: allowed.max, step: 1 };
+  }
+  const limits = ROUTE_B_OPENING_LIMITS[capability as RouteBComponent];
+  return { opening_range: range, ...(limits?.length ? { opening_limits: [...limits] } : {}) };
 }
 
 export function routeBSetAddressesByField(capabilities: readonly unknown[]): Partial<Record<(typeof ROUTE_B_VALUE_FIELD_NAMES)[number], string[]>> {
