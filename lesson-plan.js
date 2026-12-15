@@ -23086,8 +23086,9 @@ function componentTargetMet(card, path, value2, components = FIRST_PARTY_COMPONE
 }
 function componentPracticeStart(card, steps2, components = FIRST_PARTY_COMPONENTS, fail4 = throwing) {
   const definition = componentDefinition(card.component, "component", fail4, components);
-  const { answering: _answering, ...rest } = card;
+  const { answering: _answering, holding: _holding, ...rest } = card;
   void _answering;
+  void _holding;
   let start = { ...rest, args: structuredClone(card.lesson_args), moved: [] };
   for (const step of steps2) {
     if (step.opens_with?.length)

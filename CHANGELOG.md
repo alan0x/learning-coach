@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Held-back answers and practice openings on the Track C pilots** (OLL decision 0044, owner rulings 2026-12-14; pinned to OLL fcb8d17, OLL #183 draft). Draft, unmerged; no paid call yet.
+- **Held-back answers and practice openings on the Track C pilots** (OLL decision 0044, owner rulings 2026-12-14; pinned to OLL f9f02cf, OLL #183 draft). Draft, unmerged; no paid call yet.
   - **Per-card practice branches:** a card whose component declares answers (`ten_frame`, `fraction_parts`) has its own target branch and `ask` branch in `component_activities`, each with `opens_with`: the question's numbers, that card's own number addresses as `sets` writes them (no switch or choice: they change no fact), one flat branch, so no anyOf sits inside another (none does on main either). `ask` lists only that card's answers. A card that holds nothing back keeps the single target object, so every other request is byte-identical (32 of 32 non-pilot cards, later section and practice requests).
   - **Compile:** `opens_with` becomes OLL's opening (`componentPracticeStart`, one state); `ask` becomes a `component_answer` task anchored on its card, checked by OLL's `componentAnswerStart` where it opens. One OLL cannot take is left out alone, recorded (`component_opening`, `component_answer_fact`, `component_answer_not_on_card`). No model hint on either.
   - **A task left out mid-chain** leaves out a later `ask` on the same card (`component_answer_after_dropped`, OLL 0044 待定 4): it would be read on a state its words did not assume.
