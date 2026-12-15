@@ -13,7 +13,7 @@ import {
   type LessonPlanOutline,
 } from "./lesson-plan.js";
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBAnswerFacts, routeBParameterSets, routeBSetAddresses, routeBSetAddressesByField, ROUTE_B_VALUE_FIELD_NAMES, routeBTakesNumberText, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBAnswerFacts, routeBAnswerSwitches, routeBParameterSets, routeBSetAddresses, routeBSetAddressesByField, ROUTE_B_VALUE_FIELD_NAMES, routeBTakesNumberText, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
@@ -1070,16 +1070,22 @@ function componentPracticeItems(positions: readonly number[], capabilities: read
   positions.forEach((position, index) => {
     const facts = answersAt(index);
     if (!facts.length) return;
-    const opening = componentOpeningSchema(capabilities[index]);
-    branches.push(targetOf([position], opening));
-    branches.push(object({ course_visual: { enum: [position] }, ask: { enum: facts }, opens_with: opening, ...words }, ["course_visual", "ask", "goal"]));
+    branches.push(targetOf([position], componentOpeningSchema(capabilities[index])));
+    // An answer's opening leaves out the switches the box turns off (writing one changes no number).
+    branches.push(object({ course_visual: { enum: [position] }, ask: { enum: facts }, opens_with: componentOpeningSchema(capabilities[index], routeBAnswerSwitches(capabilities[index])), ...words }, ["course_visual", "ask", "goal"]));
   });
   return branches.length === 1 ? branches[0]! : { anyOf: branches } as LessonPlanJsonSchema;
 }
 
-/** A card's opening (OLL decision 0044): its own set addresses, one branch per value field, as `sets` writes them. */
-function componentOpeningSchema(capability: unknown): LessonPlanJsonSchema {
-  const byField = routeBSetAddressesByField([capability]);
+/**
+ * A card's opening (OLL decision 0044): the question's numbers, its own number addresses as `sets` writes them. A
+ * switch or a choice is no number of the question (an opening that changes no fact is refused), so none is offered:
+ * each pilot's opening is then one flat branch, never an anyOf inside the practice branch.
+ */
+function componentOpeningSchema(capability: unknown, without: readonly string[] = []): LessonPlanJsonSchema {
+  const all = routeBSetAddressesByField([capability]);
+  const byField = Object.fromEntries(Object.entries(all).filter(([field]) => field === "number" || field === "number_text")
+    .map(([field, addresses]) => [field, addresses!.filter((address) => !without.includes(address))])) as typeof all;
   const valueSchema = { number: { type: "number" }, on: { type: "boolean" }, choice: { type: "string" }, number_text: { type: "string" } } as const;
   const branches = ROUTE_B_VALUE_FIELD_NAMES.filter((field) => byField[field]?.length).map((field) =>
     object({ parameter: { enum: byField[field]! }, [field]: valueSchema[field] }, ["parameter", field]));

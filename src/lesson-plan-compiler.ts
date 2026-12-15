@@ -1103,6 +1103,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     const semanticKey = JSON.stringify({
       allowed_operations: task.allowed_operations,
       completion: task.completion,
+      // The numbers a card task opens on make it another question (OLL decision 0044); absent, the key is as before.
+      opens_with: (task as { opens_with?: unknown }).opens_with,
     });
     if (seenTaskSemantics.has(semanticKey)) {
       // A task that does what an earlier one does is left out, and recorded (review of #205: a card's practice written
@@ -1123,6 +1125,11 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   // The openings and targets of the practice tasks kept on each component card, in order: where the next task on it
   // opens (OLL decision 0032 amendment 3; decision 0044).
   const componentTargets = new Map<string, PracticeStep[]>();
+  /**
+   * The component cards on which a practice task was left out at compile (OLL decision 0044 待定 4): a later held-back
+   * answer on such a card would be read on a state its words did not assume, so it is left out too, recorded.
+   */
+  const cardsWithDroppedPractice = new Set<string>();
   /**
    * A card practice's opening as OLL takes it (decision 0044): each number in the field its parameter's type names, read
    * as a set's value is. One the card's component does not take leaves the task out, recorded, with the reason.
@@ -1195,8 +1202,10 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         // parameter's type names, and OLL's own check, on the card where the task opens (the lesson's last values with
         // the earlier targets on it), decides whether it becomes a task. One it cannot take goes alone, recorded.
         const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
-        const leaveOut = (reason: string, detail: string) =>
+        const leaveOut = (reason: string, detail: string) => {
+          if (entry) cardsWithDroppedPractice.add(entry.alias);
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
+        };
         if (!entry) { leaveOut("component_target_not_on_card", `no component card drawn in section ${activity.card.section}, item ${activity.card.item}`); return; }
         const type = routeBParameterType(entry.capability, activity.parameter);
         if (!type) { leaveOut("component_target_parameter", `'${activity.parameter}' is no parameter of ${ROUTE_B_NAMES[entry.capability]} the learner can set`); return; }
@@ -1243,6 +1252,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           ...(opening ? { opens_with: opening } : {}),
           completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value: target },
         } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
+        if (tasks.length === before) cardsWithDroppedPractice.add(entry.alias);
         if (tasks.length > before) {
           componentTargets.set(entry.alias, [...earlier, { ...(opening ? { opens_with: opening } : {}), target: { parameter: activity.parameter, value: target } }]);
           // Its invitation joins the section's last narration only now that it is a task (owner, 2026-12-07, C(a)).
@@ -1262,9 +1272,15 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         // the task opens (the lesson's last values, the earlier tasks' openings and targets on it, then its own opening)
         // and decides whether it becomes a task. One it cannot take goes alone, recorded.
         const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
-        const leaveOut = (reason: string, detail: string) =>
+        const leaveOut = (reason: string, detail: string) => {
+          if (entry) cardsWithDroppedPractice.add(entry.alias);
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
+        };
         if (!entry) { leaveOut("component_answer_not_on_card", `no component card drawn in section ${activity.card.section}, item ${activity.card.item}`); return; }
+        if (cardsWithDroppedPractice.has(entry.alias)) {
+          leaveOut("component_answer_after_dropped", `an earlier practice task on this card was left out, so the card would not open where this question's words assume`);
+          return;
+        }
         const opening = openingOf(entry.capability, activity.opens_with as unknown as Record<string, unknown>[] | undefined);
         if (typeof opening === "string") { leaveOut("component_opening", opening); return; }
         const earlier = componentTargets.get(entry.alias) ?? [];
@@ -1282,6 +1298,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           allowed_operations: [{ kind: "answer_entry" }],
           completion: { kind: "component_answer", node: entry.alias, fact: activity.ask },
         } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
+        if (tasks.length === before) cardsWithDroppedPractice.add(entry.alias);
         if (tasks.length > before && opening) componentTargets.set(entry.alias, [...earlier, { opens_with: opening }]);
         return;
       }

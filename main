@@ -13695,7 +13695,7 @@ function facts13(args) {
 }
 var FRACTION_PARTS_ANSWERS = [
   { fact: "fraction", meaning: "the fraction shaded, written as the card draws it: shaded parts over the parts in one whole", label: "\u6D82\u8272\u90E8\u5206\u662F\u51E0\u5206\u4E4B\u51E0", form: "as_drawn", hides: ["reveal"], masks: ["numerator"] },
-  { fact: "recut", meaning: "the same amount once each part is cut into split pieces, written as the card draws it", label: "\u6BCF\u4EFD\u518D\u5207\u5F00\u540E\u662F\u51E0\u5206\u4E4B\u51E0", form: "as_drawn", hides: ["reveal"], masks: ["numerator", "split"] }
+  { fact: "recut", meaning: "the same amount once each part is cut into split pieces, written as the card draws it", label: "\u6BCF\u4EFD\u518D\u5207\u5F00\u540E\u662F\u51E0\u5206\u4E4B\u51E0", form: "as_drawn", hides: ["reveal"], masks: ["split"] }
 ];
 var FRACTION_PARTS_COMPONENT = {
   id: FRACTION_PARTS_COMPONENT_ID,

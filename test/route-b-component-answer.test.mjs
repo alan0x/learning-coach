@@ -36,6 +36,14 @@ const TABLE = runScenarios([
   { name: "not_held_back", ...ten([ask("fraction", [{ parameter: "first", number: d(8) }])]) },
   { name: "fixed_parameter", ...ten([ask("left", [{ parameter: "frame_size", choice: "5" }])]) },
   { name: "past_the_count", ...ten([{ course_visual: 1, parameter: "crossed", number: d(4), goal: "Cross out 4." }, ask("left", [{ parameter: "first", number: d(3) }])]) },
+  // A task left out mid-chain on the card: the answer after it would be read where its words did not assume (待定 4).
+  { name: "dropped_mid_chain", ...ten([crossFour, { course_visual: 1, parameter: "crossed", number: d(15), goal: "Cross out 15." }, ask("left")]) },
+  // Two targets alike but for their openings are two questions: both kept.
+  { name: "same_target_two_openings", ...ten([crossFour, { ...crossFour, opens_with: [{ parameter: "first", number: d(10) }, { parameter: "crossed", number: d(0) }] }]) },
+  // A one-section lesson: the practice request after it offers the pilot's branches and the answer line.
+  { name: "one_section", offered: [TEN], keep_requests: true, replies: {
+    bootstrap: [{ outline: outline([{ feature: "ten_frame" }], 1), first_section: { moments: [moment("Six.", { visual_creates: [create(1, { first: 6, show_count: true })] })] } }],
+    section_1: [{ answer_activities: [], component_activities: [crossFour, ask("left")] }] } },
   // A card that holds nothing back: its request is as before.
   { name: "bar_unchanged", offered: [BAR], keep_requests: true, replies: {
     bootstrap: [{ outline: outline([{ feature: "bar_chart" }]), first_section: { moments: [moment("Votes.", { visual_creates: [create(1, barArgs())] })] } }],
@@ -73,7 +81,7 @@ test("FR-05 and FR-06: the fraction card's answers", () => {
 
 test("an answer OLL cannot read where the task opens is left out alone, recorded; the lesson stays", () => {
   for (const [name, reason, detail] of [
-    ["lesson_values", "component_opening", /lesson's own last values/],
+    ["lesson_values", "component_opening", /lesson's own numbers/],
     ["no_recut", "component_answer_fact", /no value where the task opens/],
     ["not_held_back", "component_answer_fact", /not an answer math\/ten_frame holds back/],
     ["fixed_parameter", "component_opening", /frame_size/],
@@ -98,11 +106,15 @@ test("the request: a pilot card has its own target and ask branches, each with i
   assert.deepEqual(target.properties.course_visual, { enum: [1] });
   assert.deepEqual(answer.properties.ask, { enum: ["left", "to_ten", "total"] });
   assert.deepEqual(answer.required, ["course_visual", "ask", "goal"]);
-  // The opening names only this card's own set addresses.
-  const opening = JSON.stringify(answer.properties.opens_with);
-  for (const address of ["first", "second", "crossed", "show_count"]) assert.ok(opening.includes(`"${address}"`), address);
-  assert.ok(!opening.includes("frame_size") && !opening.includes("label"));
-  assert.deepEqual(JSON.stringify(target.properties.opens_with), opening);
+  // The opening names only this card's own numbers, as sets writes them: one flat branch, no switch, no anyOf inside.
+  assert.deepEqual(target.properties.opens_with, answer.properties.opens_with);
+  assert.deepEqual(answer.properties.opens_with.items.properties.parameter, { enum: ["first", "second", "crossed"] });
+  assert.ok(answer.properties.opens_with.items.properties.number);
+  const nested = (node, inside = 0) => (!node || typeof node !== "object" ? inside
+    : Math.max(inside, ...Object.entries(node).map(([key, value]) => nested(value, inside + (key === "anyOf" ? 1 : 0)))));
+  for (const name of ["k2n08", "fr05", "one_section"]) {
+    for (const each of TABLE[name].requests.filter((r) => r.schema)) assert.ok(nested(each.schema) <= 1, `${name} ${each.label}: an anyOf inside an anyOf`);
+  }
   // The card's description lists what it can hold back; the prompt says what ask and opens_with are.
   const card = request.prompt.visuals_for_section.find((visual) => visual.course_visual === 1);
   assert.deepEqual(card.answers.map((each) => each.ask), ["left", "to_ten", "total"]);
@@ -120,4 +132,27 @@ test("a card that holds nothing back: its request has no ask, no opening and no 
   assert.equal(items.properties.opens_with, undefined);
   assert.doesNotMatch(request.system, /answers/);
   assert.equal(request.prompt.visuals_for_section.find((visual) => visual.course_visual === 1).answers, undefined);
+});
+
+test("a task left out mid-chain leaves out the answer after it on the same card; two openings make two targets", () => {
+  const row = TABLE.dropped_mid_chain;
+  assert.equal(row.error, undefined, JSON.stringify(row.error));
+  assert.deepEqual(row.final_tasks.map((task) => task.completion.kind), ["component_target"]);
+  assert.deepEqual(row.adjustments.filter((each) => each.kind === "activity_removed").map((each) => each.reason), ["component_target_range", "component_answer_after_dropped"]);
+  const both = TABLE.same_target_two_openings;
+  assert.deepEqual(both.final_tasks.map((task) => task.opens_with), [[{ parameter: "first", value: 9 }], [{ parameter: "first", value: 10 }, { parameter: "crossed", value: 0 }]]);
+  assert.deepEqual(both.final_tasks.map((task) => task.completion), [both.final_tasks[0].completion, both.final_tasks[0].completion], "the same completion: before, the second was dropped as a duplicate");
+});
+
+test("a one-section lesson: the practice request offers the pilot's branches and the answer line; both tasks compile", () => {
+  const row = TABLE.one_section;
+  assert.equal(row.error, undefined, JSON.stringify(row.error));
+  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "practice_1"]);
+  const request = row.requests[1];
+  const items = request.schema.properties.component_activities.items;
+  assert.deepEqual(items.anyOf[1].properties.ask, { enum: ["left", "to_ten", "total"] });
+  assert.match(request.system, /ask（这张卡片 answers 里的一个）/);
+  assert.deepEqual(request.prompt.component_cards[0].answers.map((each) => each.ask), ["left", "to_ten", "total"]);
+  assert.deepEqual(row.final_tasks.map((task) => task.completion.kind), ["component_target", "component_answer"]);
+  assert.deepEqual(kinds(row), []);
 });

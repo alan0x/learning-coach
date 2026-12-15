@@ -619,6 +619,15 @@ export function routeBAnswerFacts(capability: unknown): string[] {
   return (routeBDefinition(capability).answers ?? []).map((answer) => answer.fact);
 }
 
+/**
+ * The switches a component's held-back answers turn off while the box is open (OLL decision 0044: ten_frame's
+ * show_count, fraction_parts's reveal): an answer's opening never names them, since writing one changes no number.
+ */
+export function routeBAnswerSwitches(capability: unknown): string[] {
+  if (!isRouteBCapability(capability)) return [];
+  return [...new Set((routeBDefinition(capability).answers ?? []).flatMap((answer) => answer.hides))];
+}
+
 /** What a card practice's request states of each held-back answer (OLL decision 0044): its name and its one line. */
 export function routeBAnswers(capability: unknown): Array<{ ask: string; meaning: string }> {
   if (!isRouteBCapability(capability)) return [];
