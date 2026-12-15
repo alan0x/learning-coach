@@ -1,5 +1,6 @@
 import { appendFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { frameRawReply } from "./raw-reply.js";
+import { clipped, holdSecret, withoutSecrets } from "./secrets.js";
 import { checkPluginIds, parsePluginSignal, PluginSignalError, pluginsOutsideScope, shadowScope, type PluginSignal } from "./plugin-signal.js";
 import { ComponentScoresError, NO_SCORES_SENT, noComponents, parseComponentScores, parseComponentScoresUnavailable, type ComponentScores, type ComponentScoresUnavailable } from "./component-scope.js";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
@@ -858,7 +859,7 @@ async function vertexAccessToken(account: VertexServiceAccount, timeoutMs: numbe
     signal: AbortSignal.timeout(timeoutMs),
   });
   const body = await response.text();
-  if (!response.ok) throw new Error(`Vertex OAuth failed (${response.status}): ${body.slice(0, MAX_ERROR_BODY_LENGTH)}`);
+  if (!response.ok) throw new Error(`Vertex OAuth failed (${response.status}): ${clipped(body, MAX_ERROR_BODY_LENGTH)}`);
   const payload = JSON.parse(body) as { access_token?: unknown };
   return requireNonEmptyString(payload.access_token, "Vertex OAuth access_token");
 }
@@ -965,29 +966,6 @@ function structuredModelRequestBody(
       ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
     },
   });
-}
-
-/**
- * The credentials this invocation sends to a model. A provider may echo one back (an error body naming the key it
- * refused, a stream's abort message), and nothing Coach writes may carry it: stderr, the generation trace and the tool
- * result are each passed through `withoutSecrets` as they are written. A value shorter than 8 characters is not held
- * (a local server's placeholder such as vLLM's `EMPTY`), so ordinary words are never replaced.
- */
-const heldSecrets = new Set<string>();
-
-function holdSecret(value: string | undefined): void {
-  const secret = value?.trim();
-  if (!secret || secret.length < 8) return;
-  heldSecrets.add(secret);
-  // The same value inside a JSON string, where a quote or backslash in it is escaped.
-  heldSecrets.add(JSON.stringify(secret).slice(1, -1));
-}
-
-/** `text` with every credential this invocation holds replaced by `[redacted]`. */
-export function withoutSecrets(text: string): string {
-  let out = text;
-  for (const secret of heldSecrets) if (out.includes(secret)) out = out.split(secret).join("[redacted]");
-  return out;
 }
 
 function writeStderr(text: string): void {
@@ -1243,7 +1221,7 @@ function providerErrorMessage(body: string): string | undefined {
     const payload: unknown = JSON.parse(body);
     const error = payload && typeof payload === "object" && !Array.isArray(payload) ? (payload as Record<string, unknown>).error : undefined;
     const message = error && typeof error === "object" && !Array.isArray(error) ? (error as Record<string, unknown>).message : undefined;
-    return typeof message === "string" && message.trim() ? message.trim().slice(0, MAX_PROVIDER_MESSAGE_LENGTH) : undefined;
+    return typeof message === "string" && message.trim() ? clipped(message.trim(), MAX_PROVIDER_MESSAGE_LENGTH) : undefined;
   } catch {
     return undefined;
   }
@@ -1621,7 +1599,7 @@ export async function probeVertexSchema(
     return {
       ok: false,
       status: response.status,
-      error: body.slice(0, MAX_ERROR_BODY_LENGTH),
+      error: clipped(body, MAX_ERROR_BODY_LENGTH),
       ...(requestId ? { requestId } : {}),
     };
   }
@@ -1751,7 +1729,7 @@ async function readGeminiStructuredStream(
     if (isRecord(root.error)) {
       throw new ToolExecutionError(
         providerErrorCode(provider, "REQUEST_FAILED"),
-        `${providerLabel(provider)} streaming response failed: ${JSON.stringify(root.error).slice(0, MAX_ERROR_BODY_LENGTH)}`,
+        `${providerLabel(provider)} streaming response failed: ${clipped(JSON.stringify(root.error), MAX_ERROR_BODY_LENGTH)}`,
         content || undefined,
       );
     }
@@ -1925,7 +1903,7 @@ async function callStreamingBootstrapModel(
         }
         throw new ToolExecutionError(
           requestErrorCode(provider, status, body),
-          `${providerName} ${request.label} failed (${status}): ${body.slice(0, MAX_ERROR_BODY_LENGTH)}`,
+          `${providerName} ${request.label} failed (${status}): ${clipped(body, MAX_ERROR_BODY_LENGTH)}`,
           undefined,
           providerErrorMessage(body),
         );
@@ -2171,7 +2149,7 @@ export async function callStructuredModel(
         const code = requestErrorCode(provider, status, body);
         throw new ToolExecutionError(
           code,
-          `${providerName} ${request.label} failed (${status}): ${body.slice(0, MAX_ERROR_BODY_LENGTH)}`,
+          `${providerName} ${request.label} failed (${status}): ${clipped(body, MAX_ERROR_BODY_LENGTH)}`,
           undefined,
           providerErrorMessage(body),
         );
@@ -2971,13 +2949,13 @@ function safeError(error: unknown): string {
       : undefined;
     const causeMessage = typeof cause?.message === "string" ? cause.message : undefined;
     const causeCode = typeof cause?.code === "string" ? cause.code : undefined;
-    return [
+    return clipped([
       error.message,
       causeCode ? `cause=${causeCode}` : "",
       causeMessage && causeMessage !== error.message ? causeMessage : "",
-    ].filter(Boolean).join(": ").slice(0, MAX_ERROR_BODY_LENGTH);
+    ].filter(Boolean).join(": "), MAX_ERROR_BODY_LENGTH);
   }
-  return String(error).slice(0, MAX_ERROR_BODY_LENGTH);
+  return clipped(String(error), MAX_ERROR_BODY_LENGTH);
 }
 
 function emit(payload: Record<string, unknown>): void {

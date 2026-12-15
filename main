@@ -7179,6 +7179,23 @@ function frameRawReply(record7) {
 `;
 }
 
+// src/secrets.ts
+var heldSecrets = /* @__PURE__ */ new Set();
+function holdSecret(value) {
+  const secret = value?.trim();
+  if (!secret || secret.length < 8) return;
+  heldSecrets.add(secret);
+  heldSecrets.add(JSON.stringify(secret).slice(1, -1));
+}
+function withoutSecrets(text3) {
+  let out = text3;
+  for (const secret of heldSecrets) if (out.includes(secret)) out = out.split(secret).join("[redacted]");
+  return out;
+}
+function clipped(text3, length) {
+  return withoutSecrets(text3).slice(0, length);
+}
+
 // src/plugin-signal.ts
 var PluginSignalError = class extends Error {
   constructor(code, message) {
@@ -7503,7 +7520,7 @@ async function readOpenAiCompatibleResponse(response) {
     if (buffer.trim()) takeEvent(buffer);
   }
   if (abortMessage !== void 0) {
-    return { ...geminiShapedPayload(text3, "aborted", usage), abortMessage: abortMessage.slice(0, 500) };
+    return { ...geminiShapedPayload(text3, "aborted", usage), abortMessage: clipped(abortMessage, 500) };
   }
   return geminiShapedPayload(text3, finishReason, usage);
 }
@@ -23965,7 +23982,8 @@ async function submitTopicAnalysis(input, body2, fetcher = fetch) {
     redirect: "error",
     signal: AbortSignal.timeout(15e3),
     headers: { Authorization: `Bearer ${input.capability}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body2)
+    // A failure's detail is a provider's error text, which may echo the model key; the history keeps it.
+    body: withoutSecrets(JSON.stringify(body2))
   });
   const payload = await response.json().catch(() => ({}));
   return { recorded: response.ok && payload.recorded === true, status: response.status, ...typeof payload.error === "string" ? { error: payload.error.slice(0, 200) } : {} };
@@ -24767,7 +24785,7 @@ async function vertexAccessToken(account, timeoutMs) {
     signal: AbortSignal.timeout(timeoutMs)
   });
   const body2 = await response.text();
-  if (!response.ok) throw new Error(`Vertex OAuth failed (${response.status}): ${body2.slice(0, MAX_ERROR_BODY_LENGTH)}`);
+  if (!response.ok) throw new Error(`Vertex OAuth failed (${response.status}): ${clipped(body2, MAX_ERROR_BODY_LENGTH)}`);
   const payload = JSON.parse(body2);
   return requireNonEmptyString(payload.access_token, "Vertex OAuth access_token");
 }
@@ -24838,18 +24856,6 @@ function structuredModelRequestBody(client, request, thinkingLevel) {
       ...thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}
     }
   });
-}
-var heldSecrets = /* @__PURE__ */ new Set();
-function holdSecret(value) {
-  const secret = value?.trim();
-  if (!secret || secret.length < 8) return;
-  heldSecrets.add(secret);
-  heldSecrets.add(JSON.stringify(secret).slice(1, -1));
-}
-function withoutSecrets(text3) {
-  let out = text3;
-  for (const secret of heldSecrets) if (out.includes(secret)) out = out.split(secret).join("[redacted]");
-  return out;
 }
 function writeStderr(text3) {
   process.stderr.write(withoutSecrets(text3));
@@ -25064,7 +25070,7 @@ function providerErrorMessage(body2) {
     const payload = JSON.parse(body2);
     const error = payload && typeof payload === "object" && !Array.isArray(payload) ? payload.error : void 0;
     const message = error && typeof error === "object" && !Array.isArray(error) ? error.message : void 0;
-    return typeof message === "string" && message.trim() ? message.trim().slice(0, MAX_PROVIDER_MESSAGE_LENGTH) : void 0;
+    return typeof message === "string" && message.trim() ? clipped(message.trim(), MAX_PROVIDER_MESSAGE_LENGTH) : void 0;
   } catch {
     return void 0;
   }
@@ -25379,7 +25385,7 @@ async function probeVertexSchema(client, schema) {
     return {
       ok: false,
       status: response.status,
-      error: body2.slice(0, MAX_ERROR_BODY_LENGTH),
+      error: clipped(body2, MAX_ERROR_BODY_LENGTH),
       ...requestId ? { requestId } : {}
     };
   }
@@ -25464,7 +25470,7 @@ async function readGeminiStructuredStream(response, startedAt, provider, onMiles
     if (isRecord2(root.error)) {
       throw new ToolExecutionError(
         providerErrorCode(provider, "REQUEST_FAILED"),
-        `${providerLabel(provider)} streaming response failed: ${JSON.stringify(root.error).slice(0, MAX_ERROR_BODY_LENGTH)}`,
+        `${providerLabel(provider)} streaming response failed: ${clipped(JSON.stringify(root.error), MAX_ERROR_BODY_LENGTH)}`,
         content || void 0
       );
     }
@@ -25619,7 +25625,7 @@ async function callStreamingBootstrapModel(client, request) {
         }
         throw new ToolExecutionError(
           requestErrorCode(provider, status, body2),
-          `${providerName} ${request.label} failed (${status}): ${body2.slice(0, MAX_ERROR_BODY_LENGTH)}`,
+          `${providerName} ${request.label} failed (${status}): ${clipped(body2, MAX_ERROR_BODY_LENGTH)}`,
           void 0,
           providerErrorMessage(body2)
         );
@@ -25823,7 +25829,7 @@ async function callStructuredModel(client, request) {
         const code = requestErrorCode(provider, status, body2);
         throw new ToolExecutionError(
           code,
-          `${providerName} ${request.label} failed (${status}): ${body2.slice(0, MAX_ERROR_BODY_LENGTH)}`,
+          `${providerName} ${request.label} failed (${status}): ${clipped(body2, MAX_ERROR_BODY_LENGTH)}`,
           void 0,
           providerErrorMessage(body2)
         );
@@ -26479,13 +26485,13 @@ function safeError(error) {
     const cause = error.cause && typeof error.cause === "object" ? error.cause : void 0;
     const causeMessage = typeof cause?.message === "string" ? cause.message : void 0;
     const causeCode = typeof cause?.code === "string" ? cause.code : void 0;
-    return [
+    return clipped([
       error.message,
       causeCode ? `cause=${causeCode}` : "",
       causeMessage && causeMessage !== error.message ? causeMessage : ""
-    ].filter(Boolean).join(": ").slice(0, MAX_ERROR_BODY_LENGTH);
+    ].filter(Boolean).join(": "), MAX_ERROR_BODY_LENGTH);
   }
-  return String(error).slice(0, MAX_ERROR_BODY_LENGTH);
+  return clipped(String(error), MAX_ERROR_BODY_LENGTH);
 }
 function emit(payload) {
   process.stdout.write(withoutSecrets(`${JSON.stringify(payload)}
@@ -26847,6 +26853,5 @@ export {
   selectionSystemPrompt,
   selectionThinkingOverride,
   standardJsonSchema,
-  withoutAddedNulls,
-  withoutSecrets
+  withoutAddedNulls
 };

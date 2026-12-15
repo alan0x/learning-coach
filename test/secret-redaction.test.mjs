@@ -78,3 +78,70 @@ test("the Gemini route's key is redacted the same way; its request is unchanged"
   });
   assertNoKey(outcome);
 });
+
+// A text Coach cuts short is redacted whole first: a key across the cut must not leave its first characters behind.
+const FRAGMENT = KEY.slice(0, 10);
+function assertNoFragment(outcome) {
+  for (const [sink, text] of Object.entries(outcome)) assert.ok(!text.includes(FRAGMENT), `${sink} carries the start of the key`);
+}
+
+test("a key across the cut of a provider's error message leaves no fragment", async () => {
+  // The message is kept for the trace (`provider_error_message`), cut at 1,000 characters.
+  const outcome = await run(openAiRoute, (request, response) => {
+    response.writeHead(401, { "content-type": "application/json" });
+    response.end(JSON.stringify({ error: { message: `${"e".repeat(990)}${echoedKey(request)}`, code: "invalid_api_key" } }));
+  });
+  assertNoFragment(outcome);
+  assert.match(outcome.trace, /provider_error_message/u);
+});
+
+test("a key across the cut of a stream's abort message leaves no fragment", async () => {
+  const outcome = await run(openAiRoute, (request, response) => {
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.end(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "{\"question\":" }, finish_reason: null }] })}\n\n`
+      + `data: ${JSON.stringify({ error: { message: `${"a".repeat(490)}${echoedKey(request)}` } })}\n\n`);
+  });
+  assertNoFragment(outcome);
+  assert.match(outcome.trace, /provider_abort/u);
+});
+
+test("a failed topic analysis hands the history service no key", async () => {
+  const listen = async (handler) => {
+    const server = createServer(handler);
+    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    return { server, url: `http://127.0.0.1:${server.address().port}` };
+  };
+  const callbacks = [];
+  const model = await listen(async (request, response) => {
+    for await (const _chunk of request);
+    response.writeHead(400, { "content-type": "application/json" });
+    response.end(JSON.stringify({ error: { code: 400, message: `API key not valid: ${echoedKey(request)}`, status: "INVALID_ARGUMENT" } }));
+  });
+  const history = await listen(async (request, response) => {
+    let body = ""; for await (const chunk of request) body += chunk;
+    callbacks.push(body);
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end('{"recorded":true}');
+  });
+  const workDirectory = await mkdtemp(join(tmpdir(), "secret-redaction-topics-"));
+  try {
+    const metadata = JSON.parse(await readFile(join(root, "data/topic-catalog/metadata.json"), "utf8"));
+    const toolInput = { job_id: "a".repeat(64), capability: "c".repeat(43), input: {
+      schema: 1, input_sha256: "b".repeat(64), source_kind: "question_submitted", taxonomy: metadata,
+      units: [{ unit_id: "question", kind: "question", content: "What is slope?", media_references: [], missing_media: false }],
+    } };
+    const env = { ...process.env, OCTOS_PROFILE_LLM_PROVIDER: "google", OCTOS_PROFILE_LLM_MODEL: "gemini-test", GEMINI_API_KEY: KEY,
+      GEMINI_BASE_URL: model.url, OLL_MODEL_REQUEST_ATTEMPTS: "1", OCTOS_WORK_DIR: workDirectory, OCTOS_LEARN_HISTORY_URL: history.url };
+    const child = spawn(resolve(root, "main"), ["oll_analyze_topics"], { env, stdio: ["pipe", "pipe", "pipe"] });
+    child.stdout.resume(); child.stderr.resume();
+    child.stdin.end(JSON.stringify(toolInput));
+    await new Promise((done, reject) => { child.once("close", done); child.once("error", reject); });
+  } finally {
+    await new Promise((done) => model.server.close(done));
+    await new Promise((done) => history.server.close(done));
+    await rm(workDirectory, { recursive: true, force: true });
+  }
+  assert.equal(callbacks.length, 1);
+  assert.ok(!callbacks[0].includes(FRAGMENT), "the history service received the key");
+  assert.match(callbacks[0], /\[redacted\]/u);
+});

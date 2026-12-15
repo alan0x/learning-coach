@@ -17,6 +17,8 @@
  *   client's 300 s wait for response headers; the stream is folded back into one Gemini-shaped payload.
  */
 
+import { clipped } from "./secrets.js";
+
 export const OPENAI_COMPATIBLE_SCHEMA_LEAD = "The reply is one JSON value that conforms to this JSON Schema (field order as listed):";
 
 type Json = unknown;
@@ -336,7 +338,7 @@ export async function readOpenAiCompatibleResponse(response: Response): Promise<
     if (buffer.trim()) takeEvent(buffer);
   }
   if (abortMessage !== undefined) {
-    return { ...geminiShapedPayload(text, "aborted", usage), abortMessage: abortMessage.slice(0, 500) };
+    return { ...geminiShapedPayload(text, "aborted", usage), abortMessage: clipped(abortMessage, 500) };
   }
   return geminiShapedPayload(text, finishReason, usage);
 }
