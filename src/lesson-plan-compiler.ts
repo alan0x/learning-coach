@@ -1,6 +1,6 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
-import { callComponent, checkComponentTarget, componentTaskStart, planLessonSet, type ComponentCardState, type JsonObject } from "octos-lesson-language";
+import { callComponent, checkComponentTarget, componentAnswerStart, componentPracticeStart, planLessonSet, type ComponentCardState, type JsonObject, type PracticeOpening, type PracticeStep } from "octos-lesson-language";
 import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
@@ -1120,8 +1120,26 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     }
     tasks.push(task);
   };
-  // The targets of the practice tasks kept on each component card, in order: where the next task on it opens.
-  const componentTargets = new Map<string, Array<{ parameter: string; value: unknown }>>();
+  // The openings and targets of the practice tasks kept on each component card, in order: where the next task on it
+  // opens (OLL decision 0032 amendment 3; decision 0044).
+  const componentTargets = new Map<string, PracticeStep[]>();
+  /**
+   * A card practice's opening as OLL takes it (decision 0044): each number in the field its parameter's type names, read
+   * as a set's value is. One the card's component does not take leaves the task out, recorded, with the reason.
+   */
+  const openingOf = (capability: RouteBComponent, written: readonly Record<string, unknown>[] | undefined): PracticeOpening[] | string | undefined => {
+    if (!written?.length) return undefined;
+    const opening: PracticeOpening[] = [];
+    for (const item of written) {
+      const parameter = String(item.parameter);
+      const type = routeBParameterType(capability, parameter);
+      if (!type) return `'${parameter}' is no parameter of ${ROUTE_B_NAMES[capability]} a lesson sets`;
+      const value = routeBWrittenAt(type, item).value;
+      if (value === undefined) return `'${parameter}' is a ${type}: its value is written in ${ROUTE_B_VALUE_FIELDS[type]}`;
+      opening.push({ parameter, value: value as PracticeOpening["value"] });
+    }
+    return opening;
+  };
   plan.sections.forEach((section, sectionOffset) => {
     const sectionPath = `$lessonPlan.sections[${sectionOffset}]`;
     section.student_activities?.forEach((activity, activityOffset) => {
@@ -1164,8 +1182,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         prompt: namedNumbers(activity.prompt, plan),
         availability: { kind: "after_lesson" as const },
         // A card task has no hints (owner, 2026-12-08, A: the program marks the control it changes), even from a plan
-        // written before that holds some.
-        ...(activity.kind === "component_target" ? {} : {
+        // written before that holds some; nor a held-back answer (OLL decision 0044: the words beside the box say what).
+        ...(activity.kind === "component_target" || activity.kind === "component_answer" ? {} : {
           hints: (activity.hints ?? []).map(hint => namedNumbers(hint, plan)),
           ...(activity.hint_after_attempts ? { hint_after_attempts: activity.hint_after_attempts } : {}),
         }),
@@ -1193,7 +1211,12 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         if (read.field !== field && type === "integer") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "whole_number_as_text", task: taskAlias, detail: `${taskAlias} (${activityPath}): the whole number for '${activity.parameter}' was written as text in ${read.field} ("${String(value)}"); read as ${String(value)}` });
         if (read.field !== field && read.field === "choice" && type === "exact") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "number_text_in_choice", task: taskAlias, detail: `${taskAlias} (${activityPath}): the number for '${activity.parameter}' was written in choice ("${String(value)}"); read as the number written as text` });
         const earlier = componentTargets.get(entry.alias) ?? [];
-        const start = componentTaskStart(entry.card, earlier);
+        // The question's numbers the card opens on (OLL decision 0044), checked by OLL as one state.
+        const opening = openingOf(entry.capability, activity.opens_with as unknown as Record<string, unknown>[] | undefined);
+        if (typeof opening === "string") { leaveOut("component_opening", opening); return; }
+        let start: ComponentCardState;
+        try { start = componentPracticeStart(entry.card, opening ? [...earlier, { opens_with: opening }] : earlier); }
+        catch (error) { leaveOut("component_opening", (error as Error).message); return; }
         // A target on a value a unit re-expresses (a hundred grid's shaded; option A, owner 2026-12-08) states the unit
         // its number counts in; the program converts it, with OLL's own switch, to the card's unit where the task opens.
         let target = value;
@@ -1217,10 +1240,11 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         addTask({
           ...common,
           allowed_operations: [{ kind: "parameter_change", node: entry.alias, parameter: activity.parameter }],
+          ...(opening ? { opens_with: opening } : {}),
           completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value: target },
         } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
         if (tasks.length > before) {
-          componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value: target }]);
+          componentTargets.set(entry.alias, [...earlier, { ...(opening ? { opens_with: opening } : {}), target: { parameter: activity.parameter, value: target } }]);
           // Its invitation joins the section's last narration only now that it is a task (owner, 2026-12-07, C(a)).
           // One that would take the line past what OLL says in one beat goes alone, recorded; the task stays.
           if (activity.invitation) {
@@ -1230,6 +1254,35 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
             else programAdjustments.push({ section: sectionOffset + 1, kind: "invitation_removed", reason: "invitation_too_long", task: taskAlias, detail: `${taskAlias} (${activityPath}.invitation): the section's last line with it would pass ${SAY_MAX} characters; the task is kept without it` });
           }
         }
+        return;
+      }
+      if (activity.kind === "component_answer") {
+        if (options.hold_component_targets) return;
+        // A value the card holds back, typed by the learner (OLL decision 0044): OLL reads the answer from the card where
+        // the task opens (the lesson's last values, the earlier tasks' openings and targets on it, then its own opening)
+        // and decides whether it becomes a task. One it cannot take goes alone, recorded.
+        const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
+        const leaveOut = (reason: string, detail: string) =>
+          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
+        if (!entry) { leaveOut("component_answer_not_on_card", `no component card drawn in section ${activity.card.section}, item ${activity.card.item}`); return; }
+        const opening = openingOf(entry.capability, activity.opens_with as unknown as Record<string, unknown>[] | undefined);
+        if (typeof opening === "string") { leaveOut("component_opening", opening); return; }
+        const earlier = componentTargets.get(entry.alias) ?? [];
+        try { componentAnswerStart(entry.card, earlier, opening, activity.ask); }
+        catch (error) {
+          const path = (error as { path?: unknown }).path;
+          leaveOut(typeof path === "string" && path.startsWith("fact") ? "component_answer_fact" : "component_opening", (error as Error).message);
+          return;
+        }
+        const before = tasks.length;
+        addTask({
+          ...common,
+          anchor: entry.alias,
+          ...(opening ? { opens_with: opening } : {}),
+          allowed_operations: [{ kind: "answer_entry" }],
+          completion: { kind: "component_answer", node: entry.alias, fact: activity.ask },
+        } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number], droppedPraise);
+        if (tasks.length > before && opening) componentTargets.set(entry.alias, [...earlier, { opens_with: opening }]);
         return;
       }
       if (activity.kind === "card_practice") {

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Held-back answers and practice openings on the Track C pilots** (OLL decision 0044, owner rulings 2026-12-14; pinned to OLL 1b62552, OLL #183 draft). Draft, unmerged; no paid call yet.
+  - **Per-card practice branches:** a card whose component declares answers (`ten_frame`, `fraction_parts`) has its own target branch and `ask` branch in `component_activities`, each with `opens_with` (that card's own set addresses, one branch per value field, as `sets` writes them). `ask` lists only that card's answers. A card that holds nothing back keeps the single target object, so every other request is byte-identical (32 of 32 non-pilot cards, later section and practice requests).
+  - **Compile:** `opens_with` becomes OLL's opening (`componentPracticeStart`, one state); `ask` becomes a `component_answer` task anchored on its card, checked by OLL's `componentAnswerStart` where it opens. One OLL cannot take is left out alone, recorded (`component_opening`, `component_answer_fact`, `component_answer_not_on_card`). No model hint on either.
+  - **Request text:** each pilot card lists its `answers` (name and meaning) beside `now` and `learner_range`; one line says what `ask` and `opens_with` are, only where a pilot is offered or stated.
+  - **Sizes:** first requests unchanged (guard). Later section with a pilot and the two largest others 4,479 → 6,454 B; both pilots and the largest other 4,115 → 8,012 B; the largest triple with a pilot 8,185 B; practice request with both pilots 1,133 → 4,459 B. All under 14,000 B (handoff `track-c-practice/build-checks/built-sizes.json`).
+  - Test `route-b-component-answer.test.mjs`: K2N-08, K2N-20, FR-05, FR-06 compile; five refusal rows leave only their task out; the request branches and listings; a bar chart's request unchanged.
+
 ## 0.47.0 - 2026-12-14
 
 - **Release 0.47.0** (OLL decision 0043 §20; OLL #181, merged as 3676f9f; pinned to OLL b6d8a26; Coach #264, merged as 9fa73ff). The join follow-up below is this release.

@@ -147,6 +147,21 @@
         "start": {"$ref": "#/$defs/phaseStart"},
         "as": {"$ref": "#/$defs/alias"},
         "anchor": {"$ref": "#/$defs/alias"},
+        "opens_with": {
+          "$comment": "Decision 0044: the question numbers a component card task opens the card on, written as a set writes them, all at once.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": ["parameter", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "parameter": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$"},
+              "value": {"type": ["number", "boolean", "string"]}
+            }
+          }
+        },
         "prompt": {"type": "string", "minLength": 1, "maxLength": 480},
         "availability": {
           "type": "object",
@@ -329,6 +344,20 @@
                 "parameter": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$"},
                 "value": {"type": ["number", "boolean", "string"]}
               }
+            },
+            {
+              "$comment": "Decision 0044: a value the card holds back, typed by the learner. OLL writes answer, form and label from the card where the task opens.",
+              "type": "object",
+              "required": ["kind", "node", "fact"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {"const": "component_answer"},
+                "node": {"$ref": "#/$defs/alias"},
+                "fact": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+                "answer": {"type": "string", "minLength": 1, "maxLength": 64},
+                "form": {"enum": ["number", "as_drawn"]},
+                "label": {"type": "string", "minLength": 1, "maxLength": 64}
+              }
             }
           ]
         },
@@ -343,13 +372,13 @@
       },
       "allOf": [
         {
-          "if": {"properties": {"completion": {"properties": {"kind": {"enum": ["numeric_answer", "numeric_row"]}}, "required": ["kind"]}}, "required": ["completion"]},
+          "if": {"properties": {"completion": {"properties": {"kind": {"enum": ["numeric_answer", "numeric_row", "component_answer"]}}, "required": ["kind"]}}, "required": ["completion"]},
           "then": {"required": ["anchor"]},
           "else": {"not": {"required": ["anchor"]}}
         },
         {
-          "$comment": "Decision 0032 amendment 5: a card task (component_target) may leave out hints, and then has no hint_after_attempts; every other task has hints.",
-          "if": {"properties": {"completion": {"properties": {"kind": {"const": "component_target"}}, "required": ["kind"]}}, "required": ["completion"]},
+          "$comment": "Decision 0032 amendment 5: a card task (component_target; decision 0044: component_answer) may leave out hints, and then has no hint_after_attempts; every other task has hints.",
+          "if": {"properties": {"completion": {"properties": {"kind": {"enum": ["component_target", "component_answer"]}}, "required": ["kind"]}}, "required": ["completion"]},
           "then": {"dependentRequired": {"hint_after_attempts": ["hints"]}},
           "else": {"required": ["hints"]}
         }

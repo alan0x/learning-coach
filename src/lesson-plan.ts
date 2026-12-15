@@ -472,6 +472,15 @@ export interface LessonPlanReusableItem {
   capability?: LessonPlanCapability;
 }
 
+/** A question number a card practice opens the card on (OLL decision 0044): its address and its value in its type's field. */
+export interface LessonPlanComponentOpening {
+  parameter: string;
+  number?: number;
+  on?: boolean;
+  choice?: string;
+  number_text?: string;
+}
+
 export type LessonPlanStudentActivity =
   | {
     /** A thinking question: asked in class, answered after the lesson in a collapsed card. */
@@ -534,6 +543,11 @@ export type LessonPlanStudentActivity =
     kind: "component_target";
     card: { section: number; item: number };
     parameter: string;
+    /**
+     * The question's numbers the card opens on (OLL decision 0044), each written as a set writes it: the parameter and
+     * its value in its type's field. This task and the later ones on the card start from them.
+     */
+    opens_with?: LessonPlanComponentOpening[];
     number?: number;
     on?: boolean;
     choice?: string;
@@ -551,6 +565,20 @@ export type LessonPlanStudentActivity =
      * is never spoken for a task the lesson does not have. Only a target the lesson's last section writes has one.
      */
     invitation?: string;
+  }
+  | {
+    /**
+     * A value the card holds back, typed by the learner (OLL decision 0044): one of the answers the card's component
+     * declares. OLL reads the expected answer from the card where the task opens; no model writes it.
+     */
+    kind: "component_answer";
+    card: { section: number; item: number };
+    ask: string;
+    opens_with?: LessonPlanComponentOpening[];
+    prompt: string;
+    hints?: string[];
+    hint_after_attempts?: number;
+    success_message?: string;
   }
   | {
     kind: "scene3d_view";
@@ -887,6 +915,22 @@ function validatePart(value: unknown, path: string): LessonPlanPartReference {
 }
 
 /** A card named by its reusable slot (`card_move`, `card_practice`): a section up to this one, and an item there. */
+/**
+ * A card practice's opening (OLL decision 0044) as the plan holds it: a list of parameters, each with its value in one of
+ * the value fields. Whether each is a parameter the card's lesson sets, its type and the state it makes are the
+ * compiler's to check with OLL's own check: a fault leaves only that task out, recorded.
+ */
+function validateComponentOpening(value: unknown, path: string): void {
+  if (value === undefined) return;
+  const items = array(value, path);
+  if (items.length === 0 || items.length > 8) fail("LESSON_PLAN_ACTIVITY", path, "from 1 to 8 numbers the card opens on");
+  items.forEach((item, index) => {
+    const opening = record(item, `${path}[${index}]`);
+    allowedKeys(opening, ["parameter", "number", "on", "choice", "number_text"], `${path}[${index}]`);
+    if (typeof opening.parameter !== "string" || !opening.parameter) fail("LESSON_PLAN_ACTIVITY", `${path}[${index}].parameter`, "the parameter's address, as a set writes it");
+  });
+}
+
 function validateCardSlot(value: unknown, path: string, sectionIndex: number): void {
   const card = record(value, path);
   allowedKeys(card, ["section", "item"], path);
@@ -1426,10 +1470,18 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
       } else if (activity.kind === "component_target") {
         // The value's field, the parameter and the target are the compiler's to check by the signature and OLL's own
         // check, so a fault leaves only this task out, recorded; a slot no component card fills is left out the same way.
-        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "number_text", ...ROUTE_B_TARGET_TERM_NAMES, "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
+        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "number_text", ...ROUTE_B_TARGET_TERM_NAMES, "opens_with", "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
         if (activity.invitation !== undefined) nonEmptyString(activity.invitation, `${activityPath}.invitation`, 480);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         if (typeof activity.parameter !== "string") fail("LESSON_PLAN_ACTIVITY", `${activityPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
+        validateComponentOpening(activity.opens_with, `${activityPath}.opens_with`);
+      } else if (activity.kind === "component_answer") {
+        // Which answer, the opening and its values are the compiler's to check by the component and OLL's own check, so a
+        // fault leaves only this task out, recorded (OLL decision 0044).
+        allowedKeys(activity, ["kind", "card", "ask", "opens_with", "prompt", "hints", "hint_after_attempts", "success_message"], activityPath);
+        validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
+        if (typeof activity.ask !== "string" || !activity.ask) fail("LESSON_PLAN_ACTIVITY", `${activityPath}.ask`, "one of the answers the card holds back, such as left");
+        validateComponentOpening(activity.opens_with, `${activityPath}.opens_with`);
       } else if (activity.kind === "scene3d_view") {
         allowedKeys(activity, [
           "kind", "reference", "prompt", "controls", "match", "yaw", "pitch", "zoom",
@@ -1465,7 +1517,7 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
       }
       nonEmptyString(activity.prompt, `${activityPath}.prompt`, 480);
       // A card task needs no hints (owner, 2026-12-08, A); a plan written before may hold some, checked as before.
-      if (!(activity.kind === "component_target" && activity.hints === undefined)) {
+      if (!((activity.kind === "component_target" || activity.kind === "component_answer") && activity.hints === undefined)) {
         const hints = array(activity.hints, `${activityPath}.hints`);
         if (hints.length === 0) fail("LESSON_PLAN_ACTIVITY", `${activityPath}.hints`, "activity requires hints");
         hints.forEach((hint, hintIndex) => nonEmptyString(hint, `${activityPath}.hints[${hintIndex}]`, 480));

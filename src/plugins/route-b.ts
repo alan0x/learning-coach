@@ -610,6 +610,21 @@ export function routeBSetAddresses(capabilities: readonly unknown[]): string[] {
  * give different types (`second`, `size`, `values.r1.value`) is in each type's list and every legitimate set stays
  * writable. Whether the card the set names has that address and takes the value stays OLL's check, at compile.
  */
+/**
+ * The values a component holds back for a learner to type (OLL decision 0044), as its definition declares them: none for
+ * a component without `answers`, and for anything that is not a route B component.
+ */
+export function routeBAnswerFacts(capability: unknown): string[] {
+  if (!isRouteBCapability(capability)) return [];
+  return (routeBDefinition(capability).answers ?? []).map((answer) => answer.fact);
+}
+
+/** What a card practice's request states of each held-back answer (OLL decision 0044): its name and its one line. */
+export function routeBAnswers(capability: unknown): Array<{ ask: string; meaning: string }> {
+  if (!isRouteBCapability(capability)) return [];
+  return (routeBDefinition(capability).answers ?? []).map((answer) => ({ ask: answer.fact, meaning: answer.meaning }));
+}
+
 export function routeBSetAddressesByField(capabilities: readonly unknown[]): Partial<Record<(typeof ROUTE_B_VALUE_FIELD_NAMES)[number], string[]>> {
   const byField = new Map<(typeof ROUTE_B_VALUE_FIELD_NAMES)[number], Set<string>>();
   for (const capability of ROUTE_B_COMPONENTS) {

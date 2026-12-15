@@ -7405,6 +7405,21 @@ var v0_1_schema_default = {
         start: { $ref: "#/$defs/phaseStart" },
         as: { $ref: "#/$defs/alias" },
         anchor: { $ref: "#/$defs/alias" },
+        opens_with: {
+          $comment: "Decision 0044: the question numbers a component card task opens the card on, written as a set writes them, all at once.",
+          type: "array",
+          minItems: 1,
+          maxItems: 8,
+          items: {
+            type: "object",
+            required: ["parameter", "value"],
+            additionalProperties: false,
+            properties: {
+              parameter: { type: "string", pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$" },
+              value: { type: ["number", "boolean", "string"] }
+            }
+          }
+        },
         prompt: { type: "string", minLength: 1, maxLength: 480 },
         availability: {
           type: "object",
@@ -7588,6 +7603,20 @@ var v0_1_schema_default = {
                 parameter: { type: "string", pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$" },
                 value: { type: ["number", "boolean", "string"] }
               }
+            },
+            {
+              $comment: "Decision 0044: a value the card holds back, typed by the learner. OLL writes answer, form and label from the card where the task opens.",
+              type: "object",
+              required: ["kind", "node", "fact"],
+              additionalProperties: false,
+              properties: {
+                kind: { const: "component_answer" },
+                node: { $ref: "#/$defs/alias" },
+                fact: { type: "string", pattern: "^[a-z][a-z0-9_]{0,63}$" },
+                answer: { type: "string", minLength: 1, maxLength: 64 },
+                form: { enum: ["number", "as_drawn"] },
+                label: { type: "string", minLength: 1, maxLength: 64 }
+              }
             }
           ]
         },
@@ -7602,13 +7631,13 @@ var v0_1_schema_default = {
       },
       allOf: [
         {
-          if: { properties: { completion: { properties: { kind: { enum: ["numeric_answer", "numeric_row"] } }, required: ["kind"] } }, required: ["completion"] },
+          if: { properties: { completion: { properties: { kind: { enum: ["numeric_answer", "numeric_row", "component_answer"] } }, required: ["kind"] } }, required: ["completion"] },
           then: { required: ["anchor"] },
           else: { not: { required: ["anchor"] } }
         },
         {
-          $comment: "Decision 0032 amendment 5: a card task (component_target) may leave out hints, and then has no hint_after_attempts; every other task has hints.",
-          if: { properties: { completion: { properties: { kind: { const: "component_target" } }, required: ["kind"] } }, required: ["completion"] },
+          $comment: "Decision 0032 amendment 5: a card task (component_target; decision 0044: component_answer) may leave out hints, and then has no hint_after_attempts; every other task has hints.",
+          if: { properties: { completion: { properties: { kind: { enum: ["component_target", "component_answer"] } }, required: ["kind"] } }, required: ["completion"] },
           then: { dependentRequired: { hint_after_attempts: ["hints"] } },
           else: { required: ["hints"] }
         }
@@ -13335,6 +13364,11 @@ function tap(args, _frame, piece) {
     return { path: "crossed", value: crossed - 1 };
   return void 0;
 }
+var TEN_FRAME_ANSWERS = [
+  { fact: "left", meaning: "how many counters are left when the crossed-out ones are taken away", label: "\u5269\u4E0B\u51E0\u4E2A", form: "number", hides: ["show_count"] },
+  { fact: "to_ten", meaning: "how many more counters make the next ten", label: "\u518D\u653E\u51E0\u4E2A\u51D1\u6EE1\u5341", form: "number", hides: ["show_count"] },
+  { fact: "total", meaning: "how many counters there are, both colours together", label: "\u4E00\u5171\u51E0\u4E2A", form: "number", hides: ["show_count"] }
+];
 var TEN_FRAME_COMPONENT = {
   id: TEN_FRAME_COMPONENT_ID,
   major: 1,
@@ -13343,6 +13377,7 @@ var TEN_FRAME_COMPONENT = {
   meaning: "counters in ten frames (or five frames) for one or two numbers up to 20 each, in two colours, the last ones crossed out",
   signature: SIGNATURE7,
   labels: { first: "\u7EA2", second: "\u84DD", crossed: "\u5212\u6389", show_count: "\u5199\u51FA\u4E2A\u6570" },
+  answers: TEN_FRAME_ANSWERS,
   // Everything within the signature's allowed values is drawn (§1); more crossed out than there are counters is settled.
   valid: () => true,
   settle: settle7,
@@ -14585,6 +14620,10 @@ function facts13(args) {
     ...split > 1 ? [{ name: "recut", value: value2, text: formText(plainForm(numerator * split, denominator * split)), meaning: `the same amount with each part cut into ${split}: an equal fraction` }] : []
   ];
 }
+var FRACTION_PARTS_ANSWERS = [
+  { fact: "fraction", meaning: "the fraction shaded, written as the card draws it: shaded parts over the parts in one whole", label: "\u6D82\u8272\u90E8\u5206\u662F\u51E0\u5206\u4E4B\u51E0", form: "as_drawn", hides: ["reveal"], masks: ["numerator"] },
+  { fact: "recut", meaning: "the same amount once each part is cut into split pieces, written as the card draws it", label: "\u6BCF\u4EFD\u518D\u5207\u5F00\u540E\u662F\u51E0\u5206\u4E4B\u51E0", form: "as_drawn", hides: ["reveal"], masks: ["numerator", "split"] }
+];
 var FRACTION_PARTS_COMPONENT = {
   id: FRACTION_PARTS_COMPONENT_ID,
   major: 1,
@@ -14593,6 +14632,7 @@ var FRACTION_PARTS_COMPONENT = {
   meaning: "one fraction as equal parts of one to six wholes (bar, circle or rectangle) with some shaded; the program works out the wholes, the recut and the mixed number",
   signature: SIGNATURE14,
   labels: { numerator: "\u5206\u5B50", denominator: "\u5206\u6BCD", split: "\u6BCF\u4EFD\u518D\u5206", as_mixed: "\u5199\u6210\u5E26\u5206\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
+  answers: FRACTION_PARTS_ANSWERS,
   valid: valid4,
   settle: settle14,
   limits: limits14,
@@ -23044,12 +23084,97 @@ function componentTargetMet(card, path, value2, components = FIRST_PARTY_COMPONE
   }
   return current === value2;
 }
-function componentTaskStart(card, earlierTargets, components = FIRST_PARTY_COMPONENTS) {
-  const definition = componentDefinition(card.component, "component", throwing, components);
-  let args = structuredClone(card.lesson_args);
-  for (const target of earlierTargets)
-    args = withWritten(definition, args, parameterAddress(definition.signature, args, target.parameter), target.value);
-  return { ...card, args, derived: definition.derive(args, card.frame), moved: [] };
+function componentPracticeStart(card, steps2, components = FIRST_PARTY_COMPONENTS, fail4 = throwing) {
+  const definition = componentDefinition(card.component, "component", fail4, components);
+  const { answering: _answering, ...rest } = card;
+  void _answering;
+  let start = { ...rest, args: structuredClone(card.lesson_args), moved: [] };
+  for (const step of steps2) {
+    if (step.opens_with?.length)
+      start = withPracticeOpening(definition, start, step.opens_with, fail4);
+    if (step.target) {
+      const args = withWritten(definition, start.args, parameterAddress(definition.signature, start.args, step.target.parameter), step.target.value);
+      start = { ...start, args };
+    }
+  }
+  return { ...start, derived: definition.derive(start.args, start.frame) };
+}
+function withPracticeOpening(definition, card, opening, fail4 = throwing) {
+  let args = structuredClone(card.args);
+  const seen = /* @__PURE__ */ new Set();
+  for (const [index, each] of opening.entries()) {
+    const at2 = `opens_with/${index}`;
+    if (!each || typeof each !== "object" || typeof each.parameter !== "string")
+      fail4(at2, "An opening names a parameter and its value");
+    if (seen.has(each.parameter))
+      fail4(`${at2}/parameter`, `'${each.parameter}' is written twice`);
+    seen.add(each.parameter);
+    const address = parameterAddress(definition.signature, args, each.parameter, `${at2}/parameter`, fail4);
+    const field = address.row?.field ?? address.parameter;
+    if (field.access !== "adjustable" || field.program || field.model === "none" || field.model === "target") {
+      fail4(`${at2}/parameter`, `'${each.parameter}' is not a number a lesson sets on this card`);
+    }
+    if (!parameterApplies(definition, args, address.parameter))
+      fail4(`${at2}/parameter`, writtenOnlyWhenText(address.parameter));
+    checkValue(field, each.value, `${at2}/value`, fail4);
+    args = withWritten(definition, args, address, each.value, fail4, `${at2}/value`);
+  }
+  const followed = dependentsOf(definition, args, void 0, card.args);
+  if (followed.records.length) {
+    fail4("opens_with", `The opening would change ${followed.records.map((record11) => `'${record11.field}'`).join(", ")} (${followed.records[0].reason}): the card opens only on the numbers written`);
+  }
+  const verdict = definition.valid(args);
+  if (verdict !== true)
+    fail4("opens_with", verdict.reason);
+  const frame = definition.settle(args, card.frame, args).frame;
+  for (const address of adjustableAddresses(definition, args)) {
+    if (!parameterApplies(definition, args, address.parameter))
+      continue;
+    const limits35 = definition.limits(args, frame, address);
+    const value2 = parameterValue(args, address);
+    if (!limits35 || limits35.type !== "integer" && limits35.type !== "number" || typeof value2 !== "number")
+      continue;
+    if (value2 < limits35.min || value2 > limits35.max) {
+      fail4("opens_with", `The opening leaves '${address.path}' at ${value2}, which the card cannot show there (${limits35.min} to ${limits35.max}): write it in the opening too`);
+    }
+  }
+  return { ...card, args, frame, derived: definition.derive(args, frame), moved: [] };
+}
+function componentAnswerStart(card, steps2, opening, fact, components = FIRST_PARTY_COMPONENTS, fail4 = throwing) {
+  const definition = componentDefinition(card.component, "component", fail4, components);
+  const answer = definition.answers?.find((candidate) => candidate.fact === fact);
+  if (!answer) {
+    const declared = (definition.answers ?? []).map((candidate) => candidate.fact);
+    fail4("fact", declared.length ? `'${fact}' is not an answer ${definition.id} holds back; it holds back ${declared.join(", ")}` : `${definition.id} holds no answer back`);
+  }
+  let start = componentPracticeStart(card, steps2, components, fail4);
+  if (opening?.length)
+    start = withPracticeOpening(definition, start, opening, fail4);
+  if (sameJson(start.args, card.lesson_args))
+    fail4("opens_with", "The card would open on the lesson's own last values: the lesson worked those numbers");
+  const value2 = definition.facts?.(start.args, start.frame).find((candidate) => candidate.name === fact);
+  if (!value2 || value2.value === null || !value2.text)
+    fail4("fact", `The card gives '${fact}' no value where the task opens`);
+  if (!parseNumericAnswer(value2.text))
+    fail4("fact", `'${fact}' is written '${value2.text}', which a learner cannot type as a number`);
+  let args = start.args;
+  for (const name of answer.hides)
+    args = { ...args, [name]: false };
+  const masks = [...answer.masks ?? []];
+  return {
+    card: { ...start, args, derived: definition.derive(args, start.frame), moved: [], answering: { fact, hides: [...answer.hides], masks } },
+    expected: { answer: value2.text, form: answer.form, label: answer.label }
+  };
+}
+function sameJson(left, right) {
+  return JSON.stringify(canonicalJson(left)) === JSON.stringify(canonicalJson(right));
+}
+function canonicalJson(value2) {
+  if (Array.isArray(value2))
+    return value2.map(canonicalJson);
+  if (!value2 || typeof value2 !== "object")
+    return value2;
+  return Object.fromEntries(Object.keys(value2).sort().map((key) => [key, canonicalJson(value2[key])]));
 }
 function checkComponentTarget(card, path, value2, components = FIRST_PARTY_COMPONENTS) {
   const definition = componentDefinition(card.component, "component", throwing, components);
@@ -24121,6 +24246,10 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   "student-tasks:component_target:no_hints": "0.28.0",
   // Decision 0038: practice queues; an older player would open one task at a time across the whole board.
   "student-tasks:queue": "0.29.0",
+  // Decision 0044: a value the card holds back, typed by the learner and read from the card by the player; and a card
+  // task that opens the card on new question numbers. An older player has neither.
+  "student-tasks:component_answer": "0.30.0",
+  "student-tasks:opens_with": "0.30.0",
   // Decision 0023: the learner taps a card and says "done"; an older player has no taps or card facts.
   "student-tasks:card_fact": "0.14.0",
   // Decision 0023 amendment 5: a count the learner taps the card to; an older player knows only no_trade_left.
@@ -24888,16 +25017,68 @@ function validateComponentStudentTask(task, path, componentCards, hiddenAliases,
     fail("OLL_INVALID_STUDENT_TASK", `${path}/allowed_operations`, "A component_target task allows exactly one operation: parameter_change on its card and parameter");
   }
   const earlier = targets.get(node) ?? [];
-  const verdict = checkComponentTarget(componentTaskStart(card, earlier), parameter, value2);
+  if (task.opens_with !== void 0)
+    requireArray(task.opens_with, `${path}/opens_with`);
+  const opening = task.opens_with?.length ? task.opens_with : void 0;
+  let start;
+  try {
+    start = componentPracticeStart(card, opening ? [...earlier, { opens_with: opening }] : earlier);
+  } catch (error) {
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/opens_with`, error.message);
+  }
+  const verdict = checkComponentTarget(start, parameter, value2);
   if (verdict !== true)
     fail("OLL_INVALID_STUDENT_TASK", `${path}/completion`, verdict.reason);
-  targets.set(node, [...earlier, { parameter, value: value2 }]);
+  targets.set(node, [...earlier, { ...opening ? { opens_with: opening } : {}, target: { parameter, value: value2 } }]);
   if (task.hints === void 0 && task.hint_after_attempts !== void 0) {
     fail("OLL_INVALID_STUDENT_TASK", `${path}/hint_after_attempts`, "hint_after_attempts needs hints; a card task without hints has neither");
   }
   validateTaskFeedback(task, path, task.hints === void 0);
 }
+function validateComponentAnswerTask(task, path, componentCards, hiddenAliases, targets) {
+  requireObject(task.completion, `${path}/completion`);
+  const { node, fact } = task.completion;
+  requireAlias(node, `${path}/completion/node`);
+  if (task.anchor !== node)
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/anchor`, "A component_answer sits by its own card: anchor is completion.node");
+  const card = componentCards.get(node);
+  if (!card)
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/node`, `A component_answer reads a component card the lesson writes; '${node}' is not one`);
+  if (hiddenAliases.has(node))
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/node`, `'${node}' is hidden when the lesson ends`);
+  if (typeof fact !== "string" || !fact)
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/fact`, "A component_answer names the fact the learner types");
+  requireArray(task.allowed_operations, `${path}/allowed_operations`);
+  if (task.allowed_operations.length !== 1 || task.allowed_operations[0]?.kind !== "answer_entry") {
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/allowed_operations`, "A component_answer allows exactly one operation: answer_entry");
+  }
+  if (task.opens_with !== void 0)
+    requireArray(task.opens_with, `${path}/opens_with`);
+  const opening = task.opens_with?.length ? task.opens_with : void 0;
+  const earlier = targets.get(node) ?? [];
+  let expected;
+  try {
+    expected = componentAnswerStart(card, earlier, opening, fact).expected;
+  } catch (error) {
+    const at2 = error instanceof Error && "path" in error && String(error.path).startsWith("fact") ? "completion/fact" : "opens_with";
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/${at2}`, error.message);
+  }
+  for (const field of ["answer", "form", "label"]) {
+    const written2 = task.completion[field];
+    if (written2 !== void 0 && written2 !== expected[field]) {
+      fail("OLL_INVALID_STUDENT_TASK", `${path}/completion/${field}`, `OLL writes a held-back answer's ${field} from the card: '${String(written2)}' is not '${expected[field]}'`);
+    }
+  }
+  if (opening)
+    targets.set(node, [...earlier, { opens_with: opening }]);
+  if (task.hints === void 0 && task.hint_after_attempts !== void 0) {
+    fail("OLL_INVALID_STUDENT_TASK", `${path}/hint_after_attempts`, "hint_after_attempts needs hints; a card task without hints has neither");
+  }
+  validateTaskFeedback(task, path, task.hints === void 0);
+  return expected;
+}
 function validateStudentTasks(document2, variables, availableControls, scene3dCameras, registry, numberLineGrids = /* @__PURE__ */ new Map(), tapCards = /* @__PURE__ */ new Map(), cardSliders = /* @__PURE__ */ new Map(), componentCards = /* @__PURE__ */ new Map(), hiddenAliases = /* @__PURE__ */ new Set()) {
+  const componentAnswers = /* @__PURE__ */ new Map();
   const componentTargets = /* @__PURE__ */ new Map();
   const matContents = matCardContents(tapCards);
   const taskAliases = /* @__PURE__ */ new Set();
@@ -24931,6 +25112,10 @@ function validateStudentTasks(document2, variables, availableControls, scene3dCa
     lastCardTask = void 0;
     if (task.completion.kind === "component_target") {
       validateComponentStudentTask(task, path, componentCards, hiddenAliases, componentTargets);
+      continue;
+    }
+    if (task.completion.kind === "component_answer") {
+      componentAnswers.set(task.as, validateComponentAnswerTask(task, path, componentCards, hiddenAliases, componentTargets));
       continue;
     }
     if (task.completion.kind === "numeric_answer") {
@@ -25067,6 +25252,7 @@ function validateStudentTasks(document2, variables, availableControls, scene3dCa
     }
     validateTaskFeedback(task, path);
   }
+  return componentAnswers;
 }
 function splitBindingTarget(value2, path) {
   if (typeof value2 !== "string")
@@ -26840,7 +27026,7 @@ function validateAuthoringLesson(document2, resourceContext = null) {
       }
     }
   }
-  validateStudentTasks(document2, lessonVariables, availableStudentControls, scene3dCameras, registry, numberLineGrids, tapCards, cardSliders, componentCards, hidden);
+  const componentAnswers = validateStudentTasks(document2, lessonVariables, availableStudentControls, scene3dCameras, registry, numberLineGrids, tapCards, cardSliders, componentCards, hidden);
   validateReflections(document2, registry);
   if (document2.close?.focus) {
     for (let index = 0; index < document2.close.focus.length; index += 1) {
@@ -26848,7 +27034,7 @@ function validateAuthoringLesson(document2, resourceContext = null) {
       requireVisible(document2.close.focus[index], `/close/focus/${index}`);
     }
   }
-  return { registry };
+  return { registry, componentAnswers };
 }
 function stableId(host, type, alias) {
   return `${host.lessonId}:${type}:${alias}`;
@@ -27130,7 +27316,7 @@ function normalizeAction(action, context) {
   fail("OLL_INVALID_OPERATION", "action", "Unsupported authoring action");
 }
 function normalizeAuthoringLesson(document2, host) {
-  validateAuthoringLesson(document2, host?.resourceContext);
+  const { componentAnswers } = validateAuthoringLesson(document2, host?.resourceContext);
   requireObject(host, "host");
   for (const field of ["lessonId", "boardId", "baseRevision"]) {
     if (host[field] === void 0 || host[field] === null)
@@ -27176,6 +27362,14 @@ function normalizeAuthoringLesson(document2, host) {
         if (operation.kind === "card_tap")
           operation.node = cardTask.completion.node;
       }
+      continue;
+    }
+    if (candidate.completion.kind === "component_answer") {
+      const answerTask = candidate;
+      Object.assign(answerTask.completion, componentAnswers.get(answerTask.as));
+      answerTask.completion.node = requireRegistryId(registry, answerTask.completion.node);
+      answerTask.anchor = answerTask.completion.node;
+      answerTask.hints ??= [];
       continue;
     }
     if (candidate.completion.kind === "component_target") {
@@ -30465,6 +30659,26 @@ var BALANCE_BEAM_HALF = 140;
 var BALANCE_MAX_ANGLE = 12;
 var LIFT = Math.ceil(BALANCE_BEAM_HALF * Math.sin(BALANCE_MAX_ANGLE * Math.PI / 180)) + 1;
 
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/card-text.js
+var SIGNS2 = new Map(Object.entries({
+  "\u2026": 0.95,
+  "\u2014": 0.91,
+  "\u2013": 0.62,
+  "\xD7": 0.67,
+  "\xF7": 0.67,
+  "\u2265": 0.67,
+  "\u2264": 0.67,
+  "\xB0": 0.48,
+  "\xB7": 0.34,
+  "\xB2": 0.38,
+  "\xB3": 0.39,
+  "\xBD": 0.92,
+  "\xE9": 0.59,
+  "\xFC": 0.62,
+  "\xF1": 0.62,
+  "\xE7": 0.58
+}));
+
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/event-words.js
 var EVENT_ROW = Object.freeze({ height: 42, size: 16, least: 15, lines: 2 });
 
@@ -33529,6 +33743,14 @@ function routeBWrittenAt(type, item) {
   if (typeof item.choice === "string") return { value: item.choice, field: "choice" };
   return { value: void 0, field };
 }
+function routeBAnswerFacts(capability2) {
+  if (!isRouteBCapability(capability2)) return [];
+  return (routeBDefinition(capability2).answers ?? []).map((answer) => answer.fact);
+}
+function routeBAnswers(capability2) {
+  if (!isRouteBCapability(capability2)) return [];
+  return (routeBDefinition(capability2).answers ?? []).map((answer) => ({ ask: answer.fact, meaning: answer.meaning }));
+}
 function routeBSetAddressesByField(capabilities) {
   const byField = /* @__PURE__ */ new Map();
   for (const capability2 of ROUTE_B_COMPONENTS) {
@@ -35902,7 +36124,7 @@ function validateRearrangementClaims(plan) {
       const selected = /* @__PURE__ */ new Set();
       if (activity.kind === "number_target") {
         for (const control of activity.number_controls) for (const visual of byNumber.get(control.number) ?? []) selected.add(visual);
-      } else if (activity.kind === "card_practice" || activity.kind === "component_target") {
+      } else if (activity.kind === "card_practice" || activity.kind === "component_target" || activity.kind === "component_answer") {
         const visual = reusable.get(`${activity.card.section}:${activity.card.item}`);
         if (visual) selected.add(visual);
       } else {
@@ -36991,6 +37213,16 @@ function validatePart(value2, path) {
   }
   fail3("LESSON_PLAN_PART", `${path}.kind`, "unsupported part reference");
 }
+function validateComponentOpening(value2, path) {
+  if (value2 === void 0) return;
+  const items = array(value2, path);
+  if (items.length === 0 || items.length > 8) fail3("LESSON_PLAN_ACTIVITY", path, "from 1 to 8 numbers the card opens on");
+  items.forEach((item, index) => {
+    const opening = record10(item, `${path}[${index}]`);
+    allowedKeys(opening, ["parameter", "number", "on", "choice", "number_text"], `${path}[${index}]`);
+    if (typeof opening.parameter !== "string" || !opening.parameter) fail3("LESSON_PLAN_ACTIVITY", `${path}[${index}].parameter`, "the parameter's address, as a set writes it");
+  });
+}
 function validateCardSlot(value2, path, sectionIndex) {
   const card = record10(value2, path);
   allowedKeys(card, ["section", "item"], path);
@@ -37485,10 +37717,16 @@ function resolveLessonPlan(value2, options = {}) {
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         for (const [name, property] of Object.entries(declared ?? {})) validateCardPracticeField(activity[name], property, name, `${activityPath}.${name}`);
       } else if (activity.kind === "component_target") {
-        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "number_text", ...ROUTE_B_TARGET_TERM_NAMES, "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
+        allowedKeys(activity, ["kind", "card", "parameter", "number", "on", "choice", "number_text", ...ROUTE_B_TARGET_TERM_NAMES, "opens_with", "prompt", "hints", "hint_after_attempts", "success_message", "invitation"], activityPath);
         if (activity.invitation !== void 0) nonEmptyString(activity.invitation, `${activityPath}.invitation`, 480);
         validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
         if (typeof activity.parameter !== "string") fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.parameter`, "the parameter's address in the call, such as shown or rows.r2.value");
+        validateComponentOpening(activity.opens_with, `${activityPath}.opens_with`);
+      } else if (activity.kind === "component_answer") {
+        allowedKeys(activity, ["kind", "card", "ask", "opens_with", "prompt", "hints", "hint_after_attempts", "success_message"], activityPath);
+        validateCardSlot(activity.card, `${activityPath}.card`, sectionIndex);
+        if (typeof activity.ask !== "string" || !activity.ask) fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.ask`, "one of the answers the card holds back, such as left");
+        validateComponentOpening(activity.opens_with, `${activityPath}.opens_with`);
       } else if (activity.kind === "scene3d_view") {
         allowedKeys(activity, [
           "kind",
@@ -37539,7 +37777,7 @@ function resolveLessonPlan(value2, options = {}) {
         fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.kind`, "unsupported student activity");
       }
       nonEmptyString(activity.prompt, `${activityPath}.prompt`, 480);
-      if (!(activity.kind === "component_target" && activity.hints === void 0)) {
+      if (!((activity.kind === "component_target" || activity.kind === "component_answer") && activity.hints === void 0)) {
         const hints = array(activity.hints, `${activityPath}.hints`);
         if (hints.length === 0) fail3("LESSON_PLAN_ACTIVITY", `${activityPath}.hints`, "activity requires hints");
         hints.forEach((hint, hintIndex) => nonEmptyString(hint, `${activityPath}.hints[${hintIndex}]`, 480));
@@ -40918,10 +41156,10 @@ function praiseArithmetic(text6, options = {}) {
 }
 
 // src/lesson-plan-compiler.ts
-function canonicalJson(value2) {
-  if (Array.isArray(value2)) return `[${value2.map(canonicalJson).join(",")}]`;
+function canonicalJson2(value2) {
+  if (Array.isArray(value2)) return `[${value2.map(canonicalJson2).join(",")}]`;
   if (value2 && typeof value2 === "object") {
-    return `{${Object.keys(value2).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value2[key])}`).join(",")}}`;
+    return `{${Object.keys(value2).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson2(value2[key])}`).join(",")}}`;
   }
   return JSON.stringify(value2);
 }
@@ -41469,7 +41707,7 @@ function compileLessonPlan(value2, options = {}) {
             const identity = normalizedVisualIdentity(visualContent);
             const ownCard = Number.isInteger(item.reusable_item) && (recipeCardMoves(visualContent.capability) !== void 0 || isRouteBCapability(visualContent.capability));
             const existing = ownCard ? void 0 : reusableVisuals.get(identity);
-            const sameRouteBCard = item.distinct_visual && isRouteBCapability(visualContent.capability) && [...componentCards.values()].some((entry) => entry.capability === visualContent.capability && canonicalJson(entry.card.args) === canonicalJson(callComponent({ component: visualContent.capability, args: visualContent.parameters ?? {} }).args));
+            const sameRouteBCard = item.distinct_visual && isRouteBCapability(visualContent.capability) && [...componentCards.values()].some((entry) => entry.capability === visualContent.capability && canonicalJson2(entry.card.args) === canonicalJson2(callComponent({ component: visualContent.capability, args: visualContent.parameters ?? {} }).args));
             if (item.distinct_visual && (existing || sameRouteBCard)) {
               fail2(
                 "LESSON_PLAN_COURSE_VISUAL",
@@ -41775,6 +42013,19 @@ function compileLessonPlan(value2, options = {}) {
     tasks.push(task);
   };
   const componentTargets = /* @__PURE__ */ new Map();
+  const openingOf = (capability2, written2) => {
+    if (!written2?.length) return void 0;
+    const opening = [];
+    for (const item of written2) {
+      const parameter = String(item.parameter);
+      const type = routeBParameterType(capability2, parameter);
+      if (!type) return `'${parameter}' is no parameter of ${ROUTE_B_NAMES[capability2]} a lesson sets`;
+      const value3 = routeBWrittenAt(type, item).value;
+      if (value3 === void 0) return `'${parameter}' is a ${type}: its value is written in ${ROUTE_B_VALUE_FIELDS[type]}`;
+      opening.push({ parameter, value: value3 });
+    }
+    return opening;
+  };
   plan.sections.forEach((section, sectionOffset) => {
     const sectionPath = `$lessonPlan.sections[${sectionOffset}]`;
     section.student_activities?.forEach((activity, activityOffset) => {
@@ -41814,8 +42065,8 @@ function compileLessonPlan(value2, options = {}) {
         prompt: namedNumbers(activity.prompt, plan),
         availability: { kind: "after_lesson" },
         // A card task has no hints (owner, 2026-12-08, A: the program marks the control it changes), even from a plan
-        // written before that holds some.
-        ...activity.kind === "component_target" ? {} : {
+        // written before that holds some; nor a held-back answer (OLL decision 0044: the words beside the box say what).
+        ...activity.kind === "component_target" || activity.kind === "component_answer" ? {} : {
           hints: (activity.hints ?? []).map((hint) => namedNumbers(hint, plan)),
           ...activity.hint_after_attempts ? { hint_after_attempts: activity.hint_after_attempts } : {}
         },
@@ -41849,7 +42100,18 @@ function compileLessonPlan(value2, options = {}) {
         if (read8.field !== field && type === "integer") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "whole_number_as_text", task: taskAlias, detail: `${taskAlias} (${activityPath}): the whole number for '${activity.parameter}' was written as text in ${read8.field} ("${String(value3)}"); read as ${String(value3)}` });
         if (read8.field !== field && read8.field === "choice" && type === "exact") programAdjustments.push({ section: sectionOffset + 1, kind: "component_target_converted", reason: "number_text_in_choice", task: taskAlias, detail: `${taskAlias} (${activityPath}): the number for '${activity.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
         const earlier = componentTargets.get(entry.alias) ?? [];
-        const start = componentTaskStart(entry.card, earlier);
+        const opening = openingOf(entry.capability, activity.opens_with);
+        if (typeof opening === "string") {
+          leaveOut("component_opening", opening);
+          return;
+        }
+        let start;
+        try {
+          start = componentPracticeStart(entry.card, opening ? [...earlier, { opens_with: opening }] : earlier);
+        } catch (error) {
+          leaveOut("component_opening", error.message);
+          return;
+        }
         let target = value3;
         const term = routeBTargetTerm(entry.capability, activity.parameter);
         if (term) {
@@ -41880,10 +42142,11 @@ function compileLessonPlan(value2, options = {}) {
         addTask({
           ...common,
           allowed_operations: [{ kind: "parameter_change", node: entry.alias, parameter: activity.parameter }],
+          ...opening ? { opens_with: opening } : {},
           completion: { kind: "component_target", node: entry.alias, parameter: activity.parameter, value: target }
         }, droppedPraise);
         if (tasks.length > before) {
-          componentTargets.set(entry.alias, [...earlier, { parameter: activity.parameter, value: target }]);
+          componentTargets.set(entry.alias, [...earlier, { ...opening ? { opens_with: opening } : {}, target: { parameter: activity.parameter, value: target } }]);
           if (activity.invitation) {
             const beat = steps2[sectionOffset]?.beats.at(-1);
             const said = beat ? joinSpoken(beat.say, namedNumbers(activity.invitation, plan)) : void 0;
@@ -41891,6 +42154,38 @@ function compileLessonPlan(value2, options = {}) {
             else programAdjustments.push({ section: sectionOffset + 1, kind: "invitation_removed", reason: "invitation_too_long", task: taskAlias, detail: `${taskAlias} (${activityPath}.invitation): the section's last line with it would pass ${SAY_MAX} characters; the task is kept without it` });
           }
         }
+        return;
+      }
+      if (activity.kind === "component_answer") {
+        if (options.hold_component_targets) return;
+        const entry = componentCards.get(`${activity.card.section}:${activity.card.item}`);
+        const leaveOut = (reason, detail) => programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason, task: taskAlias, detail: `${taskAlias} (${activityPath}): ${detail}` });
+        if (!entry) {
+          leaveOut("component_answer_not_on_card", `no component card drawn in section ${activity.card.section}, item ${activity.card.item}`);
+          return;
+        }
+        const opening = openingOf(entry.capability, activity.opens_with);
+        if (typeof opening === "string") {
+          leaveOut("component_opening", opening);
+          return;
+        }
+        const earlier = componentTargets.get(entry.alias) ?? [];
+        try {
+          componentAnswerStart(entry.card, earlier, opening, activity.ask);
+        } catch (error) {
+          const path = error.path;
+          leaveOut(typeof path === "string" && path.startsWith("fact") ? "component_answer_fact" : "component_opening", error.message);
+          return;
+        }
+        const before = tasks.length;
+        addTask({
+          ...common,
+          anchor: entry.alias,
+          ...opening ? { opens_with: opening } : {},
+          allowed_operations: [{ kind: "answer_entry" }],
+          completion: { kind: "component_answer", node: entry.alias, fact: activity.ask }
+        }, droppedPraise);
+        if (tasks.length > before && opening) componentTargets.set(entry.alias, [...earlier, { opens_with: opening }]);
         return;
       }
       if (activity.kind === "card_practice") {
@@ -42604,20 +42899,20 @@ function cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allow
   const drawnComponents = bootstrapPermissive ? [] : (outline.course_visuals ?? []).flatMap((visual, index) => isRouteBCapability(visual.capability) && visual.create_section < sectionIndex && visual.use_sections.includes(sectionIndex) ? [index + 1] : []);
   if (drawnComponents.length) {
     const last = sectionIndex === (outline.sections?.length ?? 0);
+    const capabilities = drawnComponents.map((position) => outline.course_visuals[position - 1].capability);
     practice[ROUTE_B_PRACTICE] = {
       type: "array",
       maxItems: 4,
-      items: object({
-        course_visual: { enum: drawnComponents },
+      items: componentPracticeItems(drawnComponents, capabilities, {
         parameter: { type: "string" },
         number: { type: "number" },
         on: { type: "boolean" },
         choice: { type: "string" },
-        ...numberText2(drawnComponents.map((position) => outline.course_visuals[position - 1].capability)),
-        ...targetTermsSchema(routeBTargetTerms(drawnComponents.map((position) => outline.course_visuals[position - 1].capability))),
+        ...numberText2(capabilities),
+        ...targetTermsSchema(routeBTargetTerms(capabilities)),
         ...componentTargetWordsSchema(),
         ...last ? { invitation: { type: "string" } } : {}
-      }, ["course_visual", "parameter", "goal"])
+      })
     };
   }
   return { moves, practice };
@@ -42907,24 +43202,23 @@ function answerActivitiesSchema() {
     }, ["prompt", "answer", "check", "hints"])
   };
 }
-function buildLessonPlanPracticeJsonSchema(componentPositions = [], withAnswers = true, terms = {}, numberText2 = false) {
+function buildLessonPlanPracticeJsonSchema(componentPositions = [], withAnswers = true, terms = {}, numberText2 = false, capabilities = []) {
   if (!componentPositions.length) return object({ answer_activities: answerActivitiesSchema() }, ["answer_activities"]);
-  return vertexCompatible(practiceShape(componentPositions, withAnswers, terms, numberText2));
+  return vertexCompatible(practiceShape(componentPositions, withAnswers, terms, numberText2, capabilities));
 }
-function coerceLessonPlanPracticeModelNumbers(value2, componentPositions, drops, withAnswers = true, terms = {}, numberText2 = false) {
-  return coerceModelNumbers(value2, practiceShape(componentPositions, withAnswers, terms, numberText2), "$lessonPlanPractice", drops);
+function coerceLessonPlanPracticeModelNumbers(value2, componentPositions, drops, withAnswers = true, terms = {}, numberText2 = false, capabilities = []) {
+  return coerceModelNumbers(value2, practiceShape(componentPositions, withAnswers, terms, numberText2, capabilities), "$lessonPlanPractice", drops);
 }
 function targetTermsSchema(terms) {
   return Object.fromEntries(Object.entries(terms).map(([name, choices]) => [name, { type: "string", enum: choices }]));
 }
-function practiceShape(componentPositions, withAnswers = true, terms = {}, numberText2 = false) {
+function practiceShape(componentPositions, withAnswers = true, terms = {}, numberText2 = false, capabilities = []) {
   return object({
     ...withAnswers ? { answer_activities: answerActivitiesSchema() } : {},
     [ROUTE_B_PRACTICE]: {
       type: "array",
       maxItems: 4,
-      items: object({
-        course_visual: { enum: [...componentPositions] },
+      items: componentPracticeItems(componentPositions, capabilities, {
         parameter: { type: "string" },
         number: { type: "number" },
         on: { type: "boolean" },
@@ -42933,9 +43227,38 @@ function practiceShape(componentPositions, withAnswers = true, terms = {}, numbe
         ...numberText2 ? { number_text: { type: "string" } } : {},
         ...targetTermsSchema(terms),
         ...componentTargetWordsSchema()
-      }, ["course_visual", "parameter", "goal"])
+      })
     }
   }, [withAnswers ? "answer_activities" : ROUTE_B_PRACTICE]);
+}
+function componentPracticeItems(positions, capabilities, target) {
+  const answersAt = (index) => routeBAnswerFacts(capabilities[index]);
+  const plain2 = positions.filter((_position, index) => !answersAt(index).length);
+  const targetOf = (enumerated, opening) => object({ course_visual: { enum: [...enumerated] }, ...target, ...opening ? { opens_with: opening } : {} }, ["course_visual", "parameter", "goal"]);
+  if (plain2.length === positions.length) return targetOf(positions);
+  const { parameter: _parameter, number: _number, on: _on, choice: _choice, number_text: _numberText, invitation: _invitation, ...words2 } = target;
+  void _parameter;
+  void _number;
+  void _on;
+  void _choice;
+  void _numberText;
+  void _invitation;
+  for (const term of Object.keys(words2)) if (!["goal", "success_message"].includes(term)) delete words2[term];
+  const branches = plain2.length ? [targetOf(plain2)] : [];
+  positions.forEach((position, index) => {
+    const facts34 = answersAt(index);
+    if (!facts34.length) return;
+    const opening = componentOpeningSchema(capabilities[index]);
+    branches.push(targetOf([position], opening));
+    branches.push(object({ course_visual: { enum: [position] }, ask: { enum: facts34 }, opens_with: opening, ...words2 }, ["course_visual", "ask", "goal"]));
+  });
+  return branches.length === 1 ? branches[0] : { anyOf: branches };
+}
+function componentOpeningSchema(capability2) {
+  const byField = routeBSetAddressesByField([capability2]);
+  const valueSchema = { number: { type: "number" }, on: { type: "boolean" }, choice: { type: "string" }, number_text: { type: "string" } };
+  const branches = ROUTE_B_VALUE_FIELD_NAMES.filter((field) => byField[field]?.length).map((field) => object({ parameter: { enum: byField[field] }, [field]: valueSchema[field] }, ["parameter", field]));
+  return { type: "array", maxItems: 8, items: branches.length === 1 ? branches[0] : { anyOf: branches } };
 }
 function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allowedNumberIndexes, taskNumberIndexes, cardPositions) {
   return vertexCompatible(lessonPlanSectionDraftShapeJsonSchema(
@@ -43464,13 +43787,18 @@ var ROUTE_B_PRACTICE_LINE = `- \u8BFE\u4E2D\u6559\u5E08\u6F14\u793A\uFF0C\u5B66\
 var ROUTE_B_INVITATION_LINE = `- component_activities \u7684 invitation \u662F\u8FD9\u9053\u7EC3\u4E60\u7684\u4E00\u53E5\u8BFE\u540E\u9080\u8BF7\uFF08\u5982\u201C\u4E0B\u8BFE\u540E\u4F60\u6765\u8BD5\u8BD5\u2026\u2026\u201D\uFF09\uFF0C\u53EA\u8BF4\u8981\u505A\u7684\u9898\uFF0C\u4E0D\u8BF4\u63A7\u4EF6\u6216\u600E\u4E48\u64CD\u4F5C\uFF1B\u7EC3\u4E60\u6210\u7ACB\u65F6\uFF0C\u7A0B\u5E8F\u628A\u5B83\u63A5\u5728\u672C\u8282\u6700\u540E\u4E00\u4E2A moment \u7684\u65C1\u767D\u4E4B\u540E\u3002`;
 var ROUTE_B_NUMBER_TEXT_LINE = `- \u7EC4\u4EF6\u8BF4\u660E\u91CC\u5199\u6210\u6587\u5B57\u7684\u6570\uFF08a number written as text\uFF09\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\uFF08"3/4"\u3001"6/8"\u3001"0.37"\u3001"-1.5"\u3001"1 3/4"\uFF09\uFF0C\u5C0F\u6570\u7167\u5199\uFF0C\u4E0D\u7528 mantissa/scale\uFF1Bsets \u548C component_activities \u91CC\u8FD9\u6837\u7684\u53C2\u6570\u7684\u503C\u5199\u5728 number_text \u4E2D\u3002`;
 var ROUTE_B_TIME_TEXT_LINE = `- \u7EC4\u4EF6\u8BF4\u660E\u91CC\u5199\u6210\u6587\u5B57\u7684\u65F6\u95F4\uFF08a time written as text\uFF09\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\uFF08"3:45"\u3001"3:45 pm"\u3001"15:45"\uFF09\uFF0C\u7ECF\u8FC7\u7684\u65F6\u95F4\u5199\u6210 "35 min"\u3001"1 h 45 min"\uFF1Bsets \u548C component_activities \u91CC\u8FD9\u6837\u7684\u53C2\u6570\u7684\u503C\u4E5F\u5199\u5728 number_text \u4E2D\u3002`;
+var ROUTE_B_ANSWER_LINE = `- \u5E26 answers \u7684\u5361\u7247\uFF0Ccomponent_activities \u7684\u4E00\u9879\u4E5F\u53EF\u4EE5\u5199 ask\uFF08\u8FD9\u5F20\u5361\u7247 answers \u91CC\u7684\u4E00\u4E2A\uFF09\uFF0C\u4E0D\u5199 parameter\uFF1A\u5B66\u751F\u5728\u5361\u7247\u65C1\u8FB9\u7684\u6846\u91CC\u5199\u51FA\u8FD9\u4E2A\u503C\uFF0C\u6846\u65C1\u8FB9\u5199\u7740\u8981\u5199\u7684\u662F\u4EC0\u4E48\uFF1B\u6846\u6253\u5F00\u65F6\uFF0C\u5361\u7247\u5199\u51FA\u8FD9\u4E2A\u503C\u7684\u5730\u65B9\u5173\u7740\uFF0C\u63A7\u4EF6\u4E0D\u80FD\u52A8\uFF0C\u7B54\u5BF9\u4EE5\u540E\u624D\u5199\u51FA\u3002\u7B54\u6848\u7531\u7A0B\u5E8F\u4ECE\u5361\u7247\u8BFB\u51FA\u3002opens_with \u662F\u8FD9\u9053\u9898\u5F00\u59CB\u65F6\u5361\u7247\u4E0A\u7684\u6570\uFF08\u5199\u6CD5\u548C sets \u76F8\u540C\uFF0C\u51E0\u4E2A\u6570\u4E00\u8D77\u5199\uFF09\uFF0C\u8FD9\u9053\u9898\u548C\u8FD9\u5F20\u5361\u7247\u4E0A\u540E\u9762\u7684\u9898\u90FD\u4ECE\u8FD9\u91CC\u5F00\u59CB\uFF1B\u5361\u7247\u505C\u5728\u8BFE\u7ED3\u675F\u65F6\u7684\u6570\u4E0A\u65F6\uFF0Cask \u7684\u9898\u4E0D\u6210\u7ACB\u3002`;
+var offersAnswers = (offered) => offered.some((capability2) => routeBAnswers(capability2).length > 0);
+var withAnswerLine = (prompt, answers) => answers ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `
+${ROUTE_B_ANSWER_LINE}
+\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`) : prompt;
 var offersNumberText = (offered) => offered.some(routeBTakesNumberWords);
 var offersTimeText = (offered) => offered.some(routeBTakesTimeText);
 var textLines = (numberText2, timeText2) => [...numberText2 ? [ROUTE_B_NUMBER_TEXT_LINE] : [], ...timeText2 ? [ROUTE_B_TIME_TEXT_LINE] : []];
 var withNumberText = (prompt, numberText2, timeText2 = false) => numberText2 || timeText2 ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `
 ${textLines(numberText2, timeText2).join("\n")}
 \u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`) : prompt;
-var routeBSectionPrompt = (last, numberText2 = false, timeText2 = false) => [
+var routeBSectionPrompt = (last, numberText2 = false, timeText2 = false, answers = false) => [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
@@ -43480,6 +43808,7 @@ var routeBSectionPrompt = (last, numberText2 = false, timeText2 = false) => [
   ROUTE_B_SETS_LINE,
   ...textLines(numberText2, timeText2),
   ROUTE_B_PRACTICE_LINE,
+  ...answers ? [ROUTE_B_ANSWER_LINE] : [],
   ...last ? [ROUTE_B_INVITATION_LINE] : [],
   `- \u601D\u8003\u9898\u8BFE\u4E2D\u53EA\u95EE\u4E0D\u7B54\uFF1B\u9898\u4E0E\u53C2\u8003\u7B54\u6848\u5199\u5165 reflection_activities\uFF0C\u8BFE\u540E\u4EE5\u6536\u8D77\u7684\u7B54\u6848\u5361\u7247\u51FA\u73B0\u3002`,
   `- \u672C\u8282\u8BB2\u4E86\u80FD\u7B97\u51FA\u786E\u5B9A\u6570\u503C\u7684\u5185\u5BB9\uFF08\u8BA1\u7B97\u3001\u6362\u7B97\u3001\u8BFB\u6570\u3001\u4EE3\u5165\u6C42\u503C\uFF09\u65F6\uFF0C\u5199 1 \u9053 answer_activities \u8BA9\u5B66\u751F\u8BFE\u540E\u586B\u6570\uFF1A\u7528\u8BFE\u4E2D\u6CA1\u7B97\u8FC7\u7684\u65B0\u6570\uFF0C\u8BFE\u4E2D\u4E0D\u8BF4\u7B54\u6848\u3002${ANSWER_ACTIVITY_RULE}`,
@@ -43516,7 +43845,7 @@ var outlineSystemPromptLegacy = (visualsOffered) => [
   `- \u6309\u72EC\u7ACB\u6559\u5B66\u76EE\u6807\u548C\u5B66\u4E60\u8FDB\u7A0B\u5206\u8282\uFF0C\u4E0D\u6309\u4E3B\u9898\u6570\u6216\u753B\u9762\u6570\u5206\u8282\u3002\u6BCF\u8282\u53EA\u627F\u62C5\u4E00\u4E2A\u5B8C\u6210\u540E\u53EF\u9A8C\u8BC1\u7684\u76EE\u6807\uFF1B\u8FDE\u7EED\u63A8\u5BFC\u53CA\u987B\u540C\u6B65\u89C2\u5BDF\u7684\u753B\u9762\u7559\u5728\u540C\u4E00\u8282\u7684\u591A\u4E2A moment\u3002\u7B80\u5355\u95EE\u9898\u80FD\u56F4\u7ED5\u4E00\u4E2A\u76EE\u6807\u8BB2\u6E05\u65F6\u7528 1 \u8282\uFF1B\u82E5\u987B\u5206\u522B\u5EFA\u7ACB\u76F4\u89C9\u3001\u7EA0\u9519\u6216\u89E3\u91CA\u539F\u7406\u3001\u63A8\u5BFC\u6216\u6F14\u793A\u3001\u5E94\u7528\u3001\u68C0\u67E5\u638C\u63E1\u4E2D\u7684\u591A\u4E2A\u76EE\u6807\uFF0C\u62C6\u6210 2\u20134 \u8282\u3002\u4E0D\u8981\u4E3A\u51D1\u8282\u6570\u91CD\u590D\u5F00\u573A\u3001\u5B9A\u4E49\u6216\u603B\u7ED3\uFF0C\u4E5F\u4E0D\u8981\u628A\u672C\u5E94\u72EC\u7ACB\u7684\u63A8\u5BFC\u3001\u5E94\u7528\u548C\u68C0\u67E5\u5168\u585E\u8FDB\u4E00\u8282\u3002\u6BCF\u8282\u90FD\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u540E\u9762\u7684\u8282\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u7ECF\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u6CA1\u6709\u65B0\u4E1C\u897F\u7684\u8282\u4E0D\u8981\u89C4\u5212\u3002\u4E3A\u4EC0\u4E48\u987B\u63A8\u5BFC\uFF0C\u600E\u4E48\u7B97\u987B\u6B65\u9AA4\u4E0E\u68C0\u9A8C\uFF0C\u662F\u4EC0\u4E48\u987B\u76F4\u89C9\u4E0E\u8FB9\u754C\u3002\u4E0D\u731C\u5E74\u7EA7\uFF1Bclose \u53EA\u603B\u7ED3\u3002`,
   `\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`
 ].filter(Boolean).join("\n");
-var sectionSystemPrompt = (offered, last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last, offersNumberText(offered), offersTimeText(offered)) : [
+var sectionSystemPrompt = (offered, last = false) => offered.some(isRouteBCapability) ? routeBSectionPrompt(last, offersNumberText(offered), offersTimeText(offered), offersAnswers(offered)) : [
   `\u53EA\u7F16\u5199\u8BFE\u7A0B\u76EE\u5F55\u6307\u5B9A\u7684\u4E00\u8282\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u53D8\u91CF\u540D\u3001\u5BF9\u8C61\u540D\u6216\u5BF9\u8C61\u5F15\u7528\u3002`,
   `- \u5FC5\u987B\u843D\u5B9E\u76EE\u5F55\u5206\u914D\u7684 request_parts\u3002\u65C1\u767D\u4E0E\u5BF9\u5E94\u677F\u4E66\u548C\u52A8\u4F5C\u653E\u5728\u540C\u4E00 moment\uFF1B\u53EF\u89C1\u6587\u5B57\u76F4\u63A5\u5BF9\u5B66\u4E60\u8005\u8BF4\u8BDD\uFF0C\u4E0D\u80FD\u5199\u201C\u8BA9\u5B66\u751F\u2026\u2026\u201D\u3002`,
   `- \u76EE\u5F55\u4E2D\u672C\u8282 create \u7684\u753B\u9762\u6309\u987A\u5E8F\u5199\u5165 course_visual_creates \u5E76\u6307\u5B9A moment\uFF1Breuse \u7684\u753B\u9762\u4E0D\u5F97\u91CD\u5EFA\u3002\u76EE\u5F55\u58F0\u660E\u7684\u516C\u5F0F\u548C\u7B14\u8BB0\u5206\u522B\u6309\u987A\u5E8F\u5199\u5165 reusable_math_creates\u3001reusable_note_creates\uFF1B\u7A7A\u6E05\u5355\u7701\u7565\u3002`,
@@ -44346,10 +44675,10 @@ function sanitizeNonessentialVisuals(outlineValue, draftValues) {
           adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:card_practice" });
           return [];
         }
-        if (activity.kind === "component_target") {
+        if (activity.kind === "component_target" || activity.kind === "component_answer") {
           const card = normalizeCardSlot(activity.card);
           if (card) return [{ ...activity, card }];
-          adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: "card_removed:component_target" });
+          adjustments.push({ kind: "number_interaction_removed", section: sectionNumber, reason: `card_removed:${activity.kind}` });
           return [];
         }
         const reference = normalizeReference(activity.reference, sectionNumber);
@@ -45031,7 +45360,10 @@ function earlierSectionsRecord(outline, drafts, dropped, slots, playedCardMoves 
     if (kept.length) sections[draftAt].learner_turn = kept.map((activity) => ({
       kind: activity.kind,
       prompt: activity.prompt,
-      ...activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number_text ?? activity.number ?? activity.on ?? activity.choice } : {}
+      ...activity.kind === "component_target" ? { parameter: activity.parameter, target: activity.number_text ?? activity.number ?? activity.on ?? activity.choice } : {},
+      // A held-back answer says which value it asks; with an opening, the numbers it opened on (OLL decision 0044).
+      ...activity.kind === "component_answer" ? { ask: activity.ask } : {},
+      ...(activity.kind === "component_target" || activity.kind === "component_answer") && activity.opens_with ? { opens_with: activity.opens_with } : {}
     }));
   });
   return {
@@ -45888,16 +46220,27 @@ function lowerComponentActivities(written2, courseVisuals, section, removals, dr
       return [];
     }
     const entry = value2;
-    const { course_visual: position, parameter, goal, prompt, success_message, invitation } = entry;
+    const { course_visual: position, parameter, goal, prompt, success_message, invitation, ask, opens_with } = entry;
     const declaration = Number.isInteger(position) ? courseVisuals[Number(position) - 1] : void 0;
     const stated = typeof drawn === "string" ? declaration !== void 0 && declaration.use_sections.includes(section) && (drawn === "earlier" ? declaration.create_section < section : declaration.create_section <= section) : drawn.includes(Number(position));
     if (!declaration || !isRouteBCapability(declaration.capability) || !stated) {
       removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}: course visual ${String(position)} is no component card this request states; the task is left out` });
       return [];
     }
-    if (typeof parameter !== "string" || !parameter.trim()) {
+    const asking = typeof ask === "string" && ask.trim().length > 0;
+    if (!asking && (typeof parameter !== "string" || !parameter.trim())) {
       removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}.parameter: expected the parameter's address, such as shown or rows.r2.value; the task is left out` });
       return [];
+    }
+    let opening;
+    if (opens_with !== void 0 && !(Array.isArray(opens_with) && opens_with.length === 0)) {
+      const items = Array.isArray(opens_with) ? opens_with : [];
+      const malformed = !Array.isArray(opens_with) || items.length > 8 || items.some((item) => !item || typeof item !== "object" || typeof item.parameter !== "string");
+      if (malformed) {
+        removals.push({ kind: "card_practice_removed", reason: "component_practice_left_out", detail: `${itemPath}.opens_with: expected up to 8 entries, each a parameter and its value; the task is left out` });
+        return [];
+      }
+      opening = items.map((item) => Object.fromEntries(Object.entries(item).filter(([key, field]) => key === "parameter" || ROUTE_B_VALUE_FIELD_NAMES.includes(key) && field !== void 0)));
     }
     const fault = taskWordsFault({ goal: goal ?? prompt, success_message });
     if (fault.task) {
@@ -45909,10 +46252,21 @@ function lowerComponentActivities(written2, courseVisuals, section, removals, dr
     if (invitations && invitation !== void 0 && !invitationOk) {
       removals.push({ kind: "card_practice_removed", reason: "invitation_left_out", detail: `${itemPath}.invitation: expected a non-empty string of at most 480 characters; the task is kept without it` });
     }
+    if (asking) {
+      return [{
+        kind: "component_answer",
+        card: { section: declaration.create_section, item: declaration.reusable_item },
+        ask: ask.trim(),
+        ...opening ? { opens_with: opening } : {},
+        prompt: goal ?? prompt,
+        ...success_message !== void 0 && !fault.message ? { success_message } : {}
+      }];
+    }
     return [{
       kind: "component_target",
       card: { section: declaration.create_section, item: declaration.reusable_item },
       parameter,
+      ...opening ? { opens_with: opening } : {},
       ...invitationOk ? { invitation: invitation.trim() } : {},
       ...Object.fromEntries(ROUTE_B_VALUE_FIELD_NAMES.flatMap((field) => entry[field] !== void 0 ? [[field, entry[field]]] : [])),
       // The term its number is written in (a hundred grid's unit, option A): the compiler converts it.
@@ -45923,6 +46277,7 @@ function lowerComponentActivities(written2, courseVisuals, section, removals, dr
   });
 }
 var targetTermsOf = (outline, positions) => routeBTargetTerms(positions.map((position) => outline.course_visuals?.[position - 1]?.capability));
+var capabilitiesAt = (outline, positions) => positions.map((position) => outline?.course_visuals?.[position - 1]?.capability);
 var numberTextOf = (outline, positions) => positions.some((position) => routeBTakesNumberText(outline.course_visuals?.[position - 1]?.capability));
 var numberWordsOf = (outline, positions) => positions.some((position) => routeBTakesNumberWords(outline.course_visuals?.[position - 1]?.capability));
 var timeTextOf = (outline, positions) => positions.some((position) => routeBTakesTimeText(outline.course_visuals?.[position - 1]?.capability));
@@ -47158,10 +47513,12 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       // sets that played (OLL's planLessonSet, the one source; challenge 15).
       ...(() => {
         const compiled2 = mode === "reuse" && isRouteBCapability(visual.capability) && prior?.compiled ? (prior.compiled.component_cards ?? []).find((each) => compiledSlotNames(prior, each.card, visual)) : void 0;
+        const answers = routeBAnswers(visual.capability);
         return compiled2 ? {
           now: routeBArgsNow(visual.capability, compiled2.args),
           ...Object.keys(compiled2.learner_range ?? {}).length ? { learner_range: compiled2.learner_range } : {},
-          ...compiled2.facts?.length ? { computed: compiled2.facts } : {}
+          ...compiled2.facts?.length ? { computed: compiled2.facts } : {},
+          ...answers.length ? { answers } : {}
         } : {};
       })(),
       ...visual.related_visual === void 0 ? {} : { related_visual: visual.related_visual }
@@ -47668,7 +48025,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           course_visual: position,
           component: ROUTE_B_NAMES[each.component] ?? each.component,
           now: routeBArgsNow(each.component, each.args),
-          ...Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}
+          ...Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {},
+          ...routeBAnswers(each.component).length ? { answers: routeBAnswers(each.component) } : {}
         }] : [];
       });
     })() : [];
@@ -47681,13 +48039,13 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(componentCards.length ? withNumberText(ROUTE_B_PRACTICE_SYSTEM_PROMPT, numberWordsOf(outline, componentCards.map((each) => each.course_visual)), timeTextOf(outline, componentCards.map((each) => each.course_visual))) : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        system_prompt: withContextRules(componentCards.length ? withAnswerLine(withNumberText(ROUTE_B_PRACTICE_SYSTEM_PROMPT, numberWordsOf(outline, componentCards.map((each) => each.course_visual)), timeTextOf(outline, componentCards.map((each) => each.course_visual))), offersAnswers(capabilitiesAt(outline, componentCards.map((each) => each.course_visual)))) : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
           ...componentCards.length ? { component_cards: componentCards } : {}
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual)))
+        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual)), capabilitiesAt(outline, componentCards.map((each) => each.course_visual)))
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice"));
@@ -47695,7 +48053,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       if (componentCards.length) {
         const drops = [];
         try {
-          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops, true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual)));
+          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [], answer_activities: [] }, componentCards.map((each) => each.course_visual), drops, true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual)), capabilitiesAt(outline, componentCards.map((each) => each.course_visual)));
           componentItems = coerced[ROUTE_B_PRACTICE];
         } catch (error) {
           await reject(error);
@@ -47760,7 +48118,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         course_visual: position,
         component: ROUTE_B_NAMES[each.component] ?? each.component,
         now: routeBArgsNow(each.component, each.args),
-        ...Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}
+        ...Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {},
+        ...routeBAnswers(each.component).length ? { answers: routeBAnswers(each.component) } : {}
       }] : [];
     });
     if (!componentCards.length) return;
@@ -47773,18 +48132,18 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section: last,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(withNumberText(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, numberWordsOf(outline, positions), timeTextOf(outline, positions)), laterSectionContext),
+        system_prompt: withContextRules(withAnswerLine(withNumberText(ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, numberWordsOf(outline, positions), timeTextOf(outline, positions)), offersAnswers(capabilitiesAt(outline, positions))), laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
           lesson: { title: outline.title, goals: outline.goals, taught: drafts.flatMap((draft) => taughtContent(draft)) },
           component_cards: componentCards
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(positions, false, targetTermsOf(outline, positions), numberTextOf(outline, positions))
+        response_schema: buildLessonPlanPracticeJsonSchema(positions, false, targetTermsOf(outline, positions), numberTextOf(outline, positions), capabilitiesAt(outline, positions))
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice"));
       const drops = [];
-      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false, targetTermsOf(outline, positions), numberTextOf(outline, positions));
+      const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: parsed?.[ROUTE_B_PRACTICE] ?? [] }, positions, drops, false, targetTermsOf(outline, positions), numberTextOf(outline, positions), capabilitiesAt(outline, positions));
       componentItems = coerced[ROUTE_B_PRACTICE];
       for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: last, reason: "number_out_of_range", detail: `${path}: ${detail}` });
     } catch (error) {

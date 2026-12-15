@@ -7435,6 +7435,21 @@ var v0_1_schema_default = {
         start: { $ref: "#/$defs/phaseStart" },
         as: { $ref: "#/$defs/alias" },
         anchor: { $ref: "#/$defs/alias" },
+        opens_with: {
+          $comment: "Decision 0044: the question numbers a component card task opens the card on, written as a set writes them, all at once.",
+          type: "array",
+          minItems: 1,
+          maxItems: 8,
+          items: {
+            type: "object",
+            required: ["parameter", "value"],
+            additionalProperties: false,
+            properties: {
+              parameter: { type: "string", pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$" },
+              value: { type: ["number", "boolean", "string"] }
+            }
+          }
+        },
         prompt: { type: "string", minLength: 1, maxLength: 480 },
         availability: {
           type: "object",
@@ -7618,6 +7633,20 @@ var v0_1_schema_default = {
                 parameter: { type: "string", pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)?$" },
                 value: { type: ["number", "boolean", "string"] }
               }
+            },
+            {
+              $comment: "Decision 0044: a value the card holds back, typed by the learner. OLL writes answer, form and label from the card where the task opens.",
+              type: "object",
+              required: ["kind", "node", "fact"],
+              additionalProperties: false,
+              properties: {
+                kind: { const: "component_answer" },
+                node: { $ref: "#/$defs/alias" },
+                fact: { type: "string", pattern: "^[a-z][a-z0-9_]{0,63}$" },
+                answer: { type: "string", minLength: 1, maxLength: 64 },
+                form: { enum: ["number", "as_drawn"] },
+                label: { type: "string", minLength: 1, maxLength: 64 }
+              }
             }
           ]
         },
@@ -7632,13 +7661,13 @@ var v0_1_schema_default = {
       },
       allOf: [
         {
-          if: { properties: { completion: { properties: { kind: { enum: ["numeric_answer", "numeric_row"] } }, required: ["kind"] } }, required: ["completion"] },
+          if: { properties: { completion: { properties: { kind: { enum: ["numeric_answer", "numeric_row", "component_answer"] } }, required: ["kind"] } }, required: ["completion"] },
           then: { required: ["anchor"] },
           else: { not: { required: ["anchor"] } }
         },
         {
-          $comment: "Decision 0032 amendment 5: a card task (component_target) may leave out hints, and then has no hint_after_attempts; every other task has hints.",
-          if: { properties: { completion: { properties: { kind: { const: "component_target" } }, required: ["kind"] } }, required: ["completion"] },
+          $comment: "Decision 0032 amendment 5: a card task (component_target; decision 0044: component_answer) may leave out hints, and then has no hint_after_attempts; every other task has hints.",
+          if: { properties: { completion: { properties: { kind: { enum: ["component_target", "component_answer"] } }, required: ["kind"] } }, required: ["completion"] },
           then: { dependentRequired: { hint_after_attempts: ["hints"] } },
           else: { required: ["hints"] }
         }
@@ -12408,6 +12437,11 @@ function tap(args, _frame, piece) {
     return { path: "crossed", value: crossed - 1 };
   return void 0;
 }
+var TEN_FRAME_ANSWERS = [
+  { fact: "left", meaning: "how many counters are left when the crossed-out ones are taken away", label: "\u5269\u4E0B\u51E0\u4E2A", form: "number", hides: ["show_count"] },
+  { fact: "to_ten", meaning: "how many more counters make the next ten", label: "\u518D\u653E\u51E0\u4E2A\u51D1\u6EE1\u5341", form: "number", hides: ["show_count"] },
+  { fact: "total", meaning: "how many counters there are, both colours together", label: "\u4E00\u5171\u51E0\u4E2A", form: "number", hides: ["show_count"] }
+];
 var TEN_FRAME_COMPONENT = {
   id: TEN_FRAME_COMPONENT_ID,
   major: 1,
@@ -12416,6 +12450,7 @@ var TEN_FRAME_COMPONENT = {
   meaning: "counters in ten frames (or five frames) for one or two numbers up to 20 each, in two colours, the last ones crossed out",
   signature: SIGNATURE7,
   labels: { first: "\u7EA2", second: "\u84DD", crossed: "\u5212\u6389", show_count: "\u5199\u51FA\u4E2A\u6570" },
+  answers: TEN_FRAME_ANSWERS,
   // Everything within the signature's allowed values is drawn (§1); more crossed out than there are counters is settled.
   valid: () => true,
   settle: settle7,
@@ -13658,6 +13693,10 @@ function facts13(args) {
     ...split > 1 ? [{ name: "recut", value, text: formText(plainForm(numerator * split, denominator * split)), meaning: `the same amount with each part cut into ${split}: an equal fraction` }] : []
   ];
 }
+var FRACTION_PARTS_ANSWERS = [
+  { fact: "fraction", meaning: "the fraction shaded, written as the card draws it: shaded parts over the parts in one whole", label: "\u6D82\u8272\u90E8\u5206\u662F\u51E0\u5206\u4E4B\u51E0", form: "as_drawn", hides: ["reveal"], masks: ["numerator"] },
+  { fact: "recut", meaning: "the same amount once each part is cut into split pieces, written as the card draws it", label: "\u6BCF\u4EFD\u518D\u5207\u5F00\u540E\u662F\u51E0\u5206\u4E4B\u51E0", form: "as_drawn", hides: ["reveal"], masks: ["numerator", "split"] }
+];
 var FRACTION_PARTS_COMPONENT = {
   id: FRACTION_PARTS_COMPONENT_ID,
   major: 1,
@@ -13666,6 +13705,7 @@ var FRACTION_PARTS_COMPONENT = {
   meaning: "one fraction as equal parts of one to six wholes (bar, circle or rectangle) with some shaded; the program works out the wholes, the recut and the mixed number",
   signature: SIGNATURE14,
   labels: { numerator: "\u5206\u5B50", denominator: "\u5206\u6BCD", split: "\u6BCF\u4EFD\u518D\u5206", as_mixed: "\u5199\u6210\u5E26\u5206\u6570", reveal: "\u5199\u51FA\u7B54\u6848" },
+  answers: FRACTION_PARTS_ANSWERS,
   valid: valid4,
   settle: settle14,
   limits: limits14,
@@ -22740,6 +22780,10 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   "student-tasks:component_target:no_hints": "0.28.0",
   // Decision 0038: practice queues; an older player would open one task at a time across the whole board.
   "student-tasks:queue": "0.29.0",
+  // Decision 0044: a value the card holds back, typed by the learner and read from the card by the player; and a card
+  // task that opens the card on new question numbers. An older player has neither.
+  "student-tasks:component_answer": "0.30.0",
+  "student-tasks:opens_with": "0.30.0",
   // Decision 0023: the learner taps a card and says "done"; an older player has no taps or card facts.
   "student-tasks:card_fact": "0.14.0",
   // Decision 0023 amendment 5: a count the learner taps the card to; an older player knows only no_trade_left.
@@ -23050,6 +23094,26 @@ var ROOM = { width: FRACTION_PRODUCT_WIDTH - 2 * FRACTION_PRODUCT_SIDE, height: 
 var BALANCE_BEAM_HALF = 140;
 var BALANCE_MAX_ANGLE = 12;
 var LIFT = Math.ceil(BALANCE_BEAM_HALF * Math.sin(BALANCE_MAX_ANGLE * Math.PI / 180)) + 1;
+
+// node_modules/octos-lesson-language/dist/packages/plugin-math/src/card-text.js
+var SIGNS2 = new Map(Object.entries({
+  "\u2026": 0.95,
+  "\u2014": 0.91,
+  "\u2013": 0.62,
+  "\xD7": 0.67,
+  "\xF7": 0.67,
+  "\u2265": 0.67,
+  "\u2264": 0.67,
+  "\xB0": 0.48,
+  "\xB7": 0.34,
+  "\xB2": 0.38,
+  "\xB3": 0.39,
+  "\xBD": 0.92,
+  "\xE9": 0.59,
+  "\xFC": 0.62,
+  "\xF1": 0.62,
+  "\xE7": 0.58
+}));
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/event-words.js
 var EVENT_ROW = Object.freeze({ height: 42, size: 16, least: 15, lines: 2 });
