@@ -42046,6 +42046,12 @@ function compileLessonPlan(value2, options = {}) {
   };
   const componentTargets = /* @__PURE__ */ new Map();
   const cardsWithDroppedPractice = /* @__PURE__ */ new Set();
+  const openedState = (card) => {
+    const definition = routeBDefinition(card.component);
+    const args = card.args;
+    const { parameters: parameters3 } = componentSignature(definition);
+    return parameters3.map((parameter) => [parameter.name, args[parameter.name] ?? parameter.default ?? null]).sort(([left], [right]) => left.localeCompare(right));
+  };
   const keptAnswers = /* @__PURE__ */ new Set();
   const openingOf = (capability2, written2) => {
     if (!written2?.length) return void 0;
@@ -42224,7 +42230,7 @@ function compileLessonPlan(value2, options = {}) {
           leaveOut(typeof path === "string" && path.startsWith("fact") ? "component_answer_fact" : "component_opening", error.message);
           return;
         }
-        const answerKey = JSON.stringify([entry.alias, activity.ask, opened.card.args]);
+        const answerKey = JSON.stringify([entry.alias, activity.ask, openedState(opened.card)]);
         if (keptAnswers.has(answerKey)) {
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)` });
           return;
@@ -48172,12 +48178,13 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice"));
       items = Array.isArray(parsed?.answer_activities) ? parsed.answer_activities.slice(0, 2) : [];
       if (componentCards.length) {
+        const visuals = outline?.course_visuals ?? [];
         const routed = routeCardAnswers(
           items,
-          outline.course_visuals ?? [],
+          visuals,
           "$lessonPlanPractice.answer_activities",
           routingRemovals,
-          cardAnswerValues(outline.course_visuals ?? [], componentCards.map((each) => each.course_visual))
+          cardAnswerValues(visuals, componentCards.map((each) => each.course_visual))
         );
         items = routed.generic.map(({ value: value2 }) => value2);
         const drops = [];

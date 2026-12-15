@@ -5697,8 +5697,9 @@ export async function generateLessonPlanWithModel(
       if (componentCards.length) {
         // A typed question naming a card's held-back answer (owner 2026-12-15, A) is that card's ask: read before any
         // check of a typed question, its numbers read with the card's practice, after it.
-        const routed = routeCardAnswers(items, outline.course_visuals ?? [], "$lessonPlanPractice.answer_activities", routingRemovals,
-          cardAnswerValues(outline.course_visuals ?? [], componentCards.map((each) => each.course_visual)));
+        const visuals = outline?.course_visuals ?? [];
+        const routed = routeCardAnswers(items, visuals, "$lessonPlanPractice.answer_activities", routingRemovals,
+          cardAnswerValues(visuals, componentCards.map((each) => each.course_visual)));
         items = routed.generic.map(({ value }) => value);
         const drops: ModelNumberDrop[] = [];
         // A fault in the targets loses only them: the questions stay.

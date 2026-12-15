@@ -45,7 +45,12 @@ const TABLE = runScenarios([
   { name: "k2n20_two", ...ten({ component_activities: [ask("left", [n("first", 12), n("crossed", 5)])], answer_activities: [typed("1:left", [n("first", 15), n("crossed", 6)], { answer: "9", check: "15-6" })] }) },
   // After a target, no opening: the card state the target left. With an opening: the card reopens on it.
   { name: "after_target_inherits", ...ten({ component_activities: [crossFour], answer_activities: [typed("1:left")] }) },
-  { name: "after_target_reopens", ...ten({ component_activities: [crossFour], answer_activities: [typed("1:left", [n("first", 7), n("crossed", 2)])] }) },
+  { name: "after_target_reopens", ...ten({ component_activities: [crossFour], answer_activities: [typed("1:left", [n("first", 8), n("crossed", 2)])] }) },
+  // The same question written other ways is still one: its numbers in another order; with a default written out; an
+  // unopened ask after a target, and a typed question opening on the state that target left.
+  { name: "dup_order", ...ten({ component_activities: [ask("left", [n("first", 8), n("crossed", 3)])], answer_activities: [typed("1:left", [n("crossed", 3), n("first", 8)])] }) },
+  { name: "dup_default", ...ten({ component_activities: [ask("left", [n("first", 8), n("crossed", 3)])], answer_activities: [typed("1:left", [n("first", 8), n("second", 0), n("crossed", 3)])] }) },
+  { name: "dup_inherited", ...ten({ component_activities: [crossFour, ask("left")], answer_activities: [typed("1:left", [n("first", 9), n("crossed", 4)])] }) },
   // none: a typed question as before. No selector: read as none, recorded. none with an opening: the opening not read.
   { name: "none", ...ten({ answer_activities: [typed("none", undefined, { answer: "7", check: "3+4" })] }) },
   { name: "no_selector", ...ten({ answer_activities: [typed(undefined, undefined, { answer: "7", check: "3+4" })] }) },
@@ -111,8 +116,16 @@ test("after a target: no opening reads the state the target left; an opening reo
   assert.equal(inherits.final_tasks[1].opens_with, undefined);
   const reopens = ok("after_target_reopens");
   assert.deepEqual(taskKinds(reopens), ["component_target", "component_answer"]);
-  assert.deepEqual(readBack(reopens), ["left=5"]);
-  assert.deepEqual(reopens.final_tasks[1].opens_with, [{ parameter: "first", value: 7 }, { parameter: "crossed", value: 2 }]);
+  assert.deepEqual(readBack(reopens), ["left=6"]);
+  assert.deepEqual(reopens.final_tasks[1].opens_with, [{ parameter: "first", value: 8 }, { parameter: "crossed", value: 2 }]);
+});
+
+test("the same question written other ways is kept once: another order, a default written out, an inherited state reached by an opening", () => {
+  for (const name of ["dup_order", "dup_default", "dup_inherited"]) {
+    const row = ok(name);
+    assert.deepEqual(kinds(row), ["activity_removed:component_answer_duplicate"], `${name}: ${JSON.stringify(row.adjustments)}`);
+    assert.equal(taskKinds(row).filter((kind) => kind === "component_answer").length, 1, name);
+  }
 });
 
 test("none, no selector and none with an opening stay typed questions judged by their own answer; the last two recorded", () => {

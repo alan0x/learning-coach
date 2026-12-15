@@ -1,6 +1,6 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
-import { callComponent, checkComponentTarget, componentAnswerStart, componentPracticeStart, planLessonSet, type ComponentCardState, type JsonObject, type PracticeOpening, type PracticeStep } from "octos-lesson-language";
+import { callComponent, checkComponentTarget, componentAnswerStart, componentPracticeStart, componentSignature, planLessonSet, type ComponentCardState, type JsonObject, type PracticeOpening, type PracticeStep } from "octos-lesson-language";
 import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
@@ -1130,6 +1130,15 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
    * answer on such a card would be read on a state its words did not assume, so it is left out too, recorded.
    */
   const cardsWithDroppedPractice = new Set<string>();
+  // A card's state where a question opens, each signature number at its value or its default, by name: the same state
+  // however the opening was written (in another order, a default written out, reached by a target or by an opening).
+  const openedState = (card: ComponentCardState): Array<[string, unknown]> => {
+    const definition = routeBDefinition(card.component as RouteBComponent);
+    const args = card.args as Record<string, unknown>;
+    const { parameters } = componentSignature(definition) as { parameters: Array<{ name: string; default?: unknown }> };
+    return parameters.map((parameter): [string, unknown] => [parameter.name, args[parameter.name] ?? parameter.default ?? null])
+      .sort(([left], [right]) => left.localeCompare(right));
+  };
   // Each held-back answer kept, by its card, its answer and the card's state where it opens (owner 2026-12-15, A): the same
   // question written twice (an ask and a typed question naming the card's answer) is kept once.
   const keptAnswers = new Set<string>();
@@ -1299,7 +1308,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         }
         // A question already asked on this card where it opens the same: left out, recorded. The card is where it was, so
         // nothing after it changes (its card is not marked).
-        const answerKey = JSON.stringify([entry.alias, activity.ask, opened.card.args]);
+        const answerKey = JSON.stringify([entry.alias, activity.ask, openedState(opened.card)]);
         if (keptAnswers.has(answerKey)) {
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)` });
           return;
