@@ -95,6 +95,16 @@ test("a key across the cut of a provider's error message leaves no fragment", as
   assert.match(outcome.trace, /provider_error_message/u);
 });
 
+test("a key across the cut of a provider's error body leaves no fragment", async () => {
+  // A plain-text failure goes into the error itself; the error, with its heading, is cut at 4,000 characters,
+  // here through the key.
+  const outcome = await run(openAiRoute, (request, response) => {
+    response.writeHead(500, { "content-type": "text/plain" });
+    response.end(`${"e".repeat(3_930)}${echoedKey(request)}`);
+  });
+  assertNoFragment(outcome);
+});
+
 test("a key across the cut of a stream's abort message leaves no fragment", async () => {
   const outcome = await run(openAiRoute, (request, response) => {
     response.writeHead(200, { "content-type": "text/event-stream" });
