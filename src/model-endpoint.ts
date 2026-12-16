@@ -4,6 +4,12 @@
 // made (a name that resolves to a public address when checked and a private one when connected is refused too), and a
 // redirect is not followed. A local install (Ollama, vLLM, a fixture server) turns this off with
 // OLL_ALLOW_LOCAL_LESSON_ENDPOINTS=1 in the service's own environment; Octos does not let a profile set it.
+//
+// A proxy's fake-IP DNS (Clash, Surge: 198.18.0.0/15, fc00::/7) answers every name with such an address, the providers'
+// own included. Those two ranges are accepted only for the official https origins of the providers Coach serves
+// (OFFICIAL_PROVIDER_HOSTS), whose names a profile cannot point elsewhere; any other name, and any other non-public
+// address, is refused as before. Coach sees only the resolved base URL, so a typed https://api.openai.com/v1 counts
+// the same as the provider's default. The address a refused name resolved to goes to the service's stderr only.
 import { lookup as dnsLookup, type LookupAddress, type LookupOptions } from "node:dns";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -26,15 +32,53 @@ for (const [network, prefix] of [
   ["::", 128], ["::1", 128], ["64:ff9b::", 96], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8],
 ] as const) NOT_PUBLIC.addSubnet(network, prefix, "ipv6");
 
-/** An address Coach may not connect to. An IPv4-mapped IPv6 address is read as its IPv4 address. */
-export function isNotPublicAddress(address: string): boolean {
+/** A proxy's fake-IP ranges (inside NOT_PUBLIC): accepted for an official provider origin only. */
+const PROXY_FAKE_IP = new BlockList();
+PROXY_FAKE_IP.addSubnet("198.18.0.0", 15, "ipv4");
+PROXY_FAKE_IP.addSubnet("fc00::", 7, "ipv6");
+
+/** Whether an address is in a list; an IPv4-mapped IPv6 address is read as its IPv4 address; not an address: `notAnAddress`. */
+function inList(list: BlockList, address: string, notAnAddress: boolean): boolean {
   const family = isIP(address);
-  if (family === 4) return NOT_PUBLIC.check(address, "ipv4");
-  if (family !== 6) return true;
+  if (family === 4) return list.check(address, "ipv4");
+  if (family !== 6) return notAnAddress;
   const mapped = /^::ffff:(?:0:)?(\d+\.\d+\.\d+\.\d+)$/iu.exec(address)?.[1]
     ?? /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/iu.exec(address)?.slice(1, 3)
       .map((hex) => parseInt(hex, 16)).flatMap((word) => [word >> 8, word & 255]).join(".");
-  return mapped ? NOT_PUBLIC.check(mapped, "ipv4") : NOT_PUBLIC.check(address, "ipv6");
+  return mapped ? list.check(mapped, "ipv4") : list.check(address, "ipv6");
+}
+
+/** An address Coach may not connect to. An IPv4-mapped IPv6 address is read as its IPv4 address. */
+export function isNotPublicAddress(address: string): boolean {
+  return inList(NOT_PUBLIC, address, true);
+}
+
+/**
+ * The providers' official API hosts: the defaults of the families Octos Learn offers for lessons (Octos's registry
+ * and Learn's settings) and the hosts the owner named (2026-12-15). Every name under googleapis.com is Google's own
+ * (Gemini, Vertex's regional hosts, the token server).
+ */
+export const OFFICIAL_PROVIDER_HOSTS: ReadonlySet<string> = new Set([
+  "api.openai.com",
+  "openrouter.ai",
+  "api.deepseek.com",
+  "dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com",
+  "ark.cn-beijing.volces.com",
+  "api.groq.com",
+  "integrate.api.nvidia.com",
+  "api.minimax.io", "api.minimaxi.com",
+  "open.bigmodel.cn",
+  "api.z.ai",
+  "api.moonshot.ai", "api.moonshot.cn",
+]);
+
+/** An official provider's https origin: https, the default port, and a listed host or one under googleapis.com. */
+export function isOfficialProviderOrigin(url: string): boolean {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return false; }
+  if (parsed.protocol !== "https:" || parsed.port || parsed.username || parsed.password) return false;
+  const host = parsed.hostname.replace(/\.$/u, "").toLowerCase();
+  return OFFICIAL_PROVIDER_HOSTS.has(host) || (host.endsWith(".googleapis.com") && /^[a-z0-9.-]+$/u.test(host));
 }
 
 /** Why a URL may not be requested at all (its scheme, credentials or host), before any name is resolved. */
@@ -54,36 +98,49 @@ const resolveAll: Resolve = (hostname, callback) => dnsLookup(hostname, { all: t
 
 export class EndpointRefusedError extends Error {
   readonly code = "LESSON_ENDPOINT_NOT_ALLOWED";
-  /** Why a name was refused when looked up: the non-public address it resolved to, or that it resolved to none. */
-  constructor(message: string, readonly resolved?: string) {
+  /** For a name refused at lookup: why, without the address. */
+  constructor(message: string, readonly reason?: string) {
     super(message);
   }
 }
 
-/** A connection's name lookup that refuses a name with any non-public address. */
-export function publicOnlyLookup(resolve: Resolve = resolveAll) {
-  return (hostname: string, options: LookupOptions, callback: (...args: unknown[]) => void): void => {
+/** A refused name and the address it resolved to: the service's stderr only, never a result, a trace or a history record. */
+export type RefusalLog = (entry: { host: string; resolved: string | null }) => void;
+const refusalToStderr: RefusalLog = ({ host, resolved }) => {
+  process.stderr.write(`learning-coach: ${JSON.stringify({ stage: "model-endpoint", status: "refused", host, resolved })}\n`);
+};
+
+/**
+ * A connection's name lookup that refuses a name with any non-public address. With `allowProxyFakeIp` (an official
+ * provider origin), a proxy's fake-IP addresses are accepted; every other non-public address still refuses the name.
+ */
+export function publicOnlyLookup(resolve: Resolve = resolveAll, options: { allowProxyFakeIp?: boolean; log?: RefusalLog } = {}) {
+  const { allowProxyFakeIp = false, log = refusalToStderr } = options;
+  const refusedAddress = (address: string) => isNotPublicAddress(address) && !(allowProxyFakeIp && inList(PROXY_FAKE_IP, address, false));
+  return (hostname: string, lookupOptions: LookupOptions, callback: (...args: unknown[]) => void): void => {
     resolve(hostname, (error, addresses) => {
       if (error) return callback(error);
-      const refused = addresses.find((each) => isNotPublicAddress(each.address));
+      const refused = addresses.find((each) => refusedAddress(each.address));
       if (refused || !addresses.length) {
-        const resolved = refused ? `resolves to ${refused.address}, which is not public` : "resolves to no address";
-        return callback(new EndpointRefusedError(`${hostname} ${resolved}`, resolved));
+        log({ host: hostname, resolved: refused?.address ?? null });
+        const reason = refused ? "resolves to an address that is not public" : "resolves to no address";
+        return callback(new EndpointRefusedError(`${hostname} ${reason}`, reason));
       }
-      if (options.all) callback(null, addresses);
+      if (lookupOptions.all) callback(null, addresses);
       else callback(null, addresses[0].address, addresses[0].family);
     });
   };
 }
 
 /** Before the first request: the URL, and the addresses its host has now (a clear error for a mistaken setting). */
-export async function checkEndpoint(url: string, resolve: Resolve = resolveAll): Promise<string | undefined> {
+export async function checkEndpoint(url: string, resolve: Resolve = resolveAll, log?: RefusalLog): Promise<string | undefined> {
   const refusal = endpointRefusal(url);
   if (refusal) return refusal;
   const host = new URL(url).hostname.replace(/^\[|\]$/gu, "");
   if (isIP(host)) return undefined;
-  return new Promise((done) => publicOnlyLookup(resolve)(host, { all: true }, (error: unknown) => {
-    done(error instanceof EndpointRefusedError ? `its host ${error.resolved}` : undefined);
+  const lookup = publicOnlyLookup(resolve, { allowProxyFakeIp: isOfficialProviderOrigin(url), log });
+  return new Promise((done) => lookup(host, { all: true }, (error: unknown) => {
+    done(error instanceof EndpointRefusedError ? `its host ${error.reason}` : undefined);
   }));
 }
 
@@ -98,10 +155,11 @@ export interface ModelRequestInit {
  * One https request, its address checked when connecting, no redirect followed (a 3xx is the response), returned as
  * a fetch `Response` so the readers of a reply do not change. `ca` is for tests with their own certificate.
  */
-export function publicOnlyRequest(url: string, init: ModelRequestInit, options: { resolve?: Resolve; lookup?: unknown; ca?: string } = {}): Promise<Response> {
+export function publicOnlyRequest(url: string, init: ModelRequestInit, options: { resolve?: Resolve; lookup?: unknown; ca?: string; log?: RefusalLog } = {}): Promise<Response> {
   const refusal = endpointRefusal(url);
   if (refusal) return Promise.reject(new EndpointRefusedError(`The model endpoint is refused: ${refusal}`));
-  return nodeRequest(url, init, { ...options, lookup: options.lookup ?? publicOnlyLookup(options.resolve) });
+  const lookup = options.lookup ?? publicOnlyLookup(options.resolve, { allowProxyFakeIp: isOfficialProviderOrigin(url), log: options.log });
+  return nodeRequest(url, init, { ca: options.ca, lookup });
 }
 
 /**

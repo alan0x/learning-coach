@@ -23,7 +23,7 @@ import { TOPIC_ANALYSIS_TOOL_NAME, TopicAnalysisError, analyzeTopics, loadTopicC
 
 export { routeSelectionPlot } from "./selection-plot-routing.js";
 export { openAiStrictSchema, profileModelPreset, standardJsonSchema, withoutAddedNulls } from "./openai-compatible.js";
-export { checkEndpoint, endpointRefusal, EndpointRefusedError, isNotPublicAddress, publicOnlyLookup, publicOnlyRequest } from "./model-endpoint.js";
+export { checkEndpoint, endpointRefusal, EndpointRefusedError, isNotPublicAddress, isOfficialProviderOrigin, OFFICIAL_PROVIDER_HOSTS, publicOnlyLookup, publicOnlyRequest } from "./model-endpoint.js";
 export type { SelectionPlotRoute } from "./selection-plot-routing.js";
 import {
   completedJsonObjectProperty,

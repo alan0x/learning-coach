@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   callStructuredModel, checkEndpoint, createStructuredModelClient, endpointRefusal, EndpointRefusedError, isNotPublicAddress,
-  publicOnlyLookup, publicOnlyRequest, resolveLessonModelRoute,
+  isOfficialProviderOrigin, OFFICIAL_PROVIDER_HOSTS, publicOnlyLookup, publicOnlyRequest, resolveLessonModelRoute,
 } from "../main";
 
 const names = Object.keys(process.env).filter((name) => name.startsWith("OCTOS_PROFILE_LLM_") || name.startsWith("OLL_") || name.startsWith("OPENAI_") || name.startsWith("GEMINI_"));
@@ -56,14 +56,76 @@ test("a name that resolves to a private address is refused when connecting, in e
     assert.equal(error.code, "LESSON_ENDPOINT_NOT_ALLOWED");
   }
   assert.equal(await checkEndpoint("https://model.example/v1", resolver({ "model.example": ["93.184.216.34"] })), undefined);
-  assert.equal(await checkEndpoint("https://rebind.example/v1", resolver({ "rebind.example": ["10.0.0.5"] })), "its host resolves to 10.0.0.5, which is not public");
-  // A proxy's fake-IP DNS (198.18.0.0/15) is named as the address it gave, IPv6 too.
-  assert.equal(await checkEndpoint("https://api.example/v1", resolver({ "api.example": ["198.18.0.7"] })), "its host resolves to 198.18.0.7, which is not public");
-  assert.equal(await checkEndpoint("https://api.example/v1", resolver({ "api.example": ["93.184.216.34", "fdfe:dcba:9876::7"] })), "its host resolves to fdfe:dcba:9876::7, which is not public");
-  assert.equal(await checkEndpoint("https://empty.example/v1", resolver({ "empty.example": [] })), "its host resolves to no address");
+  assert.equal(await checkEndpoint("https://rebind.example/v1", resolver({ "rebind.example": ["10.0.0.5"] }), () => {}), "its host resolves to an address that is not public");
+  assert.equal(await checkEndpoint("https://empty.example/v1", resolver({ "empty.example": [] }), () => {}), "its host resolves to no address");
   // A request through the check never connects to the private address: it fails in the lookup.
   await assert.rejects(publicOnlyRequest("https://rebind.example/v1/chat/completions", { method: "POST", headers: {}, body: "{}" }, { resolve: resolver({ "rebind.example": ["10.0.0.5"] }) }), EndpointRefusedError);
   await assert.rejects(publicOnlyRequest("http://93.184.216.34/v1", { method: "GET", headers: {} }), EndpointRefusedError);
+});
+
+// A proxy's fake-IP DNS (Clash, Surge) answers every name with 198.18.0.0/15 or fc00::/7. Those two ranges are accepted
+// for an official provider's https origin only; a custom name, and every other non-public address, is refused.
+test("a proxy's fake-IP answer is accepted for an official provider origin only", async () => {
+  const quiet = () => {};
+  const fake = (host, ...addresses) => resolver({ [host]: addresses });
+  const allowed = [
+    ["https://generativelanguage.googleapis.com/v1beta/models/m:streamGenerateContent", "198.18.0.66"],
+    ["https://us-central1-aiplatform.googleapis.com/v1beta1/projects/p", "198.19.255.1"],
+    ["https://oauth2.googleapis.com/token", "fdfe:dcba:9876::7"],
+    ["https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions", "198.18.0.123"],
+    ["https://API.OpenAI.com./v1/chat/completions", "::ffff:198.18.0.9"],
+    ["https://ark.cn-beijing.volces.com/api/v3/chat/completions", "198.18.1.2"],
+  ];
+  for (const [url, address] of allowed) {
+    assert.equal(isOfficialProviderOrigin(url), true, url);
+    assert.equal(await checkEndpoint(url, fake(new URL(url).hostname.replace(/\.$/u, ""), address), quiet), undefined, url);
+  }
+  for (const host of OFFICIAL_PROVIDER_HOSTS) assert.equal(isOfficialProviderOrigin(`https://${host}/v1`), true, host);
+  // An official host whose answer is loopback, a LAN, link-local or metadata, unspecified, NAT64 or mapped: refused,
+  // alone or beside a fake-IP address.
+  for (const address of ["127.0.0.1", "::1", "10.0.0.5", "172.16.0.1", "192.168.1.1", "169.254.169.254", "fe80::1", "0.0.0.0", "100.64.0.1", "64:ff9b::a00:5", "::ffff:10.0.0.5"]) {
+    for (const answer of [[address], ["198.18.0.66", address]]) {
+      assert.equal(await checkEndpoint("https://generativelanguage.googleapis.com/v1beta", fake("generativelanguage.googleapis.com", ...answer), quiet), "its host resolves to an address that is not public", answer.join(","));
+    }
+  }
+  // A custom name: a fake-IP or private answer is refused, as are names that only look like an official one, and an
+  // official host on another port or with credentials.
+  for (const url of [
+    "https://models.example.com/v1", "https://evilgoogleapis.com/v1", "https://googleapis.com.evil.example/v1",
+    "https://api.openai.com.evil.example/v1", "https://openai.com/v1", "https://api.openai.com:8443/v1",
+  ]) {
+    assert.equal(isOfficialProviderOrigin(url), false, url);
+    const host = new URL(url).hostname;
+    for (const address of ["198.18.0.7", "fdfe:dcba:9876::7", "10.0.0.5"]) {
+      assert.equal(await checkEndpoint(url, fake(host, address), quiet), "its host resolves to an address that is not public", `${url} ${address}`);
+    }
+  }
+  assert.equal(isOfficialProviderOrigin("https://user:pw@api.openai.com/v1"), false);
+  assert.equal(isOfficialProviderOrigin("http://api.openai.com/v1"), false);
+  // http and a literal fake-IP address stay refused before any lookup.
+  assert.equal(endpointRefusal("http://generativelanguage.googleapis.com/v1beta"), "it is not https");
+  assert.equal(endpointRefusal("https://198.18.0.66/v1beta"), "its host is not a public address");
+  // The connection's own lookup (no network here): fake-IP addresses pass only when allowed, other private ones never.
+  const call = (allowProxyFakeIp, ...addresses) => new Promise((done) =>
+    publicOnlyLookup(fake("h.example", ...addresses), { allowProxyFakeIp, log: quiet })("h.example", { all: true }, (error, list) => done(error ?? list)));
+  assert.deepEqual(await call(true, "198.18.0.9", "fdfe:dcba:9876::7"), [{ address: "198.18.0.9", family: 4 }, { address: "fdfe:dcba:9876::7", family: 6 }]);
+  assert.ok(await call(false, "198.18.0.9") instanceof EndpointRefusedError);
+  assert.ok(await call(true, "198.18.0.9", "10.0.0.5") instanceof EndpointRefusedError);
+  // A request to a custom name with a fake-IP answer fails in the lookup, before any connection.
+  await assert.rejects(publicOnlyRequest("https://models.example.com/v1/models", { method: "GET", headers: {} }, { resolve: fake("models.example.com", "198.18.0.9"), log: quiet }), EndpointRefusedError);
+});
+
+test("the address a refused name resolved to goes to the log only, never into the error", async () => {
+  const logged = [];
+  const log = (entry) => logged.push(entry);
+  const refusal = await checkEndpoint("https://rebind.example/v1", resolver({ "rebind.example": ["93.184.216.34", "10.0.0.5"] }), log);
+  assert.equal(refusal, "its host resolves to an address that is not public");
+  assert.deepEqual(logged, [{ host: "rebind.example", resolved: "10.0.0.5" }]);
+  const error = await publicOnlyRequest("https://api.example/v1", { method: "GET", headers: {} }, { resolve: resolver({ "api.example": ["198.18.0.7"] }), log }).catch((each) => each);
+  assert.ok(error instanceof EndpointRefusedError);
+  assert.equal(error.message, "api.example resolves to an address that is not public");
+  assert.doesNotMatch(error.message, /198\.18/u);
+  assert.deepEqual(logged[1], { host: "api.example", resolved: "198.18.0.7" });
 });
 
 test("over the checked connection a redirect is not followed, and a streamed reply arrives as a fetch Response", async (t) => {

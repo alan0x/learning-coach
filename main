@@ -7575,12 +7575,45 @@ for (const [network, prefix] of [
   ["fe80::", 10],
   ["ff00::", 8]
 ]) NOT_PUBLIC.addSubnet(network, prefix, "ipv6");
-function isNotPublicAddress(address) {
+var PROXY_FAKE_IP = new BlockList();
+PROXY_FAKE_IP.addSubnet("198.18.0.0", 15, "ipv4");
+PROXY_FAKE_IP.addSubnet("fc00::", 7, "ipv6");
+function inList(list2, address, notAnAddress) {
   const family = isIP(address);
-  if (family === 4) return NOT_PUBLIC.check(address, "ipv4");
-  if (family !== 6) return true;
+  if (family === 4) return list2.check(address, "ipv4");
+  if (family !== 6) return notAnAddress;
   const mapped = /^::ffff:(?:0:)?(\d+\.\d+\.\d+\.\d+)$/iu.exec(address)?.[1] ?? /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/iu.exec(address)?.slice(1, 3).map((hex) => parseInt(hex, 16)).flatMap((word) => [word >> 8, word & 255]).join(".");
-  return mapped ? NOT_PUBLIC.check(mapped, "ipv4") : NOT_PUBLIC.check(address, "ipv6");
+  return mapped ? list2.check(mapped, "ipv4") : list2.check(address, "ipv6");
+}
+function isNotPublicAddress(address) {
+  return inList(NOT_PUBLIC, address, true);
+}
+var OFFICIAL_PROVIDER_HOSTS = /* @__PURE__ */ new Set([
+  "api.openai.com",
+  "openrouter.ai",
+  "api.deepseek.com",
+  "dashscope.aliyuncs.com",
+  "dashscope-intl.aliyuncs.com",
+  "ark.cn-beijing.volces.com",
+  "api.groq.com",
+  "integrate.api.nvidia.com",
+  "api.minimax.io",
+  "api.minimaxi.com",
+  "open.bigmodel.cn",
+  "api.z.ai",
+  "api.moonshot.ai",
+  "api.moonshot.cn"
+]);
+function isOfficialProviderOrigin(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "https:" || parsed.port || parsed.username || parsed.password) return false;
+  const host = parsed.hostname.replace(/\.$/u, "").toLowerCase();
+  return OFFICIAL_PROVIDER_HOSTS.has(host) || host.endsWith(".googleapis.com") && /^[a-z0-9.-]+$/u.test(host);
 }
 function endpointRefusal(url) {
   let parsed;
@@ -7598,41 +7631,50 @@ function endpointRefusal(url) {
 }
 var resolveAll = (hostname, callback) => dnsLookup(hostname, { all: true }, callback);
 var EndpointRefusedError = class extends Error {
-  /** Why a name was refused when looked up: the non-public address it resolved to, or that it resolved to none. */
-  constructor(message, resolved) {
+  /** For a name refused at lookup: why, without the address. */
+  constructor(message, reason) {
     super(message);
-    this.resolved = resolved;
+    this.reason = reason;
   }
-  resolved;
+  reason;
   code = "LESSON_ENDPOINT_NOT_ALLOWED";
 };
-function publicOnlyLookup(resolve3 = resolveAll) {
-  return (hostname, options, callback) => {
+var refusalToStderr = ({ host, resolved }) => {
+  process.stderr.write(`learning-coach: ${JSON.stringify({ stage: "model-endpoint", status: "refused", host, resolved })}
+`);
+};
+function publicOnlyLookup(resolve3 = resolveAll, options = {}) {
+  const { allowProxyFakeIp = false, log = refusalToStderr } = options;
+  const refusedAddress = (address) => isNotPublicAddress(address) && !(allowProxyFakeIp && inList(PROXY_FAKE_IP, address, false));
+  return (hostname, lookupOptions, callback) => {
     resolve3(hostname, (error, addresses) => {
       if (error) return callback(error);
-      const refused = addresses.find((each) => isNotPublicAddress(each.address));
+      const refused = addresses.find((each) => refusedAddress(each.address));
       if (refused || !addresses.length) {
-        const resolved = refused ? `resolves to ${refused.address}, which is not public` : "resolves to no address";
-        return callback(new EndpointRefusedError(`${hostname} ${resolved}`, resolved));
+        log({ host: hostname, resolved: refused?.address ?? null });
+        const reason = refused ? "resolves to an address that is not public" : "resolves to no address";
+        return callback(new EndpointRefusedError(`${hostname} ${reason}`, reason));
       }
-      if (options.all) callback(null, addresses);
+      if (lookupOptions.all) callback(null, addresses);
       else callback(null, addresses[0].address, addresses[0].family);
     });
   };
 }
-async function checkEndpoint(url, resolve3 = resolveAll) {
+async function checkEndpoint(url, resolve3 = resolveAll, log) {
   const refusal = endpointRefusal(url);
   if (refusal) return refusal;
   const host = new URL(url).hostname.replace(/^\[|\]$/gu, "");
   if (isIP(host)) return void 0;
-  return new Promise((done2) => publicOnlyLookup(resolve3)(host, { all: true }, (error) => {
-    done2(error instanceof EndpointRefusedError ? `its host ${error.resolved}` : void 0);
+  const lookup = publicOnlyLookup(resolve3, { allowProxyFakeIp: isOfficialProviderOrigin(url), log });
+  return new Promise((done2) => lookup(host, { all: true }, (error) => {
+    done2(error instanceof EndpointRefusedError ? `its host ${error.reason}` : void 0);
   }));
 }
 function publicOnlyRequest(url, init, options = {}) {
   const refusal = endpointRefusal(url);
   if (refusal) return Promise.reject(new EndpointRefusedError(`The model endpoint is refused: ${refusal}`));
-  return nodeRequest(url, init, { ...options, lookup: options.lookup ?? publicOnlyLookup(options.resolve) });
+  const lookup = options.lookup ?? publicOnlyLookup(options.resolve, { allowProxyFakeIp: isOfficialProviderOrigin(url), log: options.log });
+  return nodeRequest(url, init, { ca: options.ca, lookup });
 }
 function nodeRequest(url, init, options = {}) {
   const body2 = init.body === void 0 ? void 0 : String(init.body);
@@ -27049,6 +27091,7 @@ export {
   COMPACT_JSON_INSTRUCTION,
   EndpointRefusedError,
   HedgedStructuredModelRouter,
+  OFFICIAL_PROVIDER_HOSTS,
   callStructuredModel,
   checkEndpoint,
   createGeminiApiClient,
@@ -27058,6 +27101,7 @@ export {
   createVertexClient,
   endpointRefusal,
   isNotPublicAddress,
+  isOfficialProviderOrigin,
   openAiStrictSchema,
   parseSelectionModelResponse,
   parseSelectionToolInput,
