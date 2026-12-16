@@ -53,6 +53,8 @@ test("cut narration: a spoken line that stops mid-sentence, in either language",
       { say: "Rise is 8 minus 2, and the run is 4 minus 1, so the slope is" },
       { say: "细胞膜控制物质进出细胞。" },
       { say: "So the slope is 2." },
+      // A quoted question ends the sentence with its closing quote, curly or ASCII.
+      { say: "The question is: 'What is the chance that a pet owner is a girl?'" },
       { say: "好！" },
     ] }],
     // A task is an instruction and often has no full stop; it is not narration.

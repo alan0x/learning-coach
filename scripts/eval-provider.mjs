@@ -50,7 +50,7 @@ const traceEvents = (text) => text.split("\n").filter((line) => line.startsWith(
 });
 
 /** Spoken text that stops mid-sentence: a narration line whose last character ends no sentence. */
-const SENTENCE_END = new Set([..."。！？…”’\"）)」』.!?:：;；~～"]);
+const SENTENCE_END = new Set([..."。！？…”’\"'）)」』.!?:：;；~～"]);
 const SPOKEN = /(?:^|\.)(?:say|narration|summary|answer|learner_response|invitation)$/u;
 export function cutNarration(value, path = "") {
   if (Array.isArray(value)) return value.flatMap((each) => cutNarration(each, `${path}[]`));

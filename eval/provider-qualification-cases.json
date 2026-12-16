@@ -2221,7 +2221,7 @@
    "source": "new 2026-12-15",
    "component": "fraction_parts",
    "input": {
-    "learner_request": "用分数图讲 3 个披萨每个切成 4 份一共是几个四分之一，课后给我练习，让我自己写出这个分数。",
+    "learner_request": "用分数图讲 3 个披萨每个切成 4 份一共是几个四分之一，课后给我练习：换成不同的披萨个数和份数，让我自己写出分数。",
     "request_source": "self_contained",
     "language": "zh-CN",
     "plugins": [
