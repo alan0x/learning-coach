@@ -56,7 +56,11 @@ test("a name that resolves to a private address is refused when connecting, in e
     assert.equal(error.code, "LESSON_ENDPOINT_NOT_ALLOWED");
   }
   assert.equal(await checkEndpoint("https://model.example/v1", resolver({ "model.example": ["93.184.216.34"] })), undefined);
-  assert.match(await checkEndpoint("https://rebind.example/v1", resolver({ "rebind.example": ["10.0.0.5"] })), /not public/u);
+  assert.equal(await checkEndpoint("https://rebind.example/v1", resolver({ "rebind.example": ["10.0.0.5"] })), "its host resolves to 10.0.0.5, which is not public");
+  // A proxy's fake-IP DNS (198.18.0.0/15) is named as the address it gave, IPv6 too.
+  assert.equal(await checkEndpoint("https://api.example/v1", resolver({ "api.example": ["198.18.0.7"] })), "its host resolves to 198.18.0.7, which is not public");
+  assert.equal(await checkEndpoint("https://api.example/v1", resolver({ "api.example": ["93.184.216.34", "fdfe:dcba:9876::7"] })), "its host resolves to fdfe:dcba:9876::7, which is not public");
+  assert.equal(await checkEndpoint("https://empty.example/v1", resolver({ "empty.example": [] })), "its host resolves to no address");
   // A request through the check never connects to the private address: it fails in the lookup.
   await assert.rejects(publicOnlyRequest("https://rebind.example/v1/chat/completions", { method: "POST", headers: {}, body: "{}" }, { resolve: resolver({ "rebind.example": ["10.0.0.5"] }) }), EndpointRefusedError);
   await assert.rejects(publicOnlyRequest("http://93.184.216.34/v1", { method: "GET", headers: {} }), EndpointRefusedError);

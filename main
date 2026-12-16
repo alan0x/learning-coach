@@ -7598,6 +7598,12 @@ function endpointRefusal(url) {
 }
 var resolveAll = (hostname, callback) => dnsLookup(hostname, { all: true }, callback);
 var EndpointRefusedError = class extends Error {
+  /** Why a name was refused when looked up: the non-public address it resolved to, or that it resolved to none. */
+  constructor(message, resolved) {
+    super(message);
+    this.resolved = resolved;
+  }
+  resolved;
   code = "LESSON_ENDPOINT_NOT_ALLOWED";
 };
 function publicOnlyLookup(resolve3 = resolveAll) {
@@ -7606,7 +7612,8 @@ function publicOnlyLookup(resolve3 = resolveAll) {
       if (error) return callback(error);
       const refused = addresses.find((each) => isNotPublicAddress(each.address));
       if (refused || !addresses.length) {
-        return callback(new EndpointRefusedError(`${hostname} resolves to an address that is not public`));
+        const resolved = refused ? `resolves to ${refused.address}, which is not public` : "resolves to no address";
+        return callback(new EndpointRefusedError(`${hostname} ${resolved}`, resolved));
       }
       if (options.all) callback(null, addresses);
       else callback(null, addresses[0].address, addresses[0].family);
@@ -7619,7 +7626,7 @@ async function checkEndpoint(url, resolve3 = resolveAll) {
   const host = new URL(url).hostname.replace(/^\[|\]$/gu, "");
   if (isIP(host)) return void 0;
   return new Promise((done2) => publicOnlyLookup(resolve3)(host, { all: true }, (error) => {
-    done2(error instanceof EndpointRefusedError ? "its host resolves to an address that is not public" : void 0);
+    done2(error instanceof EndpointRefusedError ? `its host ${error.resolved}` : void 0);
   }));
 }
 function publicOnlyRequest(url, init, options = {}) {
