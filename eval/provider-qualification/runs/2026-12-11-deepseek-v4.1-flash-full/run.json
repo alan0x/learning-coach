@@ -1,0 +1,12 @@
+{
+  "provider": "openai-compatible",
+  "model": "deepseek-v4-1-flash-261017",
+  "started_at": "2026-12-11T17:05:11.598Z",
+  "tier": "full",
+  "coach_version": "0.44.0",
+  "settings": {
+    "OLL_OPENAI_REQUEST_OPTIONS": "{\"thinking\":{\"type\":\"disabled\"}}",
+    "OLL_TIMEOUT_MS": "600000",
+    "OLL_TOTAL_TIMEOUT_MS": "1200000"
+  }
+}

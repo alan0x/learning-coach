@@ -1,0 +1,122 @@
+{
+  "cases": 42,
+  "invalid_cases": [],
+  "pass": 37,
+  "pass_rate": 0.8809523809523809,
+  "clean_pass": 32,
+  "lessons_with_cut_narration": [
+    "M02-quadratic-translation-question",
+    "M09-derivative-tangent-question",
+    "M11-paraboloid-section-question",
+    "RB-share",
+    "CH-zh-02"
+  ],
+  "median_pass_ms": 36703,
+  "max_pass_ms": 288259,
+  "groups": {
+    "legacy-component": {
+      "cases": 12,
+      "pass": 11,
+      "cut_lessons": 3,
+      "median_ms": 82368
+    },
+    "route-b-component": {
+      "cases": 13,
+      "pass": 12,
+      "cut_lessons": 1,
+      "median_ms": 36266.5
+    },
+    "board-writing": {
+      "cases": 5,
+      "pass": 3,
+      "cut_lessons": 1,
+      "median_ms": 95508
+    },
+    "image-lesson": {
+      "cases": 5,
+      "pass": 4,
+      "cut_lessons": 0,
+      "median_ms": 34224.5
+    },
+    "selection": {
+      "cases": 3,
+      "pass": 3,
+      "cut_lessons": 0,
+      "median_ms": 7144
+    },
+    "teaching": {
+      "cases": 4,
+      "pass": 4,
+      "cut_lessons": 0,
+      "median_ms": 3468
+    }
+  },
+  "error_codes": [
+    [
+      "OPENAI_COMPATIBLE_RESPONSE_TRUNCATED",
+      3
+    ],
+    [
+      "LESSON_GENERATION_FAILED",
+      1
+    ]
+  ],
+  "expectation_failures": [
+    "IM-08: lesson_disposition clarify (expected lesson)"
+  ],
+  "rejections": [
+    [
+      "LESSON_PLAN_REUSABLE",
+      5
+    ],
+    [
+      "LESSON_PLAN_CAPABILITY_PARAMETER",
+      4
+    ],
+    [
+      "LESSON_PLAN_MOMENTS",
+      4
+    ],
+    [
+      "LESSON_PLAN_COURSE_VISUAL",
+      2
+    ],
+    [
+      "LESSON_PLAN_COMPILER_CONTROL_LIMIT",
+      2
+    ],
+    [
+      "LESSON_PLAN_INTERACTION_MISMATCH",
+      1
+    ],
+    [
+      "LESSON_PLAN_EXPRESSION",
+      1
+    ],
+    [
+      "LESSON_PLAN_COMPONENT_SET",
+      1
+    ],
+    [
+      "LESSON_PLAN_GENERATION",
+      1
+    ],
+    [
+      "LESSON_PLAN_SECTION_DRAFTS",
+      1
+    ]
+  ],
+  "truncated_calls": 5,
+  "tokens": {
+    "prompt": 337883,
+    "output": 92695,
+    "thought": 0
+  },
+  "failed": [
+    "LC-figure (LESSON_GENERATION_FAILED)",
+    "RB-clock (OPENAI_COMPATIBLE_RESPONSE_TRUNCATED)",
+    "PH-zh-04 (OPENAI_COMPATIBLE_RESPONSE_TRUNCATED)",
+    "AM-zh-01 (OPENAI_COMPATIBLE_RESPONSE_TRUNCATED)",
+    "IM-08 (lesson_disposition clarify (expected lesson))"
+  ]
+}

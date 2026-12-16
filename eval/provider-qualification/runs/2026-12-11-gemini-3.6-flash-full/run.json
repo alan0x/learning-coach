@@ -1,0 +1,8 @@
+{
+  "provider": "google",
+  "model": "gemini-3.6-flash",
+  "started_at": "2026-12-11T16:38:01.375Z",
+  "tier": "full",
+  "coach_version": "0.43.0",
+  "settings": {}
+}

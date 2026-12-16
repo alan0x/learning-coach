@@ -1,0 +1,121 @@
+{
+  "cases": 91,
+  "invalid_cases": [],
+  "pass": 87,
+  "pass_rate": 0.9560439560439561,
+  "clean_pass": 87,
+  "lessons_with_cut_narration": [],
+  "median_pass_ms": 16392,
+  "max_pass_ms": 178029,
+  "groups": {
+    "legacy-component": {
+      "cases": 29,
+      "pass": 25,
+      "cut_lessons": 0,
+      "median_ms": 21220
+    },
+    "route-b-component": {
+      "cases": 26,
+      "pass": 26,
+      "cut_lessons": 0,
+      "median_ms": 15715
+    },
+    "board-writing": {
+      "cases": 12,
+      "pass": 12,
+      "cut_lessons": 0,
+      "median_ms": 20917.5
+    },
+    "image-lesson": {
+      "cases": 10,
+      "pass": 10,
+      "cut_lessons": 0,
+      "median_ms": 17398.5
+    },
+    "selection": {
+      "cases": 7,
+      "pass": 7,
+      "cut_lessons": 0,
+      "median_ms": 2876
+    },
+    "teaching": {
+      "cases": 7,
+      "pass": 7,
+      "cut_lessons": 0,
+      "median_ms": 2069
+    }
+  },
+  "error_codes": [
+    [
+      "LESSON_GENERATION_FAILED",
+      2
+    ],
+    [
+      "OPENAI_COMPATIBLE_RESPONSE_TRUNCATED",
+      2
+    ]
+  ],
+  "expectation_failures": [],
+  "rejections": [
+    [
+      "LESSON_PLAN_MOMENTS",
+      4
+    ],
+    [
+      "LESSON_PLAN_COURSE_VISUAL",
+      3
+    ],
+    [
+      "LESSON_PLAN_POINT",
+      3
+    ],
+    [
+      "LESSON_PLAN_REUSABLE",
+      3
+    ],
+    [
+      "LESSON_PLAN_OLL_SCHEMA",
+      3
+    ],
+    [
+      "LESSON_PLAN_CAPABILITY_PARAMETER",
+      2
+    ],
+    [
+      "LESSON_PLAN_COMPILER_CONTROL_LIMIT",
+      2
+    ],
+    [
+      "LESSON_PLAN_COMPONENT_SET",
+      2
+    ],
+    [
+      "LESSON_PLAN_INTERACTION_MISMATCH",
+      1
+    ],
+    [
+      "LESSON_PLAN_TEACHING_MISMATCH",
+      1
+    ],
+    [
+      "LESSON_PLAN_GENERATION",
+      1
+    ],
+    [
+      "LESSON_PLAN_COMPONENT_ARGS",
+      1
+    ]
+  ],
+  "truncated_calls": 3,
+  "tokens": {
+    "prompt": 1098579,
+    "output": 206775,
+    "thought": 0
+  },
+  "failed": [
+    "PI-06-circle_polygon_bounds (LESSON_GENERATION_FAILED)",
+    "M06-arc-length-question (OPENAI_COMPATIBLE_RESPONSE_TRUNCATED)",
+    "LC-figure (LESSON_GENERATION_FAILED)",
+    "LC-right_triangle_leg (OPENAI_COMPATIBLE_RESPONSE_TRUNCATED)"
+  ]
+}

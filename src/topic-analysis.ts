@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { withoutSecrets } from "./secrets.js";
 
 /**
  * Background topic analysis for Octos Learn. The learning-history service
@@ -175,7 +176,8 @@ export async function submitTopicAnalysis(input: TopicAnalysisToolInput, body: {
   const response = await fetcher(historyCallbackUrl(input.job_id), {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
     headers: { Authorization: `Bearer ${input.capability}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    // A failure's detail is a provider's error text, which may echo the model key; the history keeps it.
+    body: withoutSecrets(JSON.stringify(body)),
   });
   const payload = await response.json().catch(() => ({})) as { recorded?: boolean; error?: unknown };
   return { recorded: response.ok && payload.recorded === true, status: response.status, ...(typeof payload.error === "string" ? { error: payload.error.slice(0, 200) } : {}) };
