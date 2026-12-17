@@ -299,6 +299,10 @@ export function modelResponseHelpers(LESSON_PLAN_CAPABILITY_REGISTRY) {
       version: plan.version,
       title: plan.title,
       goals: plan.goals,
+      // The Director's facts every outline reply now states (North Star M4).
+      approaches: [{ key_step: "Follow the lesson's first step", needs_formula: false, uses_picture: true }],
+      lead: 1,
+      insight: "The first step shows the idea",
       numbers: plan.numbers,
       request_coverage: [{
         request_part: 1,

@@ -122,6 +122,31 @@ function untypedSet(items) {
 /** A guide or a request's prompt without the line of what a lesson's sets can change (owner 2026-12-12, sets (A)). */
 export const withoutSetsLine = (text) => typeof text !== "string" ? JSON.parse(withoutSetsLine(JSON.stringify(text))) : text.replace(/ What a lesson's sets can change: (?:[^"\\]|\\.)*/gu, "");
 
+/**
+ * An outline schema with the Director's facts (North Star M4: approaches, lead, insight, all required) written back as
+ * main's \`teaching_strategies\` (a list of strings, not required), in the same place: with it every digest still equals
+ * main's, so those facts are the only change M4 makes to these requests.
+ */
+export function withoutDirectorFacts(value) {
+  if (Array.isArray(value)) return value.map(withoutDirectorFacts);
+  if (!value || typeof value !== "object") return value;
+  const next = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withoutDirectorFacts(item)]));
+  if (!next.properties?.goals || !next.properties?.approaches) return next;
+  next.properties = Object.fromEntries(Object.entries(next.properties).flatMap(([key, item]) => (
+    key === "approaches" ? [["teaching_strategies", { type: "array", items: { type: "string" } }]] : key === "lead" || key === "insight" ? [] : [[key, item]])));
+  next.required = next.required.filter((key) => !["approaches", "lead", "insight"].includes(key));
+  return next;
+}
+
+/** A request's system prompt and prompt without M4's two lines and its forwarded facts (\`directorContext\`). */
+const withoutDirectorLines = (text) => text.split("\n").filter((line) => !line.startsWith("- approaches 列出 1–3 种不同的思路。")
+  && !line.startsWith("- course_and_section.approach 是本课先讲的思路，")).join("\n");
+const withoutDirectorContext = (prompt) => {
+  const parsed = typeof prompt === "string" ? JSON.parse(prompt) : structuredClone(prompt);
+  if (parsed?.course_and_section) for (const key of ["approach", "insight", "other_approaches"]) delete parsed.course_and_section[key];
+  return typeof prompt === "string" ? JSON.stringify(parsed) : parsed;
+};
+
 /** The digests, from one build's API and its scenario runner (test/route-b-scenarios.mjs of the same build). */
 const identity = (schema) => schema;
 export function schemaIdentityDigests(api, scenarios, normalize = identity) {
@@ -137,7 +162,8 @@ export function schemaIdentityDigests(api, scenarios, normalize = identity) {
   const ran = scenarios.runScenarios(identityLessons(scenarios));
   const lessons = Object.fromEntries(Object.entries(ran).map(([name, row]) => [name, {
     calls: row.calls.join(","), error: row.error?.message ?? null, rejected: row.rejected.length,
-    requests: row.requests.map((request) => sha([request.system, normalize === identity ? request.prompt : withoutSetsLine(request.prompt), normalize(request.schema)])).join(","),
+    requests: row.requests.map((request) => sha(normalize === identity ? [request.system, request.prompt, request.schema]
+      : [withoutDirectorLines(request.system), withoutSetsLine(withoutDirectorContext(request.prompt)), normalize(request.schema)])).join(","),
     lesson: sha(row.final_steps ?? null),
   }]));
   return { first_requests: firstRequests, visual_parameters: visualParameters, guides, schema_properties: properties, lessons };

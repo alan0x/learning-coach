@@ -605,6 +605,9 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   const visualVariables = new Map<string, NonNullable<CompiledVisual["variables"]>[number]>();
   const viewAdjustments: CompiledLessonPlan["view_adjustments"] = [];
   const programAdjustments: CompiledLessonPlan["program_adjustments"] = [];
+  // OLL's adaptation strategies: a stored plan's own strategies as before; otherwise the key step of each of the
+  // Director's approaches, in the order the reply listed them (North Star M4; OLL's format is unchanged).
+  const strategies = plan.teaching_strategies?.length ? [...plan.teaching_strategies] : (plan.approaches ?? []).map((approach) => approach.key_step);
   // What visuals add themselves (OLL decision 0023): tasks before the model's, and the cards whose practice
   // the program writes, so the model's questions on them are dropped.
   // Visuals whose numbers change only by their own rules (the trading mat), by lesson number; and each
@@ -1534,9 +1537,9 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
       language: options.language ?? "zh-CN",
       title: plan.title,
       goals: [...plan.goals],
-      ...((plan.teaching_strategies?.length ?? 0) > 0 || (options.adaptation_context_refs?.length ?? 0) > 0 ? {
+      ...(strategies.length > 0 || (options.adaptation_context_refs?.length ?? 0) > 0 ? {
         adaptation: {
-          ...(plan.teaching_strategies?.length ? { strategies: [...plan.teaching_strategies] } : {}),
+          ...(strategies.length ? { strategies } : {}),
           ...(options.adaptation_context_refs?.length ? { context_refs: [...options.adaptation_context_refs] } : {}),
         },
       } : {}),

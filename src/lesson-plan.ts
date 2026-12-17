@@ -603,7 +603,23 @@ export interface LessonPlanSection {
   student_activities?: LessonPlanStudentActivity[];
 }
 
-export interface LessonPlan {
+/** One way to see the question (North Star M4, the Director's facts): the step that makes it simple, as the model wrote it. */
+export interface LessonPlanApproach {
+  key_step: string;
+  /** Whether this way needs a formula learned beforehand; left out when the reply did not state it. */
+  needs_formula?: boolean;
+  /** Whether this way rests on a picture; left out when the reply did not state it. */
+  uses_picture?: boolean;
+}
+
+/** The Director's facts as Coach keeps them: 1 to 3 approaches, the 1-based one the lesson opens with, and the key. */
+export interface LessonPlanDirectorFacts {
+  approaches?: LessonPlanApproach[];
+  lead?: number;
+  insight?: string;
+}
+
+export interface LessonPlan extends LessonPlanDirectorFacts {
   version: typeof LESSON_PLAN_VERSION;
   title: string;
   goals: string[];
@@ -613,7 +629,7 @@ export interface LessonPlan {
   close: { summary: string; focus: LessonPlanReference[] };
 }
 
-export interface LessonPlanOutline {
+export interface LessonPlanOutline extends LessonPlanDirectorFacts {
   version: typeof LESSON_PLAN_VERSION;
   title: string;
   goals: string[];
@@ -1129,9 +1145,44 @@ export function validateLessonPlanNumbers(value: unknown, path: string): unknown
   return numbers;
 }
 
+const DIRECTOR_FACT_KEYS = ["approaches", "lead", "insight"] as const;
+
+/**
+ * The Director's facts as Coach keeps them, after the program settled the reply (`settleDirectorFacts`): an outline or
+ * plan has either none of them, or 1 to 3 approaches with a lead among them and an optional insight. The text has no
+ * length limit (a long sentence is still the model's own), so this check cannot fail a lesson the program settled.
+ */
+function validateDirectorFacts(root: Record<string, unknown>, path: string): void {
+  if (root.approaches === undefined) {
+    if (root.lead !== undefined || root.insight !== undefined) {
+      fail("LESSON_PLAN_DIRECTOR", path, "lead and insight are kept only with the approaches they belong to");
+    }
+    return;
+  }
+  const approaches = array(root.approaches, `${path}.approaches`);
+  if (approaches.length < 1 || approaches.length > 3) fail("LESSON_PLAN_DIRECTOR", `${path}.approaches`, "expected 1 to 3 approaches");
+  approaches.forEach((entry, index) => {
+    const approachPath = `${path}.approaches[${index}]`;
+    const approach = record(entry, approachPath);
+    allowedKeys(approach, ["key_step", "needs_formula", "uses_picture"], approachPath);
+    if (typeof approach.key_step !== "string" || approach.key_step.trim().length === 0) {
+      fail("LESSON_PLAN_DIRECTOR", `${approachPath}.key_step`, "expected a non-empty string");
+    }
+    for (const fact of ["needs_formula", "uses_picture"] as const) {
+      if (approach[fact] !== undefined && typeof approach[fact] !== "boolean") fail("LESSON_PLAN_DIRECTOR", `${approachPath}.${fact}`, "expected true or false");
+    }
+  });
+  if (!Number.isInteger(root.lead) || Number(root.lead) < 1 || Number(root.lead) > approaches.length) {
+    fail("LESSON_PLAN_DIRECTOR", `${path}.lead`, "expected the 1-based position of one of the approaches");
+  }
+  if (root.insight !== undefined && (typeof root.insight !== "string" || root.insight.trim().length === 0)) {
+    fail("LESSON_PLAN_DIRECTOR", `${path}.insight`, "expected a non-empty string");
+  }
+}
+
 export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOptions = {}): ResolvedLessonPlan {
   const root = record(value, "$lessonPlan");
-  allowedKeys(root, ["version", "title", "goals", "teaching_strategies", "numbers", "sections", "close"], "$lessonPlan");
+  allowedKeys(root, ["version", "title", "goals", "teaching_strategies", ...DIRECTOR_FACT_KEYS, "numbers", "sections", "close"], "$lessonPlan");
   if (root.version !== LESSON_PLAN_VERSION) fail("LESSON_PLAN_VERSION", "$lessonPlan.version", `expected '${LESSON_PLAN_VERSION}'`);
   nonEmptyString(root.title, "$lessonPlan.title", 160);
   const goals = array(root.goals, "$lessonPlan.goals");
@@ -1142,6 +1193,7 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
     if (strategies.length > 16) fail("LESSON_PLAN_STRATEGIES", "$lessonPlan.teaching_strategies", "expected at most 16 strategies");
     strategies.forEach((strategy, index) => nonEmptyString(strategy, `$lessonPlan.teaching_strategies[${index}]`, 240));
   }
+  validateDirectorFacts(root, "$lessonPlan");
 
   const rawNumbers = validateLessonPlanNumbers(root.numbers, "$lessonPlan.numbers");
 
@@ -1698,7 +1750,7 @@ export function validateLessonPlan(value: unknown, options: ResolveLessonPlanOpt
 
 export function validateLessonPlanOutline(value: unknown, expectedRequestParts = 0): LessonPlanOutline {
   const outline = record(value, "$lessonPlanOutline");
-  allowedKeys(outline, ["version", "title", "goals", "teaching_strategies", "numbers", "request_coverage", "course_visuals", "sections", "close"], "$lessonPlanOutline");
+  allowedKeys(outline, ["version", "title", "goals", "teaching_strategies", ...DIRECTOR_FACT_KEYS, "numbers", "request_coverage", "course_visuals", "sections", "close"], "$lessonPlanOutline");
   if (expectedRequestParts > 0 && outline.course_visuals === undefined) {
     fail(
       "LESSON_PLAN_COURSE_VISUAL",
@@ -1718,6 +1770,7 @@ export function validateLessonPlanOutline(value: unknown, expectedRequestParts =
     if (strategies.length > 16) fail("LESSON_PLAN_STRATEGIES", "$lessonPlanOutline.teaching_strategies", "expected at most 16 strategies");
     strategies.forEach((strategy, index) => nonEmptyString(strategy, `$lessonPlanOutline.teaching_strategies[${index}]`, 240));
   }
+  validateDirectorFacts(outline, "$lessonPlanOutline");
   const numbers = validateLessonPlanNumbers(outline.numbers, "$lessonPlanOutline.numbers");
 
   const sections = array(outline.sections, "$lessonPlanOutline.sections");
@@ -1888,7 +1941,7 @@ export function assembleLessonPlan(
   options: ResolveLessonPlanOptions = {},
 ): LessonPlan {
   const outline = record(validateLessonPlanOutline(outlineValue), "$lessonPlanOutline");
-  allowedKeys(outline, ["version", "title", "goals", "teaching_strategies", "numbers", "request_coverage", "course_visuals", "sections", "close"], "$lessonPlanOutline");
+  allowedKeys(outline, ["version", "title", "goals", "teaching_strategies", ...DIRECTOR_FACT_KEYS, "numbers", "request_coverage", "course_visuals", "sections", "close"], "$lessonPlanOutline");
   if (outline.version !== LESSON_PLAN_VERSION) {
     fail("LESSON_PLAN_VERSION", "$lessonPlanOutline.version", `expected '${LESSON_PLAN_VERSION}'`);
   }
@@ -1972,6 +2025,7 @@ export function assembleLessonPlan(
     title: outline.title,
     goals: structuredClone(goals),
     ...(outline.teaching_strategies === undefined ? {} : { teaching_strategies: structuredClone(outline.teaching_strategies) }),
+    ...Object.fromEntries(DIRECTOR_FACT_KEYS.flatMap((key) => (outline[key] === undefined ? [] : [[key, structuredClone(outline[key])]]))),
     ...(outline.numbers === undefined ? {} : { numbers: structuredClone(outline.numbers) }),
     sections: sections.map((entry, index) => {
       const section = entry as Record<string, unknown>;
