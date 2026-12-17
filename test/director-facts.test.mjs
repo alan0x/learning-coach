@@ -18,10 +18,11 @@ const SECTION_LINE = "- course_and_section.approach 是本课先讲的思路，i
 const LAST_LINE = "只返回符合响应 Schema 的 JSON。";
 const DIRECTOR_KINDS = ["director_facts_left_out", "approach_removed", "approach_fact_left_out", "insight_left_out"];
 
-const A = { key_step: "Draw the two quantities side by side", needs_formula: false, uses_picture: true };
-const B = { key_step: "Rewrite both sides with the same base", needs_formula: true, uses_picture: false };
-const C = { key_step: "Try small numbers first, then generalize", needs_formula: false, uses_picture: false };
-const FACTS = { approaches: [A, B, C], lead: 2, insight: "Once both sides share a base, only the exponents matter" };
+// Neutral wording: no question, subject or method of any real lesson.
+const A = { key_step: "First approach: picture it", needs_formula: false, uses_picture: true };
+const B = { key_step: "Second approach: use a known rule", needs_formula: true, uses_picture: false };
+const C = { key_step: "Third approach: try small cases", needs_formula: false, uses_picture: false };
+const FACTS = { approaches: [A, B, C], lead: 2, insight: "The key, in one sentence" };
 
 /**
  * One stubbed lesson on a two-section sample plan. `facts` replaces the outline's Director facts (undefined keys are
@@ -55,6 +56,7 @@ const run = (cases) => JSON.parse(execFileSync(process.execPath, ["--input-type=
     }
     const first = H.bootstrapSectionFromExact(ordered, structuredClone(drafts[0]));
     if (c.out_of_range) first.moments[0].animations.push({ ...first.moments[0].animations[0], end_value: { mantissa: 7 * 10 ** 15, scale: 0 } });
+    if (c.create_out_of_range) first.moments.flatMap((moment) => moment.visual_creates ?? [])[0].content.parameters.solids[0].radius = { mantissa: 5 * 10 ** 12, scale: 0 };
     const log = { calls: [], requests: [], adjustments: [] };
     try {
       const result = await api.generateLessonPlanWithModel(async (request) => {
@@ -147,6 +149,7 @@ test("section 1 by its own call (the reply's section 1 refused; the outline cut 
   const cases = [
     { mode: "section1_retry", route: "self_contained" },
     { mode: "section1_retry", route: "text" },
+    { mode: "section1_retry", route: "camera" },
     { mode: "fallback_outline", route: "self_contained" },
     { mode: "fallback_outline", route: "text" },
     { mode: "fallback_outline", route: "camera" },
@@ -176,25 +179,57 @@ test("section 1 by its own call (the reply's section 1 refused; the outline cut 
   });
 });
 
-test("route B: the route B outline prompt has the owner's line; its section 2 is told the facts, with the route B section line", () => {
-  const lesson = identityLessons(scenarios).find((each) => each.name.startsWith("one:"));
-  const outline = lesson.replies.bootstrap[0].outline;
-  const { approaches: _approaches, lead: _lead, insight: _insight, ...rest } = outline;
-  lesson.replies.bootstrap[0].outline = { title: rest.title, goals: rest.goals, ...FACTS, ...rest };
-  lesson.name = "director";
-  const row = scenarios.runScenarios([lesson]).director;
-  assert.equal(row.error ?? null, null, JSON.stringify(row.error));
-  assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2"]);
-  const [bootstrap, section2] = row.requests;
-  assert.equal(lines(bootstrap.system).filter((line) => line === OUTLINE_LINE).length, 1);
-  assert.equal(bootstrap.system.includes(SECTION_LINE), false);
-  assert.deepEqual(section2.prompt.course_and_section.approach, B);
-  assert.equal(section2.prompt.course_and_section.insight, FACTS.insight);
-  assert.deepEqual(section2.prompt.course_and_section.other_approaches, [A, C]);
-  const sectionLines = lines(section2.system);
-  assert.equal(sectionLines.filter((line) => line === SECTION_LINE).length, 1);
-  assert.equal(sectionLines[sectionLines.indexOf(SECTION_LINE) + 1], LAST_LINE);
-  assert.deepEqual(row.adjustments.filter(({ kind }) => DIRECTOR_KINDS.includes(kind)), []);
+test("route B: inline bootstrap, section 1 by its own call, the outline alone, and a middle and last section: each section call is told the facts, with the route B section line", () => {
+  const base = identityLessons(scenarios).find((each) => each.name.startsWith("one:"));
+  const withFacts = (outline) => {
+    const { approaches: _approaches, lead: _lead, insight: _insight, ...rest } = outline;
+    return { title: rest.title, goals: rest.goals, ...FACTS, ...rest };
+  };
+  const written = base.replies.bootstrap[0];
+  const feature = written.outline.course_visuals[0].required_features[0];
+  const params = written.first_section.moments[0].visual_creates[0].content.parameters;
+  // Section 1 written by its own call: it creates the outline's picture itself.
+  const section1 = { moments: [scenarios.moment("Again.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: params } } } };
+  const lessons = [
+    { name: "inline", replies: { bootstrap: [{ ...written, outline: withFacts(written.outline) }] } },
+    // The reply's section 1 has no moment: refused, so section 1 is asked by its own call.
+    { name: "section1_retry", replies: { bootstrap: [{ outline: withFacts(written.outline), first_section: { moments: [] } }], section_1: [section1] } },
+    // The first reply is no JSON: the outline is asked alone, then section 1 by its own call.
+    { name: "fallback_outline", replies: { bootstrap: [{ raw: "{\"outline\": {" }], "lesson-plan-outline": [withFacts(written.outline)], section_1: [section1] } },
+    // Three sections: section 2 has the middle-section prompt, section 3 the last-section prompt.
+    { name: "three_sections", replies: { bootstrap: [{ ...written, outline: withFacts(scenarios.outline([{ feature }], 3)) }], section_3: [{ moments: [scenarios.moment("Done.")] }] } },
+  ].map((lesson) => ({ ...structuredClone(base), name: lesson.name, replies: { ...structuredClone(base.replies), ...lesson.replies } }));
+  const rows = scenarios.runScenarios(lessons);
+  const expected = {
+    inline: ["lesson-plan-bootstrap", "section_2"],
+    section1_retry: ["lesson-plan-bootstrap", "section_1", "section_2"],
+    fallback_outline: ["lesson-plan-bootstrap", "lesson-plan-outline", "section_1", "section_2"],
+    three_sections: ["lesson-plan-bootstrap", "section_2", "section_3"],
+  };
+  for (const [name, calls] of Object.entries(expected)) {
+    const row = rows[name];
+    assert.equal(row.error ?? null, null, `${name}: ${JSON.stringify(row.error)}`);
+    assert.deepEqual(row.calls, calls, name);
+    for (const request of row.requests.filter(({ label }) => label !== "lesson-plan-section")) {
+      assert.equal(lines(request.system).filter((line) => line === OUTLINE_LINE).length, 1, `${name} ${request.label}`);
+      assert.equal(request.system.includes(SECTION_LINE), false, `${name} ${request.label}`);
+    }
+    const sections = row.requests.filter(({ label }) => label === "lesson-plan-section");
+    assert.equal(sections.length, calls.filter((call) => call.startsWith("section_")).length, name);
+    for (const request of sections) {
+      const label = `${name} section ${request.section}`;
+      assert.deepEqual(request.prompt.course_and_section.approach, B, label);
+      assert.equal(request.prompt.course_and_section.insight, FACTS.insight, label);
+      assert.deepEqual(request.prompt.course_and_section.other_approaches, [A, C], label);
+      const sectionLines = lines(request.system);
+      assert.equal(sectionLines.filter((line) => line === SECTION_LINE).length, 1, label);
+      assert.equal(sectionLines[sectionLines.indexOf(SECTION_LINE) + 1], LAST_LINE, label);
+    }
+    assert.deepEqual(row.adjustments.filter(({ kind }) => DIRECTOR_KINDS.includes(kind)), [], name);
+  }
+  // The middle and the last section's prompts differ, and both carry the line.
+  const [middle, last] = rows.three_sections.requests.filter(({ label }) => label === "lesson-plan-section");
+  assert.notEqual(middle.system, last.system);
 });
 
 test("what the program cannot use is settled and recorded, never refused: the lead is read where the reply listed it; another approach is never put in its place", () => {
@@ -244,7 +279,7 @@ test("what the program cannot use is settled and recorded, never refused: the le
   });
 });
 
-test("a newly relaxed request (three largest components, mantissa range open): a first-section decimal past the range is held by the program, no visual_parameters call, no call more", () => {
+test("a newly relaxed request (three largest components, mantissa range open): a first-section animation's decimal past the range is held by the program, no call more", () => {
   const [log] = run([{ facts: FACTS, route: "text", offered: ["figure", "solid_3d", "place_value_trade"], out_of_range: true }]);
   assert.equal(log.error, undefined, JSON.stringify(log.error));
   const bootstrap = log.requests[0];
@@ -256,6 +291,19 @@ test("a newly relaxed request (three largest components, mantissa range open): a
   assert.equal(log.calls.includes("visual_parameters"), false);
   assert.deepEqual(log.adjustments.filter(({ reason }) => reason === "number_out_of_range").map(({ kind, section }) => [kind, section]), [["model_number_removed", 1]]);
   assert.deepEqual(sectionCalls(log)[0].prompt.course_and_section.approach, B);
+});
+
+test("a newly relaxed request: a visual create's decimal past the range asks no visual_parameters call, and the lesson completes with the facts", () => {
+  // The number goes (it is past what a lesson number holds); without it the solid cannot be drawn, so section 1 is
+  // asked by its own call, as on the camera request main already relaxes. That existing path is reported in the PR;
+  // here only what M4 must keep is checked: no visual_parameters call, the lesson completes, section calls get the facts.
+  for (const route of ["text", "camera"]) {
+    const [log] = run([{ plan: "solid_3d", facts: FACTS, route, offered: ["figure", "solid_3d", "place_value_trade"], create_out_of_range: true }]);
+    assert.equal(log.error, undefined, `${route}: ${JSON.stringify(log.error)}`);
+    assert.ok(log.requests[0].schema.includes("modelDecimalOpenRange"), route);
+    assert.equal(log.calls.includes("visual_parameters"), false, route);
+    for (const call of sectionCalls(log)) assert.deepEqual(call.prompt.course_and_section.approach, B, `${route} section ${call.section}`);
+  }
 });
 
 test("the Director's text names no question, subject or method: the prompt lines and the forwarded keys are general", () => {
