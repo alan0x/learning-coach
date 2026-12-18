@@ -1597,7 +1597,12 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   if (hostReferences.length > 0 && !options.board_context) {
     fail("LESSON_PLAN_BOARD_CONTEXT", "$options.board_context", "host references require board context");
   }
-  const closeFocus = plan.close.focus.map((_item, index) => reference(`$lessonPlan.close.focus[${index}]`));
+  // The lesson's result (C1, owner 2026-12-18): the line the outline states is the lesson's last card, written in its
+  // last section's last moment after the speech, below the last card the lesson wrote, and the one card the close names
+  // (the takeaway: B1 marks it, OLL's close frames it). A card the lesson already wrote with the same content is that
+  // card: it is named, and nothing is written twice. Without a result the close is as before (below).
+  const resultCard = writeLessonResult(plan, steps, options, (adjustment) => viewAdjustments.push({ section: plan.sections.length, ...adjustment }));
+  const closeFocus = resultCard ? [resultCard] : plan.close.focus.map((_item, index) => reference(`$lessonPlan.close.focus[${index}]`));
   // The lesson's conclusion is among what its close names (A3, owner 2026-12-18): the last formula, text or note the
   // lesson writes, the card the class ends on. The outline's close names only pictures and slots, so a conclusion
   // the section writes as its own card (Q2's "4", Q3's k_max = 4/3, Q4's 1/11 < 11/111) was never the close's, and the
@@ -1615,7 +1620,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     return written.do === "write" && typeof written.as === "string" && ["math", "text", "note"].includes(String(written.kind))
       && !NOT_A_CONCLUSION_ROLES.has(String(written.role)) && !/[?？]/u.test(text) && !BLANK.test(text);
   }).at(-1) as { as: string } | undefined;
-  if (conclusion && !closeFocus.some((target) => String(target).split("#")[0] === conclusion.as)) {
+  if (!resultCard && conclusion && !closeFocus.some((target) => String(target).split("#")[0] === conclusion.as)) {
     closeFocus.push(conclusion.as);
   }
   // A lesson number is declared only once the lesson uses it: a picture binds it, a move or a replay names it, a task
@@ -1687,6 +1692,43 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     ...(cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {}), ...(withoutNumbers.size ? { pictures_without_numbers: [...withoutNumbers.values()] } : {}), ...(cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {}),
     ...(cardAddsKept.length ? { card_adds: cardAddsKept } : {}),
     ...(componentCards.size ? { component_cards: [...componentCards.values()].map((entry) => ({ card: { ...entry.slot }, component: entry.capability, args: structuredClone(entry.card.args), learner_range: routeBLearnerRange(entry.capability, entry.card), facts: routeBCardFacts(entry.card) })) } : {}) };
+}
+
+/** The alias of the result card (C1). */
+export const LESSON_RESULT_ALIAS = "lesson-result";
+
+/**
+ * Writes the plan's stated result (`close.result`) as the lesson's last card and returns the card the close names, or
+ * undefined when the plan states none. The card is the model's own line: math through the board's formula settling
+ * (`compilePlainContent`), text as written. A write already in the lesson with the same kind and content (spacing aside)
+ * is named instead of a second copy.
+ */
+function writeLessonResult(
+  plan: LessonPlan,
+  steps: AuthoringLesson["steps"],
+  options: CompileLessonPlanOptions,
+  adjust: (adjustment: MathAdjustment) => void,
+): string | undefined {
+  const result = plan.close.result;
+  const beat = steps.at(-1)?.beats.at(-1);
+  if (!result || !beat) return undefined;
+  const content = compilePlainContent(result.kind, result.kind === "math" ? { latex: result.line } : { text: result.line }, options, "$lessonPlan.close.result", adjust);
+  const key = (kind: unknown, value: unknown) => `${String(kind)}:${JSON.stringify(value).replace(/\s+/gu, "")}`;
+  const writes = steps.flatMap((step) => step.beats).flatMap((each) => each.actions)
+    .filter((action) => action.do === "write" && typeof (action as { as?: unknown }).as === "string") as Array<AuthoringAction & { as: string; kind?: string; content?: unknown }>;
+  const same = writes.findLast((write) => key(write.kind, write.content) === key(result.kind, content));
+  if (same) return same.as;
+  const anchor = writes.at(-1)?.as;
+  beat.actions.push({
+    do: "write",
+    as: LESSON_RESULT_ALIAS,
+    kind: result.kind,
+    role: result.kind === "math" ? "derivation" : "explanation",
+    content,
+    place: anchor ? { relation: "below", anchor } : { relation: "new_region", region_role: `section-${pad(plan.sections.length)}` },
+    when: "after_speech",
+  } as AuthoringAction);
+  return LESSON_RESULT_ALIAS;
 }
 
 function expressionReferencesVariable(expression: unknown, variable: string): boolean {

@@ -29,7 +29,8 @@ export function outline(visuals, sections = 2) {
       ...(related ? { related_visual: related } : {}),
     })),
     sections: Array.from({ length: sections }, (_unused, index) => ({ purpose: `Section ${index + 1}` })),
-    close: { summary: "Done." },
+    // C1: the outline states the lesson's result (required by the schema); the program writes it as the last card.
+    close: { summary: "Done.", result_kind: "text", result: "Done." },
   };
 }
 

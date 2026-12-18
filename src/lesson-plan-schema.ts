@@ -992,9 +992,15 @@ function lessonPlanOutlineShapeJsonSchema(
         reusable_items: { type: "array", maxItems: 32, items: modelReusableBoardSchema() },
       }, ["purpose"]),
     },
+    // The lesson's result (C1, owner 2026-12-18): stated with the outline, so a lesson whose only section is written with
+    // it states it too; the program writes it as the lesson's last card (the takeaway).
     close: object({
       summary: string(),
-    }, ["summary"]),
+      // Flat (89 B as sent; an object of kind and line cost 164 B, past the headroom of the fullest legacy first
+      // requests): its kind, then its one line. The program reads them as close.result {kind, line}.
+      result_kind: { enum: ["math", "text"] },
+      result: string(),
+    }, ["summary", "result_kind", "result"]),
   }, ["title", "goals", "approaches", "lead", "insight", ...(requestPartCount > 0 ? ["request_coverage"] : []), ...(features.length ? ["course_visuals"] : []), "sections", "close"]);
 }
 
