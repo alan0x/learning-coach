@@ -108,8 +108,13 @@ test("fix 2 (review): the figure guide writes the on-circle point as its schema 
   const guide = api.LESSON_PLAN_CAPABILITY_REGISTRY.figure.model_guidance;
   const written = /(\{"name":"P"[^）]*\})/u.exec(guide)?.[1];
   assert.ok(written, "the guide writes the point");
-  assert.deepEqual(JSON.parse(written), { name: "P", from: "O", angle: "n1", on: "circle", of: ["O"] });
-  const example = compileFigure(onCircle("n1"), [{ initial: 30, min: 0, max: 360, label: "角", unit: "°" }]);
+  // The angle written as a value, as the guide has every declared position written (its number goes in lesson_numbers).
+  assert.deepEqual(JSON.parse(written), { name: "P", from: "O", angle: "60", on: "circle", of: ["O"] });
+  // As written, and with its angle declared on a lesson number, which the program writes there.
+  assert.equal(compileFigure(onCircle("60"), []).error, undefined);
+  const declared = api.RECIPE_HOOKS.figure.wire_parameters({ figure: { ...onCircle("60"), lesson_numbers: [{ number: "n1", is: "angle", points: ["P"] }] } }, [{ initial: 60, min: 0, max: 360, label: "角", unit: "°" }]);
+  assert.equal(declared.parameters.figure.points.find((point) => point.name === "P").angle, "n1");
+  const example = compileFigure(declared.parameters.figure, [{ initial: 60, min: 0, max: 360, label: "角", unit: "°" }]);
   assert.equal(example.error, undefined, example.message);
 });
 
@@ -301,4 +306,13 @@ test("fix 6 (review): a card with a blank to fill, or written as a wrong attempt
     assert.ok(compiled.lesson.close.focus.includes(conclusion.as), JSON.stringify(last));
     assert.ok(!compiled.lesson.close.focus.includes(excluded.as), JSON.stringify(last));
   }
+});
+
+test("fix 3 (review): through generation too, a dragged point on 1/x with 0 in its range starts at a drawable stop, the target kept", async () => {
+  // x from -2 to 2 starting at the target 1 (main moved the target to -2). A range ending at 0 is refused, as on main.
+  const { lesson, rejected } = await firstSection(plotReply({ formula: "1/x", xLabel: "x", points: [{ slider: "n1" }], numbers: [[1, -2, 2, "x"]], tasks: [[1, 1, "把点移到 x = 1。"]] }));
+  assert.ok(lesson, rejected.join(" | "));
+  const [task] = tasksOf(lesson);
+  assert.equal(task.completion.value, 1);
+  assert.equal(task.start.values.number_01, -2);
 });
