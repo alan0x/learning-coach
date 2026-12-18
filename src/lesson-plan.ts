@@ -1721,6 +1721,41 @@ export function validateTypedQuestion(activity: Record<string, unknown>, path: s
   optionalString(activity.success_message, `${path}.success_message`, 480);
 }
 
+/**
+ * Where a typed question's prompt writes its own answer as an example or a restatement (A3, owner 2026-12-18): the
+ * answer's number after 如 / 例如 / 比如 / 即 / 也就是 / e.g. / for example / such as / i.e., in the same clause (up to a
+ * closing bracket or the end of the sentence). Q4: "（即 30/190 的分母 190）" with answer 190; "（请填分数，如 1/5）" with
+ * answer 1/5. Whole numbers and decimals compare by value (3.20 is 3.2); a fraction by how it is written (6/8 is not
+ * 3/4, which a question may ask to simplify to); a mixed number by its whole part and fraction. A number the question
+ * itself names elsewhere ("Which is larger, 0.45 or 0.5?") is not an example, and is not read. Returns the clause, or
+ * undefined. Measured on the 2,145 saved typed questions: 7 found, each writing its answer as the example.
+ */
+export function answerShownInPrompt(prompt: string, answer: string): string | undefined {
+  const written = answer.trim();
+  const fraction = /^(-?\d+)\s*\/\s*(\d+)$/u.exec(written);
+  const mixed = /^(-?\d+)\s+(\d+)\s*\/\s*(\d+)$/u.exec(written);
+  const plain = /^-?\d+(?:\.\d+)?$/u.test(written) ? Number(written) : undefined;
+  if (!fraction && !mixed && plain === undefined) return undefined;
+  const marker = /(?:例如|比如|譬如|也就是|即|如(?![果何此今同下上前])|e\.g\.|for example|such as|i\.e\.)/giu;
+  const end = /[）)\]】。？?！!；;]|\.(?:\s|$)/u;
+  const token = /(?<![\d.])(-?\d+(?:\.\d+)?)(?:\s+(\d+))?(?:\s*\/\s*(\d+))?(?![\d.])/gu;
+  for (const found of prompt.matchAll(marker)) {
+    const rest = prompt.slice(found.index! + found[0].length);
+    const stop = end.exec(rest);
+    const clause = stop ? rest.slice(0, stop.index) : rest;
+    for (const [, first, second, denominator] of clause.matchAll(token)) {
+      const shown = mixed
+        ? second !== undefined && denominator !== undefined && Number(first) === Number(mixed[1]) && Number(second) === Number(mixed[2]) && Number(denominator) === Number(mixed[3])
+        : fraction
+          ? second === undefined && denominator !== undefined && Number(first) === Number(fraction[1]) && Number(denominator) === Number(fraction[2])
+          // A whole number or decimal: alone, or as a part of a fraction written there (Q4's "30/190" and "190").
+          : [first, second, denominator].some((part) => part !== undefined && Number(part) === plain);
+      if (shown) return `${found[0]}${clause}`.trim();
+    }
+  }
+  return undefined;
+}
+
 export function validateNumericAnswerActivity(activity: Record<string, unknown>, path: string): void {
   nonEmptyString(activity.answer, `${path}.answer`, 64);
   const expected = parseNumericAnswer(activity.answer as string);

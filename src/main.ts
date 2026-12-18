@@ -3155,7 +3155,7 @@ async function main(): Promise<void> {
       // and up to three of that family above 0; the other family's lines in the top three are traced as dropped by
       // protocol. A route B component's line is Jev's own id; the trace keeps the scores as the host sent them.
       const componentScope = input.component_scores
-        ? componentScopeFor(input.component_scores)
+        ? componentScopeFor(input.component_scores, input.learner_request)
         : noComponents(input.component_scores_unavailable ?? NO_SCORES_SENT);
       const lessonInput = {
         turn_id: input.turn_id,

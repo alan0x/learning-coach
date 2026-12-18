@@ -1,0 +1,209 @@
+// A3 (owner, 2026-12-18): reliable delivery and visual/practice truth. Each fix is checked on cases unlike the four
+// checkpoint questions it came from: another variable name on a plot's axis (t, a), another circle problem, another
+// large denominator, other prompts that write their answer, and other lessons' conclusions.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const api = await import(new URL("../lesson-plan.js", import.meta.url));
+const { generateLessonPlanWithModel } = api;
+const run5 = JSON.parse(await readFile(new URL("./fixtures/number-line-run5-replies.json", import.meta.url), "utf8"));
+const decimal = (value) => ({ mantissa: Math.round(value * 100), scale: 2 });
+
+// A function plot written as a model writes it, with the axis's name (x_label) and optional number tasks.
+const plotReply = ({ formula, xLabel, points, numbers = [], animations, tasks = [] }) => {
+  const base = structuredClone(run5.turns.find((turn) => turn.pair === 42).replies[0]);
+  base.course.outline.numbers = numbers.map(([initial, min, max, label]) => ({ initial: decimal(initial), min: decimal(min), max: decimal(max), label, unit: "", student_control: { kind: "slider" } }));
+  base.course.outline.course_visuals = [{ required_features: ["cartesian_function_curve"], use_sections: [1], relation: "primary" }];
+  base.course.first_section = {
+    moments: [{ narration: "看图像。", delivery: "patient",
+      visual_creates: [{ course_visual: 1, content: { parameters: { formulas: [formula], ...(xLabel ? { x_label: xLabel } : {}), ...(points ? { points } : {}) }, numbers: numbers.map((_n, i) => i + 1) } }],
+      math_creates: [{ reusable_item: 1, content: { latex: "f(x)" } }],
+      ...(animations ? { animations: animations.map(([number, value]) => ({ number, end_value: decimal(value), duration_intent: "normal" })) } : {}) },
+    { narration: "下课后你来试试。", delivery: "patient" }],
+    number_activities: tasks.map(([number, value, goal]) => ({ goal, hints: ["看曲线的最高点。"], success_message: "找到了。", number, value_mantissa: Math.round(value * 100), value_scale: 2 })),
+  };
+  return JSON.stringify(base);
+};
+
+async function firstSection(text) {
+  const rejected = []; const adjustments = []; let lesson;
+  class Stop extends Error {}
+  try {
+    await generateLessonPlanWithModel(async (request) => { if (request.label !== "lesson-plan-bootstrap") throw new Stop(); return text; },
+      { turn_id: "a3", learner_request: "求最大面积。", language: "zh-CN", input_modality: "text", request_source: "self_contained" },
+      { on_playable_prefix: ({ compiled }) => { lesson ??= compiled.lesson; throw new Stop(); },
+        on_rejected_part: (part) => rejected.push(`${part.error.code} ${part.error.message}`),
+        on_program_adjustment: (event) => adjustments.push(event) });
+  } catch (error) { if (!(error instanceof Stop)) rejected.push(error.message); }
+  return { lesson, rejected, adjustments };
+}
+const plotOf = (lesson) => lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).find((action) => action.do === "write" && action.kind === "plot").content;
+
+for (const label of ["t", "a"]) {
+  test(`fix 1: a number named as the plot's axis (${label}) moves a point along a fixed curve, as an x-named number does`, async () => {
+    // A rectangle's area for side t (or a): the curve is fixed, the number is the point's place on it.
+    const { lesson, rejected, adjustments } = await firstSection(plotReply({ formula: "x*(10-2*x)", xLabel: label, numbers: [[1, 0, 5, label]], animations: [[1, 2.5]] }));
+    assert.ok(lesson, rejected.join(" | "));
+    assert.ok(plotOf(lesson).bindings.some((binding) => binding.target.endsWith(".x") && binding.expression === "number_01"), JSON.stringify(plotOf(lesson).bindings));
+    assert.ok(adjustments.some((event) => event.reason === "x_position_numbers_as_moving_points"));
+  });
+}
+
+test("fix 1: a number that is not the axis's name is still not taken as a point's x; the refusal names it and both ways to use it", async () => {
+  const { lesson, rejected } = await firstSection(plotReply({ formula: "x*(10-2*x)", xLabel: "t", numbers: [[1, 0, 5, "宽度 w"]], animations: [[1, 2.5]] }));
+  assert.equal(lesson, undefined);
+  const refusal = rejected.find((miss) => miss.startsWith("LESSON_PLAN_INTERACTION_MISMATCH"));
+  assert.ok(refusal, rejected.join(" | "));
+  assert.match(refusal, /n1 is not on this plot/u);
+  assert.match(refusal, /reference n1 in the formula/u);
+  assert.match(refusal, /\{slider: "n1"\}/u);
+});
+
+test("fix 1: a task the number starts at keeps its target; the practice starts away from it, the lesson's start unchanged", async () => {
+  // "Move t to the vertex, t = 2.5" with t starting at 2.5 (Q1's shape, another variable and curve).
+  const { lesson, rejected } = await firstSection(plotReply({ formula: "x*(10-2*x)", xLabel: "t", numbers: [[2.5, 0, 5, "t"]], animations: [[1, 1]], tasks: [[1, 2.5, "把 t 移到面积最大的地方。"]] }));
+  assert.ok(lesson, rejected.join(" | "));
+  const task = lesson.lesson.tasks.find((entry) => entry.completion?.kind === "expression_target");
+  const variable = lesson.lesson.variables.find((entry) => entry.as === "number_01");
+  assert.equal(task.completion.value, 2.5);
+  assert.equal(variable.initial, 2.5);
+  const start = task.start.values.number_01;
+  assert.ok(Math.abs(start - 2.5) > task.completion.tolerance && start >= variable.min && start <= variable.max, `practice starts at ${start}`);
+});
+
+const { completeLessonPlanFixtures } = await import(new URL("./lesson-plan-course-fixtures.mjs", import.meta.url));
+const { modelResponseHelpers } = await import(new URL("./model-responses.mjs", import.meta.url));
+const H = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
+const nodes = function* (node) {
+  if (Array.isArray(node)) for (const each of node) yield* nodes(each);
+  else if (node && typeof node === "object") { yield node; for (const each of Object.values(node)) yield* nodes(each); }
+};
+
+test("fix 1: a section's own request (Q1's re-asks) takes a point as fixed {x, y} or dragged {slider}, never both; the first request is as before", async () => {
+  // The first reply writes {x, y, slider} in one point, as Q1 did: refused, and section 1 is asked again on its own.
+  const mixed = plotReply({ formula: "x*(10-2*x)", xLabel: "t", points: [{ x: decimal(1), y: decimal(8), slider: "n1" }], numbers: [[1, 0, 5, "t"]], animations: [[1, 2.5]] });
+  const schemas = []; const rejected = [];
+  class Stop extends Error {}
+  try {
+    await generateLessonPlanWithModel(async (request) => {
+      if (request.label === "lesson-plan-bootstrap") return mixed;
+      schemas.push(request.response_schema);
+      throw new Stop();
+    }, { turn_id: "a3-points", learner_request: "求最大面积。", language: "zh-CN", input_modality: "text", request_source: "self_contained" },
+    { on_rejected_part: (part) => rejected.push(`${part.error.code} ${part.error.message}`) });
+  } catch (error) { if (!(error instanceof Stop)) throw error; }
+  assert.ok(rejected.some((miss) => miss.startsWith("LESSON_PLAN_POINT")), rejected.join(" | "));
+  assert.equal(schemas.length, 1);
+  const choices = [...nodes(schemas[0])].filter((node) => Array.isArray(node.anyOf) && node.anyOf.some((branch) => branch?.properties?.slider));
+  assert.ok(choices.length > 0, "the re-ask has the point choice");
+  for (const choice of choices) {
+    assert.deepEqual(choice.anyOf.map((branch) => [Object.keys(branch.properties).sort(), [...branch.required].sort(), branch.additionalProperties]),
+      [[["label", "x", "y"], ["x", "y"], false], [["label", "slider"], ["slider"], false]]);
+  }
+  // No point object with x, y and slider together is left in the re-ask.
+  assert.ok(![...nodes(schemas[0])].some((node) => node.properties && "slider" in node.properties && "x" in node.properties));
+  // The first request keeps its one point object, byte for byte (its size is every offer's budget).
+  const first = api.buildLessonPlanBootstrapJsonSchema(0, ["function_plot"]);
+  assert.ok([...nodes(first)].some((node) => node.properties && ["label", "slider", "x", "y"].every((key) => key in node.properties)));
+  assert.ok(![...nodes(first)].some((node) => Array.isArray(node.anyOf) && node.anyOf.some((branch) => branch?.properties?.slider)));
+});
+
+// Fix 2: another circle problem. A number is written into a point's angle only on a fact that it is that angle.
+const circleFigure = (angle) => ({
+  frame: "coordinates",
+  points: [{ name: "O", x: "0", y: "0" }, { name: "B", x: "6", y: "0" }, { name: "Q", from: "O", distance: "3", angle }],
+  circles: [{ center: "O", radius: "3" }],
+  segments: [{ from: "B", to: "Q", kind: "line" }],
+  lesson_numbers: [{ number: "n1", is: "angle", points: ["Q"] }],
+  x: { min: "-4", max: "7" }, y: { min: "-4", max: "4" },
+});
+const wired = (angle, number) => {
+  const result = api.RECIPE_HOOKS.figure.wire_parameters({ figure: circleFigure(angle) }, [number]);
+  return { angle: result.parameters.figure.points[2].angle, reasons: result.records.map((record) => record.reason), details: result.records.map((record) => record.detail) };
+};
+
+test("fix 2: a slope with no unit is never written into a point's angle on a circle; the angle the model wrote stays, recorded", () => {
+  // x² + y² = 9, the slope of BQ from B(6, 0): "斜率 k" from -1 to 1 declared as Q's angle, Q written at 40°.
+  const slope = wired("40", { initial: 0, min: -1, max: 1, label: "斜率 k", unit: "" });
+  assert.equal(slope.angle, "40");
+  assert.deepEqual(slope.reasons, ["figure_number_meaning_skipped"]);
+  assert.match(slope.details[0], /n1 states no unit and its range does not hold the angle written there, "40"/u);
+});
+
+test("fix 2: an angle is still wired when the number says it is one: a degree unit, or no unit and the written angle in its range", () => {
+  assert.equal(wired("40", { initial: 40, min: 0, max: 360, label: "转角 θ", unit: "" }).angle, "n1");
+  assert.equal(wired("40", { initial: 40, min: 0, max: 360, label: "θ", unit: "°" }).angle, "n1");
+  assert.equal(wired("400", { initial: 40, min: 0, max: 90, label: "θ", unit: "度" }).angle, "n1");
+  // A number in radians is never a figure's degrees, as before.
+  assert.deepEqual(wired("40", { initial: 1, min: 0, max: 6.28, label: "θ", unit: "rad" }).reasons, ["figure_number_meaning_skipped"]);
+});
+
+// Fix 3a: a typed question whose prompt writes its own answer as the example or a restatement.
+test("fix 3: a prompt that writes its answer as the example or restatement is found, in Chinese and English", () => {
+  const shown = (prompt, answer) => api.answerShownInPrompt(prompt, answer);
+  assert.match(shown("请比较 3/19 与 30/193，并填写 3/19 对应的同分子分数（即 30/190 的分母 190）。", "190"), /即 30\/190 的分母 190/u);
+  assert.ok(shown("一块饼平均分成 8 份，吃了 3 份，吃了几分之几？（请填分数，如 3/8）", "3/8"));
+  assert.ok(shown("What is 7 × 6? (Type a whole number, e.g. 42)", "42"));
+  assert.ok(shown("0.25 等于几分之几？（写成最简分数，比如 1/4）", "1/4"));
+  assert.ok(shown("How many quarters make 2 1/4? (for example 2 1/4 is nine quarters)", "9") === undefined);
+  assert.ok(shown("Write 2 1/2 as a mixed number, i.e. 2 1/2.", "2 1/2"));
+});
+
+test("fix 3: a number the question itself names is not the example; another written form of the answer is not either", () => {
+  const shown = (prompt, answer) => api.answerShownInPrompt(prompt, answer);
+  assert.equal(shown("Which decimal is larger: 0.45 or 0.5?", "0.5"), undefined);
+  assert.equal(shown("数据 1, 4, 4, 4, 7 的众数是多少？", "4"), undefined);
+  assert.equal(shown("把 6/8 化成最简分数（如 2/4 化成 1/2）。", "3/4"), undefined);
+  assert.equal(shown("如果 x + 3 = 7，x 是多少？", "4"), undefined);
+  assert.equal(shown("比较 -8 与 -2，如果 -8 < -2，请输入 -8 的绝对值。", "8"), undefined);
+  assert.equal(shown("（请填小数，如 0.5）3/4 等于多少？", "0.75"), undefined);
+});
+
+test("fix 3: in generation, such a question is left out and recorded, never rewritten; the section stays", async () => {
+  const reply = JSON.parse(plotReply({ formula: "x^2", numbers: [], tasks: [] }));
+  reply.course.first_section.answer_activities = [
+    { prompt: "一块饼平均分成 8 份，吃了 3 份，吃了几分之几？（请填分数，如 3/8）", answer: "3/8", check: "3/8", hints: ["数一数涂了几份。"], success_message: "对了。", course_visual: 1 },
+    { prompt: "一块饼平均分成 8 份，吃了 5 份，吃了几分之几？", answer: "5/8", check: "5/8", hints: ["数一数涂了几份。"], success_message: "对了。", course_visual: 1 },
+  ];
+  const { lesson, rejected, adjustments } = await firstSection(JSON.stringify(reply));
+  assert.ok(lesson, rejected.join(" | "));
+  const answers = lesson.lesson.tasks.filter((task) => task.completion?.kind === "numeric_answer").map((task) => task.completion.answer);
+  assert.deepEqual(answers, ["5/8"]);
+  const left = adjustments.find((event) => event.reason === "answer_shown_in_prompt");
+  assert.ok(left, JSON.stringify(adjustments));
+  assert.equal(left.kind, "answer_activity_removed");
+  assert.match(left.detail, /如 3\/8/u);
+});
+
+// Fix 3b: a fraction card is not offered for a request whose fractions it cannot draw.
+test("fix 3: a request's denominators past what a fraction card draws leave that card out of the offer, recorded", () => {
+  const scores = { fraction_strips: 0.9, fraction_parts: 0.6, number_line_points: 0.5, none: 0.05 };
+  for (const request of ["Compare 7/15 and 1/2.", "比较 \\frac{3}{25} 和 \\frac{1}{8} 的大小", "2 3/16 和 2 1/4 哪个大？", "比较 4／13 与 1／3"]) {
+    const scope = api.componentScopeFor(scores, request);
+    assert.deepEqual(scope.picked.map(({ component }) => component), ["math/number_line_points@1"], request);
+    assert.deepEqual(scope.beyond_card_range.map(({ line, limit }) => [line, limit]), [["fraction_parts", 12], ["fraction_strips", 12]], request);
+  }
+  // Within twelfths, or with no fraction written as digits, the offer is as before.
+  for (const request of ["Compare 5/12 and 1/2.", "比较十一分之一和一百一十一分之十一", undefined]) {
+    const scope = api.componentScopeFor(scores, request);
+    assert.equal(scope.picked[0].component, "math/fraction_strips@1", String(request));
+    assert.equal(scope.beyond_card_range, undefined);
+  }
+  assert.deepEqual(api.requestDenominators("1/11, 11/111, \\dfrac{2}{3}, 3⁄20 and 2 5/14"), [11, 111, 20, 14, 3]);
+});
+
+// Fix 4: the card the lesson ends on is among what its close names.
+test("fix 4: the last formula or note the last section writes is named in the close, after the outline's own", () => {
+  for (const name of ["quadratic_translation", "unit_circle_to_sine"]) {
+    const plan = structuredClone(completeLessonPlanFixtures[name]);
+    const last = plan.sections.at(-1);
+    last.moments.at(-1).actions.push({ action: "create", kind: "math", role: "conclusion", content: { latex: "y_{\\max} = 4" }, placement: { relation: "below", reference: { source: "reusable", section: 1, item: 1 }, gap: "normal" } });
+    const compiled = api.compileAndValidateLessonPlan(plan);
+    const focus = compiled.lesson.close.focus;
+    const written = compiled.lesson.steps.at(-1).beats.flatMap((beat) => beat.actions).filter((action) => action.do === "write" && action.kind === "math").at(-1);
+    assert.equal(written.content.latex, "y_{\\max} = 4", name);
+    assert.equal(focus.at(-1), written.as, name);
+    assert.equal(focus.filter((target) => target === written.as).length, 1, name);
+  }
+});

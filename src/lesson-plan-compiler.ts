@@ -478,38 +478,12 @@ function compilePlainContent(
  * - met by the starting value itself (the change starts at 0.75 and the task asks for 0.75), which OLL
  *   rejects outright: the number also starts there, and moves to the value the lesson shows as soon
  *   as its line appears (unless that moment already animates it).
- * Other visuals' targets are moved to the end of the range when the model's reply is lowered, as before.
+ * Other visuals' targets stay; a task its number's starting value meets starts its practice away from the target (A3).
  * The plan is the compiler's own copy, so each compile of a growing lesson does this once.
  */
-/** Moves a practice target its number already starts at to the far end of its range, on its slider. */
-function moveMetTarget(
-  plan: LessonPlan,
-  activity: Extract<NonNullable<LessonPlan["sections"][number]["student_activities"]>[number], { kind: "number_target" }>,
-  definition: NonNullable<LessonPlan["numbers"]>[number],
-  path: string,
-): void {
-  const step = definition.student_control?.step;
-  const onSlider = (value: number) => {
-    let reachable = Math.min(definition.max, Math.max(definition.min, value));
-    if (typeof step === "number" && Number.isFinite(step) && step > 0) {
-      reachable = Math.min(definition.max, Math.max(definition.min, definition.min + Math.round((reachable - definition.min) / step) * step));
-    }
-    return Number(reachable.toPrecision(12));
-  };
-  const alternative = [definition.min, definition.max]
-    .sort((a, b) => Math.abs(b - definition.initial) - Math.abs(a - definition.initial))
-    .map(onSlider)
-    .find((value) => Math.abs(value - definition.initial) > activity.tolerance * (1 + 1e-9));
-  if (alternative === undefined) fail("LESSON_PLAN_ACTIVITY", path, "numeric task has no reachable target distinct from the initial value");
-  activity.value = alternative;
-  const label = definition.label?.trim() || compileText(plan, "数值");
-  const unit = definition.unit?.trim();
-  const formatted = Number(alternative.toPrecision(12));
-  // The goal and the mathematics, never the control or how to work it (owner, 2026-11-28).
-  activity.prompt = compileText(plan, "目标：{{v0}}是 {{v1}}{{v2}}。", { v0: label, v1: formatted, v2: unit ? ` ${unit}` : "" });
-  activity.hints = [compileText(plan, "观察数值和画面怎样一起变化。")];
-  activity.success_message = compileText(plan, "完成，{{v0}}现在是 {{v1}}{{v2}}。", { v0: label, v1: formatted, v2: unit ? ` ${unit}` : "" });
-}
+
+/** A number task's practice start, where its number's starting value already meets the target (resolveMetNumberTargets). */
+const PRACTICE_STARTS = new WeakMap<object, number>();
 
 function resolveMetNumberTargets(plan: LessonPlan): void {
   const lineNumbers = new Set<number>();
@@ -548,11 +522,28 @@ function resolveMetNumberTargets(plan: LessonPlan): void {
       if (ownNumbers.has(number)) continue;
       const met = (value: number) => Math.abs(activity.value - value) <= activity.tolerance * (1 + 1e-9);
       if (!lineNumbers.has(number)) {
-        // Other visuals: the reply's lowering already moved a target its starting value met, but a
-        // visual's own range can clamp both afterwards to the same limit (a unit-square array of 15,
-        // target 20, both capped): move the target to the end of the range farthest from the start,
-        // as lowering does, and name it in the task's words.
-        if (met(definition.initial)) moveMetTarget(plan, activity, definition, `$lessonPlan.sections[${sectionIndex}].student_activities[${activityIndex}]`);
+        // Other visuals (A3, owner 2026-12-18): the target the model wrote stays. A task met by its number's starting
+        // value (Q1: "move m to the vertex, m = 1", m starting at 1) starts its practice away from it instead: the
+        // task's own practice start (OLL resolvePhaseStart, values), at 0, else the end of the number's range farther
+        // from the target. The lesson's variables never change, so a part already published never sees them change.
+        // Before A3 the target itself was moved to an end of the range ("m is -5": another question, a wrong answer).
+        if (met(definition.initial)) {
+          const path = `$lessonPlan.sections[${sectionIndex}].student_activities[${activityIndex}]`;
+          const step = definition.student_control?.step;
+          const onSlider = (value: number) => {
+            let reachable = Math.min(definition.max, Math.max(definition.min, value));
+            if (typeof step === "number" && Number.isFinite(step) && step > 0) {
+              reachable = Math.min(definition.max, Math.max(definition.min, definition.min + Math.round((reachable - definition.min) / step) * step));
+            }
+            // Rounded for display, then held inside the range (2π to 12 digits is above 2π; OLL refuses a start
+            // outside the variable's domain).
+            return Math.min(definition.max, Math.max(definition.min, Number(reachable.toPrecision(12))));
+          };
+          const start = [0, ...[definition.min, definition.max].sort((a, b) => Math.abs(b - activity.value) - Math.abs(a - activity.value))]
+            .map(onSlider).find((value) => !met(value));
+          if (start === undefined) fail("LESSON_PLAN_ACTIVITY", path, "numeric task has no reachable target distinct from the initial value");
+          PRACTICE_STARTS.set(activity, start);
+        }
         continue;
       }
       const metAtStart = met(definition.initial);
@@ -1450,8 +1441,12 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           } as unknown as NonNullable<AuthoringLesson["lesson"]["tasks"]>[number]));
           return;
         }
+        const practiceStart = PRACTICE_STARTS.get(activity);
         addTask({
           ...common,
+          ...(practiceStart === undefined ? {} : {
+            start: { kind: "practice" as const, variables: [variableAlias(firstNumber)], values: { [variableAlias(firstNumber)]: practiceStart } },
+          }),
           allowed_operations: activity.number_controls.map((control) => ({
             kind: "variable_change" as const,
             variable: variableAlias(control.number),
@@ -1507,6 +1502,18 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     fail("LESSON_PLAN_BOARD_CONTEXT", "$options.board_context", "host references require board context");
   }
   const closeFocus = plan.close.focus.map((_item, index) => reference(`$lessonPlan.close.focus[${index}]`));
+  // The lesson's conclusion is among what its close names (A3, owner 2026-12-18): the last formula, text or note the
+  // last section writes, the card the class ends on. The outline's close names only pictures and slots, so a conclusion
+  // the section writes as its own card (Q2's "4", Q3's k_max = 4/3, Q4's 1/11 < 11/111) was never the close's, and the
+  // stage never marked it as the lesson's takeaway (B1). Added after the outline's own. The close is the program's own
+  // (lowering builds its focus; the model writes none), so this is no change to the reply, and is not recorded.
+  const conclusion = steps.at(-1)?.beats.flatMap((beat) => beat.actions).filter((action) => {
+    const written = action as { do?: string; kind?: string; as?: string };
+    return written.do === "write" && typeof written.as === "string" && ["math", "text", "note"].includes(String(written.kind));
+  }).at(-1) as { as: string } | undefined;
+  if (conclusion && !closeFocus.some((target) => String(target).split("#")[0] === conclusion.as)) {
+    closeFocus.push(conclusion.as);
+  }
   // A lesson number is declared only once the lesson uses it: a picture binds it, a move or a replay names it, a task
   // works it, or the learner has a control on it. A later part may add a variable, never drop or change one (the web
   // runtime's lessonOpenCanExtend): Learn rebuilds its runtime when lesson.open changes, and the class started over

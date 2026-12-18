@@ -233,6 +233,19 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
       // were refused for it, one call each), and `marks: []` the same way.
       if (Array.isArray(parameters.pieces) && parameters.pieces.length === 0) delete parameters.pieces;
       if (Array.isArray(parameters.marks) && parameters.marks.length === 0) delete parameters.marks;
+      // One piece with no ends is no piecewise function: it is the plain curve its formula draws (A3: Q1 wrote it beside
+      // the same formula, with a dragged point, and was refused). Read as that formula, as an empty list is read as none.
+      if (Array.isArray(parameters.pieces) && parameters.pieces.length === 1) {
+        const piece = parameters.pieces[0] as Record<string, unknown> | undefined;
+        const formulas = Array.isArray(parameters.formulas) ? parameters.formulas : undefined;
+        const same = (left: unknown, right: unknown) => typeof left === "string" && typeof right === "string"
+          && left.replace(/\s+/gu, "") === right.replace(/\s+/gu, "");
+        if (piece && typeof piece === "object" && piece.x_from == null && piece.x_to == null && typeof piece.formula === "string"
+          && (formulas === undefined || (formulas.length === 1 && same(formulas[0], piece.formula)))) {
+          if (formulas === undefined) parameters.formulas = [piece.formula];
+          delete parameters.pieces;
+        }
+      }
       const dragged = lowerPoints(parameters, numberCount);
       if (parameters.pieces !== undefined) return lowerPieces(parameters, numberCount);
       const rawFormulas = parameters.formulas !== undefined

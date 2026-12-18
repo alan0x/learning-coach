@@ -26776,7 +26776,7 @@ async function main() {
         throw error;
       }
       const subjectScope = shadowScope(pluginSignal, INSTALLED_PLUGINS);
-      const componentScope = input.component_scores ? componentScopeFor(input.component_scores) : noComponents(input.component_scores_unavailable ?? NO_SCORES_SENT);
+      const componentScope = input.component_scores ? componentScopeFor(input.component_scores, input.learner_request) : noComponents(input.component_scores_unavailable ?? NO_SCORES_SENT);
       const lessonInput = {
         turn_id: input.turn_id,
         learner_request: input.learner_request,

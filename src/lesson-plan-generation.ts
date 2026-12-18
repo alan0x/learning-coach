@@ -21,6 +21,7 @@ import {
   LessonPlanError,
   LESSON_PLAN_CARD_LIMIT,
   validateTypedQuestion,
+  answerShownInPrompt,
   assembleLessonPlan,
   matchLessonPlanCapability,
   validateLessonPlanOutline,
@@ -1864,35 +1865,16 @@ function lowerModelActivityNumbers(
       ) * (1 + 1e-9);
       return lowered;
     }
-    let reachableValue = snapToReachableValue(requestedValue);
+    const reachableValue = snapToReachableValue(requestedValue);
     const tolerance = Math.max(
       typeof step === "number" && Number.isFinite(step) && step > 0 ? step / 2 : 0,
       range / 1000,
       1e-6,
     );
-    const initial = Number(definition.initial);
-    if (Math.abs(reachableValue - initial) <= tolerance) {
-      const alternatives = [minimum, maximum]
-        .map(snapToReachableValue)
-        .filter((value, index, values) => values.indexOf(value) === index)
-        .sort((left, right) => Math.abs(right - initial) - Math.abs(left - initial));
-      const alternative = alternatives.find((value) => Math.abs(value - initial) > tolerance);
-      if (alternative === undefined) {
-        throw new LessonPlanError(
-          "LESSON_PLAN_ACTIVITY",
-          path,
-          "numeric task has no reachable target distinct from the initial value",
-        );
-      }
-      reachableValue = alternative;
-      const formattedValue = Number(reachableValue.toPrecision(12));
-      const label = definition.label?.trim() || lessonText(language, "数值");
-      const unit = definition.unit?.trim();
-      // The program's own words for a target it moved: the goal, never the control or how to work it (owner, 2026-11-28).
-      lowered.prompt = lessonText(language, "目标：{{v0}}是 {{v1}}{{v2}}。", { v0: label, v1: formattedValue, v2: unit ? ` ${unit}` : "" });
-      lowered.hints = [lessonText(language, "观察数值和画面怎样一起变化。")];
-      lowered.success_message = lessonText(language, "完成，{{v0}}现在是 {{v1}}{{v2}}。", { v0: label, v1: formattedValue, v2: unit ? ` ${unit}` : "" });
-    }
+    // A target the number already starts at stays the target (A3, owner 2026-12-18: Q1's "move m to the vertex, m = 1",
+    // m starting at 1, became "m is -5", the end of the slider, a different question with a wrong answer). Tasks are
+    // worked after the lesson, so what matters is the number's value when the lesson ends: compile moves it off the
+    // target then, if the lesson would end on it (resolveMetNumberTargets). The model's words and target are kept.
     const precision = 10 ** 12;
     lowered.value = Math.round(reachableValue * precision) / precision;
     lowered.tolerance = tolerance;
@@ -5381,6 +5363,13 @@ export async function generateLessonPlanWithModel(
         } catch (error) {
           if (!(error instanceof LessonPlanError)) throw error;
           await options.on_program_adjustment?.({ kind: "answer_activity_removed", section, reason: error.message });
+          continue;
+        }
+        // A question whose prompt writes its answer as the example or restatement asks nothing (A3, owner 2026-12-18):
+        // left out, recorded, never rewritten.
+        const shown = answerShownInPrompt(activity.prompt, activity.answer);
+        if (shown !== undefined) {
+          await options.on_program_adjustment?.({ kind: "answer_activity_removed", section, reason: "answer_shown_in_prompt", detail: `the prompt writes the answer ${activity.answer}: "${shown}"` });
           continue;
         }
       }

@@ -10,31 +10,36 @@ const sp = await import(new URL("./sample-plans.mjs", import.meta.url));
 const { modelResponseHelpers } = await import(new URL("./model-responses.mjs", import.meta.url));
 const H = modelResponseHelpers(api.LESSON_PLAN_CAPABILITY_REGISTRY);
 
-const CONTROL_WORDS = /调到|调成|滑杆|滑块|拖动|拖拽|\bslider\b|\bdrag\b|\bset\s+\S+(?:\s+\S+){0,3}\s+to\b/iu;
 
-// A plan whose task asks for the value its number already starts at: the program moves the target and writes the words.
+// A plan whose task asks for the value its number already starts at.
 const metTargetPlan = () => {
   const plan = sp.samplePlan("coordinate_circle");
   plan.sections[0].student_activities[0].value = plan.numbers[0].initial;
   return sp.makeSamplePlanModelCompatible(plan);
 };
 
-for (const [language, prompt, success] of [
-  ["zh-CN", /^目标：.+是 [-\d.]+。$/u, /^完成，.+现在是 [-\d.]+。$/u],
-  ["en-US", /^Goal: .+ is [-\d.]+\.$/u, /^Done: .+ is now [-\d.]+\.$/u],
-]) {
-  test(`${language}: a moved target's words are the goal, in generation and in compile; no control is named`, async () => {
+// A3 (owner, 2026-12-18): a target the number already starts at is no longer moved, so the program writes no words for
+// it: the task keeps the model's words and target (Q1: "move m to the vertex" had become "m is -5"), and its practice
+// starts away from the target (OLL practice start values). The program's own goal words remain for a target beyond the
+// range a visual draws (lesson-plan-compiler, normalizeProgramOwnedNumberRanges).
+for (const language of ["zh-CN", "en-US"]) {
+  test(`${language}: a met target keeps the model's words and target, in generation and in compile; practice starts elsewhere`, async () => {
     const plan = metTargetPlan();
+    const written = plan.sections[0].student_activities[0];
     const drafts = plan.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }));
     const outline = H.stagedOutline(plan, drafts);
     const generated = await api.generateLessonPlanWithModel(async (request) => (request.label === "lesson-plan-bootstrap"
       ? H.bootstrapModelResponse(request, outline, H.bootstrapSectionFromExact(outline, drafts[0]))
       : JSON.stringify(drafts[request.section - 1])), { turn_id: "program-words", learner_request: "Teach it.", language }, { max_attempts_per_part: 2 });
     const compiled = api.compileAndValidateLessonPlan(metTargetPlan(), { language });
-    for (const task of [generated.lesson.lesson.tasks[0], compiled.lesson.lesson.tasks[0]]) {
-      assert.match(task.prompt, prompt);
-      assert.match(task.success_message, success);
-      for (const text of [task.prompt, ...task.hints, task.success_message]) assert.doesNotMatch(text, CONTROL_WORDS, text);
+    for (const lesson of [generated.lesson, compiled.lesson]) {
+      const task = lesson.lesson.tasks[0];
+      const variable = lesson.lesson.variables.find((entry) => entry.as === task.completion.expression);
+      assert.equal(task.prompt, written.prompt);
+      assert.ok(Math.abs(task.completion.value - variable.initial) <= task.completion.tolerance, "the target is the starting value, as written");
+      const start = task.start.values[variable.as];
+      assert.ok(Math.abs(start - task.completion.value) > task.completion.tolerance && start >= variable.min && start <= variable.max, `practice starts away: ${start}`);
+      assert.equal(task.success_message, written.success_message);
     }
   });
 }
