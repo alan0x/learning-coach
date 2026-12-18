@@ -12,3 +12,4 @@ export { RECIPE_HOOKS } from "./plugins/hooks.js";
 export { SECTION_FACTS } from "./plugins/section-facts.js";
 export { frameRawReply, modelTextFromRawReply, RAW_REPLY_PREFIX, type RawReplyRecord } from "./raw-reply.js";
 export { placeValueWordsWrite, placeValueThousandths } from "./plugins/place-value-moves.js";
+export { settleBoardMath, settleInlineMath, withoutSpacingSeparators, type MathAdjustment } from "./math-check.js";

@@ -405,6 +405,10 @@ test("every offer of up to three route B components keeps every first request wi
   // triples. The largest with one of them is 13,031 B (sample_space with the balance and unit_bars), under the largest without,
   // 13,744 B (unit_bars, the clock and the balance), which is the largest here (handoff phase2b7/2b7b-checks/
   // schema-bytes-v6.txt, every request variant).
+  // A2 (owner 2026-12-17): the area model's stated factors (OLL decision 0045 §2) need 124 B; with an integer of listed
+  // values sent as a bare enum (as the course visual's number is), the largest offer with the area model is 13,742 B
+  // (with unit_bars and the balance; 13,992 B before), and the largest of all 13,836 B (unit_bars, the clock and the
+  // balance), none opened (handoff a2-correctness-2026-12-17/budget).
   assert.equal(offers.length, 34 + 561 + 5984);
   assert.equal(api.COMPONENT_PICK_MAX, 3);
   let largest = { bytes: 0 };

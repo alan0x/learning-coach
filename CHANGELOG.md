@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- **A2 correctness guardrails** (owner, 2026-12-17; OLL decision 0045; no paid call).
+  - **OLL pin.** Coach pins OLL `f8cc95c` (main, the merged OLL A2 PR #187). Its formula fallback and stated factors bring math 0.27.0.
+  - **Board formulas as the board will show them** (`src/math-check.ts`):
+    - Each math card, and each inline `$…$` in board text, notes and tables, is checked with OLL's own cut into lines and KaTeX parse (`octos-lesson-language/web-runtime/math-text`).
+    - **Repair:** a formula that fails only because of an `array`'s spacing-only column separators (`@{\quad}`, `@{}`, `@{\hspace{1em}}`; a `\hspace` only with a number and a unit) has them taken out. The repair is kept only when the formula then parses (`math_repaired`).
+    - **Plain text:** anything else is written as plain text (`math_as_text`). A math card becomes `{ text }`, which the board shows as readable text. An inline formula loses its delimiters; only that formula changes, and the others keep their own (`\(…\)` stays `\(…\)`).
+    - Unclosed braces are never guessed. Both outcomes are view adjustments, never asked for again, never dropped.
+    - **Recorded corpus:** 1,971 distinct board formulas. 1,956 are unchanged, 11 repaired and 4 written as text (including U1-m4's `A = \frac{A_0}{\sin(\theta)`).
+    - KaTeX 0.18.4, OLL's own, is now bundled: `lesson-plan.js` grows from 2,671,924 to 3,180,371 B.
+  - **`math/area_model@1`: the product's stated factors are required, non-empty** (`minLength: 1`; owner 2026-12-17).
+    - Coach requires `first_whole` and `second_whole` in the `product` branch only (`ROUTE_B_MODEL_REQUIRED`, as `join` is). OLL keeps them optional, so stored lessons still play.
+    - The card draws the stated factor when the parts do not add up to it, recorded. So U2-m4's `first: [9, 4]` for 36 now draws 36 × 25 = 900.
+    - The guide says the parts add up to the stated factor.
+    - `routeBParameterSets` now places an `optional_when` parameter only in its own values' branches, and a model-required one in their `required`. No other component uses `optional_when` outside the balance's branch rule, so no other schema changes from this.
+  - **An integer with listed values is sent as a bare enum** (`{ enum: [0, 1, 2] }`, as the course visual's number already is):
+    - Why: route-B first requests never open decimals (the guard in `route-b-family.test.mjs`). The stated factors need 124 B; the worst area-model offer had 8 B to spare (13,992 B).
+    - Result: the worst area-model offer is now 13,742 B, and the largest route-B offer is 13,836 B (unit_bars, clock and balance). Neither opens decimals.
+    - Changed schemas: coins (value, coin, into), area_model (x and y of each term), fraction_product (denominators and wholes), algebra_tiles (x and y), balance (counts), chance (device). The model writes the same whole numbers.
+    - `eval/request-hashes.json` is unchanged: no hashed fixture offers a route-B card or holds an unparsable formula.
+  - **Tests:**
+    - `math-check.test.mjs` (new): kept, repaired, written as text, inline, and through the compiler.
+    - `route-b-algebra-area.test.mjs`: the stated factors in every product row, the schema branches, and the U2-m4 settle row.
+    - Bare-enum expectations updated; the text-limit count is now 75; math pins are now 0.27.0.
+
 - **The OpenAI-compatible route hardened, rebased on 0.48.0** (owner, 2026-12-15, Stage 1: no paid call).
   - **No key in anything Coach writes.** A provider may echo the key it was sent (an error body, a stream's abort message). Every credential a request carries is now replaced by `[redacted]` in stderr (stage logs, raw-reply frames), the generation trace and the tool result. Values shorter than 8 characters (a local server's placeholder) are not held. A text Coach cuts short (an error body, a provider's message, a stream's abort message, an error's summary) is redacted whole before it is cut, so a key across the cut leaves no fragment; the redactor is its own module (`src/secrets.ts`). A failed topic analysis's detail, which Learn's history service keeps, is redacted too (owner's audit, 2026-12-15). `test/secret-redaction.test.mjs` runs the built `main` against a provider that echoes a synthetic key, on this route and on Gemini's; without the change the key reached stdout and stderr in all three cases. Four more cases cover the cuts (a provider message of 1,000 characters, an error of 4,000 with its plain-text body, an abort message of 500) and the topic-analysis callback; each failed before.
   - **Strict-mode nulls are taken back in the right `anyOf` branch.** The branch is the one that admits the value: its required properties, no property a closed branch does not list, and each present value's kind, enum and const. When none does, or several would take back different nulls, the value is left as written for Coach's validator. Before, the first object branch was used for any object, so a held-back answer (`ask`) or a later question variant kept its added nulls. `test/openai-strict-nulls.test.mjs` writes values to every branch of every first-request, visual-parameter and practice schema (4,512 values, Track C's mixed practice included), adds strict mode's nulls and takes them back: 0 differ (44 differed before).

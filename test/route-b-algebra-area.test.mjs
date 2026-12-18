@@ -34,7 +34,7 @@ const t = (coefficient, x, y) => ({ coefficient, ...(x ? { x } : {}), ...(y ? { 
 // The required arguments of a set where a mid value would not do: factors, a sum, fractions, expressions, two pans.
 const BASE = {
   [AM]: (set) => ({
-    product: { first: [n(40), n(7)], second: [n(20), n(3)] },
+    product: { first: [n(40), n(7)], second: [n(20), n(3)], first_whole: "47", second_whole: "23" },
     side: { area: [n(1717)], first: [n(13)] },
     factor: { area: [n(6, 2), n(9, 1)] },
   })[set.given.question],
@@ -51,11 +51,11 @@ const counted = (rows) => Object.fromEntries(Object.entries(rows).map(([name, ar
 /** The decision's named rows (0042 §3–§6, §9), beside the generated ones. */
 const NAMED = {
   [AM]: {
-    place_value: { question: "product", split: "place_value", first: [n(47)], second: [n(23)] },
-    decimal_place_value: { question: "product", split: "place_value", first: [n("2.65")], second: [n(4)] },
-    mixed: { question: "product", first: [n(1), n("1/2")], second: [n(4)] },
-    binomials_tiles: { question: "product", view: "tiles", first: [n(1, 1), n(2)], second: [n(1, 1), n(3)] },
-    negative_part: { question: "product", first: [n(2, 1), n(-1)], second: [n(1, 1), n(4)], reveal: false },
+    place_value: { question: "product", split: "place_value", first: [n(47)], second: [n(23)], first_whole: "47", second_whole: "23" },
+    decimal_place_value: { question: "product", split: "place_value", first: [n("2.65")], second: [n(4)], first_whole: "2.65", second_whole: "4" },
+    mixed: { question: "product", first: [n(1), n("1/2")], second: [n(4)], first_whole: "1 1/2", second_whole: "4" },
+    binomials_tiles: { question: "product", view: "tiles", first: [n(1, 1), n(2)], second: [n(1, 1), n(3)], first_whole: "x + 2", second_whole: "x + 3" },
+    negative_part: { question: "product", first: [n(2, 1), n(-1)], second: [n(1, 1), n(4)], first_whole: "2x − 1", second_whole: "x + 4", reveal: false },
     common_factor: { question: "factor", area: [n(6, 2), n(9, 1)] },
     trinomial: { question: "factor", area: [n(1, 2), n(5, 1), n(6)] },
     no_factor: { question: "factor", area: [n(1, 2), n(1, 1), n(1)] },
@@ -63,9 +63,11 @@ const NAMED = {
     number_gcf: { question: "factor", area: [n(24), n(36)] },
     division_remainder: { question: "side", area: [n("1,717")], first: [n(13)] },
     polynomial_division: { question: "side", area: [n(1, 2), n(5, 1), n(6)], first: [n(1, 1), n(2)] },
-    five_places: { question: "product", split: "place_value", first: [n(12345)], second: [n(6)] },
+    five_places: { question: "product", split: "place_value", first: [n(12345)], second: [n(6)], first_whole: "12,345", second_whole: "6" },
     divide_by_zero: { question: "side", area: [n(12)], first: [n(0)] },
-    split_slider: { question: "product", first: [n(5), n(2)], second: [n(6)], title: "7 × 6 split two ways" },
+    split_slider: { question: "product", first: [n(5), n(2)], second: [n(6)], first_whole: "7", second_whole: "6", title: "7 × 6 split two ways" },
+    // U2-m4 (owner 2026-12-17): 9 and 4 are a factor split of 36, not its parts; drawn as 36 × 25 = 900, recorded (OLL 0045 §2).
+    factor_split_settled: { question: "product", first: [n(9), n(4)], second: [n(25)], first_whole: "36", second_whole: "25" },
   },
   [FP]: {
     product: { question: "product", first_numerator: 2, first_denominator: 3, second_numerator: 3, second_denominator: 4 },
@@ -112,14 +114,20 @@ const NAMED = {
   }),
 };
 const SINGLE = [];
+/**
+ * A product's stated factors (OLL decision 0045 §2), which Coach's schema requires, as the base states them (47 and 23):
+ * the shared table writes an optional text as its own name, or its longest, which no factor is. A row whose parts
+ * differ from them (a list at its fewest or most rows) is settled to the stated factor with a record, never refused.
+ */
+const statedAsBase = (component, args) => (component === AM && args.question === "product" ? { ...args, first_whole: "47", second_whole: "23" } : args);
 for (const component of NEW) {
-  for (const [name, args] of Object.entries(combinations(definitionOf(component), { base: BASE[component] }))) SINGLE.push({ name: `${featureOf(component)}:${name}`, component, args });
+  for (const [name, args] of Object.entries(combinations(definitionOf(component), { base: BASE[component] }))) SINGLE.push({ name: `${featureOf(component)}:${name}`, component, args: statedAsBase(component, args) });
   for (const [name, args] of Object.entries(NAMED[component])) SINGLE.push({ name: `${featureOf(component)}:named:${name}`, component, args });
 }
 const refusal = ({ component, args }) => { try { callComponent({ component, args }); return undefined; } catch (error) { return error.message; } };
 
 const FIXED = {
-  [AM]: { question: "product", first: [n(40), n(7)], second: [n(20), n(3)] },
+  [AM]: { question: "product", first: [n(40), n(7)], second: [n(20), n(3)], first_whole: "47", second_whole: "23" },
   [FP]: { question: "product", first_numerator: 2, first_denominator: 3, second_numerator: 3, second_denominator: 4 },
   [AT]: { question: "collect", first: [t(3, 1), t(2)] },
   [BA]: { question: "solve", left_boxes: 2, left_units: 3, left_groups: 1, right_boxes: 0, right_units: 11, right_groups: 1 },
@@ -267,14 +275,17 @@ test("the request schemas: a branch per question where a field belongs to one; t
   const parameters = (component) => api.buildLessonPlanBootstrapJsonSchema(1, [component]).properties.first_section.properties.moments.items.properties.visual_creates.items.properties.content.properties.parameters;
   const area = parameters(AM);
   assert.deepEqual(area.anyOf.map((branch) => branch.properties.question.enum), [["product"], ["side"], ["factor"]]);
-  assert.deepEqual(area.anyOf.map((branch) => branch.required), [["question", "first", "second"], ["question", "first", "area"], ["question", "area"]]);
+  // A product's stated factors are required by Coach (OLL decision 0045 §2: optional to OLL, as a stored lesson has none), and only with product.
+  assert.deepEqual(area.anyOf.map((branch) => branch.required), [["question", "first", "second", "first_whole", "second_whole"], ["question", "first", "area"], ["question", "area"]]);
+  assert.deepEqual([area.anyOf[0].properties.first_whole, area.anyOf[0].properties.second_whole], [{ type: "string", maxLength: 40, minLength: 1 }, { type: "string", maxLength: 40, minLength: 1 }]);
+  assert.equal(area.anyOf.slice(1).some((branch) => "first_whole" in branch.properties || "second_whole" in branch.properties), false);
   const term = area.anyOf[0].properties.first.items;
   assert.deepEqual(term.properties.coefficient, { type: "string" });
-  assert.deepEqual([term.properties.x, term.properties.y], [{ type: "integer", enum: [0, 1, 2] }, { type: "integer", enum: [0, 1, 2] }]);
+  assert.deepEqual([term.properties.x, term.properties.y], [{ enum: [0, 1, 2] }, { enum: [0, 1, 2] }]);
   assert.deepEqual(term.required, ["coefficient"]);
   const fraction = parameters(FP);
   assert.deepEqual(fraction.anyOf.map((branch) => branch.properties.question.enum), [["product"], ["share"]]);
-  assert.deepEqual(fraction.anyOf[0].properties.first_denominator, { type: "integer", enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] });
+  assert.deepEqual(fraction.anyOf[0].properties.first_denominator, { enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] });
   assert.equal("parts" in fraction.anyOf[0].properties, false);
   const tiles = parameters(AT);
   assert.deepEqual(tiles.anyOf.map((branch) => branch.properties.question.enum), [["collect"], ["add"], ["subtract"]]);
@@ -320,6 +331,15 @@ test("a number written as text: the number line's line is said where the area mo
   for (const name of ["later:area_model", "later:balance"]) assert.match(systems(name), NUMBER, name);
 });
 
+test("a product's parts that are not its stated factor's parts reach the lesson as written and draw the stated product, recorded (U2-m4)", () => {
+  const row = TABLE["area_model:named:factor_split_settled"];
+  assert.deepEqual(row.rejected, []);
+  const card = callComponent(row.writes[0]);
+  assert.equal(card.derived.total.lhs, "36 × 25");
+  assert.equal(card.derived.total.rhs, "900");
+  assert.deepEqual(card.settled.map((record) => record.field), ["first"]);
+});
+
 test("every argument combination of each signature compiles as written, or is refused by name and asked once more", () => {
   for (const { name, component, args } of SINGLE) {
     const row = TABLE[name];
@@ -344,8 +364,9 @@ test("every argument combination of each signature compiles as written, or is re
   assert.equal(SINGLE.length, SINGLE_COUNT);
   assert.equal(REFUSED.size, REFUSED_COUNT);
 });
-// The balance's four sets (compare, compare_named, missing, solve; OLL decision 0042 §20) since 288.
-const SINGLE_COUNT = 385;
+// The balance's four sets (compare, compare_named, missing, solve; OLL decision 0042 §20) since 288; the area model's
+// settled factor split (OLL 0045 §2) since 385.
+const SINGLE_COUNT = 386;
 const REFUSED_COUNT = 5;
 
 test("every combination of the table under Ajv, against its own request's schema and the keyed one beside the bar chart", () => {

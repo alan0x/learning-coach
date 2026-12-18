@@ -23,7 +23,9 @@ test("every route B text input with an OLL length states it in its schema and it
     for (const [path, field, schema] of textInputs(component)) {
       const length = field.allowed?.max_length;
       assert.ok(length, `${component} ${path} has a length in OLL`);
-      assert.deepEqual(schema, { type: "string", maxLength: length }, `${component} ${path}`);
+      // A text the schema requires though OLL keeps it optional (area_model's stated factors) is required non-empty too.
+      const nonEmpty = component === "math/area_model@1" && ["first_whole", "second_whole"].includes(path);
+      assert.deepEqual(schema, { type: "string", maxLength: length, ...(nonEmpty ? { minLength: 1 } : {}) }, `${component} ${path}`);
       assert.ok(guide.includes(`${field.meaning} [text of at most ${length} characters`), `${component} ${path}: guide`);
       stated += 1;
     }
@@ -33,7 +35,8 @@ test("every route B text input with an OLL length states it in its schema and it
   // The balance's compare_named adds 2 (left_thing, right_thing; OLL decision 0042 §20).
   // Probability and sets add 12 (OLL decision 0043): chance's outcome label and title; sample_space's three stages'
   // labels and title; venn's set label, item label and title; two_way's row label, column label and title.
-  assert.equal(stated, 73);
+  // The area model's stated factors add 2 (first_whole, second_whole; OLL decision 0045 §2).
+  assert.equal(stated, 75);
 });
 
 test("a component's other parameters keep their schema: no length on a number, choice or written number", () => {

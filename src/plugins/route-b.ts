@@ -102,7 +102,7 @@ const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "math/ruler@1": "尺子：一把厘米或英寸的尺子，上面放一件或两件东西；question 写题目问的是什么：length 时一件东西，问它多长，difference 时两件东西，问一件比另一件长多少，joined 时两件东西，问首尾相接合起来多长；ruler 是尺子的单位和最小刻度：cm（只有厘米）、cm_mm（厘米和毫米）、in（英寸）、in_2、in_4、in_8、in_16（英寸分到二分之一到十六分之一）；start 和 end 是东西两端对着的刻度，照题目写出的样子写成文字（3、10.5、2 3/8），东西可以不从 0 开始（从 3 量到 10.5）；second_start 和 second_end 只属于 difference 和 joined；label、second_label 是东西的名字；broken 时尺子左端是断的，看不到 0；second_scale 时尺子另一边多一种单位的刻度；尺子下面写出答案（长度 7.5 cm），joined 时把两件东西首尾相接画出来，reveal 关上时答案写成「?」（reveal 默认打开）；程序算出长度（end - start）、长多少、合起来多长、到最近刻度的长度和换算；学生可以沿尺子移动东西，长度不变；课中可以改变是否写出答案。",
   "math/scale_reading@1": "刻度：量杯、盘秤、温度计或刻度条（弹簧秤、测力计），有一格一格的刻度；question 写题目问的是什么：reading 时读一个读数，change 时两个读数（之前和之后），问变了多少；scale 是仪器和单位：量杯 jug_ml、jug_l、jug_cup、jug_fl_oz，盘秤 dial_g、dial_kg、dial_lb、dial_oz，温度计 thermometer_c、thermometer_f，刻度条 straight_g、straight_kg、straight_lb、straight_oz、straight_n；reading 是读数，change 时是之前的读数，second 只属于 change，是之后的读数，都照题目写出的样子写成文字（250、1.5、-5）；from、to 是刻度从几到几，interval 是一格多少（每格 20 ml），只在题目说了时写；second_scale 时旁边多一种单位；液面或指针落在两条刻度之间时照它的位置画；reveal 关上时读数或变化写成「?」（reveal 默认打开）；程序算出刻度的范围和一格多少、读数在哪两条刻度之间、变了多少和换算；课中可以改变读数，或是否写出答案。",
   "math/protractor@1": "量角器：一个角和放在它的第一条边上的量角器，有内圈和外圈两圈数；question 写题目问的是什么：measure 时角已画好，读出它是多少度是题目问的，draw 时题目给出度数，从 arm（默认 0，躺在第一条边上）转第二条边画出这个角；angle 是度数，照题目写出的样子写成文字（35、35°、250）；first_arm 是第一条边朝右（right）还是朝左（left），角向上张开；scale 写画哪几圈数：both 两圈，one 只画读的那一圈，none 只画刻度；full_circle 时用整圆的量角器，大于 180 度的角直接读；半圆的量角器上大于 180 度的角写出 360° - 110° = 250°；name 是角的名字（∠ABC）；reveal 关上时 measure 的度数写成「?」，draw 只画学生的边（reveal 默认打开）；程序算出读内圈还是外圈、角的种类（锐角、直角、钝角、平角、优角）和 360° 减去它；课中可以改变角的度数，或是否写出答案。",
-  "math/area_model@1": "面积模型：一个长方形，按两个因数的各部分切成几行几列，每一格是一个部分积；question 写题目问的是什么：product 时两个因数都给了，问乘积，side 时面积 area 和一边 first 给了，问另一边（数：一条一条的部分商，有余数时写出；式子：多项式除法），factor 时给了一个和 area，问它的因数（提公因数，二次三项式分解成两个一次式）；first 属于 product 和 side，second 只属于 product，area 属于 side 和 factor；每个因数或和写成几行，一行一项：coefficient 是系数，照题目写出的样子写成文字（40、7、0.6、1/2、-3），x 和 y 是这一项里 x、y 的次数（0 到 2，没有就不写）：3x 写 {coefficient: 3, x: 1}，xy 写 {coefficient: 1, x: 1, y: 1}，5 写 {coefficient: 5}；一个因数的几部分就是几行（40 + 7 写两行），split 是 place_value 时一个数写一行，按位拆开（47 拆成 40 + 7）；view 是 tiles 时画成单位正方形或代数块；每一格写部分积，长方形下面写总数，reveal 关上时写成「?」（reveal 默认打开）；程序算出每个部分积、合并同类项、总数、另一边和因数；学生可以一格一格填出部分积，两部分的整数因数可以换一种拆法；课中可以改变是否写出答案。",
+  "math/area_model@1": "面积模型：一个长方形，按两个因数的各部分切成几行几列，每一格是一个部分积；question 写题目问的是什么：product 时两个因数都给了，问乘积，side 时面积 area 和一边 first 给了，问另一边（数：一条一条的部分商，有余数时写出；式子：多项式除法），factor 时给了一个和 area，问它的因数（提公因数，二次三项式分解成两个一次式）；first 属于 product 和 side，second 只属于 product，area 属于 side 和 factor；first_whole 和 second_whole 只属于 product，是题目写出的两个因数（36、2.65、x + 2）；每个因数或和写成几行，一行一项：coefficient 是系数，照题目写出的样子写成文字（40、7、0.6、1/2、-3），x 和 y 是这一项里 x、y 的次数（0 到 2，没有就不写）：3x 写 {coefficient: 3, x: 1}，xy 写 {coefficient: 1, x: 1, y: 1}，5 写 {coefficient: 5}；一个因数分成的几个部分就是几行，这几个部分加起来是这个因数（36 写 30 和 6 两行），部分加起来不是写出的因数时程序画写出的因数，split 是 place_value 时一个数写一行，按位拆开（47 拆成 40 + 7）；view 是 tiles 时画成单位正方形或代数块；每一格写部分积，长方形下面写总数，reveal 关上时写成「?」（reveal 默认打开）；程序算出每个部分积、合并同类项、总数、另一边和因数；学生可以一格一格填出部分积，两部分的整数因数可以换一种拆法；课中可以改变是否写出答案。",
   "math/fraction_product@1": "分数乘分数：单位正方形竖着切、横着切，重叠的格子是两个分数的积；question 写题目问的是什么：product 时两个分数相乘，问积，share 时一个分数平分成 parts 份，问一份是整体的几分之几（1/3 ÷ 4 = 1/12）；分数写成整数：first_numerator 分子，first_denominator 分母（1 到 12），first_whole 带分数的整数部分（0 到 2），第二个分数是 second_numerator、second_denominator、second_whole，只属于 product；parts 只属于 share（2 到 12）；view 是 square（单位正方形）或 bar（一条，一个分数的几分之几）；带分数用几个单位正方形；正方形下面写出算式，reveal 关上时积或一份的大小写成「?」（reveal 默认打开）；程序算出重叠几格、每格多大、积和最简分数；学生可以改两个分子；课中可以改变分子，或是否写出答案。",
   "math/algebra_tiles@1": "代数块：x²、x 和 1 的块（有 y 时还有 y、y² 和 xy），负的是第二种颜色；question 写题目问的是什么：collect 时一个式子，合并同类项，add 时两个式子相加，subtract 时第一个式子减去第二个；first 是第一个式子，second 只属于 add 和 subtract；式子写成几行，一行一项：coefficient 是整数系数（-20 到 20），x 和 y 是这一项里 x、y 的次数（0 到 2，没有就不写）：3x 写 {coefficient: 3, x: 1}，-5 写 {coefficient: -5}；同类项可以照题目分几行写（3x + 2 - x - 5 写四行）；块下面写化简的式子，reveal 关上时写成「?」（reveal 默认打开）；程序把块一步一步放好：同类的放在一起、去掉零对（一正一负），减法缺块时先加零对；学生可以一步一步看，也可以改 x 的长度，看 x² 和 2x 不一样；课中可以改变是否写出答案。",
   "math/balance@1": "天平：两个秤盘，上面放未知数的盒子、单位砝码和带数的砝码，两边一样重时横梁是平的；question 写题目问的是什么：compare 时两边是不是一样重（等号对不对），不一样时哪边重，compare_named 时题目比较两样有名字、题目没有给重量的东西（一个苹果和一个梨；给了重量的用 compare），left_thing、right_thing 是两边的东西，heavier 写题目说哪边重（left、right、level），missing 时一边有一个盒子，问它是几（3 + 4 = □ + 2），solve 时一个字母的方程，问它的解；left_boxes、right_boxes 是两边（每一组里）几个盒子，left_units、right_units 是（每一组里）几个单位砝码，减号写成负数（x − 3 写 −3），left_blocks、right_blocks 是带数的砝码或东西（value 是它的数或质量，照题目写成文字，label 是名字），left_groups、right_groups 是这一边有几个相同的组（3(x + 2) 写成 3 组，每组 1 个盒子、2 个砝码）；letter 是盒子上写的字母（x、y、n、a、□、?），box_label 是未知的东西的名字，unit 是数后面的单位（g、kg）；负数照写，画成往上提的砝码；答案写在天平下面（x = 5/2，□ = 5，一样重），reveal 关上时写成「?」（reveal 默认打开）；程序算出两边是不是一样重、盒子的值、方程的解（整数、分数、没有解、任何数都对）和解方程的每一步，step 画出前几步（0 是照写的秤盘，每一步两边做一样的事，卡片上写出这一步），facts 写出每一步；学生可以改盒子的重量，看天平什么时候平，也可以自己一步一步做；课中可以改变 step 和是否写出答案。",
@@ -253,6 +253,9 @@ function modelSignature(capability: RouteBComponent): readonly ComponentParamete
 const ROUTE_B_MODEL_REQUIRED: Partial<Record<RouteBComponent, readonly string[]>> = {
   "math/sample_space@1": ["join"],
   "math/two_way@1": ["join"],
+  // A product's factors as the question states them (OLL decision 0045 §2, owner 2026-12-17: U2-m4 drew 36 × 25 as
+  // 13 × 25 = 325 from the parts 9 and 4); OLL leaves them optional so a stored lesson still plays.
+  "math/area_model@1": ["first_whole", "second_whole"],
 };
 const modelRequired = (capability: RouteBComponent, parameter: ComponentParameter) => (ROUTE_B_MODEL_REQUIRED[capability] ?? []).includes(parameter.name);
 /** The parameters the model-facing schema requires: the signature's required ones, and `ROUTE_B_MODEL_REQUIRED`'s. */
@@ -350,8 +353,10 @@ function parameterSchema(parameter: ComponentParameter): Record<string, unknown>
     case "number": return { type: "number" };
     // A number as the question writes it ("3/4", "0.37"), read by OLL (decision 0039 §2).
     case "exact": return { type: "string" };
-    // A whole number with only some values (coins' value, coin and into, decision 0040 §17.20): those values.
-    case "integer": return parameter.allowed?.values ? { type: "integer", enum: [...parameter.allowed.values] } : { type: "integer" };
+    // A whole number with only some values (coins' value, coin and into, decision 0040 §17.20): those values, as a bare
+    // enum as the course visual's number already is (A2, 2026-12-17: room for the area model's stated factors under the
+    // byte budget, which route B never meets by opening decimals; the value the model writes is the same whole number).
+    case "integer": return parameter.allowed?.values ? { enum: [...parameter.allowed.values] } : { type: "integer" };
     case "boolean": return { type: "boolean" };
     case "choice": return { enum: [...(parameter.allowed?.choices ?? [])] };
     case "text": return { type: "string", ...(parameter.allowed?.max_length ? { maxLength: parameter.allowed.max_length } : {}) };
@@ -371,9 +376,14 @@ function parameterSchema(parameter: ComponentParameter): Record<string, unknown>
   }
 }
 
-/** The provider-schema properties of each route B component's arguments. */
+/**
+ * The provider-schema properties of each route B component's arguments. A text the schema requires though OLL keeps it
+ * optional (area_model's stated factors) is required non-empty too (owner 2026-12-17): OLL reads an empty optional text
+ * as left out, which would draw the card from its parts again.
+ */
 export function routeBSchemaProperties(capability: RouteBComponent): Record<string, Record<string, unknown>> {
-  return Object.fromEntries(modelSignature(capability).map((parameter) => [parameter.name, parameterSchema(parameter)]));
+  return Object.fromEntries(modelSignature(capability).map((parameter) => [parameter.name,
+    parameter.type === "text" && modelRequired(capability, parameter) ? { ...parameterSchema(parameter), minLength: 1 } : parameterSchema(parameter)]));
 }
 
 /**
@@ -396,12 +406,14 @@ export function routeBParameterSets(capability: RouteBComponent): { choice: stri
   return {
     choice: choice.name,
     sets: (choice.allowed?.choices ?? []).map((value) => {
-      // A field may belong to several values of the choice (OLL decision 0039 §3: steps' start with end or move).
-      const parameters = signature.filter((parameter) => !parameter.required_when || requiredWhenValues(parameter.required_when).includes(value));
+      // A field may belong to several values of the choice (OLL decision 0039 §3: steps' start with end or move), or be
+      // optional with some (`optional_when`, OLL decision 0045 §2: area_model's stated factors, only with product).
+      const parameters = signature.filter((parameter) => !belongsToValues(parameter) || belongsToValues(parameter)!.includes(value));
       return {
         values: [value],
         parameters: parameters.map((parameter) => parameter.name),
-        required: parameters.filter((parameter) => parameter.required || parameter.required_when).map((parameter) => parameter.name),
+        required: parameters.filter((parameter) => parameter.required || (parameter.required_when && requiredWhenValues(parameter.required_when).includes(value))
+          || modelRequired(capability, parameter)).map((parameter) => parameter.name),
       };
     }),
   };

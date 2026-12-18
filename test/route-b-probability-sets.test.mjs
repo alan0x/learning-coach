@@ -309,7 +309,7 @@ test("the request schemas: one object each (no branch), references as per-row ma
   // Every outcome states event (OLL 0043 §19, owner 2026-12-14): the schema requires it beside the label.
   assert.deepEqual(outcome.required, ["label", "event"]);
   assert.deepEqual(outcome.properties.label, { type: "string", maxLength: 24 });
-  assert.deepEqual([outcome.properties.number, outcome.properties.event, outcome.properties.device], [{ type: "integer" }, { type: "boolean" }, { type: "integer", enum: [1, 2] }]);
+  assert.deepEqual([outcome.properties.number, outcome.properties.event, outcome.properties.device], [{ type: "integer" }, { type: "boolean" }, { enum: [1, 2] }]);
   assert.deepEqual(chance.properties.condition.enum, ["marked", "even", "odd", "prime", "at_least", "at_most", "more_than", "less_than", "equal", "multiple_of"]);
   const sample = createParameters(api.buildLessonPlanBootstrapJsonSchema(1, [SS]));
   // join required on every create (owner 2026-12-14, 1(A)): the model-facing schema only; OLL asks for it only where it decides.
