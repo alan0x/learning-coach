@@ -354,8 +354,8 @@ function parameterSchema(parameter: ComponentParameter): Record<string, unknown>
     // A number as the question writes it ("3/4", "0.37"), read by OLL (decision 0039 §2).
     case "exact": return { type: "string" };
     // A whole number with only some values (coins' value, coin and into, decision 0040 §17.20): those values, as a bare
-    // enum as the course visual's number already is (owner 2026-12-17, A2: compact types make room for the area model's
-    // stated factors under the provider budget; the value the model writes is the same whole number).
+    // enum as the course visual's number already is (A2, 2026-12-17: room for the area model's stated factors under the
+    // byte budget, which route B never meets by opening decimals; the value the model writes is the same whole number).
     case "integer": return parameter.allowed?.values ? { enum: [...parameter.allowed.values] } : { type: "integer" };
     case "boolean": return { type: "boolean" };
     case "choice": return { enum: [...(parameter.allowed?.choices ?? [])] };

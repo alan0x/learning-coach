@@ -17838,7 +17838,10 @@ function readWrittenTerms(raw) {
   const how = "is the factor as the question writes it: a number (36, 2.65, 1 1/2) or a sum of terms in x and y (x + 2, 2x \u2212 3)";
   if (typeof raw !== "string" || raw.length > STATED_FACTOR_LENGTH)
     return { problem: how };
-  const text3 = raw.replace(/[−–]/gu, "-").replace(/²/gu, "^2").replace(/\s+/gu, " ").trim();
+  let text3 = raw.replace(/[−–]/gu, "-").replace(/²/gu, "^2").replace(/（/gu, "(").replace(/）/gu, ")").replace(/\s+/gu, " ").trim();
+  const bracketed2 = /^\((.*)\)$/u.exec(text3);
+  if (bracketed2 && !/[()]/u.test(bracketed2[1]))
+    text3 = bracketed2[1].trim();
   const pieces2 = [];
   let current = "";
   for (const char of text3) {

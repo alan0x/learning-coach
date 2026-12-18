@@ -18519,7 +18519,10 @@ function readWrittenTerms(raw) {
   const how = "is the factor as the question writes it: a number (36, 2.65, 1 1/2) or a sum of terms in x and y (x + 2, 2x \u2212 3)";
   if (typeof raw !== "string" || raw.length > STATED_FACTOR_LENGTH)
     return { problem: how };
-  const text8 = raw.replace(/[−–]/gu, "-").replace(/²/gu, "^2").replace(/\s+/gu, " ").trim();
+  let text8 = raw.replace(/[−–]/gu, "-").replace(/²/gu, "^2").replace(/（/gu, "(").replace(/）/gu, ")").replace(/\s+/gu, " ").trim();
+  const bracketed2 = /^\((.*)\)$/u.exec(text8);
+  if (bracketed2 && !/[()]/u.test(bracketed2[1]))
+    text8 = bracketed2[1].trim();
   const pieces2 = [];
   let current = "";
   for (const char of text8) {
@@ -33730,8 +33733,8 @@ function parameterSchema(parameter) {
     case "exact":
       return { type: "string" };
     // A whole number with only some values (coins' value, coin and into, decision 0040 §17.20): those values, as a bare
-    // enum as the course visual's number already is (owner 2026-12-17, A2: compact types make room for the area model's
-    // stated factors under the provider budget; the value the model writes is the same whole number).
+    // enum as the course visual's number already is (A2, 2026-12-17: room for the area model's stated factors under the
+    // byte budget, which route B never meets by opening decimals; the value the model writes is the same whole number).
     case "integer":
       return parameter.allowed?.values ? { enum: [...parameter.allowed.values] } : { type: "integer" };
     case "boolean":
