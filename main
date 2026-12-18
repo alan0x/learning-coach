@@ -3303,8 +3303,8 @@ var require_utils = __commonJS({
     var HOST_DELIMS = { "@": "%40", "/": "%2F", "?": "%3F", "#": "%23", ":": "%3A" };
     var HOST_DELIM_RE = /[@/?#:]/g;
     var HOST_DELIM_NO_COLON_RE = /[@/?#]/g;
-    function reescapeHostDelimiters(host, isIP) {
-      const re = isIP ? HOST_DELIM_NO_COLON_RE : HOST_DELIM_RE;
+    function reescapeHostDelimiters(host, isIP2) {
+      const re = isIP2 ? HOST_DELIM_NO_COLON_RE : HOST_DELIM_RE;
       re.lastIndex = 0;
       return host.replace(re, (ch) => HOST_DELIMS[ch]);
     }
@@ -3793,7 +3793,7 @@ var require_fast_uri = __commonJS({
         fragment: void 0
       };
       let malformedAuthorityOrPort = false;
-      let isIP = false;
+      let isIP2 = false;
       if (options.reference === "suffix") {
         if (options.scheme) {
           uri = options.scheme + ":" + uri;
@@ -3842,9 +3842,9 @@ var require_fast_uri = __commonJS({
           if (ipv4result === false) {
             const ipv6result = normalizeIPv6(parsed.host);
             parsed.host = ipv6result.host.toLowerCase();
-            isIP = ipv6result.isIPV6;
+            isIP2 = ipv6result.isIPV6;
           } else {
-            isIP = true;
+            isIP2 = true;
           }
         }
         if (parsed.scheme === void 0 && parsed.userinfo === void 0 && parsed.host === void 0 && parsed.port === void 0 && parsed.query === void 0 && !parsed.path) {
@@ -3861,7 +3861,7 @@ var require_fast_uri = __commonJS({
         }
         const schemeHandler = getSchemeHandler(options.scheme || parsed.scheme);
         if (!options.unicodeSupport && (!schemeHandler || !schemeHandler.unicodeSupport)) {
-          if (parsed.host && (options.domainHost || schemeHandler && schemeHandler.domainHost) && isIP === false && nonSimpleDomain(parsed.host)) {
+          if (parsed.host && (options.domainHost || schemeHandler && schemeHandler.domainHost) && isIP2 === false && nonSimpleDomain(parsed.host)) {
             try {
               parsed.host = new URL("http://" + parsed.host).hostname;
             } catch (e) {
@@ -3875,7 +3875,7 @@ var require_fast_uri = __commonJS({
               parsed.scheme = unescape(parsed.scheme);
             }
             if (parsed.host !== void 0) {
-              parsed.host = reescapeHostDelimiters(unescape(parsed.host), isIP);
+              parsed.host = reescapeHostDelimiters(unescape(parsed.host), isIP2);
             }
           }
           if (parsed.path) {
@@ -7430,6 +7430,21 @@ function openAiStrictReplyText(text3, responseSchema) {
   }
   return JSON.stringify(withoutAddedNulls(value, standardJsonSchema(responseSchema)));
 }
+function profileModelPreset(family, model) {
+  const preset = { requestOptions: {}, strictSchema: false, maxTokensField: "max_tokens" };
+  const id = model.toLowerCase();
+  if (family === "dashscope") preset.requestOptions = { enable_thinking: false };
+  if (family === "openai") {
+    preset.strictSchema = true;
+    preset.maxTokensField = "max_completion_tokens";
+    if (/^(?:gpt-5|o\d)/u.test(id)) preset.requestOptions = { temperature: null };
+  }
+  if (family === "openrouter") {
+    preset.requestOptions = { provider: { require_parameters: true } };
+    preset.strictSchema = id.startsWith("openai/");
+  }
+  return preset;
+}
 function openAiCompatibleRequestBody(input) {
   const standard = input.responseSchema ? standardJsonSchema(input.responseSchema) : void 0;
   const schema = standard && input.strictSchema ? openAiStrictSchema(standard) : standard;
@@ -7527,6 +7542,174 @@ async function readOpenAiCompatibleResponse(response) {
 
 // src/main.ts
 import { createHash as createHash2, createSign } from "node:crypto";
+
+// src/model-endpoint.ts
+import { lookup as dnsLookup } from "node:dns";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { BlockList, isIP } from "node:net";
+import { Readable } from "node:stream";
+var LOCAL_ENDPOINTS_SWITCH = "OLL_ALLOW_LOCAL_LESSON_ENDPOINTS";
+function localEndpointsAllowed(env = process.env) {
+  return env[LOCAL_ENDPOINTS_SWITCH]?.trim() === "1";
+}
+var NOT_PUBLIC = new BlockList();
+for (const [network, prefix] of [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4]
+]) NOT_PUBLIC.addSubnet(network, prefix, "ipv4");
+for (const [network, prefix] of [
+  ["::", 128],
+  ["::1", 128],
+  ["64:ff9b::", 96],
+  ["fc00::", 7],
+  ["fe80::", 10],
+  ["ff00::", 8]
+]) NOT_PUBLIC.addSubnet(network, prefix, "ipv6");
+var PROXY_FAKE_IP = new BlockList();
+PROXY_FAKE_IP.addSubnet("198.18.0.0", 15, "ipv4");
+PROXY_FAKE_IP.addSubnet("fc00::", 7, "ipv6");
+function inList(list2, address, notAnAddress) {
+  const family = isIP(address);
+  if (family === 4) return list2.check(address, "ipv4");
+  if (family !== 6) return notAnAddress;
+  const mapped = /^::ffff:(?:0:)?(\d+\.\d+\.\d+\.\d+)$/iu.exec(address)?.[1] ?? /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/iu.exec(address)?.slice(1, 3).map((hex) => parseInt(hex, 16)).flatMap((word) => [word >> 8, word & 255]).join(".");
+  return mapped ? list2.check(mapped, "ipv4") : list2.check(address, "ipv6");
+}
+function isNotPublicAddress(address) {
+  return inList(NOT_PUBLIC, address, true);
+}
+var OFFICIAL_PROVIDER_HOSTS = /* @__PURE__ */ new Set([
+  "api.openai.com",
+  "openrouter.ai",
+  "api.deepseek.com",
+  "dashscope.aliyuncs.com",
+  "dashscope-intl.aliyuncs.com",
+  "ark.cn-beijing.volces.com",
+  "api.groq.com",
+  "integrate.api.nvidia.com",
+  "api.minimax.io",
+  "api.minimaxi.com",
+  "open.bigmodel.cn",
+  "api.z.ai",
+  "api.moonshot.ai",
+  "api.moonshot.cn"
+]);
+function isOfficialProviderOrigin(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "https:" || parsed.port || parsed.username || parsed.password) return false;
+  const host = parsed.hostname.replace(/\.$/u, "").toLowerCase();
+  return OFFICIAL_PROVIDER_HOSTS.has(host) || host.endsWith(".googleapis.com") && /^[a-z0-9.-]+$/u.test(host);
+}
+function endpointRefusal(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return "it is not a URL";
+  }
+  if (parsed.protocol !== "https:") return "it is not https";
+  if (parsed.username || parsed.password) return "it carries a user name or password";
+  const host = parsed.hostname.replace(/^\[|\]$/gu, "").replace(/\.$/u, "").toLowerCase();
+  if (host === "localhost" || host.endsWith(".localhost")) return "its host is this machine";
+  if (isIP(host) && isNotPublicAddress(host)) return "its host is not a public address";
+  return void 0;
+}
+var resolveAll = (hostname, callback) => dnsLookup(hostname, { all: true }, callback);
+var EndpointRefusedError = class extends Error {
+  /** For a name refused at lookup: why, without the address. */
+  constructor(message, reason) {
+    super(message);
+    this.reason = reason;
+  }
+  reason;
+  code = "LESSON_ENDPOINT_NOT_ALLOWED";
+};
+var refusalToStderr = ({ host, resolved }) => {
+  process.stderr.write(`learning-coach: ${JSON.stringify({ stage: "model-endpoint", status: "refused", host, resolved })}
+`);
+};
+function publicOnlyLookup(resolve3 = resolveAll, options = {}) {
+  const { allowProxyFakeIp = false, log = refusalToStderr } = options;
+  const refusedAddress = (address) => isNotPublicAddress(address) && !(allowProxyFakeIp && inList(PROXY_FAKE_IP, address, false));
+  return (hostname, lookupOptions, callback) => {
+    resolve3(hostname, (error, addresses) => {
+      if (error) return callback(error);
+      const refused = addresses.find((each) => refusedAddress(each.address));
+      if (refused || !addresses.length) {
+        log({ host: hostname, resolved: refused?.address ?? null });
+        const reason = refused ? "resolves to an address that is not public" : "resolves to no address";
+        return callback(new EndpointRefusedError(`${hostname} ${reason}`, reason));
+      }
+      if (lookupOptions.all) callback(null, addresses);
+      else callback(null, addresses[0].address, addresses[0].family);
+    });
+  };
+}
+async function checkEndpoint(url, resolve3 = resolveAll, log) {
+  const refusal = endpointRefusal(url);
+  if (refusal) return refusal;
+  const host = new URL(url).hostname.replace(/^\[|\]$/gu, "");
+  if (isIP(host)) return void 0;
+  const lookup = publicOnlyLookup(resolve3, { allowProxyFakeIp: isOfficialProviderOrigin(url), log });
+  return new Promise((done2) => lookup(host, { all: true }, (error) => {
+    done2(error instanceof EndpointRefusedError ? `its host ${error.reason}` : void 0);
+  }));
+}
+function publicOnlyRequest(url, init, options = {}) {
+  const refusal = endpointRefusal(url);
+  if (refusal) return Promise.reject(new EndpointRefusedError(`The model endpoint is refused: ${refusal}`));
+  const lookup = options.lookup ?? publicOnlyLookup(options.resolve, { allowProxyFakeIp: isOfficialProviderOrigin(url), log: options.log });
+  return nodeRequest(url, init, { ca: options.ca, lookup });
+}
+function nodeRequest(url, init, options = {}) {
+  const body2 = init.body === void 0 ? void 0 : String(init.body);
+  const send = new URL(url).protocol === "http:" ? httpRequest : httpsRequest;
+  const signal = init.signal;
+  if (signal?.aborted) return Promise.reject(signal.reason);
+  return new Promise((resolveResponse, reject) => {
+    const request = send(url, {
+      method: init.method,
+      headers: { ...init.headers, ...body2 === void 0 ? {} : { "content-length": String(Buffer.byteLength(body2)) } },
+      ...options.lookup ? { lookup: options.lookup } : {},
+      ...options.ca ? { ca: options.ca } : {}
+    }, (response) => {
+      const headers = new Headers();
+      for (const [name, value] of Object.entries(response.headers)) {
+        for (const each of [value].flat()) if (each !== void 0) headers.append(name, each);
+      }
+      const status = response.statusCode ?? 502;
+      const noBody = status === 204 || status === 205 || status === 304;
+      if (noBody) response.resume();
+      const stop = () => response.destroy(signal?.reason);
+      signal?.addEventListener("abort", stop, { once: true });
+      response.once("close", () => signal?.removeEventListener("abort", stop));
+      resolveResponse(new Response(noBody ? null : Readable.toWeb(response), { status, statusText: response.statusMessage, headers }));
+    });
+    const abort = () => request.destroy(signal?.reason);
+    signal?.addEventListener("abort", abort, { once: true });
+    request.once("close", () => signal?.removeEventListener("abort", abort));
+    request.on("error", reject);
+    request.end(body2);
+  });
+}
+function modelFetch(url, init) {
+  return localEndpointsAllowed() ? nodeRequest(url, init) : publicOnlyRequest(url, init);
+}
 
 // node_modules/octos-lesson-language/dist/packages/core/src/index.js
 var import__ = __toESM(require__(), 1);
@@ -24872,7 +25055,7 @@ async function vertexAccessToken(account, timeoutMs) {
   signer.update(unsigned);
   signer.end();
   const assertion = `${unsigned}.${signer.sign(account.private_key, "base64url")}`;
-  const response = await fetch(tokenUri, {
+  const response = await modelFetch(tokenUri, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -24970,7 +25153,7 @@ function structuredModelHeaders(client) {
     };
   }
   if (client.provider === "openai-compatible") {
-    return { authorization: `Bearer ${client.apiKey}`, "content-type": "application/json", accept: "text/event-stream" };
+    return { ...client.apiKey ? { authorization: `Bearer ${client.apiKey}` } : {}, "content-type": "application/json", accept: "text/event-stream" };
   }
   return { "x-goog-api-key": client.apiKey, "content-type": "application/json" };
 }
@@ -25008,6 +25191,7 @@ async function createVertexClient(route = resolveLessonModelRoute()) {
       source: hostAccessToken ? "host_token" : "service_account_exchange"
     });
   } catch (error) {
+    if (error instanceof EndpointRefusedError) throw new ToolExecutionError(error.code, error.message);
     const timeoutError = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
     stageLog({
       stage: "vertex-auth",
@@ -25056,14 +25240,29 @@ function apiKeyClientLimits() {
     deadlineAt: Date.now() + totalTimeoutMs
   };
 }
+var PROFILE_FAMILIES_WITHOUT_LESSON_ROUTE = /* @__PURE__ */ new Set(["anthropic"]);
 function resolveLessonModelRoute(env = process.env) {
   const profileFamily = env.OCTOS_PROFILE_LLM_PROVIDER?.trim();
+  const profileRoute = Object.entries(env).filter(([name, value]) => name.startsWith("OCTOS_PROFILE_LLM_") && value?.trim()).map(([name]) => name);
+  if (!profileFamily && profileRoute.length) {
+    throw new ToolExecutionError(
+      "LESSON_MODEL_NOT_CONFIGURED",
+      `The profile's model has no provider family (${profileRoute.sort().join(", ")} set, OCTOS_PROFILE_LLM_PROVIDER not)`
+    );
+  }
   const source = profileFamily ? "profile" : "env";
   const family = profileFamily || env.OLL_PROVIDER?.trim() || "vertex";
   const normalized = family.toLowerCase();
-  const provider = normalized === "google" || normalized === "gemini" ? "gemini" : ["vertex", "vertex-ai", "vertexai"].includes(normalized) ? "vertex" : normalized === "openai-compatible" && source === "env" ? "openai-compatible" : void 0;
+  const apiType = env.OCTOS_PROFILE_LLM_API_TYPE?.trim().toLowerCase();
+  const provider = normalized === "google" || normalized === "gemini" ? "gemini" : ["vertex", "vertex-ai", "vertexai"].includes(normalized) ? "vertex" : source === "env" ? normalized === "openai-compatible" ? "openai-compatible" : void 0 : PROFILE_FAMILIES_WITHOUT_LESSON_ROUTE.has(normalized) || apiType && apiType !== "openai" ? void 0 : "openai-compatible";
   if (!provider) {
-    throw new ToolExecutionError("LESSON_MODEL_UNSUPPORTED", `Unsupported lesson model family: ${family}`);
+    throw new ToolExecutionError("LESSON_MODEL_UNSUPPORTED", `Unsupported lesson model family: ${family}${apiType && source === "profile" ? ` (API type ${apiType})` : ""}`);
+  }
+  if (source === "profile" && provider === "vertex" && !localEndpointsAllowed(env)) {
+    throw new ToolExecutionError(
+      "LESSON_MODEL_UNSUPPORTED",
+      `This server does not run lessons on a profile's Vertex model (${family}); a local install sets ${LOCAL_ENDPOINTS_SWITCH}=1`
+    );
   }
   const model = source === "profile" ? env.OCTOS_PROFILE_LLM_MODEL?.trim() : env.OLL_MODEL?.trim() || DEFAULT_MODEL;
   if (!model) {
@@ -25080,6 +25279,7 @@ function resolveLessonModelRoute(env = process.env) {
     source,
     provider,
     model,
+    ...source === "profile" && provider === "openai-compatible" ? { family: normalized } : {},
     ...source === "profile" && env.OCTOS_PROFILE_LLM_CONFIG_REVISION?.trim() ? { configRevision: env.OCTOS_PROFILE_LLM_CONFIG_REVISION.trim() } : {}
   });
 }
@@ -25101,6 +25301,7 @@ async function createGeminiApiClient(route = resolveLessonModelRoute()) {
   };
 }
 async function createOpenAiCompatibleClient(route = resolveLessonModelRoute()) {
+  if (route.source === "profile") return createProfileOpenAiCompatibleClient(route);
   const base = process.env.OPENAI_BASE_URL?.trim().replace(/\/+$/u, "");
   if (!base) {
     throw new ToolExecutionError("LESSON_MODEL_NOT_CONFIGURED", "OPENAI_BASE_URL must name the OpenAI-compatible endpoint");
@@ -25129,8 +25330,59 @@ async function createOpenAiCompatibleClient(route = resolveLessonModelRoute()) {
     ...apiKeyClientLimits()
   };
 }
+var KEYLESS_PROFILE_FAMILIES = /* @__PURE__ */ new Set(["ollama", "vllm", "local"]);
+function createProfileOpenAiCompatibleClient(route) {
+  const family = route.family ?? "";
+  const base = process.env.OCTOS_PROFILE_LLM_BASE_URL?.trim().replace(/\/+$/u, "");
+  if (!base) {
+    throw new ToolExecutionError("LESSON_MODEL_NOT_CONFIGURED", `The ${family} profile has no API base URL`);
+  }
+  if (KEYLESS_PROFILE_FAMILIES.has(family) && !localEndpointsAllowed()) {
+    throw new ToolExecutionError(
+      "LESSON_ENDPOINT_NOT_ALLOWED",
+      `This server does not send lessons to a local ${family} server (a local install sets ${LOCAL_ENDPOINTS_SWITCH}=1)`
+    );
+  }
+  const apiKey = process.env.OCTOS_PROFILE_LLM_API_KEY?.trim() ?? "";
+  if (!apiKey && !KEYLESS_PROFILE_FAMILIES.has(family)) {
+    throw new ToolExecutionError("LESSON_CREDENTIAL_MISSING", `The ${family} API key is not configured`);
+  }
+  const ignored = ["OPENAI_BASE_URL", "OLL_OPENAI_REQUEST_OPTIONS", "OLL_OPENAI_STRICT_SCHEMA", "OLL_OPENAI_MAX_TOKENS_FIELD"].filter((name) => process.env[name]?.trim());
+  if (ignored.length) stageLog({ stage: "model-route", status: "ignored_server_override", variables: ignored });
+  const preset = profileModelPreset(family, route.model);
+  return {
+    provider: "openai-compatible",
+    routeSource: route.source,
+    configRevision: route.configRevision,
+    endpoint: `${base}/chat/completions`,
+    model: route.model,
+    apiKey,
+    schemaInPrompt: true,
+    requestOptions: preset.requestOptions,
+    strictSchema: preset.strictSchema,
+    maxTokensField: preset.maxTokensField,
+    ...apiKeyClientLimits()
+  };
+}
 async function createStructuredModelClient(route = resolveLessonModelRoute()) {
-  return route.provider === "vertex" ? createVertexClient(route) : route.provider === "openai-compatible" ? createOpenAiCompatibleClient(route) : createGeminiApiClient(route);
+  const client = route.provider === "vertex" ? await createVertexClient(route) : route.provider === "openai-compatible" ? await createOpenAiCompatibleClient(route) : await createGeminiApiClient(route);
+  if (!localEndpointsAllowed() && "endpoint" in client) {
+    const refusal = await checkEndpoint(client.endpoint);
+    if (refusal) {
+      throw new ToolExecutionError(
+        "LESSON_ENDPOINT_NOT_ALLOWED",
+        `This server does not send lessons to ${endpointHost(client.endpoint)}: ${refusal} (a local install sets ${LOCAL_ENDPOINTS_SWITCH}=1)`
+      );
+    }
+  }
+  return client;
+}
+function endpointHost(url) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "that endpoint";
+  }
 }
 function configuredFallbackProvider(route) {
   if (route.source === "profile") return void 0;
@@ -25466,7 +25718,7 @@ async function probeVertexSchema(client, schema) {
   let response;
   let body2 = "";
   for (let attempt = 1; attempt <= client.requestAttempts; attempt += 1) {
-    response = await fetch(client.endpoint, {
+    response = await modelFetch(client.endpoint, {
       method: "POST",
       headers: structuredModelHeaders(client),
       body: requestBody,
@@ -25688,13 +25940,14 @@ async function callStreamingBootstrapModel(client, request) {
       usedAttempts = requestAttempt;
       let response;
       try {
-        response = await fetch(geminiStreamingEndpoint(client.endpoint), {
+        response = await modelFetch(geminiStreamingEndpoint(client.endpoint), {
           method: "POST",
           headers: structuredModelHeaders(client),
           body: requestBody,
           signal: request.signal ? AbortSignal.any([request.signal, AbortSignal.timeout(timeoutUntil(deadlineAt, request.label))]) : AbortSignal.timeout(timeoutUntil(deadlineAt, request.label))
         });
       } catch (error) {
+        if (error instanceof EndpointRefusedError) throw new ToolExecutionError(error.code, error.message);
         const cancelled = request.signal?.aborted === true;
         const timeoutError = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
         if (!cancelled && !timeoutError && requestAttempt < client.requestAttempts) {
@@ -25876,7 +26129,7 @@ async function callStructuredModel(client, request) {
       usedAttempts = requestAttempt;
       let response;
       try {
-        response = await fetch(client.endpoint, {
+        response = await modelFetch(client.endpoint, {
           method: "POST",
           headers: structuredModelHeaders(client),
           body: requestBody,
@@ -25886,10 +26139,12 @@ async function callStructuredModel(client, request) {
           ]) : AbortSignal.timeout(timeoutUntil(deadlineAt, request.label))
         });
       } catch (error) {
+        if (error instanceof EndpointRefusedError) throw new ToolExecutionError(error.code, error.message);
         const cancelled = request.signal?.aborted === true;
         const timeoutError = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
         const cause = error instanceof Error && error.cause && typeof error.cause === "object" ? error.cause : void 0;
-        const transportCode = typeof cause?.code === "string" ? cause.code : void 0;
+        const ownCode = error?.code;
+        const transportCode = typeof cause?.code === "string" ? cause.code : typeof ownCode === "string" ? ownCode : void 0;
         const canRetry = !cancelled && !timeoutError && requestAttempt < client.requestAttempts;
         stageLog({
           stage: "model-transport",
@@ -26931,18 +27186,27 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
 }
 export {
   COMPACT_JSON_INSTRUCTION,
+  EndpointRefusedError,
   HedgedStructuredModelRouter,
+  OFFICIAL_PROVIDER_HOSTS,
   callStructuredModel,
+  checkEndpoint,
   createGeminiApiClient,
   createOpenAiCompatibleClient,
   createStructuredModelClient,
   createStructuredModelRouter,
   createVertexClient,
+  endpointRefusal,
+  isNotPublicAddress,
+  isOfficialProviderOrigin,
   openAiStrictSchema,
   parseSelectionModelResponse,
   parseSelectionToolInput,
   probeStructuredModelSchema,
   probeVertexSchema,
+  profileModelPreset,
+  publicOnlyLookup,
+  publicOnlyRequest,
   resolveLessonModelRoute,
   routeSelectionPlot,
   selectionRequestSystemPrompt,

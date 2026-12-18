@@ -12,6 +12,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { barArgs, create, moment, outline } from "./route-b-scenarios.mjs";
+// Fixture servers listen on 127.0.0.1, which Coach refuses unless the service enables local endpoints.
+process.env.OLL_ALLOW_LOCAL_LESSON_ENDPOINTS = "1";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
