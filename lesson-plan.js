@@ -57060,6 +57060,14 @@ function compileLessonPlan(value2, options = {}) {
     fail2("LESSON_PLAN_BOARD_CONTEXT", "$options.board_context", "host references require board context");
   }
   const resultCard = writeLessonResult(plan, steps2, options, (adjustment) => viewAdjustments.push({ section: plan.sections.length, ...adjustment }));
+  const resultWrite = resultCard === LESSON_RESULT_ALIAS ? steps2.at(-1)?.beats.at(-1)?.actions.at(-1) : void 0;
+  const resultAnchor = resultWrite?.place?.anchor;
+  const lastSection = `section-${pad2(plan.sections.length)}-`;
+  const standsAlone = (practice) => practice.allowed_operations?.length === 1 && practice.allowed_operations[0].kind === "answer_entry" && practice.completion?.kind === "numeric_answer";
+  if (resultAnchor) {
+    const movable = [...reflections, ...tasks.filter((task) => standsAlone(task))];
+    for (const practice of movable) if (practice.anchor === resultAnchor && String(practice.as).startsWith(lastSection)) practice.anchor = LESSON_RESULT_ALIAS;
+  }
   const closeFocus = resultCard ? [resultCard] : plan.close.focus.map((_item, index) => reference(`$lessonPlan.close.focus[${index}]`));
   const conclusion = steps2.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => {
     const written2 = action;
@@ -57148,9 +57156,21 @@ function writeLessonResult(plan, steps2, options, adjust) {
   if (!result || !beat) return void 0;
   const content = compilePlainContent(result.kind, result.kind === "math" ? { latex: result.line } : { text: result.line }, options, "$lessonPlan.close.result", adjust);
   const key = (kind, value2) => `${String(kind)}:${JSON.stringify(value2).replace(/\s+/gu, "")}`;
-  const writes = steps2.flatMap((step) => step.beats).flatMap((each) => each.actions).filter((action) => action.do === "write" && typeof action.as === "string");
-  const same = writes.findLast((write2) => key(write2.kind, write2.content) === key(result.kind, content));
-  if (same) return same.as;
+  const all2 = steps2.flatMap((step) => step.beats).flatMap((each) => each.actions);
+  const writes = all2.filter((action) => action.do === "write" && typeof action.as === "string");
+  const shown = /* @__PURE__ */ new Map();
+  for (const action of all2) {
+    if (action.do === "write" && typeof action.as === "string") shown.set(action.as, { kind: action.kind, role: action.role, content: action.content });
+    else if (action.do === "revise" && typeof action.target === "string") {
+      const [alias, part] = action.target.split("#");
+      const card = shown.get(alias);
+      if (!card) continue;
+      if (part === void 0) card.content = action.content;
+      else shown.delete(alias);
+    }
+  }
+  const same = [...shown].findLast(([, card]) => !NOT_A_CONCLUSION_ROLES.has(String(card.role)) && key(card.kind, card.content) === key(result.kind, content));
+  if (same) return same[0];
   const anchor = writes.at(-1)?.as;
   beat.actions.push({
     do: "write",

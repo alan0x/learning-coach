@@ -1602,6 +1602,21 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   // (the takeaway: B1 marks it, OLL's close frames it). A card the lesson already wrote with the same content is that
   // card: it is named, and nothing is written twice. Without a result the close is as before (below).
   const resultCard = writeLessonResult(plan, steps, options, (adjustment) => viewAdjustments.push({ section: plan.sections.length, ...adjustment }));
+  // The last section's practice anchored to the card the result is written below is anchored to the result: it follows
+  // the result, which otherwise lands under it (Learn lays practice out under its anchor card). Only the last section's:
+  // a published part holds it only with the result card, so no part sees its anchor change.
+  const resultWrite = resultCard === LESSON_RESULT_ALIAS ? steps.at(-1)?.beats.at(-1)?.actions.at(-1) as { place?: { anchor?: string } } | undefined : undefined;
+  const resultAnchor = resultWrite?.place?.anchor;
+  // Only practice that stands on its own moves: a reflection, or a typed answer (answer entry alone, checked by its
+  // answer). A card's own question or a number task sits by the card or picture it works (OLL: a component_answer's
+  // anchor is its card).
+  const lastSection = `section-${pad(plan.sections.length)}-`;
+  const standsAlone = (practice: { allowed_operations?: Array<{ kind?: string }>; completion?: { kind?: string } }) =>
+    practice.allowed_operations?.length === 1 && practice.allowed_operations[0]!.kind === "answer_entry" && practice.completion?.kind === "numeric_answer";
+  if (resultAnchor) {
+    const movable = [...reflections, ...tasks.filter((task) => standsAlone(task as Parameters<typeof standsAlone>[0]))] as Array<{ as?: string; anchor?: string }>;
+    for (const practice of movable) if (practice.anchor === resultAnchor && String(practice.as).startsWith(lastSection)) practice.anchor = LESSON_RESULT_ALIAS;
+  }
   const closeFocus = resultCard ? [resultCard] : plan.close.focus.map((_item, index) => reference(`$lessonPlan.close.focus[${index}]`));
   // The lesson's conclusion is among what its close names (A3, owner 2026-12-18): the last formula, text or note the
   // lesson writes, the card the class ends on. The outline's close names only pictures and slots, so a conclusion
@@ -1714,10 +1729,22 @@ function writeLessonResult(
   if (!result || !beat) return undefined;
   const content = compilePlainContent(result.kind, result.kind === "math" ? { latex: result.line } : { text: result.line }, options, "$lessonPlan.close.result", adjust);
   const key = (kind: unknown, value: unknown) => `${String(kind)}:${JSON.stringify(value).replace(/\s+/gu, "")}`;
-  const writes = steps.flatMap((step) => step.beats).flatMap((each) => each.actions)
-    .filter((action) => action.do === "write" && typeof (action as { as?: unknown }).as === "string") as Array<AuthoringAction & { as: string; kind?: string; content?: unknown }>;
-  const same = writes.findLast((write) => key(write.kind, write.content) === key(result.kind, content));
-  if (same) return same.as;
+  const all = steps.flatMap((step) => step.beats).flatMap((each) => each.actions) as Array<AuthoringAction & { as?: string; target?: unknown; kind?: string; role?: string; content?: unknown }>;
+  const writes = all.filter((action) => action.do === "write" && typeof action.as === "string") as Array<AuthoringAction & { as: string; kind?: string; role?: string; content?: unknown }>;
+  // Each card as it is last shown: a revise replaces its content; a revise of one part of it leaves its content unknown.
+  // A card written as a wrong attempt, a counterexample, a practice or a question is never the result (A3's roles).
+  const shown = new Map<string, { kind?: string; role?: string; content?: unknown }>();
+  for (const action of all) {
+    if (action.do === "write" && typeof action.as === "string") shown.set(action.as, { kind: action.kind, role: action.role, content: action.content });
+    else if (action.do === "revise" && typeof action.target === "string") {
+      const [alias, part] = action.target.split("#");
+      const card = shown.get(alias!);
+      if (!card) continue;
+      if (part === undefined) card.content = action.content; else shown.delete(alias!);
+    }
+  }
+  const same = [...shown].findLast(([, card]) => !NOT_A_CONCLUSION_ROLES.has(String(card.role)) && key(card.kind, card.content) === key(result.kind, content));
+  if (same) return same[0];
   const anchor = writes.at(-1)?.as;
   beat.actions.push({
     do: "write",

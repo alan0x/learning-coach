@@ -58,6 +58,58 @@ test("a result the lesson already wrote (spacing aside) is that card: named alon
   assert.deepEqual(compiled.lesson.close.focus, [same.as]);
 });
 
+test("a card revised away from the result is not the result: it is matched as last shown, and the result is written", () => {
+  const plan = withResult("quadratic_translation");
+  const placement = { relation: "below", reference: { source: "reusable", section: 1, item: 1 }, gap: "normal" };
+  const moments = plan.sections.at(-1).moments;
+  moments.at(-1).actions.push({ action: "create", kind: "math", role: "conclusion", content: { latex: "y_{\\max} = 4" }, placement });
+  const compiledBefore = api.compileAndValidateLessonPlan(structuredClone(plan));
+  const written = writes(compiledBefore.lesson).at(-1);
+  const local = { source: "local_board_item", moment: moments.length, item: moments.at(-1).actions.filter((action) => action.action === "create").length };
+  moments.push({ narration: "改一下。", delivery: "neutral", actions: [{ action: "revise", reference: local, kind: "math", content: { latex: "y_{\\max} = 5" }, reason: "改正" }] });
+  plan.close.result = { kind: "math", line: "y_{\\max} = 4" };
+  const compiled = api.compileAndValidateLessonPlan(plan);
+  assert.ok(compiled.lesson.steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).some((action) => action.do === "revise" && action.target === written.as));
+  assert.equal(writes(compiled.lesson).at(-1).as, "lesson-result");
+  assert.deepEqual(compiled.lesson.close.focus, ["lesson-result"]);
+  // And a card revised to the result is that card.
+  plan.close.result = { kind: "math", line: "y_{\\max} = 5" };
+  const revisedTo = api.compileAndValidateLessonPlan(plan);
+  assert.equal(writes(revisedTo.lesson).some((action) => action.as === "lesson-result"), false);
+  assert.deepEqual(revisedTo.lesson.close.focus, [written.as]);
+});
+
+test("a card with the result's content written as a wrong attempt or a question is not the result", () => {
+  for (const role of ["wrong_attempt", "question"]) {
+    const plan = withResult("quadratic_translation");
+    const placement = { relation: "below", reference: { source: "reusable", section: 1, item: 1 }, gap: "normal" };
+    plan.sections.at(-1).moments.at(-1).actions.push({ action: "create", kind: "math", role, content: { latex: "y_{\\max} = 4" }, placement });
+    plan.close.result = { kind: "math", line: "y_{\\max} = 4" };
+    const compiled = api.compileAndValidateLessonPlan(plan);
+    assert.equal(writes(compiled.lesson).at(-1).as, "lesson-result", role);
+    assert.deepEqual(compiled.lesson.close.focus, ["lesson-result"], role);
+  }
+});
+
+test("the last section's practice under the card the result is written below follows the result; other practice keeps its anchor", () => {
+  const plan = withResult("quadratic_translation");
+  const placement = { relation: "below", reference: { source: "reusable", section: 1, item: 1 }, gap: "normal" };
+  const last = plan.sections.at(-1);
+  last.moments.at(-1).actions.push({ action: "create", kind: "math", role: "derivation", content: { latex: "y = (x - 2)^2 + 1" }, placement });
+  const item = last.moments.at(-1).actions.filter((action) => action.action === "create").length;
+  const reflection = { kind: "reflection", reference: { source: "local_board_item", moment: last.moments.length, item }, prompt: "顶点在哪里？", answer: "在 (2, 1)。" };
+  last.student_activities = [...(last.student_activities ?? []), reflection];
+  plan.sections[0].student_activities = [...(plan.sections[0].student_activities ?? []), { kind: "reflection", reference: { source: "reusable", section: 1, item: 1 }, prompt: "图像是什么形状？", answer: "抛物线。" }];
+  const before = api.compileAndValidateLessonPlan(structuredClone(plan));
+  plan.close.result = { kind: "math", line: "(2, 1)" };
+  const compiled = api.compileAndValidateLessonPlan(plan);
+  const anchorOf = (compiledPlan, prefix) => compiledPlan.lesson.lesson.reflections.find((each) => each.as.startsWith(prefix)).anchor;
+  const lastPrefix = `section-${String(plan.sections.length).padStart(2, "0")}-`;
+  assert.equal(writes(compiled.lesson).at(-1).place.anchor, anchorOf(before, lastPrefix));
+  assert.equal(anchorOf(compiled, lastPrefix), "lesson-result");
+  assert.equal(anchorOf(compiled, "section-01-"), anchorOf(before, "section-01-"));
+});
+
 test("without a result the close is as before: the outline's focus, then the last formula or note (A3)", () => {
   const plan = withResult("quadratic_translation");
   const placement = { relation: "below", reference: { source: "reusable", section: 1, item: 1 }, gap: "normal" };
