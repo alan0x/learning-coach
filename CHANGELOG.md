@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- **A2 correctness guardrails** (owner, 2026-12-17; OLL decision 0045; no paid call). Draft, unmerged.
-  - **OLL pin.** Coach pins OLL `d52c104` (the OLL A2 draft PR). Its formula fallback and stated factors bring math 0.27.0.
+- **A2 correctness guardrails** (owner, 2026-12-17; OLL decision 0045; no paid call).
+  - **OLL pin.** Coach pins OLL `f8cc95c` (main, the merged OLL A2 PR #187). Its formula fallback and stated factors bring math 0.27.0.
   - **Board formulas as the board will show them** (`src/math-check.ts`):
     - Each math card, and each inline `$…$` in board text, notes and tables, is checked with OLL's own cut into lines and KaTeX parse (`octos-lesson-language/web-runtime/math-text`).
     - **Repair:** a formula that fails only because of an `array`'s spacing-only column separators (`@{\quad}`, `@{}`, `@{\hspace{1em}}`; a `\hspace` only with a number and a unit) has them taken out. The repair is kept only when the formula then parses (`math_repaired`).
