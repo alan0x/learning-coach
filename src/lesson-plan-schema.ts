@@ -941,7 +941,15 @@ function lessonPlanOutlineShapeJsonSchema(
   return object({
     title: string(160),
     goals: { type: "array", minItems: 1, maxItems: 8, items: string(480) },
-    teaching_strategies: { type: "array", maxItems: 16, items: string(240) },
+    // The Director's facts (North Star M4; owner rulings 2026-12-17): the ways to see the question, then which one the
+    // lesson opens with and the one-sentence key. `lead` follows the list, so a reply states every approach before it
+    // picks one. Coach settles any approach or lead it cannot use (`settleDirectorFacts`); nothing here is refused.
+    approaches: {
+      type: "array", minItems: 1, maxItems: 3,
+      items: object({ key_step: string(), needs_formula: { type: "boolean" }, uses_picture: { type: "boolean" } }, ["key_step", "needs_formula", "uses_picture"]),
+    },
+    lead: integer(1, 3),
+    insight: string(),
     // Route B trial (owner's question 4): no outline numbers; each component call holds its own parameters.
     ...(offered.some(isRouteBCapability) ? {} : { numbers: { type: "array", maxItems: 16, items: numberSchema() } }),
     ...(requestPartCount > 0 ? {
@@ -987,7 +995,7 @@ function lessonPlanOutlineShapeJsonSchema(
     close: object({
       summary: string(),
     }, ["summary"]),
-  }, ["title", "goals", ...(requestPartCount > 0 ? ["request_coverage"] : []), ...(features.length ? ["course_visuals"] : []), "sections", "close"]);
+  }, ["title", "goals", "approaches", "lead", "insight", ...(requestPartCount > 0 ? ["request_coverage"] : []), ...(features.length ? ["course_visuals"] : []), "sections", "close"]);
 }
 
 export function coerceLessonPlanOutlineModelNumbers(value: unknown, requestPartCount = 0): unknown {

@@ -37426,9 +37426,37 @@ function validateLessonPlanNumbers(value2, path) {
   });
   return numbers;
 }
+var DIRECTOR_FACT_KEYS = ["approaches", "lead", "insight"];
+function validateDirectorFacts(root2, path) {
+  if (root2.approaches === void 0) {
+    if (root2.lead !== void 0 || root2.insight !== void 0) {
+      fail3("LESSON_PLAN_DIRECTOR", path, "lead and insight are kept only with the approaches they belong to");
+    }
+    return;
+  }
+  const approaches = array(root2.approaches, `${path}.approaches`);
+  if (approaches.length < 1 || approaches.length > 3) fail3("LESSON_PLAN_DIRECTOR", `${path}.approaches`, "expected 1 to 3 approaches");
+  approaches.forEach((entry, index) => {
+    const approachPath = `${path}.approaches[${index}]`;
+    const approach = record10(entry, approachPath);
+    allowedKeys(approach, ["key_step", "needs_formula", "uses_picture"], approachPath);
+    if (typeof approach.key_step !== "string" || approach.key_step.trim().length === 0) {
+      fail3("LESSON_PLAN_DIRECTOR", `${approachPath}.key_step`, "expected a non-empty string");
+    }
+    for (const fact of ["needs_formula", "uses_picture"]) {
+      if (approach[fact] !== void 0 && typeof approach[fact] !== "boolean") fail3("LESSON_PLAN_DIRECTOR", `${approachPath}.${fact}`, "expected true or false");
+    }
+  });
+  if (!Number.isInteger(root2.lead) || Number(root2.lead) < 1 || Number(root2.lead) > approaches.length) {
+    fail3("LESSON_PLAN_DIRECTOR", `${path}.lead`, "expected the 1-based position of one of the approaches");
+  }
+  if (root2.insight !== void 0 && (typeof root2.insight !== "string" || root2.insight.trim().length === 0)) {
+    fail3("LESSON_PLAN_DIRECTOR", `${path}.insight`, "expected a non-empty string");
+  }
+}
 function resolveLessonPlan(value2, options = {}) {
   const root2 = record10(value2, "$lessonPlan");
-  allowedKeys(root2, ["version", "title", "goals", "teaching_strategies", "numbers", "sections", "close"], "$lessonPlan");
+  allowedKeys(root2, ["version", "title", "goals", "teaching_strategies", ...DIRECTOR_FACT_KEYS, "numbers", "sections", "close"], "$lessonPlan");
   if (root2.version !== LESSON_PLAN_VERSION) fail3("LESSON_PLAN_VERSION", "$lessonPlan.version", `expected '${LESSON_PLAN_VERSION}'`);
   nonEmptyString(root2.title, "$lessonPlan.title", 160);
   const goals = array(root2.goals, "$lessonPlan.goals");
@@ -37439,6 +37467,7 @@ function resolveLessonPlan(value2, options = {}) {
     if (strategies.length > 16) fail3("LESSON_PLAN_STRATEGIES", "$lessonPlan.teaching_strategies", "expected at most 16 strategies");
     strategies.forEach((strategy, index) => nonEmptyString(strategy, `$lessonPlan.teaching_strategies[${index}]`, 240));
   }
+  validateDirectorFacts(root2, "$lessonPlan");
   const rawNumbers = validateLessonPlanNumbers(root2.numbers, "$lessonPlan.numbers");
   const hostReferences = options.host_references ?? [];
   const imageResources = options.image_resources ?? [];
@@ -37973,7 +38002,7 @@ function validateLessonPlan(value2, options = {}) {
 }
 function validateLessonPlanOutline(value2, expectedRequestParts = 0) {
   const outline = record10(value2, "$lessonPlanOutline");
-  allowedKeys(outline, ["version", "title", "goals", "teaching_strategies", "numbers", "request_coverage", "course_visuals", "sections", "close"], "$lessonPlanOutline");
+  allowedKeys(outline, ["version", "title", "goals", "teaching_strategies", ...DIRECTOR_FACT_KEYS, "numbers", "request_coverage", "course_visuals", "sections", "close"], "$lessonPlanOutline");
   if (expectedRequestParts > 0 && outline.course_visuals === void 0) {
     fail3(
       "LESSON_PLAN_COURSE_VISUAL",
@@ -37993,6 +38022,7 @@ function validateLessonPlanOutline(value2, expectedRequestParts = 0) {
     if (strategies.length > 16) fail3("LESSON_PLAN_STRATEGIES", "$lessonPlanOutline.teaching_strategies", "expected at most 16 strategies");
     strategies.forEach((strategy, index) => nonEmptyString(strategy, `$lessonPlanOutline.teaching_strategies[${index}]`, 240));
   }
+  validateDirectorFacts(outline, "$lessonPlanOutline");
   const numbers = validateLessonPlanNumbers(outline.numbers, "$lessonPlanOutline.numbers");
   const sections = array(outline.sections, "$lessonPlanOutline.sections");
   if (sections.length < 1 || sections.length > 24) fail3("LESSON_PLAN_SECTIONS", "$lessonPlanOutline.sections", "expected 1 to 24 sections");
@@ -38147,7 +38177,7 @@ function validateLessonPlanOutline(value2, expectedRequestParts = 0) {
 }
 function assembleLessonPlan(outlineValue, draftValues, options = {}) {
   const outline = record10(validateLessonPlanOutline(outlineValue), "$lessonPlanOutline");
-  allowedKeys(outline, ["version", "title", "goals", "teaching_strategies", "numbers", "request_coverage", "course_visuals", "sections", "close"], "$lessonPlanOutline");
+  allowedKeys(outline, ["version", "title", "goals", "teaching_strategies", ...DIRECTOR_FACT_KEYS, "numbers", "request_coverage", "course_visuals", "sections", "close"], "$lessonPlanOutline");
   if (outline.version !== LESSON_PLAN_VERSION) {
     fail3("LESSON_PLAN_VERSION", "$lessonPlanOutline.version", `expected '${LESSON_PLAN_VERSION}'`);
   }
@@ -38229,6 +38259,7 @@ function assembleLessonPlan(outlineValue, draftValues, options = {}) {
     title: outline.title,
     goals: structuredClone(goals),
     ...outline.teaching_strategies === void 0 ? {} : { teaching_strategies: structuredClone(outline.teaching_strategies) },
+    ...Object.fromEntries(DIRECTOR_FACT_KEYS.flatMap((key) => outline[key] === void 0 ? [] : [[key, structuredClone(outline[key])]])),
     ...outline.numbers === void 0 ? {} : { numbers: structuredClone(outline.numbers) },
     sections: sections.map((entry, index) => {
       const section = entry;
@@ -41604,6 +41635,7 @@ function compileLessonPlan(value2, options = {}) {
   const visualVariables = /* @__PURE__ */ new Map();
   const viewAdjustments = [];
   const programAdjustments = [];
+  const strategies = plan.teaching_strategies?.length ? [...plan.teaching_strategies] : (plan.approaches ?? []).map((approach) => approach.key_step);
   const movers = /* @__PURE__ */ new Map();
   const moverStates = /* @__PURE__ */ new Map();
   const slotVisuals = /* @__PURE__ */ new Map();
@@ -42419,9 +42451,9 @@ function compileLessonPlan(value2, options = {}) {
       language: options.language ?? "zh-CN",
       title: plan.title,
       goals: [...plan.goals],
-      ...(plan.teaching_strategies?.length ?? 0) > 0 || (options.adaptation_context_refs?.length ?? 0) > 0 ? {
+      ...strategies.length > 0 || (options.adaptation_context_refs?.length ?? 0) > 0 ? {
         adaptation: {
-          ...plan.teaching_strategies?.length ? { strategies: [...plan.teaching_strategies] } : {},
+          ...strategies.length ? { strategies } : {},
           ...options.adaptation_context_refs?.length ? { context_refs: [...options.adaptation_context_refs] } : {}
         }
       } : {},
@@ -43226,7 +43258,17 @@ function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = [], offer
   return object({
     title: string(160),
     goals: { type: "array", minItems: 1, maxItems: 8, items: string(480) },
-    teaching_strategies: { type: "array", maxItems: 16, items: string(240) },
+    // The Director's facts (North Star M4; owner rulings 2026-12-17): the ways to see the question, then which one the
+    // lesson opens with and the one-sentence key. `lead` follows the list, so a reply states every approach before it
+    // picks one. Coach settles any approach or lead it cannot use (`settleDirectorFacts`); nothing here is refused.
+    approaches: {
+      type: "array",
+      minItems: 1,
+      maxItems: 3,
+      items: object({ key_step: string(), needs_formula: { type: "boolean" }, uses_picture: { type: "boolean" } }, ["key_step", "needs_formula", "uses_picture"])
+    },
+    lead: integer(1, 3),
+    insight: string(),
     // Route B trial (owner's question 4): no outline numbers; each component call holds its own parameters.
     ...offered.some(isRouteBCapability) ? {} : { numbers: { type: "array", maxItems: 16, items: numberSchema() } },
     ...requestPartCount > 0 ? {
@@ -43272,7 +43314,7 @@ function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = [], offer
     close: object({
       summary: string()
     }, ["summary"])
-  }, ["title", "goals", ...requestPartCount > 0 ? ["request_coverage"] : [], ...features.length ? ["course_visuals"] : [], "sections", "close"]);
+  }, ["title", "goals", "approaches", "lead", "insight", ...requestPartCount > 0 ? ["request_coverage"] : [], ...features.length ? ["course_visuals"] : [], "sections", "close"]);
 }
 function coerceLessonPlanOutlineModelNumbers(value2, requestPartCount = 0) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
@@ -43877,8 +43919,11 @@ var ROUTE_B_COMPONENT_LINES = [
   `- \u76EE\u5F55\u4E0D\u5199\u6570\u503C\uFF1A\u753B\u9762\u4E0A\u7684\u6570\u90FD\u662F\u7EC4\u4EF6\u7684\u53C2\u6570\uFF0C\u5728\u5404\u8282\u521B\u5EFA\u7EC4\u4EF6\u65F6\u5199\u51FA\u3002`,
   `- course_visuals \u7684 first_drawn_section \u662F\u7B2C\u4E00\u6B21\u753B\u51FA\u8FD9\u4E2A\u753B\u9762\u7684\u8282\uFF0Cuse_sections \u662F\u7528\u5230\u5B83\u7684\u5404\u8282\u3002`
 ];
+var DIRECTOR_OUTLINE_LINE = `- approaches \u5F53\u5B58\u5728\u591A\u79CD\u5408\u7406\u89E3\u6CD5\u6216\u8BB2\u89E3\u601D\u8DEF\u65F6\uFF0C\u5217\u51FA 2\u20133 \u79CD\u5B9E\u8D28\u4E0D\u540C\u7684\u601D\u8DEF\uFF08\u4F8B\u5982\u5E38\u89C4\u8BA1\u7B97\u6CD5\u4E0E\u66F4\u76F4\u63A5\u7684\u76F4\u89C2\u89E3\u6CD5\uFF0C\u4E0D\u8981\u628A\u540C\u4E00\u89E3\u6CD5\u7684\u4E0D\u540C\u6B65\u9AA4\u5F53\u6210\u4E0D\u540C\u601D\u8DEF\uFF1B\u82E5\u786E\u5B9E\u53EA\u6709\u4E00\u79CD\u81EA\u7136\u601D\u8DEF\uFF0C\u53EF\u53EA\u5217\u4E00\u79CD\uFF09\u3002key_step \u7528\u4E00\u53E5\u8BDD\u5199\u51FA\u8BA9\u95EE\u9898\u53D8\u7B80\u5355\u7684\u90A3\u4E00\u6B65\uFF1Bneeds_formula \u8868\u793A\u662F\u5426\u9700\u8981\u4E8B\u5148\u8BB0\u4F4F\u7684\u516C\u5F0F\uFF1Buses_picture \u8868\u793A\u662F\u5426\u4F9D\u9760\u56FE\u6765\u7406\u89E3\u3002lead \u662F\u6BD4\u8F83\u8FD9\u4E9B\u601D\u8DEF\u540E\u9009\u4F5C\u672C\u8BFE\u6700\u9002\u5408\u5B66\u751F\u7406\u89E3\u7684\u5F00\u8BB2\u601D\u8DEF\u7684\u5E8F\u53F7\uFF08\u4ECE 1 \u5F00\u59CB\uFF0C\u4E0D\u8D85\u8FC7\u5B9E\u9645\u6761\u6570\uFF09\u3002insight \u662F\u5F00\u573A\u7528\u4E00\u53E5\u8BDD\u70B9\u660E\u7684\u5173\u952E\u3002\u7B2C\u4E00\u8282\u7684 purpose \u5BF9\u5E94 lead \u6240\u9009\u7684\u601D\u8DEF\u3002`;
+var DIRECTOR_SECTION_LINE = `- course_and_section.approach \u662F\u672C\u8BFE\u5148\u8BB2\u7684\u601D\u8DEF\uFF0Cinsight \u662F\u8FD9\u9053\u9898\u7684\u5173\u952E\uFF0Cother_approaches \u662F\u5176\u4ED6\u5907\u9009\u601D\u8DEF\u3002`;
 var ROUTE_B_OUTLINE_PROMPT = [
   `\u8BBE\u8BA1\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID \u6216\u81EA\u7531\u5BF9\u8C61\u540D\u3002`,
+  DIRECTOR_OUTLINE_LINE,
   ...ROUTE_B_COMPONENT_LINES,
   `- request_coverage \u4F9D request_parts \u987A\u5E8F\u8986\u76D6\uFF1A\u53EF\u5B9E\u73B0\u5199 teach+\u7AE0\u8282\u3002\u53EA\u662F\u8981\u6C42\u7684\u4E92\u52A8\u6216\u753B\u9762\u5F62\u5F0F\u505A\u4E0D\u5230\uFF08\u5982\u53EF\u81EA\u7531\u62D6\u52A8\u9876\u70B9\u7684\u4EFB\u610F\u4E09\u89D2\u5F62\uFF09\uFF0C\u4F46\u6570\u5B66\u5185\u5BB9\u80FD\u7528\u5DF2\u6709\u753B\u9762\u8BB2\u5BF9\u65F6\uFF0C\u5199 teach \u5E76\u6362\u6210\u53EF\u5B9E\u73B0\u7684\u753B\u9762\uFF0C\u5728\u7B2C\u4E00\u8282\u65C1\u767D\u91CC\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6362\u6210\u4E86\u4EC0\u4E48\uFF1B\u53EA\u6709\u6570\u5B66\u5185\u5BB9\u672C\u8EAB\u65E0\u6CD5\u6B63\u786E\u5448\u73B0\u65F6\u624D\u5199 unsupported\u3001\u7A7A\u7AE0\u8282\u53CA\u539F\u56E0\uFF0C\u7981\u6B62\u9519\u8BEF\u66FF\u4EE3\u3002`,
   `- \u6309\u72EC\u7ACB\u6559\u5B66\u76EE\u6807\u548C\u5B66\u4E60\u8FDB\u7A0B\u5206\u8282\uFF0C\u4E0D\u6309\u4E3B\u9898\u6570\u6216\u753B\u9762\u6570\u5206\u8282\u3002\u6BCF\u8282\u53EA\u627F\u62C5\u4E00\u4E2A\u5B8C\u6210\u540E\u53EF\u9A8C\u8BC1\u7684\u76EE\u6807\uFF1B\u8FDE\u7EED\u63A8\u5BFC\u53CA\u987B\u540C\u6B65\u89C2\u5BDF\u7684\u753B\u9762\u7559\u5728\u540C\u4E00\u8282\u7684\u591A\u4E2A moment\u3002\u7B80\u5355\u95EE\u9898\u80FD\u56F4\u7ED5\u4E00\u4E2A\u76EE\u6807\u8BB2\u6E05\u65F6\u7528 1 \u8282\uFF1B\u82E5\u987B\u5206\u522B\u5EFA\u7ACB\u76F4\u89C9\u3001\u7EA0\u9519\u6216\u89E3\u91CA\u539F\u7406\u3001\u63A8\u5BFC\u6216\u6F14\u793A\u3001\u5E94\u7528\u3001\u68C0\u67E5\u638C\u63E1\u4E2D\u7684\u591A\u4E2A\u76EE\u6807\uFF0C\u62C6\u6210 2\u20134 \u8282\u3002\u4E0D\u8981\u4E3A\u51D1\u8282\u6570\u91CD\u590D\u5F00\u573A\u3001\u5B9A\u4E49\u6216\u603B\u7ED3\uFF0C\u4E5F\u4E0D\u8981\u628A\u672C\u5E94\u72EC\u7ACB\u7684\u63A8\u5BFC\u3001\u5E94\u7528\u548C\u68C0\u67E5\u5168\u585E\u8FDB\u4E00\u8282\u3002\u6BCF\u8282\u90FD\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u540E\u9762\u7684\u8282\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u7ECF\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u6CA1\u6709\u65B0\u4E1C\u897F\u7684\u8282\u4E0D\u8981\u89C4\u5212\u3002\u4E3A\u4EC0\u4E48\u987B\u63A8\u5BFC\uFF0C\u600E\u4E48\u7B97\u987B\u6B65\u9AA4\u4E0E\u68C0\u9A8C\uFF0C\u662F\u4EC0\u4E48\u987B\u76F4\u89C9\u4E0E\u8FB9\u754C\u3002\u4E0D\u731C\u5E74\u7EA7\uFF1Bclose \u53EA\u603B\u7ED3\u3002`,
@@ -43892,6 +43937,9 @@ var ROUTE_B_NUMBER_TEXT_LINE = `- \u7EC4\u4EF6\u8BF4\u660E\u91CC\u5199\u6210\u65
 var ROUTE_B_TIME_TEXT_LINE = `- \u7EC4\u4EF6\u8BF4\u660E\u91CC\u5199\u6210\u6587\u5B57\u7684\u65F6\u95F4\uFF08a time written as text\uFF09\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\uFF08"3:45"\u3001"3:45 pm"\u3001"15:45"\uFF09\uFF0C\u7ECF\u8FC7\u7684\u65F6\u95F4\u5199\u6210 "35 min"\u3001"1 h 45 min"\uFF1Bsets \u548C component_activities \u91CC\u8FD9\u6837\u7684\u53C2\u6570\u7684\u503C\u4E5F\u5199\u5728 number_text \u4E2D\u3002`;
 var ROUTE_B_ANSWER_LINE = `- \u5E26 answers \u7684\u5361\u7247\uFF0Ccomponent_activities \u7684\u4E00\u9879\u4E5F\u53EF\u4EE5\u5199 ask\uFF08\u8FD9\u5F20\u5361\u7247 answers \u91CC\u7684\u4E00\u4E2A\uFF09\uFF0C\u4E0D\u5199 parameter\uFF1A\u5B66\u751F\u5728\u5361\u7247\u65C1\u8FB9\u7684\u6846\u91CC\u5199\u51FA\u8FD9\u4E2A\u503C\uFF0C\u6846\u65C1\u8FB9\u5199\u7740\u8981\u5199\u7684\u662F\u4EC0\u4E48\uFF1B\u6846\u6253\u5F00\u65F6\uFF0C\u5361\u7247\u5199\u51FA\u8FD9\u4E2A\u503C\u7684\u5730\u65B9\u5173\u7740\uFF0C\u63A7\u4EF6\u4E0D\u80FD\u52A8\uFF0C\u7B54\u5BF9\u4EE5\u540E\u624D\u5199\u51FA\u3002\u7B54\u6848\u7531\u7A0B\u5E8F\u4ECE\u5361\u7247\u8BFB\u51FA\u3002opens_with \u662F\u8FD9\u9053\u9898\u5F00\u59CB\u65F6\u5361\u7247\u4E0A\u7684\u6570\uFF08\u5199\u6CD5\u548C sets \u76F8\u540C\uFF0C\u51E0\u4E2A\u6570\u4E00\u8D77\u5199\uFF09\uFF0C\u8FD9\u9053\u9898\u548C\u8FD9\u5F20\u5361\u7247\u4E0A\u540E\u9762\u7684\u9898\u90FD\u4ECE\u8FD9\u91CC\u5F00\u59CB\uFF1Bask \u603B\u662F\u5199 opens_with\uFF0C\u5199 [] \u662F\u63A5\u7740\u540C\u4E00\u5F20\u5361\u7247\u4E0A\u7D27\u6328\u7740\u7684\u76EE\u6807\uFF0C\u4ECE\u76EE\u6807\u505A\u5B8C\u65F6\u5361\u7247\u4E0A\u7684\u6570\u5F00\u59CB\uFF1B\u5361\u7247\u505C\u5728\u8BFE\u7ED3\u675F\u65F6\u7684\u6570\u4E0A\u65F6\uFF0Cask \u7684\u9898\u4E0D\u6210\u7ACB\u3002\u8FD9\u6837\u7684\u5361\u7247\u7684 opening_range \u662F opens_with \u80FD\u5199\u7684\u6570\uFF08from \u5230 to\uFF09\uFF0Copening_limits \u662F\u8FD9\u4E9B\u6570\u4E4B\u95F4\u7684\u5173\u7CFB\uFF1B\u5F00\u5C40\u7684\u6570\u53EF\u4EE5\u8D85\u51FA learner_range\uFF0C\u5361\u7247\u50CF\u8BFE\u91CC\u7684 sets \u4E00\u6837\u628A\u6846\u53D8\u5BBD\u3002`;
 var ROUTE_B_CARD_ANSWER_LINE = `- \u6709\u5E26 answers \u7684\u5361\u7247\u65F6\uFF0Canswer_activities \u7684\u6BCF\u4E00\u9053\u5199 card_answer\uFF1A\u95EE\u7684\u662F\u54EA\u5F20\u5361\u7247\u7684\u54EA\u4E2A\u7B54\u6848\uFF08answers \u91CC\u90A3\u4E00\u9879\u7684 card_answer \u503C\uFF09\uFF0C\u6216 none\uFF08\u95EE\u7684\u4E0D\u662F\u5361\u7247\u4E0A\u7684\u503C\uFF09\u3002\u5199\u4E86\u5361\u7247\u7B54\u6848\u7684\u9898\u5C31\u662F\u90A3\u5F20\u5361\u7247\u7684 ask\uFF0C\u6392\u5728\u8FD9\u5F20\u5361\u7247\u7684\u7EC3\u4E60\u6700\u540E\uFF1A\u7B54\u6848\u3001\u5199\u6CD5\u548C\u6846\u65C1\u8FB9\u7684\u5B57\u7531\u7A0B\u5E8F\u4ECE\u5361\u7247\u8BFB\u51FA\uFF0C\u8FD9\u9053\u9898\u7684 answer\u3001check\u3001hints \u4E0D\u8BFB\uFF1Bopens_with \u662F\u8FD9\u9053\u9898\u5F00\u59CB\u65F6\u90A3\u5F20\u5361\u7247\u4E0A\u7684\u6570\uFF08\u90A3\u5F20\u5361\u7247\u7684\u6570\uFF0C\u5199\u6CD5\u540C\u4E0A\uFF09\u3002none \u7684\u9898\u7167\u5E38\u6309 answer \u548C check \u5224\u65AD\uFF0C\u4E0D\u5199 opens_with\u3002`;
+var withDirectorLine = (prompt, outline) => Object.keys(directorContext(outline)).length ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `
+${DIRECTOR_SECTION_LINE}
+\u53EA\u8FD4\u56DE\u7B26\u5408\u54CD\u5E94 Schema \u7684 JSON\u3002`) : prompt;
 var offersAnswers = (offered) => offered.some((capability2) => routeBAnswers(capability2).length > 0);
 var withAnswerLine = (prompt, answers, typed = false) => answers ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `
 ${[ROUTE_B_ANSWER_LINE, ...typed ? [ROUTE_B_CARD_ANSWER_LINE] : []].join("\n")}
@@ -43937,6 +43985,7 @@ var routeBFirstSectionPrompt = (keyed, numberText2 = false, timeText2 = false) =
 var outlineSystemPrompt = (offered) => offered.some(isRouteBCapability) ? ROUTE_B_OUTLINE_PROMPT : outlineSystemPromptLegacy(offered.length > 0);
 var outlineSystemPromptLegacy = (visualsOffered) => [
   `\u8BBE\u8BA1\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u7EC4\u4EF6\u540D\u6216\u81EA\u7531\u5BF9\u8C61\u540D\u3002`,
+  DIRECTOR_OUTLINE_LINE,
   ...visualsOffered ? [
     `- \u9700\u8981\u540C\u6B65\u5BF9\u7167\u7684\u56FE\u590D\u7528\u540C\u4E00\u5171\u4EAB\u6570\u503C\uFF0C\u5E76\u901A\u8FC7 supporting/comparison \u58F0\u660E\u5173\u8054\uFF1B\u4E0D\u8981\u7528\u4E24\u4E2A\u72EC\u7ACB main \u56FE\u8868\u793A\u540C\u4E00\u8054\u52A8\u5173\u7CFB\u3002`,
     `- visual_recipes \u4E3A [features,numbers,purpose]\u3002course_visuals \u9009\u5176\u4E2D features\uFF0C\u53EA\u5217\u5FC5\u8981\u753B\u9762\uFF1B\u540E\u7EED\u590D\u7528\uFF0C\u786E\u9700\u5E76\u6392\u624D\u5EFA comparison\uFF0Csupporting/comparison \u6307\u5411\u8F83\u65E9\u753B\u9762\u3002`,
@@ -44134,6 +44183,57 @@ function pruneModelNulls(value2) {
   return Object.fromEntries(
     Object.entries(value2).filter(([, child]) => child !== null).map(([key, child]) => [key, pruneModelNulls(child)])
   );
+}
+function settleDirectorFacts(outline) {
+  const notes = [];
+  const raw = outline.approaches;
+  const lead = outline.lead;
+  const insight = outline.insight;
+  delete outline.approaches;
+  delete outline.lead;
+  delete outline.insight;
+  const keyStep = (entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return void 0;
+    const step = entry.key_step;
+    return typeof step === "string" && step.trim().length > 0 ? step : void 0;
+  };
+  const listed = Array.isArray(raw) ? raw : [];
+  if (listed.length === 0) {
+    notes.push({ kind: "director_facts_left_out", reason: "no_approaches", detail: "the reply listed no approaches; the lesson goes on without the Director's facts" });
+    return notes;
+  }
+  if (!Number.isInteger(lead) || Number(lead) < 1 || Number(lead) > Math.min(3, listed.length) || keyStep(listed[Number(lead) - 1]) === void 0) {
+    const why = !Number.isInteger(lead) ? `lead ${JSON.stringify(lead ?? null)} is not a position` : Number(lead) < 1 || Number(lead) > listed.length ? `lead ${String(lead)} is outside the ${listed.length} approaches listed` : Number(lead) > 3 ? `lead ${String(lead)} names an approach past the third` : `approach ${String(lead)}, the lead, has no key step`;
+    notes.push({ kind: "director_facts_left_out", reason: "lead_unusable", detail: `${why}; the lesson goes on without the Director's facts` });
+    return notes;
+  }
+  const kept = [];
+  let keptLead = 0;
+  listed.forEach((entry, index) => {
+    const position = index + 1;
+    if (position > 3) {
+      notes.push({ kind: "approach_removed", reason: "beyond_three", detail: `approach ${position} is past the third; left out` });
+      return;
+    }
+    const step = keyStep(entry);
+    if (step === void 0) {
+      notes.push({ kind: "approach_removed", reason: "no_key_step", detail: `approach ${position} has no key step; left out` });
+      return;
+    }
+    const written2 = entry;
+    const approach = { key_step: step };
+    for (const fact of ["needs_formula", "uses_picture"]) {
+      if (typeof written2[fact] === "boolean") approach[fact] = written2[fact];
+      else notes.push({ kind: "approach_fact_left_out", reason: "not_true_or_false", detail: `approach ${position}'s ${fact} is not true or false; left out of it` });
+    }
+    kept.push(approach);
+    if (position === Number(lead)) keptLead = kept.length;
+  });
+  outline.approaches = kept;
+  outline.lead = keptLead;
+  if (typeof insight === "string" && insight.trim().length > 0) outline.insight = insight;
+  else notes.push({ kind: "insight_left_out", reason: "no_insight", detail: "the reply wrote no insight; the approaches are kept without it" });
+  return notes;
 }
 var TARGET_SLIDER_INTERVALS = 200;
 var PROGRAM_HINT_AFTER_ATTEMPTS = 2;
@@ -46516,12 +46616,24 @@ function taskNumberIndexesForSection(outline, drafts, sectionNumber, allowedNumb
   const cardNumbers = new Set(earlier.flatMap((action) => action.action === "create" && action.kind === "visual" && recipeBuildsOwnPractice(action.content.capability) ? action.content.numbers ?? [] : []));
   return allowedNumberIndexes.filter((number) => outline.numbers?.[number - 1]?.student_control !== void 0 && !cardNumbers.has(number));
 }
+function directorContext(outline) {
+  if (!outline.approaches?.length || outline.lead === void 0) return {};
+  const lead = outline.approaches[outline.lead - 1];
+  if (!lead) return {};
+  const others = outline.approaches.filter((_approach, index) => index !== outline.lead - 1);
+  return {
+    approach: structuredClone(lead),
+    ...outline.insight === void 0 ? {} : { insight: outline.insight },
+    ...others.length ? { other_approaches: structuredClone(others) } : {}
+  };
+}
 function sectionPromptContext(outline, sectionNumber, allowedNumberIndexes, currentNumbers, earlier, language) {
   const section = outline.sections[sectionNumber - 1];
   const allowedNumbers = new Set(allowedNumberIndexes);
   return {
     title: outline.title,
     goals: outline.goals,
+    ...directorContext(outline),
     ...outline.numbers?.length ? {
       numbers: outline.numbers.map((number, index) => ({
         number: index + 1,
@@ -46882,10 +46994,12 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const sectionPrompt = sectionSystemPrompt(offered);
   const lastSectionPrompt = sectionSystemPrompt(offered, true);
   let firstSlot = false;
+  let directorNotes = [];
   const readOutline = (raw, visualsOffered) => {
     const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered);
+    const notes = lowered && typeof lowered === "object" && !Array.isArray(lowered) ? settleDirectorFacts(lowered) : [];
     const slot = addFirstSectionSlot(lowered);
-    return { outline: validateLessonPlanOutline(lowered, fixedRequestParts.length), slot };
+    return { outline: validateLessonPlanOutline(lowered, fixedRequestParts.length), slot, notes };
   };
   const reportFirstSlot = async () => {
     if (!firstSlot || !outline) return;
@@ -47135,7 +47249,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanBootstrap.course", "expected outline and first_section");
     }
     const bootstrap = course;
-    ({ outline, slot: firstSlot } = readOutline(bootstrap.outline, offered.length > 0));
+    ({ outline, slot: firstSlot, notes: directorNotes } = readOutline(bootstrap.outline, offered.length > 0));
     const writtenKind = firstSlot ? lastBoardCreateKind(bootstrap.first_section) : void 0;
     if (writtenKind) outline.sections[0].reusable_items[0].board_kind = writtenKind;
     await reportFirstSlot();
@@ -47231,7 +47345,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const partialOutline = completedJsonObjectProperty(partialResponse, "outline");
       if (partialOutline !== void 0) {
         try {
-          ({ outline, slot: firstSlot } = readOutline(partialOutline, offered.length > 0));
+          ({ outline, slot: firstSlot, notes: directorNotes } = readOutline(partialOutline, offered.length > 0));
           await reportFirstSlot();
           sectionErrors.set(1, error);
         } catch (outlineValidationError) {
@@ -47283,7 +47397,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         const parsed = parseModelJson(raw, admissionInput ? "lessonPlanEnvelope" : "lessonPlanOutline");
         const admitted = admissionCourse(parsed, observeCamera);
         if (admitted.result) return admitted.result;
-        const { outline: candidateOutline, slot: candidateSlot } = readOutline(admitted.course, offeredCapabilities().length > 0);
+        const { outline: candidateOutline, slot: candidateSlot, notes: candidateNotes } = readOutline(admitted.course, offeredCapabilities().length > 0);
         try {
           checkOutlineVisuals(candidateOutline, excludedCapabilities);
         } catch (error) {
@@ -47293,6 +47407,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         outline = candidateOutline;
         pendingSlotDrop = void 0;
         firstSlot = candidateSlot;
+        directorNotes = candidateNotes;
         await reportFirstSlot();
       } catch (error) {
         if (!(error instanceof LessonPlanError)) throw error;
@@ -47583,6 +47698,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const acceptOutline = async () => {
     if (!outline) throw outlineError;
     for (const hooks of PLUGIN_HOOKS) hooks.prepare_outline?.(outline, { request: input.learner_request, language: input.language });
+    for (const note of directorNotes) await options.on_program_adjustment?.({ ...note, section: 1 });
+    directorNotes = [];
     await options.on_outline_ready?.({
       sections: outline.sections.length,
       course_visuals: outline.course_visuals?.length ?? 0,
@@ -47745,8 +47862,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section,
         attempt,
         turn_id: input.turn_id,
-        system_prompt: section === 1 ? withContextRules(sectionPrompt, context) : [
-          withContextRules(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, laterSectionContext),
+        system_prompt: section === 1 ? withContextRules(withDirectorLine(sectionPrompt, outline), context) : [
+          withContextRules(withDirectorLine(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, outline), laterSectionContext),
           LATER_SECTION_RECORD_RULE,
           ...typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : []
         ].join("\n\n"),

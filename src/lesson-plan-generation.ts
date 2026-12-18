@@ -25,6 +25,7 @@ import {
   matchLessonPlanCapability,
   validateLessonPlanOutline,
   type LessonPlan,
+  type LessonPlanApproach,
   type LessonPlanCapability,
   type LessonPlanOutline,
   type LessonPlanReusableItem,
@@ -138,7 +139,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "component_set_reordered" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | "card_answer_noted" | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "component_set_reordered" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | "card_answer_noted" | DirectorFactNote["kind"] | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -182,8 +183,13 @@ const ROUTE_B_COMPONENT_LINES = [
   `- 目录不写数值：画面上的数都是组件的参数，在各节创建组件时写出。`,
   `- course_visuals 的 first_drawn_section 是第一次画出这个画面的节，use_sections 是用到它的各节。`,
 ];
+// The Director's facts (North Star M4): the owner's own text (2026-12-17), in both outline prompts.
+const DIRECTOR_OUTLINE_LINE = `- approaches 当存在多种合理解法或讲解思路时，列出 2–3 种实质不同的思路（例如常规计算法与更直接的直观解法，不要把同一解法的不同步骤当成不同思路；若确实只有一种自然思路，可只列一种）。key_step 用一句话写出让问题变简单的那一步；needs_formula 表示是否需要事先记住的公式；uses_picture 表示是否依靠图来理解。lead 是比较这些思路后选作本课最适合学生理解的开讲思路的序号（从 1 开始，不超过实际条数）。insight 是开场用一句话点明的关键。第一节的 purpose 对应 lead 所选的思路。`;
+// A section call whose context carries the Director's facts (`directorContext`): the owner's own text (2026-12-17).
+const DIRECTOR_SECTION_LINE = `- course_and_section.approach 是本课先讲的思路，insight 是这道题的关键，other_approaches 是其他备选思路。`;
 const ROUTE_B_OUTLINE_PROMPT = [
   `设计完整课程目录，不生成 OLL、执行 ID 或自由对象名。`,
+  DIRECTOR_OUTLINE_LINE,
   ...ROUTE_B_COMPONENT_LINES,
   `- request_coverage 依 request_parts 顺序覆盖：可实现写 teach+章节。只是要求的互动或画面形式做不到（如可自由拖动顶点的任意三角形），但数学内容能用已有画面讲对时，写 teach 并换成可实现的画面，在第一节旁白里用一句话说明换成了什么；只有数学内容本身无法正确呈现时才写 unsupported、空章节及原因，禁止错误替代。`,
   `- 按独立教学目标和学习进程分节，不按主题数或画面数分节。每节只承担一个完成后可验证的目标；连续推导及须同步观察的画面留在同一节的多个 moment。简单问题能围绕一个目标讲清时用 1 节；若须分别建立直觉、纠错或解释原理、推导或演示、应用、检查掌握中的多个目标，拆成 2–4 节。不要为凑节数重复开场、定义或总结，也不要把本应独立的推导、应用和检查全塞进一节。每节都要带来新的东西：新的例子、新的步骤，或学生课后自己动手；后面的节不重讲前面已经展示过的内容，没有新东西的节不要规划。为什么须推导，怎么算须步骤与检验，是什么须直觉与边界。不猜年级；close 只总结。`,
@@ -208,6 +214,9 @@ const ROUTE_B_ANSWER_LINE = `- 带 answers 的卡片，component_activities 的�
 // Typed questions on a card that holds answers back (owner 2026-12-15, A): only where the request's answer_activities
 // can name a card's answer (a later section's request, the practice request after a one-section lesson).
 const ROUTE_B_CARD_ANSWER_LINE = `- 有带 answers 的卡片时，answer_activities 的每一道写 card_answer：问的是哪张卡片的哪个答案（answers 里那一项的 card_answer 值），或 none（问的不是卡片上的值）。写了卡片答案的题就是那张卡片的 ask，排在这张卡片的练习最后：答案、写法和框旁边的字由程序从卡片读出，这道题的 answer、check、hints 不读；opens_with 是这道题开始时那张卡片上的数（那张卡片的数，写法同上）。none 的题照常按 answer 和 check 判断，不写 opens_with。`;
+// The section line on the Director's facts, before the prompt's last line, only when the outline kept them.
+const withDirectorLine = (prompt: string, outline: LessonPlanOutline) => (Object.keys(directorContext(outline)).length
+  ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `\n${DIRECTOR_SECTION_LINE}\n只返回符合响应 Schema 的 JSON。`) : prompt);
 const offersAnswers = (offered: readonly unknown[]) => offered.some((capability) => routeBAnswers(capability).length > 0);
 const withAnswerLine = (prompt: string, answers: boolean, typed = false) => (answers ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `\n${[ROUTE_B_ANSWER_LINE, ...(typed ? [ROUTE_B_CARD_ANSWER_LINE] : [])].join("\n")}\n只返回符合响应 Schema 的 JSON。`) : prompt);
 const offersNumberText = (offered: readonly unknown[]) => offered.some(routeBTakesNumberWords);
@@ -256,6 +265,7 @@ const routeBFirstSectionPrompt = (keyed: boolean, numberText = false, timeText =
 const outlineSystemPrompt = (offered: readonly LessonPlanCapability[]) => offered.some(isRouteBCapability) ? ROUTE_B_OUTLINE_PROMPT : outlineSystemPromptLegacy(offered.length > 0);
 const outlineSystemPromptLegacy = (visualsOffered: boolean) => [
   `设计完整课程目录，不生成 OLL、执行 ID、组件名或自由对象名。`,
+  DIRECTOR_OUTLINE_LINE,
   ...(visualsOffered ? [
     `- 需要同步对照的图复用同一共享数值，并通过 supporting/comparison 声明关联；不要用两个独立 main 图表示同一联动关系。`,
     `- visual_recipes 为 [features,numbers,purpose]。course_visuals 选其中 features，只列必要画面；后续复用，确需并排才建 comparison，supporting/comparison 指向较早画面。`,
@@ -501,6 +511,76 @@ function pruneModelNulls(value: unknown): unknown {
       .filter(([, child]) => child !== null)
       .map(([key, child]) => [key, pruneModelNulls(child)]),
   );
+}
+
+/** What the program did to a reply's Director facts (`settleDirectorFacts`): recorded, never refused. */
+interface DirectorFactNote {
+  kind: "director_facts_left_out" | "approach_removed" | "approach_fact_left_out" | "insight_left_out";
+  reason: string;
+  detail: string;
+}
+
+/**
+ * The Director's facts as the program keeps them (North Star M4; owner rulings 2026-12-17, D2). `lead` is read against
+ * the approaches as the reply listed them, before anything is taken out: when the approach it names is not there, has
+ * no key step, or `lead` is no position at all, the lesson goes on without any Director facts, recorded; another
+ * approach is never put in its place. Otherwise approaches past the third, and any without a key step, are taken out,
+ * `lead` follows its approach to its new position, and a fact that is not true or false is left out of its approach.
+ * An explicit false is kept. Changes `outline` in place (lowering's own copy) and returns what it did.
+ */
+function settleDirectorFacts(outline: Record<string, unknown>): DirectorFactNote[] {
+  const notes: DirectorFactNote[] = [];
+  const raw = outline.approaches;
+  const lead = outline.lead;
+  const insight = outline.insight;
+  delete outline.approaches;
+  delete outline.lead;
+  delete outline.insight;
+  const keyStep = (entry: unknown): string | undefined => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return undefined;
+    const step = (entry as Record<string, unknown>).key_step;
+    return typeof step === "string" && step.trim().length > 0 ? step : undefined;
+  };
+  const listed = Array.isArray(raw) ? raw : [];
+  if (listed.length === 0) {
+    notes.push({ kind: "director_facts_left_out", reason: "no_approaches", detail: "the reply listed no approaches; the lesson goes on without the Director's facts" });
+    return notes;
+  }
+  if (!Number.isInteger(lead) || Number(lead) < 1 || Number(lead) > Math.min(3, listed.length) || keyStep(listed[Number(lead) - 1]) === undefined) {
+    const why = !Number.isInteger(lead) ? `lead ${JSON.stringify(lead ?? null)} is not a position`
+      : Number(lead) < 1 || Number(lead) > listed.length ? `lead ${String(lead)} is outside the ${listed.length} approaches listed`
+        : Number(lead) > 3 ? `lead ${String(lead)} names an approach past the third`
+          : `approach ${String(lead)}, the lead, has no key step`;
+    notes.push({ kind: "director_facts_left_out", reason: "lead_unusable", detail: `${why}; the lesson goes on without the Director's facts` });
+    return notes;
+  }
+  const kept: LessonPlanApproach[] = [];
+  let keptLead = 0;
+  listed.forEach((entry, index) => {
+    const position = index + 1;
+    if (position > 3) {
+      notes.push({ kind: "approach_removed", reason: "beyond_three", detail: `approach ${position} is past the third; left out` });
+      return;
+    }
+    const step = keyStep(entry);
+    if (step === undefined) {
+      notes.push({ kind: "approach_removed", reason: "no_key_step", detail: `approach ${position} has no key step; left out` });
+      return;
+    }
+    const written = entry as Record<string, unknown>;
+    const approach: LessonPlanApproach = { key_step: step };
+    for (const fact of ["needs_formula", "uses_picture"] as const) {
+      if (typeof written[fact] === "boolean") approach[fact] = written[fact] as boolean;
+      else notes.push({ kind: "approach_fact_left_out", reason: "not_true_or_false", detail: `approach ${position}'s ${fact} is not true or false; left out of it` });
+    }
+    kept.push(approach);
+    if (position === Number(lead)) keptLead = kept.length;
+  });
+  outline.approaches = kept;
+  outline.lead = keptLead;
+  if (typeof insight === "string" && insight.trim().length > 0) outline.insight = insight;
+  else notes.push({ kind: "insight_left_out", reason: "no_insight", detail: "the reply wrote no insight; the approaches are kept without it" });
+  return notes;
 }
 
 const TARGET_SLIDER_INTERVALS = 200;
@@ -3617,6 +3697,22 @@ function taskNumberIndexesForSection(
   return allowedNumberIndexes.filter((number) => outline.numbers?.[number - 1]?.student_control !== undefined && !cardNumbers.has(number));
 }
 
+/**
+ * The Director's facts as a section call reads them (North Star M4): the approach the lesson opens with, the key, and
+ * the other approaches as alternatives. None when the outline kept no Director facts (`settleDirectorFacts`).
+ */
+function directorContext(outline: LessonPlanOutline): Record<string, unknown> {
+  if (!outline.approaches?.length || outline.lead === undefined) return {};
+  const lead = outline.approaches[outline.lead - 1];
+  if (!lead) return {};
+  const others = outline.approaches.filter((_approach, index) => index !== outline.lead! - 1);
+  return {
+    approach: structuredClone(lead),
+    ...(outline.insight === undefined ? {} : { insight: outline.insight }),
+    ...(others.length ? { other_approaches: structuredClone(others) } : {}),
+  };
+}
+
 function sectionPromptContext(
   outline: LessonPlanOutline,
   sectionNumber: number,
@@ -3630,6 +3726,7 @@ function sectionPromptContext(
   return {
     title: outline.title,
     goals: outline.goals,
+    ...directorContext(outline),
     ...(outline.numbers?.length ? {
       numbers: outline.numbers.map((number, index) => ({
         number: index + 1,
@@ -4167,10 +4264,14 @@ export async function generateLessonPlanWithModel(
   // Whether the accepted outline's section 1 has the program's note slot (`addFirstSectionSlot`).
   let firstSlot = false;
   // An outline as a reply wrote it, read as the program reads it (`visualsOffered`: the request offered a visual).
+  // What the program did to the Director's facts of the outline read last (`settleDirectorFacts`), reported once that
+  // outline is accepted (`acceptOutline`).
+  let directorNotes: DirectorFactNote[] = [];
   const readOutline = (raw: unknown, visualsOffered: boolean) => {
     const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered);
+    const notes = lowered && typeof lowered === "object" && !Array.isArray(lowered) ? settleDirectorFacts(lowered as Record<string, unknown>) : [];
     const slot = addFirstSectionSlot(lowered);
-    return { outline: validateLessonPlanOutline(lowered, fixedRequestParts.length), slot };
+    return { outline: validateLessonPlanOutline(lowered, fixedRequestParts.length), slot, notes };
   };
   const reportFirstSlot = async () => {
     if (!firstSlot || !outline) return;
@@ -4491,7 +4592,7 @@ export async function generateLessonPlanWithModel(
       throw new LessonPlanError("LESSON_PLAN_MODEL_JSON", "$lessonPlanBootstrap.course", "expected outline and first_section");
     }
     const bootstrap = course as Record<string, unknown>;
-    ({ outline, slot: firstSlot } = readOutline(bootstrap.outline, offered.length > 0));
+    ({ outline, slot: firstSlot, notes: directorNotes } = readOutline(bootstrap.outline, offered.length > 0));
     // The slot is the kind of the last formula or note the reply's first section wrote, so the section as written
     // fills it.
     const writtenKind = firstSlot ? lastBoardCreateKind(bootstrap.first_section) : undefined;
@@ -4601,7 +4702,7 @@ export async function generateLessonPlanWithModel(
       const partialOutline = completedJsonObjectProperty(partialResponse, "outline");
       if (partialOutline !== undefined) {
         try {
-          ({ outline, slot: firstSlot } = readOutline(partialOutline, offered.length > 0));
+          ({ outline, slot: firstSlot, notes: directorNotes } = readOutline(partialOutline, offered.length > 0));
           await reportFirstSlot();
           sectionErrors.set(1, error);
         } catch (outlineValidationError) {
@@ -4673,7 +4774,7 @@ export async function generateLessonPlanWithModel(
       const parsed = parseModelJson(raw, admissionInput ? "lessonPlanEnvelope" : "lessonPlanOutline");
       const admitted = admissionCourse(parsed, observeCamera);
       if (admitted.result) return admitted.result;
-      const { outline: candidateOutline, slot: candidateSlot } = readOutline(admitted.course, offeredCapabilities().length > 0);
+      const { outline: candidateOutline, slot: candidateSlot, notes: candidateNotes } = readOutline(admitted.course, offeredCapabilities().length > 0);
       try {
         checkOutlineVisuals(candidateOutline, excludedCapabilities);
       } catch (error) {
@@ -4683,6 +4784,7 @@ export async function generateLessonPlanWithModel(
       outline = candidateOutline;
       pendingSlotDrop = undefined;
       firstSlot = candidateSlot;
+      directorNotes = candidateNotes;
       await reportFirstSlot();
     } catch (error) {
       if (!(error instanceof LessonPlanError)) throw error;
@@ -4994,6 +5096,9 @@ export async function generateLessonPlanWithModel(
   const acceptOutline = async (): Promise<LessonPlanGenerationResult | undefined> => {
     if (!outline) throw outlineError;
     for (const hooks of PLUGIN_HOOKS) hooks.prepare_outline?.(outline, { request: input.learner_request, language: input.language });
+    // The Director's facts are the lesson's opening (section 1): recorded once for each outline accepted.
+    for (const note of directorNotes) await options.on_program_adjustment?.({ ...note, section: 1 });
+    directorNotes = [];
     await options.on_outline_ready?.({
       sections: outline.sections.length,
       course_visuals: outline.course_visuals?.length ?? 0,
@@ -5199,8 +5304,8 @@ export async function generateLessonPlanWithModel(
         attempt,
         turn_id: input.turn_id,
         system_prompt: section === 1
-          ? withContextRules(sectionPrompt, context)
-          : [withContextRules(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, laterSectionContext), LATER_SECTION_RECORD_RULE,
+          ? withContextRules(withDirectorLine(sectionPrompt, outline), context)
+          : [withContextRules(withDirectorLine(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, outline), laterSectionContext), LATER_SECTION_RECORD_RULE,
             ...(typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : [])].join("\n\n"),
         prompt: JSON.stringify({
           course_context: compactModelContext(section === 1 ? context : laterSectionContext),

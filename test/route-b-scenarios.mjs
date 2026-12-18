@@ -20,6 +20,8 @@ export const solutionArgs = (extra = {}) => ({ relation: "a<x<b", a: d(1), b: d(
 export function outline(visuals, sections = 2) {
   return {
     title: "Route B", goals: ["See the picture change"],
+    // The Director's facts every outline reply now states (North Star M4).
+    approaches: [{ key_step: "Watch the picture change", needs_formula: false, uses_picture: true }], lead: 1, insight: "The picture shows it",
     request_coverage: [{ treatment: "teach", sections: Array.from({ length: sections }, (_unused, index) => index + 1) }],
     course_visuals: visuals.map(({ feature, create = 1, relation = "primary", related }) => ({
       required_features: [feature], use_sections: Array.from({ length: sections - create + 1 }, (_unused, index) => create + index),
