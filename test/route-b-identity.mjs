@@ -139,7 +139,7 @@ export function withoutDirectorFacts(value) {
 }
 
 /** A request's system prompt and prompt without M4's two lines and its forwarded facts (\`directorContext\`). */
-const withoutDirectorLines = (text) => text.split("\n").filter((line) => !line.startsWith("- approaches 列出 1–3 种不同的思路。")
+const withoutDirectorLines = (text) => text.split("\n").filter((line) => !line.startsWith("- approaches 当存在多种合理解法或讲解思路时，")
   && !line.startsWith("- course_and_section.approach 是本课先讲的思路，")).join("\n");
 const withoutDirectorContext = (prompt) => {
   const parsed = typeof prompt === "string" ? JSON.parse(prompt) : structuredClone(prompt);
