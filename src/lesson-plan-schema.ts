@@ -1171,14 +1171,19 @@ export function buildLessonPlanSectionDraftJsonSchema(
   // A dragged point's slider is a lesson number by name, n1 to nN: what the lowering takes (lowerPoints), whichever
   // section moves it.
   const numberCount = outlineShape(outlineValue).numbers?.length ?? 0;
-  return vertexCompatible(strictPlotPoints(lessonPlanSectionDraftShapeJsonSchema(
+  const shape = lessonPlanSectionDraftShapeJsonSchema(
     outlineValue,
     sectionIndex,
     false,
     allowedNumberIndexes,
     taskNumberIndexes,
     cardPositions,
-  ), Array.from({ length: numberCount }, (_unused, index) => `n${index + 1}`)));
+  );
+  // The two point forms only where the section's schema, as sent, stays within the provider's budget (A3 review: a plot
+  // beside a figure and a solid with nine numbers went from 13,850 to 14,031 inlined bytes, five plots and a formula
+  // from 13,341 to 14,046). Past it, the point is the one object it is in the first request, as before A3.
+  const strict = vertexCompatible(strictPlotPoints(shape, Array.from({ length: numberCount }, (_unused, index) => `n${index + 1}`)));
+  return inlinedSchemaBytes(strict) <= PROVIDER_SCHEMA_BUDGET_BYTES ? strict : vertexCompatible(shape);
 }
 
 function lessonPlanSectionDraftShapeJsonSchema(

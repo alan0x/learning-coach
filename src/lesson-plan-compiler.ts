@@ -4,7 +4,7 @@ import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-r
 import { callComponent, checkComponentTarget, componentAnswerStart, componentPracticeStart, componentSignature, planLessonSet, type ComponentCardState, type JsonObject, type PracticeOpening, type PracticeStep } from "octos-lesson-language";
 import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBAnswerFacts, routeBAnswerSwitches, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
-import { LESSON_PLAN_CAPABILITY_REGISTRY, LESSON_PLAN_CARD_LIMIT, LessonPlanError, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
+import { LESSON_PLAN_CAPABILITY_REGISTRY, LESSON_PLAN_CARD_LIMIT, LessonPlanError, writtenFractionValues, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
 import { PLUGIN_COMPILERS, VISUAL_COMPILERS } from "./plugins/compilers.js";
 import { INSTALLED_PLUGINS, RECIPE_PLUGIN } from "./plugins/index.js";
@@ -484,10 +484,13 @@ function compilePlainContent(
 
 /**
  * The rows of a route B card that stand in for another fraction (A3): rows with a numerator, a denominator and a label
- * (fraction_strips' strips, by its signature), whose label writes one or more fractions (a/b, or a mixed number w a/b)
- * and none of them is the row's own value. "1/11 (即 11/121)" on 1/11 and "2/3 比 3/4 小" on 2/3 name their own value;
- * "近似对比 11/111" on 1/10 does not. A label with no fraction is not read. Only a card that writes a comparison of its
- * rows (a `reveal`) is read. Each row described; none: [].
+ * (fraction_strips' strips, by its signature), whose label names fractions (writtenFractionValues: a fraction, a mixed
+ * number, or a sum or product of them done as arithmetic) and
+ * - none of them is the row's own value: "近似对比 11/111" on 1/10, or a bare "11/111" on it; or
+ * - one of them is not, and the label says a value is approximate (A3 review): "1/10 ≈ 11/111" on 1/10.
+ * "1/11 (即 11/121)" on 1/11, "2/3 比 3/4 小" on 2/3 and "1/2 + 1/4" on 3/4 name their own value; "约 1/3" on 1/3 too. A label
+ * with no fraction is not read. Only a card that writes a comparison of its rows (a `reveal`) is read. Each row described;
+ * none: [].
  */
 function standInRows(content: LessonPlanVisualContent): string[] {
   if (!isRouteBCapability(content.capability)) return [];
@@ -502,18 +505,73 @@ function standInRows(content: LessonPlanVisualContent): string[] {
     if (!row || typeof row !== "object") return [];
     const { numerator, denominator, label } = row as Record<string, unknown>;
     if (typeof label !== "string" || typeof numerator !== "number" || typeof denominator !== "number" || denominator <= 0) return [];
-    const written = [...label.matchAll(/(?<![\d.])(?:(\d+)\s+)?(\d+)\s*[/／⁄]\s*(\d+)(?![\d.])/gu)]
-      .filter((match) => Number(match[3]) > 0)
-      .map((match) => ({ text: match[0], value: Number(match[1] ?? 0) + Number(match[2]) / Number(match[3]) }));
-    if (!written.length || written.some((each) => Math.abs(each.value - numerator / denominator) < 1e-12)) return [];
-    return [`${name}[${index}] is ${numerator}/${denominator}, labelled ${JSON.stringify(label)} (${written.map((each) => each.text).join(", ")})`];
+    const { values, approximate } = writtenFractionValues(label);
+    const own = (value: number) => Math.abs(value - numerator / denominator) < 1e-12;
+    const others = values.filter((each) => !own(each.value));
+    if (!others.length || (others.length < values.length && !approximate)) return [];
+    return [`${name}[${index}] is ${numerator}/${denominator}, labelled ${JSON.stringify(label)} (${others.map((each) => each.text).join(", ")})`];
   }));
 }
 
-/** A number task's practice start, where its number's starting value already meets the target (resolveMetNumberTargets). */
+/** Roles of a written card that conclude nothing (the close's takeaway, A3 review). */
+const NOT_A_CONCLUSION_ROLES = new Set(["wrong_attempt", "counterexample", "practice", "question"]);
+/** A blank to fill, as a card writes one (in its JSON text: a backslash is written twice). */
+const BLANK = /\\\\(?:square|Box)(?![A-Za-z])|[□☐▢◻]|\\\\underline\{(?:\s|\\\\q?quad|~)*\}|_{3,}/u;
+
+/** A number task's practice start, where the value it would open on already meets the target (resolveMetNumberTargets). */
 const PRACTICE_STARTS = new WeakMap<object, number>();
 
-function resolveMetNumberTargets(plan: LessonPlan): void {
+type LessonNumber = NonNullable<LessonPlan["numbers"]>[number];
+
+/**
+ * A value the number's slider stops at, nearest `value`: within the range, on the step counted from the minimum, and
+ * never past the maximum (A3 review: 0 to 5 by 2 stops at 0, 2 and 4, so the far end is 4, not 5). Rounded for display
+ * (2π to 12 digits is above 2π; OLL refuses a start outside the variable's domain).
+ */
+function sliderStop(definition: LessonNumber, value: number): number {
+  const step = definition.student_control?.step;
+  let reachable = Math.min(definition.max, Math.max(definition.min, value));
+  if (typeof step === "number" && Number.isFinite(step) && step > 0) {
+    const last = Math.floor((definition.max - definition.min) / step + 1e-9);
+    reachable = definition.min + Math.min(last, Math.max(0, Math.round((reachable - definition.min) / step))) * step;
+  }
+  return Math.min(definition.max, Math.max(definition.min, Number(reachable.toPrecision(12))));
+}
+
+/**
+ * Where a task on `number` starts away from its target: 0, else the end of the range farther from the target, else the
+ * nearer one, each at a slider stop, the first the target does not meet and every picture of the number can be drawn at
+ * (A3 review: a dragged point on 1/x never starts at x = 0 while another stop is drawable). With no such value among
+ * them, the other stops (at most 400, evenly spaced on a slider without a step), farthest from the target first; with
+ * none drawable, the first the target does not meet. Undefined when every stop meets the target.
+ */
+function practiceStartAway(plan: LessonPlan, number: number, target: number, met: (value: number) => boolean): number | undefined {
+  const definition = plan.numbers![number - 1]!;
+  const pictures = plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).flatMap((action) => (
+    action.action === "create" && action.kind === "visual" && ((action.content as LessonPlanVisualContent).numbers ?? []).includes(number)
+      ? [action.content as LessonPlanVisualContent] : []));
+  const drawable = (value: number) => pictures.every((content) => RECIPE_HOOKS[content.capability]?.drawable_at?.(content, plan, number, value) ?? true);
+  const unique = (values: number[]) => values.filter((value, index) => values.indexOf(value) === index);
+  const preferred = unique([0, ...[definition.min, definition.max].sort((a, b) => Math.abs(b - target) - Math.abs(a - target))]
+    .map((value) => sliderStop(definition, value))).filter((value) => !met(value));
+  const first = preferred.find(drawable);
+  if (first !== undefined) return first;
+  const step = definition.student_control?.step;
+  const span = definition.max - definition.min;
+  const count = typeof step === "number" && Number.isFinite(step) && step > 0 ? Math.min(400, Math.floor(span / step + 1e-9)) : 400;
+  const others = unique(Array.from({ length: count + 1 }, (_unused, index) => sliderStop(definition, definition.min + (span * index) / Math.max(1, count))))
+    .filter((value) => !met(value) && drawable(value))
+    .sort((a, b) => Math.abs(b - target) - Math.abs(a - target));
+  return others[0] ?? preferred[0];
+}
+
+/**
+ * `opensOnBoard`: whether a number task without a start opens on the board as it is (OLL web runtime, activatePractice):
+ * the number where the lesson ends, or where the task before it on the number left it. Generated lessons
+ * (`construction_rules: "explicit-v1"`) give every number task a practice start (addTask), which opens it on the number's
+ * starting value: there that value is where the task opens, and the only one checked.
+ */
+function resolveMetNumberTargets(plan: LessonPlan, opensOnBoard: boolean): void {
   const lineNumbers = new Set<number>();
   // Where each number's line is first drawn, so the number can move there as the line appears.
   const lineCreations = new Map<number, { moment: LessonPlan["sections"][number]["moments"][number]; isStart: boolean }>();
@@ -531,6 +589,8 @@ function resolveMetNumberTargets(plan: LessonPlan): void {
   const lastMoment = plan.sections.at(-1)?.moments.at(-1);
   // One return per number, however many of its tasks the lesson's end would meet.
   const resetNumbers = new Set<number>();
+  // Each number's last task so far, in the lesson's order (one practice queue per lesson, OLL decision 0038).
+  const before = new Map<number, { value: number; tolerance: number }>();
   // A number's value when the lesson ends: its starting value, then each animation in order.
   const valueAtEnd = (number: number) => {
     let value = plan.numbers![number - 1]!.initial;
@@ -549,45 +609,39 @@ function resolveMetNumberTargets(plan: LessonPlan): void {
       // the value itself: nothing here moves the target or the number.
       if (ownNumbers.has(number)) continue;
       const met = (value: number) => Math.abs(activity.value - value) <= activity.tolerance * (1 + 1e-9);
+      // The value the task opens on: where the task before it on this number was met (the learner stops within that
+      // task's tolerance of its target), else where the lesson ends.
+      const previous = before.get(number);
+      const entryMeets = () => opensOnBoard && (previous
+        ? Math.abs(activity.value - previous.value) <= (activity.tolerance + previous.tolerance) * (1 + 1e-9)
+        : met(valueAtEnd(number)));
       if (!lineNumbers.has(number)) {
         // Other visuals (A3, owner 2026-12-18): the target the model wrote stays. A task met by its number's starting
         // value (Q1: "move m to the vertex, m = 1", m starting at 1) starts its practice away from it instead: the
         // task's own practice start (OLL resolvePhaseStart, values), at 0, else the end of the number's range farther
         // from the target. The lesson's variables never change, so a part already published never sees them change.
         // Before A3 the target itself was moved to an end of the range ("m is -5": another question, a wrong answer).
-        if (met(definition.initial)) {
+        // The task opens on the number's starting value (OLL's own check reads it), or, where it opens on the board, on
+        // the value the lesson or the task before it left (A3 review).
+        if (met(definition.initial) || entryMeets()) {
           const path = `$lessonPlan.sections[${sectionIndex}].student_activities[${activityIndex}]`;
-          const step = definition.student_control?.step;
-          const onSlider = (value: number) => {
-            let reachable = Math.min(definition.max, Math.max(definition.min, value));
-            if (typeof step === "number" && Number.isFinite(step) && step > 0) {
-              reachable = Math.min(definition.max, Math.max(definition.min, definition.min + Math.round((reachable - definition.min) / step) * step));
-            }
-            // Rounded for display, then held inside the range (2π to 12 digits is above 2π; OLL refuses a start
-            // outside the variable's domain).
-            return Math.min(definition.max, Math.max(definition.min, Number(reachable.toPrecision(12))));
-          };
-          const start = [0, ...[definition.min, definition.max].sort((a, b) => Math.abs(b - activity.value) - Math.abs(a - activity.value))]
-            .map(onSlider).find((value) => !met(value));
+          const start = practiceStartAway(plan, number, activity.value, met);
           if (start === undefined) fail("LESSON_PLAN_ACTIVITY", path, "numeric task has no reachable target distinct from the initial value");
           PRACTICE_STARTS.set(activity, start);
         }
+        before.set(number, activity);
         continue;
       }
       const metAtStart = met(definition.initial);
-      if (!metAtStart && !met(valueAtEnd(number))) continue;
+      // A task after another on the number that opens on the board opens where that one was met: it starts away from it
+      // (A3 review).
+      const metAfterTask = previous !== undefined && entryMeets();
+      before.set(number, activity);
+      if (!metAtStart && !met(valueAtEnd(number)) && !metAfterTask) continue;
       const path = `$lessonPlan.sections[${sectionIndex}].student_activities[${activityIndex}]`;
-      const step = definition.student_control?.step;
-      const onSlider = (value: number) => {
-        let reachable = Math.min(definition.max, Math.max(definition.min, value));
-        if (typeof step === "number" && Number.isFinite(step) && step > 0) {
-          reachable = Math.min(definition.max, Math.max(definition.min, definition.min + Math.round((reachable - definition.min) / step) * step));
-        }
-        return Number(reachable.toPrecision(12));
-      };
-      const reset = [0, ...[definition.min, definition.max].sort((a, b) => Math.abs(b - activity.value) - Math.abs(a - activity.value))]
-        .map(onSlider).find((value) => !met(value));
+      const reset = practiceStartAway(plan, number, activity.value, met);
       if (reset === undefined) fail("LESSON_PLAN_ACTIVITY", path, "numeric task has no reachable target distinct from the initial value");
+      if (metAfterTask) PRACTICE_STARTS.set(activity, reset);
       if (metAtStart) {
         const shown = definition.initial;
         definition.initial = reset;
@@ -618,7 +672,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   for (const hooks of PLUGIN_HOOKS) hooks.normalize_plan?.(plan);
   for (const hooks of PLUGIN_HOOKS) hooks.check_plan?.(plan);
   const withoutNumbers = normalizeProgramOwnedNumberRanges(plan);
-  resolveMetNumberTargets(plan);
+  resolveMetNumberTargets(plan, options.construction_rules !== "explicit-v1");
   mergeEquivalentVisualInputs(plan, withoutNumbers);
   for (const [sectionIndex, section] of plan.sections.entries()) for (const moment of section.moments) for (const action of moment.actions) {
     if (action.action !== "create" || action.kind !== "visual") continue;
@@ -1546,10 +1600,14 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   // A card that writes a question mark ("1250 + 870 = ?", "为什么从高位比？") asks, and concludes nothing: the last card
   // without one is the conclusion (9 of 1,315 saved lessons' last cards were such questions, A3 corpus).
   // A last section that writes no card (its practice, or a move on a picture) ends on the last card an earlier one wrote.
+  // Nor does a card with a blank to fill (\square, \Box, □, \underline{\quad}, ___) conclude anything, or one written
+  // as a wrong attempt, a counterexample, a practice or a question (its role; A3 review). The lowering gives every card
+  // it writes the role derivation or explanation, so today the roles are a guard for a plan written another way.
   const conclusion = steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => {
-    const written = action as { do?: string; kind?: string; as?: string; content?: unknown };
+    const written = action as { do?: string; kind?: string; as?: string; role?: string; content?: unknown };
+    const text = JSON.stringify(written.content ?? "");
     return written.do === "write" && typeof written.as === "string" && ["math", "text", "note"].includes(String(written.kind))
-      && !/[?？]/u.test(JSON.stringify(written.content ?? ""));
+      && !NOT_A_CONCLUSION_ROLES.has(String(written.role)) && !/[?？]/u.test(text) && !BLANK.test(text);
   }).at(-1) as { as: string } | undefined;
   if (conclusion && !closeFocus.some((target) => String(target).split("#")[0] === conclusion.as)) {
     closeFocus.push(conclusion.as);

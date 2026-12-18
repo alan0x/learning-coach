@@ -2,7 +2,7 @@
 import { compileMathExpression } from "octos-lesson-language";
 import { recipeDeclares, type LessonPlan, type LessonPlanMathToken, type LessonPlanOutline, type LessonPlanSectionDraft, type LessonPlanVisualContent } from "../lesson-plan.js";
 import { lessonText, lessonTextLanguage } from "../lesson-text.js";
-import { assertRange, fail, mathExpressionToOll, optionalNumber, parameters, safeFunctionExpression } from "../recipe-kit.js";
+import { assertRange, fail, mathExpressionToOll, optionalNumber, parameters, safeFunctionExpression, variableAlias } from "../recipe-kit.js";
 import { implicitSurfaceDomain } from "../scene3d-surfaces.js";
 import type { PluginHooks, RecipeHooks } from "./hooks.js";
 import { figureDeclaredNumbers, figureDegreeUnits, figureNumbers, settleFigure, wireFigureParameters } from "./figure.js";
@@ -373,6 +373,7 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     bound_numbers(content) {
       return [...plotCurveNumbers(content.parameters), ...plotSampleNumbers(content.parameters)];
     },
+    drawable_at: plotDrawableAt,
   },
   function_surface_with_section: { section_range: surfaceSectionRange },
   coordinate_circle: {
@@ -493,6 +494,37 @@ function namesToNumbers(formula: unknown, labels: readonly string[], visualNumbe
  * lessons lost when a retry repeated it. A point the program cannot draw is refused, never dropped: the
  * narration talks about it.
  */
+/**
+ * Whether the plot has a value with lesson number `number` at `value` and the others at their starting values (A3
+ * review): a point the number drags (sample_x_numbers) needs the curve's value at x = value (1/x has none at 0); a curve
+ * the number changes needs a value at one x at least of the plot's range (1/(n1·x) has none with n1 at 0). A plot the
+ * number is not on, or one whose formula cannot be read here, is drawable.
+ */
+function plotDrawableAt(content: LessonPlanVisualContent, plan: LessonPlan, number: number, value: number): boolean {
+  const { expression_tokens: tokens, expression, expressions } = content.parameters ?? {};
+  const drags = plotSampleNumbers(content.parameters).includes(number);
+  const changes = plotCurveNumbers(content.parameters).includes(number);
+  if (!drags && !changes) return true;
+  const values: Record<string, number> = Object.fromEntries((plan.numbers ?? []).map((definition, index) => [variableAlias(index + 1), definition.initial]));
+  values[variableAlias(number)] = value;
+  let curve: (scope: Record<string, number>) => number;
+  try {
+    // The curve a dragged point moves on is the plot's first (compileFunctionPlot).
+    const written = Array.isArray(tokens) ? mathExpressionToOll(tokens as Parameters<typeof mathExpressionToOll>[0])
+      : typeof expression === "string" ? expression : Array.isArray(expressions) ? expressions[0] : undefined;
+    if (typeof written !== "string") return true;
+    curve = compileMathExpression(written, ["x", ...Object.keys(values)]);
+  } catch {
+    return true;
+  }
+  const finite = (x: number) => { try { return Number.isFinite(curve({ ...values, x })); } catch { return false; } };
+  if (drags && !finite(value)) return false;
+  if (!changes) return true;
+  const low = typeof content.parameters?.x_min === "number" ? content.parameters.x_min : -10;
+  const high = typeof content.parameters?.x_max === "number" ? content.parameters.x_max : 10;
+  return Array.from({ length: 41 }, (_unused, index) => low + ((high - low) * index) / 40).some(finite);
+}
+
 /**
  * One piece with no ends is no piecewise function: it is the plain curve its formula draws (A3, owner 2026-12-18: Q1
  * wrote it beside the same formula, with a dragged point, and was refused, "a piecewise function takes no points"). Read

@@ -149,7 +149,8 @@ test("fix 2: a number with no unit is never written into a point's angle on a ci
     const slope = wired(angle, { initial: 0, min: -1, max: 1, label: "斜率 k", unit: "" });
     assert.equal(slope.angle, angle);
     assert.deepEqual(slope.reasons, ["figure_number_meaning_skipped"]);
-    assert.match(slope.details[0], /n1 states no unit, so it is not written there/u);
+    // Named a slope, it is no angle at all (A3 review); the field keeps what the model wrote either way.
+    assert.match(slope.details[0], /it is '斜率 k', not an angle/u);
   }
   // A unitless angle-like number is not wired either: the unit is the fact the program reads.
   assert.equal(wired("40", { initial: 40, min: 0, max: 360, label: "转角 θ", unit: "" }).angle, "40");

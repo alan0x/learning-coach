@@ -2970,6 +2970,22 @@ function lowerModelSectionDraft(
         }
         lowered = { ...lowered, value_mantissa: held.mantissa, value_scale: held.scale };
       }
+      // A target outside its number's range (A3 review: range 0 to 5, target 10) is no task the slider can do: held to the
+      // range it would ask for 10 and check 5. Left out alone, recorded, as an undeclared number is; a card that moves
+      // its numbers by its own rules checks its own targets.
+      const target = lowered as Record<string, unknown>;
+      if (kind === "number_target" && !cardNumbers.has(Number(target.number))
+        && Number.isInteger(target.value_mantissa) && Number.isInteger(target.value_scale)) {
+        const definition = outline.numbers![Number(target.number) - 1]!;
+        const requested = Number(target.value_mantissa) / 10 ** Number(target.value_scale);
+        const [minimum, maximum] = [Number(definition.min), Number(definition.max)];
+        const step = definition.student_control?.step;
+        const margin = Math.max(typeof step === "number" && Number.isFinite(step) && step > 0 ? step / 2 : 0, (maximum - minimum) / 1000, 1e-6) * (1 + 1e-9);
+        if (requested < minimum - margin || requested > maximum + margin) {
+          cardRemovals.push({ kind: "number_interaction_removed", number: Number(target.number), reason: "target_out_of_range", detail: `${itemPath}: the target ${requested} is outside n${String(target.number)}'s range ${minimum} to ${maximum}; the task is left out` });
+          return;
+        }
+      }
       if (kind === "number_target" && lowered.reference !== undefined) {
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);
       }

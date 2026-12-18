@@ -5,6 +5,7 @@
 import { pickComponents, pickComponentsByProtocol, type ComponentScope, type ComponentScores, type ProtocolScope } from "./component-scope.js";
 import { OFFERED_RECIPES, ROUTE_B_OFFERED, ROUTE_B_RETIRES } from "./plugins/index.js";
 import { ROUTE_B_NAMES, routeBDefinition, type RouteBComponent } from "./plugins/route-b.js";
+import { numberNotation, writtenFractions } from "./lesson-plan.js";
 
 /** A route B card the request's own numbers are past: the card draws only up to `limit` (its signature, OLL). */
 export interface BeyondCardRange {
@@ -34,13 +35,13 @@ function denominatorLimit(component: RouteBComponent): number | undefined {
 }
 
 /**
- * The denominators a request writes as fractions: a/b (with / ／ or ⁄, a mixed number's 2 3/15 too) and \frac{a}{b}
- * (\dfrac, \tfrac). Fractions in words (十一分之一, one eleventh) and in pictures are not read.
+ * The denominators a request writes as fractions: a/b (with / ／ or ⁄, a mixed number's 2 3/15 too; one ending a sentence,
+ * "11/111.", too; a date's 2026/12/18 is none, writtenFractions) and \frac{a}{b} (\dfrac, \tfrac). Fractions in words
+ * (十一分之一, one eleventh) and in pictures are not read.
  */
 export function requestDenominators(text: string): number[] {
-  const found: number[] = [];
-  for (const match of text.matchAll(/(?<![\d.])\d+\s*[/／⁄]\s*(\d+)(?![\d.])/gu)) found.push(Number(match[1]));
-  for (const match of text.matchAll(/\\[dt]?frac\s*\{\s*-?\d+\s*\}\s*\{\s*(\d+)\s*\}/gu)) found.push(Number(match[1]));
+  const found = writtenFractions(text).map((fraction) => fraction.denominator);
+  for (const match of numberNotation(text).matchAll(/\\[dt]?frac\s*\{\s*-?\d+\s*\}\s*\{\s*(\d+)\s*\}/gu)) found.push(Number(match[1]));
   return found.filter((denominator) => Number.isFinite(denominator) && denominator > 0);
 }
 
@@ -52,7 +53,9 @@ export function requestDenominators(text: string): number[] {
  */
 export function componentScopeFor(scores: ComponentScores, request?: string): ComponentScope | ProtocolScope {
   if (!ROUTE_B_OFFERED.length) return pickComponents(scores, OFFERED_RECIPES);
-  const largest = Math.max(0, ...requestDenominators(request ?? ""));
+  // A loop, not Math.max(...list): a request with very many fractions must not exceed the call's argument limit.
+  let largest = 0;
+  for (const denominator of requestDenominators(request ?? "")) if (denominator > largest) largest = denominator;
   const beyond: BeyondCardRange[] = ROUTE_B_OFFERED.flatMap((component) => {
     const limit = denominatorLimit(component);
     return limit !== undefined && largest > limit ? [{ line: ROUTE_B_NAMES[component], denominator: largest, limit }] : [];
