@@ -37272,6 +37272,17 @@ function matchLessonPlanCapability(features, offered = LEGACY_CAPABILITY_NAMES) 
   }
   return best.capability;
 }
+function lessonResult(value2) {
+  if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) return void 0;
+  const { kind, line } = value2;
+  if (kind !== "math" && kind !== "text" || typeof line !== "string" || !line.trim() || line.length > LESSON_RESULT_MAX) return void 0;
+  return { kind, line: line.trim() };
+}
+var LESSON_RESULT_MAX = 480;
+function validateCloseResult(close2, path2) {
+  if (close2.result === void 0) return;
+  if (!lessonResult(close2.result)) fail3("LESSON_PLAN_CLOSE", `${path2}.result`, `expected {kind: math or text, line: a non-empty string of at most ${LESSON_RESULT_MAX} characters}`);
+}
 var LessonPlanError = class extends Error {
   code;
   path;
@@ -38079,8 +38090,9 @@ function resolveLessonPlan(value2, options = {}) {
     });
   });
   const close2 = record10(root2.close, "$lessonPlan.close");
-  allowedKeys(close2, ["summary", "focus"], "$lessonPlan.close");
+  allowedKeys(close2, ["summary", "focus", "result"], "$lessonPlan.close");
   nonEmptyString(close2.summary, "$lessonPlan.close.summary", 1200);
+  validateCloseResult(close2, "$lessonPlan.close");
   const closeFocus = array(close2.focus, "$lessonPlan.close.focus");
   if (closeFocus.length === 0) fail3("LESSON_PLAN_CLOSE", "$lessonPlan.close.focus", "close requires focus references");
   closeFocus.forEach((ref, index) => resolveReference(ref, `$lessonPlan.close.focus[${index}]`, rawSections.length + 1, 0));
@@ -38449,8 +38461,9 @@ function validateLessonPlanOutline(value2, expectedRequestParts = 0) {
     }
   }
   const close2 = record10(outline.close, "$lessonPlanOutline.close");
-  allowedKeys(close2, ["summary", "focus"], "$lessonPlanOutline.close");
+  allowedKeys(close2, ["summary", "focus", "result"], "$lessonPlanOutline.close");
   nonEmptyString(close2.summary, "$lessonPlanOutline.close.summary", 1200);
+  validateCloseResult(close2, "$lessonPlanOutline.close");
   const closeFocus = array(close2.focus, "$lessonPlanOutline.close.focus");
   if (closeFocus.length === 0) fail3("LESSON_PLAN_CLOSE", "$lessonPlanOutline.close.focus", "close requires focus references");
   closeFocus.forEach((value3, index) => {
@@ -38509,8 +38522,9 @@ function assembleLessonPlan(outlineValue, draftValues, options = {}) {
     }
   });
   const close2 = record10(outline.close, "$lessonPlanOutline.close");
-  allowedKeys(close2, ["summary", "focus"], "$lessonPlanOutline.close");
+  allowedKeys(close2, ["summary", "focus", "result"], "$lessonPlanOutline.close");
   nonEmptyString(close2.summary, "$lessonPlanOutline.close.summary", 1200);
+  validateCloseResult(close2, "$lessonPlanOutline.close");
   const outlineFocus = array(close2.focus, "$lessonPlanOutline.close.focus");
   if (outlineFocus.length === 0) fail3("LESSON_PLAN_CLOSE", "$lessonPlanOutline.close.focus", "close requires focus references");
   outlineFocus.forEach((value2, index) => {
@@ -56131,6 +56145,11 @@ function standInRows(content) {
 }
 var NOT_A_CONCLUSION_ROLES = /* @__PURE__ */ new Set(["wrong_attempt", "counterexample", "practice", "question"]);
 var BLANK = /\\\\(?:square|Box)(?![A-Za-z])|[□☐▢◻]|\\\\underline\{(?:\s|\\\\q?quad|~)*\}|_{3,}/u;
+function concludesNothing(json) {
+  if (/[?？]/u.test(json)) return "asks";
+  if (BLANK.test(json)) return "blank";
+  return void 0;
+}
 var PRACTICE_STARTS = /* @__PURE__ */ new WeakMap();
 function sliderStop(definition, value2) {
   const step = definition.student_control?.step;
@@ -57045,13 +57064,14 @@ function compileLessonPlan(value2, options = {}) {
   if (hostReferences.length > 0 && !options.board_context) {
     fail2("LESSON_PLAN_BOARD_CONTEXT", "$options.board_context", "host references require board context");
   }
-  const closeFocus = plan.close.focus.map((_item, index) => reference(`$lessonPlan.close.focus[${index}]`));
+  const resultCard = writeLessonResult(plan, steps2, options, (adjustment) => viewAdjustments.push({ section: plan.sections.length, ...adjustment }));
+  const closeFocus = resultCard ? [resultCard] : plan.close.focus.map((_item, index) => reference(`$lessonPlan.close.focus[${index}]`));
   const conclusion = steps2.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => {
     const written2 = action;
     const text8 = JSON.stringify(written2.content ?? "");
-    return written2.do === "write" && typeof written2.as === "string" && ["math", "text", "note"].includes(String(written2.kind)) && !NOT_A_CONCLUSION_ROLES.has(String(written2.role)) && !/[?？]/u.test(text8) && !BLANK.test(text8);
+    return written2.do === "write" && typeof written2.as === "string" && ["math", "text", "note"].includes(String(written2.kind)) && !NOT_A_CONCLUSION_ROLES.has(String(written2.role)) && !concludesNothing(text8);
   }).at(-1);
-  if (conclusion && !closeFocus.some((target) => String(target).split("#")[0] === conclusion.as)) {
+  if (!resultCard && conclusion && !closeFocus.some((target) => String(target).split("#")[0] === conclusion.as)) {
     closeFocus.push(conclusion.as);
   }
   const used = new Set([...JSON.stringify({ steps: steps2.map((step) => step.beats.map(({ actions, start }) => ({ actions, start }))), tasks }).matchAll(/\bnumber_(\d{2,})\b/gu)].map((match) => Number(match[1])));
@@ -57125,6 +57145,45 @@ function compileLessonPlan(value2, options = {}) {
     ...cardAddsKept.length ? { card_adds: cardAddsKept } : {},
     ...componentCards.size ? { component_cards: [...componentCards.values()].map((entry) => ({ card: { ...entry.slot }, component: entry.capability, args: structuredClone(entry.card.args), learner_range: routeBLearnerRange(entry.capability, entry.card), facts: routeBCardFacts(entry.card) })) } : {}
   };
+}
+var LESSON_RESULT_ALIAS = "lesson-result";
+function writeLessonResult(plan, steps2, options, adjust) {
+  const result = plan.close.result;
+  const beat = steps2.at(-1)?.beats.at(-1);
+  if (!result || !beat) return void 0;
+  const empty = concludesNothing(JSON.stringify(result.line));
+  if (empty) {
+    adjust({ reason: "result_left_out", detail: `close.result ${empty === "asks" ? "asks a question" : "leaves a blank to fill"} (${JSON.stringify(result.line.slice(0, 80))}), so it is not the lesson's takeaway; the close names its last formula or note` });
+    return void 0;
+  }
+  const content = compilePlainContent(result.kind, result.kind === "math" ? { latex: result.line } : { text: result.line }, options, "$lessonPlan.close.result", adjust);
+  const key = (kind, value2) => `${String(kind)}:${JSON.stringify(value2).replace(/\s+/gu, "")}`;
+  const all2 = steps2.flatMap((step) => step.beats).flatMap((each) => each.actions);
+  const writes = all2.filter((action) => action.do === "write" && typeof action.as === "string");
+  const shown = /* @__PURE__ */ new Map();
+  for (const action of all2) {
+    if (action.do === "write" && typeof action.as === "string") shown.set(action.as, { kind: action.kind, role: action.role, content: action.content });
+    else if (action.do === "revise" && typeof action.target === "string") {
+      const [alias, part] = action.target.split("#");
+      const card = shown.get(alias);
+      if (!card) continue;
+      if (part === void 0) card.content = action.content;
+      else shown.delete(alias);
+    }
+  }
+  const same = [...shown].findLast(([, card]) => !NOT_A_CONCLUSION_ROLES.has(String(card.role)) && key(card.kind, card.content) === key(result.kind, content));
+  if (same) return same[0];
+  const anchor = writes.at(-1)?.as;
+  beat.actions.push({
+    do: "write",
+    as: LESSON_RESULT_ALIAS,
+    kind: result.kind,
+    role: result.kind === "math" ? "derivation" : "explanation",
+    content,
+    place: anchor ? { relation: "below", anchor } : { relation: "new_region", region_role: `section-${pad2(plan.sections.length)}` },
+    when: "after_speech"
+  });
+  return LESSON_RESULT_ALIAS;
 }
 function expressionReferencesVariable(expression, variable) {
   if (typeof expression !== "string") return false;
@@ -57945,9 +58004,16 @@ function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = [], offer
         reusable_items: { type: "array", maxItems: 32, items: modelReusableBoardSchema() }
       }, ["purpose"])
     },
+    // The lesson's result (C1, owner 2026-12-18): stated with the outline, so a lesson whose only section is written with
+    // it states it too; the program writes it as the lesson's last card (the takeaway).
     close: object({
-      summary: string()
-    }, ["summary"])
+      summary: string(),
+      // Flat (89 B as sent; an object of kind and line cost 164 B, past the headroom of the fullest legacy first
+      // requests): its kind, then its one line. The program reads them as close.result {kind, line}. "none" (owner,
+      // 2026-12-18: +7 B) states that the lesson has no single result; its line is empty and no card is written.
+      result_kind: { enum: ["math", "text", "none"] },
+      result: string()
+    }, ["summary", "result_kind", "result"])
   }, ["title", "goals", "approaches", "lead", "insight", ...requestPartCount > 0 ? ["request_coverage"] : [], ...features.length ? ["course_visuals"] : [], "sections", "close"]);
 }
 function coerceLessonPlanOutlineModelNumbers(value2, requestPartCount = 0) {
@@ -58576,10 +58642,12 @@ var ROUTE_B_COMPONENT_LINES = [
   `- course_visuals \u7684 first_drawn_section \u662F\u7B2C\u4E00\u6B21\u753B\u51FA\u8FD9\u4E2A\u753B\u9762\u7684\u8282\uFF0Cuse_sections \u662F\u7528\u5230\u5B83\u7684\u5404\u8282\u3002`
 ];
 var DIRECTOR_OUTLINE_LINE = `- approaches \u5F53\u5B58\u5728\u591A\u79CD\u5408\u7406\u89E3\u6CD5\u6216\u8BB2\u89E3\u601D\u8DEF\u65F6\uFF0C\u5217\u51FA 2\u20133 \u79CD\u5B9E\u8D28\u4E0D\u540C\u7684\u601D\u8DEF\uFF08\u4F8B\u5982\u5E38\u89C4\u8BA1\u7B97\u6CD5\u4E0E\u66F4\u76F4\u63A5\u7684\u76F4\u89C2\u89E3\u6CD5\uFF0C\u4E0D\u8981\u628A\u540C\u4E00\u89E3\u6CD5\u7684\u4E0D\u540C\u6B65\u9AA4\u5F53\u6210\u4E0D\u540C\u601D\u8DEF\uFF1B\u82E5\u786E\u5B9E\u53EA\u6709\u4E00\u79CD\u81EA\u7136\u601D\u8DEF\uFF0C\u53EF\u53EA\u5217\u4E00\u79CD\uFF09\u3002key_step \u7528\u4E00\u53E5\u8BDD\u5199\u51FA\u8BA9\u95EE\u9898\u53D8\u7B80\u5355\u7684\u90A3\u4E00\u6B65\uFF1Bneeds_formula \u8868\u793A\u662F\u5426\u9700\u8981\u4E8B\u5148\u8BB0\u4F4F\u7684\u516C\u5F0F\uFF1Buses_picture \u8868\u793A\u662F\u5426\u4F9D\u9760\u56FE\u6765\u7406\u89E3\u3002lead \u662F\u6BD4\u8F83\u8FD9\u4E9B\u601D\u8DEF\u540E\u9009\u4F5C\u672C\u8BFE\u6700\u9002\u5408\u5B66\u751F\u7406\u89E3\u7684\u5F00\u8BB2\u601D\u8DEF\u7684\u5E8F\u53F7\uFF08\u4ECE 1 \u5F00\u59CB\uFF0C\u4E0D\u8D85\u8FC7\u5B9E\u9645\u6761\u6570\uFF09\u3002insight \u662F\u5F00\u573A\u7528\u4E00\u53E5\u8BDD\u70B9\u660E\u7684\u5173\u952E\u3002\u7B2C\u4E00\u8282\u7684 purpose \u5BF9\u5E94 lead \u6240\u9009\u7684\u601D\u8DEF\u3002`;
+var RESULT_OUTLINE_LINE = `- close.result \u662F\u672C\u8BFE\u6700\u540E\u5F97\u51FA\u7684\u7ED3\u679C\u6216\u7ED3\u8BBA\uFF0C\u4E00\u884C\uFF1Aclose.result_kind \u4E3A math \u65F6\u5B83\u662F LaTeX \u516C\u5F0F\uFF0C\u4E3A text \u65F6\u5B83\u662F\u4E00\u53E5\u8BDD\u3002\u7A0B\u5E8F\u628A\u5B83\u5199\u6210\u9ED1\u677F\u4E0A\u7684\u6700\u540E\u4E00\u5F20\u5361\u7247\uFF0C\u5728\u6700\u540E\u4E00\u8282\u8BB2\u5B8C\u540E\u51FA\u73B0\uFF0C\u4F5C\u4E3A\u672C\u8BFE\u7684\u8981\u70B9\u3002\u672C\u8BFE\u6CA1\u6709\u5355\u4E00\u7684\u6700\u540E\u7ED3\u679C\u65F6\uFF08\u4F8B\u5982\u63A2\u7D22\u6027\u7684\u8BFE\uFF0C\u6216\u8BF7\u6C42\u53EA\u8981\u63D0\u793A\uFF09\uFF0Cclose.result_kind \u4E3A none\uFF0Cclose.result \u4E3A\u7A7A\u5B57\u7B26\u4E32\uFF0C\u7A0B\u5E8F\u4E0D\u5199\u8FD9\u5F20\u5361\u7247\u3002`;
 var DIRECTOR_SECTION_LINE = `- course_and_section.approach \u662F\u672C\u8BFE\u5148\u8BB2\u7684\u601D\u8DEF\uFF0Cinsight \u662F\u8FD9\u9053\u9898\u7684\u5173\u952E\uFF0Cother_approaches \u662F\u5176\u4ED6\u5907\u9009\u601D\u8DEF\u3002`;
 var ROUTE_B_OUTLINE_PROMPT = [
   `\u8BBE\u8BA1\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID \u6216\u81EA\u7531\u5BF9\u8C61\u540D\u3002`,
   DIRECTOR_OUTLINE_LINE,
+  RESULT_OUTLINE_LINE,
   ...ROUTE_B_COMPONENT_LINES,
   `- request_coverage \u4F9D request_parts \u987A\u5E8F\u8986\u76D6\uFF1A\u53EF\u5B9E\u73B0\u5199 teach+\u7AE0\u8282\u3002\u53EA\u662F\u8981\u6C42\u7684\u4E92\u52A8\u6216\u753B\u9762\u5F62\u5F0F\u505A\u4E0D\u5230\uFF08\u5982\u53EF\u81EA\u7531\u62D6\u52A8\u9876\u70B9\u7684\u4EFB\u610F\u4E09\u89D2\u5F62\uFF09\uFF0C\u4F46\u6570\u5B66\u5185\u5BB9\u80FD\u7528\u5DF2\u6709\u753B\u9762\u8BB2\u5BF9\u65F6\uFF0C\u5199 teach \u5E76\u6362\u6210\u53EF\u5B9E\u73B0\u7684\u753B\u9762\uFF0C\u5728\u7B2C\u4E00\u8282\u65C1\u767D\u91CC\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6362\u6210\u4E86\u4EC0\u4E48\uFF1B\u53EA\u6709\u6570\u5B66\u5185\u5BB9\u672C\u8EAB\u65E0\u6CD5\u6B63\u786E\u5448\u73B0\u65F6\u624D\u5199 unsupported\u3001\u7A7A\u7AE0\u8282\u53CA\u539F\u56E0\uFF0C\u7981\u6B62\u9519\u8BEF\u66FF\u4EE3\u3002`,
   `- \u6309\u72EC\u7ACB\u6559\u5B66\u76EE\u6807\u548C\u5B66\u4E60\u8FDB\u7A0B\u5206\u8282\uFF0C\u4E0D\u6309\u4E3B\u9898\u6570\u6216\u753B\u9762\u6570\u5206\u8282\u3002\u6BCF\u8282\u53EA\u627F\u62C5\u4E00\u4E2A\u5B8C\u6210\u540E\u53EF\u9A8C\u8BC1\u7684\u76EE\u6807\uFF1B\u8FDE\u7EED\u63A8\u5BFC\u53CA\u987B\u540C\u6B65\u89C2\u5BDF\u7684\u753B\u9762\u7559\u5728\u540C\u4E00\u8282\u7684\u591A\u4E2A moment\u3002\u7B80\u5355\u95EE\u9898\u80FD\u56F4\u7ED5\u4E00\u4E2A\u76EE\u6807\u8BB2\u6E05\u65F6\u7528 1 \u8282\uFF1B\u82E5\u987B\u5206\u522B\u5EFA\u7ACB\u76F4\u89C9\u3001\u7EA0\u9519\u6216\u89E3\u91CA\u539F\u7406\u3001\u63A8\u5BFC\u6216\u6F14\u793A\u3001\u5E94\u7528\u3001\u68C0\u67E5\u638C\u63E1\u4E2D\u7684\u591A\u4E2A\u76EE\u6807\uFF0C\u62C6\u6210 2\u20134 \u8282\u3002\u4E0D\u8981\u4E3A\u51D1\u8282\u6570\u91CD\u590D\u5F00\u573A\u3001\u5B9A\u4E49\u6216\u603B\u7ED3\uFF0C\u4E5F\u4E0D\u8981\u628A\u672C\u5E94\u72EC\u7ACB\u7684\u63A8\u5BFC\u3001\u5E94\u7528\u548C\u68C0\u67E5\u5168\u585E\u8FDB\u4E00\u8282\u3002\u6BCF\u8282\u90FD\u8981\u5E26\u6765\u65B0\u7684\u4E1C\u897F\uFF1A\u65B0\u7684\u4F8B\u5B50\u3001\u65B0\u7684\u6B65\u9AA4\uFF0C\u6216\u5B66\u751F\u8BFE\u540E\u81EA\u5DF1\u52A8\u624B\uFF1B\u540E\u9762\u7684\u8282\u4E0D\u91CD\u8BB2\u524D\u9762\u5DF2\u7ECF\u5C55\u793A\u8FC7\u7684\u5185\u5BB9\uFF0C\u6CA1\u6709\u65B0\u4E1C\u897F\u7684\u8282\u4E0D\u8981\u89C4\u5212\u3002\u4E3A\u4EC0\u4E48\u987B\u63A8\u5BFC\uFF0C\u600E\u4E48\u7B97\u987B\u6B65\u9AA4\u4E0E\u68C0\u9A8C\uFF0C\u662F\u4EC0\u4E48\u987B\u76F4\u89C9\u4E0E\u8FB9\u754C\u3002\u4E0D\u731C\u5E74\u7EA7\uFF1Bclose \u53EA\u603B\u7ED3\u3002`,
@@ -58642,6 +58710,7 @@ var outlineSystemPrompt = (offered) => offered.some(isRouteBCapability) ? ROUTE_
 var outlineSystemPromptLegacy = (visualsOffered) => [
   `\u8BBE\u8BA1\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID\u3001\u7EC4\u4EF6\u540D\u6216\u81EA\u7531\u5BF9\u8C61\u540D\u3002`,
   DIRECTOR_OUTLINE_LINE,
+  RESULT_OUTLINE_LINE,
   ...visualsOffered ? [
     `- \u9700\u8981\u540C\u6B65\u5BF9\u7167\u7684\u56FE\u590D\u7528\u540C\u4E00\u5171\u4EAB\u6570\u503C\uFF0C\u5E76\u901A\u8FC7 supporting/comparison \u58F0\u660E\u5173\u8054\uFF1B\u4E0D\u8981\u7528\u4E24\u4E2A\u72EC\u7ACB main \u56FE\u8868\u793A\u540C\u4E00\u8054\u52A8\u5173\u7CFB\u3002`,
     `- visual_recipes \u4E3A [features,numbers,purpose]\u3002course_visuals \u9009\u5176\u4E2D features\uFF0C\u53EA\u5217\u5FC5\u8981\u753B\u9762\uFF1B\u540E\u7EED\u590D\u7528\uFF0C\u786E\u9700\u5E76\u6392\u624D\u5EFA comparison\uFF0Csupporting/comparison \u6307\u5411\u8F83\u65E9\u753B\u9762\u3002`,
@@ -58839,6 +58908,24 @@ function pruneModelNulls(value2) {
   return Object.fromEntries(
     Object.entries(value2).filter(([, child]) => child !== null).map(([key, child]) => [key, pruneModelNulls(child)])
   );
+}
+function settleLessonResult(outline) {
+  const close2 = outline.close;
+  if (!close2 || typeof close2 !== "object" || Array.isArray(close2)) return [];
+  const record11 = close2;
+  if (record11.result === void 0) return [];
+  const stated = record11.result;
+  if (stated && typeof stated === "object" && stated.kind === "none") {
+    delete record11.result;
+    return typeof stated.line === "string" && stated.line.trim() ? [{ kind: "result_left_out", reason: "result_kind_none", detail: `close.result_kind is none, so its line ${JSON.stringify(stated.line.trim().slice(0, 80))} is not written; the lesson closes on its last formula or note` }] : [];
+  }
+  const result = lessonResult(record11.result);
+  if (result) {
+    record11.result = result;
+    return [];
+  }
+  delete record11.result;
+  return [{ kind: "result_left_out", reason: "result_unreadable", detail: `close.result is not a non-empty line of at most ${LESSON_RESULT_MAX} characters with result_kind math or text; the lesson closes on its last formula or note` }];
 }
 function settleDirectorFacts(outline) {
   const notes = [];
@@ -59039,6 +59126,10 @@ function lowerModelOutline(value2, requestPartCount, offered, visualsOffered) {
   if (!candidate.close || typeof candidate.close !== "object" || Array.isArray(candidate.close)) return candidate;
   const close2 = { ...candidate.close };
   delete close2.focus;
+  if ("result_kind" in close2 || typeof close2.result === "string") {
+    close2.result = { kind: close2.result_kind, line: close2.result };
+    delete close2.result_kind;
+  }
   const focus = [];
   if (Array.isArray(candidate.course_visuals)) {
     for (let position = candidate.course_visuals.length; position >= 1 && focus.length < 2; position -= 1) {
@@ -61368,7 +61459,9 @@ function prefixSections(outline, drafts, options) {
   const prefixOutline = {
     ...prefixOutlineBase,
     sections: structuredClone(outline.sections.slice(0, sectionCount)),
-    close: { summary: lessonText(options?.language, "\u8BFE\u7A0B\u5185\u5BB9\u4ECD\u5728\u7EE7\u7EED\u751F\u6210\u3002"), focus: [focus] }
+    // The result is written at the end of the last section, so a part holds it from the first part that holds that
+    // section on: a published Step never changes later (C1).
+    close: { summary: lessonText(options?.language, "\u8BFE\u7A0B\u5185\u5BB9\u4ECD\u5728\u7EE7\u7EED\u751F\u6210\u3002"), focus: [focus], ...sectionCount === outline.sections.length && outline.close.result ? { result: structuredClone(outline.close.result) } : {} }
   };
   return normalizeExecutableNumberInteractions(prefixOutline, drafts);
 }
@@ -61455,6 +61548,7 @@ function endOutlineBefore(outline, section, expectedRequestParts) {
   const kept = section - 1;
   const next = structuredClone(outline);
   next.sections = next.sections.slice(0, kept);
+  delete next.close.result;
   if (next.course_visuals) {
     const positionMap = /* @__PURE__ */ new Map();
     next.course_visuals.forEach((visual, index) => {
@@ -61651,7 +61745,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   let directorNotes = [];
   const readOutline = (raw, visualsOffered) => {
     const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered);
-    const notes = lowered && typeof lowered === "object" && !Array.isArray(lowered) ? settleDirectorFacts(lowered) : [];
+    const notes = lowered && typeof lowered === "object" && !Array.isArray(lowered) ? [...settleDirectorFacts(lowered), ...settleLessonResult(lowered)] : [];
     const slot = addFirstSectionSlot(lowered);
     return { outline: validateLessonPlanOutline(lowered, fixedRequestParts.length), slot, notes };
   };
@@ -63343,6 +63437,8 @@ export {
   LESSON_PLAN_VERSION,
   LESSON_PLAN_VISUAL_FEATURES,
   LESSON_PLAN_VISUAL_PARAMETER_NAMES,
+  LESSON_RESULT_ALIAS,
+  LESSON_RESULT_MAX,
   LessonPlanError,
   NO_COMPONENT,
   NO_SCORES_SENT,
@@ -63403,6 +63499,7 @@ export {
   learnerTasksOllRefused,
   lessonPlanFirstRequestSchema,
   lessonPlanPlugins,
+  lessonResult,
   matchLessonPlanCapability,
   mathExpressionToOll,
   modelDecimalWithinRange,

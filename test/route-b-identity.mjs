@@ -131,6 +131,12 @@ export function withoutDirectorFacts(value) {
   if (Array.isArray(value)) return value.map(withoutDirectorFacts);
   if (!value || typeof value !== "object") return value;
   const next = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withoutDirectorFacts(item)]));
+  // C1 (owner 2026-12-18): the close's result, written back as main had it (a close of its summary alone).
+  if (next.properties?.summary && next.properties?.result && Array.isArray(next.required)) {
+    const { result: _result, result_kind: _kind, ...rest } = next.properties;
+    next.properties = rest;
+    next.required = next.required.filter((key) => key !== "result" && key !== "result_kind");
+  }
   if (!next.properties?.goals || !next.properties?.approaches) return next;
   next.properties = Object.fromEntries(Object.entries(next.properties).flatMap(([key, item]) => (
     key === "approaches" ? [["teaching_strategies", { type: "array", items: { type: "string" } }]] : key === "lead" || key === "insight" ? [] : [[key, item]])));
@@ -140,12 +146,18 @@ export function withoutDirectorFacts(value) {
 
 /** A request's system prompt and prompt without M4's two lines and its forwarded facts (\`directorContext\`). */
 const withoutDirectorLines = (text) => text.split("\n").filter((line) => !line.startsWith("- approaches 当存在多种合理解法或讲解思路时，")
+  && !line.startsWith("- close.result 是本课最后得出的结果或结论，")
   && !line.startsWith("- course_and_section.approach 是本课先讲的思路，")).join("\n");
 const withoutDirectorContext = (prompt) => {
   const parsed = typeof prompt === "string" ? JSON.parse(prompt) : structuredClone(prompt);
   if (parsed?.course_and_section) for (const key of ["approach", "insight", "other_approaches"]) delete parsed.course_and_section[key];
   return typeof prompt === "string" ? JSON.stringify(parsed) : parsed;
 };
+
+/** Steps without C1's result card (`lesson-result`). */
+const withoutResultCard = (steps) => (Array.isArray(steps) ? steps.map((step) => ({
+  ...step, beats: step.beats.map((beat) => ({ ...beat, actions: beat.actions.filter((action) => action.as !== "lesson-result") })),
+})) : steps);
 
 /** The digests, from one build's API and its scenario runner (test/route-b-scenarios.mjs of the same build). */
 const identity = (schema) => schema;
@@ -164,7 +176,8 @@ export function schemaIdentityDigests(api, scenarios, normalize = identity) {
     calls: row.calls.join(","), error: row.error?.message ?? null, rejected: row.rejected.length,
     requests: row.requests.map((request) => sha(normalize === identity ? [request.system, request.prompt, request.schema]
       : [withoutDirectorLines(request.system), withoutSetsLine(withoutDirectorContext(request.prompt)), normalize(request.schema)])).join(","),
-    lesson: sha(row.final_steps ?? null),
+    // C1: the result card the program writes from the close's result, taken out as main had no such card.
+    lesson: sha(normalize === identity ? row.final_steps ?? null : withoutResultCard(row.final_steps ?? null)),
   }]));
   return { first_requests: firstRequests, visual_parameters: visualParameters, guides, schema_properties: properties, lessons };
 }

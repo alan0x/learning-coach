@@ -517,6 +517,15 @@ function standInRows(content: LessonPlanVisualContent): string[] {
 const NOT_A_CONCLUSION_ROLES = new Set(["wrong_attempt", "counterexample", "practice", "question"]);
 /** A blank to fill, as a card writes one (in its JSON text: a backslash is written twice). */
 const BLANK = /\\\\(?:square|Box)(?![A-Za-z])|[□☐▢◻]|\\\\underline\{(?:\s|\\\\q?quad|~)*\}|_{3,}/u;
+/**
+ * Whether a card's content (as JSON) concludes nothing (A3): it asks (a question mark) or leaves a blank to fill.
+ * Shared by the close's conclusion (A3) and the stated result (C1).
+ */
+function concludesNothing(json: string): "asks" | "blank" | undefined {
+  if (/[?？]/u.test(json)) return "asks";
+  if (BLANK.test(json)) return "blank";
+  return undefined;
+}
 
 /** A number task's practice start, where the value it would open on already meets the target (resolveMetNumberTargets). */
 const PRACTICE_STARTS = new WeakMap<object, number>();
@@ -1597,7 +1606,14 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   if (hostReferences.length > 0 && !options.board_context) {
     fail("LESSON_PLAN_BOARD_CONTEXT", "$options.board_context", "host references require board context");
   }
-  const closeFocus = plan.close.focus.map((_item, index) => reference(`$lessonPlan.close.focus[${index}]`));
+  // The lesson's result (C1, owner 2026-12-18): the line the outline states is the lesson's last card, written in its
+  // last section's last moment after the speech, below the last card the lesson wrote, and the one card the close names
+  // (the takeaway: B1 marks it, OLL's close frames it). A card the lesson already wrote with the same content is that
+  // card: it is named, and nothing is written twice. Without a result the close is as before (below).
+  const resultCard = writeLessonResult(plan, steps, options, (adjustment) => viewAdjustments.push({ section: plan.sections.length, ...adjustment }));
+  // Practice keeps the anchor the lesson states (owner, 2026-12-18): where the result card lands under the same card as
+  // practice, the player orders the result above that practice (Learn's layout), not this compiler.
+  const closeFocus = resultCard ? [resultCard] : plan.close.focus.map((_item, index) => reference(`$lessonPlan.close.focus[${index}]`));
   // The lesson's conclusion is among what its close names (A3, owner 2026-12-18): the last formula, text or note the
   // lesson writes, the card the class ends on. The outline's close names only pictures and slots, so a conclusion
   // the section writes as its own card (Q2's "4", Q3's k_max = 4/3, Q4's 1/11 < 11/111) was never the close's, and the
@@ -1613,9 +1629,9 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     const written = action as { do?: string; kind?: string; as?: string; role?: string; content?: unknown };
     const text = JSON.stringify(written.content ?? "");
     return written.do === "write" && typeof written.as === "string" && ["math", "text", "note"].includes(String(written.kind))
-      && !NOT_A_CONCLUSION_ROLES.has(String(written.role)) && !/[?？]/u.test(text) && !BLANK.test(text);
+      && !NOT_A_CONCLUSION_ROLES.has(String(written.role)) && !concludesNothing(text);
   }).at(-1) as { as: string } | undefined;
-  if (conclusion && !closeFocus.some((target) => String(target).split("#")[0] === conclusion.as)) {
+  if (!resultCard && conclusion && !closeFocus.some((target) => String(target).split("#")[0] === conclusion.as)) {
     closeFocus.push(conclusion.as);
   }
   // A lesson number is declared only once the lesson uses it: a picture binds it, a move or a replay names it, a task
@@ -1687,6 +1703,62 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     ...(cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {}), ...(withoutNumbers.size ? { pictures_without_numbers: [...withoutNumbers.values()] } : {}), ...(cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {}),
     ...(cardAddsKept.length ? { card_adds: cardAddsKept } : {}),
     ...(componentCards.size ? { component_cards: [...componentCards.values()].map((entry) => ({ card: { ...entry.slot }, component: entry.capability, args: structuredClone(entry.card.args), learner_range: routeBLearnerRange(entry.capability, entry.card), facts: routeBCardFacts(entry.card) })) } : {}) };
+}
+
+/** The alias of the result card (C1). */
+export const LESSON_RESULT_ALIAS = "lesson-result";
+
+/**
+ * Writes the plan's stated result (`close.result`) as the lesson's last card and returns the card the close names, or
+ * undefined when the plan states none. The card is the model's own line: math through the board's formula settling
+ * (`compilePlainContent`), text as written. A write already in the lesson with the same kind and content (spacing aside)
+ * is named instead of a second copy.
+ */
+function writeLessonResult(
+  plan: LessonPlan,
+  steps: AuthoringLesson["steps"],
+  options: CompileLessonPlanOptions,
+  adjust: (adjustment: { reason: string; detail: string }) => void,
+): string | undefined {
+  const result = plan.close.result;
+  const beat = steps.at(-1)?.beats.at(-1);
+  if (!result || !beat) return undefined;
+  // A result that asks or leaves a blank to fill concludes nothing (A3's safeguard): it is left out, recorded, and the
+  // close is as without one (owner, 2026-12-18). No retry: the rest of the lesson stands.
+  const empty = concludesNothing(JSON.stringify(result.line));
+  if (empty) {
+    adjust({ reason: "result_left_out", detail: `close.result ${empty === "asks" ? "asks a question" : "leaves a blank to fill"} (${JSON.stringify(result.line.slice(0, 80))}), so it is not the lesson's takeaway; the close names its last formula or note` });
+    return undefined;
+  }
+  const content = compilePlainContent(result.kind, result.kind === "math" ? { latex: result.line } : { text: result.line }, options, "$lessonPlan.close.result", adjust);
+  const key = (kind: unknown, value: unknown) => `${String(kind)}:${JSON.stringify(value).replace(/\s+/gu, "")}`;
+  const all = steps.flatMap((step) => step.beats).flatMap((each) => each.actions) as Array<AuthoringAction & { as?: string; target?: unknown; kind?: string; role?: string; content?: unknown }>;
+  const writes = all.filter((action) => action.do === "write" && typeof action.as === "string") as Array<AuthoringAction & { as: string; kind?: string; role?: string; content?: unknown }>;
+  // Each card as it is last shown: a revise replaces its content; a revise of one part of it leaves its content unknown.
+  // A card written as a wrong attempt, a counterexample, a practice or a question is never the result (A3's roles).
+  const shown = new Map<string, { kind?: string; role?: string; content?: unknown }>();
+  for (const action of all) {
+    if (action.do === "write" && typeof action.as === "string") shown.set(action.as, { kind: action.kind, role: action.role, content: action.content });
+    else if (action.do === "revise" && typeof action.target === "string") {
+      const [alias, part] = action.target.split("#");
+      const card = shown.get(alias!);
+      if (!card) continue;
+      if (part === undefined) card.content = action.content; else shown.delete(alias!);
+    }
+  }
+  const same = [...shown].findLast(([, card]) => !NOT_A_CONCLUSION_ROLES.has(String(card.role)) && key(card.kind, card.content) === key(result.kind, content));
+  if (same) return same[0];
+  const anchor = writes.at(-1)?.as;
+  beat.actions.push({
+    do: "write",
+    as: LESSON_RESULT_ALIAS,
+    kind: result.kind,
+    role: result.kind === "math" ? "derivation" : "explanation",
+    content,
+    place: anchor ? { relation: "below", anchor } : { relation: "new_region", region_role: `section-${pad(plan.sections.length)}` },
+    when: "after_speech",
+  } as AuthoringAction);
+  return LESSON_RESULT_ALIAS;
 }
 
 function expressionReferencesVariable(expression: unknown, variable: string): boolean {
