@@ -216,6 +216,22 @@ test("fix 3: a request's denominators past what a fraction card draws leave that
     assert.equal(scope.picked[0].component, "math/fraction_strips@1", String(request));
     assert.equal(scope.beyond_card_range, undefined);
   }
+  // The pick is the one without the request, less the cards past their range: never a card it would not offer. Strips
+  // alone on top (Q4's shape: the next route B line under the floor, a legacy line at 0.01) leave the board.
+  const table = [
+    { scores: { fraction_strips: 0.88, number_line_points: 0.07, place_value_compare: 0.01, ratio_table: 0.01, none: 0.01 }, picked: [] },
+    { scores: { fraction_strips: 0.9, fraction_parts: 0.6, number_line_points: 0.5, none: 0.05 }, picked: ["math/number_line_points@1"] },
+    { scores: { number_line_points: 0.8, fraction_strips: 0.5, ratio_table: 0.3, none: 0.05 }, picked: ["math/number_line_points@1", "math/ratio_table@1"] },
+    { scores: { place_value_compare: 0.7, fraction_strips: 0.2, none: 0.05 }, picked: ["place_value_compare"] },
+  ];
+  for (const { scores: row, picked } of table) {
+    const without = api.componentScopeFor(row).picked.map(({ component }) => component);
+    const scope = api.componentScopeFor(row, "比较 1/11 和 11/111 的大小");
+    const got = scope.picked.map(({ component }) => component);
+    assert.deepEqual(got, picked, JSON.stringify(row));
+    assert.ok(got.every((component) => without.includes(component)), JSON.stringify(row));
+    if (!got.length) assert.equal(scope.protocol, "none");
+  }
   assert.deepEqual(api.requestDenominators("1/11, 11/111, \\dfrac{2}{3}, 3⁄20 and 2 5/14"), [11, 111, 20, 14, 3]);
 });
 
@@ -345,4 +361,34 @@ test("fix 1: a plot's parameters asked for alone: one unbounded piece, the plot'
   { on_program_adjustment: (event) => adjustments.push(`${event.kind}/${event.reason}`) });
   assert.deepEqual(calls, ["bootstrap", "visual_parameters 1", "section 2", "section 3"]);
   assert.ok(adjustments.includes("plot_view_adjusted/single_piece_read_as_formula"), adjustments.join(", "));
+});
+
+test("fix 1: a fixed point {x, y} written in the section re-ask is read through the anyOf as numbers", async () => {
+  // The first reply mixes a point (refused); the re-ask writes a fixed point, as model decimals, on a curve n1 shifts.
+  const mixed = plotReply({ formula: "x^2 + n1", xLabel: "x", points: [{ x: decimal(1), y: decimal(1), slider: "n1" }], numbers: [[0, -3, 3, "c"]], animations: [[1, 2]] });
+  const first = JSON.parse(mixed).course.first_section;
+  const reask = {
+    moments: first.moments.map(({ visual_creates, ...moment }) => moment),
+    course_visual_creates: { visual_1: { moment: 1, content: { parameters: { formulas: ["x^2 + n1"], x_label: "x", points: [{ x: { mantissa: 15, scale: 1 }, y: { mantissa: 225, scale: 2 }, label: "P" }] }, numbers: [1] } } },
+    reusable_board_creates: { item_1: { moment: 1, content: { latex: "f(x)" } } },
+  };
+  const rejected = []; let lesson; let schema;
+  class Stop extends Error {}
+  try {
+    await generateLessonPlanWithModel(async (request) => {
+      if (request.label === "lesson-plan-bootstrap") return mixed;
+      if (request.section === 1 && request.part === "section") { schema = request.response_schema; return JSON.stringify(reask); }
+      throw new Stop();
+    }, { turn_id: "a3-fixed", learner_request: "抛物线上下平移。", language: "zh-CN", input_modality: "text", request_source: "self_contained" },
+    { on_playable_prefix: ({ compiled }) => { lesson ??= compiled.lesson; throw new Stop(); },
+      on_rejected_part: (part) => rejected.push(`${part.error.code} ${part.error.message}`) });
+  } catch (error) { if (!(error instanceof Stop)) rejected.push(error.message); }
+  assert.ok(schema, "section 1 was asked again");
+  assert.ok(rejected[0]?.startsWith("LESSON_PLAN_POINT"), rejected.join(" | "));
+  assert.ok(lesson, rejected.join(" | "));
+  // The re-ask offered the point choice, and the fixed point came through it as numbers, its y following the curve.
+  assert.ok([...nodes(schema)].some((node) => Array.isArray(node.anyOf) && node.anyOf.some((branch) => branch?.properties?.slider)));
+  const plot = plotOf(lesson);
+  assert.deepEqual(plot.points.map(({ x, y, label }) => ({ x, y, label })), [{ x: 1.5, y: 2.25, label: "P" }]);
+  assert.ok(plot.bindings.some((binding) => binding.target.endsWith(".y") && binding.expression.includes("number_01")));
 });

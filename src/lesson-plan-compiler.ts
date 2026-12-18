@@ -1539,13 +1539,14 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   }
   const closeFocus = plan.close.focus.map((_item, index) => reference(`$lessonPlan.close.focus[${index}]`));
   // The lesson's conclusion is among what its close names (A3, owner 2026-12-18): the last formula, text or note the
-  // last section writes, the card the class ends on. The outline's close names only pictures and slots, so a conclusion
+  // lesson writes, the card the class ends on. The outline's close names only pictures and slots, so a conclusion
   // the section writes as its own card (Q2's "4", Q3's k_max = 4/3, Q4's 1/11 < 11/111) was never the close's, and the
   // stage never marked it as the lesson's takeaway (B1). Added after the outline's own. The close is the program's own
   // (lowering builds its focus; the model writes none), so this is no change to the reply, and is not recorded.
   // A card that writes a question mark ("1250 + 870 = ?", "为什么从高位比？") asks, and concludes nothing: the last card
   // without one is the conclusion (9 of 1,315 saved lessons' last cards were such questions, A3 corpus).
-  const conclusion = steps.at(-1)?.beats.flatMap((beat) => beat.actions).filter((action) => {
+  // A last section that writes no card (its practice, or a move on a picture) ends on the last card an earlier one wrote.
+  const conclusion = steps.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => {
     const written = action as { do?: string; kind?: string; as?: string; content?: unknown };
     return written.do === "write" && typeof written.as === "string" && ["math", "text", "note"].includes(String(written.kind))
       && !/[?？]/u.test(JSON.stringify(written.content ?? ""));

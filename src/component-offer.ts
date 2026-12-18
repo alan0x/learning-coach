@@ -58,12 +58,16 @@ export function componentScopeFor(scores: ComponentScores, request?: string): Co
     return limit !== undefined && largest > limit ? [{ line: ROUTE_B_NAMES[component], denominator: largest, limit }] : [];
   });
   const beyondLines = new Set(beyond.map(({ line }) => line));
+  // Ranked with every card present, as without the request: a card past its range only leaves the pick, so nothing
+  // else is offered that would not be (A3 review: ranking without it let a 0.01 legacy line win Q4's offer). With no
+  // card left, the lesson is written on the board, as the picker's "none" is.
   const scope = pickComponentsByProtocol(
     scores,
     // The recipes route B retires (Phase 2B-5) are not offered beside it, even for a score an old score set gives them.
     { name: "legacy", components: OFFERED_RECIPES.filter((component) => !(ROUTE_B_RETIRES as readonly string[]).includes(component)).map((component) => ({ component, line: component })) },
-    { name: "route_b", components: ROUTE_B_OFFERED.filter((component) => !beyondLines.has(ROUTE_B_NAMES[component])).map((component) => ({ component, line: ROUTE_B_NAMES[component] })) },
+    { name: "route_b", components: ROUTE_B_OFFERED.map((component) => ({ component, line: ROUTE_B_NAMES[component] })) },
   );
   if (!beyond.length) return scope;
-  return { ...scope, ignored_not_offered: scope.ignored_not_offered.filter((line) => !beyondLines.has(line)), beyond_card_range: beyond };
+  const picked = scope.picked.filter(({ component }) => !beyondLines.has(ROUTE_B_NAMES[component as RouteBComponent] ?? component));
+  return { ...scope, picked, ...(picked.length ? {} : { protocol: "none" as const }), beyond_card_range: beyond };
 }

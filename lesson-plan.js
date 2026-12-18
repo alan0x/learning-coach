@@ -56935,7 +56935,7 @@ function compileLessonPlan(value2, options = {}) {
     fail2("LESSON_PLAN_BOARD_CONTEXT", "$options.board_context", "host references require board context");
   }
   const closeFocus = plan.close.focus.map((_item, index) => reference(`$lessonPlan.close.focus[${index}]`));
-  const conclusion = steps2.at(-1)?.beats.flatMap((beat) => beat.actions).filter((action) => {
+  const conclusion = steps2.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => {
     const written2 = action;
     return written2.do === "write" && typeof written2.as === "string" && ["math", "text", "note"].includes(String(written2.kind)) && !/[?？]/u.test(JSON.stringify(written2.content ?? ""));
   }).at(-1);
@@ -63159,10 +63159,11 @@ function componentScopeFor(scores, request) {
     scores,
     // The recipes route B retires (Phase 2B-5) are not offered beside it, even for a score an old score set gives them.
     { name: "legacy", components: OFFERED_RECIPES.filter((component) => !ROUTE_B_RETIRES.includes(component)).map((component) => ({ component, line: component })) },
-    { name: "route_b", components: ROUTE_B_OFFERED.filter((component) => !beyondLines.has(ROUTE_B_NAMES[component])).map((component) => ({ component, line: ROUTE_B_NAMES[component] })) }
+    { name: "route_b", components: ROUTE_B_OFFERED.map((component) => ({ component, line: ROUTE_B_NAMES[component] })) }
   );
   if (!beyond.length) return scope;
-  return { ...scope, ignored_not_offered: scope.ignored_not_offered.filter((line) => !beyondLines.has(line)), beyond_card_range: beyond };
+  const picked = scope.picked.filter(({ component }) => !beyondLines.has(ROUTE_B_NAMES[component] ?? component));
+  return { ...scope, picked, ...picked.length ? {} : { protocol: "none" }, beyond_card_range: beyond };
 }
 
 // src/raw-reply.ts
