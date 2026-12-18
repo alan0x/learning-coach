@@ -1131,11 +1131,12 @@ function componentOpeningSchema(capability: unknown, without: readonly string[] 
 /**
  * A3 (owner, 2026-12-18): in a section's own request (and its re-asks), a plot's point is one of the two things it can
  * be, a fixed point {x, y} or a point dragged by a lesson number {slider}, each with its own fields required, so a reply
- * cannot write both in one point (Q1: {x, y, slider} three times, each refused). The first request keeps the one object
+ * cannot write both in one point (Q1: {x, y, slider} twice, each refused), and the slider is one of the section's own
+ * numbers by name (n1, n2…; Q1 also wrote the label "m"). The first request keeps the one object
  * it has always had, byte for byte: its size is what every offer's budget is measured on. Every function_plot `points`
  * entry in the schema is replaced; nothing else changes.
  */
-function strictPlotPoints(schema: LessonPlanJsonSchema): LessonPlanJsonSchema {
+function strictPlotPoints(schema: LessonPlanJsonSchema, numberNames: readonly string[]): LessonPlanJsonSchema {
   const isPlotPoint = (node: Record<string, unknown>) => {
     const properties = node.properties as Record<string, unknown> | undefined;
     return node.type === "object" && node.additionalProperties === false && properties !== undefined
@@ -1147,10 +1148,11 @@ function strictPlotPoints(schema: LessonPlanJsonSchema): LessonPlanJsonSchema {
     const record = node as Record<string, unknown>;
     if (isPlotPoint(record)) {
       const properties = record.properties as Record<string, unknown>;
-      return { anyOf: [
-        object({ x: properties.x, y: properties.y, label: properties.label }, ["x", "y"]),
-        object({ slider: properties.slider, label: properties.label }, ["slider"]),
-      ] };
+      const fixed = object({ x: properties.x, y: properties.y, label: properties.label }, ["x", "y"]);
+      // A dragged point's slider is one of the numbers this section may move, by name (Q1's third re-ask wrote "m", the
+      // number's label). With none, a point here can only be fixed.
+      if (!numberNames.length) return fixed;
+      return { anyOf: [fixed, object({ slider: { enum: [...numberNames] }, label: properties.label }, ["slider"])] };
     }
     return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, visit(value)]));
   };
@@ -1166,6 +1168,8 @@ export function buildLessonPlanSectionDraftJsonSchema(
   /** The cards a card practice may name (`card_activities`); the outline's practice cards when not given. */
   cardPositions?: number[],
 ): LessonPlanJsonSchema {
+  const numberCount = outlineShape(outlineValue).numbers?.length ?? 0;
+  const movable = allowedNumberIndexes ?? Array.from({ length: numberCount }, (_unused, index) => index + 1);
   return vertexCompatible(strictPlotPoints(lessonPlanSectionDraftShapeJsonSchema(
     outlineValue,
     sectionIndex,
@@ -1173,7 +1177,7 @@ export function buildLessonPlanSectionDraftJsonSchema(
     allowedNumberIndexes,
     taskNumberIndexes,
     cardPositions,
-  )));
+  ), [...new Set(movable)].sort((left, right) => left - right).map((index) => `n${index}`)));
 }
 
 function lessonPlanSectionDraftShapeJsonSchema(

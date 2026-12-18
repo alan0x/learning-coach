@@ -1727,8 +1727,9 @@ export function validateTypedQuestion(activity: Record<string, unknown>, path: s
  * closing bracket or the end of the sentence). Q4: "（即 30/190 的分母 190）" with answer 190; "（请填分数，如 1/5）" with
  * answer 1/5. Whole numbers and decimals compare by value (3.20 is 3.2); a fraction by how it is written (6/8 is not
  * 3/4, which a question may ask to simplify to); a mixed number by its whole part and fraction. A number the question
- * itself names elsewhere ("Which is larger, 0.45 or 0.5?") is not an example, and is not read. Returns the clause, or
- * undefined. Measured on the 2,145 saved typed questions: 7 found, each writing its answer as the example.
+ * itself names elsewhere ("Which is larger, 0.45 or 0.5?") is not an example, and is not read; 如 and 即 count only where a
+ * number follows them (如图, 如果, 立即, 即可 are words). Returns the clause, or undefined. Measured on the 2,145 saved
+ * typed questions: 7 found, each writing its answer as the example.
  */
 export function answerShownInPrompt(prompt: string, answer: string): string | undefined {
   const written = answer.trim();
@@ -1736,7 +1737,8 @@ export function answerShownInPrompt(prompt: string, answer: string): string | un
   const mixed = /^(-?\d+)\s+(\d+)\s*\/\s*(\d+)$/u.exec(written);
   const plain = /^-?\d+(?:\.\d+)?$/u.test(written) ? Number(written) : undefined;
   if (!fraction && !mixed && plain === undefined) return undefined;
-  const marker = /(?:例如|比如|譬如|也就是|即|如(?![果何此今同下上前])|e\.g\.|for example|such as|i\.e\.)/giu;
+  // 如 and 即 are markers only where a number follows them ("如 1/5", "如：2", "即 30/190"); 如图, 如果, 立即, 即可 are not.
+  const marker = /(?:例如|比如|譬如|也就是|(?<![立随旋])即(?=\s*[：:]?\s*-?\d)|如(?=\s*[：:]?\s*-?\d)|e\.g\.|for example|such as|i\.e\.)/giu;
   const end = /[）)\]】。？?！!；;]|\.(?:\s|$)/u;
   const token = /(?<![\d.])(-?\d+(?:\.\d+)?)(?:\s+(\d+))?(?:\s*\/\s*(\d+))?(?![\d.])/gu;
   for (const found of prompt.matchAll(marker)) {
@@ -1748,8 +1750,8 @@ export function answerShownInPrompt(prompt: string, answer: string): string | un
         ? second !== undefined && denominator !== undefined && Number(first) === Number(mixed[1]) && Number(second) === Number(mixed[2]) && Number(denominator) === Number(mixed[3])
         : fraction
           ? second === undefined && denominator !== undefined && Number(first) === Number(fraction[1]) && Number(denominator) === Number(fraction[2])
-          // A whole number or decimal: alone, or as a part of a fraction written there (Q4's "30/190" and "190").
-          : [first, second, denominator].some((part) => part !== undefined && Number(part) === plain);
+          // A whole number or decimal: written alone (Q4's "190"), never as a part of a fraction ("such as 1/2" is no 2).
+          : second === undefined && denominator === undefined && Number(first) === plain;
       if (shown) return `${found[0]}${clause}`.trim();
     }
   }

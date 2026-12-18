@@ -36,7 +36,7 @@ const plotReply = ({ formula, marks, pieces, numbers = [], moments, language }) 
   return JSON.stringify(reply);
 };
 
-const generate = async (reply, prompt = "画出函数图像并标出关键点。", language = "zh-CN") => {
+const generate = async (reply, prompt = "画出函数图像并标出关键点。", language = "zh-CN", adjustments = []) => {
   const requests = [];
   const rejected = [];
   let lesson;
@@ -49,6 +49,7 @@ const generate = async (reply, prompt = "画出函数图像并标出关键点。
     }, { turn_id: "marks", learner_request: prompt, language, input_modality: "text", request_source: "self_contained" }, {
       on_playable_prefix: ({ compiled }) => { lesson ??= compiled.lesson; throw new Stop(); },
       on_rejected_part: (part) => rejected.push(`${part.error.code} ${part.error.message}`),
+      on_program_adjustment: (event) => adjustments.push(event),
     });
   } catch (caught) {
     if (!(caught instanceof Stop)) rejected.push(caught.message);
@@ -279,11 +280,16 @@ test("one piece or five, an end not above its start, and an unknown ends code ar
 
 // A3 (owner, 2026-12-18): one piece with no ends, the plot's own formula, is that formula's plain curve: no piecewise
 // function, so nothing to refuse (Q1 wrote it beside a dragged point). One with an end is still refused above.
-test("one unbounded piece equal to the plot's formula is read as that formula", async () => {
-  const { lesson, rejected } = await generate(plotReply({ pieces: [["x^2", null, null, "()"]], moments: [{ say: "抛物线。" }] }));
+test("one unbounded piece equal to the plot's formula is read as that formula, recorded", async () => {
+  const adjustments = [];
+  const { lesson, rejected } = await generate(plotReply({ pieces: [["x^2", null, null, "()"]], moments: [{ say: "抛物线。" }] }), undefined, undefined, adjustments);
   assert.ok(lesson, rejected.join(" | "));
   const parameters = plotContent(lesson);
   assert.equal(parameters.pieces, undefined);
+  const record = adjustments.find((event) => event.reason === "single_piece_read_as_formula");
+  assert.ok(record, JSON.stringify(adjustments));
+  assert.equal(record.kind, "plot_view_adjusted");
+  assert.match(record.detail, /one piece with no ends, "x\^2", is the plot's formula/u);
 });
 
 // Review of #92: a sign read from sampled states (the start, demonstrated states, each slider's ends one at

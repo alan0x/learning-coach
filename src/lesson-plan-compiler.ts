@@ -482,6 +482,31 @@ function compilePlainContent(
  * The plan is the compiler's own copy, so each compile of a growing lesson does this once.
  */
 
+/**
+ * The rows of a route B card that stand in for another fraction (A3): rows with a numerator, a denominator and a label
+ * (fraction_strips' strips, by its signature), whose label writes a fraction a/b of another value than the row's own.
+ * "1/11 (即 11/121)" on 1/11 is its own value; "近似对比 11/111" on 1/10 is not. Only a card with a `reveal` (the comparison
+ * it writes) is read. Each row described; none: [].
+ */
+function standInRows(content: LessonPlanVisualContent): string[] {
+  if (!isRouteBCapability(content.capability)) return [];
+  const signature = routeBDefinition(content.capability).signature as unknown as Array<{ name: string; rows?: { fields?: Array<{ name: string }> } }>;
+  if (!signature.some((parameter) => parameter.name === "reveal")) return [];
+  const rowParameters = signature.filter((parameter) => {
+    const fields = new Set((parameter.rows?.fields ?? []).map((field) => field.name));
+    return fields.has("numerator") && fields.has("denominator") && fields.has("label");
+  }).map((parameter) => parameter.name);
+  const parameters = (content.parameters ?? {}) as Record<string, unknown>;
+  return rowParameters.flatMap((name) => (Array.isArray(parameters[name]) ? parameters[name] as unknown[] : []).flatMap((row, index) => {
+    if (!row || typeof row !== "object") return [];
+    const { numerator, denominator, label } = row as Record<string, unknown>;
+    if (typeof label !== "string" || typeof numerator !== "number" || typeof denominator !== "number" || denominator <= 0) return [];
+    const other = [...label.matchAll(/(?<![\d.])(\d+)\s*[/／⁄]\s*(\d+)(?![\d.])/gu)]
+      .find((match) => Number(match[2]) > 0 && Math.abs(Number(match[1]) / Number(match[2]) - numerator / denominator) > 1e-12);
+    return other ? [`${name}[${index}] is ${numerator}/${denominator}, labelled ${JSON.stringify(label)} (${other[0]})`] : [];
+  }));
+}
+
 /** A number task's practice start, where its number's starting value already meets the target (resolveMetNumberTargets). */
 const PRACTICE_STARTS = new WeakMap<object, number>();
 
@@ -623,6 +648,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   const cardSteps = new Map<CompiledVisual, number>();
   // Component cards (route B trial), by slot: the alias the call is written under and the card as the lesson has set it.
   const componentCards = new Map<string, { slot: { section: number; item: number }; alias: string; capability: RouteBComponent; card: ComponentCardState }>();
+  // Component cards whose comparison is hidden because their rows stand in for other fractions (standInRows), by slot.
+  const hiddenComparisons = new Set<string>();
   // What played on each card, as it plays, and the practices that became tasks: later sections are told these.
   const cardMovesPlayed: NonNullable<CompiledLessonPlan["card_moves"]> = [];
   const cardAddsKept: NonNullable<CompiledLessonPlan["card_adds"]> = [];
@@ -785,6 +812,16 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           const placement = place(item.placement, `${actionPath}.placement`, reference);
           if (item.kind === "visual") {
             const visualContent = item.content as LessonPlanVisualContent;
+            // A card whose rows stand in for other fractions shows no comparison (A3, owner 2026-12-18): a strip labelled
+            // with a fraction of another value than its own ("近似对比 11/111" on a 1/10 strip, Q4) would have the card
+            // write "1/11 < 1/10" as if it were the question's. Its comparison is hidden (reveal off), recorded; the
+            // strips are drawn as written.
+            const standIns = standInRows(visualContent);
+            if (standIns.length) {
+              visualContent.parameters = { ...(visualContent.parameters ?? {}), reveal: false };
+              if (Number.isInteger(item.reusable_item)) hiddenComparisons.add(`${sectionIndex}:${item.reusable_item}`);
+              viewAdjustments.push({ section: sectionIndex, reason: "stand_in_comparison_hidden", detail: `${actionPath}.content.parameters: ${standIns.join("; ")}; the comparison is not written (reveal off)` });
+            }
             const identity = normalizedVisualIdentity(visualContent);
             // A card moved by targets on it (`card_moves`: the times-ten and trade cards) states its own question in every
             // create, and the outline plans each one as its own course visual (its slot): it is always drawn as its own
@@ -952,6 +989,12 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           const entry = componentCards.get(`${item.card.section}:${item.card.item}`);
           if (!entry) {
             viewAdjustments.push({ section: sectionIndex, reason: "set_left_out", detail: `${actionPath}: no component card drawn in section ${item.card.section}, item ${item.card.item}; left out` });
+            leftOut = true;
+            return;
+          }
+          // A card whose comparison was hidden for its stand-in rows (above) does not show it later either.
+          if (item.parameter === "reveal" && hiddenComparisons.has(`${item.card.section}:${item.card.item}`)) {
+            viewAdjustments.push({ section: sectionIndex, reason: "stand_in_comparison_hidden", detail: `${actionPath}: the card's strips stand in for other fractions; its comparison stays hidden, the set is left out` });
             leftOut = true;
             return;
           }
@@ -1507,9 +1550,12 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   // the section writes as its own card (Q2's "4", Q3's k_max = 4/3, Q4's 1/11 < 11/111) was never the close's, and the
   // stage never marked it as the lesson's takeaway (B1). Added after the outline's own. The close is the program's own
   // (lowering builds its focus; the model writes none), so this is no change to the reply, and is not recorded.
+  // A card that writes a question mark ("1250 + 870 = ?", "为什么从高位比？") asks, and concludes nothing: the last card
+  // without one is the conclusion (9 of 1,315 saved lessons' last cards were such questions, A3 corpus).
   const conclusion = steps.at(-1)?.beats.flatMap((beat) => beat.actions).filter((action) => {
-    const written = action as { do?: string; kind?: string; as?: string };
-    return written.do === "write" && typeof written.as === "string" && ["math", "text", "note"].includes(String(written.kind));
+    const written = action as { do?: string; kind?: string; as?: string; content?: unknown };
+    return written.do === "write" && typeof written.as === "string" && ["math", "text", "note"].includes(String(written.kind))
+      && !/[?？]/u.test(JSON.stringify(written.content ?? ""));
   }).at(-1) as { as: string } | undefined;
   if (conclusion && !closeFocus.some((target) => String(target).split("#")[0] === conclusion.as)) {
     closeFocus.push(conclusion.as);

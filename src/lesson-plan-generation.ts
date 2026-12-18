@@ -2687,7 +2687,7 @@ function lowerModelSectionDraft(
           const { parameters, records } = wire(declaring.parameters as Record<string, unknown>, outline.numbers);
           action = { ...action, content: { ...declaring, parameters } };
           for (const record of records) {
-            cardRemovals.push({ kind: "number_declaration", ...(record.number ? { number: record.number } : {}), reason: record.reason, detail: `${entryPath}.content.parameters.${record.detail}` });
+            cardRemovals.push({ kind: record.kind ?? "number_declaration", ...(record.number ? { number: record.number } : {}), reason: record.reason, detail: `${entryPath}.content.parameters.${record.detail}` });
           }
         }
         // A card that takes no lesson numbers (one moved by targets on it) reads none a create writes on it, as the
@@ -5819,6 +5819,13 @@ export async function generateLessonPlanWithModel(
     for (const item of items) {
       if (!item || typeof item !== "object" || Array.isArray(item)) continue;
       const activity = lowerAnswerActivity(item as Record<string, unknown>, card) as unknown as LessonPlanStudentActivity;
+      // As in a section's own questions (dropUncheckedAnswerActivities): a prompt that writes its answer is left out.
+      const shown = activity.kind === "numeric_answer" && typeof activity.prompt === "string" && typeof activity.answer === "string"
+        ? answerShownInPrompt(activity.prompt, activity.answer) : undefined;
+      if (shown !== undefined) {
+        await options.on_program_adjustment?.({ kind: "answer_activity_removed", section: 1, reason: "answer_shown_in_prompt", detail: `the prompt writes the answer ${String((activity as { answer?: unknown }).answer)}: "${shown}"` });
+        continue;
+      }
       const candidate = { ...draft, student_activities: [...(drafts[0]!.student_activities ?? []), activity] };
       try {
         compilePrefix(outline, [candidate], options.compile);

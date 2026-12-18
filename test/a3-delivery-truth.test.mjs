@@ -100,6 +100,8 @@ test("fix 1: a section's own request (Q1's re-asks) takes a point as fixed {x, y
   for (const choice of choices) {
     assert.deepEqual(choice.anyOf.map((branch) => [Object.keys(branch.properties).sort(), [...branch.required].sort(), branch.additionalProperties]),
       [[["label", "x", "y"], ["x", "y"], false], [["label", "slider"], ["slider"], false]]);
+    // The slider is one of the section's numbers by name, never a label ("t", or Q1's "m").
+    assert.deepEqual(choice.anyOf[1].properties.slider, { enum: ["n1"] });
   }
   // No point object with x, y and slider together is left in the re-ask.
   assert.ok(![...nodes(schemas[0])].some((node) => node.properties && "slider" in node.properties && "x" in node.properties));
@@ -123,20 +125,27 @@ const wired = (angle, number) => {
   return { angle: result.parameters.figure.points[2].angle, reasons: result.records.map((record) => record.reason), details: result.records.map((record) => record.detail) };
 };
 
-test("fix 2: a slope with no unit is never written into a point's angle on a circle; the angle the model wrote stays, recorded", () => {
-  // x² + y² = 9, the slope of BQ from B(6, 0): "斜率 k" from -1 to 1 declared as Q's angle, Q written at 40°.
-  const slope = wired("40", { initial: 0, min: -1, max: 1, label: "斜率 k", unit: "" });
-  assert.equal(slope.angle, "40");
-  assert.deepEqual(slope.reasons, ["figure_number_meaning_skipped"]);
-  assert.match(slope.details[0], /n1 states no unit and its range does not hold the angle written there, "40"/u);
+test("fix 2: a number with no unit is never written into a point's angle on a circle, whatever its range; recorded", () => {
+  // x² + y² = 9, the slope of BQ from B(6, 0): "斜率 k" from -1 to 1 declared as Q's angle, Q written at 40°, and at 0°,
+  // a value the slope's range holds.
+  for (const angle of ["40", "0"]) {
+    const slope = wired(angle, { initial: 0, min: -1, max: 1, label: "斜率 k", unit: "" });
+    assert.equal(slope.angle, angle);
+    assert.deepEqual(slope.reasons, ["figure_number_meaning_skipped"]);
+    assert.match(slope.details[0], /n1 states no unit, so it is not written there/u);
+  }
+  // A unitless angle-like number is not wired either: the unit is the fact the program reads.
+  assert.equal(wired("40", { initial: 40, min: 0, max: 360, label: "转角 θ", unit: "" }).angle, "40");
 });
 
-test("fix 2: an angle is still wired when the number says it is one: a degree unit, or no unit and the written angle in its range", () => {
-  assert.equal(wired("40", { initial: 40, min: 0, max: 360, label: "转角 θ", unit: "" }).angle, "n1");
+test("fix 2: an angle is wired when the number's unit is degrees; one in radians is not, as before", () => {
   assert.equal(wired("40", { initial: 40, min: 0, max: 360, label: "θ", unit: "°" }).angle, "n1");
   assert.equal(wired("400", { initial: 40, min: 0, max: 90, label: "θ", unit: "度" }).angle, "n1");
-  // A number in radians is never a figure's degrees, as before.
   assert.deepEqual(wired("40", { initial: 1, min: 0, max: 6.28, label: "θ", unit: "rad" }).reasons, ["figure_number_meaning_skipped"]);
+  // A field the model itself wrote as the number's name is its own, unit or none.
+  const own = api.RECIPE_HOOKS.figure.wire_parameters({ figure: circleFigure("n1") }, [{ initial: 0, min: -1, max: 1, label: "k", unit: "" }]);
+  assert.equal(own.parameters.figure.points[2].angle, "n1");
+  assert.deepEqual(own.records.map((record) => record.reason), ["figure_number_already"]);
 });
 
 // Fix 3a: a typed question whose prompt writes its own answer as the example or a restatement.
@@ -206,4 +215,40 @@ test("fix 4: the last formula or note the last section writes is named in the cl
     assert.equal(focus.at(-1), written.as, name);
     assert.equal(focus.filter((target) => target === written.as).length, 1, name);
   }
+});
+
+test("fix 4: a card that writes a question mark asks and concludes nothing: the close names the last card without one", () => {
+  const plan = structuredClone(completeLessonPlanFixtures.quadratic_translation);
+  const actions = plan.sections.at(-1).moments.at(-1).actions;
+  const placement = { relation: "below", reference: { source: "reusable", section: 1, item: 1 }, gap: "normal" };
+  actions.push({ action: "create", kind: "math", role: "conclusion", content: { latex: "y_{\\max} = 4" }, placement });
+  actions.push({ action: "create", kind: "math", role: "example", content: { latex: "y = (x - 5)^2 + ?" }, placement });
+  const compiled = api.compileAndValidateLessonPlan(plan);
+  const maths = compiled.lesson.steps.at(-1).beats.flatMap((beat) => beat.actions).filter((action) => action.do === "write" && action.kind === "math");
+  const [conclusion, question] = maths.slice(-2);
+  assert.match(question.content.latex, /\?/u);
+  assert.ok(compiled.lesson.close.focus.includes(conclusion.as));
+  assert.ok(!compiled.lesson.close.focus.includes(question.as));
+});
+
+test("fix 3: a one-section lesson's practice request: a question that writes its answer is left out, recorded; the other stays", async () => {
+  const plan = structuredClone(completeLessonPlanFixtures.quadratic_translation);
+  plan.sections = [plan.sections[0]];
+  delete plan.sections[0].student_activities;
+  const drafts = plan.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({ section: index + 1, version: plan.version, moments, student_activities }));
+  const outline = H.stagedOutline(plan, drafts);
+  const adjustments = [];
+  const generated = await generateLessonPlanWithModel(async (request) => {
+    if (request.label === "lesson-plan-bootstrap") return H.bootstrapModelResponse(request, outline, H.bootstrapSectionFromExact(outline, drafts[0]));
+    if (request.part === "practice") return JSON.stringify({ answer_activities: [
+      { prompt: "抛物线 y = (x - 2)² + 1 的顶点横坐标是多少？（填一个数，如 2）", answer: "2", check: "2", hints: ["看括号里减去的数。"] },
+      { prompt: "抛物线 y = (x - 3)² + 1 的顶点横坐标是多少？", answer: "3", check: "3", hints: ["看括号里减去的数。"] },
+    ] });
+    return JSON.stringify(drafts[request.section - 1]);
+  }, { turn_id: "a3-practice", learner_request: "二次函数的顶点", language: "zh-CN" }, { on_program_adjustment: (event) => adjustments.push(event) });
+  const answers = generated.lesson.lesson.tasks.filter((task) => task.completion?.kind === "numeric_answer").map((task) => task.completion.answer);
+  assert.deepEqual(answers, ["3"]);
+  const left = adjustments.find((event) => event.reason === "answer_shown_in_prompt");
+  assert.ok(left, JSON.stringify(adjustments));
+  assert.match(left.detail, /如 2/u);
 });

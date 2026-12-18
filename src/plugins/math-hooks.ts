@@ -228,24 +228,19 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     },
   },
   function_plot: {
+    // A3: one piece with no ends, the plot's own formula, is read as that formula, recorded (settleSinglePiece).
+    wire_parameters: (parameters) => {
+      const settled = { ...parameters };
+      const detail = settleSinglePiece(settled);
+      return { parameters: settled, records: detail ? [{ kind: "plot_view_adjusted" as const, reason: "single_piece_read_as_formula", detail }] : [] };
+    },
     lower_model_parameters(parameters, { numberCount, numberLabels = [], visualNumbers = [] }) {
       // An empty list is none: the model writes `pieces: []` beside a plain formula (6 of 48 trial lessons
       // were refused for it, one call each), and `marks: []` the same way.
       if (Array.isArray(parameters.pieces) && parameters.pieces.length === 0) delete parameters.pieces;
       if (Array.isArray(parameters.marks) && parameters.marks.length === 0) delete parameters.marks;
-      // One piece with no ends is no piecewise function: it is the plain curve its formula draws (A3: Q1 wrote it beside
-      // the same formula, with a dragged point, and was refused). Read as that formula, as an empty list is read as none.
-      if (Array.isArray(parameters.pieces) && parameters.pieces.length === 1) {
-        const piece = parameters.pieces[0] as Record<string, unknown> | undefined;
-        const formulas = Array.isArray(parameters.formulas) ? parameters.formulas : undefined;
-        const same = (left: unknown, right: unknown) => typeof left === "string" && typeof right === "string"
-          && left.replace(/\s+/gu, "") === right.replace(/\s+/gu, "");
-        if (piece && typeof piece === "object" && piece.x_from == null && piece.x_to == null && typeof piece.formula === "string"
-          && (formulas === undefined || (formulas.length === 1 && same(formulas[0], piece.formula)))) {
-          if (formulas === undefined) parameters.formulas = [piece.formula];
-          delete parameters.pieces;
-        }
-      }
+      // One piece with no ends beside the same formula is read as that formula, recorded (wire_parameters, below).
+      settleSinglePiece(parameters);
       const dragged = lowerPoints(parameters, numberCount);
       if (parameters.pieces !== undefined) return lowerPieces(parameters, numberCount);
       const rawFormulas = parameters.formulas !== undefined
@@ -499,6 +494,25 @@ function namesToNumbers(formula: unknown, labels: readonly string[], visualNumbe
  * lessons lost when a retry repeated it. A point the program cannot draw is refused, never dropped: the
  * narration talks about it.
  */
+/**
+ * One piece with no ends is no piecewise function: it is the plain curve its formula draws (A3, owner 2026-12-18: Q1
+ * wrote it beside the same formula, with a dragged point, and was refused, "a piecewise function takes no points"). Read
+ * as that formula, as an empty list is read as none. In place; returns what was done, or undefined when nothing was.
+ * Two or more pieces are a piecewise function, and take no points, as before.
+ */
+function settleSinglePiece(parameters: Record<string, unknown>): string | undefined {
+  if (!Array.isArray(parameters.pieces) || parameters.pieces.length !== 1) return undefined;
+  const piece = parameters.pieces[0] as Record<string, unknown> | undefined;
+  const formulas = Array.isArray(parameters.formulas) ? parameters.formulas : undefined;
+  const same = (left: unknown, right: unknown) => typeof left === "string" && typeof right === "string"
+    && left.replace(/\s+/gu, "") === right.replace(/\s+/gu, "");
+  if (!piece || typeof piece !== "object" || piece.x_from != null || piece.x_to != null || typeof piece.formula !== "string") return undefined;
+  if (formulas !== undefined && !(formulas.length === 1 && same(formulas[0], piece.formula))) return undefined;
+  if (formulas === undefined) parameters.formulas = [piece.formula];
+  delete parameters.pieces;
+  return `pieces: one piece with no ends, ${JSON.stringify(piece.formula)}, is the plot's formula; read as that formula`;
+}
+
 function lowerPoints(parameters: Record<string, unknown>, numberCount: number): boolean {
   // sample_labels is the program's, written only here from the model's point labels.
   delete parameters.sample_labels;

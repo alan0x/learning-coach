@@ -45,7 +45,8 @@ export interface RecipeHooks {
    */
   wire_parameters?(parameters: Record<string, unknown>, numbers: LessonPlan["numbers"]): {
     parameters: Record<string, unknown>;
-    records: Array<{ number?: number; reason: string; detail: string }>;
+    /** `kind`: the record's kind when it is not a number declaration (a plot's one piece read as its formula, A3). */
+    records: Array<{ number?: number; reason: string; detail: string; kind?: "plot_view_adjusted" }>;
   };
   /** Lesson numbers the parameters declare, whether or not each fits: they count as listed for the unused-number record. */
   declared_numbers?(parameters: Record<string, unknown> | undefined): number[];

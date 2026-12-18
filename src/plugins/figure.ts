@@ -115,11 +115,11 @@ export interface FigureWiring {
  * `leaveOut`: entries, by their index, read as if absent (the fallback below); the others keep their own index.
  * - An entry that fits no field is skipped and recorded; nothing is refused: the number names no lesson number, a point
  *   is missing or given another way, the field is declared twice (the first entry stands), an angle's number is not in
- *   degrees, or states no unit and its range does not hold the angle written there (A3), or the figure would use more
- *   lesson numbers than it may.
+ *   degrees or states no unit (A3: the program writes a number into an angle only when its unit says degrees), or the
+ *   figure would use more lesson numbers than it may.
  * Returns a new figure; the model's `lesson_numbers` stay in it as written.
  */
-export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: string; min?: number; max?: number } | undefined> = [], leaveOut: ReadonlySet<number> = new Set()): { figure: Json; wiring: FigureWiring[] } {
+export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: string } | undefined> = [], leaveOut: ReadonlySet<number> = new Set()): { figure: Json; wiring: FigureWiring[] } {
   if (!isRecord(figure) || !Array.isArray(figure.lesson_numbers)) return { figure, wiring: [] };
   const wired: FigureRecord = structuredClone(figure);
   const points = list(wired.points);
@@ -172,18 +172,13 @@ export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: 
         continue;
       }
       if (writes.some((each) => each.key === key)) continue;
-      // The program writes a number into an angle only on a fact that it is that angle (A3, owner 2026-12-18): its unit
-      // is degrees, or, with no unit, the angle written there is one of its values, the starting value the declaration
-      // stands in for. Q3's "斜率 k" (-2 to 2, no unit) was written over P's angle 30 and given "°", so the slope turned
-      // P around A. Otherwise the field keeps what the model wrote, recorded.
+      // The program writes a number into an angle only when the number says it is an angle: its unit is degrees (A3,
+      // owner 2026-12-18: Q3's "斜率 k", -2 to 2 with no unit, was written over P's angle 30 and given "°", so the slope
+      // turned P around A). With no unit the field keeps what the model wrote, recorded; a field the model itself wrote
+      // as the number's name is its own, and stays.
       if (angular && !unit && written !== name) {
-        const value = numeral(written);
-        const holds = value !== undefined && typeof definition.min === "number" && typeof definition.max === "number"
-          && value >= definition.min && value <= definition.max;
-        if (!holds) {
-          pointSkip(`${pointName}'s ${String(entry.is)} is an angle, in degrees; ${name} states no unit and its range does not hold the angle written there, ${JSON.stringify(before ?? null)}, which stays`);
-          continue;
-        }
+        pointSkip(`${pointName}'s ${String(entry.is)} is an angle, in degrees; ${name} states no unit, so it is not written there, and ${pointName} keeps ${JSON.stringify(before ?? null)}`);
+        continue;
       }
       const previousBy = point.by;
       const hadField = Object.hasOwn(point, meaning.field);
