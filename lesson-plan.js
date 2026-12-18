@@ -18548,6 +18548,8 @@ function readWrittenTerms(raw) {
       if ("problem" in number)
         return { problem: how };
       const value2 = number;
+      if (!(Math.abs(value2.value.n / value2.value.d) <= AREA_COEFFICIENT_MAGNITUDE))
+        return { problem: `${how}; each number at most ${AREA_COEFFICIENT_MAGNITUDE.toLocaleString("en-US")}` };
       coefficient2 = rationalOfHeld(value2.value.n / value2.value.d, value2.unit.text);
       unit5 = value2.unit.text;
       if (MIXED2.test(written2))
@@ -24234,7 +24236,7 @@ function closingDollar(value2, start, delimiter) {
   }
   return -1;
 }
-function inlineMathSegments(value2) {
+function inlineMathSpans(value2) {
   const segments = [];
   let textStart = 0;
   let cursor = 0;
@@ -24243,8 +24245,8 @@ function inlineMathSegments(value2) {
     if (!source)
       return false;
     if (start > textStart)
-      segments.push({ kind: "text", value: value2.slice(textStart, start) });
-    segments.push({ kind: "math", value: source });
+      segments.push({ kind: "text", value: value2.slice(textStart, start), start: textStart, end: start });
+    segments.push({ kind: "math", value: source, start, end: end + delimiterLength });
     cursor = end + delimiterLength;
     textStart = cursor;
     return true;
@@ -24266,8 +24268,8 @@ function inlineMathSegments(value2) {
     cursor += 1;
   }
   if (textStart < value2.length)
-    segments.push({ kind: "text", value: value2.slice(textStart) });
-  return segments.length ? segments : [{ kind: "text", value: value2 }];
+    segments.push({ kind: "text", value: value2.slice(textStart), start: textStart, end: value2.length });
+  return segments.length ? segments : [{ kind: "text", value: value2, start: 0, end: value2.length }];
 }
 
 // node_modules/octos-lesson-language/dist/packages/core/src/spoken-math.js
@@ -33758,7 +33760,10 @@ function parameterSchema(parameter) {
   }
 }
 function routeBSchemaProperties(capability2) {
-  return Object.fromEntries(modelSignature(capability2).map((parameter) => [parameter.name, parameterSchema(parameter)]));
+  return Object.fromEntries(modelSignature(capability2).map((parameter) => [
+    parameter.name,
+    parameter.type === "text" && modelRequired(capability2, parameter) ? { ...parameterSchema(parameter), minLength: 1 } : parameterSchema(parameter)
+  ]));
 }
 function routeBParameterSets(capability2) {
   const signature = modelSignature(capability2);
@@ -52638,7 +52643,8 @@ function topLevelImplicationParts(source) {
 }
 
 // src/math-check.ts
-var SPACING_ONLY = /^(?:\s|~|\\(?:quad|qquad|enspace|thinspace|medspace|thickspace|negthinspace|negmedspace|negthickspace|[,;:! ])|\\hspace\*?\{[^{}]*\})*$/u;
+var LENGTH = String.raw`\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:pt|mm|cm|in|bp|pc|dd|cc|nd|nc|sp|px|ex|em|mu)\s*`;
+var SPACING_ONLY = new RegExp(String.raw`^(?:\s|~|\\(?:quad|qquad|enspace|thinspace|medspace|thickspace|negthinspace|negmedspace|negthickspace|[,;:! ])|\\hspace\*?\{${LENGTH}\})*$`, "u");
 function groupEnd(source, open2) {
   let depth = 0;
   for (let index = open2; index < source.length; index += 1) {
@@ -52689,18 +52695,19 @@ function settleBoardMath(latex, path2) {
 }
 function settleInlineMath(value2, path2) {
   if (!value2.includes("$") && !value2.includes("\\(")) return { value: value2, adjustments: [] };
-  const segments = inlineMathSegments(value2);
-  if (segments.every((segment) => segment.kind === "text" || mathRenders(segment.value, false))) return { value: value2, adjustments: [] };
+  const spans = inlineMathSpans(value2);
+  if (spans.every((span3) => span3.kind === "text" || mathRenders(span3.value, false))) return { value: value2, adjustments: [] };
   const adjustments = [];
-  const rebuilt = segments.map((segment) => {
-    if (segment.kind === "text" || mathRenders(segment.value, false)) return segment.kind === "text" ? segment.value : `$${segment.value}$`;
-    const repaired = withoutSpacingSeparators(segment.value);
-    if (repaired !== segment.value && mathRenders(repaired, false)) {
+  const rebuilt = spans.map((span3) => {
+    const raw = value2.slice(span3.start, span3.end);
+    if (span3.kind === "text" || mathRenders(span3.value, false)) return raw;
+    const repaired = withoutSpacingSeparators(span3.value);
+    if (repaired !== span3.value && mathRenders(repaired, false)) {
       adjustments.push({ reason: "math_repaired", detail: `${path2}: an array's spacing-only column separators (@{\u2026}), which KaTeX does not support, were taken out` });
-      return `$${repaired}$`;
+      return raw.replace(span3.value, () => repaired);
     }
     adjustments.push({ reason: "math_as_text", detail: `${path2}: KaTeX cannot parse the inline formula; written as plain text` });
-    return segment.value;
+    return span3.value;
   }).join("");
   return { value: rebuilt, adjustments };
 }

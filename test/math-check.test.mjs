@@ -43,6 +43,14 @@ test("anything else is written as plain text, recorded: no brace is guessed, a s
     assert.deepEqual(settled.content, { text: latex }, latex);
     assert.equal(settled.adjustment.reason, "math_as_text", latex);
   }
+  // \hspace is spacing only with a length (a number and a unit); anything else in it is content: kept, so plain text.
+  for (const latex of ["\\begin{array}{r@{\\hspace{1em+2}}l} 1 & 2 \\end{array}", "\\begin{array}{r@{\\hspace{abc}}l} 1 & 2 \\end{array}"]) {
+    assert.equal(api.withoutSpacingSeparators(latex), latex, latex);
+    const settled = api.settleBoardMath(latex, "p.latex");
+    assert.deepEqual(settled.content, { text: latex }, latex);
+    assert.equal(settled.adjustment.reason, "math_as_text", latex);
+  }
+  assert.equal(api.withoutSpacingSeparators("\\begin{array}{r@{\\hspace{-0.5pt}}c@{\\hspace*{ 2 mu }}l} \\end{array}"), "\\begin{array}{rcl} \\end{array}");
   // The board's own wrapper is not part of the text shown.
   assert.deepEqual(api.settleBoardMath("$A = \\frac{1}{2$", "p").content, { text: "A = \\frac{1}{2" });
 });
@@ -56,6 +64,15 @@ test("inline math in board text: unchanged when it typesets; else each formula r
   const spec = api.settleInlineMath("Line up: $\\begin{array}{r@{\\quad}l} 1 & 2 \\end{array}$", "p.text");
   assert.equal(spec.value, "Line up: $\\begin{array}{rl} 1 & 2 \\end{array}$");
   assert.deepEqual(spec.adjustments.map((each) => each.reason), ["math_repaired"]);
+  // Only the formula that fails changes: its neighbours keep their own delimiters, adjacent ones included (owner review
+  // 2026-12-17: they were rewritten as $…$ and ran together as $x+1$$x-1$).
+  const adjacent = api.settleInlineMath("\\(x+1\\)\\(x-1\\) and $\\frac{1$", "p.text");
+  assert.equal(adjacent.value, "\\(x+1\\)\\(x-1\\) and \\frac{1");
+  assert.deepEqual(adjacent.adjustments.map((each) => each.reason), ["math_as_text"]);
+  const repairedInDelimiters = api.settleInlineMath("\\(a\\) then $$\\begin{array}{r@{\\quad}l} 1 & 2 \\end{array}$$", "p.text");
+  assert.equal(repairedInDelimiters.value, "\\(a\\) then $$\\begin{array}{rl} 1 & 2 \\end{array}$$");
+  // Settled once is settled: the result settles to itself (no text run together into a new formula).
+  for (const once of [adjacent.value, repairedInDelimiters.value, broken.value, spec.value]) assert.deepEqual(api.settleInlineMath(once, "p"), { value: once, adjustments: [] }, once);
 });
 
 test("through the compiler: the math card and a note are settled, and each change is a view adjustment of its section (1-based)", () => {

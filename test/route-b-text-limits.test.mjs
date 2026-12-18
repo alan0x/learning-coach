@@ -23,7 +23,9 @@ test("every route B text input with an OLL length states it in its schema and it
     for (const [path, field, schema] of textInputs(component)) {
       const length = field.allowed?.max_length;
       assert.ok(length, `${component} ${path} has a length in OLL`);
-      assert.deepEqual(schema, { type: "string", maxLength: length }, `${component} ${path}`);
+      // A text the schema requires though OLL keeps it optional (area_model's stated factors) is required non-empty too.
+      const nonEmpty = component === "math/area_model@1" && ["first_whole", "second_whole"].includes(path);
+      assert.deepEqual(schema, { type: "string", maxLength: length, ...(nonEmpty ? { minLength: 1 } : {}) }, `${component} ${path}`);
       assert.ok(guide.includes(`${field.meaning} [text of at most ${length} characters`), `${component} ${path}: guide`);
       stated += 1;
     }

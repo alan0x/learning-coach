@@ -3,15 +3,15 @@
 ## Unreleased
 
 - **A2 correctness guardrails** (owner, 2026-12-17; OLL decision 0045; no paid call). Draft, unmerged.
-  - **OLL pin.** Coach pins OLL `1e4bdef` (the OLL A2 draft PR). Its formula fallback and stated factors bring math 0.27.0.
+  - **OLL pin.** Coach pins OLL `d52c104` (the OLL A2 draft PR). Its formula fallback and stated factors bring math 0.27.0.
   - **Board formulas as the board will show them** (`src/math-check.ts`):
     - Each math card, and each inline `$…$` in board text, notes and tables, is checked with OLL's own cut into lines and KaTeX parse (`octos-lesson-language/web-runtime/math-text`).
-    - **Repair:** a formula that fails only because of an `array`'s spacing-only column separators (`@{\quad}`, `@{}`) has them taken out. The repair is kept only when the formula then parses (`math_repaired`).
-    - **Plain text:** anything else is written as plain text (`math_as_text`). A math card becomes `{ text }`, which the board shows as readable text. An inline formula loses its delimiters.
+    - **Repair:** a formula that fails only because of an `array`'s spacing-only column separators (`@{\quad}`, `@{}`, `@{\hspace{1em}}`; a `\hspace` only with a number and a unit) has them taken out. The repair is kept only when the formula then parses (`math_repaired`).
+    - **Plain text:** anything else is written as plain text (`math_as_text`). A math card becomes `{ text }`, which the board shows as readable text. An inline formula loses its delimiters; only that formula changes, and the others keep their own (`\(…\)` stays `\(…\)`).
     - Unclosed braces are never guessed. Both outcomes are view adjustments, never asked for again, never dropped.
     - **Recorded corpus:** 1,971 distinct board formulas. 1,956 are unchanged, 11 repaired and 4 written as text (including U1-m4's `A = \frac{A_0}{\sin(\theta)`).
     - KaTeX 0.18.4, OLL's own, is now bundled: `lesson-plan.js` grows from 2,671,924 to 3,180,371 B.
-  - **`math/area_model@1`: the product's stated factors are required.**
+  - **`math/area_model@1`: the product's stated factors are required, non-empty** (`minLength: 1`; owner 2026-12-17).
     - Coach requires `first_whole` and `second_whole` in the `product` branch only (`ROUTE_B_MODEL_REQUIRED`, as `join` is). OLL keeps them optional, so stored lessons still play.
     - The card draws the stated factor when the parts do not add up to it, recorded. So U2-m4's `first: [9, 4]` for 36 now draws 36 × 25 = 900.
     - The guide says the parts add up to the stated factor.

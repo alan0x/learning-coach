@@ -376,9 +376,14 @@ function parameterSchema(parameter: ComponentParameter): Record<string, unknown>
   }
 }
 
-/** The provider-schema properties of each route B component's arguments. */
+/**
+ * The provider-schema properties of each route B component's arguments. A text the schema requires though OLL keeps it
+ * optional (area_model's stated factors) is required non-empty too (owner 2026-12-17): OLL reads an empty optional text
+ * as left out, which would draw the card from its parts again.
+ */
 export function routeBSchemaProperties(capability: RouteBComponent): Record<string, Record<string, unknown>> {
-  return Object.fromEntries(modelSignature(capability).map((parameter) => [parameter.name, parameterSchema(parameter)]));
+  return Object.fromEntries(modelSignature(capability).map((parameter) => [parameter.name,
+    parameter.type === "text" && modelRequired(capability, parameter) ? { ...parameterSchema(parameter), minLength: 1 } : parameterSchema(parameter)]));
 }
 
 /**

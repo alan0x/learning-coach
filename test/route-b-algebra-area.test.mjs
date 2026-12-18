@@ -277,7 +277,7 @@ test("the request schemas: a branch per question where a field belongs to one; t
   assert.deepEqual(area.anyOf.map((branch) => branch.properties.question.enum), [["product"], ["side"], ["factor"]]);
   // A product's stated factors are required by Coach (OLL decision 0045 §2: optional to OLL, as a stored lesson has none), and only with product.
   assert.deepEqual(area.anyOf.map((branch) => branch.required), [["question", "first", "second", "first_whole", "second_whole"], ["question", "first", "area"], ["question", "area"]]);
-  assert.deepEqual([area.anyOf[0].properties.first_whole, area.anyOf[0].properties.second_whole], [{ type: "string", maxLength: 40 }, { type: "string", maxLength: 40 }]);
+  assert.deepEqual([area.anyOf[0].properties.first_whole, area.anyOf[0].properties.second_whole], [{ type: "string", maxLength: 40, minLength: 1 }, { type: "string", maxLength: 40, minLength: 1 }]);
   assert.equal(area.anyOf.slice(1).some((branch) => "first_whole" in branch.properties || "second_whole" in branch.properties), false);
   const term = area.anyOf[0].properties.first.items;
   assert.deepEqual(term.properties.coefficient, { type: "string" });

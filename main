@@ -17867,6 +17867,8 @@ function readWrittenTerms(raw) {
       if ("problem" in number)
         return { problem: how };
       const value = number;
+      if (!(Math.abs(value.value.n / value.value.d) <= AREA_COEFFICIENT_MAGNITUDE))
+        return { problem: `${how}; each number at most ${AREA_COEFFICIENT_MAGNITUDE.toLocaleString("en-US")}` };
       coefficient = rationalOfHeld(value.value.n / value.value.d, value.unit.text);
       unit2 = value.unit.text;
       if (MIXED.test(written2))

@@ -1,7 +1,7 @@
 /**
  * A lesson's board formulas checked as the board will show them (OLL decision 0045 §1, owner 2026-12-17: A2 (b1)
  * restricted + (b2)). The cut into lines, the inline `$…$` rule and the parse are OLL's own (`mathSource`,
- * `mathDisplayLines`, `inlineMathSegments`, `mathRenders`), so what Coach checks is exactly what the learner would see.
+ * `mathDisplayLines`, `inlineMathSpans`, `mathRenders`), so what Coach checks is exactly what the learner would see.
  *
  * A formula KaTeX cannot parse is settled, never asked for again and never dropped:
  * 1. an `array`'s column separators that only space the columns (`@{\quad}`, `@{}`), which KaTeX does not support, are
@@ -10,13 +10,15 @@
  * Each is recorded as a view adjustment. OLL's board shows any formula it cannot parse as plain text too, for lessons
  * written before.
  */
-import { inlineMathSegments } from "octos-lesson-language";
+import { inlineMathSpans } from "octos-lesson-language";
 import { mathDisplayLines, mathRenders, mathSource } from "octos-lesson-language/web-runtime/math-text";
 
 export interface MathAdjustment { reason: "math_repaired" | "math_as_text"; detail: string }
 
-/** A column separator's content that only spaces the columns: nothing, spaces, `~`, the spacing commands, `\hspace{…}`. */
-const SPACING_ONLY = /^(?:\s|~|\\(?:quad|qquad|enspace|thinspace|medspace|thickspace|negthinspace|negmedspace|negthickspace|[,;:! ])|\\hspace\*?\{[^{}]*\})*$/u;
+/** A TeX length: a signed number and one of KaTeX's units (1em, -0.5pt, 2 mu), nothing else (owner review 2026-12-17). */
+const LENGTH = String.raw`\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:pt|mm|cm|in|bp|pc|dd|cc|nd|nc|sp|px|ex|em|mu)\s*`;
+/** A column separator's content that only spaces the columns: nothing, spaces, `~`, the spacing commands, `\hspace{length}`. */
+const SPACING_ONLY = new RegExp(String.raw`^(?:\s|~|\\(?:quad|qquad|enspace|thinspace|medspace|thickspace|negthinspace|negmedspace|negthickspace|[,;:! ])|\\hspace\*?\{${LENGTH}\})*$`, "u");
 
 /** The index just past the brace group that opens at `open` (source[open] is "{"), or -1 when it never closes. */
 function groupEnd(source: string, open: number): number {
@@ -77,22 +79,24 @@ export function settleBoardMath(latex: string, path: string): { content: { latex
 
 /**
  * Text with inline math (`$…$`, `$$…$$`, `\(…\)`) as the board will show it: unchanged when every formula in it
- * typesets; else each formula that does not is repaired as a math card's is, or written as its plain text.
+ * typesets; else only each formula that does not is changed (repaired as a math card's is, in its own delimiters, or
+ * written as its plain text). The text and every other formula stay exactly as written, delimiters included.
  */
 export function settleInlineMath(value: string, path: string): { value: string; adjustments: MathAdjustment[] } {
   if (!value.includes("$") && !value.includes("\\(")) return { value, adjustments: [] };
-  const segments = inlineMathSegments(value);
-  if (segments.every((segment) => segment.kind === "text" || mathRenders(segment.value, false))) return { value, adjustments: [] };
+  const spans = inlineMathSpans(value);
+  if (spans.every((span) => span.kind === "text" || mathRenders(span.value, false))) return { value, adjustments: [] };
   const adjustments: MathAdjustment[] = [];
-  const rebuilt = segments.map((segment) => {
-    if (segment.kind === "text" || mathRenders(segment.value, false)) return segment.kind === "text" ? segment.value : `$${segment.value}$`;
-    const repaired = withoutSpacingSeparators(segment.value);
-    if (repaired !== segment.value && mathRenders(repaired, false)) {
+  const rebuilt = spans.map((span) => {
+    const raw = value.slice(span.start, span.end);
+    if (span.kind === "text" || mathRenders(span.value, false)) return raw;
+    const repaired = withoutSpacingSeparators(span.value);
+    if (repaired !== span.value && mathRenders(repaired, false)) {
       adjustments.push({ reason: "math_repaired", detail: `${path}: an array's spacing-only column separators (@{…}), which KaTeX does not support, were taken out` });
-      return `$${repaired}$`;
+      return raw.replace(span.value, () => repaired);
     }
     adjustments.push({ reason: "math_as_text", detail: `${path}: KaTeX cannot parse the inline formula; written as plain text` });
-    return segment.value;
+    return span.value;
   }).join("");
   return { value: rebuilt, adjustments };
 }
