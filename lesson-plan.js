@@ -36709,7 +36709,8 @@ var MATH_HOOKS = {
     }
   },
   function_plot: {
-    // A3: one piece with no ends, the plot's own formula, is read as that formula, recorded (settleSinglePiece).
+    // A3: one piece with no ends, the plot's own formula, is read as that formula, recorded (settleSinglePiece). It runs
+    // as a reply's section is read, re-asks included (their course visuals join the moment's creates first).
     wire_parameters: (parameters3) => {
       const settled = { ...parameters3 };
       const detail = settleSinglePiece(settled);
@@ -36718,7 +36719,6 @@ var MATH_HOOKS = {
     lower_model_parameters(parameters3, { numberCount, numberLabels = [], visualNumbers = [] }) {
       if (Array.isArray(parameters3.pieces) && parameters3.pieces.length === 0) delete parameters3.pieces;
       if (Array.isArray(parameters3.marks) && parameters3.marks.length === 0) delete parameters3.marks;
-      settleSinglePiece(parameters3);
       const dragged = lowerPoints(parameters3, numberCount);
       if (parameters3.pieces !== void 0) return lowerPieces(parameters3, numberCount);
       const rawFormulas = parameters3.formulas !== void 0 ? parameters3.formulas : typeof parameters3.expression === "string" ? [parameters3.expression] : Array.isArray(parameters3.expressions) ? parameters3.expressions : void 0;
@@ -56033,8 +56033,9 @@ function standInRows(content) {
     if (!row || typeof row !== "object") return [];
     const { numerator, denominator, label: label2 } = row;
     if (typeof label2 !== "string" || typeof numerator !== "number" || typeof denominator !== "number" || denominator <= 0) return [];
-    const other = [...label2.matchAll(/(?<![\d.])(\d+)\s*[/／⁄]\s*(\d+)(?![\d.])/gu)].find((match) => Number(match[2]) > 0 && Math.abs(Number(match[1]) / Number(match[2]) - numerator / denominator) > 1e-12);
-    return other ? [`${name}[${index}] is ${numerator}/${denominator}, labelled ${JSON.stringify(label2)} (${other[0]})`] : [];
+    const written2 = [...label2.matchAll(/(?<![\d.])(?:(\d+)\s+)?(\d+)\s*[/／⁄]\s*(\d+)(?![\d.])/gu)].filter((match) => Number(match[3]) > 0).map((match) => ({ text: match[0], value: Number(match[1] ?? 0) + Number(match[2]) / Number(match[3]) }));
+    if (!written2.length || written2.some((each) => Math.abs(each.value - numerator / denominator) < 1e-12)) return [];
+    return [`${name}[${index}] is ${numerator}/${denominator}, labelled ${JSON.stringify(label2)} (${written2.map((each) => each.text).join(", ")})`];
   }));
 }
 var PRACTICE_STARTS = /* @__PURE__ */ new WeakMap();
@@ -56148,7 +56149,6 @@ function compileLessonPlan(value2, options = {}) {
   const slotCapabilities = /* @__PURE__ */ new Map();
   const cardSteps = /* @__PURE__ */ new Map();
   const componentCards = /* @__PURE__ */ new Map();
-  const hiddenComparisons = /* @__PURE__ */ new Set();
   const cardMovesPlayed = [];
   const cardAddsKept = [];
   const cardPracticesBuilt = [];
@@ -56275,9 +56275,7 @@ function compileLessonPlan(value2, options = {}) {
             const visualContent = item.content;
             const standIns = standInRows(visualContent);
             if (standIns.length) {
-              visualContent.parameters = { ...visualContent.parameters ?? {}, reveal: false };
-              if (Number.isInteger(item.reusable_item)) hiddenComparisons.add(`${sectionIndex}:${item.reusable_item}`);
-              viewAdjustments.push({ section: sectionIndex, reason: "stand_in_comparison_hidden", detail: `${actionPath}.content.parameters: ${standIns.join("; ")}; the comparison is not written (reveal off)` });
+              fail2(LESSON_PLAN_CARD_LIMIT, `${actionPath}.content.parameters`, `the ${ROUTE_B_NAMES[visualContent.capability] ?? visualContent.capability} card draws each row's own fraction and cannot show the fractions its rows stand for: ${standIns.join("; ")}`, visualContent.capability);
             }
             const identity = normalizedVisualIdentity(visualContent);
             const ownCard = Number.isInteger(item.reusable_item) && (recipeCardMoves(visualContent.capability) !== void 0 || isRouteBCapability(visualContent.capability));
@@ -56434,11 +56432,6 @@ function compileLessonPlan(value2, options = {}) {
           const entry = componentCards.get(`${item.card.section}:${item.card.item}`);
           if (!entry) {
             viewAdjustments.push({ section: sectionIndex, reason: "set_left_out", detail: `${actionPath}: no component card drawn in section ${item.card.section}, item ${item.card.item}; left out` });
-            leftOut = true;
-            return;
-          }
-          if (item.parameter === "reveal" && hiddenComparisons.has(`${item.card.section}:${item.card.item}`)) {
-            viewAdjustments.push({ section: sectionIndex, reason: "stand_in_comparison_hidden", detail: `${actionPath}: the card's strips stand in for other fractions; its comparison stays hidden, the set is left out` });
             leftOut = true;
             return;
           }
@@ -57955,7 +57948,6 @@ function strictPlotPoints(schema, numberNames) {
 }
 function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allowedNumberIndexes, taskNumberIndexes, cardPositions) {
   const numberCount = outlineShape(outlineValue).numbers?.length ?? 0;
-  const movable = allowedNumberIndexes ?? Array.from({ length: numberCount }, (_unused, index) => index + 1);
   return vertexCompatible(strictPlotPoints(lessonPlanSectionDraftShapeJsonSchema(
     outlineValue,
     sectionIndex,
@@ -57963,7 +57955,7 @@ function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allow
     allowedNumberIndexes,
     taskNumberIndexes,
     cardPositions
-  ), [...new Set(movable)].sort((left, right) => left - right).map((index) => `n${index}`)));
+  ), Array.from({ length: numberCount }, (_unused, index) => `n${index + 1}`)));
 }
 function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, bootstrapPermissive = false, suppliedNumberIndexes, suppliedTaskNumberIndexes, suppliedCardPositions) {
   const outline = outlineShape(outlineValue);
@@ -61124,6 +61116,12 @@ function requestParts(input) {
     return part;
   });
 }
+function answerLeak(activity) {
+  const { prompt, answer } = activity ?? {};
+  if (typeof prompt !== "string" || typeof answer !== "string") return void 0;
+  const shown = answerShownInPrompt(prompt, answer);
+  return shown === void 0 ? void 0 : { reason: "answer_shown_in_prompt", detail: `the prompt writes the answer ${answer}: "${shown}"` };
+}
 function executableNumberIndexesForSection(outline, drafts, sectionNumber) {
   const all2 = (outline.numbers ?? []).map((_number, index) => index + 1);
   const courseVisuals = outline.course_visuals ?? [];
@@ -62475,9 +62473,9 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           await options.on_program_adjustment?.({ kind: "answer_activity_removed", section, reason: error.message });
           continue;
         }
-        const shown = answerShownInPrompt(activity.prompt, activity.answer);
-        if (shown !== void 0) {
-          await options.on_program_adjustment?.({ kind: "answer_activity_removed", section, reason: "answer_shown_in_prompt", detail: `the prompt writes the answer ${activity.answer}: "${shown}"` });
+        const leak = answerLeak(activity);
+        if (leak) {
+          await options.on_program_adjustment?.({ kind: "answer_activity_removed", section, ...leak });
           continue;
         }
       }
@@ -62893,9 +62891,9 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     for (const item of items) {
       if (!item || typeof item !== "object" || Array.isArray(item)) continue;
       const activity = lowerAnswerActivity(item, card);
-      const shown = activity.kind === "numeric_answer" && typeof activity.prompt === "string" && typeof activity.answer === "string" ? answerShownInPrompt(activity.prompt, activity.answer) : void 0;
-      if (shown !== void 0) {
-        await options.on_program_adjustment?.({ kind: "answer_activity_removed", section: 1, reason: "answer_shown_in_prompt", detail: `the prompt writes the answer ${String(activity.answer)}: "${shown}"` });
+      const leak = answerLeak(activity);
+      if (leak) {
+        await options.on_program_adjustment?.({ kind: "answer_activity_removed", section: 1, ...leak });
         continue;
       }
       const candidate = { ...draft, student_activities: [...drafts[0].student_activities ?? [], activity] };

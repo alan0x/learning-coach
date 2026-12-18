@@ -3635,6 +3635,17 @@ function requestParts(input: LessonPlanGenerationInput): string[] {
   });
 }
 
+/**
+ * A typed question whose prompt writes its own answer as the example or restatement (A3, owner 2026-12-18): what the
+ * record says, or undefined. One check for a section's questions and a practice request's.
+ */
+function answerLeak(activity: unknown): { reason: "answer_shown_in_prompt"; detail: string } | undefined {
+  const { prompt, answer } = (activity ?? {}) as { prompt?: unknown; answer?: unknown };
+  if (typeof prompt !== "string" || typeof answer !== "string") return undefined;
+  const shown = answerShownInPrompt(prompt, answer);
+  return shown === undefined ? undefined : { reason: "answer_shown_in_prompt", detail: `the prompt writes the answer ${answer}: "${shown}"` };
+}
+
 function executableNumberIndexesForSection(
   outline: LessonPlanOutline,
   drafts: LessonPlanSectionDraft[],
@@ -5367,9 +5378,9 @@ export async function generateLessonPlanWithModel(
         }
         // A question whose prompt writes its answer as the example or restatement asks nothing (A3, owner 2026-12-18):
         // left out, recorded, never rewritten.
-        const shown = answerShownInPrompt(activity.prompt, activity.answer);
-        if (shown !== undefined) {
-          await options.on_program_adjustment?.({ kind: "answer_activity_removed", section, reason: "answer_shown_in_prompt", detail: `the prompt writes the answer ${activity.answer}: "${shown}"` });
+        const leak = answerLeak(activity);
+        if (leak) {
+          await options.on_program_adjustment?.({ kind: "answer_activity_removed", section, ...leak });
           continue;
         }
       }
@@ -5820,10 +5831,9 @@ export async function generateLessonPlanWithModel(
       if (!item || typeof item !== "object" || Array.isArray(item)) continue;
       const activity = lowerAnswerActivity(item as Record<string, unknown>, card) as unknown as LessonPlanStudentActivity;
       // As in a section's own questions (dropUncheckedAnswerActivities): a prompt that writes its answer is left out.
-      const shown = activity.kind === "numeric_answer" && typeof activity.prompt === "string" && typeof activity.answer === "string"
-        ? answerShownInPrompt(activity.prompt, activity.answer) : undefined;
-      if (shown !== undefined) {
-        await options.on_program_adjustment?.({ kind: "answer_activity_removed", section: 1, reason: "answer_shown_in_prompt", detail: `the prompt writes the answer ${String((activity as { answer?: unknown }).answer)}: "${shown}"` });
+      const leak = answerLeak(activity);
+      if (leak) {
+        await options.on_program_adjustment?.({ kind: "answer_activity_removed", section: 1, ...leak });
         continue;
       }
       const candidate = { ...draft, student_activities: [...(drafts[0]!.student_activities ?? []), activity] };

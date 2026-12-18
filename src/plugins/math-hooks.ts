@@ -228,7 +228,8 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     },
   },
   function_plot: {
-    // A3: one piece with no ends, the plot's own formula, is read as that formula, recorded (settleSinglePiece).
+    // A3: one piece with no ends, the plot's own formula, is read as that formula, recorded (settleSinglePiece). It runs
+    // as a reply's section is read, re-asks included (their course visuals join the moment's creates first).
     wire_parameters: (parameters) => {
       const settled = { ...parameters };
       const detail = settleSinglePiece(settled);
@@ -239,8 +240,6 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
       // were refused for it, one call each), and `marks: []` the same way.
       if (Array.isArray(parameters.pieces) && parameters.pieces.length === 0) delete parameters.pieces;
       if (Array.isArray(parameters.marks) && parameters.marks.length === 0) delete parameters.marks;
-      // One piece with no ends beside the same formula is read as that formula, recorded (wire_parameters, below).
-      settleSinglePiece(parameters);
       const dragged = lowerPoints(parameters, numberCount);
       if (parameters.pieces !== undefined) return lowerPieces(parameters, numberCount);
       const rawFormulas = parameters.formulas !== undefined

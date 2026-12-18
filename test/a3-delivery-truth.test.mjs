@@ -100,7 +100,7 @@ test("fix 1: a section's own request (Q1's re-asks) takes a point as fixed {x, y
   for (const choice of choices) {
     assert.deepEqual(choice.anyOf.map((branch) => [Object.keys(branch.properties).sort(), [...branch.required].sort(), branch.additionalProperties]),
       [[["label", "x", "y"], ["x", "y"], false], [["label", "slider"], ["slider"], false]]);
-    // The slider is one of the section's numbers by name, never a label ("t", or Q1's "m").
+    // The slider is a lesson number by name, never a label ("t", or Q1's "m").
     assert.deepEqual(choice.anyOf[1].properties.slider, { enum: ["n1"] });
   }
   // No point object with x, y and slider together is left in the re-ask.
@@ -109,6 +109,23 @@ test("fix 1: a section's own request (Q1's re-asks) takes a point as fixed {x, y
   const first = api.buildLessonPlanBootstrapJsonSchema(0, ["function_plot"]);
   assert.ok([...nodes(first)].some((node) => node.properties && ["label", "slider", "x", "y"].every((key) => key in node.properties)));
   assert.ok(![...nodes(first)].some((node) => Array.isArray(node.anyOf) && node.anyOf.some((branch) => branch?.properties?.slider)));
+});
+
+test("fix 1: the re-ask names every lesson number as a slider (n1 to nN, what the lowering takes)", async () => {
+  const mixed = plotReply({ formula: "x*(10-2*x)", xLabel: "t", points: [{ x: decimal(1), y: decimal(8), slider: "n1" }], numbers: [[1, 0, 5, "t"], [2, 0, 4, "k"]], animations: [[1, 2.5]] });
+  const schemas = [];
+  class Stop extends Error {}
+  try {
+    await generateLessonPlanWithModel(async (request) => {
+      if (request.label === "lesson-plan-bootstrap") return mixed;
+      schemas.push(request.response_schema);
+      throw new Stop();
+    }, { turn_id: "a3-sliders", learner_request: "求最大面积。", language: "zh-CN", input_modality: "text", request_source: "self_contained" });
+  } catch (error) { if (!(error instanceof Stop)) throw error; }
+  assert.equal(schemas.length, 1);
+  const choices = [...nodes(schemas[0])].filter((node) => Array.isArray(node.anyOf) && node.anyOf.some((branch) => branch?.properties?.slider));
+  assert.ok(choices.length > 0);
+  for (const choice of choices) assert.deepEqual(choice.anyOf[1].properties.slider, { enum: ["n1", "n2"] });
 });
 
 // Fix 2: another circle problem. A number is written into a point's angle only on a fact that it is that angle.
@@ -251,4 +268,81 @@ test("fix 3: a one-section lesson's practice request: a question that writes its
   const left = adjustments.find((event) => event.reason === "answer_shown_in_prompt");
   assert.ok(left, JSON.stringify(adjustments));
   assert.match(left.detail, /如 2/u);
+});
+
+// Fix 3b: a strips card whose row stands in for another fraction cannot show the question: it goes as a card limit does.
+test("fix 3: a fraction-row card whose label names another fraction goes as a card limit (section 1 and later); own-value labels stay", async () => {
+  const { runScenarios, outline, moment, create } = await import(new URL("./route-b-scenarios.mjs", import.meta.url));
+  const FS = "math/fraction_strips@1";
+  // 3/7 against 37/71 (not Q4's numbers): the second strip, 1/2, is labelled as the 71sths it stands for.
+  const standIn = { strips: [{ numerator: 3, denominator: 7, label: "3/7" }, { numerator: 1, denominator: 2, label: "约等于 37/71" }] };
+  const own = { strips: [{ numerator: 1, denominator: 2, label: "1/2 = 2/4" }, { numerator: 2, denominator: 3, label: "2/3 比 3/4 小" }] };
+  const note = (title) => ({ item_1: { moment: 1, content: { title, items: ["3 × 71 = 213 > 259 = 37 × 7?"] } } });
+  const out = runScenarios([
+    { name: "first", offered: [FS], replies: {
+      bootstrap: [{ outline: outline([{ feature: "fraction_strips" }]), first_section: { moments: [moment("Two strips.", { visual_creates: [create(1, standIn)] })] } }],
+      section_1: [{ moments: [moment("Cross-multiply.")], reusable_board_creates: note("Cross-multiply") }],
+      section_2: [{ moments: [moment("So 3/7 < 37/71.")] }],
+    } },
+    { name: "later", offered: [FS], replies: {
+      bootstrap: [{ outline: outline([{ feature: "fraction_strips", create: 2 }]), first_section: { moments: [moment("The fractions.", { note_creates: [{ reusable_item: 1, content: { title: "Fractions", items: ["3/7, 37/71"] } }] })] } }],
+      section_1: [{ moments: [moment("The fractions.")], reusable_board_creates: note("Fractions") }],
+      section_2: [{ moments: [moment("Two strips.")], course_visual_creates: { visual_1: { moment: 1, content: { parameters: standIn } } } }, { moments: [moment("Without the strips.")] }],
+    } },
+    { name: "own", offered: [FS], replies: {
+      bootstrap: [{ outline: outline([{ feature: "fraction_strips" }]), first_section: { moments: [moment("Two strips.", { visual_creates: [create(1, own)] })] } }],
+      section_2: [{ moments: [moment("Done.")] }],
+    } },
+  ]);
+  for (const name of ["first", "later"]) {
+    const run = out[name];
+    assert.equal(run.error, undefined, `${name}: ${JSON.stringify(run.error)}`);
+    assert.equal(run.writes.length, 0, name);
+    assert.ok(run.adjustments.some((each) => each.kind === "visual_removed" && each.reason === "card_cannot_show_question"), name);
+    assert.match(run.rejected[0].message, /strips\[1\] is 1\/2, labelled "约等于 37\/71"/u, name);
+    // The attempt that drew it is not a repair: one more call for the section, never a request to draw it again.
+    assert.equal(run.calls.filter((call) => call === (name === "first" ? "section_1" : "section_2")).length, name === "first" ? 1 : 2, name);
+  }
+  assert.equal(out.own.error, undefined);
+  assert.equal(out.own.writes.length, 1);
+  assert.ok(!out.own.adjustments.some((each) => each.kind === "visual_removed"));
+});
+
+test("fix 1: a plot's parameters asked for alone: one unbounded piece, the plot's formula, is read as that formula, recorded", async () => {
+  const plan = completeLessonPlanFixtures.quadratic_translation;
+  const decimal6 = (value) => ({ mantissa: Math.round(value * 10 ** 6), scale: 6 });
+  const outline = {
+    version: plan.version, title: plan.title, goals: plan.goals,
+    numbers: plan.numbers.map((number) => ({ ...number, initial: decimal6(number.initial), min: decimal6(number.min), max: decimal6(number.max),
+      student_control: { ...number.student_control, step: decimal6(number.student_control.step) } })),
+    request_coverage: [{ request_part: 1, treatment: "teach", sections: [1, 2, 3] }],
+    sections: plan.sections.map(({ purpose, reusable_items, moments }) => ({
+      purpose,
+      allowed_capabilities: [...new Set(moments.flatMap((moment) => moment.actions)
+        .filter((action) => action.action === "create" && action.kind === "visual").map((action) => action.content.capability))],
+      ...(reusable_items ? { reusable_items } : {}),
+    })),
+    close: { summary: plan.close.summary },
+  };
+  const drafts = plan.sections.map(({ moments, student_activities }, index) => H.toModelSectionDraft({
+    version: plan.version, section: index + 1, moments, ...(student_activities ? { student_activities } : {}) }));
+  Object.assign(outline, H.modelCourseVisualStructure(plan, drafts));
+  const written = drafts[0].course_visual_creates.visual_1.content.parameters;
+  const calls = [], adjustments = [];
+  await generateLessonPlanWithModel(async (request) => {
+    calls.push(`${request.part}${request.section ? ` ${request.section}` : ""}`);
+    if (request.label === "lesson-plan-bootstrap") {
+      const bare = structuredClone(drafts[0]);
+      delete bare.course_visual_creates.visual_1.content.parameters;
+      return H.bootstrapModelResponse(request, outline, bare);
+    }
+    if (request.part === "visual_parameters") {
+      const { formulas, ...rest } = written;
+      return JSON.stringify({ parameters: { ...rest, formulas, pieces: [{ formula: ` ${formulas[0]} ` }] } });
+    }
+    return JSON.stringify(drafts[request.section - 1]);
+  }, { turn_id: "a3-parameters-ask", learner_request: "用 h 和 k 移动整条抛物线。", request_parts: ["用 h 和 k 移动整条抛物线。"] },
+  { on_program_adjustment: (event) => adjustments.push(`${event.kind}/${event.reason}`) });
+  assert.deepEqual(calls, ["bootstrap", "visual_parameters 1", "section 2", "section 3"]);
+  assert.ok(adjustments.includes("plot_view_adjusted/single_piece_read_as_formula"), adjustments.join(", "));
 });
