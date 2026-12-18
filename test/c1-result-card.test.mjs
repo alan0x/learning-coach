@@ -91,7 +91,7 @@ test("a card with the result's content written as a wrong attempt or a question 
   }
 });
 
-test("the last section's practice under the card the result is written below follows the result; other practice keeps its anchor", () => {
+test("practice keeps the anchor the lesson states: the result is written below the same card, and the player orders it above the practice", () => {
   const plan = withResult("quadratic_translation");
   const placement = { relation: "below", reference: { source: "reusable", section: 1, item: 1 }, gap: "normal" };
   const last = plan.sections.at(-1);
@@ -99,16 +99,30 @@ test("the last section's practice under the card the result is written below fol
   const item = last.moments.at(-1).actions.filter((action) => action.action === "create").length;
   const reflection = { kind: "reflection", reference: { source: "local_board_item", moment: last.moments.length, item }, prompt: "顶点在哪里？", answer: "在 (2, 1)。" };
   last.student_activities = [...(last.student_activities ?? []), reflection];
-  plan.sections[0].student_activities = [...(plan.sections[0].student_activities ?? []), { kind: "reflection", reference: { source: "reusable", section: 1, item: 1 }, prompt: "图像是什么形状？", answer: "抛物线。" }];
   const before = api.compileAndValidateLessonPlan(structuredClone(plan));
   plan.close.result = { kind: "math", line: "(2, 1)" };
   const compiled = api.compileAndValidateLessonPlan(plan);
-  const anchorOf = (compiledPlan, prefix) => compiledPlan.lesson.lesson.reflections.find((each) => each.as.startsWith(prefix)).anchor;
+  // The result goes below the card the reflection is anchored to; the reflection's anchor is unchanged.
+  assert.deepEqual(compiled.lesson.lesson.reflections, before.lesson.lesson.reflections);
+  assert.deepEqual(compiled.lesson.lesson.tasks, before.lesson.lesson.tasks);
   const lastPrefix = `section-${String(plan.sections.length).padStart(2, "0")}-`;
-  assert.equal(writes(compiled.lesson).at(-1).place.anchor, anchorOf(before, lastPrefix));
-  assert.equal(anchorOf(compiled, lastPrefix), "lesson-result");
-  assert.equal(anchorOf(compiled, "section-01-"), anchorOf(before, "section-01-"));
+  assert.equal(writes(compiled.lesson).at(-1).place.anchor, compiled.lesson.lesson.reflections.find((each) => each.as.startsWith(lastPrefix)).anchor);
 });
+
+for (const [why, line, kind] of [["asks a question", "x = ?", "math"], ["asks in Chinese", "最大值是多少？", "text"], ["leaves \\square to fill", "k_{\\max} = \\square", "math"], ["leaves a ___ blank", "答案是 ___", "text"], ["leaves an empty underline", "x = \\underline{\\quad}", "math"]]) {
+  test(`a result that ${why} concludes nothing (A3's safeguard): left out, recorded, and the close is as without one`, () => {
+    const plan = withResult("quadratic_translation");
+    const placement = { relation: "below", reference: { source: "reusable", section: 1, item: 1 }, gap: "normal" };
+    plan.sections.at(-1).moments.at(-1).actions.push({ action: "create", kind: "math", role: "derivation", content: { latex: "y_{\\max} = 4" }, placement });
+    const without = api.compileAndValidateLessonPlan(structuredClone(plan));
+    plan.close.result = { kind, line };
+    const compiled = api.compileAndValidateLessonPlan(plan);
+    assert.equal(writes(compiled.lesson).some((action) => action.as === "lesson-result"), false);
+    assert.deepEqual(compiled.lesson.close.focus, without.lesson.close.focus);
+    assert.deepEqual(compiled.lesson.steps, without.lesson.steps);
+    assert.ok(compiled.view_adjustments.some((adjustment) => adjustment.reason === "result_left_out" && /close\.result/u.test(adjustment.detail)), JSON.stringify(compiled.view_adjustments));
+  });
+}
 
 test("without a result the close is as before: the outline's focus, then the last formula or note (A3)", () => {
   const plan = withResult("quadratic_translation");
@@ -180,6 +194,21 @@ test("generation: a one-section lesson's first part writes the stated result as 
   assert.equal(adjustments.some((event) => event.kind === "result_left_out"), false);
 });
 
+test("generation: result_kind none states no single result: no card, nothing recorded, and the close is as before", async () => {
+  const { lesson, adjustments } = await firstPart({ result_kind: "none", result: "" });
+  const { lesson: without } = await firstPart({});
+  assert.equal(writes(lesson).some((action) => action.as === "lesson-result"), false);
+  assert.deepEqual(lesson.close, without.close);
+  assert.deepEqual(lesson.steps, without.steps);
+  assert.equal(adjustments.some((event) => event.kind === "result_left_out"), false);
+});
+
+test("generation: a line written beside result_kind none is not a result: no card, recorded (result_kind_none)", async () => {
+  const { lesson, adjustments } = await firstPart({ result_kind: "none", result: "-2 < x < 3" });
+  assert.equal(writes(lesson).some((action) => action.as === "lesson-result"), false);
+  assert.ok(adjustments.some((event) => event.kind === "result_left_out" && event.reason === "result_kind_none"), JSON.stringify(adjustments.map((event) => event.kind)));
+});
+
 for (const [why, close] of [["an unknown kind", { result_kind: "chart", result: "-2 < x < 3" }], ["an empty line", { result_kind: "text", result: " " }], ["a line with no kind", { result: "-2 < x < 3" }]]) {
   test(`generation: a result with ${why} is left out, recorded; the lesson closes as before`, async () => {
     const { lesson, adjustments } = await firstPart(close);
@@ -189,7 +218,7 @@ for (const [why, close] of [["an unknown kind", { result_kind: "chart", result: 
   });
 }
 
-test("the outline schema requires the result flat: result_kind (math or text), then result (a string)", () => {
+test("the outline schema requires the result flat: result_kind (math, text or none), then result (a string)", () => {
   const schema = api.buildLessonPlanOutlineJsonSchema(0, [], []);
   const find = (node) => {
     if (!node || typeof node !== "object") return undefined;
@@ -198,7 +227,7 @@ test("the outline schema requires the result flat: result_kind (math or text), t
     return undefined;
   };
   const close = find(schema);
-  assert.deepEqual(close.properties.result_kind, { enum: ["math", "text"] });
+  assert.deepEqual(close.properties.result_kind, { enum: ["math", "text", "none"] });
   assert.deepEqual(close.properties.result, { type: "string" });
   assert.deepEqual(close.required, ["summary", "result_kind", "result"]);
 });

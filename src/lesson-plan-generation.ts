@@ -189,7 +189,8 @@ const ROUTE_B_COMPONENT_LINES = [
 // The Director's facts (North Star M4): the owner's own text (2026-12-17), in both outline prompts.
 const DIRECTOR_OUTLINE_LINE = `- approaches 当存在多种合理解法或讲解思路时，列出 2–3 种实质不同的思路（例如常规计算法与更直接的直观解法，不要把同一解法的不同步骤当成不同思路；若确实只有一种自然思路，可只列一种）。key_step 用一句话写出让问题变简单的那一步；needs_formula 表示是否需要事先记住的公式；uses_picture 表示是否依靠图来理解。lead 是比较这些思路后选作本课最适合学生理解的开讲思路的序号（从 1 开始，不超过实际条数）。insight 是开场用一句话点明的关键。第一节的 purpose 对应 lead 所选的思路。`;
 // The lesson's result (C1, owner 2026-12-18), in both outline prompts: what the field is and what the program does with it.
-const RESULT_OUTLINE_LINE = `- close.result 是本课最后得出的结果或结论，一行：close.result_kind 为 math 时它是 LaTeX 公式，为 text 时它是一句话。程序把它写成黑板上的最后一张卡片，在最后一节讲完后出现，作为本课的要点。`;
+// "none" (owner, 2026-12-18): a lesson without a single final result, an exploratory lesson or a hint-only request.
+const RESULT_OUTLINE_LINE = `- close.result 是本课最后得出的结果或结论，一行：close.result_kind 为 math 时它是 LaTeX 公式，为 text 时它是一句话。程序把它写成黑板上的最后一张卡片，在最后一节讲完后出现，作为本课的要点。本课没有单一的最后结果时（例如探索性的课，或请求只要提示），close.result_kind 为 none，close.result 为空字符串，程序不写这张卡片。`;
 // A section call whose context carries the Director's facts (`directorContext`): the owner's own text (2026-12-17).
 const DIRECTOR_SECTION_LINE = `- course_and_section.approach 是本课先讲的思路，insight 是这道题的关键，other_approaches 是其他备选思路。`;
 const ROUTE_B_OUTLINE_PROMPT = [
@@ -544,6 +545,15 @@ function settleLessonResult(outline: Record<string, unknown>): DirectorFactNote[
   if (!close || typeof close !== "object" || Array.isArray(close)) return [];
   const record = close as Record<string, unknown>;
   if (record.result === undefined) return [];
+  // "none" states that the lesson has no single result (owner, 2026-12-18): no card, and the close is as before. The
+  // kind is the stated fact: a line written beside it is not a result, and is left out (recorded).
+  const stated = record.result as { kind?: unknown; line?: unknown } | null;
+  if (stated && typeof stated === "object" && stated.kind === "none") {
+    delete record.result;
+    return typeof stated.line === "string" && stated.line.trim()
+      ? [{ kind: "result_left_out", reason: "result_kind_none", detail: `close.result_kind is none, so its line ${JSON.stringify(stated.line.trim().slice(0, 80))} is not written; the lesson closes on its last formula or note` }]
+      : [];
+  }
   const result = lessonResult(record.result);
   if (result) { record.result = result; return []; }
   delete record.result;

@@ -56145,6 +56145,11 @@ function standInRows(content) {
 }
 var NOT_A_CONCLUSION_ROLES = /* @__PURE__ */ new Set(["wrong_attempt", "counterexample", "practice", "question"]);
 var BLANK = /\\\\(?:square|Box)(?![A-Za-z])|[□☐▢◻]|\\\\underline\{(?:\s|\\\\q?quad|~)*\}|_{3,}/u;
+function concludesNothing(json) {
+  if (/[?？]/u.test(json)) return "asks";
+  if (BLANK.test(json)) return "blank";
+  return void 0;
+}
 var PRACTICE_STARTS = /* @__PURE__ */ new WeakMap();
 function sliderStop(definition, value2) {
   const step = definition.student_control?.step;
@@ -57060,19 +57065,11 @@ function compileLessonPlan(value2, options = {}) {
     fail2("LESSON_PLAN_BOARD_CONTEXT", "$options.board_context", "host references require board context");
   }
   const resultCard = writeLessonResult(plan, steps2, options, (adjustment) => viewAdjustments.push({ section: plan.sections.length, ...adjustment }));
-  const resultWrite = resultCard === LESSON_RESULT_ALIAS ? steps2.at(-1)?.beats.at(-1)?.actions.at(-1) : void 0;
-  const resultAnchor = resultWrite?.place?.anchor;
-  const lastSection = `section-${pad2(plan.sections.length)}-`;
-  const standsAlone = (practice) => practice.allowed_operations?.length === 1 && practice.allowed_operations[0].kind === "answer_entry" && practice.completion?.kind === "numeric_answer";
-  if (resultAnchor) {
-    const movable = [...reflections, ...tasks.filter((task) => standsAlone(task))];
-    for (const practice of movable) if (practice.anchor === resultAnchor && String(practice.as).startsWith(lastSection)) practice.anchor = LESSON_RESULT_ALIAS;
-  }
   const closeFocus = resultCard ? [resultCard] : plan.close.focus.map((_item, index) => reference(`$lessonPlan.close.focus[${index}]`));
   const conclusion = steps2.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => {
     const written2 = action;
     const text8 = JSON.stringify(written2.content ?? "");
-    return written2.do === "write" && typeof written2.as === "string" && ["math", "text", "note"].includes(String(written2.kind)) && !NOT_A_CONCLUSION_ROLES.has(String(written2.role)) && !/[?？]/u.test(text8) && !BLANK.test(text8);
+    return written2.do === "write" && typeof written2.as === "string" && ["math", "text", "note"].includes(String(written2.kind)) && !NOT_A_CONCLUSION_ROLES.has(String(written2.role)) && !concludesNothing(text8);
   }).at(-1);
   if (!resultCard && conclusion && !closeFocus.some((target) => String(target).split("#")[0] === conclusion.as)) {
     closeFocus.push(conclusion.as);
@@ -57154,6 +57151,11 @@ function writeLessonResult(plan, steps2, options, adjust) {
   const result = plan.close.result;
   const beat = steps2.at(-1)?.beats.at(-1);
   if (!result || !beat) return void 0;
+  const empty = concludesNothing(JSON.stringify(result.line));
+  if (empty) {
+    adjust({ reason: "result_left_out", detail: `close.result ${empty === "asks" ? "asks a question" : "leaves a blank to fill"} (${JSON.stringify(result.line.slice(0, 80))}), so it is not the lesson's takeaway; the close names its last formula or note` });
+    return void 0;
+  }
   const content = compilePlainContent(result.kind, result.kind === "math" ? { latex: result.line } : { text: result.line }, options, "$lessonPlan.close.result", adjust);
   const key = (kind, value2) => `${String(kind)}:${JSON.stringify(value2).replace(/\s+/gu, "")}`;
   const all2 = steps2.flatMap((step) => step.beats).flatMap((each) => each.actions);
@@ -58007,8 +58009,9 @@ function lessonPlanOutlineShapeJsonSchema(requestPartCount, excluded = [], offer
     close: object({
       summary: string(),
       // Flat (89 B as sent; an object of kind and line cost 164 B, past the headroom of the fullest legacy first
-      // requests): its kind, then its one line. The program reads them as close.result {kind, line}.
-      result_kind: { enum: ["math", "text"] },
+      // requests): its kind, then its one line. The program reads them as close.result {kind, line}. "none" (owner,
+      // 2026-12-18: +7 B) states that the lesson has no single result; its line is empty and no card is written.
+      result_kind: { enum: ["math", "text", "none"] },
       result: string()
     }, ["summary", "result_kind", "result"])
   }, ["title", "goals", "approaches", "lead", "insight", ...requestPartCount > 0 ? ["request_coverage"] : [], ...features.length ? ["course_visuals"] : [], "sections", "close"]);
@@ -58639,7 +58642,7 @@ var ROUTE_B_COMPONENT_LINES = [
   `- course_visuals \u7684 first_drawn_section \u662F\u7B2C\u4E00\u6B21\u753B\u51FA\u8FD9\u4E2A\u753B\u9762\u7684\u8282\uFF0Cuse_sections \u662F\u7528\u5230\u5B83\u7684\u5404\u8282\u3002`
 ];
 var DIRECTOR_OUTLINE_LINE = `- approaches \u5F53\u5B58\u5728\u591A\u79CD\u5408\u7406\u89E3\u6CD5\u6216\u8BB2\u89E3\u601D\u8DEF\u65F6\uFF0C\u5217\u51FA 2\u20133 \u79CD\u5B9E\u8D28\u4E0D\u540C\u7684\u601D\u8DEF\uFF08\u4F8B\u5982\u5E38\u89C4\u8BA1\u7B97\u6CD5\u4E0E\u66F4\u76F4\u63A5\u7684\u76F4\u89C2\u89E3\u6CD5\uFF0C\u4E0D\u8981\u628A\u540C\u4E00\u89E3\u6CD5\u7684\u4E0D\u540C\u6B65\u9AA4\u5F53\u6210\u4E0D\u540C\u601D\u8DEF\uFF1B\u82E5\u786E\u5B9E\u53EA\u6709\u4E00\u79CD\u81EA\u7136\u601D\u8DEF\uFF0C\u53EF\u53EA\u5217\u4E00\u79CD\uFF09\u3002key_step \u7528\u4E00\u53E5\u8BDD\u5199\u51FA\u8BA9\u95EE\u9898\u53D8\u7B80\u5355\u7684\u90A3\u4E00\u6B65\uFF1Bneeds_formula \u8868\u793A\u662F\u5426\u9700\u8981\u4E8B\u5148\u8BB0\u4F4F\u7684\u516C\u5F0F\uFF1Buses_picture \u8868\u793A\u662F\u5426\u4F9D\u9760\u56FE\u6765\u7406\u89E3\u3002lead \u662F\u6BD4\u8F83\u8FD9\u4E9B\u601D\u8DEF\u540E\u9009\u4F5C\u672C\u8BFE\u6700\u9002\u5408\u5B66\u751F\u7406\u89E3\u7684\u5F00\u8BB2\u601D\u8DEF\u7684\u5E8F\u53F7\uFF08\u4ECE 1 \u5F00\u59CB\uFF0C\u4E0D\u8D85\u8FC7\u5B9E\u9645\u6761\u6570\uFF09\u3002insight \u662F\u5F00\u573A\u7528\u4E00\u53E5\u8BDD\u70B9\u660E\u7684\u5173\u952E\u3002\u7B2C\u4E00\u8282\u7684 purpose \u5BF9\u5E94 lead \u6240\u9009\u7684\u601D\u8DEF\u3002`;
-var RESULT_OUTLINE_LINE = `- close.result \u662F\u672C\u8BFE\u6700\u540E\u5F97\u51FA\u7684\u7ED3\u679C\u6216\u7ED3\u8BBA\uFF0C\u4E00\u884C\uFF1Aclose.result_kind \u4E3A math \u65F6\u5B83\u662F LaTeX \u516C\u5F0F\uFF0C\u4E3A text \u65F6\u5B83\u662F\u4E00\u53E5\u8BDD\u3002\u7A0B\u5E8F\u628A\u5B83\u5199\u6210\u9ED1\u677F\u4E0A\u7684\u6700\u540E\u4E00\u5F20\u5361\u7247\uFF0C\u5728\u6700\u540E\u4E00\u8282\u8BB2\u5B8C\u540E\u51FA\u73B0\uFF0C\u4F5C\u4E3A\u672C\u8BFE\u7684\u8981\u70B9\u3002`;
+var RESULT_OUTLINE_LINE = `- close.result \u662F\u672C\u8BFE\u6700\u540E\u5F97\u51FA\u7684\u7ED3\u679C\u6216\u7ED3\u8BBA\uFF0C\u4E00\u884C\uFF1Aclose.result_kind \u4E3A math \u65F6\u5B83\u662F LaTeX \u516C\u5F0F\uFF0C\u4E3A text \u65F6\u5B83\u662F\u4E00\u53E5\u8BDD\u3002\u7A0B\u5E8F\u628A\u5B83\u5199\u6210\u9ED1\u677F\u4E0A\u7684\u6700\u540E\u4E00\u5F20\u5361\u7247\uFF0C\u5728\u6700\u540E\u4E00\u8282\u8BB2\u5B8C\u540E\u51FA\u73B0\uFF0C\u4F5C\u4E3A\u672C\u8BFE\u7684\u8981\u70B9\u3002\u672C\u8BFE\u6CA1\u6709\u5355\u4E00\u7684\u6700\u540E\u7ED3\u679C\u65F6\uFF08\u4F8B\u5982\u63A2\u7D22\u6027\u7684\u8BFE\uFF0C\u6216\u8BF7\u6C42\u53EA\u8981\u63D0\u793A\uFF09\uFF0Cclose.result_kind \u4E3A none\uFF0Cclose.result \u4E3A\u7A7A\u5B57\u7B26\u4E32\uFF0C\u7A0B\u5E8F\u4E0D\u5199\u8FD9\u5F20\u5361\u7247\u3002`;
 var DIRECTOR_SECTION_LINE = `- course_and_section.approach \u662F\u672C\u8BFE\u5148\u8BB2\u7684\u601D\u8DEF\uFF0Cinsight \u662F\u8FD9\u9053\u9898\u7684\u5173\u952E\uFF0Cother_approaches \u662F\u5176\u4ED6\u5907\u9009\u601D\u8DEF\u3002`;
 var ROUTE_B_OUTLINE_PROMPT = [
   `\u8BBE\u8BA1\u5B8C\u6574\u8BFE\u7A0B\u76EE\u5F55\uFF0C\u4E0D\u751F\u6210 OLL\u3001\u6267\u884C ID \u6216\u81EA\u7531\u5BF9\u8C61\u540D\u3002`,
@@ -58911,6 +58914,11 @@ function settleLessonResult(outline) {
   if (!close2 || typeof close2 !== "object" || Array.isArray(close2)) return [];
   const record11 = close2;
   if (record11.result === void 0) return [];
+  const stated = record11.result;
+  if (stated && typeof stated === "object" && stated.kind === "none") {
+    delete record11.result;
+    return typeof stated.line === "string" && stated.line.trim() ? [{ kind: "result_left_out", reason: "result_kind_none", detail: `close.result_kind is none, so its line ${JSON.stringify(stated.line.trim().slice(0, 80))} is not written; the lesson closes on its last formula or note` }] : [];
+  }
   const result = lessonResult(record11.result);
   if (result) {
     record11.result = result;

@@ -997,8 +997,9 @@ function lessonPlanOutlineShapeJsonSchema(
     close: object({
       summary: string(),
       // Flat (89 B as sent; an object of kind and line cost 164 B, past the headroom of the fullest legacy first
-      // requests): its kind, then its one line. The program reads them as close.result {kind, line}.
-      result_kind: { enum: ["math", "text"] },
+      // requests): its kind, then its one line. The program reads them as close.result {kind, line}. "none" (owner,
+      // 2026-12-18: +7 B) states that the lesson has no single result; its line is empty and no card is written.
+      result_kind: { enum: ["math", "text", "none"] },
       result: string(),
     }, ["summary", "result_kind", "result"]),
   }, ["title", "goals", "approaches", "lead", "insight", ...(requestPartCount > 0 ? ["request_coverage"] : []), ...(features.length ? ["course_visuals"] : []), "sections", "close"]);
