@@ -1,4 +1,5 @@
 import { compileText, setLessonTextLanguage } from "./lesson-text.js";
+import { settleBoardMath, settleInlineMath, type MathAdjustment } from "./math-check.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
 import { callComponent, checkComponentTarget, componentAnswerStart, componentPracticeStart, componentSignature, planLessonSet, type ComponentCardState, type JsonObject, type PracticeOpening, type PracticeStep } from "octos-lesson-language";
 import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBAnswerFacts, routeBAnswerSwitches, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
@@ -439,16 +440,25 @@ function compilePlainContent(
   content: LessonPlanBoardContent,
   options: CompileLessonPlanOptions,
   path: string,
+  adjust: (adjustment: MathAdjustment) => void = () => {},
 ): Record<string, unknown> {
-  if (kind === "text" || kind === "shape") return { text: (content as { text: string }).text };
-  if (kind === "math") return { latex: (content as { latex: string }).latex };
+  // Formulas as the board will show them (OLL decision 0045 §1): one KaTeX cannot parse is repaired only by taking out
+  // spacing-only array column separators, else written as plain text, recorded (`settleBoardMath`, `settleInlineMath`).
+  const inline = (value: string, at: string) => { const settled = settleInlineMath(value, at); settled.adjustments.forEach(adjust); return settled.value; };
+  const cell = (value: string | number, at: string) => (typeof value === "string" ? inline(value, at) : value);
+  if (kind === "text" || kind === "shape") return { text: inline((content as { text: string }).text, `${path}.text`) };
+  if (kind === "math") {
+    const settled = settleBoardMath((content as { latex: string }).latex, `${path}.latex`);
+    if (settled.adjustment) adjust(settled.adjustment);
+    return settled.content;
+  }
   if (kind === "note") {
     const note = content as { title: string; items: string[] };
-    return { title: note.title, items: [...note.items] };
+    return { title: inline(note.title, `${path}.title`), items: note.items.map((item, index) => inline(item, `${path}.items[${index}]`)) };
   }
   if (kind === "table") {
     const table = content as { columns: string[]; rows: Array<Array<string | number>> };
-    return { columns: [...table.columns], rows: table.rows.map((row) => [...row]) };
+    return { columns: table.columns.map((column, index) => inline(column, `${path}.columns[${index}]`)), rows: table.rows.map((row, r) => row.map((value, c) => cell(value, `${path}.rows[${r}][${c}]`))) };
   }
   if (kind === "image") {
     const image = content as { resource: number; alt?: string };
@@ -854,7 +864,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
               as: alias,
               kind: item.kind,
               role: item.role,
-              content: compilePlainContent(item.kind, item.content, options, `${actionPath}.content`),
+              content: compilePlainContent(item.kind, item.content, options, `${actionPath}.content`, (adjustment) => viewAdjustments.push({ section: sectionIndex, ...adjustment })),
               place: placement,
               ...actionWhen(item.timing),
             });
@@ -880,7 +890,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           const content = item.content as LessonPlanBoardContent;
           actions.push({
             do: "revise", target,
-            content: compilePlainContent(item.kind, content, options, `${actionPath}.content`),
+            content: compilePlainContent(item.kind, content, options, `${actionPath}.content`, (adjustment) => viewAdjustments.push({ section: sectionIndex, ...adjustment })),
             reason: item.reason, ...actionWhen(item.timing),
           });
         } else if (item.action === "emphasize") {

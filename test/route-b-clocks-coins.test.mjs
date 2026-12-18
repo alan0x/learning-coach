@@ -234,8 +234,8 @@ test("the request schemas: one branch per question (clock, coins) or unknown (ti
   assert.deepEqual(coins.anyOf[1].properties.amount, { type: "integer" });
   // A coin's value is one of the 14 the three currencies have (owner 2026-12-10, option (a)): value, coin and into.
   const COIN_VALUES = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
-  for (const branch of [0, 1]) assert.deepEqual(coins.anyOf[branch].properties.coins.items.properties.value, { type: "integer", enum: COIN_VALUES });
-  assert.deepEqual([coins.anyOf[2].properties.coin, coins.anyOf[2].properties.into], [{ type: "integer", enum: COIN_VALUES }, { type: "integer", enum: COIN_VALUES }]);
+  for (const branch of [0, 1]) assert.deepEqual(coins.anyOf[branch].properties.coins.items.properties.value, { enum: COIN_VALUES });
+  assert.deepEqual([coins.anyOf[2].properties.coin, coins.anyOf[2].properties.into], [{ enum: COIN_VALUES }, { enum: COIN_VALUES }]);
   assert.deepEqual(coins.anyOf[0].properties.coins.items.properties.count, { type: "integer" });
   // The program's fields are in no schema.
   for (const component of NEW) for (const parameter of definitionOf(component).signature.filter((each) => each.program)) {

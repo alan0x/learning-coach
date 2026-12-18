@@ -33,7 +33,8 @@ test("every route B text input with an OLL length states it in its schema and it
   // The balance's compare_named adds 2 (left_thing, right_thing; OLL decision 0042 §20).
   // Probability and sets add 12 (OLL decision 0043): chance's outcome label and title; sample_space's three stages'
   // labels and title; venn's set label, item label and title; two_way's row label, column label and title.
-  assert.equal(stated, 73);
+  // The area model's stated factors add 2 (first_whole, second_whole; OLL decision 0045 §2).
+  assert.equal(stated, 75);
 });
 
 test("a component's other parameters keep their schema: no length on a number, choice or written number", () => {
