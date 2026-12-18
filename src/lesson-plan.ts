@@ -1764,22 +1764,27 @@ export function writtenFractionValues(text: string): { values: Array<{ text: str
   for (const match of normalized.matchAll(run)) {
     if (!/\//u.test(match[0])) continue;
     const parts = match[0].split(/\s*([-+×÷*·])\s*/u);
+    // A fraction over 0 has no value (NaN), and nothing divides by 0: such an expression names no value (A3 review:
+    // "1/2 ÷ 1/0" read as 0).
     const valueOf = (written: string) => {
       const mixed = /^(\d+)\s+(\d+)\s*\/\s*(\d+)$/u.exec(written);
-      if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+      if (mixed) return Number(mixed[3]) === 0 ? Number.NaN : Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
       const fraction = /^(\d+)\s*\/\s*(\d+)$/u.exec(written);
-      return fraction ? Number(fraction[1]) / Number(fraction[2]) : Number(written);
+      if (fraction) return Number(fraction[2]) === 0 ? Number.NaN : Number(fraction[1]) / Number(fraction[2]);
+      return Number(written);
     };
     // × and ÷ first, then + and − from the left.
     const terms: number[] = [valueOf(parts[0]!)]; const signs: number[] = [1];
-    for (let index = 1; index < parts.length; index += 2) {
+    let readable = Number.isFinite(terms[0]);
+    for (let index = 1; index < parts.length && readable; index += 2) {
       const operator = parts[index]!; const value = valueOf(parts[index + 1]!);
+      if (!Number.isFinite(value) || (operator === "÷" && value === 0)) { readable = false; break; }
       if (operator === "×" || operator === "*" || operator === "·") terms[terms.length - 1]! *= value;
       else if (operator === "÷") terms[terms.length - 1]! /= value;
       else { terms.push(value); signs.push(operator === "-" ? -1 : 1); }
     }
     const value = terms.reduce((sum, term, index) => sum + signs[index]! * term, 0);
-    if (Number.isFinite(value)) values.push({ text: text.slice(match.index!, match.index! + match[0].length), value });
+    if (readable && Number.isFinite(value)) values.push({ text: text.slice(match.index!, match.index! + match[0].length), value });
   }
   return { values, approximate: /[≈≒~～∼]|约|近似|大约|接近|approx|about|roughly|nearly|close to/iu.test(normalized) };
 }
@@ -1807,7 +1812,8 @@ export function answerShownInPrompt(prompt: string, answer: string): string | un
   if (!fraction && !mixed && plain === undefined) return undefined;
   // 如 and 即 are markers only where a number follows them ("如 1/5", "如：2", "即 30/190"); 如图, 如果, 立即, 即可 are not.
   const marker = /(?:例如|比如|譬如|也就是|(?<![立随旋])即(?=\s*[：:]?\s*-?\.?\d)|如(?=\s*[：:]?\s*-?\.?\d)|e\.g\.|for example|such as|i\.e\.)/giu;
-  const end = /[）)\]】。？?！!；;]|\.(?:\s|$)/u;
+  // A full stop ends the clause; the stop of an abbreviation ("3/4 vs. 3/8", "e.g.", "i.e.") does not (A3 review).
+  const end = /[）)\]】。？?！!；;]|(?<!\b(?:vs|e\.g|i\.e))\.(?:\s|$)/iu;
   const number = String.raw`-?(?:\d+(?:\.\d+)?|\.\d+)(?:\s*\/\s*\d+)?`;
   const token = new RegExp(String.raw`${NUMBER_START}(-?(?:\d+(?:\.\d+)?|\.\d+))(?:\s+(\d+))?(?:\s*\/\s*(\d+))?${NUMBER_END}`, "gu");
   const choices = new RegExp(String.raw`${number}\s*[,，、]?\s*(?:or|vs\.?|versus|或者?|还是)\s*${number}`, "iu");

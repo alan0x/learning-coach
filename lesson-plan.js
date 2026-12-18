@@ -38222,15 +38222,21 @@ function writtenFractionValues(text8) {
     const parts = match[0].split(/\s*([-+×÷*·])\s*/u);
     const valueOf3 = (written2) => {
       const mixed = /^(\d+)\s+(\d+)\s*\/\s*(\d+)$/u.exec(written2);
-      if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+      if (mixed) return Number(mixed[3]) === 0 ? Number.NaN : Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
       const fraction3 = /^(\d+)\s*\/\s*(\d+)$/u.exec(written2);
-      return fraction3 ? Number(fraction3[1]) / Number(fraction3[2]) : Number(written2);
+      if (fraction3) return Number(fraction3[2]) === 0 ? Number.NaN : Number(fraction3[1]) / Number(fraction3[2]);
+      return Number(written2);
     };
     const terms = [valueOf3(parts[0])];
     const signs = [1];
-    for (let index = 1; index < parts.length; index += 2) {
+    let readable2 = Number.isFinite(terms[0]);
+    for (let index = 1; index < parts.length && readable2; index += 2) {
       const operator = parts[index];
       const value3 = valueOf3(parts[index + 1]);
+      if (!Number.isFinite(value3) || operator === "\xF7" && value3 === 0) {
+        readable2 = false;
+        break;
+      }
       if (operator === "\xD7" || operator === "*" || operator === "\xB7") terms[terms.length - 1] *= value3;
       else if (operator === "\xF7") terms[terms.length - 1] /= value3;
       else {
@@ -38239,7 +38245,7 @@ function writtenFractionValues(text8) {
       }
     }
     const value2 = terms.reduce((sum, term, index) => sum + signs[index] * term, 0);
-    if (Number.isFinite(value2)) values.push({ text: text8.slice(match.index, match.index + match[0].length), value: value2 });
+    if (readable2 && Number.isFinite(value2)) values.push({ text: text8.slice(match.index, match.index + match[0].length), value: value2 });
   }
   return { values, approximate: /[≈≒~～∼]|约|近似|大约|接近|approx|about|roughly|nearly|close to/iu.test(normalized) };
 }
@@ -38252,7 +38258,7 @@ function answerShownInPrompt(prompt, answer) {
   const plain2 = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(written2) ? Number(written2) : void 0;
   if (!fraction3 && !mixed && plain2 === void 0) return void 0;
   const marker = /(?:例如|比如|譬如|也就是|(?<![立随旋])即(?=\s*[：:]?\s*-?\.?\d)|如(?=\s*[：:]?\s*-?\.?\d)|e\.g\.|for example|such as|i\.e\.)/giu;
-  const end = /[）)\]】。？?！!；;]|\.(?:\s|$)/u;
+  const end = /[）)\]】。？?！!；;]|(?<!\b(?:vs|e\.g|i\.e))\.(?:\s|$)/iu;
   const number = String.raw`-?(?:\d+(?:\.\d+)?|\.\d+)(?:\s*\/\s*\d+)?`;
   const token = new RegExp(String.raw`${NUMBER_START}(-?(?:\d+(?:\.\d+)?|\.\d+))(?:\s+(\d+))?(?:\s*\/\s*(\d+))?${NUMBER_END}`, "gu");
   const choices = new RegExp(String.raw`${number}\s*[,，、]?\s*(?:or|vs\.?|versus|或者?|还是)\s*${number}`, "iu");
@@ -56164,6 +56170,7 @@ function resolveMetNumberTargets(plan, opensOnBoard) {
   const lastMoment = plan.sections.at(-1)?.moments.at(-1);
   const resetNumbers = /* @__PURE__ */ new Set();
   const before = /* @__PURE__ */ new Map();
+  const kept = /* @__PURE__ */ new Set();
   const valueAtEnd2 = (number) => {
     let value2 = plan.numbers[number - 1].initial;
     for (const section of plan.sections) for (const moment of section.moments) for (const action of moment.actions) {
@@ -56178,6 +56185,9 @@ function resolveMetNumberTargets(plan, opensOnBoard) {
       const definition = plan.numbers?.[number - 1];
       if (!definition || !lastMoment) continue;
       if (ownNumbers.has(number)) continue;
+      const key = JSON.stringify([activity.number_controls.map((control) => [control.number, [...control.controls]]), activity.value, activity.tolerance]);
+      if (kept.has(key)) continue;
+      kept.add(key);
       const met = (value2) => Math.abs(activity.value - value2) <= activity.tolerance * (1 + 1e-9);
       const previous = before.get(number);
       const entryMeets = () => opensOnBoard && (previous ? Math.abs(activity.value - previous.value) <= (activity.tolerance + previous.tolerance) * (1 + 1e-9) : met(valueAtEnd2(number)));
@@ -60699,9 +60709,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         const definition = outline.numbers[Number(target.number) - 1];
         const requested = Number(target.value_mantissa) / 10 ** Number(target.value_scale);
         const [minimum, maximum] = [Number(definition.min), Number(definition.max)];
-        const step = definition.student_control?.step;
-        const margin = Math.max(typeof step === "number" && Number.isFinite(step) && step > 0 ? step / 2 : 0, (maximum - minimum) / 1e3, 1e-6) * (1 + 1e-9);
-        if (requested < minimum - margin || requested > maximum + margin) {
+        const rounding = Math.max(Math.abs(minimum), Math.abs(maximum), 1) * 1e-12;
+        if (requested < minimum - rounding || requested > maximum + rounding) {
           cardRemovals.push({ kind: "number_interaction_removed", number: Number(target.number), reason: "target_out_of_range", detail: `${itemPath}: the target ${requested} is outside n${String(target.number)}'s range ${minimum} to ${maximum}; the task is left out` });
           return;
         }

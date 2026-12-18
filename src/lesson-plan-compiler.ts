@@ -591,6 +591,9 @@ function resolveMetNumberTargets(plan: LessonPlan, opensOnBoard: boolean): void 
   const resetNumbers = new Set<number>();
   // Each number's last task so far, in the lesson's order (one practice queue per lesson, OLL decision 0038).
   const before = new Map<number, { value: number; tolerance: number }>();
+  // The tasks kept so far, by the key addTask leaves a duplicate out by (operations and completion): a task left out
+  // there is never the task before another (A3 review: 0.25, 0.75, 0.25, 0.76 opened the last on 0.75's stop).
+  const kept = new Set<string>();
   // A number's value when the lesson ends: its starting value, then each animation in order.
   const valueAtEnd = (number: number) => {
     let value = plan.numbers![number - 1]!.initial;
@@ -608,6 +611,9 @@ function resolveMetNumberTargets(plan: LessonPlan, opensOnBoard: boolean): void 
       // A card that moves its own numbers (the trading mat) starts its task from its own pile and checks
       // the value itself: nothing here moves the target or the number.
       if (ownNumbers.has(number)) continue;
+      const key = JSON.stringify([activity.number_controls.map((control) => [control.number, [...control.controls]]), activity.value, activity.tolerance]);
+      if (kept.has(key)) continue;
+      kept.add(key);
       const met = (value: number) => Math.abs(activity.value - value) <= activity.tolerance * (1 + 1e-9);
       // The value the task opens on: where the task before it on this number was met (the learner stops within that
       // task's tolerance of its target), else where the lesson ends.

@@ -316,3 +316,40 @@ test("fix 3 (review): through generation too, a dragged point on 1/x with 0 in i
   assert.equal(task.completion.value, 1);
   assert.equal(task.start.values.number_01, -2);
 });
+
+// ---- Second review round: four edge cases ----------------------------------------------------------------------------
+
+test("round 2, 1: a target past its number's range by less than half a step is left out too (5.01 on 0 to 5), the range's ends kept", async () => {
+  const { lesson, rejected, adjustments } = await firstSection(plotReply({ formula: "x*(10-2*x)", xLabel: "t", numbers: [[1, 0, 5, "t"]], animations: [[1, 2]], tasks: [[1, 5.01, "把 t 移到 5.01。"], [1, 5, "把 t 移到 5。"], [1, 2.5, "把 t 移到面积最大的地方。"]] }));
+  assert.ok(lesson, rejected.join(" | "));
+  assert.deepEqual(tasksOf(lesson).map((task) => task.completion.value), [5, 2.5]);
+  assert.match(adjustments.find((event) => event.reason === "target_out_of_range").detail, /the target 5\.01 is outside n1's range 0 to 5/u);
+});
+
+test("round 2, 2: a task left out as a duplicate is never the task before another (0.25, 0.75, 0.25, 0.76)", () => {
+  // The second 0.25 is left out (addTask), so 0.76 follows 0.75, whose stop can meet it: it starts away.
+  const plan = plotPlan({ expression: "x^2", number: slider(0, -1, 1, 0.05), end: 0, targets: [0.25, 0.75, 0.25, 0.76], tolerance: 0.02 });
+  const result = starts(plan);
+  assert.equal(result.length, 3);
+  assert.deepEqual(result.slice(0, 2), ["board", "board"]);
+  assert.equal(typeof result[2], "number");
+  assert.ok(Math.abs(result[2] - 0.76) > 0.02, `starts at ${result[2]}`);
+});
+
+test("round 2, 3: an expression dividing by 0, or with a fraction over 0, names no value", () => {
+  const values = (text) => api.writtenFractionValues(text).values.map((each) => each.value);
+  assert.deepEqual(values("1/2 ÷ 0"), []);
+  assert.deepEqual(values("1/2 ÷ 1/0"), []);
+  assert.deepEqual(values("1/0 × 0"), []);
+  assert.deepEqual(values("2 1/0"), []);
+  assert.deepEqual(values("1/2 ÷ 1/4"), [2]);
+  assert.deepEqual(values("0/3 + 1/2"), [0.5]);
+});
+
+test("round 2, 4: the stop of \"vs.\" does not end the clause: \"e.g. 3/4 vs. 3/8\" lists choices", () => {
+  const shown = (prompt, answer) => api.answerShownInPrompt(prompt, answer) !== undefined;
+  assert.ok(!shown("Which is larger (e.g. 3/4 vs. 3/8)?", "3/4"));
+  assert.ok(!shown("Which is larger, e.g. 3/4 vs. 3/8? Explain.", "3/8"));
+  // A full stop after a number still ends the clause.
+  assert.ok(shown("Write it in lowest terms, e.g. 3/4. Then compare it with 3/8.", "3/4"));
+});

@@ -2979,9 +2979,10 @@ function lowerModelSectionDraft(
         const definition = outline.numbers![Number(target.number) - 1]!;
         const requested = Number(target.value_mantissa) / 10 ** Number(target.value_scale);
         const [minimum, maximum] = [Number(definition.min), Number(definition.max)];
-        const step = definition.student_control?.step;
-        const margin = Math.max(typeof step === "number" && Number.isFinite(step) && step > 0 ? step / 2 : 0, (maximum - minimum) / 1000, 1e-6) * (1 + 1e-9);
-        if (requested < minimum - margin || requested > maximum + margin) {
+        // Strictly outside: no slack past either end (5.01 on 0 to 5 would ask for 5.01 and check 5; A3 review). The
+        // allowance is only for floating-point rounding of the written decimal.
+        const rounding = Math.max(Math.abs(minimum), Math.abs(maximum), 1) * 1e-12;
+        if (requested < minimum - rounding || requested > maximum + rounding) {
           cardRemovals.push({ kind: "number_interaction_removed", number: Number(target.number), reason: "target_out_of_range", detail: `${itemPath}: the target ${requested} is outside n${String(target.number)}'s range ${minimum} to ${maximum}; the task is left out` });
           return;
         }
