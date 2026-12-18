@@ -107,6 +107,17 @@ function xPositionLabel(label: string): boolean {
   return /^\s*x\s*$/iu.test(label) || /(^|[^A-Za-z])x\s*[-_ ]?\s*的?\s*(坐标|座标|值|coordinate|value)/iu.test(label);
 }
 
+/**
+ * A number labelled as the plot's own horizontal variable: its label is the plot's `x_label` (m on an "m" axis, t on a
+ * "t" axis), the fact the model stated about the axis. The curve's formula is written in x whatever the axis is called,
+ * so this number is the x of a point moving along the curve, as an "x"-labelled number is.
+ */
+function axisVariableLabel(label: string, visual: LessonPlanVisualContent): boolean {
+  const axis = visual.parameters?.x_label;
+  const normalize = (text: string) => text.normalize("NFKC").trim().toLowerCase();
+  return typeof axis === "string" && normalize(axis) !== "" && normalize(axis) === normalize(label);
+}
+
 /** True when the plot's one formula has a finite value at each x given. */
 function curveExistsAt(visual: LessonPlanVisualContent, xs: unknown[]): boolean {
   const tokens = visual.parameters?.expression_tokens;
@@ -261,7 +272,8 @@ export function normalizePlotDraftBindings(draft: LessonPlanSectionDraft, contex
     // Not where the model wrote fixed points: adding dragged ones would contradict them (review of #113).
     const movingPoints = fixed && singleFormula && !wantsVertex && visual.parameters?.points === undefined && candidates.length >= 1 && candidates.length <= 2
       && candidates.some(number => structuralUse(draft, number) || controlsNamed(number))
-      && candidates.every(number => xPositionLabel(outline.numbers?.[number - 1]?.label ?? "")
+      && candidates.every(number => (xPositionLabel(outline.numbers?.[number - 1]?.label ?? "")
+        || axisVariableLabel(outline.numbers?.[number - 1]?.label ?? "", visual))
         && curveExistsAt(visual, [outline.numbers?.[number - 1]?.min, outline.numbers?.[number - 1]?.max, outline.numbers?.[number - 1]?.initial]));
     if (movingPoints) {
       visual.parameters!.sample_x_numbers = [...candidates];
@@ -281,9 +293,14 @@ export function normalizePlotDraftBindings(draft: LessonPlanSectionDraft, contex
       const fixedHere = visual.parameters?.points !== undefined;
       if ((wantsVertex && !curve.length && !hasSampleIntent)
         || candidates.some(number => structuralUse(draft, number) || controlsNamed(number))) {
+        // The feedback names the number the section uses and both ways to bind it: a curve the number changes, or a
+        // point dragged along a fixed curve (A3: "use the references in the formula" alone sent a fixed curve with a
+        // moving point, Q1's m, to rewrite its formula).
+        const unbound = candidates.filter(number => structuralUse(draft, number) || controlsNamed(number)).map(number => `n${number}`);
+        const named = unbound.length ? unbound.join(" and ") : "the lesson number the section moves";
         fail("LESSON_PLAN_INTERACTION_MISMATCH", formulasPath, fixedHere
-          ? "A lesson number the section moves is not on this plot: its points are fixed {x, y}. Reference the number in the formula to change the curve, or write all of the plot's points as dragged {slider}"
-          : "Use the lesson number references in the curve formula when sliders change the curve");
+          ? `${named} is not on this plot: its points are fixed {x, y}. Reference ${named} in the formula to change the curve, or write all of the plot's points as dragged {slider}`
+          : `${named} is not on this plot. To change the curve, reference ${named} in the formula; to move a point along this fixed curve, add it to parameters.points as {slider: "${unbound[0] ?? "nK"}"}`);
       }
       if (fixed && singleFormula && plots.length === 1 && (outline.numbers ?? []).some((_, index) =>
         unused(index + 1) && structuralUse(draft, index + 1))) {

@@ -2,7 +2,7 @@
 import { compileMathExpression } from "octos-lesson-language";
 import { recipeDeclares, type LessonPlan, type LessonPlanMathToken, type LessonPlanOutline, type LessonPlanSectionDraft, type LessonPlanVisualContent } from "../lesson-plan.js";
 import { lessonText, lessonTextLanguage } from "../lesson-text.js";
-import { assertRange, fail, mathExpressionToOll, optionalNumber, parameters, safeFunctionExpression } from "../recipe-kit.js";
+import { assertRange, fail, mathExpressionToOll, optionalNumber, parameters, safeFunctionExpression, variableAlias } from "../recipe-kit.js";
 import { implicitSurfaceDomain } from "../scene3d-surfaces.js";
 import type { PluginHooks, RecipeHooks } from "./hooks.js";
 import { figureDeclaredNumbers, figureDegreeUnits, figureNumbers, settleFigure, wireFigureParameters } from "./figure.js";
@@ -228,6 +228,13 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     },
   },
   function_plot: {
+    // A3: one piece with no ends, the plot's own formula, is read as that formula, recorded (settleSinglePiece). It runs
+    // as a reply's section is read, re-asks included (their course visuals join the moment's creates first).
+    wire_parameters: (parameters) => {
+      const settled = { ...parameters };
+      const detail = settleSinglePiece(settled);
+      return { parameters: settled, records: detail ? [{ kind: "plot_view_adjusted" as const, reason: "single_piece_read_as_formula", detail }] : [] };
+    },
     lower_model_parameters(parameters, { numberCount, numberLabels = [], visualNumbers = [] }) {
       // An empty list is none: the model writes `pieces: []` beside a plain formula (6 of 48 trial lessons
       // were refused for it, one call each), and `marks: []` the same way.
@@ -366,6 +373,7 @@ export const MATH_HOOKS: Record<string, RecipeHooks> = {
     bound_numbers(content) {
       return [...plotCurveNumbers(content.parameters), ...plotSampleNumbers(content.parameters)];
     },
+    drawable_at: plotDrawableAt,
   },
   function_surface_with_section: { section_range: surfaceSectionRange },
   coordinate_circle: {
@@ -486,6 +494,56 @@ function namesToNumbers(formula: unknown, labels: readonly string[], visualNumbe
  * lessons lost when a retry repeated it. A point the program cannot draw is refused, never dropped: the
  * narration talks about it.
  */
+/**
+ * Whether the plot has a value with lesson number `number` at `value` and the others at their starting values (A3
+ * review): a point the number drags (sample_x_numbers) needs the curve's value at x = value (1/x has none at 0); a curve
+ * the number changes needs a value at one x at least of the plot's range (1/(n1·x) has none with n1 at 0). A plot the
+ * number is not on, or one whose formula cannot be read here, is drawable.
+ */
+function plotDrawableAt(content: LessonPlanVisualContent, plan: LessonPlan, number: number, value: number): boolean {
+  const { expression_tokens: tokens, expression, expressions } = content.parameters ?? {};
+  const drags = plotSampleNumbers(content.parameters).includes(number);
+  const changes = plotCurveNumbers(content.parameters).includes(number);
+  if (!drags && !changes) return true;
+  const values: Record<string, number> = Object.fromEntries((plan.numbers ?? []).map((definition, index) => [variableAlias(index + 1), definition.initial]));
+  values[variableAlias(number)] = value;
+  let curve: (scope: Record<string, number>) => number;
+  try {
+    // The curve a dragged point moves on is the plot's first (compileFunctionPlot).
+    const written = Array.isArray(tokens) ? mathExpressionToOll(tokens as Parameters<typeof mathExpressionToOll>[0])
+      : typeof expression === "string" ? expression : Array.isArray(expressions) ? expressions[0] : undefined;
+    if (typeof written !== "string") return true;
+    curve = compileMathExpression(written, ["x", ...Object.keys(values)]);
+  } catch {
+    return true;
+  }
+  const finite = (x: number) => { try { return Number.isFinite(curve({ ...values, x })); } catch { return false; } };
+  if (drags && !finite(value)) return false;
+  if (!changes) return true;
+  const low = typeof content.parameters?.x_min === "number" ? content.parameters.x_min : -10;
+  const high = typeof content.parameters?.x_max === "number" ? content.parameters.x_max : 10;
+  return Array.from({ length: 41 }, (_unused, index) => low + ((high - low) * index) / 40).some(finite);
+}
+
+/**
+ * One piece with no ends is no piecewise function: it is the plain curve its formula draws (A3, owner 2026-12-18: Q1
+ * wrote it beside the same formula, with a dragged point, and was refused, "a piecewise function takes no points"). Read
+ * as that formula, as an empty list is read as none. In place; returns what was done, or undefined when nothing was.
+ * Two or more pieces are a piecewise function, and take no points, as before.
+ */
+function settleSinglePiece(parameters: Record<string, unknown>): string | undefined {
+  if (!Array.isArray(parameters.pieces) || parameters.pieces.length !== 1) return undefined;
+  const piece = parameters.pieces[0] as Record<string, unknown> | undefined;
+  const formulas = Array.isArray(parameters.formulas) ? parameters.formulas : undefined;
+  const same = (left: unknown, right: unknown) => typeof left === "string" && typeof right === "string"
+    && left.replace(/\s+/gu, "") === right.replace(/\s+/gu, "");
+  if (!piece || typeof piece !== "object" || piece.x_from != null || piece.x_to != null || typeof piece.formula !== "string") return undefined;
+  if (formulas !== undefined && !(formulas.length === 1 && same(formulas[0], piece.formula))) return undefined;
+  if (formulas === undefined) parameters.formulas = [piece.formula];
+  delete parameters.pieces;
+  return `pieces: one piece with no ends, ${JSON.stringify(piece.formula)}, is the plot's formula; read as that formula`;
+}
+
 function lowerPoints(parameters: Record<string, unknown>, numberCount: number): boolean {
   // sample_labels is the program's, written only here from the model's point labels.
   delete parameters.sample_labels;

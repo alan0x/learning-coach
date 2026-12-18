@@ -27,6 +27,11 @@ export interface RecipeHooks {
   removal_reason?(content: LessonPlanVisualContent): string | undefined;
   /** True when the visual's number at this input is an input to a recipe formula: it has no registry purpose and no program range. */
   free_number?(content: LessonPlanVisualContent, index: number): boolean;
+  /**
+   * False when the picture cannot be drawn with lesson number `number` at `value` (the others at their starting values):
+   * a plot whose point or curve has no value there (1/x with x at 0). Where a task's practice starts (A3 review). Absent: true.
+   */
+  drawable_at?(content: LessonPlanVisualContent, plan: LessonPlan, number: number, value: number): boolean;
   /** Adjusts the plan for this visual before compiling, such as separating initial values. */
   before_compile?(content: LessonPlanVisualContent, plan: LessonPlan, sectionIndex: number): void;
   /** The number range a `surface_section` input can take for this visual. */
@@ -45,7 +50,8 @@ export interface RecipeHooks {
    */
   wire_parameters?(parameters: Record<string, unknown>, numbers: LessonPlan["numbers"]): {
     parameters: Record<string, unknown>;
-    records: Array<{ number?: number; reason: string; detail: string }>;
+    /** `kind`: the record's kind when it is not a number declaration (a plot's one piece read as its formula, A3). */
+    records: Array<{ number?: number; reason: string; detail: string; kind?: "plot_view_adjusted" }>;
   };
   /** Lesson numbers the parameters declare, whether or not each fits: they count as listed for the unused-number record. */
   declared_numbers?(parameters: Record<string, unknown> | undefined): number[];

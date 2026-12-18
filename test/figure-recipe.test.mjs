@@ -1050,7 +1050,8 @@ const LADDER = {
   },
 };
 const TRANSVERSAL = {
-  numbers: [{ initial: 60, min: 30, max: 150, label: "转角" }],
+  // An angle's number states its unit (A3: the program writes a number into an angle only when its unit is degrees).
+  numbers: [{ initial: 60, min: 30, max: 150, label: "转角", unit: "°" }],
   figure: {
     frame: "plain",
     points: [{ name: "V", x: "0", y: "0" }, { name: "U", x: "4", y: "0" }, { name: "L", x: "-4", y: "2" }, { name: "R", x: "4", y: "2" },

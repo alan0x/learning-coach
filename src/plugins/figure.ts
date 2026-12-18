@@ -115,10 +115,11 @@ export interface FigureWiring {
  * `leaveOut`: entries, by their index, read as if absent (the fallback below); the others keep their own index.
  * - An entry that fits no field is skipped and recorded; nothing is refused: the number names no lesson number, a point
  *   is missing or given another way, the field is declared twice (the first entry stands), an angle's number is not in
- *   degrees, or the figure would use more lesson numbers than it may.
+ *   degrees or states no unit (A3: the program writes a number into an angle only when its unit says degrees), or the
+ *   figure would use more lesson numbers than it may.
  * Returns a new figure; the model's `lesson_numbers` stay in it as written.
  */
-export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: string } | undefined> = [], leaveOut: ReadonlySet<number> = new Set()): { figure: Json; wiring: FigureWiring[] } {
+export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: string; label?: string } | undefined> = [], leaveOut: ReadonlySet<number> = new Set()): { figure: Json; wiring: FigureWiring[] } {
   if (!isRecord(figure) || !Array.isArray(figure.lesson_numbers)) return { figure, wiring: [] };
   const wired: FigureRecord = structuredClone(figure);
   const points = list(wired.points);
@@ -138,10 +139,10 @@ export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: 
     if (entry.is === "step") return wiring.push({ number, outcome: "step", detail: `${at}: ${name} is a construction step` });
     const meaning = typeof entry.is === "string" && entry.is in MEANING_FIELDS ? MEANING_FIELDS[entry.is as keyof typeof MEANING_FIELDS] : undefined;
     if (!meaning) return skip(`is '${String(entry.is)}' is not one of ${FIGURE_NUMBER_MEANINGS.join(", ")}`, number);
-    if (entry.is === "direction" || entry.is === "angle" || entry.is === "turn") {
-      const unit = definition.unit?.trim().toLowerCase() ?? "";
-      if (unit && (RADIANS.test(unit) || !DEGREES.test(unit))) return skip(`${name} is an angle of the figure, in degrees; its unit is '${definition.unit}'`, number);
-    }
+    const angular = entry.is === "direction" || entry.is === "angle" || entry.is === "turn";
+    const unit = definition.unit?.trim().toLowerCase() ?? "";
+    if (angular && unit && !isDegreeUnit(unit)) return skip(`${name} is an angle of the figure, in degrees; its unit is '${definition.unit}'`, number);
+    if (angular && !unit && namesNoAngle(definition.label)) return skip(`${name} is an angle of the figure, in degrees; it is '${definition.label}', not an angle`, number);
     const names = Array.isArray(entry.points) ? entry.points.filter((each): each is string => typeof each === "string" && each.trim() !== "") : [];
     if (names.length === 0) return skip(`${name} names no point`, number);
     // The entry's fields are written together, and the limit is counted once they all are: one number replacing two
@@ -172,6 +173,14 @@ export function wireFigureNumbers(figure: Json, numbers: ReadonlyArray<{ unit?: 
         continue;
       }
       if (writes.some((each) => each.key === key)) continue;
+      // The program writes a number into an angle only when the number says it is an angle: its unit is degrees (A3,
+      // owner 2026-12-18: Q3's "斜率 k", -2 to 2 with no unit, was written over P's angle 30 and given "°", so the slope
+      // turned P around A). With no unit the field keeps what the model wrote, recorded; a field the model itself wrote
+      // as the number's name is its own, and stays.
+      if (angular && !unit && written !== name) {
+        pointSkip(`${pointName}'s ${String(entry.is)} is an angle, in degrees; ${name} states no unit, so it is not written there, and ${pointName} keeps ${JSON.stringify(before ?? null)}`);
+        continue;
+      }
       const previousBy = point.by;
       const hadField = Object.hasOwn(point, meaning.field);
       if (meaning.index === undefined) point[meaning.field] = name;
@@ -258,8 +267,21 @@ export function figureDeclaredNumbers(parameters: Record<string, unknown> | unde
   }))].sort((a, b) => a - b);
 }
 
-const DEGREES = /角度|度|°|degree|deg/u;
-const RADIANS = /弧度|radian|rad/u;
+/**
+ * Whether a lesson number's unit is degrees, written as one (A3 review): °, 度, deg, degree or degrees, alone (any case,
+ * full-width forms read as their ASCII). "°C", "°F", "摄氏度", "速度", "deg/s" and "rad" are not.
+ */
+function isDegreeUnit(unit: string): boolean {
+  return DEGREE_UNITS.includes(unit.normalize("NFKC").trim().toLowerCase());
+}
+
+/**
+ * Whether a number with no unit is named as a quantity that is not an angle (A3 review): a slope or gradient (Q3's
+ * "斜率 k", -2 to 2, was wired as P's angle). Such a number is never a figure's angle; an unnamed one may be.
+ */
+function namesNoAngle(label: string | undefined): boolean {
+  return /斜率|坡度|slope|gradient/iu.test(label ?? "");
+}
 
 /**
  * A lesson number the figure uses as an angle on its own ("n1" as a point's angle, a turn or an arc's end) is in degrees:
@@ -276,8 +298,13 @@ export function figureDegreeUnits(content: LessonPlanVisualContent, plan: Lesson
     const definition = plan.numbers?.[Number(match[1]) - 1];
     if (!definition) continue;
     const unit = definition.unit?.trim() ?? "";
+    // A number that says it is something else (a unit that is not degrees, or a slope's name) is not written as an angle
+    // (A3 review): the reply's own angle field "n1" is refused here as a wrong unit always was.
+    if (!unit && namesNoAngle(definition.label)) {
+      fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.parameters.figure`, `n${match[1]} is an angle of the figure, in degrees; it is '${definition.label}', not an angle`);
+    }
     if (!unit) definition.unit = "°";
-    else if (RADIANS.test(unit.toLowerCase()) || !DEGREES.test(unit.toLowerCase())) {
+    else if (!isDegreeUnit(unit)) {
       fail("LESSON_PLAN_CAPABILITY_PARAMETER", `${path}.parameters.figure`, `n${match[1]} is an angle of the figure, in degrees; its unit is '${unit}'`);
     }
   }
@@ -309,7 +336,7 @@ export function settleFigure(figure: Json, plan: LessonPlan): { figure: Json; se
     const definition = number ? plan.numbers?.[Number(number[1]) - 1] : undefined;
     if (!field || !number || !definition || !Array.isArray(entry.points)) continue;
     const unit = definition.unit?.trim().toLowerCase() ?? "";
-    if (field === "angle" && unit && (RADIANS.test(unit) || !DEGREES.test(unit))) continue;
+    if (field === "angle" && ((unit && !isDegreeUnit(unit)) || (!unit && namesNoAngle(definition.label)))) continue;
     for (const each of entry.points) {
       const target = typeof each === "string" ? byName.get(each.trim()) : undefined;
       if (!(target && typeof target[field] === "string" && referencedNumbers(target[field] as string).includes(Number(number[1])))) continue;

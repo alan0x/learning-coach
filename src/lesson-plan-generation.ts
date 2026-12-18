@@ -21,6 +21,7 @@ import {
   LessonPlanError,
   LESSON_PLAN_CARD_LIMIT,
   validateTypedQuestion,
+  answerShownInPrompt,
   assembleLessonPlan,
   matchLessonPlanCapability,
   validateLessonPlanOutline,
@@ -1864,35 +1865,16 @@ function lowerModelActivityNumbers(
       ) * (1 + 1e-9);
       return lowered;
     }
-    let reachableValue = snapToReachableValue(requestedValue);
+    const reachableValue = snapToReachableValue(requestedValue);
     const tolerance = Math.max(
       typeof step === "number" && Number.isFinite(step) && step > 0 ? step / 2 : 0,
       range / 1000,
       1e-6,
     );
-    const initial = Number(definition.initial);
-    if (Math.abs(reachableValue - initial) <= tolerance) {
-      const alternatives = [minimum, maximum]
-        .map(snapToReachableValue)
-        .filter((value, index, values) => values.indexOf(value) === index)
-        .sort((left, right) => Math.abs(right - initial) - Math.abs(left - initial));
-      const alternative = alternatives.find((value) => Math.abs(value - initial) > tolerance);
-      if (alternative === undefined) {
-        throw new LessonPlanError(
-          "LESSON_PLAN_ACTIVITY",
-          path,
-          "numeric task has no reachable target distinct from the initial value",
-        );
-      }
-      reachableValue = alternative;
-      const formattedValue = Number(reachableValue.toPrecision(12));
-      const label = definition.label?.trim() || lessonText(language, "数值");
-      const unit = definition.unit?.trim();
-      // The program's own words for a target it moved: the goal, never the control or how to work it (owner, 2026-11-28).
-      lowered.prompt = lessonText(language, "目标：{{v0}}是 {{v1}}{{v2}}。", { v0: label, v1: formattedValue, v2: unit ? ` ${unit}` : "" });
-      lowered.hints = [lessonText(language, "观察数值和画面怎样一起变化。")];
-      lowered.success_message = lessonText(language, "完成，{{v0}}现在是 {{v1}}{{v2}}。", { v0: label, v1: formattedValue, v2: unit ? ` ${unit}` : "" });
-    }
+    // A target the number already starts at stays the target (A3, owner 2026-12-18: Q1's "move m to the vertex, m = 1",
+    // m starting at 1, became "m is -5", the end of the slider, a different question with a wrong answer). Tasks are
+    // worked after the lesson, so what matters is the number's value when the lesson ends: compile moves it off the
+    // target then, if the lesson would end on it (resolveMetNumberTargets). The model's words and target are kept.
     const precision = 10 ** 12;
     lowered.value = Math.round(reachableValue * precision) / precision;
     lowered.tolerance = tolerance;
@@ -2705,7 +2687,7 @@ function lowerModelSectionDraft(
           const { parameters, records } = wire(declaring.parameters as Record<string, unknown>, outline.numbers);
           action = { ...action, content: { ...declaring, parameters } };
           for (const record of records) {
-            cardRemovals.push({ kind: "number_declaration", ...(record.number ? { number: record.number } : {}), reason: record.reason, detail: `${entryPath}.content.parameters.${record.detail}` });
+            cardRemovals.push({ kind: record.kind ?? "number_declaration", ...(record.number ? { number: record.number } : {}), reason: record.reason, detail: `${entryPath}.content.parameters.${record.detail}` });
           }
         }
         // A card that takes no lesson numbers (one moved by targets on it) reads none a create writes on it, as the
@@ -2987,6 +2969,23 @@ function lowerModelSectionDraft(
           return;
         }
         lowered = { ...lowered, value_mantissa: held.mantissa, value_scale: held.scale };
+      }
+      // A target outside its number's range (A3 review: range 0 to 5, target 10) is no task the slider can do: held to the
+      // range it would ask for 10 and check 5. Left out alone, recorded, as an undeclared number is; a card that moves
+      // its numbers by its own rules checks its own targets.
+      const target = lowered as Record<string, unknown>;
+      if (kind === "number_target" && !cardNumbers.has(Number(target.number))
+        && Number.isInteger(target.value_mantissa) && Number.isInteger(target.value_scale)) {
+        const definition = outline.numbers![Number(target.number) - 1]!;
+        const requested = Number(target.value_mantissa) / 10 ** Number(target.value_scale);
+        const [minimum, maximum] = [Number(definition.min), Number(definition.max)];
+        // Strictly outside: no slack past either end (5.01 on 0 to 5 would ask for 5.01 and check 5; A3 review). The
+        // allowance is only for floating-point rounding of the written decimal.
+        const rounding = Math.max(Math.abs(minimum), Math.abs(maximum), 1) * 1e-12;
+        if (requested < minimum - rounding || requested > maximum + rounding) {
+          cardRemovals.push({ kind: "number_interaction_removed", number: Number(target.number), reason: "target_out_of_range", detail: `${itemPath}: the target ${requested} is outside n${String(target.number)}'s range ${minimum} to ${maximum}; the task is left out` });
+          return;
+        }
       }
       if (kind === "number_target" && lowered.reference !== undefined) {
         lowered.reference = lowerModelReference(lowered.reference, candidate.moments.length);
@@ -3651,6 +3650,17 @@ function requestParts(input: LessonPlanGenerationInput): string[] {
     if (typeof part !== "string" || !part.trim()) throw new Error(`request_parts[${index}] must be non-empty`);
     return part;
   });
+}
+
+/**
+ * A typed question whose prompt writes its own answer as the example or restatement (A3, owner 2026-12-18): what the
+ * record says, or undefined. One check for a section's questions and a practice request's.
+ */
+function answerLeak(activity: unknown): { reason: "answer_shown_in_prompt"; detail: string } | undefined {
+  const { prompt, answer } = (activity ?? {}) as { prompt?: unknown; answer?: unknown };
+  if (typeof prompt !== "string" || typeof answer !== "string") return undefined;
+  const shown = answerShownInPrompt(prompt, answer);
+  return shown === undefined ? undefined : { reason: "answer_shown_in_prompt", detail: `the prompt writes the answer ${answer}: "${shown}"` };
 }
 
 function executableNumberIndexesForSection(
@@ -5383,6 +5393,13 @@ export async function generateLessonPlanWithModel(
           await options.on_program_adjustment?.({ kind: "answer_activity_removed", section, reason: error.message });
           continue;
         }
+        // A question whose prompt writes its answer as the example or restatement asks nothing (A3, owner 2026-12-18):
+        // left out, recorded, never rewritten.
+        const leak = answerLeak(activity);
+        if (leak) {
+          await options.on_program_adjustment?.({ kind: "answer_activity_removed", section, ...leak });
+          continue;
+        }
       }
       kept.push(activity);
     }
@@ -5830,6 +5847,12 @@ export async function generateLessonPlanWithModel(
     for (const item of items) {
       if (!item || typeof item !== "object" || Array.isArray(item)) continue;
       const activity = lowerAnswerActivity(item as Record<string, unknown>, card) as unknown as LessonPlanStudentActivity;
+      // As in a section's own questions (dropUncheckedAnswerActivities): a prompt that writes its answer is left out.
+      const leak = answerLeak(activity);
+      if (leak) {
+        await options.on_program_adjustment?.({ kind: "answer_activity_removed", section: 1, ...leak });
+        continue;
+      }
       const candidate = { ...draft, student_activities: [...(drafts[0]!.student_activities ?? []), activity] };
       try {
         compilePrefix(outline, [candidate], options.compile);

@@ -179,6 +179,8 @@ export interface ProtocolScope extends ComponentScope {
   dropped_by_protocol: DroppedByProtocol[];
   /** Route B lines Jev scored above 0 but below ROUTE_B_SCORE_FLOOR: not offered as route B (owner, 2026-12-07). */
   below_route_b_floor: Array<{ line: string; score: number }>;
+  /** Route B cards not offered because the request's fractions are past what they draw (A3; component-offer.ts). */
+  beyond_card_range?: Array<{ line: string; denominator: number; limit: number }>;
 }
 
 /**

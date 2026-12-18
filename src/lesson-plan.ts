@@ -1713,12 +1713,126 @@ export function validateTypedQuestion(activity: Record<string, unknown>, path: s
     "hints", "hint_after_attempts", "success_message",
   ], path);
   validateNumericAnswerActivity(activity, path);
-  nonEmptyString(activity.prompt, `${path}.prompt`, 480);
+  nonEmptyString(activity.prompt, `${path}.prompt`, TYPED_QUESTION_PROMPT_MAX);
   const hints = array(activity.hints, `${path}.hints`);
   if (hints.length === 0) fail("LESSON_PLAN_ACTIVITY", `${path}.hints`, "activity requires hints");
   hints.forEach((hint, hintIndex) => nonEmptyString(hint, `${path}.hints[${hintIndex}]`, 480));
   if (activity.hint_after_attempts !== undefined) positiveIndex(activity.hint_after_attempts, `${path}.hint_after_attempts`);
   optionalString(activity.success_message, `${path}.success_message`, 480);
+}
+
+/** The longest prompt a typed question may write (validateTypedQuestion); the leak check reads no further. */
+export const TYPED_QUESTION_PROMPT_MAX = 480;
+
+/**
+ * Numbers as text writes them, read alike wherever Coach reads a written number (A3 review): full-width digits and
+ * slashes, the fraction slash ⁄ and the minus sign − are read as their ASCII forms. Same length in, same length out, so
+ * a match's index is the original's.
+ */
+export function numberNotation(text: string): string {
+  return text.replace(/[０-９]/gu, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0)).replace(/[／⁄]/gu, "/").replace(/[−﹣－]/gu, "-");
+}
+
+/**
+ * Where a written number's edges are (A3 review): it starts after no digit, point or slash, and ends before no digit, no
+ * slash and no decimal point with a digit after it. So "1/11." (a sentence's end) is 1/11, "0.5" is not 5, and a date
+ * "2026/12/18" holds no fraction.
+ */
+const NUMBER_START = String.raw`(?<![\d./])`;
+const NUMBER_END = String.raw`(?![\d/]|\.\d)`;
+
+/** A fraction as text writes it, a/b, or a mixed number w a/b: groups whole, numerator, denominator (after numberNotation). */
+export const WRITTEN_FRACTION = new RegExp(String.raw`${NUMBER_START}(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)${NUMBER_END}`, "gu");
+
+/** The fractions a text writes (a/b, w a/b, in any notation numberNotation reads), each with its value; a 0 denominator is none. */
+export function writtenFractions(text: string): Array<{ text: string; index: number; denominator: number; value: number }> {
+  return [...numberNotation(text).matchAll(WRITTEN_FRACTION)]
+    .filter((match) => Number(match[3]) > 0)
+    .map((match) => ({ text: text.slice(match.index!, match.index! + match[0].length), index: match.index!, denominator: Number(match[3]), value: Number(match[1] ?? 0) + Number(match[2]) / Number(match[3]) }));
+}
+
+/**
+ * The values a short text names with fractions (A3 review, a fraction row's label): each run of numbers joined by
+ * + − × ÷ that holds a fraction is one value, its arithmetic done ("1/2 + 1/4" is 3/4, "1 − 1/4" is 3/4); a fraction alone
+ * is its own value. `approximate`: whether the text says a value is approximate (≈, ~, 约, 近似, approx…).
+ */
+export function writtenFractionValues(text: string): { values: Array<{ text: string; value: number }>; approximate: boolean } {
+  const normalized = numberNotation(text);
+  const operand = String.raw`(?:\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:\.\d+)?)`;
+  const run = new RegExp(String.raw`${NUMBER_START}${operand}(?:\s*[-+×÷*·]\s*${operand})*${NUMBER_END}`, "gu");
+  const values: Array<{ text: string; value: number }> = [];
+  for (const match of normalized.matchAll(run)) {
+    if (!/\//u.test(match[0])) continue;
+    const parts = match[0].split(/\s*([-+×÷*·])\s*/u);
+    // A fraction over 0 has no value (NaN), and nothing divides by 0: such an expression names no value (A3 review:
+    // "1/2 ÷ 1/0" read as 0).
+    const valueOf = (written: string) => {
+      const mixed = /^(\d+)\s+(\d+)\s*\/\s*(\d+)$/u.exec(written);
+      if (mixed) return Number(mixed[3]) === 0 ? Number.NaN : Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+      const fraction = /^(\d+)\s*\/\s*(\d+)$/u.exec(written);
+      if (fraction) return Number(fraction[2]) === 0 ? Number.NaN : Number(fraction[1]) / Number(fraction[2]);
+      return Number(written);
+    };
+    // × and ÷ first, then + and − from the left.
+    const terms: number[] = [valueOf(parts[0]!)]; const signs: number[] = [1];
+    let readable = Number.isFinite(terms[0]);
+    for (let index = 1; index < parts.length && readable; index += 2) {
+      const operator = parts[index]!; const value = valueOf(parts[index + 1]!);
+      if (!Number.isFinite(value) || (operator === "÷" && value === 0)) { readable = false; break; }
+      if (operator === "×" || operator === "*" || operator === "·") terms[terms.length - 1]! *= value;
+      else if (operator === "÷") terms[terms.length - 1]! /= value;
+      else { terms.push(value); signs.push(operator === "-" ? -1 : 1); }
+    }
+    const value = terms.reduce((sum, term, index) => sum + signs[index]! * term, 0);
+    if (readable && Number.isFinite(value)) values.push({ text: text.slice(match.index!, match.index! + match[0].length), value });
+  }
+  return { values, approximate: /[≈≒~～∼]|约|近似|大约|接近|approx|about|roughly|nearly|close to/iu.test(normalized) };
+}
+
+/**
+ * Where a typed question's prompt writes its own answer as an example or a restatement (A3, owner 2026-12-18): the
+ * answer's number after 如 / 例如 / 比如 / 即 / 也就是 / e.g. / for example / such as / i.e., in the same clause (up to a
+ * closing bracket or the end of the sentence). Q4: "（即 30/190 的分母 190）" with answer 190; "（请填分数，如 1/5）" with
+ * answer 1/5. Whole numbers and decimals compare by value (3.20 is 3.2, .5 is 0.5); a fraction by how it is written (6/8
+ * is not 3/4, which a question may ask to simplify to); a mixed number by its whole part and fraction. Numbers are read
+ * alike in every notation numberNotation reads (3／4, −2). A number the question itself names elsewhere ("Which is larger,
+ * 0.45 or 0.5?") is not an example, and is not read; 如 and 即 count only where a number follows them (如图, 如果, 立即, 即可
+ * are words). A clause that lists choices ("e.g. 3/4 or 3/8", "填 3.08 或 3.8") names the question's options, not an
+ * example of its answer, and is not read (A3 review). Only the first TYPED_QUESTION_PROMPT_MAX characters are read (no
+ * typed question's prompt is longer). Returns the clause, or undefined. Measured on the 2,145 saved typed questions: 8
+ * found, each writing its answer as the example.
+ */
+export function answerShownInPrompt(prompt: string, answer: string): string | undefined {
+  if (answer.length > 64) return undefined;
+  const text = numberNotation(prompt.slice(0, TYPED_QUESTION_PROMPT_MAX));
+  const written = numberNotation(answer).trim();
+  const fraction = /^(-?\d+)\s*\/\s*(\d+)$/u.exec(written);
+  const mixed = /^(-?\d+)\s+(\d+)\s*\/\s*(\d+)$/u.exec(written);
+  const plain = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(written) ? Number(written) : undefined;
+  if (!fraction && !mixed && plain === undefined) return undefined;
+  // 如 and 即 are markers only where a number follows them ("如 1/5", "如：2", "即 30/190"); 如图, 如果, 立即, 即可 are not.
+  const marker = /(?:例如|比如|譬如|也就是|(?<![立随旋])即(?=\s*[：:]?\s*-?\.?\d)|如(?=\s*[：:]?\s*-?\.?\d)|e\.g\.|for example|such as|i\.e\.)/giu;
+  // A full stop ends the clause; the stop of an abbreviation ("3/4 vs. 3/8", "e.g.", "i.e.") does not (A3 review).
+  const end = /[）)\]】。？?！!；;]|(?<!\b(?:vs|e\.g|i\.e))\.(?:\s|$)/iu;
+  const number = String.raw`-?(?:\d+(?:\.\d+)?|\.\d+)(?:\s*\/\s*\d+)?`;
+  const token = new RegExp(String.raw`${NUMBER_START}(-?(?:\d+(?:\.\d+)?|\.\d+))(?:\s+(\d+))?(?:\s*\/\s*(\d+))?${NUMBER_END}`, "gu");
+  const choices = new RegExp(String.raw`${number}\s*[,，、]?\s*(?:or|vs\.?|versus|或者?|还是)\s*${number}`, "iu");
+  for (const found of text.matchAll(marker)) {
+    const rest = text.slice(found.index! + found[0].length);
+    const stop = end.exec(rest);
+    const clause = stop ? rest.slice(0, stop.index) : rest;
+    if (choices.test(clause)) continue;
+    for (const [, first, second, denominator] of clause.matchAll(token)) {
+      const shown = mixed
+        ? second !== undefined && denominator !== undefined && Number(first) === Number(mixed[1]) && Number(second) === Number(mixed[2]) && Number(denominator) === Number(mixed[3])
+        : fraction
+          ? second === undefined && denominator !== undefined && Number(first) === Number(fraction[1]) && Number(denominator) === Number(fraction[2])
+          // A whole number or decimal: written alone (Q4's "190"), never as a part of a fraction ("such as 1/2" is no 2).
+          : second === undefined && denominator === undefined && Number(first) === plain;
+      if (shown) return `${found[0]}${clause}`.trim();
+    }
+  }
+  return undefined;
 }
 
 export function validateNumericAnswerActivity(activity: Record<string, unknown>, path: string): void {

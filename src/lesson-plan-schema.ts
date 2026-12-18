@@ -1128,6 +1128,37 @@ function componentOpeningSchema(capability: unknown, without: readonly string[] 
   return { type: "array", maxItems: 8, items: branches.length === 1 ? branches[0]! : { anyOf: branches } } as LessonPlanJsonSchema;
 }
 
+/**
+ * A3 (owner, 2026-12-18): in a section's own request (and its re-asks), a plot's point is one of the two things it can
+ * be, a fixed point {x, y} or a point dragged by a lesson number {slider}, each with its own fields required, so a reply
+ * cannot write both in one point (Q1: {x, y, slider} twice, each refused), and the slider is a lesson number by name
+ * (n1 to nN, as the lowering takes; Q1 also wrote the label "m"). The first request keeps the one object
+ * it has always had, byte for byte: its size is what every offer's budget is measured on. Every function_plot `points`
+ * entry in the schema is replaced; nothing else changes.
+ */
+function strictPlotPoints(schema: LessonPlanJsonSchema, numberNames: readonly string[]): LessonPlanJsonSchema {
+  const isPlotPoint = (node: Record<string, unknown>) => {
+    const properties = node.properties as Record<string, unknown> | undefined;
+    return node.type === "object" && node.additionalProperties === false && properties !== undefined
+      && Object.keys(properties).sort().join(",") === "label,slider,x,y";
+  };
+  const visit = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(visit);
+    if (!node || typeof node !== "object") return node;
+    const record = node as Record<string, unknown>;
+    if (isPlotPoint(record)) {
+      const properties = record.properties as Record<string, unknown>;
+      const fixed = object({ x: properties.x, y: properties.y, label: properties.label }, ["x", "y"]);
+      // A dragged point's slider is a lesson number by name (Q1's third re-ask wrote "m", the number's label). With no
+      // lesson numbers, a point can only be fixed.
+      if (!numberNames.length) return fixed;
+      return { anyOf: [fixed, object({ slider: { enum: [...numberNames] }, label: properties.label }, ["slider"])] };
+    }
+    return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, visit(value)]));
+  };
+  return visit(schema) as LessonPlanJsonSchema;
+}
+
 export function buildLessonPlanSectionDraftJsonSchema(
   outlineValue: unknown,
   sectionIndex: number,
@@ -1137,14 +1168,22 @@ export function buildLessonPlanSectionDraftJsonSchema(
   /** The cards a card practice may name (`card_activities`); the outline's practice cards when not given. */
   cardPositions?: number[],
 ): LessonPlanJsonSchema {
-  return vertexCompatible(lessonPlanSectionDraftShapeJsonSchema(
+  // A dragged point's slider is a lesson number by name, n1 to nN: what the lowering takes (lowerPoints), whichever
+  // section moves it.
+  const numberCount = outlineShape(outlineValue).numbers?.length ?? 0;
+  const shape = lessonPlanSectionDraftShapeJsonSchema(
     outlineValue,
     sectionIndex,
     false,
     allowedNumberIndexes,
     taskNumberIndexes,
     cardPositions,
-  ));
+  );
+  // The two point forms only where the section's schema, as sent, stays within the provider's budget (A3 review: a plot
+  // beside a figure and a solid with nine numbers went from 13,850 to 14,031 inlined bytes, five plots and a formula
+  // from 13,341 to 14,046). Past it, the point is the one object it is in the first request, as before A3.
+  const strict = vertexCompatible(strictPlotPoints(shape, Array.from({ length: numberCount }, (_unused, index) => `n${index + 1}`)));
+  return inlinedSchemaBytes(strict) <= PROVIDER_SCHEMA_BUDGET_BYTES ? strict : vertexCompatible(shape);
 }
 
 function lessonPlanSectionDraftShapeJsonSchema(

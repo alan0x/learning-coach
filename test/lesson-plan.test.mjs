@@ -1752,9 +1752,11 @@ test("the compiler covers all current OLL write kinds and action kinds in one de
     new Set(["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate"]),
   );
   assert.equal(compiled.lesson.lesson.tasks[0].completion.expression, "(number_01)+(number_02)");
+  // A3: the last formula, text or note the last section writes is named after the outline's own close.
   assert.deepEqual(compiled.lesson.close.focus, [
     "section-01-moment-01-group-01",
     "host-01",
+    "section-01-moment-01-item-04",
   ]);
 });
 
@@ -1955,18 +1957,16 @@ test("the staged model path generates sections in order and repairs only the inv
     section: 1,
     item: 1,
   });
-  assert.ok(
-    Math.abs(
-      generated.drafts[2].student_activities[0].value
-        - generated.outline.numbers[0].max,
-    ) < 1e-10,
-  );
+  // A3 (owner, 2026-12-18): a target the number starts at stays the model's target; the task's practice starts away
+  // from it (at the end of the range farther from it), and the lesson's own starting value is unchanged.
+  assert.equal(generated.drafts[2].student_activities[0].value, generated.outline.numbers[0].initial);
   assert.ok(generated.drafts[2].student_activities[0].tolerance > 0);
-  assert.notEqual(
-    generated.drafts[2].student_activities[0].value,
-    generated.outline.numbers[0].initial,
-  );
-  assert.match(generated.drafts[2].student_activities[0].prompt, /6\.28/u);
+  const task = generated.lesson.lesson.tasks.find((entry) => entry.as === "section-03-task-01");
+  assert.equal(task.completion.value, 0);
+  const variable = generated.lesson.lesson.variables.find((entry) => entry.as === task.completion.expression);
+  assert.equal(variable.initial, 0);
+  assert.deepEqual(task.start.variables, [variable.as]);
+  assert.ok(Math.abs(task.start.values[variable.as] - variable.max) < 1e-9 && task.start.values[variable.as] <= variable.max);
 });
 
 test("sections are requested, repaired, and published independently", async (t) => {
