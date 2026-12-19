@@ -18,6 +18,8 @@ import {
   ALL_VISUAL_FEATURES,
   LESSON_PLAN_VISUAL_FEATURES,
   LESSON_PLAN_VERSION,
+  LESSON_RESULT_MAX,
+  lessonResult,
   LessonPlanError,
   LESSON_PLAN_CARD_LIMIT,
   validateTypedQuestion,
@@ -186,11 +188,15 @@ const ROUTE_B_COMPONENT_LINES = [
 ];
 // The Director's facts (North Star M4): the owner's own text (2026-12-17), in both outline prompts.
 const DIRECTOR_OUTLINE_LINE = `- approaches 当存在多种合理解法或讲解思路时，列出 2–3 种实质不同的思路（例如常规计算法与更直接的直观解法，不要把同一解法的不同步骤当成不同思路；若确实只有一种自然思路，可只列一种）。key_step 用一句话写出让问题变简单的那一步；needs_formula 表示是否需要事先记住的公式；uses_picture 表示是否依靠图来理解。lead 是比较这些思路后选作本课最适合学生理解的开讲思路的序号（从 1 开始，不超过实际条数）。insight 是开场用一句话点明的关键。第一节的 purpose 对应 lead 所选的思路。`;
+// The lesson's result (C1, owner 2026-12-18), in both outline prompts: what the field is and what the program does with it.
+// "none" (owner, 2026-12-18): a lesson without a single final result, an exploratory lesson or a hint-only request.
+const RESULT_OUTLINE_LINE = `- close.result 是本课最后得出的结果或结论，一行：close.result_kind 为 math 时它是 LaTeX 公式，为 text 时它是一句话。程序把它写成黑板上的最后一张卡片，在最后一节讲完后出现，作为本课的要点。本课没有单一的最后结果时（例如探索性的课，或请求只要提示），close.result_kind 为 none，close.result 为空字符串，程序不写这张卡片。`;
 // A section call whose context carries the Director's facts (`directorContext`): the owner's own text (2026-12-17).
 const DIRECTOR_SECTION_LINE = `- course_and_section.approach 是本课先讲的思路，insight 是这道题的关键，other_approaches 是其他备选思路。`;
 const ROUTE_B_OUTLINE_PROMPT = [
   `设计完整课程目录，不生成 OLL、执行 ID 或自由对象名。`,
   DIRECTOR_OUTLINE_LINE,
+  RESULT_OUTLINE_LINE,
   ...ROUTE_B_COMPONENT_LINES,
   `- request_coverage 依 request_parts 顺序覆盖：可实现写 teach+章节。只是要求的互动或画面形式做不到（如可自由拖动顶点的任意三角形），但数学内容能用已有画面讲对时，写 teach 并换成可实现的画面，在第一节旁白里用一句话说明换成了什么；只有数学内容本身无法正确呈现时才写 unsupported、空章节及原因，禁止错误替代。`,
   `- 按独立教学目标和学习进程分节，不按主题数或画面数分节。每节只承担一个完成后可验证的目标；连续推导及须同步观察的画面留在同一节的多个 moment。简单问题能围绕一个目标讲清时用 1 节；若须分别建立直觉、纠错或解释原理、推导或演示、应用、检查掌握中的多个目标，拆成 2–4 节。不要为凑节数重复开场、定义或总结，也不要把本应独立的推导、应用和检查全塞进一节。每节都要带来新的东西：新的例子、新的步骤，或学生课后自己动手；后面的节不重讲前面已经展示过的内容，没有新东西的节不要规划。为什么须推导，怎么算须步骤与检验，是什么须直觉与边界。不猜年级；close 只总结。`,
@@ -267,6 +273,7 @@ const outlineSystemPrompt = (offered: readonly LessonPlanCapability[]) => offere
 const outlineSystemPromptLegacy = (visualsOffered: boolean) => [
   `设计完整课程目录，不生成 OLL、执行 ID、组件名或自由对象名。`,
   DIRECTOR_OUTLINE_LINE,
+  RESULT_OUTLINE_LINE,
   ...(visualsOffered ? [
     `- 需要同步对照的图复用同一共享数值，并通过 supporting/comparison 声明关联；不要用两个独立 main 图表示同一联动关系。`,
     `- visual_recipes 为 [features,numbers,purpose]。course_visuals 选其中 features，只列必要画面；后续复用，确需并排才建 comparison，supporting/comparison 指向较早画面。`,
@@ -516,7 +523,7 @@ function pruneModelNulls(value: unknown): unknown {
 
 /** What the program did to a reply's Director facts (`settleDirectorFacts`): recorded, never refused. */
 interface DirectorFactNote {
-  kind: "director_facts_left_out" | "approach_removed" | "approach_fact_left_out" | "insight_left_out";
+  kind: "director_facts_left_out" | "approach_removed" | "approach_fact_left_out" | "insight_left_out" | "result_left_out";
   reason: string;
   detail: string;
 }
@@ -529,6 +536,30 @@ interface DirectorFactNote {
  * `lead` follows its approach to its new position, and a fact that is not true or false is left out of its approach.
  * An explicit false is kept. Changes `outline` in place (lowering's own copy) and returns what it did.
  */
+/**
+ * The close's result as the program reads it (C1): kept trimmed when it is {kind: math or text, line}, else left out,
+ * recorded. A lesson without one closes as before (its last formula or note is the takeaway).
+ */
+function settleLessonResult(outline: Record<string, unknown>): DirectorFactNote[] {
+  const close = outline.close;
+  if (!close || typeof close !== "object" || Array.isArray(close)) return [];
+  const record = close as Record<string, unknown>;
+  if (record.result === undefined) return [];
+  // "none" states that the lesson has no single result (owner, 2026-12-18): no card, and the close is as before. The
+  // kind is the stated fact: a line written beside it is not a result, and is left out (recorded).
+  const stated = record.result as { kind?: unknown; line?: unknown } | null;
+  if (stated && typeof stated === "object" && stated.kind === "none") {
+    delete record.result;
+    return typeof stated.line === "string" && stated.line.trim()
+      ? [{ kind: "result_left_out", reason: "result_kind_none", detail: `close.result_kind is none, so its line ${JSON.stringify(stated.line.trim().slice(0, 80))} is not written; the lesson closes on its last formula or note` }]
+      : [];
+  }
+  const result = lessonResult(record.result);
+  if (result) { record.result = result; return []; }
+  delete record.result;
+  return [{ kind: "result_left_out", reason: "result_unreadable", detail: `close.result is not a non-empty line of at most ${LESSON_RESULT_MAX} characters with result_kind math or text; the lesson closes on its last formula or note` }];
+}
+
 function settleDirectorFacts(outline: Record<string, unknown>): DirectorFactNote[] {
   const notes: DirectorFactNote[] = [];
   const raw = outline.approaches;
@@ -794,6 +825,12 @@ function lowerModelOutline(
   if (!candidate.close || typeof candidate.close !== "object" || Array.isArray(candidate.close)) return candidate;
   const close = { ...(candidate.close as Record<string, unknown>) };
   delete close.focus;
+  // C1: the reply states its result flat (result_kind, result); the program reads it as {kind, line}. A reply with
+  // neither field (one written before C1) states no result.
+  if ("result_kind" in close || typeof close.result === "string") {
+    close.result = { kind: close.result_kind, line: close.result };
+    delete close.result_kind;
+  }
   const focus: Array<{ source: "reusable"; section: number; item: number }> = [];
   if (Array.isArray(candidate.course_visuals)) {
     for (let position = candidate.course_visuals.length; position >= 1 && focus.length < 2; position -= 1) {
@@ -3852,7 +3889,9 @@ function prefixSections(
   const prefixOutline: LessonPlanOutline = {
     ...prefixOutlineBase,
     sections: structuredClone(outline.sections.slice(0, sectionCount)),
-    close: { summary: lessonText(options?.language, "课程内容仍在继续生成。"), focus: [focus] },
+    // The result is written at the end of the last section, so a part holds it from the first part that holds that
+    // section on: a published Step never changes later (C1).
+    close: { summary: lessonText(options?.language, "课程内容仍在继续生成。"), focus: [focus], ...(sectionCount === outline.sections.length && outline.close.result ? { result: structuredClone(outline.close.result) } : {}) },
   };
   return normalizeExecutableNumberInteractions(prefixOutline, drafts);
 }
@@ -3993,6 +4032,8 @@ export function endOutlineBefore(
   const kept = section - 1;
   const next = structuredClone(outline);
   next.sections = next.sections.slice(0, kept);
+  // The result was stated for the whole lesson: a lesson that ends before its last section does not reach it (C1).
+  delete next.close.result;
   if (next.course_visuals) {
     const positionMap = new Map<number, number>();
     next.course_visuals.forEach((visual, index) => { if (visual.create_section <= kept) positionMap.set(index + 1, positionMap.size + 1); });
@@ -4279,7 +4320,7 @@ export async function generateLessonPlanWithModel(
   let directorNotes: DirectorFactNote[] = [];
   const readOutline = (raw: unknown, visualsOffered: boolean) => {
     const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered);
-    const notes = lowered && typeof lowered === "object" && !Array.isArray(lowered) ? settleDirectorFacts(lowered as Record<string, unknown>) : [];
+    const notes = lowered && typeof lowered === "object" && !Array.isArray(lowered) ? [...settleDirectorFacts(lowered as Record<string, unknown>), ...settleLessonResult(lowered as Record<string, unknown>)] : [];
     const slot = addFirstSectionSlot(lowered);
     return { outline: validateLessonPlanOutline(lowered, fixedRequestParts.length), slot, notes };
   };

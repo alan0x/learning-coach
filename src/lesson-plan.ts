@@ -626,7 +626,28 @@ export interface LessonPlan extends LessonPlanDirectorFacts {
   teaching_strategies?: string[];
   numbers?: LessonPlanNumber[];
   sections: LessonPlanSection[];
-  close: { summary: string; focus: LessonPlanReference[] };
+  close: LessonPlanClose;
+}
+
+/**
+ * The lesson's result (C1, owner 2026-12-18): one line the outline states, `math` (LaTeX) or `text`. The compiler writes
+ * it as the lesson's last board card, at the end of its last section, and it is the one card the close names (the
+ * takeaway). Optional here: a plan without it (a library caller's, a reply that left it out) closes as before.
+ */
+export interface LessonPlanResult { kind: "math" | "text"; line: string }
+export interface LessonPlanClose { summary: string; focus: LessonPlanReference[]; result?: LessonPlanResult }
+
+/** A close's result, as stated, or undefined; a malformed one is never repaired (`lessonResult` is the reader). */
+export function lessonResult(value: unknown): LessonPlanResult | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const { kind, line } = value as Record<string, unknown>;
+  if ((kind !== "math" && kind !== "text") || typeof line !== "string" || !line.trim() || line.length > LESSON_RESULT_MAX) return undefined;
+  return { kind, line: line.trim() };
+}
+export const LESSON_RESULT_MAX = 480;
+function validateCloseResult(close: Record<string, unknown>, path: string): void {
+  if (close.result === undefined) return;
+  if (!lessonResult(close.result)) fail("LESSON_PLAN_CLOSE", `${path}.result`, `expected {kind: math or text, line: a non-empty string of at most ${LESSON_RESULT_MAX} characters}`);
 }
 
 export interface LessonPlanOutline extends LessonPlanDirectorFacts {
@@ -654,7 +675,7 @@ export interface LessonPlanOutline extends LessonPlanDirectorFacts {
     allowed_capabilities: LessonPlanCapability[];
     reusable_items?: LessonPlanReusableItem[];
   }>;
-  close: { summary: string; focus: LessonPlanReference[] };
+  close: LessonPlanClose;
 }
 
 export interface LessonPlanSectionDraft {
@@ -1587,8 +1608,9 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
   });
 
   const close = record(root.close, "$lessonPlan.close");
-  allowedKeys(close, ["summary", "focus"], "$lessonPlan.close");
+  allowedKeys(close, ["summary", "focus", "result"], "$lessonPlan.close");
   nonEmptyString(close.summary, "$lessonPlan.close.summary", 1_200);
+  validateCloseResult(close, "$lessonPlan.close");
   const closeFocus = array(close.focus, "$lessonPlan.close.focus");
   if (closeFocus.length === 0) fail("LESSON_PLAN_CLOSE", "$lessonPlan.close.focus", "close requires focus references");
   closeFocus.forEach((ref, index) => resolveReference(ref, `$lessonPlan.close.focus[${index}]`, rawSections.length + 1, 0));
@@ -2023,8 +2045,9 @@ export function validateLessonPlanOutline(value: unknown, expectedRequestParts =
   }
 
   const close = record(outline.close, "$lessonPlanOutline.close");
-  allowedKeys(close, ["summary", "focus"], "$lessonPlanOutline.close");
+  allowedKeys(close, ["summary", "focus", "result"], "$lessonPlanOutline.close");
   nonEmptyString(close.summary, "$lessonPlanOutline.close.summary", 1_200);
+  validateCloseResult(close, "$lessonPlanOutline.close");
   const closeFocus = array(close.focus, "$lessonPlanOutline.close.focus");
   if (closeFocus.length === 0) fail("LESSON_PLAN_CLOSE", "$lessonPlanOutline.close.focus", "close requires focus references");
   closeFocus.forEach((value, index) => {
@@ -2088,8 +2111,9 @@ export function assembleLessonPlan(
     }
   });
   const close = record(outline.close, "$lessonPlanOutline.close");
-  allowedKeys(close, ["summary", "focus"], "$lessonPlanOutline.close");
+  allowedKeys(close, ["summary", "focus", "result"], "$lessonPlanOutline.close");
   nonEmptyString(close.summary, "$lessonPlanOutline.close.summary", 1_200);
+  validateCloseResult(close, "$lessonPlanOutline.close");
   const outlineFocus = array(close.focus, "$lessonPlanOutline.close.focus");
   if (outlineFocus.length === 0) fail("LESSON_PLAN_CLOSE", "$lessonPlanOutline.close.focus", "close requires focus references");
   outlineFocus.forEach((value, index) => {
