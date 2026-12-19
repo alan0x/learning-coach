@@ -58666,7 +58666,10 @@ function compileMathAnnotations(plan, steps2, adjust) {
       if (action.kind !== "math" || action.continues !== true) continue;
       const alias = `section-${String(sectionNumber).padStart(2, "0")}-moment-${String(momentOffset + 1).padStart(2, "0")}-item-${String(item).padStart(2, "0")}`;
       const self = writes.find((write2) => write2.alias === alias && isLine(write2));
-      if (!self) continue;
+      if (!self) {
+        adjust({ section: sectionNumber, reason: "continues_left_out", detail: `${place5}: ${alias} is written as text, not a formula; written without the highlight` });
+        continue;
+      }
       const previous = writes.filter((write2) => isLine(write2) && write2.alias !== alias && before(write2.key, self.key)).at(-1);
       if (previous && previous.key[0] === self.key[0] && previous.key[2] > self.key[2]) {
         adjust({ section: sectionNumber, reason: "continues_left_out", detail: `${place5}: ${alias} plays just after ${previous.alias}, which its moment lists after it; written without the highlight` });
@@ -58680,7 +58683,7 @@ function compileMathAnnotations(plan, steps2, adjust) {
       const line = String(target2.line);
       const alias = line === "last" ? writes.filter((write2) => isLine(write2) && before(write2.key, end)).at(-1)?.alias : handles.get(line);
       if (!alias || !writes.some((write2) => write2.alias === alias && isLine(write2))) {
-        return line === "last" ? { reason: "mark_line_unknown", why: "no math line is written before it" } : { reason: "mark_line_unknown", why: `no math line has handle ${JSON.stringify(line)}` };
+        return line === "last" ? { reason: "mark_line_unknown", why: "no math line is written before it" } : alias ? { reason: "mark_line_unknown", why: `line ${line} is written as text (no formula the board can typeset)` } : { reason: "mark_line_unknown", why: `no math line has handle ${JSON.stringify(line)}` };
       }
       const written2 = writes.find((write2) => write2.alias === alias && isLine(write2));
       if (!before(written2.key, end)) return { reason: "mark_line_not_yet_written", why: `line ${line} is written later in the lesson` };
@@ -58724,6 +58727,58 @@ function compileMathAnnotations(plan, steps2, adjust) {
       beat.actions.push({ do: "link", from: target(from), to: target(to), ...label2(link.label, what), when: when([from.key, to.key]) });
     });
   }));
+}
+var MARK_STYLES2 = ["loop", "underline", "box"];
+var isObject = (value2) => !!value2 && typeof value2 === "object" && !Array.isArray(value2);
+function settleModelMathAnnotations(moment, actions, path2, record11) {
+  for (const action of actions) {
+    if (action.continues === void 0 || action.kind === "math" && typeof action.continues === "boolean") continue;
+    record11({ reason: "continues_left_out", detail: `${path2}: continues ${JSON.stringify(action.continues)} on a ${String(action.kind)} card is not true or false on a formula; written without the highlight` });
+    delete action.continues;
+  }
+  const target = (value2, at2) => {
+    if (!isObject(value2)) return void record11({ reason: "mark_malformed", detail: `${at2}: expected {line, text, nth?}; left out` });
+    const { line, text: text8, nth } = value2;
+    if (typeof line !== "string" || !line.trim()) return void record11({ reason: "mark_malformed", detail: `${at2}.line: expected a line's handle; left out` });
+    if (typeof text8 !== "string" || !text8.trim() || [...text8].length > 240) return void record11({ reason: "mark_malformed", detail: `${at2}.text: expected the run's LaTeX, 1 to 240 characters; left out` });
+    if (nth !== void 0 && !(Number.isInteger(nth) && Number(nth) >= 1 && Number(nth) <= 9)) return void record11({ reason: "mark_malformed", detail: `${at2}.nth: ${JSON.stringify(nth)} is no whole number from 1 to 9; left out` });
+    const ignored = Object.keys(value2).filter((key) => !["line", "text", "nth"].includes(key));
+    if (ignored.length) record11({ reason: "mark_field_ignored", detail: `${at2}: ${ignored.join(", ")} not read` });
+    return { line: line.trim(), text: text8, ...nth === void 0 ? {} : { nth } };
+  };
+  const label2 = (entry, at2) => {
+    if (entry.label === void 0) return {};
+    if (typeof entry.label === "string" && entry.label.trim()) return { label: entry.label };
+    record11({ reason: "mark_label_left_out", detail: `${at2}.label: ${JSON.stringify(entry.label)} is no words; drawn without it` });
+    return {};
+  };
+  const read8 = (key, each) => {
+    const value2 = moment[key];
+    if (value2 === void 0) return void 0;
+    if (!Array.isArray(value2)) return void record11({ reason: "mark_malformed", detail: `${path2}.${key}: expected a list; left out` });
+    const kept = value2.flatMap((entry, index) => {
+      const at2 = `${path2}.${key}[${index}]`;
+      if (!isObject(entry)) return void record11({ reason: "mark_malformed", detail: `${at2}: expected an object; left out` }) ?? [];
+      const settled = each(entry, at2);
+      return settled ? [settled] : [];
+    });
+    return kept.length ? kept : void 0;
+  };
+  const marks2 = read8("math_marks", (entry, at2) => {
+    if (!MARK_STYLES2.includes(String(entry.style))) return void record11({ reason: "mark_malformed", detail: `${at2}.style: ${JSON.stringify(entry.style)} is not loop, underline or box; left out` });
+    const settled = target({ line: entry.line, text: entry.text, ...entry.nth === void 0 ? {} : { nth: entry.nth } }, at2);
+    const ignored = Object.keys(entry).filter((key) => !["line", "text", "nth", "style", "label"].includes(key));
+    if (settled && ignored.length) record11({ reason: "mark_field_ignored", detail: `${at2}: ${ignored.join(", ")} not read` });
+    return settled && { ...settled, style: entry.style, ...label2(entry, at2) };
+  });
+  const links = read8("math_links", (entry, at2) => {
+    const from = target(entry.from, `${at2}.from`);
+    const to = from && target(entry.to, `${at2}.to`);
+    const ignored = Object.keys(entry).filter((key) => !["from", "to", "label"].includes(key));
+    if (to && ignored.length) record11({ reason: "mark_field_ignored", detail: `${at2}: ${ignored.join(", ")} not read` });
+    return from && to ? { from, to, ...label2(entry, at2) } : void 0;
+  });
+  return { ...marks2 ? { math_marks: marks2 } : {}, ...links ? { math_links: links } : {} };
 }
 
 // src/lesson-plan-compiler.ts
@@ -63667,15 +63722,19 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         restarts = kept.length ? kept : void 0;
       }
     }
-    const nonEmpty = (value3) => Array.isArray(value3) && value3.length ? value3 : void 0;
-    const marks2 = nonEmpty(moment.math_marks), links = nonEmpty(moment.math_links);
+    const actions = ordered.map((item) => item.action);
+    const annotations = settleModelMathAnnotations(
+      moment,
+      actions,
+      path2,
+      (removal) => cardRemovals.push({ kind: "math_annotation_left_out", ...removal })
+    );
     return {
       narration: moment.narration,
       ...restarts !== void 0 ? { restart_numbers: restarts } : {},
       delivery: moment.delivery,
-      actions: ordered.map((item) => item.action),
-      ...marks2 ? { math_marks: marks2 } : {},
-      ...links ? { math_links: links } : {}
+      actions,
+      ...annotations
     };
   });
   for (const { position } of courseVisualsToCreate) {

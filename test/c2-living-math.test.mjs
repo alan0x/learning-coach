@@ -261,3 +261,39 @@ test("generation: a continued line in the first request's section 1 is read and 
   assert.deepEqual(log.rejected, []);
   assert.equal(writeOf(lesson, "F = 12").continues, writeOf(lesson, "F = m a").as);
 });
+
+// A reply's fields the board cannot draw: each left out (or its label dropped), recorded, and never a rejected part
+// or another request.
+const good = { line: "A", text: "m", style: "loop" };
+const malformed = [
+  ["an empty label", (m) => { m.math_marks = [{ ...good, label: "" }]; }, ["mark_label_left_out"], 1],
+  ["a blank label", (m) => { m.math_marks = [{ ...good, label: "   " }]; }, ["mark_label_left_out"], 1],
+  ["a style outside loop, underline and box", (m) => { m.math_marks = [{ ...good, style: "circle" }]; }, ["mark_malformed"], 0],
+  ["nth 0", (m) => { m.math_marks = [{ ...good, nth: 0 }]; }, ["mark_malformed"], 0],
+  ["nth 12", (m) => { m.math_marks = [{ ...good, nth: 12 }]; }, ["mark_malformed"], 0],
+  ["nth 1.5", (m) => { m.math_marks = [{ ...good, nth: 1.5 }]; }, ["mark_malformed"], 0],
+  ["an empty text", (m) => { m.math_marks = [{ ...good, text: "" }]; }, ["mark_malformed"], 0],
+  ["a link without its to end", (m) => { m.math_links = [{ from: { line: "A", text: "m" } }]; }, ["mark_malformed"], 0],
+  ["a field a mark does not have", (m) => { m.math_marks = [{ ...good, color: "red" }]; }, ["mark_field_ignored"], 1],
+  ["marks that are no list", (m) => { m.math_marks = { ...good }; }, ["mark_malformed"], 0],
+  ["continues that is not true or false", (m) => { m.math_creates.at(-1).continues = "A"; }, ["continues_left_out"], 0],
+];
+for (const [name, edit, reasons, marks] of malformed) {
+  test(`generation: ${name} is left out, recorded, never refused or asked again`, async () => {
+    const { log, lesson } = await generate((drafts) => edit(drafts[1].moments[0]));
+    assert.deepEqual(log.rejected, []);
+    assert.equal(log.requests.length, 3);
+    assert.deepEqual(log.adjustments.filter((each) => each.kind === "math_annotation_left_out").map((each) => each.reason), reasons);
+    assert.equal(actions(lesson).filter((action) => action.do === "mark").length, marks);
+  });
+}
+
+test("generation: last naming a line written after the speech plays after the speech", async () => {
+  const { lesson } = await generate((drafts) => {
+    const moment = drafts[1].moments[0];
+    moment.math_creates.at(-1).timing = "after_speech";
+    moment.math_marks = [{ line: "last", text: "12", style: "box" }];
+  });
+  const mark = actions(lesson).find((action) => action.do === "mark");
+  assert.deepEqual([mark.target.node, mark.when], [writeOf(lesson, "a = \\frac{12}{3}").as, "after_speech"]);
+});

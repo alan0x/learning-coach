@@ -92,7 +92,11 @@ export function compileMathAnnotations(plan: Pick<LessonPlan, "sections">, steps
       if (action.kind !== "math" || action.continues !== true) continue;
       const alias = `section-${String(sectionNumber).padStart(2, "0")}-moment-${String(momentOffset + 1).padStart(2, "0")}-item-${String(item).padStart(2, "0")}`;
       const self = writes.find((write) => write.alias === alias && isLine(write));
-      if (!self) continue;
+      if (!self) {
+        // Written as text (A2: no formula the board can typeset): there is no formula to highlight.
+        adjust({ section: sectionNumber, reason: "continues_left_out", detail: `${place}: ${alias} is written as text, not a formula; written without the highlight` });
+        continue;
+      }
       const previous = writes.filter((write) => isLine(write) && write.alias !== alias && before(write.key, self.key)).at(-1);
       // OLL names cards in the order its beat lists them: a line played just before this one but listed after it in
       // the same beat (written during the speech, this one after it) cannot be named, so the highlight is left out.
@@ -112,7 +116,9 @@ export function compileMathAnnotations(plan: Pick<LessonPlan, "sections">, steps
         ? writes.filter((write) => isLine(write) && before(write.key, end)).at(-1)?.alias
         : handles.get(line);
       if (!alias || !writes.some((write) => write.alias === alias && isLine(write))) {
-        return line === "last" ? { reason: "mark_line_unknown", why: "no math line is written before it" } : { reason: "mark_line_unknown", why: `no math line has handle ${JSON.stringify(line)}` };
+        return line === "last" ? { reason: "mark_line_unknown", why: "no math line is written before it" }
+          : alias ? { reason: "mark_line_unknown", why: `line ${line} is written as text (no formula the board can typeset)` }
+          : { reason: "mark_line_unknown", why: `no math line has handle ${JSON.stringify(line)}` };
       }
       const written = writes.find((write) => write.alias === alias && isLine(write))!;
       if (!before(written.key, end)) return { reason: "mark_line_not_yet_written", why: `line ${line} is written later in the lesson` };
@@ -159,4 +165,70 @@ export function compileMathAnnotations(plan: Pick<LessonPlan, "sections">, steps
       beat.actions.push({ do: "link", from: target(from), to: target(to), ...label(link.label, what), when: when([from.key, to.key]) } as unknown as AuthoringAction);
     });
   }));
+}
+
+type Removal = { reason: string; detail: string };
+const MARK_STYLES = ["loop", "underline", "box"];
+const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+
+/**
+ * A model's marks, links and `continues` as the lesson can use them (OLL 0046), read at lowering: an entry the board
+ * cannot draw (no line or text, a style outside loop, underline and box, an nth outside 1 to 9) is left out, a blank
+ * or non-string label is dropped with its mark kept, a field the entry does not have is not read, and a `continues`
+ * that is not true or false (or is on a card other than a formula) is not read; each recorded, never refused.
+ */
+export function settleModelMathAnnotations(
+  moment: Record<string, unknown>,
+  actions: Array<Record<string, unknown>>,
+  path: string,
+  record: (removal: Removal) => void,
+): { math_marks?: unknown[]; math_links?: unknown[] } {
+  for (const action of actions) {
+    if (action.continues === undefined || (action.kind === "math" && typeof action.continues === "boolean")) continue;
+    record({ reason: "continues_left_out", detail: `${path}: continues ${JSON.stringify(action.continues)} on a ${String(action.kind)} card is not true or false on a formula; written without the highlight` });
+    delete action.continues;
+  }
+  const target = (value: unknown, at: string): Record<string, unknown> | undefined => {
+    if (!isObject(value)) return void record({ reason: "mark_malformed", detail: `${at}: expected {line, text, nth?}; left out` });
+    const { line, text, nth } = value;
+    if (typeof line !== "string" || !line.trim()) return void record({ reason: "mark_malformed", detail: `${at}.line: expected a line's handle; left out` });
+    if (typeof text !== "string" || !text.trim() || [...text].length > 240) return void record({ reason: "mark_malformed", detail: `${at}.text: expected the run's LaTeX, 1 to 240 characters; left out` });
+    if (nth !== undefined && !(Number.isInteger(nth) && Number(nth) >= 1 && Number(nth) <= 9)) return void record({ reason: "mark_malformed", detail: `${at}.nth: ${JSON.stringify(nth)} is no whole number from 1 to 9; left out` });
+    const ignored = Object.keys(value).filter((key) => !["line", "text", "nth"].includes(key));
+    if (ignored.length) record({ reason: "mark_field_ignored", detail: `${at}: ${ignored.join(", ")} not read` });
+    return { line: line.trim(), text, ...(nth === undefined ? {} : { nth }) };
+  };
+  const label = (entry: Record<string, unknown>, at: string) => {
+    if (entry.label === undefined) return {};
+    if (typeof entry.label === "string" && entry.label.trim()) return { label: entry.label };
+    record({ reason: "mark_label_left_out", detail: `${at}.label: ${JSON.stringify(entry.label)} is no words; drawn without it` });
+    return {};
+  };
+  const read = (key: "math_marks" | "math_links", each: (entry: Record<string, unknown>, at: string) => Record<string, unknown> | undefined) => {
+    const value = moment[key];
+    if (value === undefined) return undefined;
+    if (!Array.isArray(value)) return void record({ reason: "mark_malformed", detail: `${path}.${key}: expected a list; left out` });
+    const kept = value.flatMap((entry, index) => {
+      const at = `${path}.${key}[${index}]`;
+      if (!isObject(entry)) return void record({ reason: "mark_malformed", detail: `${at}: expected an object; left out` }) ?? [];
+      const settled = each(entry, at);
+      return settled ? [settled] : [];
+    });
+    return kept.length ? kept : undefined;
+  };
+  const marks = read("math_marks", (entry, at) => {
+    if (!MARK_STYLES.includes(String(entry.style))) return void record({ reason: "mark_malformed", detail: `${at}.style: ${JSON.stringify(entry.style)} is not loop, underline or box; left out` });
+    const settled = target({ line: entry.line, text: entry.text, ...(entry.nth === undefined ? {} : { nth: entry.nth }) }, at);
+    const ignored = Object.keys(entry).filter((key) => !["line", "text", "nth", "style", "label"].includes(key));
+    if (settled && ignored.length) record({ reason: "mark_field_ignored", detail: `${at}: ${ignored.join(", ")} not read` });
+    return settled && { ...settled, style: entry.style, ...label(entry, at) };
+  });
+  const links = read("math_links", (entry, at) => {
+    const from = target(entry.from, `${at}.from`);
+    const to = from && target(entry.to, `${at}.to`);
+    const ignored = Object.keys(entry).filter((key) => !["from", "to", "label"].includes(key));
+    if (to && ignored.length) record({ reason: "mark_field_ignored", detail: `${at}: ${ignored.join(", ")} not read` });
+    return from && to ? { from, to, ...label(entry, at) } : undefined;
+  });
+  return { ...(marks ? { math_marks: marks } : {}), ...(links ? { math_links: links } : {}) };
 }

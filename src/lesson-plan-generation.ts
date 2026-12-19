@@ -71,7 +71,7 @@ import {
   type ModelNumberDrop,
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
-import { MATH_LINE_HANDLES, mathLineHandles } from "./math-annotations.js";
+import { MATH_LINE_HANDLES, mathLineHandles, settleModelMathAnnotations } from "./math-annotations.js";
 import { promptSlot } from "./plugins/index.js";
 import { ROUTE_B_NAMES, ROUTE_B_NO_CARD_ANSWER, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_SET_FIRST, routeBAnswerFacts, routeBAnswerOpeningAddresses, routeBAnswers, routeBCardAnswerValue, routeBOpeningRange, ROUTE_B_TARGET_TERM_NAMES, ROUTE_B_VALUE_FIELD_NAMES, isRouteBCapability, routeBArgsNow, routeBRequiredBeyondSchema, routeBTakesNumberText, routeBTakesNumberWords, routeBTakesTimeText, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
@@ -2910,16 +2910,17 @@ function lowerModelSectionDraft(
         restarts = kept.length ? kept : undefined;
       }
     }
-    // Marks and links (section 2 on, OLL 0046) go with the moment as written; the compiler resolves their lines.
-    const nonEmpty = (value: unknown) => (Array.isArray(value) && value.length ? value : undefined);
-    const marks = nonEmpty(moment.math_marks), links = nonEmpty(moment.math_links);
+    // Marks, links and continued lines (OLL 0046): what the board can draw goes with the moment, the rest is left out,
+    // recorded; the compiler resolves their lines.
+    const actions = ordered.map((item) => item.action);
+    const annotations = settleModelMathAnnotations(moment, actions as unknown as Array<Record<string, unknown>>, path,
+      (removal) => cardRemovals.push({ kind: "math_annotation_left_out", ...removal }));
     return {
       narration: moment.narration,
       ...(restarts !== undefined ? { restart_numbers: restarts } : {}),
       delivery: moment.delivery,
-      actions: ordered.map((item) => item.action),
-      ...(marks ? { math_marks: marks } : {}),
-      ...(links ? { math_links: links } : {}),
+      actions,
+      ...annotations,
     };
   });
   for (const { position } of courseVisualsToCreate) {
@@ -3560,7 +3561,7 @@ const numberWordsOf = (outline: LessonPlanOutline, positions: readonly number[])
 const timeTextOf = (outline: LessonPlanOutline, positions: readonly number[]) => positions.some((position) => routeBTakesTimeText(outline.course_visuals?.[position - 1]?.capability));
 
 /** A question, card practice, number task or praise the lowering could not keep: a question's is an `answer_activity_removed`. */
-interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration" | "card_answer_noted"; number?: number; reason: string; detail: string }
+interface LoweringRemoval { kind?: "math_annotation_left_out" | "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration" | "card_answer_noted"; number?: number; reason: string; detail: string }
 
 /**
  * The selector values a request's typed questions can name a card's held-back answer by (owner 2026-12-15, A): one per
