@@ -2,6 +2,7 @@ export * from "./lesson-plan.js";
 export * from "./lesson-plan-compiler.js";
 export * from "./lesson-plan-schema.js";
 export { praiseArithmetic, type PraiseArithmeticResult } from "./praise-arithmetic.js";
+export { MATH_LINE_HANDLES, mathLineHandles } from "./math-annotations.js";
 export * from "./lesson-plan-generation.js";
 export { ROUTE_B_ON, ROUTE_B_OFFERED } from "./plugins/index.js";
 export { componentScopeFor, requestDenominators } from "./component-offer.js";

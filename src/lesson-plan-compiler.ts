@@ -10,6 +10,7 @@ import { PLUGIN_COMPILERS, VISUAL_COMPILERS } from "./plugins/compilers.js";
 import { INSTALLED_PLUGINS, RECIPE_PLUGIN } from "./plugins/index.js";
 import { PLUGIN_HOOKS, RECIPE_HOOKS } from "./plugins/hooks.js";
 import { praiseArithmetic } from "./praise-arithmetic.js";
+import { compileMathAnnotations } from "./math-annotations.js";
 export { PLUGIN_COMPILERS };
 
 export { includeWrittenCardsInFocus, mathExpressionToOll } from "./recipe-kit.js";
@@ -1610,6 +1611,9 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   // last section's last moment after the speech, below the last card the lesson wrote, and the one card the close names
   // (the takeaway: B1 marks it, OLL's close frames it). A card the lesson already wrote with the same content is that
   // card: it is named, and nothing is written twice. Without a result the close is as before (below).
+  // Continued lines, marks and links (OLL 0046), resolved in the order the lesson plays; any it cannot resolve is left out
+  // and recorded.
+  compileMathAnnotations(plan, steps, (adjustment) => viewAdjustments.push(adjustment));
   const resultCard = writeLessonResult(plan, steps, options, (adjustment) => viewAdjustments.push({ section: plan.sections.length, ...adjustment }));
   // Practice keeps the anchor the lesson states (owner, 2026-12-18): where the result card lands under the same card as
   // practice, the player orders the result above that practice (Learn's layout), not this compiler.

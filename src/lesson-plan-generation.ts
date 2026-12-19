@@ -71,6 +71,7 @@ import {
   type ModelNumberDrop,
 } from "./lesson-plan-schema.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
+import { MATH_LINE_HANDLES, mathLineHandles, settleModelMathAnnotations } from "./math-annotations.js";
 import { promptSlot } from "./plugins/index.js";
 import { ROUTE_B_NAMES, ROUTE_B_NO_CARD_ANSWER, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_SET_FIRST, routeBAnswerFacts, routeBAnswerOpeningAddresses, routeBAnswers, routeBCardAnswerValue, routeBOpeningRange, ROUTE_B_TARGET_TERM_NAMES, ROUTE_B_VALUE_FIELD_NAMES, isRouteBCapability, routeBArgsNow, routeBRequiredBeyondSchema, routeBTakesNumberText, routeBTakesNumberWords, routeBTakesTimeText, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
@@ -142,7 +143,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "visual_parameters_requested" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "component_set_reordered" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | "card_answer_noted" | DirectorFactNote["kind"] | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "visual_parameters_requested" | "math_annotation_left_out" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "component_set_reordered" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | "card_answer_noted" | DirectorFactNote["kind"] | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -190,6 +191,19 @@ const ROUTE_B_COMPONENT_LINES = [
 const DIRECTOR_OUTLINE_LINE = `- approaches 当存在多种合理解法或讲解思路时，列出 2–3 种实质不同的思路（例如常规计算法与更直接的直观解法，不要把同一解法的不同步骤当成不同思路；若确实只有一种自然思路，可只列一种）。key_step 用一句话写出让问题变简单的那一步；needs_formula 表示是否需要事先记住的公式；uses_picture 表示是否依靠图来理解。lead 是比较这些思路后选作本课最适合学生理解的开讲思路的序号（从 1 开始，不超过实际条数）。insight 是开场用一句话点明的关键。第一节的 purpose 对应 lead 所选的思路。`;
 // The lesson's result (C1, owner 2026-12-18), in both outline prompts: what the field is and what the program does with it.
 // "none" (owner, 2026-12-18): a lesson without a single final result, an exploratory lesson or a hint-only request.
+/** Living Math lite (OLL 0046): the fields a request's schema offers, each described where it is offered. */
+const MATH_CONTINUES_LINE = "- math_creates 的 continues 为 true 表示这一行接着上一行公式往下写，上一行仍留在黑板上；程序把这一行里新出现或改变的部分标亮。";
+const MATH_MARKS_LINE = "- math_marks 在黑板上的一行公式里圈出、划出或框出一段：line 是那一行的代号（之前各节的行见 earlier_math_lines，last 是最近写下的一行，本节新写的公式按书写顺序接着用 next_handle 起的字母），text 是那一段在该行 LaTeX 里的原文，nth 是第几处（不写为第 1 处），style 是 loop、underline 或 box，label 是几个字的简短说明。";
+const MATH_LINKS_LINE = "- math_links 用一条弧线连起两行公式里的两段：from 和 to 的写法同 math_marks，label 是几个字的简短说明。";
+function mathSurfaceOffered(schema: unknown): { continues: boolean; marks: boolean } {
+  const json = JSON.stringify(schema);
+  return { continues: json.includes('"continues":{"type":"boolean"}'), marks: json.includes('"math_marks":') };
+}
+function withMathSurfaceLines(prompt: string, surface: { continues: boolean; marks: boolean }): string {
+  const lines = [...(surface.continues ? [MATH_CONTINUES_LINE] : []), ...(surface.marks ? [MATH_MARKS_LINE, MATH_LINKS_LINE] : [])];
+  return lines.length ? `${prompt}\n${lines.join("\n")}` : prompt;
+}
+
 const RESULT_OUTLINE_LINE = `- close.result 是本课最后得出的结果或结论，一行：close.result_kind 为 math 时它是 LaTeX 公式，为 text 时它是一句话。程序把它写成黑板上的最后一张卡片，在最后一节讲完后出现，作为本课的要点。本课没有单一的最后结果时（例如探索性的课，或请求只要提示），close.result_kind 为 none，close.result 为空字符串，程序不写这张卡片。`;
 // A section call whose context carries the Director's facts (`directorContext`): the owner's own text (2026-12-17).
 const DIRECTOR_SECTION_LINE = `- course_and_section.approach 是本课先讲的思路，insight 是这道题的关键，other_approaches 是其他备选思路。`;
@@ -2627,7 +2641,7 @@ function lowerModelSectionDraft(
     }
   }
   const createdCourseVisuals = new Set<number>();
-  const momentKeys = new Set(["narration", "delivery", "restart_numbers", ...Object.keys(modelActionCollections),
+  const momentKeys = new Set(["narration", "delivery", "restart_numbers", "math_marks", "math_links", ...Object.keys(modelActionCollections),
     ...CARD_COLLECTIONS.flatMap(({ moves }) => (moves ? [moves.collection] : [])),
     ...CARD_COLLECTIONS.flatMap(({ additions }) => (additions ? [additions.collection] : [])),
     // A component card's sets (route B): a field only in a lesson whose protocol is route B.
@@ -2896,11 +2910,17 @@ function lowerModelSectionDraft(
         restarts = kept.length ? kept : undefined;
       }
     }
+    // Marks, links and continued lines (OLL 0046): what the board can draw goes with the moment, the rest is left out,
+    // recorded; the compiler resolves their lines.
+    const actions = ordered.map((item) => item.action);
+    const annotations = settleModelMathAnnotations(moment, actions as unknown as Array<Record<string, unknown>>, path,
+      (removal) => cardRemovals.push({ kind: "math_annotation_left_out", ...removal }));
     return {
       narration: moment.narration,
       ...(restarts !== undefined ? { restart_numbers: restarts } : {}),
       delivery: moment.delivery,
-      actions: ordered.map((item) => item.action),
+      actions,
+      ...annotations,
     };
   });
   for (const { position } of courseVisualsToCreate) {
@@ -3541,7 +3561,7 @@ const numberWordsOf = (outline: LessonPlanOutline, positions: readonly number[])
 const timeTextOf = (outline: LessonPlanOutline, positions: readonly number[]) => positions.some((position) => routeBTakesTimeText(outline.course_visuals?.[position - 1]?.capability));
 
 /** A question, card practice, number task or praise the lowering could not keep: a question's is an `answer_activity_removed`. */
-interface LoweringRemoval { kind?: "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration" | "card_answer_noted"; number?: number; reason: string; detail: string }
+interface LoweringRemoval { kind?: "math_annotation_left_out" | "card_practice_removed" | "number_interaction_removed" | "success_message_removed" | "plot_view_adjusted" | "component_set_left_out" | "model_number_removed" | "number_declaration" | "card_answer_noted"; number?: number; reason: string; detail: string }
 
 /**
  * The selector values a request's typed questions can name a card's held-back answer by (owner 2026-12-15, A): one per
@@ -4608,18 +4628,20 @@ export async function generateLessonPlanWithModel(
     const observeCamera = (input.camera_input === true || input.selection_input === true)
       && stableCameraObservation === undefined;
     modelCalls += 1;
+    const bootstrapSchema = firstRequestSchema(observeCamera, admissionInput, fixedRequestParts.length, offered);
     const raw = await model({
       label: "lesson-plan-bootstrap",
       part: "bootstrap",
       attempt: 1,
       turn_id: input.turn_id,
-      system_prompt: withContextRules(observeCamera
+      // `continues` is described when the schema offers it (owner's gate F1-D).
+      system_prompt: withMathSurfaceLines(withContextRules(observeCamera
         ? input.selection_input === true
           ? selectionAdmissionBootstrapSystemPrompt(offered)
           : cameraAdmissionBootstrapSystemPrompt(offered)
         : admissionInput
           ? admissionBootstrapSystemPrompt(offered)
-          : bootstrapSystemPrompt(offered), context),
+          : bootstrapSystemPrompt(offered), context), mathSurfaceOffered(bootstrapSchema)),
       prompt: JSON.stringify({
         course_context: compactModelContext(context),
         request_parts: fixedRequestParts,
@@ -4632,7 +4654,7 @@ export async function generateLessonPlanWithModel(
         first_section_to_write: 1,
         first_section_rule: "first_section must implement outline.sections[0]; outline is authoritative and the program assigns all execution references",
       }),
-      response_schema: firstRequestSchema(observeCamera, admissionInput, fixedRequestParts.length, offered),
+      response_schema: bootstrapSchema,
       ...(observeCamera ? { include_camera_media: true } : {}),
     });
     const parsed = parseModelJson(raw, admissionInput ? "lessonPlanEnvelope" : "lessonPlanBootstrap");
@@ -5347,6 +5369,11 @@ export async function generateLessonPlanWithModel(
     const allowedNumberIndexes = executableNumberIndexesForSection(outline, drafts, section);
     const currentNumbers = currentNumbersBefore(section);
     const prior = section > 1 ? priorPrefix(section) : undefined;
+    const responseSchema = buildLessonPlanSectionDraftJsonSchema(outline, section, allowedNumberIndexes, taskNumberIndexesForSection(outline, drafts, section, allowedNumberIndexes),
+      practiceCardPositionsForSection(outline, drafts, section));
+    // Living Math lite (OLL 0046): what the schema offers is described, and with marks the lines they may name.
+    const surface = mathSurfaceOffered(responseSchema);
+    const earlierLines = surface.marks ? mathLineHandles(drafts.slice(0, section - 1)) : [];
     try {
       raw = await model({
         label: "lesson-plan-section",
@@ -5354,10 +5381,10 @@ export async function generateLessonPlanWithModel(
         section,
         attempt,
         turn_id: input.turn_id,
-        system_prompt: section === 1
+        system_prompt: withMathSurfaceLines(section === 1
           ? withContextRules(withDirectorLine(sectionPrompt, outline), context)
           : [withContextRules(withDirectorLine(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, outline), laterSectionContext), LATER_SECTION_RECORD_RULE,
-            ...(typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : [])].join("\n\n"),
+            ...(typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : [])].join("\n\n"), surface),
         prompt: JSON.stringify({
           course_context: compactModelContext(section === 1 ? context : laterSectionContext),
           course_and_section: sectionPromptContext(outline, section, allowedNumberIndexes, currentNumbers,
@@ -5371,9 +5398,12 @@ export async function generateLessonPlanWithModel(
           ...(sectionErrors.has(section)
             ? { previous_validation_error: errorFeedback(sectionErrors.get(section)) }
             : {}),
+          ...(surface.marks ? {
+            earlier_math_lines: earlierLines.map((line) => ({ h: line.handle, latex: line.latex })),
+            next_handle: MATH_LINE_HANDLES[earlierLines.length] ?? null,
+          } : {}),
         }),
-        response_schema: buildLessonPlanSectionDraftJsonSchema(outline, section, allowedNumberIndexes, taskNumberIndexesForSection(outline, drafts, section, allowedNumberIndexes),
-          practiceCardPositionsForSection(outline, drafts, section)),
+        response_schema: responseSchema,
       });
       modelCalls += 1;
     } catch (error) {
@@ -6017,7 +6047,9 @@ export async function generateLessonPlanWithModel(
     await options.on_program_adjustment?.(adjustment);
   }
   for (const adjustment of compiled.view_adjustments) {
-    await options.on_program_adjustment?.({ kind: adjustment.reason === "set_left_out" ? "component_set_left_out" : adjustment.reason === "set_reordered" ? "component_set_reordered" : "plot_view_adjusted", ...adjustment });
+    // A mark, link or continued line's highlight left out (OLL 0046), or its label: its own kind.
+    const mathAnnotation = /^(mark_|continues_)/u.test(adjustment.reason);
+    await options.on_program_adjustment?.({ kind: mathAnnotation ? "math_annotation_left_out" : adjustment.reason === "set_left_out" ? "component_set_left_out" : adjustment.reason === "set_reordered" ? "component_set_reordered" : "plot_view_adjusted", ...adjustment });
   }
   for (const adjustment of compiled.program_adjustments) {
     await options.on_program_adjustment?.(adjustment);

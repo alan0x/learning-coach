@@ -7632,6 +7632,16 @@ var v0_1_schema_default = {
     }
   },
   $defs: {
+    mathTarget: {
+      type: "object",
+      required: ["node", "text"],
+      additionalProperties: false,
+      properties: {
+        node: { $ref: "#/$defs/alias" },
+        text: { type: "string", minLength: 1, maxLength: 240 },
+        nth: { type: "integer", minimum: 1, maximum: 9 }
+      }
+    },
     externalBoardReference: {
       type: "object",
       required: ["as", "type", "target_id", "fragments"],
@@ -7967,16 +7977,18 @@ var v0_1_schema_default = {
       required: ["do"],
       additionalProperties: false,
       properties: {
-        do: { enum: ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap", "set"] },
+        do: { enum: ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap", "set", "mark", "link"] },
         when: { enum: ["before_speech", "during_speech", "after_speech"] },
         as: { $ref: "#/$defs/alias" },
         kind: { enum: ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "component"] },
         role: { type: "string" },
         content: { type: "object" },
         place: { $ref: "#/$defs/placement" },
-        target: { type: "string" },
-        from: { type: "string" },
-        to: { type: "string" },
+        target: { anyOf: [{ type: "string" }, { $ref: "#/$defs/mathTarget" }] },
+        from: { anyOf: [{ type: "string" }, { $ref: "#/$defs/mathTarget" }] },
+        to: { anyOf: [{ type: "string" }, { $ref: "#/$defs/mathTarget" }] },
+        continues: { $ref: "#/$defs/alias" },
+        style: { enum: ["loop", "underline", "box"] },
         relation: { type: "string" },
         label: { type: "string" },
         emphasis: { type: "string" },
@@ -8108,15 +8120,27 @@ var v0_1_schema_default = {
         },
         {
           if: { properties: { do: { const: "revise" } } },
-          then: { required: ["target", "content", "reason"] }
+          then: { properties: { target: { type: "string" } }, required: ["target", "content", "reason"] }
         },
         {
           if: { properties: { do: { const: "emphasize" } } },
-          then: { required: ["target", "emphasis"] }
+          then: { properties: { target: { type: "string" } }, required: ["target", "emphasis"] }
         },
         {
           if: { properties: { do: { const: "connect" } } },
-          then: { required: ["as", "from", "to", "relation"] }
+          then: { required: ["as", "from", "to", "relation"], properties: { from: { type: "string" }, to: { type: "string" } } }
+        },
+        {
+          if: { properties: { do: { const: "mark" } } },
+          then: { required: ["target", "style"], not: { required: ["as"] }, properties: { target: { $ref: "#/$defs/mathTarget" }, label: { type: "string", minLength: 1, maxLength: 12 } } }
+        },
+        {
+          if: { properties: { do: { const: "link" } } },
+          then: { required: ["from", "to"], not: { required: ["as"] }, properties: { from: { $ref: "#/$defs/mathTarget" }, to: { $ref: "#/$defs/mathTarget" }, label: { type: "string", minLength: 1, maxLength: 12 } } }
+        },
+        {
+          if: { required: ["continues"] },
+          then: { properties: { do: { const: "write" }, kind: { const: "math" } } }
         },
         {
           if: { properties: { do: { const: "group" } } },
@@ -8128,15 +8152,15 @@ var v0_1_schema_default = {
         },
         {
           if: { properties: { do: { const: "point" } } },
-          then: { required: ["target"] }
+          then: { properties: { target: { type: "string" } }, required: ["target"] }
         },
         {
           if: { properties: { do: { const: "hide" } } },
-          then: { required: ["target"] }
+          then: { properties: { target: { type: "string" } }, required: ["target"] }
         },
         {
           if: { properties: { do: { const: "view" } } },
-          then: { required: ["target"] }
+          then: { properties: { target: { type: "string" } }, required: ["target"] }
         },
         {
           if: { properties: { do: { const: "expression" } } },
@@ -8148,7 +8172,7 @@ var v0_1_schema_default = {
         },
         {
           if: { properties: { do: { const: "set" } } },
-          then: { required: ["target", "value"] }
+          then: { properties: { target: { type: "string" } }, required: ["target", "value"] }
         },
         {
           if: {
@@ -8159,7 +8183,7 @@ var v0_1_schema_default = {
         },
         {
           if: { properties: { do: { const: "tap" } } },
-          then: { required: ["target", "tap", "at"] }
+          then: { properties: { target: { type: "string" } }, required: ["target", "tap", "at"] }
         }
       ]
     },
@@ -22943,7 +22967,10 @@ var OLL_ACTION_NAMES = [
   "view",
   "tap",
   // Sets a component card's parameter (decision 0032 §3).
-  "set"
+  "set",
+  // Marks a run of a formula, or links two runs (decision 0046).
+  "mark",
+  "link"
 ];
 var OLL_BINDING_CAPABILITIES = {
   geometry: {
@@ -23207,7 +23234,12 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   // Decision 0032: a component call and the lesson's `set`; the player runs the component's body. Each component is
   // also its plugin's feature.
   "node:component": "0.26.0",
-  "action:lesson.parameter.set": "0.26.0"
+  "action:lesson.parameter.set": "0.26.0",
+  // Decision 0046: a mark on a run of a formula, an arc between two runs, and a math line that continues another (its
+  // new parts lightly highlighted). An older player knows neither action, and would draw the line with no highlight.
+  "action:math.mark": "0.31.0",
+  "action:math.link": "0.31.0",
+  "math:continues": "0.31.0"
 });
 var looksLikeNumberLine = (content) => typeof content.range === "object" && content.range !== null && ["points", "jumps", "intervals", "ticks"].some((field) => field in content);
 var SHARED_PLUGIN_INSTALLED = { id: "shared", version: "0.4.0" };
