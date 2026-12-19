@@ -4529,13 +4529,13 @@ var require_core = __commonJS({
       RULES.all[keyword] = rule;
       (_a = definition.implements) === null || _a === void 0 ? void 0 : _a.forEach((kwd) => this.addKeyword(kwd));
     }
-    function addBeforeRule(ruleGroup, rule, before) {
-      const i2 = ruleGroup.rules.findIndex((_rule) => _rule.keyword === before);
+    function addBeforeRule(ruleGroup, rule, before2) {
+      const i2 = ruleGroup.rules.findIndex((_rule) => _rule.keyword === before2);
       if (i2 >= 0) {
         ruleGroup.rules.splice(i2, 0, rule);
       } else {
         ruleGroup.rules.push(rule);
-        this.logger.warn(`rule ${before} is not defined`);
+        this.logger.warn(`rule ${before2} is not defined`);
       }
     }
     function keywordMetaschema(def) {
@@ -7356,6 +7356,16 @@ var v0_1_schema_default = {
     }
   },
   $defs: {
+    mathTarget: {
+      type: "object",
+      required: ["node", "text"],
+      additionalProperties: false,
+      properties: {
+        node: { $ref: "#/$defs/alias" },
+        text: { type: "string", minLength: 1, maxLength: 240 },
+        nth: { type: "integer", minimum: 1, maximum: 9 }
+      }
+    },
     externalBoardReference: {
       type: "object",
       required: ["as", "type", "target_id", "fragments"],
@@ -7691,16 +7701,18 @@ var v0_1_schema_default = {
       required: ["do"],
       additionalProperties: false,
       properties: {
-        do: { enum: ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap", "set"] },
+        do: { enum: ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap", "set", "mark", "link"] },
         when: { enum: ["before_speech", "during_speech", "after_speech"] },
         as: { $ref: "#/$defs/alias" },
         kind: { enum: ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "component"] },
         role: { type: "string" },
         content: { type: "object" },
         place: { $ref: "#/$defs/placement" },
-        target: { type: "string" },
-        from: { type: "string" },
-        to: { type: "string" },
+        target: { anyOf: [{ type: "string" }, { $ref: "#/$defs/mathTarget" }] },
+        from: { anyOf: [{ type: "string" }, { $ref: "#/$defs/mathTarget" }] },
+        to: { anyOf: [{ type: "string" }, { $ref: "#/$defs/mathTarget" }] },
+        continues: { $ref: "#/$defs/alias" },
+        style: { enum: ["loop", "underline", "box"] },
         relation: { type: "string" },
         label: { type: "string" },
         emphasis: { type: "string" },
@@ -7832,15 +7844,27 @@ var v0_1_schema_default = {
         },
         {
           if: { properties: { do: { const: "revise" } } },
-          then: { required: ["target", "content", "reason"] }
+          then: { properties: { target: { type: "string" } }, required: ["target", "content", "reason"] }
         },
         {
           if: { properties: { do: { const: "emphasize" } } },
-          then: { required: ["target", "emphasis"] }
+          then: { properties: { target: { type: "string" } }, required: ["target", "emphasis"] }
         },
         {
           if: { properties: { do: { const: "connect" } } },
-          then: { required: ["as", "from", "to", "relation"] }
+          then: { required: ["as", "from", "to", "relation"], properties: { from: { type: "string" }, to: { type: "string" } } }
+        },
+        {
+          if: { properties: { do: { const: "mark" } } },
+          then: { required: ["target", "style"], not: { required: ["as"] }, properties: { target: { $ref: "#/$defs/mathTarget" }, label: { type: "string", minLength: 1, maxLength: 12 } } }
+        },
+        {
+          if: { properties: { do: { const: "link" } } },
+          then: { required: ["from", "to"], not: { required: ["as"] }, properties: { from: { $ref: "#/$defs/mathTarget" }, to: { $ref: "#/$defs/mathTarget" }, label: { type: "string", minLength: 1, maxLength: 12 } } }
+        },
+        {
+          if: { required: ["continues"] },
+          then: { properties: { do: { const: "write" }, kind: { const: "math" } } }
         },
         {
           if: { properties: { do: { const: "group" } } },
@@ -7852,15 +7876,15 @@ var v0_1_schema_default = {
         },
         {
           if: { properties: { do: { const: "point" } } },
-          then: { required: ["target"] }
+          then: { properties: { target: { type: "string" } }, required: ["target"] }
         },
         {
           if: { properties: { do: { const: "hide" } } },
-          then: { required: ["target"] }
+          then: { properties: { target: { type: "string" } }, required: ["target"] }
         },
         {
           if: { properties: { do: { const: "view" } } },
-          then: { required: ["target"] }
+          then: { properties: { target: { type: "string" } }, required: ["target"] }
         },
         {
           if: { properties: { do: { const: "expression" } } },
@@ -7872,7 +7896,7 @@ var v0_1_schema_default = {
         },
         {
           if: { properties: { do: { const: "set" } } },
-          then: { required: ["target", "value"] }
+          then: { properties: { target: { type: "string" } }, required: ["target", "value"] }
         },
         {
           if: {
@@ -7883,7 +7907,7 @@ var v0_1_schema_default = {
         },
         {
           if: { properties: { do: { const: "tap" } } },
-          then: { required: ["target", "tap", "at"] }
+          then: { properties: { target: { type: "string" } }, required: ["target", "tap", "at"] }
         }
       ]
     },
@@ -9699,13 +9723,13 @@ function baseTenRefusalText(reason, place5, language = "en-US") {
     return words2.other;
   return sentences[Math.min(Math.max(0, Number.isInteger(place5) ? place5 : 0), sentences.length - 1)];
 }
-function baseTenChanges(before, after) {
+function baseTenChanges(before2, after) {
   const changes = [];
   for (let p = 0; p < after.columns; p += 1) {
-    if (after.counts[p] !== before.counts[p])
-      changes.push({ place: p, field: "count", before: before.counts[p], after: after.counts[p] });
-    if (p < after.trays.length && after.trays[p] !== before.trays[p])
-      changes.push({ place: p, field: "tray", before: before.trays[p], after: after.trays[p] });
+    if (after.counts[p] !== before2.counts[p])
+      changes.push({ place: p, field: "count", before: before2.counts[p], after: after.counts[p] });
+    if (p < after.trays.length && after.trays[p] !== before2.trays[p])
+      changes.push({ place: p, field: "tray", before: before2.trays[p], after: after.trays[p] });
   }
   return changes;
 }
@@ -9976,13 +10000,13 @@ function applyPlaceValueTap(state, tap5) {
     return { ok: false, reason: result.reason };
   return { ok: true, state: { ...state, counts: state.columns.map((place5) => result.chart[place5]) } };
 }
-function placeValueChanges(before, after) {
+function placeValueChanges(before2, after) {
   const changes = [];
   after.columns.forEach((place5, index) => {
-    if (after.counts[index] !== before.counts[index])
-      changes.push({ index, place: place5, field: "count", before: before.counts[index], after: after.counts[index] });
-    if (after.pulled[index] !== before.pulled[index])
-      changes.push({ index, place: place5, field: "pulled", before: before.pulled[index], after: after.pulled[index] });
+    if (after.counts[index] !== before2.counts[index])
+      changes.push({ index, place: place5, field: "count", before: before2.counts[index], after: after.counts[index] });
+    if (after.pulled[index] !== before2.pulled[index])
+      changes.push({ index, place: place5, field: "pulled", before: before2.pulled[index], after: after.pulled[index] });
   });
   return changes;
 }
@@ -10341,12 +10365,12 @@ function placeValueTradeDemoAt(problem, finished) {
   const n = problem.columns.length;
   const v = Number.isFinite(finished) ? Math.min(n, Math.max(0, finished)) : 0;
   const k = Math.min(n, Math.floor(v + 1e-9));
-  const before = steps2.slice(0, k).reduce((sum, step) => sum + step.actions.length, 0);
+  const before2 = steps2.slice(0, k).reduce((sum, step) => sum + step.actions.length, 0);
   if (k >= n)
-    return { k, j: 0, value: k, index: before };
+    return { k, j: 0, value: k, index: before2 };
   const m = steps2[k].actions.length;
   const j = Math.min(m - 1, Math.max(0, Math.floor((v - k) * m + 1e-6)));
-  return { k, j, value: j === 0 ? k : k + j / m, index: before + j };
+  return { k, j, value: j === 0 ? k : k + j / m, index: before2 + j };
 }
 function placeValueTradeDemoValues(problem, from, to) {
   const steps2 = placeValueTradeDemoSteps(problem).steps;
@@ -10481,8 +10505,8 @@ function placeValueTradeState(raw) {
   }
   return { problem, status, finished: Math.floor(asked + 1e-9) };
 }
-function placeValueTradeChanges(before, after) {
-  return after.problem.columns.filter((place5) => after.status[place5] !== before.status[place5]).map((place5) => ({ place: place5, field: "status", before: before.status[place5], after: after.status[place5] }));
+function placeValueTradeChanges(before2, after) {
+  return after.problem.columns.filter((place5) => after.status[place5] !== before2.status[place5]).map((place5) => ({ place: place5, field: "status", before: before2.status[place5], after: after.status[place5] }));
 }
 function placeValueTradeFacts(state) {
   const finished = placeValueTradeFinishedCount(state);
@@ -10637,9 +10661,9 @@ function placeValueTradeStepSentences(problem, k, language = "en-US") {
   const sentences = [];
   let firstBreak = true;
   step.actions.forEach((action, i2) => {
-    const before = step.states[i2];
+    const before2 = step.states[i2];
     if (action.kind === "down") {
-      const v = cell(before, step.place);
+      const v = cell(before2, step.place);
       const empty = v.top + v.second === 0;
       sentences.push(action.carried ? empty ? dm.carryOnly(head, u(step.place)) : dm.togetherCarry(head, u(step.place)) : empty ? dm.nothingHere(head) : dm.together(head));
     } else if (action.kind === "trade") {
@@ -10858,8 +10882,8 @@ function makeTenStartFault(state) {
     return `A practice card starts fresh: moved is ${state.moved}, not 0`;
   return void 0;
 }
-function makeTenChanges(before, after) {
-  return before.moved === after.moved ? [] : [{ place: 0, field: "moved", before: before.moved, after: after.moved }];
+function makeTenChanges(before2, after) {
+  return before2.moved === after.moved ? [] : [{ place: 0, field: "moved", before: before2.moved, after: after.moved }];
 }
 var MAKE_TEN_VARIABLE_COUNT = MAKE_TEN_CARD_BINDINGS.length;
 var MAKE_TEN_WORDS = {
@@ -11076,8 +11100,8 @@ function placeValueTimesTenProblemOfShape(shape, amount2, target) {
   if (isFault(found))
     return found;
   const p = shape.question === "times" ? digitOneTimesPair(found) ?? found : found;
-  const own = placeValueTimesTenShapeOf(p);
-  if (own.question !== shape.question || own.toward !== shape.toward || own.apart !== shape.apart)
+  const own2 = placeValueTimesTenShapeOf(p);
+  if (own2.question !== shape.question || own2.toward !== shape.toward || own2.apart !== shape.apart)
     return { fault: "not_same_shape" };
   return p;
 }
@@ -11350,8 +11374,8 @@ function placeValueTimesTenRowSets(state) {
   const mask = (bits) => bits.reduce((sum, on, i2) => sum + (on ? 2 ** i2 : 0), 0);
   return { moved_once: mask(state.stages.map((k) => k >= 1)), moved_twice: mask(state.stages.map((k) => k >= 2)) };
 }
-function placeValueTimesTenChanges(before, after) {
-  const a = before.rows ?? placeValueTimesTenRowSets(before), b = placeValueTimesTenRowSets(after);
+function placeValueTimesTenChanges(before2, after) {
+  const a = before2.rows ?? placeValueTimesTenRowSets(before2), b = placeValueTimesTenRowSets(after);
   return placeValueTimesTenRowFields(after.problem.g).filter((field) => a[field] !== b[field]).map((field) => ({ field, before: a[field], after: b[field] }));
 }
 function placeValueTimesTenStateStartFault(state) {
@@ -11793,8 +11817,8 @@ function placeValueCompareState(raw) {
   return { pair: made, marked: marked2, signed: marked2 === made.stop + 1 && int5(content.signed, 0, 1) === 1, compared: 0 };
 }
 var placeValueCompareTapValues = (state) => ({ marked: placeValueCompareDemonstrating(state) ? 0 : state.marked, signed: placeValueCompareDemonstrating(state) ? 0 : state.signed ? 1 : 0 });
-function placeValueCompareChanges(before, after) {
-  const from = placeValueCompareTapValues(before), to = placeValueCompareTapValues(after);
+function placeValueCompareChanges(before2, after) {
+  const from = placeValueCompareTapValues(before2), to = placeValueCompareTapValues(after);
   return PLACE_VALUE_COMPARE_TAP_FIELDS.filter((field) => from[field] !== to[field]).map((field) => ({ field, before: from[field], after: to[field] }));
 }
 function placeValueCompareStartFault(state) {
@@ -12515,10 +12539,10 @@ function controlStep(values, origin, start) {
 }
 var oldSteps = (origin, step) => [origin, Number((origin + step).toPrecision(12))];
 function settleControlUnit(frame, previous, values, origin, base, was) {
-  const before = previous && typeof previous.unit === "number" ? previous.unit : void 0;
+  const before2 = previous && typeof previous.unit === "number" ? previous.unit : void 0;
   const unit5 = controlStep([...values, ...was ? oldSteps(was.origin, was.step) : []], origin, Math.min(base, was?.step ?? base));
   const { unit: _old, ...rest } = frame;
-  if (unit5 === base && before === void 0)
+  if (unit5 === base && before2 === void 0)
     return { frame: rest, records: [] };
   return {
     frame: { ...rest, unit: unit5 },
@@ -12687,8 +12711,8 @@ function settle3(args, previous, lesson) {
     const { axis, counts } = bounded(typeof (lesson ?? args).icon_value === "number" ? Number((lesson ?? args).icon_value) : pictureIconValue(high));
     frame = { axis, ...counts !== void 0 ? { counts } : {} };
   } else {
-    const axis = axisOf3(previous), before = countsOf(previous);
-    if (high <= Math.max(axis.max, before ?? 0) + 1e-9)
+    const axis = axisOf3(previous), before2 = countsOf(previous);
+    if (high <= Math.max(axis.max, before2 ?? 0) + 1e-9)
       frame = previous;
     else {
       const widened = bounded(axis.step);
@@ -12696,7 +12720,7 @@ function settle3(args, previous, lesson) {
       if (widened.axis.max > axis.max)
         records.push({ field: "axis", from: { ...axis }, to: { ...widened.axis }, reason: "a count the lesson set needs more icons; what one icon stands for stays" });
       if (widened.counts !== void 0)
-        records.push({ field: "counts", from: before === void 0 ? {} : { counts: before }, to: { counts: widened.counts }, reason: "a count the lesson set is past the icons a column holds: its count is written over its column" });
+        records.push({ field: "counts", from: before2 === void 0 ? {} : { counts: before2 }, to: { counts: widened.counts }, reason: "a count the lesson set is past the icons a column holds: its count is written over its column" });
     }
   }
   return { frame, records };
@@ -12811,9 +12835,9 @@ function dotPlotLine(values, low = Math.min(...values), high = Math.max(...value
   } catch {
   }
   const span3 = Math.max(high - low, 0);
-  const own = resolution(values);
-  let step = niceStep(Math.max(span3 / (DATA_CHART_LIMITS.componentTicks - 2), own ?? 0));
-  while (span3 / step + 2 > DATA_CHART_LIMITS.componentTicks + 1e-9 || own !== void 0 && !whole(step / own))
+  const own2 = resolution(values);
+  let step = niceStep(Math.max(span3 / (DATA_CHART_LIMITS.componentTicks - 2), own2 ?? 0));
+  while (span3 / step + 2 > DATA_CHART_LIMITS.componentTicks + 1e-9 || own2 !== void 0 && !whole(step / own2))
     step = niceStep(step * 1.01);
   let min = Math.floor(low / step + 1e-9) * step, max = Math.ceil(high / step - 1e-9) * step;
   if (low - min < step * 0.5 && (low < 0 || min - step >= -1e-9))
@@ -12821,7 +12845,7 @@ function dotPlotLine(values, low = Math.min(...values), high = Math.max(...value
   if (max - high < step * 0.5)
     max += step;
   const decimal2 = !Number.isInteger(step) ? { label_style: "decimal" } : {};
-  return { axis: { min: tidy3(min), max: tidy3(max), step: tidy3(step), ...decimal2, ...style }, unit: own ?? tidy3(step) };
+  return { axis: { min: tidy3(min), max: tidy3(max), step: tidy3(step), ...decimal2, ...style }, unit: own2 ?? tidy3(step) };
 }
 function dotPlotTallestStack(values) {
   const counts = /* @__PURE__ */ new Map();
@@ -12847,10 +12871,10 @@ function settle4(args, previous, lesson) {
       ({ axis, unit: unit5 } = dotPlotLine([...values, axis.min, axis.min + unit5], Math.min(axis.min, ...values), Math.max(axis.max, ...values), style));
       records.push({ field: "axis", from, to: { axis: { ...axis }, unit: unit5 }, reason: "a value the lesson set lies beyond the line or between its steps" });
     }
-    const before = Number(previous.stack) || 1;
-    const stack = Math.max(before, dotPlotTallestStack(values));
-    if (stack > before)
-      records.push({ field: "stack", from: { stack: before }, to: { stack }, reason: "the lesson's values stack higher than the room kept" });
+    const before2 = Number(previous.stack) || 1;
+    const stack = Math.max(before2, dotPlotTallestStack(values));
+    if (stack > before2)
+      records.push({ field: "stack", from: { stack: before2 }, to: { stack }, reason: "the lesson's values stack higher than the room kept" });
     frame = records.length === 0 ? previous : { ...previous, axis, unit: unit5, stack };
   }
   return { frame, records };
@@ -13257,10 +13281,10 @@ function countText(value2) {
 }
 var COUNTERS_LABEL_LENGTH = 64;
 function settleBounds(frame, previous, bounds2, reason) {
-  const before = previous?.bounds ?? {};
+  const before2 = previous?.bounds ?? {};
   const records = [];
   for (const [name, bound] of Object.entries(bounds2)) {
-    const old = before[name];
+    const old = before2[name];
     if (old && old.written === bound.written && old.drawn === bound.drawn)
       continue;
     records.push({ field: "bounds", from: old ? { [name]: { ...old } } : {}, to: { [name]: { ...bound } }, reason: reason(name) });
@@ -13302,16 +13326,16 @@ function tenFramesFor(total, size) {
 }
 var roomOf = (frame) => typeof frame.frames === "number" ? frame.frames : 1;
 function settle7(args, previous, lesson) {
-  const own = lesson ?? args;
-  const size = tenFrameSize(own);
-  const needed = tenFramesFor(totalOf(own), size);
-  const before = previous ? roomOf(previous) : void 0;
-  const frames = Math.max(before ?? 0, needed);
+  const own2 = lesson ?? args;
+  const size = tenFrameSize(own2);
+  const needed = tenFramesFor(totalOf(own2), size);
+  const before2 = previous ? roomOf(previous) : void 0;
+  const frames = Math.max(before2 ?? 0, needed);
   const records = [];
-  if (before !== void 0 && frames > before)
-    records.push({ field: "frames", from: { frames: before }, to: { frames }, reason: "a count the lesson set needs more frames" });
-  const written2 = whole2(own.crossed, 0);
-  const bounds2 = written2 > totalOf(own) ? { crossed: { written: written2, drawn: totalOf(own) } } : {};
+  if (before2 !== void 0 && frames > before2)
+    records.push({ field: "frames", from: { frames: before2 }, to: { frames }, reason: "a count the lesson set needs more frames" });
+  const written2 = whole2(own2.crossed, 0);
+  const bounds2 = written2 > totalOf(own2) ? { crossed: { written: written2, drawn: totalOf(own2) } } : {};
   const settled = settleBounds({ ...previous ?? {}, frames }, previous, bounds2, () => "more crossed out than there are counters: every counter is crossed out");
   return { frame: settled.frame, records: [...records, ...settled.records] };
 }
@@ -13443,11 +13467,11 @@ function planTapeReach(numbers) {
 function settleTapeReach(planned, previous) {
   if (!previous || typeof previous.max !== "number" || typeof previous.step !== "number")
     return { reach: planned, records: [] };
-  const before = { max: previous.max, step: previous.step };
-  const reach2 = { max: Math.max(before.max, planned.max), step: Math.min(before.step, planned.step) };
-  if (reach2.max === before.max && reach2.step === before.step)
-    return { reach: before, records: [] };
-  return { reach: reach2, records: [{ field: "reach", from: { ...before }, to: { ...reach2 }, reason: "a number the lesson set lies past the sliders' reach or between their steps" }] };
+  const before2 = { max: previous.max, step: previous.step };
+  const reach2 = { max: Math.max(before2.max, planned.max), step: Math.min(before2.step, planned.step) };
+  if (reach2.max === before2.max && reach2.step === before2.step)
+    return { reach: before2, records: [] };
+  return { reach: reach2, records: [{ field: "reach", from: { ...before2 }, to: { ...reach2 }, reason: "a number the lesson set lies past the sliders' reach or between their steps" }] };
 }
 function heldAmount(value2, step) {
   if (typeof value2 !== "number" || !Number.isFinite(value2))
@@ -13749,11 +13773,11 @@ function settleReach(args, previous, lesson) {
   const planned = planPartWholeFrame(lessonNumbers(lesson ?? args));
   if (!previous)
     return { frame: planned, records: [] };
-  const before = { max: Number(previous.max), step: Number(previous.step) };
-  const frame = { max: Math.max(before.max, planned.max), step: Math.min(before.step, planned.step) };
-  if (frame.max === before.max && frame.step === before.step)
+  const before2 = { max: Number(previous.max), step: Number(previous.step) };
+  const frame = { max: Math.max(before2.max, planned.max), step: Math.min(before2.step, planned.step) };
+  if (frame.max === before2.max && frame.step === before2.step)
     return { frame: previous, records: [] };
-  return { frame, records: [{ field: "reach", from: { ...before }, to: { ...frame }, reason: "a number the lesson set lies past the sliders' reach or between their steps" }] };
+  return { frame, records: [{ field: "reach", from: { ...before2 }, to: { ...frame }, reason: "a number the lesson set lies past the sliders' reach or between their steps" }] };
 }
 function limits8(args, frame, address) {
   const name = address.parameter.name;
@@ -13864,9 +13888,9 @@ function drawnAmounts(args) {
 }
 var lessonNumbers2 = (args) => givenOf2(args) === "amounts" ? [finiteOr(args.first, 0), finiteOr(args.second, 0)] : [finiteOr(args.first, 0), finiteOr(args.difference, 0)];
 function settle9(args, previous, lesson) {
-  const own = lesson ?? args;
-  const { reach: reach2, records } = settleTapeReach(planTapeReach(lessonNumbers2(own)), previous);
-  const span3 = Math.max(Number(previous?.span ?? 0) || 0, ...drawnAmounts(own));
+  const own2 = lesson ?? args;
+  const { reach: reach2, records } = settleTapeReach(planTapeReach(lessonNumbers2(own2)), previous);
+  const span3 = Math.max(Number(previous?.span ?? 0) || 0, ...drawnAmounts(own2));
   return { frame: { ...reach2, span: span3 > 0 ? span3 : 1 }, records };
 }
 function limits9(args, frame, address) {
@@ -14002,13 +14026,13 @@ function deriveUnitBars(args, frame = {}) {
   };
 }
 function settle10(args, previous, lesson) {
-  const own = lesson ?? args;
-  const { reach: reach2, records } = settleTapeReach(planTapeReach([finiteOr(own.value, 0)]), previous);
-  const room2 = Math.max(Number(previous?.room ?? 0) || 0, ...unitsOf(own));
+  const own2 = lesson ?? args;
+  const { reach: reach2, records } = settleTapeReach(planTapeReach([finiteOr(own2.value, 0)]), previous);
+  const room2 = Math.max(Number(previous?.room ?? 0) || 0, ...unitsOf(own2));
   const bounds2 = {};
-  const first = unitsOf(own)[0] ?? 1;
-  if (typeof own.shaded === "number" && own.shaded > first)
-    bounds2.shaded = { written: own.shaded, drawn: first };
+  const first = unitsOf(own2)[0] ?? 1;
+  if (typeof own2.shaded === "number" && own2.shaded > first)
+    bounds2.shaded = { written: own2.shaded, drawn: first };
   const settled = settleBounds({ ...previous ?? {}, ...reach2, room: room2 }, previous, bounds2, () => "more units shaded than the first bar has: every unit is shaded");
   return { frame: settled.frame, records: [...records, ...settled.records] };
 }
@@ -14174,8 +14198,8 @@ function deriveRatioTable(written2, frame = {}) {
   };
 }
 function settle11(args, previous, lesson) {
-  const own = lesson ?? args;
-  const bases = basesOf(own), givens = givensOf(own);
+  const own2 = lesson ?? args;
+  const bases = basesOf(own2), givens = givensOf(own2);
   const amountsIn = (place5) => [bases[place5] ?? 1, ...givens.filter((given) => given.place === place5).map((given) => given.value)];
   const { reach: reach2, records } = settleTapeReach(planTapeReach(amountsIn(0)), previous);
   const others = bases.slice(1).map((_, index) => {
@@ -14184,13 +14208,13 @@ function settle11(args, previous, lesson) {
   });
   const span3 = Math.max(Number(previous?.span ?? 0) || 0, ...firstsOf(bases, givens));
   const bounds2 = {};
-  if (typeof own.shown === "number" && own.shown > valuesOf2(own).length)
-    bounds2.shown = { written: own.shown, drawn: valuesOf2(own).length };
+  if (typeof own2.shown === "number" && own2.shown > valuesOf2(own2).length)
+    bounds2.shown = { written: own2.shown, drawn: valuesOf2(own2).length };
   const settled = settleBounds({ ...previous ?? {}, ...reach2, quantity_reach: others.map((each) => each.reach), span: span3 > 0 ? span3 : 1 }, previous, bounds2, () => "more columns shown than there are: every column is shown");
   const frame = settled.frame;
   const all2 = [...records, ...others.flatMap((each) => each.records), ...settled.records];
-  if (layoutOf(own) === "double_number_line") {
-    const spread = planRatioLineLabels(deriveRatioTable({ ...own, reveal: true, shown: valuesOf2(own).length }, frame)).spread;
+  if (layoutOf(own2) === "double_number_line") {
+    const spread = planRatioLineLabels(deriveRatioTable({ ...own2, reveal: true, shown: valuesOf2(own2).length }, frame)).spread;
     if (spread && previous?.spread !== true)
       all2.push({ field: "spread", from: { spread: false }, to: { spread: true }, reason: "ticks close together on the double number line: their numbers are spread apart, each joined to its tick" });
     if (spread)
@@ -14318,9 +14342,9 @@ function deriveEqualGroups(args) {
   };
 }
 function settle12(_args, previous, lesson) {
-  const own = lesson ?? _args;
-  const written2 = typeof own.shown === "number" ? own.shown : void 0;
-  const bounds2 = written2 !== void 0 && written2 > groupsOf(own) ? { shown: { written: written2, drawn: groupsOf(own) } } : {};
+  const own2 = lesson ?? _args;
+  const written2 = typeof own2.shown === "number" ? own2.shown : void 0;
+  const bounds2 = written2 !== void 0 && written2 > groupsOf(own2) ? { shown: { written: written2, drawn: groupsOf(own2) } } : {};
   return settleBounds({ ...previous ?? {} }, previous, bounds2, () => "more groups shown than there are: every group is drawn");
 }
 function limits12(args, _frame, address) {
@@ -14423,12 +14447,12 @@ function deriveShare(args) {
   };
 }
 function settle13(args, previous, lesson) {
-  const own = lesson ?? args;
+  const own2 = lesson ?? args;
   const bounds2 = {};
-  if (typeof own.dealt === "number" && own.dealt > totalOf2(own))
-    bounds2.dealt = { written: own.dealt, drawn: totalOf2(own) };
-  if (typeof own.marked === "number" && own.marked > splitOf(own).groups)
-    bounds2.marked = { written: own.marked, drawn: splitOf(own).groups };
+  if (typeof own2.dealt === "number" && own2.dealt > totalOf2(own2))
+    bounds2.dealt = { written: own2.dealt, drawn: totalOf2(own2) };
+  if (typeof own2.marked === "number" && own2.marked > splitOf(own2).groups)
+    bounds2.marked = { written: own2.marked, drawn: splitOf(own2).groups };
   return settleBounds({ ...previous ?? {} }, previous, bounds2, (name) => name === "dealt" ? "more dealt than the total: every counter is placed" : "more groups shaded than there are: every group is shaded");
 }
 function dependents2(args, changed) {
@@ -14528,9 +14552,9 @@ var stripNameOf = (value2) => {
   return text8 && !FRACTION_ONLY.test(text8) ? text8 : void 0;
 };
 function settleCount(name, needed, previous, reason) {
-  const before = Number(previous?.[name]) || 0;
-  const count3 = Math.max(before, needed);
-  const records = before && count3 !== before ? [{ field: name, from: { [name]: before }, to: { [name]: count3 }, reason }] : [];
+  const before2 = Number(previous?.[name]) || 0;
+  const count3 = Math.max(before2, needed);
+  const records = before2 && count3 !== before2 ? [{ field: name, from: { [name]: before2 }, to: { [name]: count3 }, reason }] : [];
   return { frame: { ...previous ?? {}, [name]: count3 }, records };
 }
 
@@ -14583,8 +14607,8 @@ function deriveFractionParts(args, frame = {}) {
   };
 }
 function settle14(args, previous, lesson) {
-  const own = lesson ?? args;
-  return settleCount("wholes", wholesFor(numeratorOf(own), denominatorOf(own)), previous, "the lesson set a fraction past the wholes drawn: the card draws more wholes");
+  const own2 = lesson ?? args;
+  return settleCount("wholes", wholesFor(numeratorOf(own2), denominatorOf(own2)), previous, "the lesson set a fraction past the wholes drawn: the card draws more wholes");
 }
 function limits14(args, frame, address) {
   const numerator = numeratorOf(args), denominator = denominatorOf(args), split = splitOf2(args);
@@ -14813,8 +14837,8 @@ function deriveHundredGrid(args, frame = {}) {
   };
 }
 function settle16(args, previous, lesson) {
-  const own = lesson ?? args;
-  return settleCount("grids", gridsFor(shadedOf2(own), perWhole(unitOf2(own))), previous, "the lesson shaded past the squares drawn: the card draws a second square");
+  const own2 = lesson ?? args;
+  return settleCount("grids", gridsFor(shadedOf2(own2), perWhole(unitOf2(own2))), previous, "the lesson shaded past the squares drawn: the card draws a second square");
 }
 function limits16(args, frame, address) {
   const per = perWhole(unitOf2(args));
@@ -15251,11 +15275,11 @@ var unknownOf = (args) => STEP_UNKNOWNS.includes(String(args.unknown)) ? args.un
 var shownOf6 = (args, moves) => Math.min(moves, Math.max(0, Math.round(typeof args.shown === "number" && Number.isFinite(args.shown) ? args.shown : moves)));
 var labelOf = (raw) => typeof raw === "string" && raw.trim() ? raw.trim().slice(0, NUMBER_LINE_LABEL_LENGTH) : void 0;
 function moveLabelHolds(args, frame, index) {
-  const own = rowsOf8(args)[index];
-  const labelled = frame.labelled?.[String(own?.name)];
-  if (!own || !labelled)
+  const own2 = rowsOf8(args)[index];
+  const labelled = frame.labelled?.[String(own2?.name)];
+  if (!own2 || !labelled)
     return false;
-  return compare(exactOf(own.by, stepPath(args).unit), exact(labelled[0], labelled[1])) === 0;
+  return compare(exactOf(own2.by, stepPath(args).unit), exact(labelled[0], labelled[1])) === 0;
 }
 function labelledOf(args, previous) {
   if (previous)
@@ -15326,14 +15350,14 @@ function frameValues(path2) {
 }
 var planFor = (fraction3, mixed, unit5) => (values, from, to) => planRoomyFrame(values, 1 / unit5.denominator, { fraction: fraction3, mixed, ...from !== void 0 ? { from } : {}, ...to !== void 0 ? { to } : {} });
 function settle17(args, previous, lesson) {
-  const own = lesson ?? args;
-  const path2 = stepPath(own);
-  const plan = planFor(path2.unit.kind === "fraction", own.mixed === true, path2.unit);
-  const labelled = labelledOf(own, previous);
+  const own2 = lesson ?? args;
+  const path2 = stepPath(own2);
+  const plan = planFor(path2.unit.kind === "fraction", own2.mixed === true, path2.unit);
+  const labelled = labelledOf(own2, previous);
   const { labelled: _carried, ...line } = previous ?? {};
   const { frame, changed, why } = settleLineFrame(frameValues(path2), previous ? line : void 0, plan, { room: (values) => lineRoom(values, 1 / path2.unit.denominator, void 0, 0) });
   const kept = { ...frame, ...labelled ? { labelled } : {} };
-  const records = typeof own.shown === "number" && own.shown > path2.moves.length ? [{ field: "shown", from: { shown: own.shown }, to: { shown: path2.moves.length }, reason: "more moves shown than there are: every move is drawn" }] : [];
+  const records = typeof own2.shown === "number" && own2.shown > path2.moves.length ? [{ field: "shown", from: { shown: own2.shown }, to: { shown: path2.moves.length }, reason: "more moves shown than there are: every move is drawn" }] : [];
   if (!changed)
     return { frame: kept, records };
   return { frame: kept, records: [{ field: "range", from: structuredClone(line), to: frame, reason: SETTLE_REASONS[why ?? "off"] }, ...records] };
@@ -15369,9 +15393,9 @@ function limits17(args, frameJson, address) {
     if (index < 0)
       return void 0;
     const by = valueOf2(path2.moves[index]);
-    const before = landingIndexBefore(path2, index);
+    const before2 = landingIndexBefore(path2, index);
     const later = path2.unknown === "end";
-    const shifted2 = (later ? path2.landings.slice(before) : [path2.start, ...path2.landings.slice(0, before)]).map(valueOf2);
+    const shifted2 = (later ? path2.landings.slice(before2) : [path2.start, ...path2.landings.slice(0, before2)]).map(valueOf2);
     const deltaLow = later ? Math.max(...shifted2.map((value2) => min - value2)) : Math.max(...shifted2.map((value2) => value2 - max));
     const deltaHigh = later ? Math.min(...shifted2.map((value2) => max - value2)) : Math.min(...shifted2.map((value2) => value2 - min));
     const step = 1 / path2.unit.denominator;
@@ -15423,9 +15447,9 @@ function deriveSteps(args, frameJson) {
   ];
   const rows = rowsOf8(args);
   const jumps = drawnJumps.map((jump, index) => {
-    const own = moveLabelHolds(args, frameJson, jump.move) ? labelOf(rows[jump.move]?.label) : void 0;
+    const own2 = moveLabelHolds(args, frameJson, jump.move) ? labelOf(rows[jump.move]?.label) : void 0;
     const split = path2.jumps.some((other) => other !== jump && other.move === jump.move);
-    const text8 = hide === "move" ? "?" : own && !split ? own : signed(jump.by, path2.unit, mixed);
+    const text8 = hide === "move" ? "?" : own2 && !split ? own2 : signed(jump.by, path2.unit, mixed);
     return { as: `j${index + 1}`, from: cardValue(jump.from), by: cardValue(jump.by), label: text8 };
   });
   const turns = path2.moves.some((move) => move.n > 0) && path2.moves.some((move) => move.n < 0);
@@ -15548,11 +15572,11 @@ var leastRoom = (skips) => Math.max(skips.count / skips.unit.denominator, valueO
 var planFor2 = (fraction3, mixed, unit5, least) => (values, from, to) => planRoomyFrame(values, 1 / unit5.denominator, { fraction: fraction3, mixed, ...from !== void 0 ? { from } : {}, ...to !== void 0 ? { to } : {} }, least);
 var landings = (skips) => Array.from({ length: skips.count + 1 }, (_, index) => add(skips.start, times(skips.step, index)));
 function settle18(args, previous, lesson) {
-  const own = lesson ?? args;
-  const skips = skipsOf(own);
+  const own2 = lesson ?? args;
+  const skips = skipsOf(own2);
   const values = [...landings(skips), skips.end];
   const fraction3 = skips.unit.kind === "fraction" || exactPlaces(skips.step) === void 0;
-  const { frame, changed, why } = settleLineFrame(values, previous, planFor2(fraction3, own.mixed === true, skips.unit, leastRoom(skips)), { room: (each) => lineRoom(each, 1 / skips.unit.denominator, leastRoom(skips), 0) });
+  const { frame, changed, why } = settleLineFrame(values, previous, planFor2(fraction3, own2.mixed === true, skips.unit, leastRoom(skips)), { room: (each) => lineRoom(each, 1 / skips.unit.denominator, leastRoom(skips), 0) });
   if (!changed)
     return { frame, records: [] };
   return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason: SETTLE_REASONS[why ?? "off"] }] };
@@ -15754,12 +15778,12 @@ function frameValues2(points, args) {
   return [low, add(low, decade), floorTo(first.value, grid), ...values.slice(1)];
 }
 function settle19(args, previous, lesson) {
-  const own = lesson ?? args;
-  const points = pointsOf2(own);
-  const { frame, changed } = settleLineFrame(frameValues2(points, own), previous, planFor3(points, own));
+  const own2 = lesson ?? args;
+  const points = pointsOf2(own2);
+  const { frame, changed } = settleLineFrame(frameValues2(points, own2), previous, planFor3(points, own2));
   if (!changed)
     return { frame, records: [] };
-  const reason = own.show === "from_zero" && previous && !onLine(previous, 0) ? "the distances from 0 need 0 on the line" : "a number the lesson set lies off the line";
+  const reason = own2.show === "from_zero" && previous && !onLine(previous, 0) ? "the distances from 0 need 0 on the line" : "a number the lesson set lies off the line";
   return { frame, records: [{ field: "range", from: structuredClone(previous), to: frame, reason }] };
 }
 var onLine = (frame, value2) => {
@@ -15815,11 +15839,11 @@ function derivePoints(args, frameJson) {
     order.forEach(({ point }, place5) => {
       if (place5 === 0)
         return;
-      const before = points[order[place5 - 1].point], here = points[point];
-      const gap = sub(here.value, before.value);
+      const before2 = points[order[place5 - 1].point], here = points[point];
+      const gap = sub(here.value, before2.value);
       if (gap.n === 0)
         return;
-      jumps.push({ as: `g${place5}`, from: cardValue(before.value), by: cardValue(gap), label: reveal ? writeNumber(gap, here.unit.kind === "fraction" ? here.unit : before.unit, mixed) : "?" });
+      jumps.push({ as: `g${place5}`, from: cardValue(before2.value), by: cardValue(gap), label: reveal ? writeNumber(gap, here.unit.kind === "fraction" ? here.unit : before2.unit, mixed) : "?" });
     });
   }
   if (show === "from_zero") {
@@ -15850,8 +15874,8 @@ function facts18(args) {
   const order = pointOrder(points);
   const least = points[order[0].point], greatest = points[order[order.length - 1].point];
   const gaps = order.slice(1).map(({ point }, place5) => {
-    const before = points[order[place5].point], here = points[point];
-    return `${writeOf(here, mixed)} \u2212 ${writeOf(before, mixed)} = ${writeNumber(sub(here.value, before.value), here.unit.kind === "fraction" ? here.unit : before.unit, mixed)}`;
+    const before2 = points[order[place5].point], here = points[point];
+    return `${writeOf(here, mixed)} \u2212 ${writeOf(before2, mixed)} = ${writeNumber(sub(here.value, before2.value), here.unit.kind === "fraction" ? here.unit : before2.unit, mixed)}`;
   });
   const distances = points.map((point) => `|${writeOf(point, mixed)}| = ${writeNumber(absolute(point.value), point.unit, mixed)}`).join("; ");
   return [
@@ -16010,11 +16034,11 @@ function partsLine(frame, parts, values, reveal) {
   };
 }
 function deriveNames(args, frameJson) {
-  const own = frameJson;
+  const own2 = frameJson;
   const values = valuesOf3(args);
   const reveal = args.reveal !== false;
   const lines = lineRows(args).map(partsOf);
-  const frame = lines.length ? { range: own.range, ticks: { step: 1, subdivisions: lines[0], labels: "all", format: lines[0] === 1 ? "integer" : "fraction" } } : own;
+  const frame = lines.length ? { range: own2.range, ticks: { step: 1, subdivisions: lines[0], labels: "all", format: lines[0] === 1 ? "integer" : "fraction" } } : own2;
   const points = values.flatMap((each, index) => {
     const names = namesOf(each, args).map((name, place5) => place5 === 0 || reveal ? name.card : "?");
     const first = lines.length ? onLine2(each.value, lines[0]) : void 0;
@@ -16029,7 +16053,7 @@ function deriveNames(args, frameJson) {
     points
   };
   const perValue = nameCount(args) + (lines.length ? 1 : 0) + (values.some((each) => each.label) ? 1 : 0);
-  const rows = lines.slice(1).map((parts) => partsLine(own, parts, values, reveal));
+  const rows = lines.slice(1).map((parts) => partsLine(own2, parts, values, reveal));
   const view = {
     // A line's parts move under the learner: two tick rows as tall as fractions, whatever the parts (§8).
     reserve: { tick_rows: 2, name_rows: perValue * values.length, ...lines.length ? { fraction_rows: true } : {} },
@@ -16155,8 +16179,8 @@ function wordForm(text8) {
   if (by === void 0 || by < 1 || by > 59 || hour < 1 || hour > 12 || relative[1] === "half" && relative[2] === "to")
     return void 0;
   if (relative[2] === "to") {
-    const before = hour === 1 ? 12 : hour - 1;
-    return [text8, String(before), String(60 - by)];
+    const before2 = hour === 1 ? 12 : hour - 1;
+    return [text8, String(before2), String(60 - by)];
   }
   return [text8, String(hour), String(by)];
 }
@@ -16370,18 +16394,18 @@ function handsAngle(minutes) {
 }
 var degreesText = (degrees) => `${Math.round(degrees * 2) / 2}\xB0`;
 function settle21(args, previous, lesson) {
-  const own = lesson ?? args;
+  const own2 = lesson ?? args;
   const records = [];
-  const state = clockState(own);
-  const before = previous ?? {};
-  if (own.time_note === "period_unused" && before.period_unused !== true) {
-    records.push({ field: "time", from: { time: minutesOf(own.time) }, to: { time: minutesOf(own.time) }, reason: "p.m. not used: the time is written on the 24-hour clock" });
+  const state = clockState(own2);
+  const before2 = previous ?? {};
+  if (own2.time_note === "period_unused" && before2.period_unused !== true) {
+    records.push({ field: "time", from: { time: minutesOf(own2.time) }, to: { time: minutesOf(own2.time) }, reason: "p.m. not used: the time is written on the 24-hour clock" });
   }
-  const shown = state.question === "set" && displayOf(own) === "none" ? "digital" : displayOf(own);
-  if (shown !== displayOf(own) && before.display !== shown) {
+  const shown = state.question === "set" && displayOf(own2) === "none" ? "digital" : displayOf(own2);
+  if (shown !== displayOf(own2) && before2.display !== shown) {
     records.push({ field: "display", from: { display: "none" }, to: { display: shown }, reason: "a set question writes the given time: as digits" });
   }
-  return { frame: { display: shown, ...own.time_note === "period_unused" ? { period_unused: true } : {} }, records };
+  return { frame: { display: shown, ...own2.time_note === "period_unused" ? { period_unused: true } : {} }, records };
 }
 function limits21(args, _frame, address) {
   const name = address.parameter.name;
@@ -16778,8 +16802,8 @@ var rangeInputOf = (args) => ({
 var rangeOf = (frame) => typeof frame.from === "number" && typeof frame.to === "number" && typeof frame.mark === "number" ? { from: frame.from, to: frame.to, mark: frame.mark, label: typeof frame.label === "number" ? frame.label : frame.mark, ...typeof frame.given === "number" ? { given: frame.given } : {}, notes: Array.isArray(frame.notes) ? frame.notes : [] } : void 0;
 var drawsSecond = (args) => args.second_scale === true && SECOND_UNIT[scaleOf(args).unit] !== void 0;
 function settle22(args, previous, lesson) {
-  const own = lesson ?? args;
-  const input = rangeInputOf(own);
+  const own2 = lesson ?? args;
+  const input = rangeInputOf(own2);
   const kept = previous ? rangeOf(previous) : void 0;
   let range2 = planScaleRange(input);
   const notes = new Set(range2.notes);
@@ -16793,18 +16817,18 @@ function settle22(args, previous, lesson) {
       notes.add("lesson_extended");
     }
   }
-  if (own.mark_note === "foreign_mark")
+  if (own2.mark_note === "foreign_mark")
     notes.add("foreign_mark");
-  if (own.second_scale === true && SECOND_UNIT[scaleOf(own).unit] === void 0)
+  if (own2.second_scale === true && SECOND_UNIT[scaleOf(own2).unit] === void 0)
     notes.add("no_second_scale");
-  const before = new Set(kept?.notes ?? []);
+  const before2 = new Set(kept?.notes ?? []);
   const records = [];
   for (const note of notes) {
-    if (before.has(note) || note === "range_extended" && before.has("lesson_extended"))
+    if (before2.has(note) || note === "range_extended" && before2.has("lesson_extended"))
       continue;
     records.push({ field: NOTE_RECORDS[note].field, from: {}, to: { note }, reason: NOTE_RECORDS[note].reason });
   }
-  const all2 = [.../* @__PURE__ */ new Set([...before, ...notes])];
+  const all2 = [.../* @__PURE__ */ new Set([...before2, ...notes])];
   return {
     frame: { from: range2.from, to: range2.to, mark: range2.mark, label: range2.label, ...range2.given !== void 0 ? { given: range2.given } : {}, notes: all2 },
     records
@@ -17087,26 +17111,26 @@ var lessonValues = (args) => {
 };
 var spanOf = (args) => args.span === "day" ? "day" : "times";
 function settle23(args, previous, lesson) {
-  const own = lesson ?? args;
-  const values = lessonValues(own);
+  const own2 = lesson ?? args;
+  const values = lessonValues(own2);
   const records = [];
-  const before = previous;
-  const line = timeLineOf(own);
+  const before2 = previous;
+  const line = timeLineOf(own2);
   let frame;
-  if (!before)
-    frame = planTimeFrame(values, spanOf(own));
-  else if (values.every((value2) => value2 >= before.range.min && value2 <= before.range.max))
-    frame = { range: before.range, ticks: before.ticks };
+  if (!before2)
+    frame = planTimeFrame(values, spanOf(own2));
+  else if (values.every((value2) => value2 >= before2.range.min && value2 <= before2.range.max))
+    frame = { range: before2.range, ticks: before2.ticks };
   else {
-    frame = planTimeFrame(values, spanOf(own), before.range);
-    records.push({ field: "range", from: structuredClone(before.range), to: structuredClone(frame.range), reason: "a time the lesson set lies off the line" });
+    frame = planTimeFrame(values, spanOf(own2), before2.range);
+    records.push({ field: "range", from: structuredClone(before2.range), to: structuredClone(frame.range), reason: "a time the lesson set lies off the line" });
   }
-  const note = typeof own.time_note === "string" ? own.time_note : "";
-  if (note && before?.note !== note) {
+  const note = typeof own2.time_note === "string" ? own2.time_note : "";
+  if (note && before2?.note !== note) {
     records.push({ field: "time", from: { note: "" }, to: { note }, reason: note === "period_unused" ? "p.m. not used: the time is written on the 24-hour clock" : "no a.m. or p.m. written: the end is read as the time after the start" });
   }
   const swapped = line.duration < 0;
-  if (swapped && before?.swapped !== true) {
+  if (swapped && before2?.swapped !== true) {
     records.push({ field: "duration", from: { start: line.start, end: line.end }, to: { duration: line.duration }, reason: "the end is before the start on the same day: drawn as written, the time taken negative" });
   }
   return { frame: { ...frame, ...note ? { note } : {}, ...swapped ? { swapped: true } : {} }, records };
@@ -17393,23 +17417,23 @@ function dependents6(args, changed) {
   return { args: { ...args, coins }, records: [{ field: "coins", from: { values: have }, to: { values: [...have, added] }, reason: `the coins given could not make ${moneyText(amount2, currency)}: ${denominationText(added, currency)} added` }] };
 }
 function settle24(args, previous, lesson) {
-  const own = lesson ?? args;
+  const own2 = lesson ?? args;
   const records = [];
-  const before = previous ?? {};
-  const question = questionOf3(own);
-  const result = question === "change" ? change(whole5(own.price), whole5(own.paid), currencyOf(own)) : void 0;
-  const kinds = question === "exchange" ? 1 : result ? Math.max(1, new Set(result.pieces).size) : rowsOf10(own).length;
-  const columns = Math.max(kinds, typeof before.columns === "number" ? before.columns : 0);
+  const before2 = previous ?? {};
+  const question = questionOf3(own2);
+  const result = question === "change" ? change(whole5(own2.price), whole5(own2.paid), currencyOf(own2)) : void 0;
+  const kinds = question === "exchange" ? 1 : result ? Math.max(1, new Set(result.pieces).size) : rowsOf10(own2).length;
+  const columns = Math.max(kinds, typeof before2.columns === "number" ? before2.columns : 0);
   if (result) {
-    if (result.short && before.short !== result.short) {
-      records.push({ field: "paid", from: { paid: whole5(own.paid) }, to: { change: 0 }, reason: `the amount paid is less than the price, by ${moneyText(result.short, currencyOf(own))}: there is no change` });
+    if (result.short && before2.short !== result.short) {
+      records.push({ field: "paid", from: { paid: whole5(own2.paid) }, to: { change: 0 }, reason: `the amount paid is less than the price, by ${moneyText(result.short, currencyOf(own2))}: there is no change` });
     }
     return { frame: { columns, ...result.short ? { short: result.short } : {} }, records };
   }
-  if (questionOf3(own) === "exchange") {
-    const result2 = trade(whole5(own.coin), whole5(own.into), currencyOf(own));
-    if (result2.settled && before.settled !== result2.settled) {
-      records.push({ field: "into", from: { into: whole5(own.into) }, to: { pieces: result2.pieces }, reason: result2.settled === "smallest" ? "there is no smaller coin or note" : "the coin it is traded into is not smaller: traded into the fewest smaller coins" });
+  if (questionOf3(own2) === "exchange") {
+    const result2 = trade(whole5(own2.coin), whole5(own2.into), currencyOf(own2));
+    if (result2.settled && before2.settled !== result2.settled) {
+      records.push({ field: "into", from: { into: whole5(own2.into) }, to: { pieces: result2.pieces }, reason: result2.settled === "smallest" ? "there is no smaller coin or note" : "the coin it is traded into is not smaller: traded into the fewest smaller coins" });
     }
     return { frame: { columns, ...result2.settled ? { settled: result2.settled } : {} }, records };
   }
@@ -17616,13 +17640,13 @@ function measureNumber(value2, unit5) {
 var rulerMeasureText = (value2, unit5) => `${measureNumber(value2, unit5)} ${unit5}`;
 function read4(args, fail4, at2) {
   const out = { ...args };
-  const own = OWN_MARKS[unitOfRuler(args)];
+  const own2 = OWN_MARKS[unitOfRuler(args)];
   let foreign = false;
   for (const name of ["start", "end", "second_start", "second_end"]) {
     const value2 = args[name];
     if (typeof value2 !== "string")
       continue;
-    const measure = readMeasure(value2, unitOfRuler(args) === "cm" ? [...own, "mm"] : own);
+    const measure = readMeasure(value2, unitOfRuler(args) === "cm" ? [...own2, "mm"] : own2);
     if ("problem" in measure)
       fail4(`${at2}/${name}`, `'${name}' is ${measure.problem}`);
     const read8 = measure;
@@ -17701,30 +17725,30 @@ function longEnd(kind, from, need) {
   return to;
 }
 function settle25(args, previous, lesson) {
-  const own = lesson ?? args;
-  const before = previous ?? {};
+  const own2 = lesson ?? args;
+  const before2 = previous ?? {};
   const records = [];
-  const unit5 = unitOfRuler(own);
-  const objects = rulerObjects(own);
+  const unit5 = unitOfRuler(own2);
+  const objects = rulerObjects(own2);
   const left = Math.min(...objects.map((object2) => object2.lo + object2.shift));
   const right = Math.max(...objects.map((object2) => object2.hi + object2.shift));
   const breakAt = Math.floor(left - 1 + 1e-9);
-  const brokenWanted = own.broken === true;
+  const brokenWanted = own2.broken === true;
   let from = brokenWanted && breakAt >= 1 ? breakAt : 0;
-  if (typeof before.from === "number")
-    from = Math.min(before.from, from);
-  const joined = questionOf4(own) === "joined" ? objects.reduce((sum, object2) => sum + object2.length, 0) : 0;
+  if (typeof before2.from === "number")
+    from = Math.min(before2.from, from);
+  const joined = questionOf4(own2) === "joined" ? objects.reduce((sum, object2) => sum + object2.length, 0) : 0;
   const need = Math.max(right + 1, from + joined);
   const standard = STANDARD[unit5].find((length2) => length2 >= need - 1e-9);
-  let to = standard ?? longEnd(kindOf(own), from, need);
-  if (typeof before.to === "number")
-    to = Math.max(before.to, to);
+  let to = standard ?? longEnd(kindOf(own2), from, need);
+  if (typeof before2.to === "number")
+    to = Math.max(before2.to, to);
   const broken = brokenWanted && from >= 1;
-  const ticks = rulerTicks(kindOf(own), from, to);
+  const ticks = rulerTicks(kindOf(own2), from, to);
   const frame = { from, to, broken, minor: ticks.minor, labels: ticks.labels, ...ticks.medium ? { medium: ticks.medium } : {}, anchors: objects.map((object2) => object2.shift) };
   const note = (flag2, record11) => {
     frame[flag2] = true;
-    if (before[flag2] !== true)
+    if (before2[flag2] !== true)
       records.push(record11);
   };
   objects.forEach((object2, index) => {
@@ -17733,16 +17757,16 @@ function settle25(args, previous, lesson) {
     if (object2.length === 0)
       note(`point_${index}`, { field: index ? "second_end" : "end", from: { length: 0 }, to: { length: 0 }, reason: "the start and the end are the same mark: drawn as a line, length 0" });
   });
-  if (own.mark_note === "foreign")
-    note("foreign", { field: "ruler", from: { ruler: kindOf(own) }, to: { ruler: kindOf(own) }, reason: `a number was written with another unit's mark: read as ${unit5}` });
+  if (own2.mark_note === "foreign")
+    note("foreign", { field: "ruler", from: { ruler: kindOf(own2) }, to: { ruler: kindOf(own2) }, reason: `a number was written with another unit's mark: read as ${unit5}` });
   if (brokenWanted && !broken)
     note("whole", { field: "broken", from: { broken: true }, to: { broken: false }, reason: "the object starts within a unit of 0: the ruler is drawn whole, from 0" });
   if (to > STANDARD[unit5][STANDARD[unit5].length - 1])
     note("long", { field: "to", from: { to: STANDARD[unit5][STANDARD[unit5].length - 1] }, to: { to }, reason: "longer than a standard ruler: the ruler is lengthened" });
   if (ticks.thinned)
-    note("thinned", { field: "minor", from: { minor: RULER_MARKS[kindOf(own)].finest }, to: { minor: ticks.minor }, reason: "the finest marks would be closer than 3 px: fewer are drawn; the lengths are exact" });
-  if (typeof before.to === "number" && (before.to !== to || before.from !== from))
-    records.push({ field: "to", from: { from: before.from, to: before.to }, to: { from, to }, reason: "the lesson moved an object past the ruler: the ruler is lengthened" });
+    note("thinned", { field: "minor", from: { minor: RULER_MARKS[kindOf(own2)].finest }, to: { minor: ticks.minor }, reason: "the finest marks would be closer than 3 px: fewer are drawn; the lengths are exact" });
+  if (typeof before2.to === "number" && (before2.to !== to || before2.from !== from))
+    records.push({ field: "to", from: { from: before2.from, to: before2.to }, to: { from, to }, reason: "the lesson moved an object past the ruler: the ruler is lengthened" });
   return { frame, records };
 }
 function shiftLimits(args, frame, index) {
@@ -17949,28 +17973,28 @@ function dependents8(args, changed) {
   const start = angle === 0 ? 90 : 0;
   return { args: { ...args, arm: start }, records: [{ field: "arm", from: { arm }, to: { arm: start }, reason: "the arm started at the answer" }] };
 }
-var spanFor = (own) => own.full_circle === true || degreesOf(own.angle) > 180 || degreesOf(own.arm ?? 0) > 180 ? 360 : 180;
+var spanFor = (own2) => own2.full_circle === true || degreesOf(own2.angle) > 180 || degreesOf(own2.arm ?? 0) > 180 ? 360 : 180;
 function settle26(args, previous, lesson) {
-  const own = lesson ?? args;
-  const before = previous ?? {};
+  const own2 = lesson ?? args;
+  const before2 = previous ?? {};
   const records = [];
-  const span3 = Math.max(spanFor(own), typeof before.span === "number" ? before.span : 0);
-  if (typeof before.span === "number" && span3 > before.span) {
-    records.push({ field: "span", from: { span: before.span }, to: { span: span3 }, reason: "the lesson's angle is past a half turn: the slider turns to 360 and the lower half is kept" });
+  const span3 = Math.max(spanFor(own2), typeof before2.span === "number" ? before2.span : 0);
+  if (typeof before2.span === "number" && span3 > before2.span) {
+    records.push({ field: "span", from: { span: before2.span }, to: { span: span3 }, reason: "the lesson's angle is past a half turn: the slider turns to 360 and the lower half is kept" });
   }
   const notes = {};
   for (const name of ["angle", "arm"]) {
-    const written2 = own[`${name}_written`];
+    const written2 = own2[`${name}_written`];
     if (typeof written2 !== "number")
       continue;
     notes[`${name}_written`] = written2;
-    if (before[`${name}_written`] !== written2) {
-      records.push({ field: name, from: { [name]: written2 }, to: { [name]: degreesOf(own[name]) }, reason: written2 < 0 ? "the minus sign and any whole turns were taken away: a protractor turns from 0 to 360" : "whole turns were taken away: a protractor turns from 0 to 360" });
+    if (before2[`${name}_written`] !== written2) {
+      records.push({ field: name, from: { [name]: written2 }, to: { [name]: degreesOf(own2[name]) }, reason: written2 < 0 ? "the minus sign and any whole turns were taken away: a protractor turns from 0 to 360" : "whole turns were taken away: a protractor turns from 0 to 360" });
     }
   }
-  if (own.mark_note === "foreign") {
+  if (own2.mark_note === "foreign") {
     notes.mark_note = "foreign";
-    if (before.mark_note !== "foreign")
+    if (before2.mark_note !== "foreign")
       records.push({ field: "angle", from: { mark: "foreign" }, to: { mark: "\xB0" }, reason: "a unit mark other than \xB0 was written: the number was read alone" });
   }
   return { frame: { span: span3, ...notes }, records };
@@ -18113,8 +18137,8 @@ function collect(terms) {
   const sums = /* @__PURE__ */ new Map();
   for (const term of terms) {
     const key = keyOf(term);
-    const before = sums.get(key);
-    sums.set(key, before ? { ...before, coefficient: radd(before.coefficient, term.coefficient) } : { ...term });
+    const before2 = sums.get(key);
+    sums.set(key, before2 ? { ...before2, coefficient: radd(before2.coefficient, term.coefficient) } : { ...term });
   }
   return [...sums.values()].filter((term) => !isZero(term.coefficient)).sort(termOrder);
 }
@@ -18776,9 +18800,9 @@ function dependents9(args, changed) {
   return { args: out, records };
 }
 function settle27(args, previous, lesson) {
-  const own = lesson ?? args;
-  const before = previous ?? {};
-  const model = areaModelOf({ ...own, first_split: void 0 });
+  const own2 = lesson ?? args;
+  const before2 = previous ?? {};
+  const model = areaModelOf({ ...own2, first_split: void 0 });
   const frame = {
     cells: cellCount(model),
     view: model.view,
@@ -18787,7 +18811,7 @@ function settle27(args, previous, lesson) {
   const records = [];
   for (const note of model.notes) {
     frame[note.flag] = true;
-    if (before[note.flag] !== true)
+    if (before2[note.flag] !== true)
       records.push(note.record);
   }
   return { frame, records };
@@ -19119,15 +19143,15 @@ function dependents10(args, changed) {
   return { args: out, records };
 }
 function settle28(args, previous, lesson) {
-  const own = lesson ?? args;
-  const before = previous ?? {};
-  const model = tilesModelOf(own);
+  const own2 = lesson ?? args;
+  const before2 = previous ?? {};
+  const model = tilesModelOf(own2);
   const frame = { last: lastStep(model.question), x: hasX(model) };
   const records = [];
   const zero = [...model.first, ...model.second].some((term) => term.coefficient.n === 0n);
   if (zero) {
     frame.zero = true;
-    if (before.zero !== true)
+    if (before2.zero !== true)
       records.push({ field: "first", from: { coefficient: 0 }, to: { tiles: 0 }, reason: "a term of 0 has no tiles: nothing is drawn for it" });
   }
   return { frame, records };
@@ -19312,12 +19336,12 @@ function dependents11(args) {
   return { args: out, records };
 }
 function settle29(args, previous, lesson) {
-  const own = lesson ?? args;
-  const before = previous ?? {};
+  const own2 = lesson ?? args;
+  const before2 = previous ?? {};
   const records = [];
-  const first = firstNumber(own), second = secondNumber(own);
-  const product = questionOf8(own) === "product";
-  const prior = (name) => typeof before[name] === "number" ? before[name] : 0;
+  const first = firstNumber(own2), second = secondNumber(own2);
+  const product = questionOf8(own2) === "product";
+  const prior = (name) => typeof before2[name] === "number" ? before2[name] : 0;
   const across = Math.max(prior("across"), squaresFor(first));
   const down = Math.max(prior("down"), product ? squaresFor(second) : 1);
   const frame = { across, down };
@@ -19327,7 +19351,7 @@ function settle29(args, previous, lesson) {
   }
   const note = (flag2, record11) => {
     frame[flag2] = true;
-    if (before[flag2] !== true)
+    if (before2[flag2] !== true)
       records.push(record11);
   };
   const sides = [["first", first, across]];
@@ -19338,8 +19362,8 @@ function settle29(args, previous, lesson) {
       note(`improper_${side}`, { field: `${side}_numerator`, from: { [`${side}_numerator`]: number.numerator, [`${side}_denominator`]: number.denominator }, to: { squares }, reason: `the numerator is past the denominator: ${formText(writtenForm(number))} is drawn on ${squares} unit squares that way` });
     }
   }
-  if (!product && typeof own.second_whole === "number" && own.second_whole !== 0) {
-    note("second_whole_unused", { field: "second_whole", from: { second_whole: own.second_whole }, to: { second_whole: 0 }, reason: "share has no second number: second_whole is not drawn" });
+  if (!product && typeof own2.second_whole === "number" && own2.second_whole !== 0) {
+    note("second_whole_unused", { field: "second_whole", from: { second_whole: own2.second_whole }, to: { second_whole: 0 }, reason: "share has no second number: second_whole is not drawn" });
   }
   return { frame, records };
 }
@@ -19735,11 +19759,11 @@ function groupsDivide(args) {
   if (!grouped)
     return void 0;
   const { p } = grouped;
-  const own = places2[grouped.pan], other = grouped.pan === "left" ? places2.right : places2.left;
-  if (other.boxes.length % p !== 0 || Math.abs(own.boxes.length / p - other.boxes.length / p) > 1)
+  const own2 = places2[grouped.pan], other = grouped.pan === "left" ? places2.right : places2.left;
+  if (other.boxes.length % p !== 0 || Math.abs(own2.boxes.length / p - other.boxes.length / p) > 1)
     return void 0;
   const divides2 = (pan) => pan.blocks.length > 0 || pan.cubes.length % p === 0;
-  return divides2(own) && divides2(other) ? p : void 0;
+  return divides2(own2) && divides2(other) ? p : void 0;
 }
 function boxDivision(places2, now) {
   for (const [pan, other] of [["left", "right"], ["right", "left"]]) {
@@ -19876,8 +19900,8 @@ function divisor(args) {
     return void 0;
   if (state.groups)
     return state.groups;
-  const before = balanceState({ ...args, divided: false });
-  return boxDivision(before.places, before.now);
+  const before2 = balanceState({ ...args, divided: false });
+  return boxDivision(before2.places, before2.now);
 }
 function massAt(state, pan, x) {
   return plus(mul(whole9(count(state.now[pan].box)), x), weightOf(state.places[pan], state.now[pan]));
@@ -20009,34 +20033,34 @@ function writtenText2(args, path2) {
   return row ? blockOf(row).text?.replace(/−/gu, "-") : void 0;
 }
 function settle30(args, previous, lesson) {
-  const own = lesson ?? args;
-  const before = previous ?? {};
+  const own2 = lesson ?? args;
+  const before2 = previous ?? {};
   const records = [];
-  const solution = balanceSolution(own);
+  const solution = balanceSolution(own2);
   const den = solution.kind === "value" ? solution.value.d : 1;
   const top = solution.kind === "value" ? ceilOf(solution.value) : 0;
   let max = Math.max(top, 10) + 2;
-  if (typeof before.value_max === "number")
-    max = Math.max(before.value_max, max);
-  const frame = { value_max: max, value_den: typeof before.value_den === "number" ? lcmOf(before.value_den, den) : den };
+  if (typeof before2.value_max === "number")
+    max = Math.max(before2.value_max, max);
+  const frame = { value_max: max, value_den: typeof before2.value_den === "number" ? lcmOf(before2.value_den, den) : den };
   const note = (flag2, record11) => {
     frame[flag2] = true;
-    if (before[flag2] !== true)
+    if (before2[flag2] !== true)
       records.push(record11);
   };
-  const question = questionOf9(own);
-  const left = panArgs(own, "left"), right = panArgs(own, "right");
-  if (question === "missing" && totalBoxes(own) > 1)
-    note("several", { field: "question", from: { boxes: totalBoxes(own) }, to: { boxes: totalBoxes(own) }, reason: "more than one box: the answer is one box's value" });
-  const unknown = anyUnknown(own);
-  const heavier = typeof own.heavier === "string" ? own.heavier : void 0;
+  const question = questionOf9(own2);
+  const left = panArgs(own2, "left"), right = panArgs(own2, "right");
+  if (question === "missing" && totalBoxes(own2) > 1)
+    note("several", { field: "question", from: { boxes: totalBoxes(own2) }, to: { boxes: totalBoxes(own2) }, reason: "more than one box: the answer is one box's value" });
+  const unknown = anyUnknown(own2);
+  const heavier = typeof own2.heavier === "string" ? own2.heavier : void 0;
   if (unknown) {
     if (heavier === void 0)
       note("unknown", { field: "heavier", from: { heavier: null }, to: { heavier: "level" }, reason: "a block has no number and the question does not say which pan is heavier: drawn level, written ?" });
-    if (drawnQuestion(own) !== "compare")
+    if (drawnQuestion(own2) !== "compare")
       note("unknown_value", { field: "question", from: { question }, to: { solution: "unknown" }, reason: "a block has no number: the box's value cannot be worked out" });
   } else if (heavier !== void 0) {
-    if (totalBoxes(own) > 0)
+    if (totalBoxes(own2) > 0)
       note("heavier_unused", { field: "heavier", from: { heavier }, to: { heavier: null }, reason: "every weight has a number: the box's value decides which pan is heavier" });
     else {
       const sign = cmp(totals(left).c, totals(right).c);
@@ -20391,7 +20415,7 @@ var weightOf2 = (kind, row) => kind === "coin" ? 1 : row.count;
 function chanceDevices(args) {
   const rows = chanceRows(args);
   const first = kindOf3(args.device);
-  const make = (kind, own) => kind === "coin" ? { kind, rows: own.slice(0, 2), notDrawn: own.slice(2) } : { kind, rows: own, notDrawn: [] };
+  const make = (kind, own2) => kind === "coin" ? { kind, rows: own2.slice(0, 2), notDrawn: own2.slice(2) } : { kind, rows: own2, notDrawn: [] };
   if (questionOf10(args) === "compare") {
     return [make(first, rows.filter((row) => row.device !== 2)), make(kindOf3(args.second_device, first), rows.filter((row) => row.device === 2))];
   }
@@ -20585,13 +20609,13 @@ function layoutOf2(args) {
   };
 }
 function settle31(args, previous, lesson) {
-  const own = lesson ?? args;
-  const before = previous ?? {};
+  const own2 = lesson ?? args;
+  const before2 = previous ?? {};
   const records = [];
-  const frame = { layout: layoutOf2(own) };
-  for (const each of notesOf(own)) {
+  const frame = { layout: layoutOf2(own2) };
+  for (const each of notesOf(own2)) {
     frame[each.flag] = true;
-    if (before[each.flag] !== true)
+    if (before2[each.flag] !== true)
       records.push(each.record);
   }
   return { frame, records };
@@ -20667,7 +20691,7 @@ function deriveChance(args, frame) {
     const probability = chanceProbabilityOf(counts.event, counts.total);
     const outcomes = device.rows.map((row, index) => {
       const out = draw ? chanceOut(row) : { drawn: 0, taken: 0, left: row.count };
-      const own = reveal ? chanceProbabilityOf(counts.weights[index], counts.total) : void 0;
+      const own2 = reveal ? chanceProbabilityOf(counts.weights[index], counts.total) : void 0;
       return {
         name: row.name,
         place: row.place,
@@ -20677,7 +20701,7 @@ function deriveChance(args, frame) {
         count: weightOf2(device.kind, row),
         event: chanceInEvent(args, row),
         ...out,
-        ...own ? { probability: own.fraction } : {},
+        ...own2 ? { probability: own2.fraction } : {},
         ...question === "trials" && which === 0 ? { tally: run.filter((result) => result === index).length } : {},
         ...draw ? { tap: out.left > 0 && out.taken === 0 } : {}
       };
@@ -20753,8 +20777,8 @@ function facts30(args, _frame) {
   } else {
     const device = devices[0];
     if (question === "draw") {
-      const before = { ...args, question: "probability" };
-      out.push({ name: "device", value: deviceText(before, device), text: deviceText(before, device), meaning: "the bag before any counter is taken out: each colour and its counters" });
+      const before2 = { ...args, question: "probability" };
+      out.push({ name: "device", value: deviceText(before2, device), text: deviceText(before2, device), meaning: "the bag before any counter is taken out: each colour and its counters" });
       const outText = (pick2) => device.rows.filter((row) => pick2(chanceOut(row)) > 0).map((row) => `${row.label}: ${pick2(chanceOut(row))}`).join(", ") || "none";
       const drawnText = outText((each2) => each2.drawn);
       out.push({ name: "drawn", value: drawnText, text: drawnText, meaning: "the counters the question takes out and does not put back" });
@@ -21117,14 +21141,14 @@ function viewOf(args, model) {
   return model.total > SAMPLE_SPACE_TREE_LEAVES ? "collapsed" : "tree";
 }
 function settle32(args, previous, lesson) {
-  const own = lesson ?? args;
-  const before = previous ?? {};
-  const model = sampleSpaceModel(own);
-  const frame = { view: viewOf(own, model), outcomes: model.total };
+  const own2 = lesson ?? args;
+  const before2 = previous ?? {};
+  const model = sampleSpaceModel(own2);
+  const frame = { view: viewOf(own2, model), outcomes: model.total };
   const records = [];
-  for (const { flag: flag2, record: record11 } of notesOf2(own, model)) {
+  for (const { flag: flag2, record: record11 } of notesOf2(own2, model)) {
     frame[flag2] = true;
-    if (before[flag2] !== true)
+    if (before2[flag2] !== true)
       records.push(record11);
   }
   return { frame, records };
@@ -21987,18 +22011,18 @@ function possibleRegions(count3, inside) {
 var drawnView = (args) => args.view === "carroll" && vennSets(args).length <= 2 ? "carroll" : "loops";
 var CROWDED_MEANING = `more items in a region than fit at the readable text size (${VENN_MIN_TEXT_SIZE}): the region shows a chip with the count of its items placed, and they are written in a list under the picture`;
 function settle33(args, previous, lesson) {
-  const own = lesson ?? args;
-  const before = previous ?? {};
+  const own2 = lesson ?? args;
+  const before2 = previous ?? {};
   const records = [];
-  const sets = vennSets(own), items = vennItems(own);
+  const sets = vennSets(own2), items = vennItems(own2);
   const structure = vennStructure(sets);
-  const frame = { view: drawnView(own), layout: structure.layout, roles: structure.roles };
+  const frame = { view: drawnView(own2), layout: structure.layout, roles: structure.roles };
   const note = (flag2, record11) => {
     frame[flag2] = true;
-    if (before[flag2] !== true)
+    if (before2[flag2] !== true)
       records.push(record11);
   };
-  const odd = oddInputs(own);
+  const odd = oddInputs(own2);
   if (odd.noNumber.length)
     note("no_number", { field: "items", from: { items: odd.noNumber.map((k) => items[k].label) }, to: { region: "outside the number sets" }, reason: "an item with no number is outside every set with a number rule" });
   if (odd.noShape.length)
@@ -22012,12 +22036,12 @@ function settle33(args, previous, lesson) {
   if (odd.noAsked)
     note("no_asked", { field: "items", from: { asked: 0 }, to: { placed: "every item" }, reason: "place with no item asked: every item is placed" });
   if (odd.askedUnused)
-    note("asked_unused", { field: "items", from: { question: questionOf12(own) }, to: { asked: null }, reason: "only place asks for an item's region: asked is not used" });
-  if (own.view === "carroll" && sets.length === 1)
+    note("asked_unused", { field: "items", from: { question: questionOf12(own2) }, to: { asked: null }, reason: "only place asks for an item's region: asked is not used" });
+  if (own2.view === "carroll" && sets.length === 1)
     note("carroll_one", { field: "view", from: { view: "carroll", sets: 1 }, to: { columns: 2 }, reason: "a Carroll diagram of one set: two columns, in it and not in it" });
-  if (own.view === "carroll" && sets.length === 3)
+  if (own2.view === "carroll" && sets.length === 3)
     note("carroll_three", { field: "view", from: { view: "carroll", sets: 3 }, to: { view: "loops" }, reason: "a Carroll diagram is a table of two sets: three sets are drawn as loops" });
-  const crowded = planVenn(deriveVenn(own, { view: frame.view })).crowded;
+  const crowded = planVenn(deriveVenn(own2, { view: frame.view })).crowded;
   if (crowded.length) {
     frame.crowded = crowded.map((each) => ({ region: each.region, items: each.items }));
     note("crowded_noted", { field: "items", from: { regions: crowded.map((each) => regionText(sets.map((set2) => set2.label), each.region)) }, to: { listed: crowded.reduce((sum, each) => sum + each.items, 0) }, reason: CROWDED_MEANING });
@@ -22552,20 +22576,20 @@ function twoWayShownAnswer(args, table = solveTwoWay(args)) {
   return { kind: "share", numerator, denominator, text: twoWayShareText(numerator, denominator) };
 }
 function settle34(args, previous, lesson) {
-  const own = lesson ?? args;
-  const before = previous ?? {};
+  const own2 = lesson ?? args;
+  const before2 = previous ?? {};
   const records = [];
-  const R = rowsOf13(own).length, C = columnsOf(own).length;
-  const venn = own.view === "venn" && R === 2 && C === 2;
+  const R = rowsOf13(own2).length, C = columnsOf(own2).length;
+  const venn = own2.view === "venn" && R === 2 && C === 2;
   const frame = { rows: R, columns: C, view: venn ? "venn" : "table" };
   const note = (flag2, record11) => {
     frame[flag2] = true;
-    if (before[flag2] !== true)
+    if (before2[flag2] !== true)
       records.push(record11);
   };
-  if (own.view === "venn" && !venn)
+  if (own2.view === "venn" && !venn)
     note("venn_table", { field: "view", from: { view: "venn", rows: R, columns: C }, to: { view: "table" }, reason: "two circles show two yes-or-no variables (2 \xD7 2): the table is drawn" });
-  const table = solveTwoWay(own);
+  const table = solveTwoWay(own2);
   if (table.thirdUnused.length)
     note("third_unused", { field: "rows", from: { third: table.thirdUnused.map((each) => `${each.row}: ${each.value}`).join("; ") }, to: { third: null }, reason: "a third count with two columns: not used" });
   if (table.disagree.length)
@@ -22573,16 +22597,16 @@ function settle34(args, previous, lesson) {
   const unknown = unknownNames(table);
   if (unknown.length)
     note("not_enough", { field: "rows", from: { unknown: unknown.join("; ") }, to: { drawn: "?" }, reason: "not enough counts to work these out" });
-  const question = questionOf13(own);
-  if (question === "missing" && (hasEvent(own) || hasGiven(own)))
+  const question = questionOf13(own2);
+  if (question === "missing" && (hasEvent(own2) || hasGiven(own2)))
     note("marks_unused", { field: "question", from: { question }, to: { marks: null }, reason: "missing asks for counts: the event and given marks are not used" });
-  if (question !== "missing" && !hasEvent(own))
+  if (question !== "missing" && !hasEvent(own2))
     note("nothing_marked", { field: "rows", from: { event: null }, to: { event: "the whole table" }, reason: "no category is marked: the event is the whole table" });
-  if (question === "given" && !hasGiven(own))
+  if (question === "given" && !hasGiven(own2))
     note("no_given", { field: "rows", from: { given: null }, to: { whole: "the whole table" }, reason: "given with no given mark: the whole is the table" });
-  if (question === "probability" && hasGiven(own))
+  if (question === "probability" && hasGiven(own2))
     note("given_unused", { field: "question", from: { question }, to: { whole: "the whole table" }, reason: "probability is of the whole table: the given marks are outlined, not used in the answer" });
-  const answer = twoWayAnswer(own, table);
+  const answer = twoWayAnswer(own2, table);
   if (answer.kind === "zero")
     note("whole_zero", { field: "question", from: { question }, to: { share: null }, reason: question === "given" ? "the whole is 0: the share is not written" : "the table's total is 0: the probability is not written" });
   if (answer.kind === "unknown")
@@ -23014,9 +23038,9 @@ function componentParameterFeature(definition, parameter, field) {
 function componentFeatures(definition) {
   const features = { [definition.feature]: definition.plugin.version };
   for (const parameter of definition.signature) {
-    const own = componentParameterFeature(definition, parameter);
-    if (own)
-      features[own] = parameter.since;
+    const own2 = componentParameterFeature(definition, parameter);
+    if (own2)
+      features[own2] = parameter.since;
     for (const field of parameter.rows?.fields ?? []) {
       const feature = field.since !== void 0 ? componentParameterFeature(definition, parameter, field) : void 0;
       if (feature)
@@ -23447,16 +23471,16 @@ var BASE_TEN_TRADE_CARD = Object.freeze({
         const countAlias = bound.get(`${places2[BASE_TEN_TRADE_PLACES.indexOf(completion.at)]?.id}.count`);
         const usable = submitted && countAlias && submitted[countAlias] === completion.value && [...bound.values()].every((alias) => submitted[alias] !== void 0);
         if (usable && submitted) {
-          const own = {};
+          const own2 = {};
           for (const place5 of places2) {
             const count3 = bound.get(`${place5.id}.count`);
             if (count3)
-              own[count3] = submitted[count3];
+              own2[count3] = submitted[count3];
             const tray = bound.get(`${place5.id}.tray`);
             if (tray)
-              own[tray] = 0;
+              own2[tray] = 0;
           }
-          return own;
+          return own2;
         }
         const start = baseTenMat({ ...content, places: places2.map((place5) => ({ ...place5, count: startValue(bound.get(`${place5.id}.count`)), tray: startValue(bound.get(`${place5.id}.tray`)) })) });
         const p = BASE_TEN_TRADE_PLACES.indexOf(completion.at);
@@ -23552,7 +23576,7 @@ var PLACE_VALUE_CHART_CARD = Object.freeze({
   apply: (state, tap5) => applyPlaceValueTap(state, { tap: tap5.kind, place: placeValueTapPlace(tap5.place) }),
   refusalText: (reason, _place, language) => placeValueRefusalText(reason, language === "zh-CN" ? "zh-CN" : "en-US"),
   language: placeValueLanguage,
-  changes: (before, after) => placeValueChanges(before, after).map(({ place: place5, field, before: from, after: to }) => ({ place: placeValueTapIndex(place5), field, before: from, after: to })),
+  changes: (before2, after) => placeValueChanges(before2, after).map(({ place: place5, field, before: from, after: to }) => ({ place: placeValueTapIndex(place5), field, before: from, after: to })),
   tapFields(content) {
     const state = placeValueChartState(content);
     return state.columns.flatMap((place5) => [
@@ -23666,7 +23690,7 @@ var PLACE_VALUE_TRADE_CARD = Object.freeze({
     return typeof plain2 === "string" ? plain2 : words2.other;
   },
   language: placeValueTradeLanguage,
-  changes: (before, after) => placeValueTradeChanges(before, after).map(({ place: place5, field, before: from, after: to }) => ({ place: placeValueTapIndex(place5), field, before: from, after: to })),
+  changes: (before2, after) => placeValueTradeChanges(before2, after).map(({ place: place5, field, before: from, after: to }) => ({ place: placeValueTapIndex(place5), field, before: from, after: to })),
   tapFields(content) {
     const { problem } = placeValueTradeState(content);
     return problem.columns.map((place5) => ({ place: placeValueTapIndex(place5), field: "status", min: 0, max: placeValueTradeMaxStatus(problem.operation) }));
@@ -23773,7 +23797,7 @@ var MAKE_TEN_CARD = Object.freeze({
     return makeTenRefusalText(state ?? makeTenState({}), reason, language === "zh-CN" ? "zh-CN" : "en-US");
   },
   language: makeTenLanguage,
-  changes: (before, after) => makeTenChanges(before, after),
+  changes: (before2, after) => makeTenChanges(before2, after),
   tapFields: () => [{ place: 0, field: MAKE_TEN_TAP_FIELD, min: 0, max: MAKE_TEN_MAX_MOVED }],
   /** The count moved is a card-level field: bound by its bare name, not `part.field`. */
   fieldTarget: (_content, _place, field) => field,
@@ -23900,7 +23924,7 @@ var PLACE_VALUE_TIMES_TEN_CARD = Object.freeze({
   },
   language: placeValueTimesTenLanguage,
   // A row set is a card-level field: its change is named by the field, at the card's first place.
-  changes: (before, after) => placeValueTimesTenChanges(before, after).map(({ field, before: from, after: to }) => ({ place: 0, field, before: from, after: to })),
+  changes: (before2, after) => placeValueTimesTenChanges(before2, after).map(({ field, before: from, after: to }) => ({ place: 0, field, before: from, after: to })),
   tapFields(content) {
     const apart = content?.apart === 2 ? 2 : 1;
     return placeValueTimesTenRowFields(apart).map((field) => ({ place: 0, field, min: 0, max: PLACE_VALUE_TIMES_TEN_MAX_ROWS }));
@@ -23941,8 +23965,8 @@ var PLACE_VALUE_TIMES_TEN_CARD = Object.freeze({
       donePile({ content, startValue }) {
         const bound = boundTargets(content);
         const number = (field) => bound.has(field) ? startValue(bound.get(field)) : Number(content[field]);
-        const own = { ...content, amount: number("amount"), target: number("target") };
-        const problem = placeValueTimesTenContentProblem(own);
+        const own2 = { ...content, amount: number("amount"), target: number("target") };
+        const problem = placeValueTimesTenContentProblem(own2);
         if ("fault" in problem)
           return void 0;
         const rows = 2 ** problem.n - 1;
@@ -24044,7 +24068,7 @@ var PLACE_VALUE_COMPARE_CARD = Object.freeze({
   },
   language: placeValueCompareLanguage,
   // The learner's fields are card-level: a change is named by the field, at the card's first place.
-  changes: (before, after) => placeValueCompareChanges(before, after).map(({ field, before: from, after: to }) => ({ place: 0, field, before: from, after: to })),
+  changes: (before2, after) => placeValueCompareChanges(before2, after).map(({ field, before: from, after: to }) => ({ place: 0, field, before: from, after: to })),
   tapFields: () => [{ place: 0, field: "marked", min: 0, max: PLACE_VALUE_COMPARE_MAX_COLUMNS }, { place: 0, field: "signed", min: 0, max: 1 }],
   fieldTarget: (_content, _place, field) => field,
   contentAt: compareContentAt,
@@ -24073,15 +24097,15 @@ var PLACE_VALUE_COMPARE_CARD = Object.freeze({
       donePile({ content, startValue }) {
         const bound = boundTargets(content);
         const number = (field) => bound.has(field) ? startValue(bound.get(field)) : content[field];
-        const own = { ...content };
+        const own2 = { ...content };
         for (const field of PLACE_VALUE_COMPARE_CARD_BINDINGS) {
           const v = number(field);
           if (v === void 0)
-            delete own[field];
+            delete own2[field];
           else
-            own[field] = v;
+            own2[field] = v;
         }
-        const pair = comparePair(own);
+        const pair = comparePair(own2);
         if (!pair)
           return void 0;
         const final = placeValueCompareDemoSteps(pair).final;
@@ -24149,7 +24173,10 @@ var OLL_ACTION_NAMES = [
   "view",
   "tap",
   // Sets a component card's parameter (decision 0032 §3).
-  "set"
+  "set",
+  // Marks a run of a formula, or links two runs (decision 0046).
+  "mark",
+  "link"
 ];
 var OLL_BINDING_CAPABILITIES = {
   geometry: {
@@ -24479,7 +24506,12 @@ var OLL_EXECUTION_FEATURES = Object.freeze({
   // Decision 0032: a component call and the lesson's `set`; the player runs the component's body. Each component is
   // also its plugin's feature.
   "node:component": "0.26.0",
-  "action:lesson.parameter.set": "0.26.0"
+  "action:lesson.parameter.set": "0.26.0",
+  // Decision 0046: a mark on a run of a formula, an arc between two runs, and a math line that continues another (its
+  // new parts lightly highlighted). An older player knows neither action, and would draw the line with no highlight.
+  "action:math.mark": "0.31.0",
+  "action:math.link": "0.31.0",
+  "math:continues": "0.31.0"
 });
 var looksLikeNumberLine = (content) => typeof content.range === "object" && content.range !== null && ["points", "jumps", "intervals", "ticks"].some((field) => field in content);
 var SHARED_PLUGIN_INSTALLED = { id: "shared", version: "0.4.0" };
@@ -24645,8 +24677,13 @@ var ACTION_FIELDS = /* @__PURE__ */ new Set([
   "show",
   "preset",
   "tap",
-  "at"
+  "at",
+  "continues",
+  "style"
 ]);
+var MARK_STYLES = /* @__PURE__ */ new Set(["loop", "underline", "box"]);
+var MATH_ANNOTATION_LABEL_MAX = 12;
+var MATH_TARGET_TEXT_MAX = 240;
 var OllError = class extends Error {
   code;
   path;
@@ -24946,14 +24983,14 @@ function validateCardStudentTask(task, path2, registry, cards, declarations, sta
     if (demonstration && Number(practice[demonstration.field]) !== demonstration.start(practice)) {
       fail("OLL_INVALID_PHASE_START", `${path2}/start/values`, `The practice pile is not a starting pile: its '${demonstration.field}' starts at ${demonstration.start(practice)} on a fresh ${demonstration.fresh}, not ${String(practice[demonstration.field])}`);
     }
-    const own = kind.practiceFields ?? kind.cardFields ?? [];
-    for (const field of own) {
+    const own2 = kind.practiceFields ?? kind.cardFields ?? [];
+    for (const field of own2) {
       if (variables.get(field) === void 0)
         fail("OLL_INVALID_STUDENT_TASK", `${path2}/completion/node`, `A card task starts on its own ${field}: bind the card's '${field}' to a lesson variable the task's start sets`);
     }
-    if (own.length && own.every((field) => startValues[variables.get(field)] === initial[variables.get(field)])) {
-      const values = own.map((field) => `${variables.get(field)} = ${startValues[variables.get(field)]}`).join(", ");
-      fail("OLL_INVALID_PHASE_START", `${path2}/start/values`, own.length === 1 ? `The task's ${own[0]} (${values}) is the lesson's own; a practice task starts on another` : `The task's ${own.join(" and ")} (${values}) are the lesson's own; a practice task starts on another ${own.length === 2 ? "pair" : "problem"}`);
+    if (own2.length && own2.every((field) => startValues[variables.get(field)] === initial[variables.get(field)])) {
+      const values = own2.map((field) => `${variables.get(field)} = ${startValues[variables.get(field)]}`).join(", ");
+      fail("OLL_INVALID_PHASE_START", `${path2}/start/values`, own2.length === 1 ? `The task's ${own2[0]} (${values}) is the lesson's own; a practice task starts on another` : `The task's ${own2.join(" and ")} (${values}) are the lesson's own; a practice task starts on another ${own2.length === 2 ? "pair" : "problem"}`);
     }
   }
   fact.validate?.(completion, kind.state(cardContentAt(kind, content, variables, { ...initial, ...startValues })), (field, message) => fail("OLL_INVALID_STUDENT_TASK", `${path2}/completion/${field}`, message));
@@ -24962,20 +24999,20 @@ function validateCardStudentTask(task, path2, registry, cards, declarations, sta
 function requireCardAnswers(task, previous, path2) {
   if (!previous || task.anchor !== previous.node)
     return;
-  const own = previous.kind.answers?.(previous.state, previous.language);
-  if (!own)
+  const own2 = previous.kind.answers?.(previous.state, previous.language);
+  if (!own2)
     return;
   const read8 = (answer) => typeof answer === "string" ? parseNumericAnswer(answer)?.value : void 0;
   if (task.completion.kind === "numeric_answer") {
     const value2 = read8(task.completion.answer);
-    if (value2 === void 0 || !own.values.includes(value2)) {
-      fail("OLL_INVALID_STUDENT_TASK", `${path2}/completion/answer`, `The answer after this card's task is the card's own (${own.text}): ${own.values.join(" or ")}`);
+    if (value2 === void 0 || !own2.values.includes(value2)) {
+      fail("OLL_INVALID_STUDENT_TASK", `${path2}/completion/answer`, `The answer after this card's task is the card's own (${own2.text}): ${own2.values.join(" or ")}`);
     }
     return;
   }
   const blanks = (task.completion.parts ?? []).flatMap((part) => "blank" in part && part.blank ? [read8(part.blank.answer)] : []);
-  if (blanks.length !== own.values.length || blanks.some((value2, i2) => value2 !== own.values[i2])) {
-    fail("OLL_INVALID_STUDENT_TASK", `${path2}/completion/parts`, `The row after this card's task asks the card's own answers (${own.text}): ${own.values.length} blank${own.values.length === 1 ? "" : "s"}, ${own.values.join(" and ")}`);
+  if (blanks.length !== own2.values.length || blanks.some((value2, i2) => value2 !== own2.values[i2])) {
+    fail("OLL_INVALID_STUDENT_TASK", `${path2}/completion/parts`, `The row after this card's task asks the card's own answers (${own2.text}): ${own2.values.length} blank${own2.values.length === 1 ? "" : "s"}, ${own2.values.join(" and ")}`);
   }
 }
 function validateRowStudentTask(task, path2, registry) {
@@ -25638,14 +25675,14 @@ function checkEachBoundVariable(content, path2, declarations, fields, validate) 
     }
   }
 }
-function checkDemonstrationAnimate(cards, variable, value2, before, path2, played = {}) {
+function checkDemonstrationAnimate(cards, variable, value2, before2, path2, played = {}) {
   for (const { kind, content } of cards.values()) {
     if (!kind.demonstration)
       continue;
     const bound = bareBindings(content);
     if (bound.get(kind.demonstration.field) === variable) {
       const shown = cardContentAt(kind, content, bound, played);
-      const from = before ?? kind.demonstration.start(shown);
+      const from = before2 ?? kind.demonstration.start(shown);
       const refusal = kind.demonstration.refuseStep(shown, from, value2);
       if (refusal !== void 0)
         fail("OLL_INVALID_VARIABLE", `${path2}/value`, `'${variable}' ${refusal}`);
@@ -26377,9 +26414,9 @@ function validateSeriesPieces(curves, path2) {
   for (const pieces2 of bySeries.values()) {
     pieces2.sort((a, b) => a.from - b.from);
     for (let i2 = 1; i2 < pieces2.length; i2 += 1) {
-      const before = pieces2[i2 - 1], piece = pieces2[i2];
-      if (piece.from < before.to || piece.from === before.to && piece.fromClosed && before.toClosed && Number.isFinite(piece.from)) {
-        fail("OLL_INVALID_OPERATION_PAYLOAD", `${path2}/content/curves/${piece.index}`, `Pieces of one function overlap: curves ${before.index} and ${piece.index} both cover x = ${Number.isFinite(piece.from) ? piece.from : before.to}`);
+      const before2 = pieces2[i2 - 1], piece = pieces2[i2];
+      if (piece.from < before2.to || piece.from === before2.to && piece.fromClosed && before2.toClosed && Number.isFinite(piece.from)) {
+        fail("OLL_INVALID_OPERATION_PAYLOAD", `${path2}/content/curves/${piece.index}`, `Pieces of one function overlap: curves ${before2.index} and ${piece.index} both cover x = ${Number.isFinite(piece.from) ? piece.from : before2.to}`);
       }
     }
   }
@@ -26592,6 +26629,21 @@ function validatePlacement(place5, path2, registry) {
     resolveLocal(registry, place5.anchor, `${path2}/anchor`, ["node", "group"]);
   }
 }
+function validateMathTarget(target, path2) {
+  requireObject(target, path2);
+  const record11 = target;
+  for (const key of Object.keys(record11)) {
+    if (key !== "node" && key !== "text" && key !== "nth")
+      fail("OLL_INVALID_OPERATION_PAYLOAD", `${path2}/${key}`, `Unknown target field '${key}'`);
+  }
+  requireAlias(record11.node, `${path2}/node`);
+  requireString(record11.text, `${path2}/text`);
+  if (!record11.text.trim() || [...record11.text].length > MATH_TARGET_TEXT_MAX)
+    fail("OLL_INVALID_OPERATION_PAYLOAD", `${path2}/text`, `A target's text has 1 to ${MATH_TARGET_TEXT_MAX} characters`);
+  if (record11.nth !== void 0 && !(Number.isInteger(record11.nth) && record11.nth >= 1 && record11.nth <= 9)) {
+    fail("OLL_INVALID_OPERATION_PAYLOAD", `${path2}/nth`, "A target's nth is an integer from 1 to 9");
+  }
+}
 function validateActionPayload(action, path2) {
   for (const field of Object.keys(action)) {
     if (!ACTION_FIELDS.has(field))
@@ -26599,6 +26651,12 @@ function validateActionPayload(action, path2) {
   }
   if (action.do !== "write" && "source" in action) {
     fail("OLL_INVALID_OPERATION_PAYLOAD", `${path2}/source`, "Only a new card has a source");
+  }
+  if (action.do !== "write" && "continues" in action) {
+    fail("OLL_INVALID_OPERATION_PAYLOAD", `${path2}/continues`, "Only a new math card continues another");
+  }
+  if (action.do !== "mark" && "style" in action) {
+    fail("OLL_INVALID_OPERATION_PAYLOAD", `${path2}/style`, "Only a mark has a style");
   }
   if (action.do === "write") {
     requireAlias(action.as, `${path2}/as`);
@@ -26618,6 +26676,23 @@ function validateActionPayload(action, path2) {
     requireString(action.from, `${path2}/from`);
     requireString(action.to, `${path2}/to`);
     requireString(action.relation, `${path2}/relation`);
+  } else if (action.do === "mark" || action.do === "link") {
+    if ("as" in action)
+      fail("OLL_INVALID_OPERATION_PAYLOAD", `${path2}/as`, `A ${action.do} has no alias`);
+    if (action.do === "mark") {
+      validateMathTarget(action.target, `${path2}/target`);
+      if (!MARK_STYLES.has(action.style))
+        fail("OLL_INVALID_OPERATION_PAYLOAD", `${path2}/style`, "A mark's style is loop, underline or box");
+    } else {
+      validateMathTarget(action.from, `${path2}/from`);
+      validateMathTarget(action.to, `${path2}/to`);
+    }
+    if (action.label !== void 0) {
+      requireString(action.label, `${path2}/label`);
+      const length2 = [...action.label].length;
+      if (!action.label.trim() || length2 > MATH_ANNOTATION_LABEL_MAX)
+        fail("OLL_INVALID_OPERATION_PAYLOAD", `${path2}/label`, `A ${action.do}'s label has 1 to ${MATH_ANNOTATION_LABEL_MAX} characters`);
+    }
   } else if (action.do === "group") {
     requireAlias(action.as, `${path2}/as`);
     requireString(action.role, `${path2}/role`);
@@ -26712,6 +26787,10 @@ function validateAuthoringLesson(document2, resourceContext = null) {
   const hidden = /* @__PURE__ */ new Set();
   const inkNodes = /* @__PURE__ */ new Map();
   const numberLineNodes = /* @__PURE__ */ new Set();
+  const mathWrites = /* @__PURE__ */ new Map();
+  let beatSequence = 0;
+  const playsAt = (action, actionIndex) => [beatSequence, ["before_speech", "during_speech", "after_speech"].indexOf(action.when ?? "during_speech"), actionIndex];
+  const playsBefore = (written2, at2) => written2 !== void 0 && (written2[0] !== at2[0] ? written2[0] < at2[0] : written2[1] !== at2[1] ? written2[1] < at2[1] : written2[2] < at2[2]);
   const fractionModelNodes = /* @__PURE__ */ new Set();
   const dataChartNodes = /* @__PURE__ */ new Set();
   const componentCalls = /* @__PURE__ */ new Map();
@@ -26799,6 +26878,7 @@ function validateAuthoringLesson(document2, resourceContext = null) {
     const beatKeys = /* @__PURE__ */ new Set();
     step.beats.forEach((beat, beatIndex) => {
       const beatPath = `${stepPath2}/beats/${beatIndex}`;
+      beatSequence += 1;
       requireObject(beat, beatPath);
       requireAlias(beat.key, `${beatPath}/key`);
       if (beatKeys.has(beat.key))
@@ -26956,7 +27036,26 @@ function validateAuthoringLesson(document2, resourceContext = null) {
             const initials = Object.fromEntries((document2.lesson.variables ?? []).map((variable) => [variable.as, variable.initial]));
             tapCard.validateContent(cardContentAt(tapCard, action.content, bareBindings(action.content), initials), `${actionPath}/content`, (failPath, message) => fail("OLL_INVALID_OPERATION_PAYLOAD", failPath, `As its variables start it: ${message}`), { start: true });
           }
+          if (action.continues !== void 0) {
+            if (action.kind !== "math")
+              fail("OLL_INVALID_OPERATION_PAYLOAD", `${actionPath}/continues`, "Only a math card continues another");
+            requireAlias(action.continues, `${actionPath}/continues`);
+            if (!playsBefore(mathWrites.get(action.continues), playsAt(action, actionIndex)))
+              fail("OLL_INVALID_REFERENCE", `${actionPath}/continues`, `'${action.continues}' is not a math card this lesson has written by the time this line plays`);
+            requireVisible(action.continues, `${actionPath}/continues`);
+          }
           register(registry, action.as, "node", `${actionPath}/as`, fragments);
+          if (action.kind === "math")
+            mathWrites.set(action.as, playsAt(action, actionIndex));
+          return;
+        }
+        if (action.do === "mark" || action.do === "link") {
+          const targets = action.do === "mark" ? [["target", action.target]] : [["from", action.from], ["to", action.to]];
+          for (const [field, target] of targets) {
+            if (!playsBefore(mathWrites.get(target.node), playsAt(action, actionIndex)))
+              fail("OLL_INVALID_REFERENCE", `${actionPath}/${field}/node`, `'${target.node}' is not a math card this lesson has written by the time this plays (its beat, then before, during and after the speech)`);
+            requireVisible(target.node, `${actionPath}/${field}/node`);
+          }
           return;
         }
         if (action.do === "tap") {
@@ -27298,6 +27397,9 @@ function buildCanonicalRegistry(document2, host) {
   }
   return registry;
 }
+function canonicalMathTarget(registry, target) {
+  return { node_id: requireRegistryId(registry, target.node), text: target.text, nth: target.nth ?? 1 };
+}
 function canonicalTarget(registry, value2) {
   const { alias, fragment } = splitTarget(value2, "target");
   const entry = registry.get(alias);
@@ -27351,6 +27453,8 @@ function normalizeAction(action, context) {
         content,
         placement: normalizePlacement(registry, action.place),
         ...action.source ? { source: structuredClone(action.source) } : {},
+        // Decision 0046: the node this math line continues (the player highlights what is new against it).
+        ...action.continues !== void 0 ? { continues: requireRegistryId(registry, action.continues) } : {},
         ...host.regionId ? { region_id: host.regionId } : {}
       }
     };
@@ -27388,6 +27492,20 @@ function normalizeAction(action, context) {
         easing: action.easing ?? "linear",
         duration_intent: action.duration_intent ?? "normal"
       }
+    };
+  }
+  if (action.do === "mark") {
+    return {
+      action_id: actionId,
+      op: "math.mark",
+      mark: { target: canonicalMathTarget(registry, action.target), style: action.style, ...action.label !== void 0 ? { label: action.label } : {} }
+    };
+  }
+  if (action.do === "link") {
+    return {
+      action_id: actionId,
+      op: "math.link",
+      link: { from: canonicalMathTarget(registry, action.from), to: canonicalMathTarget(registry, action.to), ...action.label !== void 0 ? { label: action.label } : {} }
     };
   }
   if (action.do === "connect") {
@@ -27779,6 +27897,21 @@ function applyCanonicalAction(state, action) {
     if (!canonicalTargetExists(state, action.connection.to))
       fail("OLL_REFERENCE_NOT_FOUND", "action.connection.to", "Connection target not found");
     state.connections[action.connection.id] = structuredClone(action.connection);
+  } else if (action.op === "math.mark" || action.op === "math.link") {
+    const annotation = action.op === "math.mark" ? action.mark : action.link;
+    if (!annotation)
+      fail("OLL_INVALID_EVENT", "action", `${action.op} requires ${action.op === "math.mark" ? "mark" : "link"}`);
+    const targets = action.op === "math.mark" ? [action.mark.target] : [action.link.from, action.link.to];
+    for (const target of targets) {
+      const node = state.nodes[target?.node_id];
+      if (!node)
+        fail("OLL_REFERENCE_NOT_FOUND", "action", `Math node '${String(target?.node_id)}' not found`);
+      if (node.kind !== "math")
+        fail("OLL_INVALID_EVENT", "action", `'${target.node_id}' is not a math node`);
+    }
+    const holder = state.nodes[targets.at(-1).node_id];
+    const field = action.op === "math.mark" ? "marks" : "links";
+    holder[field] = [...holder[field] ?? [], { id: action.action_id, ...structuredClone(annotation) }];
   } else if (action.op === "board.group") {
     if (!action.group)
       fail("OLL_INVALID_EVENT", "action.group", "board.group requires group");
@@ -27841,12 +27974,12 @@ function applyCanonicalAction(state, action) {
       fail("OLL_REFERENCE_NOT_FOUND", "action.target", `A tap acts on a ${lessonTapCardKindList()} card`);
     if (card.demonstration)
       fail("OLL_INVALID_EVENT", "action.target", `A ${card.kind} card is not tapped by a lesson: it is shown by its '${card.demonstration.field}'`);
-    const before = card.state(node.content);
-    const result = card.apply(before, action.tap);
+    const before2 = card.state(node.content);
+    const result = card.apply(before2, action.tap);
     if (!result.ok)
       fail("OLL_INVALID_EVENT", "action.tap", `The card refuses this tap: ${card.refusalText(result.reason, action.tap.place)}`);
     const bound = new Map((node.content.bindings ?? []).map((binding) => [binding.target, String(binding.expression).trim()]));
-    const values = Object.fromEntries(card.changes(before, result.state).map((change2) => {
+    const values = Object.fromEntries(card.changes(before2, result.state).map((change2) => {
       const alias = bound.get(card.fieldTarget(node.content, change2.place, change2.field));
       if (!alias)
         fail("OLL_INVALID_EVENT", "action.target", `The card has no variable for ${change2.field} of place ${change2.place}`);
@@ -29410,12 +29543,12 @@ function buildFigure(input) {
   const jointSweeps = sweeps(numbers, 96, (others) => gridCombinations(others, [1, 1, 9, 5, 3][numbers.length] ?? 3));
   const holdsAsAnArc = (center, through, at2) => {
     for (const sweep of jointSweeps) {
-      let before;
+      let before2;
       for (const value3 of sweep.values) {
         const combo = { ...sweep.rest, [sweep.name]: value3 };
         const [c, a, b] = [placeAt2(center, combo), placeAt2(through[0], combo), through[1] ? placeAt2(through[1], combo) : void 0];
         if (!c || !a || through[1] && !b) {
-          before = void 0;
+          before2 = void 0;
           continue;
         }
         if (!b)
@@ -29425,10 +29558,10 @@ function buildFigure(input) {
           throw new FigureError(at2, "the two points are not the same distance from the center");
         }
         const turn2 = ((Math.atan2(b[1] - c[1], b[0] - c[0]) - Math.atan2(a[1] - c[1], a[0] - c[0])) * 180 / Math.PI + 540) % 360 - 180;
-        if (before !== void 0 && Math.abs(turn2 - before) > 180) {
+        if (before2 !== void 0 && Math.abs(turn2 - before2) > 180) {
           throw new FigureError(at2, `the two points pass half a circle apart as ${sweep.name} moves, where the arc would jump to the centre's other side: keep them less than 180\xB0 apart over the numbers' ranges`);
         }
-        before = turn2;
+        before2 = turn2;
       }
     }
   };
@@ -31307,21 +31440,21 @@ function markParts(tokens, requested, labels, check, path2) {
     return [];
   checkPlotFormula(tokens, `${path2}.marks`);
   const polynomial2 = polynomialOf(tokens);
-  const refuse3 = (mark, why) => {
+  const refuse4 = (mark, why) => {
     throw new PlotDerivationRefusal(`${path2}.marks`, `the ${mark} mark ${why}; leave it out of marks and do not narrate it`);
   };
   if (!polynomial2)
-    return refuse3(marks2[0], "needs a line or a quadratic (marks are derived exactly)");
+    return refuse4(marks2[0], "needs a line or a quadratic (marks are derived exactly)");
   const [c, b, a] = [0, 1, 2].map((power3) => coefficient(polynomial2, power3));
   if (polynomialText([c, b, a]).length > 240)
-    refuse3(marks2[0], "is too long an expression for this formula");
+    refuse4(marks2[0], "is too long an expression for this formula");
   crossCheck(tokens, [c, b, a], check, path2);
   const linear = isZero3(a);
   const parts = [];
   const owners = /* @__PURE__ */ new Map();
   const written2 = (snappedPart, plainPart) => [snappedPart.x, snappedPart.y, snappedPart.value].every((text8) => text8 === void 0 || text8.length <= 240) ? snappedPart : plainPart;
   for (const mark of marks2) {
-    const before = parts.length;
+    const before2 = parts.length;
     if (mark === "intercepts") {
       parts.push({ kind: "point", as: "mark-y-intercept", label: labels("y \u622A\u8DDD"), x: "0", y: c.text });
       if (linear) {
@@ -31340,18 +31473,18 @@ function markParts(tokens, requested, labels, check, path2) {
       }
     } else {
       if (linear)
-        refuse3(mark, "needs a quadratic");
+        refuse4(mark, "needs a quadratic");
       const axis = (divisor2) => `${negate2(b).text === "0" ? "0" : `(${negate2(b).text})`}/(2*${wrap(divisor2)})`;
       const part = (divisor2) => mark === "vertex" ? { kind: "point", as: "mark-vertex", label: labels("\u9876\u70B9"), x: axis(divisor2), y: `${wrap(c)}-${wrap(b)}^2/(4*${wrap(divisor2)})` } : { kind: "guide", as: "mark-axis", label: labels("\u5BF9\u79F0\u8F74"), value: axis(divisor2) };
       parts.push(written2(part(snap(a)), part(a)));
     }
-    for (const part of parts.slice(before))
+    for (const part of parts.slice(before2))
       owners.set(part, mark);
   }
   for (const part of parts)
     for (const text8 of [part.x, part.y, part.value]) {
       if (text8 !== void 0 && text8.length > 240)
-        refuse3(owners.get(part), "is too long an expression for this formula");
+        refuse4(owners.get(part), "is too long an expression for this formula");
     }
   return parts;
 }
@@ -31482,13 +31615,13 @@ function shapeOf(tokens, root2) {
 }
 function formulaBars(tokens, want, check, path2) {
   checkPlotFormula(tokens, `${path2}.marks`);
-  const refuse3 = (what, why) => {
+  const refuse4 = (what, why) => {
     throw new PlotDerivationRefusal(`${path2}.marks`, `the ${what} mark ${why}; leave it out of marks and do not narrate it`);
   };
   const first = want.domain ? "domain" : "range";
   const root2 = treeOf(tokens);
   if (!root2)
-    return refuse3(first, "could not be derived");
+    return refuse4(first, "could not be derived");
   const all2 = (axis) => ({ axis, from: null, to: null, from_closed: false, to_closed: false });
   const proved = (text8) => check.sign(text8) !== "unknown";
   const bySign = (sign, end, up, axis) => {
@@ -31512,7 +31645,7 @@ function formulaBars(tokens, want, check, path2) {
         if (b.value === 0)
           bars.push({ axis: "y", from: c.text, to: c.text, from_closed: true, to_closed: true });
         else if (!proved(b.text))
-          refuse3("range", "collapses to one value where the slope is 0");
+          refuse4("range", "collapses to one value where the slope is 0");
         else
           bars.push(all2("y"));
       } else {
@@ -31520,7 +31653,7 @@ function formulaBars(tokens, want, check, path2) {
         bars.push(...bySign(a.text, vertexY, { from_closed: true }, "y"));
       }
     }
-    return guarded(bars, first, refuse3);
+    return guarded(bars, first, refuse4);
   }
   const higher = polynomialOf(tokens, 9);
   if (higher) {
@@ -31529,34 +31662,34 @@ function formulaBars(tokens, want, check, path2) {
       bars.push(all2("x"));
     if (want.range) {
       if (top % 2 === 0)
-        refuse3("range", "is derived for polynomials of odd degree, lines and quadratics only");
+        refuse4("range", "is derived for polynomials of odd degree, lines and quadratics only");
       if (!proved(at(higher, top).text))
-        refuse3("range", "collapses where the leading coefficient is 0");
+        refuse4("range", "collapses where the leading coefficient is 0");
       bars.push(all2("y"));
     }
-    return guarded(bars, first, refuse3);
+    return guarded(bars, first, refuse4);
   }
   const shape = shapeOf(tokens, root2);
   if (!shape)
-    return refuse3(first, "is derived only for polynomials, roots, reciprocals, exponentials, logarithms, sines and cosines");
+    return refuse4(first, "is derived only for polynomials, roots, reciprocals, exponentials, logarithms, sines and cosines");
   const pSign = shape.p.value;
   const edge = `-${wrap2(shape.q.text)}/${wrap2(shape.p.text)}`;
   if (want.range) {
     if (pSign === 0 || !proved(shape.p.text))
-      refuse3("range", "collapses to one value where x's coefficient is 0");
+      refuse4("range", "collapses to one value where x's coefficient is 0");
   }
   if (want.domain) {
     if (shape.family === "sinusoid")
       bars.push(all2("x"));
     else if (shape.family === "exponential") {
       if (shape.base && check.sign(shape.base.text) !== "positive")
-        refuse3("domain", "needs a base above 0");
+        refuse4("domain", "needs a base above 0");
       bars.push(all2("x"));
     } else if (shape.family === "reciprocal") {
       bars.push({ axis: "x", from: null, to: edge, from_closed: false, to_closed: false }, { axis: "x", from: edge, to: null, from_closed: false, to_closed: false });
     } else {
       if (pSign === void 0)
-        refuse3("domain", "needs x with a fixed coefficient inside the root or logarithm");
+        refuse4("domain", "needs x with a fixed coefficient inside the root or logarithm");
       const closed = shape.family === "sqrt";
       bars.push(pSign > 0 ? { axis: "x", from: edge, to: null, from_closed: closed, to_closed: false } : { axis: "x", from: null, to: edge, from_closed: false, to_closed: closed });
     }
@@ -31567,26 +31700,26 @@ function formulaBars(tokens, want, check, path2) {
       bars.push({ axis: "y", from: `${wrap2(shape.k)}-${amplitude}`, to: `${wrap2(shape.k)}+${amplitude}`, from_closed: true, to_closed: true });
     } else if (shape.family === "log") {
       if (!proved(shape.a))
-        refuse3("range", "collapses to one value where the coefficient is 0");
+        refuse4("range", "collapses to one value where the coefficient is 0");
       bars.push(all2("y"));
     } else if (shape.family === "reciprocal") {
       const guard = proved(shape.a) ? shape.k : `${wrap2(shape.k)}+0*log((${shape.a})^2)`;
       bars.push({ axis: "y", from: null, to: guard, from_closed: false, to_closed: false }, { axis: "y", from: guard, to: null, from_closed: false, to_closed: false });
     } else if (shape.family === "exponential") {
       if (shape.base && !(shape.base.value !== void 0 && shape.base.value > 0 && shape.base.value !== 1))
-        refuse3("range", "needs a fixed base above 0 and not 1");
+        refuse4("range", "needs a fixed base above 0 and not 1");
       bars.push(...bySign(shape.a, shape.k, { from_closed: false }, "y"));
     } else {
       bars.push(...bySign(shape.a, shape.k, { from_closed: true }, "y"));
     }
   }
-  return guarded(bars, first, refuse3);
+  return guarded(bars, first, refuse4);
 }
-function guarded(bars, first, refuse3) {
+function guarded(bars, first, refuse4) {
   for (const bar of bars)
     for (const text8 of [bar.from, bar.to]) {
       if (text8 !== null && text8.length > 240)
-        refuse3(first, "is too long an expression for this formula");
+        refuse4(first, "is too long an expression for this formula");
     }
   return bars;
 }
@@ -33633,14 +33766,14 @@ function setFirstOrder(actions, capabilityOf, writtenPhase = () => -1) {
     const values = reExpressed(action);
     if (!values) return;
     const at2 = order.indexOf(offset);
-    const before = order.slice(0, at2).find((other) => {
+    const before2 = order.slice(0, at2).find((other) => {
       const each = actions[other];
       return routeB(each) && values.includes(String(each.parameter)) && cardOf(each) === cardOf(action) && phaseOf(each) === phaseOf(action);
     });
-    if (before === void 0) return;
+    if (before2 === void 0) return;
     order.splice(at2, 1);
-    order.splice(order.indexOf(before), 0, offset);
-    moved.push({ offset, before });
+    order.splice(order.indexOf(before2), 0, offset);
+    moved.push({ offset, before: before2 });
   });
   return { order, moved };
 }
@@ -33815,7 +33948,7 @@ function atLeastOneSets(signature, choice) {
       parameters: parameters3,
       required: required3,
       counts: Object.fromEntries([
-        ...rule.parameters.slice(0, index).map((before) => [before, [0]]),
+        ...rule.parameters.slice(0, index).map((before2) => [before2, [0]]),
         [name, allowedOf(name).filter((value2) => value2 >= 1)]
       ])
     }))
@@ -34713,8 +34846,8 @@ function wireFigureNumbers(figure, numbers = [], leaveOut = /* @__PURE__ */ new 
         pointSkip(`${pointName}'s ${String(entry.is)} is declared twice; the first entry stands`);
         continue;
       }
-      const before = meaning.index === void 0 ? point[meaning.field] : Array.isArray(point.by) ? point.by[meaning.index] : void 0;
-      const written2 = typeof before === "string" ? before.trim() : before;
+      const before2 = meaning.index === void 0 ? point[meaning.field] : Array.isArray(point.by) ? point.by[meaning.index] : void 0;
+      const written2 = typeof before2 === "string" ? before2.trim() : before2;
       if (typeof written2 === "string" && written2 !== name && referencedNumbers(written2).includes(number)) {
         seen.add(key);
         writes.push({ record: { number, outcome: "already", detail: `${at2}: ${pointName}'s ${String(entry.is)} keeps its formula ${JSON.stringify(written2)}, which uses ${name}` } });
@@ -34722,7 +34855,7 @@ function wireFigureNumbers(figure, numbers = [], leaveOut = /* @__PURE__ */ new 
       }
       if (writes.some((each) => each.key === key)) continue;
       if (angular && !unit5 && written2 !== name) {
-        pointSkip(`${pointName}'s ${String(entry.is)} is an angle, in degrees; ${name} states no unit, so it is not written there, and ${pointName} keeps ${JSON.stringify(before ?? null)}`);
+        pointSkip(`${pointName}'s ${String(entry.is)} is an angle, in degrees; ${name} states no unit, so it is not written there, and ${pointName} keeps ${JSON.stringify(before2 ?? null)}`);
         continue;
       }
       const previousBy = point.by;
@@ -34737,11 +34870,11 @@ function wireFigureNumbers(figure, numbers = [], leaveOut = /* @__PURE__ */ new 
         if (meaning.index !== void 0) {
           if (previousBy === void 0) delete point.by;
           else point.by = previousBy;
-        } else if (hadField) point[meaning.field] = before;
+        } else if (hadField) point[meaning.field] = before2;
         else delete point[meaning.field];
       });
       const outcome = written2 === name ? "already" : !present(written2) || numeral2(written2) !== void 0 ? "rescued" : "overridden";
-      writes.push({ key, record: { number, outcome, detail: `${at2}: ${pointName}'s ${String(entry.is)} is ${name}${outcome === "already" ? "" : `, was ${JSON.stringify(before ?? null)}`}` } });
+      writes.push({ key, record: { number, outcome, detail: `${at2}: ${pointName}'s ${String(entry.is)} is ${name}${outcome === "already" ? "" : `, was ${JSON.stringify(before2 ?? null)}`}` } });
     }
     if (undo.length && figureNumbers({ figure: wired }).length > FIGURE_LIMITS.numbers) {
       for (const restore of undo.reverse()) restore();
@@ -35203,10 +35336,10 @@ var LENGTH_UNIT_NAMES = [
   ["\u683C"]
 ];
 function lengthUnits(figureUnit) {
-  const own = typeof figureUnit === "string" ? figureUnit.trim() : "";
+  const own2 = typeof figureUnit === "string" ? figureUnit.trim() : "";
   const spelled = (name) => name.normalize("NFKC").toLowerCase();
-  if (!new RegExp("\\p{L}", "u").test(spelled(own))) return LENGTH_UNIT_NAMES.flat();
-  return LENGTH_UNIT_NAMES.find((names) => names.some((name) => spelled(name) === spelled(own))) ?? [own];
+  if (!new RegExp("\\p{L}", "u").test(spelled(own2))) return LENGTH_UNIT_NAMES.flat();
+  return LENGTH_UNIT_NAMES.find((names) => names.some((name) => spelled(name) === spelled(own2))) ?? [own2];
 }
 function escapeRegExp(text8) {
   return text8.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
@@ -35236,7 +35369,7 @@ function frameOf2(content) {
 function figureAdder(options) {
   let current = isRecord(options.figure) ? structuredClone(options.figure) : {};
   let axes = options.axes;
-  const own = new Set(figureNumbers({ figure: current }));
+  const own2 = new Set(figureNumbers({ figure: current }));
   return (parts, path2) => {
     const unknown = Object.keys(parts).find((field) => !FIGURE_PART_FIELDS.includes(field));
     if (unknown !== void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path2}.${unknown}`, `a figure takes added ${FIGURE_PART_FIELDS.join(", ")}`);
@@ -35266,7 +35399,7 @@ function figureAdder(options) {
     for (const field of FIGURE_PART_FIELDS) if (added[field].length) next[field] = [...list3(next[field]), ...added[field].map(({ part }) => part)];
     const settledNext = settleFigure(next, options.plan);
     next = settledNext.figure;
-    const other = figureNumbers({ figure: next }).find((number) => !own.has(number));
+    const other = figureNumbers({ figure: next }).find((number) => !own2.has(number));
     if (other !== void 0) fail2("LESSON_PLAN_NUMBER_REFERENCE", path2, `added parts use the figure's own lesson numbers only; n${other} is not one of them`);
     figureDegreeUnits({ parameters: { figure: next } }, options.plan, path2);
     const drawn = Object.fromEntries(FIGURE_PART_FIELDS.map((field) => [field, list3(current[field]).length]));
@@ -35633,12 +35766,12 @@ function fitMoves(content, plan, sharedNumbers, numbers) {
   const valid14 = definitions.every((definition) => definition.min < definition.max && definition.initial >= definition.min && definition.initial <= definition.max);
   if (!valid14) {
     definitions.forEach((definition, position) => {
-      const before = original[position];
-      definition.min = grid ? floorTo2(before.min, grid) : before.min;
-      definition.max = grid ? ceilTo(before.max, grid) : before.max;
+      const before2 = original[position];
+      definition.min = grid ? floorTo2(before2.min, grid) : before2.min;
+      definition.max = grid ? ceilTo(before2.max, grid) : before2.max;
       if (!(definition.min < definition.max)) {
-        definition.min = before.min;
-        definition.max = before.max;
+        definition.min = before2.min;
+        definition.max = before2.max;
       }
       definition.initial = Math.min(definition.max, Math.max(definition.min, definition.initial));
     });
@@ -35665,11 +35798,11 @@ function fitComparedNumbers(content, plan, sharedNumbers) {
   const high = Math.max(low + 1, Math.ceil(Math.max(...values) - 1e-9));
   const original = definitions.map((definition) => structuredClone(definition));
   for (const [position, definition] of definitions.entries()) {
-    const own = [definition.initial, ...lessonValues2(plan, indexes[position])].map((value2) => snap2(value2, grid));
+    const own2 = [definition.initial, ...lessonValues2(plan, indexes[position])].map((value2) => snap2(value2, grid));
     definition.initial = snap2(definition.initial, grid);
     if (definition.student_control) definition.student_control.step = grid;
-    definition.min = floorTo2(Math.max(definition.min, Math.min(low, ...own)), grid);
-    definition.max = ceilTo(Math.min(definition.max, Math.max(high, ...own)), grid);
+    definition.min = floorTo2(Math.max(definition.min, Math.min(low, ...own2)), grid);
+    definition.max = ceilTo(Math.min(definition.max, Math.max(high, ...own2)), grid);
   }
   const valid14 = definitions.every((definition) => definition.min < definition.max && definition.initial >= definition.min && definition.initial <= definition.max);
   if (!valid14) {
@@ -36857,12 +36990,12 @@ var MATH_HOOKS = {
         return /* @__PURE__ */ new Map([[leg, 0]]);
       }
       const shown = `number ${leg} already runs from ${definition.min} to ${definition.max}`;
-      const own = inputValue(content.parameters?.leg);
+      const own2 = inputValue(content.parameters?.leg);
       if (keepsShownRange(definition, hypotenuse)) {
         if (range2 && (range2.min !== definition.min || range2.max !== definition.max)) {
           LATER_TRIANGLE.set(content, {
             reason: "triangle_keeps_shown_range",
-            detail: `${shown}; this triangle (hypotenuse ${hypotenuse}) moves over that range, not its own ${range2.min} to ${range2.max}` + (own !== void 0 && own !== definition.initial ? `; it starts at the number's ${definition.initial}, not at its own leg ${own}` : "")
+            detail: `${shown}; this triangle (hypotenuse ${hypotenuse}) moves over that range, not its own ${range2.min} to ${range2.max}` + (own2 !== void 0 && own2 !== definition.initial ? `; it starts at the number's ${definition.initial}, not at its own leg ${own2}` : "")
           });
         }
         return /* @__PURE__ */ new Map([[leg, 0]]);
@@ -37033,9 +37166,9 @@ function lowerPieces(parameters3, numberCount) {
   });
   const ordered = [...pieces2].sort((a, b) => (a.from ?? -Infinity) - (b.from ?? -Infinity));
   for (let index = 1; index < ordered.length; index += 1) {
-    const before = ordered[index - 1], piece = ordered[index];
-    const meets2 = before.to !== null && piece.from !== null && before.to === piece.from;
-    if (before.to === null || piece.from === null || before.to > piece.from || meets2 && before.to_closed && piece.from_closed) {
+    const before2 = ordered[index - 1], piece = ordered[index];
+    const meets2 = before2.to !== null && piece.from !== null && before2.to === piece.from;
+    if (before2.to === null || piece.from === null || before2.to > piece.from || meets2 && before2.to_closed && piece.from_closed) {
       formulaError(path2, "the pieces overlap: each x belongs to at most one piece, and where two meet only one includes the end");
     }
   }
@@ -37809,7 +37942,30 @@ function resolveLessonPlan(value2, options = {}) {
       const momentIndex = momentOffset + 1;
       const momentPath = `${path2}.moments[${momentOffset}]`;
       const moment = record10(rawMoment, momentPath);
-      allowedKeys(moment, ["narration", "delivery", "actions", "restart_numbers"], momentPath);
+      allowedKeys(moment, ["narration", "delivery", "actions", "restart_numbers", "math_marks", "math_links"], momentPath);
+      const mathTarget = (value3, at2) => {
+        const target = record10(value3, at2);
+        allowedKeys(target, ["line", "text", "nth"], at2);
+        nonEmptyString(target.line, `${at2}.line`, 8);
+        nonEmptyString(target.text, `${at2}.text`, 240);
+        if (target.nth !== void 0 && (!Number.isInteger(target.nth) || Number(target.nth) < 1 || Number(target.nth) > 9)) fail3("LESSON_PLAN_MATH_ANNOTATION", `${at2}.nth`, "expected an integer from 1 to 9");
+      };
+      if (moment.math_marks !== void 0) array(moment.math_marks, `${momentPath}.math_marks`).forEach((entry, index) => {
+        const at2 = `${momentPath}.math_marks[${index}]`;
+        const mark = record10(entry, at2);
+        allowedKeys(mark, ["line", "text", "nth", "style", "label"], at2);
+        mathTarget({ line: mark.line, text: mark.text, ...mark.nth === void 0 ? {} : { nth: mark.nth } }, at2);
+        if (!["loop", "underline", "box"].includes(String(mark.style))) fail3("LESSON_PLAN_MATH_ANNOTATION", `${at2}.style`, "expected loop, underline or box");
+        optionalString(mark.label, `${at2}.label`);
+      });
+      if (moment.math_links !== void 0) array(moment.math_links, `${momentPath}.math_links`).forEach((entry, index) => {
+        const at2 = `${momentPath}.math_links[${index}]`;
+        const link = record10(entry, at2);
+        allowedKeys(link, ["from", "to", "label"], at2);
+        mathTarget(link.from, `${at2}.from`);
+        mathTarget(link.to, `${at2}.to`);
+        optionalString(link.label, `${at2}.label`);
+      });
       if (moment.restart_numbers !== void 0) {
         const restarts = array(moment.restart_numbers, `${momentPath}.restart_numbers`);
         if (!restarts.length || new Set(restarts).size !== restarts.length) fail3("LESSON_PLAN_PHASE_START", momentPath, "restart_numbers must be nonempty and unique");
@@ -37833,7 +37989,10 @@ function resolveLessonPlan(value2, options = {}) {
         const action = record10(entry, itemPath);
         const actionKind = action.action;
         if (actionKind === "create") {
-          allowedKeys(action, ["action", "kind", "role", "content", "timing", "placement", "reusable_item", "distinct_visual"], itemPath);
+          allowedKeys(action, ["action", "kind", "role", "content", "timing", "placement", "reusable_item", "distinct_visual", "continues"], itemPath);
+          if (action.continues !== void 0 && (action.kind !== "math" || typeof action.continues !== "boolean")) {
+            fail3("LESSON_PLAN_MATH_ANNOTATION", `${itemPath}.continues`, "continues is a boolean on a math create");
+          }
           if (typeof action.kind !== "string" || !boardKinds.has(action.kind)) fail3("LESSON_PLAN_BOARD_KIND", `${itemPath}.kind`, "unsupported board item kind");
           const kind = action.kind;
           nonEmptyString(action.role, `${itemPath}.role`, 80);
@@ -51825,14 +51984,14 @@ var Parser = class _Parser {
       if (this.mode === "math") {
         this.consumeSpaces();
       }
-      var lex = this.fetch();
-      if (_Parser.endOfExpression.has(lex.text)) {
+      var lex2 = this.fetch();
+      if (_Parser.endOfExpression.has(lex2.text)) {
         break;
       }
-      if (breakOnTokenText && lex.text === breakOnTokenText) {
+      if (breakOnTokenText && lex2.text === breakOnTokenText) {
         break;
       }
-      if (breakOnInfix && functions[lex.text] && functions[lex.text].infix) {
+      if (breakOnInfix && functions[lex2.text] && functions[lex2.text].infix) {
         break;
       }
       var atom = this.parseAtom(breakOnTokenText);
@@ -51961,32 +52120,32 @@ var Parser = class _Parser {
     var subscript;
     while (true) {
       this.consumeSpaces();
-      var lex = this.fetch();
-      if (lex.text === "\\limits" || lex.text === "\\nolimits") {
+      var lex2 = this.fetch();
+      if (lex2.text === "\\limits" || lex2.text === "\\nolimits") {
         if (base && base.type === "op") {
-          base.limits = lex.text === "\\limits";
+          base.limits = lex2.text === "\\limits";
           base.alwaysHandleSupSub = true;
         } else if (base && base.type === "operatorname") {
           if (base.alwaysHandleSupSub) {
-            base.limits = lex.text === "\\limits";
+            base.limits = lex2.text === "\\limits";
           }
         } else {
-          throw new ParseError("Limit controls must follow a math operator", lex);
+          throw new ParseError("Limit controls must follow a math operator", lex2);
         }
         this.consume();
-      } else if (lex.text === "^") {
+      } else if (lex2.text === "^") {
         if (superscript) {
-          throw new ParseError("Double superscript", lex);
+          throw new ParseError("Double superscript", lex2);
         }
         superscript = this.handleSupSubscript("superscript");
-      } else if (lex.text === "_") {
+      } else if (lex2.text === "_") {
         if (subscript) {
-          throw new ParseError("Double subscript", lex);
+          throw new ParseError("Double subscript", lex2);
         }
         subscript = this.handleSupSubscript("subscript");
-      } else if (lex.text === "'") {
+      } else if (lex2.text === "'") {
         if (superscript) {
-          throw new ParseError("Double superscript", lex);
+          throw new ParseError("Double superscript", lex2);
         }
         var prime = {
           type: "textord",
@@ -52007,10 +52166,10 @@ var Parser = class _Parser {
           mode: this.mode,
           body: primes
         };
-      } else if (uSubsAndSups[lex.text]) {
-        var isSub = unicodeSubRegEx.test(lex.text);
+      } else if (uSubsAndSups[lex2.text]) {
+        var isSub = unicodeSubRegEx.test(lex2.text);
         var subsupTokens = [];
-        subsupTokens.push(new Token(uSubsAndSups[lex.text]));
+        subsupTokens.push(new Token(uSubsAndSups[lex2.text]));
         this.consume();
         while (true) {
           var token = this.fetch().text;
@@ -53138,8 +53297,8 @@ function analyse(curve, scan) {
   for (let index = 1; index < xs.length; index += 1) {
     const [x0, x1, y0, y1] = [xs[index - 1], xs[index], ys[index - 1], ys[index]];
     if (finite3(y0) !== finite3(y1)) {
-      const before = ys.slice(Math.max(0, index - 4), index), after = ys.slice(index, index + 4);
-      if (before.every((v) => finite3(v) === finite3(y0)) && after.every((v) => finite3(v) === finite3(y1))) {
+      const before2 = ys.slice(Math.max(0, index - 4), index), after = ys.slice(index, index + 4);
+      if (before2.every((v) => finite3(v) === finite3(y0)) && after.every((v) => finite3(v) === finite3(y1))) {
         const inside = finite3(y0) ? x0 : x1, outside = finite3(y0) ? x1 : x0;
         const edge = bisect((x) => finite3(curve(x)), inside, outside);
         if (!known3(edge)) {
@@ -53362,8 +53521,8 @@ function planPlotView(input) {
       const features = item.features.filter((feature) => keptSet.has(feature) || inCluster(feature)).filter((feature) => feature.x >= window.min && feature.x <= window.max);
       if (item.quadratic) {
         const halfWidth6 = quadraticHalfWidth(item.quadratic.a);
-        const own = { min: Math.max(window.min, item.quadratic.vertex - halfWidth6), max: Math.min(window.max, item.quadratic.vertex + halfWidth6) };
-        sampled(item, span2(own) > 0 ? own : window);
+        const own2 = { min: Math.max(window.min, item.quadratic.vertex - halfWidth6), max: Math.min(window.max, item.quadratic.vertex + halfWidth6) };
+        sampled(item, span2(own2) > 0 ? own2 : window);
       } else if (item.period === void 0 && features.some((feature) => feature.kind === "extremum") && !(undefinedBeyond([item], window.min, -1) && undefinedBeyond([item], window.max, 1))) {
         const levels = hull(features.filter((feature) => feature.y !== void 0 && feature.kind !== "intercept").map((feature) => feature.y));
         if (levels && span2(levels) > 1e-9) {
@@ -54885,11 +55044,11 @@ function compileBaseTenTrade(base, content, role, placement, plan, path2) {
           columns,
           places: pile.map((count3, place5) => ({ as: BASE_TEN_PLACE_NAMES[place5], count: count3, ...place5 < columns - 1 ? { tray: 0 } : {} }))
         })).map((mat) => mat.counts);
-        const own = baseTenTapTask(state, position, value2, end, reach2);
-        if (!("start" in own)) return own;
+        const own2 = baseTenTapTask(state, position, value2, end, reach2);
+        if (!("start" in own2)) return own2;
         return {
           task: {
-            start: { kind: "practice", variables: [...counts, ...trays], values: Object.fromEntries([...counts.map((as, place5) => [as, own.start[place5]]), ...trays.map((as) => [as, 0])]) },
+            start: { kind: "practice", variables: [...counts, ...trays], values: Object.fromEntries([...counts.map((as, place5) => [as, own2.start[place5]]), ...trays.map((as) => [as, 0])]) },
             allowed_operations: [{ kind: "card_tap", node: base }, { kind: "card_submit" }],
             completion: { kind: "card_fact", node: base, fact: "count", at: BASE_TEN_PLACE_NAMES[position], value: value2 }
           }
@@ -55654,14 +55813,14 @@ function tokenize2(text8) {
     const number = fractionNumber ?? NUMBER.exec(unsigned);
     if (number) {
       const length2 = number[0].length + (signed2 ? 1 : 0);
-      const before = text8[i2 - 1] ?? "";
+      const before2 = text8[i2 - 1] ?? "";
       const after = text8[i2 + length2] ?? "";
       const value2 = fractionNumber ? div(decimal(fractionNumber[1], signed2), decimal(fractionNumber[2], false)) : decimal(number[0], signed2);
       if (!value2) {
         push({ kind: "other", text: number[0] }, length2);
         continue;
       }
-      push({ kind: "num", value: value2, glued: GLUE.test(before) || GLUE.test(after) || new RegExp("\\p{L}", "u").test(after), text: text8.slice(i2, i2 + length2) }, length2);
+      push({ kind: "num", value: value2, glued: GLUE.test(before2) || GLUE.test(after) || new RegExp("\\p{L}", "u").test(after), text: text8.slice(i2, i2 + length2) }, length2);
       continue;
     }
     if (ch2 === "=" || ch2 === "\uFF1D") {
@@ -55779,9 +55938,9 @@ function praiseArithmetic(text8, options = {}) {
     }
     const loneFraction = ops.length === 0 && values.length === 1 && tokens[k].text.includes("/");
     if (!loneFraction && (ops.length === 0 || values.length !== ops.length + 1)) return;
-    const before = tokens[k - 1];
-    const chain = before?.kind === "eq" && before.symbol && (tokens[k - 2]?.kind === "num" || /^[)\]}|]$/u.test(tokens[k - 2]?.text ?? ""));
-    if (before && (before.kind === "num" || operatorAt(tokens, k - 1) || chain || /^[([{|]$/u.test(before.text) || /^[:：,]$/u.test(before.text) && betweenDigits(before) || LABEL.test(before.text))) return;
+    const before2 = tokens[k - 1];
+    const chain = before2?.kind === "eq" && before2.symbol && (tokens[k - 2]?.kind === "num" || /^[)\]}|]$/u.test(tokens[k - 2]?.text ?? ""));
+    if (before2 && (before2.kind === "num" || operatorAt(tokens, k - 1) || chain || /^[([{|]$/u.test(before2.text) || /^[:：,]$/u.test(before2.text) && betweenDigits(before2) || LABEL.test(before2.text))) return;
     const spacedEquals = !token.symbol || /\s/u.test(text8[token.at - 1] ?? "") || /\s/u.test(text8[token.end] ?? "");
     const opTokens = tokens.slice(k, e).filter((_t, index) => index % 2 === 1);
     if (spacedEquals && opTokens.some((op2) => op2.kind === "op" && op2.op === "-" && op2.text !== "\u2212" && betweenDigits(op2))) return;
@@ -55800,6 +55959,2826 @@ function praiseArithmetic(text8, options = {}) {
     verdict: claims.length === 0 ? "none" : claims.every((claim) => claim.holds) ? "true" : "false",
     claims
   };
+}
+
+// node_modules/octos-lesson-language/dist/packages/core/src/latex-allowlist.js
+var LATEX_COMMANDS = {
+  "\\ ": { "class": "spacing", "inArg": true, "symbol": true },
+  "\\!": { "class": "spacing", "macro": "string", "expansion": "\\tmspace-{3mu}{.1667em}", "inArg": true, "twoTier": true },
+  '\\"': { "class": "ord", "args": ["delim"] },
+  "\\#": { "class": "textord", "inArg": true, "symbol": true },
+  "\\$": { "class": "textord", "inArg": true, "symbol": true },
+  "\\%": { "class": "textord", "inArg": true, "symbol": true },
+  "\\&": { "class": "textord", "inArg": true, "symbol": true },
+  "\\'": { "class": "ord", "args": ["delim"] },
+  "\\,": { "class": "spacing", "macro": "string", "expansion": "\\tmspace+{3mu}{.1667em}", "inArg": true, "twoTier": true },
+  "\\.": { "class": "ord", "args": ["delim"] },
+  "\\:": { "class": "spacing", "macro": "string", "expansion": "\\tmspace+{4mu}{.2222em}", "inArg": true, "twoTier": true },
+  "\\;": { "class": "spacing", "macro": "string", "expansion": "\\tmspace+{5mu}{.2777em}", "inArg": true, "twoTier": true },
+  "\\=": { "class": "ord", "args": ["delim"] },
+  "\\>": { "class": "spacing", "macro": "string", "expansion": "\\mskip{4mu}", "inArg": true, "twoTier": true },
+  "\\AA": { "class": "ord", "macro": "string", "expansion": "\\r A", "inArg": true },
+  "\\Alpha": { "class": "ord", "macro": "string", "expansion": "\\mathrm{A}", "inArg": true },
+  "\\And": { "class": "bin", "inArg": true, "symbol": true },
+  "\\Bbb": { "class": "ord", "args": ["math"], "inArg": true },
+  "\\Bbbk": { "class": "ord", "macro": "string", "expansion": "\\Bbb{k}", "inArg": true },
+  "\\Beta": { "class": "ord", "macro": "string", "expansion": "\\mathrm{B}", "inArg": true },
+  "\\Big": { "class": "ord", "args": ["delim"], "delimsizing": true },
+  "\\Bigg": { "class": "ord", "args": ["delim"], "delimsizing": true },
+  "\\Biggl": { "class": "open", "args": ["delim"], "delimsizing": true },
+  "\\Biggm": { "class": "rel", "args": ["delim"], "delimsizing": true },
+  "\\Biggr": { "class": "close", "args": ["delim"], "delimsizing": true },
+  "\\Bigl": { "class": "open", "args": ["delim"], "delimsizing": true },
+  "\\Bigm": { "class": "rel", "args": ["delim"], "delimsizing": true },
+  "\\Bigr": { "class": "close", "args": ["delim"], "delimsizing": true },
+  "\\Box": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Bra": { "class": "ord", "args": ["math"], "macro": "string", "expansion": "\\left\\langle#1\\right|" },
+  "\\Braket": { "class": "ord", "args": ["math"], "macro": "string", "expansion": "\\bra@ket{\\left\\langle}{\\,\\middle\\vert\\,}{\\,\\middle\\vert\\,}{\\right\\rangle}", "opaque": true, "twoTier": true },
+  "\\Bumpeq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Cap": { "class": "bin", "inArg": true, "symbol": true },
+  "\\Chi": { "class": "ord", "macro": "string", "expansion": "\\mathrm{X}", "inArg": true },
+  "\\Colonapprox": { "class": "rel", "macro": "string", "expansion": '\\html@mathml{\\mathrel{\\dblcolon\\mathrel{\\mkern-1.2mu}\\approx}}{\\mathop{\\char"2237\\char"2248}}', "inArg": true, "twoTier": true },
+  "\\Coloneq": { "class": "rel", "macro": "string", "expansion": '\\html@mathml{\\mathrel{\\dblcolon\\mathrel{\\mkern-1.2mu}\\mathrel{-}}}{\\mathop{\\char"2237\\char"2212}}', "inArg": true, "twoTier": true },
+  "\\Coloneqq": { "class": "rel", "macro": "string", "expansion": '\\html@mathml{\\mathrel{\\dblcolon\\mathrel{\\mkern-1.2mu}=}}{\\mathop{\\char"2237\\char"3d}}', "inArg": true, "twoTier": true },
+  "\\Colonsim": { "class": "rel", "macro": "string", "expansion": '\\html@mathml{\\mathrel{\\dblcolon\\mathrel{\\mkern-1.2mu}\\sim}}{\\mathop{\\char"2237\\char"223c}}', "inArg": true, "twoTier": true },
+  "\\Complex": { "class": "ord", "macro": "string", "expansion": "\\mathbb{C}", "inArg": true },
+  "\\Cup": { "class": "bin", "inArg": true, "symbol": true },
+  "\\Dagger": { "class": "bin", "macro": "string", "expansion": "\\ddagger", "inArg": true },
+  "\\Darr": { "class": "rel", "macro": "string", "expansion": "\\Downarrow", "inArg": true },
+  "\\Delta": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Diamond": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Doteq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Downarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Epsilon": { "class": "ord", "macro": "string", "expansion": "\\mathrm{E}", "inArg": true },
+  "\\Eqcolon": { "class": "rel", "macro": "string", "expansion": '\\html@mathml{\\mathrel{\\mathrel{-}\\mathrel{\\mkern-1.2mu}\\dblcolon}}{\\mathop{\\char"2212\\char"2237}}', "inArg": true, "twoTier": true },
+  "\\Eqqcolon": { "class": "rel", "macro": "string", "expansion": '\\html@mathml{\\mathrel{=\\mathrel{\\mkern-1.2mu}\\dblcolon}}{\\mathop{\\char"3d\\char"2237}}', "inArg": true, "twoTier": true },
+  "\\Eta": { "class": "ord", "macro": "string", "expansion": "\\mathrm{H}", "inArg": true },
+  "\\Finv": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Game": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Gamma": { "class": "textord", "inArg": true, "symbol": true },
+  "\\H": { "class": "ord", "args": ["delim"] },
+  "\\Harr": { "class": "rel", "macro": "string", "expansion": "\\Leftrightarrow", "inArg": true },
+  "\\Im": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Iota": { "class": "ord", "macro": "string", "expansion": "\\mathrm{I}", "inArg": true },
+  "\\Join": { "class": "rel", "inArg": true, "symbol": true },
+  "\\KaTeX": { "class": "ord", "macro": "string", "expansion": "\\textrm{\\html@mathml{K\\kern-.17em\\raisebox{0.205em}{\\scriptstyle A}\\kern-.15em\\TeX}{KaTeX}}", "inArg": true, "twoTier": true },
+  "\\Kappa": { "class": "ord", "macro": "string", "expansion": "\\mathrm{K}", "inArg": true },
+  "\\Ket": { "class": "ord", "args": ["math"], "macro": "string", "expansion": "\\left|#1\\right\\rangle" },
+  "\\LaTeX": { "class": "ord", "macro": "string", "expansion": "\\textrm{\\html@mathml{L\\kern-.36em\\raisebox{0.205em}{\\scriptstyle A}\\kern-.15em\\TeX}{LaTeX}}", "inArg": true, "twoTier": true },
+  "\\Lambda": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Larr": { "class": "rel", "macro": "string", "expansion": "\\Leftarrow", "inArg": true },
+  "\\Leftarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Leftrightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Lleftarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Longleftarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Longleftrightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Longrightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Lrarr": { "class": "rel", "macro": "string", "expansion": "\\Leftrightarrow", "inArg": true },
+  "\\Lsh": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Mu": { "class": "ord", "macro": "string", "expansion": "\\mathrm{M}", "inArg": true },
+  "\\N": { "class": "ord", "macro": "string", "expansion": "\\mathbb{N}", "inArg": true },
+  "\\Nu": { "class": "ord", "macro": "string", "expansion": "\\mathrm{N}", "inArg": true },
+  "\\Omega": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Omicron": { "class": "ord", "macro": "string", "expansion": "\\mathrm{O}", "inArg": true },
+  "\\Overrightarrow": { "class": "ord", "args": ["math"] },
+  "\\P": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Phi": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Pi": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Pr": { "class": "op" },
+  "\\Psi": { "class": "textord", "inArg": true, "symbol": true },
+  "\\R": { "class": "ord", "macro": "string", "expansion": "\\mathbb{R}", "inArg": true },
+  "\\Rarr": { "class": "rel", "macro": "string", "expansion": "\\Rightarrow", "inArg": true },
+  "\\Re": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Reals": { "class": "ord", "macro": "string", "expansion": "\\mathbb{R}", "inArg": true },
+  "\\Rho": { "class": "ord", "macro": "string", "expansion": "\\mathrm{P}", "inArg": true },
+  "\\Rightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Rrightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Rsh": { "class": "rel", "inArg": true, "symbol": true },
+  "\\S": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Set": { "class": "ord", "args": ["math"], "macro": "string", "expansion": "\\bra@set{\\left\\{\\:}{\\;\\middle\\vert\\;}{\\;\\middle\\Vert\\;}{\\:\\right\\}}", "opaque": true, "twoTier": true },
+  "\\Sigma": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Subset": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Supset": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Tau": { "class": "ord", "macro": "string", "expansion": "\\mathrm{T}", "inArg": true },
+  "\\TeX": { "class": "ord", "macro": "string", "expansion": "\\textrm{\\html@mathml{T\\kern-.1667em\\raisebox{-.5ex}{E}\\kern-.125emX}{TeX}}", "inArg": true, "twoTier": true },
+  "\\Theta": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Uarr": { "class": "rel", "macro": "string", "expansion": "\\Uparrow", "inArg": true },
+  "\\Uparrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Updownarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Upsilon": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Vdash": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Vert": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Vvdash": { "class": "rel", "inArg": true, "symbol": true },
+  "\\Xi": { "class": "textord", "inArg": true, "symbol": true },
+  "\\Z": { "class": "ord", "macro": "string", "expansion": "\\mathbb{Z}", "inArg": true },
+  "\\Zeta": { "class": "ord", "macro": "string", "expansion": "\\mathrm{Z}", "inArg": true },
+  "\\^": { "class": "ord", "args": ["delim"] },
+  "\\_": { "class": "textord", "inArg": true, "symbol": true },
+  "\\`": { "class": "ord", "args": ["delim"] },
+  "\\aa": { "class": "ord", "macro": "string", "expansion": "\\r a", "inArg": true },
+  "\\acute": { "class": "ord", "args": ["math"] },
+  "\\alef": { "class": "textord", "macro": "string", "expansion": "\\aleph", "inArg": true },
+  "\\alefsym": { "class": "textord", "macro": "string", "expansion": "\\aleph", "inArg": true },
+  "\\aleph": { "class": "textord", "inArg": true, "symbol": true },
+  "\\allowbreak": { "class": "spacing", "inArg": true, "symbol": true },
+  "\\alpha": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\amalg": { "class": "bin", "inArg": true, "symbol": true },
+  "\\angl": { "class": "ord", "args": ["text"] },
+  "\\angle": { "class": "textord", "inArg": true, "symbol": true },
+  "\\angln": { "class": "ord", "macro": "string", "expansion": "{\\angl n}", "inArg": true },
+  "\\approx": { "class": "rel", "inArg": true, "symbol": true },
+  "\\approxcolon": { "class": "rel", "macro": "string", "expansion": "\\mathrel{\\approx\\mathrel{\\mkern-1.2mu}\\vcentcolon}", "inArg": true, "twoTier": true },
+  "\\approxcoloncolon": { "class": "rel", "macro": "string", "expansion": "\\mathrel{\\approx\\mathrel{\\mkern-1.2mu}\\dblcolon}", "inArg": true, "twoTier": true },
+  "\\approxeq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\arccos": { "class": "op" },
+  "\\arcctg": { "class": "op" },
+  "\\arcsin": { "class": "op" },
+  "\\arctan": { "class": "op" },
+  "\\arctg": { "class": "op" },
+  "\\arg": { "class": "op" },
+  "\\argmax": { "class": "op", "macro": "string", "expansion": "\\DOTSB\\operatorname*{arg\\,max}", "inArg": true, "twoTier": true },
+  "\\argmin": { "class": "op", "macro": "string", "expansion": "\\DOTSB\\operatorname*{arg\\,min}", "inArg": true, "twoTier": true },
+  "\\ast": { "class": "bin", "inArg": true, "symbol": true },
+  "\\asymp": { "class": "rel", "inArg": true, "symbol": true },
+  "\\backepsilon": { "class": "rel", "inArg": true, "symbol": true },
+  "\\backprime": { "class": "textord", "inArg": true, "symbol": true },
+  "\\backsim": { "class": "rel", "inArg": true, "symbol": true },
+  "\\backsimeq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\backslash": { "class": "textord", "inArg": true, "symbol": true },
+  "\\bar": { "class": "ord", "args": ["math"] },
+  "\\barwedge": { "class": "bin", "inArg": true, "symbol": true },
+  "\\bcancel": { "class": "ord", "args": ["math"] },
+  "\\because": { "class": "rel", "inArg": true, "symbol": true },
+  "\\beta": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\beth": { "class": "textord", "inArg": true, "symbol": true },
+  "\\between": { "class": "rel", "inArg": true, "symbol": true },
+  "\\big": { "class": "ord", "args": ["delim"], "delimsizing": true },
+  "\\bigcap": { "class": "op" },
+  "\\bigcirc": { "class": "bin", "inArg": true, "symbol": true },
+  "\\bigcup": { "class": "op" },
+  "\\bigg": { "class": "ord", "args": ["delim"], "delimsizing": true },
+  "\\biggl": { "class": "open", "args": ["delim"], "delimsizing": true },
+  "\\biggm": { "class": "rel", "args": ["delim"], "delimsizing": true },
+  "\\biggr": { "class": "close", "args": ["delim"], "delimsizing": true },
+  "\\bigl": { "class": "open", "args": ["delim"], "delimsizing": true },
+  "\\bigm": { "class": "rel", "args": ["delim"], "delimsizing": true },
+  "\\bigodot": { "class": "op" },
+  "\\bigoplus": { "class": "op" },
+  "\\bigotimes": { "class": "op" },
+  "\\bigr": { "class": "close", "args": ["delim"], "delimsizing": true },
+  "\\bigsqcup": { "class": "op" },
+  "\\bigstar": { "class": "textord", "inArg": true, "symbol": true },
+  "\\bigtriangledown": { "class": "bin", "inArg": true, "symbol": true },
+  "\\bigtriangleup": { "class": "bin", "inArg": true, "symbol": true },
+  "\\biguplus": { "class": "op" },
+  "\\bigvee": { "class": "op" },
+  "\\bigwedge": { "class": "op" },
+  "\\binom": { "class": "ord", "args": ["math", "math"], "chunk": true, "inArg": true },
+  "\\blacklozenge": { "class": "textord", "inArg": true, "symbol": true },
+  "\\blacksquare": { "class": "textord", "inArg": true, "symbol": true },
+  "\\blacktriangle": { "class": "textord", "inArg": true, "symbol": true },
+  "\\blacktriangledown": { "class": "textord", "inArg": true, "symbol": true },
+  "\\blacktriangleleft": { "class": "rel", "inArg": true, "symbol": true },
+  "\\blacktriangleright": { "class": "rel", "inArg": true, "symbol": true },
+  "\\blue": { "class": "auto", "args": ["math", "math", "math", "math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##6495ed}{#1}" },
+  "\\blueA": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##ccfaff}{#1}" },
+  "\\blueB": { "class": "auto", "args": ["math", "math", "math", "math", "math", "math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##80f6ff}{#1}" },
+  "\\blueC": { "class": "auto", "args": ["math", "math", "math", "math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##63d9ea}{#1}" },
+  "\\blueD": { "class": "auto", "args": ["color"], "macro": "string", "expansion": "\\textcolor{##11accd}{#1}" },
+  "\\blueE": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##0c7f99}{#1}" },
+  "\\bm": { "class": "auto", "args": ["math"] },
+  "\\bmod": { "class": "bin", "macro": "string", "expansion": "\\mathchoice{\\mskip1mu}{\\mskip1mu}{\\mskip5mu}{\\mskip5mu}\\mathbin{\\rm mod}\\mathchoice{\\mskip1mu}{\\mskip1mu}{\\mskip5mu}{\\mskip5mu}", "inArg": true, "twoTier": true },
+  "\\bold": { "class": "ord", "args": ["math"], "inArg": true },
+  "\\boldsymbol": { "class": "auto", "args": ["math"] },
+  "\\bot": { "class": "textord", "inArg": true, "symbol": true },
+  "\\bowtie": { "class": "rel", "inArg": true, "symbol": true },
+  "\\boxdot": { "class": "bin", "inArg": true, "symbol": true },
+  "\\boxed": { "class": "ord", "args": ["math"], "macro": "string", "expansion": "\\fbox{$\\displaystyle{#1}$}", "twoTier": true },
+  "\\boxminus": { "class": "bin", "inArg": true, "symbol": true },
+  "\\boxplus": { "class": "bin", "inArg": true, "symbol": true },
+  "\\boxtimes": { "class": "bin", "inArg": true, "symbol": true },
+  "\\bra": { "class": "inner", "args": ["math"], "macro": "string", "expansion": "\\mathinner{\\langle{#1}|}" },
+  "\\braket": { "class": "inner", "args": ["math"], "macro": "string", "expansion": "\\mathinner{\\langle{#1}\\rangle}" },
+  "\\breve": { "class": "ord", "args": ["math"] },
+  "\\bull": { "class": "bin", "macro": "string", "expansion": "\\bullet", "inArg": true },
+  "\\bullet": { "class": "bin", "inArg": true, "symbol": true },
+  "\\bumpeq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\c": { "class": "ord", "args": ["delim"] },
+  "\\cancel": { "class": "ord", "args": ["math"] },
+  "\\cap": { "class": "bin", "inArg": true, "symbol": true },
+  "\\cdot": { "class": "bin", "inArg": true, "symbol": true },
+  "\\cdotp": { "class": "punct", "inArg": true, "symbol": true },
+  "\\cdots": { "class": "inner", "lookahead": "cdots", "macro": "function", "inArg": true },
+  "\\centerdot": { "class": "bin", "inArg": true, "symbol": true },
+  "\\cfrac": { "class": "ord", "args": ["math", "math"], "chunk": true, "inArg": true },
+  "\\ch": { "class": "op" },
+  "\\check": { "class": "ord", "args": ["math"] },
+  "\\checkmark": { "class": "textord", "inArg": true, "symbol": true },
+  "\\chi": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\circ": { "class": "bin", "inArg": true, "symbol": true },
+  "\\circeq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\circlearrowleft": { "class": "rel", "inArg": true, "symbol": true },
+  "\\circlearrowright": { "class": "rel", "inArg": true, "symbol": true },
+  "\\circledR": { "class": "textord", "inArg": true, "symbol": true },
+  "\\circledS": { "class": "textord", "inArg": true, "symbol": true },
+  "\\circledast": { "class": "bin", "inArg": true, "symbol": true },
+  "\\circledcirc": { "class": "bin", "inArg": true, "symbol": true },
+  "\\circleddash": { "class": "bin", "inArg": true, "symbol": true },
+  "\\clap": { "class": "ord", "args": ["text"], "macro": "string", "expansion": "\\mathclap{\\textrm{#1}}" },
+  "\\clubs": { "class": "textord", "macro": "string", "expansion": "\\clubsuit", "inArg": true },
+  "\\clubsuit": { "class": "textord", "inArg": true, "symbol": true },
+  "\\cnums": { "class": "ord", "macro": "string", "expansion": "\\mathbb{C}", "inArg": true },
+  "\\colon": { "class": "ord", "macro": "string", "expansion": "\\nobreak\\mskip2mu\\mathpunct{}\\mathchoice{\\mkern-3mu}{\\mkern-3mu}{}{}{:}\\mskip6mu\\relax", "inArg": true, "twoTier": true },
+  "\\colonapprox": { "class": "rel", "macro": "string", "expansion": '\\html@mathml{\\mathrel{\\vcentcolon\\mathrel{\\mkern-1.2mu}\\approx}}{\\mathop{\\char"3a\\char"2248}}', "inArg": true, "twoTier": true },
+  "\\coloncolon": { "class": "rel", "macro": "string", "expansion": "\\dblcolon", "inArg": true, "twoTier": true },
+  "\\coloncolonapprox": { "class": "rel", "macro": "string", "expansion": "\\Colonapprox", "inArg": true, "twoTier": true },
+  "\\coloncolonequals": { "class": "rel", "macro": "string", "expansion": "\\Coloneqq", "inArg": true, "twoTier": true },
+  "\\coloncolonminus": { "class": "rel", "macro": "string", "expansion": "\\Coloneq", "inArg": true, "twoTier": true },
+  "\\coloncolonsim": { "class": "rel", "macro": "string", "expansion": "\\Colonsim", "inArg": true, "twoTier": true },
+  "\\coloneq": { "class": "rel", "macro": "string", "expansion": '\\html@mathml{\\mathrel{\\vcentcolon\\mathrel{\\mkern-1.2mu}\\mathrel{-}}}{\\mathop{\\char"3a\\char"2212}}', "inArg": true, "twoTier": true },
+  "\\coloneqq": { "class": "rel", "macro": "string", "expansion": '\\html@mathml{\\mathrel{\\vcentcolon\\mathrel{\\mkern-1.2mu}=}}{\\mathop{\\char"2254}}', "inArg": true, "twoTier": true },
+  "\\colonequals": { "class": "rel", "macro": "string", "expansion": "\\coloneqq", "inArg": true, "twoTier": true },
+  "\\colonminus": { "class": "rel", "macro": "string", "expansion": "\\coloneq", "inArg": true, "twoTier": true },
+  "\\colonsim": { "class": "rel", "macro": "string", "expansion": '\\html@mathml{\\mathrel{\\vcentcolon\\mathrel{\\mkern-1.2mu}\\sim}}{\\mathop{\\char"3a\\char"223c}}', "inArg": true, "twoTier": true },
+  "\\colorbox": { "class": "ord", "args": ["color", "text"] },
+  "\\complement": { "class": "textord", "inArg": true, "symbol": true },
+  "\\cong": { "class": "rel", "inArg": true, "symbol": true },
+  "\\coprod": { "class": "op" },
+  "\\copyright": { "class": "spacing", "macro": "string", "expansion": "\\TextOrMath{\\textcopyright}{\\text{\\textcopyright}}", "inArg": true, "twoTier": true },
+  "\\cos": { "class": "op" },
+  "\\cosec": { "class": "op" },
+  "\\cosh": { "class": "op" },
+  "\\cot": { "class": "op" },
+  "\\cotg": { "class": "op" },
+  "\\coth": { "class": "op" },
+  "\\csc": { "class": "op" },
+  "\\ctg": { "class": "op" },
+  "\\cth": { "class": "op" },
+  "\\cup": { "class": "bin", "inArg": true, "symbol": true },
+  "\\curlyeqprec": { "class": "rel", "inArg": true, "symbol": true },
+  "\\curlyeqsucc": { "class": "rel", "inArg": true, "symbol": true },
+  "\\curlyvee": { "class": "bin", "inArg": true, "symbol": true },
+  "\\curlywedge": { "class": "bin", "inArg": true, "symbol": true },
+  "\\curvearrowleft": { "class": "rel", "inArg": true, "symbol": true },
+  "\\curvearrowright": { "class": "rel", "inArg": true, "symbol": true },
+  "\\dArr": { "class": "rel", "macro": "string", "expansion": "\\Downarrow", "inArg": true },
+  "\\dag": { "class": "textord", "inArg": true, "symbol": true },
+  "\\dagger": { "class": "bin", "inArg": true, "symbol": true },
+  "\\daleth": { "class": "textord", "inArg": true, "symbol": true },
+  "\\darr": { "class": "rel", "macro": "string", "expansion": "\\downarrow", "inArg": true },
+  "\\dashleftarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\dashrightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\dashv": { "class": "rel", "inArg": true, "symbol": true },
+  "\\dbinom": { "class": "ord", "args": ["math", "math"], "chunk": true, "inArg": true },
+  "\\dblcolon": { "class": "rel", "macro": "string", "expansion": '\\html@mathml{\\mathrel{\\vcentcolon\\mathrel{\\mkern-.9mu}\\vcentcolon}}{\\mathop{\\char"2237}}', "inArg": true, "twoTier": true },
+  "\\ddag": { "class": "textord", "inArg": true, "symbol": true },
+  "\\ddagger": { "class": "bin", "inArg": true, "symbol": true },
+  "\\ddddot": { "class": "ord", "args": ["math"], "macro": "string", "expansion": "{\\overset{\\raisebox{-0.1ex}{\\normalsize ....}}{#1}}", "twoTier": true },
+  "\\dddot": { "class": "ord", "args": ["math"], "macro": "string", "expansion": "{\\overset{\\raisebox{-0.1ex}{\\normalsize ...}}{#1}}", "twoTier": true },
+  "\\ddot": { "class": "ord", "args": ["math"] },
+  "\\ddots": { "class": "inner", "inArg": true, "symbol": true },
+  "\\deg": { "class": "op" },
+  "\\degree": { "class": "textord", "inArg": true, "symbol": true },
+  "\\delta": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\det": { "class": "op" },
+  "\\dfrac": { "class": "ord", "args": ["math", "math"], "chunk": true, "inArg": true },
+  "\\diagdown": { "class": "textord", "inArg": true, "symbol": true },
+  "\\diagup": { "class": "textord", "inArg": true, "symbol": true },
+  "\\diamond": { "class": "bin", "inArg": true, "symbol": true },
+  "\\diamonds": { "class": "textord", "macro": "string", "expansion": "\\diamondsuit", "inArg": true },
+  "\\diamondsuit": { "class": "textord", "inArg": true, "symbol": true },
+  "\\digamma": { "class": "textord", "inArg": true, "symbol": true },
+  "\\dim": { "class": "op" },
+  "\\div": { "class": "bin", "inArg": true, "symbol": true },
+  "\\divideontimes": { "class": "bin", "inArg": true, "symbol": true },
+  "\\dot": { "class": "ord", "args": ["math"] },
+  "\\doteq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\doteqdot": { "class": "rel", "inArg": true, "symbol": true },
+  "\\dotplus": { "class": "bin", "inArg": true, "symbol": true },
+  "\\dots": { "class": "inner", "lookahead": "dots", "macro": "function", "inArg": true },
+  "\\dotsb": { "class": "inner", "macro": "string", "expansion": "\\cdots", "inArg": true },
+  "\\dotsc": { "class": "inner", "lookahead": "dotsc", "macro": "function", "inArg": true },
+  "\\dotsi": { "class": "inner", "macro": "string", "expansion": "\\!\\cdots", "inArg": true, "twoTier": true },
+  "\\dotsm": { "class": "inner", "macro": "string", "expansion": "\\cdots", "inArg": true },
+  "\\dotso": { "class": "inner", "lookahead": "dotso", "macro": "function", "inArg": true },
+  "\\dotsx": { "class": "inner", "macro": "string", "expansion": "\\ldots\\,", "inArg": true, "twoTier": true },
+  "\\doublebarwedge": { "class": "bin", "inArg": true, "symbol": true },
+  "\\doublecap": { "class": "bin", "inArg": true, "symbol": true },
+  "\\doublecup": { "class": "bin", "inArg": true, "symbol": true },
+  "\\downarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\downdownarrows": { "class": "rel", "inArg": true, "symbol": true },
+  "\\downharpoonleft": { "class": "rel", "inArg": true, "symbol": true },
+  "\\downharpoonright": { "class": "rel", "inArg": true, "symbol": true },
+  "\\ell": { "class": "textord", "inArg": true, "symbol": true },
+  "\\emph": { "class": "ord", "args": ["text"], "inArg": true },
+  "\\empty": { "class": "textord", "macro": "string", "expansion": "\\emptyset", "inArg": true },
+  "\\emptyset": { "class": "textord", "inArg": true, "symbol": true },
+  "\\enskip": { "class": "spacing", "macro": "string", "expansion": "\\hskip.5em\\relax", "inArg": true, "twoTier": true },
+  "\\enspace": { "class": "spacing", "macro": "string", "expansion": "\\kern.5em ", "inArg": true, "twoTier": true },
+  "\\epsilon": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\eqcirc": { "class": "rel", "inArg": true, "symbol": true },
+  "\\eqcolon": { "class": "rel", "macro": "string", "expansion": '\\html@mathml{\\mathrel{\\mathrel{-}\\mathrel{\\mkern-1.2mu}\\vcentcolon}}{\\mathop{\\char"2239}}', "inArg": true, "twoTier": true },
+  "\\eqqcolon": { "class": "rel", "macro": "string", "expansion": '\\html@mathml{\\mathrel{=\\mathrel{\\mkern-1.2mu}\\vcentcolon}}{\\mathop{\\char"2255}}', "inArg": true, "twoTier": true },
+  "\\eqsim": { "class": "rel", "inArg": true, "symbol": true },
+  "\\eqslantgtr": { "class": "rel", "inArg": true, "symbol": true },
+  "\\eqslantless": { "class": "rel", "inArg": true, "symbol": true },
+  "\\equalscolon": { "class": "rel", "macro": "string", "expansion": "\\eqqcolon", "inArg": true, "twoTier": true },
+  "\\equalscoloncolon": { "class": "rel", "macro": "string", "expansion": "\\Eqqcolon", "inArg": true, "twoTier": true },
+  "\\equiv": { "class": "rel", "inArg": true, "symbol": true },
+  "\\eta": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\eth": { "class": "textord", "inArg": true, "symbol": true },
+  "\\exist": { "class": "textord", "macro": "string", "expansion": "\\exists", "inArg": true },
+  "\\exists": { "class": "textord", "inArg": true, "symbol": true },
+  "\\exp": { "class": "op" },
+  "\\fallingdotseq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\fbox": { "class": "ord", "args": ["text"] },
+  "\\fcolorbox": { "class": "ord", "args": ["color", "color", "text"] },
+  "\\flat": { "class": "textord", "inArg": true, "symbol": true },
+  "\\forall": { "class": "textord", "inArg": true, "symbol": true },
+  "\\frac": { "class": "ord", "args": ["math", "math"], "chunk": true, "inArg": true },
+  "\\frak": { "class": "ord", "args": ["math"], "inArg": true },
+  "\\frown": { "class": "rel", "inArg": true, "symbol": true },
+  "\\gamma": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\gcd": { "class": "op" },
+  "\\ge": { "class": "rel", "inArg": true, "symbol": true },
+  "\\genfrac": { "class": "ord", "args": ["math", "math", "size", "text", "math", "math"], "inArg": true },
+  "\\geq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\geqq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\geqslant": { "class": "rel", "inArg": true, "symbol": true },
+  "\\gets": { "class": "rel", "inArg": true, "symbol": true },
+  "\\gg": { "class": "rel", "inArg": true, "symbol": true },
+  "\\ggg": { "class": "rel", "inArg": true, "symbol": true },
+  "\\gggtr": { "class": "rel", "inArg": true, "symbol": true },
+  "\\gimel": { "class": "textord", "inArg": true, "symbol": true },
+  "\\gnapprox": { "class": "rel", "inArg": true, "symbol": true },
+  "\\gneq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\gneqq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\gnsim": { "class": "rel", "inArg": true, "symbol": true },
+  "\\goldA": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##ffd0a9}{#1}" },
+  "\\goldB": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##ffbb71}{#1}" },
+  "\\goldC": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##ff9c39}{#1}" },
+  "\\goldD": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##e07d10}{#1}" },
+  "\\goldE": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##a75a05}{#1}" },
+  "\\grave": { "class": "ord", "args": ["math"] },
+  "\\gray": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{gray}{#1}" },
+  "\\grayA": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##f6f7f7}{#1}" },
+  "\\grayB": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##f0f1f2}{#1}" },
+  "\\grayC": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##e3e5e6}{#1}" },
+  "\\grayD": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##d6d8da}{#1}" },
+  "\\grayE": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##babec2}{#1}" },
+  "\\grayF": { "class": "auto", "args": ["math", "math", "math", "math", "math", "math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##888d93}{#1}" },
+  "\\grayG": { "class": "auto", "args": ["math", "math", "math", "math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##626569}{#1}" },
+  "\\grayH": { "class": "auto", "args": ["math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##3b3e40}{#1}" },
+  "\\grayI": { "class": "auto", "args": ["math", "color"], "macro": "string", "expansion": "\\textcolor{##21242c}{#1}" },
+  "\\green": { "class": "auto", "args": ["math", "color"], "macro": "string", "expansion": "\\textcolor{##28ae7b}{#1}" },
+  "\\greenA": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##b6ffb0}{#1}" },
+  "\\greenB": { "class": "auto", "args": ["math", "math", "math", "math", "math", "math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##8af281}{#1}" },
+  "\\greenC": { "class": "auto", "args": ["math", "math", "math", "math", "math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##74cf70}{#1}" },
+  "\\greenD": { "class": "auto", "args": ["color"], "macro": "string", "expansion": "\\textcolor{##1fab54}{#1}" },
+  "\\greenE": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##0d923f}{#1}" },
+  "\\gt": { "class": "rel", "inArg": true, "symbol": true },
+  "\\gtrapprox": { "class": "rel", "inArg": true, "symbol": true },
+  "\\gtrdot": { "class": "bin", "inArg": true, "symbol": true },
+  "\\gtreqless": { "class": "rel", "inArg": true, "symbol": true },
+  "\\gtreqqless": { "class": "rel", "inArg": true, "symbol": true },
+  "\\gtrless": { "class": "rel", "inArg": true, "symbol": true },
+  "\\gtrsim": { "class": "rel", "inArg": true, "symbol": true },
+  "\\gvertneqq": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\@gvertneqq}{\u2269}", "inArg": true, "twoTier": true },
+  "\\hArr": { "class": "rel", "macro": "string", "expansion": "\\Leftrightarrow", "inArg": true },
+  "\\harr": { "class": "rel", "macro": "string", "expansion": "\\leftrightarrow", "inArg": true },
+  "\\hat": { "class": "ord", "args": ["math"] },
+  "\\hbar": { "class": "textord", "inArg": true, "symbol": true },
+  "\\hbox": { "class": "ord", "args": ["text"] },
+  "\\hearts": { "class": "textord", "macro": "string", "expansion": "\\heartsuit", "inArg": true },
+  "\\heartsuit": { "class": "textord", "inArg": true, "symbol": true },
+  "\\hom": { "class": "op" },
+  "\\hookleftarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\hookrightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\hphantom": { "class": "ord", "args": ["math"], "macro": "string", "expansion": "\\smash{\\phantom{#1}}" },
+  "\\hslash": { "class": "textord", "inArg": true, "symbol": true },
+  "\\hspace": { "class": "spacing", "args": ["size"], "star": true, "macro": "star", "expansion": "\\@ifstar\\@hspacer\\@hspace", "twoTier": true },
+  "\\iff": { "class": "rel", "macro": "string", "expansion": "\\DOTSB\\;\\Longleftrightarrow\\;", "inArg": true, "twoTier": true },
+  "\\iiint": { "class": "op", "inArg": true },
+  "\\iint": { "class": "op", "inArg": true },
+  "\\image": { "class": "textord", "macro": "string", "expansion": "\\Im", "inArg": true },
+  "\\imageof": { "class": "rel", "inArg": true, "symbol": true },
+  "\\imath": { "class": "mathord", "macro": "string", "expansion": "\\html@mathml{\\@imath}{\u0131}", "inArg": true, "twoTier": true },
+  "\\impliedby": { "class": "rel", "macro": "string", "expansion": "\\DOTSB\\;\\Longleftarrow\\;", "inArg": true, "twoTier": true },
+  "\\implies": { "class": "rel", "macro": "string", "expansion": "\\DOTSB\\;\\Longrightarrow\\;", "inArg": true, "twoTier": true },
+  "\\in": { "class": "rel", "inArg": true, "symbol": true },
+  "\\inf": { "class": "op" },
+  "\\infin": { "class": "textord", "macro": "string", "expansion": "\\infty", "inArg": true },
+  "\\infty": { "class": "textord", "inArg": true, "symbol": true },
+  "\\injlim": { "class": "op", "macro": "string", "expansion": "\\DOTSB\\operatorname*{inj\\,lim}", "inArg": true, "twoTier": true },
+  "\\int": { "class": "op", "inArg": true },
+  "\\intercal": { "class": "bin", "inArg": true, "symbol": true },
+  "\\intop": { "class": "op" },
+  "\\iota": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\isin": { "class": "rel", "macro": "string", "expansion": "\\in", "inArg": true },
+  "\\jmath": { "class": "mathord", "macro": "string", "expansion": "\\html@mathml{\\@jmath}{\u0237}", "inArg": true, "twoTier": true },
+  "\\kaBlue": { "class": "auto", "args": ["math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##314453}{#1}" },
+  "\\kaGreen": { "class": "auto", "args": ["math", "math", "math", "math", "math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##71B307}{#1}" },
+  "\\kappa": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\ker": { "class": "op" },
+  "\\ket": { "class": "inner", "args": ["math"], "macro": "string", "expansion": "\\mathinner{|{#1}\\rangle}" },
+  "\\lArr": { "class": "rel", "macro": "string", "expansion": "\\Leftarrow", "inArg": true },
+  "\\lBrace": { "class": "open", "macro": "string", "expansion": "\\html@mathml{\\mathopen{\\{\\mkern-3.2mu[}}{\\mathopen{\\char`\u2983}}", "inArg": true, "twoTier": true },
+  "\\lVert": { "class": "open", "inArg": true, "symbol": true },
+  "\\lambda": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\land": { "class": "bin", "inArg": true, "symbol": true },
+  "\\lang": { "class": "open", "macro": "string", "expansion": "\\langle", "inArg": true },
+  "\\langle": { "class": "open", "inArg": true, "symbol": true },
+  "\\larr": { "class": "rel", "macro": "string", "expansion": "\\leftarrow", "inArg": true },
+  "\\lbrace": { "class": "open", "inArg": true, "symbol": true },
+  "\\lbrack": { "class": "open", "inArg": true, "symbol": true },
+  "\\lceil": { "class": "open", "inArg": true, "symbol": true },
+  "\\ldotp": { "class": "punct", "inArg": true, "symbol": true },
+  "\\ldots": { "class": "inner", "inArg": true, "symbol": true },
+  "\\le": { "class": "rel", "inArg": true, "symbol": true },
+  "\\leadsto": { "class": "rel", "inArg": true, "symbol": true },
+  "\\left": { "class": "inner", "args": ["delim"], "pair": true },
+  "\\leftarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\leftarrowtail": { "class": "rel", "inArg": true, "symbol": true },
+  "\\leftharpoondown": { "class": "rel", "inArg": true, "symbol": true },
+  "\\leftharpoonup": { "class": "rel", "inArg": true, "symbol": true },
+  "\\leftleftarrows": { "class": "rel", "inArg": true, "symbol": true },
+  "\\leftrightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\leftrightarrows": { "class": "rel", "inArg": true, "symbol": true },
+  "\\leftrightharpoons": { "class": "rel", "inArg": true, "symbol": true },
+  "\\leftrightsquigarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\leftthreetimes": { "class": "bin", "inArg": true, "symbol": true },
+  "\\leq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\leqq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\leqslant": { "class": "rel", "inArg": true, "symbol": true },
+  "\\lessapprox": { "class": "rel", "inArg": true, "symbol": true },
+  "\\lessdot": { "class": "bin", "inArg": true, "symbol": true },
+  "\\lesseqgtr": { "class": "rel", "inArg": true, "symbol": true },
+  "\\lesseqqgtr": { "class": "rel", "inArg": true, "symbol": true },
+  "\\lessgtr": { "class": "rel", "inArg": true, "symbol": true },
+  "\\lesssim": { "class": "rel", "inArg": true, "symbol": true },
+  "\\lfloor": { "class": "open", "inArg": true, "symbol": true },
+  "\\lg": { "class": "op" },
+  "\\lgroup": { "class": "open", "inArg": true, "symbol": true },
+  "\\lhd": { "class": "bin", "inArg": true, "symbol": true },
+  "\\lim": { "class": "op" },
+  "\\liminf": { "class": "op", "macro": "string", "expansion": "\\DOTSB\\operatorname*{lim\\,inf}", "inArg": true, "twoTier": true },
+  "\\limsup": { "class": "op", "macro": "string", "expansion": "\\DOTSB\\operatorname*{lim\\,sup}", "inArg": true, "twoTier": true },
+  "\\ll": { "class": "rel", "inArg": true, "symbol": true },
+  "\\llap": { "class": "ord", "args": ["text"], "macro": "string", "expansion": "\\mathllap{\\textrm{#1}}" },
+  "\\llbracket": { "class": "open", "macro": "string", "expansion": "\\html@mathml{\\mathopen{[\\mkern-3.2mu[}}{\\mathopen{\\char`\u27E6}}", "inArg": true, "twoTier": true },
+  "\\llcorner": { "class": "open", "macro": "string", "expansion": '\\html@mathml{\\@llcorner}{\\mathop{\\char"231e}}', "inArg": true, "twoTier": true },
+  "\\lll": { "class": "rel", "inArg": true, "symbol": true },
+  "\\llless": { "class": "rel", "inArg": true, "symbol": true },
+  "\\lmoustache": { "class": "open", "inArg": true, "symbol": true },
+  "\\ln": { "class": "op" },
+  "\\lnapprox": { "class": "rel", "inArg": true, "symbol": true },
+  "\\lneq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\lneqq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\lnot": { "class": "textord", "inArg": true, "symbol": true },
+  "\\lnsim": { "class": "rel", "inArg": true, "symbol": true },
+  "\\log": { "class": "op" },
+  "\\longleftarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\longleftrightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\longmapsto": { "class": "rel", "inArg": true, "symbol": true },
+  "\\longrightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\looparrowleft": { "class": "rel", "inArg": true, "symbol": true },
+  "\\looparrowright": { "class": "rel", "inArg": true, "symbol": true },
+  "\\lor": { "class": "bin", "inArg": true, "symbol": true },
+  "\\lozenge": { "class": "textord", "inArg": true, "symbol": true },
+  "\\lparen": { "class": "open", "inArg": true, "symbol": true },
+  "\\lrArr": { "class": "rel", "macro": "string", "expansion": "\\Leftrightarrow", "inArg": true },
+  "\\lrarr": { "class": "rel", "macro": "string", "expansion": "\\leftrightarrow", "inArg": true },
+  "\\lrcorner": { "class": "close", "macro": "string", "expansion": '\\html@mathml{\\@lrcorner}{\\mathop{\\char"231f}}', "inArg": true, "twoTier": true },
+  "\\lt": { "class": "rel", "inArg": true, "symbol": true },
+  "\\ltimes": { "class": "bin", "inArg": true, "symbol": true },
+  "\\lvert": { "class": "open", "inArg": true, "symbol": true },
+  "\\lvertneqq": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\@lvertneqq}{\u2268}", "inArg": true, "twoTier": true },
+  "\\maltese": { "class": "textord", "inArg": true, "symbol": true },
+  "\\mapsto": { "class": "rel", "inArg": true, "symbol": true },
+  "\\maroonA": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##ffbde0}{#1}" },
+  "\\maroonB": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##ff92c6}{#1}" },
+  "\\maroonC": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##ed5fa6}{#1}" },
+  "\\maroonD": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##ca337c}{#1}" },
+  "\\maroonE": { "class": "auto", "args": ["math", "math", "math", "math", "math", "math", "math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##9e034e}{#1}" },
+  "\\mathbb": { "class": "ord", "args": ["math"], "inArg": true },
+  "\\mathbf": { "class": "ord", "args": ["math"], "inArg": true },
+  "\\mathbin": { "class": "bin", "args": ["math"] },
+  "\\mathcal": { "class": "ord", "args": ["math"], "inArg": true },
+  "\\mathclap": { "class": "ord", "args": ["math"] },
+  "\\mathclose": { "class": "close", "args": ["math"] },
+  "\\mathellipsis": { "class": "inner", "inArg": true, "symbol": true },
+  "\\mathfrak": { "class": "ord", "args": ["math"], "inArg": true },
+  "\\mathinner": { "class": "inner", "args": ["math"] },
+  "\\mathit": { "class": "ord", "args": ["math"], "inArg": true },
+  "\\mathllap": { "class": "ord", "args": ["math"] },
+  "\\mathnormal": { "class": "ord", "args": ["math"], "inArg": true },
+  "\\mathop": { "class": "op", "args": ["math"] },
+  "\\mathopen": { "class": "open", "args": ["math"] },
+  "\\mathord": { "class": "ord", "args": ["math"] },
+  "\\mathpunct": { "class": "punct", "args": ["math"] },
+  "\\mathrel": { "class": "rel", "args": ["math"] },
+  "\\mathring": { "class": "ord", "args": ["math"] },
+  "\\mathrlap": { "class": "ord", "args": ["math"] },
+  "\\mathrm": { "class": "ord", "args": ["math"], "inArg": true },
+  "\\mathscr": { "class": "ord", "args": ["math"], "inArg": true },
+  "\\mathsf": { "class": "ord", "args": ["math"], "inArg": true },
+  "\\mathsfit": { "class": "ord", "args": ["math"], "inArg": true },
+  "\\mathsterling": { "class": "textord", "inArg": true, "symbol": true },
+  "\\mathstrut": { "class": "ord", "macro": "string", "expansion": "\\vphantom{(}", "inArg": true },
+  "\\mathtt": { "class": "ord", "args": ["math"], "inArg": true },
+  "\\max": { "class": "op" },
+  "\\measuredangle": { "class": "textord", "inArg": true, "symbol": true },
+  "\\medspace": { "class": "spacing", "macro": "string", "expansion": "\\:", "inArg": true, "twoTier": true },
+  "\\mho": { "class": "textord", "inArg": true, "symbol": true },
+  "\\mid": { "class": "rel", "inArg": true, "symbol": true },
+  "\\middle": { "class": "middle", "args": ["delim"], "pair": true },
+  "\\min": { "class": "op" },
+  "\\mintA": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##f5f9e8}{#1}" },
+  "\\mintB": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##edf2df}{#1}" },
+  "\\mintC": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##e0e5cc}{#1}" },
+  "\\minuscolon": { "class": "rel", "macro": "string", "expansion": "\\eqcolon", "inArg": true, "twoTier": true },
+  "\\minuscoloncolon": { "class": "rel", "macro": "string", "expansion": "\\Eqcolon", "inArg": true, "twoTier": true },
+  "\\minuso": { "class": "bin", "macro": "string", "expansion": "\\mathbin{\\html@mathml{{\\mathrlap{\\mathchoice{\\kern{0.145em}}{\\kern{0.145em}}{\\kern{0.1015em}}{\\kern{0.0725em}}\\circ}{-}}}{\\char`\u29B5}}", "inArg": true, "twoTier": true },
+  "\\mod": { "class": "ord", "args": ["math"], "macro": "string", "expansion": "\\allowbreak\\mathchoice{\\mkern18mu}{\\mkern12mu}{\\mkern12mu}{\\mkern12mu}{\\rm mod}\\,\\,#1", "twoTier": true },
+  "\\models": { "class": "rel", "inArg": true, "symbol": true },
+  "\\mp": { "class": "bin", "inArg": true, "symbol": true },
+  "\\mu": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\multimap": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nLeftarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nLeftrightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nRightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nVDash": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nVdash": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nabla": { "class": "textord", "inArg": true, "symbol": true },
+  "\\natnums": { "class": "ord", "macro": "string", "expansion": "\\mathbb{N}", "inArg": true },
+  "\\natural": { "class": "textord", "inArg": true, "symbol": true },
+  "\\ncong": { "class": "rel", "inArg": true, "symbol": true },
+  "\\ne": { "class": "rel", "macro": "string", "expansion": "\\neq", "inArg": true, "twoTier": true },
+  "\\nearrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\neg": { "class": "textord", "inArg": true, "symbol": true },
+  "\\negmedspace": { "class": "spacing", "macro": "string", "expansion": "\\tmspace-{4mu}{.2222em}", "inArg": true, "twoTier": true },
+  "\\negthickspace": { "class": "spacing", "macro": "string", "expansion": "\\tmspace-{5mu}{.277em}", "inArg": true, "twoTier": true },
+  "\\negthinspace": { "class": "spacing", "macro": "string", "expansion": "\\!", "inArg": true, "twoTier": true },
+  "\\neq": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\mathrel{\\not=}}{\\mathrel{\\char`\u2260}}", "inArg": true, "twoTier": true },
+  "\\nexists": { "class": "textord", "inArg": true, "symbol": true },
+  "\\ngeq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\ngeqq": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\@ngeqq}{\u2271}", "inArg": true, "twoTier": true },
+  "\\ngeqslant": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\@ngeqslant}{\u2271}", "inArg": true, "twoTier": true },
+  "\\ngtr": { "class": "rel", "inArg": true, "symbol": true },
+  "\\ni": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nleftarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nleftrightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nleq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nleqq": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\@nleqq}{\u2270}", "inArg": true, "twoTier": true },
+  "\\nleqslant": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\@nleqslant}{\u2270}", "inArg": true, "twoTier": true },
+  "\\nless": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nmid": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nobreak": { "class": "spacing", "inArg": true, "symbol": true },
+  "\\nobreakspace": { "class": "spacing", "inArg": true, "symbol": true },
+  "\\not": { "class": "rel", "macro": "string", "expansion": '\\html@mathml{\\mathrel{\\mathrlap\\@not}\\nobreak}{\\char"338}', "inArg": true, "twoTier": true },
+  "\\notin": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\mathrel{{\\in}\\mathllap{/\\mskip1mu}}}{\\mathrel{\\char`\u2209}}", "inArg": true, "twoTier": true },
+  "\\notni": { "class": "ord", "macro": "string", "expansion": "\\html@mathml{\\not\\ni}{\\mathrel{\\char`\u220C}}", "inArg": true, "twoTier": true },
+  "\\nparallel": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nprec": { "class": "rel", "inArg": true, "symbol": true },
+  "\\npreceq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nrightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nshortmid": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\@nshortmid}{\u2224}", "inArg": true, "twoTier": true },
+  "\\nshortparallel": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\@nshortparallel}{\u2226}", "inArg": true, "twoTier": true },
+  "\\nsim": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nsubseteq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nsubseteqq": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\@nsubseteqq}{\u2288}", "inArg": true, "twoTier": true },
+  "\\nsucc": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nsucceq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nsupseteq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nsupseteqq": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\@nsupseteqq}{\u2289}", "inArg": true, "twoTier": true },
+  "\\ntriangleleft": { "class": "rel", "inArg": true, "symbol": true },
+  "\\ntrianglelefteq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\ntriangleright": { "class": "rel", "inArg": true, "symbol": true },
+  "\\ntrianglerighteq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nu": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\nvDash": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nvdash": { "class": "rel", "inArg": true, "symbol": true },
+  "\\nwarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\odot": { "class": "bin", "inArg": true, "symbol": true },
+  "\\oiiint": { "class": "op", "inArg": true },
+  "\\oiint": { "class": "op", "inArg": true },
+  "\\oint": { "class": "op", "inArg": true },
+  "\\omega": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\omicron": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\ominus": { "class": "bin", "inArg": true, "symbol": true },
+  "\\operatorname": { "class": "op", "args": ["math"], "star": true, "macro": "star", "expansion": "\\@ifstar\\operatornamewithlimits\\operatorname@", "twoTier": true },
+  "\\operatornamewithlimits": { "class": "op", "args": ["math"] },
+  "\\oplus": { "class": "bin", "inArg": true, "symbol": true },
+  "\\orange": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##ffa500}{#1}" },
+  "\\ordinarycolon": { "class": "rel", "macro": "string", "expansion": ":", "inArg": true },
+  "\\origof": { "class": "rel", "inArg": true, "symbol": true },
+  "\\oslash": { "class": "bin", "inArg": true, "symbol": true },
+  "\\otimes": { "class": "bin", "inArg": true, "symbol": true },
+  "\\overbrace": { "class": "ord", "args": ["math"] },
+  "\\overbracket": { "class": "ord", "args": ["math"] },
+  "\\overgroup": { "class": "ord", "args": ["math"] },
+  "\\overleftarrow": { "class": "ord", "args": ["math"] },
+  "\\overleftharpoon": { "class": "ord", "args": ["math"] },
+  "\\overleftrightarrow": { "class": "ord", "args": ["math"] },
+  "\\overline": { "class": "ord", "args": ["math"] },
+  "\\overlinesegment": { "class": "ord", "args": ["math"] },
+  "\\overrightarrow": { "class": "ord", "args": ["math"] },
+  "\\overrightharpoon": { "class": "ord", "args": ["math"] },
+  "\\overset": { "class": "auto", "args": ["math", "math"] },
+  "\\owns": { "class": "rel", "inArg": true, "symbol": true },
+  "\\parallel": { "class": "rel", "inArg": true, "symbol": true },
+  "\\partial": { "class": "textord", "inArg": true, "symbol": true },
+  "\\perp": { "class": "rel", "inArg": true, "symbol": true },
+  "\\phantom": { "class": "ord", "args": ["math"] },
+  "\\phase": { "class": "ord", "args": ["math"] },
+  "\\phi": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\pi": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\pink": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##ff00af}{#1}" },
+  "\\pitchfork": { "class": "rel", "inArg": true, "symbol": true },
+  "\\plim": { "class": "op", "macro": "string", "expansion": "\\DOTSB\\mathop{\\operatorname{plim}}\\limits", "inArg": true, "twoTier": true },
+  "\\plusmn": { "class": "bin", "macro": "string", "expansion": "\\pm", "inArg": true },
+  "\\pm": { "class": "bin", "inArg": true, "symbol": true },
+  "\\pmb": { "class": "ord", "args": ["math"] },
+  "\\pmod": { "class": "ord", "args": ["math"], "macro": "string", "expansion": "\\pod{{\\rm mod}\\mkern6mu#1}", "twoTier": true },
+  "\\pod": { "class": "ord", "args": ["math"], "macro": "string", "expansion": "\\allowbreak\\mathchoice{\\mkern18mu}{\\mkern8mu}{\\mkern8mu}{\\mkern8mu}(#1)", "twoTier": true },
+  "\\pounds": { "class": "textord", "inArg": true, "symbol": true },
+  "\\prec": { "class": "rel", "inArg": true, "symbol": true },
+  "\\precapprox": { "class": "rel", "inArg": true, "symbol": true },
+  "\\preccurlyeq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\preceq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\precnapprox": { "class": "rel", "inArg": true, "symbol": true },
+  "\\precneqq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\precnsim": { "class": "rel", "inArg": true, "symbol": true },
+  "\\precsim": { "class": "rel", "inArg": true, "symbol": true },
+  "\\prime": { "class": "textord", "inArg": true, "symbol": true },
+  "\\prod": { "class": "op" },
+  "\\projlim": { "class": "op", "macro": "string", "expansion": "\\DOTSB\\operatorname*{proj\\,lim}", "inArg": true, "twoTier": true },
+  "\\propto": { "class": "rel", "inArg": true, "symbol": true },
+  "\\psi": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\purple": { "class": "auto", "args": ["math", "math", "math", "math", "math", "math", "math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##9d38bd}{#1}" },
+  "\\purpleA": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##ddd7ff}{#1}" },
+  "\\purpleB": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##c6b9fc}{#1}" },
+  "\\purpleC": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##aa87ff}{#1}" },
+  "\\purpleD": { "class": "auto", "args": ["math", "math", "math", "math", "math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##7854ab}{#1}" },
+  "\\purpleE": { "class": "auto", "args": ["math", "math", "math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##543b78}{#1}" },
+  "\\qquad": { "class": "spacing", "macro": "string", "expansion": "\\hskip2em\\relax", "inArg": true, "twoTier": true },
+  "\\quad": { "class": "spacing", "macro": "string", "expansion": "\\hskip1em\\relax", "inArg": true, "twoTier": true },
+  "\\r": { "class": "ord", "args": ["delim"] },
+  "\\rArr": { "class": "rel", "macro": "string", "expansion": "\\Rightarrow", "inArg": true },
+  "\\rBrace": { "class": "close", "macro": "string", "expansion": "\\html@mathml{\\mathclose{]\\mkern-3.2mu\\}}}{\\mathclose{\\char`\u2984}}", "inArg": true, "twoTier": true },
+  "\\rVert": { "class": "close", "inArg": true, "symbol": true },
+  "\\rang": { "class": "close", "macro": "string", "expansion": "\\rangle", "inArg": true },
+  "\\rangle": { "class": "close", "inArg": true, "symbol": true },
+  "\\rarr": { "class": "rel", "macro": "string", "expansion": "\\rightarrow", "inArg": true },
+  "\\ratio": { "class": "rel", "macro": "string", "expansion": "\\vcentcolon", "inArg": true },
+  "\\rbrace": { "class": "close", "inArg": true, "symbol": true },
+  "\\rbrack": { "class": "close", "inArg": true, "symbol": true },
+  "\\rceil": { "class": "close", "inArg": true, "symbol": true },
+  "\\real": { "class": "textord", "macro": "string", "expansion": "\\Re", "inArg": true },
+  "\\reals": { "class": "ord", "macro": "string", "expansion": "\\mathbb{R}", "inArg": true },
+  "\\red": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##df0030}{#1}" },
+  "\\redA": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##fca9a9}{#1}" },
+  "\\redB": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##ff8482}{#1}" },
+  "\\redC": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##f9685d}{#1}" },
+  "\\redD": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##e84d39}{#1}" },
+  "\\redE": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##bc2612}{#1}" },
+  "\\restriction": { "class": "rel", "inArg": true, "symbol": true },
+  "\\rfloor": { "class": "close", "inArg": true, "symbol": true },
+  "\\rgroup": { "class": "close", "inArg": true, "symbol": true },
+  "\\rhd": { "class": "bin", "inArg": true, "symbol": true },
+  "\\rho": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\right": { "class": "inner", "args": ["delim"], "pair": true },
+  "\\rightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\rightarrowtail": { "class": "rel", "inArg": true, "symbol": true },
+  "\\rightharpoondown": { "class": "rel", "inArg": true, "symbol": true },
+  "\\rightharpoonup": { "class": "rel", "inArg": true, "symbol": true },
+  "\\rightleftarrows": { "class": "rel", "inArg": true, "symbol": true },
+  "\\rightleftharpoons": { "class": "rel", "inArg": true, "symbol": true },
+  "\\rightrightarrows": { "class": "rel", "inArg": true, "symbol": true },
+  "\\rightsquigarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\rightthreetimes": { "class": "bin", "inArg": true, "symbol": true },
+  "\\risingdotseq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\rlap": { "class": "ord", "args": ["text"], "macro": "string", "expansion": "\\mathrlap{\\textrm{#1}}" },
+  "\\rmoustache": { "class": "close", "inArg": true, "symbol": true },
+  "\\rparen": { "class": "close", "inArg": true, "symbol": true },
+  "\\rrbracket": { "class": "close", "macro": "string", "expansion": "\\html@mathml{\\mathclose{]\\mkern-3.2mu]}}{\\mathclose{\\char`\u27E7}}", "inArg": true, "twoTier": true },
+  "\\rtimes": { "class": "bin", "inArg": true, "symbol": true },
+  "\\rvert": { "class": "close", "inArg": true, "symbol": true },
+  "\\sdot": { "class": "bin", "macro": "string", "expansion": "\\cdot", "inArg": true },
+  "\\searrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\sec": { "class": "op" },
+  "\\sect": { "class": "textord", "macro": "string", "expansion": "\\S", "inArg": true },
+  "\\set": { "class": "ord", "args": ["math"], "macro": "string", "expansion": "\\bra@set{\\{\\,}{\\mid}{}{\\,\\}}", "opaque": true, "twoTier": true },
+  "\\setminus": { "class": "bin", "inArg": true, "symbol": true },
+  "\\sh": { "class": "op" },
+  "\\sharp": { "class": "textord", "inArg": true, "symbol": true },
+  "\\shortmid": { "class": "rel", "inArg": true, "symbol": true },
+  "\\shortparallel": { "class": "rel", "inArg": true, "symbol": true },
+  "\\sigma": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\sim": { "class": "rel", "inArg": true, "symbol": true },
+  "\\simcolon": { "class": "rel", "macro": "string", "expansion": "\\mathrel{\\sim\\mathrel{\\mkern-1.2mu}\\vcentcolon}", "inArg": true, "twoTier": true },
+  "\\simcoloncolon": { "class": "rel", "macro": "string", "expansion": "\\mathrel{\\sim\\mathrel{\\mkern-1.2mu}\\dblcolon}", "inArg": true, "twoTier": true },
+  "\\simeq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\sin": { "class": "op" },
+  "\\sinh": { "class": "op" },
+  "\\smallfrown": { "class": "rel", "inArg": true, "symbol": true },
+  "\\smallint": { "class": "op" },
+  "\\smallsetminus": { "class": "bin", "inArg": true, "symbol": true },
+  "\\smallsmile": { "class": "rel", "inArg": true, "symbol": true },
+  "\\smash": { "class": "ord", "args": ["math"], "opt": ["math"] },
+  "\\smile": { "class": "rel", "inArg": true, "symbol": true },
+  "\\sout": { "class": "ord", "args": ["math"] },
+  "\\space": { "class": "spacing", "inArg": true, "symbol": true },
+  "\\spades": { "class": "textord", "macro": "string", "expansion": "\\spadesuit", "inArg": true },
+  "\\spadesuit": { "class": "textord", "inArg": true, "symbol": true },
+  "\\sphericalangle": { "class": "textord", "inArg": true, "symbol": true },
+  "\\sqcap": { "class": "bin", "inArg": true, "symbol": true },
+  "\\sqcup": { "class": "bin", "inArg": true, "symbol": true },
+  "\\sqrt": { "class": "ord", "args": ["math"], "opt": ["math"], "chunk": true },
+  "\\sqsubset": { "class": "rel", "inArg": true, "symbol": true },
+  "\\sqsubseteq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\sqsupset": { "class": "rel", "inArg": true, "symbol": true },
+  "\\sqsupseteq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\square": { "class": "textord", "inArg": true, "symbol": true },
+  "\\stackrel": { "class": "rel", "args": ["math", "math"] },
+  "\\star": { "class": "bin", "inArg": true, "symbol": true },
+  "\\sub": { "class": "rel", "macro": "string", "expansion": "\\subset", "inArg": true },
+  "\\sube": { "class": "rel", "macro": "string", "expansion": "\\subseteq", "inArg": true },
+  "\\subset": { "class": "rel", "inArg": true, "symbol": true },
+  "\\subseteq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\subseteqq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\subsetneq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\subsetneqq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\succ": { "class": "rel", "inArg": true, "symbol": true },
+  "\\succapprox": { "class": "rel", "inArg": true, "symbol": true },
+  "\\succcurlyeq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\succeq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\succnapprox": { "class": "rel", "inArg": true, "symbol": true },
+  "\\succneqq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\succnsim": { "class": "rel", "inArg": true, "symbol": true },
+  "\\succsim": { "class": "rel", "inArg": true, "symbol": true },
+  "\\sum": { "class": "op" },
+  "\\sup": { "class": "op" },
+  "\\supe": { "class": "rel", "macro": "string", "expansion": "\\supseteq", "inArg": true },
+  "\\supset": { "class": "rel", "inArg": true, "symbol": true },
+  "\\supseteq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\supseteqq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\supsetneq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\supsetneqq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\surd": { "class": "textord", "inArg": true, "symbol": true },
+  "\\swarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\tan": { "class": "op" },
+  "\\tanh": { "class": "op" },
+  "\\tau": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\tbinom": { "class": "ord", "args": ["math", "math"], "chunk": true, "inArg": true },
+  "\\tealA": { "class": "auto", "args": ["math", "math", "math", "math", "math", "math", "math", "math", "color"], "macro": "string", "expansion": "\\textcolor{##94fff5}{#1}" },
+  "\\tealB": { "class": "auto", "args": ["math", "color"], "macro": "string", "expansion": "\\textcolor{##26edd5}{#1}" },
+  "\\tealC": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##01d1c1}{#1}" },
+  "\\tealD": { "class": "auto", "args": ["math"], "macro": "string", "expansion": "\\textcolor{##01a995}{#1}" },
+  "\\tealE": { "class": "auto", "args": ["math", "color"], "macro": "string", "expansion": "\\textcolor{##208170}{#1}" },
+  "\\text": { "class": "ord", "args": ["text"], "inArg": true },
+  "\\textbf": { "class": "ord", "args": ["text"], "inArg": true },
+  "\\textcircled": { "class": "ord", "args": ["delim"] },
+  "\\textcolor": { "class": "auto", "args": ["color", "math"] },
+  "\\textcopyright": { "class": "ord", "macro": "string", "expansion": "\\html@mathml{\\textcircled{c}}{\\char`\xA9}", "inArg": true, "twoTier": true },
+  "\\textit": { "class": "ord", "args": ["text"], "inArg": true },
+  "\\textmd": { "class": "ord", "args": ["text"], "inArg": true },
+  "\\textnormal": { "class": "ord", "args": ["text"], "inArg": true },
+  "\\textregistered": { "class": "ord", "macro": "string", "expansion": "\\html@mathml{\\textcircled{\\scriptsize R}}{\\char`\xAE}", "inArg": true, "twoTier": true },
+  "\\textrm": { "class": "ord", "args": ["text"], "inArg": true },
+  "\\textsf": { "class": "ord", "args": ["text"], "inArg": true },
+  "\\texttt": { "class": "ord", "args": ["text"], "inArg": true },
+  "\\textup": { "class": "ord", "args": ["text"], "inArg": true },
+  "\\tfrac": { "class": "ord", "args": ["math", "math"], "chunk": true, "inArg": true },
+  "\\tg": { "class": "op" },
+  "\\th": { "class": "op" },
+  "\\therefore": { "class": "rel", "inArg": true, "symbol": true },
+  "\\theta": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\thetasym": { "class": "mathord", "macro": "string", "expansion": "\\vartheta", "inArg": true },
+  "\\thickapprox": { "class": "rel", "inArg": true, "symbol": true },
+  "\\thicksim": { "class": "rel", "inArg": true, "symbol": true },
+  "\\thickspace": { "class": "spacing", "macro": "string", "expansion": "\\;", "inArg": true, "twoTier": true },
+  "\\thinspace": { "class": "spacing", "macro": "string", "expansion": "\\,", "inArg": true, "twoTier": true },
+  "\\tilde": { "class": "ord", "args": ["math"] },
+  "\\times": { "class": "bin", "inArg": true, "symbol": true },
+  "\\to": { "class": "rel", "inArg": true, "symbol": true },
+  "\\top": { "class": "textord", "inArg": true, "symbol": true },
+  "\\triangle": { "class": "textord", "inArg": true, "symbol": true },
+  "\\triangledown": { "class": "textord", "inArg": true, "symbol": true },
+  "\\triangleleft": { "class": "bin", "inArg": true, "symbol": true },
+  "\\trianglelefteq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\triangleq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\triangleright": { "class": "bin", "inArg": true, "symbol": true },
+  "\\trianglerighteq": { "class": "rel", "inArg": true, "symbol": true },
+  "\\twoheadleftarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\twoheadrightarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\u": { "class": "ord", "args": ["delim"] },
+  "\\uArr": { "class": "rel", "macro": "string", "expansion": "\\Uparrow", "inArg": true },
+  "\\uarr": { "class": "rel", "macro": "string", "expansion": "\\uparrow", "inArg": true },
+  "\\ulcorner": { "class": "open", "macro": "string", "expansion": '\\html@mathml{\\@ulcorner}{\\mathop{\\char"231c}}', "inArg": true, "twoTier": true },
+  "\\underbar": { "class": "ord", "args": ["text"], "macro": "string", "expansion": "\\underline{\\text{#1}}" },
+  "\\underbrace": { "class": "ord", "args": ["math"] },
+  "\\underbracket": { "class": "ord", "args": ["math"] },
+  "\\undergroup": { "class": "ord", "args": ["math"] },
+  "\\underleftarrow": { "class": "ord", "args": ["math"] },
+  "\\underleftrightarrow": { "class": "ord", "args": ["math"] },
+  "\\underline": { "class": "ord", "args": ["math"] },
+  "\\underlinesegment": { "class": "ord", "args": ["math"] },
+  "\\underrightarrow": { "class": "ord", "args": ["math"] },
+  "\\underset": { "class": "auto", "args": ["math", "math"] },
+  "\\unlhd": { "class": "bin", "inArg": true, "symbol": true },
+  "\\unrhd": { "class": "bin", "inArg": true, "symbol": true },
+  "\\uparrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\updownarrow": { "class": "rel", "inArg": true, "symbol": true },
+  "\\upharpoonleft": { "class": "rel", "inArg": true, "symbol": true },
+  "\\upharpoonright": { "class": "rel", "inArg": true, "symbol": true },
+  "\\uplus": { "class": "bin", "inArg": true, "symbol": true },
+  "\\upsilon": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\upuparrows": { "class": "rel", "inArg": true, "symbol": true },
+  "\\urcorner": { "class": "close", "macro": "string", "expansion": '\\html@mathml{\\@urcorner}{\\mathop{\\char"231d}}', "inArg": true, "twoTier": true },
+  "\\utilde": { "class": "ord", "args": ["math"] },
+  "\\v": { "class": "ord", "args": ["delim"] },
+  "\\vDash": { "class": "rel", "inArg": true, "symbol": true },
+  "\\varDelta": { "class": "ord", "macro": "string", "expansion": "\\mathit{\\Delta}", "inArg": true },
+  "\\varGamma": { "class": "ord", "macro": "string", "expansion": "\\mathit{\\Gamma}", "inArg": true },
+  "\\varLambda": { "class": "ord", "macro": "string", "expansion": "\\mathit{\\Lambda}", "inArg": true },
+  "\\varOmega": { "class": "ord", "macro": "string", "expansion": "\\mathit{\\Omega}", "inArg": true },
+  "\\varPhi": { "class": "ord", "macro": "string", "expansion": "\\mathit{\\Phi}", "inArg": true },
+  "\\varPi": { "class": "ord", "macro": "string", "expansion": "\\mathit{\\Pi}", "inArg": true },
+  "\\varPsi": { "class": "ord", "macro": "string", "expansion": "\\mathit{\\Psi}", "inArg": true },
+  "\\varSigma": { "class": "ord", "macro": "string", "expansion": "\\mathit{\\Sigma}", "inArg": true },
+  "\\varTheta": { "class": "ord", "macro": "string", "expansion": "\\mathit{\\Theta}", "inArg": true },
+  "\\varUpsilon": { "class": "ord", "macro": "string", "expansion": "\\mathit{\\Upsilon}", "inArg": true },
+  "\\varXi": { "class": "ord", "macro": "string", "expansion": "\\mathit{\\Xi}", "inArg": true },
+  "\\varepsilon": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\varinjlim": { "class": "op", "macro": "string", "expansion": "\\DOTSB\\operatorname*{\\underrightarrow{lim}}", "inArg": true, "twoTier": true },
+  "\\varkappa": { "class": "textord", "inArg": true, "symbol": true },
+  "\\varliminf": { "class": "op", "macro": "string", "expansion": "\\DOTSB\\operatorname*{\\underline{lim}}", "inArg": true, "twoTier": true },
+  "\\varlimsup": { "class": "op", "macro": "string", "expansion": "\\DOTSB\\operatorname*{\\overline{lim}}", "inArg": true, "twoTier": true },
+  "\\varnothing": { "class": "textord", "inArg": true, "symbol": true },
+  "\\varphi": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\varpi": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\varprojlim": { "class": "op", "macro": "string", "expansion": "\\DOTSB\\operatorname*{\\underleftarrow{lim}}", "inArg": true, "twoTier": true },
+  "\\varpropto": { "class": "rel", "inArg": true, "symbol": true },
+  "\\varrho": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\varsigma": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\varsubsetneq": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\@varsubsetneq}{\u228A}", "inArg": true, "twoTier": true },
+  "\\varsubsetneqq": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\@varsubsetneqq}{\u2ACB}", "inArg": true, "twoTier": true },
+  "\\varsupsetneq": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\@varsupsetneq}{\u228B}", "inArg": true, "twoTier": true },
+  "\\varsupsetneqq": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\@varsupsetneqq}{\u2ACC}", "inArg": true, "twoTier": true },
+  "\\vartheta": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\vartriangle": { "class": "rel", "inArg": true, "symbol": true },
+  "\\vartriangleleft": { "class": "rel", "inArg": true, "symbol": true },
+  "\\vartriangleright": { "class": "rel", "inArg": true, "symbol": true },
+  "\\varvdots": { "class": "textord", "inArg": true, "symbol": true },
+  "\\vcentcolon": { "class": "rel", "macro": "string", "expansion": "\\mathrel{\\mathop\\ordinarycolon}", "inArg": true },
+  "\\vcenter": { "class": "ord", "args": ["math"] },
+  "\\vdash": { "class": "rel", "inArg": true, "symbol": true },
+  "\\vdots": { "class": "ord", "macro": "string", "expansion": "{\\varvdots\\rule{0pt}{15pt}}", "inArg": true, "twoTier": true },
+  "\\vec": { "class": "ord", "args": ["math"] },
+  "\\vee": { "class": "bin", "inArg": true, "symbol": true },
+  "\\veebar": { "class": "bin", "inArg": true, "symbol": true },
+  "\\vert": { "class": "textord", "inArg": true, "symbol": true },
+  "\\vphantom": { "class": "ord", "args": ["math"] },
+  "\\wedge": { "class": "bin", "inArg": true, "symbol": true },
+  "\\weierp": { "class": "textord", "macro": "string", "expansion": "\\wp", "inArg": true },
+  "\\widecheck": { "class": "ord", "args": ["math"] },
+  "\\widehat": { "class": "ord", "args": ["math"] },
+  "\\widetilde": { "class": "ord", "args": ["math"] },
+  "\\wp": { "class": "textord", "inArg": true, "symbol": true },
+  "\\wr": { "class": "bin", "inArg": true, "symbol": true },
+  "\\xLeftarrow": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xLeftrightarrow": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xRightarrow": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xcancel": { "class": "ord", "args": ["math"] },
+  "\\xhookleftarrow": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xhookrightarrow": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xi": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\xleftarrow": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xleftequilibrium": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xleftharpoondown": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xleftharpoonup": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xleftrightarrow": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xleftrightharpoons": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xlongequal": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xmapsto": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xrightarrow": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xrightequilibrium": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xrightharpoondown": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xrightharpoonup": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xrightleftarrows": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xrightleftharpoons": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xtofrom": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xtwoheadleftarrow": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\xtwoheadrightarrow": { "class": "rel", "args": ["math"], "opt": ["math"] },
+  "\\yen": { "class": "textord", "inArg": true, "symbol": true },
+  "\\zeta": { "class": "mathord", "inArg": true, "symbol": true },
+  "\\{": { "class": "open", "inArg": true, "symbol": true },
+  "\\|": { "class": "textord", "inArg": true, "symbol": true },
+  "\\}": { "class": "close", "inArg": true, "symbol": true },
+  "\\~": { "class": "ord", "args": ["delim"] }
+};
+var LATEX_CHAR_MACROS = {
+  "~": { "class": "spacing", "macro": "string", "expansion": "\\nobreakspace", "inArg": true },
+  "\xA9": { "class": "spacing", "macro": "string", "expansion": "\\copyright", "inArg": true, "twoTier": true },
+  "\xAE": { "class": "ord", "macro": "string", "expansion": "\\textregistered", "inArg": true, "twoTier": true },
+  "\u203C": { "class": "close", "macro": "string", "expansion": "\\mathclose{!\\mkern-0.8mu!}", "inArg": true, "twoTier": true },
+  "\u210B": { "class": "ord", "macro": "string", "expansion": "\\mathscr{H}", "inArg": true },
+  "\u210C": { "class": "ord", "macro": "string", "expansion": "\\mathfrak{H}", "inArg": true },
+  "\u2110": { "class": "ord", "macro": "string", "expansion": "\\mathscr{I}", "inArg": true },
+  "\u2112": { "class": "ord", "macro": "string", "expansion": "\\mathscr{L}", "inArg": true },
+  "\u211B": { "class": "ord", "macro": "string", "expansion": "\\mathscr{R}", "inArg": true },
+  "\u2128": { "class": "ord", "macro": "string", "expansion": "\\mathfrak{Z}", "inArg": true },
+  "\u212C": { "class": "ord", "macro": "string", "expansion": "\\mathscr{B}", "inArg": true },
+  "\u212D": { "class": "ord", "macro": "string", "expansion": "\\mathfrak{C}", "inArg": true },
+  "\u2130": { "class": "ord", "macro": "string", "expansion": "\\mathscr{E}", "inArg": true },
+  "\u2131": { "class": "ord", "macro": "string", "expansion": "\\mathscr{F}", "inArg": true },
+  "\u2133": { "class": "ord", "macro": "string", "expansion": "\\mathscr{M}", "inArg": true },
+  "\u2209": { "class": "rel", "macro": "string", "expansion": "\\notin", "inArg": true, "twoTier": true },
+  "\u220C": { "class": "ord", "macro": "string", "expansion": "\\notni", "inArg": true, "twoTier": true },
+  "\u220F": { "class": "op" },
+  "\u2210": { "class": "op" },
+  "\u2211": { "class": "op" },
+  "\u222B": { "class": "op", "inArg": true },
+  "\u222C": { "class": "op", "inArg": true },
+  "\u222D": { "class": "op", "inArg": true },
+  "\u222E": { "class": "op", "inArg": true },
+  "\u222F": { "class": "op", "inArg": true },
+  "\u2230": { "class": "op", "inArg": true },
+  "\u2237": { "class": "rel", "macro": "string", "expansion": "\\dblcolon", "inArg": true, "twoTier": true },
+  "\u2239": { "class": "rel", "macro": "string", "expansion": "\\eqcolon", "inArg": true, "twoTier": true },
+  "\u2254": { "class": "rel", "macro": "string", "expansion": "\\coloneqq", "inArg": true, "twoTier": true },
+  "\u2255": { "class": "rel", "macro": "string", "expansion": "\\eqqcolon", "inArg": true, "twoTier": true },
+  "\u2258": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\mathrel{=\\kern{-1em}\\raisebox{0.4em}{$\\scriptsize\\frown$}}}{\\mathrel{\\char`\u2258}}", "inArg": true, "twoTier": true },
+  "\u2259": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\stackrel{\\tiny\\wedge}{=}}{\\mathrel{\\char`\u2258}}", "inArg": true, "twoTier": true },
+  "\u225A": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\stackrel{\\tiny\\vee}{=}}{\\mathrel{\\char`\u225A}}", "inArg": true, "twoTier": true },
+  "\u225B": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\stackrel{\\scriptsize\\star}{=}}{\\mathrel{\\char`\u225B}}", "inArg": true, "twoTier": true },
+  "\u225D": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\stackrel{\\tiny\\mathrm{def}}{=}}{\\mathrel{\\char`\u225D}}", "inArg": true, "twoTier": true },
+  "\u225E": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\stackrel{\\tiny\\mathrm{m}}{=}}{\\mathrel{\\char`\u225E}}", "inArg": true, "twoTier": true },
+  "\u225F": { "class": "rel", "macro": "string", "expansion": "\\html@mathml{\\stackrel{\\tiny?}{=}}{\\mathrel{\\char`\u225F}}", "inArg": true, "twoTier": true },
+  "\u2260": { "class": "rel", "macro": "string", "expansion": "\\neq", "inArg": true, "twoTier": true },
+  "\u22C0": { "class": "op" },
+  "\u22C1": { "class": "op" },
+  "\u22C2": { "class": "op" },
+  "\u22C3": { "class": "op" },
+  "\u22EE": { "class": "ord", "macro": "string", "expansion": "\\vdots", "inArg": true, "twoTier": true },
+  "\u231C": { "class": "open", "macro": "string", "expansion": "\\ulcorner", "inArg": true, "twoTier": true },
+  "\u231D": { "class": "close", "macro": "string", "expansion": "\\urcorner", "inArg": true, "twoTier": true },
+  "\u231E": { "class": "open", "macro": "string", "expansion": "\\llcorner", "inArg": true, "twoTier": true },
+  "\u231F": { "class": "close", "macro": "string", "expansion": "\\lrcorner", "inArg": true, "twoTier": true },
+  "\u27C2": { "class": "rel", "macro": "string", "expansion": "\\perp", "inArg": true },
+  "\u27E6": { "class": "open", "macro": "string", "expansion": "\\llbracket", "inArg": true, "twoTier": true },
+  "\u27E7": { "class": "close", "macro": "string", "expansion": "\\rrbracket", "inArg": true, "twoTier": true },
+  "\u2983": { "class": "open", "macro": "string", "expansion": "\\lBrace", "inArg": true, "twoTier": true },
+  "\u2984": { "class": "close", "macro": "string", "expansion": "\\rBrace", "inArg": true, "twoTier": true },
+  "\u29B5": { "class": "bin", "macro": "string", "expansion": "\\minuso", "inArg": true, "twoTier": true },
+  "\u2A00": { "class": "op" },
+  "\u2A01": { "class": "op" },
+  "\u2A02": { "class": "op" },
+  "\u2A04": { "class": "op" },
+  "\u2A06": { "class": "op" },
+  "\u2A74": { "class": "rel", "macro": "string", "expansion": "\\Coloneqq", "inArg": true, "twoTier": true }
+};
+var LATEX_MATH_CHARS = {
+  "!": "close",
+  '"': "textord",
+  "(": "open",
+  ")": "close",
+  "*": "bin",
+  "+": "bin",
+  ",": "punct",
+  "-": "bin",
+  ".": "textord",
+  "/": "textord",
+  "0": "textord",
+  "1": "textord",
+  "2": "textord",
+  "3": "textord",
+  "4": "textord",
+  "5": "textord",
+  "6": "textord",
+  "7": "textord",
+  "8": "textord",
+  "9": "textord",
+  ":": "rel",
+  ";": "punct",
+  "<": "rel",
+  "=": "rel",
+  ">": "rel",
+  "?": "close",
+  "@": "textord",
+  "A": "mathord",
+  "B": "mathord",
+  "C": "mathord",
+  "D": "mathord",
+  "E": "mathord",
+  "F": "mathord",
+  "G": "mathord",
+  "H": "mathord",
+  "I": "mathord",
+  "J": "mathord",
+  "K": "mathord",
+  "L": "mathord",
+  "M": "mathord",
+  "N": "mathord",
+  "O": "mathord",
+  "P": "mathord",
+  "Q": "mathord",
+  "R": "mathord",
+  "S": "mathord",
+  "T": "mathord",
+  "U": "mathord",
+  "V": "mathord",
+  "W": "mathord",
+  "X": "mathord",
+  "Y": "mathord",
+  "Z": "mathord",
+  "[": "open",
+  "]": "close",
+  "`": "textord",
+  "a": "mathord",
+  "b": "mathord",
+  "c": "mathord",
+  "d": "mathord",
+  "e": "mathord",
+  "f": "mathord",
+  "g": "mathord",
+  "h": "mathord",
+  "i": "mathord",
+  "j": "mathord",
+  "k": "mathord",
+  "l": "mathord",
+  "m": "mathord",
+  "n": "mathord",
+  "o": "mathord",
+  "p": "mathord",
+  "q": "mathord",
+  "r": "mathord",
+  "s": "mathord",
+  "t": "mathord",
+  "u": "mathord",
+  "v": "mathord",
+  "w": "mathord",
+  "x": "mathord",
+  "y": "mathord",
+  "z": "mathord",
+  "|": "textord",
+  "\xA3": "textord",
+  "\xA5": "textord",
+  "\xA7": "textord",
+  "\xAC": "textord",
+  "\xB0": "textord",
+  "\xB1": "bin",
+  "\xB6": "textord",
+  "\xB7": "punct",
+  "\xD0": "mathord",
+  "\xD7": "bin",
+  "\xDE": "mathord",
+  "\xF0": "textord",
+  "\xF7": "bin",
+  "\xFE": "mathord",
+  "\u0131": "textord",
+  "\u0237": "textord",
+  "\u0391": "textord",
+  "\u0392": "textord",
+  "\u0393": "textord",
+  "\u0394": "textord",
+  "\u0395": "textord",
+  "\u0396": "textord",
+  "\u0397": "textord",
+  "\u0398": "textord",
+  "\u0399": "textord",
+  "\u039A": "textord",
+  "\u039B": "textord",
+  "\u039C": "textord",
+  "\u039D": "textord",
+  "\u039E": "textord",
+  "\u039F": "textord",
+  "\u03A0": "textord",
+  "\u03A1": "textord",
+  "\u03A3": "textord",
+  "\u03A4": "textord",
+  "\u03A5": "textord",
+  "\u03A6": "textord",
+  "\u03A7": "textord",
+  "\u03A8": "textord",
+  "\u03A9": "textord",
+  "\u03B1": "mathord",
+  "\u03B2": "mathord",
+  "\u03B3": "mathord",
+  "\u03B4": "mathord",
+  "\u03B5": "mathord",
+  "\u03B6": "mathord",
+  "\u03B7": "mathord",
+  "\u03B8": "mathord",
+  "\u03B9": "mathord",
+  "\u03BA": "mathord",
+  "\u03BB": "mathord",
+  "\u03BC": "mathord",
+  "\u03BD": "mathord",
+  "\u03BE": "mathord",
+  "\u03BF": "mathord",
+  "\u03C0": "mathord",
+  "\u03C1": "mathord",
+  "\u03C2": "mathord",
+  "\u03C3": "mathord",
+  "\u03C4": "mathord",
+  "\u03C5": "mathord",
+  "\u03C6": "mathord",
+  "\u03C7": "mathord",
+  "\u03C8": "mathord",
+  "\u03C9": "mathord",
+  "\u03D1": "mathord",
+  "\u03D5": "mathord",
+  "\u03D6": "mathord",
+  "\u03DD": "textord",
+  "\u03F1": "mathord",
+  "\u03F5": "mathord",
+  "\u2026": "inner",
+  "\u2102": "textord",
+  "\u210D": "textord",
+  "\u210E": "mathord",
+  "\u210F": "textord",
+  "\u2111": "textord",
+  "\u2113": "textord",
+  "\u2115": "textord",
+  "\u2118": "textord",
+  "\u2119": "textord",
+  "\u211A": "textord",
+  "\u211C": "textord",
+  "\u211D": "textord",
+  "\u2124": "textord",
+  "\u2132": "textord",
+  "\u2135": "textord",
+  "\u2136": "textord",
+  "\u2137": "textord",
+  "\u2138": "textord",
+  "\u2141": "textord",
+  "\u2190": "rel",
+  "\u2191": "rel",
+  "\u2192": "rel",
+  "\u2193": "rel",
+  "\u2194": "rel",
+  "\u2195": "rel",
+  "\u2196": "rel",
+  "\u2197": "rel",
+  "\u2198": "rel",
+  "\u2199": "rel",
+  "\u219A": "rel",
+  "\u219B": "rel",
+  "\u219E": "rel",
+  "\u21A0": "rel",
+  "\u21A2": "rel",
+  "\u21A3": "rel",
+  "\u21A6": "rel",
+  "\u21A9": "rel",
+  "\u21AA": "rel",
+  "\u21AB": "rel",
+  "\u21AC": "rel",
+  "\u21AD": "rel",
+  "\u21AE": "rel",
+  "\u21B0": "rel",
+  "\u21B1": "rel",
+  "\u21B6": "rel",
+  "\u21B7": "rel",
+  "\u21BA": "rel",
+  "\u21BB": "rel",
+  "\u21BC": "rel",
+  "\u21BD": "rel",
+  "\u21BE": "rel",
+  "\u21BF": "rel",
+  "\u21C0": "rel",
+  "\u21C1": "rel",
+  "\u21C2": "rel",
+  "\u21C3": "rel",
+  "\u21C4": "rel",
+  "\u21C6": "rel",
+  "\u21C7": "rel",
+  "\u21C8": "rel",
+  "\u21C9": "rel",
+  "\u21CA": "rel",
+  "\u21CB": "rel",
+  "\u21CC": "rel",
+  "\u21CD": "rel",
+  "\u21CE": "rel",
+  "\u21CF": "rel",
+  "\u21D0": "rel",
+  "\u21D1": "rel",
+  "\u21D2": "rel",
+  "\u21D3": "rel",
+  "\u21D4": "rel",
+  "\u21D5": "rel",
+  "\u21DA": "rel",
+  "\u21DB": "rel",
+  "\u21DD": "rel",
+  "\u21E0": "rel",
+  "\u21E2": "rel",
+  "\u2200": "textord",
+  "\u2201": "textord",
+  "\u2202": "textord",
+  "\u2203": "textord",
+  "\u2207": "textord",
+  "\u2208": "rel",
+  "\u220B": "rel",
+  "\u2212": "bin",
+  "\u2213": "bin",
+  "\u2214": "bin",
+  "\u2216": "bin",
+  "\u2217": "bin",
+  "\u2218": "bin",
+  "\u2219": "bin",
+  "\u221D": "rel",
+  "\u221E": "textord",
+  "\u2220": "textord",
+  "\u2221": "textord",
+  "\u2222": "textord",
+  "\u2223": "rel",
+  "\u2224": "rel",
+  "\u2226": "rel",
+  "\u2227": "bin",
+  "\u2228": "bin",
+  "\u2229": "bin",
+  "\u222A": "bin",
+  "\u2234": "rel",
+  "\u2235": "rel",
+  "\u223C": "rel",
+  "\u223D": "rel",
+  "\u2240": "bin",
+  "\u2241": "rel",
+  "\u2242": "rel",
+  "\u2243": "rel",
+  "\u2245": "rel",
+  "\u2246": "rel",
+  "\u2248": "rel",
+  "\u224A": "rel",
+  "\u224D": "rel",
+  "\u224E": "rel",
+  "\u224F": "rel",
+  "\u2250": "rel",
+  "\u2251": "rel",
+  "\u2252": "rel",
+  "\u2253": "rel",
+  "\u2256": "rel",
+  "\u2257": "rel",
+  "\u225C": "rel",
+  "\u2261": "rel",
+  "\u2264": "rel",
+  "\u2265": "rel",
+  "\u2266": "rel",
+  "\u2267": "rel",
+  "\u2268": "rel",
+  "\u2269": "rel",
+  "\u226A": "rel",
+  "\u226B": "rel",
+  "\u226C": "rel",
+  "\u226E": "rel",
+  "\u226F": "rel",
+  "\u2270": "rel",
+  "\u2271": "rel",
+  "\u2272": "rel",
+  "\u2273": "rel",
+  "\u2276": "rel",
+  "\u2277": "rel",
+  "\u227A": "rel",
+  "\u227B": "rel",
+  "\u227C": "rel",
+  "\u227D": "rel",
+  "\u227E": "rel",
+  "\u227F": "rel",
+  "\u2280": "rel",
+  "\u2281": "rel",
+  "\u2282": "rel",
+  "\u2283": "rel",
+  "\u2286": "rel",
+  "\u2287": "rel",
+  "\u2288": "rel",
+  "\u2289": "rel",
+  "\u228A": "rel",
+  "\u228B": "rel",
+  "\u228E": "bin",
+  "\u228F": "rel",
+  "\u2290": "rel",
+  "\u2291": "rel",
+  "\u2292": "rel",
+  "\u2293": "bin",
+  "\u2294": "bin",
+  "\u2295": "bin",
+  "\u2296": "bin",
+  "\u2297": "bin",
+  "\u2298": "bin",
+  "\u2299": "bin",
+  "\u229A": "bin",
+  "\u229B": "bin",
+  "\u229D": "bin",
+  "\u229E": "bin",
+  "\u229F": "bin",
+  "\u22A0": "bin",
+  "\u22A1": "bin",
+  "\u22A2": "rel",
+  "\u22A3": "rel",
+  "\u22A8": "rel",
+  "\u22A9": "rel",
+  "\u22AA": "rel",
+  "\u22AC": "rel",
+  "\u22AD": "rel",
+  "\u22AE": "rel",
+  "\u22AF": "rel",
+  "\u22B6": "rel",
+  "\u22B7": "rel",
+  "\u22B8": "rel",
+  "\u22BA": "bin",
+  "\u22BB": "bin",
+  "\u22BC": "bin",
+  "\u22C5": "bin",
+  "\u22C7": "bin",
+  "\u22C8": "rel",
+  "\u22C9": "bin",
+  "\u22CA": "bin",
+  "\u22CB": "bin",
+  "\u22CC": "bin",
+  "\u22CD": "rel",
+  "\u22CE": "bin",
+  "\u22CF": "bin",
+  "\u22D0": "rel",
+  "\u22D1": "rel",
+  "\u22D2": "bin",
+  "\u22D3": "bin",
+  "\u22D4": "rel",
+  "\u22D8": "rel",
+  "\u22D9": "rel",
+  "\u22DA": "rel",
+  "\u22DB": "rel",
+  "\u22DE": "rel",
+  "\u22DF": "rel",
+  "\u22E0": "rel",
+  "\u22E1": "rel",
+  "\u22E6": "rel",
+  "\u22E7": "rel",
+  "\u22E8": "rel",
+  "\u22E9": "rel",
+  "\u22EC": "rel",
+  "\u22ED": "rel",
+  "\u22EF": "inner",
+  "\u22F1": "inner",
+  "\u2308": "open",
+  "\u2309": "close",
+  "\u230A": "open",
+  "\u230B": "close",
+  "\u2322": "rel",
+  "\u2323": "rel",
+  "\u23B0": "open",
+  "\u23B1": "close",
+  "\u250C": "open",
+  "\u2510": "close",
+  "\u2514": "open",
+  "\u2518": "close",
+  "\u25EF": "bin",
+  "\u2660": "textord",
+  "\u2661": "textord",
+  "\u2662": "textord",
+  "\u2663": "textord",
+  "\u266D": "textord",
+  "\u266E": "textord",
+  "\u266F": "textord",
+  "\u2713": "textord",
+  "\u27E8": "open",
+  "\u27E9": "close",
+  "\u27EE": "open",
+  "\u27EF": "close",
+  "\u27F5": "rel",
+  "\u27F6": "rel",
+  "\u27F7": "rel",
+  "\u27F8": "rel",
+  "\u27F9": "rel",
+  "\u27FA": "rel",
+  "\u27FC": "rel",
+  "\u2A5E": "bin",
+  "\u2A7D": "rel",
+  "\u2A7E": "rel",
+  "\u2A85": "rel",
+  "\u2A86": "rel",
+  "\u2A87": "rel",
+  "\u2A88": "rel",
+  "\u2A89": "rel",
+  "\u2A8A": "rel",
+  "\u2A8B": "rel",
+  "\u2A8C": "rel",
+  "\u2A95": "rel",
+  "\u2A96": "rel",
+  "\u2AAF": "rel",
+  "\u2AB0": "rel",
+  "\u2AB5": "rel",
+  "\u2AB6": "rel",
+  "\u2AB7": "rel",
+  "\u2AB8": "rel",
+  "\u2AB9": "rel",
+  "\u2ABA": "rel",
+  "\u2AC5": "rel",
+  "\u2AC6": "rel",
+  "\u2ACB": "rel",
+  "\u2ACC": "rel",
+  "\u{1D400}": "mathord",
+  "\u{1D401}": "mathord",
+  "\u{1D402}": "mathord",
+  "\u{1D403}": "mathord",
+  "\u{1D404}": "mathord",
+  "\u{1D405}": "mathord",
+  "\u{1D406}": "mathord",
+  "\u{1D407}": "mathord",
+  "\u{1D408}": "mathord",
+  "\u{1D409}": "mathord",
+  "\u{1D40A}": "mathord",
+  "\u{1D40B}": "mathord",
+  "\u{1D40C}": "mathord",
+  "\u{1D40D}": "mathord",
+  "\u{1D40E}": "mathord",
+  "\u{1D40F}": "mathord",
+  "\u{1D410}": "mathord",
+  "\u{1D411}": "mathord",
+  "\u{1D412}": "mathord",
+  "\u{1D413}": "mathord",
+  "\u{1D414}": "mathord",
+  "\u{1D415}": "mathord",
+  "\u{1D416}": "mathord",
+  "\u{1D417}": "mathord",
+  "\u{1D418}": "mathord",
+  "\u{1D419}": "mathord",
+  "\u{1D41A}": "mathord",
+  "\u{1D41B}": "mathord",
+  "\u{1D41C}": "mathord",
+  "\u{1D41D}": "mathord",
+  "\u{1D41E}": "mathord",
+  "\u{1D41F}": "mathord",
+  "\u{1D420}": "mathord",
+  "\u{1D421}": "mathord",
+  "\u{1D422}": "mathord",
+  "\u{1D423}": "mathord",
+  "\u{1D424}": "mathord",
+  "\u{1D425}": "mathord",
+  "\u{1D426}": "mathord",
+  "\u{1D427}": "mathord",
+  "\u{1D428}": "mathord",
+  "\u{1D429}": "mathord",
+  "\u{1D42A}": "mathord",
+  "\u{1D42B}": "mathord",
+  "\u{1D42C}": "mathord",
+  "\u{1D42D}": "mathord",
+  "\u{1D42E}": "mathord",
+  "\u{1D42F}": "mathord",
+  "\u{1D430}": "mathord",
+  "\u{1D431}": "mathord",
+  "\u{1D432}": "mathord",
+  "\u{1D433}": "mathord",
+  "\u{1D434}": "mathord",
+  "\u{1D435}": "mathord",
+  "\u{1D436}": "mathord",
+  "\u{1D437}": "mathord",
+  "\u{1D438}": "mathord",
+  "\u{1D439}": "mathord",
+  "\u{1D43A}": "mathord",
+  "\u{1D43B}": "mathord",
+  "\u{1D43C}": "mathord",
+  "\u{1D43D}": "mathord",
+  "\u{1D43E}": "mathord",
+  "\u{1D43F}": "mathord",
+  "\u{1D440}": "mathord",
+  "\u{1D441}": "mathord",
+  "\u{1D442}": "mathord",
+  "\u{1D443}": "mathord",
+  "\u{1D444}": "mathord",
+  "\u{1D445}": "mathord",
+  "\u{1D446}": "mathord",
+  "\u{1D447}": "mathord",
+  "\u{1D448}": "mathord",
+  "\u{1D449}": "mathord",
+  "\u{1D44A}": "mathord",
+  "\u{1D44B}": "mathord",
+  "\u{1D44C}": "mathord",
+  "\u{1D44D}": "mathord",
+  "\u{1D44E}": "mathord",
+  "\u{1D44F}": "mathord",
+  "\u{1D450}": "mathord",
+  "\u{1D451}": "mathord",
+  "\u{1D452}": "mathord",
+  "\u{1D453}": "mathord",
+  "\u{1D454}": "mathord",
+  "\u{1D455}": "mathord",
+  "\u{1D456}": "mathord",
+  "\u{1D457}": "mathord",
+  "\u{1D458}": "mathord",
+  "\u{1D459}": "mathord",
+  "\u{1D45A}": "mathord",
+  "\u{1D45B}": "mathord",
+  "\u{1D45C}": "mathord",
+  "\u{1D45D}": "mathord",
+  "\u{1D45E}": "mathord",
+  "\u{1D45F}": "mathord",
+  "\u{1D460}": "mathord",
+  "\u{1D461}": "mathord",
+  "\u{1D462}": "mathord",
+  "\u{1D463}": "mathord",
+  "\u{1D464}": "mathord",
+  "\u{1D465}": "mathord",
+  "\u{1D466}": "mathord",
+  "\u{1D467}": "mathord",
+  "\u{1D468}": "mathord",
+  "\u{1D469}": "mathord",
+  "\u{1D46A}": "mathord",
+  "\u{1D46B}": "mathord",
+  "\u{1D46C}": "mathord",
+  "\u{1D46D}": "mathord",
+  "\u{1D46E}": "mathord",
+  "\u{1D46F}": "mathord",
+  "\u{1D470}": "mathord",
+  "\u{1D471}": "mathord",
+  "\u{1D472}": "mathord",
+  "\u{1D473}": "mathord",
+  "\u{1D474}": "mathord",
+  "\u{1D475}": "mathord",
+  "\u{1D476}": "mathord",
+  "\u{1D477}": "mathord",
+  "\u{1D478}": "mathord",
+  "\u{1D479}": "mathord",
+  "\u{1D47A}": "mathord",
+  "\u{1D47B}": "mathord",
+  "\u{1D47C}": "mathord",
+  "\u{1D47D}": "mathord",
+  "\u{1D47E}": "mathord",
+  "\u{1D47F}": "mathord",
+  "\u{1D480}": "mathord",
+  "\u{1D481}": "mathord",
+  "\u{1D482}": "mathord",
+  "\u{1D483}": "mathord",
+  "\u{1D484}": "mathord",
+  "\u{1D485}": "mathord",
+  "\u{1D486}": "mathord",
+  "\u{1D487}": "mathord",
+  "\u{1D488}": "mathord",
+  "\u{1D489}": "mathord",
+  "\u{1D48A}": "mathord",
+  "\u{1D48B}": "mathord",
+  "\u{1D48C}": "mathord",
+  "\u{1D48D}": "mathord",
+  "\u{1D48E}": "mathord",
+  "\u{1D48F}": "mathord",
+  "\u{1D490}": "mathord",
+  "\u{1D491}": "mathord",
+  "\u{1D492}": "mathord",
+  "\u{1D493}": "mathord",
+  "\u{1D494}": "mathord",
+  "\u{1D495}": "mathord",
+  "\u{1D496}": "mathord",
+  "\u{1D497}": "mathord",
+  "\u{1D498}": "mathord",
+  "\u{1D499}": "mathord",
+  "\u{1D49A}": "mathord",
+  "\u{1D49B}": "mathord",
+  "\u{1D49C}": "mathord",
+  "\u{1D49D}": "mathord",
+  "\u{1D49E}": "mathord",
+  "\u{1D49F}": "mathord",
+  "\u{1D4A0}": "mathord",
+  "\u{1D4A1}": "mathord",
+  "\u{1D4A2}": "mathord",
+  "\u{1D4A3}": "mathord",
+  "\u{1D4A4}": "mathord",
+  "\u{1D4A5}": "mathord",
+  "\u{1D4A6}": "mathord",
+  "\u{1D4A7}": "mathord",
+  "\u{1D4A8}": "mathord",
+  "\u{1D4A9}": "mathord",
+  "\u{1D4AA}": "mathord",
+  "\u{1D4AB}": "mathord",
+  "\u{1D4AC}": "mathord",
+  "\u{1D4AD}": "mathord",
+  "\u{1D4AE}": "mathord",
+  "\u{1D4AF}": "mathord",
+  "\u{1D4B0}": "mathord",
+  "\u{1D4B1}": "mathord",
+  "\u{1D4B2}": "mathord",
+  "\u{1D4B3}": "mathord",
+  "\u{1D4B4}": "mathord",
+  "\u{1D4B5}": "mathord",
+  "\u{1D504}": "mathord",
+  "\u{1D505}": "mathord",
+  "\u{1D506}": "mathord",
+  "\u{1D507}": "mathord",
+  "\u{1D508}": "mathord",
+  "\u{1D509}": "mathord",
+  "\u{1D50A}": "mathord",
+  "\u{1D50B}": "mathord",
+  "\u{1D50C}": "mathord",
+  "\u{1D50D}": "mathord",
+  "\u{1D50E}": "mathord",
+  "\u{1D50F}": "mathord",
+  "\u{1D510}": "mathord",
+  "\u{1D511}": "mathord",
+  "\u{1D512}": "mathord",
+  "\u{1D513}": "mathord",
+  "\u{1D514}": "mathord",
+  "\u{1D515}": "mathord",
+  "\u{1D516}": "mathord",
+  "\u{1D517}": "mathord",
+  "\u{1D518}": "mathord",
+  "\u{1D519}": "mathord",
+  "\u{1D51A}": "mathord",
+  "\u{1D51B}": "mathord",
+  "\u{1D51C}": "mathord",
+  "\u{1D51D}": "mathord",
+  "\u{1D51E}": "mathord",
+  "\u{1D51F}": "mathord",
+  "\u{1D520}": "mathord",
+  "\u{1D521}": "mathord",
+  "\u{1D522}": "mathord",
+  "\u{1D523}": "mathord",
+  "\u{1D524}": "mathord",
+  "\u{1D525}": "mathord",
+  "\u{1D526}": "mathord",
+  "\u{1D527}": "mathord",
+  "\u{1D528}": "mathord",
+  "\u{1D529}": "mathord",
+  "\u{1D52A}": "mathord",
+  "\u{1D52B}": "mathord",
+  "\u{1D52C}": "mathord",
+  "\u{1D52D}": "mathord",
+  "\u{1D52E}": "mathord",
+  "\u{1D52F}": "mathord",
+  "\u{1D530}": "mathord",
+  "\u{1D531}": "mathord",
+  "\u{1D532}": "mathord",
+  "\u{1D533}": "mathord",
+  "\u{1D534}": "mathord",
+  "\u{1D535}": "mathord",
+  "\u{1D536}": "mathord",
+  "\u{1D537}": "mathord",
+  "\u{1D538}": "mathord",
+  "\u{1D539}": "mathord",
+  "\u{1D53A}": "mathord",
+  "\u{1D53B}": "mathord",
+  "\u{1D53C}": "mathord",
+  "\u{1D53D}": "mathord",
+  "\u{1D53E}": "mathord",
+  "\u{1D53F}": "mathord",
+  "\u{1D540}": "mathord",
+  "\u{1D541}": "mathord",
+  "\u{1D542}": "mathord",
+  "\u{1D543}": "mathord",
+  "\u{1D544}": "mathord",
+  "\u{1D545}": "mathord",
+  "\u{1D546}": "mathord",
+  "\u{1D547}": "mathord",
+  "\u{1D548}": "mathord",
+  "\u{1D549}": "mathord",
+  "\u{1D54A}": "mathord",
+  "\u{1D54B}": "mathord",
+  "\u{1D54C}": "mathord",
+  "\u{1D54D}": "mathord",
+  "\u{1D54E}": "mathord",
+  "\u{1D54F}": "mathord",
+  "\u{1D550}": "mathord",
+  "\u{1D551}": "mathord",
+  "\u{1D55C}": "mathord",
+  "\u{1D56C}": "mathord",
+  "\u{1D56D}": "mathord",
+  "\u{1D56E}": "mathord",
+  "\u{1D56F}": "mathord",
+  "\u{1D570}": "mathord",
+  "\u{1D571}": "mathord",
+  "\u{1D572}": "mathord",
+  "\u{1D573}": "mathord",
+  "\u{1D574}": "mathord",
+  "\u{1D575}": "mathord",
+  "\u{1D576}": "mathord",
+  "\u{1D577}": "mathord",
+  "\u{1D578}": "mathord",
+  "\u{1D579}": "mathord",
+  "\u{1D57A}": "mathord",
+  "\u{1D57B}": "mathord",
+  "\u{1D57C}": "mathord",
+  "\u{1D57D}": "mathord",
+  "\u{1D57E}": "mathord",
+  "\u{1D57F}": "mathord",
+  "\u{1D580}": "mathord",
+  "\u{1D581}": "mathord",
+  "\u{1D582}": "mathord",
+  "\u{1D583}": "mathord",
+  "\u{1D584}": "mathord",
+  "\u{1D585}": "mathord",
+  "\u{1D586}": "mathord",
+  "\u{1D587}": "mathord",
+  "\u{1D588}": "mathord",
+  "\u{1D589}": "mathord",
+  "\u{1D58A}": "mathord",
+  "\u{1D58B}": "mathord",
+  "\u{1D58C}": "mathord",
+  "\u{1D58D}": "mathord",
+  "\u{1D58E}": "mathord",
+  "\u{1D58F}": "mathord",
+  "\u{1D590}": "mathord",
+  "\u{1D591}": "mathord",
+  "\u{1D592}": "mathord",
+  "\u{1D593}": "mathord",
+  "\u{1D594}": "mathord",
+  "\u{1D595}": "mathord",
+  "\u{1D596}": "mathord",
+  "\u{1D597}": "mathord",
+  "\u{1D598}": "mathord",
+  "\u{1D599}": "mathord",
+  "\u{1D59A}": "mathord",
+  "\u{1D59B}": "mathord",
+  "\u{1D59C}": "mathord",
+  "\u{1D59D}": "mathord",
+  "\u{1D59E}": "mathord",
+  "\u{1D59F}": "mathord",
+  "\u{1D5A0}": "mathord",
+  "\u{1D5A1}": "mathord",
+  "\u{1D5A2}": "mathord",
+  "\u{1D5A3}": "mathord",
+  "\u{1D5A4}": "mathord",
+  "\u{1D5A5}": "mathord",
+  "\u{1D5A6}": "mathord",
+  "\u{1D5A7}": "mathord",
+  "\u{1D5A8}": "mathord",
+  "\u{1D5A9}": "mathord",
+  "\u{1D5AA}": "mathord",
+  "\u{1D5AB}": "mathord",
+  "\u{1D5AC}": "mathord",
+  "\u{1D5AD}": "mathord",
+  "\u{1D5AE}": "mathord",
+  "\u{1D5AF}": "mathord",
+  "\u{1D5B0}": "mathord",
+  "\u{1D5B1}": "mathord",
+  "\u{1D5B2}": "mathord",
+  "\u{1D5B3}": "mathord",
+  "\u{1D5B4}": "mathord",
+  "\u{1D5B5}": "mathord",
+  "\u{1D5B6}": "mathord",
+  "\u{1D5B7}": "mathord",
+  "\u{1D5B8}": "mathord",
+  "\u{1D5B9}": "mathord",
+  "\u{1D5BA}": "mathord",
+  "\u{1D5BB}": "mathord",
+  "\u{1D5BC}": "mathord",
+  "\u{1D5BD}": "mathord",
+  "\u{1D5BE}": "mathord",
+  "\u{1D5BF}": "mathord",
+  "\u{1D5C0}": "mathord",
+  "\u{1D5C1}": "mathord",
+  "\u{1D5C2}": "mathord",
+  "\u{1D5C3}": "mathord",
+  "\u{1D5C4}": "mathord",
+  "\u{1D5C5}": "mathord",
+  "\u{1D5C6}": "mathord",
+  "\u{1D5C7}": "mathord",
+  "\u{1D5C8}": "mathord",
+  "\u{1D5C9}": "mathord",
+  "\u{1D5CA}": "mathord",
+  "\u{1D5CB}": "mathord",
+  "\u{1D5CC}": "mathord",
+  "\u{1D5CD}": "mathord",
+  "\u{1D5CE}": "mathord",
+  "\u{1D5CF}": "mathord",
+  "\u{1D5D0}": "mathord",
+  "\u{1D5D1}": "mathord",
+  "\u{1D5D2}": "mathord",
+  "\u{1D5D3}": "mathord",
+  "\u{1D5D4}": "mathord",
+  "\u{1D5D5}": "mathord",
+  "\u{1D5D6}": "mathord",
+  "\u{1D5D7}": "mathord",
+  "\u{1D5D8}": "mathord",
+  "\u{1D5D9}": "mathord",
+  "\u{1D5DA}": "mathord",
+  "\u{1D5DB}": "mathord",
+  "\u{1D5DC}": "mathord",
+  "\u{1D5DD}": "mathord",
+  "\u{1D5DE}": "mathord",
+  "\u{1D5DF}": "mathord",
+  "\u{1D5E0}": "mathord",
+  "\u{1D5E1}": "mathord",
+  "\u{1D5E2}": "mathord",
+  "\u{1D5E3}": "mathord",
+  "\u{1D5E4}": "mathord",
+  "\u{1D5E5}": "mathord",
+  "\u{1D5E6}": "mathord",
+  "\u{1D5E7}": "mathord",
+  "\u{1D5E8}": "mathord",
+  "\u{1D5E9}": "mathord",
+  "\u{1D5EA}": "mathord",
+  "\u{1D5EB}": "mathord",
+  "\u{1D5EC}": "mathord",
+  "\u{1D5ED}": "mathord",
+  "\u{1D5EE}": "mathord",
+  "\u{1D5EF}": "mathord",
+  "\u{1D5F0}": "mathord",
+  "\u{1D5F1}": "mathord",
+  "\u{1D5F2}": "mathord",
+  "\u{1D5F3}": "mathord",
+  "\u{1D5F4}": "mathord",
+  "\u{1D5F5}": "mathord",
+  "\u{1D5F6}": "mathord",
+  "\u{1D5F7}": "mathord",
+  "\u{1D5F8}": "mathord",
+  "\u{1D5F9}": "mathord",
+  "\u{1D5FA}": "mathord",
+  "\u{1D5FB}": "mathord",
+  "\u{1D5FC}": "mathord",
+  "\u{1D5FD}": "mathord",
+  "\u{1D5FE}": "mathord",
+  "\u{1D5FF}": "mathord",
+  "\u{1D600}": "mathord",
+  "\u{1D601}": "mathord",
+  "\u{1D602}": "mathord",
+  "\u{1D603}": "mathord",
+  "\u{1D604}": "mathord",
+  "\u{1D605}": "mathord",
+  "\u{1D606}": "mathord",
+  "\u{1D607}": "mathord",
+  "\u{1D608}": "mathord",
+  "\u{1D609}": "mathord",
+  "\u{1D60A}": "mathord",
+  "\u{1D60B}": "mathord",
+  "\u{1D60C}": "mathord",
+  "\u{1D60D}": "mathord",
+  "\u{1D60E}": "mathord",
+  "\u{1D60F}": "mathord",
+  "\u{1D610}": "mathord",
+  "\u{1D611}": "mathord",
+  "\u{1D612}": "mathord",
+  "\u{1D613}": "mathord",
+  "\u{1D614}": "mathord",
+  "\u{1D615}": "mathord",
+  "\u{1D616}": "mathord",
+  "\u{1D617}": "mathord",
+  "\u{1D618}": "mathord",
+  "\u{1D619}": "mathord",
+  "\u{1D61A}": "mathord",
+  "\u{1D61B}": "mathord",
+  "\u{1D61C}": "mathord",
+  "\u{1D61D}": "mathord",
+  "\u{1D61E}": "mathord",
+  "\u{1D61F}": "mathord",
+  "\u{1D620}": "mathord",
+  "\u{1D621}": "mathord",
+  "\u{1D622}": "mathord",
+  "\u{1D623}": "mathord",
+  "\u{1D624}": "mathord",
+  "\u{1D625}": "mathord",
+  "\u{1D626}": "mathord",
+  "\u{1D627}": "mathord",
+  "\u{1D628}": "mathord",
+  "\u{1D629}": "mathord",
+  "\u{1D62A}": "mathord",
+  "\u{1D62B}": "mathord",
+  "\u{1D62C}": "mathord",
+  "\u{1D62D}": "mathord",
+  "\u{1D62E}": "mathord",
+  "\u{1D62F}": "mathord",
+  "\u{1D630}": "mathord",
+  "\u{1D631}": "mathord",
+  "\u{1D632}": "mathord",
+  "\u{1D633}": "mathord",
+  "\u{1D634}": "mathord",
+  "\u{1D635}": "mathord",
+  "\u{1D636}": "mathord",
+  "\u{1D637}": "mathord",
+  "\u{1D638}": "mathord",
+  "\u{1D639}": "mathord",
+  "\u{1D63A}": "mathord",
+  "\u{1D63B}": "mathord",
+  "\u{1D670}": "mathord",
+  "\u{1D671}": "mathord",
+  "\u{1D672}": "mathord",
+  "\u{1D673}": "mathord",
+  "\u{1D674}": "mathord",
+  "\u{1D675}": "mathord",
+  "\u{1D676}": "mathord",
+  "\u{1D677}": "mathord",
+  "\u{1D678}": "mathord",
+  "\u{1D679}": "mathord",
+  "\u{1D67A}": "mathord",
+  "\u{1D67B}": "mathord",
+  "\u{1D67C}": "mathord",
+  "\u{1D67D}": "mathord",
+  "\u{1D67E}": "mathord",
+  "\u{1D67F}": "mathord",
+  "\u{1D680}": "mathord",
+  "\u{1D681}": "mathord",
+  "\u{1D682}": "mathord",
+  "\u{1D683}": "mathord",
+  "\u{1D684}": "mathord",
+  "\u{1D685}": "mathord",
+  "\u{1D686}": "mathord",
+  "\u{1D687}": "mathord",
+  "\u{1D688}": "mathord",
+  "\u{1D689}": "mathord",
+  "\u{1D68A}": "mathord",
+  "\u{1D68B}": "mathord",
+  "\u{1D68C}": "mathord",
+  "\u{1D68D}": "mathord",
+  "\u{1D68E}": "mathord",
+  "\u{1D68F}": "mathord",
+  "\u{1D690}": "mathord",
+  "\u{1D691}": "mathord",
+  "\u{1D692}": "mathord",
+  "\u{1D693}": "mathord",
+  "\u{1D694}": "mathord",
+  "\u{1D695}": "mathord",
+  "\u{1D696}": "mathord",
+  "\u{1D697}": "mathord",
+  "\u{1D698}": "mathord",
+  "\u{1D699}": "mathord",
+  "\u{1D69A}": "mathord",
+  "\u{1D69B}": "mathord",
+  "\u{1D69C}": "mathord",
+  "\u{1D69D}": "mathord",
+  "\u{1D69E}": "mathord",
+  "\u{1D69F}": "mathord",
+  "\u{1D6A0}": "mathord",
+  "\u{1D6A1}": "mathord",
+  "\u{1D6A2}": "mathord",
+  "\u{1D6A3}": "mathord",
+  "\u{1D7CE}": "mathord",
+  "\u{1D7CF}": "mathord",
+  "\u{1D7D0}": "mathord",
+  "\u{1D7D1}": "mathord",
+  "\u{1D7D2}": "mathord",
+  "\u{1D7D3}": "mathord",
+  "\u{1D7D4}": "mathord",
+  "\u{1D7D5}": "mathord",
+  "\u{1D7D6}": "mathord",
+  "\u{1D7D7}": "mathord",
+  "\u{1D7E2}": "mathord",
+  "\u{1D7E3}": "mathord",
+  "\u{1D7E4}": "mathord",
+  "\u{1D7E5}": "mathord",
+  "\u{1D7E6}": "mathord",
+  "\u{1D7E7}": "mathord",
+  "\u{1D7E8}": "mathord",
+  "\u{1D7E9}": "mathord",
+  "\u{1D7EA}": "mathord",
+  "\u{1D7EB}": "mathord",
+  "\u{1D7EC}": "mathord",
+  "\u{1D7ED}": "mathord",
+  "\u{1D7EE}": "mathord",
+  "\u{1D7EF}": "mathord",
+  "\u{1D7F0}": "mathord",
+  "\u{1D7F1}": "mathord",
+  "\u{1D7F2}": "mathord",
+  "\u{1D7F3}": "mathord",
+  "\u{1D7F4}": "mathord",
+  "\u{1D7F5}": "mathord",
+  "\u{1D7F6}": "mathord",
+  "\u{1D7F7}": "mathord",
+  "\u{1D7F8}": "mathord",
+  "\u{1D7F9}": "mathord",
+  "\u{1D7FA}": "mathord",
+  "\u{1D7FB}": "mathord",
+  "\u{1D7FC}": "mathord",
+  "\u{1D7FD}": "mathord",
+  "\u{1D7FE}": "mathord",
+  "\u{1D7FF}": "mathord"
+};
+var LATEX_TEXT_COMMANDS = ["\\ ", "\\!", '\\"', "\\#", "\\$", "\\%", "\\&", "\\'", "\\,", "\\.", "\\:", "\\;", "\\=", "\\>", "\\AA", "\\AE", "\\Alpha", "\\Bbbk", "\\Beta", "\\Bra", "\\Braket", "\\Chi", "\\Colonapprox", "\\Coloneq", "\\Coloneqq", "\\Colonsim", "\\Complex", "\\Dagger", "\\Darr", "\\Epsilon", "\\Eqcolon", "\\Eqqcolon", "\\Eta", "\\H", "\\Harr", "\\Iota", "\\KaTeX", "\\Kappa", "\\Ket", "\\LaTeX", "\\Larr", "\\Lrarr", "\\Mu", "\\N", "\\Nu", "\\O", "\\OE", "\\Omicron", "\\P", "\\R", "\\Rarr", "\\Reals", "\\Rho", "\\S", "\\Set", "\\Tau", "\\TeX", "\\Uarr", "\\Z", "\\Zeta", "\\^", "\\_", "\\`", "\\aa", "\\ae", "\\alef", "\\alefsym", "\\angln", "\\approxcolon", "\\approxcoloncolon", "\\argmax", "\\argmin", "\\blue", "\\blueA", "\\blueB", "\\blueC", "\\blueD", "\\blueE", "\\bmod", "\\boxed", "\\bra", "\\braket", "\\bull", "\\c", "\\cdots", "\\checkmark", "\\circledR", "\\clap", "\\clubs", "\\cnums", "\\colon", "\\colonapprox", "\\coloncolon", "\\coloncolonapprox", "\\coloncolonequals", "\\coloncolonminus", "\\coloncolonsim", "\\coloneq", "\\coloneqq", "\\colonequals", "\\colonminus", "\\colonsim", "\\colorbox", "\\copyright", "\\dArr", "\\dag", "\\darr", "\\dblcolon", "\\ddag", "\\ddddot", "\\dddot", "\\degree", "\\diamonds", "\\dots", "\\dotsb", "\\dotsc", "\\dotsi", "\\dotsm", "\\dotso", "\\dotsx", "\\emph", "\\empty", "\\enskip", "\\enspace", "\\eqcolon", "\\eqqcolon", "\\equalscolon", "\\equalscoloncolon", "\\exist", "\\fbox", "\\fcolorbox", "\\goldA", "\\goldB", "\\goldC", "\\goldD", "\\goldE", "\\gray", "\\grayA", "\\grayB", "\\grayC", "\\grayD", "\\grayE", "\\grayF", "\\grayG", "\\grayH", "\\grayI", "\\green", "\\greenA", "\\greenB", "\\greenC", "\\greenD", "\\greenE", "\\gvertneqq", "\\hArr", "\\harr", "\\hbox", "\\hearts", "\\hphantom", "\\hspace", "\\i", "\\iff", "\\image", "\\imath", "\\impliedby", "\\implies", "\\infin", "\\injlim", "\\isin", "\\j", "\\jmath", "\\kaBlue", "\\kaGreen", "\\ket", "\\lArr", "\\lBrace", "\\lang", "\\larr", "\\lbrack", "\\ldots", "\\liminf", "\\limsup", "\\llap", "\\llbracket", "\\llcorner", "\\lrArr", "\\lrarr", "\\lrcorner", "\\lvertneqq", "\\maltese", "\\maroonA", "\\maroonB", "\\maroonC", "\\maroonD", "\\maroonE", "\\mathclap", "\\mathllap", "\\mathrlap", "\\mathstrut", "\\medspace", "\\mintA", "\\mintB", "\\mintC", "\\minuscolon", "\\minuscoloncolon", "\\minuso", "\\mod", "\\natnums", "\\ne", "\\negmedspace", "\\negthickspace", "\\negthinspace", "\\neq", "\\ngeqq", "\\ngeqslant", "\\nleqq", "\\nleqslant", "\\nobreakspace", "\\not", "\\notin", "\\notni", "\\nshortmid", "\\nshortparallel", "\\nsubseteqq", "\\nsupseteqq", "\\o", "\\oe", "\\operatorname", "\\orange", "\\ordinarycolon", "\\phantom", "\\pink", "\\plim", "\\plusmn", "\\pmb", "\\pmod", "\\pod", "\\pounds", "\\projlim", "\\purple", "\\purpleA", "\\purpleB", "\\purpleC", "\\purpleD", "\\purpleE", "\\qquad", "\\quad", "\\r", "\\rArr", "\\rBrace", "\\rang", "\\rarr", "\\ratio", "\\rbrack", "\\real", "\\reals", "\\red", "\\redA", "\\redB", "\\redC", "\\redD", "\\redE", "\\rlap", "\\rrbracket", "\\sdot", "\\sect", "\\set", "\\simcolon", "\\simcoloncolon", "\\smash", "\\sout", "\\space", "\\spades", "\\ss", "\\sub", "\\sube", "\\supe", "\\tealA", "\\tealB", "\\tealC", "\\tealD", "\\tealE", "\\text", "\\textasciicircum", "\\textasciitilde", "\\textbackslash", "\\textbar", "\\textbardbl", "\\textbf", "\\textbraceleft", "\\textbraceright", "\\textcircled", "\\textcolor", "\\textcopyright", "\\textdagger", "\\textdaggerdbl", "\\textdegree", "\\textdollar", "\\textellipsis", "\\textemdash", "\\textendash", "\\textgreater", "\\textit", "\\textless", "\\textmd", "\\textnormal", "\\textquotedblleft", "\\textquotedblright", "\\textquoteleft", "\\textquoteright", "\\textregistered", "\\textrm", "\\textsf", "\\textsterling", "\\texttt", "\\textunderscore", "\\textup", "\\thetasym", "\\thickspace", "\\thinspace", "\\u", "\\uArr", "\\uarr", "\\ulcorner", "\\underbar", "\\underline", "\\urcorner", "\\v", "\\varDelta", "\\varGamma", "\\varLambda", "\\varOmega", "\\varPhi", "\\varPi", "\\varPsi", "\\varSigma", "\\varTheta", "\\varUpsilon", "\\varXi", "\\varinjlim", "\\varliminf", "\\varlimsup", "\\varprojlim", "\\varsubsetneq", "\\varsubsetneqq", "\\varsupsetneq", "\\varsupsetneqq", "\\varvdots", "\\vcentcolon", "\\vdots", "\\vphantom", "\\weierp", "\\yen", "\\{", "\\}", "\\~"];
+var LATEX_INTERNAL_COMMANDS = ["$", "\\@binrel", "\\@cdots", "\\@firstoftwo", "\\@gvertneqq", "\\@hspace", "\\@hspacer", "\\@ifnextchar", "\\@ifstar", "\\@imath", "\\@jmath", "\\@llcorner", "\\@lrcorner", "\\@lvertneqq", "\\@ngeqq", "\\@ngeqslant", "\\@nleqq", "\\@nleqslant", "\\@not", "\\@nshortmid", "\\@nshortparallel", "\\@nsubseteqq", "\\@nsupseteqq", "\\@secondoftwo", "\\@ulcorner", "\\@urcorner", "\\@varsubsetneq", "\\@varsubsetneqq", "\\@varsupsetneq", "\\@varsupsetneqq", "\\DOTSB", "\\DOTSI", "\\DOTSX", "\\TextOrMath", "\\bra@ket", "\\bra@set", "\\displaystyle", "\\hskip", "\\html@mathml", "\\kern", "\\mathchoice", "\\mkern", "\\mskip", "\\normalsize", "\\operatorname@", "\\relax", "\\rm", "\\rule", "\\scriptsize", "\\scriptstyle", "\\tiny", "\\tmspace"];
+var LATEX_EXCLUDED = {
+  "$": ["other", "math-mode switch: not valid inside a math line"],
+  "\\(": ["other", "math-mode switch: not valid inside a math line"],
+  "\\)": ["other", "math-mode switch: not valid inside a math line"],
+  "\\@char": ["other", "owner-listed: raw character code"],
+  "\\Huge": ["other", "not chunkable: group-scoped size declaration"],
+  "\\LARGE": ["other", "not chunkable: group-scoped size declaration"],
+  "\\Large": ["other", "not chunkable: group-scoped size declaration"],
+  "\\\\": ["multi-line", "multi-line: line break"],
+  "\\\\abovefrac": ["other", "internal: name unreachable from source"],
+  "\\\\atopfrac": ["other", "internal: name unreachable from source"],
+  "\\\\bracefrac": ["other", "internal: name unreachable from source"],
+  "\\\\brackfrac": ["other", "internal: name unreachable from source"],
+  "\\\\cdleft": ["environment", "environment: commutative-diagram helpers"],
+  "\\\\cdleftarrow": ["other", "internal: name unreachable from source"],
+  "\\\\cdlongequal": ["other", "internal: name unreachable from source"],
+  "\\\\cdparent": ["environment", "environment: commutative-diagram helpers"],
+  "\\\\cdright": ["environment", "environment: commutative-diagram helpers"],
+  "\\\\cdrightarrow": ["other", "internal: name unreachable from source"],
+  "\\\\globalfuture": ["unsafe", "unsafe: macro definition or assignment"],
+  "\\\\globallet": ["unsafe", "unsafe: macro definition or assignment"],
+  "\\\\globallong": ["unsafe", "unsafe: macro definition or assignment"],
+  "\\]": ["other", "math-mode switch: not valid inside a math line"],
+  "\\above": ["other", "not chunkable: infix operator restructures the enclosing group (\\frac and \\binom are writable)"],
+  "\\atop": ["other", "not chunkable: infix operator restructures the enclosing group (\\frac and \\binom are writable)"],
+  "\\begin": ["environment", "environment: multi-row"],
+  "\\bf": ["other", "not chunkable: group-scoped font declaration"],
+  "\\bgroup": ["other", "brace alias: hides group structure"],
+  "\\brace": ["other", "not chunkable: infix operator restructures the enclosing group (\\frac and \\binom are writable)"],
+  "\\brack": ["other", "not chunkable: infix operator restructures the enclosing group (\\frac and \\binom are writable)"],
+  "\\cal": ["other", "not chunkable: group-scoped font declaration"],
+  "\\char": ["other", "owner-listed: raw character code"],
+  "\\choose": ["other", "not chunkable: infix operator restructures the enclosing group (\\frac and \\binom are writable)"],
+  "\\color": ["other", "not chunkable: group-scoped colour declaration (\\textcolor{c}{x} is writable)"],
+  "\\def": ["unsafe", "unsafe: macro definition or assignment"],
+  "\\displaystyle": ["other", "not chunkable: group-scoped style declaration"],
+  "\\edef": ["unsafe", "unsafe: macro definition or assignment"],
+  "\\egroup": ["other", "brace alias: hides group structure"],
+  "\\end": ["environment", "environment: multi-row"],
+  "\\errmessage": ["other", "not a formula: console output"],
+  "\\expandafter": ["unsafe", "unsafe: expansion control"],
+  "\\footnotesize": ["other", "not chunkable: group-scoped size declaration"],
+  "\\futurelet": ["unsafe", "unsafe: macro definition or assignment"],
+  "\\gdef": ["unsafe", "unsafe: macro definition or assignment"],
+  "\\global": ["unsafe", "unsafe: macro definition or assignment"],
+  "\\hdashline": ["environment", "environment: multi-row"],
+  "\\hline": ["environment", "environment: multi-row"],
+  "\\href": ["unsafe", "unsafe: link/URL (trust-gated in KaTeX)"],
+  "\\htmlClass": ["unsafe", "unsafe: sets HTML id/class/style/data attributes (trust-gated); engine-only"],
+  "\\htmlData": ["unsafe", "unsafe: sets HTML id/class/style/data attributes (trust-gated); engine-only"],
+  "\\htmlId": ["unsafe", "unsafe: sets HTML id/class/style/data attributes (trust-gated); engine-only"],
+  "\\htmlStyle": ["unsafe", "unsafe: sets HTML id/class/style/data attributes (trust-gated); engine-only"],
+  "\\huge": ["other", "not chunkable: group-scoped size declaration"],
+  "\\includegraphics": ["unsafe", "unsafe: loads an image URL (trust-gated)"],
+  "\\it": ["other", "not chunkable: group-scoped font declaration"],
+  "\\large": ["other", "not chunkable: group-scoped size declaration"],
+  "\\let": ["unsafe", "unsafe: macro definition or assignment"],
+  "\\long": ["unsafe", "unsafe: macro definition or assignment"],
+  "\\lq": ["other", "expands to a character math mode rejects (`)"],
+  "\\message": ["other", "not a formula: console output"],
+  "\\newcommand": ["unsafe", "unsafe: macro definition"],
+  "\\newline": ["multi-line", "uses \\\\ (multi-line: line break)"],
+  "\\noexpand": ["unsafe", "unsafe: expansion control"],
+  "\\nonumber": ["unsafe", "uses \\gdef (unsafe: macro definition or assignment)"],
+  "\\normalsize": ["other", "not chunkable: group-scoped size declaration"],
+  "\\notag": ["unsafe", "uses \\nonumber (uses \\gdef (unsafe: macro definition or assignment))"],
+  "\\over": ["other", "not chunkable: infix operator restructures the enclosing group (\\frac and \\binom are writable)"],
+  "\\providecommand": ["unsafe", "unsafe: macro definition"],
+  "\\raisebox": ["other", "owner-listed: arbitrary vertical shift"],
+  "\\renewcommand": ["unsafe", "unsafe: macro definition"],
+  "\\rm": ["other", "not chunkable: group-scoped font declaration"],
+  "\\rq": ["other", "expands to a script token (')"],
+  "\\rule": ["other", "not a formula glyph: filled box"],
+  "\\scriptscriptstyle": ["other", "not chunkable: group-scoped style declaration"],
+  "\\scriptsize": ["other", "not chunkable: group-scoped size declaration"],
+  "\\scriptstyle": ["other", "not chunkable: group-scoped style declaration"],
+  "\\sf": ["other", "not chunkable: group-scoped font declaration"],
+  "\\show": ["other", "not a formula: console output"],
+  "\\sixptsize": ["other", "not chunkable: group-scoped size declaration"],
+  "\\small": ["other", "not chunkable: group-scoped size declaration"],
+  "\\substack": ["environment", "uses \\begin (environment: multi-row)"],
+  "\\tag": ["other", "not a formula: equation tag"],
+  "\\tag@literal": ["other", "not a formula: equation tag"],
+  "\\tag@paren": ["other", "not a formula: equation tag"],
+  "\\textstyle": ["other", "not chunkable: group-scoped style declaration"],
+  "\\tiny": ["other", "not chunkable: group-scoped size declaration"],
+  "\\tt": ["other", "not chunkable: group-scoped font declaration"],
+  "\\url": ["unsafe", "unsafe: link/URL (trust-gated in KaTeX)"],
+  "\\verb": ["other", "not a formula: verbatim text bypasses tokenization"],
+  "\\xdef": ["unsafe", "unsafe: macro definition or assignment"]
+};
+var LATEX_DELIMITERS = ["(", "\\lparen", ")", "\\rparen", "[", "\\lbrack", "]", "\\rbrack", "\\{", "\\lbrace", "\\}", "\\rbrace", "\\lfloor", "\\rfloor", "\u230A", "\u230B", "\\lceil", "\\rceil", "\u2308", "\u2309", "<", ">", "\\langle", "\u27E8", "\\rangle", "\u27E9", "\\lt", "\\gt", "\\lvert", "\\rvert", "\\lVert", "\\rVert", "\\lgroup", "\\rgroup", "\u27EE", "\u27EF", "\\lmoustache", "\\rmoustache", "\u23B0", "\u23B1", "/", "\\backslash", "|", "\\vert", "\\|", "\\Vert", "\\uparrow", "\\Uparrow", "\\downarrow", "\\Downarrow", "\\updownarrow", "\\Updownarrow", "."];
+var LATEX_UNICODE_SCRIPTS = { "\u208A": "+", "\u208B": "-", "\u208C": "=", "\u208D": "(", "\u208E": ")", "\u2080": "0", "\u2081": "1", "\u2082": "2", "\u2083": "3", "\u2084": "4", "\u2085": "5", "\u2086": "6", "\u2087": "7", "\u2088": "8", "\u2089": "9", "\u2090": "a", "\u2091": "e", "\u2095": "h", "\u1D62": "i", "\u2C7C": "j", "\u2096": "k", "\u2097": "l", "\u2098": "m", "\u2099": "n", "\u2092": "o", "\u209A": "p", "\u1D63": "r", "\u209B": "s", "\u209C": "t", "\u1D64": "u", "\u1D65": "v", "\u2093": "x", "\u1D66": "\u03B2", "\u1D67": "\u03B3", "\u1D68": "\u03C1", "\u1D69": "\u03D5", "\u1D6A": "\u03C7", "\u207A": "+", "\u207B": "-", "\u207C": "=", "\u207D": "(", "\u207E": ")", "\u2070": "0", "\xB9": "1", "\xB2": "2", "\xB3": "3", "\u2074": "4", "\u2075": "5", "\u2076": "6", "\u2077": "7", "\u2078": "8", "\u2079": "9", "\u1D2C": "A", "\u1D2E": "B", "\u1D30": "D", "\u1D31": "E", "\u1D33": "G", "\u1D34": "H", "\u1D35": "I", "\u1D36": "J", "\u1D37": "K", "\u1D38": "L", "\u1D39": "M", "\u1D3A": "N", "\u1D3C": "O", "\u1D3E": "P", "\u1D3F": "R", "\u1D40": "T", "\u1D41": "U", "\u2C7D": "V", "\u1D42": "W", "\u1D43": "a", "\u1D47": "b", "\u1D9C": "c", "\u1D48": "d", "\u1D49": "e", "\u1DA0": "f", "\u1D4D": "g", "\u02B0": "h", "\u2071": "i", "\u02B2": "j", "\u1D4F": "k", "\u02E1": "l", "\u1D50": "m", "\u207F": "n", "\u1D52": "o", "\u1D56": "p", "\u02B3": "r", "\u02E2": "s", "\u1D57": "t", "\u1D58": "u", "\u1D5B": "v", "\u02B7": "w", "\u02E3": "x", "\u02B8": "y", "\u1DBB": "z", "\u1D5D": "\u03B2", "\u1D5E": "\u03B3", "\u1D5F": "\u03B4", "\u1D60": "\u03D5", "\u1D61": "\u03C7", "\u1DBF": "\u03B8" };
+var LATEX_UNICODE_SUBSCRIPT_PATTERN = "^[\u208A\u208B\u208C\u208D\u208E\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089\u2090\u2091\u2095\u1D62\u2C7C\u2096\u2097\u2098\u2099\u2092\u209A\u1D63\u209B\u209C\u1D64\u1D65\u2093\u1D66\u1D67\u1D68\u1D69\u1D6A]";
+var LATEX_SUPPORTED_CODEPOINTS = [[256, 591], [768, 879], [1024, 1279], [1328, 1423], [2304, 4351], [12288, 12543], [19968, 40879], [44032, 55215], [65280, 65376]];
+var LATEX_UNICODE_SYMBOLS = "\xE1\xE0\xE4\u01DF\xE3\u0101\u0103\u1EAF\u1EB1\u1EB5\u01CE\xE2\u1EA5\u1EA7\u1EAB\u0227\u01E1\xE5\u01FB\u1E03\u0107\u1E09\u010D\u0109\u010B\xE7\u010F\u1E0B\u1E11\xE9\xE8\xEB\u1EBD\u0113\u1E17\u1E15\u0115\u1E1D\u011B\xEA\u1EBF\u1EC1\u1EC5\u0117\u0229\u1E1F\u01F5\u1E21\u011F\u01E7\u011D\u0121\u0123\u1E27\u021F\u0125\u1E23\u1E29\xED\xEC\xEF\u1E2F\u0129\u012B\u012D\u01D0\xEE\u01F0\u0135\u1E31\u01E9\u0137\u013A\u013E\u013C\u1E3F\u1E41\u0144\u01F9\xF1\u0148\u1E45\u0146\xF3\xF2\xF6\u022B\xF5\u1E4D\u1E4F\u022D\u014D\u1E53\u1E51\u014F\u01D2\xF4\u1ED1\u1ED3\u1ED7\u022F\u0231\u0151\u1E55\u1E57\u0155\u0159\u1E59\u0157\u015B\u1E65\u0161\u1E67\u015D\u1E61\u015F\u1E97\u0165\u1E6B\u0163\xFA\xF9\xFC\u01D8\u01DC\u01D6\u01DA\u0169\u1E79\u016B\u1E7B\u016D\u01D4\xFB\u016F\u0171\u1E7D\u1E83\u1E81\u1E85\u0175\u1E87\u1E98\u1E8D\u1E8B\xFD\u1EF3\xFF\u1EF9\u0233\u0177\u1E8F\u1E99\u017A\u017E\u1E91\u017C\xC1\xC0\xC4\u01DE\xC3\u0100\u0102\u1EAE\u1EB0\u1EB4\u01CD\xC2\u1EA4\u1EA6\u1EAA\u0226\u01E0\xC5\u01FA\u1E02\u0106\u1E08\u010C\u0108\u010A\xC7\u010E\u1E0A\u1E10\xC9\xC8\xCB\u1EBC\u0112\u1E16\u1E14\u0114\u1E1C\u011A\xCA\u1EBE\u1EC0\u1EC4\u0116\u0228\u1E1E\u01F4\u1E20\u011E\u01E6\u011C\u0120\u0122\u1E26\u021E\u0124\u1E22\u1E28\xCD\xCC\xCF\u1E2E\u0128\u012A\u012C\u01CF\xCE\u0130\u0134\u1E30\u01E8\u0136\u0139\u013D\u013B\u1E3E\u1E40\u0143\u01F8\xD1\u0147\u1E44\u0145\xD3\xD2\xD6\u022A\xD5\u1E4C\u1E4E\u022C\u014C\u1E52\u1E50\u014E\u01D1\xD4\u1ED0\u1ED2\u1ED6\u022E\u0230\u0150\u1E54\u1E56\u0154\u0158\u1E58\u0156\u015A\u1E64\u0160\u1E66\u015C\u1E60\u015E\u0164\u1E6A\u0162\xDA\xD9\xDC\u01D7\u01DB\u01D5\u01D9\u0168\u1E78\u016A\u1E7A\u016C\u01D3\xDB\u016E\u0170\u1E7C\u1E82\u1E80\u1E84\u0174\u1E86\u1E8C\u1E8A\xDD\u1EF2\u0178\u1EF8\u0232\u0176\u1E8E\u0179\u017D\u1E90\u017B\u03AC\u1F70\u1FB1\u1FB0\u03AD\u1F72\u03AE\u1F74\u03AF\u1F76\u03CA\u0390\u1FD2\u1FD1\u1FD0\u03CC\u1F78\u03CD\u1F7A\u03CB\u03B0\u1FE2\u1FE1\u1FE0\u03CE\u1F7C\u038E\u1FEA\u03AB\u1FE9\u1FE8\u038F\u1FFA";
+
+// node_modules/octos-lesson-language/dist/packages/core/src/latex-chunks.js
+var Refusal = class extends Error {
+  reason;
+  detail;
+  constructor(reason, detail) {
+    super(reason);
+    this.reason = reason;
+    this.detail = detail;
+  }
+};
+function refuse3(reason, detail) {
+  throw new Refusal(reason, detail);
+}
+var DELIMS = new Set(LATEX_DELIMITERS);
+var TEXT_CMDS = new Set(LATEX_TEXT_COMMANDS);
+var INTERNAL = new Set(LATEX_INTERNAL_COMMANDS);
+var UNICODE_SYMBOLS = new Set(Array.from(LATEX_UNICODE_SYMBOLS));
+var USUB = new RegExp(LATEX_UNICODE_SUBSCRIPT_PATTERN, "u");
+var UNITS2 = /* @__PURE__ */ new Set(["em", "ex", "mu", "pt", "mm", "cm", "in", "bp", "pc", "dd", "cc", "nd", "nc", "sp", "px"]);
+var COLOR = /^(#[a-f0-9]{3,4}|#[a-f0-9]{6}|#[a-f0-9]{8}|[a-f0-9]{6}|[a-z]+)$/iu;
+var SIZE_BRACED = /^\s*[-+]?\s*(\d+(?:\.\d*)?|\.\d+)\s*([a-z]{2})\s*$/u;
+var SIZE_BARE = /^[-+]? *(\d+\.\d*|\d+|\.\d*) *([a-z]{2})/u;
+var REFUSED_CHARS = { "&": "alignment", "#": "macro parameter", "$": "math switch", "%": "comment" };
+var SCRIPT = /* @__PURE__ */ new Set(["^", "_", "'"]);
+var MULTI_LINE = /* @__PURE__ */ new Set(["&", "\\\\", "\\cr", "\\newline"]);
+var own = (table, key) => Object.hasOwn(table, key) ? table[key] : void 0;
+var isDigit = (t) => t !== void 0 && t.length === 1 && t >= "0" && t <= "9";
+var isUScript = (t) => t !== void 0 && own(LATEX_UNICODE_SCRIPTS, t) !== void 0;
+var INNER_RUN = (a) => (a.k === "sym" || a.k === "dots" || a.k === "run") && a.cls === "inner" && !a.scripts && !a.limits;
+function lex(src) {
+  const out = [];
+  const re = /([ \r\n\t]+)|\\(\n|[ \r\t]+\n?)[ \r\t]*|(\\[a-zA-Z@]+)[ \r\n\t]*|(\\[^\uD800-\uDFFF])|([\uD800-\uDBFF][\uDC00-\uDFFF][̀-ͯ]*|[^\uD800-\uDFFF][̀-ͯ]*)/gu;
+  let m;
+  while (m = re.exec(src)) {
+    if (m[0] === "") {
+      re.lastIndex++;
+      continue;
+    }
+    if (m[1])
+      continue;
+    out.push({ t: m[2] !== void 0 ? "\\ " : m[3] ?? m[4] ?? m[5], pos: m.index, end: re.lastIndex });
+  }
+  return out;
+}
+var supported = (cp) => LATEX_SUPPORTED_CODEPOINTS.some(([a, b]) => cp >= a && cp <= b);
+function charInfo(t) {
+  if (own(REFUSED_CHARS, t) !== void 0)
+    refuse3("refused-character", t);
+  const cls = own(LATEX_MATH_CHARS, t);
+  if (cls !== void 0)
+    return { cls };
+  const entry = own(LATEX_CHAR_MACROS, t);
+  if (entry)
+    return { entry };
+  const base = String.fromCodePoint(t.codePointAt(0));
+  const baseCls = own(LATEX_MATH_CHARS, base);
+  if (baseCls !== void 0)
+    return { cls: baseCls };
+  if (UNICODE_SYMBOLS.has(base))
+    return { cls: "mathord" };
+  if (supported(base.codePointAt(0)))
+    return { cls: "textord" };
+  return refuse3("unsupported-character", `U+${base.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`);
+}
+function refuseCommand(t) {
+  const excluded = own(LATEX_EXCLUDED, t);
+  if (excluded) {
+    const [category] = excluded;
+    return refuse3(category === "unsafe" ? "unsafe-command" : category === "multi-line" ? "multi-line" : category === "environment" ? "environment" : "excluded-command", t);
+  }
+  if (INTERNAL.has(t))
+    return refuse3("internal-command", t);
+  return refuse3("unknown-command", /^\\[a-zA-Z@]+$/u.test(t) ? t : "\\<symbol>");
+}
+var Parser2 = class _Parser {
+  src;
+  toks;
+  constructor(src) {
+    this.src = src;
+    this.toks = lex(src);
+  }
+  t(k) {
+    return this.toks[k]?.t;
+  }
+  raw(k0, k1) {
+    return k0 >= k1 ? "" : this.src.slice(this.toks[k0].pos, this.toks[k1 - 1].end);
+  }
+  rawInner(kOpen, kClose) {
+    return this.src.slice(this.toks[kOpen].end, this.toks[kClose].pos);
+  }
+  matchBrace(k) {
+    let d = 0;
+    for (let j = k; j < this.toks.length; j++) {
+      const t = this.t(j);
+      if (t === "{")
+        d++;
+      else if (t === "}" && --d === 0)
+        return j;
+    }
+    return refuse3("unbalanced-braces");
+  }
+  matchBracket(k) {
+    let d = 0;
+    for (let j = k + 1; j < this.toks.length; j++) {
+      const t = this.t(j);
+      if (t === "{")
+        d++;
+      else if (t === "}")
+        d--;
+      else if (t === "]" && d === 0)
+        return j;
+    }
+    return refuse3("unbalanced-brackets");
+  }
+  entryOf(t) {
+    return own(LATEX_COMMANDS, t) ?? refuseCommand(t);
+  }
+  /** Atoms of tokens [k, end). `pair`: directly inside \left..\right, where \middle is allowed. */
+  list(k, end, pair = false) {
+    const atoms = [];
+    while (k < end) {
+      const t = this.t(k);
+      if (t === "\\right")
+        refuse3("unpaired-left-right", t);
+      if (t === "}")
+        refuse3("unbalanced-braces");
+      let atom;
+      let next;
+      if (isDigit(t)) {
+        let j = k;
+        let dot2 = false;
+        while (j < end && (isDigit(this.t(j)) || !dot2 && j > k && this.t(j) === "." && isDigit(this.t(j + 1)) && j + 1 < end)) {
+          if (this.t(j) === ".")
+            dot2 = true;
+          j++;
+        }
+        atom = { k: "sym", tok: this.toks.slice(k, j).map((x) => x.t).join(""), cls: "textord" };
+        next = j;
+      } else if (t === "\\middle") {
+        if (!pair)
+          refuse3("misplaced-middle");
+        const d = this.t(k + 1);
+        if (d === void 0 || !DELIMS.has(d))
+          refuse3("invalid-delimiter", "\\middle");
+        atoms.push({ k: "middle", tok: `\\middle${d}`, cls: "middle" });
+        k += 2;
+        if (SCRIPT.has(this.t(k) ?? "") || isUScript(this.t(k)))
+          refuse3("misplaced-script", "\\middle");
+        continue;
+      } else {
+        [atom, next] = this.atomAt(k, end);
+      }
+      k = this.scripts(atom, next, end);
+      if (atom.k === "dots")
+        atom.next = this.dotsNext(k);
+      const prev = atoms[atoms.length - 1];
+      if (prev && INNER_RUN(prev) && INNER_RUN(atom)) {
+        if (prev.k !== "run")
+          atoms[atoms.length - 1] = { k: "run", cls: "inner", parts: [prev] };
+        atoms[atoms.length - 1].parts.push(atom);
+        continue;
+      }
+      atoms.push(atom);
+    }
+    return atoms;
+  }
+  /** One atom (no scripts) starting at token k: [atom, next k]. */
+  atomAt(k, end) {
+    const t = this.t(k);
+    if (t === "{") {
+      const close2 = this.matchBrace(k);
+      if (close2 >= end)
+        refuse3("unbalanced-braces");
+      return [{ k: "group", cls: "ord", src: this.rawInner(k, close2), children: [this.list(k + 1, close2)] }, close2 + 1];
+    }
+    if (t === "^" || t === "_" || t === "'" || isUScript(t))
+      return [{ k: "empty", cls: "ord" }, k];
+    if (t === "\\limits" || t === "\\nolimits")
+      refuse3("misplaced-limits", t);
+    if (t === "\\left") {
+      const d = this.t(k + 1);
+      if (d === void 0 || !DELIMS.has(d))
+        refuse3("invalid-delimiter", "\\left");
+      let depth = 0;
+      let j = k;
+      for (; j < end; j++) {
+        const x = this.t(j);
+        if (x === "\\left")
+          depth++;
+        else if (x === "\\right" && --depth === 0)
+          break;
+      }
+      if (j >= end)
+        refuse3("unpaired-left-right", "\\left");
+      const dr = this.t(j + 1);
+      if (dr === void 0 || !DELIMS.has(dr))
+        refuse3("invalid-delimiter", "\\right");
+      return [{ k: "lr", cls: "inner", head: `\\left${d}`, tail: `\\right${dr}`, children: [this.list(k + 2, j, true)] }, j + 2];
+    }
+    if (t.startsWith("\\"))
+      return this.fromEntry(t, this.entryOf(t), k, end);
+    const c = charInfo(t);
+    if (c.entry)
+      return this.fromEntry(t, c.entry, k, end);
+    return [{ k: "sym", tok: t, cls: c.cls }, k + 1];
+  }
+  fromEntry(t, e, k, end) {
+    if (e.pair)
+      refuse3("unpaired-left-right", t);
+    if (e.lookahead)
+      return [{ k: "dots", tok: t, look: e.lookahead, cls: e.class }, k + 1];
+    let n = k + 1;
+    let star = false;
+    if (e.star && this.t(n) === "*") {
+      star = true;
+      n++;
+    }
+    const opts = [];
+    const args = [];
+    for (const kind of e.opt ?? []) {
+      if (this.t(n) !== "[")
+        continue;
+      const close2 = this.matchBracket(n);
+      if (close2 >= end)
+        refuse3("unbalanced-brackets");
+      opts.push(this.argFromRange(kind, n, close2));
+      n = close2 + 1;
+    }
+    for (const kind of e.args ?? []) {
+      const a = this.readArg(kind, n, end);
+      args.push(a);
+      n = a.next;
+    }
+    const leaf = !e.args?.length && opts.length === 0;
+    if (e.class === "spacing")
+      return [{ k: "space", src: this.raw(k, n).trim(), cls: "spacing" }, n];
+    if (leaf && !star)
+      return [{ k: "sym", tok: t, cls: e.class }, n];
+    if (e.delimsizing)
+      return [{ k: "sym", tok: `${t}${args[0].src}`, cls: e.class }, n];
+    return [{ k: "cmd", cmd: t, star, opts, args, cls: e.class, children: e.chunk ? args.map((a) => a.atoms) : void 0 }, n];
+  }
+  /** An optional argument [k0 .. close]: the tokens between the brackets. */
+  argFromRange(kind, k0, close2) {
+    const src = this.rawInner(k0, close2);
+    if (kind === "math")
+      return { kind, src, atoms: this.list(k0 + 1, close2), next: close2 + 1 };
+    if (kind === "text") {
+      this.checkText(k0 + 1, close2);
+      return { kind, src, next: close2 + 1 };
+    }
+    if (kind === "size") {
+      const m = SIZE_BRACED.exec(src);
+      if (!m || !UNITS2.has(m[2]))
+        refuse3("invalid-argument", "size");
+      return { kind, src, next: close2 + 1 };
+    }
+    if (kind === "color") {
+      if (!COLOR.test(src.trim()))
+        refuse3("invalid-argument", "color");
+      return { kind, src, next: close2 + 1 };
+    }
+    return refuse3("invalid-argument", kind);
+  }
+  /** A mandatory argument at token n: a {...} group or ONE token (TeX's rule: x^12 reads only "1"). */
+  readArg(kind, n, end) {
+    const t = this.t(n);
+    if (t === void 0 || n >= end || t === "}")
+      return refuse3("missing-argument");
+    if (kind === "delim") {
+      if (!DELIMS.has(t))
+        refuse3("invalid-delimiter", t);
+      return { kind, src: t, next: n + 1 };
+    }
+    if (kind === "size") {
+      if (t === "{") {
+        const close2 = this.matchBrace(n);
+        const src = this.rawInner(n, close2);
+        const m2 = SIZE_BRACED.exec(src);
+        if (!m2 || !UNITS2.has(m2[2]))
+          refuse3("invalid-argument", "size");
+        return { kind, src, next: close2 + 1 };
+      }
+      const rest = this.src.slice(this.toks[n].pos);
+      const m = SIZE_BARE.exec(rest);
+      if (!m || !UNITS2.has(m[2]))
+        return refuse3("invalid-argument", "size");
+      const stop = this.toks[n].pos + m[0].length;
+      let j = n;
+      while (j < this.toks.length && this.toks[j].pos < stop)
+        j++;
+      return { kind, src: m[0], next: j };
+    }
+    if (t === "{") {
+      const close2 = this.matchBrace(n);
+      if (close2 >= end)
+        refuse3("unbalanced-braces");
+      const src = this.rawInner(n, close2);
+      if (kind === "math")
+        return { kind, src, atoms: this.list(n + 1, close2), next: close2 + 1 };
+      if (kind === "text") {
+        this.checkText(n + 1, close2);
+        return { kind, src, next: close2 + 1 };
+      }
+      if (kind === "color") {
+        if (!COLOR.test(src.trim()))
+          refuse3("invalid-argument", "color");
+        return { kind, src, next: close2 + 1 };
+      }
+      return refuse3("invalid-argument", kind);
+    }
+    if (t === "^" || t === "_" || t === "'" || t === "&")
+      return refuse3("missing-argument");
+    if (kind === "color")
+      return refuse3("invalid-argument", "color");
+    if (kind === "text") {
+      this.checkText(n, n + 1);
+      return { kind, src: t, next: n + 1 };
+    }
+    if (t.startsWith("\\")) {
+      const e = this.entryOf(t);
+      if (e.class === "spacing")
+        refuse3("unbraced-argument", t);
+      if (e.macro && e.macro !== "function" && !(e.expansion !== void 0 && lex(e.expansion).length === 1))
+        refuse3("unbraced-argument", t);
+      if ((e.args?.length || e.pair) && !e.inArg)
+        refuse3("unbraced-argument", t);
+      const [atom, next] = this.fromEntry(t, e, n, end);
+      return { kind, src: this.raw(n, next), atoms: [atom], next };
+    }
+    const c = charInfo(t);
+    if (c.entry) {
+      if (c.entry.args?.length)
+        refuse3("unbraced-argument", t);
+      const [atom] = this.fromEntry(t, c.entry, n, end);
+      return { kind, src: t, atoms: [atom], next: n + 1 };
+    }
+    return { kind, src: t, atoms: [{ k: "sym", tok: t, cls: c.cls }], next: n + 1 };
+  }
+  /** Text-mode argument tokens [k0, k1): never tokenized as math, but every command must be allowed in text mode. */
+  checkText(k0, k1) {
+    for (let j = k0; j < k1; j++) {
+      const t = this.t(j);
+      if (t === "$")
+        refuse3("math-in-text");
+      if (t === "^" || t === "_")
+        refuse3("script-in-text", t);
+      if (t === "%" || t === "#" || t === "&")
+        refuse3("refused-character", t);
+      if (t.startsWith("\\") && t !== "\\ ") {
+        if (own(LATEX_EXCLUDED, t) || INTERNAL.has(t))
+          refuseCommand(t);
+        if (!TEXT_CMDS.has(t))
+          refuse3("command-in-text", /^\\[a-zA-Z@]+$/u.test(t) ? t : "\\<symbol>");
+      }
+    }
+  }
+  /** Scripts after an atom: ^ _ ' \limits \nolimits and Unicode script characters (Parser.parseAtom). */
+  scripts(atom, k, end) {
+    let sup2 = false, sub6 = false;
+    while (k < end) {
+      const t = this.t(k);
+      if (t === "\\limits" || t === "\\nolimits") {
+        if (atom.cls !== "op")
+          refuse3("misplaced-limits", t);
+        atom.limits = t;
+        k++;
+        continue;
+      }
+      if (atom.k === "space" && (SCRIPT.has(t) || isUScript(t)))
+        refuse3("misplaced-script", "spacing");
+      if (t === "^" || t === "_") {
+        if (t === "^" ? sup2 : sub6)
+          refuse3("double-script", t);
+        const a = this.readArg("math", k + 1, end);
+        (atom.scripts ??= []).push({ mark: t, src: a.src, line: a.atoms });
+        if (t === "^")
+          sup2 = true;
+        else
+          sub6 = true;
+        k = a.next;
+        continue;
+      }
+      if (t === "'") {
+        if (sup2)
+          refuse3("double-script", "^");
+        let n = 0;
+        while (this.t(k) === "'") {
+          n++;
+          k++;
+        }
+        const sc = { mark: "^", primes: n, src: "", line: [] };
+        if (this.t(k) === "^" && k < end) {
+          const a = this.readArg("math", k + 1, end);
+          sc.src = a.src;
+          sc.line = a.atoms;
+          sc.withSup = true;
+          k = a.next;
+        }
+        (atom.scripts ??= []).push(sc);
+        sup2 = true;
+        continue;
+      }
+      if (isUScript(t)) {
+        const isSub = USUB.test(t);
+        const mark = isSub ? "_" : "^";
+        if (isSub ? sub6 : sup2)
+          refuse3("double-script", mark);
+        let mapped = "";
+        let j = k;
+        while (j < end && isUScript(this.t(j)) && USUB.test(this.t(j)) === isSub) {
+          mapped += LATEX_UNICODE_SCRIPTS[this.t(j)];
+          j++;
+        }
+        const sp = new _Parser(mapped);
+        (atom.scripts ??= []).push({ mark, src: mapped, line: sp.list(0, sp.toks.length) });
+        if (isSub)
+          sub6 = true;
+        else
+          sup2 = true;
+        k = j;
+        continue;
+      }
+      break;
+    }
+    return k;
+  }
+  /** The token KaTeX's \dots family sees next: future() (raw), and expandAfterFuture(), which expands ONE step. */
+  dotsNext(k) {
+    const raw = this.t(k) ?? "EOF";
+    const e = own(LATEX_COMMANDS, raw) ?? own(LATEX_CHAR_MACROS, raw);
+    const once = e?.expansion !== void 0 ? lex(e.expansion)[0]?.t ?? raw : raw;
+    return { raw, once };
+  }
+};
+var optSrc = (atom) => (atom.opts ?? []).map((o) => `[${o.src}]`).join("");
+function scriptsPlain(atom, inner2) {
+  let s = atom.limits ?? "";
+  (atom.scripts ?? []).forEach((sc, i2) => {
+    if (sc.primes) {
+      s += "'".repeat(sc.primes);
+      if (sc.withSup)
+        s += `^{${inner2 ? inner2(sc, i2) : sc.src}}`;
+      return;
+    }
+    s += `${sc.mark}{${inner2 ? inner2(sc, i2) : sc.src}}`;
+  });
+  return s;
+}
+function bodyPlain(atom) {
+  switch (atom.k) {
+    case "lr":
+      return `${atom.head} ${atom.children[0].map((a) => bodyPlain(a) + scriptsPlain(a)).join(" ")} ${atom.tail}`;
+    case "cmd":
+      return `${atom.cmd}${atom.star ? "*" : ""}${optSrc(atom)}${atom.args.map((a) => `{${a.src}}`).join("")}`;
+    case "group":
+      return `{${atom.src}}`;
+    case "empty":
+      return "";
+    case "space":
+      return atom.src;
+    case "middle":
+      return atom.tok;
+    case "run":
+      return atom.parts.map(bodyPlain).join(" ");
+    default:
+      return atom.tok;
+  }
+}
+function keyOf2(atom) {
+  return keyBody(atom) + keyScripts(atom);
+}
+var keyList = (atoms) => atoms.map(keyOf2).join(" ");
+var argKey = (arg) => arg.atoms ? keyList(arg.atoms) : arg.kind === "text" ? arg.src : arg.src.trim();
+function keyBody(atom) {
+  switch (atom.k) {
+    case "lr":
+      return `${atom.head} ${keyList(atom.children[0])} ${atom.tail}`;
+    case "cmd":
+      return `${atom.cmd}${atom.star ? "*" : ""}${atom.opts.map((o) => `[${argKey(o)}]`).join("")}${atom.args.map((a) => `{${argKey(a)}}`).join("")}`;
+    case "group":
+      return `{${keyList(atom.children[0])}}`;
+    case "space":
+      return atom.src;
+    default:
+      return bodyPlain(atom);
+  }
+}
+function keyScripts(atom) {
+  let s = atom.limits ?? "";
+  for (const sc of atom.scripts ?? []) {
+    if (sc.primes) {
+      s += "'".repeat(sc.primes);
+      if (sc.withSup)
+        s += `^{${keyList(sc.line)}}`;
+      continue;
+    }
+    s += `${sc.mark}{${keyList(sc.line)}}`;
+  }
+  return s;
+}
+function flatUnits(atoms, top, prefix, mark, out) {
+  atoms.forEach((atom, index) => {
+    const path2 = `${prefix}-${index}`;
+    const atomIndex = top ?? index;
+    if (atom.k === "space")
+      return;
+    if (atom.k === "middle") {
+      out.push({ key: mark + atom.tok, atom: atomIndex, path: prefix.replace(/i$/u, ""), part: "middle" });
+      return;
+    }
+    if (atom.k === "lr") {
+      out.push({ key: mark + atom.head, atom: atomIndex, path: path2, part: "open" });
+      flatUnits(atom.children[0], atomIndex, `${path2}i`, mark, out);
+      out.push({ key: mark + atom.tail, atom: atomIndex, path: path2, part: "close" });
+    } else if (atom.k === "cmd" && atom.children) {
+      out.push({ key: mark + atom.cmd, atom: atomIndex, path: path2, part: atom.cmd === "\\sqrt" ? "radical" : "fracline" });
+      atom.children.forEach((c, a) => flatUnits(c, atomIndex, `${path2}a${a}`, mark, out));
+    } else if (atom.k === "group")
+      flatUnits(atom.children[0], atomIndex, `${path2}g`, mark, out);
+    else if (atom.k !== "empty")
+      out.push({ key: mark + keyBody(atom), atom: atomIndex, path: path2, part: atom.scripts ? "base" : "whole" });
+    (atom.scripts ?? []).forEach((sc, s) => {
+      if (sc.primes)
+        for (let i2 = 0; i2 < sc.primes; i2++)
+          out.push({ key: `${mark}^'`, atom: atomIndex, path: `${path2}p`, part: "whole" });
+      flatUnits(sc.line, atomIndex, `${path2}s${s}`, mark + sc.mark, out);
+    });
+  });
+}
+function chunkLatex(source) {
+  try {
+    const p = new Parser2(source);
+    if (p.toks.length === 0)
+      return { ok: false, reason: "empty" };
+    for (const x of p.toks)
+      if (x.t === "\\begin" || x.t === "\\end")
+        return { ok: false, reason: "environment", detail: x.t };
+    for (const x of p.toks)
+      if (MULTI_LINE.has(x.t))
+        return { ok: false, reason: "multi-line", detail: x.t };
+    const atoms = p.list(0, p.toks.length);
+    const units = [];
+    flatUnits(atoms, void 0, "r", "", units);
+    const atomIndexes = atoms.flatMap((atom, index) => atom.k === "space" ? [] : [index]);
+    return { ok: true, chunks: { source, atoms, units, atomKeys: atomIndexes.map((i2) => keyOf2(atoms[i2])), atomIndexes } };
+  } catch (error) {
+    if (error instanceof Refusal)
+      return error.detail === void 0 ? { ok: false, reason: error.reason } : { ok: false, reason: error.reason, detail: error.detail };
+    throw error;
+  }
+}
+function resolveLatexTarget(line, text8, nth = 1) {
+  if (!Number.isInteger(nth) || nth < 1)
+    return void 0;
+  const target = chunkLatex(text8);
+  if (!target.ok)
+    return void 0;
+  const keys = target.chunks.units.map((unit5) => unit5.key);
+  if (keys.length === 0)
+    return void 0;
+  let seen = 0;
+  for (let i2 = 0; i2 + keys.length <= line.units.length; i2++) {
+    if (keys.every((key, j) => line.units[i2 + j].key === key) && ++seen === nth)
+      return line.units.slice(i2, i2 + keys.length);
+  }
+  return void 0;
+}
+
+// src/math-annotations.ts
+var MATH_LINE_HANDLES = "ABCDEFGHIJKLMNOP".split("");
+var MATH_LABEL_MAX = 12;
+var PHASES3 = ["before_speech", "during_speech", "after_speech"];
+function mathLineHandles(sections) {
+  const lines = [];
+  const pad7 = (value2) => String(value2).padStart(2, "0");
+  sections.forEach((section, sectionOffset) => section.moments.forEach((moment, momentOffset) => {
+    let item = 0;
+    for (const action of moment.actions) {
+      if (action.action !== "create") continue;
+      item += 1;
+      if (action.kind !== "math" || lines.length >= MATH_LINE_HANDLES.length) continue;
+      lines.push({
+        handle: MATH_LINE_HANDLES[lines.length],
+        section: sectionOffset + 1,
+        moment: momentOffset + 1,
+        alias: `section-${pad7(sectionOffset + 1)}-moment-${pad7(momentOffset + 1)}-item-${pad7(item)}`,
+        latex: String(action.content.latex ?? "")
+      });
+    }
+  }));
+  return lines;
+}
+var before = (a, b) => a[0] !== b[0] ? a[0] < b[0] : a[1] !== b[1] ? a[1] < b[1] : a[2] < b[2];
+function compileMathAnnotations(plan, steps2, adjust) {
+  const handles = new Map(mathLineHandles(plan.sections).map((line) => [line.handle, line.alias]));
+  const writes = [];
+  const beats = [];
+  let sequence = 0;
+  steps2.forEach((step, stepOffset) => step.beats.forEach((beat, beatOffset) => {
+    beats.push({ step: stepOffset, beat: beatOffset, sequence });
+    beat.actions.forEach((raw, index) => {
+      const action = raw;
+      const key = [sequence, PHASES3.indexOf(action.when ?? "during_speech"), index];
+      if (action.do === "write" && action.kind === "math" && typeof action.as === "string") {
+        writes.push({ alias: action.as, key, latex: action.content?.latex, action });
+      } else if (action.do === "revise" && typeof action.target === "string" && !action.target.includes("#")) {
+        const written2 = writes.find((write2) => write2.alias === action.target);
+        if (written2) writes.push({ alias: written2.alias, key, latex: action.content?.latex, action });
+      }
+    });
+    sequence += 1;
+  }));
+  const isLine = (write2) => write2.action.do === "write";
+  const shownBefore = (alias, at2) => writes.filter((write2) => write2.alias === alias && before(write2.key, at2)).at(-1);
+  plan.sections.forEach((section, sectionOffset) => section.moments.forEach((moment, momentOffset) => {
+    const sectionNumber = sectionOffset + 1;
+    const place5 = `section ${sectionNumber}, moment ${momentOffset + 1}`;
+    const beat = steps2[sectionOffset]?.beats[momentOffset];
+    const sequenceHere = beats.find((entry) => entry.step === sectionOffset && entry.beat === momentOffset)?.sequence;
+    if (!beat || sequenceHere === void 0) return;
+    let item = 0;
+    for (const action of moment.actions) {
+      if (action.action !== "create") continue;
+      item += 1;
+      if (action.kind !== "math" || action.continues !== true) continue;
+      const alias = `section-${String(sectionNumber).padStart(2, "0")}-moment-${String(momentOffset + 1).padStart(2, "0")}-item-${String(item).padStart(2, "0")}`;
+      const self = writes.find((write2) => write2.alias === alias && isLine(write2));
+      if (!self) {
+        adjust({ section: sectionNumber, reason: "continues_left_out", detail: `${place5}: ${alias} is written as text, not a formula; written without the highlight` });
+        continue;
+      }
+      const previous = writes.filter((write2) => isLine(write2) && write2.alias !== alias && before(write2.key, self.key)).at(-1);
+      if (previous && previous.key[0] === self.key[0] && previous.key[2] > self.key[2]) {
+        adjust({ section: sectionNumber, reason: "continues_left_out", detail: `${place5}: ${alias} plays just after ${previous.alias}, which its moment lists after it; written without the highlight` });
+      } else if (previous) self.action.continues = previous.alias;
+      else adjust({ section: sectionNumber, reason: "continues_left_out", detail: `${place5}: ${alias} continues no math line played before it; written without the highlight` });
+    }
+    const marks2 = moment.math_marks ?? [], links = moment.math_links ?? [];
+    if (!marks2.length && !links.length) return;
+    const end = [sequenceHere, PHASES3.length, Number.MAX_SAFE_INTEGER];
+    const resolve = (target2) => {
+      const line = String(target2.line);
+      const alias = line === "last" ? writes.filter((write2) => isLine(write2) && before(write2.key, end)).at(-1)?.alias : handles.get(line);
+      if (!alias || !writes.some((write2) => write2.alias === alias && isLine(write2))) {
+        return line === "last" ? { reason: "mark_line_unknown", why: "no math line is written before it" } : alias ? { reason: "mark_line_unknown", why: `line ${line} is written as text (no formula the board can typeset)` } : { reason: "mark_line_unknown", why: `no math line has handle ${JSON.stringify(line)}` };
+      }
+      const written2 = writes.find((write2) => write2.alias === alias && isLine(write2));
+      if (!before(written2.key, end)) return { reason: "mark_line_not_yet_written", why: `line ${line} is written later in the lesson` };
+      const shown = shownBefore(alias, end);
+      const chunks = shown?.latex === void 0 ? void 0 : chunkLatex(shown.latex);
+      if (!chunks?.ok) return { reason: "mark_text_not_found", why: `line ${line} is not a formula the board can point into` };
+      const nth = target2.nth ?? 1;
+      if (!resolveLatexTarget(chunks.chunks, target2.text, nth)) {
+        return resolveLatexTarget(chunks.chunks, target2.text, 1) ? { reason: "mark_nth_beyond", why: `line ${line} has fewer than ${nth} of ${JSON.stringify(target2.text)}` } : { reason: "mark_text_not_found", why: `line ${line} has no ${JSON.stringify(target2.text)}` };
+      }
+      return { alias, text: target2.text, nth, key: written2.key };
+    };
+    const label2 = (value2, what) => {
+      if (typeof value2 !== "string" || !value2.trim()) return {};
+      if ([...value2].length > MATH_LABEL_MAX) {
+        adjust({ section: sectionNumber, reason: "mark_label_left_out", detail: `${place5}: ${what}'s label ${JSON.stringify(value2)} is longer than ${MATH_LABEL_MAX} characters; drawn without it` });
+        return {};
+      }
+      return { label: value2 };
+    };
+    const when = (keys) => keys.some((key) => key[0] === sequenceHere && key[1] === 2) ? "after_speech" : "during_speech";
+    const target = (end2) => ({ node: end2.alias, text: end2.text, ...end2.nth > 1 ? { nth: end2.nth } : {} });
+    marks2.forEach((mark, index) => {
+      const what = `math_marks[${index}]`;
+      const resolved = resolve(mark);
+      if ("reason" in resolved) {
+        adjust({ section: sectionNumber, reason: resolved.reason, detail: `${place5}: ${what} (${JSON.stringify(mark.text)} on ${mark.line}) left out: ${resolved.why}` });
+        return;
+      }
+      beat.actions.push({ do: "mark", target: target(resolved), style: mark.style, ...label2(mark.label, what), when: when([resolved.key]) });
+    });
+    links.forEach((link, index) => {
+      const what = `math_links[${index}]`;
+      const from = resolve(link.from), to = resolve(link.to);
+      const failed = [["from", from], ["to", to]].find(([, end2]) => "reason" in end2);
+      if (failed || "reason" in from || "reason" in to) {
+        const [side, end2] = failed;
+        adjust({ section: sectionNumber, reason: end2.reason, detail: `${place5}: ${what} left out: its ${side} end: ${end2.why}` });
+        return;
+      }
+      beat.actions.push({ do: "link", from: target(from), to: target(to), ...label2(link.label, what), when: when([from.key, to.key]) });
+    });
+  }));
+}
+var MARK_STYLES2 = ["loop", "underline", "box"];
+var isObject = (value2) => !!value2 && typeof value2 === "object" && !Array.isArray(value2);
+function settleModelMathAnnotations(moment, actions, path2, record11) {
+  for (const action of actions) {
+    if (action.continues === void 0 || action.kind === "math" && typeof action.continues === "boolean") continue;
+    record11({ reason: "continues_left_out", detail: `${path2}: continues ${JSON.stringify(action.continues)} on a ${String(action.kind)} card is not true or false on a formula; written without the highlight` });
+    delete action.continues;
+  }
+  const target = (value2, at2) => {
+    if (!isObject(value2)) return void record11({ reason: "mark_malformed", detail: `${at2}: expected {line, text, nth?}; left out` });
+    const { line, text: text8, nth } = value2;
+    if (typeof line !== "string" || !line.trim()) return void record11({ reason: "mark_malformed", detail: `${at2}.line: expected a line's handle; left out` });
+    if (typeof text8 !== "string" || !text8.trim() || [...text8].length > 240) return void record11({ reason: "mark_malformed", detail: `${at2}.text: expected the run's LaTeX, 1 to 240 characters; left out` });
+    if (nth !== void 0 && !(Number.isInteger(nth) && Number(nth) >= 1 && Number(nth) <= 9)) return void record11({ reason: "mark_malformed", detail: `${at2}.nth: ${JSON.stringify(nth)} is no whole number from 1 to 9; left out` });
+    const ignored = Object.keys(value2).filter((key) => !["line", "text", "nth"].includes(key));
+    if (ignored.length) record11({ reason: "mark_field_ignored", detail: `${at2}: ${ignored.join(", ")} not read` });
+    return { line: line.trim(), text: text8, ...nth === void 0 ? {} : { nth } };
+  };
+  const label2 = (entry, at2) => {
+    if (entry.label === void 0) return {};
+    if (typeof entry.label === "string" && entry.label.trim()) return { label: entry.label };
+    record11({ reason: "mark_label_left_out", detail: `${at2}.label: ${JSON.stringify(entry.label)} is no words; drawn without it` });
+    return {};
+  };
+  const read8 = (key, each) => {
+    const value2 = moment[key];
+    if (value2 === void 0) return void 0;
+    if (!Array.isArray(value2)) return void record11({ reason: "mark_malformed", detail: `${path2}.${key}: expected a list; left out` });
+    const kept = value2.flatMap((entry, index) => {
+      const at2 = `${path2}.${key}[${index}]`;
+      if (!isObject(entry)) return void record11({ reason: "mark_malformed", detail: `${at2}: expected an object; left out` }) ?? [];
+      const settled = each(entry, at2);
+      return settled ? [settled] : [];
+    });
+    return kept.length ? kept : void 0;
+  };
+  const marks2 = read8("math_marks", (entry, at2) => {
+    if (!MARK_STYLES2.includes(String(entry.style))) return void record11({ reason: "mark_malformed", detail: `${at2}.style: ${JSON.stringify(entry.style)} is not loop, underline or box; left out` });
+    const settled = target({ line: entry.line, text: entry.text, ...entry.nth === void 0 ? {} : { nth: entry.nth } }, at2);
+    const ignored = Object.keys(entry).filter((key) => !["line", "text", "nth", "style", "label"].includes(key));
+    if (settled && ignored.length) record11({ reason: "mark_field_ignored", detail: `${at2}: ${ignored.join(", ")} not read` });
+    return settled && { ...settled, style: entry.style, ...label2(entry, at2) };
+  });
+  const links = read8("math_links", (entry, at2) => {
+    const from = target(entry.from, `${at2}.from`);
+    const to = from && target(entry.to, `${at2}.to`);
+    const ignored = Object.keys(entry).filter((key) => !["from", "to", "label"].includes(key));
+    if (to && ignored.length) record11({ reason: "mark_field_ignored", detail: `${at2}: ${ignored.join(", ")} not read` });
+    return from && to ? { from, to, ...label2(entry, at2) } : void 0;
+  });
+  return { ...marks2 ? { math_marks: marks2 } : {}, ...links ? { math_links: links } : {} };
 }
 
 // src/lesson-plan-compiler.ts
@@ -55958,7 +58937,7 @@ function normalizeProgramOwnedNumberRanges(plan) {
           if (range2 && !counts.get(numberIndex)?.some((owner) => owner.capability === content.capability)) {
             counts.set(numberIndex, [...counts.get(numberIndex) ?? [], { capability: content.capability, path: path2, section: sectionIndex, ...range2 }]);
           }
-          const before = [definition.min, definition.max];
+          const before2 = [definition.min, definition.max];
           if (policy.kind === "side_count") {
             integerSides.add(numberIndex);
             intersectProgramRange(definition, range2.min, range2.max);
@@ -55987,8 +58966,8 @@ function normalizeProgramOwnedNumberRanges(plan) {
               constrained.add(numberIndex);
             }
           }
-          if (definition.min !== before[0] || definition.max !== before[1]) {
-            fits.set(numberIndex, [...fits.get(numberIndex) ?? [], { capability: content.capability, path: path2, before, after: [definition.min, definition.max] }]);
+          if (definition.min !== before2[0] || definition.max !== before2[1]) {
+            fits.set(numberIndex, [...fits.get(numberIndex) ?? [], { capability: content.capability, path: path2, before: before2, after: [definition.min, definition.max] }]);
           }
           if (prior && (definition.min !== prior.min || definition.max !== prior.max || definition.initial !== prior.initial || definition.student_control?.step !== prior.step)) {
             fail2(
@@ -56006,25 +58985,25 @@ function normalizeProgramOwnedNumberRanges(plan) {
   const count3 = (value2) => Math.round(value2);
   const check = (number, value2, path2, kind) => {
     const drawn = count3(value2);
-    for (const own of counts.get(number)) {
-      if (drawn >= own.min && drawn <= own.max) continue;
-      const range2 = `the ${own.capability} visual can draw only ${own.min} to ${own.max}`;
-      if (kind === "start" && own.section === 0) {
+    for (const own2 of counts.get(number)) {
+      if (drawn >= own2.min && drawn <= own2.max) continue;
+      const range2 = `the ${own2.capability} visual can draw only ${own2.min} to ${own2.max}`;
+      if (kind === "start" && own2.section === 0) {
         throw new LessonPlanError(
           "LESSON_PLAN_OUTLINE_VISUAL",
           `$lessonPlan.numbers[${number - 1}].initial`,
           `number ${number} is ${drawn}, but ${range2}; choose another visual, or none`,
-          own.capability
+          own2.capability
         );
       }
       if (kind === "start") {
-        fail2("LESSON_PLAN_NUMBER_NOT_DRAWABLE", own.path, `number ${number} is ${drawn}, but ${range2}; drive this visual with a lesson number in that range`);
+        fail2("LESSON_PLAN_NUMBER_NOT_DRAWABLE", own2.path, `number ${number} is ${drawn}, but ${range2}; drive this visual with a lesson number in that range`);
       }
       fail2("LESSON_PLAN_NUMBER_NOT_DRAWABLE", path2, `number ${number} would reach ${drawn}, but ${range2}; use a value in that range`);
     }
     const definition = plan.numbers[number - 1];
     if (drawn >= definition.min && drawn <= definition.max) return;
-    const pushed = fits.get(number)?.find(({ before, after }) => drawn >= before[0] && drawn <= before[1] && (drawn < after[0] || drawn > after[1]));
+    const pushed = fits.get(number)?.find(({ before: before2, after }) => drawn >= before2[0] && drawn <= before2[1] && (drawn < after[0] || drawn > after[1]));
     if (pushed) {
       fail2(
         "LESSON_PLAN_SHARED_NUMBER",
@@ -56137,8 +59116,8 @@ function standInRows(content) {
     const { numerator, denominator, label: label2 } = row;
     if (typeof label2 !== "string" || typeof numerator !== "number" || typeof denominator !== "number" || denominator <= 0) return [];
     const { values, approximate: approximate2 } = writtenFractionValues(label2);
-    const own = (value2) => Math.abs(value2 - numerator / denominator) < 1e-12;
-    const others = values.filter((each) => !own(each.value));
+    const own2 = (value2) => Math.abs(value2 - numerator / denominator) < 1e-12;
+    const others = values.filter((each) => !own2(each.value));
     if (!others.length || others.length < values.length && !approximate2) return [];
     return [`${name}[${index}] is ${numerator}/${denominator}, labelled ${JSON.stringify(label2)} (${others.map((each) => each.text).join(", ")})`];
   }));
@@ -56188,7 +59167,7 @@ function resolveMetNumberTargets(plan, opensOnBoard) {
   const ownNumbers = new Set(plan.sections.flatMap((section) => section.moments).flatMap((moment) => moment.actions).flatMap((action) => action.action === "create" && action.kind === "visual" && RECIPE_HOOKS[action.content.capability]?.number_moves ? action.content.numbers ?? [] : []));
   const lastMoment = plan.sections.at(-1)?.moments.at(-1);
   const resetNumbers = /* @__PURE__ */ new Set();
-  const before = /* @__PURE__ */ new Map();
+  const before2 = /* @__PURE__ */ new Map();
   const kept = /* @__PURE__ */ new Set();
   const valueAtEnd2 = (number) => {
     let value2 = plan.numbers[number - 1].initial;
@@ -56208,7 +59187,7 @@ function resolveMetNumberTargets(plan, opensOnBoard) {
       if (kept.has(key)) continue;
       kept.add(key);
       const met = (value2) => Math.abs(activity.value - value2) <= activity.tolerance * (1 + 1e-9);
-      const previous = before.get(number);
+      const previous = before2.get(number);
       const entryMeets = () => opensOnBoard && (previous ? Math.abs(activity.value - previous.value) <= (activity.tolerance + previous.tolerance) * (1 + 1e-9) : met(valueAtEnd2(number)));
       if (!lineNumbers.has(number)) {
         if (met(definition.initial) || entryMeets()) {
@@ -56217,12 +59196,12 @@ function resolveMetNumberTargets(plan, opensOnBoard) {
           if (start === void 0) fail2("LESSON_PLAN_ACTIVITY", path3, "numeric task has no reachable target distinct from the initial value");
           PRACTICE_STARTS.set(activity, start);
         }
-        before.set(number, activity);
+        before2.set(number, activity);
         continue;
       }
       const metAtStart = met(definition.initial);
       const metAfterTask = previous !== void 0 && entryMeets();
-      before.set(number, activity);
+      before2.set(number, activity);
       if (!metAtStart && !met(valueAtEnd2(number)) && !metAfterTask) continue;
       const path2 = `$lessonPlan.sections[${sectionIndex}].student_activities[${activityIndex}]`;
       const reset = practiceStartAway(plan, number, activity.value, met);
@@ -56370,8 +59349,8 @@ function compileLessonPlan(value2, options = {}) {
         const playing = animations.filter((animation) => !left.has(animation.offset));
         const timed = playing[0] ?? animations[0];
         state.now = result.steps.at(-1)?.to ?? state.now;
-        const PHASES3 = ["before_speech", "during_speech", "after_speech"];
-        const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
+        const PHASES4 = ["before_speech", "during_speech", "after_speech"];
+        const phase = (timing) => PHASES4.indexOf(String(timing ?? "during_speech"));
         const written2 = writtenHere.has(visual) ? writtenHere.get(visual) : void 0;
         const when = actionWhen(writtenHere.has(visual) && phase(written2) > phase(timed.timing) ? written2 ?? "during_speech" : timed.timing);
         const first = animations[0].offset;
@@ -56388,9 +59367,9 @@ function compileLessonPlan(value2, options = {}) {
         return write2 ? ["before_speech", "during_speech", "after_speech"].indexOf(String(write2.timing ?? "during_speech")) : -1;
       };
       const compileOrder = setFirstOrder(moment.actions, (section2, slot) => slotCapabilities.get(`${section2}:${slot}`) ?? createdHere(section2, slot), writtenPhase);
-      for (const { offset, before } of compileOrder.moved) {
+      for (const { offset, before: before2 } of compileOrder.moved) {
         const set2 = moment.actions[offset];
-        viewAdjustments.push({ section: sectionIndex, reason: "set_reordered", detail: `${momentPath}.actions[${offset}]: the set of ${set2.parameter} on the card of section ${set2.card.section}, item ${set2.card.item} applies before actions[${before}]: the card's other values written in this moment are in its new terms` });
+        viewAdjustments.push({ section: sectionIndex, reason: "set_reordered", detail: `${momentPath}.actions[${offset}]: the set of ${set2.parameter} on the card of section ${set2.card.section}, item ${set2.card.item} applies before actions[${before2}]: the card's other values written in this moment are in its new terms` });
       }
       const takenWithSwitch = /* @__PURE__ */ new Set();
       compileOrder.order.forEach((actionOffset) => {
@@ -56540,8 +59519,8 @@ function compileLessonPlan(value2, options = {}) {
             leftOut = true;
             return;
           }
-          const PHASES3 = ["before_speech", "during_speech", "after_speech"];
-          const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
+          const PHASES4 = ["before_speech", "during_speech", "after_speech"];
+          const phase = (timing) => PHASES4.indexOf(String(timing ?? "during_speech"));
           const written2 = writtenHere.get(visual);
           const when = actionWhen(writtenHere.has(visual) && phase(written2) > phase(item.timing) ? written2 ?? "during_speech" : item.timing);
           if (item.to === recipeCardMoves(slotCapabilities.get(`${item.card.section}:${item.card.item}`))?.restart) {
@@ -56575,8 +59554,8 @@ function compileLessonPlan(value2, options = {}) {
           if (value3 === void 0) fail2("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${field}`, `'${item.parameter}' is a ${type}: its value is written in ${field}`, entry.capability);
           if (read8.field !== field && read8.field === "choice" && type === "exact") viewAdjustments.push({ section: sectionIndex, reason: "number_text_in_choice", detail: `${actionPath}: the number for '${item.parameter}' was written in choice ("${String(value3)}"); read as the number written as text` });
           if (read8.field !== field && type === "integer") viewAdjustments.push({ section: sectionIndex, reason: "whole_number_as_text", detail: `${actionPath}: the whole number for '${item.parameter}' was written as text in ${read8.field} ("${String(value3)}"); read as ${String(value3)}` });
-          const PHASES3 = ["before_speech", "during_speech", "after_speech"];
-          const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
+          const PHASES4 = ["before_speech", "during_speech", "after_speech"];
+          const phase = (timing) => PHASES4.indexOf(String(timing ?? "during_speech"));
           const visual = slotVisuals.get(`${item.card.section}:${item.card.item}`);
           const written2 = visual ? writtenHere.get(visual) : void 0;
           const when = actionWhen(visual && writtenHere.has(visual) && phase(written2) > phase(item.timing) ? written2 ?? "during_speech" : item.timing);
@@ -56599,12 +59578,12 @@ function compileLessonPlan(value2, options = {}) {
             const partner = moment.actions[partnerOffset];
             const partnerType = routeBParameterType(entry.capability, partner.parameter);
             const partnerValue = partnerType ? routeBWrittenValue(partnerType, partner) : void 0;
-            const before = entry.card.args[item.parameter] ?? definition.signature.find((each) => each.name === item.parameter)?.default;
+            const before2 = entry.card.args[item.parameter] ?? definition.signature.find((each) => each.name === item.parameter)?.default;
             const countBefore = entry.card.args[partner.parameter];
             let first;
             try {
               const inNewTerms = callComponent({ component: entry.capability, args: { ...entry.card.args, [item.parameter]: value3, [partner.parameter]: partnerValue } });
-              first = planLessonSet(definition, inNewTerms, item.parameter, before).card.args[partner.parameter];
+              first = planLessonSet(definition, inNewTerms, item.parameter, before2).card.args[partner.parameter];
               const counted = planLessonSet(definition, entry.card, partner.parameter, first);
               const switched = planLessonSet(definition, counted.card, item.parameter, value3);
               if (switched.card.args[partner.parameter] !== partnerValue) throw new Error("the switch does not give the value written with it");
@@ -56614,7 +59593,7 @@ function compileLessonPlan(value2, options = {}) {
             }
             if (first !== void 0) {
               takenWithSwitch.add(partnerOffset);
-              viewAdjustments.push({ section: sectionIndex, reason: "set_reordered", detail: `${actionPath}: ${String(countBefore)} ${partner.parameter} (${String(before)}) on the card of section ${item.card.section}, item ${item.card.item} has no whole form in ${String(value3)}, so the ${partner.parameter} of ${momentPath}.actions[${partnerOffset}] (${String(partnerValue)} ${String(value3)}) applies first as ${String(first)} ${String(before)}, then the set of ${item.parameter}` });
+              viewAdjustments.push({ section: sectionIndex, reason: "set_reordered", detail: `${actionPath}: ${String(countBefore)} ${partner.parameter} (${String(before2)}) on the card of section ${item.card.section}, item ${item.card.item} has no whole form in ${String(value3)}, so the ${partner.parameter} of ${momentPath}.actions[${partnerOffset}] (${String(partnerValue)} ${String(value3)}) applies first as ${String(first)} ${String(before2)}, then the set of ${item.parameter}` });
               actions.push({ do: "set", target: `${entry.alias}.${partner.parameter}`, value: first, ...when });
               actions.push({ do: "set", target: `${entry.alias}.${item.parameter}`, value: value3, ...when });
               return;
@@ -56636,8 +59615,8 @@ function compileLessonPlan(value2, options = {}) {
             leftOut = true;
             return;
           }
-          const PHASES3 = ["before_speech", "during_speech", "after_speech"];
-          const phase = (timing) => PHASES3.indexOf(String(timing ?? "during_speech"));
+          const PHASES4 = ["before_speech", "during_speech", "after_speech"];
+          const phase = (timing) => PHASES4.indexOf(String(timing ?? "during_speech"));
           const written2 = writtenHere.get(visual);
           const when = actionWhen(writtenHere.has(visual) && phase(written2) > phase(item.timing) ? written2 ?? "during_speech" : item.timing);
           const added = visual.adder(item.parts, `${actionPath}.parts`);
@@ -56706,8 +59685,8 @@ function compileLessonPlan(value2, options = {}) {
       opens_with: task.opens_with
     });
     if (seenTaskSemantics.has(semanticKey)) {
-      const own = /^section-(\d+)-task-\d+$/u.exec(String(task.as));
-      if (own) programAdjustments.push({ section: Number(own[1]), kind: "activity_removed", reason: "duplicate_task", task: String(task.as), detail: `${String(task.as)}: the same task as an earlier one; left out` });
+      const own2 = /^section-(\d+)-task-\d+$/u.exec(String(task.as));
+      if (own2) programAdjustments.push({ section: Number(own2[1]), kind: "activity_removed", reason: "duplicate_task", task: String(task.as), detail: `${String(task.as)}: the same task as an earlier one; left out` });
       return;
     }
     if (dropped) programAdjustments.push(dropped);
@@ -56874,7 +59853,7 @@ function compileLessonPlan(value2, options = {}) {
           leaveOut(`component_target_${verdict.code}`, verdict.reason, verdict.code === "already" ? () => start : void 0);
           return;
         }
-        const before = tasks.length;
+        const before2 = tasks.length;
         addTask(
           {
             ...common,
@@ -56888,8 +59867,8 @@ function compileLessonPlan(value2, options = {}) {
           routeBAnswerFacts(entry.capability).length > 0 ? JSON.stringify({ component_target: [entry.alias, activity.parameter, target, standingNumbers(entry.capability, start)] }) : void 0
         );
         const step = { ...opening ? { opens_with: opening } : {}, target: { parameter: activity.parameter, value: target } };
-        if (tasks.length === before) markIfMoved(entry, earlier, () => componentPracticeStart(entry.card, [...earlier, step]));
-        if (tasks.length > before) {
+        if (tasks.length === before2) markIfMoved(entry, earlier, () => componentPracticeStart(entry.card, [...earlier, step]));
+        if (tasks.length > before2) {
           componentTargets.set(entry.alias, [...earlier, step]);
           if (activity.invitation) {
             const beat = steps2[sectionOffset]?.beats.at(-1);
@@ -56938,7 +59917,7 @@ function compileLessonPlan(value2, options = {}) {
           programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: "component_answer_duplicate", task: taskAlias, detail: `${taskAlias} (${activityPath}): the same question as an earlier one on this card (${activity.ask}, opening on the same numbers)${moves ? "; its opening would have moved the card, so later practice tasks on it are left out" : ""}` });
           return;
         }
-        const before = tasks.length;
+        const before2 = tasks.length;
         addTask({
           ...common,
           anchor: entry.alias,
@@ -56946,29 +59925,29 @@ function compileLessonPlan(value2, options = {}) {
           allowed_operations: [{ kind: "answer_entry" }],
           completion: { kind: "component_answer", node: entry.alias, fact: activity.ask }
         }, droppedPraise, JSON.stringify({ component_answer: answerKey }));
-        if (tasks.length === before && opening) markIfMoved(entry, earlier, () => opened.card);
-        if (tasks.length > before) keptAnswers.add(answerKey);
-        if (tasks.length > before && opening) componentTargets.set(entry.alias, [...earlier, { opens_with: opening }]);
+        if (tasks.length === before2 && opening) markIfMoved(entry, earlier, () => opened.card);
+        if (tasks.length > before2) keptAnswers.add(answerKey);
+        if (tasks.length > before2 && opening) componentTargets.set(entry.alias, [...earlier, { opens_with: opening }]);
         return;
       }
       if (activity.kind === "card_practice") {
         const slot = `${activity.card.section}:${activity.card.item}`;
         const visual = slotVisuals.get(slot);
         const fields = cardPracticeFields(slotCapabilities.get(slot), activity);
-        const own = visual?.card?.practice ? visual.card.practice(fields, [activity.prompt, ...activity.hints]) : { drop: `no card drawn in section ${activity.card.section}, item ${activity.card.item} takes a practice`, reason: "practice_not_on_card" };
-        if ("drop" in own) {
-          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: own.reason ?? "nothing_to_do_on_card", task: taskAlias, detail: `${taskAlias} (${activityPath}): ${own.drop}` });
+        const own2 = visual?.card?.practice ? visual.card.practice(fields, [activity.prompt, ...activity.hints]) : { drop: `no card drawn in section ${activity.card.section}, item ${activity.card.item} takes a practice`, reason: "practice_not_on_card" };
+        if ("drop" in own2) {
+          programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: own2.reason ?? "nothing_to_do_on_card", task: taskAlias, detail: `${taskAlias} (${activityPath}): ${own2.drop}` });
           return;
         }
-        const falseClaim = praise ? own.praiseFault?.(praise) : void 0;
+        const falseClaim = praise ? own2.praiseFault?.(praise) : void 0;
         if (falseClaim) {
           droppedPraise = { section: sectionOffset + 1, kind: "success_message_removed", reason: "praise_states_false", task: taskAlias, detail: `${taskAlias} (${activityPath}.success_message): ${falseClaim}` };
           praise = void 0;
         }
         const { success_message: _onTheTap, ...tap5 } = common;
-        const rows = own.then ?? [];
+        const rows = own2.then ?? [];
         const ended = (step) => praise ? { ...step, success_message: praise } : step;
-        addTask(rows.length ? { ...tap5, ...own.task } : ended({ ...tap5, ...own.task }), droppedPraise);
+        addTask(rows.length ? { ...tap5, ...own2.task } : ended({ ...tap5, ...own2.task }), droppedPraise);
         rows.forEach((extra, index) => {
           const row = {
             as: `${taskAlias}-${index + 2}`,
@@ -56988,14 +59967,14 @@ function compileLessonPlan(value2, options = {}) {
         const mover = movers.get(firstNumber2);
         if (mover) {
           const end = moverStates.get(mover.visual)?.now ?? [];
-          const own = mover.visual.mover.task(mover.position, activity.value, end, [activity.prompt, ...activity.hints]);
-          if ("refuse" in own) fail2("LESSON_PLAN_ACTIVITY", `${activityPath}.value`, own.refuse);
-          if ("drop" in own) {
-            programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: own.reason ?? "nothing_to_do_on_card", task: taskAlias, detail: `${taskAlias} (${activityPath}): ${own.drop}` });
+          const own2 = mover.visual.mover.task(mover.position, activity.value, end, [activity.prompt, ...activity.hints]);
+          if ("refuse" in own2) fail2("LESSON_PLAN_ACTIVITY", `${activityPath}.value`, own2.refuse);
+          if ("drop" in own2) {
+            programAdjustments.push({ section: sectionOffset + 1, kind: "activity_removed", reason: own2.reason ?? "nothing_to_do_on_card", task: taskAlias, detail: `${taskAlias} (${activityPath}): ${own2.drop}` });
             return;
           }
-          addTask({ ...common, ...own.task }, droppedPraise);
-          own.then?.forEach((extra, index) => addTask({
+          addTask({ ...common, ...own2.task }, droppedPraise);
+          own2.then?.forEach((extra, index) => addTask({
             as: `${taskAlias}-${index + 2}`,
             availability: { kind: "after_lesson" },
             hints: [...common.hints],
@@ -57064,6 +60043,7 @@ function compileLessonPlan(value2, options = {}) {
   if (hostReferences.length > 0 && !options.board_context) {
     fail2("LESSON_PLAN_BOARD_CONTEXT", "$options.board_context", "host references require board context");
   }
+  compileMathAnnotations(plan, steps2, (adjustment) => viewAdjustments.push(adjustment));
   const resultCard = writeLessonResult(plan, steps2, options, (adjustment) => viewAdjustments.push({ section: plan.sections.length, ...adjustment }));
   const closeFocus = resultCard ? [resultCard] : plan.close.focus.map((_item, index) => reference(`$lessonPlan.close.focus[${index}]`));
   const conclusion = steps2.flatMap((step) => step.beats).flatMap((beat) => beat.actions).filter((action) => {
@@ -57499,10 +60479,10 @@ function coerceModelNumbers(value2, schema, path2, drops, arrayItem = false) {
     const requiredOf = (candidate) => candidate?.required ?? [];
     const branch = shape.anyOf.find((candidate) => enumsOf(candidate).every(([name, property]) => written2[name] === void 0 ? !requiredOf(candidate).includes(name) : property.enum.includes(written2[name]))) ?? shape.anyOf.find((candidate) => enumsOf(candidate).every(([name, property]) => property.enum.length !== 1 || written2[name] === property.enum[0]));
     if (!branch) return value2;
-    const own = branch.properties ?? {};
+    const own2 = branch.properties ?? {};
     const isSet = shape.anyOf.every((candidate) => "parameter" in (candidate.properties ?? {}));
-    const elsewhere = !isSet ? [] : Object.keys(written2).filter((name) => !(name in own)).map((name) => [name, shape.anyOf.map((candidate) => candidate.properties?.[name]).find(Boolean)]).filter(([, schema2]) => schema2);
-    const widened = elsewhere.length ? { ...branch, properties: { ...own, ...Object.fromEntries(elsewhere) } } : branch;
+    const elsewhere = !isSet ? [] : Object.keys(written2).filter((name) => !(name in own2)).map((name) => [name, shape.anyOf.map((candidate) => candidate.properties?.[name]).find(Boolean)]).filter(([, schema2]) => schema2);
+    const widened = elsewhere.length ? { ...branch, properties: { ...own2, ...Object.fromEntries(elsewhere) } } : branch;
     return coerceModelNumbers(value2, widened, path2, drops, arrayItem);
   }
   if (shape.type === "array") {
@@ -57600,7 +60580,15 @@ function routeBKeyedParameters(offered) {
 function modelAction(properties, required3) {
   return object(properties, required3);
 }
-function actionCollectionSchemas(allowedCapabilities, reusableCount, numberCount, allowedNumberIndexes = Array.from({ length: numberCount }, (_unused, index) => index + 1), courseVisualPositions = [], includeVisualCreates = true, includeVisualCapability = true) {
+var NO_MATH_SURFACE = { continues: false, marks: false };
+function mathMarkCollections() {
+  const target = { line: { enum: ["last", ...MATH_LINE_HANDLES] }, text: { type: "string" }, nth: integer(1, 9) };
+  return {
+    math_marks: { type: "array", items: object({ ...target, style: { enum: ["loop", "underline", "box"] }, label: { type: "string" } }, ["line", "text", "style"]) },
+    math_links: { type: "array", items: object({ from: object(target, ["line", "text"]), to: object(target, ["line", "text"]), label: { type: "string" } }, ["from", "to"]) }
+  };
+}
+function actionCollectionSchemas(allowedCapabilities, reusableCount, numberCount, allowedNumberIndexes = Array.from({ length: numberCount }, (_unused, index) => index + 1), courseVisualPositions = [], includeVisualCreates = true, includeVisualCapability = true, surface = NO_MATH_SURFACE) {
   const timing = { enum: timingNames };
   const collection = (items) => ({ type: "array", items });
   const createCommon = {
@@ -57636,8 +60624,10 @@ function actionCollectionSchemas(allowedCapabilities, reusableCount, numberCount
     } : {},
     math_creates: collection(modelAction({
       ...createCommon,
-      content: object({ latex: string() }, ["latex"])
+      content: object({ latex: string() }, ["latex"]),
+      ...surface.continues ? { continues: { type: "boolean" } } : {}
     }, ["content"])),
+    ...surface.marks ? mathMarkCollections() : {},
     note_creates: collection(modelAction({
       ...createCommon,
       content: object({
@@ -57878,49 +60868,63 @@ function buildLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, exclude
     }, ["disposition", "learner_response", "course"])
   });
 }
+function relaxationLevel(schema) {
+  const definitions = schema.$defs ?? {};
+  return definitions.modelDecimalOpen ? 2 : definitions.modelDecimalOpenRange ? 1 : 0;
+}
+function firstRequestContinues(build) {
+  const without = build(NO_MATH_SURFACE), withIt = build({ continues: true, marks: false });
+  return relaxationLevel(withIt) <= relaxationLevel(without) && inlinedSchemaBytes(withIt) <= PROVIDER_SCHEMA_BUDGET_BYTES ? withIt : without;
+}
 function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return withinProviderBudget(vertexCompatible(object({
-    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
-  }, ["outline", "first_section"])));
+  return firstRequestContinues((surface) => {
+    return withinProviderBudget(vertexCompatible(object({
+      outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
+      first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, void 0, void 0, void 0, surface)
+    }, ["outline", "first_section"])));
+  });
 }
 function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  const course = object({
-    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
-  }, ["outline", "first_section"]);
-  course.nullable = true;
-  return withinProviderBudget(vertexCompatible(object({
-    disposition: { enum: ["generate_lesson", "clarify", "ignore"] },
-    learner_response: string(480),
-    course
-  }, ["disposition", "learner_response", "course"])));
+  return firstRequestContinues((surface) => {
+    const course = object({
+      outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
+      first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, void 0, void 0, void 0, surface)
+    }, ["outline", "first_section"]);
+    course.nullable = true;
+    return withinProviderBudget(vertexCompatible(object({
+      disposition: { enum: ["generate_lesson", "clarify", "ignore"] },
+      learner_response: string(480),
+      course
+    }, ["disposition", "learner_response", "course"])));
+  });
 }
 function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  const course = object({
-    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true)
-  }, ["outline", "first_section"]);
-  course.nullable = true;
-  return withinProviderBudget(vertexCompatible(object({
-    disposition: { enum: ["generate_lesson", "clarify", "ignore"] },
-    learner_response: string(480),
-    image_observation: object({
-      readability: { enum: ["readable", "partially_readable", "unreadable"] },
-      observed_content: string(4e3),
-      uncertainties: { type: "array", maxItems: 12, items: string(480) }
-    }, ["readability", "observed_content", "uncertainties"]),
-    course
-  }, ["disposition", "learner_response", "image_observation", "course"])));
+  return firstRequestContinues((surface) => {
+    const course = object({
+      outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
+      first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, void 0, void 0, void 0, surface)
+    }, ["outline", "first_section"]);
+    course.nullable = true;
+    return withinProviderBudget(vertexCompatible(object({
+      disposition: { enum: ["generate_lesson", "clarify", "ignore"] },
+      learner_response: string(480),
+      image_observation: object({
+        readability: { enum: ["readable", "partially_readable", "unreadable"] },
+        observed_content: string(4e3),
+        uncertainties: { type: "array", maxItems: 12, items: string(480) }
+      }, ["readability", "observed_content", "uncertainties"]),
+      course
+    }, ["disposition", "learner_response", "image_observation", "course"])));
+  });
 }
 function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
@@ -58126,18 +61130,17 @@ function strictPlotPoints(schema, numberNames) {
 }
 function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allowedNumberIndexes, taskNumberIndexes, cardPositions) {
   const numberCount = outlineShape(outlineValue).numbers?.length ?? 0;
-  const shape = lessonPlanSectionDraftShapeJsonSchema(
-    outlineValue,
-    sectionIndex,
-    false,
-    allowedNumberIndexes,
-    taskNumberIndexes,
-    cardPositions
-  );
-  const strict = vertexCompatible(strictPlotPoints(shape, Array.from({ length: numberCount }, (_unused, index) => `n${index + 1}`)));
-  return inlinedSchemaBytes(strict) <= PROVIDER_SCHEMA_BUDGET_BYTES ? strict : vertexCompatible(shape);
+  const build = (surface) => {
+    const shape = lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, false, allowedNumberIndexes, taskNumberIndexes, cardPositions, surface);
+    return {
+      strict: vertexCompatible(strictPlotPoints(shape, Array.from({ length: numberCount }, (_unused, index) => `n${index + 1}`))),
+      plain: vertexCompatible(shape)
+    };
+  };
+  const on = build({ continues: true, marks: sectionIndex >= 2 }), off = build(NO_MATH_SURFACE);
+  return [on.strict, off.strict, on.plain].find((candidate) => inlinedSchemaBytes(candidate) <= PROVIDER_SCHEMA_BUDGET_BYTES) ?? off.plain;
 }
-function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, bootstrapPermissive = false, suppliedNumberIndexes, suppliedTaskNumberIndexes, suppliedCardPositions) {
+function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, bootstrapPermissive = false, suppliedNumberIndexes, suppliedTaskNumberIndexes, suppliedCardPositions, surface = NO_MATH_SURFACE) {
   const outline = outlineShape(outlineValue);
   if (!Number.isInteger(sectionIndex) || sectionIndex < 1 || sectionIndex > outline.sections.length) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$section", "section is outside the outline");
@@ -58166,7 +61169,8 @@ function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, boots
     allowedNumberIndexes,
     bootstrapPermissive ? Array.from({ length: 16 }, (_unused, index) => index + 1) : (outline.course_visuals ?? []).map((visual, index) => ({ visual, position: index + 1 })).filter(({ visual }) => visual.create_section === sectionIndex).map(({ position }) => position),
     bootstrapPermissive,
-    !bootstrapPermissive
+    !bootstrapPermissive,
+    surface
   );
   const cards = cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allowedCapabilities);
   const allowedNumbers = new Set(allowedNumberIndexes);
@@ -58642,6 +61646,18 @@ var ROUTE_B_COMPONENT_LINES = [
   `- course_visuals \u7684 first_drawn_section \u662F\u7B2C\u4E00\u6B21\u753B\u51FA\u8FD9\u4E2A\u753B\u9762\u7684\u8282\uFF0Cuse_sections \u662F\u7528\u5230\u5B83\u7684\u5404\u8282\u3002`
 ];
 var DIRECTOR_OUTLINE_LINE = `- approaches \u5F53\u5B58\u5728\u591A\u79CD\u5408\u7406\u89E3\u6CD5\u6216\u8BB2\u89E3\u601D\u8DEF\u65F6\uFF0C\u5217\u51FA 2\u20133 \u79CD\u5B9E\u8D28\u4E0D\u540C\u7684\u601D\u8DEF\uFF08\u4F8B\u5982\u5E38\u89C4\u8BA1\u7B97\u6CD5\u4E0E\u66F4\u76F4\u63A5\u7684\u76F4\u89C2\u89E3\u6CD5\uFF0C\u4E0D\u8981\u628A\u540C\u4E00\u89E3\u6CD5\u7684\u4E0D\u540C\u6B65\u9AA4\u5F53\u6210\u4E0D\u540C\u601D\u8DEF\uFF1B\u82E5\u786E\u5B9E\u53EA\u6709\u4E00\u79CD\u81EA\u7136\u601D\u8DEF\uFF0C\u53EF\u53EA\u5217\u4E00\u79CD\uFF09\u3002key_step \u7528\u4E00\u53E5\u8BDD\u5199\u51FA\u8BA9\u95EE\u9898\u53D8\u7B80\u5355\u7684\u90A3\u4E00\u6B65\uFF1Bneeds_formula \u8868\u793A\u662F\u5426\u9700\u8981\u4E8B\u5148\u8BB0\u4F4F\u7684\u516C\u5F0F\uFF1Buses_picture \u8868\u793A\u662F\u5426\u4F9D\u9760\u56FE\u6765\u7406\u89E3\u3002lead \u662F\u6BD4\u8F83\u8FD9\u4E9B\u601D\u8DEF\u540E\u9009\u4F5C\u672C\u8BFE\u6700\u9002\u5408\u5B66\u751F\u7406\u89E3\u7684\u5F00\u8BB2\u601D\u8DEF\u7684\u5E8F\u53F7\uFF08\u4ECE 1 \u5F00\u59CB\uFF0C\u4E0D\u8D85\u8FC7\u5B9E\u9645\u6761\u6570\uFF09\u3002insight \u662F\u5F00\u573A\u7528\u4E00\u53E5\u8BDD\u70B9\u660E\u7684\u5173\u952E\u3002\u7B2C\u4E00\u8282\u7684 purpose \u5BF9\u5E94 lead \u6240\u9009\u7684\u601D\u8DEF\u3002`;
+var MATH_CONTINUES_LINE = "- math_creates \u7684 continues \u4E3A true \u8868\u793A\u8FD9\u4E00\u884C\u63A5\u7740\u4E0A\u4E00\u884C\u516C\u5F0F\u5F80\u4E0B\u5199\uFF0C\u4E0A\u4E00\u884C\u4ECD\u7559\u5728\u9ED1\u677F\u4E0A\uFF1B\u7A0B\u5E8F\u628A\u8FD9\u4E00\u884C\u91CC\u65B0\u51FA\u73B0\u6216\u6539\u53D8\u7684\u90E8\u5206\u6807\u4EAE\u3002";
+var MATH_MARKS_LINE = "- math_marks \u5728\u9ED1\u677F\u4E0A\u7684\u4E00\u884C\u516C\u5F0F\u91CC\u5708\u51FA\u3001\u5212\u51FA\u6216\u6846\u51FA\u4E00\u6BB5\uFF1Aline \u662F\u90A3\u4E00\u884C\u7684\u4EE3\u53F7\uFF08\u4E4B\u524D\u5404\u8282\u7684\u884C\u89C1 earlier_math_lines\uFF0Clast \u662F\u6700\u8FD1\u5199\u4E0B\u7684\u4E00\u884C\uFF0C\u672C\u8282\u65B0\u5199\u7684\u516C\u5F0F\u6309\u4E66\u5199\u987A\u5E8F\u63A5\u7740\u7528 next_handle \u8D77\u7684\u5B57\u6BCD\uFF09\uFF0Ctext \u662F\u90A3\u4E00\u6BB5\u5728\u8BE5\u884C LaTeX \u91CC\u7684\u539F\u6587\uFF0Cnth \u662F\u7B2C\u51E0\u5904\uFF08\u4E0D\u5199\u4E3A\u7B2C 1 \u5904\uFF09\uFF0Cstyle \u662F loop\u3001underline \u6216 box\uFF0Clabel \u662F\u51E0\u4E2A\u5B57\u7684\u7B80\u77ED\u8BF4\u660E\u3002";
+var MATH_LINKS_LINE = "- math_links \u7528\u4E00\u6761\u5F27\u7EBF\u8FDE\u8D77\u4E24\u884C\u516C\u5F0F\u91CC\u7684\u4E24\u6BB5\uFF1Afrom \u548C to \u7684\u5199\u6CD5\u540C math_marks\uFF0Clabel \u662F\u51E0\u4E2A\u5B57\u7684\u7B80\u77ED\u8BF4\u660E\u3002";
+function mathSurfaceOffered(schema) {
+  const json = JSON.stringify(schema);
+  return { continues: json.includes('"continues":{"type":"boolean"}'), marks: json.includes('"math_marks":') };
+}
+function withMathSurfaceLines(prompt, surface) {
+  const lines = [...surface.continues ? [MATH_CONTINUES_LINE] : [], ...surface.marks ? [MATH_MARKS_LINE, MATH_LINKS_LINE] : []];
+  return lines.length ? `${prompt}
+${lines.join("\n")}` : prompt;
+}
 var RESULT_OUTLINE_LINE = `- close.result \u662F\u672C\u8BFE\u6700\u540E\u5F97\u51FA\u7684\u7ED3\u679C\u6216\u7ED3\u8BBA\uFF0C\u4E00\u884C\uFF1Aclose.result_kind \u4E3A math \u65F6\u5B83\u662F LaTeX \u516C\u5F0F\uFF0C\u4E3A text \u65F6\u5B83\u662F\u4E00\u53E5\u8BDD\u3002\u7A0B\u5E8F\u628A\u5B83\u5199\u6210\u9ED1\u677F\u4E0A\u7684\u6700\u540E\u4E00\u5F20\u5361\u7247\uFF0C\u5728\u6700\u540E\u4E00\u8282\u8BB2\u5B8C\u540E\u51FA\u73B0\uFF0C\u4F5C\u4E3A\u672C\u8BFE\u7684\u8981\u70B9\u3002\u672C\u8BFE\u6CA1\u6709\u5355\u4E00\u7684\u6700\u540E\u7ED3\u679C\u65F6\uFF08\u4F8B\u5982\u63A2\u7D22\u6027\u7684\u8BFE\uFF0C\u6216\u8BF7\u6C42\u53EA\u8981\u63D0\u793A\uFF09\uFF0Cclose.result_kind \u4E3A none\uFF0Cclose.result \u4E3A\u7A7A\u5B57\u7B26\u4E32\uFF0C\u7A0B\u5E8F\u4E0D\u5199\u8FD9\u5F20\u5361\u7247\u3002`;
 var DIRECTOR_SECTION_LINE = `- course_and_section.approach \u662F\u672C\u8BFE\u5148\u8BB2\u7684\u601D\u8DEF\uFF0Cinsight \u662F\u8FD9\u9053\u9898\u7684\u5173\u952E\uFF0Cother_approaches \u662F\u5176\u4ED6\u5907\u9009\u601D\u8DEF\u3002`;
 var ROUTE_B_OUTLINE_PROMPT = [
@@ -60475,6 +63491,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     "narration",
     "delivery",
     "restart_numbers",
+    "math_marks",
+    "math_links",
     ...Object.keys(modelActionCollections),
     ...CARD_COLLECTIONS.flatMap(({ moves }) => moves ? [moves.collection] : []),
     ...CARD_COLLECTIONS.flatMap(({ additions }) => additions ? [additions.collection] : []),
@@ -60704,11 +63722,19 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         restarts = kept.length ? kept : void 0;
       }
     }
+    const actions = ordered.map((item) => item.action);
+    const annotations = settleModelMathAnnotations(
+      moment,
+      actions,
+      path2,
+      (removal) => cardRemovals.push({ kind: "math_annotation_left_out", ...removal })
+    );
     return {
       narration: moment.narration,
       ...restarts !== void 0 ? { restart_numbers: restarts } : {},
       delivery: moment.delivery,
-      actions: ordered.map((item) => item.action)
+      actions,
+      ...annotations
     };
   });
   for (const { position } of courseVisualsToCreate) {
@@ -61507,10 +64533,10 @@ function withdrawSectionVisual(outline, section, capability2, expectedRequestPar
     return [visual];
   });
   next.course_visuals = keptVisuals.map((visual) => {
-    const { related_visual: related, ...own } = visual;
+    const { related_visual: related, ...own2 } = visual;
     const unlinkedHere = unlinked.has(visuals.indexOf(visual) + 1);
     return {
-      ...own,
+      ...own2,
       ...unlinkedHere ? { relation: "primary" } : {},
       ...visual.create_section < section && visual.use_sections.includes(section - 1) && !visual.use_sections.includes(section) ? { use_sections: [...visual.use_sections, section].sort((left, right) => left - right) } : {},
       reusable_item: itemMap.get(`${visual.create_section}:${visual.reusable_item}`) ?? visual.reusable_item,
@@ -61968,12 +64994,14 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   try {
     const observeCamera = (input.camera_input === true || input.selection_input === true) && stableCameraObservation === void 0;
     modelCalls += 1;
+    const bootstrapSchema = firstRequestSchema(observeCamera, admissionInput, fixedRequestParts.length, offered);
     const raw = await model({
       label: "lesson-plan-bootstrap",
       part: "bootstrap",
       attempt: 1,
       turn_id: input.turn_id,
-      system_prompt: withContextRules(observeCamera ? input.selection_input === true ? selectionAdmissionBootstrapSystemPrompt(offered) : cameraAdmissionBootstrapSystemPrompt(offered) : admissionInput ? admissionBootstrapSystemPrompt(offered) : bootstrapSystemPrompt(offered), context),
+      // `continues` is described when the schema offers it (owner's gate F1-D).
+      system_prompt: withMathSurfaceLines(withContextRules(observeCamera ? input.selection_input === true ? selectionAdmissionBootstrapSystemPrompt(offered) : cameraAdmissionBootstrapSystemPrompt(offered) : admissionInput ? admissionBootstrapSystemPrompt(offered) : bootstrapSystemPrompt(offered), context), mathSurfaceOffered(bootstrapSchema)),
       prompt: JSON.stringify({
         course_context: compactModelContext(context),
         request_parts: fixedRequestParts,
@@ -61986,7 +65014,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         first_section_to_write: 1,
         first_section_rule: "first_section must implement outline.sections[0]; outline is authoritative and the program assigns all execution references"
       }),
-      response_schema: firstRequestSchema(observeCamera, admissionInput, fixedRequestParts.length, offered),
+      response_schema: bootstrapSchema,
       ...observeCamera ? { include_camera_media: true } : {}
     });
     const parsed = parseModelJson(raw, admissionInput ? "lessonPlanEnvelope" : "lessonPlanBootstrap");
@@ -62280,27 +65308,27 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const site = faultSite(error, section);
     const draft = drafts[section - 1];
     if (!site || !draft || site.kind !== "set" && site.section >= section) return void 0;
-    const keyOf2 = (moment, action) => `${moment}:${action}`;
+    const keyOf3 = (moment, action) => `${moment}:${action}`;
     const candidates = /* @__PURE__ */ new Set();
     if (site.kind === "set") {
-      const own = draft.moments[site.moment]?.actions[site.action];
-      if (site.in === section && own?.action === "set") {
+      const own2 = draft.moments[site.moment]?.actions[site.action];
+      if (site.in === section && own2?.action === "set") {
         draft.moments.forEach((moment, momentAt) => moment.actions.forEach((action, actionAt) => {
-          if (action.action === "set") candidates.add(keyOf2(momentAt, actionAt));
+          if (action.action === "set") candidates.add(keyOf3(momentAt, actionAt));
         }));
       }
     } else if (site.kind === "animate") {
-      const own = draft.moments[site.moment]?.actions[site.action];
-      if (site.in === section && own?.action === "animate" && own.number === site.move?.number && own.end_value === site.move.end_value && site.numbers.includes(own.number)) candidates.add(keyOf2(site.moment, site.action));
+      const own2 = draft.moments[site.moment]?.actions[site.action];
+      if (site.in === section && own2?.action === "animate" && own2.number === site.move?.number && own2.end_value === site.move.end_value && site.numbers.includes(own2.number)) candidates.add(keyOf3(site.moment, site.action));
     } else {
       draft.moments.forEach((moment, momentAt) => moment.actions.forEach((action, actionAt) => {
-        if (action.action === "animate" && site.numbers.includes(action.number)) candidates.add(keyOf2(momentAt, actionAt));
+        if (action.action === "animate" && site.numbers.includes(action.number)) candidates.add(keyOf3(momentAt, actionAt));
       }));
     }
     if (!candidates.size || !outline) return void 0;
     const without = (removed3) => ({
       ...draft,
-      moments: draft.moments.map((moment, momentAt) => ({ ...moment, actions: moment.actions.filter((_action, actionAt) => !removed3.has(keyOf2(momentAt, actionAt))) }))
+      moments: draft.moments.map((moment, momentAt) => ({ ...moment, actions: moment.actions.filter((_action, actionAt) => !removed3.has(keyOf3(momentAt, actionAt))) }))
     });
     const attempt = (removed3) => {
       try {
@@ -62323,10 +65351,10 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const capability2 = set2 && capabilityOfSet(set2.action);
       return set2 && capability2 ? ROUTE_B_SET_FIRST[capability2]?.[String(set2.action.parameter)] : void 0;
     };
-    const PHASES3 = ["before_speech", "during_speech", "after_speech"];
+    const PHASES4 = ["before_speech", "during_speech", "after_speech"];
     const phaseOf = (momentAt, action) => {
       const write2 = action.card.section === section ? draft.moments[momentAt]?.actions.find((each) => each.action === "create" && each.reusable_item === action.card.item) : void 0;
-      return Math.max(PHASES3.indexOf(String(action.timing ?? "during_speech")), write2 ? PHASES3.indexOf(String(write2.timing ?? "during_speech")) : -1);
+      return Math.max(PHASES4.indexOf(String(action.timing ?? "during_speech")), write2 ? PHASES4.indexOf(String(write2.timing ?? "during_speech")) : -1);
     };
     const writtenWith = (switchKey, key) => {
       const values = switchKey !== key ? switchValues(switchKey) : void 0;
@@ -62356,7 +65384,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     leftOutMoves = [...removed2].map((key) => {
       const [momentAt, actionAt] = key.split(":").map(Number);
       const action = draft.moments[momentAt].actions[actionAt];
-      const narrationOnly = draft.moments[momentAt].actions.every((_each, offset) => removed2.has(keyOf2(momentAt, offset)));
+      const narrationOnly = draft.moments[momentAt].actions.every((_each, offset) => removed2.has(keyOf3(momentAt, offset)));
       const at2 = `$lessonPlan.sections[${section - 1}].moments[${momentAt}].actions[${actionAt}]`;
       const number = action.action === "animate" ? action.number : void 0;
       const setCard = action.action === "set" ? (outline?.course_visuals ?? []).find((visual) => visual.create_section === action.card.section && visual.reusable_item === action.card.item)?.capability ?? site.capability : void 0;
@@ -62368,7 +65396,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       };
     });
     draft.moments.forEach((moment, momentAt) => {
-      moment.actions = moment.actions.filter((_action, actionAt) => !removed2.has(keyOf2(momentAt, actionAt)));
+      moment.actions = moment.actions.filter((_action, actionAt) => !removed2.has(keyOf3(momentAt, actionAt)));
     });
     return compiled2;
   };
@@ -62603,6 +65631,15 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const allowedNumberIndexes = executableNumberIndexesForSection(outline, drafts, section);
     const currentNumbers = currentNumbersBefore(section);
     const prior = section > 1 ? priorPrefix(section) : void 0;
+    const responseSchema = buildLessonPlanSectionDraftJsonSchema(
+      outline,
+      section,
+      allowedNumberIndexes,
+      taskNumberIndexesForSection(outline, drafts, section, allowedNumberIndexes),
+      practiceCardPositionsForSection(outline, drafts, section)
+    );
+    const surface = mathSurfaceOffered(responseSchema);
+    const earlierLines = surface.marks ? mathLineHandles(drafts.slice(0, section - 1)) : [];
     try {
       raw = await model({
         label: "lesson-plan-section",
@@ -62610,11 +65647,11 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         section,
         attempt,
         turn_id: input.turn_id,
-        system_prompt: section === 1 ? withContextRules(withDirectorLine(sectionPrompt, outline), context) : [
+        system_prompt: withMathSurfaceLines(section === 1 ? withContextRules(withDirectorLine(sectionPrompt, outline), context) : [
           withContextRules(withDirectorLine(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, outline), laterSectionContext),
           LATER_SECTION_RECORD_RULE,
           ...typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : []
-        ].join("\n\n"),
+        ].join("\n\n"), surface),
         prompt: JSON.stringify({
           course_context: compactModelContext(section === 1 ? context : laterSectionContext),
           course_and_section: sectionPromptContext(
@@ -62630,15 +65667,13 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           assigned_request_parts: assignedRequestParts(section),
           // The note stays for later sections too: their purposes may also name the picture (review of this change).
           ...[...withdrawnNotes.keys()].some((from) => from <= section) ? { removed_picture: [...withdrawnNotes].filter(([from]) => from <= section).flatMap(([, notes]) => [...notes.values()]).join(" ") } : {},
-          ...sectionErrors.has(section) ? { previous_validation_error: errorFeedback(sectionErrors.get(section)) } : {}
+          ...sectionErrors.has(section) ? { previous_validation_error: errorFeedback(sectionErrors.get(section)) } : {},
+          ...surface.marks ? {
+            earlier_math_lines: earlierLines.map((line) => ({ h: line.handle, latex: line.latex })),
+            next_handle: MATH_LINE_HANDLES[earlierLines.length] ?? null
+          } : {}
         }),
-        response_schema: buildLessonPlanSectionDraftJsonSchema(
-          outline,
-          section,
-          allowedNumberIndexes,
-          taskNumberIndexesForSection(outline, drafts, section, allowedNumberIndexes),
-          practiceCardPositionsForSection(outline, drafts, section)
-        )
+        response_schema: responseSchema
       });
       modelCalls += 1;
     } catch (error) {
@@ -63238,7 +66273,8 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     await options.on_program_adjustment?.(adjustment);
   }
   for (const adjustment of compiled.view_adjustments) {
-    await options.on_program_adjustment?.({ kind: adjustment.reason === "set_left_out" ? "component_set_left_out" : adjustment.reason === "set_reordered" ? "component_set_reordered" : "plot_view_adjusted", ...adjustment });
+    const mathAnnotation = /^(mark_|continues_)/u.test(adjustment.reason);
+    await options.on_program_adjustment?.({ kind: mathAnnotation ? "math_annotation_left_out" : adjustment.reason === "set_left_out" ? "component_set_left_out" : adjustment.reason === "set_reordered" ? "component_set_reordered" : "plot_view_adjusted", ...adjustment });
   }
   for (const adjustment of compiled.program_adjustments) {
     await options.on_program_adjustment?.(adjustment);
@@ -63440,6 +66476,7 @@ export {
   LESSON_RESULT_ALIAS,
   LESSON_RESULT_MAX,
   LessonPlanError,
+  MATH_LINE_HANDLES,
   NO_COMPONENT,
   NO_SCORES_SENT,
   OFFERED_RECIPES,
@@ -63502,6 +66539,7 @@ export {
   lessonResult,
   matchLessonPlanCapability,
   mathExpressionToOll,
+  mathLineHandles,
   modelDecimalWithinRange,
   modelTextFromRawReply,
   noComponents,
