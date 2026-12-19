@@ -98,6 +98,16 @@
     }
   },
   "$defs": {
+    "mathTarget": {
+      "type": "object",
+      "required": ["node", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "node": {"$ref": "#/$defs/alias"},
+        "text": {"type": "string", "minLength": 1, "maxLength": 240},
+        "nth": {"type": "integer", "minimum": 1, "maximum": 9}
+      }
+    },
     "externalBoardReference": {
       "type": "object",
       "required": ["as", "type", "target_id", "fragments"],
@@ -430,16 +440,18 @@
       "required": ["do"],
       "additionalProperties": false,
       "properties": {
-        "do": {"enum": ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap", "set"]},
+        "do": {"enum": ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap", "set", "mark", "link"]},
         "when": {"enum": ["before_speech", "during_speech", "after_speech"]},
         "as": {"$ref": "#/$defs/alias"},
         "kind": {"enum": ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "component"]},
         "role": {"type": "string"},
         "content": {"type": "object"},
         "place": {"$ref": "#/$defs/placement"},
-        "target": {"type": "string"},
-        "from": {"type": "string"},
-        "to": {"type": "string"},
+        "target": {"anyOf": [{"type": "string"}, {"$ref": "#/$defs/mathTarget"}]},
+        "from": {"anyOf": [{"type": "string"}, {"$ref": "#/$defs/mathTarget"}]},
+        "to": {"anyOf": [{"type": "string"}, {"$ref": "#/$defs/mathTarget"}]},
+        "continues": {"$ref": "#/$defs/alias"},
+        "style": {"enum": ["loop", "underline", "box"]},
         "relation": {"type": "string"},
         "label": {"type": "string"},
         "emphasis": {"type": "string"},
@@ -571,15 +583,27 @@
         },
         {
           "if": {"properties": {"do": {"const": "revise"}}},
-          "then": {"required": ["target", "content", "reason"]}
+          "then": {"properties": {"target": {"type": "string"}}, "required": ["target", "content", "reason"]}
         },
         {
           "if": {"properties": {"do": {"const": "emphasize"}}},
-          "then": {"required": ["target", "emphasis"]}
+          "then": {"properties": {"target": {"type": "string"}}, "required": ["target", "emphasis"]}
         },
         {
           "if": {"properties": {"do": {"const": "connect"}}},
-          "then": {"required": ["as", "from", "to", "relation"]}
+          "then": {"required": ["as", "from", "to", "relation"], "properties": {"from": {"type": "string"}, "to": {"type": "string"}}}
+        },
+        {
+          "if": {"properties": {"do": {"const": "mark"}}},
+          "then": {"required": ["target", "style"], "not": {"required": ["as"]}, "properties": {"target": {"$ref": "#/$defs/mathTarget"}, "label": {"type": "string", "minLength": 1, "maxLength": 12}}}
+        },
+        {
+          "if": {"properties": {"do": {"const": "link"}}},
+          "then": {"required": ["from", "to"], "not": {"required": ["as"]}, "properties": {"from": {"$ref": "#/$defs/mathTarget"}, "to": {"$ref": "#/$defs/mathTarget"}, "label": {"type": "string", "minLength": 1, "maxLength": 12}}}
+        },
+        {
+          "if": {"required": ["continues"]},
+          "then": {"properties": {"do": {"const": "write"}, "kind": {"const": "math"}}}
         },
         {
           "if": {"properties": {"do": {"const": "group"}}},
@@ -591,15 +615,15 @@
         },
         {
           "if": {"properties": {"do": {"const": "point"}}},
-          "then": {"required": ["target"]}
+          "then": {"properties": {"target": {"type": "string"}}, "required": ["target"]}
         },
         {
           "if": {"properties": {"do": {"const": "hide"}}},
-          "then": {"required": ["target"]}
+          "then": {"properties": {"target": {"type": "string"}}, "required": ["target"]}
         },
         {
           "if": {"properties": {"do": {"const": "view"}}},
-          "then": {"required": ["target"]}
+          "then": {"properties": {"target": {"type": "string"}}, "required": ["target"]}
         },
         {
           "if": {"properties": {"do": {"const": "expression"}}},
@@ -611,7 +635,7 @@
         },
         {
           "if": {"properties": {"do": {"const": "set"}}},
-          "then": {"required": ["target", "value"]}
+          "then": {"properties": {"target": {"type": "string"}}, "required": ["target", "value"]}
         },
         {
           "if": {
@@ -622,7 +646,7 @@
         },
         {
           "if": {"properties": {"do": {"const": "tap"}}},
-          "then": {"required": ["target", "tap", "at"]}
+          "then": {"properties": {"target": {"type": "string"}}, "required": ["target", "tap", "at"]}
         }
       ]
     },

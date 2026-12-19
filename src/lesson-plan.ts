@@ -336,6 +336,30 @@ export interface LessonPlanCreateAction {
   reusable_item?: number;
   /** Program-authored only: keep an explicitly requested comparison view separate. */
   distinct_visual?: boolean;
+  /** A math line that continues the math line played just before it: its new parts are lightly highlighted (OLL 0046). */
+  continues?: boolean;
+}
+
+/**
+ * A math line the model names (Living Math lite, OLL 0046): a handle Coach gives every math line in write order
+ * ("A", "B", ...), or "last", the latest math line played before the mark. The program resolves it when compiling;
+ * one it cannot resolve is left out and recorded, never refused.
+ */
+export interface LessonPlanMathTarget {
+  line: string;
+  text: string;
+  nth?: number;
+}
+
+export interface LessonPlanMathMark extends LessonPlanMathTarget {
+  style: "loop" | "underline" | "box";
+  label?: string;
+}
+
+export interface LessonPlanMathLink {
+  from: LessonPlanMathTarget;
+  to: LessonPlanMathTarget;
+  label?: string;
 }
 
 export interface LessonPlanReviseAction {
@@ -464,6 +488,10 @@ export interface LessonPlanMoment {
   narration?: string;
   delivery?: LessonPlanDelivery;
   actions: LessonPlanAction[];
+  /** Marks on earlier math lines (section 2 on; OLL 0046), drawn after the moment's own lines. */
+  math_marks?: LessonPlanMathMark[];
+  /** Links between two math lines (section 2 on; OLL 0046). */
+  math_links?: LessonPlanMathLink[];
 }
 
 export interface LessonPlanReusableItem {
@@ -1329,7 +1357,31 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
       const momentIndex = momentOffset + 1;
       const momentPath = `${path}.moments[${momentOffset}]`;
       const moment = record(rawMoment, momentPath);
-      allowedKeys(moment, ["narration", "delivery", "actions", "restart_numbers"], momentPath);
+      allowedKeys(moment, ["narration", "delivery", "actions", "restart_numbers", "math_marks", "math_links"], momentPath);
+      // Marks and links: their shape here; whether each names a line and text the board has is settled when compiling.
+      const mathTarget = (value: unknown, at: string) => {
+        const target = record(value, at);
+        allowedKeys(target, ["line", "text", "nth"], at);
+        nonEmptyString(target.line, `${at}.line`, 8);
+        nonEmptyString(target.text, `${at}.text`, 240);
+        if (target.nth !== undefined && (!Number.isInteger(target.nth) || Number(target.nth) < 1 || Number(target.nth) > 9)) fail("LESSON_PLAN_MATH_ANNOTATION", `${at}.nth`, "expected an integer from 1 to 9");
+      };
+      if (moment.math_marks !== undefined) array(moment.math_marks, `${momentPath}.math_marks`).forEach((entry, index) => {
+        const at = `${momentPath}.math_marks[${index}]`;
+        const mark = record(entry, at);
+        allowedKeys(mark, ["line", "text", "nth", "style", "label"], at);
+        mathTarget({ line: mark.line, text: mark.text, ...(mark.nth === undefined ? {} : { nth: mark.nth }) }, at);
+        if (!["loop", "underline", "box"].includes(String(mark.style))) fail("LESSON_PLAN_MATH_ANNOTATION", `${at}.style`, "expected loop, underline or box");
+        optionalString(mark.label, `${at}.label`);
+      });
+      if (moment.math_links !== undefined) array(moment.math_links, `${momentPath}.math_links`).forEach((entry, index) => {
+        const at = `${momentPath}.math_links[${index}]`;
+        const link = record(entry, at);
+        allowedKeys(link, ["from", "to", "label"], at);
+        mathTarget(link.from, `${at}.from`);
+        mathTarget(link.to, `${at}.to`);
+        optionalString(link.label, `${at}.label`);
+      });
       if (moment.restart_numbers !== undefined) {
         const restarts = array(moment.restart_numbers, `${momentPath}.restart_numbers`);
         if (!restarts.length || new Set(restarts).size !== restarts.length) fail("LESSON_PLAN_PHASE_START", momentPath, "restart_numbers must be nonempty and unique");
@@ -1353,7 +1405,10 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
         const action = record(entry, itemPath);
         const actionKind = action.action;
         if (actionKind === "create") {
-          allowedKeys(action, ["action", "kind", "role", "content", "timing", "placement", "reusable_item", "distinct_visual"], itemPath);
+          allowedKeys(action, ["action", "kind", "role", "content", "timing", "placement", "reusable_item", "distinct_visual", "continues"], itemPath);
+          if (action.continues !== undefined && (action.kind !== "math" || typeof action.continues !== "boolean")) {
+            fail("LESSON_PLAN_MATH_ANNOTATION", `${itemPath}.continues`, "continues is a boolean on a math create");
+          }
           if (typeof action.kind !== "string" || !boardKinds.has(action.kind as LessonPlanBoardKind)) fail("LESSON_PLAN_BOARD_KIND", `${itemPath}.kind`, "unsupported board item kind");
           const kind = action.kind as LessonPlanBoardKind;
           nonEmptyString(action.role, `${itemPath}.role`, 80);

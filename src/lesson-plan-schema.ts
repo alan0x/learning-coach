@@ -15,6 +15,7 @@ import {
 import { RECIPE_SCHEMA_PROPERTIES, SCHEMA_PROPERTY_ORDER } from "./plugins/index.js";
 import { ROUTE_B_NAMES, ROUTE_B_NO_CARD_ANSWER, ROUTE_B_PRACTICE, ROUTE_B_SETS, isRouteBCapability, routeBAnswerFacts, routeBAnswerOpeningAddresses, routeBAnswerSwitches, routeBCardAnswerValue, routeBParameterSets, routeBSetAddresses, routeBSetAddressesByField, ROUTE_B_VALUE_FIELD_NAMES, routeBTakesNumberText, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
+import { MATH_LINE_HANDLES } from "./math-annotations.js";
 
 export type LessonPlanJsonSchema = Record<string, unknown>;
 
@@ -437,6 +438,19 @@ function modelAction(
   return object(properties, required);
 }
 
+/** What a request offers of Living Math lite (OLL 0046): `continues` on a math create; marks and links (section 2 on). */
+interface MathSurface { continues: boolean; marks: boolean }
+const NO_MATH_SURFACE: MathSurface = { continues: false, marks: false };
+
+/** A moment's marks and links on math lines named by handle (`MATH_LINE_HANDLES`, or "last"). */
+function mathMarkCollections(): Record<string, LessonPlanJsonSchema> {
+  const target = { line: { enum: ["last", ...MATH_LINE_HANDLES] }, text: { type: "string" }, nth: integer(1, 9) };
+  return {
+    math_marks: { type: "array", items: object({ ...target, style: { enum: ["loop", "underline", "box"] }, label: { type: "string" } }, ["line", "text", "style"]) },
+    math_links: { type: "array", items: object({ from: object(target, ["line", "text"]), to: object(target, ["line", "text"]), label: { type: "string" } }, ["from", "to"]) },
+  };
+}
+
 function actionCollectionSchemas(
   allowedCapabilities: LessonPlanCapability[],
   reusableCount: number,
@@ -445,6 +459,7 @@ function actionCollectionSchemas(
   courseVisualPositions: number[] = [],
   includeVisualCreates = true,
   includeVisualCapability = true,
+  surface: MathSurface = NO_MATH_SURFACE,
 ): Record<string, LessonPlanJsonSchema> {
   const timing = { enum: timingNames };
   const collection = (items: LessonPlanJsonSchema): LessonPlanJsonSchema => ({ type: "array", items });
@@ -489,7 +504,9 @@ function actionCollectionSchemas(
     math_creates: collection(modelAction({
       ...createCommon,
       content: object({ latex: string() }, ["latex"]),
+      ...(surface.continues ? { continues: { type: "boolean" } } : {}),
     }, ["content"])),
+    ...(surface.marks ? mathMarkCollections() : {}),
     note_creates: collection(modelAction({
       ...createCommon,
       content: object({
@@ -837,6 +854,21 @@ export function buildLessonPlanAdmissionOutlineJsonSchema(
   });
 }
 
+/** The decimal relaxation `withinProviderBudget` applied: 0 none, 1 the mantissa's range, 2 the scale's too. */
+function relaxationLevel(schema: LessonPlanJsonSchema): number {
+  const definitions = (schema.$defs ?? {}) as Record<string, unknown>;
+  return definitions.modelDecimalOpen ? 2 : definitions.modelDecimalOpenRange ? 1 : 0;
+}
+
+/**
+ * The first request with `continues` on its math creates only when that costs nothing (owner's gate F1-D, 2026-12-18):
+ * no relaxation the same request without it does not have, and within the budget. Otherwise the request as without it.
+ */
+function firstRequestContinues(build: (surface: MathSurface) => LessonPlanJsonSchema): LessonPlanJsonSchema {
+  const without = build(NO_MATH_SURFACE), withIt = build({ continues: true, marks: false });
+  return relaxationLevel(withIt) <= relaxationLevel(without) && inlinedSchemaBytes(withIt) <= PROVIDER_SCHEMA_BUDGET_BYTES ? withIt : without;
+}
+
 /**
  * Latency-critical first response. The model writes the complete outline and
  * section 1 together, but the section is intentionally accepted through a
@@ -847,47 +879,53 @@ export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return withinProviderBudget(vertexCompatible(object({
-    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
-  }, ["outline", "first_section"])));
+  return firstRequestContinues((surface) => {
+    return withinProviderBudget(vertexCompatible(object({
+      outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
+      first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface),
+    }, ["outline", "first_section"])));
+  });
 }
 
 export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  const course = object({
-    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
-  }, ["outline", "first_section"]);
-  course.nullable = true;
-  return withinProviderBudget(vertexCompatible(object({
-    disposition: { enum: ["generate_lesson", "clarify", "ignore"] },
-    learner_response: string(480),
-    course,
-  }, ["disposition", "learner_response", "course"])));
+  return firstRequestContinues((surface) => {
+    const course = object({
+      outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
+      first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface),
+    }, ["outline", "first_section"]);
+    course.nullable = true;
+    return withinProviderBudget(vertexCompatible(object({
+      disposition: { enum: ["generate_lesson", "clarify", "ignore"] },
+      learner_response: string(480),
+      course,
+    }, ["disposition", "learner_response", "course"])));
+  });
 }
 
 export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  const course = object({
-    outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-    first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true),
-  }, ["outline", "first_section"]);
-  course.nullable = true;
-  return withinProviderBudget(vertexCompatible(object({
-    disposition: { enum: ["generate_lesson", "clarify", "ignore"] },
-    learner_response: string(480),
-    image_observation: object({
-      readability: { enum: ["readable", "partially_readable", "unreadable"] },
-      observed_content: string(4_000),
-      uncertainties: { type: "array", maxItems: 12, items: string(480) },
-    }, ["readability", "observed_content", "uncertainties"]),
-    course,
-  }, ["disposition", "learner_response", "image_observation", "course"])));
+  return firstRequestContinues((surface) => {
+    const course = object({
+      outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
+      first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface),
+    }, ["outline", "first_section"]);
+    course.nullable = true;
+    return withinProviderBudget(vertexCompatible(object({
+      disposition: { enum: ["generate_lesson", "clarify", "ignore"] },
+      learner_response: string(480),
+      image_observation: object({
+        readability: { enum: ["readable", "partially_readable", "unreadable"] },
+        observed_content: string(4_000),
+        uncertainties: { type: "array", maxItems: 12, items: string(480) },
+      }, ["readability", "observed_content", "uncertainties"]),
+      course,
+    }, ["disposition", "learner_response", "image_observation", "course"])));
+  });
 }
 
 /**
@@ -1178,19 +1216,21 @@ export function buildLessonPlanSectionDraftJsonSchema(
   // A dragged point's slider is a lesson number by name, n1 to nN: what the lowering takes (lowerPoints), whichever
   // section moves it.
   const numberCount = outlineShape(outlineValue).numbers?.length ?? 0;
-  const shape = lessonPlanSectionDraftShapeJsonSchema(
-    outlineValue,
-    sectionIndex,
-    false,
-    allowedNumberIndexes,
-    taskNumberIndexes,
-    cardPositions,
-  );
+  const build = (surface: MathSurface) => {
+    const shape = lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, false, allowedNumberIndexes, taskNumberIndexes, cardPositions, surface);
+    return {
+      strict: vertexCompatible(strictPlotPoints(shape, Array.from({ length: numberCount }, (_unused, index) => `n${index + 1}`))),
+      plain: vertexCompatible(shape),
+    };
+  };
   // The two point forms only where the section's schema, as sent, stays within the provider's budget (A3 review: a plot
   // beside a figure and a solid with nine numbers went from 13,850 to 14,031 inlined bytes, five plots and a formula
   // from 13,341 to 14,046). Past it, the point is the one object it is in the first request, as before A3.
-  const strict = vertexCompatible(strictPlotPoints(shape, Array.from({ length: numberCount }, (_unused, index) => `n${index + 1}`)));
-  return inlinedSchemaBytes(strict) <= PROVIDER_SCHEMA_BUDGET_BYTES ? strict : vertexCompatible(shape);
+  // Living Math lite (OLL 0046; owner, 2026-12-18): `continues`, and from section 2 marks and links, only where the
+  // schema stays within the budget, the point choice first (a correctness input; marks are optional): point choice
+  // with them, point choice alone, them alone, plain.
+  const on = build({ continues: true, marks: sectionIndex >= 2 }), off = build(NO_MATH_SURFACE);
+  return [on.strict, off.strict, on.plain].find((candidate) => inlinedSchemaBytes(candidate) <= PROVIDER_SCHEMA_BUDGET_BYTES) ?? off.plain;
 }
 
 function lessonPlanSectionDraftShapeJsonSchema(
@@ -1200,6 +1240,7 @@ function lessonPlanSectionDraftShapeJsonSchema(
   suppliedNumberIndexes?: number[],
   suppliedTaskNumberIndexes?: number[],
   suppliedCardPositions?: number[],
+  surface: MathSurface = NO_MATH_SURFACE,
 ): LessonPlanJsonSchema {
   const outline = outlineShape(outlineValue);
   if (!Number.isInteger(sectionIndex) || sectionIndex < 1 || sectionIndex > outline.sections.length) {
@@ -1241,6 +1282,7 @@ function lessonPlanSectionDraftShapeJsonSchema(
         .map(({ position }) => position),
     bootstrapPermissive,
     !bootstrapPermissive,
+    surface,
   );
   const cards = cardCollectionSchemas(outline, sectionIndex, bootstrapPermissive, allowedCapabilities);
   const allowedNumbers = new Set(allowedNumberIndexes);

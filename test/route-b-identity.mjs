@@ -137,6 +137,11 @@ export function withoutDirectorFacts(value) {
     next.properties = rest;
     next.required = next.required.filter((key) => key !== "result" && key !== "result_kind");
   }
+  // C2 (OLL 0046): a math create's `continues` and a moment's marks and links, none of which main has.
+  if (next.properties?.continues?.type === "boolean" || next.properties?.math_marks || next.properties?.math_links) {
+    const { continues: _continues, math_marks: _marks, math_links: _links, ...rest } = next.properties;
+    next.properties = rest;
+  }
   if (!next.properties?.goals || !next.properties?.approaches) return next;
   next.properties = Object.fromEntries(Object.entries(next.properties).flatMap(([key, item]) => (
     key === "approaches" ? [["teaching_strategies", { type: "array", items: { type: "string" } }]] : key === "lead" || key === "insight" ? [] : [[key, item]])));
@@ -147,10 +152,12 @@ export function withoutDirectorFacts(value) {
 /** A request's system prompt and prompt without M4's two lines and its forwarded facts (\`directorContext\`). */
 const withoutDirectorLines = (text) => text.split("\n").filter((line) => !line.startsWith("- approaches 当存在多种合理解法或讲解思路时，")
   && !line.startsWith("- close.result 是本课最后得出的结果或结论，")
+  && !line.startsWith("- math_creates 的 continues 为 true ") && !line.startsWith("- math_marks 在黑板上的一行公式里") && !line.startsWith("- math_links 用一条弧线连起")
   && !line.startsWith("- course_and_section.approach 是本课先讲的思路，")).join("\n");
 const withoutDirectorContext = (prompt) => {
   const parsed = typeof prompt === "string" ? JSON.parse(prompt) : structuredClone(prompt);
   if (parsed?.course_and_section) for (const key of ["approach", "insight", "other_approaches"]) delete parsed.course_and_section[key];
+  if (parsed && typeof parsed === "object") { delete parsed.earlier_math_lines; delete parsed.next_handle; }
   return typeof prompt === "string" ? JSON.stringify(parsed) : parsed;
 };
 
