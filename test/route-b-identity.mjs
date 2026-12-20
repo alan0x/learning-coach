@@ -142,6 +142,17 @@ export function withoutDirectorFacts(value) {
     const { continues: _continues, math_marks: _marks, math_links: _links, ...rest } = next.properties;
     next.properties = rest;
   }
+  // Thinking questions (OLL 0047): a later section's question is prompt-only where main also asked a
+  // reference answer; a first request may offer section 1's question and the practice fact. Written back as main had them.
+  if (next.properties?.thinking_question || next.properties?.practice_requested) {
+    const { thinking_question: _question, practice_requested: _practice, ...rest } = next.properties;
+    next.properties = rest;
+  }
+  if (next.properties?.reflection_activities?.items?.properties?.prompt && !next.properties.reflection_activities.items.properties.answer) {
+    const items = next.properties.reflection_activities.items;
+    next.properties.reflection_activities = { ...next.properties.reflection_activities,
+      items: { ...items, properties: { ...items.properties, answer: items.properties.prompt }, required: ["prompt", "answer"] } };
+  }
   if (!next.properties?.goals || !next.properties?.approaches) return next;
   next.properties = Object.fromEntries(Object.entries(next.properties).flatMap(([key, item]) => (
     key === "approaches" ? [["teaching_strategies", { type: "array", items: { type: "string" } }]] : key === "lead" || key === "insight" ? [] : [[key, item]])));
@@ -150,7 +161,21 @@ export function withoutDirectorFacts(value) {
 }
 
 /** A request's system prompt and prompt without M4's two lines and its forwarded facts (\`directorContext\`). */
-const withoutDirectorLines = (text) => text.split("\n").filter((line) => !line.startsWith("- approaches 当存在多种合理解法或讲解思路时，")
+// Thinking questions: the section's two after-class lines, as main wrote them.
+const MAIN_AFTER_CLASS_LINES = [
+  ["- 思考题课中只问不答，写入 reflection_activities，只写题目；", "- 思考题课中只问不答；题与参考答案写入 reflection_activities，课后以收起的答案卡片出现。"],
+  ["- answer_activities 是课后填数题：", "- 本节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，写 1 道 answer_activities 让学生课后填数：用课中没算过的新数，课中不说答案。", "也不和思考题问同一件事。"],
+];
+const asMainAfterClassLine = (line) => {
+  for (const [start, main, end] of MAIN_AFTER_CLASS_LINES) {
+    if (!line.startsWith(start)) continue;
+    return end ? main + line.slice(line.indexOf(end) + end.length) : main;
+  }
+  return line;
+};
+const withoutDirectorLines = (text) => text.split("\n").map(asMainAfterClassLine).filter((line) => !line.startsWith("- first_section.thinking_question ")
+  && !line.startsWith("- outline.practice_requested：")
+  && !line.startsWith("- approaches 当存在多种合理解法或讲解思路时，")
   && !line.startsWith("- close.result 是本课最后得出的结果或结论，")
   && !line.startsWith("- math_creates 的 continues 为 true ") && !line.startsWith("- math_marks 在黑板上的一行公式里") && !line.startsWith("- math_links 用一条弧线连起")
   && !line.startsWith("- course_and_section.approach 是本课先讲的思路，")).join("\n");

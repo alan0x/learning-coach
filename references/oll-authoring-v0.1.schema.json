@@ -134,7 +134,7 @@
     },
     "reflection": {
       "type": "object",
-      "required": ["as", "prompt", "answer", "anchor", "availability"],
+      "required": ["as", "prompt", "anchor", "availability"],
       "additionalProperties": false,
       "properties": {
         "as": {"$ref": "#/$defs/alias"},

@@ -861,12 +861,30 @@ function relaxationLevel(schema: LessonPlanJsonSchema): number {
 }
 
 /**
+ * What a first request may add for a one-section lesson's after-class extension: section 1's thinking question
+ * (`first_section.thinking_question`) and the outline's fact whether the learner asked for practice
+ * (`outline.practice_requested`).
+ */
+interface FirstRequestExtras { thinking: boolean; practice: boolean }
+const NO_FIRST_REQUEST_EXTRAS: FirstRequestExtras = { thinking: false, practice: false };
+
+/**
  * The first request with `continues` on its math creates only when that costs nothing (owner's gate F1-D, 2026-12-18):
  * no relaxation the same request without it does not have, and within the budget. Otherwise the request as without it.
+ * Then, on the request so decided, the extras by the same rule: both, else the thinking question alone, else neither;
+ * they never change the `continues` decision or add a relaxation.
  */
-function firstRequestContinues(build: (surface: MathSurface) => LessonPlanJsonSchema): LessonPlanJsonSchema {
-  const without = build(NO_MATH_SURFACE), withIt = build({ continues: true, marks: false });
-  return relaxationLevel(withIt) <= relaxationLevel(without) && inlinedSchemaBytes(withIt) <= PROVIDER_SCHEMA_BUDGET_BYTES ? withIt : without;
+function firstRequestContinues(build: (surface: MathSurface, extras: FirstRequestExtras) => LessonPlanJsonSchema): LessonPlanJsonSchema {
+  const fits = (schema: LessonPlanJsonSchema, than: LessonPlanJsonSchema) => relaxationLevel(schema) <= relaxationLevel(than)
+    && inlinedSchemaBytes(schema) <= PROVIDER_SCHEMA_BUDGET_BYTES;
+  const without = build(NO_MATH_SURFACE, NO_FIRST_REQUEST_EXTRAS), withIt = build({ continues: true, marks: false }, NO_FIRST_REQUEST_EXTRAS);
+  const surface: MathSurface = fits(withIt, without) ? { continues: true, marks: false } : NO_MATH_SURFACE;
+  const decided = surface.continues ? withIt : without;
+  for (const extras of [{ thinking: true, practice: true }, { thinking: true, practice: false }]) {
+    const schema = build(surface, extras);
+    if (fits(schema, decided)) return schema;
+  }
+  return decided;
 }
 
 /**
@@ -879,10 +897,10 @@ export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return firstRequestContinues((surface) => {
+  return firstRequestContinues((surface, extras) => {
     return withinProviderBudget(vertexCompatible(object({
-      outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-      first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface),
+      outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered, extras.practice),
+      first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface, extras.thinking),
     }, ["outline", "first_section"])));
   });
 }
@@ -891,10 +909,10 @@ export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return firstRequestContinues((surface) => {
+  return firstRequestContinues((surface, extras) => {
     const course = object({
-      outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-      first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface),
+      outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered, extras.practice),
+      first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface, extras.thinking),
     }, ["outline", "first_section"]);
     course.nullable = true;
     return withinProviderBudget(vertexCompatible(object({
@@ -909,10 +927,10 @@ export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCou
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return firstRequestContinues((surface) => {
+  return firstRequestContinues((surface, extras) => {
     const course = object({
-      outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered),
-      first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface),
+      outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered, extras.practice),
+      first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface, extras.thinking),
     }, ["outline", "first_section"]);
     course.nullable = true;
     return withinProviderBudget(vertexCompatible(object({
@@ -974,6 +992,7 @@ function lessonPlanOutlineShapeJsonSchema(
   requestPartCount: number,
   excluded: readonly string[] = [],
   offered: readonly LessonPlanCapability[] = defaultOffer,
+  practiceFact = false,
 ): LessonPlanJsonSchema {
   const features = outlineFeatures(excluded, offered);
   return object({
@@ -988,6 +1007,8 @@ function lessonPlanOutlineShapeJsonSchema(
     },
     lead: integer(1, 3),
     insight: string(),
+    // A first request's fact, where it fits (`firstRequestContinues`): whether the learner asked for practice.
+    ...(practiceFact ? { practice_requested: { type: "boolean" } } : {}),
     // Route B trial (owner's question 4): no outline numbers; each component call holds its own parameters.
     ...(offered.some(isRouteBCapability) ? {} : { numbers: { type: "array", maxItems: 16, items: numberSchema() } }),
     ...(requestPartCount > 0 ? {
@@ -1241,6 +1262,7 @@ function lessonPlanSectionDraftShapeJsonSchema(
   suppliedTaskNumberIndexes?: number[],
   suppliedCardPositions?: number[],
   surface: MathSurface = NO_MATH_SURFACE,
+  thinkingQuestion = false,
 ): LessonPlanJsonSchema {
   const outline = outlineShape(outlineValue);
   if (!Number.isInteger(sectionIndex) || sectionIndex < 1 || sectionIndex > outline.sections.length) {
@@ -1304,13 +1326,15 @@ function lessonPlanSectionDraftShapeJsonSchema(
     LESSON_PLAN_CAPABILITY_REGISTRY[capability].output_kinds.includes("scene3d" as never)
   ));
   const activityProperties: Record<string, unknown> = {
-    // Thinking questions close later sections; the bootstrap request that
-    // produces the first playable section stays as small as before.
+    // Thinking questions close later sections. The bootstrap request that produces the first playable section offers
+    // one flat question where it fits (`firstRequestContinues`), read only when the lesson has one section.
+    ...(bootstrapPermissive && thinkingQuestion ? { thinking_question: string() } : {}),
     ...(bootstrapPermissive ? {} : {
+      // A thinking question is asked, not graded: the model writes the question only (no reference answer).
       reflection_activities: {
         type: "array",
         maxItems: 2,
-        items: object({ prompt: string(), answer: string() }, ["prompt", "answer"]),
+        items: object({ prompt: string() }, ["prompt"]),
       },
       answer_activities: answerActivitiesSchema(statedComponentCards(outline, sectionIndex, bootstrapPermissive)
         .map((position) => ({ position, capability: outline.course_visuals![position - 1]!.capability }))),

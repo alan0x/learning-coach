@@ -26,10 +26,11 @@ const offersPointChoice = (schema) => JSON.stringify(schema).includes('"slider":
 
 test("fix 1 (review): the two point forms are offered only where the section schema, as sent, stays within the budget", () => {
   // The review's two cases: with the two forms they were 14,031 and 14,046 inlined bytes; without, 13,850 and 13,341.
-  for (const outline of [outlineOf(["function_plot", "figure", "solid_3d"], 9), outlineOf(Array(5).fill("function_plot"), 1, true)]) {
+  // Since a thinking question is prompt-only (36 B less), the first fits with the two forms (13,995 B).
+  for (const [outline, offered] of [[outlineOf(["function_plot", "figure", "solid_3d"], 9), true], [outlineOf(Array(5).fill("function_plot"), 1, true), false]]) {
     const schema = sectionSchema(outline);
     assert.ok(api.inlinedSchemaBytes(schema) <= api.PROVIDER_SCHEMA_BUDGET_BYTES, `${api.inlinedSchemaBytes(schema)} B`);
-    assert.equal(offersPointChoice(schema), false, "past the budget with the two forms: the point is the one object it is in the first request");
+    assert.equal(offersPointChoice(schema), offered, offered ? "within the budget with the two forms" : "past the budget with the two forms: the point is the one object it is in the first request");
   }
   // One plot with one number keeps the two forms.
   const small = sectionSchema(outlineOf(["function_plot"], 1));
