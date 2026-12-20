@@ -38284,8 +38284,8 @@ function numericAnswerTolerance(answer, checked) {
   if (!places2) return void 0;
   const halfUnit = 0.5 * 10 ** -places2;
   const gradingSlack = halfUnit * 1e-6;
+  if (difference <= gradingSlack) return 0;
   const roundoff = Math.min(gradingSlack, Number.EPSILON * Math.max(Math.abs(expected.value), Math.abs(checked)));
-  if (difference <= roundoff) return 0;
   if (difference > halfUnit + roundoff) return void 0;
   return Math.max(difference, Number((halfUnit + gradingSlack).toPrecision(10)));
 }

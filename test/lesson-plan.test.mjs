@@ -4496,6 +4496,47 @@ test("a rounded decimal answer matches its check to the places written, and the 
   assert.throws(() => compileLessonPlan(withAnswer("1/3", "0.33")), /does not equal its check/, "fractions stay exact");
 });
 
+test("an exact decimal computed in binary is graded exactly: no rounding tolerance for 0.60-0.58", () => {
+  const base = structuredClone(completeLessonPlanFixtures.unit_circle_to_sine);
+  const completion = (answer, check, prompt) => {
+    const plan = structuredClone(base);
+    plan.sections[1].student_activities = [{
+      kind: "numeric_answer", prompt, answer, check,
+      reference: { source: "local_board_item", moment: 1, item: 2 }, hints: ["先对齐小数点。"],
+    }];
+    return compileAndValidateLessonPlan(plan).lesson.lesson.tasks
+      .find((task) => task.completion.kind === "numeric_answer").completion;
+  };
+  // Subtraction and cancellation leave binary noise well above EPSILON times the small result.
+  for (const [answer, check, prompt, near] of [
+    ["0.02", "0.60-0.58", "0.6 比 0.58 大多少？", ["0.024", "0.016", "0.025", "0.015"]],
+    ["0.02", "0.5 - 0.48", "0.5 比 0.48 大多少？", ["0.024", "0.016"]],
+    ["1.1", "3.3-2.2", "3.3 − 2.2 = ?", ["1.14", "1.06", "1.15"]],
+    ["0.02", "100.02-100", "100.02 − 100 = ?", ["0.024", "0.016"]],
+    ["0.01", "1000.01-1000", "1000.01 − 1000 = ?", ["0.014", "0.006"]],
+  ]) {
+    const graded = completion(answer, check, prompt);
+    assert.deepEqual(graded, { kind: "numeric_answer", answer }, `${check} compiles to an exact ${answer}`);
+    assert.equal(checkNumericAnswer(graded, answer).succeeded, true, `${answer} itself`);
+    assert.equal(checkNumericAnswer(graded, `${answer}0`).succeeded, true, `${answer}0 is the same number`);
+    for (const typed of near) assert.equal(checkNumericAnswer(graded, typed).succeeded, false, `${typed} is not ${answer}`);
+  }
+  // A question that asks for rounding still accepts anything that rounds to the answer, exact check or not.
+  const rounded = completion("0.02", "0.60-0.58", "0.6 比 0.58 大多少？保留两位小数。");
+  assert.equal(rounded.tolerance, 0.005000005);
+  assert.equal(checkNumericAnswer(rounded, "0.024").succeeded, true);
+  assert.equal(checkNumericAnswer(rounded, "0.026").succeeded, false);
+  // A rounded check still gets half a unit, at either size, and a wrong rounding is still refused.
+  assert.equal(completion("11.21", "2.02/18.02*100", "计算，结果用小数写。").tolerance, 0.005000005);
+  assert.equal(completion("1.13", "3/sqrt(7)", "求斜率，结果用小数写。").tolerance > 0, true);
+  assert.equal(completion("12345678.90", "12345678.896", "写出结果。").tolerance > 0, true);
+  assert.throws(() => completion("12345678.90", "12345678.908", "写出结果。"), /does not equal its check/);
+  assert.throws(() => completion("0.03", "0.60-0.58", "0.6 比 0.58 大多少？"), /does not equal its check/);
+  // Whole numbers and fractions are unchanged: exact within a relative 1e-9, and a slip is refused.
+  assert.deepEqual(completion("70", "0.7/0.01", "0.7 里有几个 0.01？"), { kind: "numeric_answer", answer: "70" });
+  assert.throws(() => completion("3", "7/2", "写出结果。"), /does not equal its check/);
+});
+
 
 function appendStandaloneGraph(plan, parameters, numbers = [1]) {
   plan.sections[1].moments.push({ narration: "Continue observing the same mathematical state.", actions: [
