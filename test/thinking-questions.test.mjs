@@ -1,7 +1,7 @@
 // After-class thinking questions (OLL decision 0047): a thinking question is asked, not graded, so the
 // model writes the question only; the lesson carries no reference answer for it. A one-section lesson may state its
-// question and whether the learner asked for practice in the first request; with a question and no practice asked for,
-// no practice request is made. Every test is offline.
+// question and whether the learner asked for practice in the first request; with no practice asked for and no
+// component card, no practice request is made, with or without a question. Every test is offline.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { checkNumericAnswer, deriveExecutionRequirements, normalizeAuthoringLesson } from "octos-lesson-language";
@@ -56,29 +56,43 @@ test("a one-section lesson with a thinking question, practice not asked for: no 
   assert.equal(reflection.prompt, QUESTION);
   assert.equal("answer" in reflection, false, "no answer is invented");
   assert.equal(generated.lesson.lesson.tasks?.some((task) => task.completion.kind === "numeric_answer") ?? false, false);
-  assert.ok(adjustments.some((event) => event.kind === "practice_not_requested" && event.reason === "thinking_question_written"));
+  assert.ok(adjustments.some((event) => event.kind === "practice_not_requested" && event.reason === "practice_not_asked"));
   // OLL takes it, and the lesson needs the player that shows a question with nothing to reveal.
   const events = normalizeAuthoringLesson(generated.lesson, { lessonId: "thinking", boardId: "board", baseRevision: 0, regionIntent: "new_topic" });
   assert.ok(deriveExecutionRequirements(events).requiredCapabilities.includes("reflections:no_answer"));
 });
 
-test("a one-section lesson still asks for practice when the learner asked for it, when the fact is not stated, or when no question survives", async () => {
+test("a one-section lesson asks for practice when the learner asked for it or the fact is not stated; told the kept question", async () => {
   for (const [name, extras] of [
     ["practice asked for", { thinking_question: QUESTION, practice_requested: true }],
     ["fact not stated", { thinking_question: QUESTION }],
-    ["no question", { practice_requested: false }],
-    ["a blank question", { thinking_question: "   ", practice_requested: false }],
+    ["practice asked for, no question", { practice_requested: true }],
   ]) {
-    const { generated, requests } = await oneSection(extras, { request: name === "practice asked for" ? "二次函数的顶点，再出一道练习题" : "二次函数的顶点" });
+    const { generated, requests } = await oneSection(extras, { request: name.startsWith("practice asked for") ? "二次函数的顶点，再出一道练习题" : "二次函数的顶点" });
     assert.equal(practiceRequests(requests).length, 1, name);
+    // The question the lesson keeps is in the request, so its typed questions do not ask the same; none, nothing added.
+    const [asked] = practiceRequests(requests);
+    const kept = name.endsWith("no question") ? undefined : [QUESTION];
+    assert.deepEqual(JSON.parse(asked.prompt).lesson.thinking_questions, kept, name);
+    assert.equal(/lesson\.thinking_questions 是这节课已留的思考题/u.test(asked.system_prompt), Boolean(kept), name);
     const answers = generated.lesson.lesson.tasks.filter((task) => task.completion.kind === "numeric_answer");
     assert.equal(answers.length, 1, name);
     // Requested practice is graded as before.
     assert.equal(checkNumericAnswer(answers[0].completion, "3").succeeded, true, name);
     assert.equal(checkNumericAnswer(answers[0].completion, "2").succeeded, false, name);
     const questions = generated.lesson.lesson.reflections ?? [];
-    assert.equal(questions.length, name === "practice asked for" || name === "fact not stated" ? 1 : 0, name);
+    assert.equal(questions.length, kept ? 1 : 0, name);
     for (const question of questions) assert.equal("answer" in question, false, name);
+  }
+});
+
+test("practice not asked for and no card: no practice request, with no question or a blank one; the lesson ends as written", async () => {
+  for (const [name, extras] of [["no question", { practice_requested: false }], ["a blank question", { thinking_question: "   ", practice_requested: false }]]) {
+    const { generated, requests, adjustments } = await oneSection(extras);
+    assert.deepEqual(requests.map((sent) => sent.label), ["lesson-plan-bootstrap"], name);
+    assert.equal(generated.lesson.lesson.tasks?.length ?? 0, 0, name);
+    assert.equal(generated.lesson.lesson.reflections?.length ?? 0, 0, name);
+    assert.ok(adjustments.some((event) => event.kind === "practice_not_requested" && event.reason === "practice_not_asked"), name);
   }
 });
 
@@ -92,9 +106,10 @@ test("asking the teacher about a thinking question: the request reaches generati
   assert.equal(practiceRequests(requests).length, 0);
   assert.equal(requests.length, 1);
   assert.equal(generated.lesson.lesson.reflections.length, 1);
-  // The teacher's reply writes no new question: the one-section lesson asks for practice as before (one more request).
+  // The teacher's reply writes no new question: still no practice request, as the learner did not ask for one.
   const plain = await oneSection({ practice_requested: false }, { request: "请老师讲讲这道思考题：为什么只改变括号里减去的数时，抛物线的形状不变？", context });
-  assert.equal(practiceRequests(plain.requests).length, 1);
+  assert.deepEqual(plain.requests.map((sent) => sent.label), ["lesson-plan-bootstrap"]);
+  assert.equal(plain.generated.lesson.lesson.reflections?.length ?? 0, 0);
   // A question of several sentences is split into request parts as any typed request is (。？ end a part).
   const long = "请老师讲讲这道思考题：为什么换底以后，分子和分母里的 $\\lg 3$ 正好能约掉？如果题目改成 $2^m = 5$，$5^n = 4$，$mn$ 还是 2 吗？说说你的理由。";
   const split = await oneSection({ thinking_question: "三个数首尾相接时，结果还只看两头吗？", practice_requested: false }, { request: long, context });
@@ -102,13 +117,13 @@ test("asking the teacher about a thinking question: the request reaches generati
   assert.equal(practiceRequests(split.requests).length, 0);
 });
 
-test("a one-section lesson on the board alone, and one with a component card: the question is kept; the card keeps its practice request", async () => {
+test("a one-section lesson on the board alone, and one with a component card: the question is kept; the card keeps its own practice request, with typed questions only when practice was asked for", async () => {
   const { runScenarios, outline, moment, create } = await import(new URL("./route-b-scenarios.mjs", import.meta.url));
   const FS = "math/fraction_strips@1";
   const asked = "Why is 3/7 smaller than 1/2? Explain it in your own words.";
   const one = (visuals) => ({ ...outline(visuals, 1), practice_requested: false });
   const out = runScenarios([
-    { name: "card", offered: [FS], keep_lesson: true, replies: {
+    { name: "card", offered: [FS], keep_lesson: true, keep_requests: true, replies: {
       bootstrap: [{ outline: one([{ feature: "fraction_strips" }]),
         first_section: { moments: [moment("Two strips.", { visual_creates: [create(1, { strips: [{ numerator: 3, denominator: 7 }, { numerator: 1, denominator: 2 }] })] })], thinking_question: asked } }],
       practice_1: [{ answer_activities: [], component_activities: [] }],
@@ -125,6 +140,22 @@ test("a one-section lesson on the board alone, and one with a component card: th
   }
   assert.deepEqual(out.board.calls, ["lesson-plan-bootstrap"], "board only: no practice request");
   assert.deepEqual(out.card.calls, ["lesson-plan-bootstrap", "practice_1"], "a component card keeps its practice request");
+  // Practice not asked for: the card's own practice only (the request a longer lesson's cards get), no typed questions.
+  const cardOnly = out.card.requests.find((sent) => sent.label === "lesson-plan-section");
+  assert.equal("answer_activities" in cardOnly.schema.properties, false);
+  assert.ok("component_activities" in cardOnly.schema.properties);
+  assert.doesNotMatch(cardOnly.system, /answer_activities/u);
+  assert.equal(cardOnly.prompt.lesson.thinking_questions, undefined);
+  // Practice asked for: typed questions are offered beside the card's, told the question the lesson keeps.
+  const asked_question = asked;
+  const [askedRun] = Object.values(runScenarios([{ name: "card-asked", offered: [FS], keep_requests: true, request: "Compare 3/7 and 1/2, and give me a practice question", replies: {
+    bootstrap: [{ outline: { ...outline([{ feature: "fraction_strips" }], 1), practice_requested: true },
+      first_section: { moments: [moment("Two strips.", { visual_creates: [create(1, { strips: [{ numerator: 3, denominator: 7 }, { numerator: 1, denominator: 2 }] })] })], thinking_question: asked } }],
+    practice_1: [{ answer_activities: [], component_activities: [] }],
+  } }]));
+  const typed = askedRun.requests.find((sent) => sent.label === "lesson-plan-section");
+  assert.ok("answer_activities" in typed.schema.properties);
+  assert.deepEqual(typed.prompt.lesson.thinking_questions, [asked_question]);
 });
 
 test("a first section's thinking question is not read in a lesson of more sections; later questions are prompt-only", async () => {

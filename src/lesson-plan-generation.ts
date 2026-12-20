@@ -177,10 +177,12 @@ export type LessonPlanGenerationResult = GeneratedLessonPlan | NonLessonPlanResp
 
 // After-class extension: an open thinking question is the everyday one; a typed numeric question
 // is written when the learner asked for practice, and it does not ask what a thinking question already asks.
-const THINKING_QUESTION_LINE = `- 思考题课中只问不答，写入 reflection_activities，只写题目；课后它出现在卡片上，学生可以自己想，也可以请老师讲讲。好的思考题让学生说理或迁移，例如为什么成立、条件变了会怎样、用自己的话解释、举反例、换一个情境、某个错误想法在什么情况下才对；只换数字再算一遍的是练习，不是思考题。`;
+// What makes a thinking question, for the first request's question and a later section's alike.
+const THINKING_QUESTION_GUIDE = `好的思考题让学生说理或迁移，例如为什么成立、条件变了会怎样、用自己的话解释、举反例、换一个情境、某个错误想法在什么情况下才对；只换数字再算一遍的是练习，不是思考题。改了条件或换了情境的题，条件要写全，数学上要成立、想得出结论。没有合适的可以不写。`;
+const THINKING_QUESTION_LINE = `- 思考题课中只问不答，写入 reflection_activities，只写题目；课后它出现在卡片上，学生可以自己想，也可以请老师讲讲。${THINKING_QUESTION_GUIDE}`;
 const ANSWER_ACTIVITY_LINE = `- answer_activities 是课后填数题：用课中没算过的新数，课中不说答案。学习者要求练习时写 1 道；没有要求时可以不写，也不和思考题问同一件事。`;
 // A first request offers these where they fit (`firstRequestContinues` in the schema); each is described only then.
-const FIRST_THINKING_QUESTION_LINE = `- first_section.thinking_question 是一道课后思考题（同 reflection_activities，只写题目，可以不写）；只在课程只有一节时使用，课有多节时思考题写在后面各节。`;
+const FIRST_THINKING_QUESTION_LINE = `- first_section.thinking_question 是一道课后思考题（同 reflection_activities，只写题目）；只在课程只有一节时使用，课有多节时思考题写在后面各节。${THINKING_QUESTION_GUIDE}`;
 const FIRST_PRACTICE_REQUESTED_LINE = `- outline.practice_requested：学习者的请求是否要求课后练习或做题（如“出几道题”“给我练练”）。`;
 function firstRequestExtrasOffered(schema: unknown): { thinking: boolean; practice: boolean } {
   const json = JSON.stringify(schema);
@@ -384,6 +386,9 @@ const TEACHER_EXPERIENCES_RULE = `course_context.teacher_experiences 是这位�
 // The first section created a visual without its component's parameters: only those are written now (owner, 2026-12-02).
 const VISUAL_PARAMETERS_SYSTEM_PROMPT = `这节课的大纲和这一节（section）的旁白已经写好。这一节画了 visual 里的这个画面，却没有写它的参数（visual.missing）。只写这个画面的 parameters：按 visual.guidance 的说明，画出它出现的那一刻（visual.moment）旁白（visual.narration）讲的内容，与大纲的数（n1、n2…）和旁白一致；不改旁白，不写别的画面。`;
 
+// A one-section lesson's practice request when the lesson keeps a thinking question: the question, so no typed question asks the same.
+const KEPT_THINKING_QUESTION_LINE = `- lesson.thinking_questions 是这节课已留的思考题；填数题不问同一件事。`;
+const withKeptThinkingQuestion = (prompt: string, kept: boolean) => (kept ? prompt.replace(/\n只返回符合响应 Schema 的 JSON。$/u, `\n${KEPT_THINKING_QUESTION_LINE}\n只返回符合响应 Schema 的 JSON。`) : prompt);
 const PRACTICE_SYSTEM_PROMPT = `学生刚学完 lesson.taught 里的这一节课。只为它写课后填数题 answer_activities，不写讲解。
 - 这节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时写 1–2 道，否则返回空数组。题目只考这节讲过的方法，用课中没算过的新数，难度和课中例子相当。
 - ${ANSWER_ACTIVITY_RULE}
@@ -5908,13 +5913,17 @@ export async function generateLessonPlanWithModel(
           ...(routeBAnswers(each.component).length ? { answers: routeBAnswers(each.component, position) } : {}) }] : [];
       });
     })() : [];
-    // The lesson already ends with a thinking question, the learner did not ask for practice, and there is no card to
-    // practise on: no practice is asked for. Read from the section as kept, after lowering.
-    if (practiceRequested === false && !componentCards.length && (draft.student_activities ?? []).some((activity) => activity.kind === "reflection")) {
-      await options.on_program_adjustment?.({ kind: "practice_not_requested", section: 1, reason: "thinking_question_written",
-        detail: "the one-section lesson has a thinking question and the learner did not ask for practice: no practice request" });
+    // The learner said no practice (`practice_requested: false`, stated by the outline): no typed questions are asked
+    // for, and with no card to practise on there is no request at all; the lesson ends as written, with or without a
+    // thinking question. Unstated (not offered, or not written) is not a no: the request is made as before.
+    const typed = practiceRequested !== false;
+    if (!typed && !componentCards.length) {
+      await options.on_program_adjustment?.({ kind: "practice_not_requested", section: 1, reason: "practice_not_asked",
+        detail: "the learner did not ask for practice and the lesson has no component card: no practice request" });
       return;
     }
+    // Thinking questions the lesson keeps, read from the section as lowered: the typed questions do not ask the same.
+    const kept = typed ? (draft.student_activities ?? []).flatMap((activity) => activity.kind === "reflection" ? [activity.prompt] : []) : [];
     let items: unknown[];
     let componentItems: unknown;
     const routingRemovals: LoweringRemoval[] = [];
@@ -5925,17 +5934,18 @@ export async function generateLessonPlanWithModel(
         section: 1,
         attempt: 1,
         turn_id: input.turn_id,
-        system_prompt: withContextRules(componentCards.length ? withAnswerLine(withNumberText(ROUTE_B_PRACTICE_SYSTEM_PROMPT, numberWordsOf(outline, componentCards.map((each) => each.course_visual)), timeTextOf(outline, componentCards.map((each) => each.course_visual))), offersAnswers(capabilitiesAt(outline, componentCards.map((each) => each.course_visual))), true) : PRACTICE_SYSTEM_PROMPT, laterSectionContext),
+        // No practice asked for: only the cards' own practice (the request a longer lesson's cards get), no typed questions.
+        system_prompt: withContextRules(withKeptThinkingQuestion(componentCards.length ? withAnswerLine(withNumberText(typed ? ROUTE_B_PRACTICE_SYSTEM_PROMPT : ROUTE_B_CARD_PRACTICE_SYSTEM_PROMPT, numberWordsOf(outline, componentCards.map((each) => each.course_visual)), timeTextOf(outline, componentCards.map((each) => each.course_visual))), offersAnswers(capabilitiesAt(outline, componentCards.map((each) => each.course_visual))), typed) : PRACTICE_SYSTEM_PROMPT, kept.length > 0), laterSectionContext),
         prompt: JSON.stringify({
           course_context: compactModelContext(laterSectionContext),
-          lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft) },
+          lesson: { title: outline.title, goals: outline.goals, taught: taughtContent(draft), ...(kept.length ? { thinking_questions: kept } : {}) },
           ...(componentCards.length ? { component_cards: componentCards } : {}),
         }),
-        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual)), capabilitiesAt(outline, componentCards.map((each) => each.course_visual))),
+        response_schema: buildLessonPlanPracticeJsonSchema(componentCards.map((each) => each.course_visual), typed, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual)), capabilitiesAt(outline, componentCards.map((each) => each.course_visual))),
       });
       modelCalls += 1;
       const parsed = pruneModelNulls(parseModelJson(raw, "lessonPlanPractice")) as Record<string, unknown> | undefined;
-      items = Array.isArray(parsed?.answer_activities) ? parsed.answer_activities.slice(0, 2) : [];
+      items = typed && Array.isArray(parsed?.answer_activities) ? parsed.answer_activities.slice(0, 2) : [];
       if (componentCards.length) {
         // A typed question naming a card's held-back answer (owner 2026-12-15, A) is that card's ask: read before any
         // check of a typed question, its numbers read with the card's practice, after it.
@@ -5949,7 +5959,7 @@ export async function generateLessonPlanWithModel(
           // A malformed list is read as before (its fault rejected); the routed questions join a list, after it.
           const practice = parsed?.[ROUTE_B_PRACTICE];
           const written = Array.isArray(practice) ? [...practice, ...routed.onCard] : practice === undefined ? routed.onCard : practice;
-          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: written, answer_activities: [] }, componentCards.map((each) => each.course_visual), drops, true, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual)), capabilitiesAt(outline, componentCards.map((each) => each.course_visual))) as Record<string, unknown>;
+          const coerced = coerceLessonPlanPracticeModelNumbers({ [ROUTE_B_PRACTICE]: written, ...(typed ? { answer_activities: [] } : {}) }, componentCards.map((each) => each.course_visual), drops, typed, targetTermsOf(outline, componentCards.map((each) => each.course_visual)), numberTextOf(outline, componentCards.map((each) => each.course_visual)), capabilitiesAt(outline, componentCards.map((each) => each.course_visual))) as Record<string, unknown>;
           componentItems = coerced[ROUTE_B_PRACTICE];
         } catch (error) { await reject(error); }
         for (const { path, detail } of drops) await options.on_program_adjustment?.({ kind: "model_number_removed", section: 1, reason: "number_out_of_range", detail: `${path}: ${detail}` } as never);
