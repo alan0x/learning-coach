@@ -164,6 +164,8 @@ test("a one-section lesson on the board alone, and one with a component card: th
   const typed = askedRun.requests.find((sent) => sent.label === "lesson-plan-section");
   assert.ok("answer_activities" in typed.schema.properties);
   assert.deepEqual(typed.prompt.lesson.thinking_questions, [asked_question]);
+  assert.match(typed.system, /lesson\.thinking_questions 是这节课已留的思考题；填数题不问同一件事。/u);
+  assert.doesNotMatch(cardOnly.system, /lesson\.thinking_questions/u);
 });
 
 test("a first section's thinking question is not read in a lesson of more sections; later questions are prompt-only", async () => {
