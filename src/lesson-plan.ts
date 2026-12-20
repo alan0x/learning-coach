@@ -1713,10 +1713,12 @@ export function numericAnswerTolerance(answer: string, checked: number): number 
   if (!places) return undefined;
   const halfUnit = 0.5 * 10 ** -places;
   const gradingSlack = halfUnit * 1e-6;
-  // Limit binary arithmetic noise to a small fraction of the last place, so
-  // the scale of a large answer cannot turn real decimal rounding into equality.
+  // An exact decimal computed in binary is off by noise far below its last written place (0.60-0.58 gives
+  // 0.020000000000000018; 100.02-100 is off by 4e-15, much more than the result's own precision): within a
+  // millionth of that place the check equals the answer, so the answer is graded exactly. The bound follows the
+  // places written, not the answer's size, so a large answer's real rounding is never read as equality.
+  if (difference <= gradingSlack) return 0;
   const roundoff = Math.min(gradingSlack, Number.EPSILON * Math.max(Math.abs(expected.value), Math.abs(checked)));
-  if (difference <= roundoff) return 0;
   // Either side of an exact tie is accepted. Include the checked value in the
   // emitted tolerance even if serializing the tolerance rounds it down.
   if (difference > halfUnit + roundoff) return undefined;
