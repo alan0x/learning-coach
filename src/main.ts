@@ -1,6 +1,7 @@
 import { appendFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { frameRawReply } from "./raw-reply.js";
 import { clipped, holdSecret, withoutSecrets } from "./secrets.js";
+import { transportFacts } from "./transport-facts.js";
 import { checkPluginIds, parsePluginSignal, PluginSignalError, pluginsOutsideScope, shadowScope, type PluginSignal } from "./plugin-signal.js";
 import { ComponentScoresError, NO_SCORES_SENT, noComponents, parseComponentScores, parseComponentScoresUnavailable, type ComponentScores, type ComponentScoresUnavailable } from "./component-scope.js";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
@@ -2083,10 +2084,15 @@ export async function callStructuredModel(
   let body = "";
   let status = 0;
   let requestId: string | undefined;
+  // Sanitized per-attempt transport history (transport-facts.ts): kept on the call's final trace line, so a later
+  // timeout or success still shows the transport failures before it.
+  const transportHistory: Array<Record<string, unknown>> = [];
+  let headersMs: number | undefined;
   try {
     let usedAttempts = 0;
     for (let requestAttempt = 1; requestAttempt <= client.requestAttempts; requestAttempt += 1) {
       usedAttempts = requestAttempt;
+      const attemptStartedAt = Date.now();
       let response: Response;
       try {
         response = await fetch(client.endpoint, {
@@ -2110,6 +2116,17 @@ export async function callStructuredModel(
         const transportCode = typeof cause?.code === "string" ? cause.code : undefined;
         const canRetry = !cancelled && !timeoutError
           && requestAttempt < client.requestAttempts;
+        const attemptFacts = {
+          request_attempt: requestAttempt,
+          phase: "before_headers",
+          headers_received: false,
+          attempt_elapsed_ms: Date.now() - attemptStartedAt,
+          elapsed_ms: Date.now() - startedAt,
+          remaining_deadline_ms: Math.max(0, deadlineAt - Date.now()),
+          ...(cancelled ? { aborted_by: "cancellation" } : timeoutError ? { aborted_by: "deadline" } : {}),
+          ...transportFacts(error),
+        };
+        transportHistory.push(attemptFacts);
         stageLog({
           stage: "model-transport",
           turn_id: request.turnId,
@@ -2118,6 +2135,7 @@ export async function callStructuredModel(
           request_attempt: requestAttempt,
           ...(transportCode ? { transport_code: transportCode } : {}),
           error: safeError(error),
+          ...attemptFacts,
           ...(request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {}),
           ...(request.lessonPlanSection === undefined ? {} : { lesson_plan_section: request.lessonPlanSection }),
           ...(request.lessonPlanAttempt === undefined ? {} : { lesson_plan_attempt: request.lessonPlanAttempt }),
@@ -2137,12 +2155,46 @@ export async function callStructuredModel(
         continue;
       }
       status = response.status;
+      headersMs = Date.now() - attemptStartedAt;
       requestId = response.headers.get("x-goog-request-id")
         ?? response.headers.get("x-request-id")
         ?? requestId;
-      body = response.ok && provider === "openai-compatible"
-        ? JSON.stringify(await readOpenAiCompatibleReply(response, providerName, request.label))
-        : await response.text();
+      try {
+        body = response.ok && provider === "openai-compatible"
+          ? JSON.stringify(await readOpenAiCompatibleReply(response, providerName, request.label))
+          : await response.text();
+      } catch (error) {
+        // The reply's headers arrived but its body could not be read (connection closed or reset mid-body, or the
+        // deadline): traced here so it is never mistaken for a model reply. The error itself is surfaced unchanged.
+        if (!(error instanceof ToolExecutionError)) {
+          const bodyFacts = {
+            request_attempt: requestAttempt,
+            phase: "body",
+            headers_received: true,
+            http_status: status,
+            headers_ms: headersMs,
+            attempt_elapsed_ms: Date.now() - attemptStartedAt,
+            elapsed_ms: Date.now() - startedAt,
+            remaining_deadline_ms: Math.max(0, deadlineAt - Date.now()),
+            ...(request.signal?.aborted === true ? { aborted_by: "cancellation" }
+              : error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? { aborted_by: "deadline" } : {}),
+            ...transportFacts(error),
+          };
+          transportHistory.push(bodyFacts);
+          stageLog({
+            stage: "model-transport",
+            turn_id: request.turnId,
+            label: request.label,
+            status: "failed",
+            error: safeError(error),
+            ...bodyFacts,
+            ...(request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {}),
+            ...(request.lessonPlanSection === undefined ? {} : { lesson_plan_section: request.lessonPlanSection }),
+            ...(request.lessonPlanAttempt === undefined ? {} : { lesson_plan_attempt: request.lessonPlanAttempt }),
+          });
+        }
+        throw error;
+      }
       if (response.ok) break;
       const retryable = status === 429 || status >= 500;
       if (!retryable || requestAttempt === client.requestAttempts) {
@@ -2208,6 +2260,8 @@ export async function callStructuredModel(
       ...(typeof usage.trafficType === "string" ? { traffic_type: usage.trafficType } : {}),
       ...(typeof root.abortMessage === "string" ? { provider_abort: root.abortMessage } : {}),
       response_bytes: Buffer.byteLength(body),
+      ...(headersMs === undefined ? {} : { headers_ms: headersMs }),
+      ...(transportHistory.length ? { transport_history: transportHistory } : {}),
       elapsed_ms: Date.now() - startedAt,
       ...(request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {}),
       ...(request.lessonPlanSection === undefined ? {} : { lesson_plan_section: request.lessonPlanSection }),
@@ -2243,6 +2297,8 @@ export async function callStructuredModel(
       model: client.model,
       http_status: status || null,
       elapsed_ms: Date.now() - startedAt,
+      headers_received: status !== 0,
+      ...(transportHistory.length ? { transport_history: transportHistory } : {}),
       error_code: surfacedError instanceof ToolExecutionError ? surfacedError.code : "MODEL_RESPONSE_FAILED",
       ...(surfacedError instanceof ToolExecutionError && surfacedError.providerMessage
         ? { provider_error_message: surfacedError.providerMessage } : {}),
