@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+// Fixture servers listen on 127.0.0.1, which Coach refuses unless the service enables local endpoints.
+process.env.OLL_ALLOW_LOCAL_LESSON_ENDPOINTS = "1";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const reply = (value) => JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: typeof value === "string" ? value : JSON.stringify(value) }] } }] });

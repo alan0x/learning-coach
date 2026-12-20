@@ -16,6 +16,8 @@ import {
   HedgedStructuredModelRouter,
   probeVertexSchema,
 } from "../main";
+// Fixture servers listen on 127.0.0.1, which Coach refuses unless the service enables local endpoints.
+process.env.OLL_ALLOW_LOCAL_LESSON_ENDPOINTS = "1";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 

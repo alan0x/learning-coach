@@ -6,6 +6,8 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { resolveLessonModelRoute, createStructuredModelClient, createStructuredModelRouter, callStructuredModel } from "../main";
+// Fixture servers listen on 127.0.0.1, which Coach refuses unless the service enables local endpoints.
+process.env.OLL_ALLOW_LOCAL_LESSON_ENDPOINTS = "1";
 
 const names = ["OLL_PROVIDER", "OLL_MODEL", "OLL_FALLBACK_PROVIDER", "OLL_HEDGE_DELAY_MS", "GEMINI_API_KEY", "GEMINI_BASE_URL", "OCTOS_PROFILE_LLM_PROVIDER", "OCTOS_PROFILE_LLM_MODEL", "OCTOS_PROFILE_LLM_BASE_URL", "OCTOS_PROFILE_LLM_API_TYPE", "OCTOS_PROFILE_LLM_CONFIG_REVISION", "OLL_MODEL_REQUEST_ATTEMPTS"];
 async function withEnv(values, run) {
@@ -42,11 +44,17 @@ test("profile selection wins atomically and logs only ignored variable names", a
 
 test("missing model, unsupported families and credentials have specific errors", async () => {
   assert.throws(() => resolveLessonModelRoute(profile({ OCTOS_PROFILE_LLM_MODEL: " " })), { code: "LESSON_MODEL_NOT_CONFIGURED" });
+  // A profile family other than Google, Vertex and Anthropic is the user's own model on the OpenAI-compatible route
+  // (test/openai-compatible.test.mjs); the server's own variables still name only Gemini, Vertex and openai-compatible.
   for (const family of ["ark", "volcengine", "bytedance", "openai", "unknown"]) {
-    assert.throws(() => resolveLessonModelRoute(profile({ OCTOS_PROFILE_LLM_PROVIDER: family })), e => e.code === "LESSON_MODEL_UNSUPPORTED" && e.message.includes(family));
+    assert.equal(resolveLessonModelRoute(profile({ OCTOS_PROFILE_LLM_PROVIDER: family })).provider, "openai-compatible");
     assert.throws(() => resolveLessonModelRoute({ OLL_PROVIDER: family }), { code: "LESSON_MODEL_UNSUPPORTED" });
   }
-  for (const family of ["google", "gemini", "vertex", "vertex-ai", "vertexai"]) assert.ok(resolveLessonModelRoute(profile({ OCTOS_PROFILE_LLM_PROVIDER: family })));
+  assert.throws(() => resolveLessonModelRoute(profile({ OCTOS_PROFILE_LLM_PROVIDER: "anthropic" })), e => e.code === "LESSON_MODEL_UNSUPPORTED" && e.message.includes("anthropic"));
+  // A profile's Vertex model needs the local switch (refused without it: test/model-endpoint.test.mjs).
+  for (const family of ["google", "gemini", "vertex", "vertex-ai", "vertexai"]) {
+    assert.ok(resolveLessonModelRoute(profile({ OCTOS_PROFILE_LLM_PROVIDER: family, OLL_ALLOW_LOCAL_LESSON_ENDPOINTS: "1" })));
+  }
   await withEnv(profile(), async () => assert.rejects(createStructuredModelClient(), { code: "LESSON_CREDENTIAL_MISSING" }));
   await withEnv(profile({ GEMINI_API_KEY: "fixture-key", OCTOS_PROFILE_LLM_API_TYPE: "responses" }), async () => assert.rejects(createStructuredModelClient(), { code: "LESSON_MODEL_UNSUPPORTED" }));
   assert.equal(resolveLessonModelRoute({}).provider, "vertex");
