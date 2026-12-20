@@ -17,7 +17,7 @@ const PICKED = ["function_plot"];
 const QUESTION = "为什么 $a$ 不变、只改变括号里减去的数时，抛物线的形状不变？用你自己的话说说。";
 
 /** A one-section lesson (quadratic_translation's first section), its first request answered with `extras`. */
-async function oneSection(extras, { request = "二次函数的顶点", practice, context } = {}) {
+async function oneSection(extras, { request = "二次函数的顶点", practice, context, offered = PICKED } = {}) {
   const plan = structuredClone(completeLessonPlanFixtures.quadratic_translation);
   plan.sections = [plan.sections[0]];
   delete plan.sections[0].student_activities;
@@ -38,7 +38,7 @@ async function oneSection(extras, { request = "二次函数的顶点", practice,
       { prompt: "抛物线 y = (x - 3)² + 1 的顶点横坐标是多少？", answer: "3", check: "3", hints: ["看括号里减去的数。"] },
     ] });
     return JSON.stringify(drafts[sent.section - 1]);
-  }, { turn_id: "thinking", learner_request: request, language: "zh-CN", offered_recipes: PICKED, ...(context ? { current_lesson: context } : {}) },
+  }, { turn_id: "thinking", learner_request: request, language: "zh-CN", ...(offered ? { offered_recipes: offered } : {}), ...(context ? { current_lesson: context } : {}) },
   { on_program_adjustment: (event) => adjustments.push(event) });
   return { generated, requests, adjustments, bootstrap: requests.find((sent) => sent.label === "lesson-plan-bootstrap") };
 }
@@ -84,6 +84,14 @@ test("a one-section lesson asks for practice when the learner asked for it or th
     assert.equal(questions.length, kept ? 1 : 0, name);
     for (const question of questions) assert.equal("answer" in question, false, name);
   }
+});
+
+test("the fact not offered (every recipe offered, the first request already full): unstated, so the practice request is made", async () => {
+  const { requests, bootstrap } = await oneSection({ thinking_question: QUESTION, practice_requested: false }, { offered: null });
+  const offers = JSON.stringify(bootstrap.response_schema);
+  assert.equal(offers.includes('"practice_requested":'), false);
+  assert.equal(offers.includes('"thinking_question":'), false);
+  assert.equal(practiceRequests(requests).length, 1);
 });
 
 test("practice not asked for and no card: no practice request, with no question or a blank one; the lesson ends as written", async () => {
