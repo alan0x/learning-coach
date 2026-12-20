@@ -92,6 +92,39 @@ test("asking the teacher about a thinking question: the request reaches generati
   assert.equal(practiceRequests(requests).length, 0);
   assert.equal(requests.length, 1);
   assert.equal(generated.lesson.lesson.reflections.length, 1);
+  // The teacher's reply writes no new question: the one-section lesson asks for practice as before (one more request).
+  const plain = await oneSection({ practice_requested: false }, { request: "请老师讲讲这道思考题：为什么只改变括号里减去的数时，抛物线的形状不变？", context });
+  assert.equal(practiceRequests(plain.requests).length, 1);
+  // A question of several sentences is split into request parts as any typed request is (。？ end a part).
+  const long = "请老师讲讲这道思考题：为什么换底以后，分子和分母里的 $\\lg 3$ 正好能约掉？如果题目改成 $2^m = 5$，$5^n = 4$，$mn$ 还是 2 吗？说说你的理由。";
+  const split = await oneSection({ thinking_question: "三个数首尾相接时，结果还只看两头吗？", practice_requested: false }, { request: long, context });
+  assert.deepEqual(JSON.parse(split.bootstrap.prompt).request_parts.length, 3);
+  assert.equal(practiceRequests(split.requests).length, 0);
+});
+
+test("a one-section lesson on the board alone, and one with a component card: the question is kept; the card keeps its practice request", async () => {
+  const { runScenarios, outline, moment, create } = await import(new URL("./route-b-scenarios.mjs", import.meta.url));
+  const FS = "math/fraction_strips@1";
+  const asked = "Why is 3/7 smaller than 1/2? Explain it in your own words.";
+  const one = (visuals) => ({ ...outline(visuals, 1), practice_requested: false });
+  const out = runScenarios([
+    { name: "card", offered: [FS], keep_lesson: true, replies: {
+      bootstrap: [{ outline: one([{ feature: "fraction_strips" }]),
+        first_section: { moments: [moment("Two strips.", { visual_creates: [create(1, { strips: [{ numerator: 3, denominator: 7 }, { numerator: 1, denominator: 2 }] })] })], thinking_question: asked } }],
+      practice_1: [{ answer_activities: [], component_activities: [] }],
+    } },
+    { name: "board", offered: [], keep_lesson: true, replies: {
+      bootstrap: [{ outline: one([]), first_section: { moments: [moment("Compare 3/7 with 1/2.", { note_creates: [{ reusable_item: 1, content: { title: "Compare", items: ["3/7 < 1/2 because 6/14 < 7/14"] } }] })], thinking_question: asked } }],
+      practice_1: [{ answer_activities: [] }],
+    } },
+  ]);
+  for (const name of ["card", "board"]) {
+    const run = out[name];
+    assert.equal(run.error, undefined, `${name}: ${JSON.stringify(run.error)}`);
+    assert.deepEqual(run.lesson.lesson.reflections.map(({ prompt, answer }) => ({ prompt, answer })), [{ prompt: asked, answer: undefined }], name);
+  }
+  assert.deepEqual(out.board.calls, ["lesson-plan-bootstrap"], "board only: no practice request");
+  assert.deepEqual(out.card.calls, ["lesson-plan-bootstrap", "practice_1"], "a component card keeps its practice request");
 });
 
 test("a first section's thinking question is not read in a lesson of more sections; later questions are prompt-only", async () => {
@@ -140,7 +173,6 @@ test("a legacy plan's thinking question keeps its reference answer; a blank or m
 });
 
 test("the first request offers the thinking question and the practice fact only where they fit: no new relaxation, `continues` unchanged", () => {
-  const level = (schema) => (schema.$defs?.modelDecimalOpen ? 2 : schema.$defs?.modelDecimalOpenRange ? 1 : 0);
   const text = (schema) => JSON.stringify(schema);
   const builders = ["buildLessonPlanBootstrapJsonSchema", "buildLessonPlanAdmissionBootstrapJsonSchema", "buildCameraLessonPlanAdmissionBootstrapJsonSchema"];
   // The fullest offers: the recipes whose first requests are largest alone, up to three at once.
@@ -155,9 +187,8 @@ test("the first request offers the thinking question and the practice fact only 
     const question = text(schema).includes('"thinking_question":'), practice = text(schema).includes('"practice_requested":');
     assert.ok(question || !practice, "the practice fact comes only with the question");
     counts[question && practice ? "both" : question ? "question" : "neither"] += 1;
-    if (question || practice) continue;
-    // Withheld: the request is the one it was before (its relaxation and `continues` as decided without the extras).
-    assert.ok(level(schema) <= 2);
   }
+  // That a withheld or offered request adds no relaxation and keeps `continues` is held against main's build by the
+  // identity test (test/route-b-identity.test.mjs) and measured over the fullest 742 first requests.
   assert.ok(counts.both > counts.neither, JSON.stringify(counts));
 });
