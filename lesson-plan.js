@@ -33260,7 +33260,7 @@ var MATH_PLUGIN = {
   schema_properties: MATH_SCHEMA_PROPERTIES,
   prompt_rules: {
     "outline.visual_choice": "\u591A\u8FB9\u5F62\u91CD\u6392\u9009 polygon_pieces\u3001rigid_rearrangement\u3001area_relation\uFF1B\u5706\u9762\u79EF\u9009 circle_area_rearrangement\u3002",
-    "section.formulas": "function_plot\uFF1Aformulas \u5199\u53F3\u4FA7\u516C\u5F0F\uFF0C\u6A2A\u8F74 x\u3002\u5E73\u79FB\u66F2\u7EBF\u5199 -(x-n1)^2+n2\uFF0C\u4E0D\u4EE3\u5165\u521D\u503C\u3002\u70B9\u5199 points\uFF08\u81F3\u591A 2 \u4E2A\uFF09\uFF1A\u56FA\u5B9A\u70B9\u5199 x\u3001y\uFF08\u66F2\u7EBF\u4E0A\u7684\u503C\uFF09\uFF1B\u5B66\u751F\u62D6\u7684\u70B9\u5199 slider\uFF08\u5982 n1\uFF0C\u8BE5\u6570\u662F\u70B9\u7684\u6A2A\u5750\u6807\uFF09\uFF0C\u66F2\u7EBF\u987B\u56FA\u5B9A\uFF1B\u4E0D\u7528 content.numbers\u3002\u591A\u5F0F\u4EC5\u9759\u6001\u6BD4\u8F83\u3002\u56FA\u5B9A\u76F4\u7EBF\u4E24\u70B9\u659C\u7387\u4E0D\u53D8\uFF1B\u91CD\u5408\u662F0/0\u3002\u9661\u5CED\u770B\u659C\u7387\u7EDD\u5BF9\u503C\u3002marks\uFF1Aintercepts \u622A\u8DDD\u3001vertex \u9876\u70B9\u3001symmetry_axis \u5BF9\u79F0\u8F74\uFF08\u4E00\u6B21\u6216\u4E8C\u6B21\uFF09\u3001slope_triangle \u4E24\u70B9 \u0394x \u0394y\u3001domain \u5B9A\u4E49\u57DF\u3001range \u503C\u57DF\uFF1B\u4F4D\u7F6E\u7531\u7A0B\u5E8F\u7B97\u3002\u5206\u6BB5\u5199 pieces\uFF08formulas \u7167\u5199\u5404\u6BB5\uFF09\uFF1A\u6BCF\u6BB5 formula\u3001x_from\u3001x_to\uFF08\u65E0\u754C\u4E0D\u5199\uFF09\u3001ends \u5F00\u95ED\u5982 [)\uFF0C\u53EF\u4E3A\u5E38\u6570\u3002",
+    "section.formulas": "function_plot\uFF1Aformulas \u5199\u53F3\u4FA7\u516C\u5F0F\uFF0C\u6A2A\u8F74 x\u3002\u5E73\u79FB\u66F2\u7EBF\u5199 -(x-n1)^2+n2\uFF0C\u4E0D\u4EE3\u5165\u521D\u503C\u3002\u70B9\u5199 points\uFF08\u81F3\u591A 2 \u4E2A\uFF09\uFF1A\u56FA\u5B9A\u70B9\u5199 x\u3001y\uFF08\u66F2\u7EBF\u4E0A\u7684\u503C\uFF09\uFF1B\u5B66\u751F\u62D6\u7684\u70B9\u5199 slider\uFF08\u5982 n1\uFF0C\u8BE5\u6570\u662F\u70B9\u7684\u6A2A\u5750\u6807\uFF09\uFF0C\u66F2\u7EBF\u987B\u56FA\u5B9A\uFF1B\u4E00\u4E2A\u56FA\u5B9A\u70B9\u548C\u4E00\u4E2A\u62D6\u7684\u70B9\u53EF\u4EE5\u540C\u5199\uFF0C\u5272\u7EBF\u548C \u0394x\u3001\u0394y \u4ECE\u56FA\u5B9A\u70B9\u91CF\u5230\u62D6\u7684\u70B9\uFF1B\u4E0D\u7528 content.numbers\u3002\u591A\u5F0F\u4EC5\u9759\u6001\u6BD4\u8F83\u3002\u56FA\u5B9A\u76F4\u7EBF\u4E24\u70B9\u659C\u7387\u4E0D\u53D8\uFF1B\u91CD\u5408\u662F0/0\u3002\u9661\u5CED\u770B\u659C\u7387\u7EDD\u5BF9\u503C\u3002marks\uFF1Aintercepts \u622A\u8DDD\u3001vertex \u9876\u70B9\u3001symmetry_axis \u5BF9\u79F0\u8F74\uFF08\u4E00\u6B21\u6216\u4E8C\u6B21\uFF09\u3001slope_triangle \u4E24\u70B9 \u0394x \u0394y\u3001domain \u5B9A\u4E49\u57DF\u3001range \u503C\u57DF\uFF1B\u4F4D\u7F6E\u7531\u7A0B\u5E8F\u7B97\u3002\u5206\u6BB5\u5199 pieces\uFF08formulas \u7167\u5199\u5404\u6BB5\uFF09\uFF1A\u6BCF\u6BB5 formula\u3001x_from\u3001x_to\uFF08\u65E0\u754C\u4E0D\u5199\uFF09\u3001ends \u5F00\u95ED\u5982 [)\uFF0C\u53EF\u4E3A\u5E38\u6570\u3002",
     "section.bounds": "\u5706\u5468\u7387\u5272\u5706/\u6B63\u591A\u8FB9\u5F62\u903C\u8FD1\u9009\u5185\u63A5\u6B63\u591A\u8FB9\u5F62\u3001\u5916\u5207\u6B63\u591A\u8FB9\u5F62\u548C\u5468\u957F\u4E0A\u4E0B\u754C\u7279\u5F81\uFF1B\u8FB9\u6570\u7528\u6574\u6570\uFF0C\u4E0D\u53EF\u7528\u5706\u5F27\u89D2\u5EA6\u66FF\u4EE3\u3002\u4E0A\u4E0B\u754C\u7531\u56FE\u5F62\u8BA1\u7B97\uFF0C\u8BB2\u89E3\u7528 n sin(\u03C0/n) < \u03C0 < n tan(\u03C0/n)\u3002",
     "section.linked_numbers": "\u534A\u5F84\u4E0E\u5171\u4EAB\u91CF\u6709\u51FD\u6570\u5173\u7CFB\u65F6\uFF0Ccoordinate_circle \u5199 radius_expression\uFF08\u5982 sqrt(n1)\uFF09\uFF0C\u4E0D\u5199\u56FA\u5B9A radius=2 \u4EE3\u66FF\u8054\u52A8\uFF0C\u4E5F\u4E0D\u8981\u628A\u9AD8\u5EA6\u76F4\u63A5\u5F53\u534A\u5F84\u3002",
     "section.constructions": "geometric_rearrangement \u6309\u6784\u9020\u4E8B\u5B9E\u8BB2\u89E3\uFF1Ba\u3001b\u56FA\u5B9A\uFF0C\u63A7\u4EF6\u53EA\u6539\u53D8\u91CD\u6392\u8FDB\u5EA6\u3002\u590D\u7528\u4F9D visuals_for_section \u7684\u6784\u9020\u4E0E\u5F53\u524D\u72B6\u6001\uFF0C\u5148\u524D\u52A8\u753B\u7EC8\u503C\u4E0D\u4F1A\u81EA\u52A8\u5F52\u96F6\uFF1B\u91CD\u6F14\u9700\u663E\u5F0F restart_numbers\uFF0C\u5426\u5219\u89C2\u5BDF\u5F53\u524D\u5E03\u5C40\u3002\u5706\u9762\u79EF\u7528 circle_area_rearrangement\u3002\u6570\u503C\u4E3A\u91CD\u6392\u8FDB\u5EA6\uFF1B\u6709\u9650\u6247\u5F62\u975E\u77E9\u5F62\uFF0C\u7B49\u5206\u8D8B\u7EC6\u65F6\u5E95\u2192\u03C0r\u3001\u9AD8\u2192r\u3002"
@@ -37126,8 +37126,13 @@ function lowerPoints(parameters3, numberCount) {
     }
     return { kind: "moving", number, ...label2 ? { label: label2 } : {} };
   });
-  if (items.some((item) => item.kind === "fixed") && items.some((item) => item.kind === "moving")) {
-    fail2("LESSON_PLAN_POINT", path2, "the points of one plot are all fixed ({x, y}) or all dragged ({slider}), not both");
+  const fixedItem = items.find((item) => item.kind === "fixed"), movingItem = items.find((item) => item.kind === "moving");
+  if (fixedItem && movingItem) {
+    const { kind: _kind, ...point } = fixedItem;
+    parameters3.points = [point];
+    parameters3.sample_x_numbers = [movingItem.number];
+    if (movingItem.label !== void 0) parameters3.sample_labels = [movingItem.label];
+    return true;
   }
   if (items[0].kind === "moving") {
     const numbers = items.map((item) => item.number);
@@ -53797,7 +53802,8 @@ function compileFunctionPlot(base, content, role, placement, plan, path2) {
   let markList = requestedMarks.filter((mark) => PLOT_MARKS2.includes(mark));
   if (expressions.length !== 1) markList = markList.filter((mark) => mark === "domain" || mark === "range");
   if (expressions.length !== 1 && input.pieces === void 0) markList = [];
-  if (sampleNumbers.length === 1 && markList.includes("slope_triangle")) {
+  const anchored = sampleNumbers.length === 1 && Array.isArray(input.points) && input.points.length === 1;
+  if (sampleNumbers.length === 1 && markList.includes("slope_triangle") && !anchored) {
     const second = secondSampleTwoRight(plan, sampleNumbers[0], expression, creationMoments, path2);
     if (second) {
       if (!(Array.isArray(input.sample_labels) && typeof input.sample_labels[0] === "string")) samples[0].label = "A";
@@ -53815,8 +53821,8 @@ function compileFunctionPlot(base, content, role, placement, plan, path2) {
   if (fixedPoints?.length) {
     const where = `${path2}.points`;
     if (expressions.length !== 1) fail2("LESSON_PLAN_POINT", where, "points sit on one formula; a comparison of several curves takes none");
-    if (sampleNumbers.length) fail2("LESSON_PLAN_POINT", where, "the points of one plot are all fixed ({x, y}) or all dragged ({slider}), not both");
-    if (fixedPoints.length === 1 && slopeTriangle) fail2("LESSON_PLAN_POINT", where, "a slope triangle needs two points: write the second point as {x, y}");
+    if (sampleNumbers.length && !(anchored && sampleNumbers.length === 1)) fail2("LESSON_PLAN_POINT", where, "points holds one or two points: one fixed point and one dragged point, two fixed or two dragged");
+    if (fixedPoints.length === 1 && slopeTriangle && !anchored) fail2("LESSON_PLAN_POINT", where, "a slope triangle needs two points: write the second point as {x, y}");
     const evaluateCurve = compileMathExpression(expression, expressionVariables);
     const valueAt = (values, x) => {
       try {
@@ -53835,7 +53841,12 @@ function compileFunctionPlot(base, content, role, placement, plan, path2) {
         fail2("LESSON_PLAN_POINT", `${where}[${index}].y`, `the curve gives y = ${Number(y.toPrecision(6))} at x = ${point.x}, not ${point.y}: write the curve's value, or check the formula`);
       }
     }
-    if (fixedPoints.length === 1) {
+    if (anchored) {
+      const point = fixedPoints[0];
+      samples.unshift({ x: point.x, y: valueAt(initialState, point.x), label: pointLabels[0], x_expression: String(point.x) });
+      if (!(Array.isArray(input.sample_labels) && typeof input.sample_labels[0] === "string")) samples[1].label = point.label === "Q" ? "P" : "Q";
+      teachingPoints.push({ x: point.x, y: valueAt(initialState, point.x) });
+    } else if (fixedPoints.length === 1) {
       const point = fixedPoints[0];
       const yText = replaceIdentifier(expression, "x", `(${point.x})`);
       extraPoints.push({ kind: "point", as: "fixed-point", label: pointLabels[0], x: String(point.x), y: yText, at: (values) => ({ x: point.x, y: valueAt(values, point.x) }) });
@@ -54004,7 +54015,8 @@ function compileFunctionPlot(base, content, role, placement, plan, path2) {
     parts: new Map([
       ["whole", base],
       ["primary_curve", `${base}#primary-curve`],
-      ...number ? [["moving_point", `${base}#moving-point`], ["primary_control", `${base}#moving-point`]] : [],
+      // Anchored (fix 1), the dragged point is the second sample: its part names follow it, not the fixed point.
+      ...number ? [["moving_point", `${base}#${anchored ? "second-point" : "moving-point"}`], ["primary_control", `${base}#${anchored ? "second-point" : "moving-point"}`]] : [],
       ...dynamicNumbers.length ? [["primary_control", `${base}#primary-curve`]] : []
     ])
   };
