@@ -511,10 +511,13 @@ export interface LessonPlanComponentOpening {
 
 export type LessonPlanStudentActivity =
   | {
-    /** A thinking question: asked in class, answered after the lesson in a collapsed card. */
+    /**
+     * A thinking question: asked in class, open after the lesson in its own card. A reference answer, when there is
+     * one, stays collapsed in the card; a question with no single answer has none (OLL `reflections:no_answer`).
+     */
     kind: "reflection";
     prompt: string;
-    answer: string;
+    answer?: string;
     /** The board card that poses the question; the card opens under it. */
     reference: LessonPlanReference;
   }
@@ -1557,7 +1560,7 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
       if (activity.kind === "reflection") {
         allowedKeys(activity, ["kind", "prompt", "answer", "reference"], activityPath);
         nonEmptyString(activity.prompt, `${activityPath}.prompt`, 480);
-        nonEmptyString(activity.answer, `${activityPath}.answer`, 960);
+        if (activity.answer !== undefined) nonEmptyString(activity.answer, `${activityPath}.answer`, 960);
         const target = resolveReference(activity.reference, `${activityPath}.reference`, sectionIndex, rawMoments.length);
         if (target.kind !== "board_item") fail("LESSON_PLAN_ACTIVITY", `${activityPath}.reference`, "a thinking question must sit by a board card");
         return;

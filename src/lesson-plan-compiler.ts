@@ -1305,7 +1305,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         reflections.push({
           as: `section-${pad(sectionOffset + 1)}-reflection-${pad(activityOffset + 1)}`,
           prompt: namedNumbers(activity.prompt, plan),
-          answer: namedNumbers(activity.answer, plan),
+          ...(activity.answer === undefined ? {} : { answer: namedNumbers(activity.answer, plan) }),
           anchor: wholeTargets.get(anchor.authoring_alias) ?? anchor.authoring_alias,
           availability: { kind: "after_lesson" },
         });

@@ -143,7 +143,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "visual_parameters_requested" | "math_annotation_left_out" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "component_set_reordered" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | "card_answer_noted" | DirectorFactNote["kind"] | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "visual_parameters_requested" | "math_annotation_left_out" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "component_set_reordered" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | "card_answer_noted" | "practice_not_requested" | DirectorFactNote["kind"] | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -174,6 +174,22 @@ export interface NonLessonPlanResponse {
 }
 
 export type LessonPlanGenerationResult = GeneratedLessonPlan | NonLessonPlanResponse;
+
+// After-class extension: an open thinking question is the everyday one; a typed numeric question
+// is written when the learner asked for practice, and it does not ask what a thinking question already asks.
+const THINKING_QUESTION_LINE = `- 思考题课中只问不答，写入 reflection_activities，只写题目；课后它出现在卡片上，学生可以自己想，也可以请老师讲讲。好的思考题让学生说理或迁移，例如为什么成立、条件变了会怎样、用自己的话解释、举反例、换一个情境、某个错误想法在什么情况下才对；只换数字再算一遍的是练习，不是思考题。`;
+const ANSWER_ACTIVITY_LINE = `- answer_activities 是课后填数题：用课中没算过的新数，课中不说答案。学习者要求练习时写 1 道；没有要求时可以不写，也不和思考题问同一件事。`;
+// A first request offers these where they fit (`firstRequestContinues` in the schema); each is described only then.
+const FIRST_THINKING_QUESTION_LINE = `- first_section.thinking_question 是一道课后思考题（同 reflection_activities，只写题目，可以不写）；只在课程只有一节时使用，课有多节时思考题写在后面各节。`;
+const FIRST_PRACTICE_REQUESTED_LINE = `- outline.practice_requested：学习者的请求是否要求课后练习或做题（如“出几道题”“给我练练”）。`;
+function firstRequestExtrasOffered(schema: unknown): { thinking: boolean; practice: boolean } {
+  const json = JSON.stringify(schema);
+  return { thinking: json.includes('"thinking_question":'), practice: json.includes('"practice_requested":') };
+}
+function withFirstRequestExtraLines(prompt: string, extras: { thinking: boolean; practice: boolean }): string {
+  const lines = [...(extras.thinking ? [FIRST_THINKING_QUESTION_LINE] : []), ...(extras.practice ? [FIRST_PRACTICE_REQUESTED_LINE] : [])];
+  return lines.length ? `${prompt}\n${lines.join("\n")}` : prompt;
+}
 
 const ANSWER_ACTIVITY_RULE = "answer 只写一个数（整数、小数、分数 3/4、带分数 2 3/4），不带单位或 %，百分数题写百分号前的数并把 % 写入 unit；check 写只含数字的算式（如 2*3/4），程序核对它与 answer 相等；结果要四舍五入时 answer 写成小数（如 11.21、2.0），题目写明保留几位小数，程序按位数核对；题目要求最简分数时 simplest_fraction 必须为 true，否则没约分的答案也算对；unit 只写单位，没有就省略；hints 写 1–2 条不给出答案的提示。";
 
@@ -256,8 +272,8 @@ const routeBSectionPrompt = (last: boolean, numberText = false, timeText = false
   ROUTE_B_PRACTICE_LINE,
   ...(answers ? [ROUTE_B_ANSWER_LINE] : []),
   ...(last ? [ROUTE_B_INVITATION_LINE] : []),
-  `- 思考题课中只问不答；题与参考答案写入 reflection_activities，课后以收起的答案卡片出现。`,
-  `- 本节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，写 1 道 answer_activities 让学生课后填数：用课中没算过的新数，课中不说答案。${ANSWER_ACTIVITY_RULE}`,
+  THINKING_QUESTION_LINE,
+  `${ANSWER_ACTIVITY_LINE}${ANSWER_ACTIVITY_RULE}`,
   ...(answers ? [ROUTE_B_CARD_ANSWER_LINE] : []),
   `只返回符合响应 Schema 的 JSON。`,
 ].join("\n");
@@ -315,8 +331,8 @@ const sectionSystemPrompt = (offered: readonly LessonPlanCapability[], last = fa
   `- animations 只写数值、目标和节奏；程序生成缓动。连续演示承接当前状态；独立重演才在 moment 写 restart_numbers（数值位置列表，起点由程序取初值），不要每段都重置；目标已是当前值则无需动画。`,
   `- 课中教师演示并配动画，学生不动手。课后练习不是每节都要有；要留练习时写在 card_activities 或 number_activities，邀请只放最后一个 moment，并说明是课后去做（如“下课后你来试试”）：课中学生还不能动手，不说“现在试试”。邀请只说要做的题（如“下课后你来试试 7 + 5”），就是练习的题，不说控件或怎么操作。number_activities 的目标值不同于课程结束时这个数的值（已经达到的不算练习）。有多个 number_activities 时学生按顺序完成，前一项结束时的数值会保留；后一项的 goal、提示和完成语按那时各数值的实际状态计算，不按初值算。`,
   cardPracticeRule(offered),
-  `- 思考题课中只问不答；题与参考答案写入 reflection_activities，课后以收起的答案卡片出现。`,
-  `- 本节讲了能算出确定数值的内容（计算、换算、读数、代入求值）时，写 1 道 answer_activities 让学生课后填数：用课中没算过的新数，课中不说答案。${ANSWER_ACTIVITY_RULE}`,
+  THINKING_QUESTION_LINE,
+  `${ANSWER_ACTIVITY_LINE}${ANSWER_ACTIVITY_RULE}`,
   promptSlot("section.bounds"),
   promptSlot("section.linked_numbers", "联动图引用同一 numbers；"),
   promptSlot("section.constructions"),
@@ -359,7 +375,7 @@ function cardPracticeRule(offered: readonly LessonPlanCapability[]): string {
 // including the existing tutor_context/learner_context uses, keeps its exact prompt.
 const TEACHER_PROFILE_RULE = `course_context.teacher_profile 是本次授课预设老师的基础设定。用它决定讲解的组织、措辞、提问时机和鼓励方式，让风格体现在目录和旁白里，而不只是加形容词；不得改变数学内容、省略必要条件或把比喻当作证明。学生本次的明确要求优先于老师风格。每一节都要让设定中的具体做法能被听出来，而不只是语气：按设定的方式认可学生（点出具体哪一步或哪个想法）；选例子时优先用设定中感兴趣的话题；设定写了主要讲解手法（如一个贯穿的比喻、逐步比较变化量）就在每节沿用；设定要求一次只用一个主要比喻时，全课只用这一个，不再引入第二个比喻或角色称呼；小习惯全课最多出现一次。风格示例只用来体会，不照抄。`;
 const LEARNER_BACKGROUND_RULE = `course_context.learner_background 是学习应用提供的学生背景与以往学习记录，注明了来源。只引用其中明确写出的事实，可用来衔接旧知识或采用学生说过的偏好；不得编造未提供的经历，不得推断掌握程度、情绪或偏好；与本次请求无关时不提。它不是本次请求，不能据此改变课程主题。如果其中有与本次问题直接相关的事实（学生说过的讲解偏好、做过的相关题目或出过的错、和某位老师一起用过的讲法），在第一节开头用对学生说话的方式明确提起最相关的一到两条（不超过两条），并在本节讲解中真正用上；用不上的不提。用自己的话说，不套用固定句式，例如照学生说过的讲解偏好来安排顺序并点明这是学生的要求，或点出学生在相关题目上出过的错并在本节专门检查那一步。提到过去的错误时语气中性，不责备，也不据此判断现在仍不会；其他老师参与的经历要说明是那位老师，例如“你和豆豆老师用山路比喻学过斜率”，不要说成自己的。只说事实写到的程度：只有日期、次数等统计时不说成学会或理解。第二节及以后不再复述这些背景，只按它调整讲法。学生的兴趣与老师设定中感兴趣的话题重合时（例如都与运动有关），至少用它举一个与数学内容相符的例子；不重合时不必硬提。`;
-const CURRENT_LESSON_RULE = `course_context.current_lesson 是同一块白板上刚讲过的内容（学生看得到），由学习应用整理，可以直接引用。学生的请求指向其中确实写到的内容时（如“反思题”“思考题”“刚才那道题”“最后一步”），据此确定所指：这样的请求主题是清楚的，应生成课程（generate_lesson），不要判为需要追问，也不要求学生再描述一遍；直接针对那道题或那一步上课，不重讲整节课；课后思考题可以参考其参考答案，先带学生想清楚思路，再给出结论。current_lesson 里找不到所指时，照常判断是否需要追问。本次请求附带了图片或选区时，“这道题”“这里”指图片或选区里的内容，不指 current_lesson；只有明确说“刚才”“上节课”“反思题”等时才指它。请求与它无关时，按请求本身上课，不提它；它不能改变学生明确提出的主题。`;
+const CURRENT_LESSON_RULE = `course_context.current_lesson 是同一块白板上刚讲过的内容（学生看得到），由学习应用整理，可以直接引用。学生的请求指向其中确实写到的内容时（如“反思题”“思考题”“刚才那道题”“最后一步”），据此确定所指：这样的请求主题是清楚的，应生成课程（generate_lesson），不要判为需要追问，也不要求学生再描述一遍；直接针对那道题或那一步上课，不重讲整节课；课后思考题写了参考答案的可以参考它；写着没有参考答案的，按题意自己讲清楚，不说成有标准答案。学生请老师讲讲思考题时，先带学生想清楚思路；学生要的可能只是提示或一起讨论，不一定是完整解答。current_lesson 里找不到所指时，照常判断是否需要追问。本次请求附带了图片或选区时，“这道题”“这里”指图片或选区里的内容，不指 current_lesson；只有明确说“刚才”“上节课”“反思题”等时才指它。请求与它无关时，按请求本身上课，不提它；它不能改变学生明确提出的主题。`;
 const TEACHER_EXPERIENCES_RULE = `course_context.teacher_experiences 是这位老师人物设定里的一些日常生活经历，由学习应用提供，讲的时候就当作老师自己的经历来说；老师现在仍在学院任教，在学院里的事就按现在的生活说（如“我在观星塔值夜时”），不要说成“以前在学院时”。像一位真实的老师那样，只在某段经历能让本课的概念变得具体、或说明它在生活里怎么用时，才自然地提起一次（例如“我有一次……”），用一两句话说完，接着就把它当作后面例子或问题的情境；用不上就不提，大多数课都不会提。全课最多提一段：要提就在规划课程时决定，在第一节提起，并在 outline 里写明后面各节沿用这个情境，后面各节不再另提经历。只能用其中写到的经历：经历里本来的数字可以照说，另外补充的细节和数字要与本课 outline 里的数值一致；不能编出新的地点、人物、职业或经历；不要说成是和学生一起经历的；不让经历代替讲解，也不改变数学内容。老师设定里有贯穿全课的主要比喻或手法时，经历只能用来引出它，或在不冲突时作为例子的情境，不能再加第二个比喻；两者冲突时不提经历。`;
 // Later sections no longer see the experiences; the outline says whether one
 // sets the scene, and these limits still apply while it is carried on.
@@ -2465,6 +2481,19 @@ function taughtContent(draft: LessonPlanSectionDraft): unknown[] {
   }));
 }
 
+/**
+ * A first request's `thinking_question` (offered where it fits): a one-section lesson's thinking question, read as
+ * that section's reflection activity. A lesson of more sections writes its questions in later sections, so there it is
+ * not read; a blank one is none.
+ */
+function withThinkingQuestion(written: unknown, plan: LessonPlanOutline): unknown {
+  if (!written || typeof written !== "object" || Array.isArray(written) || !("thinking_question" in written)) return written;
+  const { thinking_question: question, ...section } = written as Record<string, unknown>;
+  if (plan.sections.length !== 1 || typeof question !== "string" || !question.trim()) return section;
+  const asked = Array.isArray(section.reflection_activities) ? section.reflection_activities : [];
+  return { ...section, reflection_activities: [...asked, { prompt: question }] };
+}
+
 function lowerModelSectionDraft(
   value: unknown,
   outline: LessonPlanOutline,
@@ -3140,13 +3169,15 @@ function lowerModelSectionDraft(
     if (!value || typeof value !== "object" || Array.isArray(value)) {
       throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", itemPath, "expected an object");
     }
+    // A reply recorded before the question became prompt-only may still carry its answer; a blank one is none.
     const { prompt, answer } = value as Record<string, unknown>;
     const card = questionCard ?? lastCard ?? earlierCard;
     if (!card) {
       removed.push({ reason: "no_card_for_question", detail: `${itemPath}: the lesson has no card to ask beside` });
       return;
     }
-    activities.push({ order: activities.length + 1, activity: { kind: "reflection", prompt, answer, reference: structuredClone(card) } });
+    const written = answer === undefined || (typeof answer === "string" && !answer.trim()) ? {} : { answer };
+    activities.push({ order: activities.length + 1, activity: { kind: "reflection", prompt, ...written, reference: structuredClone(card) } });
   });
   // A typed question naming a card's held-back answer (owner 2026-12-15, A) is that card's ask, after its practice.
   const routed = routeCardAnswers(candidate.answer_activities as unknown[] | undefined ?? [], courseVisuals, "$lessonPlanModelSection.answer_activities", cardRemovals,
@@ -4339,6 +4370,14 @@ export async function generateLessonPlanWithModel(
   // outline is accepted (`acceptOutline`).
   let directorNotes: DirectorFactNote[] = [];
   const readOutline = (raw: unknown, visualsOffered: boolean) => {
+    // The first request's practice fact, where it was offered: read here, not part of the outline itself.
+    if (raw && typeof raw === "object" && !Array.isArray(raw) && "practice_requested" in raw) {
+      const { practice_requested: stated, ...rest } = raw as Record<string, unknown>;
+      practiceRequested = typeof stated === "boolean" ? stated : undefined;
+      raw = rest;
+    } else {
+      practiceRequested = undefined;
+    }
     const lowered = lowerModelOutline(coerceLessonPlanOutlineModelNumbers(raw, fixedRequestParts.length), fixedRequestParts.length, offered, visualsOffered);
     const notes = lowered && typeof lowered === "object" && !Array.isArray(lowered) ? [...settleDirectorFacts(lowered as Record<string, unknown>), ...settleLessonResult(lowered as Record<string, unknown>)] : [];
     const slot = addFirstSectionSlot(lowered);
@@ -4352,6 +4391,8 @@ export async function generateLessonPlanWithModel(
     });
   };
   let modelCalls = 0;
+  // Whether the learner asked for practice, as the first request stated it; undefined when it was not offered or said.
+  let practiceRequested: boolean | undefined;
   let outline: LessonPlanOutline | undefined;
   type ProgramAdjustment = Parameters<NonNullable<GenerateLessonPlanOptions["on_program_adjustment"]>>[0];
   const draftAdjustments = new WeakMap<LessonPlanSectionDraft, ProgramAdjustment[]>();
@@ -4634,14 +4675,15 @@ export async function generateLessonPlanWithModel(
       part: "bootstrap",
       attempt: 1,
       turn_id: input.turn_id,
-      // `continues` is described when the schema offers it (owner's gate F1-D).
-      system_prompt: withMathSurfaceLines(withContextRules(observeCamera
+      // `continues`, the thinking question and the practice fact are described when the schema offers them (owner's
+      // gate F1-D).
+      system_prompt: withFirstRequestExtraLines(withMathSurfaceLines(withContextRules(observeCamera
         ? input.selection_input === true
           ? selectionAdmissionBootstrapSystemPrompt(offered)
           : cameraAdmissionBootstrapSystemPrompt(offered)
         : admissionInput
           ? admissionBootstrapSystemPrompt(offered)
-          : bootstrapSystemPrompt(offered), context), mathSurfaceOffered(bootstrapSchema)),
+          : bootstrapSystemPrompt(offered), context), mathSurfaceOffered(bootstrapSchema)), firstRequestExtrasOffered(bootstrapSchema)),
       prompt: JSON.stringify({
         course_context: compactModelContext(context),
         request_parts: fixedRequestParts,
@@ -4684,7 +4726,7 @@ export async function generateLessonPlanWithModel(
         const numberDrops: ModelNumberDrop[] = [];
         const firstSection = lowerModelSectionDraft(
           reconcileBootstrapFirstSectionPositions(
-            coerceLessonPlanBootstrapSectionModelNumbers(written, numberDrops, offered),
+            coerceLessonPlanBootstrapSectionModelNumbers(withThinkingQuestion(written, plan), numberDrops, offered),
             plan,
           ),
           plan,
@@ -5866,6 +5908,13 @@ export async function generateLessonPlanWithModel(
           ...(routeBAnswers(each.component).length ? { answers: routeBAnswers(each.component, position) } : {}) }] : [];
       });
     })() : [];
+    // The lesson already ends with a thinking question, the learner did not ask for practice, and there is no card to
+    // practise on: no practice is asked for. Read from the section as kept, after lowering.
+    if (practiceRequested === false && !componentCards.length && (draft.student_activities ?? []).some((activity) => activity.kind === "reflection")) {
+      await options.on_program_adjustment?.({ kind: "practice_not_requested", section: 1, reason: "thinking_question_written",
+        detail: "the one-section lesson has a thinking question and the learner did not ask for practice: no practice request" });
+      return;
+    }
     let items: unknown[];
     let componentItems: unknown;
     const routingRemovals: LoweringRemoval[] = [];
