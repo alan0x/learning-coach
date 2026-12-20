@@ -367,7 +367,16 @@ test("a later section sets every adjustable parameter, and is told each card's c
   for (const { name, component, args, first, later } of LATER) {
     const row = TABLE[`later:${name}`];
     assert.deepEqual(row.rejected, [], `${name}: ${JSON.stringify(row.rejected[0])}`);
-    assert.deepEqual(row.adjustments, [], name);
+    // A set after which the card draws as before is recorded (Phase 3 fidelity fix 3), as OLL draws it: as_mixed on
+    // 2/6, a proper fraction, has no mixed form to show.
+    let replayed = callComponent({ component, args });
+    const noChange = [...first, ...later].flatMap(([parameter, value]) => {
+      const next = planLessonSet(definitionOf(component), replayed, parameter, value).card;
+      const same = JSON.stringify(next.derived) === JSON.stringify(replayed.derived) && JSON.stringify(next.frame) === JSON.stringify(replayed.frame);
+      replayed = next;
+      return same ? [parameter] : [];
+    });
+    assert.deepEqual(row.adjustments.map(({ kind, detail }) => [kind, detail.match(/: ([a-z_.0-9]+) = /u)?.[1]]), noChange.map((parameter) => ["component_set_no_change", parameter]), name);
     assert.deepEqual(row.sets.map(({ target }) => target), [...first, ...later].map(([parameter]) => parameter), name);
     const targets = new Set([...first, ...later].map(([parameter]) => parameter.replace(/\.r\d+\./u, ".")));
     assert.deepEqual(adjustable(component).filter((parameter) => !targets.has(parameter)), [], name);
@@ -413,7 +422,8 @@ test("a set on a hidden choice is refused by name (fixed once the component is c
     const row = TABLE[`later:hidden:${feature}:${parameter}`];
     assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2"], feature);
     assert.ok(row.rejected.some((each) => new RegExp(`'${parameter}' is fixed once the component is called`, "u").test(each.message)), `${feature}: ${JSON.stringify(row.rejected)}`);
-    assert.deepEqual(row.adjustments.map(({ kind }) => kind), ["component_set_left_out"], feature);
+    // The other set writes reveal on, which the card already shows: recorded as drawing as before (fix 3).
+    assert.deepEqual(row.adjustments.map(({ kind }) => kind), ["component_set_left_out", "component_set_no_change"], feature);
     assert.deepEqual(row.sets.map(({ target }) => target), [other], feature);
   }
 });

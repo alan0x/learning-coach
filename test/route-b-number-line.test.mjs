@@ -481,7 +481,11 @@ test("a set on a hidden choice is refused by name (fixed once the component is c
     const row = TABLE[`later:hidden:${feature}:${parameter}`];
     assert.deepEqual(row.calls, ["lesson-plan-bootstrap", "section_2"], feature);
     assert.ok(row.rejected.some((each) => new RegExp(`'${parameter}' is fixed once the component is called`, "u").test(each.message)), `${feature}: ${JSON.stringify(row.rejected)}`);
-    assert.deepEqual(row.adjustments.map(({ kind }) => kind), ["component_set_left_out"], feature);
+    // The other set (off) on a card it does not change draws as before: recorded (Phase 3 fidelity fix 3), as OLL says.
+    const card = callComponent({ component, args: row.writes[0].args });
+    const after = planLessonSet(definitionOf(component), card, other, false).card;
+    const already = JSON.stringify(after.derived) === JSON.stringify(card.derived) && JSON.stringify(after.frame) === JSON.stringify(card.frame);
+    assert.deepEqual(row.adjustments.map(({ kind }) => kind), ["component_set_left_out", ...(already ? ["component_set_no_change"] : [])], feature);
     assert.deepEqual(row.sets.map(({ target }) => target), [other], feature);
   }
 });
