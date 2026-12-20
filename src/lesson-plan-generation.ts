@@ -27,6 +27,7 @@ import {
   assembleLessonPlan,
   matchLessonPlanCapability,
   validateLessonPlanOutline,
+  recipeTakesSecondCard,
   type LessonPlan,
   type LessonPlanApproach,
   type LessonPlanCapability,
@@ -4010,7 +4011,7 @@ export function withdrawSectionVisual(
     // A later card of a kind whose cards each state their own question (`second_card`: the times-ten card) stays when an
     // earlier one goes: its section keeps the kind (it is then the lesson's first card of it).
     // With `only`, a card of the kind kept beside it keeps the kind wherever it is created or used.
-    const keepsKind = ((LESSON_PLAN_CAPABILITY_REGISTRY[capability as keyof typeof LESSON_PLAN_CAPABILITY_REGISTRY] as { second_card?: boolean } | undefined)?.second_card === true
+    const keepsKind = (recipeTakesSecondCard(capability)
       && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability && visual.create_section === offset + 1))
       || (only !== undefined && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability
         && (visual.create_section === offset + 1 || visual.use_sections.includes(offset + 1))));

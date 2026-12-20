@@ -1,8 +1,9 @@
-// Phase 3 whiteboard fidelity, fixes 3, 4a and 6 (owner-approved 2026-12-20; handoff
+// Phase 3 whiteboard fidelity, fixes 3, 4a, 5 and 6 (owner-approved 2026-12-20; handoff
 // north-star-phase3-fidelity-investigation/REPORT.md). Offline: hand-written replies through the generation path.
 // - Fix 3: a set OLL puts back (its own check settles the parameter to another value), or one after which the card
 //   draws as before, is recorded, never refused; a later section is told which of a card's parameters a set changes
 //   now, when that is fewer than its list.
+// - Fix 5: the balance may take a second card in a later section, one per lesson.
 // - Fix 6: a stepped card's step may be written at create; left out, the card opens as before (its last step).
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -14,9 +15,10 @@ const api = await import(new URL("../lesson-plan.js", import.meta.url));
 const BA = "math/balance@1", AT = "math/algebra_tiles@1";
 const definitionOf = (component) => FIRST_PARTY_COMPONENTS.find((each) => `${each.id}@${each.major}` === component);
 const written = (component, args) => providerArgs(definitionOf(component), args);
-// C21's shapes: 3 + 4 = □ + 5 as `missing` (what the retry outline's card was) and as `solve`.
+// C21's shapes: 3 + 4 = □ + 5 as `missing` (what the retry outline's card was) and as `solve`, and the trial 7 as `compare`.
 const MISSING = { question: "missing", left_boxes: 0, left_units: 7, left_groups: 1, right_boxes: 1, right_units: 5, right_groups: 1, letter: "□", reveal: false };
 const SOLVE = { ...MISSING, question: "solve" };
+const TRIAL = { question: "compare", left_boxes: 0, left_units: 7, left_groups: 1, right_boxes: 0, right_units: 12, right_groups: 1 };
 // 3x + 2 − x − 5, C22's kind of card (collect: three steps).
 const TILES = { question: "collect", first: [{ coefficient: 3, x: 1 }, { coefficient: 2 }, { coefficient: -1, x: 1 }, { coefficient: -5 }] };
 
@@ -37,6 +39,17 @@ const tiles = (args, sets) => ({
     section_1: [{ answer_activities: [] }],
   },
 });
+const twoBalances = (sections, second) => ({
+  offered: [BA],
+  replies: {
+    bootstrap: [{ outline: { ...outline([{ feature: api.ROUTE_B_NAMES[BA] }], sections), course_visuals: [
+      ...outline([{ feature: api.ROUTE_B_NAMES[BA] }], sections).course_visuals,
+      ...second.map((create) => outline([{ feature: api.ROUTE_B_NAMES[BA], create, relation: "supporting", related: 1 }], sections).course_visuals[0]),
+    ] }, first_section: { moments: [moment("Put 7 in: is it level?", { visual_creates: [create(1, written(BA, TRIAL))] })] } }],
+    section_2: [{ moments: [moment("Now solve it.", { sets: [set(2, "step", 1)] })], course_visual_creates: { visual_2: { moment: 1, content: { parameters: written(BA, SOLVE) } } } }],
+  },
+});
+
 // C22 reply 1's area model: (x − 1)(x + 1), created with cells unset (every cell filled), then `cells` 4 in a later moment.
 const AM = "math/area_model@1";
 const AREA = { question: "product", first: [{ coefficient: "1", x: 1 }, { coefficient: "-1" }], second: [{ coefficient: "1", x: 1 }, { coefficient: "1" }], first_whole: "x - 1", second_whole: "x + 1" };
@@ -58,6 +71,9 @@ const ROWS = runScenarios([
   { name: "solve_step", ...later(SOLVE, [["step", 1], ["reveal", true]]) },
   { name: "tiles_open_0", ...tiles({ ...TILES, step: 0 }, [["step", 1], ["step", 2]]) },
   { name: "tiles_unset", ...tiles(TILES, []) },
+  { name: "two_balances", ...twoBalances(2, [2]) },
+  { name: "three_balances", ...twoBalances(3, [2, 3]) },
+  { name: "second_same_section", ...twoBalances(2, [1]) },
 ]);
 
 test("fix 3: a step set on a balance with no steps compiles as written and is recorded as put back; a solve's is not", () => {
@@ -106,6 +122,20 @@ test("fix 4a: the balance guide says which questions have steps, that solve take
   assert.match(guide, /课中可以改变 step（只有 solve）和是否写出答案/u);
   // The practice-target-only value is unchanged (OLL decision 0042 §20.6): never a set.
   assert.match(guide, /Practice targets only, never a set: value: /u);
+});
+
+test("fix 5: a second balance in a later section is accepted, one per lesson; in the same section it is not", () => {
+  const row = ROWS.two_balances;
+  assert.ok(!row.error, row.error?.message);
+  assert.deepEqual(row.rejected, []);
+  assert.deepEqual(row.writes.filter((each) => each.component === BA).map((each) => each.args.question), ["compare", "solve"]);
+  assert.deepEqual(row.adjustments.filter((each) => each.kind === "component_set_settled"), []);
+  for (const name of ["three_balances", "second_same_section"]) {
+    const messages = [ROWS[name].error?.message ?? "", ...ROWS[name].rejected.map((each) => each.message)].join(" ");
+    assert.match(messages, /already has course visual 1; reuse it or declare an explicit comparison/u, name);
+  }
+  assert.deepEqual([...api.ROUTE_B_SECOND_CARD], [BA]);
+  assert.match(api.routeBGuidance(BA), /outline 在那一节再规划一张天平卡片（一课最多两张）/u);
 });
 
 test("fix 6: a stepped card's step at create opens it there; left out, the card opens on its last step as before", () => {
