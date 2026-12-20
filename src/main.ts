@@ -2132,7 +2132,6 @@ export async function callStructuredModel(
           turn_id: request.turnId,
           label: request.label,
           status: canRetry ? "retrying" : "failed",
-          request_attempt: requestAttempt,
           ...(transportCode ? { transport_code: transportCode } : {}),
           error: safeError(error),
           ...attemptFacts,
